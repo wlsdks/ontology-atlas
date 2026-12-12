@@ -13,7 +13,6 @@
   "plainModeHint": "더 쉬운 보기가 필요하면 왼쪽 아래 톱니에서 '일반'을 켜세요",
   "errorFallback": "폴더를 열지 못했어요. 다시 시도해 주세요.",
   "readout": {
-    "scopeFull": "전체 지도 · 개념 {count, number}개",
     "scopeDependencies": "전체 지도 · 의존 {dependencies, number}개, 그중 도메인 사이 {between, number}개",
     "scopeNoDependencies": "전체 지도 · 아직 기록된 의존 없음",
     "scopePartial": "현재 범위 · 개념 {shown, number} / 전체 {total, number}개",

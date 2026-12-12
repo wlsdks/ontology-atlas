@@ -13,7 +13,6 @@
   "plainModeHint": "Need an easier view? Turn on \"General\" in the gear at the bottom left",
   "errorFallback": "Could not open the folder. Try again.",
   "readout": {
-    "scopeFull": "Whole map · {count, plural, one {# concept} other {# concepts}}",
     "scopeDependencies": "Whole map · {dependencies, plural, one {# dependency} other {# dependencies}}, {between, number} between domains",
     "scopeNoDependencies": "Whole map · no dependency recorded yet",
     "scopePartial": "Current scope · {shown, number} / {total, plural, one {# concept} other {# concepts}}",

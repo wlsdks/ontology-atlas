@@ -15,6 +15,7 @@ import type { useTopologyVaultReadModel } from "../../model/use-topology-vault-r
 import { useLiftClearOfWorkCard } from "@/features/work-run";
 import { RecentChangesNeedsVaultDialog } from "@/features/vault-ontology";
 import { isAgentTurnRunning } from "@/entities/vault-session";
+import { readDependencyCensus } from "@/widgets/ontology-map";
 import { DESTINATION_ADDRESS } from "@/shared/config/destinations";
 import { cn } from "@/shared/lib/cn";
 import { Surface, controlClass } from "@/shared/ui";
@@ -140,6 +141,7 @@ export function TopologyCanvasSurface(props: TopologyCanvasSurfaceProps) {
   );
   const railMotion = railRecedes ? "map-chrome-recede-out pointer-events-none" : `${railReceded ? "map-overlay-in " : ""}pointer-events-auto`;
 
+  const dependencyCensus = useMemo(() => readDependencyCensus(ontologyMapGraph.nodes, ontologyMapGraph.edges), [ontologyMapGraph.nodes, ontologyMapGraph.edges]);
   const scopeConceptCount = useMemo(() => {
     if (isSynthetic) return ontologyMapGraph.nodes.length;
     if (realmActive) return resolveMapScopeCount(ontologyMapGraph.nodes, ontologyMapGraph.edges, resolvedRealmSlug);
@@ -365,6 +367,7 @@ export function TopologyCanvasSurface(props: TopologyCanvasSurfaceProps) {
                         total={topologyRenderState.renderCanvas && mapMountTaskReady && vault.restoreAttempted && !vault.partialTotal ? ontologyMapGraph.nodes.length : null}
                         members={scopeConceptCount}
                         synthetic={isSynthetic}
+                        census={dependencyCensus}
                       />
                     )}
                     onFitView={() => {

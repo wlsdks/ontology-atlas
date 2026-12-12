@@ -163,7 +163,15 @@ export function TopologyMapRenderer({
   const dialLabelsInFont = useMemo(() => (labelFont.adopted && dialLabels ? { ...dialLabels } : dialLabels), [dialLabels, labelFont.adopted]);
   const [hiddenDependencyCount, setHiddenDependencyCount] = useState(0);
   const [flatLineKinds, setFlatLineKinds] = useState<number | null>(null);
-  const handleFlatDialChange = useCallback((state: FlatDialState) => setFlatLineKinds(state.summary?.lineKinds ?? null), []);
+  const [flatLinks, setFlatLinks] = useState<{ shown: number; total: number } | null>(null);
+  const handleFlatDialChange = useCallback((state: FlatDialState) => {
+    const summary = state.summary;
+    setFlatLineKinds(summary?.lineKinds ?? null);
+    setFlatLinks((was) => {
+      if (!summary) return null;
+      return was?.shown === summary.linksShown && was.total === summary.linksTotal ? was : { shown: summary.linksShown, total: summary.linksTotal };
+    });
+  }, []);
   const [hexFailed, setHexFailed] = useState(false);
   const layoutView: MapLayoutView = hexBoard && !hexFailed ? "hex" : view3d ? (neural ? "neural" : "3d") : "flat";
   const expandedParents =
@@ -369,7 +377,7 @@ export function TopologyMapRenderer({
         />
       ) : null}
       {flatKeySlot && morph.surface === "map" && !morph.overlay && !neural
-        ? createPortal(<TopologyFlatKey evidence={mapEvidence} selected={canvasSelectedSlug !== null} lineKinds={flatLineKinds} />, flatKeySlot)
+        ? createPortal(<TopologyFlatKey evidence={mapEvidence} selected={canvasSelectedSlug !== null} lineKinds={flatLineKinds} links={flatLinks} />, flatKeySlot)
         : null}
       {hexBoard && hexFailed ? (
         <p

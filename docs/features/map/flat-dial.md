@@ -11,7 +11,8 @@ routes: [/topology]
 ## Domain graph
 
 The full Flat map is a force graph lit by domain. Flat answers "if I touch
-this, what moves?": at rest it shows territory, and pointing lights the reach.
+this, what moves?": at rest it shows territory and which domains lean on which,
+and pointing lights the reach.
 Each domain is a pool of soft, edgeless light, with a crisp disc and a lit core
 at its centre. Its capabilities sit around it as smaller discs, sized by the
 square root of their element count. Their elements surround them as dots. The
@@ -27,8 +28,10 @@ at the hub as a disc no larger than a domain's, in its own ink, the one mark
 with a colour at rest; its spokes to the domains draw only while the project
 itself is pointed at or selected, because place and name already say what it
 contains. Domain names are large, bold and horizontal,
-with a quieter caption counting the domain's complete capability and element
-membership. Capability names are one weight lighter, in the secondary ink.
+with a quieter caption naming the domain's reach in partner domains, "Depends on
+1 · Used by 3" (a zero side left out, figures aligned as table columns), or "No
+dependency with another domain" when it has none either way; a stale count
+follows it. The INDEX and the detail panel keep the membership counts. Capability names are one weight lighter, in the secondary ink.
 Concepts outside every domain sit together under one caption with their count.
 
 The layout is deterministic: the domain order and positions come from
@@ -53,7 +56,8 @@ element dot never takes more of the pitch to its neighbour than leaves them apar
 free map is too small for every title block, or the name rows alone would show
 the picture clearly larger, the layout is fitted to the name rows and the
 captions rest: a resting caption draws only a stale count, and a pointed-at or
-selected domain shows its whole caption. A rebuild that keeps remembered
+selected domain shows its whole caption; the resting lines, the scope line and
+the key still state the connections. A rebuild that keeps remembered
 positions keeps that choice. The hub reserves the circle
 its name and caption lines take, in screen pixels too. The clusters then spread to the overview's aspect, so
 the first fit fills the free map. Concepts outside every domain sit in an
@@ -136,12 +140,17 @@ realms still draw domain branches.
 ## Scope readout
 
 Above the map's bottom edge a key row draws a small sample beside each mark
-on screen: the capability disc, the resting domain arcs, and under a
+on screen: the capability disc, the resting domain lines, and under a
 selection only the line kinds that selection draws.
 
 The bottom corner has one passive scope line, without a generic legend or click invitation.
-Its count comes from graph membership, not visible marks or zoom: a full map shows its total,
-and a recorded realm shows its known member count against that total. An unknown subset has
+Its figures come from the folder's files, not visible marks or zoom: the whole map states its
+`depends_on` relations and how many of them join two domains, "Whole map · 57 dependencies, 13
+between domains", or "Whole map · no dependency recorded yet" when it has none, in every view.
+They are the `depends_on` count and the sum of the `domain_matrix` rows an agent gets for the folder
+(`readDependencyCensus`, counted once per edge list from the map's own roll-up;
+`domain-flow-parity.contract.test.ts` binds both). A recorded realm shows its known member count
+against the folder's concept total. An unknown subset has
 no scope claim. Selection and an open dock make the line step aside. A synthetic performance
 fixture is explicitly labeled and suppresses the unrelated sample introduction; its names
 are not authored ontology data. The frame meter remains opt-in.
@@ -150,10 +159,18 @@ are not authored ontology data. The frame meter remains opt-in.
 
 A line between two domains counts the `depends_on` relations (a concept's `dependencies` or `depends_on`) whose ends resolve to those two domains: a domain is itself, a capability its domain, an element its capability's domain or the domain that holds it. The count is per direction and is the roll-up `tests/contract/analysis/domain-flow-parity.contract.test.ts` checks against fixture cases. Lines are counted aggregates, never bundles of individual relations.
 
-At rest the strongest 40 directed domain pairs draw as thin, faint bowed arcs
-whose width and ink rise slightly with the count, ending in a small open head.
-They read as texture under the clusters. The hidden ones still count in
-`__atlasMap.dial().budget`.
+At rest the `--map-graph-rest-budget` (8) directed domain pairs with the most
+relations draw, ties in key order, so no pair left out has more relations than
+one drawn. Each is the taper a pointed domain draws toward a domain it needs:
+wide at the domain that depends, leaving just outside its member star and
+fading in, pointed at the disc of the domain it depends on, widening with the
+count on the `--map-graph-line-taper-*` widths. They paint in the neutral ink
+`--map-graph-name` at `--map-graph-rest-line-alpha`, which clears 3:1 on the
+canvas, so the resting map stays achromatic. A folder with no dependency between
+domains draws none. The key reads "Depends on · wider means more dependencies"
+and, when more pairs exist than the budget draws, adds "the 8 widest of 22 lines
+shown" from `__atlasMap.dial().budget`, which reports the pairs drawn of all the
+directed pairs; pointing at a domain still draws every one of its partners.
 
 ## Focus
 
@@ -164,7 +181,7 @@ domain, its elements and every capability it needs, is needed by, relates to
 or sits under (`broader`). An element lights itself, its capability and that
 capability's domain, so it shows where it lives, and the far end of each of its
 own lines; it does not light its capability's other lines. The project
-sinks with the rest unless it is the focus. Resting arcs give way while a set is lit. Names keep their places;
+sinks with the rest unless it is the focus. Resting lines give way while a set is lit. Names keep their places;
 lit capability names join the admitted set.
 
 The lit set arrives as a wave: the focus first, then the rest of the set in
@@ -231,8 +248,8 @@ detail panel's two directed totals, what it needs and what needs it (an `is_a`
 line is drawn in its own style and counted by neither), a zero side left out. A selected domain's reach line takes
 its caption's row under its name, in the same words, counting partner domains
 joined by `depends_on` alone (`is_a` and `related_to` leave a domain's reach),
-and equals the two domain counts its detail panel shows; the panel still lists
-the membership the caption counted. The layout keeps members clear of the wider
+and equals the two domain counts its detail panel shows, so selecting changes
+the row's ink, not its words. The layout keeps members clear of the wider
 of the caption and that reach line, so the row never lands on a member. A partner domain's title that a lit
 domain line would run through takes the side above its disc when no lit line
 crosses that side and no disc sits under it, so the line meets the disc;

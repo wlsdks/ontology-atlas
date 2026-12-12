@@ -8,6 +8,7 @@ import { buildOntologyMapGraph } from "@/views/home/lib/map-canvas/map-adapter";
 import { buildDialModel, resolveDialAttention } from "@/widgets/ontology-map/dial/dial-model";
 import type { DialModel } from "@/widgets/ontology-map/dial/dial-shapes";
 import {
+  domainPartners,
   readContainmentTree,
   rollDirectedDomainFlows,
   rollDomainDependencies,
@@ -15,6 +16,7 @@ import {
   type TreeInputEdge,
   type TreeInputNode,
 } from "@/widgets/ontology-map/model/containment-tree";
+import { readDependencyCensus } from "@/widgets/ontology-map/model/dependency-census";
 import { parseFrontmatter } from "@/shared/lib/vault-document/frontmatter-codec.mjs";
 import { DOMAIN_FLOW_CASES } from "../../fixtures/domain-flow-cases.mjs";
 import { callServerTools, type ServerToolCall } from "../server-session/call-server-tool";
@@ -39,12 +41,21 @@ function matrixCall(types: string[]): ServerToolCall {
   return { name: "query_ontology", arguments: { operation: "domain_matrix", types, limit: 500 } };
 }
 
-function matrixRows(answer: { isError: boolean; value: unknown }): MatrixRow[] {
-  expect(answer.isError, String(answer.value)).toBe(false);
-  const result = answer.value as { connections: { rows: MatrixRow[]; limited: boolean } };
-  expect(result.connections.limited).toBe(false);
-  return result.connections.rows;
+interface MatrixSummary {
+  crossDomainEdges: number;
+  selfDomainEdges: number;
+  externalEdges: number;
+  unresolvedEdges: number;
 }
+
+function matrixAnswer(answer: { isError: boolean; value: unknown }): { rows: MatrixRow[]; summary: MatrixSummary } {
+  expect(answer.isError, String(answer.value)).toBe(false);
+  const result = answer.value as { summary: MatrixSummary; connections: { rows: MatrixRow[]; limited: boolean } };
+  expect(result.connections.limited).toBe(false);
+  return { rows: result.connections.rows, summary: result.summary };
+}
+
+const matrixRows = (answer: { isError: boolean; value: unknown }): MatrixRow[] => matrixAnswer(answer).rows;
 
 function mcpRelatesOnly(dependsRows: MatrixRow[], relatesRows: MatrixRow[]): string[] {
   const dependent = new Set(dependsRows.map((r) => unordered(r.from, r.to)));
@@ -144,6 +155,7 @@ describe.each(VAULTS)("$source vault: dial roll-ups equal the server's domain_ma
   const model = dialOf(graph.nodes, graph.edges);
 
   let depends: MatrixRow[] = [];
+  let dependsSummary: MatrixSummary | null = null;
   let relates: MatrixRow[] = [];
   const blastRows = new Map<string, string[]>();
 
@@ -167,7 +179,7 @@ describe.each(VAULTS)("$source vault: dial roll-ups equal the server's domain_ma
         arguments: { operation: "blast_radius", slug, direction, depth: 1, limit: 500 },
       })),
     ]);
-    depends = matrixRows(answers[0]);
+    ({ rows: depends, summary: dependsSummary } = matrixAnswer(answers[0]));
     relates = matrixRows(answers[1]);
     blastCalls.forEach(({ slug, direction }, index) => {
       const answer = answers[index + 2];
@@ -196,6 +208,24 @@ describe.each(VAULTS)("$source vault: dial roll-ups equal the server's domain_ma
     const web = new Map([...model.dependents].map(([id, n]) => [name(id), n] as const));
     for (const ref of mcp.keys()) expect(web.has(ref)).toBe(true);
     for (const [ref, n] of web) expect([ref, n]).toEqual([ref, mcp.get(ref) ?? 0]);
+  });
+
+  it("the corner's dependency figures equal the depends_on edges and the domain_matrix rows", () => {
+    const census = readDependencyCensus(graph.nodes, graph.edges);
+    const summary = dependsSummary!;
+    expect(census.dependencies).toBe(summary.crossDomainEdges + summary.selfDomainEdges + summary.externalEdges + summary.unresolvedEdges);
+    expect(census.betweenDomains).toBe(depends.reduce((sum, r) => sum + r.count, 0));
+    expect(census.directedPairs).toBe(depends.length);
+  });
+
+  it("each domain's resting caption counts the partner domains its domain_matrix rows name", () => {
+    for (const d of model.domains) {
+      const { needs, usedBy } = domainPartners(model.flows, d.id);
+      const ref = name(d.id);
+      const rowsOut = depends.filter((r) => r.from === ref && r.to !== ref).length;
+      const rowsIn = depends.filter((r) => r.to === ref && r.from !== ref).length;
+      expect([ref, needs.length, usedBy.length]).toEqual([ref, rowsOut, rowsIn]);
+    }
   });
 
   function blastCaps(capabilityId: string, direction: Direction): string[] {
