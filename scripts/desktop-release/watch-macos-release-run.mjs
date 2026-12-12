@@ -2,7 +2,13 @@
 import { spawnSync } from "node:child_process";
 
 import { isReleaseTag, parseReleaseTag, RELEASE_TAG_SHAPES } from "../lib/release-tag.mjs";
+import {
+  judgeWorkflowRuns,
+  nextStepFor as nextCiStepFor,
+  RELEASE_CI_WORKFLOWS,
+} from "../desktop/check-release-ci-runs.mjs";
 import { judgeBrowserRuns, RUN_LIMIT } from "./check-release-browser-gate.mjs";
+import { judgeFullChecksRuns, nextStepFor as nextFullChecksStepFor } from "./check-release-full-checks.mjs";
 import { RELEASE_FACTS_FILES } from "../download/release-facts-files.mjs";
 
 const DEFAULT_REPO = "wlsdks/ontology-atlas";
@@ -23,7 +29,10 @@ function printHelp() {
 Dispatches the macOS release workflow from the protected ref with the requested
 tag as workflow_dispatch input, then watches that exact run to completion. The
 lookup is scoped to the admitted tag commit and workflow_dispatch event so an
-operator does not accidentally watch an unrelated latest run. It also starts the
+operator does not accidentally watch an unrelated latest run. First it starts, on
+the tag, each CI run the release waits for that the commit does not have yet: a
+full-set Checks run, the Windows check and the Linux check. A run already going,
+passed or failed is left alone, and a failed one is named. It also starts the
 whole browser suite (${BROWSER_WORKFLOW}) on the tag, which a stable release
 must pass before it publishes, unless the tag's commit already passed a whole
 run: that verdict stands, and a second run would only compete for runners.
@@ -204,6 +213,67 @@ function dispatchRelease(options) {
 }
 
 /**
+ * Starts the CI runs the release job `require-green-ci` reads and the commit does not have: pushing
+ * to `main` starts neither a full-set Checks run nor a whole Windows check, and the job refuses a
+ * commit without them. Each is judged by that job's own code, and only an absent run is started: a
+ * second dispatch on the tag would cancel one still going. Problems are reported, never fatal,
+ * since the release job itself refuses.
+ */
+function dispatchGateRuns(options, sha) {
+  const gates = [
+    { file: "checks.yml", judge: (runs) => judgeFullChecksRuns({ runs }), nextStep: nextFullChecksStepFor },
+    ...RELEASE_CI_WORKFLOWS.filter((workflow) => workflow.events.has("workflow_dispatch")).map((workflow) => ({
+      file: workflow.file,
+      judge: (runs) => judgeWorkflowRuns({ runs, workflow }),
+      nextStep: (input) => nextCiStepFor({ ...input, workflow }),
+    })),
+  ];
+  for (const { file, judge, nextStep } of gates) {
+    const command = `gh workflow run ${file} --repo ${options.repo} --ref ${options.tag}`;
+    const runs = listRunsOnCommit(options, file, sha);
+    if (!runs) {
+      console.log(`[desktop-release-run] could not read ${file} runs on ${options.tag}; if it has none, start one: ${command}`);
+      continue;
+    }
+    const verdict = judge(runs);
+    if (verdict.state === "red") {
+      console.log(`[desktop-release-run] ${verdict.message} ${nextStep({ verdict, repo: options.repo, ref: options.tag })}`);
+      continue;
+    }
+    if (verdict.state !== "absent") {
+      console.log(`[desktop-release-run] not starting ${file} on ${options.tag}: ${verdict.message}`);
+      continue;
+    }
+    const result = run(ghBin(), ["workflow", "run", file, "--repo", options.repo, "--ref", options.tag], { allowFailure: true });
+    console.log(
+      typeof result === "string"
+        ? `[desktop-release-run] started ${file} on ${options.tag}; the release waits for it`
+        : `[desktop-release-run] could not start ${file} on ${options.tag}: ${(result.stderr || result.stdout || "").trim()}\n` +
+            `[desktop-release-run] start it yourself: ${command}`,
+    );
+  }
+}
+
+/** One workflow's runs on the commit, or null when GitHub did not answer with a list. */
+function listRunsOnCommit(options, workflow, sha) {
+  const listed = run(
+    ghBin(),
+    [
+      "run", "list", "--repo", options.repo, "--workflow", workflow, "--commit", sha,
+      "--limit", String(RUN_LIMIT), "--json", "databaseId,status,conclusion,createdAt,url,event,displayTitle",
+    ],
+    { allowFailure: true },
+  );
+  if (typeof listed !== "string") return null;
+  try {
+    const runs = JSON.parse(listed);
+    return Array.isArray(runs) ? runs : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Starts the whole browser suite on the tag. A stable release refuses to publish without a whole
  * green run on its commit; a beta does not wait for it. A failed dispatch is reported, never fatal.
  * A commit whose newest verdict is already a whole green run is left alone: a second run only spends
@@ -231,21 +301,8 @@ function dispatchBrowserSuite(options, sha) {
 
 /** The gate's own verdict on the commit when it already passes, or null when the suite must run. */
 function standingBrowserVerdict(options, sha) {
-  const listed = run(
-    ghBin(),
-    [
-      "run", "list", "--repo", options.repo, "--workflow", BROWSER_WORKFLOW, "--commit", sha,
-      "--limit", String(RUN_LIMIT), "--json", "databaseId,status,conclusion,createdAt,url,event,displayTitle",
-    ],
-    { allowFailure: true },
-  );
-  if (typeof listed !== "string") return null;
-  let runs;
-  try {
-    runs = JSON.parse(listed);
-  } catch {
-    return null;
-  }
+  const runs = listRunsOnCommit(options, BROWSER_WORKFLOW, sha);
+  if (!runs) return null;
   const artifactsOf = (id) => {
     const names = run(
       ghBin(),
@@ -433,6 +490,7 @@ if (options.refreshOnly) {
 
 function runRelease(options) {
   const sha = resolveTagSha(options);
+  dispatchGateRuns(options, sha);
   dispatchRelease(options);
   dispatchBrowserSuite(options, sha);
   const runInfo = findReleaseRun(options, sha);
