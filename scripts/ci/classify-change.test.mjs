@@ -401,10 +401,11 @@ test('the Rust lint is suggested for Rust changes, left out of every Linux lane,
   // Windows compiles the `windows` and `not(unix)` code, macOS the `unix` and macOS-only code. macOS
   // lints the whole workspace; Windows lints the crates whose code branches on the OS.
   const windowsClippy = clippy.replace(' --workspace ', ' --locked $(node scripts/ci/rust-test-crates.mjs --set=platform) ');
-  for (const [name, command] of [['test-rust-windows', windowsClippy], ['lint-rust-macos', clippy]]) {
+  // Windows lints with an empty stand-in for the sidecar, which clippy never runs.
+  for (const [name, command] of [['lint-rust-windows', windowsClippy], ['lint-rust-macos', clippy]]) {
     assert.ok(job(name).includes(`run: ${command}`), `${name} must run: ${command}`);
     assert.match(job(name), /components: clippy/);
-    const sidecarAt = job(name).search(/run: (?:pnpm mcp:build-binary|node scripts\/packaging\/build-mcp-binary\.mjs)/);
+    const sidecarAt = job(name).search(/run: (?:pnpm mcp:build-binary|node scripts\/packaging\/build-mcp-binary\.mjs|mkdir -p src-tauri\/binaries && touch src-tauri\/binaries\/ontology-atlas-mcp-)/);
     assert.ok(sidecarAt > -1 && sidecarAt < job(name).indexOf(`run: ${command}`), `${name} places the sidecar before the first cargo call`);
   }
   assert.ok(job('lint-rust-macos').includes(`run: ${format}`), 'rustfmt runs on macOS');

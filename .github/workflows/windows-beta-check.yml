@@ -179,6 +179,7 @@ jobs:
       platform: ${{ steps.impact.outputs.platform }}
       installed: ${{ steps.impact.outputs.installed }}
       windows: ${{ steps.impact.outputs.windows }}
+      windowsLint: ${{ steps.impact.outputs.windowsLint }}
       goldens: ${{ steps.impact.outputs.goldens }}
       lint: ${{ steps.impact.outputs.lint }}
       app: ${{ steps.impact.outputs.app }}
@@ -260,6 +261,15 @@ jobs:
   # key is the one its pull requests compute. `find-passing-run-of-tree.mjs` counts a job whose
   # lookup step ran as skipped, so a refresh never stands in for a test.
   # `tests/contract/ci-gates/rust-cache-refresh.contract.test.ts` holds this shape.
+  #
+  # The cache action is v2.9.3, not v2.9.1. Cargo 1.100 builds each package in
+  # `target/<profile>/build/<package>/<hash>/`, where older Cargo wrote `<package>-<hash>`; v2.9.1
+  # still cut a folder's name at its last hyphen before deciding to keep it, so `cfg-if`,
+  # `proc-macro2` and every other hyphen-named dependency left each entry it saved. Every crate that
+  # depends on one compiled again on an exact key hit: 75 of the goldens program's 108 packages, and
+  # 655 compilations in the Windows test and lint job. Run 48932058675 restored the goldens entry by
+  # its exact key and found 71 package folders, none of them `cfg-if` or `proc-macro2`. v2.9.2 keeps
+  # a folder whose whole name is a dependency's.
   test-rust-linux:
     name: Test portable Rust crates on Linux
     needs: plan
@@ -290,7 +300,7 @@ jobs:
       - name: Look up this job's Rust cache on main
         id: rust-cache-lookup
         if: env.PLANNED != 'true'
-        uses: Swatinem/rust-cache@c19371144df3bb44fab255c43d04cbc2ab54d1c4 # v2.9.1
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: src-tauri
           lookup-only: true
@@ -298,7 +308,7 @@ jobs:
 
       - name: Cache Rust build
         if: env.PLANNED == 'true' || steps.rust-cache-lookup.outputs.cache-hit != 'true'
-        uses: Swatinem/rust-cache@c19371144df3bb44fab255c43d04cbc2ab54d1c4 # v2.9.1
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: src-tauri
           # Only main saves: an entry a pull request saves is readable by that pull request alone.
@@ -331,6 +341,15 @@ jobs:
           rm cargo-nextest.tgz
           echo "$bin" >> "$GITHUB_PATH"
           ./cargo-nextest --version
+
+      # The cache action keeps each folder under `target/` that is not a build profile but deletes the
+      # files in it, so the large vaults `ontology-graph`'s tests keep in `CARGO_TARGET_TMPDIR` came
+      # back as empty folders the tests took for finished ones, and twelve of them read no node (run
+      # 48935182111). Clearing the folder first lets the tests plant their vaults again.
+      - name: Clear Cargo's test temporary folder
+        if: env.PLANNED == 'true'
+        shell: bash
+        run: rm -rf src-tauri/target/tmp
 
       - name: Rust tests of the portable crates
         if: env.PLANNED == 'true'
@@ -394,7 +413,7 @@ jobs:
       - name: Look up this job's Rust cache on main
         id: rust-cache-lookup
         if: env.PLANNED != 'true'
-        uses: Swatinem/rust-cache@c19371144df3bb44fab255c43d04cbc2ab54d1c4 # v2.9.1
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: src-tauri
           shared-key: windows-differential
@@ -403,7 +422,7 @@ jobs:
 
       - name: Cache Rust build
         if: env.PLANNED == 'true' || steps.rust-cache-lookup.outputs.cache-hit != 'true'
-        uses: Swatinem/rust-cache@c19371144df3bb44fab255c43d04cbc2ab54d1c4 # v2.9.1
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: src-tauri
           # Only main saves: an entry a pull request saves is readable by that pull request alone.
@@ -448,14 +467,85 @@ jobs:
   # `target_os = "linux"` is compiled by neither, because this runner lacks the GTK/WebKitGTK headers,
   # so `linux-check.yml` installs them and lints the app crate on Linux. Rustfmt is not per-OS, so it
   # runs once, on macOS.
+  #
+  # Clippy and the tests ran in one job until 2026-12-12, so a train waited for their sum: in 23 runs
+  # the job's step medians were clippy 166 s and the tests 536 s, and Windows finished last in 26 of
+  # 29 trains. Apart, it waits for the longer of the two.
+  lint-rust-windows:
+    name: Lint Rust on Windows
+    needs: plan
+    if: ${{ needs.plan.outputs.windowsLint == 'true' && (github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue'))) || github.event_name == 'push' }}
+    runs-on: windows-2022
+    # budget: 420s (measured on 2026-12-12: 97 and 147 s on an exact cache key, 211 s cold, as after a
+    # Cargo.lock change; clippy alone took 142 to 167 s inside the job it left)
+    timeout-minutes: 15
+    env:
+      PLANNED: ${{ needs.plan.outputs.windowsLint }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@6c977a6ca4077a0ceb28ffbe03f59d46e9ac8772 # master #182
+        with:
+          toolchain: 1.100.0
+          components: clippy
+
+      # On a push that does not plan this job, only a missing exact key on main lets it go on.
+      - name: Look up this job's Rust cache on main
+        id: rust-cache-lookup
+        if: env.PLANNED != 'true'
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: src-tauri
+          lookup-only: true
+          save-if: false
+
+      - name: Cache Rust build
+        if: env.PLANNED == 'true' || steps.rust-cache-lookup.outputs.cache-hit != 'true'
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: src-tauri
+          # Only main saves: an entry a pull request saves is readable by that pull request alone.
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      # Tauri's build script requires the `externalBin` file to exist; clippy never runs it, so an
+      # empty stand-in saves building the MCP program, as `linux-check.yml` does. The test job below
+      # still builds and places the real debug sidecar.
+      - name: Place a stand-in MCP sidecar for cargo
+        if: env.PLANNED == 'true'
+        shell: bash
+        run: mkdir -p src-tauri/binaries && touch src-tauri/binaries/ontology-atlas-mcp-x86_64-pc-windows-msvc.exe
+
+      - name: Lint Rust with clippy
+        if: env.PLANNED == 'true'
+        shell: bash
+        env:
+          RUST_CRATES: ${{ needs.plan.outputs.crates }}
+        run: cargo clippy --manifest-path src-tauri/Cargo.toml --locked $(node scripts/ci/rust-test-crates.mjs --set=platform) --all-targets -- -D warnings
+
+      # Not planned on this push, and main lacks this job's exact key: build what clippy builds.
+      - name: Refresh main's Rust cache with the Windows lint build
+        if: env.PLANNED != 'true' && steps.rust-cache-lookup.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          mkdir -p src-tauri/binaries && touch src-tauri/binaries/ontology-atlas-mcp-x86_64-pc-windows-msvc.exe
+          cargo clippy --manifest-path src-tauri/Cargo.toml --locked $(node scripts/ci/rust-test-crates.mjs --set=platform) --all-targets
+
   test-rust-windows:
-    name: Test and lint Rust on Windows
+    name: Test Rust on Windows
     needs: plan
     if: ${{ needs.plan.outputs.windows == 'true' && (github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue'))) || github.event_name == 'push' }}
     runs-on: windows-2022
-    # budget: 900s (measured on 2026-11-29: eleven runs took 12 to 15 minutes, the tests step alone
-    # 649s, once the platform crates grew; the cold path after a Cargo.lock change compiles every
-    # dependency)
+    # budget: 900s (measured on 2026-12-12 without clippy: 417 and 667 s on an exact cache key, the
+    # nextest step 274 and 455 s; 839 s cold, as after a Cargo.lock change)
     timeout-minutes: 20
     env:
       PLANNED: ${{ needs.plan.outputs.windows }}
@@ -481,13 +571,12 @@ jobs:
         uses: dtolnay/rust-toolchain@6c977a6ca4077a0ceb28ffbe03f59d46e9ac8772 # master #182
         with:
           toolchain: 1.100.0
-          components: clippy
 
       # On a push that does not plan this job, only a missing exact key on main lets it go on.
       - name: Look up this job's Rust cache on main
         id: rust-cache-lookup
         if: env.PLANNED != 'true'
-        uses: Swatinem/rust-cache@c19371144df3bb44fab255c43d04cbc2ab54d1c4 # v2.9.1
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: src-tauri
           lookup-only: true
@@ -495,7 +584,7 @@ jobs:
 
       - name: Cache Rust build
         if: env.PLANNED == 'true' || steps.rust-cache-lookup.outputs.cache-hit != 'true'
-        uses: Swatinem/rust-cache@c19371144df3bb44fab255c43d04cbc2ab54d1c4 # v2.9.1
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: src-tauri
           # Only main saves: an entry a pull request saves is readable by that pull request alone.
@@ -524,14 +613,6 @@ jobs:
         if: env.PLANNED == 'true'
         run: pnpm exec vitest run src/shared/lib/vault-folder/native-vault src/entities/local-fs-handle/api/store.test.ts src/entities/vault-session/model/local-vault/agent-config-status.test.ts
 
-      # Before the tests: code that compiles only on Unix fails here in minutes, not after them.
-      - name: Lint Rust with clippy
-        if: env.PLANNED == 'true' && (needs.plan.outputs.platform == 'true')
-        shell: bash
-        env:
-          RUST_CRATES: ${{ needs.plan.outputs.crates }}
-        run: cargo clippy --manifest-path src-tauri/Cargo.toml --locked $(node scripts/ci/rust-test-crates.mjs --set=platform) --all-targets -- -D warnings
-
       # Pinned and checked like cargo-audit; unpacked into a folder of its own that the step puts on
       # PATH (the macOS runner has no Cargo bin folder), from standard input, since GNU tar reads a
       # `D:` in a path given to it as a remote host.
@@ -557,6 +638,12 @@ jobs:
           ./cargo-nextest --version
 
       # The `installed` crates read the checkout's node_modules, which only this job installs.
+      # Why: the step of the same name in the portable crates' job.
+      - name: Clear Cargo's test temporary folder
+        if: env.PLANNED == 'true' && (needs.plan.outputs.platform == 'true' || needs.plan.outputs.installed == 'true')
+        shell: bash
+        run: rm -rf src-tauri/target/tmp
+
       - name: Rust tests of the app and platform crates on Windows
         if: env.PLANNED == 'true' && (needs.plan.outputs.platform == 'true' || needs.plan.outputs.installed == 'true')
         shell: bash
@@ -575,14 +662,13 @@ jobs:
         if: env.PLANNED == 'true' && (contains(format(' {0} ', needs.plan.outputs.crates), ' vault-index '))
         run: node scripts/perf/vault-rows-equality.mjs
 
-      # Not planned on this push, and main lacks this job's exact key: build what clippy and the
-      # tests build. Nothing runs, so the JavaScript dependencies stay uninstalled.
-      - name: Refresh main's Rust cache with the Windows lint and test builds
+      # Not planned on this push, and main lacks this job's exact key: build what the tests build.
+      # Nothing runs, so the JavaScript dependencies stay uninstalled.
+      - name: Refresh main's Rust cache with the Windows test build
         if: env.PLANNED != 'true' && steps.rust-cache-lookup.outputs.cache-hit != 'true'
         shell: bash
         run: |
           node scripts/packaging/build-mcp-binary.mjs --debug --skip-verify
-          cargo clippy --manifest-path src-tauri/Cargo.toml --locked $(node scripts/ci/rust-test-crates.mjs --set=platform) --all-targets
           cargo test --manifest-path src-tauri/Cargo.toml --locked --no-run $(node scripts/ci/rust-test-crates.mjs --set=platform) $(node scripts/ci/rust-test-crates.mjs --set=installed)
 
   # On a manual run only: the installer is 23 runner-minutes and proves packaging, which the
@@ -619,7 +705,7 @@ jobs:
           toolchain: 1.100.0
 
       - name: Cache Rust build
-        uses: Swatinem/rust-cache@c19371144df3bb44fab255c43d04cbc2ab54d1c4 # v2.9.1
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: src-tauri
           # Only main saves: an entry a pull request saves is readable by that pull request alone.
@@ -738,7 +824,7 @@ jobs:
       - name: Look up this job's Rust cache on main
         id: rust-cache-lookup
         if: env.PLANNED != 'true'
-        uses: Swatinem/rust-cache@c19371144df3bb44fab255c43d04cbc2ab54d1c4 # v2.9.1
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: src-tauri
           lookup-only: true
@@ -746,7 +832,7 @@ jobs:
 
       - name: Cache Rust build
         if: env.PLANNED == 'true' || steps.rust-cache-lookup.outputs.cache-hit != 'true'
-        uses: Swatinem/rust-cache@c19371144df3bb44fab255c43d04cbc2ab54d1c4 # v2.9.1
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: src-tauri
           # Only main saves: an entry a pull request saves is readable by that pull request alone.
@@ -808,7 +894,7 @@ jobs:
       - name: Look up this job's Rust cache on main
         id: rust-cache-lookup
         if: env.PLANNED != 'true'
-        uses: Swatinem/rust-cache@c19371144df3bb44fab255c43d04cbc2ab54d1c4 # v2.9.1
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: src-tauri
           lookup-only: true
@@ -816,7 +902,7 @@ jobs:
 
       - name: Cache Rust build
         if: env.PLANNED == 'true' || steps.rust-cache-lookup.outputs.cache-hit != 'true'
-        uses: Swatinem/rust-cache@c19371144df3bb44fab255c43d04cbc2ab54d1c4 # v2.9.1
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: src-tauri
           # Only main saves: an entry a pull request saves is readable by that pull request alone.
@@ -851,6 +937,12 @@ jobs:
           rm cargo-nextest.tgz
           echo "$bin" >> "$GITHUB_PATH"
           ./cargo-nextest --version
+
+      # Why: the step of the same name in the portable crates' job.
+      - name: Clear Cargo's test temporary folder
+        if: env.PLANNED == 'true'
+        shell: bash
+        run: rm -rf src-tauri/target/tmp
 
       - name: Rust tests of the app and platform crates on macOS
         if: env.PLANNED == 'true'

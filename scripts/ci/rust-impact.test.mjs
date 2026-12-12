@@ -298,8 +298,10 @@ test('the plan splits the selection by OS set and starts only the jobs it needs'
   const store = planOutputs(planChanges([{ path: 'src-tauri/crates/store/src/lib.rs', versionOnly: false }], GRAPH), SETS);
   assert.equal(store.crates, `mcp-server ${APP_PACKAGE} store`.split(' ').sort().join(' '));
   assert.deepEqual([store.portable, store.platform, store.goldens, store.full], [true, true, true, false]);
+  assert.deepEqual([store.windows, store.windowsLint], [true, true], 'Windows tests and lints a platform crate');
   const script = planOutputs(planChanges([{ path: 'scripts/verify-windows/verify-windows-app-launch.mjs', versionOnly: false }], GRAPH), SETS);
   assert.deepEqual([script.mode, script.windows, script.platform, script.lint], ['none', true, false, false]);
+  assert.equal(script.windowsLint, false, 'a script change gives Windows clippy no crate to lint');
   const every = planOutputs(planChanges([{ path: 'rust-toolchain.toml', versionOnly: false }], GRAPH), SETS);
   assert.deepEqual([every.mode, every.full, every.goldens, every.windows], ['all', true, true, true]);
   assert.deepEqual(idleJobs(every), ALWAYS_EXEMPT_JOBS);
