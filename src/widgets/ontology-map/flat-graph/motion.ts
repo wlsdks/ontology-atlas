@@ -1,6 +1,7 @@
 import { cubicBezierAt } from "@/shared/motion/ease";
 import { EXIT_TRANSITION, MOTION, MOTION_EASE } from "@/shared/motion/tokens";
 import type { Point } from "../dial/dial-shapes";
+import { neuralSpreadHopMs } from "../model/dome-view/neural/neural-impact";
 import type { GraphAttention, GraphLine } from "./attention";
 
 /** A pointer resting on a concept for less than this lights nothing, so a sweep across the map never strobes. */
@@ -9,13 +10,17 @@ export const FLAT_HOVER_INTENT_MS = 80;
 /**
  * The Flat graph's attention timing. A lit set arrives as a wave: the focus first, the farthest lit
  * concept `waveMs` later, each concept rising over `riseMs` and each line drawing from its source end
- * over `drawMs`. Leaving runs on the exit clock and curve, faster than arriving.
+ * over `drawMs`. A selection's impact follows hop by hop, `impactHopMs` apart, every hop shortened
+ * equally when the whole spread would outlast `impactSpreadMs`. Leaving runs on the exit clock and
+ * curve, faster than arriving.
  */
 export const FLAT_MOTION = {
   hoverIntentMs: FLAT_HOVER_INTENT_MS,
   waveMs: MOTION.fast.duration * 1000,
   riseMs: MOTION.fast.duration * 1000,
   drawMs: MOTION.base.duration * 1000,
+  impactHopMs: MOTION.base.duration * 1000,
+  impactSpreadMs: 1_200,
   exitMs: EXIT_TRANSITION.duration * 1000,
 } as const;
 
@@ -67,7 +72,8 @@ function eased(table: Float64Array, t: number): number {
 
 /**
  * Wave delays of one lit set: 0 at the focus, `waveMs` at the lit concept farthest from it, the rest
- * by distance. O(lit).
+ * by distance. A lifted dependant at distance d starts d − 1 impact hops after the wave, so the
+ * impact arrives hop by hop. O(lit + lifted).
  */
 export function waveDelays(attention: GraphAttention, positionOf: (id: string) => Point | undefined, waveMs: number): Map<string, number> {
   const delays = new Map<string, number>();
@@ -83,6 +89,11 @@ export function waveDelays(attention: GraphAttention, positionOf: (id: string) =
     const at = positionOf(id);
     delays.set(id, at && far > 0 ? (Math.hypot(at.x - focus.x, at.y - focus.y) / far) * waveMs : 0);
   }
+  if (attention.lifted.size === 0) return delays;
+  let hops = 0;
+  for (const lifted of attention.lifted.values()) hops = Math.max(hops, lifted.distance - 1);
+  const hopMs = neuralSpreadHopMs(hops, FLAT_MOTION.impactHopMs, FLAT_MOTION.impactSpreadMs);
+  for (const [id, lifted] of attention.lifted) delays.set(id, waveMs + (lifted.distance - 1) * hopMs);
   return delays;
 }
 
@@ -221,8 +232,10 @@ export class GraphMotion {
     const out = this.out;
     const target = this.current.lit;
     const lit = target !== null && target.has(id);
-    const targetLit = lit ? 1 : 0;
-    const targetSink = target !== null && !lit ? 1 : 0;
+    const lifted = target === null || lit || this.current.lifted.size === 0 ? undefined : this.current.lifted.get(id);
+    const lift = lifted === undefined ? 0 : lifted.strength;
+    const targetLit = lit ? 1 : lift;
+    const targetSink = target !== null && !lit ? 1 - lift : 0;
     if (this.settled) {
       out[0] = targetLit;
       out[1] = targetSink;
@@ -231,9 +244,16 @@ export class GraphMotion {
     const i = this.index.get(id);
     const fromLit = i === undefined ? 0 : this.fromLit[i]!;
     const fromSink = i === undefined ? 0 : this.fromSink[i]!;
-    const p = this.conceptProgress(id, lit);
-    out[0] = fromLit + (targetLit - fromLit) * p;
-    out[1] = fromSink + (targetSink - fromSink) * p;
+    const p = this.conceptProgress(id, lit || lifted !== undefined);
+    if (lifted !== undefined && !this.exiting) {
+      // A lifted dependant sinks with the rest at once, then lifts as its hop arrives.
+      const sunk = this.conceptProgress(id, false);
+      out[0] = fromLit * (1 - sunk) * (1 - p) + targetLit * p;
+      out[1] = (fromSink + (1 - fromSink) * sunk) * (1 - p) + targetSink * p;
+    } else {
+      out[0] = fromLit + (targetLit - fromLit) * p;
+      out[1] = fromSink + (targetSink - fromSink) * p;
+    }
     const held = i === undefined ? 0 : this.hold[i]!;
     if (held > out[0]) {
       out[0] = held;
@@ -242,11 +262,11 @@ export class GraphMotion {
     return out;
   }
 
-  private conceptProgress(id: string, lit: boolean): number {
+  private conceptProgress(id: string, waved: boolean): number {
     const elapsed = this.now - this.startAt;
     if (elapsed < 0) return 0;
     if (this.exiting) return eased(EXIT_CURVE, elapsed / FLAT_MOTION.exitMs);
-    const delay = lit ? this.delays.get(id) ?? 0 : 0;
+    const delay = waved ? this.delays.get(id) ?? 0 : 0;
     return eased(ENTRY_CURVE, (elapsed - delay) / FLAT_MOTION.riseMs);
   }
 
@@ -288,7 +308,9 @@ export class GraphMotion {
     slot.current = current;
     const source = this.slotOf(line.from);
     if (this.hold[source] === 0) this.anchored.push(source);
-    if (reach > this.hold[source]!) this.hold[source] = reach;
+    // An impact line holds its dependant no brighter than the strength it lifts to.
+    const held = line.lift === undefined ? reach : Math.min(reach, line.lift);
+    if (held > this.hold[source]!) this.hold[source] = held;
     return n + 1;
   }
 
@@ -314,7 +336,32 @@ export class GraphMotion {
     return i;
   }
 
+  /**
+   * The same selection's lit set gains or changes its impact while that set is still arriving: the
+   * impact joins the running wave instead of starting the picture again. O(1).
+   */
+  private widens(attention: GraphAttention, now: number): boolean {
+    const current = this.current;
+    return now < this.endAt && current.lit !== null && attention.lit === current.lit && attention.selected && current.selected && attention.focusId === current.focusId;
+  }
+
+  /** Swaps in the wider attention on the running clock: the change's start and its snapshot stand. O(lines). */
+  private widen(attention: GraphAttention, reducedMotion: boolean, delaysOf: (a: GraphAttention) => ReadonlyMap<string, number>): void {
+    this.current = attention;
+    this.currentKeys.clear();
+    for (const line of attention.lines) this.currentKeys.add(line.key);
+    this.delays = delaysOf(attention);
+    let wave = 0;
+    for (const delay of this.delays.values()) wave = Math.max(wave, delay);
+    const entry = Math.max(FLAT_MOTION.exitMs, wave + Math.max(FLAT_MOTION.riseMs, FLAT_MOTION.drawMs));
+    this.endAt = reducedMotion ? this.changedAt : Math.max(this.endAt, this.startAt + entry);
+  }
+
   private change(attention: GraphAttention, now: number, reducedMotion: boolean, delaysOf: (a: GraphAttention) => ReadonlyMap<string, number>): void {
+    if (this.widens(attention, now)) {
+      this.widen(attention, reducedMotion, delaysOf);
+      return;
+    }
     this.at(now);
     const seen = this.current.lit;
     if (seen !== null) for (const id of seen) this.slotOf(id);

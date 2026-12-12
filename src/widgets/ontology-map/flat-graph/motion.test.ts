@@ -7,10 +7,10 @@ const SINK = 0.14;
 const REST = 0.66;
 
 const line = (from: string, to: string): GraphLine => ({ from, to, kind: "needs", key: `needs:${from}>${to}`, weight: 1 });
-const rest: GraphAttention = { key: "rest", focusId: null, selected: false, lit: null, lines: [], reach: null, named: new Set(), tinted: new Set() };
+const rest: GraphAttention = { key: "rest", focusId: null, selected: false, lit: null, lines: [], reach: null, named: new Set(), tinted: new Set(), lifted: new Map(), impact: null };
 
 function attention(focusId: string, lit: string[], lines: GraphLine[], selected = false, tinted: string[] = [focusId]): GraphAttention {
-  return { key: `${focusId}|${selected ? 1 : 0}`, focusId, selected, lit: new Set(lit), lines, reach: null, named: new Set([focusId]), tinted: new Set(tinted) };
+  return { key: `${focusId}|${selected ? 1 : 0}`, focusId, selected, lit: new Set(lit), lines, reach: null, named: new Set([focusId]), tinted: new Set(tinted), lifted: new Map(), impact: null };
 }
 
 const POSITIONS: Record<string, { x: number; y: number }> = { a: { x: 0, y: 0 }, near: { x: 10, y: 0 }, far: { x: 100, y: 0 }, b: { x: 200, y: 0 }, other: { x: 300, y: 0 } };

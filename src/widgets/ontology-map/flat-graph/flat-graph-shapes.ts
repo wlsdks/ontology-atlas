@@ -112,6 +112,13 @@ export interface FlatGraphPaintTokens {
   lineDotPx: number;
   lineDotGapPx: number;
   lineDoubleGapPx: number;
+  /**
+   * A selection's impact by distance: the share of the way from the sink ink to full a dependant at
+   * 2, 3 and beyond lifts, and the strength of the "needed by" line its hop draws.
+   */
+  impactNear: number;
+  impactMid: number;
+  impactFar: number;
 }
 
 export interface FlatGraphInks {

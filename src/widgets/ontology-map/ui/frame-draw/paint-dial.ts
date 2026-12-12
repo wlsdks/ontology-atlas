@@ -8,6 +8,7 @@ import type { DialFrameMarks } from "../../dial/frame/marks";
 import type { DialFrameInput, DialFrameResult } from "../../dial/dial-shapes";
 import { paintDeferredFlatGraph, paintFlatGraphFrame } from "../../flat-graph/frame";
 import { readFlatGraphTokens } from "../../flat-graph/tokens";
+import { impactWalkedRelations } from "../../flat-graph/attention";
 import type { FlatGraphTokens } from "../../flat-graph/flat-graph-shapes";
 import { tierAssemblyAppear } from "../../morph/tier-assembly";
 import { spotlightRevealsHidden } from "../../model/visibility/tier-visibility";
@@ -66,6 +67,8 @@ function paintOwnedDial(frame: FrameInputs, contextAlphas?: ReadonlyMap<string, 
     nameObstacles: frame.panelInsets?.nameObstacles,
     mapTokens: tokens, dialTokens, labels: frame.dial?.labels ?? null, evidence: frame.dial?.evidence ?? null,
     hoveredNodeId: frame.hoveredNodeId, focusedNodeId: frame.focusedNodeId, agentFocusNodeId: frame.agentFocusNodeId,
+    selectionImpact: frame.dial?.selectionImpact ?? null,
+    impactWalked: frame.dial?.selectionImpact ? impactWalkedRelations(world.edges) : undefined,
     selectionPulse: pulse && selectionPulse ? { nodeId: selectionPulse.nodeId, ...pulse } : null,
     appearOf: (id) => Math.min(1, Math.max(0, appearById?.get(id) ?? 1)) * (frame.realmOutsideReturnAlphaById?.get(id) ?? 1),
     hubCount: hub ? String(dialConceptTotal(dial.model)) : null,

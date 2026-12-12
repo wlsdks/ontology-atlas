@@ -101,6 +101,9 @@
     --map-graph-line-dot-px: 1.2;
     --map-graph-line-dot-gap-px: 4;
     --map-graph-line-double-gap-px: 2.6;
+    --map-graph-impact-near: 0.6;
+    --map-graph-impact-mid: 0.42;
+    --map-graph-impact-far: 0.28;
 
     --map-graph-project: #9aa2ff;
     --map-graph-disc-fill: #0b0c12;

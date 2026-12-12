@@ -1,7 +1,7 @@
 import type { DialMarksResult } from "../dial/frame/marks";
 import { recordDialFrame } from "../dial/frame/frame";
 import type { DialFrameInput, DialFrameResult, DialModel } from "../dial/dial-shapes";
-import { cachedGraphAttention, type GraphAttention } from "./attention";
+import { cachedAttentionWithImpact, cachedGraphAttention, type GraphAttention } from "./attention";
 import { restArcs, zoomGrowth } from "./marks";
 import { FLAT_MOTION, graphMotionOf, waveDelays } from "./motion";
 import type { FlatGraphLayout, FlatGraphTokens } from "./flat-graph-shapes";
@@ -38,6 +38,8 @@ function linkProbes(model: DialModel): DialMarksResult["flows"]["links"] {
 let deferred: { plan: FramePlan; tokens: FlatGraphTokens; ground: string; warning: string } | null = null;
 
 const UNSETTLED_MIX = 0.999;
+/** No walked relations: an impact without them lifts its dependants and draws no hop line. */
+const NONE_WALKED: ReadonlySet<string> = new Set();
 const waveCache = new WeakMap<GraphAttention, { layout: FlatGraphLayout; delays: ReadonlyMap<string, number> }>();
 
 /** One attention's wave delays over this layout's positions, kept while the layout stands. */
@@ -61,7 +63,11 @@ export function paintFlatGraphFrame(input: DialFrameInput, tokens: FlatGraphToke
   const { model } = input.dial;
   const contextMode = input.contextAlphas !== undefined;
   const focusId = contextMode ? null : input.focusedNodeId ?? input.hoveredNodeId;
-  const attention = cachedGraphAttention(model, focusId, !contextMode && input.focusedNodeId !== null);
+  const selected = !contextMode && input.focusedNodeId !== null;
+  const base = cachedGraphAttention(model, focusId, selected);
+  // Only the person's selection carries its impact: a hover and the agent's focus never do.
+  const impact = input.selectionImpact ?? null;
+  const attention = selected && impact !== null && impact.focusId === input.focusedNodeId ? cachedAttentionWithImpact(model, base, impact, tokens.paint, input.impactWalked ?? NONE_WALKED) : base;
   const motion = graphMotionOf(input.worldKey, attention);
   const layout = input.dial.scene.graph!;
   motion.advance(attention, input.now, input.reducedMotion, (a) => wavesOf(a, layout));
@@ -84,7 +90,7 @@ export function paintFlatGraphFrame(input: DialFrameInput, tokens: FlatGraphToke
     drawnCount: built.plan.discs.length + built.plan.domains.length + built.plan.dots.length + built.plan.project.length,
     tier: built.tier, alphas: built.alphas, picks: built.picks, rows: built.rows, labelBoxes: built.labelBoxes,
     light: { attentionKey: attention.key, focused: attention.selected, inkMix: mix, chords: frameChords.items },
-    inkMix: mix, chordPresence: built.presence, marks: pool,
+    inkMix: mix, chordPresence: built.presence, marks: pool, impact: attention.impact,
   };
   recordDialFrame(input, result, {
     links: linkProbes(model),

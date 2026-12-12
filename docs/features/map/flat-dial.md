@@ -201,6 +201,23 @@ relations it states itself, the same rows its detail panel lists
 (`readConceptReach` and the map share `conceptLines`), one per far concept and
 direction. A capability's elements' relations are not rolled up into it.
 
+A selected capability, element or orphan also shows its impact: what a change
+to it reaches, by the same breadth-first walk over `depends_on` that MCP
+`impact` answers (`neuralImpactOfMapEdges`). Its own lines and lit set stay as
+they are. Every concept that depends on it through others, at distance 2 or
+more, lifts from the sink toward full ink: `--map-graph-impact-near` of the
+way at distance 2, `--map-graph-impact-mid` at 3 and `--map-graph-impact-far`
+beyond. Every `depends_on` relation the walk crosses one hop outward past
+the selection's own lines draws as a "needed by" taper in `--map-graph-reach`,
+narrower and fainter the farther its dependant lies. The impact arrives hop by
+hop after the selection's own wave, `--motion-base` apart, every hop shortened
+equally so the whole spread takes at most 1.2 s; with reduced motion it lands
+at once. No light travels along these lines and they carry no exit tag or
+caption. The camera frames only the selection's own lit set, so the impact
+never moves it. While such a line draws, the key adds "Used by, indirectly". A
+hover, the agent's focus, a domain and the project light no impact; hovering
+another concept while a selection stands keeps the selection's impact.
+
 - **Needs** (a directed relation from it): a filled taper, wide at the
   selection and pointed at what it needs, in `--map-graph-arc`.
 - **Needed by** (a directed relation into it): the same taper, wide at the

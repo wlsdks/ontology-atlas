@@ -183,6 +183,11 @@ export function TopologyMapRenderer({
     () => view3d && neural && canvasSelectedSlug !== null && neuralImpactOfMapEdges(edges, canvasSelectedSlug).hops > 1,
     [view3d, neural, canvasSelectedSlug, edges],
   );
+  // Flat lights what the person's selection reaches; an agent's focus and a hover never ask for it.
+  const flatSelectionImpact = useMemo(
+    () => (layoutView === "flat" && canvasSelectedSlug !== null ? neuralImpactOfMapEdges(edges, canvasSelectedSlug) : null),
+    [layoutView, canvasSelectedSlug, edges],
+  );
   const flatRingMemory = useFlatRingMemory(vaultIdentity);
   const morph = useMapLayoutMorph({
     view: layoutView,
@@ -285,6 +290,7 @@ export function TopologyMapRenderer({
             evidenceStates={dialEvidence}
             onFlatDialChange={handleFlatDialChange}
             impactLens={impactLensActive}
+            selectionImpact={flatSelectionImpact}
             loadProgress={arriving ? loadProgress : null}
             placingTierRead={placingTierRead}
             relationCaptions={mapRelationCaptions}
