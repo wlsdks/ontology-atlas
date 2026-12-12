@@ -854,7 +854,8 @@ function linuxBuildProblems(release: string): string[] {
   const check = (holds: boolean, problem: string) => holds || problems.push(problem);
   check(/^    needs: \[admit-release, build-mcp-programs\]$/m.test(header), "build-linux needs changed");
   check(/^    container:\n      image: ubuntu:22\.04@sha256:[0-9a-f]{64}$/m.test(header), "build-linux is not in ubuntu:22.04 pinned by digest");
-  check(JSON.stringify(keysAt(block, 4)) === JSON.stringify(["name", "needs", "runs-on", "container", "permissions", "timeout-minutes", "outputs", "env", "steps"]), `build-linux job keys are ${keysAt(block, 4).join(", ")}`);
+  check(JSON.stringify(keysAt(block, 4)) === JSON.stringify(["name", "needs", "runs-on", "container", "defaults", "permissions", "timeout-minutes", "outputs", "env", "steps"]), `build-linux job keys are ${keysAt(block, 4).join(", ")}`);
+  check(/^    defaults: \{ run: \{ shell: bash \} \}$/m.test(header), "build-linux steps run under the container's sh, dash on Ubuntu, not bash");
   const permissions = linuxPermissionsProblem(header, "build-linux", "|contents: read");
   check(permissions === null, permissions ?? "");
   problems.push(...gateShapeProblems(stepsOf(block), LINUX_JOB_STEPS["build-linux"], "build-linux"));
@@ -914,7 +915,8 @@ function linuxSmokeProblems(release: string): string[] {
   const block = jobBlock(release, "smoke-linux");
   const check = (holds: boolean, problem: string) => holds || problems.push(problem);
   check(/^    needs: \[admit-release, build-linux\]$/m.test(header), "smoke-linux needs changed");
-  check(JSON.stringify(keysAt(block, 4)) === JSON.stringify(["name", "needs", "runs-on", "container", "strategy", "permissions", "timeout-minutes", "env", "steps"]), `smoke-linux job keys are ${keysAt(block, 4).join(", ")}`);
+  check(JSON.stringify(keysAt(block, 4)) === JSON.stringify(["name", "needs", "runs-on", "container", "defaults", "strategy", "permissions", "timeout-minutes", "env", "steps"]), `smoke-linux job keys are ${keysAt(block, 4).join(", ")}`);
+  check(/^    defaults: \{ run: \{ shell: bash \} \}$/m.test(header), "smoke-linux steps run under the container's sh, dash on Ubuntu, not bash");
   const permissions = linuxPermissionsProblem(header, "smoke-linux", "|contents: read");
   check(permissions === null, permissions ?? "");
   problems.push(...gateShapeProblems(stepsOf(block), LINUX_JOB_STEPS["smoke-linux"], "smoke-linux"));
@@ -1046,6 +1048,8 @@ describe("Linux release jobs", () => {
 
   const planted: [string, (source: string) => string[], (source: string) => string][] = [
     ["the build floor is not pinned", linuxBuildProblems, (s) => plant(s, /(build-linux:[\s\S]*?image: ubuntu:22\.04)@sha256:[0-9a-f]{64}/, "$1")],
+    ["the build runs its steps under sh", linuxBuildProblems, (s) => plant(s, /(build-linux:[\s\S]*?)    defaults: \{ run: \{ shell: bash \} \}\n/, "$1")],
+    ["the smoke runs its steps under sh", linuxSmokeProblems, (s) => plant(s, /(smoke-linux:[\s\S]*?)    defaults: \{ run: \{ shell: bash \} \}\n/, "$1")],
     ["the build moves to Ubuntu 24.04", linuxBuildProblems, (s) => plant(s, /(build-linux:[\s\S]*?image: )ubuntu:22\.04/, "$1ubuntu:24.04")],
     ["the build receives the updater key", linuxBuildProblems, (s) => plant(s, "          XDG_CACHE_HOME: /opt/appimage-tools\n", "          XDG_CACHE_HOME: /opt/appimage-tools\n          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}\n")],
     ["the build turns updater artifacts on", linuxBuildProblems, (s) => plant(s, "run: pnpm tauri build --bundles appimage,deb,rpm\n", "run: pnpm tauri build --bundles appimage,deb,rpm --config '{\"bundle\":{\"createUpdaterArtifacts\":true}}'\n")],

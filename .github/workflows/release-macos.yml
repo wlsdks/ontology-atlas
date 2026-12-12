@@ -766,6 +766,8 @@ jobs:
     runs-on: ubuntu-latest
     container:
       image: ubuntu:22.04@sha256:b000e69a50ff940390233025e7a337fb8469b509e2334fa4d018ac30f3e18cdb
+    # A container's default run shell is sh, dash on Debian and Ubuntu; these steps are bash.
+    defaults: { run: { shell: bash } }
     # budget: 1800s (not timed on a runner yet: a cold Rust release build of the app, as on macOS, plus
     # the three bundles; no build cache, like every build in this workflow)
     permissions:
@@ -960,6 +962,8 @@ jobs:
     runs-on: ubuntu-latest
     container:
       image: ${{ matrix.image }}
+    # A container's default run shell is sh, dash on Debian and Ubuntu; these steps are bash.
+    defaults: { run: { shell: bash } }
     strategy:
       fail-fast: false
       matrix:
