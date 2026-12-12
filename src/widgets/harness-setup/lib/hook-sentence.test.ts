@@ -74,6 +74,7 @@ describe('joinedMatcher', () => {
 
   it('gives a Codex shell script repeated across its shell tools one short phrase', () => {
     const { key } = hookSentence('PreToolUse', joinedMatcher(['Bash', 'exec_command', 'functions.exec_command']));
-    expect(t(`scopes.whenShort.${key}` as never, { matcher: '', event: '' })).toBe('명령 실행 전');
+    const say = t as unknown as (id: string, values: Record<string, string>) => string;
+    expect(say(`scopes.whenShort.${key}`, { matcher: '', event: '' })).toBe('명령 실행 전');
   });
 });

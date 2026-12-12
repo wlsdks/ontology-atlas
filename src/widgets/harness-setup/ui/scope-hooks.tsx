@@ -19,7 +19,7 @@ import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
 import { hookSentence, joinedMatcher } from '../lib/hook-sentence';
 import type { SetupGroupId, SetupItem } from '../model/harness-setup';
-import { displayPath, hookTitle, reportItemFor, scopeOptionKey, type ScopeHookGroup } from '../model/scope-hook-groups';
+import { displayPath, hookTitle, reportItemFor, scopeOptionKey, type ScopeHookGroup, type ScopeHookRow } from '../model/scope-hook-groups';
 import { excerptWindow, ExcerptFooter } from './HarnessExcerpt';
 import { Breakable, BREAKABLE } from './Breakable';
 import { HarnessToolGlyphs } from './HarnessToolGlyphs';
