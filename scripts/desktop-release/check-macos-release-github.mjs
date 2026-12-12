@@ -217,7 +217,7 @@ const reviewerRule = Array.isArray(signingEnvironment?.protection_rules)
   ? signingEnvironment.protection_rules.find((rule) => rule?.type === "required_reviewers")
   : null;
 if (Array.isArray(reviewerRule?.reviewers) && reviewerRule.reviewers.length > 0) {
-  fail(`${SIGNING_ENVIRONMENT} must not require a signing-stage reviewer; keep the human approval on the separate release publication environment.`);
+  fail(`${SIGNING_ENVIRONMENT} must not require a signing-stage reviewer; keep the approval on the separate release publication environment.`);
 }
 if (signingEnvironment?.can_admins_bypass !== false) {
   fail(`${SIGNING_ENVIRONMENT} must disable administrator bypass.`);

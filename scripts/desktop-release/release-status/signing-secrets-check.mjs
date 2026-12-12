@@ -45,7 +45,7 @@ const lacksCustomBranchPolicy = (environment) =>
 export function signingEnvironmentFailure(environment, defaultBranch) {
   const reviewerRule = reviewerRuleOf(environment);
   if (Array.isArray(reviewerRule?.reviewers) && reviewerRule.reviewers.length > 0) {
-    return `${SIGNING_ENVIRONMENT} must keep signing automatic; retain human approval only on the separate release publication environment.`;
+    return `${SIGNING_ENVIRONMENT} must keep signing automatic; retain approval only on the separate release publication environment.`;
   }
   if (environment?.can_admins_bypass !== false) {
     return `${SIGNING_ENVIRONMENT} must disable administrator bypass.`;
