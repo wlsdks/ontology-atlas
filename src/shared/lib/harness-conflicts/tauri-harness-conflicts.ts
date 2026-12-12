@@ -49,8 +49,8 @@ export interface ConflictFile {
   path: string;
   kind: ConflictFileKind;
   hunks: ConflictHunk[];
-  /** Places past the read's limit, as line numbers on side A. */
-  moreLines: number[];
+  /** Places past the read's limit, by line number on each side. */
+  morePlaces: { lineA: number; lineB: number }[];
   /** Up to three commits a side, newest first, that changed this file since the merge base. */
   commitsA: ConflictCommit[];
   commitsB: ConflictCommit[];
