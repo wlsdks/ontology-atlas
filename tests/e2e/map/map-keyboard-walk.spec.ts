@@ -225,15 +225,50 @@ test.describe("map keyboard walk", () => {
   });
 
   /**
+   * A zoom key often lands while the camera is still following the step before it. The zoom joins that
+   * move instead of ending it, so the node stepped to stays on the canvas. The keys are sent from inside
+   * the page, where the moment the camera is under way can be observed rather than timed.
+   */
+  test("zooming in while the camera still follows a step keeps the node stepped to on the canvas", async ({ page }) => {
+    const canvas = await focusCanvas(page);
+    await waitForMapStill(page);
+    await canvas.evaluate(async (element) => {
+      const press = (key: string) => element.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+      const underWay = () => {
+        const camera = window.__atlasMap?.camera();
+        const heading = window.__atlasMap?.cameraTarget?.();
+        return Boolean(window.__atlasMap?.selection().nodeId && camera && heading && Math.abs(heading.scale - camera.scale) > 0.1);
+      };
+      press("ArrowRight");
+      while (!underWay()) await new Promise(requestAnimationFrame);
+      for (let step = 0; step < 8; step += 1) press("+");
+    });
+    await waitForMapStill(page);
+
+    const shown = await page.evaluate(() => {
+      const probe = window.__atlasMap;
+      const camera = probe?.camera();
+      const node = probe?.nodes().find((n) => n.id === probe.selection().nodeId);
+      return node && camera ? { id: node.id, x: node.x, y: node.y, width: camera.width, height: camera.height } : null;
+    });
+    expect(shown, "the arrow key selected nothing").not.toBeNull();
+    const { id, x, y, width, height } = shown!;
+    expect(x >= 0 && y >= 0 && x <= width && y <= height, `${id} is off the ${width}x${height} canvas at ${Math.round(x)},${Math.round(y)}`).toBe(true);
+  });
+
+  /**
    * A person walking by keyboard must see the node they walked to. Zoomed in, a step reaches a
    * node that was off the canvas a moment before; the camera follows it onto the canvas and
    * out from behind the panel. Asserts "visible and not covered", not "exactly centred", since
    * the camera follows only when needed.
    */
   test("a node walked to from off the canvas comes into view, clear of every panel, and its branch inside the free area", async ({ page }) => {
+    // The walk starts on the project, whose neighbours a zoom leaves off the canvas. A first press instead takes
+    // whichever node the opening draw has nearest the centre by then, and some sit among close neighbours only.
+    await page.goto("/ko/topology/?guides=off&e2e=1&p=project%3Astorefront");
     await focusCanvas(page);
-    await page.keyboard.press("ArrowRight");
-    await expect.poll(() => selectedId(page), { timeout: 5_000 }).not.toBeNull();
+    await expect.poll(() => selectedId(page)).toBe("project:storefront");
+    await settleSelectedPosition(page);
 
     const offCanvasIds = () =>
       page.evaluate(() => {
@@ -245,16 +280,16 @@ test.describe("map keyboard walk", () => {
       });
     const covered: string[] = [];
     let walkedFromOffCanvas = 0;
-    for (const key of [...DIRECTIONS, ...DIRECTIONS, ...DIRECTIONS]) {
+    for (const key of DIRECTIONS) {
       // A selection frames its branch, so zoom in again before each step: the person looks close, then walks.
-      // Close enough that a neighbour can lie off the canvas from a settled start; four steps were
-      // enough only when the first press landed while the map was still being read.
       for (let step = 0; step < 8; step += 1) await page.keyboard.press("+");
       await settleSelectedPosition(page);
       const offBefore = new Set(await offCanvasIds());
+      const from = await selectedId(page);
       await page.keyboard.press(key);
       await settleSelectedPosition(page);
       const now = await selectedId(page);
+      expect(now, `${key} found no neighbour of ${from}, so nothing was walked to`).not.toBe(from);
       if (now && offBefore.has(now)) walkedFromOffCanvas += 1;
       const hit = await page.evaluate(() => {
         const probe = window.__atlasMap;
