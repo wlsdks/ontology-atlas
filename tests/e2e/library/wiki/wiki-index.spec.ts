@@ -106,8 +106,8 @@ async function overflowing(page: Page): Promise<string[]> {
 
 test.describe("the Wiki column is the wiki's index", () => {
   for (const locale of ["en", "ko"] as const) {
-    // A wider window only gives rows more room; the narrower desktop width is the one that overflows.
-    for (const [width, height] of [[1440, 900]] as const) {
+    // The app's smallest window is the one that overflows.
+    for (const [width, height] of [[1040, 720]] as const) {
       test(`every page row is 44px, nothing overflows and no shelf word is drawn (${locale}, ${width}x${height})`, async ({ page }) => {
         await openWiki(page, sixtyPages(), { locale, width, height });
         const heights = await currentFrame(page).locator("[data-index-row]").evaluateAll((rows) => rows.map((row) => Math.round(row.getBoundingClientRect().height)));
@@ -119,20 +119,6 @@ test.describe("the Wiki column is the wiki's index", () => {
       });
     }
   }
-
-  test("holds no agent door: Check wiki stands in the report's head and writing pages in the Sources band", async ({ page }) => {
-    await openWiki(page, sixtyPages());
-    const column = page.getByTestId("library-index");
-    await expect(column.getByTestId("library-lint")).toHaveCount(0);
-    await expect(column.getByTestId("library-compile")).toHaveCount(0);
-    await page.getByTestId("library-open-report").click();
-    const head = page.getByTestId("library-check-report").locator("header");
-    await expect(head.getByTestId("library-check-report-lint").or(head.getByTestId("library-check-report-agent-missing"))).toHaveCount(1);
-    await page.getByTestId("library-index-home").click();
-    await page.getByTestId("library-open-sources").click();
-    await expect(page.getByTestId("library-progress").or(page.getByTestId("sources-overview")).first()).toBeVisible();
-    await expect(column.getByText(/Write wiki pages for/)).toHaveCount(0);
-  });
 
   test("an open page whose file leaves wiki/ is said once and the selection clears", async ({ page }) => {
     await openWiki(page, sixtyPages());

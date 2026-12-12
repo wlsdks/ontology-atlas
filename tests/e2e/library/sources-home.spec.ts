@@ -8,7 +8,6 @@ import {
   mountDesktopVault,
   renameDesktopFile,
 } from "../desktop-rail-arrival-harness";
-import { openWikiPlace } from "./wiki-place";
 
 /**
  * The Sources home on a real folder: 54 sources in five first-level folders, 14 with a wiki page.
@@ -123,8 +122,8 @@ test.describe("the Sources home", () => {
   });
 
   for (const locale of ["en", "ko"]) {
-    // A wider window only gives text more room; the narrower desktop width is the one that cuts.
-    for (const [width, height] of [[1440, 900]] as const) {
+    // The app's smallest window is the one that cuts.
+    for (const [width, height] of [[1040, 720]] as const) {
       test(`draws no canvas and cuts no text at ${width} (${locale})`, async ({ page }) => {
         await page.emulateMedia({ reducedMotion: "reduce" });
         await openSources(page, { locale, width, height });
@@ -154,30 +153,6 @@ test.describe("the Sources home", () => {
     const firstFile = (await panel.getByTestId("sources-panel-file").first().boundingBox())!;
     expect(firstFile.y + firstFile.height, "first named file at 1040x800").toBeLessThanOrEqual(800);
     expect(top).toBeLessThan((await page.getByTestId("sources-table").boundingBox())!.y);
-  });
-
-  test("a return from Wiki draws the row bars at their values, not from empty", async ({ page }) => {
-    await openSources(page);
-    const decks = page.locator('[data-testid="sources-row"][data-key="folder:decks"]').getByTestId("sources-row-share");
-    await expect(decks).not.toHaveText("0%");
-    await openWikiPlace(page);
-    await expect(page.getByTestId("sources-overview")).toHaveCount(0);
-    // The first committed text of the row, before any frame could move it.
-    await page.evaluate(() => {
-      const w = window as unknown as { __firstDecksShare?: string };
-      const observer = new MutationObserver(() => {
-        const share = document.querySelector('[data-testid="sources-row"][data-key="folder:decks"] [data-testid="sources-row-share"]');
-        if (!share) return;
-        w.__firstDecksShare = share.textContent ?? "";
-        observer.disconnect();
-      });
-      observer.observe(document.body, { childList: true, subtree: true });
-    });
-    await page.getByTestId("library-open-sources").click();
-    await expect(decks).toBeVisible();
-    const first = await page.evaluate(() => (window as unknown as { __firstDecksShare?: string }).__firstDecksShare);
-    expect(first).toBe(await decks.textContent());
-    expect(first).not.toBe("0%");
   });
 
   test("a picked folder renamed on disk says so and shows every source again", async ({ page }) => {

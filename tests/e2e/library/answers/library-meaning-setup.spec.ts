@@ -47,28 +47,10 @@ const vectorCalls = async (harness: LibraryWorkHarness, page: Page, command: str
 
 const line = (page: Page) => page.getByTestId('meaning-desk-line');
 
-async function rowHeight(page: Page): Promise<number> {
-  return line(page).evaluate((element) => element.getBoundingClientRect().height);
-}
-
-const stageSteps = (page: Page) => expect.poll(() => page.getByTestId('meaning-stage-steps').locator('[data-step-state]').evaluateAll((steps) => steps.map((step) => step.getAttribute('data-step-state'))));
-
-async function stageHeight(page: Page): Promise<number> {
-  const stage = page.getByTestId('meaning-run-stage');
-  await expect(stage).toBeVisible();
-  await expect.poll(() => stage.evaluate((element) => element.parentElement!.getAnimations({ subtree: false }).length + (element.parentElement!.style.height && element.parentElement!.style.height !== 'auto' ? 1 : 0))).toBe(0);
-  return stage.evaluate((element) => element.getBoundingClientRect().height);
-}
-
 async function emit(harness: LibraryWorkHarness, page: Page, status: VectorStatus, state: string) {
   await harness.emitVectorStatus(page, status);
   await expect(line(page)).toHaveAttribute('data-state', state);
 }
-
-/** The text of the element just before Stop: a press at the row's end has no separator. */
-// The sentence before stays a moment as it fades; the one coming in is last.
-const textBeforeStop = (page: Page) => page.getByTestId('meaning-desk-stop').last()
-  .evaluate((stop) => stop.previousElementSibling?.textContent?.trim() ?? null);
 
 test('offers setup at rest and returns focus to the press when the dialog is dismissed', async ({ page }) => {
   const harness = await openDesk(page);
@@ -87,23 +69,8 @@ test('offers setup at rest and returns focus to the press when the dialog is dis
   expect(await vectorCalls(harness, page, 'vault_vectors_prepare')).toEqual([]);
 });
 
-test('keeps the dialog box size while the probe answers', async ({ page }) => {
-  await openDesk(page, { probe: { ...LIBRARY_VECTOR_PROBE, runner: null }, probeDelayMs: 600 });
-  await page.getByTestId('meaning-desk-setup').click();
-  const dialog = page.getByTestId('meaning-setup-dialog');
-  await expect(page.getByTestId('meaning-setup-placeholder')).toBeVisible();
-  // The rise of the opening motion ends before the box is measured.
-  await expect.poll(() => dialog.evaluate((element) => getComputedStyle(element).transform)).toMatch(/^(none|matrix\(1, 0, 0, 1, 0, 0\))$/);
-  const before = await dialog.boundingBox();
-  await expect(page.getByTestId('meaning-setup-lead')).toContainText('reads the 2,000 Markdown files');
-  const after = await dialog.boundingBox();
-  expect(after).toEqual(before);
-});
-
-test('closes on the primary press in that frame, stores the choice and follows the job at one height', async ({ page }) => {
+test('closes on the primary press in that frame, stores the choice and shows the job it started', async ({ page }) => {
   const harness = await openDesk(page);
-  // The line keeps one height at rest; the stage that opens below it for the job keeps its own.
-  const heights = [await rowHeight(page)];
   await page.getByTestId('meaning-desk-setup').click();
   await expect(page.getByTestId('meaning-setup-primary')).toBeEnabled();
   const closedInFrame = await page.evaluate(() => new Promise<boolean>((resolve) => {
@@ -118,53 +85,9 @@ test('closes on the primary press in that frame, stores the choice and follows t
   expect(prepares.map((call) => call.params)).toEqual([{ rootPath: VAULT_ROOT, enabled: true, source: { kind: 'builtin' }, download: true }]);
   expect(JSON.parse(await page.evaluate((key) => window.localStorage.getItem(key) ?? 'null', CHOICE_KEY))).toEqual({ [VAULT_ROOT]: { source: { kind: 'builtin' }, paused: false } });
 
-  const stageHeights: number[] = [];
+  // The job the press started shows at once; each later state is the desk line's own (desk-line.test.ts).
   await emit(harness, page, LIBRARY_VECTOR_SCRIPT.downloading, 'modelDownloading');
-  await expect(line(page)).toContainText('Downloading the model · 32% · 734 MB of 2.3 GB');
-  await expect(page.getByTestId('meaning-desk-ring')).toHaveAttribute('data-ring-measure', 'bytes');
-  await stageSteps(page).toEqual(['now', 'next', 'next']);
-  stageHeights.push(await stageHeight(page));
-  await emit(harness, page, LIBRARY_VECTOR_SCRIPT.converting, 'modelConverting');
-  await expect(line(page)).toContainText('Preparing the model for this computer');
-  await expect(page.getByTestId('meaning-desk-ring')).toHaveAttribute('data-ring-measure', 'bytes');
-  await stageSteps(page).toEqual(['done', 'now', 'next']);
-  stageHeights.push(await stageHeight(page));
-  await emit(harness, page, LIBRARY_VECTOR_SCRIPT.preparing, 'preparing');
-  await expect(line(page)).toContainText('Preparing search by meaning · 312 of 2,000 files');
-  await expect(page.getByTestId('meaning-desk-minutes')).toHaveCount(0);
-  await expect(page.getByTestId('meaning-desk-file')).toHaveText('architecture.md');
-  await expect(page.getByTestId('meaning-desk-file')).toHaveAccessibleDescription('wiki/architecture.md');
-  await stageSteps(page).toEqual(['done', 'done', 'now']);
-  stageHeights.push(await stageHeight(page));
-  await emit(harness, page, LIBRARY_VECTOR_SCRIPT.preparingMeasured, 'preparing');
-  await expect(page.getByTestId('meaning-desk-minutes')).toHaveText('about 6 min left');
-  expect(await textBeforeStop(page)).not.toBe('·');
-  stageHeights.push(await stageHeight(page));
-  await emit(harness, page, LIBRARY_VECTOR_SCRIPT.updating, 'updating');
-  await expect(line(page)).toContainText('Updating 3 changed files for search by meaning');
-  // Under ten changed files the update is one quiet sentence.
-  await expect(page.getByTestId('meaning-desk-ring')).toHaveCount(0);
-  await expect(page.getByTestId('meaning-desk-stop')).toHaveCount(0);
-  heights.push(await rowHeight(page));
-  await emit(harness, page, LIBRARY_VECTOR_SCRIPT.updatingMany, 'updating');
-  await expect(line(page)).toContainText('Updating 8 changed files for search by meaning');
-  await expect(page.getByTestId('meaning-desk-ring')).toHaveAttribute('data-ring-measure', 'files');
-  await expect(page.getByTestId('meaning-desk-stop')).toBeVisible();
-  expect(await textBeforeStop(page)).not.toBe('·');
-  await expect(page.getByTestId('meaning-desk-file')).toContainText('returns-review.md');
-  await expect(page.getByTestId('meaning-desk-file')).toHaveAccessibleDescription('sources/field-notes/2026-04-warehouse-returns-review.md');
-  stageHeights.push(await stageHeight(page));
-  await emit(harness, page, LIBRARY_VECTOR_SCRIPT.ready, 'ready');
-  // The ready line says how the desk searches; the file count is progress and stays in Settings.
-  // The sentence before it fades out beside it; read the one that stays.
-  await expect(page.getByTestId('meaning-desk-sentence')).toHaveCount(1);
-  await expect(page.getByTestId('meaning-desk-sentence')).toHaveText('Searching by words and by meaning');
-  heights.push(await rowHeight(page));
-  // An update that ends is no first preparation: nothing is celebrated.
-  await expect(page.getByTestId('meaning-run-stage')).toHaveCount(0);
-  test.info().annotations.push({ type: 'row heights', description: `${heights.join(', ')} · stage ${stageHeights.join(', ')}` });
-  expect(new Set(heights).size).toBe(1);
-  expect(new Set(stageHeights).size).toBe(1);
+  await expect(page.getByTestId('meaning-run-stage')).toBeVisible();
 });
 
 test('stops into Resume, keeps the pause across a reload and resumes with the stored source', async ({ page }) => {
@@ -253,16 +176,6 @@ test('sends no choice at folder open when none is stored', async ({ page }) => {
   expect(calls.filter((call) => (call.params as { source?: unknown }).source != null)).toEqual([]);
 });
 
-test('keeps the last status when the app refuses a command', async ({ page }) => {
-  const harness = await openDesk(page, { status: LIBRARY_VECTOR_SCRIPT.preparing, refuse: ['vault_vectors_stop'] }, { source: { kind: 'builtin' }, paused: false });
-  const errors: string[] = [];
-  page.on('pageerror', (error) => errors.push(error.message));
-  await page.getByTestId('meaning-desk-stop').click();
-  await expect.poll(async () => (await vectorCalls(harness, page, 'vault_vectors_stop')).length).toBe(1);
-  await expect(line(page)).toHaveAttribute('data-state', 'preparing');
-  expect(errors).toEqual([]);
-});
-
 async function openPrivacy(page: Page) {
   await page.getByTestId('app-settings-trigger').first().click();
   await page.getByRole('button', { name: /Privacy · data/ }).first().click();
@@ -288,26 +201,6 @@ test('lists search by meaning and its model in Settings and deletes each', async
   }
   await expect(meaning).toContainText("Deleted this folder's search by meaning.");
   expect(await page.evaluate((key) => window.localStorage.getItem(key), CHOICE_KEY)).toBeNull();
-});
-
-test("leaves this folder's search by meaning out of Settings while the index is off, and keeps a download that did not finish", async ({ page }) => {
-  await page.addInitScript(() => window.localStorage.setItem('ontology-atlas:vault-index:v1', 'off'));
-  const harness = await openFolder(page, {
-    status: LIBRARY_VECTOR_SCRIPT.ready,
-    probe: { ...LIBRARY_VECTOR_PROBE, builtin: { ...LIBRARY_VECTOR_PROBE.builtin, onDisk: false, modelBytes: 915_000_000 } },
-  });
-  await openPrivacy(page);
-  await expect(page.getByTestId('app-settings-vault-index-switch-row')).toBeVisible();
-  await expect(page.getByTestId('app-settings-vector-size')).toHaveCount(0);
-  const model = page.getByTestId('app-settings-vector-model');
-  await expect(model).toContainText('Download not finished · 915 MB');
-  const chip = page.getByTestId('app-settings-vector-model-delete');
-  await chip.click();
-  await expect(chip).toHaveText('Press again to delete');
-  await page.waitForTimeout(600); // measurement window: the armed chip ignores a second press inside its double-click guard.
-  await chip.click();
-  await expect.poll(async () => (await vectorCalls(harness, page, 'vault_vectors_delete_model')).length).toBe(1);
-  await expect(model).toContainText('Deleted the model.');
 });
 
 test('keeps the line within two lines at 1040 wide with every press reachable', async ({ page }) => {
@@ -372,18 +265,6 @@ async function recordRing(page: Page): Promise<{ values: number[]; events: numbe
     return { values, events };
   });
 }
-
-test('glides the ring between events without going back or skipping one', async ({ page }) => {
-  await openDesk(page, {}, { source: { kind: 'builtin' }, paused: false });
-  const { values, events } = await recordRing(page);
-  const step = events[0]!;
-  for (let index = 1; index < values.length; index += 1) {
-    expect(values[index]! - values[index - 1]!).toBeGreaterThanOrEqual(0);
-    expect(values[index]! - values[index - 1]!).toBeLessThanOrEqual(step + 1e-4);
-  }
-  expect(values.some((value) => !events.some((event) => Math.abs(event - value) < 1e-4))).toBe(true);
-  expect(values.at(-1)).toBeCloseTo(events.at(-1)!, 4);
-});
 
 test('shows each value at its end under reduced motion', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });

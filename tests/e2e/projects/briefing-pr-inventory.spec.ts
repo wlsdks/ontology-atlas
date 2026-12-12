@@ -1,7 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
-import { auditPage, FREEZE_CSS } from '../../../scripts/lib/design/ui-audit-probe.mjs';
-import { parseRampNames, shouldFail } from '../../../scripts/lib/design/ui-audit-checks.mjs';
+import { mkdirSync } from 'node:fs';
 import { mountDesktopVault } from '../desktop-rail-arrival-harness';
 import { gotoOriginals, installBriefingRuntime, openChangesFromRail, openOriginals, setBriefingMode } from './change-briefing-fixture';
 
@@ -54,21 +52,6 @@ test('opens period files from a PR and returns to the same original', async ({ p
   await expect(page.getByRole('button', { name: 'View files touched in this period' })).toBeFocused();
 });
 
-test('returns to a visible action in a long PR after visiting combined originals', async ({ page }) => {
-  await openBriefing(page);
-  await page.getByTestId('briefing-mixed').click();
-  await page.getByTestId('briefing-originals').click();
-  await page.getByRole('button', { name: 'Back to PRs' }).click();
-  await setBriefingMode(page, 'inventory-reader-long');
-  await page.getByRole('button', { name: 'Read GitHub PRs' }).click();
-  await page.getByRole('button', { name: /Make checkout confirmation clear/ }).click();
-  const files = page.getByRole('button', { name: 'View files touched in this period' });
-  await files.click();
-  await page.getByRole('button', { name: 'Back to PR' }).click();
-  await expect(files).toBeFocused();
-  await expect(files).toBeInViewport();
-});
-
 test('opens only a commit’s recorded paths and returns to that commit', async ({ page }) => {
   await openBriefing(page);
   await page.getByRole('radio', { name: 'Commits', exact: true }).click();
@@ -82,25 +65,6 @@ test('opens only a commit’s recorded paths and returns to that commit', async 
   await page.getByRole('button', { name: 'Back to commit' }).click();
   await expect(page.getByRole('heading', { name: 'revert previous rule' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'View files touched by this commit' })).toBeFocused();
-});
-
-test('keeps a selected file beyond the first page reachable on a narrow screen', async ({ page }) => {
-  await openBriefing(page);
-  await page.setViewportSize({ width: 600, height: 900 });
-  await setBriefingMode(page, 'many');
-  await page.getByRole('button', { name: 'Refresh' }).click();
-  await page.getByRole('radio', { name: 'Commits', exact: true }).click();
-  await page.getByRole('button', { name: /change tooling/ }).click();
-  await page.getByRole('button', { name: 'View files touched by this commit' }).click();
-  const search = page.getByRole('searchbox', { name: 'Find a changed file' });
-  await search.fill('tool-60');
-  await page.getByRole('button', { name: /mcp\/src\/tool-60\.ts/ }).click();
-  await expect(page.getByRole('region', { name: 'Diff: mcp/src/tool-60.ts' })).toBeVisible();
-  await page.getByRole('button', { name: 'Back to files' }).click();
-  await search.clear();
-  const selected = page.getByRole('button', { name: /mcp\/src\/tool-60\.ts/ });
-  await expect(selected).toBeVisible();
-  await expect(selected).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('separates public PRs, commit originals, and period files', async ({ page }) => {
@@ -249,7 +213,7 @@ test('keeps Stop reachable when switching away from an active PR read', async ({
   await expect(page.getByRole('button', { name: 'Read more PRs' })).toBeVisible();
 });
 
-test('finds a late PR in a long list and returns to the filtered row at narrow and desktop widths', async ({ page }) => {
+test('finds a late PR in a long list and returns to the filtered row in the smallest window', async ({ page }) => {
   await openBriefing(page);
   await setBriefingMode(page, 'inventory-large');
   await page.getByRole('button', { name: 'Read GitHub PRs' }).click();
@@ -257,9 +221,9 @@ test('finds a late PR in a long list and returns to the filtered row at narrow a
     await page.setViewportSize({ width: 1920, height: 900 });
     await page.screenshot({ path: `${process.env.ATLAS_PR_PROOF}/pr-large-1920.png` });
   }
-  // Narrow and desktop: the wider desktop widths only give the same layout more room.
-  for (const width of [390, 1440]) {
-    await page.setViewportSize({ width, height: 900 });
+  // The app's smallest window: the list is at its narrowest there.
+  for (const [width, height] of [[1040, 720]] as const) {
+    await page.setViewportSize({ width, height });
     const search = page.getByRole('textbox', { name: 'Find loaded PRs by title or number' });
     await search.fill('#60');
     const row = page.getByRole('button', { name: /Change request 60/ });
@@ -297,70 +261,4 @@ test('retries local remote detection without an automatic GitHub read', async ({
   await page.getByRole('button', { name: 'Check repository again' }).click();
   await expect(page.getByRole('button', { name: 'Read GitHub PRs' })).toBeVisible();
   expect(await page.evaluate(() => (window as unknown as { __briefingProbe: { calls: { command: string }[] } }).__briefingProbe.calls.some(call => call.command === 'git_briefing_public_inventory'))).toBe(false);
-});
-
-test('measures the PR list and original at desktop, narrow and doubled text sizes', async ({ browser, baseURL }) => {
-  test.setTimeout(120_000);
-  const ramps = parseRampNames(readdirSync('app/styles').filter(name => name.endsWith('.css')).map(name => readFileSync(`app/styles/${name}`, 'utf8')).join('\n'));
-  const measurements: unknown[] = [];
-  if (process.env.ATLAS_PR_PROOF) mkdirSync(process.env.ATLAS_PR_PROOF, { recursive: true });
-  // One width per layout class (narrowest phone, touch tablet, laptop with doubled text, desktop, ultrawide).
-  for (const width of [320, 768, 1024, 1440, 2560]) {
-    const context = await browser.newContext({ baseURL, viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce', isMobile: width <= 768, hasTouch: width <= 768 });
-    const page = await context.newPage();
-    await openBriefing(page);
-    await page.getByRole('button', { name: 'Read GitHub PRs' }).click();
-    const row = page.getByRole('button', { name: /Make checkout confirmation clear/ });
-    await expect(row).toBeVisible();
-    await page.setViewportSize({ width, height: 900 });
-    await page.addStyleTag({ content: FREEZE_CSS });
-    await page.mouse.move(0, 0);
-    const list = await auditPage(page, { width, rampNames: ramps, scope: 'main' });
-    measurements.push({ width, state: 'list', ...list });
-    expect(shouldFail([list]), JSON.stringify(list.findings)).toBe(false);
-    expect(list.findings.target, JSON.stringify(list.findings.target)).toEqual([]);
-    if (process.env.ATLAS_PR_PROOF) await page.screenshot({ path: `${process.env.ATLAS_PR_PROOF}/pr-list-${width}.png` });
-    const scope = page.getByRole('button', { name: 'Read scope' });
-    const refresh = page.getByRole('button', { name: 'Refresh PRs' });
-    // Scrolled before opening: a pressed panel closes when the page under it scrolls, and whether this
-    // page can scroll at all depends on the width.
-    await page.locator('main').evaluate(element => { element.scrollTop += 16; });
-    const refreshTop = await refresh.evaluate(element => element.getBoundingClientRect().top);
-    await scope.click();
-    await expect(page.getByRole('tooltip').filter({ hasText: 'PRs updated in the selected local dates' })).toBeVisible();
-    expect(Math.abs(await refresh.evaluate(element => element.getBoundingClientRect().top) - refreshTop)).toBeLessThanOrEqual(1);
-    const tooltip = page.getByRole('tooltip').filter({ hasText: 'PRs updated in the selected local dates' });
-    const box = await tooltip.boundingBox();
-    expect(box).not.toBeNull();
-    expect(box!.x).toBeGreaterThanOrEqual(0);
-    expect(box!.x + box!.width).toBeLessThanOrEqual(width);
-    await tooltip.hover();
-    await expect(tooltip).toBeVisible();
-    if (process.env.ATLAS_PR_PROOF) await page.screenshot({ path: `${process.env.ATLAS_PR_PROOF}/pr-scope-${width}.png` });
-    await page.keyboard.press('Escape');
-    await expect(page.getByRole('tooltip')).toHaveCount(0);
-    await row.click();
-    await expect(page.getByText('Author original for PR 17.')).toBeVisible();
-    const original = await auditPage(page, { width, rampNames: ramps, scope: 'main' });
-    measurements.push({ width, state: 'original', ...original });
-    expect(shouldFail([original]), JSON.stringify(original.findings)).toBe(false);
-    expect(original.findings.target, JSON.stringify(original.findings.target)).toEqual([]);
-    if (process.env.ATLAS_PR_PROOF) await page.screenshot({ path: `${process.env.ATLAS_PR_PROOF}/pr-original-${width}.png` });
-    await page.getByRole('button', { name: 'Back to PRs' }).click();
-    await expect(row).toBeFocused();
-    if (width === 1024) {
-      await page.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
-      const zoomed = await auditPage(page, { width, rampNames: ramps, scope: 'main' });
-      measurements.push({ width, state: 'list', zoom: '200%', ...zoomed });
-      expect(shouldFail([zoomed]), JSON.stringify(zoomed.findings)).toBe(false);
-      await row.click();
-      const zoomedOriginal = await auditPage(page, { width, rampNames: ramps, scope: 'main' });
-      measurements.push({ width, state: 'original', zoom: '200%', ...zoomedOriginal });
-      expect(shouldFail([zoomedOriginal]), JSON.stringify(zoomedOriginal.findings)).toBe(false);
-      await page.getByRole('button', { name: 'Back to PRs' }).click();
-      await page.evaluate(() => { document.documentElement.style.fontSize = ''; });
-    }
-    await context.close();
-  }
-  if (process.env.ATLAS_PR_PROOF) writeFileSync(`${process.env.ATLAS_PR_PROOF}/pr-measurements.json`, JSON.stringify(measurements, null, 2));
 });

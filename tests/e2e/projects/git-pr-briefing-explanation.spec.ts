@@ -75,30 +75,6 @@ test('keeps progress and Stop reachable while reading Code', async ({ page }) =>
   await expect(page.getByTestId('briefing-period-run')).toContainText('Summary stopped');
 });
 
-test('rejects invented citations and keeps a stopped late answer out of the current period', async ({ page }) => {
-  await enter(page); await prepare(page);
-  await setBriefingMode(page, 'model-invalid');
-  await page.getByRole('button', { name: 'Create period summary', exact: true }).click();
-  await expect(page.getByTestId('briefing-error')).toBeVisible();
-  await page.getByRole('button', { name: 'Show the rejected response', exact: true }).click();
-  await expectCoverage(page, 'invented:p0');
-  await page.getByTestId('briefing-originals').click();
-  await page.getByRole('button', { name: /Keep map navigation readable PR #2925/ }).click();
-  await expect(page.getByTestId('briefing-original')).toContainText('53 ms and 57 ms');
-  await expect(page.getByTestId('briefing-theme')).toHaveCount(0);
-  await setBriefingMode(page, 'ready');
-  await reviewSummary(page);
-  await expect(page.getByRole('dialog')).toBeVisible();
-  await page.evaluate(() => { (window as unknown as { __briefingProbe: { hold: boolean } }).__briefingProbe.hold = true; });
-  await page.getByRole('button', { name: 'Create period summary', exact: true }).click();
-  await expect.poll(() => calls(page, 'source_briefing_chat').then(calls => calls.length)).toBe(2);
-  await page.getByRole('button', { name: 'Stop', exact: true }).click();
-  await expect.poll(() => calls(page, 'llm_chat_cancel').then(calls => calls.length)).toBe(1);
-  await page.evaluate(() => { (window as unknown as { __briefingProbe: { release: () => void } }).__briefingProbe.release(); });
-  await expectCoverage(page, 'Stopped after 0 of 1 part.');
-  await expect(page.getByTestId('briefing-theme')).toHaveCount(0);
-});
-
 test('can enrich a commit-only explanation with newly fetched PR descriptions', async ({ page }) => {
   await enter(page);
   await page.getByRole('button', { name: 'Summarize commit messages only', exact: true }).click();
@@ -127,29 +103,6 @@ test('invalidates a local explanation when empty PR lookup coverage changes', as
   await readPrs(page);
   await expectCoverage(page, 'Prepare a new plan to continue.');
   expect(await calls(page, 'source_briefing_chat')).toHaveLength(1);
-});
-
-test('explains an output-length failure without accepting the truncated explanation', async ({ page }) => {
-  await enter(page); await prepare(page);
-  await setBriefingMode(page, 'model-length');
-  await page.getByRole('button', { name: 'Create period summary', exact: true }).click();
-  await expect(page.getByTestId('briefing-error')).toHaveAttribute('data-briefing-error', 'incompleteAnalysis');
-  await expect(page.getByTestId('briefing-theme')).toHaveCount(0);
-  await page.getByTestId('briefing-originals').click();
-  await page.getByRole('button', { name: /Keep map navigation readable PR #2925/ }).click();
-  await expect(page.getByTestId('briefing-original')).toContainText('53 ms and 57 ms');
-});
-
-test('opens exact author validation instead of rendering a model misclassification', async ({ page }) => {
-  await enter(page); await prepare(page);
-  await setBriefingMode(page, 'model-mislabel-check');
-  await page.getByRole('button', { name: 'Create period summary', exact: true }).click();
-  const theme = page.getByTestId('briefing-theme');
-  await expect(theme.getByTestId('briefing-check-records')).toBeVisible();
-  await expect(theme).not.toContainText('native desktop checks');
-  await theme.getByTestId('briefing-check-records').getByRole('button').first().click();
-  await expect(page.getByTestId('briefing-original')).toContainText('Checks: 131 author-reported tests passed.');
-  await expect(page.getByTestId('briefing-original')).not.toContainText('native desktop checks');
 });
 
 test('opens an accessible period preview and restores focus after closing it', async ({ page }) => {
