@@ -416,11 +416,9 @@
   --card-pad: 16px;
   /*
    * `--measure-prose-steps` is the single measure: the line cap, document column, notice cards,
-   * header, meta bar and outline rail all derive from it. Authored prose runs at most 80 characters
-   * a line at every width (owner, 2026-12-12), so the step is calibrated by rendering, not by
-   * `ch`: 691 English strings (messages and the sample vault) set in Pretendard wrap at a median of
-   * 70 and a maximum of 80 characters at 55 steps; 56 already reaches 83, 66 reached 94.
-   * Spent at `--text-reading`, 55 steps give 524px (about 38 Hangul syllables).
+   * header, meta bar and outline rail all derive from it. 55 is the widest step at which rendered
+   * English prose stays within 80 characters a line
+   * (docs/records/decisions/2026-12-12-prose-measure-80-characters-d52a26e5-c443-4c63-a237-cfb6f2b2d906.md).
    */
   --measure-prose-steps: 55;
   /*

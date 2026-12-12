@@ -264,3 +264,4 @@ Tobler-style filtering keeps the few that matter; reverse it with `--map-graph-r
 - 2026-12-12: first draft.
 - 2026-12-12: Later 1 keeps Neural until Later 7, because the planner review found Neural holds the only shipped impact lighting.
 - 2026-12-12: the figures come from the existing TypeScript domain roll-up, memoised per edge list and bound to `domain_matrix` by the parity contract, because the app does not link the Rust graph crate and `/sample` has no Rust; moving them is the app-logic-in-Rust spec's slice 1.
+- 2026-12-12: the owner pulled Later 1 (Hex and the 3D tree leave the view switch; Neural stays) and the selection part of Later 7 (Flat lights what depends on a selected concept, hop by hop) into the first slice's pull request; impact rings and an A-to-B path stay in Later 7. Criteria 1, 2 and 8 wait for the owner to run them or waive them in the pull request.
