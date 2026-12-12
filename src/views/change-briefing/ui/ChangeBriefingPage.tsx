@@ -39,6 +39,7 @@ import { CommitInventory } from './CommitInventory';
 import { BriefingRepositoryStage } from './BriefingRepositoryStage';
 import { ChangeDigest, EmptyDigest, type DigestSelection } from './digest/ChangeDigest';
 import { PublicPullInventory } from './PublicPullInventory';
+import { NoCommitsStage } from './NoCommitsStage';
 import { ReleasesView } from './releases/ReleasesView';
 import { briefingStatus, digestPartialCount, isReadFailure, needsSourceChoice } from '../model/briefing-status';
 
@@ -445,7 +446,7 @@ export function ChangeBriefingPage() {
       frame="page"
       className="static z-auto"
       title={git('title')}
-      meta={sourceMissing ? undefined : <Button className="atlas-touch-floor atlas-touch-floor-wide" variant="ghost" size="sm" aria-label={git('changeRepository')} onClick={() => void chooseRepository()}>{(sourceChoice ?? data?.sourceRoot)?.split('/').at(-1) || git('chooseRepository')}</Button>}
+      meta={sourceMissing ? undefined : <Button className="atlas-touch-floor atlas-touch-floor-wide" variant="ghost" size="sm" aria-label={git('changeRepository')} onClick={() => void chooseRepository()}>{(sourceChoice ?? (data?.sourceRoot || (readProject ? null : root)))?.split('/').at(-1) || git('chooseRepository')}</Button>}
       actions={<>
         {sourceMissing ? null : <Button ref={originalsButtonRef} className="atlas-touch-floor atlas-touch-floor-wide" variant="ghost" size="sm" aria-pressed={view === 'originals'} data-testid="change-originals" onClick={view === 'originals' ? backToSummary : openOriginals}>{digestCopy('originals')}</Button>}
         <IconButton className="atlas-touch-floor atlas-touch-floor-wide" label={git('briefingSettings')} data-testid="briefing-settings" onClick={event => { event.currentTarget.focus({ preventScroll: true }); setSettingsOpen(true); }}><Settings2 size={16} aria-hidden /></IconButton>
@@ -464,7 +465,8 @@ export function ChangeBriefingPage() {
             ? { label: git('chooseRepository'), onClick: () => void chooseRepository(), icon: <FolderGit2 size={ICON_SIZE.md} aria-hidden /> }
             : { label: t('retry'), onClick: readAgain, icon: <RefreshCw size={ICON_SIZE.md} aria-hidden /> }} />
       </div>}
-      {view === 'digest' && !sourceMissing && digestStatus && digestStatus !== 'loading' && !isReadFailure(digestStatus) && <section role="status" data-testid="briefing-status" className="space-y-3 py-6">
+      {view === 'digest' && !sourceMissing && digestStatus === 'noCommits' && <NoCommitsStage testId="briefing-status" onRefresh={readAgain} />}
+      {view === 'digest' && !sourceMissing && digestStatus && digestStatus !== 'loading' && digestStatus !== 'noCommits' && !isReadFailure(digestStatus) && <section role="status" data-testid="briefing-status" className="space-y-3 py-6">
         <h2 className="text-title font-[var(--font-weight-strong)]">{t(digestStatus)}</h2>
         {digestStatus === 'noHistory' && <Button className="atlas-touch-floor atlas-touch-floor-wide" variant="outline" onClick={readAgain}>{t('retry')}</Button>}
       </section>}
@@ -495,7 +497,8 @@ export function ChangeBriefingPage() {
       {publicRead && section !== 'prs' && <div role="status" className="flex flex-wrap items-center gap-3"><p>{review('prLoading')}</p><Button className="atlas-touch-floor atlas-touch-floor-wide max-[769px]:min-h-11" variant="outline" size="sm" onClick={() => publicRead.abort()}>{git('stop')}</Button></div>}
       {commitActivity && (section !== 'commits' || !commitExplain) && <div role="status" className="flex flex-wrap items-center gap-3"><p>{review('commitRunning')}</p><Button className="atlas-touch-floor atlas-touch-floor-wide max-[769px]:min-h-11" variant="outline" size="sm" disabled={commitActivity.busy === 'cancelling'} onClick={commitActivity.stop}>{git('stop')}</Button></div>}
       {mixedActivity && section !== 'mixed' && <div role="status" className="flex flex-wrap items-center gap-3"><p>{review('combinedRunning')}</p><Button className="atlas-touch-floor atlas-touch-floor-wide max-[769px]:min-h-11" variant="outline" size="sm" disabled={mixedActivity.busy === 'cancelling'} onClick={mixedActivity.stop}>{git('stop')}</Button></div>}
-      {status && !(status === 'empty' && (section === 'prs' || activeFileOrigin)) && <section role="status" data-testid="briefing-status" className="space-y-3 py-6">
+      {status === 'noCommits' && <NoCommitsStage testId="briefing-status" onRefresh={refresh} />}
+      {status && status !== 'noCommits' && !(status === 'empty' && (section === 'prs' || activeFileOrigin)) && <section role="status" data-testid="briefing-status" className="space-y-3 py-6">
         <h2 className="text-title font-[var(--font-weight-strong)]">{t(status)}</h2>
         {status === 'empty' && <p>{t('emptyHint')}</p>}
         {needsSourceChoice(status) && <div className="flex flex-wrap gap-3"><Button className="atlas-touch-floor atlas-touch-floor-wide" variant="outline" onClick={() => { void pickTauriSourceDirectory(t('repository')).then(path => { if (path) { setSourceChoice(path); refresh(); } }); }}>{status === 'sourceUnavailable' ? t('retry') : git('chooseRepository')}</Button><Link className={controlClass({ shape: 'chip', hoverSurface: 'lift', hoverInk: 'strong' })} to="/$locale/projects/">{t('openProjects')}</Link></div>}

@@ -21,6 +21,7 @@ import { otherCheckState, requiredCheckState, runInFlight, runStillGoing } from 
 import { takeFastLock } from './direct-merge.mjs';
 import { FAST_LOCK_REF } from './landing-lock.mjs';
 import { mainBrowserNotes } from './main-health.mjs';
+import { readReleaseHold } from './release-hold.mjs';
 import { RUNNER_RERUNS, UNREPORTED_GRACE_MS, allRunsFinished, brokenRuns, cancelledRedVerdict, deterministicRed } from './workflow-runs.mjs';
 
 /**
@@ -275,6 +276,13 @@ export function settleHead({ train, deps, requiredContexts, token }) {
   // The drift check and the merge run under the fast-path lock, the lock a fast-path merge holds
   // between its last check and its merge, so neither can land between the other's check and merge.
   const { trainPr, other } = verdict;
+  // A green train keeps its verdict while a release runs, and lands on the first poll after it.
+  const hold = readReleaseHold(deps);
+  if (hold) {
+    if (hold !== train.heldFor) log(`train #${number} is green and waits: ${hold}`);
+    train.heldFor = hold;
+    return { outcome: 'wait' };
+  }
   if (!takeFastLock(deps, token, number)) {
     log(`a fast-path merge is holding ${FAST_LOCK_REF}; checking again next poll`);
     return { outcome: 'wait' };

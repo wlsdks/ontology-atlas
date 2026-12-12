@@ -19,6 +19,7 @@ import { timelineUnit } from '../../model/digest-timeline';
 import { filterRows, sequencesOf, type ReleaseRow } from '../../model/release-list';
 import type { ReleaseReading } from '../../model/use-release-reading';
 import { ChangeDigest, type DigestSelection } from '../digest/ChangeDigest';
+import { NoCommitsStage } from '../NoCommitsStage';
 import { ReleaseList } from './ReleaseList';
 
 const PAGE_SIZE = 40;
@@ -56,6 +57,7 @@ export function ReleasesView(props: ReleasesViewProps) {
   if (reading.listLoading) return <div data-testid="releases-view" className="min-h-40">
     <p role="status" className="motion-reading-in text-body text-[color:var(--color-text-secondary)]">{t('reading')}</p>
   </div>;
+  if (list?.status === 'no-commits' && !reading.listError) return <NoCommitsStage testId="releases-status" onRefresh={reading.refresh} />;
   if (reading.listError || !list || (list.status !== 'measured' && list.status !== 'partial')) {
     const status = reading.listError || !list ? 'readError' : STATUS_COPY[list.status] ?? 'sourceUnavailable';
     const choose = status === 'noSource' || status === 'sourceUngranted' || status === 'sourceUnavailable';

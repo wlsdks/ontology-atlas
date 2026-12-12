@@ -7,25 +7,28 @@ display_en: Desktop download decision
 display_ko: 데스크톱 내려받기 안내
 domain: domains/human-workbench
 elements: []
-path: src/views/download/ui/DownloadPage.tsx
+path: src/views/download/ui/files/DownloadFilesPage.tsx
 created_by: "agent:unknown"
 ---
 
 ## Definition
 
-Lets a visitor of the website compare the macOS and Windows installers, read their trust status, and decide whether to install the desktop app, on one page. The website opens no folder; the app is the only place Atlas works on a person's files.
+Lets a visitor of the website compare the macOS, Windows and Linux files of one release, read what each needs and how far it is trusted, and decide whether to install the desktop app, on one page. The website opens no folder; the app is the only place Atlas works on a person's files.
+
+Each system has one row, in the same order whatever computer the visitor uses (`src/views/download/ui/files/DownloadFilesPage.tsx:L14`). The Windows row says its beta is unsigned before its button (`src/views/download/ui/files/PlatformRow.tsx:L51-L52`).
 
 ## Includes
 
-- The per-platform installers with published release facts (URL, size, checksum) generated from the GitHub release.
-- The signed and notarized macOS DMGs, and the unsigned Windows x64 beta with its SmartScreen warning placed ahead of its own button.
-- A link to the read-only sample map (`/sample`) for a visitor who cannot install, and the MCP server's source-checkout guide for connecting a coding agent without the app.
+- The macOS DMG, the Windows x64 installer, and the Linux deb, rpm and AppImage, with sizes and SHA-256 hashes generated from the GitHub release.
+- The command that checks a downloaded file against its hash, per system.
+- A sample map and the MCP source guide for a device the app does not run on.
 
 ## Excludes
 
-- Building, signing, notarizing or publishing the installers; those are release scripts and workflows, not this page.
+- Building, signing, notarizing or publishing the files; release scripts and workflows own that.
+- The product introduction, which `/overview` serves.
 - Anything the installed app does after launch; the desktop first run owns that.
 
 ## Uncertainty
 
-- Carried over from the earlier hand-curated vault and re-pointed at the page file; the product-built vault had left this page out pending the owner's call. The release scripts it once listed as evidence were not re-read for this revision.
+- The release scripts that generate the published facts were not re-read for this revision.

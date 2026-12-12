@@ -31,6 +31,10 @@
   "openProjects": "Open Overview",
   "retry": "Try again",
   "noHistory": "This repository has no commits to read.",
+  "noCommits": {
+    "title": "No commits yet",
+    "body": "Make this repository's first commit, and what it changed appears here."
+  },
   "readError": "Could not read the commit history. Your dates are kept; try again.",
   "stale": "The repository changed while it was being read. Refresh to read it again.",
   "failed": {

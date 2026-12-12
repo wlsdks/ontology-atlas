@@ -1,6 +1,6 @@
 import type { ChangeBriefing } from '@/shared/lib/git/tauri-change-briefing';
 
-export type BriefingStatus = 'invalidRange' | 'readError' | 'loading' | 'stale' | 'noHistory' | 'noSource' | 'sourceUngranted' | 'sourceUnavailable' | 'empty';
+export type BriefingStatus = 'invalidRange' | 'readError' | 'loading' | 'stale' | 'noHistory' | 'noCommits' | 'noSource' | 'sourceUngranted' | 'sourceUnavailable' | 'empty';
 
 /** What the Changes page states instead of commits, or null when it shows them; each answer names its own cause. */
 export function briefingStatus({ root, hasRange, error, loading, data }: { root: string | null; hasRange: boolean; error: boolean; loading: boolean; data: ChangeBriefing | null }): BriefingStatus | null {
@@ -11,6 +11,7 @@ export function briefingStatus({ root, hasRange, error, loading, data }: { root:
   switch (data?.status) {
     case 'stale': return 'stale';
     case 'no-history': return 'noHistory';
+    case 'no-commits': return 'noCommits';
     case 'no-source': return 'noSource';
     case 'ungranted': return 'sourceUngranted';
     case 'measured': return data.commits.length ? null : 'empty';

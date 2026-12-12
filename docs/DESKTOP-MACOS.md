@@ -229,7 +229,11 @@ lane. When a last change still has to ship, put the version commit on that
 change's branch (or on the integration branch of parallel work) so one CI run
 covers both. Otherwise merge `origin/main` into the version branch and run
 `pnpm pr:land <version>` after everything else has merged, since the tag must
-name the head it leaves on `main`.
+name the head it leaves on `main`. From that merge until the release run ends,
+`pnpm pr:land` merges nothing else, so no other session has to be asked to wait;
+tag and dispatch within 15 minutes. A beta of a version `main` already carries
+is covered only from its dispatch. To land a fix a failing run needs, cancel
+that run first.
 
 ```bash
 pnpm desktop:release-preflight
