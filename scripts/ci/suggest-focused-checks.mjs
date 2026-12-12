@@ -382,7 +382,7 @@ export function runFocusedChecks({
     const builtSite = withoutBuiltSiteSpecs(commands);
     commands = builtSite.commands;
     if (builtSite.left.length > 0) {
-      stdout.write(`[focused-checks] --slice: ${builtSite.left.join(' ')} reads the built site; left for the integration tree's run.\n`);
+      stdout.write(`[focused-checks] --slice: ${builtSite.left.join(' ')} reads the built site; left for the integration tree's run. Alone it passes only built: pnpm build:unless-built && PLAYWRIGHT_STATIC=1 ${PLAYWRIGHT_PREFIX}${builtSite.left.join(' ')}\n`);
     }
   }
   if (commands.length === 0) {
@@ -570,7 +570,11 @@ export function runSuggestFocusedChecks({
     }
     const planned = suggestFocusedChecks(paths, { deletedPaths, commentOnlyPaths });
     const suggestions = slice ? sliceOnlySuggestions(planned) : planned;
-    stdout.write(`${formatFocusedCheckSuggestions(suggestions)}\n`);
+    // The list shows the Playwright runs as `--run` would start them, so a spec that reads the built
+    // site is listed with its build and `PLAYWRIGHT_STATIC=1`: copied by hand onto the dev server it
+    // can only fail.
+    const listed = slice ? suggestions : { ...suggestions, commands: collapsePlaywrightCommands(suggestions.commands) };
+    stdout.write(`${formatFocusedCheckSuggestions(listed)}\n`);
     if (!run) return 0;
     const checked = !explicit && baseRev ? tryContentTree({ cwd, spawn }) : null;
     const extra = also.filter((command) => !suggestions.commands.some((row) => row.command === command));

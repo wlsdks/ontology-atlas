@@ -160,6 +160,12 @@ pub(super) struct Entry {
     /// Held from a pass's last stop check through `plan`, and by a Delete, so a Delete never lands
     /// between them and a store is never made after it.
     plan_gate: Mutex<()>,
+    /// Held by the folder's job thread from its start until it exits, its last report included.
+    /// That report reads the store after the job is idle, and a next pass of another model
+    /// unlinks the store and makes a new one at its path: a connection still open on the old
+    /// file shares the new one's write-ahead log by name and corrupts it. So the next job's
+    /// thread waits for this one to end.
+    thread: Mutex<()>,
     pub(super) searcher: Mutex<Option<OpenSearcher>>,
     summary: Mutex<Option<(Model, Option<Summary>)>>,
     throttle: Mutex<(Throttle, Said)>,
@@ -173,6 +179,7 @@ impl Entry {
             state: Mutex::default(),
             ended: Condvar::new(),
             plan_gate: Mutex::new(()),
+            thread: Mutex::new(()),
             searcher: Mutex::new(None),
             summary: Mutex::new(None),
             throttle: Mutex::default(),

@@ -12,6 +12,7 @@ pub mod reader;
 mod records;
 mod units;
 pub mod verdict;
+mod waits;
 pub mod weekly;
 
 #[cfg(test)]

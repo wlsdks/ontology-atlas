@@ -3,12 +3,13 @@
 //! record type is parsed past and ignored. Lines over `MAX_LINE_BYTES` are skipped and counted.
 
 use super::records::{plain_name, Block, Content, Line, Message, Number, OTHER};
+use super::waits::waits;
 use super::{
     Stop, BIG_RESULT_CHARS, CONTEXT_BAR, LONG_CALL_MS, LONG_COMMAND_MS, MAX_LONG_COMMANDS,
     REPEAT_RUN, SUBAGENT_CALLS, TYPED_MESSAGES,
 };
 use crate::harness_improve::contract::{
-    CommandKey, HookTiming, Instance, Kind, KindFigure, Reason, SessionFile, SessionRow,
+    CommandKey, HookTiming, Instance, Kind, KindFigure, Reason, SessionFile, SessionRow, WAIT_RULE,
 };
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, HashMap};
@@ -294,9 +295,9 @@ impl<'k> Tally<'k> {
         }
     }
 
-    /// Records a tool call; `Some(true)` when it only checks again: a status call, or a Bash
-    /// command whose hash already ran in this file with no file changed since. `None` for a call
-    /// already seen.
+    /// Records a tool call; `Some(true)` when it only checks again: a status call, a Bash command
+    /// whose hash already ran in this file with no file changed since, or one that only waits or
+    /// checks status (`waits`). `None` for a call already seen.
     fn tool_use(&mut self, block: Block, at_ms: Option<u64>) -> Option<bool> {
         let id = block.id.and_then(|word| word.0).map(|id| id_key(&id))?;
         if self.calls.contains_key(&id) {
@@ -319,7 +320,8 @@ impl<'k> Tally<'k> {
                     *runs += 1;
                     repeat = *runs >= REPEAT_RUN;
                     let since_edit = |run: u32| self.last_edit.is_none_or(|edit| run > edit);
-                    check = self.last_run.get(&hash).is_some_and(|run| since_edit(*run));
+                    let rerun = self.last_run.get(&hash).is_some_and(|run| since_edit(*run));
+                    check = rerun || waits(&command);
                     self.last_run.insert(hash, number);
                 }
                 None => self.command_unknown = true,
@@ -697,10 +699,12 @@ impl<'k> Tally<'k> {
             gone: false,
             long_commands,
             long_commands_skipped,
+            wait_rule: WAIT_RULE,
         }
     }
 
-    /// Turns with no typed message since the turn before whose every tool call only checked again.
+    /// Turns with no typed message since the turn before whose every tool call only checked again
+    /// or only waited.
     fn waiting_turns(&self) -> Vec<&Turn> {
         self.turns
             .iter()
