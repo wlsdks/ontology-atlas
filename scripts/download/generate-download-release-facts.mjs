@@ -12,25 +12,12 @@ import path from "node:path";
 import { parseSha256Checksum } from "../lib/macos-artifact/macos-checksum.mjs";
 import { isReleaseTag, parseReleaseTag } from "../lib/release-tag.mjs";
 import { LINUX_UPDATER_PACKAGES } from "../desktop-release/build-updater-manifest.mjs";
+import { RELEASE_FACTS_FILES } from "./release-facts-files.mjs";
 
 const ROOT = process.cwd();
-const OUTPUT_PATH = path.join(
-  ROOT,
-  "src",
-  "views",
-  "download",
-  "model",
-  "macos-release.generated.ts",
-);
-/** The app layout reads this flag without importing the download view and its messages. */
-const PLATFORMS_OUTPUT_PATH = path.join(
-  ROOT,
-  "src",
-  "shared",
-  "config",
-  "site",
-  "release-platforms.generated.ts",
-);
+/** The page's facts, and the Linux flag the app layout reads without the download view's messages. */
+const [FACTS_FILE, PLATFORMS_FILE] = RELEASE_FACTS_FILES;
+const OUTPUT_PATH = path.join(ROOT, FACTS_FILE);
 const REPOSITORY = "wlsdks/ontology-atlas";
 const RELEASES_URL = `https://github.com/${REPOSITORY}/releases`;
 const DMG_NAME_PATTERN = /^ontology-atlas_(?<version>[^_]+)_(?<arch>aarch64)\.dmg$/;
@@ -389,12 +376,18 @@ export const LINUX_SHIPPED: boolean = ${linuxShipped(release)};
 `;
 }
 
-/** Every module the generator owns, each with the text this release renders into it. */
+const RENDERERS = new Map([
+  [FACTS_FILE, renderModule],
+  [PLATFORMS_FILE, renderPlatformsModule],
+]);
+
+/** Every file in `RELEASE_FACTS_FILES`, each with the text this release renders into it. */
 function renderedModules(release) {
-  return [
-    { outputPath: OUTPUT_PATH, text: renderModule(release) },
-    { outputPath: PLATFORMS_OUTPUT_PATH, text: renderPlatformsModule(release) },
-  ];
+  return RELEASE_FACTS_FILES.map((file) => {
+    const render = RENDERERS.get(file);
+    if (!render) fail(`no renderer writes ${file}.`);
+    return { outputPath: path.join(ROOT, file), text: render(release) };
+  });
 }
 
 function assetCounts(release) {
@@ -419,7 +412,7 @@ function compareModule(release) {
     .map(({ outputPath }) => path.relative(ROOT, outputPath));
   if (stale.length === 0) {
     console.log(
-      `[download-release-facts] ${path.relative(ROOT, OUTPUT_PATH)} and ${path.relative(ROOT, PLATFORMS_OUTPUT_PATH)} match the published ${release.tag} — ${assetCounts(release)}`,
+      `[download-release-facts] ${RELEASE_FACTS_FILES.join(" and ")} match the published ${release.tag} — ${assetCounts(release)}`,
     );
     return;
   }
@@ -438,10 +431,10 @@ function writeModule(release) {
     fs.mkdirSync(path.dirname(outputPath), { recursive: true });
     fs.writeFileSync(outputPath, text, "utf8");
   }
-  const relative = path.relative(ROOT, OUTPUT_PATH);
+  const written = RELEASE_FACTS_FILES.join(" and ");
   if (release.published) {
     console.log(
-      `[download-release-facts] wrote ${relative} and ${path.relative(ROOT, PLATFORMS_OUTPUT_PATH)} — ${release.tag}, ${assetCounts(release)}`,
+      `[download-release-facts] wrote ${written} — ${release.tag}, ${assetCounts(release)}`,
     );
     for (const asset of release.assets) {
       console.log(
@@ -454,7 +447,7 @@ function writeModule(release) {
       );
     }
   } else {
-    console.log(`[download-release-facts] wrote ${relative} — pre-release state for ${release.tag}`);
+    console.log(`[download-release-facts] wrote ${written} — pre-release state for ${release.tag}`);
   }
 }
 

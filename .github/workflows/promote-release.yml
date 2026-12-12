@@ -227,7 +227,7 @@ jobs:
 
       # The release token cannot push to protected main. `desktop:release-run` opens the
       # facts pull request with the operator's credentials; this artifact is the fallback.
-      # Apply both files: `download:release-facts:check` compares the pair.
+      # It carries every file in `scripts/download/release-facts-files.mjs`, which the check compares.
       - name: Upload protected release facts handoff
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
