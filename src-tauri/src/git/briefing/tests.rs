@@ -442,7 +442,7 @@ fn repository_diff_programs_do_not_run_when_opening_a_patch() {
 fn empty_period_and_unborn_source_do_not_fabricate_changes() {
     let f = Fixture::new();
     let _scope = f.grant();
-    assert_eq!(f.read(START, START + 10).status, "no-history");
+    assert_eq!(f.read(START, START + 10).status, "no-commits");
     f.commit(START - 1, "outside period");
     let result = f.read(START, START + 10);
     assert_eq!(result.status, "measured");
