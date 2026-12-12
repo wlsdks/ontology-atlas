@@ -212,8 +212,7 @@ jobs:
     needs: [changes, build]
     if: ${{ !cancelled() }}
     runs-on: macos-15
-    # budget: 960s (predicted from six whole runs on 2026-12-12, 38.5 shard-minutes on average over three
-    # shards, plus imbalance; the cold path adds the bounded browser install, whose 12-minute worst
+    # budget: 960s (measured 538, 559 and 822 s, run 48949183428, 2026-12-12; the cold path adds the bounded browser install, whose 12-minute worst
     # case ci-bounded-network.contract.test.ts owns). A run dispatched with `measure` adds about 11
     # minutes to each shard, predicted from the 8 it added to each of four.
     timeout-minutes: 32
