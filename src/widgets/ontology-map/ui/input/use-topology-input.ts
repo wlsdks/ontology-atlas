@@ -26,8 +26,9 @@ import { listenForGesturePinch } from "@/shared/lib/map-canvas/pointer/gesture-p
 import { keyboardZoomIntent } from "@/shared/lib/map-canvas/pointer/keyboard-zoom";
 import { createPinchWheelStream } from "@/shared/lib/map-canvas/pointer/wheel";
 import { type PointerMachineState } from "@/shared/lib/map-canvas/pointer/pointer-state-machine";
-import { type CameraTween, type ZoomEase } from "../../model/camera/camera-easing";
+import { type CameraTween, type CameraTweenEase, type ZoomEase } from "../../model/camera/camera-easing";
 import type { SelectionSource } from "../../model/camera/flat-selection-camera";
+import { keyboardZoomTarget } from "../../model/camera/keyboard-zoom-target";
 import type { ClusterChip } from "../../model/layout/density-gate";
 import { commitDomeEntrySweep } from "../../model/dome-view/frame";
 import type { DomeRuntime } from "../../model/dome-view/runtime";
@@ -107,7 +108,7 @@ interface Dependencies {
   lastActiveMsRef: RefObject<number>;
   onWalkDeadEnd: ((point: { x: number; y: number; } | null) => void) | null;
   runOverviewFit: () => void;
-  beginCameraTween: (target: CameraTarget, durationOverrideMs?: number) => void;
+  beginCameraTween: (target: CameraTarget, durationOverrideMs?: number, ease?: CameraTweenEase) => void;
   flyToNode: (slug: string) => void;
 }
 
@@ -413,17 +414,28 @@ export function useTopologyInput({
       const scaleMax = computeEffectiveCameraScaleMax(overviewEntryScale, tokens.cameraMaxZoomRatio, tokens.cameraScaleMax, worldRef.current?.dialScaleMax ?? undefined);
       let scaleMin = computeEffectiveCameraScaleMin(overviewEntryScale, tokens.cameraMinZoomRatio, tokens.cameraScaleMin, drawsFlatGraph(worldRef.current));
       const dome = domeRuntimeRef.current;
+      let running = cameraTweenRef.current;
       if (dome !== null && dome.active) {
         if (dome.fitScale !== null) scaleMin = Math.min(scaleMin, dome.fitScale);
         commitDomeEntrySweep(dome);
+        // The key stops a turn of the model, and the place the camera was going to was chosen for the turned pose.
+        if (dome.poseTween !== null) running = null;
         dome.poseTween = null;
       }
       const tscale = Math.min(scaleMax, Math.max(scaleMin, target.tscale * zoomIntent.factor));
       if (Math.abs(tscale - target.tscale) < 1e-6) return;
       const camera = cameraRef.current;
-      const { width, height } = viewportRef.current;
-      const next = { tx: camera.x.value, ty: camera.y.value, tscale };
+      const next = keyboardZoomTarget(camera, running, tscale);
       cameraTargetRef.current = next;
+      userDrivenCameraRef.current = true;
+      cameraGestureRevisionRef.current += 1;
+      dampingRef.current = tokens.cameraDampingDefault;
+      cameraAngularFreqRef.current = tokens.cameraSpringAngFreqInteractive;
+      if (running !== null) {
+        beginCameraTween(next, undefined, "out");
+        return;
+      }
+      const { width, height } = viewportRef.current;
       cameraTweenRef.current = null;
       zoomEaseRef.current = {
         target: next,
@@ -439,10 +451,6 @@ export function useTopologyInput({
         x: { value: camera.x.value, velocity: 0 },
         y: { value: camera.y.value, velocity: 0 },
       };
-      userDrivenCameraRef.current = true;
-      cameraGestureRevisionRef.current += 1;
-      dampingRef.current = tokens.cameraDampingDefault;
-      cameraAngularFreqRef.current = tokens.cameraSpringAngFreqInteractive;
       return;
     }
     const direction = walkDirectionForKey(e.key);

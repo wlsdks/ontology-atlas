@@ -80,7 +80,8 @@ pub(crate) fn hardened_repository(root: &Path) -> hardened_git::Repository {
     }
 }
 
-/// A config that cannot be read leaves no filter guard, so the run is refused.
+/// A config that cannot be read, or that names a program that cannot be turned off, leaves no
+/// guard, so the run is refused.
 fn refused(error: hardened_git::HardeningError) -> String {
     coded("git-command-failed", error)
 }
@@ -122,8 +123,19 @@ pub(super) fn run_git(cwd: &Path, args: &[&str]) -> Result<GitRun, String> {
 const NETWORK_GIT_DEADLINE: std::time::Duration = std::time::Duration::from_secs(120);
 
 /// Spawns so the wait has a deadline and the whole attempt is killed on expiry.
+///
+/// Every run that reaches a remote starts here. It is refused when the repository's own config, or
+/// a submodule's, would start a program in it: one to connect, sign in, sign or move large files
+/// with, or one that a pull itself could name on the way. A folder received with its `.git` would
+/// choose what runs. The person's own config keeps working.
 pub(super) fn run_network_git(cwd: &Path, args: &[&str]) -> Result<GitRun, String> {
     use std::process::Stdio;
+
+    let named =
+        hardened_git::repository_network_program(cwd, args, app_environment()).map_err(refused)?;
+    if let Some(setting) = named {
+        return Err(coded("network-local-command-config", setting));
+    }
 
     // Network verbs are fetch/pull, never commit, so hooks stay off (a `pull` must not
     // run a hostile `post-merge`/`post-checkout` hook just because the user clicked it); they keep

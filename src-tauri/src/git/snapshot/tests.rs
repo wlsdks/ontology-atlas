@@ -231,7 +231,16 @@ fn push_only_refuses_repository_commands_before_contacting_the_remote() {
             Some("origin/main".into()),
             false,
         );
-        assert_eq!(result.unwrap_err(), "push-local-command-config");
+        let setting = key.replace(".origin.", ".<name>.");
+        let refusal = format!("network-local-command-config: {setting}");
+        assert_eq!(result.unwrap_err(), refusal);
+
+        // The snapshot's own push: the commit stays here and nothing is sent.
+        let sent = git_snapshot(scratch.vault(), None, Some(true), None).unwrap();
+        let outcome = sent.push.expect("a push was asked for, so it is answered");
+        assert!(!outcome.pushed);
+        assert_eq!(outcome.message, Some(refusal));
+
         assert!(!marker.exists());
         assert_eq!(scratch.origin_main(), Some(before));
     }
@@ -268,7 +277,10 @@ fn push_only_refuses_commands_from_repository_config_includes() {
         Some("origin/main".into()),
         false,
     );
-    assert_eq!(result.unwrap_err(), "push-local-command-config");
+    assert_eq!(
+        result.unwrap_err(),
+        "network-local-command-config: core.sshCommand"
+    );
     assert!(!marker.exists());
     assert_eq!(scratch.origin_main(), Some(before));
 }
@@ -302,7 +314,10 @@ fn push_only_refuses_repository_remote_helper_path() {
         Some("origin/main".into()),
         false,
     );
-    assert_eq!(result.unwrap_err(), "push-local-command-config");
+    assert_eq!(
+        result.unwrap_err(),
+        "network-local-command-config: remote.<name>.vcs"
+    );
     assert!(!marker.exists());
     assert_eq!(scratch.origin_main(), Some(before));
 }
