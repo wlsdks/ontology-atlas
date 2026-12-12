@@ -85,7 +85,7 @@ export const OVERLAP_PROPOSAL = proposalFixture({
   bytesAdded: 169,
 });
 
-/** Turns spent only checking again whether a build or CI run had finished. */
+/** Turns spent only waiting for a build or CI run to finish or checking whether it had. */
 export const WAIT_TURNS_PROPOSAL = proposalFixture({
   kind: 'waitTurns',
   netShare: 0.21,

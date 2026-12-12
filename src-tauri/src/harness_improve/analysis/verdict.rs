@@ -4,7 +4,7 @@
 use super::units::{mean, units, Unit};
 use super::{DAY_MS, WEEK_MS};
 use crate::harness_improve::contract::{
-    Judgment, KeptRow, Kind, LedgerKeep, Proposal, SessionRow, StartingPoint, Verdict,
+    Judgment, KeptRow, Kind, LedgerKeep, Proposal, SessionRow, StartingPoint, Verdict, WAIT_RULE,
     WATCH_SESSIONS,
 };
 
@@ -111,7 +111,8 @@ fn after_values(units: &[Unit<'_>], keep_at_ms: u64) -> Vec<f64> {
 }
 
 /// The judgment a check at `now_ms` gives `keep`, or `None` while it is still watching. A
-/// starting point under 3 sessions reads Not enough history at once and for good.
+/// starting point under 3 sessions, or a waiting-turn starting point counted under an earlier
+/// `WAIT_RULE`, reads Not enough history at once and for good.
 pub(super) fn judge(keep: &LedgerKeep, units: &[Unit<'_>], now_ms: u64) -> Option<Judgment> {
     let after = after_values(units, keep.at_ms);
     let na = after.len() as u32;
@@ -122,7 +123,8 @@ pub(super) fn judge(keep: &LedgerKeep, units: &[Unit<'_>], now_ms: u64) -> Optio
         high: None,
         sessions: na,
     };
-    if point.sessions < MIN_SESSIONS {
+    let earlier_rule = keep.kind == Kind::WaitTurns && keep.wait_rule < WAIT_RULE;
+    if point.sessions < MIN_SESSIONS || earlier_rule {
         return Some(not_enough);
     }
     let age = now_ms.saturating_sub(keep.at_ms);

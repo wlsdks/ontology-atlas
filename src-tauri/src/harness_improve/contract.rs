@@ -14,6 +14,10 @@ use std::time::UNIX_EPOCH;
 pub const CHANGED_EVENT: &str = "harness-improve-changed";
 /// Every stored file carries it; a reader refuses another value rather than guess.
 pub const SCHEMA: u32 = 1;
+/// The rule a row's waiting turns were counted under: 1 counts a command that only waits on its
+/// first run. A row or Keep from before it reads 0; its waiting figure does not compare with one
+/// counted now.
+pub const WAIT_RULE: u32 = 1;
 /// At most this many proposals show at once; the rest are `more_count`.
 pub const MAX_PROPOSALS: usize = 3;
 /// After-sessions a kept change needs before it is judged without waiting for 28 days.
@@ -574,6 +578,9 @@ pub struct SessionRow {
     /// Long commands past `MAX_LONG_COMMANDS`, the oldest, dropped and so never compared.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub long_commands_skipped: u32,
+    /// `WAIT_RULE` when read; 0 in a row from before it.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub wait_rule: u32,
 }
 
 fn is_zero(count: &u32) -> bool {
@@ -626,6 +633,9 @@ pub struct LedgerKeep {
     pub write: KeepWrite,
     pub judgment: Option<Judgment>,
     pub undone_at_ms: Option<u64>,
+    /// The `WAIT_RULE` its starting point was counted under; 0 in a Keep from before it.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub wait_rule: u32,
 }
 
 /// `ledger.json`.
