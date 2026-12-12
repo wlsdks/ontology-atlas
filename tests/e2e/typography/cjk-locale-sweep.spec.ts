@@ -17,7 +17,12 @@ const VIEWPORTS = [
 
 const APP_ROUTES = ['topology', 'library', 'docs', 'architecture', 'agents', 'git', 'projects', 'no-such-page'] as const;
 /** The website's pages: the app does not carry them, so they are measured without the runtime. */
-const WEBSITE_ROUTES = ['overview', 'download'] as const;
+/** The website's pages, written out so the app-route runtime check reads them as the public pages they are. */
+const websitePages = (locale: string) =>
+  [
+    ['overview', `/${locale}/overview/?guides=off`],
+    ['download', `/${locale}/download/?guides=off`],
+  ] as const;
 const SETTINGS_PANES = ['screen', 'map', 'notify', 'agents', 'privacy', 'workspace', 'about', 'advanced'] as const;
 
 const SHOTS = process.env.E2E_SWEEP_SHOTS;
@@ -143,9 +148,9 @@ for (const { locale, viewport } of RUNS) {
 
     test("the website's pages keep their text whole", async ({ page }) => {
       await seedFirstRunSeen(page);
-      for (const route of WEBSITE_ROUTES) {
+      for (const [route, url] of websitePages(locale)) {
         await test.step(route, async () => {
-          await page.goto(`/${locale}/${route}/?guides=off`, { waitUntil: 'domcontentloaded' });
+          await page.goto(url, { waitUntil: 'domcontentloaded' });
           await measureRoute(page, route);
         });
       }
