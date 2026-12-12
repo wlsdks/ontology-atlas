@@ -65,7 +65,7 @@ test.describe("real browser text size setting at 200%", () => {
   });
 
   test("the selected shared tab keeps the enlarged line box within its bounds", async ({ page }) => {
-    await page.setViewportSize({ width: 1040, height: 900 });
+    await page.setViewportSize({ width: 1040, height: 720 });
     await openRouteInAppAtBrowserZoom(page, "/ko/automations/?guides=off");
     const selected = page.locator('[role="tab"][aria-selected="true"]');
     await expect(selected).toHaveCount(1);
@@ -101,7 +101,7 @@ test.describe("real browser text size setting at 200%", () => {
   for (const width of [1040] as const) {
     for (const route of TEXT_ZOOM_ROUTES) {
       test(`${route} · ${width}px: no text is clipped and unreachable`, async ({ page }) => {
-        await page.setViewportSize({ width, height: 900 });
+        await page.setViewportSize({ width, height: 720 });
         await openRouteInAppAtBrowserZoom(page, route);
         await expect(page.locator("main").first()).toBeVisible({ timeout: 30_000 });
         await page.evaluate(

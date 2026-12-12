@@ -276,10 +276,6 @@
       "seconds": 73.506,
       "tests": 5
     },
-    "gateway/ontology-ui.spec.ts": {
-      "seconds": 0.88,
-      "tests": 1
-    },
     "gateway/public-surface-health.spec.ts": {
       "seconds": 17.208,
       "tests": 8
