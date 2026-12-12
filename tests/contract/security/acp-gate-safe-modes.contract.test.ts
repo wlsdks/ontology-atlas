@@ -167,11 +167,11 @@ const TRANSCRIBED_FROM = {
    */
   claude: '@agentclientprotocol/claude-agent-acp@0.117.1',
   /**
-   * 2.14.0 src/AgentMode.ts (2.13.0 plus managed-requirement filtering, last checked 2026-12-12)
+   * 2.14.1 src/AgentMode.ts (2.13.0 plus managed-requirement filtering, last checked 2026-12-12)
    * keeps readOnly and workspace-write; Atlas excludes the latter because its workspaceWrite
    * sandbox permits edits before an approval.
    */
-  codexLaunch: '@agentclientprotocol/codex-acp@2.14.0',
+  codexLaunch: '@agentclientprotocol/codex-acp@2.14.1',
 };
 
 const REPO_ROOT = join(import.meta.dirname, '..', '..', '..');
