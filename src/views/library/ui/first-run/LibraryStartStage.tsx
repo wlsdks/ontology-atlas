@@ -97,7 +97,7 @@ export function LibraryStartStage({
         {found}
         {dropArea}
         {foundShown ? null : <div data-testid="library-start-where" className={styles.stack}>
-          <p className="text-body text-[color:var(--color-text-secondary)] [overflow-wrap:anywhere]">
+          <p className="max-w-[var(--measure-prose)] text-body text-[color:var(--color-text-secondary)] [overflow-wrap:anywhere]">
             {t("start.where", { folder: folderName, fileManagerName })}
           </p>
           <div className={styles.row}>
