@@ -478,14 +478,16 @@
   /*
    * `clamp(min, ideal, max)`: the minimum keeps two columns at the 1040 window with one whole
    * concept name per row, the ideal is a viewport ratio, the maximum is where extra width would
-   * become whitespace and belongs to the reader.
+   * become whitespace and belongs to the reader. Git wears the page box (`--page-max`), so at
+   * 1920 the timeline, a reader and the context column (400 + 620 + 500) fill its 1520px.
    */
-  --git-timeline-w: clamp(330px, 26vw, 500px);
+  --git-timeline-w: clamp(330px, 24vw, 400px);
   /* The track's lane: a 32px action; its caption hangs into the gap under the lane. */
   --git-lane-h: 56px;
-  /* At 2400 the track's two plates stay within one glance instead of 2300px apart. */
-  --git-page-max: 1960px;
-  /* The third column from 1900: the concept's neighbours and the document's commits. */
+  /*
+   * The third column, built only where it fits in the page box beside the timeline and a 540px
+   * reader (`GitWorkbench`): the concept's neighbours and the document's commits.
+   */
   --git-context-w: 500px;
   --git-setup-measure: 520px;
   /* Visual timestamp column in the list. At 72px, "29 minutes ago" was clipped

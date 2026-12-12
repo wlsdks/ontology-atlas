@@ -12,7 +12,7 @@ import { queueAgentChatIntent } from '@/shared/lib/agent-chat/agent-chat-intent'
 import { controlClass } from '@/shared/ui/control-class';
 import { cn } from '@/shared/lib/cn';
 import { useSwapHeight } from '@/shared/lib/render-timing/use-presence';
-import { PAGE_FRAME_FORM, PAGE_LEDE } from '@/shared/ui/tokens/page-frame';
+import { PAGE_FRAME, PAGE_FRAME_FORM, PAGE_LEDE } from '@/shared/ui/tokens/page-frame';
 import { agentsSearch } from '@/shared/lib/navigation/screen-searches';
 import { useReplaceSearch } from '@/shared/lib/navigation/use-replace-search';
 import { useScreenSearch } from '@/shared/lib/navigation/use-screen-search';
@@ -25,8 +25,12 @@ import { useFolderMcp } from '../model/use-folder-mcp';
 import { ChatAgentsTab } from './chat/ChatAgentsTab';
 import { McpTab } from './mcp/McpTab';
 
-/** The agent tabs' frame: they fill the window at every width, never a centred column. */
-const WIDE_FRAME = 'px-5 md:px-10 min-[125rem]:px-12';
+/**
+ * The agent tabs are a work area, so they wear the title bar's own box: the body's edges stand where
+ * the bar's folder name and last action do, and wider windows add equal margins. The rhythm under
+ * the bar stays the tabs' own.
+ */
+const WORK_FRAME = cn(PAGE_FRAME, 'pt-5 md:pt-5 lg:pb-6');
 
 export function AgentsPage({ search }: { search: AgentsSearch }) {
   const t = useTranslations('agents');
@@ -66,6 +70,8 @@ export function AgentsPage({ search }: { search: AgentsSearch }) {
 
   /* The chat tab is as tall as the window, so its list scrolls in its own column. */
   const fillsWindow = tab === 'agents';
+  /* With nothing found the chat tab's empty detail offers the search again, so the bar does not. */
+  const nothingFound = runtimes.runtimes !== null && runtimes.runtimes.length === 0;
   return (
     /*
      * Each destination view owns `<main>`, not the shell, or "skip to content" has no target.
@@ -94,7 +100,7 @@ export function AgentsPage({ search }: { search: AgentsSearch }) {
           </nav>
         }
         actions={
-          tab === 'models' ? null : (
+          tab === 'models' || (tab === 'agents' && nothingFound) ? null : (
             <Button
               variant="outline"
               size="sm"
@@ -114,10 +120,10 @@ export function AgentsPage({ search }: { search: AgentsSearch }) {
         aria-labelledby={`agents-tab-${tab}`}
         data-testid="agents-tabpanel"
         className={cn(
-          'min-w-0 pt-5 pb-6 max-lg:pb-[calc(var(--topology-mobile-bottom-tab-reserve)+24px)]',
-          tab === 'models' ? cn(PAGE_FRAME_FORM, 'pt-8 md:pt-10') : WIDE_FRAME,
+          'min-w-0 pb-6 max-lg:pb-[calc(var(--topology-mobile-bottom-tab-reserve)+24px)]',
+          tab === 'models' ? cn(PAGE_FRAME_FORM, 'pt-8 md:pt-10') : WORK_FRAME,
           fillsWindow && 'flex min-h-0 flex-1 flex-col',
-          tab === 'mcp' && 'pb-12',
+          tab === 'mcp' && 'pb-12 lg:pb-12',
         )}
       >
         {current.returnTo === 'changes' ? (

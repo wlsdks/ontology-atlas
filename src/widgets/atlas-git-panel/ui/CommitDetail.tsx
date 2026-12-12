@@ -78,7 +78,7 @@ export function CommitDetail({
   setFocusedConceptId: (id: string) => void;
   egoFor: (nodeId: string) => ConceptEgo | null;
   /**
-   * From 1900 the document's history and the concept's facts stand in the context column
+   * Where the context column fits, the document's history and the concept's facts stand in it
    * beside the reader; this is that column, and they render into it.
    */
   contextHost?: HTMLElement | null;
@@ -224,7 +224,7 @@ export function CommitDetail({
       </div>
     ) : null;
 
-  // From 1900 these parts stand in the context column; below it, in the reader's flow.
+  // Where the context column fits these parts stand in it; otherwise, in the reader's flow.
   const inContext = (node: React.ReactNode) => (contextHost ? createPortal(node, contextHost) : node);
 
   return (
