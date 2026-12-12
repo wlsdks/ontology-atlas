@@ -76,7 +76,7 @@ export const SCREEN_NAMESPACES = {
   '/$locale/_app/agents': ['agentConnect', 'agents', 'connectors', 'docsVault', 'gitBriefing', 'metadata', 'nativeErrors', 'openVaultCta', 'termHints'],
   '/$locale/_app/architecture': ['harness', 'harnessImprove', 'metadata', 'previewStage'],
   '/$locale/_app/automations': ['automations', 'metadata', 'openVaultCta'],
-  '/$locale/_app/changes': ['changeBriefing', 'changeDigest', 'gitBriefing', 'metadata', 'prBriefing', 'previewStage', 'releases'],
+  '/$locale/_app/changes': ['changeBriefing', 'changeDigest', 'gitBriefing', 'metadata', 'nativeErrors', 'prBriefing', 'previewStage', 'releases'],
   '/$locale/_app/docs': ['agentFiles', 'docsVault', 'editProvenance', 'metadata', 'ontologyRelations', 'skillParity', 'vaultWidgets'],
   '/$locale/_app/git': ['atlasGit', 'metadata', 'nativeErrors'],
   // The root address chooses between the first run and the map, so it reads both.
