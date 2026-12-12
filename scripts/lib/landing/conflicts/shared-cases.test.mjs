@@ -80,7 +80,8 @@ function places(marked) {
 function kindOf({ stages, marked }) {
   if (stages[1] && stages[3] && !stages[2]) return 'deletedByA';
   if (stages[1] && stages[2] && !stages[3]) return 'deletedByB';
-  return stages[2] && stages[3] && marked !== null ? 'text' : 'binary';
+  if (!stages[2] || !stages[3]) return 'otherName';
+  return marked === null ? 'binary' : 'text';
 }
 
 for (const shared of cases) {
