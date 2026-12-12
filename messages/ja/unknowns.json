@@ -58,6 +58,7 @@
   "raised": "人が保留にした文書です。開いて決めてください。",
   "unreadable": "{count, plural, other {#件の文書を読めませんでした}}",
   "turnRunning": "エージェントはまだ作業中です。",
-  "readFailed": "このフォルダの文書を読み込めませんでした。",
+  "readFailed": "このフォルダの不明点を読めませんでした",
+  "readFailedBody": "フォルダは何も変わっていないので、安心してもう一度読めます。",
   "readAgain": "もう一度読む"
 }

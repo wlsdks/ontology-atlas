@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
+import { FolderGit2, RefreshCw } from 'lucide-react';
 import { topologyReturnAddress } from '@/entities/knowledge-graph';
 import { Link } from '@/shared/ui/routing/link';
 import { cn } from '@/shared/lib/cn';
@@ -9,6 +10,9 @@ import { Input } from '@/shared/ui/fields/input';
 import { controlClass } from '@/shared/ui/control-class';
 import { BrandPortrait } from '@/shared/ui/marks/moru/brand-portrait';
 import { WaitStage } from '@/shared/ui/status/wait-stage';
+import { ReadFailedStage } from '@/shared/ui/status/read-failed-stage';
+import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
+import { PAGE_STAGE_FILL } from '@/shared/ui/tokens/page-frame';
 import { briefingRange, localDate, type CapabilityGroup } from '../../model/briefing-model';
 import type { ChangeDigest as Digest } from '../../model/change-digest';
 import { timelineUnit } from '../../model/digest-timeline';
@@ -47,6 +51,7 @@ export function ReleasesView(props: ReleasesViewProps) {
   const { reading } = props;
   const t = useTranslations('releases');
   const briefing = useTranslations('changeBriefing');
+  const gitCopy = useTranslations('gitBriefing');
   const { list } = reading;
   if (reading.listLoading) return <div data-testid="releases-view" className="min-h-40">
     <p role="status" className="motion-reading-in text-body text-[color:var(--color-text-secondary)]">{t('reading')}</p>
@@ -54,6 +59,12 @@ export function ReleasesView(props: ReleasesViewProps) {
   if (reading.listError || !list || (list.status !== 'measured' && list.status !== 'partial')) {
     const status = reading.listError || !list ? 'readError' : STATUS_COPY[list.status] ?? 'sourceUnavailable';
     const choose = status === 'noSource' || status === 'sourceUngranted' || status === 'sourceUnavailable';
+    if (status === 'readError' || status === 'stale' || status === 'sourceUnavailable') return <div className={PAGE_STAGE_FILL}>
+      <ReadFailedStage data-testid="releases-status" title={briefing(`failed.${status}.title`)} body={briefing(`failed.${status}.body`)}
+        action={status === 'sourceUnavailable'
+          ? { label: gitCopy('chooseRepository'), onClick: props.onChooseRepository, icon: <FolderGit2 size={ICON_SIZE.md} aria-hidden /> }
+          : { label: briefing('retry'), onClick: reading.refresh, icon: <RefreshCw size={ICON_SIZE.md} aria-hidden /> }} />
+    </div>;
     return <section role="status" data-testid="releases-status" className="space-y-3 py-6">
       <h2 className="text-title font-[var(--font-weight-strong)]">{briefing(status)}</h2>
       <Button className="atlas-touch-floor atlas-touch-floor-wide" variant="outline" onClick={choose ? props.onChooseRepository : reading.refresh}>{status === 'stale' ? briefing('refresh') : briefing('retry')}</Button>

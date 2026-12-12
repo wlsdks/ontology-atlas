@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
-import { CircleHelp } from 'lucide-react';
+import { CircleHelp, RefreshCw } from 'lucide-react';
 import { useLocale, useTranslations } from 'use-intl';
 
 import type { AcpEvent, AcpTurnCompletion, AcpTurnStart } from '@/features/acp-session';
@@ -20,7 +20,9 @@ import { cn } from '@/shared/lib/cn';
 import { useViewportBelow } from '@/shared/lib/use-viewport-below';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import type { RecordedUnknown } from '@/shared/lib/vault-folder/native-vault/tauri-recorded-unknowns';
-import { Button, buttonVariants, FeatureStage, PageHeaderBar, useToast, WaitStage } from '@/shared/ui';
+import { buttonVariants, FeatureStage, PageHeaderBar, useToast, WaitStage } from '@/shared/ui';
+import { ReadFailedStage } from '@/shared/ui/status/read-failed-stage';
+import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import { Link } from '@/shared/ui/routing/link';
 import { PAGE_FRAME, PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from '@/shared/ui/tokens/page-frame';
@@ -112,7 +114,7 @@ export function UnknownsPage() {
   // A folder switching for another: the first opening keeps the open-a-folder stage, its button busy.
   const vaultLoading = mode === 'local' && (vault.status === 'opening' || vault.status === 'loading');
   // Read once the folder's own manifest stands, so a switch reads the new folder once, not twice.
-  const { answer, failed, failedReason, readNow } = useRecordedUnknowns(mode === 'local' && !vaultLoading ? rootPath : null, vault.manifest);
+  const { answer, failed, readNow } = useRecordedUnknowns(mode === 'local' && !vaultLoading ? rootPath : null, vault.manifest);
   const rows = useMemo(() => answer?.rows ?? [], [answer]);
   const labels = useMemo(() => conceptLabels(vault.manifest?.docs ?? [], locale), [vault.manifest, locale]);
   const counts = useMemo(() => figureCounts(rows), [rows]);
@@ -424,16 +426,11 @@ export function UnknownsPage() {
               action={<OpenVaultCta testId="unknowns-open-vault" className="atlas-touch-floor atlas-touch-floor-wide" />}
             />
           ) : state === 'failed' ? (
-            <FeatureStage
+            <ReadFailedStage
               data-testid="unknowns-failed"
-              art={() => <UnknownsArtwork />}
               title={t('readFailed')}
-              body={failedReason ?? undefined}
-              action={(
-                <Button size="sm" data-testid="unknowns-read-again" onClick={() => void readNow()} className="atlas-touch-floor">
-                  {t('readAgain')}
-                </Button>
-              )}
+              body={t('readFailedBody')}
+              action={{ label: t('readAgain'), onClick: () => void readNow(), icon: <RefreshCw size={ICON_SIZE.md} aria-hidden />, testId: 'unknowns-read-again' }}
             />
           ) : state === 'empty' ? (
             <FeatureStage

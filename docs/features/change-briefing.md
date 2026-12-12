@@ -121,7 +121,13 @@ changes were counted; any other limited read says only that it is limited. An em
 period keeps the band with a quiet zero and the line saying what the page is for; below it, centred in
 the remaining height, the shared empty stage says nothing was merged and, when
 history holds a newer change, offers the latest changes. While history is read, the waiting mark stands in the centre of the
-content area.
+content area. A read that fails takes the wait's place under the period band: the
+shared failure stage (`ReadFailedStage`), one centred column of a short title, one
+sentence and one action. A history that could not be read or that moved during the
+read offers Try again with the same dates; a code folder that could not be read
+offers Choose Git repository. By release, a release list that could not be read is
+the same stage. A repository with no commits and invalid dates keep their one-line
+notice.
 
 ## By release
 

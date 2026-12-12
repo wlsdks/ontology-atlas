@@ -197,7 +197,8 @@
     "lastCommit": "最後のコミットは{ago}",
     "close": "閉じる"
   },
-  "unreadable": "今は{repo}を読めません。リポジトリフォルダをもう一度選んでください。",
+  "unreadable": "{repo}を読めませんでした",
+  "unreadableBody": "このMacでAtlasが読めるように、リポジトリフォルダをもう一度選んでください。",
   "choose": {
     "title": "エージェントが作業するGitリポジトリを選んでください",
     "action": "リポジトリフォルダを選ぶ"
@@ -210,7 +211,8 @@
     "title": "{repo}で作業中の場所はありません",
     "body": "マージ済みのワークツリーや長くそのままのワークツリーは下の棚にあります。"
   },
-  "notRepository": "{folder}フォルダはGitリポジトリではありません。リポジトリの最上位フォルダを選んでください。",
+  "notRepository": "{folder}フォルダはGitリポジトリではありません",
+  "notRepositoryBody": "リポジトリの最上位フォルダを選んでください。",
   "header": {
     "waiting": "返答待ち{count}",
     "sameFolder": "同じフォルダ{count}",

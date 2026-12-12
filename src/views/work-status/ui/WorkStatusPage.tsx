@@ -1,4 +1,5 @@
 import { useMemo, useState, useSyncExternalStore } from 'react';
+import { cn } from '@/shared/lib/cn';
 import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-reduced-motion';
 import { useTranslations } from 'use-intl';
 import { FolderGit2 } from 'lucide-react';
@@ -36,6 +37,7 @@ import { useWorktreeActivity } from '../model/use-worktree-activity';
 import { mergedCountKey, useMergedToday } from '../model/use-merged-today';
 import { WorkStatusReads } from './WorkStatusReads';
 import { WorkStatusStage } from './WorkStatusStage';
+import { ReadFailedStage } from '@/shared/ui/status/read-failed-stage';
 import { WorkshopPreviewStage } from './WorkshopPreviewStage';
 import { WaitingLine } from './WaitingLine';
 
@@ -140,9 +142,9 @@ export function WorkStatusPage() {
     if (picked === root) setReadAttempt(attempt => attempt + 1);
     else setChosen(picked);
   }
-  const chooseButton = (size: 'sm' | 'lg') => (
-    <Button size={size} variant={size === 'sm' ? 'ghost' : 'primary'} data-testid="work-status-choose" onClick={() => void chooseRepository()}>
-      <FolderGit2 size={size === 'sm' ? ICON_SIZE.md : ICON_SIZE.lg} aria-hidden />
+  const chooseButton = (
+    <Button size="sm" variant="ghost" data-testid="work-status-choose" onClick={() => void chooseRepository()}>
+      <FolderGit2 size={ICON_SIZE.md} aria-hidden />
       {t('choose.action')}
     </Button>
   );
@@ -151,7 +153,8 @@ export function WorkStatusPage() {
     // frame, and under Reduce Motion the global 0.01 ms transition paints that old height once.
     <main key="stage" id="main" data-work-status-surface className={MAIN_CLASS}>
       <PageHeaderBar frame="page" title={t('title')} />
-      <div className={`${PAGE_FRAME_FORM} ${PAGE_STAGE_FILL}`}>{stage}</div>
+      {/* Merged so the stage's bottom breath wins over the form frame's: every stage shares the wait's centre. */}
+      <div className={cn(PAGE_FRAME_FORM, PAGE_STAGE_FILL)}>{stage}</div>
     </main>
   );
 
@@ -164,11 +167,13 @@ export function WorkStatusPage() {
   }
   const folder = folderName(snapshot?.root || root);
   if (status === 'git-missing') return stagePage(<WorkStatusStage state="git-missing" title={git('install.title')} body={git('install.body')} />);
+  // A read that failed and a folder that is not a repository both end in choosing the folder again.
+  const chooseAgain = { label: t('choose.action'), onClick: choose, icon: <FolderGit2 size={ICON_SIZE.md} aria-hidden />, testId: 'work-status-choose' };
   if (status === 'unreadable') {
-    return stagePage(<WorkStatusStage state="unreadable" title={t('unreadable', { repo: folder })} action={chooseButton('lg')} />);
+    return stagePage(<ReadFailedStage data-testid="work-status-stage" data-work-status-state="unreadable" title={t('unreadable', { repo: folder })} body={t('unreadableBody')} action={chooseAgain} />);
   }
   if (status === 'no-history') {
-    return stagePage(<WorkStatusStage state="not-repository" title={t('notRepository', { folder })} action={chooseButton('lg')} />);
+    return stagePage(<ReadFailedStage data-testid="work-status-stage" data-work-status-state="not-repository" title={t('notRepository', { folder })} body={t('notRepositoryBody')} action={chooseAgain} />);
   }
 
   const baseBranch = snapshot?.baseBranch ?? 'main';
@@ -237,9 +242,9 @@ export function WorkStatusPage() {
                 { key: 'session', label: t('arrange.session'), testId: 'work-status-arrange-session' },
               ]}
             />
-            {chooseButton('sm')}
+            {chooseButton}
           </span>
-        ) : chooseButton('sm')}
+        ) : chooseButton}
       />
       {load.status === 'pending' || load.status === 'read' || load.status === 'failed' ? (
         <ComputerRow status={load.status} sample={load.sample} judgement={load.judgement} />
