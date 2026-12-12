@@ -12,13 +12,13 @@ import {
   DESKTOP_SMOKE_SITE_FILES,
   DESKTOP_SMOKE_THIRD_PARTY_LICENSES,
   evaluateDesktopSmoke,
-  resolveDownloadTitles,
+  resolveOverviewTitles,
   resolveRouteText,
 } from "./desktop-smoke.mjs";
 
 /** The expected copy expanded from the catalogue — the fixture uses the same source as the gate. */
 const ROUTE_TEXT = resolveRouteText();
-const TITLES = resolveDownloadTitles();
+const TITLES = resolveOverviewTitles();
 
 function write(root, relativePath, contents = "<!doctype html>") {
   const filePath = path.join(root, relativePath);
@@ -56,10 +56,10 @@ function makeCurrentFolders() {
   write(root, "manifest.json", JSON.stringify(manifest));
 
   for (const locale of DESKTOP_SMOKE_LOCALES) {
-    write(siteDir, `${locale}/download/index.html`, `<title>${TITLES[locale]}</title><main>${ROUTE_TEXT[`${locale}:/download`].join(" ")}</main>`);
+    write(siteDir, `${locale}/overview/index.html`, `<title>${TITLES[locale]}</title><main>${ROUTE_TEXT[`${locale}:/overview`].join(" ")}</main>`);
   }
   for (const file of DESKTOP_SMOKE_SITE_FILES) write(siteDir, file, "x");
-  write(siteDir, "assets/download-c3.js", DESKTOP_SMOKE_ROUTE_CHUNK_TEXT["/download"].join("\n"));
+  write(siteDir, "assets/download-c3.js", DESKTOP_SMOKE_ROUTE_CHUNK_TEXT["/overview"].join("\n"));
   return { root, appDir, siteDir, manifestPath, manifest };
 }
 
@@ -73,22 +73,22 @@ const failing = (report) => report.missing.map((check) => check.id);
  * changes bring the gate along.
  */
 test("desktop smoke wording is read from the live message catalog and refuses a retired key", () => {
-  assert.deepEqual(Object.keys(DESKTOP_SMOKE_ROUTE_TEXT_KEYS), ["/download"]);
-  assert.deepEqual(Object.keys(ROUTE_TEXT).sort(), ["en:/download", "ja:/download", "ko:/download", "zh:/download"]);
+  assert.deepEqual(Object.keys(DESKTOP_SMOKE_ROUTE_TEXT_KEYS), ["/overview"]);
+  assert.deepEqual(Object.keys(ROUTE_TEXT).sort(), ["en:/overview", "ja:/overview", "ko:/overview", "zh:/overview"]);
   for (const locale of DESKTOP_SMOKE_LOCALES) {
     assert.equal(TITLES[locale], JSON.parse(fs.readFileSync(`messages/${locale}.json`, "utf8")).metadata.homeTitle);
-    for (const fragment of ROUTE_TEXT[`${locale}:/download`]) {
+    for (const fragment of ROUTE_TEXT[`${locale}:/overview`]) {
       // Copy with an ICU placeholder renders differently from its source and cannot be found in the static HTML.
       assert.doesNotMatch(fragment, /[{}]/, `${locale} "${fragment}" carries an ICU placeholder`);
     }
   }
   // Two locales producing the same sentence means one catalogue was left untranslated.
-  assert.notDeepEqual(ROUTE_TEXT["en:/download"], ROUTE_TEXT["ko:/download"]);
+  assert.notDeepEqual(ROUTE_TEXT["en:/overview"], ROUTE_TEXT["ko:/overview"]);
 
-  assert.throws(() => resolveRouteText({ keysByRoute: { "/download": ["download.factStripRetired"] } }), /no longer exists/);
+  assert.throws(() => resolveRouteText({ keysByRoute: { "/overview": ["download.factStripRetired"] } }), /no longer exists/);
   // The key must be live and carry a placeholder: a deleted key makes the probe throw "missing key" instead.
-  assert.throws(() => resolveRouteText({ keysByRoute: { "/download": ["download.factShaLink"] } }), /ICU placeholder/);
-  assert.throws(() => resolveDownloadTitles({ locales: [] }), /at least one locale/);
+  assert.throws(() => resolveRouteText({ keysByRoute: { "/overview": ["download.factShaLink"] } }), /ICU placeholder/);
+  assert.throws(() => resolveOverviewTitles({ locales: [] }), /at least one locale/);
 });
 
 /**
@@ -215,12 +215,12 @@ test("desktop smoke follows a route's lazy chunks, and an unrelated chunk cannot
 test("desktop smoke detects drift in the download page the website serves", () => {
   const folders = makeCurrentFolders();
   try {
-    const page = path.join(folders.siteDir, "ko/download/index.html");
-    const [firstFragment] = ROUTE_TEXT["ko:/download"];
+    const page = path.join(folders.siteDir, "ko/overview/index.html");
+    const [firstFragment] = ROUTE_TEXT["ko:/overview"];
     fs.writeFileSync(page, fs.readFileSync(page, "utf8").replace(firstFragment, ""));
-    fs.writeFileSync(path.join(folders.siteDir, "en/download/index.html"), "<title>Old title</title>");
+    fs.writeFileSync(path.join(folders.siteDir, "en/overview/index.html"), "<title>Old title</title>");
     const report = evaluate(folders);
-    assert.deepEqual(failing(report).sort(), ["route-text:en:/download", "route-text:ko:/download", "route-title:en:/download"].sort());
+    assert.deepEqual(failing(report).sort(), ["route-text:en:/overview", "route-text:ko:/overview", "route-title:en:/overview"].sort());
     assert.match(report.nextAction, /drift/i);
   } finally {
     fs.rmSync(folders.root, { recursive: true, force: true });
