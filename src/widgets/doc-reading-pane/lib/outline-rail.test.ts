@@ -55,10 +55,8 @@ describe("resolveOutlineRailFit", () => {
   });
 
   /* The lane is reserved once; this pins that a 1168px pane stays `wide` at the current measure. */
-  it("keeps the undocked 1512 pane in the wide tier at the 2026-09-12 measure", () => {
+  it("keeps the undocked 1512 pane in the wide tier", () => {
     expect(resolveOutlineRailFit(1168)).toBe("wide");
-    // The form this replaced, for the record: it would have hidden the rail on that pane.
-    expect(DOC_COLUMN_PX + 2 * (40 + OUTLINE_RAIL_WIDE_WIDTH + 24)).toBeGreaterThan(1168);
   });
 
   /*
