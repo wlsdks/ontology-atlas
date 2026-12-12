@@ -231,7 +231,7 @@
     "mcp:catalogue:check-online": "node scripts/registry-snapshots/build-mcp-catalogue.mjs --check-online",
     "test:mcp:rpc": "node --test scripts/lib/mcp-test-rpc.test.mjs",
     "mcp:differential": "node scripts/mcp/differential/differential.mjs",
-    "mcp:differential:build": "cargo build --release -p mcp-server --features differential-inputs --manifest-path src-tauri/Cargo.toml",
+    "mcp:differential:build": "node scripts/mcp/differential/build-program.mjs",
     "mcp:differential:check": "node scripts/mcp/differential/write-corpus.mjs --check",
     "mcp:differential:freeze-vault": "node scripts/mcp/differential/freeze-vault.mjs",
     "mcp:program-size:check": "node --test scripts/mcp/program-size/program-size-verdict.test.mjs && node scripts/mcp/program-size/check-program-size.mjs",

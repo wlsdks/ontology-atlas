@@ -65,6 +65,18 @@ describe("CI builds the MCP program the contract tests start once per run", () =
     expect(upload).toContain("name: mcp-program");
   });
 
+  // Cargo keeps one build per profile, so a goldens build with other settings finds the shared Rust
+  // cache full and uses none of it.
+  it("builds the goldens program with the profile whose dependencies the shared cache holds", () => {
+    const goldens = read("scripts/mcp/differential/build-program.mjs");
+    expect(JSON.parse(read("package.json")).scripts["mcp:differential:build"]).toBe("node scripts/mcp/differential/build-program.mjs");
+    for (const setting of ["CARGO_PROFILE_RELEASE_LTO", "CARGO_PROFILE_RELEASE_CODEGEN_UNITS"]) {
+      const shared = new RegExp(`${setting}: "(\\w+)"`).exec(builder)?.[1];
+      expect(shared, `the shared program lost ${setting}`).toBeDefined();
+      expect(goldens).toContain(`${setting}: '${shared}'`);
+    }
+  });
+
   it("lets each lane that starts the program download it instead of building it", () => {
     for (const lane of ["gates", "unit", "mcp"]) {
       const job = jobBlock(workflow, lane);
