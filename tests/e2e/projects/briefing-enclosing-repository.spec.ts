@@ -25,8 +25,10 @@ async function open(page: Page, options: { enclosing: Enclosing }) {
       __TAURI_INTERNALS__: { invoke(command: string, args?: Record<string, unknown>): Promise<unknown> };
       __enclosingCalls: Call[];
       __enclosingAnswer: Enclosing;
+      __unborn: boolean;
     };
     runtime.__enclosingAnswer = enclosing;
+    runtime.__unborn = false;
     const native = runtime.__TAURI_INTERNALS__.invoke;
     const calls: Call[] = [];
     runtime.__enclosingCalls = calls;
@@ -37,6 +39,7 @@ async function open(page: Page, options: { enclosing: Enclosing }) {
       if (command.startsWith('git_change_')) return { ...empty, status: 'no-source', tags: [], unreadableNames: 0, walkStep: 0, walkLimit: 0 };
       if (command === 'git_source_briefing') {
         if (args.sourcePath !== project) return { ...empty, status: 'ungranted' };
+        if (runtime.__unborn) return { ...empty, status: 'no-commits' };
         const at = new Date((Number(args.startEpoch) + 3600) * 1000).toISOString();
         return {
           ...empty, status: 'measured', sourceRoot: project, snapshot: 'enclosing', head: 'a'.repeat(40), line: 'main', base: 'b'.repeat(40), tip: 'c'.repeat(40), netPaths: ['src/features/checkout/service.ts'],
@@ -46,6 +49,7 @@ async function open(page: Page, options: { enclosing: Enclosing }) {
       if (command === 'git_enclosing_repository') return runtime.__enclosingAnswer;
       if (command === 'git_init_project') {
         runtime.__enclosingAnswer = { root: project, untrackedProject: null };
+        runtime.__unborn = true;
         return { initialized: true, reason: null, repoRoot: project, branch: 'main', changedCount: 0 };
       }
       if (command === 'git_briefing_repositories') return [];
@@ -73,7 +77,7 @@ test('reads the Git repository an Atlas-made folder lives in without asking for 
   expect(made.filter(call => call.command === 'pick_source_directory')).toEqual([]);
 });
 
-test('starts Git in an untracked project on a press and reads it at once', async ({ page }) => {
+test('starts Git in an untracked project on a press, then waits for its first commit', async ({ page }) => {
   await open(page, { enclosing: { root: null, untrackedProject: PROJECT } });
   const stage = page.locator('[data-briefing-state="untracked-project"]');
   await expect(stage).toBeVisible();
@@ -83,6 +87,13 @@ test('starts Git in an untracked project on a press and reads it at once', async
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));
   expect((await calls(page)).filter(call => call.command === 'git_init_project')).toEqual([]);
   await start.click();
+  // A repository without a commit is no failure: it says what comes next, and the header names it.
+  const waiting = page.getByTestId('briefing-status');
+  await expect(waiting).toContainText('No commits yet');
+  await expect(waiting.getByRole('button')).toHaveText('Refresh');
+  await expect(page.getByRole('button', { name: 'Change repository', exact: true })).toHaveText('storefront');
+  await page.evaluate(() => { (window as unknown as { __unborn: boolean }).__unborn = false; });
+  await waiting.getByRole('button', { name: 'Refresh', exact: true }).click();
   await expect(page.getByTestId('change-digest')).toBeVisible();
   const made = await calls(page);
   expect(made.filter(call => call.command === 'git_init_project').map(call => call.args)).toEqual([{ vaultPath: VAULT, projectSlug: 'storefront' }]);
