@@ -156,13 +156,12 @@ test.describe('the vault switcher', () => {
     });
   }
 
-  /* The chip is its popover's toggle, in the map's command bar and in a page's title bar alike. */
+  /* The chip is its popover's toggle; the map's command bar stands for a page's title bar too. */
   for (const place of ['segment'] as const) {
     test(`a second press on the ${place} chip closes the popover once and it stays closed`, async ({ page }) => {
       test.setTimeout(120_000);
       await installDesktopRailRuntime(page);
       await mountDesktopVault(page);
-      if (place === 'bar') await page.getByTestId('app-nav-rail-item-agents').click();
       const chip = page.locator(`[data-testid="vault-switch-chip"][data-place="${place}"]`);
       await expect(chip).toBeVisible({ timeout: 60_000 });
       const popover = await openSwitcher(page, chip);
