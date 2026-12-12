@@ -871,7 +871,7 @@ graph. The separation is a property of the **walk**, not a filter applied later.
   Its Ontology lane registers `kind: "ontology"` read-only ACP review rounds: the runner may
   read `atlas-vault` and source evidence, records a bounded review summary, and refuses every
   ontology/file write and `finalize_project_meaning`. Its Documents lane opens the existing
-  Library round registration and draws the pass ledger (`src/widgets/round-ledger/`). The rail's Automations destination opens on the
+  Library round registration and draws the pass ledger (`src/widgets/round-ledger/`). The Automations destination opens on the
   Ontology lane (the map no longer repeats it as a toolbar chip, 2026-09-24); the retired
   `/library/?tab=rounds` address replaces itself with the Documents lane. No scheduler runs while no folder
   with a native root is open.
@@ -1295,11 +1295,16 @@ for observed read/completion events; it adds no polling or idle simulation.
 
 **One piece of code decides which nav item is active; each screen size shows a
 different list of buttons.** The desktop rail shows Map,
-Architecture, Wiki, Automations, Projects, Agents, Changes and Git. Agents carries
+Architecture, Wiki, Unknowns, Projects, Agents, Changes and Git. Agents carries
 three body tabs, `agents`, `models` and `mcp`, addressed by `?tab=`. The mobile bottom
 bar shows Map, Architecture, Wiki and Projects. The Wiki holds Sources and the pages;
-which list shows comes from the open folder's files (`describeVaultShape`,
-`destinationsForVaultShape`), never a setting. A folder is a codebase folder or an
+which list shows comes from the open folder's files (`describeVaultShape`;
+`railDestinationsForVaultShape` for the rail, `destinationsForVaultShape` for the `G` keys,
+the shortcut sheet and the bottom bar), never a setting. That codebase rail has no
+Automations or Work status tile: both pages open by address and by `g u` and `g w`, with no
+tile active, so a scheduled run's ring has no tile there. Without a folder, a page that
+opens without one keeps a rail of Wiki, Agents and Changes
+(`FOLDER_OPTIONAL_RAIL_DESTINATIONS`). A folder is a codebase folder or an
 organization folder: any concept document makes it a codebase folder, and an empty
 folder or none shows that rail. A folder with only wiki pages shows Wiki, Automations,
 Agents and Git, and the app's `/` opens the Wiki. A folder with documents under

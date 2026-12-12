@@ -58,9 +58,9 @@ test.describe('router contract', () => {
     await expect.poll(() => page.title()).toContain(en.metadata.pages.projects);
     const titleBefore = await page.title();
 
-    await page.getByTestId('app-nav-rail-item-automations').click();
-    await expect(page).toHaveURL((url) => url.pathname === '/en/automations/');
-    await expect.poll(() => page.title()).toContain(en.automations.title);
+    await page.getByTestId('app-nav-rail-item-git').click();
+    await expect(page).toHaveURL((url) => url.pathname === '/en/git/');
+    await expect.poll(() => page.title()).toContain(en.atlasGit.title);
     expect(await page.title()).not.toBe(titleBefore);
     await expect
       .poll(() => page.locator('[aria-live]').allInnerTexts(), { message: 'a live region reads the new title' })

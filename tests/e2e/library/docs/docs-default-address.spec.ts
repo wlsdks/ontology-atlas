@@ -36,14 +36,14 @@ test("a rail press made while the map's Documents view opens still reaches its d
   await page.getByTestId("map-open-documents").click();
   await expect.poll(chunks.count, { message: "the Documents view was still loading at the rail press" }).toBeGreaterThan(0);
 
-  await page.getByTestId("app-nav-rail-item-automations").click();
+  await page.getByTestId("app-nav-rail-item-git").click();
   await chunks.release();
-  await expect(page.getByTestId("automations")).toBeVisible();
+  await expect(page.getByTestId("git-page")).toBeVisible();
   // The Documents view that finished loading after the press may still name its default document; it
   // must not pull the person back to it.
   await waitForPageSettled(page);
-  await expect(page).toHaveURL((url) => url.pathname === "/en/automations/");
-  await expect(page.getByTestId("automations")).toBeVisible();
+  await expect(page).toHaveURL((url) => url.pathname === "/en/git/");
+  await expect(page.getByTestId("git-page")).toBeVisible();
 });
 
 test("a document the address could not open is announced once, not again after a view round trip", async ({ page }) => {

@@ -46,6 +46,19 @@ test.describe("left rail of the desktop shell", () => {
     expect(rail.hidden).toBe("true");
   });
 
+  test("Workshop without a folder keeps the rail of Library, Agents and Changes, with no tile of its own", async ({ page }) => {
+    await installDesktopRailRuntime(page);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/en/work-status/?guides=off");
+    await expect(page.locator("[data-page-title]").first()).toBeVisible({ timeout: 15_000 });
+    await railSettled(page);
+    const tiles = page.locator('[data-testid^="app-nav-rail-item-"]');
+    await expect(tiles).toHaveCount(3);
+    const ids = await tiles.evaluateAll((elements) => elements.map((el) => el.getAttribute("data-testid")));
+    expect(ids).toEqual(["app-nav-rail-item-library", "app-nav-rail-item-agents", "app-nav-rail-item-changes"]);
+    await expect(page.locator('[data-testid^="app-nav-rail-item-"][data-active="true"]')).toHaveCount(0);
+  });
+
   test("the map address has the rail", async ({ page }) => {
     await installDesktopRailRuntime(page);
     await page.setViewportSize({ width: 1512, height: 949 });

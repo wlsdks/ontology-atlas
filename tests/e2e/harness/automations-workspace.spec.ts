@@ -7,7 +7,8 @@ test.describe('Automations workspace', () => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await openFolderThen(page, '/ko/automations/?guides=off');
 
-    await expect(page.getByTestId('app-nav-rail-item-automations')).toHaveAttribute('aria-current', 'page');
+    // A codebase folder's rail has no Automations tile, so no tile claims this page.
+    await expect(page.locator('[data-testid^="app-nav-rail-item-"][aria-current="page"]')).toHaveCount(0);
     await expect(page.getByTestId('automations-tab-ontology')).toHaveAttribute('aria-selected', 'true');
     await expect(page.locator('[role="tabpanel"]')).toHaveAttribute('id', 'automations-tabpanel-ontology');
 

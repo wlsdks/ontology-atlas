@@ -9,7 +9,7 @@ import { waitForPageSettled } from "../settle";
 
 const DESTINATIONS = [
   { id: "library", url: /\/library\// },
-  { id: "automations", url: /\/automations\// },
+  { id: "changes", url: /\/changes\// },
   { id: "projects", url: /\/project\/fallback\/\?slug=/ },
   { id: "map", url: /\/topology\// },
 ] as const;
@@ -114,9 +114,29 @@ test.describe("rail destinations", () => {
       ).toEqual([]);
       expect(chrome.h1FocusVisible, `${destination.id}: title shows a focus ring`).toBe(false);
       expect(chrome.outline, `${destination.id}: title keeps an outline`).toMatch(/none|0px/);
-      if (destination.id === "automations") {
+      if (destination.id === "changes") {
         expect(chrome.h1Focused, "route change did not move focus to the title").toBe(true);
       }
+    }
+  });
+
+  test("a codebase folder's rail draws no Automations or Workshop tile, and both pages open by address with no tile active", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await installDesktopRailRuntime(page);
+    await mountDesktopVault(page);
+    await page.goto("/en/topology/?guides=off");
+    await expect(page.getByTestId("app-nav-rail-item-map")).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTestId("app-nav-rail-item-automations")).toHaveCount(0);
+    await expect(page.getByTestId("app-nav-rail-item-workStatus")).toHaveCount(0);
+
+    for (const route of ["/en/automations/", "/en/work-status/"]) {
+      await page.goto(`${route}?guides=off`);
+      await expect(page.locator("[data-page-title]").first(), `${route}: the page did not open`).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByTestId("app-nav-rail-item-map"), `${route}: the rail is gone`).toBeVisible();
+      await expect(page.locator('[data-testid^="app-nav-rail-item-"][data-active="true"]'), `${route}: a tile claims the page`).toHaveCount(0);
+      await expect(page.locator('[data-testid^="app-nav-rail-item-"][aria-current="page"]'), `${route}: a tile claims the page`).toHaveCount(0);
     }
   });
 
