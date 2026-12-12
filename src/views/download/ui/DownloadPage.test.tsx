@@ -61,6 +61,14 @@ vi.mock('../model/macos-release.generated', () => ({
   get WINDOWS_RELEASE() {
     return mocks.windowsRelease;
   },
+  LINUX_RELEASE: {
+    published: false,
+    prerelease: false,
+    tag: 'v1.0.0',
+    publishedAt: null,
+    releaseUrl: 'https://github.com/wlsdks/ontology-atlas/releases',
+    assets: [],
+  },
 }));
 
 const AARCH64_SHA = 'a'.repeat(64);

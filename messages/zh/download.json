@@ -5,13 +5,13 @@
   "primaryCtaPublished": "下载 Apple Silicon 版",
   "windowsDownloadCta": "下载 Windows x64 测试版",
   "factMinOsSuffix": "及以上",
-  "trustLine": "免费 · 无需注册 · 已通过 Apple 恶意软件检查",
-  "trustLineWindows": "免费 · 无需注册 · 未签名测试版，SmartScreen 可能会警告",
-  "trustLineHandheld": "免费 · 无需注册 · 无需安装",
-  "trustLineLinux": "免费 · 无需注册 · 提供校验和与更新密钥签名，未经公证",
+  "trustLine": "免费开源（MIT） · 无需注册 · 已通过 Apple 恶意软件检查",
+  "trustLineWindows": "免费开源（MIT） · 无需注册 · 未签名测试版，SmartScreen 可能会警告",
+  "trustLineHandheld": "免费开源（MIT） · 无需注册 · 无需安装",
+  "trustLineLinux": "免费开源（MIT） · 无需注册 · 提供校验和与更新密钥签名，未经公证",
   "heroWindowsCta": "Windows x64 测试版",
   "sampleCta": "查看示例地图",
-  "otherComputers": "{linux, select, shipped {应用可在 Apple Silicon Mac、Linux x64 和 Windows x64（测试版）上运行。在 Intel Mac 或手机上，可以查看 <sample>“示例地图”</sample>，或按照 <guide>《从源代码运行 MCP 服务器》</guide> 指南连接编码代理。} other {应用可在 Apple Silicon Mac 和 Windows x64（测试版）上运行。在 Intel Mac、Linux 或手机上，可以查看 <sample>“示例地图”</sample>，或按照 <guide>《从源代码运行 MCP 服务器》</guide> 指南连接编码代理。}}",
+  "otherComputers": "{linux, select, shipped {应用可在 Apple Silicon Mac、Linux x64 和 Windows x64（测试版）上运行。在 Intel Mac 或手机上，可以查看 <sample>“示例地图”</sample>，或按照 <guide>《从源代码运行 MCP 服务器》</guide> 指南连接编码智能体。} other {应用可在 Apple Silicon Mac 和 Windows x64（测试版）上运行。在 Intel Mac、Linux 或手机上，可以查看 <sample>“示例地图”</sample>，或按照 <guide>《从源代码运行 MCP 服务器》</guide> 指南连接编码智能体。}}",
   "githubCta": "在 GitHub 上查看源码",
   "windowsUnsignedShort": "未签名",
   "demoHeading": "打开本仓库文件夹的应用录屏",
@@ -28,7 +28,7 @@
     "code": {
       "title": "代码库",
       "for": "写给用 Claude Code 或 Codex 开发的人",
-      "body": "仓库里的 atlas 文件夹中，每个概念是一个 Markdown 文件：写明代码的某一部分做什么、为什么这样构建、哪些部分依赖它。",
+      "body": "仓库里的 atlas 文件夹中，每个概念是一个 Markdown 文件：写明代码的某一部分做什么、为什么这样构建、哪些部分依赖它。最初的文件由编码智能体读取代码起草，只有你接受的内容才会写入。",
       "points": {
         "map": "地图：在你的电脑上画出这些概念。概念写成之后代码若发生变化，地图会标出这个概念，提示复查。",
         "mcp": "MCP：Claude Code 或 Codex 工作时读取同一个文件夹，查找某个文件属于哪个概念、哪些部分依赖它。",
@@ -40,12 +40,12 @@
     },
     "fde": {
       "title": "FDE",
-      "for": "写给在客户组织内部工作的前线部署工程师",
-      "body": "组织文件夹记录客户实际如何运作。你的编码智能体读取你的笔记和对方交来的文档，写下一条条记录，每条都保留它是写下的、听到的还是看到的，何时，以及原话。不读取代码。",
+      "for": "写给前线部署工程师，以及任何在客户组织内部工作的人",
+      "body": "组织文件夹记录客户实际如何运作。你的编码智能体读取你的笔记和对方交来的文档，写下一条条记录，每条都保留它是写下的、听到的还是看到的，何时，以及原话。不读取代码。文件夹以普通文件留在你的电脑上，可以直接交接；编码智能体读取的内容会发送给该智能体的服务商。",
       "points": {
         "today": "今天：每天早上先查看什么，哪些承诺到期，该问谁什么。",
         "map": "地图、流程、组织：谁决定、执行、承诺什么，一项工作实际怎样运转，哪里说法不一、哪里还没人知道。采信哪种说法由你裁定。",
-        "deliver": "指标与交付物：每个目标的数字是否变化，以及编码智能体写下、每行都引用文件夹依据的草稿。"
+        "deliver": "指标与交付物：每个目标的数字是否变化，以及编码智能体写下的草稿：每行都与文件夹核对，没有依据的行会被标出。"
       },
       "alt": "打开示例组织文件夹的 Atlas 地图，退款阈值这一决定已展开。谁来决定被标为说法不一：文档上是理赔团队负责人，口头上是财务负责人，各自附有所依据的原话。",
       "caption": "一个英文的示例组织文件夹。理赔手册写着超过阈值的退款由理赔团队负责人批准；理赔负责人却说由财务负责人签字，所以地图标出这两种说法不一致。",
@@ -340,7 +340,7 @@
     "notInRelease": "{tag} 没有 {platform} 文件。在它发布之前，你可以 <sample>“查看示例地图”</sample>，或 <guide>“从源代码运行 MCP 服务器”</guide>。",
     "handheld": "应用安装在电脑上，而不是这台设备上。在这里你可以 <sample>“查看示例地图”</sample>；下方的文件供你的电脑使用。",
     "otherDevicesTitle": "其他设备",
-    "otherDevices": "{linux, select, shipped {应用无法在 Intel Mac 和手机上运行。在这些设备上，可以查看 <sample>“示例地图”</sample>，或按照 <guide>《从源代码运行 MCP 服务器》</guide> 指南连接编码代理。} other {应用无法在 Intel Mac 和手机上运行，这个版本也没有 Linux 文件。在这些情况下，可以查看 <sample>“示例地图”</sample>，或按照 <guide>《从源代码运行 MCP 服务器》</guide> 指南连接编码代理。}}",
+    "otherDevices": "应用无法在 Intel Mac 和手机上运行。在这些设备上，可以查看 <sample>“示例地图”</sample>，或按照 <guide>《从源代码运行 MCP 服务器》</guide> 指南连接编码智能体。",
     "copy": "复制",
     "copied": "已复制",
     "copyFailed": "无法复制。请选中命令后手动复制。",

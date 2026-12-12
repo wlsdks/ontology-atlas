@@ -3,7 +3,7 @@
  * verify table and the commands all read it, so none of them types a name, size or hash by hand.
  */
 import { GITHUB_REPO_URL } from '@/shared/config/site/social-links';
-import { MACOS_RELEASE, WINDOWS_RELEASE } from '../../model/macos-release.generated';
+import { LINUX_RELEASE, MACOS_RELEASE, WINDOWS_RELEASE } from '../../model/macos-release.generated';
 
 export type SitePlatform = 'mac' | 'windows' | 'linux';
 /** Product names, the same in every language. */
@@ -56,7 +56,7 @@ export interface ReleaseFiles {
 export interface ReleaseSources {
   macos: GeneratedPlatformRelease<GeneratedAsset>;
   windows: GeneratedPlatformRelease<GeneratedAsset>;
-  /** Absent until the release facts carry Linux files. */
+  /** Unpublished, with no files, for a release that carries no Linux files. */
   linux?: GeneratedPlatformRelease<LinuxGeneratedAsset>;
 }
 
@@ -108,7 +108,7 @@ export function releaseFilesOf({ macos, windows, linux }: ReleaseSources): Relea
   };
 }
 
-export const RELEASE_FILES: ReleaseFiles = releaseFilesOf({ macos: MACOS_RELEASE, windows: WINDOWS_RELEASE });
+export const RELEASE_FILES: ReleaseFiles = releaseFilesOf({ macos: MACOS_RELEASE, windows: WINDOWS_RELEASE, linux: LINUX_RELEASE });
 
 export function filesFor(release: ReleaseFiles, platform: SitePlatform): readonly ReleaseFile[] {
   return release.files.filter((file) => file.platform === platform);

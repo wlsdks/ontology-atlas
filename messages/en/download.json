@@ -5,10 +5,10 @@
   "primaryCtaPublished": "Download for Apple Silicon",
   "windowsDownloadCta": "Download Windows x64 beta",
   "factMinOsSuffix": " or later",
-  "trustLine": "Free · No sign-up · Checked by Apple for malware",
-  "trustLineWindows": "Free · No sign-up · Unsigned beta: SmartScreen may warn",
-  "trustLineHandheld": "Free · No sign-up · Nothing to install",
-  "trustLineLinux": "Free · No sign-up · Checksummed and signed with the update key, not notarized",
+  "trustLine": "Free and open source (MIT) · No sign-up · Checked by Apple for malware",
+  "trustLineWindows": "Free and open source (MIT) · No sign-up · Unsigned beta: SmartScreen may warn",
+  "trustLineHandheld": "Free and open source (MIT) · No sign-up · Nothing to install",
+  "trustLineLinux": "Free and open source (MIT) · No sign-up · Checksummed and signed with the update key, not notarized",
   "heroWindowsCta": "Windows x64 beta",
   "sampleCta": "See a sample map",
   "otherComputers": "{linux, select, shipped {The app runs on Apple Silicon Macs, on Linux x64 and, as a beta, on Windows x64. On an Intel Mac or a phone, <sample>see a sample map</sample>, or <guide>run the MCP server from the source code</guide> to connect a coding agent.} other {The app runs on Apple Silicon Macs and, as a beta, on Windows x64. On an Intel Mac, Linux or a phone, <sample>see a sample map</sample>, or <guide>run the MCP server from the source code</guide> to connect a coding agent.}}",
@@ -28,7 +28,7 @@
     "code": {
       "title": "Codebase",
       "for": "For a developer who works with Claude Code or Codex",
-      "body": "An atlas folder in your repository holds one Markdown file per concept: what a part of the code does, why it is built that way, and what depends on it.",
+      "body": "An atlas folder in your repository holds one Markdown file per concept: what a part of the code does, why it is built that way, and what depends on it. Your coding agent drafts the first ones from the code, and only what you accept is written.",
       "points": {
         "map": "Map: the concepts drawn on your computer. When code changes after its concept was written, the map marks that concept for a recheck.",
         "mcp": "MCP: Claude Code or Codex reads the same folder while it works, to find which concept a file belongs to and what depends on it.",
@@ -40,12 +40,12 @@
     },
     "fde": {
       "title": "FDE",
-      "for": "For a forward deployed engineer working inside a customer's organization",
-      "body": "An organization folder holds how the customer actually works. Your coding agent reads your notes and the documents they hand over and writes claims, each keeping whether it was written, said or seen, when, and the exact words. No code is read.",
+      "for": "For a forward deployed engineer, or anyone placed inside a customer's organization",
+      "body": "An organization folder holds how the customer actually works. Your coding agent reads your notes and the documents they hand over and writes claims, each keeping whether it was written, said or seen, when, and the exact words. No code is read. The folder stays on your computer as plain files you can hand over; what your coding agent reads goes to that agent's provider.",
       "points": {
         "today": "Today: what to check first each morning, which promises fall due, and whom to ask what.",
         "map": "Map, Flow and Organization: who decides, does and promises what, how a piece of work really runs, and where accounts differ or nobody knows yet. You rule which account stands.",
-        "deliver": "Measures and Deliverables: whether each goal's number has moved, and drafts your coding agent writes with each line citing the folder."
+        "deliver": "Measures and Deliverables: whether each goal's number has moved, and drafts your coding agent writes, each line checked against the folder and marked where nothing supports it."
       },
       "alt": "The Atlas Map of a sample organization folder with the Refund threshold decision open. Who decides is marked Accounts differ: the claims team lead on paper and the finance lead as said, each with the quote it rests on.",
       "caption": "A sample organization folder, in English. The claims manual says the claims team lead approves a refund above the threshold; the claims lead said the finance lead signs, so the Map marks the two accounts as differing.",
@@ -340,7 +340,7 @@
     "notInRelease": "{tag} has no {platform} file. Until one ships, <sample>see a sample map</sample> or <guide>run the MCP server from the source code</guide>.",
     "handheld": "The app installs on a computer, not on this device. Here you can <sample>see a sample map</sample>; the files below are for your computer.",
     "otherDevicesTitle": "Other devices",
-    "otherDevices": "{linux, select, shipped {The app does not run on an Intel Mac or a phone. On those, <sample>see a sample map</sample>, or <guide>run the MCP server from the source code</guide> to connect a coding agent.} other {The app does not run on an Intel Mac or a phone, and this release has no Linux file. On those, <sample>see a sample map</sample>, or <guide>run the MCP server from the source code</guide> to connect a coding agent.}}",
+    "otherDevices": "The app does not run on an Intel Mac or a phone. On those, <sample>see a sample map</sample>, or <guide>run the MCP server from the source code</guide> to connect a coding agent.",
     "copy": "Copy",
     "copied": "Copied",
     "copyFailed": "Could not copy. Select the command and copy it by hand.",
