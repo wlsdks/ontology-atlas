@@ -520,10 +520,6 @@
       "seconds": 112.675,
       "tests": 10
     },
-    "map/chrome/map-agent-chip-toggles.spec.ts": {
-      "seconds": 6.475,
-      "tests": 1
-    },
     "map/chrome/map-analysis-chip.spec.ts": {
       "seconds": 79.125,
       "tests": 12
@@ -706,10 +702,6 @@
     },
     "map/panels/index-tree-window.spec.ts": {
       "seconds": 4.757,
-      "tests": 1
-    },
-    "map/panels/map-index-tree-levels.spec.ts": {
-      "seconds": 7.072,
       "tests": 1
     },
     "map/panels/map-inspector-text-zoom.spec.ts": {

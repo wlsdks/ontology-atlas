@@ -69,6 +69,11 @@ describe("ShortcutSheet — the rows every screen shows", () => {
     expect(screen.queryByText(rows.toggleDocsDrawer)).toBeNull();
   });
 
+  it("teaches arrow-key walking in the map's own section, the one place the keyboard is taught", () => {
+    renderSheet();
+    expect(rowsOf(sections.topology)).toContain(`${rows.walkNeighbors}: ↑ ↓ ← →`);
+  });
+
   it("lists a key once on the map's own tab, not in Navigation and again under Map", () => {
     renderSheet();
     const all = [...rowsOf(sections.navigation), ...rowsOf(sections.topology)];

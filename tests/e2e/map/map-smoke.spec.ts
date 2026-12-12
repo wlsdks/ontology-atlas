@@ -52,13 +52,6 @@ async function gotoAndSettle(page: import("@playwright/test").Page, url: string)
 
 test.describe("ontology-map smoke", () => {
   // Assertions lean on dogfood vault data, so `gotoAndSettle` serves that vault as the folder.
-  test("a valid ?p= deep link keeps the URL and opens the datasheet", async ({ page }) => {
-    await gotoAndSettle(page, `/en/topology/?p=${encodeURIComponent(REAL_CAPABILITY_SLUG)}`);
-    const detailPanel = page.getByTestId("map-detail-panel");
-    await expect(detailPanel).toBeVisible({ timeout: 15_000 });
-    expect(new URL(page.url()).searchParams.get("p")).toBe(REAL_CAPABILITY_SLUG);
-  });
-
   test("a missing bare slug shows a visible not-found toast", async ({ page }) => {
     await gotoAndSettle(page, "/en/topology/?p=missing-xyz");
     await expect(page.getByText(en.topology.deeplinkNotFound.replace("{query}", "missing-xyz"))).toBeVisible({
@@ -66,10 +59,11 @@ test.describe("ontology-map smoke", () => {
     });
   });
 
-  test("Escape deselects the focused node", async ({ page }) => {
+  test("a valid ?p= deep link keeps the URL and opens the datasheet, and Escape deselects it", async ({ page }) => {
     await gotoAndSettle(page, `/en/topology/?p=${encodeURIComponent(REAL_CAPABILITY_SLUG)}`);
     const detailPanel = page.getByTestId("map-detail-panel");
     await expect(detailPanel).toBeVisible({ timeout: 15_000 });
+    expect(new URL(page.url()).searchParams.get("p")).toBe(REAL_CAPABILITY_SLUG);
 
     // Retry the keypress rather than a single press-then-assert: right after
     // a fresh navigation, the dev build's React StrictMode double-invokes the
