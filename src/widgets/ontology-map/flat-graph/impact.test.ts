@@ -102,6 +102,11 @@ describe("a selection's impact in Flat", () => {
     expect(a.key).not.toBe(base.key);
   });
 
+  it("keeps one key for a rebuilt impact that lights the same concepts, so it does not replay", () => {
+    const base = selected("c0");
+    expect(attentionWithImpact(model, base, impactOf("c0"), P, WALKED).key).toBe(attentionWithImpact(model, base, impactOf("c0"), P, WALKED).key);
+  });
+
   it("sinks a lifted dependant less the nearer it lies, and leaves the lit set and the rest as they were", () => {
     const a = attentionWithImpact(model, selected("c0"), impactOf("c0"), P, WALKED);
     const sink = P.sinkInk;

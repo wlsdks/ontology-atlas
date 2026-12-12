@@ -20,7 +20,7 @@ export const FLAT_MOTION = {
   riseMs: MOTION.fast.duration * 1000,
   drawMs: MOTION.base.duration * 1000,
   impactHopMs: MOTION.base.duration * 1000,
-  impactSpreadMs: 1_200,
+  impactSpreadMs: MOTION.choreography.duration * 1000,
   exitMs: EXIT_TRANSITION.duration * 1000,
 } as const;
 

@@ -254,9 +254,6 @@ export function impactWalkedRelations(edges: readonly ImpactEdge[]): ReadonlySet
   return walked;
 }
 
-const impactSerials = new WeakMap<NeuralImpact, number>();
-let impactSerial = 0;
-
 /**
  * A capability, element or orphan selection with its impact: every dependant at distance 2 or more
  * outside the lit set lifts at its distance's strength, and every relation the impact walked
@@ -287,9 +284,10 @@ export function attentionWithImpact(model: DialModel, base: GraphAttention, impa
     seen.add(key);
     lines.push({ from: r.from, to: r.to, kind: "neededBy", key, weight: 1, lift: impactStrength(strengths, sourceHop) });
   }
-  let serial = impactSerials.get(impact);
-  if (serial === undefined) impactSerials.set(impact, (serial = (impactSerial += 1)));
-  return { ...base, key: `${base.key}|impact${serial}`, lines, lifted, impact: { focusId, countAt: impact.countAt } };
+  // Keyed by what it lights, so a rebuilt impact that lights the same concepts does not replay.
+  const liftedKey = [...lifted].map(([id, { distance }]) => `${id}@${distance}`).sort().join(",");
+  const linesKey = [...seen].sort().join(",");
+  return { ...base, key: `${base.key}|impact:${liftedKey}|${linesKey}`, lines, lifted, impact: { focusId, countAt: impact.countAt } };
 }
 
 const impactCache = new WeakMap<NeuralImpact, { model: DialModel; base: GraphAttention; strengths: ImpactStrengths; walked: ReadonlySet<string>; attention: GraphAttention }>();
