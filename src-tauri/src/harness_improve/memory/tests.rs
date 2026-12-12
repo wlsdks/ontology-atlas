@@ -354,6 +354,29 @@ fn config_homes_add_the_configured_folder_and_profile_homes_once() {
 // ---- Index facts and holds ----
 
 #[test]
+fn either_note_of_one_cause_holds_both_kinds() {
+    for (written, twin) in [
+        ("atlas-repeat-command.md", Kind::WaitTurns),
+        ("atlas-wait-turns.md", Kind::RepeatCommand),
+    ] {
+        let (folder, _) = memory(&format!("cause-{twin:?}"), Some(INDEX));
+        let held = |kind| index::hold(&SystemConfigFs, &folder, kind, "en").unwrap();
+        assert_eq!(held(twin), None);
+        fs::write(folder.join(written), "kept").unwrap();
+        assert_eq!(
+            held(twin),
+            Some(Hold::NoteExists),
+            "{written} holds {twin:?}"
+        );
+        assert_eq!(
+            held(Kind::Overlap),
+            None,
+            "a kind of another cause still shows"
+        );
+    }
+}
+
+#[test]
 fn index_facts_count_lines_bytes_and_hash() {
     let (folder, _) = memory("facts", Some("a\nb"));
     let facts = index::index_facts(&SystemConfigFs, &folder)

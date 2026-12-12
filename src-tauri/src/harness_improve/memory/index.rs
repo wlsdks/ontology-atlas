@@ -28,7 +28,8 @@ pub struct IndexFacts {
 /// Why a kind is held: no proposal shows and Keep refuses with `held`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Hold {
-    /// `atlas-<kind>.md` exists as a file, a link or anything else, in any case or form.
+    /// `atlas-<kind>.md`, or the note of the kind sharing its cause, exists as a file, a link or
+    /// anything else, in any case or form.
     NoteExists,
     /// The index is at the limit or the new line would reach it; `lines` is its count now.
     OverLimit { lines: u32, bytes: u64 },
@@ -114,7 +115,10 @@ pub fn hold(
     locale: &str,
 ) -> Result<Option<Hold>, Reason> {
     let entries = fs.read_dir(memory_folder)?;
-    if entries.iter().any(|entry| names_note(&entry.name, kind)) {
+    let twin = kind.same_cause();
+    if entries.iter().any(|entry| {
+        names_note(&entry.name, kind) || twin.is_some_and(|twin| names_note(&entry.name, twin))
+    }) {
         return Ok(Some(Hold::NoteExists));
     }
     if entries.iter().any(|entry| {

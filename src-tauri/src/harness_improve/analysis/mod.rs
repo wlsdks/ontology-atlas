@@ -6,6 +6,7 @@
 //! `raise::{shown, dismiss}` for the page and Dismiss; `verdict::{starting_point_for_keep,
 //! kept_row}` for Keep and the kept table; `weekly::since_delta` for `delta_bytes`.
 
+pub mod overlap;
 pub mod raise;
 pub mod reader;
 mod records;
@@ -36,6 +37,14 @@ pub const REPEAT_RUN: u32 = 3;
 pub const SUBAGENT_CALLS: u32 = 80;
 /// A Bash or Agent call longer than this, not in the background, is a long call.
 pub const LONG_CALL_MS: u64 = 180_000;
+/// A Bash call not in the background whose result came this long after it is a long command.
+pub const LONG_COMMAND_MS: u64 = 30_000;
+/// A session file keeps the start and end of at most this many long commands, the newest.
+pub const MAX_LONG_COMMANDS: usize = 200;
+/// A session with this many turns that only check again waits by checking.
+pub const WAIT_TURNS: u32 = 10;
+/// A session whose long commands overlapped another session's this many minutes takes no turns.
+pub const OVERLAP_MINUTES: f64 = 2.0;
 /// A kind is raised from this net share of the week.
 pub const RAISE_BAR: f64 = 0.02;
 /// A session written this recently is still going and waits for the next check.
@@ -121,6 +130,7 @@ pub fn findings(input: &FindingsInput) -> Findings {
         .filter_map(|kind| raise::proposal(*kind, &recent, &settled, &context))
         .collect();
     raise::rank(&mut proposals);
+    raise::one_per_cause(&mut proposals);
     let raised: Vec<Kind> = proposals.iter().map(|proposal| proposal.kind).collect();
 
     let mut notices = Vec::new();

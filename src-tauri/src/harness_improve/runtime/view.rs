@@ -256,7 +256,7 @@ mod tests {
             .collect();
         let (shown, more) = shown_proposals(&all, &Ledger::default(), &[], &[]);
         assert_eq!(shown.len(), 3);
-        assert_eq!(more, 2);
+        assert_eq!(more as usize, Kind::ALL.len() - 3);
 
         let dismissed = vec![
             Dismissed {
@@ -277,7 +277,7 @@ mod tests {
             shown.iter().map(|p| p.kind).collect::<Vec<_>>(),
             vec![Kind::RepeatCommand, Kind::WideSubagent, Kind::LongCall]
         );
-        assert_eq!(more, 0);
+        assert_eq!(more as usize, Kind::ALL.len() - 5);
         let grown = vec![proposal(Kind::BigOutput, 0.2)];
         assert_eq!(
             shown_proposals(&grown, &Ledger::default(), &dismissed, &[])

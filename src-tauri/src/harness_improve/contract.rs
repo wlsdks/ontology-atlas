@@ -28,15 +28,19 @@ pub enum Kind {
     RepeatCommand,
     WideSubagent,
     LongCall,
+    WaitTurns,
+    Overlap,
 }
 
 impl Kind {
-    pub const ALL: [Kind; 5] = [
+    pub const ALL: [Kind; 7] = [
         Kind::LongSession,
         Kind::BigOutput,
         Kind::RepeatCommand,
         Kind::WideSubagent,
         Kind::LongCall,
+        Kind::WaitTurns,
+        Kind::Overlap,
     ];
 
     /// The `rules.<key>` entry of `harnessImprove.json` the kept note is built from.
@@ -47,6 +51,8 @@ impl Kind {
             Kind::RepeatCommand => "reuseOutput",
             Kind::WideSubagent => "briefSubagents",
             Kind::LongCall => "backgroundCalls",
+            Kind::WaitTurns => "waitForNotice",
+            Kind::Overlap => "takeTurns",
         }
     }
 
@@ -58,6 +64,18 @@ impl Kind {
             Kind::RepeatCommand => "atlas-repeat-command.md",
             Kind::WideSubagent => "atlas-wide-subagent.md",
             Kind::LongCall => "atlas-long-call.md",
+            Kind::WaitTurns => "atlas-wait-turns.md",
+            Kind::Overlap => "atlas-overlap.md",
+        }
+    }
+
+    /// The kind that shares this one's cause, if any: checking again and rerunning a command are
+    /// one habit, so only the higher of the two shows and either's note holds both.
+    pub fn same_cause(self) -> Option<Kind> {
+        match self {
+            Kind::RepeatCommand => Some(Kind::WaitTurns),
+            Kind::WaitTurns => Some(Kind::RepeatCommand),
+            _ => None,
         }
     }
 }
@@ -233,6 +251,14 @@ pub struct ProblemArgs {
     pub tool: Option<String>,
     pub minutes: Option<f64>,
     pub longest_minutes: Option<f64>,
+    /// Waiting turns in all, and in the session with the most.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub turns: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub largest: Option<u32>,
+    /// The most long commands running at one instant in the last 7 days.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub peak: Option<u32>,
 }
 
 /// One instance behind a proposal; `agent` names the subagent when the instance is in one.
@@ -243,6 +269,9 @@ pub struct Evidence {
     pub at_ms: u64,
     pub agent: Option<String>,
     pub figure: f64,
+    /// Long commands running at once at the busiest instant of this one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub at_once: Option<u32>,
 }
 
 /// Present until 3 sessions follow the kind's trigger window: `count` of `total` so far.
@@ -496,6 +525,9 @@ pub struct Instance {
     pub name: String,
     pub at_ms: u64,
     pub figure: f64,
+    /// An overlapped long command's busiest instant: how many ran at once.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub at_once: Option<u32>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -531,6 +563,11 @@ pub struct SessionRow {
     pub skipped_lines: u32,
     /// Session file gone; the row stays under the person's retention.
     pub gone: bool,
+    /// Start and end, Unix milliseconds, of the file's long commands (`LONG_COMMAND_MS`), the
+    /// newest `MAX_LONG_COMMANDS`: numbers only, so a check can compare them with files it did not
+    /// read again. `None` when a Bash call lacked a time, which leaves its overlap unknown.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub long_commands: Option<Vec<[u64; 2]>>,
 }
 
 /// What one check read and loaded.

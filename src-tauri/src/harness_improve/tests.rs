@@ -40,7 +40,9 @@ fn enums_use_the_contracts_camel_case_strings() {
             "bigOutput",
             "repeatCommand",
             "wideSubagent",
-            "longCall"
+            "longCall",
+            "waitTurns",
+            "overlap"
         ]),
     );
     round_trip(
@@ -131,6 +133,8 @@ fn each_kind_names_its_rule_and_note() {
             ("reuseOutput", "atlas-repeat-command.md"),
             ("briefSubagents", "atlas-wide-subagent.md"),
             ("backgroundCalls", "atlas-long-call.md"),
+            ("waitForNotice", "atlas-wait-turns.md"),
+            ("takeTurns", "atlas-overlap.md"),
         ]
     );
     let catalogue: serde_json::Value =
@@ -173,6 +177,7 @@ fn proposal() -> Proposal {
             at_ms: 1_000,
             agent: None,
             figure: 41_000.0,
+            at_once: None,
         }],
         learning: Some(Learning {
             count: 1,
@@ -441,6 +446,7 @@ fn ledger_round_trips_with_camel_case_names() {
                 name: "other".into(),
                 at_ms: 16,
                 figure: 20_000.0,
+                at_once: None,
             }],
             hooks: vec![HookTiming {
                 name: "Stop".into(),
@@ -449,6 +455,7 @@ fn ledger_round_trips_with_camel_case_names() {
             }],
             skipped_lines: 1,
             gone: false,
+            long_commands: None,
         }],
         checks: vec![CheckRow {
             at_ms: 30,
@@ -807,6 +814,7 @@ mod runtime_criteria {
                     at_ms: row.started_at_ms,
                     agent: None,
                     figure: 1.0,
+                    at_once: None,
                 })
                 .collect();
             evidence.sort_by(|left, right| left.session8.cmp(&right.session8));
@@ -1595,9 +1603,10 @@ mod runtime_criteria {
 
     // ---- Criterion 5: numbers only; no write without Keep ----
 
-    const PLANTED: [&str; 7] = [
+    const PLANTED: [&str; 8] = [
         "PLANTED-MESSAGE-q8v2",
         "PLANTED-COMMAND-q8v2",
+        "127.0.0.1:47913",
         "PLANTED-TOOL-INPUT-q8v2",
         "PLANTED-TOOL-OUTPUT-q8v2",
         "sk-ant-api03-PLANTEDq8v2PLANTEDq8v2PLANTEDq8v2",
@@ -1616,6 +1625,19 @@ mod runtime_criteria {
             ),
             format!(
                 r#"{{"type":"user","sessionId":"{id}","timestamp":"2027-01-14T10:00:09.000Z","message":{{"role":"user","content":[{{"type":"tool_result","tool_use_id":"t1","content":"PLANTED-TOOL-OUTPUT-q8v2 /Users/planted-q8v2/secret/path.txt"}}]}}}}"#
+            ),
+            // Long commands naming a port and a path, run twice: an overlap and a waiting turn.
+            format!(
+                r#"{{"type":"assistant","sessionId":"{id}","timestamp":"2027-01-14T10:01:00.000Z","message":{{"id":"m2","role":"assistant","usage":{{"input_tokens":10,"output_tokens":5}},"content":[{{"type":"tool_use","id":"t2","name":"Bash","input":{{"command":"PLANTED-COMMAND-q8v2 --listen 127.0.0.1:47913 /Users/planted-q8v2/secret/path.txt"}}}}]}}}}"#
+            ),
+            format!(
+                r#"{{"type":"user","sessionId":"{id}","timestamp":"2027-01-14T10:01:45.000Z","message":{{"role":"user","content":[{{"type":"tool_result","tool_use_id":"t2","content":"PLANTED-TOOL-OUTPUT-q8v2 127.0.0.1:47913"}}]}}}}"#
+            ),
+            format!(
+                r#"{{"type":"assistant","sessionId":"{id}","timestamp":"2027-01-14T10:02:00.000Z","message":{{"id":"m3","role":"assistant","usage":{{"input_tokens":10,"output_tokens":5}},"content":[{{"type":"tool_use","id":"t3","name":"Bash","input":{{"command":"PLANTED-COMMAND-q8v2 --listen 127.0.0.1:47913 /Users/planted-q8v2/secret/path.txt"}}}}]}}}}"#
+            ),
+            format!(
+                r#"{{"type":"user","sessionId":"{id}","timestamp":"2027-01-14T10:02:40.000Z","message":{{"role":"user","content":[{{"type":"tool_result","tool_use_id":"t3","content":"PLANTED-TOOL-OUTPUT-q8v2"}}]}}}}"#
             ),
         ]
         .join("\n")
@@ -1713,6 +1735,36 @@ mod runtime_criteria {
             assert_clean(&String::from_utf8_lossy(&bytes), &path.to_string_lossy());
         }
         assert!(stored >= 4, "settings and the ledger, findings and state");
+        let ledger: serde_json::Value = serde_json::from_slice(
+            &std::fs::read(
+                world
+                    .data
+                    .join(FOLDER)
+                    .join(world.key())
+                    .join("ledger.json"),
+            )
+            .expect("ledger"),
+        )
+        .expect("ledger json");
+        let mut intervals = 0;
+        for session in ledger["sessions"].as_array().expect("sessions") {
+            for interval in session["longCommands"].as_array().expect("long commands") {
+                let pair = interval.as_array().expect("a pair");
+                assert_eq!(pair.len(), 2);
+                assert!(pair.iter().all(serde_json::Value::is_u64), "integers only");
+                intervals += 1;
+            }
+            let overlap = session["figures"]
+                .as_array()
+                .expect("figures")
+                .iter()
+                .find(|figure| figure["kind"] == "overlap")
+                .expect("an overlap figure");
+            assert!(overlap["figure"]
+                .as_f64()
+                .is_some_and(|minutes| minutes > 0.0));
+        }
+        assert_eq!(intervals, 20, "two long commands in each of ten sessions");
         assert_clean(&world.logs.lock().unwrap().join("\n"), "the log");
         assert_clean(&errors.join("\n"), "an error");
         assert_clean(
@@ -1843,6 +1895,123 @@ mod runtime_criteria {
         for (_, key, _) in world.changed.lock().unwrap().iter() {
             assert_eq!(key, &world.key());
         }
+    }
+
+    /// A session that runs `pnpm build` for 170 s from `minute` past 10:00 and then checks
+    /// `gh run view` eleven times, ten of them only checking again, over 40 minutes of turns.
+    fn busy_session(id: &str, minute: u32) -> String {
+        let at = |second: u32| {
+            let total = (10 * 60 + minute) * 60 + second;
+            format!(
+                "2027-01-14T{:02}:{:02}:{:02}.000Z",
+                total / 3600,
+                total / 60 % 60,
+                total % 60
+            )
+        };
+        let mut lines = vec![format!(
+            r#"{{"type":"user","sessionId":"{id}","timestamp":"{}","message":{{"role":"user","content":"Build it"}}}}"#,
+            at(0)
+        )];
+        let mut call = |n: u32, start: u32, end: u32, command: &str| {
+            lines.push(format!(
+                r#"{{"type":"assistant","sessionId":"{id}","timestamp":"{}","message":{{"id":"m{n}","role":"assistant","usage":{{"input_tokens":1000,"output_tokens":5}},"content":[{{"type":"tool_use","id":"t{n}","name":"Bash","input":{{"command":"{command}"}}}}]}}}}"#,
+                at(start)
+            ));
+            lines.push(format!(
+                r#"{{"type":"user","sessionId":"{id}","timestamp":"{}","message":{{"role":"user","content":[{{"type":"tool_result","tool_use_id":"t{n}","content":"ok"}}]}}}}"#,
+                at(end)
+            ));
+        };
+        call(1, 1, 171, "pnpm build");
+        for n in 2..=12 {
+            let start = 180 + n * 20;
+            call(n, start, start + 1, "gh run view 1");
+        }
+        lines.push(r#"{"type":"system","subtype":"turn_duration","durationMs":2400000}"#.into());
+        lines.join("\n") + "\n"
+    }
+
+    fn figure_of(world: &World, n: u32, kind: Kind) -> Option<f64> {
+        let ledger = world.store().ledger(&world.key());
+        ledger
+            .sessions
+            .iter()
+            .find(|row| row.session8 == id(n)[..8])
+            .and_then(|row| row.figures.iter().find(|figure| figure.kind == kind))
+            .and_then(|figure| figure.figure)
+    }
+
+    #[test]
+    fn a_session_not_read_again_still_overlaps_through_its_kept_times() {
+        let world = World::new("kept-times");
+        let runtime = world.runtime_with(Arc::new(KeyedContractParts {
+            keys: Mutex::new(Vec::new()),
+        }));
+        world.session_of(
+            &world.repo.clone(),
+            &id(1),
+            &busy_session(&id(1), 0),
+            T0 - 2 * HOUR_MS,
+        );
+        actions::notice_shown(&runtime, &world.repo).expect("notice");
+        check(&world, &runtime);
+        assert_eq!(figure_of(&world, 1, Kind::Overlap), Some(0.0));
+        assert_eq!(figure_of(&world, 1, Kind::WaitTurns), Some(10.0));
+
+        world.session_of(
+            &world.repo.clone(),
+            &id(2),
+            &busy_session(&id(2), 1),
+            T0 - HOUR_MS,
+        );
+        world.clock.advance(MINUTE_MS);
+        let opened = world.fs.opened().len();
+        check(&world, &runtime);
+        let read_again: Vec<PathBuf> = world.fs.opened()[opened..]
+            .iter()
+            .filter(|path| path.extension().is_some_and(|ext| ext == "jsonl"))
+            .cloned()
+            .collect();
+        assert!(
+            read_again
+                .iter()
+                .all(|path| path.to_string_lossy().contains(&id(2))),
+            "only the new session is read: {read_again:?}"
+        );
+        // 10:00:01 to 10:02:51 against 10:01:01 to 10:03:51: 110 s each.
+        let shared = 110.0 / 60.0;
+        for n in [1, 2] {
+            let minutes = figure_of(&world, n, Kind::Overlap).expect("known");
+            assert!((minutes - shared).abs() < 1e-9, "session {n}: {minutes}");
+        }
+    }
+
+    #[test]
+    fn deleting_the_store_rebuilds_the_waiting_and_overlap_proposals() {
+        let world = World::new("rebuild-shared");
+        let runtime = world.runtime_with(Arc::new(KeyedContractParts {
+            keys: Mutex::new(Vec::new()),
+        }));
+        for n in 1..=2 {
+            world.session_of(
+                &world.repo.clone(),
+                &id(n),
+                &busy_session(&id(n), 0),
+                T0 - u64::from(n) * HOUR_MS,
+            );
+        }
+        actions::notice_shown(&runtime, &world.repo).expect("notice");
+        check(&world, &runtime);
+        let first = world.state().proposals;
+        let kinds: Vec<Kind> = first.iter().map(|proposal| proposal.kind).collect();
+        assert!(kinds.contains(&Kind::WaitTurns), "{kinds:?}");
+        assert!(kinds.contains(&Kind::Overlap), "{kinds:?}");
+
+        std::fs::remove_dir_all(world.data.join(FOLDER)).expect("delete the store");
+        actions::notice_shown(&runtime, &world.repo).expect("notice renders again");
+        check(&world, &runtime);
+        assert_eq!(world.state().proposals, first);
     }
 
     #[test]

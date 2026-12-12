@@ -4,7 +4,8 @@
 
 use super::records::{plain_name, Block, Content, Line, Message, Number, OTHER};
 use super::{
-    Stop, BIG_RESULT_CHARS, CONTEXT_BAR, LONG_CALL_MS, REPEAT_RUN, SUBAGENT_CALLS, TYPED_MESSAGES,
+    Stop, BIG_RESULT_CHARS, CONTEXT_BAR, LONG_CALL_MS, LONG_COMMAND_MS, MAX_LONG_COMMANDS,
+    REPEAT_RUN, SUBAGENT_CALLS, TYPED_MESSAGES,
 };
 use crate::harness_improve::contract::{
     CommandKey, HookTiming, Instance, Kind, KindFigure, Reason, SessionFile, SessionRow,
@@ -23,6 +24,10 @@ const MAX_BUCKETS: usize = 80;
 const LARGEST: usize = 5;
 /// The name a main session's own instance carries.
 const SESSION: &str = "session";
+/// Calls that only ask whether a background command has finished.
+const CHECK_TOOLS: [&str; 2] = ["TaskOutput", "BashOutput"];
+/// Calls that change files, after which running a command again can see something new.
+const EDIT_TOOLS: [&str; 4] = ["Edit", "Write", "MultiEdit", "NotebookEdit"];
 
 /// Reads `reader` to its end into numbers. `agent` is a subagent run's type, already reduced to a
 /// plain name. `gate` is asked between lines every few MiB; `false` stops with `Stop::Paused`.
@@ -110,6 +115,11 @@ struct Turn {
     output: u64,
     at_ms: Option<u64>,
     calls_before: u32,
+    /// Typed messages before the turn began.
+    typed_before: u32,
+    /// Its tool calls, and how many of them only checked again.
+    calls: u32,
+    checks: u32,
 }
 
 struct Call {
@@ -146,6 +156,13 @@ struct Tally<'k> {
     /// Tool calls by a hash of their id.
     calls: HashMap<[u8; 32], Call>,
     commands: HashMap<[u8; 32], u32>,
+    /// Each command hash's last run, by tool-call number.
+    last_run: HashMap<[u8; 32], u32>,
+    /// The tool-call number of the last call that changed a file.
+    last_edit: Option<u32>,
+    /// Start and end of each long command, in result order.
+    long_commands: Vec<[u64; 2]>,
+    bash_time_unknown: bool,
     command_unknown: bool,
     time_unknown: bool,
     repeat_runs: u32,
@@ -172,6 +189,10 @@ impl<'k> Tally<'k> {
             tool_calls: 0,
             calls: HashMap::new(),
             commands: HashMap::new(),
+            last_run: HashMap::new(),
+            last_edit: None,
+            long_commands: Vec::new(),
+            bash_time_unknown: false,
             command_unknown: false,
             time_unknown: false,
             repeat_runs: 0,
@@ -224,12 +245,15 @@ impl<'k> Tally<'k> {
         let output = message.usage.as_ref().map_or(0, |usage| usage.output());
         let id = message.id.and_then(|word| word.0).map(|id| id_key(&id));
         let existing = id.and_then(|id| self.turn_index.get(&id).copied());
-        match existing.and_then(|index| self.turns.get_mut(index)) {
-            Some(turn) => {
-                if output >= turn.output || turn.context.is_none() {
-                    turn.context = context.or(turn.context);
-                    turn.output = turn.output.max(output);
+        let index = match existing.filter(|index| *index < self.turns.len()) {
+            Some(index) => {
+                if let Some(turn) = self.turns.get_mut(index) {
+                    if output >= turn.output || turn.context.is_none() {
+                        turn.context = context.or(turn.context);
+                        turn.output = turn.output.max(output);
+                    }
                 }
+                index
             }
             None => {
                 if let Some(id) = id {
@@ -240,36 +264,57 @@ impl<'k> Tally<'k> {
                     output,
                     at_ms,
                     calls_before: self.tool_calls,
+                    typed_before: self.typed,
+                    calls: 0,
+                    checks: 0,
                 });
+                self.turns.len() - 1
             }
-        }
+        };
         let Some(Content::Blocks(blocks)) = message.content else {
             return;
         };
         for block in blocks {
             if block.kind.as_ref().is_some_and(|word| word.is("tool_use")) {
-                self.tool_use(block, at_ms);
+                if let Some(check) = self.tool_use(block, at_ms) {
+                    if let Some(turn) = self.turns.get_mut(index) {
+                        turn.calls += 1;
+                        turn.checks += u32::from(check);
+                    }
+                }
             }
         }
     }
 
-    fn tool_use(&mut self, block: Block, at_ms: Option<u64>) {
+    /// Records a tool call; `Some(true)` when it only checks again: a status call, or a Bash
+    /// command whose hash already ran in this file with no file changed since. `None` for a call
+    /// already seen.
+    fn tool_use(&mut self, block: Block, at_ms: Option<u64>) -> Option<bool> {
         let Some(id) = block.id.and_then(|word| word.0).map(|id| id_key(&id)) else {
-            return;
+            return None;
         };
         if self.calls.contains_key(&id) {
-            return;
+            return None;
         }
         self.tool_calls += 1;
+        let number = self.tool_calls;
         let name = block.name.map_or_else(|| OTHER.to_owned(), |name| name.0);
         let input = block.input.unwrap_or_default();
         let mut repeat = false;
+        let mut check = CHECK_TOOLS.contains(&name.as_str());
+        if EDIT_TOOLS.contains(&name.as_str()) {
+            self.last_edit = Some(number);
+        }
         if name == "Bash" {
             match input.command {
                 Some(command) => {
-                    let runs = self.commands.entry(self.hash(&command)).or_insert(0);
+                    let hash = self.hash(&command);
+                    let runs = self.commands.entry(hash).or_insert(0);
                     *runs += 1;
                     repeat = *runs >= REPEAT_RUN;
+                    let since_edit = |run: u32| self.last_edit.is_none_or(|edit| run > edit);
+                    check = self.last_run.get(&hash).is_some_and(|run| since_edit(*run));
+                    self.last_run.insert(hash, number);
                 }
                 None => self.command_unknown = true,
             }
@@ -287,6 +332,7 @@ impl<'k> Tally<'k> {
                 answered: false,
             },
         );
+        Some(check)
     }
 
     fn hash(&self, command: &str) -> [u8; 32] {
@@ -368,12 +414,14 @@ impl<'k> Tally<'k> {
             });
         }
         let timed = matches!(call.name.as_str(), "Bash" | "Agent");
+        let bash = call.name == "Bash";
         let duration = match (call.at_ms, at_ms) {
             (Some(start), Some(end)) => Some(end.saturating_sub(start)),
             _ => {
                 if timed || call.repeat {
                     self.time_unknown = true;
                 }
+                self.bash_time_unknown |= bash;
                 None
             }
         };
@@ -381,6 +429,10 @@ impl<'k> Tally<'k> {
             return;
         };
         let started = call.at_ms.unwrap_or(0);
+        if bash && !call.background && ms >= LONG_COMMAND_MS {
+            self.long_commands
+                .push([started, started.saturating_add(ms)]);
+        }
         if call.repeat {
             self.repeat_ms = self.repeat_ms.saturating_add(ms);
             self.repeats.push(Instance {
@@ -388,6 +440,7 @@ impl<'k> Tally<'k> {
                 name: call.name.clone(),
                 at_ms: started,
                 figure: minutes(ms),
+                at_once: None,
             });
         }
         if timed && !call.background && ms > LONG_CALL_MS {
@@ -397,6 +450,7 @@ impl<'k> Tally<'k> {
                 name: call.name.clone(),
                 at_ms: started,
                 figure: minutes(ms),
+                at_once: None,
             });
         }
     }
@@ -493,6 +547,7 @@ impl<'k> Tally<'k> {
         } else {
             SESSION.to_owned()
         };
+        let own_name_for_wait = own_name.clone();
 
         let mut buckets: Vec<u32> = Vec::new();
         for context in &contexts {
@@ -513,6 +568,7 @@ impl<'k> Tally<'k> {
                 name: own_name.clone(),
                 at_ms: turn.at_ms.unwrap_or(started_at_ms),
                 figure: max_context as f64,
+                at_once: None,
             });
         }
         if file.subagent {
@@ -535,6 +591,7 @@ impl<'k> Tally<'k> {
                 name: own_name,
                 at_ms: started_at_ms,
                 figure: f64::from(self.tool_calls),
+                at_once: None,
             });
         } else {
             let past = contexts
@@ -566,6 +623,25 @@ impl<'k> Tally<'k> {
             count: self.long_calls.len() as u32,
             cost: minutes(self.long_ms_past),
         });
+        let waiting = self.waiting_turns();
+        let waiting_count = waiting.len() as u32;
+        figures.push(KindFigure {
+            kind: Kind::WaitTurns,
+            figure: (!self.command_unknown).then_some(f64::from(waiting_count)),
+            count: waiting_count,
+            cost: waiting
+                .iter()
+                .filter_map(|turn| turn.context)
+                .fold(0, u64::saturating_add) as f64,
+        });
+        let wait_instance = waiting.first().map(|first| Instance {
+            kind: Kind::WaitTurns,
+            name: own_name_for_wait,
+            at_ms: first.at_ms.unwrap_or(started_at_ms),
+            figure: f64::from(waiting_count),
+            at_once: None,
+        });
+        let long_commands = (!self.bash_time_unknown).then(|| newest(self.long_commands));
 
         let big: Vec<Instance> = self
             .big
@@ -575,11 +651,13 @@ impl<'k> Tally<'k> {
                 name: result.name.clone(),
                 at_ms: result.at_ms,
                 figure: result.length as f64,
+                at_once: None,
             })
             .collect();
         for group in [big, self.repeats, self.long_calls] {
             largest.extend(top(group));
         }
+        largest.extend(wait_instance);
 
         let (id_hash, session8) = identify(file, salt, self.session_id.as_deref());
         SessionRow {
@@ -609,8 +687,31 @@ impl<'k> Tally<'k> {
                 .collect(),
             skipped_lines: skipped,
             gone: false,
+            long_commands,
         }
     }
+
+    /// Turns with no typed message since the turn before whose every tool call only checked again.
+    fn waiting_turns(&self) -> Vec<&Turn> {
+        self.turns
+            .iter()
+            .zip(self.turns.iter().skip(1))
+            .filter(|(before, turn)| {
+                turn.typed_before == before.typed_before
+                    && turn.calls > 0
+                    && turn.checks == turn.calls
+            })
+            .map(|(_, turn)| turn)
+            .collect()
+    }
+}
+
+/// The newest `MAX_LONG_COMMANDS` intervals, oldest first.
+fn newest(mut intervals: Vec<[u64; 2]>) -> Vec<[u64; 2]> {
+    intervals.sort_unstable();
+    let drop = intervals.len().saturating_sub(MAX_LONG_COMMANDS);
+    intervals.drain(..drop);
+    intervals
 }
 
 /// A message or tool-call id as the reader keys it: its hash, so no id is held as text.
