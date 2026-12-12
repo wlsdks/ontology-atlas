@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { MACOS_RELEASE, WINDOWS_RELEASE } from "../../../src/views/download/model/macos-release.generated";
+import { LINUX_RELEASE, MACOS_RELEASE, WINDOWS_RELEASE } from "../../../src/views/download/model/macos-release.generated";
 
 /**
  * `/download` as the website serves it: one release's files, their full hashes and the commands to check
@@ -10,9 +10,10 @@ import { MACOS_RELEASE, WINDOWS_RELEASE } from "../../../src/views/download/mode
 
 const LINUX_X64 = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 const ROW_ORDER = ["download-row-mac", "download-row-windows", "download-row-linux", "download-row-other"];
-const RELEASE_HASHES = [...MACOS_RELEASE.assets, ...(WINDOWS_RELEASE.tag === MACOS_RELEASE.tag ? WINDOWS_RELEASE.assets : [])].map(
-  (asset) => asset.sha256,
-);
+/** The page shows one release, so a system whose newest files are another release's has none here. */
+const RELEASE_HASHES = [MACOS_RELEASE, WINDOWS_RELEASE, LINUX_RELEASE]
+  .filter((release) => release.tag === MACOS_RELEASE.tag)
+  .flatMap((release) => release.assets.map((asset) => asset.sha256));
 
 /** The page scrolls inside the site frame, not the document, so its height is the scroller's. */
 function pageHeight(page: Page): Promise<number> {
