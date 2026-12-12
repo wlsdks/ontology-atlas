@@ -1,0 +1,318 @@
+#!/usr/bin/env node
+/**
+ * Machine-wide heavy slots: a counting semaphore that lets at most N heavy jobs (a production
+ * build, Rust, Playwright, the full contract suite, the MCP program build) run at once across every
+ * worktree and session on this computer. Each slot is a lock file taken through `lockf` (macOS and
+ * the BSDs); the lock lives in a small `lockf` process this run starts, so the operating system
+ * gives the slot back when the run ends or dies, and no slot is ever assigned ahead.
+ *
+ *   node scripts/lib/heavy-slots.mjs run --name <command name> -- <shell command>
+ *   node scripts/lib/heavy-slots.mjs who            (`pnpm heavy:who`)
+ *
+ * Beside each lock a holder file names the process, the worktree's folder name, the command's name
+ * and the start time; no argument and no other path is written. `who` lists them, and names a
+ * holder whose process is gone, or whose lock is free, as stale.
+ *
+ * A run takes the command at once, without a slot, when `CI` is set (CI machines run one job),
+ * when `ATLAS_HEAVY_LOCK_HELD=1` says a caller already holds a slot (waiting for a slot its own
+ * ancestor holds could never end), and where `lockf` is missing. The command itself runs with
+ * `ATLAS_HEAVY_LOCK_HELD=1`, so a heavy job inside it passes through. A run holds one slot and
+ * waits for no other lock while holding it.
+ *
+ * `ATLAS_HEAVY_SLOTS` sets N (default `defaultSlotCount`), `ATLAS_HEAVY_SLOTS_DIR` the folder
+ * (default `/tmp/atlas-heavy-slots`, fixed so sessions with different temporary folders meet), and
+ * `ATLAS_HEAVY_WAIT_SECONDS` how long a run waits before it runs anyway (default two hours).
+ */
+import { spawn, spawnSync } from 'node:child_process';
+import { mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { availableParallelism, constants } from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const SELF = fileURLToPath(import.meta.url);
+const DEFAULT_DIRECTORY = '/tmp/atlas-heavy-slots';
+const DEFAULT_WAIT_SECONDS = 7200;
+const WAIT_WORTH_SAYING_MS = 1000;
+const ANNOUNCE_AFTER_MS = 200;
+const LOCKF_BUSY = 75;
+const HOLD = 'echo held; exec cat >/dev/null';
+
+/**
+ * Slots for this computer: one per eight logical cores, at least one. One heavy job here already
+ * spreads over every core (Vitest, cargo, the Vite build, Playwright workers), so a slot is a share
+ * of the machine, not a core. On an 18-core Mac the contract suite ran at 1-4 at once: two at once
+ * finished 8-14% more work per minute than one after another, three and four no more than two,
+ * while each run took 2-4 times as long (`docs/DEVELOPMENT-CHECKS.md`, "Heavy slots").
+ */
+export function defaultSlotCount(cores = availableParallelism()) {
+  return Math.max(1, Math.floor(cores / 8));
+}
+
+export function slotCount(env = process.env, cores = availableParallelism()) {
+  const asked = Number.parseInt(env.ATLAS_HEAVY_SLOTS ?? '', 10);
+  return Number.isInteger(asked) && asked > 0 ? asked : defaultSlotCount(cores);
+}
+
+export function slotDirectory(env = process.env) {
+  return env.ATLAS_HEAVY_SLOTS_DIR || DEFAULT_DIRECTORY;
+}
+
+function hasLockf() {
+  return process.platform !== 'win32' && spawnSync('sh', ['-c', 'command -v lockf'], { stdio: 'ignore' }).status === 0;
+}
+
+/** Whether a run takes a slot, and if not, why: `ci`, `held` (a caller holds one) or `no-lockf`. */
+export function leasePlan(env = process.env, { lockf = hasLockf } = {}) {
+  if (env.CI) return { lease: false, reason: 'ci' };
+  if (env.ATLAS_HEAVY_LOCK_HELD === '1') return { lease: false, reason: 'held' };
+  if (!lockf()) return { lease: false, reason: 'no-lockf' };
+  return { lease: true, reason: 'lease' };
+}
+
+const PACKAGE_RUNNERS = new Set(['pnpm', 'npm', 'yarn', 'npx']);
+const PACKAGE_VERBS = new Set(['exec', 'run', 'dlx']);
+
+function segmentName(segment) {
+  const tokens = segment.trim().split(/\s+/).filter(Boolean);
+  while (tokens.length > 0 && /^[A-Za-z_][A-Za-z0-9_]*=/.test(tokens[0])) tokens.shift();
+  if (tokens.length === 0) return null;
+  const program = path.basename(tokens[0]);
+  const words = tokens.slice(1).filter((token) => !token.startsWith('-') && !token.startsWith('+'));
+  if (PACKAGE_RUNNERS.has(program)) {
+    const [first, second] = words;
+    return path.basename((PACKAGE_VERBS.has(first) ? second : first) ?? program);
+  }
+  if (program === 'cargo' && words[0]) return `cargo ${words[0]}`;
+  if (program === 'node' && words[0]) return `node ${path.basename(words[0])}`;
+  return program;
+}
+
+/**
+ * The name a holder file records: each chained command's script or program name, never its
+ * arguments or paths (`pnpm build:unless-built && pnpm exec playwright test e2e/a.spec.ts` is
+ * `build:unless-built + playwright`).
+ */
+export function commandName(command) {
+  const names = String(command ?? '').split(/&&|\|\||;|\|/).map(segmentName).filter(Boolean);
+  return [...new Set(names)].join(' + ') || 'command';
+}
+
+const lockFile = (directory, slot) => path.join(directory, `slot-${slot}.lock`);
+const holderFile = (directory, slot) => path.join(directory, `slot-${slot}.json`);
+
+/**
+ * Starts a `lockf` process that holds one slot's lock for as long as this process keeps its input
+ * open. `ready` resolves true once the lock is held, false when it was busy (`wait: false`) or
+ * the process ended.
+ */
+function holdLock(file, { wait }) {
+  const child = spawn('lockf', ['-k', '-s', ...(wait ? [] : ['-t', '0']), file, 'sh', '-c', HOLD], {
+    stdio: ['pipe', 'pipe', 'ignore'],
+  });
+  const ready = new Promise((resolve) => {
+    child.stdout.on('data', (chunk) => { if (String(chunk).includes('held')) resolve(true); });
+    child.on('exit', () => resolve(false));
+    child.on('error', () => resolve(false));
+  });
+  const release = () => {
+    child.stdin.end();
+    child.kill('SIGTERM');
+  };
+  return { child, ready, release };
+}
+
+function writeHolder(directory, slot, holder) {
+  const file = holderFile(directory, slot);
+  const temporary = `${file}.${process.pid}.tmp`;
+  writeFileSync(temporary, `${JSON.stringify(holder)}\n`);
+  renameSync(temporary, file);
+}
+
+function removeHolder(directory, slot, pid) {
+  const file = holderFile(directory, slot);
+  try {
+    if (JSON.parse(readFileSync(file, 'utf8')).pid === pid) rmSync(file, { force: true });
+  } catch { /* already gone or replaced */ }
+}
+
+/**
+ * Takes a free slot, or waits for the first slot to come free: every slot's `lockf` waits in the
+ * kernel at once and the first to win is kept, so no run polls. Resolves
+ * `{ slot, waitedMs, release }`; `slot` is null when `waitMs` passed without one.
+ */
+export async function acquireSlot({
+  directory = slotDirectory(), count = slotCount(), holder, waitMs = DEFAULT_WAIT_SECONDS * 1000,
+  onWait = () => {}, now = Date.now,
+} = {}) {
+  mkdirSync(directory, { recursive: true });
+  const started = now();
+  const take = (slot, lock) => {
+    const record = { ...holder, startedAt: new Date(now()).toISOString() };
+    writeHolder(directory, slot, record);
+    return {
+      slot,
+      waitedMs: now() - started,
+      release() {
+        removeHolder(directory, slot, record.pid);
+        lock.release();
+      },
+    };
+  };
+  for (let slot = 0; slot < count; slot += 1) {
+    const lock = holdLock(lockFile(directory, slot), { wait: false });
+    if (await lock.ready) return take(slot, lock);
+  }
+  const waiters = Array.from({ length: count }, (_, slot) => ({ slot, ...holdLock(lockFile(directory, slot), { wait: true }) }));
+  let timer;
+  // Announced after a moment, so the holders have written their files and a short wait stays quiet.
+  const announce = setTimeout(() => onWait(listHolders({ directory })), ANNOUNCE_AFTER_MS);
+  const won = await new Promise((resolve) => {
+    let pending = waiters.length;
+    timer = setTimeout(() => resolve(null), waitMs);
+    for (const waiter of waiters) {
+      waiter.ready.then((held) => {
+        if (held) resolve(waiter);
+        else if (--pending === 0) resolve(null);
+      });
+    }
+  });
+  clearTimeout(timer);
+  clearTimeout(announce);
+  for (const waiter of waiters) if (waiter !== won) waiter.release();
+  return won ? take(won.slot, won) : { slot: null, waitedMs: now() - started, release() {} };
+}
+
+function processAlive(pid) {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return error.code === 'EPERM';
+  }
+}
+
+function lockHeld(file) {
+  return spawnSync('lockf', ['-k', '-s', '-t', '0', file, 'true'], { stdio: 'ignore' }).status === LOCKF_BUSY;
+}
+
+/**
+ * Every slot this folder has seen, in order: `held` with its holder (null while a run is between
+ * taking the lock and writing its file), `stale` when the holder's process is gone or its lock is
+ * free, and `free`.
+ */
+export function listHolders({ directory = slotDirectory(), alive = processAlive, held = lockHeld } = {}) {
+  let names = [];
+  try { names = readdirSync(directory); } catch { return []; }
+  const slots = [...new Set(names.map((name) => /^slot-(\d+)\.(?:lock|json)$/.exec(name)?.[1]).filter(Boolean))]
+    .map(Number).sort((a, b) => a - b);
+  return slots.map((slot) => {
+    let holder = null;
+    try { holder = JSON.parse(readFileSync(holderFile(directory, slot), 'utf8')); } catch { holder = null; }
+    const locked = held(lockFile(directory, slot));
+    if (holder && (!locked || !alive(holder.pid))) return { slot, state: 'stale', holder };
+    return { slot, state: locked ? 'held' : 'free', holder: locked ? holder : null };
+  });
+}
+
+function since(startedAt, now) {
+  const seconds = Math.max(0, Math.round((now - Date.parse(startedAt)) / 1000));
+  return Number.isFinite(seconds) ? (seconds < 120 ? `${seconds}s` : `${Math.round(seconds / 60)} min`) : 'unknown';
+}
+
+function describeHolder(row, now) {
+  if (!row.holder) return `slot ${row.slot}: held (holder not written yet)`;
+  const { pid, worktree, command, startedAt } = row.holder;
+  const gone = row.state === 'stale' ? (processAlive(pid) ? ', its lock is free' : ', process gone') : '';
+  return `slot ${row.slot}: ${row.state === 'stale' ? 'stale' : 'held'} by ${command} in ${worktree} (pid ${pid}, ${since(startedAt, now)}${gone})`;
+}
+
+/** The lines `pnpm heavy:who` prints. */
+export function whoLines(rows, { count, directory, now = Date.now() }) {
+  const held = rows.filter((row) => row.state === 'held').length;
+  const lines = [`[heavy-slots] ${held} of ${count} heavy slots held (${directory}).`];
+  for (const row of rows) if (row.state !== 'free') lines.push(`  ${describeHolder(row, now)}`);
+  return lines;
+}
+
+function worktreeName(cwd) {
+  const top = spawnSync('git', ['rev-parse', '--show-toplevel'], { cwd, encoding: 'utf8' });
+  return path.basename(top.status === 0 && top.stdout.trim() ? top.stdout.trim() : cwd);
+}
+
+function runCommand(command, { cwd, env }) {
+  return new Promise((resolve) => {
+    const child = spawn(command, { cwd, env, shell: true, stdio: 'inherit' });
+    const forward = (signal) => child.kill(signal);
+    for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, forward);
+    child.on('error', () => resolve(1));
+    child.on('exit', (code, signal) => {
+      for (const name of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.off(name, forward);
+      resolve(code ?? 128 + (constants.signals[signal] ?? 0));
+    });
+  });
+}
+
+/** Runs a shell command in a heavy slot (or at once, by `leasePlan`) and resolves its exit code. */
+export async function runHeavy({
+  command, name = commandName(command), env = process.env, cwd = process.cwd(), out = process.stdout, lockf,
+} = {}) {
+  const plan = leasePlan(env, lockf ? { lockf } : {});
+  if (!plan.lease) return runCommand(command, { cwd, env });
+  const count = slotCount(env);
+  const directory = slotDirectory(env);
+  const waitMs = (Number.parseInt(env.ATLAS_HEAVY_WAIT_SECONDS ?? '', 10) || DEFAULT_WAIT_SECONDS) * 1000;
+  const holder = { pid: process.pid, worktree: worktreeName(cwd), command: name };
+  const onWait = (rows) => {
+    const held = rows.filter((row) => row.state === 'held' && row.holder).map((row) => `${row.holder.command} in ${row.holder.worktree}`);
+    out.write(`[heavy-slots] all ${count} heavy slots are taken${held.length ? ` (${held.join('; ')})` : ''}; ${name} waits for one. \`pnpm heavy:who\` lists them.\n`);
+  };
+  const lease = await acquireSlot({ directory, count, holder, waitMs, onWait });
+  const waited = (lease.waitedMs / 1000).toFixed(1);
+  if (lease.slot === null) {
+    out.write(`[heavy-slots] waited ${waited}s without a free heavy slot; running ${name} anyway.\n`);
+  } else if (lease.waitedMs >= WAIT_WORTH_SAYING_MS) {
+    out.write(`[heavy-slots] waited ${waited}s for a heavy slot; ${name} runs in slot ${lease.slot} of ${count}.\n`);
+  }
+  const release = () => lease.release();
+  process.on('exit', release);
+  try {
+    return await runCommand(command, { cwd, env: { ...env, ATLAS_HEAVY_LOCK_HELD: '1' } });
+  } finally {
+    process.off('exit', release);
+    release();
+  }
+}
+
+const quote = (text) => `'${String(text).replace(/'/g, `'\\''`)}'`;
+
+/** The argument list that runs `command` in a slot, for a caller that spawns without a shell. */
+export function heavyArgs(command, name = commandName(command)) {
+  return [SELF, 'run', '--name', name, '--', command];
+}
+
+/** The same as one shell command line, for a caller that spawns through a shell. */
+export function heavyCommandLine(command, name = commandName(command)) {
+  return [process.execPath, ...heavyArgs(command, name)].map(quote).join(' ');
+}
+
+async function main(argv) {
+  const [verb, ...rest] = argv;
+  if (verb === 'who') {
+    const directory = slotDirectory();
+    for (const line of whoLines(listHolders({ directory }), { count: slotCount(), directory })) console.log(line);
+    return 0;
+  }
+  const split = rest.indexOf('--');
+  if (verb !== 'run' || split < 0 || split === rest.length - 1) {
+    console.error('usage: heavy-slots.mjs run [--name <command name>] -- <shell command>\n       heavy-slots.mjs who');
+    return 2;
+  }
+  const nameAt = rest.indexOf('--name');
+  const name = nameAt >= 0 && nameAt < split ? rest[nameAt + 1] : undefined;
+  const command = rest.slice(split + 1).join(' ');
+  return runHeavy({ command, name });
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === SELF) {
+  process.exitCode = await main(process.argv.slice(2));
+}

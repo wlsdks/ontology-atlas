@@ -103,18 +103,36 @@ export function isPlainScriptCall(command: string): boolean {
   return script !== null && SCRIPT_FILE.test(script);
 }
 
+type TwoFilesTag = Extract<ScopeHookTag, { kind: 'two-files' }>;
+
+/**
+ * A merged row's tag. `part` names the tools of the entries in two files when the row's other
+ * entries are in one; null when the whole row is, or a carrying entry matches every tool.
+ */
+export type ScopeRowTag = Exclude<ScopeHookTag, TwoFilesTag> | (TwoFilesTag & { part: readonly string[] | null });
+
 /** A row's tags over every entry it stands for: one per kind, the files a hook is twice in joined. O(entries × tags). */
-export function rowTags(entries: readonly ScopeHook[], tagsOf: (hook: ScopeHook) => readonly ScopeHookTag[]): ScopeHookTag[] {
-  const out: ScopeHookTag[] = [];
-  for (const tag of entries.flatMap(tagsOf)) {
-    const same = out.findIndex((kept) => kept.kind === tag.kind && (tag.kind !== 'two-files' || (kept.kind === 'two-files' && kept.tool === tag.tool)));
-    if (same === -1) out.push(tag);
-    else if (tag.kind === 'two-files') {
-      const kept = out[same] as Extract<ScopeHookTag, { kind: 'two-files' }>;
-      out[same] = { ...kept, otherPaths: [...new Set([...kept.otherPaths, ...tag.otherPaths])] };
+export function rowTags(entries: readonly ScopeHook[], tagsOf: (hook: ScopeHook) => readonly ScopeHookTag[]): ScopeRowTag[] {
+  const out: ScopeRowTag[] = [];
+  const carriers = new Map<string, ScopeHook[]>();
+  for (const entry of entries) {
+    for (const tag of tagsOf(entry)) {
+      const same = out.findIndex((kept) => kept.kind === tag.kind && (tag.kind !== 'two-files' || (kept.kind === 'two-files' && kept.tool === tag.tool)));
+      if (tag.kind === 'two-files') carriers.set(tag.tool, [...(carriers.get(tag.tool) ?? []), entry]);
+      if (same === -1) out.push(tag.kind === 'two-files' ? { ...tag, part: null } : tag);
+      else if (tag.kind === 'two-files') {
+        const kept = out[same] as TwoFilesTag & { part: null };
+        out[same] = { ...kept, otherPaths: [...new Set([...kept.otherPaths, ...tag.otherPaths])] };
+      }
     }
   }
-  return out;
+  return out.map((tag) => {
+    if (tag.kind !== 'two-files') return tag;
+    const carrying = new Set(carriers.get(tag.tool));
+    const whole = carrying.size === entries.length || [...carrying].some((entry) => !entry.matcher);
+    const part = [...new Set([...carrying].flatMap((entry) => (entry.matcher ?? '').split('|').map((tool) => tool.trim())))];
+    return { ...tag, part: whole ? null : part };
+  });
 }
 
 export function hookTitle(hook: ScopeHook): string {
