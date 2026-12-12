@@ -203,10 +203,6 @@
       "homeUnread": "Atlas는 홈 폴더 안의 이름을 읽지 않아요.",
       "listed": "{count}개. 이 화면의 {group} 분류에 있어요."
     },
-    "heading": {
-      "codexTrust": "Codex는 신뢰한 폴더에서만 이 파일을 읽어요.",
-      "codexReview": "새로 생기거나 바뀐 훅은 Codex의 /hooks에서 승인해야 실행돼요."
-    },
     "excerpt": {
       "note": "Atlas가 읽는 이벤트, matcher, type, command, timeout만으로 다시 적었어요. 이 항목의 다른 값은 읽지 않아요."
     },
@@ -349,6 +345,24 @@
       "subagentStop": "하위 에이전트가 일을 마칠 때 돌아요.",
       "other": "{agent}에서 {event} 이벤트가 일어날 때 돌아요."
     },
+    "whenShort": {
+      "pre": {
+        "bash": "명령 실행 전",
+        "edit": "파일 수정 전",
+        "any": "모든 도구 사용 전",
+        "named": "{matcher} 사용 전"
+      },
+      "post": {
+        "bash": "명령 실행 후",
+        "edit": "파일 수정 후",
+        "any": "모든 도구 사용 후",
+        "named": "{matcher} 사용 후"
+      },
+      "stop": "답을 마칠 때",
+      "subagentStop": "하위 에이전트가 마칠 때",
+      "other": "{event}"
+    },
+    "timesInSettings": "설정에 {count}번",
     "reach": {
       "project": {
         "who": "이 저장소에서 일하는 모든 사람",

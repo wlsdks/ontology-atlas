@@ -203,10 +203,6 @@
       "homeUnread": "Atlas 不读取主文件夹中的名称。",
       "listed": "{count} 个。在此页面的“{group}”中列出。"
     },
-    "heading": {
-      "codexTrust": "Codex 只在你信任的文件夹中读取此文件。",
-      "codexReview": "新增或更改的钩子，要在 Codex 的 /hooks 中批准后才会运行。"
-    },
     "excerpt": {
       "note": "仅用 Atlas 读取的事件、matcher、type、command 和 timeout 重新写出。此条目的其他值不会读取。"
     },
@@ -349,6 +345,24 @@
       "subagentStop": "在子代理完成工作时运行。",
       "other": "在 {agent} 发生 {event} 事件时运行。"
     },
+    "whenShort": {
+      "pre": {
+        "bash": "运行命令前",
+        "edit": "修改文件前",
+        "any": "使用任何工具前",
+        "named": "使用 {matcher} 前"
+      },
+      "post": {
+        "bash": "运行命令后",
+        "edit": "修改文件后",
+        "any": "使用任何工具后",
+        "named": "使用 {matcher} 后"
+      },
+      "stop": "回答结束时",
+      "subagentStop": "子代理完成时",
+      "other": "{event}"
+    },
+    "timesInSettings": "设置中出现 {count} 次",
     "reach": {
       "project": {
         "who": "在此仓库中工作的所有人",

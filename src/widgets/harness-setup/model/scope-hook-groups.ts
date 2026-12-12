@@ -27,9 +27,44 @@ export function scopeOptionKey(file: ScopeFile, hook: ScopeHook): string {
   return `scope:${scopeHookKey(file.id, hook)}`;
 }
 
+/** One row of a file's hook list: the entries that run one script on one event, the first leading. */
+export interface ScopeHookRow {
+  hook: ScopeHook;
+  entries: readonly ScopeHook[];
+}
+
+/** A file's heading whose `hooks` are its rows' first entries, so every count and selection follows the rows. */
+export interface ScopeRowHeading extends ScopeHeading {
+  rows: readonly ScopeHookRow[];
+}
+
 export interface ScopeHookGroup {
-  headings: ScopeHeading[];
+  headings: ScopeRowHeading[];
+  /** Rows, not entries. */
   count: number;
+}
+
+/**
+ * A file's hooks as rows: entries with the same command on the same event are one row, since they
+ * run one script and differ only in the matcher (Codex lists a shell guard under `Bash`,
+ * `exec_command` and `functions.exec_command`). A hook with no command stands alone. Keeps the
+ * file's order. Pure, O(hooks).
+ */
+export function mergeHookRows(hooks: readonly ScopeHook[]): ScopeHookRow[] {
+  const rows: { hook: ScopeHook; entries: ScopeHook[] }[] = [];
+  const byScript = new Map<string, { hook: ScopeHook; entries: ScopeHook[] }>();
+  for (const hook of hooks) {
+    const identity = hook.kind === 'command' && hook.command !== null ? JSON.stringify([hook.event, hook.command]) : null;
+    const same = identity === null ? undefined : byScript.get(identity);
+    if (same) {
+      same.entries.push(hook);
+      continue;
+    }
+    const row = { hook, entries: [hook] };
+    rows.push(row);
+    if (identity !== null) byScript.set(identity, row);
+  }
+  return rows;
 }
 
 /** O(files × hooks) per category. */
@@ -39,8 +74,13 @@ export function scopeHookGroups(scopes: HarnessScopes, filter: ToolFilter): Map<
     const headings = scopeHeadings(
       scopes,
       (hook, file) => (filter === null || file.tool === filter) && hookEventStep(hook.event) === step,
-    ).filter(({ file }) => filter === null || file.tool === filter);
-    const count = headings.reduce((sum, heading) => sum + heading.hooks.length, 0);
+    )
+      .filter(({ file }) => filter === null || file.tool === filter)
+      .map(({ file, hooks }) => {
+        const rows = mergeHookRows(hooks);
+        return { file, rows, hooks: rows.map((row) => row.hook) };
+      });
+    const count = headings.reduce((sum, heading) => sum + heading.rows.length, 0);
     if (count > 0) out.set(id, { headings, count });
   }
   return out;

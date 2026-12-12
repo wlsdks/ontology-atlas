@@ -66,12 +66,18 @@ down still shows its detail. Nothing animates. Under 1040px the right column fol
 **A section tab** (`HarnessSectionView`) is its title with an (i) listing its groups
 (`harness.loop.groupLine.*`), its lead, its problems, a summary (Context: what each tool reads at
 session start, on Codex's 32 KiB scale; Guardrails: each tool's permission rules as one bar of
-deny, ask and allow), and one table grouped by kind (`{group} · {count}`). A row is a mark
-(`lib/file-marks.ts`: filled for a file with content, a hollow ring for an empty file, a
-half-filled dot for a skill or subagent whose Claude and Codex copies differ, an amber diamond for
-a problem), the name (long names lose their folder first and keep their end), its neutral
-statuses, one 14px mark per tool that reads it (`harness.table.readBy`; each mark carries the
-tool's name, and where the host shows no logos two letters stand in), and the size or the warning.
+deny, ask and allow, left out when one rule file serves one tool), and one list grouped by kind.
+A group's heading is the list's strongest line: its name and count in the larger body size over
+the list's one strong rule; Checks names "every tool" at its right. Every row ends on a soft
+divider and every name starts on one edge. A row is the name (long names lose their folder first
+and keep their end), the mark of a state it carries when it carries one (`lib/file-marks.ts`: a
+hollow ring for an empty file, a half-filled dot for a skill or subagent whose Claude and Codex
+copies differ, an amber diamond for a problem; a plain file draws none), its neutral statuses,
+one 14px mark per tool that reads it (each mark carries the tool's name, and where the host shows
+no logos two letters stand in), and the size or the warning. Only Context names its columns
+(`harness.table.*`), and there a group whose rows all have the same readers draws their marks
+once on its heading line. A lone permission-rule file's row names deny, ask and allow, zeros
+too.
 Context lists each group's largest file first and selects the largest on arrival without moving
 the page. Checks folds a scripts group longer than eight to its first eight, with
 `harness.checks.showAll` opening it in place. The right column is the selected row's evidence;
@@ -110,13 +116,20 @@ session-start read is `CLAUDE.md`, every rule with no `paths:`, and root `AGENTS
 The bridge (`read_harness_scopes`, `.claude/rules/surfaces.md`, "Reading agent settings from every
 scope") reads the User, Project, Local and Managed files of Claude Code and the User, Project and
 System files of Codex, plus any file picked with `harness.scopes.another.action`. The list then groups
-a category's hooks under one heading per file: the reach mark, the reach in words ("this repository, shared
-with the team", "this computer, every repository"), the tool, a help mark that opens the popup on
-that scope (where the tool's own scope name, such as Project or User, appears), and the path. The repository's files come first, then User, then
-Managed and System. A row names the script the command runs, with its event and matcher; Codex rows
-carry `harness.scopes.tag.needsReview`, and a hook two files define carries
-`harness.scopes.tag.twoFilesClaude` or `harness.scopes.tag.twoFilesCodex`. A file that is not valid
-JSON or cannot be opened keeps its heading with the reason. On Guardrails and Checks, under the lead,
+a category's hooks under one heading line per file, which stays in view while its rows scroll: the
+reach in words ("this repository, shared with the team", "this computer, every repository"), the
+tool's mark and name, a help mark that opens the popup on that scope (where the tool's own scope
+name, such as Project or User, appears), and the path at the right. The repository's files come
+first, then User, then Managed and System. Entries of one file that run the same command on the
+same event are one row (`mergeHookRows`): Codex lists a shell guard under `Bash`, `exec_command`
+and `functions.exec_command`, so this repository's 13 Codex entries are five rows, and every
+count follows the rows. A row is one line: the script's name, when it runs in a few plain words
+(`harness.scopes.whenShort.*`, plus `harness.scopes.timesInSettings` when the file gives it more
+than one entry), a missing script or a tag (a hook two files define carries
+`harness.scopes.tag.twoFilesClaude` or `harness.scopes.tag.twoFilesCodex`), and its folder only
+when it differs from the file's other rows. The event and every matcher as written are the row's
+title and wait in the detail. A file that is not valid JSON or cannot be opened keeps its heading
+with the reason. On Guardrails and Checks, under the lead,
 one quiet line counts the hooks listed under this computer's own settings
 (`harness.guardrails.outside`) and says which group holds them, with Show, which selects the first.
 The detail for a hook opens with one plain sentence of when it runs and what it may stop, built

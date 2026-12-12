@@ -236,7 +236,7 @@ test.describe("Where settings live", () => {
     await expect(dialog).toBeHidden();
   });
 
-  test("a Checks hook says it runs right after a file edit, in one sentence and without cut tool names", async ({ page }) => {
+  test("a Checks hook row says in a few words that it runs after a file edit, and its detail says it in one sentence", async ({ page }) => {
     await installHarnessRuntime(page);
     await installScopeBridge(page);
     await mountHarnessVault(page);
@@ -246,10 +246,10 @@ test.describe("Where settings live", () => {
       const checks = section(page, "checks");
       const row = checks.locator('[role=option][data-scope-hook="scope:claude-project:PostToolUse:0:0"]');
       await row.click({ timeout: 60_000 });
-      /* The matcher wraps after each `|` instead of being cut. */
-      await expect(row).toContainText("Edit|Write|MultiEdit|NotebookEdit");
-      const matcher = row.getByText("Edit|Write|MultiEdit|NotebookEdit", { exact: false });
-      expect(await matcher.evaluate((node) => getComputedStyle(node).textOverflow)).not.toBe("ellipsis");
+      /* One line: the script and when it runs in plain words; the event and matcher as written are its title. */
+      await expect(row.locator("[data-hook-when]")).toHaveText("파일 수정 후");
+      await expect(row).not.toContainText("PostToolUse");
+      await expect(row).toHaveAttribute("title", /PostToolUse Edit\|Write\|MultiEdit\|NotebookEdit/);
       const detail = page.getByTestId("scope-hook-detail");
       await expect(detail.locator("[data-scope-hook-when]")).toHaveText(
         "Claude Code가 파일을 고치거나 쓴 직후에 돌아요. 결과를 에이전트에게 알려 줘요.",
@@ -287,6 +287,94 @@ test.describe("Where settings live", () => {
       await shot(page, `context-skill-both-${width}`);
       await page.keyboard.press("Escape");
       await expect(page.getByTestId("harness-drift-both-dialog")).toHaveCount(0);
+    }
+  });
+});
+
+/** This repository's Codex blocking entries: four guards under three shell matchers, one edit guard. */
+const CODEX_ENTRIES = [
+  ...["Bash", "exec_command", "functions.exec_command"].flatMap((matcher, group) =>
+    ["block-npm-publish", "block-unsafe-git", "block-secret-read", "block-manual-landing"].map((name, handler) => ({
+      ...hook("PreToolUse", `bash .codex/hooks/${name}.sh`, matcher, handler),
+      group,
+    })),
+  ),
+  { ...hook("PreToolUse", "bash .codex/hooks/block-generated-edit.sh", "Edit|Write|MultiEdit|NotebookEdit|apply_patch|functions.apply_patch"), group: 3 },
+  { ...hook("PostToolUse", "bash .codex/hooks/fast-sensor.sh", "Edit|Write|MultiEdit|NotebookEdit|apply_patch|functions.apply_patch"), group: 0 },
+];
+
+const CLAUDE_ENTRIES = [
+  ...["block-npm-publish", "block-unsafe-git", "block-manual-landing"].map((name, handler) =>
+    hook("PreToolUse", `"\${CLAUDE_PROJECT_DIR:-.}/.claude/hooks/${name}.sh"`, "Bash", handler),
+  ),
+  { ...hook("PreToolUse", `"\${CLAUDE_PROJECT_DIR:-.}/.claude/hooks/block-generated-edit.sh"`, "Edit|Write|MultiEdit|NotebookEdit"), group: 1 },
+  hook("PostToolUse", `"\${CLAUDE_PROJECT_DIR:-.}/.claude/hooks/fast-sensor.sh"`, "Edit|Write|MultiEdit|NotebookEdit"),
+];
+
+const REPOSITORY_SCOPES = {
+  ...SCOPES_FIXTURE,
+  files: [
+    file("claude-project", "claude-code", "project", `${HARNESS_SOURCE_ROOT}/.claude/settings.json`, CLAUDE_ENTRIES),
+    file("claude-user", "claude-code", "user", `${HOME}/.claude/settings.json`, [
+      hook("PreToolUse", "bash ~/.claude/hooks/agent-status.sh pre-tool", "Bash"),
+      hook("Stop", "bash ~/.claude/hooks/agent-status.sh stop"),
+    ]),
+    file("codex-project", "codex", "project", `${HARNESS_SOURCE_ROOT}/.codex/hooks.json`, CODEX_ENTRIES),
+  ],
+};
+
+test.describe("Harness hook lists", () => {
+  test.use({ colorScheme: "dark" });
+
+  test("a settings file lists one row per script, each on one line that says when it runs", async ({ page }) => {
+    await page.setViewportSize({ width: 1512, height: 948 });
+    await installHarnessRuntime(page);
+    await installScopeBridge(page, REPOSITORY_SCOPES);
+    await mountHarnessVault(page);
+    await page.goto("/ko/architecture/?view=guardrails");
+    const guardrails = section(page, "guardrails");
+    const codex = guardrails.locator('[data-scope-section="project"]').filter({ has: page.locator('[data-scope-heading="codex-project"]') });
+    await expect(codex.locator("[role=option]")).toHaveCount(5, { timeout: 60_000 });
+
+    /* Thirteen Codex entries are five scripts; a script listed under three shell matchers says so once. */
+    const first = codex.locator("[role=option]").first();
+    await expect(first.locator("[data-hook-when]")).toHaveText("명령 실행 전 · 설정에 3번");
+    await expect(codex.locator("[role=option]").last().locator("[data-hook-when]")).toHaveText("파일 수정 전");
+    for (const row of await guardrails.locator("[role=option][data-scope-hook]").all()) {
+      await expect(row.locator("[data-hook-when]")).toHaveCount(1);
+      await expect(row).not.toContainText("PreToolUse");
+      const box = await row.boundingBox();
+      expect(box?.height ?? 0, "a hook row is one line").toBeLessThan(40);
+    }
+    /* The heading is one line and the Codex trust note waits in the detail. */
+    await expect(guardrails.locator('[data-scope-file-note="codex-review"]')).toHaveCount(0);
+    await expect(guardrails.locator("[data-harness-columns]")).toHaveCount(0);
+    const heading = guardrails.locator('[data-scope-heading="codex-project"]');
+    expect((await heading.boundingBox())?.height ?? 0).toBeLessThan(48);
+
+    await first.click();
+    const detail = page.getByTestId("scope-hook-detail");
+    await detail.getByTestId("scope-hook-raw").click();
+    await expect(detail.locator("[data-scope-matchers] li")).toHaveText(["Bash", "exec_command", "functions.exec_command"]);
+    /* The entries as written: three matcher groups of nine lines inside the event's two. */
+    await expect(detail.getByTestId("scope-hook-excerpt")).toContainText("29줄");
+
+    for (const width of [1512, 1104]) {
+      await page.setViewportSize({ width, height: 948 });
+      await page.goto("/ko/architecture/?view=guardrails");
+      await expect(section(page, "guardrails").locator("[role=option]").first()).toBeVisible({ timeout: 60_000 });
+      await shot(page, `left-guardrails-${width}`);
+      await page.goto("/ko/architecture/?view=checks");
+      const checks = section(page, "checks");
+      await expect(checks.locator("[role=option]").first()).toBeVisible({ timeout: 60_000 });
+      await shot(page, `left-checks-${width}`);
+      await checks.locator('[data-harness-group="scripts"]').scrollIntoViewIfNeeded();
+      await shot(page, `left-checks-scripts-${width}`);
+      await page.getByTestId("harness-scroll").evaluate((node) => node.scrollTo({ top: node.scrollHeight }));
+      await shot(page, `left-checks-end-${width}`);
+      await page.goto("/ko/architecture/?view=context");
+      await expect(section(page, "context").locator("[role=option]").first()).toBeVisible({ timeout: 60_000 });
+      await shot(page, `left-context-${width}`);
     }
   });
 });

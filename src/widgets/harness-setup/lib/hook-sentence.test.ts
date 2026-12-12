@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import koHarness from '../../../../messages/ko/harness.json';
 
-import { hookSentence, hookTarget } from './hook-sentence';
+import { hookSentence, hookTarget, joinedMatcher } from './hook-sentence';
 
 const t = createTranslator({ locale: 'ko', messages: { harness: koHarness }, namespace: 'harness' });
 
@@ -22,6 +22,10 @@ describe('hookTarget', () => {
     expect(hookTarget('')).toBe('any');
     expect(hookTarget(null)).toBe('any');
     expect(hookTarget('Bash|Edit')).toBe('named');
+    expect(hookTarget('exec_command')).toBe('bash');
+    expect(hookTarget('functions.exec_command')).toBe('bash');
+    expect(hookTarget('Bash|exec_command|functions.exec_command')).toBe('bash');
+    expect(hookTarget('Edit|Write|MultiEdit|NotebookEdit|apply_patch|functions.apply_patch')).toBe('edit');
     expect(hookTarget('mcp__.*')).toBe('named');
   });
 });
@@ -57,5 +61,19 @@ describe('hookSentence', () => {
 
   it('names any other event plainly', () => {
     expect(say('Claude Code', 'SessionStart', 'startup')).toBe('Claude Code에서 SessionStart 이벤트가 일어날 때 돌아요.');
+  });
+});
+
+describe('joinedMatcher', () => {
+  it('joins the distinct matchers of one row, and any tool wins over a named one', () => {
+    expect(joinedMatcher(['Bash', 'exec_command', 'functions.exec_command', 'Bash'])).toBe('Bash|exec_command|functions.exec_command');
+    expect(joinedMatcher(['Bash', null])).toBeNull();
+    expect(joinedMatcher(['Bash', '*'])).toBeNull();
+    expect(joinedMatcher([])).toBeNull();
+  });
+
+  it('gives a Codex shell script repeated across its shell tools one short phrase', () => {
+    const { key } = hookSentence('PreToolUse', joinedMatcher(['Bash', 'exec_command', 'functions.exec_command']));
+    expect(t(`scopes.whenShort.${key}` as never, { matcher: '', event: '' })).toBe('명령 실행 전');
   });
 });
