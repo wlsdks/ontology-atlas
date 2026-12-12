@@ -6,7 +6,7 @@ use super::super::analysis::overlap;
 use super::super::contract::{
     CheckRow, CommandKey, ConfigEntry, ConfigFs, ConfigMeta, EntryKind, FindingsInput, Kind,
     Ledger, MemoryFolder, Notice, Reason, Retention, SessionFile, SessionRow, SessionStartLoad,
-    Status,
+    Status, WAIT_RULE,
 };
 use super::super::memory::folders::folder_path;
 use super::super::memory::index::{Hold, INDEX_BYTE_LIMIT, INDEX_LINE_LIMIT};
@@ -700,12 +700,10 @@ fn read(
     })
 }
 
-/// Whether a row carries every figure today's reader measures: a row from before waiting turns
-/// were counted is read again once, which also gives it its long commands.
+/// Whether a row was counted by today's reader: a row from before waiting turns were counted, or
+/// counted under an earlier `WAIT_RULE`, is read again once, which also gives it its long commands.
 fn measured_now(row: &SessionRow) -> bool {
-    row.figures
-        .iter()
-        .any(|figure| figure.kind == Kind::WaitTurns)
+    row.wait_rule >= WAIT_RULE
 }
 
 /// The locale a hold is measured in: the English line, the shortest the catalogue writes.

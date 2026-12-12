@@ -9,7 +9,7 @@ use super::{
     REPEAT_RUN, SUBAGENT_CALLS, TYPED_MESSAGES,
 };
 use crate::harness_improve::contract::{
-    CommandKey, HookTiming, Instance, Kind, KindFigure, Reason, SessionFile, SessionRow,
+    CommandKey, HookTiming, Instance, Kind, KindFigure, Reason, SessionFile, SessionRow, WAIT_RULE,
 };
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, HashMap};
@@ -699,6 +699,7 @@ impl<'k> Tally<'k> {
             gone: false,
             long_commands,
             long_commands_skipped,
+            wait_rule: WAIT_RULE,
         }
     }
 

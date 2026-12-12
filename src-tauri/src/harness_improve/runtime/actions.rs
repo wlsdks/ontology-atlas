@@ -5,7 +5,7 @@
 use super::super::analysis::verdict::starting_point_for_keep;
 use super::super::contract::{
     CheckInterval, DismissMode, Dismissed, ImproveSettings, Judgment, KeepWrite, KeptRow, Kind,
-    LedgerKeep, Reason, Retention, Status, Verdict, WriteError,
+    LedgerKeep, Reason, Retention, Status, Verdict, WriteError, WAIT_RULE,
 };
 use super::super::memory::folders::folder_path;
 use super::super::memory::writes::Undone;
@@ -148,6 +148,7 @@ pub(crate) fn keep(
         },
         judgment,
         undone_at_ms: None,
+        wait_rule: WAIT_RULE,
     };
     // Saved before the first byte reaches the memory folder: an app that ends inside the write
     // leaves this row for the next look or check to complete or reverse.

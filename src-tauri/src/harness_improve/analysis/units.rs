@@ -3,7 +3,7 @@
 //! subagent runs it started, grouped by the short session id they share.
 
 use super::{OVERLAP_MINUTES, WAIT_TURNS};
-use crate::harness_improve::contract::{Instance, Kind, SessionRow};
+use crate::harness_improve::contract::{Instance, Kind, SessionRow, WAIT_RULE};
 use std::collections::BTreeMap;
 
 /// One session or run as one kind counts it.
@@ -84,13 +84,15 @@ fn unit<'a>(kind: Kind, members: &[&'a SessionRow]) -> Unit<'a> {
     let mut cost = 0.0;
     let mut instances = Vec::new();
     for row in members {
+        // A gone file's row from an earlier rule cannot be read again: its waiting figure is unknown.
+        let earlier_rule = kind == Kind::WaitTurns && row.wait_rule < WAIT_RULE;
         match row.figures.iter().find(|figure| figure.kind == kind) {
-            Some(own) => {
+            Some(own) if !earlier_rule => {
                 figure = figure.zip(own.figure).map(|(sum, value)| sum + value);
                 count = count.saturating_add(own.count);
                 cost += own.cost;
             }
-            None => figure = None,
+            _ => figure = None,
         }
         let agent = agent(row);
         instances.extend(

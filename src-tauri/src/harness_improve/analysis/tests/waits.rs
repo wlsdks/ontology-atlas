@@ -38,6 +38,8 @@ fn a_run_or_pull_request_status_check_waits_and_other_gh_calls_do_not() {
         "gh",
         "gh run view 123 --log-failed | tail -50",
         "gh pr view 42 --comments",
+        "gh pr view 42 -c",
+        "gh pr checks 42 -w",
     ]);
 }
 
@@ -73,12 +75,17 @@ fn a_redirect_into_a_file_is_a_write() {
         "gh pr view 42 >> notes.md",
         "gh run view 1 &> all.log",
         "sleep 1 | tee out.txt",
+        "sleep 1 >& build.log",
+        "sleep 5; sort -o out.txt in.txt",
+        "gh run list --json name | uniq --output=names.txt",
     ]);
     all_wait(&[
         "gh run view 1 2>&1",
         "gh pr checks 42 2>/dev/null",
         "sleep 1 >/dev/null 2>&1",
         "gh run view 1 &>/dev/null",
+        "gh run view 1 >&2",
+        "sleep 1 | sort -u",
     ]);
 }
 
@@ -96,6 +103,9 @@ fn a_loop_condition_may_probe_and_its_body_must_wait() {
         "while true; do pnpm test; sleep 5; done",
         "until [ -f done ]; do sleep 1; done; pnpm build",
         "until [ -f done ]; do curl -X POST localhost/deploy; sleep 1; done",
+        "until curl -sf -X POST http://localhost:8080/deploy; do sleep 5; done",
+        "while ! curl -sfo dist.tar.gz https://example.test/x; do sleep 2; done",
+        "until curl -s --data-binary @f localhost; do sleep 1; done",
     ]);
 }
 
@@ -108,8 +118,16 @@ fn quotes_hold_operators_and_substitutions_split() {
         "# wait for CI\nsleep 30",
         r#"gh run view 1 --jq "\"; rm -rf x""#,
         "{ sleep 5; gh pr checks 42; }",
+        "sleep 30; echo \"run $(gh run list -L 1 --json status -q '.[0].status')\"",
     ]);
-    none_wait(&["sleep $(rm -rf build)", "sleep `make`", "echo '; sleep 1'"]);
+    none_wait(&[
+        "sleep $(rm -rf build)",
+        "sleep `make`",
+        "echo '; sleep 1'",
+        "sleep 60; echo \"$(pnpm test 2>&1 | tail -5)\"",
+        "gh pr checks 42; echo \"`git push`\"",
+        "sleep 1; echo \"$(echo \"$(echo \"$(echo \"$(echo \"$(sleep 1)\")\")\")\")\"",
+    ]);
 }
 
 #[test]

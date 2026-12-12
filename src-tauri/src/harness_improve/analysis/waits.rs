@@ -21,7 +21,7 @@ const GH_STATUS: [[&str; 2]; 6] = [
     ["pr", "status"],
 ];
 /// `gh` flags that read a run's log or a pull request's discussion to act on it, not to wait.
-const GH_READS: [&str; 4] = ["--log", "--log-failed", "--comments", "--web"];
+const GH_READS: [&str; 6] = ["--log", "--log-failed", "--comments", "-c", "--web", "-w"];
 /// Parts that only shape or print what a check showed, or move around; they never wait alone.
 const SHAPING: [&str; 25] = [
     "echo", "printf", "grep", "egrep", "fgrep", "jq", "head", "tail", "wc", "cut", "sort", "uniq",
@@ -34,6 +34,8 @@ const PROBES: [&str; 8] = ["curl", "nc", "pgrep", "ps", "lsof", "kill", "stat", 
 const SHELLS: [&str; 3] = ["bash", "sh", "zsh"];
 /// How deep `bash -c` scripts are read inside one another.
 const MAX_DEPTH: u8 = 2;
+/// How deep substitutions inside double quotes are read; deeper reads as work.
+const MAX_NEST: u8 = 4;
 
 /// True when `command` only waits or checks status.
 pub(super) fn waits(command: &str) -> bool {
@@ -43,7 +45,7 @@ pub(super) fn waits(command: &str) -> bool {
 fn waits_at(command: &str, depth: u8) -> bool {
     let mut core = false;
     let mut condition = false;
-    for segment in split(command) {
+    for segment in split(command, 0) {
         if segment.writes {
             return false;
         }
@@ -99,10 +101,41 @@ fn part(words: &[&str], condition: bool, depth: u8) -> Part {
     if SHELLS.contains(&program) {
         return shell_script(words, depth);
     }
+    if writes_by_option(program, words) {
+        return Part::Work;
+    }
     if SHAPING.contains(&program) || (condition && PROBES.contains(&program)) {
         return Part::Neutral;
     }
     Part::Work
+}
+
+/// A shaping part or probe told to write a file or send something: `sort -o`, `curl -o`, `-X`,
+/// `-d` or `-T`, and their long forms.
+fn writes_by_option(program: &str, words: &[&str]) -> bool {
+    let (short, long): (&str, &[&str]) = match program {
+        "sort" | "uniq" => ("o", &["--output"]),
+        "curl" => (
+            "oOXdT",
+            &[
+                "--output",
+                "--remote-name",
+                "--request",
+                "--data",
+                "--upload-file",
+            ],
+        ),
+        _ => return false,
+    };
+    words
+        .iter()
+        .skip(1)
+        .any(|word| match word.strip_prefix("--") {
+            Some(_) => long.iter().any(|option| word.starts_with(option)),
+            None => word
+                .strip_prefix('-')
+                .is_some_and(|flags| flags.chars().any(|flag| short.contains(flag))),
+        })
 }
 
 /// `bash -c 'script'`: the script, read as a command one level deeper.
@@ -154,9 +187,11 @@ struct Segment {
 }
 
 /// Splits a command at `;`, `&`, `|`, newlines, parentheses and backticks outside quotes, quotes
-/// removed. Close enough to a shell for counting; nothing it returns is kept.
-fn split(command: &str) -> Vec<Segment> {
+/// removed; a `$(...)` or backtick substitution inside double quotes is split as commands of its
+/// own. Close enough to a shell for counting; nothing it returns is kept.
+fn split(command: &str, nest: u8) -> Vec<Segment> {
     let mut segments = Vec::new();
+    let mut substitutions = Vec::new();
     let mut segment = Segment::default();
     let mut word = String::new();
     let mut in_word = false;
@@ -184,6 +219,10 @@ fn split(command: &str) -> Vec<Segment> {
                     match inner {
                         '"' => break,
                         '\\' => word.extend(chars.next()),
+                        '$' if chars.next_if_eq(&'(').is_some() => {
+                            substitutions.push(substitution(&mut chars, ')'));
+                        }
+                        '`' => substitutions.push(substitution(&mut chars, '`')),
                         _ => word.push(inner),
                     }
                 }
@@ -218,12 +257,41 @@ fn split(command: &str) -> Vec<Segment> {
     }
     end_word(&mut segment, &mut word, &mut in_word);
     segments.push(segment);
+    for inner in substitutions {
+        if nest < MAX_NEST {
+            segments.extend(split(&inner, nest + 1));
+        } else {
+            // An unknown program, so the command reads as work.
+            segments.push(Segment {
+                words: vec!["$(".to_owned()],
+                writes: false,
+            });
+        }
+    }
     segments.retain(|segment| !segment.words.is_empty() || segment.writes);
     segments
 }
 
-/// Reads a redirect's target after its `>`; true for `/dev/null` and descriptor copies (`>&2`).
-/// `>>` reads as a write whatever follows.
+/// A substitution's text up to its `end`: a `)` that closes it, or the next backtick.
+fn substitution(chars: &mut std::iter::Peekable<std::str::Chars<'_>>, end: char) -> String {
+    let mut inner = String::new();
+    let mut open = 0_u32;
+    for c in chars.by_ref() {
+        if c == end && open == 0 {
+            break;
+        }
+        if end == ')' && c == '(' {
+            open += 1;
+        } else if end == ')' && c == ')' {
+            open -= 1;
+        }
+        inner.push(c);
+    }
+    inner
+}
+
+/// Reads a redirect's target after its `>`; true for `/dev/null` and descriptor copies (`>&2`,
+/// `>&-`). `>>`, and `>&` naming a file, read as a write.
 fn harmless_redirect(chars: &mut std::iter::Peekable<std::str::Chars<'_>>) -> bool {
     let copy = chars.next_if_eq(&'&').is_some();
     while chars.peek().is_some_and(|c| *c == ' ' || *c == '\t') {
@@ -237,5 +305,8 @@ fn harmless_redirect(chars: &mut std::iter::Peekable<std::str::Chars<'_>>) -> bo
         target.push(c);
         chars.next();
     }
-    copy || matches!(target.as_str(), "/dev/null" | "/dev/stdout" | "/dev/stderr")
+    if copy {
+        return target == "-" || (!target.is_empty() && target.bytes().all(|b| b.is_ascii_digit()));
+    }
+    matches!(target.as_str(), "/dev/null" | "/dev/stdout" | "/dev/stderr")
 }

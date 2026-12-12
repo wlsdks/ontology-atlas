@@ -11,6 +11,7 @@ mod waits;
 use super::DAY_MS;
 use crate::harness_improve::contract::{
     CommandKey, HookTiming, Instance, Kind, KindFigure, RecordingConfigFs, SessionFile, SessionRow,
+    WAIT_RULE,
 };
 use std::path::PathBuf;
 
@@ -85,6 +86,7 @@ pub(super) fn row(session8: &str, started_at_ms: u64) -> SessionRow {
         gone: false,
         long_commands: Some(Vec::new()),
         long_commands_skipped: 0,
+        wait_rule: WAIT_RULE,
     }
 }
 
