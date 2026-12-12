@@ -1,7 +1,6 @@
 //! Raising, ranking and dismissing: a kind is raised when its pattern shows in two sessions of the
 //! last 7 days and its net share reaches 2%; at most three show; Not now and Never hold a kind.
 
-use super::overlap;
 use super::units::{units, Unit};
 use super::verdict::{starting_units, MIN_SESSIONS};
 use super::{RAISE_BAR, WEEK_MS};
@@ -211,6 +210,8 @@ pub(super) struct Context<'a> {
     pub now_ms: u64,
     pub week: Week,
     pub previous: Option<&'a Findings>,
+    /// The overlap sweep's peak over the last 7 days (`overlap::apply`).
+    pub overlap_peak: u32,
 }
 
 /// The kind's proposal from the last 7 days' live rows, or `None` when it is not raised.
@@ -262,7 +263,7 @@ pub(super) fn proposal(
             share,
         },
         problem: ProblemArgs {
-            peak: (kind == Kind::Overlap).then(|| overlap::peak(recent_rows)),
+            peak: (kind == Kind::Overlap).then_some(context.overlap_peak),
             ..problem(kind, &recent, &shown)
         },
         evidence: evidence(&shown),

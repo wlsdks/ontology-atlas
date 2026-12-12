@@ -648,6 +648,8 @@ pub struct FindingsInput {
     pub dismissed: Vec<Dismissed>,
     pub load: SessionStartLoad,
     pub previous: Option<Findings>,
+    /// The peak `overlap::apply` returned from the same sweep that set the rows' overlap.
+    pub overlap_peak: u32,
 }
 
 /// A Keep's first judgment, for the runtime to freeze into its ledger row.

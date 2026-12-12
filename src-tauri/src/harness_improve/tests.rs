@@ -1616,6 +1616,8 @@ mod runtime_criteria {
 
     fn planted_session(n: u32) -> String {
         let id = id(n);
+        // Each session starts its commands a second later, so none is a copy of another's.
+        let lag = n % 10;
         [
             format!(
                 r#"{{"type":"user","sessionId":"{id}","cwd":"/Users/planted-q8v2/secret/path.txt","timestamp":"2027-01-14T10:00:00.000Z","message":{{"role":"user","content":"PLANTED-MESSAGE-q8v2 sk-ant-api03-PLANTEDq8v2PLANTEDq8v2PLANTEDq8v2"}}}}"#
@@ -1628,13 +1630,13 @@ mod runtime_criteria {
             ),
             // Long commands naming a port and a path, run twice: an overlap and a waiting turn.
             format!(
-                r#"{{"type":"assistant","sessionId":"{id}","timestamp":"2027-01-14T10:01:00.000Z","message":{{"id":"m2","role":"assistant","usage":{{"input_tokens":10,"output_tokens":5}},"content":[{{"type":"tool_use","id":"t2","name":"Bash","input":{{"command":"PLANTED-COMMAND-q8v2 --listen 127.0.0.1:47913 /Users/planted-q8v2/secret/path.txt"}}}}]}}}}"#
+                r#"{{"type":"assistant","sessionId":"{id}","timestamp":"2027-01-14T10:01:0{lag}.000Z","message":{{"id":"m2","role":"assistant","usage":{{"input_tokens":10,"output_tokens":5}},"content":[{{"type":"tool_use","id":"t2","name":"Bash","input":{{"command":"PLANTED-COMMAND-q8v2 --listen 127.0.0.1:47913 /Users/planted-q8v2/secret/path.txt"}}}}]}}}}"#
             ),
             format!(
                 r#"{{"type":"user","sessionId":"{id}","timestamp":"2027-01-14T10:01:45.000Z","message":{{"role":"user","content":[{{"type":"tool_result","tool_use_id":"t2","content":"PLANTED-TOOL-OUTPUT-q8v2 127.0.0.1:47913"}}]}}}}"#
             ),
             format!(
-                r#"{{"type":"assistant","sessionId":"{id}","timestamp":"2027-01-14T10:02:00.000Z","message":{{"id":"m3","role":"assistant","usage":{{"input_tokens":10,"output_tokens":5}},"content":[{{"type":"tool_use","id":"t3","name":"Bash","input":{{"command":"PLANTED-COMMAND-q8v2 --listen 127.0.0.1:47913 /Users/planted-q8v2/secret/path.txt"}}}}]}}}}"#
+                r#"{{"type":"assistant","sessionId":"{id}","timestamp":"2027-01-14T10:02:0{lag}.000Z","message":{{"id":"m3","role":"assistant","usage":{{"input_tokens":10,"output_tokens":5}},"content":[{{"type":"tool_use","id":"t3","name":"Bash","input":{{"command":"PLANTED-COMMAND-q8v2 --listen 127.0.0.1:47913 /Users/planted-q8v2/secret/path.txt"}}}}]}}}}"#
             ),
             format!(
                 r#"{{"type":"user","sessionId":"{id}","timestamp":"2027-01-14T10:02:40.000Z","message":{{"role":"user","content":[{{"type":"tool_result","tool_use_id":"t3","content":"PLANTED-TOOL-OUTPUT-q8v2"}}]}}}}"#
@@ -1897,11 +1899,11 @@ mod runtime_criteria {
         }
     }
 
-    /// A session that runs `pnpm build` for 170 s from `minute` past 10:00 and then checks
+    /// A session that runs `pnpm build` for 170 s from `offset_s` past 10:00 and then checks
     /// `gh run view` eleven times, ten of them only checking again, over 40 minutes of turns.
-    fn busy_session(id: &str, minute: u32) -> String {
+    fn busy_session(id: &str, offset_s: u32) -> String {
         let at = |second: u32| {
-            let total = (10 * 60 + minute) * 60 + second;
+            let total = 10 * 3600 + offset_s + second;
             format!(
                 "2027-01-14T{:02}:{:02}:{:02}.000Z",
                 total / 3600,
@@ -1962,7 +1964,7 @@ mod runtime_criteria {
         world.session_of(
             &world.repo.clone(),
             &id(2),
-            &busy_session(&id(2), 1),
+            &busy_session(&id(2), 60),
             T0 - HOUR_MS,
         );
         world.clock.advance(MINUTE_MS);
@@ -1997,7 +1999,7 @@ mod runtime_criteria {
             world.session_of(
                 &world.repo.clone(),
                 &id(n),
-                &busy_session(&id(n), 0),
+                &busy_session(&id(n), 5 * n),
                 T0 - u64::from(n) * HOUR_MS,
             );
         }

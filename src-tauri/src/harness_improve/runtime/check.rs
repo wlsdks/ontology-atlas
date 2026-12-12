@@ -738,7 +738,7 @@ fn commit(runtime: &Runtime, key: &str, generation: u64, read: CheckRead) -> Che
         row.gone = !read.present.contains(&row.id_hash);
     }
     prune(&mut ledger, settings.retention, now);
-    overlap::apply(&mut ledger.sessions);
+    let overlap_peak = overlap::apply(&mut ledger.sessions, now);
 
     let mut memory_folders = read.memory_folders;
     chosen_folder(&mut memory_folders, state.chosen_folder.as_deref());
@@ -749,6 +749,7 @@ fn commit(runtime: &Runtime, key: &str, generation: u64, read: CheckRead) -> Che
         dismissed: store.dismissed(key),
         load: read.load.clone(),
         previous: store.findings(key),
+        overlap_peak,
     });
     for proposal in &mut findings.proposals {
         if proposal.bytes_added == 0 {

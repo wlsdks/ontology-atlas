@@ -123,6 +123,7 @@ pub fn findings(input: &FindingsInput) -> Findings {
         now_ms: now,
         week,
         previous: input.previous.as_ref(),
+        overlap_peak: input.overlap_peak,
     };
 
     let mut proposals: Vec<_> = Kind::ALL

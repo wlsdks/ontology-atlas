@@ -3,7 +3,7 @@
 //! compared across files by the overlap sweep.
 
 use super::{figure, key, row, SALT, T0};
-use crate::harness_improve::analysis::overlap::{apply, peak};
+use crate::harness_improve::analysis::overlap::apply;
 use crate::harness_improve::analysis::reader::read_from;
 use crate::harness_improve::analysis::{findings, DAY_MS, MAX_LONG_COMMANDS};
 use crate::harness_improve::contract::{
@@ -182,6 +182,17 @@ fn check(sessions: Vec<SessionRow>, now_ms: u64) -> Findings {
     })
 }
 
+/// A check as the runtime makes it: one sweep sets the rows' overlap and gives the peak.
+fn check_swept(mut sessions: Vec<SessionRow>, now_ms: u64) -> Findings {
+    let overlap_peak = apply(&mut sessions, now_ms);
+    findings(&FindingsInput {
+        now_ms,
+        sessions,
+        overlap_peak,
+        ..FindingsInput::default()
+    })
+}
+
 fn kinds(found: &Findings) -> Vec<Kind> {
     found
         .proposals
@@ -270,7 +281,7 @@ fn two_files_sharing_30_seconds_of_60_second_commands_overlap_half_a_minute_each
         commands("aaaaaaa1", &[[T0, T0 + MINUTE]]),
         commands("aaaaaaa2", &[[T0 + 30_000, T0 + 90_000]]),
     ];
-    apply(&mut rows);
+    apply(&mut rows, T0 + DAY_MS);
     assert_eq!(overlap_of(&rows, 0), Some(0.5));
     assert_eq!(overlap_of(&rows, 1), Some(0.5));
     let instance = rows[0]
@@ -302,7 +313,7 @@ fn two_calls_in_one_file_never_overlap() {
         commands("aaaaaaa1", &[[T0, T0 + MINUTE], [T0, T0 + MINUTE]]),
         commands("aaaaaaa2", &[[T0 + 2 * MINUTE, T0 + 3 * MINUTE]]),
     ];
-    apply(&mut rows);
+    apply(&mut rows, T0 + DAY_MS);
     assert_eq!(overlap_of(&rows, 0), Some(0.0));
     assert_eq!(overlap_of(&rows, 1), Some(0.0));
 }
@@ -314,7 +325,7 @@ fn a_call_without_its_times_leaves_the_files_overlap_unknown() {
         commands("aaaaaaa2", &[]),
     ];
     rows[1].long_commands = None;
-    apply(&mut rows);
+    apply(&mut rows, T0 + DAY_MS);
     assert_eq!(overlap_of(&rows, 0), Some(0.0));
     assert_eq!(overlap_of(&rows, 1), None);
 }
@@ -327,8 +338,91 @@ fn three_files_at_once_give_peak_three() {
         commands("aaaaaaa3", &[[T0 + 2 * MINUTE, T0 + 5 * MINUTE]]),
         commands("aaaaaaa4", &[[T0 + 4 * MINUTE + 1, T0 + 6 * MINUTE]]),
     ];
-    let borrowed: Vec<&SessionRow> = rows.iter().collect();
-    assert_eq!(peak(&borrowed), 3);
+    let mut rows = rows.to_vec();
+    assert_eq!(apply(&mut rows, T0 + DAY_MS), 3);
+}
+
+#[test]
+fn the_peak_counts_only_the_last_7_days() {
+    let old = T0;
+    let now = T0 + 9 * DAY_MS;
+    let mut rows = vec![
+        commands(
+            "aaaaaaa1",
+            &[[old, old + MINUTE], [now - DAY_MS, now - DAY_MS + MINUTE]],
+        ),
+        commands(
+            "aaaaaaa2",
+            &[
+                [old, old + 2 * MINUTE],
+                [now - DAY_MS, now - DAY_MS + MINUTE + 1],
+            ],
+        ),
+        commands("aaaaaaa3", &[[old + 1, old + MINUTE]]),
+    ];
+    assert_eq!(
+        apply(&mut rows, now),
+        2,
+        "three at once nine days ago is outside"
+    );
+    let at_once = |row: &SessionRow, at_ms: u64| {
+        row.largest
+            .iter()
+            .find(|instance| instance.kind == Kind::Overlap && instance.at_ms == at_ms)
+            .map(|instance| instance.at_once)
+    };
+    assert_eq!(
+        at_once(&rows[0], old),
+        Some(None),
+        "overlapped, but before the window"
+    );
+    assert_eq!(at_once(&rows[0], now - DAY_MS), Some(Some(2)));
+}
+
+#[test]
+fn a_command_copied_into_a_resumed_session_counts_once() {
+    let mut rows = vec![
+        commands("aaaaaaa1", &[[T0, T0 + MINUTE]]),
+        commands(
+            "aaaaaaa2",
+            &[[T0, T0 + MINUTE], [T0 + 2 * MINUTE, T0 + 3 * MINUTE]],
+        ),
+        commands("bbbbbbb1", &[[T0 + 30_000, T0 + 90_000]]),
+    ];
+    rows[1].started_at_ms = T0 + 2 * MINUTE;
+    assert_eq!(
+        apply(&mut rows, T0 + DAY_MS),
+        2,
+        "the copy is not a third command"
+    );
+    assert_eq!(overlap_of(&rows, 0), Some(0.5));
+    assert_eq!(
+        overlap_of(&rows, 1),
+        Some(0.0),
+        "the copy stays with the session it came from"
+    );
+    assert_eq!(overlap_of(&rows, 2), Some(0.5));
+}
+
+#[test]
+fn a_gone_session_counts_in_the_peak_as_in_at_once() {
+    let at = NOW - DAY_MS;
+    let mut rows = vec![
+        commands("aaaaaaa1", &[[at, at + 3 * MINUTE]]),
+        commands("aaaaaaa2", &[[at + 1_000, at + 3 * MINUTE]]),
+        commands("ccccccc1", &[[at + 2_000, at + 3 * MINUTE]]),
+    ];
+    for own in &mut rows {
+        own.started_at_ms = at;
+        own.changed_at_ms = at + 3_600_000;
+    }
+    rows[2].gone = true;
+    let found = check_swept(rows, NOW);
+    assert_eq!(kinds(&found), [Kind::Overlap]);
+    let proposal = &found.proposals[0];
+    let most = proposal.evidence.iter().filter_map(|row| row.at_once).max();
+    assert_eq!(proposal.problem.peak, Some(3));
+    assert_eq!(most, proposal.problem.peak, "the card's two numbers agree");
 }
 
 #[test]
@@ -349,15 +443,14 @@ fn overlap_raises_from_two_minutes_in_two_sessions_with_peak_and_evidence() {
     let at = NOW - DAY_MS;
     let mut rows = vec![
         commands("aaaaaaa1", &[[at, at + 3 * MINUTE]]),
-        commands("aaaaaaa2", &[[at, at + 3 * MINUTE]]),
+        commands("aaaaaaa2", &[[at, at + 4 * MINUTE]]),
         commands("aaaaaaa3", &[[at + MINUTE, at + 2 * MINUTE]]),
     ];
     for own in &mut rows {
         own.started_at_ms = at;
         own.changed_at_ms = at + 3_600_000;
     }
-    apply(&mut rows);
-    let found = check(rows.clone(), NOW);
+    let found = check_swept(rows.clone(), NOW);
     assert_eq!(kinds(&found), [Kind::Overlap]);
     let proposal = &found.proposals[0];
     assert_eq!(
@@ -373,10 +466,8 @@ fn overlap_raises_from_two_minutes_in_two_sessions_with_peak_and_evidence() {
         .iter()
         .all(|row| row.at_once == Some(3) && row.figure == 3.0));
 
-    let mut alone = rows[..1].to_vec();
-    apply(&mut alone);
     assert!(
-        check(alone, NOW).proposals.is_empty(),
+        check_swept(rows[..1].to_vec(), NOW).proposals.is_empty(),
         "one session at a time overlaps nothing"
     );
 }
