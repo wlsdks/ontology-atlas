@@ -21,7 +21,7 @@ vi.mock('@/shared/lib/work-status/tauri-work-status', () => ({
 
 const { useHarnessConflicts } = await import('./use-harness-conflicts');
 
-const read = (branches: number): HarnessConflictsRead => ({ state: 'read', readAtMs: 0, base: 'main', branches, pairs: [], clean: [], untried: [] });
+const read = (branches: number): HarnessConflictsRead => ({ state: 'read', readAtMs: 0, base: 'main', branches, compared: [], pairs: [], clean: [], untried: [] });
 let repository = '';
 let count = 0;
 const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));

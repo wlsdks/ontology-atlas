@@ -150,7 +150,7 @@ The eighteenth (`docs/specs/2026-12-12-harness-conflicts.md`):
 |---|---|
 | Read | committed content of the branches checked out in the connected repository's listed worktrees and of its base branch; both sides' lines and the text before both only for a file whose trial merge stops, and up to three commit subjects a side; names only for a file whose name looks like it holds secrets; which files are uncommitted, never their text; the third's process listing, for which tool works in a worktree |
 | Run | Git through the hardened runner, with every merge, filter, textconv and hook program that the repository names off, and those of the person's own Git settings on; objects only in a temporary folder of the app, removed after the read; no fetch |
-| When | Harness, whose tab row counts the pairs, or Workshop is visible, at most once in 10 s, at most 60 trial merges a read |
+| When | Harness, whose tab row counts the pairs, or Workshop is visible, at most once in 10 s, at most 200 trial merges a read |
 | Write, store, send | nothing; the note reaches the clipboard on the person's press |
 | Record | `ded93434` |
 

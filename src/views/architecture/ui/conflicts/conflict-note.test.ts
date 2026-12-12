@@ -128,7 +128,7 @@ describe('conflictNote', () => {
   });
 
   it('says of a file too large to show that it collides, without a place', () => {
-    const text = note(pair([file('data/big.json', { kind: 'tooLarge' as string as ConflictFile['kind'] })]));
+    const text = note(pair([file('data/big.json', { kind: 'tooLarge' })]));
     expect(text).toContain('## File `data/big.json`');
     expect(text).toContain((conflictsEn.file as Record<string, string>).tooLarge);
   });
@@ -178,41 +178,38 @@ describe('conflictNote', () => {
 });
 
 describe('settledPairs', () => {
-  const answer = (patch: Partial<Parameters<typeof settledPairs>[0]>) => ({
-    state: 'read' as const, readAtMs: 0, base: 'main', branches: 2, pairs: [], clean: [], untried: [], ...patch,
+  type Answer = Parameters<typeof settledPairs>[0];
+  const answer = (patch: Partial<Answer> = {}): Answer => ({
+    state: 'read', readAtMs: 0, base: 'main', branches: 2, compared: ['feat/a', 'feat/b', 'main'], pairs: [], clean: [], untried: [], ...patch,
   });
-  const before = answer({ pairs: [pair([])] });
+  const before = answer({ pairs: [pair([file('x.ts')])] });
+  const ids = (next: Answer, previous = before) => settledPairs(previous, next).map(({ id }) => id);
 
-  const ids = (next: Parameters<typeof settledPairs>[1], previous = before) => settledPairs(previous, next).map(({ id }) => id);
-  const clean = (id: string, a: string, b: string) => ({ id, a, b, files: ['x.ts'] });
-
-  it('names a pair whose merge now finishes', () => {
-    expect(ids(answer({ clean: [clean('p', 'feat/a', 'feat/b')] }))).toEqual(['p']);
-  });
-
-  it('names a pair that changes no file in common any more, once the answer shows both branches', () => {
-    expect(ids(answer({ clean: [clean('q', 'feat/a', 'feat/c'), clean('r', 'feat/b', 'feat/c')] }))).toEqual(['p']);
+  it('names a pair that left while both its branches were compared', () => {
+    expect(ids(answer())).toEqual(['p']);
   });
 
-  it('says nothing of a branch the answer does not show: its worktree went, switched or stopped in a rebase', () => {
-    expect(ids(answer({}))).toEqual([]);
-    expect(ids(answer({ clean: [clean('q', 'feat/a', 'feat/c')] }))).toEqual([]);
-    expect(ids(answer({ clean: [clean('q', 'feat/a', 'b 1234567')] }))).toEqual([]);
+  it('says nothing of a branch that was not compared: its worktree went, switched or stopped in a rebase', () => {
+    expect(ids(answer({ compared: [] }))).toEqual([]);
+    expect(ids(answer({ compared: ['feat/a', 'main'] }))).toEqual([]);
+    expect(ids(answer({ compared: ['feat/a', 'b 1234567', 'main'] }))).toEqual([]);
+  });
+
+  it('says nothing of a pair that still collides or was left untried', () => {
+    expect(ids(before)).toEqual([]);
+    expect(ids(answer({ untried: [{ id: 'p', a: 'feat/a', b: 'feat/b', files: [], reason: 'limit', branch: null }] }))).toEqual([]);
   });
 
   it('says nothing of a base branch that is not the one compared now', () => {
     const onMain = answer({ pairs: [pair([], { b: side('main', { path: null }), bIsBase: true })] });
-    const shown = { clean: [clean('q', 'feat/a', 'feat/c')] };
-    expect(ids(answer(shown), onMain)).toEqual(['p']);
-    expect(ids(answer({ ...shown, base: 'develop' }), onMain)).toEqual([]);
+    expect(ids(answer(), onMain)).toEqual(['p']);
+    expect(ids(answer({ base: 'develop', compared: ['develop', 'feat/a', 'feat/b'] }), onMain)).toEqual([]);
   });
 
-  it('does not name one whose branch now collides with the base branch, or was not compared', () => {
-    const both = [clean('p', 'feat/a', 'feat/b')];
-    const onBase = pair([], { id: 'q', a: side('feat/b'), b: side('main', { path: null }), bIsBase: true });
-    expect(ids(answer({ pairs: [onBase], clean: both }))).toEqual([]);
-    const untried = { files: [], reason: 'limit' as const, branch: null };
-    expect(ids(answer({ untried: [{ id: 'q', a: 'feat/b', b: 'main', ...untried }], clean: both }))).toEqual([]);
-    expect(ids(answer({ untried: [{ id: 'p', a: 'feat/a', b: 'feat/b', ...untried }] }))).toEqual([]);
+  it('says nothing when a collision on one of its files is now told at the base branch', () => {
+    const onBase = (path: string) =>
+      answer({ pairs: [pair([file(path)], { id: 'q', a: side('feat/b'), b: side('main', { path: null }), bIsBase: true })] });
+    expect(ids(onBase('x.ts'))).toEqual([]);
+    expect(ids(onBase('other.ts'))).toEqual(['p']);
   });
 });
