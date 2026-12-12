@@ -36,7 +36,7 @@
       },
       "alt": "このリポジトリを開いたAtlasのマップ。Meaning write safetyの概念が開いていて、定義、コードのファイル、概念を書いたあとにそのファイルが変わったという表示が見えます。",
       "caption": "Atlas自身のリポジトリ。Meaning write safetyの概念を書いたあとでwrite_checkpoint.rsが変わったため、マップが見直しを求めています。",
-      "cue": "コミットが <file>write_checkpoint.rs</file> を変更"
+      "cue": "コミットが<file>write_checkpoint.rs</file>を変更"
     },
     "fde": {
       "title": "FDE",

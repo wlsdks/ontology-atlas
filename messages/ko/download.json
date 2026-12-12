@@ -36,7 +36,7 @@
       },
       "alt": "이 저장소를 연 Atlas 지도. 의미 기록 안전장치 개념이 열려 있고, 정의와 코드 파일, 그리고 개념을 쓴 뒤 그 파일이 바뀌었다는 표시가 보여요.",
       "caption": "자기 저장소를 연 Atlas. 의미 기록 안전장치 개념을 쓴 뒤 write_checkpoint.rs가 바뀌어서, 지도가 다시 확인하라고 표시해요.",
-      "cue": "커밋이 <file>write_checkpoint.rs</file>를 바꿉니다"
+      "cue": "커밋이 <file>write_checkpoint.rs</file>를 바꿔요"
     },
     "fde": {
       "title": "FDE",

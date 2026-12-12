@@ -85,7 +85,7 @@ export function holdsPoint(crop, point, margin = 0) {
  * and the Accounts differ list follow what remains. Every other document keeps the crate's answer,
  * and every position stays, as the map holds positions while a folder changes.
  */
-export function beforeReading({ overview, map }, { slug, source }) {
+function beforeReading({ overview, map }, { slug, source }) {
   const document = overview.documents.find((candidate) => candidate.slug === slug);
   if (!document) throw new Error(`${slug} is not in the overview`);
   const relations = document.relations
