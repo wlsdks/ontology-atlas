@@ -295,7 +295,7 @@ export function createGithub(slug, run = ghRun) {
      */
     listRunJobs: (runId) => {
       const jobs = read(['api', `repos/${slug}/actions/runs/${runId}/jobs?filter=latest&per_page=100`,
-        '--jq', '[.jobs[] | {id, name, status, conclusion, runner_name, steps: ((.steps // []) | length)}]']);
+        '--jq', '[.jobs[] | {id, name, status, conclusion, runner_name, steps: ((.steps // []) | length), failed_steps: [(.steps // [])[] | select(.conclusion == "failure") | .name]}]']);
       return Array.isArray(jobs.value) ? jobs.value : null;
     },
     /** Which attempt a workflow run is on: 1 until someone reran it. `null` when unreadable. */

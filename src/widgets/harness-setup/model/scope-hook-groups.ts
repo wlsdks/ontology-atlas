@@ -1,5 +1,5 @@
 import { hookEventStep, type HookEventStep } from '@/entities/agent-files';
-import { scopeHeadings, scopeHookKey, type ScopeHeading } from '@/entities/agent-scopes';
+import { scopeHeadings, scopeHookKey, type ScopeHeading, type ScopeHookTag } from '@/entities/agent-scopes';
 import type { HarnessScopes, ScopeFile, ScopeHook } from '@/shared/lib/harness-scopes/tauri-harness-scopes';
 
 import type { SetupGroupId, SetupItem, ToolFilter } from './harness-setup';
@@ -27,9 +27,44 @@ export function scopeOptionKey(file: ScopeFile, hook: ScopeHook): string {
   return `scope:${scopeHookKey(file.id, hook)}`;
 }
 
+/** One row of a file's hook list: the entries that run one script on one event, the first leading. */
+export interface ScopeHookRow {
+  hook: ScopeHook;
+  entries: readonly ScopeHook[];
+}
+
+/** A file's heading whose `hooks` are its rows' first entries, so every count and selection follows the rows. */
+export interface ScopeRowHeading extends ScopeHeading {
+  rows: readonly ScopeHookRow[];
+}
+
 export interface ScopeHookGroup {
-  headings: ScopeHeading[];
+  headings: ScopeRowHeading[];
+  /** Rows, not entries. */
   count: number;
+}
+
+/**
+ * A file's hooks as rows: entries with the same command on the same event are one row, since they
+ * run one script and differ only in the matcher (Codex lists a shell guard under `Bash`,
+ * `exec_command` and `functions.exec_command`). A hook with no command stands alone. Keeps the
+ * file's order. Pure, O(hooks).
+ */
+export function mergeHookRows(hooks: readonly ScopeHook[]): ScopeHookRow[] {
+  const rows: { hook: ScopeHook; entries: ScopeHook[] }[] = [];
+  const byScript = new Map<string, { hook: ScopeHook; entries: ScopeHook[] }>();
+  for (const hook of hooks) {
+    const identity = hook.kind === 'command' && hook.command !== null ? JSON.stringify([hook.event, hook.command, hook.async === true]) : null;
+    const same = identity === null ? undefined : byScript.get(identity);
+    if (same) {
+      same.entries.push(hook);
+      continue;
+    }
+    const row = { hook, entries: [hook] };
+    rows.push(row);
+    if (identity !== null) byScript.set(identity, row);
+  }
+  return rows;
 }
 
 /** O(files × hooks) per category. */
@@ -39,21 +74,56 @@ export function scopeHookGroups(scopes: HarnessScopes, filter: ToolFilter): Map<
     const headings = scopeHeadings(
       scopes,
       (hook, file) => (filter === null || file.tool === filter) && hookEventStep(hook.event) === step,
-    ).filter(({ file }) => filter === null || file.tool === filter);
-    const count = headings.reduce((sum, heading) => sum + heading.hooks.length, 0);
+    )
+      .filter(({ file }) => filter === null || file.tool === filter)
+      .map(({ file, hooks }) => {
+        const rows = mergeHookRows(hooks);
+        return { file, rows, hooks: rows.map((row) => row.hook) };
+      });
+    const count = headings.reduce((sum, heading) => sum + heading.rows.length, 0);
     if (count > 0) out.set(id, { headings, count });
   }
   return out;
 }
 
 /** The script path a command names, or the whole command, for the detail's title. */
+const SCRIPT_FILE = /\.(?:sh|bash|zsh|py|js|mjs|cjs|ts|rb|ps1)$/i;
+const INTERPRETERS = new Set(['bash', 'sh', 'zsh', 'node', 'python', 'python3', 'bun', 'deno', 'ruby', 'pwsh']);
+const SHELL_SYNTAX = /[;|&<>`\n]|\$\(/;
+
+/**
+ * True when a hook's command does nothing but run one script file, alone or after an interpreter,
+ * so its script name tells the whole story. Anything else (a pipe, a second command, redirection,
+ * substitution, extra arguments) must be shown as written: the name alone could hide what runs.
+ */
+export function isPlainScriptCall(command: string): boolean {
+  if (SHELL_SYNTAX.test(command)) return false;
+  const tokens = command.trim().split(/\s+/).map((token) => token.replace(/["']/g, ''));
+  const script = tokens.length === 2 && INTERPRETERS.has(tokens[0]!) ? tokens[1]! : tokens.length === 1 ? tokens[0]! : null;
+  return script !== null && SCRIPT_FILE.test(script);
+}
+
+/** A row's tags over every entry it stands for: one per kind, the files a hook is twice in joined. O(entries × tags). */
+export function rowTags(entries: readonly ScopeHook[], tagsOf: (hook: ScopeHook) => readonly ScopeHookTag[]): ScopeHookTag[] {
+  const out: ScopeHookTag[] = [];
+  for (const tag of entries.flatMap(tagsOf)) {
+    const same = out.findIndex((kept) => kept.kind === tag.kind && (tag.kind !== 'two-files' || (kept.kind === 'two-files' && kept.tool === tag.tool)));
+    if (same === -1) out.push(tag);
+    else if (tag.kind === 'two-files') {
+      const kept = out[same] as Extract<ScopeHookTag, { kind: 'two-files' }>;
+      out[same] = { ...kept, otherPaths: [...new Set([...kept.otherPaths, ...tag.otherPaths])] };
+    }
+  }
+  return out;
+}
+
 export function hookTitle(hook: ScopeHook): string {
   if (hook.kind !== 'command' || !hook.command) return hook.kind;
   const script = hook.command
     .trim()
     .split(/\s+/)
     .map((token) => token.replace(/["']/g, ''))
-    .find((token) => /\.(?:sh|bash|zsh|py|js|mjs|cjs|ts|rb|ps1)$/i.test(token));
+    .find((token) => SCRIPT_FILE.test(token));
   return script ?? hook.command;
 }
 

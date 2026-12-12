@@ -15,6 +15,8 @@ const COPIED = [
   'scripts/mcp/server-build/rebuild-after-pull.mjs',
   'scripts/mcp/server-build/run-server-build.mjs',
   'scripts/mcp/server-build/build-command.mjs',
+  'scripts/mcp/server-build/program-cache.mjs',
+  'scripts/packaging/replace-placed-program.mjs',
   'mcp/src/index.js',
 ];
 const STUB = [

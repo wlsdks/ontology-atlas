@@ -304,6 +304,32 @@ fn the_weekly_rows_start_at_the_first_checks_backfilled_week() {
 }
 
 #[test]
+fn an_undone_keep_draws_no_weekly_tick() {
+    let now = T0 + 7 * DAY_MS;
+    let sessions = vec![
+        session(1, T0 + DAY_MS, 30.0),
+        session(2, T0 + 2 * DAY_MS, 50.0),
+    ];
+    let kept = keep(T0 + 3 * DAY_MS, point(40.0, 10.0, 2));
+    let mut undone = keep(T0 + 4 * DAY_MS, point(40.0, 10.0, 2));
+    undone.undone_at_ms = Some(T0 + 5 * DAY_MS);
+    let found = findings(&FindingsInput {
+        now_ms: now,
+        sessions,
+        keeps: vec![kept, undone],
+        ..FindingsInput::default()
+    });
+    let ticks: Vec<u64> = found
+        .weekly
+        .rows
+        .iter()
+        .flat_map(|row| &row.ticks)
+        .map(|tick| tick.at_ms)
+        .collect();
+    assert_eq!(ticks, [T0 + 3 * DAY_MS], "only the change still kept");
+}
+
+#[test]
 fn since_delta_shows_only_a_negative_sum_of_keep_rows() {
     let mut first = keep(T0, point(1.0, 1.0, 3));
     first.write.bytes_added = 120;

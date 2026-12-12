@@ -6,7 +6,7 @@ import type {
   HarnessImproveWriteError,
 } from '@/shared/lib/harness-improve/tauri-harness-improve';
 
-import { formatCount, formatMinutes, formatShare, formatTokens } from '../../lib/improve-format';
+import { EVIDENCE_UNIT, formatCount, formatFigure, formatMinutes, formatShare, formatTokens } from '../../lib/improve-format';
 
 export type ImproveT = ReturnType<typeof useTranslations<'harnessImprove'>>;
 export type ImproveFormat = ReturnType<typeof useFormatter>;
@@ -18,6 +18,25 @@ export function shortDate(format: ImproveFormat, atMs: number): string {
 
 export function dateAndTime(format: ImproveFormat, atMs: number): string {
   return format.dateTime(new Date(atMs), { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+}
+
+/** A kind's weekly figure with its unit spelled out where the number alone hides it: tokens. */
+export function figureText(t: ImproveT, kind: HarnessImproveKind, value: number, locale: string): string {
+  return kind === 'longSession' ? t('units.tokens', { tokens: formatTokens(value, locale) }) : formatFigure(kind, value, locale);
+}
+
+/** One evidence row's figure, saying what it counts (`EVIDENCE_UNIT`). */
+export function evidenceText(t: ImproveT, kind: HarnessImproveKind, value: number, locale: string): string {
+  switch (EVIDENCE_UNIT[kind]) {
+    case 'tokens':
+      return t('units.tokens', { tokens: formatTokens(value, locale) });
+    case 'calls':
+      return t('units.calls', { count: value });
+    case 'chars':
+      return t('units.chars', { count: value });
+    case 'minutes':
+      return formatMinutes(value, locale);
+  }
 }
 
 /** `kinds.<kind>.problem` with the raw values Rust measured, each in its unit. */

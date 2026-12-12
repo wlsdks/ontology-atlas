@@ -53,7 +53,7 @@ export const BIG_OUTPUT_PROPOSAL = proposalFixture({
     minutes: null,
     longestMinutes: null,
   },
-  evidence: [{ session8: 'c41e0a7d', atMs: FIXTURE_WEEK_MS + DAY_MS, agent: 'Explore', figure: 3 }],
+  evidence: [{ session8: 'c41e0a7d', atMs: FIXTURE_WEEK_MS + DAY_MS, agent: 'Explore', figure: 48_210 }],
   learning: { count: 1, total: 3, afterAtMs: FIXTURE_WEEK_MS + 4 * DAY_MS },
   file: 'atlas-big-output.md',
   bytesAdded: 118,
