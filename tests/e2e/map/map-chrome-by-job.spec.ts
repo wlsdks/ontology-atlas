@@ -4,7 +4,8 @@ import { FIXTURE_VAULT } from "../fixture-vault";
 import { installDesktopRailRuntime } from "../desktop-rail-arrival-harness";
 import { dogfoodEvidenceVault } from "../hex-board-vaults";
 import { openMapOnApp } from "./open-map-on-app";
-import { waitForAnimationsDone } from "../settle";
+import { openSwitcher } from "../app-shell/app-chrome-harness";
+import { waitForAnimationsDone, waitForBoxStill } from "../settle";
 
 /**
  * The map's floating chrome is one surface per job: the command bar (folder, search, view,
@@ -125,10 +126,18 @@ async function openCrowdedMap(page: Page, locale: string, width: number, height:
 async function expectRestingChrome(page: Page, label: string, width: number) {
   await waitForAnimationsDone(page.getByTestId("map-command-bar"));
   const boxes = await expectNoOverlap(page, label);
-  // The keys settle once the map has drawn its lines; the fact then has room.
-  await expect(page.getByTestId("map-legend"), `${label}: the coverage fact has room at rest`).toHaveAttribute("data-coverage-shown", "true");
+  // The keys settle once the map has drawn its lines. A wide window then has room for the fact; in
+  // the smallest one the keys may take it, and then the folder popover says it.
+  const legend = page.getByTestId("map-legend");
+  if (width >= 1200) await expect(legend, `${label}: the coverage fact has room at rest`).toHaveAttribute("data-coverage-shown", "true");
+  await waitForBoxStill(legend);
   const fact = await expectFactWholeOrAbsent(page, label);
-  expect(fact.shown, `${label}: the coverage fact is drawn`).toBe(true);
+  if (!fact.shown) {
+    const popover = await openSwitcher(page);
+    await expect(popover.getByTestId("vault-switch-header-fact"), `${label}: no surface says the coverage fact`).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(popover).toHaveCount(0);
+  }
   // At rest with a folder open: the command bar, the agent surface, the legend and the camera group.
   await expect(page.locator("[data-chrome-group]:visible")).toHaveCount(4);
   // The agent surface keeps the command bar's row at every width.
