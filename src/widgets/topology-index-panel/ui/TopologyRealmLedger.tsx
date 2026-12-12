@@ -63,7 +63,6 @@ export interface TopologyRealmLedgerProps {
   onSelect: (nodeId: string) => void;
   onExit: () => void;
   onJumpRealm: (realmId: string) => void;
-  maxDomainDescendantCount: number;
   domainCensus?: ReadonlyMap<string, DomainCensusRow> | null;
   labels: TopologyRealmLedgerLabels;
   className?: string;
@@ -86,7 +85,6 @@ export function TopologyRealmLedger({
   onSelect,
   onExit,
   onJumpRealm,
-  maxDomainDescendantCount,
   domainCensus = null,
   labels,
   className,
@@ -253,7 +251,6 @@ export function TopologyRealmLedger({
               selectedId={selectedId}
               activeRowId={resolvedActiveRowId}
               changedSlugs={changedSlugs}
-              maxDomainDescendantCount={maxDomainDescendantCount}
               domainCensus={domainCensus}
               query={trimmedQuery || undefined}
               labels={{

@@ -29,11 +29,3 @@ export function compactOntologyDescription(
   return `${candidate.slice(0, maxChars - 3).trimEnd()}...`;
 }
 
-export function pruneRuntimeRecentSlugs(
-  current: ReadonlySet<string>,
-  expired: Iterable<string>,
-): ReadonlySet<string> {
-  const next = new Set(current);
-  for (const slug of expired) next.delete(slug);
-  return next;
-}

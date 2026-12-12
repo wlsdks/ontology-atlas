@@ -159,7 +159,8 @@ fn folder(units: usize, members: usize) -> UnitLayoutInput {
     }
 }
 
-/// A title's room by the organization map's rule (`src-tauri/src/organization/map.rs`): 6.2 px a
+/// A title's room by the organization map's rule
+/// (`src-tauri/crates/organization-documents/src/organization_map.rs`): 6.2 px a
 /// narrow character and 11 px a wide one at 11 px, plus 4; a hub's at its unit's size over a
 /// caption line at least 160 wide.
 fn estimated_title(chars: u64, wide: u64, hub: Option<bool>) -> TitleSize {

@@ -162,8 +162,8 @@ vault-document = { path = "crates/vault-document" }
 organization-documents = { path = "crates/organization-documents" }
 # The automation file and its judge behind `list_automations` (`src/automations.rs`).
 automation-flow = { path = "crates/automation-flow" }
-# The organization map's clustered layout (`src/organization/map.rs`); a workspace crate whose
-# only dependency, libm, is already in the lock.
+# The Flat map's layout over the open folder's snapshot (`src/open_vault/layout.rs`); a workspace
+# crate whose only dependency, libm, is already in the lock.
 map-layout = { path = "crates/map-layout" }
 # The probe and fingerprint of a connected source folder, one for this app and the MCP server.
 project-source = { path = "crates/project-source" }

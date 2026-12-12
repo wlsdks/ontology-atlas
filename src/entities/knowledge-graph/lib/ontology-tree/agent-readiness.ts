@@ -1,7 +1,3 @@
-import type { KnowledgeGraphEdge, KnowledgeGraphNode } from "../../model";
-import type { OntologyTreeBuildResult } from "./ontology-tree-node";
-
-type AgentReadinessStatus = "ready" | "needs-links" | "needs-shape";
 type AgentReadinessActionKey =
   | "resolveUnknown"
   | "addConcepts"
@@ -9,18 +5,6 @@ type AgentReadinessActionKey =
   | "addRelations"
   | "inspectHubs"
   | "syncAfterChanges";
-
-export interface AgentReadinessSummary {
-  status: AgentReadinessStatus;
-  score: number;
-  meaningfulNodes: number;
-  relationCount: number;
-  unknownNodes: number;
-  orphanCount: number;
-  hubCount: number;
-  averageDegree: number;
-  actionKeys: AgentReadinessActionKey[];
-}
 
 export interface AgentReadinessToolCall {
   tool: string;
@@ -135,69 +119,3 @@ function formatPayload(payload: AgentReadinessToolCall): string {
   return JSON.stringify(payload, null, 2);
 }
 
-const MEANINGFUL_KINDS = new Set(["domain", "capability", "element", "unknown"]);
-
-export function buildAgentReadinessSummary(
-  nodes: readonly KnowledgeGraphNode[],
-  edges: readonly KnowledgeGraphEdge[],
-  tree: Pick<OntologyTreeBuildResult, "orphans">,
-): AgentReadinessSummary {
-  const meaningfulNodes = nodes.filter((node) => MEANINGFUL_KINDS.has(node.kind)).length;
-  const unknownNodes = nodes.filter((node) => node.kind === "unknown").length;
-  const orphanCount = tree.orphans.length;
-  const relationCount = edges.length;
-  const degreeByNode = new Map(nodes.map((node) => [node.id, 0]));
-
-  for (const edge of edges) {
-    if (edge.from === edge.to) {
-      if (degreeByNode.has(edge.from)) {
-        degreeByNode.set(edge.from, (degreeByNode.get(edge.from) ?? 0) + 1);
-      }
-      continue;
-    }
-    if (degreeByNode.has(edge.from)) {
-      degreeByNode.set(edge.from, (degreeByNode.get(edge.from) ?? 0) + 1);
-    }
-    if (degreeByNode.has(edge.to)) {
-      degreeByNode.set(edge.to, (degreeByNode.get(edge.to) ?? 0) + 1);
-    }
-  }
-
-  const hubCount = [...degreeByNode.values()].filter((degree) => degree >= 3).length;
-  const averageDegree =
-    nodes.length > 0 ? Math.round((relationCount * 2 * 10) / nodes.length) / 10 : 0;
-
-  let score = 0;
-  if (meaningfulNodes >= 3) score += 25;
-  if (relationCount >= Math.max(1, meaningfulNodes - 1)) score += 25;
-  if (orphanCount === 0) score += 20;
-  if (unknownNodes === 0) score += 15;
-  if (hubCount > 0) score += 15;
-
-  const status: AgentReadinessStatus =
-    unknownNodes > 0 || meaningfulNodes < 3
-      ? "needs-shape"
-      : orphanCount > 0 || relationCount === 0
-        ? "needs-links"
-        : "ready";
-  const actionKeys: AgentReadinessActionKey[] = [];
-  if (unknownNodes > 0) actionKeys.push("resolveUnknown");
-  if (meaningfulNodes < 3) actionKeys.push("addConcepts");
-  if (orphanCount > 0) actionKeys.push("linkOrphans");
-  if (relationCount < Math.max(1, meaningfulNodes - 1)) actionKeys.push("addRelations");
-  if (actionKeys.length === 0) {
-    actionKeys.push("inspectHubs", "syncAfterChanges");
-  }
-
-  return {
-    status,
-    score,
-    meaningfulNodes,
-    relationCount,
-    unknownNodes,
-    orphanCount,
-    hubCount,
-    averageDegree,
-    actionKeys,
-  };
-}

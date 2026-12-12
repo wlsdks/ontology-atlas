@@ -36,7 +36,10 @@ let stillKeySeed = 0;
 type MapStillness =
   /** Camera spring only — pan, zoom, fit, focus framing. */
   | "camera"
-  /** Camera plus every drawn node coordinate — physics, expansion, auto-arrange. */
+  /**
+   * Camera plus every drawn node's coordinate and appear fade — physics, expansion, auto-arrange,
+   * and a first open's assembly, which on Flat fades marks and names in where they stand.
+   */
   | "layout"
   /** Neural's dome pose, its inertia and its assembly ramp. */
   | "dome";
@@ -60,7 +63,7 @@ export async function waitForMapStill(page: Page, options: MapStillOptions = {})
   const key = `still-${(stillKeySeed += 1)}`;
   await page.waitForFunction(
     (argument: { what: string; frames: number; key: string }) => {
-      type ProbeNode = { id: string; x: number; y: number; hidden: boolean };
+      type ProbeNode = { id: string; x: number; y: number; hidden: boolean; appear?: number };
       type Probe = {
         camera?: () => { x: number; y: number; scale: number; width: number; height: number } | null;
         cameraTarget?: () => { x: number; y: number; scale: number };
@@ -79,6 +82,8 @@ export async function waitForMapStill(page: Page, options: MapStillOptions = {})
       if (!probe) return false;
       /** Tenths of a pixel: below the width of the thinnest thing the map draws. */
       const tenth = (value: number) => Math.round(value * 10);
+      /** An 8-bit ink step: a fade changing by less draws the same pixels. */
+      const inkStep = (value: number) => Math.round(value * 255);
       let signature = "";
       let settling = false;
       if (argument.what === "camera" || argument.what === "layout") {
@@ -95,9 +100,11 @@ export async function waitForMapStill(page: Page, options: MapStillOptions = {})
         if (probe.dialMotionSettled?.() === false) settling = true;
         const nodes = probe.nodes?.() ?? [];
         if (nodes.length === 0) return false;
+        // A first open's assembly on Flat fades marks in without moving them, and a name waits for
+        // its mark to land: read by coordinates alone, the map looked still with no capability named.
         signature += `|${nodes
           .filter((node) => !node.hidden)
-          .map((node) => `${node.id}:${tenth(node.x)},${tenth(node.y)}`)
+          .map((node) => `${node.id}:${tenth(node.x)},${tenth(node.y)},${inkStep(node.appear ?? 1)}`)
           .join(",")}`;
       }
       if (argument.what === "dome") {

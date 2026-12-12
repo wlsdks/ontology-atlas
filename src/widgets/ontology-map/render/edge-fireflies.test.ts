@@ -5,23 +5,16 @@ import {
   edgePairKey,
   EGO_CONTAINS_COMET_LIMIT,
   fireflySeed,
-  PULSE_DURATION_MS,
-  PULSE_TRAIL_LAG,
-  pulseHeadTrail,
-  pulseScale,
   edgePairMeta,
   selectAmbientDependsComets,
   selectEgoContainsComets,
   updateParticles,
-  updatePulses,
   type ParticleEdge,
-  type Pulse,
 } from "./edge-fireflies";
 
 /**
- * The pure contract of the always-on comets and hover pulses: phase-advance
- * determinism, the reduced-motion stop, pulse lifetime and direction. The pixels
- * themselves are verified on a real screen.
+ * The pure contract of the always-on comets: phase-advance determinism and the
+ * reduced-motion stop. The pixels themselves are verified on a real screen.
  */
 describe("fireflySeed", () => {
   it("deterministic: the same edge always gets the same seed", () => {
@@ -243,64 +236,5 @@ describe("cached comet selection against the per-frame sort it replaces", () => 
       expect(ego.keys).toEqual(wantKeys);
       expect(ego.edges).toEqual(new Set(incidentContains.filter((edge) => wantKeys.has(edgePairKey(edge.sourceId, edge.targetId)))));
     }
-  });
-});
-
-describe("updatePulses", () => {
-  const pulses: Pulse[] = [
-    { sourceId: "a", targetId: "b", dir: 1, t0: 0 },
-    { sourceId: "c", targetId: "d", dir: -1, t0: 500 },
-  ];
-
-  it("removes pulses past their lifetime", () => {
-    // now=600 → the first has run 600 > 420 (expired), the second 100 < 420 (alive)
-    const alive = updatePulses(pulses, 600);
-    expect(alive).toHaveLength(1);
-    expect(alive[0].t0).toBe(500);
-  });
-
-  it("returns the input array itself when all are alive (avoids allocation)", () => {
-    const alive = updatePulses(pulses, 100);
-    expect(alive).toBe(pulses);
-  });
-
-  it("an empty array when everything has expired", () => {
-    expect(updatePulses(pulses, 10000)).toHaveLength(0);
-  });
-
-  it("empty input is returned as is", () => {
-    const empty: Pulse[] = [];
-    expect(updatePulses(empty, 1000)).toBe(empty);
-  });
-
-  it("lifetime boundary at PULSE_DURATION_MS", () => {
-    const at: Pulse[] = [{ sourceId: "a", targetId: "b", dir: 1, t0: 0 }];
-    expect(updatePulses(at, PULSE_DURATION_MS - 1)).toHaveLength(1);
-    expect(updatePulses(at, PULSE_DURATION_MS)).toHaveLength(0);
-  });
-});
-
-describe("pulseScale / pulseHeadTrail", () => {
-  it("size shrinks as raw grows, with a floor of 0.35", () => {
-    expect(pulseScale(0)).toBe(1);
-    expect(pulseScale(0.5)).toBeCloseTo(0.5, 6);
-    expect(pulseScale(1)).toBe(0.35); // max(0.35, 0)
-  });
-
-  it("forward (dir=1): head=raw, trail=head-lag", () => {
-    const { head, trail } = pulseHeadTrail(1, 0.5);
-    expect(head).toBe(0.5);
-    expect(trail).toBeCloseTo(0.5 - PULSE_TRAIL_LAG, 6);
-  });
-
-  it("backward (dir=-1): head=1-raw, trail=head+lag", () => {
-    const { head, trail } = pulseHeadTrail(-1, 0.2);
-    expect(head).toBeCloseTo(0.8, 6);
-    expect(trail).toBeCloseTo(0.8 + PULSE_TRAIL_LAG, 6);
-  });
-
-  it("null when the trail falls outside [0,1] (just after a forward start)", () => {
-    const { trail } = pulseHeadTrail(1, 0); // head 0, trail -0.05
-    expect(trail).toBeNull();
   });
 });

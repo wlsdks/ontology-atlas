@@ -1,7 +1,7 @@
 /**
  * Edge geometry and paint, pure canvas 2D. Every bow is precomputed once from polar geometry, so edges never
  * re-route; only width, colour and dash thin toward hairlines as `farT → 1`. `depends` edges carry an ambient
- * comet tail and a hover pulse. `computeBowControlPoint` is unit-tested in `traces.test.ts` without a canvas.
+ * comet tail. `computeBowControlPoint` is unit-tested in `traces.test.ts` without a canvas.
  */
 import { type EdgeReveal, partialQuadratic, type Point, revealSpan } from "../expressive/edge-reveal";
 import { isEdgeSignalled } from "../light/signal-plan";
@@ -73,7 +73,7 @@ export interface TraceDrawState {
   directional?: boolean;
   egoState: "ego" | "dim" | "normal";
   farT: number;
-  /** 0..1 progress of the ambient comet-tail / pulse position along the curve, `depends` edges only. */
+  /** 0..1 progress of the ambient comet tail along the curve, `depends` edges only. */
   t: number;
   /** The single ego edge hovered in the detail panel's "connected nodes" list: an emphasis ripple so the row and the edge read as one. Ignored unless `egoState === "ego"`. */
   emphasized?: boolean;

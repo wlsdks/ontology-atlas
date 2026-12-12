@@ -21,8 +21,7 @@ import {
 import { isEdgeCulled, isPassthroughEdge } from "../../../render/viewport-cull";
 import { draw as tracesDraw } from "../../../render/traces";
 import { drawPreviewEdge } from "../../../render/preview-edge";
-import { drawPulses, edgePairMeta } from "../../../render/edge-fireflies";
-import { indexedPulseEdges } from "../../frame-cache/structure";
+import { edgePairMeta } from "../../../render/edge-fireflies";
 import { radiusForKind } from "../../world/geometry/node-radius";
 import { beginEdgeGlow, endEdgeGlow } from "../../../expressive/ego-light";
 import {
@@ -56,7 +55,7 @@ export function paintEdges(frame: FrameInputs, focus: FrameFocus, alpha: NodeAlp
     viewportWidth, viewportHeight, focusedNodeId, selectedEdge, mapLensKind, pathEdgeIds,
     hoveredEdge, emphasizedNeighborId, spotlightIds, trailLensOpenedAtMs, footprintNewestStep, now,
     hoveredNodeId, emphasisById, appearById, tokens, trailStarInk, farT, reducedMotion,
-    relationCaptions, captionFoldedIds, previewEdge, world, camera, pulses, ctx, pathLensActive,
+    relationCaptions, captionFoldedIds, previewEdge, world, camera, ctx, pathLensActive,
     spotlightSink, trailLensActive, trailRamp, trailGlint, trailGlintLegs, domeOn, domeFrameFor } = frame;
   const { project, projectEdgePoints, egoGlowRamp, litOn, domeAncestryOn, domeAncestryEdges,
     litFocusRamp, traceTokensFrame } = focus;
@@ -282,16 +281,5 @@ export function paintEdges(frame: FrameInputs, focus: FrameFocus, alpha: NodeAlp
         color: tokens.selectionRingIndigo,
       });
     }
-  }
-  if (pulses.length > 0) {
-    const edgeByPair = indexedPulseEdges(world);
-    drawPulses(ctx, pulses, now, (pulse) => {
-      const edge = edgeByPair.get(`${pulse.sourceId} ${pulse.targetId}`);
-      if (!edge)
-        return null;
-      const points = projectEdgePoints(edge);
-      return { a: points.a, control: points.control, b: points.b };
-    }, { head: tokens.indigoBright, trail: tokens.indigo });
-    ctx.globalAlpha = 1;
   }
 }

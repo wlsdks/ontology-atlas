@@ -3968,6 +3968,8 @@ dependencies = [
  "confined-files",
  "icu_normalizer",
  "icu_properties",
+ "map-layout",
+ "name-match",
  "raw-source-text",
  "rayon",
  "saphyr",

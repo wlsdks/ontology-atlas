@@ -26,7 +26,6 @@ export {
   PROMOTION_MIN_FAN_IN,
   type OntologyHealthActionTarget,
 } from "./lib/ontology-health-signals";
-// `summarizeAgentReadiness` stays in `lib/relation-quality.ts` with its test but has no consumer, so it is not re-exported.
 export { classifyRelationQuality } from "./lib/relation-quality";
 export { translateOntologyDeeplinkToTopologyParam } from "./lib/translate-ontology-deeplink";
 export {

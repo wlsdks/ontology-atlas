@@ -114,8 +114,12 @@ async function readsOf(harness: LibraryWorkHarness, page: Page, path: string): P
   return calls.filter((call) => call.method === "read_vault_text_file" && String((call.params as { relativePath?: unknown })?.relativePath ?? "").endsWith(path)).length;
 }
 
+/**
+ * Waits until the map draws `total` concepts of a folder read whole. The scope readout says this on
+ * a bare map, but it steps aside while the agent dock is open, so the map's own probe is read.
+ */
 async function waitForConcepts(page: Page, total: number) {
-  await expect(page.locator(`[data-testid="topology-scope-readout"][data-total-concepts="${total}"]`)).toBeAttached();
+  await expect.poll(() => page.evaluate(() => document.querySelector("[data-vault-load-progress]") === null ? window.__atlasMap?.nodes().length ?? 0 : -1), `the map draws the ${total} concepts of a folder read whole`).toBe(total);
   await waitForMapStill(page, { what: "camera" });
   await waitForMapStill(page);
 }

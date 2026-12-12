@@ -1,8 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  compactOntologyDescription,
-  pruneRuntimeRecentSlugs,
-} from './ontology-description';
+import { compactOntologyDescription } from './ontology-description';
 
 describe('compactOntologyDescription', () => {
   it('keeps a concise first sentence for topology labels', () => {
@@ -44,12 +41,3 @@ describe('compactOntologyDescription', () => {
   });
 });
 
-describe('pruneRuntimeRecentSlugs', () => {
-  it('removes expired recent markers without mutating the input set', () => {
-    const current = new Set(['a', 'b', 'c']);
-    const next = pruneRuntimeRecentSlugs(current, ['b', 'x']);
-
-    expect([...next]).toEqual(['a', 'c']);
-    expect([...current]).toEqual(['a', 'b', 'c']);
-  });
-});
