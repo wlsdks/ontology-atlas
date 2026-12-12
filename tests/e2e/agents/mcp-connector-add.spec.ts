@@ -10,17 +10,6 @@ import { installDesktopRailRuntime, mountDesktopVault } from "../desktop-rail-ar
  * app's address and bridge: an install link arriving through the old address with its token dropped.
  */
 
-async function openConnectorsWithVault(
-  page: import("@playwright/test").Page,
-  extraFiles: Record<string, string> = {},
-) {
-  await installDesktopRailRuntime(page, extraFiles, undefined, { writable: true });
-  await mountDesktopVault(page, "ko");
-  await page.goto("/ko/agents/?tab=mcp&mcp=connectors");
-  await page.waitForLoadState("networkidle");
-  await expect(page.getByTestId("connectors-panel")).toBeVisible();
-}
-
 test("an install link only opens the dialog prefilled and connects nothing", async ({ page }) => {
   test.setTimeout(300_000);
   await page.setViewportSize({ width: 1512, height: 982 });
