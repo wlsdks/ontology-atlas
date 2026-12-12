@@ -47,6 +47,25 @@ network and unclassified commands are never recorded.
 Records live in `atlas-check-passes/` under the Git common directory, shared by
 worktrees and pruned past 2,000; `--fresh` ignores them.
 
+**Heavy slots.** A real `--run` puts each slow step (Playwright, cargo, the
+builds, `test:contracts`, `desktop:check`) in one of this computer's heavy
+slots, and the MCP program build after a pull or before a push takes one too
+(`scripts/lib/heavy-slots.mjs`). A slot is a lock file in
+`/tmp/atlas-heavy-slots/` taken through `lockf` when the step starts; the
+operating system gives it back when the step ends or dies, so no slot is
+assigned ahead. When every slot is taken the step waits, and its output says
+for whom, then how many seconds it waited. A step inside a slot runs with
+`ATLAS_HEAVY_LOCK_HELD=1`, so a heavy job it starts runs at once instead of
+waiting for its own parent; under `CI`, or without `lockf`, nothing waits.
+`pnpm heavy:who` lists the holders. The count is one slot per eight logical
+cores (`ATLAS_HEAVY_SLOTS` overrides it; `ATLAS_HEAVY_WAIT_SECONDS`, default
+7200, bounds a wait, after which the step runs anyway). Measured 2026-12-12
+on an 18-core Mac shared with other sessions (load 13-60): the contract suite
+run k at once took, per run, 9.6/17.1/31.8/33.0 s and, run twice per run,
+14.7/25.8/38.1/56.3 s for k = 1/2/3/4. Two at once did 8-14% more work per
+minute than one after another; three and four did no more, and every run took
+2-4 times as long. So 18 cores get two slots.
+
 ## Where CI internals live
 
 How main treats a reviewed PR's result, how pre-push and PR CI split the
@@ -314,6 +333,7 @@ What each contributor command answers, sorted by command.
 | `pnpm harness:improve-fixture -- --out=<empty folder>` | Writes the largest session-folder shape Harness Improve was measured against (274 session files, 2.9 GB, one of 603 MB) as a stand-in Claude Code config home, every text digits only; `--files`, `--total-bytes` and `--largest-bytes` scale it down; the shape the first check's memory, CPU and background-class figures are taken over ([spec](specs/2026-11-27-harness-self-improvement.md), criterion 3) |
 | `pnpm harness:seed-ledger -- --repo=<repository>` | Seeds `tests/fixtures/harness-improve-ledger/four-weeks.json` into the app data folder's Harness Improve store for that repository, every `atMs` and `*AtMs` moved by whole days so its latest moment falls within the last day; refuses to overwrite an existing history without `--replace`; for recording the verdict moment in the installed app ([spec](specs/2026-11-27-harness-self-improvement.md), criterion 1) |
 | `pnpm harness:tokens -- --since=<date>` | Where Claude Code tokens went per agent type, from local transcripts, and which runs broke the compaction window or turn caps ([budget](engineering/agent-effort.md#token-budget)) |
+| `pnpm heavy:who` | Who holds this computer's heavy slots now: per slot, the command's name, the worktree's folder name, the process and how long; a holder whose process is gone or whose lock is free is listed as stale (see "Heavy slots" under Default gate) |
 | `pnpm integration:add <branch>` | In the integration worktree: merge one returned slice with `--no-ff` (refusing anything but a merge commit whose second parent is the slice head), stop on a conflict with its files listed, run `pnpm checks:changed -- --run --slice --keep-going` on the slice's files, and leave the push to `integration:pr`; run it again after resolving a conflict or committing a fix |
 | `pnpm integration:pr -- --title=<title> [--notes=<file>]` | Merge `origin/main` into the integration branch, run `pnpm checks:changed -- --run --keep-going` on every path the branch changed with `pnpm test:contracts`, `pnpm knip` and `pnpm typecheck` added once (`--also`), report every failure, push, and open or update its one draft with each component @ head sha, a `### Conflicts` section and the lanes run |
 | `pnpm integration:prune -- [<integration branch>] [--apply]` | After the integration pull request merged: the integration branch and every component it merged, through `pnpm bundle:prune`, deleted only when `git merge-base --is-ancestor` puts the head in `origin/main`; exits 1 and names each branch kept |
