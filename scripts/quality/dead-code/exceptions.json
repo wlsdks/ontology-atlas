@@ -38,6 +38,12 @@
       "witness": "pkill"
     },
     {
+      "key": "frontend:runtime:binaries:scripts/lib/heavy-slots.mjs:lockf",
+      "reason": "Heavy slots hold a machine-wide lock through the system lockf intentionally.",
+      "consumer": "scripts/lib/heavy-slots.mjs",
+      "witness": "lockf"
+    },
+    {
       "key": "frontend:runtime:dependencies:package.json:@fontsource-variable/jetbrains-mono",
       "reason": "The Vite build's font rules read this package's woff2 file by path from CSS, which the dead-code scan does not follow.",
       "consumer": "src/app/fonts.css",
@@ -116,6 +122,12 @@
       "witness": "pkill"
     },
     {
+      "key": "frontend:verification:binaries:scripts/lib/heavy-slots.mjs:lockf",
+      "reason": "Heavy slots hold a machine-wide lock through the system lockf intentionally.",
+      "consumer": "scripts/lib/heavy-slots.mjs",
+      "witness": "lockf"
+    },
+    {
       "key": "scripts:runtime:binaries:scripts/benchmark/benchmark-change-flow.mjs:codex",
       "reason": "Change-flow benchmark invokes the external Codex executable intentionally.",
       "consumer": "scripts/benchmark/benchmark-change-flow.mjs",
@@ -156,6 +168,12 @@
       "reason": "Local macOS deployment uses the system process terminator intentionally.",
       "consumer": "scripts/desktop/deploy-macos-app-local.mjs",
       "witness": "pkill"
+    },
+    {
+      "key": "scripts:runtime:binaries:scripts/lib/heavy-slots.mjs:lockf",
+      "reason": "Heavy slots hold a machine-wide lock through the system lockf intentionally.",
+      "consumer": "scripts/lib/heavy-slots.mjs",
+      "witness": "lockf"
     },
     {
       "key": "scripts:runtime:binaries:scripts/lib/verify-macos/process-lock.mjs:pgrep",
@@ -352,6 +370,12 @@
       "reason": "The MCP scale benchmark reads the macOS physical footprint, which RSS overstates there.",
       "consumer": "scripts/perf/perf-mcp-scale.mjs",
       "witness": "vmmap"
+    },
+    {
+      "key": "scripts:verification:binaries:scripts/lib/heavy-slots.mjs:lockf",
+      "reason": "Heavy slots hold a machine-wide lock through the system lockf intentionally.",
+      "consumer": "scripts/lib/heavy-slots.mjs",
+      "witness": "lockf"
     },
     {
       "key": "scripts:verification:binaries:scripts/packaging/build-mcp-binary.mjs:rustc",
