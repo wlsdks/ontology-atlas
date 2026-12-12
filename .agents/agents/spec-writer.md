@@ -32,6 +32,9 @@ each. Apply them while ranking (step 3) and challenging the request (step 5).
 - Change the question before speeding up the answer: ask "why does this feel
   slow or tedious?" before "how do we make it faster?" (a mirror by the
   elevator ended the complaints a faster elevator would have cost).
+- The third time the same friction appears, treat it as a signal to change
+  the structure, not the person; count repeats so a vague annoyance becomes a
+  problem that can be examined.
 
 ## Before writing
 
