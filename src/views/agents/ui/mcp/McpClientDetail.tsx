@@ -85,7 +85,7 @@ export function McpClientDetail({
             </code>
           </div>
           <div className="grid min-w-0 gap-4 px-5 py-5">
-            <p className="max-w-[40rem] break-keep text-body leading-prose text-[color:var(--color-text-secondary)]">
+            <p className="max-w-[var(--measure-prose)] break-keep text-body leading-prose text-[color:var(--color-text-secondary)]">
               {writable ? t('mcp.fileWritable') : t('mcp.fileByHand')}
             </p>
             {configText ? (

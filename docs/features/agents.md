@@ -58,7 +58,7 @@ connectors section closes the tab (see below). The server's lifetime and
 traffic (not resident, no port, no network request; the agent talks to its own provider) sit in
 a hint beside the band's title.
 
-**Find agents again** in the title bar reruns detection with the login probe. Detection, the
+**Find agents again** in the title bar reruns detection with the login probe. When detection finds no agent at all, Chat agents' empty detail draws a centred stage (a small map beside an empty chat panel, "No chat agent on this computer yet", one sentence) and the press moves from the bar into it. Detection, the
 folder's config status and the connection check are the existing ones; the page adds no
 detection and no network call, and detection runs only while Chat agents or MCP is open.
 
@@ -120,7 +120,7 @@ own. The rail tile, the composer's limit note and the mapping row read them.
 
 **Where MCP lives**: MCP is **attached to the folder**, not the screen, so an agent connected over MCP needs none of the chat launch machinery. It has its own tab: the folder's server, the four config targets with the file each one writes, and the outside servers the in-app chat uses. An agent's chat detail names its MCP path and opens that tab on it (`docs/records/decisions/2026-12-11-agents-three-tabs-54365be5-4344-4491-b235-69d76c894f36.md`).
 
-**Layout.** Three tabs: Chat agents (default), MCP (`?tab=mcp`) and Models (`?tab=models`). Chat agents is as tall as the window: a 280 to 360px list (on this computer, then available to install, with a name search) scrolls in its own column beside the chosen agent's detail: its state, one primary press, the connection check, the steps install, sign in, chat, and its MCP path. MCP fills the width: the folder's server band, the config targets beside the chosen one's detail, then the outside MCP servers. The Models tab keeps `PAGE_FRAME_FORM`, the 960px column centred at every width.
+**Layout.** Three tabs: Chat agents (default), MCP (`?tab=mcp`) and Models (`?tab=models`). Chat agents is as tall as the window: a 280 to 360px list (on this computer, then available to install, with a name search) scrolls in its own column beside the chosen agent's detail: its state, one primary press, the connection check, the steps install, sign in, chat, and its MCP path. MCP holds the folder's server band, the config targets beside the chosen one's detail, then the outside MCP servers. Chat agents and MCP are work areas and wear the title bar's own box, `PAGE_FRAME` (2026-12-12): their edges stand at the bar's folder name and its right edge (104 at 1440, 232 at 1920), and a wider window adds equal margins. The Models tab keeps `PAGE_FRAME_FORM`, the 960px column centred at every width.
 
 Coding-tool mode lists exclude presets that bypass the permission checkpoint,
 including Codex's workspace-write preset. Codex starts in read-only mode; the

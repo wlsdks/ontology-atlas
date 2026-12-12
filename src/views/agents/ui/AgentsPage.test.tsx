@@ -124,6 +124,25 @@ describe('chat agents tab', () => {
     expect(within(here).getByText('Claude Code')).toBeInTheDocument();
   });
 
+  it('with no agent found, draws the empty detail as a stage and moves Find agents again into it', async () => {
+    detection.list = [];
+    await renderPage();
+    const stage = await screen.findByTestId('agents-chat-empty');
+    expect(within(stage).getByRole('heading', { level: 2 })).toHaveTextContent(ko.agents.chat.empty.title);
+    const find = within(stage).getByTestId('agents-find-again');
+    expect(screen.getAllByTestId('agents-find-again')).toEqual([find]);
+    const calls = detection.calls;
+    fireEvent.click(find);
+    expect(detection.calls).toBe(calls + 1);
+  });
+
+  it('keeps Find agents again in the bar while any agent is listed', async () => {
+    await renderPage();
+    await screen.findByTestId('agents-chat-here');
+    expect(screen.queryByTestId('agents-chat-empty')).toBeNull();
+    expect(screen.getAllByTestId('agents-find-again')).toHaveLength(1);
+  });
+
   it('narrows both groups to a name typed', async () => {
     await renderPage();
     fireEvent.change(await screen.findByTestId('agents-shelf-search'), { target: { value: 'gem' } });

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { useLocale } from "use-intl";
 import { cn } from "@/shared/lib/cn";
 import type { countChangesByStatus } from "@/shared/lib/git/atlas-git-changes";
@@ -9,7 +9,6 @@ import type {
   GitSnapshotResult,
   GitStatusResult,
 } from "@/shared/lib/git/tauri-git";
-import { useViewportBelow } from "@/shared/lib/use-viewport-below";
 import type { DocumentFollow } from "../lib/document-follow";
 import type { GitRemoteState, RemoteAction } from "../lib/remote-state";
 import { shownPendingPath } from "../lib/shown-pending-path";
@@ -34,8 +33,40 @@ import { RemoteResultLine, RemoteSetup } from "./remote-controls";
 import { StepList, StepListScroller, type PendingRow } from "./StepList";
 import { SyncTrack } from "./sync-track/SyncTrack";
 
-/** The context column appears from this width, beside the timeline and the reader. */
-const CONTEXT_COLUMN_MIN_PX = 1900;
+/**
+ * The reader's narrowest width beside a context column: a document line and its changed-line marks
+ * still read whole. Below it the context column is not built and its parts stand in the reader.
+ */
+const READER_MIN_PX = 540;
+
+/**
+ * Whether the context column fits inside the page box beside the timeline and a reader of
+ * `READER_MIN_PX`, measured on the columns' own grid before paint and again on every resize, so a
+ * narrower box (a wider rail, a smaller window) never squeezes the reader. A column that does not
+ * fit is not built rather than hidden. Without layout (a test's document) it is built.
+ */
+function useContextColumnFits(grid: RefObject<HTMLElement | null>, timeline: RefObject<HTMLElement | null>): boolean {
+  const [fits, setFits] = useState(false);
+  useLayoutEffect(() => {
+    const area = grid.current;
+    if (!area) return undefined;
+    const settle = () => {
+      if (area.clientWidth === 0) {
+        setFits(true);
+        return;
+      }
+      const lane = timeline.current?.getBoundingClientRect().width ?? area.clientWidth;
+      const context = Number.parseFloat(getComputedStyle(area).getPropertyValue("--git-context-w")) || 0;
+      setFits(area.clientWidth - lane - context >= READER_MIN_PX);
+    };
+    settle();
+    if (typeof ResizeObserver === "undefined") return undefined;
+    const observer = new ResizeObserver(settle);
+    observer.observe(area);
+    return () => observer.disconnect();
+  }, [grid, timeline]);
+  return fits;
+}
 
 export interface GitWorkbenchProps {
   t: Translator;
@@ -121,7 +152,7 @@ function folderNameOf(path: string | null): string {
 
 /**
  * The workbench: the track of where the work is, then the timeline beside the selection's
- * reader, and from 1900 a context column. Writes run only from their own button's press.
+ * reader, and a context column where it fits. Writes run only from their own button's press.
  */
 export function GitWorkbench(props: GitWorkbenchProps) {
   const {
@@ -151,7 +182,6 @@ export function GitWorkbench(props: GitWorkbenchProps) {
     setSelectedPath,
   } = props;
   const locale = useLocale();
-  const wide = !useViewportBelow(CONTEXT_COLUMN_MIN_PX);
   const [contextHost, setContextHost] = useState<HTMLElement | null>(null);
   const { triggerRef, initialRef, close, onKeyDown } = useInlineConfirmFocus(confirming, setConfirming, {
     busy: snapshotting,
@@ -274,6 +304,8 @@ export function GitWorkbench(props: GitWorkbenchProps) {
   }, [items]);
 
   const timelineRef = useRef<HTMLDivElement | null>(null);
+  const columnsRef = useRef<HTMLDivElement | null>(null);
+  const wide = useContextColumnFits(columnsRef, timelineRef);
   /** A station's press selects the first row of its stretch, so the detail beside it follows. */
   const selectStation = (station: StationId) => {
     if (station === "remote" && drawnSections.has("remote")) setSelection({ kind: "remote" });
@@ -401,6 +433,7 @@ export function GitWorkbench(props: GitWorkbenchProps) {
       ) : null}
 
       <div
+        ref={columnsRef}
         className={cn(
           "grid flex-1 grid-cols-1 border-t border-[color:var(--color-divider)] max-lg:content-start lg:min-h-0",
           "lg:grid-cols-[var(--git-timeline-w)_minmax(0,1fr)]",

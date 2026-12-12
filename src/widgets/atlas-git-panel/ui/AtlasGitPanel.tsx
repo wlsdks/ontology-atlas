@@ -24,14 +24,15 @@ import { DesktopBody, type GitStage } from "./DesktopBody";
 import { NoVaultSetup } from "./setup-panels";
 import { cn } from "@/shared/lib/cn";
 import { PageHeaderBar, WaitStage } from "@/shared/ui";
+import { PAGE_HEADER_FRAMES } from "@/shared/ui/layout/page-header-bar";
 import { PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from "@/shared/ui/tokens/page-frame";
 
 /**
- * Git's track draws two plates a glance apart, so its body is `--git-page-max` wide. The title bar
- * above it stays on the `page` gutter, where every rail destination's title stands.
+ * Git's body is a work area, so it wears the title bar's own gutter: the track, the columns and the
+ * bar's folder name share one left x and one right x, and a wider window adds equal margins. A
+ * gutter rather than a centred column, so the body still scrolls at the window's edge.
  */
-const GIT_BODY_GUTTER_X =
-  "px-5 md:px-[max(2.5rem,calc((100%_-_var(--git-page-max))/2_+_2.5rem))]" as const;
+const GIT_BODY_GUTTER_X = PAGE_HEADER_FRAMES.page;
 
 /**
  * Atlas Git, the body of the history destination: setup mode until the screen can record,

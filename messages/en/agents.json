@@ -216,6 +216,10 @@
     "available": "Available to install",
     "hereEmpty": "No agent found on this computer yet",
     "detecting": "Looking for agents on this computer…",
+    "empty": {
+      "title": "No chat agent on this computer yet",
+      "body": "Install an agent you want to talk to beside the map, then look again."
+    },
     "website": "Website",
     "stepsTitle": "Getting ready to chat",
     "steps": {
