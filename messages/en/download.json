@@ -44,7 +44,7 @@
       "points": {
         "today": "Today: what to check first each morning, which promises fall due, and whom to ask what.",
         "map": "Map, Flow and Organization: who decides, does and promises what, how a piece of work really runs, and where accounts differ or nobody knows yet. You rule which account stands.",
-        "deliver": "Measures and Deliverables: whether each goal's number has moved, and drafts your coding agent writes with each line citing the folder."
+        "deliver": "Measures and Deliverables: whether each goal's number has moved, and drafts your coding agent writes, each line checked against the folder and marked where nothing supports it."
       },
       "alt": "The Atlas Map of a sample organization folder with the Refund threshold decision open. Who decides is marked Accounts differ: the claims team lead on paper and the finance lead as said, each with the quote it rests on.",
       "caption": "A sample organization folder, in English. The claims manual says the claims team lead approves a refund above the threshold; the claims lead said the finance lead signs, so the Map marks the two accounts as differing."
@@ -337,7 +337,7 @@
     "notInRelease": "{tag} has no {platform} file. Until one ships, <sample>see a sample map</sample> or <guide>run the MCP server from the source code</guide>.",
     "handheld": "The app installs on a computer, not on this device. Here you can <sample>see a sample map</sample>; the files below are for your computer.",
     "otherDevicesTitle": "Other devices",
-    "otherDevices": "{linux, select, shipped {The app does not run on an Intel Mac or a phone. On those, <sample>see a sample map</sample>, or <guide>run the MCP server from the source code</guide> to connect a coding agent.} other {The app does not run on an Intel Mac or a phone, and this release has no Linux file. On those, <sample>see a sample map</sample>, or <guide>run the MCP server from the source code</guide> to connect a coding agent.}}",
+    "otherDevices": "The app does not run on an Intel Mac or a phone. On those, <sample>see a sample map</sample>, or <guide>run the MCP server from the source code</guide> to connect a coding agent.",
     "copy": "Copy",
     "copied": "Copied",
     "copyFailed": "Could not copy. Select the command and copy it by hand.",

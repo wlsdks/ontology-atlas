@@ -1,5 +1,5 @@
 import { useTranslations } from 'use-intl';
-import { linuxArgument, wayInLinks } from '../release/OtherComputers';
+import { wayInLinks } from '../release/OtherComputers';
 import { ROW_CLASS } from './PlatformRow';
 
 const TITLE_ID = 'download-row-other-name';
@@ -13,7 +13,7 @@ export function OtherDevicesRow() {
         {t('otherDevicesTitle')}
       </h2>
       <p className="min-w-0 break-keep text-body-lg leading-body-lg text-[color:var(--color-text-secondary)] [text-wrap:pretty]">
-        {t.rich('otherDevices', { linux: linuxArgument(true), ...wayInLinks('download-other') })}
+        {t.rich('otherDevices', wayInLinks('download-other'))}
       </p>
     </section>
   );

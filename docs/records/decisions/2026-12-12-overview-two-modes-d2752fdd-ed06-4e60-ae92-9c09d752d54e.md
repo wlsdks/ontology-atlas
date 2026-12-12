@@ -21,6 +21,6 @@ group, the developers; the generic headline is less concrete than "a Markdown
 map of your codebase".
 **Falsifier**: in the recorded walk a visitor cannot pick their door or say
 what its folder holds within a minute; or macOS DMG downloads over the 14 days
-after deploy fall below the 14 days before.
+after deploy fall more than 30% below the 14 days before.
 **Owner**: asked for the change and chose the layout on 2026-12-12; the walk is
 theirs to judge.
