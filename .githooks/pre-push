@@ -161,6 +161,11 @@ fi
 
 echo "[pre-push] Running $lane_count lanes:$lane_names"
 wait
+# Record which unit files passed, so the next push reruns only the failures and what a later
+# change reaches (`scripts/lib/prepush/unit-pass-record.mjs`). It never decides this push.
+case " $lane_names " in
+  *" unit "*) node scripts/ci/prepush-unit-record.mjs || true ;;
+esac
 total=$(( $(date +%s) - started_all ))
 
 failed=""

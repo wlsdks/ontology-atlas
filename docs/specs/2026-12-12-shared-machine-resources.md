@@ -4,7 +4,7 @@ doc_type: spec
 status: draft
 area: harness
 date: 2026-12-12
-decisions: []
+decisions: [623539a6-6d28-4bfd-aaef-05f2982c84ac]
 ---
 
 # Shared machine resources — what parallel sessions cost each other, measured in Harness › Improve
@@ -147,8 +147,14 @@ Raising, ranking, the cap of three, Not now, Never, expiry and verdicts are Impr
 
 **Waiting turn.** An assistant turn with no typed message since the turn before, whose tool calls
 are all either a Bash call whose keyed hash already ran earlier in the same file with no Edit,
-Write, MultiEdit or NotebookEdit call since that run, or a call to `TaskOutput` or `BashOutput`.
-Only tool names, call order and the within-file hash are used, all read today.
+Write, MultiEdit or NotebookEdit call since that run, a Bash call that only waits or checks
+status, or a call to `TaskOutput` or `BashOutput`. A command only waits when each of its parts is
+a `sleep` or `wait`, a `gh run view|list|watch` or `gh pr checks|view|status` that reads no log
+or comments, or output shaping such as `grep` or `tail`, at least one part is a wait or a status
+check, and nothing is written to a file; an `until`, `while` or `if` condition may also probe
+(`curl`, `pgrep`). The check decides it in memory from the text it already hashes; the ledger keeps
+the turns' number, their context tokens, the first one's time and the rule number, never the
+answer per call (`src-tauri/src/harness_improve/analysis/waits.rs`, decision `623539a6`).
 
 **Overlap.** For each long command of a session, the seconds during which at least one long
 command of another session file of this repository also ran. Calls in the same file never overlap
@@ -362,6 +368,7 @@ No existing key changes.
    builds over 10% of a day's CPU.
 7. **One machine view across connected repositories' ledgers**; next when a person connects two.
 8. **A one-bit waiting classification per command**, under a record; next if Risk 1's probe fails.
+   Built 2026-12-12 as a classification in memory whose answer per call is never kept (`623539a6`).
 
 ## Owner question
 
@@ -379,6 +386,24 @@ first). No new read (reverse: Later 4 or 8 under a record).
   commands by their first two words, overlapped runs took a median 20.4% longer within one file
   (92.2 s against 67.7 s, 28 groups) and 13.4% across files (37 groups); the kind stays. 779 of 934
   long commands overlapped another session's; the peak was 11 at once.
+- 2026-12-12: Later 8 built. A Bash call that only waits or checks status now counts toward a
+  waiting turn on its first run, decided in memory where the check hashes the command; the answer
+  per call is never kept (`623539a6`). On the owner's last 3 days, re-measured over the same files: 599
+  waiting turns against 190 by the text-free rule alone and 1,039 by the text pattern (58%; 65% of
+  slice 1's 924). The text pattern also counts a session's first turn, turns right after a typed
+  message, `TaskStop` and any command naming `sleep`, such as a build that sleeps first. Of 20
+  counted turns read by shape, 2 read a failed run's log (`gh run view --log-failed`), which now
+  counts as work; a second 20 showed only waits and status reads, one of them listing several
+  runs' jobs, which may be diagnosis.
+- 2026-12-12: review fixes. A row records the waiting rule it was counted under; an earlier row is
+  read once more, an earlier waiting-turn Keep reads Not enough history, and a gone file's earlier
+  row leaves its waiting figure unknown, so a baseline counted by fewer rules never reads Worse.
+  The classifier reads substitutions inside double quotes, and counts as work `curl` sending or
+  saving, `sort -o`, `>&` into a file and `gh … -c`/`-w`. Re-measured on the owner's last 3 days:
+  607 waiting turns against 1,067 by the text pattern.
 - 2026-12-12: the overlap cost summed each parallel subagent's overlap, so eleven at once counted
   eleven times against the lead session's turn time and a proposal read 137% of it; a session's
   overlap is now its clock time, shared among its files by their own overlap.
+- 2026-12-12: findings record the rule their weekly starting points were counted under
+  (`FIGURE_RULE`); one kept from an earlier rule is counted again at the next check, so a
+  starting point is never set against weeks counted another way.

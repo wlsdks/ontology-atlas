@@ -121,8 +121,8 @@
     },
     "waitTurns": {
       "title": "等一次通知，不要反复检查",
-      "problem": "在 {sessions, plural, other {# 个会话}}中，代理用了 {turns, plural, other {# 轮}}只是再次检查某件事是否完成，最多的一个会话有 {largest}。每一轮都会重新读取整段对话，共 {tokens}。",
-      "trigger": "一个会话中有 10 轮或以上只是再次检查"
+      "problem": "在 {sessions, plural, other {# 个会话}}中，代理用了 {turns, plural, other {# 轮}}只是等待某件事完成或检查它是否完成，最多的一个会话有 {largest}。每一轮都会重新读取整段对话，共 {tokens}。",
+      "trigger": "一个会话中有 10 轮或以上只是等待或检查状态"
     },
     "overlap": {
       "title": "重命令轮流运行",
@@ -142,7 +142,7 @@
       "repeatCommand": "耗时",
       "wideSubagent": "工具调用",
       "longCall": "耗时",
-      "waitTurns": "再次检查",
+      "waitTurns": "等待与检查",
       "overlap": "重叠分钟"
     },
     "colPeak": "同时运行"
@@ -266,7 +266,7 @@
       "unit": "每个会话 · 只算超过 3 分钟的部分"
     },
     "waitTurns": {
-      "name": "只是再次检查的轮次",
+      "name": "只是等待或检查的轮次",
       "unit": "每个会话"
     },
     "overlap": {

@@ -3,8 +3,8 @@ use crate::harness_improve::analysis::verdict::{kept_row, starting_point, t_975}
 use crate::harness_improve::analysis::weekly::since_delta;
 use crate::harness_improve::analysis::{findings, DAY_MS, WEEK_MS};
 use crate::harness_improve::contract::{
-    Findings, FindingsInput, Judgment, KeepJudgment, KeepWrite, Kind, Ledger, LedgerKeep,
-    SessionRow, StartingPoint, Verdict,
+    Findings, FindingsInput, Judgment, KeepJudgment, KeepWrite, Kind, KindFigure, Ledger,
+    LedgerKeep, SessionRow, StartingPoint, Verdict, FIGURE_RULE, WAIT_RULE,
 };
 
 const KIND: Kind = Kind::LongSession;
@@ -29,6 +29,7 @@ fn keep(at_ms: u64, point: StartingPoint) -> LedgerKeep {
         },
         judgment: None,
         undone_at_ms: None,
+        wait_rule: WAIT_RULE,
     }
 }
 
@@ -448,4 +449,90 @@ fn weekly_counts_each_weeks_sessions_and_calls_a_thin_week_early() {
         !after.weekly.this_week_early,
         "three sessions are enough to read the week"
     );
+}
+
+/// `after(..)` as main sessions waiting `turns` turns each, counted under `rule`.
+fn waiting_after(from_ms: u64, count: usize, turns: f64, rule: u32) -> Vec<SessionRow> {
+    let mut rows = after(from_ms, count, 0.0);
+    for row in &mut rows {
+        row.figures.push(KindFigure {
+            kind: Kind::WaitTurns,
+            figure: Some(turns),
+            count: turns as u32,
+            cost: 0.0,
+        });
+        row.wait_rule = rule;
+    }
+    rows
+}
+
+fn waiting_keep(at_ms: u64, rule: u32) -> LedgerKeep {
+    LedgerKeep {
+        kind: Kind::WaitTurns,
+        wait_rule: rule,
+        ..keep(at_ms, point(10.0, 2.0, 3))
+    }
+}
+
+#[test]
+fn a_waiting_starting_point_from_the_earlier_rule_reads_not_enough_history() {
+    let keep_at = T0;
+    let now = keep_at + 9 * DAY_MS;
+    let earlier = judge(
+        waiting_after(keep_at, 15, 30.0, WAIT_RULE),
+        waiting_keep(keep_at, 0),
+        now,
+    );
+    assert_eq!(
+        earlier[0].judgment.kind,
+        Verdict::NotEnough,
+        "a baseline counted by fewer rules would read Worse"
+    );
+    let current = judge(
+        waiting_after(keep_at, 15, 30.0, WAIT_RULE),
+        waiting_keep(keep_at, WAIT_RULE),
+        now,
+    );
+    assert_eq!(current[0].judgment.kind, Verdict::Worse);
+}
+
+#[test]
+fn a_gone_row_from_the_earlier_rule_leaves_its_waiting_figure_unknown() {
+    let keep_at = T0;
+    let mut sessions = waiting_after(keep_at, 15, 30.0, 0);
+    for row in &mut sessions {
+        row.gone = true;
+    }
+    let judged = judge(
+        sessions,
+        waiting_keep(keep_at, WAIT_RULE),
+        keep_at + 9 * DAY_MS,
+    );
+    assert!(judged.is_empty(), "no session after the Keep is known yet");
+}
+
+#[test]
+fn a_starting_point_counted_under_an_earlier_rule_is_counted_again() {
+    let first = T0 + 7 * DAY_MS;
+    let sessions = vec![
+        session(1, T0 + DAY_MS, 30.0),
+        session(2, T0 + 2 * DAY_MS, 50.0),
+    ];
+    let check = |previous: Option<Findings>, now_ms: u64| {
+        findings(&FindingsInput {
+            now_ms,
+            sessions: sessions.clone(),
+            keeps: vec![keep(T0 + 3 * DAY_MS, point(40.0, 10.0, 2))],
+            previous,
+            ..FindingsInput::default()
+        })
+    };
+    let mut earlier = check(None, first);
+    earlier.weekly.rows[0].starting_point = Some(900.0);
+    let frozen = check(Some(earlier.clone()), first + DAY_MS);
+    assert_eq!(frozen.weekly.rows[0].starting_point, Some(900.0));
+    earlier.weekly.figure_rule = 0;
+    let again = check(Some(earlier), first + DAY_MS);
+    assert_eq!(again.weekly.rows[0].starting_point, Some(40.0));
+    assert_eq!(again.weekly.figure_rule, FIGURE_RULE);
 }

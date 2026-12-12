@@ -269,10 +269,30 @@ differ from the default branch's, which blocked v1.5.0's staging. The draft
 release therefore names no `target_commitish`; the tag pins the commit and
 `desktop:release-source --mode=pin` rechecks it before staging and publish.
 
-**4. Install the draft before publication.** The run pauses at the `release`
-environment. Install that exact draft DMG on a real Mac, launch it, open a
-vault, then approve. A beta's approval may come without installing the draft:
-the published beta is what the owner installs. Publication rechecks the
+**4. Check the draft, then approve it.** The run pauses at the `release`
+environment. The owner or, by the owner's standing instruction of 2026-12-12,
+the agent running a release the owner asked for gives this approval. Before it:
+
+- every earlier job of the run succeeded, and the draft holds every asset of
+  all three platforms with its checksum;
+- for a stable release, someone installed those exact bytes on a real Mac,
+  launched the app and opened a folder. The agent may do this itself. In a
+  promotion the published beta's DMG is those bytes. A beta's approval may come
+  without an install.
+
+When a check fails, do not approve; report it. An agent approves through the
+API and says so in the comment, since GitHub records the owner's account:
+
+```bash
+RUN=<run id>; REPO=wlsdks/ontology-atlas
+ENV_ID=$(gh api "repos/$REPO/actions/runs/$RUN/pending_deployments" \
+  --jq '.[] | select(.environment.name == "release") | .environment.id')
+gh api -X POST "repos/$REPO/actions/runs/$RUN/pending_deployments" \
+  -F "environment_ids[]=$ENV_ID" -f state=approved \
+  -f comment="Approved by the agent on the owner's instruction: <what was checked>"
+```
+
+Publication rechecks the
 admitted source; a stable release then requires the browser gate, publishes, runs
 `pnpm desktop:verify-download -- --tag="${RELEASE_TAG}" --require-updater`
 (a reachable Apple Silicon DMG, one Windows x64 installer, matching
@@ -381,7 +401,7 @@ valid stapled ticket, and `spctl` assessment of both app and DMG.
   rule, administrator bypass disabled, no required reviewer. Environment values
   reach a job only after it enters this environment.
 - `release`: the same branch rule and bypass setting, and it **keeps** a
-  required reviewer: the human install approval of the exact draft bytes.
+  required reviewer, the owner's account: the approval in step 4 of the runbook.
 
 The code does not change environment policies; `desktop:release-github` checks
 them.

@@ -14,7 +14,6 @@ use std::collections::hash_map::DefaultHasher;
 use std::fs;
 use std::hash::{Hash, Hasher};
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
 
 use confined_files::VaultRoot;
 use ontology_graph::{compile, CompiledGraph};
@@ -30,9 +29,6 @@ use vault_document::{DocumentCache, LoadedDocument, LoadedVault};
 /// test and every later run that plants the same files. It is still a real folder read through the
 /// vault walk, so nothing about the read changes.
 const KEPT_FROM: usize = 1_000;
-
-/// One planting at a time, so two tests that want the same large vault write it once.
-static PLANTING: Mutex<()> = Mutex::new(());
 
 pub struct PlantedVault {
     /// The folder of a small vault, deleted with this value; a kept vault has none.
@@ -71,33 +67,38 @@ fn read(folder: &Path) -> Vec<LoadedDocument> {
         .to_vec()
 }
 
-/// The kept folder that holds exactly `files`, written first if no run wrote it yet. The files go
-/// to a staging folder that is renamed into place whole, so a run cut short leaves no half vault
-/// under the final name.
+/// The kept folder that holds exactly `files`, planted first unless a run finished planting it.
+/// The files go to a staging folder that is renamed into place whole, and only then is the marker
+/// beside it written. A folder without its marker is planted again: a run cut short between the
+/// two, or a cache that kept the folder and dropped its files (rust-cache keeps every folder under
+/// `target/` and empties it). A lock file beside it lets one test at a time check and plant,
+/// whether the tests share a process (`cargo test`) or each has one (nextest).
 fn kept_folder(files: &[(String, String)]) -> PathBuf {
     let mut hasher = DefaultHasher::new();
     files.hash(&mut hasher);
     let base = Path::new(env!("CARGO_TARGET_TMPDIR")).join("ontology-graph-vaults");
-    let folder = base.join(format!("{:016x}-{}", hasher.finish(), files.len()));
-    let _one_at_a_time = PLANTING
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
-    if folder.is_dir() {
+    let name = format!("{:016x}-{}", hasher.finish(), files.len());
+    let folder = base.join(&name);
+    let planted = base.join(format!("{name}.planted"));
+    fs::create_dir_all(&base).expect("kept vaults folder");
+    let planting = fs::OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(base.join(format!("{name}.lock")))
+        .expect("planting lock file");
+    planting.lock().expect("planting lock");
+    if planted.is_file() && folder.is_dir() {
         return folder;
     }
-    fs::create_dir_all(&base).expect("kept vaults folder");
+    let _ = fs::remove_file(&planted);
+    if folder.exists() {
+        fs::remove_dir_all(&folder).expect("unfinished vault removed");
+    }
     let staging = tempfile::tempdir_in(&base).expect("staging folder");
     write_files(staging.path(), files);
-    let staged = staging.keep();
-    if fs::rename(&staged, &folder).is_err() {
-        // Another test binary renamed the same vault into place first.
-        assert!(
-            folder.is_dir(),
-            "could not keep the planted vault at {}",
-            folder.display()
-        );
-        fs::remove_dir_all(&staged).expect("staging folder removed");
-    }
+    fs::rename(staging.keep(), &folder).expect("planted vault moved into place");
+    fs::write(&planted, "").expect("planted marker");
     folder
 }
 

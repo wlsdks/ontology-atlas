@@ -121,8 +121,8 @@
     },
     "waitTurns": {
       "title": "Wait for one notice, not by checking again",
-      "problem": "In {sessions, plural, one {# session} other {# sessions}} the agent spent {turns, plural, one {# turn} other {# turns}} only checking again whether something had finished, {largest} in the largest. Each of those turns re-read the whole conversation: {tokens} in all.",
-      "trigger": "Ten turns or more in one session that only check again"
+      "problem": "In {sessions, plural, one {# session} other {# sessions}} the agent spent {turns, plural, one {# turn} other {# turns}} only waiting for something to finish or checking whether it had, {largest} in the largest. Each of those turns re-read the whole conversation: {tokens} in all.",
+      "trigger": "Ten turns or more in one session that only wait or check status"
     },
     "overlap": {
       "title": "Take turns on heavy commands",
@@ -142,7 +142,7 @@
       "repeatCommand": "Time taken",
       "wideSubagent": "Tool calls",
       "longCall": "Time taken",
-      "waitTurns": "Checks again",
+      "waitTurns": "Waits and checks",
       "overlap": "Minutes overlapped"
     },
     "colPeak": "At once"
@@ -266,7 +266,7 @@
       "unit": "per session, only the time past 3 minutes"
     },
     "waitTurns": {
-      "name": "Turns spent only checking again",
+      "name": "Turns spent only waiting or checking",
       "unit": "per session"
     },
     "overlap": {
