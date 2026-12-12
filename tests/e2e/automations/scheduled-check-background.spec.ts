@@ -3,6 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { waitForAnimationsDone, waitFrames } from "../settle";
 import {
   goToMap,
+  openAutomations,
   openFolderWithReview,
   rail,
   REVIEW,
@@ -84,7 +85,8 @@ test.describe("a scheduled check keeps running and in view away from Automations
     const card = page.getByTestId("work-run-card");
     await expect(card).toHaveAttribute("data-run-kind", "scheduled");
     await expect(page.getByTestId("work-run-title")).toHaveText("Source gaps · scheduled check");
-    await expect(rail(page).getByTestId("app-nav-rail-ring-automations")).toBeVisible();
+    // A codebase folder's rail has no Automations tile, so the card alone carries the run.
+    await expect(rail(page).getByTestId("app-nav-rail-item-automations")).toHaveCount(0);
     await reviewReads(page, "wiki/alpha.md");
     await reviewReads(page, "wiki/beta.md");
     await expect(page.getByTestId("work-run-line")).toHaveText("wiki/beta");
@@ -99,9 +101,7 @@ test.describe("a scheduled check keeps running and in view away from Automations
     await waitForAnimationsDone(card);
     expect(await card.boundingBox(), "the card changed its box when the result replaced the run").toEqual(runningBox);
     await expect(rail(page).getByTestId("app-nav-rail-ring-automations")).toHaveCount(0);
-    const tile = rail(page).getByTestId("app-nav-rail-item-automations");
-    await expect(tile).toHaveAttribute("data-work-run", "finished");
-    await expect(rail(page).getByTestId("app-nav-rail-badge-automations")).toHaveText("1");
+    await expect(rail(page).getByTestId("app-nav-rail-badge-automations")).toHaveCount(0);
 
     await page.getByTestId("work-run-open-run").click();
     await expect(page).toHaveURL(/\/automations\/\?kind=ontology&round=r-review&run=/);
@@ -111,7 +111,6 @@ test.describe("a scheduled check keeps running and in view away from Automations
     await expect(landed).toBeFocused();
     await expect(landed).toContainText("Two capabilities lack a source path.");
     await expect(page.getByTestId("work-run-card")).toHaveCount(0);
-    await expect(tile).not.toHaveAttribute("data-work-run");
   });
 
   test("stops from the card elsewhere and leaves the schedule on, as it was", async ({ page }) => {
@@ -129,7 +128,7 @@ test.describe("a scheduled check keeps running and in view away from Automations
     const [saved] = (await roundsFile(harness, page)).rounds;
     expect(saved, "Stop paused or edited the schedule").toMatchObject({ id: REVIEW.id, name: REVIEW.name, enabled: true, cadence: REVIEW.cadence, query: REVIEW.query });
 
-    await rail(page).getByTestId("app-nav-rail-item-automations").click();
+    await openAutomations(page);
     await page.getByTestId("automations-tab-ontology").click();
     await expect(page.getByTestId(`automation-${REVIEW.id}`)).toContainText("Scheduled");
     await expect(page.getByTestId("automations-last-run")).toContainText("This run was stopped before it finished.");
@@ -148,7 +147,6 @@ test.describe("a scheduled check keeps running and in view away from Automations
     const more = page.getByTestId("work-run-more");
     await expect(more).toHaveText("1 more running");
     await expect(rail(page).getByTestId("app-nav-rail-ring-library")).toBeVisible();
-    await expect(rail(page).getByTestId("app-nav-rail-ring-automations")).toBeVisible();
 
     await more.click();
     const dialog = page.getByTestId("work-runs-dialog");
@@ -219,7 +217,7 @@ test.describe("a scheduled check keeps running and in view away from Automations
     expect(seconds.some((value, index) => index > 0 && value < seconds[index - 1]!), "the time went back").toBe(false);
     expect(counts.at(-1)).toBe(read);
 
-    await rail(page).getByTestId("app-nav-rail-item-automations").click();
+    await openAutomations(page);
     await expect(page.getByTestId("work-run-card")).toHaveCount(0);
     await expect(page.getByTestId("automations-run-stage-figures")).toContainText(`${read} documents checked`);
 

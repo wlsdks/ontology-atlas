@@ -10,7 +10,8 @@ const STOPS: { go: { rail?: string; tab?: string; push?: string }; url?: RegExp;
   { go: { rail: "architecture" }, url: /\/architecture\//, ready: '[data-testid="harness-scroll"]' },
   { go: { rail: "library" }, url: /\/library\//, ready: '[data-testid="library-workspace-panel"]' },
   { go: { push: "/en/docs/" }, url: /^(?=.*\/docs\/)(?=.*[?&]slug=)/, ready: '[data-testid="map-documents-panel"]' },
-  { go: { rail: "automations" }, url: /\/automations\//, ready: '[data-testid="automations-list"],[data-testid="automations-empty-workbench"]' },
+  // A codebase folder's rail has no Automations tile; the router reaches it as its address does.
+  { go: { push: "/en/automations/" }, url: /\/automations\//, ready: '[data-testid="automations-list"],[data-testid="automations-empty-workbench"]' },
   { go: { rail: "projects" }, url: /\/project\//, ready: '[data-testid="project-detail-body"]' },
   { go: { rail: "agents" }, url: /\/agents\//, ready: '[data-testid="agents-page"]' },
   { go: { tab: "agents-tab-models" }, ready: '[data-testid="ai-connection-view"]' },
