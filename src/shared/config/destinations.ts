@@ -42,7 +42,20 @@ export const DESTINATION_IDS = [
 
 export type DestinationId = (typeof DESTINATION_IDS)[number] | 'docs' | 'mcp';
 
+/** The destinations that open without a folder: their `G` keys answer, and the rail stays on them. */
 export const FOLDER_OPTIONAL_DESTINATIONS: ReadonlySet<DestinationId> = new Set(['library', 'agents', 'changes', 'workStatus']);
+
+/**
+ * The tiles a codebase folder's rail and the folderless rail leave out. Their pages keep their
+ * addresses and `G` keys, Automations also its Folder settings row and run doors; on either page
+ * no tile is active.
+ */
+const OFF_CODEBASE_RAIL: ReadonlySet<DestinationId> = new Set(['automations', 'workStatus']);
+
+/** The rail drawn without a folder, on a destination that opens without one. */
+export const FOLDER_OPTIONAL_RAIL_DESTINATIONS: ReadonlySet<DestinationId> = new Set(
+  [...FOLDER_OPTIONAL_DESTINATIONS].filter((id) => !OFF_CODEBASE_RAIL.has(id)),
+);
 
 /*
  * Persistent bottom tabs below `lg`; web may add Get App as a sixth tab. Architecture stays so a
@@ -158,6 +171,16 @@ export function destinationsForVaultShape(shape: DestinationShape | null | undef
   if (shape.organization) return new Set(ORGANIZATION_DESTINATIONS);
   if (shape.wiki) return new Set<DestinationId>(['library', 'automations', 'agents', 'git']);
   return new Set(CODEBASE_DESTINATIONS);
+}
+
+/**
+ * The tiles the rail draws: `destinationsForVaultShape`, less Automations and Workshop on the
+ * codebase rail (a map, an empty folder or none). The wiki and organization rails keep theirs.
+ */
+export function railDestinationsForVaultShape(shape: DestinationShape | null | undefined): ReadonlySet<DestinationId> {
+  const destinations = destinationsForVaultShape(shape);
+  if (shape && !shape.map && (shape.organization || shape.wiki)) return destinations;
+  return new Set([...destinations].filter((id) => !OFF_CODEBASE_RAIL.has(id)));
 }
 
 /**
