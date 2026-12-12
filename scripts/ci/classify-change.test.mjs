@@ -10,6 +10,7 @@ import {
   CORE_CONTRACT_DIRECTORIES,
   coreContractFiles,
   FORBIDDEN_PATTERN_CONTRACTS,
+  LOADED_MESSAGE_CONTRACTS,
   ratchetContractFiles,
   browserBuildFiles,
   buildImpactPlan,
@@ -718,9 +719,9 @@ test('ratchets run for the files they count, and message parts reach their catal
   assert.ok(nonCore.length > 10, `a message part reached only ${nonCore.length} catalogue readers`);
 });
 
-test('the forbidden-pattern contracts run before every merge', () => {
+test('the forbidden-pattern and loaded-message contracts run before every merge', () => {
   const core = coreContractFiles();
-  for (const path of FORBIDDEN_PATTERN_CONTRACTS) assert.ok(core.includes(path), `${path} is missing or left the core`);
+  for (const path of [...FORBIDDEN_PATTERN_CONTRACTS, ...LOADED_MESSAGE_CONTRACTS]) assert.ok(core.includes(path), `${path} is missing or left the core`);
   assert.ok(buildImpactPlan({ files: ['README.md'] }).lanes.unit.contractFiles.includes('tests/contract/copy/label-decoration.contract.test.ts'));
 });
 

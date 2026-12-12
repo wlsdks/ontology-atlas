@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { SITE_MESSAGE_PATHS } from '@/app-providers/routes/-site/build-facts';
 import { minimalCover, pageEntries, translationReads } from '@/tests/helpers/translation-reads';
 
-import { pickMessagePaths } from './gateway-messages';
+import { pickMessagePaths } from '@/i18n/gateway-messages';
 
 /**
  * The public layout hands its tree only `SITE_MESSAGE_PATHS` (the gateway's paths plus the two the
