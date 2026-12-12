@@ -158,7 +158,7 @@ export function useTopologySceneControls({
 
   const {
     topologyTotalNodes, topologyTotalRelations, indexTreeResult, indexDomainCount,
-    indexDomainCensus, indexMaxDomainDescendantCount, realmLedgerModel, realmActive, realmCaption,
+    indexDomainCensus, realmLedgerModel, realmActive, realmCaption,
   } = useTopologyIndexReadModel({
     insight: ontologyInsight, resolvedRealmSlug, relationVocabulary, t,
   });
@@ -285,7 +285,7 @@ export function useTopologySceneControls({
   );
   return {
     drawerOpen, handleToggleExpandAll, pathChipLabel, pathChipOutcome, pathChipState, pathPacketCopied, copyPathPacket,
-    handleClearPath, indexTreeResult, realmActive, realmLedgerModel, indexMaxDomainDescendantCount,
+    handleClearPath, indexTreeResult, realmActive, realmLedgerModel,
     indexDomainCensus, topologyTotalNodes, topologyTotalRelations, indexDomainCount, topologyOverlayState,
     handleScaffoldStarter, starterScaffolding, starterRecoveryActive, starterScaffoldFailed, dismissStarterRecovery,
     emptyTopologyNodeCount, clearTopologyFilters,

@@ -129,35 +129,3 @@ export function shownSessionLines(lines: readonly SessionLine[], limit: number =
   return { lines: lines.slice(0, limit), more: Math.max(0, lines.length - limit) };
 }
 
-/** What a room's bezel calls its sessions: the one session's line, or how many there are. */
-export type BezelSessions = { kind: 'none' } | { kind: 'one'; line: SessionLine } | { kind: 'count'; count: number };
-
-export function bezelSessionsOf(lines: readonly SessionLine[]): BezelSessions {
-  if (lines.length === 0) return { kind: 'none' };
-  return lines.length === 1 ? { kind: 'one', line: lines[0] } : { kind: 'count', count: lines.length };
-}
-
-/**
- * Since when each listed session has said what it says now. A session first seen takes its start;
- * a state that changes takes the read that saw it change. A pid no longer listed is dropped. The
- * previous map comes back when nothing changed. O(rows).
- */
-export function rememberStateSince(
-  previous: ReadonlyMap<number, StateSince>,
-  rows: readonly AgentSessionRow[],
-  readAtMs: number,
-  startedAtMsOf: (pid: number) => number | null,
-): ReadonlyMap<number, StateSince> {
-  const next = new Map<number, StateSince>();
-  let changed = rows.length !== previous.size;
-  for (const row of rows) {
-    const kept = previous.get(row.pid);
-    if (kept && kept.state === row.state) {
-      next.set(row.pid, kept);
-      continue;
-    }
-    changed = true;
-    next.set(row.pid, kept ? { state: row.state, sinceMs: readAtMs, sinceStart: false } : { state: row.state, sinceMs: startedAtMsOf(row.pid), sinceStart: true });
-  }
-  return changed ? next : previous;
-}

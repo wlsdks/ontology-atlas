@@ -47,7 +47,6 @@ interface TopologyIndexSlotProps {
     | "starterRecoveryActive"
     | "realmActive"
     | "realmLedgerModel"
-    | "indexMaxDomainDescendantCount"
     | "indexDomainCensus"
     | "topologyTotalNodes"
     | "topologyTotalRelations"
@@ -69,7 +68,7 @@ export function TopologyIndexSlot({
   const { selectedRelationActive } = topologyCanvasFocus;
   const { indexDemotedByNodeSheet } = topologyInspectorState;
   const {
-    indexTreeResult, starterRecoveryActive, realmActive, realmLedgerModel, indexMaxDomainDescendantCount, indexDomainCensus,
+    indexTreeResult, starterRecoveryActive, realmActive, realmLedgerModel, indexDomainCensus,
     topologyTotalNodes, topologyTotalRelations, indexDomainCount
   } = topologySceneControls;
   const { canvasSelectedSlug } = topologyGraphProjection;
@@ -137,7 +136,6 @@ export function TopologyIndexSlot({
                   onSelect={(id) => handleSelect(id)}
                   onExit={handleExitRealm}
                   onJumpRealm={handleEnterRealm}
-                  maxDomainDescendantCount={indexMaxDomainDescendantCount}
                   domainCensus={indexDomainCensus}
                   labels={{
                     label: t("realm.ledger.heading"),

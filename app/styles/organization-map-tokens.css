@@ -47,7 +47,7 @@
     --organization-map-node-radius: 14;
     --organization-map-node-step-ratio: 1.26;
     /* The least radius of a unit's hub: a top-level unit's, and a unit inside another's (the
-       layout's room, src-tauri/src/organization/map.rs, assumes both). */
+       layout's room, src-tauri/crates/organization-documents/src/organization_map.rs, assumes both). */
     --organization-map-hub-radius-top: 28;
     --organization-map-hub-radius-child: 22;
     /* When the least node's drawn radius falls below this, every node becomes a dot at once. */

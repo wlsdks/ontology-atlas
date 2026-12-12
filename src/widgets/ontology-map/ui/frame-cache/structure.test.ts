@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { domeFamily, indexedPulseEdges, rankedDiscChildren, rankedEgoNeighbors } from "./structure";
+import { domeFamily, rankedDiscChildren, rankedEgoNeighbors } from "./structure";
 import type { WorldEdge, WorldNode } from "../world/topology-world";
 
 function world(ids = ["element:a", "capability:b", "element:c"]) {
@@ -49,18 +49,6 @@ describe("map frame structure reuse", () => {
     expect(domeFamily(graph, "parent", true)).not.toBe(first);
   });
 
-  it("preserves directed duplicate-pair lookup and reads the live edge geometry", () => {
-    const graph = world();
-    const index = indexedPulseEdges(graph);
-    expect(index.get("element:a capability:b")).toBe(graph.edges[1]);
-    expect(index.get("capability:b element:a")).toBe(graph.edges[2]);
-    graph.edges[1].ax = 42;
-    expect(indexedPulseEdges(graph)).toBe(index);
-    expect(index.get("element:a capability:b")?.ax).toBe(42);
-    const replacement = world();
-    expect(indexedPulseEdges(replacement).get("element:a capability:b")).toBe(replacement.edges[1]);
-  });
-
   it("keeps kind and degree ranking while coordinates move", () => {
     const graph = world();
     const ranked = rankedDiscChildren(graph, "parent");
@@ -91,6 +79,5 @@ describe("map frame structure reuse", () => {
     const ranked = rankedDiscChildren(graph, "parent");
     expect(ranked).toEqual([...ids].reverse());
     expect(rankedDiscChildren(graph, "parent")).toBe(ranked);
-    expect(indexedPulseEdges({ ...graph, edges: [] }).size).toBe(0);
   });
 });

@@ -130,14 +130,28 @@ jobs:
           key: mcp-program-${{ runner.os }}-${{ runner.arch }}-lto-false-cgu-16-${{ hashFiles('src-tauri/crates/**', 'src-tauri/Cargo.toml', 'src-tauri/Cargo.lock', 'rust-toolchain.toml', 'scripts/mcp/server-build/**', 'scripts/packaging/build-mcp-binary.mjs', 'scripts/packaging/rust-mcp-program.mjs', 'scripts/packaging/replace-placed-program.mjs', 'scripts/lib/packaging/mcp-binary.mjs') }}
           lookup-only: ${{ env.USED != 'true' }}
 
+      # The program's key covers Cargo.lock, every manifest and the toolchain, but not this cache's
+      # whole key (an environment variable, a `.cargo/config.toml`) nor its eviction. So a push to main
+      # whose program is cached still asks whether main holds the Rust cache's exact key, and builds the
+      # program again to save it when it does not; `gates` and `mcp` restore the same `shared-key`.
+      - name: Look up the shared Rust cache on main
+        id: rust-cache-lookup
+        if: env.SAVE == 'true' && steps.mcp-program.outputs.cache-hit == 'true'
+        uses: Swatinem/rust-cache@c19371144df3bb44fab255c43d04cbc2ab54d1c4 # v2.9.1
+        with:
+          workspaces: src-tauri
+          shared-key: mcp-program-linux
+          lookup-only: true
+          save-if: false
+
       - name: Setup Node.js
-        if: (env.USED == 'true' || env.SAVE == 'true') && steps.mcp-program.outputs.cache-hit != 'true'
+        if: (env.USED == 'true' || env.SAVE == 'true') && (steps.mcp-program.outputs.cache-hit != 'true' || steps.rust-cache-lookup.outputs.cache-hit == 'false')
         uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: 24
 
       - name: Cache Rust build
-        if: (env.USED == 'true' || env.SAVE == 'true') && steps.mcp-program.outputs.cache-hit != 'true'
+        if: (env.USED == 'true' || env.SAVE == 'true') && (steps.mcp-program.outputs.cache-hit != 'true' || steps.rust-cache-lookup.outputs.cache-hit == 'false')
         uses: Swatinem/rust-cache@c19371144df3bb44fab255c43d04cbc2ab54d1c4 # v2.9.1
         with:
           workspaces: src-tauri
@@ -147,7 +161,7 @@ jobs:
       # Tests ask this program questions and none measures it: no LTO and sixteen codegen units. The
       # size check builds the true release profile itself.
       - name: Build the MCP program
-        if: (env.USED == 'true' || env.SAVE == 'true') && steps.mcp-program.outputs.cache-hit != 'true'
+        if: (env.USED == 'true' || env.SAVE == 'true') && (steps.mcp-program.outputs.cache-hit != 'true' || steps.rust-cache-lookup.outputs.cache-hit == 'false')
         run: node scripts/packaging/build-mcp-binary.mjs --skip-verify
         env:
           CARGO_PROFILE_RELEASE_LTO: "false"

@@ -1,10 +1,9 @@
 import { rankEgoNeighborsByDOI } from "../../model/visibility/focus-state";
 import { collectDomeAncestry, collectDomeSubtree } from "../../model/dome-view/dome-ancestry";
-import type { TopologyWorld, WorldEdge } from "../world/topology-world";
+import type { TopologyWorld } from "../world/topology-world";
 
 type WorldStructure = Pick<TopologyWorld, "edges" | "nodeById" | "neighborMap" | "childrenByParent">;
 interface StructureCache {
-  pulseEdges: ReadonlyMap<string, WorldEdge> | null;
   childRanks: Map<string, readonly string[]>;
   egoMembers: readonly string[];
   egoRanks: readonly string[];
@@ -48,18 +47,10 @@ export function domeFamily(world: WorldStructure, focusId: string, includeSubtre
 function cacheFor(world: WorldStructure): StructureCache {
   let cache = caches.get(world);
   if (!cache) {
-    cache = { pulseEdges: null, childRanks: new Map(), egoMembers: [], egoRanks: [], families: [] };
+    cache = { childRanks: new Map(), egoMembers: [], egoRanks: [], families: [] };
     caches.set(world, cache);
   }
   return cache;
-}
-
-/** O(edges) once per world; repeated pulse frames use O(1) pair lookup. */
-export function indexedPulseEdges(world: WorldStructure): ReadonlyMap<string, WorldEdge> {
-  const cache = cacheFor(world);
-  return cache.pulseEdges ??= new Map(world.edges.map((edge) =>
-    [`${edge.sourceId} ${edge.targetId}`, edge],
-  ));
 }
 
 function rankedMembers(world: WorldStructure, members: readonly string[], relationType?: string): readonly string[] {

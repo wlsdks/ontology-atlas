@@ -41,9 +41,8 @@ export interface CanvasActivityFlags {
 }
 
 /**
- * One predicate for all three branches, so ambient sleep reaches each: a node left selected
- * must still let the app sleep. The hover pulse stays outside the condition, since hover is
- * input and the app is already awake when it fires.
+ * One predicate for both branches, so ambient sleep reaches each: a node left selected
+ * must still let the app sleep.
  */
 export interface EgoTailActivityInput {
   reducedMotion: boolean;
@@ -52,11 +51,9 @@ export interface EgoTailActivityInput {
   edgePulseSpeed: number;
   focused: boolean;
   hasContainsEdges: boolean;
-  livePulseCount: number;
 }
 
 export function isEgoTailAnimating(input: EgoTailActivityInput): boolean {
-  if (input.livePulseCount > 0) return true;
   if (input.reducedMotion || input.ambientAsleep) return false;
   if (input.hasDependsEdges && input.edgePulseSpeed > 0) return true;
   return input.focused && input.hasContainsEdges;
@@ -86,8 +83,8 @@ export function extendsGrace(flags: CanvasActivityFlags): boolean {
   return isCanvasActive({ ...flags, lightActive: false });
 }
 
-export function isSceneActive(flags: CanvasActivityFlags, livePulseCount: number): boolean {
-  return isCanvasActive({ ...flags, egoTailAnimating: livePulseCount > 0 });
+export function isSceneActive(flags: CanvasActivityFlags): boolean {
+  return isCanvasActive({ ...flags, egoTailAnimating: false });
 }
 
 /** Protects the tail of a decaying ramp. */

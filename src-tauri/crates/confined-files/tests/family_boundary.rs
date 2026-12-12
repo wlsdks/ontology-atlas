@@ -231,6 +231,8 @@ const FAMILY: [(&str, &[&str]); 22] = [
             "confined-files",
             "icu_normalizer",
             "icu_properties",
+            "map-layout",
+            "name-match",
             "raw-source-text",
             "rayon",
             "saphyr",
@@ -849,7 +851,7 @@ const DOMAINS: [&str; 15] = [
 /// The only edges from a rule crate to another rule crate. The list only shrinks: a new edge needs
 /// a line here and its reason in the pull request, and a line whose edge is gone fails until it is
 /// removed.
-const RULE_EDGES: [(&str, &str); 12] = [
+const RULE_EDGES: [(&str, &str); 14] = [
     ("vault-validation", "build-depth"),
     ("vault-validation", "meaning-findings"),
     ("vault-validation", "source-scan"),
@@ -862,6 +864,10 @@ const RULE_EDGES: [(&str, &str); 12] = [
     ("source-reads", "source-scan"),
     ("repository-survey", "source-scan"),
     ("organization-documents", "raw-source-text"),
+    // The organization map is placed by the map's unit layout and its Find ranks titles by the
+    // app's name matcher; both are pure, so the map's rules test with the folder's on every OS.
+    ("organization-documents", "map-layout"),
+    ("organization-documents", "name-match"),
 ];
 
 /// A workspace crate's stated kind and domain.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { classifyRelationQuality, summarizeAgentReadiness } from "./relation-quality";
+import { classifyRelationQuality } from "./relation-quality";
 
 function edge(overrides: {
   type?: string;
@@ -51,36 +51,3 @@ describe("classifyRelationQuality", () => {
   });
 });
 
-describe("summarizeAgentReadiness", () => {
-  it("rolls strong+supported into ready, weak into preflight, review stays review", () => {
-    expect(
-      summarizeAgentReadiness({ strong: 10, supported: 5, weak: 3, review: 2 }),
-    ).toEqual({ ready: 15, preflight: 3, review: 2, blocked: 2, blockedDocuments: 0 });
-  });
-
-  it("handles an all-zero graph", () => {
-    expect(
-      summarizeAgentReadiness({ strong: 0, supported: 0, weak: 0, review: 0 }),
-    ).toEqual({ ready: 0, preflight: 0, review: 0, blocked: 0, blockedDocuments: 0 });
-  });
-
-  // Validation errors count toward blocked, the relation-only `review` count is unchanged, and zero
-  // errors means zero risk.
-  it("folds check errors into blocked without touching the relation-only review count", () => {
-    expect(
-      summarizeAgentReadiness({ strong: 6, supported: 0, weak: 0, review: 0 }, 5),
-    ).toEqual({ ready: 6, preflight: 0, review: 0, blocked: 5, blockedDocuments: 5 });
-  });
-
-  it("adds evidence-less relations and check errors into one blocked total", () => {
-    expect(
-      summarizeAgentReadiness({ strong: 1, supported: 0, weak: 0, review: 2 }, 3),
-    ).toEqual({ ready: 1, preflight: 0, review: 2, blocked: 5, blockedDocuments: 3 });
-  });
-
-  it("stays at zero blocked on a clean vault", () => {
-    expect(
-      summarizeAgentReadiness({ strong: 8, supported: 0, weak: 0, review: 0 }, 0).blocked,
-    ).toBe(0);
-  });
-});

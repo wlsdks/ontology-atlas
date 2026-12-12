@@ -1,7 +1,7 @@
 import { flattenTree, type OntologyTreeNode } from "@/entities/knowledge-graph";
 
 /**
- * Domain row subcounts and capacity meter, derived from the
+ * Domain row subcounts, derived from the
  * same `buildOntologyTree` result the row renders so the numbers cannot drift.
  */
 export interface DomainSubcounts {
@@ -19,15 +19,4 @@ export function computeDomainSubcounts(domain: OntologyTreeNode): DomainSubcount
     else if (entry.node.kind === "element") elementCount += 1;
   }
   return { descendantCount: descendants.length, capabilityCount, elementCount };
-}
-
-export function computeMaxDomainDescendantCount(
-  domains: readonly OntologyTreeNode[],
-): number {
-  let max = 0;
-  for (const domain of domains) {
-    const count = flattenTree(domain.children).length;
-    if (count > max) max = count;
-  }
-  return max;
 }
