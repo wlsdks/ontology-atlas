@@ -284,6 +284,12 @@ export function createGithub(slug, run = ghRun) {
         '--jq', '[.workflow_runs[] | {id, name, path, status, conclusion, url: .html_url}]']);
       return Array.isArray(runs.value) ? runs.value : null;
     },
+    /** The newest runs of the release workflow, newest first; `null` when unreadable. */
+    listReleaseRuns: () => {
+      const runs = read(['api', `repos/${slug}/actions/workflows/release-macos.yml/runs?per_page=10`,
+        '--jq', '[.workflow_runs[] | {id, title: .display_title, status, createdMs: (.created_at | fromdateiso8601 * 1000)}]']);
+      return Array.isArray(runs.value) ? runs.value : null;
+    },
     /** How many jobs a workflow run has; `null` when unreadable. */
     countRunJobs: (runId) => {
       const count = read(['api', `repos/${slug}/actions/runs/${runId}/jobs?per_page=1`, '--jq', '.total_count']);

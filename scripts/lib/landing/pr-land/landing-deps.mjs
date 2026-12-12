@@ -61,6 +61,11 @@ function createGit(cwd) {
       const result = git.try('show', `${ref}:${path}`);
       return result.status === 0 ? result.stdout : null;
     },
+    /** When `ref` was committed, or `null`. */
+    commitMs: (ref) => {
+      const result = git.try('log', '-1', '--format=%ct', ref);
+      return result.status === 0 && result.stdout ? Number(result.stdout) * 1000 : null;
+    },
     isContained: (base, sha) => isContained(git, base, sha),
     isAncestor: (ancestor, descendant) => git.try('merge-base', '--is-ancestor', ancestor, descendant).status === 0,
     coAuthorLog: (base, sha) => git.try('log', '--format=Co-authored-by: %an <%ae>%n%B', `${base}..${sha}`).stdout,
