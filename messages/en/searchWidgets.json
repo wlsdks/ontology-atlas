@@ -226,7 +226,7 @@
     "replayLabel": "Replay how it was built",
     "replayStopLabel": "Stop the replay",
     "replayHint": "Redraws concepts in the order they appeared",
-    "replayUnavailableHint": "Replay works on Flat and 3D only",
+    "replayUnavailableHint": "Replay works on the Flat map",
     "manageSetsLabel": "Manage concept sets…"
   },
   "gestureHint": {
