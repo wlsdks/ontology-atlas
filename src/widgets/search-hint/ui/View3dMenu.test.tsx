@@ -31,22 +31,27 @@ beforeEach(() => {
 
 describe("View3dMenu growth replay row", () => {
   // Replay redraws a concept's appear ramp, which only Flat and the 3D tree draw.
-  it("offers the replay on Flat and 3D, and on Hex and Neural is disabled and says where it works", () => {
+  // Each view opens from its stored choice, since Hex and the 3D tree are no longer offered.
+  it.each([
+    ["flat", {}, true],
+    ["neural", { view3d: "on", "map-arrangement": "coupling" }, false],
+    ["hex", { "hex-board": "on" }, false],
+    ["3d", { view3d: "on", "map-arrangement": "strata" }, true],
+  ] as const)("on %s, stored as %o, the replay row is enabled: %s", (view, stored, available) => {
+    for (const [key, value] of Object.entries(stored)) window.localStorage.setItem(`atlas.appearance.${key}`, value);
     render(
       <IntlProvider locale="ko" messages={ko}>
         <View3dMenu open onClose={() => {}} actions={{ onRelayout: () => {}, onReplayGrowth: () => {} }} />
       </IntlProvider>,
     );
-    const row = () => screen.getByTestId("topology-replay-growth");
-    for (const [view, available] of [["hex", false], ["neural", false], ["3d", true], ["flat", true]] as const) {
-      fireEvent.click(screen.getByTestId(`topology-view-3d-choice-${view}`));
-      if (available) {
-        expect(row(), view).toBeEnabled();
-        expect(row(), view).toHaveTextContent(ko.searchWidgets.hint.replayHint);
-      } else {
-        expect(row(), view).toBeDisabled();
-        expect(row(), view).toHaveTextContent(ko.searchWidgets.hint.replayUnavailableHint);
-      }
+    expect(screen.getByTestId(`topology-view-3d-choice-${view}`)).toHaveAttribute("aria-checked", "true");
+    const row = screen.getByTestId("topology-replay-growth");
+    if (available) {
+      expect(row).toBeEnabled();
+      expect(row).toHaveTextContent(ko.searchWidgets.hint.replayHint);
+    } else {
+      expect(row).toBeDisabled();
+      expect(row).toHaveTextContent(ko.searchWidgets.hint.replayUnavailableHint);
     }
   });
 });
