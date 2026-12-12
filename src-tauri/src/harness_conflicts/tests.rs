@@ -33,6 +33,8 @@ impl Fixture {
         for branch in ["a", "b"] {
             let path = fixture.folder.join(branch);
             let path = path.to_str().expect("path");
+            // Git for Windows makes no folder at a path spelled this way.
+            let path = path.strip_prefix(r"\\?\").unwrap_or(path);
             fixture.git("repo", &["worktree", "add", "-q", "-b", branch, path]);
             fixture.commit(branch, branch);
         }
@@ -115,6 +117,23 @@ fn a_read_names_the_secret_file_without_its_text_and_leaves_no_trial_folder() {
     assert!(is_empty(&fixture.app_folder().join("harness-conflicts")));
 }
 
+/// `folder` opened so that its time can be set, which Windows grants only when asked for.
+fn open_to_date(folder: &Path) -> std::io::Result<std::fs::File> {
+    let mut options = std::fs::OpenOptions::new();
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::OpenOptionsExt;
+        const FILE_WRITE_ATTRIBUTES: u32 = 0x100;
+        const FILE_FLAG_BACKUP_SEMANTICS: u32 = 0x0200_0000;
+        options
+            .access_mode(FILE_WRITE_ATTRIBUTES)
+            .custom_flags(FILE_FLAG_BACKUP_SEMANTICS);
+    }
+    #[cfg(not(windows))]
+    options.read(true);
+    options.open(folder)
+}
+
 #[test]
 fn a_trial_folder_goes_with_its_read_and_takes_an_old_one_along() {
     let folder = TestFolder::canonical("trial-folder");
@@ -124,7 +143,7 @@ fn a_trial_folder_goes_with_its_read_and_takes_an_old_one_along() {
         std::fs::create_dir_all(left.join("objects")).expect("folder");
     }
     let hour_ago = SystemTime::now() - Duration::from_secs(3600);
-    std::fs::File::open(&old)
+    open_to_date(&old)
         .and_then(|old| old.set_modified(hour_ago))
         .expect("an old folder");
 

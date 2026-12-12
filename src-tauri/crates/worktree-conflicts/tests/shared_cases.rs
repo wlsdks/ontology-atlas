@@ -12,7 +12,7 @@ mod support;
 
 use serde::Deserialize;
 use serde_json::{json, Value};
-use support::{git, plain, Repository, COMMITTED_S};
+use support::{as_git_prints, git, plain, Repository, COMMITTED_S};
 use worktree_conflicts::{Conflicts, UntriedReason};
 
 type Files = std::collections::BTreeMap<String, Option<String>>;
@@ -100,10 +100,10 @@ fn build(case: &Case) -> Repository {
 fn real_merge_stops(repository: &Repository, ours: &str, theirs: &str) -> bool {
     let clone = repository.beside("throwaway clone");
     let root = repository.root();
-    let (root, folder) = (root.to_str().expect("path"), clone.to_str().expect("path"));
+    let (root, folder) = (as_git_prints(&root), as_git_prints(&clone));
     git(
         &repository.root(),
-        &["clone", "-q", "--no-local", root, folder],
+        &["clone", "-q", "--no-local", &root, &folder],
     );
     for (name, value) in [
         ("user.name", "Fixture"),

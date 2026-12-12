@@ -12,7 +12,7 @@ mod support;
 use std::time::Duration;
 
 use serde_json::json;
-use support::{git, ids, numbered, plain, Repository, COMMITTED_S, DAY_MS};
+use support::{as_git_prints, git, ids, numbered, plain, Repository, COMMITTED_S, DAY_MS};
 use worktree_conflicts::{
     Agent, Base, ConflictFileKind, Conflicts, Limits, UntriedReason, LINES_PER_TEXT,
     PLACES_PER_FILE,
@@ -46,14 +46,14 @@ fn a_colliding_pair_is_the_payload_the_page_types() {
     rewrites(&repository, "feat/slots", 5);
     rewrites(&repository, "feat/overlap", 5);
     repository.agents = vec![Agent {
-        worktree: repository.at("feat/slots").display().to_string(),
+        worktree: repository.listed("feat/slots"),
         tool: "claudeCode".into(),
     }];
     let head = |branch: &str| git(&repository.at(branch), &["rev-parse", "--short", "HEAD"]);
     let (slots, overlap) = (head("feat/slots"), head("feat/overlap"));
     let side = |branch: &str, head: &str, agent: Option<&str>| {
         json!({
-            "branch": branch, "path": repository.at(branch), "head": head,
+            "branch": branch, "path": repository.listed(branch), "head": head,
             "committedAtMs": COMMITTED_S * 1000, "agent": agent,
             "inProgress": false, "uncommittedFiles": 0,
         })
@@ -384,7 +384,7 @@ fn live_pairs_come_first_by_files_then_by_newest_commit_and_quiet_ones_last() {
 
     // An agent at work, or a day less, and the branch is not quiet.
     repository.agents = vec![Agent {
-        worktree: repository.at("old").display().to_string(),
+        worktree: repository.listed("old"),
         tool: "codex".into(),
     }];
     assert!(repository.pairs().iter().all(|pair| pair.quiet.is_empty()));
@@ -841,7 +841,7 @@ fn a_missing_folder_an_unborn_branch_and_a_branch_without_commits_are_skipped() 
         rewrites(&repository, branch, 5);
     }
     repository.open("empty", "main");
-    let unborn = repository.at("unborn").display().to_string();
+    let unborn = repository.listed("unborn");
     git(
         &repository.root(),
         &["worktree", "add", "-q", "--orphan", "-b", "unborn", &unborn],
@@ -921,7 +921,7 @@ fn no_base_branch_is_not_a_failed_read_and_a_missing_git_is() {
 fn histories_with_no_commit_in_common_are_not_called_clean() {
     let mut repository = repository();
     rewrites(&repository, "a", 5);
-    let folder = repository.at("b").display().to_string();
+    let folder = repository.listed("b");
     git(
         &repository.root(),
         &["worktree", "add", "-q", "--orphan", "-b", "b", &folder],
@@ -964,10 +964,16 @@ fn objects_the_repository_borrows_from_another_are_found() {
     rewrites(&repository, "a", 5);
     rewrites(&repository, "b", 5);
     let objects = repository.root().join(".git/objects");
-    let lender = repository.beside("lender: objects");
+    // What separates two folders in the list Git is handed, and here belongs to one name.
+    let lender = if cfg!(windows) {
+        "lender; objects"
+    } else {
+        "lender: objects"
+    };
+    let lender = repository.beside(lender);
     std::fs::rename(&objects, &lender).expect("moved");
     std::fs::create_dir_all(objects.join("info")).expect("folder");
-    let names_lender = format!("{}\n", lender.display());
+    let names_lender = format!("{}\n", as_git_prints(&lender));
     std::fs::write(objects.join("info/alternates"), names_lender).expect("alternates");
     assert_eq!(ids(&repository.pairs()), ["a...b"]);
 }
@@ -1004,7 +1010,7 @@ fn a_path_that_is_no_text_is_listed_and_never_dropped() {
     let base = commit("base\n", "");
     git(&root, &["update-ref", "refs/heads/main", &base]);
     for branch in ["a", "b"] {
-        let folder = repository.at(branch).display().to_string();
+        let folder = repository.listed(branch);
         let head = commit(&format!("{branch}\n"), &base);
         let args = [
             "worktree",

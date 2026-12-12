@@ -30,6 +30,17 @@ pub fn environment() -> Vec<(OsString, OsString)> {
     environment
 }
 
+/// `path` as Git for Windows takes and prints one: no `\\?\` in front, and forward slashes.
+pub fn as_git_prints(path: &Path) -> String {
+    let text = path.to_str().expect("text path");
+    if cfg!(windows) {
+        let text = text.strip_prefix(r"\\?\").unwrap_or(text);
+        text.replace('\\', "/")
+    } else {
+        text.to_string()
+    }
+}
+
 /// The plain `git`, as the person or an agent runs it.
 pub fn plain(folder: &Path, at_s: i64, args: &[&str], stdin: &[u8]) -> Output {
     let mut child = Command::new("git")
@@ -85,6 +96,7 @@ impl Repository {
     pub fn new(files: &[(&str, &str)]) -> Self {
         let temporary = tempfile::tempdir().expect("temp folder");
         let folder = std::fs::canonicalize(temporary.path()).expect("real path");
+        let folder = PathBuf::from(as_git_prints(&folder));
         std::fs::create_dir(folder.join("repo")).expect("repo");
         let repository = Self {
             kept: Kept::default(),
@@ -129,13 +141,17 @@ impl Repository {
         }
     }
 
+    /// That folder as Git lists it.
+    pub fn listed(&self, branch: &str) -> String {
+        as_git_prints(&self.at(branch))
+    }
+
     /// A worktree on a new branch from `from`.
     pub fn open(&self, branch: &str, from: &str) {
-        let folder = self.at(branch);
-        let folder = folder.to_str().expect("text path");
+        let folder = self.listed(branch);
         git(
             &self.root(),
-            &["worktree", "add", "-q", "-b", branch, folder, from],
+            &["worktree", "add", "-q", "-b", branch, &folder, from],
         );
     }
 
