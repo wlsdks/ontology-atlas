@@ -325,7 +325,7 @@ export function SyncTrack({
             <OperationFact t={t} fact={held} />
           </div>
         ) : null}
-        <div className="ml-auto flex max-w-[60%] min-w-0 flex-col items-end gap-0.5 text-right">{results}</div>
+        <div className="ml-auto flex max-w-[60%] min-w-0 flex-col items-end gap-0.5 pb-1 text-right">{results}</div>
       </div>
     </section>
   );

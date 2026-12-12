@@ -171,8 +171,8 @@ export function SnapshotOutcome({
       title={text}
       data-testid={error ? "atlas-git-snapshot-error" : "atlas-git-snapshot-result"}
       className={cn(
-        "git-fade-in max-w-full min-w-0 truncate text-label leading-label focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[color:var(--color-indigo-focus-ring)]",
-        error ? "text-[color:var(--color-danger-text)]" : "text-[color:var(--color-text-tertiary)]",
+        "git-fade-in max-w-full min-w-0 text-label leading-label focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[color:var(--color-indigo-focus-ring)]",
+        error ? "wrap-anywhere text-pretty text-[color:var(--color-danger-text)]" : "truncate text-[color:var(--color-text-tertiary)]",
       )}
     >
       {text}
