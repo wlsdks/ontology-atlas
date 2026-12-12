@@ -14,7 +14,7 @@ import {
 } from '../landing-train.mjs';
 import { CONFLICT_INSTRUCTION, refuseLanding } from './landing-refusals.mjs';
 import { LEASE_MINUTES, LOCK_REF, lockTrains } from './landing-lock.mjs';
-import { closeMovedTrain, cutTrain, discardTrain, eject, firstMovedTrain, pollTrain, settleHead } from './train-steps.mjs';
+import { abandonTrain, closeMovedTrain, cutTrain, discardTrain, eject, firstMovedTrain, pollTrain, settleHead } from './train-steps.mjs';
 
 const POLL_SECONDS = 30;
 
@@ -100,6 +100,8 @@ function makeHolder({ deps, token }) {
     drop: (key) => {
       if (trains.delete(key)) holder.refresh();
     },
+    /** The trains the lock records now: every one this conductor cut and has not settled or closed. */
+    recorded: () => [...trains.values()],
     hold: (seconds) => {
       holder.refresh();
       deps.sleep(seconds);
@@ -247,6 +249,15 @@ export function conduct({ deps, args, requiredContexts, token, force = false, de
       }
     }
   } finally {
+    // Every return settles or closes its trains first, so one still recorded means an error ends
+    // this conductor. Close it before the lock, and the record of it, goes.
+    for (const train of holder.recorded()) {
+      try {
+        abandonTrain({ train, deps });
+      } catch {
+        // Best effort on the way out: the lock is released either way.
+      }
+    }
     holder.release();
   }
 }

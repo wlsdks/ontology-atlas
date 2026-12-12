@@ -11,7 +11,7 @@ import { component, fakeWorld, runConductor, called } from '../lib/landing/pr-la
 import { createGithub } from '../lib/landing/pr-land/github-cli.mjs';
 import { runSharedTests, sharedTestCommands, sharedTestPlan } from '../lib/landing/pr-land/shared-tests.mjs';
 import { runPrLand } from './pr-land.mjs';
-import { EJECTED_MARKER, LANDED_MARKER, RED_CLOSE_PREFIX } from '../lib/landing/landing-train.mjs';
+import { EJECTED_MARKER, LANDED_MARKER, QUEUE_LABEL, RED_CLOSE_PREFIX } from '../lib/landing/landing-train.mjs';
 
 describe('the conductor runs trains', () => {
   for (const mode of ['train', 'fast']) {
@@ -378,6 +378,31 @@ describe('a speculative second train', () => {
     assert.deepEqual(runConductor(world).landed, [1, 2, 4]);
     assert.equal(titles(world)[2], 'chore(merge): #3 #4');
     assert.match(called(world, 'openPr')[2][1].body, /onto train #2002/, 'the second half was cut on the first half');
+  });
+
+  it('closes the train still in flight before an error releases the lock', () => {
+    // A lands; reading B then throws, as `gh pr view` does once the conductor's working
+    // directory is removed. The released lock no longer records B, so only this conductor can close it.
+    const running = REQUIRED_CONTEXTS.map((name) => ({ name, status: 'IN_PROGRESS', conclusion: '', startedAt: '2026-09-26T10:01:00Z' }));
+    const world = fakeWorld({ prs: prs(), queued: [1, 2, 3, 4], ci: (numbers) => (numbers.includes(3) ? running : green()) });
+    const readPr = world.deps.gh.readPr;
+    world.deps.gh.readPr = (number) => {
+      if (number === 2002 && world.pulls.get(2001).state === 'MERGED') {
+        throw new Error('gh pr view 2002 failed: failed to run git: fatal: Unable to read current working directory: No such file or directory');
+      }
+      return readPr(number);
+    };
+
+    assert.throws(() => runConductor(world, { batch: 2 }), /Unable to read current working directory/);
+
+    assert.equal(world.pulls.get(2001).state, 'MERGED');
+    assert.equal(world.pulls.get(2002).state, 'CLOSED', 'the speculative train is not left open');
+    const bBranch = called(world, 'createBranch')[1][1];
+    assert.ok(called(world, 'deleteBranch').some(([, branch]) => branch === bBranch), 'its branch is deleted');
+    const released = index(world, 'releaseLock', ([, ref]) => ref === LOCK_REF);
+    assert.ok(index(world, 'closePr', ([, n]) => n === 2002) < released, 'closed before the lock is released');
+    assert.equal(world.locks.has(LOCK_REF), false, 'the lock is released all the same');
+    for (const n of [3, 4]) assert.deepEqual(world.pulls.get(n).labels.map((l) => l.name), [QUEUE_LABEL], `#${n} stays queued`);
   });
 
   it('keeps one train in flight with --no-speculate', () => {
