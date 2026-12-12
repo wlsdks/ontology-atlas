@@ -1,11 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
-  countRecentEntries,
   parseAgentActivityLog,
   toSlugTarget,
 } from "./agent-activity-log";
-
-const NOW = Date.parse("2026-08-01T12:00:00.000Z");
 
 describe("parseAgentActivityLog", () => {
   it("restores only v1 audit facts, skipping broken lines and other versions", () => {
@@ -38,14 +35,6 @@ describe("parseAgentActivityLog", () => {
 });
 
 describe("activity log facts", () => {
-  it("counts only valid timestamps within 24 hours", () => {
-    const entries = parseAgentActivityLog([
-      `{"v":1,"at":"${new Date(NOW - 1_000).toISOString()}","summary":"recent"}`,
-      `{"v":1,"at":"${new Date(NOW - 25 * 60 * 60 * 1000).toISOString()}","summary":"old"}`,
-    ].join("\n"));
-    expect(countRecentEntries(entries, NOW)).toBe(1);
-  });
-
   it("passes only real node candidate shapes through as slugs", () => {
     expect(toSlugTarget("capabilities/checkout")).toBe("capabilities/checkout");
     expect(toSlugTarget("수납-정책")).toBe("수납-정책");

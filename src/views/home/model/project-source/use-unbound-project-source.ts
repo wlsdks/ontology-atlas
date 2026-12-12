@@ -124,12 +124,3 @@ export function useProjectSourceReadiness(input: {
     ? read.value
     : { state: "loading", unbound: null };
 }
-
-export function useUnboundProjectSource(input: {
-  vaultHandle: FileSystemDirectoryHandle | null;
-  nodes: readonly KnowledgeGraphNode[];
-  createStore?: (handle: FileSystemDirectoryHandle) => ProjectSourceStore;
-  refreshToken?: string | number | null;
-}): UnboundProjectSource | null {
-  return useProjectSourceReadiness(input).unbound;
-}

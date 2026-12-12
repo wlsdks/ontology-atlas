@@ -1,7 +1,6 @@
 import {
   isNotFoundError,
   openVaultSidecar,
-  VAULT_SIDECAR_DIR,
 } from "../vault-folder/vault-sidecar";
 import {
   deserializeProjectSourceState,
@@ -157,10 +156,7 @@ export function createMemoryProjectSourceStore(seed: string | null = null): Proj
   });
 }
 
-export const PROJECT_SOURCES_VAULT_DIR = VAULT_SIDECAR_DIR;
 export const PROJECT_SOURCES_VAULT_FILE = "project-sources.json";
-export const PROJECT_SOURCES_RELATIVE_PATH =
-  `${PROJECT_SOURCES_VAULT_DIR}/${PROJECT_SOURCES_VAULT_FILE}`;
 
 /**
  * Private project roots live in the vault sidecar, never in graph markdown.

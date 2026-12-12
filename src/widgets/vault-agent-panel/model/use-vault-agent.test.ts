@@ -67,7 +67,7 @@ vi.mock('@/shared/lib/llm-connection/tauri-llm', () => ({
 import { useVaultAgent, type UseVaultAgentArgs } from './use-vault-agent';
 import type { AgentTurn } from '@/features/vault-agent';
 import { llmChat } from '@/shared/lib/llm-connection/tauri-llm';
-import { EMPTY_SCREEN_CONTEXT } from '@/features/vault-agent/model/screen-context';
+import { EMPTY_SCREEN_CONTEXT } from '@/features/vault-agent/model/screen-context.fixture';
 import { writeAskBeforeEveryWrite } from '@/shared/lib/preferences/agent-write-preferences';
 
 type TurnResult = Awaited<ReturnType<typeof import('@/features/vault-agent').runTurn>>;

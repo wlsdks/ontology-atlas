@@ -3,11 +3,9 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   type RoundCadence,
   type RoundRecord,
-  cadenceFromKey,
   cadenceFromMinutes,
   cadenceKey,
   cadenceMinutes,
-  deriveRoundKind,
   roundFingerprint,
   roundPlaceLabels,
   roundPlaces,
@@ -16,7 +14,6 @@ import {
   isValidClockTime,
   nextDueAt,
   parseRoundState,
-  roundProblems,
   roundWidens,
   serializeRoundState,
 } from './round-record';
@@ -235,14 +232,13 @@ describe('cadence', () => {
     expect(turnsPerDay({ daily: '09:00', weekdaysOnly: true })).toBe(1);
   });
 
-  it('maps a cadence to its key and back', () => {
+  it('maps a cadence to its key', () => {
     expect(cadenceKey({ every: 'hour' })).toBe('hour');
     expect(cadenceKey({ every: '6h' })).toBe('6h');
     expect(cadenceKey({ daily: '09:00', weekdaysOnly: false })).toBe('daily');
     expect(cadenceKey({ daily: '09:00', weekdaysOnly: true })).toBe('weekdays');
     expect(cadenceKey({ everyMinutes: 10 })).toBe('minutes');
     expect(cadenceKey({ everyMinutes: 120 })).toBe('hours');
-    expect(cadenceFromKey('weekdays', '07:30')).toEqual({ daily: '07:30', weekdaysOnly: true });
   });
 
   it('accepts only two-digit 24-hour clock times', () => {
@@ -259,18 +255,6 @@ describe('due', () => {
     expect(isRoundDue(r, new Date('2026-09-17T08:59:59.000Z'))).toBe(false);
     expect(isRoundDue(r, new Date('2026-09-17T09:00:00.000Z'))).toBe(true);
     expect(isRoundDue({ ...r, enabled: false }, new Date('2026-09-17T10:00:00.000Z'))).toBe(false);
-  });
-});
-
-describe('problems', () => {
-  it('a service round needs a connector; a limit is a small positive integer', () => {
-    expect(roundProblems(round())).toEqual([]);
-    expect(roundProblems(round({ kind: 'service' }))).toEqual(['service-without-connector']);
-    expect(roundProblems(round({ name: '  ' }))).toEqual(['name-empty']);
-    expect(roundProblems(round({ limit: 0 }))).toEqual(['limit-invalid']);
-    expect(roundProblems(round({ limit: 500 }))).toEqual(['limit-invalid']);
-    expect(roundProblems(round({ kind: 'recheck', limit: 25 }))).toEqual([]);
-    expect(roundProblems(round({ kind: 'recheck', limit: 26 }))).toEqual(['limit-invalid']);
   });
 });
 
@@ -312,16 +296,6 @@ describe('state file', () => {
 });
 
 describe('places', () => {
-  it('derives the kind: any service place makes it a service round', () => {
-    expect(deriveRoundKind([{ kind: 'vault', paths: [] }])).toBe('consistency');
-    expect(
-      deriveRoundKind([
-        { kind: 'vault', paths: ['sources/planning'] },
-        { kind: 'service', connectorId: 'c1', connectorName: 'slack' },
-      ]),
-    ).toBe('service');
-  });
-
   it('a record written before places still describes its places', () => {
     const legacy = round({ kind: 'service', connectorId: 'c1', connectorName: 'confluence', query: 'ENG' });
     expect(roundPlaces(legacy)).toEqual([

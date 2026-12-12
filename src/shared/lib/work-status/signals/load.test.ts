@@ -6,7 +6,6 @@ import {
   LOAD_FACT_MEMORY_BYTES,
   LOAD_GROUPS_SHOWN,
   NO_PRESSURE,
-  heaviestRooms,
   loadSessionPids,
   nextPressure,
   outsideGroupsOf,
@@ -82,16 +81,7 @@ describe('showsLoadFact', () => {
   });
 });
 
-describe('heaviestRooms and outside groups', () => {
-  it('points to the three rooms using the most memory, or the most CPU', () => {
-    const read = sample({}, {
-      a: worktree([group('node', 100, 3)]), b: worktree([group('node', 400, 0.2)]), c: worktree([group('node', 300, 1)]),
-      d: worktree([group('node', 200, 2)]), idle: worktree([group('git', 0, 0)]),
-    });
-    expect(heaviestRooms(read, 'memory')).toEqual(['b', 'c', 'd']);
-    expect(heaviestRooms(read, 'cpu')).toEqual(['a', 'd', 'c']);
-  });
-
+describe('outside groups', () => {
   it('lists work outside every room heaviest first', () => {
     const read: LoadRead = { ...sample(), outside: [group('java', 100), group('gradleDaemon', 900)] };
     expect(outsideGroupsOf(read).map(each => each.tool)).toEqual(['gradleDaemon', 'java']);

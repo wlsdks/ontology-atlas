@@ -74,12 +74,6 @@ export const SCOPE_FILES: readonly ScopeFileEntry[] = Object.freeze([
   { id: 'codex-user-config', tool: 'codex', scope: 'user', patterns: homeFile('.codex', 'config.toml') },
 ]);
 
-/** Each tool's scopes from the widest reach to the narrowest. The order is not a priority. */
-export const SCOPES_BY_REACH: Readonly<Record<ScopeTool, readonly ScopeName[]>> = Object.freeze({
-  'claude-code': ['managed', 'user', 'project', 'local'],
-  codex: ['system', 'user', 'project'],
-});
-
 /** The hook file of one tool's scope as the popup names it, or `null` when the tool has no such scope. */
 export function hookFilePattern(tool: ScopeTool, scope: ScopeName, platform: ScopePlatform): string | null {
   const entry = SCOPE_FILES.find(

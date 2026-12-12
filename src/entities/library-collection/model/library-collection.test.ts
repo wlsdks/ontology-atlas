@@ -1,11 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { addLibraryCollectionItem, emptyLibraryCollections, moveLibraryCollectionFolder, moveLibraryCollectionItem, parseLibraryCollections, removeLibraryCollectionFolder, serializeLibraryCollections, type LibraryCollections } from './library-collection';
+import { emptyLibraryCollections, parseLibraryCollections, removeLibraryCollectionFolder, serializeLibraryCollections, type LibraryCollectionItem, type LibraryCollections } from './library-collection';
 
 const ids = ['11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222222', '33333333-3333-4333-8333-333333333333'];
 const base = (): LibraryCollections => ({ ...emptyLibraryCollections(), folders: [
   { id: ids[0], name: 'Work', parentId: null, order: 0 },
   { id: ids[1], name: 'Evidence', parentId: ids[0], order: 0 },
 ], items: [] });
+/** Adds an item the way a save does: the write validates the whole file, so a bad item throws. */
+const addLibraryCollectionItem = (value: LibraryCollections, item: LibraryCollectionItem): LibraryCollections => {
+  const next = { ...value, items: [...value.items, item] };
+  serializeLibraryCollections(next);
+  return next;
+};
 
 describe('library collection model', () => {
   it('round trips typed exact targets and permits one target in different folders', () => {
@@ -18,14 +24,14 @@ describe('library collection model', () => {
     const item = { id: ids[2], folderId: ids[0], order: 0, label: 'Capability', target: { kind: 'ontology' as const, uid: '55555555-5555-4555-8555-555555555555', lastKnownPath: 'capabilities/search.md' } };
     const value = addLibraryCollectionItem(base(), item);
     expect(() => addLibraryCollectionItem(value, { ...item, id: '66666666-6666-4666-8666-666666666666' })).toThrow(/already saved/);
-    expect(() => moveLibraryCollectionFolder(value, ids[0], ids[1], 0)).toThrow(/descendant/);
+    const cycle = { ...value, folders: value.folders.map((folder) => folder.id === ids[0] ? { ...folder, parentId: ids[1] } : folder) };
+    expect(() => serializeLibraryCollections(cycle)).toThrow(/descendant/);
   });
 
-  it('supports unfiled bookmarks and moving them into a folder', () => {
+  it('supports unfiled bookmarks', () => {
     const item = { id: ids[2], folderId: null, order: 0, label: 'Wiki', target: { kind: 'wiki' as const, path: 'notes/review.md' } };
     const value = addLibraryCollectionItem(base(), item);
     expect(() => addLibraryCollectionItem(value, { ...item, id: '77777777-7777-4777-8777-777777777777' })).toThrow(/already saved/);
-    expect(moveLibraryCollectionItem(value, ids[2], ids[1], 2).items[0]).toMatchObject({ folderId: ids[1], order: 2 });
   });
 
   it('rejects a non-v4 ontology identity even when it is otherwise UUID-shaped', () => {
