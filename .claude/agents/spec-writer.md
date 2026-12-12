@@ -32,6 +32,9 @@ each. Apply them while ranking (step 3) and challenging the request (step 5).
 - The competitor is the easy thing the person does instead today, not another
   tool. Atlas's substitutes are handing whole files to an AI, reading only the
   README, or just getting by; Atlas wins only by being easier than they are.
+- Change the question before speeding up the answer: ask "why does this feel
+  slow or tedious?" before "how do we make it faster?" (a mirror by the
+  elevator ended the complaints a faster elevator would have cost).
 
 ## Judge before you write
 
