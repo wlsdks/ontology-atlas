@@ -125,6 +125,23 @@ fn a_rerun_with_no_edit_between_counts_and_one_after_an_edit_does_not() {
 }
 
 #[test]
+fn a_rerun_after_a_subagent_does_not_count() {
+    for agent in ["Agent", "Task"] {
+        let mut session = Session::default();
+        session
+            .typed(0)
+            .turn(1, &[bash("pnpm test")], 2)
+            .turn(10, &[Call(agent, None, false)], 60)
+            .turn(80, &[bash("pnpm test")], 2);
+        assert_eq!(
+            waiting(&session),
+            Some(0.0),
+            "{agent} may have changed files"
+        );
+    }
+}
+
+#[test]
 fn a_status_call_counts_and_a_turn_with_any_other_tool_does_not() {
     let mut status = Session::default();
     status

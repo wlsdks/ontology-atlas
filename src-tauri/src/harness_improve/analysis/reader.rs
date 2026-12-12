@@ -26,8 +26,16 @@ const LARGEST: usize = 5;
 const SESSION: &str = "session";
 /// Calls that only ask whether a background command has finished.
 const CHECK_TOOLS: [&str; 2] = ["TaskOutput", "BashOutput"];
-/// Calls that change files, after which running a command again can see something new.
-const EDIT_TOOLS: [&str; 4] = ["Edit", "Write", "MultiEdit", "NotebookEdit"];
+/// Calls that can change files, after which running a command again can see something new: the
+/// edit tools, and a subagent, which may edit without this file recording it.
+const CHANGE_TOOLS: [&str; 6] = [
+    "Edit",
+    "Write",
+    "MultiEdit",
+    "NotebookEdit",
+    "Agent",
+    "Task",
+];
 
 /// Reads `reader` to its end into numbers. `agent` is a subagent run's type, already reduced to a
 /// plain name. `gate` is asked between lines every few MiB; `false` stops with `Stop::Paused`.
@@ -300,7 +308,7 @@ impl<'k> Tally<'k> {
         let input = block.input.unwrap_or_default();
         let mut repeat = false;
         let mut check = CHECK_TOOLS.contains(&name.as_str());
-        if EDIT_TOOLS.contains(&name.as_str()) {
+        if CHANGE_TOOLS.contains(&name.as_str()) {
             self.last_edit = Some(number);
         }
         if name == "Bash" {
