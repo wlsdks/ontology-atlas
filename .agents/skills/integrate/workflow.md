@@ -17,7 +17,7 @@ once. A single task does not use this; it is one branch, one draft and one
 - **Slices check only themselves.** A slice runs
   `pnpm checks:changed -- --run --slice`: every check its files select except
   the costly repo-wide lanes (`pnpm test:contracts`, `pnpm knip`,
-  `pnpm typecheck`, `pnpm build` and the `test:mcp` suites), which run once, on
+  `pnpm build` and the `test:mcp` suites), which run once, on
   the integration tree, in step 3. The Rust lane runs only when `src-tauri/**`
   changed.
 - **Merge as each returns.** Do not hold slices for the end; a conflict is

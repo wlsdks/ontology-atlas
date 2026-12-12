@@ -19,14 +19,14 @@ pnpm conflicts:scan
 pnpm brief:new -- --slug=<branch> --owns=<path,...> [--read=<path,...>] [--port] [--budget=<text>]
 ```
 
-`brief:new` fills the eight mandatory lines: the free port and its Playwright
-environment (or no server), owned and read-only files, no stash, no
+`brief:new` fills the eight mandatory lines: whether servers may run (Playwright
+picks its own free port pair), owned and read-only files, no stash, no
 `git add -A` and no worktree deletion, scratch in the session scratchpad, the
 focused checks for the owned paths, primary sources, the merge rule, and the
 budget. The merge rule: commit on the slice branch, do not push, open no pull
 request. The check rule: `pnpm checks:changed -- --run --slice`, which runs
 every check the owned files select except `pnpm test:contracts`, `pnpm knip`,
-`pnpm typecheck`, `pnpm build` and the `test:mcp` suites; those run once, from
+`pnpm build` and the `test:mcp` suites; those run once, from
 the lead, on the integration tree: ten agents each running every lane held a 12-core machine at
 load 104 and timed out the app build's MCP probe twice.
 
@@ -52,6 +52,9 @@ scratchpad brief and give each agent that file plus its slice id:
 
 - a manifest built by a script from `git ls-files` maps every path to exactly
   one slice;
+- slices are sized by the work in them (files, cases, seconds), not by
+  folder: one agent must read every owned item in one context, or it returns
+  having judged the rest by name (a 130-spec slice came back so twice);
 - one pilot slice runs first; its review becomes amendments at the top of the
   brief before the fan-out;
 - every slice reports each owned path's outcome (changed, nothing to do, or

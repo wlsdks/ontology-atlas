@@ -49,3 +49,31 @@ export function foreignServer(host, port, checkout, exec = run) {
   return `${host}:${port} is served from ${owner}, not this checkout (${checkout}); Playwright would test that server. `
     + `Stop it or run with PLAYWRIGHT_BASE_URL=http://127.0.0.1:<free port>.`;
 }
+
+/** Whether `host:port` is free or served from this checkout, so Playwright may serve or reuse it there. */
+function usable(host, port, checkout, exec) {
+  return listenerDirectory(host, port, exec) === null || foreignServer(host, port, checkout, exec) === null;
+}
+
+/** A start inside 3400-3998 that differs between checkouts, so two of them rarely probe the same pair first. */
+function checkoutOffset(checkout) {
+  let hash = 0;
+  for (const char of real(checkout)) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
+  return 3400 + (hash % 300) * 2;
+}
+
+/**
+ * The port for the app server (and the site server one above it when `pair`): the default when it is
+ * free or this checkout's, else the first usable one from a start this checkout derives, so a run never
+ * fails or measures another session's server because that session took the default.
+ */
+export function pickPort({ host, preferred, pair, checkout, exec = run }) {
+  const fits = (port) => usable(host, port, checkout, exec) && (!pair || usable(host, port + 1, checkout, exec));
+  if (fits(preferred)) return preferred;
+  const start = checkoutOffset(checkout);
+  for (let step = 0; step < 300; step += 1) {
+    const port = 3400 + ((start - 3400 + step * 2) % 600);
+    if (fits(port)) return port;
+  }
+  return null;
+}

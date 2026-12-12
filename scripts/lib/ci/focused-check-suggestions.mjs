@@ -429,7 +429,7 @@ function rulesToSuggestions(rules, paths, commentOnly = new Set()) {
  * the full contract sweep, knip, typecheck, a production build and the MCP suites each take tens of
  * seconds to minutes over the whole tree. Per-file gates stay with the slice.
  */
-const REPO_WIDE_COMMAND = /^pnpm (?:test:contracts|knip|typecheck|build|test:mcp:[\w:-]+)(?:\s|$)/;
+const REPO_WIDE_COMMAND = /^pnpm (?:test:contracts|knip|build|test:mcp:[\w:-]+)(?:\s|$)/;
 
 function isSliceCommand(command) {
   return !REPO_WIDE_COMMAND.test(command);

@@ -510,9 +510,10 @@ describe('focused checks --slice', () => {
       assert.ok(ran.some((c) => c.startsWith(cheap)), `${cheap} is a per-file gate and stays with the slice`);
     }
     assert.ok(ran.some((c) => c.includes('tests/contract/security/security-surfaces.contract.test.ts')), 'the security-surfaces contract stays for src-tauri');
-    for (const repoWide of [/^pnpm typecheck\b/, /^pnpm knip\b/, /^pnpm test:contracts\b/, /^pnpm build\b/, /^pnpm test:mcp:/]) {
+    for (const repoWide of [/^pnpm knip\b/, /^pnpm test:contracts\b/, /^pnpm build\b/, /^pnpm test:mcp:/]) {
       assert.ok(!ran.some((c) => repoWide.test(c)), `${repoWide} runs once on the integration tree, not per slice`);
     }
+    assert.ok(ran.some((c) => /^pnpm typecheck\b/.test(c)), 'the incremental type check (6 s cold) stays with the slice, so a type error never waits for the integration tree');
     assert.match(output.join(''), /--slice: \d+ repo-wide check\(s\) left for the lead's run on the integration tree/);
     assert.ok(!ran.some((c) => c.includes('web-surface-smoke')), 'the spec that reads the built site waits for the integration tree');
     assert.match(output.join(''), /--slice: tests\/e2e\/web-surface-smoke\.spec\.ts reads the built site; left for the integration tree's run\./);
