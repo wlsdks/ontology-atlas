@@ -7,6 +7,7 @@ import {
   serializeApprovals,
   type ApprovalEntry,
 } from "../../src/shared/lib/connectors/machine-approvals-format";
+import { navigateInApp } from "./navigate-in-app";
 
 /**
  * **The Rounds tab's desktop bridge, stubbed** — shared by every Rounds spec.
@@ -271,7 +272,8 @@ export async function openDocumentAutomations(page: Page) {
   await door.first().waitFor({ timeout: 25_000 });
   await door.first().click();
   await page.getByRole("heading", { name: "Map", level: 1 }).waitFor({ timeout: 30_000 });
-  await page.getByTestId("app-nav-rail-item-automations").click();
+  // A codebase folder's rail has no Automations tile; the folder stays open across the address.
+  await navigateInApp(page, "/en/automations/");
   await page.getByTestId("automations-tab-documents").click();
   await page.locator('[data-automations-lane="documents"][data-automations-state="ready"]').waitFor({ timeout: 30_000 });
 }
@@ -282,6 +284,7 @@ export async function openOntologyAutomations(page: Page) {
   await door.first().waitFor({ timeout: 25_000 });
   await door.first().click();
   await page.getByRole("heading", { name: "Map", level: 1 }).waitFor({ timeout: 30_000 });
-  await page.getByTestId("app-nav-rail-item-automations").click();
+  // A codebase folder's rail has no Automations tile; the folder stays open across the address.
+  await navigateInApp(page, "/en/automations/");
   await page.locator('[data-automations-lane="ontology"][data-automations-state="ready"]').waitFor({ timeout: 30_000 });
 }

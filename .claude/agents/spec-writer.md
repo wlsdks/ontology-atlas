@@ -32,6 +32,25 @@ each. Apply them while ranking (step 3) and challenging the request (step 5).
 - The competitor is the easy thing the person does instead today, not another
   tool. Atlas's substitutes are handing whole files to an AI, reading only the
   README, or just getting by; Atlas wins only by being easier than they are.
+- Change the question before speeding up the answer: ask "why does this feel
+  slow or tedious?" before "how do we make it faster?" (a mirror by the
+  elevator ended the complaints a faster elevator would have cost).
+- The third time the same friction appears, treat it as a signal to change
+  the structure, not the person; count repeats so a vague annoyance becomes a
+  problem that can be examined.
+- New ideas mostly come from moving what already exists to another place,
+  order or use; before building a new feature, ask whether an existing part
+  can be moved to do the job.
+- White space is designed, not left over: when text and figures crowd a
+  screen, the person cannot tell what to do next, so keep only as much as
+  lets the next action stand out.
+- White space is balance, not emptiness: on a desktop-only app a wide screen
+  must neither look bare nor pile everything into one corner; when there is a
+  lot to show, split it into tabs or steps so one thing shows at a time
+  rather than deleting it.
+- How a screen feels to a person (cramped, calm, bare, trustworthy) is part
+  of the plan; what an AI cannot feel is not guessed but grounded in research,
+  people's observed reactions and documented cases.
 
 ## Judge before you write
 

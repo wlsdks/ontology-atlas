@@ -30,17 +30,19 @@ async function waitForNoFrames(page: Page): Promise<void> {
 test("a layout morph stops its own frames once the new view has landed", async ({ page }) => {
     test.setTimeout(120000);
     await countFrames(page);
+    // The View menu no longer offers Hex, so the glide runs out of a stored Hex board to Flat.
     await page.addInitScript(() => {
-        window.localStorage.setItem("atlas.appearance.hex-board", "off");
+        window.localStorage.setItem("atlas.appearance.hex-board", "on");
         window.localStorage.setItem("atlas.appearance.view3d", "off");
     });
     await openMapOnApp(page, "/ko/topology?synth=300&guides=off&e2e=1");
-    await waitForMapSettled(page);
+    await expect(page.getByTestId("hex-board-map")).toHaveAttribute("data-hex-ready", "true");
     await page.getByTestId("topology-view-3d").click();
     await waitForAnimationsDone(page.getByTestId("topology-view-3d-menu"));
-    await page.getByTestId("topology-view-3d-choice-hex").click();
-    await expect(page.getByTestId("hex-board-map")).toHaveAttribute("data-hex-ready", "true");
+    await page.getByTestId("topology-view-3d-choice-flat").click();
+    await expect(page.getByTestId("hex-board-map")).toHaveCount(0);
     await expect(page.getByTestId("map-layout-morph")).toHaveCount(0);
+    await waitForMapSettled(page);
     await waitForNoFrames(page);
 });
 test("a resting map schedules no animation frame until input wakes it", async ({ page }) => {

@@ -13,7 +13,8 @@
   "plainModeHint": "想要更易懂的视图？在左下角齿轮里打开“通用”",
   "errorFallback": "无法打开文件夹，请重试。",
   "readout": {
-    "scopeFull": "完整地图 · {count, number} 个概念",
+    "scopeDependencies": "完整地图 · {dependencies, number} 个依赖，其中领域之间 {between, number} 个",
+    "scopeNoDependencies": "完整地图 · 尚未记录依赖",
     "scopePartial": "当前范围 · {shown, number} / 共 {total, number} 个概念",
     "synthetic": "性能测试用合成数据 · {count, number} 个概念"
   },

@@ -107,7 +107,7 @@ export function AuditSection({
           </ol>
         ) : null}
         {vaultRootPath ? (
-          <p className="text-body leading-body text-[color:var(--color-text-tertiary)]">
+          <p className="max-w-[var(--measure-prose)] text-body leading-body text-[color:var(--color-text-tertiary)]">
             <span className="font-mono">{LLM_AUDIT_LOG_RELATIVE_PATH}</span>
             {' · '}
             {t('auditPathNote')}

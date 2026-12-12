@@ -5,6 +5,7 @@ import { MACHINE_APPROVALS_STORAGE_KEY, serializeApprovals } from "../../../src/
 import { seedFirstRunSeen } from "../first-run-seed";
 import { CHECK_FILES } from "../library/library-check-run-fixture";
 import { installLibraryWorkHarness, type LibraryWorkHarness } from "../library-work-harness";
+import { navigateInApp } from "../navigate-in-app";
 import { openFolderFromFirstRun } from "../open-folder";
 import { openWikiPlace } from "../library/wiki-place";
 
@@ -164,9 +165,19 @@ export async function openFolderWithReview(page: Page, options: { locale?: strin
   return harness;
 }
 
+/**
+ * Opens Automations in the open folder's locale. A codebase folder's rail has no Automations tile,
+ * so it goes by address, without a reload, as `g u` and the run doors do.
+ */
+export async function openAutomations(page: Page) {
+  const locale = new URL(page.url()).pathname.split("/")[1];
+  await navigateInApp(page, `/${locale}/automations/`);
+  await expect(page).toHaveURL(/\/automations\//);
+}
+
 /** Presses Run now on the review in Automations and waits for its brief to reach the agent. */
 export async function runReviewNow(page: Page) {
-  await rail(page).getByTestId("app-nav-rail-item-automations").click();
+  await openAutomations(page);
   await page.getByTestId("automations-tab-ontology").click();
   const row = page.getByTestId(`automation-${REVIEW.id}`);
   await row.getByTestId("automations-run-now").click();

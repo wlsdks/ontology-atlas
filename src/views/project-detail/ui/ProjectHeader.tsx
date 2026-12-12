@@ -43,7 +43,7 @@ export function ProjectHeader({
           />
         </div>
         <div className="mt-1.5 flex min-w-0 items-baseline gap-3">
-          <span title={tagline || undefined} className="min-w-0 max-w-[720px]">
+          <span title={tagline || undefined} className="min-w-0 max-w-[var(--measure-prose)]">
             <InlineEditable
               as="p"
               value={tagline}

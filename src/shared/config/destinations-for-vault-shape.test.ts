@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
-import { DESTINATION_IDS, destinationsForVaultShape, landingForVaultShape } from './destinations';
+import {
+  DESTINATION_IDS,
+  destinationsForVaultShape,
+  FOLDER_OPTIONAL_DESTINATIONS,
+  FOLDER_OPTIONAL_RAIL_DESTINATIONS,
+  landingForVaultShape,
+  railDestinationsForVaultShape,
+} from './destinations';
 
 const shape = (parts: { map?: boolean; wiki?: boolean; organization?: boolean; organizationDocuments?: boolean }) => ({
   map: false,
@@ -32,6 +39,38 @@ describe('destinationsForVaultShape', () => {
 
   it('keeps the codebase rail unchanged when a codebase folder also holds organization documents', () => {
     expect([...destinationsForVaultShape(shape({ map: true, organization: true }))]).toEqual(CODEBASE_RAIL);
+  });
+});
+
+describe('railDestinationsForVaultShape', () => {
+  it('drops Automations and Workshop from the codebase rail for both, a map alone, an empty folder, no folder, and a codebase folder with organization documents', () => {
+    const rail = CODEBASE_RAIL.filter((id) => id !== 'automations' && id !== 'workStatus');
+    for (const parts of [shape({ map: true, wiki: true }), shape({ map: true }), shape({}), shape({ map: true, organization: true }), null, undefined]) {
+      expect([...railDestinationsForVaultShape(parts)]).toEqual(rail);
+    }
+  });
+
+  it('draws the Automations tile on the codebase rail while a scheduled run is going or unread, in its usual place', () => {
+    const busy = railDestinationsForVaultShape(shape({ map: true }), new Set(['automations']));
+    expect([...busy]).toEqual(CODEBASE_RAIL.filter((id) => id !== 'workStatus'));
+  });
+
+  it('keeps the wiki and organization rails as the folder earns them, Automations included', () => {
+    for (const parts of [shape({ wiki: true }), shape({ organization: true }), shape({ organization: true, wiki: true })]) {
+      expect([...railDestinationsForVaultShape(parts)]).toEqual([...destinationsForVaultShape(parts)]);
+    }
+  });
+
+  it('leaves Automations and Workshop to the keys: the destinations keep both while the rail drops them', () => {
+    const keys = destinationsForVaultShape(shape({ map: true }));
+    expect(keys.has('automations') && keys.has('workStatus')).toBe(true);
+  });
+});
+
+describe('FOLDER_OPTIONAL_RAIL_DESTINATIONS', () => {
+  it('draws Library, Agents and Changes without a folder while Workshop still opens without one', () => {
+    expect([...FOLDER_OPTIONAL_RAIL_DESTINATIONS]).toEqual(['library', 'agents', 'changes']);
+    expect(FOLDER_OPTIONAL_DESTINATIONS.has('workStatus')).toBe(true);
   });
 });
 

@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode, type Ref } from 'react';
+import { useMemo, useSyncExternalStore, type ReactNode, type Ref } from 'react';
 import { Bell, HardDrive, Info, Monitor, ShieldCheck, Wrench, type LucideIcon } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
@@ -12,6 +12,7 @@ import { SETTINGS_SECTION_SCOPE, type SettingsSectionId } from '../model/catalog
 import { SETTINGS_NAV_GROUPS } from '../model/settings-sections';
 import type { SettingsSearchItem } from '../model/settings-search';
 import { screenPathOf } from '@/shared/lib/navigation/app-address';
+import { subscribeToPreferenceChange } from '@/shared/lib/preferences/preference-storage/preference-change-event';
 
 /** The Map, Workshop, Wiki and Agents sections set up those destinations, so they carry their drawings. */
 const SECTION_ICON: Record<SettingsSectionId, LucideIcon | AtlasIconName> = {
@@ -32,28 +33,36 @@ const NAV_ROW_HOVER =
 
 const DESTINATION_SEGMENTS = ['agents', 'automations', 'git', 'projects'] as const;
 
+/** The ids of entries whose row is not drawn now, joined, so an unrelated change keeps the string. */
+function unavailableSettingIds(): string {
+  return SETTINGS_CATALOG.filter((entry) => entry.available?.() === false).map((entry) => entry.id).join('\n');
+}
+
+const NONE_UNAVAILABLE = (): string => '';
+
+/** The searchable entries: every catalog entry whose row is drawn now, read again on each preference change. */
 export function useSettingsSearchItems(): SettingsSearchItem[] {
   const t = useTranslations();
   const tNav = useTranslations('nav.settingsMenu');
   const tRail = useTranslations('navRail');
-  return useMemo(
-    () =>
-      SETTINGS_CATALOG.map((entry) => {
-        const label = t(entry.labelKey);
-        const segment = entry.address && screenPathOf(entry.address).split('/').find(Boolean);
-        const place = DESTINATION_SEGMENTS.find((id) => id === segment);
-        return {
-          id: entry.id,
-          section: entry.section,
-          label,
-          keywords: entry.keywordsKey ? t(entry.keywordsKey) : '',
-          sectionLabel: tNav(`section.${entry.section}`),
-          scopeLabel: tNav(`scope.${SETTINGS_SECTION_SCOPE[entry.section]}`),
-          opensLabel: entry.address ? (place ? tRail(place) : label) : undefined,
-        };
-      }),
-    [t, tNav, tRail],
-  );
+  const unavailable = useSyncExternalStore(subscribeToPreferenceChange, unavailableSettingIds, NONE_UNAVAILABLE);
+  return useMemo(() => {
+    const hidden = new Set(unavailable.split('\n'));
+    return SETTINGS_CATALOG.filter((entry) => !hidden.has(entry.id)).map((entry) => {
+      const label = t(entry.labelKey);
+      const segment = entry.address && screenPathOf(entry.address).split('/').find(Boolean);
+      const place = DESTINATION_SEGMENTS.find((id) => id === segment);
+      return {
+        id: entry.id,
+        section: entry.section,
+        label,
+        keywords: entry.keywordsKey ? t(entry.keywordsKey) : '',
+        sectionLabel: tNav(`section.${entry.section}`),
+        scopeLabel: tNav(`scope.${SETTINGS_SECTION_SCOPE[entry.section]}`),
+        opensLabel: entry.address ? (place ? tRail(place) : label) : undefined,
+      };
+    });
+  }, [t, tNav, tRail, unavailable]);
 }
 
 export function SettingsNav({

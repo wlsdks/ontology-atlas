@@ -226,7 +226,7 @@
     "replayLabel": "按创建顺序回放",
     "replayStopLabel": "停止回放",
     "replayHint": "按概念出现的顺序重新绘制",
-    "replayUnavailableHint": "仅平面和 3D 可以回放",
+    "replayUnavailableHint": "在平面地图上可以回放",
     "manageSetsLabel": "管理概念集…"
   },
   "gestureHint": {

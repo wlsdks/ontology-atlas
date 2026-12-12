@@ -58,6 +58,7 @@
   "raised": "A person reserved this document. Open it to decide.",
   "unreadable": "{count, plural, one {# document could not be read} other {# documents could not be read}}",
   "turnRunning": "The agent is still working.",
-  "readFailed": "Could not read this folder's documents.",
+  "readFailed": "This folder's unknowns were not read",
+  "readFailedBody": "Nothing in the folder changed, so reading it again is safe.",
   "readAgain": "Read again"
 }

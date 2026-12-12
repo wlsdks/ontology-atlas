@@ -1,4 +1,5 @@
 import type { CapabilityRelation, DirectedDomainFlow } from "../model/containment-tree";
+import type { NeuralImpact } from "../model/dome-view/neural/neural-impact";
 
 export type DialKind = "project" | "domain" | "capability" | "element";
 export type DialEvidence = "current" | "stale" | "unknown";
@@ -9,7 +10,7 @@ export interface Box { minX: number; minY: number; maxX: number; maxY: number;
 export interface Pad { left: number; right: number; top: number; bottom: number;
 }
 export interface DialLabels { units(capabilities: number, elements: number): string; stale(count: number): string; orphans(count: number): string; more(count: number): string; moreMembers?(count: number): string; lessMembers?(count: number): string; connectionCount?(count: number): string; ring(min: number, max: number | null): string; reading(read: number, total: number): string; settling(): string; linksShown(shown: number, total: number): string; evidenceUnmeasured?(): string;
-  noDomain?(count: number): string; reachNeeds?(count: number): string; reachNeededBy?(count: number): string;
+  noDomain?(count: number): string; reachNeeds?(count: number): string; reachNeededBy?(count: number): string; reachNone?(): string;
 }
 export interface DialTokens {
   pitch: number;
@@ -198,6 +199,10 @@ export interface DialFrameInput {
   nameObstacles?: readonly Box[];
   mapTokens: import("../tokens/read-map-tokens").OntologyMapTokens; dialTokens: DialTokens; labels: DialLabels | null; evidence: ReadonlyMap<string, DialEvidence> | null;
   hoveredNodeId: string | null; focusedNodeId: string | null; agentFocusNodeId: string | null;
+  /** What the selection's change reaches, from the person's selection alone; Flat lights it while `focusedNodeId` is its focus. */
+  selectionImpact?: NeuralImpact | null;
+  /** The relations that impact walks, `source>target` (`impactWalkedRelations`): the only ones Flat draws as its hop lines. */
+  impactWalked?: ReadonlySet<string>;
   selectionPulse: { nodeId: string; scaleFactor: number; alpha: number;
     } | null; appearOf(id: string): number; hubCount: string | null; elementLabel(id: string): string | null;
   now: number; reducedMotion: boolean; domainAppear: number;
@@ -209,11 +214,15 @@ export interface DialFrameResult {
   labelBoxes: { nodeId: string; text: string; minX: number; minY: number; maxX: number; maxY: number;
     }[];
   light: DialLightFrame; inkMix: number; chordPresence: number; marks: DialMarks;
+  /** The selection's impact the frame lit: its focus and how many concepts lie at each distance. */
+  impact?: { focusId: string; countAt: readonly number[] } | null;
 }
 export interface DialProbe {
   /** The frame time the last drawn frame stepped its marks to: a sampler pairs what it reads with this, not its own frame's time. */
   drawnAt: number;
   owns: boolean; zoomRatio: number; tier: "circuit" | "element"; inkMix: number; domainAppear: number; freeRect: Box;
+  /** The selection's impact the last Flat frame lit, `countAt[d - 1]` concepts at distance d; null with none lit. */
+  impact: { focusId: string; countAt: number[] } | null;
   flows: { key: string; a: string; b: string; ab: number; ba: number; total: number; relatesOnly: boolean; drawn: boolean; widthPx: number; numeral: string | null;
     }[];
   clusters: { domainId: string; step: number; chip: Point; capabilityIds: string[];

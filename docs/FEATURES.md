@@ -57,10 +57,15 @@ force; the recovery asks for review and explicit finalization without accepting
 incomplete answers.
 
 The full Flat map is a force graph lit by attention: each domain is a soft pool
-of light around a disc with a large horizontal name and a count
-caption, its capabilities are smaller discs sized by their element count, and
-elements are dots beside their capability. Resting arcs between domains are
-thin and faint; pointing at a concept lights its reach and sinks the rest.
+of light around a disc with a large horizontal name and a caption that
+counts the domains it depends on and is used by, its capabilities are smaller
+discs sized by their element count, and elements are dots beside their
+capability. At rest up to eight dependency lines between domains taper wide at
+the depending domain, the key gives the total, and the corner counts the whole
+map's dependencies. Pointing at a concept lights its reach and sinks the rest;
+selecting one lights what depends on it hop by hop, fading with distance.
+The view picker offers Flat and Neural; Hex and 3D still open by link or an
+earlier choice.
 Names are admitted per zoom step without overlap and stay inside the free map;
 a selected concept and the concept an agent is working on are always named.
 The map rests on one neutral ink, and the domain a pointer or selection sits in
@@ -248,7 +253,7 @@ and managed-PC risk before the executable CTA. When that warning or an
 organization policy is a blocker there is no browser fallback: the website
 offers the sample map, and the MCP server can run from a source checkout.
 
-Before a vault is connected, the installed app keeps Wiki, Agents, Changes and Workshop (Work status) reachable and offers a folder chooser above the rail. A folder containing only wiki pages still opens in Library; its loaded-folder navigation remains based on its contents.
+Before a vault is connected, the installed app keeps Wiki, Agents and Changes on the rail, Workshop (Work status) reachable by address and `g w`, and offers a folder chooser above the rail. A folder containing only wiki pages still opens in Library; its loaded-folder navigation remains based on its contents.
 
 Library service imports stage disabled metadata, confirm credential storage, then activate and allow the exact saved definition on this Mac. Pending saves cannot be submitted twice; failed saves can resume the same row. Changed settings and duplicate names require review. An import started while the Library has no sources or wiki pages opens the conversation beside the empty stage, and that conversation keeps its agent session when the first document arrives and the workspace replaces the stage. Service access remains unverified.
 

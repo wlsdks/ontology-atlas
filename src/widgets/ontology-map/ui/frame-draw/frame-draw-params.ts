@@ -163,5 +163,5 @@ export interface FrameDrawParams {
   /** The camera scale the dome was last fitted at; Neural grows its cells past it. */
   domeFitScale?: number | null;
   trailLensRamp?: number;
-  dial?: Pick<FlatDialFrameProps, "labels" | "evidence" | "impactLens"> | null;
+  dial?: Pick<FlatDialFrameProps, "labels" | "evidence" | "impactLens" | "selectionImpact"> | null;
 }

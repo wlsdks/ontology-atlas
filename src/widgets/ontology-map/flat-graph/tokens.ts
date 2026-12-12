@@ -11,12 +11,12 @@ const PAINT_KEYS: readonly (keyof FlatGraphPaintTokens)[] = [
   "projectDiscPx", "projectCorePx", "projectGlowPx", "domainDiscPx", "domainCorePx", "domainGlowPx", "domainRimPx",
   "capDiscMinPx", "capDiscGainPx", "capDiscMaxPx", "capCoreInsetPx", "capCoreMinPx", "capRimPx", "capGlowPx", "elementDotPx",
   "growthMax", "shrinkMin", "glowAlpha", "coreAlpha", "linkDomainAlpha", "linkCapAlpha", "linkElementAlpha", "linkCapWidthPx",
-  "linkElementWidthPx", "fanSpokeAlpha", "fanSpokeMaxPx", "lightAlpha", "lightReach", "arcBow", "arcAlphaBase", "arcAlphaGain", "arcAlphaMax", "arcWidthBasePx",
-  "arcWidthGain", "arcWidthMaxPx", "arcGlowPx", "arcGlowAlpha", "arcHeadPx", "arcTrimPx", "restBudget", "sinkInk",
+  "linkElementWidthPx", "fanSpokeAlpha", "fanSpokeMaxPx", "lightAlpha", "lightReach", "arcTrimPx", "restBudget", "restLineAlpha", "sinkInk",
   "dotSpacingFromPx", "dotSpacingFullPx", "elementNameSpacingPx", "zoomStepsPerOctave", "projectNamePx", "domainNamePx",
   "captionPx", "capNamePx", "elementNamePx", "nameGapPx", "captionGapPx", "nameHaloPx", "domainNameHaloPx", "namePadPx",
   "restHue", "selectedDiscPx", "selectedRingGapPx", "selectedRingPx", "selectedNamePx", "selectedTitleGapPx", "frameMarginPx", "selectedDiscGapPx", "selectZoomMaxRatio", "pickMinPx", "hoverGrowPx", "domainApartMaxPx", "openFill", "capOpenMaxPx", "elementOpenMaxPx", "markPxPerMs", "backingRadiusPx", "backingPadXPx", "backingPadYPx", "backingAlpha", "backingFeatherPx", "nameLeaderAlpha", "lineBow", "lineAlpha", "lineTaperPx",
   "lineTaperGainPx", "lineTaperMaxPx", "lineFadePx", "lineHairPx", "lineDotPx", "lineDotGapPx", "lineDoubleGapPx",
+  "impactNear", "impactMid", "impactFar",
 ];
 
 /** CSS custom property names, derived from the keys so a renamed key and its token move together. */

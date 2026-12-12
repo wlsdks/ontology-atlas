@@ -97,7 +97,7 @@ export function LibraryStartStage({
         {found}
         {dropArea}
         {foundShown ? null : <div data-testid="library-start-where" className={styles.stack}>
-          <p className="text-body text-[color:var(--color-text-secondary)] [overflow-wrap:anywhere]">
+          <p className="max-w-[var(--measure-prose)] text-body text-[color:var(--color-text-secondary)] [overflow-wrap:anywhere]">
             {t("start.where", { folder: folderName, fileManagerName })}
           </p>
           <div className={styles.row}>
@@ -136,7 +136,7 @@ export function LibraryStartStage({
             <CloudDownload size={ICON_SIZE.sm} aria-hidden />
             {t("sources.import")}
           </button>
-          <p data-testid="library-start-privacy" className="text-label text-[color:var(--color-text-tertiary)]">{t("start.privacy")}</p>
+          <p data-testid="library-start-privacy" className="max-w-[var(--measure-prose)] text-balance text-label text-[color:var(--color-text-tertiary)]">{t("start.privacy")}</p>
         </footer>
       </div>
     </motion.div>

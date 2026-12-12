@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNo
 import type { HoverAvoidRect } from "./input/topology-pointer-types";
 import type { FlatDialState, FlatRingMemoryStore } from "./loop/topology-loop-contract";
 import type { DialEvidence, DialLabels } from "../dial/dial-shapes";
+import type { NeuralImpact } from "../model/dome-view/neural/neural-impact";
 import { Orbit } from "lucide-react";
 import { MAP_CANVAS_SURFACE_ROLE } from "@/shared/lib/map-canvas/focus-map-canvas";
 import { copyCanvasAtCssSize, isMapLayoutMorphArmed, publishMapLayoutSnapshot } from "@/shared/lib/map-canvas/map-layout-morph-store";
@@ -328,6 +329,11 @@ export interface OntologyMapProps {
   dialLabels?: DialLabels | null;
   evidenceStates?: ReadonlyMap<string, DialEvidence> | null;
   impactLens?: boolean;
+  /**
+   * What a change to the person's selection reaches (`neuralImpactOfMapEdges`): Flat lifts its
+   * dependants beyond the selection's own lines. Never the agent's focus or a hover.
+   */
+  selectionImpact?: NeuralImpact | null;
   onFlatDialChange?: (state: FlatDialState) => void;
   flatRingMemory?: FlatRingMemoryStore | null;
   loadProgress?: { read: number; total: number;
@@ -509,6 +515,7 @@ export function OntologyMap(props: OntologyMapProps) {
       dialLabels: props.dialLabels ?? null,
       evidenceStates: props.evidenceStates ?? null,
       impactLens: props.impactLens ?? false,
+      selectionImpact: props.selectionImpact ?? null,
       onFlatDialChange: props.onFlatDialChange,
       flatRingMemory: props.flatRingMemory ?? null,
       loadProgress: props.loadProgress ?? null,

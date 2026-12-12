@@ -58,6 +58,7 @@
   "raised": "这份文档已由人保留。请打开后决定。",
   "unreadable": "{count, plural, other {有 # 份文档无法读取}}",
   "turnRunning": "代理仍在工作。",
-  "readFailed": "无法读取此文件夹的文档。",
+  "readFailed": "未能读取此文件夹的未知项",
+  "readFailedBody": "文件夹没有任何变化，可以放心重新读取。",
   "readAgain": "重新读取"
 }

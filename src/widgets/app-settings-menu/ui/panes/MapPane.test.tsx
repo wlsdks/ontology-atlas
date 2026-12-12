@@ -16,7 +16,9 @@ vi.mock('../pane-settings/appearance-pickers', () => ({
 beforeEach(() => window.localStorage.clear());
 
 describe('MapPane', () => {
-  it('anchors every map catalog entry when INDEX controls are injected', () => {
+  // Hex relief has a row only while Hex is the view, so the catalog is read as Hex sees it.
+  it('anchors every map catalog entry when INDEX controls are injected and Hex is the view', () => {
+    window.localStorage.setItem('atlas.appearance.hex-board', 'on');
     const { container } = render(
       <MapPane screenControls={{ indexCollapsed: false, onIndexCollapsedChange: vi.fn() }} />,
     );

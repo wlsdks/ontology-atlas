@@ -197,7 +197,8 @@
     "lastCommit": "last commit {ago}",
     "close": "Close"
   },
-  "unreadable": "{repo} can't be read right now. Choose the repository folder again.",
+  "unreadable": "{repo} was not read",
+  "unreadableBody": "Choose the repository folder again so Atlas may read it on this Mac.",
   "choose": {
     "title": "Choose the Git repository your agents work in",
     "action": "Choose repository folder"
@@ -210,7 +211,8 @@
     "title": "Nothing in {repo} is at work",
     "body": "Merged and long-untouched worktrees wait on the shelf below."
   },
-  "notRepository": "{folder} is not a Git repository. Choose the folder that holds your project's .git.",
+  "notRepository": "{folder} is not a Git repository",
+  "notRepositoryBody": "Choose the folder that holds your project's .git.",
   "header": {
     "waiting": "{count} waiting for you",
     "sameFolder": "{count} in one folder",

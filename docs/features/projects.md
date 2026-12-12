@@ -24,7 +24,7 @@ in-page filtering.
 #### Header
 - The shared header bar: the title, which is the tab's name (Overview), the project count on its baseline (hidden below 640px, kept for screen readers); adding a project lives in the section under the cards, or on the stage while no project exists
 - The lede says what choosing does: with several projects that the Overview tab opens the one picked, with one that the folder has one project and the tab opens it
-- With one project or more the lede, the cards and the add section start under the bar; only a folder with no project is a centred stage. While a folder opens, a centred wait names it
+- A folder with no project or one project is a stage centred on the window's body (`PAGE_STAGE_FILL`): the one project's lede, card and add section stand in one centred column of `--measure-stage-column`, and its description wraps at `--measure-prose` at most. Two or more projects are a list that starts under the bar, two cards to a row from `md`. While a folder opens, a centred wait names it (2026-12-12: one card at the left edge left most of a wide window empty)
 
 #### Rows (one `<article>` per project, sorted by `updatedAt` desc, the selected project first)
 - The selected project's card carries a "Selected" tag beside its name and the strong border at rest, and its name link is `aria-current`. With one project that project is the selected one; with several, a card is marked only after its page was opened in this session

@@ -1,5 +1,5 @@
 import type { MeasureText } from "../../dial/label-marks";
-import type { Box, DialLabels } from "../../dial/dial-shapes";
+import type { Box, DialLabels, DialModel } from "../../dial/dial-shapes";
 import { FONT_WEIGHT } from "@/shared/ui/tokens/font-weight";
 import { domainPartners } from "../../model/containment-tree";
 import type { FlatGraphTitle } from "../flat-graph-shapes";
@@ -11,10 +11,34 @@ export function font(weight: number, px: number, family: string): string {
 
 export type DomainBlockInput = Pick<NameInput, "model" | "tokens" | "labels" | "measureText" | "fontFamily" | "staleByDomain" | "discRadius">;
 
+const reachByModel = new WeakMap<DialModel, Map<string, { needs: number; neededBy: number }>>();
+
+/** How many partner domains a domain depends on and is used by, counted once per model. O(flows) per domain. */
+function domainReach(model: DialModel, domainId: string): { needs: number; neededBy: number } {
+  let byDomain = reachByModel.get(model);
+  if (!byDomain) reachByModel.set(model, (byDomain = new Map()));
+  let reach = byDomain.get(domainId);
+  if (!reach) {
+    const { needs, usedBy } = domainPartners(model.flows, domainId);
+    byDomain.set(domainId, (reach = { needs: needs.length, neededBy: usedBy.length }));
+  }
+  return reach;
+}
+
 /**
- * A domain's name and caption. A selected domain's reach line takes the caption's row: the layout
- * keeps members off a two-row title, and the detail panel shows the membership the caption counts.
- * A resting caption draws only a stale count, the one fact in it that asks for attention.
+ * A domain's caption at rest: the partner domains it depends on and is used by, or that it has
+ * none, so the resting map states connections rather than sizes. Labels without the reach words
+ * keep the membership count.
+ */
+export function restingCaption(labels: DialLabels, model: DialModel, domainId: string): string {
+  const d = model.domainById.get(domainId)!;
+  return reachText(labels, domainReach(model, domainId)) ?? labels.reachNone?.() ?? labels.units(d.capabilityIds.length, d.elementCount);
+}
+
+/**
+ * A domain's name and caption. A selected domain's reach line takes the caption's row, the same
+ * words the resting caption draws, in the selection's ink. On a layout fitted to the name rows
+ * the resting caption draws only a stale count, the one fact in it that asks for attention.
  */
 export function domainBlock(input: DomainBlockInput, domainId: string, reachLine: string | null = null, captionRests = false): PlacedName[] {
   const { model, tokens: t, labels, measureText, fontFamily } = input;
@@ -29,8 +53,8 @@ export function domainBlock(input: DomainBlockInput, domainId: string, reachLine
   }];
   if (labels) {
     const stale = input.staleByDomain?.get(domainId) ?? 0;
-    const units = labels.units(d.capabilityIds.length, d.elementCount);
-    const text = captionRests ? labels.stale(stale) : stale > 0 ? `${units} · ${labels.stale(stale)}` : units;
+    const caption = restingCaption(labels, model, domainId);
+    const text = captionRests ? labels.stale(stale) : stale > 0 ? `${caption} · ${labels.stale(stale)}` : caption;
     const captionFont = font(400, t.captionPx, fontFamily);
     const y = nameY + t.domainNamePx / 2 + t.captionGapPx + t.captionPx / 2;
     if (reachLine) {
@@ -42,10 +66,13 @@ export function domainBlock(input: DomainBlockInput, domainId: string, reachLine
         pieces: figures.pieces.map((p) => ({ text: p.text, dx: min + p.dx })),
       });
     } else if (!captionRests || stale > 0) {
-      const w = measureText(text, captionFont);
+      // Its figures sit in the cells the selected reach line uses, so selecting the domain moves no glyph.
+      const figures = tabularPieces(text, captionFont, measureText);
+      const min = -figures.width / 2;
       out.push({
         id: domainId, role: "units", text, font: captionFont, dx: 0, dy: y, align: "center",
-        box: { minX: -w / 2 - t.namePadPx, maxX: w / 2 + t.namePadPx, minY: y - t.captionPx / 2 - t.namePadPx, maxY: y + t.captionPx / 2 + t.namePadPx },
+        box: { minX: min - t.namePadPx, maxX: -min + t.namePadPx, minY: y - t.captionPx / 2 - t.namePadPx, maxY: y + t.captionPx / 2 + t.namePadPx },
+        pieces: figures.pieces.map((p) => ({ text: p.text, dx: min + p.dx })),
       });
     }
   }
@@ -80,15 +107,14 @@ export function domainReachLine(input: Pick<NameInput, "selected" | "focusId" | 
 
 /**
  * Each domain's name and caption block at the overview, which the layout keeps clear of members,
- * wide enough for the reach line that takes the caption's row when the domain is selected; `name`
- * measures the name row alone. O(flows × D).
+ * wide enough for its resting caption and the reach line that takes that row when the domain is
+ * selected; `name` measures the name row alone. O(flows × D).
  */
 export function domainTitleBlocks(input: Omit<DomainBlockInput, "staleByDomain" | "discRadius">, rows: "all" | "name" = "all"): Map<string, FlatGraphTitle> {
   const blocks = new Map<string, FlatGraphTitle>();
   const block: DomainBlockInput = { ...input, staleByDomain: null, discRadius: () => input.tokens.domainDiscPx };
   for (const d of input.model.domains) {
-    const { needs, usedBy } = domainPartners(input.model.flows, d.id);
-    const reachLine = reachText(input.labels, { needs: needs.length, neededBy: usedBy.length });
+    const reachLine = reachText(input.labels, domainReach(input.model, d.id));
     const drawn = [...domainBlock(block, d.id), ...(reachLine ? domainBlock(block, d.id, reachLine) : [])];
     const boxes = drawn.filter((n) => rows === "all" || n.role === "domain").map((n) => n.box);
     blocks.set(d.id, {

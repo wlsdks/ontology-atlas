@@ -43,7 +43,7 @@ import { AgentAttentionWatcher } from "@/features/agent-attention";
 import { mappingShare } from "@/shared/lib/vault-document/mapping-share";
 import { getTauriVaultRootPath } from "@/shared/lib/vault-folder/native-vault/tauri-vault-runtime";
 import { describeVaultShape } from "@/shared/lib/vault-folder/vault-shape";
-import { AGENTS_MODELS_ADDRESS, DESTINATION_ADDRESS, destinationsForVaultShape, FOLDER_OPTIONAL_DESTINATIONS } from "@/shared/config/destinations";
+import { AGENTS_MODELS_ADDRESS, DESTINATION_ADDRESS, destinationsForVaultShape, FOLDER_OPTIONAL_DESTINATIONS, FOLDER_OPTIONAL_RAIL_DESTINATIONS, railDestinationsForVaultShape, type DestinationId } from "@/shared/config/destinations";
 import { AppUpdateProvider, UpdateToast, useAppUpdateContext } from "@/features/app-update";
 import { isMapCanvasRoute, resolveActiveNavDestination, stripLocalePrefix } from "@/shared/lib/navigation/nav-destination";
 import { useInstallNotice } from "@/features/acp-doctor";
@@ -275,9 +275,14 @@ function AppNavRailSlot() {
   const installNotice = useInstallNotice(atAgents);
   const { rail: workRuns, meaningRunId, unknownsTurnEnds } = useRailWorkRuns();
 
-  const visibleDestinations = useMemo(
-    () => destinationsForVaultShape(vault.manifest ? describeVaultShape(vault.manifest.docs) : null),
-    [vault.manifest],
+  // The `G` keys reach every destination the folder earns; the rail draws fewer tiles
+  // (`railDestinationsForVaultShape`), so a codebase folder's Automations and Workshop have keys and no tile.
+  const vaultShape = useMemo(() => (vault.manifest ? describeVaultShape(vault.manifest.docs) : null), [vault.manifest]);
+  const visibleDestinations = useMemo(() => destinationsForVaultShape(vaultShape), [vaultShape]);
+  const automationsBusy = workRuns.some((run) => run.destination === "automations");
+  const railDestinations = useMemo(
+    () => railDestinationsForVaultShape(vaultShape, automationsBusy ? AUTOMATIONS_BUSY : undefined),
+    [vaultShape, automationsBusy],
   );
   const rootPath = vault.handle ? getTauriVaultRootPath(vault.handle) ?? null : null;
   const unknownsShown = Boolean(vault.manifest) && visibleDestinations.has("unknowns");
@@ -314,7 +319,7 @@ function AppNavRailSlot() {
     settingsSlot ?? <AppSettingsMenu mode={dataSourceMode} triggerVariant="rail-tile" />;
   const sourceOnlyDestination = FOLDER_OPTIONAL_DESTINATIONS.has(resolveActiveNavDestination(pathname)!);
   const sourceOnly = desktopWithoutVault && sourceOnlyDestination;
-  const shownDestinations = sourceOnly ? FOLDER_OPTIONAL_DESTINATIONS : visibleDestinations;
+  const shownDestinations = sourceOnly ? FOLDER_OPTIONAL_RAIL_DESTINATIONS : railDestinations;
   const railHidden = hidden || (!hydrated && isLocaleRoot(pathname)) || (desktopWithoutVault && !sourceOnlyDestination);
 
   return (
@@ -395,11 +400,15 @@ function useRailWorkRuns(): { rail: RailWorkRun[]; meaningRunId: number | null; 
       else if (seat.running) rail.push({ destination, state: "running" });
       else if (seat.unseen > 0) rail.push({ destination, state: "finished", count: seat.unseen });
     }
+    // On a codebase folder's rail this ring or count brings the Automations tile back until it settles.
     if (scheduledRunning) rail.push({ destination: "automations", state: "running" });
     else if (scheduledUnseen > 0) rail.push({ destination: "automations", state: "finished", count: scheduledUnseen });
     return { rail, meaningRunId: ring?.kind === "meaning" && !libraryWaiting ? ring.run.id : null, unknownsTurnEnds: unknownsTurnsEnded.join(",") };
   }, [folder, snapshot]);
 }
+
+/** The destinations a scheduled run keeps on the codebase rail while it runs or waits to be read. */
+const AUTOMATIONS_BUSY: ReadonlySet<DestinationId> = new Set(["automations"]);
 
 const RailView = memo(AppNavRail);
 

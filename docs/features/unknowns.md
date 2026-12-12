@@ -37,9 +37,11 @@ describes what ships.
   holds.
 - **Reading the folder:** the shared wait, only on the first read; a later
   read keeps the screen as it was until the answer arrives.
-- **The folder could not be read:** a stage saying so, with **Read again**. A
-  failed read is never shown as no rows; a later read that fails keeps the
-  rows already on screen.
+- **The folder could not be read:** the shared failure stage
+  (`ReadFailedStage`): a short title, one sentence and **Read again**, centred
+  where the wait stood. The native reader's error is not shown. A failed read
+  is never shown as no rows; a later read that fails keeps the rows already on
+  screen.
 - **No rows:** the pipeline stands empty (a field of 0, the agent with
   **Nothing to read**, the bins at 0) above one dashed frame saying no
   document records an unknown, and that a line appears when a concept

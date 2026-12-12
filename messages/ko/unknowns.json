@@ -58,6 +58,7 @@
   "raised": "사람이 맡아 둔 문서예요. 열어서 정해 주세요.",
   "unreadable": "{count, plural, other {문서 #개는 읽지 못했어요}}",
   "turnRunning": "에이전트가 아직 작업 중이에요.",
-  "readFailed": "이 폴더의 문서를 읽지 못했어요.",
+  "readFailed": "이 폴더의 모르는 것을 읽지 못했어요",
+  "readFailedBody": "폴더는 바뀌지 않았으니 안심하고 다시 읽어도 돼요.",
   "readAgain": "다시 읽기"
 }

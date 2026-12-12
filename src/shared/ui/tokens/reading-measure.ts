@@ -5,13 +5,11 @@
  * are the default-root numbers.
  */
 
-/** Mirrors `--measure-prose-steps`; change both together. */
-export const PROSE_MEASURE_STEPS = 66;
-
-export const PROSE_MEASURE_STEPS_WIDE = 78;
-
-/** The `base-responsive.css` wide band; change both together. */
-export const WIDE_READING_MIN_VIEWPORT_PX = 1536;
+/**
+ * Mirrors `--measure-prose-steps`; change both together. Calibrated by rendering so authored prose
+ * runs at most 80 characters a line (`tokens.css` gives the measurement).
+ */
+export const PROSE_MEASURE_STEPS = 55;
 
 /**
  * Advance of `0` in Pretendard Variable, in `em`, measured in the built export.
@@ -25,10 +23,8 @@ export const DOC_BODY_FONT_PX = 16;
 /** The side inset a document column pairs with (`px-6 md:px-10` at md and above). */
 export const DOC_COLUMN_GUTTER_PX = 40;
 
-/** The measure in rem (66 × 0.5957), for consumers that can express a length in `rem`. */
+/** The measure in rem (55 × 0.5957), for consumers that can express a length in `rem`. */
 export const PROSE_MEASURE_REM = PROSE_MEASURE_STEPS * PROSE_ZERO_ADVANCE_EM;
-
-export const PROSE_MEASURE_WIDE_REM = PROSE_MEASURE_STEPS_WIDE * PROSE_ZERO_ADVANCE_EM;
 
 /**
  * Not exported: gates assert the line cap as a ratio, because `1ch` depends on the rendering

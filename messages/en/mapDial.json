@@ -1,7 +1,6 @@
 {
   "keyCapability": "Capability",
   "keyElement": "Element",
-  "keyDependency": "Depends on",
   "keyStale": "Evidence needs rechecking",
   "keySelection": "Bright · selected and directly related",
   "units": "{capabilities, plural, one {# capability} other {# capabilities}} · {elements, plural, one {# element} other {# elements}}",
@@ -30,5 +29,8 @@
   "keyBroader": "Broader concept",
   "noDomain": "No domain · {count, number}",
   "reachNeeds": "Depends on {count, number}",
-  "reachNeededBy": "Used by {count, number}"
+  "reachNeededBy": "Used by {count, number}",
+  "reachNone": "No dependency with another domain",
+  "keyDomainLines": "Depends on · wider means more dependencies",
+  "keyDomainLinesCut": "Depends on · wider means more dependencies · the {shown, number} widest of {total, plural, one {# line} other {# lines}} shown"
 }

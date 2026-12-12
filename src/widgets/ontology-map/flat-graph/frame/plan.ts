@@ -21,8 +21,8 @@ import { planName, placeName, NAME_RANKS, nameRanks, plannedNames, plannedShows,
 import { grownMarks, collectGrownMarks, collectLeavingNames, sideClearOfNames } from "./name-room";
 import { arrangeExitTags, exitedShare, obstaclesWithTags, restartExitTags } from "./exit-tags";
 import { hueOf, loadMarkInk, inkOf, screenOf, screenAt, onScreen, pickable, radiusNow, discRadius, grownIds, openedRadius, dotRadius, planOpenStars, lensHidden, ownerStepBack, radiusOf, radiusAt, unsteppedScreen, easedPx } from "./place";
-import { disc, light, arcMark, addGlow, discAt, planCluster, markExpandedItems, focusLinks } from "./plan-marks";
-import { DRAWN_INK, ELEMENT_PICK_PX, type Disc, REST_ARC, type Name, type Ring, type LabelBox, FrameList, names, hubNames, dotRows, nameRows, labelBoxPool, pickPool, POOLS, setBox, type StampedPoint, alphaCache, frameChords, shownElements, cacheFor, L, framePlan, PLAN_LISTS, type DrawnMarks, F as frameState, scratch } from "./state";
+import { disc, light, addGlow, discAt, planCluster, markExpandedItems, focusLinks, restLine } from "./plan-marks";
+import { DRAWN_INK, ELEMENT_PICK_PX, type Disc, type Name, type Ring, type LabelBox, FrameList, names, hubNames, dotRows, nameRows, labelBoxPool, pickPool, POOLS, setBox, type StampedPoint, alphaCache, frameChords, shownElements, cacheFor, L, framePlan, PLAN_LISTS, type DrawnMarks, F as frameState, scratch } from "./state";
 
 // A module-local name: see `F` in ./state.
 const F = frameState;
@@ -240,7 +240,7 @@ export function buildPlan(input: DialFrameInput, tokens: FlatGraphTokens, motion
   picks.restart();
   const required = input.requiredBranchIds ?? NO_IDS;
   F.required = required;
-  markExpandedItems(contextMode ? null : attention.lit, required, input.agentFocusNodeId);
+  markExpandedItems(contextMode ? null : attention.lit, required, input.agentFocusNodeId, contextMode ? null : attention.lifted);
 
   for (let cIndex = 0; cIndex < layout.clusters.length; cIndex += 1) {
     const c = layout.clusters[cIndex]!;
@@ -294,12 +294,7 @@ export function buildPlan(input: DialFrameInput, tokens: FlatGraphTokens, motion
     const rest = restArcs(model, P.restBudget);
     for (let arcIndex = 0; arcIndex < rest.length; arcIndex += 1) {
       const arc = rest[arcIndex]!;
-      const a = screenAt(arc.from);
-      const b = screenAt(arc.to);
-      if (!a || !b) continue;
-      const width = Math.min(P.arcWidthMaxPx, P.arcWidthBasePx + P.arcWidthGain * arc.count);
-      const alpha = Math.min(P.arcAlphaMax, P.arcAlphaBase + P.arcAlphaGain * arc.count) * restAlpha * Math.min(inkOf(arc.from), inkOf(arc.to));
-      const mark = arcMark(a, b, P.arcBow, radiusAt(arc.from, growth), radiusAt(arc.to, growth) + P.arcTrimPx, width, alpha, true, P.arcGlowAlpha * restAlpha, REST_ARC);
+      const mark = restLine(arc, restAlpha * Math.min(inkOf(arc.from), inkOf(arc.to)));
       if (!mark) continue;
       L.arcs.add(mark);
       F.lineKinds |= FLAT_LINE_BITS.rest;

@@ -10,9 +10,10 @@ routes: [/work-status]
 
 Work status answers "which agent is holding which worktree, and is that work
 merged yet?" for one Git repository, in the installed app.
-The rail and the page heading call it **Workshop**; the route,
-the code and these documents keep the name Work status. It is the tenth rail
-destination (`g w`). The plan, its later slices and their acceptance criteria
+The page heading calls it **Workshop**; the route,
+the code and these documents keep the name Work status. It has no rail tile:
+it opens at `/work-status` and with `g w`, and there no rail tile is active.
+The plan, its later slices and their acceptance criteria
 live in [the spec](../specs/2026-11-21-work-status-destination.md); this page
 describes what ships today: the spec's first slice, from its seventh the
 room that waits for its person, and from
@@ -515,9 +516,9 @@ without movement.
 | State | What shows |
 |---|---|
 | No repository | Choose the Git repository your agents work in |
-| Not a repository | the same choice |
+| Not a repository | the shared failure stage (`ReadFailedStage`): `workStatus.notRepository` naming the folder, `workStatus.notRepositoryBody`, and Choose repository folder |
 | Git missing | `atlasGit.install.*` |
-| Unreadable or not granted | `workStatus.unreadable` with the choice |
+| Unreadable or not granted | the shared failure stage: `workStatus.unreadable` naming the repository, `workStatus.unreadableBody`, and Choose repository folder; no native error text |
 | Only the main checkout | one room for the base branch and `workStatus.empty.*` |
 | Every worktree merged or untouched | `workStatus.quiet.*` with the shelf |
 | Reading | the page title; the building follows |

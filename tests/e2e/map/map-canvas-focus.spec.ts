@@ -93,7 +93,7 @@ test.describe("map canvas focus on the dogfood vault", () => {
         await expect(page.getByTestId("map-detail-panel")).toBeVisible();
         await expect.poll(() => new URL(page.url()).searchParams.get("view")).toBeNull();
         await page.getByTestId("topology-view-3d").click();
-        await page.getByTestId("topology-view-3d-choice-3d").click();
+        await page.getByTestId("topology-view-3d-choice-neural").click();
         await expect.poll(() => page.evaluate(() => window.localStorage.getItem("atlas.appearance.territories"))).toBeNull();
     });
 });

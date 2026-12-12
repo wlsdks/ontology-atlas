@@ -11,14 +11,15 @@ The map is the knowledge graph Atlas draws from the Markdown files in your ontol
 
 ## The map at rest
 
-The default view is **Flat**, a force-directed graph grouped by domain. The view picker also offers **Hex**, **3D** and **Neural**. This chapter describes **Flat**.
+The default view is **Flat**, a force-directed graph grouped by domain. The view picker also offers **Neural**; a link or an earlier choice still opens **Hex** and **3D**. This chapter describes **Flat**.
 
 - **The project** is one disc at the center. While nothing is selected, it is the only mark in color.
-- **Domains** are soft pools of light, each with a disc, a large bold name, and a caption that counts its members, for example "12 capabilities · 30 elements".
+- **Domains** are soft pools of light, each with a disc, a large bold name, and a caption naming how many other domains it leans on and how many lean on it, for example "Depends on 1 · Used by 3", or "No dependency with another domain". The concept list and the panel keep the member counts.
 - **Capabilities** are smaller discs around their domain. A capability with more elements has a slightly larger disc.
 - **Elements** are dots around their capability.
 - Concepts outside every domain sit together under a caption such as "3 concepts belong to no domain".
-- Faint arcs between domains count the `depends_on` relations between their concepts. At rest, only the strongest pairs are drawn.
+- Lines between domains show which domain depends on which: each is a taper, wide at the domain that depends, and wider when more `depends_on` relations run that way. At rest at most eight are drawn, the strongest first, and the legend says how many there are in all.
+- The corner counts the whole map, for example "Whole map · 57 dependencies, 13 between domains".
 
 Color is saved for what needs your attention: it shows which domain you are pointing at and which way a relation runs. The layout depends only on the folder's content and the window size. The same folder draws the same picture each time, so you can learn where things are.
 
@@ -47,7 +48,11 @@ The shape of each line, not just its color, tells you the relation type:
 
 A legend at the bottom names the line types on screen, and `?` lists every keyboard shortcut.
 
-Click a concept to select it. The camera frames the selection and its lit neighbors, and a small light runs once along each line, from what is needed toward what needs it. With reduced motion turned on, no light moves. `Esc` clears the selection and moves the camera back, and the arrow keys step from concept to concept.
+Click a concept to select it. The camera frames the selection and its lit neighbors, and a small light runs once along each line, from what is needed toward what needs it. With reduced motion turned on, no light moves.
+
+Selecting a capability, an element or a concept outside every domain also shows what a change to it could reach: every concept that depends on it through others lifts out of the dimmed map, fainter with each step, and a thin line marks each step. The legend then names **Used by, indirectly**. These are the concepts your agent's `impact` question reports. Pointing without clicking, and the agent's own focus, light no such steps.
+
+`Esc` clears the selection and moves the camera back, and the arrow keys step from concept to concept.
 
 ## The concept panel
 

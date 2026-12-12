@@ -34,8 +34,13 @@ column and the back-to-front order is the board's row order.
   takes the frontmost row first, at every zoom and with "Region names only".
   Flat, the board keeps its hexagon hit test.
 - **Memory.** The pose is the `atlas.appearance.hex-relief` preference (`on` or
-  `off`, off by default). It is not part of the address.
-- **Morph.** A pick into the Hex board while relief is on glides each concept to
-  its raised top.
+  `off`, off by default). It is not part of the address. Settings → Map shows its
+  *Hex relief* row only while the Hex board is the current view.
+- **Reaching the board.** The View menu no longer offers the Hex board
+  (2026-12-12): a stored choice or `?view=hex` opens it, and while it is current
+  its row stays listed, checked, in the menu and in Settings → Map → *Map view*.
+- **Morph.** A pick into the Hex board while relief is on (from that listed row,
+  after arrowing off it with the menu open) glides each concept to its raised
+  top.
 
 Decision record: `docs/records/decisions/2026-10-03-hex-board-relief-69cb6579-d4ba-4a1a-83e2-152b50458bc7.md`.

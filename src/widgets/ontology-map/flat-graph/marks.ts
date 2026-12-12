@@ -103,11 +103,15 @@ export function smoothstep(from: number, to: number, value: number): number {
   return t * t * (3 - 2 * t);
 }
 
-export interface RestArc { key: string; from: string; to: string; count: number }
+/** A resting domain line: `from` depends on `to` through `count` relations; `lineKey` names it to the probe. */
+export interface RestArc { key: string; lineKey: string; from: string; to: string; count: number }
 
 const arcsCache = new WeakMap<DialModel, Map<number, RestArc[]>>();
 
-/** Directed domain dependencies, strongest first, cut to the budget. O(F log F) once per model. */
+/**
+ * Directed domain dependencies, the most relations first and ties by key, cut to the budget, so no
+ * pair left out has more relations than one kept. O(F log F) once per model and budget.
+ */
 export function restArcs(model: DialModel, budget: number): readonly RestArc[] {
   let byBudget = arcsCache.get(model);
   if (!byBudget) {
@@ -119,8 +123,8 @@ export function restArcs(model: DialModel, budget: number): readonly RestArc[] {
     const all: RestArc[] = [];
     for (const f of model.flows) {
       if (f.relatesOnly || f.a === f.b) continue;
-      if (f.ab > 0) all.push({ key: `${f.a}>${f.b}`, from: f.a, to: f.b, count: f.ab });
-      if (f.ba > 0) all.push({ key: `${f.b}>${f.a}`, from: f.b, to: f.a, count: f.ba });
+      if (f.ab > 0) all.push({ key: `${f.a}>${f.b}`, lineKey: `rest:${f.a}>${f.b}`, from: f.a, to: f.b, count: f.ab });
+      if (f.ba > 0) all.push({ key: `${f.b}>${f.a}`, lineKey: `rest:${f.b}>${f.a}`, from: f.b, to: f.a, count: f.ba });
     }
     hit = all.sort((p, q) => q.count - p.count || byId(p.key, q.key)).slice(0, Math.max(0, Math.round(budget)));
     byBudget.set(budget, hit);

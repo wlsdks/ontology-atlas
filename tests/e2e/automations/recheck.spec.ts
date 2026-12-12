@@ -5,6 +5,7 @@ import type { RoundPassEntry } from "../../../src/entities/library-round/model/r
 import { MACHINE_APPROVALS_STORAGE_KEY, serializeApprovals } from "../../../src/shared/lib/connectors/machine-approvals-format";
 import { seedFirstRunSeen } from "../first-run-seed";
 import { openFolderFromFirstRun } from "../open-folder";
+import { navigateInApp } from "../navigate-in-app";
 import { installDesktopBridge } from "../rounds-desktop-bridge";
 import { waitForPageSettled } from "../settle";
 
@@ -113,7 +114,8 @@ async function installRecheckBridge(page: Page) {
 
 async function openOntologyAutomations(page: Page, locale: "en" | "ko") {
   await openFolderFromFirstRun(page, locale);
-  await page.getByTestId("app-nav-rail-item-automations").click();
+  // A codebase folder's rail has no Automations tile; the folder stays open across the address.
+  await navigateInApp(page, `/${locale}/automations/`);
   await page.locator('[data-automations-lane="ontology"][data-automations-state="ready"]').waitFor({ timeout: 30_000 });
 }
 

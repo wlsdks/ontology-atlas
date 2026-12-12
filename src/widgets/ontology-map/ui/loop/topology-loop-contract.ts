@@ -11,6 +11,7 @@ import type { RefObject } from "react";
 import type { DialFrameSummary } from "../../dial/frame/frame";
 import type { DialEvidence, DialLabels, DialMemory } from "../../dial/dial-shapes";
 import type { TopologyMapLensKind } from "../../model/visibility/path-lens";
+import type { NeuralImpact } from "../../model/dome-view/neural/neural-impact";
 import type { SelectionSource } from "../../model/camera/flat-selection-camera";
 import { type TierNameAnchor } from "../../model/dome-view/strata/tier-names";
 import { type TierRevealConfig, type ZoomTier } from "../../model/visibility/tier-visibility";
@@ -235,6 +236,8 @@ export interface UseTopologyLoopArgs {
   dialLabels?: DialLabels | null;
   evidenceStates?: ReadonlyMap<string, DialEvidence> | null;
   impactLens?: boolean;
+  /** The person's selection's impact, which Flat lights beyond the selection's own lines. */
+  selectionImpact?: NeuralImpact | null;
   onFlatDialChange?: (state: FlatDialState) => void;
   flatRingMemory?: FlatRingMemoryStore | null;
   loadProgress?: { read: number; total: number;
@@ -257,6 +260,7 @@ export interface FlatDialFrameProps {
   labels: DialLabels | null;
   evidence: ReadonlyMap<string, DialEvidence> | null;
   impactLens: boolean;
+  selectionImpact: NeuralImpact | null;
   onChange: ((state: FlatDialState) => void) | undefined;
   sent: FlatDialState | null;
 }

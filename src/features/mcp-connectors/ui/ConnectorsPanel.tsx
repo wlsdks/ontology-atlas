@@ -189,7 +189,7 @@ export function ConnectorsPanel({
           <p className="break-keep text-body font-[var(--font-weight-signature)] text-[color:var(--color-text-secondary)]">
             {t('emptyTitle')}
           </p>
-          <p className="break-keep text-label leading-prose text-[color:var(--color-text-tertiary)]">{t('emptyBody')}</p>
+          <p className="max-w-[var(--measure-prose)] break-keep text-label leading-prose text-[color:var(--color-text-tertiary)]">{t('emptyBody')}</p>
           <Chip
             ref={addOpenRef}
             size="lg"
@@ -260,7 +260,7 @@ export function ConnectorsPanel({
       {isEmpty ? null : (
         <div
           data-testid={`${testIdPrefix}-transfer`}
-          className="mt-4 max-w-prose break-keep border-l border-[color:var(--color-border-strong)] pl-2.5 text-label leading-prose text-[color:var(--color-text-quaternary)]"
+          className="mt-4 max-w-[var(--measure-prose)] break-keep border-l border-[color:var(--color-border-strong)] pl-2.5 text-label leading-prose text-[color:var(--color-text-quaternary)]"
         >
           <p>{t('transfer')}</p>
           <p className="mt-1">{t('authority')}</p>

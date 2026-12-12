@@ -8,12 +8,11 @@ import {
 /** An installed app's folder answers through the native reader; anything else records nothing. */
 const NOTHING_RECORDED: RecordedUnknowns = { rows: [], documentsRead: 0, documentsUnreadable: 0 };
 
-type Outcome = { answer: RecordedUnknowns } | { answer: null; reason: string };
-
-const readRecorded = (rootPath: string): Promise<Outcome> =>
+/** A failed read answers `null`; its error names a native command, which is not for the person. */
+const readRecorded = (rootPath: string): Promise<RecordedUnknowns | null> =>
   nativeRecordedUnknowns(rootPath).then(
-    (recorded) => ({ answer: recorded ?? NOTHING_RECORDED }),
-    (error: unknown) => ({ answer: null, reason: error instanceof Error ? error.message : String(error) }),
+    (recorded) => recorded ?? NOTHING_RECORDED,
+    () => null,
   );
 
 /**
@@ -26,10 +25,10 @@ const readRecorded = (rootPath: string): Promise<Outcome> =>
  * that ends after a switch holds the old folder's `readNow`.
  */
 export function useRecordedUnknowns(rootPath: string | null, folderStamp: unknown) {
-  const [read, setRead] = useState<{ rootPath: string; answer: RecordedUnknowns | null; reason: string | null } | null>(null);
+  const [read, setRead] = useState<{ rootPath: string; answer: RecordedUnknowns | null } | null>(null);
   // A failed re-read keeps the answer already on screen.
-  const settle = useCallback((path: string, outcome: Outcome) => {
-    setRead((last) => (outcome.answer === null && last?.rootPath === path && last.answer ? last : { rootPath: path, answer: outcome.answer, reason: 'reason' in outcome ? outcome.reason : null }));
+  const settle = useCallback((path: string, answer: RecordedUnknowns | null) => {
+    setRead((last) => (answer === null && last?.rootPath === path && last.answer ? last : { rootPath: path, answer }));
   }, []);
   const openRootRef = useRef(rootPath);
   useEffect(() => {
@@ -38,17 +37,17 @@ export function useRecordedUnknowns(rootPath: string | null, folderStamp: unknow
 
   const readNow = useCallback(async (): Promise<RecordedUnknowns | null> => {
     if (!rootPath) return null;
-    const outcome = await readRecorded(rootPath);
+    const answer = await readRecorded(rootPath);
     if (openRootRef.current !== rootPath) return null;
-    settle(rootPath, outcome);
-    return outcome.answer;
+    settle(rootPath, answer);
+    return answer;
   }, [rootPath, settle]);
 
   useEffect(() => {
     if (!rootPath) return;
     let current = true;
-    void readRecorded(rootPath).then((outcome) => {
-      if (current) settle(rootPath, outcome);
+    void readRecorded(rootPath).then((answer) => {
+      if (current) settle(rootPath, answer);
     });
     return () => {
       current = false;
@@ -57,5 +56,5 @@ export function useRecordedUnknowns(rootPath: string | null, folderStamp: unknow
 
   const shown = read && read.rootPath === rootPath ? read : null;
   const failed = shown !== null && shown.answer === null;
-  return { answer: shown?.answer ?? null, failed, failedReason: failed ? shown.reason : null, readNow };
+  return { answer: shown?.answer ?? null, failed, readNow };
 }

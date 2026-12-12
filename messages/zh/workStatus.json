@@ -197,7 +197,8 @@
     "lastCommit": "最后一次提交 {ago}",
     "close": "关闭"
   },
-  "unreadable": "现在无法读取 {repo}。请重新选择仓库文件夹。",
+  "unreadable": "未能读取 {repo}",
+  "unreadableBody": "请重新选择仓库文件夹，让 Atlas 可以在这台 Mac 上读取它。",
   "choose": {
     "title": "选择你的代理工作的 Git 仓库",
     "action": "选择仓库文件夹"
@@ -210,7 +211,8 @@
     "title": "{repo} 中没有正在工作的地方",
     "body": "已合并或长期未动的工作树放在下方的架子上。"
   },
-  "notRepository": "文件夹 {folder} 不是 Git 仓库。请选择包含项目 .git 的文件夹。",
+  "notRepository": "文件夹 {folder} 不是 Git 仓库",
+  "notRepositoryBody": "请选择包含项目 .git 的文件夹。",
   "header": {
     "waiting": "等你回复 {count}",
     "sameFolder": "同一文件夹 {count}",

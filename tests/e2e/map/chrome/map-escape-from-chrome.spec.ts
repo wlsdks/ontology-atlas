@@ -97,12 +97,13 @@ test("Escape and focus walk the map chrome: the gear, the view picker and the ag
     await page.keyboard.press("Enter");
     await expect(page.getByTestId("topology-view-3d-choice-flat")).toBeFocused();
     await page.keyboard.press("ArrowDown");
-    await expect(page.getByTestId("topology-view-3d-choice-flat")).not.toBeFocused();
+    await expect(page.getByTestId("topology-view-3d-choice-neural")).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(chip).toBeFocused();
+    await expect(chip).toHaveAttribute("data-map-view", "neural");
     await chip.click();
-    await page.getByTestId("topology-view-3d-choice-hex").click();
-    await expect(chip).toHaveAttribute("data-map-view", "hex");
+    await page.getByTestId("topology-view-3d-choice-flat").click();
+    await expect(chip).toHaveAttribute("data-map-view", "flat");
     await expect(chip).toBeFocused();
   });
   await test.step("the agent dock closes on Escape and returns focus to its toggle", async () => {

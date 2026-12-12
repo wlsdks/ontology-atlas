@@ -33,6 +33,20 @@
   "noHistory": "This repository has no commits to read.",
   "readError": "Could not read the commit history. Your dates are kept; try again.",
   "stale": "The repository changed while it was being read. Refresh to read it again.",
+  "failed": {
+    "readError": {
+      "title": "The commit history was not read",
+      "body": "Your dates are kept, so trying again reads this same period."
+    },
+    "stale": {
+      "title": "The repository changed during the read",
+      "body": "New commits arrived while Atlas read this period, so read it again to include them."
+    },
+    "sourceUnavailable": {
+      "title": "The code folder was not read",
+      "body": "Check that the connected folder is still there, then choose it again so Atlas may read it."
+    }
+  },
   "empty": "No commits found in this period.",
   "emptyHint": "Choose another period or refresh after new commits.",
   "repository": "Repository",

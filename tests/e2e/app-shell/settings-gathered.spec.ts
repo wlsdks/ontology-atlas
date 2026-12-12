@@ -36,24 +36,41 @@ test('the map view chosen in settings is the map\'s, and the map\'s own pick sho
   const chip = page.getByTestId('topology-view-3d');
   await expect(chip).toHaveAttribute('data-map-view', 'flat', { timeout: 60_000 });
 
+  // The sheet offers what the View menu offers: Flat and Neural, and no Hex relief row.
   await openSheetAt(page, 'map');
+  await expect(page.getByTestId('app-settings-map-view').getByRole('radio')).toHaveCount(2);
+  await expect(page.getByTestId('app-settings-hex-relief-row')).toHaveCount(0);
   await expect(changedMark(page, 'map-view')).toHaveCount(0);
-  await page.getByTestId('app-settings-map-view-hex').click();
-  await expect(page.getByTestId('app-settings-map-view-hex')).toHaveAttribute('aria-checked', 'true');
+  await page.getByTestId('app-settings-map-view-neural').click();
+  await expect(page.getByTestId('app-settings-map-view-neural')).toHaveAttribute('aria-checked', 'true');
   await expect(changedMark(page, 'map-view')).toHaveCount(1);
-  await page.getByTestId('app-settings-hex-relief').getByRole('radio', { name: 'On' }).click();
-  await expect(changedMark(page, 'hex-relief')).toHaveCount(1);
   await closeSheet(page);
-
-  await expect(chip).toHaveAttribute('data-map-view', 'hex');
-  await expect(page.getByTestId('hex-board-map')).toBeVisible({ timeout: 60_000 });
+  await expect(chip).toHaveAttribute('data-map-view', 'neural');
 
   await chip.click();
-  await page.getByTestId('topology-view-3d-choice-3d').click();
-  await expect(chip).toHaveAttribute('data-map-view', '3d');
+  await page.getByTestId('topology-view-3d-choice-flat').click();
+  await expect(chip).toHaveAttribute('data-map-view', 'flat');
+  await openSheetAt(page, 'map');
+  await expect(page.getByTestId('app-settings-map-view-flat')).toHaveAttribute('aria-checked', 'true');
+  await expect(changedMark(page, 'map-view')).toHaveCount(0);
+  await closeSheet(page);
+});
+
+test('a Hex board opened from an address keeps its segment and relief row in settings until left', async ({ page }) => {
+  await installDesktopRailRuntime(page);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/en/?guides=off&view=hex');
+  await page.getByTestId('first-run-open').click();
+  const chip = page.getByTestId('topology-view-3d');
+  await expect(chip).toHaveAttribute('data-map-view', 'hex', { timeout: 60_000 });
+  await expect(page.getByTestId('hex-board-map')).toBeVisible({ timeout: 60_000 });
 
   await openSheetAt(page, 'map');
-  await expect(page.getByTestId('app-settings-map-view-3d')).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByTestId('app-settings-map-view').getByRole('radio')).toHaveCount(3);
+  await expect(page.getByTestId('app-settings-map-view-hex')).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByTestId('app-settings-map-view-3d')).toHaveCount(0);
+  await page.getByTestId('app-settings-hex-relief').getByRole('radio', { name: 'On' }).click();
+  await expect(changedMark(page, 'hex-relief')).toHaveCount(1);
 
   const changedOnly = page.getByTestId('app-settings-changed-only');
   await changedOnly.click();
@@ -64,8 +81,16 @@ test('the map view chosen in settings is the map\'s, and the map\'s own pick sho
   await page.getByTestId('app-settings-changed-open-map-view').click();
   await page.getByRole('button', { name: 'Reset Map view to its default' }).click();
   await expect(page.getByTestId('app-settings-map-view-flat')).toHaveAttribute('aria-checked', 'true');
+  // Leaving Hex takes its relief row at once; its segment stays until the sheet closes.
+  await expect(page.getByTestId('app-settings-hex-relief-row')).toHaveCount(0);
+  await expect(page.getByTestId('app-settings-map-view-hex')).toHaveAttribute('aria-checked', 'false');
   await closeSheet(page);
   await expect(chip).toHaveAttribute('data-map-view', 'flat');
+
+  await openSheetAt(page, 'map');
+  await expect(page.getByTestId('app-settings-map-view').getByRole('radio')).toHaveCount(2);
+  await expect(page.getByTestId('app-settings-map-view-hex')).toHaveCount(0);
+  await closeSheet(page);
 });
 
 test('a Workshop read switched in settings stops on the Workshop, and the Workshop\'s switch shows in settings', async ({ page }) => {

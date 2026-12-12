@@ -4,7 +4,7 @@ import { installDesktopRailRuntime, mountDesktopVault } from "../desktop-rail-ar
 import { waitForPageSettled } from "../settle";
 
 /** The shortcut sheet lists cmd-K and `?`, so the shell must answer them on every rail screen. */
-const SCREENS = ["library", "git", "automations", "agents", "architecture"] as const;
+const SCREENS = ["library", "git", "changes", "agents", "architecture"] as const;
 
 async function focusContent(page: Page) {
   await page.evaluate(() => {

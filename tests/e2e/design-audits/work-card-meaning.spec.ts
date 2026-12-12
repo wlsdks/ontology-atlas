@@ -34,7 +34,7 @@ async function openFolder(page: Page, vectors: LibraryVectorsScript = {}, locale
 }
 
 /** Client-side, so the app session (and every run it holds) survives the move. */
-async function goTo(page: Page, destination: "map" | "library" | "architecture" | "automations") {
+async function goTo(page: Page, destination: "map" | "library" | "architecture" | "changes") {
   await rail(page).getByTestId(`app-nav-rail-item-${destination}`).click();
   if (destination === "map") await expect(page).toHaveURL(/\/topology\//);
   else await expect(page).toHaveURL(new RegExp(`/${destination}/`));
@@ -84,7 +84,7 @@ test.describe("search by meaning in the long-work seat", () => {
 
     await card(page).evaluate((element) => element.setAttribute("data-probe-identity", "kept"));
     await goTo(page, "architecture");
-    await goTo(page, "automations");
+    await goTo(page, "changes");
     await expect(card(page), "the same element survives two tabs").toHaveAttribute("data-probe-identity", "kept");
 
     await goToDesk(page);

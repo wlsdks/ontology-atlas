@@ -11,6 +11,7 @@ import type { AgentRow } from '../../model/agent-paths';
 import { chatAgentListOf, selectedEntryOf } from '../../model/chat-agents';
 import type { useAgentRuntimes } from '../../model/use-agent-runtimes';
 import { ChatAgentDetail } from './ChatAgentDetail';
+import { ChatAgentsEmpty } from './ChatAgentsEmpty';
 import { ChatAgentList } from './ChatAgentList';
 
 /**
@@ -40,6 +41,8 @@ export function ChatAgentsTab({
    * (`tests/contract/security/acp-disk-disclosure.contract.test.ts`).
    */
   const chatCanStart = list.here.some((entry) => entry.lane.action === 'chat');
+  /* Detection answered with no agent at all, so the detail has nothing to show but the way to look again. */
+  const nothingFound = runtimes.runtimes !== null && selected === null;
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4">
       <div data-testid="agents-lede" className={cn(PAGE_LEDE, 'flex items-center gap-1.5')}>
@@ -67,6 +70,8 @@ export function ChatAgentsTab({
               onOpenMcp={() => onOpenMcp(selected.client?.id ?? null)}
               onRuntimesChanged={runtimes.findAgain}
             />
+          ) : nothingFound ? (
+            <ChatAgentsEmpty checking={runtimes.checking} onFindAgain={runtimes.findAgain} />
           ) : null}
         </div>
       </div>

@@ -53,7 +53,7 @@ export function McpTab({
   return (
     <div className="grid min-w-0 content-start gap-8">
       <div className="grid min-w-0 gap-4">
-        <p data-testid="agents-lede" className={cn(PAGE_LEDE, 'flex items-center gap-1.5')}>
+        <p data-testid="agents-lede" className={cn(PAGE_LEDE, 'flex max-w-[var(--measure-prose)] items-center gap-1.5')}>
           {t('mcp.lede')} <TermHint term="mcp" />
         </p>
         <FolderServerBand handle={handle} connectedCount={connected} lastReadAt={lastReadAt} server={server} />
