@@ -30,7 +30,7 @@ export function SiteFooter({ motionLabels }: { motionLabels?: { pause: string; p
                 Ontology Atlas
               </p>
               {/* Nominative use; marks follow the stricter rule in docs/features/agents.md. */}
-              <p className="mt-3 max-w-[var(--measure-doc-column)] break-keep">{tFooter('trademarks')}</p>
+              <p className="mt-3 max-w-[var(--measure-prose)] break-keep">{tFooter('trademarks')}</p>
             </div>
             <div className="flex min-w-0 flex-col items-start gap-3">
               <p className="flex flex-wrap items-center gap-x-3 gap-y-2 text-[color:var(--color-text-tertiary)]">

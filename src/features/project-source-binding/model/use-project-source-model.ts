@@ -164,6 +164,19 @@ export function projectSlugForSource(
   return node.agentSlug || node.id.replace(/^project:/, "");
 }
 
+/**
+ * The project slugs of the open folder's project documents, named as the map names their nodes:
+ * the `slug` field, else the file name. O(docs).
+ */
+export function projectSlugsOfDocs(docs: readonly VaultDoc[]): string[] {
+  return docs.flatMap((doc) => {
+    if (doc.frontmatter.kind !== "project") return [];
+    const field = typeof doc.frontmatter.slug === "string" ? doc.frontmatter.slug.trim() : "";
+    const slug = field || doc.slug.split("/").pop() || doc.slug;
+    return slug ? [slug] : [];
+  });
+}
+
 export function useProjectSourceModel(input: {
   projectSlug: string | null;
   vaultHandle: FileSystemDirectoryHandle | null;

@@ -49,7 +49,7 @@ export function FaqSection() {
 function Answer({ paragraphs: [answer, ...after], className }: { paragraphs: string[]; className?: string }) {
   const { lead, gap, rest } = splitAnswer(answer);
   return (
-    <div className={cn('min-w-0 max-w-[38rem] text-reading leading-prose text-[color:var(--color-text-secondary)]', className)}>
+    <div className={cn('min-w-0 max-w-[var(--measure-prose)] text-reading leading-prose text-[color:var(--color-text-secondary)]', className)}>
       <p>
         <span className="text-[color:var(--color-text-primary)]">{lead}</span>
         {gap}
