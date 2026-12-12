@@ -140,6 +140,7 @@ impl Vectors {
         let spawned = std::thread::Builder::new()
             .name("vault-vectors".into())
             .spawn(move || {
+                let _one_thread = lock(&job_entry.thread);
                 lower_priority();
                 vectors.passes(&job_entry, first);
             });
