@@ -4,7 +4,8 @@ import { FIXTURE_VAULT } from "../fixture-vault";
 import { installDesktopRailRuntime } from "../desktop-rail-arrival-harness";
 import { dogfoodEvidenceVault } from "../hex-board-vaults";
 import { openMapOnApp } from "./open-map-on-app";
-import { waitForAnimationsDone } from "../settle";
+import { openSwitcher } from "../app-shell/app-chrome-harness";
+import { waitForAnimationsDone, waitForBoxStill } from "../settle";
 
 /**
  * The map's floating chrome is one surface per job: the command bar (folder, search, view,
@@ -125,10 +126,18 @@ async function openCrowdedMap(page: Page, locale: string, width: number, height:
 async function expectRestingChrome(page: Page, label: string, width: number) {
   await waitForAnimationsDone(page.getByTestId("map-command-bar"));
   const boxes = await expectNoOverlap(page, label);
-  // The keys settle once the map has drawn its lines; the fact then has room.
-  await expect(page.getByTestId("map-legend"), `${label}: the coverage fact has room at rest`).toHaveAttribute("data-coverage-shown", "true");
+  // The keys settle once the map has drawn its lines. A wide window then has room for the fact; in
+  // the smallest one the keys may take it, and then the folder popover says it.
+  const legend = page.getByTestId("map-legend");
+  if (width >= 1200) await expect(legend, `${label}: the coverage fact has room at rest`).toHaveAttribute("data-coverage-shown", "true");
+  await waitForBoxStill(legend);
   const fact = await expectFactWholeOrAbsent(page, label);
-  expect(fact.shown, `${label}: the coverage fact is drawn`).toBe(true);
+  if (!fact.shown) {
+    const popover = await openSwitcher(page);
+    await expect(popover.getByTestId("vault-switch-header-fact"), `${label}: no surface says the coverage fact`).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(popover).toHaveCount(0);
+  }
   // At rest with a folder open: the command bar, the agent surface, the legend and the camera group.
   await expect(page.locator("[data-chrome-group]:visible")).toHaveCount(4);
   // The agent surface keeps the command bar's row at every width.
@@ -210,12 +219,13 @@ async function expectLegendClearOfCamera(page: Page, label: string) {
   expect(Math.max(...keys), `${label}: a legend key runs under the camera group`).toBeLessThanOrEqual(cameraLeft);
 }
 
-type LegendSample = { width: number; keys: number; staleOpacity: number | null };
-type LegendWindow = Window & { __legendSamples?: LegendSample[]; __releaseEvidence?: () => void };
+type LegendSample = { width: number; keys: number };
+type LegendWindow = Window & { __legendSamples?: LegendSample[]; __staleKeyEntrances?: string[]; __releaseEvidence?: () => void };
 
 /**
  * Holds the Git walk's answer until the test lets it go, as the installed app's walk answers after
- * the map has arrived, and samples the legend on every frame it stands on the page.
+ * the map has arrived, and samples the legend on every frame it stands on the page. The stale key's
+ * entrance is heard as an event, which fires even when a busy machine draws none of its frames.
  */
 async function holdEvidenceAndSampleLegend(page: Page): Promise<void> {
   await page.addInitScript(() => {
@@ -230,15 +240,18 @@ async function holdEvidenceAndSampleLegend(page: Page): Promise<void> {
     }
     const samples: LegendSample[] = [];
     w.__legendSamples = samples;
+    const entrances: string[] = [];
+    w.__staleKeyEntrances = entrances;
+    document.addEventListener("animationstart", (event) => {
+      if ((event.target as Element).matches('[data-legend-slot="stale"][data-legend-key] > span')) entrances.push(event.animationName);
+    });
     const sample = () => {
       const legend = document.querySelector<HTMLElement>('[data-testid="map-legend"]');
       // Laid out and not hidden, at any opacity: a route still fading in shows what it holds.
       if (legend?.checkVisibility({ visibilityProperty: true })) {
-        const stale = legend.querySelector<HTMLElement>('[data-legend-slot="stale"][data-legend-key] > span');
         samples.push({
           width: legend.getBoundingClientRect().width,
           keys: legend.querySelectorAll("[data-legend-key]").length,
-          staleOpacity: stale ? Number(getComputedStyle(stale).opacity) : null,
         });
       }
       requestAnimationFrame(sample);
@@ -289,8 +302,7 @@ test("arrives on the map's own ground with its legend whole, then seats every le
   expect(samples[0]?.keys, "the legend first shows with its keys").toBeGreaterThanOrEqual(3);
   const widths = samples.map((s) => s.width);
   expect(Math.max(...widths) - Math.min(...widths), "the legend's width from its first frame to the stale key's arrival").toBeLessThanOrEqual(1);
-  const fading = samples.filter((s) => s.staleOpacity !== null && s.staleOpacity > 0.02 && s.staleOpacity < 0.98);
-  expect(fading.length, "the stale key fades in").toBeGreaterThan(0);
+  expect(await page.evaluate(() => (window as LegendWindow).__staleKeyEntrances), "the stale key fades in").toHaveLength(1);
 
   await page.setViewportSize({ width: 1040, height: 720 });
   await expect(page.getByTestId("map-camera-group").getByTestId("topology-scope-readout")).toBeVisible();

@@ -54,7 +54,8 @@ wording; a hunk where both sides changed behaviour goes back to an author.
 Keep both sides' keys in `messages/<locale>/<Namespace>.json`, resolve
 generated docs-vault JSON with `pnpm docs-vault:resolve-conflicts -- --dry-run`
 and then its write command, and recount a ratchet on the merged tree. Then
-`git add`, `git commit --no-edit`, and run `pnpm integration:add <slice branch>`
+`git add`, run `pnpm conflicts:resolve -- --check`, which names any line either
+side wrote that the result lacks, `git commit --no-edit`, and run `pnpm integration:add <slice branch>`
 again: it continues with the checks. After a fix commit for a red check, run
 it again too; it re-checks every path changed since that slice's merge.
 

@@ -8,7 +8,6 @@ import {
   partialLines,
   retentionDays,
   startingWeekAt,
-  thisWeekEmpty,
   ticksShown,
   weekIndexOf,
 } from './improve-format';
@@ -81,10 +80,3 @@ describe('ticksShown', () => {
   });
 });
 
-describe('thisWeekEmpty', () => {
-  it('reads too early only when no row has a figure for the last week', () => {
-    expect(thisWeekEmpty([weeklyRow([1, null]), weeklyRow([2, null])])).toBe(true);
-    expect(thisWeekEmpty([weeklyRow([1, null]), weeklyRow([2, 0])])).toBe(false);
-    expect(thisWeekEmpty([])).toBe(false);
-  });
-});

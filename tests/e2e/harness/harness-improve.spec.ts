@@ -77,6 +77,9 @@ function stateWith(overrides: Partial<HarnessImproveState> = {}): HarnessImprove
           ticks: [],
         },
       ],
+      startingSessions: 12,
+      weekSessions: [9, 0],
+      thisWeekEarly: true,
     },
     kept: [],
     loadedBytes: 11_480,
@@ -356,6 +359,9 @@ test.describe("harness improve", () => {
             ],
             ticks: [{ atMs: kind === "waitTurns" ? NOW - 20 * DAY_MS : NOW - 3 * DAY_MS, kind }],
           })),
+          startingSessions: 11,
+          weekSessions: [8, 10, 9, 0],
+          thisWeekEarly: true,
         },
       });
       await page.evaluate((next) => (window as unknown as { __improve: { changed(state: unknown): void } }).__improve.changed(next), judged);
@@ -377,6 +383,7 @@ test.describe("harness improve", () => {
         const card = proposals(page).first();
         await expect(card).toHaveAttribute("data-open", "true");
         await expect(card.getByTestId("harness-improve-overlap-limit")).toContainText(catalogue.kinds.overlap.limit);
+        await card.getByTestId("harness-improve-evidence-toggle").click();
         const evidence = card.getByTestId("harness-improve-evidence");
         await expect(evidence.getByRole("columnheader").last()).toHaveText(catalogue.evidence.colPeak);
         expect(await card.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);

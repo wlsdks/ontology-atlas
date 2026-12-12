@@ -105,7 +105,6 @@ test('returning from the Documents view keeps the selected map concept and searc
   await page.setViewportSize({ width: 1512, height: 982 });
   await loadVault(page, MIXED_LIBRARY_VAULT);
   const search = page.getByTestId('topology-index-search');
-  if (!(await search.isVisible())) await page.getByTestId('topology-index-tab').click();
   await search.fill('Settlement');
   await page.locator('[data-index-row="capability:settlement"]').click();
   // The Documents door is the last row of the map's View menu.

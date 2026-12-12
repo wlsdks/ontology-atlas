@@ -18,6 +18,10 @@ pub const SCHEMA: u32 = 1;
 /// first run. A row or Keep from before it reads 0; its waiting figure does not compare with one
 /// counted now.
 pub const WAIT_RULE: u32 = 1;
+/// How weekly figures are counted: 1 counts a session's overlap as clock time and a command that
+/// only waits as waiting; 2 counts a session by any of its files. Raise it when a kind's count changes, so a starting point kept from an
+/// earlier check is counted again and never set against weeks counted another way.
+pub const FIGURE_RULE: u32 = 2;
 /// At most this many proposals show at once; the rest are `more_count`.
 pub const MAX_PROPOSALS: usize = 3;
 /// After-sessions a kept change needs before it is judged without waiting for 28 days.
@@ -354,6 +358,18 @@ pub struct WeeklyRow {
 #[serde(rename_all = "camelCase")]
 pub struct Weekly {
     pub rows: Vec<WeeklyRow>,
+    /// Sessions in the starting point's week, a subagent run as its session; `None` before any check.
+    #[serde(default)]
+    pub starting_sessions: Option<u32>,
+    /// Sessions in each week cell's 7 days, in `rows[*].weeks` order.
+    #[serde(default)]
+    pub week_sessions: Vec<u32>,
+    /// This week has fewer sessions than a judgment needs, so its figures are too early to read.
+    #[serde(default)]
+    pub this_week_early: bool,
+    /// The `FIGURE_RULE` its starting points were counted under; 0 in findings from before it.
+    #[serde(default)]
+    pub figure_rule: u32,
 }
 
 /// A kept change's judgment. `low` and `high` are the band, `None` when it could not be drawn

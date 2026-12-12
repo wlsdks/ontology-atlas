@@ -9,7 +9,7 @@ use crate::harness_improve::contract::{
     Proposal, SessionRow, SessionStartLoad, MAX_PROPOSALS,
 };
 use serde::Deserialize;
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::OnceLock;
 
 /// Sessions a pattern must show in, within the last 7 days.
@@ -126,8 +126,20 @@ fn evidence(units: &[&Unit<'_>]) -> Vec<Evidence> {
             .total_cmp(&left.figure)
             .then(left.at_ms.cmp(&right.at_ms))
     });
-    rows.truncate(EVIDENCE_ROWS);
-    rows
+    // Each session's largest row first, so one busy session cannot fill the table alone.
+    let mut seen = BTreeSet::new();
+    let (firsts, rest): (Vec<Evidence>, Vec<Evidence>) = rows
+        .into_iter()
+        .partition(|row| seen.insert(row.session8.clone()));
+    let mut kept: Vec<Evidence> = firsts.into_iter().take(EVIDENCE_ROWS).collect();
+    kept.extend(rest.into_iter().take(EVIDENCE_ROWS - kept.len()));
+    kept.sort_by(|left, right| {
+        right
+            .figure
+            .total_cmp(&left.figure)
+            .then(left.at_ms.cmp(&right.at_ms))
+    });
+    kept
 }
 
 fn problem(kind: Kind, recent: &[Unit<'_>], shown: &[&Unit<'_>]) -> ProblemArgs {
@@ -224,7 +236,8 @@ pub(super) fn proposal(
 ) -> Option<Proposal> {
     let recent = units(recent_rows, kind);
     let shown: Vec<&Unit<'_>> = recent.iter().filter(|unit| unit.shows()).collect();
-    if shown.len() < MIN_PATTERN_SESSIONS {
+    let sessions: BTreeSet<&str> = shown.iter().map(|unit| unit.session8).collect();
+    if sessions.len() < MIN_PATTERN_SESSIONS {
         return None;
     }
     let cost: f64 = shown.iter().map(|unit| unit.cost).sum();

@@ -4,13 +4,15 @@
 //! end times every row keeps are compared, so a file the check did not read again still counts.
 //!
 //! One sweep over every ledger row, gone ones included, gives each row's figure, each command's
-//! "at once" and the proposal's peak, so the card's numbers always agree. A resumed or forked
+//! "at once" and the proposal's peak, so the card's numbers always agree. A session's figure is
+//! clock time: while its parallel subagents overlap at once, the stretch counts once, shared
+//! among its files by their own overlap, so it stays within the turn time shares divide by. A resumed or forked
 //! session copies its lines with their times into a new file; a command identical to the
 //! millisecond in two rows is that one command, counted once, in the row that started first.
 
 use super::WEEK_MS;
 use crate::harness_improve::contract::{Instance, Kind, KindFigure, SessionRow};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 /// The name an overlapped command's instance carries.
 const COMMAND: &str = "Bash";
@@ -60,10 +62,18 @@ fn commands(rows: &[&SessionRow]) -> Vec<(usize, u64, u64)> {
     out
 }
 
+/// What one sweep returns: every command, and each session's overlapped clock time by `session8`.
+struct Swept {
+    commands: Vec<Command>,
+    session_ms: HashMap<String, u64>,
+}
+
 /// Sweeps the commands in time order: each stretch between two events is credited to every
-/// command running then whose file is not the only one running, and every instant from
-/// `from` to `to` raises the "at once" of the commands running then.
-fn sweep(rows: &[&SessionRow], from: u64, to: u64) -> Vec<Command> {
+/// command running then whose file is not the only one running, and once to each session with
+/// such a command; every instant from `from` to `to` raises the "at once" of the commands running
+/// then. O(events × running).
+fn sweep(rows: &[&SessionRow], from: u64, to: u64) -> Swept {
+    let mut session_ms: HashMap<String, u64> = HashMap::new();
     let mut commands_out = Vec::new();
     let mut events: Vec<(u64, u8, usize)> = vec![(from, WINDOW, usize::MAX)];
     for (file, start, end) in commands(rows) {
@@ -85,6 +95,7 @@ fn sweep(rows: &[&SessionRow], from: u64, to: u64) -> Vec<Command> {
         if time > last {
             let span = time - last;
             let total = running.len() as u32;
+            let mut sessions: HashSet<&str> = HashSet::new();
             for running_id in &running {
                 let Some(file) = commands_out.get(*running_id).map(|command| command.file) else {
                     continue;
@@ -93,8 +104,15 @@ fn sweep(rows: &[&SessionRow], from: u64, to: u64) -> Vec<Command> {
                 if let Some(command) = commands_out.get_mut(*running_id) {
                     if total > own {
                         command.overlap_ms = command.overlap_ms.saturating_add(span);
+                        if let Some(row) = rows.get(file) {
+                            sessions.insert(row.session8.as_str());
+                        }
                     }
                 }
+            }
+            for session in sessions {
+                let ms = session_ms.entry(session.to_owned()).or_insert(0);
+                *ms = ms.saturating_add(span);
             }
         }
         last = time;
@@ -122,7 +140,10 @@ fn sweep(rows: &[&SessionRow], from: u64, to: u64) -> Vec<Command> {
             }
         }
     }
-    commands_out
+    Swept {
+        commands: commands_out,
+        session_ms,
+    }
 }
 
 /// Sets every row's overlap figure and its five most overlapped commands, replacing any earlier
@@ -130,7 +151,10 @@ fn sweep(rows: &[&SessionRow], from: u64, to: u64) -> Vec<Command> {
 /// before `now_ms`. A row whose long commands are unknown gets an unknown figure, which raises
 /// nothing.
 pub fn apply(rows: &mut [SessionRow], now_ms: u64) -> u32 {
-    let commands = {
+    let Swept {
+        commands,
+        session_ms,
+    } = {
         let borrowed: Vec<&SessionRow> = rows.iter().collect();
         sweep(&borrowed, now_ms.saturating_sub(WEEK_MS), now_ms)
     };
@@ -143,6 +167,31 @@ pub fn apply(rows: &mut [SessionRow], now_ms: u64) -> u32 {
     for command in &commands {
         by_file.entry(command.file).or_default().push(command);
     }
+    let file_ms = |file: usize| -> u64 {
+        by_file.get(&file).map_or(0, |own| {
+            own.iter()
+                .map(|command| command.overlap_ms)
+                .fold(0, u64::saturating_add)
+        })
+    };
+    let mut files_ms: HashMap<&str, u64> = HashMap::new();
+    for (file, row) in rows.iter().enumerate() {
+        let sum = files_ms.entry(row.session8.as_str()).or_insert(0);
+        *sum = sum.saturating_add(file_ms(file));
+    }
+    let clock_share: Vec<f64> = rows
+        .iter()
+        .enumerate()
+        .map(|(file, row)| {
+            let files = files_ms.get(row.session8.as_str()).copied().unwrap_or(0);
+            let clock = session_ms.get(&row.session8).copied().unwrap_or(0);
+            if files == 0 {
+                0.0
+            } else {
+                clock as f64 * file_ms(file) as f64 / files as f64
+            }
+        })
+        .collect();
     for (file, row) in rows.iter_mut().enumerate() {
         row.figures.retain(|figure| figure.kind != Kind::Overlap);
         row.largest
@@ -152,11 +201,7 @@ pub fn apply(rows: &mut [SessionRow], now_ms: u64) -> u32 {
             .into_iter()
             .filter(|command| command.overlap_ms > 0)
             .collect();
-        let total_ms = overlapped
-            .iter()
-            .map(|command| command.overlap_ms)
-            .fold(0, u64::saturating_add);
-        let minutes = total_ms as f64 / 60_000.0;
+        let minutes = clock_share.get(file).copied().unwrap_or(0.0) / 60_000.0;
         let known = row.long_commands.is_some();
         row.figures.push(KindFigure {
             kind: Kind::Overlap,

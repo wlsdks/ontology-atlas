@@ -66,7 +66,7 @@ function waitingText(state: HarnessImproveState, t: ImproveT): string | null {
 /**
  * Improve's status row: what the check is doing or when it last ended, how often it runs, and
  * Check now beside that popover, never inside it. Pressing Check now closes the popover first.
- * `bare` drops the row's plane and the words for a repository never checked, where the block
+ * `bare` leads with the controls and drops the words for a repository never checked, where the block
  * around it already says so.
  */
 export function ImproveStatus({
@@ -156,7 +156,7 @@ export function ImproveStatus({
   return (
     <div
       data-testid="harness-improve-status-row"
-      className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-card border border-[color:var(--color-border-soft)] bg-[color:var(--color-overlay-1)] py-2 pl-3.5 pr-2"
+      className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2"
     >
       {text}
       {controls}
