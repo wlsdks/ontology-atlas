@@ -10,6 +10,7 @@ import { TaxonomyProvider } from '@/features/taxonomy';
 import { OntologyLiveBaselineInit, OpenVaultRevisionSender } from '@/features/vault-ontology';
 import { useWorkbenchMessages, type MessageCatalog } from '@/i18n/workbench-catalog';
 import type { AppLocale } from '@/i18n/locales';
+import { LINUX_SHIPPED } from '@/shared/config/site/release-platforms.generated';
 import { ToastProvider, TooltipProvider } from '@/shared/ui';
 import { AppOnlyPage } from '@/views/app-only';
 import { AcpChatPanelKeeper } from '@/widgets/acp-chat-panel';
@@ -29,7 +30,7 @@ function AppOnlyFace({ locale, messages }: { locale: AppLocale; messages: Messag
   return (
     <IntlProvider locale={locale} messages={{ appOnly: messages.appOnly }}>
       <BootFrameRemover />
-      <AppOnlyPage locale={locale} />
+      <AppOnlyPage locale={locale} linuxShipped={LINUX_SHIPPED} />
     </IntlProvider>
   );
 }

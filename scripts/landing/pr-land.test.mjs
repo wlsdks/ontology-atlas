@@ -11,7 +11,7 @@ import { component, fakeWorld, runConductor, called } from '../lib/landing/pr-la
 import { createGithub } from '../lib/landing/pr-land/github-cli.mjs';
 import { runSharedTests, sharedTestCommands, sharedTestPlan } from '../lib/landing/pr-land/shared-tests.mjs';
 import { runPrLand } from './pr-land.mjs';
-import { EJECTED_MARKER, LANDED_MARKER, RED_CLOSE_PREFIX } from '../lib/landing/landing-train.mjs';
+import { EJECTED_MARKER, LANDED_MARKER, QUEUE_LABEL, RED_CLOSE_PREFIX } from '../lib/landing/landing-train.mjs';
 
 describe('the conductor runs trains', () => {
   for (const mode of ['train', 'fast']) {
@@ -194,6 +194,19 @@ describe('the conductor runs trains', () => {
     assert.ok(note.startsWith(EJECTED_MARKER));
     assert.match(note, /Unit · Contract FAILURE https:\/\/github.com\/wlsdks\/ontology-atlas\/actions\/runs\/777/);
     assert.deepEqual(world.pulls.get(3).labels, []);
+  });
+
+  it('ejects a train red at a Rust lint step without rerunning it, since the same commit fails it again', () => {
+    const lint = (failedSteps) => () => [{ id: 1, name: 'MCP', status: 'completed', conclusion: 'failure', runner_name: 'r', steps: 9, failed_steps: failedSteps }];
+    const settled = fakeWorld({ prs: [component(7)], queued: [7], ci: () => red(['MCP'], 993), runJobs: lint(['Lint Rust with clippy']) });
+    assert.deepEqual(runConductor(settled).landed, []);
+    assert.equal(called(settled, 'rerunFailed').length, 0, 'clippy on run 48830763959 failed again on its rerun');
+    assert.ok(settled.pulls.get(7).comments.at(-1).body.startsWith(EJECTED_MARKER));
+    assert.match(settled.out.join('\n'), /red at Lint Rust with clippy, which a rerun of the same commit cannot change/);
+
+    const tests = fakeWorld({ prs: [component(7)], queued: [7], ci: () => red(['MCP'], 994), runJobs: lint(['Rust tests of the app and platform crates on Windows']) });
+    runConductor(tests);
+    assert.equal(called(tests, 'rerunFailed').length, 1, 'a failed test step still gets its one rerun');
   });
 
   it('reruns the failed jobs of a lone red train once instead of ejecting, flagged or not', () => {
@@ -380,6 +393,54 @@ describe('a speculative second train', () => {
     assert.match(called(world, 'openPr')[2][1].body, /onto train #2002/, 'the second half was cut on the first half');
   });
 
+  it('closes the train still in flight before an error releases the lock', () => {
+    // A lands; reading B then throws, as `gh pr view` does once the conductor's working
+    // directory is removed. The released lock no longer records B, so only this conductor can close it.
+    const running = REQUIRED_CONTEXTS.map((name) => ({ name, status: 'IN_PROGRESS', conclusion: '', startedAt: '2026-09-26T10:01:00Z' }));
+    const world = fakeWorld({ prs: prs(), queued: [1, 2, 3, 4], ci: (numbers) => (numbers.includes(3) ? running : green()) });
+    const readPr = world.deps.gh.readPr;
+    world.deps.gh.readPr = (number) => {
+      if (number === 2002 && world.pulls.get(2001).state === 'MERGED') {
+        throw new Error('gh pr view 2002 failed: failed to run git: fatal: Unable to read current working directory: No such file or directory');
+      }
+      return readPr(number);
+    };
+
+    assert.throws(() => runConductor(world, { batch: 2 }), /Unable to read current working directory/);
+
+    assert.equal(world.pulls.get(2001).state, 'MERGED');
+    assert.equal(world.pulls.get(2002).state, 'CLOSED', 'the speculative train is not left open');
+    const bBranch = called(world, 'createBranch')[1][1];
+    assert.ok(called(world, 'deleteBranch').some(([, branch]) => branch === bBranch), 'its branch is deleted');
+    const released = index(world, 'releaseLock', ([, ref]) => ref === LOCK_REF);
+    assert.ok(index(world, 'closePr', ([, n]) => n === 2002) < released, 'closed before the lock is released');
+    assert.equal(world.locks.has(LOCK_REF), false, 'the lock is released all the same');
+    for (const n of [3, 4]) assert.deepEqual(world.pulls.get(n).labels.map((l) => l.name), [QUEUE_LABEL], `#${n} stays queued`);
+  });
+
+  it('deletes the branch of a train in flight even when closing it fails too', () => {
+    // Without a working directory `gh pr close` fails like `gh pr view`; `gh api` still deletes the branch.
+    const running = REQUIRED_CONTEXTS.map((name) => ({ name, status: 'IN_PROGRESS', conclusion: '', startedAt: '2026-09-26T10:01:00Z' }));
+    const world = fakeWorld({ prs: prs(), queued: [1, 2, 3, 4], ci: (numbers) => (numbers.includes(3) ? running : green()) });
+    const gone = () => world.pulls.get(2001).state === 'MERGED';
+    const readPr = world.deps.gh.readPr;
+    world.deps.gh.readPr = (number) => {
+      if (number === 2002 && gone()) throw new Error('gh pr view 2002 failed: Unable to read current working directory');
+      return readPr(number);
+    };
+    const closePr = world.deps.gh.closePr;
+    world.deps.gh.closePr = (number, body) => {
+      if (number === 2002 && gone()) throw new Error('gh pr close 2002 failed: Unable to read current working directory');
+      return closePr(number, body);
+    };
+
+    assert.throws(() => runConductor(world, { batch: 2 }), /Unable to read current working directory/);
+
+    const bBranch = called(world, 'createBranch')[1][1];
+    assert.ok(called(world, 'deleteBranch').some(([, branch]) => branch === bBranch), 'its branch is deleted');
+    assert.equal(world.locks.has(LOCK_REF), false, 'the lock is released all the same');
+  });
+
   it('keeps one train in flight with --no-speculate', () => {
     const world = fakeWorld({ prs: prs(), queued: [1, 2, 3, 4] });
     runConductor(world, { batch: 2, speculate: false });
@@ -463,6 +524,17 @@ describe('pnpm pr:land <n>, end to end against the fake', () => {
     assert.equal(land(world, ['27']), 0);
     assert.equal(called(world, 'markReady').length, 0);
     assert.equal(called(world, 'mergePr')[0][1], 27);
+  });
+
+  it('hands back an own run red at a Rust lint step without rerunning it', () => {
+    const world = fakeWorld({
+      prs: [component(31)],
+      ownCi: () => red(['MCP'], 4343),
+      runJobs: () => [{ id: 1, name: 'MCP', status: 'completed', conclusion: 'failure', runner_name: 'r', steps: 9, failed_steps: ['Lint Rust with clippy'] }],
+    });
+    assert.equal(land(world, ['31']), 1);
+    assert.equal(called(world, 'rerunFailed').length, 0);
+    assert.match(world.out.join('\n'), /was not rerun \(it failed at Lint Rust with clippy, which a rerun of the same commit cannot change\)/);
   });
 
   it('hands a red own run back to its author, unqueued and without a train', () => {

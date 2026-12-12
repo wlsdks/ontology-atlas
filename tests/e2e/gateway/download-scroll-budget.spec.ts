@@ -135,7 +135,6 @@ async function parked(page: Page, viewport: { width: number; height: number }): 
   // Each block's drawing plays while the leg rests on it.
   const stops = [
     { id: "gateway-harness", attribute: "data-gateway-harness", value: /playing/ },
-    { id: "gateway-start-steps", attribute: "data-gateway-entrance", value: /entering|still/ },
   ];
   for (const { id, attribute, value } of stops) {
     const top = await topOf(id);

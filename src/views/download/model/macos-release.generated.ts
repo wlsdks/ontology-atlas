@@ -57,6 +57,25 @@ export interface WindowsRelease {
   readonly assets: readonly WindowsReleaseAsset[];
 }
 
+export interface LinuxReleaseAsset {
+  readonly format: 'deb' | 'rpm' | 'appimage';
+  readonly fileName: string;
+  readonly sizeBytes: number;
+  readonly sha256: string;
+  readonly downloadUrl: string;
+  /** Whether GitHub holds a build record for this digest; absent when the lookup failed. */
+  readonly attested?: boolean;
+}
+
+export interface LinuxRelease {
+  readonly published: boolean;
+  readonly prerelease: boolean;
+  readonly tag: string;
+  readonly publishedAt: string | null;
+  readonly releaseUrl: string;
+  readonly assets: readonly LinuxReleaseAsset[];
+}
+
 export const MACOS_RELEASE: MacosRelease = {
   published: true,
   prerelease: false,
@@ -92,4 +111,13 @@ export const WINDOWS_RELEASE: WindowsRelease = {
       signed: false,
     },
   ],
+};
+
+export const LINUX_RELEASE: LinuxRelease = {
+  published: false,
+  prerelease: false,
+  tag: "v2.10.14",
+  publishedAt: "2026-12-10T21:57:30Z",
+  releaseUrl: "https://github.com/wlsdks/ontology-atlas/releases/tag/v2.10.14",
+  assets: [],
 };

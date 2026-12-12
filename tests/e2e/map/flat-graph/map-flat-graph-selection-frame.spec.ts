@@ -163,16 +163,15 @@ async function expectFramed(page: Page, id: string, dial: DialProbe, clickedZoom
     expect(stacked, "capability, element and count names overlapping one another").toEqual([]);
 }
 
-for (const viewport of [{ width: 1920, height: 1080 }, { width: 1512, height: 982 }]) {
-  test(`at ${viewport.width} wide a selected capability's domain and lit neighbours are named inside the free map, clear of the panel and of its lines`, async ({ page }) => {
-    test.setTimeout(180_000);
-    await page.setViewportSize(viewport);
-    await openVault(page);
-    const id = await hubNearPanel(page);
-    const { dial, clickedZoom } = await selectOnMap(page, id);
-    await expectFramed(page, id, dial, clickedZoom);
-  });
-}
+// The laptop window frames a capability in the retarget case below.
+test("at 1920 wide a selected capability's domain and lit neighbours are named inside the free map, clear of the panel and of its lines", async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await openVault(page);
+  const id = await hubNearPanel(page);
+  const { dial, clickedZoom } = await selectOnMap(page, id);
+  await expectFramed(page, id, dial, clickedZoom);
+});
 
 test("a capability clicked on the map while another is selected frames and names as a fresh selection does, its element names yielding", async ({ page }) => {
   test.setTimeout(180_000);
@@ -249,49 +248,47 @@ async function expectMembersApart(page: Page, id: string, star: ReadonlySet<stri
   expect(apart >= apartMax! - EDGE_PX || fills, `closest members ${apart.toFixed(1)} px apart, star ${Math.round(spanX)} x ${Math.round(spanY)} in ${Math.round(r.maxX - r.minX)} x ${Math.round(r.maxY - r.minY)}`).toBe(true);
 }
 
-for (const viewport of [{ width: 1920, height: 1080 }, { width: 1512, height: 949 }]) {
-  test(`at ${viewport.width} wide a domain chosen in the explorer frames its star, name and reach line between the explorer and the detail panel, its members apart`, async ({ page }) => {
-    test.setTimeout(180_000);
-    await page.setViewportSize(viewport);
-    await openVault(page);
-    const { id, star, before } = await domainNearPanel(page);
-    const row = page.locator(`[data-testid="topology-index-panel"] [data-index-row="${id}"]`);
-    await expect(row, "the explorer lists the domain at rest").toBeVisible();
-    await row.click();
-    await expect.poll(() => page.evaluate(() => window.__atlasMap!.selection().nodeId)).toBe(id);
-    await waitForMapStill(page, { what: "camera" });
-    await expect.poll(() => page.evaluate(() => window.__atlasMap!.dialMotionSettled?.() === true)).toBe(true);
-    const dial = await page.evaluate(() => window.__atlasMap!.dial!() as DialProbe);
-    const panels = await page.evaluate(() => window.__atlasMap!.obstacleInsets());
-    expect(panels?.left ?? 0, "the explorer is open on the left").toBeGreaterThan(0);
-    expect(panels?.right ?? 0, "the detail panel is open on the right").toBeGreaterThan(0);
-    expect(dial.freeRect.minX, "the free map starts past the explorer").toBeGreaterThanOrEqual(panels!.left);
-    await expectDomainFramed(page, id, star, before, dial);
-    await expectMembersApart(page, id, star, dial);
-  });
-}
+// The narrowest free map, between the explorer and the detail panel; the wide window frames a domain
+// pressed on the map below.
+test("at 1512 wide a domain chosen in the explorer frames its star, name and reach line between the explorer and the detail panel, its members apart", async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.setViewportSize({ width: 1512, height: 949 });
+  await openVault(page);
+  const { id, star, before } = await domainNearPanel(page);
+  const row = page.locator(`[data-testid="topology-index-panel"] [data-index-row="${id}"]`);
+  await expect(row, "the explorer lists the domain at rest").toBeVisible();
+  await row.click();
+  await expect.poll(() => page.evaluate(() => window.__atlasMap!.selection().nodeId)).toBe(id);
+  await waitForMapStill(page, { what: "camera" });
+  await expect.poll(() => page.evaluate(() => window.__atlasMap!.dialMotionSettled?.() === true)).toBe(true);
+  const dial = await page.evaluate(() => window.__atlasMap!.dial!() as DialProbe);
+  const panels = await page.evaluate(() => window.__atlasMap!.obstacleInsets());
+  expect(panels?.left ?? 0, "the explorer is open on the left").toBeGreaterThan(0);
+  expect(panels?.right ?? 0, "the detail panel is open on the right").toBeGreaterThan(0);
+  expect(dial.freeRect.minX, "the free map starts past the explorer").toBeGreaterThanOrEqual(panels!.left);
+  await expectDomainFramed(page, id, star, before, dial);
+  await expectMembersApart(page, id, star, dial);
+});
 
-for (const viewport of [{ width: 1920, height: 1080 }, { width: 1512, height: 982 }]) {
-  test(`at ${viewport.width} wide a domain the detail panel would cover frames its member star clear and apart, its names off its lines`, async ({ page }) => {
-    test.setTimeout(180_000);
-    await page.setViewportSize(viewport);
-    await openVault(page);
-    const { id, star, before } = await domainNearPanel(page);
-    const { dial } = await selectOnMap(page, id);
-    await expectDomainFramed(page, id, star, before, dial);
-    await expectMembersApart(page, id, star, dial);
+test("at 1920 wide a domain the detail panel would cover frames its member star clear and apart, its names off its lines", async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await openVault(page);
+  const { id, star, before } = await domainNearPanel(page);
+  const { dial } = await selectOnMap(page, id);
+  await expectDomainFramed(page, id, star, before, dial);
+  await expectMembersApart(page, id, star, dial);
 
-    const lines = dial.strips.filter((s) => /^(needs|neededBy):/.test(s.flowKey));
-    const partners = [...new Set(lines.flatMap((s) => s.flowKey.slice(s.flowKey.indexOf(":") + 1).split(">")))].filter((end) => end !== id);
-    expect(partners.length, "the domain has partner domains").toBeGreaterThan(0);
+  const lines = dial.strips.filter((s) => /^(needs|neededBy):/.test(s.flowKey));
+  const partners = [...new Set(lines.flatMap((s) => s.flowKey.slice(s.flowKey.indexOf(":") + 1).split(">")))].filter((end) => end !== id);
+  expect(partners.length, "the domain has partner domains").toBeGreaterThan(0);
 
-    const lit = new Set([...star, ...partners]);
-    const crossed = dial.texts
-      .filter((t) => t.id !== null && lit.has(t.id) && !t.backed)
-      .flatMap((t) => lines.filter((s) => crossesBox(s, t.box)).map((s) => `${t.role}:${t.id} x ${s.flowKey}`));
-    expect(crossed, "unbacked lit names a domain line runs through").toEqual([]);
-  });
-}
+  const lit = new Set([...star, ...partners]);
+  const crossed = dial.texts
+    .filter((t) => t.id !== null && lit.has(t.id) && !t.backed)
+    .flatMap((t) => lines.filter((s) => crossesBox(s, t.box)).map((s) => `${t.role}:${t.id} x ${s.flowKey}`));
+  expect(crossed, "unbacked lit names a domain line runs through").toEqual([]);
+});
 
 /** Canvas boxes of what covers the map: each side panel out to its canvas edge, the key's words and the command bar. */
 const chromeBoxes = (page: Page) => page.evaluate(() => {

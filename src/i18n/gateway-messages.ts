@@ -12,12 +12,10 @@
  */
 export const GATEWAY_MESSAGE_PATHS = [
   'agentConnect',
-  'agents.models',
   'conceptReach',
   'download',
   'edgeTypes',
   'featuresMisc.vaultDiffToaster',
-  'firstRun',
   'footer',
   'gatewayNav',
   'harness',
@@ -29,7 +27,6 @@ export const GATEWAY_MESSAGE_PATHS = [
   'sampleMap',
   'topology.canvas',
   'topology.controls',
-  'topology.startSteps.analyze',
   'topologyWidgets.keyboardWalk',
 ] as const;
 

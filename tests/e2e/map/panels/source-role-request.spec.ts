@@ -32,27 +32,29 @@ const REQUEST_PATTERN = new RegExp(`^${REQUEST_OPENING.replace(/[.`]/g, "\\$&")}
 const sentAnything = (page: Page) =>
   page.evaluate(() => (window as unknown as { __nativeCalls: { command: string }[] }).__nativeCalls.some((call) => call.command === "acp_send"));
 
-test("a folder with no code locations hands the request to the ready in-app agent", async ({ page }) => {
+test("a folder with no code locations hands the request to the ready in-app agent, from the panel and from full detail", async ({ page }) => {
   await installDesktopRailRuntime(page, vault, { fast: [RUNTIME], probed: [RUNTIME] }, { replaceFixture: true });
   await openProjectPanel(page);
+  const composer = page.getByTestId("acp-chat-panel").getByRole("textbox");
 
   await page.getByTestId("map-project-source-action").click();
-  await expect(page.getByTestId("acp-chat-panel").getByRole("textbox")).toHaveValue(REQUEST_PATTERN);
+  await expect(composer).toHaveValue(REQUEST_PATTERN);
   await expect(page.getByTestId("full-detail")).toHaveCount(0);
   // Seating a request never sends it.
   expect(await sentAnything(page)).toBe(false);
-});
 
-test("the same step inside the project's full detail closes the dialog over the chat", async ({ page }) => {
-  await installDesktopRailRuntime(page, vault, { fast: [RUNTIME], probed: [RUNTIME] }, { replaceFixture: true });
-  await openProjectPanel(page);
-
-  await page.getByRole("button", { name: "Details", exact: true }).click();
-  const fullDetail = page.getByTestId("full-detail");
-  await fullDetail.getByRole("button", { name: "Ask the agent", exact: true }).click();
-  await expect(fullDetail).toHaveCount(0);
-  await expect(page.getByTestId("acp-chat-panel").getByRole("textbox")).toHaveValue(REQUEST_PATTERN);
-  expect(await sentAnything(page)).toBe(false);
+  await test.step("the same step inside the project's full detail closes the dialog over the chat", async () => {
+    // The chat stands over the project's panel: close it, emptied, as a person would.
+    await composer.fill("");
+    await page.getByTestId("topology-vault-agent-toggle").click();
+    await expect(page.getByTestId("acp-chat-panel")).toBeHidden();
+    await page.getByRole("button", { name: "Details", exact: true }).click();
+    const fullDetail = page.getByTestId("full-detail");
+    await fullDetail.getByRole("button", { name: "Ask the agent", exact: true }).click();
+    await expect(fullDetail).toHaveCount(0);
+    await expect(composer).toHaveValue(REQUEST_PATTERN);
+    expect(await sentAnything(page)).toBe(false);
+  });
 });
 
 test("without an in-app agent the same step copies the request", async ({ page }) => {

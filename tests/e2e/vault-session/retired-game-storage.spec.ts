@@ -46,11 +46,3 @@ for (const populated of [false, true]) {
     expect(result.values).toEqual(result.expected);
   });
 }
-
-test('first-run folder entry has no personal-game door', async ({ page }) => {
-  await installDesktopRailRuntime(page);
-  await page.goto('/en/?guides=off');
-  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-  await expect(page.getByTestId('companion-home')).toHaveCount(0);
-  await expect(page.getByTestId('companion-trigger')).toHaveCount(0);
-});

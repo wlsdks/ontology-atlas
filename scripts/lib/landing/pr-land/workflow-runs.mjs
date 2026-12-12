@@ -50,6 +50,37 @@ function neverAcquiredRunner(job) {
   return job?.status === 'completed' && job.conclusion === 'cancelled' && !job.runner_name && Number(job.steps ?? 0) === 0;
 }
 
+/**
+ * Steps whose verdict a rerun of the same commit cannot change: Rust's compiler and linter. Measured
+ * from 2026-12-10 to 12-12: 6 of the red CI runs failed only at `Lint Rust with clippy`, and each
+ * one-time rerun spent five to nine minutes of the queue to fail the same way.
+ */
+const DETERMINISTIC_STEP = /\bclippy\b|^Check the app crate on Linux$/;
+
+/**
+ * The deterministic steps a failed check failed at, or null when none did. One such step is enough:
+ * a rerun goes green only when every failure clears, and this one fails again on the same commit
+ * (run 48830763959 failed at clippy on Windows and at installing nextest on macOS; its rerun failed
+ * at clippy again). `jobsOf(runId)` lists a run's jobs with `failed_steps`; a run it cannot read is
+ * not judged, so the rerun still happens.
+ */
+export function deterministicRed({ failed = [], jobsOf }) {
+  const steps = new Set();
+  const listed = new Map();
+  for (const check of failed) {
+    if (String(check.conclusion ?? '').toUpperCase() !== 'FAILURE') continue;
+    const url = check.url ?? check.detailsUrl;
+    const runId = runIdFromUrl(url);
+    if (!runId) continue;
+    if (!listed.has(runId)) listed.set(runId, jobsOf(runId));
+    const jobs = listed.get(runId);
+    if (!Array.isArray(jobs)) continue;
+    const job = jobs.find((candidate) => candidate.id === jobIdFromUrl(url)) ?? jobs.find((candidate) => candidate.name === check.name);
+    for (const name of Array.isArray(job?.failed_steps) ? job.failed_steps : []) if (DETERMINISTIC_STEP.test(name)) steps.add(name);
+  }
+  return steps.size > 0 ? [...steps] : null;
+}
+
 const runIdFromUrl = (url) => /\/actions\/runs\/(\d+)/.exec(String(url ?? ''))?.[1] ?? null;
 const jobIdFromUrl = (url) => Number(/\/actions\/runs\/\d+\/job\/(\d+)/.exec(String(url ?? ''))?.[1] ?? Number.NaN);
 

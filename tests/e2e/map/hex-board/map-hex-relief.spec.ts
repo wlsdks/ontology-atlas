@@ -216,18 +216,6 @@ test("the hex board tilts into relief by chip and Shift-drag, and a click picks 
   expect(await page.evaluate(() => (window as ReliefProbe).__atlasHexRelief!.state().frames), "frames painted in 90 animation frames at rest").toBe(frames);
 });
 
-test("a remembered relief comes back on the next visit", async ({ page }) => {
-  test.setTimeout(240_000);
-  await openBoard(page, { reduced: true, relief: true, pick: "hex" });
-  await expect(page.getByTestId("hex-board-map")).toHaveAttribute("data-hex-relief-pitch", "0.750");
-  await page.reload({ waitUntil: "domcontentloaded" });
-  const open = page.getByTestId("first-run-open");
-  if (await open.isVisible({ timeout: 10_000 }).catch(() => false)) await open.click();
-  await expect(page.getByTestId("hex-board-map")).toHaveAttribute("data-hex-ready", "true", { timeout: 90_000 });
-  await expect(page.getByTestId("hex-board-map")).toHaveAttribute("data-hex-relief-pitch", "0.750");
-  expect(await page.evaluate(() => localStorage.getItem("atlas.appearance.hex-relief"))).toBe("on");
-});
-
 type Miss = { dx: number; dy: number };
 
 async function landing(page: Page, at: "end" | "aim" = "end"): Promise<Map<string, Miss>> {

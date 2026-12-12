@@ -19,7 +19,7 @@ async function openFullDetail(page: Page) {
 test.describe("full detail on the dogfood vault", () => {
   test.setTimeout(150000);
 
-  test("opens as a centred modal over the map and closes back to its button on Escape", async ({ page }) => {
+  test("opens as a centred modal over the map and closes back to its button on Escape, even while it still enters", async ({ page }) => {
     await arrive(page, VIEWPORT);
     const dialog = await openFullDetail(page);
     await waitForAnimationsDone(dialog);
@@ -34,12 +34,11 @@ test.describe("full detail on the dogfood vault", () => {
     await page.keyboard.press("Escape");
     await expect(dialog).toHaveCount(0);
     await expect.poll(() => activeTestId(page)).toBe("map-detail-panel-open-full-detail");
-  });
 
-  test("an Escape pressed while the sheet still enters closes it and returns focus", async ({ page }) => {
-    await arrive(page, VIEWPORT);
+    // An Escape pressed while the sheet still enters closes it and returns focus too.
     await page.emulateMedia({ reducedMotion: "no-preference" });
-    const dialog = await openFullDetail(page);
+    await page.getByTestId("map-detail-panel-open-full-detail").click();
+    await expect(dialog).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(dialog).toHaveCount(0);
     await expect(page.getByTestId("map-detail-panel")).toBeVisible();

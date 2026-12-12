@@ -178,34 +178,4 @@ test.describe("a scheduled recheck", () => {
     expect(ledger).toContain(`"undoOf":"${RUN.id}"`);
     await capture(page, testInfo, "recheck-undone-en");
   });
-
-  test("schedules a recheck from blocks with its sentence and size", async ({ page }, testInfo) => {
-    await openOntologyAutomations(page, "en");
-    await page.getByTestId("automations-new").click();
-    await page.getByTestId("automation-change-block").click();
-    await page.getByTestId("automation-pick-recheckConcepts").click();
-    await page.getByTestId("automation-block-then").click();
-    await page.getByTestId("automation-pick-markAccurate").click();
-    await expect(page.getByTestId("automation-preview")).toHaveAttribute("data-preview", "recheckMark");
-    await expect(page.getByTestId("automation-cost")).toContainText("up to 10 concepts and at most 200 kB of text");
-    await capture(page, testInfo, "recheck-builder-en");
-  });
-
-  test("reads in Korean, results dialog included", async ({ page }, testInfo) => {
-    await openOntologyAutomations(page, "ko");
-    await page.getByTestId(`automation-${RECHECK.id}`).click();
-    await page.locator(`[data-run-id="${RUN.id}"]`).getByTestId("recheck-view-results").click();
-    const dialog = page.getByTestId("recheck-results-dialog");
-    await expect(dialog.getByTestId("recheck-undo-concept")).toBeVisible();
-    await expect(dialog.getByTestId("recheck-undo-run")).toBeVisible();
-    await capture(page, testInfo, "recheck-results-ko");
-    await page.keyboard.press("Escape");
-    await page.getByTestId("automations-new").click();
-    await page.getByTestId("automation-change-block").click();
-    await page.getByTestId("automation-pick-recheckConcepts").click();
-    await page.getByTestId("automation-block-then").click();
-    await page.getByTestId("automation-pick-markAccurate").click();
-    await expect(page.getByTestId("automation-cost")).toContainText("200");
-    await capture(page, testInfo, "recheck-builder-ko");
-  });
 });

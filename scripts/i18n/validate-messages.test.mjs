@@ -499,17 +499,17 @@ describe('i18n message catalog', () => {
     );
   });
 
-  /* A property, not a sentence: the lede must name a coding agent and MCP. */
+  /* A property, not a sentence: the first screen's Codebase door must name a coding agent and MCP. */
   it('names the coding agent and the protocol on the gateway first screen, in both languages', async () => {
     for (const locale of ['en', 'ko']) {
       const messages = await readJson(path.join(MESSAGES_DIR, `${locale}.json`));
-      const lead = messages.download.heroLead;
+      const door = Object.values(messages.download.doors.code.points).join(' ');
       assert.match(
-        lead,
+        door,
         /Claude Code/,
-        `${locale} gateway lede must name the coding agent the reader already runs`,
+        `${locale} Codebase door must name the coding agent the reader already runs`,
       );
-      assert.match(lead, /\bMCP\b/, `${locale} gateway lede must name how the agent reaches Atlas`);
+      assert.match(door, /\bMCP\b/, `${locale} Codebase door must name how the agent reaches Atlas`);
     }
   });
 });

@@ -16,7 +16,7 @@ import {
 } from "./library-turn-run-fixture";
 
 /** Every top-level tab but the Library, where the walk starts. */
-const WALK_TABS = ["map", "architecture", "automations", "projects", "agents", "changes", "git"] as const;
+const WALK_TABS = ["map", "architecture", "projects", "agents", "changes", "git"] as const;
 
 const card = (page: Page) => page.getByTestId("work-run-card");
 

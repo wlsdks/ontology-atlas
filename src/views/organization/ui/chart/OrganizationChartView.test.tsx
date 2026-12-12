@@ -12,11 +12,11 @@ import { OrganizationChartView } from './OrganizationChartView';
 /** The crate's own answer for its committed fixture folder. */
 const CHART = golden as OrganizationChart;
 
-async function renderChart(onAddToMeeting: (slug: string) => void = () => undefined) {
+async function renderChart(onAddToMeeting: (slug: string) => void = () => undefined, chart: OrganizationChart = CHART) {
   return renderInAppRouter(
     <IntlProvider locale="en" messages={enMessages}>
       <OrganizationChartView
-        chart={CHART}
+        chart={chart}
         rootPath="/folder"
         turnRunning={false}
         documents={new Map()}
@@ -131,5 +131,28 @@ describe('the org chart drawn from the crate\'s answer', () => {
     expect(floorStop.tabIndex).toBe(-1);
     fireEvent.keyDown(document.activeElement!, { key: 'End' });
     expect(document.activeElement?.getAttribute('aria-label')).toBe('Operations manager · No holder on file');
+  });
+
+  it('folds forty-one seats, opens the first room with a difference, and opening another folds it', async () => {
+    const unit = (slug: string, title: string, counts: { seats: number; differ?: number; pastDue?: number }) => ({
+      slug, title, partOf: null, partOfDiffers: false, ended: null, holds: [], differ: 0, pastDue: 0, ...counts,
+    });
+    const units = [unit('organization/units/intake', 'Intake', { seats: 14 }), unit('organization/units/payments', 'Payments', { seats: 14, differ: 1 }), unit('organization/units/review', 'Review', { seats: 13, pastDue: 1 })];
+    const seats = Array.from({ length: 41 }, (_, index) => ({
+      slug: `organization/roles/seat-${index}`, title: `Seat ${index}`, unit: units[Math.min(2, Math.floor(index / 14))]!.slug,
+      holder: `Person ${index}`, ended: null, holds: [], ask: 0, differ: index === 20 ? 1 : 0, pastDue: null, promises: [],
+    }));
+    await renderChart(undefined, { ...CHART, units, seats } as OrganizationChart);
+    const open = () => screen.getAllByTestId('organization-chart-room').filter((element) => !element.hasAttribute('data-folded'));
+    expect(screen.getByTestId('organization-chart')).toHaveAttribute('data-chart-folded', 'true');
+    expect(open()).toHaveLength(1);
+    expect(within(open()[0]!).getAllByTestId('organization-chart-seat')).toHaveLength(14);
+    expect(within(open()[0]!).getByRole('button', { name: /^Payments/ })).toBeInTheDocument();
+    const intake = screen.getByRole('button', { name: 'Intake · 14 seats' });
+    expect(intake).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(intake);
+    expect(intake).toHaveAttribute('aria-expanded', 'true');
+    expect(open()).toHaveLength(1);
+    expect(within(open()[0]!).getByRole('button', { name: /^Intake/ })).toBeInTheDocument();
   });
 });

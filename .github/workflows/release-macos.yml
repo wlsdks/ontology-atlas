@@ -781,11 +781,12 @@ jobs:
     steps:
       # Git for the full history the docs build reads; xdg-utils because the AppImage step runs
       # `xdg-mime`; rpm2cpio and cpio to unpack the .rpm for the glibc check.
+      # `gh` is for the release-source pin below; the runner image has it, this container does not.
       - name: Install the build system packages
         run: |
           apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 update
           apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 install --no-install-recommends -y \
-            ca-certificates curl git build-essential pkg-config file binutils xdg-utils rpm2cpio cpio \
+            ca-certificates curl git gh build-essential pkg-config file binutils xdg-utils rpm2cpio cpio \
             libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev libssl-dev libxdo-dev
 
       - name: Checkout
@@ -1554,19 +1555,23 @@ jobs:
         run: |
           pnpm download:release-facts -- --tag="${RELEASE_TAG}"
           cp src/views/download/model/macos-release.generated.ts "$RUNNER_TEMP/macos-release.generated.ts"
+          cp src/shared/config/site/release-platforms.generated.ts "$RUNNER_TEMP/release-platforms.generated.ts"
         env:
           GITHUB_TOKEN: ${{ github.token }}
 
       # The release token cannot bypass protected main and repository policy does not let
-      # GITHUB_TOKEN create pull requests. Preserve the admitted result as a one-file handoff.
-      # A locally authenticated operator applies this artifact in a normal PR; that PR receives
-      # the ordinary required checks, and its human-token merge triggers deploy-pages.yml.
+      # GITHUB_TOKEN create pull requests. Preserve the admitted result as a handoff of the
+      # generator's files (`scripts/download/release-facts-files.mjs`). A locally authenticated
+      # operator applies this artifact in a normal PR; that PR receives the ordinary required
+      # checks, and its human-token merge triggers deploy-pages.yml.
       - name: Upload protected release facts handoff
         if: ${{ needs.admit-release.outputs.release_channel == 'stable' }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
           name: ontology-atlas-release-facts-${{ env.RELEASE_TAG }}
-          path: ${{ runner.temp }}/macos-release.generated.ts
+          path: |
+            ${{ runner.temp }}/macos-release.generated.ts
+            ${{ runner.temp }}/release-platforms.generated.ts
           if-no-files-found: error
           retention-days: 7
 

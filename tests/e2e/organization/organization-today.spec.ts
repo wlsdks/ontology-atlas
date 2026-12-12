@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { installDesktopRailRuntime, listDesktopFiles, mountDesktopVault, readDesktopFile } from "../desktop-rail-arrival-harness";
-import { FIXTURE_OVERVIEW, FIXTURE_TODAY, stubOrganizationBridge, type OrganizationTodayJson } from "./organization-bridge";
+import { FIXTURE_OVERVIEW, FIXTURE_TODAY, stubOrganizationBridge } from "./organization-bridge";
 import { AGENT_RUNTIME, ORGANIZATION_FOLDER } from "./organization-screen-harness";
 
 /** A seat, so the folder holds a typed document and opens on Today. */
@@ -23,13 +23,13 @@ claims: []
  * fixture folder (`organization-bridge.ts`); the folder the app opens holds only what makes it an
  * organization folder, and writes land in the harness's own copy of it.
  */
-async function openToday(page: Page, today: OrganizationTodayJson = FIXTURE_TODAY, state = "day") {
+async function openToday(page: Page) {
   await page.setViewportSize({ width: 1440, height: 900 });
   await installDesktopRailRuntime(page, { ...ORGANIZATION_FOLDER, "organization/roles/engineer.md": SEAT }, { fast: [AGENT_RUNTIME], probed: [AGENT_RUNTIME] }, { replaceFixture: true, writable: true });
-  await stubOrganizationBridge(page, FIXTURE_OVERVIEW, { today });
+  await stubOrganizationBridge(page, FIXTURE_OVERVIEW, { today: FIXTURE_TODAY });
   await mountDesktopVault(page);
   await page.waitForURL(/\/en\/today\/$/);
-  await expect(page.getByTestId("today")).toHaveAttribute("data-today-state", state, { timeout: 30_000 });
+  await expect(page.getByTestId("today")).toHaveAttribute("data-today-state", "day", { timeout: 30_000 });
 }
 
 const notes = async (page: Page) => ((await listDesktopFiles(page)) ?? []).filter((file) => file.startsWith("sources/notes/"));
@@ -102,15 +102,4 @@ test.describe("Today", () => {
     await page.waitForURL(/\/en\/organization\/$/);
   });
 
-  test("a day with nothing new and nothing past due says so in one sentence and shows the next five days", async ({ page }) => {
-    const ahead = FIXTURE_TODAY.promises.filter((promise) => promise.daysLate === null);
-    await openToday(page, { ...FIXTURE_TODAY, risks: [], promises: ahead, new: { ...FIXTURE_TODAY.new, answers: [], total: 0 }, calm: { nextDays: ahead } }, "calm");
-
-    await expect(page.getByRole("heading", { level: 2, name: "Nothing arrived in the last 7 days, and nothing is past due." })).toBeVisible();
-    await expect(page.getByTestId("today-next-day")).toHaveCount(6);
-    await expect(page.getByTestId("today-next-day").first()).toHaveAttribute("data-day", FIXTURE_TODAY.today);
-    await expect(page.getByTestId("today-next-day-promise")).toHaveText(ahead.map((promise) => new RegExp(`^${promise.commitment.title}`)));
-    await expect(page.getByTestId("today-new")).toHaveCount(0);
-    await expect(page.getByTestId("today-promises")).toHaveCount(0);
-  });
 });

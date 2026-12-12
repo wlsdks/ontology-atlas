@@ -3,6 +3,7 @@ import { spawnSync } from "node:child_process";
 
 import { isReleaseTag, parseReleaseTag, RELEASE_TAG_SHAPES } from "../lib/release-tag.mjs";
 import { judgeBrowserRuns, RUN_LIMIT } from "./check-release-browser-gate.mjs";
+import { RELEASE_FACTS_FILES } from "../download/release-facts-files.mjs";
 
 const DEFAULT_REPO = "wlsdks/ontology-atlas";
 const DEFAULT_WORKFLOW = "release-macos.yml";
@@ -326,7 +327,7 @@ function refreshDownloadPage(options) {
   const branch = `chore/download-facts-${options.tag}`;
   console.log(`[desktop-release-run] refreshing /download for ${options.tag}`);
 
-  const generated = "src/views/download/model/macos-release.generated.ts";
+  const generated = RELEASE_FACTS_FILES.join(" and ");
   const repoFacts = "src/views/download/model/repo-facts.generated.ts";
   /* `run` answers with a string on success and the raw spawn result when a failure is allowed, so the shape is normalised once, here. */
   const attempted = (bin, args) => {
@@ -349,9 +350,9 @@ function refreshDownloadPage(options) {
     return;
   }
 
-  const dirty = attempted("git", ["status", "--porcelain", "--", generated]);
+  const dirty = attempted("git", ["status", "--porcelain", "--", ...RELEASE_FACTS_FILES]);
   if (!dirty.output) {
-    console.log(`[desktop-release-run] ${generated} already matches ${options.tag}; nothing to open`);
+    console.log(`[desktop-release-run] ${generated} already match ${options.tag}; nothing to open`);
     return;
   }
 
@@ -364,7 +365,7 @@ function refreshDownloadPage(options) {
     // The star and fork counts ride along so their printed day is this release's. A failed read
     // writes nothing, and the release facts still go out with the older day.
     ["pnpm", ["download:repo-facts"], { optional: true }],
-    ["git", ["add", "--", generated, repoFacts]],
+    ["git", ["add", "--", ...RELEASE_FACTS_FILES, repoFacts]],
     ["git", ["commit", "--quiet", "-m", `chore: point /download at ${options.tag}`]],
     ["git", ["push", "--quiet", "-u", "origin", branch]],
   ];

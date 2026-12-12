@@ -2,12 +2,6 @@
 
 export const rules = [
   {
-    order: 790,
-    command: 'pnpm exec playwright test tests/e2e/gateway/ontology-ui.spec.ts',
-    reason: 'topology route-state and legacy redirect behavior changed',
-    matches: [/^src\/views\/home\/ui\/HomePage\.tsx$/],
-  },
-  {
     order: 800,
     command: 'pnpm exec playwright test tests/e2e/contextual-meaning-editor.spec.ts',
     reason: 'ontology change-review rendering changed',

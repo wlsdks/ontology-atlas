@@ -5,38 +5,53 @@
   "primaryCtaPublished": "Download for Apple Silicon",
   "windowsDownloadCta": "Download Windows x64 beta",
   "factMinOsSuffix": " or later",
-  "trustLine": "Free · No sign-up · Checked by Apple for malware",
-  "trustLineWindows": "Free · No sign-up · Unsigned beta: SmartScreen may warn",
-  "trustLineHandheld": "Free · No sign-up · Nothing to install",
+  "trustLine": "Free and open source (MIT) · No sign-up · Checked by Apple for malware",
+  "trustLineWindows": "Free and open source (MIT) · No sign-up · Unsigned beta: SmartScreen may warn",
+  "trustLineHandheld": "Free and open source (MIT) · No sign-up · Nothing to install",
+  "trustLineLinux": "Free and open source (MIT) · No sign-up · Checksummed and signed with the update key, not notarized",
   "heroWindowsCta": "Windows x64 beta",
   "sampleCta": "See a sample map",
-  "otherComputers": "The app runs on Apple Silicon Macs and, as a beta, on Windows x64. On an Intel Mac, Linux or a phone, <sample>see a sample map</sample>, or <guide>run the MCP server from the source code</guide> to connect a coding agent.",
+  "otherComputers": "{linux, select, shipped {The app runs on Apple Silicon Macs, on Linux x64 and, as a beta, on Windows x64. On an Intel Mac or a phone, <sample>see a sample map</sample>, or <guide>run the MCP server from the source code</guide> to connect a coding agent.} other {The app runs on Apple Silicon Macs and, as a beta, on Windows x64. On an Intel Mac, Linux or a phone, <sample>see a sample map</sample>, or <guide>run the MCP server from the source code</guide> to connect a coding agent.}}",
   "githubCta": "View the source on GitHub",
   "windowsUnsignedShort": "unsigned",
   "demoHeading": "The app, recorded on this repository's folder",
   "demoPlay": "Play",
   "demoExpand": "Watch full screen",
-  "heroTitleLine1": "A Markdown map of your codebase,",
-  "heroTitleLine2": "kept by you and your coding agents.",
-  "heroLead": "Each concept is one Markdown file in your repository: what a part of the code does, why, and what it depends on. The app draws those files as a map on your computer, and Claude Code or Codex reads the same folder over MCP. Atlas has no account and no backend of its own.",
-  "loop": {
-    "label": "How the map stays current",
-    "read": {
-      "title": "Your agent reads the map.",
-      "body": "While it works, it looks up which concept a file belongs to and what depends on it."
-    },
-    "mark": {
-      "title": "A commit marks what to recheck.",
-      "body": "When the code a concept points to changes after the concept was written, the map marks that concept in amber."
-    },
-    "decide": {
-      "title": "You decide what it means.",
-      "body": "Confirm or correct the concept. The change is an ordinary Markdown diff you commit with the code."
-    }
+  "hero": {
+    "titleLine1": "One Markdown folder,",
+    "titleLine2": "kept by you and your coding agents.",
+    "lead": "Atlas is a desktop app for a folder of plain Markdown files about your code or about a customer's organization. It draws the folder as maps and screens on your computer, and your coding agent reads and writes the same files.",
+    "network": "Atlas has no account and no backend of its own. A coding agent you connect talks to its own provider, and the app asks ontologyatlas.com whether a newer version exists unless you turn off Check for updates automatically."
   },
-  "heroCapture": {
-    "alt": "The Atlas map of this repository with the Meaning write safety concept open: its definition, its code file, and a note that the file changed after the concept was written.",
-    "caption": "Atlas on its own repository. write_checkpoint.rs changed after the Meaning write safety concept was written, so the map asks for a recheck."
+  "doors": {
+    "label": "Two kinds of folder",
+    "code": {
+      "title": "Codebase",
+      "for": "For a developer who works with Claude Code or Codex",
+      "body": "An atlas folder in your repository holds one Markdown file per concept: what a part of the code does, why it is built that way, and what depends on it. Your coding agent drafts the first ones from the code, and only what you accept is written.",
+      "points": {
+        "map": "Map: the concepts drawn on your computer. When code changes after its concept was written, the map marks that concept for a recheck.",
+        "mcp": "MCP: Claude Code or Codex reads the same folder while it works, to find which concept a file belongs to and what depends on it.",
+        "decide": "You decide what a concept means. Each change is an ordinary Markdown diff you commit with the code."
+      },
+      "alt": "The Atlas map of this repository with the Meaning write safety concept open: its definition, its code file, and a note that the file changed after the concept was written.",
+      "caption": "Atlas on its own repository. write_checkpoint.rs changed after the Meaning write safety concept was written, so the map asks for a recheck.",
+      "cue": "A commit changes <file>write_checkpoint.rs</file>"
+    },
+    "fde": {
+      "title": "FDE",
+      "for": "For a forward deployed engineer, or anyone placed inside a customer's organization",
+      "body": "An organization folder holds how the customer actually works. Your coding agent reads your notes and the documents they hand over and writes claims, each keeping whether it was written, said or seen, when, and the exact words. No code is read. The folder stays on your computer as plain files you can hand over; what your coding agent reads goes to that agent's provider.",
+      "points": {
+        "today": "Today: what to check first each morning, which promises fall due, and whom to ask what.",
+        "map": "Map, Flow and Organization: who decides, does and promises what, how a piece of work really runs, and where accounts differ or nobody knows yet. You rule which account stands.",
+        "deliver": "Measures and Deliverables: whether each goal's number has moved, and drafts your coding agent writes, each line checked against the folder and marked where nothing supports it."
+      },
+      "alt": "The Atlas Map of a sample organization folder with the Refund threshold decision open. Who decides is marked Accounts differ: the claims team lead on paper and the finance lead as said, each with the quote it rests on.",
+      "caption": "A sample organization folder, in English. The claims manual says the claims team lead approves a refund above the threshold; the claims lead said the finance lead signs, so the Map marks the two accounts as differing.",
+      "cue": "Read the new sources: meeting note, Nov 12"
+    },
+    "replay": "Replay"
   },
   "factUnpublished": "not published yet",
   "factVersionLabel": "Version",
@@ -70,7 +85,6 @@
     "door": "Open {name}",
     "alt": "The {name} screen of the Atlas app",
     "caption": {
-      "architecture": "This repository's own agent setup, read from its files: the instructions agents get, the hooks that stop them, and the checks that run afterwards. Captured from the app.",
       "library": "A sample wiki of five sources and six wiki pages beside this repository's ontology. The page whose source changed is marked before you open it. Captured from the app.",
       "automations": "A weekday check of that sample wiki, and the run that found one wiki page's source had changed. Captured from the app.",
       "projects": "Ontology Atlas on one page: its domains, concepts, wiki and harness together. Captured from the app.",
@@ -248,7 +262,8 @@
     "items": {
       "privacy": {
         "q": "Does my code leave my computer?",
-        "a": "Atlas has no account and no backend of its own. The map is read and written in a folder on your computer. A coding agent you connect talks to its own provider, as it already does."
+        "a": "Atlas has no account and no backend of its own. The map is read and written in a folder on your computer. A coding agent you connect talks to its own provider, as it already does.",
+        "updates": "The app also asks ontologyatlas.com whether a newer version exists; turn off Check for updates automatically in Settings to stop that."
       },
       "difference": {
         "q": "How is it different from a code graph or a code search index?",
@@ -304,9 +319,8 @@
   "files": {
     "title": "Download Ontology Atlas",
     "release": "{tag} · released {date}",
-    "releaseChanges": "What changed in {tag}: {title}",
+    "changesLink": "What changed",
     "lead": "Free and open source, with no account. Pick the file for your computer; you can check each file below before you open it.",
-    "overviewLink": "What Atlas does",
     "thisComputer": "This computer",
     "statusRelease": "Release",
     "statusBeta": "Beta",
@@ -316,35 +330,34 @@
     "filesCtaDmg": "Download .dmg",
     "filesCtaExe": "Download .exe",
     "linuxDebCta": "Download .deb",
-    "linuxDebHint": "Ubuntu, Debian",
+    "linuxDebHint": "for Ubuntu, Debian",
     "linuxRpmCta": "Download .rpm",
-    "linuxRpmHint": "Fedora",
+    "linuxRpmHint": "for Fedora",
     "linuxAppImageCta": "Download AppImage",
     "linuxAppImageHint": "other distributions",
     "linuxAppImageNote": "The AppImage needs libfuse2 (on Ubuntu 24.04, libfuse2t64), adds no menu entry, and carries its own WebKitGTK, updated with each Atlas release.",
     "windowsUnsignedNote": "This beta is unsigned, so SmartScreen may warn. Choose More info, then Run anyway.",
     "notInRelease": "{tag} has no {platform} file. Until one ships, <sample>see a sample map</sample> or <guide>run the MCP server from the source code</guide>.",
     "handheld": "The app installs on a computer, not on this device. Here you can <sample>see a sample map</sample>; the files below are for your computer.",
+    "otherDevicesTitle": "Other devices",
+    "otherDevices": "The app does not run on an Intel Mac or a phone. On those, <sample>see a sample map</sample>, or <guide>run the MCP server from the source code</guide> to connect a coding agent.",
     "copy": "Copy",
     "copied": "Copied",
     "copyFailed": "Could not copy. Select the command and copy it by hand.",
     "check": {
       "title": "Check your download",
       "lead": "Both checks are optional. The checksum shows the file arrived unchanged. The build record shows that GitHub built it from this repository's release workflow.",
-      "columns": {
-        "file": "File",
-        "size": "Size",
-        "record": "Build record"
-      },
+      "recordLabel": "Build record",
       "recordYes": "Recorded",
       "recordNone": "None",
       "recordUnknown": "Unknown",
-      "checksumStep": "1. Run this in {shell} and compare the result with the file's SHA-256 above.",
+      "checksumStep": "Run this in {shell}.",
+      "hashStep": "If the hash it prints matches this <nowrap>SHA-256</nowrap>, the file arrived unchanged.",
       "shell": {
         "mac": "Terminal",
         "linux": "a terminal"
       },
-      "recordStep": "2. With the GitHub CLI installed, run this. It prints the workflow run and commit that built the file, and fails for a file changed since.",
+      "recordStep": "With the GitHub CLI installed, run this. It prints the workflow run and commit that built the file, and fails for a file changed since.",
       "recordMissing": "{tag} was published before each file got a build record, so only the checksum applies to it."
     }
   }

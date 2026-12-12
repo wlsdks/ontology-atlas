@@ -1,7 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { useTranslations } from 'use-intl';
 
-import { FAQ_KEYS, faqStructuredData, OverviewPage } from '@/views/download';
+import { faqStructuredData, OverviewPage, useFaqEntries } from '@/views/download';
 import { JsonLd } from '@/shared/ui';
 
 import { loadScreenMetadata } from '../../-site/load-screen-metadata';
@@ -25,8 +24,8 @@ export const Route = createFileRoute('/$locale/_site/overview')({
 
 function OverviewRoute() {
   const resolved = Route.useLoaderData();
-  const faq = useTranslations('download.faq');
-  const answers = FAQ_KEYS.map((key) => ({ question: faq(`items.${key}.q`), answer: faq(`items.${key}.a`) }));
+  const { entries, answerText } = useFaqEntries();
+  const answers = entries.map((entry) => ({ question: entry.question, answer: answerText(entry) }));
   return (
     <>
       <MetadataTags resolved={resolved} />

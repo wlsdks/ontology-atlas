@@ -41,8 +41,7 @@ const REAL_CAPABILITY_SLUG = (() => {
 // suite runs back-to-back and the dev server is under sustained pressure.
 // Letting the network settle before querying a testid gives the duplicate
 // time to collapse to one before a Playwright strict-mode locator can trip
-// on it — same fix applied to the analogous `project-selector-new-cta`
-// duplicate in `ontology-ui.spec.ts`.
+// on it, as the analogous `project-selector-new-cta` duplicate once did.
 async function gotoAndSettle(page: import("@playwright/test").Page, url: string) {
   // The runtime seeds first-run so no automatic onboarding surface appears: the auto tour's
   // full-screen scrim can cover the panel action button on a slow runner.
@@ -53,13 +52,6 @@ async function gotoAndSettle(page: import("@playwright/test").Page, url: string)
 
 test.describe("ontology-map smoke", () => {
   // Assertions lean on dogfood vault data, so `gotoAndSettle` serves that vault as the folder.
-  test("a valid ?p= deep link keeps the URL and opens the datasheet", async ({ page }) => {
-    await gotoAndSettle(page, `/en/topology/?p=${encodeURIComponent(REAL_CAPABILITY_SLUG)}`);
-    const detailPanel = page.getByTestId("map-detail-panel");
-    await expect(detailPanel).toBeVisible({ timeout: 15_000 });
-    expect(new URL(page.url()).searchParams.get("p")).toBe(REAL_CAPABILITY_SLUG);
-  });
-
   test("a missing bare slug shows a visible not-found toast", async ({ page }) => {
     await gotoAndSettle(page, "/en/topology/?p=missing-xyz");
     await expect(page.getByText(en.topology.deeplinkNotFound.replace("{query}", "missing-xyz"))).toBeVisible({
@@ -67,10 +59,11 @@ test.describe("ontology-map smoke", () => {
     });
   });
 
-  test("Escape deselects the focused node", async ({ page }) => {
+  test("a valid ?p= deep link keeps the URL and opens the datasheet, and Escape deselects it", async ({ page }) => {
     await gotoAndSettle(page, `/en/topology/?p=${encodeURIComponent(REAL_CAPABILITY_SLUG)}`);
     const detailPanel = page.getByTestId("map-detail-panel");
     await expect(detailPanel).toBeVisible({ timeout: 15_000 });
+    expect(new URL(page.url()).searchParams.get("p")).toBe(REAL_CAPABILITY_SLUG);
 
     // Retry the keypress rather than a single press-then-assert: right after
     // a fresh navigation, the dev build's React StrictMode double-invokes the

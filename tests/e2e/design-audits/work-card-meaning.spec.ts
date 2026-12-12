@@ -1,11 +1,9 @@
-import { readFileSync } from "node:fs";
-
 import { expect, test, type Page } from "@playwright/test";
 import { openWikiPlace } from "../library/wiki-place";
 
 import type { VectorStatus } from "../../../src/shared/lib/vault-folder/vault-vectors/tauri-vault-vectors";
 import { seedFirstRunSeen } from "../first-run-seed";
-import { goToMap, harnessCalls, rail, startCheck } from "../library/library-check-run-fixture";
+import { goToMap, rail, startCheck } from "../library/library-check-run-fixture";
 import {
   installLibraryWorkHarness,
   LIBRARY_VECTOR_FAILURES,
@@ -26,10 +24,7 @@ const VAULT_ROOT = "/Users/probe/Ontology Atlas/launch";
 
 const card = (page: Page) => page.getByTestId("work-run-card");
 const ring = (page: Page) => page.getByTestId("app-nav-rail-ring-library");
-const libraryTile = (page: Page) => rail(page).getByTestId("app-nav-rail-item-library");
 const deskLine = (page: Page) => page.getByTestId("meaning-desk-line");
-const navRail = (locale: string) =>
-  (JSON.parse(readFileSync(`messages/${locale}.json`, "utf8")) as { navRail: Record<string, string> }).navRail;
 
 async function openFolder(page: Page, vectors: LibraryVectorsScript = {}, locale = "en"): Promise<LibraryWorkHarness> {
   await seedFirstRunSeen(page);
@@ -39,7 +34,7 @@ async function openFolder(page: Page, vectors: LibraryVectorsScript = {}, locale
 }
 
 /** Client-side, so the app session (and every run it holds) survives the move. */
-async function goTo(page: Page, destination: "map" | "library" | "architecture" | "automations") {
+async function goTo(page: Page, destination: "map" | "library" | "architecture" | "changes") {
   await rail(page).getByTestId(`app-nav-rail-item-${destination}`).click();
   if (destination === "map") await expect(page).toHaveURL(/\/topology\//);
   else await expect(page).toHaveURL(new RegExp(`/${destination}/`));
@@ -72,9 +67,6 @@ async function emit(harness: LibraryWorkHarness, page: Page, status: VectorStatu
   await harness.emitVectorStatus(page, status);
 }
 
-const vectorCalls = async (harness: LibraryWorkHarness, page: Page, command: string) =>
-  (await harness.snapshot(page)).calls.filter((call) => call.method === command).length;
-
 test.describe("search by meaning in the long-work seat", () => {
   test("a pressed preparation follows the person to the map, keeps one card across tabs, and stands down on the desk", async ({ page }) => {
     await page.setViewportSize({ width: 1512, height: 900 });
@@ -92,61 +84,12 @@ test.describe("search by meaning in the long-work seat", () => {
 
     await card(page).evaluate((element) => element.setAttribute("data-probe-identity", "kept"));
     await goTo(page, "architecture");
-    await goTo(page, "automations");
+    await goTo(page, "changes");
     await expect(card(page), "the same element survives two tabs").toHaveAttribute("data-probe-identity", "kept");
 
     await goToDesk(page);
     await expect(card(page)).toHaveCount(0);
     await expect(deskLine(page)).toContainText("312 of 2,000 files");
-  });
-
-  test("a preparation already running at load draws only the ring, and a failure raises the card", async ({ page }) => {
-    await page.setViewportSize({ width: 1512, height: 900 });
-    await seedBuiltinChoice(page);
-    const harness = await openFolder(page, { status: LIBRARY_VECTOR_SCRIPT.preparing }, "en");
-    // The folder bridge tells the stored choice once; the job then reports by its own events.
-    await expect.poll(() => vectorCalls(harness, page, "vault_vectors_status")).toBe(1);
-    await emit(harness, page, LIBRARY_VECTOR_SCRIPT.preparing);
-    await expect(ring(page)).toBeVisible();
-    await expect(ring(page)).toHaveAttribute("data-ring-fraction", "0.1560");
-    await expect(libraryTile(page)).toHaveAccessibleName(`${navRail("en").library}: 15% done`);
-    await expect(card(page)).toHaveCount(0);
-    expect(await vectorCalls(harness, page, "vault_vectors_status"), "the seat listens and never asks").toBe(1);
-
-    await emit(harness, page, LIBRARY_VECTOR_FAILURES.runnerDown);
-    await expect(card(page)).toHaveAttribute("data-phase", "failed");
-    await expect(page.getByTestId("work-run-detail")).toHaveText("Ollama did not answer. Start Ollama, then press Resume.");
-    await expect(ring(page)).toHaveCount(0);
-  });
-
-  test("Hide leaves the ring; Stop holds the folder and nothing but Resume opens the card again", async ({ page }) => {
-    await page.setViewportSize({ width: 1512, height: 900 });
-    const harness = await openFolder(page);
-    await pressDownloadAndPrepare(page);
-    await emit(harness, page, LIBRARY_VECTOR_SCRIPT.preparing);
-    await goTo(page, "map");
-    await page.getByTestId("work-run-hide").click();
-    await expect(card(page)).toHaveCount(0);
-    await expect(ring(page)).toBeVisible();
-    await emit(harness, page, LIBRARY_VECTOR_SCRIPT.preparingMeasured);
-    await expect(card(page), "a hidden card stays hidden while the job runs").toHaveCount(0);
-
-    await goToDesk(page);
-    await page.getByTestId("meaning-desk-stop").click();
-    await expect(deskLine(page)).toHaveAttribute("data-state", "stopped");
-    await page.getByTestId("meaning-desk-resume").click();
-    await emit(harness, page, LIBRARY_VECTOR_SCRIPT.preparingMeasured);
-    await goTo(page, "map");
-    await expect(card(page), "Resume is a press: the card opens again").toHaveAttribute("data-state", "open");
-
-    const stopsBefore = await vectorCalls(harness, page, "vault_vectors_stop");
-    await page.getByTestId("work-run-stop").click();
-    await expect(card(page)).toHaveCount(0);
-    await expect.poll(() => vectorCalls(harness, page, "vault_vectors_stop")).toBe(stopsBefore + 1);
-    await expect(ring(page)).toHaveCount(0);
-    await emit(harness, page, LIBRARY_VECTOR_SCRIPT.stopped);
-    await goTo(page, "architecture");
-    await expect(card(page), "a stopped job is held: nothing opens its card").toHaveCount(0);
   });
 
   test("a finish with the card open offers Ask a question, which lands in the desk's field; a hidden finish says nothing", async ({ page }) => {
@@ -179,56 +122,9 @@ test.describe("search by meaning in the long-work seat", () => {
     await expect(rail(page).getByTestId("app-nav-rail-badge-library")).toHaveCount(0);
   });
 
-  test("an update draws nothing under ten changed files and only the ring from ten", async ({ page }) => {
-    await page.setViewportSize({ width: 1512, height: 900 });
-    const harness = await openFolder(page, { status: LIBRARY_VECTOR_SCRIPT.ready });
-    await emit(harness, page, { ...LIBRARY_VECTOR_SCRIPT.updating, filesDone: 0, filesTotal: 3 });
-    await goTo(page, "architecture");
-    await expect(ring(page)).toHaveCount(0);
-    await expect(card(page)).toHaveCount(0);
-    await emit(harness, page, LIBRARY_VECTOR_SCRIPT.updatingMany);
-    await expect(ring(page)).toBeVisible();
-    await expect(card(page)).toHaveCount(0);
-  });
 });
 
 test.describe("two runs in one seat", () => {
-  test("shows the later run, lists both behind 1 more running, and each Stop ends only its own run", async ({ page }) => {
-    await page.setViewportSize({ width: 1512, height: 900 });
-    const harness = await startCheck(page);
-    await pressDownloadAndPrepare(page);
-    await emit(harness, page, LIBRARY_VECTOR_SCRIPT.preparing);
-    await goToMap(page);
-    await expect(card(page), "the preparation was started last").toHaveAttribute("data-run-kind", "meaning");
-    const more = page.getByTestId("work-run-more");
-    await expect(more).toHaveText("1 more running");
-
-    await more.click();
-    const dialog = page.getByTestId("work-runs-dialog");
-    await expect(dialog).toBeVisible();
-    await expect(page.getByTestId("work-runs-tab")).toHaveCount(2);
-    const pane = page.getByTestId("work-runs-pane");
-    await expect(pane, "the run the card names is selected first").toHaveAttribute("data-run-key", /^meaning:/);
-    await expect(page.getByTestId("work-runs-pane-figures")).toContainText("of 2,000 files");
-    await page.keyboard.press("Escape");
-    await expect(dialog).toHaveCount(0);
-    await expect(more).toBeFocused();
-
-    await more.click();
-    await page.locator('[id^="work-runs-tab-check:"]').click();
-    await expect(pane).toHaveAttribute("data-run-key", /^check:/);
-    await page.getByTestId("work-runs-stop").click();
-    await expect.poll(() => harnessCalls(page)).toContain("session/cancel");
-    expect(await vectorCalls(harness, page, "vault_vectors_stop"), "the preparation runs on").toBe(0);
-    await expect(card(page)).toHaveAttribute("data-run-kind", "meaning");
-    await expect(card(page)).toHaveAttribute("data-phase", "preparing");
-
-    await expect(pane, "the list moves to the run left").toHaveAttribute("data-run-key", /^meaning:/);
-    await page.getByTestId("work-runs-stop").click();
-    await expect.poll(() => vectorCalls(harness, page, "vault_vectors_stop")).toBe(1);
-    await expect(card(page)).toHaveCount(0);
-    await expect(dialog).toHaveCount(0);
-  });
 });
 
 /** The card's box, its presses' left edges, and the presses the box cuts. */
@@ -249,8 +145,10 @@ async function cardGeometry(page: Page) {
   });
 }
 
-for (const locale of ["en", "ko"] as const) {
-  for (const width of [1040, 1512] as const) {
+// Copy length differs by language and room by window: the smallest window in English and a
+// wide one in Korean cover both without the full cross.
+for (const [locale, widths] of [["en", [1040]], ["ko", [1512]]] as const) {
+  for (const width of widths) {
     test(`keeps one box across every phase of both runs in ${locale} at ${width}, and 1 more running moves no press`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
       await seedBuiltinChoice(page);

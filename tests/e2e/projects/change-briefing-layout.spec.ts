@@ -27,15 +27,16 @@ test('keeps grouped evidence and file comparison reachable across responsive ban
   test.setTimeout(120_000);
   const rampNames = parseRampNames(readdirSync('app/styles').filter(name => name.endsWith('.css')).map(name => readFileSync(`app/styles/${name}`, 'utf8')).join('\n'));
   const measurements: unknown[] = [];
-  for (const width of [390, 600, 768, 834, 1024, 1440, 1512, 1920, 2560]) {
-    const context = await browser.newContext({ baseURL, viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce', isMobile: width <= 768, hasTouch: width <= 768 });
+  // The one width sweep for the Changes screens: the app's smallest window and one wide window.
+  for (const width of [1040, 2560]) {
+    const context = await browser.newContext({ baseURL, viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
     const page = await context.newPage();
     await installBriefingRuntime(page);
     await mountDesktopVault(page);
     await gotoOriginals(page, '/en/changes/?guides=off');
     await page.getByTestId('briefing-source-browser').click();
     await expect(page.getByTestId('briefing-ready')).toBeVisible();
-    await page.setViewportSize({ width, height: 900 });
+    await page.setViewportSize({ width, height: width === 1040 ? 720 : 1440 });
     await setBriefingMode(page, 'long');
     await page.getByRole('button', { name: 'Refresh', exact: true }).click();
     await expect(page.getByTestId('briefing-area-mcp')).toBeVisible();
@@ -74,7 +75,7 @@ test('keeps grouped evidence and file comparison reachable across responsive ban
       await page.screenshot({ path: `${folder}/02-rendered-${width}.png` });
     }
     expect(shouldFail([result]), JSON.stringify(result.findings)).toBe(false);
-    if (width === 1024) {
+    if (width === 1040) {
       await page.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
       const zoomed = await auditPage(page, { width, rampNames, scope: 'main' });
       measurements.push({ width, zoom: '200%', ...zoomed });

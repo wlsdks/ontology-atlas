@@ -18,8 +18,8 @@ import {
   parseDuKiB,
   parseHdiutilDevice,
   parseHdiutilMountDir,
-  parsePythonVersion,
-  pythonCanWriteLayout,
+  chooseLayoutPython,
+  LAYOUT_PYTHON_NAMES,
   verifyDmgLayoutStore,
 } from "../lib/macos-artifact/macos-dmg-layout.mjs";
 
@@ -117,18 +117,31 @@ const preparing = process.argv.includes("--prepare");
  * the real path and version of the interpreter that made it, so a changed pin, a new Python or a moved
  * one builds a fresh environment; a rerun reuses it only while its own interpreter is still there.
  */
+/** An interpreter a version manager knows of but has not put on PATH, or nothing. */
+function managedPython(command, args) {
+  const result = attempt(command, args);
+  const found = result.error || result.status !== 0 ? "" : `${result.stdout}`.trim().split("\n")[0];
+  return found ? [found] : [];
+}
+
 function ensureLayoutTool() {
-  const probe = attempt("python3", [
-    "-I",
-    "-c",
-    "import os, sys; print('Python %d.%d' % sys.version_info[:2]); print(os.path.realpath(sys.executable))",
-  ]);
-  const probeOutput = probe.error ? "" : `${probe.stdout}`;
-  const version = parsePythonVersion(probeOutput);
-  if (!pythonCanWriteLayout(version)) {
+  const candidates = [
+    ...LAYOUT_PYTHON_NAMES,
+    ...managedPython("mise", ["which", "python3"]),
+    ...managedPython("uv", ["python", "find", ">=3.11"]),
+  ];
+  const { python: layoutPython, version, output: probeOutput, tried } = chooseLayoutPython(candidates, (candidate) => {
+    const probe = attempt(candidate, [
+      "-I",
+      "-c",
+      "import os, sys; print('Python %d.%d' % sys.version_info[:2]); print(os.path.realpath(sys.executable))",
+    ]);
+    return probe.error || probe.status !== 0 ? null : `${probe.stdout}`;
+  });
+  if (!layoutPython) {
     fail(
-      "writing the DMG window's layout needs Python 3.11 or later as python3 on PATH " +
-        `(found ${version ? `${version.major}.${version.minor}` : "none"}).`,
+      "writing the DMG window's layout needs Python 3.11 or later; tried " +
+        `${tried.join(", ")}. Install one, for example with uv python install 3.13.`,
     );
   }
   const interpreter = probeOutput.split("\n")[1]?.trim() ?? "";
@@ -146,12 +159,12 @@ function ensureLayoutTool() {
   if (process.env.CI === "true" && !preparing) {
     fail(
       "the DMG layout tool was not prepared before signing: run this script with --prepare before " +
-        "the certificate import, under the same python3.",
+        "the certificate import, with the same Python.",
     );
   }
 
   fs.rmSync(environmentDir, { recursive: true, force: true });
-  run("python3", ["-m", "venv", environmentDir]);
+  run(layoutPython, ["-m", "venv", environmentDir]);
   run(python, [
     "-I",
     "-m",

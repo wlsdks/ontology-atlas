@@ -85,7 +85,7 @@ const koDownloadCopy = JSON.parse(
 
 const alignedOverview = `<!doctype html>
 <main>
-  <p>${koDownloadCopy.eyebrow}</p>
+  <p>${koDownloadCopy.doors.code.for}</p><p>${koDownloadCopy.doors.fde.for}</p>
   <a href="/ko/sample/">${koDownloadCopy.sampleCta}</a>
   <p>${koDownloadCopy.trustLine}</p>
   <h2>${koDownloadCopy.build.title}</h2>
@@ -303,4 +303,26 @@ test("the hosted feed may name its release commit in the version, and nothing el
       await server.close();
     }
   }
+});
+
+test("hosted download surface check accepts a release whose page and feed carry the three Linux files", async () => {
+  const download = (name) => `https://github.com/wlsdks/ontology-atlas/releases/download/v1.3.0/${name}`;
+  const linuxFiles = {
+    "linux-x86_64-deb": "ontology-atlas_1.3.0_amd64.deb",
+    "linux-x86_64-rpm": "ontology-atlas-1.3.0-1.x86_64.rpm",
+    "linux-x86_64-appimage": "ontology-atlas_1.3.0_amd64.AppImage",
+  };
+  const feed = JSON.parse(hostedUpdaterManifest);
+  for (const [platform, name] of Object.entries(linuxFiles)) {
+    feed.platforms[platform] = { signature: "signed", url: download(name) };
+  }
+  const links = Object.values(linuxFiles)
+    .map((name) => `<a href="${download(name)}">${name}</a> <code>sha256sum ~/Downloads/${name}</code>`)
+    .join("\n");
+
+  const { result } = await evaluateWith({
+    "/ko/download/": { body: alignedFiles.replace("</main>", `${links}\n</main>`) },
+    "/update/latest.json": { body: JSON.stringify(feed), contentType: "application/json" },
+  });
+  assert.match(result.downloadUrl, /\/ko\/download\/$/);
 });

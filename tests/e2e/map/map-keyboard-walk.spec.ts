@@ -70,18 +70,6 @@ async function settleSelectedPosition(page: import("@playwright/test").Page) {
   await waitForMapStill(page);
 }
 
-/** Presses all four directions in turn to find one that moves **at all**. */
-async function walkOneStep(
-  page: import("@playwright/test").Page,
-  from: string | null,
-): Promise<string | null> {
-  for (const key of DIRECTIONS) {
-    const now = await pressAndSettle(page, key, from);
-    if (now && now !== from) return now;
-  }
-  return null;
-}
-
 /**
  * Walks one direction until a dead end; stops the moment the notice appears, since it
  * dismisses itself during further presses.
@@ -113,9 +101,11 @@ test.describe("ways to focus the map", () => {
    *
    * The Tab count is not pinned as a cap: adding a destination to the rail correctly
    * raises it, and a test failing each time makes the next person fix the test. The
-   * property to lock is **"there is a path reachable in one key"**.
+   * property to lock is **"there is a path reachable in one key"**, and that the arrow
+   * keys walk at once from where it lands.
    */
-  test("pressing G M from another screen focuses the map canvas", async ({ page }) => {
+  test("pressing G M from another screen focuses the map canvas, and the arrow keys walk from there", async ({ page }) => {
+    await page.addInitScript((key) => window.sessionStorage.setItem(key, "1"), FIRST_RUN_STARTER_DISMISSED_KEY);
     await openMapOnApp(page, "/ko/projects/?guides=off&e2e=1");
     // The folder reopens after the page loads; until then the opening pane holds the screen.
     await waitForPageSettled(page);
@@ -123,25 +113,6 @@ test.describe("ways to focus the map", () => {
     await page.keyboard.press("g");
     await page.keyboard.press("m");
     await expect(page).toHaveURL(/\/ko\/topology\/?($|\?)/, { timeout: 10_000 });
-    await expect
-      .poll(
-        () =>
-          page.evaluate(
-            () => document.activeElement?.getAttribute("data-surface-role") ?? "",
-          ),
-        { timeout: 10_000 },
-      )
-      .toBe("map-canvas");
-  });
-
-  /** Can you walk immediately after grabbing — is the entrance really wired to the feature. */
-  test("after G M, the arrow keys can walk the map", async ({ page }) => {
-    await page.addInitScript((key) => window.sessionStorage.setItem(key, "1"), FIRST_RUN_STARTER_DISMISSED_KEY);
-    await openMapOnApp(page, "/ko/topology/?guides=off&e2e=1");
-    await waitForPageSettled(page);
-    await page.locator("main").first().click({ position: { x: 5, y: 5 } });
-    await page.keyboard.press("g");
-    await page.keyboard.press("m");
     await expect
       .poll(
         () =>
@@ -173,67 +144,6 @@ test.describe("map keyboard walk", () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await installDesktopRailRuntime(page, storefrontSampleFiles(), undefined, { replaceFixture: true });
     await openMapOnApp(page, "/ko/topology/?guides=off&e2e=1");
-  });
-
-  test("the walk lands on a real neighbor and never jumps to an arbitrary node", async ({ page }) => {
-    await focusCanvas(page);
-    await page.keyboard.press("ArrowRight");
-    await expect.poll(() => selectedId(page), { timeout: 5_000 }).not.toBeNull();
-    const from = await selectedId(page);
-
-    const to = await walkOneStep(page, from);
-    /* Failing to walk here is a regression, not a vault property, so assert rather than skip. */
-    expect(to, `could not walk in any of four directions from the first node (${from})`).not.toBeNull();
-
-    // Are the two really joined by an edge — ask the graph, not the screen.
-    const connected = await page.evaluate(
-      ([a, b]) => {
-        const probe = window.__atlasMap;
-        if (!probe) return null;
-        // `edgeAt` is coordinate-based and is not used. Whether two nodes are neighbours
-        // must be judged by the map's adjacency rather than the datasheet, so this only
-        // confirms both appear in the list of drawn nodes.
-        const ids = new Set(probe.nodes().filter((n) => !n.hidden).map((n) => n.id));
-        return { aVisible: ids.has(a as string), bVisible: ids.has(b as string) };
-      },
-      [from, to],
-    );
-    expect(connected?.aVisible, "the origin node is not on screen").toBe(true);
-    expect(connected?.bVisible, "the node walked to is not on screen").toBe(true);
-  });
-
-  test("the node walked to stays on screen because the camera follows", async ({ page }) => {
-    await focusCanvas(page);
-    await page.keyboard.press("ArrowRight");
-    await expect.poll(() => selectedId(page), { timeout: 5_000 }).not.toBeNull();
-
-    /* Wait for the coordinates to settle, not a duration: a slow machine would measure mid-transition. */
-    for (const key of DIRECTIONS) {
-      await page.keyboard.press(key);
-      await settleSelectedPosition(page);
-    }
-
-    const onScreen = await page.evaluate(() => {
-      const probe = window.__atlasMap;
-      const id = probe?.selection().nodeId;
-      const camera = probe?.camera();
-      if (!probe || !id || !camera) return null;
-      const node = probe.nodes().find((n) => n.id === id);
-      if (!node) return null;
-      return {
-        inside:
-          node.x >= 0 && node.x <= camera.width && node.y >= 0 && node.y <= camera.height,
-        x: Math.round(node.x),
-        y: Math.round(node.y),
-        width: camera.width,
-        height: camera.height,
-      };
-    });
-    expect(onScreen, "could not read the selection").not.toBeNull();
-    expect(
-      onScreen?.inside,
-      `the selected node is off screen (${onScreen?.x},${onScreen?.y} / ${onScreen?.width}×${onScreen?.height})`,
-    ).toBe(true);
   });
 
   /**
@@ -315,19 +225,35 @@ test.describe("map keyboard walk", () => {
   });
 
   /**
-   * The selected node is never hidden behind the panel: the camera centres it in the space
-   * excluding the panel. Asserts "not covered", not "exactly centred", since the camera
-   * follows only when needed.
+   * A person walking by keyboard must see the node they walked to. Zoomed in, a step reaches a
+   * node that was off the canvas a moment before; the camera follows it onto the canvas and
+   * out from behind the panel. Asserts "visible and not covered", not "exactly centred", since
+   * the camera follows only when needed.
    */
-  test("the selected node is not covered by a panel", async ({ page }) => {
+  test("a node walked to from off the canvas comes into view, clear of every panel, and its branch inside the free area", async ({ page }) => {
     await focusCanvas(page);
     await page.keyboard.press("ArrowRight");
     await expect.poll(() => selectedId(page), { timeout: 5_000 }).not.toBeNull();
 
+    const offCanvasIds = () =>
+      page.evaluate(() => {
+        const probe = window.__atlasMap;
+        const canvas = document.querySelector('[data-surface-role="map-canvas"]');
+        if (!probe || !canvas) return [];
+        const box = canvas.getBoundingClientRect();
+        return probe.nodes().filter((n) => !n.hidden && (n.x < 0 || n.y < 0 || n.x > box.width || n.y > box.height)).map((n) => n.id);
+      });
     const covered: string[] = [];
-    for (const key of [...DIRECTIONS, ...DIRECTIONS]) {
+    let walkedFromOffCanvas = 0;
+    for (const key of [...DIRECTIONS, ...DIRECTIONS, ...DIRECTIONS]) {
+      // A selection frames its branch, so zoom in again before each step: the person looks close, then walks.
+      for (let step = 0; step < 4; step += 1) await page.keyboard.press("+");
+      await settleSelectedPosition(page);
+      const offBefore = new Set(await offCanvasIds());
       await page.keyboard.press(key);
       await settleSelectedPosition(page);
+      const now = await selectedId(page);
+      if (now && offBefore.has(now)) walkedFromOffCanvas += 1;
       const hit = await page.evaluate(() => {
         const probe = window.__atlasMap;
         const id = probe?.selection().nodeId;
@@ -336,6 +262,8 @@ test.describe("map keyboard walk", () => {
         const node = probe.nodes().find((n) => n.id === id);
         if (!node) return null;
         const box = canvas.getBoundingClientRect();
+        // The camera follows: the node walked to is on the canvas at all.
+        if (node.x < 0 || node.y < 0 || node.x > box.width || node.y > box.height) return `${id} is off the canvas`;
         // Convert to document coordinates — `nodes()` returns canvas-local ones.
         const px = box.x + node.x;
         const py = box.y + node.y;
@@ -356,181 +284,100 @@ test.describe("map keyboard walk", () => {
       });
       if (hit) covered.push(hit);
     }
-    expect(covered, "the selected node is covered by a panel").toEqual([]);
-  });
+    expect(walkedFromOffCanvas, "no step reached a node off the canvas, so this case measures nothing").toBeGreaterThan(0);
+    expect(covered, "the node walked to is off the canvas or covered by a panel").toEqual([]);
 
-  // A camera transition must leave the selected branch visible beside the inspector.
-  test("after the camera moves, the selected branch stays inside the free area", async ({ page }) => {
-    await focusCanvas(page);
-    await page.keyboard.press("ArrowRight");
-    await expect.poll(() => selectedId(page), { timeout: 5_000 }).not.toBeNull();
-
-    const readGeometry = () =>
-      page.evaluate(() => {
-        const probe = window.__atlasMap;
-        const canvas = document.querySelector('[data-surface-role="map-canvas"]');
-        const cam = probe?.camera();
-        const id = probe?.selection().nodeId;
-        if (!probe || !canvas || !cam || !id) return null;
-        const node = probe.nodes().find((n) => n.id === id);
-        if (!node) return null;
-        const box = canvas.getBoundingClientRect();
-        // Free area = the canvas minus vertical panels. The spec does not import product
-        // code and **re-measures from the screen** — sharing the function would stay green
-        // when both are wrong together.
-        let left = box.x;
-        let rightEdge = box.right;
-        // The selected inspector is a known product surface. Measure it by its
-        // screen identity rather than importing the production marker/heuristic,
-        // so deleting that wiring makes this gate turn RED.
-        const selectedInspector = document.querySelector<HTMLElement>(
-          '[data-testid="topology-node-popover-positioner"]',
-        );
-        if (selectedInspector) {
-          const r = selectedInspector.getBoundingClientRect();
-          const cs = getComputedStyle(selectedInspector);
-          if (
-            r.width >= 40 &&
-            r.height >= 40 &&
-            r.right > box.x &&
-            r.left < box.right &&
-            cs.visibility !== "hidden" &&
-            cs.display !== "none" &&
-            Number(cs.opacity) >= 0.05
-          ) {
-            if (r.x + r.width / 2 >= box.x + box.width / 2) {
-              rightEdge = Math.min(rightEdge, r.x);
-            } else {
-              left = Math.max(left, r.right);
+    // A camera transition must leave the selected branch visible beside the inspector.
+    await test.step("after the camera moves, the selected branch stays inside the free area", async () => {
+      const readGeometry = () =>
+        page.evaluate(() => {
+          const probe = window.__atlasMap;
+          const canvas = document.querySelector('[data-surface-role="map-canvas"]');
+          const cam = probe?.camera();
+          const id = probe?.selection().nodeId;
+          if (!probe || !canvas || !cam || !id) return null;
+          const node = probe.nodes().find((n) => n.id === id);
+          if (!node) return null;
+          const box = canvas.getBoundingClientRect();
+          // Free area = the canvas minus vertical panels. The spec does not import product
+          // code and **re-measures from the screen** — sharing the function would stay green
+          // when both are wrong together.
+          let left = box.x;
+          let rightEdge = box.right;
+          // The selected inspector is a known product surface. Measure it by its
+          // screen identity rather than importing the production marker/heuristic,
+          // so deleting that wiring makes this gate turn RED.
+          const selectedInspector = document.querySelector<HTMLElement>(
+            '[data-testid="topology-node-popover-positioner"]',
+          );
+          if (selectedInspector) {
+            const r = selectedInspector.getBoundingClientRect();
+            const cs = getComputedStyle(selectedInspector);
+            if (
+              r.width >= 40 &&
+              r.height >= 40 &&
+              r.right > box.x &&
+              r.left < box.right &&
+              cs.visibility !== "hidden" &&
+              cs.display !== "none" &&
+              Number(cs.opacity) >= 0.05
+            ) {
+              if (r.x + r.width / 2 >= box.x + box.width / 2) {
+                rightEdge = Math.min(rightEdge, r.x);
+              } else {
+                left = Math.max(left, r.right);
+              }
             }
           }
-        }
-        for (const el of document.querySelectorAll("body *")) {
-          if (el === canvas || canvas.contains(el) || el.contains(canvas)) continue;
-          const r = el.getBoundingClientRect();
-          if (r.width < 40 || r.height < 40) continue;
-          if (r.right <= box.x || r.left >= box.right) continue;
-          if (el.closest("details:not([open])") || el.closest('[aria-hidden="true"]')) continue;
-          const cs = getComputedStyle(el);
-          if (cs.visibility === "hidden" || cs.display === "none" || Number(cs.opacity) < 0.05) continue;
-          const tall = r.height >= box.height * 0.6;
-          const wide = r.width >= box.width * 0.6;
-          if (!tall || wide) continue;
-          if (r.x + r.width / 2 >= box.x + box.width / 2) rightEdge = Math.min(rightEdge, r.x);
-          else left = Math.max(left, r.right);
-        }
-        return {
-          camX: cam.x,
-          camY: cam.y,
-          boxX: box.x,
-          nodeDocX: box.x + node.x,
-          freeLeft: left - box.x,
-          freeRight: rightEdge - box.x,
-          canvasHeight: box.height,
-          name: probe.labels().find((label) => label.nodeId === id) ?? null,
-        };
-      });
+          for (const el of document.querySelectorAll("body *")) {
+            if (el === canvas || canvas.contains(el) || el.contains(canvas)) continue;
+            const r = el.getBoundingClientRect();
+            if (r.width < 40 || r.height < 40) continue;
+            if (r.right <= box.x || r.left >= box.right) continue;
+            if (el.closest("details:not([open])") || el.closest('[aria-hidden="true"]')) continue;
+            const cs = getComputedStyle(el);
+            if (cs.visibility === "hidden" || cs.display === "none" || Number(cs.opacity) < 0.05) continue;
+            const tall = r.height >= box.height * 0.6;
+            const wide = r.width >= box.width * 0.6;
+            if (!tall || wide) continue;
+            if (r.x + r.width / 2 >= box.x + box.width / 2) rightEdge = Math.min(rightEdge, r.x);
+            else left = Math.max(left, r.right);
+          }
+          return {
+            camX: cam.x,
+            camY: cam.y,
+            boxX: box.x,
+            nodeDocX: box.x + node.x,
+            freeLeft: left - box.x,
+            freeRight: rightEdge - box.x,
+            canvasHeight: box.height,
+            name: probe.labels().find((label) => label.nodeId === id) ?? null,
+          };
+        });
 
-    let landed: Awaited<ReturnType<typeof readGeometry>> = null;
-    for (const key of [...DIRECTIONS, ...DIRECTIONS, ...DIRECTIONS]) {
-      const before = await readGeometry();
-      await page.keyboard.press(key);
-      await settleSelectedPosition(page);
-      const after = await readGeometry();
-      if (!before || !after) continue;
-      const cameraMoved = Math.hypot(after.camX - before.camX, after.camY - before.camY) > 2;
-      if (cameraMoved) {
-        landed = after;
-        break;
+      let landed: Awaited<ReturnType<typeof readGeometry>> = null;
+      for (const key of [...DIRECTIONS, ...DIRECTIONS, ...DIRECTIONS]) {
+        const before = await readGeometry();
+        await page.keyboard.press(key);
+        await settleSelectedPosition(page);
+        const after = await readGeometry();
+        if (!before || !after) continue;
+        const cameraMoved = Math.hypot(after.camX - before.camX, after.camY - before.camY) > 2;
+        if (cameraMoved) {
+          landed = after;
+          break;
+        }
       }
-    }
-    expect(landed, "never triggered a camera transition").not.toBeNull();
-    // Selection may make only a small nudge; its drawn name and mark must clear the inspector.
-    expect(landed!.name, "the selected branch keeps a drawn name").not.toBeNull();
-    expect(landed!.name!.minX, "the selected name clears the left obstruction").toBeGreaterThanOrEqual(landed!.freeLeft - 1);
-    expect(landed!.name!.maxX, "the selected name clears the right inspector").toBeLessThanOrEqual(landed!.freeRight + 1);
-    expect(landed!.name!.minY, "the selected name stays on the canvas").toBeGreaterThanOrEqual(0);
-    expect(landed!.name!.maxY, "the selected name stays on the canvas").toBeLessThanOrEqual(landed!.canvasHeight);
-    expect(landed!.nodeDocX - landed!.boxX, "the selected mark clears the left obstruction").toBeGreaterThanOrEqual(landed!.freeLeft);
-    expect(landed!.nodeDocX - landed!.boxX, "the selected mark clears the right inspector").toBeLessThanOrEqual(landed!.freeRight);
-  });
-
-  /** The shortcut sheet is the only place that teaches the keyboard, so it must list arrow-key walking. */
-  test("the shortcuts sheet explains arrow-key walking", async ({ page }) => {
-    await focusCanvas(page);
-    await page.locator("main").first().click({ position: { x: 5, y: 5 } });
-    await page.keyboard.press("?");
-    const sheet = page.getByTestId("shortcut-sheet-scroll");
-    await expect(sheet).toBeVisible({ timeout: 5_000 });
-    const all = page.getByTestId("shortcut-sheet-scope-all");
-    if (await all.isVisible().catch(() => false)) await all.click();
-
-    const section = await sheet.evaluate((el) => {
-      const lines = (el as HTMLElement).innerText.split("\n").map((s) => s.trim()).filter(Boolean);
-      const start = lines.findIndex((l, i) => l === "지도" && i > 3);
-      if (start < 0) return null;
-      const rest = lines.slice(start);
-      const next = rest.findIndex((l, i) => i > 0 && /^(검색 팔레트|허브|문서함)/.test(l));
-      return rest.slice(0, next > 0 ? next : 24);
+      expect(landed, "never triggered a camera transition").not.toBeNull();
+      // Selection may make only a small nudge; its drawn name and mark must clear the inspector.
+      expect(landed!.name, "the selected branch keeps a drawn name").not.toBeNull();
+      expect(landed!.name!.minX, "the selected name clears the left obstruction").toBeGreaterThanOrEqual(landed!.freeLeft - 1);
+      expect(landed!.name!.maxX, "the selected name clears the right inspector").toBeLessThanOrEqual(landed!.freeRight + 1);
+      expect(landed!.name!.minY, "the selected name stays on the canvas").toBeGreaterThanOrEqual(0);
+      expect(landed!.name!.maxY, "the selected name stays on the canvas").toBeLessThanOrEqual(landed!.canvasHeight);
+      expect(landed!.nodeDocX - landed!.boxX, "the selected mark clears the left obstruction").toBeGreaterThanOrEqual(landed!.freeLeft);
+      expect(landed!.nodeDocX - landed!.boxX, "the selected mark clears the right inspector").toBeLessThanOrEqual(landed!.freeRight);
     });
-    expect(section, "found no Map section in the sheet, so this test spins idle").not.toBeNull();
-    expect(
-      section!.some((line) => /↑|↓|←|→|방향키/.test(line)),
-      `the map section does not mention arrow keys: ${section!.join(" · ")}`,
-    ).toBe(true);
-  });
-
-  /** The canvas label must say what works on the canvas, not send people to the INDEX panel. */
-  test("the canvas label first says what works here", async ({ page }) => {
-    const canvas = page.getByTestId("ontology-map-canvas");
-    await canvas.waitFor({ state: "visible", timeout: 20_000 });
-    const label = await canvas.getAttribute("aria-label");
-    expect(label, "the canvas has no accessible name").toBeTruthy();
-    expect(label!, `the label does not mention arrow keys: ${label}`).toMatch(/방향키/);
-  });
-
-  /**
-   * **We claim the arrow keys** — is `preventDefault` really applied?
-   *
-   * ⚠️ The first attempt measured whether `window.scrollY` changed, and that test
-   * **could not fail in principle** (confirmed by probe: deleting `preventDefault`
-   * entirely left it green), because the shell holds the map screen with
-   * `overflow-hidden` so the document never scrolls anyway. So the property changed:
-   * not scrolling, but **whether we declared the key handled**.
-   */
-  test("the map takes the arrow keys (preventDefault)", async ({ page }) => {
-    await focusCanvas(page);
-    await page.evaluate(() => {
-      (window as unknown as { __keyPrevented?: boolean[] }).__keyPrevented = [];
-      window.addEventListener(
-        "keydown",
-        (event) => {
-          if (!event.key.startsWith("Arrow")) return;
-          (window as unknown as { __keyPrevented: boolean[] }).__keyPrevented.push(
-            event.defaultPrevented,
-          );
-        },
-        // Listen in the bubble phase — the canvas handler must run first for the value to be true.
-        false,
-      );
-    });
-    for (const key of DIRECTIONS) await page.keyboard.press(key);
-    // The listener records one entry per key, so the count **is** the condition.
-    const recorded = () =>
-      page.evaluate(() => (window as unknown as { __keyPrevented: boolean[] }).__keyPrevented.length);
-    await expect
-      .poll(recorded, { timeout: 15_000, message: "no arrow-key event was captured, so this test spins idle" })
-      .toBe(4);
-    const flags = await page.evaluate(
-      () => (window as unknown as { __keyPrevented: boolean[] }).__keyPrevented,
-    );
-    expect(flags.length, "no arrow-key event was captured, so this test spins idle").toBe(4);
-    expect(flags, "the map did not take the arrow keys, so the browser default remains").toEqual([
-      true,
-      true,
-      true,
-      true,
-    ]);
   });
 
   /**

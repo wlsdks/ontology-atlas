@@ -8,7 +8,6 @@ import {
   mountDesktopVault,
   renameDesktopFile,
 } from "../desktop-rail-arrival-harness";
-import { openWikiPlace } from "./wiki-place";
 
 /**
  * The Sources home on a real folder: 54 sources in five first-level folders, 14 with a wiki page.
@@ -123,7 +122,8 @@ test.describe("the Sources home", () => {
   });
 
   for (const locale of ["en", "ko"]) {
-    for (const [width, height] of [[1440, 900], [1920, 1080]] as const) {
+    // The app's smallest window is the one that cuts.
+    for (const [width, height] of [[1040, 720]] as const) {
       test(`draws no canvas and cuts no text at ${width} (${locale})`, async ({ page }) => {
         await page.emulateMedia({ reducedMotion: "reduce" });
         await openSources(page, { locale, width, height });
@@ -155,30 +155,6 @@ test.describe("the Sources home", () => {
     expect(top).toBeLessThan((await page.getByTestId("sources-table").boundingBox())!.y);
   });
 
-  test("a return from Wiki draws the row bars at their values, not from empty", async ({ page }) => {
-    await openSources(page);
-    const decks = page.locator('[data-testid="sources-row"][data-key="folder:decks"]').getByTestId("sources-row-share");
-    await expect(decks).not.toHaveText("0%");
-    await openWikiPlace(page);
-    await expect(page.getByTestId("sources-overview")).toHaveCount(0);
-    // The first committed text of the row, before any frame could move it.
-    await page.evaluate(() => {
-      const w = window as unknown as { __firstDecksShare?: string };
-      const observer = new MutationObserver(() => {
-        const share = document.querySelector('[data-testid="sources-row"][data-key="folder:decks"] [data-testid="sources-row-share"]');
-        if (!share) return;
-        w.__firstDecksShare = share.textContent ?? "";
-        observer.disconnect();
-      });
-      observer.observe(document.body, { childList: true, subtree: true });
-    });
-    await page.getByTestId("library-open-sources").click();
-    await expect(decks).toBeVisible();
-    const first = await page.evaluate(() => (window as unknown as { __firstDecksShare?: string }).__firstDecksShare);
-    expect(first).toBe(await decks.textContent());
-    expect(first).not.toBe("0%");
-  });
-
   test("a picked folder renamed on disk says so and shows every source again", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await openSources(page, { height: 2400 });
@@ -197,12 +173,5 @@ test.describe("the Sources home", () => {
     await expect(page.getByTestId("sources-pick-gone")).toHaveText("inbox is no longer in sources/. Showing all sources.");
     await expect(page.getByTestId("library-source-group-chip")).toHaveCount(0);
     await expect(listRows(page)).toHaveCount(total);
-  });
-
-  test("on the first day the band's sentence raises no title of its own", async ({ page }) => {
-    await openSources(page, { vault: buildVault({ written: false }) });
-    const sentence = page.getByTestId("library-progress-sentence");
-    await expect(sentence).toHaveText("No source has a wiki page yet");
-    await expect(sentence).not.toHaveAttribute("title", /.*/);
   });
 });

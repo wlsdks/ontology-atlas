@@ -101,14 +101,19 @@ export function commitDiff(hash) {
   return { count: files.length, files, diff: diff.slice(0, 200_000), truncated: diff.length > 200_000 };
 }
 
-export function lastChange(repoPaths, vaultPaths) {
+/**
+ * Each path's last commit. With `sourcesAsOf`, a source path (not under `docs/ontology`) answers its
+ * last commit at or before that moment: the code as it stood then, the Codebase door's before state.
+ */
+export function lastChange(repoPaths, vaultPaths, { sourcesAsOf = null } = {}) {
   const out = [];
   const probe = (repoPath, reported) => {
     const full = path.join(REPO, repoPath);
     const exists = existsSync(full);
     let lastChangedAt = null;
+    const until = sourcesAsOf && repoPath === reported ? [`--until=${sourcesAsOf}`] : [];
     try {
-      lastChangedAt = git("log", "-1", "--format=%cI", "--", repoPath).trim() || null;
+      lastChangedAt = git("log", "-1", "--format=%cI", ...until, "--", repoPath).trim() || null;
     } catch {
       lastChangedAt = null;
     }

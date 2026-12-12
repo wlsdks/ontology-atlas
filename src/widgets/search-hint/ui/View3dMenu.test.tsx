@@ -29,6 +29,28 @@ beforeEach(() => {
   window.localStorage.clear();
 });
 
+describe("View3dMenu growth replay row", () => {
+  // Replay redraws a concept's appear ramp, which only Flat and the 3D tree draw.
+  it("offers the replay on Flat and 3D, and on Hex and Neural is disabled and says where it works", () => {
+    render(
+      <IntlProvider locale="ko" messages={ko}>
+        <View3dMenu open onClose={() => {}} actions={{ onRelayout: () => {}, onReplayGrowth: () => {} }} />
+      </IntlProvider>,
+    );
+    const row = () => screen.getByTestId("topology-replay-growth");
+    for (const [view, available] of [["hex", false], ["neural", false], ["3d", true], ["flat", true]] as const) {
+      fireEvent.click(screen.getByTestId(`topology-view-3d-choice-${view}`));
+      if (available) {
+        expect(row(), view).toBeEnabled();
+        expect(row(), view).toHaveTextContent(ko.searchWidgets.hint.replayHint);
+      } else {
+        expect(row(), view).toBeDisabled();
+        expect(row(), view).toHaveTextContent(ko.searchWidgets.hint.replayUnavailableHint);
+      }
+    }
+  });
+});
+
 describe("View3dMenu view picker", () => {
   it("names the radiogroup as the map view picker", () => {
     mount();

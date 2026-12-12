@@ -169,6 +169,29 @@ export function pythonCanWriteLayout(version) {
 }
 
 /**
+ * Names to try for the layout writer's Python, in order. A Mac's own python3 is 3.9, and version
+ * managers (mise, uv, Homebrew) put a newer one beside it under a versioned name, so the bare name
+ * alone refuses a machine that already has a fit interpreter.
+ */
+export const LAYOUT_PYTHON_NAMES = ["python3", "python3.15", "python3.14", "python3.13", "python3.12", "python3.11"];
+
+/**
+ * The first candidate whose probe output reports Python 3.11 or later, with every candidate tried
+ * before it. `probe(candidate)` returns the candidate's `--version`-style output, or null when it
+ * does not run.
+ */
+export function chooseLayoutPython(candidates, probe) {
+  const tried = [];
+  for (const candidate of candidates) {
+    const output = probe(candidate);
+    const version = parsePythonVersion(output);
+    if (pythonCanWriteLayout(version)) return { python: candidate, version, output, tried };
+    tried.push(`${candidate} (${version ? `${version.major}.${version.minor}` : "not found"})`);
+  }
+  return { python: null, version: null, output: "", tried };
+}
+
+/**
  * The top level of the mounted image holds the app, the Applications link and hidden layout files
  * only: anything else visible would sit in the install window beside them.
  */

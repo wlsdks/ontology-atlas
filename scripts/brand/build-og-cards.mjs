@@ -54,10 +54,11 @@ const SRC_ALIASES = ['app-providers:app', 'views', 'widgets', 'features', 'entit
 function messagesFor(locale) {
   const file = join(ROOT, 'messages', locale, 'download.json');
   const json = JSON.parse(readFileSync(file, 'utf8'));
-  for (const key of ['heroTitleLine1', 'heroTitleLine2', 'eyebrow']) {
-    if (typeof json[key] !== 'string' || !json[key].trim()) throw new Error(`${file} lacks ${key}`);
+  const lines = { 'hero.titleLine1': json.hero?.titleLine1, 'hero.titleLine2': json.hero?.titleLine2, eyebrow: json.eyebrow };
+  for (const [key, value] of Object.entries(lines)) {
+    if (typeof value !== 'string' || !value.trim()) throw new Error(`${file} lacks ${key}`);
   }
-  return { line1: json.heroTitleLine1, line2: json.heroTitleLine2, fact: `${json.eyebrow} · ${PLATFORMS}` };
+  return { line1: lines['hero.titleLine1'], line2: lines['hero.titleLine2'], fact: `${json.eyebrow} · ${PLATFORMS}` };
 }
 
 /**

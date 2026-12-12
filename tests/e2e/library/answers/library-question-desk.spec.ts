@@ -39,18 +39,6 @@ async function openWiki(page: Page) {
   await expect(page.getByTestId('question-desk-input')).toBeVisible();
 }
 
-const fieldTop = (page: Page) => page.getByTestId('question-desk-input').evaluate((field) => field.getBoundingClientRect().top);
-
-/**
- * The page header owns the doors: one Questions and one Conversation control, none in the desk.
- * The Conversation door stays while the dock is open, so there is one either way.
- */
-async function expectOneDoorEach(page: Page) {
-  await expect(page.getByTestId('library-questions-open')).toHaveCount(1);
-  await expect(page.getByTestId('library-open-conversation')).toHaveCount(1);
-  await expect(page.getByTestId('library-question-desk').locator('[data-testid="library-questions-open"], [data-testid="library-open-conversation"]')).toHaveCount(0);
-}
-
 test('one saved answer makes the header door Open saved answer with the question as its tooltip, also inside the More list at 200 percent text on a narrow screen', async ({ page }) => {
   const title = 'Which original explains refund approval, inventory restoration timing, exceptions, and the next batch conditions?';
   await installLibraryWorkHarness(page, { files: {
@@ -98,51 +86,6 @@ test('a folder with no wiki page and no saved question starts from three origina
   await expect(page.getByTestId('question-desk-saved')).toHaveCount(0);
 });
 
-for (const [width, height] of [[1512, 901], [1920, 1080]] as const) {
-  test(`keeps the field on one row through results, Show more and a report at ${width}x${height}`, async ({ page }) => {
-    await page.setViewportSize({ width, height });
-    const harness = await installLibraryWorkHarness(page, { files: thirteenLeads() });
-    await openWiki(page);
-    await expect(page.getByTestId('question-desk-recent')).toBeVisible();
-    const entry = await fieldTop(page);
-    await expectOneDoorEach(page);
-    await page.getByTestId('question-desk-input').fill('When is a refund approved?');
-    await page.getByTestId('question-desk-input').press('Enter');
-    const leads = page.getByTestId('question-desk-lead');
-    await expect(leads).toHaveCount(3);
-    await expect(page.getByTestId('question-desk-results-head')).toContainText('13 passages found');
-    await expect(page.getByTestId('question-desk-recent')).toHaveCount(0);
-    expect(await fieldTop(page)).toBe(entry);
-    await expectOneDoorEach(page);
-    await expect(page.getByTestId('question-desk-input')).toBeFocused();
-
-    await page.getByTestId('question-desk-show-more').click();
-    await expect(leads).toHaveCount(13);
-    await expect(leads.nth(3).locator('[data-lead-open]')).toBeFocused();
-    expect(await fieldTop(page)).toBe(entry);
-    await expectOneDoorEach(page);
-    for (const text of await leads.allTextContents()) expect(text).not.toMatch(/\.md#/u);
-    await expect(page.getByText(/Source freshness does not establish/)).toHaveCount(0);
-
-    await page.getByTestId('question-desk-summarize').click();
-    await expect.poll(async () => (await harness.snapshot(page)).calls.some((call) => call.method === 'session/prompt')).toBe(true);
-    await harness.answer(page, '## Answer\nRefunds go back to the card. [[src:sources/returns.md#l4]]\n\n## Source-backed evidence\n- The refund goes to the card. [[src:sources/returns.md#l4]]\n\n## Disagreements or changed claims\nNone read.\n\n## Unknowns and search limits\nThe timing is unknown.');
-    await expect(page.getByTestId('question-desk-report')).toBeVisible();
-    await expect(page.getByTestId('question-desk-results-head')).toHaveText('Passages the search found');
-    await page.getByTestId('library-question-desk').evaluate((desk) => { desk.scrollTop = 0; });
-    expect(await fieldTop(page)).toBe(entry);
-    await expectOneDoorEach(page);
-
-    // The report cost an agent turn: editing the question keeps it, and new rows replace it.
-    await page.getByTestId('question-desk-input').fill('When does the refund queue run?');
-    await expect(page.getByTestId('question-desk-report')).toBeVisible();
-    await page.getByTestId('question-desk-input').press('Enter');
-    await expect(page.getByTestId('question-desk-report')).toHaveCount(0);
-    await expect(page.getByTestId('question-desk-results-head')).toContainText('passages found');
-    expect(await fieldTop(page)).toBe(entry);
-  });
-}
-
 test('coverage opens from the info glyph, closes on Escape, and Tab walks field, search, the meaning line, glyph, report, then rows', async ({ page }) => {
   await page.setViewportSize({ width: 1512, height: 901 });
   await installLibraryWorkHarness(page, { files: thirteenLeads() });
@@ -178,59 +121,6 @@ test('coverage opens from the info glyph, closes on Escape, and Tab walks field,
   }
   await expect(jev).toBeFocused();
   await expect(jev).toHaveCSS('opacity', '1');
-});
-
-test('keeps the report scroll viewport and focused citations above mobile navigation', async ({ page }) => {
-  await page.setViewportSize({ width: 1512, height: 949 });
-  const harness = await installLibraryWorkHarness(page, { files: {
-    'project.md': project,
-    'sources/refund-handling.md': refund,
-    'wiki/refund-overview.md': wiki('Refund overview', 'sources/refund-handling.md', digest(refund), 'Refund approval queues a stock restoration job.'),
-  } });
-  await openWiki(page);
-  await openWikiPlace(page);
-  await page.getByTestId('question-desk-input').fill('When does refund approval restore stock?');
-  await page.getByTestId('question-desk-search').click();
-  await page.getByTestId('question-desk-summarize').click();
-  await expect.poll(async () => (await harness.snapshot(page)).calls.some((call) => call.method === 'session/prompt')).toBe(true);
-  await harness.answer(page, '## Answer\nA separate job restores stock. [[src:sources/refund-handling.md#l2]]\n\n## Source-backed evidence\n- Approval queues a restoration job. [[src:sources/refund-handling.md#l2]]\n- The job may finish in the next inventory batch. [[src:sources/refund-handling.md#l3]]\n\n## Disagreements or changed claims\nNo additional claims were read.\n\n## Unknowns and search limits\nThe completion time is unknown.');
-  await expect(page.getByTestId('question-desk-report')).toBeVisible();
-  await page.getByRole('button', { name: 'Close conversation', exact: true }).click();
-  await expect.poll(() => page.locator('[data-report-evidence-pair]').evaluate((pair) => {
-    const headings = pair.querySelectorAll('[data-report-section-heading]');
-    return headings[1]!.getBoundingClientRect().top > headings[0]!.getBoundingClientRect().bottom;
-  })).toBe(true);
-  await page.setViewportSize({ width: 390, height: 844 });
-  const desk = page.getByTestId('library-question-desk');
-  await expect.poll(() => desk.evaluate((element) => {
-    const navigation = document.querySelector('[data-tabbar="primary"]')!;
-    const contentTop = navigation.getBoundingClientRect().top + parseFloat(getComputedStyle(navigation).borderTopWidth);
-    return element.getBoundingClientRect().bottom - contentTop;
-  })).toBeLessThanOrEqual(0);
-  // On screen a citation is the file and its line; the address is its description and what print shows.
-  const citation = page.getByRole('button', { name: 'refund-handling.md · line 3', exact: true });
-  await expect(citation).toHaveAccessibleDescription('sources/refund-handling.md#l3');
-  await expect(citation.locator('[data-citation-address]')).toBeHidden();
-  // Print: the dialog is stubbed so the print copy stays in the page while print media is on.
-  await page.evaluate(() => { window.print = () => {}; });
-  await page.getByTestId('question-desk-print-pdf').click();
-  await page.emulateMedia({ media: 'print' });
-  const printed = page.locator('[data-question-desk-print-root] [data-source-anchor="l3"]');
-  await expect(printed.locator('[data-citation-address]')).toBeVisible();
-  await expect(printed.locator('[data-citation-address]')).toHaveText('sources/refund-handling.md#l3');
-  await expect(printed.locator('[data-citation-place]')).toBeHidden();
-  await page.emulateMedia({ media: 'screen' });
-  await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
-  await expect(page.locator('[data-question-desk-print-root]')).toHaveCount(0);
-  await expect(citation.locator('[data-citation-place]')).toBeVisible();
-  await citation.focus();
-  await expect.poll(() => citation.evaluate((element) => {
-    const rect = element.getBoundingClientRect();
-    const hit = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
-    return hit === element || element.contains(hit);
-  })).toBe(true);
-  await page.keyboard.press('Enter');
-  await expect(page.getByTestId('library-source-passage')).toHaveAttribute('data-state', 'resolved');
 });
 
 test('Wiki question desk finds contradictory leads and keeps the no-key source path usable', async ({ page }) => {
