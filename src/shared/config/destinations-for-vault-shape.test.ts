@@ -50,6 +50,11 @@ describe('railDestinationsForVaultShape', () => {
     }
   });
 
+  it('draws the Automations tile on the codebase rail while a scheduled run is going or unread, in its usual place', () => {
+    const busy = railDestinationsForVaultShape(shape({ map: true }), new Set(['automations']));
+    expect([...busy]).toEqual(CODEBASE_RAIL.filter((id) => id !== 'workStatus'));
+  });
+
   it('keeps the wiki and organization rails as the folder earns them, Automations included', () => {
     for (const parts of [shape({ wiki: true }), shape({ organization: true }), shape({ organization: true, wiki: true })]) {
       expect([...railDestinationsForVaultShape(parts)]).toEqual([...destinationsForVaultShape(parts)]);

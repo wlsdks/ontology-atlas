@@ -176,11 +176,16 @@ export function destinationsForVaultShape(shape: DestinationShape | null | undef
 /**
  * The tiles the rail draws: `destinationsForVaultShape`, less Automations and Workshop on the
  * codebase rail (a map, an empty folder or none). The wiki and organization rails keep theirs.
+ * A left-out destination in `busy`, one with a run going or a result unread, keeps its tile until
+ * that settles, so a scheduled run never fails where no tile can say so.
  */
-export function railDestinationsForVaultShape(shape: DestinationShape | null | undefined): ReadonlySet<DestinationId> {
+export function railDestinationsForVaultShape(
+  shape: DestinationShape | null | undefined,
+  busy: ReadonlySet<DestinationId> = new Set(),
+): ReadonlySet<DestinationId> {
   const destinations = destinationsForVaultShape(shape);
   if (shape && !shape.map && (shape.organization || shape.wiki)) return destinations;
-  return new Set([...destinations].filter((id) => !OFF_CODEBASE_RAIL.has(id)));
+  return new Set([...destinations].filter((id) => !OFF_CODEBASE_RAIL.has(id) || busy.has(id)));
 }
 
 /**

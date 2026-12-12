@@ -13,8 +13,8 @@ routes: [/automations]
 A wiki folder's and an organization folder's rail carry an Automations tile; a codebase folder's
 rail, and the rail with no folder open, do not. There the page opens by address, with `g u`, from
 Settings › Folder › Scheduled checks and from a run's doors, and no rail tile is active on it. A
-running or unseen scheduled run rings the tile where there is one; a codebase folder's rail shows
-neither.
+running or unseen scheduled run rings the tile; on a codebase folder's rail it brings the tile
+back, with its ring or count, until the run settles and its result is read.
 
 The installed app keeps Ontology and Documents in separate tabs. A lane with schedules is one
 table panel, a run history under it and the three facts after that. Every schedule row has one
