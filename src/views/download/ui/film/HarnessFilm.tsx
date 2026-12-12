@@ -36,7 +36,7 @@ const ACT_SPANS = [
 const CLOCK = { holdMs: 1800, fadeMs: 260 } as const;
 const SETTLE = [0.85, 0.8, 0.7, 0.9] as const;
 const FILM_MIN_WIDTH = 768;
-/** The Setup view's own `lg:` rules are viewport queries, so the film plays only where they hold. */
+/** The page header's own `max-lg:` rules are viewport queries, so the film plays only where they hold. */
 const PLAY_MIN_WIDTH = 1024;
 const SEEK_FADE = 300;
 
@@ -317,13 +317,14 @@ export function HarnessFilm() {
             style={{ background: 'radial-gradient(closest-side, var(--color-indigo-a16), transparent)' }}
           />
           {/*
-            The director draws every change of the screen it plays, so the screen's own swap and stagger
-            stand still here: a copy it clones would otherwise replay them from transparent.
+            The director draws every change of the screen it plays, so the screen's own swap, stagger
+            and tab-indicator slide stand still here: a copy it clones would otherwise replay them from
+            transparent, and a transition would run on the wall clock instead of film time.
           */}
           <div
             ref={holder}
             data-harness-film-frame
-            className="absolute left-0 top-0 origin-top-left opacity-0 [&_.motion-stagger-in]:animate-none [&_.motion-swap-in]:animate-none [&_.motion-swap-out]:hidden"
+            className="absolute left-0 top-0 origin-top-left opacity-0 [&_.motion-indicator]:transition-none [&_.motion-stagger-in]:animate-none [&_.motion-swap-in]:animate-none [&_.motion-swap-out]:hidden"
           >
             {Window && loaded ? (
               <Window example={loaded.example} scale={() => frame.current.s} onReady={setDirector} />

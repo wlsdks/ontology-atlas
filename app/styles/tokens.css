@@ -488,8 +488,6 @@
   /* The third column from 1900: the concept's neighbours and the document's commits. */
   --git-context-w: 500px;
   --git-setup-measure: 520px;
-  /* The harness draft stage: wide enough for the preview's folder column and layer column side by side. */
-  --architecture-draft-stage-max: 880px;
   /* Visual timestamp column in the list. At 72px, "29 minutes ago" was clipped
      in measurement, and a clipped timestamp is not a timestamp. English is
      longer than Korean, so it determines the width. This column **does not

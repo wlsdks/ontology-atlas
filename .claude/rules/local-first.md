@@ -12,12 +12,12 @@
 3. **The answer lives on the user's disk.** Vault frontmatter is the ontology.
    Only the user's files hold it; beside them Atlas keeps what it can rebuild or
    ask for again (vault handle, folder grants, preferences, the app's index);
-   the agent undo store: a turn's files, copied as it starts only to put them
-   back, in the app's data folder, pruned to the last conversations, never
-   read as the ontology, deleted with the folder's state when it leaves the
-   app's list; and a line per live hosted agent session (repository, worktree,
-   tool, start time), gone when the session or an exit ends it, its row is
-   dismissed, or a start finds its place ungranted or unlisted.
+   the agent undo store: a turn's files, copied at its start only to restore
+   them, in the app's data folder, pruned to the last conversations, never read
+   as the ontology, deleted with the folder's state once unlisted; a line per
+   live hosted agent session (repository, worktree, tool, start time), gone when
+   the session or an exit ends it, its row is dismissed, or a start finds its
+   place ungranted or unlisted; and stores `surface-exceptions.md` names.
 4. **Single-person first.** Atlas serves one person's folder before any team.
 
 ## Outbound data
@@ -39,8 +39,8 @@
 - Frontmatter is the schema; no second canonical store. IndexedDB may cache the
   vault handle, preferences and listed folders' counts and map pictures, the app
   a derived index (`docs/ARCHITECTURE.md`) of only what vault files recompute:
-  no user state, edits, approvals or drafts; beyond it only promise 3's undo
-  store and session lines. The files on disk always win.
+  no user state, edits, approvals or drafts; beyond it only promise 3's
+  stores. The files on disk always win.
 - Do not pre-install authentication for a future cloud mode.
 
 ## Security

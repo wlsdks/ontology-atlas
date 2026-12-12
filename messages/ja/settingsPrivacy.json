@@ -93,6 +93,20 @@
     "modelSize": "{size}、bge-m3（BAAI、MIT）。削除すると、次に意味検索を使うときにもう一度ダウンロードします。",
     "modelPartial": "ダウンロード未完了 · {size}",
     "modelDeleted": "モデルを削除しました。",
-    "modelFailed": "モデルを削除できませんでした。もう一度お試しください。"
+    "modelFailed": "モデルを削除できませんでした。もう一度お試しください。",
+    "harnessLabel": "ハーネス履歴",
+    "harnessSwitch": "接続したリポジトリをバックグラウンドで点検",
+    "harnessCaption": "接続したリポジトリごとの、Claude Codeのセッションとメモリから得た数値です。件数、サイズ、時刻、短いセッションid、ツールとhookの名前で、あなたやエージェントが書いた内容は含みません。ハーネスはこれを使って変更を提案し、適用した変更の結果を「改善」タブに表示します。アプリのデータフォルダにあり、あなたのユーザーアカウントのファイルを読める人は読めます。削除すると履歴だけが消え、提案はClaude Codeが残しているセッションファイルから引き続き出ます。",
+    "harnessSize": "{count}件のリポジトリで{size}",
+    "harnessRetention": "数値を残す期間",
+    "harnessRetention30": "30日",
+    "harnessRetention120": "120日",
+    "harnessRetention365": "1年",
+    "harnessRetentionOff": "オフ",
+    "harnessOffCaption": "オフにすると、Claude Codeがセッションファイルを削除したときに数値も残しません。",
+    "harnessDeleted": "ハーネス履歴を削除しました。提案はClaude Codeが残しているセッションファイルから引き続き出ます。",
+    "harnessFailed": "ハーネス履歴を削除できませんでした。もう一度お試しください。",
+    "claudeRetention": "Claude Codeはセッションファイルを{days}日後に削除します。これはClaude Codeの設定で、Atlasは変更しません。",
+    "claudeRetentionDefault": "Claude Codeは既定どおりセッションファイルを30日後に削除します。Atlasは変更しません。"
   }
 }

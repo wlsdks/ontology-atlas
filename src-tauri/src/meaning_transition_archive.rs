@@ -4,7 +4,6 @@
 pub(crate) mod append;
 mod confined;
 mod envelope;
-pub(crate) mod history;
 pub(crate) mod read;
 
 use serde::{Deserialize, Serialize};

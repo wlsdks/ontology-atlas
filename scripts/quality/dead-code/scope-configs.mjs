@@ -15,11 +15,12 @@ export const SCOPE_CONFIGS = Object.freeze({
     cwd: '.',
     runtime: source(
       ['app/styles/*.css', 'vitest.config.ts', 'vitest.setup.ts', 'playwright.config.ts', 'src/app/old-folder-cleanup.ts', 'src/app/app-route-tree.gen.ts', 'scripts/web/site/*.{ts,tsx}'],
-      ['app/**/*.css', 'src/**/*.{ts,tsx}', 'scripts/web/site/*.{ts,tsx}', '!**/*.{test,spec}.{ts,tsx}', '!src/entities/docs-vault/data/**'],
+      ['app/**/*.css', 'src/**/*.{ts,tsx}', 'scripts/web/site/*.{ts,tsx}', '!**/*.{test,spec}.{ts,tsx}', '!**/*.fixture.ts', '!src/entities/docs-vault/data/**'],
       ALL_ISSUES,
       { vitest: false, playwright: false, ignoreExportsUsedInFile: true },
     ),
-    verification: source(['src/**/*.{test,spec}.{ts,tsx}', 'tests/**/*.{test,spec}.{ts,tsx}', 'app/globals.css', 'app/styles/*.css'], ['src/**/*.{test,spec}.{ts,tsx}', 'tests/**/*.{test,spec}.{ts,tsx}', 'app/**/*.css'], WITHOUT_MANIFEST),
+    // A `*.fixture.ts` beside its tests is test data: only tests may import it, so it is checked with them.
+    verification: source(['src/**/*.{test,spec}.{ts,tsx}', 'tests/**/*.{test,spec}.{ts,tsx}', 'app/globals.css', 'app/styles/*.css'], ['src/**/*.{test,spec}.{ts,tsx}', 'src/**/*.fixture.ts', 'tests/**/*.{test,spec}.{ts,tsx}', 'app/**/*.css'], WITHOUT_MANIFEST),
   }),
   scripts: Object.freeze({
     cwd: '.',

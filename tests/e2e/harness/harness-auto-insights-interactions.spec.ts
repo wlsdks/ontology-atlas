@@ -1,30 +1,8 @@
 import { expect, test } from '@playwright/test';
 
 import { box } from './harness-auto-insights-harness';
-import { installHarnessRuntime, mountHarnessVault } from '../harness-tab-fixture';
 import { installDesktopBridge } from '../rounds-desktop-bridge';
 import { waitForAnimationsDone } from '../settle';
-
-test.describe('Architecture toolbar', () => {
-  test.beforeEach(async ({ page, context }) => {
-    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
-    await installHarnessRuntime(page);
-    await mountHarnessVault(page);
-  });
-
-  test('below xl choosing a role scrolls its pane into view', async ({ page }) => {
-    await page.setViewportSize({ width: 1040, height: 720 });
-    await page.goto('/ko/architecture/?view=architecture&guides=off');
-    const role = page.getByTestId('architecture-role-views');
-    await expect(role).toBeVisible({ timeout: 30_000 });
-    await role.click();
-    const detail = page.getByTestId('architecture-role-detail');
-    await expect(detail).toHaveAttribute('data-role', 'views');
-    await expect
-      .poll(async () => (await detail.boundingBox())?.y ?? Infinity, { message: 'the role pane stayed under the fold' })
-      .toBeLessThan(720 - 40);
-  });
-});
 
 test.describe('Automations remove confirm', () => {
   test('the question stands under its row, takes focus, and Escape gives it back', async ({ page }) => {

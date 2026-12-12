@@ -17,6 +17,18 @@ export interface TabBarItem {
   count?: string | number;
   /** Names the count's unit through `title` only, so it costs no ink. */
   countTitle?: string;
+  /**
+   * `accent` sets the count in an indigo pill, for the one tab where a decision waits; the
+   * default reads as reference. A strip holds at most one accent count, or none stands out.
+   */
+  countTone?: 'neutral' | 'accent';
+  /** A warning-ink dot after the label and count: this tab holds something to fix. Silent; say it in `ariaLabel`. */
+  warning?: boolean;
+  /**
+   * The tab's whole accessible name, when the count needs words (`Guardrails, 12 items, 1 to
+   * fix`); without it the name is `{label}, {count}`.
+   */
+  ariaLabel?: string;
 }
 
 export function TabBar({
@@ -268,7 +280,7 @@ export function TabBar({
              * The name is stated, because the label and count spans concatenate with no
              * separator (`Connectors0`). `countTitle` still carries the unit through `title`.
              */
-            aria-label={item.count === undefined ? undefined : `${item.label}, ${item.count}`}
+            aria-label={item.ariaLabel ?? (item.count === undefined ? undefined : `${item.label}, ${item.count}`)}
             title={item.count !== undefined ? item.countTitle : undefined}
             onClick={() => {
               if (item.key === activeKey) onReselect?.(item.key);
@@ -315,10 +327,25 @@ export function TabBar({
               // reading.
               <span
                 aria-hidden
-                className={"font-mono text-label leading-label font-[var(--font-weight-emphasis)] tracking-[var(--tracking-label)] tabular-nums " + (segmented ? "text-[color:var(--color-text-quaternary)]" : "text-[color:var(--color-text-secondary)]")}
+                data-tone={item.countTone === 'accent' ? 'accent' : undefined}
+                className={
+                  "font-mono text-label leading-label font-[var(--font-weight-emphasis)] tracking-[var(--tracking-label)] tabular-nums " +
+                  (item.countTone === 'accent'
+                    ? "rounded-full bg-[color:var(--color-indigo-a14)] px-1.5 text-[color:var(--color-indigo-text-strong)] shadow-[inset_0_0_0_1px_var(--color-indigo-line-a22)]"
+                    : segmented
+                      ? "text-[color:var(--color-text-quaternary)]"
+                      : "text-[color:var(--color-text-secondary)]")
+                }
               >
                 {item.count}
               </span>
+            ) : null}
+            {item.warning ? (
+              <span
+                aria-hidden
+                data-tab-warning
+                className="size-1.5 shrink-0 rounded-full bg-[color:var(--color-status-warning)]"
+              />
             ) : null}
           </button>
         );

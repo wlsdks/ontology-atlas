@@ -1,104 +1,34 @@
 {
   "stage": {
     "title": "Improve what your agent reads",
-    "body": "One run checks Claude Code's memory against this repository's Git history and proposes changes line by line. Nothing changes until you keep it.",
     "folder": "{count, plural, one {# note} other {# notes}} in {path}",
-    "indexSize": "Index: {lines} of {lineLimit} lines · {bytes} of {byteLimit}",
-    "start": "Check memory",
-    "startWithAgent": "Check memory and sessions",
-    "local": "Reads files on this computer only. Nothing is sent anywhere, and nothing changes until you keep it."
+    "proposals": "{count, plural, one {# proposal to review} other {# proposals to review}}",
+    "nothing": "Nothing to review",
+    "lead": "Open one, see what changes, then keep it or skip it. Nothing changes until you keep it."
   },
   "folders": {
     "title": "Claude Code keeps memory for this repository in {count, plural, one {# folder} other {# folders}}. Choose the one to check.",
     "row": "{path} · {count, plural, one {# note} other {# notes}} · changed {date}"
   },
-  "lanes": {
-    "paths": "Paths",
-    "index": "Index",
-    "notes": "Stale notes",
-    "corrections": "Repeated corrections",
-    "count": "{done} of {total}"
-  },
-  "run": {
-    "checkingNote": "Checking {note}",
-    "askingGit": "Looking up {path} in Git history",
-    "readingSessions": "Reading {done} of {total, plural, one {# session} other {# sessions}}",
-    "sending": "Waiting for {agent}",
-    "stop": "Stop",
-    "stopped": "Stopped. What was found so far stays in the list."
-  },
-  "groups": {
-    "moved": "Moved, new place known",
-    "gone": "No longer in this repository",
-    "notJudged": "{count, plural, one {# path names a file outside this repository and was not checked} other {# paths name files outside this repository and were not checked}}",
-    "duplicate": "Listed twice in the index",
-    "dangling": "Index links to a missing note",
-    "unlisted": "Notes missing from the index",
-    "similar": "Notes that say nearly the same",
-    "overLimit": "Not loaded: past the limit",
-    "stale": "Every file it cites is gone",
-    "rules": "Proposed rules"
-  },
-  "detail": {
-    "line": "Line {line} of {note}",
-    "now": "Now",
-    "afterKeep": "After you keep it",
-    "moved": "{old} moved to {new} on {date} in commit {commit}: {subject}",
-    "gone": "{old} was removed on {date} in commit {commit}: {subject}. Git records no new place, so Atlas proposes no change. Edit this line yourself.",
-    "duplicate": "{note} is listed on line {first} and again on line {line}. Keeping removes the second link.",
-    "dangling": "Line {line} links to {note}, which is not in the folder. Keeping removes that link.",
-    "unlisted": "{note}, last changed {date}, is in the folder but not in the index, so Claude Code does not see it at session start. Read it below; keeping adds a link named {name} at the end of the index.",
-    "similar": "{first} and {second} describe nearly the same thing. Atlas proposes no change; merge them yourself if they do.",
-    "overLimit": "Claude Code loads the first {lineLimit} lines or {byteLimit} of the index. From line {line} on, nothing is loaded.",
-    "stale": "Every file this note cites is gone: {paths}. Keeping deletes {note} and its index link; Undo brings both back.",
-    "rule": "{agent} grouped {count, plural, one {# message} other {# messages}} of yours from {sessions, plural, one {# session} other {# sessions}} under this rule.",
-    "ruleEvidence": "{date} · after {tool} on {file}",
-    "ruleTarget": "Add to",
-    "ruleTargetMemory": "Claude Code memory, as a new note",
-    "hiddenLine": "This line looks like it holds a key or token, so Atlas does not show it. Open {note} in your editor."
-  },
-  "action": {
-    "keep": "Keep",
-    "leave": "Leave as is",
-    "copy": "Copy",
-    "keepAll": "Keep all {count}",
-    "checkAgain": "Check again"
-  },
-  "keepAll": {
-    "title": "Make {count, plural, one {# change} other {# changes}} in {files, plural, one {# file} other {# files}}",
-    "body": "Each follows Git's record or removes a repeated or broken index link. Adding a note to the index, deleting a note and adding a rule are never in this list. One Undo puts all of them back.",
-    "confirm": "Keep all {count}",
-    "cancel": "Cancel"
-  },
-  "toast": {
-    "kept": "Changed line {line} of {note}.",
-    "keptAll": "Made {count, plural, one {# change} other {# changes}} in {files, plural, one {# file} other {# files}}.",
-    "deleted": "Deleted {note} and its index link.",
-    "ruleAdded": "Added the rule to {file}.",
-    "undo": "Undo",
-    "undone": "Put {file} back as it was."
-  },
-  "kept": {
-    "tag": "Kept"
-  },
-  "done": {
-    "cleanTitle": "Nothing to change",
-    "cleanBody": "{paths, plural, one {# path} other {# paths}}, the index and {notes, plural, one {# note} other {# notes}} checked against Git at {commit}.",
-    "foundTitle": "{count, plural, one {# change to review} other {# changes to review}}"
-  },
   "empty": {
-    "title": "No Claude Code memory for this repository",
-    "body": "Atlas looked in {paths} and found no notes. Claude Code writes them there once auto memory is on."
+    "title": "Nothing from Claude Code for this repository yet",
+    "body": "Atlas looked in {paths} and found no memory notes and no sessions from the last 30 days. Claude Code writes both there as you work here.",
+    "waitingTitle": "Claude Code is still working in this repository",
+    "waitingBody": "Atlas found only sessions still running in {paths}. It reads each one at the first check after it has been idle for 30 minutes."
   },
   "partial": {
-    "body": "{count, plural, one {# file was not read} other {# files were not read}}: {reason}. What they hold is not in the list."
+    "notFound": "{count, plural, one {# file was gone before it was read.} other {# files were gone before they were read.}}",
+    "denied": "{count, plural, one {# file was not read: no permission to open it.} other {# files were not read: no permission to open them.}}",
+    "notRegular": "{count, plural, one {# file was not read because it is not a regular file.} other {# files were not read because they are not regular files.}}",
+    "unreadable": "{count, plural, one {# file could not be read.} other {# files could not be read.}}"
   },
   "error": {
     "git": "Could not read this repository's Git history, so no path was judged: {reason}",
     "folder": "Could not open {path}: {reason}. Nothing was changed.",
-    "changedSince": "{file} changed after the check, so Atlas did not change it. Check again to see its current lines.",
+    "changedSince": "{file} changed after the check, so Atlas did not change it. The next check proposes from its current lines.",
     "writeFailed": "Could not write {file}: {reason}. It is unchanged.",
-    "undoChanged": "{file} changed after Atlas wrote it and Atlas's change is no longer there, so nothing was put back."
+    "undoChanged": "{file} changed after Atlas wrote it and Atlas's change is no longer there, so nothing was put back.",
+    "noteEdited": "You edited {note} after Atlas wrote it, so Atlas left it in place and removed only its index line."
   },
   "managed": {
     "body": "Your organisation manages Claude Code on this computer, so Atlas changes no file here. Copy each change instead."
@@ -106,20 +36,247 @@
   "agent": {
     "switch": "Also find repeated corrections with my agent",
     "what": "Atlas reads the last 30 days of this repository's Claude Code sessions on this computer and picks the messages you typed right after the agent acted. You see them before anything is sent. Then only their text goes to {agent}, which sends it to {provider} under the account it uses in Atlas, which may not be the one you used in those sessions.",
-    "logNote": "Each send is recorded on this computer in {logPath}. What {agent} itself sends to {provider} is not in that record.",
-    "sendTitle": "{count, plural, one {# message} other {# messages}}, {size}, from {sessions, plural, one {# session} other {# sessions}}, ready to send. Only the text below goes to {agent}.",
     "send": "Send {count, plural, one {# message} other {# messages}} to {agent}",
     "skip": "Skip",
     "none": "Connect an agent in Agents to also turn corrections you repeat into proposed rules.",
     "openAgents": "Open Agents",
-    "failed": "{agent} did not finish: {reason}. The other lanes are complete.",
-    "cleanupFailed": "Atlas could not delete {path}, where {agent} kept this run's transcript. Delete it yourself.",
-    "dropped": "{count, plural, one {# proposal was dropped} other {# proposals were dropped}}: each copied your words, held a command, a link or a hidden character, or rested on fewer than two sessions.",
-    "noRepeat": "No correction came up twice in the last 30 days."
+    "failed": "{agent} did not finish: {reason}. Other proposals are not affected.",
+    "dropped": "{count, plural, one {# proposal was dropped} other {# proposals were dropped}}: each copied your words, held a command, a link or a hidden character, or rested on fewer than two sessions."
   },
-  "card": {
-    "running": "Improving agent memory · {done} of {total}",
-    "found": "{count, plural, one {# change to review} other {# changes to review}} in Claude Code memory",
-    "open": "Open"
+  "status": {
+    "never": "Not checked yet. The first check starts once your Mac is not busy.",
+    "checked": "Checked {time}",
+    "checking": "Checking · {done} of {total, plural, one {# file} other {# files}}",
+    "paused": "Paused while your Mac is busy · {done} of {total, plural, one {# file} other {# files}}",
+    "due": "A check is due and waits until your Mac is less busy.",
+    "off": "Background checks are off.",
+    "checkedJustNow": "Checked just now",
+    "read": "read {count, plural, one {# session} other {# sessions}}",
+    "readWithSubagents": "read {sessions, plural, one {# session} other {# sessions}} · {subagents, plural, one {# subagent run} other {# subagent runs}}",
+    "waitingSessions": "{count, plural, one {# session still running is} other {# sessions still running are}} read after 30 idle minutes",
+    "waitingSubagents": "{count, plural, one {# subagent run still running is} other {# subagent runs still running are}} read after 30 idle minutes",
+    "waitingBoth": "{sessions, plural, one {# session} other {# sessions}} and {subagents, plural, one {# subagent run} other {# subagent runs}} still running are read after 30 idle minutes",
+    "next": "The next check can start in about {hours, plural, one {# hour} other {# hours}}."
+  },
+  "before": {
+    "title": "Not checked yet",
+    "body": "The first check starts on its own once your Mac is idle, and becomes your starting point.",
+    "looksFor": "What a check looks for",
+    "looksForNote": "A pattern becomes a proposal once it shows in 2 sessions in a week and costs 2% or more of that week."
+  },
+  "budget": {
+    "title": "Loaded at every session start",
+    "memory": "Memory index · {bytes} of {limit}",
+    "instructions": "Claude Code instructions · {bytes}",
+    "codex": "Codex instructions · {bytes} of {limit}",
+    "adds": "+{bytes} at every session start",
+    "removes": "−{bytes} at every session start"
+  },
+  "proposal": {
+    "more": "{count, plural, one {# more after these, ranked lower} other {# more after these, ranked lower}}",
+    "scopePersonal": "Only you · Claude Code memory on this Mac, not committed",
+    "costTokens": "{share} of your context tokens in the last 7 days · {tokens}",
+    "costMinutes": "{share} of turn time in the last 7 days · {minutes}",
+    "costNone": "No weekly cost Atlas can measure"
+  },
+  "kinds": {
+    "longSession": {
+      "title": "New task, new session",
+      "problem": "{count} of {total, plural, one {# session} other {# sessions}} grew past 150K tokens of context or 15 messages from you; the largest reached {context} over {messages, plural, one {# message} other {# messages}}. Every answer re-reads the whole context, so each new task in a long session costs more.",
+      "limit": "A note can only make the agent suggest a new session; starting one is up to you.",
+      "trigger": "Sessions past 150K tokens of context or 15 of your messages"
+    },
+    "bigOutput": {
+      "title": "Read only the part you need",
+      "problem": "{count, plural, one {# tool result} other {# tool results}} over 15,000 characters were read whole in {sessions, plural, one {# session} other {# sessions}}; the largest was {size} from {tool}. Each stays in context for every later answer.",
+      "trigger": "Tool results over 15,000 characters read whole"
+    },
+    "repeatCommand": {
+      "title": "Reuse a command's output",
+      "problem": "In {sessions, plural, one {# session} other {# sessions}} a command ran three times or more; the runs after the second took {minutes}. Atlas compares commands without keeping them, so open a session to see which.",
+      "trigger": "A command run a third time in one session"
+    },
+    "wideSubagent": {
+      "title": "Brief subagents narrowly",
+      "problem": "{count, plural, one {# subagent} other {# subagents}} made more than 80 tool calls; the largest made {calls} and reached {context} of context.",
+      "trigger": "Subagents making more than 80 tool calls"
+    },
+    "longCall": {
+      "title": "Run long commands in the background",
+      "problem": "{count, plural, one {# Bash or Agent call} other {# Bash or Agent calls}} held the session for more than 3 minutes, {minutes} in all; the longest took {longest}. Calls already in the background are not counted. A call's time includes any wait for your permission, which Claude Code does not record apart.",
+      "trigger": "Commands holding the session for more than 3 minutes"
+    },
+    "movedPaths": {
+      "title": "Paths that moved",
+      "problem": "{count, plural, one {# path} other {# paths}} in {notes, plural, one {# note} other {# notes}} name files Git moved, so the agent looks in the old place and finds nothing."
+    },
+    "index": {
+      "title": "Repair the index",
+      "problem": "{count, plural, one {# link} other {# links}} in the memory index repeat another link or name a note that is not in the folder."
+    },
+    "unlisted": {
+      "title": "A note missing from the index",
+      "problem": "{note}, last changed {date}, is not in the index, so Claude Code does not see it at session start. Read it below before you keep this."
+    },
+    "staleNote": {
+      "title": "A note about files that are gone",
+      "problem": "Every file {note} cites is gone: {paths}."
+    }
+  },
+  "evidence": {
+    "title": "Where it happened",
+    "row": "Session {session} · {time} · {figure}",
+    "rowSubagent": "{agent} in session {session} · {time} · {figure}"
+  },
+  "change": {
+    "title": "The change",
+    "newNote": "New note {file} and one line at the end of the index",
+    "lines": "{count, plural, one {# line} other {# lines}} in {files, plural, one {# note} other {# notes}}",
+    "deleteNote": "Delete {note} and its index line"
+  },
+  "effect": {
+    "habit": "After you keep it, Atlas compares this figure in your next sessions with the ones before and tells you whether it helped.",
+    "memory": "The agent is no longer sent to a file that is not there.",
+    "remove": "The index gets shorter. If the pattern returns, Atlas proposes the rule again."
+  },
+  "action": {
+    "keep": "Keep",
+    "dismiss": "Dismiss",
+    "notNow": "Not now",
+    "notNowHint": "Shown again only if it grows by half",
+    "never": "Never for this",
+    "neverHint": "Not proposed again for {target}",
+    "undo": "Undo",
+    "checkNow": "Check now",
+    "copy": "Copy"
+  },
+  "kept": {
+    "line": "Kept {time}. Atlas wrote {file} and saved its earlier version.",
+    "undone": "Put {file} back as it was."
+  },
+  "noticed": {
+    "title": "Noticed, nothing to keep",
+    "slowHook": "{hook} took {average} on average over {runs, plural, one {# run} other {# runs}}; all hooks took {share} of turn time. Guardrails or Checks shows the settings file that runs it.",
+    "gone": "{old} in {note} was removed in commit {commit}, and Git records no new place. Edit that line yourself.",
+    "similar": "{first} and {second} describe nearly the same thing. Merge them yourself if they do.",
+    "overLimit": "Claude Code loads the first {lineLimit} lines or {byteLimit} of the index; from line {line} on, nothing is loaded."
+  },
+  "read": {
+    "sessions": "{sessions, plural, one {# session} other {# sessions}} and {subagents, plural, one {# subagent run} other {# subagent runs}} from {from} to {to}, in {folders}",
+    "memory": "{notes, plural, one {# note} other {# notes}} in {path}",
+    "git": "Git history at {commit}",
+    "kept": "Not kept: what you or the agent wrote. Numbers stay {days} days on this Mac, also after Claude Code deletes a session.",
+    "dismissed": "{count} dismissed",
+    "restore": "Restore",
+    "keptOff": "Not kept: what you or the agent wrote. Numbers go when Claude Code deletes their session.",
+    "settings": "How long numbers stay, and Delete, are in Settings › Privacy · data."
+  },
+  "windows": {
+    "body": "Improve checks on macOS only, because it reads this Mac's load to stay out of your way."
+  },
+  "rules": {
+    "newSession": {
+      "name": "New task, new session",
+      "description": "Suggest a new session or /clear when a new task starts in a long session",
+      "body": "When the person starts a task unrelated to the one before, and this session is past about 150K tokens of context, say so and suggest a new session or /clear before starting. Every answer re-reads the whole context."
+    },
+    "readParts": {
+      "name": "Read only the part you need",
+      "description": "Search first, then read long files, logs and pages in parts",
+      "body": "Before reading a long file, log or web page, search for what you need and read only that part: Grep first, Read with offset and limit, and ask WebFetch for one section. A result over about 15,000 characters stays in context for every later answer."
+    },
+    "reuseOutput": {
+      "name": "Reuse a command's output",
+      "description": "Do not run the same command a third time without a reason",
+      "body": "Before running the same command a third time in a session, reuse its earlier output or say what changed. To wait for something, run one command that waits instead of repeating a check."
+    },
+    "briefSubagents": {
+      "name": "Brief subagents narrowly",
+      "description": "Name the files and the question a subagent needs",
+      "body": "When starting a subagent, name the files and the question it needs, and tell it to search before reading rather than read every rule and skill file. A subagent past about 80 tool calls has too wide a brief."
+    },
+    "backgroundCalls": {
+      "name": "Run long commands in the background",
+      "description": "Use run_in_background for commands that take minutes",
+      "body": "Run a command expected to take more than about 3 minutes with run_in_background, and do other work until it finishes instead of holding the session."
+    }
+  },
+  "notice": {
+    "firstCheck": "Harness checks Claude Code's memory and sessions for this repository on this Mac, in the background, and keeps numbers only. Nothing is sent. Settings › Privacy · data turns it off and sets how long numbers stay."
+  },
+  "learning": {
+    "line": "Measuring your starting point · {count} of {total, plural, one {# session} other {# sessions}}",
+    "hint": "Atlas needs {n, plural, one {# more session} other {# more sessions}} after {date} to measure your starting point. Keep it now and it will read Not enough history to judge."
+  },
+  "figures": {
+    "longSession": "Context past 150K per turn",
+    "bigOutput": "Tool results over 15,000 characters per session",
+    "repeatCommand": "Commands run a third time or more per session",
+    "wideSubagent": "Tool calls per subagent run",
+    "longCall": "Minutes past 3 in Bash or Agent calls per session"
+  },
+  "since": {
+    "title": "Since you started",
+    "loaded": "Loaded at every session start: {bytes}",
+    "delta": "{delta} from {count, plural, one {# Keep} other {# Keeps}}",
+    "tick": "Kept {title} on {date}",
+    "tableTitle": "Kept changes",
+    "colFigure": "Figure",
+    "watching": "Watching · {count} of 15 sessions",
+    "exact": "Applied · exact",
+    "edited": "edited by you",
+    "honesty": "Before and after compare your own sessions, not a controlled test: other changes in your work also move these figures. Only bytes at session start are exact.",
+    "empty": "Nothing kept yet. A change you keep appears here with its figure before and, once enough sessions follow, after.",
+    "weeklyTitle": "Your figures per session, week by week",
+    "startingPoint": "Starting point",
+    "week": "Week of {date}",
+    "beforeAfter": "{before} → {after}",
+    "change": "{change} since {from}, from any change",
+    "from": "From {date} · {weeks, plural, one {# week} other {# weeks}}",
+    "beforeFirst": "After the first check, one column a week builds up here from your own sessions.",
+    "tally": {
+      "kept": "kept",
+      "helped": "helped",
+      "watching": "watching"
+    },
+    "allWeeks": "Every week"
+  },
+  "reason": {
+    "notFound": "not found",
+    "denied": "no permission",
+    "notRegular": "not a regular file",
+    "unreadable": "could not be read"
+  },
+  "verdict": {
+    "helped": "Helped",
+    "same": "No change",
+    "worse": "Worse",
+    "noSpread": "Cannot judge: the sessions before did not vary",
+    "notEnough": "Not enough history to judge",
+    "band": "Usual range {low} to {high} · {sessions, plural, one {# session} other {# sessions}} after"
+  },
+  "interval": {
+    "trigger": "Checks every {hours, plural, one {hour} other {# hours}}",
+    "title": "How often to check",
+    "option": "{hours, plural, one {Every hour} other {Every # hours}}",
+    "hint": "A check runs only when there is a new session and the Mac is idle. It takes a few seconds.",
+    "switch": "Check in the background"
+  },
+  "info": {
+    "label": "About {topic}",
+    "howChecks": {
+      "title": "How a check works",
+      "body": "Atlas checks this repository's Claude Code memory and sessions on this Mac at the interval you choose, when a session has ended and the Mac is idle, or within a day of a check falling due even when it is busy. It keeps numbers and names only, never what you or the agent wrote, sends nothing, and changes no file until you keep a proposal."
+    },
+    "startingPoint": {
+      "title": "Your starting point"
+    },
+    "verdict": {
+      "title": "How a change is judged",
+      "body": "Atlas compares the sessions after you kept a change with up to 20 sessions before it, leaving out the week that raised it. It judges once, after 15 sessions or 28 days, and only outside the usual range of the sessions before."
+    },
+    "whatRead": {
+      "title": "What the last check read"
+    }
   }
 }

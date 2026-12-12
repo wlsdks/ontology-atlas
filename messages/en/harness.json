@@ -2,11 +2,15 @@
   "title": "Harness",
   "explainer": "What an agent reads in this repository, what stops it before it acts, and what checks its work afterwards.",
   "viewsAria": "Harness views",
+  "tabs": {
+    "improveAria": "{label}, {count, plural, =0 {nothing to review} other {# proposals to review}}",
+    "sectionAria": "{label}, {count} items{problems, plural, =0 {} other {, # to fix}}"
+  },
   "views": {
-    "overview": "Setup",
-    "architecture": "Architecture",
     "improve": "Improve",
-    "tokens": "Tokens"
+    "context": "Context",
+    "guardrails": "Guardrails",
+    "checks": "Checks"
   },
   "retry": "Read it again",
   "toolsSource": "Source",
@@ -47,7 +51,6 @@
   "failedBody": "Part of {path} could not be read, so nothing is counted here until it can be.",
   "empty": "No agent files",
   "emptyBody": "There is no AGENTS.md, CLAUDE.md, .claude/rules, hook or check script here. An agent starts on this repository having read nothing about it.",
-  "sourceRoot": "Read from {path}",
   "loadingTitle": "Reading this repository",
   "loadingDetail": "Reads only agent guides, hooks and check files; nothing else is opened.",
   "loadingStageRoots": "Root guides",
@@ -58,24 +61,8 @@
   "loadingCounting": "counting",
   "loadingAria": "Reading this repository: {stage}",
   "reread": "Read files again",
-  "toolFilterAria": "Show one agent tool",
   "toolAll": "All",
-  "problemHookMissing": "Hook script is missing: {path}",
   "problemCodexCap": "The AGENTS.md Codex reads is over its default 32 KiB limit ({size})",
-  "sections": {
-    "context": {
-      "title": "Context",
-      "caption": "Files the agent reads"
-    },
-    "guardrails": {
-      "title": "Guardrails",
-      "caption": "What stops an action before it runs"
-    },
-    "verification": {
-      "title": "Verification",
-      "caption": "What checks the work afterwards"
-    }
-  },
   "groups": {
     "instructions": "Instruction files",
     "rules": "Rules",
@@ -224,7 +211,6 @@
       "local": "This file is in this repository on this computer only. Teammates do not get this hook.",
       "managed": "Your organisation placed this file on this computer. It applies whatever repository you open."
     },
-    "readNote": "From files outside this repository Atlas reads only hook entries and how many permission rules there are, and sends nothing off this computer.",
     "excerpt": {
       "note": "Written out from the fields Atlas reads: event, matcher, type, command and timeout. Atlas does not read this entry's other values."
     },
@@ -256,8 +242,6 @@
       "alreadyListed": "{file} is already listed."
     },
     "finding": {
-      "outside": "{count, plural, one {# hook is set in a file outside this repository} other {# hooks are set in files outside this repository}}",
-      "outsideShow": "Show the first",
       "toolGap": "{toolA} has hooks that can stop an action in this repository and {toolB} has none, so {toolB} is not stopped where {toolA} is.",
       "allOff": "{file} sets disableAllHooks, so Claude Code skips the hooks in your User, Project and Local files here. Hooks your organisation manages still run. Removing that line from {file} turns them back on.",
       "managedOnly": "Your organisation allows only its own hooks, so Claude Code skips the {count, plural, one {# hook} other {# hooks}} in your User, Project and Local files.",
@@ -334,13 +318,10 @@
         "lead": "Read from the top down, joined end to end.",
         "body": "Codex reads ~/.codex/AGENTS.md, then each AGENTS.md from the repository root down, up to 32 KiB in all. In one folder, AGENTS.override.md replaces AGENTS.md."
       }
-    }
+    },
+    "outsideHooks": "{count, plural, one {# hook in this computer's settings also runs in this repository} other {# hooks in this computer's settings also run in this repository}}"
   },
   "loop": {
-    "lede": "The three stages an agent passes through in this repository.",
-    "aria": "The agent loop",
-    "showProblem": "{count, plural, one {Show this stage's problem} other {Show the first of this stage's # problems}}",
-    "stageItems": "{stage} items",
     "consequenceMissing": "The config calls this script, but the file is missing. Nothing errors, and nothing is blocked.",
     "chainAria": "How it runs",
     "chain": {
@@ -362,8 +343,6 @@
     "copied": "Copied",
     "copyFailed": "Couldn't copy",
     "readBy": "Read by · {tools}",
-    "filterMore": "{count} more",
-    "filterMoreAria": "Show one other tool only",
     "groupLine": {
       "instructions": "read when a session starts",
       "rules": "read always, or for matching paths",
@@ -381,12 +360,57 @@
       "scripts": "package.json scripts that run checks",
       "gitHooks": "run by Git on commit or push",
       "workflows": "run in CI after a push"
-    },
-    "problemCount": "{count, plural, one {# problem} other {# problems}}",
-    "marksSplit": "{count, plural, one {# differs from its copy} other {# differ from their copies}}",
-    "marksEmpty": "{count, plural, one {# empty file} other {# empty files}}",
-    "absent": "None: {names}"
+    }
   },
   "stageTitle": "See the three stages an agent passes",
-  "connectOtherFolder": "Connect another folder"
+  "connectOtherFolder": "Connect another folder",
+  "chip": {
+    "label": "Tool shown",
+    "improveOnly": "Reads Claude Code only",
+    "improveOnlyInfo": "Improve reads Claude Code's sessions and memory for this repository on this Mac. It does not read Codex or other tools yet; the other tabs show every tool.",
+    "noneForTool": "Nothing here for {tool}.",
+    "showAll": "Show every tool"
+  },
+  "context": {
+    "title": "What an agent reads in this repository",
+    "lead": "Largest first in each group. The bar shows what is read at every session start.",
+    "limitInfo": "Codex reads AGENTS.md files together up to 32 KiB by default; what comes after is not read."
+  },
+  "guardrails": {
+    "title": "What stops or asks before an action runs",
+    "lead": "Select a rule file or hook to see the line that does it.",
+    "empty": {
+      "title": "Nothing here stops or asks first",
+      "body": "No permission rules and no hooks that run before a tool were found. Each agent tool follows its own defaults."
+    }
+  },
+  "checks": {
+    "title": "What checks the work after an agent acts",
+    "lead": "Hooks, scripts, Git hooks and CI workflows, in the order they run after a change.",
+    "empty": {
+      "title": "Nothing checks the work here",
+      "body": "No hook after a tool, check script, Git hook or CI workflow was found. A change is checked only when someone runs a check by hand."
+    },
+    "everyTool": "every tool",
+    "showAll": "Show all ({count})",
+    "showFewer": "Show fewer"
+  },
+  "info": {
+    "label": "About this",
+    "groups": "What each group is"
+  },
+  "table": {
+    "file": "File",
+    "readBy": "Read by",
+    "size": "Size"
+  },
+  "problems": {
+    "title": "{count, plural, one {# to fix} other {# to fix}}",
+    "show": "Show"
+  },
+  "preview": {
+    "firstLines": "First {shown} of {total} lines",
+    "allLines": "{total} lines",
+    "showAll": "Show all"
+  }
 }

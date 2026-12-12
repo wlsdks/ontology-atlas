@@ -21,6 +21,14 @@ import { formatBytes } from './harness-setup-format';
 export const WARNING_BADGE =
   'border border-[color:var(--color-amber-source-a35)] bg-[color:var(--color-amber-source-a12)] text-[color:var(--color-amber-source-a90)]';
 
+/**
+ * A detail's title row. Inside a right column taller than the window (`data-overflows` on the
+ * `group/detail` column), it sticks to the top of the page scroller, so the column's bottom and
+ * the title that names it stay in view together; the negative margins keep its box where it was.
+ */
+export const DETAIL_HEAD =
+  '-mx-4.5 -my-2 px-4.5 py-2 min-[1040px]:group-data-[overflows]/detail:sticky min-[1040px]:group-data-[overflows]/detail:top-0 min-[1040px]:group-data-[overflows]/detail:z-[1] min-[1040px]:group-data-[overflows]/detail:bg-[color:var(--color-panel)]';
+
 export const NEUTRAL_BADGE = 'border border-[color:var(--color-border-soft)] text-[color:var(--color-text-tertiary)]';
 
 const FACT_LABEL = 'text-label text-[color:var(--color-text-quaternary)]';
@@ -249,8 +257,6 @@ function consequenceOf(problem: SetupProblem | null, t: TranslateFn): string | n
 /**
  * The selected item's evidence. A hook reads as its cause chain (when, called by, the file it calls)
  * above the config with the calling line marked; any other item as its facts above its content.
- * `wrap` folds long code lines where the detail is a column of its own; `fillHeight` lets a hook's
- * config take the height the detail pane has left.
  */
 export function SetupItemDetail({
   item,
@@ -259,8 +265,6 @@ export function SetupItemDetail({
   current,
   headingId,
   showVendorMarks = true,
-  wrap = false,
-  fillHeight = false,
   onAskAgent = null,
   t,
 }: {
@@ -270,8 +274,6 @@ export function SetupItemDetail({
   current: boolean;
   headingId?: string;
   showVendorMarks?: boolean;
-  wrap?: boolean;
-  fillHeight?: boolean;
   /** Fills the agent conversation's input box with a fix request; null where no agent is ready. */
   onAskAgent?: ((prompt: string) => void) | null;
   t: TranslateFn;
@@ -289,14 +291,13 @@ export function SetupItemDetail({
   /* A hook's config shows above; below it, the script itself when the disk has it. */
   const shown = item.hasContent ? item.path : !chain && item.namedBy && report.contents.has(item.namedBy) ? item.namedBy : null;
   const sides = item.pairPaths ?? (shown ? [shown] : null);
-  const fills = fillHeight && preview !== null && sides === null;
   return (
     <div
       data-testid={current ? 'harness-item-detail' : undefined}
       data-harness-item={item.key}
-      className={cn('flex flex-col gap-4', fills && 'min-h-0 flex-1')}
+      className="flex flex-col gap-4"
     >
-      <div className="flex flex-wrap items-center gap-2">
+      <div data-detail-head className={cn(DETAIL_HEAD, 'flex flex-wrap items-center gap-2')}>
         <h2 id={headingId} className="min-w-0 break-all font-mono text-body-lg text-[color:var(--color-text-primary)]">
           {item.label}
         </h2>
@@ -356,7 +357,7 @@ export function SetupItemDetail({
         onAskAgent={onAskAgent}
         t={t}
       />
-      {preview && item.namedBy ? <HarnessConfigPreview path={item.namedBy} preview={preview} missing={missing} wrap={wrap} fill={fills} t={t} /> : null}
+      {preview && item.namedBy ? <HarnessConfigPreview path={item.namedBy} preview={preview} missing={missing} t={t} /> : null}
       {sides ? (
         <HarnessDriftDiff
           paths={sides}

@@ -13,9 +13,6 @@ import { statusTags, tagText, WARNING_BADGE, type TranslateFn } from './harness-
 
 const COUNT = 'shrink-0 text-label tabular-nums text-[color:var(--color-text-tertiary)]';
 
-/** Entering rows stagger up to this many; the rest arrive with the last. */
-const STAGGERED_ROWS = 8;
-
 export interface SetupCategory {
   key: string;
   id: SetupGroupId;
@@ -127,6 +124,7 @@ function WarningBadge({ warning }: { warning: { key: string; text: string } }) {
 }
 
 interface ListProps {
+  id?: string;
   labelledBy: string;
   options: readonly ItemOption[];
   selectedKey: string | null;
@@ -137,25 +135,24 @@ interface ListProps {
   t: TranslateFn;
 }
 
+/** The section table's columns: mark, file, the tools that read it, size or warning. */
+export const TABLE_COLUMNS = 'grid grid-cols-[0.875rem_minmax(0,1fr)_minmax(0,9rem)_5.5rem] items-center gap-x-3';
+
 /**
- * The selected category's items: a mark, the name, the warning or the size, and under it the event,
- * the tools that read it and its other statuses. Rows of one height, staggered in as the list arrives.
+ * One group of a section's table: a row per item with its mark, name and neutral statuses, the tools
+ * that read it and its size, or the warning in the size's place. One line a row, so a long table
+ * keeps its rhythm.
  */
-export function HarnessItemList({ labelledBy, options, selectedKey, problemKinds, showTools, showMarks, onSelect, t }: ListProps) {
+export function HarnessTableRows({ id, labelledBy, options, selectedKey, problemKinds, showTools, showMarks, onSelect, t }: ListProps) {
   return (
-    <ul role="listbox" aria-labelledby={labelledBy} className="flex flex-col gap-0.5">
-      {options.map((option, index) => {
+    <ul id={id} role="listbox" aria-labelledby={labelledBy} className="flex flex-col">
+      {options.map((option) => {
         const { item, parent } = option;
         const selected = item.key === selectedKey;
-        const neutral = neutralStatus(item, t);
+        const note = [...(item.events ? [item.events] : []), ...neutralStatus(item, t).filter((text) => text !== t('hookWired'))];
         const warning = warningOf(item, problemKinds, t);
         return (
-          <li
-            role="none"
-            key={item.key}
-            className="motion-stagger-in"
-            style={{ ['--motion-stagger-index' as string]: Math.min(index, STAGGERED_ROWS - 1) }}
-          >
+          <li role="none" key={item.key} className="border-b border-[color:var(--color-divider)]">
             <RowButton
               role="option"
               aria-selected={selected}
@@ -167,82 +164,22 @@ export function HarnessItemList({ labelledBy, options, selectedKey, problemKinds
               hoverSurface="lift"
               size="md"
               onClick={() => onSelect(item.key)}
-              className={cn(
-                'grid h-13 w-full grid-cols-[0.875rem_minmax(0,1fr)_auto] content-center items-center gap-x-2.5 gap-y-0.5 py-1.5',
-                parent && 'pl-7',
-              )}
+              className={cn(TABLE_COLUMNS, 'min-h-10 w-full py-2', parent && 'pl-7')}
             >
               <HarnessFileMark kind={fileMarkKind(item, problemKinds)} strong={selected} />
-              <MiddleTruncated
-                label={optionLabel(option)}
-                className={cn('text-body', selected ? 'text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-text-secondary)]')}
-              />
+              <span className="flex min-w-0 items-baseline gap-2">
+                <MiddleTruncated
+                  label={optionLabel(option)}
+                  className={cn('shrink-0 max-w-full text-body', selected ? 'text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-text-secondary)]')}
+                />
+                {note.length > 0 ? <span className="min-w-0 truncate text-label text-[color:var(--color-text-quaternary)]">{note.join(' · ')}</span> : null}
+              </span>
+              <span className="flex min-w-0 items-center overflow-hidden">
+                {showTools && !parent ? <HarnessToolGlyphs tools={item.tools} showMarks={showMarks} /> : null}
+              </span>
               <span className="flex justify-end">
                 {warning ? <WarningBadge warning={warning} /> : null}
-                {!warning && item.bytes !== null ? (
-                  <span className={cn(COUNT, 'font-mono')}>{formatBytes(item.bytes)}</span>
-                ) : null}
-              </span>
-              <span className="col-start-2 col-end-4 flex min-w-0 items-center gap-x-1.5 overflow-hidden whitespace-nowrap text-label text-[color:var(--color-text-tertiary)]">
-                {item.events ? <span className="shrink-0 font-mono">{item.events}</span> : null}
-                {item.events && showTools && !parent && item.tools.length > 0 ? <span aria-hidden>·</span> : null}
-                {showTools && !parent ? <HarnessToolGlyphs tools={item.tools} showMarks={showMarks} /> : null}
-                {neutral.length > 0 ? <span className="min-w-0 truncate">{neutral.join(' · ')}</span> : null}
-              </span>
-            </RowButton>
-          </li>
-        );
-      })}
-    </ul>
-  );
-}
-
-/** What one stage row says after its name: the warning, else its size and first neutral status. */
-function stageCaption(item: SetupItem, problemKinds: ProblemKinds, t: TranslateFn): string {
-  const warning = warningOf(item, problemKinds, t);
-  if (warning) return warning.text;
-  const parts: string[] = [];
-  if (item.bytes !== null) parts.push(formatBytes(item.bytes));
-  else if (item.declaration && item.repositoryWide) parts.push(item.declaration);
-  const neutral = neutralStatus(item, t).filter((text) => text !== t('hookWired'));
-  if (neutral[0]) parts.push(neutral[0]);
-  return parts.join(' · ');
-}
-
-/**
- * One category's items as they stand under their stage when the window is wide: a mark, the name and
- * one short caption per row, each selectable on its own.
- */
-export function HarnessStageItemRows({ labelledBy, options, selectedKey, problemKinds, showTools, showMarks, onSelect, t }: ListProps) {
-  return (
-    <ul role="listbox" aria-labelledby={labelledBy} className="flex flex-col gap-0.5">
-      {options.map((option) => {
-        const { item, parent } = option;
-        const selected = item.key === selectedKey;
-        const caption = stageCaption(item, problemKinds, t);
-        return (
-          <li role="none" key={item.key}>
-            <RowButton
-              role="option"
-              aria-selected={selected}
-              tabIndex={selected ? 0 : -1}
-              data-option-key={item.key}
-              data-harness-item={item.key}
-              data-harness-problem-item={problemKinds.has(item.key) || undefined}
-              active={selected}
-              hoverSurface="lift"
-              size="sm"
-              onClick={() => onSelect(item.key)}
-              className={cn('grid w-full grid-cols-[0.875rem_minmax(0,1fr)_auto] items-center gap-2.5', parent && 'pl-7')}
-            >
-              <HarnessFileMark kind={fileMarkKind(item, problemKinds)} strong={selected} />
-              <MiddleTruncated
-                label={optionLabel(option)}
-                className={cn('text-label', selected ? 'text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-text-secondary)]')}
-              />
-              <span className="flex min-w-0 max-w-56 items-center gap-1.5 whitespace-nowrap text-label text-[color:var(--color-text-quaternary)]">
-                {showTools && !parent && item.events ? <HarnessToolGlyphs tools={item.tools} showMarks={showMarks} /> : null}
-                {caption ? <span className="truncate">{caption}</span> : null}
+                {!warning && item.bytes !== null ? <span className={cn(COUNT, 'font-mono')}>{formatBytes(item.bytes)}</span> : null}
               </span>
             </RowButton>
           </li>
