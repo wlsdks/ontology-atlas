@@ -46,7 +46,8 @@ export const MCP_PACKAGE = 'mcp-server';
 export const JOB_OF_OUTPUT = Object.freeze({
   portable: 'Test portable Rust crates on Linux',
   goldens: 'Compare the MCP program with the goldens on Windows',
-  windows: 'Test and lint Rust on Windows',
+  windows: 'Test Rust on Windows',
+  windowsLint: 'Lint Rust on Windows',
   lint: 'Lint Rust on macOS',
   platform: 'Test Rust on macOS',
   full: 'Every Rust crate',
@@ -433,6 +434,7 @@ export function planOutputs(plan, sets) {
     platform,
     installed,
     windows: platform || installed || plan.windowsScripts,
+    windowsLint: platform,
     goldens: plan.goldens || selected.has(MCP_PACKAGE),
     lint: selected.size > 0,
     app: selected.has(APP_PACKAGE),
