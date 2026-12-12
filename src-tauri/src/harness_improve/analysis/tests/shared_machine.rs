@@ -4,10 +4,11 @@
 
 use super::{figure, key, row, SALT, T0};
 use crate::harness_improve::analysis::overlap::apply;
+use crate::harness_improve::analysis::raise::{dismiss, shown};
 use crate::harness_improve::analysis::reader::read_from;
 use crate::harness_improve::analysis::{findings, DAY_MS, MAX_LONG_COMMANDS};
 use crate::harness_improve::contract::{
-    Findings, FindingsInput, Kind, KindFigure, SessionFile, SessionRow,
+    DismissMode, Dismissed, Findings, FindingsInput, Kind, KindFigure, SessionFile, SessionRow,
 };
 use std::path::PathBuf;
 
@@ -264,8 +265,23 @@ fn reuse_and_wait_over_the_bar_show_only_the_higher() {
             };
         }
     }
+    let showing = |found: &Findings, dismissed: &[Dismissed]| -> Vec<Kind> {
+        shown(found, dismissed)
+            .0
+            .iter()
+            .map(|proposal| proposal.kind)
+            .collect()
+    };
     // Waiting re-reads 30% of the week's context; the reruns took 40% of its turn time.
-    assert_eq!(kinds(&check(sessions.clone(), NOW)), [Kind::RepeatCommand]);
+    let found = check(sessions.clone(), NOW);
+    assert_eq!(kinds(&found), [Kind::RepeatCommand, Kind::WaitTurns]);
+    assert_eq!(showing(&found, &[]), [Kind::RepeatCommand]);
+    let never = dismiss(Kind::RepeatCommand, DismissMode::Never, NOW, 0.4, &[]);
+    assert_eq!(
+        showing(&found, &[never]),
+        [Kind::WaitTurns],
+        "Never on the higher leaves the other to show"
+    );
     for own in &mut sessions {
         if let Some(wait) = own
             .figures
@@ -275,7 +291,7 @@ fn reuse_and_wait_over_the_bar_show_only_the_higher() {
             wait.cost = 900_000.0;
         }
     }
-    assert_eq!(kinds(&check(sessions, NOW)), [Kind::WaitTurns]);
+    assert_eq!(showing(&check(sessions, NOW), &[]), [Kind::WaitTurns]);
 }
 
 // ---- Criterion 3: overlap, counted right ----

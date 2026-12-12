@@ -131,7 +131,6 @@ pub fn findings(input: &FindingsInput) -> Findings {
         .filter_map(|kind| raise::proposal(*kind, &recent, &settled, &context))
         .collect();
     raise::rank(&mut proposals);
-    raise::one_per_cause(&mut proposals);
     let raised: Vec<Kind> = proposals.iter().map(|proposal| proposal.kind).collect();
 
     let mut notices = Vec::new();

@@ -284,8 +284,9 @@ pub(super) fn rank(proposals: &mut [Proposal]) {
     });
 }
 
-/// Keeps only the higher ranked of two kinds that share a cause (`Kind::same_cause`).
-pub(super) fn one_per_cause(proposals: &mut Vec<Proposal>) {
+/// Keeps only the higher ranked of two kinds that share a cause (`Kind::same_cause`). It runs on
+/// what is left to show, after dismissals and holds, so Never on one does not hide the other.
+pub(crate) fn one_per_cause(proposals: &mut Vec<&Proposal>) {
     let mut seen: Vec<Kind> = Vec::new();
     proposals.retain(|proposal| {
         let twin = proposal.kind.same_cause();
@@ -351,7 +352,7 @@ pub(super) fn slow_hooks(rows: &[&SessionRow], week: &Week) -> Vec<Notice> {
 /// The proposals that show and how many more wait: Never hides a kind, Not now until its net share
 /// reaches the bar; at most `MAX_PROPOSALS` show.
 pub fn shown(findings: &Findings, dismissed: &[Dismissed]) -> (Vec<Proposal>, u32) {
-    let open: Vec<&Proposal> = findings
+    let mut open: Vec<&Proposal> = findings
         .proposals
         .iter()
         .filter(|proposal| {
@@ -364,6 +365,7 @@ pub fn shown(findings: &Findings, dismissed: &[Dismissed]) -> (Vec<Proposal>, u3
                 })
         })
         .collect();
+    one_per_cause(&mut open);
     let more = open.len().saturating_sub(MAX_PROPOSALS) as u32;
     (
         open.into_iter().take(MAX_PROPOSALS).cloned().collect(),
