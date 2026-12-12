@@ -19,14 +19,14 @@
   "conditionSettingsContext": "only when wired in settings",
   "capMergedValue": "{used} / default limit {cap}",
   "capOver": "Over the cap",
-  "driftLineMark": "Matching lines share a row; a line with no match is marked +.",
-  "driftSideMarked": "{count, plural, one {# line with no match in the {other} file} other {# lines with no match in the {other} file}}",
-  "driftSideShared": "Every line matches the {other} file",
-  "driftSideLacks": "{count, plural, one {# line the {other} file lacks} other {# lines the {other} file lacks}}",
+  "driftLineMark": "Lines in both files share a row; a line in one file only is marked +.",
+  "driftSideMarked": "{count, plural, one {# line not in the {other} file} other {# lines not in the {other} file}}",
+  "driftSideShared": "Every line is the same as in the {other} file",
+  "driftSideLacks": "{count, plural, one {# line not in the {other} file} other {# lines not in the {other} file}}",
   "driftLineMarkUnaligned": "These files are too long to align line by line; a line only one of the Claude Code and Codex files has is highlighted.",
   "driftInvisibleOnly": "The visible text is the same; only line endings, trailing spaces or the final newline differ.",
-  "hookWired": "Wired",
-  "hookWiredHint": "The script the config names exists on disk. Whether it runs is not something we can know from files.",
+  "hookWired": "File present",
+  "hookWiredHint": "The file the settings point to is on disk. Whether it actually ran cannot be known.",
   "hookMissing": "Script missing",
   "hookMissingHint": "The config names this path and the file is not there. Nothing errors and nothing is blocked.",
   "hookUnwired": "Not wired",
@@ -94,7 +94,6 @@
   "differsFromCodex": "Differs from Codex copy",
   "differsFromClaude": "Differs from Claude Code copy",
   "importedByClaudeMd": "Imported by CLAUDE.md",
-  "detailPath": "Path",
   "detailReadBy": "Read by",
   "detailSize": "Size",
   "detailEvent": "Event",
@@ -131,9 +130,12 @@
       "differs": "How it differs",
       "sameName": "When names match",
       "notRead": "What Atlas does not read",
-      "where": "Where it lives",
-      "command": "Command",
-      "runs": "When it runs"
+      "reach": "Applies to",
+      "script": "Script",
+      "event": "Event",
+      "settingsFile": "Settings file",
+      "overlap": "When files overlap",
+      "notes": "Good to know"
     },
     "grid": {
       "me": "You",
@@ -201,16 +203,6 @@
       "homeUnread": "Atlas does not read the names inside your home folder.",
       "listed": "{count} here. They are listed under {group} on this page."
     },
-    "heading": {
-      "codexTrust": "Codex reads this file only in folders you trusted.",
-      "codexReview": "Codex runs a new or changed hook only after you approve it in /hooks."
-    },
-    "place": {
-      "outside": "This file is outside this repository. Teammates who clone it do not get this hook.",
-      "project": "This file is in this repository. Teammates who pull it get this hook too.",
-      "local": "This file is in this repository on this computer only. Teammates do not get this hook.",
-      "managed": "Your organisation placed this file on this computer. It applies whatever repository you open."
-    },
     "excerpt": {
       "note": "Written out from the fields Atlas reads: event, matcher, type, command and timeout. Atlas does not read this entry's other values."
     },
@@ -262,8 +254,8 @@
     "reading": "Reading {file}",
     "help": "About {scope}",
     "runs": {
-      "claude": "It runs together with the hooks in every other file. The same hook in two files runs once.",
-      "codex": "It runs together with the hooks in every other file. The same command in two files can run twice."
+      "claude": "Hooks in other settings files run too. The same hook in two files runs once.",
+      "codex": "Hooks in other settings files run too. The same command in two files can run twice in Codex."
     },
     "notRead": {
       "claude": "A policy your organisation sends without a file, whether you trusted this folder in Claude Code, and the skills, subagents and instruction files in your home folder. A settings folder moved with CLAUDE_CONFIG_DIR is read only after you choose its file with Show another settings file.",
@@ -319,7 +311,102 @@
         "body": "Codex reads ~/.codex/AGENTS.md, then each AGENTS.md from the repository root down, up to 32 KiB in all. In one folder, AGENTS.override.md replaces AGENTS.md."
       }
     },
-    "outsideHooks": "{count, plural, one {# hook in this computer's settings also runs in this repository} other {# hooks in this computer's settings also run in this repository}}"
+    "outsideHooks": "{count, plural, one {# hook in your computer's settings also runs in this repository. It is under “My computer (every repository)” below.} other {# hooks in your computer's settings also run in this repository. They are under “My computer (every repository)” below.}}",
+    "group": {
+      "project": "This repository (shared with the team)",
+      "local": "This repository (only you)",
+      "user": "My computer (every repository)",
+      "managed": "Organisation (every repository)",
+      "system": "Every user of this computer",
+      "picked": "Picked file"
+    },
+    "source": {
+      "project": "{tool} · this repository's settings",
+      "local": "{tool} · my settings in this repository",
+      "user": "{tool} · my computer's settings",
+      "managed": "{tool} · organisation settings",
+      "system": "{tool} · this computer's settings",
+      "picked": "{tool} · a settings file you picked"
+    },
+    "when": {
+      "pre": {
+        "bash": "Runs just before {agent} runs a terminal command. If this script refuses, that action does not run.",
+        "edit": "Runs just before {agent} edits or writes a file. If this script refuses, that action does not run.",
+        "any": "Runs just before {agent} uses any tool. If this script refuses, that action does not run.",
+        "named": "Runs just before {agent} uses the {matcher} tool. If this script refuses, that action does not run."
+      },
+      "preAsync": {
+        "bash": "Runs just before {agent} runs a terminal command. It runs alongside, so it cannot stop that action.",
+        "edit": "Runs just before {agent} edits or writes a file. It runs alongside, so it cannot stop that action.",
+        "any": "Runs just before {agent} uses any tool. It runs alongside, so it cannot stop that action.",
+        "named": "Runs just before {agent} uses the {matcher} tool. It runs alongside, so it cannot stop that action."
+      },
+      "post": {
+        "bash": "Runs right after {agent} runs a terminal command. It tells the agent the result.",
+        "edit": "Runs right after {agent} edits or writes a file. It tells the agent the result.",
+        "any": "Runs right after {agent} uses any tool. It tells the agent the result.",
+        "named": "Runs right after {agent} uses the {matcher} tool. It tells the agent the result."
+      },
+      "stop": "Runs when {agent} finishes its answer.",
+      "subagentStop": "Runs when a subagent finishes its work.",
+      "other": "Runs when {event} happens in {agent}."
+    },
+    "whenShort": {
+      "pre": {
+        "bash": "before a command",
+        "edit": "before a file edit",
+        "any": "before any tool",
+        "named": "before {matcher}"
+      },
+      "post": {
+        "bash": "after a command",
+        "edit": "after a file edit",
+        "any": "after any tool",
+        "named": "after {matcher}"
+      },
+      "stop": "when the answer ends",
+      "subagentStop": "when a subagent finishes",
+      "other": "{event}"
+    },
+    "timesInSettings": "{count} times in settings",
+    "reach": {
+      "project": {
+        "who": "Everyone who works in this repository",
+        "note": "It is committed to the repository, so teammates get the same hook."
+      },
+      "projectCodex": {
+        "who": "Everyone in this repository who has trusted this folder in Codex",
+        "note": "It is committed to the repository, so teammates who trust this folder get the same hook."
+      },
+      "user": {
+        "who": "Only you, in every repository on this computer",
+        "note": "The file is outside the repository, so teammates do not get it."
+      },
+      "local": {
+        "who": "Only you, in this repository only",
+        "note": "Git leaves this file out, so teammates do not get it."
+      },
+      "managed": {
+        "who": "Everyone your organisation sends this setting to",
+        "note": "Your organisation placed this file; your own settings cannot turn it off."
+      },
+      "system": {
+        "who": "Every user of this computer",
+        "note": "The file sits on this computer, so it applies in every repository."
+      },
+      "picked": {
+        "who": "Only you, in sessions where {variable} points to this folder",
+        "note": "You picked this file; it leaves this list when the app closes."
+      }
+    },
+    "script": {
+      "present": "File present",
+      "missing": "File missing · this hook fails",
+      "unchecked": "Not checked",
+      "command": "Command it runs",
+      "commandHint": "This is not a call to one script: the whole command below is what runs."
+    },
+    "raw": "Show the settings as written"
   },
   "loop": {
     "consequenceMissing": "The config calls this script, but the file is missing. Nothing errors, and nothing is blocked.",
@@ -412,5 +499,22 @@
     "firstLines": "First {shown} of {total} lines",
     "allLines": "{total} lines",
     "showAll": "Show all"
+  },
+  "readWhen": {
+    "session": "Read in full at the start of every session.",
+    "path": "Read when the agent works on files in this rule's paths.",
+    "skill": "{tools} reads it in full only when it uses this skill. Otherwise it reads only the name and description.",
+    "subagent": "Read by this subagent when it is called."
+  },
+  "sizeLargest": "largest in {group}",
+  "copyDiffers": {
+    "title": "{count, plural, one {# line differs from the {other} copy.} other {# lines differ from the {other} copy.}}",
+    "invisible": "Only invisible characters differ from the {other} copy.",
+    "skill": "The same skill is also in <code>{path}</code>. The two tools get slightly different instructions.",
+    "subagent": "The same subagent is also in <code>{path}</code>. The two tools get slightly different instructions.",
+    "onlyHere": "Only in {tool} · line {line}",
+    "more": "{count, plural, one {# more line in one file only} other {# more lines in one file only}}",
+    "sideBySide": "View both files side by side",
+    "wholeFile": "View the whole file"
   }
 }

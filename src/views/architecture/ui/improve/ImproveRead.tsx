@@ -3,15 +3,16 @@ import { useFormatter, useLocale, useTranslations } from 'use-intl';
 import type { HarnessImproveKind, HarnessImproveState } from '@/shared/lib/harness-improve/tauri-harness-improve';
 import { Button } from '@/shared/ui';
 
-import { retentionDays } from '../../lib/improve-format';
+import { partialLines, retentionDays } from '../../lib/improve-format';
 import { ImproveMemoryFolders } from './ImproveMemoryFolders';
 import { ImproveInfo } from './ImprovePopover';
 import { kindTitle, shortDate } from './improve-text';
 
 /**
- * What the last check read, behind its named (i), then the dismissed kinds with Restore and the
- * memory folder when there are several. Which sessions and notes the last check counted, what is
- * kept and for how long, and the first-check notice once the first check has ended sit behind its (i).
+ * What the last check read, behind its named hint, then the dismissed kinds with Restore and the
+ * memory folder when there are several. Which sessions, subagent runs and notes the last check
+ * counted, the subagent runs and files it left unread, what is kept and for how long, and the
+ * first-check notice once the first check has ended sit behind the hint.
  */
 export function ImproveRead({
   state,
@@ -44,6 +45,16 @@ export function ImproveRead({
                 folders,
               })}
             </p>
+          ) : null}
+          {read.waitingSubagents > 0 ? (
+            <p data-testid="harness-improve-read-waiting">{t('read.waitingSubagents', { count: read.waitingSubagents })}</p>
+          ) : null}
+          {state.partial.length > 0 ? (
+            <ul className="flex flex-col gap-1" data-testid="harness-improve-partial">
+              {partialLines(state.partial).map(({ reason, count }) => (
+                <li key={reason}>{t(`partial.${reason}`, { count })}</li>
+              ))}
+            </ul>
           ) : null}
           {read.memoryPath !== null ? (
             <p data-testid="harness-improve-read-memory">{t('read.memory', { notes: read.notes, path: read.memoryPath })}</p>

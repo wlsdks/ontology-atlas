@@ -1,6 +1,17 @@
 import { describe, expect, it } from 'vitest';
 
-import { formatBytes, keepPreviewText, partialLines, retentionDays, weekIndexOf } from './improve-format';
+import type { HarnessImproveWeeklyRow } from '@/shared/lib/harness-improve/tauri-harness-improve';
+
+import {
+  formatBytes,
+  keepPreviewText,
+  partialLines,
+  retentionDays,
+  startingWeekAt,
+  thisWeekEmpty,
+  ticksShown,
+  weekIndexOf,
+} from './improve-format';
 
 const WEEK = 7 * 24 * 60 * 60 * 1000;
 
@@ -44,5 +55,36 @@ describe('retentionDays', () => {
     expect(retentionDays('d30')).toBe(30);
     expect(retentionDays('d365')).toBe(365);
     expect(retentionDays('off')).toBeNull();
+  });
+});
+
+function weeklyRow(values: (number | null)[], ticks: number[] = []): HarnessImproveWeeklyRow {
+  return {
+    kind: 'bigOutput',
+    startingPoint: 1,
+    weeks: values.map((value, index) => ({ weekAtMs: index * WEEK, value })),
+    ticks: ticks.map((atMs) => ({ atMs, kind: 'bigOutput' })),
+  };
+}
+
+describe('startingWeekAt', () => {
+  it('names the 7 days before the first week as the starting week', () => {
+    expect(startingWeekAt(3 * WEEK)).toBe(2 * WEEK);
+  });
+});
+
+describe('ticksShown', () => {
+  it('needs the legend only when a tick falls in a week the table shows', () => {
+    expect(ticksShown([weeklyRow([1, 2], [WEEK / 2])], 1)).toBe(false);
+    expect(ticksShown([weeklyRow([1, 2], [WEEK / 2])], 0)).toBe(true);
+    expect(ticksShown([weeklyRow([1, 2])], 0)).toBe(false);
+  });
+});
+
+describe('thisWeekEmpty', () => {
+  it('reads too early only when no row has a figure for the last week', () => {
+    expect(thisWeekEmpty([weeklyRow([1, null]), weeklyRow([2, null])])).toBe(true);
+    expect(thisWeekEmpty([weeklyRow([1, null]), weeklyRow([2, 0])])).toBe(false);
+    expect(thisWeekEmpty([])).toBe(false);
   });
 });

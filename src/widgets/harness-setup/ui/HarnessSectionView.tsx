@@ -15,7 +15,8 @@ import {
   type ToolFilter,
 } from '../model/harness-setup';
 import { isHookGroup, reportItemFor, scopeOptionKey, type ScopeHookGroup } from '../model/scope-hook-groups';
-import { categorySize, HarnessTableRows, moveInPane, optionsOf, TABLE_COLUMNS, type SetupCategory } from './HarnessItemList';
+import { HarnessToolGlyphs } from './HarnessToolGlyphs';
+import { categorySize, HarnessTableRows, LIST_COLUMNS, moveInPane, optionsOf, TABLE_COLUMNS, type SetupCategory } from './HarnessItemList';
 import { HarnessPermissionBar } from './HarnessPermissionBar';
 import { HarnessSessionLoad } from './HarnessSessionLoad';
 import { formatBytes } from './harness-setup-format';
@@ -36,10 +37,21 @@ interface ScopeOption {
   key: string;
   file: ScopeFile;
   hook: ScopeHook;
+  entries: readonly ScopeHook[];
 }
 
 function scopeOptionsOf(group: ScopeHookGroup | null | undefined): ScopeOption[] {
-  return (group?.headings ?? []).flatMap(({ file, hooks }) => hooks.map((hook) => ({ key: scopeOptionKey(file, hook), file, hook })));
+  return (group?.headings ?? []).flatMap(({ file, rows }) =>
+    rows.map(({ hook, entries }) => ({ key: scopeOptionKey(file, hook), file, hook, entries })),
+  );
+}
+
+/** The readers every top-level row of a group shares, or null when they differ. */
+function sharedReaders(items: readonly SetupItem[]): readonly AgentTool[] | null {
+  const first = items[0];
+  if (!first || first.tools.length === 0) return null;
+  const same = items.every((item) => item.tools.length === first.tools.length && item.tools.every((tool, index) => tool === first.tools[index]));
+  return same ? first.tools : null;
 }
 
 /** Context lists each group's largest file first; the other sections keep the order things run in. */
@@ -138,8 +150,16 @@ export function HarnessSectionView({
   const sectionProblems = setup.problems.filter((problem) =>
     categories.some((entry) => entry.items.some((item) => itemHolds(item, problem.itemKey))),
   );
-  /* Counted over the hook lists this tab draws, under the tool chip, so it equals their outside scope tabs. */
-  const outside = outsideHooks(categories.flatMap((entry) => scopeGroupOf(entry)?.headings ?? []));
+  /*
+   * Counted over the "My computer" headings of the hook lists this tab draws, under the tool chip, so
+   * the number is the rows a person counts under those headings. Context names none: its hooks are
+   * rarely the question there.
+   */
+  const outside = outsideHooks(
+    tab === 'context' ? [] : (
+      categories.flatMap((entry) => scopeGroupOf(entry)?.headings ?? []).filter(({ file }) => file.scope === 'user' && !file.picked)
+    ),
+  );
   const outsideKey = outside.first ? scopeOptionKey(outside.first.file, outside.first.hook) : null;
 
   const largest = itemOptions.reduce<(typeof itemOptions)[number] | null>(
@@ -228,6 +248,9 @@ export function HarnessSectionView({
       </p>
     ) : null;
 
+  /* One rule file for one tool: its row names all three counts, so a summary above would repeat them. */
+  const permissionItems = (categories.find((entry) => entry.id === 'permissions')?.items ?? []).filter((item) => item.permissionCounts);
+  const onePermissionFile = permissionItems.length === 1 && permissionsByTool(permissionItems).length === 1;
   const summary =
     tab === 'context' ? (
       <div className="flex items-center gap-3">
@@ -240,8 +263,19 @@ export function HarnessSectionView({
           </InfoHint>
         ) : null}
       </div>
-    ) : tab === 'guardrails' ? (
-      <PermissionSummary items={categories.find((entry) => entry.id === 'permissions')?.items ?? []} t={t} />
+    ) : tab === 'guardrails' && !onePermissionFile ? (
+      <PermissionSummary items={permissionItems} t={t} />
+    ) : null;
+
+  const firstGroup = categories.find((entry) => categorySize(entry) > 0 || (scopesReading && isHookGroup(entry.id)));
+  /* Only Context's rows fill the file, readers and size columns, so only Context names them. */
+  const columns =
+    tab === 'context' ? (
+      <div aria-hidden data-harness-columns className={cn(TABLE_COLUMNS, 'px-2.5 pb-2 text-label text-[color:var(--color-text-tertiary)]')}>
+        <span>{t('table.file')}</span>
+        <span>{filter === null ? t('table.readBy') : null}</span>
+        <span className="text-right">{t('table.size')}</span>
+      </div>
     ) : null;
 
   const groupBlock = (entry: SetupCategory) => {
@@ -260,29 +294,52 @@ export function HarnessSectionView({
       if (opened && pastFold && rows[0]) setChosenItem(rows[0].key);
     };
     const listId = `${headingId}-list`;
+    /* On Context a group whose rows all have the same readers names them once, on its own line. */
+    const readers = tab === 'context' && filter === null && !scopeGroup ? sharedReaders(rows) : null;
+    const first = entry.key === firstGroup?.key;
+    const name = (
+      <h3 id={headingId} className="flex min-w-0 items-baseline text-body-lg font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">
+        <span className="min-w-0 truncate">{t(`groups.${entry.id}`)}</span>
+        <span className="ml-2 tabular-nums text-[color:var(--color-text-tertiary)]">{size}</span>
+      </h3>
+    );
     return (
       <section key={entry.key} aria-labelledby={headingId} data-harness-group={entry.id} className="flex flex-col">
-        <h3 id={headingId} className="border-b border-[color:var(--color-divider)] px-2.5 pb-1.5 pt-5 text-label text-[color:var(--color-text-tertiary)]">
-          <span className="text-[color:var(--color-text-secondary)]">{t(`groups.${entry.id}`)}</span>
-          {' · '}
-          <span className="tabular-nums">{size}</span>
-          {tab === 'checks' && !isHookGroup(entry.id) ? <span>{` · ${say('checks.everyTool')}`}</span> : null}
-        </h3>
+        {first ? columns : null}
+        <div
+          data-harness-group-line
+          className={cn(
+            tab === 'context' ? TABLE_COLUMNS : 'flex items-baseline gap-3',
+            'border-b border-[color:var(--color-border-strong)] px-2.5 pb-2',
+            first ? 'pt-0' : 'pt-8',
+          )}
+        >
+          {name}
+          {tab === 'context' ? (
+            <>
+              <span className="flex min-w-0 items-center overflow-hidden">
+                {readers ? <HarnessToolGlyphs tools={readers} showMarks={showVendorMarks} /> : null}
+              </span>
+              <span />
+            </>
+          ) : tab === 'checks' && !isHookGroup(entry.id) ? (
+            <span className="ml-auto shrink-0 text-label text-[color:var(--color-text-tertiary)]">{say('checks.everyTool')}</span>
+          ) : null}
+        </div>
         {scopeGroup && scopes && findings ? (
-          <div className="pt-1.5">
-            <ScopeHookList
-              group={scopeGroup}
-              categoryId={entry.id}
-              scopes={scopes}
-              findings={findings}
-              reportItems={all.items}
-              selectedKey={selectedKey}
-              labelledBy={headingId}
-              onSelect={setChosenItem}
-              onExplain={onExplainScope}
-              t={t}
-            />
-          </div>
+          <ScopeHookList
+            group={scopeGroup}
+            categoryId={entry.id}
+            scopes={scopes}
+            findings={findings}
+            reportItems={all.items}
+            selectedKey={selectedKey}
+            labelledBy={headingId}
+            showMarks={showVendorMarks}
+            onSelect={setChosenItem}
+            onExplain={onExplainScope}
+            t={t}
+          />
         ) : (
           <HarnessTableRows
             id={listId}
@@ -290,8 +347,10 @@ export function HarnessSectionView({
             options={optionsOf(opened ? rows : rows.slice(0, SCRIPTS_SHOWN))}
             selectedKey={selectedKey}
             problemKinds={problemKinds}
-            showTools={filter === null}
+            showTools={filter === null && !readers}
             showMarks={showVendorMarks}
+            allPermissions={entry.id === 'permissions' && onePermissionFile}
+            columns={tab === 'context' ? TABLE_COLUMNS : LIST_COLUMNS}
             onSelect={setChosenItem}
             t={t}
           />
@@ -329,24 +388,26 @@ export function HarnessSectionView({
     </div>
   ) : (
     <div data-testid="harness-items" onKeyDown={(event) => moveInPane(event, setChosenItem)} className="flex flex-col">
-      <div aria-hidden className={cn(TABLE_COLUMNS, 'border-b border-[color:var(--color-divider)] px-2.5 pb-2 text-label text-[color:var(--color-text-quaternary)]')}>
-        <span />
-        <span>{t('table.file')}</span>
-        <span>{filter === null ? t('table.readBy') : null}</span>
-        <span className="text-right">{t('table.size')}</span>
-      </div>
       {categories.map(groupBlock)}
     </div>
   );
 
   const scopeOption = selectedKey && scopes && findings ? scopeOptions.find((option) => option.key === selectedKey) : undefined;
   const selectedItem = selectedKey ? (setup.items.get(selectedKey) ?? all.items.get(selectedKey) ?? null) : null;
+  /* "Largest in its group" only where the group has another file to be larger than. */
+  const selectedGroup = selectedItem ? categories.find((entry) => entry.items.some((item) => item.key === selectedItem.key)) : undefined;
+  const largestIn =
+    selectedItem?.bytes != null && selectedGroup && selectedGroup.items.filter((item) => item.bytes !== null).length > 1 &&
+    selectedGroup.items.every((item) => item === selectedItem || (item.bytes ?? -1) < selectedItem.bytes!)
+      ? t(`groups.${selectedGroup.id}`)
+      : null;
   const detail =
     scopeOption && scopes && findings ? (
       <ScopeHookDetail
         key={scopeOption.key}
         file={scopeOption.file}
         hook={scopeOption.hook}
+        entries={scopeOption.entries}
         scopes={scopes}
         findings={findings}
         reportItem={reportItemOf(scopeOption.file, scopeOption.hook)}
@@ -361,6 +422,7 @@ export function HarnessSectionView({
         report={report}
         problem={setup.problems.find((problem) => problem.itemKey === selectedItem.key) ?? null}
         current
+        largestIn={largestIn}
         headingId={DETAIL_TITLE_ID}
         showVendorMarks={showVendorMarks}
         onAskAgent={onAskAgent}

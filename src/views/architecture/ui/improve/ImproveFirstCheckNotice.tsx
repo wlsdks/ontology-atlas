@@ -1,8 +1,5 @@
 import { useEffect } from 'react';
-import { Info } from 'lucide-react';
 import { useTranslations } from 'use-intl';
-
-import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
 /**
  * Shown, not asked: from connecting a repository until its first check ends, at the top of the
@@ -19,10 +16,9 @@ export function ImproveFirstCheckNotice({ onRendered }: { onRendered: (() => voi
     <p
       role="note"
       data-testid="harness-improve-notice"
-      className="flex max-w-[var(--measure-prose)] flex-none items-start gap-2 text-body text-[color:var(--color-text-secondary)]"
+      className="max-w-[var(--measure-prose)] flex-none text-body text-[color:var(--color-text-secondary)]"
     >
-      <Info size={ICON_SIZE.sm} aria-hidden className="mt-[0.2em] flex-none text-[color:var(--color-text-tertiary)]" />
-      <span>{t('notice.firstCheck')}</span>
+      {t('notice.firstCheck')}
     </p>
   );
 }

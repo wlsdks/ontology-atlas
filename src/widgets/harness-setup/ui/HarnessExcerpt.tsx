@@ -32,7 +32,6 @@ export function ExcerptFooter({
   t: TranslateFn;
 }) {
   const [open, setOpen] = useState(false);
-  const titleId = useId();
   const whole = window.end - window.start >= total;
   return (
     <div data-harness-excerpt-footer className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
@@ -46,19 +45,49 @@ export function ExcerptFooter({
           <Button variant="outline" size="sm" data-testid="harness-show-all" onClick={() => setOpen(true)}>
             {t('preview.showAll')}
           </Button>
-          <Dialog open={open} onClose={() => setOpen(false)} labelledBy={titleId} size="lg" testId="harness-show-all-dialog">
-            <div className="flex max-h-[min(80vh,48rem)] flex-col">
-              <div className="flex items-start gap-3">
-                <h2 id={titleId} className="min-w-0 flex-1 break-all font-mono text-body-lg text-[color:var(--color-text-primary)]">
-                  {title}
-                </h2>
-                <CloseButton label={t('close')} onClick={() => setOpen(false)} className="-mt-1 -mr-1 flex-none" />
-              </div>
-              <DialogBody className="mt-4 pr-1">{open ? renderWhole() : null}</DialogBody>
-            </div>
-          </Dialog>
+          <WholeTextDialog open={open} onClose={() => setOpen(false)} title={title} testId="harness-show-all-dialog" t={t}>
+            {renderWhole}
+          </WholeTextDialog>
         </>
       )}
     </div>
+  );
+}
+
+/**
+ * A whole text in a dialog with its own single scroll, titled by its path. The body is a
+ * `guide-detail` container, so a side-by-side diff inside it lays its two files out in columns as
+ * the right column does. Escape or the close button returns focus to whatever opened it.
+ */
+export function WholeTextDialog({
+  open,
+  onClose,
+  title,
+  testId,
+  children,
+  t,
+}: {
+  open: boolean;
+  onClose: () => void;
+  title: string;
+  testId: string;
+  children: () => ReactNode;
+  t: TranslateFn;
+}) {
+  const titleId = useId();
+  return (
+    <Dialog open={open} onClose={onClose} labelledBy={titleId} size="lg" testId={testId}>
+      <div className="flex max-h-[min(80vh,48rem)] flex-col">
+        <div className="flex items-start gap-3">
+          <h2 id={titleId} className="min-w-0 flex-1 [overflow-wrap:anywhere] font-mono text-body-lg text-[color:var(--color-text-primary)]">
+            {title}
+          </h2>
+          <CloseButton label={t('close')} onClick={onClose} className="-mt-1 -mr-1 flex-none" />
+        </div>
+        <DialogBody className="mt-4 pr-1">
+          <div className="@container/guide-detail">{open ? children() : null}</div>
+        </DialogBody>
+      </div>
+    </Dialog>
   );
 }
