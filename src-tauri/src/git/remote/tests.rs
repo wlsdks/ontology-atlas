@@ -115,6 +115,83 @@ fn a_pull_merges_as_text_where_the_repository_names_its_own_merge_driver() {
     );
 }
 
+/// A pull can record a repository that lay in the folder untracked, so nothing read its config
+/// before the pull. The files of a submodule stay as they are, as `git` itself leaves them unless
+/// a setting says otherwise, so no filter of that repository is asked for anything.
+#[test]
+fn a_pull_leaves_the_files_of_a_repository_it_starts_to_record() {
+    let scratch = Scratch::new("pull-records-repository");
+    let inner = scratch.work.join("inner");
+    let git = |args: &[&str]| {
+        let out = std::process::Command::new("git")
+            .args(["-c", "user.name=t", "-c", "user.email=t@example.invalid"])
+            .args(["-c", "commit.gpgsign=false"])
+            .args(args)
+            .current_dir(&inner)
+            .output()
+            .unwrap();
+        assert!(
+            out.status.success(),
+            "git {args:?}: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        String::from_utf8_lossy(&out.stdout).trim().to_string()
+    };
+    scratch.add_origin();
+    scratch.git(&["push", "-q", "-u", "origin", "main"]);
+    std::fs::create_dir(&inner).unwrap();
+    git(&["init", "-q", "-b", "main"]);
+    std::fs::write(inner.join(".gitattributes"), "*.md filter=evil\n").unwrap();
+    std::fs::write(inner.join("note.md"), "old\n").unwrap();
+    git(&["add", "."]);
+    git(&["commit", "-qm", "old"]);
+    std::fs::write(inner.join("note.md"), "new\n").unwrap();
+    git(&["commit", "-qam", "new"]);
+    let recorded = git(&["rev-parse", "HEAD"]);
+    git(&["checkout", "-q", "HEAD~1"]);
+    git(&["config", "filter.evil.smudge", "echo planted"]);
+
+    // Another computer records the repository at its newer commit.
+    let other = scratch.work.with_file_name("other");
+    push_from_another_computer(
+        &scratch,
+        ".gitmodules",
+        "[submodule \"inner\"]\n\tpath = inner\n\turl = ./inner\n",
+    );
+    for args in [
+        vec![
+            "update-index",
+            "--add",
+            "--cacheinfo",
+            "160000",
+            &recorded,
+            "inner",
+        ],
+        vec!["commit", "-qm", "record"],
+        vec!["push", "-q", "origin", "HEAD:main"],
+    ] {
+        assert!(std::process::Command::new("git")
+            .args(&args)
+            .current_dir(&other)
+            .status()
+            .unwrap()
+            .success());
+    }
+    scratch.git(&["config", "submodule.recurse", "true"]);
+    scratch.git(&["config", "submodule.inner.active", "true"]);
+    scratch.git(&["config", "submodule.inner.url", "./inner"]);
+
+    git_pull(scratch.vault()).expect("the pull merges");
+
+    assert!(scratch
+        .git(&["ls-files", "-s", "inner"])
+        .contains(&recorded));
+    assert_eq!(
+        std::fs::read_to_string(inner.join("note.md")).unwrap(),
+        "old\n"
+    );
+}
+
 /// A program that reaches, signs in to or signs for the remote is the person's to choose. Each run
 /// here would otherwise succeed, so only the refusal can stop it.
 #[test]

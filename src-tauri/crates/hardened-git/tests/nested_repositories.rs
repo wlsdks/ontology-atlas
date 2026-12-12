@@ -532,7 +532,7 @@ mod planted_programs {
     /// A pull with `submodule.recurse` checks out a submodule whose folder was empty until then,
     /// from what is kept below `.git`.
     #[test]
-    fn a_kept_submodules_filter_does_not_run_when_a_pull_checks_it_out() {
+    fn a_pull_leaves_a_kept_submodule_unchecked_out_so_its_filter_does_not_run() {
         let base = TempDir::new("kept-submodule");
         for (guarded, label) in [(false, "weapon"), (true, "fix")] {
             let source = filtered_repository(&base, &format!("{label}-source"));
@@ -575,9 +575,9 @@ mod planted_programs {
                 assert!(marker.exists(), "fixture precondition");
             }
             assert_eq!(
-                std::fs::read_to_string(repo.join("vendor/note.md")).expect("checked out"),
-                "# two\n",
-                "{label}: the pull still checks the submodule out"
+                repo.join("vendor/note.md").exists(),
+                !guarded,
+                "{label}: only an unguarded pull checks the submodule out"
             );
         }
     }

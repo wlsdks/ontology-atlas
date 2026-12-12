@@ -37,8 +37,15 @@ const LOG_HARDENING: [&str; 2] = ["-c", "log.follow=false"];
 /// covers the hook files; a hook a config names is turned off by name (`crate::config_overrides`).
 const HOOKS_HARDENING: [&str; 2] = ["-c", "core.hooksPath=/dev/null"];
 
-/// `ext::` transports run an arbitrary command; a hostile remote URL must not reach one.
-const NETWORK_HARDENING: [&str; 2] = ["-c", "protocol.ext.allow=never"];
+/// `ext::` transports run an arbitrary command; a hostile remote URL must not reach one. A pull
+/// leaves a submodule's files alone, as `git` does unless a setting says otherwise: the pull may be
+/// what records the submodule, and then its config was not among those read before the run.
+const NETWORK_HARDENING: [&str; 4] = [
+    "-c",
+    "protocol.ext.allow=never",
+    "-c",
+    "submodule.recurse=false",
+];
 
 const DIFF_FAMILY: [&str; 3] = ["diff", "log", "show"];
 const SIGNATURE_FAMILY: [&str; 2] = ["log", "show"];
