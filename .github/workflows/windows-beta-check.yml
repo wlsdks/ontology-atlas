@@ -414,8 +414,20 @@ jobs:
         if: env.PLANNED == 'true'
         run: pnpm install --frozen-lockfile
 
+      - name: Show the restored release build folders
+        if: env.PLANNED == 'true'
+        shell: bash
+        run: |
+          ls -a src-tauri/target src-tauri/target/release || true
+          echo "package folders: $(ls src-tauri/target/release/build | wc -l)"
+          ls src-tauri/target/release/build | tr '\n' ' '
+          echo
+          ls -la --time-style=full-iso src-tauri/target/release/build/serde/*/fingerprint || true
+
       - name: Build the MCP program for the goldens comparison
         if: env.PLANNED == 'true'
+        env:
+          CARGO_LOG: cargo::core::compiler::fingerprint=info
         run: pnpm mcp:differential:build
 
       - name: Differential harness tests on Windows
