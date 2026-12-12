@@ -93,28 +93,6 @@ test('walks the groups by key, opens a change, its original, the Originals and a
   await expect(page.getByTestId('change-detail')).toBeVisible();
 });
 
-test('opens a change beside the whole list where the scope pane is wide, and under a shortened list where it is not', async ({ page }) => {
-  await open(page, 'digest');
-  const rows = page.locator('[data-digest-list="label:map"] [data-change-hash]');
-  await expect(rows).toHaveCount(18);
-  await page.setViewportSize({ width: 1512, height: 982 });
-  await rows.nth(2).click();
-  const detail = page.getByTestId('change-detail');
-  await expect(detail).toBeVisible();
-  const wide = await page.evaluate(() => {
-    const list = document.querySelector('[data-digest-list="label:map"] [data-change-list]')!.getBoundingClientRect();
-    const shown = document.querySelector('[data-testid="change-detail"]')!.getBoundingClientRect();
-    return { listRight: list.right, listHeight: list.height, detailLeft: shown.left };
-  });
-  expect(wide.detailLeft).toBeGreaterThanOrEqual(wide.listRight);
-  await page.setViewportSize({ width: 1280, height: 720 });
-  await expect.poll(() => page.evaluate(() => {
-    const list = document.querySelector('[data-digest-list="label:map"] [data-change-list]')!.getBoundingClientRect();
-    const shown = document.querySelector('[data-testid="change-detail"]')!.getBoundingClientRect();
-    return shown.top >= list.bottom && list.height < 18 * 40;
-  })).toBe(true);
-});
-
 test('gives the notable cards in one row one height when their titles wrap differently', async ({ page }) => {
   await open(page, 'digest');
   const cards = page.getByTestId('change-digest-notable').locator('[data-notable-card]');

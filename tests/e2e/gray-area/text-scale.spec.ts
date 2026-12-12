@@ -4,7 +4,8 @@ import { waitForAnimationsDone } from '../settle';
 
 test.use({ launchOptions: { args: ['--blink-settings=defaultFontSize=32,defaultFixedFontSize=26'] } });
 
-for (const [width, height] of [[600, 900], [1040, 900], [1512, 900], [2560, 1440]]) {
+// The app's smallest window and one wide window.
+for (const [width, height] of [[1040, 720], [2560, 1440]]) {
   test(`enlarged text preserves result arrival, complete labels and reachable actions at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await installGrayAreaHarness(page);

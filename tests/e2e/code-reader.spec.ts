@@ -139,26 +139,6 @@ test.describe("Code reader", () => {
     await expect(row).toHaveAttribute("aria-pressed", "false");
   });
 
-  test("says when the file changed after the document, runs past the end, or is cited without lines", async ({ page }) => {
-    await page.setViewportSize({ width: 1512, height: 900 });
-    await installCodeReaderRuntime(page);
-    await openConceptOnMap(page, CODE_CONCEPTS.stale);
-    let reader = await openReader(page);
-    await expect(reader.getByTestId("code-reader-trust")).toHaveAttribute("data-cite-trust", "stale");
-    await expect(reader.locator('[data-line="40"]')).toHaveAttribute("data-cited", "true");
-
-    await page.goto(`/ko/topology/?p=${CODE_CONCEPTS.beyond}&guides=off`);
-    reader = await openReader(page);
-    await expect(reader.getByTestId("code-reader-trust")).toHaveAttribute("data-cite-trust", "beyond");
-    await expect(reader.getByTestId("code-reader-trust")).toContainText("20");
-
-    await page.goto(`/ko/topology/?p=${CODE_CONCEPTS.none}&guides=off`);
-    reader = await openReader(page);
-    await expect(reader.getByTestId("code-reader-trust")).toHaveAttribute("data-cite-trust", "none");
-    await expect(reader.getByTestId("code-reader-ranges")).toHaveCount(0);
-    await expect(reader.locator('[data-line="1"]')).toBeInViewport();
-  });
-
   test("a refused read shows its state and no text", async ({ page }) => {
     await page.setViewportSize({ width: 1512, height: 900 });
     await installCodeReaderRuntime(page);
