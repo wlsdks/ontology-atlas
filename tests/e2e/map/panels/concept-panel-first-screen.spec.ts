@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import "../../atlas-map-probe";
-import { installDesktopRailRuntime } from "../../desktop-rail-arrival-harness";
+import { installDesktopRailRuntime, NATIVE_LATENCY_MS } from "../../desktop-rail-arrival-harness";
 import { waitForMapStill } from "../../settle";
 import type { DialProbe } from "../../../../src/widgets/ontology-map/dial/dial-shapes";
 import { navigateInApp } from "../../navigate-in-app";
@@ -63,7 +63,7 @@ function generatedVault(): Record<string, string> {
 }
 
 async function openVault(page: Page): Promise<void> {
-  await installDesktopRailRuntime(page, generatedVault(), undefined, { replaceFixture: true });
+  await installDesktopRailRuntime(page, generatedVault(), undefined, { latency: NATIVE_LATENCY_MS, replaceFixture: true });
   await page.goto("/en/?guides=off&e2e=1", { waitUntil: "networkidle" });
   await page.getByTestId("first-run-open").click();
   await page.waitForFunction((count) => {

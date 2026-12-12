@@ -1,8 +1,8 @@
 import { expect, test } from '@playwright/test';
-import { installDesktopRailRuntime, mountDesktopVault } from '../../desktop-rail-arrival-harness';
+import { installDesktopRailRuntime, mountDesktopVault, NATIVE_LATENCY_MS } from '../../desktop-rail-arrival-harness';
 
 test('Map announces preparation before leaving the current pane and reveals a drawn canvas', async ({ page }) => {
-  await installDesktopRailRuntime(page);
+  await installDesktopRailRuntime(page, {}, undefined, { latency: NATIVE_LATENCY_MS });
   await mountDesktopVault(page);
   await page.getByTestId('app-nav-rail-item-agents').click();
   await expect(page.getByRole('heading', { name: 'Agents', exact: true })).toBeVisible();
@@ -40,7 +40,7 @@ test('Map announces preparation before leaving the current pane and reveals a dr
 });
 
 test('the old pane leaves only under a full cover, and the rail marks the map at the press', async ({ page }) => {
-  await installDesktopRailRuntime(page);
+  await installDesktopRailRuntime(page, {}, undefined, { latency: NATIVE_LATENCY_MS });
   await mountDesktopVault(page);
   await page.getByTestId('app-nav-rail-item-agents').click();
   await expect(page.getByRole('heading', { name: 'Agents', exact: true })).toBeVisible();
@@ -70,7 +70,7 @@ test('the old pane leaves only under a full cover, and the rail marks the map at
 });
 
 test('leaving during map preparation does not strand an overlay', async ({ page }) => {
-  await installDesktopRailRuntime(page);
+  await installDesktopRailRuntime(page, {}, undefined, { latency: NATIVE_LATENCY_MS });
   await mountDesktopVault(page);
   await page.getByTestId('app-nav-rail-item-agents').click();
   await expect(page.getByRole('heading', { name: 'Agents', exact: true })).toBeVisible();
@@ -87,7 +87,7 @@ test('leaving during map preparation does not strand an overlay', async ({ page 
 
 test('reduced motion keeps the waiting scene readable and still', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await installDesktopRailRuntime(page);
+  await installDesktopRailRuntime(page, {}, undefined, { latency: NATIVE_LATENCY_MS });
   await mountDesktopVault(page);
   await page.getByTestId('app-nav-rail-item-agents').click();
   await expect(page.getByRole('heading', { name: 'Agents', exact: true })).toBeVisible();
@@ -119,7 +119,7 @@ test('reduced motion keeps the waiting scene readable and still', async ({ page 
 
 test('normal motion moves every painted orbit and the travel detector rejects a paused control', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
-  await installDesktopRailRuntime(page);
+  await installDesktopRailRuntime(page, {}, undefined, { latency: NATIVE_LATENCY_MS });
   await mountDesktopVault(page);
   await page.getByTestId('app-nav-rail-item-agents').click();
   await expect(page.getByRole('heading', { name: 'Agents', exact: true })).toBeVisible();
