@@ -145,6 +145,11 @@ export function TabBar({
     };
   }, [recomputeEdges, scrollActiveIntoView, items.length]);
 
+  /* The thumb counts in `scrollWidth`, and a strip that narrowed was measured with the old one still in it. */
+  useEffect(() => {
+    recomputeEdges();
+  }, [recomputeEdges, indicatorStyle]);
+
   useEffect(() => {
     const reduced =
       typeof window !== 'undefined' &&
@@ -198,6 +203,8 @@ export function TabBar({
   };
 
   const fade = 'var(--tabbar-edge-fade)';
+  /* An address can show a view that has no tab; the first tab then takes the strip's one tab stop. */
+  const tabStopKey = items.some((item) => item.key === activeKey) ? activeKey : items[0]?.key;
   const maskImage = vertical
     ? undefined
     : edgeOverflow.left && edgeOverflow.right
@@ -212,6 +219,8 @@ export function TabBar({
     <div
       ref={attachStrip}
       data-testid={testId}
+      /* Where the thumb animates, it still reaches past the narrower strip until its transition ends. */
+      onTransitionEnd={recomputeEdges}
       role="tablist"
       aria-orientation={vertical ? 'vertical' : 'horizontal'}
       aria-label={ariaLabel}
@@ -275,7 +284,7 @@ export function TabBar({
             aria-selected={active}
             aria-controls={`${idPrefix}-tabpanel-${item.key}`}
             id={`${idPrefix}-tab-${item.key}`}
-            tabIndex={active ? 0 : -1}
+            tabIndex={item.key === tabStopKey ? 0 : -1}
             /*
              * The name is stated, because the label and count spans concatenate with no
              * separator (`Connectors0`). `countTitle` still carries the unit through `title`.
