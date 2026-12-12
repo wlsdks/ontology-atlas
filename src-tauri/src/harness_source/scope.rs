@@ -62,6 +62,7 @@ const DENIED_NAMES: &[&str] = &[
     ".aws",
     ".gnupg",
     ".env",
+    ".envrc",
     ".npmrc",
     ".netrc",
     ".pypirc",

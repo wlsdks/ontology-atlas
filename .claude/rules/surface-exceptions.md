@@ -144,7 +144,7 @@ logins. Scope and gate: record `e0c8ea7b`.
 
 ## Harness › Conflicts: lines two worktrees both changed
 
-The seventeenth, specified, not built (`docs/specs/2026-12-12-harness-conflicts.md`):
+The seventeenth (`docs/specs/2026-12-12-harness-conflicts.md`):
 
 | | |
 |---|---|

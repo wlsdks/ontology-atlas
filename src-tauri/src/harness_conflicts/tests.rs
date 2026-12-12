@@ -148,6 +148,7 @@ fn names_of_secrets_are_hidden_and_the_agent_folders_are_not() {
     for hidden in [
         ".env",
         "app/.env.production",
+        "app/.envrc",
         "deploy/server.pem",
         "secrets/notes.md",
         "config/Credentials.json",
