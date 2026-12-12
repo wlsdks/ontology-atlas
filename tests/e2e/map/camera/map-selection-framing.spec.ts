@@ -45,7 +45,7 @@ async function openMap(page: import("@playwright/test").Page, address = "/ko/top
   await waitForMapStill(page);
 }
 
-test("a node picked from the search palette is framed left of the detail panel", async ({ page }) => {
+test("a node picked from the search palette is framed left of the detail panel, the camera at rest on its target", async ({ page }) => {
   await openMap(page);
   const readTarget = () => page.evaluate(() => (window as unknown as { __atlasMap: AtlasMap }).__atlasMap.cameraTarget());
   const beforeTarget = await readTarget();
@@ -65,29 +65,11 @@ test("a node picked from the search palette is framed left of the detail panel",
   expect(after.panelLeft, "상세 패널이 오른쪽에 있다").not.toBeNull();
   expect(after.selected!.x, "고른 노드가 패널 뒤로 가지 않는다").toBeLessThan(after.panelLeft! - 60);
   expect(after.selected!.x).toBeGreaterThan(0);
-});
-
-test("a capability picked from the search palette brings the camera to rest on its target", async ({ page }) => {
-  await openMap(page);
-  const palette = page.getByRole("dialog", { name: "이 지도에서 검색" });
-  await page.locator('[data-testid="topology-concept-search"]').click();
-  await page.keyboard.type("회원 탈퇴");
-  await expect(palette.locator('[role="option"][aria-selected="true"]')).toContainText("회원 탈퇴");
-  await page.keyboard.press("Enter");
-  await expect.poll(async () => (await readMap(page)).selected?.label).toBe("회원 탈퇴");
-  await waitForMapStill(page, { what: "camera" });
   const gap = await page.evaluate(() => {
-    const m = (window as unknown as { __atlasMap: { camera: () => { x: number; y: number;
-                };
-                cameraTarget: () => {
-                    x: number;
-                    y: number;
-                };
-            };
-        }).__atlasMap;
+    const m = (window as unknown as { __atlasMap: AtlasMap & { camera: () => { x: number; y: number } } }).__atlasMap;
     return Math.hypot(m.camera().x - m.cameraTarget().x, m.camera().y - m.cameraTarget().y);
   });
-  expect(gap, "the camera never reaches its target").toBeLessThan(0.5);
+  expect(gap, "the camera comes to rest on its target").toBeLessThan(0.5);
 });
 
 test("auto-arrange while everything is expanded keeps every node on screen", async ({ page }) => {

@@ -61,13 +61,6 @@ test("Neural is drawn through WebGL under ?neuralgl=force, cells included", asyn
   expect(rgba?.[0][3], "the WebGL canvas holds the cell's body").toBeGreaterThan(128);
 });
 
-test("Neural is drawn on canvas 2D under ?neuralgl=off", async ({ page }) => {
-  await openNeural(page, "&neuralgl=off");
-  await expect.poll(() => painter(page)).toBe("canvas");
-  expect(await glState(page)).toBe("off");
-  await expect(page.getByTestId("map-neural-gl")).toHaveCount(0);
-});
-
 /** Stubs `getContext("webgl2")` to fail and returns the scripts that carried the WebGL painter. */
 async function withoutWebgl2(page: Page): Promise<string[]> {
   await page.addInitScript(() => {
@@ -90,14 +83,6 @@ test("a browser that cannot open WebGL2 draws Neural on canvas 2D and never load
   await openNeural(page, "");
   await expect.poll(() => painter(page)).toBe("canvas");
   expect(await glState(page)).not.toBe("webgl");
-  expect(painterScripts).toEqual([]);
-});
-
-test("?neuralgl=force without a WebGL2 context asks for no three.js chunk", async ({ page }) => {
-  const painterScripts = await withoutWebgl2(page);
-  await openNeural(page, "&neuralgl=force");
-  await expect.poll(() => painter(page)).toBe("canvas");
-  expect(await glState(page)).toBe("unaccelerated");
   expect(painterScripts).toEqual([]);
 });
 

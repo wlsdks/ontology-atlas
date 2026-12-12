@@ -131,7 +131,7 @@ test("at 5,000 concepts on a laptop a crowded domain's capability discs shrink u
   expect(overlappingCapabilityDiscs(dial, capabilityIds)).toEqual([]);
 });
 
-test("at 2,000 concepts no name is drawn over another, the project's caption included", async ({ page }) => {
+test("at 2,000 concepts no name is drawn over another, the project's caption included, and every name stays inside the free map clear of the domain titles", async ({ page }) => {
   test.setTimeout(240_000);
   await page.setViewportSize({ width: 1512, height: 949 });
   const dial = await open(page, "synth=2000&synthDeps=1&");
@@ -149,14 +149,15 @@ test("at 2,000 concepts no name is drawn over another, the project's caption inc
   const projectId = texts.find((t) => t.role === "project")!.id;
   expect(texts.filter((t) => t.role === "units" && t.id === projectId).length, "the project draws its caption").toBe(1);
   expect(drawnOver).toEqual([]);
+  expect(namesOutside(dial)).toEqual([]);
+  expect(discsOnTitles(dial)).toEqual([]);
 });
 
-for (const source of ["dogfood", "storefront", "synth"] as const) {
+for (const source of ["dogfood", "storefront"] as const) {
   test(`at a laptop width every ${source} name stays inside the free map and no disc sits on a domain title`, async ({ page }) => {
     test.setTimeout(180_000);
     await page.setViewportSize({ width: 1512, height: 900 });
-    const sample = source === "dogfood" ? atlasSampleFiles() : source === "storefront" ? storefrontSampleFiles() : undefined;
-    const dial = await open(page, source === "synth" ? "synth=2000&synthDeps=1&" : "", sample);
+    const dial = await open(page, "", source === "dogfood" ? atlasSampleFiles() : storefrontSampleFiles());
     expect(dial.texts.length).toBeGreaterThan(0);
     expect(namesOutside(dial)).toEqual([]);
     expect(discsOnTitles(dial)).toEqual([]);

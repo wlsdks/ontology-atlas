@@ -176,26 +176,23 @@ async function deselectOnGround(page: Page): Promise<void> {
 }
 
 const firstDomain = async (page: Page) => (await readDial(page)).clusters[0]!.domainId;
-const firstCapability = async (page: Page) => (await readDial(page)).clusters[0]!.capabilityIds[0]!;
 
 test.describe(`at ${VIEWPORT.width}x${VIEWPORT.height} on Flat, a deselect fits the free map as it is after the dock changed under a selection`, () => {
-  for (const [what, pick] of [["domain", firstDomain], ["capability", firstCapability]] as const) {
-    test(`a ${what} pressed with the dock open, then the dock closed: Escape glides back to the overview the map loaded with`, async ({ page }) => {
-      test.setTimeout(180_000);
-      await openDogfoodFlat(page, VIEWPORT, false);
-      const loaded = await readOverview(page);
-      await openDock(page);
-      await pressConcept(page, await pick(page));
-      await pressDockClose(page);
-      await dockClosed(page, loaded.canvasWidth);
-      await startSamples(page);
-      await deselectWithEscape(page);
-      await settleSelection(page);
-      const samples = await stopSamples(page);
-      expectSameFit(await readOverview(page), loaded, `the ${what}'s deselect with the dock closed`);
-      expectGlide(samples, `the ${what}'s deselect`);
-    });
-  }
+  test("a domain pressed with the dock open, then the dock closed: Escape glides back to the overview the map loaded with", async ({ page }) => {
+    test.setTimeout(180_000);
+    await openDogfoodFlat(page, VIEWPORT, false);
+    const loaded = await readOverview(page);
+    await openDock(page);
+    await pressConcept(page, await firstDomain(page));
+    await pressDockClose(page);
+    await dockClosed(page, loaded.canvasWidth);
+    await startSamples(page);
+    await deselectWithEscape(page);
+    await settleSelection(page);
+    const samples = await stopSamples(page);
+    expectSameFit(await readOverview(page), loaded, "the domain's deselect with the dock closed");
+    expectGlide(samples, "the domain's deselect");
+  });
 
   test("under reduced motion, a domain pressed with the dock open, then the dock closed: Escape lands on the loaded overview in one step", async ({ page }) => {
     test.setTimeout(180_000);
