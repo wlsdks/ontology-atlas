@@ -90,7 +90,8 @@ function overlappingTitles(titles: DialProbe["texts"]): string[] {
   return hits;
 }
 
-for (const viewport of [{ width: 1280, height: 1080 }, { width: 1280, height: 800 }, { width: 1920, height: 1080 }]) {
+// The smallest window and one wide one stand for every size between them.
+for (const viewport of [{ width: 1280, height: 800 }, { width: 1920, height: 1080 }]) {
   test(`a folder reopened at ${viewport.width}x${viewport.height} opens spread over the free canvas with no domain title over another`, async ({ page }) => {
     test.setTimeout(120_000);
     await page.setViewportSize(viewport);

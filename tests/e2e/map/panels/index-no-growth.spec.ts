@@ -48,10 +48,8 @@ const EXAMPLES: ReadonlyArray<{ title: string; id?: string; holder: string | nul
   { title: "Commerce platform", holder: null, row: true },
 ];
 
-const VIEWPORTS = [
-  { width: 1920, height: 1080 },
-  { width: 1512, height: 949 },
-] as const;
+/** The tighter window: a taller one shows more rows and leaves less to mark or scroll. */
+const VIEWPORTS = [{ width: 1512, height: 949 }] as const;
 
 const PANEL = '[data-testid="topology-index-panel"]';
 

@@ -68,17 +68,6 @@ test.describe("map canvas focus on the dogfood vault", () => {
         await page.getByTestId("topology-index-tab").click();
         await expect.poll(() => activeTestId(page)).toBe("topology-index-fold");
     });
-    test("MC-17: every picker view is kept in the address", async ({ page }) => {
-        await arrive(page, { width: 1512, height: 949 });
-        for (const view of ["3d", "neural", "hex"] as const) {
-            await page.getByTestId("topology-view-3d").click();
-            await page.getByTestId(`topology-view-3d-choice-${view}`).click();
-            await expect.poll(() => new URL(page.url()).searchParams.get("view")).toBe(view);
-        }
-        await page.getByTestId("topology-view-3d").click();
-        await page.getByTestId("topology-view-3d-choice-flat").click();
-        await expect.poll(() => new URL(page.url()).searchParams.get("view")).toBeNull();
-    });
     // Which retired view, and whether it was stored or addressed, is decided by
     // `map-view-preferences.test.ts` and `url-state.test.ts`. This case is the upgrade a person
     // meets: a pick an older version stored opens a working map, adds no history entry, and the

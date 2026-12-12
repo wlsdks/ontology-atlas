@@ -139,12 +139,25 @@ async function spill(page: Page) {
   });
 }
 
-test("a map the agent grows past its first fit is fitted again beside the open dock", async ({ page }) => {
-  test.setTimeout(120_000);
+test("a map the agent grows past its first fit is fitted again beside the open dock, and its reads move nothing", async ({ page }) => {
+  test.setTimeout(150_000);
   const harness = await startFirstMap(page);
 
   await harness.writeFiles(page, firstBatch());
   await waitForConcepts(page, FIRST_TOTAL);
+  await test.step("the agent reading the project leaves the map unselected and the camera where it was", async () => {
+    const before = await page.evaluate(() => window.__atlasMap!.cameraTarget!());
+
+    await harness.tool(page, { toolCallId: "read-project", title: "mcp__atlas-vault__get_concepts", kind: "other", status: "completed", rawInput: { slugs: [PROJECT] } });
+    await expect(page.getByTestId("acp-turn-work-count"), "the panel has taken the read into its turn").toHaveText("1 action");
+    await waitForMapStill(page, { what: "camera" });
+
+    const selection = await page.evaluate(() => window.__atlasMap!.selection().nodeId);
+    const after = await page.evaluate(() => window.__atlasMap!.cameraTarget!());
+    expect(selection, "the agent's read selects nothing").toBeNull();
+    expect(page.url(), "the address names no selection").not.toContain("p=");
+    expect(after, "the camera stays where it was").toEqual(before);
+  });
   // One file per write, as the agent saves them: each rebuild keeps the domains where they were.
   for (const [path, text] of Object.entries(relationEdits(false))) {
     const readsBefore = await readsOf(harness, page, path);
@@ -158,22 +171,4 @@ test("a map the agent grows past its first fit is fitted again beside the open d
 
   expect(page.url(), "nothing was selected").not.toContain("p=");
   expect(await spill(page), "every disc stays inside the free map").toEqual({ left: 0, right: 0, top: 0, bottom: 0 });
-});
-
-test("the agent reading the project leaves the map unselected and the camera where it was", async ({ page }) => {
-  test.setTimeout(120_000);
-  const harness = await startFirstMap(page);
-  await harness.writeFiles(page, firstBatch());
-  await waitForConcepts(page, FIRST_TOTAL);
-  const before = await page.evaluate(() => window.__atlasMap!.cameraTarget!());
-
-  await harness.tool(page, { toolCallId: "read-project", title: "mcp__atlas-vault__get_concepts", kind: "other", status: "completed", rawInput: { slugs: [PROJECT] } });
-  await expect(page.getByTestId("acp-turn-work-count"), "the panel has taken the read into its turn").toHaveText("1 action");
-  await waitForMapStill(page, { what: "camera" });
-
-  const selection = await page.evaluate(() => window.__atlasMap!.selection().nodeId);
-  const after = await page.evaluate(() => window.__atlasMap!.cameraTarget!());
-  expect(selection, "the agent's read selects nothing").toBeNull();
-  expect(page.url(), "the address names no selection").not.toContain("p=");
-  expect(after, "the camera stays where it was").toEqual(before);
 });
