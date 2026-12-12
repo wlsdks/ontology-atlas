@@ -7,7 +7,7 @@ import ko from '../../../../../messages/ko.json';
 import type { HarnessImprove } from '@/entities/harness-improve';
 import type { HarnessImproveState } from '@/shared/lib/harness-improve/tauri-harness-improve';
 
-import { BIG_OUTPUT_PROPOSAL, improveStateFixture, keptFixture } from './improve-state.fixture';
+import { BIG_OUTPUT_PROPOSAL, improveStateFixture, keptFixture, OVERLAP_PROPOSAL, WAIT_TURNS_PROPOSAL } from './improve-state.fixture';
 
 const bridge = vi.hoisted(() => ({ setEnabled: vi.fn(() => Promise.resolve()), setInterval: vi.fn(() => Promise.resolve()) }));
 vi.mock('@/shared/lib/harness-improve/tauri-harness-improve', async (importOriginal) => ({
@@ -110,6 +110,46 @@ describe('proposals', () => {
     const evidence = screen.getByTestId('harness-improve-evidence');
     expect(within(evidence).getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual(['Agent', 'Session', 'Time', 'Result length']);
     expect(within(evidence).getByTestId('harness-improve-evidence-row')).toHaveTextContent(/^Explorec41e0a7d.*48,210 characters$/);
+  });
+
+  it('counts turns spent only checking again, and the context they re-read', () => {
+    mount(improveStateFixture({ proposals: [WAIT_TURNS_PROPOSAL] }));
+    expect(screen.getByTestId('harness-improve-problem')).toHaveTextContent(
+      'In 4 sessions the agent spent 123 turns only checking again whether something had finished, 61 in the largest. Each of those turns re-read the whole conversation: 25M tokens in all.',
+    );
+    const evidence = screen.getByTestId('harness-improve-evidence');
+    expect(within(evidence).getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual(['Session', 'Time', 'Checks again']);
+    expect(within(evidence).getByTestId('harness-improve-evidence-row')).toHaveTextContent(/^7c19e0b2.*61$/);
+    expect(screen.getByTestId('harness-improve-preview-note')).toHaveTextContent('name: Wait for one notice');
+  });
+
+  it('shows overlap with the peak, how many ran at once, what a note cannot do and the shared-machine pattern behind its (i)', () => {
+    mount(improveStateFixture({ proposals: [OVERLAP_PROPOSAL] }));
+    expect(screen.getByTestId('harness-improve-problem')).toHaveTextContent(
+      "In 7 sessions, commands of 30 seconds or more ran at the same time as another session's for 47 min; at the peak 10 ran at once on this Mac.",
+    );
+    expect(screen.getByTestId('harness-improve-cost')).toHaveTextContent('9% of turn time in the last 7 days (47 min)');
+    const evidence = screen.getByTestId('harness-improve-evidence');
+    expect(within(evidence).getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual([
+      'Agent',
+      'Session',
+      'Time',
+      'Minutes overlapped',
+      'At once',
+    ]);
+    expect(within(evidence).getAllByTestId('harness-improve-evidence-row')[0]).toHaveTextContent(/^—5e71c2aa.*13 min10$/);
+    const limit = screen.getByTestId('harness-improve-overlap-limit');
+    expect(limit).toHaveTextContent('only a shared lock in your repository');
+    const button = within(limit).getByRole('button', { name: 'About How sessions share one Mac' });
+    const panel = hintPanel('harness-improve-info-shared-machine');
+    expect(panel).toHaveTextContent('is built once and kept where every worktree finds it by a hash of those inputs');
+    expect(panel).toHaveTextContent('it cannot see which port a run wanted');
+    button.focus();
+    fireEvent.keyDown(button, { key: 'Escape' });
+    expect(document.activeElement).toBe(button);
+    expect(screen.getByTestId('harness-improve-preview-index')).toHaveTextContent(
+      '- [Take turns on heavy commands](atlas-overlap.md) — Do not start a whole-repository build or test while another session runs one',
+    );
   });
 
   it('names how many more wait below the three shown', () => {
@@ -279,6 +319,8 @@ describe('states', () => {
       'repeatCommand',
       'wideSubagent',
       'longCall',
+      'waitTurns',
+      'overlap',
     ]);
     expect(looksFor).toHaveTextContent('Commands holding the session for more than 3 minutes');
     expect(looksFor).toHaveTextContent('costs 2% or more of that week');
@@ -524,6 +566,12 @@ describe('the status time', () => {
     );
     expect(screen.getByTestId('harness-improve-status').textContent).toBe('방금 점검 · 세션 2개 읽음');
     expect(screen.getByTestId('harness-improve-waiting').textContent).toBe('아직 진행 중인 세션 3개는 끝나고 30분 뒤에 읽어요');
+  });
+
+  it('counts long commands past the 200 a session keeps behind What the last check read', () => {
+    const fixture = improveStateFixture();
+    mount({ ...fixture, read: { ...fixture.read, skippedLongCommands: 3 } });
+    expect(hintPanel('harness-improve-info-read')).toHaveTextContent('3 long commands past the newest 200 in a session were not compared for overlap.');
   });
 
   it('names running subagent runs behind What the last check read, and running sessions on the second line', () => {

@@ -103,7 +103,7 @@ impl Week {
 fn in_tokens(kind: Kind) -> bool {
     matches!(
         kind,
-        Kind::LongSession | Kind::BigOutput | Kind::WideSubagent
+        Kind::LongSession | Kind::BigOutput | Kind::WideSubagent | Kind::WaitTurns
     )
 }
 
@@ -116,6 +116,7 @@ fn evidence(units: &[&Unit<'_>]) -> Vec<Evidence> {
                 at_ms: instance.at_ms,
                 agent: agent.map(str::to_owned),
                 figure: instance.figure,
+                at_once: instance.at_once,
             })
         })
         .collect();
@@ -186,6 +187,21 @@ fn problem(kind: Kind, recent: &[Unit<'_>], shown: &[&Unit<'_>]) -> ProblemArgs 
             longest_minutes: largest_instance.map(|(instance, _)| instance.figure),
             ..ProblemArgs::default()
         },
+        Kind::WaitTurns => {
+            let turns = |unit: &&Unit<'_>| unit.figure.unwrap_or(0.0) as u32;
+            ProblemArgs {
+                sessions,
+                turns: Some(shown.iter().map(turns).fold(0, u32::saturating_add)),
+                largest: shown.iter().map(turns).max(),
+                context_tokens: Some(cost as u64),
+                ..ProblemArgs::default()
+            }
+        }
+        Kind::Overlap => ProblemArgs {
+            sessions,
+            minutes: Some(cost),
+            ..ProblemArgs::default()
+        },
     }
 }
 
@@ -194,6 +210,8 @@ pub(super) struct Context<'a> {
     pub now_ms: u64,
     pub week: Week,
     pub previous: Option<&'a Findings>,
+    /// The overlap sweep's peak over the last 7 days (`overlap::apply`).
+    pub overlap_peak: u32,
 }
 
 /// The kind's proposal from the last 7 days' live rows, or `None` when it is not raised.
@@ -244,7 +262,10 @@ pub(super) fn proposal(
             minutes: (!in_tokens(kind)).then_some(cost),
             share,
         },
-        problem: problem(kind, &recent, &shown),
+        problem: ProblemArgs {
+            peak: (kind == Kind::Overlap).then_some(context.overlap_peak),
+            ..problem(kind, &recent, &shown)
+        },
         evidence: evidence(&shown),
         learning,
         trigger_at_ms,
@@ -260,6 +281,18 @@ pub(super) fn rank(proposals: &mut [Proposal]) {
             .net_share
             .total_cmp(&left.net_share)
             .then(left.kind.cmp(&right.kind))
+    });
+}
+
+/// Keeps only the higher ranked of two kinds that share a cause (`Kind::same_cause`). It runs on
+/// what is left to show, after dismissals and holds, so Never on one does not hide the other.
+pub(crate) fn one_per_cause(proposals: &mut Vec<&Proposal>) {
+    let mut seen: Vec<Kind> = Vec::new();
+    proposals.retain(|proposal| {
+        let twin = proposal.kind.same_cause();
+        let keep = twin.is_none_or(|twin| !seen.contains(&twin));
+        seen.push(proposal.kind);
+        keep
     });
 }
 
@@ -319,7 +352,7 @@ pub(super) fn slow_hooks(rows: &[&SessionRow], week: &Week) -> Vec<Notice> {
 /// The proposals that show and how many more wait: Never hides a kind, Not now until its net share
 /// reaches the bar; at most `MAX_PROPOSALS` show.
 pub fn shown(findings: &Findings, dismissed: &[Dismissed]) -> (Vec<Proposal>, u32) {
-    let open: Vec<&Proposal> = findings
+    let mut open: Vec<&Proposal> = findings
         .proposals
         .iter()
         .filter(|proposal| {
@@ -332,6 +365,7 @@ pub fn shown(findings: &Findings, dismissed: &[Dismissed]) -> (Vec<Proposal>, u3
                 })
         })
         .collect();
+    one_per_cause(&mut open);
     let more = open.len().saturating_sub(MAX_PROPOSALS) as u32;
     (
         open.into_iter().take(MAX_PROPOSALS).cloned().collect(),

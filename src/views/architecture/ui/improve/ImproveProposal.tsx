@@ -15,6 +15,7 @@ import { CountPips } from '@/shared/ui/measure';
 
 import {
   formatBytes,
+  formatCount,
   IMPROVE_RULE_KEY,
   keepPreview,
   keepPreviewText,
@@ -60,13 +61,14 @@ const EVIDENCE_CELL = 'py-1.5 pr-4 align-top text-body last:pr-0';
 
 /**
  * The sessions the pattern showed in, one row each: the subagent it ran in when any row has one,
- * the session's full short id, when, and the figure in the unit it counts. Nothing is cut short; a
- * long agent name wraps.
+ * the session's full short id, when, and the figure in the unit it counts; for overlap, also how
+ * many long commands ran at once. Nothing is cut short; a long agent name wraps.
  */
 function EvidenceTable({ proposal, t }: { proposal: HarnessImproveProposal; t: ImproveT }) {
   const locale = useLocale();
   const format = useFormatter();
   const agents = proposal.evidence.some((row) => row.agent !== null);
+  const atOnce = proposal.kind === 'overlap';
   return (
     <table className="w-full border-collapse" data-testid="harness-improve-evidence">
       <thead>
@@ -75,6 +77,7 @@ function EvidenceTable({ proposal, t }: { proposal: HarnessImproveProposal; t: I
           <th scope="col" className={EVIDENCE_HEAD}>{t('evidence.colSession')}</th>
           <th scope="col" className={EVIDENCE_HEAD}>{t('evidence.colTime')}</th>
           <th scope="col" className={cn(EVIDENCE_HEAD, 'text-right')}>{t(`evidence.figure.${proposal.kind}`)}</th>
+          {atOnce ? <th scope="col" className={cn(EVIDENCE_HEAD, 'text-right')}>{t('evidence.colPeak')}</th> : null}
         </tr>
       </thead>
       <tbody>
@@ -92,6 +95,11 @@ function EvidenceTable({ proposal, t }: { proposal: HarnessImproveProposal; t: I
             <td className={cn(EVIDENCE_CELL, 'text-right tabular-nums text-[color:var(--color-text-primary)]')}>
               {evidenceText(t, proposal.kind, row.figure, locale)}
             </td>
+            {atOnce ? (
+              <td className={cn(EVIDENCE_CELL, 'text-right tabular-nums text-[color:var(--color-text-primary)]')}>
+                {row.atOnce == null ? DASH : formatCount(row.atOnce, locale)}
+              </td>
+            ) : null}
           </tr>
         ))}
       </tbody>
@@ -122,6 +130,22 @@ function LearningLine({ proposal, t }: { proposal: HarnessImproveProposal; t: Im
   );
 }
 
+/**
+ * What a note cannot do for overlap, and beside it the (i) with the shared-machine pattern a
+ * repository's own scripts can follow, and what sessions alone cannot show.
+ */
+function OverlapLimit({ t }: { t: ImproveT }) {
+  return (
+    <div className="flex max-w-[var(--measure-prose)] items-start gap-2" data-testid="harness-improve-overlap-limit">
+      <p className={cn(PROSE, 'min-w-0 flex-1')}>{t('kinds.overlap.limit')}</p>
+      <ImproveInfo title={t('info.sharedMachine.title')} testId="harness-improve-info-shared-machine" align="right">
+        <p>{t('info.sharedMachine.body')}</p>
+        <p>{t('info.sharedMachine.cannotSee')}</p>
+      </ImproveInfo>
+    </div>
+  );
+}
+
 function ProposalBody({ proposal, actions, t }: { proposal: HarnessImproveProposal; actions: ReactNode; t: ImproveT }) {
   const locale = useLocale();
   const preview = keepPreview(proposal.file, ruleText(t, proposal));
@@ -132,6 +156,7 @@ function ProposalBody({ proposal, actions, t }: { proposal: HarnessImprovePropos
           {problemText(t, proposal, locale)}
         </p>
         {proposal.kind === 'longSession' ? <p className={PROSE}>{t('kinds.longSession.limit')}</p> : null}
+        {proposal.kind === 'overlap' ? <OverlapLimit t={t} /> : null}
       </div>
 
       <LearningLine proposal={proposal} t={t} />

@@ -194,7 +194,8 @@
     "restore": "戻す",
     "keptOff": "残さないもの：あなたやエージェントが書いた内容。数値は、Claude Codeがそのセッションを削除すると消えます。",
     "settings": "数値を残す期間と削除は、設定 › プライバシー・データにあります。",
-    "waitingSubagents": "実行中のサブエージェント実行{count}件は、終わってから30分後に読みます。"
+    "waitingSubagents": "実行中のサブエージェント実行{count}件は、終わってから30分後に読みます。",
+    "skippedLongCommands": "セッションごとに新しい 200 件を超えた長いコマンド {count, plural, other {# 件}}は、重なりを比べていません。"
   },
   "windows": {
     "body": "「改善」は作業の邪魔をしないようMacの負荷を読むため、macOSでのみ点検します。"

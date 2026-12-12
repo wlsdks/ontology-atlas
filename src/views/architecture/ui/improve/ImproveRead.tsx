@@ -11,7 +11,7 @@ import { kindTitle, shortDate } from './improve-text';
 /**
  * What the last check read, behind its named hint, then the dismissed kinds with Restore and the
  * memory folder when there are several. Which sessions, subagent runs and notes the last check
- * counted, the subagent runs and files it left unread, what is kept and for how long, and the
+ * counted, the subagent runs, files and long commands it left unread or uncompared, what is kept and for how long, and the
  * first-check notice once the first check has ended sit behind the hint.
  */
 export function ImproveRead({
@@ -48,6 +48,9 @@ export function ImproveRead({
           ) : null}
           {read.waitingSubagents > 0 ? (
             <p data-testid="harness-improve-read-waiting">{t('read.waitingSubagents', { count: read.waitingSubagents })}</p>
+          ) : null}
+          {read.skippedLongCommands > 0 ? (
+            <p data-testid="harness-improve-read-skipped">{t('read.skippedLongCommands', { count: read.skippedLongCommands })}</p>
           ) : null}
           {state.partial.length > 0 ? (
             <ul className="flex flex-col gap-1" data-testid="harness-improve-partial">

@@ -14,6 +14,8 @@ export const IMPROVE_RULE_KEY: Readonly<Record<HarnessImproveKind, string>> = {
   repeatCommand: 'reuseOutput',
   wideSubagent: 'briefSubagents',
   longCall: 'backgroundCalls',
+  waitTurns: 'waitForNotice',
+  overlap: 'takeTurns',
 };
 
 /** Claude Code's memory index, the file a Keep appends its one line to. */
@@ -101,15 +103,16 @@ export function formatCount(value: number, locale: string): string {
  */
 export function formatFigure(kind: HarnessImproveKind, value: number, locale: string): string {
   if (kind === 'longSession') return formatTokens(value, locale);
-  if (kind === 'longCall') return formatMinutes(value, locale);
+  if (kind === 'longCall' || kind === 'overlap') return formatMinutes(value, locale);
   return formatCount(value, locale);
 }
 
 /**
  * What one evidence row's figure counts. Rust keeps each session's largest instance of the kind:
- * a context size, a run's tool calls, a result's length, or a call's whole duration in minutes.
+ * a context size, a run's tool calls, a result's length, a call's whole duration in minutes, or a
+ * plain count of turns.
  */
-export type EvidenceUnit = 'tokens' | 'calls' | 'chars' | 'minutes';
+export type EvidenceUnit = 'tokens' | 'calls' | 'chars' | 'minutes' | 'count';
 
 export const EVIDENCE_UNIT: Readonly<Record<HarnessImproveKind, EvidenceUnit>> = {
   longSession: 'tokens',
@@ -117,6 +120,8 @@ export const EVIDENCE_UNIT: Readonly<Record<HarnessImproveKind, EvidenceUnit>> =
   bigOutput: 'chars',
   repeatCommand: 'minutes',
   longCall: 'minutes',
+  waitTurns: 'count',
+  overlap: 'minutes',
 };
 
 /** How many days `read.kept` names; `null` under Off, which reads `read.keptOff`. */

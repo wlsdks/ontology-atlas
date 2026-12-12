@@ -1,0 +1,678 @@
+{
+  "findingsOverFixtures": {
+    "checkedAtMs": 1796171400000,
+    "judgments": [],
+    "notices": [
+      {
+        "averageMs": 1800,
+        "hook": "SessionStart:resume",
+        "kind": "slowHook",
+        "runs": 5,
+        "share": 0.0046927083333333335
+      }
+    ],
+    "proposals": [],
+    "schema": 1,
+    "weekly": {
+      "rows": []
+    }
+  },
+  "findingsOverLedger": {
+    "checkedAtMs": 1796065150218,
+    "judgments": [
+      {
+        "judgment": {
+          "high": 32539.569031742765,
+          "kind": "helped",
+          "low": 24060.430968257235,
+          "sessions": 42
+        },
+        "keepId": "keep-long-session"
+      },
+      {
+        "judgment": {
+          "high": 3.733467407998809,
+          "kind": "same",
+          "low": 2.266532592001191,
+          "sessions": 36
+        },
+        "keepId": "keep-big-output"
+      }
+    ],
+    "notices": [
+      {
+        "averageMs": 1800,
+        "hook": "SessionStart:resume",
+        "kind": "slowHook",
+        "runs": 18,
+        "share": 0.001599206349206349
+      }
+    ],
+    "proposals": [
+      {
+        "bytesAdded": 183,
+        "cost": {
+          "minutes": null,
+          "share": 0.06516042751677123,
+          "tokens": 5993000
+        },
+        "evidence": [
+          {
+            "agent": null,
+            "atMs": 1795598845162,
+            "figure": 135000.0,
+            "session8": "cca45d02"
+          },
+          {
+            "agent": null,
+            "atMs": 1795699691975,
+            "figure": 135000.0,
+            "session8": "fadd3d6a"
+          },
+          {
+            "agent": null,
+            "atMs": 1795786638727,
+            "figure": 135000.0,
+            "session8": "a392ce7a"
+          },
+          {
+            "agent": null,
+            "atMs": 1795857434931,
+            "figure": 132000.0,
+            "session8": "9910fc9f"
+          },
+          {
+            "agent": null,
+            "atMs": 1795887128813,
+            "figure": 132000.0,
+            "session8": "f5f69901"
+          }
+        ],
+        "file": "atlas-long-session.md",
+        "kind": "longSession",
+        "learning": null,
+        "netShare": 0.06464708120861558,
+        "problem": {
+          "calls": null,
+          "contextTokens": 135000,
+          "count": 13,
+          "longestMinutes": null,
+          "messages": 13,
+          "minutes": null,
+          "sessions": null,
+          "sizeChars": null,
+          "tool": null,
+          "total": 18
+        },
+        "triggerAtMs": 1796065150218
+      },
+      {
+        "bytesAdded": 133,
+        "cost": {
+          "minutes": null,
+          "share": 0.028182183901797265,
+          "tokens": 2592000
+        },
+        "evidence": [
+          {
+            "agent": null,
+            "atMs": 1795540473503,
+            "figure": 19001.0,
+            "session8": "881688f9"
+          },
+          {
+            "agent": null,
+            "atMs": 1795771591221,
+            "figure": 19001.0,
+            "session8": "2ae74398"
+          },
+          {
+            "agent": null,
+            "atMs": 1795958515568,
+            "figure": 19001.0,
+            "session8": "13cc5e32"
+          },
+          {
+            "agent": null,
+            "atMs": 1795540413503,
+            "figure": 18001.0,
+            "session8": "881688f9"
+          },
+          {
+            "agent": null,
+            "atMs": 1795684107002,
+            "figure": 18001.0,
+            "session8": "96dd31e1"
+          }
+        ],
+        "file": "atlas-big-output.md",
+        "kind": "bigOutput",
+        "learning": null,
+        "netShare": 0.0278090961477825,
+        "problem": {
+          "calls": null,
+          "contextTokens": null,
+          "count": 54,
+          "longestMinutes": null,
+          "messages": null,
+          "minutes": null,
+          "sessions": 18,
+          "sizeChars": 19001,
+          "tool": "Bash",
+          "total": null
+        },
+        "triggerAtMs": 1796065150218
+      }
+    ],
+    "schema": 1,
+    "weekly": {
+      "rows": [
+        {
+          "kind": "longSession",
+          "startingPoint": 6722.222222222223,
+          "ticks": [
+            {
+              "atMs": 1794816000000,
+              "kind": "longSession"
+            }
+          ],
+          "weeks": [
+            {
+              "value": null,
+              "weekAtMs": 1796065150218
+            }
+          ]
+        },
+        {
+          "kind": "bigOutput",
+          "startingPoint": 3.0,
+          "ticks": [
+            {
+              "atMs": 1794988800000,
+              "kind": "bigOutput"
+            }
+          ],
+          "weeks": [
+            {
+              "value": null,
+              "weekAtMs": 1796065150218
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "sessions": [
+    {
+      "file": "big-output.jsonl",
+      "five": {
+        "figures": [
+          {
+            "cost": 0.0,
+            "count": 0,
+            "figure": 0.0,
+            "kind": "longSession"
+          },
+          {
+            "cost": 30000.0,
+            "count": 2,
+            "figure": 2.0,
+            "kind": "bigOutput"
+          },
+          {
+            "cost": 0.0,
+            "count": 0,
+            "figure": 0.0,
+            "kind": "repeatCommand"
+          },
+          {
+            "cost": 0.0,
+            "count": 0,
+            "figure": 0.0,
+            "kind": "longCall"
+          }
+        ],
+        "largest": [
+          {
+            "atMs": 1796119208000,
+            "figure": 52500.0,
+            "kind": "longSession",
+            "name": "session"
+          },
+          {
+            "atMs": 1796119204000,
+            "figure": 15001.0,
+            "kind": "bigOutput",
+            "name": "Grep"
+          },
+          {
+            "atMs": 1796119206000,
+            "figure": 15001.0,
+            "kind": "bigOutput",
+            "name": "WebFetch"
+          }
+        ]
+      }
+    },
+    {
+      "file": "long-calls.jsonl",
+      "five": {
+        "figures": [
+          {
+            "cost": 0.0,
+            "count": 0,
+            "figure": 0.0,
+            "kind": "longSession"
+          },
+          {
+            "cost": 0.0,
+            "count": 0,
+            "figure": 0.0,
+            "kind": "bigOutput"
+          },
+          {
+            "cost": 0.0,
+            "count": 0,
+            "figure": 0.0,
+            "kind": "repeatCommand"
+          },
+          {
+            "cost": 0.35,
+            "count": 2,
+            "figure": 0.35,
+            "kind": "longCall"
+          }
+        ],
+        "largest": [
+          {
+            "atMs": 1796120669000,
+            "figure": 30000.0,
+            "kind": "longSession",
+            "name": "session"
+          },
+          {
+            "atMs": 1796119565000,
+            "figure": 3.3333333333333335,
+            "kind": "longCall",
+            "name": "Agent"
+          },
+          {
+            "atMs": 1796119383000,
+            "figure": 3.0166666666666666,
+            "kind": "longCall",
+            "name": "Bash"
+          }
+        ]
+      }
+    },
+    {
+      "file": "long-session-context-over.jsonl",
+      "five": {
+        "figures": [
+          {
+            "cost": 20001.0,
+            "count": 1,
+            "figure": 6667.0,
+            "kind": "longSession"
+          },
+          {
+            "cost": 0.0,
+            "count": 0,
+            "figure": 0.0,
+            "kind": "bigOutput"
+          },
+          {
+            "cost": 0.0,
+            "count": 0,
+            "figure": 0.0,
+            "kind": "repeatCommand"
+          },
+          {
+            "cost": 0.0,
+            "count": 0,
+            "figure": 0.0,
+            "kind": "longCall"
+          }
+        ],
+        "largest": [
+          {
+            "atMs": 1796119204000,
+            "figure": 170000.0,
+            "kind": "longSession",
+            "name": "session"
+          }
+        ]
+      }
+    },
+    {
+      "file": "long-session-typed-over.jsonl",
+      "five": {
+        "figures": [
+          {
+            "cost": 0.0,
+            "count": 1,
+            "figure": 0.0,
+            "kind": "longSession"
+          },
+          {
+            "cost": 0.0,
+            "count": 0,
+            "figure": 0.0,
+            "kind": "bigOutput"
+          },
+          {
+            "cost": 0.0,
+            "count": 0,
+            "figure": 0.0,
+            "kind": "repeatCommand"
+          },
+          {
+            "cost": 0.0,
+            "count": 0,
+            "figure": 0.0,
+            "kind": "longCall"
+          }
+        ],
+        "largest": [
+          {
+            "atMs": 1796119232000,
+            "figure": 20000.0,
+            "kind": "longSession",
+            "name": "session"
+          }
+        ]
+      }
+    },
+    {
+      "file": "long-session-under.jsonl",
+      "five": {
+        "figures": [
+          {
+            "cost": 0.0,
+            "count": 0,
+            "figure": 0.0,
+            "kind": "longSession"
+          },
+          {
+            "cost": 0.0,
+            "count": 0,
+            "figure": 0.0,
+            "kind": "bigOutput"
+          },
+          {
+            "cost": 0.0,
+            "count": 0,
+            "figure": 0.0,
+            "kind": "repeatCommand"
+          },
+          {
+            "cost": 0.0,
+            "count": 0,
+            "figure": 0.0,
+            "kind": "longCall"
+          }
+        ],
+        "largest": [
+          {
+            "atMs": 1796119231000,
+            "figure": 150000.0,
+            "kind": "longSession",
+            "name": "session"
+          }
+        ]
+      }
+    },
+    {
+      "file": "missing-usage.jsonl",
+      "five": {
+        "figures": [
+          {
+            "cost": 50000.0,
+            "count": 1,
+            "figure": null,
+            "kind": "longSession"
+          },
+          {
+            "cost": 0.0,
+            "count": 0,
+            "figure": 0.0,
+            "kind": "bigOutput"
+          },
+          {
+            "cost": 0.0,
+            "count": 0,
+            "figure": 0.0,
+            "kind": "repeatCommand"
+          },
+          {
+            "cost": 0.0,
+            "count": 0,
+            "figure": 0.0,
+            "kind": "longCall"
+          }
+        ],
+        "largest": [
+          {
+            "atMs": 1796119202000,
+            "figure": 200000.0,
+            "kind": "longSession",
+            "name": "session"
+          }
+        ]
+      }
+    },
+    {
+      "file": "one-turn-three-records.jsonl",
+      "five": {
+        "figures": [
+          {
+            "cost": 10003.0,
+            "count": 1,
+            "figure": 10003.0,
+            "kind": "longSession"
+          },
+          {
+            "cost": 0.0,
+            "count": 0,
+            "figure": 0.0,
+            "kind": "bigOutput"
+          },
+          {
+            "cost": 0.0,
+            "count": 0,
+            "figure": 0.0,
+            "kind": "repeatCommand"
+          },
+          {
+            "cost": 0.0,
+            "count": 0,
+            "figure": 0.0,
+            "kind": "longCall"
+          }
+        ],
+        "largest": [
+          {
+            "atMs": 1796119202000,
+            "figure": 160003.0,
+            "kind": "longSession",
+            "name": "session"
+          }
+        ]
+      }
+    },
+    {
+      "file": "planted.jsonl",
+      "five": {
+        "figures": [
+          {
+            "cost": 0.0,
+            "count": 0,
+            "figure": 0.0,
+            "kind": "longSession"
+          },
+          {
+            "cost": 0.0,
+            "count": 0,
+            "figure": 0.0,
+            "kind": "bigOutput"
+          },
+          {
+            "cost": 0.0,
+            "count": 0,
+            "figure": 0.0,
+            "kind": "repeatCommand"
+          },
+          {
+            "cost": 0.0,
+            "count": 0,
+            "figure": 0.0,
+            "kind": "longCall"
+          }
+        ],
+        "largest": [
+          {
+            "atMs": 1796119203000,
+            "figure": 30000.0,
+            "kind": "longSession",
+            "name": "session"
+          }
+        ]
+      }
+    },
+    {
+      "file": "repeat-command.jsonl",
+      "five": {
+        "figures": [
+          {
+            "cost": 0.0,
+            "count": 0,
+            "figure": 0.0,
+            "kind": "longSession"
+          },
+          {
+            "cost": 0.0,
+            "count": 0,
+            "figure": 0.0,
+            "kind": "bigOutput"
+          },
+          {
+            "cost": 0.5,
+            "count": 1,
+            "figure": 1.0,
+            "kind": "repeatCommand"
+          },
+          {
+            "cost": 0.0,
+            "count": 0,
+            "figure": 0.0,
+            "kind": "longCall"
+          }
+        ],
+        "largest": [
+          {
+            "atMs": 1796119326000,
+            "figure": 30000.0,
+            "kind": "longSession",
+            "name": "session"
+          },
+          {
+            "atMs": 1796119326000,
+            "figure": 0.5,
+            "kind": "repeatCommand",
+            "name": "Bash"
+          }
+        ]
+      }
+    },
+    {
+      "file": "a000000a-1111-4222-8333-00000000000a/subagents/agent-awide0000000001.jsonl",
+      "five": {
+        "figures": [
+          {
+            "cost": 201000.0,
+            "count": 1,
+            "figure": 81.0,
+            "kind": "wideSubagent"
+          },
+          {
+            "cost": 0.0,
+            "count": 0,
+            "figure": 0.0,
+            "kind": "bigOutput"
+          },
+          {
+            "cost": 0.0,
+            "count": 0,
+            "figure": 0.0,
+            "kind": "repeatCommand"
+          },
+          {
+            "cost": 0.0,
+            "count": 0,
+            "figure": 0.0,
+            "kind": "longCall"
+          }
+        ],
+        "largest": [
+          {
+            "atMs": 1796119364000,
+            "figure": 101000.0,
+            "kind": "longSession",
+            "name": "code-reviewer"
+          },
+          {
+            "atMs": 1796119201000,
+            "figure": 81.0,
+            "kind": "wideSubagent",
+            "name": "code-reviewer"
+          }
+        ]
+      }
+    },
+    {
+      "file": "a000000a-1111-4222-8333-00000000000a/subagents/agent-anarrow00000002.jsonl",
+      "five": {
+        "figures": [
+          {
+            "cost": 0.0,
+            "count": 0,
+            "figure": 80.0,
+            "kind": "wideSubagent"
+          },
+          {
+            "cost": 0.0,
+            "count": 0,
+            "figure": 0.0,
+            "kind": "bigOutput"
+          },
+          {
+            "cost": 0.0,
+            "count": 0,
+            "figure": 0.0,
+            "kind": "repeatCommand"
+          },
+          {
+            "cost": 0.0,
+            "count": 0,
+            "figure": 0.0,
+            "kind": "longCall"
+          }
+        ],
+        "largest": [
+          {
+            "atMs": 1796119362000,
+            "figure": 100000.0,
+            "kind": "longSession",
+            "name": "other"
+          },
+          {
+            "atMs": 1796119201000,
+            "figure": 80.0,
+            "kind": "wideSubagent",
+            "name": "other"
+          }
+        ]
+      }
+    }
+  ]
+}

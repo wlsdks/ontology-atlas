@@ -219,7 +219,9 @@ person or the agent wrote. It sends nothing, and its end raises no toast, card o
 
 - **Proposals.** Up to three, ranked by their share of the last 7 days' context tokens or turn
   time: start a new session for a new task, read only the part of a large output, reuse a
-  command's output, brief subagents narrowly, and run long commands in the background. Each shows
+  command's output, brief subagents narrowly, run long commands in the background, wait for one
+  notice instead of checking again, and take turns on heavy commands that overlap another
+  session's (with an (i) on how sessions share one Mac). Each shows
   the problem, where it happened (session short id, time, figure), the diff of the new note and
   its one index line, and the bytes it adds at every session start. A kind needs the pattern in
   two sessions; a kind whose starting point has fewer sessions is still keepable and says how many

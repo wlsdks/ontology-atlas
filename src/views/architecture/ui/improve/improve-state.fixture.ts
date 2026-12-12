@@ -59,6 +59,56 @@ export const BIG_OUTPUT_PROPOSAL = proposalFixture({
   bytesAdded: 118,
 });
 
+/** Ten agents' heavy commands overlapping on one Mac: two sessions over the 2-minute bar. */
+export const OVERLAP_PROPOSAL = proposalFixture({
+  kind: 'overlap',
+  netShare: 0.09,
+  cost: { tokens: null, minutes: 46.5, share: 0.09 },
+  problem: {
+    count: null,
+    total: null,
+    sessions: 7,
+    messages: null,
+    calls: null,
+    contextTokens: null,
+    sizeChars: null,
+    tool: null,
+    minutes: 46.5,
+    longestMinutes: null,
+    peak: 10,
+  },
+  evidence: [
+    { session8: '5e71c2aa', atMs: FIXTURE_WEEK_MS + 2 * DAY_MS, agent: null, figure: 12.5, atOnce: 10 },
+    { session8: '0d94b3f6', atMs: FIXTURE_WEEK_MS + 3 * DAY_MS, agent: 'general-purpose', figure: 4, atOnce: 6 },
+  ],
+  file: 'atlas-overlap.md',
+  bytesAdded: 169,
+});
+
+/** Turns spent only checking again whether a build or CI run had finished. */
+export const WAIT_TURNS_PROPOSAL = proposalFixture({
+  kind: 'waitTurns',
+  netShare: 0.21,
+  cost: { tokens: 24_700_000, minutes: null, share: 0.22 },
+  problem: {
+    count: null,
+    total: null,
+    sessions: 4,
+    messages: null,
+    calls: null,
+    contextTokens: 24_700_000,
+    sizeChars: null,
+    tool: null,
+    minutes: null,
+    longestMinutes: null,
+    turns: 123,
+    largest: 61,
+  },
+  evidence: [{ session8: '7c19e0b2', atMs: FIXTURE_WEEK_MS + DAY_MS, agent: null, figure: 61 }],
+  file: 'atlas-wait-turns.md',
+  bytesAdded: 123,
+});
+
 export function keptFixture(overrides: Partial<HarnessImproveKeptRow> = {}): HarnessImproveKeptRow {
   return {
     keepId: 'keep-1',
@@ -107,6 +157,7 @@ export function improveStateFixture(overrides: Partial<HarnessImproveState> = {}
       subagents: 17,
       waitingSessions: 0,
       waitingSubagents: 0,
+      skippedLongCommands: 0,
       fromAtMs: FIXTURE_WEEK_MS - 23 * DAY_MS,
       toAtMs: FIXTURE_WEEK_MS + 5 * DAY_MS,
       folders: ['~/.claude/projects/-Users-probe-storefront'],

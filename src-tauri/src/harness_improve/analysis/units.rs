@@ -2,12 +2,14 @@
 //! subagent briefs count subagent runs; the other three count a main session together with the
 //! subagent runs it started, grouped by the short session id they share.
 
+use super::{OVERLAP_MINUTES, WAIT_TURNS};
 use crate::harness_improve::contract::{Instance, Kind, SessionRow};
 use std::collections::BTreeMap;
 
 /// One session or run as one kind counts it.
 #[derive(Debug, Clone)]
 pub(super) struct Unit<'a> {
+    pub kind: Kind,
     pub session8: &'a str,
     pub started_at_ms: u64,
     pub changed_at_ms: u64,
@@ -23,9 +25,15 @@ pub(super) struct Unit<'a> {
 }
 
 impl Unit<'_> {
-    /// Known and over the kind's threshold.
+    /// Known and over the kind's threshold: an instance in it, or for the two kinds measured per
+    /// session, a figure at their bar.
     pub fn shows(&self) -> bool {
-        self.figure.is_some() && self.count > 0
+        match (self.kind, self.figure) {
+            (_, None) => false,
+            (Kind::WaitTurns, Some(turns)) => turns >= f64::from(WAIT_TURNS),
+            (Kind::Overlap, Some(minutes)) => minutes >= OVERLAP_MINUTES,
+            _ => self.count > 0,
+        }
     }
 }
 
@@ -94,6 +102,7 @@ fn unit<'a>(kind: Kind, members: &[&'a SessionRow]) -> Unit<'a> {
     }
     let main = members.iter().find(|row| !row.subagent);
     Unit {
+        kind,
         session8: members.first().map_or("", |row| row.session8.as_str()),
         started_at_ms: members
             .iter()

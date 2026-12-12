@@ -1,6 +1,7 @@
 //! Improve's state for one repository, built from the store and the check's progress alone: it
 //! never reads a config home, so the page can ask as often as it likes.
 
+use super::super::analysis::raise::one_per_cause;
 use super::super::contract::{
     CheckStatus, DismissMode, Dismissed, ImproveState, KeptRow, Kind, Ledger, LedgerKeep, Proposal,
     ReadSummary, Status, MAX_PROPOSALS, WATCH_SESSIONS,
@@ -29,7 +30,7 @@ pub(crate) fn shown_proposals(
     held: &[Kind],
 ) -> (Vec<Proposal>, u32) {
     let kept = kept_kinds(ledger);
-    let open: Vec<&Proposal> = proposals
+    let mut open: Vec<&Proposal> = proposals
         .iter()
         .filter(|proposal| {
             !kept.contains(&proposal.kind)
@@ -37,6 +38,7 @@ pub(crate) fn shown_proposals(
                 && !hidden(proposal, dismissed)
         })
         .collect();
+    one_per_cause(&mut open);
     let more = open.len().saturating_sub(MAX_PROPOSALS);
     (
         open.into_iter().take(MAX_PROPOSALS).cloned().collect(),
@@ -201,6 +203,12 @@ pub(crate) fn build(store: &Store, root: &Path, supported: bool) -> ImproveState
         retention: settings.retention,
         interval: settings.interval,
         dismissed,
+        skipped_long_commands: ledger
+            .sessions
+            .iter()
+            .filter(|row| !row.gone)
+            .map(|row| row.long_commands_skipped)
+            .fold(0, u32::saturating_add),
     };
 
     ImproveState {
@@ -256,7 +264,9 @@ mod tests {
             .collect();
         let (shown, more) = shown_proposals(&all, &Ledger::default(), &[], &[]);
         assert_eq!(shown.len(), 3);
-        assert_eq!(more, 2);
+        // Wait for one notice ranks below its twin, Reuse a command's output, so it is neither
+        // shown nor counted among those waiting below.
+        assert_eq!(more as usize, Kind::ALL.len() - 3 - 1);
 
         let dismissed = vec![
             Dismissed {
@@ -277,7 +287,28 @@ mod tests {
             shown.iter().map(|p| p.kind).collect::<Vec<_>>(),
             vec![Kind::RepeatCommand, Kind::WideSubagent, Kind::LongCall]
         );
-        assert_eq!(more, 0);
+        assert_eq!(more as usize, Kind::ALL.len() - 5 - 1);
+
+        let never_repeat = vec![Dismissed {
+            kind: Kind::RepeatCommand,
+            mode: DismissMode::Never,
+            at_ms: 0,
+            bar: None,
+        }];
+        let twins = vec![
+            proposal(Kind::RepeatCommand, 0.3),
+            proposal(Kind::WaitTurns, 0.2),
+        ];
+        let kinds = |dismissed: &[Dismissed], held: &[Kind]| {
+            shown_proposals(&twins, &Ledger::default(), dismissed, held)
+                .0
+                .iter()
+                .map(|p| p.kind)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(kinds(&[], &[]), vec![Kind::RepeatCommand]);
+        assert_eq!(kinds(&never_repeat, &[]), vec![Kind::WaitTurns]);
+        assert_eq!(kinds(&[], &[Kind::RepeatCommand]), vec![Kind::WaitTurns]);
         let grown = vec![proposal(Kind::BigOutput, 0.2)];
         assert_eq!(
             shown_proposals(&grown, &Ledger::default(), &dismissed, &[])

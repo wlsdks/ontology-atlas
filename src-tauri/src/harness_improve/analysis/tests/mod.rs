@@ -2,7 +2,9 @@
 //! over synthetic rows, and verdicts and the weekly rows, also over the four-week ledger fixture.
 
 mod findings;
+mod five_kinds;
 mod reader;
+mod shared_machine;
 mod verdict;
 
 use super::DAY_MS;
@@ -80,6 +82,8 @@ pub(super) fn row(session8: &str, started_at_ms: u64) -> SessionRow {
         hooks: Vec::new(),
         skipped_lines: 0,
         gone: false,
+        long_commands: Some(Vec::new()),
+        long_commands_skipped: 0,
     }
 }
 
@@ -108,6 +112,7 @@ pub(super) fn showing(
         name: "Read".to_owned(),
         at_ms: started_at_ms + 60_000,
         figure,
+        at_once: None,
     });
     row
 }

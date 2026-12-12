@@ -2,6 +2,7 @@
 //! size or change time differs from the ledger, newest first, through a door that pauses when the
 //! Mac gets busy, then rebuild the findings and keep only numbers.
 
+use super::super::analysis::overlap;
 use super::super::contract::{
     CheckRow, CommandKey, ConfigEntry, ConfigFs, ConfigMeta, EntryKind, FindingsInput, Kind,
     Ledger, MemoryFolder, Notice, Reason, Retention, SessionFile, SessionRow, SessionStartLoad,
@@ -564,6 +565,7 @@ fn read(
                 &row.id_hash == id
                     && row.size == found.file.size
                     && row.changed_at_ms == found.file.changed_at_ms
+                    && measured_now(row)
             });
             idle && !unchanged
         })
@@ -698,6 +700,14 @@ fn read(
     })
 }
 
+/// Whether a row carries every figure today's reader measures: a row from before waiting turns
+/// were counted is read again once, which also gives it its long commands.
+fn measured_now(row: &SessionRow) -> bool {
+    row.figures
+        .iter()
+        .any(|figure| figure.kind == Kind::WaitTurns)
+}
+
 /// The locale a hold is measured in: the English line, the shortest the catalogue writes.
 const HOLD_LOCALE: &str = "en";
 
@@ -728,6 +738,7 @@ fn commit(runtime: &Runtime, key: &str, generation: u64, read: CheckRead) -> Che
         row.gone = !read.present.contains(&row.id_hash);
     }
     prune(&mut ledger, settings.retention, now);
+    let overlap_peak = overlap::apply(&mut ledger.sessions, now);
 
     let mut memory_folders = read.memory_folders;
     chosen_folder(&mut memory_folders, state.chosen_folder.as_deref());
@@ -738,6 +749,7 @@ fn commit(runtime: &Runtime, key: &str, generation: u64, read: CheckRead) -> Che
         dismissed: store.dismissed(key),
         load: read.load.clone(),
         previous: store.findings(key),
+        overlap_peak,
     });
     for proposal in &mut findings.proposals {
         if proposal.bytes_added == 0 {

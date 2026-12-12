@@ -354,6 +354,29 @@ fn config_homes_add_the_configured_folder_and_profile_homes_once() {
 // ---- Index facts and holds ----
 
 #[test]
+fn either_note_of_one_cause_holds_both_kinds() {
+    for (written, twin) in [
+        ("atlas-repeat-command.md", Kind::WaitTurns),
+        ("atlas-wait-turns.md", Kind::RepeatCommand),
+    ] {
+        let (folder, _) = memory(&format!("cause-{twin:?}"), Some(INDEX));
+        let held = |kind| index::hold(&SystemConfigFs, &folder, kind, "en").unwrap();
+        assert_eq!(held(twin), None);
+        fs::write(folder.join(written), "kept").unwrap();
+        assert_eq!(
+            held(twin),
+            Some(Hold::NoteExists),
+            "{written} holds {twin:?}"
+        );
+        assert_eq!(
+            held(Kind::Overlap),
+            None,
+            "a kind of another cause still shows"
+        );
+    }
+}
+
+#[test]
 fn index_facts_count_lines_bytes_and_hash() {
     let (folder, _) = memory("facts", Some("a\nb"));
     let facts = index::index_facts(&SystemConfigFs, &folder)
@@ -658,6 +681,32 @@ fn undo_leaves_both_files_byte_identical_also_after_a_restart() {
         assert_eq!(
             index::sha256_hex(&fs::read(versions.join(&kept[0])).unwrap()),
             write.note_sha256
+        );
+    }
+}
+
+#[test]
+fn the_shared_machine_notes_keep_their_catalogue_text_and_undo_byte_identical() {
+    for (kind, locale, name) in [
+        (Kind::WaitTurns, "en", "Wait for one notice"),
+        (Kind::WaitTurns, "ko", "알림 한 번으로 기다리기"),
+        (Kind::Overlap, "en", "Take turns on heavy commands"),
+        (Kind::Overlap, "ko", "무거운 명령은 차례대로"),
+    ] {
+        let (folder, versions) = memory(&format!("shared-{kind:?}-{locale}"), Some(INDEX));
+        let before = file_names(&folder);
+        let write = keep_now(&folder, &versions, kind, locale, false).unwrap();
+        let text = note::note_text(kind, locale).unwrap();
+        assert_eq!(text.name, name, "{kind:?} {locale}");
+        assert_eq!(
+            fs::read_to_string(folder.join(kind.note_file())).unwrap(),
+            note::note_contents(&text)
+        );
+        super::undo(&restarted(&write), &versions).unwrap();
+        assert_eq!(file_names(&folder), before, "{kind:?} {locale}");
+        assert_eq!(
+            fs::read_to_string(folder.join(MEMORY_INDEX)).unwrap(),
+            INDEX
         );
     }
 }
