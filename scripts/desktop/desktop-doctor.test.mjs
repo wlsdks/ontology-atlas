@@ -199,6 +199,21 @@ test("desktop doctor warns, without blocking, when python3 is too old for the DM
   }
 });
 
+test("desktop doctor finds a versioned Python when python3 is the Mac's older one", () => {
+  const versions = { python3: "Python 3.9.6\n", "python3.15": "Python 3.15.3\n" };
+  const report = evaluateDesktopDoctor({
+    osPlatform: "darwin",
+    root: makeDoctorRoot(),
+    run: ([command]) =>
+      command in versions
+        ? { status: 0, stdout: versions[command], stderr: "" }
+        : { status: 0, stdout: `${command} ok`, stderr: "" },
+  });
+  const check = report.checks.find((entry) => entry.id === "dmg-layout-python");
+  assert.equal(check?.status, "ok");
+  assert.match(check?.output ?? "", /^python3\.15: Python 3\.15/);
+});
+
 test("desktop doctor skips the DMG layout Python check off macOS", () => {
   const report = evaluateDesktopDoctor({
     osPlatform: "linux",
