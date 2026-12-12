@@ -19,7 +19,7 @@ import { badgeClass } from "@/shared/ui/badge-class";
 import { usePanelPresence } from "@/shared/lib/render-timing/use-presence";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import { controlClass } from "@/shared/ui/control-class";
-import { PAGE_FRAME, PAGE_LEDE, PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from "@/shared/ui/tokens/page-frame";
+import { PAGE_COLUMN_STAGE, PAGE_FRAME, PAGE_LEDE, PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from "@/shared/ui/tokens/page-frame";
 import { PageHeaderBar } from "@/shared/ui/layout/page-header-bar";
 import { WaitStage } from "@/shared/ui/status/wait-stage";
 import { cn } from "@/shared/lib/cn";
@@ -74,9 +74,10 @@ function ProjectSelectorContent() {
   const reducedMotion = usePrefersReducedMotion();
   const loading = dataSourceMode === "local" && (vault.status === "opening" || vault.status === "loading");
   const empty = projects.length === 0;
+  const sole = projects.length === 1;
   const stage = usePanelPresence(empty && !loading);
-  // Only the empty folder's stage is centred: one project centred under the bar left a blank band above it.
-  const placedOnStage = stage.mounted;
+  // A body holding one stage (no project yet, or the one project) centres it on the slot; two or more are a list under the bar.
+  const placedOnStage = stage.mounted || sole;
   const openingName = vault.handle?.name;
   const ready = loaded && dataSourceMode === "local";
   const scope = useVaultIdentityScope();
@@ -151,7 +152,7 @@ function ProjectSelectorContent() {
           {empty ? null : (
           <motion.div
             data-placement={placedOnStage ? "stage" : "list"}
-            className={cn("min-w-0", placedOnStage && "my-auto")}
+            className={cn("min-w-0", placedOnStage && cn(PAGE_COLUMN_STAGE, "my-auto"))}
             initial={stage.exiting ? { opacity: 0 } : false}
             animate={{ opacity: 1 }}
             layout={reducedMotion ? false : "position"}
@@ -164,7 +165,7 @@ function ProjectSelectorContent() {
 
             <ul
               data-testid="project-selector-grid"
-              className="mt-7 grid list-none grid-cols-1 gap-[var(--card-gap)] p-0 md:grid-cols-2"
+              className={cn("mt-7 grid list-none grid-cols-1 gap-[var(--card-gap)] p-0", !sole && "md:grid-cols-2")}
             >
               {orderedProjects.map((project) => {
                 const doc = findProjectDocInList(docs, project.slug);
@@ -263,7 +264,7 @@ function ProjectCard({
           ) : null}
         </div>
         {/* No reserved lines: the row stretches cards and pins footers. The clamp is a last resort. */}
-        <p className="mt-2.5 line-clamp-4 text-body-lg leading-body-lg text-[color:var(--color-text-secondary)]">
+        <p className="mt-2.5 line-clamp-4 max-w-[var(--measure-prose)] text-body-lg leading-body-lg text-[color:var(--color-text-secondary)]">
           {description ?? (
             <span className="text-[color:var(--color-text-tertiary)]">{t("cardDescriptionFallback")}</span>
           )}

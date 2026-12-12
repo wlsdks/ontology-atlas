@@ -134,7 +134,11 @@ afterEach(() => {
 });
 
 describe("ProjectSelectorPage", () => {
-  it("with one project the cards start under the bar, not centred on a stage", () => {
+  it("centres the one project on the stage, and lists two or more under the bar", () => {
+    const { unmount } = renderPage();
+    expect(document.querySelector("[data-placement]")).toHaveAttribute("data-placement", "stage");
+    unmount();
+    page.projects = [...page.oneProject, { ...page.oneProject[0], slug: "ledger", name: "ledger" }];
     renderPage();
     expect(document.querySelector("[data-placement]")).toHaveAttribute("data-placement", "list");
   });
