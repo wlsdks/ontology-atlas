@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { AGENT_TOOL_LABELS, type AgentTool } from '@/entities/agent-files';
+import { useHarnessConflicts } from '@/entities/harness-conflicts';
 import { useHarnessImprove } from '@/entities/harness-improve';
 import { useDataSourceMode, useLocalVaultState, useOpenFolderManifest } from '@/entities/vault-session';
 import { harnessImproveAvailable, type HarnessImproveState } from '@/shared/lib/harness-improve/tauri-harness-improve';
@@ -39,6 +40,7 @@ import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/ta
 import { useHarnessFixDraft } from '../model/use-harness-fix-draft';
 import { HarnessConnectSource } from './HarnessConnectSource';
 import { HarnessGrantSource } from './HarnessGrantSource';
+import { HarnessConflictsView } from './conflicts/HarnessConflictsView';
 import { HarnessImproveView } from './improve/HarnessImproveView';
 import { ImproveFirstCheckNotice } from './improve/ImproveFirstCheckNotice';
 import { HARNESS_COLUMNS, HARNESS_FRAME_CONTAINER, HARNESS_GUTTER_X, useStickyAside } from './harness-frame';
@@ -129,12 +131,14 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
   if (readRoot !== undefined && readRoot !== improveRoot) setImproveRoot(readRoot);
   const improve = useHarnessImprove(improveRoot);
   const improveState = improve.load.status === 'ready' ? improve.load.state : null;
+  /* Read whichever tab shows: the first answer says whether there is a Conflicts tab at all. */
+  const conflicts = useHarnessConflicts(improveRoot);
   // Read as of the router's latest navigation: a tab chosen by keyboard is focused and selected in one render.
   const view = resolveAddressView(useScreenSearch(search, harnessSearch), {
     drawn: improveRoot !== null,
     empty: readNothing(improveState),
   });
-  const section: HarnessSectionTab | null = view === 'improve' ? null : view;
+  const section: HarnessSectionTab | null = view === 'improve' || view === 'conflicts' ? null : view;
   /* At the top of the section tabs until the first check ends; Improve draws it in its own not-checked block. */
   const showFirstNotice =
     improveState !== null &&
@@ -174,11 +178,11 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
     reportState.status === 'no-source' ||
     (reportState.status === 'failed' &&
       (reportState.code === 'source-root-not-granted' || reportState.code === 'harness-unsupported-platform'));
-  const views = HARNESS_VIEWS.filter((id) => id !== 'improve' || improveRoot !== null);
+  const views = HARNESS_VIEWS.filter((id) => (id === 'improve' ? improveRoot !== null : id !== 'conflicts' || conflicts.drawn));
   /*
    * Improve's count is the rail's, in the accent, only above zero; a section's is its items under
    * the chip in tertiary ink, none while the scan reads or failed, with a dot where something is
-   * to fix.
+   * to fix. Conflicts counts its pairs the same way, none while the latest comparison failed.
    */
   const tabOf = (id: HarnessView): TabBarItem => {
     const label = t(`views.${id}`);
@@ -191,6 +195,10 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
         countTone: 'accent',
         ariaLabel: improveState ? t('tabs.improveAria', { label, count }) : undefined,
       };
+    }
+    if (id === 'conflicts') {
+      const count = conflicts.count ?? undefined;
+      return { key: id, label, count, warning: count !== undefined && count > 0, ariaLabel: count === undefined ? undefined : t('tabs.conflictsAria', { label, count }) };
     }
     if (!model) return { key: id, label };
     const count = sectionCount(model, id);
@@ -214,7 +222,7 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
 
   const tools = model?.tools ?? [];
   const chip =
-    door || tools.length < 2 ? null : section === null ? (
+    door || tools.length < 2 || view === 'conflicts' ? null : section === null ? (
       <span data-testid="harness-tool-chip" className="inline-flex items-center gap-1.5 text-label text-[color:var(--color-text-tertiary)]">
         {t('chip.improveOnly')}
         <InfoHint label={t('info.label')} align="right">
@@ -303,6 +311,8 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
       sectionBody('context')
     ) : null;
 
+  /* An address can name Conflicts while its tab is not drawn: the panel then names itself. */
+  const tabless = view === 'conflicts' && !conflicts.drawn;
   const fills = door || (section !== null && reportState.status !== 'ready');
 
   return (
@@ -343,7 +353,8 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
         <div
           role={door ? undefined : 'tabpanel'}
           id={door ? undefined : `harness-tabpanel-${view}`}
-          aria-labelledby={door ? undefined : `harness-tab-${view}`}
+          aria-labelledby={door || tabless ? undefined : `harness-tab-${view}`}
+          aria-label={tabless && !door ? t('views.conflicts') : undefined}
           tabIndex={-1}
           ref={setScroller}
           data-testid="harness-scroll"
@@ -359,6 +370,8 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
         >
           {door ? (
             doorBody
+          ) : view === 'conflicts' ? (
+            <HarnessConflictsView key={improveRoot} conflicts={conflicts} />
           ) : section === null && improveRoot !== null ? (
             <HarnessImproveView key={improveRoot} repoRoot={improveRoot} improve={improve} onNoticeRendered={reportNotice} />
           ) : section !== null ? (

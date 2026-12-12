@@ -4,13 +4,15 @@
   "viewsAria": "ハーネスの表示",
   "tabs": {
     "improveAria": "{label}、{count, plural, =0 {確認する提案なし} other {確認する提案#件}}",
-    "sectionAria": "{label}、{count}件{problems, plural, =0 {} other {、直すもの#件}}"
+    "sectionAria": "{label}、{count}件{problems, plural, =0 {} other {、直すもの#件}}",
+    "conflictsAria": "{label}、{count, plural, =0 {なし} other {#組がコンフリクト}}"
   },
   "views": {
     "improve": "改善",
     "context": "コンテキスト",
     "guardrails": "ガードレール",
-    "checks": "検証"
+    "checks": "検証",
+    "conflicts": "コンフリクト"
   },
   "retry": "もう一度読み込む",
   "toolsSource": "出典",

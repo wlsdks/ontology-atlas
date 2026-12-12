@@ -1,0 +1,319 @@
+{
+  "about": "The rules src-tauri/crates/worktree-conflicts and scripts/lib/landing/conflicts share. Files are whole texts, null deletes one. A case is commits of a and b on top of base, or steps: a commit or a merge on a branch, kept under a tag; a merge with files ends with those texts. collides is whether merging the two compared branches (a and b unless compare names others) stops; files are what it stops on, a hunk's lines without those both sides share at its edges.",
+  "cases": [
+    {
+      "name": "both change the same line",
+      "base": {"f.txt": "line 1\nline 2\nline 3\nline 4\nline 5\nline 6\nline 7\nline 8\nline 9\nline 10\n"},
+      "a": {"f.txt": "line 1\nline 2\nline 3\nline 4\nfive of a\nline 6\nline 7\nline 8\nline 9\nline 10\n"},
+      "b": {"f.txt": "line 1\nline 2\nline 3\nline 4\nfive of b\nline 6\nline 7\nline 8\nline 9\nline 10\n"},
+      "collides": true,
+      "files": [
+        {"path": "f.txt", "kind": "text", "hunks": [{"lineA": 5, "lineB": 5, "a": ["five of a"], "b": ["five of b"], "before": ["line 5"]}]}
+      ]
+    },
+    {
+      "name": "both insert at one place",
+      "base": {"f.mjs": "import { x } from 'x';\nrun();\n"},
+      "a": {"f.mjs": "import { x } from 'x';\nimport { slots } from 'slots';\nrun();\n"},
+      "b": {"f.mjs": "import { x } from 'x';\nimport { overlap } from 'overlap';\nrun();\n"},
+      "collides": true,
+      "files": [
+        {"path": "f.mjs", "kind": "text", "hunks": [{"lineA": 2, "lineB": 2, "a": ["import { slots } from 'slots';"], "b": ["import { overlap } from 'overlap';"], "before": []}]}
+      ]
+    },
+    {
+      "name": "same file, lines apart",
+      "base": {"f.txt": "line 1\nline 2\nline 3\nline 4\nline 5\nline 6\nline 7\nline 8\nline 9\nline 10\n"},
+      "a": {"f.txt": "line 1\ntwo of a\nline 3\nline 4\nline 5\nline 6\nline 7\nline 8\nline 9\nline 10\n"},
+      "b": {"f.txt": "line 1\nline 2\nline 3\nline 4\nline 5\nline 6\nline 7\neight of b\nline 9\nline 10\n"},
+      "collides": false,
+      "files": []
+    },
+    {
+      "name": "changes to neighbouring lines touch",
+      "base": {"f.txt": "line 1\nline 2\nline 3\nline 4\nline 5\nline 6\nline 7\nline 8\nline 9\nline 10\n"},
+      "a": {"f.txt": "line 1\nline 2\nline 3\nfour of a\nline 5\nline 6\nline 7\nline 8\nline 9\nline 10\n"},
+      "b": {"f.txt": "line 1\nline 2\nline 3\nline 4\nfive of b\nline 6\nline 7\nline 8\nline 9\nline 10\n"},
+      "collides": true,
+      "files": [
+        {"path": "f.txt", "kind": "text", "hunks": [{"lineA": 4, "lineB": 4, "a": ["four of a", "line 5"], "b": ["line 4", "five of b"], "before": ["line 4", "line 5"]}]}
+      ]
+    },
+    {
+      "name": "one line between two changes keeps them apart",
+      "base": {"f.txt": "line 1\nline 2\nline 3\nline 4\nline 5\nline 6\nline 7\nline 8\nline 9\nline 10\n"},
+      "a": {"f.txt": "line 1\nline 2\nline 3\nfour of a\nline 5\nline 6\nline 7\nline 8\nline 9\nline 10\n"},
+      "b": {"f.txt": "line 1\nline 2\nline 3\nline 4\nline 5\nsix of b\nline 7\nline 8\nline 9\nline 10\n"},
+      "collides": false,
+      "files": []
+    },
+    {
+      "name": "both make the same change",
+      "base": {"f.txt": "line 1\nline 2\nline 3\nline 4\nline 5\nline 6\nline 7\nline 8\nline 9\nline 10\n"},
+      "a": {"f.txt": "line 1\nline 2\nline 3\nline 4\nfive of both\nline 6\nline 7\nline 8\nline 9\nline 10\n"},
+      "b": {"f.txt": "line 1\nline 2\nline 3\nline 4\nfive of both\nline 6\nline 7\nline 8\nline 9\nline 10\n", "g.txt": "g\n"},
+      "collides": false,
+      "files": []
+    },
+    {
+      "name": "lines both sides share at the edges of a place are trimmed",
+      "base": {"f.txt": "line 1\nline 2\nline 3\nline 4\nline 5\nline 6\nline 7\nline 8\nline 9\nline 10\n"},
+      "a": {"f.txt": "line 1\nline 2\nline 3\nline 4\nopen\nfive of a\nclose\nline 6\nline 7\nline 8\nline 9\nline 10\n"},
+      "b": {"f.txt": "line 1\nline 2\nline 3\nline 4\nopen\nfive of b\nclose\nline 6\nline 7\nline 8\nline 9\nline 10\n"},
+      "collides": true,
+      "files": [
+        {"path": "f.txt", "kind": "text", "hunks": [{"lineA": 6, "lineB": 6, "a": ["five of a"], "b": ["five of b"], "before": ["line 5"]}]}
+      ]
+    },
+    {
+      "name": "two places, with lines added above them on one side",
+      "base": {"f.txt": "line 1\nline 2\nline 3\nline 4\nline 5\nline 6\nline 7\nline 8\nline 9\nline 10\n"},
+      "a": {"f.txt": "top 1\ntop 2\nline 1\nline 2\nthree of a\nline 4\nline 5\nline 6\nline 7\nline 8\nnine of a\nline 10\n"},
+      "b": {"f.txt": "line 1\nline 2\nthree of b\nline 4\nline 5\nline 6\nline 7\nline 8\nnine of b\nline 10\n"},
+      "collides": true,
+      "files": [
+        {"path": "f.txt", "kind": "text", "hunks": [{"lineA": 5, "lineB": 3, "a": ["three of a"], "b": ["three of b"], "before": ["line 3"]}, {"lineA": 11, "lineB": 9, "a": ["nine of a"], "b": ["nine of b"], "before": ["line 9"]}]}
+      ]
+    },
+    {
+      "name": "one long change over two short ones is one place",
+      "base": {"f.txt": "line 1\nline 2\nline 3\nline 4\nline 5\nline 6\nline 7\nline 8\nline 9\nline 10\n"},
+      "a": {"f.txt": "line 1\nline 2\nrewritten\nline 9\nline 10\n"},
+      "b": {"f.txt": "line 1\nline 2\nline 3\nfour of b\nline 5\nline 6\nseven of b\nline 8\nline 9\nline 10\n"},
+      "collides": true,
+      "files": [
+        {"path": "f.txt", "kind": "text", "hunks": [{"lineA": 3, "lineB": 3, "a": ["rewritten"], "b": ["line 3", "four of b", "line 5", "line 6", "seven of b", "line 8"], "before": ["line 3", "line 4", "line 5", "line 6", "line 7", "line 8"]}]}
+      ]
+    },
+    {
+      "name": "one rewrites the whole file, the other drops its first line",
+      "base": {"f.txt": "}\n}\nlast\n"},
+      "a": {"f.txt": "rewritten\n"},
+      "b": {"f.txt": "}\nlast\n"},
+      "collides": true,
+      "files": [
+        {"path": "f.txt", "kind": "text", "hunks": [{"lineA": 1, "lineB": 1, "a": ["rewritten"], "b": ["}", "last"], "before": ["}", "}", "last"]}]}
+      ]
+    },
+    {
+      "name": "one deletes lines the other changes",
+      "base": {"f.txt": "line 1\nline 2\nline 3\nline 4\nline 5\nline 6\nline 7\nline 8\nline 9\nline 10\n"},
+      "a": {"f.txt": "line 1\nline 2\nline 3\nline 4\nline 6\nline 7\nline 8\nline 9\nline 10\n"},
+      "b": {"f.txt": "line 1\nline 2\nline 3\nline 4\nfive of b\nline 6\nline 7\nline 8\nline 9\nline 10\n"},
+      "collides": true,
+      "files": [
+        {"path": "f.txt", "kind": "text", "hunks": [{"lineA": 5, "lineB": 5, "a": [], "b": ["five of b"], "before": ["line 5"]}]}
+      ]
+    },
+    {
+      "name": "text that looks like a conflict marker",
+      "base": {"f.md": "line 1\nline 2\nline 3\nline 4\nline 5\nline 6\nline 7\nline 8\nline 9\nline 10\n"},
+      "a": {"f.md": "line 1\nline 2\nline 3\nline 4\nHeading\n=======\nline 6\nline 7\nline 8\nline 9\nline 10\n"},
+      "b": {"f.md": "line 1\nline 2\nline 3\nline 4\nfive of b\nline 6\nline 7\nline 8\nline 9\nline 10\n"},
+      "collides": true,
+      "files": [
+        {"path": "f.md", "kind": "text", "hunks": [{"lineA": 5, "lineB": 5, "a": ["Heading", "======="], "b": ["five of b"], "before": ["line 5"]}]}
+      ]
+    },
+    {
+      "name": "Korean path and text",
+      "base": {"문서/가 나.md": "하나\n둘\n셋\n"},
+      "a": {"문서/가 나.md": "하나\n둘 가\n셋\n"},
+      "b": {"문서/가 나.md": "하나\n둘 나\n셋\n"},
+      "collides": true,
+      "files": [
+        {"path": "문서/가 나.md", "kind": "text", "hunks": [{"lineA": 2, "lineB": 2, "a": ["둘 가"], "b": ["둘 나"], "before": ["둘"]}]}
+      ]
+    },
+    {
+      "name": "a deletes the file b edits",
+      "base": {"f.txt": "line 1\nline 2\nline 3\nline 4\nline 5\nline 6\nline 7\nline 8\nline 9\nline 10\n", "g.txt": "g\n"},
+      "a": {"f.txt": null},
+      "b": {"f.txt": "line 1\nline 2\nline 3\nline 4\nfive of b\nline 6\nline 7\nline 8\nline 9\nline 10\n"},
+      "collides": true,
+      "files": [
+        {"path": "f.txt", "kind": "deletedByA", "hunks": []}
+      ]
+    },
+    {
+      "name": "b deletes the file a edits",
+      "base": {"f.txt": "line 1\nline 2\nline 3\nline 4\nline 5\nline 6\nline 7\nline 8\nline 9\nline 10\n", "g.txt": "g\n"},
+      "a": {"f.txt": "line 1\nline 2\nline 3\nline 4\nfive of a\nline 6\nline 7\nline 8\nline 9\nline 10\n"},
+      "b": {"f.txt": null},
+      "collides": true,
+      "files": [
+        {"path": "f.txt", "kind": "deletedByB", "hunks": []}
+      ]
+    },
+    {
+      "name": "a renames and edits the line b edits",
+      "base": {"old.txt": "line 1\nline 2\nline 3\nline 4\nline 5\nline 6\nline 7\nline 8\nline 9\nline 10\n"},
+      "a": {"old.txt": null, "new.txt": "line 1\nline 2\nline 3\nline 4\nfive of a\nline 6\nline 7\nline 8\nline 9\nline 10\n"},
+      "b": {"old.txt": "line 1\nline 2\nline 3\nline 4\nfive of b\nline 6\nline 7\nline 8\nline 9\nline 10\n"},
+      "collides": true,
+      "files": [
+        {"path": "new.txt", "kind": "text", "hunks": [{"lineA": 5, "lineB": 5, "a": ["five of a"], "b": ["five of b"], "before": ["line 5"]}]}
+      ]
+    },
+    {
+      "name": "a renames the file b edits elsewhere",
+      "base": {"old.txt": "line 1\nline 2\nline 3\nline 4\nline 5\nline 6\nline 7\nline 8\nline 9\nline 10\n"},
+      "a": {"old.txt": null, "new.txt": "line 1\ntwo of a\nline 3\nline 4\nline 5\nline 6\nline 7\nline 8\nline 9\nline 10\n"},
+      "b": {"old.txt": "line 1\nline 2\nline 3\nline 4\nline 5\nline 6\nline 7\neight of b\nline 9\nline 10\n"},
+      "collides": false,
+      "files": []
+    },
+    {
+      "name": "each renames the file to another name",
+      "base": {"old.txt": "line 1\nline 2\nline 3\nline 4\nline 5\nline 6\nline 7\nline 8\nline 9\nline 10\n"},
+      "a": {"old.txt": null, "of-a.txt": "line 1\nline 2\nline 3\nline 4\nline 5\nline 6\nline 7\nline 8\nline 9\nline 10\n"},
+      "b": {"old.txt": null, "of-b.txt": "line 1\nline 2\nline 3\nline 4\nline 5\nline 6\nline 7\nline 8\nline 9\nline 10\n"},
+      "collides": true,
+      "files": [
+        {"path": "of-a.txt", "kind": "otherName", "hunks": []},
+        {"path": "of-b.txt", "kind": "otherName", "hunks": []}
+      ]
+    },
+    {
+      "name": "both add a file of one name",
+      "base": {"g.txt": "g\n"},
+      "a": {"f.txt": "same\nof a\n"},
+      "b": {"f.txt": "same\nof b\nmore of b\n"},
+      "collides": true,
+      "files": [
+        {"path": "f.txt", "kind": "text", "hunks": [{"lineA": 2, "lineB": 2, "a": ["of a"], "b": ["of b", "more of b"], "before": []}]}
+      ]
+    },
+    {
+      "name": "binary",
+      "base": {"f.bin": "\u0000 1"},
+      "a": {"f.bin": "\u0000 2"},
+      "b": {"f.bin": "\u0000 3"},
+      "collides": true,
+      "files": [
+        {"path": "f.bin", "kind": "binary", "hunks": []}
+      ]
+    },
+    {
+      "name": "several merge bases, then the same line",
+      "base": {"f.txt": "line 1\nline 2\nline 3\nline 4\nline 5\nline 6\nline 7\nline 8\nline 9\nline 10\n", "g.txt": "line 1\nline 2\nline 3\nline 4\nline 5\nline 6\nline 7\nline 8\nline 9\nline 10\n"},
+      "steps": [
+        {"on": "a", "files": {"f.txt": "line 1\ntwo of a\nline 3\nline 4\nline 5\nline 6\nline 7\nline 8\nline 9\nline 10\n"}, "tag": "a1"},
+        {"on": "b", "files": {"g.txt": "line 1\ntwo of b\nline 3\nline 4\nline 5\nline 6\nline 7\nline 8\nline 9\nline 10\n"}, "tag": "b1"},
+        {"on": "a", "merge": "b1"},
+        {"on": "b", "merge": "a1"},
+        {"on": "a", "files": {"f.txt": "line 1\ntwo of a\nline 3\nline 4\nline 5\nline 6\nline 7\neight of a\nline 9\nline 10\n"}},
+        {"on": "b", "files": {"f.txt": "line 1\ntwo of a\nline 3\nline 4\nline 5\nline 6\nline 7\neight of b\nline 9\nline 10\n"}}
+      ],
+      "collides": true,
+      "files": [
+        {"path": "f.txt", "kind": "text", "hunks": [{"lineA": 8, "lineB": 8, "a": ["eight of a"], "b": ["eight of b"], "before": ["line 8"]}]}
+      ]
+    },
+    {
+      "name": "several merge bases, then lines apart",
+      "base": {"f.txt": "line 1\nline 2\nline 3\nline 4\nline 5\nline 6\nline 7\nline 8\nline 9\nline 10\n", "g.txt": "line 1\nline 2\nline 3\nline 4\nline 5\nline 6\nline 7\nline 8\nline 9\nline 10\n"},
+      "steps": [
+        {"on": "a", "files": {"f.txt": "line 1\ntwo of a\nline 3\nline 4\nline 5\nline 6\nline 7\nline 8\nline 9\nline 10\n"}, "tag": "a1"},
+        {"on": "b", "files": {"g.txt": "line 1\ntwo of b\nline 3\nline 4\nline 5\nline 6\nline 7\nline 8\nline 9\nline 10\n"}, "tag": "b1"},
+        {"on": "a", "merge": "b1"},
+        {"on": "b", "merge": "a1"},
+        {"on": "a", "files": {"f.txt": "line 1\ntwo of a\nline 3\nline 4\nfive of a\nline 6\nline 7\nline 8\nline 9\nline 10\n"}},
+        {"on": "b", "files": {"f.txt": "line 1\ntwo of a\nline 3\nline 4\nline 5\nline 6\nline 7\nline 8\nnine of b\nline 10\n"}}
+      ],
+      "collides": false,
+      "files": []
+    },
+    {
+      "name": "the shared change is not committed on b",
+      "base": {"f.txt": "line 1\nline 2\nline 3\nline 4\nline 5\nline 6\nline 7\nline 8\nline 9\nline 10\n"},
+      "a": {"f.txt": "line 1\nline 2\nline 3\nline 4\nfive of a\nline 6\nline 7\nline 8\nline 9\nline 10\n"},
+      "b": {"g.txt": "g\n"},
+      "uncommitted": {"b": {"f.txt": "line 1\nline 2\nline 3\nline 4\nfive of b\nline 6\nline 7\nline 8\nline 9\nline 10\n"}},
+      "collides": false,
+      "files": []
+    },
+    {
+      "name": "a is merged into the base branch, then b meets it there",
+      "base": {"f.txt": "line 1\nline 2\nline 3\nline 4\nline 5\nline 6\nline 7\nline 8\nline 9\nline 10\n"},
+      "steps": [
+        {"on": "a", "files": {"f.txt": "line 1\nline 2\nline 3\nline 4\nfive of a\nline 6\nline 7\nline 8\nline 9\nline 10\n"}},
+        {"on": "main", "merge": "a"},
+        {"on": "b", "files": {"f.txt": "line 1\nline 2\nline 3\nline 4\nfive of b\nline 6\nline 7\nline 8\nline 9\nline 10\n"}}
+      ],
+      "compare": ["b", "main"],
+      "collides": true,
+      "files": [
+        {"path": "f.txt", "kind": "text", "hunks": [{"lineA": 5, "lineB": 5, "a": ["five of b"], "b": ["five of a"], "before": ["line 5"]}]}
+      ]
+    },
+    {
+      "name": "a moves the folder b adds a file to",
+      "base": {"old/one.txt": "one\nline 2\nline 3\nline 4\nline 5\nline 6\nline 7\nline 8\nline 9\nline 10\n", "old/two.txt": "two\nline 2\nline 3\nline 4\nline 5\nline 6\nline 7\nline 8\nline 9\nline 10\n"},
+      "a": {"old/one.txt": null, "old/two.txt": null, "new/one.txt": "one\nline 2\nline 3\nline 4\nline 5\nline 6\nline 7\nline 8\nline 9\nline 10\n", "new/two.txt": "two\nline 2\nline 3\nline 4\nline 5\nline 6\nline 7\nline 8\nline 9\nline 10\n"},
+      "b": {"old/three.txt": "three\n"},
+      "collides": true,
+      "files": [
+        {"path": "new/three.txt", "kind": "otherName", "hunks": []}
+      ]
+    },
+    {
+      "name": "a adds a file where b adds a folder",
+      "base": {"f.txt": "f\n"},
+      "a": {"lib": "a file\n"},
+      "b": {"lib/x.txt": "x\n"},
+      "collides": true,
+      "files": [
+        {"path": "lib", "kind": "otherName", "hunks": []}
+      ]
+    },
+    {
+      "name": "b grew out of a, then a deletes the file b edits",
+      "base": {"f.txt": "f\n"},
+      "steps": [
+        {"on": "a", "files": {"g.txt": "line 1\nline 2\nline 3\nline 4\nline 5\nline 6\nline 7\nline 8\nline 9\nline 10\n"}},
+        {"on": "b", "merge": "a"},
+        {"on": "a", "files": {"g.txt": null, "h.txt": "h\n"}},
+        {"on": "b", "files": {"g.txt": "line 1\nline 2\nline 3\nline 4\nfive of b\nline 6\nline 7\nline 8\nline 9\nline 10\n"}}
+      ],
+      "collides": true,
+      "files": [
+        {"path": "g.txt", "kind": "deletedByA", "hunks": []}
+      ]
+    },
+    {
+      "name": "several merge bases that collide have no text before both",
+      "base": {"f.txt": "line 1\nline 2\nline 3\nline 4\nline 5\nline 6\nline 7\nline 8\nline 9\nline 10\n"},
+      "steps": [
+        {"on": "a", "files": {"f.txt": "line 1\nline 2\nline 3\nline 4\nfirst of a\nline 6\nline 7\nline 8\nline 9\nline 10\n"}, "tag": "a1"},
+        {"on": "b", "files": {"f.txt": "line 1\nline 2\nline 3\nline 4\nfirst of b\nline 6\nline 7\nline 8\nline 9\nline 10\n"}, "tag": "b1"},
+        {"on": "a", "merge": "b1", "files": {"f.txt": "line 1\nline 2\nline 3\nline 4\nsecond of a\nline 6\nline 7\nline 8\nline 9\nline 10\n"}},
+        {"on": "b", "merge": "a1", "files": {"f.txt": "line 1\nline 2\nline 3\nline 4\nsecond of b\nline 6\nline 7\nline 8\nline 9\nline 10\n"}}
+      ],
+      "collides": true,
+      "files": [
+        {"path": "f.txt", "kind": "text", "hunks": [{"lineA": 5, "lineB": 5, "a": ["second of a"], "b": ["second of b"], "before": []}]}
+      ]
+    },
+    {
+      "name": "lines are paired as Git's merge pairs them",
+      "base": {"f.txt": "one();\n{\none();\n}\n"},
+      "a": {"f.txt": "one();\n}\n}\n}\n"},
+      "b": {"f.txt": "two();\none();\n}\n}\n"},
+      "collides": true,
+      "files": [
+        {"path": "f.txt", "kind": "text", "hunks": [{"lineA": 1, "lineB": 1, "a": ["one();", "}", "}"], "b": ["two();", "one();"], "before": ["one();", "{", "one();"]}]}
+      ]
+    },
+    {
+      "name": "a repeated line is added where Git's merge puts it",
+      "base": {"f.txt": "}\n  x\nk\n    y\n"},
+      "a": {"f.txt": "}\n  x\nk\nk\n    y\n"},
+      "b": {"f.txt": "}\n  x\nk\nb\n    y\n"},
+      "collides": true,
+      "files": [
+        {"path": "f.txt", "kind": "text", "hunks": [{"lineA": 4, "lineB": 4, "a": ["k"], "b": ["b"], "before": []}]}
+      ]
+    }
+  ]
+}
