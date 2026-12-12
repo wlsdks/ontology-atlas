@@ -6,7 +6,6 @@ export interface NarrativeSource {
   version: string; url?: string; updatedAt?: string; fetchedAt?: string; copyKind?: PullDescription['copyKind'];
 }
 export interface Passage { id: string; text: string }
-export interface PacketSource { id: string; kind: 'commit' | 'pr'; passages: Passage[] }
 export interface NarrativePacket { evidenceIds: string[]; text: string; sources: NarrativeSource[]; excluded: number; commits: number; prs: number; bytes: number }
 export interface NarrativeClaim { text: string; evidence: string[]; inferred: boolean }
 export interface NarrativeTheme { title: string; change: NarrativeClaim; reason: NarrativeClaim | null; checks: NarrativeClaim[]; limits: NarrativeClaim[] }
@@ -20,24 +19,6 @@ export function narrativeSources(data: ChangeBriefing, prs: PullDescription[]): 
 }
 export function sourcePassages(source: NarrativeSource): Passage[] {
   return (source.text.match(/[\s\S]+?(?:\n\s*\n|$)/g) ?? []).map((text, index) => ({ id: `${source.id}:p${index}`, text }));
-}
-export function narrativePacket(sources: NarrativeSource[], period: string, maxBytes: number, lookup: { status: string; unchecked: number; unlinked: number } = { status: 'not-requested', unchecked: 0, unlinked: 0 }): NarrativePacket {
-  const encoder = new TextEncoder();
-  const included: NarrativeSource[] = [];
-  const records: PacketSource[] = [];
-  const serialize = () => JSON.stringify({ period, coverage: { collectedCommits: sources.filter(source => source.kind === 'commit').length, collectedPrs: sources.filter(source => source.kind === 'pr').length, includedCommits: records.filter(source => source.kind === 'commit').length, includedPrs: records.filter(source => source.kind === 'pr').length, excludedRecords: sources.length - records.length, prLookup: lookup }, sources: records });
-  let commits = 0;
-  let prs = 0;
-  // Whole records only; bounded O(records × packet bytes), at most 240 records and 128 KiB.
-  for (const source of sources) {
-    if ((source.kind === 'commit' ? commits >= 200 : prs >= 40) || !source.text.trim() || encoder.encode(source.text).length > maxBytes) continue;
-    records.push({ id: source.id, kind: source.kind, passages: sourcePassages(source) });
-    if (encoder.encode(serialize()).length > maxBytes) { records.pop(); continue; }
-    included.push(source);
-    if (source.kind === 'commit') commits++; else prs++;
-  }
-  const text = serialize();
-  return { text, evidenceIds: records.flatMap(source => source.passages.map(passage => passage.id)), sources: included, commits, prs, excluded: sources.length - included.length, bytes: encoder.encode(text).length };
 }
 export function parseNarrative(raw: string, packet: NarrativePacket): Narrative {
   const passages = new Map(packet.sources.flatMap(source => sourcePassages(source).filter(passage => packet.evidenceIds.includes(passage.id)).map(passage => [passage.id, source.id] as const)));

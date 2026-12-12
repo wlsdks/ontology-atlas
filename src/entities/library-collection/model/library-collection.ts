@@ -163,24 +163,6 @@ export function removeLibraryCollectionFolder(value: LibraryCollections, folderI
   return validate({ ...value, folders: value.folders.filter((folder) => !removed.has(folder.id)), items: value.items.filter((item) => item.folderId === null || !removed.has(item.folderId)) });
 }
 
-export function addLibraryCollectionItem(value: LibraryCollections, item: LibraryCollectionItem): LibraryCollections {
-  return validate({ ...value, items: [...value.items, item] });
-}
-
-export function moveLibraryCollectionFolder(value: LibraryCollections, folderId: string, parentId: string | null, order: number): LibraryCollections {
-  assertFolderMoveIsAcyclic(value.folders, folderId, parentId);
-  if (!Number.isSafeInteger(order) || order < 0) throw new Error('Collection order must be a non-negative integer.');
-  return validate({ ...value, folders: value.folders.map((folder) => folder.id === folderId ? { ...folder, parentId, order } : folder) });
-}
-
-export function moveLibraryCollectionItem(value: LibraryCollections, itemId: string, folderId: string | null, order: number): LibraryCollections {
-  const item = value.items.find((current) => current.id === itemId);
-  if (!item) throw new Error('The collection item does not exist.');
-  if (folderId !== null && !value.folders.some((folder) => folder.id === folderId)) throw new Error('The destination collection folder does not exist.');
-  if (!Number.isSafeInteger(order) || order < 0) throw new Error('Collection order must be a non-negative integer.');
-  return validate({ ...value, items: value.items.map((current) => current.id === itemId ? { ...current, folderId, order } : current) });
-}
-
 export function upsertConstellation(
   value: LibraryCollections,
   folder: LibraryCollectionFolder,

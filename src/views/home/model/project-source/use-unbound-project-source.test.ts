@@ -10,7 +10,6 @@ import { chatSuggestions } from "@/features/acp-session/model/chat-suggestions/c
 import {
   buildProjectSourceReadinessRefreshToken,
   useProjectSourceReadiness,
-  useUnboundProjectSource,
 } from "./use-unbound-project-source";
 
 function node(id: string, kind: string, agentSlug?: string): KnowledgeGraphNode {
@@ -68,7 +67,7 @@ function sourceReceipt(
   };
 }
 
-describe("useUnboundProjectSource", () => {
+describe("useProjectSourceReadiness", () => {
   it("distinguishes loading, unbound, and bound so bootstrap cannot run early", async () => {
     let release: (value: Awaited<ReturnType<ProjectSourceStore["read"]>>) => void = () => undefined;
     const pending = new Promise<Awaited<ReturnType<ProjectSourceStore["read"]>>>((resolve) => {
@@ -183,11 +182,11 @@ describe("useUnboundProjectSource", () => {
 
   it("reports the project whose code folder was never connected", async () => {
     const { result } = renderHook(() =>
-      useUnboundProjectSource({
+      useProjectSourceReadiness({
         vaultHandle: handle,
         nodes: NODES,
         createStore: () => stubStore({ status: "missing", bindings: [] }),
-      }),
+      }).unbound,
     );
     await waitFor(() =>
       expect(result.current).toEqual({ nodeId: "project:storefront", count: 1 }),
@@ -237,7 +236,7 @@ describe("useUnboundProjectSource", () => {
     // Null alone also holds before any read, so the read is confirmed first.
     let reads = 0;
     const { result } = renderHook(() =>
-      useUnboundProjectSource({
+      useProjectSourceReadiness({
         vaultHandle: handle,
         nodes: NODES,
         createStore: () =>
@@ -254,7 +253,7 @@ describe("useUnboundProjectSource", () => {
               } as never,
             ],
           }, () => { reads += 1; }),
-      }),
+      }).unbound,
     );
     await waitFor(() => expect(reads).toBe(1));
     expect(result.current).toBeNull();
@@ -263,11 +262,11 @@ describe("useUnboundProjectSource", () => {
   /** An unreadable sidecar is not "no folder", or the row lies. */
   it("does not claim 'no folder' when the sidecar itself is unreadable", async () => {
     const { result } = renderHook(() =>
-      useUnboundProjectSource({
+      useProjectSourceReadiness({
         vaultHandle: handle,
         nodes: NODES,
         createStore: () => stubStore({ status: "malformed", bindings: [] }),
-      }),
+      }).unbound,
     );
     await waitFor(() => expect(result.current).toBeNull());
   });
@@ -275,7 +274,7 @@ describe("useUnboundProjectSource", () => {
   it("reads nothing at all before a vault is open", () => {
     const createStore = vi.fn(() => stubStore({ status: "missing", bindings: [] }));
     const { result } = renderHook(() =>
-      useUnboundProjectSource({ vaultHandle: null, nodes: NODES, createStore }),
+      useProjectSourceReadiness({ vaultHandle: null, nodes: NODES, createStore }).unbound,
     );
     expect(createStore).not.toHaveBeenCalled();
     expect(result.current).toBeNull();

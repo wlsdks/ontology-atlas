@@ -2,16 +2,6 @@ import type { ScreenContextSnapshot } from './agent-turn';
 
 /** What the screen shows, injected every turn; map state arrives as a prop to respect FSD direction. */
 
-export const EMPTY_SCREEN_CONTEXT: ScreenContextSnapshot = {
-  focusedSlug: null,
-  focusedTitle: null,
-  focusedKind: null,
-  lenses: [],
-  projectTitle: null,
-  visibleNodeCount: 0,
-  recentChanges: [],
-};
-
 /** Caps on the recent-changes block, which rides every round trip. */
 export const RECENT_CHANGES_LINE_CAP = 5;
 export const RECENT_CHANGES_CHAR_CAP = 120;
