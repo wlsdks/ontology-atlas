@@ -31,13 +31,15 @@ fn week_mean(rows: &[&SessionRow], kind: Kind, from: u64, to: u64) -> Option<f64
     mean(&values)
 }
 
-/// Sessions that began in `[from, to)`; a subagent run is part of its session, not one. O(rows).
+/// Sessions with a file that began in `[from, to)`, the ones the week's figures average over: a
+/// subagent run counts as its session, whose own file is not read while it runs. O(rows log rows).
 fn sessions_in(rows: &[&SessionRow], from: u64, to: u64) -> u32 {
-    let count = rows
+    let sessions: BTreeSet<&str> = rows
         .iter()
-        .filter(|row| !row.subagent && row.started_at_ms >= from && row.started_at_ms < to)
-        .count();
-    u32::try_from(count).unwrap_or(u32::MAX)
+        .filter(|row| row.started_at_ms >= from && row.started_at_ms < to)
+        .map(|row| row.session8.as_str())
+        .collect();
+    u32::try_from(sessions.len()).unwrap_or(u32::MAX)
 }
 
 pub(super) fn weekly(
@@ -93,6 +95,7 @@ pub(super) fn weekly(
         })
         .collect();
     let starting_sessions = previous
+        .filter(|_| same_rule)
         .and_then(|findings| findings.weekly.starting_sessions)
         .unwrap_or_else(|| sessions_in(rows, start.saturating_sub(WEEK_MS), start));
     let week_sessions: Vec<u32> = (0..weeks)

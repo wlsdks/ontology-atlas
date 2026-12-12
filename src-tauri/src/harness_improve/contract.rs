@@ -19,9 +19,9 @@ pub const SCHEMA: u32 = 1;
 /// counted now.
 pub const WAIT_RULE: u32 = 1;
 /// How weekly figures are counted: 1 counts a session's overlap as clock time and a command that
-/// only waits as waiting. Raise it when a kind's count changes, so a starting point kept from an
+/// only waits as waiting; 2 counts a session by any of its files. Raise it when a kind's count changes, so a starting point kept from an
 /// earlier check is counted again and never set against weeks counted another way.
-pub const FIGURE_RULE: u32 = 1;
+pub const FIGURE_RULE: u32 = 2;
 /// At most this many proposals show at once; the rest are `more_count`.
 pub const MAX_PROPOSALS: usize = 3;
 /// After-sessions a kept change needs before it is judged without waiting for 28 days.
@@ -358,7 +358,7 @@ pub struct WeeklyRow {
 #[serde(rename_all = "camelCase")]
 pub struct Weekly {
     pub rows: Vec<WeeklyRow>,
-    /// Sessions in the starting point's week, subagent runs not counted; `None` before any check.
+    /// Sessions in the starting point's week, a subagent run as its session; `None` before any check.
     #[serde(default)]
     pub starting_sessions: Option<u32>,
     /// Sessions in each week cell's 7 days, in `rows[*].weeks` order.

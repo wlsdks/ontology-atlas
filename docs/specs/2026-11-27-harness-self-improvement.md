@@ -259,7 +259,7 @@ Replaces the earlier trend and "healthy" text. From the first check, in this ord
   check (`figures.*`), the first column `since.startingPoint` (the first check's backfilled week),
   then one column per week (`since.week`), each cell that week's figure per session (`—` with no
   session), a tick where a Keep fell (`since.tick`). Each column head says how many sessions it
-  averages (`since.sessions`); this week under 3 sessions reads `since.fewSessions`. Measured only;
+  averages, a subagent run counted as its session (`since.sessions`); this week under 3 sessions reads `since.fewSessions`. Measured only;
   no cause is claimed.
 - **Kept changes** (`since.tableTitle`, `since.col*`): date, change, figure, `since.beforeAfter`
   (after `—` until judged), and `since.watching` or a `verdict.*` with `StateDot`.

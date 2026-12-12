@@ -140,7 +140,7 @@ export interface HarnessImproveWeeklyRow {
 
 export interface HarnessImproveWeekly {
   rows: HarnessImproveWeeklyRow[];
-  /** Sessions in the starting point's week, subagent runs not counted; null before any check. */
+  /** Sessions in the starting point's week, a subagent run as its session; null before any check. */
   startingSessions: number | null;
   /** Sessions in each week cell's 7 days, in `rows[*].weeks` order. */
   weekSessions: number[];
