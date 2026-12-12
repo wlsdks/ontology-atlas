@@ -180,9 +180,10 @@ branches (`dial/label-marks.ts:176`, `dial/branches/marks.ts:122`).
 - **Zero**: Flow 6. A folder with no domain draws no line; the corner says 0 between domains.
 - **One**: one dependency between two domains draws one line; "1 dependency, 1 between domains".
 - **Largest measured**: the synthetic 20,000-file fixture (`pnpm perf:app-open`) draws at most 8
-  lines. The figures are the ones `query_ontology` `domain_matrix` gives an agent, computed once
-  per folder revision where `AGENTS.md` puts vault-size work (Rust), never per frame and never in a
-  new TypeScript pass.
+  lines. The figures are the ones `query_ontology` `domain_matrix` gives an agent, read once per
+  edge list from the map's existing domain roll-up (bound by the parity contract), never per frame
+  and never in a new whole-graph pass; `docs/specs/2026-11-29-app-logic-in-rust.md` moves that
+  roll-up to Rust.
 - **Ties at the cut**: no hidden pair is wider than a drawn one; order as `marks.ts:125`.
 - **First run**: the first assembly (`flat-dial.md:351-356`) draws lines as domains land.
 - **Hangul**: None — this slice takes no typed input; criterion 8 checks the Korean strings fit.
@@ -262,3 +263,4 @@ Tobler-style filtering keeps the few that matter; reverse it with `--map-graph-r
 
 - 2026-12-12: first draft.
 - 2026-12-12: Later 1 keeps Neural until Later 7, because the planner review found Neural holds the only shipped impact lighting.
+- 2026-12-12: the figures come from the existing TypeScript domain roll-up, memoised per edge list and bound to `domain_matrix` by the parity contract, because the app does not link the Rust graph crate and `/sample` has no Rust; moving them is the app-logic-in-Rust spec's slice 1.
