@@ -263,7 +263,8 @@ Conflicts must not become the first three of these:
    `tests/e2e/harness/harness-conflicts.spec.ts`).
 5. **The note.** Given a file holding a fence, a commit subject that gives an order, a `.env` and 300
    colliding lines, then the note is at most 200 lines, quotes both inside fences nothing closes,
-   names `.env` without its text, and reaches the clipboard only on the press (the crate's tests).
+   names `.env` without its text, and reaches the clipboard only on the press (the note's unit tests
+   and the crate's, which prove no text of `.env` leaves Rust).
 6. **States.** Given each row of States in a faked bridge, then its strings and its next action are
    on screen in English and Korean, at 1512 and 1040 px, with one scroller (the same e2e spec).
 7. **Cost.** Given 12 worktrees with 40 changed files each, then the first read ends within 3 s on
@@ -308,3 +309,6 @@ None. The owner delegated the two open choices on 2026-12-12; record `ded93434` 
 - 2026-12-12: first draft.
 - 2026-12-12: approved with record `ded93434`. Slice 1 starts once the
   runner switches off a repository's merge programs, as it does its filters.
+- 2026-12-12: the page writes the note, because its sentences come from the message catalog in four
+  languages; Rust hands it bounded excerpts. The payload is
+  `src/shared/lib/harness-conflicts/tauri-harness-conflicts.ts`.
