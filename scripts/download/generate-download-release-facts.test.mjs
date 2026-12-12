@@ -50,7 +50,7 @@ function fakeReleaseRoot(
           id: file.id,
           name: file.name,
           size: file.size,
-          digest: `sha256:${file.digest ?? file.hash}`,
+          ...(file.withoutDigest ? {} : { digest: `sha256:${file.digest ?? file.hash}` }),
           browser_download_url: `https://example.invalid/${file.name}`,
         },
         ...(file.withoutChecksum
@@ -248,6 +248,7 @@ test('--check fails, names both tags, and writes nothing when the committed fact
     const result = runGenerator(root, bin, ['--check']);
 
     assert.notEqual(result.status, 0, 'the check accepted facts for a release nobody published');
+    assert.match(result.stderr, /stale: src\/views\/download\/model\/macos-release\.generated\.ts\n/);
     assert.match(result.stderr, /committed: v1\.2\.2/);
     assert.match(result.stderr, /published: v1\.2\.3/);
     assert.match(result.stderr, /pnpm download:release-facts -- --tag=v1\.2\.3/);
@@ -374,6 +375,21 @@ test('refuses a Linux file whose published hash differs from the digest GitHub h
     assert.equal(result.status, 1, 'accepted a .sha256 that does not describe the uploaded file');
     assert.match(result.stderr, /ontology-atlas-1\.2\.3-1\.x86_64\.rpm\.sha256 says d{64}, but GitHub's digest/);
     assert.equal(fs.existsSync(path.join(root, GENERATED)), false);
+    assert.equal(fs.existsSync(path.join(root, PLATFORMS)), false);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('refuses a Linux file GitHub holds no digest for, and writes nothing', () => {
+  const undigested = LINUX_FILES.map((file) => (file.format === 'appimage' ? { ...file, withoutDigest: true } : file));
+  const { root, bin } = fakeReleaseRoot(WINDOWS_NAME, { linuxFiles: undigested });
+  try {
+    const result = runGenerator(root, bin);
+    assert.equal(result.status, 1, 'accepted a Linux file whose .sha256 nothing can check');
+    assert.match(result.stderr, /GitHub holds no sha256 digest for ontology-atlas_1\.2\.3_amd64\.AppImage/);
+    assert.equal(fs.existsSync(path.join(root, GENERATED)), false);
+    assert.equal(fs.existsSync(path.join(root, PLATFORMS)), false);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
@@ -428,8 +444,8 @@ test('--check compares the Linux-shipped flag too and fails when only it is stal
     fs.writeFileSync(platformsPath, fs.readFileSync(platformsPath, 'utf8').replace('= true;', '= false;'));
     const result = runGenerator(root, bin, ['--check']);
     assert.equal(result.status, 1, 'the check accepted a flag that says Linux did not ship');
-    assert.match(result.stderr, /src\/shared\/config\/site\/release-platforms\.generated\.ts does not describe/);
-    assert.doesNotMatch(result.stderr, /macos-release\.generated\.ts and/);
+    assert.match(result.stderr, /stale: src\/shared\/config\/site\/release-platforms\.generated\.ts\n/);
+    assert.doesNotMatch(result.stderr, /stale: src\/views\/download\/model\/macos-release\.generated\.ts/);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }

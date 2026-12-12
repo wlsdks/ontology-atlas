@@ -2,6 +2,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { IntlProvider } from 'use-intl';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import enMessages from '../../../../../messages/en.json';
+import { MACOS_RELEASE, WINDOWS_RELEASE } from '../../model/macos-release.generated';
 import { releaseFilesOf, RELEASE_FILES } from '../../lib/release/release-files';
 import { LINUX_RELEASE_SOURCES } from '../../lib/release/release-files.fixture';
 import { DownloadFilesPage } from './DownloadFilesPage';
@@ -20,6 +21,9 @@ const USER_AGENTS = {
   linuxArm: 'Mozilla/5.0 (X11; Linux aarch64; rv:127.0) Gecko/20100101 Firefox/127.0',
   androidTablet: 'Mozilla/5.0 (Linux; Android 14; SM-X910) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
 } as const;
+
+/** The committed macOS and Windows facts without Linux files, whatever the committed Linux facts say. */
+const RELEASE_WITHOUT_LINUX = releaseFilesOf({ macos: MACOS_RELEASE, windows: WINDOWS_RELEASE });
 
 function renderAs(agent: keyof typeof USER_AGENTS, release = RELEASE_FILES) {
   vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue(USER_AGENTS[agent]);
@@ -62,18 +66,18 @@ describe('DownloadFilesPage', () => {
     }
   });
 
-  it('tells a Linux visitor today that the release has no Linux file, and fills nothing', () => {
-    renderAs('linux');
+  it('tells a Linux visitor that a release without Linux files has none, and fills nothing', () => {
+    renderAs('linux', RELEASE_WITHOUT_LINUX);
     expect(markedRows()).toEqual(['download-row-linux']);
-    expect(screen.getByTestId('download-row-linux-missing')).toHaveTextContent(`${RELEASE_FILES.tag} has no Linux file`);
+    expect(screen.getByTestId('download-row-linux-missing')).toHaveTextContent(`${RELEASE_WITHOUT_LINUX.tag} has no Linux file`);
     expect(filledLinks()).toEqual([]);
   });
 
   it('leaves Linux to its own row, with or without Linux files in the release', () => {
-    const today = renderAs('mac');
+    const withoutLinux = renderAs('mac', RELEASE_WITHOUT_LINUX);
     expect(screen.getByTestId('download-row-other')).not.toHaveTextContent('Linux');
     expect(screen.getByTestId('download-row-linux')).toHaveTextContent('has no Linux file');
-    today.unmount();
+    withoutLinux.unmount();
     renderAs('mac', releaseFilesOf(LINUX_RELEASE_SOURCES));
     expect(screen.getByTestId('download-row-other')).toHaveTextContent(/^Other devices/);
     expect(screen.getByTestId('download-row-other')).not.toHaveTextContent('Linux');

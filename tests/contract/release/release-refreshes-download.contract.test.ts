@@ -8,6 +8,8 @@ const PROMOTE_WORKFLOW = ".github/workflows/promote-release.yml";
 const GENERATED_FACTS = "src/views/download/model/macos-release.generated.ts";
 const TEMP_FACTS = '"$RUNNER_TEMP/macos-release.generated.ts"';
 const FACTS_ARTIFACT = "ontology-atlas-release-facts-${{ env.RELEASE_TAG }}";
+/** The generating command as a step runs it; a comment naming the command does not match. */
+const GENERATE_FACTS = 'pnpm download:release-facts -- --tag="${RELEASE_TAG}"';
 
 /** The command that copies one generated file into the handoff, and the path the upload names for it. */
 const handoffCopy = (file: string) => `cp ${file} "$RUNNER_TEMP/${path.basename(file)}"`;
@@ -26,10 +28,11 @@ function assertHandsOffEveryFactsFile(source: string, label: string): void {
   const upload = /      - name: Upload protected release facts handoff\n[\s\S]*?(?=\n      - name: |\n  [A-Za-z0-9_-]+:\n|$)/.exec(source);
   expect(upload, `${label}: facts handoff upload`).not.toBeNull();
   expect(uploadedPaths(upload![0]).sort(), `${label}: uploaded paths`).toEqual(RELEASE_FACTS_FILES.map(handoffPath).sort());
-  const generatedAt = source.indexOf("pnpm download:release-facts -- --tag=");
+  const generatedAt = source.indexOf(GENERATE_FACTS);
   expect(generatedAt, `${label}: facts generation`).toBeGreaterThan(-1);
+  expect(source.indexOf(GENERATE_FACTS, generatedAt + 1), `${label}: one facts generation`).toBe(-1);
   for (const file of RELEASE_FACTS_FILES) {
-    const copyAt = source.indexOf(handoffCopy(file), generatedAt);
+    const copyAt = source.indexOf(handoffCopy(file));
     expect(copyAt, `${label}: copies ${file} after generating it`).toBeGreaterThan(generatedAt);
     expect(copyAt, `${label}: copies ${file} before the upload`).toBeLessThan(upload!.index);
   }
@@ -145,6 +148,17 @@ describe("every release workflow hands off every file the facts generator writes
       assertHandsOffEveryFactsFile(readFileSync(workflowPath, "utf8"), workflowPath);
     });
   }
+
+  it("probe: rejects a copy made before the facts are generated", () => {
+    const source = readFileSync(RELEASE_WORKFLOW, "utf8");
+    const [, moved] = RELEASE_FACTS_FILES;
+    const defect = source
+      .replace(`          ${handoffCopy(moved)}\n`, "")
+      .replace(`          ${GENERATE_FACTS}\n`, `          ${handoffCopy(moved)}\n          ${GENERATE_FACTS}\n`);
+    expect(defect).not.toEqual(source);
+    expect(defect.indexOf(handoffCopy(moved))).toBeLessThan(defect.indexOf(GENERATE_FACTS));
+    expect(() => assertHandsOffEveryFactsFile(defect, RELEASE_WORKFLOW)).toThrow();
+  });
 
   it("probe: rejects a handoff that leaves one generated file behind", () => {
     const source = readFileSync(PROMOTE_WORKFLOW, "utf8");
