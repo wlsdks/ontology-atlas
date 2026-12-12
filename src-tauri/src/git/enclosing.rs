@@ -9,6 +9,8 @@ use serde_json::Value;
 
 use super::repo::find_repo_root;
 use super::runner::{run_git, validate_vault_dir};
+use super::setup::{init_repository, GitInitResult};
+use crate::coded_error::coded;
 
 #[cfg(test)]
 mod tests;
@@ -21,8 +23,8 @@ const BINDING_FILE: &str = ".ontology-atlas/project-sources.json";
 pub struct EnclosingRepository {
     /// The work tree to read; none when the person has to choose one.
     root: Option<String>,
-    /// The project above the folder when Git tracks none of it, so the page can say where Git would
-    /// start. Atlas never starts it: that changes the person's project, so it is theirs to run.
+    /// The project above the folder when Git tracks none of it, where `git_init_project` starts Git
+    /// on the person's press.
     untracked_project: Option<String>,
 }
 
@@ -54,6 +56,18 @@ pub fn git_enclosing_repository(
             untracked_project: None,
         },
     })
+}
+
+/// Starts Git in the project above an Atlas-made folder, only on the person's press, and only where
+/// `enclosing` names that project untracked: never a path the page sends, a folder that is not
+/// granted, or one inside a work tree. It only inits; nothing is added, committed or configured.
+#[tauri::command(async)]
+pub fn git_init_project(vault_path: String, project_slug: String) -> Result<GitInitResult, String> {
+    let vault = validate_vault_dir(&vault_path)?;
+    match enclosing(&vault, &project_slug) {
+        Enclosing::UntrackedProject(project) => init_repository(&project, &vault),
+        _ => Err(coded("git-init-project-unavailable", "")),
+    }
 }
 
 /// The project above an Atlas-made `<project>/atlas` (`project_root`, which also requires its
