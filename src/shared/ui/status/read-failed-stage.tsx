@@ -45,7 +45,8 @@ export function ReadFailedStage({
         {body}
       </p>
       {action ? (
-        <Button variant="primary" data-testid={action.testId} onClick={action.onClick} className="mt-7 atlas-touch-floor">
+        // Marked as the stage's action, as `FeatureStage` and `PreviewStage` mark theirs, so the stage-fit walk finds it.
+        <Button variant="primary" data-feature-stage-action="" data-testid={action.testId} onClick={action.onClick} className="mt-7 atlas-touch-floor">
           {action.icon}
           {action.label}
         </Button>
