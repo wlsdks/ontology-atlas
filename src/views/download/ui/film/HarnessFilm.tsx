@@ -91,7 +91,6 @@ export function HarnessFilm() {
   const locale = useLocale();
   const stage = useRef<HTMLDivElement>(null);
   const holder = useRef<HTMLDivElement>(null);
-  const glow = useRef<HTMLDivElement>(null);
   const label = useRef<HTMLDivElement>(null);
   const captionBlock = useRef<HTMLDivElement>(null);
   const captions = useRef<(HTMLLIElement | null)[]>([]);
@@ -166,12 +165,6 @@ export function HarnessFilm() {
       }
       frame.current = next;
       if (holder.current) holder.current.style.transform = `translate(${next.x}px, ${next.y}px) scale(${next.s})`;
-      if (glow.current) {
-        const w = WINDOW.w * next.s * 1.4;
-        glow.current.style.width = `${w}px`;
-        glow.current.style.height = `${w * 0.5}px`;
-        glow.current.style.transform = `translate(${next.x + (WINDOW.w * next.s) / 2 - w / 2}px, ${next.y - w * 0.25}px)`;
-      }
     };
     const observer = new ResizeObserver(place);
     observer.observe(host);
@@ -221,7 +214,6 @@ export function HarnessFilm() {
       });
       const light = isMotionPaused() ? 1 : time.fade() * veil;
       shown.style.opacity = String(light);
-      if (glow.current) glow.current.style.opacity = String(light);
       captions.current.forEach((caption, i) => {
         if (!caption) return;
         const { head, body } = captionAt(i, T);
@@ -312,13 +304,6 @@ export function HarnessFilm() {
     >
       {mode === 'playing' ? (
         <div ref={stage} className="relative h-[100svh] max-h-[60rem] min-h-[36rem] w-full overflow-hidden">
-          <div
-            ref={glow}
-            aria-hidden
-            data-harness-film-glow
-            className="pointer-events-none absolute left-0 top-0 opacity-0"
-            style={{ background: 'radial-gradient(closest-side, var(--color-indigo-a16), transparent)' }}
-          />
           {/*
             The director draws every change of the screen it plays, so the screen's own swap and stagger
             stand still here: a copy it clones would otherwise replay them from transparent.

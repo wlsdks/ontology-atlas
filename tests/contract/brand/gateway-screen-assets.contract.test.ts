@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import {
   DOOR_PICTURE_PIXELS,
   DOOR_PICTURES,
+  doorBeforeSrc,
   doorPictureSrc,
   GATEWAY_SCREEN_FILES,
   GATEWAY_SCREEN_LOCALES,
@@ -51,10 +52,12 @@ describe('gateway screen captures — one set per locale', () => {
 
   for (const [door, { locales }] of Object.entries(DOOR_PICTURES)) {
     for (const locale of locales) {
-      it(`the ${door} door's ${locale} picture exists and has the crop's size`, () => {
-        const buffer = readFileSync(join(process.cwd(), 'public', doorPictureSrc(door as never, locale)));
-        expect(buffer.length).toBeGreaterThan(10_000);
-        expect(webpSize(buffer)).toEqual(DOOR_PICTURE_PIXELS);
+      it(`the ${door} door's ${locale} pictures, after and before, exist and have the crop's size`, () => {
+        for (const src of [doorPictureSrc(door as never, locale), doorBeforeSrc(door as never, locale)]) {
+          const buffer = readFileSync(join(process.cwd(), 'public', src));
+          expect(buffer.length, src).toBeGreaterThan(10_000);
+          expect(webpSize(buffer), src).toEqual(DOOR_PICTURE_PIXELS);
+        }
       });
     }
     if (locales.length > 1) {
@@ -67,7 +70,7 @@ describe('gateway screen captures — one set per locale', () => {
 
   it('no old capture without a locale and no unregistered capture remains', () => {
     const doorPictures = Object.values(DOOR_PICTURES).flatMap(({ file, locales }) =>
-      locales.map((locale) => `${file}.${locale}.webp`),
+      locales.flatMap((locale) => [`${file}.${locale}.webp`, `${file}-before.${locale}.webp`]),
     );
     const expected = new Set(
       GATEWAY_SCREEN_FILES.flatMap((file) =>

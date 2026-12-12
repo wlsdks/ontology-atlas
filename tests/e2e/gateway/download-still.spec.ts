@@ -69,8 +69,11 @@ test.describe("download — still", () => {
       await expect(doors).toHaveCount(2);
       await expect(doors.nth(0)).toHaveAttribute("data-testid", "gateway-door-code");
       for (const door of await doors.all()) {
-        await expect(door.locator("img")).toBeVisible();
-        await expect(door.locator("img")).toHaveAttribute("alt", /\S/);
+        // The door's own picture is its end state; the before picture the motion starts from stays hidden.
+        const picture = door.locator(".gateway-door-picture > img");
+        await expect(picture).toBeVisible();
+        await expect(picture).toHaveAttribute("alt", /\S/);
+        await expect(door.locator(".door-motion-layers")).toBeHidden();
         await expect(door.locator("figcaption")).toBeVisible();
       }
       for (const id of ["gateway-hero-trust", "gateway-hero-network", "gateway-demo-section", "gateway-screens-section", "gateway-start-steps", "gateway-source-section"]) {

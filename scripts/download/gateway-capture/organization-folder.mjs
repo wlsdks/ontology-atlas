@@ -27,9 +27,9 @@ export function organizationFolder() {
  * from a committed fixture: the overview and the map the crate printed (`tests/e2e/organization`),
  * the rest its golden files. `organization_map` keeps a held position as the command does.
  */
-export function organizationAnswers() {
-  const overview = json(`${E2E}/fixture-overview.json`);
-  const map = json(`${E2E}/fixture-map.json`);
+export function organizationAnswers({ unread = null } = {}) {
+  const read = { overview: json(`${E2E}/fixture-overview.json`), map: json(`${E2E}/fixture-map.json`) };
+  const { overview, map } = unread ? beforeReading(read, unread) : read;
   const deliverables = json(`${GOLDEN}/deliverables.json`);
   return {
     organization_overview: () => overview,
@@ -56,6 +56,17 @@ export function organizationAnswers() {
 }
 
 /**
+ * Fails a clipped shot that declares a mark when the mark was not found or lies outside the crop: a
+ * shot taken anyway would show a panel about a document the picture does not show.
+ */
+export function checkMark(name, clip, mark, margin = 0) {
+  if (!mark) throw new Error(`${name}: the open document's mark was not found on the map`);
+  if (!holdsPoint(clip, mark, margin)) {
+    throw new Error(`${name}: the open document's mark (${Math.round(mark.x)}, ${Math.round(mark.y)}) is outside the crop ${JSON.stringify(clip)}`);
+  }
+}
+
+/**
  * Whether a point lies inside a crop with `margin` CSS pixels to spare on every side: the picture
  * must hold the open document's mark, or it shows a panel about a document it does not show.
  */
@@ -66,4 +77,48 @@ export function holdsPoint(crop, point, margin = 0) {
     point.y >= crop.y + margin &&
     point.y <= crop.y + crop.height - margin
   );
+}
+
+/**
+ * The overview and map as they stood before one source was read into one document: that source's
+ * claims leave the document, an answer left with no claim leaves its relation, and the map's lines
+ * and the Accounts differ list follow what remains. Every other document keeps the crate's answer,
+ * and every position stays, as the map holds positions while a folder changes.
+ */
+export function beforeReading({ overview, map }, { slug, source }) {
+  const document = overview.documents.find((candidate) => candidate.slug === slug);
+  if (!document) throw new Error(`${slug} is not in the overview`);
+  const relations = document.relations
+    .map((relation) => ({
+      ...relation,
+      answers: relation.answers
+        .map((answer) => ({ ...answer, claims: answer.claims.filter((claim) => claim.source !== source) }))
+        .filter((answer) => answer.claims.length > 0),
+    }))
+    .filter((relation) => relation.answers.length > 0);
+  if (JSON.stringify(relations) === JSON.stringify(document.relations)) throw new Error(`${source} says nothing in ${slug}`);
+  const standing = (says) => relations.find((relation) => relation.says === says)?.answers.filter((answer) => answer.standing) ?? [];
+  const lineOf = new Map(
+    relations.flatMap((relation) => relation.answers.filter((answer) => answer.to).map((answer) => [`${relation.says}>${answer.to}`, { relation, answer }])),
+  );
+  const links = map.links.flatMap((link) => {
+    if (link.from !== slug) return [link];
+    const kept = lineOf.get(`${link.says}>${link.to}`);
+    if (!kept) return [];
+    const bases = [...new Set(kept.answer.claims.map((claim) => claim.basis))];
+    return [{ ...link, bases: link.bases.filter((basis) => bases.includes(basis)), differs: kept.relation.one && standing(link.says).length > 1 }];
+  });
+  // A line that left takes one from the degree of each of its ends.
+  const lost = new Map();
+  for (const link of map.links.filter((candidate) => !links.some((kept) => kept.from === candidate.from && kept.to === candidate.to && kept.says === candidate.says))) {
+    for (const end of [link.from, link.to]) lost.set(end, (lost.get(end) ?? 0) + 1);
+  }
+  return {
+    overview: {
+      ...overview,
+      documents: overview.documents.map((candidate) => (candidate === document ? { ...document, relations } : candidate)),
+      accountsDiffer: overview.accountsDiffer.filter((entry) => entry.slug !== slug || standing(entry.says).length > 1),
+    },
+    map: { ...map, links, documents: map.documents.map((candidate) => (lost.has(candidate.slug) ? { ...candidate, degree: candidate.degree - lost.get(candidate.slug) } : candidate)) },
+  };
 }
