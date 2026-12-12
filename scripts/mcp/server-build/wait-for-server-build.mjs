@@ -5,8 +5,8 @@
  * run checks that ask the program for an answer while it is still being built, and the launcher
  * refuses them. This waits for that build to end, at most ten minutes, and says so.
  *
- * It only waits and never builds. The background build already holds the machine-wide heavy-job
- * lock and the launcher's marker, so a second build started here could race it on the same output
+ * It only waits and never builds. The background build already holds (or waits for) a
+ * machine-wide heavy slot and the launcher's marker, so a second build started here could race it on the same output
  * file; waiting reuses the one builder. After the bound it gives up and lets the checks run, whose
  * launcher message ("being built after a pull") is then accurate.
  *
