@@ -14,12 +14,15 @@ import {
   nodeRevisions,
 } from "./repo-history.mjs";
 
+const BUNDLED_MCP_SERVER = "/Applications/Ontology Atlas.app/Contents/MacOS/ontology-atlas-mcp";
+
 /**
  * `folder` is the root the first-run door opens (the repository's ontology by default), `answers`
- * the organization commands, by name, for an organization folder, and `sourcesAsOf` the moment the
- * source files' history is read as of (`lastChange`).
+ * the organization commands, by name, for an organization folder, `sourcesAsOf` the moment the
+ * source files' history is read as of (`lastChange`), and `runtimes` the coding agents found on this
+ * computer (none by default).
  */
-export function makeBridge(overlay, unstubbed, { folder = FAKE_VAULT_ROOT, answers = {}, sourcesAsOf = null } = {}) {
+export function makeBridge(overlay, unstubbed, { folder = FAKE_VAULT_ROOT, answers = {}, sourcesAsOf = null, runtimes = [] } = {}) {
   const vaultRootOf = (input) => input.rootPath ?? input.vaultPath ?? folder;
   return async (command, input = {}) => {
     if (Object.hasOwn(answers, command)) return answers[command](input);
@@ -139,7 +142,7 @@ export function makeBridge(overlay, unstubbed, { folder = FAKE_VAULT_ROOT, answe
       case "plugin:event|unlisten":
         return null;
       case "acp_detect_runtimes":
-        return [];
+        return runtimes;
       case "acp_start":
         return new Promise(() => {});
       case "discover_mcp_connectors":
@@ -147,7 +150,8 @@ export function makeBridge(overlay, unstubbed, { folder = FAKE_VAULT_ROOT, answe
       case "discover_source_candidates":
         return { candidates: [], truncated: false, unreadableRoots: [] };
       case "mcp_bundled_server":
-        return { path: `${FAKE_SOURCE_ROOT}/mcp`, available: true, reason: null };
+        // Where the installed app keeps its MCP server, so a config the app writes is one it accepts.
+        return { path: BUNDLED_MCP_SERVER, available: true, reason: null };
       case "secret_status":
       case "connector_secret_status":
         return { provider: input.provider, stored: false, last4: null };

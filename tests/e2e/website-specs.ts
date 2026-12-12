@@ -21,6 +21,7 @@ export const WEBSITE_SPECS = [
   "gateway/overview-doors.spec.ts",
   "gateway/public-surface-health.spec.ts",
   "gateway/site-prerender.spec.ts",
+  "gateway/start-stage.spec.ts",
   "gateway/touch-target-contract.spec.ts",
   "site/download-files.spec.ts",
   "web-surface-smoke.spec.ts",

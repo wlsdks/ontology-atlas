@@ -21,6 +21,10 @@
  * `--only=harness-film` shoots the download page's harness film stills instead
  * (`harness-film-still.mjs`), in ko, en, ja and zh; it needs no bridge.
  *
+ * `--only=start-folder,start-map,start-mcp` shoots the three states the Overview's start stage
+ * swaps through: the first-run folder choice, the map of this repository's ontology, and Agents ›
+ * MCP after pressing Connect for Claude Code, which the bridge reports as installed.
+ *
  * The Overview's two door pictures are crops (`DOOR_CROP`): `--only=hero-map` (the code map, ko and
  * en) and `--only=door-organization` (the Organization Map of an organization folder, English only,
  * opened with the clock pinned to the crate fixture's day). The second fails when the open
@@ -77,6 +81,25 @@ const REFUND_THRESHOLD = "organization/decisions/refund-threshold";
 const MEETING_NOTE = "sources/2026-11-12-finance-meeting.md";
 /** The Codebase door's concept: its code changed in commits after it was written. */
 const CHANGED_CONCEPT = "capabilities/meaning-write-safety.md";
+/** Claude Code as the agent detection answers when it is installed and signed in. */
+const CLAUDE_CODE_INSTALLED = {
+  id: "claude-acp",
+  label: "Claude Agent",
+  description: "",
+  website: null,
+  license: null,
+  verified: true,
+  icon: null,
+  brandInk: null,
+  launchKind: "npx",
+  state: "ready",
+  cliPath: "/usr/local/bin/claude",
+  adapterPath: null,
+  adapterPackage: null,
+  isolated: true,
+  installable: false,
+};
+
 /** A press on empty map at 1100×760 and how far right it pans, measured on the crate fixture. */
 const ORGANIZATION_PAN = { from: { x: 300, y: 660 }, byX: 150 };
 
@@ -168,6 +191,37 @@ const SCREENS = [
     prepare: (page) => openOnOrganizationMap(page, REFUND_THRESHOLD),
     clip: (viewport) => ({ x: viewport.width - DOOR_CROP.width, y: 0, ...DOOR_CROP }),
   },
+  {
+    // The start stage's first state: the folder choice the app opens with, before any folder.
+    name: "start-folder",
+    explicit: true,
+    firstRun: true,
+    prepare: (page) => page.getByTestId("first-run-open").waitFor(),
+  },
+  {
+    // The start stage's second state: the map of this repository's ontology, which agents drafted.
+    name: "start-map",
+    explicit: true,
+    route: "/topology/?e2e=1",
+    async prepare(page) {
+      await page.waitForFunction(() => (window.__atlasMap?.nodes?.() ?? []).length > 0, undefined, { polling: "raf", timeout: 120_000 });
+      await page.waitForTimeout(4000);
+    },
+  },
+  {
+    // The start stage's third state: Agents › MCP once Connect has written Claude Code's config.
+    name: "start-mcp",
+    explicit: true,
+    runtimes: [CLAUDE_CODE_INSTALLED],
+    route: "/agents/?tab=mcp",
+    async prepare(page) {
+      const lane = page.getByTestId("agents-lane-mcp-claude-code");
+      await lane.getByRole("button").first().click();
+      await page.waitForFunction(() => document.querySelector('[data-testid="agents-lane-mcp-claude-code"]')?.getAttribute("data-path-state") === "open", undefined, { timeout: 30_000 });
+      await page.evaluate(() => document.activeElement?.blur());
+      await page.waitForTimeout(1500);
+    },
+  },
 ];
 
 /** Waits for the Organization Map to rest, presses `slug`'s mark, and returns where it rests after. */
@@ -257,14 +311,18 @@ async function shootInContext({ locale, folder, state, shots, bridge, doorShots,
 
   await page.goto(`${BASE_URL}/${locale}/?guides=off`);
   await page.waitForLoadState("networkidle");
-  await page.getByTestId("first-run-open").click();
-  await page.getByTestId("app-nav-rail").waitFor({ timeout: 60_000 });
-
-  for (const screen of shots) {
+  // A first-run shot is the screen this page opens on; every other shot opens the folder first.
+  for (const screen of [...shots.filter((shot) => shot.firstRun), ...shots.filter((shot) => !shot.firstRun)]) {
     const viewport = screen.viewport ?? VIEWPORT;
     await page.setViewportSize(viewport);
-    await page.goto(`${BASE_URL}/${locale}${screen.route}`);
-    await page.waitForLoadState("networkidle");
+    if (!screen.firstRun) {
+      if (!(await page.getByTestId("app-nav-rail").isVisible())) {
+        await page.getByTestId("first-run-open").click();
+        await page.getByTestId("app-nav-rail").waitFor({ timeout: 60_000 });
+      }
+      await page.goto(`${BASE_URL}/${locale}${screen.route}`);
+      await page.waitForLoadState("networkidle");
+    }
     const prepared = await screen.prepare(page);
     // The pointer rests off the picture so no hover state is captured.
     await page.mouse.move(viewport.width - 2, viewport.height - 2);
@@ -301,10 +359,10 @@ async function main() {
     }
   }
 
-  const bridgeFor = (folder, locale, before) =>
+  const bridgeFor = (folder, locale, options) =>
     folder === "organization"
-      ? makeBridge(organizationFolder(), unstubbed, { folder: FAKE_ORGANIZATION_ROOT, answers: organizationAnswers(before ?? {}) })
-      : makeBridge(buildOverlay(locale), unstubbed, before ?? {});
+      ? makeBridge(organizationFolder(), unstubbed, { folder: FAKE_ORGANIZATION_ROOT, answers: organizationAnswers(options) })
+      : makeBridge(buildOverlay(locale), unstubbed, options);
   const wanted = [...SCREENS, MAP_SCREEN, NEURAL_SCREEN].filter((screen) => (ONLY ? ONLY.has(screen.name) : !screen.explicit));
   /** Each door's two shots by `<file>.<locale>`: the PNG crop, its measures and the bridge's map answer. */
   const doorShots = new Map();
@@ -316,11 +374,14 @@ async function main() {
           (screen) => (screen.folder ?? "code") === folder && (!screen.locales || screen.locales.includes(locale)) && (state === "after" || screen.before),
         );
         if (!screens.length) continue;
-        // One bridge per context: a before state is the folder as it stood, which the app caches once read.
-        for (const screen of state === "before" ? screens : [null]) {
-          const shots = screen ? [screen] : screens;
-          const before = screen?.before();
-          await shootInContext({ locale, folder, state, shots, bridge: bridgeFor(folder, locale, before), doorShots, browser });
+        // One bridge per context: a before state is the folder as it stood, and found agents are the
+        // computer's, both of which the app reads once.
+        const own = (screen) => state === "before" || screen.runtimes;
+        const groups = [screens.filter((screen) => !own(screen)), ...screens.filter(own).map((screen) => [screen])].filter((group) => group.length);
+        for (const shots of groups) {
+          const [first] = shots;
+          const options = { ...(state === "before" ? first.before() : {}), ...(first.runtimes ? { runtimes: first.runtimes } : {}) };
+          await shootInContext({ locale, folder, state, shots, bridge: bridgeFor(folder, locale, options), doorShots, browser });
         }
       }
     }
