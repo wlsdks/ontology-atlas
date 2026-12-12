@@ -88,6 +88,8 @@ describe('proposals', () => {
     );
     expect(first).toHaveTextContent('A note can only make the agent suggest a new session');
     expect(first).toHaveTextContent('14% of your context in the last 7 days (1M tokens)');
+    expect(within(first!).queryByTestId('harness-improve-evidence')).toBeNull();
+    fireEvent.click(within(first!).getByTestId('harness-improve-evidence-toggle'));
     const evidence = within(first!).getByTestId('harness-improve-evidence');
     expect(within(evidence).getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual(['Session', 'Time', 'Largest context']);
     expect(within(evidence).getAllByTestId('harness-improve-evidence-row')[0]).toHaveTextContent(/^3f2a9c01.*41K tokens$/);
@@ -107,6 +109,7 @@ describe('proposals', () => {
     expect(learning).toHaveTextContent('Measuring your figures before a change · 1 of 3 sessions');
     expect(hintPanel('harness-improve-info-learning')).toHaveTextContent('Atlas needs 2 more sessions after Dec 11');
     expect(screen.getByTestId('harness-improve-keep')).toBeEnabled();
+    fireEvent.click(screen.getByTestId('harness-improve-evidence-toggle'));
     const evidence = screen.getByTestId('harness-improve-evidence');
     expect(within(evidence).getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual(['Agent', 'Session', 'Time', 'Result length']);
     expect(within(evidence).getByTestId('harness-improve-evidence-row')).toHaveTextContent(/^Explorec41e0a7d.*48,210 characters$/);
@@ -117,6 +120,7 @@ describe('proposals', () => {
     expect(screen.getByTestId('harness-improve-problem')).toHaveTextContent(
       'In 4 sessions the agent spent 123 turns only checking again whether something had finished, 61 in the largest. Each of those turns re-read the whole conversation: 25M tokens in all.',
     );
+    fireEvent.click(screen.getByTestId('harness-improve-evidence-toggle'));
     const evidence = screen.getByTestId('harness-improve-evidence');
     expect(within(evidence).getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual(['Session', 'Time', 'Checks again']);
     expect(within(evidence).getByTestId('harness-improve-evidence-row')).toHaveTextContent(/^7c19e0b2.*61$/);
@@ -129,6 +133,7 @@ describe('proposals', () => {
       "In 7 sessions, commands of 30 seconds or more ran at the same time as another session's for 47 min; at the peak 10 ran at once on this Mac.",
     );
     expect(screen.getByTestId('harness-improve-cost')).toHaveTextContent('9% of turn time in the last 7 days (47 min)');
+    fireEvent.click(screen.getByTestId('harness-improve-evidence-toggle'));
     const evidence = screen.getByTestId('harness-improve-evidence');
     expect(within(evidence).getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual([
       'Agent',

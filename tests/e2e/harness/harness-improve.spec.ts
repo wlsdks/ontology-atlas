@@ -383,6 +383,7 @@ test.describe("harness improve", () => {
         const card = proposals(page).first();
         await expect(card).toHaveAttribute("data-open", "true");
         await expect(card.getByTestId("harness-improve-overlap-limit")).toContainText(catalogue.kinds.overlap.limit);
+        await card.getByTestId("harness-improve-evidence-toggle").click();
         const evidence = card.getByTestId("harness-improve-evidence");
         await expect(evidence.getByRole("columnheader").last()).toHaveText(catalogue.evidence.colPeak);
         expect(await card.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
