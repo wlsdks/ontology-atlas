@@ -362,6 +362,13 @@
         "any": "before any tool",
         "named": "before {matcher}"
       },
+      "preAsync": {
+        "bash": "before a command · cannot block",
+        "edit": "before a file edit · cannot block",
+        "bashEdit": "before a command or file edit · cannot block",
+        "any": "before any tool · cannot block",
+        "named": "before {matcher} · cannot block"
+      },
       "post": {
         "bash": "after a command",
         "edit": "after a file edit",
