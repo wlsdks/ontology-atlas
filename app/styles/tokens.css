@@ -438,10 +438,11 @@
      a pane-width residue away from it. */
   --measure-doc-gutter: 40px;
   /*
-   * `ch` is the advance of `0` (0.596em in Pretendard Variable), about 0.78 of an average Latin
-   * character, so 55ch holds a median 70 Latin characters and never more than 80.
+   * A step is the advance of `0` in Pretendard Variable (`--measure-zero-advance` em), about 0.78
+   * of an average Latin character, so 55 steps hold a median 70 Latin characters and never more
+   * than 80. Set in `em`, not `ch`: the width stays put while the web font loads.
    */
-  --measure-prose: calc(var(--measure-prose-steps) * 1ch);
+  --measure-prose: calc(var(--measure-prose-steps) * var(--measure-zero-advance) * 1em);
   /*
    * Prose measure at the body size plus a gutter each side (55 x 0.5957 x 16px + 2 x 40px = 604.2px);
    * a box cannot use `ch`, since consumers differ in font size. JS consumers read `DOC_COLUMN_PX` in

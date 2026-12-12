@@ -85,7 +85,7 @@ export function DoorFigure({ door, locale, sequence, cue, alt, caption, replayLa
           </div>
         ) : null}
       </div>
-      <figcaption className="mt-3 break-keep [text-wrap:pretty] text-body leading-body text-[color:var(--color-text-tertiary)]">
+      <figcaption className="mt-3 max-w-[var(--measure-prose)] break-keep [text-wrap:pretty] text-body leading-body text-[color:var(--color-text-tertiary)]">
         {caption}
       </figcaption>
     </figure>
