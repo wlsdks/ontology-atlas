@@ -13,6 +13,7 @@ import {
   parseDuKiB,
   parseHdiutilDevice,
   parseHdiutilMountDir,
+  chooseLayoutPython,
   parsePythonVersion,
   pythonCanWriteLayout,
   verifyApplicationsSymlink,
@@ -227,6 +228,28 @@ describe("parsePythonVersion", () => {
     assert.equal(pythonCanWriteLayout(parsePythonVersion("Python 3.11.0")), true);
     assert.equal(pythonCanWriteLayout(parsePythonVersion("Python 3.9.6")), false);
     assert.equal(pythonCanWriteLayout(parsePythonVersion("zsh: command not found: python3")), false);
+  });
+});
+
+describe("chooseLayoutPython", () => {
+  const outputs = { python3: "Python 3.9.6", "python3.15": "Python 3.15.3\n/opt/mise/python3.15" };
+  const probe = (candidate) => outputs[candidate] ?? null;
+
+  it("passes over an old python3 to a versioned name that is 3.11 or later", () => {
+    const chosen = chooseLayoutPython(["python3", "python3.14", "python3.15"], probe);
+    assert.equal(chosen.python, "python3.15");
+    assert.deepEqual(chosen.version, { major: 3, minor: 15 });
+    assert.deepEqual(chosen.tried, ["python3 (3.9)", "python3.14 (not found)"]);
+  });
+
+  it("keeps python3 when it is already fit", () => {
+    assert.equal(chooseLayoutPython(["python3"], () => "Python 3.12.1").python, "python3");
+  });
+
+  it("names every candidate it tried when none is fit", () => {
+    const chosen = chooseLayoutPython(["python3", "python3.14"], probe);
+    assert.equal(chosen.python, null);
+    assert.deepEqual(chosen.tried, ["python3 (3.9)", "python3.14 (not found)"]);
   });
 });
 
