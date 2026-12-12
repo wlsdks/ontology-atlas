@@ -38,6 +38,9 @@ each. Apply them while ranking (step 3) and challenging the request (step 5).
 - New ideas mostly come from moving what already exists to another place,
   order or use; before building a new feature, ask whether an existing part
   can be moved to do the job.
+- White space is designed, not left over: when text and figures crowd a
+  screen, the person cannot tell what to do next, so keep only as much as
+  lets the next action stand out.
 
 ## Before writing
 
