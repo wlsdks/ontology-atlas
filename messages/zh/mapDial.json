@@ -30,5 +30,8 @@
   "keyBroader": "上位概念",
   "noDomain": "无领域 {count, number}",
   "reachNeeds": "依赖 {count, number} 个",
-  "reachNeededBy": "被 {count, number} 个依赖"
+  "reachNeededBy": "被 {count, number} 个依赖",
+  "reachNone": "与其他领域无依赖",
+  "keyDomainLines": "依赖对象 · 越粗依赖越多",
+  "keyDomainLinesCut": "依赖对象 · 越粗依赖越多 · 共 {total, number} 条线，显示最粗的 {shown, number} 条"
 }

@@ -14,6 +14,8 @@
   "errorFallback": "フォルダを開けませんでした。もう一度お試しください。",
   "readout": {
     "scopeFull": "地図全体 · 概念{count, number}件",
+    "scopeDependencies": "地図全体 · 依存{dependencies, number}件、うちドメイン間{between, number}件",
+    "scopeNoDependencies": "地図全体 · 記録された依存はまだありません",
     "scopePartial": "現在の範囲 · 概念{shown, number} / 全体{total, number}件",
     "synthetic": "性能テスト用の仮想データ · 概念{count, number}件"
   },

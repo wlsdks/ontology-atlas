@@ -30,5 +30,8 @@
   "keyBroader": "上位概念",
   "noDomain": "ドメインなし{count, number}",
   "reachNeeds": "{count, number}件に依存",
-  "reachNeededBy": "{count, number}件が依存"
+  "reachNeededBy": "{count, number}件が依存",
+  "reachNone": "他のドメインとの依存なし",
+  "keyDomainLines": "依存先 · 太いほど依存が多い",
+  "keyDomainLinesCut": "依存先 · 太いほど依存が多い · {total, number}本のうち太い{shown, number}本を表示"
 }

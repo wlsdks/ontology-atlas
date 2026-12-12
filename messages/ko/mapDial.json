@@ -30,5 +30,8 @@
   "keyBroader": "상위 개념",
   "noDomain": "도메인 없음 {count, number}",
   "reachNeeds": "의존 {count, number}개",
-  "reachNeededBy": "사용처 {count, number}개"
+  "reachNeededBy": "사용처 {count, number}개",
+  "reachNone": "다른 도메인과의 의존 없음",
+  "keyDomainLines": "의존 · 굵을수록 의존이 많음",
+  "keyDomainLinesCut": "의존 · 굵을수록 의존이 많음 · 선 {total, number}개 중 굵은 {shown, number}개만 표시"
 }
