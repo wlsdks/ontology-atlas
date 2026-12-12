@@ -318,6 +318,16 @@ export async function gitEnclosingRepository(vaultPath: string, projectSlug: str
 }
 
 /**
+ * Starts Git (`git init`) in the project `gitEnclosingRepository` named untracked, only when the
+ * person presses it. Rust derives the folder itself and refuses any other; it never adds or commits.
+ */
+export async function gitInitProject(vaultPath: string, projectSlug: string): Promise<GitInitResult | null> {
+  const invoke = nativeInvoke();
+  if (!invoke) return null;
+  return invoke<GitInitResult>('git_init_project', { vaultPath, projectSlug });
+}
+
+/**
  * Commits the vault scope only, and only after an explicit click. With nothing to record, a push
  * still sends recorded steps. `setUpstream` is only for an explicit "send this branch" press;
  * never derive it from a missing upstream alone.

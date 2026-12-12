@@ -228,9 +228,7 @@
   "connectOtherRepository": "Connect another repository",
   "untrackedTitle": "This project has no Git history yet",
   "untrackedBody": "Start Git in {name} and every merge gathers here: what changed and which concepts on the map it touched. On a public GitHub repository you can also load pull request descriptions when you ask.",
-  "untrackedNote": "Starting Git changes your project, so Atlas leaves it to you. Run it in a terminal; Atlas checks again when you come back.",
-  "untrackedCommand": "Command that starts Git",
-  "copyCommand": "Copy",
-  "copyCommandName": "Copy the command that starts Git",
-  "untrackedNoteInFolder": "Starting Git changes your project, so Atlas leaves it to you. Run it in a terminal inside {name}; Atlas checks again when you come back."
+  "startGitIn": "Start Git in {name}",
+  "startingGit": "Starting Git…",
+  "startGitNote": "This adds one .git folder to {name} and nothing else: no file is added or committed, and nothing leaves this computer."
 }

@@ -45,7 +45,7 @@ fork.
 | Capability | Bridge | In the app |
 |---|---|---|
 | Vault absolute path | `src/shared/lib/vault-folder/native-vault/tauri-vault-handle.ts` | the folder-handle shape over native commands; the remembered record carries the absolute path |
-| Git | `src/shared/lib/git/tauri-git.ts` | runs Git for the vault's history and snapshots |
+| Git | `src/shared/lib/git/tauri-git.ts` | runs Git for the vault's history and snapshots; on a press, starts Git in the untracked project above an Atlas-made folder (seventeenth exception below) |
 | Keychain | `src/shared/lib/llm-connection/tauri-secrets.ts` | API keys live only in the OS keychain |
 | Gray-area evidence | `src/shared/lib/project-source/tauri-gray-area.ts`, `src-tauri/src/gray_area.rs` | local folder confirmation and secure bounded reads are macOS-only |
 | Source-folder read grant | `pickTauriSourceDirectory` in `src/shared/lib/vault-folder/native-vault/tauri-project-source.ts`, `src-tauri/src/project_source/access.rs` | the native picker grants read-only source access, not vault write access; Atlas keeps the pick across launches in its own record in app data, refuses it again at each launch, and drops it when its path no longer resolves to itself |

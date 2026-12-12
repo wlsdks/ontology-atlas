@@ -228,9 +228,7 @@
   "connectOtherRepository": "別のリポジトリを接続",
   "untrackedTitle": "このプロジェクトにはまだGitの履歴がありません",
   "untrackedBody": "{name}フォルダーでGitを始めると、マージのたびに何が変わり、マップのどの概念に触れたかがここに集まります。公開GitHubリポジトリなら、必要なときにプルリクエストの説明も読み込めます。",
-  "untrackedNote": "Gitを始めるとプロジェクトが変わるため、Atlasは代わりに実行しません。ターミナルで実行して戻ると、もう一度確認します。",
-  "untrackedCommand": "Gitを始めるコマンド",
-  "copyCommand": "コピー",
-  "copyCommandName": "Gitを始めるコマンドをコピー",
-  "untrackedNoteInFolder": "Gitを始めるとプロジェクトが変わるため、Atlasは代わりに実行しません。ターミナルで{name}フォルダーに移動して実行し、戻るともう一度確認します。"
+  "startGitIn": "{name}でGitを始める",
+  "startingGit": "Gitを始めています…",
+  "startGitNote": "{name}に「.git」フォルダが1つ作られるだけです。ファイルの追加やコミットはせず、このコンピュータの外には何も送りません。"
 }

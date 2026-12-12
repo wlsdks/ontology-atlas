@@ -22,11 +22,11 @@ the binding. A recorded or unreadable binding, an ungranted project and any othe
 keep the answers below.
 
 When Git tracks none of `<project>`, the stage says so instead of offering a picker: it names the
-folder and shows the command that starts Git there (`git -C "<project>" init`) with a copy button,
-or a bare `git init` to run inside the folder when its path holds a character a shell might read
-(`git-init-command.ts`). Atlas never runs it, since starting Git changes the person's project; the
-page asks again when the window regains focus, so a person who ran it in a terminal comes back to
-the read.
+folder and offers Start Git in it. The press runs `git init` there and nothing else
+(`git_init_project`, whose folder Rust derives from the same `enclosing` answer and refuses
+otherwise; decision ecf008f2), then asks again and reads the new history. No file is added or
+committed. The page also asks again when the window regains focus, for a person who started Git in
+a terminal.
 
 Without a chosen repository, or with a recorded one this Mac has not granted
 (`sourceUngranted`), the page is the shared preview stage (`PreviewStage`,
