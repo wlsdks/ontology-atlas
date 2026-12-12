@@ -82,7 +82,7 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
     trailHoverNodeIdRef, panelHoverNodeIdRef, tierReveal = DEFAULT_TIER_REVEAL,
     glyphSet = "geometric", canvasBackground = "dot", view3d = false, mapArrangement = DEFAULT_MAP_ARRANGEMENT, detailPanelVisible = false, footprint = null,
     expand = DEFAULT_EXPAND, wheelIntent = "zoom", navigationSpeed = DEFAULT_MAP_NAVIGATION_SPEED, ambientSleepDelayMs,
-    onWalkDeadEnd = null, domeEvidence, neuralLabels = null, dialLabels, evidenceStates, impactLens, onFlatDialChange, onHiddenDependenciesChange,
+    onWalkDeadEnd = null, domeEvidence, neuralLabels = null, dialLabels, evidenceStates, impactLens, selectionImpact, onFlatDialChange, onHiddenDependenciesChange,
     relationCaptions, flatRingMemory = null, loadProgress = null, placingTierRead = false,
   } = args;
   const {
@@ -283,15 +283,16 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
     domeEvidenceRef.current = domeEvidence ?? null;
     lastActiveMsRef.current = performance.now();
   }, [domeEvidence, lastActiveMsRef]);
-  const flatDialRef = useRef<FlatDialFrameProps>({ labels: null, evidence: null, impactLens: false, onChange: undefined, sent: null });
+  const flatDialRef = useRef<FlatDialFrameProps>({ labels: null, evidence: null, impactLens: false, selectionImpact: null, onChange: undefined, sent: null });
   useEffect(() => {
     const dial = flatDialRef.current;
     dial.labels = dialLabels ?? null;
     dial.evidence = evidenceStates ?? null;
     dial.impactLens = impactLens ?? false;
+    dial.selectionImpact = selectionImpact ?? null;
     dial.onChange = onFlatDialChange;
     lastActiveMsRef.current = performance.now();
-  }, [dialLabels, evidenceStates, impactLens, onFlatDialChange, lastActiveMsRef]);
+  }, [dialLabels, evidenceStates, impactLens, selectionImpact, onFlatDialChange, lastActiveMsRef]);
   const onHiddenDependenciesChangeRef = useRef(onHiddenDependenciesChange);
   const hiddenDependenciesSentRef = useRef(-1);
   useEffect(() => {

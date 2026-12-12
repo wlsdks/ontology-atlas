@@ -1,14 +1,17 @@
 import type { DialModel } from "../dial/dial-shapes";
 import { domainPartners, type CapabilityRelation } from "../model/containment-tree";
+import { isOutwardHop, type NeuralImpact } from "../model/dome-view/neural/neural-impact";
+import type { FlatGraphPaintTokens } from "./flat-graph-shapes";
 
 /** How a lit line reads: what the focus needs, what needs it, a symmetric relation, a broader concept. */
 export type GraphLineKind = "needs" | "neededBy" | "relates" | "broader";
 
 /**
  * Bits of the frame summary's `lineKinds`: the line kinds the map draws now, resting arcs included;
- * `domains` marks lit lines that join domains rather than concepts.
+ * `domains` marks lit lines that join domains rather than concepts, `indirect` a selection's impact
+ * lines beyond its own.
  */
-export const FLAT_LINE_BITS: Readonly<Record<GraphLineKind | "rest" | "domains", number>> = { needs: 1, neededBy: 2, relates: 4, broader: 8, rest: 16, domains: 32 };
+export const FLAT_LINE_BITS: Readonly<Record<GraphLineKind | "rest" | "domains" | "indirect", number>> = { needs: 1, neededBy: 2, relates: 4, broader: 8, rest: 16, domains: 32, indirect: 64 };
 
 /** One relation drawn for the focus; a taper is wide at `from` and points at `to`. */
 export interface GraphLine {
@@ -19,6 +22,17 @@ export interface GraphLine {
   key: string;
   /** The relations the line stands for: 1 for a concept's own, the pair's count between domains. */
   weight: number;
+  /**
+   * An impact line's strength, 0 to 1: one "needed by" hop of a selection's impact beyond its own
+   * lines, weaker the farther its dependant lies. Absent on the focus's own lines.
+   */
+  lift?: number;
+}
+
+/** A dependant a selection's impact reaches beyond its own lines: its fewest hops and the strength it lifts to. */
+export interface LiftedConcept {
+  distance: number;
+  strength: number;
 }
 
 export interface GraphAttention {
@@ -35,10 +49,15 @@ export interface GraphAttention {
   named: ReadonlySet<string>;
   /** Concepts painted in the project's ink: the domain the focus sits in and its members. */
   tinted: ReadonlySet<string>;
+  /** A selection's dependants at distance 2 or more outside the lit set, sinking less the nearer they lie; empty otherwise. */
+  lifted: ReadonlyMap<string, LiftedConcept>;
+  /** The impact `lifted` stands for: its focus and how many concepts lie at each distance; null without one. */
+  impact: { focusId: string; countAt: readonly number[] } | null;
 }
 
 const NONE: ReadonlySet<string> = new Set();
-const REST: GraphAttention = { key: "rest", focusId: null, selected: false, lit: null, lines: [], reach: null, named: NONE, tinted: NONE };
+const NOT_LIFTED: ReadonlyMap<string, LiftedConcept> = new Map();
+const REST: GraphAttention = { key: "rest", focusId: null, selected: false, lit: null, lines: [], reach: null, named: NONE, tinted: NONE, lifted: NOT_LIFTED, impact: null };
 
 function domainMembers(model: DialModel, domainId: string, into: Set<string>): void {
   const d = model.domainById.get(domainId);
@@ -171,7 +190,7 @@ export function resolveGraphAttention(model: DialModel, focusId: string | null, 
   const tinted = new Set<string>();
   const home = model.domainOf.get(focusId);
   if (home !== undefined && home !== null) domainMembers(model, home, tinted);
-  return { key, focusId, selected, lit, lines, reach, named, tinted };
+  return { key, focusId, selected, lit, lines, reach, named, tinted, lifted: NOT_LIFTED, impact: null };
 }
 
 const attentionCache = new WeakMap<DialModel, Map<string, GraphAttention>>();
@@ -193,7 +212,72 @@ export function cachedGraphAttention(model: DialModel, focusId: string | null, s
   return hit;
 }
 
-/** Ink of one concept under an attention: `rest` with nothing lit, full when lit, `sink` otherwise. */
+/**
+ * Ink of one concept under an attention: `rest` with nothing lit, full when lit, `sink` otherwise; a
+ * lifted dependant sits its strength of the way from `sink` to full.
+ */
 export function inkUnder(attention: GraphAttention, id: string, sink: number, rest = 1): number {
-  return attention.lit === null ? rest : attention.lit.has(id) ? 1 : sink;
+  if (attention.lit === null) return rest;
+  if (attention.lit.has(id)) return 1;
+  const lift = attention.lifted.size === 0 ? undefined : attention.lifted.get(id);
+  return lift === undefined ? sink : sink + (1 - sink) * lift.strength;
+}
+
+export type ImpactStrengths = Pick<FlatGraphPaintTokens, "impactNear" | "impactMid" | "impactFar">;
+
+/** A dependant's strength by its distance from the selection: `impactNear` at 2, `impactMid` at 3, `impactFar` beyond. */
+export function impactStrength(strengths: ImpactStrengths, distance: number): number {
+  return distance <= 2 ? strengths.impactNear : distance === 3 ? strengths.impactMid : strengths.impactFar;
+}
+
+/** A concept the map draws as a disc or dot of its own: not the project and not a domain. */
+function isConcept(model: DialModel, id: string): boolean {
+  return id !== model.projectId && model.domainOf.has(id) && !model.domainById.has(id);
+}
+
+const impactSerials = new WeakMap<NeuralImpact, number>();
+let impactSerial = 0;
+
+/**
+ * A capability, element or orphan selection with its impact: every dependant at distance 2 or more
+ * outside the lit set lifts at its distance's strength, and every dependency the change crosses one
+ * hop outward beyond the selection's own lines (`isOutwardHop`, a target at distance 1 or more)
+ * draws as a "needed by" line at its dependant's strength. The lit set, the focus's own lines, the
+ * reach and the names are the selection's own, so the camera frames what it framed before. Any
+ * other attention, or an impact of another focus, comes back unchanged. O(relations + impact).
+ */
+export function attentionWithImpact(model: DialModel, base: GraphAttention, impact: NeuralImpact, strengths: ImpactStrengths): GraphAttention {
+  const focusId = base.focusId;
+  if (base.lit === null || !base.selected || focusId === null || impact.focusId !== focusId || impact.hops < 2 || !isConcept(model, focusId)) return base;
+  const lifted = new Map<string, LiftedConcept>();
+  for (const [id, distance] of impact.distance) {
+    if (distance < 2 || base.lit.has(id) || !isConcept(model, id)) continue;
+    lifted.set(id, { distance, strength: impactStrength(strengths, distance) });
+  }
+  const lines = base.lines.slice();
+  const seen = new Set<string>();
+  for (const r of model.conceptRelations ?? []) {
+    if (r.kind !== "depends") continue;
+    const targetHop = r.to === focusId ? 0 : impact.distance.get(r.to) ?? -1;
+    const sourceHop = impact.distance.get(r.from) ?? -1;
+    if (targetHop < 1 || !isOutwardHop(targetHop, sourceHop) || !isConcept(model, r.from) || !isConcept(model, r.to)) continue;
+    const key = `indirect:${r.from}>${r.to}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    lines.push({ from: r.from, to: r.to, kind: "neededBy", key, weight: 1, lift: impactStrength(strengths, sourceHop) });
+  }
+  let serial = impactSerials.get(impact);
+  if (serial === undefined) impactSerials.set(impact, (serial = (impactSerial += 1)));
+  return { ...base, key: `${base.key}|impact${serial}`, lines, lifted, impact: { focusId, countAt: impact.countAt } };
+}
+
+const impactCache = new WeakMap<NeuralImpact, { model: DialModel; base: GraphAttention; strengths: ImpactStrengths; attention: GraphAttention }>();
+
+/** `attentionWithImpact`, built once per impact while its model, base attention and strengths stand. */
+export function cachedAttentionWithImpact(model: DialModel, base: GraphAttention, impact: NeuralImpact, strengths: ImpactStrengths): GraphAttention {
+  const hit = impactCache.get(impact);
+  if (hit && hit.model === model && hit.base === base && hit.strengths.impactNear === strengths.impactNear && hit.strengths.impactMid === strengths.impactMid && hit.strengths.impactFar === strengths.impactFar) return hit.attention;
+  const attention = attentionWithImpact(model, base, impact, strengths);
+  impactCache.set(impact, { model, base, strengths: { impactNear: strengths.impactNear, impactMid: strengths.impactMid, impactFar: strengths.impactFar }, attention });
+  return attention;
 }

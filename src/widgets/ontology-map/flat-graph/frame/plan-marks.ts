@@ -182,8 +182,8 @@ export function planCluster(c: FlatGraphCluster, projectAt: Point | null, projec
   }
 }
 
-/** The items whose element fans draw although dots are hidden: lit, required or the agent's. O(lit). */
-export function markExpandedItems(lit: ReadonlySet<string> | null, required: ReadonlySet<string>, agentId: string | null): void {
+/** The items whose element fans draw although dots are hidden: lit, lifted, required or the agent's. O(lit + lifted). */
+export function markExpandedItems(lit: ReadonlySet<string> | null, required: ReadonlySet<string>, agentId: string | null, lifted: ReadonlyMap<string, unknown> | null = null): void {
   expandedItems.clear();
   const model = F.model;
   const add = (id: string) => {
@@ -195,6 +195,7 @@ export function markExpandedItems(lit: ReadonlySet<string> | null, required: Rea
     }
   };
   if (lit) for (const id of lit) add(id);
+  if (lifted) for (const id of lifted.keys()) add(id);
   for (const id of required) add(id);
   if (agentId) add(agentId);
 }
@@ -208,7 +209,8 @@ function planElements(it: FlatGraphItem, itemAt: Point, hue: string): void {
   for (let i = 0; i < it.elementIds.length; i += 1) {
     const elementId = it.elementIds[i]!;
     const lit = attention.lit?.has(elementId) === true;
-    const uncovered = lensHidden(elementId) ? 0 : Math.max(F.dotAlpha, lit ? F.focusness : 0, fanShare(elementId), F.required.has(elementId) || elementId === input.agentFocusNodeId ? 1 : 0);
+    const shows = lit || (!contextMode && attention.lifted.has(elementId));
+    const uncovered = lensHidden(elementId) ? 0 : Math.max(F.dotAlpha, shows ? F.focusness : 0, fanShare(elementId), F.required.has(elementId) || elementId === input.agentFocusNodeId ? 1 : 0);
     if (uncovered <= DRAWN_INK) continue;
     const elementAt = screenOf(elementId);
     const visible = onScreen(elementAt);
@@ -354,17 +356,20 @@ export function focusLinks(motion: GraphMotion): void {
     const kind = LINE_KINDS.indexOf(line.kind) + 1;
     const tapered = line.kind === "needs" || line.kind === "neededBy";
     const betweenDomains = F.model.domainById.has(line.from) && F.model.domainById.has(line.to);
+    const lift = line.lift;
     litLineTrimsInto(LINE_TRIMS, F.layout, line, Math.hypot(b.x - a.x, b.y - a.y), F.scale, F.growth, discRadius(line.from), discRadius(line.to), P);
     // A line to a fanned element is a fan's length long: a taper that short reads as a blot, so it draws
     // at the taper's base width along that spoke, wider than the fan's member spokes, so a fanned
     // element the selection needs or is needed by reads apart from one it only holds.
     const withinFan = fanShare(line.from) > 0 || fanShare(line.to) > 0;
-    const width = tapered ? (withinFan ? P.lineTaperPx : Math.min(P.lineTaperMaxPx, P.lineTaperPx + P.lineTaperGainPx * (line.weight - 1))) : line.kind === "relates" ? P.lineDotPx : P.lineHairPx;
+    // An impact hop narrows from the taper toward the hairline and fades as its dependant lies farther.
+    const width = lift !== undefined ? P.lineHairPx + (P.lineTaperPx - P.lineHairPx) * lift
+      : tapered ? (withinFan ? P.lineTaperPx : Math.min(P.lineTaperMaxPx, P.lineTaperPx + P.lineTaperGainPx * (line.weight - 1))) : line.kind === "relates" ? P.lineDotPx : P.lineHairPx;
     // A relation between a capability and its own fanned element runs straight along that element's spoke, from outside the ring.
     const spoke = alongSpoke(line.from, line.to);
     const ring = spoke ? P.selectedRingGapPx + P.selectedRingPx : 0;
     const ownsFrom = spoke && F.model.capabilityById.has(line.from) && fanShare(line.to) > 0;
-    const mark = arcMark(a, b, spoke ? 0 : P.lineBow, LINE_TRIMS[0]! + (ownsFrom ? ring : 0), LINE_TRIMS[1]! + (spoke && !ownsFrom ? ring : 0), width, P.lineAlpha, false, 0, kind);
+    const mark = arcMark(a, b, spoke ? 0 : P.lineBow, LINE_TRIMS[0]! + (ownsFrom ? ring : 0), LINE_TRIMS[1]! + (spoke && !ownsFrom ? ring : 0), width, P.lineAlpha * (lift ?? 1), false, 0, kind);
     if (!mark) continue;
     const { a: start, b: end } = mark.path;
     if (reach * Math.hypot(end.x - start.x, end.y - start.y) * devicePxPerCss < 1) continue;
@@ -385,8 +390,9 @@ export function focusLinks(motion: GraphMotion): void {
     if (current && focusId !== null) addExitTag(mark, line.from, line.to, focusId, line.kind === "neededBy" ? F.tokens.inks.reach : F.tokens.inks.arc, reach, inside);
     if (inside > 0) cutArc(mark, fromFocus ? 0 : 1 - inside, fromFocus ? inside : 1, fromFocus, exitWholeShare());
     L.focusArcs.add(mark);
-    if (current) F.lineKinds |= FLAT_LINE_BITS[line.kind] | (betweenDomains ? FLAT_LINE_BITS.domains : 0);
-    if (chorded && current) frameChords.add(chordOf(mark, line.kind === "relates"));
+    if (current) F.lineKinds |= lift !== undefined ? FLAT_LINE_BITS.indirect : FLAT_LINE_BITS[line.kind] | (betweenDomains ? FLAT_LINE_BITS.domains : 0);
+    // The light runs along the selection's own lines; its impact beyond them stays still.
+    if (chorded && current && lift === undefined) frameChords.add(chordOf(mark, line.kind === "relates"));
   }
 }
 

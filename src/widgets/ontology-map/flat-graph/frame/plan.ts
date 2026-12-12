@@ -240,7 +240,7 @@ export function buildPlan(input: DialFrameInput, tokens: FlatGraphTokens, motion
   picks.restart();
   const required = input.requiredBranchIds ?? NO_IDS;
   F.required = required;
-  markExpandedItems(contextMode ? null : attention.lit, required, input.agentFocusNodeId);
+  markExpandedItems(contextMode ? null : attention.lit, required, input.agentFocusNodeId, contextMode ? null : attention.lifted);
 
   for (let cIndex = 0; cIndex < layout.clusters.length; cIndex += 1) {
     const c = layout.clusters[cIndex]!;

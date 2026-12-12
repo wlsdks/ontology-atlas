@@ -38,10 +38,10 @@ export function TopologyScopeReadout({ total, members, synthetic, census }: {
   );
 }
 
-type KeyShape = "capability" | "element" | "stale" | "rest" | "needs" | "neededBy" | "relates" | "broader";
+type KeyShape = "capability" | "element" | "stale" | "rest" | "needs" | "neededBy" | "indirect" | "relates" | "broader";
 
 function KeySample({ shape }: { shape: KeyShape }) {
-  const ink = shape === "neededBy" ? "var(--map-graph-reach)" : shape === "stale" ? "var(--color-status-warning)" : shape === "capability" || shape === "element" ? "currentColor" : shape === "rest" ? "var(--map-graph-name)" : "var(--map-graph-arc)";
+  const ink = shape === "neededBy" || shape === "indirect" ? "var(--map-graph-reach)" : shape === "stale" ? "var(--color-status-warning)" : shape === "capability" || shape === "element" ? "currentColor" : shape === "rest" ? "var(--map-graph-name)" : "var(--map-graph-arc)";
   return (
     <svg aria-hidden width="20" height="10" viewBox="0 0 20 10" className="shrink-0 overflow-visible">
       {shape === "capability" || shape === "stale" ? <circle cx="10" cy="5" r="3.6" fill="none" stroke={ink} strokeWidth="1.4" /> : null}
@@ -50,6 +50,8 @@ function KeySample({ shape }: { shape: KeyShape }) {
       {shape === "element" ? <circle cx="10" cy="5" r="1.8" fill={ink} /> : null}
       {/* A resting line is the taper a pointed domain draws, in the neutral ink. */}
       {shape === "rest" || shape === "needs" || shape === "neededBy" ? <path d="M1 3.3 L19 4.8 L19 5.2 L1 6.7 Z" fill={ink} /> : null}
+      {/* An impact hop beyond the selection's own lines: the same taper, narrower and at a middle distance's strength. */}
+      {shape === "indirect" ? <path d="M1 4.1 L19 4.85 L19 5.15 L1 5.9 Z" style={{ fill: ink, fillOpacity: "var(--map-graph-impact-mid)" }} /> : null}
       {shape === "relates" ? <path d="M1 5 H19" fill="none" stroke={ink} strokeWidth="1.2" strokeLinecap="round" strokeDasharray="0 4" /> : null}
       {shape === "broader" ? <path d="M1 3.7 H19 M1 6.3 H19" fill="none" stroke={ink} strokeWidth="1" /> : null}
     </svg>
@@ -105,6 +107,7 @@ const REST_KEY_HOLD_MS = 250;
 const SELECTION_SHAPES = [
   ["needs", "keyNeeds"],
   ["neededBy", "keyNeededBy"],
+  ["indirect", "keyNeededByIndirectly"],
   ["relates", "keyRelates"],
   ["broader", "keyBroader"],
 ] as const;

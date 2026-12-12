@@ -16,6 +16,7 @@ const PAINT_KEYS: readonly (keyof FlatGraphPaintTokens)[] = [
   "captionPx", "capNamePx", "elementNamePx", "nameGapPx", "captionGapPx", "nameHaloPx", "domainNameHaloPx", "namePadPx",
   "restHue", "selectedDiscPx", "selectedRingGapPx", "selectedRingPx", "selectedNamePx", "selectedTitleGapPx", "frameMarginPx", "selectedDiscGapPx", "selectZoomMaxRatio", "pickMinPx", "hoverGrowPx", "domainApartMaxPx", "openFill", "capOpenMaxPx", "elementOpenMaxPx", "markPxPerMs", "backingRadiusPx", "backingPadXPx", "backingPadYPx", "backingAlpha", "backingFeatherPx", "nameLeaderAlpha", "lineBow", "lineAlpha", "lineTaperPx",
   "lineTaperGainPx", "lineTaperMaxPx", "lineFadePx", "lineHairPx", "lineDotPx", "lineDotGapPx", "lineDoubleGapPx",
+  "impactNear", "impactMid", "impactFar",
 ];
 
 /** CSS custom property names, derived from the keys so a renamed key and its token move together. */

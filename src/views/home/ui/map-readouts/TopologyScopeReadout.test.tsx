@@ -100,3 +100,24 @@ describe("map key at rest", () => {
     expect(screen.getByTestId("topology-flat-key")).toHaveTextContent("Capability");
   });
 });
+
+describe("map key under a selection", () => {
+  const evidence: MapEvidence = { availability: "measured", states: new Map(), movedPaths: new Map(), stalePaths: new Map() };
+  const key = (lineKinds: number) => (
+    <IntlProvider locale="en" messages={en}>
+      <TopologyFlatKey evidence={evidence} selected lineKinds={lineKinds} links={null} />
+    </IntlProvider>
+  );
+  const shapes = () => [...document.querySelectorAll("[data-key-shape]")].map((entry) => entry.getAttribute("data-key-shape"));
+
+  it("names the impact's indirect lines after the direct ones while the map draws them", () => {
+    render(key(FLAT_LINE_BITS.needs | FLAT_LINE_BITS.neededBy | FLAT_LINE_BITS.indirect));
+    expect(shapes()).toEqual(["needs", "neededBy", "indirect"]);
+    expect(document.querySelector('[data-key-shape="indirect"]')).toHaveTextContent("Used by, indirectly");
+  });
+
+  it("leaves the indirect entry out while no impact line draws", () => {
+    render(key(FLAT_LINE_BITS.needs | FLAT_LINE_BITS.neededBy));
+    expect(shapes()).toEqual(["needs", "neededBy"]);
+  });
+});

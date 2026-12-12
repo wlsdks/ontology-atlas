@@ -463,6 +463,7 @@ export function describeLastDialFrame(viewportWidth: number, viewportHeight: num
         zoomRatio: last.zoomRatio,
         tier: result.tier,
         inkMix: result.inkMix,
+        impact: result.impact ? { focusId: result.impact.focusId, countAt: [...result.impact.countAt] } : null,
         domainAppear: last.domainAppear,
         freeRect: last.freeRect,
         flows: flows.links.map((l) => ({
