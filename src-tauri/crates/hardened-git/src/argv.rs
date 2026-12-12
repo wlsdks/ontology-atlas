@@ -3,7 +3,7 @@
 use std::ffi::OsString;
 use std::path::Path;
 
-use crate::filter_overrides::filter_overrides_for;
+use crate::config_overrides::config_overrides_for;
 use crate::HardeningError;
 
 /// `safe.bareRepository=explicit` refuses a bare or embedded repository committed as tracked files
@@ -33,7 +33,8 @@ const LOG_HARDENING: [&str; 2] = ["-c", "log.follow=false"];
 
 /// Repository hooks run a repository-controlled command (`post-index-change` on `status`,
 /// `post-checkout` on `restore`, `post-merge` on `pull`), so they are disabled for every verb
-/// except the snapshot commit, which must run the person's own pre-commit hook.
+/// except the snapshot commit, which must run the person's own pre-commit hook. This setting
+/// covers the hook files; a hook a config names is turned off by name (`crate::config_overrides`).
 const HOOKS_HARDENING: [&str; 2] = ["-c", "core.hooksPath=/dev/null"];
 
 /// `ext::` transports run an arbitrary command; a hostile remote URL must not reach one.
@@ -118,17 +119,15 @@ pub fn hardened_git_argv<S: AsRef<str>>(
         argv.push(OsString::from(LITERAL_PATHSPECS));
     }
     argv.extend(LOG_HARDENING.iter().map(OsString::from));
+    let overrides = config_overrides_for(cwd, environment, is_network)?;
     if subcommand != Some("commit") {
         argv.extend(HOOKS_HARDENING.iter().map(OsString::from));
+        argv.extend(overrides.hooks_off.iter().map(OsString::from));
     }
     if is_network {
         argv.extend(NETWORK_HARDENING.iter().map(OsString::from));
     }
-    argv.extend(
-        filter_overrides_for(cwd, environment)?
-            .iter()
-            .map(OsString::from),
-    );
+    argv.extend(overrides.every_verb.iter().map(OsString::from));
     argv.push(OsString::from("-C"));
     argv.push(cwd.as_os_str().to_os_string());
     argv.extend(with_diff_family_guard(args).into_iter().map(OsString::from));

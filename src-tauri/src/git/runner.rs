@@ -80,7 +80,8 @@ pub(crate) fn hardened_repository(root: &Path) -> hardened_git::Repository {
     }
 }
 
-/// A config that cannot be read leaves no filter guard, so the run is refused.
+/// A config that cannot be read, or that names a program that cannot be turned off, leaves no
+/// guard, so the run is refused.
 fn refused(error: hardened_git::HardeningError) -> String {
     coded("git-command-failed", error)
 }

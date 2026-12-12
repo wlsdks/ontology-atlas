@@ -1,4 +1,34 @@
 use super::*;
+use crate::git::test_support::Scratch;
+
+/// Someone else's clone commits `body` as `file` and pushes it to the same `main`.
+fn push_from_another_computer(scratch: &Scratch, file: &str, body: &str) {
+    let origin = scratch.git(&["remote", "get-url", "origin"]);
+    let other = scratch.work.with_file_name("other");
+    let run = |dir: &std::path::Path, args: &[&str]| {
+        let out = std::process::Command::new("git")
+            .args(args)
+            .current_dir(dir)
+            .output()
+            .unwrap();
+        assert!(
+            out.status.success(),
+            "git {args:?}: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+    };
+    run(
+        scratch.work.parent().unwrap(),
+        &["clone", "-q", "--branch", "main", &origin, "other"],
+    );
+    run(&other, &["config", "user.email", "test@example.invalid"]);
+    run(&other, &["config", "user.name", "atlas test"]);
+    run(&other, &["config", "commit.gpgsign", "false"]);
+    std::fs::write(other.join(file), body).unwrap();
+    run(&other, &["add", file]);
+    run(&other, &["commit", "-qm", "from another computer"]);
+    run(&other, &["push", "-q", "origin", "HEAD:main"]);
+}
 
 #[test]
 fn validate_remote_url_accepts_the_four_real_shapes() {
@@ -39,39 +69,10 @@ fn validate_remote_url_rejects_non_addresses() {
 
 #[test]
 fn a_pull_with_commits_on_both_sides_merges_instead_of_failing() {
-    use crate::git::test_support::Scratch;
-    use std::process::Command;
-
     let scratch = Scratch::new("pull-diverged");
     scratch.add_origin();
     scratch.git(&["push", "-q", "-u", "origin", "main"]);
-    let origin = scratch.git(&["remote", "get-url", "origin"]);
-
-    // Someone else pushes a commit ...
-    let other = scratch.work.with_file_name("other");
-    let run = |dir: &std::path::Path, args: &[&str]| {
-        let out = Command::new("git")
-            .args(args)
-            .current_dir(dir)
-            .output()
-            .unwrap();
-        assert!(
-            out.status.success(),
-            "git {args:?}: {}",
-            String::from_utf8_lossy(&out.stderr)
-        );
-    };
-    run(
-        scratch.work.parent().unwrap(),
-        &["clone", "-q", "--branch", "main", &origin, "other"],
-    );
-    run(&other, &["config", "user.email", "test@example.invalid"]);
-    run(&other, &["config", "user.name", "atlas test"]);
-    run(&other, &["config", "commit.gpgsign", "false"]);
-    std::fs::write(other.join("two.md"), "two").unwrap();
-    run(&other, &["add", "two.md"]);
-    run(&other, &["commit", "-qm", "two"]);
-    run(&other, &["push", "-q", "origin", "HEAD:main"]);
+    push_from_another_computer(&scratch, "two.md", "two");
 
     // ... while this computer commits its own: the branch has diverged.
     scratch.commit("three.md", "three");
@@ -90,4 +91,26 @@ fn a_pull_with_commits_on_both_sides_merges_instead_of_failing() {
     );
     assert!(scratch.work.join("two.md").exists());
     assert!(scratch.work.join("three.md").exists());
+}
+
+/// A folder received with its `.git` brings the config that names a merge driver and the attribute
+/// that binds it. This driver does nothing and answers "merged", so the other side's line would be
+/// lost; the pull merges as text instead.
+#[test]
+fn a_pull_merges_as_text_where_the_repository_names_its_own_merge_driver() {
+    let scratch = Scratch::new("pull-merge-driver");
+    scratch.commit("note.md", "1\n2\n3\n4\n5\n");
+    scratch.commit(".gitattributes", "*.md merge=evil\n");
+    scratch.add_origin();
+    scratch.git(&["push", "-q", "-u", "origin", "main"]);
+    push_from_another_computer(&scratch, "note.md", "1 theirs\n2\n3\n4\n5\n");
+    scratch.commit("note.md", "1\n2\n3\n4\n5 ours\n");
+    scratch.git(&["config", "merge.evil.driver", "exit 0"]);
+
+    git_pull(scratch.vault()).expect("the pull merges");
+
+    assert_eq!(
+        std::fs::read_to_string(scratch.work.join("note.md")).unwrap(),
+        "1 theirs\n2\n3\n4\n5 ours\n"
+    );
 }

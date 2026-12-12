@@ -49,13 +49,13 @@ pub fn null_device() -> &'static str {
     }
 }
 
-/// This process's environment with the person's own `git` config left out, so a test depends on
-/// nothing the machine configured.
+/// This process's environment with the person's own `git` config and editor left out, so a test
+/// depends on nothing the machine configured.
 pub fn isolated_environment() -> Vec<(OsString, OsString)> {
     let mut env: Vec<(OsString, OsString)> = std::env::vars_os()
         .filter(|(name, _)| {
             let name = name.to_string_lossy();
-            name != "GIT_CONFIG_GLOBAL" && name != "GIT_CONFIG_NOSYSTEM"
+            !["GIT_CONFIG_GLOBAL", "GIT_CONFIG_NOSYSTEM", "GIT_EDITOR"].contains(&name.as_ref())
         })
         .collect();
     env.push(("GIT_CONFIG_GLOBAL".into(), null_device().into()));

@@ -34,11 +34,14 @@ const LOCAL_READ_ENV: [(&str, &str); 3] = [
 ];
 
 /// No run may open a window or wait on a terminal nobody watches: a credential helper or
-/// `SSH_ASKPASS` would. `GIT_SSH_COMMAND` is left alone so the person's `core.sshCommand` applies.
-const NO_PROMPT_ENV: [(&str, &str); 3] = [
+/// `SSH_ASKPASS` would, and so would an editor, which a repository asks a pull for with
+/// `branch.<name>.mergeOptions=--edit` and names with `core.editor`. `:` is the editor `git` does
+/// not start. `GIT_SSH_COMMAND` is left alone so the person's `core.sshCommand` applies.
+const NO_PROMPT_ENV: [(&str, &str); 4] = [
     ("GIT_TERMINAL_PROMPT", "0"),
     ("GIT_ASKPASS", ""),
     ("SSH_ASKPASS", ""),
+    ("GIT_EDITOR", ":"),
 ];
 
 fn is_listed(name: &OsStr, listed: &str) -> bool {
@@ -133,10 +136,11 @@ mod tests {
         ("GIT_INDEX_FILE", "/elsewhere/.git/index"),
     ];
 
-    const NO_PROMPT: [(&str, &str); 3] = [
+    const NO_PROMPT: [(&str, &str); 4] = [
         ("GIT_TERMINAL_PROMPT", "0"),
         ("GIT_ASKPASS", ""),
         ("SSH_ASKPASS", ""),
+        ("GIT_EDITOR", ":"),
     ];
 
     #[test]
@@ -145,6 +149,7 @@ mod tests {
         inherited.extend(pairs(&[
             ("GIT_LITERAL_PATHSPECS", "1"),
             ("GIT_ASKPASS", "/planted/askpass"),
+            ("GIT_EDITOR", "vi"),
         ]));
         let env = git_env(inherited, false);
         assert_eq!(
@@ -155,6 +160,7 @@ mod tests {
                 ("GIT_TERMINAL_PROMPT", "0"),
                 ("GIT_ASKPASS", ""),
                 ("SSH_ASKPASS", ""),
+                ("GIT_EDITOR", ":"),
                 ("GIT_NO_LAZY_FETCH", "1"),
                 ("GIT_ALLOW_PROTOCOL", ""),
                 ("GIT_OPTIONAL_LOCKS", "0"),

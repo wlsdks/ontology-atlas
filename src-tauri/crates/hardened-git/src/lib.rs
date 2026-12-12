@@ -12,8 +12,8 @@
 //! deadline and process group.
 
 mod argv;
+mod config_overrides;
 mod environment;
-mod filter_overrides;
 mod history_state;
 mod repo_path;
 mod repository;
@@ -22,11 +22,11 @@ mod touch_history;
 mod working_tree;
 
 pub use argv::{hardened_git_argv, subcommand_of, with_diff_family_guard};
-pub use environment::{environment_with_search_path, git_env, git_env_from_process};
-pub use filter_overrides::clear_filter_cache;
-/// The config read with a time limit a test can shorten; only a test build has it.
+pub use config_overrides::clear_config_cache;
+/// The config read with a size limit a test can lower; only a test build has it.
 #[cfg(feature = "test-hooks")]
-pub use filter_overrides::discover_filter_overrides_with_limit;
+pub use config_overrides::discover_config_overrides_with_limit;
+pub use environment::{environment_with_search_path, git_env, git_env_from_process};
 pub use history_state::HistoryState;
 pub use repo_path::RepoPath;
 pub use repository::{
@@ -39,12 +39,16 @@ pub use working_tree::{ChangeKind, HeadState, StatusRow, WorkingTree};
 /// Why a hardened command could not be built or run.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum HardeningError {
-    /// The repository's config did not finish reading in time, so no `git` runs without its filter
-    /// guard. An included named pipe never answers.
+    /// The repository's config did not finish reading in time, so no `git` runs without its guard.
+    /// An included named pipe never answers.
     #[error("git config read did not finish")]
     ConfigReadUnfinished,
     /// `git` could not read the repository's config (an unreadable file or include), so it cannot
-    /// say which filters to neutralise and no `git` runs.
+    /// say which programs to turn off and no `git` runs.
     #[error("git config could not be read")]
     ConfigUnreadable,
+    /// The repository's config names a program by a name `git -c` cannot spell (it holds `=`, or
+    /// bytes that are no text), so it cannot be turned off and no `git` runs.
+    #[error("git config names a program that cannot be turned off")]
+    ProgramNameUnspeakable,
 }
