@@ -55,9 +55,11 @@ pub enum ConflictFileKind {
     Text,
     DeletedByA,
     DeletedByB,
-    /// No line by line comparison: binary bytes, a link, a submodule, a file mode, or a name only
-    /// one side gave the file.
+    /// No line by line comparison: binary bytes, a link, a submodule or a file mode.
     Binary,
+    /// The sides disagree on the file's name or place, so only one of them has it here: a renamed
+    /// file, a moved folder, or a folder of the same name.
+    OtherName,
     /// The repository names a program of its own for merging this file.
     OwnProgram,
     /// A text is past the size one read takes in.

@@ -29,6 +29,8 @@ export function fileSentence(t: ConflictsT, { a, b }: Record<SideKey, string>, f
       return t('file.deleted', { branch: b, other: a });
     case 'binary':
       return t('file.binary');
+    case 'otherName':
+      return t('file.otherName');
     case 'ownProgram':
       return t('file.ownProgram');
     case 'hidden':

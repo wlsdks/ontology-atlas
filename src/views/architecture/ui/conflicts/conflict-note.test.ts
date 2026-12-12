@@ -156,7 +156,7 @@ describe('conflictNote', () => {
     ]);
     const forA = note(subject, 'a');
     const forB = note(subject, 'b');
-    expect(forA).toContain('\nAnother branch changes the same lines as yours, `feat/a`. It is `feat/b`, in `/repo/feat/b`.');
+    expect(forA).toContain('\nAnother branch conflicts with yours, `feat/a`. It is `feat/b`, in `/repo/feat/b`.');
     expect(forA).toMatch(/Yours · Line 3\n```\nconst a/);
     expect(forA).toContain('why b');
     expect(forA).not.toContain('why a');
@@ -167,7 +167,7 @@ describe('conflictNote', () => {
 
   it('says how much of a long side it quotes, and names the base branch as one', () => {
     const text = note(pair([file('src/a.ts', { hunks: [hunk(3, 8, { b: Array.from({ length: 40 }, (_, index) => `${index}`), moreB: 22, a: [] })] })], { bIsBase: true, b: side('main', { path: null }) }));
-    expect(text).toContain('\n`main` already has changes to the same lines as your branch, `feat/a`.');
+    expect(text).toContain('\n`main` already has changes that conflict with your branch, `feat/a`.');
     expect(text).toContain('On `main` · Line 8 · First 40 of 62 lines');
     expect(text).toContain('Yours · Line 3 · 0 lines');
   });

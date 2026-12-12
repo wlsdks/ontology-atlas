@@ -278,14 +278,14 @@ test.describe("harness conflicts", () => {
     await expect(title(page)).toBeVisible({ timeout: 30_000 });
     await page.evaluate(() => navigator.clipboard.writeText("before the press"));
     await page.getByTestId("harness-conflicts-note-toggle").click();
-    await expect(page.getByTestId("harness-conflicts-note-a")).toContainText("Another branch changes the same lines as yours, `feat/cart-merge`.");
+    await expect(page.getByTestId("harness-conflicts-note-a")).toContainText("Another branch conflicts with yours, `feat/cart-merge`.");
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("before the press");
 
     await page.getByTestId("harness-conflicts-copy-b").click();
     await expect(page.getByTestId("harness-conflicts-copied-b")).toHaveText("Copied. Paste it into the Codex session working on fix/coupon-dates.");
     await shot(page, "note-copied", { end: true });
     const note = await page.evaluate(() => navigator.clipboard.readText());
-    expect(note).toContain("Another branch changes the same lines as yours, `fix/coupon-dates`. It is `feat/cart-merge`");
+    expect(note).toContain("Another branch conflicts with yours, `fix/coupon-dates`. It is `feat/cart-merge`");
     expect(note).toContain("feat(cart): keep the coupon when the cart is merged");
     expect(note).not.toContain("fix(cart): drop expired coupons");
     expect(note).toMatch(/`src\/features\/cart\/ui\/cart-labels\.ts`: [\d, ]*205, 215\n/);
@@ -449,6 +449,7 @@ test.describe("harness conflicts", () => {
               COUPON,
               file("src/features/cart/legacy-total.ts", { kind: "deletedByB" }),
               file("public/cart-empty.png", { kind: "binary" }),
+              file("docs/notes/returns.md", { kind: "otherName" }),
               file("pnpm-lock.yaml", { kind: "ownProgram" }),
               file(".env.local", { kind: "hidden" }),
               file("data/catalog.json", { kind: "tooLarge" }),
@@ -470,6 +471,7 @@ test.describe("harness conflicts", () => {
         copy.holder.none,
         copy.side.inProgress,
         copy.file.binary,
+        copy.file.otherName,
         copy.file.ownProgram,
         copy.file.hidden,
         copy.file.tooLarge,

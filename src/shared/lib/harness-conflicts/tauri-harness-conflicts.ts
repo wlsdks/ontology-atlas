@@ -47,7 +47,7 @@ export interface ConflictHunk {
  * `ownProgram`: the repository merges it with a program Atlas does not run. `tooLarge`: a text is
  * past the size one read takes in. Only `text` has hunks.
  */
-export type ConflictFileKind = 'text' | 'deletedByA' | 'deletedByB' | 'binary' | 'ownProgram' | 'tooLarge' | 'hidden';
+export type ConflictFileKind = 'text' | 'deletedByA' | 'deletedByB' | 'binary' | 'otherName' | 'ownProgram' | 'tooLarge' | 'hidden';
 
 export interface ConflictFile {
   path: string;

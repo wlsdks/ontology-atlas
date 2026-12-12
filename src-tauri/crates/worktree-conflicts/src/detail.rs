@@ -172,7 +172,8 @@ fn kind_by_stages(stages: &Stages) -> ConflictFileKind {
         (_, Some(a), Some(b)) if is_plain(a) && is_plain(b) => ConflictFileKind::Text,
         (Some(_), None, Some(_)) => ConflictFileKind::DeletedByA,
         (Some(_), Some(_), None) => ConflictFileKind::DeletedByB,
-        _ => ConflictFileKind::Binary,
+        (_, Some(_), Some(_)) => ConflictFileKind::Binary,
+        _ => ConflictFileKind::OtherName,
     }
 }
 

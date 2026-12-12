@@ -170,8 +170,8 @@
       "b": {"old.txt": null, "of-b.txt": "line 1\nline 2\nline 3\nline 4\nline 5\nline 6\nline 7\nline 8\nline 9\nline 10\n"},
       "collides": true,
       "files": [
-        {"path": "of-a.txt", "kind": "binary", "hunks": []},
-        {"path": "of-b.txt", "kind": "binary", "hunks": []}
+        {"path": "of-a.txt", "kind": "otherName", "hunks": []},
+        {"path": "of-b.txt", "kind": "otherName", "hunks": []}
       ]
     },
     {
@@ -254,7 +254,7 @@
       "b": {"old/three.txt": "three\n"},
       "collides": true,
       "files": [
-        {"path": "new/three.txt", "kind": "binary", "hunks": []}
+        {"path": "new/three.txt", "kind": "otherName", "hunks": []}
       ]
     },
     {
@@ -264,7 +264,7 @@
       "b": {"lib/x.txt": "x\n"},
       "collides": true,
       "files": [
-        {"path": "lib", "kind": "binary", "hunks": []}
+        {"path": "lib", "kind": "otherName", "hunks": []}
       ]
     },
     {
