@@ -17,6 +17,7 @@ import { controlClass } from '@/shared/ui/control-class';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { PAGE_FRAME, PAGE_FRAME_FORM, PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from '@/shared/ui/tokens/page-frame';
 import { WaitStage } from '@/shared/ui/status/wait-stage';
+import { cn } from '@/shared/lib/cn';
 import { ReadFailedStage } from '@/shared/ui/status/read-failed-stage';
 import { gitBriefingRepositories, gitChangeBriefing, gitSourceBriefing, type BriefingCommit } from '@/shared/lib/git/tauri-change-briefing';
 import { briefingRange, groupSourceAreas, localDate, movePeriod, periodLabel, type BriefingPeriod } from '../model/briefing-model';
@@ -39,6 +40,9 @@ import { ChangeDigest, EmptyDigest, type DigestSelection } from './digest/Change
 import { PublicPullInventory } from './PublicPullInventory';
 import { ReleasesView } from './releases/ReleasesView';
 import { briefingStatus, digestPartialCount, isReadFailure, needsSourceChoice } from '../model/briefing-status';
+
+/** Merged so the stage's bottom breath wins over the form frame's: the repository stages share the wait's centre. */
+const STAGE_FRAME = cn(PAGE_FRAME_FORM, PAGE_STAGE_FILL);
 
 const NO_DOCS: VaultDoc[] = [];
 const PERIODS: BriefingPeriod[] = ['day', 'week', 'month', 'year', 'custom'];
@@ -406,11 +410,11 @@ export function ChangeBriefingPage() {
   /* The exported HTML cannot know the folder, so it holds the frame and no stage: the folder-less stage would flash at a restored one. */
   if (!hydrated) return <main ref={mainRef} id="main" data-briefing-surface className="flex min-h-full flex-col bg-[color:var(--color-canvas)] text-[color:var(--color-text-primary)]">
     <PageHeaderBar frame="page" title={git('title')} />
-    <div className={`${PAGE_FRAME_FORM} ${PAGE_STAGE_FILL}`} />
+    <div className={STAGE_FRAME} />
   </main>;
   if (!root && !resolving) return <main ref={mainRef} id="main" data-briefing-surface className="flex min-h-full flex-col bg-[color:var(--color-canvas)] text-[color:var(--color-text-primary)]">
     <PageHeaderBar frame="page" title={git('title')} actions={<IconButton className="atlas-touch-floor atlas-touch-floor-wide" label={git('briefingSettings')} data-testid="briefing-settings" onClick={() => setSettingsOpen(true)}><Settings2 size={16} aria-hidden /></IconButton>} />
-    <div className={`${PAGE_FRAME_FORM} ${PAGE_STAGE_FILL}`}><BriefingRepositoryStage untrackedProject={untrackedProject} onChoose={() => void chooseRepository()} /></div>
+    <div className={STAGE_FRAME}><BriefingRepositoryStage untrackedProject={untrackedProject} onChoose={() => void chooseRepository()} /></div>
     <BriefingSettings showFolderEntry={!vault.handle} open={settingsOpen} close={() => setSettingsOpen(false)} repository={repository} onCleared={() => setClearedAt(Date.now())} />
   </main>;
   const groupingControl = <SegmentedControl<Grouping> className="-my-0.5 max-[769px]:[&_[role=radio]]:min-h-11" size="md" ariaLabel={releaseCopy('grouping')} value={grouping} onChange={setGrouping} testId="change-grouping"
@@ -430,10 +434,11 @@ export function ChangeBriefingPage() {
     <IconButton className="atlas-touch-floor atlas-touch-floor-wide" label={t('refresh')} onClick={readAgain}><RefreshCw size={16} /></IconButton>
   </section>;
   const digestStatus = byRelease ? null : seekingLatest ? 'loading' : status === 'empty' ? null : status;
-  /* With no repository, or one this Mac has not granted, there is no period to move through: the page is the stage that chooses one. */
+  /* With no repository, or one this Mac has not granted, there is no period to move through: the page is the stage that chooses one,
+     with no scroll padding under it, so it shares the wait's centre. */
   const sourceMissing = (status === 'noSource' || status === 'sourceUngranted') && !seekingLatest;
   const ungrantedRoot = status === 'sourceUngranted' ? data?.sourceRoot : undefined;
-  return <main ref={mainRef} id="main" data-briefing-surface className="flex h-[calc(100%_-_var(--topology-mobile-bottom-tab-reserve))] min-h-0 flex-col overflow-y-auto bg-[color:var(--color-canvas)] pb-8 text-body text-[color:var(--color-text-primary)] lg:h-full">
+  return <main ref={mainRef} id="main" data-briefing-surface className={cn('flex h-[calc(100%_-_var(--topology-mobile-bottom-tab-reserve))] min-h-0 flex-col overflow-y-auto bg-[color:var(--color-canvas)] text-body text-[color:var(--color-text-primary)] lg:h-full', !sourceMissing && 'pb-8')}>
     <PageHeaderBar
       frame="page"
       className="static z-auto"
@@ -445,7 +450,7 @@ export function ChangeBriefingPage() {
       </>}
     />
     {/* The stage takes the page's one stage frame, as every other first-run stage does, so it fits a 720-high window. */}
-    <div ref={digestRef} hidden={view !== 'digest'} className={sourceMissing ? `${PAGE_FRAME_FORM} ${PAGE_STAGE_FILL}` : `${PAGE_FRAME} flex flex-1 flex-col gap-10`}>
+    <div ref={digestRef} hidden={view !== 'digest'} className={sourceMissing ? STAGE_FRAME : `${PAGE_FRAME} flex flex-1 flex-col gap-10`}>
       {view === 'digest' && !sourceMissing && periodBar}
       {view === 'digest' && sourceMissing && <BriefingRepositoryStage ungrantedRoot={ungrantedRoot} untrackedProject={ungrantedRoot ? null : untrackedProject} onChoose={() => void chooseRepository(ungrantedRoot)} onChooseOther={() => void chooseRepository()} />}
       {view === 'digest' && digestStatus === 'loading' && <div className={`${PAGE_STAGE_FILL} relative`}>
