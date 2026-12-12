@@ -195,7 +195,7 @@ hands, because `docs/` prose stays English, and is written into `messages/ko/` w
 | `lead` | under it | Each pair changes the same lines. Copy the note for one of the two sessions, so it can plan for the other's change before either is merged. |
 | `about` | (i) | Atlas tries each merge in a temporary folder, using the commits on this computer. It fetches nothing and changes no branch, worktree or file. A merge without conflicts can still break a build or a test. |
 | `status.checked` / `.reading` / `.again` | status row | {count, plural, one {# branch} other {# branches}} compared · {time} / Comparing branches / Compare again |
-| `pair.name` / `.files` / `.quiet` | row | {a} and {b} / {count, plural, one {# file} other {# files}} / No agent and no commit for 7 days on {branch} |
+| `pair.name` / `.files` / `.quietTitle` / `.quiet` | row; heading over quiet rows | {a} and {b} / {count, plural, one {# file} other {# files}} / No one is working on these / No commit for 7 days: {branches} |
 | `holder.live` / `.none` | side | {tool} is at work here / No agent at work here |
 | `side.base` / `.inProgress` | side | Already in {base}, as this computer last fetched it. / A merge or rebase is in progress here. Compared at its last commit. |
 | `side.uncommitted` | side | {count, plural, one {# of these files has} other {# of these files have}} changes not committed yet. Those are not compared. |

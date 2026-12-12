@@ -5,7 +5,7 @@
   "tabs": {
     "improveAria": "{label}、{count, plural, =0 {確認する提案なし} other {確認する提案#件}}",
     "sectionAria": "{label}、{count}件{problems, plural, =0 {} other {、直すもの#件}}",
-    "conflictsAria": "{label}、{count, plural, =0 {なし} other {コンフリクトする組 #}}"
+    "conflictsAria": "{label}、{count, plural, =0 {なし} other {#組がコンフリクト}}"
   },
   "views": {
     "improve": "改善",

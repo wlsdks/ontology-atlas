@@ -3,7 +3,7 @@
 use std::ffi::OsString;
 use std::path::Path;
 
-use crate::filter_overrides::filter_overrides_for;
+use crate::config_overrides::config_overrides_for;
 use crate::HardeningError;
 
 /// `safe.bareRepository=explicit` refuses a bare or embedded repository committed as tracked files
@@ -33,11 +33,31 @@ const LOG_HARDENING: [&str; 2] = ["-c", "log.follow=false"];
 
 /// Repository hooks run a repository-controlled command (`post-index-change` on `status`,
 /// `post-checkout` on `restore`, `post-merge` on `pull`), so they are disabled for every verb
-/// except the snapshot commit, which must run the person's own pre-commit hook.
+/// except the snapshot commit, which must run the person's own pre-commit hook. This setting
+/// covers the hook files; a hook a config names is turned off by name (`crate::config_overrides`).
 const HOOKS_HARDENING: [&str; 2] = ["-c", "core.hooksPath=/dev/null"];
 
-/// `ext::` transports run an arbitrary command; a hostile remote URL must not reach one.
-const NETWORK_HARDENING: [&str; 2] = ["-c", "protocol.ext.allow=never"];
+/// `ext::` transports run an arbitrary command; a hostile remote URL must not reach one. A pull
+/// leaves a submodule's files alone, as `git` does unless a setting says otherwise: the pull may be
+/// what records the submodule, and then its config was not among those read before the run.
+///
+/// A pull can write a file the config is read from, so nothing starts after it that would read the
+/// config again: no automatic clean-up, and no stash of unsaved edits, whose files `git` would
+/// filter anew. With such edits a pull stops where it would overwrite them, as it does by default.
+const NETWORK_HARDENING: [&str; 12] = [
+    "-c",
+    "protocol.ext.allow=never",
+    "-c",
+    "submodule.recurse=false",
+    "-c",
+    "maintenance.auto=false",
+    "-c",
+    "gc.auto=0",
+    "-c",
+    "merge.autoStash=false",
+    "-c",
+    "rebase.autoStash=false",
+];
 
 const DIFF_FAMILY: [&str; 3] = ["diff", "log", "show"];
 const SIGNATURE_FAMILY: [&str; 2] = ["log", "show"];
@@ -66,9 +86,10 @@ pub fn subcommand_of<S: AsRef<str>>(args: &[S]) -> Option<&str> {
 
 /// `diff`, `log` and `show` honour `diff.external`, per-driver `textconv` and (for `log` and
 /// `show`) a signature program, all commands the repository's config supplies; each is disabled
-/// right after the subcommand.
+/// right after the subcommand. `diff.submodule=diff` would show a moved submodule as a diff made
+/// inside it, with that repository's own programs, so the two commits are named instead.
 pub fn with_diff_family_guard<S: AsRef<str>>(args: &[S]) -> Vec<String> {
-    let mut out: Vec<String> = Vec::with_capacity(args.len() + 3);
+    let mut out: Vec<String> = Vec::with_capacity(args.len() + 4);
     let mut guarded = false;
     let mut skip_value = false;
     for arg in args {
@@ -91,6 +112,7 @@ pub fn with_diff_family_guard<S: AsRef<str>>(args: &[S]) -> Vec<String> {
         if DIFF_FAMILY.contains(&arg) {
             out.push("--no-ext-diff".to_string());
             out.push("--no-textconv".to_string());
+            out.push("--submodule=short".to_string());
         }
         if SIGNATURE_FAMILY.contains(&arg) {
             out.push("--no-show-signature".to_string());
@@ -118,17 +140,15 @@ pub fn hardened_git_argv<S: AsRef<str>>(
         argv.push(OsString::from(LITERAL_PATHSPECS));
     }
     argv.extend(LOG_HARDENING.iter().map(OsString::from));
+    let overrides = config_overrides_for(cwd, subcommand, environment)?;
     if subcommand != Some("commit") {
         argv.extend(HOOKS_HARDENING.iter().map(OsString::from));
+        argv.extend(overrides.hooks_off.iter().map(OsString::from));
     }
     if is_network {
         argv.extend(NETWORK_HARDENING.iter().map(OsString::from));
     }
-    argv.extend(
-        filter_overrides_for(cwd, environment)?
-            .iter()
-            .map(OsString::from),
-    );
+    argv.extend(overrides.every_verb.iter().map(OsString::from));
     argv.push(OsString::from("-C"));
     argv.push(cwd.as_os_str().to_os_string());
     argv.extend(with_diff_family_guard(args).into_iter().map(OsString::from));
@@ -172,7 +192,13 @@ mod tests {
     fn diff_log_and_show_lose_their_repository_supplied_programs() {
         assert_eq!(
             with_diff_family_guard(&["diff", "--cached"]),
-            ["diff", "--no-ext-diff", "--no-textconv", "--cached"]
+            [
+                "diff",
+                "--no-ext-diff",
+                "--no-textconv",
+                "--submodule=short",
+                "--cached"
+            ]
         );
         assert_eq!(
             with_diff_family_guard(&["-c", "a=b", "log", "-1"]),
@@ -182,6 +208,7 @@ mod tests {
                 "log",
                 "--no-ext-diff",
                 "--no-textconv",
+                "--submodule=short",
                 "--no-show-signature",
                 "-1"
             ]
@@ -192,6 +219,7 @@ mod tests {
                 "show",
                 "--no-ext-diff",
                 "--no-textconv",
+                "--submodule=short",
                 "--no-show-signature",
                 "HEAD"
             ]

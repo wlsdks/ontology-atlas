@@ -12,8 +12,7 @@ mod support;
 use std::path::Path;
 
 use hardened_git::{
-    clear_filter_cache, BlobAt, ChangeKind, CommitId, GitReadError, GitRunError, HeadState,
-    RepoPath, Repository,
+    BlobAt, ChangeKind, CommitId, GitReadError, GitRunError, HeadState, RepoPath, Repository,
 };
 use support::{commit_note, isolated_environment, new_repository, plain_git, TempDir};
 
@@ -32,7 +31,6 @@ fn head_of(repo: &Path) -> CommitId {
 #[test]
 fn every_read_answers_what_git_says_about_a_repository() {
     let base = TempDir::new("typed-answers");
-    clear_filter_cache();
     let repo = new_repository(&base, "repo");
     plain_git(&repo, &["checkout", "-q", "-b", "main"]);
     commit_note(&repo);
@@ -252,7 +250,6 @@ fn the_history_state_moves_with_a_commit_and_stays_while_only_the_working_tree_c
 #[test]
 fn a_rename_is_two_rows_and_odd_names_are_read_whole() {
     let base = TempDir::new("typed-odd");
-    clear_filter_cache();
     let repo = new_repository(&base, "repo");
     std::fs::write(repo.join("old name.md"), "body of the old file\n").expect("old");
     std::fs::write(repo.join("한글 파일.md"), "korean\n").expect("korean");
@@ -363,7 +360,6 @@ fn ignored_paths_name_a_folder_ignored_whole_once_and_never_a_tracked_file() {
 #[test]
 fn a_status_read_leaves_the_index_alone_so_it_cannot_make_the_persons_commit_fail() {
     let base = TempDir::new("typed-index");
-    clear_filter_cache();
     let repo = new_repository(&base, "repo");
     std::fs::write(repo.join("a.md"), "a\n").expect("a");
     plain_git(&repo, &["add", "-A"]);
@@ -398,7 +394,6 @@ fn a_status_read_leaves_the_index_alone_so_it_cannot_make_the_persons_commit_fai
 #[test]
 fn a_file_named_like_an_option_or_a_glob_is_a_name_under_the_typed_reads() {
     let base = TempDir::new("typed-names");
-    clear_filter_cache();
     let repo = new_repository(&base, "repo");
     std::fs::write(repo.join("a.md"), "a\n").expect("a");
     std::fs::write(repo.join("b.md"), "b\n").expect("b");
@@ -454,7 +449,6 @@ mod hostile_config {
     #[test]
     fn no_typed_read_runs_a_program_the_repositorys_config_names() {
         let base = TempDir::new("typed-weapon");
-        clear_filter_cache();
         let (repo, marker) = weapon(&base);
         plain_git_lenient(&repo, &["status", "--porcelain"]);
         assert!(

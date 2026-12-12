@@ -228,9 +228,7 @@
   "connectOtherRepository": "连接其他仓库",
   "untrackedTitle": "这个项目还没有 Git 历史",
   "untrackedBody": "在 {name} 文件夹中启动 Git 后，每次合并改了什么、触及地图上的哪些概念都会汇集到这里。公开的 GitHub 仓库还可以在需要时读取拉取请求的说明。",
-  "untrackedNote": "启动 Git 会改变你的项目，所以 Atlas 不会替你运行。在终端运行后回到这里，Atlas 会再次检查。",
-  "untrackedCommand": "启动 Git 的命令",
-  "copyCommand": "复制",
-  "copyCommandName": "复制启动 Git 的命令",
-  "untrackedNoteInFolder": "启动 Git 会改变你的项目，所以 Atlas 不会替你运行。在终端进入 {name} 文件夹运行后回到这里，Atlas 会再次检查。"
+  "startGitIn": "在 {name} 中启动 Git",
+  "startingGit": "正在启动 Git…",
+  "startGitNote": "只会在 {name} 中新增一个 .git 文件夹：不会添加或提交任何文件，也不会把任何内容发送到这台电脑之外。"
 }

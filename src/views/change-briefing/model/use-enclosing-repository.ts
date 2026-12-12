@@ -8,8 +8,9 @@ const NOTHING: EnclosingRepository = { root: null, untrackedProject: null };
  * until `ask` settles it for this folder and project, then a path or null; `untrackedProject` names
  * the project Git tracks none of. The page asks only once the project's bound read found no
  * binding. Kept per folder and project, not per reload: a reload re-reads the history, never the
- * decision. An untracked project is asked again when the window regains focus, since the person
- * starts Git in a terminal and comes back; only the latest ask for a key may settle it.
+ * decision. An untracked project is asked again once the page starts Git there (`askAgain`), and
+ * when the window regains focus, since the person may start it in a terminal and come back; only
+ * the latest ask for a key may settle it.
  */
 export function useEnclosingRepository(vault: string | null, project: string) {
   const key = JSON.stringify([vault, project]);
@@ -34,5 +35,6 @@ export function useEnclosingRepository(vault: string | null, project: string) {
     return () => window.removeEventListener('focus', askAgain);
   }, [untrackedProject, ask]);
   const askOnce = useCallback(() => ask(), [ask]);
-  return { enclosing: answer ? answer.root : undefined, untrackedProject, ask: askOnce };
+  const askAgain = useCallback(() => ask(true), [ask]);
+  return { enclosing: answer ? answer.root : undefined, untrackedProject, ask: askOnce, askAgain };
 }
