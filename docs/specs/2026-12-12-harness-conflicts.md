@@ -229,9 +229,9 @@ Namespace `harnessConflicts` unless the key names another. Korean, Japanese and 
 | `note.show` / `.reach` | fold | What the note says / It quotes code from both branches. The agent you paste it into sends it to that agent's provider. |
 | `clean.title` | collapsed | {count, plural, one {# more pair changes the same files without a conflict} other {# more pairs change the same files without a conflict}} |
 | `untried.title` | group | {count, plural, one {# pair not compared} other {# pairs not compared}} |
-| `untried.uncommitted` / `.limit` / `.failed` | its rows | The shared change is not committed yet on {branch}. / Atlas compares 200 pairs at a time, the ones that change the same files first. Compare again for the rest. / Git could not finish this merge. |
+| `untried.uncommitted` / `.limit` / `.failed` | its rows | The shared change is not committed yet on {branch}. / {count, plural, one {# pair waits} other {# pairs wait}} for a later comparison. Atlas compares 200 at a time, the ones that change the same files first. Compare again for the rest. (one line for all of them, no rows) / Git could not finish this merge. |
 | `settled` | status | {a} and {b} no longer collide. |
-| `none.title` / `.body` | no collision | No branches collide / {count, plural, one {# branch was} other {# branches were}} compared, with {base} too. Only committed changes count. |
+| `none.title` / `.soFar` / `.body` | no collision; none while pairs still wait | No branches collide / No collision found so far / {count, plural, one {# branch was} other {# branches were}} compared, with {base} too. Only committed changes count. |
 | `one.title` / `.body` | one worktree | This repository has one worktree / Conflicts compares branches open in separate worktrees on this computer. Add a second one and it is compared here. |
 | `oldGit.title` / `.body` | old Git | Comparing branches needs Git 2.38 or newer / This computer has Git {version}. Update Git, then compare again. |
 | `noBase.title` / `.body` | no base | No main branch to compare from / Atlas looked for the remote's default branch, main and master in {repository} and found none. |

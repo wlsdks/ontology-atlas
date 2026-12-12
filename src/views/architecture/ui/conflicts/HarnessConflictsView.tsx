@@ -105,7 +105,7 @@ function PairList({ pairs, selected, onSelect, labelledBy, t }: { pairs: readonl
 
 function untriedReason(pair: UntriedPair, t: ConflictsT): string {
   if (pair.reason === 'uncommitted') return t('untried.uncommitted', { branch: pair.branch ?? pair.a });
-  return t(pair.reason === 'limit' ? 'untried.limit' : 'untried.failed');
+  return t('untried.failed');
 }
 
 /** Two branches and the files both changed, without lines: a pair with nothing to settle. */
@@ -153,7 +153,10 @@ export function HarnessConflictsView({ conflicts }: { conflicts: HarnessConflict
   const selected = pairs.find((pair) => pair.id === chosen) ?? live[0] ?? quiet[0] ?? null;
   const listTitle = last === null || pairs.length === 0 ? null : t('title', { count: pairs.length });
   const none = last !== null && pairs.length === 0 && words === null;
-  const title = words?.title ?? listTitle ?? t('none.title');
+  /* Pairs past the limit of one read can be hundreds, and all say the same: a count, not rows. */
+  const waiting = last?.untried.filter((pair) => pair.reason === 'limit').length ?? 0;
+  const untried = last?.untried.filter((pair) => pair.reason !== 'limit') ?? [];
+  const title = words?.title ?? listTitle ?? t(waiting > 0 ? 'none.soFar' : 'none.title');
   const body = words?.body ?? (none ? t('none.body', { count: last.branches, base: last.base }) : t('lead'));
   const titleId = `${idPrefix}-title`;
   const quietTitleId = `${idPrefix}-quiet`;
@@ -209,9 +212,12 @@ export function HarnessConflictsView({ conflicts }: { conflicts: HarnessConflict
           <h3 id={`${idPrefix}-untried`} className="text-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">
             {t('untried.title', { count: last.untried.length })}
           </h3>
-          <ul className="flex flex-col gap-2.5">
-            {last.untried.map((pair) => <QuietPair key={pair.id} a={pair.a} b={pair.b} files={pair.files} reason={untriedReason(pair, t)} t={t} />)}
-          </ul>
+          {untried.length > 0 ? (
+            <ul className="flex flex-col gap-2.5">
+              {untried.map((pair) => <QuietPair key={pair.id} a={pair.a} b={pair.b} files={pair.files} reason={untriedReason(pair, t)} t={t} />)}
+            </ul>
+          ) : null}
+          {waiting > 0 ? <p className={PROSE}>{t('untried.limit', { count: waiting })}</p> : null}
         </section>
       ) : null}
     </>

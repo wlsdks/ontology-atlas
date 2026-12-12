@@ -46,12 +46,13 @@
   "untried": {
     "title": "{count, plural, one {# pair not compared} other {# pairs not compared}}",
     "uncommitted": "The shared change is not committed yet on {branch}.",
-    "limit": "Atlas compares 200 pairs at a time, the ones that change the same files first. Compare again for the rest.",
+    "limit": "{count, plural, one {# pair waits} other {# pairs wait}} for a later comparison. Atlas compares 200 at a time, the ones that change the same files first. Compare again for the rest.",
     "failed": "Git could not finish this merge."
   },
   "settled": "{a} and {b} no longer collide.",
   "none": {
     "title": "No branches collide",
+    "soFar": "No collision found so far",
     "body": "{count, plural, one {# branch was} other {# branches were}} compared, with {base} too. Only committed changes count."
   },
   "one": {
