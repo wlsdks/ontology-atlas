@@ -7,7 +7,7 @@
  * namespace as `useTranslations` names it (`download`, `topology.startSteps.analyze`): the client
  * receives that subtree and nothing beside it.
  *
- * `gateway-messages.test.ts` walks the import graph of those pages and fails when this list and the
+ * `gateway-messages.contract.test.ts` walks the import graph of those pages and fails when this list and the
  * namespaces their client modules ask for differ in either direction.
  */
 export const GATEWAY_MESSAGE_PATHS = [

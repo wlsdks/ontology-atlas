@@ -359,12 +359,21 @@ export const FORBIDDEN_PATTERN_CONTRACTS = Object.freeze([
   'tests/contract/routes/retired-routes.contract.test.ts',
 ]);
 
+/**
+ * Each part of the app loads a listed set of message files, and a part that reads one more shows a
+ * raw key. These walk the source from each screen and page, so no import edge reaches them.
+ */
+export const LOADED_MESSAGE_CONTRACTS = Object.freeze([
+  'tests/contract/messages/gateway-messages.contract.test.ts',
+  'tests/contract/messages/workbench-namespaces.contract.test.ts',
+]);
+
 export function coreContractFiles(list = (directory) => (existsSync(directory) ? readdirSync(directory, { recursive: true }) : [])) {
   return unique([
     ...CORE_CONTRACT_DIRECTORIES.flatMap((directory) =>
       list(directory).map((name) => `${directory}/${String(name).replaceAll('\\', '/')}`),
     ),
-    ...FORBIDDEN_PATTERN_CONTRACTS.filter((path) => list(path.slice(0, path.lastIndexOf('/'))).some((name) => path.endsWith(`/${name}`))),
+    ...[...FORBIDDEN_PATTERN_CONTRACTS, ...LOADED_MESSAGE_CONTRACTS].filter((path) => list(path.slice(0, path.lastIndexOf('/'))).some((name) => path.endsWith(`/${name}`))),
   ]).filter((path) => CONTRACT_FILE.test(path)).sort();
 }
 
