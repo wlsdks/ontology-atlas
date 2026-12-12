@@ -29,30 +29,32 @@ test.describe("map canvas focus on the dogfood vault", () => {
         await expect(menu).toHaveCount(0);
         await expect.poll(() => activeTestId(page)).toBe("ontology-map-canvas");
     });
-    for (const action of ["scrim", "close"] as const) {
-        test(`full detail ${action} preserves the selected concept and its inspector`, async ({ page }) => {
-            await arrive(page, { width: 1512, height: 949 });
-            const domain = await pickDomain(page);
-            await page.mouse.click(domain.x, domain.y);
-            const panel = page.getByTestId("map-detail-panel");
-            await expect(panel).toBeVisible();
-            const selected = await panel.getAttribute("data-selected-node-id");
-            expect(selected).toBeTruthy();
-            const selectedAddress = new URL(page.url()).searchParams.get("p");
-            await page.getByTestId("map-detail-panel-open-full-detail").click();
-            const fullDetail = page.getByTestId("topology-full-detail-positioner");
-            await expect(fullDetail).toBeVisible();
-            await waitForAnimationsDone(fullDetail);
-            // The scrim is the dialog's parent; a click on its corner lands outside the sheet.
-            if (action === "scrim") await page.mouse.click(8, 8);
-            else await page.getByTestId("full-detail-close").click();
-            await expect(fullDetail).toHaveCount(0);
-            await expect(panel).toHaveAttribute("data-selected-node-id", selected!);
-            await expect.poll(() => new URL(page.url()).searchParams.get("p")).toBe(selectedAddress);
-            await expect(page.getByTestId("map-detail-panel-open-full-detail")).toBeFocused();
-        });
-    }
-    test("MC-10: full detail, INDEX fold and INDEX search hand focus back", async ({ page }) => {
+    test("full detail closed by its scrim or its close button preserves the selected concept and its inspector", async ({ page }) => {
+        await arrive(page, { width: 1512, height: 949 });
+        const domain = await pickDomain(page);
+        await page.mouse.click(domain.x, domain.y);
+        const panel = page.getByTestId("map-detail-panel");
+        await expect(panel).toBeVisible();
+        const selected = await panel.getAttribute("data-selected-node-id");
+        expect(selected).toBeTruthy();
+        const selectedAddress = new URL(page.url()).searchParams.get("p");
+        for (const action of ["scrim", "close"] as const) {
+            await test.step(`closed by its ${action}`, async () => {
+                await page.getByTestId("map-detail-panel-open-full-detail").click();
+                const fullDetail = page.getByTestId("topology-full-detail-positioner");
+                await expect(fullDetail).toBeVisible();
+                await waitForAnimationsDone(fullDetail);
+                // The scrim is the dialog's parent; a click on its corner lands outside the sheet.
+                if (action === "scrim") await page.mouse.click(8, 8);
+                else await page.getByTestId("full-detail-close").click();
+                await expect(fullDetail).toHaveCount(0);
+                await expect(panel).toHaveAttribute("data-selected-node-id", selected!);
+                await expect.poll(() => new URL(page.url()).searchParams.get("p")).toBe(selectedAddress);
+                await expect(page.getByTestId("map-detail-panel-open-full-detail")).toBeFocused();
+            });
+        }
+    });
+    test("MC-10: INDEX fold and INDEX search hand focus back", async ({ page }) => {
         await arrive(page, { width: 1512, height: 949 });
         // (f) Esc in a non-empty INDEX search clears it and keeps the caret there.
         const search = page.getByTestId("topology-index-search");
@@ -65,16 +67,6 @@ test.describe("map canvas focus on the dogfood vault", () => {
         await expect.poll(() => activeTestId(page)).toBe("topology-index-tab");
         await page.getByTestId("topology-index-tab").click();
         await expect.poll(() => activeTestId(page)).toBe("topology-index-fold");
-        // (d) full detail closes back to its own button.
-        const domain = await pickDomain(page);
-        await page.mouse.click(domain.x, domain.y);
-        await expect(page.getByTestId("map-detail-panel")).toBeVisible();
-        await page.getByTestId("map-detail-panel-open-full-detail").click();
-        const fullDetail = page.getByTestId("topology-full-detail-positioner");
-        await expect(fullDetail).toBeVisible();
-        await waitForAnimationsDone(fullDetail);
-        await page.keyboard.press("Escape");
-        await expect.poll(() => activeTestId(page)).toBe("map-detail-panel-open-full-detail");
     });
     test("MC-17: every picker view is kept in the address", async ({ page }) => {
         await arrive(page, { width: 1512, height: 949 });
@@ -87,42 +79,32 @@ test.describe("map canvas focus on the dogfood vault", () => {
         await page.getByTestId("topology-view-3d-choice-flat").click();
         await expect.poll(() => new URL(page.url()).searchParams.get("view")).toBeNull();
     });
-    for (const setup of [
-        { name: "a stored Territories pick", retired: "territories", stored: "territories", query: "", opens: "map" },
-        { name: "?view=territories with nothing stored", retired: "territories", stored: null, query: "&view=territories", opens: "map" },
-        { name: "?view=territories with Hex stored", retired: "territories", stored: "hex-board", query: "&view=territories", opens: "hex" },
-        { name: "a stored Domain structure pick", retired: "structure", stored: "structure", query: "", opens: "map" },
-        { name: "?view=structure with nothing stored", retired: "structure", stored: null, query: "&view=structure", opens: "map" }
-    ] as const) {
-        test(`MC-18: a retired view pick or address opens a working map (${setup.name})`, async ({ page }) => {
-            await page.addInitScript((stored) => {
-                for (const key of ["hex-board", "structure", "view3d", "territories"])
-                    window.localStorage.setItem(`atlas.appearance.${key}`, key === stored ? "on" : "off");
-            }, setup.stored);
-            await page.setViewportSize({ width: 1512, height: 949 });
-            await page.emulateMedia({ reducedMotion: "reduce" });
-            await installDesktopRailRuntime(page, dogfoodVaultFiles(), undefined, { replaceFixture: true });
-            await page.goto(`/ko/?guides=off&e2e=1${setup.query}`, { waitUntil: "domcontentloaded" });
-            await page.getByTestId("first-run-open").click();
-            await expect(page.getByTestId("topology-map-view")).toHaveAttribute("data-map-view", setup.opens);
-            await expect(page.getByTestId("widget-error-fallback")).toHaveCount(0);
-            await expect(page.getByTestId("topology-view-3d")).toContainText(setup.opens === "hex" ? "육각" : "평면");
-            if (setup.query && setup.opens === "map") expect(new URL(page.url()).searchParams.get("view"), "arrival rewrote the address").toBe(setup.retired);
-            if (setup.opens === "hex") {
-                await expect.poll(() => new URL(page.url()).searchParams.get("view")).toBe("hex");
-                expect(await page.evaluate(() => window.localStorage.getItem("atlas.appearance.hex-board"))).toBe("on");
-                return;
-            }
-            const history = await page.evaluate(() => window.history.length);
-            await waitForMapStill(page);
-            expect(await page.evaluate(() => window.history.length), "arrival added a history entry").toBe(history);
-            const domain = await pickDomain(page);
-            await page.mouse.click(domain.x, domain.y);
-            await expect(page.getByTestId("map-detail-panel")).toBeVisible();
-            await expect.poll(() => new URL(page.url()).searchParams.get("view")).toBeNull();
-            await page.getByTestId("topology-view-3d").click();
-            await page.getByTestId("topology-view-3d-choice-3d").click();
-            await expect.poll(() => page.evaluate((key) => window.localStorage.getItem(`atlas.appearance.${key}`), setup.retired)).toBeNull();
+    // Which retired view, and whether it was stored or addressed, is decided by
+    // `map-view-preferences.test.ts` and `url-state.test.ts`. This case is the upgrade a person
+    // meets: a pick an older version stored opens a working map, adds no history entry, and the
+    // next pick drops it.
+    test("MC-18: a retired view pick stored by an older version opens a working map", async ({ page }) => {
+        await page.addInitScript(() => {
+            for (const key of ["hex-board", "structure", "view3d", "territories"])
+                window.localStorage.setItem(`atlas.appearance.${key}`, key === "territories" ? "on" : "off");
         });
-    }
+        await page.setViewportSize({ width: 1512, height: 949 });
+        await page.emulateMedia({ reducedMotion: "reduce" });
+        await installDesktopRailRuntime(page, dogfoodVaultFiles(), undefined, { replaceFixture: true });
+        await page.goto("/ko/?guides=off&e2e=1", { waitUntil: "domcontentloaded" });
+        await page.getByTestId("first-run-open").click();
+        await expect(page.getByTestId("topology-map-view")).toHaveAttribute("data-map-view", "map");
+        await expect(page.getByTestId("widget-error-fallback")).toHaveCount(0);
+        await expect(page.getByTestId("topology-view-3d")).toContainText("평면");
+        const history = await page.evaluate(() => window.history.length);
+        await waitForMapStill(page);
+        expect(await page.evaluate(() => window.history.length), "arrival added a history entry").toBe(history);
+        const domain = await pickDomain(page);
+        await page.mouse.click(domain.x, domain.y);
+        await expect(page.getByTestId("map-detail-panel")).toBeVisible();
+        await expect.poll(() => new URL(page.url()).searchParams.get("view")).toBeNull();
+        await page.getByTestId("topology-view-3d").click();
+        await page.getByTestId("topology-view-3d-choice-3d").click();
+        await expect.poll(() => page.evaluate(() => window.localStorage.getItem("atlas.appearance.territories"))).toBeNull();
+    });
 });

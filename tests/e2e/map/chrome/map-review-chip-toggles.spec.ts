@@ -8,7 +8,7 @@ import { waitForMapStill } from "../../settle";
  * A control may wear the active tone and `aria-pressed` only while the thing it names is on,
  * so pressing the review chip again must close the panel.
  */
-test("the meaning-review chip states its own state and closes when pressed again", async ({ page }) => {
+test("the agent chip states its own state, closes when pressed again, and the map regains its width", async ({ page }) => {
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 1512, height: 900 });
   await installDesktopRailRuntime(page, storefrontSampleFiles(), READY_AGENT, { replaceFixture: true });
@@ -17,12 +17,17 @@ test("the meaning-review chip states its own state and closes when pressed again
 
   const chip = page.getByTestId("topology-vault-agent-toggle");
   const panel = page.getByTestId("analysis-workbench");
+  const canvasWidth = () =>
+    page.evaluate(() => Math.round(document.querySelector('[data-testid="ontology-map-canvas"]')!.getBoundingClientRect().width));
   await expect(chip).toHaveAttribute("aria-expanded", "false");
   await expect(panel).toHaveCount(0);
+  const wide = await canvasWidth();
+  expect(wide, "the map is already narrow, so the spec spins idle").toBeGreaterThan(1200);
 
   await chip.click();
   await expect(panel).toBeVisible();
   await expect(chip, "the panel is open but the chip does not report a pressed state").toHaveAttribute("aria-expanded", "true");
+  await expect.poll(canvasWidth, { message: "the open panel did not take its room from the map" }).toBeLessThan(wide - 100);
 
   // The same press closes it: a lit control that ignores a press is not a control.
   await chip.click();
@@ -31,9 +36,7 @@ test("the meaning-review chip states its own state and closes when pressed again
 
   // The map gets its width back when the panel goes. The panel leaves on a transition, so the
   // width is read until it has come back rather than once on the frame the panel unmounted.
-  await expect
-    .poll(() => page.evaluate(() => document.querySelector('[data-testid="ontology-map-canvas"]')!.getBoundingClientRect().width))
-    .toBeGreaterThan(1200);
+  await expect.poll(canvasWidth, { message: "the map did not regain its width after closing" }).toBe(wide);
 });
 
 /**

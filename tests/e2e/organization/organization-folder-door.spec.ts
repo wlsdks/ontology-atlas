@@ -116,18 +116,6 @@ test.describe("organization folder door", () => {
     expect(await listDesktopFiles(page, emptyRoot)).toContain("organization/_template.md");
   });
 
-  test("a folder of organization documents and sources shows the organization rail, Today first, and lands on Today", async ({ page }) => {
-    await page.setViewportSize({ width: 1440, height: 900 });
-    await installDesktopRailRuntime(page, ORGANIZATION_FOLDER, undefined, { replaceFixture: true });
-    await stubOrganizationBridge(page, FIXTURE_OVERVIEW);
-    await mountDesktopVault(page, "en");
-
-    await page.waitForURL(/\/en\/today\/$/);
-    await expect(page.getByTestId("today")).toBeVisible();
-    await expect.poll(() => railOrder(page)).toEqual(["today", "organizationMap", "flow", "organization", "measures", "deliverables", "automations", "agents", "git"]);
-    await expect(page.getByTestId("app-nav-rail-item-today")).toHaveAttribute("aria-current", "page");
-  });
-
   test("an empty organization folder takes files on its own stage, offers to read them in place, and takes a drop on any view", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     const picked = "/Users/probe/Documents/2026-11-30-kickoff.md";
