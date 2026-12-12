@@ -416,7 +416,7 @@ jobs:
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: src-tauri
-          shared-key: windows-differential
+          shared-key: windows-goldens-program
           lookup-only: true
           save-if: false
 
@@ -427,7 +427,7 @@ jobs:
           workspaces: src-tauri
           # Only main saves: an entry a pull request saves is readable by that pull request alone.
           save-if: ${{ github.ref == 'refs/heads/main' }}
-          shared-key: windows-differential
+          shared-key: windows-goldens-program
 
       - name: Install dependencies
         if: env.PLANNED == 'true'

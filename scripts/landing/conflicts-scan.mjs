@@ -8,6 +8,7 @@
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 
+import { formatWorktreeOverlaps, worktreeOverlaps } from '../lib/landing/worktree-overlap.mjs';
 import { landedPoint, makeGit, selectBranches } from './bundle-branches.mjs';
 
 /** `gh pr list` returns at most this many files per pull request. */
@@ -35,7 +36,8 @@ const HELP = `Usage:
 
 List open pull requests (and local branches matching --match, e.g. 'feat/round3-*')
 whose changed files overlap this branch's, and trial-merge this branch with each
-overlapping head. Read-only: one gh call, no GitHub writes, no ref changes.
+overlapping head. Also names the other worktrees of this clone, pushed or not,
+that change the same files. Read-only: one gh call, no GitHub writes, no ref changes.
 Exit 0 = no conflict, 1 = conflicts found, 2 = the scan could not run.`;
 
 /** Files `ref` changes relative to `base`, ignoring commits `base` already has as a squash. */
@@ -171,6 +173,8 @@ export function runScan(argv, { io = console, cwd = process.cwd(), listPrs = lis
     }
     const result = scanConflicts(git, { base: args.base, head: args.head, candidates, fetch: args.fetch });
     io.log(args.json ? JSON.stringify(result, null, 2) : formatScan(result));
+    const unpushed = args.json || args.head !== 'HEAD' ? '' : formatWorktreeOverlaps(worktreeOverlaps({ cwd, base: args.base }));
+    if (unpushed) io.log(unpushed.trimEnd());
     return result.rows.some((row) => row.state === 'conflict') ? 1 : 0;
   } catch (error) {
     io.error(`[conflicts] ${error.message}`);
