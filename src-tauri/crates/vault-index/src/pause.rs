@@ -10,6 +10,11 @@ pub enum Point {
     BeforePlanLock,
     /// `vectors::plan`, after each batch of files it forgot or read was written.
     AfterPlanBatch,
+    /// A reader of `vectors.sqlite`, after its file is open and before its first read, when SQLite
+    /// opens the `-wal` and `-shm` beside it by name.
+    ReaderOpened,
+    /// A removal of an index file, about to wait for a reader between its open and first read.
+    RemovalWaits,
 }
 
 type Hook = (Point, PathBuf, Box<dyn FnOnce() + Send>);

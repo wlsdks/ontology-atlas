@@ -459,6 +459,7 @@ fn ledger_round_trips_with_camel_case_names() {
             gone: false,
             long_commands: None,
             long_commands_skipped: 0,
+            wait_rule: 1,
         }],
         checks: vec![CheckRow {
             at_ms: 30,
@@ -485,6 +486,7 @@ fn ledger_round_trips_with_camel_case_names() {
             },
             judgment: Some(judgment()),
             undone_at_ms: None,
+            wait_rule: 1,
         }],
     };
     round_trip(
@@ -499,7 +501,7 @@ fn ledger_round_trips_with_camel_case_names() {
                 "figures": [{ "kind": "longSession", "figure": null, "count": 0, "cost": 0.0 }],
                 "largest": [{ "kind": "bigOutput", "name": "other", "atMs": 16, "figure": 20000.0 }],
                 "hooks": [{ "name": "Stop", "runs": 2, "totalMs": 300 }],
-                "skippedLines": 1, "gone": false
+                "skippedLines": 1, "gone": false, "waitRule": 1
             }],
             "checks": [{ "atMs": 30, "filesRead": 1, "load": load_wire() }],
             "keeps": [{
@@ -512,7 +514,8 @@ fn ledger_round_trips_with_camel_case_names() {
                     "indexSha256": "bb"
                 },
                 "judgment": { "kind": "same", "low": 1.5, "high": 3.5, "sessions": 15 },
-                "undoneAtMs": null
+                "undoneAtMs": null,
+                "waitRule": 1
             }]
         }),
     );
@@ -1644,6 +1647,14 @@ mod runtime_criteria {
             format!(
                 r#"{{"type":"user","sessionId":"{id}","timestamp":"2027-01-14T10:02:40.000Z","message":{{"role":"user","content":[{{"type":"tool_result","tool_use_id":"t3","content":"PLANTED-TOOL-OUTPUT-q8v2"}}]}}}}"#
             ),
+            // A command run once that only waits, probing the planted port and path: a waiting
+            // turn by its text, which the count alone keeps.
+            format!(
+                r#"{{"type":"assistant","sessionId":"{id}","timestamp":"2027-01-14T10:03:0{lag}.000Z","message":{{"id":"m4","role":"assistant","usage":{{"input_tokens":10,"output_tokens":5}},"content":[{{"type":"tool_use","id":"t4","name":"Bash","input":{{"command":"until curl -sf http://127.0.0.1:47913/PLANTED-COMMAND-q8v2/Users/planted-q8v2/secret/path.txt; do sleep 5; done"}}}}]}}}}"#
+            ),
+            format!(
+                r#"{{"type":"user","sessionId":"{id}","timestamp":"2027-01-14T10:03:20.000Z","message":{{"role":"user","content":[{{"type":"tool_result","tool_use_id":"t4","content":"PLANTED-TOOL-OUTPUT-q8v2"}}]}}}}"#
+            ),
         ]
         .join("\n")
             + "\n"
@@ -1768,6 +1779,17 @@ mod runtime_criteria {
             assert!(overlap["figure"]
                 .as_f64()
                 .is_some_and(|minutes| minutes > 0.0));
+            let waiting = session["figures"]
+                .as_array()
+                .expect("figures")
+                .iter()
+                .find(|figure| figure["kind"] == "waitTurns")
+                .expect("a waiting-turns figure");
+            assert_eq!(
+                waiting["figure"].as_f64(),
+                Some(2.0),
+                "the rerun and the command that only waits, as one number"
+            );
         }
         assert_eq!(intervals, 20, "two long commands in each of ten sessions");
         assert_clean(&world.logs.lock().unwrap().join("\n"), "the log");
@@ -1929,6 +1951,7 @@ mod runtime_criteria {
             ));
         };
         call(1, 1, 171, "pnpm build");
+        // Eleven waiting turns: the first status check only waits, the ten after it run again.
         for n in 2..=12 {
             let start = 180 + n * 20;
             call(n, start, start + 1, "gh run view 1");
@@ -1962,7 +1985,7 @@ mod runtime_criteria {
         actions::notice_shown(&runtime, &world.repo).expect("notice");
         check(&world, &runtime);
         assert_eq!(figure_of(&world, 1, Kind::Overlap), Some(0.0));
-        assert_eq!(figure_of(&world, 1, Kind::WaitTurns), Some(10.0));
+        assert_eq!(figure_of(&world, 1, Kind::WaitTurns), Some(11.0));
 
         world.session_of(
             &world.repo.clone(),
@@ -2013,6 +2036,7 @@ mod runtime_criteria {
             row.figures
                 .retain(|figure| !matches!(figure.kind, Kind::WaitTurns | Kind::Overlap));
             row.long_commands = None;
+            row.wait_rule = 0;
         }
         store
             .save_ledger(&world.key(), &ledger)
@@ -2029,7 +2053,7 @@ mod runtime_criteria {
         check(&world, &runtime);
         // Its first line once to place it in this repository, then the whole file.
         assert_eq!(opened(&world, before), 2, "the old row is read again");
-        assert_eq!(figure_of(&world, 1, Kind::WaitTurns), Some(10.0));
+        assert_eq!(figure_of(&world, 1, Kind::WaitTurns), Some(11.0));
         assert!(world.store().ledger(&world.key()).sessions[0]
             .long_commands
             .is_some());
@@ -2038,6 +2062,45 @@ mod runtime_criteria {
         world.clock.advance(MINUTE_MS);
         check(&world, &runtime);
         assert_eq!(opened(&world, before), 0, "and only once");
+    }
+
+    #[test]
+    fn a_row_counted_under_the_earlier_waiting_rule_is_counted_again_once() {
+        let world = World::new("earlier-rule");
+        let runtime = world.runtime_with(Arc::new(KeyedContractParts {
+            keys: Mutex::new(Vec::new()),
+        }));
+        world.session_of(
+            &world.repo.clone(),
+            &id(1),
+            &busy_session(&id(1), 0),
+            T0 - HOUR_MS,
+        );
+        actions::notice_shown(&runtime, &world.repo).expect("notice");
+        check(&world, &runtime);
+        // The row as the rule before `WAIT_RULE` left it: reruns only, and no rule recorded.
+        let store = world.store();
+        let mut ledger = store.ledger(&world.key());
+        for row in &mut ledger.sessions {
+            for figure in &mut row.figures {
+                if figure.kind == Kind::WaitTurns {
+                    figure.figure = Some(10.0);
+                    figure.count = 10;
+                }
+            }
+            row.wait_rule = 0;
+        }
+        store
+            .save_ledger(&world.key(), &ledger)
+            .expect("earlier ledger");
+
+        world.clock.advance(MINUTE_MS);
+        check(&world, &runtime);
+        assert_eq!(figure_of(&world, 1, Kind::WaitTurns), Some(11.0));
+        assert_eq!(
+            world.store().ledger(&world.key()).sessions[0].wait_rule,
+            WAIT_RULE
+        );
     }
 
     #[test]
@@ -2272,6 +2335,10 @@ mod runtime_criteria {
         assert!(started(&check_now_ends(&world, &runtime)));
         let ledger = world.store().ledger(&world.key());
         assert_eq!(ledger.keeps.len(), 1, "the Keep survives the check's end");
+        assert_eq!(
+            ledger.keeps[0].wait_rule, WAIT_RULE,
+            "a Keep made now is judged under today's waiting rule"
+        );
         assert_eq!(ledger.sessions.len(), 3, "and so does the check's read");
         assert_eq!(ledger.checks.len(), 2);
 

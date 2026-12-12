@@ -529,6 +529,27 @@ describe('focused checks --slice', () => {
     assert.ok(ran.some((c) => /^pnpm build:unless-built && PLAYWRIGHT_STATIC=1 .*web-surface-smoke/.test(c)), ran.join('\n'));
   });
 
+  it('lists a spec that reads the built site as it runs, so a copied line passes', () => {
+    const output = [];
+    runSuggestFocusedChecks({
+      argv: ['--', 'src/shared/lib/desktop-shell/desktop-shell.ts'],
+      stdout: { write: (text) => output.push(text) },
+      spawn() { return { status: 0, stdout: '' }; },
+    });
+    const listed = output.join('').split('\n').filter((line) => line.includes('web-surface-smoke'));
+    assert.ok(listed.length > 0 && listed.every((line) => line.includes('pnpm build:unless-built && PLAYWRIGHT_STATIC=1 ')), listed.join('\n'));
+  });
+
+  it('names the built command for a spec a slice leaves out', () => {
+    const output = [];
+    runSuggestFocusedChecks({
+      argv: ['--', '--run', '--slice', 'src/shared/lib/desktop-shell/desktop-shell.ts'],
+      stdout: { write: (text) => output.push(text) },
+      spawn() { return { status: 0, stdout: '' }; },
+    });
+    assert.match(output.join(''), /Alone it passes only built: pnpm build:unless-built && PLAYWRIGHT_STATIC=1 pnpm exec playwright test tests\/e2e\/web-surface-smoke\.spec\.ts/);
+  });
+
   it('runs the Unknowns specs for an edit to the screen or its reader', () => {
     for (const path of [
       'src/views/unknowns/ui/UnknownsPage.tsx',

@@ -86,6 +86,14 @@ when a lane will start it (an `mcp/` or `cli/` change, or a selected script
 test whose imports enter `mcp/`); a Rust-only change runs no Rust in the hook,
 because CI compiles, lints and tests it on every OS it ships on.
 
+The unit lane remembers which test files passed at which tree
+(`scripts/lib/prepush/unit-pass-record.mjs`, kept in the Git directory). The
+next push reruns only the files that failed, were not run, or reach a path
+changed since that tree through the import graph. Any doubt runs every planned
+file: no record, another Node, a changed path the graph cannot follow (anything
+but code and JSON under `app/` or `src/`), or a test that reads files itself.
+CI runs every affected file either way.
+
 Rust runs in `windows-beta-check.yml`, on a pull request or push that touches
 native inputs. `node scripts/ci/rust-test-crates.mjs` splits the workspace: a
 crate with no OS branch (`cfg(windows)`, `cfg(unix)`, `cfg(target_os)`,
@@ -239,7 +247,7 @@ before relying on it.
 | Lane | Budget | Measured | What it guards |
 |---|---|---|---|
 | **pre-push, whole hook** | 90 s | **50 s** for one web file, three lanes, against 54 s and six lanes before the cut (both 2026-11-30); the unit lane is 49-53 s of it | the common failure, found before CI |
-| pre-push `unit` | — | 49-53 s for one web file (2026-11-30); skipped when every change since the merge base passed `checks:changed -- --run` on the same content | the tests that import the change |
+| pre-push `unit` | — | 49-53 s for one web file (2026-11-30); after one failed file of 105, the next push ran 5 files in 14 s against 105 s (2026-12-12); skipped when every change since the merge base passed `checks:changed -- --run` on the same content | the tests that import the change |
 | pre-push `typecheck` · `lint` · `scripts` | — | 2-8 s · 2-3 s · 14 s for this branch's script tests (2026-11-30) | types, ESLint on the changed files, the Node tests a changed script maps |
 | **PR CI, wall clock** | 8 min | plan 25 s, then the slowest job | — |
 | Checks · Check impact plan | 25 s | 21 s avg | a missing plan is RED |

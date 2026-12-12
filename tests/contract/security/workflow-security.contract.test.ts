@@ -893,7 +893,7 @@ function linuxBuildProblems(release: string): string[] {
 
   const floor = stepNamed(block, "Refuse a program that needs a glibc newer than 2.35");
   check(floor.includes("node scripts/verify-linux/check-glibc-floor.mjs --max=2.35 "), "the glibc floor is not 2.35");
-  for (const unpack of ["dpkg-deb -x linux-upload/*.deb", "rpm2cpio linux-upload/*.rpm", "--appimage-extract"]) {
+  for (const unpack of ["dpkg-deb -x linux-upload/*.deb", "bsdtar -xf linux-upload/*.rpm", "--appimage-extract"]) {
     check(floor.includes(unpack), `the glibc check does not unpack ${unpack}`);
   }
   return problems;

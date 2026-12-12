@@ -6,6 +6,7 @@ use rusqlite::{Connection, ErrorCode, OpenFlags, OptionalExtension};
 use std::fs::{self, File, OpenOptions};
 use std::io;
 use std::path::{Path, PathBuf};
+use std::sync::{Condvar, Mutex, MutexGuard};
 use std::time::{Duration, SystemTime};
 
 pub(crate) const SEARCH_FILE: &str = "search.sqlite";
@@ -296,6 +297,8 @@ pub(crate) fn open_reader(dir: &Path) -> rusqlite::Result<Option<Connection>> {
 /// `None` while the file is missing, empty or of another version; reading never creates it.
 pub(crate) fn open_store_reader(dir: &Path, store: &Store) -> rusqlite::Result<Option<Connection>> {
     let path = store_path(dir, store);
+    // Counted from before the file is looked at until SQLite has opened its `-wal` and `-shm`.
+    let attaching = Attaching::begin(&path);
     if fs::metadata(&path)
         .map(|meta| meta.len() == 0)
         .unwrap_or(true)
@@ -303,10 +306,91 @@ pub(crate) fn open_store_reader(dir: &Path, store: &Store) -> rusqlite::Result<O
         return Ok(None);
     }
     let conn = Connection::open_with_flags(&path, open_flags())?;
+    #[cfg(feature = "test-hooks")]
+    if store.file == VECTORS_FILE {
+        crate::pause::reached(crate::pause::Point::ReaderOpened, dir);
+    }
     conn.busy_timeout(BUSY_TIMEOUT)?;
     conn.execute_batch("PRAGMA query_only=1;")?;
     let version: i32 = conn.query_row("PRAGMA user_version", [], |row| row.get(0))?;
+    drop(attaching);
     Ok((version == store.version).then_some(conn))
+}
+
+/// Readers of this process between opening a store file and their first read, per file. Writers
+/// open, retire and make files under the folder's writer lock; readers take no lock. SQLite opens
+/// the `-wal` and `-shm` beside a file by name at a connection's first read
+/// (`pagerOpenWalIfPresent`) and never again, and closes a connection whose file was moved
+/// without touching those names (`databaseIsUnmoved`). A reader whose file was removed in between
+/// and made again at its path would take the new file's log and reset their shared index under
+/// the new file's writer: `database disk image is malformed`, `disk I/O error`, or SIGBUS. So a
+/// store file goes only once no reader is in between (`retire_unattached`).
+static ATTACHING: Mutex<Vec<(PathBuf, usize)>> = Mutex::new(Vec::new());
+/// Signalled each time a reader's first read is done.
+static ATTACHED: Condvar = Condvar::new();
+
+fn attaching_readers() -> MutexGuard<'static, Vec<(PathBuf, usize)>> {
+    ATTACHING
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
+/// One reader of a file between its open and its first read, counted until it is dropped.
+struct Attaching(PathBuf);
+
+impl Attaching {
+    fn begin(path: &Path) -> Attaching {
+        let mut readers = attaching_readers();
+        match readers.iter_mut().find(|(file, _)| file == path) {
+            Some((_, count)) => *count += 1,
+            None => readers.push((path.to_path_buf(), 1)),
+        }
+        Attaching(path.to_path_buf())
+    }
+}
+
+impl Drop for Attaching {
+    fn drop(&mut self) {
+        let mut readers = attaching_readers();
+        if let Some(index) = readers.iter().position(|(file, _)| *file == self.0) {
+            let last = readers.get_mut(index).is_some_and(|(_, count)| {
+                *count -= 1;
+                *count == 0
+            });
+            if last {
+                readers.swap_remove(index);
+            }
+        }
+        ATTACHED.notify_all();
+    }
+}
+
+/// Removes a store file, or renames it to `to`, with its `-wal` and `-shm`, once no reader of
+/// this process is between opening it and its first read (`ATTACHING`); the lock is kept until
+/// the names are gone, so none opens in between. The wait is that read's.
+fn retire_unattached(path: &Path, to: Option<&Path>) -> io::Result<()> {
+    let mut readers = attaching_readers();
+    while readers.iter().any(|(file, _)| file == path) {
+        #[cfg(feature = "test-hooks")]
+        {
+            drop(readers);
+            if let Some(dir) = path.parent() {
+                crate::pause::reached(crate::pause::Point::RemovalWaits, dir);
+            }
+            readers = attaching_readers();
+            if !readers.iter().any(|(file, _)| file == path) {
+                break;
+            }
+        }
+        readers = ATTACHED
+            .wait(readers)
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+    }
+    match to {
+        Some(to) if path.exists() => fs::rename(path, to)?,
+        _ => remove_if_present(path)?,
+    }
+    remove_side_files(path)
 }
 
 /// Opens the writer, creating, discarding or setting aside the file as needed. The caller holds
@@ -463,17 +547,12 @@ pub(crate) fn set_aside_file(dir: &Path, file: &str) -> io::Result<()> {
     let path = dir.join(file);
     let damaged = with_suffix(&path, DAMAGED_SUFFIX);
     remove_if_present(&damaged)?;
-    if path.exists() {
-        fs::rename(&path, &damaged)?;
-    }
-    remove_side_files(&path)
+    retire_unattached(&path, Some(&damaged))
 }
 
 /// Removes one index file and its WAL files; the next open starts from nothing.
 pub(crate) fn discard_file(dir: &Path, file: &str) -> io::Result<()> {
-    let path = dir.join(file);
-    remove_if_present(&path)?;
-    remove_side_files(&path)
+    retire_unattached(&dir.join(file), None)
 }
 
 fn remove_side_files(path: &Path) -> io::Result<()> {
@@ -543,9 +622,9 @@ pub(crate) fn delete_locked(dir: &Path, lock: WriterLock) -> io::Result<()> {
     let search = search_path(dir);
     let rows = dir.join(ROWS_FILE);
     let vectors = dir.join(VECTORS_FILE);
-    let search_removed = remove_if_present(&search);
-    let rows_removed = remove_if_present(&rows);
-    let vectors_removed = remove_if_present(&vectors);
+    let search_removed = retire_unattached(&search, None);
+    let rows_removed = retire_unattached(&rows, None);
+    let vectors_removed = retire_unattached(&vectors, None);
     if search_removed.is_err() || rows_removed.is_err() || vectors_removed.is_err() {
         if let Err(error) = search_removed {
             empty_in_place(dir).map_err(|_| error)?;
@@ -607,16 +686,8 @@ pub(crate) fn retire_file(dir: &Path, store: &Store, keep_copy: bool) -> io::Res
         count_deletion(Some(&path));
     }
     remove_if_present(&copy)?;
-    let moved = if keep_copy && path.exists() {
-        fs::rename(&path, &copy)
-    } else {
-        remove_if_present(&path)
-    };
-    match moved {
-        Ok(()) => {
-            remove_side_files(&path)?;
-            Ok(Retired::Removed)
-        }
+    match retire_unattached(&path, keep_copy.then_some(copy.as_path())) {
+        Ok(()) => Ok(Retired::Removed),
         Err(error) => {
             reset_in_place(&path, store).map_err(|_| error)?;
             Ok(Retired::ResetInPlace)

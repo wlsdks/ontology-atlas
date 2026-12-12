@@ -112,13 +112,13 @@ describe('proposals', () => {
     expect(within(evidence).getByTestId('harness-improve-evidence-row')).toHaveTextContent(/^Explorec41e0a7d.*48,210 characters$/);
   });
 
-  it('counts turns spent only checking again, and the context they re-read', () => {
+  it('counts turns spent only waiting or checking, and the context they re-read', () => {
     mount(improveStateFixture({ proposals: [WAIT_TURNS_PROPOSAL] }));
     expect(screen.getByTestId('harness-improve-problem')).toHaveTextContent(
-      'In 4 sessions the agent spent 123 turns only checking again whether something had finished, 61 in the largest. Each of those turns re-read the whole conversation: 25M tokens in all.',
+      'In 4 sessions the agent spent 123 turns only waiting for something to finish or checking whether it had, 61 in the largest. Each of those turns re-read the whole conversation: 25M tokens in all.',
     );
     const evidence = screen.getByTestId('harness-improve-evidence');
-    expect(within(evidence).getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual(['Session', 'Time', 'Checks again']);
+    expect(within(evidence).getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual(['Session', 'Time', 'Waits and checks']);
     expect(within(evidence).getByTestId('harness-improve-evidence-row')).toHaveTextContent(/^7c19e0b2.*61$/);
     expect(screen.getByTestId('harness-improve-preview-note')).toHaveTextContent('name: Wait for one notice');
   });
