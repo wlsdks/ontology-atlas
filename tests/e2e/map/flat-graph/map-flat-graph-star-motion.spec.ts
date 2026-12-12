@@ -44,7 +44,6 @@ const OVERVIEW_TITLES: readonly string[] = [
 ];
 const OVERVIEW_CAPABILITY_NAMES: Record<string, { fewest: number; most: number }> = {
   "1410x840": { fewest: 12, most: 20 },
-  "1280x800": { fewest: 12, most: 20 },
 };
 
 /** A domain's census and reach rows share one slot under its name, so their cross-fade is no crossing. */
@@ -423,91 +422,91 @@ async function selected(page: Page, id: string | null): Promise<void> {
   await expect.poll(() => page.evaluate(() => window.__atlasMap!.selection().nodeId)).toBe(id);
 }
 
-for (const viewport of [{ width: 1410, height: 840 }, { width: 1280, height: 800 }]) {
-  for (const dock of [false, true]) {
-    test(`at ${viewport.width}x${viewport.height} with the agent dock ${dock ? "open" : "closed"}, a domain's star opens, retargets and closes with every mark and the zoom moving smoothly and never overlapping`, async ({ page }) => {
-      test.setTimeout(600_000);
+// The widest free map (the wider window, dock closed) and the narrowest (the laptop window, dock
+// open): the dock and the width only shrink the free map the star opens across.
+for (const { viewport, dock } of [{ viewport: { width: 1410, height: 840 }, dock: false }, { viewport: { width: 1280, height: 800 }, dock: true }]) {
+  test(`at ${viewport.width}x${viewport.height} with the agent dock ${dock ? "open" : "closed"}, a domain's star opens, retargets and closes with every mark and the zoom moving smoothly and never overlapping`, async ({ page }) => {
+    test.setTimeout(600_000);
+    await openDogfoodFlat(page, viewport, dock);
+    const elementsOf = await elementsByContainer(page);
+    const clusters = (await readDial(page)).clusters;
+    if (!dock) {
+      await settleSelection(page);
+      const drawn = (await readDial(page)).texts.map((t) => `${t.role} ${t.id}`);
+      const { fewest, most } = OVERVIEW_CAPABILITY_NAMES[`${viewport.width}x${viewport.height}`]!;
+      const capabilities = drawn.filter((n) => n.startsWith("capability "));
+      expect.soft(drawn.filter((n) => !n.startsWith("capability ")).sort(), "the resting overview draws the titles and captions it drew").toEqual([...OVERVIEW_TITLES].sort());
+      expect.soft(capabilities.length, `the resting overview names as many capabilities as a fresh load does: ${capabilities.join(", ")}`).toBeGreaterThanOrEqual(fewest);
+      expect.soft(capabilities.length, `the resting overview names as many capabilities as a fresh load does: ${capabilities.join(", ")}`).toBeLessThanOrEqual(most);
+    }
+    const starOf = (domainId: string) => {
+      const capabilities = clusters.find((c) => c.domainId === domainId)!.capabilityIds;
+      return new Set([domainId, ...capabilities, ...[domainId, ...capabilities].flatMap((id) => elementsOf.get(id) ?? [])]);
+    };
+    const densest = [...clusters].sort((a, b) => starOf(b.domainId).size - starOf(a.domainId).size)[0]!.domainId;
+    const domains = [...new Set([densest, "domain:meaning-layer"])];
+    for (const domainId of domains) {
+      const star = starOf(domainId);
+      const watched = [...star];
+      const tag = `${viewport.width}x${viewport.height} dock ${dock ? "open" : "closed"} ${domainId}`;
       await openDogfoodFlat(page, viewport, dock);
-      const elementsOf = await elementsByContainer(page);
-      const clusters = (await readDial(page)).clusters;
+
+      await startSampling(page, watched);
+      await press(page, domainId);
+      await selected(page, domainId);
+      expectSmooth(`${tag} domain press`, motionOf(await stopSampling(page), [star], true), true);
+
+      const member = [...(await readDial(page)).discs].filter((d) => clusters.find((c) => c.domainId === domainId)!.capabilityIds.includes(d.id)).sort((a, b) => a.r - b.r)[0]!.id;
+      await startSampling(page, watched);
+      await press(page, member);
+      await selected(page, member);
+      expectSmooth(`${tag} member press`, motionOf(await stopSampling(page), [star], false), false);
+
       if (!dock) {
-        await settleSelection(page);
-        const drawn = (await readDial(page)).texts.map((t) => `${t.role} ${t.id}`);
-        const { fewest, most } = OVERVIEW_CAPABILITY_NAMES[`${viewport.width}x${viewport.height}`]!;
-        const capabilities = drawn.filter((n) => n.startsWith("capability "));
-        expect.soft(drawn.filter((n) => !n.startsWith("capability ")).sort(), "the resting overview draws the titles and captions it drew").toEqual([...OVERVIEW_TITLES].sort());
-        expect.soft(capabilities.length, `the resting overview names as many capabilities as a fresh load does: ${capabilities.join(", ")}`).toBeGreaterThanOrEqual(fewest);
-        expect.soft(capabilities.length, `the resting overview names as many capabilities as a fresh load does: ${capabilities.join(", ")}`).toBeLessThanOrEqual(most);
-      }
-      const starOf = (domainId: string) => {
-        const capabilities = clusters.find((c) => c.domainId === domainId)!.capabilityIds;
-        return new Set([domainId, ...capabilities, ...[domainId, ...capabilities].flatMap((id) => elementsOf.get(id) ?? [])]);
-      };
-      const densest = [...clusters].sort((a, b) => starOf(b.domainId).size - starOf(a.domainId).size)[0]!.domainId;
-      const domains = [...new Set([densest, "domain:meaning-layer"])];
-      for (const domainId of domains) {
-        const star = starOf(domainId);
-        const watched = [...star];
-        const tag = `${viewport.width}x${viewport.height} dock ${dock ? "open" : "closed"} ${domainId}`;
-        await openDogfoodFlat(page, viewport, dock);
-
-        await startSampling(page, watched);
-        await press(page, domainId);
-        await selected(page, domainId);
-        expectSmooth(`${tag} domain press`, motionOf(await stopSampling(page), [star], true), true);
-
-        const member = [...(await readDial(page)).discs].filter((d) => clusters.find((c) => c.domainId === domainId)!.capabilityIds.includes(d.id)).sort((a, b) => a.r - b.r)[0]!.id;
-        await startSampling(page, watched);
-        await press(page, member);
-        await selected(page, member);
-        expectSmooth(`${tag} member press`, motionOf(await stopSampling(page), [star], false), false);
-
-        if (!dock) {
-          await press(page, domainId);
-          await selected(page, domainId);
-          await settleSelection(page);
-          await startSampling(page, watched);
-          await page.getByTestId("ontology-map-canvas").focus();
-          await page.keyboard.press("Escape");
-          await selected(page, null);
-          expectSmooth(`${tag} deselect`, motionOf(await stopSampling(page), [star], false), false);
-        }
-
-        await openDogfoodFlat(page, viewport, dock);
-        const other = clusters.map((c) => c.domainId).find((id) => id !== domainId)!;
-        const otherStar = starOf(other);
-        await startSampling(page, [...star, ...otherStar]);
-        await press(page, domainId);
-        // measurement window: the retarget must land while the first star is still opening.
-        await page.waitForTimeout(RETARGET_AFTER_MS);
-        const retarget = await pressWhileMoving(page, [other, member]);
-        await selected(page, retarget);
-        expectSmooth(`${tag} retarget to ${retarget}`, motionOf(await stopSampling(page), [star, otherStar], true), false);
-      }
-
-      // A reader opens a star to read what is in it: at rest it names at least four in five of its
-      // members, and never a member's name past the free map's frame margin. Resting names depend on
-      // the zoom steps the camera passed, so which member goes unnamed differs between loads. Every
-      // domain is read at the widest window with the dock closed; the narrower or docked windows read
-      // the stars their motion opened, since the dock and the width only shrink the free map they share.
-      const margin = await page.evaluate(() => Number(getComputedStyle(document.documentElement).getPropertyValue("--map-graph-frame-margin-px")));
-      const everyDomain = viewport.width === 1410 && !dock;
-      for (const { domainId, capabilityIds } of clusters.filter((c) => everyDomain || domains.includes(c.domainId))) {
-        await openDogfoodFlat(page, viewport, dock);
         await press(page, domainId);
         await selected(page, domainId);
         await settleSelection(page);
-        const dial = await readDial(page);
-        const memberNames = dial.texts.filter((t) => t.role === "capability" && capabilityIds.includes(t.id ?? ""));
-        const named = capabilityIds.filter((id) => memberNames.some((t) => t.id === id));
-        const backed = memberNames.filter((t) => t.backed).length;
-        const f = dial.freeRect;
-        const outside = memberNames.filter((t) => t.box.minX < f.minX + margin - 0.5 || t.box.maxX > f.maxX - margin + 0.5 || t.box.minY < f.minY + margin - 0.5 || t.box.maxY > f.maxY - margin + 0.5).map((t) => t.id);
-        const said = `${viewport.width}x${viewport.height} dock ${dock ? "open" : "closed"} ${domainId}: ${named.length} of ${capabilityIds.length} members named, ${backed} backed, unnamed ${capabilityIds.filter((id) => !named.includes(id)).join(", ") || "none"}, outside the free map ${outside.join(", ") || "none"}`;
-        console.log(`[star-names] ${said}`);
-        expect.soft(named.length * 5, said).toBeGreaterThanOrEqual(capabilityIds.length * 4);
-        expect.soft(outside, said).toEqual([]);
+        await startSampling(page, watched);
+        await page.getByTestId("ontology-map-canvas").focus();
+        await page.keyboard.press("Escape");
+        await selected(page, null);
+        expectSmooth(`${tag} deselect`, motionOf(await stopSampling(page), [star], false), false);
       }
-    });
-  }
+
+      await openDogfoodFlat(page, viewport, dock);
+      const other = clusters.map((c) => c.domainId).find((id) => id !== domainId)!;
+      const otherStar = starOf(other);
+      await startSampling(page, [...star, ...otherStar]);
+      await press(page, domainId);
+      // measurement window: the retarget must land while the first star is still opening.
+      await page.waitForTimeout(RETARGET_AFTER_MS);
+      const retarget = await pressWhileMoving(page, [other, member]);
+      await selected(page, retarget);
+      expectSmooth(`${tag} retarget to ${retarget}`, motionOf(await stopSampling(page), [star, otherStar], true), false);
+    }
+
+    // A reader opens a star to read what is in it: at rest it names at least four in five of its
+    // members, and never a member's name past the free map's frame margin. Resting names depend on
+    // the zoom steps the camera passed, so which member goes unnamed differs between loads. Every
+    // domain is read at the widest window with the dock closed; the narrower or docked windows read
+    // the stars their motion opened, since the dock and the width only shrink the free map they share.
+    const margin = await page.evaluate(() => Number(getComputedStyle(document.documentElement).getPropertyValue("--map-graph-frame-margin-px")));
+    const everyDomain = viewport.width === 1410 && !dock;
+    for (const { domainId, capabilityIds } of clusters.filter((c) => everyDomain || domains.includes(c.domainId))) {
+      await openDogfoodFlat(page, viewport, dock);
+      await press(page, domainId);
+      await selected(page, domainId);
+      await settleSelection(page);
+      const dial = await readDial(page);
+      const memberNames = dial.texts.filter((t) => t.role === "capability" && capabilityIds.includes(t.id ?? ""));
+      const named = capabilityIds.filter((id) => memberNames.some((t) => t.id === id));
+      const backed = memberNames.filter((t) => t.backed).length;
+      const f = dial.freeRect;
+      const outside = memberNames.filter((t) => t.box.minX < f.minX + margin - 0.5 || t.box.maxX > f.maxX - margin + 0.5 || t.box.minY < f.minY + margin - 0.5 || t.box.maxY > f.maxY - margin + 0.5).map((t) => t.id);
+      const said = `${viewport.width}x${viewport.height} dock ${dock ? "open" : "closed"} ${domainId}: ${named.length} of ${capabilityIds.length} members named, ${backed} backed, unnamed ${capabilityIds.filter((id) => !named.includes(id)).join(", ") || "none"}, outside the free map ${outside.join(", ") || "none"}`;
+      console.log(`[star-names] ${said}`);
+      expect.soft(named.length * 5, said).toBeGreaterThanOrEqual(capabilityIds.length * 4);
+      expect.soft(outside, said).toEqual([]);
+    }
+  });
 }

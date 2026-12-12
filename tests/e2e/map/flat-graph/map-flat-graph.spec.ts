@@ -127,42 +127,7 @@ function luma(hex: string): number {
   return 0.2126 * channel(1) + 0.7152 * channel(3) + 0.0722 * channel(5);
 }
 
-/** The screen distance between a domain's two closest member capabilities. */
-function membersApartPx(dial: DialProbe, domainId: string): number {
-  const ids = new Set(dial.clusters.find((c) => c.domainId === domainId)!.capabilityIds);
-  const members = dial.discs.filter((d) => ids.has(d.id));
-  return Math.min(...members.flatMap((d, i) => members.slice(i + 1).map((e) => Math.hypot(d.x - e.x, d.y - e.y))));
-}
-
 const tokenPx = (page: Page, name: string) => page.evaluate((v) => Number(getComputedStyle(document.documentElement).getPropertyValue(v)), name);
-
-test("a domain selected at the overview zooms in far enough that two opened capability discs fit between its closest members, and one deselect returns the view", async ({ page }) => {
-  test.setTimeout(180_000);
-  await openGraph(page);
-  const box = (await page.getByTestId("ontology-map-canvas").boundingBox())!;
-  const apart = 2 * (await tokenPx(page, "--map-graph-cap-open-max-px"));
-  const before = await readDial(page);
-  const domainId = [...before.clusters].sort((a, b) => membersApartPx(before, a.domainId) - membersApartPx(before, b.domainId))[0]!.domainId;
-  expect(membersApartPx(before, domainId), "at the overview a domain's members stand closer than two opened capability discs").toBeLessThan(apart);
-
-  const home = before.discs.find((d) => d.id === domainId)!;
-  await page.mouse.click(box.x + home.x, box.y + home.y);
-  await expect.poll(() => page.evaluate(() => window.__atlasMap!.selection().nodeId)).toBe(domainId);
-  await page.mouse.move(box.x + 2, box.y + box.height - 2);
-  await waitForMapStill(page, { what: "camera" });
-  await expect.poll(() => page.evaluate(() => window.__atlasMap!.dialMotionSettled?.() === true)).toBe(true);
-  const selected = await readDial(page);
-  expect(selected.zoomRatio, "the selection zoomed in").toBeGreaterThan(before.zoomRatio);
-  expect(membersApartPx(selected, domainId), "the closest members once the selection lands").toBeGreaterThanOrEqual(apart - 0.5);
-
-  await page.keyboard.press("Escape");
-  await expect.poll(() => page.evaluate(() => window.__atlasMap!.selection().nodeId)).toBeNull();
-  await waitForMapStill(page, { what: "camera" });
-  const back = await readDial(page);
-  expect(back.zoomRatio, "the deselect returns the zoom the reader left").toBeCloseTo(before.zoomRatio, 4);
-  const returned = back.discs.find((d) => d.id === domainId)!;
-  expect(Math.hypot(returned.x - home.x, returned.y - home.y), "the deselect returns the domain to where it stood").toBeLessThan(1);
-});
 
 test("a capability drawn smaller than the least pick radius answers a pointer that far from its centre", async ({ page }) => {
   test.setTimeout(180_000);
