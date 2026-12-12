@@ -118,6 +118,17 @@
     "staleNote": {
       "title": "A note about files that are gone",
       "problem": "Every file {note} cites is gone: {paths}."
+    },
+    "waitTurns": {
+      "title": "Wait for one notice, not by checking again",
+      "problem": "In {sessions, plural, one {# session} other {# sessions}} the agent spent {turns, plural, one {# turn} other {# turns}} only checking again whether something had finished, {largest} in the largest. Each of those turns re-read the whole conversation: {tokens} in all.",
+      "trigger": "Ten turns or more in one session that only check again"
+    },
+    "overlap": {
+      "title": "Take turns on heavy commands",
+      "problem": "In {sessions, plural, one {# session} other {# sessions}}, commands of 30 seconds or more ran at the same time as another session's for {minutes}; at the peak {peak} ran at once on this Mac. Builds and tests that overlap slow each other down and can time out.",
+      "limit": "A note can make each agent wait its turn; only a shared lock in your repository's scripts makes it certain. The (i) beside this says how.",
+      "trigger": "Commands of 30 seconds or more overlapping another session's"
     }
   },
   "evidence": {
@@ -130,8 +141,11 @@
       "bigOutput": "Result length",
       "repeatCommand": "Time taken",
       "wideSubagent": "Tool calls",
-      "longCall": "Time taken"
-    }
+      "longCall": "Time taken",
+      "waitTurns": "Checks again",
+      "overlap": "Minutes overlapped"
+    },
+    "colPeak": "At once"
   },
   "units": {
     "tokens": "{tokens} tokens",
@@ -210,6 +224,16 @@
       "name": "Run long commands in the background",
       "description": "Use run_in_background for commands that take minutes",
       "body": "Run a command expected to take more than about 3 minutes with run_in_background, and do other work until it finishes instead of holding the session."
+    },
+    "waitForNotice": {
+      "name": "Wait for one notice",
+      "description": "Do not check again turn after turn while waiting",
+      "body": "To wait for a build, a test run or CI, start one command in the background that ends when the work ends, and go on when its notice arrives. Do not sleep and check again across many turns: each turn re-reads the whole conversation."
+    },
+    "takeTurns": {
+      "name": "Take turns on heavy commands",
+      "description": "Do not start a whole-repository build or test while another session runs one",
+      "body": "Before a build, a full test run or a type check of the whole repository, check whether this Mac is busy: if the 1-minute load from `uptime` is above the number of cores, run only the checks your change needs, or wait. When the repository's scripts take a shared lock, run heavy commands through it."
     }
   },
   "notice": {
@@ -239,6 +263,14 @@
     "longCall": {
       "name": "Command time waited past 3 minutes",
       "unit": "per session, only the time past 3 minutes"
+    },
+    "waitTurns": {
+      "name": "Turns spent only checking again",
+      "unit": "per session"
+    },
+    "overlap": {
+      "name": "Minutes overlapping another session's long command",
+      "unit": "per session"
     }
   },
   "since": {
@@ -306,6 +338,11 @@
     },
     "whatRead": {
       "title": "What the last check read"
+    },
+    "sharedMachine": {
+      "title": "How sessions share one Mac",
+      "body": "Build output made from the same inputs is built once and kept where every worktree finds it by a hash of those inputs. A port, a heavy build or a browser run is taken by the run that uses it when it starts and given back when it ends; a note or a brief never assigns one ahead. Everything else a worktree makes, such as its packages folder and build output, stays in that worktree.",
+      "cannotSee": "Atlas reads only numbers from your sessions, so it cannot see which port a run wanted, whether a command waited for a lock, why a command failed, how busy the Mac was then, or builds that hooks started."
     }
   }
 }
