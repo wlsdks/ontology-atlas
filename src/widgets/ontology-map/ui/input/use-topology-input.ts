@@ -31,7 +31,7 @@ import type { SelectionSource } from "../../model/camera/flat-selection-camera";
 import { keyboardZoomTarget } from "../../model/camera/keyboard-zoom-target";
 import type { ClusterChip } from "../../model/layout/density-gate";
 import { commitDomeEntrySweep } from "../../model/dome-view/frame";
-import type { DomeRuntime } from "../../model/dome-view/runtime";
+import { domeNodePlace, type DomeRuntime } from "../../model/dome-view/runtime";
 import { type ForceSimulation } from "../../model/layout/force-layout";
 import {
   type DepthParallaxOffset
@@ -425,7 +425,10 @@ export function useTopologyInput({
       const tscale = Math.min(scaleMax, Math.max(scaleMin, target.tscale * zoomIntent.factor));
       if (Math.abs(tscale - target.tscale) < 1e-6) return;
       const camera = cameraRef.current;
-      const next = keyboardZoomTarget(camera, running, tscale);
+      const { width, height } = viewportRef.current;
+      const selectedNode = worldRef.current?.nodeById.get(focusedSlugRef.current ?? "");
+      const selected = domeNodePlace(dome, selectedNode) ?? selectedNode ?? null;
+      const { target: next, held, offset } = keyboardZoomTarget(camera, running, selected, { width, height }, tscale);
       cameraTargetRef.current = next;
       userDrivenCameraRef.current = true;
       cameraGestureRevisionRef.current += 1;
@@ -435,14 +438,13 @@ export function useTopologyInput({
         beginCameraTween(next, undefined, "out");
         return;
       }
-      const { width, height } = viewportRef.current;
       cameraTweenRef.current = null;
       zoomEaseRef.current = {
         target: next,
-        anchorX: width / 2,
-        anchorY: height / 2,
-        worldX: camera.x.value,
-        worldY: camera.y.value,
+        anchorX: width / 2 + offset.x,
+        anchorY: height / 2 + offset.y,
+        worldX: held.x,
+        worldY: held.y,
         fromScale: camera.scale.value,
         startMs: Math.min(performance.now(), e.timeStamp > 0 ? e.timeStamp : Infinity),
       };

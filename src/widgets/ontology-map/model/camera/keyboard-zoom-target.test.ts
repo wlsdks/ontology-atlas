@@ -1,13 +1,11 @@
 import { describe, expect, it } from "vitest";
-import type { CameraAxes } from "@/shared/lib/map-canvas/camera/camera";
+import type { CameraAxes, CameraTarget } from "@/shared/lib/map-canvas/camera/camera";
 import type { CameraTween } from "./camera-easing";
 import { keyboardZoomTarget } from "./keyboard-zoom-target";
 
-const overview: CameraAxes = {
-  x: { value: -255, velocity: 0 },
-  y: { value: -39, velocity: 0 },
-  scale: { value: 0.31, velocity: 0 },
-};
+const viewport = { width: 1440, height: 900 };
+const still = (value: number) => ({ value, velocity: 0 });
+const overview: CameraAxes = { x: still(-255), y: still(-39), scale: still(0.31) };
 
 const towardStep: CameraTween = {
   start: { x: -256, y: -44, scale: 0.3 },
@@ -16,17 +14,31 @@ const towardStep: CameraTween = {
   durationMs: 400,
 };
 
+const placeOf = (point: { x: number; y: number }, { tx, ty, tscale }: CameraTarget) => ({
+  x: (point.x - tx) * tscale,
+  y: (point.y - ty) * tscale,
+});
+
 describe("keyboardZoomTarget", () => {
-  it("lands where the map was heading when the key comes mid-move, so the node it follows stays on the canvas", () => {
-    const steppedTo = { x: -208, y: 194 };
-    const height = 900;
-    const target = keyboardZoomTarget(overview, towardStep, 2.82);
-    const screenY = (steppedTo.y - target.ty) * target.tscale + height / 2;
-    expect(target).toEqual({ tx: -198, ty: 173, tscale: 2.82 });
-    expect(screenY).toBeLessThan(height);
+  it("at rest, keeps a concept framed left of its panel where it is, however far the keys zoom in", () => {
+    const framed: CameraAxes = { x: still(300), y: still(0), scale: still(1) };
+    const selected = { x: 108, y: 40 };
+    const { target } = keyboardZoomTarget(framed, null, selected, viewport, 5);
+    expect(target.tscale).toBe(5);
+    expect(placeOf(selected, target).x).toBeCloseTo(-192, 6);
+    expect(placeOf(selected, target).y).toBeCloseTo(40, 6);
   });
 
-  it("zooms about the middle of the view on screen when nothing is moving it", () => {
-    expect(keyboardZoomTarget(overview, null, 0.4)).toEqual({ tx: -255, ty: -39, tscale: 0.4 });
+  it("mid-move, keeps the concept where the move was taking it, not where it is drawn now", () => {
+    const steppedTo = { x: -208, y: 194 };
+    const { target } = keyboardZoomTarget(overview, towardStep, steppedTo, viewport, 2.82);
+    expect(placeOf(steppedTo, target).x).toBeCloseTo(-10 * 0.65, 6);
+    expect(placeOf(steppedTo, target).y).toBeCloseTo(21 * 0.65, 6);
+  });
+
+  it("zooms about the middle when nothing is selected, or the reader has moved the selection off the canvas", () => {
+    const middle = { tx: -255, ty: -39, tscale: 0.4 };
+    expect(keyboardZoomTarget(overview, null, null, viewport, 0.4).target).toEqual(middle);
+    expect(keyboardZoomTarget(overview, null, { x: 4000, y: 0 }, viewport, 0.4).target).toEqual(middle);
   });
 });

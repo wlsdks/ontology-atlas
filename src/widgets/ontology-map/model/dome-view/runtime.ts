@@ -13,6 +13,16 @@ export type DomeFitTarget = CameraPose & {
   freeArea?: { centreX: number; centreY: number; halfW: number; halfH: number };
 };
 
+/** Where 3D or Neural draws a concept this frame, in world units; null while the map is flat or the concept is not drawn. */
+export function domeNodePlace(
+  dome: DomeRuntime | null,
+  node: { id: string; x: number; y: number } | undefined,
+): { x: number; y: number } | null {
+  if (dome === null || dome.rampClock <= 0 || node === undefined) return null;
+  const off = dome.frame.get(node.id);
+  return off ? { x: node.x + off.dx, y: node.y + off.dy } : null;
+}
+
 /**
  * The leash a focused camera is held in while it aims at a Neural fit: the free area that fit fills,
  * round the camera that puts the anchor at that area's centre, so the fit is always reachable. null
