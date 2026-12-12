@@ -907,6 +907,10 @@ fn no_base_branch_is_not_a_failed_read_and_a_missing_git_is() {
         repository.read_with(&|_| None).conflicts,
         Conflicts::NoBase { repository: name() }
     );
+    if cfg!(windows) {
+        // Windows also looks for a program on the path of the process that starts it.
+        return;
+    }
     repository.environment.retain(|(name, _)| name != "PATH");
     repository
         .environment

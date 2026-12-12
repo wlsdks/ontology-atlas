@@ -207,13 +207,15 @@ impl Repository {
     }
 
     pub fn read_with(&mut self, find_base: &dyn Fn(&TextRead<'_>) -> Option<Base>) -> Outcome {
+        // The app hands over real paths, which Windows spells with `\\?\`.
         let trial = tempfile::tempdir().expect("trial folder");
-        let root = self.root();
+        let trial_folder = std::fs::canonicalize(trial.path()).expect("real path");
+        let root = std::fs::canonicalize(self.root()).expect("real path");
         read(
             &Request {
                 root: &root,
                 environment: self.environment.clone(),
-                trial_folder: trial.path(),
+                trial_folder: &trial_folder,
                 find_base,
                 agents: &self.agents,
                 holds_secrets: &names_env,

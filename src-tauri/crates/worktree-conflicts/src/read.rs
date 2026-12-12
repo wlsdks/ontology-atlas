@@ -4,9 +4,10 @@
 
 use std::collections::{BTreeSet, HashSet};
 use std::ffi::OsString;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::Instant;
 
+use confined_files::real_path;
 use hardened_git::CommitId;
 
 use crate::branches::{branch_changes, commit_facts};
@@ -73,7 +74,7 @@ pub struct Outcome {
 /// the ones this read met.
 pub fn read(request: &Request<'_>, kept: &mut Kept) -> Outcome {
     let git = Git::new(
-        request.root,
+        &for_git(request.root),
         request.environment.clone(),
         request.limits,
         Instant::now(),
@@ -94,6 +95,12 @@ pub fn read(request: &Request<'_>, kept: &mut Kept) -> Outcome {
             trial_merges: git.trials(),
         },
     }
+}
+
+/// `folder` as Git takes it. Windows spells a real path `\\?\C:\...`, and Git started in one or
+/// handed one answers with folders it then cannot open, so no collision would be found.
+fn for_git(folder: &Path) -> PathBuf {
+    real_path(folder).unwrap_or_else(|_| folder.to_path_buf())
 }
 
 enum Stop {
@@ -285,7 +292,7 @@ fn try_pairs(
     if wanted.is_empty() {
         return Ok(());
     }
-    let objects = TrialObjects::new(git, request.trial_folder).ok_or(Stop::Failed)?;
+    let objects = TrialObjects::new(git, &for_git(request.trial_folder)).ok_or(Stop::Failed)?;
     let verdicts = in_parallel(&wanted, |pair| {
         let sides = Sides {
             a: &pair.commits.0,
