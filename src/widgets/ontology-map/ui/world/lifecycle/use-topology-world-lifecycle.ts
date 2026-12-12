@@ -16,7 +16,6 @@ import { ARRIVAL_GLIDE_CONCEPT_CEILING } from "../../../morph/layout-morph";
 import { armTierAssembly, carryTierAssembly, claimTierAssembly, FLAT_TIER_TIMING, isTierAssembling, settleTierAssembly, TIER_ASSEMBLE_TOTAL_MS } from "../../../morph/tier-assembly";
 import { createForceSimulation, type ForceSimulation } from "../../../model/layout/force-layout";
 import { createHomeSpring, type HomeSpringState } from "../../../model/layout/relayout-home";
-import type { Pulse } from "../../../render/edge-fireflies";
 import type { OntologyMapTokens } from "../../../tokens/read-map-tokens";
 import { sameCameraTarget } from "../../../model/camera/flat-selection-camera";
 import { hasAnyNodeOnScreen } from "../../camera/topology-camera-math";
@@ -71,7 +70,6 @@ interface Dependencies {
   hasDependsEdgesRef: RefObject<boolean>;
   hasContainsEdgesRef: RefObject<boolean>;
   lastActiveMsRef: RefObject<number>;
-  pulsesRef: RefObject<Pulse[]>;
   simRef: RefObject<ForceSimulation | null>;
   nodeDragRef: RefObject<NodeDragState | null>;
   heatRef: RefObject<number>;
@@ -134,7 +132,6 @@ export function useTopologyWorldLifecycle({
   hasDependsEdgesRef,
   hasContainsEdgesRef,
   lastActiveMsRef,
-  pulsesRef,
   simRef,
   nodeDragRef,
   heatRef,
@@ -387,7 +384,6 @@ export function useTopologyWorldLifecycle({
       }
       hasDependsEdgesRef.current = world.edges.some((e) => e.kind === "depends");
       hasContainsEdgesRef.current = world.edges.some((e) => e.kind === "contains");
-      pulsesRef.current = [];
       simRef.current = null;
       pendingSimRef.current = {
         world,

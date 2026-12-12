@@ -24,7 +24,6 @@ import {
 import {
   type RealmTransitionState
 } from "../../model/realm/realm-transition";
-import type { Pulse } from "../../render/edge-fireflies";
 import type { OntologyMapTokens } from "../../tokens/read-map-tokens";
 import type { OntologyMapProps } from "../OntologyMap";
 import type { NodeDragState } from "../input/topology-pointer-types";
@@ -76,7 +75,6 @@ interface Dependencies {
   hasDependsEdgesRef: RefObject<boolean>;
   focusedSlugRef: RefObject<string | null>;
   hasContainsEdgesRef: RefObject<boolean>;
-  pulsesRef: RefObject<Pulse[]>;
   hoveredNodeIdRef: RefObject<string | null>;
   panelEmphasisNodeIdRef: RefObject<string | null>;
   hoveredClusterIdRef: RefObject<string | null>;
@@ -155,7 +153,6 @@ export function createFrameGate({
   hasDependsEdgesRef,
   focusedSlugRef,
   hasContainsEdgesRef,
-  pulsesRef,
   hoveredNodeIdRef,
   panelEmphasisNodeIdRef,
   hoveredClusterIdRef,
@@ -358,7 +355,6 @@ export function createFrameGate({
                     edgePulseSpeed: tokens.edgePulseSpeed,
                     focused: focusedSlugRef.current !== null,
                     hasContainsEdges: hasContainsEdgesRef.current && lastDialFrame() === null && !neuralAlone,
-                    livePulseCount: pulsesRef.current.length,
                 }),
                 // Lens brushing is an interaction in progress too: folding to idle
                 // would freeze the hover ring or never draw it. Treated like canvas
@@ -405,7 +401,7 @@ export function createFrameGate({
             result.awake = active;
             result.lightOnly = !activeBesidesLight && idleFlags.lightActive;
             result.sceneStill =
-                !isSceneActive(idleFlags, pulsesRef.current.length) &&
+                !isSceneActive(idleFlags) &&
                     previewTransitionRef.current === null &&
                     realmTransitionRef.current.phase !== "entering" &&
                     realmTransitionRef.current.phase !== "exiting" &&

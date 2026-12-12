@@ -1,10 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { buildOntologyTree, type OntologyTreeNode } from "@/entities/knowledge-graph/lib/ontology-tree";
 import type { KnowledgeGraphEdge, KnowledgeGraphNode } from "@/entities/knowledge-graph";
-import {
-  computeDomainSubcounts,
-  computeMaxDomainDescendantCount,
-} from "./domain-subcounts";
+import { computeDomainSubcounts } from "./domain-subcounts";
 
 function makeNode(id: string, kind: string, title?: string): KnowledgeGraphNode {
   return {
@@ -104,33 +101,5 @@ describe("computeDomainSubcounts", () => {
       capabilityCount: 0,
       elementCount: 0,
     });
-  });
-});
-
-describe("computeMaxDomainDescendantCount", () => {
-  it("returns the largest domain's descendant count", () => {
-    const nodes = [
-      makeNode("project:root", "project"),
-      makeNode("domain:a", "domain"),
-      makeNode("domain:b", "domain"),
-      makeNode("capability:c1", "capability"),
-      makeNode("capability:c2", "capability"),
-      makeNode("capability:c3", "capability"),
-    ];
-    const edges = [
-      makeEdge("e1", "project:root", "domain:a"),
-      makeEdge("e2", "project:root", "domain:b"),
-      makeEdge("e3", "domain:a", "capability:c1"),
-      makeEdge("e4", "domain:b", "capability:c2"),
-      makeEdge("e5", "domain:b", "capability:c3"),
-    ];
-    const { roots } = buildOntologyTree(nodes, edges);
-    const domains = roots[0]!.children;
-
-    expect(computeMaxDomainDescendantCount(domains)).toBe(2);
-  });
-
-  it("returns 0 for an empty domain list", () => {
-    expect(computeMaxDomainDescendantCount([])).toBe(0);
   });
 });

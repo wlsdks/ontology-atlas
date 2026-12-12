@@ -1,17 +1,5 @@
 import type { Project } from "./project";
 
-export type BulkDeleteBlockingReference = {
-  targetSlug: string;
-  referencedBy: Project[];
-};
-
-export function findProjectsReferencingSlug(
-  projects: Project[],
-  slug: string,
-): Project[] {
-  return projects.filter((project) => project.dependencies.includes(slug));
-}
-
 export function findMissingDependencySlugs(
   dependencies: string[],
   availableSlugs: Iterable<string>,
@@ -156,23 +144,3 @@ export function collectProjectConnectedClosure(
   return projects.filter((project) => included.has(project.slug));
 }
 
-export function findBulkDeleteBlockingReferences(
-  projects: Project[],
-  targetSlugs: Iterable<string>,
-): BulkDeleteBlockingReference[] {
-  const targets = [...new Set(targetSlugs)];
-  const targetSet = new Set(targets);
-
-  return targets.flatMap((targetSlug) => {
-    const referencedBy = projects.filter(
-      (project) =>
-        !targetSet.has(project.slug) && project.dependencies.includes(targetSlug),
-    );
-
-    if (referencedBy.length === 0) {
-      return [];
-    }
-
-    return [{ targetSlug, referencedBy }];
-  });
-}

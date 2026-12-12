@@ -53,7 +53,6 @@ function restingGate(neuralRamp: number) {
     hasDependsEdgesRef: true,
     focusedSlugRef: "c1",
     hasContainsEdgesRef: true,
-    pulsesRef: [],
     hoveredNodeIdRef: null,
     panelEmphasisNodeIdRef: null,
     hoveredClusterIdRef: null,

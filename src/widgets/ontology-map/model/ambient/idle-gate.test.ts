@@ -156,7 +156,7 @@ describe("isCameraUnsettled (wheel zoom dying while idle, regression)", () => {
   });
 });
 
-describe("isEgoTailAnimating: ambient sleep reaches all three branches", () => {
+describe("isEgoTailAnimating: ambient sleep reaches both branches", () => {
   const AWAKE_FOCUSED: EgoTailActivityInput = {
     reducedMotion: false,
     ambientAsleep: false,
@@ -164,7 +164,6 @@ describe("isEgoTailAnimating: ambient sleep reaches all three branches", () => {
     edgePulseSpeed: 0.075,
     focused: true,
     hasContainsEdges: true,
-    livePulseCount: 0,
   };
 
   it("is active while awake, so the watched screen is unchanged", () => {
@@ -192,15 +191,6 @@ describe("isEgoTailAnimating: ambient sleep reaches all three branches", () => {
     const asleep = { ...AWAKE_FOCUSED, ambientAsleep: true };
     expect(isEgoTailAnimating(asleep)).toBe(false);
     expect(isEgoTailAnimating({ ...asleep, ambientAsleep: false })).toBe(true);
-  });
-
-  /**
-   * The pulse stays outside the condition: it is born from hover, which is input, so the app
-   * is already awake; gating it would only add a fired-but-never-drawn failure.
-   */
-  it("still draws a live hover pulse while asleep", () => {
-    expect(
-      isEgoTailAnimating({ ...AWAKE_FOCUSED, ambientAsleep: true, livePulseCount: 1 })).toBe(true);
   });
 
   it("the depends branch is inactive when the comet speed token is 0", () => {

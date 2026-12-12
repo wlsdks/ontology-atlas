@@ -64,7 +64,7 @@ function makeValue(phase: UpdatePhase, pending: Partial<AppUpdateValue> = {}): A
 function renderAt(phase: UpdatePhase, pending: Partial<AppUpdateValue> = {}) {
   contextValue = makeValue(phase, pending);
   return render(
-    <IntlProvider locale="ko" messages={ko}>
+    <IntlProvider locale="ko" messages={ko} timeZone="UTC">
       <AppUpdateSettings />
     </IntlProvider>,
   );
@@ -149,7 +149,7 @@ describe('AppUpdateSettings', () => {
     desktop = false;
     contextValue = makeValue({ kind: 'idle' });
     const { container } = render(
-      <IntlProvider locale="ko" messages={ko}>
+      <IntlProvider locale="ko" messages={ko} timeZone="UTC">
         <AppUpdateSettings />
       </IntlProvider>,
     );
@@ -159,7 +159,7 @@ describe('AppUpdateSettings', () => {
   it('renders nothing without an updater state machine', () => {
     contextValue = null;
     const { container } = render(
-      <IntlProvider locale="ko" messages={ko}>
+      <IntlProvider locale="ko" messages={ko} timeZone="UTC">
         <AppUpdateSettings />
       </IntlProvider>,
     );
@@ -175,7 +175,7 @@ describe('AppUpdateSettings', () => {
     fireEvent.click(screen.getByTestId('app-settings-update-check'));
     contextValue = makeValue({ kind: 'failed', operation: 'check', message: 'network' });
     view.rerender(
-      <IntlProvider locale="ko" messages={ko}>
+      <IntlProvider locale="ko" messages={ko} timeZone="UTC">
         <AppUpdateSettings />
       </IntlProvider>,
     );
