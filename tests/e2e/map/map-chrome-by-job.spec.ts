@@ -219,12 +219,13 @@ async function expectLegendClearOfCamera(page: Page, label: string) {
   expect(Math.max(...keys), `${label}: a legend key runs under the camera group`).toBeLessThanOrEqual(cameraLeft);
 }
 
-type LegendSample = { width: number; keys: number; staleOpacity: number | null };
-type LegendWindow = Window & { __legendSamples?: LegendSample[]; __releaseEvidence?: () => void };
+type LegendSample = { width: number; keys: number };
+type LegendWindow = Window & { __legendSamples?: LegendSample[]; __staleKeyEntrances?: string[]; __releaseEvidence?: () => void };
 
 /**
  * Holds the Git walk's answer until the test lets it go, as the installed app's walk answers after
- * the map has arrived, and samples the legend on every frame it stands on the page.
+ * the map has arrived, and samples the legend on every frame it stands on the page. The stale key's
+ * entrance is heard as an event, which fires even when a busy machine draws none of its frames.
  */
 async function holdEvidenceAndSampleLegend(page: Page): Promise<void> {
   await page.addInitScript(() => {
@@ -239,15 +240,18 @@ async function holdEvidenceAndSampleLegend(page: Page): Promise<void> {
     }
     const samples: LegendSample[] = [];
     w.__legendSamples = samples;
+    const entrances: string[] = [];
+    w.__staleKeyEntrances = entrances;
+    document.addEventListener("animationstart", (event) => {
+      if ((event.target as Element).matches('[data-legend-slot="stale"][data-legend-key] > span')) entrances.push(event.animationName);
+    });
     const sample = () => {
       const legend = document.querySelector<HTMLElement>('[data-testid="map-legend"]');
       // Laid out and not hidden, at any opacity: a route still fading in shows what it holds.
       if (legend?.checkVisibility({ visibilityProperty: true })) {
-        const stale = legend.querySelector<HTMLElement>('[data-legend-slot="stale"][data-legend-key] > span');
         samples.push({
           width: legend.getBoundingClientRect().width,
           keys: legend.querySelectorAll("[data-legend-key]").length,
-          staleOpacity: stale ? Number(getComputedStyle(stale).opacity) : null,
         });
       }
       requestAnimationFrame(sample);
@@ -298,8 +302,7 @@ test("arrives on the map's own ground with its legend whole, then seats every le
   expect(samples[0]?.keys, "the legend first shows with its keys").toBeGreaterThanOrEqual(3);
   const widths = samples.map((s) => s.width);
   expect(Math.max(...widths) - Math.min(...widths), "the legend's width from its first frame to the stale key's arrival").toBeLessThanOrEqual(1);
-  const fading = samples.filter((s) => s.staleOpacity !== null && s.staleOpacity > 0.02 && s.staleOpacity < 0.98);
-  expect(fading.length, "the stale key fades in").toBeGreaterThan(0);
+  expect(await page.evaluate(() => (window as LegendWindow).__staleKeyEntrances), "the stale key fades in").toHaveLength(1);
 
   await page.setViewportSize({ width: 1040, height: 720 });
   await expect(page.getByTestId("map-camera-group").getByTestId("topology-scope-readout")).toBeVisible();
