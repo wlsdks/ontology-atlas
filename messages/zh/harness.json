@@ -506,7 +506,7 @@
     "skill": "{tools} 只在使用这个技能时才完整读取。平时只读取名称和说明。",
     "subagent": "调用这个子代理时，由该代理读取。"
   },
-  "sizeLargest": "{group}中最大",
+  "sizeLargest": "{group} 中最大",
   "copyDiffers": {
     "title": "与 {other} 用的副本有 {count} 行不同。",
     "invisible": "与 {other} 用的副本只有看不见的字符不同。",

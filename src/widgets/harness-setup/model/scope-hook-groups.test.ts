@@ -127,11 +127,11 @@ describe('rowTags', () => {
     const bash = hook('PreToolUse', 'a.sh', 'Bash');
     const edit = hook('PreToolUse', 'a.sh', 'Edit', 1);
     const tags = new Map([
-      [bash, [{ kind: 'two-files' as const, tool: 'claude' as const, otherPaths: ['/r/.claude/settings.local.json'] }]],
-      [edit, [{ kind: 'two-files' as const, tool: 'claude' as const, otherPaths: ['/r/.claude/settings.local.json', '/h/.claude/settings.json'] }, { kind: 'work-status' as const }]],
+      [bash, [{ kind: 'two-files' as const, tool: 'claude-code' as const, otherPaths: ['/r/.claude/settings.local.json'] }]],
+      [edit, [{ kind: 'two-files' as const, tool: 'claude-code' as const, otherPaths: ['/r/.claude/settings.local.json', '/h/.claude/settings.json'] }, { kind: 'work-status' as const }]],
     ]);
     expect(rowTags([bash, edit], (entry) => tags.get(entry) ?? [])).toEqual([
-      { kind: 'two-files', tool: 'claude', otherPaths: ['/r/.claude/settings.local.json', '/h/.claude/settings.json'] },
+      { kind: 'two-files', tool: 'claude-code', otherPaths: ['/r/.claude/settings.local.json', '/h/.claude/settings.json'] },
       { kind: 'work-status' },
     ]);
     expect(rowTags([hook('PreToolUse', 'b.sh', 'Bash')], (entry) => tags.get(entry) ?? [])).toEqual([]);

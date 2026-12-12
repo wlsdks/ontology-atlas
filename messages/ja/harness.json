@@ -356,13 +356,13 @@
         "bash": "コマンド実行前",
         "edit": "ファイル編集前",
         "any": "すべてのツールの使用前",
-        "named": "{matcher} の使用前"
+        "named": "{matcher}の使用前"
       },
       "post": {
         "bash": "コマンド実行後",
         "edit": "ファイル編集後",
         "any": "すべてのツールの使用後",
-        "named": "{matcher} の使用後"
+        "named": "{matcher}の使用後"
       },
       "stop": "回答を終えるとき",
       "subagentStop": "サブエージェントが終えるとき",
