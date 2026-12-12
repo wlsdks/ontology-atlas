@@ -354,10 +354,12 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
           ref={setScroller}
           data-testid="harness-scroll"
           /* Tab-bar reserve plus breath, the calc `globals.css` uses for the download band below `lg`. */
-          /* The header row ends in a rule, not padding, so the body brings its own top inset. */
+          /* The header row ends in a rule, not padding, so the body brings its own top inset; the
+             unread stage centres itself in its own inset, so it takes none and fits 1040x720. */
           className={cn(
-            'min-h-0 flex-1 overflow-y-auto pt-6 pb-[calc(var(--topology-mobile-bottom-tab-reserve)+var(--page-bottom-breath))] lg:pb-[var(--page-bottom-breath)] max-lg:scroll-pb-[calc(var(--topology-mobile-bottom-tab-reserve)+var(--page-bottom-breath))]',
+            'min-h-0 flex-1 overflow-y-auto pb-[calc(var(--topology-mobile-bottom-tab-reserve)+var(--page-bottom-breath))] lg:pb-[var(--page-bottom-breath)] max-lg:scroll-pb-[calc(var(--topology-mobile-bottom-tab-reserve)+var(--page-bottom-breath))]',
             HARNESS_GUTTER_X,
+            !door && 'pt-6',
             fills && 'flex flex-col',
           )}
         >
