@@ -1,8 +1,9 @@
-import { useMemo, type CSSProperties } from 'react';
+import { useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 
 import { AGENT_TOOL_LABELS } from '@/entities/agent-files';
 import { AGENT_CLIENTS, type AgentClientId } from '@/entities/vault-session';
 import { cn } from '@/shared/lib/cn';
+import { Button } from '@/shared/ui';
 import { VendorMark } from '@/shared/ui/marks/service-marks/vendor-mark';
 
 import {
@@ -12,7 +13,7 @@ import {
   type AlignedLine,
   type AlignedRow,
 } from '../lib/align-lines';
-import { excerptWindow, ExcerptFooter } from './HarnessExcerpt';
+import { excerptWindow, ExcerptFooter, WholeTextDialog } from './HarnessExcerpt';
 import type { TranslateFn } from './harness-setup-item';
 
 const MARKED_TEXT = 'text-[color:var(--color-text-primary)]';
@@ -255,12 +256,15 @@ export function HarnessDriftDiff({
   texts,
   current,
   showVendorMarks = true,
+  whole = false,
   t,
 }: {
   paths: readonly string[];
   texts: readonly string[];
   current: boolean;
   showVendorMarks?: boolean;
+  /** Every line, for a dialog: no excerpt window and no Show all under it. */
+  whole?: boolean;
   t: TranslateFn;
 }) {
   const twin = paths.length === 2;
@@ -276,7 +280,7 @@ export function HarnessDriftDiff({
     return (
       <>
         <Caption>{caption}</Caption>
-        <AlignedDiff paths={[paths[0]!, paths[1]!]} rows={aligned} current={current} showVendorMarks={showVendorMarks} t={t} />
+        <AlignedDiff paths={[paths[0]!, paths[1]!]} rows={aligned} current={current} showVendorMarks={showVendorMarks} whole={whole} t={t} />
       </>
     );
   }
@@ -299,6 +303,7 @@ export function HarnessDriftDiff({
             tool={twin ? tools[side]! : null}
             otherTool={twin ? tools[1 - side]! : null}
             showVendorMark={showVendorMarks}
+            whole={whole}
             t={t}
           />
         ))}
@@ -311,3 +316,122 @@ function Caption({ children }: { children: string }) {
   return <p className="pb-1 text-label text-[color:var(--color-text-tertiary)]">{children}</p>;
 }
 
+
+/** A line one copy holds and the other lacks, with the tool whose copy holds it. */
+interface OneSidedLine {
+  tool: AgentClientId;
+  no: number;
+  text: string;
+}
+
+/** Inline lines a summary shows before "View both files side by side" takes over. */
+const SUMMARY_LINES = 3;
+
+const TWIN_TOOLS = ['claude-code', 'codex'] as const;
+
+/**
+ * Each copy's lines the other lacks, and how many lines differ: a changed line counts once. Lines
+ * align when the files are small enough; past that, a line counts as one-sided when the other copy
+ * has no line with its text.
+ */
+function oneSidedLines(first: string, second: string): { lines: OneSidedLine[]; count: number } {
+  const left = visibleLines(first);
+  const right = visibleLines(second);
+  const rows = alignLinesQuadratic(left, right);
+  if (rows) {
+    const differing = rows.filter((row) => row.kind !== 'same');
+    const lines = differing.flatMap((row) => [
+      ...(row.left ? [{ tool: TWIN_TOOLS[0], ...row.left }] : []),
+      ...(row.right ? [{ tool: TWIN_TOOLS[1], ...row.right }] : []),
+    ]);
+    return { lines, count: differing.length };
+  }
+  const rightSet = new Set(right);
+  const leftSet = new Set(left);
+  const lines = [
+    ...left.flatMap((text, index) => (rightSet.has(text) ? [] : [{ tool: TWIN_TOOLS[0], no: index + 1, text }])),
+    ...right.flatMap((text, index) => (leftSet.has(text) ? [] : [{ tool: TWIN_TOOLS[1], no: index + 1, text }])),
+  ];
+  return { lines, count: lines.length };
+}
+
+function parentFolder(path: string): string {
+  const cut = path.lastIndexOf('/');
+  return cut < 0 ? path : path.slice(0, cut + 1);
+}
+
+/**
+ * A skill or subagent whose other tool's copy differs: one neutral callout that says how much and
+ * where the other copy is, the lines only one copy has, and the two files side by side or this
+ * one whole, each in a dialog.
+ */
+export function HarnessDriftSummary({
+  paths,
+  texts,
+  self,
+  kind,
+  showVendorMarks = true,
+  t,
+}: {
+  paths: readonly [string, string];
+  texts: readonly [string, string];
+  /** Which of the two this detail is: 0 Claude Code's copy, 1 Codex's. */
+  self: 0 | 1;
+  kind: 'skill' | 'subagent';
+  showVendorMarks?: boolean;
+  t: TranslateFn;
+}) {
+  const [opened, setOpened] = useState<'both' | 'self' | null>(null);
+  const { lines: oneSided, count } = useMemo(() => oneSidedLines(texts[0], texts[1]), [texts]);
+  /* A blank line counts but is not drawn on its own: an empty box says nothing; the side-by-side shows it. */
+  const lines = oneSided.filter((line) => line.text.trim() !== '');
+  const invisible = differsOnlyInvisibly(texts[0], texts[1]);
+  const other = AGENT_TOOL_LABELS[TWIN_TOOLS[1 - self]!];
+  const code = (chunks: ReactNode) => <code className="font-mono text-label">{chunks}</code>;
+  return (
+    <div data-testid="harness-drift-summary" className="flex flex-col gap-3">
+      <div data-harness-drift-callout className="rounded-card bg-[color:var(--color-overlay-1)] px-4 py-3 text-body">
+        <p className="font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">
+          {invisible ? t('copyDiffers.invisible', { other }) : t('copyDiffers.title', { other, count })}
+        </p>
+        <p className="mt-0.5 text-pretty [overflow-wrap:anywhere] text-[color:var(--color-text-secondary)]">
+          {t.rich(kind === 'skill' ? 'copyDiffers.skill' : 'copyDiffers.subagent', { path: parentFolder(paths[1 - self]!), code })}
+        </p>
+        {invisible ? <p className="mt-1 text-pretty text-label text-[color:var(--color-text-tertiary)]">{t('driftInvisibleOnly')}</p> : null}
+      </div>
+      {lines.slice(0, SUMMARY_LINES).map((line) => (
+        <figure key={`${line.tool}:${line.no}`} data-harness-drift-line="only-here" className="flex flex-col gap-1.5">
+          <figcaption className="text-label text-[color:var(--color-text-tertiary)]">
+            {t('copyDiffers.onlyHere', { tool: AGENT_TOOL_LABELS[line.tool], line: line.no })}
+          </figcaption>
+          <pre className="whitespace-pre-wrap [overflow-wrap:anywhere] rounded-card bg-[color:var(--color-overlay-1)] px-4 py-3 font-mono text-label text-[color:var(--color-text-primary)]">
+            {line.text}
+          </pre>
+        </figure>
+      ))}
+      {lines.length > SUMMARY_LINES ? (
+        <p className="text-label text-[color:var(--color-text-tertiary)]">{t('copyDiffers.more', { count: lines.length - SUMMARY_LINES })}</p>
+      ) : null}
+      <div className="flex flex-wrap gap-2">
+        <Button variant="outline" size="sm" data-testid="harness-drift-both" onClick={() => setOpened('both')}>
+          {t('copyDiffers.sideBySide')}
+        </Button>
+        <Button variant="outline" size="sm" data-testid="harness-drift-self" onClick={() => setOpened('self')}>
+          {t('copyDiffers.wholeFile')}
+        </Button>
+      </div>
+      <WholeTextDialog
+        open={opened === 'both'}
+        onClose={() => setOpened(null)}
+        title={`${paths[0]} · ${paths[1]}`}
+        testId="harness-drift-both-dialog"
+        t={t}
+      >
+        {() => <HarnessDriftDiff paths={paths} texts={texts} current={false} showVendorMarks={showVendorMarks} whole t={t} />}
+      </WholeTextDialog>
+      <WholeTextDialog open={opened === 'self'} onClose={() => setOpened(null)} title={paths[self]!} testId="harness-drift-self-dialog" t={t}>
+        {() => <HarnessDriftDiff paths={[paths[self]!]} texts={[texts[self]!]} current={false} showVendorMarks={showVendorMarks} whole t={t} />}
+      </WholeTextDialog>
+    </div>
+  );
+}

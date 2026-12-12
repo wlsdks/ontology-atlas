@@ -3,7 +3,7 @@ import type { useTranslations } from 'use-intl';
 
 import { AGENT_TOOL_LABELS, guideCitation, type AgentTool, type HarnessReport } from '@/entities/agent-files';
 
-import { HarnessDriftDiff } from './HarnessDriftDiff';
+import { HarnessDriftDiff, HarnessDriftSummary } from './HarnessDriftDiff';
 import { badgeClass } from '@/shared/ui/badge-class';
 import { controlClass } from '@/shared/ui/control-class';
 import { cn } from '@/shared/lib/cn';
@@ -13,8 +13,10 @@ import { Button } from '@/shared/ui';
 import { causeChain } from '../lib/cause-chain';
 import { fixRequestOf, type FixRequest } from '../lib/fix-request';
 import { configPreview } from '../lib/config-preview';
+import { readWhen } from '../lib/read-when';
 import type { SetupItem, SetupProblem } from '../model/harness-setup';
 import { HarnessCauseChain } from './HarnessCauseChain';
+import { Breakable, BREAKABLE } from './Breakable';
 import { HarnessConfigPreview } from './HarnessConfigPreview';
 import { formatBytes } from './harness-setup-format';
 
@@ -156,15 +158,18 @@ export function ItemStatus({
   item,
   oneLine = false,
   warnings = true,
+  omit,
   t,
 }: {
   item: SetupItem;
   oneLine?: boolean;
   /** Off where a sentence beside the tags already states the warning. */
   warnings?: boolean;
+  /** Statuses the detail already says in a sentence or a callout. */
+  omit?: ReadonlySet<StatusTag['key']>;
   t: TranslateFn;
 }) {
-  const tags = statusTags(item).filter((tag) => warnings || !tag.warning);
+  const tags = statusTags(item).filter((tag) => (warnings || !tag.warning) && !omit?.has(tag.key));
   if (tags.length === 0) return null;
   return (
     <span className={cn('flex items-center gap-1.5', oneLine ? 'min-w-0 flex-nowrap' : 'flex-wrap')}>
@@ -254,15 +259,26 @@ function consequenceOf(problem: SetupProblem | null, t: TranslateFn): string | n
     : t('problemCodexCap', { size: formatBytes(problem.bytes) });
 }
 
+/** A file detail's title: the file's own name, or the item's name where its path points inside a file. */
+function fileTitle(item: SetupItem): string {
+  if (item.path.includes('#')) return item.label;
+  return item.path.slice(item.path.lastIndexOf('/') + 1);
+}
+
+/** Said by the first sentence (always, by path) or the copy callout, so not repeated as a tag. */
+const SAID_ELSEWHERE: ReadonlySet<StatusTag['key']> = new Set(['always', 'path', 'copy']);
+
 /**
  * The selected item's evidence. A hook reads as its cause chain (when, called by, the file it calls)
- * above the config with the calling line marked; any other item as its facts above its content.
+ * above the config with the calling line marked. Any other file reads as who reads it and when, how
+ * large it is, and what differs from the other tool's copy, above its content.
  */
 export function SetupItemDetail({
   item,
   report,
   problem,
   current,
+  largestIn = null,
   headingId,
   showVendorMarks = true,
   onAskAgent = null,
@@ -272,13 +288,14 @@ export function SetupItemDetail({
   report: HarnessReport;
   problem: SetupProblem | null;
   current: boolean;
+  /** The group's name when this file is the largest in it. */
+  largestIn?: string | null;
   headingId?: string;
   showVendorMarks?: boolean;
   /** Fills the agent conversation's input box with a fix request; null where no agent is ready. */
   onAskAgent?: ((prompt: string) => void) | null;
   t: TranslateFn;
 }) {
-  const capped = item.ruleId === 'agents-md' || item.ruleId === 'nested-agents-md';
   const chain = causeChain(item);
   const missing = item.hookStatus === 'missing';
   const consequence = consequenceOf(problem, t);
@@ -288,9 +305,24 @@ export function SetupItemDetail({
     () => (chain && namedBy && configText !== undefined ? configPreview(namedBy, configText, { label, events, hookStatus }) : null),
     [chain, namedBy, configText, label, events, hookStatus],
   );
+  if (!chain) {
+    return (
+      <FileDetail
+        item={item}
+        report={report}
+        problem={problem}
+        consequence={consequence}
+        current={current}
+        largestIn={largestIn}
+        headingId={headingId}
+        showVendorMarks={showVendorMarks}
+        onAskAgent={onAskAgent}
+        t={t}
+      />
+    );
+  }
   /* A hook's config shows above; below it, the script itself when the disk has it. */
-  const shown = item.hasContent ? item.path : !chain && item.namedBy && report.contents.has(item.namedBy) ? item.namedBy : null;
-  const sides = item.pairPaths ?? (shown ? [shown] : null);
+  const shown = item.hasContent ? item.path : null;
   return (
     <div
       data-testid={current ? 'harness-item-detail' : undefined}
@@ -298,8 +330,8 @@ export function SetupItemDetail({
       className="flex flex-col gap-4"
     >
       <div data-detail-head className={cn(DETAIL_HEAD, 'flex flex-wrap items-center gap-2')}>
-        <h2 id={headingId} className="min-w-0 break-all font-mono text-body-lg text-[color:var(--color-text-primary)]">
-          {item.label}
+        <h2 id={headingId} className={cn('min-w-0 font-mono text-body-lg text-[color:var(--color-text-primary)]', BREAKABLE)}>
+          <Breakable text={item.label} />
         </h2>
         <ItemStatus item={item} warnings={!consequence} t={t} />
       </div>
@@ -308,65 +340,129 @@ export function SetupItemDetail({
           {consequence}
         </p>
       ) : null}
-      {chain ? (
-        <>
-          <HarnessCauseChain chain={chain} t={t} />
-          {chain.links[1] === 'unchecked' ? (
-            <p data-harness-chain-unchecked className="-mt-2 text-pretty text-label text-[color:var(--color-text-tertiary)]">
-              {t('loop.chainUnchecked')}
-            </p>
-          ) : null}
-          {missing ? null : <StatusHints item={item} t={t} />}
-        </>
-      ) : (
-        <dl className="divide-y divide-[color:var(--color-overlay-1)]">
-          {item.label !== item.path ? (
-            <Fact label={t('detailPath')}>
-              <p className="break-all font-mono text-label text-[color:var(--color-text-secondary)]">{item.path}</p>
-            </Fact>
-          ) : null}
-          {item.tools.length > 0 ? (
-            <Fact label={t('detailReadBy')}>
-              <ReadBy tools={item.tools} ruleId={item.ruleId} t={t} />
-            </Fact>
-          ) : null}
-          {item.bytes !== null ? (
-            <Fact label={t('detailSize')}>
-              <p className="text-body tabular-nums text-[color:var(--color-text-primary)]">{formatBytes(item.bytes)}</p>
-              {capped ? <CodexShare report={report} t={t} /> : null}
-            </Fact>
-          ) : null}
-          {statusTags(item).length > 0 ? (
-            <Fact label={t('detailStatus')}>
-              <ItemStatus item={item} t={t} />
-              <StatusHints item={item} t={t} />
-            </Fact>
-          ) : null}
-          {item.declaration ? (
-            <Fact label={t('detailDeclared')}>
-              <p className="break-all font-mono text-label text-[color:var(--color-text-secondary)]">{item.declaration}</p>
-            </Fact>
-          ) : null}
-        </dl>
-      )}
+      <HarnessCauseChain chain={chain} t={t} />
+      {chain.links[1] === 'unchecked' ? (
+        <p data-harness-chain-unchecked className="-mt-2 text-pretty text-label text-[color:var(--color-text-tertiary)]">
+          {t('loop.chainUnchecked')}
+        </p>
+      ) : null}
+      {missing ? null : <StatusHints item={item} t={t} />}
       <DetailActions
-        path={copyTarget(chain && item.namedBy ? item.namedBy : item.path)}
-        label={t(chain ? 'loop.copyConfigPath' : 'loop.copyPath')}
-        tools={chain ? item.tools : []}
+        path={copyTarget(item.namedBy ?? item.path)}
+        label={t('loop.copyConfigPath')}
+        tools={item.tools}
         fix={fixRequestOf(item, problem, preview)}
         onAskAgent={onAskAgent}
         t={t}
       />
       {preview && item.namedBy ? <HarnessConfigPreview path={item.namedBy} preview={preview} missing={missing} t={t} /> : null}
-      {sides ? (
-        <HarnessDriftDiff
-          paths={sides}
-          texts={sides.map((path) => report.contents.get(path) ?? '')}
-          current={current}
+      {shown ? (
+        <HarnessDriftDiff paths={[shown]} texts={[report.contents.get(shown) ?? '']} current={current} showVendorMarks={showVendorMarks} t={t} />
+      ) : null}
+    </div>
+  );
+}
+
+function FileDetail({
+  item,
+  report,
+  problem,
+  consequence,
+  current,
+  largestIn,
+  headingId,
+  showVendorMarks,
+  onAskAgent,
+  t,
+}: {
+  item: SetupItem;
+  report: HarnessReport;
+  problem: SetupProblem | null;
+  consequence: string | null;
+  current: boolean;
+  largestIn: string | null;
+  headingId?: string;
+  showVendorMarks: boolean;
+  onAskAgent: ((prompt: string) => void) | null;
+  t: TranslateFn;
+}) {
+  const capped = item.ruleId === 'agents-md' || item.ruleId === 'nested-agents-md';
+  const title = fileTitle(item);
+  const when = readWhen(item);
+  const omit = when ? SAID_ELSEWHERE : new Set<StatusTag['key']>(['copy']);
+  const twin = item.pairPaths && item.differsFrom ? item.pairPaths : null;
+  const twinKind = item.ruleId === 'claude-agents' || item.ruleId === 'agents-agents' ? 'subagent' : 'skill';
+  const shown = item.hasContent ? item.path : item.namedBy && report.contents.has(item.namedBy) ? item.namedBy : null;
+  return (
+    <div
+      data-testid={current ? 'harness-item-detail' : undefined}
+      data-harness-item={item.key}
+      className="flex flex-col gap-4"
+    >
+      <div data-detail-head className={cn(DETAIL_HEAD, 'flex flex-col gap-1')}>
+        <h2 id={headingId} className={cn('font-mono text-body-lg text-[color:var(--color-text-primary)]', BREAKABLE)}>
+          <Breakable text={title} />
+        </h2>
+        {title !== item.path ? (
+          <p data-harness-detail-path className={cn('font-mono text-label text-[color:var(--color-text-tertiary)]', BREAKABLE)}>
+            <Breakable text={item.path} />
+          </p>
+        ) : null}
+        <ItemStatus item={item} warnings={!consequence} omit={omit} t={t} />
+      </div>
+      {consequence ? (
+        <p data-harness-consequence className="-mt-1 text-pretty text-body text-[color:var(--color-amber-source-text-a95)]">
+          {consequence}
+        </p>
+      ) : null}
+      {when ? (
+        <p data-harness-read-when={when} className="-mt-1 text-pretty text-body text-[color:var(--color-text-primary)]">
+          {t(`readWhen.${when}`, { tools: item.tools.map((tool) => AGENT_TOOL_LABELS[tool]).join(', ') })}
+        </p>
+      ) : null}
+      <dl className="-mt-2 divide-y divide-[color:var(--color-overlay-1)]">
+        {item.bytes !== null ? (
+          <Fact label={t('detailSize')}>
+            <p className="text-body tabular-nums text-[color:var(--color-text-primary)]">
+              <span className="font-[var(--font-weight-emphasis)]">{formatBytes(item.bytes)}</span>
+              {largestIn ? <span className="text-[color:var(--color-text-secondary)]">{` · ${t('sizeLargest', { group: largestIn })}`}</span> : null}
+            </p>
+            {capped ? <CodexShare report={report} t={t} /> : null}
+          </Fact>
+        ) : null}
+        {item.tools.length > 0 ? (
+          <Fact label={t('detailReadBy')}>
+            <ReadBy tools={item.tools} ruleId={item.ruleId} t={t} />
+          </Fact>
+        ) : null}
+        {item.declaration ? (
+          <Fact label={t('detailDeclared')}>
+            <p className={cn('font-mono text-label text-[color:var(--color-text-secondary)]', BREAKABLE)}>
+              <Breakable text={item.declaration} />
+            </p>
+          </Fact>
+        ) : null}
+      </dl>
+      {twin ? (
+        <HarnessDriftSummary
+          paths={twin}
+          texts={[report.contents.get(twin[0]) ?? '', report.contents.get(twin[1]) ?? '']}
+          self={item.differsFrom === 'claude-code' ? 1 : 0}
+          kind={twinKind}
           showVendorMarks={showVendorMarks}
           t={t}
         />
+      ) : shown ? (
+        <HarnessDriftDiff paths={[shown]} texts={[report.contents.get(shown) ?? '']} current={current} showVendorMarks={showVendorMarks} t={t} />
       ) : null}
+      <DetailActions
+        path={copyTarget(item.path)}
+        label={t('loop.copyPath')}
+        tools={[]}
+        fix={fixRequestOf(item, problem, null)}
+        onAskAgent={onAskAgent}
+        t={t}
+      />
     </div>
   );
 }

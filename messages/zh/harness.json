@@ -19,14 +19,14 @@
   "conditionSettingsContext": "仅在设置中接入时",
   "capMergedValue": "{used} / {cap}（默认上限）",
   "capOver": "超出上限",
-  "driftLineMark": "相互对应的行并排显示，没有对应的行用+标出。",
-  "driftSideMarked": "与 {other} 文件不对应的行 {count} 行",
-  "driftSideShared": "所有行都与 {other} 文件对应",
-  "driftSideLacks": "{other} 文件里没有的行 {count} 行",
+  "driftLineMark": "两个文件都有的行并排显示，只在一方的行用+标出。",
+  "driftSideMarked": "{other} 文件中没有的行 {count} 行",
+  "driftSideShared": "所有行都与 {other} 文件相同",
+  "driftSideLacks": "{other} 文件中没有的行 {count} 行",
   "driftLineMarkUnaligned": "文件太长，未逐行对齐。只在 Claude Code 或 Codex 其中一个文件里出现的行会高亮显示。",
   "driftInvisibleOnly": "可见文字相同，只有换行符、行尾空格或文件末尾换行不同。",
-  "hookWired": "已接入",
-  "hookWiredHint": "配置中指明的脚本在磁盘上存在。它是否运行，仅凭文件无法得知。",
+  "hookWired": "文件存在",
+  "hookWiredHint": "设置指向的文件在磁盘上。是否真的运行过无从得知。",
   "hookMissing": "脚本缺失",
   "hookMissingHint": "配置指向了这个路径，但文件不存在。这既不会报错也不会拦截：你以为在起作用的防护其实悄悄缺失了。",
   "hookUnwired": "未接入",
@@ -94,7 +94,6 @@
   "differsFromCodex": "与 Codex 副本不同",
   "differsFromClaude": "与 Claude Code 副本不同",
   "importedByClaudeMd": "由 CLAUDE.md 导入",
-  "detailPath": "路径",
   "detailReadBy": "读取工具",
   "detailSize": "大小",
   "detailEvent": "事件",
@@ -131,9 +130,12 @@
       "differs": "与其他的区别",
       "sameName": "同名时",
       "notRead": "Atlas 不读取的内容",
-      "where": "所在位置",
-      "command": "命令",
-      "runs": "运行条件"
+      "reach": "适用对象",
+      "script": "脚本",
+      "event": "事件",
+      "settingsFile": "设置文件",
+      "overlap": "重叠时",
+      "notes": "须知"
     },
     "grid": {
       "me": "自己",
@@ -205,12 +207,6 @@
       "codexTrust": "Codex 只在你信任的文件夹中读取此文件。",
       "codexReview": "新增或更改的钩子，要在 Codex 的 /hooks 中批准后才会运行。"
     },
-    "place": {
-      "outside": "此文件在这个仓库之外。克隆仓库的队友没有这个钩子。",
-      "project": "此文件在这个仓库中。拉取仓库的队友也会有这个钩子。",
-      "local": "此文件只在这台电脑上的这个仓库中。队友没有这个钩子。",
-      "managed": "这是组织放在这台电脑上的文件。无论打开哪个仓库都会生效。"
-    },
     "excerpt": {
       "note": "仅用 Atlas 读取的事件、matcher、type、command 和 timeout 重新写出。此条目的其他值不会读取。"
     },
@@ -262,8 +258,8 @@
     "reading": "正在读取 {file}",
     "help": "查看 {scope} 说明",
     "runs": {
-      "claude": "它会与其他所有文件中的钩子一起运行。同一个钩子出现在两个文件中只运行一次。",
-      "codex": "它会与其他所有文件中的钩子一起运行。同一条命令出现在两个文件中时，Codex 可能运行两次。"
+      "claude": "其他设置文件中的钩子也会一起运行。同一个钩子出现在两个文件中只运行一次。",
+      "codex": "其他设置文件中的钩子也会一起运行。同一条命令出现在两个文件中时，Codex 可能运行两次。"
     },
     "notRead": {
       "claude": "组织在没有文件的情况下下发的策略、你是否在 Claude Code 中信任了此文件夹，以及主文件夹中的技能、子代理和指令文件。用 CLAUDE_CONFIG_DIR 移走的设置文件夹，只有在你通过“显示其他设置文件”选择其文件后才会读取。",
@@ -319,7 +315,76 @@
         "body": "Codex 先读 ~/.codex/AGENTS.md，再从仓库根目录往下读每个 AGENTS.md，总共最多 32 KiB。在同一个文件夹中，AGENTS.override.md 会取代 AGENTS.md。"
       }
     },
-    "outsideHooks": "{count, plural, other {本机设置中的 # 个钩子也会在此仓库中运行}}"
+    "outsideHooks": "{count, plural, other {本机设置中的 # 个钩子也会在此仓库中运行。它们在下方的“我的电脑（所有仓库）”中。}}",
+    "group": {
+      "project": "此仓库（与团队共享）",
+      "local": "此仓库（仅自己）",
+      "user": "我的电脑（所有仓库）",
+      "managed": "组织设置（所有仓库）",
+      "system": "这台电脑的所有用户",
+      "picked": "自己选择的文件"
+    },
+    "source": {
+      "project": "{tool} · 此仓库的设置",
+      "local": "{tool} · 此仓库中我的设置",
+      "user": "{tool} · 我电脑上的设置",
+      "managed": "{tool} · 组织设置",
+      "system": "{tool} · 这台电脑的设置",
+      "picked": "{tool} · 自己选择的设置文件"
+    },
+    "when": {
+      "pre": {
+        "bash": "在 {agent} 运行终端命令之前运行。如果这个脚本拒绝，那项操作就不会执行。",
+        "edit": "在 {agent} 修改或写入文件之前运行。如果这个脚本拒绝，那项操作就不会执行。",
+        "any": "在 {agent} 使用任何工具之前运行。如果这个脚本拒绝，那项操作就不会执行。",
+        "named": "在 {agent} 使用 {matcher} 工具之前运行。如果这个脚本拒绝，那项操作就不会执行。"
+      },
+      "post": {
+        "bash": "在 {agent} 运行终端命令之后立即运行。会把结果告诉代理。",
+        "edit": "在 {agent} 修改或写入文件之后立即运行。会把结果告诉代理。",
+        "any": "在 {agent} 使用任何工具之后立即运行。会把结果告诉代理。",
+        "named": "在 {agent} 使用 {matcher} 工具之后立即运行。会把结果告诉代理。"
+      },
+      "stop": "在 {agent} 完成回答时运行。",
+      "subagentStop": "在子代理完成工作时运行。",
+      "other": "在 {agent} 发生 {event} 事件时运行。"
+    },
+    "reach": {
+      "project": {
+        "who": "在此仓库中工作的所有人",
+        "note": "它已提交到仓库，所以队友也会收到同样的钩子。"
+      },
+      "projectCodex": {
+        "who": "在此仓库中工作、并已在 Codex 中信任此文件夹的人",
+        "note": "它已提交到仓库，信任此文件夹的队友也会收到同样的钩子。"
+      },
+      "user": {
+        "who": "只有你，在这台电脑上的所有仓库中",
+        "note": "文件在仓库之外，所以队友不会收到。"
+      },
+      "local": {
+        "who": "只有你，仅在此仓库中",
+        "note": "这个文件不进 Git，所以队友不会收到。"
+      },
+      "managed": {
+        "who": "组织下发此设置的所有人",
+        "note": "这是组织放置的文件，你自己的设置无法关闭它。"
+      },
+      "system": {
+        "who": "使用这台电脑的所有用户",
+        "note": "文件在这台电脑上，所以在任何仓库中都会生效。"
+      },
+      "picked": {
+        "who": "只有你，在 {variable} 指向此文件夹的会话中",
+        "note": "这是你自己选择的文件，关闭应用后会从列表中移除。"
+      }
+    },
+    "script": {
+      "present": "文件存在",
+      "missing": "文件缺失 · 这个钩子会失败",
+      "unchecked": "无法确认"
+    },
+    "raw": "查看设置原文"
   },
   "loop": {
     "consequenceMissing": "配置调用了这个脚本，但文件不存在。不会报错，也不会拦截任何操作。",
@@ -412,5 +477,22 @@
     "firstLines": "前 {shown} 行 · 共 {total} 行",
     "allLines": "{total} 行",
     "showAll": "全部显示"
+  },
+  "readWhen": {
+    "session": "每次开始会话时都会完整读取。",
+    "path": "代理处理此规则路径中的文件时读取。",
+    "skill": "{tools} 只在使用这个技能时才完整读取。平时只读取名称和说明。",
+    "subagent": "调用这个子代理时，由该代理读取。"
+  },
+  "sizeLargest": "{group}中最大",
+  "copyDiffers": {
+    "title": "与 {other} 用的副本有 {count} 行不同。",
+    "invisible": "与 {other} 用的副本只有看不见的字符不同。",
+    "skill": "同一个技能也在 <code>{path}</code> 中。两个工具收到的指引略有不同。",
+    "subagent": "同一个子代理也在 <code>{path}</code> 中。两个工具收到的指引略有不同。",
+    "onlyHere": "只在 {tool} 中的行 · 第 {line} 行",
+    "more": "还有 {count} 行只在一方",
+    "sideBySide": "并排查看两个文件",
+    "wholeFile": "查看整个文件"
   }
 }

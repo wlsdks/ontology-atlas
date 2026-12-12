@@ -1,11 +1,13 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
 import { HARNESS_SOURCE_ROOT, installHarnessRuntime, mountHarnessVault } from "./harness-tab-fixture";
+import { waitForAnimationsDone } from "./settle";
 
 /*
  * Where settings live: the popup that explains every agent settings scope: what each file is and what
  * the files read from every scope hold. Each Harness tab lists hooks from files outside the repository
- * under their own headings, and its quiet line counts the outside hooks that tab lists.
+ * under their own headings, and its quiet line counts the "My computer" hooks that tab lists. A hook's
+ * detail opens on when it runs, who it reaches and whether its script is there.
  */
 
 const HOME = "/Users/probe";
@@ -40,6 +42,7 @@ const SCOPES_FIXTURE = {
   files: [
     file("claude-project", "claude-code", "project", `${HARNESS_SOURCE_ROOT}/.claude/settings.json`, [
       hook("PreToolUse", "bash .claude/hooks/block-unsafe-git.sh", "Bash"),
+      hook("PostToolUse", "bash .claude/hooks/check-generated-edit.sh", "Edit|Write|MultiEdit|NotebookEdit"),
     ]),
     file("claude-local", "claude-code", "local", `${HARNESS_SOURCE_ROOT}/.claude/settings.local.json`, [], "missing"),
     {
@@ -95,12 +98,22 @@ async function lineCount(tab: Locator): Promise<number> {
   return Number(/(\d+)개/.exec(text)?.[1] ?? Number.NaN);
 }
 
-/** What one scope tab above the tab's hook list counts. */
-async function scopeTabCount(tab: Locator, scope: string): Promise<number> {
-  return Number(await tab.locator(`[data-scope-tab="${scope}"] em`).textContent());
+/** The hook rows a person counts under the tab's "My computer" headings. */
+async function userRows(tab: Locator): Promise<number> {
+  return tab.locator('[data-scope-section="user"] [role=option]').count();
+}
+
+const SHOTS = process.env.HARNESS_SHOTS;
+
+async function shot(page: Page, name: string) {
+  if (!SHOTS) return;
+  await waitForAnimationsDone(page.locator("body"));
+  await page.screenshot({ path: `${SHOTS}/${name}.png` });
 }
 
 test.describe("Where settings live", () => {
+  test.use({ colorScheme: "dark" });
+
   test("the app explains every scope from the keyboard, and Escape closes it", async ({ page }) => {
     await installHarnessRuntime(page);
     await installScopeBridge(page);
@@ -137,7 +150,7 @@ test.describe("Where settings live", () => {
     await expect(dialog).toBeHidden();
   });
 
-  test("a tab's outside line counts what its own User tab holds, and Show selects that hook", async ({ page }) => {
+  test("a tab's outside line counts the rows under its My computer headings, and Show selects that hook", async ({ page }) => {
     await page.setViewportSize({ width: 1512, height: 948 });
     await installHarnessRuntime(page);
     await installScopeBridge(page);
@@ -149,15 +162,27 @@ test.describe("Where settings live", () => {
     /* Guardrails lists the PreToolUse hooks only: Claude Code's and Codex's User file, not the Stop hook. */
     const line = guardrails.getByTestId("harness-outside-hooks");
     await expect(line).toContainText("내 컴퓨터 설정의 훅 2개도 이 저장소에서 실행돼요");
-    expect(await lineCount(guardrails)).toBe(await scopeTabCount(guardrails, "User"));
+    await expect(line).toContainText("‘내 컴퓨터 (모든 저장소)’");
+    expect(await lineCount(guardrails)).toBe(await userRows(guardrails));
+    /* The list says where a hook lives in words; the jump row that looked like tabs is gone. */
+    await expect(guardrails.locator("[data-scope-tab]")).toHaveCount(0);
+    await expect(guardrails.locator('[data-scope-heading="claude-user"]')).toContainText("내 컴퓨터 (모든 저장소)");
+    await expect(guardrails.locator('[data-scope-heading="claude-project"]')).toContainText("이 저장소 (팀과 공유)");
 
     const show = line.getByRole("button", { name: "보기" });
     await show.focus();
     await page.keyboard.press("Enter");
     const detail = page.getByTestId("scope-hook-detail");
     await expect(detail).toHaveAttribute("data-scope-hook", "scope:claude-user:PreToolUse:0:0");
-    await expect(guardrails.locator('[data-scope-tab="User"]')).toHaveAttribute("aria-current", "true");
     await expect(guardrails.locator('[role=option][data-scope-hook="scope:claude-user:PreToolUse:0:0"]')).toBeFocused();
+    /* The first sentence says when it runs; the entry as written waits behind one disclosure. */
+    await expect(detail.locator("[data-scope-source]")).toHaveText("Claude Code · 내 컴퓨터 설정");
+    await expect(detail.locator("[data-scope-hook-when]")).toHaveText(
+      "Claude Code가 터미널 명령을 실행하기 직전에 돌아요. 이 스크립트가 거절하면 그 일은 실행되지 않아요.",
+    );
+    await expect(detail).toContainText("나에게만, 이 컴퓨터의 모든 저장소에서");
+    await expect(detail.getByTestId("scope-hook-excerpt")).toBeHidden();
+    await detail.getByTestId("scope-hook-raw").click();
     const excerpt = detail.getByTestId("scope-hook-excerpt");
     await expect(excerpt).toContainText('"matcher": "Bash"');
     await expect(excerpt).toContainText('"command": "bash ~/.claude/hooks/agent-status.sh pre-tool"');
@@ -168,7 +193,7 @@ test.describe("Where settings live", () => {
     await page.getByTestId("harness-tool-chip").getByRole("combobox").click();
     await page.getByRole("option", { name: "Codex", exact: true }).click();
     await expect(line).toContainText("훅 1개");
-    expect(await lineCount(guardrails)).toBe(await scopeTabCount(guardrails, "User"));
+    expect(await lineCount(guardrails)).toBe(await userRows(guardrails));
 
     /* Checks lists the Stop hook, so its line counts that one. */
     await page.getByTestId("harness-tool-chip").getByRole("combobox").click();
@@ -176,7 +201,12 @@ test.describe("Where settings live", () => {
     await page.goto("/ko/architecture/?view=checks");
     const checks = section(page, "checks");
     await expect(checks.getByTestId("harness-outside-hooks")).toContainText("훅 1개", { timeout: 60_000 });
-    expect(await lineCount(checks)).toBe(await scopeTabCount(checks, "User"));
+    expect(await lineCount(checks)).toBe(await userRows(checks));
+
+    /* Context draws no such line: its hooks are not the question there. */
+    await page.goto("/ko/architecture/?view=context");
+    await expect(section(page, "context")).toBeVisible({ timeout: 60_000 });
+    await expect(section(page, "context").getByTestId("harness-outside-hooks")).toHaveCount(0);
   });
 
   test("a hook's detail opens the popup on its scope, which counts what each scope holds", async ({ page }) => {
@@ -188,13 +218,14 @@ test.describe("Where settings live", () => {
     const guardrails = section(page, "guardrails");
     await guardrails.locator('[data-scope-hook="scope:claude-user:PreToolUse:0:0"]').click({ timeout: 60_000 });
     const detail = page.getByTestId("scope-hook-detail");
-    await expect(detail).toContainText("User");
+    await expect(detail).toContainText("내 컴퓨터 설정");
 
+    await detail.getByTestId("scope-hook-raw").click();
     await detail.locator("[data-scope-explain-detail]").click();
     const dialog = page.getByTestId("where-settings");
     await expect(dialog).toBeVisible();
     await expect(dialog.getByTestId("where-settings-detail")).toHaveAttribute("data-where-row", "user");
-    await expect(dialog.getByTestId("where-settings-sum")).toContainText("3개");
+    await expect(dialog.getByTestId("where-settings-sum")).toContainText("4개");
     await expect(dialog.getByRole("tab", { name: /훅/ })).toHaveAttribute("aria-selected", "true");
 
     await dialog.getByTestId("where-settings-pick").click();
@@ -203,5 +234,59 @@ test.describe("Where settings live", () => {
 
     await page.keyboard.press("Escape");
     await expect(dialog).toBeHidden();
+  });
+
+  test("a Checks hook says it runs right after a file edit, in one sentence and without cut tool names", async ({ page }) => {
+    await installHarnessRuntime(page);
+    await installScopeBridge(page);
+    await mountHarnessVault(page);
+    for (const width of [1512, 1104]) {
+      await page.setViewportSize({ width, height: 948 });
+      await page.goto("/ko/architecture/?view=checks");
+      const checks = section(page, "checks");
+      const row = checks.locator('[role=option][data-scope-hook="scope:claude-project:PostToolUse:0:0"]');
+      await row.click({ timeout: 60_000 });
+      /* The matcher wraps after each `|` instead of being cut. */
+      await expect(row).toContainText("Edit|Write|MultiEdit|NotebookEdit");
+      const matcher = row.getByText("Edit|Write|MultiEdit|NotebookEdit", { exact: false });
+      expect(await matcher.evaluate((node) => getComputedStyle(node).textOverflow)).not.toBe("ellipsis");
+      const detail = page.getByTestId("scope-hook-detail");
+      await expect(detail.locator("[data-scope-hook-when]")).toHaveText(
+        "Claude Code가 파일을 고치거나 쓴 직후에 돌아요. 결과를 에이전트에게 알려 줘요.",
+      );
+      await expect(detail.locator("[data-scope-source]")).toHaveText("Claude Code · 이 저장소 설정");
+      await expect(detail).toContainText("이 저장소에서 일하는 모든 사람");
+      await expect(detail).toContainText("저장소에 커밋돼 있어서 팀원도 같은 훅을 받아요.");
+      await shot(page, `checks-hook-${width}`);
+
+      await page.goto("/ko/architecture/?view=guardrails");
+      await section(page, "guardrails").locator('[role=option][data-scope-hook="scope:claude-project:PreToolUse:0:0"]').click({ timeout: 60_000 });
+      await expect(page.getByTestId("scope-hook-detail").locator("[data-scope-hook-when]")).toContainText("직전에 돌아요");
+      await page.getByTestId("scope-hook-detail").getByTestId("scope-hook-raw").click();
+      await expect(page.getByTestId("scope-hook-detail").getByTestId("scope-hook-excerpt")).toBeVisible();
+      await shot(page, `guardrails-hook-${width}`);
+
+      /* A skill whose Codex copy differs: when it is read, then one neutral callout and the differing lines; a blank one counts but is not drawn. */
+      await page.goto("/ko/architecture/?view=context");
+      await section(page, "context").locator('[role=option][data-option-key="skill:.claude/skills/po-pass"]').click({ timeout: 60_000 });
+      const file = page.getByTestId("harness-item-detail");
+      await expect(file.locator("#harness-item-detail-title")).toHaveText("SKILL.md");
+      await expect(file.locator("[data-harness-detail-path]")).toHaveText(".claude/skills/po-pass/SKILL.md");
+      await expect(file.locator("[data-harness-read-when]")).toHaveText(
+        "Claude Code가 이 스킬을 쓸 때만 전부 읽어요. 평소에는 이름과 설명만 읽어요.",
+      );
+      const callout = file.locator("[data-harness-drift-callout]");
+      await expect(callout).toContainText("Codex용 복사본과 2줄이 달라요.");
+      await expect(callout).toContainText("같은 스킬이 .agents/skills/po-pass/에도 있어요.");
+      await expect(file.locator('[data-harness-drift-line="only-here"]')).toHaveCount(1);
+      await expect(file.locator('[data-harness-drift-line="only-here"]')).toContainText("Codex에만 있는 줄");
+      await expect(file.locator('[data-harness-drift-line="only-here"]')).toContainText("Diverged line.");
+      await shot(page, `context-skill-${width}`);
+      await file.getByTestId("harness-drift-both").click();
+      await expect(page.getByTestId("harness-drift-both-dialog")).toContainText("Claude Code 파일에는 없는 줄 2개");
+      await shot(page, `context-skill-both-${width}`);
+      await page.keyboard.press("Escape");
+      await expect(page.getByTestId("harness-drift-both-dialog")).toHaveCount(0);
+    }
   });
 });
