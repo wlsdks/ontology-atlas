@@ -836,12 +836,11 @@ const eslintConfig = defineConfig([
       ],
     },
   },
-  // Surfaces a CSS variable cannot reach: JS indigo mirror, standalone popout HTML, canvas paint
-  // fallbacks. A new file here needs the same reason. Must come after the ramp block: flat config
-  // replaces the rule, so it reloads every ramp selector except `colorLiteralSelectors`.
+  // Surfaces a CSS variable cannot reach: standalone popout HTML, canvas paint fallbacks. A new
+  // file here needs the same reason. Must come after the ramp block: flat config replaces the
+  // rule, so it reloads every ramp selector except `colorLiteralSelectors`.
   {
     files: [
-      'src/shared/config/indigo-tokens.ts',
       'src/views/docs-vault/lib/doc-actions/popout-template.ts',
       'src/widgets/ontology-map/render/**/*.{ts,tsx}',
     ],
