@@ -225,19 +225,35 @@ test.describe("map keyboard walk", () => {
   });
 
   /**
-   * The node walked to stays on the canvas and is never hidden behind the panel: the camera
-   * follows it into the space excluding the panel. Asserts "not covered", not "exactly
-   * centred", since the camera follows only when needed.
+   * A person walking by keyboard must see the node they walked to. Zoomed in, a step reaches a
+   * node that was off the canvas a moment before; the camera follows it onto the canvas and
+   * out from behind the panel. Asserts "visible and not covered", not "exactly centred", since
+   * the camera follows only when needed.
    */
-  test("the node walked to stays on screen, clear of every panel, and its branch inside the free area once the camera moves", async ({ page }) => {
+  test("a node walked to from off the canvas comes into view, clear of every panel, and its branch inside the free area", async ({ page }) => {
     await focusCanvas(page);
     await page.keyboard.press("ArrowRight");
     await expect.poll(() => selectedId(page), { timeout: 5_000 }).not.toBeNull();
 
+    const offCanvasIds = () =>
+      page.evaluate(() => {
+        const probe = window.__atlasMap;
+        const canvas = document.querySelector('[data-surface-role="map-canvas"]');
+        if (!probe || !canvas) return [];
+        const box = canvas.getBoundingClientRect();
+        return probe.nodes().filter((n) => !n.hidden && (n.x < 0 || n.y < 0 || n.x > box.width || n.y > box.height)).map((n) => n.id);
+      });
     const covered: string[] = [];
-    for (const key of [...DIRECTIONS, ...DIRECTIONS]) {
+    let walkedFromOffCanvas = 0;
+    for (const key of [...DIRECTIONS, ...DIRECTIONS, ...DIRECTIONS]) {
+      // A selection frames its branch, so zoom in again before each step: the person looks close, then walks.
+      for (let step = 0; step < 4; step += 1) await page.keyboard.press("+");
+      await settleSelectedPosition(page);
+      const offBefore = new Set(await offCanvasIds());
       await page.keyboard.press(key);
       await settleSelectedPosition(page);
+      const now = await selectedId(page);
+      if (now && offBefore.has(now)) walkedFromOffCanvas += 1;
       const hit = await page.evaluate(() => {
         const probe = window.__atlasMap;
         const id = probe?.selection().nodeId;
@@ -268,6 +284,7 @@ test.describe("map keyboard walk", () => {
       });
       if (hit) covered.push(hit);
     }
+    expect(walkedFromOffCanvas, "no step reached a node off the canvas, so this case measures nothing").toBeGreaterThan(0);
     expect(covered, "the node walked to is off the canvas or covered by a panel").toEqual([]);
 
     // A camera transition must leave the selected branch visible beside the inspector.

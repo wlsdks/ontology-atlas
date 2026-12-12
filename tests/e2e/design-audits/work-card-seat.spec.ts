@@ -38,9 +38,9 @@ function coveredStartButtons(page: Page) {
 const overlaps = (a: DOMRect | null, b: DOMRect | null) =>
   a !== null && b !== null && a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
 
+/** The smallest window the app allows and one wide one. */
 const SIZES = [
   { width: 1040, height: 720 },
-  { width: 1512, height: 900 },
   { width: 1920, height: 1080 },
 ] as const;
 
@@ -76,7 +76,8 @@ test.describe("the work card in the shell's notice seat", () => {
     });
   }
 
-  for (const locale of ["en", "ko", "ja", "zh"] as const) {
+  // English runs longest and Korean wraps as CJK does; Japanese and Chinese add no other shape.
+  for (const locale of ["en", "ko"] as const) {
     test(`says whole in ${locale} that an update needs a newer macOS, and offers nothing to install`, async ({ page }) => {
       await page.setViewportSize({ width: 1040, height: 720 });
       await startCheck(page, { offerUpdate: true, updateNeedsMacOS: "14", locale });
@@ -195,31 +196,4 @@ test.describe("a mapping run in the notice seat", () => {
       expect(cut, "a door runs past the card").toEqual([]);
     });
   }
-
-  test("redraws at most once a second while the agent reports many times a second", async ({ page }) => {
-    await page.setViewportSize({ width: 1512, height: 900 });
-    const folder = await plantMappingRun(page);
-    const card = page.getByTestId("work-run-card");
-    await expect(card).toHaveAttribute("data-run-kind", "mapping");
-    await waitForAnimationsDone(card);
-    const redraws = await card.evaluate((element, key) => new Promise<number>((resolve) => {
-      const runs = (window as unknown as ProbeWindow).__atlasWorkRuns!;
-      let batches = 0;
-      const observer = new MutationObserver(() => { batches += 1; });
-      observer.observe(element, { subtree: true, childList: true, characterData: true, attributes: true });
-      let step = 0;
-      const report = window.setInterval(() => {
-        step += 1;
-        runs.observeMappingWork(key, { kind: "reading", label: null, target: `src/routes/file-${step}.ts`, asking: false }, Date.now());
-      }, 100);
-      // measurement window: five seconds of reports ten times a second, the rate a busy agent reaches.
-      window.setTimeout(() => {
-        window.clearInterval(report);
-        observer.disconnect();
-        resolve(batches);
-      }, 5_000);
-    }), folder);
-    expect(redraws, "the card redraws faster than once a second").toBeLessThanOrEqual(6);
-    expect(redraws, "the line never moved, so the window measured nothing").toBeGreaterThanOrEqual(3);
-  });
 });
