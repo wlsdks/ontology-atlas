@@ -6,8 +6,8 @@ import { installDesktopRailRuntime, mountDesktopVault, storefrontFiles } from '.
  * folder: the bound read finds no binding, and the page reads the Git work tree the folder lives in,
  * which the app already grants beside the folder (`src-tauri/src/vault/grants.rs`), without asking.
  * The native side decides that work tree (`src-tauri/src/git/enclosing.rs`, whose tests hold the
- * rule). A project Git does not track yet gets the command to start it, and is asked again when the
- * person comes back from the terminal.
+ * rule). A project Git does not track yet gets a button that starts it there (`git_init_project`,
+ * whose folder Rust derives), and is asked again once it has started.
  */
 const PROJECT = '/Users/probe/storefront';
 const VAULT = `${PROJECT}/atlas`;
@@ -32,7 +32,7 @@ async function open(page: Page, options: { enclosing: Enclosing }) {
     runtime.__enclosingCalls = calls;
     const empty = { sourceRoot: '', snapshot: '', head: '', line: null, base: null, tip: null, commits: [], netPaths: null, limit: 2000, partialReasons: [] };
     runtime.__TAURI_INTERNALS__.invoke = async (command, args = {}) => {
-      if (/^git_(change|source|enclosing)_|^git_briefing_|^pick_source_directory$/.test(command)) calls.push({ command, args });
+      if (/^git_(change|source|enclosing|init)_|^git_briefing_|^pick_source_directory$/.test(command)) calls.push({ command, args });
       // No binding is recorded for the project, so every bound read answers as the native side does.
       if (command.startsWith('git_change_')) return { ...empty, status: 'no-source', tags: [], unreadableNames: 0, walkStep: 0, walkLimit: 0 };
       if (command === 'git_source_briefing') {
@@ -44,6 +44,10 @@ async function open(page: Page, options: { enclosing: Enclosing }) {
         };
       }
       if (command === 'git_enclosing_repository') return runtime.__enclosingAnswer;
+      if (command === 'git_init_project') {
+        runtime.__enclosingAnswer = { root: project, untrackedProject: null };
+        return { initialized: true, reason: null, repoRoot: project, branch: 'main', changedCount: 0 };
+      }
       if (command === 'git_briefing_repositories') return [];
       if (command === 'pick_source_directory') return null;
       return native(command, args);
@@ -69,17 +73,18 @@ test('reads the Git repository an Atlas-made folder lives in without asking for 
   expect(made.filter(call => call.command === 'pick_source_directory')).toEqual([]);
 });
 
-test('names the command that starts Git in an untracked project and reads it once the person is back', async ({ page }) => {
+test('starts Git in an untracked project on a press and reads it at once', async ({ page }) => {
   await open(page, { enclosing: { root: null, untrackedProject: PROJECT } });
   const stage = page.locator('[data-briefing-state="untracked-project"]');
   await expect(stage).toBeVisible();
-  await expect(stage.getByTestId('briefing-git-init')).toContainText(`git -C "${PROJECT}" init`);
-  expect((await calls(page)).filter(call => call.command === 'git_source_briefing')).toEqual([]);
-  // The person ran it in a terminal; returning to the window asks again.
-  await page.evaluate((project) => {
-    (window as unknown as { __enclosingAnswer: Enclosing }).__enclosingAnswer = { root: project, untrackedProject: null };
-    window.dispatchEvent(new Event('focus'));
-  }, PROJECT);
+  const start = stage.getByRole('button', { name: 'Start Git in storefront', exact: true });
+  await expect(start).toBeVisible();
+  // Arriving, focusing or waiting starts nothing: Git starts only on the press.
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  expect((await calls(page)).filter(call => call.command === 'git_init_project')).toEqual([]);
+  await start.click();
   await expect(page.getByTestId('change-digest')).toBeVisible();
-  expect((await calls(page)).filter(call => call.command === 'git_enclosing_repository')).toHaveLength(2);
+  const made = await calls(page);
+  expect(made.filter(call => call.command === 'git_init_project').map(call => call.args)).toEqual([{ vaultPath: VAULT, projectSlug: 'storefront' }]);
+  expect(made.some(call => call.command === 'git_source_briefing' && call.args.sourcePath === PROJECT)).toBe(true);
 });

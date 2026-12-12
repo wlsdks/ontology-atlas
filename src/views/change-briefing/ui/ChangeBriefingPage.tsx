@@ -25,6 +25,7 @@ import { findLatestChangeDay } from '../model/latest-change-day';
 import { timelineUnit } from '../model/digest-timeline';
 import { useBriefing } from '../model/use-briefing';
 import { useEnclosingRepository } from '../model/use-enclosing-repository';
+import { useStartProjectGit } from '../model/use-start-project-git';
 import { historyRead, historySource } from '@/shared/lib/project-source/history-source';
 import { useChangeDigest } from '../model/use-change-digest';
 import { useReleaseReading } from '../model/use-release-reading';
@@ -108,7 +109,8 @@ export function ChangeBriefingPage() {
   /* `project` is the map the changes land on; `readProject` is what the native read names, empty for a picked or enclosing repository. */
   const vaultPath = hydrated && vault.handle ? getTauriVaultRootPath(vault.handle) ?? null : null;
   const picked = hydrated ? sourceChoice : null;
-  const { enclosing, untrackedProject, ask: askEnclosing } = useEnclosingRepository(vaultPath, project);
+  const { enclosing, untrackedProject, ask: askEnclosing, askAgain: askEnclosingAgain } = useEnclosingRepository(vaultPath, project);
+  const startGit = useStartProjectGit(vaultPath, project, askEnclosingAgain);
   const target = historyRead({ picked, vault: vaultPath, project, enclosing });
   const root = target?.root ?? null;
   const readProject = target?.project ?? '';
@@ -414,7 +416,7 @@ export function ChangeBriefingPage() {
   </main>;
   if (!root && !resolving) return <main ref={mainRef} id="main" data-briefing-surface className="flex min-h-full flex-col bg-[color:var(--color-canvas)] text-[color:var(--color-text-primary)]">
     <PageHeaderBar frame="page" title={git('title')} actions={<IconButton className="atlas-touch-floor atlas-touch-floor-wide" label={git('briefingSettings')} data-testid="briefing-settings" onClick={() => setSettingsOpen(true)}><Settings2 size={16} aria-hidden /></IconButton>} />
-    <div className={STAGE_FRAME}><BriefingRepositoryStage untrackedProject={untrackedProject} onChoose={() => void chooseRepository()} /></div>
+    <div className={STAGE_FRAME}><BriefingRepositoryStage untrackedProject={untrackedProject} startGit={startGit} onChoose={() => void chooseRepository()} /></div>
     <BriefingSettings showFolderEntry={!vault.handle} open={settingsOpen} close={() => setSettingsOpen(false)} repository={repository} onCleared={() => setClearedAt(Date.now())} />
   </main>;
   const groupingControl = <SegmentedControl<Grouping> className="-my-0.5 max-[769px]:[&_[role=radio]]:min-h-11" size="md" ariaLabel={releaseCopy('grouping')} value={grouping} onChange={setGrouping} testId="change-grouping"
@@ -452,7 +454,7 @@ export function ChangeBriefingPage() {
     {/* The stage takes the page's one stage frame, as every other first-run stage does, so it fits a 720-high window. */}
     <div ref={digestRef} hidden={view !== 'digest'} className={sourceMissing ? STAGE_FRAME : `${PAGE_FRAME} flex flex-1 flex-col gap-10`}>
       {view === 'digest' && !sourceMissing && periodBar}
-      {view === 'digest' && sourceMissing && <BriefingRepositoryStage ungrantedRoot={ungrantedRoot} untrackedProject={ungrantedRoot ? null : untrackedProject} onChoose={() => void chooseRepository(ungrantedRoot)} onChooseOther={() => void chooseRepository()} />}
+      {view === 'digest' && sourceMissing && <BriefingRepositoryStage ungrantedRoot={ungrantedRoot} untrackedProject={ungrantedRoot ? null : untrackedProject} startGit={startGit} onChoose={() => void chooseRepository(ungrantedRoot)} onChooseOther={() => void chooseRepository()} />}
       {view === 'digest' && digestStatus === 'loading' && <div className={`${PAGE_STAGE_FILL} relative`}>
         <WaitStage mark="reading" delayed data-testid="briefing-status" className={PAGE_WAIT_LIFT} title={t('loading')} />
       </div>}

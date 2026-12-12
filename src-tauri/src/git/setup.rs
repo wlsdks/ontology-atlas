@@ -1,3 +1,5 @@
+use std::path::Path;
+
 use serde::Serialize;
 
 use super::changes::get_porcelain_status;
@@ -41,15 +43,21 @@ pub fn git_init(vault_path: String) -> Result<GitInitResult, String> {
         });
     }
 
-    let out = run_git(&vault_dir, &["init"])?;
+    init_repository(&vault_dir, &vault_dir)
+}
+
+/// Runs `git init` in `folder` and nothing else, then reads the new repository as the vault sees
+/// it. The caller has already refused a folder inside a work tree.
+pub(super) fn init_repository(folder: &Path, vault_dir: &Path) -> Result<GitInitResult, String> {
+    let out = run_git(folder, &["init"])?;
     if !out.success {
         let info = classify_git_error(&git_error_text(&out), "init");
         return Err(classified_error_string(&info));
     }
 
     // Re-read for the canonical path (symlinks, /var).
-    let root = find_repo_root(&vault_dir)?.ok_or_else(|| coded("git-init-repo-missing", ""))?;
-    let pathspec = vault_pathspec(&root, &vault_dir);
+    let root = find_repo_root(vault_dir)?.ok_or_else(|| coded("git-init-repo-missing", ""))?;
+    let pathspec = vault_pathspec(&root, vault_dir);
     let changed = get_porcelain_status(&root, &pathspec)?.len();
 
     Ok(GitInitResult {
