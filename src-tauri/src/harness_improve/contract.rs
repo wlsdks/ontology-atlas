@@ -350,6 +350,15 @@ pub struct WeeklyRow {
 #[serde(rename_all = "camelCase")]
 pub struct Weekly {
     pub rows: Vec<WeeklyRow>,
+    /// Sessions in the starting point's week, subagent runs not counted; `None` before any check.
+    #[serde(default)]
+    pub starting_sessions: Option<u32>,
+    /// Sessions in each week cell's 7 days, in `rows[*].weeks` order.
+    #[serde(default)]
+    pub week_sessions: Vec<u32>,
+    /// This week has fewer sessions than a judgment needs, so its figures are too early to read.
+    #[serde(default)]
+    pub this_week_early: bool,
 }
 
 /// A kept change's judgment. `low` and `high` are the band, `None` when it could not be drawn

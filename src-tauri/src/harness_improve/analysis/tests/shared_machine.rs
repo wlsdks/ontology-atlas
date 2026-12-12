@@ -531,3 +531,43 @@ fn overlap_raises_from_two_minutes_in_two_sessions_with_peak_and_evidence() {
         "one session at a time overlaps nothing"
     );
 }
+
+#[test]
+fn a_sessions_parallel_subagents_count_its_overlap_once_on_the_clock() {
+    let at = NOW - DAY_MS;
+    let second = 1_000;
+    let mut rows: Vec<SessionRow> = (0..4)
+        .map(|index| {
+            let mut own = commands(
+                "aaaaaaa1",
+                &[[at + index * second, at + 10 * MINUTE + index * second]],
+            );
+            own.subagent = index > 0;
+            own.id_hash = format!("hash-a1-{index}");
+            if own.subagent {
+                own.turn_ms = 0;
+            }
+            own
+        })
+        .collect();
+    rows.push(commands(
+        "aaaaaaa2",
+        &[[at + 4 * second, at + 10 * MINUTE + 4 * second]],
+    ));
+    for own in &mut rows {
+        own.started_at_ms = at;
+        own.changed_at_ms = at + 3_600_000;
+    }
+    let found = check_swept(rows, NOW);
+    let proposal = &found.proposals[0];
+    assert_eq!(proposal.kind, Kind::Overlap);
+    // The first session overlaps from its first subagent's start to its last one's end; the
+    // second until that end, its last second alone.
+    let clock = (10 * MINUTE + 2 * second + 10 * MINUTE - second) as f64 / MINUTE as f64;
+    let minutes = proposal.cost.minutes.unwrap_or_default();
+    assert!(
+        (minutes - clock).abs() < 1e-9,
+        "{minutes} minutes, not {clock}"
+    );
+    assert!(proposal.cost.share <= 1.01, "share {}", proposal.cost.share);
+}

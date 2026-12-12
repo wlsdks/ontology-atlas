@@ -14,7 +14,7 @@ import { Button, CloseButton, controlClass, Dialog, DialogBody } from '@/shared/
 import { badgeClass } from '@/shared/ui/badge-class';
 import { CountPips, StateDot, type StateTone } from '@/shared/ui/measure';
 
-import { formatBytes, formatFigure, startingWeekAt, thisWeekEmpty, ticksShown, WATCH_SESSIONS, weekIndexOf } from '../../lib/improve-format';
+import { formatBytes, formatFigure, startingWeekAt, ticksShown, WATCH_SESSIONS, weekIndexOf } from '../../lib/improve-format';
 import { ImproveInfo } from './ImprovePopover';
 import { figureText, kindTitle, shortDate, writeErrorText, type ImproveT, type ImproveFormat } from './improve-text';
 
@@ -56,11 +56,13 @@ function Tick({ row, index, t, format }: { row: HarnessImproveWeeklyRow; index: 
 }
 
 /** A column head: what the column is, and under it which week or how it is counted. */
-function Head({ label, sub, testId }: { label: string; sub?: string; testId?: string }) {
+/** A week's column head; `sessions` says how many sessions its figures average over. */
+function Head({ label, sub, sessions, testId }: { label: string; sub?: string; sessions?: string; testId?: string }) {
   return (
     <th scope="col" className={HEAD_CELL} data-testid={testId}>
       <span className="block whitespace-nowrap text-label text-[color:var(--color-text-secondary)]">{label}</span>
       {sub ? <span className={cn(SUB, 'whitespace-nowrap')}>{sub}</span> : null}
+      {sessions ? <span data-week-sessions className={cn(SUB, 'whitespace-nowrap')}>{sessions}</span> : null}
     </th>
   );
 }
@@ -90,6 +92,8 @@ function WeeklyTable({
   const weeks = allWeeks.slice(first);
   const firstWeek = allWeeks[0]?.weekAtMs;
   const last = allWeeks.length - 1;
+  const sessionsText = (count: number | null | undefined) =>
+    count === null || count === undefined ? undefined : t('since.sessions', { count });
   return (
     <table className="w-full border-collapse" aria-labelledby={labelledBy}>
       <thead>
@@ -98,13 +102,23 @@ function WeeklyTable({
           <Head
             label={t('since.startingPoint')}
             sub={firstWeek === undefined ? undefined : t('since.week', { date: shortDate(format, startingWeekAt(firstWeek)) })}
+            sessions={sessionsText(state.weekly.startingSessions)}
             testId="harness-improve-starting-point-head"
           />
           {weeks.map((week, index) =>
             first + index === last ? (
-              <Head key={week.weekAtMs} label={t('since.thisWeek')} sub={t('since.thisWeekFrom', { date: shortDate(format, week.weekAtMs) })} />
+              <Head
+                key={week.weekAtMs}
+                label={t('since.thisWeek')}
+                sub={t('since.thisWeekFrom', { date: shortDate(format, week.weekAtMs) })}
+                sessions={sessionsText(state.weekly.weekSessions[first + index])}
+              />
             ) : (
-              <Head key={week.weekAtMs} label={t('since.week', { date: shortDate(format, week.weekAtMs) })} />
+              <Head
+                key={week.weekAtMs}
+                label={t('since.week', { date: shortDate(format, week.weekAtMs) })}
+                sessions={sessionsText(state.weekly.weekSessions[first + index])}
+              />
             ),
           )}
         </tr>
@@ -149,7 +163,7 @@ function WeeklyTable({
 function TableNotes({ state, first, t }: { state: HarnessImproveState; first: number; t: ImproveT }) {
   const rows = state.weekly.rows;
   const legend = ticksShown(rows, first);
-  const early = thisWeekEmpty(rows);
+  const early = state.weekly.thisWeekEarly;
   if (!legend && !early) return null;
   return (
     <div className="flex flex-col gap-1 text-label text-[color:var(--color-text-tertiary)]">

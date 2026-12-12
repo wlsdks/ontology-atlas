@@ -70,7 +70,7 @@
     "removes": "−{bytes} at every session start"
   },
   "proposal": {
-    "more": "{count, plural, one {# more after these, ranked lower} other {# more after these, ranked lower}}",
+    "more": "{count, plural, one {Keep or skip one of these and the # lower-ranked proposal shows next.} other {Keep or skip one of these and the # lower-ranked proposals show next, one at a time.}}",
     "scopePersonal": "Applies only to you. It is Claude Code memory on this Mac and is not committed.",
     "costTokens": "{share} of your context in the last 7 days ({tokens} tokens)",
     "costMinutes": "{share} of turn time in the last 7 days ({minutes})",
@@ -299,6 +299,7 @@
     "nextAdds": "+{bytes} if you keep proposal {rank}",
     "thisWeek": "This week",
     "thisWeekFrom": "from {date}",
+    "sessions": "{count, plural, one {# session} other {# sessions}}",
     "fewSessions": "Too few sessions this week to compare yet.",
     "tickLegend": "week a change was kept",
     "proposalTag": "Proposal {rank}"

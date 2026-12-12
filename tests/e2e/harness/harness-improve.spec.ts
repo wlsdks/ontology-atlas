@@ -77,6 +77,9 @@ function stateWith(overrides: Partial<HarnessImproveState> = {}): HarnessImprove
           ticks: [],
         },
       ],
+      startingSessions: 12,
+      weekSessions: [9, 0],
+      thisWeekEarly: true,
     },
     kept: [],
     loadedBytes: 11_480,
@@ -356,6 +359,9 @@ test.describe("harness improve", () => {
             ],
             ticks: [{ atMs: kind === "waitTurns" ? NOW - 20 * DAY_MS : NOW - 3 * DAY_MS, kind }],
           })),
+          startingSessions: 11,
+          weekSessions: [8, 10, 9, 0],
+          thisWeekEarly: true,
         },
       });
       await page.evaluate((next) => (window as unknown as { __improve: { changed(state: unknown): void } }).__improve.changed(next), judged);

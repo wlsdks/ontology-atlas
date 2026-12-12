@@ -267,6 +267,9 @@ fn weekly() -> Weekly {
                 kind: Kind::LongSession,
             }],
         }],
+        starting_sessions: Some(4),
+        week_sessions: vec![2],
+        this_week_early: true,
     }
 }
 
@@ -275,7 +278,7 @@ fn weekly_wire() -> serde_json::Value {
         "kind": "longSession", "startingPoint": 12.0,
         "weeks": [{ "weekAtMs": 7000, "value": null }],
         "ticks": [{ "atMs": 8000, "kind": "longSession" }]
-    }]})
+    }], "startingSessions": 4, "weekSessions": [2], "thisWeekEarly": true })
 }
 
 fn notices() -> Vec<Notice> {

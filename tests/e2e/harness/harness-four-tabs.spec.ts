@@ -23,7 +23,7 @@ function improveState(overrides: Partial<HarnessImproveState> = {}): HarnessImpr
     moreCount: 0,
     badgeCount: 0,
     notices: [],
-    weekly: { rows: [] },
+    weekly: { rows: [], startingSessions: null, weekSessions: [], thisWeekEarly: false },
     kept: [],
     loadedBytes: 11_480,
     load: { indexBytes: 2_310, indexLines: 24, instructionBytes: 9_170, codexBytes: null },

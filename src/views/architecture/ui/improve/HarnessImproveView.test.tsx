@@ -154,7 +154,7 @@ describe('proposals', () => {
 
   it('names how many more wait below the three shown', () => {
     mount(improveStateFixture({ moreCount: 1 }));
-    expect(screen.getByTestId('harness-improve-more')).toHaveTextContent('1 more after these, ranked lower');
+    expect(screen.getByTestId('harness-improve-more')).toHaveTextContent('Keep or skip one of these and the 1 lower-ranked proposal shows next.');
   });
 });
 
@@ -221,8 +221,8 @@ describe('What your kept changes did', () => {
     expect(weekly).toHaveTextContent('Your session figures, week by week · lower is better');
     expect(within(weekly).getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual([
       'What is counted',
-      'Before the first checkWeek of Nov 23',
-      'This weekfrom Dec 7',
+      'Before the first checkWeek of Nov 2312 sessions',
+      'This weekfrom Dec 70 sessions',
     ]);
     expect(within(weekly).getByTestId('harness-improve-starting-point')).toHaveTextContent('38K');
     const row = within(weekly).getByRole('row', { name: /Context past 150K tokens/ });
@@ -626,6 +626,7 @@ describe('the right column', () => {
     const state = improveStateFixture();
     const row = state.weekly.rows[0]!;
     row.weeks = [{ weekAtMs: row.weeks[0]!.weekAtMs - 7 * 86_400_000, value: 40_000 }, ...row.weeks];
+    state.weekly.weekSessions = [7, 9, 0];
     mount(state);
     const weekly = screen.getByTestId('harness-improve-weekly');
     expect(within(weekly).getAllByRole('columnheader')).toHaveLength(3);
@@ -633,10 +634,10 @@ describe('the right column', () => {
     const dialog = screen.getByTestId('harness-improve-all-weeks-dialog');
     expect(within(dialog).getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual([
       'What is counted',
-      'Before the first checkWeek of Nov 16',
-      'Week of Nov 23',
-      'Week of Nov 30',
-      'This weekfrom Dec 7',
+      'Before the first checkWeek of Nov 1612 sessions',
+      'Week of Nov 237 sessions',
+      'Week of Nov 309 sessions',
+      'This weekfrom Dec 70 sessions',
     ]);
   });
 });

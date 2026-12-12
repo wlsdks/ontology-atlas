@@ -70,7 +70,7 @@
     "removes": "每次会话开始时 −{bytes}"
   },
   "proposal": {
-    "more": "其后还有 {count} 项排名较低的提议",
+    "more": "应用或跳过一项提议后，其余 {count} 项排名较低的提议会依次显示。",
     "scopePersonal": "只对你自己生效。这是此 Mac 上的 Claude Code 记忆，不会提交。",
     "costTokens": "过去 7 天上下文的 {share}（{tokens} 个 token）",
     "costMinutes": "过去 7 天轮次时间的 {share}（{minutes}）",
@@ -299,6 +299,7 @@
     "nextAdds": "保留提议 {rank} 后 +{bytes}",
     "thisWeek": "本周",
     "thisWeekFrom": "{date} 起",
+    "sessions": "{count} 个会话",
     "fewSessions": "本周会话太少，现在比较还为时过早。",
     "tickLegend": "保留更改的那一周",
     "proposalTag": "提议 {rank}"

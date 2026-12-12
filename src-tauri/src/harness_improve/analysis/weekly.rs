@@ -4,6 +4,7 @@
 //! `day_at_ms` uses a day boundary, UTC midnight.
 
 use super::units::{mean, units};
+use super::verdict::MIN_SESSIONS;
 use super::WEEK_MS;
 use crate::harness_improve::contract::{
     Findings, Kind, LedgerKeep, SessionRow, Tick, WeekCell, Weekly, WeeklyRow,
@@ -28,6 +29,15 @@ fn week_mean(rows: &[&SessionRow], kind: Kind, from: u64, to: u64) -> Option<f64
         .filter_map(|unit| unit.figure)
         .collect();
     mean(&values)
+}
+
+/// Sessions that began in `[from, to)`; a subagent run is part of its session, not one. O(rows).
+fn sessions_in(rows: &[&SessionRow], from: u64, to: u64) -> u32 {
+    let count = rows
+        .iter()
+        .filter(|row| !row.subagent && row.started_at_ms >= from && row.started_at_ms < to)
+        .count();
+    u32::try_from(count).unwrap_or(u32::MAX)
 }
 
 pub(super) fn weekly(
@@ -81,7 +91,24 @@ pub(super) fn weekly(
             }
         })
         .collect();
-    Weekly { rows: rows_out }
+    let starting_sessions = previous
+        .and_then(|findings| findings.weekly.starting_sessions)
+        .unwrap_or_else(|| sessions_in(rows, start.saturating_sub(WEEK_MS), start));
+    let week_sessions: Vec<u32> = (0..weeks)
+        .map(|index| {
+            let from = start + index * WEEK_MS;
+            sessions_in(rows, from, from + WEEK_MS)
+        })
+        .collect();
+    let this_week_early = week_sessions
+        .last()
+        .is_some_and(|count| *count < MIN_SESSIONS);
+    Weekly {
+        rows: rows_out,
+        starting_sessions: Some(starting_sessions),
+        week_sessions,
+        this_week_early,
+    }
 }
 
 /// `since.delta`: the sum of the Keep rows' byte deltas, kept changes only; `Some` only when
