@@ -121,8 +121,8 @@
     },
     "waitTurns": {
       "title": "確認を繰り返さず、通知を一度待つ",
-      "problem": "{sessions, plural, other {#件のセッション}}で、エージェントは処理が終わったかを確認するだけのターンを{turns, plural, other {#回}}使いました。最も多いセッションでは{largest}です。そのたびに会話全体を読み直しています。合計{tokens}。",
-      "trigger": "1つのセッションで確認だけのターンが10回以上"
+      "problem": "{sessions, plural, other {#件のセッション}}で、エージェントは処理の終了を待つか、終わったかを確認するだけのターンを{turns, plural, other {#回}}使いました。最も多いセッションでは{largest}です。そのたびに会話全体を読み直しています。合計{tokens}。",
+      "trigger": "1つのセッションで待つか確認するだけのターンが10回以上"
     },
     "overlap": {
       "title": "重いコマンドは順番に",
@@ -142,7 +142,7 @@
       "repeatCommand": "かかった時間",
       "wideSubagent": "ツール呼び出し",
       "longCall": "かかった時間",
-      "waitTurns": "再確認",
+      "waitTurns": "待機・確認",
       "overlap": "重なった分数"
     },
     "colPeak": "同時実行"
@@ -266,7 +266,7 @@
       "unit": "セッションあたり · 3分を超えた分"
     },
     "waitTurns": {
-      "name": "確認だけのターン",
+      "name": "待つか確認するだけのターン",
       "unit": "セッションあたり"
     },
     "overlap": {
