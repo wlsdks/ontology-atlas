@@ -5,10 +5,10 @@
   "primaryCtaPublished": "下载 Apple Silicon 版",
   "windowsDownloadCta": "下载 Windows x64 测试版",
   "factMinOsSuffix": "及以上",
-  "trustLine": "免费 · 无需注册 · 已通过 Apple 恶意软件检查",
-  "trustLineWindows": "免费 · 无需注册 · 未签名测试版，SmartScreen 可能会警告",
-  "trustLineHandheld": "免费 · 无需注册 · 无需安装",
-  "trustLineLinux": "免费 · 无需注册 · 提供校验和与更新密钥签名，未经公证",
+  "trustLine": "免费开源（MIT） · 无需注册 · 已通过 Apple 恶意软件检查",
+  "trustLineWindows": "免费开源（MIT） · 无需注册 · 未签名测试版，SmartScreen 可能会警告",
+  "trustLineHandheld": "免费开源（MIT） · 无需注册 · 无需安装",
+  "trustLineLinux": "免费开源（MIT） · 无需注册 · 提供校验和与更新密钥签名，未经公证",
   "heroWindowsCta": "Windows x64 测试版",
   "sampleCta": "查看示例地图",
   "otherComputers": "{linux, select, shipped {应用可在 Apple Silicon Mac、Linux x64 和 Windows x64（测试版）上运行。在 Intel Mac 或手机上，可以查看 <sample>“示例地图”</sample>，或按照 <guide>《从源代码运行 MCP 服务器》</guide> 指南连接编码智能体。} other {应用可在 Apple Silicon Mac 和 Windows x64（测试版）上运行。在 Intel Mac、Linux 或手机上，可以查看 <sample>“示例地图”</sample>，或按照 <guide>《从源代码运行 MCP 服务器》</guide> 指南连接编码智能体。}}",
@@ -28,7 +28,7 @@
     "code": {
       "title": "代码库",
       "for": "写给用 Claude Code 或 Codex 开发的人",
-      "body": "仓库里的 atlas 文件夹中，每个概念是一个 Markdown 文件：写明代码的某一部分做什么、为什么这样构建、哪些部分依赖它。",
+      "body": "仓库里的 atlas 文件夹中，每个概念是一个 Markdown 文件：写明代码的某一部分做什么、为什么这样构建、哪些部分依赖它。最初的文件由编码智能体读取代码起草，只有你接受的内容才会写入。",
       "points": {
         "map": "地图：在你的电脑上画出这些概念。概念写成之后代码若发生变化，地图会标出这个概念，提示复查。",
         "mcp": "MCP：Claude Code 或 Codex 工作时读取同一个文件夹，查找某个文件属于哪个概念、哪些部分依赖它。",
@@ -39,8 +39,8 @@
     },
     "fde": {
       "title": "FDE",
-      "for": "写给在客户组织内部工作的前线部署工程师",
-      "body": "组织文件夹记录客户实际如何运作。你的编码智能体读取你的笔记和对方交来的文档，写下一条条记录，每条都保留它是写下的、听到的还是看到的，何时，以及原话。不读取代码。",
+      "for": "写给前线部署工程师，以及任何在客户组织内部工作的人",
+      "body": "组织文件夹记录客户实际如何运作。你的编码智能体读取你的笔记和对方交来的文档，写下一条条记录，每条都保留它是写下的、听到的还是看到的，何时，以及原话。不读取代码。文件夹以普通文件留在你的电脑上，可以直接交接；编码智能体读取的内容会发送给该智能体的服务商。",
       "points": {
         "today": "今天：每天早上先查看什么，哪些承诺到期，该问谁什么。",
         "map": "地图、流程、组织：谁决定、执行、承诺什么，一项工作实际怎样运转，哪里说法不一、哪里还没人知道。采信哪种说法由你裁定。",
