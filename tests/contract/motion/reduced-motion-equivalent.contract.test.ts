@@ -103,16 +103,6 @@ const INTENTIONALLY_STILL: Readonly<Record<string, string>> = {
     "The ring under the tutorial hand's press on the download page, part of the same hint and as absent under reduced motion.",
   "build-node-ring":
     "The pulse on the concept to tap in the download page's build section, declared only inside no-preference and resumed only by useInViewMotion. Under reduced motion the target keeps its still ring and brighter dot, and Moru's line names the concept.",
-  "gateway-step-spark":
-    "Part of the download page's step path, declared only inside no-preference and started only by useInViewMotion, which never starts under reduced motion. The buttons then stand unlit and the rail's nodes carry the order.",
-  "gateway-step-lit":
-    "Part of the download page's step path, declared only inside no-preference and started only by useInViewMotion, which never starts under reduced motion. The buttons then stand unlit and the rail's nodes carry the order.",
-  "gateway-step-press":
-    "Part of the download page's step path, declared only inside no-preference and started only by useInViewMotion, which never starts under reduced motion. The buttons then stand unlit and the rail's nodes carry the order.",
-  "gateway-step-rule":
-    "One-shot draw of the step rail on the download page, declared only inside no-preference; under reduced motion the rail is simply there and its nodes carry the order.",
-  "gateway-entrance-line":
-    "One-shot arrival of a small drawing's lines on the download page. The declaration lives only inside no-preference, so under reduced motion the lines are there from the first paint; the card's text beside the drawing says the same thing, and download-still.spec.ts requires that page to hold no animation at all.",
 };
 
 /**

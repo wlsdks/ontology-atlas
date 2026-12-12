@@ -2,8 +2,9 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { describe, it } from 'node:test';
 
-import { FAKE_SOURCE_ROOT, FAKE_VAULT_ROOT, MTIME, REPO, VAULT_DIR, sha256 } from './capture-context.mjs';
-import { listDirectory, realPath } from './fake-filesystem.mjs';
+import { FAKE_ORGANIZATION_ROOT, FAKE_SOURCE_ROOT, FAKE_VAULT_ROOT, MTIME, REPO, VAULT_DIR, sha256 } from './capture-context.mjs';
+import { listDirectory, readText, realPath } from './fake-filesystem.mjs';
+import { holdsPoint, organizationAnswers, organizationFolder } from './organization-folder.mjs';
 import { vaultTextFrames } from './native-bridge.mjs';
 import { changeEntry, relativeTime } from './repo-history.mjs';
 import { PAGES, wikiPage } from './sample-library.mjs';
@@ -115,5 +116,31 @@ describe('compiled sample pages', () => {
   it('titles the Korean set from its fixture', () => {
     assert.match(wikiPage(PAGES[0], 'ko'), /^title: 릴리스 개요$/m);
     assert.match(wikiPage(PAGES[0], 'en'), /^title: Release overview$/m);
+  });
+});
+
+describe('the FDE door picture', () => {
+  const crop = { x: 470, y: 0, width: 630, height: 489 };
+
+  it('refuses a crop that leaves the open document outside, or at its very edge', () => {
+    assert.equal(holdsPoint(crop, { x: 600, y: 300 }, 24), true);
+    assert.equal(holdsPoint(crop, { x: 430, y: 300 }, 24), false);
+    assert.equal(holdsPoint(crop, { x: 600, y: 480 }, 24), false);
+    assert.equal(holdsPoint(crop, { x: 480, y: 300 }, 24), false);
+  });
+
+  it('opens an organization folder held only in memory, never a path on disk', () => {
+    const folder = organizationFolder();
+    assert.deepEqual(listDirectory(FAKE_ORGANIZATION_ROOT, '', folder), [{ name: 'organization', kind: 'directory' }]);
+    assert.match(readText(FAKE_ORGANIZATION_ROOT, 'organization/roles/claims-team-lead.md', folder), /^type: role$/m);
+    assert.throws(() => readText(FAKE_ORGANIZATION_ROOT, 'AGENTS.md', folder), /missing/);
+  });
+
+  it('draws the crate fixture that holds Refund threshold, its accounts differing on who decides', () => {
+    const answers = organizationAnswers();
+    const map = answers.organization_map({ held: [] });
+    assert.ok(map.documents.some((document) => document.slug === 'organization/decisions/refund-threshold'));
+    const differs = answers.organization_overview().accountsDiffer;
+    assert.ok(differs.some((row) => row.slug === 'organization/decisions/refund-threshold'));
   });
 });

@@ -27,11 +27,11 @@ export function GatewayEntryFallback({ locale }: { locale: string }) {
         </p>
         <h1 className="mt-3 text-display leading-display font-[var(--font-weight-signature)] tracking-[var(--tracking-display)] break-keep text-[color:var(--color-text-primary)]">
           {/* The same two lines as the real screen, one sentence per line. */}
-          <span className="block">{t('heroTitleLine1')}</span>
-          <span className="block">{t('heroTitleLine2')}</span>
+          <span className="block">{t('hero.titleLine1')}</span>
+          <span className="block">{t('hero.titleLine2')}</span>
         </h1>
         <p className="mt-3 max-w-xl break-keep text-body-lg leading-body-lg text-[color:var(--color-text-secondary)]">
-          {t('heroLead')}
+          {t('hero.lead')}
         </p>
       </div>
 

@@ -383,10 +383,14 @@
    */
   --gateway-page-max: 1920px;
   /*
-   * One section is one thought; the shared interval is its punctuation, so it must not vary per
-   * section.
+   * The Overview reads in chapters: the wide gap opens a chapter, the narrow one separates the
+   * sections inside it, so the rhythm says which sections belong together. One value each, never
+   * per section. `--gateway-section-gap` is the gap a section leaves above itself: the block gap,
+   * which the first section of a chapter gives up (`.gateway-chapter`, `gateway.css`).
    */
-  --gateway-section-gap: 80px;
+  --gateway-chapter-gap: 112px;
+  --gateway-block-gap: 64px;
+  --gateway-section-gap: var(--gateway-block-gap);
 
   /*
    * Origin = max(gutter, (viewport - `--page-max`) / 2): the single x every gateway element and the
@@ -658,6 +662,9 @@
      Reason for promotion: The repo already wanted this size twice —
      `DesktopVaultWelcome` was bypassing the ramp with `md:text-[34px]` + eslint-disable. The moment a second consumer appears is when to promote the value to a name. */
   --text-hero-lg: 2.125rem; /* gateway headline */
+  /* The Overview's one h1, a step above the chapter headings at hero-lg, so the page's first
+     sentence outranks every section by size, not only by place. */
+  --text-hero-xl: 2.75rem; /* Overview headline */
 
   /* Type ramp letter-spacing pair — 1:1 with text-<step>. Used via tracking-<step>
      utilities. --tracking-display/hero already defined in the "Letter-spacing Scale"
@@ -700,6 +707,8 @@
   --leading-hero: 2.125rem; /* Pair: text-hero 30px — hero headline */
   /* Pair: text-hero-lg 34px — gateway headline. Continues the trend of tightening ratios as you go up the ramp (28/23=1.217 → 34/30=1.133 → 38/34=1.118). 2px grid. */
   --leading-hero-lg: 2.375rem;
+  /* Pair: text-hero-xl 44px — Overview headline. 48/44 = 1.09 continues the tightening; 2px grid. */
+  --leading-hero-xl: 3rem;
 
   /* Free step 2 — Reason for non-unit: these two are steps that sit on sizes outside the ramp (clamp hero, nested sizes inside markdown), so fixing them in px would require another token per size. This is where ratio equals intent (cohesion/relaxation). */
   --leading-display-tight: 1.06; /* Places read as a single block like name · value. Max 2 lines */
@@ -722,6 +731,7 @@
      Without combination, only the top two units of the ramp become exceptions without pairs, and "no exceptions" is the value of the spec. */
   --text-hero--line-height: var(--leading-hero);
   --text-hero-lg--line-height: var(--leading-hero-lg);
+  --text-hero-xl--line-height: var(--leading-hero-xl);
 
   /* Radius ramp — 5 steps. Tailwind v4 `--radius-*` namespace generates rounded-<step>.
      Outside this (hairline 1~3px) is only explicit exceptions in the codex table —
@@ -759,6 +769,7 @@
 
 @media (min-width: 90rem) {
   :root {
-    --gateway-section-gap: 112px;
+    --gateway-chapter-gap: 160px;
+    --gateway-block-gap: 80px;
   }
 }

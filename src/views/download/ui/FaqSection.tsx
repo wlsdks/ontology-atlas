@@ -6,7 +6,8 @@ import { PAGE_COLUMN, PAGE_GUTTER } from '@/shared/lib/public-pages/gateway-fram
 import { MOTION, MOTION_EASE } from '@/shared/motion/tokens';
 
 import { usePlayOnce } from '../lib/page-motion/use-play-once';
-import { FAQ_KEYS, splitAnswer } from '../model/faq';
+import { splitAnswer } from '../model/faq';
+import { useFaqEntries } from '../model/use-faq-entries';
 import { SectionIntro } from './SectionIntro';
 
 const EASE = `cubic-bezier(${MOTION_EASE.join(', ')})`;
@@ -16,31 +17,27 @@ const RISE_PX = 8;
 const ROW =
   'grid min-w-0 gap-x-12 gap-y-6 border-t border-[color:var(--color-divider)] py-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]';
 const QUESTION =
-  'min-w-0 [text-wrap:balance] text-display leading-display tracking-[var(--tracking-display)] text-[color:var(--color-text-primary)]';
+  'min-w-0 [text-wrap:balance] text-title leading-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]';
 
 export function FaqSection() {
   const t = useTranslations('download.faq');
   const list = usePlayOnce<HTMLUListElement>(rowsEntrance);
-  const [privacy, difference] = FAQ_KEYS;
+  const [privacy, difference] = useFaqEntries().entries;
   return (
-    <section
-      id="faq"
-      data-testid="gateway-faq-section"
-      className={cn(PAGE_GUTTER, 'mt-[var(--gateway-section-gap)] w-full scroll-mt-24')}
-    >
+    <section id="faq" data-testid="gateway-faq-section" className={cn(PAGE_GUTTER, 'mt-[var(--gateway-section-gap)] w-full scroll-mt-24')}>
       <div className={cn(PAGE_COLUMN, 'min-w-0')}>
-        <SectionIntro title={t('title')} quiet />
+        <SectionIntro title={t('title')} />
         <ul ref={list} data-testid="gateway-faq-list" className="mt-8 flex min-w-0 flex-col">
-          <li data-testid="gateway-faq-row" data-faq-key={privacy} className={cn(ROW, 'lg:items-center')}>
+          <li data-testid="gateway-faq-row" data-faq-key={privacy.key} className={cn(ROW, 'lg:items-center')}>
             <div className="min-w-0">
-              <h3 className={QUESTION}>{t(`items.${privacy}.q`)}</h3>
-              <Answer answer={t(`items.${privacy}.a`)} className="mt-3" />
+              <h3 className={QUESTION}>{privacy.question}</h3>
+              <Answer paragraphs={privacy.paragraphs} className="mt-3" />
             </div>
             <PrivacyDrawing />
           </li>
-          <li data-testid="gateway-faq-row" data-faq-key={difference} className={ROW}>
-            <h3 className={QUESTION}>{t(`items.${difference}.q`)}</h3>
-            <Answer answer={t(`items.${difference}.a`)} />
+          <li data-testid="gateway-faq-row" data-faq-key={difference.key} className={ROW}>
+            <h3 className={QUESTION}>{difference.question}</h3>
+            <Answer paragraphs={difference.paragraphs} />
           </li>
         </ul>
       </div>
@@ -48,19 +45,22 @@ export function FaqSection() {
   );
 }
 
-function Answer({ answer, className }: { answer: string; className?: string }) {
+/** The answer's first sentence in full ink, the detail a step quieter, any later paragraph quieter still. */
+function Answer({ paragraphs: [answer, ...after], className }: { paragraphs: string[]; className?: string }) {
   const { lead, gap, rest } = splitAnswer(answer);
   return (
-    <p
-      className={cn(
-        'min-w-0 max-w-[38rem] text-reading leading-prose text-[color:var(--color-text-secondary)]',
-        className,
-      )}
-    >
-      <span className="text-[color:var(--color-text-primary)]">{lead}</span>
-      {gap}
-      {rest}
-    </p>
+    <div className={cn('min-w-0 max-w-[38rem] text-reading leading-prose text-[color:var(--color-text-secondary)]', className)}>
+      <p>
+        <span className="text-[color:var(--color-text-primary)]">{lead}</span>
+        {gap}
+        {rest}
+      </p>
+      {after.map((paragraph) => (
+        <p key={paragraph} className="mt-3">
+          {paragraph}
+        </p>
+      ))}
+    </div>
   );
 }
 

@@ -18,6 +18,7 @@ export const WEBSITE_SPECS = [
   "gateway/harness-film.spec.ts",
   "gateway/moru-download-hero.spec.ts",
   "gateway/ontology-ui.spec.ts",
+  "gateway/overview-doors.spec.ts",
   "gateway/public-surface-health.spec.ts",
   "gateway/site-prerender.spec.ts",
   "gateway/touch-target-contract.spec.ts",

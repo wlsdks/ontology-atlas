@@ -8,6 +8,7 @@ import { DEMO_CLIPS } from '../model/demo-clips';
 import { FAQ_KEYS } from '../model/faq';
 import { RELEASE_VERSION } from '../lib/release/release-facts';
 import { DownloadPage } from './DownloadPage';
+import { TrustLine } from './release/TrustLine';
 
 vi.mock('@/features/locale-switch', () => ({
   LocaleSwitch: () => <div data-testid="locale-switch" />,
@@ -414,6 +415,32 @@ describe('DownloadPage', () => {
       expect(within(row).getByRole('heading', { level: 3 })).toHaveTextContent(item.q);
       expect(row.querySelector('p')!.textContent).toBe(item.a);
     });
+    expect(rows[0]).toHaveTextContent(enMessages.download.faq.items.privacy.updates);
+  });
+
+  it.each([
+    ['a Mac', 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Safari/605.1.15'],
+    ['Windows', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126.0.0.0 Safari/537.36'],
+    ['Linux', 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/126.0.0.0 Safari/537.36'],
+    ['a phone', 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148'],
+  ])('names the update check under the lead for %s', (_visitor, userAgent) => {
+    publishRelease();
+    Object.defineProperty(navigator, 'userAgent', { value: userAgent, configurable: true });
+    renderDownloadPage();
+
+    expect(within(screen.getByTestId('gateway-hero')).getByTestId('gateway-hero-network')).toHaveTextContent(
+      enMessages.download.hero.network,
+    );
+  });
+
+  it('tells a Linux visitor with a Linux file what checked it, never Apple', () => {
+    render(
+      <IntlWrapper>
+        <TrustLine testId="trust" windowsPrimary={false} linuxPrimary handheld={false} />
+      </IntlWrapper>,
+    );
+    expect(screen.getByTestId('trust')).toHaveTextContent(enMessages.download.trustLineLinux);
+    expect(screen.getByTestId('trust')).not.toHaveTextContent(/Apple/);
   });
 
   it('keeps the hosted page focused on app releases instead of browser vault work', () => {
@@ -431,26 +458,26 @@ describe('DownloadPage', () => {
     expect(screen.queryByText(/One folder, three views/i)).not.toBeInTheDocument();
   });
 
-  it('walks decision → app window → the build → screens → the steps → the source → colophon', () => {
+  it('walks decision → the two doors → app window → the build → screens → the steps → the source → colophon', () => {
     publishRelease();
     renderDownloadPage();
 
     const heading = screen.getByRole('heading', { level: 1 });
     const primaryCta = screen.getByTestId('gateway-hero-cta');
+    const doors = screen.getByTestId('gateway-doors');
     const build = screen.getByTestId('gateway-build-section');
     const steps = screen.getByTestId('gateway-start-steps');
     const source = screen.getByTestId('gateway-source-repository');
     const demo = screen.getByTestId('demo-stage');
-    const architecture = screen.getByTestId('gateway-architecture-capture');
     const library = screen.getByTestId('gateway-library-capture');
     const colophon = screen.getByTestId('download-bottom-band');
 
     for (const [earlier, later] of [
       [heading, primaryCta],
-      [primaryCta, demo],
+      [primaryCta, doors],
+      [doors, demo],
       [demo, build],
-      [build, architecture],
-      [architecture, library],
+      [build, library],
       [library, steps],
       [steps, source],
       [source, colophon],
@@ -461,30 +488,30 @@ describe('DownloadPage', () => {
     }
   });
 
-  it('shows the folder’s other screens on one stage, in the rail’s order, swapped in place', () => {
+  it('shows the folder’s other screens on one stage, in the rail’s order, swapped in place, without the filmed Harness', () => {
     renderDownloadPage();
 
     const stage = screen.getByTestId('gateway-screens-stage');
     const tabs = screen.getAllByRole('tab').filter((tab) => stage.contains(tab));
     expect(tabs.map((tab) => tab.textContent)).toEqual([
-      'Harness',
       'Wiki',
       'Automations',
       enMessages.navRail.projects,
       enMessages.navRail.changes,
       'Git',
     ]);
+    expect(screen.queryByTestId('gateway-architecture-section')).toBeNull();
 
     for (const tab of tabs) {
       expect(document.getElementById(tab.getAttribute('aria-controls')!)).not.toBeNull();
     }
 
-    const harness = screen.getByTestId('gateway-architecture-section');
-    expect(harness).toHaveAttribute('data-state', 'active');
-    expect(harness.querySelector('img')?.getAttribute('src')).toMatch(/\/gateway\/harness\.en\.webp$/);
+    const library = screen.getByTestId('gateway-library-section');
+    expect(library).toHaveAttribute('data-state', 'active');
+    expect(library.querySelector('img')?.getAttribute('src')).toMatch(/\/gateway\/library\.en\.webp$/);
     const door = (id: string) => screen.getByTestId(`gateway-${id}-door`);
-    expect(door('architecture')).toHaveAttribute('href', '/architecture/');
-    expect(door('architecture').parentElement).toHaveAttribute('data-state', 'active');
+    expect(door('library')).toHaveAttribute('href', '/library/');
+    expect(door('library').parentElement).toHaveAttribute('data-state', 'active');
 
     fireEvent.click(screen.getByTestId('gateway-screens-tab-git'));
     const git = screen.getByTestId('gateway-git-section');
@@ -492,26 +519,43 @@ describe('DownloadPage', () => {
     expect(door('git')).toHaveAttribute('href', '/git/');
     expect(door('git')).toHaveTextContent('Open Git');
     expect(door('git').parentElement).toHaveAttribute('data-state', 'active');
-    expect(harness).toHaveAttribute('data-state', 'leaving');
+    expect(library).toHaveAttribute('data-state', 'leaving');
 
-    const gitTab = screen.getByTestId('gateway-screens-tab-git');
-    fireEvent.keyDown(gitTab, { key: 'Home' });
-    expect(harness).toHaveAttribute('data-state', 'active');
-    expect(door('library')).toHaveAttribute('href', '/library/');
+    fireEvent.keyDown(screen.getByTestId('gateway-screens-tab-git'), { key: 'Home' });
+    expect(library).toHaveAttribute('data-state', 'active');
   });
 
-  it('renders the catalogue headline and lead in their semantic slots', () => {
+  it('renders the catalogue headline, lead and network line in their semantic slots', () => {
     renderDownloadPage();
 
     const heading = screen.getByRole('heading', { level: 1 });
-    const { heroTitleLine1, heroTitleLine2, heroLead } = enMessages.download;
+    const { titleLine1, titleLine2, lead, network } = enMessages.download.hero;
 
-    expect(heading).toHaveAccessibleName(`${heroTitleLine1} ${heroTitleLine2}`);
-    expect(heading).toHaveTextContent(heroTitleLine1);
-    expect(heading).toHaveTextContent(heroTitleLine2);
+    expect(heading).toHaveAccessibleName(`${titleLine1} ${titleLine2}`);
+    expect(screen.getByText(lead).tagName).toBe('P');
+    const networkLine = screen.getByTestId('gateway-hero-network');
+    expect(networkLine).toHaveTextContent(network);
+    expect(screen.getByText(lead).compareDocumentPosition(networkLine) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
 
-    const lead = screen.getByText(heroLead);
-    expect(lead.tagName).toBe('P');
+  it('opens two doors, Codebase then FDE, each a title, a picture with words and a caption', () => {
+    renderDownloadPage();
+
+    const { doors } = enMessages.download;
+    const list = screen.getByRole('list', { name: doors.label });
+    const items = within(list).getAllByRole('listitem').filter((item) => item.parentElement === list);
+    expect(items.map((item) => within(item).getByRole('heading', { level: 2 }).textContent)).toEqual([
+      doors.code.title,
+      doors.fde.title,
+    ]);
+    for (const [item, door] of [[items[0]!, doors.code], [items[1]!, doors.fde]] as const) {
+      const picture = within(item).getByRole('img');
+      expect(picture).toHaveAccessibleName(door.alt);
+      expect(item.querySelector('figcaption')).toHaveTextContent(door.caption);
+      expect(item).toHaveTextContent(door.for);
+    }
+    expect(within(items[0]!).getByRole('img').getAttribute('src')).toBe('/gateway/map.en.webp');
+    expect(within(items[1]!).getByRole('img').getAttribute('src')).toBe('/gateway/organization-map.en.webp');
   });
 
   /** Checks only the seconds, never the human-written sentence (`.claude/rules/documentation.md`). */

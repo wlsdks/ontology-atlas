@@ -7,6 +7,8 @@ import { fileURLToPath } from "node:url";
 export const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 export const FAKE_SOURCE_ROOT = "/work/ontology-atlas";
 export const FAKE_VAULT_ROOT = `${FAKE_SOURCE_ROOT}/docs/ontology`;
+/** The FDE picture's organization folder, held only in memory. */
+export const FAKE_ORGANIZATION_ROOT = "/work/customer-organization";
 export const VAULT_DIR = path.join(REPO, "docs/ontology");
 export const MTIME = Date.parse("2026-09-23T09:00:00Z");
 

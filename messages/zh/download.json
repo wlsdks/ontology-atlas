@@ -8,6 +8,7 @@
   "trustLine": "免费 · 无需注册 · 已通过 Apple 恶意软件检查",
   "trustLineWindows": "免费 · 无需注册 · 未签名测试版，SmartScreen 可能会警告",
   "trustLineHandheld": "免费 · 无需注册 · 无需安装",
+  "trustLineLinux": "免费 · 无需注册 · 提供校验和与更新密钥签名，未经公证",
   "heroWindowsCta": "Windows x64 测试版",
   "sampleCta": "查看示例地图",
   "otherComputers": "应用可在 Apple Silicon Mac 和 Windows x64（测试版）上运行。在 Intel Mac、Linux 或手机上，可以查看 <sample>“示例地图”</sample>，或按照 <guide>《从源代码运行 MCP 服务器》</guide> 指南连接编码代理。",
@@ -16,27 +17,38 @@
   "demoHeading": "打开本仓库文件夹的应用录屏",
   "demoPlay": "播放",
   "demoExpand": "全屏观看",
-  "heroTitleLine1": "一张代码库的 Markdown 地图，",
-  "heroTitleLine2": "由你和编码智能体共同维护。",
-  "heroLead": "每个概念都是仓库里的一个 Markdown 文件：写明代码的某一部分做什么、为什么、依赖什么。应用在你的电脑上把这些文件画成地图，Claude Code 或 Codex 通过 MCP 读取同一个文件夹。Atlas 没有账号，也没有自己运营的后端。",
-  "loop": {
-    "label": "地图如何保持最新",
-    "read": {
-      "title": "智能体读取地图。",
-      "body": "工作时，它会查找某个文件属于哪个概念，以及哪些概念依赖它。"
-    },
-    "mark": {
-      "title": "提交会标出要复查的地方。",
-      "body": "概念指向的代码在概念写成之后发生变化时，地图会用琥珀色标出这个概念。"
-    },
-    "decide": {
-      "title": "含义由你决定。",
-      "body": "确认或修改这个概念。改动是一份普通的 Markdown diff，和代码一起提交。"
-    }
+  "hero": {
+    "titleLine1": "一个 Markdown 文件夹，",
+    "titleLine2": "由你和编码智能体共同维护。",
+    "lead": "Atlas 是一款桌面应用，面向一个存放纯 Markdown 文件的文件夹，内容关于你的代码或客户的组织。它在你的电脑上把这个文件夹画成地图和各个界面，你的编码智能体读写的也是同样的文件。",
+    "network": "Atlas 没有账号，也没有自己运营的后端。你连接的编码智能体与它自己的服务商通信；除非你关闭“自动检查更新”，应用会向 ontologyatlas.com 询问是否有新版本。"
   },
-  "heroCapture": {
-    "alt": "打开本仓库的 Atlas 地图，Meaning write safety 概念已展开，显示它的定义、代码文件，以及概念写成后该文件发生变化的提示。",
-    "caption": "Atlas 打开它自己的仓库。Meaning write safety 概念写成之后，write_checkpoint.rs 发生了变化，所以地图提示需要复查。"
+  "doors": {
+    "label": "两种文件夹",
+    "code": {
+      "title": "代码库",
+      "for": "写给用 Claude Code 或 Codex 开发的人",
+      "body": "仓库里的 atlas 文件夹中，每个概念是一个 Markdown 文件：写明代码的某一部分做什么、为什么这样构建、哪些部分依赖它。",
+      "points": {
+        "map": "地图：在你的电脑上画出这些概念。概念写成之后代码若发生变化，地图会标出这个概念，提示复查。",
+        "mcp": "MCP：Claude Code 或 Codex 工作时读取同一个文件夹，查找某个文件属于哪个概念、哪些部分依赖它。",
+        "decide": "概念的含义由你决定。每次改动都是一份普通的 Markdown diff，和代码一起提交。"
+      },
+      "alt": "打开本仓库的 Atlas 地图，Meaning write safety 概念已展开，显示它的定义、代码文件，以及概念写成后该文件发生变化的提示。",
+      "caption": "Atlas 打开它自己的仓库。Meaning write safety 概念写成之后，write_checkpoint.rs 发生了变化，所以地图提示需要复查。"
+    },
+    "fde": {
+      "title": "FDE",
+      "for": "写给在客户组织内部工作的前线部署工程师",
+      "body": "组织文件夹记录客户实际如何运作。你的编码智能体读取你的笔记和对方交来的文档，写下一条条记录，每条都保留它是写下的、听到的还是看到的，何时，以及原话。不读取代码。",
+      "points": {
+        "today": "今天：每天早上先查看什么，哪些承诺到期，该问谁什么。",
+        "map": "地图、流程、组织：谁决定、执行、承诺什么，一项工作实际怎样运转，哪里说法不一、哪里还没人知道。采信哪种说法由你裁定。",
+        "deliver": "指标与交付物：每个目标的数字是否变化，以及编码智能体写下、每行都引用文件夹依据的草稿。"
+      },
+      "alt": "打开示例组织文件夹的 Atlas 地图，退款阈值这一决定已展开。谁来决定被标为说法不一：文档上是理赔团队负责人，口头上是财务负责人，各自附有所依据的原话。",
+      "caption": "一个英文的示例组织文件夹。理赔手册写着超过阈值的退款由理赔团队负责人批准；理赔负责人却说由财务负责人签字，所以地图标出这两种说法不一致。"
+    }
   },
   "factUnpublished": "尚未发布",
   "factVersionLabel": "版本",
@@ -70,7 +82,6 @@
     "door": "打开 {name}",
     "alt": "Atlas 应用的 {name} 界面",
     "caption": {
-      "architecture": "本仓库自己的智能体配置，读自它的文件：给智能体的指令、拦住它的钩子、之后运行的检查。取自应用截图。",
       "library": "一个示例 Wiki，含五个来源和六个 Wiki 页面，与本仓库的本体并列。来源有变动的页面在打开前就会被标出。取自应用截图。",
       "automations": "对该示例 Wiki 的工作日检查，以及发现某个 Wiki 页面的来源已变动的那次运行。取自应用截图。",
       "projects": "Ontology Atlas 的一页总览：它的领域、概念、Wiki 和 Harness 放在一起。取自应用截图。",
@@ -248,7 +259,8 @@
     "items": {
       "privacy": {
         "q": "我的代码会离开我的电脑吗？",
-        "a": "Atlas 没有账号，也没有自己运营的后端。地图在你电脑上的文件夹里读写。你连接的编码智能体照常与它自己的服务商通信。"
+        "a": "Atlas 没有账号，也没有自己运营的后端。地图在你电脑上的文件夹里读写。你连接的编码智能体照常与它自己的服务商通信。",
+        "updates": "应用还会向 ontologyatlas.com 询问是否有新版本；要停止，请在设置中关闭“自动检查更新”。"
       },
       "difference": {
         "q": "和代码图谱或代码搜索工具有什么不同？",

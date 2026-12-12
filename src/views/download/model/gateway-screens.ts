@@ -2,7 +2,7 @@
  * Captured once per locale (`public/gateway/<file>.<locale>.webp`), or a visitor sees the app in a
  * language it will not speak to them. `scripts/download/capture-gateway-screens.mjs` shoots both, and the
  * contract `tests/contract/brand/gateway-screen-assets.contract.test.ts` checks they are not one file twice.
- * `map`, the Overview's first screen, is that script's `--only=hero-map`.
+ * `harness` is no tab of the screens stage (the Harness film shows that screen); the READMEs show it.
  */
 export const GATEWAY_SCREEN_LOCALES = ['ko', 'en'] as const;
 
@@ -13,13 +13,33 @@ export const GATEWAY_SCREEN_FILES = [
   'projects',
   'changes',
   'git',
-  'map',
 ] as const;
 export type GatewayScreenFile = (typeof GATEWAY_SCREEN_FILES)[number];
 
 export const GATEWAY_SCREEN_PIXELS = { width: 2672, height: 1720 } as const;
 
+function shotLocale(locale: string, shot: readonly string[]): string {
+  return shot.includes(locale) ? locale : 'en';
+}
+
 export function gatewayScreenSrc(file: GatewayScreenFile, locale: string): string {
-  const shot = (GATEWAY_SCREEN_LOCALES as readonly string[]).includes(locale) ? locale : 'en';
-  return `/gateway/${file}.${shot}.webp`;
+  return `/gateway/${file}.${shotLocale(locale, GATEWAY_SCREEN_LOCALES)}.webp`;
+}
+
+/**
+ * The Overview's two doors, one picture each: a 630×489 CSS-pixel crop of an app capture at scale 2,
+ * cut by the capture script (`--only=hero-map`, `--only=door-organization`). No Korean organization
+ * sample exists, so the FDE picture is English in every language and its caption says so.
+ */
+export const DOOR_PICTURES = {
+  code: { file: 'map', locales: GATEWAY_SCREEN_LOCALES },
+  fde: { file: 'organization-map', locales: ['en'] },
+} as const satisfies Record<string, { file: string; locales: readonly string[] }>;
+export type Door = keyof typeof DOOR_PICTURES;
+
+export const DOOR_PICTURE_PIXELS = { width: 1260, height: 978 } as const;
+
+export function doorPictureSrc(door: Door, locale: string): string {
+  const { file, locales } = DOOR_PICTURES[door];
+  return `/gateway/${file}.${shotLocale(locale, locales)}.webp`;
 }

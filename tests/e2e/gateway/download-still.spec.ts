@@ -64,8 +64,16 @@ test.describe("download — still", () => {
         (el) => [...el.querySelectorAll("*")].filter((n) => getComputedStyle(n).visibility === "hidden").length,
       );
       expect(hidden, "part of the headline is hidden without a script").toBe(0);
-      await expect(page.getByTestId("gateway-hero-capture").locator("img")).toBeVisible();
-      for (const id of ["gateway-hero-trust", "gateway-hero-beat-mark", "gateway-demo-section", "gateway-screens-section", "gateway-start-steps", "gateway-source-section"]) {
+      // Both doors, Codebase then FDE, each with a described picture and its caption.
+      const doors = page.getByTestId("gateway-doors").locator(":scope > li");
+      await expect(doors).toHaveCount(2);
+      await expect(doors.nth(0)).toHaveAttribute("data-testid", "gateway-door-code");
+      for (const door of await doors.all()) {
+        await expect(door.locator("img")).toBeVisible();
+        await expect(door.locator("img")).toHaveAttribute("alt", /\S/);
+        await expect(door.locator("figcaption")).toBeVisible();
+      }
+      for (const id of ["gateway-hero-trust", "gateway-hero-network", "gateway-demo-section", "gateway-screens-section", "gateway-start-steps", "gateway-source-section"]) {
         const section = page.getByTestId(id);
         await section.scrollIntoViewIfNeeded();
         await expect(section).toBeVisible();
