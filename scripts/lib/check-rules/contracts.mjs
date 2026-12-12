@@ -4,14 +4,8 @@ export const rules = [
   {
     order: 410,
     command: 'pnpm test:architecture',
-    reason: 'architecture profile, conformance, agent packet, and cross-surface parity changed',
-    matches: [
-      /^docs\/ontology\/architecture\//,
-      /^src\/entities\/architecture-profile\//,
-      /^src\/views\/architecture\//,
-      /^tests\/contract\/harness\/architecture-profile\.contract\.test\.ts$/,
-      /^tests\/fixtures\/architecture-profile-cases\.mjs$/,
-    ],
+    reason: 'an architecture profile the MCP architecture brief reads changed',
+    matches: [/^docs\/ontology\/architecture\//],
   },
   {
     order: 440,

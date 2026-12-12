@@ -12,15 +12,13 @@ export const HARNESS_GUTTER_X =
 
 /**
  * `page` pays `PAGE_FRAME`'s column cap as a gutter, so the title starts at one x on every destination
- * and the divider meets both edges; a narrower body centres beneath it.
+ * and the divider meets both edges; a narrower body centres beneath it. The bar is chrome: a body
+ * that composes wider (Harness › Setup, Git's track) keeps its own gutter beneath and never hands
+ * it to the bar, or the title leaves its x once the pane outgrows the cap.
  */
 export const PAGE_HEADER_FRAMES = {
   harness: HARNESS_GUTTER_X,
-  /** Harness › Setup composes for the whole pane, so at 2000px and wider its stages and evidence share the width a cap would leave empty. */
-  harnessFull: 'px-5 md:px-10',
   page: 'px-5 md:px-[max(2.5rem,calc((100%_-_var(--page-max))/2_+_2.5rem))]',
-  /** Git's track draws two plates a glance apart, so its frame is `--git-page-max` wide. */
-  git: 'px-5 md:px-[max(2.5rem,calc((100%_-_var(--git-page-max))/2_+_2.5rem))]',
 } as const;
 
 export type PageHeaderFrame = keyof typeof PAGE_HEADER_FRAMES;

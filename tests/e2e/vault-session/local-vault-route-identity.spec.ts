@@ -48,27 +48,6 @@ domain: domains/local-only
 
 # Local Only Capability
 `,
-  'architecture/local-only.md': `---
-architecture_schema: architecture-profile/v1
-profile_uid: 10000000-0000-4000-8000-000000000004
-profile_slug: local-only
-project_uid: ${PROJECT_UID}
-title: Local Only Architecture
-created_by: human
-patterns: [source-organization:layered]
-scope_paths: [src/**]
-role_order: [interface, meaning]
-role_interface: [src/app/**]
-role_meaning: [src/domain/**]
-summary_interface: The local entry layer.
-summary_meaning: The local meaning layer.
-dependency_policy: lower-only
-dependency_usages: [value]
-evidence: [local-only.md]
----
-
-# Local Only Architecture
-`,
 } as const;
 
 const SAMPLE_MARKERS = [
@@ -113,7 +92,7 @@ async function stopFrameTextTrace(page: Page): Promise<string[]> {
 
 async function expectLocalOnlyTransition(
   page: Page,
-  destination: 'architecture' | 'map' | 'projects',
+  destination: 'map' | 'projects',
   localMarker: string,
   view?: 'documents',
 ) {
@@ -129,12 +108,6 @@ async function expectLocalOnlyTransition(
     await page.getByTestId('topology-view-3d').click();
     await page.getByTestId('map-open-documents').click();
     await expect(page.getByTestId('map-documents-panel')).toBeVisible();
-  }
-  if (destination === 'architecture') {
-    // The app arrives on the Harness overview; the reviewed profile is on its blueprint tab.
-    const blueprint = page.locator('#harness-tab-architecture');
-    await blueprint.click();
-    await expect(blueprint).toHaveAttribute('aria-selected', 'true');
   }
   await expect(page.locator('main')).toContainText(localMarker, { timeout: 20_000 });
   // Keep sampling for a run of drawn frames after arrival, so a late flash of the sample is caught.
@@ -172,14 +145,13 @@ test('switching the LNB in a chosen local vault draws the bundled sample in no f
   await page.getByTestId('vault-switch-pick-other').click();
   await expect(page.getByText('로컬 전용 프로젝트').first()).toBeVisible({ timeout: 30_000 });
 
-  await expectLocalOnlyTransition(page, 'architecture', 'Local Only Architecture');
+  await expectLocalOnlyTransition(page, 'map', 'Local Only Capability', 'documents');
   const installedRail = page.getByTestId('app-nav-rail');
   await expect(installedRail).toHaveAttribute('data-hidden', 'false');
   expect(
     await installedRail.evaluate((element) => Math.round(element.getBoundingClientRect().width)),
     'the LNB width is 0 in the installed shell with a real local vault open',
   ).toBeGreaterThan(0);
-  await expectLocalOnlyTransition(page, 'map', 'Local Only Capability', 'documents');
   await expect(page.getByTestId('docs-missing-slug-banner')).toHaveCount(0);
   // On a Korean screen every destination draws a concept by `display_<locale>`, including projects;
   // the canonical `title` stays what identifies the document.

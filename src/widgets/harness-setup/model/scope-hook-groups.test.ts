@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { outsideHooks } from '@/entities/agent-scopes';
 import type { HarnessScopes, ScopeFile, ScopeHook } from '@/shared/lib/harness-scopes/tauri-harness-scopes';
 
 import { displayPath, hookTitle, scopeHookGroups } from './scope-hook-groups';
@@ -38,6 +39,14 @@ describe('scopeHookGroups', () => {
 
   it('keeps only the filtered tool’s files', () => {
     expect(scopeHookGroups(scopes, 'codex').get('blockingHooks')?.headings.map((heading) => heading.file.id)).toEqual(['codex-user']);
+  });
+
+  it('counts a tab’s outside hooks over its own list, under the tool chip, as its User scope tab does', () => {
+    const outsideOf = (filter: Parameters<typeof scopeHookGroups>[1], id: 'blockingHooks' | 'hooks') =>
+      outsideHooks(scopeHookGroups(scopes, filter).get(id)?.headings ?? []);
+    expect(outsideOf(null, 'blockingHooks').count).toBe(2);
+    expect(outsideOf('claude-code', 'blockingHooks').count).toBe(1);
+    expect(outsideOf(null, 'hooks')).toMatchObject({ count: 1, first: { file: { id: 'claude-user' }, hook: { event: 'Stop' } } });
   });
 });
 

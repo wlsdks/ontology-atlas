@@ -3,7 +3,7 @@
  * catalogue of where each lives, pane 2's headings, and the facts Setup points out.
  */
 export { hookFilePattern } from './model/scope-files';
-export { scopeHeadings, type ScopeHeading } from './model/scope-headings';
+export { outsideHooks, scopeHeadings, type ScopeHeading } from './model/scope-headings';
 export {
   scopeFindings,
   scopeHookKey,

@@ -1,8 +1,7 @@
-import { useLayoutEffect, useRef } from 'react';
-
 import { cn } from '@/shared/lib/cn';
 
 import { previewWindow, visibleSegments, type ConfigPreview } from '../lib/config-preview';
+import { EXCERPT_ROWS, ExcerptFooter } from './HarnessExcerpt';
 import type { TranslateFn } from './harness-setup-item';
 
 function LineText({ line }: { line: string }) {
@@ -34,34 +33,29 @@ function CountRow({ text }: { text: string }) {
 /**
  * The config that calls a hook, the calling line marked: amber with an inset rule when the file it
  * calls is missing, a neutral tint otherwise. Line numbers are the file's own, absent when a
- * one-line file was split to be readable. The code scrolls on its own, centred on the calling line,
- * and draws at most `PREVIEW_ROWS_MAX` rows around it; `fill` gives it the detail's remaining
- * height, `wrap` folds long lines where the detail is a column of its own.
+ * one-line file was split to be readable. Long lines wrap; nothing scrolls inside it. It draws
+ * `EXCERPT_ROWS` lines centred on the calling line, and Show all opens the whole file (up to
+ * `PREVIEW_ROWS_MAX` rows, the rest counted) in a dialog.
  */
 export function HarnessConfigPreview({
   path,
   preview,
   missing,
-  wrap,
-  fill,
+  whole = false,
   t,
 }: {
   path: string;
   preview: ConfigPreview;
   missing: boolean;
-  wrap: boolean;
-  fill: boolean;
+  /** The dialog's copy: every row, no footer. */
+  whole?: boolean;
   t: TranslateFn;
 }) {
   const numbered = !preview.reformatted;
-  const { start, end } = previewWindow(preview.lines.length, preview.hit);
-  const codeRef = useRef<HTMLDivElement | null>(null);
-  useLayoutEffect(() => {
-    const code = codeRef.current;
-    const hit = code?.querySelector<HTMLElement>('[data-harness-config-hit]');
-    if (!code || !hit) return;
-    code.scrollTop = Math.max(0, hit.offsetTop - (code.clientHeight - hit.offsetHeight) / 2);
-  }, [preview, fill]);
+  const total = preview.lines.length;
+  const { start, end } = whole
+    ? previewWindow(total, preview.hit)
+    : previewWindow(total, preview.hit, EXCERPT_ROWS);
   const caption =
     preview.hit === null
       ? null
@@ -69,27 +63,17 @@ export function HarnessConfigPreview({
         ? t(missing ? 'loop.configHitMissing' : 'loop.configHitNamed', { line: preview.hit + 1 })
         : t('loop.configReformatted');
   return (
-    <figure
-      data-testid="harness-config-preview"
-      data-harness-config-reformatted={preview.reformatted || undefined}
-      className={cn('overflow-hidden rounded-card border border-[color:var(--color-border-soft)]', fill && 'flex min-h-36 flex-1 flex-col')}
-    >
-      <figcaption className="flex items-baseline justify-between gap-3 border-b border-[color:var(--color-divider)] bg-[color:var(--color-overlay-1)] px-2.5 py-1.5 text-label">
-        <span className="min-w-0 truncate font-mono text-[color:var(--color-text-secondary)]">{path}</span>
-        {caption ? <span className="shrink-0 text-[color:var(--color-text-quaternary)]">{caption}</span> : null}
-      </figcaption>
-      {/* Focusable, so a keyboard can scroll a line wider than the pane. */}
-      <div
-        ref={codeRef}
-        tabIndex={0}
-        aria-label={path}
-        className={cn(
-          'relative overflow-auto py-1.5 font-mono text-body',
-          fill ? 'min-h-0 flex-1' : wrap ? 'max-h-112' : 'max-h-72',
-          'focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)]',
-        )}
+    <div className="flex flex-col gap-2">
+      <figure
+        data-testid={whole ? undefined : 'harness-config-preview'}
+        data-harness-config-reformatted={preview.reformatted || undefined}
+        className="overflow-hidden rounded-card border border-[color:var(--color-border-soft)]"
       >
-        <div className={wrap ? 'min-w-0' : 'min-w-max'}>
+        <figcaption className="flex flex-wrap items-baseline justify-between gap-x-3 border-b border-[color:var(--color-divider)] bg-[color:var(--color-overlay-1)] px-2.5 py-1.5 text-label">
+          <span className="min-w-0 break-all font-mono text-[color:var(--color-text-secondary)]">{path}</span>
+          {caption ? <span className="shrink-0 text-[color:var(--color-text-quaternary)]">{caption}</span> : null}
+        </figcaption>
+        <div className="py-1.5 font-mono text-body">
           {start > 0 ? <CountRow text={t('loop.configLinesAbove', { count: start })} /> : null}
           {preview.lines.slice(start, end).map((line, offset) => {
             const index = start + offset;
@@ -117,15 +101,24 @@ export function HarnessConfigPreview({
                 >
                   {numbered ? index + 1 : null}
                 </span>
-                <span className={cn('pr-3', wrap ? 'whitespace-pre-wrap break-all' : 'whitespace-pre')}>
+                <span className="whitespace-pre-wrap break-all pr-3">
                   <LineText line={line} />
                 </span>
               </div>
             );
           })}
-          {end < preview.lines.length ? <CountRow text={t('loop.configLinesBelow', { count: preview.lines.length - end })} /> : null}
+          {end < total ? <CountRow text={t('loop.configLinesBelow', { count: total - end })} /> : null}
         </div>
-      </div>
-    </figure>
+      </figure>
+      {whole ? null : (
+        <ExcerptFooter
+          window={{ start, end }}
+          total={total}
+          title={path}
+          renderWhole={() => <HarnessConfigPreview path={path} preview={preview} missing={missing} whole t={t} />}
+          t={t}
+        />
+      )}
+    </div>
   );
 }
