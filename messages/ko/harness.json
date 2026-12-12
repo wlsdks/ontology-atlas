@@ -4,13 +4,15 @@
   "viewsAria": "하네스 보기",
   "tabs": {
     "improveAria": "{label}, {count, plural, =0 {검토할 제안 없음} other {검토할 제안 #개}}",
-    "sectionAria": "{label}, 항목 {count}개{problems, plural, =0 {} other {, 고칠 것 #개}}"
+    "sectionAria": "{label}, 항목 {count}개{problems, plural, =0 {} other {, 고칠 것 #개}}",
+    "conflictsAria": "{label}, {count, plural, =0 {충돌하는 브랜치 없음} other {충돌하는 브랜치 #쌍}}"
   },
   "views": {
     "improve": "개선",
     "context": "컨텍스트",
     "guardrails": "가드레일",
-    "checks": "검증"
+    "checks": "검증",
+    "conflicts": "충돌"
   },
   "retry": "다시 읽기",
   "toolsSource": "출처",

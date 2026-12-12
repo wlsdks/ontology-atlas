@@ -63,6 +63,25 @@ describe('TabBar', () => {
     expect(inactive).toHaveAttribute('tabindex', '-1');
   });
 
+  it('keeps its first tab in the focus order when the view on show has no tab', () => {
+    render(<TabBar items={ITEMS} activeKey="not-drawn" onSelect={() => {}} ariaLabel="탭" />);
+    expect(screen.getAllByRole('tab').map((tab) => tab.tabIndex)).toEqual([0, -1, -1]);
+    expect(screen.queryByRole('tab', { selected: true })).toBeNull();
+  });
+
+  it('drops its edge fade once the thumb has finished shrinking into a narrower strip', () => {
+    render(<TabBar items={ITEMS} activeKey="overview" onSelect={() => {}} ariaLabel="탭" variant="segmented" />);
+    const strip = screen.getByRole('tablist');
+    let content = 120;
+    Object.defineProperty(strip, 'clientWidth', { configurable: true, get: () => 100 });
+    Object.defineProperty(strip, 'scrollWidth', { configurable: true, get: () => content });
+    fireEvent.scroll(strip);
+    expect(strip).toHaveAttribute('data-edge-overflow', 'right');
+    content = 100;
+    fireEvent.transitionEnd(strip);
+    expect(strip).not.toHaveAttribute('data-edge-overflow');
+  });
+
   it('calls onSelect with the clicked tab key', () => {
     const onSelect = vi.fn();
     render(<TabBar items={ITEMS} activeKey="overview" onSelect={onSelect} ariaLabel="탭" />);

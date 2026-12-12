@@ -219,7 +219,8 @@
     "cleanup": "정리 {count}",
     "pointTo": "어느 워크트리인지 보기",
     "mergedToday": "오늘 머지 {count}개",
-    "mergedTodayOpen": "변경에서 보기"
+    "mergedTodayOpen": "변경에서 보기",
+    "conflicts": "충돌 {count}건"
   },
   "git": {
     "uncommitted": "커밋 안 한 파일 {count}개",

@@ -210,6 +210,7 @@ const isolatedUnitFiles = [
   'src/entities/docs-vault/lib/local-manifest/build-local-manifest.progressive.test.ts',
   'src/entities/docs-vault/lib/local-manifest/read-vault-files.test.ts',
   'src/entities/docs-vault/lib/local-manifest/vault-entry-rows.test.ts',
+  'src/entities/harness-conflicts/model/use-harness-conflicts.test.ts',
   'src/entities/harness-improve/model/use-harness-improve.test.ts',
   'src/entities/library-round/model/round-record.test.ts',
   'src/entities/meaning-transition/lib/meaning-transition-store.test.ts',
