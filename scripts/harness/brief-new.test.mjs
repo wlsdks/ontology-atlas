@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { freePort, main, suggestedChecks } from './brief-new.mjs';
+import { main, suggestedChecks } from './brief-new.mjs';
 
 async function run(argv, extra = {}) {
   let out = '';
@@ -16,25 +16,12 @@ async function run(argv, extra = {}) {
   return { code, out, err: error };
 }
 
-test('port selection skips a port with a listener and a port it cannot bind', async () => {
-  const held = new Set([3200, 3201]);
-  const unbindable = new Set([3202]);
-  const asked = [];
-  const ports = {
-    hasListener: async (port) => { asked.push(port); return held.has(port); },
-    canListen: async (port) => !unbindable.has(port),
-  };
-  assert.equal(await freePort({ from: 3200, to: 3299, ...ports }), 3203);
-  assert.deepEqual(asked, [3200, 3201, 3202, 3203], 'the scan stops at the first usable port');
-  const { out } = await run(['--slug=feat/x', '--owns=a.mjs', '--port'], { findPort: () => freePort(ports) });
-  assert.match(out, /1\. Port: Use port 3203 only: set `PLAYWRIGHT_BASE_URL=http:\/\/localhost:3203`/);
-  assert.match(out, /add `PLAYWRIGHT_STATIC=1` when proof must cover the exported build/);
-  assert.match(out, /pass the same environment to `pnpm checks:changed`\. Run one spec at a time\./);
-});
-
-test('port selection returns null when every port in the band is taken', async () => {
-  assert.equal(await freePort({ from: 3200, to: 3203, hasListener: async () => true, canListen: async () => true }), null);
-  assert.equal(await freePort({ from: 3200, to: 3203, hasListener: async () => false, canListen: async () => false }), null);
+test('--port lets servers run without naming a port, since Playwright picks a free pair at start', async () => {
+  const { code, out } = await run(['--slug=feat/x', '--owns=a.mjs', '--port']);
+  assert.equal(code, 0);
+  assert.match(out, /1\. Port: Servers may run\. Set no port:/);
+  assert.doesNotMatch(out, /PLAYWRIGHT_BASE_URL=/);
+  assert.match(out, /Stop every server you start\./);
 });
 
 test('--no-server says no server may run', async () => {

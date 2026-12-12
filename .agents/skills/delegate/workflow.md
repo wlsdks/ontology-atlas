@@ -19,8 +19,8 @@ pnpm conflicts:scan
 pnpm brief:new -- --slug=<branch> --owns=<path,...> [--read=<path,...>] [--port] [--budget=<text>]
 ```
 
-`brief:new` fills the eight mandatory lines: the free port and its Playwright
-environment (or no server), owned and read-only files, no stash, no
+`brief:new` fills the eight mandatory lines: whether servers may run (Playwright
+picks its own free port pair), owned and read-only files, no stash, no
 `git add -A` and no worktree deletion, scratch in the session scratchpad, the
 focused checks for the owned paths, primary sources, the merge rule, and the
 budget. The merge rule: commit on the slice branch, do not push, open no pull
