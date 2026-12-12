@@ -4,8 +4,8 @@ import { ROW_CLASS } from './PlatformRow';
 
 const TITLE_ID = 'download-row-other-name';
 
-/** The last row: the computers with no file, and the two ways in that need none. Linux is named only while it has no file. */
-export function OtherDevicesRow({ linuxShipped }: { linuxShipped: boolean }) {
+/** The last row: the computers with no file, and the two ways in that need none. Linux has its own row here, so this row never names it. */
+export function OtherDevicesRow() {
   const t = useTranslations('download.files');
   return (
     <section aria-labelledby={TITLE_ID} data-testid="download-row-other" className={ROW_CLASS}>
@@ -13,7 +13,7 @@ export function OtherDevicesRow({ linuxShipped }: { linuxShipped: boolean }) {
         {t('otherDevicesTitle')}
       </h2>
       <p className="min-w-0 break-keep text-body-lg leading-body-lg text-[color:var(--color-text-secondary)] [text-wrap:pretty]">
-        {t.rich('otherDevices', { linux: linuxArgument(linuxShipped), ...wayInLinks('download-other') })}
+        {t.rich('otherDevices', { linux: linuxArgument(true), ...wayInLinks('download-other') })}
       </p>
     </section>
   );

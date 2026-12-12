@@ -85,7 +85,7 @@ export function DownloadFilesPage({ releaseNote, release = RELEASE_FILES }: { re
                   thisComputer={thisComputer === platform}
                 />
               ))}
-              <OtherDevicesRow linuxShipped={filesFor(release, 'linux').length > 0} />
+              <OtherDevicesRow />
             </div>
 
             <FileCheckSection release={release} visitorShell={visitor === 'linux-arm' ? 'linux' : (thisComputer ?? 'mac')} />

@@ -69,9 +69,10 @@ describe('DownloadFilesPage', () => {
     expect(filledLinks()).toEqual([]);
   });
 
-  it('names Linux among the other devices only while the release has no Linux file', () => {
+  it('leaves Linux to its own row, with or without Linux files in the release', () => {
     const today = renderAs('mac');
-    expect(screen.getByTestId('download-row-other')).toHaveTextContent('this release has no Linux file');
+    expect(screen.getByTestId('download-row-other')).not.toHaveTextContent('Linux');
+    expect(screen.getByTestId('download-row-linux')).toHaveTextContent('has no Linux file');
     today.unmount();
     renderAs('mac', releaseFilesOf(LINUX_RELEASE_SOURCES));
     expect(screen.getByTestId('download-row-other')).toHaveTextContent(/^Other devices/);
