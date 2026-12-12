@@ -80,9 +80,7 @@ const RGBA_LITERAL = /rgba\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,/g;
 // OG image). Each cited file states the reason in its own doc-block; a new
 // exemption must leave the same evidence at the top of its file.
 export const ALLOWLIST = new Set([
-  // `shared/config/indigo-tokens.ts` needs no entry: it holds rgb triples as bare strings and
-  // composes `rgba(` through a template, so the scan never matches it. A row that exempts nothing
-  // blurs what the list forgives.
+  // A row that exempts nothing blurs what the list forgives.
   "views/docs-vault/lib/doc-actions/popout-template.ts",
   // The two below are canvas files: `ctx.fillStyle` and `CanvasGradient.addColorStop` take strings
   // only and do not resolve `var()`, and alpha is computed per frame. They are near-achromatic but

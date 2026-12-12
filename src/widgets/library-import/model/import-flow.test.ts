@@ -8,16 +8,18 @@ import {
   buildImportBrief,
   connectActionLabelKey,
   importConnector,
-  importService,
   isConnectActionDisabled,
   isUnretryableSetupFailure,
-  nextStep,
   serviceAsk,
   serviceEntry,
   serviceVariant,
   shouldRecheckSetup,
   type ConnectStepState,
+  type ImportServiceId,
 } from './import-flow';
+
+/** The tile the picker shows for `id`. */
+const importService = (id: ImportServiceId) => IMPORT_SERVICES.find((service) => service.id === id)!;
 
 /**
  * A person never meets the words MCP, stdio, npx or environment variable, and the row written is
@@ -145,23 +147,6 @@ describe('the brief handed to the agent turn', () => {
     });
     expect(blank).toContain('at most 5');
     expect(blank).toContain('the documents most worth keeping');
-  });
-});
-
-describe('where the flow goes next', () => {
-  it('walks pick → connect → choose → bring, and never skips the connection', () => {
-    const service = importService('notion');
-    expect(nextStep({ step: 'pick', service: null, connected: false, request: null })).toBe('pick');
-    expect(nextStep({ step: 'pick', service, connected: false, request: null })).toBe('connect');
-    expect(nextStep({ step: 'connect', service, connected: true, request: null })).toBe('choose');
-    expect(
-      nextStep({
-        step: 'choose',
-        service,
-        connected: true,
-        request: { what: 'x', limit: DEFAULT_IMPORT_LIMIT },
-      }),
-    ).toBe('bring');
   });
 });
 

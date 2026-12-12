@@ -9,10 +9,6 @@ import {
   matchesShelfQuery,
   mcpLaneOf,
   pathStateOf,
-  rowPrimaryOf,
-  reachCount,
-  rowLineOf,
-  shelfOf,
   wireOf,
   type McpFacts,
   type RuntimeFacts,
@@ -187,7 +183,7 @@ describe('rows', () => {
     const waiting = buildAgentRows({ runtimes: null, clients: AGENT_CLIENTS, mcpFactsOf, loginChecked: false });
     expect(waiting.map((row) => row.chat.reason)).toEqual(['detecting', 'detecting', 'detecting', 'detecting']);
     expect(waiting.map((row) => row.mcp.reason)).toEqual(['missing', 'written', 'byHand', 'byHand']);
-    expect(reachCount(waiting)).toBe(0);
+    expect(waiting.map((row) => row.wire)).not.toContain('solid');
   });
 
   it('never counts an uninstalled agent as reaching the folder, whatever its config file holds', () => {
@@ -202,27 +198,12 @@ describe('rows', () => {
       ['install', 'written', 'dashed'],
       ['install', 'written', 'dashed'],
     ]);
-    expect(reachCount(absent)).toBe(0);
+    expect(absent.map((row) => row.wire)).not.toContain('solid');
   });
 
-  it('counts the agents that reach the folder now by their solid wires', () => {
+  it('draws a solid wire only for the agents that reach the folder now', () => {
     expect(rows.map((row) => row.wire)).toEqual(['solid', 'solid', 'dashed', 'dashed', null, 'dashed']);
     expect(rows.find((row) => row.id === 'gemini')?.chat.reason).toBe('noInAppChatYet');
-    expect(reachCount(rows)).toBe(2);
-  });
-
-  it('promotes one press per row: its open chat, else its connect', () => {
-    expect(rowPrimaryOf(rows.find((row) => row.id === 'claude-code')!)).toBe('chat');
-    const noChat = buildAgentRows({ runtimes: [], clients: AGENT_CLIENTS, mcpFactsOf, loginChecked: true });
-    expect(rowPrimaryOf(noChat.find((row) => row.id === 'claude-code')!)).toBe('mcp');
-    for (const row of noChat) if (row.mcp.action !== 'connect') expect(rowPrimaryOf(row)).toBeNull();
-  });
-
-  it('shelves everything without a row, featured names first', () => {
-    const shelf = shelfOf(runtimes, rows);
-    expect(shelf.agents.map((agent) => agent.id)).toEqual(['goose']);
-    const wide = shelfOf([runtime('bob', 'cli-missing'), runtime('kimi', 'cli-missing'), runtime('gemini', 'cli-missing')], []);
-    expect(wide.agents.map((agent) => agent.id)).toEqual(['gemini', 'kimi', 'bob']);
   });
 
   it('finds a shelf agent by name, description or id', () => {
@@ -231,14 +212,5 @@ describe('rows', () => {
     expect(matchesShelfQuery(agent, 'ALIBABA')).toBe(true);
     expect(matchesShelfQuery(agent, '  ')).toBe(true);
     expect(matchesShelfQuery(agent, 'gemini')).toBe(false);
-  });
-
-  it('says one short line per row that the lanes do not repeat', () => {
-    expect(rowLineOf('ready')).toBe('chatHere');
-    expect(rowLineOf('noAcp')).toBe('mcpOnly');
-    expect(rowLineOf('install')).toBe('notFound');
-    expect(rowLineOf('needsNode')).toBe('cantRun');
-    expect(rowLineOf('detecting')).toBe('detecting');
-    expect(rowLineOf('noInAppChatYet')).toBe('terminalOnly');
   });
 });

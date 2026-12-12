@@ -2,11 +2,11 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  EMPTY_SCREEN_CONTEXT,
   RECENT_CHANGES_CHAR_CAP,
   RECENT_CHANGES_LINE_CAP,
   formatScreenContextBlock,
 } from './screen-context';
+import { EMPTY_SCREEN_CONTEXT } from './screen-context.fixture';
 
 describe('formatScreenContextBlock recent applied changes', () => {
   it('omits the line entirely when there is no history', () => {

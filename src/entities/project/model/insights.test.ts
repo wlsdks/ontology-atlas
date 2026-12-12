@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  isProjectRecentlyUpdated,
   resolveProjectCompletenessInsight,
   resolveProjectFreshnessInsight,
   resolveProjectImpactInsight,
@@ -118,7 +117,6 @@ describe("freshness helpers", () => {
       level: "fresh",
       ageDays: 2,
     });
-    expect(isProjectRecentlyUpdated(project("maps"), 7, now)).toBe(true);
   });
 
   it("marks older projects as stale", () => {
@@ -130,6 +128,5 @@ describe("freshness helpers", () => {
       level: "stale",
       ageDays: 72,
     });
-    expect(isProjectRecentlyUpdated(staleProject, 30, now)).toBe(false);
   });
 });

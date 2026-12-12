@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest';
 
 import table from '../../../../tests/fixtures/harness-scope-files.json';
-import { hookFilePattern, SCOPE_FILES, SCOPES_BY_REACH } from './scope-files';
+import type { ScopeName, ScopeTool } from '@/shared/lib/harness-scopes/tauri-harness-scopes';
+
+import { hookFilePattern, SCOPE_FILES } from './scope-files';
+
+/** Each tool's scopes, widest reach first, as the popup stacks them. */
+const SCOPES_BY_REACH: Record<ScopeTool, readonly ScopeName[]> = {
+  'claude-code': ['managed', 'user', 'project', 'local'],
+  codex: ['system', 'user', 'project'],
+};
 
 describe('agent settings file catalogue', () => {
   it('names the same files, in the same order and patterns, as the native reader', () => {

@@ -5,8 +5,6 @@ import { ACP_SECRET_REF_KEY } from '@/shared/lib/connectors/tauri-connector-secr
 
 import {
   connectorAcpServers,
-  connectorSecretRefs,
-  connectorsWithProblems,
 } from './connector-servers';
 import { VAULT_MCP_SERVER_NAME } from './vault-mcp-server';
 
@@ -57,10 +55,6 @@ describe('connector servers', () => {
     expect(connectorAcpServers([stdio(), http()], CLAUDE, allowing('c2'))).toEqual([
       expect.objectContaining({ name: 'linear' }),
     ]);
-    expect(connectorsWithProblems([stdio()], allowing())).toEqual([
-      { connector: stdio(), reason: 'not-allowed-here' },
-    ]);
-    expect(connectorSecretRefs([stdio()], allowing())).toEqual([]);
   });
 
   it('builds the stdio shape the ACP handshake takes, with a reference where the token goes', () => {
@@ -99,32 +93,22 @@ describe('connector servers', () => {
       env: [{ name: 'NOTION_TOKEN', secretRef: 'connector:c9:NOTION_TOKEN' }],
     });
     expect(connectorAcpServers([shadow], CLAUDE, allowedEverywhere)).toEqual([]);
-    expect(connectorsWithProblems([shadow], allowedEverywhere)).toEqual([
-      { connector: shadow, reason: 'name-taken' },
-    ]);
   });
 
-  it('sends neither of two connectors sharing a name, and names both', () => {
+  it('sends neither of two connectors sharing a name', () => {
     // Picking one would be picking for the person: two entries called `notion` say nothing about
     // which one they meant, and the agent's tool list would hold the name once with no sign that
-    // the other exists. Both are refused and both are reported.
+    // the other exists. Both are refused.
     const first = stdio();
     const second = stdio({ id: 'c3', env: [{ name: 'NOTION_TOKEN', secretRef: 'connector:c3:NOTION_TOKEN' }] });
     expect(connectorAcpServers([first, second], CLAUDE, allowedEverywhere)).toEqual([]);
-    expect(connectorsWithProblems([first, second], allowedEverywhere)).toEqual([
-      { connector: first, reason: 'invalid' },
-      { connector: second, reason: 'invalid' },
-    ]);
   });
 
-  it('leaves out a connector that cannot work, and names it rather than dropping it silently', () => {
+  it('leaves out a connector that cannot work', () => {
     // A bare command resolves to nothing in the agent's sanitized environment, so the session
     // would come up with that server's tools absent — which reads exactly like Atlas failing.
     const bare = stdio({ command: 'npx' });
     expect(connectorAcpServers([bare], CLAUDE, allowedEverywhere)).toEqual([]);
-    expect(connectorsWithProblems([bare], allowedEverywhere)).toEqual([
-      { connector: bare, reason: 'invalid' },
-    ]);
   });
 
   it('does not attach a connector still waiting on a token to move into the keychain', () => {
@@ -133,18 +117,6 @@ describe('connector servers', () => {
     // agent a tool that fails on every call for a reason nothing states.
     const pending = stdio({ env: [{ name: 'NOTION_TOKEN', secretLiteral: true }] });
     expect(connectorAcpServers([pending], CLAUDE, allowedEverywhere)).toEqual([]);
-    expect(connectorsWithProblems([pending], allowedEverywhere)).toEqual([
-      { connector: pending, reason: 'invalid' },
-    ]);
-  });
-
-  it('lists the references a session will need, so presence is checked before it opens', () => {
-    expect(connectorSecretRefs([stdio(), http()], allowedEverywhere)).toEqual([
-      'connector:c1:NOTION_TOKEN',
-      'connector:c2:Authorization',
-    ]);
-    // A connector that is not going to be attached is not asked about.
-    expect(connectorSecretRefs([stdio({ enabled: false })], allowedEverywhere)).toEqual([]);
   });
 
   it('leaves out a connector that names another connector’s keychain entry, and says why', () => {

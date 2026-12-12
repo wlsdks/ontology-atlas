@@ -2,11 +2,9 @@ import type { AgentTool } from './agent-files';
 
 /**
  * The source document behind each "this tool reads this file" claim, reviewed on
- * `CITATIONS_REVIEWED` (digest: `harness-research.md` §2). An uncited pair is shown as uncited.
+ * 2026-09-12, when every URL below was last reopened and confirmed (digest: `harness-research.md` §2).
+ * An uncited pair is shown as uncited.
  */
-
-/** The day every URL below was last reopened and confirmed. */
-export const CITATIONS_REVIEWED = '2026-09-12';
 
 const CODEX_CUSTOMIZATION = 'https://developers.openai.com/codex/concepts/customization';
 const CODEX_SKILLS = 'https://developers.openai.com/codex/skills';
@@ -71,6 +69,3 @@ const CITATIONS: Readonly<Record<string, GuideCitation>> = Object.freeze({
 export function guideCitation(ruleId: string, tool: AgentTool): GuideCitation | null {
   return CITATIONS[`${ruleId}:${tool}`] ?? null;
 }
-
-/** Tools the classifier resolves but no fetched source covers. */
-export const UNCITED_TOOLS: readonly AgentTool[] = Object.freeze(['antigravity']);

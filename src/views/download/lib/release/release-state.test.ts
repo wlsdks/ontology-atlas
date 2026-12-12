@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { MACOS_RELEASE } from '../../model/macos-release.generated';
 import { RELEASE_VERSION } from './release-facts';
-import { ARCH_ORDER, formatAssetSize, macosAssetFor } from './release-state';
+import { formatAssetSize, macosAssetFor } from './release-state';
 
 describe('release-state', () => {
   it('formats byte sizes as decimal MB with one decimal', () => {
@@ -30,7 +30,7 @@ describe('release-state', () => {
      * URL and tag agree, size and checksum exist, and the tag is never ahead of the version.
      */
     const tagVersion = MACOS_RELEASE.tag.replace(/^v/, '');
-    for (const arch of ARCH_ORDER) {
+    for (const arch of ['aarch64'] as const) {
       const asset = macosAssetFor(arch);
       expect(asset).not.toBeNull();
       expect(asset!.fileName).toBe(`ontology-atlas_${tagVersion}_${arch}.dmg`);

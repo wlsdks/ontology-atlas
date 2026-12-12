@@ -15,8 +15,6 @@ export const FULL_SAMPLES = 6;
 export const MEMORY_PRESSURE_SAMPLES = 2;
 /** Samples in a row below the line before a warning stops. */
 export const CALM_SAMPLES = 6;
-/** Rooms outlined when the person presses the memory or CPU words. */
-export const POINTED_ROOMS = 3;
 
 /** The order groups take when two hold the same memory and CPU: the closed list's own order. */
 const TOOL_ORDER: readonly LoadTool[] = ['agent', 'node', 'rust', 'java', 'gradleDaemon', 'xcode', 'python', 'git', 'other'];
@@ -77,16 +75,6 @@ export function showsLoadFact(load: WorktreeLoad | undefined): boolean {
 /** The groups running outside every room, heaviest first: `load.outside`. */
 export function outsideGroupsOf(read: LoadRead): LoadGroup[] {
   return read.outside.toSorted(byWeight);
-}
-
-/** The rooms using the most memory or CPU, heaviest first, for the header's memory and CPU words. */
-export function heaviestRooms(read: LoadRead, by: 'memory' | 'cpu', count: number = POINTED_ROOMS): string[] {
-  const weight = (load: WorktreeLoad) => (by === 'memory' ? load.memoryBytes : load.cpuCores ?? 0);
-  return Object.entries(read.worktrees)
-    .filter(([, load]) => weight(load) > 0)
-    .sort(([keyA, a], [keyB, b]) => weight(b) - weight(a) || keyA.localeCompare(keyB))
-    .slice(0, count)
-    .map(([key]) => key);
 }
 
 /** One header warning's run of samples. */

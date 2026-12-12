@@ -13,7 +13,6 @@ vi.mock('@tauri-apps/api/core', () => ({
 import {
   type ConnectorSecretStatus,
   connectorSecretDelete,
-  connectorSecretErrorMessage,
   connectorSecretRef,
   connectorSecretSet,
   connectorSecretStatus,
@@ -66,19 +65,5 @@ describe('connector secret bridge', () => {
     stop();
     await connectorSecretSet('connector:c1:NOTION_TOKEN', 'ntn_live');
     expect(seen).toHaveBeenCalledTimes(2);
-  });
-
-  it('turns a coded rejection into the reader own sentence, keeping the variable name', () => {
-    const message = connectorSecretErrorMessage(
-      'connector-secret-missing: NOTION_TOKEN',
-      (code) =>
-        code === 'connector-secret-missing'
-          ? 'A token this connector needs is not in the keychain.'
-          : undefined,
-    );
-    expect(message).toContain('not in the keychain');
-    // Rust supplies the variable name as the detail; it rides along in parentheses so the
-    // reader knows which one to enter.
-    expect(message).toContain('NOTION_TOKEN');
   });
 });

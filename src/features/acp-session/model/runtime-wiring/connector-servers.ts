@@ -92,32 +92,3 @@ function attachable(
   }
   return out;
 }
-
-/** A switched-on connector that is absent is the failure to avoid: the person believes the agent can reach Notion and nothing says why. */
-export function connectorsWithProblems(
-  connectors: readonly ConnectorRecord[],
-  allowedHere: ConnectorAllowedHere,
-): Array<{ connector: ConnectorRecord; reason: 'not-allowed-here' | 'name-taken' | 'invalid' }> {
-  const attached = new Set(attachable(connectors, allowedHere).map((connector) => connector.id));
-  return connectors
-    .filter((connector) => connector.enabled && !attached.has(connector.id))
-    .map((connector) => ({
-      connector,
-      reason: !allowedHere(connector)
-        ? ('not-allowed-here' as const)
-        : connectorProblems(connector, connectors).length > 0
-          ? ('invalid' as const)
-          : ('name-taken' as const),
-    }));
-}
-
-/** Checked before a session opens: a refusal at the moment somebody asks a question is worse. The presence check lives in the bridge. */
-export function connectorSecretRefs(
-  connectors: readonly ConnectorRecord[],
-  allowedHere: ConnectorAllowedHere,
-): string[] {
-  return attachable(connectors, allowedHere)
-    .flatMap((connector) => [...connector.env, ...connector.headers])
-    .map((entry) => entry.secretRef)
-    .filter((reference): reference is string => typeof reference === 'string');
-}

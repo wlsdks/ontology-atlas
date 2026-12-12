@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { AGENT_FILE_RULES } from './agent-files';
+import { AGENT_FILE_RULES, type AgentTool } from './agent-files';
 
-import { CITATIONS_REVIEWED, guideCitation, UNCITED_TOOLS } from './guide-citations';
+import { guideCitation } from './guide-citations';
+
+/** Tools the classifier resolves but no fetched source covers. */
+const UNCITED_TOOLS: readonly AgentTool[] = ['antigravity'];
 
 /** Every (rule, tool) pair the classifier produces is cited or declared uncited. */
 describe('every tool×file claim is either cited or declared uncited', () => {
@@ -40,9 +43,5 @@ describe('every tool×file claim is either cited or declared uncited', () => {
         expect(citation.source).toMatch(/^https:\/\/[^\s]+$/);
       }
     }
-  });
-
-  it('records the day the sources were last read, so the screen can print the row’s age', () => {
-    expect(CITATIONS_REVIEWED).toMatch(/^\d{4}-\d{2}-\d{2}$/);
   });
 });

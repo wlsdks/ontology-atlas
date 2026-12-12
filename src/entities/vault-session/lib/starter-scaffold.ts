@@ -44,8 +44,3 @@ export function starterScaffold(shape: VaultShape): StarterScaffold {
     agentConfig: codebase ? [...STARTER_AGENT_CONFIG_PATHS] : [],
   };
 }
-
-/** Every file the scaffold writes, the bundled server found. */
-export function starterScaffoldFiles(scaffold: StarterScaffold): string[] {
-  return [...scaffold.concepts, ...scaffold.guides, ...scaffold.agentConfig];
-}

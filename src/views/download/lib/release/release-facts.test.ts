@@ -1,13 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import {
-  RELEASE_ARCHES,
-  RELEASE_MIN_MACOS,
-  RELEASE_SIGNING,
-  RELEASE_VERSION,
-  buildDmgName,
-} from "./release-facts";
+import { RELEASE_MIN_MACOS, RELEASE_VERSION } from "./release-facts";
 import { RELEASE_ARTIFACT_STEPS } from "../../../../../scripts/desktop-release/build-macos-release-artifact.mjs";
 
 function readJson(relativePath: string): Record<string, unknown> {
@@ -51,20 +45,13 @@ describe("release-facts", () => {
     expect(RELEASE_MIN_MACOS).toBe(`macOS ${minimumSystemVersion!.split(".")[0]}`);
   });
 
-  it("builds DMG names matching the real check-macos-download-release.mjs naming convention", () => {
-    expect(buildDmgName("aarch64")).toBe(`ontology-atlas_${RELEASE_VERSION}_aarch64.dmg`);
-    for (const arch of RELEASE_ARCHES) {
-      expect(buildDmgName(arch)).toMatch(/^ontology-atlas_[^/]+_aarch64\.dmg$/);
-    }
-  });
-
-  it("only claims signing and notarization while the release chain actually enforces them", () => {
+  it("signs and notarizes every release artifact, and verifies both before it ships", () => {
     const pkg = readJson("package.json") as { scripts?: Record<string, string> };
     const chain = RELEASE_ARTIFACT_STEPS.flatMap((step) => step.args);
 
     expect(pkg.scripts?.["desktop:release-artifact"]).toContain("build-macos-release-artifact.mjs");
-    expect(RELEASE_SIGNING.developerId).toBe(chain.includes("desktop:sign"));
-    expect(RELEASE_SIGNING.notarized).toBe(chain.includes("desktop:notarize"));
+    expect(chain).toContain("desktop:sign");
+    expect(chain).toContain("desktop:notarize");
     expect(chain).toContain("desktop:verify-release-dmg");
     expect(pkg.scripts?.["desktop:verify-release-dmg"]).toContain("--require-signed");
     expect(pkg.scripts?.["desktop:verify-release-dmg"]).toContain("--require-notarized");
