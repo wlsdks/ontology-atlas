@@ -47,6 +47,25 @@ network and unclassified commands are never recorded.
 Records live in `atlas-check-passes/` under the Git common directory, shared by
 worktrees and pruned past 2,000; `--fresh` ignores them.
 
+**Heavy slots.** A real `--run` puts each slow step (Playwright, cargo, the
+builds, `test:contracts`, `desktop:check`) in one of this computer's heavy
+slots, and the MCP program build after a pull or before a push takes one too
+(`scripts/lib/heavy-slots.mjs`). A slot is a lock file in
+`/tmp/atlas-heavy-slots/` taken through `lockf` when the step starts; the
+operating system gives it back when the step ends or dies, so no slot is
+assigned ahead. When every slot is taken the step waits, and its output says
+for whom, then how many seconds it waited. A step inside a slot runs with
+`ATLAS_HEAVY_LOCK_HELD=1`, so a heavy job it starts runs at once instead of
+waiting for its own parent; under `CI`, or without `lockf`, nothing waits.
+`pnpm heavy:who` lists the holders. The count is one slot per eight logical
+cores (`ATLAS_HEAVY_SLOTS` overrides it; `ATLAS_HEAVY_WAIT_SECONDS`, default
+7200, bounds a wait, after which the step runs anyway). Measured 2026-12-12
+on an 18-core Mac shared with other sessions (load 13-60): the contract suite
+run k at once took, per run, 9.6/17.1/31.8/33.0 s and, run twice per run,
+14.7/25.8/38.1/56.3 s for k = 1/2/3/4. Two at once did 8-14% more work per
+minute than one after another; three and four did no more, and every run took
+2-4 times as long. So 18 cores get two slots.
+
 ## Where CI internals live
 
 How main treats a reviewed PR's result, how pre-push and PR CI split the
@@ -321,6 +340,7 @@ What each contributor command answers, sorted by command.
 | `pnpm harness:improve-fixture -- --out=<empty folder>` | Writes the largest session-folder shape Harness Improve was measured against (274 session files, 2.9 GB, one of 603 MB) as a stand-in Claude Code config home, every text digits only; `--files`, `--total-bytes` and `--largest-bytes` scale it down; the shape the first check's memory, CPU and background-class figures are taken over ([spec](specs/2026-11-27-harness-self-improvement.md), criterion 3) |
 | `pnpm harness:seed-ledger -- --repo=<repository>` | Seeds `tests/fixtures/harness-improve-ledger/four-weeks.json` into the app data folder's Harness Improve store for that repository, every `atMs` and `*AtMs` moved by whole days so its latest moment falls within the last day; refuses to overwrite an existing history without `--replace`; for recording the verdict moment in the installed app ([spec](specs/2026-11-27-harness-self-improvement.md), criterion 1) |
 | `pnpm harness:tokens -- --since=<date>` | Where Claude Code tokens went per agent type, from local transcripts, and which runs broke the compaction window or turn caps ([budget](engineering/agent-effort.md#token-budget)) |
+| `pnpm heavy:who` | Who holds this computer's heavy slots now: per slot, the command's name, the worktree's folder name, the process and how long; a holder whose process is gone or whose lock is free is listed as stale (see "Heavy slots" under Default gate) |
 | `pnpm integration:add <branch>` | In the integration worktree: merge one returned slice with `--no-ff` (refusing anything but a merge commit whose second parent is the slice head), stop on a conflict with its files listed, run `pnpm checks:changed -- --run --slice --keep-going` on the slice's files, and leave the push to `integration:pr`; run it again after resolving a conflict or committing a fix |
 | `pnpm integration:pr -- --title=<title> [--notes=<file>]` | Merge `origin/main` into the integration branch, run `pnpm checks:changed -- --run --keep-going` on every path the branch changed with `pnpm test:contracts`, `pnpm knip` and `pnpm typecheck` added once (`--also`), report every failure, push, and open or update its one draft with each component @ head sha, a `### Conflicts` section and the lanes run |
 | `pnpm integration:prune -- [<integration branch>] [--apply]` | After the integration pull request merged: the integration branch and every component it merged, through `pnpm bundle:prune`, deleted only when `git merge-base --is-ancestor` puts the head in `origin/main`; exits 1 and names each branch kept |
@@ -329,7 +349,7 @@ What each contributor command answers, sorted by command.
 | `pnpm licenses:check` · `pnpm notice:build` · `pnpm notice:check` | Shipped packages are on the license allow-list, and `NOTICE.md` is current ([rules](engineering/third-party-code.md)) |
 | `pnpm main:health` | What main's own runs say: a red or stale whole browser run with its failing specs, a red post-merge ACP registry check, a red post-merge Checks run or Windows x64 Beta Check; exits 1 while any is red. Both hosts' SessionStart hook runs it (`--session-start`, kept an hour in the shared Git folder) so an agent reads it before starting work |
 | `pnpm mcp:differential -- [--a=rust] [--b=<server>] [--family=<name>] [--case=<name>] [--shard=<i>/<n>] [--file-system-only] [--ko-vs-en] [--goldens[=write]]` | Runs the Rust program over the corpus of requests (`tests/differential/corpus/`) and compares every answer line byte for byte with the goldens in `tests/differential/goldens/`, the answers the Rust server gave on macOS (a text that holds JSON leaf by leaf, every differing leaf named as `result.content[0].text#/checks/2/status`), the folders it wrote, its own messages, stderr, exit code and repository state; exit 1 on a difference that `known-differences.json` does not name (another file system or platform, or a gap the specification names), and on an entry that no longer differs. `--shard=1/2` replays every second case, so CI jobs split the corpus and each judges only its own cases; `--file-system-only` replays only the cases that touch what differs between file systems, as the Windows job does. `--b=<server>` (`rust` or `cmd:<command>`) compares two live servers instead, which must be equal; `--ko-vs-en` runs one server under two locales; `--goldens=write` replaces the stored answers with the chosen server's, except an answer a gap entry names; a golden stores no release version. Needs the program `pnpm mcp:differential:build` makes. The two repository vaults it replays are frozen as the goldens' commit held them (`tests/differential/fixtures/`), so an edit of `docs/ontology` or `samples/storefront` changes no case. `scripts/mcp/differential/README.md` has the pinned clock and UUID streams |
-| `pnpm mcp:differential:build` | The release program with the `differential-inputs` feature, which reads the pinned clock and UID seed the harness sends; the shipped build lacks the feature |
+| `pnpm mcp:differential:build` | The release program with the `differential-inputs` feature, which reads the pinned clock and UID seed the harness sends; the shipped build lacks the feature. Built without LTO, as CI's shared MCP program is, so both use one set of compiled dependencies |
 | `pnpm mcp:differential:check` · `pnpm test:mcp:differential` | The corpus files are exactly what `corpus-definitions.mjs` generates and every case names a family of `manifest.json`; the check prints how many entries in `known-differences.json` name a whole answer (`result.content[0].text` and its kin: they excuse every leaf inside it, so narrow them to the leaf a row is about). The test runs the harness against the goldens with the Rust program behind a proxy that plants one difference of each kind, and fails when the harness misses one or fails a control run with nothing planted |
 | `pnpm mcp:differential:freeze-vault -- --name=<fixture> --folder=<path> --from=<commit>` | Writes `tests/differential/fixtures/<fixture>.json.gz`, the vault folder as that commit's Git objects hold it, which the harness replays instead of the live folder; the same commit writes the same bytes. Freeze a vault only from the commit its cases' goldens were recorded on |
 | `pnpm mcp:program-size:check` | Its verdict test, then, after a release build of the `mcp-server` package (`src-tauri/target/release/ontology-atlas-mcp-rust`, or `--rust=<path>`), fails when the Rust program is larger than 20 MiB with the grammars; prints the goal of 10 MiB without them (the grammars' compiled objects, read with `size`), never gated. `pnpm checks:changed` runs it, behind `cargo build --release -p mcp-server`, when the gate or the crates of the Rust program change |

@@ -6,7 +6,7 @@
  *
  *   node scripts/mcp/server-build/run-server-build.mjs <checkout> <log file>
  *
- * The command, and the heavy-job lock it waits for, is `buildCommand` (`build-command.mjs`).
+ * The command, and the heavy slot it waits for, is `buildCommand` (`build-command.mjs`).
  */
 import { spawn } from 'node:child_process';
 import { closeSync, mkdirSync, openSync, rmSync, writeFileSync } from 'node:fs';

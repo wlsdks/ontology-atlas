@@ -9,16 +9,28 @@ import path from 'node:path';
 import test from 'node:test';
 
 const repository = path.resolve(import.meta.dirname, '..', '..', '..');
-const COPIED = [
+const ENTRIES = [
   '.githooks/post-merge',
   '.githooks/post-checkout',
   'scripts/mcp/server-build/rebuild-after-pull.mjs',
   'scripts/mcp/server-build/run-server-build.mjs',
-  'scripts/mcp/server-build/build-command.mjs',
-  'scripts/mcp/server-build/program-cache.mjs',
-  'scripts/packaging/replace-placed-program.mjs',
-  'mcp/src/index.js',
 ];
+
+/**
+ * The entries and every repository module they import, so a new import reaches the test checkout by
+ * itself: one missing module stops the detached build before it starts, and nothing reports it here.
+ */
+function withImports(entries) {
+  const found = new Set(entries);
+  for (const file of found) {
+    if (!/\.m?js$/.test(file)) continue;
+    for (const [, target] of readFileSync(path.join(repository, file), 'utf8').matchAll(/^(?:import|export)\b[^;]*?from '(\.[^']+)';/gm)) {
+      found.add(path.posix.join(path.posix.dirname(file), target));
+    }
+  }
+  return [...found];
+}
+const COPIED = withImports(ENTRIES);
 const STUB = [
   "import { existsSync, writeFileSync } from 'node:fs';",
   "const marker = existsSync('src-tauri/binaries/.ontology-atlas-mcp-build.json');",
@@ -99,6 +111,8 @@ function whenTrue(check, folder) {
 
 test('a merge that changes a crate the server is built from starts the build in the background', async (t) => {
   const checkout = makeCheckout(t);
+  // The build is detached, so one that cannot load would never report and the wait below never end.
+  execFileSync(process.execPath, ['--input-type=module', '-e', "await import('./scripts/mcp/server-build/build-command.mjs')"], { cwd: checkout.root, stdio: 'pipe' });
   assert.match(mergeChange(checkout, { 'src-tauri/crates/shared-rules/src/lib.rs': 'pub fn changed() {}\n' }), STARTED);
   const ran = path.join(checkout.root, 'build-ran.txt');
   const marker = path.join(checkout.root, 'src-tauri', 'binaries', '.ontology-atlas-mcp-build.json');

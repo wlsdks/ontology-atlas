@@ -4,7 +4,7 @@
  * MCP program or what asks it questions. A program older than its sources makes the launcher refuse
  * every check that starts it, and the push then failed on a check timing out (`docs:surface:check`)
  * with nothing naming the cause. So a missing or stale program is built here, by the same command
- * and under the same heavy-job lock as the build after a pull (`buildCommand`), and the push goes on
+ * and in a heavy slot like the build after a pull (`buildCommand`), and the push goes on
  * with a current one. A build that fails stops the push with one line naming `pnpm mcp:build-binary`
  * and its log. A build after a pull that is still running is left to finish, never raced.
  *
@@ -32,7 +32,7 @@ export function programState(checkout) {
 
 /**
  * Builds the program when it is missing or stale, after placing this clone's verified build of the
- * same sources when there is one, before waiting for the heavy-job lock. Returns 'current',
+ * same sources when there is one, before waiting for a heavy slot. Returns 'current',
  * 'building elsewhere', 'unsupported', 'restored', 'built' or 'failed'.
  */
 export function buildStaleServer(checkout, { env = process.env, say = console.error, restore = restoreProgram } = {}) {
@@ -44,7 +44,7 @@ export function buildStaleServer(checkout, { env = process.env, say = console.er
   const log = path.join(mkdtempSync(path.join(tmpdir(), 'atlas-mcp-build-')), 'build.log');
   say(
     `[pre-push] The MCP program is ${state === 'missing' ? 'not built' : 'older than its sources'}, so checks would be refused; ` +
-      `building it${locked ? ' under the heavy-job lock' : ''} (pnpm mcp:build-binary, log: ${log}).`,
+      `building it${locked ? ' in a heavy slot' : ''} (pnpm mcp:build-binary, log: ${log}).`,
   );
   const output = openSync(log, 'w');
   const build = spawnSync(command, args, { cwd: checkout, env, stdio: ['ignore', output, output], shell, windowsHide: true });
