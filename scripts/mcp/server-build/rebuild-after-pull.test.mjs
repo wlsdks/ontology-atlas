@@ -9,16 +9,30 @@ import path from 'node:path';
 import test from 'node:test';
 
 const repository = path.resolve(import.meta.dirname, '..', '..', '..');
-const COPIED = [
+const ENTRIES = [
   '.githooks/post-merge',
   '.githooks/post-checkout',
   'scripts/mcp/server-build/rebuild-after-pull.mjs',
   'scripts/mcp/server-build/run-server-build.mjs',
-  'scripts/mcp/server-build/build-command.mjs',
-  'scripts/mcp/server-build/program-cache.mjs',
-  'scripts/packaging/replace-placed-program.mjs',
-  'mcp/src/index.js',
 ];
+
+/**
+ * The entries and every repository module they import, so a new import reaches the test checkout by
+ * itself: one missing module stops the detached build before it starts, and nothing reports it here.
+ */
+function withImports(entries) {
+  const found = new Set(entries);
+  for (const file of found) {
+    if (!/\.m?js$/.test(file)) continue;
+    for (const [, target] of readFileSync(path.join(repository, file), 'utf8').matchAll(/^(?:import|export)\b[^;]*?from '(\.[^']+)';/gm)) {
+      found.add(path.posix.join(path.posix.dirname(file), target));
+    }
+  }
+  return [...found];
+}
+const COPIED = withImports(ENTRIES);
+/** A build that never reports fails its test here instead of holding the whole lane until CI cancels it. */
+const BUILD_DEADLINE_MS = 60_000;
 const STUB = [
   "import { existsSync, writeFileSync } from 'node:fs';",
   "const marker = existsSync('src-tauri/binaries/.ontology-atlas-mcp-build.json');",
@@ -82,10 +96,10 @@ function mergeChange({ root, env, git, quiet }, files) {
 /** The hook's one line when it starts a build; it prints it before Git returns, so its absence is final. */
 const STARTED = /\[mcp\] The MCP server's sources changed; building it in the background/;
 
-/** Resolves once `check()` holds, rechecking whenever a file under `folder` changes. */
-function whenTrue(check, folder) {
+/** Resolves once `check()` holds, rechecking whenever a file under `folder` changes; `signal` ends the watch. */
+function whenTrue(check, folder, signal) {
   return new Promise((resolve) => {
-    const watcher = watch(folder, { recursive: true }, () => {
+    const watcher = watch(folder, { recursive: true, signal }, () => {
       if (!check()) return;
       watcher.close();
       resolve();
@@ -97,13 +111,13 @@ function whenTrue(check, folder) {
   });
 }
 
-test('a merge that changes a crate the server is built from starts the build in the background', async (t) => {
+test('a merge that changes a crate the server is built from starts the build in the background', { timeout: BUILD_DEADLINE_MS }, async (t) => {
   const checkout = makeCheckout(t);
   assert.match(mergeChange(checkout, { 'src-tauri/crates/shared-rules/src/lib.rs': 'pub fn changed() {}\n' }), STARTED);
   const ran = path.join(checkout.root, 'build-ran.txt');
   const marker = path.join(checkout.root, 'src-tauri', 'binaries', '.ontology-atlas-mcp-build.json');
   // The stub writes its file while the marker stands; the marker goes when the build ends.
-  await whenTrue(() => existsSync(ran) && !existsSync(marker), checkout.root);
+  await whenTrue(() => existsSync(ran) && !existsSync(marker), checkout.root, t.signal);
   assert.deepEqual(JSON.parse(readFileSync(ran, 'utf8')), { marker: true }, 'the launcher could see the build running');
   assert.ok(existsSync(path.join(checkout.root, '.git', 'mcp-server-build.log')), 'the log is in the Git folder');
 });
