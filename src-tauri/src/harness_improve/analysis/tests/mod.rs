@@ -2,6 +2,7 @@
 //! over synthetic rows, and verdicts and the weekly rows, also over the four-week ledger fixture.
 
 mod findings;
+mod five_kinds;
 mod reader;
 mod shared_machine;
 mod verdict;
