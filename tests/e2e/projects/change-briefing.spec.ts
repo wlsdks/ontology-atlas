@@ -63,18 +63,23 @@ test('navigates calendar periods and applies an inclusive custom interval', asyn
   })).toEqual([new Date('2024-02-29T00:00:00').getTime() / 1000, new Date('2024-03-01T00:00:00').getTime() / 1000]);
 });
 
-for (const mode of ['partial', 'empty', 'stale', 'no-history'] as const) {
-  test(`preserves date recovery for ${mode} source evidence`, async ({ page }) => {
-    await enter(page);
-    await setBriefingMode(page, mode);
-    await page.getByRole('button', { name: 'Refresh', exact: true }).click();
-    if (mode === 'partial') await expect(page.getByTestId('briefing-ready')).toBeVisible();
-    else await expect(page.getByTestId('briefing-status')).toBeVisible();
-    await expect(page.getByTestId('briefing-range')).toBeVisible();
-    await capture(page, mode);
-    if (mode === 'stale') await expect(page.getByTestId('briefing-ready')).toHaveCount(0);
-  });
-}
+test('preserves date recovery for partial, empty, stale and missing source evidence', async ({ page }) => {
+  await enter(page);
+  // One page: each Refresh replaces the period's evidence, so every state is read after the same press.
+  for (const mode of ['partial', 'empty', 'stale', 'no-history'] as const) {
+    await test.step(mode, async () => {
+      await setBriefingMode(page, mode);
+      await page.getByRole('button', { name: 'Refresh', exact: true }).click();
+      if (mode === 'partial') await expect(page.getByTestId('briefing-ready')).toBeVisible();
+      else await expect(page.getByTestId('briefing-status')).toBeVisible();
+      // Recovery is another period: the range and its period choice stay usable whatever the evidence said.
+      await expect(page.getByTestId('briefing-range')).toBeVisible();
+      await expect(page.getByRole('combobox', { name: 'Period' })).toBeEnabled();
+      await capture(page, mode);
+      if (mode === 'stale') await expect(page.getByTestId('briefing-ready')).toHaveCount(0);
+    });
+  }
+});
 
 test('recovers an ungranted repository in one press of its named folder', async ({ page }) => {
   await enter(page);

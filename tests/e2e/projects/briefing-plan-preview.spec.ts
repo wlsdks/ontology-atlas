@@ -82,7 +82,8 @@ test('wraps a long unbroken source title in the expanded request preview', async
   await expect(title).toHaveAttribute('aria-expanded', 'false');
 });
 
-for (const [width, height] of [[390, 844], [600, 900], [768, 1024], [834, 1112], [1024, 768], [1440, 900], [1512, 900], [1920, 1080], [2560, 1440]]) {
+// One width per layout class: phone, tablet, a short laptop and desktop; the dialog's width is capped beyond that.
+for (const [width, height] of [[390, 844], [768, 1024], [1024, 768], [1440, 900]]) {
   test(`keeps the default and expanded request preview reachable at ${width}`, async ({ page }, testInfo) => {
     await enter(page); await prepare(page);
     await page.setViewportSize({ width, height });

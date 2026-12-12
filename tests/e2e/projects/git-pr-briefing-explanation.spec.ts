@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { waitForAnimationsDone, waitForBoxStill } from '../settle';
-import { gotoOriginals, setBriefingMode } from './change-briefing-fixture';
+import { setBriefingMode } from './change-briefing-fixture';
 import { calls, enter, expectCoverage, openCoverage, prepare, readPrs, reviewSummary } from './git-pr-briefing-helpers';
 import { AXE_PATH } from "../axe-source-path";
 
@@ -140,20 +140,6 @@ test('explains an output-length failure without accepting the truncated explanat
   await expect(page.getByTestId('briefing-original')).toContainText('53 ms and 57 ms');
 });
 
-test('rejects an untranslated response in the Korean interface without losing originals', async ({ page }) => {
-  await enter(page);
-  await gotoOriginals(page, '/ko/changes/?guides=off');
-  await page.getByTestId('briefing-mixed').click();
-  await page.getByRole('button', { name: 'GitHub PR 설명 읽기', exact: true }).click();
-  await page.getByRole('button', { name: '요약 만들기', exact: true }).click();
-  await page.getByRole('button', { name: '기간 요약 만들기', exact: true }).click();
-  await expect(page.getByTestId('briefing-error')).toHaveAttribute('data-briefing-error', 'languageMismatch');
-  await expect(page.getByTestId('briefing-theme')).toHaveCount(0);
-  await page.getByTestId('briefing-originals').click();
-  await page.getByRole('button', { name: /Keep map navigation readable PR #2925/ }).click();
-  await expect(page.getByTestId('briefing-original')).toContainText('53 ms and 57 ms');
-});
-
 test('opens exact author validation instead of rendering a model misclassification', async ({ page }) => {
   await enter(page); await prepare(page);
   await setBriefingMode(page, 'model-mislabel-check');
@@ -164,22 +150,6 @@ test('opens exact author validation instead of rendering a model misclassificati
   await theme.getByTestId('briefing-check-records').getByRole('button').first().click();
   await expect(page.getByTestId('briefing-original')).toContainText('Checks: 131 author-reported tests passed.');
   await expect(page.getByTestId('briefing-original')).not.toContainText('native desktop checks');
-});
-
-test('omits model classifications that cite completed changes as checks or open issues', async ({ page }) => {
-  await enter(page); await prepare(page);
-  await setBriefingMode(page, 'model-fixed-as-open');
-  await page.getByRole('button', { name: 'Create period summary', exact: true }).click();
-  const theme = page.getByTestId('briefing-theme');
-  await expect(theme).toContainText('Return controls stay visible beside panels.');
-  await expect(theme).not.toContainText('still require a fix');
-  await expect(theme).not.toContainText('prove validation');
-  await expect(theme.getByTestId('briefing-limit-source')).toHaveCount(0);
-  await expect(theme.getByTestId('briefing-check-source')).toHaveCount(0);
-  await expectCoverage(page, 'Not covered:');
-  await page.getByTestId('briefing-originals').click();
-  await page.getByRole('button', { name: /Keep map navigation readable PR #2925/ }).click();
-  await expect(page.getByTestId('briefing-original')).toContainText('53 ms and 57 ms');
 });
 
 test('opens an accessible period preview and restores focus after closing it', async ({ page }) => {

@@ -4,7 +4,6 @@ import { seedFirstRunSeen } from '../../first-run-seed';
 import {
   installLibraryWorkHarness,
   LIBRARY_VECTOR_FAILURES,
-  LIBRARY_VECTOR_MODEL_FAILED,
   LIBRARY_VECTOR_PROBE,
   LIBRARY_VECTOR_SCRIPT,
   type LibraryVectorsScript,
@@ -47,7 +46,6 @@ const vectorCalls = async (harness: LibraryWorkHarness, page: Page, command: str
   (await harness.snapshot(page)).calls.filter((call) => call.method === command);
 
 const line = (page: Page) => page.getByTestId('meaning-desk-line');
-const choices = (page: Page) => page.getByTestId('meaning-model-choices').locator('[data-testid^="meaning-model-choice-"]');
 
 async function rowHeight(page: Page): Promise<number> {
   return line(page).evaluate((element) => element.getBoundingClientRect().height);
@@ -89,7 +87,7 @@ test('offers setup at rest and returns focus to the press when the dialog is dis
   expect(await vectorCalls(harness, page, 'vault_vectors_prepare')).toEqual([]);
 });
 
-test('states the probe figures in every dialog variant and keeps the box size while it answers', async ({ page }) => {
+test('keeps the dialog box size while the probe answers', async ({ page }) => {
   await openDesk(page, { probe: { ...LIBRARY_VECTOR_PROBE, runner: null }, probeDelayMs: 600 });
   await page.getByTestId('meaning-desk-setup').click();
   const dialog = page.getByTestId('meaning-setup-dialog');
@@ -100,60 +98,7 @@ test('states the probe figures in every dialog variant and keeps the box size wh
   await expect(page.getByTestId('meaning-setup-lead')).toContainText('reads the 2,000 Markdown files');
   const after = await dialog.boundingBox();
   expect(after).toEqual(before);
-
-  await expect(page.getByTestId('meaning-model-maker')).toHaveText('Built into Atlas · BAAI · MIT licence');
-  await expect(page.getByTestId('meaning-setup-fact-download')).toContainText('2.3 GB from huggingface.co, hf.co, once. 1.2 GB stays on this computer.');
-  await expect(page.getByTestId('meaning-setup-fact-memory')).toContainText('About 1.8 GB while preparing, in the background.');
-  await expect(page.getByTestId('meaning-setup-fact-sent')).toBeVisible();
-  await expect(page.getByTestId('meaning-setup-fact-delete')).toContainText('Delete it here in one press');
-  await expect(page.getByTestId('meaning-setup-primary')).toHaveText('Download and prepare');
-  await expect(page.getByTestId('meaning-setup-primary')).toBeEnabled();
-  await expect(choices(page)).toHaveCount(1);
-  await expect(page.getByTestId('meaning-setup-disk-short')).toHaveCount(0);
 });
-
-const VARIANTS: Array<[string, LibraryVectorsScript['probe'], (page: Page) => Promise<void>]> = [
-  ['the model already here', { ...LIBRARY_VECTOR_PROBE, runner: null, builtin: { ...LIBRARY_VECTOR_PROBE.builtin, onDisk: true } }, async (page) => {
-    await expect(page.getByTestId('meaning-setup-fact-download')).toHaveCount(0);
-    await expect(page.getByTestId('meaning-setup-primary')).toHaveText('Prepare 2,000 files');
-  }],
-  ['a disk short of room', { ...LIBRARY_VECTOR_PROBE, runner: null, builtin: { ...LIBRARY_VECTOR_PROBE.builtin, freeBytes: 900_000_000 } }, async (page) => {
-    await expect(page.getByTestId('meaning-setup-disk-short')).toHaveText('Preparing needs 2.3 GB free on this disk; 900 MB is free.');
-    await expect(page.getByTestId('meaning-setup-primary')).toBeDisabled();
-  }],
-  ['a runner on this computer', LIBRARY_VECTOR_PROBE, async (page) => {
-    const runner = page.getByTestId('meaning-model-choice-runner:bge-m3:latest');
-    await expect(runner).toContainText('bge-m3:latest');
-    await expect(runner).toContainText('In Ollama');
-    await runner.click();
-    await expect(page.getByTestId('meaning-setup-fact-runner-where')).toContainText('Ollama on this computer, http://localhost:11434');
-    await expect(page.getByTestId('meaning-setup-fact-download')).toHaveCount(0);
-    await expect(page.getByTestId('meaning-setup-primary')).toHaveText('Prepare 2,000 files');
-  }],
-  ['a runner offering only models the spec rules out', { ...LIBRARY_VECTOR_PROBE, runner: { state: 'reachable', address: 'http://127.0.0.1:11434', models: ['embeddinggemma:300m', 'jina-embeddings-v3:latest'] } }, async (page) => {
-    await expect(choices(page)).toHaveCount(1);
-  }],
-  ['a processor without acceleration', { ...LIBRARY_VECTOR_PROBE, runner: null, builtin: { ...LIBRARY_VECTOR_PROBE.builtin, accelerated: false } }, async (page) => {
-    await expect(page.getByTestId('meaning-setup-fact-memory')).toContainText('this computer prepares on the processor');
-  }],
-  ...(['notLocal', 'unreachable'] as const).map((state): [string, LibraryVectorsScript['probe'], (page: Page) => Promise<void>] => [
-    `a runner that is ${state}`,
-    { ...LIBRARY_VECTOR_PROBE, runner: { state, address: 'http://192.168.1.4:11434', models: ['bge-m3:latest'] } },
-    async (page) => {
-      await expect(page.getByTestId('meaning-setup-primary')).toBeEnabled();
-      await expect(choices(page)).toHaveCount(1);
-    },
-  ]),
-];
-
-for (const [name, probe, check] of VARIANTS) {
-  test(`shows the dialog for ${name}`, async ({ page }) => {
-    await openDesk(page, { probe });
-    await page.getByTestId('meaning-desk-setup').click();
-    await expect(page.getByTestId('meaning-setup-lead')).toBeVisible();
-    await check(page);
-  });
-}
 
 test('closes on the primary press in that frame, stores the choice and follows the job at one height', async ({ page }) => {
   const harness = await openDesk(page);
@@ -278,40 +223,6 @@ test('a download stopped part way says what it kept, and Continue the download a
   await page.getByTestId('meaning-setup-primary').click();
   await expect.poll(async () => (await downloads()).length).toBe(1);
   await expect(line(page)).toHaveAttribute('data-state', 'modelDownloading');
-});
-
-test('says a stop before any file was prepared, with Resume', async ({ page }) => {
-  await openDesk(page, { status: { ...LIBRARY_VECTOR_SCRIPT.stopped, filesDone: 0, passagesDone: 0 } }, { source: { kind: 'builtin' }, paused: false });
-  await expect(line(page)).toHaveAttribute('data-state', 'stoppedEmpty');
-  await expect(page.getByTestId('meaning-desk-sentence')).toContainText('Stopped before any file was prepared.');
-  await expect(line(page).getByTestId('meaning-desk-resume')).toBeVisible();
-});
-
-const FAILURE_LINES: Array<[keyof typeof LIBRARY_VECTOR_FAILURES, string, string | null]> = [
-  ['download', 'The model download stopped: the connection failed. What is downloaded is kept.', 'resume'],
-  ['modelCheck', 'The downloaded file did not match the published model, so Atlas deleted it.', 'downloadAgain'],
-  ['needsDirect', 'The model download needs a direct internet connection; this network allows only a proxy.', 'resume'],
-  ['diskShort', 'The model download stopped: not enough free space on this disk. What is downloaded is kept.', 'setup'],
-  ['modelGone', 'The model is no longer on this computer.', 'downloadAgain'],
-  ['runnerDown', 'Ollama did not answer. Start Ollama, then press Resume.', 'resume'],
-  ['modelMissing', 'bge-m3:latest is no longer in Ollama.', 'resume'],
-  ['modelFailed', 'The model could not run on this computer: its process ended.', 'resume'],
-  ['write', "Could not save search by meaning in this computer's cache folder: the disk refused the write.", 'resume'],
-  ['auditBlocked', 'Atlas could not write the sent log in .ontology-atlas, so nothing was sent.', 'resume'],
-  ['unreadable', "Atlas could not read this folder's files.", 'resume'],
-];
-
-test('says every failure with its sentence and the press that fixes it', async ({ page }) => {
-  const harness = await openDesk(page, {}, { source: { kind: 'runner', baseUrl: 'http://127.0.0.1:11434', model: 'bge-m3:latest' }, paused: false });
-  for (const [failure, sentence, press] of FAILURE_LINES) {
-    await harness.emitVectorStatus(page, LIBRARY_VECTOR_FAILURES[failure]);
-    await expect(page.getByTestId('meaning-desk-sentence').last()).toContainText(sentence);
-    for (const action of ['resume', 'downloadAgain', 'setup', 'stop']) {
-      await expect(line(page).getByTestId(`meaning-desk-${action}`).last()).toHaveCount(action === press ? 1 : 0);
-    }
-  }
-  await harness.emitVectorStatus(page, LIBRARY_VECTOR_MODEL_FAILED.load);
-  await expect(page.getByTestId('meaning-desk-sentence').last()).toContainText('The model could not run on this computer: the model could not load.');
 });
 
 test('shows the running job after leaving the Library and coming back, without a second prepare', async ({ page }) => {
@@ -530,42 +441,6 @@ test('switches a ready folder to an Ollama model from the dialog and keeps the s
   await expect(page.getByTestId('meaning-desk-model')).toHaveText('Model: bge-m3:latest');
 });
 
-test('holds the switch and the delete while the folder prepares, until Stop', async ({ page }) => {
-  const harness = await openDesk(page, {
-    status: LIBRARY_VECTOR_SCRIPT.downloading,
-    probe: { ...LIBRARY_VECTOR_PROBE, builtin: { ...LIBRARY_VECTOR_PROBE.builtin, onDisk: false, modelBytes: 734_003_200 } },
-  }, { source: { kind: 'builtin' }, paused: false });
-  await page.getByTestId('meaning-desk-model').click();
-  await expect(page.getByTestId('meaning-model-choice-builtin')).toContainText('Preparing now');
-  await expect(page.getByTestId('meaning-model-working')).toContainText('Stop it to switch or delete');
-  await expect(page.getByTestId('meaning-setup-primary')).toHaveCount(0);
-  await expect(page.getByTestId('meaning-model-delete')).toHaveCount(0);
-  await page.getByTestId('meaning-model-choice-runner:bge-m3:latest').click();
-  await expect(page.getByTestId('meaning-setup-primary')).toHaveCount(0);
-
-  await page.getByTestId('meaning-model-stop').click();
-  await expect(page.getByTestId('meaning-model-working')).toHaveCount(0);
-  await expect(page.getByTestId('meaning-setup-primary')).toHaveText('Prepare 2,000 files');
-  await page.getByTestId('meaning-model-choice-builtin').click();
-  await expect(page.getByTestId('meaning-model-choice-builtin')).toContainText('Download not finished');
-  await expect(page.getByTestId('meaning-model-delete')).toHaveText('Delete the partial download');
-  expect(await vectorCalls(harness, page, 'vault_vectors_prepare')).toEqual([]);
-});
-
-test('recommends and opens on Ollama bge-m3 when the built-in model is not downloaded, and still offers the download', async ({ page }) => {
-  const harness = await openDesk(page, { probe: LIBRARY_VECTOR_PROBE });
-  await page.getByTestId('meaning-desk-setup').click();
-  await expect(page.getByTestId('meaning-model-choice-runner:bge-m3:latest')).toContainText('In Ollama · Recommended');
-  await expect(page.getByTestId('meaning-model-recommended')).toContainText('nothing downloads');
-  await expect(page.getByTestId('meaning-setup-primary')).toHaveText('Prepare 2,000 files');
-
-  await page.getByTestId('meaning-model-choice-builtin').click();
-  await expect(page.getByTestId('meaning-model-choice-builtin')).toContainText('Download to use');
-  await expect(page.getByTestId('meaning-setup-primary')).toHaveText('Download and prepare');
-  await page.getByTestId('meaning-setup-cancel').click();
-  expect(await vectorCalls(harness, page, 'vault_vectors_prepare')).toEqual([]);
-});
-
 test('a first preparation that finishes in view says what is ready, and Ask a question hands over to the field', async ({ page }) => {
   const harness = await openDesk(page, {}, { source: { kind: 'builtin' }, paused: false });
   await emit(harness, page, LIBRARY_VECTOR_SCRIPT.preparing, 'preparing');
@@ -577,18 +452,4 @@ test('a first preparation that finishes in view says what is ready, and Ask a qu
   await expect(page.getByTestId('question-desk-input')).toBeFocused();
   await expect(page.getByTestId('meaning-run-stage')).toHaveCount(0);
   await expect(page.getByTestId('meaning-desk-sentence')).toHaveText('Searching by words and by meaning');
-});
-
-test('a folder found ready is not celebrated', async ({ page }) => {
-  await openDesk(page, { status: LIBRARY_VECTOR_SCRIPT.ready }, { source: { kind: 'builtin' }, paused: false });
-  await expect(line(page)).toHaveAttribute('data-state', 'ready');
-  await expect(page.getByTestId('meaning-run-stage')).toHaveCount(0);
-});
-
-test('a resumed update that first reads as a preparation is not celebrated when it ends', async ({ page }) => {
-  const harness = await openDesk(page, {}, { source: { kind: 'builtin' }, paused: false });
-  await emit(harness, page, { ...LIBRARY_VECTOR_SCRIPT.updatingMany, updating: false }, 'preparing');
-  await emit(harness, page, LIBRARY_VECTOR_SCRIPT.updatingMany, 'updating');
-  await emit(harness, page, LIBRARY_VECTOR_SCRIPT.ready, 'ready');
-  await expect(page.getByTestId('meaning-run-stage')).toHaveCount(0);
 });

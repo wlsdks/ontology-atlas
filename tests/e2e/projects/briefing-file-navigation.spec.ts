@@ -40,7 +40,8 @@ for (const width of [390, 1512]) {
 }
 
 const ramps = parseRampNames(readdirSync('app/styles').filter(file => file.endsWith('.css')).map(file => readFileSync(`app/styles/${file}`, 'utf8')).join('\n'));
-for (const [width, height] of [[390, 844], [600, 900], [768, 1024], [834, 1112], [1024, 768], [1440, 900], [1512, 900], [1920, 1080], [2560, 1440]]) {
+// One width per layout class: phone, tablet, a short laptop and desktop; the collection's width is capped beyond that.
+for (const [width, height] of [[390, 844], [768, 1024], [1024, 768], [1440, 900]]) {
   test(`keeps the changed-file collection bounded and reachable at ${width}`, async ({ page }, testInfo) => {
     await installBriefingRuntime(page);
     await mountDesktopVault(page);

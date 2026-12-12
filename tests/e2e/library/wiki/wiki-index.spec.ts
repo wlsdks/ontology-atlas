@@ -106,7 +106,8 @@ async function overflowing(page: Page): Promise<string[]> {
 
 test.describe("the Wiki column is the wiki's index", () => {
   for (const locale of ["en", "ko"] as const) {
-    for (const [width, height] of [[1440, 900], [1920, 1080]] as const) {
+    // A wider window only gives rows more room; the narrower desktop width is the one that overflows.
+    for (const [width, height] of [[1440, 900]] as const) {
       test(`every page row is 44px, nothing overflows and no shelf word is drawn (${locale}, ${width}x${height})`, async ({ page }) => {
         await openWiki(page, sixtyPages(), { locale, width, height });
         const heights = await currentFrame(page).locator("[data-index-row]").evaluateAll((rows) => rows.map((row) => Math.round(row.getBoundingClientRect().height)));

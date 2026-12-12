@@ -278,6 +278,8 @@ test.describe("source progress on the Sources home", () => {
       }
     });
 
+    // The dock narrows the pane alike in either language; the plain case above covers both.
+    if (locale !== "en") continue;
     test(`a press resizes nothing in the band with the conversation open (${locale})`, async ({ page }) => {
       await page.setViewportSize({ width: 1512, height: 901 });
       await page.emulateMedia({ reducedMotion: "reduce" });

@@ -257,7 +257,8 @@ test('finds a late PR in a long list and returns to the filtered row at narrow a
     await page.setViewportSize({ width: 1920, height: 900 });
     await page.screenshot({ path: `${process.env.ATLAS_PR_PROOF}/pr-large-1920.png` });
   }
-  for (const width of [390, 1440, 1920, 2560]) {
+  // Narrow and desktop: the wider desktop widths only give the same layout more room.
+  for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     const search = page.getByRole('textbox', { name: 'Find loaded PRs by title or number' });
     await search.fill('#60');
@@ -303,7 +304,8 @@ test('measures the PR list and original at desktop, narrow and doubled text size
   const ramps = parseRampNames(readdirSync('app/styles').filter(name => name.endsWith('.css')).map(name => readFileSync(`app/styles/${name}`, 'utf8')).join('\n'));
   const measurements: unknown[] = [];
   if (process.env.ATLAS_PR_PROOF) mkdirSync(process.env.ATLAS_PR_PROOF, { recursive: true });
-  for (const width of [320, 390, 768, 1024, 1440, 1920, 2560]) {
+  // One width per layout class (narrowest phone, touch tablet, laptop with doubled text, desktop, ultrawide).
+  for (const width of [320, 768, 1024, 1440, 2560]) {
     const context = await browser.newContext({ baseURL, viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce', isMobile: width <= 768, hasTouch: width <= 768 });
     const page = await context.newPage();
     await openBriefing(page);

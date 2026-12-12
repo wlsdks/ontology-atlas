@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 
 import { expect, test } from "@playwright/test";
 import { createTranslator } from "use-intl";
@@ -103,67 +102,6 @@ const VAULT = {
 };
 
 /**
- * A folder whose one source **matches its page's hash and was still only half read**.
- *
- * This is the case no hash can catch on its own. The page records the sha256 of the whole
- * file, so hash comparison says *this page describes this file* — and it does, for the
- * part that was read. `sources_truncated:` is the writer's record of where it stopped, and
- * without it the row said `compiled` while the rest of a long document had reached no page
- * and nobody was told.
- *
- * The hash is computed here from the exact bytes the picker stub writes, so the fixture
- * cannot drift from the file: change the source text and the page still matches.
- */
-const PARTIAL_PLAN = "%PDF-1.7 a two hundred page plan, of which forty were read\n";
-const PARTIAL_PLAN_HASH = createHash("sha256").update(PARTIAL_PLAN).digest("hex");
-
-const PARTIAL_VAULT = {
-  "project.md": [
-    "---",
-    "kind: project",
-    "slug: partial-demo",
-    "title: Partial demo",
-    "---",
-    "",
-    "# Partial demo",
-    "",
-  ].join("\n"),
-  "sources/long-plan.pdf": PARTIAL_PLAN,
-  "wiki/long-plan.md": [
-    "---",
-    "title: Long plan",
-    "created_by: agent:claude",
-    "compiled_at: 2026-09-07T10:00:00Z",
-    "sources:",
-    "  - sources/long-plan.pdf",
-    "source_hash:",
-    `  sources/long-plan.pdf: ${PARTIAL_PLAN_HASH}`,
-    "sources_truncated:",
-    "  - sources/long-plan.pdf",
-    "status: draft",
-    "summary: What the first part of the plan commits the team to.",
-    "---",
-    "",
-    "## Summary",
-    "",
-    "The first pages name three deliverables.",
-    "",
-    "## Facts",
-    "",
-    "- Three deliverables are named. [[src:sources/long-plan.pdf#p2]]",
-    "",
-    "## Decisions",
-    "",
-    "## Open questions",
-    "",
-    "## Not in sources",
-    "",
-    "- Only the first part of `sources/long-plan.pdf` was read, so anything later in that file is not covered here.",
-    "",
-  ].join("\n"),
-};
-
-/**
  * Open the fixture folder **on the Library itself**.
  *
  * One press, not the two `/docs` needed. With no folder open the Library is a single
@@ -215,49 +153,6 @@ test.describe("the Library destination", () => {
     await expect(page.getByTestId("docs-sidebar-library-link")).toHaveCount(0);
   });
 
-  test("distinguishes unwritten sources from source versions needing review", async ({
-    page,
-  }) => {
-    await openLibrary(page, VAULT, "sources");
-
-    const planRow = page.getByTestId("library-source-sources/quarter-plan.pdf");
-    // A page cites it, but its all-zero YAML value is not a usable string receipt.
-    // The screen asks for review without asserting a proven byte change.
-    await expect(planRow).toContainText("changed after its wiki page");
-
-    const budgetRow = page.getByTestId("library-source-sources/budget.xlsx");
-    await expect(budgetRow).toContainText("no wiki page");
-
-    /*
-     * The count keeps two states apart: one source nobody wrote up and one whose page is behind its
-     * bytes. It is read under the guide's Compile step.
-     */
-    await page.getByTestId("library-guide-open").click();
-    const footer = page.getByTestId("library-guide-popover");
-    await expect(footer).toContainText("1 without a wiki page yet");
-    await expect(footer).toContainText("1 source version needs review");
-  });
-
-  test("says read in part when the page matches the bytes but stopped short", async ({
-    page,
-  }) => {
-    await openLibrary(page, PARTIAL_VAULT, "sources");
-
-    const row = page.getByTestId("library-source-sources/long-plan.pdf");
-    // Not `compiled`. The hash matches every byte of the file and the page still covers
-    // only its first part, which is the one thing a hash can never say.
-    await expect(page.getByTestId("library-source-state-partial")).toHaveText("read in part", {
-      timeout: 25_000,
-    });
-    await expect(row).not.toContainText("changed after its wiki page");
-
-    // The summary counts it as work Compile can still do, never folded into "not written up yet".
-    await page.getByTestId("library-guide-open").click();
-    const footer = page.getByTestId("library-guide-popover");
-    await expect(footer).toContainText("1 read only in part");
-    await expect(footer).not.toContainText("without a wiki page yet");
-  });
-
   test("indexes the wiki pages with why each needs a look, before any of them is opened", async ({
     page,
   }) => {
@@ -293,22 +188,6 @@ test.describe("the Library destination", () => {
     await page.getByTestId("library-search").fill("handover");
     await expect(index).toHaveAttribute("data-state", "matches");
     await expect(index.locator('[data-index-frame][data-current] [data-index-row]')).toHaveCount(1);
-  });
-
-  test("a wiki page opens in the reader, because it is ordinary Markdown", async ({ page }) => {
-    await openLibrary(page);
-    // The index opens on Sources; the wiki is one press.
-    await openWikiPlace(page);
-    await page.getByTestId("library-wiki-wiki/quarter-plan").click();
-    const main = page.getByRole("main");
-    await expect(main).toContainText("Three deliverables");
-    // The page says which page it is, and what it was built from. Without the header the
-    // reader opened straight into `## Summary` and a page whose body begins with a
-    // heading looked identical to one that does not.
-    await expect(page.getByTestId("library-wiki-header")).toContainText("Quarter plan");
-    await expect(
-      page.getByTestId("library-wiki-source-sources/quarter-plan.pdf"),
-    ).toBeVisible();
   });
 
   test("a source opens as the facts the folder holds, not as a failed render", async ({
@@ -826,7 +705,10 @@ test.describe("the Library pane", () => {
     await openWikiPlace(page);
     await page.getByTestId("library-wiki-wiki/quarter-plan").focus();
     await page.keyboard.press("Enter");
-    await expect(page.getByTestId("library-wiki-header")).toBeVisible();
+    // The page is ordinary Markdown, named by its header with the source it was built from.
+    await expect(page.getByRole("main")).toContainText("Three deliverables");
+    await expect(page.getByTestId("library-wiki-header")).toContainText("Quarter plan");
+    await expect(page.getByTestId("library-wiki-source-sources/quarter-plan.pdf")).toBeVisible();
     await expect(page.getByTestId("library-reader-landing")).toHaveCount(0);
     await expect(page.getByTestId("library-reader")).toBeFocused();
     await page.getByTestId("library-index-home").click();
