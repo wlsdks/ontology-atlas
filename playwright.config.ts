@@ -5,11 +5,20 @@ import { defineConfig, type Project } from '@playwright/test';
 import { POST_MERGE_SPECS } from './tests/e2e/post-merge-specs';
 import { WEBSITE_SPECS } from './tests/e2e/website-specs';
 import { APP_FOLDER, SITE_FOLDER } from './scripts/lib/web/built-folders.mjs';
-import { foreignServer } from './scripts/lib/ci/playwright-server-owner.mjs';
+import { foreignServer, pickPort } from './scripts/lib/ci/playwright-server-owner.mjs';
 
 const servesBuiltFolders = Boolean(process.env.PLAYWRIGHT_STATIC);
 const isCI = process.env.CI === 'true' || process.env.CI === '1';
-// The built folders get their own ports so they never reuse a dev server left on 3100.
+// The built folders get their own ports so they never reuse a dev server left on 3100. Locally, when another
+// checkout holds the default, the run takes a free pair of its own and passes it to its workers through the
+// environment; a named PLAYWRIGHT_BASE_URL is kept and still refused below if another checkout serves it.
+if (!isCI && !process.env.PLAYWRIGHT_BASE_URL) {
+  const preferred = servesBuiltFolders ? 3110 : 3100;
+  const pair = servesBuiltFolders && !process.env.PLAYWRIGHT_SITE_BASE_URL && !process.env.PLAYWRIGHT_SURFACE;
+  const port = pickPort({ host: '127.0.0.1', preferred, pair, checkout: process.cwd() });
+  if (port == null) throw new Error('No free port pair between 3400 and 3999 for Playwright; stop a server you no longer need.');
+  process.env.PLAYWRIGHT_BASE_URL = `http://127.0.0.1:${port}`;
+}
 const baseURL = process.env.PLAYWRIGHT_BASE_URL || (servesBuiltFolders ? 'http://127.0.0.1:3110' : 'http://127.0.0.1:3100');
 const appOrigin = new URL(baseURL);
 // Against the dev server one origin serves both surfaces. Against the built folders the website host and the

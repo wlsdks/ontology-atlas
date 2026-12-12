@@ -36,7 +36,8 @@ change runs the specs `checks:changed` maps, locally, before its pull request.
 
 Without `PLAYWRIGHT_STATIC=1` the config starts `pnpm dev`, which renders
 differently from the built folders. They serve on 3110 (the app) and 3111 (the
-website) and never reuse a running server; `checks:changed` runs three or more
+website), or on a free pair when another checkout holds those, and never reuse
+a running server; `checks:changed` runs three or more
 specs that way, since one build is paid once for all of them.
 `build:unless-built` skips the build when `out/` was built from the same inputs, so
 editing only a spec reruns it without rebuilding. Reproduce
