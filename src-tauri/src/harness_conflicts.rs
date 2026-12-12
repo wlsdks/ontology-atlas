@@ -10,24 +10,29 @@ mod trial_folder;
 mod tests;
 
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::sync::{LazyLock, Mutex, MutexGuard, TryLockError};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use tauri::{AppHandle, Manager, State};
-use worktree_conflicts::{read, Base, Conflicts, Kept, Limits, Request, TextRead};
+use tauri::{AppHandle, Manager};
+use worktree_conflicts::{read, Agent, Base, Conflicts, Kept, Limits, Request, TextRead};
 
-use crate::acp::session::AcpSessions;
-use agents::AgentsAtWork;
+use agents::{from_workshop, AgentsAtWork};
 use trial_folder::TrialFolder;
 
 /// The last repository read. Held for a whole read, so the tab and Workshop asking at once cost
 /// one read, and the second answers from what the first kept.
 static REMEMBERED: Mutex<Option<Remembered>> = Mutex::new(None);
+static AGENTS: LazyLock<AgentsAtWork> = LazyLock::new(AgentsAtWork::default);
+
+/// A read ends within `Limits::whole_read`, so a later one that waited longer than that is not
+/// behind a slow read but behind one that hangs.
+const WAIT_FOR_A_READ: Duration = Duration::from_secs(40);
+/// Past this the branches are compared with the agents last known.
+const WAIT_FOR_AGENTS: Duration = Duration::from_secs(5);
 
 struct Remembered {
     root: PathBuf,
     kept: Kept,
-    agents: AgentsAtWork,
 }
 
 impl Remembered {
@@ -35,19 +40,14 @@ impl Remembered {
         Self {
             root,
             kept: Kept::default(),
-            agents: AgentsAtWork::default(),
         }
     }
 }
 
-/// Compares the branches. `again` drops what was kept, so every pair is tried anew.
+/// Compares the branches, going on from what the last read kept. `again` also retries the pairs Git
+/// gave no verdict on.
 #[tauri::command(async)]
-pub fn harness_conflicts_read(
-    app: AppHandle,
-    sessions: State<'_, AcpSessions>,
-    repository_path: String,
-    again: bool,
-) -> Conflicts {
+pub fn harness_conflicts_read(app: AppHandle, repository_path: String, again: bool) -> Conflicts {
     let failed = || Conflicts::Failed {
         repository: folder_name(Path::new(&repository_path)),
     };
@@ -57,21 +57,43 @@ pub fn harness_conflicts_read(
     let Some(repository) = Opened::granted(&repository_path) else {
         return failed();
     };
-    let Ok(mut remembered) = REMEMBERED.lock() else {
+    let root = repository.root.clone();
+    let agents = AGENTS.list(&repository.root, WAIT_FOR_AGENTS, move |last| {
+        from_workshop(&app, &root, last)
+    });
+    let Some(mut remembered) = locked(&REMEMBERED, WAIT_FOR_A_READ) else {
         return failed();
     };
-    if again
-        || remembered
-            .as_ref()
-            .is_some_and(|last| last.root != repository.root)
-    {
-        *remembered = None;
-    }
     let remembered = remembered.get_or_insert_with(|| Remembered::new(repository.root.clone()));
-    remembered.agents.refresh(sessions, &repository.root);
+    if remembered.root != repository.root {
+        *remembered = Remembered::new(repository.root.clone());
+    }
+    if again {
+        remembered.kept.retry_failed();
+    }
     repository
-        .read(remembered, &folder_for_trials)
+        .read(remembered, &agents, &folder_for_trials)
         .unwrap_or_else(failed)
+}
+
+/// What is remembered, or `None` when another read still holds it after `wait`. What a read that
+/// panicked left behind is dropped.
+fn locked<T>(remembered: &Mutex<Option<T>>, wait: Duration) -> Option<MutexGuard<'_, Option<T>>> {
+    const BETWEEN_LOOKS: Duration = Duration::from_millis(20);
+    let until = Instant::now() + wait;
+    loop {
+        match remembered.try_lock() {
+            Ok(remembered) => return Some(remembered),
+            Err(TryLockError::Poisoned(left)) => {
+                remembered.clear_poison();
+                let mut left = left.into_inner();
+                *left = None;
+                return Some(left);
+            }
+            Err(TryLockError::WouldBlock) if Instant::now() >= until => return None,
+            Err(TryLockError::WouldBlock) => std::thread::sleep(BETWEEN_LOOKS),
+        }
+    }
 }
 
 /// A repository whose top folder the person granted.
@@ -96,14 +118,19 @@ impl Opened {
         })
     }
 
-    fn read(&self, remembered: &mut Remembered, folder_for_trials: &Path) -> Option<Conflicts> {
+    fn read(
+        &self,
+        remembered: &mut Remembered,
+        agents: &[Agent],
+        folder_for_trials: &Path,
+    ) -> Option<Conflicts> {
         let trial_folder = TrialFolder::new(folder_for_trials).ok()?;
         let request = Request {
             root: &self.root,
             environment: self.environment.clone(),
             trial_folder: trial_folder.path(),
             find_base: &find_base,
-            agents: remembered.agents.list(),
+            agents,
             holds_secrets: &holds_secrets,
             now_ms: now_ms(),
             limits: Limits::default(),

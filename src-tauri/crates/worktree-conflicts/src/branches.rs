@@ -1,27 +1,22 @@
 //! What a branch changed: the files its commits touched since it left the base branch, and the
 //! files the base branch touched since then. A rename is two names, the old one deleted.
 
-use std::collections::BTreeMap;
+use std::collections::BTreeSet;
 
 use hardened_git::CommitId;
 
 use crate::git::Git;
 
-/// A changed file, by the bytes of its path.
-pub(crate) type Changes = BTreeMap<Vec<u8>, Change>;
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct Change {
-    /// The blob before the change; all zeros for an added file.
-    pub(crate) before: String,
-    pub(crate) deleted: bool,
-}
+/// The changed files, by the bytes of their paths.
+pub(crate) type Changes = BTreeSet<Vec<u8>>;
 
 /// What two commits decide, so it holds until one of them moves.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct BranchChanges {
     /// Whether the branch has commits the base branch lacks.
     pub(crate) has_own_commits: bool,
+    /// Whether the branch has every commit of the base branch, so it merges into it as it is.
+    pub(crate) has_the_base: bool,
     pub(crate) by_branch: Changes,
     pub(crate) by_base: Changes,
     pub(crate) committed_at_ms: i64,
@@ -40,6 +35,7 @@ pub(crate) fn branch_changes(git: &Git, base: &CommitId, head: &CommitId) -> Opt
         _ => return None,
     };
     let has_own_commits = fork.as_ref() != Some(head);
+    let has_the_base = fork.as_ref() == Some(base);
     let since = |tip: &CommitId| match &fork {
         Some(fork) => changed_between(git, fork, tip),
         None => every_file(git, tip),
@@ -51,6 +47,7 @@ pub(crate) fn branch_changes(git: &Git, base: &CommitId, head: &CommitId) -> Opt
     };
     Some(BranchChanges {
         has_own_commits,
+        has_the_base,
         by_branch,
         by_base,
         committed_at_ms,
@@ -66,42 +63,28 @@ pub(crate) fn commit_facts(git: &Git, commit: &CommitId) -> Option<(i64, String)
 }
 
 fn changed_between(git: &Git, from: &CommitId, to: &CommitId) -> Option<Changes> {
-    let printed = git.bytes(&[
+    let args = [
         "diff",
-        "--raw",
-        "--no-abbrev",
+        "--name-only",
         "--no-renames",
         "--ignore-submodules=none",
         "-z",
         from.as_str(),
         to.as_str(),
-    ])?;
-    // `:<mode> <mode> <blob> <blob> <letter>`, then the path.
-    let mut fields = printed.split(|byte| *byte == 0);
-    let mut changes = Changes::new();
-    while let (Some(facts), Some(path)) = (fields.next(), fields.next()) {
-        let facts = String::from_utf8_lossy(facts);
-        let mut facts = facts.split(' ').skip(2);
-        let change = Change {
-            before: facts.next()?.to_string(),
-            deleted: facts.nth(1)? == "D",
-        };
-        changes.insert(path.to_vec(), change);
-    }
-    Some(changes)
+    ];
+    Some(paths(&git.bytes(&args)?))
 }
 
 fn every_file(git: &Git, commit: &CommitId) -> Option<Changes> {
-    let printed = git.bytes(&["ls-tree", "-r", "-z", "--name-only", commit.as_str()])?;
-    let added = Change {
-        before: String::new(),
-        deleted: false,
-    };
-    Some(
-        printed
-            .split(|byte| *byte == 0)
-            .filter(|path| !path.is_empty())
-            .map(|path| (path.to_vec(), added.clone()))
-            .collect(),
-    )
+    let args = ["ls-tree", "-r", "-z", "--name-only", commit.as_str()];
+    Some(paths(&git.bytes(&args)?))
+}
+
+/// Each ended by a NUL.
+fn paths(printed: &[u8]) -> Changes {
+    let paths = printed.split(|byte| *byte == 0);
+    paths
+        .filter(|path| !path.is_empty())
+        .map(<[u8]>::to_vec)
+        .collect()
 }

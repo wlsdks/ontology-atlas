@@ -60,7 +60,9 @@ pub enum ConflictFileKind {
     Binary,
     /// The repository names a program of its own for merging this file.
     OwnProgram,
-    /// The name looks like it holds secrets, so no text was read.
+    /// A text is past the size one read takes in.
+    TooLarge,
+    /// A name the file has or had looks like it holds secrets, so no text was read.
     Hidden,
 }
 
@@ -141,6 +143,8 @@ pub enum Conflicts {
         base: String,
         /// Branches compared, the base branch aside.
         branches: usize,
+        /// The names, the base branch's included, of those with a pair this read holds a result for.
+        compared: Vec<String>,
         pairs: Vec<ConflictPair>,
         clean: Vec<CleanPair>,
         untried: Vec<UntriedPair>,

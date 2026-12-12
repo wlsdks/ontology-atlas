@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 use hardened_git::{run_git, GitInvocation, GitOutput, GitRunError};
 
 /// A list of names, or the texts of the files of one pair.
-const MAX_OUTPUT: usize = 32 * 1024 * 1024;
+const MAX_OUTPUT: usize = 64 * 1024 * 1024;
 
 /// What one read may spend.
 #[derive(Debug, Clone, Copy)]
@@ -142,6 +142,12 @@ impl Git {
     /// says nothing about the repository.
     pub(crate) fn left_a_run_unanswered(&self) -> bool {
         self.unanswered.load(Ordering::Relaxed)
+    }
+
+    /// Whether the whole read has used its time, so a run without an answer says nothing about what
+    /// it was asked.
+    pub(crate) fn is_out_of_time(&self) -> bool {
+        Instant::now() >= self.until
     }
 
     pub(crate) fn runs(&self) -> usize {

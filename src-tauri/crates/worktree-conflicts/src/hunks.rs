@@ -5,8 +5,8 @@
 
 use crate::payload::{ConflictHunk, ConflictPlace};
 
-/// Lines of each text of a place that leave Rust.
-pub const LINES_PER_TEXT: usize = 8;
+/// Lines of each text of a place that leave Rust. The page shows eight, and the rest on a press.
+pub const LINES_PER_TEXT: usize = 40;
 /// Places of a file that carry their lines; the rest are line numbers.
 pub const PLACES_PER_FILE: usize = 20;
 /// One line of minified code can be a megabyte; past this it ends in an ellipsis.

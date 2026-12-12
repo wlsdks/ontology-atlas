@@ -1,14 +1,15 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::time::{Duration, SystemTime};
+use std::sync::{mpsc, Mutex};
+use std::time::{Duration, Instant, SystemTime};
 
 use serde_json::json;
 use tauri::Manager;
-use worktree_conflicts::{ConflictFileKind, Conflicts};
+use worktree_conflicts::{Agent, ConflictFileKind, Conflicts};
 
-use super::agents::agents_in;
+use super::agents::{agents_in, AgentsAtWork, Seen};
 use super::trial_folder::TrialFolder;
-use super::{holds_secrets, Opened, Remembered};
+use super::{holds_secrets, locked, Opened, Remembered};
 use crate::acp::session::AcpSessions;
 use crate::test_folder::TestFolder;
 use crate::vault::grants::{grant_source_root, EnforcedScope};
@@ -89,7 +90,7 @@ fn a_read_names_the_secret_file_without_its_text_and_leaves_no_trial_folder() {
     grant_source_root(&fixture.repository);
     let opened = fixture.opened().expect("granted");
     let mut remembered = Remembered::new(opened.root.clone());
-    let read = opened.read(&mut remembered, &fixture.app_folder());
+    let read = opened.read(&mut remembered, &[], &fixture.app_folder());
     let read = read.expect("a trial folder");
     let shown = serde_json::to_string(&read).expect("json");
     assert!(!shown.contains("planted"), "{shown}");
@@ -109,6 +110,7 @@ fn a_read_names_the_secret_file_without_its_text_and_leaves_no_trial_folder() {
             ("f.txt", ConflictFileKind::Text),
         ]
     );
+    // `a` and `b` with each other; both already have every commit of `main`.
     assert_eq!(remembered.kept.verdicts(), 1);
     assert!(is_empty(&fixture.app_folder().join("harness-conflicts")));
 }
@@ -181,6 +183,72 @@ fn the_agent_of_a_worktree_is_the_one_workshop_credits() {
         .collect();
     let expected = [("/a", "codex"), ("/b", "claudeCode")];
     assert_eq!(found, expected.map(|(a, b)| (a.to_string(), b.to_string())));
+}
+
+fn seen(fingerprint: &str) -> Seen {
+    let worktree = fingerprint.to_string();
+    Seen {
+        fingerprint: Some(worktree.clone()),
+        agents: vec![Agent {
+            worktree,
+            tool: "codex".into(),
+        }],
+    }
+}
+
+/// A `git` that never ends inside Workshop's snapshot costs a read its wait and no more, and the
+/// next reads start no second one behind it.
+#[test]
+fn a_snapshot_that_hangs_leaves_the_agents_last_known() {
+    let agents = AgentsAtWork::default();
+    let (root, long) = (Path::new("/r"), Duration::from_secs(60));
+    assert_eq!(agents.list(root, long, |_| seen("one")), seen("one").agents);
+    let (end, ended) = mpsc::channel::<()>();
+    let hangs = move |_| {
+        let _ = ended.recv();
+        seen("two")
+    };
+    let started = Instant::now();
+    let short = Duration::from_millis(50);
+    assert_eq!(agents.list(root, short, hangs), seen("one").agents);
+    let not_asked = |_: Seen| -> Seen { panic!("asked behind one that hangs") };
+    assert_eq!(agents.list(root, short, not_asked), seen("one").agents);
+    assert_eq!(agents.list(Path::new("/other"), short, not_asked), vec![]);
+    assert!(started.elapsed() < Duration::from_secs(30));
+
+    end.send(()).expect("it waits");
+    let hands_back = |last: Seen| last;
+    assert_eq!(agents.list(root, long, hands_back), seen("two").agents);
+    // One that panics is over as well.
+    assert_eq!(
+        agents.list(root, long, |_| panic!("the snapshot stopped")),
+        seen("two").agents
+    );
+    let other = agents.list(Path::new("/other"), long, |last| {
+        assert!(last.agents.is_empty(), "another repository's agents");
+        seen("three")
+    });
+    assert_eq!(other, seen("three").agents);
+}
+
+#[test]
+fn a_read_behind_one_that_does_not_end_gives_up() {
+    let remembered = Mutex::new(Some(1));
+    let held = locked(&remembered, Duration::ZERO).expect("free");
+    assert!(locked(&remembered, Duration::from_millis(50)).is_none());
+    drop(held);
+    assert_eq!(*locked(&remembered, Duration::ZERO).expect("free"), Some(1));
+
+    let panicked = std::thread::scope(|scope| {
+        let read = scope.spawn(|| {
+            let _held = locked(&remembered, Duration::ZERO);
+            panic!("the read stopped");
+        });
+        read.join().is_err()
+    });
+    assert!(panicked);
+    let after = locked(&remembered, Duration::ZERO).expect("later reads go on");
+    assert_eq!(*after, None, "with nothing a stopped read left");
 }
 
 /// [`agents_in`] reads Workshop's answer as the page does, so its names must be in it.

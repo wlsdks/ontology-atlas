@@ -58,6 +58,7 @@ fn a_colliding_pair_is_the_payload_the_page_types() {
     };
     let expected = json!({
         "state": "read", "readAtMs": repository.now_ms, "base": "main", "branches": 2,
+        "compared": ["feat/overlap", "feat/slots", "main"],
         "pairs": [{
             "id": "feat/overlap...feat/slots",
             "a": side("feat/overlap", &overlap, None),
@@ -112,6 +113,10 @@ fn a_collision_with_the_base_branch_is_not_repeated_for_every_branch_that_took_i
         "main says why",
     );
     repository.branch("fresh", &[("g.txt", "fresh\ng\n")]);
+    // Nor while a limit still leaves pairs out.
+    repository.limits.trials = 1;
+    assert_eq!(ids(&repository.pairs()), ["stale...main"]);
+    repository.limits.trials = 60;
     let Conflicts::Read { pairs, clean, .. } = repository.read().conflicts else {
         panic!("no read");
     };
@@ -188,6 +193,116 @@ fn forty_colliding_files_cost_as_many_runs_as_one() {
         read.cost.git_runs
     };
     assert_eq!(runs(40), runs(1));
+}
+
+/// `count` branches that all collide on one line, each a second newer than the one before.
+fn colliding(count: usize) -> Repository {
+    let repository = repository();
+    for number in 0..count {
+        let branch = format!("w{number}");
+        repository.open(&branch, "main");
+        let text = numbered(10, &[(5, &branch)]);
+        let at_s = COMMITTED_S + number as i64;
+        repository.commit_at(&branch, &[(FILE, &text)], "why", at_s);
+    }
+    repository
+}
+
+/// Every read adds to what is known until nothing is left, and a found pair stays.
+#[test]
+fn reads_past_the_limit_go_on_where_the_last_one_stopped() {
+    let mut repository = colliding(4);
+    repository.limits.trials = 2;
+    let mut known: Vec<String> = vec![];
+    for found in [2, 4, 6, 6] {
+        // As the app does for "Compare again".
+        repository.kept.retry_failed();
+        let pairs = repository.pairs();
+        assert_eq!(pairs.len(), found);
+        let now: Vec<String> = pairs.into_iter().map(|pair| pair.id).collect();
+        assert!(known.iter().all(|id| now.contains(id)), "{known:?} {now:?}");
+        known = now;
+    }
+}
+
+/// A new commit on a side of a known pair must not lose it behind newer pairs never tried.
+#[test]
+fn a_known_pair_is_tried_before_the_pairs_never_tried() {
+    let mut repository = colliding(4);
+    repository.limits.trials = 1;
+    assert_eq!(ids(&repository.pairs()), ["w0...w3"]);
+    repository.open("newest", "main");
+    let text = numbered(10, &[(5, "newest")]);
+    repository.commit_at("newest", &[(FILE, &text)], "why", COMMITTED_S + 99);
+    let text = numbered(10, &[(5, "w0 again")]);
+    repository.commit_at("w0", &[(FILE, &text)], "why", COMMITTED_S + 5);
+    assert_eq!(ids(&repository.pairs()), ["w0...w3"]);
+}
+
+/// Only Git's answer says two branches merge, so every pair is tried.
+#[test]
+fn pairs_that_share_a_file_are_tried_before_the_others() {
+    let mut repository = repository();
+    for (branch, file) in [("a", "a.txt"), ("b", "b.txt"), ("c", FILE), ("d", FILE)] {
+        repository.branch(branch, &[(file, &format!("{branch}\n"))]);
+    }
+    repository.commit("main", &[("main.txt", "x\n")], "moves on");
+    repository.limits.trials = 1;
+    let read = repository.read();
+    assert_eq!(read.cost.trial_merges, 1);
+    assert_eq!(untried(&read.conflicts).len(), 9, "and said to be left");
+    let Conflicts::Read {
+        pairs, compared, ..
+    } = read.conflicts
+    else {
+        panic!("no read");
+    };
+    assert_eq!(ids(&pairs), ["c...d"]);
+    assert_eq!(compared, ["c", "d"], "nothing is known of the others");
+    repository.limits.trials = 60;
+    let read = repository.read();
+    assert_eq!(
+        (read.cost.trial_merges, untried(&read.conflicts)),
+        (9, vec![])
+    );
+    let Conflicts::Read {
+        clean, compared, ..
+    } = read.conflicts
+    else {
+        panic!("no read");
+    };
+    assert_eq!(compared, ["a", "b", "c", "d", "main"]);
+    assert_eq!(
+        clean,
+        [],
+        "a pair that shares nothing and merges has no row"
+    );
+}
+
+/// Both also collide with the base branch there, which settles nothing between the two.
+#[test]
+fn two_branches_that_changed_the_file_are_a_pair_beside_the_base_branch() {
+    let mut repository = repository();
+    for branch in ["a", "b"] {
+        rewrites(&repository, branch, 5);
+    }
+    let text = numbered(10, &[(5, "line 5 of main")]);
+    repository.commit("main", &[(FILE, &text)], "main says why");
+    assert_eq!(ids(&repository.pairs()), ["a...b", "a...main", "b...main"]);
+}
+
+/// The moved folder is told once, at the base branch, and not for every branch that took it in.
+#[test]
+fn a_folder_collision_with_the_base_branch_is_not_repeated() {
+    let mut repository = Repository::new(&[("old/a.txt", "a\n"), (FILE, "f\n")]);
+    repository.open("mover", "main");
+    git(&repository.at("mover"), &["mv", "old", "new"]);
+    repository.commit_all("mover", "moves", COMMITTED_S);
+    repository.commit("main", &[("old/b.txt", "b\n")], "adds");
+    for branch in ["up", "to-date"] {
+        repository.branch(branch, &[(&format!("{branch}.txt"), "x\n")]);
+    }
+    assert_eq!(ids(&repository.pairs()), ["mover...main"]);
 }
 
 #[test]
@@ -306,6 +421,181 @@ fn no_text_of_a_secret_looking_file_leaves_under_either_of_its_names() {
     );
 }
 
+/// Each side's steps: rename, then write. What collides then holds words of the secret file, under
+/// a name that says nothing about it.
+#[test]
+fn no_text_leaves_that_a_rename_brought_from_a_secret_looking_file() {
+    type Steps<'a> = (&'a [(&'a str, &'a str)], &'a [(&'a str, &'a str)]);
+    let secret = |of: &str, at: usize| numbered(19, &[(at, &format!("TOKEN=planted-{of}"))]);
+    let (a, b, far) = (secret("a", 5), secret("b", 5), secret("far", 15));
+    let to_settings: &[(&str, &str)] = &[(".env", "settings.txt")];
+    let cases: [(&str, Steps<'_>, Steps<'_>, &str); 6] = [
+        (
+            "both rename it",
+            (to_settings, &[("settings.txt", &a)]),
+            (to_settings, &[("settings.txt", &b)]),
+            "settings.txt",
+        ),
+        (
+            "one renames it onto a name the other adds",
+            (to_settings, &[]),
+            (&[], &[(".env", &far), ("settings.txt", "other\n")]),
+            "settings.txt",
+        ),
+        (
+            "one gives a file the secret name, the other edits and renames it onto a third",
+            (
+                &[("notes.txt", ".env.b")],
+                &[(".env.b", &far), ("other.txt", "other\n")],
+            ),
+            (&[("notes.txt", "other.txt")], &[("other.txt", &b)]),
+            "other.txt",
+        ),
+        (
+            "one moves the folder the other adds a secret to",
+            (&[("keys", "words")], &[]),
+            (&[], &[("keys/.env", &a)]),
+            "words/.env",
+        ),
+        (
+            "one moves the secret folder the other adds a file to",
+            (&[(".env.d", "words")], &[]),
+            (&[], &[(".env.d/three.txt", &a)]),
+            "words/three.txt",
+        ),
+        (
+            "a file of the secret name meets a folder",
+            (&[], &[("app/.env", &a)]),
+            (&[], &[("app/.env/readme.txt", "b\n")]),
+            "app/.env",
+        ),
+    ];
+    for (name, of_a, of_b, collides_on) in cases {
+        let mut repository = Repository::new(&[
+            (".env", &secret("base", 5)),
+            ("notes.txt", &secret("notes", 5)),
+            ("keys/one.txt", "one\n"),
+            (".env.d/two.txt", "two\n"),
+        ]);
+        for (branch, (renames, writes)) in [("a", of_a), ("b", of_b)] {
+            repository.open(branch, "main");
+            for (from, to) in renames {
+                git(&repository.at(branch), &["mv", from, to]);
+            }
+            repository.commit(branch, writes, "moves planted words");
+        }
+        let pairs = repository.pairs();
+        let shown = serde_json::to_string(&pairs).expect("json");
+        assert!(!shown.contains("planted"), "{name}: {shown}");
+        let kept = format!("{:?}", repository.kept);
+        assert!(!kept.contains("planted"), "{name}: kept");
+        let file = pairs[0].files.iter().find(|file| file.path == collides_on);
+        let kind = file.map(|file| file.kind);
+        assert_eq!(kind, Some(ConflictFileKind::Hidden), "{name}: {shown}");
+    }
+}
+
+/// A file both sides only edited, or both added, has nothing to do with a secret file beside it.
+#[test]
+fn a_secret_looking_file_beside_it_hides_no_other_file() {
+    let mut repository = Repository::new(&[(FILE, "f\n"), ("old/.env", "gone\n")]);
+    for branch in ["a", "b"] {
+        repository.open(branch, "main");
+        let (text, own) = (format!("{branch}\n"), format!("{branch}/.env"));
+        repository.commit(
+            branch,
+            &[(FILE, &text), (&own, "x\n"), ("new.txt", &text)],
+            "why",
+        );
+    }
+    let kinds = |repository: &mut Repository| -> Vec<(String, ConflictFileKind)> {
+        let files = repository.pairs().remove(0).files;
+        files
+            .into_iter()
+            .map(|file| (file.path, file.kind))
+            .collect()
+    };
+    let text = |path: &str| (path.to_string(), ConflictFileKind::Text);
+    assert_eq!(kinds(&mut repository), [text(FILE), text("new.txt")]);
+    // A file added on both sides may have come from a deleted one; an edited file may not.
+    git(&repository.at("a"), &["rm", "-q", "old/.env"]);
+    repository.commit_all("a", "drops it", COMMITTED_S);
+    let hidden = ("new.txt".to_string(), ConflictFileKind::Hidden);
+    assert_eq!(kinds(&mut repository), [text(FILE), hidden]);
+}
+
+/// The text before both is Git's own merge of two commits then, so nothing says where its lines
+/// come from.
+#[test]
+fn several_merge_bases_beside_a_secret_looking_file_hide_the_text() {
+    let mut repository = Repository::new(&[(FILE, &numbered(10, &[])), (".env", "x\n")]);
+    for branch in ["a", "b"] {
+        rewrites(&repository, branch, 5);
+        git(&repository.root(), &["tag", &format!("{branch}1"), branch]);
+    }
+    for (branch, other) in [("a", "b1"), ("b", "a1")] {
+        let folder = repository.at(branch);
+        let merge = ["merge", "-q", "--no-commit", other];
+        plain(&folder, COMMITTED_S, &merge, b"");
+        let text = numbered(10, &[(5, &format!("second of {branch}"))]);
+        repository.commit(branch, &[(FILE, &text)], "joins");
+    }
+    let kind = |repository: &mut Repository| repository.pairs()[0].files[0].kind;
+    assert_eq!(kind(&mut repository), ConflictFileKind::Text);
+    git(&repository.at("a"), &["rm", "-q", ".env"]);
+    repository.commit_all("a", "drops it", COMMITTED_S);
+    assert_eq!(kind(&mut repository), ConflictFileKind::Hidden);
+}
+
+#[test]
+fn a_file_too_large_to_show_leaves_the_rest_of_the_pair() {
+    let large = |word: &str| format!("{word}\n").repeat(1 << 19);
+    let mut repository = Repository::new(&[(FILE, "f\n"), ("large.txt", &large("base"))]);
+    for branch in ["a", "b"] {
+        let text = large(&format!("of {branch}"));
+        repository.branch(branch, &[(FILE, branch), ("large.txt", &text)]);
+    }
+    let read = repository.read();
+    let pairs = repository.pairs();
+    let files: Vec<(&str, ConflictFileKind, usize)> = pairs[0]
+        .files
+        .iter()
+        .map(|file| (file.path.as_str(), file.kind, file.hunks.len()))
+        .collect();
+    let too_large = ("large.txt", ConflictFileKind::TooLarge, 0);
+    assert_eq!(files, [(FILE, ConflictFileKind::Text, 1), too_large]);
+    assert_eq!(pairs[0].files[1].commits_a[0].subject, "a says why");
+    assert_eq!(untried(&read.conflicts), []);
+    assert_eq!(repository.read().cost.trial_merges, 0, "it is not retried");
+}
+
+/// Many files, each small enough to show, are more together than one read may print.
+#[test]
+fn files_past_the_texts_of_one_pair_are_too_large_too() {
+    let names: Vec<String> = (0..8).map(|number| format!("{number}.txt")).collect();
+    let files = |word: &str| -> Vec<(String, String)> {
+        let text = format!("{word}\n").repeat(1 << 17);
+        names
+            .iter()
+            .map(|name| (name.clone(), text.clone()))
+            .collect()
+    };
+    fn as_refs(files: &[(String, String)]) -> Vec<(&str, &str)> {
+        files
+            .iter()
+            .map(|(path, text)| (path.as_str(), text.as_str()))
+            .collect()
+    }
+    let mut repository = Repository::new(&as_refs(&files("base")));
+    repository.branch("a", &as_refs(&files("of a")));
+    repository.branch("b", &as_refs(&files("of b")));
+    let pairs = repository.pairs();
+    let kinds: Vec<ConflictFileKind> = pairs[0].files.iter().map(|file| file.kind).collect();
+    assert_eq!(kinds.len(), 8);
+    assert_eq!(kinds[0], ConflictFileKind::Text);
+    assert_eq!(kinds[7], ConflictFileKind::TooLarge);
+}
+
 #[test]
 fn a_long_collision_is_cut_and_the_rest_counted() {
     let lines = 4 * 30;
@@ -355,9 +645,11 @@ fn a_long_collision_is_cut_and_the_rest_counted() {
         (81, 81)
     );
     let hunk = &file("block.txt").hunks[0];
+    // The page shows eight and opens the rest, so it needs more than it shows.
+    assert_eq!(LINES_PER_TEXT, 40);
     assert_eq!(
         (hunk.a.len(), hunk.more_a, hunk.more_b),
-        (LINES_PER_TEXT, 292, 292)
+        (LINES_PER_TEXT, 260, 260)
     );
     assert_eq!((hunk.before.len(), hunk.more_before), (1, 0));
     assert!(file("wide.txt").hunks[0].a[0].chars().count() < 600);
@@ -434,6 +726,45 @@ fn a_file_its_branch_gives_a_merge_program_or_calls_binary_shows_no_lines() {
             ("own.txt", ConflictFileKind::OwnProgram, 0),
         ]
     );
+}
+
+/// A driver that only answers "merged" stays on, and so does the person's own; the repository's is
+/// replaced, also by the person's of the same name.
+#[test]
+fn only_a_replaced_program_is_called_the_repositorys_own() {
+    let drivers = |scope: &str, keep: &str| {
+        let person = if scope == "repository" {
+            ""
+        } else {
+            "[merge \"keep\"]\n\tdriver = exit 1\n"
+        };
+        let mut repository =
+            Repository::new(&[(FILE, "x\n"), (".gitattributes", "f.txt merge=keep\n")]);
+        for branch in ["a", "b"] {
+            repository.branch(branch, &[(FILE, &format!("{branch}\n"))]);
+        }
+        if scope != "person" {
+            git(&repository.root(), &["config", "merge.keep.driver", keep]);
+        }
+        let global = repository.beside("global");
+        std::fs::write(&global, person).expect("config");
+        repository
+            .environment
+            .retain(|(name, _)| name != "GIT_CONFIG_GLOBAL");
+        repository
+            .environment
+            .push(("GIT_CONFIG_GLOBAL".into(), global.into()));
+        let pairs = repository.pairs();
+        pairs.first().map(|pair| pair.files[0].kind)
+    };
+    let own = Some(ConflictFileKind::OwnProgram);
+    assert_eq!(drivers("repository", "exit 1"), own);
+    assert_eq!(drivers("both", "false"), own);
+    assert_eq!(drivers("person", ""), Some(ConflictFileKind::Text));
+    assert_eq!(drivers("repository", "true"), None);
+    // Git cannot start a lone `:`, in a terminal either, and stops with the file's lines.
+    let text = Some(ConflictFileKind::Text);
+    assert_eq!(drivers("repository", ":"), text);
 }
 
 /// Only the branches hold the attribute, not the checkout Git runs in: Git 2.41 reads them there.
@@ -699,8 +1030,8 @@ fn a_trial_without_a_verdict_is_never_clean() {
         // A conflict that names no file.
         (format!("printf '{tree}\\0'; exit 1"), 1),
         ("exit 128".to_string(), 1),
-        // Cut off by its deadline, so the next read tries it again.
-        ("exec sleep 30".to_string(), 0),
+        // Too slow for one run, which the next read would be as well.
+        ("exec sleep 30".to_string(), 1),
     ] {
         let mut repository = repository();
         rewrites(&repository, "a", 5);
@@ -710,5 +1041,30 @@ fn a_trial_without_a_verdict_is_never_clean() {
         let read = repository.read().conflicts;
         assert_eq!(untried(&read), [("a...b", UntriedReason::Failed)], "{said}");
         assert_eq!(repository.kept.verdicts(), kept, "{said}");
+        assert_eq!(repository.read().cost.trial_merges, 0, "{said}");
+        // Only a person's press tries it again.
+        repository.kept.retry_failed();
+        assert_eq!(repository.read().cost.trial_merges, 1, "{said}");
     }
+}
+
+/// The time of the whole read ran out, which says nothing about the pair.
+#[test]
+#[cfg(unix)]
+fn a_pair_the_read_had_no_time_for_is_tried_by_the_next() {
+    let mut repository = repository();
+    rewrites(&repository, "a", 5);
+    rewrites(&repository, "b", 5);
+    let slow = repository.beside("slow");
+    std::fs::write(&slow, "").expect("file");
+    repository.stand_in_git(&format!(
+        "case \"$*\" in *merge-tree*) [ -e '{}' ] && exec sleep 30;; esac",
+        slow.display()
+    ));
+    repository.limits.whole_read = Duration::from_secs(4);
+    let read = repository.read().conflicts;
+    assert_eq!(untried(&read), [("a...b", UntriedReason::Limit)]);
+    std::fs::remove_file(slow).expect("removed");
+    repository.limits.whole_read = Duration::from_secs(30);
+    assert_eq!(ids(&repository.pairs()), ["a...b"]);
 }

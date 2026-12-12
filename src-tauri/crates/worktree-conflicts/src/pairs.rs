@@ -1,5 +1,4 @@
-//! Which two branches are worth a trial merge, and what a pair's row says: the rules that need no
-//! Git.
+//! What two branches have in common, and what a pair's row says: the rules that need no Git.
 
 use std::collections::BTreeSet;
 
@@ -86,8 +85,8 @@ pub(crate) enum Shared<'a> {
     Uncommitted(Vec<&'a Vec<u8>>, String),
 }
 
-fn both<'a>(a: &'a Changes, b: &Changes) -> Vec<&'a Vec<u8>> {
-    a.keys().filter(|path| b.contains_key(*path)).collect()
+fn both<'a>(a: &'a Changes, b: &'a Changes) -> Vec<&'a Vec<u8>> {
+    a.intersection(b).collect()
 }
 
 /// O(changed files of both sides).
@@ -107,12 +106,9 @@ pub(crate) fn shared<'a>(a: &'a Branch, other: Other<'a>) -> Shared<'a> {
         Other::Branch(b) => b.uncommitted().unwrap_or(&NONE),
         Other::Base => &NONE,
     };
-    let changed_by_b =
-        |path: &&Vec<u8>| committed_b.contains_key(*path) || pending_b.contains(*path);
+    let changed_by_b = |path: &&Vec<u8>| committed_b.contains(*path) || pending_b.contains(*path);
     let from_a: Vec<_> = pending_a.iter().filter(changed_by_b).collect();
-    let from_b = pending_b
-        .iter()
-        .filter(|path| committed_a.contains_key(*path));
+    let from_b = pending_b.iter().filter(|path| committed_a.contains(*path));
     let holder = match other {
         Other::Branch(b) if from_a.is_empty() => b.name(),
         _ => a.name(),
@@ -126,13 +122,15 @@ pub(crate) fn shared<'a>(a: &'a Branch, other: Other<'a>) -> Shared<'a> {
 
 /// Whether the collision on `path` is one side's with the base branch, carried here because the
 /// other side already took the base branch in. The pair with the base branch tells it, so every
-/// up-to-date branch does not repeat it.
-pub(crate) fn belongs_to_base(a: &Branch, b: &Branch, path: &Vec<u8>) -> bool {
-    let only_one = |one: &Branch, two: &Branch| {
-        one.changes.by_branch.contains_key(path)
-            && !two.changes.by_branch.contains_key(path)
-            && one.changes.by_base.contains_key(path)
-    };
+/// up-to-date branch does not repeat it. `stops_at_base` says whether that pair stopped on `path`.
+pub(crate) fn belongs_to_base(
+    a: &Branch,
+    b: &Branch,
+    path: &Vec<u8>,
+    stops_at_base: &dyn Fn(&Branch) -> bool,
+) -> bool {
+    let only_one =
+        |one: &Branch, two: &Branch| !two.changes.by_branch.contains(path) && stops_at_base(one);
     only_one(a, b) || only_one(b, a)
 }
 

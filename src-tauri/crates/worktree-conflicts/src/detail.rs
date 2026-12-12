@@ -5,14 +5,18 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use hardened_git::{CommitId, GitOutput};
 
-use crate::branches::Changes;
 use crate::git::{Git, NoAnswer};
 use crate::hunks::{cut, hunks, Change};
+use crate::origins::Origins;
 use crate::payload::{ConflictCommit, ConflictFile, ConflictFileKind};
 use crate::trial::{Entry, Stages, TrialObjects};
 
 const COMMITS_PER_SIDE: usize = 3;
 const CHARS_PER_SUBJECT: usize = 200;
+/// The largest text, and the most of all texts of a pair, shown by line. Where every second line of
+/// short ones differs, Git prints seven times the texts, which `MAX_OUTPUT` still takes.
+const BYTES_PER_TEXT: usize = 2 * 1024 * 1024;
+const BYTES_PER_PAIR: usize = 8 * 1024 * 1024;
 /// Git calls a file binary when these first bytes hold a NUL.
 const BINARY_PROBE: usize = 8000;
 
@@ -23,12 +27,10 @@ pub(crate) struct NamedFile {
     pub(crate) shown: ConflictFile,
 }
 
-/// The two commits of a pair and what each branch changed since it left the base branch.
+/// The two commits of a pair.
 pub(crate) struct Sides<'a> {
     pub(crate) a: &'a CommitId,
     pub(crate) b: &'a CommitId,
-    pub(crate) changes_a: &'a Changes,
-    pub(crate) changes_b: &'a Changes,
     pub(crate) holds_secrets: &'a (dyn Fn(&str) -> bool + Sync),
 }
 
@@ -50,19 +52,29 @@ pub(crate) fn describe(
     // A file both sides renamed, each to another name, is listed under those two names.
     let has_a_side = |stages: &&Stages| stages.a.is_some() || stages.b.is_some();
     let only_before = !stopped_on.values().any(|stages| has_a_side(&stages));
+    let origins = Origins::read(git, sides)?;
     let asked: Vec<Asked<'_>> = stopped_on
         .iter()
         .filter(|(_, stages)| only_before || has_a_side(stages))
         .map(|(path, stages)| Asked {
             path,
-            old_name: old_name(path, stages, sides),
+            old_name: origins.old_name(path, stages),
             stages,
         })
         .collect();
 
     let mut kinds: Vec<ConflictFileKind> = asked
         .iter()
-        .map(|file| kind_by_name_and_stages(file, sides.holds_secrets))
+        .map(|file| {
+            let names_a_secret =
+                |path: &Vec<u8>| (sides.holds_secrets)(&String::from_utf8_lossy(path));
+            if names_a_secret(file.path)
+                || origins.may_hold_secrets(file.path, file.stages, &names_a_secret)
+            {
+                return ConflictFileKind::Hidden;
+            }
+            kind_by_stages(file.stages)
+        })
         .collect();
     apply_attributes(git, objects, sides.a, &asked, &mut kinds)?;
     let texts = read_texts(git, objects, sides.a, &asked, &mut kinds)?;
@@ -90,13 +102,19 @@ pub(crate) fn describe(
                 };
                 let of_side =
                     |side: usize| changes.get(&(side, index)).map_or(&[][..], Vec::as_slice);
+                let before = text(&file.stages.before);
                 (places, more_places) = hunks(
-                    text(&file.stages.before),
+                    before,
                     text(&file.stages.a),
                     text(&file.stages.b),
                     of_side(0),
                     of_side(1),
                 );
+                if is_a_stopped_merge(before) {
+                    for place in &mut places {
+                        (place.before, place.more_before) = (vec![], 0);
+                    }
+                }
                 if places.is_empty() {
                     // The lines agree, so the two sides differ in something else, such as a mode.
                     kind = ConflictFileKind::Binary;
@@ -136,29 +154,21 @@ pub(crate) fn describe(
         .collect())
 }
 
-/// The file one side deleted whose text before is the one Git merged under `path`.
-fn old_name<'a>(path: &[u8], stages: &Stages, sides: &Sides<'a>) -> Option<&'a Vec<u8>> {
-    let before = &stages.before.as_ref()?.blob;
-    let (a, b) = (sides.changes_a, sides.changes_b);
-    if a.contains_key(path) == b.contains_key(path) {
-        return None;
-    }
-    a.iter()
-        .chain(b)
-        .find(|(_, change)| change.deleted && change.before == *before)
-        .map(|(name, _)| name)
+/// Two commits with several merge bases have no one text before both. Git merges the bases into one,
+/// and where those collide its text holds conflict markers nobody wrote.
+fn is_a_stopped_merge(text: &[u8]) -> bool {
+    text.split(|byte| *byte == b'\n').any(|line| {
+        let marks = line.iter().take_while(|byte| **byte == b'<').count();
+        marks > 0
+            && line
+                .get(marks..)
+                .is_some_and(|rest| rest.starts_with(b" Temporary merge branch 1"))
+    })
 }
 
-fn kind_by_name_and_stages(
-    file: &Asked<'_>,
-    holds_secrets: &(dyn Fn(&str) -> bool + Sync),
-) -> ConflictFileKind {
-    let names_a_secret = |path: &Vec<u8>| holds_secrets(&String::from_utf8_lossy(path));
-    if names_a_secret(file.path) || file.old_name.is_some_and(names_a_secret) {
-        return ConflictFileKind::Hidden;
-    }
+fn kind_by_stages(stages: &Stages) -> ConflictFileKind {
     let is_plain = |entry: &Entry| entry.mode.starts_with("100");
-    match (&file.stages.before, &file.stages.a, &file.stages.b) {
+    match (&stages.before, &stages.a, &stages.b) {
         (_, Some(a), Some(b)) if is_plain(a) && is_plain(b) => ConflictFileKind::Text,
         (Some(_), None, Some(_)) => ConflictFileKind::DeletedByA,
         (Some(_), Some(_), None) => ConflictFileKind::DeletedByB,
@@ -179,8 +189,8 @@ fn succeeded(output: GitOutput) -> Result<Vec<u8>, NoAnswer> {
     output.success().then_some(output.stdout).ok_or(NoAnswer)
 }
 
-/// Marks the files whose `merge` attribute in `head` names a program the config defines, or says
-/// they are binary.
+/// Marks the files whose `merge` attribute in `head` names a program of the repository that was
+/// replaced, or says they are binary.
 fn apply_attributes(
     git: &Git,
     objects: &TrialObjects,
@@ -215,7 +225,7 @@ fn apply_attributes(
             name => Some(name),
         };
         *kind = match name {
-            Some(name) if drivers.named.contains(name) => ConflictFileKind::OwnProgram,
+            Some(name) if drivers.replaced.contains(name) => ConflictFileKind::OwnProgram,
             Some("binary") => ConflictFileKind::Binary,
             _ => ConflictFileKind::Text,
         };
@@ -223,20 +233,33 @@ fn apply_attributes(
     Ok(())
 }
 
-/// The merge programs the config defines, and the one it gives files without the attribute.
+/// The merge programs the repository names that did not run, and the name the config gives files
+/// without the attribute. A program of the person's own ran, as in their terminal.
 #[derive(Debug, Default)]
 pub(crate) struct MergeDrivers {
-    named: BTreeSet<String>,
+    replaced: BTreeSet<String>,
     for_unnamed: Option<String>,
 }
 
 impl MergeDrivers {
     pub(crate) fn read(git: &Git) -> Result<Self, NoAnswer> {
         let keys = "^merge\\.(default|.*\\.driver)$";
-        let output = git.run(&["config", "-z", "--includes", "--get-regexp", keys], None)?;
+        let args = [
+            "config",
+            "-z",
+            "--show-scope",
+            "--includes",
+            "--get-regexp",
+            keys,
+        ];
+        let output = git.run(&args, None)?;
         let mut drivers = Self::default();
-        // Exits 1 when no key matches. `<key>\n<value>` per setting, each ended by a NUL.
-        for setting in output.stdout_text().split('\0') {
+        let mut of_repository = BTreeSet::new();
+        // Exits 1 when no key matches. The scope and `<key>\n<value>` per setting, each ended by a
+        // NUL, the one in force last. `hardened-git` replaces a program as a setting of the command.
+        let printed = output.stdout_text();
+        let mut fields = printed.split('\0');
+        while let (Some(scope), Some(setting)) = (fields.next(), fields.next()) {
             let (key, value) = setting.split_once('\n').unwrap_or((setting, ""));
             if key == "merge.default" {
                 drivers.for_unnamed = Some(value.to_string());
@@ -244,14 +267,19 @@ impl MergeDrivers {
                 .strip_prefix("merge.")
                 .and_then(|rest| rest.strip_suffix(".driver"))
             {
-                drivers.named.insert(name.to_string());
+                if matches!(scope, "local" | "worktree") {
+                    of_repository.insert(name.to_string());
+                } else if scope == "command" && of_repository.contains(name) {
+                    drivers.replaced.insert(name.to_string());
+                }
             }
         }
         Ok(drivers)
     }
 }
 
-/// The three texts of every file shown by line; a file with a NUL in one becomes binary.
+/// The three texts of every file shown by line; a file with a NUL in one becomes binary, and one past
+/// the limits is too large.
 fn read_texts(
     git: &Git,
     objects: &TrialObjects,
@@ -267,16 +295,40 @@ fn read_texts(
             .map(|entry| entry.blob.clone())
             .collect::<Vec<_>>()
     };
-    let wanted: BTreeSet<String> = asked
-        .iter()
-        .zip(kinds.iter())
-        .filter(|(_, kind)| **kind == ConflictFileKind::Text)
-        .flat_map(|(file, _)| blobs_of(file))
-        .collect();
-    if wanted.is_empty() {
+    let wanted = |kinds: &[ConflictFileKind]| -> Vec<u8> {
+        let texts = asked.iter().zip(kinds);
+        let blobs: BTreeSet<String> = texts
+            .filter(|(_, kind)| **kind == ConflictFileKind::Text)
+            .flat_map(|(file, _)| blobs_of(file))
+            .collect();
+        joined(blobs.into_iter().map(String::into_bytes), b'\n')
+    };
+    let input = wanted(kinds);
+    if input.is_empty() {
         return Ok(Texts::new());
     }
-    let input = joined(wanted.iter().map(|blob| blob.clone().into_bytes()), b'\n');
+    let sizes = objects.run(git, head, &["cat-file", "--batch-check"], Some(&input))?;
+    let sizes = parse_sizes(&succeeded(sizes)?);
+    let mut left = BYTES_PER_PAIR;
+    for (file, kind) in asked.iter().zip(kinds.iter_mut()) {
+        if *kind != ConflictFileKind::Text {
+            continue;
+        }
+        let size_of = |blob: &String| sizes.get(blob).copied().unwrap_or(usize::MAX);
+        let of_file: Vec<usize> = blobs_of(file).iter().map(size_of).collect();
+        let all = of_file
+            .iter()
+            .fold(0, |all: usize, size| all.saturating_add(*size));
+        if all > left || of_file.iter().any(|size| *size > BYTES_PER_TEXT) {
+            *kind = ConflictFileKind::TooLarge;
+        } else {
+            left -= all;
+        }
+    }
+    let input = wanted(kinds);
+    if input.is_empty() {
+        return Ok(Texts::new());
+    }
     let output = objects.run(git, head, &["cat-file", "--batch"], Some(&input))?;
     let texts = parse_texts(&succeeded(output)?).ok_or(NoAnswer)?;
     for (file, kind) in asked.iter().zip(kinds.iter_mut()) {
@@ -290,6 +342,17 @@ fn read_texts(
         }
     }
     Ok(texts)
+}
+
+/// `<blob> blob <size>` a line.
+fn parse_sizes(printed: &[u8]) -> HashMap<String, usize> {
+    String::from_utf8_lossy(printed)
+        .lines()
+        .filter_map(|line| {
+            let (blob, size) = line.split_once(" blob ")?;
+            Some((blob.to_string(), size.parse().ok()?))
+        })
+        .collect()
 }
 
 /// `<blob> blob <size>\n<bytes>\n` per text.
