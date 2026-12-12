@@ -4,6 +4,7 @@ import {
   DESKTOP_VAULT_ROOT,
   chooseDesktopFolder,
   installDesktopRailRuntime,
+  NATIVE_LATENCY_MS,
   storefrontFiles,
 } from '../desktop-rail-arrival-harness';
 import { waitFrames } from '../settle';
@@ -128,6 +129,7 @@ test('switching the LNB in a chosen local vault draws the bundled sample in no f
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 1512, height: 949 });
   await installDesktopRailRuntime(page, {}, undefined, {
+    latency: NATIVE_LATENCY_MS,
     replaceFixture: true,
     folders: { [DESKTOP_VAULT_ROOT]: storefrontFiles(), [LOCAL_ONLY_ROOT]: LOCAL_ONLY_VAULT },
     vaultPick: DESKTOP_VAULT_ROOT,

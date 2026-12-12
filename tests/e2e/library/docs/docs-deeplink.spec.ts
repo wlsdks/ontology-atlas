@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { installDesktopRailRuntime, mountDesktopVault } from "../../desktop-rail-arrival-harness";
+import { installDesktopRailRuntime, mountDesktopVault, NATIVE_LATENCY_MS } from "../../desktop-rail-arrival-harness";
 
 /**
  * The slug must exist only in the fixture:
@@ -48,7 +48,7 @@ test.describe("document box deep link: the URL wins", () => {
    */
   test("a deep link is never dropped from the address while the folder boots", async ({ page }) => {
     test.setTimeout(120_000);
-    await installDesktopRailRuntime(page);
+    await installDesktopRailRuntime(page, {}, undefined, { latency: NATIVE_LATENCY_MS });
     await mountDesktopVault(page, "ko");
     await page.goto("/ko/docs/?guides=off", { waitUntil: "domcontentloaded" });
     await expect

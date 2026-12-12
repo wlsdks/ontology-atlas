@@ -247,7 +247,9 @@ test.describe("map keyboard walk", () => {
     let walkedFromOffCanvas = 0;
     for (const key of [...DIRECTIONS, ...DIRECTIONS, ...DIRECTIONS]) {
       // A selection frames its branch, so zoom in again before each step: the person looks close, then walks.
-      for (let step = 0; step < 4; step += 1) await page.keyboard.press("+");
+      // Close enough that a neighbour can lie off the canvas from a settled start; four steps were
+      // enough only when the first press landed while the map was still being read.
+      for (let step = 0; step < 8; step += 1) await page.keyboard.press("+");
       await settleSelectedPosition(page);
       const offBefore = new Set(await offCanvasIds());
       await page.keyboard.press(key);

@@ -77,6 +77,8 @@ test("at the minimum app window (1040x720), the stacked document reading pane ke
   await chip.scrollIntoViewIfNeeded();
   // The history rows enter with a stagger; hit-test once the chip has stopped moving.
   await waitForBoxStill(chip);
+  // While the route crossfade runs, the shell answers every hit test; the claim is the arrived screen's.
+  await expect(page.locator("html.route-crossfade")).toHaveCount(0);
   const hit = await chip.evaluate((el) => {
     const box = el.getBoundingClientRect();
     const top = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);

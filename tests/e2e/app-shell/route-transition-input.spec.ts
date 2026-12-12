@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { installDesktopRailRuntime } from "../desktop-rail-arrival-harness";
+import { installDesktopRailRuntime, NATIVE_LATENCY_MS } from "../desktop-rail-arrival-harness";
 import { waitForAnimationsDone, waitFrames } from "../settle";
 
 /**
@@ -61,7 +61,7 @@ const WATCH = `(() => {
 
 test("after crossing from the rail to the library, the arriving door accepts a press within one crossfade", async ({ page }) => {
   // The folder dialog is cancelled: the door has to stay on screen for the second press to be aimed at it.
-  await installDesktopRailRuntime(page, {}, undefined, { vaultPick: null });
+  await installDesktopRailRuntime(page, {}, undefined, { latency: NATIVE_LATENCY_MS, vaultPick: null });
 
   // Every press is logged with its own timestamp, so the assertion reads the element the
   // click actually reached rather than trusting a locator's own retry.

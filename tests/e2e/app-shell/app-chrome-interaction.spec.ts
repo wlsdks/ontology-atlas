@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 import { nextPressFocusesLikeWebKit, openSwitcher, recordSwitcherToggles, switcherToggles } from './app-chrome-harness';
-import { installDesktopRailRuntime, mountDesktopVault } from '../desktop-rail-arrival-harness';
+import { installDesktopRailRuntime, mountDesktopVault, NATIVE_LATENCY_MS } from '../desktop-rail-arrival-harness';
 import { waitForMapSettled, waitForMapStill } from '../settle';
 
 test.describe('the vault switcher', () => {
@@ -9,7 +9,7 @@ test.describe('the vault switcher', () => {
 
   test('switching folders keeps the rail, the folder chip and its focus still and says what it is opening', async ({ page }) => {
     test.setTimeout(180_000);
-    await installDesktopRailRuntime(page);
+    await installDesktopRailRuntime(page, {}, undefined, { latency: NATIVE_LATENCY_MS });
     await mountDesktopVault(page);
     await expect(page.getByTestId('vault-switch-chip')).toBeVisible({ timeout: 60_000 });
     const mapItem = page.getByTestId('app-nav-rail-item-map');
