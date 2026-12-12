@@ -18,6 +18,7 @@ import { fileURLToPath } from 'node:url';
 
 import { programPath, runningBuildLog, serverBuildInputs } from '../../../mcp/src/index.js';
 import { buildCommand } from './build-command.mjs';
+import { restoreProgram } from './program-cache.mjs';
 
 /** 'current', 'stale', 'missing', or 'unsupported' (a platform Atlas builds no program for), as the launcher judges it. */
 export function programState(checkout) {
@@ -30,13 +31,15 @@ export function programState(checkout) {
 }
 
 /**
- * Builds the program when it is missing or stale. Returns 'current', 'building elsewhere',
- * 'unsupported', 'built' or 'failed'.
+ * Builds the program when it is missing or stale, after placing this clone's verified build of the
+ * same sources when there is one, before waiting for the heavy-job lock. Returns 'current',
+ * 'building elsewhere', 'unsupported', 'restored', 'built' or 'failed'.
  */
-export function buildStaleServer(checkout, { env = process.env, say = console.error } = {}) {
+export function buildStaleServer(checkout, { env = process.env, say = console.error, restore = restoreProgram } = {}) {
   const state = programState(checkout);
   if (state === 'current' || state === 'unsupported') return state;
   if (runningBuildLog(checkout) !== null) return 'building elsewhere';
+  if (env.OATLAS_MCP_PROGRAM_STORE !== '0' && restore(checkout) === 'restored' && programState(checkout) === 'current') return 'restored';
   const { command, args, shell, locked } = buildCommand(env);
   const log = path.join(mkdtempSync(path.join(tmpdir(), 'atlas-mcp-build-')), 'build.log');
   say(

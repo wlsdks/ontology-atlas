@@ -10,8 +10,10 @@
  *   node scripts/mcp/server-build/rebuild-after-pull.mjs checkout <previous HEAD> <new HEAD> <branch flag>
  *
  * The build inputs are the launcher's own (`serverBuildInputs`), so the hook builds exactly when the
- * launcher would refuse a stale program. A checkout that makes a new worktree (previous HEAD all
- * zeros) starts nothing: agents make worktrees by the dozen and none of them has built before.
+ * launcher would refuse a stale program. Before building, it places this clone's verified build of
+ * the same sources when there is one (`program-cache.mjs`), which takes well under a second. A
+ * checkout that makes a new worktree (previous HEAD all zeros) only does that and builds nothing:
+ * agents make worktrees by the dozen.
  * `OATLAS_MCP_AUTO_BUILD=0` turns it off; `OATLAS_MCP_BUILD_COMMAND` replaces the build command (a
  * test stubs it).
  */
@@ -21,6 +23,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { isServerBuildInput } from '../../../mcp/src/index.js';
+import { restoreProgram } from './program-cache.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const NO_COMMIT = /^0+$/;
@@ -36,10 +39,18 @@ function changedPaths(checkout, [operation, previous, next, branchFlag]) {
   return git(checkout, ['diff', '--name-only', previous, next]).split('\n').filter(Boolean);
 }
 
-/** The started build's log, or null when nothing needed building. */
-export function rebuildAfterPull(checkout, argv, env = process.env) {
+/** Whether this checkout is a worktree being made: `checkout` from the all-zero commit. */
+function makesWorktree([operation, previous]) {
+  return operation === 'checkout' && typeof previous === 'string' && NO_COMMIT.test(previous);
+}
+
+/** 'restored', the started build's log, or null when nothing needed building or none was started. */
+export function rebuildAfterPull(checkout, argv, env = process.env, { restore = restoreProgram } = {}) {
   if (env.OATLAS_MCP_AUTO_BUILD === '0') return null;
+  const usesStore = env.OATLAS_MCP_PROGRAM_STORE !== '0';
+  if (makesWorktree(argv)) return usesStore && restore(checkout) === 'restored' ? 'restored' : null;
   if (!changedPaths(checkout, argv).some((relative) => isServerBuildInput(checkout, relative))) return null;
+  if (usesStore && restore(checkout) === 'restored') return 'restored';
   const logFolder = path.resolve(checkout, git(checkout, ['rev-parse', '--git-dir']).trim());
   mkdirSync(logFolder, { recursive: true });
   const log = path.join(logFolder, 'mcp-server-build.log');
@@ -58,7 +69,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   try {
     const checkout = git(process.cwd(), ['rev-parse', '--show-toplevel']).trim();
     const log = rebuildAfterPull(checkout, process.argv.slice(2));
-    if (log) console.error(`[mcp] The MCP server's sources changed; building it in the background (log: ${log}).`);
+    if (log === 'restored') console.error("[mcp] Placed this clone's verified MCP program for these sources.");
+    else if (log) console.error(`[mcp] The MCP server's sources changed; building it in the background (log: ${log}).`);
   } catch (error) {
     console.error(`[mcp] Could not start the MCP server build after this Git command: ${error.message}`);
   }
