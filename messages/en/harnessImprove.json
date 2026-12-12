@@ -52,15 +52,12 @@
     "off": "Background checks are off.",
     "checkedJustNow": "Checked just now",
     "read": "read {count, plural, one {# session} other {# sessions}}",
-    "readWithSubagents": "read {sessions, plural, one {# session} other {# sessions}} · {subagents, plural, one {# subagent run} other {# subagent runs}}",
-    "waitingSessions": "{count, plural, one {# session still running is} other {# sessions still running are}} read after 30 idle minutes",
-    "waitingSubagents": "{count, plural, one {# subagent run still running is} other {# subagent runs still running are}} read after 30 idle minutes",
-    "waitingBoth": "{sessions, plural, one {# session} other {# sessions}} and {subagents, plural, one {# subagent run} other {# subagent runs}} still running are read after 30 idle minutes",
+    "waitingSessions": "{count, plural, one {# session still running is read 30 minutes after it ends} other {# sessions still running are read 30 minutes after they end}}",
     "next": "The next check can start in about {hours, plural, one {# hour} other {# hours}}."
   },
   "before": {
     "title": "Not checked yet",
-    "body": "The first check starts on its own once your Mac is idle, and becomes your starting point.",
+    "body": "The first check starts on its own once your Mac is idle. Your sessions in the 7 days before it become what later weeks are compared with.",
     "looksFor": "What a check looks for",
     "looksForNote": "A pattern becomes a proposal once it shows in 2 sessions in a week and costs 2% or more of that week."
   },
@@ -74,15 +71,15 @@
   },
   "proposal": {
     "more": "{count, plural, one {# more after these, ranked lower} other {# more after these, ranked lower}}",
-    "scopePersonal": "Only you · Claude Code memory on this Mac, not committed",
-    "costTokens": "{share} of your context tokens in the last 7 days · {tokens}",
-    "costMinutes": "{share} of turn time in the last 7 days · {minutes}",
+    "scopePersonal": "Applies only to you. It is Claude Code memory on this Mac and is not committed.",
+    "costTokens": "{share} of your context in the last 7 days ({tokens} tokens)",
+    "costMinutes": "{share} of turn time in the last 7 days ({minutes})",
     "costNone": "No weekly cost Atlas can measure"
   },
   "kinds": {
     "longSession": {
       "title": "New task, new session",
-      "problem": "{count} of {total, plural, one {# session} other {# sessions}} grew past 150K tokens of context or 15 messages from you; the largest reached {context} over {messages, plural, one {# message} other {# messages}}. Every answer re-reads the whole context, so each new task in a long session costs more.",
+      "problem": "{count} of {total, plural, one {# session} other {# sessions}} grew past 150K tokens of context or 15 messages from you; the largest grew to {context} tokens of context over {messages, plural, one {# message} other {# messages}}. Every answer re-reads the whole context, so each new task in a long session costs more.",
       "limit": "A note can only make the agent suggest a new session; starting one is up to you.",
       "trigger": "Sessions past 150K tokens of context or 15 of your messages"
     },
@@ -98,7 +95,7 @@
     },
     "wideSubagent": {
       "title": "Brief subagents narrowly",
-      "problem": "{count, plural, one {# subagent} other {# subagents}} made more than 80 tool calls; the largest made {calls} and reached {context} of context.",
+      "problem": "{count, plural, one {# subagent} other {# subagents}} made more than 80 tool calls; the largest made {calls} tool calls and its context grew to {context} tokens.",
       "trigger": "Subagents making more than 80 tool calls"
     },
     "longCall": {
@@ -136,9 +133,24 @@
   },
   "evidence": {
     "title": "Where it happened",
-    "row": "Session {session} · {time} · {figure}",
-    "rowSubagent": "{agent} in session {session} · {time} · {figure}",
-    "rowOverlap": "Session {session} · {time} · {minutes} overlapped · {peak} at once"
+    "colAgent": "Agent",
+    "colSession": "Session",
+    "colTime": "Time",
+    "figure": {
+      "longSession": "Largest context",
+      "bigOutput": "Result length",
+      "repeatCommand": "Time taken",
+      "wideSubagent": "Tool calls",
+      "longCall": "Time taken",
+      "waitTurns": "Checks again",
+      "overlap": "Minutes overlapped"
+    },
+    "colPeak": "At once"
+  },
+  "units": {
+    "tokens": "{tokens} tokens",
+    "calls": "{count, plural, one {# call} other {# calls}}",
+    "chars": "{count, plural, one {# character} other {# characters}}"
   },
   "change": {
     "title": "The change",
@@ -181,7 +193,8 @@
     "dismissed": "{count} dismissed",
     "restore": "Restore",
     "keptOff": "Not kept: what you or the agent wrote. Numbers go when Claude Code deletes their session.",
-    "settings": "How long numbers stay, and Delete, are in Settings › Privacy · data."
+    "settings": "How long numbers stay, and Delete, are in Settings › Privacy · data.",
+    "waitingSubagents": "{count, plural, one {# subagent run still running is read 30 minutes after it ends.} other {# subagent runs still running are read 30 minutes after they end.}}"
   },
   "windows": {
     "body": "Improve checks on macOS only, because it reads this Mac's load to stay out of your way."
@@ -227,43 +240,67 @@
     "firstCheck": "Harness checks Claude Code's memory and sessions for this repository on this Mac, in the background, and keeps numbers only. Nothing is sent. Settings › Privacy · data turns it off and sets how long numbers stay."
   },
   "learning": {
-    "line": "Measuring your starting point · {count} of {total, plural, one {# session} other {# sessions}}",
-    "hint": "Atlas needs {n, plural, one {# more session} other {# more sessions}} after {date} to measure your starting point. Keep it now and it will read Not enough history to judge."
+    "line": "Measuring your figures before a change · {count} of {total, plural, one {# session} other {# sessions}}",
+    "hint": "Atlas needs {n, plural, one {# more session} other {# more sessions}} after {date} to measure your figures before a change. Keep it now and it will read Not enough history to judge."
   },
   "figures": {
-    "longSession": "Context past 150K per turn",
-    "bigOutput": "Tool results over 15,000 characters per session",
-    "repeatCommand": "Commands run a third time or more per session",
-    "wideSubagent": "Tool calls per subagent run",
-    "longCall": "Minutes past 3 in Bash or Agent calls per session",
-    "waitTurns": "Turns spent only checking again per session",
-    "overlap": "Minutes overlapping another session's long command per session"
+    "longSession": {
+      "name": "Context past 150K tokens",
+      "unit": "tokens past it, per turn"
+    },
+    "bigOutput": {
+      "name": "Tool results read past 15,000 characters",
+      "unit": "count per session"
+    },
+    "repeatCommand": {
+      "name": "Runs of the same command three or more times",
+      "unit": "per session, from the third run"
+    },
+    "wideSubagent": {
+      "name": "Tools one subagent run called",
+      "unit": "per run"
+    },
+    "longCall": {
+      "name": "Command time waited past 3 minutes",
+      "unit": "per session, only the time past 3 minutes"
+    },
+    "waitTurns": {
+      "name": "Turns spent only checking again",
+      "unit": "per session"
+    },
+    "overlap": {
+      "name": "Minutes overlapping another session's long command",
+      "unit": "per session"
+    }
   },
   "since": {
-    "title": "Since you started",
-    "loaded": "Loaded at every session start: {bytes}",
+    "title": "What your kept changes did",
+    "loaded": "Memory Claude Code reads first in every session: {bytes}",
     "delta": "{delta} from {count, plural, one {# Keep} other {# Keeps}}",
     "tick": "Kept {title} on {date}",
-    "tableTitle": "Kept changes",
-    "colFigure": "Figure",
+    "colFigure": "What is counted",
     "watching": "Watching · {count} of 15 sessions",
     "exact": "Applied · exact",
     "edited": "edited by you",
     "honesty": "Before and after compare your own sessions, not a controlled test: other changes in your work also move these figures. Only bytes at session start are exact.",
-    "empty": "Nothing kept yet. A change you keep appears here with its figure before and, once enough sessions follow, after.",
-    "weeklyTitle": "Your figures per session, week by week",
-    "startingPoint": "Starting point",
+    "empty": "No changes kept yet. Once you keep a proposal, this compares your figures before and after it.",
+    "weeklyTitle": "Your session figures, week by week · lower is better",
+    "startingPoint": "Before the first check",
     "week": "Week of {date}",
     "beforeAfter": "{before} → {after}",
     "change": "{change} since {from}, from any change",
-    "from": "From {date} · {weeks, plural, one {# week} other {# weeks}}",
-    "beforeFirst": "After the first check, one column a week builds up here from your own sessions.",
     "tally": {
       "kept": "kept",
       "helped": "helped",
       "watching": "watching"
     },
-    "allWeeks": "Every week"
+    "allWeeks": "Every week",
+    "nextAdds": "+{bytes} if you keep proposal {rank}",
+    "thisWeek": "This week",
+    "thisWeekFrom": "from {date}",
+    "fewSessions": "Too few sessions this week to compare yet.",
+    "tickLegend": "week a change was kept",
+    "proposalTag": "Proposal {rank}"
   },
   "reason": {
     "notFound": "not found",
@@ -293,7 +330,7 @@
       "body": "Atlas checks this repository's Claude Code memory and sessions on this Mac at the interval you choose, when a session has ended and the Mac is idle, or within a day of a check falling due even when it is busy. It keeps numbers and names only, never what you or the agent wrote, sends nothing, and changes no file until you keep a proposal."
     },
     "startingPoint": {
-      "title": "Your starting point"
+      "title": "Figures before a change"
     },
     "verdict": {
       "title": "How a change is judged",

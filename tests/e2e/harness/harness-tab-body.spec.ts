@@ -129,9 +129,10 @@ test.describe("harness tab body", () => {
     await open(page, "context");
     for (const width of [1512, 1040]) {
       await page.setViewportSize({ width, height: 948 });
-      const cells = await section(page, "context").locator("[role=option]").evaluateAll((rows) =>
+      /* A row's second cell, or a group line's when every row of the group has the same readers. */
+      const cells = await section(page, "context").locator("[role=option], [data-harness-group-line]").evaluateAll((rows) =>
         rows.map((row) => {
-          const cell = row.children[2] as HTMLElement;
+          const cell = row.children[1] as HTMLElement;
           const marks = [...cell.querySelectorAll<HTMLElement>("[data-tool]")];
           return {
             overflows: cell.scrollWidth > cell.clientWidth + 1,
@@ -162,9 +163,11 @@ test.describe("harness tab body", () => {
     await shot(page, "guardrails-1512");
     await page.getByTestId("harness-outside-show").click();
     const detail = page.getByTestId("scope-hook-detail");
-    await expect(detail).toContainText("User");
+    await expect(detail.locator("[data-scope-source]")).toHaveText("Claude Code · 내 컴퓨터 설정");
     await expect(detail).toContainText("~/.claude/hooks/agent-status.sh");
-    await expect(section(page, "guardrails").locator('[aria-current="true"]')).toHaveText(/User/);
+    await expect(
+      section(page, "guardrails").locator('[data-scope-section="user"] [role=option][aria-selected="true"]'),
+    ).toContainText("agent-status.sh");
   });
 
   test("Checks folds a long scripts list to its first 8 and Show all opens it in place", async ({ page }) => {

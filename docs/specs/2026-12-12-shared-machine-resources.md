@@ -230,8 +230,8 @@ Three rules, in the order a session meets them:
 |---|---|---|
 | Any | App-only page (`ce69837e`) | as below |
 | Measured, not raised | App-only page | nothing new shows; `figures.waitTurns` and `figures.overlap` rows appear in Since you started only once the kind was raised at any check |
-| Wait raised | App-only page | `kinds.waitTurns.title`, `.problem`, evidence rows `evidence.row`; Keep, Dismiss |
-| Overlap raised | App-only page | `kinds.overlap.title`, `.problem`, `.limit`, (i) `info.label`; evidence `evidence.rowOverlap`; Keep, Dismiss |
+| Wait raised | App-only page | `kinds.waitTurns.title`, `.problem`, evidence columns `evidence.col*` with `evidence.figure.waitTurns`; Keep, Dismiss |
+| Overlap raised | App-only page | `kinds.overlap.title`, `.problem`, `.limit`, (i) `info.label`; evidence columns `evidence.col*`, `evidence.figure.overlap` and `evidence.colPeak`; Keep, Dismiss |
 | Shared machine popover | App-only page | `info.sharedMachine.title`, `.body`, `.cannotSee`; Escape closes |
 | Held by a note | App-only page | neither kind shows while `atlas-waitTurns.md` or `atlas-repeatCommand.md` exists; nothing announces it |
 | Kept, judged | App-only page | `since.*`, `verdict.*` as for every kind, with `figures.waitTurns` or `figures.overlap` |
@@ -254,9 +254,9 @@ localisation pass, as `pnpm messages:coverage` reports.
 | `kinds.overlap.problem` | proposal | In {sessions} sessions, commands of 30 seconds or more ran at the same time as another session's for {minutes}; at the peak {peak} ran at once on this Mac. Builds and tests that overlap slow each other down and can time out. |
 | `kinds.overlap.limit` | proposal | A note can make each agent wait its turn; only a shared lock in your repository's scripts makes it certain. The (i) beside this says how. |
 | `kinds.overlap.trigger` | (i), Since you started | Commands of 30 seconds or more overlapping another session's |
-| `evidence.rowOverlap` | proposal | Session {session} · {time} · {minutes} overlapped · {peak} at once |
-| `figures.waitTurns` | Since you started | Turns spent only checking again per session |
-| `figures.overlap` | Since you started | Minutes overlapping another session's long command per session |
+| `evidence.figure.overlap`, `evidence.colPeak` | proposal | Minutes overlapped · At once (beside Session and Time) |
+| `figures.waitTurns` | Since you started | name: Turns spent only checking again; unit: per session |
+| `figures.overlap` | Since you started | name: Minutes overlapping another session's long command; unit: per session |
 | `info.sharedMachine.title` | popover | How sessions share one Mac |
 | `info.sharedMachine.body` | popover | Build output made from the same inputs is built once and kept where every worktree finds it by a hash of those inputs. A port, a heavy build or a browser run is taken by the run that uses it when it starts and given back when it ends; a note or a brief never assigns one ahead. Everything else a worktree makes, such as its packages folder and build output, stays in that worktree. |
 | `info.sharedMachine.cannotSee` | popover | Atlas reads only numbers from your sessions, so it cannot see which port a run wanted, whether a command waited for a lock, why a command failed, how busy the Mac was then, or builds that hooks started. |

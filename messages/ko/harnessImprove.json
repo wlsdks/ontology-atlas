@@ -51,16 +51,13 @@
     "due": "점검할 때가 됐지만 Mac이 덜 바빠질 때까지 기다리고 있어요.",
     "off": "백그라운드 점검이 꺼져 있어요.",
     "checkedJustNow": "방금 점검",
-    "read": "세션 {count}개를 읽었어요",
-    "readWithSubagents": "세션 {sessions}개 · 하위 에이전트 실행 {subagents}개를 읽었어요",
-    "waitingSessions": "진행 중인 세션 {count}개는 30분 쉬면 읽어요",
-    "waitingSubagents": "진행 중인 하위 에이전트 실행 {count}개는 30분 쉬면 읽어요",
-    "waitingBoth": "진행 중인 세션 {sessions}개 · 하위 에이전트 실행 {subagents}개는 30분 쉬면 읽어요",
+    "read": "세션 {count}개 읽음",
+    "waitingSessions": "아직 진행 중인 세션 {count}개는 끝나고 30분 뒤에 읽어요",
     "next": "다음 점검은 약 {hours}시간 뒤에 시작될 수 있어요."
   },
   "before": {
     "title": "아직 점검하지 않았어요",
-    "body": "Mac이 한가해지면 첫 점검이 저절로 시작되고, 그 점검이 내 출발점이 돼요.",
+    "body": "Mac이 한가해지면 첫 점검이 저절로 시작돼요. 그 전 7일의 세션이 나중에 비교할 기준이 돼요.",
     "looksFor": "점검이 찾는 것",
     "looksForNote": "한 주에 세션 2개 이상에서 보이고 그 주의 2% 이상을 차지하면 제안이 돼요."
   },
@@ -74,17 +71,17 @@
   },
   "proposal": {
     "more": "이 뒤로 순위가 낮은 제안 {count}개",
-    "scopePersonal": "나에게만 · 이 Mac의 Claude Code 메모리, 커밋되지 않음",
-    "costTokens": "최근 7일 맥락 토큰의 {share} · {tokens}",
-    "costMinutes": "최근 7일 턴 시간의 {share} · {minutes}",
+    "scopePersonal": "나에게만 적용돼요. 이 Mac의 Claude Code 메모리이고 커밋되지 않아요.",
+    "costTokens": "최근 7일 맥락의 {share}(토큰 {tokens} 개)",
+    "costMinutes": "최근 7일 턴 시간의 {share}({minutes})",
     "costNone": "Atlas가 잴 수 있는 주간 비용이 없어요"
   },
   "kinds": {
     "longSession": {
       "title": "새 작업은 새 세션에서",
-      "problem": "세션 {total}개 중 {count}개가 맥락 150K 토큰이나 내 메시지 15개를 넘었어요. 가장 큰 세션은 메시지 {messages}개에 걸쳐 {context}까지 커졌어요. 답할 때마다 맥락 전체를 다시 읽기 때문에 긴 세션에서 새 작업을 할수록 비용이 커져요.",
+      "problem": "세션 {total}개 중 {count}개가 맥락 토큰 15만 개나 내 메시지 15개를 넘었어요. 가장 큰 세션은 메시지 {messages}개에 걸쳐 맥락이 토큰 {context} 개까지 커졌어요. 답할 때마다 맥락 전체를 다시 읽기 때문에 긴 세션에서 새 작업을 할수록 비용이 커져요.",
       "limit": "메모는 에이전트가 새 세션을 권하게 할 수 있을 뿐이에요. 새 세션을 여는 건 내 몫이에요.",
-      "trigger": "맥락이 15만 토큰을 넘거나 내 메시지가 15개를 넘은 세션"
+      "trigger": "맥락이 토큰 15만 개를 넘거나 내 메시지가 15개를 넘은 세션"
     },
     "bigOutput": {
       "title": "필요한 부분만 읽기",
@@ -98,7 +95,7 @@
     },
     "wideSubagent": {
       "title": "하위 에이전트에게 좁게 맡기기",
-      "problem": "하위 에이전트 {count}개가 도구를 80번 넘게 호출했어요. 가장 많은 것은 {calls}번 호출하고 맥락이 {context}까지 커졌어요.",
+      "problem": "하위 에이전트 {count}개가 도구를 80번 넘게 호출했어요. 가장 많은 것은 도구를 {calls}번 호출했고 맥락이 토큰 {context} 개까지 커졌어요.",
       "trigger": "도구를 80번 넘게 호출한 하위 에이전트"
     },
     "longCall": {
@@ -136,9 +133,24 @@
   },
   "evidence": {
     "title": "어디서 일어났나",
-    "row": "세션 {session} · {time} · {figure}",
-    "rowSubagent": "세션 {session}의 {agent} · {time} · {figure}",
-    "rowOverlap": "세션 {session} · {time} · {minutes} 겹침 · 동시에 {peak}개"
+    "colAgent": "에이전트",
+    "colSession": "세션",
+    "colTime": "시각",
+    "figure": {
+      "longSession": "가장 큰 맥락",
+      "bigOutput": "결과 길이",
+      "repeatCommand": "걸린 시간",
+      "wideSubagent": "도구 호출",
+      "longCall": "걸린 시간",
+      "waitTurns": "다시 확인",
+      "overlap": "겹친 시간(분)"
+    },
+    "colPeak": "동시 실행"
+  },
+  "units": {
+    "tokens": "토큰 {tokens} 개",
+    "calls": "{count}번",
+    "chars": "{count}자"
   },
   "change": {
     "title": "바뀌는 내용",
@@ -181,7 +193,8 @@
     "dismissed": "넘긴 제안 {count}개",
     "restore": "되살리기",
     "keptOff": "남기지 않음: 나나 에이전트가 쓴 내용. 숫자는 Claude Code가 그 세션을 지울 때 함께 사라져요.",
-    "settings": "숫자를 남길 기간과 지우기는 설정 › 개인정보·데이터에 있어요."
+    "settings": "숫자를 남길 기간과 지우기는 설정 › 개인정보·데이터에 있어요.",
+    "waitingSubagents": "진행 중인 하위 에이전트 실행 {count}개는 끝나고 30분 뒤에 읽어요."
   },
   "windows": {
     "body": "개선은 방해가 되지 않도록 이 Mac의 부하를 읽기 때문에 macOS에서만 점검해요."
@@ -227,43 +240,67 @@
     "firstCheck": "Harness가 이 Mac에서 이 저장소의 Claude Code 메모리와 세션을 백그라운드로 점검하고 숫자만 남겨요. 보내는 것은 없어요. 설정 › 개인정보·데이터에서 끄거나 숫자를 남길 기간을 정할 수 있어요."
   },
   "learning": {
-    "line": "출발점 측정 중 · 세션 {total}개 중 {count}개",
-    "hint": "출발점을 재려면 {date} 이후 세션이 {n}개 더 필요해요. 지금 적용하면 '판단할 기록이 부족해요'로 남아요."
+    "line": "적용 전 수치를 재는 중 · 세션 {total}개 중 {count}개",
+    "hint": "적용 전 수치를 재려면 {date} 이후 세션이 {n}개 더 필요해요. 지금 적용하면 '판단할 기록이 부족해요'로 남아요."
   },
   "figures": {
-    "longSession": "턴당 150K를 넘은 맥락",
-    "bigOutput": "세션당 15,000자가 넘는 도구 결과",
-    "repeatCommand": "세션당 세 번째 이상 실행한 명령",
-    "wideSubagent": "하위 에이전트 실행당 도구 호출",
-    "longCall": "세션당 Bash·Agent 호출에서 3분을 넘은 시간",
-    "waitTurns": "세션당 다시 확인만 한 차례",
-    "overlap": "세션당 다른 세션의 긴 명령과 겹친 분"
+    "longSession": {
+      "name": "토큰 15만 개를 넘은 맥락",
+      "unit": "턴 하나당 넘은 토큰 수"
+    },
+    "bigOutput": {
+      "name": "15,000자 넘게 읽은 도구 결과",
+      "unit": "세션 하나당 개수"
+    },
+    "repeatCommand": {
+      "name": "같은 명령을 세 번 이상 실행한 횟수",
+      "unit": "세션 하나당 · 세 번째부터"
+    },
+    "wideSubagent": {
+      "name": "하위 에이전트 한 번이 부른 도구 수",
+      "unit": "실행 하나당"
+    },
+    "longCall": {
+      "name": "3분 넘게 기다린 명령 시간",
+      "unit": "세션 하나당 · 3분을 넘은 만큼"
+    },
+    "waitTurns": {
+      "name": "다시 확인만 한 차례",
+      "unit": "세션당"
+    },
+    "overlap": {
+      "name": "다른 세션의 긴 명령과 겹친 시간(분)",
+      "unit": "세션당"
+    }
   },
   "since": {
-    "title": "시작한 뒤",
-    "loaded": "세션을 시작할 때마다 읽는 양: {bytes}",
+    "title": "적용한 변경의 효과",
+    "loaded": "세션마다 Claude Code가 먼저 읽는 메모리: {bytes}",
     "delta": "적용 {count}번으로 {delta}",
     "tick": "{date}에 {title} 적용",
-    "tableTitle": "적용한 변경",
-    "colFigure": "수치",
+    "colFigure": "무엇을 세나",
     "watching": "지켜보는 중 · 세션 15개 중 {count}개",
     "exact": "적용됨 · 정확한 값",
     "edited": "내가 고침",
     "honesty": "전과 후는 내 세션끼리 비교한 것이지 통제된 실험이 아니에요. 작업의 다른 변화도 이 수치를 움직여요. 정확한 값은 세션 시작 때 읽는 바이트뿐이에요.",
-    "empty": "아직 적용한 것이 없어요. 적용한 변경은 이곳에 전의 수치와 함께, 세션이 충분히 쌓이면 후의 수치와 함께 나타나요.",
-    "weeklyTitle": "주별 내 수치 · 세션당",
-    "startingPoint": "출발점",
+    "empty": "아직 적용한 변경이 없어요. 제안을 적용하면 여기서 적용 전과 후의 수치를 비교해 보여 드려요.",
+    "weeklyTitle": "내 세션 수치, 주마다 · 낮을수록 좋아요",
+    "startingPoint": "첫 점검 전",
     "week": "{date} 주",
     "beforeAfter": "{before} → {after}",
     "change": "{from} 이후 {change}, 모든 변화 포함",
-    "from": "{date}부터 · {weeks}주",
-    "beforeFirst": "첫 점검 뒤부터 내 세션으로 주마다 한 칸씩 쌓여요.",
     "tally": {
       "kept": "적용",
       "helped": "도움됨",
       "watching": "지켜보는 중"
     },
-    "allWeeks": "주별 전체 보기"
+    "allWeeks": "주별 전체 보기",
+    "nextAdds": "{rank, plural, =2 {제안 2를} =4 {제안 4를} =5 {제안 5를} other {제안 #을}} 적용하면 +{bytes}",
+    "thisWeek": "이번 주",
+    "thisWeekFrom": "{date}부터",
+    "fewSessions": "이번 주는 세션이 적어서 아직 비교하기 일러요.",
+    "tickLegend": "적용한 주",
+    "proposalTag": "제안 {rank}"
   },
   "reason": {
     "notFound": "찾을 수 없음",
@@ -293,7 +330,7 @@
       "body": "Atlas는 내가 고른 주기마다, 세션이 끝나고 Mac이 한가할 때 이 저장소의 Claude Code 메모리와 세션을 이 Mac에서 점검해요. 점검할 때가 되고 하루가 지나면 바빠도 점검해요. 숫자와 이름만 남기고 나나 에이전트가 쓴 내용은 남기지 않아요. 아무것도 보내지 않고, 제안을 적용하기 전에는 어떤 파일도 바꾸지 않아요."
     },
     "startingPoint": {
-      "title": "출발점"
+      "title": "적용 전 수치"
     },
     "verdict": {
       "title": "효과를 판단하는 방식",

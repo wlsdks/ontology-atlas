@@ -28,20 +28,10 @@ const STATUS_TONE: Readonly<Record<HarnessImproveState['status']['kind'], StateT
 };
 
 /**
- * The files of this repository the last check left for later because they were still being
- * written, or nothing when there were none.
- */
-function waitingText(read: HarnessImproveState['read'], t: ImproveT): string | null {
-  const { waitingSessions: sessions, waitingSubagents: subagents } = read;
-  if (sessions > 0 && subagents > 0) return t('status.waitingBoth', { sessions, subagents });
-  if (sessions > 0) return t('status.waitingSessions', { count: sessions });
-  if (subagents > 0) return t('status.waitingSubagents', { count: subagents });
-  return null;
-}
-
-/**
- * The status line's words. A finished check names when it ended against a clock that ticks once a
- * minute; `checkedAgoMs` reads anything under a minute, or past that clock, as just now.
+ * The status line's words: what the check is doing, or when it last ended and how many sessions it
+ * read. A finished check names when it ended against a clock that ticks once a minute;
+ * `checkedAgoMs` reads anything under a minute, or past that clock, as just now. Subagent runs and
+ * files left unread are counted behind What the last check read, not here.
  */
 function statusText(state: HarnessImproveState, t: ImproveT, format: ReturnType<typeof useFormatter>, now: Date): string {
   const { kind, done, total, checkedAtMs } = state.status;
@@ -51,16 +41,10 @@ function statusText(state: HarnessImproveState, t: ImproveT, format: ReturnType<
       if (checkedAtMs === null) return t('status.never');
       const ago = checkedAgoMs(checkedAtMs, now.getTime());
       const checked = ago === null ? t('status.checkedJustNow') : t('status.checked', { time: format.relativeTime(new Date(checkedAtMs), now) });
-      const waiting = waitingText(state.read, t);
       if (kind === 'nothing') {
-        const next = t('status.next', { hours: nextCheckHours(checkedAtMs, now.getTime(), intervalHours(state.read.interval)) });
-        return [checked, waiting, next].filter(Boolean).join(' · ');
+        return [checked, t('status.next', { hours: nextCheckHours(checkedAtMs, now.getTime(), intervalHours(state.read.interval)) })].join(' · ');
       }
-      const read =
-        state.read.subagents > 0
-          ? t('status.readWithSubagents', { sessions: state.read.sessions, subagents: state.read.subagents })
-          : t('status.read', { count: state.read.sessions });
-      return [checked, read, waiting].filter(Boolean).join(' · ');
+      return [checked, t('status.read', { count: state.read.sessions })].join(' · ');
     }
     case 'checking':
     case 'paused':
@@ -70,6 +54,13 @@ function statusText(state: HarnessImproveState, t: ImproveT, format: ReturnType<
     default:
       return t(`status.${kind}`);
   }
+}
+
+/** The second line under a finished check: main sessions it left until they end, or nothing. */
+function waitingText(state: HarnessImproveState, t: ImproveT): string | null {
+  const { kind, checkedAtMs } = state.status;
+  const finished = (kind === 'checked' || kind === 'nothing') && checkedAtMs !== null;
+  return finished && state.read.waitingSessions > 0 ? t('status.waitingSessions', { count: state.read.waitingSessions }) : null;
 }
 
 /**
@@ -105,17 +96,25 @@ export function ImproveStatus({
       onChanged();
     }
   };
+  const waiting = waitingText(state, t);
   const text = showText ? (
-    <p
-      role="status"
-      data-testid="harness-improve-status"
-      data-status={kind}
-      className="min-w-0 text-body tabular-nums text-[color:var(--color-text-secondary)]"
-    >
-      <StateDot tone={STATUS_TONE[kind]}>
-        <span>{statusText(state, t, format, now)}</span>
-      </StateDot>
-    </p>
+    <div className="flex min-w-0 flex-col gap-0.5">
+      <p
+        role="status"
+        data-testid="harness-improve-status"
+        data-status={kind}
+        className="min-w-0 text-body tabular-nums text-[color:var(--color-text-secondary)]"
+      >
+        <StateDot tone={STATUS_TONE[kind]}>
+          <span>{statusText(state, t, format, now)}</span>
+        </StateDot>
+      </p>
+      {waiting ? (
+        <p data-testid="harness-improve-waiting" className="pl-4 text-label tabular-nums text-[color:var(--color-text-tertiary)]">
+          {waiting}
+        </p>
+      ) : null}
+    </div>
   ) : null;
   const checkNow = canCheck ? (
     <Button

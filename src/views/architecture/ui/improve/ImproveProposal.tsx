@@ -3,7 +3,6 @@ import { useFormatter, useLocale, useTranslations } from 'use-intl';
 
 import type {
   HarnessImproveDismissMode,
-  HarnessImproveEvidence,
   HarnessImproveKeptRow,
   HarnessImproveProposal,
   HarnessImproveWriteError,
@@ -16,7 +15,6 @@ import { CountPips } from '@/shared/ui/measure';
 
 import {
   formatBytes,
-  formatFigure,
   IMPROVE_RULE_KEY,
   keepPreview,
   keepPreviewText,
@@ -25,7 +23,7 @@ import {
 } from '../../lib/improve-format';
 import { ImproveDiff } from './ImproveDiff';
 import { ImproveInfo } from './ImprovePopover';
-import { costText, dateAndTime, kindTitle, problemText, shortDate, writeErrorText, type ImproveT } from './improve-text';
+import { costText, dateAndTime, evidenceText, kindTitle, problemText, shortDate, writeErrorText, type ImproveT } from './improve-text';
 
 /** What became of a proposal pressed on this page: it stays in place, so the answer reads where the press was. */
 export type ProposalOutcome =
@@ -38,6 +36,7 @@ const SECTION_TITLE = 'text-label font-[var(--font-weight-emphasis)] text-[color
 const PROSE = 'max-w-[var(--measure-prose)] text-body text-[color:var(--color-text-secondary)]';
 /** The body sits under the title, past the rank, from the width where the rank has room beside it. */
 const BODY_INSET = 'px-4 @min-[40rem]/harness:pl-14';
+const DASH = '—';
 
 function ruleText(t: ImproveT, proposal: HarnessImproveProposal): ImproveRuleText {
   const key = IMPROVE_RULE_KEY[proposal.kind];
@@ -56,21 +55,47 @@ function Rank({ rank }: { rank: number }) {
   );
 }
 
-/** One session the pattern showed in, as a card: its short id, then when and how much. */
-function EvidenceCard({ row, proposal, t }: { row: HarnessImproveEvidence; proposal: HarnessImproveProposal; t: ImproveT }) {
+const EVIDENCE_HEAD = 'py-1.5 pr-4 text-left align-bottom text-label font-normal text-[color:var(--color-text-tertiary)] last:pr-0';
+const EVIDENCE_CELL = 'py-1.5 pr-4 align-top text-body last:pr-0';
+
+/**
+ * The sessions the pattern showed in, one row each: the subagent it ran in when any row has one,
+ * the session's full short id, when, and the figure in the unit it counts. Nothing is cut short; a
+ * long agent name wraps.
+ */
+function EvidenceTable({ proposal, t }: { proposal: HarnessImproveProposal; t: ImproveT }) {
   const locale = useLocale();
   const format = useFormatter();
-  const args = { session: row.session8, time: dateAndTime(format, row.atMs), figure: formatFigure(proposal.kind, row.figure, locale) };
+  const agents = proposal.evidence.some((row) => row.agent !== null);
   return (
-    <li className="flex min-w-0 flex-col gap-0.5 rounded-card border border-[color:var(--color-border-soft)] bg-[color:var(--color-canvas)] px-3 py-2">
-      <span className="sr-only">{row.agent ? t('evidence.rowSubagent', { ...args, agent: row.agent }) : t('evidence.row', args)}</span>
-      <span aria-hidden className="truncate font-mono text-body text-[color:var(--color-text-primary)]">
-        {row.agent ? `${row.agent} · ${row.session8}` : row.session8}
-      </span>
-      <span aria-hidden className="text-label tabular-nums text-[color:var(--color-text-tertiary)]">
-        {args.time} · {args.figure}
-      </span>
-    </li>
+    <table className="w-full border-collapse" data-testid="harness-improve-evidence">
+      <thead>
+        <tr className="border-b border-[color:var(--color-divider)]">
+          {agents ? <th scope="col" className={EVIDENCE_HEAD}>{t('evidence.colAgent')}</th> : null}
+          <th scope="col" className={EVIDENCE_HEAD}>{t('evidence.colSession')}</th>
+          <th scope="col" className={EVIDENCE_HEAD}>{t('evidence.colTime')}</th>
+          <th scope="col" className={cn(EVIDENCE_HEAD, 'text-right')}>{t(`evidence.figure.${proposal.kind}`)}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {proposal.evidence.map((row) => (
+          <tr
+            key={`${row.session8}-${row.atMs}-${row.agent ?? ''}`}
+            data-testid="harness-improve-evidence-row"
+            className="border-b border-[color:var(--color-divider)] last:border-b-0"
+          >
+            {agents ? (
+              <td className={cn(EVIDENCE_CELL, 'break-words text-[color:var(--color-text-primary)]')}>{row.agent ?? DASH}</td>
+            ) : null}
+            <td className={cn(EVIDENCE_CELL, 'whitespace-nowrap font-mono text-[color:var(--color-text-primary)]')}>{row.session8}</td>
+            <td className={cn(EVIDENCE_CELL, 'tabular-nums text-[color:var(--color-text-secondary)]')}>{dateAndTime(format, row.atMs)}</td>
+            <td className={cn(EVIDENCE_CELL, 'text-right tabular-nums text-[color:var(--color-text-primary)]')}>
+              {evidenceText(t, proposal.kind, row.figure, locale)}
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }
 
@@ -114,11 +139,7 @@ function ProposalBody({ proposal, actions, t }: { proposal: HarnessImprovePropos
       {proposal.evidence.length > 0 ? (
         <section className="flex flex-col gap-2">
           <h4 className={SECTION_TITLE}>{t('evidence.title')}</h4>
-          <ul className="grid grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] gap-2" data-testid="harness-improve-evidence">
-            {proposal.evidence.map((row) => (
-              <EvidenceCard key={`${row.session8}-${row.atMs}-${row.agent ?? ''}`} row={row} proposal={proposal} t={t} />
-            ))}
-          </ul>
+          <EvidenceTable proposal={proposal} t={t} />
         </section>
       ) : null}
 
