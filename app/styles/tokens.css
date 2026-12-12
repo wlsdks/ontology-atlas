@@ -412,10 +412,13 @@
   --card-pad: 16px;
   /*
    * `--measure-prose-steps` is the single measure: the line cap, document column, notice cards,
-   * header, meta bar and outline rail all derive from it. Spent at `--text-reading`, 66 steps give
-   * 629px (86 Latin characters, 46 Hangul).
+   * header, meta bar and outline rail all derive from it. Authored prose runs at most 80 characters
+   * a line at every width (owner, 2026-12-12), so the step is calibrated by rendering, not by
+   * `ch`: 691 English strings (messages and the sample vault) set in Pretendard wrap at a median of
+   * 70 and a maximum of 80 characters at 55 steps; 56 already reaches 83, 66 reached 94.
+   * Spent at `--text-reading`, 55 steps give 524px (about 38 Hangul syllables).
    */
-  --measure-prose-steps: 66; /* 78 from 1536px */
+  --measure-prose-steps: 55;
   /*
    * Advance of the digit `0` in Pretendard Variable, in `em`. **Measured**, not chosen:
    * `"0".repeat(100)` in the built export divided by 100 gives 9.531px at the 16px root.
@@ -433,12 +436,12 @@
      a pane-width residue away from it. */
   --measure-doc-gutter: 40px;
   /*
-   * `ch` is the advance of `0` (0.596em in Pretendard Variable), about 0.76 of an average Latin
-   * character, so 66ch fits 86 Latin or 46 Hangul characters.
+   * `ch` is the advance of `0` (0.596em in Pretendard Variable), about 0.78 of an average Latin
+   * character, so 55ch holds a median 70 Latin characters and never more than 80.
    */
   --measure-prose: calc(var(--measure-prose-steps) * 1ch);
   /*
-   * Prose measure at the body size plus a gutter each side (66 x 0.5957 x 16px + 2 x 40px = 709.1px);
+   * Prose measure at the body size plus a gutter each side (55 x 0.5957 x 16px + 2 x 40px = 604.2px);
    * a box cannot use `ch`, since consumers differ in font size. JS consumers read `DOC_COLUMN_PX` in
    * `src/shared/ui/tokens/reading-measure.ts`.
    */

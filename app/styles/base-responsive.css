@@ -219,13 +219,6 @@
     }
   }
 
-  /* 78 steps from 1536px: a 743px line, half of a 1920 pane. Mirror: `PROSE_MEASURE_STEPS_WIDE`. */
-  @media (min-width: 1536px) {
-    :root {
-      --measure-prose-steps: 78;
-    }
-  }
-
   @media (min-width: 1920px) {
     :root {
       /*
