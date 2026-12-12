@@ -211,7 +211,6 @@ export function TopologyAgentDock({
                 contextLabel={edgePanelModel?.sentence ?? selectedOntologyNode?.display ?? selectedOntologyNode?.title ?? tWorkbench('wholeProject')}
                 contextKind={edgePanelModel ? null : selectedOntologyNode?.kind ?? null}
                 open={acpDockFrameOpen}
-                requestNonce={agentOpeningRequest?.nonce}
                 onClose={closeVaultAgent}
                 conversation={acpRuntime && gitVaultPath ? <>
                   {investigationRefused?<p role="status" className="mb-2 text-caption text-[color:var(--color-text-secondary)]">{tGray('continuation.refused')}</p>:null}

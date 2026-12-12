@@ -36,5 +36,6 @@
   "deliverables": "Deliverables",
   "measures": "Measures",
   "flow": "Flow",
-  "today": "Today"
+  "today": "Today",
+  "harnessImproveBadge": "{count, plural, one {# change to review in Improve} other {# changes to review in Improve}}"
 }

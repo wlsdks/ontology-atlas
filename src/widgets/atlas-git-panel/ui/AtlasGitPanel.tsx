@@ -24,8 +24,14 @@ import { DesktopBody, type GitStage } from "./DesktopBody";
 import { NoVaultSetup } from "./setup-panels";
 import { cn } from "@/shared/lib/cn";
 import { PageHeaderBar, WaitStage } from "@/shared/ui";
-import { PAGE_HEADER_FRAMES } from "@/shared/ui/layout/page-header-bar";
 import { PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from "@/shared/ui/tokens/page-frame";
+
+/**
+ * Git's track draws two plates a glance apart, so its body is `--git-page-max` wide. The title bar
+ * above it stays on the `page` gutter, where every rail destination's title stands.
+ */
+const GIT_BODY_GUTTER_X =
+  "px-5 md:px-[max(2.5rem,calc((100%_-_var(--git-page-max))/2_+_2.5rem))]" as const;
 
 /**
  * Atlas Git, the body of the history destination: setup mode until the screen can record,
@@ -314,7 +320,7 @@ export function AtlasGitPanel({
       className={cn("flex w-full min-h-0 flex-col", className)}
     >
       <PageHeaderBar
-        frame="git"
+        frame="page"
         title={t("title")}
         titleAs={stage === "workbench" ? "h1" : "p"}
         meta={branchRef}
@@ -322,7 +328,7 @@ export function AtlasGitPanel({
       <div
         className={cn(
           "relative flex min-h-0 flex-1 flex-col overflow-y-auto",
-          PAGE_HEADER_FRAMES.git,
+          GIT_BODY_GUTTER_X,
           stage === "workbench"
             ? // Below `lg` the bottom tab bar overlays the page, so the last surface reserves
               // its height (design.md touch contract).

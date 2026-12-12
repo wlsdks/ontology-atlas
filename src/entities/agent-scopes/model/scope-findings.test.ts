@@ -16,19 +16,6 @@ describe('what Setup points out', () => {
       .toEqual({ lines: [], tags: {} });
   });
 
-  it('counts hooks set outside the repository and selects the first', () => {
-    const scopes = testScopes({
-      files: [
-        testFile('claude-managed', { hooks: [testHook('Stop', 'org.sh')] }),
-        testFile('claude-user', { hooks: [testHook('Stop', 'a.sh'), testHook('Stop', 'b.sh', { handler: 1 })] }),
-      ],
-    });
-    expect(findings(scopes)).toEqual({
-      lines: [{ kind: 'outside', count: 3, first: { fileId: 'claude-user', hookKey: 'claude-user:Stop:0:0' } }],
-      tags: {},
-    });
-  });
-
   it('tags the same Claude Code hook in two files, and only that hook', () => {
     const same = testHook('PreToolUse', 'guard.sh', { matcher: 'Bash' });
     const scopes = testScopes({
@@ -58,7 +45,7 @@ describe('what Setup points out', () => {
       ],
     });
     const { lines, tags } = findings(scopes);
-    expect(lines.map((line) => line.kind)).toEqual(['outside']);
+    expect(lines).toEqual([]);
     expect(tags['codex-project:Stop:0:0']).toEqual([
       { kind: 'two-files', tool: 'codex', otherPaths: ['/home/.codex/hooks.json'] },
     ]);

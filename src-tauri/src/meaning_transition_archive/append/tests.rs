@@ -1,6 +1,5 @@
 use super::append_meaning_transition_bundle_blocking as append_meaning_transition_bundle;
 use super::*;
-use crate::meaning_transition_archive::history::list_meaning_transition_history;
 use crate::meaning_transition_archive::read::{
     read_meaning_transition_artifact_text, read_meaning_transition_record_text,
 };
@@ -122,17 +121,16 @@ fn interruption_before_record_leaves_no_visible_transition() {
     let id = identity(&root);
     let path = root.to_string_lossy().into_owned();
     let digest = artifact.digest.clone();
-    let result =
-        append_bundle_after_artifacts(path.clone(), id.clone(), name, body, vec![artifact], || {
-            Err("simulated interruption".into())
-        });
-    assert!(result.is_err());
-    assert_eq!(
-        list_meaning_transition_history(path.clone(), id.clone(), 0, 10)
-            .unwrap()
-            .total_members,
-        0
+    let result = append_bundle_after_artifacts(
+        path.clone(),
+        id.clone(),
+        name.clone(),
+        body,
+        vec![artifact],
+        || Err("simulated interruption".into()),
     );
+    assert!(result.is_err());
+    assert!(read_meaning_transition_record_text(path.clone(), id.clone(), name).is_err());
     assert_eq!(
         read_meaning_transition_artifact_text(path, id, digest).unwrap(),
         "proposal bytes"
@@ -147,21 +145,22 @@ fn mutated_artifact_blocks_record_publication() {
     let id = identity(&root);
     let path = root.to_string_lossy().into_owned();
     let artifact_name = artifact_file_name(&artifact.digest).unwrap();
-    let result =
-        append_bundle_after_artifacts(path.clone(), id.clone(), name, body, vec![artifact], || {
+    let result = append_bundle_after_artifacts(
+        path.clone(),
+        id.clone(),
+        name.clone(),
+        body,
+        vec![artifact],
+        || {
             fs::write(
                 root.join(ARTIFACT_DIRECTORY).join(&artifact_name),
                 "mutated",
             )
             .map_err(|error| error.to_string())
-        });
-    assert!(result.is_err());
-    assert_eq!(
-        list_meaning_transition_history(path, id, 0, 10)
-            .unwrap()
-            .total_members,
-        0
+        },
     );
+    assert!(result.is_err());
+    assert!(read_meaning_transition_record_text(path, id, name).is_err());
     fs::remove_dir_all(root).unwrap();
 }
 

@@ -2,7 +2,6 @@ import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/ta
 import {
   appendTauriMeaningTransitionBundle,
   canArchiveMeaningTransitions,
-  listTauriMeaningTransitionHistory,
   observeMeaningTransitionRoot,
   readTauriMeaningTransitionArtifact,
   readTauriMeaningTransitionRecord,
@@ -25,13 +24,6 @@ import {
 } from '@/shared/lib/meaning-transition/meaning-transition-v2';
 
 export interface MeaningTransitionArtifactBytes { digest: `sha256:${string}`; content: string }
-export interface MeaningTransitionArchivePage {
-  records: Array<MeaningTransitionCandidate | MeaningTransitionV2>;
-  problems: Array<{ fileName: string; reason: string }>;
-  totalMembers: number;
-  scanned: number;
-  nextOffset: number | null;
-}
 
 const DIGEST = /^sha256:[0-9a-f]{64}$/;
 const ARCHIVE_PREFIX = '.ontology-atlas/meaning-transitions/artifacts/';
@@ -222,48 +214,4 @@ export async function appendMeaningTransitionV2(input: {
   if (!await verifyMeaningTransitionV2(parsed) || reopened !== markdown) throw new Error('Archived meaning transition v2 record readback mismatched.');
   assertCurrent(isCurrent);
   return { status: 'archived', fileName: result.recordFileName, created: result.recordCreated };
-}
-
-export async function readMeaningTransitionHistory(input: {
-  capturedHandle: FileSystemDirectoryHandle; isCurrent: () => boolean; offset?: number; limit?: number;
-}): Promise<MeaningTransitionArchivePage> {
-  const rootPathAtEntry = getTauriVaultRootPath(input.capturedHandle);
-  const isCurrent = input.isCurrent;
-  const offset = input.offset ?? 0; const limit = input.limit ?? 30;
-  if (!Number.isInteger(offset) || offset < 0 || !Number.isInteger(limit) || limit < 1 || limit > 100) throw new Error('Invalid meaning transition history page.');
-  const { rootPath, identity } = await captureRoot(rootPathAtEntry, isCurrent);
-  const page = await listTauriMeaningTransitionHistory(rootPath, identity, offset, limit);
-  assertCurrent(isCurrent);
-  const records: Array<MeaningTransitionCandidate | MeaningTransitionV2> = [];
-  const problems: MeaningTransitionArchivePage['problems'] = [];
-  for (const entry of page.entries) {
-    if (entry.kind === 'malformed') { problems.push({ fileName: entry.fileName, reason: entry.problem ?? 'Malformed archive member.' }); continue; }
-    try {
-      const markdown = await readTauriMeaningTransitionRecord(rootPath, identity, entry.fileName);
-      assertCurrent(isCurrent);
-      const record = markdown.includes('schema: "atlas-meaning-transition/v2"')
-        ? await parseMeaningTransitionV2(markdown) : await parseMeaningTransition(markdown);
-      assertCurrent(isCurrent);
-      const expectedName = record.schema === 'atlas-meaning-transition/v2' ? v2RecordFileName(record) : meaningTransitionRecordFileName(record);
-      if (expectedName !== entry.fileName) throw new Error('Meaning transition file identity does not match its metadata.');
-      const verified = record.schema === 'atlas-meaning-transition/v2' ? await verifyMeaningTransitionV2(record) : await verifyMeaningTransitionDigest(record);
-      if (!verified) throw new Error('Meaning transition digest verification failed.');
-      assertCurrent(isCurrent);
-      const artifacts = record.schema === 'atlas-meaning-transition/v2' ? requiredV2Artifacts(record) : requiredArtifacts(record);
-      for (const digest of artifacts.keys()) {
-        await readTauriMeaningTransitionArtifact(rootPath, identity, digest);
-        assertCurrent(isCurrent);
-      }
-      if (record.schema === 'atlas-meaning-transition/v2' && record.phase === 'terminal') {
-        await verifyV2Chain(rootPath, identity, record, isCurrent);
-        assertCurrent(isCurrent);
-      }
-      records.push(record);
-    } catch (error) {
-      assertCurrent(isCurrent);
-      problems.push({ fileName: entry.fileName, reason: error instanceof Error ? error.message : String(error) });
-    }
-  }
-  assertCurrent(isCurrent);
-  return { records, problems, totalMembers: page.totalMembers, scanned: page.entries.length, nextOffset: page.nextOffset };
 }

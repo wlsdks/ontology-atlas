@@ -1,104 +1,34 @@
 {
   "stage": {
     "title": "改进智能体读取的文件",
-    "body": "运行一次，就会用本仓库的 Git 历史核对 Claude Code 的记忆，并逐行提出更改。在你确认之前，什么都不会改变。",
     "folder": "{path} 中的 {count} 条笔记",
-    "indexSize": "索引：{lines} / {lineLimit} 行 · {bytes} / {byteLimit}",
-    "start": "检查记忆",
-    "startWithAgent": "检查记忆和会话",
-    "local": "只读取本机上的文件。不发送任何内容，在你确认之前什么都不会改变。"
+    "proposals": "待查看的提案 {count} 个",
+    "nothing": "没有需要查看的内容",
+    "lead": "逐个打开，看看会改变什么，然后保留或忽略。保留之前什么都不会改变。"
   },
   "folders": {
     "title": "Claude Code 把本仓库的记忆放在 {count} 个文件夹中。请选择要检查的文件夹。",
     "row": "{path} · {count} 条笔记 · {date} 更改"
   },
-  "lanes": {
-    "paths": "路径",
-    "index": "索引",
-    "notes": "过时的笔记",
-    "corrections": "重复的纠正",
-    "count": "{done} / {total}"
-  },
-  "run": {
-    "checkingNote": "正在检查 {note}",
-    "askingGit": "正在 Git 历史中查找 {path}",
-    "readingSessions": "正在读取会话 {done} / {total}",
-    "sending": "正在等待 {agent}",
-    "stop": "停止",
-    "stopped": "已停止。已找到的内容仍保留在列表中。"
-  },
-  "groups": {
-    "moved": "已移动，新位置已知",
-    "gone": "已不在本仓库中",
-    "notJudged": "{count} 个路径指向本仓库以外的文件，未检查",
-    "duplicate": "在索引中出现两次",
-    "dangling": "索引指向不存在的笔记",
-    "unlisted": "索引中缺少的笔记",
-    "similar": "内容几乎相同的笔记",
-    "overLimit": "不会载入：超出上限",
-    "stale": "引用的文件都已不存在",
-    "rules": "提议的规则"
-  },
-  "detail": {
-    "line": "{note} 第 {line} 行",
-    "now": "现在",
-    "afterKeep": "确认后",
-    "moved": "{old} 于 {date} 在提交 {commit} 中移到了 {new}：{subject}",
-    "gone": "{old} 于 {date} 在提交 {commit} 中被删除：{subject}。Git 没有记录新位置，所以 Atlas 不提出更改。请自行编辑这一行。",
-    "duplicate": "{note} 出现在第 {first} 行，又出现在第 {line} 行。确认后会删除第二个链接。",
-    "dangling": "第 {line} 行指向文件夹中不存在的 {note}。确认后会删除该链接。",
-    "unlisted": "{note} 最后修改于 {date}，在文件夹中，但不在索引中，所以 Claude Code 在会话开始时看不到它。可在下方阅读全文；确认后会在索引末尾添加名为 {name} 的链接。",
-    "similar": "{first} 和 {second} 的内容几乎相同。Atlas 不提出更改；如果确实相同，请自行合并。",
-    "overLimit": "Claude Code 只载入索引的前 {lineLimit} 行或 {byteLimit}。从第 {line} 行起都不会载入。",
-    "stale": "这条笔记引用的文件都已不存在：{paths}。确认后会删除 {note} 及其索引链接；撤销可恢复两者。",
-    "rule": "{agent} 把你在 {sessions} 个会话中的 {count} 条消息归入了这条规则。",
-    "ruleEvidence": "{date} · 在对 {file} 执行 {tool} 之后",
-    "ruleTarget": "添加到",
-    "ruleTargetMemory": "Claude Code 记忆，作为新笔记",
-    "hiddenLine": "这一行看起来含有密钥或令牌，所以 Atlas 不显示它。请在编辑器中打开 {note}。"
-  },
-  "action": {
-    "keep": "确认",
-    "leave": "保持不变",
-    "copy": "复制",
-    "keepAll": "全部确认 {count} 处",
-    "checkAgain": "再次检查"
-  },
-  "keepAll": {
-    "title": "在 {files} 个文件中做 {count} 处更改",
-    "body": "每处都依据 Git 记录，或删除索引中重复或失效的链接。把笔记加入索引、删除笔记和添加规则不在此列表中。撤销一次即可全部恢复。",
-    "confirm": "全部确认 {count} 处",
-    "cancel": "取消"
-  },
-  "toast": {
-    "kept": "已更改 {note} 第 {line} 行。",
-    "keptAll": "已在 {files} 个文件中做了 {count} 处更改。",
-    "deleted": "已删除 {note} 及其索引链接。",
-    "ruleAdded": "已将规则添加到 {file}。",
-    "undo": "撤销",
-    "undone": "已将 {file} 恢复原样。"
-  },
-  "kept": {
-    "tag": "已确认"
-  },
-  "done": {
-    "cleanTitle": "没有需要更改的内容",
-    "cleanBody": "已按提交 {commit} 的 Git 核对 {paths} 个路径、索引和 {notes} 条笔记。",
-    "foundTitle": "{count} 处更改待查看"
-  },
   "empty": {
-    "title": "本仓库没有 Claude Code 记忆",
-    "body": "Atlas 查看了 {paths}，没有找到笔记。开启 auto memory 后，Claude Code 会把笔记写在这里。"
+    "title": "此仓库还没有来自 Claude Code 的内容",
+    "body": "Atlas 查看了 {paths}，没有找到记忆笔记，也没有过去 30 天的会话。你在这里工作时，Claude Code 会把两者写到那里。",
+    "waitingTitle": "Claude Code 仍在此仓库中工作",
+    "waitingBody": "Atlas 在 {paths} 中只找到了进行中的会话。会话空闲 30 分钟后，之后的第一次检查会读取它。"
   },
   "partial": {
-    "body": "有 {count} 个文件未能读取：{reason}。其中的内容不在列表中。"
+    "notFound": "有 {count} 个文件在读取前已不存在，未读取。",
+    "denied": "有 {count} 个文件没有打开权限，未能读取。",
+    "notRegular": "有 {count} 个文件不是普通文件，未读取。",
+    "unreadable": "有 {count} 个文件无法读取。"
   },
   "error": {
     "git": "无法读取本仓库的 Git 历史，因此没有判断任何路径：{reason}",
     "folder": "无法打开 {path}：{reason}。没有任何更改。",
-    "changedSince": "检查后 {file} 发生了变化，所以 Atlas 没有更改它。再次检查即可看到当前的行。",
+    "changedSince": "{file} 在检查后发生了变化，因此 Atlas 没有更改它。下一次检查会根据当前内容重新提议。",
     "writeFailed": "无法写入 {file}：{reason}。文件没有变化。",
-    "undoChanged": "Atlas 写入后 {file} 又发生了变化，Atlas 的更改已不在，因此没有恢复任何内容。"
+    "undoChanged": "Atlas 写入后 {file} 又发生了变化，Atlas 的更改已不在，因此没有恢复任何内容。",
+    "noteEdited": "Atlas 写入后你编辑了 {note}，因此 Atlas 保留了它，只删除了其目录行。"
   },
   "managed": {
     "body": "这台电脑上的 Claude Code 由你的组织管理，所以 Atlas 不在这里更改文件。请改为逐个复制更改。"
@@ -106,20 +36,247 @@
   "agent": {
     "switch": "同时用我的智能体查找重复的纠正",
     "what": "Atlas 会读取本机上本仓库最近 30 天的 Claude Code 会话，挑出你在智能体操作后立即输入的消息。发送前会全部展示给你。之后只有文本会交给 {agent}，{agent} 会用它在 Atlas 中使用的账号发送给 {provider}，该账号可能与你在那些会话中使用的不同。",
-    "logNote": "每次发送都会记录在本机的 {logPath} 中。{agent} 自己发送给 {provider} 的内容不在此记录中。",
-    "sendTitle": "来自 {sessions} 个会话的 {count} 条消息，{size}，已准备好发送。只有下方文本会交给 {agent}。",
     "send": "把 {count} 条消息发送给 {agent}",
     "skip": "跳过",
     "none": "在智能体页面连接一个智能体，即可把你重复的纠正变成规则提议。",
     "openAgents": "打开智能体",
-    "failed": "{agent} 未完成：{reason}。其他通道均已完成。",
-    "cleanupFailed": "Atlas 无法删除 {path}，{agent} 在那里保存了本次运行的记录。请手动删除。",
-    "dropped": "已丢弃 {count} 条提议：它们照抄了你的文字、含有命令、链接或隐藏字符，或依据的会话少于两个。",
-    "noRepeat": "最近 30 天内没有出现两次的纠正。"
+    "failed": "{agent} 没有完成：{reason}。其他提议不受影响。",
+    "dropped": "已丢弃 {count} 条提议：它们照抄了你的文字、含有命令、链接或隐藏字符，或依据的会话少于两个。"
   },
-  "card": {
-    "running": "正在改进智能体记忆 · {done} / {total}",
-    "found": "Claude Code 记忆中有 {count} 处更改待查看",
-    "open": "打开"
+  "status": {
+    "never": "尚未检查。Mac 不忙时将开始第一次检查。",
+    "checked": "{time} 检查",
+    "checking": "正在检查 · {total} 个文件中的 {done} 个",
+    "paused": "Mac 繁忙，已暂停 · {total} 个文件中的 {done} 个",
+    "due": "该检查了，正在等待 Mac 不那么忙。",
+    "off": "后台检查已关闭。",
+    "checkedJustNow": "刚刚检查",
+    "read": "读取了 {count} 个会话",
+    "readWithSubagents": "读取了 {sessions} 个会话 · {subagents} 次子智能体运行",
+    "waitingSessions": "{count} 个进行中的会话空闲 30 分钟后读取",
+    "waitingSubagents": "{count} 次进行中的子智能体运行空闲 30 分钟后读取",
+    "waitingBoth": "{sessions} 个进行中的会话 · {subagents} 次子智能体运行空闲 30 分钟后读取",
+    "next": "下一次检查约 {hours} 小时后可以开始。"
+  },
+  "before": {
+    "title": "尚未检查",
+    "body": "Mac 空闲时第一次检查会自动开始，并成为你的起点。",
+    "looksFor": "检查会寻找什么",
+    "looksForNote": "某个模式在一周内出现在 2 个以上会话中，且占该周 2% 以上时，就会成为提案。"
+  },
+  "budget": {
+    "title": "每次会话开始时加载的内容",
+    "memory": "记忆目录 · {bytes} / {limit}",
+    "instructions": "Claude Code 指令 · {bytes}",
+    "codex": "Codex 指令 · {bytes} / {limit}",
+    "adds": "每次会话开始时 +{bytes}",
+    "removes": "每次会话开始时 −{bytes}"
+  },
+  "proposal": {
+    "more": "其后还有 {count} 项排名较低的提议",
+    "scopePersonal": "仅你自己 · 此 Mac 上的 Claude Code 记忆，不会提交",
+    "costTokens": "过去 7 天上下文令牌的 {share} · {tokens}",
+    "costMinutes": "过去 7 天轮次时间的 {share} · {minutes}",
+    "costNone": "没有 Atlas 能衡量的每周成本"
+  },
+  "kinds": {
+    "longSession": {
+      "title": "新任务，新会话",
+      "problem": "{total} 个会话中有 {count} 个的上下文超过 150K 令牌或你的消息超过 15 条；最大的一个在 {messages} 条消息中达到 {context}。每次回答都会重读整个上下文，所以在长会话里开始的新任务成本更高。",
+      "limit": "笔记只能让智能体建议新开会话；是否新开会话由你决定。",
+      "trigger": "上下文超过 15 万 token 或你的消息超过 15 条的会话"
+    },
+    "bigOutput": {
+      "title": "只读需要的部分",
+      "problem": "在 {sessions} 个会话中，有 {count} 个超过 15,000 个字符的工具结果被整体读入；最大的是来自 {tool} 的 {size}。每个结果都会在之后的每次回答中留在上下文里。",
+      "trigger": "完整读取了超过 15,000 个字符的工具结果"
+    },
+    "repeatCommand": {
+      "title": "复用命令的输出",
+      "problem": "在 {sessions} 个会话中，同一条命令运行了三次或更多；第二次之后的运行用了 {minutes}。Atlas 只比较命令而不保存它们，请打开会话查看是哪一条。",
+      "trigger": "在一个会话中第三次运行同一命令"
+    },
+    "wideSubagent": {
+      "title": "给子智能体窄而明确的任务",
+      "problem": "{count} 个子智能体调用工具超过 80 次；最多的一个调用了 {calls} 次，上下文达到 {context}。",
+      "trigger": "调用工具超过 80 次的子智能体"
+    },
+    "longCall": {
+      "title": "耗时命令放到后台运行",
+      "problem": "{count} 次 Bash 或 Agent 调用让会话等待超过 3 分钟，共 {minutes}；最长的一次用了 {longest}。已在后台运行的调用不计入。调用时间包含等待你授权的时间，Claude Code 不会单独记录。",
+      "trigger": "占用会话超过 3 分钟的命令"
+    },
+    "movedPaths": {
+      "title": "已移动的路径",
+      "problem": "{notes} 条笔记中的 {count} 个路径指向 Git 已移动的文件，因此智能体会去旧位置查找而一无所获。"
+    },
+    "index": {
+      "title": "修复目录",
+      "problem": "记忆目录中有 {count} 个链接与其他链接重复，或指向文件夹中不存在的笔记。"
+    },
+    "unlisted": {
+      "title": "目录中缺少的笔记",
+      "problem": "{note} 最后修改于 {date}，不在目录中，所以 Claude Code 在会话开始时看不到它。保留前请先在下方阅读。"
+    },
+    "staleNote": {
+      "title": "关于已删除文件的笔记",
+      "problem": "{note} 引用的文件都已不存在：{paths}。"
+    }
+  },
+  "evidence": {
+    "title": "发生的位置",
+    "row": "会话 {session} · {time} · {figure}",
+    "rowSubagent": "会话 {session} 中的 {agent} · {time} · {figure}"
+  },
+  "change": {
+    "title": "更改内容",
+    "newNote": "新笔记 {file}，以及目录末尾的一行",
+    "lines": "{files} 条笔记中的 {count} 行",
+    "deleteNote": "删除 {note} 及其目录行"
+  },
+  "effect": {
+    "habit": "保留后，Atlas 会把之后会话中的同一数值与之前比较，并告诉你是否有效。",
+    "memory": "智能体不再被引向不存在的文件。",
+    "remove": "目录会变短。如果这种模式再次出现，Atlas 会再次提议该规则。"
+  },
+  "action": {
+    "keep": "保留",
+    "dismiss": "忽略",
+    "notNow": "暂不",
+    "notNowHint": "只有增长一半以上时才会再次显示",
+    "never": "不再提议",
+    "neverHint": "不再针对 {target} 提议",
+    "undo": "撤销",
+    "checkNow": "立即检查",
+    "copy": "复制"
+  },
+  "kept": {
+    "line": "已于 {time} 保留。Atlas 写入了 {file}，并保存了之前的版本。",
+    "undone": "已将 {file} 恢复原样。"
+  },
+  "noticed": {
+    "title": "已发现，无可保留的更改",
+    "slowHook": "{hook} 在 {runs} 次运行中平均耗时 {average}；所有 hook 占轮次时间的 {share}。护栏或检查标签页会显示运行它的设置文件。",
+    "gone": "{note} 中的 {old} 已在提交 {commit} 中删除，Git 没有记录新位置。请自行修改那一行。",
+    "similar": "{first} 和 {second} 描述的几乎是同一件事。如果确实如此，请自行合并。",
+    "overLimit": "Claude Code 只加载目录的前 {lineLimit} 行或 {byteLimit}；从第 {line} 行起不会加载。"
+  },
+  "read": {
+    "sessions": "{from} 至 {to} 的 {sessions} 个会话和 {subagents} 次子智能体运行，位于 {folders}",
+    "memory": "{path} 中的 {notes} 条笔记",
+    "git": "提交 {commit} 时的 Git 历史",
+    "kept": "不保留：你或智能体写下的内容。即使 Claude Code 删除了会话，数字仍会在这台 Mac 上保留 {days} 天。",
+    "dismissed": "已忽略 {count} 项",
+    "restore": "恢复",
+    "keptOff": "不保留：你或智能体写下的内容。Claude Code 删除会话时，相应数字也随之删除。",
+    "settings": "数字保留多久以及删除，在设置 › 隐私 · 数据中。"
+  },
+  "windows": {
+    "body": "“改进”只在 macOS 上检查，因为它要读取 Mac 的负载以免打扰你。"
+  },
+  "rules": {
+    "newSession": {
+      "name": "新任务，新会话",
+      "description": "在长会话中开始新任务时，建议新开会话或使用 /clear",
+      "body": "当用户开始与之前无关的任务，而此会话的上下文已超过约 150K 令牌时，请指出这一点，并在开始前建议新开会话或使用 /clear。每次回答都会重读整个上下文。"
+    },
+    "readParts": {
+      "name": "只读需要的部分",
+      "description": "先搜索，再分段读取长文件、日志和网页",
+      "body": "在读取长文件、日志或网页之前，先搜索需要的内容，只读那一部分：先用 Grep，用 offset 和 limit 调用 Read，并让 WebFetch 只取一个章节。超过约 15,000 个字符的结果会在之后的每次回答中留在上下文里。"
+    },
+    "reuseOutput": {
+      "name": "复用命令的输出",
+      "description": "没有理由时不要第三次运行同一条命令",
+      "body": "在一个会话中第三次运行同一条命令之前，复用之前的输出，或说明有什么变化。需要等待某件事时，运行一条会等待的命令，而不是反复检查。"
+    },
+    "briefSubagents": {
+      "name": "给子智能体窄而明确的任务",
+      "description": "指明子智能体需要的文件和问题",
+      "body": "启动子智能体时，指明它需要的文件和问题，并让它先搜索再读取，而不是读遍所有规则和技能文件。工具调用超过约 80 次的子智能体，说明任务范围太宽。"
+    },
+    "backgroundCalls": {
+      "name": "耗时命令放到后台运行",
+      "description": "耗时几分钟的命令使用 run_in_background",
+      "body": "预计超过约 3 分钟的命令请用 run_in_background 运行，在它结束前做其他工作，而不是让会话一直等待。"
+    }
+  },
+  "notice": {
+    "firstCheck": "Harness 会在这台 Mac 上于后台检查此仓库的 Claude Code 记忆和会话，只保留数字，不发送任何内容。可以在设置 › 隐私 · 数据中关闭它，或设定数字保留多久。"
+  },
+  "learning": {
+    "line": "正在测量起点 · {total} 个会话中的 {count} 个",
+    "hint": "还需要 {date} 之后的 {n} 个会话才能测量起点。现在保留的话，会显示“历史不足，无法判断”。"
+  },
+  "figures": {
+    "longSession": "每轮超过 150K 的上下文",
+    "bigOutput": "每个会话中超过 15,000 个字符的工具结果",
+    "repeatCommand": "每个会话中第三次及以上运行的命令",
+    "wideSubagent": "每次子智能体运行的工具调用",
+    "longCall": "每个会话中 Bash 或 Agent 调用超过 3 分钟的时间"
+  },
+  "since": {
+    "title": "自开始以来",
+    "loaded": "每次会话开始时加载：{bytes}",
+    "delta": "{count} 次保留，{delta}",
+    "tick": "{date} 保留了 {title}",
+    "tableTitle": "已保留的更改",
+    "colFigure": "数值",
+    "watching": "观察中 · 15 个会话中的 {count} 个",
+    "exact": "已应用 · 精确值",
+    "edited": "已由你编辑",
+    "honesty": "之前与之后比较的是你自己的会话，不是对照实验：工作中的其他变化也会影响这些数值。只有会话开始时的字节数是精确的。",
+    "empty": "还没有保留任何更改。保留的更改会和之前的数值一起显示在这里，会话足够多后也会显示之后的数值。",
+    "weeklyTitle": "每周我的数值 · 每个会话",
+    "startingPoint": "起点",
+    "week": "{date} 这一周",
+    "beforeAfter": "{before} → {after}",
+    "change": "自 {from} 起 {change}，包括所有变化",
+    "from": "从 {date} 起 · {weeks} 周",
+    "beforeFirst": "第一次检查之后，这里会根据你自己的会话每周累积一列。",
+    "tally": {
+      "kept": "已保留",
+      "helped": "有效",
+      "watching": "观察中"
+    },
+    "allWeeks": "每一周"
+  },
+  "reason": {
+    "notFound": "未找到",
+    "denied": "无权限",
+    "notRegular": "不是普通文件",
+    "unreadable": "无法读取"
+  },
+  "verdict": {
+    "helped": "有效",
+    "same": "无变化",
+    "worse": "变差",
+    "noSpread": "无法判断：之前的会话没有差异",
+    "notEnough": "历史不足，无法判断",
+    "band": "通常范围 {low} 至 {high} · 之后 {sessions} 个会话"
+  },
+  "interval": {
+    "trigger": "每 {hours} 小时检查一次",
+    "title": "检查频率",
+    "option": "每 {hours} 小时",
+    "hint": "只有在有新会话且 Mac 空闲时才会检查，几秒钟即可完成。",
+    "switch": "在后台检查"
+  },
+  "info": {
+    "label": "{topic} 说明",
+    "howChecks": {
+      "title": "检查方式",
+      "body": "Atlas 会按你选择的间隔，在会话结束且 Mac 空闲时，在这台 Mac 上检查此仓库的 Claude Code 记忆和会话；检查到期一天后，即使繁忙也会检查。它只保留数字和名称，从不保留你或智能体写下的内容，不发送任何内容，在你保留某项提议之前不会更改任何文件。"
+    },
+    "startingPoint": {
+      "title": "起点"
+    },
+    "verdict": {
+      "title": "如何判断效果",
+      "body": "Atlas 会把保留更改之后的会话与之前最多 20 个会话进行比较，并排除提出该更改的那一周。它在累计 15 个会话或满 28 天时只判断一次，只有超出之前会话的通常范围时，才判定为有效或变差。"
+    },
+    "whatRead": {
+      "title": "上次检查读取的内容"
+    }
   }
 }

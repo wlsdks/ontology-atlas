@@ -3,31 +3,52 @@ import { flushSync } from 'react-dom';
 import { useTranslations } from 'use-intl';
 import { RefreshCw } from 'lucide-react';
 
-import type { HarnessScanProgress } from '@/entities/agent-files';
+import { AGENT_TOOL_LABELS, type AgentTool, type HarnessScanProgress } from '@/entities/agent-files';
 import { cn } from '@/shared/lib/cn';
-import { Button, PageHeaderBar, TabBar } from '@/shared/ui';
+import { HARNESS_VIEWS } from '@/shared/lib/navigation/screen-searches';
+import { Button, PageHeaderBar, Select, TabBar } from '@/shared/ui';
+import type { TabBarItem } from '@/shared/ui/controls/tab-bar';
 import { HARNESS_GUTTER_X } from '@/shared/ui/layout/page-header-bar';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
-import { HarnessScanProgressPanel, HarnessSetupView } from '@/widgets/harness-setup';
+import { WhereSettingsButton } from '@/widgets/harness-scopes';
+import {
+  HarnessScanProgressPanel,
+  HarnessSectionView,
+  sectionCount,
+  sectionProblemCount,
+  useHarnessSetupModel,
+  type HarnessSectionTab,
+  type ToolFilter,
+} from '@/widgets/harness-setup';
 
-import { EXAMPLE_SOURCE_ROOT, type ExampleRead } from '../../lib/harness-film/harness-example';
+import type { ExampleRead } from '../../lib/harness-film/harness-example';
 import { createHarnessDirector, type Director } from '../../lib/harness-film/harness-director';
 import { WINDOW } from '../../lib/harness-film/harness-scene';
 
 export { readExample } from '../../lib/harness-film/harness-example';
 
-const OPENS_ON = 'context:instructions';
+const OPENS_ON: HarnessSectionTab = 'context';
 
-const VIEWS = ['overview', 'architecture'] as const;
+const ALL_TOOLS = 'all';
+
+/**
+ * The page's two columns, work and a 360px column that sticks to the top of the body, held at two
+ * columns whatever the viewport: the window is always the 1024px slot the page lays out at two.
+ */
+const FILM_COLUMNS =
+  'grid grid-cols-[minmax(0,1fr)_22.5rem] items-start gap-x-8 gap-y-6 [&>:last-child]:sticky [&>:last-child]:top-0' as const;
 
 const noop = () => {};
 
+const isSection = (key: string): key is HarnessSectionTab => key === 'context' || key === 'guardrails' || key === 'checks';
+
 /**
- * The app's Harness › Setup screen, as the film plays it: the real header, scan panel and Setup
- * view on the example repository, in a window that takes no input and is hidden from assistive
- * technology (the act list beside the film carries the meaning). The film's own nodes live in one
- * layer above the screen; `harness-director.ts` presses the screen's controls and animates what
- * moved.
+ * The app's Harness page, as the film plays it: the real header with its four tabs and tool chip,
+ * the scan panel and one section tab on the example repository, in a window that takes no input and
+ * is hidden from assistive technology (the act list beside the film carries the meaning). The
+ * film's own nodes live in one layer above the screen; `harness-director.ts` presses the screen's
+ * controls and animates what moved. The chip's list is the one thing the film draws itself: the
+ * real list is portalled to the page, outside the window.
  */
 export function HarnessFilmWindow({
   example,
@@ -41,14 +62,23 @@ export function HarnessFilmWindow({
   const t = useTranslations('harness');
   const [generation, setGeneration] = useState(0);
   const [progress, setProgress] = useState<HarnessScanProgress | null>(null);
+  const [tab, setTab] = useState<HarnessSectionTab>(OPENS_ON);
+  const [filter, setFilter] = useState<ToolFilter>(null);
+  /* As on the page, the tabs carry no counts and the chip and Read again wait while the scan reads. */
+  const [scanned, setScanned] = useState(false);
+  const model = useHarnessSetupModel(example.report, null, filter);
   const root = useRef<HTMLDivElement>(null);
   const layer = useRef<HTMLDivElement>(null);
   const pointer = useRef<SVGSVGElement>(null);
   const ring = useRef<HTMLDivElement>(null);
   const scrim = useRef<HTMLDivElement>(null);
-  const handlers = useRef({ scale, onReady });
+  const toolOptions = [
+    { value: ALL_TOOLS, label: t('toolAll') },
+    ...model.tools.map((tool) => ({ value: tool, label: AGENT_TOOL_LABELS[tool] })),
+  ];
+  const handlers = useRef({ scale, onReady, toolOptions, filter });
   useEffect(() => {
-    handlers.current = { scale, onReady };
+    handlers.current = { scale, onReady, toolOptions, filter };
   });
 
   useEffect(() => {
@@ -65,8 +95,15 @@ export function HarnessFilmWindow({
         flushSync(() => {
           setGeneration((value) => value + 1);
           setProgress(null);
+          setTab(OPENS_ON);
+          setFilter(null);
+          setScanned(false);
         }),
+      finishScan: () => setScanned(true),
       commit: (update) => flushSync(update),
+      toolOptions: () =>
+        handlers.current.toolOptions.map((option) => ({ ...option, selected: option.value === (handlers.current.filter ?? ALL_TOOLS) })),
+      pickTool: (value) => setFilter(value === ALL_TOOLS ? null : (value as AgentTool)),
       scale: () => handlers.current.scale(),
     });
     handlers.current.onReady(director);
@@ -76,13 +113,20 @@ export function HarnessFilmWindow({
     };
   }, [example]);
 
+  /* As the page draws them: a section's count under the chip in tertiary ink, a dot where something is to fix. */
+  const tabOf = (id: (typeof HARNESS_VIEWS)[number]): TabBarItem => {
+    const label = t(`views.${id}`);
+    if (!isSection(id) || !scanned) return { key: id, label };
+    return { key: id, label, count: sectionCount(model, id), warning: sectionProblemCount(model, id) > 0 };
+  };
+
   return (
     <div
       ref={root}
       inert
       aria-hidden
       data-film-window
-      /* The edge is an outline, not a border, so the body keeps the 1024px slot the three panes need. */
+      /* The edge is an outline, not a border, so the body keeps the 1024px slot the two columns need. */
       className="relative overflow-hidden bg-[color:var(--color-canvas)] shadow-[var(--shadow-elevation-3)] outline outline-1 outline-[color:var(--color-border-strong)] [&_*]:[scrollbar-width:none]"
       style={{ width: WINDOW.w, height: WINDOW.h, borderRadius: WINDOW.radius }}
     >
@@ -97,29 +141,46 @@ export function HarnessFilmWindow({
               ariaLabel={t('viewsAria')}
               variant="segmented"
               idPrefix="harness-film"
-              activeKey="overview"
-              onSelect={noop}
-              items={VIEWS.map((id) => ({ key: id, label: t(`views.${id}`) }))}
+              activeKey={tab}
+              onSelect={(key) => {
+                if (isSection(key)) setTab(key);
+              }}
+              items={HARNESS_VIEWS.map(tabOf)}
             />
           }
           actions={
-            <Button
-              variant="ghost"
-              size="sm"
-              tabIndex={-1}
-              className="border-[color:var(--color-border-soft)] text-[color:var(--color-text-secondary)]"
-            >
-              <RefreshCw size={ICON_SIZE.sm} aria-hidden />
-              <span>{t('reread')}</span>
-            </Button>
+            <>
+              {/* Hidden, not absent, while the scan reads: the buttons beside them hold their places. */}
+              <span
+                data-film-chip
+                className={cn('inline-flex items-center gap-1 text-label text-[color:var(--color-text-tertiary)]', !scanned && 'invisible')}
+              >
+                <span aria-hidden>{t('chip.label')}</span>
+                <Select quiet size="sm" ariaLabel={t('chip.label')} value={filter ?? ALL_TOOLS} options={toolOptions} onChange={noop} />
+              </span>
+              <WhereSettingsButton onClick={noop} />
+              <Button
+                variant="ghost"
+                size="sm"
+                tabIndex={-1}
+                data-film-reread
+                className={cn('border-[color:var(--color-border-soft)] text-[color:var(--color-text-secondary)]', !scanned && 'invisible')}
+              >
+                <RefreshCw size={ICON_SIZE.sm} aria-hidden />
+                <span>{t('reread')}</span>
+              </Button>
+            </>
           }
         />
-        <div className={cn('relative flex min-h-0 flex-1 flex-col overflow-hidden pt-6 pb-[var(--page-bottom-breath)]', HARNESS_GUTTER_X)}>
-          <HarnessSetupView
+        {/* The page's one scroller, which only the director scrolls. */}
+        <div data-film-body className={cn('relative min-h-0 flex-1 overflow-hidden pt-6 pb-[var(--page-bottom-breath)]', HARNESS_GUTTER_X)}>
+          <HarnessSectionView
+            tab={tab}
+            model={model}
             report={example.report}
-            sourceRoot={EXAMPLE_SOURCE_ROOT}
-            initialCategory={OPENS_ON}
-            reveal={false}
+            filter={filter}
+            columnsClassName={FILM_COLUMNS}
+            onResetFilter={() => setFilter(null)}
             showVendorMarks={false}
           />
           <div data-film-scan className="absolute inset-0 flex flex-col justify-center bg-[color:var(--color-canvas)]">
