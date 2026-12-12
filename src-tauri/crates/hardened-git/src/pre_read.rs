@@ -69,11 +69,12 @@ pub(crate) struct PreRead<T> {
 
 /// Runs `git` with `args` about `place`. `collect` reads what it prints and answers whether that
 /// went past its bound, which ends the run. `Ok(None)` only when there is nothing to guard: the
-/// folder does not exist or `git` cannot start, and the run itself then fails the same way.
+/// folder does not exist or no `git` is installed, and the run itself then fails the same way. Any
+/// other failure to start may pass by the time of the run, so it is an error.
 pub(crate) fn pre_read<T, C>(
     place: &Place,
     environment: &Environment,
-    args: &[&str],
+    args: &[impl AsRef<OsStr>],
     collect: C,
 ) -> Result<Option<PreRead<T>>, HardeningError>
 where
@@ -97,8 +98,10 @@ where
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::null());
-    let Ok(mut child) = command.spawn() else {
-        return Ok(None);
+    let mut child = match command.spawn() {
+        Ok(child) => child,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(_) => return Err(HardeningError::ConfigReadUnfinished),
     };
     let Some(stdout) = child.stdout.take() else {
         let _ = child.kill();
@@ -149,9 +152,11 @@ where
 /// `git config --get-regexp` ends with 1 when no key matches.
 const NO_MATCHING_KEY: i32 = 1;
 
-/// One entry of the config, as `git config --show-scope -z --get-regexp` prints it.
+/// One entry of the config, as `git config --show-scope --show-origin -z --get-regexp` prints it.
 pub(crate) struct ConfigEntry<'a> {
     pub(crate) scope: &'a [u8],
+    /// `file:` and the file that holds it, for an entry of a file.
+    pub(crate) origin: &'a [u8],
     /// Section and last part in lower case, the name between them as written.
     pub(crate) key: &'a [u8],
     pub(crate) value: &'a [u8],
@@ -170,6 +175,7 @@ pub(crate) fn read_config(
     let args = [
         "config",
         "--show-scope",
+        "--show-origin",
         "--includes",
         "-z",
         "--get-regexp",
@@ -184,14 +190,21 @@ pub(crate) fn read_config(
         NO_MATCHING_KEY => return Ok(()),
         _ => return Err(HardeningError::ConfigUnreadable),
     }
-    // `<scope> NUL <key> LF <value> NUL`, and no line feed for a key written without a value. A
-    // name holds any byte but these two.
+    // `<scope> NUL <origin> NUL <key> LF <value> NUL`, and no line feed for a key written without a
+    // value. A name holds any byte but these two.
     let mut fields = read.output.split(|byte| *byte == 0);
-    while let (Some(scope), Some(entry)) = (fields.next(), fields.next()) {
+    while let (Some(scope), Some(origin), Some(entry)) =
+        (fields.next(), fields.next(), fields.next())
+    {
         let mut parts = entry.splitn(2, |byte| *byte == b'\n');
         let key = parts.next().unwrap_or_default();
         let value = parts.next().unwrap_or_default();
-        each(ConfigEntry { scope, key, value })?;
+        each(ConfigEntry {
+            scope,
+            origin,
+            key,
+            value,
+        })?;
     }
     Ok(())
 }
@@ -227,6 +240,22 @@ pub(crate) fn printed_path(bytes: &[u8]) -> Option<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A `git` that is there and does not start, as when the computer is out of processes.
+    #[cfg(unix)]
+    #[test]
+    fn only_a_missing_git_leaves_nothing_to_guard() {
+        let folder = tempfile::tempdir().expect("folder");
+        let place = Place::Around(folder.path().to_path_buf());
+        let environment = [(OsString::from("PATH"), folder.path().into())];
+        let read = || {
+            let collect = |stdout| read_up_to(stdout, 1);
+            pre_read(&place, &environment, &["--version"], collect).map(|read| read.is_some())
+        };
+        assert!(matches!(read(), Ok(false)), "no git at all");
+        std::fs::write(folder.path().join("git"), "").expect("no program");
+        assert!(matches!(read(), Err(HardeningError::ConfigReadUnfinished)));
+    }
 
     #[test]
     fn a_stream_ending_exactly_at_the_limit_is_whole() {

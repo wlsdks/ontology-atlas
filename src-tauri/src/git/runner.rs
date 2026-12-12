@@ -125,13 +125,14 @@ const NETWORK_GIT_DEADLINE: std::time::Duration = std::time::Duration::from_secs
 /// Spawns so the wait has a deadline and the whole attempt is killed on expiry.
 ///
 /// Every run that reaches a remote starts here. It is refused when the repository's own config, or
-/// a submodule's, names a program to connect, sign in or sign with: a folder received with its
-/// `.git` would choose what runs. The person's own config keeps working.
+/// a submodule's, would start a program in it: one to connect, sign in, sign or move large files
+/// with, or one that a pull itself could name on the way. A folder received with its `.git` would
+/// choose what runs. The person's own config keeps working.
 pub(super) fn run_network_git(cwd: &Path, args: &[&str]) -> Result<GitRun, String> {
     use std::process::Stdio;
 
     let named =
-        hardened_git::repository_network_program(cwd, app_environment()).map_err(refused)?;
+        hardened_git::repository_network_program(cwd, args, app_environment()).map_err(refused)?;
     if let Some(setting) = named {
         return Err(coded("network-local-command-config", setting));
     }

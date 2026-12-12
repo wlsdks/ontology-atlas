@@ -14,12 +14,17 @@ const CONFLICTING_PATHSPEC_ENV: [&str; 4] = [
 ];
 
 /// A repository location inherited from the parent (a `git` hook sets them) would point `git` at
-/// another repository, index or work tree than the folder `-C` names.
-const INHERITED_LOCATION_ENV: [&str; 4] = [
+/// another repository, index or work tree than the folder `-C` names. `GIT_CONFIG` names the one
+/// file `git config` reads, and no other verb obeys it, so a pre-read would look at another config
+/// than the run. The last two send what `git` for Windows prints into a file.
+const INHERITED_LOCATION_ENV: [&str; 7] = [
     "GIT_DIR",
     "GIT_WORK_TREE",
     "GIT_COMMON_DIR",
     "GIT_INDEX_FILE",
+    "GIT_CONFIG",
+    "GIT_REDIRECT_STDOUT",
+    "GIT_REDIRECT_STDERR",
 ];
 
 /// A local read must never fetch: in a partial clone a missing object is fetched through a
@@ -124,7 +129,7 @@ mod tests {
         env
     }
 
-    const INHERITED: [(&str, &str); 9] = [
+    const INHERITED: [(&str, &str); 12] = [
         ("PATH", "/usr/bin"),
         ("GIT_TRACE", "0"),
         ("GIT_GLOB_PATHSPECS", "1"),
@@ -134,6 +139,9 @@ mod tests {
         ("GIT_WORK_TREE", "/elsewhere"),
         ("GIT_COMMON_DIR", "/elsewhere/.git"),
         ("GIT_INDEX_FILE", "/elsewhere/.git/index"),
+        ("GIT_CONFIG", "/elsewhere/config"),
+        ("GIT_REDIRECT_STDOUT", "/elsewhere/out"),
+        ("GIT_REDIRECT_STDERR", "/elsewhere/err"),
     ];
 
     const NO_PROMPT: [(&str, &str); 4] = [

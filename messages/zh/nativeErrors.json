@@ -68,7 +68,7 @@
   "push-tracking-not-set": "提交已发送，但无法设置分支的远程跟踪。再次发送前请检查 Git 连接。",
   "push-multiple-destinations": "此远程有多个推送地址，因此没有发送任何内容。请在 Git 中选择一个地址后重试。",
   "push-existing-upstream": "此分支已有的远程配置无法确认，因此没有发送。请在 Git 中检查远程配置和已获取的分支。",
-  "network-local-command-config": "没有发送或接收任何内容。此仓库自己的 Git 设置指定了用于连接、登录或签名的程序，而 Atlas 不会运行它。请在自己的终端中执行这一步，或把该设置移到全局 Git 配置。",
+  "network-local-command-config": "没有发送或接收任何内容。此仓库自己的 Git 设置可以在这一步中启动程序，因此 Atlas 没有执行。请在自己的终端中执行这一步，或把该设置移到全局 Git 配置。",
   "remote-unreachable": "无法连接远程仓库。请确认地址正确，并且你有访问权限。",
   "remote-auth": "远程拒绝了登录。请检查这台电脑正在使用的凭据。",
   "pre-commit-hook": "提交钩子阻止了提交。请先处理钩子报告的问题，再重新提交。",

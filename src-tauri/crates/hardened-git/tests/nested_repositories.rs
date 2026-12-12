@@ -284,11 +284,25 @@ fn a_network_program_is_named_when_the_repository_sets_it_and_not_when_the_perso
         ("gpg.program", "gpg.program"),
         ("gpg.ssh.program", "gpg.<format>.program"),
         ("gpg.ssh.defaultKeyCommand", "gpg.ssh.defaultKeyCommand"),
+        ("lfs.standaloneTransferAgent", "lfs.standalonetransferagent"),
+        (
+            "lfs.https://me:secret@host.example/x.standaloneTransferAgent",
+            "lfs.standalonetransferagent",
+        ),
+        (
+            "lfs.CustomTransfer.a.path",
+            "lfs.customtransfer.<name>.path",
+        ),
+        (
+            "lfs.customtransfer.a.args",
+            "lfs.customtransfer.<name>.args",
+        ),
     ];
     let base = TempDir::new("network-program");
     let source = filtered_repository(&base, "source");
     let named = |repo: &Path, environment| {
-        repository_network_program(repo, Some(environment)).expect("the config is readable")
+        repository_network_program(repo, &["fetch"], Some(environment))
+            .expect("the config is readable")
     };
     for (index, (key, setting)) in cases.into_iter().enumerate() {
         let repo = new_repository(&base, &format!("own-{index}"));
@@ -435,10 +449,79 @@ fn a_repository_made_below_the_last_one_is_the_one_read() {
     assert_eq!(hardened(&inner, &STATUS).stdout_text(), "");
 }
 
+/// `git` looks at the kind of an entry's mode alone, so an index may write the rest as it likes.
+#[test]
+fn a_submodule_is_found_whatever_else_its_mode_says() {
+    let base = TempDir::new("odd-mode");
+    let repo = new_repository(&base, "repo");
+    let nested = filtered_repository(&base, "repo/nested");
+    record(&repo, "nested");
+    let index = repo.join(".git/index");
+    let mut bytes = std::fs::read(&index).expect("index");
+    let recorded = [0, 0, 0xe0, 0];
+    let at = bytes
+        .windows(recorded.len())
+        .position(|four| four == recorded)
+        .expect("the mode of a submodule");
+    bytes[at..at + recorded.len()].copy_from_slice(&[0, 1, 0xe1, 0xed]);
+    // Zeros say "no checksum" (`index.skipHash`).
+    let checksum = bytes.len() - 20;
+    bytes[checksum..].fill(0);
+    std::fs::write(&index, bytes).expect("index");
+    plant_lying_filter(&nested);
+    assert_status_is_clean_only_when_hardened("odd mode", &repo);
+}
+
 #[cfg(unix)]
 mod planted_programs {
     use super::*;
     use std::os::unix::fs::PermissionsExt;
+
+    /// Starting a `git` for each submodule would take longer than the `git status` it guards.
+    #[test]
+    fn a_submodule_that_names_no_program_is_read_without_starting_git() {
+        let base = TempDir::new("starts");
+        let source = filtered_repository(&base, "source");
+        let real = std::env::split_paths(&std::env::var_os("PATH").expect("PATH"))
+            .map(|folder| folder.join("git"))
+            .find(|git| git.is_file())
+            .expect("git");
+        let bin = base.join("bin");
+        std::fs::create_dir(&bin).expect("bin");
+        let log = base.join("starts.log");
+        let script = format!(
+            "#!/bin/sh\necho start >> '{}'\nexec '{}' \"$@\"\n",
+            log.display(),
+            real.display()
+        );
+        std::fs::write(bin.join("git"), script).expect("script");
+        std::fs::set_permissions(bin.join("git"), std::fs::Permissions::from_mode(0o755))
+            .expect("chmod");
+        let starts = |repo: &Path, args: &[&str]| {
+            let _ = std::fs::remove_file(&log);
+            let mut environment = isolated_environment();
+            environment.retain(|(name, _)| name != "PATH");
+            let path = format!("{}:/usr/bin:/bin", bin.display());
+            environment.push(("PATH".into(), path.into()));
+            let argv: Vec<String> = args.iter().map(ToString::to_string).collect();
+            hardened_git::hardened_git_argv(repo, &argv, false, &environment).expect("argv");
+            std::fs::read_to_string(&log)
+                .unwrap_or_default()
+                .lines()
+                .count()
+        };
+        let with_submodules = |count: usize| {
+            let repo = new_repository(&base, &format!("with-{count}"));
+            for index in 0..count {
+                add_submodule(&repo, &source, &format!("vendor/{index}"));
+            }
+            repo
+        };
+        let (one, four) = (with_submodules(1), with_submodules(4));
+        for args in [["status", "--porcelain"], ["fetch", "--all"]] {
+            assert_eq!(starts(&four, &args), starts(&one, &args), "{args:?}");
+        }
+    }
 
     /// `git` prints the folder with one line feed behind it, and a name may end like a line.
     #[test]

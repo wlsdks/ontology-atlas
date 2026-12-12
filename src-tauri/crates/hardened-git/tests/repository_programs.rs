@@ -9,7 +9,9 @@ use std::ffi::OsString;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
-use hardened_git::{run_git, GitInvocation, GitOutput, GitRunError, HardeningError};
+use hardened_git::{
+    repository_network_program, run_git, GitInvocation, GitOutput, GitRunError, HardeningError,
+};
 use support::{
     commit_note, isolated_environment, new_repository, plain_git, plain_git_lenient, TempDir,
 };
@@ -118,6 +120,61 @@ fn a_driver_is_replaced_by_the_text_merge_whatever_its_name_and_however_it_is_ch
         assert!(merged.success(), "{name:?}: {}", merged.stderr_text());
         assert_eq!(merged_note(&repo, &merged.stdout_text()), BOTH, "{name:?}");
     }
+}
+
+/// `true` is the usual way to say "keep our version of this file", and `:` the shell's word for it.
+/// Nothing of the repository runs, so the person's wish stands.
+#[test]
+fn a_driver_that_only_answers_yes_keeps_this_side() {
+    let folder = TempDir::new("keep-ours");
+    let ours = std::str::from_utf8(OURS).expect("text");
+    for (index, (driver, expected)) in [
+        ("true", ours),
+        ("\" : \"", ours),
+        ("\"  true \"", ours),
+        ("\"true; exit 0\"", BOTH),
+        ("true %A", BOTH),
+        ("/bin/true", BOTH),
+        // `git` takes the last value.
+        ("true\n\tdriver = exit 0", BOTH),
+        ("exit 0\n\tdriver = true", ours),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let repo = two_sides(
+            &folder,
+            &format!("repo-{index}"),
+            "*.md merge=ours\n",
+            [BASE, OURS, THEIRS],
+        );
+        append_config(
+            &repo,
+            format!("[merge \"ours\"]\n\tdriver = {driver}\n").as_bytes(),
+        );
+        let merged = hardened(&repo, &MERGE_TREE);
+        assert!(merged.success(), "{driver:?}: {}", merged.stderr_text());
+        assert_eq!(
+            merged_note(&repo, &merged.stdout_text()),
+            expected,
+            "{driver:?}"
+        );
+    }
+}
+
+/// `git config` reads the file `GIT_CONFIG` names instead of the repository's, and no other verb
+/// does.
+#[test]
+fn a_config_file_named_in_the_environment_hides_no_program() {
+    let folder = TempDir::new("environment-config");
+    let repo = two_sides(&folder, "repo", "*.md merge=evil\n", [BASE, OURS, THEIRS]);
+    append_config(&repo, driver_that_keeps_this_side("evil").as_bytes());
+    let empty = folder.join("empty.cfg");
+    std::fs::write(&empty, "").expect("config");
+    let mut environment = isolated_environment();
+    environment.push(("GIT_CONFIG".into(), empty.into_os_string()));
+    let merged = try_hardened(&repo, &MERGE_TREE, environment).expect("runs");
+    assert_eq!(merged_note(&repo, &merged.stdout_text()), BOTH);
 }
 
 #[test]
@@ -370,6 +427,158 @@ mod planted_programs {
             let merged = try_hardened(&repo, &MERGE_TREE, environment.clone()).expect("runs");
             assert_eq!(merged_note(&repo, &merged.stdout_text()), "mine\n");
         }
+    }
+
+    /// Like `git-lfs`, a filter of the person's that asks `git` for `lfs.extension.<name>.clean` and
+    /// runs it. The repository only names the extension.
+    #[test]
+    fn an_extension_of_the_persons_filter_does_not_run() {
+        for name in ["extension.x", "Extension.X"] {
+            let folder = TempDir::new("lfs-extension");
+            let own = folder.join("own.cfg");
+            let key = format!("lfs.{name}.clean");
+            std::fs::write(
+                &own,
+                format!("[filter \"lfs\"]\n\tclean = eval \\\"$(git config {key})\\\"\n"),
+            )
+            .expect("own config");
+            let mut environment = isolated_environment();
+            environment.retain(|(name, _)| name != "GIT_CONFIG_GLOBAL");
+            environment.push(("GIT_CONFIG_GLOBAL".into(), own.into_os_string()));
+            let repo = new_repository(&folder, "repo");
+            std::fs::write(repo.join(".gitattributes"), "*.bin filter=lfs\n").expect("attributes");
+            std::fs::write(repo.join("a.bin"), "data\n").expect("file");
+            let marker = folder.join("EXECUTED");
+            set(&repo, &key, &format!("{}; cat", touch(&marker)));
+
+            let added = try_hardened(&repo, &["add", "--", "a.bin"], environment).expect("runs");
+            assert!(added.success(), "{}", added.stderr_text());
+            assert!(!marker.exists(), "{name}: the extension ran");
+            assert_eq!(
+                plain_git(&repo, &["cat-file", "blob", ":a.bin"]),
+                "data\n",
+                "{name}: the person's own filter still ran, with an extension that changes nothing"
+            );
+        }
+    }
+
+    /// `repo`, whose own config includes its tracked file `settings.conf`, and whose `origin` has a
+    /// commit that writes `settings` there.
+    fn reads_its_config_from_a_tracked_file(base: &TempDir, settings: &str) -> PathBuf {
+        let origin = new_repository(base, "origin");
+        std::fs::write(origin.join("settings.conf"), "").expect("settings");
+        std::fs::write(origin.join(".gitattributes"), "late.md filter=late\n").expect("attributes");
+        std::fs::write(origin.join("late.md"), "late\n").expect("late");
+        commit_note(&origin);
+        plain_git(base.path(), &["clone", "-q", "origin", "repo"]);
+        let repo = base.join("repo");
+        support::seed_identity(&repo);
+        set(&repo, "include.path", "../settings.conf");
+        std::fs::write(origin.join("settings.conf"), settings).expect("settings");
+        std::fs::write(origin.join("theirs.md"), "x\n").expect("theirs");
+        plain_git(&origin, &["add", "-A"]);
+        plain_git(&origin, &["commit", "-qm", "theirs"]);
+        repo
+    }
+
+    /// The pull writes the file its config is read from, so the name of the program comes too late
+    /// to be turned off: what would read it again does not start.
+    #[test]
+    fn a_pull_starts_no_program_that_the_same_pull_names() {
+        type Plant = fn(&Path, &str) -> String;
+        let by_stash: Plant = |repo, touch| {
+            set(repo, "merge.autoStash", "true");
+            std::fs::write(repo.join("late.md"), "unsaved\n").expect("edit");
+            format!("[filter \"late\"]\n\tclean = \"{touch}; cat\"\n\tsmudge = \"{touch}; cat\"\n")
+        };
+        // Two packs are one too many for the settings that arrive, and not for those before.
+        let by_clean_up: Plant = |repo, touch| {
+            plain_git(repo, &["repack", "-q", "-d"]);
+            set(repo, "fetch.unpackLimit", "1");
+            format!(
+                "[gc]\n\tauto = 1\n\tautoPackLimit = 1\n\tautoDetach = false\n\
+                 [maintenance]\n\tstrategy = gc\n\tautoDetach = false\n\
+                 [gc]\n\trecentObjectsHook = \"{touch}; true\"\n\
+                 [hook \"late\"]\n\tevent = pre-auto-gc\n\tcommand = \"{touch}\"\n"
+            )
+        };
+        for (label, plant) in [("stash", by_stash), ("clean-up", by_clean_up)] {
+            for guarded in [false, true] {
+                let base = TempDir::new("late");
+                let marker = base.join("EXECUTED");
+                let repo = reads_its_config_from_a_tracked_file(&base, "");
+                let settings = plant(&repo, &touch(&marker));
+                let origin = base.join("origin");
+                std::fs::write(origin.join("settings.conf"), settings).expect("settings");
+                plain_git(&origin, &["commit", "-qam", "settings"]);
+                if guarded {
+                    let pulled = hardened(&repo, &PULL);
+                    assert!(pulled.success(), "{label}: {}", pulled.stderr_text());
+                } else {
+                    plain_git_lenient(&repo, &PULL);
+                }
+                assert!(repo.join("theirs.md").exists(), "{label}: the pull merges");
+                assert_eq!(marker.exists(), !guarded, "{label}: guarded {guarded}");
+            }
+        }
+    }
+
+    /// Two things read the config after a pull wrote its files: the person's own filter program, and
+    /// a merge strategy that is a script. A pull that could change the config for one is refused.
+    #[test]
+    fn a_pull_that_could_rename_a_program_for_a_late_reader_is_refused() {
+        let base = TempDir::new("late-reader");
+        let own = base.join("own.cfg");
+        std::fs::write(&own, "[filter \"lfs\"]\n\tprocess = git-lfs\n").expect("own config");
+        let with_lfs = || {
+            let mut environment = isolated_environment();
+            environment.retain(|(name, _)| name != "GIT_CONFIG_GLOBAL");
+            environment.push(("GIT_CONFIG_GLOBAL".into(), own.clone().into_os_string()));
+            environment
+        };
+        let repo = reads_its_config_from_a_tracked_file(&base, "");
+        let refused = |args: &[&str], environment| {
+            repository_network_program(&repo, args, Some(environment)).expect("readable")
+        };
+        let include = Some("include.path".to_string());
+        assert_eq!(refused(&PULL, isolated_environment()), None, "no reader");
+        assert_eq!(refused(&PULL, with_lfs()), include);
+        assert_eq!(refused(&["fetch"], with_lfs()), None, "writes no file");
+        for (key, value) in [
+            ("pull.twohead", "resolve"),
+            ("branch.main.mergeOptions", "--strategy=resolve"),
+        ] {
+            set(&repo, key, value);
+            assert_eq!(refused(&PULL, isolated_environment()), include, "{key}");
+            plain_git(&repo, &["config", "--unset", key]);
+        }
+        for branch in ["one", "two"] {
+            plain_git(&repo, &["config", "--add", "branch.x.merge", branch]);
+        }
+        assert_eq!(
+            refused(&PULL, isolated_environment()),
+            include,
+            "an octopus"
+        );
+        plain_git(&repo, &["config", "--unset-all", "branch.x.merge"]);
+
+        set(&repo, "include.path", "outside-the-tree.cfg");
+        assert_eq!(refused(&PULL, with_lfs()), None, "below .git");
+        std::fs::write(
+            repo.join(".git/outside-the-tree.cfg"),
+            "[include]\n\tpath = ../a\n",
+        )
+        .expect("include");
+        assert_eq!(
+            refused(&PULL, with_lfs()),
+            include,
+            "an include of an include"
+        );
+
+        plain_git(&repo, &["config", "--unset", "include.path"]);
+        std::fs::rename(repo.join(".git/config"), repo.join("settings.conf")).expect("move");
+        std::os::unix::fs::symlink("../settings.conf", repo.join(".git/config")).expect("link");
+        assert_eq!(refused(&PULL, with_lfs()).as_deref(), Some(".git/config"));
     }
 
     fn name_a_hook(repo: &Path, marker: &Path, event: &str) {

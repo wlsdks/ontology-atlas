@@ -8,11 +8,14 @@ and it and `confined-files` are the only crates that may name `std::process`.
 
 | File | Owns |
 |---|---|
-| `src/argv.rs` | The argument list of a run: no bare or embedded repository, no fsmonitor, literal pathspecs, no `log.follow`, hooks off except for the snapshot commit, no `ext::` transport, no diff, textconv or signature program |
+| `src/argv.rs` | The argument list of a run: no bare or embedded repository, no fsmonitor, literal pathspecs, no `log.follow`, hooks off except for the snapshot commit, no diff, textconv or signature program, and on a network run no `ext::` transport, no submodule update, no automatic clean-up and no stash of unsaved edits |
 | `src/environment.rs` | The environment of a run: no setting that conflicts with literal paths or relocates the repository, no prompt, no editor, and on a read no lazy fetch, no transport and no index write |
-| `src/config_overrides.rs` | Turning off the programs a repository's own config names: a filter becomes identity, a merge driver becomes `git`'s text merge, each unless the person's own config gives that name a program, and a named hook, an alias that stands in for a missing helper, a helper that is a file of the repository, `core.alternateRefsCommand` and `gc.recentObjectsHook` do not start |
-| `src/named_programs.rs` | Which programs those are, read from the config and kept until a file that decided it changes; a config that includes other files is read for every run |
-| `src/nested_repositories.rs` | Whose config counts: `git status` runs `git` in every checked-out submodule and a pull may run it in any that is kept, so theirs are read too, at any depth, within a bound on count and time |
+| `src/config_overrides.rs` | Turning off the programs a repository's own config names: a filter and a `git-lfs` extension become identity, a merge driver becomes `git`'s text merge, each unless the person's own config gives that name a program, and a named hook, an alias that stands in for a missing helper, a helper that is a file of the repository, `core.alternateRefsCommand` and `gc.recentObjectsHook` do not start |
+| `src/program_keys.rs` | The one table of the keys that name a program; what `git config` is asked for and what a config's text is searched for both come from it |
+| `src/named_programs.rs` | What each of those keys comes to, kept until a file that decided it changes; a config that includes other files is read for every run |
+| `src/nested_repositories.rs` | Whose config counts: `git status` runs `git` in every checked-out submodule and a pull may run it in any that is kept, so theirs are read too, at any depth, within a bound on count and time that only a folder made for it meets |
+| `src/direct_read.rs` | Reading a config's text and an index without `git`, so that a submodule that names no program and holds no other repository costs no process; what these readers do not know for sure they leave to `git` |
+| `src/late_config.rs` | Whether a pull could change the repository's config for a program that reads it afterwards: the config comes from a file of the working tree, and a filter program of the person's or a merge strategy that is a script would start |
 | `src/repository_files.rs` | Where a repository keeps its files, and the stamps (size, times, inode) that say whether they are still the ones read |
 | `src/pre_read.rs` | The `git` runs made before the one asked for, with a time limit and a size limit: the run is refused when one cannot finish, cannot read the config, or finds a name that cannot be turned off |
 | `src/runner.rs` | `hardened_command`, the one way to start a hardened `git`, and `run_git`: one process, bounded output on both streams, a timeout, standard input, no console window |
@@ -30,9 +33,14 @@ reaches and compares the merge with `git`'s own, `tests/nested_repositories.rs` 
 submodules and for a config that changes between two runs, and `tests/typed_reads.rs` holds the
 typed reads against real repositories.
 
-The programs a network run connects, signs in and signs with (`core.sshCommand`, `core.gitProxy`,
-`credential.helper`, `remote.<name>.uploadpack`, `receivepack` and `vcs`, `gpg.program`,
-`gpg.<format>.program`, `gpg.ssh.defaultKeyCommand`) are not turned off, because a fetch or a
-signature would fail without saying why. `repository_network_program` names the first one that the
-repository or a submodule sets, and the app's network commands refuse to run when there is one. The
-same settings in the person's global config keep working.
+A merge driver whose whole value is `true` or `:` stays as it is. It says "keep our version of this
+file", and no program of the repository runs for it.
+
+The programs a network run connects, signs in, signs and moves large files with (`core.sshCommand`,
+`core.gitProxy`, `credential.helper`, `remote.<name>.uploadpack`, `receivepack` and `vcs`,
+`gpg.program`, `gpg.<format>.program`, `gpg.ssh.defaultKeyCommand`, `lfs.standalonetransferagent`,
+`lfs.customtransfer.<name>.path` and `args`) are not turned off, because a fetch, a signature or a
+download would fail without saying why. `repository_network_program` names the first one that the
+repository or a submodule sets, or for a pull the setting `src/late_config.rs` found, and the app's
+network commands refuse to run when there is one. The same settings in the person's global config
+keep working.

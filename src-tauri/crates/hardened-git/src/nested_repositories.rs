@@ -1,8 +1,8 @@
 //! The repositories inside a repository, and the programs their own configs name.
 //!
 //! `git status` runs `git` inside every checked-out submodule, a pull may run it inside any, and each
-//! reads its own config. `git` hands the `-c` values of the outer run on
-//! to those runs, so one set of overrides turns off what every repository in reach names.
+//! reads its own config. `git` hands the `-c` values of the outer run on to those runs, so one set
+//! of overrides turns off what every repository in reach names.
 
 use std::collections::{HashMap, HashSet};
 use std::fs;
@@ -11,16 +11,19 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
+use crate::direct_read::is_repository_mode;
 use crate::named_programs::{NamedPrograms, ReadRepository};
 use crate::pre_read::{pre_read, printed_path, Environment, Place};
 use crate::repository_files::{rev_parse_path, RepositoryFiles, Watched};
 use crate::HardeningError;
 
-/// `git status` itself starts a `git` per submodule, so past this it takes many seconds.
-pub(crate) const NESTED_LIMIT: usize = 512;
+/// Past these a run is refused, so that a folder made for it cannot hold the app for good. A
+/// submodule costs a few small reads, and `git status` itself starts a `git` in each, so a
+/// repository people work in stays far below.
+pub(crate) const NESTED_LIMIT: usize = 100_000;
 /// Folders looked through below `.git/modules`.
 const MODULE_FOLDER_LIMIT: usize = 8 * NESTED_LIMIT;
-const NESTED_TIMEOUT: Duration = Duration::from_secs(20);
+const NESTED_TIMEOUT: Duration = Duration::from_secs(120);
 
 /// Whose programs a run may start.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -301,7 +304,16 @@ fn recorded_in(
             return Ok(Arc::clone(folders));
         }
     }
-    let folders = Arc::new(read_recorded(place, environment)?);
+    let records_none = repository.names_none
+        && repository
+            .files
+            .as_ref()
+            .is_some_and(|files| files.index_records_no_repository());
+    let folders = Arc::new(if records_none {
+        Vec::new()
+    } else {
+        read_recorded(place, environment)?
+    });
     if let (Some(stamps), Ok(mut all)) = (stamps, kept().lock()) {
         if stamps.is_settled() {
             all.insert(place.clone(), (stamps, Arc::clone(&folders)));
@@ -352,12 +364,18 @@ fn recorded_repositories(printed: impl Read, limit: usize) -> (Vec<Vec<u8>>, boo
         }
         // `<mode> <object> <stage> TAB <path> NUL`.
         let entry = entry.strip_suffix(&[0]).unwrap_or(&entry);
-        let Some(rest) = entry.strip_prefix(b"160000 ") else {
-            continue;
-        };
+        let mut parts = entry.splitn(2, |byte| *byte == b' ');
+        let mode = parts
+            .next()
+            .and_then(|mode| std::str::from_utf8(mode).ok())
+            .and_then(|mode| u32::from_str_radix(mode, 8).ok());
+        let rest = parts.next().unwrap_or_default();
         let Some(tab) = rest.iter().position(|byte| *byte == b'\t') else {
             continue;
         };
+        if !mode.is_some_and(is_repository_mode) {
+            continue;
+        }
         let path = rest.get(tab + 1..).unwrap_or_default();
         // An unmerged entry is printed once per side.
         if paths.last().is_some_and(|last| last == path) {
@@ -376,10 +394,46 @@ mod tests {
 
     const OBJECT: &str = "0123456789012345678901234567890123456789";
 
+    /// As for a config: two writes can share a stamp, so an index written just now is read again.
+    #[test]
+    fn what_an_index_written_just_now_records_is_not_kept() {
+        let folder = tempfile::tempdir().expect("folder");
+        let repo = folder.path();
+        for args in [
+            vec!["init", "-q"],
+            vec!["update-index", "--force-write-index"],
+        ] {
+            let done = std::process::Command::new("git")
+                .args(&args)
+                .current_dir(repo)
+                .status();
+            assert!(done.expect("git").success(), "{args:?}");
+        }
+        let settle = |file: &str| {
+            let long_ago = std::time::SystemTime::now() - Duration::from_secs(60);
+            std::fs::File::options()
+                .append(true)
+                .open(repo.join(file))
+                .and_then(|file| file.set_modified(long_ago))
+                .expect("old file");
+        };
+        settle(".git/config");
+        let environment: Vec<_> = std::env::vars_os().collect();
+        let place = Place::Around(repo.to_path_buf());
+        let is_kept = || {
+            let repository = ReadRepository::at(&place, &environment).expect("config");
+            recorded_in(&place, &repository, &environment).expect("index");
+            kept().lock().expect("lock").contains_key(&place)
+        };
+        assert!(!is_kept());
+        settle(".git/index");
+        assert!(is_kept());
+    }
+
     #[test]
     fn only_entries_with_the_mode_of_a_repository_are_paths() {
         let printed = format!(
-            "100644 {OBJECT} 0\t160000 a\0160000 {OBJECT} 0\tvendor/a b\0160000 {OBJECT} 1\tc\0160000 {OBJECT} 2\tc\0"
+            "100644 {OBJECT} 0\t160000 a\0360755 {OBJECT} 0\tvendor/a b\0160000 {OBJECT} 1\tc\0160000 {OBJECT} 2\tc\0"
         );
         let (paths, over) = recorded_repositories(printed.as_bytes(), 2);
         assert_eq!(paths, [b"vendor/a b".to_vec(), b"c".to_vec()]);

@@ -4,6 +4,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::{Arc, Mutex, OnceLock};
 
 use crate::pre_read::{read_config, ConfigEntry, Environment, Place};
+use crate::program_keys::pattern;
 use crate::repository_files::{RepositoryFiles, Watched};
 use crate::HardeningError;
 
@@ -15,13 +16,19 @@ pub(crate) const CONFIG_OUTPUT_LIMIT: u64 = 1024 * 1024;
 pub(crate) struct NamedPrograms {
     /// Each filter, and whether it defines a process filter.
     pub(crate) filters: BTreeMap<String, bool>,
-    pub(crate) merge_drivers: BTreeSet<String>,
+    /// Each merge driver, and whether it only answers "merged" (see [`only_answers_yes`]).
+    pub(crate) merge_drivers: BTreeMap<String, bool>,
     pub(crate) hooks: BTreeSet<String>,
+    /// Keys of the commands a `git-lfs` extension passes every file through.
+    pub(crate) lfs_extensions: BTreeSet<String>,
     /// Keys an empty value turns into a failure to start.
     pub(crate) emptied: BTreeSet<String>,
     pub(crate) alternate_refs_command: bool,
     pub(crate) recent_objects_hook: bool,
-    /// The first setting that names a program for connecting, signing in or signing.
+    /// The first setting that names a program for connecting, signing in, signing or moving files:
+    /// people set them per repository, and without them their fetch or signature fails without a
+    /// word, so this crate turns none of them off. [`crate::repository_network_program`] names the
+    /// setting, and the app's network commands refuse to run.
     pub(crate) network: Option<String>,
     /// Folders the config gives to submodules' repositories (`submodule.<name>.gitdir`).
     pub(crate) module_git_dirs: BTreeSet<Vec<u8>>,
@@ -34,25 +41,13 @@ pub(crate) struct NamedPrograms {
 /// `worktree` is `.git/config.worktree`, read only when the repository enables it, as `git` does.
 /// The person's own global and system scopes are left alone, so their LFS or git-crypt filters and
 /// their merge drivers keep working.
-const REPOSITORY_SCOPES: [&[u8]; 2] = [b"local", b"worktree"];
+pub(crate) const REPOSITORY_SCOPES: [&[u8]; 2] = [b"local", b"worktree"];
 
-/// The keys that name a program for a verb this crate's callers run, and those that say where
-/// else to look. Section and last part are in lower case, as `git config` prints them.
-///
-/// `git` starts a remote or credential helper as `git remote-<helper>`, and an alias answers for a
-/// helper that is not installed, so an alias by such a name is a program too.
-///
-/// The last three lines are the programs a network run connects, signs in and signs with. People
-/// set them per repository, and without them their fetch or signature fails, so this crate turns
-/// none of them off: [`crate::repository_network_program`] names the first one found, and the
-/// app's network commands refuse to run.
-const PROGRAM_KEYS: &str = "^(filter\\..*|merge\\..*\\.driver|hook\\..*|\
-     alias\\.(remote|credential)-.*|\
-     core\\.alternaterefscommand|gc\\.recentobjectshook|\
-     include\\.path|includeif\\..*\\.path|submodule\\..*\\.gitdir|\
-     core\\.(sshcommand|gitproxy)|credential\\..*helper|\
-     remote\\..*\\.(vcs|uploadpack|receivepack)|\
-     gpg\\.program|gpg\\..*\\.program|gpg\\.ssh\\.defaultkeycommand)$";
+/// `true` says "keep our version of this file" to a merge, a common idiom, and `:` is the shell's
+/// own word for it. Neither is a program of the repository, so such a driver stays as it is.
+fn only_answers_yes(driver: &[u8]) -> bool {
+    matches!(driver.trim_ascii(), b"true" | b":")
+}
 
 impl NamedPrograms {
     /// The programs the repository's own scopes name at `place`.
@@ -62,7 +57,7 @@ impl NamedPrograms {
         limit: u64,
     ) -> Result<Self, HardeningError> {
         let mut programs = Self::default();
-        read_config(place, environment, PROGRAM_KEYS, limit, |entry| {
+        read_config(place, environment, &pattern(), limit, |entry| {
             if REPOSITORY_SCOPES.contains(&entry.scope) {
                 programs.add(&entry)
             } else {
@@ -77,6 +72,7 @@ impl NamedPrograms {
             return Ok(());
         };
         let section = entry.key.get(..dot).unwrap_or_default();
+        let name = entry.key.get(dot + 1..).unwrap_or_default();
         // These name no program to turn off, so any name they hold is fine.
         match section {
             b"include" | b"includeif" => {
@@ -100,6 +96,25 @@ impl NamedPrograms {
                     return Ok(());
                 }
             }
+            b"alias" if !name.starts_with(b"remote-") && !name.starts_with(b"credential-") => {
+                return Ok(());
+            }
+            // `git-lfs` reads a key in any case.
+            b"lfs" => {
+                let name = name.to_ascii_lowercase();
+                let is = |start: &[u8], ends: [&[u8]; 2]| {
+                    name.starts_with(start) && ends.iter().any(|end| name.ends_with(end))
+                };
+                if name.ends_with(b"standalonetransferagent")
+                    || is(b"customtransfer.", [b".path", b".args"])
+                {
+                    self.name_network_program(entry.key);
+                    return Ok(());
+                }
+                if !is(b"extension.", [b".clean", b".smudge"]) {
+                    return Ok(());
+                }
+            }
             _ => {}
         }
         // `-c` ends the key at the first `=`, and an argument here is text, so a key with an `=` or
@@ -117,10 +132,15 @@ impl NamedPrograms {
                 *self.filters.entry(name.to_string()).or_default() |= last == "process";
             }
             ("merge", Some((name, _))) => {
-                self.merge_drivers.insert(name.to_string());
+                // `git` takes the last value.
+                let only_answers = only_answers_yes(entry.value);
+                self.merge_drivers.insert(name.to_string(), only_answers);
             }
             ("hook", Some((name, _))) => {
                 self.hooks.insert(name.to_string());
+            }
+            ("lfs", _) => {
+                self.lfs_extensions.insert(key.to_string());
             }
             ("alias" | "remote", _) => {
                 self.emptied.insert(key.to_string());
@@ -142,6 +162,9 @@ impl NamedPrograms {
             b"core.gitproxy" => "core.gitProxy",
             b"gpg.program" => "gpg.program",
             b"gpg.ssh.defaultkeycommand" => "gpg.ssh.defaultKeyCommand",
+            _ if is(b"lfs.", b".path") => "lfs.customtransfer.<name>.path",
+            _ if is(b"lfs.", b".args") => "lfs.customtransfer.<name>.args",
+            _ if is(b"lfs.", b"standalonetransferagent") => "lfs.standalonetransferagent",
             _ if is(b"gpg.", b".program") => "gpg.<format>.program",
             _ if is(b"credential.", b"helper") => "credential.helper",
             _ if is(b"remote.", b".vcs") => "remote.<name>.vcs",
@@ -151,13 +174,18 @@ impl NamedPrograms {
         self.network.get_or_insert_with(|| setting.to_string());
     }
 
-    /// Adds what `other`, the repository in `folder` inside this one, names.
+    pub(crate) fn include_other_files(&self) -> bool {
+        self.includes
+    }
+
+    /// Adds what `other`, the repository in `folder` inside this one, names. Its merge drivers stay
+    /// out: no run of this crate merges inside a submodule.
     pub(crate) fn merge(&mut self, other: &Self, folder: &str) {
         for (name, has_process) in &other.filters {
             *self.filters.entry(name.clone()).or_default() |= has_process;
         }
-        self.merge_drivers
-            .extend(other.merge_drivers.iter().cloned());
+        self.lfs_extensions
+            .extend(other.lfs_extensions.iter().cloned());
         self.hooks.extend(other.hooks.iter().cloned());
         self.emptied.extend(other.emptied.iter().cloned());
         self.alternate_refs_command |= other.alternate_refs_command;
@@ -175,6 +203,7 @@ impl NamedPrograms {
 struct Kept {
     files: Arc<RepositoryFiles>,
     programs: Option<(Watched, Arc<NamedPrograms>)>,
+    names_none: bool,
 }
 
 fn kept() -> &'static Mutex<HashMap<Place, Kept>> {
@@ -187,6 +216,8 @@ pub(crate) struct ReadRepository {
     /// `None` outside any repository.
     pub(crate) files: Option<Arc<RepositoryFiles>>,
     pub(crate) programs: Arc<NamedPrograms>,
+    /// The config's own text showed that it names no program, so no `git` was asked.
+    pub(crate) names_none: bool,
 }
 
 impl ReadRepository {
@@ -210,6 +241,7 @@ impl ReadRepository {
                         return Ok(Self {
                             files: Some(Arc::clone(&entry.files)),
                             programs: Arc::clone(programs),
+                            names_none: entry.names_none,
                         });
                     }
                 }
@@ -224,6 +256,7 @@ impl ReadRepository {
             return Ok(Self {
                 files,
                 programs: Arc::default(),
+                names_none: false,
             });
         }
         // Before the read, so a file that changes during it no longer matches its stamp.
@@ -231,11 +264,14 @@ impl ReadRepository {
             .as_ref()
             .filter(|files| files.may_be_kept())
             .map(|files| files.config_stamps());
-        let programs = Arc::new(NamedPrograms::read(
-            place,
-            environment,
-            CONFIG_OUTPUT_LIMIT,
-        )?);
+        let names_none = files
+            .as_ref()
+            .is_some_and(|files| files.config_names_no_program());
+        let programs = Arc::new(if names_none {
+            NamedPrograms::default()
+        } else {
+            NamedPrograms::read(place, environment, CONFIG_OUTPUT_LIMIT)?
+        });
         if let (Some(files), Some(watched), Ok(mut all)) = (&files, watched, kept().lock()) {
             let keep = !programs.includes && watched.is_settled();
             all.insert(
@@ -243,10 +279,15 @@ impl ReadRepository {
                 Kept {
                     files: Arc::clone(files),
                     programs: keep.then(|| (watched, Arc::clone(&programs))),
+                    names_none,
                 },
             );
         }
-        Ok(Self { files, programs })
+        Ok(Self {
+            files,
+            programs,
+            names_none,
+        })
     }
 
     /// The files, when what they decide may be kept beyond this run.
@@ -270,7 +311,8 @@ impl PersonsPrograms {
         environment: &Environment,
         limit: u64,
     ) -> Result<Self, HardeningError> {
-        const KEYS: &str = "^(filter\\..*\\.(clean|smudge|process)|merge\\..*\\.driver)$";
+        const KEYS: &str =
+            "^((filter|lfs)\\..*\\.(clean|smudge)|filter\\..*\\.process|merge\\..*\\.driver)$";
         let mut own = Self::default();
         read_config(place, environment, KEYS, limit, |entry| {
             // A claimed name is text (see `NamedPrograms::add`), so another one is of no use here.
@@ -289,5 +331,73 @@ impl PersonsPrograms {
 
     pub(crate) fn get(&self, key: &str) -> Option<&str> {
         self.values.get(key).map(String::as_str)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::program_keys::{may_hold_one, samples};
+    use std::path::Path;
+    use std::time::{Duration, SystemTime};
+
+    fn git(repo: &Path, args: &[&str]) {
+        let done = std::process::Command::new("git")
+            .args(args)
+            .current_dir(repo)
+            .status();
+        assert!(done.expect("git").success(), "{args:?}");
+    }
+
+    /// Goes through the table, so a key added there is held to this too: the text that names it is
+    /// not passed over, `git` finds it by the pattern, and it comes to something.
+    #[test]
+    fn every_key_of_the_table_is_seen_in_the_text_found_by_git_and_acted_on() {
+        for key in samples() {
+            let folder = tempfile::tempdir().expect("folder");
+            let repo = folder.path();
+            git(repo, &["init", "-q"]);
+            let config = repo.join(".git/config");
+            let text = || std::fs::read(&config).expect("config");
+            assert!(!may_hold_one(&text()), "{key}: a new repository names none");
+            git(repo, &["config", &key, "some/value"]);
+            assert!(may_hold_one(&text()), "{key}: passed over");
+            assert!(
+                may_hold_one(&text().to_ascii_uppercase()),
+                "{key}: in capitals"
+            );
+
+            let environment: Vec<_> = std::env::vars_os().collect();
+            let place = Place::Around(repo.to_path_buf());
+            let programs = NamedPrograms::read(&place, &environment, CONFIG_OUTPUT_LIMIT);
+            assert_ne!(
+                programs.expect("config"),
+                NamedPrograms::default(),
+                "{key}: without effect"
+            );
+        }
+    }
+
+    /// Two writes can share a stamp where a file system keeps coarse times, so what was read from
+    /// a file written just now is not kept.
+    #[test]
+    fn what_a_config_written_just_now_says_is_not_kept() {
+        let folder = tempfile::tempdir().expect("folder");
+        let repo = folder.path();
+        git(repo, &["init", "-q"]);
+        let environment: Vec<_> = std::env::vars_os().collect();
+        let place = Place::Around(repo.to_path_buf());
+        let is_kept = || {
+            ReadRepository::at(&place, &environment).expect("config");
+            let all = kept().lock().expect("lock");
+            all.get(&place).is_some_and(|kept| kept.programs.is_some())
+        };
+        assert!(!is_kept());
+        std::fs::File::options()
+            .append(true)
+            .open(repo.join(".git/config"))
+            .and_then(|file| file.set_modified(SystemTime::now() - Duration::from_secs(60)))
+            .expect("old config");
+        assert!(is_kept());
     }
 }

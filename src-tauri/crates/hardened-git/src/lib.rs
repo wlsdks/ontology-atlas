@@ -13,11 +13,14 @@
 
 mod argv;
 mod config_overrides;
+mod direct_read;
 mod environment;
 mod history_state;
+mod late_config;
 mod named_programs;
 mod nested_repositories;
 mod pre_read;
+mod program_keys;
 mod repo_path;
 mod repository;
 mod repository_files;

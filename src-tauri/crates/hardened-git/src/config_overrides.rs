@@ -3,11 +3,14 @@
 //! `git` runs programs a config names: a filter on add and checkout, a merge driver on a merge, a
 //! hook on many verbs. The repository chooses the names and no `git` flag takes a wildcard, so its
 //! config is read, and every name found is given a harmless value on the command line, which `git`
-//! reads last. The keys are those of gitattributes(5), git-hook(1) and git-config(1).
+//! reads last. The keys are those of gitattributes(5), git-hook(1),
+//! git-config(1) and git-lfs-config(5) (`crate::program_keys`).
 
 use std::path::Path;
 
-use crate::named_programs::{NamedPrograms, PersonsPrograms, CONFIG_OUTPUT_LIMIT};
+use crate::argv::subcommand_of;
+use crate::late_config::setting_read_late;
+use crate::named_programs::{NamedPrograms, PersonsPrograms, ReadRepository, CONFIG_OUTPUT_LIMIT};
 use crate::nested_repositories::{programs_in_reach, reach_of, Reach, NESTED_LIMIT};
 use crate::pre_read::{Environment, Place};
 use crate::HardeningError;
@@ -31,17 +34,27 @@ pub(crate) fn config_overrides_for(
     overrides_for(cwd, &programs, environment, CONFIG_OUTPUT_LIMIT)
 }
 
-/// The setting of the repository in `cwd`, or of one inside it, that names a program for
-/// connecting, signing in or signing, such as `core.sshCommand`; `None` when only the person's own
-/// config does. A run that reaches a remote would start it, and this crate does not turn it off:
-/// its caller refuses the run. `environment` is the one the run would start from; `None` is this
-/// process's.
-pub fn repository_network_program(
+/// The setting of the repository in `cwd`, or of one inside it, that would start a program in the
+/// network run `args` and that this crate does not turn off: one for connecting, signing in,
+/// signing or moving large files, such as `core.sshCommand`, and for a pull one through which the
+/// config can change on the way (`crate::late_config`). `None` when only the person's own config
+/// names one. The caller refuses the run. `environment` is the one the run would start from; `None`
+/// is this process's.
+pub fn repository_network_program<S: AsRef<str>>(
     cwd: &Path,
+    args: &[S],
     environment: Option<Vec<(std::ffi::OsString, std::ffi::OsString)>>,
 ) -> Result<Option<String>, HardeningError> {
     let environment = environment.unwrap_or_else(|| std::env::vars_os().collect());
-    programs_in_reach(cwd, &environment, Reach::Kept, NESTED_LIMIT).map(|programs| programs.network)
+    let programs = programs_in_reach(cwd, &environment, Reach::Kept, NESTED_LIMIT)?;
+    if programs.network.is_some() || subcommand_of(args) != Some("pull") {
+        return Ok(programs.network);
+    }
+    let outer = ReadRepository::at(&Place::Around(cwd.to_path_buf()), &environment)?;
+    match &outer.files {
+        Some(files) => setting_read_late(cwd, files, &outer.programs, &environment),
+        None => Ok(None),
+    }
 }
 
 /// The overrides every verb carries in `cwd`, from this process's environment, reading the config
@@ -97,7 +110,14 @@ fn overrides_for(
 ) -> Result<ConfigOverrides, HardeningError> {
     let mut overrides = ConfigOverrides::default();
     let every_verb = &mut overrides.every_verb;
-    let own = if programs.filters.is_empty() && programs.merge_drivers.is_empty() {
+    let replaced: Vec<&String> = programs
+        .merge_drivers
+        .iter()
+        .filter_map(|(name, only_answers)| (!only_answers).then_some(name))
+        .collect();
+    let claims_none =
+        programs.filters.is_empty() && programs.lfs_extensions.is_empty() && replaced.is_empty();
+    let own = if claims_none {
         PersonsPrograms::default()
     } else {
         PersonsPrograms::read(&Place::Around(cwd.to_path_buf()), environment, limit)?
@@ -116,7 +136,14 @@ fn overrides_for(
             push_pair(every_verb, format!("{key}={value}"));
         }
     }
-    for name in &programs.merge_drivers {
+    for key in &programs.lfs_extensions {
+        // `git-lfs` writes no extension down for a command that changes nothing.
+        push_pair(
+            every_verb,
+            format!("{key}={}", own.get(key).unwrap_or("cat")),
+        );
+    }
+    for name in replaced {
         let key = format!("merge.{name}.driver");
         let value = own.get(&key).unwrap_or(TEXT_MERGE);
         push_pair(every_verb, format!("{key}={value}"));

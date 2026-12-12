@@ -216,6 +216,11 @@ fn a_fetch_and_a_pull_refuse_a_program_the_repository_names() {
         ("gpg.program", "gpg.program"),
         ("gpg.ssh.program", "gpg.<format>.program"),
         ("gpg.ssh.defaultKeyCommand", "gpg.ssh.defaultKeyCommand"),
+        ("lfs.standalonetransferagent", "lfs.standalonetransferagent"),
+        (
+            "lfs.customtransfer.a.path",
+            "lfs.customtransfer.<name>.path",
+        ),
     ] {
         let program = key.rsplit('.').next().unwrap();
         let program = match program {
@@ -245,4 +250,115 @@ fn a_fetch_and_a_pull_refuse_a_program_the_repository_names() {
 
     git_pull(scratch.vault()).expect("a pull without such a setting works");
     assert!(scratch.work.join("two.md").exists());
+}
+
+/// A repository whose own config includes its tracked `settings.conf`, where another computer has
+/// pushed `settings`.
+fn reads_its_config_from_a_tracked_file(name: &str, settings: &str) -> Scratch {
+    let scratch = Scratch::new(name);
+    scratch.commit("settings.conf", "[user]\n");
+    scratch.commit(".gitattributes", "late.md filter=late\n");
+    scratch.commit("late.md", "late\n");
+    scratch.add_origin();
+    scratch.git(&["push", "-q", "-u", "origin", "main"]);
+    push_from_another_computer(&scratch, "settings.conf", settings);
+    scratch.git(&["config", "include.path", "../settings.conf"]);
+    scratch
+}
+
+/// Whether this computer's own config names a filter program, as Git LFS does. One may read the
+/// config late, so such a pull is refused here.
+fn has_filters_of_its_own(scratch: &Scratch) -> bool {
+    scratch
+        .git(&["config", "--name-only", "--get-regexp", "."])
+        .contains("filter.")
+}
+
+/// The pull brings the name of a filter, and a stash of unsaved edits would put them through it.
+/// The filter answers with other text, so the edit would be lost with no marker needed.
+#[test]
+fn a_pull_puts_no_unsaved_edit_through_a_filter_it_brings() {
+    let settings = "[filter \"late\"]\n\tclean = echo planted\n\tsmudge = echo planted\n";
+    let scratch = reads_its_config_from_a_tracked_file("pull-late-filter", settings);
+    scratch.git(&["config", "merge.autoStash", "true"]);
+    let edited = scratch.work.join("late.md");
+    std::fs::write(&edited, "unsaved\n").unwrap();
+
+    let refused = has_filters_of_its_own(&scratch);
+    let pulled = git_pull(scratch.vault()).map(|_| ());
+
+    assert_eq!(pulled.is_err(), refused, "{pulled:?}");
+    assert_eq!(
+        std::fs::read_to_string(scratch.work.join("settings.conf")).unwrap() == settings,
+        !refused
+    );
+    assert_eq!(std::fs::read_to_string(&edited).unwrap(), "unsaved\n");
+}
+
+/// Without a stash a pull stops where it would overwrite an unsaved edit, and the screen has words
+/// for that.
+#[test]
+fn a_pull_over_an_unsaved_edit_stops_and_says_so() {
+    let scratch = Scratch::new("pull-unsaved-edit");
+    scratch.commit("note.md", "one\n");
+    scratch.add_origin();
+    scratch.git(&["push", "-q", "-u", "origin", "main"]);
+    push_from_another_computer(&scratch, "note.md", "theirs\n");
+    scratch.git(&["config", "merge.autoStash", "true"]);
+    scratch.git(&["config", "rebase.autoStash", "true"]);
+    let before = scratch.git(&["rev-parse", "HEAD"]);
+    std::fs::write(scratch.work.join("note.md"), "unsaved\n").unwrap();
+
+    let stopped = git_pull(scratch.vault()).map(|_| ()).unwrap_err();
+
+    assert!(stopped.starts_with("local-changes"), "{stopped}");
+    assert_eq!(scratch.git(&["rev-parse", "HEAD"]), before);
+    assert_eq!(
+        std::fs::read_to_string(scratch.work.join("note.md")).unwrap(),
+        "unsaved\n"
+    );
+    assert_eq!(scratch.git(&["stash", "list"]), "");
+}
+
+/// A merge strategy that is a script starts `git` again after files were written, and that reads
+/// the config the pull brought.
+#[test]
+fn a_pull_whose_merge_would_read_the_config_it_brings_is_refused() {
+    let scratch = reads_its_config_from_a_tracked_file("pull-late-strategy", "[core]\n");
+    scratch.git(&["config", "pull.twohead", "resolve"]);
+    let before = scratch.git(&["rev-parse", "HEAD"]);
+    assert_eq!(
+        git_pull(scratch.vault()).map(|_| ()).unwrap_err(),
+        "network-local-command-config: include.path"
+    );
+    assert_eq!(scratch.git(&["rev-parse", "HEAD"]), before);
+    git_fetch(scratch.vault()).expect("a fetch writes no file");
+
+    scratch.git(&["config", "--unset", "pull.twohead"]);
+    let pulled = git_pull(scratch.vault()).map(|_| ());
+    assert_eq!(
+        pulled.is_err(),
+        has_filters_of_its_own(&scratch),
+        "the merge `git` does itself reads the config once: {pulled:?}"
+    );
+}
+
+/// "Keep our version of this file", said the usual way.
+#[test]
+fn a_pull_keeps_this_side_where_the_repository_asks_for_that() {
+    let scratch = Scratch::new("pull-keep-ours");
+    scratch.commit("note.md", "1\n2\n3\n4\n5\n");
+    scratch.commit(".gitattributes", "note.md merge=ours\n");
+    scratch.add_origin();
+    scratch.git(&["push", "-q", "-u", "origin", "main"]);
+    push_from_another_computer(&scratch, "note.md", "1 theirs\n2\n3\n4\n5\n");
+    scratch.commit("note.md", "1\n2\n3\n4\n5 ours\n");
+    scratch.git(&["config", "merge.ours.driver", "true"]);
+
+    git_pull(scratch.vault()).expect("the pull merges");
+
+    assert_eq!(
+        std::fs::read_to_string(scratch.work.join("note.md")).unwrap(),
+        "1\n2\n3\n4\n5 ours\n"
+    );
 }

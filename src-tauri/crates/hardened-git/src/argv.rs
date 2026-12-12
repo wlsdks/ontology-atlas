@@ -40,11 +40,23 @@ const HOOKS_HARDENING: [&str; 2] = ["-c", "core.hooksPath=/dev/null"];
 /// `ext::` transports run an arbitrary command; a hostile remote URL must not reach one. A pull
 /// leaves a submodule's files alone, as `git` does unless a setting says otherwise: the pull may be
 /// what records the submodule, and then its config was not among those read before the run.
-const NETWORK_HARDENING: [&str; 4] = [
+///
+/// A pull can write a file the config is read from, so nothing starts after it that would read the
+/// config again: no automatic clean-up, and no stash of unsaved edits, whose files `git` would
+/// filter anew. With such edits a pull stops where it would overwrite them, as it does by default.
+const NETWORK_HARDENING: [&str; 12] = [
     "-c",
     "protocol.ext.allow=never",
     "-c",
     "submodule.recurse=false",
+    "-c",
+    "maintenance.auto=false",
+    "-c",
+    "gc.auto=0",
+    "-c",
+    "merge.autoStash=false",
+    "-c",
+    "rebase.autoStash=false",
 ];
 
 const DIFF_FAMILY: [&str; 3] = ["diff", "log", "show"];
