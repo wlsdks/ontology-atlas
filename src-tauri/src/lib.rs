@@ -20,6 +20,7 @@ mod connectors;
 mod directory_handles;
 mod git;
 mod gray_area;
+mod harness_conflicts;
 #[allow(dead_code)]
 mod harness_improve;
 mod harness_scopes;
@@ -370,6 +371,7 @@ pub fn run() {
             harness_improve::runtime::commands::harness_improve_set_interval,
             harness_improve::runtime::commands::harness_improve_set_retention,
             harness_improve::runtime::commands::harness_improve_delete_history,
+            harness_conflicts::harness_conflicts_read,
             harness_scopes::read_harness_scopes,
             harness_scopes::pick_harness_scope_file,
             project_source::inspect_project_source,

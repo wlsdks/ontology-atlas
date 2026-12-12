@@ -219,7 +219,8 @@
     "cleanup": "{count} to clean up",
     "pointTo": "Show which worktrees",
     "mergedToday": "{count} merged today",
-    "mergedTodayOpen": "See them in Changes"
+    "mergedTodayOpen": "See them in Changes",
+    "conflicts": "{count, plural, one {# conflict} other {# conflicts}}"
   },
   "git": {
     "uncommitted": "{count, plural, one {# file changed, not committed} other {# files changed, not committed}}",

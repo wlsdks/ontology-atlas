@@ -27,6 +27,12 @@ describe('resolveAddressView', () => {
     expect(resolveAddressView(query('view=improve'), NO_IMPROVE)).toBe('context');
   });
 
+  it('keeps an address naming Conflicts while a repository is connected, drawn tab or not', () => {
+    expect(resolveAddressView(query('view=conflicts'), WITH_IMPROVE)).toBe('conflicts');
+    expect(resolveAddressView(query('view=conflicts'), EMPTY_IMPROVE)).toBe('conflicts');
+    expect(resolveAddressView(query('view=conflicts'), NO_IMPROVE)).toBe('context');
+  });
+
   it('sends every retired view to Context, and writes it back as Context', () => {
     for (const retired of ['overview', 'architecture', 'sensors', 'structure', 'coverage', 'guides']) {
       expect(resolveAddressView(query(`view=${retired}`), WITH_IMPROVE)).toBe('context');

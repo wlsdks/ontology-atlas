@@ -3,6 +3,7 @@ import { cn } from '@/shared/lib/cn';
 import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-reduced-motion';
 import { useTranslations } from 'use-intl';
 import { FolderGit2 } from 'lucide-react';
+import { useHarnessConflicts } from '@/entities/harness-conflicts';
 import { useLocalVaultState } from '@/entities/vault-session';
 import { Link } from '@/shared/ui/routing/link';
 import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
@@ -29,6 +30,7 @@ import { useRunningMemory } from '../model/use-running-memory';
 import { useSessionIdentity } from '../model/use-session-identity';
 import { sessionListLine } from '../model/session-list-line';
 import { useAgentSessions } from '../model/use-agent-sessions';
+import { useHarnessRepository } from '../model/use-harness-repository';
 import { useFilePulse } from '../model/use-file-pulse';
 import { useSessionStateSince } from '../model/use-session-state-since';
 import { useWorktreeLoad } from '../model/use-worktree-load';
@@ -46,6 +48,7 @@ const serverSnapshot = () => false;
 const MAIN_CLASS = 'flex min-h-full flex-col bg-[color:var(--color-canvas)] text-[color:var(--color-text-primary)]';
 const BRANCH_CLASS = 'font-mono';
 const MERGED_CLASS = 'text-[color:var(--color-text-secondary)] underline-offset-4 hover:text-[color:var(--color-text-primary)] hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[color:var(--color-indigo-focus-ring)]';
+const CONFLICTS_SEARCH = { view: 'conflicts' } as const;
 const QUIET_CLASS = 'flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden';
 const ALERT_CLASS = 'font-[var(--font-weight-emphasis)] text-[color:var(--color-status-warning)] underline-offset-4 hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[color:var(--color-indigo-focus-ring)]';
 
@@ -112,6 +115,9 @@ export function WorkStatusPage() {
   const activity = useWorktreeActivity(readyRoot, snapshot?.baseBranch ?? null, roomKeys, runningKeys, changedAt);
   const headsKey = useMemo(() => (snapshot?.status === 'ready' ? mergedCountKey(snapshot.worktrees) : null), [snapshot]);
   const mergedToday = useMergedToday(readyRoot, snapshot?.baseBranch ?? null, headsKey, nowMs);
+  // Only the repository Harness reads has a Conflicts tab to open; this screen's own watch says when to compare again.
+  const harnessRepository = useHarnessRepository(native);
+  const conflicts = useHarnessConflicts(readyRoot !== null && readyRoot === harnessRepository ? readyRoot : null, readAtMs).count ?? 0;
   const shownTracks = useMemo(() => (tracks ? withActivity(tracks, activity) : null), [tracks, activity]);
   const sameFolder = tracks ? [...tracks.sessions.flatMap(session => session.tracks), ...tracks.unheld].filter(track => track.running && track.tools.length > 1).length : 0;
   const cleanup = tracks?.stuck.length ?? 0;
@@ -208,6 +214,14 @@ export function WorkStatusPage() {
               title={arrange === 'session' ? t('bySession.pointTo') : t('header.pointTo')}
               onPoint={() => pointTo(() => pointToRooms('waiting', reduced), false)}
             />
+            {conflicts > 0 ? (
+              <span>
+                {' · '}
+                <Link {...DESTINATION_ADDRESS.architecture} search={CONFLICTS_SEARCH} data-testid="work-status-conflicts" className={ALERT_CLASS}>
+                  {t('header.conflicts', { count: conflicts })}
+                </Link>
+              </span>
+            ) : null}
             {alerts.map(alert => (
               <span key={alert.kind}>
                 {' · '}
