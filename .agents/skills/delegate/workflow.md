@@ -26,7 +26,7 @@ focused checks for the owned paths, primary sources, the merge rule, and the
 budget. The merge rule: commit on the slice branch, do not push, open no pull
 request. The check rule: `pnpm checks:changed -- --run --slice`, which runs
 every check the owned files select except `pnpm test:contracts`, `pnpm knip`,
-`pnpm typecheck`, `pnpm build` and the `test:mcp` suites; those run once, from
+`pnpm build` and the `test:mcp` suites; those run once, from
 the lead, on the integration tree: ten agents each running every lane held a 12-core machine at
 load 104 and timed out the app build's MCP probe twice.
 

@@ -50,7 +50,7 @@ test('a slice commits for the integration branch, pushes nothing and runs only i
 test('a brief lists only slice checks: the repo-wide lanes wait for the integration tree', () => {
   const checks = suggestedChecks(['src/shared/lib/cn.ts', 'scripts/harness/brief-new.mjs']);
   assert.ok(checks.some((command) => command.startsWith('pnpm exec eslint')), 'the planner ran and printed slice checks');
-  for (const repoWide of [/^pnpm knip\b/, /^pnpm typecheck\b/, /^pnpm test:contracts\b/, /^pnpm build\b/, /^pnpm test:mcp:/]) {
+  for (const repoWide of [/^pnpm knip\b/, /^pnpm test:contracts\b/, /^pnpm build\b/, /^pnpm test:mcp:/]) {
     assert.ok(!checks.some((command) => repoWide.test(command)), `${repoWide} must not be a slice's must-stay-green line`);
   }
 });
