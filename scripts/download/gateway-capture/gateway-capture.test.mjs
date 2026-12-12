@@ -4,7 +4,9 @@ import { describe, it } from 'node:test';
 
 import { FAKE_ORGANIZATION_ROOT, FAKE_SOURCE_ROOT, FAKE_VAULT_ROOT, MTIME, REPO, VAULT_DIR, sha256 } from './capture-context.mjs';
 import { listDirectory, readText, realPath } from './fake-filesystem.mjs';
-import { holdsPoint, organizationAnswers, organizationFolder } from './organization-folder.mjs';
+import { DOOR_MEASURES, matchPanelParts, organizationMapChanges, pathMiddle, planDoorPieces } from './door-states.mjs';
+import { strayChanges } from './door-pieces.mjs';
+import { checkMark, holdsPoint, organizationAnswers, organizationFolder } from './organization-folder.mjs';
 import { vaultTextFrames } from './native-bridge.mjs';
 import { changeEntry, relativeTime } from './repo-history.mjs';
 import { PAGES, wikiPage } from './sample-library.mjs';
@@ -129,6 +131,12 @@ describe('the FDE door picture', () => {
     assert.equal(holdsPoint(crop, { x: 480, y: 300 }, 24), false);
   });
 
+  it('fails a shot whose mark was not found or sits outside the crop, before the shutter', () => {
+    assert.throws(() => checkMark('door-organization', crop, null, 24), /not found/);
+    assert.throws(() => checkMark('door-organization', crop, { x: 430, y: 300 }, 24), /outside the crop/);
+    assert.doesNotThrow(() => checkMark('door-organization', crop, { x: 600, y: 300 }, 24));
+  });
+
   it('opens an organization folder held only in memory, never a path on disk', () => {
     const folder = organizationFolder();
     assert.deepEqual(listDirectory(FAKE_ORGANIZATION_ROOT, '', folder), [{ name: 'organization', kind: 'directory' }]);
@@ -142,5 +150,101 @@ describe('the FDE door picture', () => {
     assert.ok(map.documents.some((document) => document.slug === 'organization/decisions/refund-threshold'));
     const differs = answers.organization_overview().accountsDiffer;
     assert.ok(differs.some((row) => row.slug === 'organization/decisions/refund-threshold'));
+  });
+});
+
+const REFUND_THRESHOLD = 'organization/decisions/refund-threshold';
+const MEETING_NOTE = 'sources/2026-11-12-finance-meeting.md';
+
+describe('the doors\' before states', () => {
+  it('reads Refund threshold as before the meeting note: one account of who decides, no line to the finance lead', () => {
+    const before = organizationAnswers({ unread: { slug: REFUND_THRESHOLD, source: MEETING_NOTE } });
+    const document = before.organization_overview().documents.find((candidate) => candidate.slug === REFUND_THRESHOLD);
+    const decidedBy = document.relations.find((relation) => relation.says === 'decided_by');
+    assert.deepEqual(decidedBy.answers.map((answer) => answer.answer), ['Claims team lead']);
+    assert.ok(!JSON.stringify(document).includes(MEETING_NOTE));
+    assert.ok(!before.organization_overview().accountsDiffer.some((row) => row.slug === REFUND_THRESHOLD));
+    const after = organizationAnswers();
+    const changes = organizationMapChanges(before.organization_map({}).links, after.organization_map({}).links, REFUND_THRESHOLD);
+    assert.deepEqual(changes.added, [{ from: REFUND_THRESHOLD, to: 'organization/roles/finance-lead' }]);
+    assert.deepEqual(changes.differs.map((link) => link.to).sort(), ['organization/roles/claims-team-lead', 'organization/roles/finance-lead']);
+  });
+
+  it('refuses a source the document never cites, so a renamed fixture cannot shoot two equal states', () => {
+    assert.throws(() => organizationAnswers({ unread: { slug: REFUND_THRESHOLD, source: 'sources/none.md' } }), /says nothing/);
+  });
+});
+
+describe('planning a door\'s pieces from DOM rects', () => {
+  const clip = { x: 100, y: 0, width: 630, height: 489 };
+  const rect = (x, y, w, h) => ({ x, y, w, h });
+  const part = (selector, key, r) => ({ selector, key, rect: r });
+  const [label, answer, source] = DOOR_MEASURES.fde.items;
+  const panel = rect(330, 16, 384, 728);
+  const map = { kind: 'organization', links: [], labels: [], documents: [], titles: [] };
+  const before = {
+    panel,
+    figures: [],
+    map,
+    items: [
+      part(label, 'Who decides', rect(347, 119, 112, 28)),
+      part(answer, 'Claims team lead', rect(471, 119, 226, 28)),
+      part(label, 'Applies when1 earlier', rect(347, 151, 112, 42)),
+      part(source, 'Nov 20', rect(347, 269, 350, 36)),
+      part(source, 'Manual', rect(347, 317, 350, 36)),
+    ],
+  };
+  const after = {
+    panel,
+    figures: [{ selector: DOOR_MEASURES.fde.figures[0], rect: rect(347, 142, 12, 12) }],
+    map,
+    items: [
+      part(label, 'Who decidesAccounts differ', rect(347, 119, 112, 56)),
+      part(answer, 'Claims team lead', rect(471, 119, 226, 28)),
+      part(answer, 'Finance lead', rect(471, 147, 226, 28)),
+      part(label, 'Applies when2 earlier', rect(347, 179, 112, 42)),
+      part(source, 'Nov 20', rect(347, 297, 350, 36)),
+      part(source, 'Nov 12', rect(347, 345, 350, 36)),
+      part(source, 'Manual', rect(347, 393, 350, 36)),
+    ],
+  };
+
+  it('tells moved parts from new rows and from words changed in place', () => {
+    const { anchors, swaps, inserts } = matchPanelParts(before.items, after.items);
+    assert.equal(anchors.length, 3);
+    assert.deepEqual(inserts.map((insert) => insert.y), [147, 345]);
+    assert.deepEqual(swaps.map((swap) => swap.after.y - swap.before.y), [0, 28]);
+  });
+
+  it('cuts the panel into new rows and bands that slide by the room each row opens, in crop pixels', () => {
+    const plan = planDoorPieces({ door: 'fde', before, after, clip });
+    const of = (kind) => plan.pieces.filter((piece) => piece.kind === kind);
+    assert.deepEqual(of('insert').map((piece) => [piece.at.x, piece.at.y, piece.at.h]), [[230, 147, 28], [230, 345, 48]]);
+    assert.deepEqual(of('band').map((piece) => [piece.src.y, piece.at.y, piece.move]), [[147, 175, 28], [317, 393, 76]]);
+    assert.equal(of('band').at(-1).src.y + of('band').at(-1).src.h, 489, 'the last band reaches the crop\'s bottom');
+    assert.deepEqual(plan.plate, { x: 232, y: 147, w: 380, h: 342 });
+    assert.deepEqual(of('figure').map((piece) => [piece.at.x, piece.scale]), [[247, 'mark']]);
+  });
+
+  it('refuses a panel part that leaves, which a door cannot play', () => {
+    assert.throws(() => matchPanelParts(before.items, after.items.slice(0, 2)), /left the picture/);
+  });
+
+  it('sets a ≠ mark at its line\'s middle sample', () => {
+    assert.deepEqual(pathMiddle([0, 0, 1, 1, 2, 2, 3, 3, 4, 4]), { x: 2, y: 2 });
+  });
+});
+
+describe('checking two shots against a plan', () => {
+  it('counts only the changed pixels outside every piece', () => {
+    const width = 4;
+    const height = 1;
+    const before = Buffer.alloc(width * height * 4);
+    const after = Buffer.from(before);
+    after[0] = 255;
+    after[3 * 4] = 255;
+    const { count, box } = strayChanges(before, after, width, height, [{ left: 0, top: 0, right: 2, bottom: 1 }]);
+    assert.equal(count, 1);
+    assert.deepEqual(box, { left: 3, top: 0, right: 4, bottom: 1 });
   });
 });

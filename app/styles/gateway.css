@@ -24,8 +24,8 @@
 }
 
 /*
- * The two doors. From 64rem each door is a column of one subgrid, so title, line, picture, caption
- * and points sit on shared rows and both doors keep one height whatever their copy's length. Below
+ * The two doors. From 64rem each door is a column of one subgrid, so title, line, cue, picture,
+ * caption and points sit on shared rows and both doors keep one height whatever their copy's length. Below
  * 64rem, and at a text zoom that makes 64rem wider than the window, they stack, Codebase first.
  */
 .gateway-doors {
@@ -37,7 +37,7 @@
 @media (width >= 64rem) {
   .gateway-doors {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-rows: repeat(5, auto);
+    grid-template-rows: repeat(6, auto);
     /* 2rem, not wider: at 1440 each picture then draws at 0.8 of its 630px crop, where the app's words still read. */
     column-gap: 2rem;
     row-gap: 0;
@@ -45,13 +45,13 @@
 
   .gateway-door {
     display: grid;
-    grid-row: span 5;
+    grid-row: span 6;
     grid-template-rows: subgrid;
   }
 
   .gateway-door-figure {
     display: grid;
-    grid-row: span 2;
+    grid-row: span 3;
     grid-template-rows: subgrid;
   }
 }
@@ -69,6 +69,55 @@
   display: block;
   width: 100%;
   height: 100%;
+}
+
+/*
+ * A door's change, played once from the before state (`DoorFigure`). The layers show only where a
+ * script runs and motion is allowed, and only until the door has played: without them the
+ * prerendered after picture is the whole picture, so scripts off and reduced motion show the end.
+ */
+.door-motion-layers {
+  display: none;
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.door-motion-piece {
+  position: absolute;
+  background-repeat: no-repeat;
+  will-change: transform, opacity, clip-path;
+}
+
+.door-motion-before {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+@media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+  [data-door-motion='rest'] .door-motion-layers,
+  [data-door-motion='playing'] .door-motion-layers {
+    display: block;
+  }
+
+  [data-door-motion='rest'] .door-cue {
+    opacity: 0;
+  }
+}
+
+/* The set-down primitive's reduced equivalent: the door shows its change already made. */
+@layer base {
+  @media (prefers-reduced-motion: reduce) {
+    .door-motion-layers {
+      display: none !important;
+    }
+
+    .door-cue {
+      opacity: 1 !important;
+    }
+  }
 }
 
 /* A release fact reads at the ink of the text around it: no engraving, no shadow. */

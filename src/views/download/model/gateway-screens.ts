@@ -43,3 +43,8 @@ export function doorPictureSrc(door: Door, locale: string): string {
   const { file, locales } = DOOR_PICTURES[door];
   return `/gateway/${file}.${shotLocale(locale, locales)}.webp`;
 }
+
+/** The door's before state, the same crop shot as the folder stood before its change (`door-motion.ts`). */
+export function doorBeforeSrc(door: Door, locale: string): string {
+  return doorPictureSrc(door, locale).replace(/\.(\w+)\.webp$/, '-before.$1.webp');
+}

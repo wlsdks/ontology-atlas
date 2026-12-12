@@ -15,10 +15,11 @@ import {
 } from "./repo-history.mjs";
 
 /**
- * `folder` is the root the first-run door opens (the repository's ontology by default) and
- * `answers` the organization commands, by name, for an organization folder.
+ * `folder` is the root the first-run door opens (the repository's ontology by default), `answers`
+ * the organization commands, by name, for an organization folder, and `sourcesAsOf` the moment the
+ * source files' history is read as of (`lastChange`).
  */
-export function makeBridge(overlay, unstubbed, { folder = FAKE_VAULT_ROOT, answers = {} } = {}) {
+export function makeBridge(overlay, unstubbed, { folder = FAKE_VAULT_ROOT, answers = {}, sourcesAsOf = null } = {}) {
   const vaultRootOf = (input) => input.rootPath ?? input.vaultPath ?? folder;
   return async (command, input = {}) => {
     if (Object.hasOwn(answers, command)) return answers[command](input);
@@ -88,7 +89,7 @@ export function makeBridge(overlay, unstubbed, { folder = FAKE_VAULT_ROOT, answe
       case "git_document_diff":
         return { path: input.relativePath, diff: "", untracked: false, tooLarge: false };
       case "git_paths_last_change":
-        return lastChange(input.repoPaths, input.vaultPaths);
+        return lastChange(input.repoPaths, input.vaultPaths, { sourcesAsOf });
       case "list_harness_source_directory": {
         const { full } = realPath(FAKE_SOURCE_ROOT, input.relativePath);
         if (!existsSync(full)) throw new Error("harness-path-missing");
@@ -121,8 +122,8 @@ export function makeBridge(overlay, unstubbed, { folder = FAKE_VAULT_ROOT, answe
       case "git_bound_evidence_dates":
         return {
           status: "measured",
-          vaultChanges: lastChange([], input.vaultPaths).map((row) => ({ ...row, dirty: false })),
-          sourceChanges: lastChange(input.sourcePaths, []).map((row) => ({ ...row, dirty: false })),
+          vaultChanges: lastChange([], input.vaultPaths, { sourcesAsOf }).map((row) => ({ ...row, dirty: false })),
+          sourceChanges: lastChange(input.sourcePaths, [], { sourcesAsOf }).map((row) => ({ ...row, dirty: false })),
           omittedVaultPaths: [], omittedSourcePaths: [],
         };
       case "git_change_briefing":

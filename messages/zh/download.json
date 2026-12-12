@@ -35,7 +35,8 @@
         "decide": "概念的含义由你决定。每次改动都是一份普通的 Markdown diff，和代码一起提交。"
       },
       "alt": "打开本仓库的 Atlas 地图，Meaning write safety 概念已展开，显示它的定义、代码文件，以及概念写成后该文件发生变化的提示。",
-      "caption": "Atlas 打开它自己的仓库。Meaning write safety 概念写成之后，write_checkpoint.rs 发生了变化，所以地图提示需要复查。"
+      "caption": "Atlas 打开它自己的仓库。Meaning write safety 概念写成之后，write_checkpoint.rs 发生了变化，所以地图提示需要复查。",
+      "cue": "一次提交修改了 <file>write_checkpoint.rs</file>"
     },
     "fde": {
       "title": "FDE",
@@ -47,8 +48,10 @@
         "deliver": "指标与交付物：每个目标的数字是否变化，以及编码智能体写下、每行都引用文件夹依据的草稿。"
       },
       "alt": "打开示例组织文件夹的 Atlas 地图，退款阈值这一决定已展开。谁来决定被标为说法不一：文档上是理赔团队负责人，口头上是财务负责人，各自附有所依据的原话。",
-      "caption": "一个英文的示例组织文件夹。理赔手册写着超过阈值的退款由理赔团队负责人批准；理赔负责人却说由财务负责人签字，所以地图标出这两种说法不一致。"
-    }
+      "caption": "一个英文的示例组织文件夹。理赔手册写着超过阈值的退款由理赔团队负责人批准；理赔负责人却说由财务负责人签字，所以地图标出这两种说法不一致。",
+      "cue": "读取新的来源：会议记录，11月12日"
+    },
+    "replay": "重播"
   },
   "factUnpublished": "尚未发布",
   "factVersionLabel": "版本",

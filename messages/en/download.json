@@ -35,7 +35,8 @@
         "decide": "You decide what a concept means. Each change is an ordinary Markdown diff you commit with the code."
       },
       "alt": "The Atlas map of this repository with the Meaning write safety concept open: its definition, its code file, and a note that the file changed after the concept was written.",
-      "caption": "Atlas on its own repository. write_checkpoint.rs changed after the Meaning write safety concept was written, so the map asks for a recheck."
+      "caption": "Atlas on its own repository. write_checkpoint.rs changed after the Meaning write safety concept was written, so the map asks for a recheck.",
+      "cue": "A commit changes <file>write_checkpoint.rs</file>"
     },
     "fde": {
       "title": "FDE",
@@ -47,8 +48,10 @@
         "deliver": "Measures and Deliverables: whether each goal's number has moved, and drafts your coding agent writes with each line citing the folder."
       },
       "alt": "The Atlas Map of a sample organization folder with the Refund threshold decision open. Who decides is marked Accounts differ: the claims team lead on paper and the finance lead as said, each with the quote it rests on.",
-      "caption": "A sample organization folder, in English. The claims manual says the claims team lead approves a refund above the threshold; the claims lead said the finance lead signs, so the Map marks the two accounts as differing."
-    }
+      "caption": "A sample organization folder, in English. The claims manual says the claims team lead approves a refund above the threshold; the claims lead said the finance lead signs, so the Map marks the two accounts as differing.",
+      "cue": "Read the new sources: meeting note, Nov 12"
+    },
+    "replay": "Replay"
   },
   "factUnpublished": "not published yet",
   "factVersionLabel": "Version",
