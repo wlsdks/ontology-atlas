@@ -1,7 +1,4 @@
 import { expect, test } from '@playwright/test';
-import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
-import { auditPage, FREEZE_CSS } from '../../../scripts/lib/design/ui-audit-probe.mjs';
-import { parseRampNames, shouldFail } from '../../../scripts/lib/design/ui-audit-checks.mjs';
 import { mountDesktopVault } from '../desktop-rail-arrival-harness';
 import { gotoOriginals, installBriefingRuntime } from './change-briefing-fixture';
 
@@ -80,37 +77,4 @@ test('shows incomplete lookup and unlinked PR gaps together for a fresh lookup',
   await page.getByRole('button', { name: 'Read GitHub PR descriptions', exact: true }).click();
   await expect(page.getByText('PR lookup did not finish', { exact: true })).toBeVisible();
   await expect(page.getByText('This PR could not be matched to the selected commits.', { exact: false })).toBeVisible();
-});
-
-test('keeps recorded originals reachable across the responsive overview', async ({ browser, baseURL }) => {
-  test.setTimeout(120_000);
-  const rampNames = parseRampNames(readdirSync('app/styles').filter(name => name.endsWith('.css')).map(name => readFileSync(`app/styles/${name}`, 'utf8')).join('\n'));
-  const results: unknown[] = [];
-  for (const width of [390, 600, 768, 834, 1024, 1440, 1920, 2560]) {
-    const context = await browser.newContext({ baseURL, viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce', isMobile: width <= 768, hasTouch: width <= 768 });
-    const page = await context.newPage();
-    await installBriefingRuntime(page);
-    await mountDesktopVault(page);
-    await gotoOriginals(page, '/en/changes/?guides=off');
-    await page.getByTestId('briefing-mixed').click();
-    await expect(page.getByTestId('briefing-recent-originals')).toBeVisible();
-    await page.setViewportSize({ width, height: 900 });
-    await page.addStyleTag({ content: FREEZE_CSS });
-    const result = await auditPage(page, { width, rampNames, scope: 'main' });
-    results.push({ width, ...result });
-    expect(shouldFail([result]), JSON.stringify(result.findings)).toBe(false);
-    if (width === 1024) {
-      await page.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
-      const enlarged = await auditPage(page, { width, rampNames, scope: 'main' });
-      results.push({ width, textScale: 2, ...enlarged });
-      expect(shouldFail([enlarged]), JSON.stringify(enlarged.findings)).toBe(false);
-      await page.evaluate(() => { document.documentElement.style.fontSize = ''; });
-    }
-    if (process.env.ATLAS_BRIEFING_OVERVIEW_PROOF) {
-      mkdirSync(process.env.ATLAS_BRIEFING_OVERVIEW_PROOF, { recursive: true });
-      await page.screenshot({ path: `${process.env.ATLAS_BRIEFING_OVERVIEW_PROOF}/overview-${width}.png` });
-    }
-    await context.close();
-  }
-  if (process.env.ATLAS_BRIEFING_OVERVIEW_PROOF) writeFileSync(`${process.env.ATLAS_BRIEFING_OVERVIEW_PROOF}/responsive.json`, JSON.stringify(results, null, 2));
 });

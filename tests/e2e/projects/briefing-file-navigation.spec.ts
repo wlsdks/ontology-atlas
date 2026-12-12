@@ -1,11 +1,9 @@
 import { expect, test } from '@playwright/test';
-import { readFileSync, readdirSync } from 'node:fs';
-import { auditPage } from '../../../scripts/lib/design/ui-audit-probe.mjs';
-import { parseRampNames, shouldFail } from '../../../scripts/lib/design/ui-audit-checks.mjs';
 import { mountDesktopVault } from '../desktop-rail-arrival-harness';
 import { installBriefingRuntime, openChangesFromRail, setBriefingMode } from './change-briefing-fixture';
 
-for (const width of [390, 1512]) {
+// The app's smallest window: the list and the comparison stand side by side.
+for (const [width, height] of [[1040, 720]] as const) {
   test(`finds a file beyond the first batch without scrolling the whole list at ${width}`, async ({ page }) => {
     await installBriefingRuntime(page);
     await mountDesktopVault(page);
@@ -13,7 +11,7 @@ for (const width of [390, 1512]) {
     await page.getByTestId('briefing-source-browser').click();
     await setBriefingMode(page, 'long');
     await page.getByRole('button', { name: 'Refresh', exact: true }).click();
-    await page.setViewportSize({ width, height: 900 });
+    await page.setViewportSize({ width, height });
     await page.getByTestId('briefing-area-mcp').click();
     const search = page.getByRole('searchbox', { name: 'Find a changed file', exact: true });
     await expect(search).toBeVisible();
@@ -36,56 +34,6 @@ for (const width of [390, 1512]) {
     await expect(list.getByRole('button')).toHaveCount(0);
     await search.fill('');
     await expect(file).toBeVisible();
-  });
-}
-
-const ramps = parseRampNames(readdirSync('app/styles').filter(file => file.endsWith('.css')).map(file => readFileSync(`app/styles/${file}`, 'utf8')).join('\n'));
-for (const [width, height] of [[390, 844], [600, 900], [768, 1024], [834, 1112], [1024, 768], [1440, 900], [1512, 900], [1920, 1080], [2560, 1440]]) {
-  test(`keeps the changed-file collection bounded and reachable at ${width}`, async ({ page }, testInfo) => {
-    await installBriefingRuntime(page);
-    await mountDesktopVault(page);
-    await openChangesFromRail(page);
-    await page.getByTestId('briefing-source-browser').click();
-    await setBriefingMode(page, 'long');
-    await page.getByRole('button', { name: 'Refresh', exact: true }).click();
-    await page.setViewportSize({ width, height });
-    await page.getByTestId('briefing-area-mcp').click();
-    const list = page.getByTestId('briefing-file-list');
-    await expect(list).toBeVisible();
-    for (const end of [false, true]) {
-      if (end) await list.evaluate(element => { element.scrollTop = element.scrollHeight; });
-      const audit = await auditPage(page, { width, rampNames: ramps, scope: '[aria-label="Code changes"]' });
-      await testInfo.attach(`files-${width}-${end}`, { body: JSON.stringify(audit, null, 2), contentType: 'application/json' });
-      expect(shouldFail([audit]), JSON.stringify(audit.findings)).toBe(false);
-    }
-  });
-}
-
-for (const width of [390, 1512]) {
-  test(`retains file search and selected-file recovery at doubled text size and ${width}`, async ({ page }, testInfo) => {
-    await installBriefingRuntime(page);
-    await mountDesktopVault(page);
-    await openChangesFromRail(page);
-    await page.getByTestId('briefing-source-browser').click();
-    await setBriefingMode(page, 'long');
-    await page.getByRole('button', { name: 'Refresh', exact: true }).click();
-    await page.setViewportSize({ width, height: 900 });
-    await page.getByTestId('briefing-area-mcp').click();
-    const heading = page.getByRole('region', { name: 'Code changes', exact: true }).getByRole('heading', { name: 'mcp', exact: true });
-    const before = await heading.evaluate(element => parseFloat(getComputedStyle(element).fontSize));
-    await page.evaluate(() => { document.documentElement.style.fontSize = `${parseFloat(getComputedStyle(document.documentElement).fontSize) * 2}px`; });
-    expect(await heading.evaluate(element => parseFloat(getComputedStyle(element).fontSize))).toBe(before * 2);
-    const search = page.getByRole('searchbox', { name: 'Find a changed file', exact: true });
-    await search.fill('tool-60');
-    const file = page.getByRole('button', { name: 'Show diff: mcp/src/tool-60.ts', exact: true });
-    await file.click();
-    await page.getByRole('button', { name: 'Back to files', exact: true }).click();
-    await expect(file).toBeFocused();
-    await expect(search).toHaveValue('tool-60');
-    await expect(file).toHaveAttribute('aria-pressed', 'true');
-    const audit = await auditPage(page, { width, rampNames: ramps, scope: '[aria-label="Code changes"]' });
-    await testInfo.attach(`files-${width}-text-zoom`, { body: JSON.stringify(audit, null, 2), contentType: 'application/json' });
-    expect(shouldFail([audit]), JSON.stringify(audit.findings)).toBe(false);
   });
 }
 

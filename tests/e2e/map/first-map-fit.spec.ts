@@ -90,6 +90,8 @@ function overlappingTitles(titles: DialProbe["texts"]): string[] {
   return hits;
 }
 
+// 1280x1080 is where 7f27b2857b's misfit showed (1280x800 hides it by
+// coincidence); the smallest window and one wide one stand for the rest.
 for (const viewport of [{ width: 1280, height: 1080 }, { width: 1280, height: 800 }, { width: 1920, height: 1080 }]) {
   test(`a folder reopened at ${viewport.width}x${viewport.height} opens spread over the free canvas with no domain title over another`, async ({ page }) => {
     test.setTimeout(120_000);

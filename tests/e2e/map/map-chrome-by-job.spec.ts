@@ -140,8 +140,12 @@ async function expectRestingChrome(page: Page, label: string, width: number) {
   await expect(page.getByTestId("topology-spotlight-toggle")).toBeVisible({ visible: width >= 1200 });
 }
 
-for (const locale of ["ko", "en"] as const) {
-  for (const [width, height] of [[1040, 720], [1512, 900]] as const) {
+// The smallest window in English, whose words run longest, and a wide one in Korean: chrome that
+// fits both fits the cross between them.
+const LOCALE_WINDOWS = [["en", 1040, 720], ["ko", 1512, 900]] as const;
+
+for (const [locale, width, height] of LOCALE_WINDOWS) {
+  {
     test(`map chrome in ${locale} at ${width} groups by job, says the session once and overlaps nothing`, async ({ page }) => {
       test.setTimeout(180_000);
       await openCrowdedMap(page, locale, width, height, "");
@@ -174,12 +178,12 @@ for (const locale of ["ko", "en"] as const) {
   }
 }
 
-test("reads as a plain Agent entry with no session, overlapping nothing in either language or width", async ({ page }) => {
+test("reads as a plain Agent entry with no session, overlapping nothing at the smallest window or a wide one", async ({ page }) => {
   test.setTimeout(180_000);
   await installDesktopRailRuntime(page, crowdedFolder({ session: false }), undefined, { writable: true });
   let mounted = false;
-  for (const locale of ["ko", "en"] as const) {
-    for (const [width, height] of [[1040, 720], [1512, 900]] as const) {
+  for (const [locale, width, height] of LOCALE_WINDOWS) {
+    {
       await page.setViewportSize({ width, height });
       // The folder is chosen once; later visits restore it.
       if (mounted) await page.goto(`/${locale}/topology/?e2e=1&guides=off`);

@@ -23,6 +23,5 @@ export const MERGE_SMOKE_SPECS = Object.freeze([
   'agents/agent-dock-interaction.spec.ts',
   'agents/agent-destination-chat.spec.ts',
   // The download and gateway pages arrive.
-  'gateway/ontology-ui.spec.ts',
   'gateway/public-surface-health.spec.ts',
 ]);

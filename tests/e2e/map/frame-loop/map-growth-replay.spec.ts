@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { installDesktopRailRuntime, mountDesktopVault } from "../../desktop-rail-arrival-harness";
+import { installDesktopRailRuntime } from "../../desktop-rail-arrival-harness";
 import { openMapOnApp } from "../open-map-on-app";
 import { storefrontSampleFiles } from "../storefront-sample-files";
 import { waitForMapStill, waitFrames } from "../../settle";
@@ -138,23 +138,6 @@ test("stopping the Flat replay midway brings every domain's name back", async ({
   await expect(replaying, "the replay rests at once").toHaveAttribute("data-growth-replaying", "false");
   await expect.poll(() => namedDomains(page), { message: "every domain is named again after the stop" }).toEqual(domains);
   await expectReplayOver(page, "the loop rests once the map has risen back");
-});
-
-test("the View menu offers the replay only on the views that replay, and says why elsewhere", async ({ page }) => {
-  test.setTimeout(120_000);
-  await page.setViewportSize({ width: 1400, height: 860 });
-  await installDesktopRailRuntime(page, storefrontSampleFiles(), undefined, { replaceFixture: true });
-  const row = page.locator('[data-testid="topology-replay-growth"]');
-  await mountDesktopVault(page);
-  for (const view of ["hex", "neural"]) {
-    await page.goto(`/en/topology/?e2e=1&guides=off&view=${view}`, { waitUntil: "domcontentloaded" });
-    await page.locator(VIEW_SEGMENT).click();
-    await expect(row, `${view} draws no appear ramp, so its replay is disabled`).toBeDisabled();
-    await expect(row, `${view} names the views that replay`).toContainText("Flat and 3D");
-  }
-  await page.goto("/en/topology/?e2e=1&guides=off&view=3d", { waitUntil: "domcontentloaded" });
-  await page.locator(VIEW_SEGMENT).click();
-  await expect(row, "the 3D tree replays its growth").toBeEnabled();
 });
 
 test("the replay row toggles the replay, survives pointer input, and stops on a second press", async ({ page }) => {

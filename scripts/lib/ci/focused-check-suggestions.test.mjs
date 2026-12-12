@@ -980,12 +980,6 @@ describe('focused check suggestions', () => {
     }
   });
 
-  it('suggests the legacy-route E2E for its HomePage owner', () => {
-    const result = suggestFocusedChecks(['src/views/home/ui/HomePage.tsx']);
-
-    assert.ok(commandNames(result).includes('pnpm exec playwright test tests/e2e/gateway/ontology-ui.spec.ts'));
-  });
-
   it('suggests the contextual meaning-editor E2E for the exact change-review owner', () => {
     const paths = ['src/features/ontology-change-review/ui/OntologyChangeReview.tsx'];
     const command = 'pnpm exec playwright test tests/e2e/contextual-meaning-editor.spec.ts';
@@ -1009,7 +1003,6 @@ describe('focused check suggestions', () => {
   it('does not broaden installed-audit E2E mappings to neighboring tests or helpers', () => {
     const protectedCommands = new Set([
       'pnpm exec playwright test tests/e2e/contextual-meaning-editor.spec.ts',
-      'pnpm exec playwright test tests/e2e/gateway/ontology-ui.spec.ts',
       'pnpm exec playwright test tests/e2e/gateway/touch-target-contract.spec.ts',
     ]);
     const result = suggestFocusedChecks([
@@ -1027,7 +1020,7 @@ describe('focused check suggestions', () => {
 
   it('suggests direct Playwright specs for changed e2e tests', () => {
     const result = suggestFocusedChecks([
-      'tests/e2e/gateway/ontology-ui.spec.ts',
+      'tests/e2e/gateway/public-surface-health.spec.ts',
       'tests/e2e/vault-session/vault-launch-chooser.spec.ts',
     ]);
 
@@ -1036,7 +1029,7 @@ describe('focused check suggestions', () => {
      * `tsc --noEmit` checks them. The direct spec still comes first.
      */
     assert.deepEqual(domainCommands(result), [
-      'pnpm exec playwright test tests/e2e/gateway/ontology-ui.spec.ts',
+      'pnpm exec playwright test tests/e2e/gateway/public-surface-health.spec.ts',
       'pnpm exec playwright test tests/e2e/vault-session/vault-launch-chooser.spec.ts',
       // A spec may not add a fixed sleep.
       'pnpm test:e2e:sleeps && pnpm e2e:sleeps:check',

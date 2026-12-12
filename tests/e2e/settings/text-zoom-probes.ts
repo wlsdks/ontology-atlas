@@ -37,9 +37,6 @@ export const TEXT_ZOOM_ROUTES = [
   "/ko/library/?guides=off",
 ] as const;
 
-/** The two widths the slice's brief named. */
-export const TEXT_ZOOM_WIDTHS = [1512, 1040] as const;
-
 /** 200% of the 16px default. The one number these two files are about. */
 export const ZOOMED_ROOT_PX = 32;
 export const DEFAULT_ROOT_PX = 16;

@@ -1,19 +1,17 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { CLAUDE, CLAUDE_LATER, NOW_S, bridgeCalls, failOnConsoleNoise, main, openWorkStatus, room, row, setSessions, working, type Activity, type Row } from "./work-status-bridge";
+import { CLAUDE, CLAUDE_LATER, NOW_S, failOnConsoleNoise, main, openWorkStatus, row, setSessions, working, type Activity, type Row } from "./work-status-bridge";
 
 /**
  * The Workshop by session (`docs/specs/2026-11-25-workshop-sessions-view.md`), with the bridge
  * stubbed: one block per session from what the page already reads, a shared folder's changes never
- * shown as one session's, each session's own state, the switch remembered and the building one
- * press away. Which sessions a projection finds, their order as a wait moves and the folders a
- * block lists are proven in `signals/session-board.test.ts`; which pids a load read sends in
- * `signals/load.test.ts`.
+ * shown as one session's, and each session's own state. Which sessions a projection finds, their
+ * order as a wait moves and the folders a block lists are proven in `signals/session-board.test.ts`;
+ * which pids a load read sends in `signals/load.test.ts`; the remembered switch in
+ * `work-status-preferences.test.ts`.
  */
 
 const PLANTED = "ATLAS_PLANTED_7f3c";
-/** A session name, apart from the planted file name, so a check for one never meets the other. */
-const PLANTED_NAME = "ATLAS_NAME_91ab";
 const claude = (pid: number, agoS: number) => ({ pid, tool: "claudeCode", startedAt: NOW_S - agoS });
 const locked = (session: typeof CLAUDE, minutesAgo: number) => ({
   state: "live", tool: "claudeCode", agentId: `a${session.pid}`, pid: session.pid, sessionStartedAt: session.start, lockedAt: (NOW_S - minutesAgo * 60) * 1000,
@@ -85,31 +83,4 @@ test.describe("work status by session", () => {
     await expect(page.getByTestId("work-session-without")).toHaveText("1 folder without a session");
   });
 
-  test("remembers the choice and nothing else, and keeps the building one press away", async ({ page }) => {
-    await openBySession(page, LISTED.map(each => ({ ...each, name: PLANTED_NAME })));
-    const before = (await bridgeCalls(page)).sent.length;
-    await block(page, PLANTED_NAME).first().getByTestId("work-session-folder").first().click();
-    await page.keyboard.press("Escape");
-
-    const kept = await page.evaluate(() => JSON.stringify([Object.entries(localStorage), location.pathname]));
-    expect(kept.includes(PLANTED_NAME), "a session name in storage or the address").toBe(false);
-    expect(kept.includes(String(CLAUDE.pid)), "a pid in storage or the address").toBe(false);
-    expect(await page.evaluate(() => localStorage.getItem("atlas.workStatus.arrangeBy"))).toBe("session");
-    expect(new URL(page.url()).pathname).toBe("/en/work-status/");
-    // Arranging by session asks the bridge nothing By folder does not.
-    const sent = (await bridgeCalls(page)).sent.slice(before);
-    expect(sent.filter(each => each.includes(PLANTED_NAME))).toEqual([]);
-
-    await page.reload();
-    await page.getByTestId("work-status-choose").click();
-    await expect(page.getByTestId("work-session-board").or(page.getByTestId("work-session-none"))).toBeVisible();
-    await page.getByTestId("work-status-arrange-folder").click();
-    await expect(room(page, "feat/solo")).toBeVisible();
-
-    await page.evaluate(() => localStorage.setItem("atlas.workStatus.arrangeBy", "sideways"));
-    await page.reload();
-    await page.getByTestId("work-status-choose").click();
-    await expect(room(page, "feat/solo")).toBeVisible();
-    await expect(page.getByTestId("work-status-arrange-folder")).toHaveAttribute("aria-selected", "true");
-  });
 });

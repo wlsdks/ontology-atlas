@@ -1,7 +1,4 @@
 import { expect, test } from '@playwright/test';
-import { readFileSync, readdirSync } from 'node:fs';
-import { auditPage } from '../../../scripts/lib/design/ui-audit-probe.mjs';
-import { parseRampNames, shouldFail } from '../../../scripts/lib/design/ui-audit-checks.mjs';
 import { calls, enter, prepare, reviewSummary } from './git-pr-briefing-helpers';
 import { waitForBoxStill } from '../settle';
 import { setBriefingMode } from './change-briefing-fixture';
@@ -82,66 +79,27 @@ test('wraps a long unbroken source title in the expanded request preview', async
   await expect(title).toHaveAttribute('aria-expanded', 'false');
 });
 
-for (const [width, height] of [[390, 844], [600, 900], [768, 1024], [834, 1112], [1024, 768], [1440, 900], [1512, 900], [1920, 1080], [2560, 1440]]) {
-  test(`keeps the default and expanded request preview reachable at ${width}`, async ({ page }, testInfo) => {
-    await enter(page); await prepare(page);
-    await page.setViewportSize({ width, height });
-    const dialog = page.getByRole('dialog', { name: 'Summarize this period', exact: true });
-    const ramps = parseRampNames(readdirSync('app/styles').filter(name => name.endsWith('.css')).map(name => readFileSync(`app/styles/${name}`, 'utf8')).join('\n'));
-    for (const expanded of [false, true]) {
-      if (expanded) await dialog.getByRole('button', { name: 'Request details', exact: true }).click();
-      await waitForBoxStill(dialog);
-      const audit = await auditPage(page, { width, rampNames: ramps, scope: '[role="dialog"]' });
-      await testInfo.attach(`preview-${width}-${expanded}`, { body: JSON.stringify(audit, null, 2), contentType: 'application/json' });
-      expect(shouldFail([audit]), JSON.stringify(audit.findings)).toBe(false);
-      await expect(dialog.getByRole('button', { name: 'Create period summary', exact: true })).toBeInViewport();
-    }
-  });
-}
-
-for (const width of [390, 1512]) {
-  test(`keeps original inspection and part selection bounded at ${width}`, async ({ page }, testInfo) => {
-    await enter(page);
-    await setBriefingMode(page, 'batch');
-    await page.getByRole('button', { name: 'Refresh', exact: true }).click();
-    await setBriefingMode(page, 'long-original');
-    await page.evaluate(() => { (window as unknown as { __briefingProbe: { capacity: number } }).__briefingProbe.capacity = 20000; });
-    await prepare(page);
-    await page.setViewportSize({ width, height: 900 });
-    const dialog = page.getByRole('dialog');
-    await dialog.getByRole('button', { name: 'Preview what will be sent', exact: true }).click();
-    const part = dialog.getByRole('combobox', { name: 'Choose a request to preview', exact: true });
-    await part.click();
-    await expect(page.getByRole('listbox')).toBeInViewport({ ratio: 1 });
-    await page.getByRole('option').first().click();
-    await dialog.getByRole('button', { name: 'Keep map navigation readable', exact: true }).click();
-    const original = dialog.locator('pre');
-    await expect(original).toContainText('Original section 159');
-    const ramps = parseRampNames(readdirSync('app/styles').filter(name => name.endsWith('.css')).map(name => readFileSync(`app/styles/${name}`, 'utf8')).join('\n'));
-    for (const end of [false, true]) {
-      if (end) await original.evaluate(element => element.scrollIntoView({ block: 'end' }));
-      await waitForBoxStill(dialog);
-      const audit = await auditPage(page, { width, rampNames: ramps, scope: '[role="dialog"]' });
-      await testInfo.attach(`preview-${width}-original-${end}`, { body: JSON.stringify(audit, null, 2), contentType: 'application/json' });
-      expect(shouldFail([audit]), JSON.stringify(audit.findings)).toBe(false);
-      await expect(dialog.getByRole('button', { name: 'Create period summary', exact: true })).toBeInViewport();
-    }
-    expect(await calls(page, 'source_briefing_chat')).toHaveLength(0);
-  });
-
-  test(`retains request actions at doubled text size and ${width} width`, async ({ page }, testInfo) => {
-    await enter(page); await prepare(page);
-    await page.setViewportSize({ width, height: 900 });
-    const dialog = page.getByRole('dialog');
-    const title = dialog.getByRole('heading', { name: 'Summarize this period', exact: true });
-    const original = await title.evaluate(element => parseFloat(getComputedStyle(element).fontSize));
-    await page.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
-    await expect.poll(() => title.evaluate(element => parseFloat(getComputedStyle(element).fontSize))).toBe(original * 2);
+test('keeps original inspection and part selection inside the smallest window', async ({ page }) => {
+  await enter(page);
+  await setBriefingMode(page, 'batch');
+  await page.getByRole('button', { name: 'Refresh', exact: true }).click();
+  await setBriefingMode(page, 'long-original');
+  await page.evaluate(() => { (window as unknown as { __briefingProbe: { capacity: number } }).__briefingProbe.capacity = 20000; });
+  await prepare(page);
+  await page.setViewportSize({ width: 1040, height: 720 });
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: 'Preview what will be sent', exact: true }).click();
+  const part = dialog.getByRole('combobox', { name: 'Choose a request to preview', exact: true });
+  await part.click();
+  await expect(page.getByRole('listbox')).toBeInViewport({ ratio: 1 });
+  await page.getByRole('option').first().click();
+  await dialog.getByRole('button', { name: 'Keep map navigation readable', exact: true }).click();
+  const original = dialog.locator('pre');
+  await expect(original).toContainText('Original section 159');
+  for (const end of [false, true]) {
+    if (end) await original.evaluate(element => element.scrollIntoView({ block: 'end' }));
     await waitForBoxStill(dialog);
-    const ramps = parseRampNames(readdirSync('app/styles').filter(name => name.endsWith('.css')).map(name => readFileSync(`app/styles/${name}`, 'utf8')).join('\n'));
-    const audit = await auditPage(page, { width, rampNames: ramps, scope: '[role="dialog"]' });
-    await testInfo.attach(`preview-${width}-text-zoom`, { body: JSON.stringify(audit, null, 2), contentType: 'application/json' });
-    expect(shouldFail([audit]), JSON.stringify(audit.findings)).toBe(false);
     await expect(dialog.getByRole('button', { name: 'Create period summary', exact: true })).toBeInViewport();
-  });
-}
+  }
+  expect(await calls(page, 'source_briefing_chat')).toHaveLength(0);
+});

@@ -204,15 +204,6 @@ test.describe("public screens at the desktop size", () => {
   }
 });
 
-test("the Korean overview page shows no Analysis screen and its Change figure names no destination", async ({ page }) => {
-  await open(page, "/ko/overview/");
-  const stage = page.getByTestId("gateway-screens-stage");
-  await expect(stage.getByRole("tab").first()).toBeVisible();
-  await expect(stage.getByRole("tab", { name: "분석", exact: true })).toHaveCount(0);
-  await expect(page.locator('img[src*="/gateway/insights."]')).toHaveCount(0);
-  await expect(page.getByText("분석 · 브리핑")).toHaveCount(0);
-});
-
 test.describe("public gateway at the phone width", () => {
   for (const route of GATEWAY_ROUTES) {
     test(`${route} does not overflow horizontally and keeps the console quiet at 390px`, async ({

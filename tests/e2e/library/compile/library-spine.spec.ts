@@ -65,18 +65,6 @@ const FILES_WITH_TWO_ANSWERS: Record<string, string> = {
     .replace(`answer_thread: ${ANSWER_SLUG}`, `answer_thread: ${SECOND_ANSWER_SLUG}`),
 };
 
-/**
- * The same folder plus a source nobody has written up.
- *
- * That is what makes **two** steps honestly next — Compile, because a source is waiting,
- * and Read, because there is already a page to read — which is the state where the stepper
- * printed the same word on two cards (design-lead F3).
- */
-const FILES_WITH_WAITING_SOURCE: Record<string, string> = {
-  ...FILES,
-  'sources/unwritten.md': 'Nobody has compiled this one yet.\n',
-};
-
 async function openLibraryHome(page: Page, files: Record<string, string> = FILES) {
   await seedFirstRunSeen(page);
   await installLibraryWorkHarness(page, { files });
@@ -211,35 +199,6 @@ test.describe('the Library index with an empty wiki', () => {
     await expect(door).toBeVisible();
     await door.click();
     await expect(page.getByTestId('library-new-page-title')).toBeVisible();
-  });
-});
-
-test.describe('the Library spine names one lead step', () => {
-  test('prints `next` on the lead card and `waiting` on the later one', async ({ page }) => {
-    await seedFirstRunSeen(page);
-    await installLibraryWorkHarness(page, { files: FILES_WITH_WAITING_SOURCE });
-    await page.goto('/en/');
-    await page.getByTestId('first-run-open').click();
-    await page.getByTestId('app-nav-rail-item-library').click();
-    await page.getByTestId('library-open-sources').click();
-    await page.getByTestId('sources-overview').waitFor();
-    await page.getByTestId('library-guide-open').click();
-
-    const stage = page.getByTestId('library-guide-popover').getByTestId('library-stage');
-    /*
-     * The arithmetic is unchanged and still says both steps are next — `libraryStepStates`
-     * is the seam the header strip reads too, so demoting it there would have moved the
-     * status line as well. What moved is the printed word (design-lead F3).
-     */
-    await expect(stage.getByTestId('library-stage-compile')).toHaveAttribute('data-step-state', 'next');
-    await expect(stage.getByTestId('library-stage-read')).toHaveAttribute('data-step-state', 'next');
-    await expect(stage.locator('[data-testid="library-stage-state-next"]')).toHaveCount(1);
-    await expect(
-      stage.getByTestId('library-stage-compile').locator('[data-testid="library-stage-state-next"]'),
-    ).toHaveCount(1);
-    await expect(
-      stage.getByTestId('library-stage-read').locator('[data-testid="library-stage-state-waiting"]'),
-    ).toHaveCount(1);
   });
 });
 

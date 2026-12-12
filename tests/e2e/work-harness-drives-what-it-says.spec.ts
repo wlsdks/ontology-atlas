@@ -16,20 +16,7 @@ const review = (page: Page) => page.evaluate(() => ({
     .map((node) => (node.textContent ?? '').trim()),
 }));
 
-test('an ontology patch reaches the card as a concept update, not a folder write', async ({ page }) => {
-  await page.setViewportSize({ width: 1512, height: 982 });
-  const harness = await openLibraryWorkScenario(page, { permissionKind: 'ontology-patch' });
-  await harness.read(page);
-  await harness.wait(page);
-  await expect(page.getByTestId('acp-permission-card')).toBeVisible({ timeout: 15_000 });
-
-  const shown = await review(page);
-  expect(shown.scope).toContain('capabilities/task-review');
-  expect(shown.scope, 'the card read the patch as a generic folder write').not.toMatch(/folder/i);
-  expect(shown.headline).toBe('Changes the body of task-review');
-});
-
-test('a body the caller supplies is the body the card reviews', async ({ page }) => {
+test('an ontology patch reaches the card as a concept update carrying the body the caller supplied', async ({ page }) => {
   await page.setViewportSize({ width: 1512, height: 982 });
   const harness = await openLibraryWorkScenario(page, {
     permissionKind: 'ontology-patch',
@@ -40,6 +27,9 @@ test('a body the caller supplies is the body the card reviews', async ({ page })
   await expect(page.getByTestId('acp-permission-card')).toBeVisible({ timeout: 15_000 });
 
   const shown = await review(page);
+  expect(shown.scope).toContain('capabilities/task-review');
+  expect(shown.scope, 'the card read the patch as a generic folder write').not.toMatch(/folder/i);
+  expect(shown.headline).toBe('Changes the body of task-review');
   expect(
     shown.units.join('\n'),
     'the caller gave the harness a body and the card reviewed a different one',

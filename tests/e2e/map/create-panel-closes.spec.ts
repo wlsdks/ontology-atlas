@@ -30,73 +30,63 @@ async function openAddConcept(page: Page) {
   await expect.poll(() => workbench(page)).toBe('create');
 }
 
-/**
- * The router hands a written address back in a transition, after the panel's own close has
- * rendered; that render must not read the old `workbench=create` as a request to open it again.
- */
-test('the add-concept panel closes with × and after a create, and stays closed', async ({ page }) => {
-  test.setTimeout(90_000);
+test('Undo takes back each create and reports nothing missing; the add-concept panel closes with × and after a create, and stays closed', async ({ page }) => {
+  test.setTimeout(120_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   await installDesktopRailRuntime(page, SEED, undefined, { replaceFixture: true, writable: true });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/en/?guides=off&e2e=1');
   await page.getByTestId('first-run-open').click();
   await expect(page.getByTestId('topology-index-tree')).toContainText('Orders', { timeout: 30_000 });
-  const panel = page.getByTestId('create-node-form');
 
-  await openAddConcept(page);
-  await page.getByTestId('create-node-cancel').click();
-  await expect.poll(() => workbench(page), 'the close left the address asking for the panel').toBeNull();
-  await expect(panel).toBeHidden();
+  await test.step('Undo takes back each create and reports nothing missing', async () => {
+    // Undo deletes the concept the create selected; once the folder is read again the selection names
+    // nothing and the map clears it. A render that still read the old address then reported the concept
+    // as missing, and that error toast sat in front of the next create's Undo, so a click landed on it.
+    // Every "not found" sentence the page shows, so a toast that came and went still counts.
+    await page.evaluate(() => {
+      const seen: string[] = [];
+      (window as unknown as { __missReports: string[] }).__missReports = seen;
+      new MutationObserver(() => {
+        for (const toast of document.querySelectorAll('[data-sonner-toast]')) {
+          const text = toast.textContent ?? '';
+          if (text.includes('Concept not found') && !seen.includes(text)) seen.push(text);
+        }
+      }).observe(document.body, { childList: true, subtree: true, characterData: true });
+    });
 
-  await openAddConcept(page);
-  const name = page.getByTestId('create-node-title');
-  await name.fill('Refunds');
-  await name.press('Enter');
-  await expect.poll(() => listDesktopFiles(page)).toContain('capabilities/refunds.md');
-  await expect.poll(() => workbench(page), 'the create left the address asking for the panel').toBeNull();
-  await expect(panel).toBeHidden();
-});
-
-/**
- * Undo deletes the concept the create selected; once the folder is read again the selection names
- * nothing and the map clears it. A render that still read the old address then reported the concept
- * as missing, and that error toast sat in front of the next create's Undo, so a click landed on it.
- */
-test('Undo takes back each create and reports nothing missing', async ({ page }) => {
-  test.setTimeout(90_000);
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await installDesktopRailRuntime(page, SEED, undefined, { replaceFixture: true, writable: true });
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.goto('/en/?guides=off&e2e=1');
-  await page.getByTestId('first-run-open').click();
-  await expect(page.getByTestId('topology-index-tree')).toContainText('Orders', { timeout: 30_000 });
-  // Every "not found" sentence the page shows, so a toast that came and went still counts.
-  await page.evaluate(() => {
-    const seen: string[] = [];
-    (window as unknown as { __missReports: string[] }).__missReports = seen;
-    new MutationObserver(() => {
-      for (const toast of document.querySelectorAll('[data-sonner-toast]')) {
-        const text = toast.textContent ?? '';
-        if (text.includes('Concept not found') && !seen.includes(text)) seen.push(text);
-      }
-    }).observe(document.body, { childList: true, subtree: true, characterData: true });
+    await page.getByTestId('topology-index-row').filter({ hasText: 'Orders' }).first().click();
+    await expect.poll(() => mapSelection(page)).toBe('domain:orders');
+    for (const [title, slug] of [['Invoices', 'invoices'], ['Refunds', 'refunds']] as const) {
+      await openAddConcept(page);
+      const name = page.getByTestId('create-node-title');
+      await name.fill(title);
+      await name.press('Enter');
+      await expect.poll(() => listDesktopFiles(page)).toContain(`capabilities/${slug}.md`);
+      await expect.poll(() => mapSelection(page), 'the create selects the new concept').toBe(`capability:${slug}`);
+      await page.locator('[data-sonner-toast]').filter({ hasText: `“${title}”` }).getByRole('button', { name: 'Undo' }).click();
+      await expect.poll(() => listDesktopFiles(page), `Undo left ${slug} on disk`).not.toContain(`capabilities/${slug}.md`);
+      // The folder was read again and the map drew the selection cleared.
+      await expect.poll(() => mapSelection(page), 'the map still selects the concept Undo removed').toBeNull();
+    }
+    const reports = await page.evaluate(() => (window as unknown as { __missReports: string[] }).__missReports);
+    expect(reports, 'a concept Undo removed was reported missing').toEqual([]);
   });
+  await test.step('the add-concept panel closes with × and after a create, and stays closed', async () => {
+    // The router hands a written address back in a transition, after the panel's own close has
+    // rendered; that render must not read the old `workbench=create` as a request to open it again.
+    const panel = page.getByTestId('create-node-form');
+    await openAddConcept(page);
+    await page.getByTestId('create-node-cancel').click();
+    await expect.poll(() => workbench(page), 'the close left the address asking for the panel').toBeNull();
+    await expect(panel).toBeHidden();
 
-  await page.getByTestId('topology-index-row').filter({ hasText: 'Orders' }).first().click();
-  await expect.poll(() => mapSelection(page)).toBe('domain:orders');
-  for (const [title, slug] of [['Invoices', 'invoices'], ['Refunds', 'refunds']] as const) {
     await openAddConcept(page);
     const name = page.getByTestId('create-node-title');
-    await name.fill(title);
+    await name.fill('Refunds');
     await name.press('Enter');
-    await expect.poll(() => listDesktopFiles(page)).toContain(`capabilities/${slug}.md`);
-    await expect.poll(() => mapSelection(page), 'the create selects the new concept').toBe(`capability:${slug}`);
-    await page.locator('[data-sonner-toast]').filter({ hasText: `“${title}”` }).getByRole('button', { name: 'Undo' }).click();
-    await expect.poll(() => listDesktopFiles(page), `Undo left ${slug} on disk`).not.toContain(`capabilities/${slug}.md`);
-    // The folder was read again and the map drew the selection cleared.
-    await expect.poll(() => mapSelection(page), 'the map still selects the concept Undo removed').toBeNull();
-  }
-  const reports = await page.evaluate(() => (window as unknown as { __missReports: string[] }).__missReports);
-  expect(reports, 'a concept Undo removed was reported missing').toEqual([]);
+    await expect.poll(() => listDesktopFiles(page)).toContain('capabilities/refunds.md');
+    await expect.poll(() => workbench(page), 'the create left the address asking for the panel').toBeNull();
+    await expect(panel).toBeHidden();
+  });
 });

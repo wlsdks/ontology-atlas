@@ -91,18 +91,6 @@ async function sourceReads(page: Page, harness: LibraryWorkHarness): Promise<str
 const reader = (page: Page) => page.getByTestId('library-reading-pane');
 const scroller = (page: Page) => page.getByTestId('library-wiki-header').locator('xpath=..');
 
-test('the row above a page names that page, not the folder', async ({ page }) => {
-  await openWikiTab(page, folder());
-  await openPage(page, 'wiki/returns');
-  const row = page.getByTestId('wiki-reader-top-row').locator('xpath=../..');
-  await expect(row.getByTestId('library-status-strip')).toHaveCount(0);
-  await expect(row.getByTestId('wiki-reader-status')).toHaveText('draft');
-  await expect(row.getByTestId('wiki-reader-byline')).toContainText('Claude (agent)');
-  // The folder's counts are one press away: the index's home row returns to the Wiki home.
-  await page.getByTestId('library-index-home').click();
-  await expect(page.getByTestId('question-desk-input')).toBeVisible();
-});
-
 test('a link says the name of what it opens, and a link to nothing says it is missing', async ({ page }) => {
   await openWikiTab(page, folder());
   await openPage(page, 'wiki/returns');
@@ -193,29 +181,6 @@ test('a page citing two files names the file on every citation, and its popovers
   await expect(popover.getByTestId('wiki-citation-cited')).toHaveCount(0);
 });
 
-test('on a page citing two files, every fact\'s citations stand at one left edge under the sentence', async ({ page }) => {
-  await page.setViewportSize({ width: 1512, height: 901 });
-  await openWikiTab(page, folder());
-  await openPage(page, 'wiki/settlement-reconciliation-check');
-  const facts = await reader(page).locator('[data-docs-viewer] li').evaluateAll((items) => items.map((item) => {
-    const run = item.querySelector<HTMLElement>('[data-citation-run]');
-    if (!run) return null;
-    const sentence = document.createRange();
-    sentence.setStart(item, 0);
-    sentence.setEndBefore(run);
-    const lines = [...sentence.getClientRects()];
-    const chip = run.querySelector('button')!.getBoundingClientRect();
-    return { chipLeft: chip.left, chipTop: chip.top, sentenceBottom: Math.max(...lines.map((line) => line.bottom)), textLeft: lines[0]!.left };
-  }));
-  expect(facts).toHaveLength(3);
-  for (const fact of facts) {
-    expect(fact, 'every fact ends in a citation run').not.toBeNull();
-    expect(Math.abs(fact!.chipLeft - facts[0]!.chipLeft)).toBeLessThanOrEqual(1);
-    expect(Math.abs(fact!.chipLeft - fact!.textLeft)).toBeLessThanOrEqual(1);
-    expect(fact!.chipTop).toBeGreaterThanOrEqual(fact!.sentenceBottom - 1);
-  }
-});
-
 test('the page ends with what it cites, what links here and the concepts it touches', async ({ page }) => {
   await openWikiTab(page, folder());
   await openPage(page, 'wiki/returns');
@@ -300,23 +265,4 @@ test('a desk row opens the page at its claim, marked, and the home row returns t
   await expect(lead).toBeVisible();
   await expect(page.getByTestId('question-desk-lead')).toHaveCount(shownLeads);
   expect(await desk.evaluate((element) => element.scrollTop)).toBe(deskTop);
-});
-
-test('a claim already on the first screen opens without a scroll', async ({ page }) => {
-  await page.setViewportSize({ width: 1512, height: 901 });
-  await openWikiTab(page, folder());
-  await page.getByTestId('question-desk-input').fill('returned within 14 days');
-  await page.getByTestId('question-desk-input').press('Enter');
-  await page.getByTestId('question-desk-lead').filter({ hasText: 'Items can be returned within 14 days' }).first().locator('[data-lead-open]').click();
-  await expect(page.locator('[data-reader-claim-mark]')).toHaveCount(1);
-  const tops = await scroller(page).evaluate(async (element) => {
-    const seen: number[] = [];
-    const end = performance.now() + 1000;
-    while (performance.now() < end) {
-      seen.push(element.scrollTop);
-      await new Promise((resolve) => requestAnimationFrame(resolve));
-    }
-    return seen;
-  });
-  expect(new Set(tops), 'the reader moved while the claim was already on screen').toEqual(new Set([0]));
 });

@@ -16,8 +16,14 @@ async function openByRelease(page: Page, history: ReleaseHistory, options: { hol
 
 const row = (page: Page, name: string) => page.locator(`[data-release-row="${name}"]`);
 
-test('names the recorded concept whose file changed between two tags and opens the map on it', async ({ page }) => {
+test('names the recorded concept whose file changed between two tags and opens the map on it, and says so when none did', async ({ page }) => {
   await openByRelease(page, SMALL_HISTORY);
+  await test.step('a release that touches no recorded concept says so instead of guessing', async () => {
+    await row(page, 'v1.1.1').click();
+    await expect(page.getByTestId('release-heading')).toHaveText('v1.1.1');
+    await expect(page.getByTestId('release-concepts')).toContainText('No recorded concept names a file that changed in this release.');
+    await expect(page.getByTestId('release-concepts').getByRole('link')).toHaveCount(0);
+  });
   await row(page, 'v1.1.0').click();
   await expect(row(page, 'v1.1.0')).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByTestId('release-heading')).toHaveText('v1.1.0');
@@ -25,14 +31,6 @@ test('names the recorded concept whose file changed between two tags and opens t
   await expect(concept).toBeVisible();
   await concept.click();
   await expect(page).toHaveURL(/\/topology\/\?p=/);
-});
-
-test('a release that touches no recorded concept says so instead of guessing', async ({ page }) => {
-  await openByRelease(page, SMALL_HISTORY);
-  await row(page, 'v1.1.1').click();
-  await expect(page.getByTestId('release-heading')).toHaveText('v1.1.1');
-  await expect(page.getByTestId('release-concepts')).toContainText('No recorded concept names a file that changed in this release.');
-  await expect(page.getByTestId('release-concepts').getByRole('link')).toHaveCount(0);
 });
 
 test('a repository picked alone draws no concept strip and reads only its own tags', async ({ page }) => {

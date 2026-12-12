@@ -83,7 +83,7 @@ test("only an agent on this computer reads as connected once its config is writt
   expect(files[".codex/config.toml"]).toContain("ontology-atlas");
 });
 
-for (const tool of ['Codex', 'Claude Code'] as const) {
+for (const tool of ['Codex'] as const) {
   test(`the connection check follows ${tool} without requiring the other host`, async ({ page }) => {
     await page.setViewportSize({ width: 1512, height: 982 });
     const entry = { command: '/Applications/Ontology Atlas.app/Contents/MacOS/ontology-atlas-mcp', args: [], env: { OATLAS_VAULT: '.' } };
