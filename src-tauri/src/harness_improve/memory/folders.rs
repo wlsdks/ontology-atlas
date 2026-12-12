@@ -68,7 +68,14 @@ pub(crate) fn config_homes_from(
     homes
 }
 
+/// Terminal profiles exist in the macOS app only.
+#[cfg(not(target_os = "macos"))]
+fn profile_homes(_: &dyn ConfigFs, _: &Path) -> Vec<PathBuf> {
+    Vec::new()
+}
+
 /// `<profile>/home` folders under the terminal profile root, sorted, never through a link.
+#[cfg(target_os = "macos")]
 fn profile_homes(fs: &dyn ConfigFs, home: &Path) -> Vec<PathBuf> {
     let root = crate::terminal_profiles::TERMINAL_PROFILE_ROOT
         .iter()

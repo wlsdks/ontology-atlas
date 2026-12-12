@@ -8,7 +8,58 @@ mod normal_form;
 pub mod note;
 #[cfg(test)]
 mod tests;
+#[cfg(target_os = "macos")]
 pub mod writes;
+
+/// Keep and Undo swap files with macOS's `RENAME_SWAP`. Improve runs on macOS only, so elsewhere
+/// every write refuses before it touches a file.
+#[cfg(not(target_os = "macos"))]
+pub mod writes {
+    use super::super::contract::{KeepWrite, Kind, WriteError};
+    use std::path::Path;
+
+    /// What an Undo did, as on macOS.
+    #[derive(Debug, Clone, PartialEq)]
+    pub struct Undone {
+        pub result: Result<(), WriteError>,
+        pub index_left: Option<Option<String>>,
+    }
+
+    pub(crate) struct NoPause;
+
+    pub(crate) fn keep_with(
+        _: &Path,
+        _: &Path,
+        _: Kind,
+        _: &str,
+        _: bool,
+        _: Option<&str>,
+        _: &mut NoPause,
+    ) -> Result<KeepWrite, WriteError> {
+        Err(WriteError::WriteFailed)
+    }
+
+    pub(crate) fn undo_with(_: &KeepWrite, _: &Path, _: &mut NoPause) -> Result<(), WriteError> {
+        Err(WriteError::WriteFailed)
+    }
+
+    pub(crate) fn settle_with(
+        _: &Path,
+        _: &Path,
+        _: Kind,
+        _: &str,
+        _: &mut NoPause,
+    ) -> Result<Option<KeepWrite>, WriteError> {
+        Err(WriteError::WriteFailed)
+    }
+
+    pub(crate) fn undo_reporting_with(_: &KeepWrite, _: &Path, _: &mut NoPause) -> Undone {
+        Undone {
+            result: Err(WriteError::WriteFailed),
+            index_left: None,
+        }
+    }
+}
 
 use super::contract::{ConfigFs, KeepWrite, Kind, MemoryFolder, Reason, WriteError};
 use std::path::Path;

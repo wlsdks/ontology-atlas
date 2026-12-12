@@ -1,3 +1,6 @@
+//! These tests drive the real Keep and Undo, which exist on macOS only.
+#![cfg(target_os = "macos")]
+
 use super::super::contract::{
     ConfigFs, EntryKind, KeepWrite, Kind, RecordingConfigFs, SystemConfigFs, WriteError,
 };
