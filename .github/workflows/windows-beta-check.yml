@@ -260,6 +260,15 @@ jobs:
   # key is the one its pull requests compute. `find-passing-run-of-tree.mjs` counts a job whose
   # lookup step ran as skipped, so a refresh never stands in for a test.
   # `tests/contract/ci-gates/rust-cache-refresh.contract.test.ts` holds this shape.
+  #
+  # The cache action is v2.9.3, not v2.9.1. Cargo 1.100 builds each package in
+  # `target/<profile>/build/<package>/<hash>/`, where older Cargo wrote `<package>-<hash>`; v2.9.1
+  # still cut a folder's name at its last hyphen before deciding to keep it, so `cfg-if`,
+  # `proc-macro2` and every other hyphen-named dependency left each entry it saved. Every crate that
+  # depends on one compiled again on an exact key hit: 75 of the goldens program's 108 packages, and
+  # 655 compilations in the Windows test and lint job. Run 48932058675 restored the goldens entry by
+  # its exact key and found 71 package folders, none of them `cfg-if` or `proc-macro2`. v2.9.2 keeps
+  # a folder whose whole name is a dependency's.
   test-rust-linux:
     name: Test portable Rust crates on Linux
     needs: plan
@@ -290,7 +299,7 @@ jobs:
       - name: Look up this job's Rust cache on main
         id: rust-cache-lookup
         if: env.PLANNED != 'true'
-        uses: Swatinem/rust-cache@c19371144df3bb44fab255c43d04cbc2ab54d1c4 # v2.9.1
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: src-tauri
           lookup-only: true
@@ -298,7 +307,7 @@ jobs:
 
       - name: Cache Rust build
         if: env.PLANNED == 'true' || steps.rust-cache-lookup.outputs.cache-hit != 'true'
-        uses: Swatinem/rust-cache@c19371144df3bb44fab255c43d04cbc2ab54d1c4 # v2.9.1
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: src-tauri
           # Only main saves: an entry a pull request saves is readable by that pull request alone.
@@ -394,7 +403,7 @@ jobs:
       - name: Look up this job's Rust cache on main
         id: rust-cache-lookup
         if: env.PLANNED != 'true'
-        uses: Swatinem/rust-cache@c19371144df3bb44fab255c43d04cbc2ab54d1c4 # v2.9.1
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: src-tauri
           shared-key: windows-differential
@@ -403,7 +412,7 @@ jobs:
 
       - name: Cache Rust build
         if: env.PLANNED == 'true' || steps.rust-cache-lookup.outputs.cache-hit != 'true'
-        uses: Swatinem/rust-cache@c19371144df3bb44fab255c43d04cbc2ab54d1c4 # v2.9.1
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: src-tauri
           # Only main saves: an entry a pull request saves is readable by that pull request alone.
@@ -414,20 +423,8 @@ jobs:
         if: env.PLANNED == 'true'
         run: pnpm install --frozen-lockfile
 
-      - name: Show the restored release build folders
-        if: env.PLANNED == 'true'
-        shell: bash
-        run: |
-          ls -a src-tauri/target src-tauri/target/release || true
-          echo "package folders: $(ls src-tauri/target/release/build | wc -l)"
-          ls src-tauri/target/release/build | tr '\n' ' '
-          echo
-          ls -la --time-style=full-iso src-tauri/target/release/build/serde/*/fingerprint || true
-
       - name: Build the MCP program for the goldens comparison
         if: env.PLANNED == 'true'
-        env:
-          CARGO_LOG: cargo::core::compiler::fingerprint=info
         run: pnpm mcp:differential:build
 
       - name: Differential harness tests on Windows
@@ -499,7 +496,7 @@ jobs:
       - name: Look up this job's Rust cache on main
         id: rust-cache-lookup
         if: env.PLANNED != 'true'
-        uses: Swatinem/rust-cache@c19371144df3bb44fab255c43d04cbc2ab54d1c4 # v2.9.1
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: src-tauri
           lookup-only: true
@@ -507,7 +504,7 @@ jobs:
 
       - name: Cache Rust build
         if: env.PLANNED == 'true' || steps.rust-cache-lookup.outputs.cache-hit != 'true'
-        uses: Swatinem/rust-cache@c19371144df3bb44fab255c43d04cbc2ab54d1c4 # v2.9.1
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: src-tauri
           # Only main saves: an entry a pull request saves is readable by that pull request alone.
@@ -631,7 +628,7 @@ jobs:
           toolchain: 1.100.0
 
       - name: Cache Rust build
-        uses: Swatinem/rust-cache@c19371144df3bb44fab255c43d04cbc2ab54d1c4 # v2.9.1
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: src-tauri
           # Only main saves: an entry a pull request saves is readable by that pull request alone.
@@ -750,7 +747,7 @@ jobs:
       - name: Look up this job's Rust cache on main
         id: rust-cache-lookup
         if: env.PLANNED != 'true'
-        uses: Swatinem/rust-cache@c19371144df3bb44fab255c43d04cbc2ab54d1c4 # v2.9.1
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: src-tauri
           lookup-only: true
@@ -758,7 +755,7 @@ jobs:
 
       - name: Cache Rust build
         if: env.PLANNED == 'true' || steps.rust-cache-lookup.outputs.cache-hit != 'true'
-        uses: Swatinem/rust-cache@c19371144df3bb44fab255c43d04cbc2ab54d1c4 # v2.9.1
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: src-tauri
           # Only main saves: an entry a pull request saves is readable by that pull request alone.
@@ -820,7 +817,7 @@ jobs:
       - name: Look up this job's Rust cache on main
         id: rust-cache-lookup
         if: env.PLANNED != 'true'
-        uses: Swatinem/rust-cache@c19371144df3bb44fab255c43d04cbc2ab54d1c4 # v2.9.1
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: src-tauri
           lookup-only: true
@@ -828,7 +825,7 @@ jobs:
 
       - name: Cache Rust build
         if: env.PLANNED == 'true' || steps.rust-cache-lookup.outputs.cache-hit != 'true'
-        uses: Swatinem/rust-cache@c19371144df3bb44fab255c43d04cbc2ab54d1c4 # v2.9.1
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: src-tauri
           # Only main saves: an entry a pull request saves is readable by that pull request alone.
