@@ -165,7 +165,8 @@ jobs:
             runner: macos-15-intel
             artifact: macos-x64
     # budget: 480s (cold, the macos-15-intel program took 7m58s and 8m07s in runs 48650824020 and 48468330614)
-    timeout-minutes: 12
+    # A slow macos-15-intel runner was still compiling at 12 minutes in run 48949452448.
+    timeout-minutes: 30
     steps:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
