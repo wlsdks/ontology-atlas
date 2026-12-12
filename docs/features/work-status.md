@@ -516,9 +516,9 @@ without movement.
 | State | What shows |
 |---|---|
 | No repository | Choose the Git repository your agents work in |
-| Not a repository | the same choice |
+| Not a repository | the shared failure stage (`ReadFailedStage`): `workStatus.notRepository` naming the folder, `workStatus.notRepositoryBody`, and Choose repository folder |
 | Git missing | `atlasGit.install.*` |
-| Unreadable or not granted | `workStatus.unreadable` with the choice |
+| Unreadable or not granted | the shared failure stage: `workStatus.unreadable` naming the repository, `workStatus.unreadableBody`, and Choose repository folder; no native error text |
 | Only the main checkout | one room for the base branch and `workStatus.empty.*` |
 | Every worktree merged or untouched | `workStatus.quiet.*` with the shelf |
 | Reading | the page title; the building follows |
