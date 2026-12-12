@@ -13,7 +13,8 @@ use std::time::Duration;
 use serde_json::json;
 use support::{git, ids, numbered, plain, Repository, COMMITTED_S, DAY_MS};
 use worktree_conflicts::{
-    Agent, Base, ConflictFileKind, Conflicts, UntriedReason, LINES_PER_TEXT, PLACES_PER_FILE,
+    Agent, Base, ConflictFileKind, Conflicts, Limits, UntriedReason, LINES_PER_TEXT,
+    PLACES_PER_FILE,
 };
 
 const FILE: &str = "f.txt";
@@ -116,7 +117,7 @@ fn a_collision_with_the_base_branch_is_not_repeated_for_every_branch_that_took_i
     // Nor while a limit still leaves pairs out.
     repository.limits.trials = 1;
     assert_eq!(ids(&repository.pairs()), ["stale...main"]);
-    repository.limits.trials = 60;
+    repository.limits = Limits::default();
     let Conflicts::Read { pairs, clean, .. } = repository.read().conflicts else {
         panic!("no read");
     };
@@ -259,7 +260,7 @@ fn pairs_that_share_a_file_are_tried_before_the_others() {
     };
     assert_eq!(ids(&pairs), ["c...d"]);
     assert_eq!(compared, ["c", "d"], "nothing is known of the others");
-    repository.limits.trials = 60;
+    repository.limits = Limits::default();
     let read = repository.read();
     assert_eq!(
         (read.cost.trial_merges, untried(&read.conflicts)),
@@ -303,6 +304,22 @@ fn a_folder_collision_with_the_base_branch_is_not_repeated() {
         repository.branch(branch, &[(&format!("{branch}.txt"), "x\n")]);
     }
     assert_eq!(ids(&repository.pairs()), ["mover...main"]);
+}
+
+/// Twelve branches are 66 pairs and twelve more with the base branch, and no row waits for a press.
+#[test]
+fn one_read_compares_twelve_worktrees() {
+    let mut repository = repository();
+    for index in 0..12 {
+        let name = format!("b{index}");
+        repository.branch(&name, &[(&format!("{name}.txt"), "x\n")]);
+    }
+    repository.commit("main", &[("main.txt", "x\n")], "moves on");
+    let read = repository.read();
+    assert_eq!(
+        (read.cost.trial_merges, untried(&read.conflicts)),
+        (78, vec![])
+    );
 }
 
 #[test]

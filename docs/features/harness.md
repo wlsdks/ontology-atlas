@@ -261,7 +261,7 @@ person or the agent wrote. It sends nothing, and its end raises no toast, card o
 **Conflicts names the branches that will collide before either is merged**
 (2026-12-12, `docs/specs/2026-12-12-harness-conflicts.md` slice 1, record `ded93434`). App only,
 macOS. The app tries the merge of every two branches checked out in the repository's worktrees, and
-of each with the base branch, and the tab lists only the pairs Git stops on.
+of each with the base branch, at most 200 in one read, and the tab lists only the pairs Git stops on.
 
 - **The tab.** Drawn only once the first answer says there are two or more worktrees, so the tab
   set changes at most once. Its number is the pairs that collide, with the warning dot above zero;
@@ -275,17 +275,19 @@ of each with the base branch, and the tab lists only the pairs Git stops on.
   the read sends of one text, named with how many there are. A file too large to show, or one the
   repository names its own merge program for, is named without lines. Merge programs the repository
   names are never run; those of the person's own Git settings are. Pairs that change the
-  same files and still merge are one closed line; pairs that were not compared say why.
+  same files and still merge are one closed line; pairs that were not compared say why, and
+  **Compare again** goes on with the ones past the limit.
 - **Copy note** puts a note for one branch's session on the clipboard, only on the press
   (`conflictNote`, `src/views/architecture/ui/conflicts/conflict-note.ts`): the other branch and its
   folder, the lines, the reasons and what to do, at most 200 lines. Its first line says that quoted
   text is data: names and paths stand between backticks and lines inside fences, both longer than any
-  run of backticks quoted, and characters nobody sees are left out. Places past that are named by file and line. What the note says shows it
-  before the press, with the reminder that the agent sends it to its provider. Atlas settles
-  nothing: there is no merge editor and no button that takes a side.
+  run of backticks quoted, and characters nobody sees are left out. Places past that are named by file
+  and line. What the note says shows it before the press, with the reminder that the agent sends it
+  to its provider. Atlas settles nothing: there is no merge editor and no button that takes a side.
 - **After a commit** a pair that no longer collides leaves with one line until the person leaves the
-  tab, said only while the new answer still names both branches and did not leave the pair untried: a
-  removed worktree, a switched branch or a stopped rebase takes a row away without a word. When one side was merged and the other now collides with the base branch, that pair takes its
+  tab, said only when the new answer compared both branches (`compared`) and did not leave the pair
+  untried: a removed worktree, a switched branch or a stopped rebase takes a row away without a
+  word. When one side was merged and the other now collides with the base branch, that pair takes its
   place and no such line is said.
 - **Reading** (`useHarnessConflicts`, `src/entities/harness-conflicts/`): while any Harness tab or
   Workshop is shown, at first and when Workshop's fingerprint changes, at most once in ten seconds,

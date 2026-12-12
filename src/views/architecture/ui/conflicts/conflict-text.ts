@@ -1,7 +1,7 @@
 import type { useFormatter, useTranslations } from 'use-intl';
 
 import { AGENT_TOOL_LABELS } from '@/entities/agent-files';
-import type { ConflictFile, ConflictFileKind, ConflictPair, HarnessConflictsRead } from '@/shared/lib/harness-conflicts/tauri-harness-conflicts';
+import type { ConflictFile, ConflictPair, HarnessConflictsRead } from '@/shared/lib/harness-conflicts/tauri-harness-conflicts';
 import type { AgentTool } from '@/shared/lib/work-status/tauri-work-status';
 
 export type ConflictsT = ReturnType<typeof useTranslations<'harnessConflicts'>>;
@@ -22,7 +22,7 @@ export function toolLabel(tool: AgentTool): string {
 
 /** The sentence standing in for a file's lines, or `null` for a file that has them; `a` and `b` name the branches. */
 export function fileSentence(t: ConflictsT, { a, b }: Record<SideKey, string>, file: ConflictFile): string | null {
-  switch (file.kind as ConflictFileKind | 'tooLarge') {
+  switch (file.kind) {
     case 'deletedByA':
       return t('file.deleted', { branch: a, other: b });
     case 'deletedByB':
@@ -50,26 +50,23 @@ export function readTime(format: ReturnType<typeof useFormatter>, atMs: number, 
 /**
  * Pairs of `previous` that no longer collide, as far as `next` shows. A row also leaves when a
  * worktree is removed, switches branch or stops in a rebase, and then nothing was compared: so both
- * branches must be named somewhere in `next`, and the pair not listed as untried. A pair with a
- * branch that now collides with the base branch, or was not compared with it, is not one either:
- * when one side is merged the collision moves there.
+ * branches must be in `next.compared`, and the pair not among the untried. A collision that one side
+ * took in with the base branch is told at the base branch alone, so a pair with one of its files
+ * there still collides.
  */
 export function settledPairs(
   previous: Extract<HarnessConflictsRead, { state: 'read' }>,
   next: Extract<HarnessConflictsRead, { state: 'read' }>,
 ): ConflictPair[] {
   const open = new Set([...next.pairs, ...next.untried].map((pair) => pair.id));
-  const compared = new Set([
-    next.base,
-    ...next.pairs.flatMap((pair) => [pair.a.branch, pair.b.branch]),
-    ...[...next.clean, ...next.untried].flatMap((pair) => [pair.a, pair.b]),
-  ]);
-  const onBase = new Set([
-    ...next.pairs.filter((pair) => pair.bIsBase).map((pair) => pair.a.branch),
-    ...next.untried.filter((pair) => pair.b === next.base).map((pair) => pair.a),
-  ]);
+  const compared = new Set(next.compared);
+  const toldAtBase = ({ a, b, files }: ConflictPair) => {
+    const paths = new Set(files.map((file) => file.path));
+    return next.pairs.some(
+      (pair) => pair.bIsBase && [a.branch, b.branch].includes(pair.a.branch) && pair.files.some((file) => paths.has(file.path)),
+    );
+  };
   return previous.pairs.filter(
-    ({ id, a, b, bIsBase }) =>
-      !open.has(id) && compared.has(a.branch) && compared.has(b.branch) && (bIsBase || !(onBase.has(a.branch) || onBase.has(b.branch))),
+    (pair) => !open.has(pair.id) && compared.has(pair.a.branch) && compared.has(pair.b.branch) && (pair.bIsBase || !toldAtBase(pair)),
   );
 }

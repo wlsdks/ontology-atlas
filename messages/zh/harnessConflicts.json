@@ -46,7 +46,7 @@
   "untried": {
     "title": "{count} 对分支未比较",
     "uncommitted": "重叠的更改在 {branch} 上尚未提交。",
-    "limit": "Atlas 每次最多比较 60 对，从最近的提交开始。",
+    "limit": "Atlas 每次最多比较 200 对，先比较改了相同文件的分支。点“重新比较”可继续比较其余的。",
     "failed": "Git 未能完成这次合并。"
   },
   "settled": "{a} 和 {b} 不再冲突。",

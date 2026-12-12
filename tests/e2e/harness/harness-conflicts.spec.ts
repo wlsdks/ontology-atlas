@@ -123,6 +123,7 @@ const read = (patch: Partial<Read> = {}): Read => ({
   readAtMs: NOW,
   base: "main",
   branches: 3,
+  compared: [A.branch, B.branch, "docs/returns", BASE.branch],
   pairs: [],
   clean: [],
   untried: [],
@@ -298,7 +299,7 @@ test.describe("harness conflicts", () => {
   test("a pair that no longer collides leaves with one line, until the person leaves the tab", async ({ page }) => {
     await open(page, read({ pairs: [COLLIDING] }));
     await expect(title(page)).toContainText("1 pair of branches collides", { timeout: 30_000 });
-    await commit(page, read({ clean: [{ id: COLLIDING.id, a: A.branch, b: B.branch, files: [COUPON.path] }] }));
+    await commit(page, read());
     await expect(page.getByTestId("harness-conflicts-settled")).toHaveText("feat/cart-merge and fix/coupon-dates no longer collide.");
     // The tab lost its dot and narrowed; nothing is cut, so the strip fades no edge.
     await waitForAnimationsDone(page.locator("body"));
@@ -313,7 +314,7 @@ test.describe("harness conflicts", () => {
   test("a worktree that went away takes its pair with it, and nothing says the branches stopped colliding", async ({ page }) => {
     await open(page, read({ pairs: [COLLIDING] }));
     await expect(title(page)).toContainText("1 pair of branches collides", { timeout: 30_000 });
-    await commit(page, read({ branches: 1 }));
+    await commit(page, read({ branches: 1, compared: [A.branch, BASE.branch] }));
     await expect(title(page)).toContainText(en.none.title);
     await expect(page.getByTestId("harness-conflicts-settled")).toHaveText("");
   });
@@ -324,6 +325,10 @@ test.describe("harness conflicts", () => {
     await expect(all).toHaveCount(1, { timeout: 30_000 });
     await expect(page.getByTestId("harness-conflicts-file")).toContainText("First 8 of 46 lines");
     await expect(page.getByTestId("harness-conflicts-file")).not.toContainText("cart.items[8]");
+    // The second place has no one text before both, so the page draws no empty block for it.
+    await expect(page.getByTestId("harness-conflicts-place")).toHaveCount(2);
+    await expect(page.getByTestId("harness-conflicts-file").getByText(en.hunk.before, { exact: true })).toHaveCount(1);
+    await expect(page.getByTestId("harness-conflicts-file")).not.toContainText("0 lines");
     await all.click();
     const dialog = page.getByTestId("harness-conflicts-excerpt-dialog");
     await expect(dialog).toContainText("First 40 of 46 lines");
@@ -336,7 +341,7 @@ test.describe("harness conflicts", () => {
   test("a collision that moved to the base branch takes the pair's place and is never called settled", async ({ page }) => {
     await open(page, read({ pairs: [COLLIDING] }));
     await expect(title(page)).toBeVisible({ timeout: 30_000 });
-    await commit(page, read({ branches: 2, pairs: [pair(B, BASE, [COUPON], { bIsBase: true })] }));
+    await commit(page, read({ branches: 1, compared: [B.branch, BASE.branch], pairs: [pair(B, BASE, [COUPON], { bIsBase: true })] }));
     await expect(page.getByTestId("harness-conflicts-pair")).toHaveText(/fix\/coupon-dates and main/);
     await expect(page.getByTestId("harness-conflicts-settled")).toHaveText("");
     await expect(view(page)).toContainText(fill(en.side.base, { base: "main" }));
@@ -435,6 +440,7 @@ test.describe("harness conflicts", () => {
       name: "collision",
       answer: read({
         branches: 4,
+        compared: ["feat/cart-merge", "기능/쿠폰-날짜", "chore/old-icons", "docs/returns", "main"],
         pairs: [
           pair(
             side("feat/cart-merge", { agent: "claudeCode", uncommittedFiles: 2 }),
@@ -445,7 +451,7 @@ test.describe("harness conflicts", () => {
               file("public/cart-empty.png", { kind: "binary" }),
               file("pnpm-lock.yaml", { kind: "ownProgram" }),
               file(".env.local", { kind: "hidden" }),
-              file("data/catalog.json", { kind: "tooLarge" as string as ConflictFile["kind"] }),
+              file("data/catalog.json", { kind: "tooLarge" }),
             ],
           ),
           pair(side("feat/cart-merge", { agent: "claudeCode" }), BASE, [COUPON], { bIsBase: true }),

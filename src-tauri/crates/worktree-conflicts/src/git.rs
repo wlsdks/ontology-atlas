@@ -13,7 +13,8 @@ const MAX_OUTPUT: usize = 64 * 1024 * 1024;
 /// What one read may spend.
 #[derive(Debug, Clone, Copy)]
 pub struct Limits {
-    /// Trial merges started in one read; answers kept from an earlier read are free.
+    /// Trial merges started in one read; answers kept from an earlier read are free. Every pair is
+    /// tried, so twelve worktrees need 78.
     pub trials: usize,
     pub each_run: Duration,
     pub whole_read: Duration,
@@ -22,7 +23,7 @@ pub struct Limits {
 impl Default for Limits {
     fn default() -> Self {
         Self {
-            trials: 60,
+            trials: 200,
             each_run: Duration::from_secs(10),
             whole_read: Duration::from_secs(30),
         }
