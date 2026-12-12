@@ -45,6 +45,9 @@ each. Apply them while ranking (step 3) and challenging the request (step 5).
   must neither look bare nor pile everything into one corner; when there is a
   lot to show, split it into tabs or steps so one thing shows at a time
   rather than deleting it.
+- How a screen feels to a person (cramped, calm, bare, trustworthy) is part
+  of the plan; what an AI cannot feel is not guessed but grounded in research,
+  people's observed reactions and documented cases.
 
 ## Before writing
 
