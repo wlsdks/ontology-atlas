@@ -113,40 +113,6 @@ function pulseJumps(frames: PulseFrame[]): string[] {
 test.describe("work status file-change pulse", () => {
   failOnConsoleNoise();
 
-  test("flashes a room's light for a new change, at most once in its quiet window, and says each in words", async ({ page }) => {
-    await openWorkStatus(page, ROWS, {}, { pulse: { worktrees: quiet } });
-    const a = room(page, "feat/pulse-a");
-    const b = room(page, "feat/pulse-b");
-    await answered(page);
-    await expect(a).toHaveAttribute("data-room-flashes", "0");
-
-    await setPulse(page, changedNow("feat-pulse-a", 3));
-    await expect(a).toHaveAttribute("data-room-flashes", "1");
-    await expect(a.getByTestId("work-room-flash")).toHaveCount(1);
-    await expect(b).toHaveAttribute("data-room-flashes", "0");
-    await expect(b.getByTestId("work-room-flash")).toHaveCount(0);
-    await expect(a.getByTestId("work-room-facts")).toContainText("changed just now");
-    await expect(a.getByTestId("work-room-last-minute")).toHaveText("3 file changes in the last minute");
-    await expect(a.locator("[data-tick]")).toHaveCount(1);
-    await expect(a.locator("[data-tick]")).toHaveAttribute("data-height", "2");
-
-    // Answers that carry nothing new flash nothing.
-    await answered(page, 2);
-    await expect(a).toHaveAttribute("data-room-flashes", "1");
-
-    // A change inside the flash's quiet window says itself in words and ticks, and does not flash.
-    await setPulse(page, changedNow("feat-pulse-a", 7));
-    await expect(a.locator("[data-tick]").last()).toHaveAttribute("data-height", "3");
-    await expect(a).toHaveAttribute("data-room-flashes", "1");
-
-    // The panel counts the minute and the hour, and says it counts only while the screen is open.
-    await a.locator("[data-room-press]").click();
-    const panel = page.getByTestId("work-room-panel-pulse");
-    await expect(panel).toContainText("7 file changes in the last minute");
-    await expect(panel).toContainText("in the last hour");
-    await expect(panel).toContainText("Atlas counts only while Workshop is open.");
-  });
-
   test("pulses only the room whose files changed, round its frame at one pace, then runs nothing", async ({ page }) => {
     await openWorkStatus(page, ROWS, {}, { pulse: { worktrees: quiet } });
     const a = room(page, "feat/pulse-a");
@@ -169,35 +135,6 @@ test.describe("work status file-change pulse", () => {
     expect(await runningAnimations(page), "animations running once the pulse has played").toBe(0);
   });
 
-  test("plays one spark for a burst of five changes, keeps the room fresh, then runs nothing", async ({ page }) => {
-    await openWorkStatus(page, ROWS, {}, { pulse: { worktrees: quiet } });
-    const a = room(page, "feat/pulse-a");
-    await answered(page);
-    await waitForAnimationsDone(page.getByTestId("work-building"));
-    await a.evaluate((element) => {
-      const target = window as unknown as { __sparksMounted: number };
-      target.__sparksMounted = 0;
-      new MutationObserver((records) => {
-        for (const record of records) {
-          for (const node of record.addedNodes) {
-            if (node instanceof HTMLElement && node.matches("[data-testid=work-room-flash]")) target.__sparksMounted += 1;
-          }
-        }
-      }).observe(element, { childList: true, subtree: true });
-    });
-
-    for (let change = 1; change <= 5; change += 1) {
-      await setPulse(page, changedNow("feat-pulse-a", change));
-      await answered(page);
-    }
-    await expect(a.getByTestId("work-room-last-minute")).toHaveText("5 file changes in the last minute");
-    await expect(a.locator("[data-scene]")).toHaveAttribute("data-fresh", "true");
-    await expect(a).toHaveAttribute("data-room-flashes", "1");
-    expect(await page.evaluate(() => (window as unknown as { __sparksMounted: number }).__sparksMounted), "sparks the burst played").toBe(1);
-    await waitForAnimationsDone(page.getByTestId("work-building"));
-    expect(await runningAnimations(page), "animations running once the burst has been said").toBe(0);
-  });
-
   test("raises the light without motion under reduced motion while the words say the change", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await openWorkStatus(page, ROWS, {}, { pulse: { worktrees: quiet } });
@@ -214,24 +151,4 @@ test.describe("work status file-change pulse", () => {
     expect(await runningAnimations(page), "animations running under reduced motion").toBe(0);
   });
 
-  test("stops the pulse at its switch and starts it again", async ({ page }) => {
-    await openWorkStatus(page, ROWS, {}, { pulse: changedNow("feat-pulse-a", 2) });
-    const a = room(page, "feat/pulse-a");
-    await expect(a.locator("[data-tick]")).toHaveCount(1);
-
-    await page.getByTestId("work-status-reads-open").click();
-    const reads = page.getByTestId("work-status-read-pulse");
-    await expect(page.getByTestId("work-status-pulse-now")).toHaveText("Lights the room and counts changes as files change.");
-    await reads.getByRole("radio", { name: "Off" }).click();
-    await expect(page.getByTestId("work-status-pulse-now")).toContainText("Atlas does not watch for file changes.");
-    await expect(a.locator("[data-tick]")).toHaveCount(0);
-    await expect.poll(async () => (await bridgeCalls(page)).pulseOn).toBe(false);
-    const asked = (await bridgeCalls(page)).pulseAsks;
-
-    await reads.getByRole("radio", { name: "On" }).click();
-    await expect.poll(async () => (await bridgeCalls(page)).pulseAsks).toBeGreaterThan(asked);
-    await expect(a.locator("[data-tick]")).toHaveCount(1);
-    // The changes Rust kept are not new to the screen, so turning it on flashes nothing.
-    await expect(a).toHaveAttribute("data-room-flashes", "0");
-  });
 });

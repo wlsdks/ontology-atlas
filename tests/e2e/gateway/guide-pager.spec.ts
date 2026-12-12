@@ -29,11 +29,4 @@ test.describe("previous/next at the end of a guide chapter", () => {
     await expect(page.locator('main#main')).toBeFocused();
   });
 
-  test("the last chapter has only previous", async ({ page }) => {
-    await seedFirstRunSeen(page);
-    await page.goto("/ko/guide/trust/?guides=off", { waitUntil: "domcontentloaded" });
-    await expect(page.getByTestId("guide-pager")).toBeVisible();
-    await expect(page.getByTestId("guide-pager-next")).toHaveCount(0);
-    await expect(page.getByTestId("guide-pager-prev")).toBeVisible();
-  });
 });

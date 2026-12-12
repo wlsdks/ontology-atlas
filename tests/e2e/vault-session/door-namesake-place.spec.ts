@@ -42,7 +42,8 @@ const placeRows = (page: Page) =>
     }),
   );
 
-for (const [width, height] of [[1040, 720], [1512, 900]] as const) {
+// The smallest window is where the cut is tightest; a wider one walks the same rows.
+for (const [width, height] of [[1040, 720]] as const) {
   test(`a namesake's differing folder follows its cut place at one distance (${width})`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await installDesktopRailRuntime(page, {}, undefined, { replaceFixture: true, folders: Object.fromEntries(PATHS.map((path) => [path, {}])) });

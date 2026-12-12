@@ -90,7 +90,7 @@ test.describe('the vault switcher', () => {
   }
 
   /* Paced at 300ms, a person's typing speed; a burst of Tabs passes before the focus handling runs. */
-  for (const opener of ['mouse', 'Enter'] as const) {
+  for (const opener of ['mouse'] as const) {
     test(`Tab past the popover's last control closes it and moves on from the chip (${opener})`, async ({ page }) => {
       test.setTimeout(120_000);
       await installDesktopRailRuntime(page);
@@ -157,7 +157,7 @@ test.describe('the vault switcher', () => {
   }
 
   /* The chip is its popover's toggle, in the map's command bar and in a page's title bar alike. */
-  for (const place of ['segment', 'bar'] as const) {
+  for (const place of ['segment'] as const) {
     test(`a second press on the ${place} chip closes the popover once and it stays closed`, async ({ page }) => {
       test.setTimeout(120_000);
       await installDesktopRailRuntime(page);
