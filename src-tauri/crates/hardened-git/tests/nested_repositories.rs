@@ -16,7 +16,7 @@ use hardened_git::{
     GitOutput, GitRunError, HardeningError,
 };
 use support::{
-    commit_note, isolated_environment, new_repository, plain_git, seed_identity, TempDir,
+    commit_note, for_git, isolated_environment, new_repository, plain_git, seed_identity, TempDir,
 };
 
 const STATUS: [&str; 2] = ["status", "--porcelain"];
@@ -57,7 +57,7 @@ fn record(repo: &Path, path: &str) {
 /// `repo` gets `source` as a registered submodule, whose `.git` is a file that names its folder
 /// below `.git/modules`.
 fn add_submodule(repo: &Path, source: &Path, path: &str) -> PathBuf {
-    let source = source.to_string_lossy().into_owned();
+    let source = for_git(source);
     plain_git(
         repo,
         &[
@@ -166,7 +166,7 @@ fn the_persons_own_filter_still_stores_the_outer_file_when_a_submodule_claims_it
     .expect("own config");
     let mut environment = isolated_environment();
     environment.retain(|(name, _)| name != "GIT_CONFIG_GLOBAL");
-    environment.push(("GIT_CONFIG_GLOBAL".into(), own.into_os_string()));
+    environment.push(("GIT_CONFIG_GLOBAL".into(), for_git(&own).into()));
 
     std::fs::write(repo.join("new.md"), "text\n").expect("new");
     let added = try_hardened(&repo, &["add", "--", "new.md"], environment).expect("runs");
@@ -314,11 +314,11 @@ fn a_network_program_is_named_when_the_repository_sets_it_and_not_when_the_perso
 
         let repo = new_repository(&base, &format!("global-{index}"));
         let own = base.join(&format!("{index}.cfg"));
-        let file = own.to_string_lossy().into_owned();
+        let file = for_git(&own);
         plain_git(&repo, &["config", "--file", &file, key, "theirs"]);
         let mut environment = isolated_environment();
         environment.retain(|(name, _)| name != "GIT_CONFIG_GLOBAL");
-        environment.push(("GIT_CONFIG_GLOBAL".into(), own.into_os_string()));
+        environment.push(("GIT_CONFIG_GLOBAL".into(), for_git(&own).into()));
         assert_eq!(named(&repo, environment), None, "{key}: the person's own");
     }
 
