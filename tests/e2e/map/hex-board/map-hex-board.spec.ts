@@ -62,14 +62,18 @@ const LEGEND_CANALS = topology.hexBoard.legendCanals;
 
 const overlap = (a: Box, b: Box) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 
+/** The View menu no longer offers Hex, so the board opens from a stored choice, seeded once per tab. */
 async function openHexBoard(page: Page, files: Record<string, string>, gitPathChanges?: DesktopRuntimeOptions["gitPathChanges"]) {
   await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem("hex-seeded")) return;
+    sessionStorage.setItem("hex-seeded", "1");
+    localStorage.setItem("atlas.appearance.hex-board", "on");
+  });
   await installDesktopRailRuntime(page, files, undefined, { replaceFixture: true, gitPathChanges });
   await page.goto("/ko/?guides=off&e2e=1", { waitUntil: "domcontentloaded" });
   await page.getByTestId("first-run-open").click();
   await expect(page.getByTestId("topology-view-3d")).toBeVisible({ timeout: 90_000 });
-  await page.getByTestId("topology-view-3d").click();
-  await page.getByTestId("topology-view-3d-choice-hex").click();
   const map = page.getByTestId("hex-board-map");
   await expect(map).toHaveAttribute("data-hex-ready", "true", { timeout: 60_000 });
   return map;

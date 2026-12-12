@@ -86,7 +86,7 @@ describe("SearchHint", () => {
     expect(screen.queryByRole("tooltip")).toBeNull();
 
     fireEvent.click(chip);
-    fireEvent.click(await screen.findByTestId("topology-view-3d-choice-hex"));
+    fireEvent.click(await screen.findByTestId("topology-view-3d-choice-neural"));
     expect(chip).toHaveFocus();
     expect(screen.queryByRole("tooltip")).toBeNull();
   });

@@ -226,7 +226,7 @@
     "replayLabel": "만들어진 순서 재생",
     "replayStopLabel": "재생 멈추기",
     "replayHint": "개념이 생긴 순서대로 다시 그려요",
-    "replayUnavailableHint": "평면과 3D에서만 재생할 수 있어요",
+    "replayUnavailableHint": "평면 지도에서 재생할 수 있어요",
     "manageSetsLabel": "개념 묶음 관리…"
   },
   "gestureHint": {

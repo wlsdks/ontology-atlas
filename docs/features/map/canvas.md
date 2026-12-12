@@ -195,9 +195,16 @@ The Flat overview is the dial: [`flat-dial.md`](flat-dial.md).
   - the **camera group** at the bottom right (`map-camera-group`) beside the
     concept count: **Fit 0** and **Shortcuts ?**.
   No new keys; ⌘K, ⌘O, 0 and ? keep their jobs and their segments teach them.
-- **Four map views, chosen in one picker** — the **View** segment of the command bar
-  (`View Flat`) opens the View menu, whose first section lists **Flat** (the ordinary 2D map, default), **Hex board**, **3D**, and
-  **Neural**. The **Hex board** gives every capability one hexagonal tile: a domain is a
+- **Map views, chosen in one picker** — the **View** segment of the command bar
+  (`View Flat`) opens the View menu, whose first section offers **Flat** (the
+  ordinary 2D map, default) and **Neural**, one tab stop whose arrow keys switch
+  the view with the menu still open. **Hex board** and **3D** left the picker
+  (2026-12-12) and their views remain: a stored choice or the address
+  `?view=hex`, `?view=3d` or `?view=strata` still opens them. While one is
+  current its row is listed, checked, in the menu and in Settings → Map → *Map
+  view*, so nobody on it is stranded; arrowing off it keeps the row until the
+  menu closes (in Settings, until the sheet closes), and once left it is gone.
+  The **Hex board** gives every capability one hexagonal tile: a domain is a
   contiguous region of tiles around its title tile, the project sits at the centre
   with the folder's concept count (the map INDEX's rule),
   and empty cells between regions keep them apart. A tile's brightness and its row

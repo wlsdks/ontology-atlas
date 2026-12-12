@@ -78,11 +78,10 @@ test.describe("map canvas focus on the dogfood vault", () => {
     });
     test("MC-17: every picker view is kept in the address", async ({ page }) => {
         await arrive(page, { width: 1512, height: 949 });
-        for (const view of ["3d", "neural", "hex"] as const) {
-            await page.getByTestId("topology-view-3d").click();
-            await page.getByTestId(`topology-view-3d-choice-${view}`).click();
-            await expect.poll(() => new URL(page.url()).searchParams.get("view")).toBe(view);
-        }
+        // The picker offers Flat and Neural; a current Hex keeps its address in MC-18.
+        await page.getByTestId("topology-view-3d").click();
+        await page.getByTestId("topology-view-3d-choice-neural").click();
+        await expect.poll(() => new URL(page.url()).searchParams.get("view")).toBe("neural");
         await page.getByTestId("topology-view-3d").click();
         await page.getByTestId("topology-view-3d-choice-flat").click();
         await expect.poll(() => new URL(page.url()).searchParams.get("view")).toBeNull();
@@ -121,7 +120,7 @@ test.describe("map canvas focus on the dogfood vault", () => {
             await expect(page.getByTestId("map-detail-panel")).toBeVisible();
             await expect.poll(() => new URL(page.url()).searchParams.get("view")).toBeNull();
             await page.getByTestId("topology-view-3d").click();
-            await page.getByTestId("topology-view-3d-choice-3d").click();
+            await page.getByTestId("topology-view-3d-choice-neural").click();
             await expect.poll(() => page.evaluate((key) => window.localStorage.getItem(`atlas.appearance.${key}`), setup.retired)).toBeNull();
         });
     }

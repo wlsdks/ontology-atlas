@@ -27,8 +27,11 @@ routes: []
   (`tests/e2e/settings/settings-reading.spec.ts`, at 1040 and 1440).
 - **Panes** (`ui/panes/`): General (language, when Atlas opens in the app — ask if several
   folders exist (default), the last folder, or always ask — view mode on every screen, text size
-  Default / Large / Larger, concept icons, Motion status); Map, under three headings (Canvas: background, drag and zoom
-  speed, INDEX default only where the map injects it; Expanding; The path you walked);
+  Default / Large / Larger, concept icons, Motion status); Map, opening on its Map view group
+  (the View menu's own choice, Flat · Neural; Hex or 3D is listed only while it is the current
+  view, until the sheet closes, and the Hex relief row only while Hex is), then three headings
+  (Canvas: background, drag and zoom speed, INDEX default only where the map injects it;
+  Expanding; The path you walked);
   Agents (Ask before every write, off by default; When an agent writes a wiki page, app only; door rows to Coding tools, Models · API
   keys with the Keychain key count, and MCP); Privacy · data (what can leave this computer
   as aligned columns: when it happens, whether it carries folder content, whether Atlas records

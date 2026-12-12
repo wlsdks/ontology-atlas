@@ -226,7 +226,7 @@
     "replayLabel": "作られた順に再生",
     "replayStopLabel": "再生を止める",
     "replayHint": "概念ができた順に描き直します",
-    "replayUnavailableHint": "再生はフラットと3Dでのみ使えます",
+    "replayUnavailableHint": "再生はフラットマップで使えます",
     "manageSetsLabel": "概念セットを管理…"
   },
   "gestureHint": {

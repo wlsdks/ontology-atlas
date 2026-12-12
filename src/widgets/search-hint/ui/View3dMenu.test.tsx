@@ -35,17 +35,50 @@ describe("View3dMenu view picker", () => {
     expect(screen.getByRole("radiogroup")).toHaveAccessibleName("지도 보기");
   });
 
+  function rowIds() {
+    return screen.getAllByRole("radio").map((row) => row.getAttribute("data-testid"));
+  }
+
+  function checkedIds() {
+    return screen.getAllByRole("radio")
+      .filter((row) => row.getAttribute("aria-checked") === "true")
+      .map((row) => row.getAttribute("data-testid"));
+  }
+
+  it("offers flat and neural only, in that order, with flat checked", () => {
+    mount();
+    expect(rowIds()).toEqual(["flat", "neural"].map((view) => `topology-view-3d-choice-${view}`));
+    expect(checkedIds()).toEqual(["topology-view-3d-choice-flat"]);
+  });
+
   // A Strata arrangement from an older build must still leave one row checked: 3D.
-  it("offers flat, hex, 3d and neural, in that order, and checks the stored one", () => {
+  it("lists the 3D tree, checked, while a stored choice keeps it current", () => {
     window.localStorage.setItem("atlas.appearance.view3d", "on");
     window.localStorage.setItem("atlas.appearance.map-arrangement", "strata");
     mount();
-    const rows = screen.getAllByRole("radio");
-    expect(rows.map((row) => row.getAttribute("data-testid"))).toEqual(
-      ["flat", "hex", "3d", "neural"].map((view) => `topology-view-3d-choice-${view}`),
+    expect(rowIds()).toEqual(["flat", "3d", "neural"].map((view) => `topology-view-3d-choice-${view}`));
+    expect(checkedIds()).toEqual(["topology-view-3d-choice-3d"]);
+  });
+
+  it("keeps the hex row while the menu stays open after arrowing away, and drops it on the next open", () => {
+    window.localStorage.setItem("atlas.appearance.hex-board", "on");
+    const view = (open: boolean) => (
+      <IntlProvider locale="ko" messages={ko}>
+        <View3dMenu open={open} onClose={() => {}} />
+      </IntlProvider>
     );
-    expect(rows.filter((row) => row.getAttribute("aria-checked") === "true").map((row) => row.getAttribute("data-testid")))
-      .toEqual(["topology-view-3d-choice-3d"]);
+    const { rerender } = render(view(true));
+    expect(rowIds()).toEqual(["flat", "hex", "neural"].map((choice) => `topology-view-3d-choice-${choice}`));
+    fireEvent.keyDown(screen.getByTestId("topology-view-3d-choice-hex"), { key: "ArrowDown" });
+    expect(checkedIds()).toEqual(["topology-view-3d-choice-neural"]);
+    expect(screen.getByTestId("topology-view-3d-choice-neural")).toHaveFocus();
+    fireEvent.keyDown(screen.getByTestId("topology-view-3d-choice-neural"), { key: "ArrowUp" });
+    expect(checkedIds()).toEqual(["topology-view-3d-choice-hex"]);
+    fireEvent.keyDown(screen.getByTestId("topology-view-3d-choice-hex"), { key: "ArrowDown" });
+
+    rerender(view(false));
+    rerender(view(true));
+    expect(rowIds()).toEqual(["flat", "neural"].map((choice) => `topology-view-3d-choice-${choice}`));
   });
 
   it("names the Neural row with the label its coupling arrangement had", () => {
@@ -61,10 +94,11 @@ describe("View3dMenu view picker", () => {
     }
   });
 
-  it("moves from flat to hex on ArrowDown", () => {
+  it("moves from flat to neural on ArrowDown, with one tab stop", () => {
     mount();
     fireEvent.keyDown(screen.getByTestId("topology-view-3d-choice-flat"), { key: "ArrowDown" });
-    expect(screen.getByTestId("topology-view-3d-choice-hex")).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByTestId("topology-view-3d-choice-neural")).toHaveAttribute("aria-checked", "true");
+    expect(screen.getAllByRole("radio").map((row) => row.tabIndex)).toEqual([-1, 0]);
   });
 
   it("checks flat by default, since 3D is opt-in", () => {
@@ -78,7 +112,7 @@ describe("View3dMenu view picker", () => {
     const read = () => observed.push(["hex-board", "view3d"].map((key) => window.localStorage.getItem(`atlas.appearance.${key}`)));
     window.addEventListener("ontology-atlas:appearance-preference-change", read);
     try {
-      fireEvent.click(screen.getByTestId("topology-view-3d-choice-3d"));
+      fireEvent.click(screen.getByTestId("topology-view-3d-choice-neural"));
       expect(observed).toEqual([["off", "on"]]);
     } finally {
       window.removeEventListener("ontology-atlas:appearance-preference-change", read);

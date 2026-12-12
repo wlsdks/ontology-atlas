@@ -5,6 +5,7 @@ import { waitFor } from '@/tests/helpers/wait-for';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { requestSettingsOpen } from '@/shared/lib/keyboard/surface-requests';
+import { writeMapView } from '@/shared/lib/preferences/map-view-preferences';
 import { Dialog } from '@/shared/ui/surfaces/dialog';
 import { AppSettingsMenu } from './AppSettingsMenu';
 
@@ -949,6 +950,17 @@ describe('AppSettingsMenu search and requests', () => {
     await waitFor(() =>
       expect(document.activeElement?.closest('[data-setting-id="canvas-background"]')).not.toBeNull(),
     );
+  });
+
+  it('leaves Hex relief out of search while Flat is the view, and lists it once Hex is', () => {
+    window.localStorage.removeItem('atlas.appearance.hex-board');
+    window.localStorage.removeItem('atlas.appearance.view3d');
+    openSheet();
+    type('settingsGathered.mapView.reliefLabel');
+    expect(screen.getByTestId('app-settings-pane-search').querySelector('[data-setting-result="hex-relief"]')).toBeNull();
+    act(() => writeMapView('hex'));
+    expect(screen.getByTestId('app-settings-pane-search').querySelector('[data-setting-result="hex-relief"]')).not.toBeNull();
+    act(() => writeMapView('flat'));
   });
 
   it('clears the query on Escape before the sheet closes', () => {
