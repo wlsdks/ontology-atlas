@@ -445,8 +445,9 @@ jobs:
   # makes them fail. These are the cargo commands `pnpm checks:changed` names for Rust changes
   # (`RUST_LINT_COMMAND`). What each OS lints: Windows compiles the code that is `windows` or
   # `not(unix)`; macOS compiles `unix` and macOS-only code and lints the whole workspace; code gated on
-  # `target_os = "linux"` is compiled by neither, because the Linux runner would need GTK/WebKitGTK
-  # headers installed. Rustfmt is not per-OS, so it runs once, on macOS.
+  # `target_os = "linux"` is compiled by neither, because this runner lacks the GTK/WebKitGTK headers,
+  # so `linux-check.yml` installs them and lints the app crate on Linux. Rustfmt is not per-OS, so it
+  # runs once, on macOS.
   test-rust-windows:
     name: Test and lint Rust on Windows
     needs: plan
