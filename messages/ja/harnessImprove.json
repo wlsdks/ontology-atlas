@@ -70,7 +70,7 @@
     "removes": "セッション開始のたびに−{bytes}"
   },
   "proposal": {
-    "more": "この後に順位の低い提案が{count}件",
+    "more": "提案を適用するかスキップすると、順位の低い提案{count}件が順に表示されます。",
     "scopePersonal": "自分にだけ適用されます。このMacのClaude Codeメモリで、コミットされません。",
     "costTokens": "直近7日のコンテキストの{share}（{tokens}トークン）",
     "costMinutes": "直近7日のターン時間の{share}（{minutes}）",
@@ -299,6 +299,7 @@
     "nextAdds": "提案{rank}を適用すると+{bytes}",
     "thisWeek": "今週",
     "thisWeekFrom": "{date}から",
+    "sessions": "セッション{count}件",
     "fewSessions": "今週はセッションが少ないので、まだ比べるには早いです。",
     "tickLegend": "適用した週",
     "proposalTag": "提案{rank}"
