@@ -147,7 +147,9 @@ Before merge, a pull request's Checks run what its change can affect plus a fixe
 core: changed-file lint, the typecheck, the contracts whose import graph
 reaches the change (a message part counts as its composed catalogue), every
 security and vault-format contract, and the forbidden-pattern contracts
-(`FORBIDDEN_PATTERN_CONTRACTS` in `scripts/ci/classify-change.mjs`). A change
+(`FORBIDDEN_PATTERN_CONTRACTS` in `scripts/ci/classify-change.mjs`), and the
+two that walk the source for the message files each screen must load
+(`LOADED_MESSAGE_CONTRACTS`). A change
 to `src/` or `app/` code or styles, or to `messages/`, also runs every ratchet;
 on a push to main a ratchet compares with the previous main tip. A push to
 main whose Git tree an earlier Checks run passed in every job (the train's or

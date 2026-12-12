@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { namespaceFiles, pageEntries, translationReads } from '@/tests/helpers/translation-reads';
 import { SETTINGS_CATALOG } from '@/widgets/app-settings-menu/model/catalog';
 
-import { LAYOUT_NAMESPACES, SCREEN_NAMESPACES, workbenchNamespacesFor } from './workbench-namespaces';
+import { LAYOUT_NAMESPACES, SCREEN_NAMESPACES, workbenchNamespacesFor } from '@/i18n/workbench-namespaces';
 
 /**
  * A screen renders inside the layout's messages plus its own, so a module that reads a namespace neither

@@ -187,8 +187,10 @@ fn a_pull_leaves_the_files_of_a_repository_it_starts_to_record() {
         .git(&["ls-files", "-s", "inner"])
         .contains(&recorded));
     assert_eq!(
-        std::fs::read_to_string(inner.join("note.md")).unwrap(),
-        "old\n"
+        std::fs::read_to_string(inner.join("note.md"))
+            .unwrap()
+            .trim_end(),
+        "old"
     );
 }
 

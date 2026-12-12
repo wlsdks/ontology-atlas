@@ -9,12 +9,8 @@ use std::ffi::OsString;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
-use hardened_git::{
-    repository_network_program, run_git, GitInvocation, GitOutput, GitRunError, HardeningError,
-};
-use support::{
-    commit_note, isolated_environment, new_repository, plain_git, plain_git_lenient, TempDir,
-};
+use hardened_git::{run_git, GitInvocation, GitOutput, GitRunError, HardeningError};
+use support::{isolated_environment, new_repository, plain_git, plain_git_lenient, TempDir};
 
 fn try_hardened(
     cwd: &Path,
@@ -320,7 +316,9 @@ fn a_name_that_starts_no_program_is_never_refused() {
 #[cfg(unix)]
 mod planted_programs {
     use super::*;
+    use hardened_git::repository_network_program;
     use std::os::unix::fs::PermissionsExt;
+    use support::commit_note;
 
     /// Whether the installed `git` is this version or later, for a key it did not always read.
     fn git_is_at_least(major: u32, minor: u32) -> bool {
@@ -491,13 +489,26 @@ mod planted_programs {
             std::fs::write(repo.join("late.md"), "unsaved\n").expect("edit");
             format!("[filter \"late\"]\n\tclean = \"{touch}; cat\"\n\tsmudge = \"{touch}; cat\"\n")
         };
-        // Two packs are one too many for the settings that arrive, and not for those before.
+        // The clean-up after the fetch finds nothing to do, and the one after the merge, which
+        // reads the settings that arrived, always does. In the background either could end after
+        // the test looked for its marker.
         let by_clean_up: Plant = |repo, touch| {
             plain_git(repo, &["repack", "-q", "-d"]);
-            set(repo, "fetch.unpackLimit", "1");
+            for (key, value) in [
+                ("fetch.unpackLimit", "1"),
+                ("gc.autoDetach", "false"),
+                ("maintenance.autoDetach", "false"),
+                ("maintenance.strategy", "gc"),
+            ] {
+                set(repo, key, value);
+            }
+            // Last, so that what arrives wins.
+            plain_git(repo, &["config", "--unset", "include.path"]);
+            set(repo, "include.path", "../settings.conf");
             format!(
-                "[gc]\n\tauto = 1\n\tautoPackLimit = 1\n\tautoDetach = false\n\
-                 [maintenance]\n\tstrategy = gc\n\tautoDetach = false\n\
+                "[gc]\n\tauto = 1\n\tautoPackLimit = 1\n\
+                 [maintenance]\n\tstrategy = gc\n\
+                 [maintenance \"geometric-repack\"]\n\tenabled = true\n\tauto = -1\n\
                  [gc]\n\trecentObjectsHook = \"{touch}; true\"\n\
                  [hook \"late\"]\n\tevent = pre-auto-gc\n\tcommand = \"{touch}\"\n"
             )

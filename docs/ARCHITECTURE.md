@@ -1255,7 +1255,7 @@ pages, `/overview`, `/download`, `/sample`, `/guide` and `/changelog`, live unde
 the rail, and their provider receives only the message paths in
 `src/i18n/gateway-messages.ts`. The prerender serialises those messages into
 every public page, so this keeps the workbench's copy out of the public pages'
-HTML; `gateway-messages.test.ts` walks those pages' import graph and fails
+HTML; `gateway-messages.contract.test.ts` walks those pages' import graph and fails
 when the list drifts. A move between the two layouts remounts the providers.
 `/` stays a workbench route, since it is the work entry point in the installed
 app; in a plain browser the boot script sends it to `/overview` before the body
@@ -1271,7 +1271,7 @@ Messages arrive one namespace file per chunk (`src/i18n/workbench-catalog.ts`).
 On every navigation the app layout route's `beforeLoad` fetches the layout's
 namespaces and the matched screen's together, before either renders
 (`src/i18n/workbench-namespaces.ts`, kept equal to what each tree reads by
-`workbench-namespaces.test.ts`), as the site layout loads its pages' words. The retired addresses answer from `beforeLoad`
+`workbench-namespaces.contract.test.ts`), as the site layout loads its pages' words. The retired addresses answer from `beforeLoad`
 (`src/app/routes/-redirects/`).
 
 > Removed in earlier rounds: `/admin/*`, `/review/*`, `/diagnostics/*`,

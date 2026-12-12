@@ -16,8 +16,7 @@ use hardened_git::{
     GitOutput, GitRunError, HardeningError,
 };
 use support::{
-    commit_note, isolated_environment, new_repository, plain_git, plain_git_lenient, seed_identity,
-    TempDir,
+    commit_note, for_git, isolated_environment, new_repository, plain_git, seed_identity, TempDir,
 };
 
 const STATUS: [&str; 2] = ["status", "--porcelain"];
@@ -58,7 +57,7 @@ fn record(repo: &Path, path: &str) {
 /// `repo` gets `source` as a registered submodule, whose `.git` is a file that names its folder
 /// below `.git/modules`.
 fn add_submodule(repo: &Path, source: &Path, path: &str) -> PathBuf {
-    let source = source.to_string_lossy().into_owned();
+    let source = for_git(source);
     plain_git(
         repo,
         &[
@@ -167,7 +166,7 @@ fn the_persons_own_filter_still_stores_the_outer_file_when_a_submodule_claims_it
     .expect("own config");
     let mut environment = isolated_environment();
     environment.retain(|(name, _)| name != "GIT_CONFIG_GLOBAL");
-    environment.push(("GIT_CONFIG_GLOBAL".into(), own.into_os_string()));
+    environment.push(("GIT_CONFIG_GLOBAL".into(), for_git(&own).into()));
 
     std::fs::write(repo.join("new.md"), "text\n").expect("new");
     let added = try_hardened(&repo, &["add", "--", "new.md"], environment).expect("runs");
@@ -315,11 +314,11 @@ fn a_network_program_is_named_when_the_repository_sets_it_and_not_when_the_perso
 
         let repo = new_repository(&base, &format!("global-{index}"));
         let own = base.join(&format!("{index}.cfg"));
-        let file = own.to_string_lossy().into_owned();
+        let file = for_git(&own);
         plain_git(&repo, &["config", "--file", &file, key, "theirs"]);
         let mut environment = isolated_environment();
         environment.retain(|(name, _)| name != "GIT_CONFIG_GLOBAL");
-        environment.push(("GIT_CONFIG_GLOBAL".into(), own.into_os_string()));
+        environment.push(("GIT_CONFIG_GLOBAL".into(), for_git(&own).into()));
         assert_eq!(named(&repo, environment), None, "{key}: the person's own");
     }
 
@@ -476,6 +475,7 @@ fn a_submodule_is_found_whatever_else_its_mode_says() {
 mod planted_programs {
     use super::*;
     use std::os::unix::fs::PermissionsExt;
+    use support::plain_git_lenient;
 
     /// Starting a `git` for each submodule would take longer than the `git status` it guards.
     #[test]
@@ -510,15 +510,17 @@ mod planted_programs {
                 .lines()
                 .count()
         };
-        let with_submodules = |count: usize| {
-            let repo = new_repository(&base, &format!("with-{count}"));
+        let with_submodules = |count: usize, verb: &str| {
+            let repo = new_repository(&base, &format!("{verb}-with-{count}"));
             for index in 0..count {
                 add_submodule(&repo, &source, &format!("vendor/{index}"));
             }
             repo
         };
-        let (one, four) = (with_submodules(1), with_submodules(4));
         for args in [["status", "--porcelain"], ["fetch", "--all"]] {
+            // New for each verb: an answer is kept once its files are a moment old, so a second
+            // question would be counted by how long the first took.
+            let (one, four) = (with_submodules(1, args[0]), with_submodules(4, args[0]));
             assert_eq!(starts(&four, &args), starts(&one, &args), "{args:?}");
         }
     }

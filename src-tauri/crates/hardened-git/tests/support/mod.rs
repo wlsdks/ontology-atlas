@@ -40,6 +40,17 @@ impl TempDir {
     }
 }
 
+/// `path` as `git` takes it in an address or a file option: Windows' own spelling of a real path
+/// starts with `\\?\`, which `git` reads as the name of another computer.
+#[allow(
+    dead_code,
+    reason = "only the tests of nested repositories name a folder to git"
+)]
+pub fn for_git(path: &Path) -> String {
+    let text = path.to_string_lossy();
+    text.strip_prefix(r"\\?\").unwrap_or(&text).to_string()
+}
+
 /// The null device, for settings that must name no file.
 pub fn null_device() -> &'static str {
     if cfg!(windows) {
@@ -82,6 +93,10 @@ pub fn plain_git(cwd: &Path, args: &[&str]) -> String {
 }
 
 /// An unhardened `git` whose failure is not an error (a weapon fired, or refused).
+#[cfg_attr(
+    not(unix),
+    allow(dead_code, reason = "some test files plant programs on Unix only")
+)]
 pub fn plain_git_lenient(cwd: &Path, args: &[&str]) -> String {
     let output = Command::new("git")
         .args(args)
@@ -109,6 +124,10 @@ pub fn new_repository(base: &TempDir, name: &str) -> PathBuf {
     repo
 }
 
+#[cfg_attr(
+    not(unix),
+    allow(dead_code, reason = "some test files plant programs on Unix only")
+)]
 pub fn commit_note(repo: &Path) {
     std::fs::write(repo.join("note.md"), "# one\n").expect("write note");
     plain_git(repo, &["add", "-A"]);
