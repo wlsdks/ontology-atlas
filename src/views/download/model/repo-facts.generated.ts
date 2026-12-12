@@ -4,7 +4,7 @@
 // never asks GitHub itself, so the figures are as old as this file.
 
 export const REPO_FACTS = {
-  stars: 177,
+  stars: 180,
   forks: 24,
-  readOn: '2026-12-10',
+  readOn: '2026-12-12',
 } as const;
