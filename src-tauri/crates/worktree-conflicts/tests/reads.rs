@@ -8,6 +8,7 @@
 
 mod support;
 
+#[cfg(unix)]
 use std::time::Duration;
 
 use serde_json::json;
