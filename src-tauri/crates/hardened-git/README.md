@@ -10,7 +10,11 @@ and it and `confined-files` are the only crates that may name `std::process`.
 |---|---|
 | `src/argv.rs` | The argument list of a run: no bare or embedded repository, no fsmonitor, literal pathspecs, no `log.follow`, hooks off except for the snapshot commit, no `ext::` transport, no diff, textconv or signature program |
 | `src/environment.rs` | The environment of a run: no setting that conflicts with literal paths or relocates the repository, no prompt, no editor, and on a read no lazy fetch, no transport and no index write |
-| `src/config_overrides.rs` | The programs the repository's own config names, read once per folder and again for every network run: a filter becomes identity, a merge driver becomes `git`'s text merge, and a named hook, an alias that stands in for a missing helper, a helper that is a file of the repository, `core.alternateRefsCommand` and `gc.recentObjectsHook` do not start; the config read has a time limit and refuses the run when it cannot finish, cannot read the config, or finds a name it cannot turn off |
+| `src/config_overrides.rs` | Turning off the programs a repository's own config names: a filter becomes identity, a merge driver becomes `git`'s text merge, each unless the person's own config gives that name a program, and a named hook, an alias that stands in for a missing helper, a helper that is a file of the repository, `core.alternateRefsCommand` and `gc.recentObjectsHook` do not start |
+| `src/named_programs.rs` | Which programs those are, read from the config and kept until a file that decided it changes; a config that includes other files is read for every run |
+| `src/nested_repositories.rs` | Whose config counts: `git status` runs `git` in every checked-out submodule and a pull may run it in any that is kept, so theirs are read too, at any depth, within a bound on count and time |
+| `src/repository_files.rs` | Where a repository keeps its files, and the stamps (size, times, inode) that say whether they are still the ones read |
+| `src/pre_read.rs` | The `git` runs made before the one asked for, with a time limit and a size limit: the run is refused when one cannot finish, cannot read the config, or finds a name that cannot be turned off |
 | `src/runner.rs` | `hardened_command`, the one way to start a hardened `git`, and `run_git`: one process, bounded output on both streams, a timeout, standard input, no console window |
 | `src/history_state.rs` | `HistoryState`: the commit `HEAD` names plus the shallow, graft and replacement files, so a caller can keep what a `log` said until one of them moves |
 | `src/repo_path.rs` | `RepoPath`: a place in a repository, checked when built; the names an agent wrote are refused for any spelling that could be an option, and the real names of a folder never are |
@@ -22,10 +26,13 @@ Start with `Repository` for a read and `run_git` for a verb the typed reads do n
 starts its own runs from `hardened_command`. The
 tests: `tests/hostile_repositories.rs` plants a repository whose config would run a program and
 shows none runs, `tests/repository_programs.rs` does so for the programs a pull, fetch or merge
-reaches and compares the merge with `git`'s own, and `tests/typed_reads.rs` holds the typed reads
-against real repositories.
+reaches and compares the merge with `git`'s own, `tests/nested_repositories.rs` does so for
+submodules and for a config that changes between two runs, and `tests/typed_reads.rs` holds the
+typed reads against real repositories.
 
-The repository's own transport, credential and signing programs (`core.sshCommand`,
-`core.gitProxy`, `credential.helper`, `remote.<name>.uploadpack` and `receivepack`, `gpg.program`)
-are left alone, because people set them per repository and their fetch or signature fails without
-them.
+The programs a network run connects, signs in and signs with (`core.sshCommand`, `core.gitProxy`,
+`credential.helper`, `remote.<name>.uploadpack`, `receivepack` and `vcs`, `gpg.program`,
+`gpg.<format>.program`, `gpg.ssh.defaultKeyCommand`) are not turned off, because a fetch or a
+signature would fail without saying why. `repository_network_program` names the first one that the
+repository or a submodule sets, and the app's network commands refuse to run when there is one. The
+same settings in the person's global config keep working.

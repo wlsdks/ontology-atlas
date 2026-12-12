@@ -350,7 +350,8 @@ mod planted_programs {
         assert_eq!(pulled.code, Some(1), "the two texts conflict");
     }
 
-    /// The same name in the person's own config is theirs, until the repository claims it.
+    /// The same name in the person's own config is theirs, also where the repository gives it a
+    /// driver of its own.
     #[test]
     fn a_driver_in_the_persons_own_config_keeps_merging() {
         let folder = TempDir::new("global-driver");
@@ -360,14 +361,14 @@ mod planted_programs {
         environment.retain(|(name, _)| name != "GIT_CONFIG_GLOBAL");
         environment.push(("GIT_CONFIG_GLOBAL".into(), own.into_os_string()));
 
-        for (claimed, expected) in [(false, "mine\n"), (true, BOTH)] {
+        for claimed in [false, true] {
             let name = format!("claimed-{claimed}");
             let repo = two_sides(&folder, &name, "*.md merge=mine\n", [BASE, OURS, THEIRS]);
             if claimed {
                 append_config(&repo, driver_that_keeps_this_side("mine").as_bytes());
             }
             let merged = try_hardened(&repo, &MERGE_TREE, environment.clone()).expect("runs");
-            assert_eq!(merged_note(&repo, &merged.stdout_text()), expected);
+            assert_eq!(merged_note(&repo, &merged.stdout_text()), "mine\n");
         }
     }
 

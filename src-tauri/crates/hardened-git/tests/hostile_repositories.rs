@@ -8,7 +8,7 @@ mod support;
 use std::path::Path;
 use std::time::Duration;
 
-use hardened_git::{clear_config_cache, run_git, GitInvocation, GitOutput, GitRunError};
+use hardened_git::{run_git, GitInvocation, GitOutput, GitRunError};
 use support::{commit_note, isolated_environment, new_repository, plain_git_lenient, TempDir};
 
 fn hardened(cwd: &Path, args: &[&str]) -> GitOutput {
@@ -47,7 +47,6 @@ mod executing_config {
     #[test]
     fn a_hostile_embedded_repo_config_does_not_execute_on_status() {
         let base = TempDir::new("embedded");
-        clear_config_cache();
         let upstream = base.join("upstream");
         std::fs::create_dir_all(upstream.join("atlas/objects")).expect("objects");
         std::fs::create_dir_all(upstream.join("atlas/refs/heads")).expect("refs");
@@ -115,7 +114,6 @@ mod executing_config {
         );
 
         let base = TempDir::new("filter-fix");
-        clear_config_cache();
         let marker = base.join("CLEAN_FILTER_EXECUTED");
         let repo = clean_filter_repository(&base, &marker);
         let added = hardened(&repo, &["add", "-A", "--", "."]);
@@ -138,7 +136,6 @@ mod executing_config {
     #[test]
     fn a_hostile_repo_hook_does_not_run_on_a_non_commit_verb() {
         let base = TempDir::new("hook");
-        clear_config_cache();
         let repo = new_repository(&base, "repo");
         commit_note(&repo);
         // `post-checkout` fires deterministically on a path checkout; every verb but commit shares
@@ -164,7 +161,6 @@ mod executing_config {
     #[test]
     fn a_hook_still_runs_on_the_snapshot_commit() {
         let base = TempDir::new("commit-hook");
-        clear_config_cache();
         let repo = new_repository(&base, "repo");
         commit_note(&repo);
         let marker = base.join("PRE_COMMIT");
@@ -184,7 +180,6 @@ mod executing_config {
 
     fn hidden_filter_scenario(scope: &str) {
         let base = TempDir::new(scope);
-        clear_config_cache();
         let repo = new_repository(&base, "repo");
         std::fs::write(repo.join(".gitattributes"), "*.md filter=hidden\n").expect("attributes");
         commit_note(&repo);
@@ -234,7 +229,6 @@ mod executing_config {
     #[test]
     fn a_required_filter_still_lets_a_hardened_add_succeed() {
         let base = TempDir::new("required");
-        clear_config_cache();
         let repo = new_repository(&base, "repo");
         std::fs::write(repo.join(".gitattributes"), "*.md filter=keep\n").expect("attributes");
         commit_note(&repo);
@@ -293,7 +287,6 @@ mod executing_config {
     #[test]
     fn a_hostile_partial_clone_cannot_run_its_transport_command_on_a_hardened_read() {
         let base = TempDir::new("lazy");
-        clear_config_cache();
         let marker = base.join("LAZY_FETCH_EXECUTED");
         let repo = lazy_fetch_repository(&base, &marker);
         let read = [
@@ -320,7 +313,6 @@ mod executing_config {
     #[test]
     fn a_config_that_never_finishes_reading_refuses_the_run_instead_of_hanging() {
         let base = TempDir::new("stall");
-        clear_config_cache();
         let repo = new_repository(&base, "repo");
         let made = std::process::Command::new("mkfifo")
             .arg(repo.join(".git/pipe"))
@@ -333,7 +325,6 @@ mod executing_config {
         invocation.environment = Some(isolated_environment());
         let error = run_git(invocation).expect_err("an unreadable config refuses the run");
         assert!(error.to_string().contains("did not finish"), "{error}");
-        clear_config_cache();
     }
 
     /// A config `git` cannot read cannot say which filters to neutralise, so the run is refused
@@ -341,7 +332,6 @@ mod executing_config {
     #[test]
     fn a_config_git_cannot_read_refuses_the_run() {
         let base = TempDir::new("unreadable");
-        clear_config_cache();
         let repo = new_repository(&base, "repo");
         let included = repo.join(".git/included");
         std::fs::write(&included, "[filter \"hidden\"]\n\tclean = touch planted\n")
@@ -365,7 +355,6 @@ mod executing_config {
         );
         std::fs::set_permissions(&included, std::fs::Permissions::from_mode(0o644))
             .expect("chmod back");
-        clear_config_cache();
     }
 
     /// A folder that is no repository has no repository config to guard, so a run there is
@@ -373,7 +362,6 @@ mod executing_config {
     #[test]
     fn a_folder_outside_any_repository_still_runs() {
         let base = TempDir::new("no-repo");
-        clear_config_cache();
         let folder = base.join("plain");
         std::fs::create_dir_all(&folder).expect("folder");
         let args = vec!["status".to_string()];
@@ -381,14 +369,12 @@ mod executing_config {
         invocation.environment = Some(isolated_environment());
         let output = run_git(invocation).expect("git runs and refuses on its own");
         assert!(!output.success());
-        clear_config_cache();
     }
 }
 
 #[test]
 fn a_glob_is_a_name_not_a_pattern_under_the_hardened_run() {
     let base = TempDir::new("glob");
-    clear_config_cache();
     let repo = new_repository(&base, "repo");
     std::fs::write(repo.join("a.md"), "a\n").expect("a");
     std::fs::write(repo.join("b.md"), "b\n").expect("b");
@@ -409,7 +395,6 @@ fn a_glob_is_a_name_not_a_pattern_under_the_hardened_run() {
 #[test]
 fn pathspec_magic_is_a_name_not_an_instruction_under_the_hardened_run() {
     let base = TempDir::new("magic");
-    clear_config_cache();
     let repo = new_repository(&base, "repo");
     std::fs::write(repo.join("a.md"), "a\n").expect("a");
 
@@ -425,7 +410,6 @@ fn pathspec_magic_is_a_name_not_an_instruction_under_the_hardened_run() {
 #[test]
 fn an_option_like_file_name_after_the_dash_dash_is_a_path() {
     let base = TempDir::new("option-like");
-    clear_config_cache();
     let repo = new_repository(&base, "repo");
     std::fs::write(repo.join("--output=planted"), "x\n").expect("option-like file");
 
@@ -440,7 +424,6 @@ fn an_option_like_file_name_after_the_dash_dash_is_a_path() {
 #[test]
 fn an_inherited_repository_location_cannot_redirect_the_run() {
     let base = TempDir::new("redirect");
-    clear_config_cache();
     let repo = new_repository(&base, "repo");
     let other = new_repository(&base, "other");
     commit_note(&other);
@@ -467,7 +450,6 @@ fn an_inherited_repository_location_cannot_redirect_the_run() {
 #[test]
 fn inherited_pathspec_settings_that_conflict_with_literal_paths_do_not_break_the_run() {
     let base = TempDir::new("conflict");
-    clear_config_cache();
     let repo = new_repository(&base, "repo");
     let mut environment = isolated_environment();
     environment.push(("GIT_GLOB_PATHSPECS".into(), "1".into()));
@@ -485,7 +467,6 @@ fn inherited_pathspec_settings_that_conflict_with_literal_paths_do_not_break_the
 #[test]
 fn a_run_past_its_output_bound_is_an_error_not_a_truncated_answer() {
     let base = TempDir::new("bound");
-    clear_config_cache();
     let repo = new_repository(&base, "repo");
     let args = vec!["rev-parse".to_string(), "--git-dir".to_string()];
     let mut invocation = GitInvocation::new(&repo, &args);
@@ -500,7 +481,6 @@ fn a_run_past_its_output_bound_is_an_error_not_a_truncated_answer() {
 #[test]
 fn a_run_past_its_timeout_is_killed() {
     let base = TempDir::new("timeout");
-    clear_config_cache();
     let repo = new_repository(&base, "repo");
     let args = vec!["status".to_string()];
     let mut invocation = GitInvocation::new(&repo, &args);
@@ -512,7 +492,6 @@ fn a_run_past_its_timeout_is_killed() {
 #[test]
 fn standard_input_reaches_git_and_is_then_closed() {
     let base = TempDir::new("stdin");
-    clear_config_cache();
     let repo = new_repository(&base, "repo");
     let args = vec!["hash-object".to_string(), "--stdin".to_string()];
     let mut invocation = GitInvocation::new(&repo, &args);
@@ -535,7 +514,6 @@ fn a_config_read_that_reaches_its_limit_is_refused_not_trusted() {
     use hardened_git::HardeningError;
 
     let base = TempDir::new("config-limit");
-    clear_config_cache();
     let repo = new_repository(&base, "repo");
     support::plain_git(&repo, &["config", "filter.a.clean", "cat"]);
     // The repository's own scope, key and value are twenty-five bytes. The machine's global and
@@ -611,7 +589,6 @@ mod planted_weapons {
         );
 
         let base = TempDir::new(&format!("{label}-fix"));
-        clear_config_cache();
         let marker = base.join("EXECUTED");
         let repo = build(&base, &marker);
         hardened(&repo, args);

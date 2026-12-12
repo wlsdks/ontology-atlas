@@ -67,9 +67,10 @@ pub fn subcommand_of<S: AsRef<str>>(args: &[S]) -> Option<&str> {
 
 /// `diff`, `log` and `show` honour `diff.external`, per-driver `textconv` and (for `log` and
 /// `show`) a signature program, all commands the repository's config supplies; each is disabled
-/// right after the subcommand.
+/// right after the subcommand. `diff.submodule=diff` would show a moved submodule as a diff made
+/// inside it, with that repository's own programs, so the two commits are named instead.
 pub fn with_diff_family_guard<S: AsRef<str>>(args: &[S]) -> Vec<String> {
-    let mut out: Vec<String> = Vec::with_capacity(args.len() + 3);
+    let mut out: Vec<String> = Vec::with_capacity(args.len() + 4);
     let mut guarded = false;
     let mut skip_value = false;
     for arg in args {
@@ -92,6 +93,7 @@ pub fn with_diff_family_guard<S: AsRef<str>>(args: &[S]) -> Vec<String> {
         if DIFF_FAMILY.contains(&arg) {
             out.push("--no-ext-diff".to_string());
             out.push("--no-textconv".to_string());
+            out.push("--submodule=short".to_string());
         }
         if SIGNATURE_FAMILY.contains(&arg) {
             out.push("--no-show-signature".to_string());
@@ -119,7 +121,7 @@ pub fn hardened_git_argv<S: AsRef<str>>(
         argv.push(OsString::from(LITERAL_PATHSPECS));
     }
     argv.extend(LOG_HARDENING.iter().map(OsString::from));
-    let overrides = config_overrides_for(cwd, environment, is_network)?;
+    let overrides = config_overrides_for(cwd, subcommand, environment)?;
     if subcommand != Some("commit") {
         argv.extend(HOOKS_HARDENING.iter().map(OsString::from));
         argv.extend(overrides.hooks_off.iter().map(OsString::from));
@@ -171,7 +173,13 @@ mod tests {
     fn diff_log_and_show_lose_their_repository_supplied_programs() {
         assert_eq!(
             with_diff_family_guard(&["diff", "--cached"]),
-            ["diff", "--no-ext-diff", "--no-textconv", "--cached"]
+            [
+                "diff",
+                "--no-ext-diff",
+                "--no-textconv",
+                "--submodule=short",
+                "--cached"
+            ]
         );
         assert_eq!(
             with_diff_family_guard(&["-c", "a=b", "log", "-1"]),
@@ -181,6 +189,7 @@ mod tests {
                 "log",
                 "--no-ext-diff",
                 "--no-textconv",
+                "--submodule=short",
                 "--no-show-signature",
                 "-1"
             ]
@@ -191,6 +200,7 @@ mod tests {
                 "show",
                 "--no-ext-diff",
                 "--no-textconv",
+                "--submodule=short",
                 "--no-show-signature",
                 "HEAD"
             ]

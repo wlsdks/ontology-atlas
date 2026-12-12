@@ -1,0 +1,285 @@
+//! Which files decide what a pre-read found, and whether they are still the ones it read.
+//!
+//! A pre-read costs a process, and one screen of the app starts about twenty runs, so what it found
+//! is kept for the next run. It is kept with a stamp of every file that decided it, and a run whose
+//! stamps differ reads again.
+
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::time::{Duration, SystemTime};
+
+use crate::pre_read::{pre_read, printed_path, read_up_to, Environment, Place};
+use crate::HardeningError;
+
+/// A file written this lately may be written again without its stamp moving: file systems keep
+/// times as coarse as two seconds.
+const SETTLES_AFTER: Duration = Duration::from_secs(2);
+
+/// What tells one state of a file from another without reading it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Stamp {
+    /// A folder's times move with every file made in it, so only its identity counts.
+    identity: Option<(u64, u64)>,
+    file: Option<(u64, SystemTime, (i64, i64))>,
+}
+
+impl Stamp {
+    /// `None` when nothing is there, or nothing that can be looked at.
+    fn of(path: &Path) -> Option<Self> {
+        let metadata = fs::metadata(path).ok()?;
+        #[cfg(unix)]
+        let (identity, changed) = {
+            use std::os::unix::fs::MetadataExt;
+            (
+                Some((metadata.dev(), metadata.ino())),
+                (metadata.ctime(), metadata.ctime_nsec()),
+            )
+        };
+        #[cfg(not(unix))]
+        let (identity, changed) = {
+            let made = metadata
+                .created()
+                .ok()
+                .and_then(|time| time.duration_since(SystemTime::UNIX_EPOCH).ok());
+            (
+                made.map(|time| (time.as_secs(), u64::from(time.subsec_nanos()))),
+                (0, 0),
+            )
+        };
+        let file = if metadata.is_dir() {
+            None
+        } else {
+            Some((metadata.len(), metadata.modified().ok()?, changed))
+        };
+        Some(Self { identity, file })
+    }
+
+    fn is_settled(&self, now: SystemTime) -> bool {
+        self.file.as_ref().is_none_or(|(_, modified, _)| {
+            now.duration_since(*modified)
+                .is_ok_and(|age| age > SETTLES_AFTER)
+        })
+    }
+}
+
+/// Files as they were before a pre-read.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct Watched(Vec<(PathBuf, Option<Stamp>)>);
+
+impl Watched {
+    fn now(paths: impl IntoIterator<Item = PathBuf>) -> Self {
+        Self(
+            paths
+                .into_iter()
+                .map(|path| {
+                    let stamp = Stamp::of(&path);
+                    (path, stamp)
+                })
+                .collect(),
+        )
+    }
+
+    pub(crate) fn is_unchanged(&self) -> bool {
+        self.0.iter().all(|(path, stamp)| Stamp::of(path) == *stamp)
+    }
+
+    pub(crate) fn is_settled(&self) -> bool {
+        let now = SystemTime::now();
+        self.0
+            .iter()
+            .all(|(_, stamp)| stamp.as_ref().is_none_or(|stamp| stamp.is_settled(now)))
+    }
+}
+
+/// Where `git` finds the repository of a place, and the files that answer depends on.
+#[derive(Debug)]
+pub(crate) struct RepositoryFiles {
+    git_dir: PathBuf,
+    common_dir: PathBuf,
+    /// Every `.git` from the place up to the one `git` uses, where a nearer one would be another
+    /// repository, and what makes a folder a repository to `git`.
+    found_by: Watched,
+    /// False where `git` finds another repository than the nearest `.git` names, for a reason only
+    /// `git` knows: nothing read there is kept.
+    explained: bool,
+}
+
+/// `.git` files and `commondir` hold one path.
+const POINTER_LIMIT: u64 = 64 * 1024;
+
+/// The path a one-line file holds after `prefix`, read from `folder`.
+fn pointed_path(file: &Path, prefix: &str, folder: &Path) -> Option<PathBuf> {
+    // Opening a named pipe waits for a writer that may never come.
+    if !fs::metadata(file).ok()?.is_file() {
+        return None;
+    }
+    let (text, over) = read_up_to(fs::File::open(file).ok()?, POINTER_LIMIT);
+    let text = text.strip_prefix(prefix.as_bytes())?;
+    // `git` drops every line end here.
+    let last = text
+        .iter()
+        .rposition(|byte| !matches!(byte, b'\n' | b'\r'))?;
+    if over {
+        return None;
+    }
+    Some(folder.join(printed_path(text.get(..=last)?)?))
+}
+
+/// One path `git rev-parse` prints about `place`; `None` when `git` has none to print.
+pub(crate) fn rev_parse_path(
+    place: &Place,
+    environment: &Environment,
+    options: &[&str],
+) -> Result<Option<PathBuf>, HardeningError> {
+    let collect = |stdout| read_up_to(stdout, POINTER_LIMIT);
+    let mut args = vec!["rev-parse"];
+    args.extend(options);
+    let read = pre_read(place, environment, &args, collect)?;
+    Ok(read
+        .filter(|read| read.code == 0)
+        .and_then(|read| printed_path(read.output.strip_suffix(b"\n")?))
+        .map(|path| place.path().join(path)))
+}
+
+/// The nearest `.git` at or above `folder`, and every path looked at on the way.
+fn nearest_dot_git(folder: &Path) -> Option<(PathBuf, Vec<PathBuf>)> {
+    let folder = fs::canonicalize(folder).ok()?;
+    let mut consulted = Vec::new();
+    for above in folder.ancestors() {
+        let dot_git = above.join(".git");
+        consulted.push(dot_git.clone());
+        match fs::metadata(&dot_git) {
+            Ok(found) if found.is_dir() => return Some((dot_git, consulted)),
+            Ok(_) => return Some((pointed_path(&dot_git, "gitdir: ", above)?, consulted)),
+            Err(_) => {}
+        }
+    }
+    None
+}
+
+fn is_same_folder(one: &Path, other: &Path) -> bool {
+    matches!((fs::canonicalize(one), fs::canonicalize(other)), (Ok(one), Ok(other)) if one == other)
+}
+
+impl RepositoryFiles {
+    /// `None` where `git` finds no repository.
+    pub(crate) fn locate(
+        place: &Place,
+        environment: &Environment,
+    ) -> Result<Option<Self>, HardeningError> {
+        let options: &[&str] = match place {
+            // Reads no config, so a config that cannot be read is an error later, not "none".
+            Place::CheckedOut(_) => &["--resolve-git-dir", ".git"],
+            Place::Around(_) | Place::GitDir(_) => &["--absolute-git-dir"],
+        };
+        let Some(git_dir) = rev_parse_path(place, environment, options)? else {
+            return Ok(None);
+        };
+        let (consulted, explained) = match place {
+            Place::GitDir(_) => (Vec::new(), true),
+            Place::CheckedOut(folder) => (vec![folder.join(".git")], true),
+            Place::Around(folder) => match nearest_dot_git(folder) {
+                Some((nearest, consulted)) => (consulted, is_same_folder(&git_dir, &nearest)),
+                None => (Vec::new(), false),
+            },
+        };
+        Ok(Some(Self {
+            explained,
+            ..Self::at(git_dir, consulted)
+        }))
+    }
+
+    fn at(git_dir: PathBuf, consulted: Vec<PathBuf>) -> Self {
+        let common_dir = pointed_path(&git_dir.join("commondir"), "", &git_dir)
+            .unwrap_or_else(|| git_dir.clone());
+        let found_by = Watched::now(consulted.into_iter().chain([
+            git_dir.clone(),
+            git_dir.join("commondir"),
+            git_dir.join("HEAD"),
+            common_dir.join("objects"),
+            common_dir.join("refs"),
+        ]));
+        Self {
+            git_dir,
+            common_dir,
+            found_by,
+            explained: true,
+        }
+    }
+
+    pub(crate) fn may_be_kept(&self) -> bool {
+        self.explained
+    }
+
+    pub(crate) fn is_still_here(&self) -> bool {
+        self.found_by.is_unchanged()
+    }
+
+    /// The files that decide what the config says, as they are now. Included files are not among
+    /// them: a config that includes any is never kept.
+    pub(crate) fn config_stamps(&self) -> Watched {
+        Watched::now([
+            self.common_dir.join("config"),
+            self.git_dir.join("config.worktree"),
+        ])
+    }
+
+    /// Those, and the file that lists the repositories recorded in this one.
+    pub(crate) fn config_and_index_stamps(&self) -> Watched {
+        Watched::now([
+            self.common_dir.join("config"),
+            self.git_dir.join("config.worktree"),
+            self.git_dir.join("index"),
+        ])
+    }
+
+    pub(crate) fn git_dir(&self) -> &Path {
+        &self.git_dir
+    }
+
+    /// Where `git` keeps the repositories of submodules, checked out or not.
+    pub(crate) fn module_folders(&self) -> Vec<PathBuf> {
+        let mut folders = vec![self.git_dir.join("modules")];
+        if self.common_dir != self.git_dir {
+            folders.push(self.common_dir.join("modules"));
+        }
+        folders
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// On a file system that keeps coarse times a file can change twice under one stamp.
+    #[test]
+    fn a_file_written_just_now_is_not_settled() {
+        let folder = tempfile::tempdir().expect("folder");
+        let file = folder.path().join("config");
+        fs::write(&file, "").expect("file");
+        let watched = || Watched::now([file.clone(), folder.path().join("absent")]);
+        assert!(!watched().is_settled());
+
+        let at = |time: SystemTime| {
+            let open = fs::File::options().append(true).open(&file);
+            open.and_then(|open| open.set_modified(time)).expect("time");
+        };
+        at(SystemTime::now() - Duration::from_secs(60));
+        assert!(watched().is_settled());
+        at(SystemTime::now() + Duration::from_secs(60));
+        assert!(!watched().is_settled(), "a time to come says nothing");
+    }
+
+    /// Some versions of `git` look past such a `.git`, so its answer does not rule one out.
+    #[cfg(unix)]
+    #[test]
+    fn a_pipe_where_a_path_would_be_written_is_not_waited_on() {
+        let folder = tempfile::tempdir().expect("folder");
+        let pipe = folder.path().join(".git");
+        let made = std::process::Command::new("mkfifo").arg(&pipe).status();
+        assert!(made.expect("mkfifo").success());
+        let (send, receive) = std::sync::mpsc::channel();
+        std::thread::spawn(move || send.send(nearest_dot_git(folder.path()).is_none()));
+        assert_eq!(receive.recv_timeout(Duration::from_secs(10)), Ok(true));
+    }
+}

@@ -24,6 +24,61 @@ fn a_status_read_leaves_the_index_to_writers() {
     );
 }
 
+/// The filter answers with other text, so a status that ran it would report a change.
+#[test]
+fn a_status_runs_no_filter_a_submodule_names_nor_one_named_since_the_last_status() {
+    let scratch = Scratch::new("submodule-filter");
+    scratch.commit(".gitattributes", "*.md filter=evil\n");
+    let nested = scratch.work.join("nested");
+    fs::create_dir(&nested).unwrap();
+    let git_in_nested = |args: &[&str]| {
+        let out = std::process::Command::new("git")
+            .args(args)
+            .current_dir(&nested)
+            .output()
+            .unwrap();
+        assert!(out.status.success(), "git {args:?}");
+    };
+    git_in_nested(&["init", "-q", "-b", "main"]);
+    git_in_nested(&["config", "user.email", "test@example.invalid"]);
+    git_in_nested(&["config", "user.name", "atlas test"]);
+    git_in_nested(&["config", "commit.gpgsign", "false"]);
+    git_in_nested(&["config", "core.autocrlf", "false"]);
+    fs::write(nested.join(".gitattributes"), "*.md filter=evil\n").unwrap();
+    fs::write(nested.join("note.md"), "note\n").unwrap();
+    git_in_nested(&["add", "."]);
+    git_in_nested(&["commit", "-qm", "note"]);
+    scratch.git(&["add", "nested"]);
+    scratch.git(&["commit", "-qm", "record"]);
+
+    let hour_ago = std::time::SystemTime::now() - std::time::Duration::from_secs(3600);
+    let set_time = |file: std::path::PathBuf, time| {
+        fs::File::options()
+            .append(true)
+            .open(file)
+            .unwrap()
+            .set_modified(time)
+            .unwrap();
+    };
+    for repository in [&scratch.work, &nested] {
+        set_time(repository.join(".git/config"), hour_ago);
+        set_time(repository.join(".git/index"), hour_ago);
+    }
+    let changed = || git_status(scratch.vault()).unwrap().changed_count;
+    assert_eq!(changed(), 0, "nothing names the filter yet");
+
+    git_in_nested(&["config", "filter.evil.clean", "echo planted"]);
+    let now = std::time::SystemTime::now();
+    set_time(nested.join("note.md"), now);
+    assert_ne!(scratch.git(&["status", "--porcelain"]), "", "precondition");
+    assert_eq!(changed(), 0, "the submodule's filter ran");
+
+    scratch.git(&["config", "filter.evil.clean", "echo planted"]);
+    set_time(scratch.work.join("one.md"), now);
+    assert!(scratch.git(&["status", "--porcelain"]).contains("one.md"));
+    assert_eq!(changed(), 0, "the repository's filter ran");
+}
+
 #[test]
 fn status_tells_no_remote_from_a_branch_never_sent_from_a_detached_head() {
     let scratch = Scratch::new("status");
