@@ -113,6 +113,10 @@ pub fn new_repository(base: &TempDir, name: &str) -> PathBuf {
     repo
 }
 
+#[cfg_attr(
+    not(unix),
+    allow(dead_code, reason = "some test files plant programs on Unix only")
+)]
 pub fn commit_note(repo: &Path) {
     std::fs::write(repo.join("note.md"), "# one\n").expect("write note");
     plain_git(repo, &["add", "-A"]);

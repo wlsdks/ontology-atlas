@@ -9,12 +9,8 @@ use std::ffi::OsString;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
-use hardened_git::{
-    repository_network_program, run_git, GitInvocation, GitOutput, GitRunError, HardeningError,
-};
-use support::{
-    commit_note, isolated_environment, new_repository, plain_git, plain_git_lenient, TempDir,
-};
+use hardened_git::{run_git, GitInvocation, GitOutput, GitRunError, HardeningError};
+use support::{isolated_environment, new_repository, plain_git, plain_git_lenient, TempDir};
 
 fn try_hardened(
     cwd: &Path,
@@ -320,7 +316,9 @@ fn a_name_that_starts_no_program_is_never_refused() {
 #[cfg(unix)]
 mod planted_programs {
     use super::*;
+    use hardened_git::repository_network_program;
     use std::os::unix::fs::PermissionsExt;
+    use support::commit_note;
 
     /// Whether the installed `git` is this version or later, for a key it did not always read.
     fn git_is_at_least(major: u32, minor: u32) -> bool {
