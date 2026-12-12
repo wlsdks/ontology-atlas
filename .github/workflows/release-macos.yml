@@ -782,13 +782,13 @@ jobs:
       APPIMAGE_TOOLS: /opt/appimage-tools
     steps:
       # Git for the full history the docs build reads; xdg-utils because the AppImage step runs
-      # `xdg-mime`; rpm2cpio and cpio to unpack the .rpm for the glibc check.
+      # `xdg-mime`; libarchive-tools (bsdtar) to unpack the .rpm for the glibc check.
       # `gh` is for the release-source pin below; the runner image has it, this container does not.
       - name: Install the build system packages
         run: |
           apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 update
           apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 install --no-install-recommends -y \
-            ca-certificates curl git gh build-essential pkg-config file binutils xdg-utils rpm2cpio cpio \
+            ca-certificates curl git gh build-essential pkg-config file binutils xdg-utils libarchive-tools \
             libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev libssl-dev libxdo-dev
 
       - name: Checkout
@@ -938,7 +938,8 @@ jobs:
           unpacked="$RUNNER_TEMP/linux-unpacked"
           mkdir -p "$unpacked/deb" "$unpacked/rpm" "$unpacked/appimage"
           dpkg-deb -x linux-upload/*.deb "$unpacked/deb"
-          rpm2cpio linux-upload/*.rpm | (cd "$unpacked/rpm" && cpio -idm --quiet)
+          # rpm2cpio 4.17 exits 1, silently, on the rpm Tauri writes after unpacking all of it; bsdtar reads it whole.
+          bsdtar -xf linux-upload/*.rpm -C "$unpacked/rpm"
           appimage="$(realpath linux-upload/*.AppImage)"
           (cd "$unpacked/appimage" && "$appimage" --appimage-extract >/dev/null)
           node scripts/verify-linux/check-glibc-floor.mjs --max=2.35 "$unpacked/deb" "$unpacked/rpm" "$unpacked/appimage/squashfs-root"

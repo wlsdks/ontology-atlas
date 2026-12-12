@@ -19,7 +19,7 @@ const LINUX_BUTTON_COPY = {
 /** Every row shares these columns, so each row's first file button sits at the same height in it. */
 export const ROW_CLASS =
   'grid min-w-0 scroll-mt-28 gap-y-3 border-b border-[color:var(--color-divider)] py-6 md:grid-cols-[13rem_minmax(0,1fr)_minmax(0,26rem)] md:gap-x-10 md:py-7';
-const FACT_CLASS = 'text-body-lg leading-body-lg text-[color:var(--color-text-secondary)] [text-wrap:pretty]';
+const FACT_CLASS = 'max-w-[var(--measure-prose)] text-body-lg leading-body-lg text-[color:var(--color-text-secondary)] [text-wrap:pretty]';
 
 /**
  * One platform's row: its name, what it needs, and its files. Only the visitor's Mac or Windows file

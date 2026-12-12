@@ -45,7 +45,7 @@ export function DownloadFilesPage({ releaseNote, release = RELEASE_FILES }: { re
             <h1 className="text-hero-lg font-[var(--font-weight-signature)] tracking-[var(--tracking-display)] text-[color:var(--color-text-primary)] [text-wrap:balance]">
               {t('title')}
             </h1>
-            <p data-testid="download-release" className="mt-3 text-body-lg leading-body-lg text-[color:var(--color-text-secondary)] [text-wrap:pretty]">
+            <p data-testid="download-release" className="mt-3 max-w-[var(--measure-prose)] text-body-lg leading-body-lg text-[color:var(--color-text-secondary)] [text-wrap:pretty]">
               {releaseLine.before}
               <a href={release.releaseUrl} target="_blank" rel="noreferrer noopener" className={cn(INLINE_LINK_CLASS, 'font-mono font-normal')}>
                 {release.tag}
@@ -60,10 +60,10 @@ export function DownloadFilesPage({ releaseNote, release = RELEASE_FILES }: { re
                 </>
               ) : null}
             </p>
-            <p className="mt-4 max-w-[40rem] break-keep text-title leading-title text-[color:var(--color-text-secondary)] [text-wrap:pretty]">{t('lead')}</p>
+            <p className="mt-4 max-w-[var(--measure-prose)] break-keep text-title leading-title text-[color:var(--color-text-secondary)] [text-wrap:pretty]">{t('lead')}</p>
 
             {visitor === 'handheld' ? (
-              <p data-testid="download-handheld" className="mt-6 max-w-[40rem] break-keep text-title leading-title text-[color:var(--color-text-primary)] [text-wrap:pretty]">
+              <p data-testid="download-handheld" className="mt-6 max-w-[var(--measure-prose)] break-keep text-title leading-title text-[color:var(--color-text-primary)] [text-wrap:pretty]">
                 {t.rich('handheld', {
                   sample: (chunks) => (
                     <Link to="/$locale/sample/" className={INLINE_LINK_CLASS}>

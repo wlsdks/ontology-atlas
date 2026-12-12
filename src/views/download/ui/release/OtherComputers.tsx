@@ -44,7 +44,7 @@ export function OtherComputers({ className, linuxShipped = LINUX_SHIPPED }: { cl
   return (
     <p
       data-testid="gateway-other-computers"
-      className={cn('max-w-[40rem] break-keep text-body leading-body text-[color:var(--color-text-tertiary)]', className)}
+      className={cn('max-w-[var(--measure-prose)] break-keep text-body leading-body text-[color:var(--color-text-tertiary)]', className)}
     >
       {t.rich('otherComputers', { linux: linuxArgument(linuxShipped), ...wayInLinks('gateway-other') })}
     </p>

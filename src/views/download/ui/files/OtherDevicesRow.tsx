@@ -12,7 +12,7 @@ export function OtherDevicesRow() {
       <h2 id={TITLE_ID} className="pt-0.5 text-title leading-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">
         {t('otherDevicesTitle')}
       </h2>
-      <p className="min-w-0 break-keep text-body-lg leading-body-lg text-[color:var(--color-text-secondary)] [text-wrap:pretty]">
+      <p className="min-w-0 max-w-[var(--measure-prose)] break-keep text-body-lg leading-body-lg text-[color:var(--color-text-secondary)] [text-wrap:pretty]">
         {t.rich('otherDevices', wayInLinks('download-other'))}
       </p>
     </section>
