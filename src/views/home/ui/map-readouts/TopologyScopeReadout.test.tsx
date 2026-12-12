@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { IntlProvider } from "use-intl";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import en from "../../../../../messages/en.json";
 import ko from "../../../../../messages/ko.json";
 import type { MapEvidence } from "@/features/vault-ontology";
@@ -13,7 +13,7 @@ const NONE: DependencyCensus = { dependencies: 0, betweenDomains: 0, directedPai
 describe("map scope readout", () => {
   const view = (total: number | null, members: number | null, synthetic = false, locale = "en", census = LEANING) => (
     <IntlProvider locale={locale} messages={locale === "ko" ? ko : en}>
-      <TopologyScopeReadout total={total} members={members} synthetic={synthetic} census={census} />
+      <TopologyScopeReadout total={total} members={members} synthetic={synthetic} readCensus={() => census} />
     </IntlProvider>
   );
 
@@ -45,6 +45,19 @@ describe("map scope readout", () => {
     "says in %s that a folder with no dependency has none recorded yet", (locale, text) => {
       render(view(12, 12, false, locale, NONE));
       expect(screen.getByTestId("topology-scope-readout")).toHaveTextContent(text);
+    },
+  );
+
+  it.each([[125, 24, false], [10000, 10000, true]] as const)(
+    "rolls up no dependencies for total=%s, members=%s, synthetic=%s, which never show them", (total, members, synthetic) => {
+      const readCensus = vi.fn(() => LEANING);
+      render(
+        <IntlProvider locale="en" messages={en}>
+          <TopologyScopeReadout total={total} members={members} synthetic={synthetic} readCensus={readCensus} />
+        </IntlProvider>,
+      );
+      expect(screen.getByTestId("topology-scope-readout")).toBeInTheDocument();
+      expect(readCensus).not.toHaveBeenCalled();
     },
   );
 

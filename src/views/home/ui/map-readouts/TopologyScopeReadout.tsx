@@ -8,18 +8,20 @@ import type { MapEvidence } from "@/features/vault-ontology";
 /**
  * The map's scope line. The whole map states how its parts lean on each other, the folder's
  * dependencies and those between domains, rather than how many concepts it holds; a scoped realm
- * and the synthetic fixture keep their concept counts.
+ * and the synthetic fixture keep their concept counts. `readCensus` runs only for the whole map's
+ * line, so a scope or fixture that never shows the figures never rolls them up.
  */
-export function TopologyScopeReadout({ total, members, synthetic, census }: {
+export function TopologyScopeReadout({ total, members, synthetic, readCensus }: {
   total: number | null;
   members: number | null;
   synthetic: boolean;
-  census: DependencyCensus;
+  readCensus: () => DependencyCensus;
 }) {
   const t = useTranslations("firstRunStarter.readout");
   if (total === null || total <= 0 || (!synthetic && (members === null || members <= 0 || members > total))) return null;
   const whole = !synthetic && members === total;
-  const wholeLine = census.dependencies > 0
+  const census = whole ? readCensus() : null;
+  const wholeLine = census && census.dependencies > 0
     ? t("scopeDependencies", { dependencies: census.dependencies, between: census.betweenDomains })
     : t("scopeNoDependencies");
   return (
@@ -28,8 +30,8 @@ export function TopologyScopeReadout({ total, members, synthetic, census }: {
       data-total-concepts={total}
       data-scope-concepts={synthetic ? total : members}
       data-synthetic={synthetic ? "true" : "false"}
-      data-dependencies={whole ? census.dependencies : undefined}
-      data-between-domains={whole ? census.betweenDomains : undefined}
+      data-dependencies={census?.dependencies}
+      data-between-domains={census?.betweenDomains}
       data-scope-line=""
       className="pointer-events-none whitespace-nowrap text-label tabular-nums text-[color:var(--color-text-tertiary)]"
     >
