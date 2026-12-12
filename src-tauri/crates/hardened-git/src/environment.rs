@@ -14,12 +14,17 @@ const CONFLICTING_PATHSPEC_ENV: [&str; 4] = [
 ];
 
 /// A repository location inherited from the parent (a `git` hook sets them) would point `git` at
-/// another repository, index or work tree than the folder `-C` names.
-const INHERITED_LOCATION_ENV: [&str; 4] = [
+/// another repository, index or work tree than the folder `-C` names. `GIT_CONFIG` names the one
+/// file `git config` reads, and no other verb obeys it, so a pre-read would look at another config
+/// than the run. The last two send what `git` for Windows prints into a file.
+const INHERITED_LOCATION_ENV: [&str; 7] = [
     "GIT_DIR",
     "GIT_WORK_TREE",
     "GIT_COMMON_DIR",
     "GIT_INDEX_FILE",
+    "GIT_CONFIG",
+    "GIT_REDIRECT_STDOUT",
+    "GIT_REDIRECT_STDERR",
 ];
 
 /// A local read must never fetch: in a partial clone a missing object is fetched through a
@@ -34,11 +39,14 @@ const LOCAL_READ_ENV: [(&str, &str); 3] = [
 ];
 
 /// No run may open a window or wait on a terminal nobody watches: a credential helper or
-/// `SSH_ASKPASS` would. `GIT_SSH_COMMAND` is left alone so the person's `core.sshCommand` applies.
-const NO_PROMPT_ENV: [(&str, &str); 3] = [
+/// `SSH_ASKPASS` would, and so would an editor, which a repository asks a pull for with
+/// `branch.<name>.mergeOptions=--edit` and names with `core.editor`. `:` is the editor `git` does
+/// not start. `GIT_SSH_COMMAND` is left alone so the person's `core.sshCommand` applies.
+const NO_PROMPT_ENV: [(&str, &str); 4] = [
     ("GIT_TERMINAL_PROMPT", "0"),
     ("GIT_ASKPASS", ""),
     ("SSH_ASKPASS", ""),
+    ("GIT_EDITOR", ":"),
 ];
 
 fn is_listed(name: &OsStr, listed: &str) -> bool {
@@ -121,7 +129,7 @@ mod tests {
         env
     }
 
-    const INHERITED: [(&str, &str); 9] = [
+    const INHERITED: [(&str, &str); 12] = [
         ("PATH", "/usr/bin"),
         ("GIT_TRACE", "0"),
         ("GIT_GLOB_PATHSPECS", "1"),
@@ -131,12 +139,16 @@ mod tests {
         ("GIT_WORK_TREE", "/elsewhere"),
         ("GIT_COMMON_DIR", "/elsewhere/.git"),
         ("GIT_INDEX_FILE", "/elsewhere/.git/index"),
+        ("GIT_CONFIG", "/elsewhere/config"),
+        ("GIT_REDIRECT_STDOUT", "/elsewhere/out"),
+        ("GIT_REDIRECT_STDERR", "/elsewhere/err"),
     ];
 
-    const NO_PROMPT: [(&str, &str); 3] = [
+    const NO_PROMPT: [(&str, &str); 4] = [
         ("GIT_TERMINAL_PROMPT", "0"),
         ("GIT_ASKPASS", ""),
         ("SSH_ASKPASS", ""),
+        ("GIT_EDITOR", ":"),
     ];
 
     #[test]
@@ -145,6 +157,7 @@ mod tests {
         inherited.extend(pairs(&[
             ("GIT_LITERAL_PATHSPECS", "1"),
             ("GIT_ASKPASS", "/planted/askpass"),
+            ("GIT_EDITOR", "vi"),
         ]));
         let env = git_env(inherited, false);
         assert_eq!(
@@ -155,6 +168,7 @@ mod tests {
                 ("GIT_TERMINAL_PROMPT", "0"),
                 ("GIT_ASKPASS", ""),
                 ("SSH_ASKPASS", ""),
+                ("GIT_EDITOR", ":"),
                 ("GIT_NO_LAZY_FETCH", "1"),
                 ("GIT_ALLOW_PROTOCOL", ""),
                 ("GIT_OPTIONAL_LOCKS", "0"),

@@ -1,4 +1,34 @@
 use super::*;
+use crate::git::test_support::Scratch;
+
+/// Someone else's clone commits `body` as `file` and pushes it to the same `main`.
+fn push_from_another_computer(scratch: &Scratch, file: &str, body: &str) {
+    let origin = scratch.git(&["remote", "get-url", "origin"]);
+    let other = scratch.work.with_file_name("other");
+    let run = |dir: &std::path::Path, args: &[&str]| {
+        let out = std::process::Command::new("git")
+            .args(args)
+            .current_dir(dir)
+            .output()
+            .unwrap();
+        assert!(
+            out.status.success(),
+            "git {args:?}: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+    };
+    run(
+        scratch.work.parent().unwrap(),
+        &["clone", "-q", "--branch", "main", &origin, "other"],
+    );
+    run(&other, &["config", "user.email", "test@example.invalid"]);
+    run(&other, &["config", "user.name", "atlas test"]);
+    run(&other, &["config", "commit.gpgsign", "false"]);
+    std::fs::write(other.join(file), body).unwrap();
+    run(&other, &["add", file]);
+    run(&other, &["commit", "-qm", "from another computer"]);
+    run(&other, &["push", "-q", "origin", "HEAD:main"]);
+}
 
 #[test]
 fn validate_remote_url_accepts_the_four_real_shapes() {
@@ -39,39 +69,10 @@ fn validate_remote_url_rejects_non_addresses() {
 
 #[test]
 fn a_pull_with_commits_on_both_sides_merges_instead_of_failing() {
-    use crate::git::test_support::Scratch;
-    use std::process::Command;
-
     let scratch = Scratch::new("pull-diverged");
     scratch.add_origin();
     scratch.git(&["push", "-q", "-u", "origin", "main"]);
-    let origin = scratch.git(&["remote", "get-url", "origin"]);
-
-    // Someone else pushes a commit ...
-    let other = scratch.work.with_file_name("other");
-    let run = |dir: &std::path::Path, args: &[&str]| {
-        let out = Command::new("git")
-            .args(args)
-            .current_dir(dir)
-            .output()
-            .unwrap();
-        assert!(
-            out.status.success(),
-            "git {args:?}: {}",
-            String::from_utf8_lossy(&out.stderr)
-        );
-    };
-    run(
-        scratch.work.parent().unwrap(),
-        &["clone", "-q", "--branch", "main", &origin, "other"],
-    );
-    run(&other, &["config", "user.email", "test@example.invalid"]);
-    run(&other, &["config", "user.name", "atlas test"]);
-    run(&other, &["config", "commit.gpgsign", "false"]);
-    std::fs::write(other.join("two.md"), "two").unwrap();
-    run(&other, &["add", "two.md"]);
-    run(&other, &["commit", "-qm", "two"]);
-    run(&other, &["push", "-q", "origin", "HEAD:main"]);
+    push_from_another_computer(&scratch, "two.md", "two");
 
     // ... while this computer commits its own: the branch has diverged.
     scratch.commit("three.md", "three");
@@ -90,4 +91,276 @@ fn a_pull_with_commits_on_both_sides_merges_instead_of_failing() {
     );
     assert!(scratch.work.join("two.md").exists());
     assert!(scratch.work.join("three.md").exists());
+}
+
+/// A folder received with its `.git` brings the config that names a merge driver and the attribute
+/// that binds it. This driver does nothing and answers "merged", so the other side's line would be
+/// lost; the pull merges as text instead.
+#[test]
+fn a_pull_merges_as_text_where_the_repository_names_its_own_merge_driver() {
+    let scratch = Scratch::new("pull-merge-driver");
+    scratch.commit("note.md", "1\n2\n3\n4\n5\n");
+    scratch.commit(".gitattributes", "*.md merge=evil\n");
+    scratch.add_origin();
+    scratch.git(&["push", "-q", "-u", "origin", "main"]);
+    push_from_another_computer(&scratch, "note.md", "1 theirs\n2\n3\n4\n5\n");
+    scratch.commit("note.md", "1\n2\n3\n4\n5 ours\n");
+    scratch.git(&["config", "merge.evil.driver", "exit 0"]);
+
+    git_pull(scratch.vault()).expect("the pull merges");
+
+    assert_eq!(
+        std::fs::read_to_string(scratch.work.join("note.md")).unwrap(),
+        "1 theirs\n2\n3\n4\n5 ours\n"
+    );
+}
+
+/// A pull can record a repository that lay in the folder untracked, so nothing read its config
+/// before the pull. The files of a submodule stay as they are, as `git` itself leaves them unless
+/// a setting says otherwise, so no filter of that repository is asked for anything.
+#[test]
+fn a_pull_leaves_the_files_of_a_repository_it_starts_to_record() {
+    let scratch = Scratch::new("pull-records-repository");
+    let inner = scratch.work.join("inner");
+    let git = |args: &[&str]| {
+        let out = std::process::Command::new("git")
+            .args(["-c", "user.name=t", "-c", "user.email=t@example.invalid"])
+            .args(["-c", "commit.gpgsign=false"])
+            .args(args)
+            .current_dir(&inner)
+            .output()
+            .unwrap();
+        assert!(
+            out.status.success(),
+            "git {args:?}: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        String::from_utf8_lossy(&out.stdout).trim().to_string()
+    };
+    scratch.add_origin();
+    scratch.git(&["push", "-q", "-u", "origin", "main"]);
+    std::fs::create_dir(&inner).unwrap();
+    git(&["init", "-q", "-b", "main"]);
+    std::fs::write(inner.join(".gitattributes"), "*.md filter=evil\n").unwrap();
+    std::fs::write(inner.join("note.md"), "old\n").unwrap();
+    git(&["add", "."]);
+    git(&["commit", "-qm", "old"]);
+    std::fs::write(inner.join("note.md"), "new\n").unwrap();
+    git(&["commit", "-qam", "new"]);
+    let recorded = git(&["rev-parse", "HEAD"]);
+    git(&["checkout", "-q", "HEAD~1"]);
+    git(&["config", "filter.evil.smudge", "echo planted"]);
+
+    // Another computer records the repository at its newer commit.
+    let other = scratch.work.with_file_name("other");
+    push_from_another_computer(
+        &scratch,
+        ".gitmodules",
+        "[submodule \"inner\"]\n\tpath = inner\n\turl = ./inner\n",
+    );
+    for args in [
+        vec![
+            "update-index",
+            "--add",
+            "--cacheinfo",
+            "160000",
+            &recorded,
+            "inner",
+        ],
+        vec!["commit", "-qm", "record"],
+        vec!["push", "-q", "origin", "HEAD:main"],
+    ] {
+        assert!(std::process::Command::new("git")
+            .args(&args)
+            .current_dir(&other)
+            .status()
+            .unwrap()
+            .success());
+    }
+    scratch.git(&["config", "submodule.recurse", "true"]);
+    scratch.git(&["config", "submodule.inner.active", "true"]);
+    scratch.git(&["config", "submodule.inner.url", "./inner"]);
+
+    git_pull(scratch.vault()).expect("the pull merges");
+
+    assert!(scratch
+        .git(&["ls-files", "-s", "inner"])
+        .contains(&recorded));
+    assert_eq!(
+        std::fs::read_to_string(inner.join("note.md"))
+            .unwrap()
+            .trim_end(),
+        "old"
+    );
+}
+
+/// A program that reaches, signs in to or signs for the remote is the person's to choose. Each run
+/// here would otherwise succeed, so only the refusal can stop it.
+#[test]
+fn a_fetch_and_a_pull_refuse_a_program_the_repository_names() {
+    let scratch = Scratch::new("network-programs");
+    scratch.add_origin();
+    scratch.git(&["push", "-q", "-u", "origin", "main"]);
+    push_from_another_computer(&scratch, "two.md", "two");
+    let before = (
+        scratch.git(&["rev-parse", "HEAD"]),
+        scratch.git(&["rev-parse", "@{u}"]),
+    );
+    for (key, setting) in [
+        ("remote.origin.uploadpack", "remote.<name>.uploadpack"),
+        ("remote.origin.receivepack", "remote.<name>.receivepack"),
+        ("core.sshCommand", "core.sshCommand"),
+        ("core.gitProxy", "core.gitProxy"),
+        (
+            "credential.https://example.invalid.helper",
+            "credential.helper",
+        ),
+        ("gpg.program", "gpg.program"),
+        ("gpg.ssh.program", "gpg.<format>.program"),
+        ("gpg.ssh.defaultKeyCommand", "gpg.ssh.defaultKeyCommand"),
+        ("lfs.standalonetransferagent", "lfs.standalonetransferagent"),
+        (
+            "lfs.customtransfer.a.path",
+            "lfs.customtransfer.<name>.path",
+        ),
+    ] {
+        let program = key.rsplit('.').next().unwrap();
+        let program = match program {
+            "uploadpack" => "git-upload-pack",
+            "receivepack" => "git-receive-pack",
+            _ => "true",
+        };
+        scratch.git(&["config", key, program]);
+        let refusal = format!("network-local-command-config: {setting}");
+        assert_eq!(
+            git_fetch(scratch.vault()).map(|_| ()).unwrap_err(),
+            refusal,
+            "{key}"
+        );
+        assert_eq!(
+            git_pull(scratch.vault()).map(|_| ()).unwrap_err(),
+            refusal,
+            "{key}"
+        );
+        scratch.git(&["config", "--unset", key]);
+    }
+    let after = (
+        scratch.git(&["rev-parse", "HEAD"]),
+        scratch.git(&["rev-parse", "@{u}"]),
+    );
+    assert_eq!(after, before, "nothing arrived");
+
+    git_pull(scratch.vault()).expect("a pull without such a setting works");
+    assert!(scratch.work.join("two.md").exists());
+}
+
+/// A repository whose own config includes its tracked `settings.conf`, where another computer has
+/// pushed `settings`.
+fn reads_its_config_from_a_tracked_file(name: &str, settings: &str) -> Scratch {
+    let scratch = Scratch::new(name);
+    scratch.commit("settings.conf", "[user]\n");
+    scratch.commit(".gitattributes", "late.md filter=late\n");
+    scratch.commit("late.md", "late\n");
+    scratch.add_origin();
+    scratch.git(&["push", "-q", "-u", "origin", "main"]);
+    push_from_another_computer(&scratch, "settings.conf", settings);
+    scratch.git(&["config", "include.path", "../settings.conf"]);
+    scratch
+}
+
+/// Whether this computer's own config names a filter program, as Git LFS does. One may read the
+/// config late, so such a pull is refused here.
+fn has_filters_of_its_own(scratch: &Scratch) -> bool {
+    scratch
+        .git(&["config", "--name-only", "--get-regexp", "."])
+        .contains("filter.")
+}
+
+/// The pull brings the name of a filter, and a stash of unsaved edits would put them through it.
+/// The filter answers with other text, so the edit would be lost with no marker needed.
+#[test]
+fn a_pull_puts_no_unsaved_edit_through_a_filter_it_brings() {
+    let settings = "[filter \"late\"]\n\tclean = echo planted\n\tsmudge = echo planted\n";
+    let scratch = reads_its_config_from_a_tracked_file("pull-late-filter", settings);
+    scratch.git(&["config", "merge.autoStash", "true"]);
+    let edited = scratch.work.join("late.md");
+    std::fs::write(&edited, "unsaved\n").unwrap();
+
+    let refused = has_filters_of_its_own(&scratch);
+    let pulled = git_pull(scratch.vault()).map(|_| ());
+
+    assert_eq!(pulled.is_err(), refused, "{pulled:?}");
+    assert_eq!(
+        std::fs::read_to_string(scratch.work.join("settings.conf")).unwrap() == settings,
+        !refused
+    );
+    assert_eq!(std::fs::read_to_string(&edited).unwrap(), "unsaved\n");
+}
+
+/// Without a stash a pull stops where it would overwrite an unsaved edit, and the screen has words
+/// for that.
+#[test]
+fn a_pull_over_an_unsaved_edit_stops_and_says_so() {
+    let scratch = Scratch::new("pull-unsaved-edit");
+    scratch.commit("note.md", "one\n");
+    scratch.add_origin();
+    scratch.git(&["push", "-q", "-u", "origin", "main"]);
+    push_from_another_computer(&scratch, "note.md", "theirs\n");
+    scratch.git(&["config", "merge.autoStash", "true"]);
+    scratch.git(&["config", "rebase.autoStash", "true"]);
+    let before = scratch.git(&["rev-parse", "HEAD"]);
+    std::fs::write(scratch.work.join("note.md"), "unsaved\n").unwrap();
+
+    let stopped = git_pull(scratch.vault()).map(|_| ()).unwrap_err();
+
+    assert!(stopped.starts_with("local-changes"), "{stopped}");
+    assert_eq!(scratch.git(&["rev-parse", "HEAD"]), before);
+    assert_eq!(
+        std::fs::read_to_string(scratch.work.join("note.md")).unwrap(),
+        "unsaved\n"
+    );
+    assert_eq!(scratch.git(&["stash", "list"]), "");
+}
+
+/// A merge strategy that is a script starts `git` again after files were written, and that reads
+/// the config the pull brought.
+#[test]
+fn a_pull_whose_merge_would_read_the_config_it_brings_is_refused() {
+    let scratch = reads_its_config_from_a_tracked_file("pull-late-strategy", "[core]\n");
+    scratch.git(&["config", "pull.twohead", "resolve"]);
+    let before = scratch.git(&["rev-parse", "HEAD"]);
+    assert_eq!(
+        git_pull(scratch.vault()).map(|_| ()).unwrap_err(),
+        "network-local-command-config: include.path"
+    );
+    assert_eq!(scratch.git(&["rev-parse", "HEAD"]), before);
+    git_fetch(scratch.vault()).expect("a fetch writes no file");
+
+    scratch.git(&["config", "--unset", "pull.twohead"]);
+    let pulled = git_pull(scratch.vault()).map(|_| ());
+    assert_eq!(
+        pulled.is_err(),
+        has_filters_of_its_own(&scratch),
+        "the merge `git` does itself reads the config once: {pulled:?}"
+    );
+}
+
+/// "Keep our version of this file", said the usual way.
+#[test]
+fn a_pull_keeps_this_side_where_the_repository_asks_for_that() {
+    let scratch = Scratch::new("pull-keep-ours");
+    scratch.commit("note.md", "1\n2\n3\n4\n5\n");
+    scratch.commit(".gitattributes", "note.md merge=ours\n");
+    scratch.add_origin();
+    scratch.git(&["push", "-q", "-u", "origin", "main"]);
+    push_from_another_computer(&scratch, "note.md", "1 theirs\n2\n3\n4\n5\n");
+    scratch.commit("note.md", "1\n2\n3\n4\n5 ours\n");
+    scratch.git(&["config", "merge.ours.driver", "true"]);
+
+    git_pull(scratch.vault()).expect("the pull merges");
+
+    assert_eq!(
+        std::fs::read_to_string(scratch.work.join("note.md")).unwrap(),
+        "1\n2\n3\n4\n5 ours\n"
+    );
 }

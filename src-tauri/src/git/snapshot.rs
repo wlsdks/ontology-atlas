@@ -105,28 +105,6 @@ pub fn git_push_only(
     if urls.stdout.lines().count() != 1 {
         return Err(coded("push-multiple-destinations", ""));
     }
-    // Repository-provided transport commands and credential helpers can execute
-    // code during a network operation. Global user configuration remains available.
-    for scope in ["--local", "--worktree"] {
-        let commands = run_git(
-            &repo_root,
-            &[
-                "config",
-                scope,
-                "--includes",
-                "--name-only",
-                "--get-regexp",
-                r"^(core\.(sshcommand|gitproxy)|credential\..*helper|remote\..*\.(receivepack|vcs))$",
-            ],
-        )?;
-        if commands.success {
-            return Err(coded("push-local-command-config", ""));
-        }
-        if !commands.stderr.trim().is_empty() {
-            return Err(coded("push-state-changed", ""));
-        }
-    }
-
     // An explicit object and destination ignore push.default and remote push refspecs;
     // disable mirror and followTags so configuration cannot add unrelated refs.
     let mirror = format!("remote.{remote}.mirror=false");
