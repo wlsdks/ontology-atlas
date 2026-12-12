@@ -172,8 +172,14 @@ pub(super) fn text_git(root: &Path, args: &[&str]) -> Result<String, String> {
         .map_err(|_| "unreadable".into())
 }
 fn merged_line_tip(root: &Path) -> Result<(String, Option<String>), String> {
-    base_line::merged_line_tip(&|args: &[&str]| text_git(root, args).ok())
-        .ok_or_else(|| "no-history".into())
+    base_line::merged_line_tip(&|args: &[&str]| text_git(root, args).ok()).ok_or_else(|| {
+        // A repository with no reference at all has had no commit; any other is one Git could
+        // not read a history from.
+        match text_git(root, &["for-each-ref", "--count=1"]) {
+            Ok(references) if references.is_empty() => "no-commits".into(),
+            _ => "no-history".into(),
+        }
+    })
 }
 pub(super) fn identity(vault_path: &str, project: &str) -> Result<Identity, String> {
     let vault = validate_vault_dir(vault_path).map_err(|_| "unreadable")?;

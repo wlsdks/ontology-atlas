@@ -10,6 +10,7 @@ describe('briefingStatus', () => {
     ['ungranted', 'sourceUngranted'],
     ['unreadable', 'sourceUnavailable'],
     ['no-history', 'noHistory'],
+    ['no-commits', 'noCommits'],
     ['stale', 'stale'],
   ] as const)('names a %s read by its own cause', (status, expected) => {
     expect(briefingStatus(read(status))).toBe(expected);
