@@ -312,7 +312,7 @@ jobs:
         with:
           workspaces: src-tauri
           # Only main saves: an entry a pull request saves is readable by that pull request alone.
-          save-if: ${{ github.ref == 'refs/heads/main' || github.ref == 'refs/heads/perf/windows-ci-critical-path' }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Check which crates are portable and which a change selects
         if: env.PLANNED == 'true'
@@ -417,7 +417,7 @@ jobs:
         with:
           workspaces: src-tauri
           # Only main saves: an entry a pull request saves is readable by that pull request alone.
-          save-if: ${{ github.ref == 'refs/heads/main' || github.ref == 'refs/heads/perf/windows-ci-critical-path' }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
           shared-key: windows-differential
 
       - name: Install dependencies
@@ -508,7 +508,7 @@ jobs:
         with:
           workspaces: src-tauri
           # Only main saves: an entry a pull request saves is readable by that pull request alone.
-          save-if: ${{ github.ref == 'refs/heads/main' || github.ref == 'refs/heads/perf/windows-ci-critical-path' }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       # Tauri's build script requires the `externalBin` file to exist; clippy never runs it, so an
       # empty stand-in saves building the MCP program, as `linux-check.yml` does. The test job below
@@ -584,7 +584,7 @@ jobs:
         with:
           workspaces: src-tauri
           # Only main saves: an entry a pull request saves is readable by that pull request alone.
-          save-if: ${{ github.ref == 'refs/heads/main' || github.ref == 'refs/heads/perf/windows-ci-critical-path' }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Install dependencies
         if: env.PLANNED == 'true'
@@ -829,7 +829,7 @@ jobs:
         with:
           workspaces: src-tauri
           # Only main saves: an entry a pull request saves is readable by that pull request alone.
-          save-if: ${{ github.ref == 'refs/heads/main' || github.ref == 'refs/heads/perf/windows-ci-critical-path' }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Check Rust formatting
         if: env.PLANNED == 'true'
@@ -899,7 +899,7 @@ jobs:
         with:
           workspaces: src-tauri
           # Only main saves: an entry a pull request saves is readable by that pull request alone.
-          save-if: ${{ github.ref == 'refs/heads/main' || github.ref == 'refs/heads/perf/windows-ci-critical-path' }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Place a debug MCP sidecar for cargo
         if: env.PLANNED == 'true' && (needs.plan.outputs.app == 'true')
