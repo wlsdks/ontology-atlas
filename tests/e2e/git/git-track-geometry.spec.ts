@@ -119,3 +119,25 @@ for (const [width, height] of [[1512, 900]] as const) {
     expect(Math.abs(captionBox!.x + captionBox!.width - (pushBox!.x + pushBox!.width))).toBeLessThanOrEqual(1);
   });
 }
+
+for (const [width, height] of SIZES) {
+  test(`a refused Pull reads to its last word, the setting that stopped it (${width}x${height})`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await installDesktopRailRuntime(page, {}, undefined, { gitStatus: { ahead: 1, behind: 1 } });
+    await page.addInitScript(() => {
+      const internals = (window as unknown as { __TAURI_INTERNALS__: { invoke: (command: string, args: unknown) => Promise<unknown> } }).__TAURI_INTERNALS__;
+      const original = internals.invoke;
+      internals.invoke = (command, args) =>
+        command === "git_pull" ? Promise.reject("network-local-command-config: remote.<name>.uploadpack") : original(command, args);
+    });
+    await mountDesktopVault(page);
+    await page.getByTestId("app-nav-rail-item-git").click();
+    await page.getByTestId("atlas-git-remote-pull").click();
+    const error = page.getByTestId("atlas-git-remote-error");
+    await expect(error).toContainText("remote.<name>.uploadpack");
+    const hidden = await error.evaluate((el) => [el.scrollWidth - el.clientWidth, el.scrollHeight - el.clientHeight]);
+    expect(hidden, "the line is cut off").toEqual([0, 0]);
+    const [errorBox, trackBox] = await Promise.all([error.boundingBox(), page.getByTestId("atlas-git-track").boundingBox()]);
+    expect(errorBox!.y + errorBox!.height, "the line leaves the track's band").toBeLessThanOrEqual(trackBox!.y + trackBox!.height + 1);
+  });
+}
