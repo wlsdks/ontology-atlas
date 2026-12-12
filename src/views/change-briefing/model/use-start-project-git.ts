@@ -5,24 +5,27 @@ import { gitErrorMessage, gitInitProject } from '@/shared/lib/git/tauri-git';
 
 /**
  * Starts Git in the untracked project above the folder, only from the button's press (never on
- * mount, focus or refresh), then asks Merged's question again so the page reads the new history.
+ * mount, focus or refresh), then asks Merged's question again, after a failure too, so the page
+ * shows what is true now. An error belongs to the folder and project it was pressed for.
  */
 export function useStartProjectGit(vault: string | null, project: string, recheck: () => void) {
   const nativeErrors = useNativeErrorLookup();
   const [running, setRunning] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [failure, setFailure] = useState<{ key: string; message: string } | null>(null);
+  const key = `${vault ?? ''}\u0000${project}`;
   const start = useCallback(async () => {
     if (!vault || running) return;
     setRunning(true);
-    setError(null);
+    setFailure(null);
     try {
       await gitInitProject(vault, project);
-      recheck();
-    } catch (failure) {
-      setError(gitErrorMessage(failure, nativeErrors));
+    } catch (error) {
+      setFailure({ key, message: gitErrorMessage(error, nativeErrors) });
     } finally {
       setRunning(false);
+      recheck();
     }
-  }, [vault, project, recheck, running, nativeErrors]);
+  }, [vault, project, key, recheck, running, nativeErrors]);
+  const error = failure?.key === key ? failure.message : null;
   return { start, running, error };
 }

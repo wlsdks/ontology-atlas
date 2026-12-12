@@ -59,11 +59,14 @@ pub fn git_enclosing_repository(
 }
 
 /// Starts Git in the project above an Atlas-made folder, only on the person's press, and only where
-/// `enclosing` names that project untracked: never a path the page sends, a folder that is not
-/// granted, or one inside a work tree. It only inits; nothing is added, committed or configured.
+/// `enclosing` names that project untracked. The page sends the open folder; Rust takes the granted
+/// parent itself. It only inits; nothing is added, committed or configured.
 #[tauri::command(async)]
 pub fn git_init_project(vault_path: String, project_slug: String) -> Result<GitInitResult, String> {
     let vault = validate_vault_dir(&vault_path)?;
+    if binding_stands(&vault, &project_slug) {
+        return Err(coded("git-init-project-unavailable", ""));
+    }
     match enclosing(&vault, &project_slug) {
         Enclosing::UntrackedProject(project) => init_repository(&project, &vault),
         _ => Err(coded("git-init-project-unavailable", "")),
@@ -74,12 +77,27 @@ pub fn git_init_project(vault_path: String, project_slug: String) -> Result<GitI
 /// grant), when the project's binding does not stand: the work tree it tops, or the project itself
 /// when Git tracks none of it. A folder deeper in a work tree, or the top of one, is not Atlas-made.
 pub(crate) fn enclosing(vault: &Path, project: &str) -> Enclosing {
+    enclosing_beside(vault, project, just_start_container().as_deref())
+}
+
+/// The app's "just start" container (`~/Ontology Atlas`), as the file system resolves it: a folder
+/// made there is named by the person, and the container above it holds other folders, never one
+/// project.
+fn just_start_container() -> Option<PathBuf> {
+    let home = std::env::var("HOME").ok()?;
+    std::fs::canonicalize(crate::vault::location::default_vault_parent_dir(&home)).ok()
+}
+
+fn enclosing_beside(vault: &Path, project: &str, container: Option<&Path>) -> Enclosing {
     if !project.is_empty() && binding_stands(vault, project) {
         return Enclosing::Nothing;
     }
     let Some(project_folder) = crate::vault_agent_tools::project_root(vault) else {
         return Enclosing::Nothing;
     };
+    if container == Some(project_folder.as_path()) {
+        return Enclosing::Nothing;
+    }
     match find_repo_root(vault) {
         Ok(Some(root)) if root == project_folder => Enclosing::WorkTree(root),
         Ok(None) if plainly_untracked(&project_folder) => {
@@ -89,14 +107,16 @@ pub(crate) fn enclosing(vault: &Path, project: &str) -> Enclosing {
     }
 }
 
-/// No `.git` entry of its own, and Git finds no work tree around it either (one topped by the home
-/// folder, which `find_repo_root` will not read, say). A `.git` Git refuses (dubious ownership, a
-/// missing `gitdir:` target) is history the person has, never a project without Git.
+/// No `.git` entry in it or in any folder above it, and Git finds no work tree around it either.
+/// A `.git` Git refuses (dubious ownership, a missing `gitdir:` target, the home folder's own) is
+/// history the person has, never a project without Git; starting one inside it would nest them.
 fn plainly_untracked(folder: &Path) -> bool {
-    let no_git_entry = matches!(
-        std::fs::symlink_metadata(folder.join(".git")),
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound
-    );
+    let no_git_entry = folder.ancestors().all(|folder| {
+        matches!(
+            std::fs::symlink_metadata(folder.join(".git")),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound
+        )
+    });
     no_git_entry
         && run_git(folder, &["rev-parse", "--is-inside-work-tree"])
             .map(|out| !out.success)
