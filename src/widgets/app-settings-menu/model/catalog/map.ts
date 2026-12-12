@@ -39,6 +39,14 @@ function fieldsPreference<K>(
   };
 }
 
+/**
+ * Hex relief has a row only while Hex is the map's view, so it reads as changed only then: an entry
+ * in the changed list must open onto its row. The stored pose is kept for the next visit to Hex.
+ */
+function whileHexIsTheView(preference: SettingPreference): SettingPreference {
+  return { ...preference, isChanged: () => readMapView() === 'hex' && preference.isChanged() };
+}
+
 /** A speed by its multiple, as its option reads. */
 function speedName(value: unknown): SettingValueName | null {
   return typeof value === 'number' ? { key: 'nav.settingsMenu.mapSpeedOption', values: { speed: value } } : null;
@@ -63,12 +71,14 @@ export const MAP_CATALOG: readonly SettingsCatalogEntry[] = [
     section: 'map',
     labelKey: 'settingsGathered.mapView.reliefLabel',
     keywordsKey: 'settingsGathered.mapView.reliefKeywords',
-    preference: settingPreference({
-      read: readHexRelief,
-      fallback: DEFAULT_HEX_RELIEF,
-      reset: () => writeHexRelief(DEFAULT_HEX_RELIEF),
-      subscribe: subscribeToPreferenceChange,
-    }),
+    preference: whileHexIsTheView(
+      settingPreference({
+        read: readHexRelief,
+        fallback: DEFAULT_HEX_RELIEF,
+        reset: () => writeHexRelief(DEFAULT_HEX_RELIEF),
+        subscribe: subscribeToPreferenceChange,
+      }),
+    ),
     valueName: switchName('settingsGathered.on', 'settingsGathered.off'),
   },
   {

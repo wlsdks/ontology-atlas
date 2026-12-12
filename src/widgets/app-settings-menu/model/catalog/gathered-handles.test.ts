@@ -21,7 +21,13 @@ import { settingsEntryOf } from './index';
 /** Each gathered setting, moved away from its default by the writer its own screen calls. */
 const MOVED: ReadonlyArray<{ id: string; move: () => void }> = [
   { id: 'map-view', move: () => writeMapView('neural') },
-  { id: 'hex-relief', move: () => writeHexRelief(true) },
+  {
+    id: 'hex-relief',
+    move: () => {
+      writeMapView('hex');
+      writeHexRelief(true);
+    },
+  },
   { id: 'workshop-arrange', move: () => workshopArrangement.write('session') },
   { id: 'workshop-read-sessions', move: () => writeSessionListRead(false) },
   { id: 'workshop-read-names', move: () => writeSessionNamesRead(false) },
@@ -66,6 +72,13 @@ describe('handles on the gathered settings', () => {
     } finally {
       stop();
     }
+  });
+
+  it('reads Hex relief as unchanged while another view is current, so the changed list never opens onto a hidden row', () => {
+    writeHexRelief(true);
+    expect(handleOf('hex-relief').isChanged()).toBe(false);
+    writeMapView('hex');
+    expect(handleOf('hex-relief').isChanged()).toBe(true);
   });
 
   it('resets the conversation model alone, leaving the chosen tool', () => {
