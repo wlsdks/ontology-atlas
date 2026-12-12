@@ -110,16 +110,19 @@ session-start read is `CLAUDE.md`, every rule with no `paths:`, and root `AGENTS
 The bridge (`read_harness_scopes`, `.claude/rules/surfaces.md`, "Reading agent settings from every
 scope") reads the User, Project, Local and Managed files of Claude Code and the User, Project and
 System files of Codex, plus any file picked with `harness.scopes.another.action`. The list then groups
-a category's hooks under one heading per file: the reach mark (a 2x2 of you and others against this
-repository and other projects), the scope name, the tool, a help mark that opens the popup on that
-scope, the reach in words and the path. The repository's files come first, then User, then
+a category's hooks under one heading per file: the reach mark, the reach in words ("this repository, shared
+with the team", "this computer, every repository"), the tool, a help mark that opens the popup on
+that scope (where the tool's own scope name, such as Project or User, appears), and the path. The repository's files come first, then User, then
 Managed and System. A row names the script the command runs, with its event and matcher; Codex rows
 carry `harness.scopes.tag.needsReview`, and a hook two files define carries
 `harness.scopes.tag.twoFilesClaude` or `harness.scopes.tag.twoFilesCodex`. A file that is not valid
-JSON or cannot be opened keeps its heading with the reason. Under the lead, one quiet line counts
-the hooks in this computer's own settings (`harness.guardrails.outside`) with Show, which selects
-the first. The detail for such a hook says where it lives, who it reaches (with the same grid as the popup),
-whether Git commits its file, its event, its command, and that every file's hooks run together.
+JSON or cannot be opened keeps its heading with the reason. On Guardrails and Checks, under the lead,
+one quiet line counts the hooks listed under this computer's own settings
+(`harness.guardrails.outside`) and says which group holds them, with Show, which selects the first.
+The detail for a hook opens with one plain sentence of when it runs and what it may stop, built
+from its event and matcher (`lib/hook-sentence.ts`), then who it applies to, and whether the script
+it calls is on disk; the event, the settings file, how files combine and the config excerpt sit in
+a disclosure closed by default.
 Until the first read answers, the repository's rows stay and the list ends in `harness.scopes.reading`.
 
 **Where settings live** (`harness.scopes.open`) is a header action. It opens one centred dialog: a Claude Code / Codex switch; tabs for hooks,
@@ -149,10 +152,13 @@ entry under the hook's own event whose command runs that script as the scan reso
 permission rule or another event naming the same file. Invisible and bidirectional control
 characters are drawn as their code points, a line is cut past 2,000 characters, and at most 400
 lines around the marked one are drawn, the rest counted above and below. The code scrolls on its
-own, centred on that line. Any other item reads as its facts: the path, the tools that read it
-(each claim cited where a tool's documentation was checked), the size, the status with its
-explanation as text and the declaring text for a script or workflow, then the content. A skill or
-subagent whose copies differ shows both side by side on shared rows (`HarnessDriftDiff`).
+own, centred on that line. Any other item reads as its facts: the file name over its path, one
+sentence of when it is read where its group decides that for every tool (`lib/read-when.ts`;
+left out otherwise), the size, the tools that read it (each claim cited where a tool's
+documentation was checked), the status with its explanation as text and the declaring text for a
+script or workflow, then the content. A skill or subagent whose copy for the other tool differs
+says so once in a neutral callout, shows only the lines one side alone has, and opens both side by
+side on shared rows (`HarnessDriftDiff`) on request.
 
 One action row ends the evidence. For an item holding a problem, while an agent the app can run is
 found, `harness.loop.askAgent` puts a fix request naming the script, its config, its event and the
@@ -211,8 +217,12 @@ person or the agent wrote. It sends nothing, and its end raises no toast, card o
   byte, and a note the person edited stays, with only its index line removed. **Dismiss** offers
   Not now (shown again only once the figure grows by half) and Never for this; What this read
   restores either. Managed settings replace Keep with Copy.
-- **Since you started.** The person's figures week by week from the first check, with a tick
-  where a change was kept, then the kept changes with their figure before and after. A kept
+- **The right column answers whether a kept change helped first.** Its first card lists the kept
+  changes with their figure before and after, the tallies only once one is kept (Helped in the
+  success tone only above zero), and ends with the bytes Claude Code reads at every session start.
+  The second card is the person's figures week by week, the week before the first check against
+  this week, each row named in plain words with its unit and marked with the proposal it backs,
+  lower being better; a tick marks a week a change was kept and not undone. A kept
   change is judged once, against the up to 20 sessions before it: Helped, No change or Worse
   against a usual range, or Not enough history to judge; until then it reads Watching with how
   many of 15 sessions followed. Nothing else is summed: no score, points or streak.
