@@ -223,14 +223,18 @@ jobs:
         run: |
           pnpm download:release-facts -- --tag="${RELEASE_TAG}"
           cp src/views/download/model/macos-release.generated.ts "$RUNNER_TEMP/macos-release.generated.ts"
+          cp src/shared/config/site/release-platforms.generated.ts "$RUNNER_TEMP/release-platforms.generated.ts"
 
       # The release token cannot push to protected main. `desktop:release-run` opens the
       # facts pull request with the operator's credentials; this artifact is the fallback.
+      # Apply both files: `download:release-facts:check` compares the pair.
       - name: Upload protected release facts handoff
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
           name: ontology-atlas-release-facts-${{ env.RELEASE_TAG }}
-          path: ${{ runner.temp }}/macos-release.generated.ts
+          path: |
+            ${{ runner.temp }}/macos-release.generated.ts
+            ${{ runner.temp }}/release-platforms.generated.ts
           if-no-files-found: error
           retention-days: 7
 

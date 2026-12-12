@@ -12,7 +12,7 @@ const INLINE_LINK_CLASS =
  * What a plain browser sees at an address that is a screen of the installed app. It is server markup
  * with plain anchors and no client component, so it reads and links the same with scripts off, and
  * the exported HTML paints it from the first frame (`AppAddressFaces`). `linuxShipped` says whether
- * the release the site names carries Linux files; until a caller passes it, the page assumes none.
+ * the release the site names carries Linux files (`LINUX_SHIPPED`, generated with the release facts).
  */
 export function AppOnlyPage({ locale, linuxShipped = false }: { locale: string; linuxShipped?: boolean }) {
   const t = useTranslations('appOnly');
