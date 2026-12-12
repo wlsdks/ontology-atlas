@@ -10,6 +10,7 @@ import type { ProjectSourceInspection } from "@/shared/lib/vault-folder/native-v
 import {
   readProjectSourceSnapshot,
   projectSlugForSource,
+  projectSlugsOfDocs,
   useProjectSourceModel,
   type ProjectSourceRuntime,
 } from "./use-project-source-model";
@@ -115,6 +116,17 @@ function runtime(overrides: Partial<ProjectSourceRuntime> = {}): ProjectSourceRu
     ...overrides,
   };
 }
+
+describe("projectSlugsOfDocs", () => {
+  it("names a project without a slug field by its file name, as the map does", () => {
+    const doc = (slug: string, frontmatter: Record<string, unknown>) => ({ slug, frontmatter }) as unknown as VaultDoc;
+    expect(projectSlugsOfDocs([
+      doc("project", { kind: "project", title: "Hook probe" }),
+      doc("projects/billing", { kind: "project", slug: "billing-core" }),
+      doc("domains/cart", { kind: "domain" }),
+    ])).toEqual(["project", "billing-core"]);
+  });
+});
 
 describe("project source model", () => {
   it("uses the canonical agent slug for a project root", () => {

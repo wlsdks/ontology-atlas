@@ -55,12 +55,12 @@ export function HeroSection({
               `${t('hero.titleLine1')} ${t('hero.titleLine2')}`
             )}
           </h1>
-          <p className="mt-5 max-w-[40rem] break-keep [text-wrap:pretty] text-title leading-title text-[color:var(--color-text-secondary)]">
+          <p className="mt-5 max-w-[var(--measure-prose)] break-keep [text-wrap:pretty] text-title leading-title text-[color:var(--color-text-secondary)]">
             {t('hero.lead')}
           </p>
           <p
             data-testid="gateway-hero-network"
-            className="mt-3 max-w-[40rem] break-keep [text-wrap:pretty] text-body-lg leading-body-lg text-[color:var(--color-text-tertiary)]"
+            className="mt-3 max-w-[var(--measure-prose)] break-keep [text-wrap:pretty] text-body-lg leading-body-lg text-[color:var(--color-text-tertiary)]"
           >
             {t('hero.network')}
           </p>

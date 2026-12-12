@@ -19,6 +19,7 @@ import { useReplaceSearch } from '@/shared/lib/navigation/use-replace-search';
 import { useScreenSearch } from '@/shared/lib/navigation/use-screen-search';
 import { resolveAddressView, withHarnessView, type HarnessSearch, type HarnessView } from '../lib/harness-view-state';
 import { useHarnessReport } from '@/features/harness-report';
+import { projectSlugsOfDocs } from '@/features/project-source-binding';
 import {
   HarnessScanProgressPanel,
   HarnessSectionView,
@@ -101,14 +102,7 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
   const mode = useDataSourceMode();
   const localVault = useLocalVaultState('handle', 'manifest', 'status');
   const docs = useOpenFolderManifest().docs;
-  const projectSlugs = useMemo(
-    () =>
-      docs
-        .filter((doc) => doc.frontmatter.kind === 'project')
-        .map((doc) => doc.frontmatter.slug)
-        .filter((slug): slug is string => typeof slug === 'string'),
-    [docs],
-  );
+  const projectSlugs = useMemo(() => projectSlugsOfDocs(docs), [docs]);
 
   /* Read whichever tab shows: the section tabs' counts come from it. With no folder loaded the hook returns `unsupported` at no cost. */
   const reportState = useHarnessReport(

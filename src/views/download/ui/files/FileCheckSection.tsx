@@ -56,7 +56,7 @@ export function FileCheckSection({ release, visitorShell }: { release: ReleaseFi
       >
         {t('title')}
       </h2>
-      <p className="mt-3 max-w-[40rem] break-keep text-title leading-title text-[color:var(--color-text-secondary)] [text-wrap:pretty]">{t('lead')}</p>
+      <p className="mt-3 max-w-[var(--measure-prose)] break-keep text-title leading-title text-[color:var(--color-text-secondary)] [text-wrap:pretty]">{t('lead')}</p>
 
       {hydrated ? (
         <SegmentedControl
@@ -79,7 +79,7 @@ export function FileCheckSection({ release, visitorShell }: { release: ReleaseFi
         />
       ))}
       {noneRecorded ? (
-        <p data-testid="download-record-missing" className="mt-4 max-w-[40rem] text-body-lg leading-body-lg text-[color:var(--color-text-secondary)] [text-wrap:pretty]">
+        <p data-testid="download-record-missing" className="mt-4 max-w-[var(--measure-prose)] text-body-lg leading-body-lg text-[color:var(--color-text-secondary)] [text-wrap:pretty]">
           {t('recordMissing', { tag: release.tag })}
         </p>
       ) : null}
@@ -116,7 +116,7 @@ function ShellPanel({
           tag={release.tag}
           platform={PLATFORM_NAME[shell]}
           testId={`download-check-panel-${shell}-missing`}
-          className="text-body-lg leading-body-lg text-[color:var(--color-text-secondary)] [text-wrap:pretty]"
+          className="max-w-[var(--measure-prose)] text-body-lg leading-body-lg text-[color:var(--color-text-secondary)] [text-wrap:pretty]"
         />
       ) : (
         <div className="flex flex-col gap-4">

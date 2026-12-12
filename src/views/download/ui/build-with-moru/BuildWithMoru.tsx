@@ -235,7 +235,7 @@ export function BuildWithMoru({ handheld }: { handheld: boolean }) {
           </div>
         </div>
 
-        <p className="mt-4 max-w-[48rem] text-body leading-body text-[color:var(--color-text-tertiary)]">{t('honesty')}</p>
+        <p className="mt-4 max-w-[var(--measure-prose)] text-body leading-body text-[color:var(--color-text-tertiary)]">{t('honesty')}</p>
       </div>
     </section>
   );

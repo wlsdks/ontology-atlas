@@ -24,3 +24,4 @@ Shows the open vault folder's own Git status and history, and takes snapshot com
 ## Uncertainty
 - Read from `src/views/git/`, `src/widgets/atlas-git-panel/` and `src-tauri/src/git.rs` with its `src-tauri/src/git/` modules by name. Git runs only in the installed app, through the native bridge. No commit or snapshot was taken during this scan.
 - The MCP server no longer offers Git: `git_status`, `git_history` and `git_snapshot` answer `tool_retired` since the server moved to Rust (`src-tauri/crates/mcp-server/src/surface.rs`), so this capability is the app's alone.
+- Re-read 2026-12-12 where `AtlasGitPanel.tsx` took the shared page frame, so its body edges match the page title's; what it shows and writes is unchanged.
