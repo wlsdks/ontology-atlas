@@ -138,8 +138,16 @@ export function HarnessSectionView({
   const sectionProblems = setup.problems.filter((problem) =>
     categories.some((entry) => entry.items.some((item) => itemHolds(item, problem.itemKey))),
   );
-  /* Counted over the hook lists this tab draws, under the tool chip, so it equals their outside scope tabs. */
-  const outside = outsideHooks(categories.flatMap((entry) => scopeGroupOf(entry)?.headings ?? []));
+  /*
+   * Counted over the "My computer" headings of the hook lists this tab draws, under the tool chip, so
+   * the number is the rows a person counts under those headings. Context names none: its hooks are
+   * rarely the question there.
+   */
+  const outside = outsideHooks(
+    tab === 'context' ? [] : (
+      categories.flatMap((entry) => scopeGroupOf(entry)?.headings ?? []).filter(({ file }) => file.scope === 'user' && !file.picked)
+    ),
+  );
   const outsideKey = outside.first ? scopeOptionKey(outside.first.file, outside.first.hook) : null;
 
   const largest = itemOptions.reduce<(typeof itemOptions)[number] | null>(
@@ -244,6 +252,23 @@ export function HarnessSectionView({
       <PermissionSummary items={categories.find((entry) => entry.id === 'permissions')?.items ?? []} t={t} />
     ) : null;
 
+  /* The file, tools and size columns head the first group whose rows fill them, never a hook list. */
+  const columnsGroup = categories.find(
+    (entry) =>
+      !scopeGroupOf(entry) &&
+      categorySize(entry) > 0 &&
+      entry.items.some((item) => item.bytes !== null || (filter === null && item.tools.length > 0)),
+  );
+  const firstGroup = categories.find((entry) => categorySize(entry) > 0 || (scopesReading && isHookGroup(entry.id)));
+  const columns = (
+    <div aria-hidden data-harness-columns className={cn(TABLE_COLUMNS, columnsGroup !== firstGroup && 'mt-5', 'border-b border-[color:var(--color-divider)] px-2.5 pb-2 text-label text-[color:var(--color-text-quaternary)]')}>
+      <span />
+      <span>{t('table.file')}</span>
+      <span>{filter === null ? t('table.readBy') : null}</span>
+      <span className="text-right">{t('table.size')}</span>
+    </div>
+  );
+
   const groupBlock = (entry: SetupCategory) => {
     const headingId = `${idPrefix}-${entry.id}`;
     const scopeGroup = scopeGroupOf(entry);
@@ -262,6 +287,7 @@ export function HarnessSectionView({
     const listId = `${headingId}-list`;
     return (
       <section key={entry.key} aria-labelledby={headingId} data-harness-group={entry.id} className="flex flex-col">
+        {entry.key === columnsGroup?.key ? columns : null}
         <h3 id={headingId} className="border-b border-[color:var(--color-divider)] px-2.5 pb-1.5 pt-5 text-label text-[color:var(--color-text-tertiary)]">
           <span className="text-[color:var(--color-text-secondary)]">{t(`groups.${entry.id}`)}</span>
           {' · '}
@@ -329,18 +355,19 @@ export function HarnessSectionView({
     </div>
   ) : (
     <div data-testid="harness-items" onKeyDown={(event) => moveInPane(event, setChosenItem)} className="flex flex-col">
-      <div aria-hidden className={cn(TABLE_COLUMNS, 'border-b border-[color:var(--color-divider)] px-2.5 pb-2 text-label text-[color:var(--color-text-quaternary)]')}>
-        <span />
-        <span>{t('table.file')}</span>
-        <span>{filter === null ? t('table.readBy') : null}</span>
-        <span className="text-right">{t('table.size')}</span>
-      </div>
       {categories.map(groupBlock)}
     </div>
   );
 
   const scopeOption = selectedKey && scopes && findings ? scopeOptions.find((option) => option.key === selectedKey) : undefined;
   const selectedItem = selectedKey ? (setup.items.get(selectedKey) ?? all.items.get(selectedKey) ?? null) : null;
+  /* "Largest in its group" only where the group has another file to be larger than. */
+  const selectedGroup = selectedItem ? categories.find((entry) => entry.items.some((item) => item.key === selectedItem.key)) : undefined;
+  const largestIn =
+    selectedItem?.bytes != null && selectedGroup && selectedGroup.items.filter((item) => item.bytes !== null).length > 1 &&
+    selectedGroup.items.every((item) => item === selectedItem || (item.bytes ?? -1) < selectedItem.bytes!)
+      ? t(`groups.${selectedGroup.id}`)
+      : null;
   const detail =
     scopeOption && scopes && findings ? (
       <ScopeHookDetail
@@ -361,6 +388,7 @@ export function HarnessSectionView({
         report={report}
         problem={setup.problems.find((problem) => problem.itemKey === selectedItem.key) ?? null}
         current
+        largestIn={largestIn}
         headingId={DETAIL_TITLE_ID}
         showVendorMarks={showVendorMarks}
         onAskAgent={onAskAgent}

@@ -74,9 +74,11 @@ export function moveInPane(event: KeyboardEvent<HTMLElement>, onMove: (key: stri
  */
 function MiddleTruncated({ label, className }: { label: string; className: string }) {
   const tail = fileNameOf(label);
+  const head = label.slice(0, label.length - tail.length);
+  /* An empty first part would give the row its baseline at its bottom edge, so a name in a root folder has none. */
   return (
-    <span title={label} className={cn('flex min-w-0 font-mono', className)}>
-      <span className="min-w-0 shrink-[1000] truncate">{label.slice(0, label.length - tail.length)}</span>
+    <span title={label} className={cn('flex min-w-0 items-baseline font-mono', className)}>
+      {head ? <span className="min-w-0 shrink-[1000] truncate">{head}</span> : null}
       <span dir="rtl" className="min-w-0 truncate whitespace-pre text-left">
         <bdi dir="ltr">{tail}</bdi>
       </span>
@@ -151,6 +153,8 @@ export function HarnessTableRows({ id, labelledBy, options, selectedKey, problem
         const selected = item.key === selectedKey;
         const note = [...(item.events ? [item.events] : []), ...neutralStatus(item, t).filter((text) => text !== t('hookWired'))];
         const warning = warningOf(item, problemKinds, t);
+        /* Only a mark that carries a state is drawn; a plain file's would be the same dot on every row. */
+        const mark = fileMarkKind(item, problemKinds);
         return (
           <li role="none" key={item.key} className="border-b border-[color:var(--color-divider)]">
             <RowButton
@@ -166,13 +170,13 @@ export function HarnessTableRows({ id, labelledBy, options, selectedKey, problem
               onClick={() => onSelect(item.key)}
               className={cn(TABLE_COLUMNS, 'min-h-10 w-full py-2', parent && 'pl-7')}
             >
-              <HarnessFileMark kind={fileMarkKind(item, problemKinds)} strong={selected} />
+              {mark === 'filled' ? <span aria-hidden /> : <HarnessFileMark kind={mark} strong={selected} />}
               <span className="flex min-w-0 items-baseline gap-2">
                 <MiddleTruncated
                   label={optionLabel(option)}
-                  className={cn('shrink-0 max-w-full text-body', selected ? 'text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-text-secondary)]')}
+                  className={cn('min-w-0 text-body', selected ? 'text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-text-secondary)]')}
                 />
-                {note.length > 0 ? <span className="min-w-0 truncate text-label text-[color:var(--color-text-quaternary)]">{note.join(' · ')}</span> : null}
+                {note.length > 0 ? <span className="shrink-0 whitespace-nowrap text-label text-[color:var(--color-text-quaternary)]">{note.join(' · ')}</span> : null}
               </span>
               <span className="flex min-w-0 items-center overflow-hidden">
                 {showTools && !parent ? <HarnessToolGlyphs tools={item.tools} showMarks={showMarks} /> : null}
