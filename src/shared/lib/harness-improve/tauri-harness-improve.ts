@@ -17,6 +17,8 @@ export const HARNESS_IMPROVE_KINDS = [
   'repeatCommand',
   'wideSubagent',
   'longCall',
+  'waitTurns',
+  'overlap',
 ] as const;
 export type HarnessImproveKind = (typeof HARNESS_IMPROVE_KINDS)[number];
 
@@ -80,6 +82,11 @@ export interface HarnessImproveProblemArgs {
   tool: string | null;
   minutes: number | null;
   longestMinutes: number | null;
+  /** Waiting turns in all and in the session with the most; absent for the other kinds. */
+  turns?: number | null;
+  largest?: number | null;
+  /** The most long commands running at one instant in the last 7 days; overlap only. */
+  peak?: number | null;
 }
 
 export interface HarnessImproveEvidence {
@@ -87,6 +94,8 @@ export interface HarnessImproveEvidence {
   atMs: number;
   agent: string | null;
   figure: number;
+  /** Long commands running at once at this one's busiest instant; overlap only. */
+  atOnce?: number | null;
 }
 
 export interface HarnessImproveLearning {

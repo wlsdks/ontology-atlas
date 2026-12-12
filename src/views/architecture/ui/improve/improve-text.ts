@@ -36,6 +36,8 @@ export function evidenceText(t: ImproveT, kind: HarnessImproveKind, value: numbe
       return t('units.chars', { count: value });
     case 'minutes':
       return formatMinutes(value, locale);
+    case 'count':
+      return formatCount(value, locale);
   }
 }
 
@@ -74,6 +76,19 @@ export function problemText(t: ImproveT, proposal: HarnessImproveProposal, local
         count,
         minutes: formatMinutes(args.minutes ?? 0, locale),
         longest: formatMinutes(args.longestMinutes ?? 0, locale),
+      });
+    case 'waitTurns':
+      return t('kinds.waitTurns.problem', {
+        sessions: args.sessions ?? 0,
+        turns: args.turns ?? 0,
+        largest: formatCount(args.largest ?? 0, locale),
+        tokens: t('units.tokens', { tokens: formatTokens(args.contextTokens ?? 0, locale) }),
+      });
+    case 'overlap':
+      return t('kinds.overlap.problem', {
+        sessions: args.sessions ?? 0,
+        minutes: formatMinutes(args.minutes ?? 0, locale),
+        peak: formatCount(args.peak ?? 0, locale),
       });
   }
 }

@@ -7,7 +7,7 @@ import type { ImproveT } from './improve-text';
 
 const PROSE = 'max-w-[var(--measure-prose)] text-body text-[color:var(--color-text-secondary)]';
 
-/** The five patterns a check raises a proposal from, and the bar a pattern must clear. */
+/** The patterns a check raises a proposal from, and the bar a pattern must clear. */
 export function ImproveLooksFor({ t }: { t: ImproveT }) {
   const titleId = useId();
   return (
