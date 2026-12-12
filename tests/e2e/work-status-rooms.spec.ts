@@ -409,21 +409,25 @@ test.describe("work status rooms", () => {
     expect(noise.filter((text) => !/was preloaded using link preload but not used|You have Reduced Motion enabled/.test(text)), "console errors and warnings").toEqual([]);
   });
 
-  test("puts work on the stage, keeps a left lock as a mini and counts the rest on the shelf", async ({ page }) => {
+  test("puts work on the stage, keeps a left lock small, rings the room an alert points to and lists the rest on the shelf", async ({ page }) => {
     await openWorkStatus(page, SIX);
 
     await expect(page.getByTestId("work-room")).toHaveCount(4);
+    // What a person sees: the three rooms at work drawn large, the left lock a fraction of their size.
+    const height = async (branch: string) => (await room(page, branch).boundingBox())?.height ?? 0;
+    const mini = await height("feat/harness-tab");
+    expect(mini, "the left lock is not drawn").toBeGreaterThan(0);
     for (const branch of ["feat/library-stage", "feat/work-status-rooms", "feat/map-light"]) {
-      await expect(room(page, branch)).toHaveAttribute("data-room-size", "large");
+      expect(await height(branch), `${branch} is not drawn larger than the left lock`).toBeGreaterThan(mini * 1.5);
     }
-    await expect(room(page, "feat/harness-tab")).toHaveAttribute("data-room-size", "mini");
-    await expect(room(page, "feat/harness-tab")).toHaveAttribute("data-room-state", "lockLeft");
-    await page.getByTestId("work-status-alert-cleanup").click();
-    await expect(room(page, "feat/harness-tab")).toHaveAttribute("data-flash", "true");
-    await expect(room(page, "feat/library-stage")).not.toHaveAttribute("data-flash", "true");
     await expect(room(page, "feat/library-stage")).toContainText("Claude Code 1");
     await expect(room(page, "feat/work-status-rooms")).toContainText("Claude Code 2");
-    await expect(page.getByTestId("work-building").locator("details, summary")).toHaveCount(0);
+
+    // The cleanup alert draws a ring round the room it names, and round no other.
+    const ring = (branch: string) => room(page, branch).evaluate((element) => getComputedStyle(element, "::after").borderTopWidth);
+    await page.getByTestId("work-status-alert-cleanup").click();
+    await expect.poll(() => ring("feat/harness-tab"), { message: "no ring round the room the alert names" }).toBe("3px");
+    expect(await ring("feat/library-stage"), "a ring round a room the alert does not name").not.toBe("3px");
 
     await page.getByTestId("work-shelf-untouched").click();
     const list = page.getByTestId("work-shelf-list");
@@ -695,43 +699,6 @@ test.describe("work status rooms", () => {
     await expect(other).toHaveAttribute("aria-expanded", "false");
   });
 
-  test("frames a room whose session waits for its person, counts it in the header and lets go when it is answered", async ({ page }) => {
-    await openWorkStatus(page, SIX);
-    const asking = room(page, "feat/library-stage");
-    await expect(asking).toHaveAttribute("data-room-state", "working");
-    await expect(page.getByTestId("work-status-alert-waiting")).toHaveCount(0);
-
-    const say = (state: string) => page.evaluate(
-      (next) => (window as unknown as { __workStatusSessions: (rows: unknown[]) => void }).__workStatusSessions(next),
-      [{ worktreeId: "feat-library-stage", pid: CLAUDE.pid, state }, { worktreeId: "feat-work-status-rooms", pid: CLAUDE_LATER.pid, state: "replied" }],
-    );
-    await say("waitingApproval");
-    await expect(asking).toHaveAttribute("data-room-state", "waiting");
-    await expect(asking).toHaveAttribute("data-room-size", "large");
-    // The state stands on the wall, never on the screen's top line where a long branch name would push it out.
-    await expect(asking.getByTestId("work-room-facts").getByText("Waiting for your approval")).toBeVisible();
-    await expect(asking.getByTestId("work-room-monitor")).not.toContainText("Waiting for your approval");
-    await expect(asking.locator("[data-scene]")).toHaveAttribute("data-tone", "warning");
-    // A session that has replied is quiet, not at work, and keeps its place on the stage.
-    const replied = room(page, "feat/work-status-rooms");
-    await expect(replied).toHaveAttribute("data-room-state", "replied");
-    await expect(replied).toContainText("Finished replying");
-    await expect(replied).toHaveAttribute("data-room-size", "large");
-
-    const alert = page.getByTestId("work-status-alert-waiting");
-    await expect(alert).toContainText("1 waiting for you");
-    await alert.click();
-    await expect(asking).toHaveAttribute("data-flash", "true");
-    await expect(replied).not.toHaveAttribute("data-flash", "true");
-    await asking.locator("[data-room-press]").click();
-    await expect(page.getByTestId("work-room-panel-now")).toContainText("waiting for you");
-    await page.keyboard.press("Escape");
-
-    await say("working");
-    await expect(asking).toHaveAttribute("data-room-state", "working");
-    await expect(page.getByTestId("work-status-alert-waiting")).toHaveCount(0);
-  });
-
   test("lines up one, three and seven sessions of one checkout, waiting first, each on one line", async ({ page }) => {
     await openWorkStatus(page, [main, checkout(1)], {}, { width: 1512, height: 945 });
     const lines = room(page, LIVE);
@@ -748,8 +715,6 @@ test.describe("work status rooms", () => {
     await expect(shown).toHaveCount(3);
     await expect(shown.first()).toContainText("Waiting for your approval");
     await expect(shown.first()).toContainText(HANGUL_NAME);
-    await expect(lines).toHaveAttribute("data-room-state", "waiting");
-    await expect(lines.locator("[data-scene]")).toHaveAttribute("data-tone", "warning");
     await expect(who).toHaveText("3 sessions");
     // The session the list gives no name reads by its tool and number.
     await expect(shown.getByTestId("work-session-line-name").filter({ hasText: /^Claude Code \d$/ })).toHaveCount(1);

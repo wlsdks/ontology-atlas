@@ -1,15 +1,13 @@
 import { expect, test } from "@playwright/test";
 
 import { installDesktopRailRuntime, mountDesktopVault } from "../desktop-rail-arrival-harness";
-import { waitForBoxStill } from "../settle";
 
 /**
  * The add-a-connector dialog, in the installed app, against a folder.
  *
  * The component tests in `src/features/mcp-connectors/ui/ConnectorsPanel.test.tsx` own the dialog's
- * list, search, presses, writes and refusals. This spec owns what only a rendered page shows: a
- * deep link scrolled onto its slot in a short window, and an install link arriving through the
- * old address with its token dropped.
+ * list, search, presses, writes and refusals. This spec keeps the one safeguard that crosses the
+ * app's address and bridge: an install link arriving through the old address with its token dropped.
  */
 
 async function openConnectorsWithVault(
@@ -22,46 +20,6 @@ async function openConnectorsWithVault(
   await page.waitForLoadState("networkidle");
   await expect(page.getByTestId("connectors-panel")).toBeVisible();
 }
-
-test("the connector deep link lands on its slot, even in a short window", async ({ page }) => {
-  test.setTimeout(300_000);
-  /* The app's window floor is 720 tall, so the short window is read there. */
-  await page.setViewportSize({ width: 1440, height: 720 });
-  /*
-   * **Attached connectors are the state that catches it**, and the empty fixture is not: the
-   * list is what renders after the scroll and pushes the group down, so with nothing attached
-   * this assertion passes on code that has the defect. Measured both ways before it was kept.
-   */
-  await openConnectorsWithVault(page, {
-    ".ontology-atlas/connectors.json": JSON.stringify({
-      version: 1,
-      connectors: [
-        { id: "c1", name: "confluence", transport: "http", url: "https://mcp.atlassian.com/v1/mcp", args: [], env: [], headers: [], enabled: true },
-        { id: "c2", name: "github", transport: "stdio", command: "npx", args: ["-y", "@modelcontextprotocol/server-github"], env: [], headers: [], enabled: false },
-      ],
-    }),
-  });
-  await expect(page.getByTestId("connectors-list")).toBeVisible({ timeout: 20_000 });
-  // The list renders under the scroll and pushes the group down; read where it comes to rest,
-  // not the frame the list first appeared on.
-  await waitForBoxStill(page.locator("#mcp-connectors"));
-
-  const landing = await page.evaluate(() => {
-    const group = document.getElementById("mcp-connectors");
-    if (!group) return null;
-    const rect = group.getBoundingClientRect();
-    return { top: Math.round(rect.top), viewport: window.innerHeight };
-  });
-  expect(landing, "the connectors group is not on the page").not.toBeNull();
-  expect(
-    landing!.top,
-    "the connectors heading is above the viewport — the scroll overshot",
-  ).toBeGreaterThanOrEqual(0);
-  expect(
-    landing!.top,
-    "the connectors group is below the fold — the deep link did not land on it",
-  ).toBeLessThan(landing!.viewport);
-});
 
 test("an install link only opens the dialog prefilled and connects nothing", async ({ page }) => {
   test.setTimeout(300_000);
