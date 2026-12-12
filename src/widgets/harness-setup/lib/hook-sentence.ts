@@ -8,7 +8,7 @@
  */
 
 /** What a tool event's matcher names, in the words the sentence uses. */
-export type HookTarget = 'bash' | 'edit' | 'any' | 'named';
+export type HookTarget = 'bash' | 'edit' | 'bashEdit' | 'any' | 'named';
 
 /** The message under `scopes.when` and the values it takes. */
 export interface HookSentence {
@@ -27,8 +27,11 @@ export function hookTarget(matcher: string | null): HookTarget {
   const trimmed = matcher?.trim() ?? '';
   if (trimmed === '' || trimmed === '*') return 'any';
   const names = trimmed.split('|').map((name) => name.trim());
-  if (names.every((name) => SHELL_TOOLS.has(name))) return 'bash';
-  return names.every((name) => FILE_TOOLS.has(name)) ? 'edit' : 'named';
+  const shell = names.filter((name) => SHELL_TOOLS.has(name)).length;
+  const file = names.filter((name) => FILE_TOOLS.has(name)).length;
+  if (shell + file < names.length) return 'named';
+  if (file === 0) return 'bash';
+  return shell === 0 ? 'edit' : 'bashEdit';
 }
 
 /**
@@ -45,9 +48,14 @@ export function joinedMatcher(matchers: readonly (string | null)[]): string | nu
   return names.length > 0 ? names.join('|') : null;
 }
 
+/** A matcher's alternatives as the list of tools a sentence names (`Bash, Read`), not the pattern. */
+function toolList(matcher: string | null): string {
+  return (matcher ?? '').split('|').map((name) => name.trim()).filter(Boolean).join(', ');
+}
+
 /** `runsAlongside`: an `async` hook, which runs beside the tool call and so cannot refuse it. */
 export function hookSentence(event: string, matcher: string | null, runsAlongside = false): HookSentence {
-  const values = { event, matcher: matcher?.trim() ?? '' };
+  const values = { event, matcher: toolList(matcher) };
   if (event === 'PreToolUse') return { key: `${runsAlongside ? 'preAsync' : 'pre'}.${hookTarget(matcher)}`, values };
   if (event === 'PostToolUse') return { key: `post.${hookTarget(matcher)}`, values };
   if (event === 'Stop') return { key: 'stop', values };
