@@ -20,12 +20,19 @@ import { hasQueueLabel, queueNeedsConductorOrWarn, queueNeedsConductor, readLock
 import { planLanding, printQueue } from '../lib/landing/pr-land/landing-reports.mjs';
 import { parseArgs } from '../lib/landing/pr-land/land-args.mjs';
 import { mainHealthWarnings } from '../lib/landing/pr-land/main-health.mjs';
+import { readReleaseHold } from '../lib/landing/pr-land/release-hold.mjs';
 import { conduct } from '../lib/landing/pr-land/train-conductor.mjs';
 import { superviseConductor } from '../lib/landing/pr-land/conductor-supervisor.mjs';
 
 /** Conduct the queue a direct merge would otherwise leave unconducted. `null` when there was none. */
 function conductLeftovers({ deps, args, requiredContexts, token, deadline, except }) {
   if (!queueNeedsConductor(deps, except)) return null;
+  // Conducting here would keep whoever landed the version from starting its release.
+  const hold = readReleaseHold(deps);
+  if (hold) {
+    deps.log(`${hold}; the queue stays for the next lander, or \`pnpm pr:land --conduct\``);
+    return 'held';
+  }
   const lock = readLockState(deps);
   deps.log('pull requests are queued and nobody conducts them; conducting them before leaving');
   return conduct({ deps, args, requiredContexts, token, force: lock.state !== 'free', deadline }).state;
@@ -137,7 +144,7 @@ function landOne({ args, deps }) {
       }
       return code;
     };
-    let attempt = tryFastPath({ pr: current, deps, requiredContexts, args, token });
+    let attempt = tryFastPath({ pr: current, deps, requiredContexts, args, token, deadline });
     if (attempt.merged) return direct();
     const route = attempt.verdict
       ? landingRoute({ verdict: attempt.verdict, checks: attempt.verdict.checks, other: attempt.verdict.other, tolerated })
@@ -161,7 +168,7 @@ function landOne({ args, deps }) {
         return 1;
       }
       if (own.state === 'green') {
-        attempt = tryFastPath({ pr: current, deps, requiredContexts, args, token });
+        attempt = tryFastPath({ pr: current, deps, requiredContexts, args, token, deadline });
         if (attempt.merged) return direct();
       }
       deps.log(own.state === 'red'
