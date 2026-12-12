@@ -405,6 +405,29 @@ describe('a speculative second train', () => {
     for (const n of [3, 4]) assert.deepEqual(world.pulls.get(n).labels.map((l) => l.name), [QUEUE_LABEL], `#${n} stays queued`);
   });
 
+  it('deletes the branch of a train in flight even when closing it fails too', () => {
+    // Without a working directory `gh pr close` fails like `gh pr view`; `gh api` still deletes the branch.
+    const running = REQUIRED_CONTEXTS.map((name) => ({ name, status: 'IN_PROGRESS', conclusion: '', startedAt: '2026-09-26T10:01:00Z' }));
+    const world = fakeWorld({ prs: prs(), queued: [1, 2, 3, 4], ci: (numbers) => (numbers.includes(3) ? running : green()) });
+    const gone = () => world.pulls.get(2001).state === 'MERGED';
+    const readPr = world.deps.gh.readPr;
+    world.deps.gh.readPr = (number) => {
+      if (number === 2002 && gone()) throw new Error('gh pr view 2002 failed: Unable to read current working directory');
+      return readPr(number);
+    };
+    const closePr = world.deps.gh.closePr;
+    world.deps.gh.closePr = (number, body) => {
+      if (number === 2002 && gone()) throw new Error('gh pr close 2002 failed: Unable to read current working directory');
+      return closePr(number, body);
+    };
+
+    assert.throws(() => runConductor(world, { batch: 2 }), /Unable to read current working directory/);
+
+    const bBranch = called(world, 'createBranch')[1][1];
+    assert.ok(called(world, 'deleteBranch').some(([, branch]) => branch === bBranch), 'its branch is deleted');
+    assert.equal(world.locks.has(LOCK_REF), false, 'the lock is released all the same');
+  });
+
   it('keeps one train in flight with --no-speculate', () => {
     const world = fakeWorld({ prs: prs(), queued: [1, 2, 3, 4] });
     runConductor(world, { batch: 2, speculate: false });

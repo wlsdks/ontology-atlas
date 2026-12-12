@@ -354,8 +354,11 @@ export function discardTrain({ train, deps, why }) {
  * and deleting the head branch closes the pull request too.
  */
 export function abandonTrain({ train, deps }) {
-  if (train.pr) deps.gh.closePr(train.pr, 'Closed: its conductor stopped on an error while its CI ran. Its pull requests stay queued and ride the next train.');
-  if (train.branch) deps.gh.deleteBranch(train.branch);
+  try {
+    if (train.pr) deps.gh.closePr(train.pr, 'Closed: its conductor stopped on an error while its CI ran. Its pull requests stay queued and ride the next train.');
+  } finally {
+    if (train.branch) deps.gh.deleteBranch(train.branch);
+  }
   deps.log(`train ${train.pr ? `#${train.pr}` : train.branch} closed: this conductor stopped while it was in flight`);
 }
 
