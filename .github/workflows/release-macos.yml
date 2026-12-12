@@ -299,10 +299,10 @@ jobs:
     name: Build unsigned macOS app (${{ matrix.arch }})
     needs: admit-release
     runs-on: ${{ matrix.runner }}
-    # No standalone run measured yet: the v2.2.2 steps this job keeps took about 720 s, and
-    # v2.2.1 ran 14% slower. A timeout cancels the build and the rerun repeats all of it.
-    # budget: 1200s
-    timeout-minutes: 30
+    # Four runs on 2026-12-12 took 1385 to 1805 s, the last cut off by a 30-minute limit while it
+    # uploaded. A timeout cancels the build and the rerun repeats all of it.
+    # budget: 1800s
+    timeout-minutes: 60
     outputs:
       unsigned_sha256: ${{ steps.archive.outputs.sha256 }}
     strategy:
@@ -891,6 +891,8 @@ jobs:
       # EGL_BAD_PARAMETER). GTK on every desktop brings them, so the AppImage uses the host's: this
       # removes them from the AppDir the bundler left and packs it again with the pins above.
       # libwayland-server stays bundled: WebKit links it, and a desktop need not have it.
+      # linuxdeploy also writes a RUNPATH into the static MCP program, which then crashes at start, so
+      # the built program goes back in its place.
       - name: Repack the AppImage to use the host's libwayland
         env:
           RELEASE_SHA: ${{ needs.admit-release.outputs.release_sha }}
@@ -904,6 +906,8 @@ jobs:
           for library in "${host_libraries[@]}"; do
             rm "${appdirs[0]}/usr/lib/$library" || { echo "the AppDir carries no $library; revisit this step" >&2; exit 1; }
           done
+          mcp_program=src-tauri/binaries/ontology-atlas-mcp-x86_64-unknown-linux-gnu
+          install -m 0755 "$mcp_program" "${appdirs[0]}/usr/bin/ontology-atlas-mcp"
           image="$(realpath "${images[0]}")"
           rm "$image"
           epoch="$(git show -s --format=%ct "$RELEASE_SHA")"
@@ -915,6 +919,7 @@ jobs:
           mkdir -p "$listing"
           (cd "$listing" && "$image" --appimage-extract >/dev/null)
           [[ -x "$listing/squashfs-root/usr/bin/ontology-atlas" ]] || { echo "the repacked AppImage lost the app" >&2; exit 1; }
+          cmp "$mcp_program" "$listing/squashfs-root/usr/bin/ontology-atlas-mcp" || { echo "the repacked AppImage changed the MCP program" >&2; exit 1; }
           for library in "${host_libraries[@]}"; do
             [[ ! -e "$listing/squashfs-root/usr/lib/$library" ]] || { echo "the repacked AppImage still carries $library" >&2; exit 1; }
           done
