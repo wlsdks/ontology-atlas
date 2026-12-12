@@ -276,7 +276,8 @@ export async function evaluateHostedSurface({ baseUrl, timeoutMs = DEFAULT_TIMEO
     // Needles must survive `renderedText()`, which collapses whitespace runs to one space; a string
     // with `\n` (the headline) never matches, so the headline is not a needle. One needle per section,
     // so a section dropping out of a deployment is caught.
-    koDownloadCopy.eyebrow,
+    koDownloadCopy.doors?.code?.for,
+    koDownloadCopy.doors?.fde?.for,
     koDownloadCopy.build?.title,
     koDownloadCopy.screens?.title,
     koDownloadCopy.start?.title,
