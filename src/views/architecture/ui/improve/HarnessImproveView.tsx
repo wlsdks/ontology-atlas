@@ -14,7 +14,7 @@ import {
 import { Button, Disclosure } from '@/shared/ui';
 
 import { HARNESS_COLUMNS } from '../harness-frame';
-import { formatBytes, formatMilliseconds, formatShare, partialLines, repositoryName } from '../../lib/improve-format';
+import { formatBytes, formatMilliseconds, formatShare, repositoryName } from '../../lib/improve-format';
 import { ImproveBefore, ImproveLooksFor } from './ImproveBefore';
 import { ImproveMemoryFolders } from './ImproveMemoryFolders';
 import { ImproveInfo } from './ImprovePopover';
@@ -200,6 +200,14 @@ function ImproveBody({
   const onlyRunning = empty && state.read.waitingSessions + state.read.waitingSubagents > 0;
   const looked = [...state.read.folders, ...(state.read.memoryPath ? [state.read.memoryPath] : [])];
   const nothing = !empty && !needsFolder && waiting.length === 0;
+  /* The rank each proposal still waiting shows under, for the weekly row it stands on. */
+  const ranks = new Map(
+    list.flatMap(({ proposal, outcome }, index) => (outcome === null || outcome.state === 'refused' ? [[proposal.kind, index + 1] as const] : [])),
+  );
+  /* What keeping the top proposal still waiting would add to the memory read at session start. */
+  const top = waiting[0];
+  const topRank = top ? ranks.get(top.proposal.kind) : undefined;
+  const next = top && topRank !== undefined && !state.managed && !needsFolder ? { rank: topRank, bytes: top.proposal.bytesAdded } : null;
   const title = onlyRunning ? t('empty.waitingTitle') : empty ? t('empty.title') : waiting.length > 0 ? t('stage.proposals', { count: waiting.length }) : t('stage.nothing');
 
   return (
@@ -211,13 +219,6 @@ function ImproveBody({
         </div>
         {status(false)}
 
-        {state.partial.length > 0 ? (
-          <ul className="flex flex-col gap-1" data-testid="harness-improve-partial">
-            {partialLines(state.partial).map(({ reason, count }) => (
-              <li key={reason} className={PROSE}>{t(`partial.${reason}`, { count })}</li>
-            ))}
-          </ul>
-        ) : null}
         {state.managed ? <p className={PROSE} data-testid="harness-improve-managed">{t('managed.body')}</p> : null}
 
         {empty ? (
@@ -274,7 +275,16 @@ function ImproveBody({
           <ImproveRead state={state} busy={busy} onRestore={restore} onChooseFolder={chooseFolder} />
         </div>
       </div>
-      {empty ? null : <ImproveSince state={state} busy={busy} undoResult={tableUndo} onUndo={(row) => void undo(row, 'table')} />}
+      {empty ? null : (
+        <ImproveSince
+          state={state}
+          ranks={needsFolder ? new Map() : ranks}
+          next={next}
+          busy={busy}
+          undoResult={tableUndo}
+          onUndo={(row) => void undo(row, 'table')}
+        />
+      )}
     </>
   );
 }
