@@ -9,7 +9,7 @@ use super::WEEK_MS;
 use crate::harness_improve::contract::{
     Findings, Kind, LedgerKeep, SessionRow, Tick, WeekCell, Weekly, WeeklyRow, FIGURE_RULE,
 };
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// Where the weeks begin: the first week cell any earlier check drew, else this check.
 fn anchor(previous: Option<&Findings>, now_ms: u64) -> u64 {
@@ -31,15 +31,17 @@ fn week_mean(rows: &[&SessionRow], kind: Kind, from: u64, to: u64) -> Option<f64
     mean(&values)
 }
 
-/// Sessions with a file that began in `[from, to)`, the ones the week's figures average over: a
-/// subagent run counts as its session, whose own file is not read while it runs. O(rows log rows).
-fn sessions_in(rows: &[&SessionRow], from: u64, to: u64) -> u32 {
-    let sessions: BTreeSet<&str> = rows
-        .iter()
-        .filter(|row| row.started_at_ms >= from && row.started_at_ms < to)
-        .map(|row| row.session8.as_str())
-        .collect();
-    u32::try_from(sessions.len()).unwrap_or(u32::MAX)
+/// When each session began: its earliest file, a subagent run being a file of its session, as
+/// `units` places a session's figure in a week. O(rows log rows).
+fn session_starts(rows: &[&SessionRow]) -> Vec<u64> {
+    let mut starts: BTreeMap<&str, u64> = BTreeMap::new();
+    for row in rows {
+        let start = starts
+            .entry(row.session8.as_str())
+            .or_insert(row.started_at_ms);
+        *start = (*start).min(row.started_at_ms);
+    }
+    starts.into_values().collect()
 }
 
 pub(super) fn weekly(
@@ -94,14 +96,19 @@ pub(super) fn weekly(
             }
         })
         .collect();
+    let starts = session_starts(rows);
+    let sessions_in = |from: u64, to: u64| -> u32 {
+        let count = starts.iter().filter(|at| (from..to).contains(at)).count();
+        u32::try_from(count).unwrap_or(u32::MAX)
+    };
     let starting_sessions = previous
         .filter(|_| same_rule)
         .and_then(|findings| findings.weekly.starting_sessions)
-        .unwrap_or_else(|| sessions_in(rows, start.saturating_sub(WEEK_MS), start));
+        .unwrap_or_else(|| sessions_in(start.saturating_sub(WEEK_MS), start));
     let week_sessions: Vec<u32> = (0..weeks)
         .map(|index| {
             let from = start + index * WEEK_MS;
-            sessions_in(rows, from, from + WEEK_MS)
+            sessions_in(from, from + WEEK_MS)
         })
         .collect();
     let this_week_early = week_sessions

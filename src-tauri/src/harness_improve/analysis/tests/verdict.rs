@@ -412,16 +412,16 @@ fn the_four_week_ledger_reaches_helped_and_no_change() {
 #[test]
 fn weekly_counts_each_weeks_sessions_and_calls_a_thin_week_early() {
     let first = T0 + 7 * DAY_MS;
-    let subagent_of = |index: usize| {
-        let mut run = session(index, T0 + DAY_MS, 10.0);
+    let subagent_of = |index: usize, started_at_ms: u64| {
+        let mut run = session(index, started_at_ms, 10.0);
         run.subagent = true;
         run
     };
     let earlier = vec![
         session(1, T0 + DAY_MS, 30.0),
         session(2, T0 + 2 * DAY_MS, 50.0),
-        subagent_of(1),
-        subagent_of(3),
+        subagent_of(1, T0 + DAY_MS),
+        subagent_of(3, T0 + DAY_MS),
     ];
     let kept = vec![keep(T0 + 3 * DAY_MS, point(40.0, 10.0, 2))];
     let before = findings(&FindingsInput {
@@ -439,6 +439,7 @@ fn weekly_counts_each_weeks_sessions_and_calls_a_thin_week_early() {
     assert!(before.weekly.this_week_early, "no session yet this week");
 
     let mut sessions = earlier;
+    sessions.push(subagent_of(1, first + DAY_MS));
     sessions.extend((4..7).map(|index| session(index, first + DAY_MS, 30.0)));
     let after = findings(&FindingsInput {
         now_ms: first + 2 * DAY_MS,
