@@ -94,6 +94,12 @@ describe('joinedMatcher', () => {
     expect(say(`scopes.whenShort.${key}`, values)).toBe('Bash, Read 사용 전');
   });
 
+  it('marks an async hook in the list as one that cannot block', () => {
+    const say = t as unknown as (id: string, values: Record<string, string>) => string;
+    const { key, values } = hookSentence('PreToolUse', 'Bash', true);
+    expect(say(`scopes.whenShort.${key}`, values)).toBe('명령 실행 전 · 막지 못함');
+  });
+
   it('never says an async hook before a tool can stop it', () => {
     expect(hookSentence('PreToolUse', 'Bash', true).key).toBe('preAsync.bash');
     expect(hookSentence('PreToolUse', 'Bash').key).toBe('pre.bash');

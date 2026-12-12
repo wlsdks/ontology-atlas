@@ -396,7 +396,7 @@ function ScopeHookRowItem({
   const selected = key === selectedKey;
   const item = reportItemFor(file, hook, scopes, reportItems);
   const tags = rowTags(entries, (entry) => findings.tags.get(scopeHookKey(file.id, entry)) ?? []);
-  const sentence = hookSentence(hook.event, joinedMatcher(entries.map((entry) => entry.matcher)));
+  const sentence = hookSentence(hook.event, joinedMatcher(entries.map((entry) => entry.matcher)), hook.async === true);
   const when = [
     say(`scopes.whenShort.${sentence.key}`, sentence.values),
     ...(entries.length > 1 ? [say('scopes.timesInSettings', { count: entries.length })] : []),

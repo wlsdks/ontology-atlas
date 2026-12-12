@@ -12,7 +12,6 @@ export type HookTarget = 'bash' | 'edit' | 'bashEdit' | 'any' | 'named';
 
 /** The message under `scopes.when` and the values it takes. */
 export interface HookSentence {
-  /** `preAsync.*` only for `scopes.when`: the short list phrase reads the same either way. */
   key: `${'pre' | 'preAsync' | 'post'}.${HookTarget}` | 'stop' | 'subagentStop' | 'other';
   values: { event: string; matcher: string };
 }
