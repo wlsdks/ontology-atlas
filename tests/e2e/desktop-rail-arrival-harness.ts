@@ -17,9 +17,10 @@ import { dogfoodVaultFiles } from "./map/dogfood-vault-files";
 
 /**
  * The faked app runtime: the installed app's native bridge (`window.__TAURI_INTERNALS__`) answered
- * from folders held in the page, so a spec runs the screens the app runs. Every native answer is
- * delayed by `NATIVE_LATENCY_MS`: a stub that resolves in the same microtask hides the window a
- * flash lives in. The Tauri runtime signal is injected because the app ships the same export.
+ * from folders held in the page, so a spec runs the screens the app runs. Every native answer comes
+ * on a later task, never in the microtask that asked; a spec that watches the window between the
+ * ask and the answer delays it with `latency: NATIVE_LATENCY_MS`. The Tauri runtime signal is
+ * injected because the app ships the same export.
  *
  * ## Using it
  *
@@ -85,12 +86,18 @@ import { dogfoodVaultFiles } from "./map/dogfood-vault-files";
  */
 
 /**
- * How long every native answer takes.
+ * How long each native answer takes for a spec that watches the time between an ask and its answer.
  *
- * Not zero: a stub that answers immediately hides a screen that asks again on every visit, so a
- * spec could not see that defect. Two frames or more, so the screen paints its state between
- * the ask and the answer. Not more: opening a folder waits on about eight answers in a row, and
- * every spec pays that chain. A spec that must hold a state on screen uses `holdDesktopReads`.
+ * Two frames or more, so a screen paints whatever it shows while it waits: a spec that says a
+ * loading state, a flash or a stand-in is shown, or never shown, across a folder opening, a
+ * re-read or an arrival, or that counts frames across one, passes `latency: NATIVE_LATENCY_MS`.
+ * At zero an answer usually lands before the next frame, so such a spec can pass with nothing to
+ * see (a folder switch at zero never paints its busy chip), and a screen that asks again on every
+ * visit flashes in no frame.
+ *
+ * Every other spec runs at zero. Opening a folder chains about fourteen answers, so 40 ms each put
+ * the rail 790 ms after the press against 88 ms at zero, and most specs open one. A spec that must
+ * hold a state on screen for as long as it likes uses `holdDesktopReads`.
  */
 export const NATIVE_LATENCY_MS = 40;
 
@@ -138,6 +145,11 @@ export interface StubPathChange {
 }
 
 export interface DesktopRuntimeOptions {
+  /**
+   * Milliseconds each native answer waits, 0 by default. `NATIVE_LATENCY_MS` for a spec whose
+   * verdict depends on the frames between an ask and its answer; see its comment.
+   */
+  latency?: number;
   /** Serve only `extraFiles`, without the shared fixture vault underneath them. */
   replaceFixture?: boolean;
   /**
@@ -1139,7 +1151,7 @@ export async function installDesktopRailRuntime(
     },
     {
       root: DESKTOP_VAULT_ROOT,
-      latency: NATIVE_LATENCY_MS,
+      latency: options.latency ?? 0,
       files: served,
       commits: [...(options.commits ?? COMMITS)],
       pending: PENDING,

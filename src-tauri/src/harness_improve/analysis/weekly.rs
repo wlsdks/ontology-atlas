@@ -1,7 +1,7 @@
 //! Your figures, week by week: one row per kind raised at any check, a starting point that is the
 //! first check's backfilled 7 days, then one cell per 7 days counted from that check's own time
-//! (not calendar weeks, and not cut at midnight), and a tick per Keep. Only a row's `day_at_ms`
-//! uses a day boundary, UTC midnight.
+//! (not calendar weeks, and not cut at midnight), and a tick per Keep not undone. Only a row's
+//! `day_at_ms` uses a day boundary, UTC midnight.
 
 use super::units::{mean, units};
 use super::WEEK_MS;
@@ -58,7 +58,7 @@ pub(super) fn weekly(
             };
             let mut ticks: Vec<Tick> = keeps
                 .iter()
-                .filter(|keep| keep.kind == kind)
+                .filter(|keep| keep.kind == kind && keep.undone_at_ms.is_none())
                 .map(|keep| Tick {
                     at_ms: keep.at_ms,
                     kind,

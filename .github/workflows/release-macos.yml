@@ -766,6 +766,8 @@ jobs:
     runs-on: ubuntu-latest
     container:
       image: ubuntu:22.04@sha256:b000e69a50ff940390233025e7a337fb8469b509e2334fa4d018ac30f3e18cdb
+    # A container's default run shell is sh, dash on Debian and Ubuntu; these steps are bash.
+    defaults: { run: { shell: bash } }
     # budget: 1800s (not timed on a runner yet: a cold Rust release build of the app, as on macOS, plus
     # the three bundles; no build cache, like every build in this workflow)
     permissions:
@@ -839,10 +841,11 @@ jobs:
 
       # The packages carry the static musl program the `.mcpb` carries, byte for byte, so it starts on
       # any Linux the app does; Tauri looks for the sidecar under the build's own target triple.
+      # `src-tauri/binaries/` is ignored by Git, so a fresh checkout has no such folder; -D makes it.
       - name: Embed the static MCP program as the sidecar
         id: sidecar
         run: |
-          install -m 0755 .tmp/mcp-program/ontology-atlas-mcp-x86_64-unknown-linux-musl src-tauri/binaries/ontology-atlas-mcp-x86_64-unknown-linux-gnu
+          install -D -m 0755 .tmp/mcp-program/ontology-atlas-mcp-x86_64-unknown-linux-musl src-tauri/binaries/ontology-atlas-mcp-x86_64-unknown-linux-gnu
           echo "sha256=$(sha256sum src-tauri/binaries/ontology-atlas-mcp-x86_64-unknown-linux-gnu | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
 
       # Tauri's bundler (2.9.4 inside @tauri-apps/cli 2.11.4) downloads these at bundle time from moving
@@ -959,6 +962,8 @@ jobs:
     runs-on: ubuntu-latest
     container:
       image: ${{ matrix.image }}
+    # A container's default run shell is sh, dash on Debian and Ubuntu; these steps are bash.
+    defaults: { run: { shell: bash } }
     strategy:
       fail-fast: false
       matrix:

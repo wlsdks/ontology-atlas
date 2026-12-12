@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { DESKTOP_VAULT_ROOT, installDesktopRailRuntime } from '../desktop-rail-arrival-harness';
+import { DESKTOP_VAULT_ROOT, installDesktopRailRuntime, NATIVE_LATENCY_MS } from '../desktop-rail-arrival-harness';
 
 /**
  * Drives the launch path through the desktop runtime stub, with `vault_path_exists` rejecting
@@ -95,7 +95,7 @@ async function knownPaths(page: Page): Promise<string[]> {
 test.beforeEach(async ({ page }) => {
   await page.setViewportSize({ width: 1512, height: 945 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await installDesktopRailRuntime(page);
+  await installDesktopRailRuntime(page, {}, undefined, { latency: NATIVE_LATENCY_MS });
   await seedKnownFolders(page);
 });
 

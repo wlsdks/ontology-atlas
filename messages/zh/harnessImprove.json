@@ -52,15 +52,12 @@
     "off": "后台检查已关闭。",
     "checkedJustNow": "刚刚检查",
     "read": "读取了 {count} 个会话",
-    "readWithSubagents": "读取了 {sessions} 个会话 · {subagents} 次子智能体运行",
-    "waitingSessions": "{count} 个进行中的会话空闲 30 分钟后读取",
-    "waitingSubagents": "{count} 次进行中的子智能体运行空闲 30 分钟后读取",
-    "waitingBoth": "{sessions} 个进行中的会话 · {subagents} 次子智能体运行空闲 30 分钟后读取",
+    "waitingSessions": "仍在进行的 {count} 个会话会在结束 30 分钟后读取",
     "next": "下一次检查约 {hours} 小时后可以开始。"
   },
   "before": {
     "title": "尚未检查",
-    "body": "Mac 空闲时第一次检查会自动开始，并成为你的起点。",
+    "body": "Mac 空闲时第一次检查会自动开始。在那之前 7 天的会话会成为之后比较的基准。",
     "looksFor": "检查会寻找什么",
     "looksForNote": "某个模式在一周内出现在 2 个以上会话中，且占该周 2% 以上时，就会成为提案。"
   },
@@ -74,17 +71,17 @@
   },
   "proposal": {
     "more": "其后还有 {count} 项排名较低的提议",
-    "scopePersonal": "仅你自己 · 此 Mac 上的 Claude Code 记忆，不会提交",
-    "costTokens": "过去 7 天上下文令牌的 {share} · {tokens}",
-    "costMinutes": "过去 7 天轮次时间的 {share} · {minutes}",
+    "scopePersonal": "只对你自己生效。这是此 Mac 上的 Claude Code 记忆，不会提交。",
+    "costTokens": "过去 7 天上下文的 {share}（{tokens} 个 token）",
+    "costMinutes": "过去 7 天轮次时间的 {share}（{minutes}）",
     "costNone": "没有 Atlas 能衡量的每周成本"
   },
   "kinds": {
     "longSession": {
       "title": "新任务，新会话",
-      "problem": "{total} 个会话中有 {count} 个的上下文超过 150K 令牌或你的消息超过 15 条；最大的一个在 {messages} 条消息中达到 {context}。每次回答都会重读整个上下文，所以在长会话里开始的新任务成本更高。",
+      "problem": "{total} 个会话中有 {count} 个的上下文超过 15 万个 token 或你的消息超过 15 条；最大的一个在 {messages} 条消息中上下文增长到 {context} 个 token。每次回答都会重读整个上下文，所以在长会话里开始的新任务成本更高。",
       "limit": "笔记只能让智能体建议新开会话；是否新开会话由你决定。",
-      "trigger": "上下文超过 15 万 token 或你的消息超过 15 条的会话"
+      "trigger": "上下文超过 15 万个 token 或你的消息超过 15 条的会话"
     },
     "bigOutput": {
       "title": "只读需要的部分",
@@ -98,7 +95,7 @@
     },
     "wideSubagent": {
       "title": "给子智能体窄而明确的任务",
-      "problem": "{count} 个子智能体调用工具超过 80 次；最多的一个调用了 {calls} 次，上下文达到 {context}。",
+      "problem": "{count} 个子智能体调用工具超过 80 次；最多的一个调用了 {calls} 次工具，上下文增长到 {context} 个 token。",
       "trigger": "调用工具超过 80 次的子智能体"
     },
     "longCall": {
@@ -121,12 +118,39 @@
     "staleNote": {
       "title": "关于已删除文件的笔记",
       "problem": "{note} 引用的文件都已不存在：{paths}。"
+    },
+    "waitTurns": {
+      "title": "等一次通知，不要反复检查",
+      "problem": "在 {sessions, plural, other {# 个会话}}中，代理用了 {turns, plural, other {# 轮}}只是再次检查某件事是否完成，最多的一个会话有 {largest}。每一轮都会重新读取整段对话，共 {tokens}。",
+      "trigger": "一个会话中有 10 轮或以上只是再次检查"
+    },
+    "overlap": {
+      "title": "重命令轮流运行",
+      "problem": "在 {sessions, plural, other {# 个会话}}中，耗时 30 秒或以上的命令与另一个会话的命令同时运行了 {minutes};高峰时这台 Mac 上同时运行 {peak} 个。重叠的构建和测试会互相拖慢，还可能超时。",
+      "limit": "一条笔记可以让每个代理等待轮到自己；只有仓库脚本中的共享锁才能确保这一点。旁边的 (i) 说明了做法。",
+      "trigger": "耗时 30 秒或以上的命令与另一个会话的命令重叠"
     }
   },
   "evidence": {
     "title": "发生的位置",
-    "row": "会话 {session} · {time} · {figure}",
-    "rowSubagent": "会话 {session} 中的 {agent} · {time} · {figure}"
+    "colAgent": "智能体",
+    "colSession": "会话",
+    "colTime": "时间",
+    "figure": {
+      "longSession": "最大上下文",
+      "bigOutput": "结果长度",
+      "repeatCommand": "耗时",
+      "wideSubagent": "工具调用",
+      "longCall": "耗时",
+      "waitTurns": "再次检查",
+      "overlap": "重叠分钟"
+    },
+    "colPeak": "同时运行"
+  },
+  "units": {
+    "tokens": "{tokens} 个 token",
+    "calls": "{count} 次",
+    "chars": "{count} 个字符"
   },
   "change": {
     "title": "更改内容",
@@ -169,7 +193,8 @@
     "dismissed": "已忽略 {count} 项",
     "restore": "恢复",
     "keptOff": "不保留：你或智能体写下的内容。Claude Code 删除会话时，相应数字也随之删除。",
-    "settings": "数字保留多久以及删除，在设置 › 隐私 · 数据中。"
+    "settings": "数字保留多久以及删除，在设置 › 隐私 · 数据中。",
+    "waitingSubagents": "仍在进行的 {count} 次子智能体运行会在结束 30 分钟后读取。"
   },
   "windows": {
     "body": "“改进”只在 macOS 上检查，因为它要读取 Mac 的负载以免打扰你。"
@@ -199,47 +224,83 @@
       "name": "耗时命令放到后台运行",
       "description": "耗时几分钟的命令使用 run_in_background",
       "body": "预计超过约 3 分钟的命令请用 run_in_background 运行，在它结束前做其他工作，而不是让会话一直等待。"
+    },
+    "waitForNotice": {
+      "name": "等一次通知",
+      "description": "等待时不要一轮又一轮地重复检查",
+      "body": "等待构建、测试或 CI 时，在后台启动一个随工作结束而结束的命令，收到它的通知后再继续。不要 sleep 后在多轮中反复检查：每一轮都会重新读取整段对话。"
+    },
+    "takeTurns": {
+      "name": "重命令轮流运行",
+      "description": "另一个会话正在运行时，不要启动整个仓库的构建或测试",
+      "body": "在构建、完整测试或整个仓库的类型检查之前，先检查这台 Mac 是否繁忙：如果 `uptime` 的 1 分钟负载高于核心数，只运行你的改动需要的检查，或者等待。如果仓库脚本会获取共享锁，就通过它运行重命令。"
     }
   },
   "notice": {
     "firstCheck": "Harness 会在这台 Mac 上于后台检查此仓库的 Claude Code 记忆和会话，只保留数字，不发送任何内容。可以在设置 › 隐私 · 数据中关闭它，或设定数字保留多久。"
   },
   "learning": {
-    "line": "正在测量起点 · {total} 个会话中的 {count} 个",
-    "hint": "还需要 {date} 之后的 {n} 个会话才能测量起点。现在保留的话，会显示“历史不足，无法判断”。"
+    "line": "正在测量更改前的数值 · {total} 个会话中的 {count} 个",
+    "hint": "还需要 {date} 之后的 {n} 个会话才能测量更改前的数值。现在保留的话，会显示“历史不足，无法判断”。"
   },
   "figures": {
-    "longSession": "每轮超过 150K 的上下文",
-    "bigOutput": "每个会话中超过 15,000 个字符的工具结果",
-    "repeatCommand": "每个会话中第三次及以上运行的命令",
-    "wideSubagent": "每次子智能体运行的工具调用",
-    "longCall": "每个会话中 Bash 或 Agent 调用超过 3 分钟的时间"
+    "longSession": {
+      "name": "超过 15 万个 token 的上下文",
+      "unit": "每轮超出的 token 数"
+    },
+    "bigOutput": {
+      "name": "读取超过 15,000 个字符的工具结果",
+      "unit": "每个会话的个数"
+    },
+    "repeatCommand": {
+      "name": "同一命令运行三次及以上的次数",
+      "unit": "每个会话 · 从第三次起"
+    },
+    "wideSubagent": {
+      "name": "子智能体一次运行调用的工具数",
+      "unit": "每次运行"
+    },
+    "longCall": {
+      "name": "等待超过 3 分钟的命令时间",
+      "unit": "每个会话 · 只算超过 3 分钟的部分"
+    },
+    "waitTurns": {
+      "name": "只是再次检查的轮次",
+      "unit": "每个会话"
+    },
+    "overlap": {
+      "name": "与另一个会话的长命令重叠的分钟",
+      "unit": "每个会话"
+    }
   },
   "since": {
-    "title": "自开始以来",
-    "loaded": "每次会话开始时加载：{bytes}",
+    "title": "已保留更改的效果",
+    "loaded": "每个会话 Claude Code 首先读取的记忆：{bytes}",
     "delta": "{count} 次保留，{delta}",
     "tick": "{date} 保留了 {title}",
-    "tableTitle": "已保留的更改",
-    "colFigure": "数值",
+    "colFigure": "统计什么",
     "watching": "观察中 · 15 个会话中的 {count} 个",
     "exact": "已应用 · 精确值",
     "edited": "已由你编辑",
     "honesty": "之前与之后比较的是你自己的会话，不是对照实验：工作中的其他变化也会影响这些数值。只有会话开始时的字节数是精确的。",
-    "empty": "还没有保留任何更改。保留的更改会和之前的数值一起显示在这里，会话足够多后也会显示之后的数值。",
-    "weeklyTitle": "每周我的数值 · 每个会话",
-    "startingPoint": "起点",
+    "empty": "还没有保留任何更改。保留提议后，这里会比较保留前后的数值。",
+    "weeklyTitle": "我的会话数值，按周 · 越低越好",
+    "startingPoint": "第一次检查前",
     "week": "{date} 这一周",
     "beforeAfter": "{before} → {after}",
     "change": "自 {from} 起 {change}，包括所有变化",
-    "from": "从 {date} 起 · {weeks} 周",
-    "beforeFirst": "第一次检查之后，这里会根据你自己的会话每周累积一列。",
     "tally": {
       "kept": "已保留",
       "helped": "有效",
       "watching": "观察中"
     },
-    "allWeeks": "每一周"
+    "allWeeks": "每一周",
+    "nextAdds": "保留提议 {rank} 后 +{bytes}",
+    "thisWeek": "本周",
+    "thisWeekFrom": "{date} 起",
+    "fewSessions": "本周会话太少，现在比较还为时过早。",
+    "tickLegend": "保留更改的那一周",
+    "proposalTag": "提议 {rank}"
   },
   "reason": {
     "notFound": "未找到",
@@ -269,7 +330,7 @@
       "body": "Atlas 会按你选择的间隔，在会话结束且 Mac 空闲时，在这台 Mac 上检查此仓库的 Claude Code 记忆和会话；检查到期一天后，即使繁忙也会检查。它只保留数字和名称，从不保留你或智能体写下的内容，不发送任何内容，在你保留某项提议之前不会更改任何文件。"
     },
     "startingPoint": {
-      "title": "起点"
+      "title": "更改前的数值"
     },
     "verdict": {
       "title": "如何判断效果",
@@ -277,6 +338,11 @@
     },
     "whatRead": {
       "title": "上次检查读取的内容"
+    },
+    "sharedMachine": {
+      "title": "多个会话如何共用一台 Mac",
+      "body": "由相同输入生成的构建产物只构建一次，并按输入的哈希放在每个 worktree 都能找到的地方。端口、重型构建或浏览器运行，由使用它的运行在开始时取得、结束时归还；笔记或简报从不提前分配。worktree 生成的其他东西，例如它的依赖文件夹和构建产物，都留在该 worktree 中。",
+      "cannotSee": "Atlas 只从你的会话中读取数字，因此看不到某次运行想要哪个端口、命令是否在等锁、命令为什么失败、当时这台 Mac 有多忙，也看不到由钩子启动的构建。"
     }
   }
 }

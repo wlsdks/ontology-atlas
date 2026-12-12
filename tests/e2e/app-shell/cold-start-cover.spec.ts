@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { COLD_START_WAIT_HOLD_MS } from '../../../src/app/providers/cold-start-cover';
 import { MOTION } from '../../../src/shared/motion/tokens';
 
-import { installDesktopRailRuntime, releaseDesktopReads, storefrontFiles } from '../desktop-rail-arrival-harness';
+import { installDesktopRailRuntime, NATIVE_LATENCY_MS, releaseDesktopReads, storefrontFiles } from '../desktop-rail-arrival-harness';
 import { LARGE_FOLDER_UNREAD_UNTIL_DRAWN, largeFolderFiles } from '../large-folder-fixture';
 
 /*
@@ -112,7 +112,7 @@ function expectTheCoverIsModal(frames: LaunchFrame[]): void {
 }
 
 test('a launch with no folder goes from the bare canvas to the door, with no word and no stand-in on the way', async ({ page }) => {
-  await installDesktopRailRuntime(page);
+  await installDesktopRailRuntime(page, {}, undefined, { latency: NATIVE_LATENCY_MS });
   await recordLaunches(page);
   await page.goto('/en/?guides=off');
   const frames = await launchFrames(page);
@@ -127,7 +127,7 @@ test('a launch with no folder goes from the bare canvas to the door, with no wor
 });
 
 test('a slow relaunch shows one wait, long enough to read, under which the app takes no key, then the map whole', async ({ page }) => {
-  await installDesktopRailRuntime(page, {}, undefined, { holdReadsUntilReleased: Object.keys(storefrontFiles()) });
+  await installDesktopRailRuntime(page, {}, undefined, { latency: NATIVE_LATENCY_MS, holdReadsUntilReleased: Object.keys(storefrontFiles()) });
   await page.goto('/en/?guides=off');
   await page.getByTestId('first-run-open').click();
   await releaseDesktopReads(page);
@@ -164,6 +164,7 @@ test('a slow relaunch shows one wait, long enough to read, under which the app t
 
 test('relaunching a large folder uncovers its map while the rest is still read', async ({ page }) => {
   await installDesktopRailRuntime(page, largeFolderFiles(), undefined, {
+    latency: NATIVE_LATENCY_MS,
     replaceFixture: true,
     holdReadsUntilReleased: LARGE_FOLDER_UNREAD_UNTIL_DRAWN,
   });

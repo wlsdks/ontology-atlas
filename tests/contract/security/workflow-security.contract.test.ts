@@ -854,7 +854,8 @@ function linuxBuildProblems(release: string): string[] {
   const check = (holds: boolean, problem: string) => holds || problems.push(problem);
   check(/^    needs: \[admit-release, build-mcp-programs\]$/m.test(header), "build-linux needs changed");
   check(/^    container:\n      image: ubuntu:22\.04@sha256:[0-9a-f]{64}$/m.test(header), "build-linux is not in ubuntu:22.04 pinned by digest");
-  check(JSON.stringify(keysAt(block, 4)) === JSON.stringify(["name", "needs", "runs-on", "container", "permissions", "timeout-minutes", "outputs", "env", "steps"]), `build-linux job keys are ${keysAt(block, 4).join(", ")}`);
+  check(JSON.stringify(keysAt(block, 4)) === JSON.stringify(["name", "needs", "runs-on", "container", "defaults", "permissions", "timeout-minutes", "outputs", "env", "steps"]), `build-linux job keys are ${keysAt(block, 4).join(", ")}`);
+  check(/^    defaults: \{ run: \{ shell: bash \} \}$/m.test(header), "build-linux steps run under the container's sh, dash on Ubuntu, not bash");
   const permissions = linuxPermissionsProblem(header, "build-linux", "|contents: read");
   check(permissions === null, permissions ?? "");
   problems.push(...gateShapeProblems(stepsOf(block), LINUX_JOB_STEPS["build-linux"], "build-linux"));
@@ -867,7 +868,7 @@ function linuxBuildProblems(release: string): string[] {
 
   const sidecar = stepNamed(block, "Embed the static MCP program as the sidecar");
   check(block.includes("name: ontology-atlas-mcp-program-linux-x64\n"), "build-linux does not read the static MCP program artifact");
-  check(sidecar.includes("install -m 0755 .tmp/mcp-program/ontology-atlas-mcp-x86_64-unknown-linux-musl src-tauri/binaries/ontology-atlas-mcp-x86_64-unknown-linux-gnu"), "the sidecar is not the static program");
+  check(sidecar.includes("install -D -m 0755 .tmp/mcp-program/ontology-atlas-mcp-x86_64-unknown-linux-musl src-tauri/binaries/ontology-atlas-mcp-x86_64-unknown-linux-gnu"), "the sidecar is not the static program");
   check(!commentless(block).includes("mcp:build-binary"), "build-linux builds its own MCP program");
 
   const toolsRoot = /^      APPIMAGE_TOOLS: (\S+)$/m.exec(header)?.[1];
@@ -914,7 +915,8 @@ function linuxSmokeProblems(release: string): string[] {
   const block = jobBlock(release, "smoke-linux");
   const check = (holds: boolean, problem: string) => holds || problems.push(problem);
   check(/^    needs: \[admit-release, build-linux\]$/m.test(header), "smoke-linux needs changed");
-  check(JSON.stringify(keysAt(block, 4)) === JSON.stringify(["name", "needs", "runs-on", "container", "strategy", "permissions", "timeout-minutes", "env", "steps"]), `smoke-linux job keys are ${keysAt(block, 4).join(", ")}`);
+  check(JSON.stringify(keysAt(block, 4)) === JSON.stringify(["name", "needs", "runs-on", "container", "defaults", "strategy", "permissions", "timeout-minutes", "env", "steps"]), `smoke-linux job keys are ${keysAt(block, 4).join(", ")}`);
+  check(/^    defaults: \{ run: \{ shell: bash \} \}$/m.test(header), "smoke-linux steps run under the container's sh, dash on Ubuntu, not bash");
   const permissions = linuxPermissionsProblem(header, "smoke-linux", "|contents: read");
   check(permissions === null, permissions ?? "");
   problems.push(...gateShapeProblems(stepsOf(block), LINUX_JOB_STEPS["smoke-linux"], "smoke-linux"));
@@ -1046,6 +1048,8 @@ describe("Linux release jobs", () => {
 
   const planted: [string, (source: string) => string[], (source: string) => string][] = [
     ["the build floor is not pinned", linuxBuildProblems, (s) => plant(s, /(build-linux:[\s\S]*?image: ubuntu:22\.04)@sha256:[0-9a-f]{64}/, "$1")],
+    ["the build runs its steps under sh", linuxBuildProblems, (s) => plant(s, /(build-linux:[\s\S]*?)    defaults: \{ run: \{ shell: bash \} \}\n/, "$1")],
+    ["the smoke runs its steps under sh", linuxSmokeProblems, (s) => plant(s, /(smoke-linux:[\s\S]*?)    defaults: \{ run: \{ shell: bash \} \}\n/, "$1")],
     ["the build moves to Ubuntu 24.04", linuxBuildProblems, (s) => plant(s, /(build-linux:[\s\S]*?image: )ubuntu:22\.04/, "$1ubuntu:24.04")],
     ["the build receives the updater key", linuxBuildProblems, (s) => plant(s, "          XDG_CACHE_HOME: /opt/appimage-tools\n", "          XDG_CACHE_HOME: /opt/appimage-tools\n          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}\n")],
     ["the build turns updater artifacts on", linuxBuildProblems, (s) => plant(s, "run: pnpm tauri build --bundles appimage,deb,rpm\n", "run: pnpm tauri build --bundles appimage,deb,rpm --config '{\"bundle\":{\"createUpdaterArtifacts\":true}}'\n")],
@@ -1056,7 +1060,7 @@ describe("Linux release jobs", () => {
     ["the AppImage runtime is fetched at bundle time", linuxBuildProblems, (s) => plant(s, "          LDAI_RUNTIME_FILE: /opt/appimage-tools/runtime-x86_64\n", "")],
     ["the glibc floor rises", linuxBuildProblems, (s) => plant(s, "check-glibc-floor.mjs --max=2.35", "check-glibc-floor.mjs --max=2.39")],
     ["the AppImage is not unpacked for the glibc check", linuxBuildProblems, (s) => plant(s, /--appimage-extract >\/dev\/null\)\n {10}node scripts\/verify-linux/, ">/dev/null)\n          node scripts/verify-linux")],
-    ["the sidecar is built in place of the static program", linuxBuildProblems, (s) => plant(s, "install -m 0755 .tmp/mcp-program/ontology-atlas-mcp-x86_64-unknown-linux-musl src-tauri/binaries/ontology-atlas-mcp-x86_64-unknown-linux-gnu", "pnpm mcp:build-binary")],
+    ["the sidecar is built in place of the static program", linuxBuildProblems, (s) => plant(s, "install -D -m 0755 .tmp/mcp-program/ontology-atlas-mcp-x86_64-unknown-linux-musl src-tauri/binaries/ontology-atlas-mcp-x86_64-unknown-linux-gnu", "pnpm mcp:build-binary")],
     ["the AppImage keeps its bundled libwayland", linuxBuildProblems, (s) => plant(s, 'rm "${appdirs[0]}/usr/lib/$library" ||', 'true ||')],
     ["the repack drops the pinned runtime", linuxBuildProblems, (s) => plant(s, 'LDAI_RUNTIME_FILE="${APPIMAGE_TOOLS}/runtime-x86_64" \\\n', "\\\n")],
     ["the repack step is removed", linuxBuildProblems, (s) => plant(s, /      # linuxdeploy copies the build system's libwayland[\s\S]*?(      - name: Stage the Linux packages)/, "$1")],

@@ -250,7 +250,7 @@ test.describe("harness improve", () => {
     await expect(status).not.toContainText("후");
   });
 
-  test("sessions still running are named on the status line, which stays one line at 1512", async ({ page }) => {
+  test("sessions still running take a second line under the status, which stays one line at 1512", async ({ page }) => {
     await installHarnessRuntime(page);
     await openImprove(page, { state: stateWith() });
     const now = await page.evaluate(() => Date.now());
@@ -263,7 +263,8 @@ test.describe("harness improve", () => {
       }),
     );
     const status = page.getByTestId("harness-improve-status");
-    await expect(status).toHaveText("방금 점검 · 세션 3개 · 하위 에이전트 실행 87개를 읽었어요 · 진행 중인 세션 3개는 30분 쉬면 읽어요");
+    await expect(status).toHaveText("방금 점검 · 세션 3개 읽음");
+    await expect(page.getByTestId("harness-improve-waiting")).toHaveText("아직 진행 중인 세션 3개는 끝나고 30분 뒤에 읽어요");
     const words = status.locator("[data-state-dot] > span").last();
     const lines = await words.evaluate((element) => {
       const lineHeight = Number.parseFloat(getComputedStyle(element).lineHeight);
@@ -345,7 +346,7 @@ test.describe("harness improve", () => {
     await expect(page.getByTestId("harness-improve-empty")).toContainText("~/.claude/projects/-Users-probe-storefront");
 
     await change(stateWith({ partial: ["denied", "unreadable"] }));
-    await expect(page.getByTestId("harness-improve-partial").locator("li")).toHaveCount(2);
+    await expect(page.getByTestId("harness-improve-info-read-panel").getByTestId("harness-improve-partial").locator("li")).toHaveCount(2);
 
     await change(stateWith({ managed: true }));
     await expect(page.getByTestId("harness-improve-managed")).toBeVisible();
@@ -358,7 +359,7 @@ test.describe("harness improve", () => {
     await expect(page.getByTestId("harness-improve-check-now")).toHaveCount(0);
   });
 
-  test("the interval and each explanation open from the keyboard, and Escape hands focus back", async ({ page }) => {
+  test("the interval and each explanation open from the keyboard, and Escape puts them away", async ({ page }) => {
     await installHarnessRuntime(page);
     await openImprove(page, { state: stateWith() });
 
@@ -387,14 +388,18 @@ test.describe("harness improve", () => {
     await expect(panel).toBeHidden();
     await expect.poll(async () => (await improveCalls(page, "check_now")).length).toBe(1);
 
+    // Each explanation sits behind the shared hint: focus shows it, Escape puts it away and keeps focus.
     for (const id of ["harness-improve-info-checks", "harness-improve-info-verdict", "harness-improve-info-read"]) {
-      const info = page.getByTestId(id);
-      await info.focus();
-      await page.keyboard.press("Enter");
-      await expect(page.getByTestId(`${id}-panel`)).toBeFocused();
+      const hint = page.getByTestId(id);
+      const button = hint.getByRole("button");
+      const tooltip = hint.getByRole("tooltip");
+      await expect(tooltip).toHaveCSS("opacity", "0");
+      await button.focus();
+      await expect(tooltip).toHaveCSS("opacity", "1");
+      await expect(tooltip).toContainText(await page.getByTestId(`${id}-panel`).locator("p").first().innerText());
       await page.keyboard.press("Escape");
-      await expect(page.getByTestId(`${id}-panel`)).toBeHidden();
-      await expect(info).toBeFocused();
+      await expect(tooltip).toHaveCSS("opacity", "0");
+      await expect(button).toBeFocused();
     }
   });
 
