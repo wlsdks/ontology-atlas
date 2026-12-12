@@ -4,7 +4,7 @@ doc_type: spec
 status: draft
 area: harness
 date: 2026-12-12
-decisions: []
+decisions: [ded93434]
 ---
 
 # Harness › Conflicts — worktrees that collide, told to their sessions before the merge
@@ -299,10 +299,12 @@ Conflicts must not become the first three of these:
 
 ## Owner question
 
-None. Two choices come to the owner with the decision record, and neither changes slice 1's work:
-the fifth tab (reverse: the same view inside Checks) and reading both sides' lines from other
-worktrees (reverse: names and line numbers only, and a weaker note).
+None. The owner delegated the two open choices on 2026-12-12; record `ded93434` takes the fifth tab
+(reverse: the same view inside Checks) and the reading of both sides' lines from other worktrees
+(reverse: names and line numbers only, and a weaker note).
 
 ## Revisions
 
 - 2026-12-12: first draft.
+- 2026-12-12: approved with record `ded93434`. Slice 1 starts once the
+  runner switches off a repository's merge programs, as it does its filters.
