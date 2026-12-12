@@ -72,22 +72,31 @@ function openPopover(trigger: string) {
   return screen.getByTestId(trigger === 'harness-improve-interval' ? 'harness-improve-interval-panel' : `${trigger}-panel`);
 }
 
+/** The explanation behind a hint, read where it sits: in the hint's tooltip, not on the page. */
+function hintPanel(hint: string) {
+  const panel = screen.getByTestId(`${hint}-panel`);
+  expect(panel.closest('[role="tooltip"]')).not.toBeNull();
+  return panel;
+}
+
 describe('proposals', () => {
   it('opens the first proposal with its problem, evidence, the two files Keep writes and what it costs at session start', () => {
     mount(improveStateFixture());
     const [first, second] = proposals();
     expect(within(first!).getByTestId('harness-improve-problem')).toHaveTextContent(
-      '4 of 11 sessions grew past 150K tokens of context or 15 messages from you; the largest reached 334K over 21 messages.',
+      '4 of 11 sessions grew past 150K tokens of context or 15 messages from you; the largest grew to 334K tokens of context over 21 messages.',
     );
     expect(first).toHaveTextContent('A note can only make the agent suggest a new session');
-    expect(first).toHaveTextContent('14% of your context tokens in the last 7 days · 1M');
-    expect(first).toHaveTextContent('Session 3f2a9c01');
+    expect(first).toHaveTextContent('14% of your context in the last 7 days (1M tokens)');
+    const evidence = within(first!).getByTestId('harness-improve-evidence');
+    expect(within(evidence).getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual(['Session', 'Time', 'Largest context']);
+    expect(within(evidence).getAllByTestId('harness-improve-evidence-row')[0]).toHaveTextContent(/^3f2a9c01.*41K tokens$/);
     expect(within(first!).getByTestId('harness-improve-preview-note')).toHaveTextContent('name: New task, new session');
     expect(within(first!).getByTestId('harness-improve-preview-index')).toHaveTextContent(
       '- [New task, new session](atlas-long-session.md) — Suggest a new session or /clear',
     );
     expect(first).toHaveTextContent('+132 bytes at every session start');
-    expect(first).toHaveTextContent('Only you · Claude Code memory on this Mac, not committed');
+    expect(first).toHaveTextContent('Applies only to you. It is Claude Code memory on this Mac and is not committed.');
     expect(first).toHaveTextContent('After you keep it, Atlas compares this figure');
     expect(within(second!).getByTestId('harness-improve-proposal-toggle')).toHaveAttribute('aria-expanded', 'false');
   });
@@ -95,11 +104,12 @@ describe('proposals', () => {
   it('counts the starting point on a proposal that can be kept before it is measured', () => {
     mount(improveStateFixture({ proposals: [BIG_OUTPUT_PROPOSAL] }));
     const learning = screen.getByTestId('harness-improve-learning');
-    expect(learning).toHaveTextContent('Measuring your starting point · 1 of 3 sessions');
-    expect(learning).not.toHaveTextContent('Atlas needs');
-    expect(openPopover('harness-improve-info-learning')).toHaveTextContent('Atlas needs 2 more sessions after Dec 11');
+    expect(learning).toHaveTextContent('Measuring your figures before a change · 1 of 3 sessions');
+    expect(hintPanel('harness-improve-info-learning')).toHaveTextContent('Atlas needs 2 more sessions after Dec 11');
     expect(screen.getByTestId('harness-improve-keep')).toBeEnabled();
-    expect(screen.getByText(/Explore in session c41e0a7d/)).toBeInTheDocument();
+    const evidence = screen.getByTestId('harness-improve-evidence');
+    expect(within(evidence).getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual(['Agent', 'Session', 'Time', 'Result length']);
+    expect(within(evidence).getByTestId('harness-improve-evidence-row')).toHaveTextContent(/^Explorec41e0a7d.*48,210 characters$/);
   });
 
   it('names how many more wait below the three shown', () => {
@@ -164,18 +174,23 @@ describe('Keep, Undo and Dismiss', () => {
   });
 });
 
-describe('Since you started', () => {
-  it('anchors the weekly figures on the starting point and marks a week with no session', () => {
+describe('What your kept changes did', () => {
+  it('sets the week before the first check against this week, and says when this week is too early', () => {
     mount(improveStateFixture());
     const weekly = screen.getByTestId('harness-improve-weekly');
-    expect(within(weekly).getAllByRole('columnheader').map((cell) => cell.getAttribute('aria-label') ?? cell.textContent)).toEqual([
-      'Figure',
-      'Starting point',
-      'Week of Nov 30',
-      'Week of Dec 7',
+    expect(weekly).toHaveTextContent('Your session figures, week by week · lower is better');
+    expect(within(weekly).getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual([
+      'What is counted',
+      'Before the first checkWeek of Nov 23',
+      'This weekfrom Dec 7',
     ]);
     expect(within(weekly).getByTestId('harness-improve-starting-point')).toHaveTextContent('38K');
-    expect(within(weekly).getByRole('row', { name: /Context past 150K per turn/ })).toHaveTextContent('—');
+    const row = within(weekly).getByRole('row', { name: /Context past 150K tokens/ });
+    expect(row).toHaveTextContent('tokens past it, per turn');
+    expect(row).toHaveTextContent('—');
+    expect(within(row).getByTestId('harness-improve-proposal-tag')).toHaveTextContent('Proposal 1');
+    expect(within(weekly).getByTestId('harness-improve-few-sessions')).toHaveTextContent('Too few sessions this week to compare yet.');
+    expect(within(weekly).queryByTestId('harness-improve-tick-legend')).toBeNull();
   });
 
   it('marks the week a Keep fell in', () => {
@@ -183,11 +198,15 @@ describe('Since you started', () => {
     state.weekly.rows[0]!.ticks = [{ atMs: state.weekly.rows[0]!.weeks[1]!.weekAtMs + 1000, kind: 'longSession' }];
     mount(state);
     expect(screen.getByRole('img', { name: 'Kept New task, new session on Dec 7' })).toBeInTheDocument();
+    expect(screen.getByTestId('harness-improve-tick-legend')).toHaveTextContent('week a change was kept');
   });
 
   it('says nothing is kept yet before the first Keep', () => {
     mount(improveStateFixture());
-    expect(screen.getByTestId('harness-improve-kept-empty')).toHaveTextContent('Nothing kept yet.');
+    expect(screen.getByTestId('harness-improve-kept-empty')).toHaveTextContent(
+      'No changes kept yet. Once you keep a proposal, this compares your figures before and after it.',
+    );
+    expect(screen.queryByTestId('harness-improve-tallies')).toBeNull();
   });
 
   it('shows a change with no figure yet as watching, never as dashes', () => {
@@ -224,18 +243,21 @@ describe('Since you started', () => {
     expect(judged!.querySelector('[data-state-dot]')).not.toBeNull();
     expect(judged).toHaveTextContent('Usual range 7 min to 17 min · 15 sessions after');
     expect(judged).toHaveTextContent('edited by you');
-    expect(screen.queryByText(/not a controlled test/)).toBeNull();
-    expect(openPopover('harness-improve-info-verdict')).toHaveTextContent('not a controlled test');
+    expect(hintPanel('harness-improve-info-verdict')).toHaveTextContent('not a controlled test');
   });
 
-  it('shows the bytes loaded at session start, and a change in them only when it is negative', () => {
+  it('shows the memory read first in every session, what the top proposal adds, and a change only when it is negative', () => {
     const { rerender } = mount(improveStateFixture({ kept: [keptFixture()] }));
-    expect(screen.getByTestId('harness-improve-loaded')).toHaveTextContent('Loaded at every session start: 11.5 kB');
+    expect(screen.getByTestId('harness-improve-loaded')).toHaveTextContent(
+      'Memory Claude Code reads first in every session: 11.5 kB · +132 bytes if you keep proposal 1',
+    );
     expect(screen.queryByTestId('harness-improve-delta')).toBeNull();
     expect(screen.queryByTestId('harness-improve-change')).toBeNull();
     rerender(improveStateFixture({ kept: [keptFixture()], deltaBytes: -240, changeBytes: -600 }));
     expect(screen.getByTestId('harness-improve-delta')).toHaveTextContent('−240 bytes from 1 Keep');
     expect(screen.getByTestId('harness-improve-change')).toHaveTextContent('−600 bytes since');
+    rerender(improveStateFixture({ managed: true }));
+    expect(screen.queryByTestId('harness-improve-next-adds')).toBeNull();
   });
 });
 
@@ -244,7 +266,9 @@ describe('states', () => {
     const { improve, onNoticeRendered } = mount(improveStateFixture({ status: NEVER_CHECKED, noticeShown: false, proposals: [] }));
     expect(screen.getByTestId('harness-improve-title')).toHaveTextContent('Not checked yet');
     const before = screen.getByTestId('harness-improve-before');
-    expect(before).toHaveTextContent('The first check starts on its own once your Mac is idle, and becomes your starting point.');
+    expect(before).toHaveTextContent(
+      'The first check starts on its own once your Mac is idle. Your sessions in the 7 days before it become what later weeks are compared with.',
+    );
     expect(within(before).getByTestId('harness-improve-notice')).toHaveTextContent('keeps numbers only. Nothing is sent.');
     expect(onNoticeRendered).toHaveBeenCalledOnce();
     const looksFor = screen.getByTestId('harness-improve-looks-for');
@@ -258,9 +282,7 @@ describe('states', () => {
     ]);
     expect(looksFor).toHaveTextContent('Commands holding the session for more than 3 minutes');
     expect(looksFor).toHaveTextContent('costs 2% or more of that week');
-    expect(screen.getByTestId('harness-improve-since')).toHaveTextContent(
-      'After the first check, one column a week builds up here from your own sessions.',
-    );
+    expect(screen.getByTestId('harness-improve-since')).toHaveTextContent('What your kept changes didNo changes kept yet.');
     /* The block already says it was never checked; the row adds no second sentence. */
     expect(screen.queryByTestId('harness-improve-status')).toBeNull();
     fireEvent.click(screen.getByTestId('harness-improve-check-now'));
@@ -319,12 +341,12 @@ describe('states', () => {
     expect(screen.getByTestId('harness-improve-empty')).toHaveTextContent(
       'Atlas found only sessions still running in ~/.claude/projects/-Users-probe-storefront and',
     );
-    expect(screen.getByTestId('harness-improve-status')).toHaveTextContent('3 sessions still running are read after 30 idle minutes');
+    expect(screen.getByTestId('harness-improve-waiting')).toHaveTextContent('3 sessions still running are read 30 minutes after they end');
   });
 
-  it('names each reason files were not read, with how many', () => {
+  it('names each reason files were not read, with how many, behind What the last check read', () => {
     mount(improveStateFixture({ partial: ['denied', 'denied', 'unreadable'] }));
-    const partial = screen.getByTestId('harness-improve-partial');
+    const partial = within(hintPanel('harness-improve-info-read')).getByTestId('harness-improve-partial');
     expect(partial).toHaveTextContent('2 files were not read: no permission to open them.');
     expect(partial).toHaveTextContent('1 file could not be read.');
   });
@@ -369,7 +391,7 @@ describe('What this read', () => {
       improveStateFixture({ read: { ...base.read, dismissed: [{ kind: 'repeatCommand', mode: 'notNow', atMs: base.read.toAtMs!, bar: 0.03 }] } }),
     );
     const read = screen.getByTestId('harness-improve-read');
-    const panel = openPopover('harness-improve-info-read');
+    const panel = hintPanel('harness-improve-info-read');
     expect(panel).toHaveTextContent('42 sessions and 17 subagent runs from Nov 14 to Dec 12');
     expect(panel).toHaveTextContent('Numbers stay 120 days on this Mac');
     expect(read).toHaveTextContent('1 dismissed');
@@ -380,7 +402,7 @@ describe('What this read', () => {
 
   it('keeps the first-check notice once the header no longer shows it', () => {
     mount(improveStateFixture());
-    openPopover('harness-improve-info-read');
+    hintPanel('harness-improve-info-read');
     expect(screen.getByTestId('harness-improve-read-notice')).toHaveTextContent('keeps numbers only. Nothing is sent.');
   });
 });
@@ -412,25 +434,30 @@ describe('popovers', () => {
     await waitFor(() => expect(improve.actions.reload).toHaveBeenCalled());
   });
 
-  it('opens each explanation from its own (i), and Escape returns focus to it', () => {
+  it('explains each topic behind the shared hint, which Escape puts away while focus stays on it', () => {
     mount(improveStateFixture());
-    for (const id of ['harness-improve-info-checks', 'harness-improve-info-verdict', 'harness-improve-info-read']) {
-      const trigger = screen.getByTestId(id);
-      fireEvent.click(trigger);
-      const panel = screen.getByTestId(`${id}-panel`);
-      expect(trigger).toHaveAttribute('aria-expanded', 'true');
-      expect(panel).toHaveAttribute('data-transient-surface', 'anchored');
-      expect(document.activeElement).toBe(panel);
-      fireEvent.keyDown(panel, { key: 'Escape' });
-      expect(trigger).toHaveAttribute('aria-expanded', 'false');
-      expect(document.activeElement).toBe(trigger);
+    for (const [id, topic] of [
+      ['harness-improve-info-checks', 'How a check works'],
+      ['harness-improve-info-verdict', 'How a change is judged'],
+      ['harness-improve-info-read', 'What the last check read'],
+    ] as const) {
+      const hint = screen.getByTestId(id);
+      const button = within(hint).getByRole('button', { name: `About ${topic}` });
+      const tooltip = within(hint).getByRole('tooltip');
+      expect(button).toHaveAttribute('aria-describedby', tooltip.id);
+      expect(tooltip).toContainElement(screen.getByTestId(`${id}-panel`));
+      expect(tooltip).toHaveTextContent(topic);
+      button.focus();
+      fireEvent.keyDown(button, { key: 'Escape' });
+      expect(tooltip.className).not.toContain('group-focus-within:opacity-100');
+      expect(document.activeElement).toBe(button);
     }
+    expect(document.querySelector('svg.lucide-info')).toBeNull();
   });
 
-  it('says how a check works behind the header’s (i), not in the header', () => {
+  it('says how a check works behind the header’s hint, not in the header', () => {
     mount(improveStateFixture());
-    expect(screen.queryByText(/sends nothing/)).toBeNull();
-    expect(openPopover('harness-improve-info-checks')).toHaveTextContent('sends nothing, and changes no file until you keep a proposal');
+    expect(hintPanel('harness-improve-info-checks')).toHaveTextContent('sends nothing, and changes no file until you keep a proposal');
   });
 
   it('turns the background check off from the interval popover and reads again', async () => {
@@ -462,8 +489,8 @@ describe('popovers', () => {
 
   it('explains the starting point and the verdict in their own popovers', () => {
     mount(improveStateFixture({ proposals: [BIG_OUTPUT_PROPOSAL] }));
-    expect(openPopover('harness-improve-info-learning')).toHaveTextContent('Your starting point');
-    expect(openPopover('harness-improve-info-verdict')).toHaveTextContent('It judges once, after 15 sessions or 28 days');
+    expect(hintPanel('harness-improve-info-learning')).toHaveTextContent('Figures before a change');
+    expect(hintPanel('harness-improve-info-verdict')).toHaveTextContent('It judges once, after 15 sessions or 28 days');
   });
 });
 
@@ -472,49 +499,47 @@ describe('the status time', () => {
 
   it('reads a check that ended after the component clock last ticked as just now, never as a future time', () => {
     mount(improveStateFixture(), { now: checkedAtMs - 20_000 });
-    expect(screen.getByTestId('harness-improve-status')).toHaveTextContent('Checked just now · read 42 sessions · 17 subagent runs');
+    expect(screen.getByTestId('harness-improve-status').textContent).toBe('Checked just now · read 42 sessions');
     expect(screen.getByTestId('harness-improve-status')).not.toHaveTextContent(/in \d+ seconds/);
   });
 
   it('reads the same in Korean: just now, with no time ahead of now', () => {
     mount(improveStateFixture(), { now: checkedAtMs - 20_000, locale: 'ko' });
     const status = screen.getByTestId('harness-improve-status');
-    expect(status).toHaveTextContent('방금 점검 · 세션 42개 · 하위 에이전트 실행 17개를 읽었어요');
+    expect(status.textContent).toBe('방금 점검 · 세션 42개 읽음');
     expect(status).not.toHaveTextContent('후');
   });
 
-  it('counts sessions alone when no subagent ran', () => {
-    const fixture = improveStateFixture();
-    mount({ ...fixture, read: { ...fixture.read, subagents: 0 } }, { now: checkedAtMs - 20_000 });
-    expect(screen.getByTestId('harness-improve-status')).toHaveTextContent(/· read 42 sessions$/);
+  it('counts subagent runs behind What the last check read, not on the status line', () => {
+    mount(improveStateFixture(), { now: checkedAtMs - 20_000 });
+    expect(screen.getByTestId('harness-improve-status')).not.toHaveTextContent('subagent');
+    expect(hintPanel('harness-improve-info-read')).toHaveTextContent('42 sessions and 17 subagent runs');
   });
 
-  it('adds the sessions still being written, apart from what it read', () => {
+  it('puts the sessions still being written on a second line, apart from what it read', () => {
     const fixture = improveStateFixture();
     mount(
-      { ...fixture, read: { ...fixture.read, sessions: 3, subagents: 87, waitingSessions: 3 } },
+      { ...fixture, read: { ...fixture.read, sessions: 2, subagents: 87, waitingSessions: 3 } },
       { now: checkedAtMs - 20_000, locale: 'ko' },
     );
-    expect(screen.getByTestId('harness-improve-status').textContent).toBe(
-      '방금 점검 · 세션 3개 · 하위 에이전트 실행 87개를 읽었어요 · 진행 중인 세션 3개는 30분 쉬면 읽어요',
-    );
+    expect(screen.getByTestId('harness-improve-status').textContent).toBe('방금 점검 · 세션 2개 읽음');
+    expect(screen.getByTestId('harness-improve-waiting').textContent).toBe('아직 진행 중인 세션 3개는 끝나고 30분 뒤에 읽어요');
   });
 
-  it('names running subagent runs alone, and both together', () => {
+  it('names running subagent runs behind What the last check read, and running sessions on the second line', () => {
     const fixture = improveStateFixture();
     const { rerender } = mount({ ...fixture, read: { ...fixture.read, waitingSubagents: 1 } }, { now: checkedAtMs - 20_000 });
-    expect(screen.getByTestId('harness-improve-status')).toHaveTextContent(
-      /· 17 subagent runs · 1 subagent run still running is read after 30 idle minutes$/,
-    );
+    expect(screen.queryByTestId('harness-improve-waiting')).toBeNull();
+    expect(screen.getByTestId('harness-improve-read-waiting')).toHaveTextContent('1 subagent run still running is read 30 minutes after it ends.');
     rerender({ ...fixture, read: { ...fixture.read, waitingSessions: 2, waitingSubagents: 4 } });
-    expect(screen.getByTestId('harness-improve-status')).toHaveTextContent(
-      /· 2 sessions and 4 subagent runs still running are read after 30 idle minutes$/,
-    );
+    expect(screen.getByTestId('harness-improve-waiting')).toHaveTextContent('2 sessions still running are read 30 minutes after they end');
+    expect(screen.getByTestId('harness-improve-read-waiting')).toHaveTextContent('4 subagent runs still running are read 30 minutes after they end.');
   });
 
   it('says nothing of running sessions when there are none', () => {
     mount(improveStateFixture(), { now: checkedAtMs - 20_000 });
-    expect(screen.getByTestId('harness-improve-status')).not.toHaveTextContent('still running');
+    expect(screen.queryByTestId('harness-improve-waiting')).toBeNull();
+    expect(screen.queryByTestId('harness-improve-read-waiting')).toBeNull();
   });
 
   it('names minutes ago once a minute has passed', () => {
@@ -536,25 +561,34 @@ describe('the right column', () => {
     const tallies = screen.getByTestId('harness-improve-tallies');
     expect(tallies.querySelector('[data-tally="kept"]')).toHaveTextContent('kept2');
     expect(tallies.querySelector('[data-tally="helped"]')).toHaveTextContent('helped1');
+    expect(tallies.querySelector('[data-tally="helped"] dd')!.className).toContain('--color-success-text-a92');
     expect(tallies.querySelector('[data-tally="watching"]')).toHaveTextContent('watching1');
     expect(screen.getByTestId('harness-improve-since')).not.toHaveTextContent(/points|streak|score/i);
   });
 
-  it('shows the starting point and the last two weeks, and every week in a dialog', () => {
+  it('keeps Helped in the secondary ink while nothing has helped', () => {
+    mount(improveStateFixture({ kept: [keptFixture()] }));
+    const helped = screen.getByTestId('harness-improve-tallies').querySelector('[data-tally="helped"] dd')!;
+    expect(helped).toHaveTextContent('0');
+    expect(helped.className).not.toContain('--color-success-text-a92');
+    expect(helped.className).toContain('--color-text-secondary');
+  });
+
+  it('shows the week before the first check and this week, and every week in a dialog', () => {
     const state = improveStateFixture();
     const row = state.weekly.rows[0]!;
     row.weeks = [{ weekAtMs: row.weeks[0]!.weekAtMs - 7 * 86_400_000, value: 40_000 }, ...row.weeks];
     mount(state);
     const weekly = screen.getByTestId('harness-improve-weekly');
-    expect(within(weekly).getAllByRole('columnheader')).toHaveLength(4);
+    expect(within(weekly).getAllByRole('columnheader')).toHaveLength(3);
     fireEvent.click(within(weekly).getByTestId('harness-improve-all-weeks'));
     const dialog = screen.getByTestId('harness-improve-all-weeks-dialog');
-    expect(within(dialog).getAllByRole('columnheader').map((cell) => cell.getAttribute('aria-label'))).toEqual([
-      null,
-      null,
+    expect(within(dialog).getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual([
+      'What is counted',
+      'Before the first checkWeek of Nov 16',
       'Week of Nov 23',
       'Week of Nov 30',
-      'Week of Dec 7',
+      'This weekfrom Dec 7',
     ]);
   });
 });
