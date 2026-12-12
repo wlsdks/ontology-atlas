@@ -14,8 +14,8 @@
 #
 # The specs run on `macos-15`, the system the app ships on and authors run specs on, so a red run
 # reproduces locally. The built folders are built once on Linux and downloaded. A free account runs
-# five macOS jobs at once: four shards and the surfaces; a sixth job, the quarantined specs, waits
-# for the first slot that frees.
+# five macOS jobs at once: three shards and the surfaces, which take about 80 s, so a pull request's
+# macOS lint and test find two slots. The quarantined specs take one of them when any are listed.
 #
 # A whole run runs the journeys alone. The measurement specs (`tests/e2e/post-merge-specs.ts`)
 # measure in Chromium what the Mac app draws in WebKit, so `playwright.config.ts` leaves them out
@@ -33,7 +33,7 @@ on:
         required: false
         default: ""
       measure:
-        description: "On a whole run (empty plan_from), also run every measurement spec (about 8 more minutes per shard)"
+        description: "On a whole run (empty plan_from), also run every measurement spec (about 11 more minutes per shard)"
         required: false
         type: boolean
         default: false
@@ -201,25 +201,26 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-  # Four shards of two workers each: a macos-15 runner has three cores, and the free account runs
-  # five macOS jobs at once, which the shards and the surfaces fill. A shard's wall time is its
-  # test-seconds over its two workers. Run 46396810662 (2026-11-30) summed 9,581 test-seconds; less
-  # the measurements and the 40 ms faked-runtime answers, a whole run keeps about 5,040, which those
-  # timings (`pnpm e2e:durations`) balance into four shards of 10.5 minutes.
+  # Three shards of two workers each: a macos-15 runner has three cores, and the free account runs
+  # five macOS jobs at once. Four shards and the surfaces filled all five: on 2026-12-12 (to 07:50
+  # UTC) 29 of 31 waits over a minute for a macOS runner fell inside a whole run, up to 402 s for a
+  # pull request, and the run's own shards waited up to 710 s. Six whole runs spent 38.5
+  # shard-minutes on average, so three shards take about 13 minutes; the release they admit
+  # builds its macOS app for 23 to 30. `pnpm e2e:durations` balances the shards.
   suite:
-    name: Browser suite (macOS ${{ matrix.shard }}/4)
+    name: Browser suite (macOS ${{ matrix.shard }}/3)
     needs: [changes, build]
     if: ${{ !cancelled() }}
     runs-on: macos-15
-    # budget: 810s (predicted, not yet measured: the widest of four shards balanced over run
-    # 46396810662's timings for the journeys alone, 10.5 minutes, plus setup; the cold path adds the
-    # bounded browser install, whose 12-minute worst case ci-bounded-network.contract.test.ts owns).
-    # A run dispatched with `measure` adds the measurements: about 21 minutes, predicted the same way.
+    # budget: 960s (predicted from six whole runs on 2026-12-12, 38.5 shard-minutes on average over three
+    # shards, plus imbalance; the cold path adds the bounded browser install, whose 12-minute worst
+    # case ci-bounded-network.contract.test.ts owns). A run dispatched with `measure` adds about 11
+    # minutes to each shard, predicted from the 8 it added to each of four.
     timeout-minutes: 32
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3]
     env:
       ACTIVE: ${{ needs.changes.outputs.playwright != 'skip' }}
       CI_IMPACT_PLAN: ${{ needs.changes.outputs.plan }}
@@ -254,9 +255,9 @@ jobs:
         if: env.ACTIVE == 'true'
         uses: ./.github/actions/setup-playwright
 
-      - name: Run browser evidence (shard ${{ matrix.shard }}/4)
+      - name: Run browser evidence (shard ${{ matrix.shard }}/3)
         if: env.ACTIVE == 'true'
-        run: node scripts/ci/run-ci-lane.mjs --lane=e2e --shard=${{ matrix.shard }}/4
+        run: node scripts/ci/run-ci-lane.mjs --lane=e2e --shard=${{ matrix.shard }}/3
         env:
           CI: true
 

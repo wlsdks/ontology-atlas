@@ -175,14 +175,13 @@ succeeded. No browser spec runs before merge. The browser suite (`e2e.yml`)
 runs after merge on `macos-15`, never on a schedule: on a release tag when
 `pnpm desktop:release-run` dispatches it, and on any branch dispatched by hand.
 A whole run (a dispatch with an empty `plan_from`) is
-titled `Browser suite: whole run` and runs every journey spec on four shards,
-the static-export and web-surface specs on a fifth runner, and the quarantined
-specs on a sixth that waits for the first free slot and never turns the run
-red. The measurement specs (`tests/e2e/post-merge-specs.ts`: frames, motion,
+titled `Browser suite: whole run` and runs every journey spec on three shards,
+the static-export and web-surface specs on a fourth runner, and the quarantined
+specs on one more that never turns the run red. The measurement specs (`tests/e2e/post-merge-specs.ts`: frames, motion,
 geometry, width and locale sweeps) stay out of a whole run; they run when
 `checks:changed` or a planned dispatch maps a change to them, and all of them in
 a whole run dispatched with `-f measure=true` (`PLAYWRIGHT_MEASUREMENTS=1`,
-about 8 more minutes per shard). Contrast audits are no drawing measurement and
+about 11 more minutes per shard). Contrast audits are no drawing measurement and
 run in every whole run. A stable release publishes
 only over a green whole run on its own commit. The author proves screens before
 merge: `pnpm checks:changed` names the mapped specs, and they run locally on
@@ -238,7 +237,7 @@ before relying on it.
 | Checks · Required checks | 10 s | not yet measured | the one context `main` requires: plan, gates, unit and MCP each `success` |
 | Checks · MCP program | — | not yet measured; the per-lane build took 102-114 s median before it moved here | the one build of the MCP program a run's lanes start |
 | Browser surfaces (macOS) | 180 s | 159 s (run 45020130503, 2026-11-22: setup 46 s, static 27 s, web 49 s) | static-export-only behaviour, the unattended gateway; every whole run, so before a stable release |
-| Browser suite (macOS x3) | 1400 s | 16.3, 21.3 and 23.3 min per shard before rebalancing, 25 min end to end, no queue; 6,605 test-seconds against 4,071 on Linux (run 45020130503, 2026-11-22) | rendered journeys and measurements; dispatched before a stable release and by hand, never before merge |
+| Browser suite (macOS x3) | 960 s | predicted: six whole runs on 2026-12-12 spent 38.5 shard-minutes on average over four shards | rendered journeys; dispatched before a stable release and by hand, never before merge |
 | Vault freshness | 30 s | 24 s avg | frontmatter integrity and node drift (FYI, never fails the PR) |
 | **Native Rust, wall clock** | — | 15-19 min before 2026-11-29 (macOS cut at its 15-minute limit; Windows 961-1,326 s in the train runs of 2026-11-29) | — |
 | Native · portable Rust crates on Linux | 360 s | estimated; ontology-graph's adversarial vaults ran 74 s on an M-series laptop | the crates whose answer is the same on every OS |
