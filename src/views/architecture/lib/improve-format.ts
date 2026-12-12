@@ -154,14 +154,6 @@ export function ticksShown(rows: readonly HarnessImproveWeeklyRow[], first: numb
   return rows.some((row) => row.ticks.some((tick) => weekIndexOf(row.weeks, tick.atMs) >= first));
 }
 
-/**
- * Whether this week has no figure in any row yet: no settled session counted toward it. The view
- * model carries no per-week session count, so this is the one "too early" it can tell.
- */
-export function thisWeekEmpty(rows: readonly HarnessImproveWeeklyRow[]): boolean {
-  return rows.length > 0 && rows.every((row) => (row.weeks.at(-1)?.value ?? null) === null);
-}
-
 /** The last path segment of a repository root, as `action.neverHint` names it. */
 export function repositoryName(root: string): string {
   return root.split(/[\\/]+/).filter(Boolean).pop() ?? root;

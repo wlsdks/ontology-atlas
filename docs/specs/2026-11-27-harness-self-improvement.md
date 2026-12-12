@@ -207,8 +207,8 @@ notification, toast, sound or card announces it.
 | Brief subagents narrowly | subagent runs over 80 tool calls | tool calls per subagent run | context tokens of turns after the 80th call |
 | Run long commands in the background | Bash or Agent calls over 180 s, not `run_in_background` | minutes past 3 in such calls | minutes past 3 |
 
-**Raising and ranking.** A kind is raised when its pattern shows in 2 sessions or runs or more in
-the last 7 days and its net share is 2% or more. Net share is the weekly cost's share minus the
+**Raising and ranking.** A kind is raised when its pattern shows in 2 sessions or more in the last
+7 days (subagent runs count by the session that started them) and its net share is 2% or more. Net share is the weekly cost's share minus the
 habit note's: its index line's bytes ÷ 4 × the last 7 days' turns ÷ their context tokens. Ranked by
 net share; at most three show, each keepable at once, and the rail count is how many show. An
 offered proposal whose pattern falls under the bar at a later check is withdrawn.
@@ -258,7 +258,9 @@ Replaces the earlier trend and "healthy" text. From the first check, in this ord
 - **Your figures, week by week** (`since.weeklyTitle`), the anchor: one row per kind raised at any
   check (`figures.*`), the first column `since.startingPoint` (the first check's backfilled week),
   then one column per week (`since.week`), each cell that week's figure per session (`—` with no
-  session), a tick where a Keep fell (`since.tick`). Measured only; no cause is claimed.
+  session), a tick where a Keep fell (`since.tick`). Each column head says how many sessions it
+  averages, a subagent run counted as its session (`since.sessions`); this week under 3 sessions reads `since.fewSessions`. Measured only;
+  no cause is claimed.
 - **Kept changes** (`since.tableTitle`, `since.col*`): date, change, figure, `since.beforeAfter`
   (after `—` until judged), and `since.watching` or a `verdict.*` with `StateDot`.
 - An (i) beside the kept table opens how a change is judged (below).
@@ -576,3 +578,6 @@ None. Decided on the owner's words: on once a repository is connected, after a s
   `noticed.slowHook` and `windows.body` drop the Setup and Architecture names;
   three tallies head Since you started; the rail opens the arrival tab. The check, ledger,
   proposals, Keep, Undo, verdict and notice-gate contracts are unchanged.
+- 2026-12-12: a pattern counts sessions, not subagent runs, matching `windows.looksForNote`; the
+  evidence table takes each session's largest row before a second row of one session; each weekly
+  column names its session count and this week under 3 sessions is too early to read.

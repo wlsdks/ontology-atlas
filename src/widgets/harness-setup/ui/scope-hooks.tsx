@@ -9,7 +9,6 @@ import {
   type ScopeFinding,
   type ScopeFindings,
   type ScopeHeading,
-  type ScopeHookTag,
 } from '@/entities/agent-scopes';
 import { cn } from '@/shared/lib/cn';
 import type { HarnessScopes, ScopeFile, ScopeHook, ScopeTool } from '@/shared/lib/harness-scopes/tauri-harness-scopes';
@@ -19,7 +18,7 @@ import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
 import { hookSentence, joinedMatcher } from '../lib/hook-sentence';
 import type { SetupGroupId, SetupItem } from '../model/harness-setup';
-import { displayPath, hookTitle, isPlainScriptCall, reportItemFor, rowTags, scopeOptionKey, type ScopeHookGroup, type ScopeHookRow } from '../model/scope-hook-groups';
+import { displayPath, hookTitle, isPlainScriptCall, reportItemFor, rowTags, scopeOptionKey, type ScopeHookGroup, type ScopeHookRow, type ScopeRowTag } from '../model/scope-hook-groups';
 import { excerptWindow, ExcerptFooter } from './HarnessExcerpt';
 import { Breakable, BREAKABLE } from './Breakable';
 import { HarnessToolGlyphs } from './HarnessToolGlyphs';
@@ -190,12 +189,17 @@ function FileNotes({ file, scopes, t }: { file: ScopeFile; scopes: HarnessScopes
   );
 }
 
-function HookTags({ tags, t }: { tags: readonly ScopeHookTag[]; t: TranslateFn }) {
-  const say = t as unknown as (key: string) => string;
+/** The two-files message key for a row tag: the whole row, or only the tools `part` names. */
+function twoFilesKey(tag: Extract<ScopeRowTag, { kind: 'two-files' }>, suffix: '' | 'Hint'): string {
+  return `scopes.tag.${tag.tool === 'codex' ? 'twoFilesCodex' : 'twoFilesClaude'}${tag.part ? 'Part' : ''}${suffix}`;
+}
+
+function HookTags({ tags, t }: { tags: readonly ScopeRowTag[]; t: TranslateFn }) {
+  const say = t as unknown as (key: string, values?: Record<string, string>) => string;
   const labels = [
     ...tags.map((tag) =>
       tag.kind === 'work-status' ? ['work-status', say('scopes.tag.workStatus')]
-      : ['two-files', say(tag.tool === 'codex' ? 'scopes.tag.twoFilesCodex' : 'scopes.tag.twoFilesClaude')],
+      : ['two-files', say(twoFilesKey(tag, ''), { tools: tag.part?.join(', ') ?? '' })],
     ),
   ];
   if (labels.length === 0) return null;
@@ -497,7 +501,7 @@ export function ScopeHookDetail({
   const sentence = hookSentence(hook.event, joinedMatcher(entries.map((entry) => entry.matcher)), hook.async === true);
   const matchers = [...new Set(entries.flatMap((entry) => (entry.matcher ? [entry.matcher] : [])))];
   const reach = reachKey(file);
-  const others = (tag: ScopeHookTag) => (tag.kind === 'two-files' ? tag.otherPaths.map((path) => displayPath(path, scopes)) : []);
+  const others = (tag: ScopeRowTag) => (tag.kind === 'two-files' ? tag.otherPaths.map((path) => displayPath(path, scopes)) : []);
   const notes = [
     ...(file.tool === 'codex' ? [{ key: 'approval', text: say('hookApprovalGateHint') }] : []),
     ...tags.map((tag) => ({
@@ -505,8 +509,9 @@ export function ScopeHookDetail({
       text:
         tag.kind === 'work-status' ?
           say('scopes.tag.workStatusHint')
-        : say(tag.tool === 'codex' ? 'scopes.tag.twoFilesCodexHint' : 'scopes.tag.twoFilesClaudeHint', {
+        : say(twoFilesKey(tag, 'Hint'), {
             files: [displayPath(file.path, scopes), ...others(tag)].join(', '),
+            tools: tag.part?.join(', ') ?? '',
           }),
     })),
   ];

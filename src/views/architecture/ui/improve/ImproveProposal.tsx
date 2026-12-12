@@ -9,7 +9,7 @@ import type {
 } from '@/shared/lib/harness-improve/tauri-harness-improve';
 import { useCopyFeedback } from '@/shared/lib/clipboard/use-copy-feedback';
 import { cn } from '@/shared/lib/cn';
-import { Button, CompactCopyButton, RowDisclosure } from '@/shared/ui';
+import { Button, CompactCopyButton, Disclosure, RowDisclosure } from '@/shared/ui';
 import { DisclosureMark } from '@/shared/ui/controls/row-disclosure';
 import { CountPips } from '@/shared/ui/measure';
 
@@ -32,11 +32,12 @@ export type ProposalOutcome =
   | { state: 'undone'; file: string; noteEdited: boolean }
   | { state: 'refused'; error: HarnessImproveWriteError | null };
 
-const CARD = 'rounded-card border border-[color:var(--color-border-soft)] bg-[color:var(--color-overlay-1)]';
+/** One proposal in the list: a hairline under it and no frame, as the other Harness tabs draw a row. */
+const ROW = 'border-b border-[color:var(--color-border-soft)]';
 const SECTION_TITLE = 'text-label font-[var(--font-weight-emphasis)] text-[color:var(--color-text-tertiary)]';
 const PROSE = 'max-w-[var(--measure-prose)] text-body text-[color:var(--color-text-secondary)]';
 /** The body sits under the title, past the rank, from the width where the rank has room beside it. */
-const BODY_INSET = 'px-4 @min-[40rem]/harness:pl-14';
+const BODY_INSET = 'px-2.5 @min-[40rem]/harness:pl-[2.875rem]';
 const DASH = '—';
 
 function ruleText(t: ImproveT, proposal: HarnessImproveProposal): ImproveRuleText {
@@ -49,7 +50,7 @@ function Rank({ rank }: { rank: number }) {
   return (
     <span
       aria-hidden
-      className="grid size-6 flex-none place-items-center rounded-chip bg-[color:var(--color-overlay-2)] text-label font-[var(--font-weight-emphasis)] tabular-nums text-[color:var(--color-text-secondary)]"
+      className="w-6 flex-none self-start text-body-lg tabular-nums text-[color:var(--color-text-tertiary)]"
     >
       {rank}
     </span>
@@ -150,7 +151,7 @@ function ProposalBody({ proposal, actions, t }: { proposal: HarnessImprovePropos
   const locale = useLocale();
   const preview = keepPreview(proposal.file, ruleText(t, proposal));
   return (
-    <div className={cn('flex flex-col gap-5 border-t border-[color:var(--color-divider)] pb-4 pt-4', BODY_INSET)}>
+    <div className={cn('flex flex-col gap-5 pb-6 pt-1', BODY_INSET)}>
       <div className="flex flex-col gap-1.5">
         <p className={cn(PROSE, 'text-[color:var(--color-text-primary)]')} data-testid="harness-improve-problem">
           {problemText(t, proposal, locale)}
@@ -162,10 +163,11 @@ function ProposalBody({ proposal, actions, t }: { proposal: HarnessImprovePropos
       <LearningLine proposal={proposal} t={t} />
 
       {proposal.evidence.length > 0 ? (
-        <section className="flex flex-col gap-2">
-          <h4 className={SECTION_TITLE}>{t('evidence.title')}</h4>
-          <EvidenceTable proposal={proposal} t={t} />
-        </section>
+        <Disclosure summary={t('evidence.title')} summaryTestId="harness-improve-evidence-toggle">
+          <div className="pt-2">
+            <EvidenceTable proposal={proposal} t={t} />
+          </div>
+        </Disclosure>
       ) : null}
 
       <section className="flex flex-col gap-2">
@@ -272,7 +274,7 @@ function SettledProposal({
 }) {
   const format = useFormatter();
   return (
-    <li data-testid="harness-improve-proposal" data-kind={proposal.kind} data-outcome={outcome.state} className={cn(CARD, 'flex flex-col gap-2 px-4 py-3.5')}>
+    <li data-testid="harness-improve-proposal" data-kind={proposal.kind} data-outcome={outcome.state} className={cn(ROW, 'flex flex-col gap-2 px-2.5 py-3.5')}>
       <div className="flex items-center gap-3">
         <Rank rank={rank} />
         <h3 className="min-w-0 text-body-lg font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{kindTitle(t, proposal.kind)}</h3>
@@ -310,8 +312,8 @@ function SettledProposal({
 }
 
 /**
- * One numbered proposal card. Its head says what it is and what it costs; open, it shows the
- * problem, the sessions it showed in, the change as a diff, then Keep and Dismiss.
+ * One numbered proposal row. Its head says what it is and what it costs; open, it shows the
+ * problem, the sessions it showed in behind one press, the change as a diff, then Keep and Dismiss.
  */
 export function ImproveProposal({
   proposal,
@@ -345,7 +347,7 @@ export function ImproveProposal({
     return <SettledProposal proposal={proposal} rank={rank} outcome={outcome} busy={busy} onUndo={onUndo} t={t} />;
   }
   return (
-    <li data-testid="harness-improve-proposal" data-kind={proposal.kind} data-open={open} className={CARD}>
+    <li data-testid="harness-improve-proposal" data-kind={proposal.kind} data-open={open} className={ROW}>
       <h3>
         <button
           type="button"
@@ -353,7 +355,7 @@ export function ImproveProposal({
           aria-controls={bodyId}
           data-testid="harness-improve-proposal-toggle"
           onClick={onToggle}
-          className="grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-card px-4 py-3.5 text-left outline-offset-[-2px] transition-colors hover:bg-[color:var(--color-overlay-1)]"
+          className="grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-chip px-2.5 py-3.5 text-left outline-offset-[-2px] transition-colors hover:bg-[color:var(--color-overlay-1)]"
         >
           <Rank rank={rank} />
           <span className="flex min-w-0 flex-col gap-0.5">

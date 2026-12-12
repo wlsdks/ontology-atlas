@@ -14,7 +14,13 @@
     "proposals": [],
     "schema": 1,
     "weekly": {
-      "rows": []
+      "figureRule": 2,
+      "rows": [],
+      "startingSessions": 10,
+      "thisWeekEarly": true,
+      "weekSessions": [
+        0
+      ]
     }
   },
   "findingsOverLedger": {
@@ -134,15 +140,15 @@
           },
           {
             "agent": null,
-            "atMs": 1795540413503,
-            "figure": 18001.0,
-            "session8": "881688f9"
-          },
-          {
-            "agent": null,
             "atMs": 1795684107002,
             "figure": 18001.0,
             "session8": "96dd31e1"
+          },
+          {
+            "agent": null,
+            "atMs": 1795871492198,
+            "figure": 18001.0,
+            "session8": "2739dee1"
           }
         ],
         "file": "atlas-big-output.md",
@@ -166,6 +172,7 @@
     ],
     "schema": 1,
     "weekly": {
+      "figureRule": 2,
       "rows": [
         {
           "kind": "longSession",
@@ -199,6 +206,11 @@
             }
           ]
         }
+      ],
+      "startingSessions": 18,
+      "thisWeekEarly": true,
+      "weekSessions": [
+        0
       ]
     }
   },

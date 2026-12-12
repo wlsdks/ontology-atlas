@@ -222,8 +222,9 @@ person or the agent wrote. It sends nothing, and its end raises no toast, card o
   command's output, brief subagents narrowly, run long commands in the background, wait for one
   notice instead of checking again, and take turns on heavy commands that overlap another
   session's (with an (i) on how sessions share one Mac). Each shows
-  the problem, where it happened (session short id, time, figure), the diff of the new note and
-  its one index line, and the bytes it adds at every session start. A kind needs the pattern in
+  the problem, where it happened behind one press (session short id, time, figure), the diff of
+  the new note and its one index line, and the bytes it adds at every session start. The proposals
+  are rows between hairlines, never cards that hold other frames. A kind needs the pattern in
   two sessions; a kind whose starting point has fewer sessions is still keepable and says how many
   more it needs.
 - **Nothing is written until Keep.** Keep writes one new note in Claude Code's memory folder and
