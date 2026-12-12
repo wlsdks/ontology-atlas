@@ -158,8 +158,10 @@ answer per call (`src-tauri/src/harness_improve/analysis/waits.rs`, decision `62
 
 **Overlap.** For each long command of a session, the seconds during which at least one long
 command of another session file of this repository also ran. Calls in the same file never overlap
-each other; a subagent and its parent are different files. *Peak* is the most long commands
-running at one instant in the last 7 days.
+each other; a subagent and its parent are different files. A session's figure and cost are clock
+time: a stretch in which several of its files overlap at once counts once, so the share of turn
+time stays within the turn time it divides by. *Peak* is the most long commands running at one
+instant in the last 7 days.
 
 **One ledger field.** Per session file, the start and end times of its long commands, at most 200,
 newest kept. They are numbers already read (`reader.rs:370-380`), inside exception sixteen's
@@ -399,3 +401,9 @@ first). No new read (reverse: Later 4 or 8 under a record).
   The classifier reads substitutions inside double quotes, and counts as work `curl` sending or
   saving, `sort -o`, `>&` into a file and `gh … -c`/`-w`. Re-measured on the owner's last 3 days:
   607 waiting turns against 1,067 by the text pattern.
+- 2026-12-12: the overlap cost summed each parallel subagent's overlap, so eleven at once counted
+  eleven times against the lead session's turn time and a proposal read 137% of it; a session's
+  overlap is now its clock time, shared among its files by their own overlap.
+- 2026-12-12: findings record the rule their weekly starting points were counted under
+  (`FIGURE_RULE`); one kept from an earlier rule is counted again at the next check, so a
+  starting point is never set against weeks counted another way.

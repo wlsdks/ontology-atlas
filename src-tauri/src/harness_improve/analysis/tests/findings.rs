@@ -398,3 +398,48 @@ fn no_planted_text_leaves_the_findings() {
         assert!(!text.contains(planted), "{planted} leaked into {text}");
     }
 }
+
+fn wide(session8: &str, started_at_ms: u64, calls: f64) -> SessionRow {
+    showing(
+        session8,
+        started_at_ms,
+        Kind::WideSubagent,
+        calls,
+        500_000.0,
+    )
+}
+
+#[test]
+fn wide_subagents_of_one_session_raise_nothing() {
+    let sessions = vec![
+        wide("aaaaaaa1", NOW - 2 * DAY_MS, 300.0),
+        wide("aaaaaaa1", NOW - DAY_MS, 200.0),
+    ];
+    assert!(check(sessions, NOW, None).proposals.is_empty());
+}
+
+#[test]
+fn evidence_shows_each_sessions_largest_before_a_sessions_second() {
+    let mut sessions: Vec<SessionRow> = (0..6)
+        .map(|index| {
+            wide(
+                "aaaaaaa1",
+                NOW - 2 * DAY_MS + index * 60_000,
+                400.0 - index as f64,
+            )
+        })
+        .collect();
+    sessions.push(wide("bbbbbbb2", NOW - DAY_MS, 120.0));
+    let found = check(sessions, NOW, None);
+    let shown: Vec<(&str, f64)> = found.proposals[0]
+        .evidence
+        .iter()
+        .map(|row| (row.session8.as_str(), row.figure))
+        .collect();
+    assert_eq!(shown.len(), 5);
+    assert!(
+        shown.contains(&("bbbbbbb2", 120.0)),
+        "the second session shows: {shown:?}"
+    );
+    assert_eq!(shown[0], ("aaaaaaa1", 400.0), "rows stay largest first");
+}

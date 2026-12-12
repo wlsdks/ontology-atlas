@@ -4,11 +4,12 @@
 //! `day_at_ms` uses a day boundary, UTC midnight.
 
 use super::units::{mean, units};
+use super::verdict::MIN_SESSIONS;
 use super::WEEK_MS;
 use crate::harness_improve::contract::{
-    Findings, Kind, LedgerKeep, SessionRow, Tick, WeekCell, Weekly, WeeklyRow,
+    Findings, Kind, LedgerKeep, SessionRow, Tick, WeekCell, Weekly, WeeklyRow, FIGURE_RULE,
 };
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// Where the weeks begin: the first week cell any earlier check drew, else this check.
 fn anchor(previous: Option<&Findings>, now_ms: u64) -> u64 {
@@ -30,6 +31,19 @@ fn week_mean(rows: &[&SessionRow], kind: Kind, from: u64, to: u64) -> Option<f64
     mean(&values)
 }
 
+/// When each session began: its earliest file, a subagent run being a file of its session, as
+/// `units` places a session's figure in a week. O(rows log rows).
+fn session_starts(rows: &[&SessionRow]) -> Vec<u64> {
+    let mut starts: BTreeMap<&str, u64> = BTreeMap::new();
+    for row in rows {
+        let start = starts
+            .entry(row.session8.as_str())
+            .or_insert(row.started_at_ms);
+        *start = (*start).min(row.started_at_ms);
+    }
+    starts.into_values().collect()
+}
+
 pub(super) fn weekly(
     rows: &[&SessionRow],
     raised: &[Kind],
@@ -48,13 +62,14 @@ pub(super) fn weekly(
         .chain(raised.iter().copied())
         .chain(keeps.iter().map(|keep| keep.kind))
         .collect();
+    let same_rule = previous.is_some_and(|findings| findings.weekly.figure_rule == FIGURE_RULE);
     let weeks = now_ms.saturating_sub(start) / WEEK_MS + 1;
     let rows_out = kinds
         .into_iter()
         .map(|kind| {
             let starting_point = match earlier.iter().find(|row| row.kind == kind) {
-                Some(row) => row.starting_point,
-                None => week_mean(rows, kind, start.saturating_sub(WEEK_MS), start),
+                Some(row) if same_rule => row.starting_point,
+                _ => week_mean(rows, kind, start.saturating_sub(WEEK_MS), start),
             };
             let mut ticks: Vec<Tick> = keeps
                 .iter()
@@ -81,7 +96,31 @@ pub(super) fn weekly(
             }
         })
         .collect();
-    Weekly { rows: rows_out }
+    let starts = session_starts(rows);
+    let sessions_in = |from: u64, to: u64| -> u32 {
+        let count = starts.iter().filter(|at| (from..to).contains(at)).count();
+        u32::try_from(count).unwrap_or(u32::MAX)
+    };
+    let starting_sessions = previous
+        .filter(|_| same_rule)
+        .and_then(|findings| findings.weekly.starting_sessions)
+        .unwrap_or_else(|| sessions_in(start.saturating_sub(WEEK_MS), start));
+    let week_sessions: Vec<u32> = (0..weeks)
+        .map(|index| {
+            let from = start + index * WEEK_MS;
+            sessions_in(from, from + WEEK_MS)
+        })
+        .collect();
+    let this_week_early = week_sessions
+        .last()
+        .is_some_and(|count| *count < MIN_SESSIONS);
+    Weekly {
+        rows: rows_out,
+        starting_sessions: Some(starting_sessions),
+        week_sessions,
+        this_week_early,
+        figure_rule: FIGURE_RULE,
+    }
 }
 
 /// `since.delta`: the sum of the Keep rows' byte deltas, kept changes only; `Some` only when

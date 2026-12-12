@@ -24,10 +24,10 @@
   },
   "error": {
     "git": "이 저장소의 Git 기록을 읽지 못해서 어떤 경로도 판단하지 않았어요: {reason}",
-    "folder": "{path}를 열지 못했어요: {reason}. 바뀐 것은 없어요.",
-    "changedSince": "점검 뒤에 {file}가 바뀌어서 Atlas는 바꾸지 않았어요. 다음 점검이 지금 줄을 기준으로 다시 제안해요.",
+    "folder": "{path} 폴더를 열지 못했어요: {reason}. 바뀐 것은 없어요.",
+    "changedSince": "점검 뒤에 {file} 파일이 바뀌어서 Atlas는 바꾸지 않았어요. 다음 점검이 지금 줄을 기준으로 다시 제안해요.",
     "writeFailed": "{file}에 쓰지 못했어요: {reason}. 파일은 그대로예요.",
-    "undoChanged": "Atlas가 쓴 뒤에 {file}가 바뀌어 Atlas가 바꾼 부분이 더 이상 없어서 아무것도 되돌리지 않았어요.",
+    "undoChanged": "Atlas가 쓴 뒤에 {file} 파일이 바뀌어 Atlas가 바꾼 부분이 더 이상 없어서 아무것도 되돌리지 않았어요.",
     "noteEdited": "Atlas가 쓴 뒤에 {note} 파일을 고치셔서, Atlas는 그 파일을 그대로 두고 목차 줄만 지웠어요."
   },
   "managed": {
@@ -70,7 +70,7 @@
     "removes": "세션을 시작할 때마다 −{bytes}"
   },
   "proposal": {
-    "more": "이 뒤로 순위가 낮은 제안 {count}개",
+    "more": "제안을 적용하거나 넘기면 순위가 낮은 제안 {count}개가 차례로 나와요.",
     "scopePersonal": "나에게만 적용돼요. 이 Mac의 Claude Code 메모리이고 커밋되지 않아요.",
     "costTokens": "최근 7일 맥락의 {share}(토큰 {tokens} 개)",
     "costMinutes": "최근 7일 턴 시간의 {share}({minutes})",
@@ -113,11 +113,11 @@
     },
     "unlisted": {
       "title": "목차에 없는 메모",
-      "problem": "{note}는 {date}에 마지막으로 바뀌었고 목차에 없어서 Claude Code가 세션 시작 때 보지 못해요. 적용하기 전에 아래에서 읽어 보세요."
+      "problem": "{note} 메모는 {date}에 마지막으로 바뀌었고 목차에 없어서 Claude Code가 세션 시작 때 보지 못해요. 적용하기 전에 아래에서 읽어 보세요."
     },
     "staleNote": {
       "title": "사라진 파일에 관한 메모",
-      "problem": "{note}가 가리키는 파일이 모두 사라졌어요: {paths}."
+      "problem": "{note} 메모가 가리키는 파일이 모두 사라졌어요: {paths}."
     },
     "waitTurns": {
       "title": "다시 확인하지 말고 알림 한 번을 기다리기",
@@ -154,9 +154,9 @@
   },
   "change": {
     "title": "바뀌는 내용",
-    "newNote": "새 메모 {file}과 목차 끝의 한 줄",
+    "newNote": "새 메모 파일 {file} 하나와 목차 끝의 한 줄",
     "lines": "메모 {files}개의 {count}줄",
-    "deleteNote": "{note}와 목차의 그 줄 삭제"
+    "deleteNote": "{note} 메모와 목차의 그 줄 삭제"
   },
   "effect": {
     "habit": "적용하면 Atlas가 다음 세션들의 같은 수치를 전과 비교해서 효과가 있었는지 알려 줘요.",
@@ -180,7 +180,7 @@
   },
   "noticed": {
     "title": "발견했지만 바꿀 것은 없음",
-    "slowHook": "{hook}가 {runs}번 실행에 평균 {average} 걸렸어요. 전체 hook은 턴 시간의 {share}를 썼어요. 어느 설정 파일이 실행하는지는 가드레일이나 검증 탭에 있어요.",
+    "slowHook": "{hook} 훅이 {runs}번 실행에 평균 {average} 걸렸어요. 전체 훅은 턴 시간의 {share}를 썼어요. 어느 설정 파일이 실행하는지는 가드레일이나 검증 탭에 있어요.",
     "gone": "{note}의 {old}는 커밋 {commit}에서 삭제됐고 Git에 새 위치가 없어요. 그 줄은 직접 고쳐 주세요.",
     "similar": "{first}와 {second}는 거의 같은 내용이에요. 같다면 직접 합쳐 주세요.",
     "overLimit": "Claude Code는 목차의 처음 {lineLimit}줄 또는 {byteLimit}까지만 읽어요. {line}번째 줄부터는 읽히지 않아요."
@@ -299,6 +299,7 @@
     "nextAdds": "{rank, plural, =2 {제안 2를} =4 {제안 4를} =5 {제안 5를} other {제안 #을}} 적용하면 +{bytes}",
     "thisWeek": "이번 주",
     "thisWeekFrom": "{date}부터",
+    "sessions": "세션 {count}개",
     "fewSessions": "이번 주는 세션이 적어서 아직 비교하기 일러요.",
     "tickLegend": "적용한 주",
     "proposalTag": "제안 {rank}"

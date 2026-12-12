@@ -131,10 +131,21 @@ describe('rowTags', () => {
       [edit, [{ kind: 'two-files' as const, tool: 'claude-code' as const, otherPaths: ['/r/.claude/settings.local.json', '/h/.claude/settings.json'] }, { kind: 'work-status' as const }]],
     ]);
     expect(rowTags([bash, edit], (entry) => tags.get(entry) ?? [])).toEqual([
-      { kind: 'two-files', tool: 'claude-code', otherPaths: ['/r/.claude/settings.local.json', '/h/.claude/settings.json'] },
+      { kind: 'two-files', tool: 'claude-code', otherPaths: ['/r/.claude/settings.local.json', '/h/.claude/settings.json'], part: null },
       { kind: 'work-status' },
     ]);
     expect(rowTags([hook('PreToolUse', 'b.sh', 'Bash')], (entry) => tags.get(entry) ?? [])).toEqual([]);
+  });
+
+  it('names the tools of the entries in two files when the rest of the row is in one', () => {
+    const bash = hook('PreToolUse', 'a.sh', 'Bash');
+    const edit = hook('PreToolUse', 'a.sh', 'Edit|Write', 1);
+    const twice = [{ kind: 'two-files' as const, tool: 'claude-code' as const, otherPaths: ['/h/.claude/settings.json'] }];
+    expect(rowTags([bash, edit], (entry) => (entry === edit ? twice : []))).toEqual([
+      { kind: 'two-files', tool: 'claude-code', otherPaths: ['/h/.claude/settings.json'], part: ['Edit', 'Write'] },
+    ]);
+    const any = hook('PreToolUse', 'a.sh', null, 2);
+    expect(rowTags([bash, any], (entry) => (entry === any ? twice : []))[0]).toMatchObject({ part: null });
   });
 });
 

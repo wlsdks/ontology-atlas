@@ -230,8 +230,8 @@ function ImproveBody({
         ) : needsFolder ? (
           <ImproveMemoryFolders folders={state.memoryFolders} busy={busy} onChoose={chooseFolder} />
         ) : list.length > 0 ? (
-          <section aria-label={t('stage.title')} className="flex flex-col gap-2.5">
-            <ol className="flex flex-col gap-2.5" data-testid="harness-improve-proposals">
+          <section aria-label={t('stage.title')} className="flex flex-col gap-3">
+            <ol className="flex flex-col border-t border-[color:var(--color-border-soft)]" data-testid="harness-improve-proposals">
               {list.map(({ proposal, outcome }, index) => {
                 const open = isOpen(proposal.kind);
                 return (
