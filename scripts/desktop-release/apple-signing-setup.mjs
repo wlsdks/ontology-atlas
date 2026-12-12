@@ -99,7 +99,7 @@ function printEnvironmentPolicy(repo, inputPaths = {}) {
 [apple-signing] Store the three App Store Connect API values in ${SIGNING_ENVIRONMENT}.
 [apple-signing] Retain the Developer ID certificate pair and Tauri updater pair at repository scope.
 [apple-signing] Configure ${SIGNING_ENVIRONMENT} to admit main only, use no signing-stage reviewer, and keep admin bypass disabled.
-[apple-signing] Keep the human install approval on the separate release publication environment.
+[apple-signing] Keep the install approval on the separate release publication environment.
 [apple-signing] Remove repository copies of the API credentials before release. Keep obsolete Apple ID/password/team values only through the first API-key proof release, then delete them.
 
 [apple-signing] Set protected environment secrets:
