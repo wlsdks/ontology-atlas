@@ -40,7 +40,7 @@
   both sides pass on the trial merge; otherwise it takes the train.
   `pnpm pr:ci <number>` starts that run early; `--plan <n...>` previews.
   Preserve original commits with merge commits; never squash or rebase during
-  landing.
+  landing. It merges nothing while a release runs, and waits by itself.
 - `pnpm pr:land` refuses a `feat:` pull request that adds no
   `docs/records/changes/` record (`pnpm record:new -- --kind=change`), unless
   its body has a `No change record: <why no user can notice it>` line.

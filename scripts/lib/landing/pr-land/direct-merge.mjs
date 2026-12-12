@@ -13,6 +13,7 @@ import {
 import { otherCheckState, requiredCheckState, runInFlight, runStillGoing } from './check-state.mjs';
 import { FAST_LEASE_MINUTES, FAST_LOCK_REF } from './landing-lock.mjs';
 import { hasQueueLabel, readLockState } from './landing-state.mjs';
+import { awaitRelease, readReleaseHold } from './release-hold.mjs';
 import { RUNNER_RERUNS, cancelledRedVerdict, deterministicRed } from './workflow-runs.mjs';
 
 /**
@@ -137,9 +138,10 @@ export function takeFastLock(deps, token, number) {
  *
  * The last check and the merge run under the fast-path lock, which a train's merge also takes,
  * so no other lander's merge lands between them. `main` moving before that lock is rechecked,
- * its shared tests run outside the lock, up to `MAIN_RECHECKS` times before the train.
+ * its shared tests run outside the lock, up to `MAIN_RECHECKS` times before the train. A release
+ * run is waited out before that lock; with `--no-wait` the pull request is queued instead.
  */
-export function tryFastPath({ pr, deps, requiredContexts, args, token }) {
+export function tryFastPath({ pr, deps, requiredContexts, args, token, deadline }) {
   const proofs = new Map();
   const evaluate = (runTests) => evaluateFastPath({ pr, deps, requiredContexts, allowFailing: args.allowFailing, proofs, runTests });
   const verdict = evaluate(true);
@@ -147,6 +149,11 @@ export function tryFastPath({ pr, deps, requiredContexts, args, token }) {
   for (const line of describeFastPath(verdict)) deps.log(`  ${line}`);
   if (!verdict.eligible) return { merged: false, verdict };
   for (let recheck = 0; ; recheck += 1) {
+    const mayMerge = args.wait ? awaitRelease({ deps, deadline }) : !readReleaseHold(deps);
+    if (!mayMerge) {
+      deps.log('a release needs main still; queueing instead of merging directly');
+      return { merged: false, verdict: null };
+    }
     if (!takeFastLock(deps, token, pr.number)) {
       deps.log(`another fast-path merge kept ${FAST_LOCK_REF} for 30 s; taking the train`);
       return { merged: false, verdict: null };

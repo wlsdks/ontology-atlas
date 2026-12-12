@@ -238,6 +238,13 @@ carries the same line. It still merges: whoever cuts the next stable release
 owns the red, because the release browser gate refuses it until the spec is
 fixed or quarantined with that run as evidence.
 
+While a `Release Desktop` run is unfinished, `pnpm pr:land` merges nothing: it
+prints the run it waits for, CI goes on, and a green pull request or train
+merges when the run ends. The wait also covers the 15 minutes after a commit
+sets a new version on `main`, until that version's run starts, and it ignores a
+run left unfinished for two hours. `gh run cancel <run>` gives a release up and
+ends the wait.
+
 ## Lane budgets
 
 Every lane costs someone's afternoon, so every lane says what it costs. The

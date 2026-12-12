@@ -14,6 +14,7 @@ import {
 } from '../landing-train.mjs';
 import { CONFLICT_INSTRUCTION, refuseLanding } from './landing-refusals.mjs';
 import { LEASE_MINUTES, LOCK_REF, lockTrains } from './landing-lock.mjs';
+import { readReleaseHold } from './release-hold.mjs';
 import { abandonTrain, closeMovedTrain, cutTrain, discardTrain, eject, firstMovedTrain, pollTrain, settleHead } from './train-steps.mjs';
 
 const POLL_SECONDS = 30;
@@ -125,6 +126,9 @@ function makeHolder({ deps, token }) {
  * next one is cut from the head's head, so its CI runs concurrently on exactly the tree `main`
  * becomes if the head lands. Verdicts are acted on in order: a speculative train lands only after
  * the train under it landed, and is discarded (never merged) when that train does not.
+ *
+ * A train that landed a version ends this conductor: whoever landed it goes on to the release,
+ * which the trains behind would wait for. The queue stays for the next lander.
  */
 export function conduct({ deps, args, requiredContexts, token, force = false, deadline }) {
   const holder = makeHolder({ deps, token });
@@ -222,6 +226,15 @@ export function conduct({ deps, args, requiredContexts, token, force = false, de
         quietUntil = Number.NEGATIVE_INFINITY;
         if (result.outcome === 'merged') {
           landed.push(...result.landed);
+          const hold = readReleaseHold(deps);
+          if (hold) {
+            deps.log(`${hold}; handing the queue to the next lander`);
+            for (const train of flight.splice(0)) {
+              discardTrain({ train, deps, why: 'landed while a release needs main still' });
+              holder.drop(train.key);
+            }
+            return { state: 'held', landed };
+          }
           // The train above it now stands on main; its drift check uses its own base.
           if (flight[0]) holder.put(flight[0].key, { onTopOf: null });
           continue;
