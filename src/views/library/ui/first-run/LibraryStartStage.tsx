@@ -136,7 +136,7 @@ export function LibraryStartStage({
             <CloudDownload size={ICON_SIZE.sm} aria-hidden />
             {t("sources.import")}
           </button>
-          <p data-testid="library-start-privacy" className="text-label text-[color:var(--color-text-tertiary)]">{t("start.privacy")}</p>
+          <p data-testid="library-start-privacy" className="max-w-[var(--measure-prose)] text-balance text-label text-[color:var(--color-text-tertiary)]">{t("start.privacy")}</p>
         </footer>
       </div>
     </motion.div>

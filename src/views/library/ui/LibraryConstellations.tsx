@@ -112,7 +112,7 @@ export function LibraryConstellations({
         <h1 className={`mt-2 ${PAGE_TITLE}`}>
           {t('title')}
         </h1>
-        <p className={`mt-2 max-w-prose ${PAGE_LEDE}`}>
+        <p className={`mt-2 max-w-[var(--measure-prose)] ${PAGE_LEDE}`}>
           {t('description')}
         </p>
       </div>

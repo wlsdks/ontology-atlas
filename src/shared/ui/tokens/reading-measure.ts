@@ -5,12 +5,19 @@
  * are the default-root numbers.
  */
 
-/** Mirrors `--measure-prose-steps`; change both together. */
-export const PROSE_MEASURE_STEPS = 66;
+/**
+ * Mirrors `--measure-prose-steps`; change both together. Calibrated by rendering so authored prose
+ * runs at most 80 characters a line (`tokens.css` gives the measurement).
+ */
+export const PROSE_MEASURE_STEPS = 55;
 
-export const PROSE_MEASURE_STEPS_WIDE = 78;
+/**
+ * The measure no longer widens on wide screens: 78 steps ran 112 characters a line. Equal to
+ * `PROSE_MEASURE_STEPS` so the popout's wide rule draws the same column; delete both names with it.
+ */
+export const PROSE_MEASURE_STEPS_WIDE = PROSE_MEASURE_STEPS;
 
-/** The `base-responsive.css` wide band; change both together. */
+/** Where the measure once widened; `base-responsive.css` no longer has that band. */
 export const WIDE_READING_MIN_VIEWPORT_PX = 1536;
 
 /**
@@ -25,7 +32,7 @@ export const DOC_BODY_FONT_PX = 16;
 /** The side inset a document column pairs with (`px-6 md:px-10` at md and above). */
 export const DOC_COLUMN_GUTTER_PX = 40;
 
-/** The measure in rem (66 × 0.5957), for consumers that can express a length in `rem`. */
+/** The measure in rem (55 × 0.5957), for consumers that can express a length in `rem`. */
 export const PROSE_MEASURE_REM = PROSE_MEASURE_STEPS * PROSE_ZERO_ADVANCE_EM;
 
 export const PROSE_MEASURE_WIDE_REM = PROSE_MEASURE_STEPS_WIDE * PROSE_ZERO_ADVANCE_EM;
