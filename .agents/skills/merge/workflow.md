@@ -70,12 +70,18 @@ merge commit and refuses squash and rebase. Do not poll GitHub in a loop:
 every merge shares one API quota.
 
 - **Refused on a conflict**: in the branch worktree run
-  `git fetch origin main` and `git merge origin/main`. Resolve by intent, never
-  with a blanket `--ours` or `--theirs`: a hunk the slice only reworded
-  (comments, test titles, messages) takes `main`'s code and re-applies the
-  wording where it still fits; a hunk where both sides changed behaviour goes
-  back to the author. Rerun the slice's acceptance and
-  `pnpm checks:changed -- --run`, push, and run `pnpm pr:land <number>` again.
+  `pnpm conflicts:resolve`. It merges `origin/main` uncommitted, settles what a
+  machine can without losing a line, and prints the packet that holds the rest:
+  both sides of each hunk and the commits that say why. Resolve those by
+  intent, never with a blanket `--ours` or `--theirs`: a hunk the slice only
+  reworded (comments, test titles, messages) takes `main`'s code and re-applies
+  the wording where it still fits; a hunk where both sides changed behaviour
+  goes back to the author. `git add` each file, then
+  `pnpm conflicts:resolve -- --check` names every line either side wrote that
+  the result lacks: put it back, or accept it with
+  `"--dropped=<file>:<reason>"` and paste the printed line into the commit
+  body. Commit, rerun the slice's acceptance and `pnpm checks:changed -- --run`,
+  push, and run `pnpm pr:land <number>` again.
 - **Red**: `pnpm pr:land` already reran only the failed jobs once on the same
   head, so this is red twice. Read the failing context and its run. A context
   known to flake gets one more attempt with `--flaky=<context>`; any other
