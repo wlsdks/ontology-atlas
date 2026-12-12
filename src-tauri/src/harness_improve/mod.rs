@@ -6,9 +6,7 @@
 //! `contract` holds every shared type; `analysis` turns session files into ledger rows and
 //! findings, `runtime` schedules checks, keeps the store and answers the page, and `memory`
 //! finds the memory folder and makes and reverses a Keep. Improve runs on macOS only
-//! (`runtime::commands`), so elsewhere the module builds without the writes and its readers sit
-//! unused.
-#![cfg_attr(not(target_os = "macos"), allow(dead_code))]
+//! (`runtime::commands`), so elsewhere the module builds without the writes.
 
 pub mod analysis;
 pub mod contract;

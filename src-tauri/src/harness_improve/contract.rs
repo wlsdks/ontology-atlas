@@ -754,8 +754,11 @@ impl ConfigFs for SystemConfigFs {
     }
 }
 
+/// Read only by the tests that drive the real Keep and Undo, which run on macOS.
+#[cfg(all(test, target_os = "macos"))]
+pub use recording::FsCall;
 #[cfg(test)]
-pub use recording::{FsCall, FsOp, RecordingConfigFs};
+pub use recording::{FsOp, RecordingConfigFs};
 
 #[cfg(test)]
 mod recording {
