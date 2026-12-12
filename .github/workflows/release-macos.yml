@@ -607,8 +607,8 @@ jobs:
     needs: admit-release
     environment: release-signing
     runs-on: windows-2022
-    # budget: 1100s
-    timeout-minutes: 27
+    # budget: 1550s (v2.10.12 took 1540 s and v2.10.14 took 1541 s, runs 48468330614 and 48650824020)
+    timeout-minutes: 45
     env:
       RELEASE_TAG: ${{ needs.admit-release.outputs.release_tag }}
     steps:
