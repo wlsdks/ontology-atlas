@@ -686,6 +686,32 @@ fn undo_leaves_both_files_byte_identical_also_after_a_restart() {
 }
 
 #[test]
+fn the_shared_machine_notes_keep_their_catalogue_text_and_undo_byte_identical() {
+    for (kind, locale, name) in [
+        (Kind::WaitTurns, "en", "Wait for one notice"),
+        (Kind::WaitTurns, "ko", "알림 한 번으로 기다리기"),
+        (Kind::Overlap, "en", "Take turns on heavy commands"),
+        (Kind::Overlap, "ko", "무거운 명령은 차례대로"),
+    ] {
+        let (folder, versions) = memory(&format!("shared-{kind:?}-{locale}"), Some(INDEX));
+        let before = file_names(&folder);
+        let write = keep_now(&folder, &versions, kind, locale, false).unwrap();
+        let text = note::note_text(kind, locale).unwrap();
+        assert_eq!(text.name, name, "{kind:?} {locale}");
+        assert_eq!(
+            fs::read_to_string(folder.join(kind.note_file())).unwrap(),
+            note::note_contents(&text)
+        );
+        super::undo(&restarted(&write), &versions).unwrap();
+        assert_eq!(file_names(&folder), before, "{kind:?} {locale}");
+        assert_eq!(
+            fs::read_to_string(folder.join(MEMORY_INDEX)).unwrap(),
+            INDEX
+        );
+    }
+}
+
+#[test]
 fn undo_removes_only_atlass_line_when_others_were_added_after_it() {
     let (folder, versions) = memory("undo-later-lines", Some(INDEX));
     let write = keep_now(&folder, &versions, Kind::LongSession, "en", false).unwrap();

@@ -10,6 +10,8 @@ import {
   installUnboundHarnessRuntime,
   mountHarnessVault,
 } from "../harness-tab-fixture";
+import en from "../../../messages/en/harnessImprove.json" with { type: "json" };
+import ko from "../../../messages/ko/harnessImprove.json" with { type: "json" };
 
 /**
  * **Harness › Improve against a faked bridge.**
@@ -106,6 +108,8 @@ interface BridgeOptions {
   state: HarnessImproveState;
   /** Keep answers this refusal instead of writing. */
   refuseKeep?: string;
+  /** What Undo and Restore can bring back; the two first proposals unless given. */
+  offered?: HarnessImproveProposal[];
 }
 
 /** Layers the Improve commands over the harness runtime; installed after it, so it wraps its invoke. */
@@ -195,7 +199,7 @@ async function installImproveBridge(page: Page, options: BridgeOptions): Promise
           return Promise.reject(new Error(`unstubbed command: ${command}`));
       }
     };
-  }, { ...options, offered: OFFERED });
+  }, { ...options, offered: options.offered ?? OFFERED });
 }
 
 const calls = (page: Page) =>
@@ -206,10 +210,10 @@ const improveCalls = async (page: Page, command: string) =>
 
 const proposals = (page: Page) => page.getByTestId("harness-improve-proposal");
 
-async function openImprove(page: Page, options: BridgeOptions): Promise<void> {
+async function openImprove(page: Page, options: BridgeOptions, locale: "ko" | "en" = "ko"): Promise<void> {
   await installImproveBridge(page, options);
   await mountHarnessVault(page);
-  await page.goto("/ko/architecture/?view=improve");
+  await page.goto(`/${locale}/architecture/?view=improve`);
   await expect(page.getByTestId("harness-improve")).toHaveAttribute("data-load", "ready", { timeout: 30_000 });
 }
 
@@ -228,7 +232,7 @@ test.describe("harness improve", () => {
     // Drawn once, inside the not-checked block: the page draws no second copy above it.
     await expect(page.getByTestId("harness-improve-notice")).toHaveCount(1);
     await expect(improve.getByTestId("harness-improve-before").getByTestId("harness-improve-notice")).toBeVisible();
-    await expect(improve.getByTestId("harness-improve-looks-for").locator("li")).toHaveCount(5);
+    await expect(improve.getByTestId("harness-improve-looks-for").locator("li")).toHaveCount(7);
     await expect(improve.getByTestId("harness-improve-since")).toHaveAttribute("data-state", "before");
     await expect.poll(async () => (await improveCalls(page, "notice_shown")).length).toBe(1);
     expect((await improveCalls(page, "notice_shown"))[0]!.args).toEqual({ repoRoot: HARNESS_SOURCE_ROOT });
@@ -292,6 +296,122 @@ test.describe("harness improve", () => {
     expect((await improveCalls(page, "undo"))[0]!.args).toEqual({ repoRoot: HARNESS_SOURCE_ROOT, keepId: "keep-longSession" });
     await expect(page.getByTestId("harness-improve-kept-row")).toHaveCount(0);
   });
+
+  const SHARED_MACHINE = [
+    proposal("waitTurns", "atlas-wait-turns.md", {
+      netShare: 0.2,
+      cost: { tokens: 24_700_000, minutes: null, share: 0.22 },
+      problem: { ...proposal("waitTurns", "").problem, turns: 123, largest: 61 },
+      evidence: [{ session8: "7c19e0b2", atMs: NOW - 2 * DAY_MS, agent: null, figure: 61 }],
+    }),
+    proposal("overlap", "atlas-overlap.md", {
+      netShare: 0.09,
+      cost: { tokens: null, minutes: 46.5, share: 0.09 },
+      problem: { ...proposal("overlap", "").problem, peak: 10 },
+      evidence: [{ session8: "5e71c2aa", atMs: NOW - 2 * DAY_MS, agent: null, figure: 12.5, atOnce: 10 }],
+    }),
+  ];
+
+  for (const [locale, catalogue] of [["ko", ko], ["en", en]] as const) {
+    test(`Keep writes each shared-machine note from the ${locale} catalogue, Undo puts it back, and Since you started judges it`, async ({ page }) => {
+      await installHarnessRuntime(page);
+      await openImprove(page, { state: stateWith({ proposals: SHARED_MACHINE, badgeCount: 2 }), offered: SHARED_MACHINE }, locale);
+      await expect(proposals(page)).toHaveCount(2);
+
+      for (const [index, kind, rule, file] of [
+        [0, "waitTurns", catalogue.rules.waitForNotice, "atlas-wait-turns.md"],
+        [1, "overlap", catalogue.rules.takeTurns, "atlas-overlap.md"],
+      ] as const) {
+        const card = proposals(page).nth(index);
+        if ((await card.getAttribute("data-open")) !== "true") await card.getByTestId("harness-improve-proposal-toggle").click();
+        await expect(card.getByTestId("harness-improve-preview-note")).toContainText(`name: ${rule.name}`);
+        await expect(card.getByTestId("harness-improve-preview-note")).toContainText(rule.body.slice(0, 40));
+        await expect(card.getByTestId("harness-improve-preview-index")).toContainText(`- [${rule.name}](${file}) — ${rule.description}`);
+        await card.getByTestId("harness-improve-keep").click();
+        await expect(card.getByTestId("harness-improve-kept-line")).toContainText(file);
+        expect((await improveCalls(page, "keep")).at(-1)!.args).toEqual({ repoRoot: HARNESS_SOURCE_ROOT, kind, locale });
+        await card.getByTestId("harness-improve-undo").click();
+        await expect(card.getByTestId("harness-improve-undone-line")).toContainText(file);
+        expect((await improveCalls(page, "undo")).at(-1)!.args).toEqual({ repoRoot: HARNESS_SOURCE_ROOT, keepId: `keep-${kind}` });
+      }
+
+      // A later check: both kept, one judged, and each kind's figure row week by week.
+      const judged = stateWith({
+        proposals: [],
+        badgeCount: 0,
+        kept: [
+          { keepId: "keep-waitTurns", atMs: NOW - 20 * DAY_MS, kind: "waitTurns", file: "atlas-wait-turns.md", before: 24, after: 6, watching: null, verdict: { kind: "helped", low: 14, high: 31, sessions: 15 }, edited: false },
+          { keepId: "keep-overlap", atMs: NOW - 3 * DAY_MS, kind: "overlap", file: "atlas-overlap.md", before: 7.5, after: null, watching: 4, verdict: null, edited: false },
+        ],
+        weekly: {
+          rows: (["waitTurns", "overlap"] as const).map((kind) => ({
+            kind,
+            startingPoint: kind === "waitTurns" ? 24 : 7.5,
+            weeks: [
+              { weekAtMs: NOW - 23 * DAY_MS, value: kind === "waitTurns" ? 22 : 8 },
+              { weekAtMs: NOW - 16 * DAY_MS, value: kind === "waitTurns" ? 9 : 6 },
+              { weekAtMs: NOW - 9 * DAY_MS, value: kind === "waitTurns" ? 6 : 5 },
+              { weekAtMs: NOW - 2 * DAY_MS, value: null },
+            ],
+            ticks: [{ atMs: kind === "waitTurns" ? NOW - 20 * DAY_MS : NOW - 3 * DAY_MS, kind }],
+          })),
+        },
+      });
+      await page.evaluate((next) => (window as unknown as { __improve: { changed(state: unknown): void } }).__improve.changed(next), judged);
+      const weekly = page.getByTestId("harness-improve-weekly");
+      await expect(weekly).toContainText(catalogue.figures.waitTurns.name);
+      await expect(weekly).toContainText(catalogue.figures.overlap.name);
+      const waitRow = page.locator('[data-testid="harness-improve-kept-row"][data-kind="waitTurns"]');
+      await expect(waitRow.getByTestId("harness-improve-verdict")).toHaveText(catalogue.verdict.helped);
+      await expect(page.locator('[data-testid="harness-improve-kept-row"][data-kind="overlap"]').getByTestId("harness-improve-watching")).toBeVisible();
+    });
+  }
+
+  for (const width of [1040, 1512]) {
+    for (const [locale, catalogue] of [["en", en], ["ko", ko]] as const) {
+      test(`the overlap proposal and its shared-machine (i) fit at ${width} in ${locale}, and Escape hands focus back`, async ({ page }, testInfo) => {
+        await page.setViewportSize({ width, height: 900 });
+        await installHarnessRuntime(page);
+        await openImprove(page, { state: stateWith({ proposals: [SHARED_MACHINE[1]!], badgeCount: 1 }), offered: SHARED_MACHINE }, locale);
+        const card = proposals(page).first();
+        await expect(card).toHaveAttribute("data-open", "true");
+        await expect(card.getByTestId("harness-improve-overlap-limit")).toContainText(catalogue.kinds.overlap.limit);
+        const evidence = card.getByTestId("harness-improve-evidence");
+        await expect(evidence.getByRole("columnheader").last()).toHaveText(catalogue.evidence.colPeak);
+        expect(await card.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+
+        const hint = card.getByTestId("harness-improve-info-shared-machine");
+        const button = hint.getByRole("button");
+        const tooltip = hint.getByRole("tooltip");
+        await button.hover();
+        await expect(tooltip).toHaveCSS("opacity", "1");
+        await expect(tooltip).toContainText(catalogue.info.sharedMachine.title);
+        await expect(tooltip).toContainText(catalogue.info.sharedMachine.cannotSee);
+        await tooltip.evaluate((panel) => panel.scrollIntoView({ block: "nearest" }));
+        // Every corner of the panel is the panel itself: inside the window and covered by nothing.
+        const fits = await tooltip.evaluate((panel) => {
+          const box = panel.getBoundingClientRect();
+          const inset = 4;
+          const corners = [
+            [box.left + inset, box.top + inset],
+            [box.right - inset, box.top + inset],
+            [box.left + inset, box.bottom - inset],
+            [box.right - inset, box.bottom - inset],
+          ] as const;
+          const inside = box.left >= 0 && box.right <= window.innerWidth && box.top >= 0 && box.bottom <= window.innerHeight;
+          const covered = corners.filter(([x, y]) => !panel.contains(document.elementFromPoint(x, y))).length;
+          return { inside, covered };
+        });
+        expect(fits).toEqual({ inside: true, covered: 0 });
+        await page.screenshot({ path: testInfo.outputPath(`overlap-popover-${width}-${locale}.png`) });
+
+        await button.focus();
+        await page.keyboard.press("Escape");
+        await expect(tooltip).toHaveCSS("opacity", "0");
+        await expect(button).toBeFocused();
+      });
+    }
+  }
 
   test("a refused Keep says why and leaves the proposal to keep later", async ({ page }) => {
     await installHarnessRuntime(page);
