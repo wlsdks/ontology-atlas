@@ -321,7 +321,7 @@ fn a_call_without_its_times_leaves_the_files_overlap_unknown() {
 
 #[test]
 fn three_files_at_once_give_peak_three() {
-    let rows = vec![
+    let rows = [
         commands("aaaaaaa1", &[[T0, T0 + 3 * MINUTE]]),
         commands("aaaaaaa2", &[[T0 + MINUTE, T0 + 4 * MINUTE]]),
         commands("aaaaaaa3", &[[T0 + 2 * MINUTE, T0 + 5 * MINUTE]]),

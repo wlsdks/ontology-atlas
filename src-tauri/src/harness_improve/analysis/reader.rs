@@ -290,9 +290,7 @@ impl<'k> Tally<'k> {
     /// command whose hash already ran in this file with no file changed since. `None` for a call
     /// already seen.
     fn tool_use(&mut self, block: Block, at_ms: Option<u64>) -> Option<bool> {
-        let Some(id) = block.id.and_then(|word| word.0).map(|id| id_key(&id)) else {
-            return None;
-        };
+        let id = block.id.and_then(|word| word.0).map(|id| id_key(&id))?;
         if self.calls.contains_key(&id) {
             return None;
         }
