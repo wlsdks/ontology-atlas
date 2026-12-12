@@ -108,7 +108,7 @@
     "readOn": "{date}にGitHubから取得した数です。",
     "dir": {
       "app": "画面とマップのレンダラー",
-      "desktop": "macOS・Windowsアプリ",
+      "desktop": "macOS・Linux・Windowsアプリ",
       "mcp": "エージェントが呼ぶMCPサーバー",
       "vault": "このリポジトリ自身のオントロジー"
     },

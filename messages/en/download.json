@@ -108,7 +108,7 @@
     "readOn": "Counts read from GitHub on {date}.",
     "dir": {
       "app": "Screens and the map renderer",
-      "desktop": "The macOS and Windows app",
+      "desktop": "The macOS, Linux and Windows app",
       "mcp": "The MCP server agents call",
       "vault": "This repository's own ontology"
     },

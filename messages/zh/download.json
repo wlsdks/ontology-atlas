@@ -108,7 +108,7 @@
     "readOn": "这些数字于 {date} 从 GitHub 读取。",
     "dir": {
       "app": "界面和地图渲染器",
-      "desktop": "macOS 与 Windows 应用",
+      "desktop": "macOS、Linux 与 Windows 应用",
       "mcp": "智能体调用的 MCP 服务器",
       "vault": "这个仓库自己的本体"
     },
