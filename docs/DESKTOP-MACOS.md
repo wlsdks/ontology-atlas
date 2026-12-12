@@ -74,11 +74,14 @@ pnpm desktop:release-preflight            # local pre-tag gate; its steps are th
   `--require-frontmost` for foreground proof, and `--print-window-diagnostics`
   for CoreGraphics, capture, and AX rows on failure.
 - `desktop:build` and the release's DMG step write the install window's
-  Finder layout without Finder, so they need Python 3.11 or later as `python3`.
-  The first run fetches two hash-pinned wheels (`ds_store`, `mac_alias`;
+  Finder layout without Finder, so they need Python 3.11 or later, the floor of
+  both pinned wheels. They take the first fit one of `python3`, `python3.15`
+  down to `python3.11`, then what `mise which python3` and
+  `uv python find '>=3.11'` name, so a Mac whose own `python3` is 3.9 still
+  packages when a version manager holds a newer one. The first run fetches two hash-pinned wheels (`ds_store`, `mac_alias`;
   `scripts/lib/macos-artifact/dmg-ds-store-requirements.txt`) with pip into
   `src-tauri/target/dmg-layout-tool/`, so it needs the network once.
-  `desktop:doctor` warns when `python3` is missing or older.
+  `desktop:doctor` warns when none of those names is 3.11 or later.
 - `desktop:verify-dmg` checks the `.sha256`, runs `hdiutil verify`, mounts
   read-only, and requires `Ontology Atlas.app` plus the `/Applications` symlink.
   It also requires the styled install window: the hidden
