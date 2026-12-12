@@ -47,6 +47,17 @@ reduced motion, shows the new page at once.
   map and the MCP server from source, and no status chip. Arm Linux and phones
   get no card marked; every card stays on screen in the same order whatever the
   guess, and the static page marks the Mac card.
+- **What each row states**: under the requirement line, what the system says
+  when the file is opened, then how a newer version arrives, in that order in
+  every row. macOS: signed with a Developer ID and checked by Apple, drag the
+  app into Applications; the app offers and installs updates. Windows: the
+  unsigned beta's SmartScreen steps and the managed-PC limit; the beta does not
+  update itself, since the update feed serves no Windows build. Linux: the
+  AppImage's libfuse2, missing menu entry and own WebKitGTK; an AppImage
+  replaces its own file, and a `.deb` or `.rpm` install gets the package
+  downloaded and the one command shown. A platform the release has no file for
+  states neither. From `md` to `xl` the files sit under these facts; from `xl`
+  they take a third column.
 - **Check your download**: a table of every file with its size, full SHA-256,
   build record and a Copy for the hash (stacked blocks below `md`, the hash in
   two 32-character lines); a macOS/Windows/Linux control set to the visitor's
