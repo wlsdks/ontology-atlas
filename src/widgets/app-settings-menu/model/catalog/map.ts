@@ -39,12 +39,15 @@ function fieldsPreference<K>(
   };
 }
 
+/** Hex relief has a row only while Hex is the map's view. */
+const hexIsTheView = (): boolean => readMapView() === 'hex';
+
 /**
- * Hex relief has a row only while Hex is the map's view, so it reads as changed only then: an entry
- * in the changed list must open onto its row. The stored pose is kept for the next visit to Hex.
+ * Hex relief reads as changed only while its row is drawn: an entry in the changed list must open
+ * onto its row. The stored pose is kept for the next visit to Hex.
  */
 function whileHexIsTheView(preference: SettingPreference): SettingPreference {
-  return { ...preference, isChanged: () => readMapView() === 'hex' && preference.isChanged() };
+  return { ...preference, isChanged: () => hexIsTheView() && preference.isChanged() };
 }
 
 /** A speed by its multiple, as its option reads. */
@@ -80,6 +83,7 @@ export const MAP_CATALOG: readonly SettingsCatalogEntry[] = [
       }),
     ),
     valueName: switchName('settingsGathered.on', 'settingsGathered.off'),
+    available: hexIsTheView,
   },
   {
     id: 'canvas-background',

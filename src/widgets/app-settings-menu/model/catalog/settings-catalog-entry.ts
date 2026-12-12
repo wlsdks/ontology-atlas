@@ -48,4 +48,9 @@ export interface SettingsCatalogEntry {
   preference?: SettingPreference;
   /** Names a value of `preference`, so the changed list reads "default → now"; `null` for none. */
   valueName?: (value: unknown) => SettingValueName | null;
+  /**
+   * Whether the entry's row is drawn now; absent means always. Search leaves an unavailable entry
+   * out, so a result never opens onto a pane without its row. Read again on each preference change.
+   */
+  available?: () => boolean;
 }
