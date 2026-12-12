@@ -529,6 +529,30 @@ describe('focused checks --slice', () => {
     assert.ok(ran.some((c) => /^pnpm build:unless-built && PLAYWRIGHT_STATIC=1 .*web-surface-smoke/.test(c)), ran.join('\n'));
   });
 
+  it('names another worktree changing the same file, on a local run only', (t) => {
+    const { CI } = process.env;
+    t.after(() => { if (CI === undefined) delete process.env.CI; else process.env.CI = CI; });
+    const answers = {
+      'rev-parse --show-toplevel': '/w/ours\n',
+      'worktree list --porcelain': 'worktree /w/ours\nbranch refs/heads/ours\n\nworktree /w/theirs\nbranch refs/heads/theirs\n',
+      'diff --name-only HEAD --': 'package.json\n',
+      'diff --name-only origin/main --': 'package.json\n',
+    };
+    const listing = () => {
+      const output = [];
+      runSuggestFocusedChecks({
+        argv: [],
+        stdout: { write: (text) => output.push(text) },
+        spawn: (_command, args) => ({ status: 0, stdout: answers[args.join(' ')] ?? '' }),
+      });
+      return output.join('');
+    };
+    delete process.env.CI;
+    assert.match(listing(), /\[worktrees\][^\n]*\n {2}theirs \(\/w\/theirs\) 1 file: package\.json\n/);
+    process.env.CI = 'true';
+    assert.doesNotMatch(listing(), /\[worktrees\]/);
+  });
+
   it('lists a spec that reads the built site as it runs, so a copied line passes', () => {
     const output = [];
     runSuggestFocusedChecks({
