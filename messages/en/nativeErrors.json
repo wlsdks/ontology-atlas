@@ -68,7 +68,7 @@
   "push-tracking-not-set": "The commit was sent, but the branch's remote tracking could not be set. Check the Git connection before sending again.",
   "push-multiple-destinations": "Nothing was sent because this remote has more than one push destination. Choose one destination in Git before trying again.",
   "push-existing-upstream": "Nothing was sent because this branch has a remote configuration that could not be verified. Check its Git remote and fetched branches before trying again.",
-  "push-local-command-config": "Nothing was sent because this repository configures a transport command or credential helper. Review that local Git configuration before sending.",
+  "network-local-command-config": "Nothing was sent or received. This repository's own Git settings name a program to connect, sign in or sign with, and Atlas does not run it. Run this step in your own terminal, or move the setting to your global Git config.",
   "remote-unreachable": "Could not reach the remote repository. Check that the address is right and that you have access to it.",
   "remote-auth": "The remote turned down the sign-in. Check the credentials this computer is using.",
   "pre-commit-hook": "A commit hook stopped the commit. Fix what the hook reported, then commit again.",

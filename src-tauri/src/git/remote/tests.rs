@@ -114,3 +114,58 @@ fn a_pull_merges_as_text_where_the_repository_names_its_own_merge_driver() {
         "1 theirs\n2\n3\n4\n5 ours\n"
     );
 }
+
+/// A program that reaches, signs in to or signs for the remote is the person's to choose. Each run
+/// here would otherwise succeed, so only the refusal can stop it.
+#[test]
+fn a_fetch_and_a_pull_refuse_a_program_the_repository_names() {
+    let scratch = Scratch::new("network-programs");
+    scratch.add_origin();
+    scratch.git(&["push", "-q", "-u", "origin", "main"]);
+    push_from_another_computer(&scratch, "two.md", "two");
+    let before = (
+        scratch.git(&["rev-parse", "HEAD"]),
+        scratch.git(&["rev-parse", "@{u}"]),
+    );
+    for (key, setting) in [
+        ("remote.origin.uploadpack", "remote.<name>.uploadpack"),
+        ("remote.origin.receivepack", "remote.<name>.receivepack"),
+        ("core.sshCommand", "core.sshCommand"),
+        ("core.gitProxy", "core.gitProxy"),
+        (
+            "credential.https://example.invalid.helper",
+            "credential.helper",
+        ),
+        ("gpg.program", "gpg.program"),
+        ("gpg.ssh.program", "gpg.<format>.program"),
+        ("gpg.ssh.defaultKeyCommand", "gpg.ssh.defaultKeyCommand"),
+    ] {
+        let program = key.rsplit('.').next().unwrap();
+        let program = match program {
+            "uploadpack" => "git-upload-pack",
+            "receivepack" => "git-receive-pack",
+            _ => "true",
+        };
+        scratch.git(&["config", key, program]);
+        let refusal = format!("network-local-command-config: {setting}");
+        assert_eq!(
+            git_fetch(scratch.vault()).map(|_| ()).unwrap_err(),
+            refusal,
+            "{key}"
+        );
+        assert_eq!(
+            git_pull(scratch.vault()).map(|_| ()).unwrap_err(),
+            refusal,
+            "{key}"
+        );
+        scratch.git(&["config", "--unset", key]);
+    }
+    let after = (
+        scratch.git(&["rev-parse", "HEAD"]),
+        scratch.git(&["rev-parse", "@{u}"]),
+    );
+    assert_eq!(after, before, "nothing arrived");
+
+    git_pull(scratch.vault()).expect("a pull without such a setting works");
+    assert!(scratch.work.join("two.md").exists());
+}
