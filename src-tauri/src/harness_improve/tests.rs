@@ -1990,6 +1990,54 @@ mod runtime_criteria {
     }
 
     #[test]
+    fn a_row_from_before_the_two_kinds_is_read_once_more() {
+        let world = World::new("old-row");
+        let runtime = world.runtime_with(Arc::new(KeyedContractParts {
+            keys: Mutex::new(Vec::new()),
+        }));
+        let path = world.session_of(
+            &world.repo.clone(),
+            &id(1),
+            &busy_session(&id(1), 0),
+            T0 - HOUR_MS,
+        );
+        actions::notice_shown(&runtime, &world.repo).expect("notice");
+        check(&world, &runtime);
+        // The ledger as a check before this change left it: no waiting figure, no long commands.
+        let store = world.store();
+        let mut ledger = store.ledger(&world.key());
+        for row in &mut ledger.sessions {
+            row.figures
+                .retain(|figure| !matches!(figure.kind, Kind::WaitTurns | Kind::Overlap));
+            row.long_commands = None;
+        }
+        store
+            .save_ledger(&world.key(), &ledger)
+            .expect("old ledger");
+
+        let opened = |world: &World, from: usize| {
+            world.fs.opened()[from..]
+                .iter()
+                .filter(|opened| **opened == path)
+                .count()
+        };
+        let before = world.fs.opened().len();
+        world.clock.advance(MINUTE_MS);
+        check(&world, &runtime);
+        // Its first line once to place it in this repository, then the whole file.
+        assert_eq!(opened(&world, before), 2, "the old row is read again");
+        assert_eq!(figure_of(&world, 1, Kind::WaitTurns), Some(10.0));
+        assert!(world.store().ledger(&world.key()).sessions[0]
+            .long_commands
+            .is_some());
+
+        let before = world.fs.opened().len();
+        world.clock.advance(MINUTE_MS);
+        check(&world, &runtime);
+        assert_eq!(opened(&world, before), 0, "and only once");
+    }
+
+    #[test]
     fn deleting_the_store_rebuilds_the_waiting_and_overlap_proposals() {
         let world = World::new("rebuild-shared");
         let runtime = world.runtime_with(Arc::new(KeyedContractParts {

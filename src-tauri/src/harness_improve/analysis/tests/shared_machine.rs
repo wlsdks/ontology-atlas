@@ -325,6 +325,28 @@ fn short_and_background_commands_count_nothing_and_30_seconds_counts() {
 }
 
 #[test]
+fn a_bash_result_without_its_time_leaves_the_sessions_overlap_unknown() {
+    let mut session = Session::default();
+    session
+        .typed(0)
+        .turn(1, &[bash("pnpm build")], 60)
+        .turn(100, &[bash("pnpm test")], 45);
+    let answered = session.lines.pop().unwrap_or_default();
+    let stamp = format!(r#""timestamp":"{}","#, at(145));
+    session.lines.push(answered.replacen(&stamp, "", 1));
+    let mut rows = vec![
+        session.read(),
+        commands("bbbbbbb1", &[[T0, T0 + 2 * MINUTE]]),
+    ];
+    assert_eq!(
+        rows[0].long_commands, None,
+        "spec Flow 7: unknown, not short"
+    );
+    apply(&mut rows, T0 + DAY_MS);
+    assert_eq!(overlap_of(&rows, 0), None);
+}
+
+#[test]
 fn two_calls_in_one_file_never_overlap() {
     let mut rows = vec![
         commands("aaaaaaa1", &[[T0, T0 + MINUTE], [T0, T0 + MINUTE]]),
