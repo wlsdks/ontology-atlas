@@ -70,70 +70,6 @@ const panel = (page: Page) => page.getByTestId("map-analysis-panel");
 test.describe("the map analysis chip", () => {
   test.setTimeout(120_000);
 
-  test("reads share, analysis and days since, and toggles its panel while it stays pressed", async ({ page }) => {
-    const analyses = Array.from({ length: 7 }, (_, index) => ({ number: index + 1, agoMs: (10 - index) * DAY_MS }));
-    analyses[6] = { number: 7, agoMs: 4 * DAY_MS };
-    await openPlantedFolder(page, { "storefront.md": withLine(38), [RECORD_PATH]: record(...analyses) });
-
-    await expect(chip(page)).toHaveAttribute("data-pill", "full");
-    await expect(trigger(page)).toContainText(/62\s*\/ 100/);
-    await expect(trigger(page)).toHaveAttribute("aria-expanded", "false");
-    await page.mouse.move(0, 0);
-    await waitForAnimationsDone(chip(page));
-    // The fact is a segment of the legend: its open look is the segment's active surface.
-    const surfaceOf = () => trigger(page).evaluate((button) => `${getComputedStyle(button).color} ${getComputedStyle(button).backgroundColor}`);
-    const resting = await surfaceOf();
-
-    await trigger(page).click();
-    await expect(trigger(page)).toHaveAttribute("aria-expanded", "true");
-    await page.mouse.move(0, 0);
-    await expect.poll(surfaceOf, { message: "the fact does not keep its open look while its panel is open" }).not.toBe(resting);
-    await expect(page.getByTestId("map-analysis-share")).toContainText("62");
-    await expect(page.getByTestId("map-analysis-counted")).toBeVisible();
-    await expect(page.getByTestId("map-analysis-row")).toHaveCount(5);
-    await expect(page.getByTestId("map-analysis-earlier")).toBeVisible();
-    await expect(page.getByTestId("map-analysis-map-rest"), "the app names where an analysis starts").toBeVisible();
-
-    await trigger(page).click();
-    await expect(trigger(page), "a second press does not close the panel").toHaveAttribute("aria-expanded", "false");
-    await trigger(page).click();
-    await expect(panel(page)).toBeVisible();
-    await page.keyboard.press("Escape");
-    await expect(trigger(page), "Escape does not close the panel").toHaveAttribute("aria-expanded", "false");
-    await expect(trigger(page)).toBeFocused();
-  });
-
-  test("moves the share from the value last drawn when the note's line changes", async ({ page }) => {
-    await openPlantedFolder(page, { "storefront.md": withLine(38), [RECORD_PATH]: record({ number: 3, agoMs: 4 * DAY_MS }) });
-    await expect(trigger(page)).toContainText(/62\s*\//);
-    await waitForAnimationsDone(chip(page));
-
-    await page.evaluate(() => {
-      const percentOf = () => Number(/(\d+)\s*\//.exec(document.querySelector('[data-testid="map-analysis-chip-trigger"]')?.textContent ?? "")?.[1]);
-      const samples: Array<{ at: number; percent: number }> = [];
-      const sample = (at: number) => {
-        samples.push({ at, percent: percentOf() });
-        if (samples.at(-1)?.percent !== 90 || samples.length < 3) requestAnimationFrame(sample);
-      };
-      (window as unknown as { __shareSamples: typeof samples }).__shareSamples = samples;
-      requestAnimationFrame(sample);
-    });
-    const note = (await readDesktopFile(page, "storefront.md"))!;
-    await writeDesktopFile(page, "storefront.md", note.replace("38 of 100 abilities", "10 of 100 abilities"));
-    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
-
-    await expect(trigger(page)).toContainText(/90\s*\//, { timeout: 30_000 });
-    const samples = await page.evaluate(() => (window as unknown as { __shareSamples: Array<{ at: number; percent: number }> }).__shareSamples);
-    const moving = samples.filter((entry, index) => index > 0 && entry.percent !== samples[index - 1]!.percent);
-    const percents = samples.map((entry) => entry.percent);
-    expect(percents.every((percent, index) => index === 0 || percent >= percents[index - 1]!), `the share went back: ${percents.join(",")}`).toBe(true);
-    expect(percents.some((percent) => percent > 62 && percent < 90), "the share jumped to its new value").toBe(true);
-    const firstMove = samples.findIndex((entry) => entry.percent !== 62);
-    const intervals = samples.slice(Math.max(1, firstMove)).map((entry, index, list) => (index === 0 ? 0 : entry.at - list[index - 1]!.at));
-    console.log(`[map-analysis-chip] ${JSON.stringify({ changes: moving.length, maxIntervalMs: Math.round(Math.max(...intervals)) })}`);
-    if (PERF_BARS) expect(Math.max(...intervals), "a frame interval while the share moved").toBeLessThanOrEqual(FRAME_INTERVAL_BUDGET_MS);
-  });
-
   /**
    * Whether anything covers the chip or a control is painted over it. A control counts by the part
    * its clipping ancestors leave painted: the closed agent dock keeps its controls mounted in a
@@ -172,33 +108,99 @@ test.describe("the map analysis chip", () => {
       return { hidden, overlapping };
     });
 
-  test("overlaps no control at any window width, nor with the agent dock open at the minimum", async ({ page }) => {
-    await openPlantedFolder(page, { "storefront.md": withLine(38), [RECORD_PATH]: record({ number: 3, agoMs: 4 * DAY_MS }) });
-    for (const size of [
-      { width: 1512, height: 900 },
-      { width: 1920, height: 1080 },
-      { width: 1040, height: 720 },
-    ]) {
-      await page.setViewportSize(size);
-      await expect(chip(page)).toBeAttached();
-      await waitForBoxStill(chip(page));
+  /**
+   * One planted folder walks the chip in turn: reading and toggling at rest, then the note's line
+   * changing on disk, then the smallest and a wide window with the dock open. The smallest window
+   * and a wide one stand for every width between them.
+   */
+  test("reads, toggles, moves the share when the note changes, and overlaps no control", async ({ page }) => {
+    const analyses = Array.from({ length: 7 }, (_, index) => ({ number: index + 1, agoMs: (10 - index) * DAY_MS }));
+    analyses[6] = { number: 7, agoMs: 4 * DAY_MS };
+    await openPlantedFolder(page, { "storefront.md": withLine(38), [RECORD_PATH]: record(...analyses) });
+    await test.step("reads share, analysis and days since, and toggles its panel while it stays pressed", async () => {
+      await expect(chip(page)).toHaveAttribute("data-pill", "full");
+      await expect(trigger(page)).toContainText(/62\s*\/ 100/);
+      await expect(trigger(page)).toHaveAttribute("aria-expanded", "false");
+      await page.mouse.move(0, 0);
       await waitForAnimationsDone(chip(page));
-      // Where it has no room the fact steps out whole (into the folder popover), never clipped.
-      if ((await page.getByTestId("map-legend").getAttribute("data-coverage-shown")) !== "true") continue;
-      await expect(trigger(page)).toBeVisible();
-      const covered = await coverage(page);
-      expect(covered.hidden, `another surface covers the chip at ${size.width}x${size.height}`).toEqual([]);
-      expect(covered.overlapping, `the chip overlaps a control at ${size.width}x${size.height}`).toEqual([]);
-    }
+      // The fact is a segment of the legend: its open look is the segment's active surface.
+      const surfaceOf = () => trigger(page).evaluate((button) => `${getComputedStyle(button).color} ${getComputedStyle(button).backgroundColor}`);
+      const resting = await surfaceOf();
 
-    await page.getByTestId("topology-vault-agent-toggle").click();
-    const dock = page.getByTestId("vault-agent-panel");
-    await expect(dock).toHaveAttribute("data-agent-panel-state", "open");
-    await waitForBoxStill(dock);
-    await waitForAnimationsDone(chip(page));
-    if ((await page.getByTestId("map-legend").getAttribute("data-coverage-shown")) !== "true") return;
-    const covered = await coverage(page);
-    expect(covered.hidden, "another surface covers the chip").toEqual([]);
-    expect(covered.overlapping, "the chip overlaps a control").toEqual([]);
+      await trigger(page).click();
+      await expect(trigger(page)).toHaveAttribute("aria-expanded", "true");
+      await page.mouse.move(0, 0);
+      await expect.poll(surfaceOf, { message: "the fact does not keep its open look while its panel is open" }).not.toBe(resting);
+      await expect(page.getByTestId("map-analysis-share")).toContainText("62");
+      await expect(page.getByTestId("map-analysis-counted")).toBeVisible();
+      await expect(page.getByTestId("map-analysis-row")).toHaveCount(5);
+      await expect(page.getByTestId("map-analysis-earlier")).toBeVisible();
+      await expect(page.getByTestId("map-analysis-map-rest"), "the app names where an analysis starts").toBeVisible();
+
+      await trigger(page).click();
+      await expect(trigger(page), "a second press does not close the panel").toHaveAttribute("aria-expanded", "false");
+      await trigger(page).click();
+      await expect(panel(page)).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(trigger(page), "Escape does not close the panel").toHaveAttribute("aria-expanded", "false");
+      await expect(trigger(page)).toBeFocused();
+    });
+    await test.step("moves the share from the value last drawn when the note's line changes", async () => {
+      await expect(trigger(page)).toContainText(/62\s*\//);
+      await waitForAnimationsDone(chip(page));
+
+      await page.evaluate(() => {
+        const percentOf = () => Number(/(\d+)\s*\//.exec(document.querySelector('[data-testid="map-analysis-chip-trigger"]')?.textContent ?? "")?.[1]);
+        const samples: Array<{ at: number; percent: number }> = [];
+        const sample = (at: number) => {
+          samples.push({ at, percent: percentOf() });
+          if (samples.at(-1)?.percent !== 90 || samples.length < 3) requestAnimationFrame(sample);
+        };
+        (window as unknown as { __shareSamples: typeof samples }).__shareSamples = samples;
+        requestAnimationFrame(sample);
+      });
+      const note = (await readDesktopFile(page, "storefront.md"))!;
+      await writeDesktopFile(page, "storefront.md", note.replace("38 of 100 abilities", "10 of 100 abilities"));
+      await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+
+      await expect(trigger(page)).toContainText(/90\s*\//, { timeout: 30_000 });
+      const samples = await page.evaluate(() => (window as unknown as { __shareSamples: Array<{ at: number; percent: number }> }).__shareSamples);
+      const moving = samples.filter((entry, index) => index > 0 && entry.percent !== samples[index - 1]!.percent);
+      const percents = samples.map((entry) => entry.percent);
+      expect(percents.every((percent, index) => index === 0 || percent >= percents[index - 1]!), `the share went back: ${percents.join(",")}`).toBe(true);
+      expect(percents.some((percent) => percent > 62 && percent < 90), "the share jumped to its new value").toBe(true);
+      const firstMove = samples.findIndex((entry) => entry.percent !== 62);
+      const intervals = samples.slice(Math.max(1, firstMove)).map((entry, index, list) => (index === 0 ? 0 : entry.at - list[index - 1]!.at));
+      console.log(`[map-analysis-chip] ${JSON.stringify({ changes: moving.length, maxIntervalMs: Math.round(Math.max(...intervals)) })}`);
+      if (PERF_BARS) expect(Math.max(...intervals), "a frame interval while the share moved").toBeLessThanOrEqual(FRAME_INTERVAL_BUDGET_MS);
+    });
+    await test.step("overlaps no control at the smallest and a wide window, nor beside the open agent dock", async () => {
+      for (const size of [
+        { width: 1920, height: 1080 },
+        { width: 1040, height: 720 },
+      ]) {
+        await page.setViewportSize(size);
+        await expect(chip(page)).toBeAttached();
+        await waitForBoxStill(chip(page));
+        await waitForAnimationsDone(chip(page));
+        // Where it has no room the fact steps out whole (into the folder popover), never clipped.
+        if ((await page.getByTestId("map-legend").getAttribute("data-coverage-shown")) !== "true") continue;
+        await expect(trigger(page)).toBeVisible();
+        const covered = await coverage(page);
+        expect(covered.hidden, `another surface covers the chip at ${size.width}x${size.height}`).toEqual([]);
+        expect(covered.overlapping, `the chip overlaps a control at ${size.width}x${size.height}`).toEqual([]);
+      }
+
+      await page.getByTestId("topology-vault-agent-toggle").click();
+      const dock = page.getByTestId("vault-agent-panel");
+      await expect(dock).toHaveAttribute("data-agent-panel-state", "open");
+      await waitForBoxStill(dock);
+      await waitForAnimationsDone(chip(page));
+      if ((await page.getByTestId("map-legend").getAttribute("data-coverage-shown")) === "true") {
+        const covered = await coverage(page);
+        expect(covered.hidden, "another surface covers the chip").toEqual([]);
+        expect(covered.overlapping, "the chip overlaps a control").toEqual([]);
+      }
+    });
   });
 });

@@ -93,42 +93,34 @@ async function openExpandDetail(page: Page) {
 }
 
 test.describe("Disclosure motion", () => {
-  test("a settings detail opens and closes on the row curve with no height jump", async ({ page }) => {
+  // Two quick presses reversing the open state are `disclosure.test.tsx`'s; here the browser draws it.
+  test("a settings detail opens and closes on the row curve with no height jump, and at once under reduced motion", async ({ page }) => {
     const { trigger, box } = await openExpandDetail(page);
-    await waitForAnimationsDone(page.locator("html"));
-    await startSmoothness(page);
+    await test.step("opens and closes on the row curve with no height jump", async () => {
+      await waitForAnimationsDone(page.locator("html"));
+      await startSmoothness(page);
 
-    const animation = await page.context().newCDPSession(page);
-    await animation.send("Animation.enable");
-    await animation.send("Animation.setPlaybackRate", { playbackRate: PLAYBACK });
-    const opening = await sampleToggle(trigger, box);
-    expect(opening.height.at(-1)!).toBeGreaterThan(opening.height[0]!);
-    expect(peakSharePerFrame(opening.height, opening.time)).toBeLessThanOrEqual(MAX_HEIGHT_STEP);
-    expect(firstSharePerFrame(opening.opacity, opening.time)).toBeLessThanOrEqual(MAX_CONTENT_FFS);
+      const animation = await page.context().newCDPSession(page);
+      await animation.send("Animation.enable");
+      await animation.send("Animation.setPlaybackRate", { playbackRate: PLAYBACK });
+      const opening = await sampleToggle(trigger, box);
+      expect(opening.height.at(-1)!).toBeGreaterThan(opening.height[0]!);
+      expect(peakSharePerFrame(opening.height, opening.time)).toBeLessThanOrEqual(MAX_HEIGHT_STEP);
+      expect(firstSharePerFrame(opening.opacity, opening.time)).toBeLessThanOrEqual(MAX_CONTENT_FFS);
 
-    const closing = await sampleToggle(trigger, box);
-    expect(closing.inertAtFirstFrame).toBe(true);
-    expect(closing.height.at(-1)!).toBeLessThan(closing.height[0]!);
-    expect(peakSharePerFrame(closing.height, closing.time)).toBeLessThanOrEqual(MAX_HEIGHT_STEP);
-    expectSmoothMotion(await stopSmoothness(page, '[data-testid="app-settings-popover"]'), { reflow: ["height"] });
-  });
-
-  test("an immediate second key press reverses the disclosure", async ({ page }) => {
-    const { trigger } = await openExpandDetail(page);
-    await trigger.focus();
-    await page.keyboard.press("Enter");
-    await page.keyboard.press("Enter");
-    await expect(trigger).toHaveAttribute("aria-expanded", "false");
-    await page.keyboard.press("Space");
-    await expect(trigger).toHaveAttribute("aria-expanded", "true");
-  });
-
-  test("reduced motion sets the height at once and keeps the content fade", async ({ page }) => {
-    await page.emulateMedia({ reducedMotion: "reduce" });
-    const { trigger, box } = await openExpandDetail(page);
-    const opening = await sampleToggle(trigger, box);
-    expect(maxStepShare(opening.height)).toBeGreaterThan(0.9);
-    expect(opening.opacity.some((value) => value > 0 && value < 1)).toBe(true);
+      const closing = await sampleToggle(trigger, box);
+      expect(closing.inertAtFirstFrame).toBe(true);
+      expect(closing.height.at(-1)!).toBeLessThan(closing.height[0]!);
+      expect(peakSharePerFrame(closing.height, closing.time)).toBeLessThanOrEqual(MAX_HEIGHT_STEP);
+      expectSmoothMotion(await stopSmoothness(page, '[data-testid="app-settings-popover"]'), { reflow: ["height"] });
+      await animation.send("Animation.setPlaybackRate", { playbackRate: 1 });
+    });
+    await test.step("reduced motion sets the height at once and keeps the content fade", async () => {
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      const reduced = await sampleToggle(trigger, box);
+      expect(maxStepShare(reduced.height)).toBeGreaterThan(0.9);
+      expect(reduced.opacity.some((value) => value > 0 && value < 1)).toBe(true);
+    });
   });
 
   test("a field error opens below the field without a jump and is an alert", async ({ page }) => {
