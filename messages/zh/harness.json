@@ -4,13 +4,15 @@
   "viewsAria": "Harness 视图",
   "tabs": {
     "improveAria": "{label}，{count, plural, =0 {没有待查看的提案} other {待查看的提案 # 个}}",
-    "sectionAria": "{label}，{count} 项{problems, plural, =0 {} other {，# 项待修复}}"
+    "sectionAria": "{label}，{count} 项{problems, plural, =0 {} other {，# 项待修复}}",
+    "conflictsAria": "{label}，{count, plural, =0 {没有} other {# 对分支有冲突}}"
   },
   "views": {
     "improve": "改进",
     "context": "上下文",
     "guardrails": "护栏",
-    "checks": "检查"
+    "checks": "检查",
+    "conflicts": "冲突"
   },
   "retry": "重新读取",
   "toolsSource": "来源",

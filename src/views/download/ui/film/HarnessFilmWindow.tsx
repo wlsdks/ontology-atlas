@@ -40,6 +40,9 @@ const FILM_COLUMNS =
 
 const noop = () => {};
 
+/** The example repository has one worktree, so the app draws no Conflicts tab for it. */
+const FILM_VIEWS = HARNESS_VIEWS.filter((id) => id !== 'conflicts');
+
 const isSection = (key: string): key is HarnessSectionTab => key === 'context' || key === 'guardrails' || key === 'checks';
 
 /**
@@ -145,7 +148,7 @@ export function HarnessFilmWindow({
               onSelect={(key) => {
                 if (isSection(key)) setTab(key);
               }}
-              items={HARNESS_VIEWS.map(tabOf)}
+              items={FILM_VIEWS.map(tabOf)}
             />
           }
           actions={

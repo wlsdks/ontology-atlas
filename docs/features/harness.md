@@ -8,14 +8,16 @@ routes: [/architecture]
 
 # Harness
 
-### `/architecture` — Harness: Improve, Context, Guardrails, Checks
+### `/architecture` — Harness: Improve, Context, Guardrails, Checks, Conflicts
 
 **The tab is Harness (`harness.title`) and it answers "what does an agent meet in this repository"**
 (2026-09-13, `docs/records/decisions/2026-09-13-architecture-tab-becomes-harness-3a63ada4-031c-41af-8b9d-6d6f7f2a5138.md`).
 Since 2026-12-11 it is four tabs on `?view=` (`docs/specs/2026-12-11-harness-four-tabs.md`):
 **Improve** (`improve`, app only, with a connected repository), **Context** (`context`),
 **Guardrails** (`guardrails`) and **Checks** (`checks`), one step of the agent's loop each: what it
-reads, what stops it before it acts, what checks its work afterwards.
+reads, what stops it before it acts, what checks its work afterwards. Since 2026-12-12 a fifth tab,
+**Conflicts** (`conflicts`), comes last while the repository has two or more worktrees: whose work
+an agent's branch runs into.
 
 **The Architecture view was removed on 2026-12-11** (owner,
 `docs/records/decisions/2026-12-11-harness-drops-architecture-view-f28c5ff9-d23e-4926-b334-d8e71487ee84.md`).
@@ -255,3 +257,33 @@ person or the agent wrote. It sends nothing, and its end raises no toast, card o
   and `pnpm harness:improve-fixture` writes the largest measured session-folder shape for the
   performance figures (`docs/DEVELOPMENT-CHECKS.md`). On Windows Improve does not check, because
   it reads the Mac's load to stay out of the way.
+
+**Conflicts names the branches that will collide before either is merged**
+(2026-12-12, `docs/specs/2026-12-12-harness-conflicts.md` slice 1, record `ded93434`). App only,
+macOS. The app tries the merge of every two branches checked out in the repository's worktrees, and
+of each with the base branch, and the tab lists only the pairs Git stops on.
+
+- **The tab.** Drawn only once the first answer says there are two or more worktrees, so the tab
+  set changes at most once. Its number is the pairs that collide, with the warning dot above zero;
+  a pair with a branch nobody works on (no agent, no commit for seven days) is listed last under its
+  own small heading and not counted, though the page's heading counts it. `?view=conflicts` with one worktree says there is nothing to compare
+  (`harnessConflicts.one.*`). Arrival and the rail's number stay Improve's.
+- **The page.** Heading, when the branches were compared and **Compare again**, then the pairs on
+  the left and the selected pair on the right, wider here than on the other tabs because it holds
+  code: each side's branch, folder and agent, then per file both sides' lines, the text before both
+  and each side's commit subjects. An excerpt is eight lines, with Show all. Pairs that change the
+  same files and still merge are one closed line; pairs that were not compared say why.
+- **Copy note** puts a note for one branch's session on the clipboard, only on the press
+  (`conflictNote`, `src/views/architecture/ui/conflicts/conflict-note.ts`): the other branch and its
+  folder, the lines, the reasons and what to do, at most 200 lines, repository text inside fences
+  nothing quoted can close. Places past that are named by file and line. What the note says shows it
+  before the press, with the reminder that the agent sends it to its provider. Atlas settles
+  nothing: there is no merge editor and no button that takes a side.
+- **After a commit** a pair that no longer collides leaves with one line until the person leaves the
+  tab. When one side was merged and the other now collides with the base branch, that pair takes its
+  place and no such line is said.
+- **Reading** (`useHarnessConflicts`, `src/entities/harness-conflicts/`): while any Harness tab or
+  Workshop is shown, at first and when Workshop's fingerprint changes, at most once in ten seconds,
+  and never while the window is hidden. A press inside the ten seconds waits for them. A read that
+  ends after a newer one is dropped. A failed read keeps the last list under it with its time.
+  Nothing is stored.

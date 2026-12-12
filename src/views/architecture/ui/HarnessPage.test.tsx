@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import koMessages from '../../../../messages/ko.json';
 import type { HarnessReport } from '@/entities/agent-files';
+import type { HarnessConflictsRead } from '@/shared/lib/harness-conflicts/tauri-harness-conflicts';
 import type { HarnessImproveState } from '@/shared/lib/harness-improve/tauri-harness-improve';
 
 import { improveStateFixture } from './improve/improve-state.fixture';
@@ -35,6 +36,10 @@ const state = {
   improve: null as null | HarnessImproveState,
   /** The repository the page last asked Improve to read. */
   improveRoot: null as string | null,
+  /** What the comparison of the repository's branches last answered. */
+  conflicts: { answer: null, count: null, drawn: false } as { answer: HarnessConflictsRead | null; count: number | null; drawn: boolean },
+  /** The repository the page last asked to compare. */
+  conflictsRoot: null as string | null,
 };
 const noticeShown = vi.fn(() => Promise.resolve());
 const pickSourceDirectory = vi.fn<(title?: string) => Promise<string | null>>();
@@ -82,6 +87,13 @@ vi.mock('@/entities/harness-improve', () => ({
         reload: () => undefined,
       },
     };
+  },
+}));
+const compareAgain = vi.fn();
+vi.mock('@/entities/harness-conflicts', () => ({
+  useHarnessConflicts: (root: string | null) => {
+    state.conflictsRoot = root;
+    return { ...state.conflicts, last: null, refused: false, again: false, compareAgain };
   },
 }));
 vi.mock('@/features/vault-ontology', () => ({
@@ -144,6 +156,8 @@ beforeEach(() => {
   state.app = false;
   state.improve = null;
   state.improveRoot = null;
+  state.conflicts = { answer: null, count: null, drawn: false };
+  state.conflictsRoot = null;
   noticeShown.mockClear();
   pickSourceDirectory.mockReset();
   /* Only the wait-screen tests fake timers; they must not leak into the arrival's count-up. */
@@ -466,5 +480,37 @@ describe('honest degradation', () => {
     state.report = { status: 'failed', sourceRoot: '/repo', code: 'harness-unsupported-platform', message: '.: harness-unsupported-platform' };
     await mount();
     expect(screen.getByTestId('harness-failed-reason')).toHaveTextContent('macOS');
+  });
+});
+
+describe('the Conflicts tab', () => {
+  const connect = () => {
+    state.app = true;
+    state.report = { status: 'ready', sourceRoot: '/repo', report: fakeReport() };
+  };
+
+  it('is last once the repository is known to have two worktrees, with its pairs in its name', async () => {
+    connect();
+    state.conflicts = { answer: { state: 'failed', repository: 'repo' }, count: 2, drawn: true };
+    await mount();
+    expect(state.conflictsRoot).toBe('/repo');
+    expect(screen.getAllByRole('tab').at(-1)).toHaveAccessibleName('충돌, 충돌하는 브랜치 2쌍');
+  });
+
+  it('is not drawn before that is known, and reads nothing without a connected repository', async () => {
+    state.report = { status: 'no-source' };
+    await mount();
+    expect(state.conflictsRoot).toBeNull();
+    expect(screen.queryByText('충돌')).toBeNull();
+  });
+
+  it('names its panel itself when an address opens it without a tab', async () => {
+    connect();
+    state.conflicts = { answer: { state: 'oneWorktree' }, count: null, drawn: false };
+    window.history.replaceState(null, '', '/ko/architecture/?view=conflicts');
+    await mount();
+    expect(screen.getAllByRole('tab').map((tab) => tab.id)).not.toContain('harness-tab-conflicts');
+    expect(screen.getByRole('tabpanel')).toHaveAccessibleName('충돌');
+    expect(screen.getByTestId('harness-conflicts-title')).toHaveTextContent('이 저장소에는 워크트리가 하나예요');
   });
 });

@@ -1,0 +1,253 @@
+import { useEffect, useId, useState, type ReactNode } from 'react';
+import { useFormatter, useNow, useTranslations } from 'use-intl';
+
+import type { ConflictsAnswer, HarnessConflicts } from '@/entities/harness-conflicts';
+import type { ConflictPair, HarnessConflictsRead, UntriedPair } from '@/shared/lib/harness-conflicts/tauri-harness-conflicts';
+import { cn } from '@/shared/lib/cn';
+import { Button, Disclosure, InfoHint, RowButton } from '@/shared/ui';
+import { StateDot } from '@/shared/ui/measure';
+
+import { ConflictPairDetail } from './ConflictPairDetail';
+import { readTime, settledPairs, type ConflictsT } from './conflict-text';
+
+/** The app's anti-flash delay: a first read that ends sooner shows no words of its own. */
+const READING_REVEAL_MS = 400;
+const MINUTE_MS = 60_000;
+
+/**
+ * `HARNESS_COLUMNS` with the widths swapped, since here the right column holds the reading: both
+ * sides' code next to each other. The named group keeps `useStickyAside` in charge of that column.
+ */
+const COLUMNS =
+  'group/harness-columns grid items-start gap-x-8 gap-y-6 min-[1040px]:grid-cols-[19rem_minmax(0,1fr)] min-[1040px]:[&>:last-child]:sticky min-[1040px]:[&>:last-child]:top-[var(--harness-aside-top,0px)]';
+const PROSE = 'max-w-[var(--measure-prose)] text-pretty text-body text-[color:var(--color-text-secondary)]';
+const TITLE = 'flex items-center gap-2 text-title leading-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]';
+const ROW = 'border-b border-[color:var(--color-border-soft)]';
+
+/** The heading and sentence of an answer that holds no list: why nothing was compared. */
+function stateWords(answer: HarnessConflictsRead, t: ConflictsT): { title: string; body: string } | null {
+  switch (answer.state) {
+    case 'oneWorktree':
+      return { title: t('one.title'), body: t('one.body') };
+    case 'oldGit':
+      return { title: t('oldGit.title'), body: t('oldGit.body', { version: answer.version }) };
+    case 'noBase':
+      return { title: t('noBase.title'), body: t('noBase.body', { repository: answer.repository }) };
+    case 'failed':
+      return { title: t('failed.title'), body: t('failed.body', { repository: answer.repository }) };
+    case 'read':
+      return null;
+  }
+}
+
+/** Turns true once `waiting` has lasted `READING_REVEAL_MS`. */
+function useRevealed(waiting: boolean): boolean {
+  const [revealed, setRevealed] = useState(false);
+  useEffect(() => {
+    if (!waiting) return undefined;
+    const timer = window.setTimeout(() => setRevealed(true), READING_REVEAL_MS);
+    return () => {
+      window.clearTimeout(timer);
+      setRevealed(false);
+    };
+  }, [waiting]);
+  return revealed;
+}
+
+/** Pairs that stopped colliding while this tab is open, each named until the person leaves it. */
+function useSettled(last: ConflictsAnswer | null): ConflictPair[] {
+  const [seen, setSeen] = useState(last);
+  const [settled, setSettled] = useState<ConflictPair[]>([]);
+  if (last !== null && last !== seen) {
+    const gone = seen ? settledPairs(seen, last) : [];
+    const open = new Set(last.pairs.map((pair) => pair.id));
+    const names = new Set(gone.map((pair) => pair.id));
+    setSeen(last);
+    setSettled([...settled.filter((pair) => !open.has(pair.id) && !names.has(pair.id)), ...gone]);
+  }
+  return settled;
+}
+
+/** Pairs, one row each: its two branches, how many files, and the branches with no commit lately. */
+function PairList({ pairs, selected, onSelect, labelledBy, t }: { pairs: readonly ConflictPair[]; selected: string | null; onSelect: (id: string) => void; labelledBy: string; t: ConflictsT }) {
+  return (
+    <ul aria-labelledby={labelledBy} data-testid="harness-conflicts-pairs" className="flex flex-col border-t border-[color:var(--color-border-soft)]">
+      {pairs.map((pair) => {
+        const active = pair.id === selected;
+        return (
+          <li key={pair.id} className={ROW}>
+            <RowButton
+              size="lg"
+              active={active}
+              hoverSurface="lift"
+              aria-current={active ? 'true' : undefined}
+              data-testid="harness-conflicts-pair"
+              data-pair={pair.id}
+              className="items-start justify-between gap-3"
+              onClick={() => onSelect(pair.id)}
+            >
+              <span className="flex min-w-0 flex-col gap-0.5">
+                <span className={cn('text-body [overflow-wrap:anywhere]', active ? 'text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-text-secondary)]')}>
+                  {t('pair.name', { a: pair.a.branch, b: pair.b.branch })}
+                </span>
+                {pair.quiet.length > 0 ? (
+                  <span className="text-label text-[color:var(--color-text-tertiary)] [overflow-wrap:anywhere]">{t('pair.quiet', { branches: pair.quiet.join(', ') })}</span>
+                ) : null}
+              </span>
+              <span className="flex-none text-label leading-body tabular-nums text-[color:var(--color-text-tertiary)]">{t('pair.files', { count: pair.files.length })}</span>
+            </RowButton>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function untriedReason(pair: UntriedPair, t: ConflictsT): string {
+  if (pair.reason === 'uncommitted') return t('untried.uncommitted', { branch: pair.branch ?? pair.a });
+  return t(pair.reason === 'limit' ? 'untried.limit' : 'untried.failed');
+}
+
+/** Two branches and the files both changed, without lines: a pair with nothing to settle. */
+function QuietPair({ a, b, files, reason, t }: { a: string; b: string; files: readonly string[]; reason?: string; t: ConflictsT }) {
+  return (
+    <li className="flex min-w-0 flex-col gap-0.5">
+      <span className="text-body text-[color:var(--color-text-secondary)] [overflow-wrap:anywhere]">{t('pair.name', { a, b })}</span>
+      {reason ? <span className="text-label text-[color:var(--color-text-secondary)] [overflow-wrap:anywhere]">{reason}</span> : null}
+      {files.length > 0 ? <span className="font-mono text-label text-[color:var(--color-text-tertiary)] [overflow-wrap:anywhere]">{files.join(', ')}</span> : null}
+    </li>
+  );
+}
+
+/**
+ * Conflicts: the pairs of branches whose merge really stops, on the left, and the selected pair on
+ * the right with both sides' lines, their reasons and the note to copy for either session. It
+ * settles nothing and writes nowhere but the clipboard, on a press. The Harness tab panel around it
+ * is the one scroller. A failed read keeps the last list under it, named with its time.
+ */
+export function HarnessConflictsView({ conflicts }: { conflicts: HarnessConflicts }) {
+  const t = useTranslations('harnessConflicts');
+  const th = useTranslations('harness');
+  const format = useFormatter();
+  const now = useNow({ updateInterval: MINUTE_MS });
+  const idPrefix = useId();
+  const { answer, last, again, compareAgain } = conflicts;
+  const reading = useRevealed(answer === null);
+  const settled = useSettled(last);
+  const [chosen, setChosen] = useState<string | null>(null);
+
+  if (answer === null) {
+    return (
+      <p role="status" data-testid="harness-conflicts-reading" className="text-body text-[color:var(--color-text-secondary)]">
+        {reading ? <StateDot tone="live">{t('status.reading')}</StateDot> : null}
+      </p>
+    );
+  }
+
+  const words = stateWords(answer, t);
+  const pairs = last?.pairs ?? [];
+  /* The tab counts the live pairs and the heading all of them, so the quiet ones stand apart. */
+  const live = pairs.filter((pair) => pair.quiet.length === 0);
+  const quiet = pairs.filter((pair) => pair.quiet.length > 0);
+  /* The selection stays while its pair exists; then the first pair takes it. */
+  const selected = pairs.find((pair) => pair.id === chosen) ?? live[0] ?? quiet[0] ?? null;
+  const listTitle = last === null || pairs.length === 0 ? null : t('title', { count: pairs.length });
+  const none = last !== null && pairs.length === 0 && words === null;
+  const title = words?.title ?? listTitle ?? t('none.title');
+  const body = words?.body ?? (none ? t('none.body', { count: last.branches, base: last.base }) : t('lead'));
+  const titleId = `${idPrefix}-title`;
+  const quietTitleId = `${idPrefix}-quiet`;
+  const detailTitleId = `${idPrefix}-pair`;
+
+  const header = (
+    <header className="flex flex-col gap-1.5">
+      <h2 id={titleId} data-testid="harness-conflicts-title" className={TITLE}>
+        {title}
+        <InfoHint label={th('info.label')} align="left">
+          <p className="text-label text-[color:var(--color-text-secondary)]">{t('about')}</p>
+        </InfoHint>
+      </h2>
+      <p className={cn(PROSE, '[overflow-wrap:anywhere]')}>{body}</p>
+    </header>
+  );
+  /* One worktree has nothing to compare again: a second one is picked up by itself. */
+  const status =
+    answer.state === 'oneWorktree' ? null : (
+      <div data-testid="harness-conflicts-status" className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <p role="status" className="text-body tabular-nums text-[color:var(--color-text-secondary)] empty:hidden">
+          {again ? (
+            <StateDot tone="live">{t('status.reading')}</StateDot>
+          ) : last ? (
+            <StateDot tone="fine">{t('status.checked', { count: last.branches, time: readTime(format, last.readAtMs, now) })}</StateDot>
+          ) : null}
+        </p>
+        <Button variant="outline" size="sm" data-testid="harness-conflicts-again" aria-busy={again} onClick={compareAgain}>
+          {t('status.again')}
+        </Button>
+      </div>
+    );
+
+  const settledLines = (
+    <div role="status" data-testid="harness-conflicts-settled" className="flex flex-col gap-1 empty:hidden">
+      {settled.map((pair) => (
+        <p key={pair.id} className={cn(PROSE, '[overflow-wrap:anywhere]')}>{t('settled', { a: pair.a.branch, b: pair.b.branch })}</p>
+      ))}
+    </div>
+  );
+
+  const rest: ReactNode = last ? (
+    <>
+      {last.clean.length > 0 ? (
+        <Disclosure summary={t('clean.title', { count: last.clean.length })} summaryTestId="harness-conflicts-clean">
+          <ul className="flex flex-col gap-2.5 pl-7 pt-2">
+            {last.clean.map((pair) => <QuietPair key={pair.id} a={pair.a} b={pair.b} files={pair.files} t={t} />)}
+          </ul>
+        </Disclosure>
+      ) : null}
+      {last.untried.length > 0 ? (
+        <section data-testid="harness-conflicts-untried" aria-labelledby={`${idPrefix}-untried`} className="flex flex-col gap-2">
+          <h3 id={`${idPrefix}-untried`} className="text-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">
+            {t('untried.title', { count: last.untried.length })}
+          </h3>
+          <ul className="flex flex-col gap-2.5">
+            {last.untried.map((pair) => <QuietPair key={pair.id} a={pair.a} b={pair.b} files={pair.files} reason={untriedReason(pair, t)} t={t} />)}
+          </ul>
+        </section>
+      ) : null}
+    </>
+  ) : null;
+
+  return (
+    <section data-testid="harness-conflicts" data-state={answer.state} aria-labelledby={titleId} className="flex flex-col gap-6">
+      <div className="flex flex-col gap-4">
+        {header}
+        {status}
+        {settledLines}
+      </div>
+      {selected ? (
+        <div className={COLUMNS}>
+          <div className="flex min-w-0 flex-col gap-5">
+            {words && listTitle ? <h3 className="text-body-lg font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{listTitle}</h3> : null}
+            {live.length > 0 ? <PairList pairs={live} selected={selected.id} onSelect={setChosen} labelledBy={titleId} t={t} /> : null}
+            {quiet.length > 0 ? (
+              <section data-testid="harness-conflicts-quiet" className="flex flex-col gap-2">
+                <h3 id={quietTitleId} className="text-label font-[var(--font-weight-emphasis)] text-[color:var(--color-text-tertiary)]">{t('pair.quietTitle')}</h3>
+                <PairList pairs={quiet} selected={selected.id} onSelect={setChosen} labelledBy={quietTitleId} t={t} />
+              </section>
+            ) : null}
+            {rest}
+          </div>
+          <aside
+            aria-labelledby={detailTitleId}
+            data-testid="harness-conflicts-pane"
+            className="min-w-0 rounded-panel border border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)] px-4.5 py-4 @container/conflict"
+          >
+            <ConflictPairDetail key={selected.id} pair={selected} titleId={detailTitleId} />
+          </aside>
+        </div>
+      ) : (
+        <div className="flex flex-col items-start gap-5 empty:hidden">{rest}</div>
+      )}
+    </section>
+  );
+}

@@ -4,13 +4,15 @@
   "viewsAria": "Harness views",
   "tabs": {
     "improveAria": "{label}, {count, plural, =0 {nothing to review} other {# proposals to review}}",
-    "sectionAria": "{label}, {count} items{problems, plural, =0 {} other {, # to fix}}"
+    "sectionAria": "{label}, {count} items{problems, plural, =0 {} other {, # to fix}}",
+    "conflictsAria": "{label}, {count, plural, =0 {none} one {# pair collides} other {# pairs collide}}"
   },
   "views": {
     "improve": "Improve",
     "context": "Context",
     "guardrails": "Guardrails",
-    "checks": "Checks"
+    "checks": "Checks",
+    "conflicts": "Conflicts"
   },
   "retry": "Read it again",
   "toolsSource": "Source",

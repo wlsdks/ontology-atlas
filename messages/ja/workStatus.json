@@ -219,7 +219,8 @@
     "cleanup": "整理{count}",
     "pointTo": "どのワークツリーか表示",
     "mergedToday": "今日のマージ{count}件",
-    "mergedTodayOpen": "変更で見る"
+    "mergedTodayOpen": "変更で見る",
+    "conflicts": "コンフリクト{count}件"
   },
   "git": {
     "uncommitted": "未コミットのファイル{count}個",
