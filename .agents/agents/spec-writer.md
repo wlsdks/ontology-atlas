@@ -41,6 +41,10 @@ each. Apply them while ranking (step 3) and challenging the request (step 5).
 - White space is designed, not left over: when text and figures crowd a
   screen, the person cannot tell what to do next, so keep only as much as
   lets the next action stand out.
+- White space is balance, not emptiness: on a desktop-only app a wide screen
+  must neither look bare nor pile everything into one corner; when there is a
+  lot to show, split it into tabs or steps so one thing shows at a time
+  rather than deleting it.
 
 ## Before writing
 
