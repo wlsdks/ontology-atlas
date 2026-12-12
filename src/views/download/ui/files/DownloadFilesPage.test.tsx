@@ -70,6 +70,7 @@ describe('DownloadFilesPage', () => {
     renderAs('linux', RELEASE_WITHOUT_LINUX);
     expect(markedRows()).toEqual(['download-row-linux']);
     expect(screen.getByTestId('download-row-linux-missing')).toHaveTextContent(`${RELEASE_WITHOUT_LINUX.tag} has no Linux file`);
+    expect(within(screen.getByTestId('download-row-linux')).queryByText(/AppImage/)).toBeNull();
     expect(filledLinks()).toEqual([]);
   });
 
