@@ -12,6 +12,7 @@ import { useWorkbenchMessages, type MessageCatalog } from '@/i18n/workbench-cata
 import type { AppLocale } from '@/i18n/locales';
 import { ToastProvider, TooltipProvider } from '@/shared/ui';
 import { AppOnlyPage } from '@/views/app-only';
+import { LINUX_SHIPPED } from '@/views/download';
 import { AcpChatPanelKeeper } from '@/widgets/acp-chat-panel';
 import { BottomTabBar } from '@/widgets/bottom-tab-bar';
 
@@ -29,7 +30,7 @@ function AppOnlyFace({ locale, messages }: { locale: AppLocale; messages: Messag
   return (
     <IntlProvider locale={locale} messages={{ appOnly: messages.appOnly }}>
       <BootFrameRemover />
-      <AppOnlyPage locale={locale} />
+      <AppOnlyPage locale={locale} linuxShipped={LINUX_SHIPPED} />
     </IntlProvider>
   );
 }
