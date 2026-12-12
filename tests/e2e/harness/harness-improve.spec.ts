@@ -88,6 +88,7 @@ function stateWith(overrides: Partial<HarnessImproveState> = {}): HarnessImprove
       subagents: 17,
       waitingSessions: 0,
       waitingSubagents: 0,
+      skippedLongCommands: 0,
       fromAtMs: NOW - 28 * DAY_MS,
       toAtMs: NOW - 3_600_000,
       folders: ["~/.claude/projects/-Users-probe-storefront"],

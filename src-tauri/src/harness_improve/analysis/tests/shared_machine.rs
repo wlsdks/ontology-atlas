@@ -487,7 +487,12 @@ fn the_201st_long_command_keeps_the_newest_200() {
     for index in 0..=MAX_LONG_COMMANDS as u64 {
         session.turn(1 + index * 40, &[bash("pnpm test")], 30);
     }
-    let kept = session.read().long_commands.expect("known");
+    let row = session.read();
+    assert_eq!(
+        row.long_commands_skipped, 1,
+        "What this read counts the one dropped"
+    );
+    let kept = row.long_commands.expect("known");
     assert_eq!(kept.len(), MAX_LONG_COMMANDS);
     let first = T0 + (10 * 3600 + 41) * 1000;
     assert_eq!(kept[0], [first, first + 30_000], "the oldest went");

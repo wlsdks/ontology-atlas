@@ -193,6 +193,8 @@ export interface HarnessImproveReadSummary {
   retention: HarnessImproveRetention;
   interval: HarnessImproveCheckInterval;
   dismissed: HarnessImproveDismissed[];
+  /** Long commands past the newest 200 a session keeps, so never compared for overlap. */
+  skippedLongCommands: number;
 }
 
 export interface HarnessImproveMemoryFolder {

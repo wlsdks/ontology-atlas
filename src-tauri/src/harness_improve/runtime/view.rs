@@ -203,6 +203,12 @@ pub(crate) fn build(store: &Store, root: &Path, supported: bool) -> ImproveState
         retention: settings.retention,
         interval: settings.interval,
         dismissed,
+        skipped_long_commands: ledger
+            .sessions
+            .iter()
+            .filter(|row| !row.gone)
+            .map(|row| row.long_commands_skipped)
+            .fold(0, u32::saturating_add),
     };
 
     ImproveState {

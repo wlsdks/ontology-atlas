@@ -194,7 +194,8 @@
     "restore": "Restore",
     "keptOff": "Not kept: what you or the agent wrote. Numbers go when Claude Code deletes their session.",
     "settings": "How long numbers stay, and Delete, are in Settings › Privacy · data.",
-    "waitingSubagents": "{count, plural, one {# subagent run still running is read 30 minutes after it ends.} other {# subagent runs still running are read 30 minutes after they end.}}"
+    "waitingSubagents": "{count, plural, one {# subagent run still running is read 30 minutes after it ends.} other {# subagent runs still running are read 30 minutes after they end.}}",
+    "skippedLongCommands": "{count, plural, one {# long command} other {# long commands}} past the newest 200 in a session were not compared for overlap."
   },
   "windows": {
     "body": "Improve checks on macOS only, because it reads this Mac's load to stay out of your way."

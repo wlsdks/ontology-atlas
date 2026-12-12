@@ -83,6 +83,7 @@ pub(super) fn row(session8: &str, started_at_ms: u64) -> SessionRow {
         skipped_lines: 0,
         gone: false,
         long_commands: Some(Vec::new()),
+        long_commands_skipped: 0,
     }
 }
 

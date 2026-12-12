@@ -568,6 +568,12 @@ describe('the status time', () => {
     expect(screen.getByTestId('harness-improve-waiting').textContent).toBe('아직 진행 중인 세션 3개는 끝나고 30분 뒤에 읽어요');
   });
 
+  it('counts long commands past the 200 a session keeps behind What the last check read', () => {
+    const fixture = improveStateFixture();
+    mount({ ...fixture, read: { ...fixture.read, skippedLongCommands: 3 } });
+    expect(hintPanel('harness-improve-info-read')).toHaveTextContent('3 long commands past the newest 200 in a session were not compared for overlap.');
+  });
+
   it('names running subagent runs behind What the last check read, and running sessions on the second line', () => {
     const fixture = improveStateFixture();
     const { rerender } = mount({ ...fixture, read: { ...fixture.read, waitingSubagents: 1 } }, { now: checkedAtMs - 20_000 });

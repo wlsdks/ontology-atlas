@@ -422,6 +422,9 @@ pub struct ReadSummary {
     pub retention: Retention,
     pub interval: CheckInterval,
     pub dismissed: Vec<Dismissed>,
+    /// Long commands of present sessions past the newest 200 a session keeps: not compared.
+    #[serde(default)]
+    pub skipped_long_commands: u32,
 }
 
 /// A Claude Code memory folder for this repository; with more than one, proposals wait for a
@@ -568,6 +571,13 @@ pub struct SessionRow {
     /// read again. `None` when a Bash call lacked a time, which leaves its overlap unknown.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub long_commands: Option<Vec<[u64; 2]>>,
+    /// Long commands past `MAX_LONG_COMMANDS`, the oldest, dropped and so never compared.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub long_commands_skipped: u32,
+}
+
+fn is_zero(count: &u32) -> bool {
+    *count == 0
 }
 
 /// What one check read and loaded.

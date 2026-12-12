@@ -647,6 +647,8 @@ impl<'k> Tally<'k> {
             figure: f64::from(waiting_count),
             at_once: None,
         });
+        let long_commands_skipped =
+            self.long_commands.len().saturating_sub(MAX_LONG_COMMANDS) as u32;
         let long_commands = (!self.bash_time_unknown).then(|| newest(self.long_commands));
 
         let big: Vec<Instance> = self
@@ -694,6 +696,7 @@ impl<'k> Tally<'k> {
             skipped_lines: skipped,
             gone: false,
             long_commands,
+            long_commands_skipped,
         }
     }
 

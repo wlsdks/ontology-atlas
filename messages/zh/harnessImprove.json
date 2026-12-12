@@ -194,7 +194,8 @@
     "restore": "恢复",
     "keptOff": "不保留：你或智能体写下的内容。Claude Code 删除会话时，相应数字也随之删除。",
     "settings": "数字保留多久以及删除，在设置 › 隐私 · 数据中。",
-    "waitingSubagents": "仍在进行的 {count} 次子智能体运行会在结束 30 分钟后读取。"
+    "waitingSubagents": "仍在进行的 {count} 次子智能体运行会在结束 30 分钟后读取。",
+    "skippedLongCommands": "每个会话中超出最近 200 条的长命令有 {count, plural, other {# 条}}未参与重叠比较。"
   },
   "windows": {
     "body": "“改进”只在 macOS 上检查，因为它要读取 Mac 的负载以免打扰你。"

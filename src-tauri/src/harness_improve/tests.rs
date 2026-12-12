@@ -341,6 +341,7 @@ fn improve_state_round_trips_with_camel_case_names() {
                 at_ms: 600,
                 bar: Some(0.06),
             }],
+            skipped_long_commands: 2,
         },
         memory_folders: vec![MemoryFolder {
             id: "f1".into(),
@@ -372,7 +373,8 @@ fn improve_state_round_trips_with_camel_case_names() {
                 "fromAtMs": 100, "toAtMs": 900,
                 "folders": ["~/.claude/projects/x"], "notes": 7,
                 "memoryPath": "~/.claude/projects/x/memory", "enabled": true, "retention": "d120", "interval": "h6",
-                "dismissed": [{ "kind": "repeatCommand", "mode": "notNow", "atMs": 600, "bar": 0.06 }]
+                "dismissed": [{ "kind": "repeatCommand", "mode": "notNow", "atMs": 600, "bar": 0.06 }],
+                "skippedLongCommands": 2
             },
             "memoryFolders": [{
                 "id": "f1", "path": "~/.claude/projects/x/memory", "notes": 7,
@@ -456,6 +458,7 @@ fn ledger_round_trips_with_camel_case_names() {
             skipped_lines: 1,
             gone: false,
             long_commands: None,
+            long_commands_skipped: 0,
         }],
         checks: vec![CheckRow {
             at_ms: 30,
