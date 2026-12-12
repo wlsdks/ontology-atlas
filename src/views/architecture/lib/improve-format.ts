@@ -3,6 +3,7 @@ import type {
   HarnessImproveReason,
   HarnessImproveRetention,
   HarnessImproveWeekCell,
+  HarnessImproveWeeklyRow,
 } from '@/shared/lib/harness-improve/tauri-harness-improve';
 import { formatSize } from '@/shared/lib/format-size';
 
@@ -104,6 +105,20 @@ export function formatFigure(kind: HarnessImproveKind, value: number, locale: st
   return formatCount(value, locale);
 }
 
+/**
+ * What one evidence row's figure counts. Rust keeps each session's largest instance of the kind:
+ * a context size, a run's tool calls, a result's length, or a call's whole duration in minutes.
+ */
+export type EvidenceUnit = 'tokens' | 'calls' | 'chars' | 'minutes';
+
+export const EVIDENCE_UNIT: Readonly<Record<HarnessImproveKind, EvidenceUnit>> = {
+  longSession: 'tokens',
+  wideSubagent: 'calls',
+  bigOutput: 'chars',
+  repeatCommand: 'minutes',
+  longCall: 'minutes',
+};
+
 /** How many days `read.kept` names; `null` under Off, which reads `read.keptOff`. */
 export function retentionDays(retention: HarnessImproveRetention): number | null {
   if (retention === 'd30') return 30;
@@ -124,6 +139,24 @@ export function weekIndexOf(weeks: readonly HarnessImproveWeekCell[], atMs: numb
   return weeks.findIndex((week) => atMs >= week.weekAtMs && atMs < week.weekAtMs + WEEK_MS);
 }
 
+/** The 7 days the starting point measured: the week before the first week cell. */
+export function startingWeekAt(firstWeekAtMs: number): number {
+  return firstWeekAtMs - WEEK_MS;
+}
+
+/** Whether a kept change's tick falls in a week from `first` on, so the table shows its legend. */
+export function ticksShown(rows: readonly HarnessImproveWeeklyRow[], first: number): boolean {
+  return rows.some((row) => row.ticks.some((tick) => weekIndexOf(row.weeks, tick.atMs) >= first));
+}
+
+/**
+ * Whether this week has no figure in any row yet: no settled session counted toward it. The view
+ * model carries no per-week session count, so this is the one "too early" it can tell.
+ */
+export function thisWeekEmpty(rows: readonly HarnessImproveWeeklyRow[]): boolean {
+  return rows.length > 0 && rows.every((row) => (row.weeks.at(-1)?.value ?? null) === null);
+}
+
 /** The last path segment of a repository root, as `action.neverHint` names it. */
 export function repositoryName(root: string): string {
   return root.split(/[\\/]+/).filter(Boolean).pop() ?? root;
@@ -142,9 +175,4 @@ export function checkedAgoMs(checkedAtMs: number, nowMs: number): number | null 
 /** Whole hours until the interval since the last check has passed again, at least one. */
 export function nextCheckHours(checkedAtMs: number, nowMs: number, intervalHours: number): number {
   return Math.max(1, Math.round((checkedAtMs + intervalHours * HOUR_MS - nowMs) / HOUR_MS));
-}
-
-/** The weeks `since.from` names: from the first week's start to the last check, at least one. */
-export function weeksBetween(fromMs: number, toMs: number): number {
-  return Math.max(1, Math.ceil((toMs - fromMs) / WEEK_MS));
 }

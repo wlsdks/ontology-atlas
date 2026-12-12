@@ -1,14 +1,11 @@
 import { useCallback, useId, useRef, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
-import { Info } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
 import { useDismissibleMenu } from '@/shared/lib/overlays/use-dismissible-menu';
-import { controlClass } from '@/shared/ui/control-class';
-import { IconButton } from '@/shared/ui/controls/controls';
+import { InfoHint } from '@/shared/ui';
 import { Surface } from '@/shared/ui/surfaces/surface';
 import { transientSurface } from '@/shared/ui/surfaces/transient-surface';
-import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
 /** What the trigger needs to open its panel and be found again when it closes. */
 export interface PopoverTriggerProps {
@@ -114,53 +111,44 @@ export function ImprovePopover({
   );
 }
 
+/** Which edge of the hint the panel hangs from, as `InfoHint` names it. */
+type HintAlign = 'left' | 'right';
+
 /**
- * A small (i) that opens one explanation, so the page itself keeps only facts. `named` shows the
- * explanation's title beside the (i), for a section whose whole content is the explanation.
+ * One explanation behind the shared `InfoHint`, the (?) the other Harness tabs use, so the page
+ * itself keeps only facts. The panel opens on hover or focus and Escape puts it away. `named`
+ * writes the explanation's title beside the hint, for a section whose whole content is the
+ * explanation; `above` opens the panel upward, for a hint at the page's end.
  */
 export function ImproveInfo({
   title,
   testId,
-  align,
-  side,
+  align = 'left',
+  side = 'below',
   named = false,
   children,
 }: {
   title: string;
   testId: string;
-  align?: keyof typeof ALIGN;
+  align?: HintAlign;
   side?: keyof typeof SIDE;
   named?: boolean;
   children: ReactNode;
 }) {
   const t = useTranslations('harnessImprove');
   return (
-    <ImprovePopover
-      testId={`${testId}-panel`}
-      title={title}
-      align={align}
-      side={side}
-      className="align-middle"
-      trigger={({ ref, ...props }) =>
-        named ? (
-          <button
-            ref={ref}
-            type="button"
-            data-testid={testId}
-            className={controlClass({ shape: 'link', size: 'lg', tone: 'secondary', hoverInk: 'strong', className: 'gap-1.5' })}
-            {...props}
-          >
-            <Info size={ICON_SIZE.sm} aria-hidden />
-            {title}
-          </button>
-        ) : (
-        <IconButton ref={ref} label={t('info.label', { topic: title })} size="sm" tone="muted" hoverInk="strong" data-testid={testId} {...props}>
-          <Info size={ICON_SIZE.sm} aria-hidden />
-        </IconButton>
-        )
-      }
-    >
-      <div className="flex flex-col gap-2 text-body text-[color:var(--color-text-secondary)]">{children}</div>
-    </ImprovePopover>
+    <span data-testid={testId} className="inline-flex items-center gap-1.5 align-middle">
+      {named ? <span className="text-body text-[color:var(--color-text-secondary)]">{title}</span> : null}
+      <InfoHint
+        label={t('info.label', { topic: title })}
+        align={align}
+        panelClassName={side === 'above' ? 'top-auto bottom-full mt-0 mb-2' : undefined}
+      >
+        <div data-testid={`${testId}-panel`} className="flex flex-col gap-2 text-label text-[color:var(--color-text-secondary)]">
+          <p className="font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{title}</p>
+          {children}
+        </div>
+      </InfoHint>
+    </span>
   );
 }
