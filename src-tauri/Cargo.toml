@@ -41,6 +41,7 @@ members = [
   "crates/mcp-server",
   "crates/map-layout",
   "crates/site-data",
+  "crates/worktree-conflicts",
 ]
 
 # A panic in a sync Tauri command runs on the main thread and takes the app down, so non-test code
@@ -165,6 +166,8 @@ automation-flow = { path = "crates/automation-flow" }
 # The Flat map's layout over the open folder's snapshot (`src/open_vault/layout.rs`); a workspace
 # crate whose only dependency, libm, is already in the lock.
 map-layout = { path = "crates/map-layout" }
+# Which branches open in worktrees collide, behind Harness Conflicts (`src/harness_conflicts.rs`).
+worktree-conflicts = { path = "crates/worktree-conflicts" }
 # The probe and fingerprint of a connected source folder, one for this app and the MCP server.
 project-source = { path = "crates/project-source" }
 # The palette's name search over the open folder (`open_vault/search.rs`).
