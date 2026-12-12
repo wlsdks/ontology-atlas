@@ -271,16 +271,21 @@ of each with the base branch, and the tab lists only the pairs Git stops on.
 - **The page.** Heading, when the branches were compared and **Compare again**, then the pairs on
   the left and the selected pair on the right, wider here than on the other tabs because it holds
   code: each side's branch, folder and agent, then per file both sides' lines, the text before both
-  and each side's commit subjects. An excerpt is eight lines, with Show all. Pairs that change the
+  and each side's commit subjects. An excerpt is eight lines, with Show all for the rest of the 40
+  the read sends of one text, named with how many there are. A file too large to show, or one the
+  repository names its own merge program for, is named without lines. Merge programs the repository
+  names are never run; those of the person's own Git settings are. Pairs that change the
   same files and still merge are one closed line; pairs that were not compared say why.
 - **Copy note** puts a note for one branch's session on the clipboard, only on the press
   (`conflictNote`, `src/views/architecture/ui/conflicts/conflict-note.ts`): the other branch and its
-  folder, the lines, the reasons and what to do, at most 200 lines, repository text inside fences
-  nothing quoted can close. Places past that are named by file and line. What the note says shows it
+  folder, the lines, the reasons and what to do, at most 200 lines. Its first line says that quoted
+  text is data: names and paths stand between backticks and lines inside fences, both longer than any
+  run of backticks quoted, and characters nobody sees are left out. Places past that are named by file and line. What the note says shows it
   before the press, with the reminder that the agent sends it to its provider. Atlas settles
   nothing: there is no merge editor and no button that takes a side.
 - **After a commit** a pair that no longer collides leaves with one line until the person leaves the
-  tab. When one side was merged and the other now collides with the base branch, that pair takes its
+  tab, said only while the new answer still names both branches and did not leave the pair untried: a
+  removed worktree, a switched branch or a stopped rebase takes a row away without a word. When one side was merged and the other now collides with the base branch, that pair takes its
   place and no such line is said.
 - **Reading** (`useHarnessConflicts`, `src/entities/harness-conflicts/`): while any Harness tab or
   Workshop is shown, at first and when Workshop's fingerprint changes, at most once in ten seconds,

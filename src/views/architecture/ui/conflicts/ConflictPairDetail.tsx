@@ -82,7 +82,7 @@ function Why({ branch, commits, t }: { branch: string; commits: readonly Conflic
 
 /** One colliding file: each place with both sides' lines and the text before both, then both sides' reasons. */
 function FileBlock({ pair, file, t }: { pair: ConflictPair; file: ConflictFile; t: ConflictsT }) {
-  const sentence = fileSentence(t, pair, file);
+  const sentence = fileSentence(t, { a: pair.a.branch, b: pair.b.branch }, file);
   return (
     <section data-testid="harness-conflicts-file" data-kind={file.kind} aria-label={file.path} className="flex min-w-0 flex-col gap-5 border-t border-[color:var(--color-border-soft)] pt-4">
       <h3 className="min-w-0 font-mono text-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)] [overflow-wrap:anywhere]">{file.path}</h3>

@@ -49,34 +49,56 @@ const file = (path: string, patch: Partial<ConflictFile> = {}): ConflictFile => 
   ...patch,
 });
 
-const COUPON = file("src/features/cart/lib/cart-total.ts", {
-  hunks: [
-    {
-      lineA: 12,
-      lineB: 12,
-      a: ["import { mergeCoupons } from './merge-coupons';", "", "export function cartTotal(cart: Cart, saved: Cart | null) {", "  const coupons = mergeCoupons(cart.coupons, saved?.coupons ?? []);"],
-      b: ["import { isExpired } from './coupon-dates';", "", "export function cartTotal(cart: Cart, now: Date) {", "  const coupons = cart.coupons.filter((coupon) => !isExpired(coupon, now));"],
-      before: ["export function cartTotal(cart: Cart) {", "  const coupons = cart.coupons;"],
-      moreA: 0,
-      moreB: 0,
-      moreBefore: 0,
-    },
-    {
-      lineA: 48,
-      lineB: 51,
-      a: Array.from({ length: 14 }, (_, index) => `  lines.push(format(cart.items[${index}], locale));`),
-      b: ["  return sum(lines);"],
-      before: [],
-      moreA: 6,
-      moreB: 0,
-      moreBefore: 0,
-    },
-  ],
-  morePlaces: [
-    { lineA: 120, lineB: 131 },
-    { lineA: 164, lineB: 175 },
-  ],
-});
+/** What `src-tauri/crates/worktree-conflicts` sends of one text and of one file; the rest it counts. */
+const LINES_PER_TEXT = 40;
+const PLACES_PER_FILE = 20;
+
+/** A file as the engine sends it: every text and the list of places cut at its limits. */
+const colliding = (path: string, places: { lineA: number; lineB: number; a: string[]; b: string[]; before: string[] }[]): ConflictFile => {
+  const past = (lines: string[]) => Math.max(0, lines.length - LINES_PER_TEXT);
+  return file(path, {
+    hunks: places.slice(0, PLACES_PER_FILE).map(({ lineA, lineB, a, b, before }) => ({
+      lineA,
+      lineB,
+      a: a.slice(0, LINES_PER_TEXT),
+      b: b.slice(0, LINES_PER_TEXT),
+      before: before.slice(0, LINES_PER_TEXT),
+      moreA: past(a),
+      moreB: past(b),
+      moreBefore: past(before),
+    })),
+    morePlaces: places.slice(PLACES_PER_FILE).map(({ lineA, lineB }) => ({ lineA, lineB })),
+  });
+};
+
+const COUPON = colliding("src/features/cart/lib/cart-total.ts", [
+  {
+    lineA: 12,
+    lineB: 12,
+    a: ["import { mergeCoupons } from './merge-coupons';", "", "export function cartTotal(cart: Cart, saved: Cart | null) {", "  const coupons = mergeCoupons(cart.coupons, saved?.coupons ?? []);"],
+    b: ["import { isExpired } from './coupon-dates';", "", "export function cartTotal(cart: Cart, now: Date) {", "  const coupons = cart.coupons.filter((coupon) => !isExpired(coupon, now));"],
+    before: ["export function cartTotal(cart: Cart) {", "  const coupons = cart.coupons;"],
+  },
+  {
+    lineA: 48,
+    lineB: 51,
+    a: Array.from({ length: 46 }, (_, index) => `  lines.push(format(cart.items[${index}], locale));`),
+    b: ["  return sum(lines);"],
+    before: [],
+  },
+]);
+
+/** Twenty-two places, two more than the engine sends with their lines. */
+const LABELS = colliding(
+  "src/features/cart/ui/cart-labels.ts",
+  Array.from({ length: 22 }, (_, index) => ({
+    lineA: index * 10 + 3,
+    lineB: index * 10 + 5,
+    a: [`  label${index}: 'Saved cart',`],
+    b: [`  label${index}: 'Valid until',`],
+    before: [`  label${index}: 'Cart',`],
+  })),
+);
 
 const pair = (a: ConflictSide, b: ConflictSide, files: ConflictFile[], patch: Partial<ConflictPair> = {}): ConflictPair => ({
   id: `${a.branch}|${b.branch}`,
@@ -251,21 +273,21 @@ test.describe("harness conflicts", () => {
   test("copies each session its own note only on the press, and says where to paste it", async ({ page }) => {
     await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
     const lonely = side("docs/returns", { path: "/Users/probe/storefront-반품" });
-    await open(page, read({ pairs: [COLLIDING, pair(lonely, A, [COUPON])] }));
+    await open(page, read({ pairs: [pair(A, B, [COUPON, LABELS]), pair(lonely, A, [COUPON])] }));
     await expect(title(page)).toBeVisible({ timeout: 30_000 });
     await page.evaluate(() => navigator.clipboard.writeText("before the press"));
     await page.getByTestId("harness-conflicts-note-toggle").click();
-    await expect(page.getByTestId("harness-conflicts-note-a")).toContainText("Another branch changes the same lines as yours, feat/cart-merge.");
+    await expect(page.getByTestId("harness-conflicts-note-a")).toContainText("Another branch changes the same lines as yours, `feat/cart-merge`.");
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("before the press");
 
     await page.getByTestId("harness-conflicts-copy-b").click();
     await expect(page.getByTestId("harness-conflicts-copied-b")).toHaveText("Copied. Paste it into the Codex session working on fix/coupon-dates.");
     await shot(page, "note-copied", { end: true });
     const note = await page.evaluate(() => navigator.clipboard.readText());
-    expect(note).toContain("Another branch changes the same lines as yours, fix/coupon-dates. It is feat/cart-merge");
+    expect(note).toContain("Another branch changes the same lines as yours, `fix/coupon-dates`. It is `feat/cart-merge`");
     expect(note).toContain("feat(cart): keep the coupon when the cart is merged");
     expect(note).not.toContain("fix(cart): drop expired coupons");
-    expect(note).toContain("cart-total.ts: 131, 175");
+    expect(note).toMatch(/`src\/features\/cart\/ui\/cart-labels\.ts`: [\d, ]*205, 215\n/);
 
     // No agent works in the second pair's first folder, so the answer names the folder instead.
     await page.getByTestId("harness-conflicts-pair").nth(1).click();
@@ -276,7 +298,7 @@ test.describe("harness conflicts", () => {
   test("a pair that no longer collides leaves with one line, until the person leaves the tab", async ({ page }) => {
     await open(page, read({ pairs: [COLLIDING] }));
     await expect(title(page)).toContainText("1 pair of branches collides", { timeout: 30_000 });
-    await commit(page, read());
+    await commit(page, read({ clean: [{ id: COLLIDING.id, a: A.branch, b: B.branch, files: [COUPON.path] }] }));
     await expect(page.getByTestId("harness-conflicts-settled")).toHaveText("feat/cart-merge and fix/coupon-dates no longer collide.");
     // The tab lost its dot and narrowed; nothing is cut, so the strip fades no edge.
     await waitForAnimationsDone(page.locator("body"));
@@ -286,6 +308,29 @@ test.describe("harness conflicts", () => {
     await page.locator("#harness-tab-context").click();
     await tab(page).click();
     await expect(page.getByTestId("harness-conflicts-settled")).toHaveText("");
+  });
+
+  test("a worktree that went away takes its pair with it, and nothing says the branches stopped colliding", async ({ page }) => {
+    await open(page, read({ pairs: [COLLIDING] }));
+    await expect(title(page)).toContainText("1 pair of branches collides", { timeout: 30_000 });
+    await commit(page, read({ branches: 1 }));
+    await expect(title(page)).toContainText(en.none.title);
+    await expect(page.getByTestId("harness-conflicts-settled")).toHaveText("");
+  });
+
+  test("shows eight lines of a long side, then every line the read sent and how many there are", async ({ page }) => {
+    await open(page, read({ pairs: [COLLIDING] }));
+    const all = page.getByTestId("harness-conflicts-show-all");
+    await expect(all).toHaveCount(1, { timeout: 30_000 });
+    await expect(page.getByTestId("harness-conflicts-file")).toContainText("First 8 of 46 lines");
+    await expect(page.getByTestId("harness-conflicts-file")).not.toContainText("cart.items[8]");
+    await all.click();
+    const dialog = page.getByTestId("harness-conflicts-excerpt-dialog");
+    await expect(dialog).toContainText("First 40 of 46 lines");
+    await expect(dialog).toContainText("cart.items[39]");
+    await shot(page, "show-all");
+    await page.keyboard.press("Escape");
+    await expect(all).toBeFocused();
   });
 
   test("a collision that moved to the base branch takes the pair's place and is never called settled", async ({ page }) => {
@@ -389,6 +434,7 @@ test.describe("harness conflicts", () => {
     {
       name: "collision",
       answer: read({
+        branches: 4,
         pairs: [
           pair(
             side("feat/cart-merge", { agent: "claudeCode", uncommittedFiles: 2 }),
@@ -399,15 +445,16 @@ test.describe("harness conflicts", () => {
               file("public/cart-empty.png", { kind: "binary" }),
               file("pnpm-lock.yaml", { kind: "ownProgram" }),
               file(".env.local", { kind: "hidden" }),
+              file("data/catalog.json", { kind: "tooLarge" as string as ConflictFile["kind"] }),
             ],
           ),
           pair(side("feat/cart-merge", { agent: "claudeCode" }), BASE, [COUPON], { bIsBase: true }),
           pair(side("chore/old-icons"), side("docs/returns"), [COUPON], { quiet: ["chore/old-icons", "docs/returns"] }),
         ],
-        clean: [{ id: "c", a: "feat/cart-merge", b: "docs/returns", files: ["docs/returns.md"] }],
+        clean: [{ id: "c", a: "docs/returns", b: "기능/쿠폰-날짜", files: ["docs/returns.md"] }],
         untried: [
           { id: "u", a: "feat/cart-merge", b: "docs/returns", files: ["README.md"], reason: "uncommitted", branch: "docs/returns" },
-          { id: "l", a: "chore/old-icons", b: "docs/returns", files: ["README.md"], reason: "limit", branch: null },
+          { id: "l", a: "chore/old-icons", b: "기능/쿠폰-날짜", files: ["README.md"], reason: "limit", branch: null },
           { id: "f", a: "chore/old-icons", b: "main", files: [], reason: "failed", branch: null },
         ],
       }),
@@ -419,6 +466,7 @@ test.describe("harness conflicts", () => {
         copy.file.binary,
         copy.file.ownProgram,
         copy.file.hidden,
+        copy.file.tooLarge,
         fill(copy.file.deleted, { branch: "기능/쿠폰-날짜", other: "feat/cart-merge" }),
         fill(copy.hunk.why, { branch: "기능/쿠폰-날짜" }),
         copy.hunk.before,

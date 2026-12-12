@@ -7,10 +7,13 @@ export const NOTE_LINES = 200;
 /** Files named one a line past the cut; the rest of them share one line. */
 const CUT_FILES = 40;
 
-/** A branch, path or subject is repository text: on one line, so it can neither open a fence nor start a paragraph. */
-const inline = (text: string) => text.replace(/[\p{Cc}\u2028\u2029]+/gu, ' ');
-/** A quoted line keeps its tabs and loses only what would end it. */
-const oneLine = (text: string) => text.replace(/[\r\n\v\f\u0085\u2028\u2029]+/g, ' ');
+/**
+ * Repository text as the note may carry it: on one line, its tabs kept, without the characters a
+ * reader cannot see (bidi controls, zero-width and tag characters, other control codes), which could
+ * hold words the person who pastes the note never saw.
+ */
+const visibleLine = (text: string) =>
+  text.replace(/[\r\n\v\f\u0085\u2028\u2029]+/g, ' ').replace(/(?!\t)[\p{Cc}\p{Default_Ignorable_Code_Point}\uFFF9-\uFFFB]/gu, '');
 
 const longestFence = (texts: readonly string[]) =>
   texts.reduce((longest, text) => Math.max(longest, ...(text.match(/`+/g) ?? []).map((run) => run.length)), 0);
@@ -25,21 +28,31 @@ interface Section {
 /**
  * The text a person pastes into the session working on `side`: the other branch, where it works,
  * each place both changed with the text before both, why the other side changed it, and what to do.
- * Every quoted line and commit subject sits in a fence longer than any run of backticks in the
- * whole note, so nothing quoted can close one. Past `NOTE_LINES` the remaining places are named by
- * file and this side's line number.
+ * Whatever came from the repository is quoted, names and paths between backticks and lines in a
+ * fence, each longer than any run of backticks in the whole note, so nothing quoted can end its
+ * quotation; the first line says that quoted text is data. Past `NOTE_LINES` the remaining places
+ * are named by file and this side's line number.
  */
 export function conflictNote(pair: ConflictPair, side: SideKey, t: ConflictsT, harness: HarnessT): string {
   const mine = pair[side];
   const other = pair[otherSide(side)];
-  const branch = inline(mine.branch);
-  const otherBranch = inline(other.branch);
-  const quotedLines = pair.files.flatMap((file) => [
+  const quotedTexts = pair.files.flatMap((file) => [
+    file.path,
     ...(file.kind === 'text' ? file.hunks.flatMap((hunk) => [...hunk.a, ...hunk.b, ...hunk.before]) : []),
     ...[...file.commitsA, ...file.commitsB].map((commit) => commit.subject),
   ]);
-  const fence = '`'.repeat(Math.max(3, longestFence(quotedLines) + 1));
-  const quote = (lines: readonly string[]) => (lines.length === 0 ? [] : [fence, ...lines.map((line) => clipLine(oneLine(line))), fence]);
+  /* Measured on the text as it is written: dropping a character can join two runs. */
+  const longest = longestFence([mine.branch, other.branch, other.path ?? '', ...quotedTexts].map(visibleLine));
+  const tick = '`'.repeat(longest + 1);
+  const fence = '`'.repeat(Math.max(3, longest + 1));
+  const name = (text: string) => {
+    const line = visibleLine(text);
+    return /^`|`$/.test(line) ? `${tick} ${line} ${tick}` : `${tick}${line}${tick}`;
+  };
+  const quote = (lines: readonly string[]) => (lines.length === 0 ? [] : [fence, ...lines.map((line) => clipLine(visibleLine(line))), fence]);
+  const branch = name(mine.branch);
+  const otherBranch = name(other.branch);
+  const branches = { a: name(pair.a.branch), b: name(pair.b.branch) };
 
   const excerpt = (label: string, line: number | null, lines: readonly string[], more: number) => {
     const total = lines.length + more;
@@ -61,11 +74,11 @@ export function conflictNote(pair: ConflictPair, side: SideKey, t: ConflictsT, h
     };
   };
   const sectionsOf = (file: ConflictFile): Section[] => {
-    const path = inline(file.path);
+    const path = name(file.path);
     const commits = side === 'a' ? file.commitsB : file.commitsA;
     const why = commits.length > 0 ? [t('note.why'), ...quote(commits.map((commit) => `${commit.hash} ${commit.subject}`)), ''] : [];
-    const sentence = fileSentence(t, pair, file);
-    const heading = [`## ${path}`, ''];
+    const sentence = fileSentence(t, branches, file);
+    const heading = [`## ${t('note.file', { path })}`, ''];
     if (sentence !== null) return [{ path, line: null, lines: [...heading, sentence, '', ...why] }];
     const places = file.hunks.map(place);
     if (places.length === 0) return [{ path, line: null, lines: [...heading, ...why] }];
@@ -75,16 +88,16 @@ export function conflictNote(pair: ConflictPair, side: SideKey, t: ConflictsT, h
 
   const sections = pair.files.flatMap(sectionsOf);
   const past = pair.files.flatMap((file) =>
-    file.kind === 'text' ? file.morePlaces.map((more) => ({ path: inline(file.path), line: side === 'a' ? more.lineA : more.lineB })) : [],
+    file.kind === 'text' ? file.morePlaces.map((more) => ({ path: name(file.path), line: side === 'a' ? more.lineA : more.lineB })) : [],
   );
   const head = pair.bIsBase
     ? t('note.headBase', { base: otherBranch, branch, head: mine.head, otherHead: other.head })
-    : t('note.head', { branch, other: otherBranch, path: inline(other.path ?? ''), head: mine.head, otherHead: other.head });
+    : t('note.head', { branch, other: otherBranch, path: name(other.path ?? ''), head: mine.head, otherHead: other.head });
 
   const assemble = (kept: number) => [
-    head,
-    '',
     t('note.quoted'),
+    '',
+    head,
     '',
     ...sections.slice(0, kept).flatMap((section) => section.lines),
     ...cutLines([...sections.slice(kept), ...past], t),

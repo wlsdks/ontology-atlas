@@ -1,7 +1,7 @@
 import type { useFormatter, useTranslations } from 'use-intl';
 
 import { AGENT_TOOL_LABELS } from '@/entities/agent-files';
-import type { ConflictFile, ConflictPair, HarnessConflictsRead } from '@/shared/lib/harness-conflicts/tauri-harness-conflicts';
+import type { ConflictFile, ConflictFileKind, ConflictPair, HarnessConflictsRead } from '@/shared/lib/harness-conflicts/tauri-harness-conflicts';
 import type { AgentTool } from '@/shared/lib/work-status/tauri-work-status';
 
 export type ConflictsT = ReturnType<typeof useTranslations<'harnessConflicts'>>;
@@ -20,10 +20,9 @@ export function toolLabel(tool: AgentTool): string {
   return AGENT_TOOL_LABELS[tool === 'claudeCode' ? 'claude-code' : tool];
 }
 
-/** The sentence standing in for a file's lines, or `null` for a file that has them. */
-export function fileSentence(t: ConflictsT, pair: ConflictPair, file: ConflictFile): string | null {
-  const [a, b] = [pair.a.branch, pair.b.branch];
-  switch (file.kind) {
+/** The sentence standing in for a file's lines, or `null` for a file that has them; `a` and `b` name the branches. */
+export function fileSentence(t: ConflictsT, { a, b }: Record<SideKey, string>, file: ConflictFile): string | null {
+  switch (file.kind as ConflictFileKind | 'tooLarge') {
     case 'deletedByA':
       return t('file.deleted', { branch: a, other: b });
     case 'deletedByB':
@@ -34,6 +33,8 @@ export function fileSentence(t: ConflictsT, pair: ConflictPair, file: ConflictFi
       return t('file.ownProgram');
     case 'hidden':
       return t('file.hidden');
+    case 'tooLarge':
+      return t('file.tooLarge');
     case 'text':
       return null;
   }
@@ -47,18 +48,28 @@ export function readTime(format: ReturnType<typeof useFormatter>, atMs: number, 
 }
 
 /**
- * Pairs of `previous` that `next` says no longer collide. A pair that left the list only because it
- * was not compared is not one. Neither is a pair with a branch that now collides with the base
- * branch, or was not compared with it: when one side is merged the collision moves there.
+ * Pairs of `previous` that no longer collide, as far as `next` shows. A row also leaves when a
+ * worktree is removed, switches branch or stops in a rebase, and then nothing was compared: so both
+ * branches must be named somewhere in `next`, and the pair not listed as untried. A pair with a
+ * branch that now collides with the base branch, or was not compared with it, is not one either:
+ * when one side is merged the collision moves there.
  */
 export function settledPairs(
   previous: Extract<HarnessConflictsRead, { state: 'read' }>,
   next: Extract<HarnessConflictsRead, { state: 'read' }>,
 ): ConflictPair[] {
   const open = new Set([...next.pairs, ...next.untried].map((pair) => pair.id));
+  const compared = new Set([
+    next.base,
+    ...next.pairs.flatMap((pair) => [pair.a.branch, pair.b.branch]),
+    ...[...next.clean, ...next.untried].flatMap((pair) => [pair.a, pair.b]),
+  ]);
   const onBase = new Set([
     ...next.pairs.filter((pair) => pair.bIsBase).map((pair) => pair.a.branch),
     ...next.untried.filter((pair) => pair.b === next.base).map((pair) => pair.a),
   ]);
-  return previous.pairs.filter((pair) => !open.has(pair.id) && (pair.bIsBase || !(onBase.has(pair.a.branch) || onBase.has(pair.b.branch))));
+  return previous.pairs.filter(
+    ({ id, a, b, bIsBase }) =>
+      !open.has(id) && compared.has(a.branch) && compared.has(b.branch) && (bIsBase || !(onBase.has(a.branch) || onBase.has(b.branch))),
+  );
 }
