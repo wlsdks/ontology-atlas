@@ -98,7 +98,7 @@ pub(super) fn weekly(
         .collect();
     let starts = session_starts(rows);
     let sessions_in = |from: u64, to: u64| -> u32 {
-        let count = starts.iter().filter(|at| (from..to).contains(at)).count();
+        let count = starts.iter().filter(|at| (from..to).contains(*at)).count();
         u32::try_from(count).unwrap_or(u32::MAX)
     };
     let starting_sessions = previous
