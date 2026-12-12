@@ -20,6 +20,7 @@ An item's state follows its form: a done task records nothing, a line ending in 
 ## Includes
 - Three figures that select the list: not read yet, needs a run, for a person.
 - A settle turn over at most 12 lines, and the after-turn difference computed from two reads.
+- A failed read of the folder shown as the shared failed-read stage, one sentence and one retry, never the native error text (`src/shared/ui/status/read-failed-stage.tsx`).
 
 ## Excludes
 - Choosing between a document and the code: a disagreement becomes a question.
@@ -27,3 +28,4 @@ An item's state follows its form: a done task records nothing, a line ending in 
 
 ## Uncertainty
 - Not run in the installed app with a real agent; the settle request was replayed once on seven lines.
+- Re-read 2026-12-12 where `UnknownsPage.tsx` moved its failed read onto the shared stage; the settle and record roles above are unchanged.

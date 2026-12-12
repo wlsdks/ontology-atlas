@@ -22,7 +22,7 @@ export function DemoStage({ available }: { available?: readonly DemoClip['id'][]
       {/* Rewrite this sentence with every new take: no gate knows what was filmed. */}
       <p
         data-testid="demo-provisional-note"
-        className="mt-3 max-w-[40rem] break-keep [text-wrap:pretty] text-body leading-body text-[color:var(--color-text-secondary)]"
+        className="mt-3 max-w-[var(--measure-prose)] break-keep [text-wrap:pretty] text-body leading-body text-[color:var(--color-text-secondary)]"
       >
         {t('demoProvisionalNote', { seconds: clip.seconds })}
       </p>

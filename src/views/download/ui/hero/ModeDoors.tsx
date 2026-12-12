@@ -43,14 +43,14 @@ export function ModeDoors() {
               replayLabel={t('replay')}
             />
             <div className="mt-6 min-w-0">
-              <p className="max-w-[40rem] break-keep [text-wrap:pretty] text-body-lg leading-body-lg text-[color:var(--color-text-secondary)]">
+              <p className="max-w-[var(--measure-prose)] break-keep [text-wrap:pretty] text-body-lg leading-body-lg text-[color:var(--color-text-secondary)]">
                 {t(`${door}.body`)}
               </p>
               <ul className="mt-4 grid max-w-[40rem] gap-3">
                 {POINTS[door].map((point) => (
                   <li
                     key={point}
-                    className="border-t border-[color:var(--color-divider)] pt-3 break-keep [text-wrap:pretty] text-body-lg leading-body-lg text-[color:var(--color-text-secondary)]"
+                    className="max-w-[var(--measure-prose)] border-t border-[color:var(--color-divider)] pt-3 break-keep [text-wrap:pretty] text-body-lg leading-body-lg text-[color:var(--color-text-secondary)]"
                   >
                     {t(`${door}.points.${point}`)}
                   </li>
