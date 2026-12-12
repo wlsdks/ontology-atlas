@@ -156,12 +156,16 @@ function sha256FromChecksumAsset(assetId, expectedFilename) {
 
 /**
  * The published `.sha256` hash, refused when GitHub's own digest of the uploaded file disagrees: the
- * page would send every visitor's check to a false alarm. An asset GitHub gives no digest for keeps
- * the `.sha256` alone.
+ * page would send every visitor's check to a false alarm. A macOS or Windows asset GitHub gives no
+ * digest for keeps the `.sha256` alone, since releases before GitHub kept digests have none; a
+ * Linux file, first shipped after, must have one (`requireDigest`).
  */
-function verifiedSha256(asset, checksumAsset) {
+function verifiedSha256(asset, checksumAsset, { requireDigest = false } = {}) {
   const sha256 = sha256FromChecksumAsset(checksumAsset.id, asset.name);
-  const digest = typeof asset.digest === "string" ? asset.digest.replace(/^sha256:/, "") : "";
+  const digest = typeof asset.digest === "string" && asset.digest.startsWith("sha256:") ? asset.digest.slice("sha256:".length) : "";
+  if (!digest && requireDigest) {
+    fail(`GitHub holds no sha256 digest for ${asset.name}, so its .sha256 cannot be checked against the uploaded file.`);
+  }
   if (digest && digest !== sha256) {
     fail(`${asset.name}.sha256 says ${sha256}, but GitHub's digest of ${asset.name} is ${digest}.`);
   }
@@ -386,7 +390,7 @@ function renderedModules(release) {
   return RELEASE_FACTS_FILES.map((file) => {
     const render = RENDERERS.get(file);
     if (!render) fail(`no renderer writes ${file}.`);
-    return { outputPath: path.join(ROOT, file), text: render(release) };
+    return { file, outputPath: path.join(ROOT, file), text: render(release) };
   });
 }
 
@@ -409,7 +413,7 @@ function committedTag() {
 function compareModule(release) {
   const stale = renderedModules(release)
     .filter(({ outputPath, text }) => (fs.existsSync(outputPath) ? fs.readFileSync(outputPath, "utf8") : "") !== text)
-    .map(({ outputPath }) => path.relative(ROOT, outputPath));
+    .map(({ file }) => file);
   if (stale.length === 0) {
     console.log(
       `[download-release-facts] ${RELEASE_FACTS_FILES.join(" and ")} match the published ${release.tag} — ${assetCounts(release)}`,
@@ -417,11 +421,12 @@ function compareModule(release) {
     return;
   }
   fail(
-    `${stale.join(" and ")} ${stale.length === 1 ? "does" : "do"} not describe the newest published release.\n` +
+    `the committed release facts do not describe the newest published release.\n` +
+    stale.map((file) => `  stale: ${file}\n`).join("") +
       `  committed: ${committedTag()}\n` +
       `  published: ${release.tag}\n` +
-      `The release workflow uploads this file as an artifact because its token cannot push to main.\n` +
-      `Apply it, or regenerate locally:\n` +
+      `The release workflow uploads ${RELEASE_FACTS_FILES.join(" and ")} as an artifact because its token\n` +
+      `cannot push to main. Apply every file in it, or regenerate locally:\n` +
       `  pnpm download:release-facts -- --tag=${release.tag}`,
   );
 }
@@ -585,7 +590,7 @@ const linuxAssets = LINUX_FORMATS.flatMap(({ format, nameFor, pattern }) => {
       format,
       fileName,
       sizeBytes: asset.size,
-      sha256: verifiedSha256(asset, checksumAsset),
+      sha256: verifiedSha256(asset, checksumAsset, { requireDigest: true }),
       downloadUrl: asset.browser_download_url,
     },
   ];
