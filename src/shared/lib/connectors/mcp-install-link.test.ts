@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  buildMcpInstallLink,
   decodeInstallConfig,
   linkVariableNames,
   parseMcpInstallLink,
@@ -54,27 +53,6 @@ describe('install link — what it accepts', () => {
     // url-safe base64 survives an address bar and a chat client rewriting + and /
     const urlSafe = encode({ command: '/usr/bin/env?a+b' }).replace(/\+/g, '-').replace(/\//g, '_');
     expect(decodeInstallConfig(urlSafe)).toEqual({ command: '/usr/bin/env?a+b' });
-  });
-
-  it('round-trips a record through the link a page would publish', () => {
-    const link = buildMcpInstallLink({
-      id: 'c1',
-      name: 'github',
-      transport: 'http',
-      args: [],
-      url: 'https://api.githubcopilot.com/mcp/',
-      env: [],
-      headers: [],
-      enabled: true,
-    });
-    // The address the installed app is registered for, and the one line that turns a URL's route
-    // parameter into the parser's `config` — the same translation `ConnectorsPanel` does from the
-    // address bar and `deep_link.rs` does from the OS.
-    expect(link.startsWith('ontology-atlas://mcp?install=')).toBe(true);
-    const back = parse(`?config=${link.slice('ontology-atlas://mcp?install='.length)}`);
-    expect(back.draft).toMatchObject({ name: 'github', url: 'https://api.githubcopilot.com/mcp/' });
-    // Even a round trip from an enabled row arrives off.
-    expect(back.draft?.enabled).toBe(false);
   });
 });
 

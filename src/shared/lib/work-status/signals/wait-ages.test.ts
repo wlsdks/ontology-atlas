@@ -1,12 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { AgentSessionRow, AgentSessionState } from '../tauri-work-status';
 import {
-  QUIET_WATCH_MINUTES,
   STATE_SETTLE_MS,
   WAIT_ACT_MINUTES,
-  jumpOrderOf,
-  nextJumpAfter,
-  quietInkOf,
   rememberSeenStates,
   waitAgesOf,
   waitInkOf,
@@ -34,12 +30,6 @@ describe('wait inks', () => {
     expect(waitInkOf(WAIT_ACT_MINUTES)).toBe('act');
     expect(waitInkOf(600)).toBe('act');
   });
-
-  it('reads a quiet subagent amber from 10 minutes and never in the act colour', () => {
-    expect(quietInkOf(QUIET_WATCH_MINUTES - 1)).toBe('quiet');
-    expect(quietInkOf(QUIET_WATCH_MINUTES)).toBe('watch');
-    for (const minutes of [WAIT_ACT_MINUTES, 60, 24 * 60, 10_000]) expect(quietInkOf(minutes)).toBe('watch');
-  });
 });
 
 describe('waitAgesOf', () => {
@@ -66,7 +56,6 @@ describe('waitAgesOf', () => {
       { pid: 1, minutes: 0, about: true },
     ]);
     expect(waitInkOf(ages[1].minutes)).toBe('watch');
-    expect(jumpOrderOf(memory, T0, new Set())).toEqual([2, 1]);
   });
 
   it('keeps the age across a span it did not watch, marks it "about", and turns it red on the same figure', () => {
@@ -126,38 +115,5 @@ describe('rememberSeenStates', () => {
     const same = rememberSeenStates(memory, [said(1, 'working'), said(2, 'replied')], T0 + 20_000, startedAt({ 1: T0 - MINUTE }));
     expect(same).toBe(memory);
     expect([...rememberSeenStates(memory, [said(1, 'working')], T0 + 30_000, () => null).keys()]).toEqual([1]);
-  });
-});
-
-describe('jumpOrderOf', () => {
-  const memory = new Map<number, SeenState>([
-    [1, seen('waitingApproval', T0 - 2 * MINUTE)],
-    [2, seen('waitingAnswer', T0 - 40 * MINUTE)],
-    [3, seen('failed', T0 - MINUTE)],
-    [4, seen('failed', T0 - 5 * MINUTE)],
-    [5, seen('failed', T0 - 9 * MINUTE)],
-    [6, seen('working', T0 - 60 * MINUTE)],
-  ]);
-
-  it('visits failed sessions not yet opened first, longest failed first, then the longest wait', () => {
-    expect(jumpOrderOf(memory, T0, new Set([5]))).toEqual([4, 3, 2, 1]);
-  });
-
-  it('keeps a change under 5 s in its old place and puts a new wait under 5 s last', () => {
-    const young = new Map(memory);
-    young.set(2, seen('working', T0 - 2_000, { before: seen('waitingAnswer', T0 - 40 * MINUTE) }));
-    young.set(7, seen('waitingApproval', T0 - 1_000, { before: seen('working', T0 - 30 * MINUTE) }));
-    young.set(8, seen('waitingApproval', T0 - 70 * MINUTE, { sinceStart: true }));
-    expect(jumpOrderOf(young, T0, new Set([3, 4, 5]))).toEqual([8, 2, 1, 7]);
-    expect(jumpOrderOf(young, T0 + STATE_SETTLE_MS, new Set([3, 4, 5]))).toEqual([8, 1, 7]);
-  });
-
-  it('opens the next wait each press, and none past the last', () => {
-    const order = [4, 2, 1];
-    expect(nextJumpAfter(order, null)).toBe(4);
-    expect(nextJumpAfter(order, 4)).toBe(2);
-    expect(nextJumpAfter(order, 1)).toBeNull();
-    expect(nextJumpAfter(order, 9)).toBe(4);
-    expect(nextJumpAfter([], null)).toBeNull();
   });
 });

@@ -141,7 +141,6 @@ test("scans the ontology-map canvas engine directory — no directory-wide exemp
 });
 
 test("documented ALLOWLIST entries stay clean of raw literals so future edits don't silently re-introduce drift", () => {
-  assert.ok(!ALLOWLIST.has("shared/config/indigo-tokens.ts"), "has no literal to exempt, so it must not be on the list");
   assert.ok(ALLOWLIST.has("views/docs-vault/lib/doc-actions/popout-template.ts"));
   assert.ok(ALLOWLIST.has("widgets/ontology-map/render/starfield.ts"));
   assert.ok(ALLOWLIST.has("widgets/ontology-map/render/grid.ts"));

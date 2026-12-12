@@ -2,7 +2,7 @@ export { LocalVaultProvider, useLocalVault, useLocalVaultActions, useLocalVaultS
 export type { LocalVaultActions, LocalVaultState } from './model/vault-provider/local-vault-context';
 export { VaultConflictError } from './model/local-vault/vault-identity-guards';
 export type { VaultOpenOptions, VaultOpenResult } from './model/local-vault/vault-starter';
-export { starterScaffold, starterScaffoldFiles } from './lib/starter-scaffold';
+export { starterScaffold } from './lib/starter-scaffold';
 export type { ReferrerRewriteReport } from './model/local-vault/referrer-rewrite';
 export type {
   AgentActivityFocus,

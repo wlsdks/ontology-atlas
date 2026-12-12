@@ -216,14 +216,6 @@ export function BuildStage({
           if (event.pointerType === 'mouse' && !drag.current) hideWire();
         }}
       >
-        {BUILD_CONCEPTS.filter((concept) => concept.kind === 'domain').map((concept) => (
-          <div key={concept.id} aria-hidden className="build-at build-pool-at" data-shown={isWritten(state, concept) || undefined} style={placed((layout) => pointIn(concept.id, layout))}>
-            <span className="build-pool absolute rounded-full" />
-          </div>
-        ))}
-
-        <span aria-hidden className="build-scan absolute inset-y-0 left-0" data-shown={(phase === 'building' && built === 1) || undefined} />
-
         <svg aria-hidden className="pointer-events-none absolute inset-0 size-full" viewBox={`0 0 ${size.width || 1} ${size.height || 1}`}>
           {BUILD_CONCEPTS.map((concept) => {
             if (!concept.parent) return null;
@@ -375,7 +367,6 @@ export function BuildStage({
                 className="build-node-anchor build-zoom build-node group relative flex flex-col items-center gap-1.5 rounded-card px-2.5 pb-1 pt-3 outline-offset-2 disabled:cursor-default"
               >
                 <span aria-hidden className="build-node-mark relative grid place-items-center">
-                  <span className="build-node-glow absolute rounded-full" />
                   <span className="build-node-ring absolute inset-0 rounded-full" />
                   <span className="build-node-dot relative rounded-full" />
                   {burst ? <Burst key={burst} delay={burstDelay} /> : null}

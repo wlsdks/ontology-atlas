@@ -5,11 +5,11 @@ import { MACOS_RELEASE, WINDOWS_RELEASE } from "../../../src/views/download/mode
 /**
  * `/download` as the website serves it: one release's files, their full hashes and the commands to check
  * them, under the four site tabs. The spec's height falsifier (at most 2000px at 1440×900) and its
- * recovery promise (every card in one order whatever the guess, all of it with scripts off) are measured.
+ * recovery promise (every row in one order whatever the guess, all of it with scripts off) are measured.
  */
 
 const LINUX_X64 = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
-const CARD_ORDER = ["download-card-mac", "download-card-windows", "download-card-linux"];
+const ROW_ORDER = ["download-row-mac", "download-row-windows", "download-row-linux", "download-row-other"];
 const RELEASE_HASHES = [...MACOS_RELEASE.assets, ...(WINDOWS_RELEASE.tag === MACOS_RELEASE.tag ? WINDOWS_RELEASE.assets : [])].map(
   (asset) => asset.sha256,
 );
@@ -25,8 +25,14 @@ function pageHeight(page: Page): Promise<number> {
   });
 }
 
-const cardOrder = (page: Page) =>
-  page.locator('[data-testid^="download-card-"]:not([data-testid$="-missing"])').evaluateAll((cards) => cards.map((card) => card.getAttribute("data-testid")));
+const rowOrder = (page: Page) =>
+  page.locator('[data-testid^="download-row-"]:not([data-testid$="-missing"])').evaluateAll((rows) => rows.map((row) => row.getAttribute("data-testid")));
+
+/** Each row's first file button, measured from its row's top; equal offsets mean the buttons line up. */
+const buttonOffsets = (page: Page) =>
+  page.locator('[data-testid^="download-row-"]:has(a[data-testid^="download-file-"])').evaluateAll((rows) =>
+    rows.map((row) => Math.round(row.querySelector('a[data-testid^="download-file-"]')!.getBoundingClientRect().top - row.getBoundingClientRect().top)),
+  );
 
 test.describe("the download page", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
@@ -42,26 +48,39 @@ test.describe("the download page", () => {
     await expect(page.getByTestId("site-tabs-bar").locator('[aria-current="page"]')).toHaveText("Download");
   });
 
-  test("with scripts off, holds every card, the Mac mark and every full hash", async ({ browser }) => {
+  test("with scripts off, holds every row, the Mac mark and every panel stacked with its full hashes", async ({ browser }) => {
     const context = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 1440, height: 900 } });
     const page = await context.newPage();
     await page.goto("/en/download/");
-    expect(await cardOrder(page)).toEqual(CARD_ORDER);
-    await expect(page.locator("[data-this-computer]")).toHaveAttribute("data-testid", "download-card-mac");
-    await expect(page.getByTestId("download-file-table").getByTestId("download-file-sha256")).toHaveText(RELEASE_HASHES);
-    await expect(page.getByTestId("download-shell-commands")).toContainText("shasum -a 256");
+    expect(await rowOrder(page)).toEqual(ROW_ORDER);
+    await expect(page.locator("[data-this-computer]")).toHaveAttribute("data-testid", "download-row-mac");
+    for (const shell of ["mac", "windows", "linux"]) await expect(page.getByTestId(`download-check-panel-${shell}`)).toBeVisible();
+    await expect(page.getByTestId("download-shell")).toHaveCount(0);
+    await expect(page.getByTestId("download-check-hash")).toHaveText(RELEASE_HASHES);
+    await expect(page.getByTestId("download-check-panel-mac")).toContainText("shasum -a 256");
     await context.close();
   });
 
-  test("keeps every card and file in the same order when the guess is Linux", async ({ browser }) => {
+  test("keeps every row and file in place when the guess is Linux, and shows the Linux panel alone", async ({ browser }) => {
     const context = await browser.newContext({ userAgent: LINUX_X64, viewport: { width: 1440, height: 900 } });
     const page = await context.newPage();
     await page.goto("/en/download/", { waitUntil: "load" });
-    await expect(page.locator("[data-this-computer]")).toHaveAttribute("data-testid", "download-card-linux");
-    expect(await cardOrder(page)).toEqual(CARD_ORDER);
-    for (const hash of RELEASE_HASHES) await expect(page.getByTestId("download-file-table")).toContainText(hash);
+    await expect(page.locator("[data-this-computer]")).toHaveAttribute("data-testid", "download-row-linux");
+    expect(await rowOrder(page)).toEqual(ROW_ORDER);
     await expect(page.getByTestId("download-file-dmg")).toBeVisible();
+    await expect(page.getByTestId("download-check-panel-linux")).toBeVisible();
+    await expect(page.getByTestId("download-check-panel-mac")).toBeHidden();
+    await page.getByTestId("download-shell-mac").click();
+    await expect(page.getByTestId("download-check-panel-mac")).toContainText(RELEASE_HASHES[0]!);
     await context.close();
+  });
+
+  test("lines up every row's first file button at 1440px", async ({ page }) => {
+    await page.goto("/ko/download/", { waitUntil: "load" });
+    await expect(page.getByTestId("download-file-dmg")).toBeVisible();
+    const offsets = await buttonOffsets(page);
+    expect(offsets.length).toBeGreaterThan(1);
+    expect(new Set(offsets).size, `first file button offsets ${offsets.join(", ")}`).toBe(1);
   });
 
   test("forwards an old landing section link to the overview before the files page paints", async ({ page }) => {

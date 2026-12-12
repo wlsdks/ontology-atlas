@@ -242,10 +242,6 @@ export function fitText(text: string, room: number, font: FlowFont, measure: Mea
 
 const box = (left: number, top: number, width: number, height: number): Box => ({ left, top, right: left + width, bottom: top + height });
 
-export function boxesOverlap(a: Box, b: Box): boolean {
-  return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
-}
-
 /** The distance from `point` to a box, 0 inside it. */
 export function distanceToBox(point: Point, area: Box): number {
   const dx = Math.max(area.left - point.x, 0, point.x - area.right);
@@ -1140,11 +1136,6 @@ export function spreadFlow(settled: SettledFlow, room: number): FlowGeometry {
   const unordered = settled.unordered ? { text: settled.unordered.text, box: movedBox(settled.unordered.box, settled.unordered.at) } : null;
   if (unordered) words.push({ owner: 'unordered', box: unordered.box });
   return { width: Math.ceil(settled.width + extra * Math.max(0, settled.columns - 1)), height: settled.height, rows: settled.rows, steps, arrows, gates, marks, words, unordered };
-}
-
-/** `settleFlow` then `spreadFlow`: one process drawn for `room`. */
-export function flowGeometry(flow: ProcessFlow, measure: MeasureText, words: FlowWords, room = 0): FlowGeometry {
-  return spreadFlow(settleFlow(flow, measure, words), room);
 }
 
 /**

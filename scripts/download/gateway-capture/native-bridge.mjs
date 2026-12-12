@@ -1,5 +1,6 @@
 // The fake Tauri bridge: one handler per native command the app calls, answered
-// from the sample library, the real repository and its git history.
+// from the sample library, the real repository and its git history, or, for the
+// organization folder, from the organization-documents crate's committed answers.
 import { existsSync, readFileSync, statSync } from "node:fs";
 
 import { FAKE_SOURCE_ROOT, FAKE_VAULT_ROOT, MTIME, sha256 } from "./capture-context.mjs";
@@ -13,21 +14,31 @@ import {
   nodeRevisions,
 } from "./repo-history.mjs";
 
-export function makeBridge(overlay, unstubbed) {
-  const vaultRootOf = (input) => input.rootPath ?? input.vaultPath ?? FAKE_VAULT_ROOT;
+const BUNDLED_MCP_SERVER = "/Applications/Ontology Atlas.app/Contents/MacOS/ontology-atlas-mcp";
+
+/**
+ * `folder` is the root the first-run door opens (the repository's ontology by default), `answers`
+ * the organization commands, by name, for an organization folder, `sourcesAsOf` the moment the
+ * source files' history is read as of (`lastChange`), and `runtimes` the coding agents found on this
+ * computer (none by default).
+ */
+export function makeBridge(overlay, unstubbed, { folder = FAKE_VAULT_ROOT, answers = {}, sourcesAsOf = null, runtimes = [] } = {}) {
+  const vaultRootOf = (input) => input.rootPath ?? input.vaultPath ?? folder;
   return async (command, input = {}) => {
+    if (Object.hasOwn(answers, command)) return answers[command](input);
     switch (command) {
       case "pick_vault_directory":
-        return FAKE_VAULT_ROOT;
+        return folder;
       case "vault_path_exists": {
         const root = vaultRootOf(input);
         const { full, rel } = realPath(root, input.relativePath);
+        const onDisk = full !== null && existsSync(full);
         if (input.kind === "directory") {
-          if (existsSync(full) && statSync(full).isDirectory()) return true;
-          return root === FAKE_VAULT_ROOT && [...overlay.keys()].some((file) => file.startsWith(`${rel}/`));
+          if (onDisk && statSync(full).isDirectory()) return true;
+          return root === folder && (rel === "" || [...overlay.keys()].some((file) => file.startsWith(`${rel}/`)));
         }
-        if (root === FAKE_VAULT_ROOT && overlay.has(rel)) return true;
-        return existsSync(full) && statSync(full).isFile();
+        if (root === folder && overlay.has(rel)) return true;
+        return onDisk && statSync(full).isFile();
       }
       case "list_vault_directory":
         return listDirectory(vaultRootOf(input), input.relativePath, overlay);
@@ -81,7 +92,7 @@ export function makeBridge(overlay, unstubbed) {
       case "git_document_diff":
         return { path: input.relativePath, diff: "", untracked: false, tooLarge: false };
       case "git_paths_last_change":
-        return lastChange(input.repoPaths, input.vaultPaths);
+        return lastChange(input.repoPaths, input.vaultPaths, { sourcesAsOf });
       case "list_harness_source_directory": {
         const { full } = realPath(FAKE_SOURCE_ROOT, input.relativePath);
         if (!existsSync(full)) throw new Error("harness-path-missing");
@@ -114,8 +125,8 @@ export function makeBridge(overlay, unstubbed) {
       case "git_bound_evidence_dates":
         return {
           status: "measured",
-          vaultChanges: lastChange([], input.vaultPaths).map((row) => ({ ...row, dirty: false })),
-          sourceChanges: lastChange(input.sourcePaths, []).map((row) => ({ ...row, dirty: false })),
+          vaultChanges: lastChange([], input.vaultPaths, { sourcesAsOf }).map((row) => ({ ...row, dirty: false })),
+          sourceChanges: lastChange(input.sourcePaths, [], { sourcesAsOf }).map((row) => ({ ...row, dirty: false })),
           omittedVaultPaths: [], omittedSourcePaths: [],
         };
       case "git_change_briefing":
@@ -131,7 +142,7 @@ export function makeBridge(overlay, unstubbed) {
       case "plugin:event|unlisten":
         return null;
       case "acp_detect_runtimes":
-        return [];
+        return runtimes;
       case "acp_start":
         return new Promise(() => {});
       case "discover_mcp_connectors":
@@ -139,7 +150,8 @@ export function makeBridge(overlay, unstubbed) {
       case "discover_source_candidates":
         return { candidates: [], truncated: false, unreadableRoots: [] };
       case "mcp_bundled_server":
-        return { path: `${FAKE_SOURCE_ROOT}/mcp`, available: true, reason: null };
+        // Where the installed app keeps its MCP server, so a config the app writes is one it accepts.
+        return { path: BUNDLED_MCP_SERVER, available: true, reason: null };
       case "secret_status":
       case "connector_secret_status":
         return { provider: input.provider, stored: false, last4: null };

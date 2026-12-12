@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { guideCitation, UNCITED_TOOLS } from './guide-citations';
+import { guideCitation } from './guide-citations';
 import { codedFailure } from '@/shared/lib/failures/failure-code';
 
 import { harnessReadClass, isReadableHarnessPath } from './harness-read-scope';
@@ -218,7 +218,6 @@ describe('guide citations', () => {
 
   it('returns null for a claim with no source, so the screen can say so', () => {
     expect(guideCitation('agents-md', 'antigravity')).toBeNull();
-    expect(UNCITED_TOOLS).toContain('antigravity');
   });
 });
 

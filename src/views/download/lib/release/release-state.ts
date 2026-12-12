@@ -15,8 +15,6 @@ import { RELEASE_VERSION } from './release-facts';
 
 export type DesktopArch = MacosReleaseAsset['arch'];
 
-export const ARCH_ORDER: readonly DesktopArch[] = ['aarch64'];
-
 export function isMacosReleasePublished(): boolean {
   return MACOS_RELEASE.published && MACOS_RELEASE.assets.length > 0;
 }

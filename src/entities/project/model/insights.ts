@@ -156,12 +156,3 @@ export function resolveProjectFreshnessInsight(
 
   return { level: "stale", ageDays };
 }
-
-export function isProjectRecentlyUpdated(
-  project: Project,
-  days: number,
-  now = new Date(),
-): boolean {
-  const ageMs = Math.max(0, now.getTime() - project.updatedAt.getTime());
-  return ageMs <= days * 24 * 60 * 60 * 1000;
-}

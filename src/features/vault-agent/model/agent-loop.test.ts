@@ -6,7 +6,7 @@ import { runTurn, startTurn, type AgentLoopDeps, AUDIT_BLOCKED_PREFIX, CLOUD_MOD
 import { anthropicAdapter } from './providers/anthropic';
 import { localAdapter } from './providers/local';
 import { PROVIDER_ADAPTERS } from './providers';
-import { EMPTY_SCREEN_CONTEXT } from './screen-context';
+import { EMPTY_SCREEN_CONTEXT } from './screen-context.fixture';
 import { bridgeToolsFromSurface } from '@/tests/helpers/vault-agent-bridge-tools';
 import type { ToolExecution } from './agent-tools/agent-tool';
 import { agentToolsFrom } from './agent-tools/mcp-tool-executor';

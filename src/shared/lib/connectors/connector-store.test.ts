@@ -8,7 +8,6 @@ import {
   createConnectorStore,
   createMemoryConnectorStore,
   createVaultFileConnectorStore,
-  enabledConnectors,
 } from './connector-store';
 import { VAULT_SIDECAR_DIR } from '../vault-folder/vault-sidecar';
 
@@ -121,7 +120,6 @@ describe('connector store', () => {
       ['notion', false],
       ['github', true],
     ]);
-    expect(enabledConnectors(read.connectors).map((c) => c.name)).toEqual(['github']);
   });
 
   it('upserts by id and removes by id', async () => {

@@ -6,7 +6,6 @@
  */
 import { nativeInvoke } from '@/shared/lib/desktop-shell/native-invoke';
 
-import { type NativeErrorLookup, nativeErrorMessage } from '../desktop-shell/native-error';
 
 /**
  * Must equal `SECRET_REF_KEY` in `src-tauri/src/connectors/secrets.rs` (a parity contract checks);
@@ -70,11 +69,4 @@ export function subscribeConnectorSecretChange(handler: () => void): () => void 
   if (typeof window === 'undefined') return () => {};
   window.addEventListener(CONNECTOR_SECRET_CHANGE_EVENT, handler);
   return () => window.removeEventListener(CONNECTOR_SECRET_CHANGE_EVENT, handler);
-}
-
-export function connectorSecretErrorMessage(
-  error: unknown,
-  lookup?: NativeErrorLookup,
-): string {
-  return nativeErrorMessage(error, lookup);
 }

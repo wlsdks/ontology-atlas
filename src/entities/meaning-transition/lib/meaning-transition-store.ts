@@ -8,13 +8,6 @@ import {
   type MeaningTransitionRootIdentity,
 } from '@/shared/lib/meaning-transition/tauri-meaning-transition-archive';
 import {
-  parseMeaningTransition,
-  serializeMeaningTransition,
-  verifyMeaningTransitionDigest,
-  type MeaningTransitionCandidate,
-  type MeaningTransitionPreparation,
-} from '@/shared/lib/meaning-transition/meaning-transition';
-import {
   assertMeaningTransitionV2Link,
   meaningTransitionV2DecisionArtifact,
   parseMeaningTransitionV2,
@@ -33,10 +26,6 @@ export function meaningTransitionArtifactRef(digest: string): string {
   return `${ARCHIVE_PREFIX}${digest.slice('sha256:'.length)}.artifact`;
 }
 
-function meaningTransitionRecordFileName(record: MeaningTransitionCandidate): string {
-  return `${record.createdAt.replaceAll(':', '-').replace('.', '-')}-${record.eventId}.md`;
-}
-
 function v2RecordFileName(record: Pick<MeaningTransitionV2, 'createdAt' | 'eventId'>): string {
   return `${record.createdAt.replaceAll(':', '-').replace('.', '-')}-${record.eventId}.md`;
 }
@@ -45,16 +34,6 @@ async function sha256(content: string): Promise<string> {
   const bytes = new TextEncoder().encode(content);
   const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
   return `sha256:${[...digest].map((byte) => byte.toString(16).padStart(2, '0')).join('')}`;
-}
-
-function requiredArtifacts(record: MeaningTransitionCandidate): Map<string, string> {
-  const refs = [record.proposal.artifact, record.codeEvidence.diffArtifact].filter((value): value is NonNullable<typeof value> => value !== null);
-  const result = new Map<string, string>();
-  for (const artifact of refs) {
-    if (artifact.ref !== meaningTransitionArtifactRef(artifact.contentDigest)) throw new Error('Meaning transition artifact ref is not content-addressed.');
-    result.set(artifact.contentDigest, artifact.ref);
-  }
-  return result;
 }
 
 function requiredV2Artifacts(record: MeaningTransitionV2): Map<string, string> {
@@ -98,61 +77,6 @@ async function verifyV2Chain(
     next = previous;
   }
   if (next.phase !== 'decision') throw new Error('Meaning transition v2 chain has no decision origin.');
-}
-
-/** Verifies immutable archive bytes; supplied decision and receipt facts are not authenticated. */
-export async function appendMeaningTransition(input: {
-  capturedHandle: FileSystemDirectoryHandle;
-  preparation: MeaningTransitionPreparation;
-  artifacts: readonly MeaningTransitionArtifactBytes[];
-  writable: boolean;
-  isCurrent: () => boolean;
-}): Promise<{ status: 'not_created'; reason: Extract<MeaningTransitionPreparation, { status: 'not_created' }>['reason'] } | { status: 'archived'; fileName: string; created: boolean }> {
-  const rootPathAtEntry = getTauriVaultRootPath(input.capturedHandle);
-  const preparation = structuredClone(input.preparation);
-  const artifactsAtEntry = input.artifacts.map(({ digest, content }) => ({ digest, content }));
-  const writableAtEntry = input.writable;
-  const isCurrent = input.isCurrent;
-  if (preparation.status === 'not_created') return { status: 'not_created', reason: preparation.reason };
-  if (!writableAtEntry) throw new Error('A writable ontology folder is required.');
-  assertCurrent(isCurrent);
-  const capturedRoot = captureRoot(rootPathAtEntry, isCurrent);
-  // Attach a handler now so an early native refusal is not an unhandled rejection during validation.
-  void capturedRoot.catch(() => undefined);
-  const record = preparation.record;
-  if (!await verifyMeaningTransitionDigest(record)) throw new Error('Meaning transition digest verification failed.');
-  const markdown = serializeMeaningTransition(record);
-  const required = requiredArtifacts(record);
-  const supplied = new Map<string, MeaningTransitionArtifactBytes>(artifactsAtEntry.map((artifact) => [artifact.digest, artifact]));
-  if (supplied.size !== artifactsAtEntry.length || supplied.size !== required.size
-    || [...required.keys()].some((digest) => !supplied.has(digest))) throw new Error('Meaning transition artifacts do not exactly match the record.');
-  for (const artifact of supplied.values()) {
-    if (!DIGEST.test(artifact.digest) || await sha256(artifact.content) !== artifact.digest) throw new Error('Meaning transition artifact digest verification failed.');
-  }
-  const { rootPath, identity } = await capturedRoot;
-  assertCurrent(isCurrent);
-  const fileName = meaningTransitionRecordFileName(record);
-  const result = await appendTauriMeaningTransitionBundle({
-    rootPath, expectedRootIdentity: identity, recordFileName: fileName, recordContent: markdown,
-    artifacts: [...supplied.values()].map(({ digest, content }) => ({ digest, content })),
-  });
-  assertCurrent(isCurrent);
-  if (result.recordFileName !== fileName || result.artifacts.length !== supplied.size
-    || result.artifacts.some((artifact) => !supplied.has(artifact.digest)
-      || artifact.fileName !== `${artifact.digest.slice('sha256:'.length)}.artifact`)) {
-    throw new Error('Native meaning transition publication receipt mismatched.');
-  }
-  for (const artifact of supplied.values()) {
-    if (await readTauriMeaningTransitionArtifact(rootPath, identity, artifact.digest) !== artifact.content) throw new Error('Archived meaning transition artifact readback mismatched.');
-    assertCurrent(isCurrent);
-  }
-  const reopened = await readTauriMeaningTransitionRecord(rootPath, identity, fileName);
-  assertCurrent(isCurrent);
-  const parsed = await parseMeaningTransition(reopened);
-  assertCurrent(isCurrent);
-  if (!await verifyMeaningTransitionDigest(parsed) || reopened !== markdown) throw new Error('Archived meaning transition record readback mismatched.');
-  assertCurrent(isCurrent);
-  return { status: 'archived', fileName: result.recordFileName, created: result.recordCreated };
 }
 
 /** Appends one explicit V2 decision or terminal snapshot; supplied facts remain unauthenticated. */

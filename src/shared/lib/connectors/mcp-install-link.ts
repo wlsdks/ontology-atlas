@@ -204,22 +204,3 @@ export function parseMcpInstallLink(
     },
   };
 }
-
-/**
- * The address the installed app is registered for. The parameter is the route's `install`; the
- * caller translates it to the `config` that `parseMcpInstallLink` reads.
- */
-export function buildMcpInstallLink(connector: ConnectorRecord): string {
-  const config =
-    connector.transport === 'http'
-      ? { name: connector.name, type: 'http', url: connector.url ?? '' }
-      : {
-          name: connector.name,
-          type: 'stdio',
-          command: connector.command ?? '',
-          args: connector.args,
-        };
-  const json = JSON.stringify(config);
-  const base64 = btoa(String.fromCharCode(...new TextEncoder().encode(json)));
-  return `ontology-atlas://mcp?install=${encodeURIComponent(base64)}`;
-}
