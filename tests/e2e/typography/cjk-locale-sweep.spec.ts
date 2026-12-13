@@ -67,8 +67,6 @@ async function measure(page: Page): Promise<{ clips: Clip[]; pageScroll: number 
       // to no width still stands on its line: a branch name cut to 0px beside its arrow passed here.
       if (rect.height <= 2) continue;
       if (element.closest('[data-testid="docs-editor-path"]')) continue;
-      // The folder's own name, not copy: the tree column cuts it with an ellipsis, and the menu it opens shows the whole path.
-      if (element.closest('[data-testid="vault-chip-menu-trigger"]')) continue;
       const style = getComputedStyle(element);
       if (style.visibility === 'hidden' || style.display === 'none') continue;
       const clipsX = style.overflowX !== 'visible' && element.scrollWidth > element.clientWidth + 1;

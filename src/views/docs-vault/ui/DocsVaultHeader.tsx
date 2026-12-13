@@ -1,17 +1,13 @@
 import type { Dispatch, SetStateAction, ComponentProps } from 'react';
 import { Link } from '@/shared/ui/routing/link';
 import { useTranslations } from 'use-intl';
-import { ArrowLeft, Menu, PanelLeft, Search } from 'lucide-react';
+import { ArrowLeft, ClipboardCheck, Menu, PanelLeft, Search } from 'lucide-react';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
-import { useLocalVaultState } from '@/entities/vault-session';
 import { AppSettingsMenu } from '@/widgets/app-settings-menu';
 import { cn } from '@/shared/lib/cn';
 import { Chip, controlClass } from '@/shared/ui';
-import type { VaultManifest } from '@/entities/docs-vault';
 import { DocsHeaderTile } from './header/DocsHeaderTile';
-import { DocsVaultVaultChip } from './header/DocsVaultVaultChip';
 import { DocsVaultTabStrip } from './header/DocsVaultTabStrip';
-import { resolveVaultChipIdentity } from '../lib/vault-source/vault-chip-identity';
 import type { AppAddress } from '@/shared/lib/navigation/app-address';
 
 export function DocsVaultHeader({
@@ -20,17 +16,7 @@ export function DocsVaultHeader({
   conceptDocumentsAddress,
   setSourceTreeOpen,
   toggleDocListCollapsed,
-  vaultChipIdentity,
-  scopedDocs,
-  manifest,
-  scopedDocSlugs,
-  isLocalSourceLoaded,
-  localVaultRootPath,
-  vaultChipOpen,
-  setVaultChipOpen,
-  vaultChipMenuRef,
   setAdvancedOpen,
-  handleVaultPillSwap,
   openContract,
   openDocTabs,
   selectedSlug,
@@ -45,17 +31,7 @@ export function DocsVaultHeader({
   conceptDocumentsAddress: AppAddress;
   setSourceTreeOpen: Dispatch<SetStateAction<boolean>>;
   toggleDocListCollapsed: () => void;
-  vaultChipIdentity: ReturnType<typeof resolveVaultChipIdentity>;
-  scopedDocs: VaultManifest['docs'];
-  manifest: VaultManifest;
-  scopedDocSlugs: ReadonlySet<string>;
-  isLocalSourceLoaded: boolean;
-  localVaultRootPath: string | null;
-  vaultChipOpen: boolean;
-  setVaultChipOpen: Dispatch<SetStateAction<boolean>>;
-  vaultChipMenuRef: ComponentProps<typeof DocsVaultVaultChip>['menuRef'];
   setAdvancedOpen: (open: boolean) => void;
-  handleVaultPillSwap: () => void;
   openContract: () => void;
   openDocTabs: ComponentProps<typeof DocsVaultTabStrip>['tabs'];
   selectedSlug: string | null;
@@ -66,23 +42,7 @@ export function DocsVaultHeader({
   showPageHeading: boolean;
 }) {
   const t = useTranslations('docsVault');
-  const localVault = useLocalVaultState('handle');
-  // The path of the open folder; before one opens, the chip says so.
-  const vaultPillPath =
-    isLocalSourceLoaded && localVaultRootPath
-      ? localVaultRootPath
-      : isLocalSourceLoaded && localVault.handle
-        ? localVault.handle.name
-        : t('header.vaultChipLocalPending');
-  const vaultTopLevelFolderCount = manifest.tree.children?.filter(
-    (child) =>
-      child.type === 'dir' &&
-      (child.children?.some(function containsScopedDoc(descendant): boolean {
-        return descendant.type === 'doc'
-          ? Boolean(descendant.slug && scopedDocSlugs.has(descendant.slug))
-          : descendant.children?.some(containsScopedDoc) ?? false;
-      }) ?? false),
-  ).length ?? 0;
+  const hostsTreeTools = treeToolsHostRef !== undefined;
 
   // While the list is expanded, zone-l ends at the document pane's left edge so tabs sit
   // over the pane (list width − header padding − zone gap).
@@ -91,12 +51,12 @@ export function DocsVaultHeader({
       data-docs-header-zone="identity"
       className={cn(
         "flex w-full min-w-0 flex-none flex-wrap items-center gap-2 md:w-auto md:flex-nowrap",
-        treeToolsHostRef ? "md:gap-1.5" : "md:gap-3",
+        hostsTreeTools ? "md:gap-1.5" : "md:gap-3",
         legacyDocumentMode
           ? "lg:w-auto"
           : docListCollapsed
           ? "lg:w-auto"
-          : treeToolsHostRef
+          : hostsTreeTools
           ? "lg:w-[calc(var(--docs-list-width)-1rem)]"
           : "lg:w-[calc(var(--docs-list-width)-1.5rem)]",
       )}
@@ -138,33 +98,13 @@ export function DocsVaultHeader({
         onClick={toggleDocListCollapsed}
         className="hidden lg:inline-flex"
       />
-      <DocsVaultVaultChip
-        label={vaultChipIdentity.kind === 'local' ? vaultChipIdentity.label : t('header.vaultChipLocalPending')}
-        docCount={vaultChipIdentity.showDocCount ? scopedDocs.length : null}
-        folderCount={vaultTopLevelFolderCount}
-        path={vaultPillPath}
-        isLocalSourceLoaded={isLocalSourceLoaded}
-        open={vaultChipOpen}
-        onToggle={() =>
-          setVaultChipOpen((open) => {
-            const next = !open;
-            if (next) setAdvancedOpen(false);
-            return next;
-          })
-        }
-        onSwap={() => {
-          setVaultChipOpen(false);
-          handleVaultPillSwap();
-        }}
-        onOpenAudit={() => {
-          setVaultChipOpen(false);
-          openContract();
-        }}
-        menuRef={vaultChipMenuRef}
-        toolsMovedHint={t('header.vaultToolsMovedHint')}
-        t={t}
+      <DocsHeaderTile
+        icon={<ClipboardCheck size={ICON_SIZE.lg} aria-hidden />}
+        title={t('header.contractToggleShow')}
+        data-testid="docs-open-folder-check"
+        onClick={openContract}
       />
-      {treeToolsHostRef ? (
+      {hostsTreeTools ? (
         <div ref={treeToolsHostRef} data-testid="docs-header-tree-tools" className="ml-auto hidden pr-1 lg:flex" />
       ) : null}
     </div>
@@ -185,14 +125,13 @@ export function DocsVaultHeader({
     </div>
   );
   const toolsZone = (
-    <div className={cn("flex w-full flex-none flex-wrap items-center justify-end gap-2 md:ml-auto md:w-auto md:flex-nowrap", treeToolsHostRef && "lg:pl-2")}>
+    <div className={cn("flex w-full flex-none flex-wrap items-center justify-end gap-2 md:ml-auto md:w-auto md:flex-nowrap", hostsTreeTools && "lg:pl-2")}>
       <DocsHeaderTile
         icon={<Search size={ICON_SIZE.lg} aria-hidden />}
         title={t('header.paletteTooltip')}
         aria-label={t('header.paletteAriaLabel')}
         onClick={() => {
           setAdvancedOpen(false);
-          setVaultChipOpen(false);
           setPaletteQuery('');
         }}
       />
@@ -206,7 +145,7 @@ export function DocsVaultHeader({
   // lifts the header over the reading pane so its dropdowns are not covered. Keep it
   // below `--z-map-scrim` (25) and `--z-dialog` (60).
   return (
-    <header className={cn("relative isolate z-10 flex min-h-14 flex-none flex-wrap items-center gap-x-3 gap-y-2 bg-[color:var(--color-panel)] px-3 py-2 md:h-11 md:min-h-0 md:flex-nowrap md:gap-2 md:px-4 md:py-0", treeToolsHostRef && "lg:gap-0")}>
+    <header className={cn("relative isolate z-10 flex min-h-14 flex-none flex-wrap items-center gap-x-3 gap-y-2 bg-[color:var(--color-panel)] px-3 py-2 md:h-11 md:min-h-0 md:flex-nowrap md:gap-2 md:px-4 md:py-0", hostsTreeTools && "lg:gap-0")}>
       {showPageHeading ? (
         <h1 className="sr-only">
           {legacyDocumentMode ? t('compatibility.title') : t('header.title')}

@@ -91,8 +91,6 @@ function DocsVaultContent({
   const { selectedSlug } = vault;
   const { paletteQuery, setPaletteQuery, paletteOpen } = usePaletteState();
   const { setOpen: setAdvancedOpen } = useAdvancedMenu();
-  const { open: vaultChipOpen, setOpen: setVaultChipOpen, ref: vaultChipMenuRef } =
-    useAdvancedMenu();
   const [activeTag, setActiveTag] = useState<string | null>(null);
   const [sourceTreeOpen, setSourceTreeOpen] = useState(false);
   const [docListCollapsed, setDocListCollapsedState] = useState(readStoredListCollapsed);
@@ -110,22 +108,19 @@ function DocsVaultContent({
   }, []);
   const src = useDocsVaultFolder({ address });
   const {
-    localVaultRootPath,
     handleTogglePin,
     showDesktopWelcome,
     vaultScopeSettled,
     handleOpenDogfoodVault,
     showDogfoodHint,
     isLocalSourceLoaded,
-    vaultChipIdentity,
   } = src;
 
   const [contractOpen, setContractOpen] = useState(false);
   const closePopovers = useCallback(() => {
     setAdvancedOpen(false);
-    setVaultChipOpen(false);
     setPaletteQuery(null);
-  }, [setAdvancedOpen, setVaultChipOpen, setPaletteQuery]);
+  }, [setAdvancedOpen, setPaletteQuery]);
   const openContract = useCallback(() => {
     closePopovers();
     setContractOpen(true);
@@ -138,7 +133,6 @@ function DocsVaultContent({
     manifest,
     legacyDocumentMode,
     scopedDocs,
-    scopedDocSlugs,
     selectedDoc,
     ontologyDerivation,
     docsBySlug,
@@ -297,7 +291,7 @@ function DocsVaultContent({
     },
     [toast, tSkillParity, skillParityRoot],
   );
-  const handleVaultPillSwap = useCallback(() => {
+  const handleOpenFolder = useCallback(() => {
     void openLocalVault();
   }, [openLocalVault]);
 
@@ -328,17 +322,7 @@ function DocsVaultContent({
         conceptDocumentsAddress={address.conceptDocumentsAddress}
         setSourceTreeOpen={setSourceTreeOpen}
         toggleDocListCollapsed={toggleDocListCollapsed}
-        vaultChipIdentity={vaultChipIdentity}
-        scopedDocs={scopedDocs}
-        manifest={manifest}
-        scopedDocSlugs={scopedDocSlugs}
-        isLocalSourceLoaded={isLocalSourceLoaded}
-        localVaultRootPath={localVaultRootPath}
-        vaultChipOpen={vaultChipOpen}
-        setVaultChipOpen={setVaultChipOpen}
-        vaultChipMenuRef={vaultChipMenuRef}
         setAdvancedOpen={setAdvancedOpen}
-        handleVaultPillSwap={handleVaultPillSwap}
         openContract={openContract}
         openDocTabs={openDocTabs}
         selectedSlug={selectedSlug}
@@ -473,7 +457,7 @@ function DocsVaultContent({
               onCollectionChange={handleCollectionChange}
               onTogglePin={handleTogglePin}
               onTagSelect={setActiveTag}
-              onCreateNewDoc={canEditCurrent ? handleOpenNewDocDialog : handleVaultPillSwap}
+              onCreateNewDoc={canEditCurrent ? handleOpenNewDocDialog : handleOpenFolder}
               canCreateNewDoc={canEditCurrent}
               sort={treeSort}
               group={treeGroup}

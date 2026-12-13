@@ -7,26 +7,17 @@
     "openTreeAriaLabel": "문서 목록 열기",
     "openTreeTitle": "문서 목록",
     "title": "온톨로지",
-    "docCount": "문서 {count}개",
-    "localBadge": "로컬",
     "paletteTooltip": "검색 · 명령 · 태그 (⌘K)",
     "paletteAriaLabel": "팔레트 열기 (검색 · 명령 · 태그)",
-    "vaultToolsMovedHint": "코딩 에이전트 설정·확인 도구는 설정으로 옮겼어요. 오른쪽 위 설정(⚙)에서 열어요.",
     "contractToggleLabel": "폴더 검사",
     "contractToggleHide": "폴더 검사 닫기",
     "contractToggleShow": "폴더 검사 보기",
-    "vaultPillFolders": "{count}개 폴더",
-    "vaultPillSwap": "폴더 바꾸기",
     "docListCollapse": "문서 목록 접기",
-    "docListExpand": "문서 목록 펼치기",
-    "vaultChipLocalPending": "폴더 미선택"
+    "docListExpand": "문서 목록 펼치기"
   },
   "tabs": {
     "stripAriaLabel": "열린 문서",
     "closeAria": "{title} 탭 닫기"
-  },
-  "vaultChip": {
-    "menuAriaLabel": "폴더 정보 메뉴"
   },
   "editorHeader": {
     "previewTab": "미리보기",
