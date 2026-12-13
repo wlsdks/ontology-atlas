@@ -13,7 +13,7 @@ test('keeps coverage beside the combined briefing return and restores focus afte
   await page.getByTestId('briefing-mixed').click();
   const mode = await page.getByRole('button', { name: 'Back to PRs' }).boundingBox();
   const coverage = await page.getByTestId('briefing-coverage').boundingBox();
-  const heading = await page.getByRole('heading', { name: 'Earlier commit and PR summary' }).boundingBox();
+  const heading = await page.getByRole('heading', { name: 'Commits and PRs together' }).boundingBox();
   expect(mode && coverage && heading).toBeTruthy();
   expect(Math.abs((mode!.y + mode!.height / 2) - (coverage!.y + coverage!.height / 2))).toBeLessThan(2);
   expect(heading!.y - (mode!.y + mode!.height)).toBeLessThan(80);
