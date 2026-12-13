@@ -14,7 +14,7 @@ use sha2::{Digest, Sha256};
 
 use crate::body_links::BodyLinks;
 use crate::body_signature::BodySignature;
-use crate::document::{Document, RawShape};
+use crate::document::{body_of_bytes, Document, RawShape};
 use crate::frontmatter::{Diagnostic, Frontmatter, Value};
 use crate::search_needle::SearchNeedle;
 use crate::search_text::folded;
@@ -295,9 +295,7 @@ impl LoadedDocument {
         if !self.was_read_from(&snapshot.bytes) {
             return Err(changed());
         }
-        Ok(Cow::Owned(
-            Document::from_bytes(snapshot.bytes).body().into_owned(),
-        ))
+        Ok(Cow::Owned(body_of_bytes(snapshot.bytes)))
     }
 
     /// Whether the body, folded to lower case and one Unicode form, holds `needle`, when that is

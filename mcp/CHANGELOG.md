@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Changed — the first body search reads less (2026-12-13)
+
+- `list_concepts({ mentions })` finds the body of each file it reads by its fences
+  alone, without parsing the frontmatter again, and fingerprints a body in one pass.
+  Answers are unchanged. On a 50,000-file vault the first search of a phrase takes
+  about half the CPU it did (2.0 to 2.8 s, from 3.6 to 5.0); later searches are as fast
+  as before.
+
 ### Changed — a graph is compiled on every core (2026-12-13)
 
 - The graph compile reads each node's edges, resolves names, sorts and writes the

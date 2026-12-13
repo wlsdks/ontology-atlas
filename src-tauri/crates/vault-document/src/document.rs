@@ -277,6 +277,40 @@ impl Document {
 }
 
 /// A fence line: `---` and nothing but spaces or tabs after it.
+/// The body of a file's bytes as [`Document::body`] gives it, found by the fences alone: what a
+/// reader of the body needs, without reading the frontmatter between them.
+pub(crate) fn body_of_bytes(bytes: Vec<u8>) -> String {
+    let raw = match String::from_utf8(bytes) {
+        Ok(text) => text,
+        Err(error) => String::from_utf8_lossy(error.as_bytes()).into_owned(),
+    };
+    let body = raw.get(body_start(&raw)..).unwrap_or_default();
+    if body.contains("\r\n") {
+        body.replace("\r\n", "\n")
+    } else if body.len() == raw.len() {
+        raw
+    } else {
+        body.to_string()
+    }
+}
+
+/// Where [`Document::body_range`] starts: after the closing fence line when the first line opens
+/// one, else after the byte-order mark.
+fn body_start(raw: &str) -> usize {
+    let bom = if raw.starts_with(BYTE_ORDER_MARK) {
+        BYTE_ORDER_MARK.len_utf8()
+    } else {
+        0
+    };
+    let mut lines = Line::each_from(raw.get(bom..).unwrap_or_default(), bom);
+    match lines.next() {
+        Some(first) if is_fence(first.text) => lines
+            .find(|line| is_fence(line.text))
+            .map_or(bom, |closing| closing.end),
+        _ => bom,
+    }
+}
+
 fn is_fence(text: &str) -> bool {
     text.strip_prefix("---").is_some_and(|rest| {
         rest.chars()
@@ -292,4 +326,61 @@ fn entry_span(entry: &ReadEntry, lines: &[Line<'_>]) -> Option<EntrySpan> {
         range: first.start..last.end,
         kept: entry.value.is_some(),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_body_found_by_fences_is_the_parsed_documents_body() {
+        let pieces: [&[u8]; 14] = [
+            b"---",
+            b"--- \t",
+            b"----",
+            b" ---",
+            b"\n",
+            b"\r\n",
+            b"\r",
+            b"title: a\n",
+            b"key: [x, y\n",
+            b"body text ",
+            "\u{feff}".as_bytes(),
+            "\u{c8fc}".as_bytes(),
+            b"\xff",
+            b"",
+        ];
+        let mut seed = 0x9E37_79B9_7F4A_7C15u64;
+        let mut next = || {
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            seed
+        };
+        let mut files: Vec<Vec<u8>> = vec![
+            Vec::new(),
+            b"---\n---\n".to_vec(),
+            b"---\r\ntitle: a\r\n---\r\nbody\r\n".to_vec(),
+            "\u{feff}---\ntitle: a\n---\nbody".as_bytes().to_vec(),
+            b"---\ntitle: a\n".to_vec(),
+            b"no frontmatter\n---\n".to_vec(),
+        ];
+        for _ in 0..4_000 {
+            let count = usize::try_from(next() % 12).unwrap_or(0);
+            let mut file = Vec::new();
+            for _ in 0..count {
+                let at = usize::try_from(next() % 14).unwrap_or(0);
+                file.extend_from_slice(pieces.get(at).copied().unwrap_or_default());
+            }
+            files.push(file);
+        }
+        for file in files {
+            assert_eq!(
+                body_of_bytes(file.clone()),
+                Document::from_bytes(file.clone()).body(),
+                "{:?}",
+                String::from_utf8_lossy(&file)
+            );
+        }
+    }
 }
