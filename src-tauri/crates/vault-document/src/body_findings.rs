@@ -80,24 +80,24 @@ fn is_word_character(character: char) -> bool {
     character.is_alphabetic() || character.is_numeric()
 }
 
-/// Lowercased word tokens, punctuation and markup dropped.
-fn word_tokens(text: &str) -> Vec<String> {
-    fold(text)
+/// The word tokens of a folded text, punctuation and markup dropped. Lowercasing is left to
+/// `fold`, over the whole text, because a final sigma lowercases by what stands beside it.
+fn word_tokens(folded: &str) -> impl Iterator<Item = &str> {
+    folded
         .split(|character: char| !is_word_character(character))
         .filter(|token| !token.is_empty())
-        .map(str::to_string)
-        .collect()
 }
 
-/// Distinct tokens not in the title, so one new word repeated does not pass.
-fn novel_word_count(text: &str, title_words: &HashSet<String>) -> usize {
-    word_tokens(text)
-        .into_iter()
-        .filter(|token| {
-            !DEFINITION_STOP_WORDS.contains(&token.as_str()) && !title_words.contains(token)
+/// Whether a folded text holds `wanted` distinct tokens that are no stop word and not in the
+/// title, so one new word repeated does not pass; stops at the `wanted`th, O(tokens read).
+fn has_novel_words(folded: &str, title_words: &HashSet<&str>, wanted: usize) -> bool {
+    let mut novel: HashSet<&str> = HashSet::with_capacity(wanted);
+    word_tokens(folded)
+        .filter(|token| !DEFINITION_STOP_WORDS.contains(token) && !title_words.contains(token))
+        .any(|token| {
+            novel.insert(token);
+            novel.len() >= wanted
         })
-        .collect::<HashSet<_>>()
-        .len()
 }
 
 fn word_count(text: &str) -> usize {
@@ -261,16 +261,21 @@ struct View {
 /// A kind's starter body as read for a title, and its placeholder lines.
 #[derive(Clone, Debug, PartialEq)]
 struct Starter {
-    sections: Option<BodySections>,
+    /// The starter's lead folded, when it has one: a lead that still holds it is the template's.
+    folded_lead: Option<String>,
     placeholders: HashSet<String>,
 }
 
 impl Starter {
     fn of(kind: &str, title: &str) -> Self {
         let sections = starter_body(kind, title).map(|text| parse_sections(&text));
+        let lead = sections
+            .as_ref()
+            .map(|starter| starter.lead.join(" "))
+            .unwrap_or_default();
         Self {
+            folded_lead: (!lead.is_empty()).then(|| fold(&lead)),
             placeholders: placeholders_of(sections.as_ref()),
-            sections,
         }
     }
 }
@@ -365,17 +370,19 @@ pub(crate) fn is_placeholder_line(line: &str, placeholders: &HashSet<String>) ->
     }
 }
 
-fn content_lines<'a>(section: Option<&'a Section>, placeholders: &HashSet<String>) -> Vec<&'a str> {
+fn content_lines<'a>(
+    section: Option<&'a Section>,
+    placeholders: &'a HashSet<String>,
+) -> impl Iterator<Item = &'a str> {
     section
-        .map(|section| {
-            section
-                .lines
-                .iter()
-                .map(String::as_str)
-                .filter(|line| !line.is_empty() && !is_placeholder_line(line, placeholders))
-                .collect()
-        })
-        .unwrap_or_default()
+        .into_iter()
+        .flat_map(|section| section.lines.iter().map(String::as_str))
+        .filter(|line| !line.is_empty() && !is_placeholder_line(line, placeholders))
+}
+
+/// Whether a section holds a line that is not a slot; stops at the first.
+fn has_content(section: Option<&Section>, placeholders: &HashSet<String>) -> bool {
+    content_lines(section, placeholders).next().is_some()
 }
 
 fn definition_section(sections: &[Section]) -> Option<&Section> {
@@ -386,35 +393,30 @@ fn definition_section(sections: &[Section]) -> Option<&Section> {
 
 fn definition_is_missing(title: &str, view: &View) -> bool {
     let lead_text = view.parsed.lead.join(" ");
-    let starter_lead = view
+    let folded_lead = fold(&lead_text);
+    let lead_is_starter = view
         .starter
-        .sections
+        .folded_lead
         .as_ref()
-        .map(|starter| starter.lead.join(" "))
-        .unwrap_or_default();
-    let lead_is_starter =
-        !starter_lead.is_empty() && fold(&lead_text).contains(&fold(&starter_lead));
+        .is_some_and(|starter| folded_lead.contains(starter.as_str()));
     let stated = content_lines(
         definition_section(&view.parsed.sections),
         &view.starter.placeholders,
     )
-    .into_iter()
     .map(strip_marker)
     .collect::<Vec<_>>()
     .join(" ");
-    let title_words: HashSet<String> = word_tokens(title).into_iter().collect();
-    let candidates = [
-        if lead_is_starter {
-            ""
-        } else {
-            lead_text.as_str()
-        },
-        stated.as_str(),
-    ];
-    !candidates.iter().any(|candidate| {
-        word_count(candidate) >= DEFINITION_MIN_WORDS
-            && novel_word_count(candidate, &title_words) >= DEFINITION_MIN_NOVEL_WORDS
-    })
+    let folded_title = fold(title);
+    let title_words: HashSet<&str> = word_tokens(&folded_title).collect();
+    let lead_defines = !lead_is_starter
+        && word_count(&lead_text) >= DEFINITION_MIN_WORDS
+        && has_novel_words(&folded_lead, &title_words, DEFINITION_MIN_NOVEL_WORDS);
+    // The stated text is folded only when it is long enough and the lead did not define.
+    let stated_defines = || {
+        word_count(&stated) >= DEFINITION_MIN_WORDS
+            && has_novel_words(&fold(&stated), &title_words, DEFINITION_MIN_NOVEL_WORDS)
+    };
+    !(lead_defines || stated_defines())
 }
 
 /// The evidence-limit phrasings an exclusion may carry: each clause stays tied to a reading verb so
@@ -440,7 +442,7 @@ pub fn body_findings(kind: &str, slug: &str, title: &str, body: &str) -> Vec<Bod
     if is_boundary_kind(kind) {
         for side in [BoundarySide::Includes, BoundarySide::Excludes] {
             let section = boundary_section(&view.parsed.sections, side);
-            if content_lines(section, &view.starter.placeholders).is_empty() {
+            if !has_content(section, &view.starter.placeholders) {
                 findings.push(BodyFinding {
                     code: "boundary-missing",
                     message: boundary_missing(slug, kind, side),
@@ -454,7 +456,7 @@ pub fn body_findings(kind: &str, slug: &str, title: &str, body: &str) -> Vec<Bod
             .sections
             .iter()
             .find(|section| normalized_names(&section.named, &UNCERTAINTY_HEADINGS));
-        if content_lines(section, &view.starter.placeholders).is_empty() {
+        if !has_content(section, &view.starter.placeholders) {
             findings.push(BodyFinding {
                 code: "uncertainty-missing",
                 message: uncertainty_missing(slug, kind),
@@ -464,7 +466,6 @@ pub fn body_findings(kind: &str, slug: &str, title: &str, body: &str) -> Vec<Bod
     if is_epistemic_kind(kind) {
         if let Some(section) = boundary_section(&view.parsed.sections, BoundarySide::Excludes) {
             let offending: Vec<String> = content_lines(Some(section), &view.starter.placeholders)
-                .into_iter()
                 .map(strip_marker)
                 .filter(|text| !text.is_empty() && states_an_evidence_limit(text))
                 .map(str::to_string)
@@ -538,6 +539,80 @@ mod tests {
                     "{kind} {title:?}"
                 );
             }
+        }
+    }
+
+    /// `definition_is_missing` as it was, words collected and counted whole.
+    fn definition_was_missing(kind: &str, title: &str, body: &str) -> bool {
+        let tokens = |text: &str| -> Vec<String> {
+            fold(text)
+                .split(|character: char| !is_word_character(character))
+                .filter(|token| !token.is_empty())
+                .map(str::to_string)
+                .collect()
+        };
+        let parsed = parse_sections(body);
+        let starter = starter_body(kind, title).map(|text| parse_sections(&text));
+        let placeholders = placeholders_of(starter.as_ref());
+        let lead_text = parsed.lead.join(" ");
+        let starter_lead = starter
+            .as_ref()
+            .map(|starter| starter.lead.join(" "))
+            .unwrap_or_default();
+        let lead_is_starter =
+            !starter_lead.is_empty() && fold(&lead_text).contains(&fold(&starter_lead));
+        let stated = content_lines(definition_section(&parsed.sections), &placeholders)
+            .map(strip_marker)
+            .collect::<Vec<_>>()
+            .join(" ");
+        let title_words: HashSet<String> = tokens(title).into_iter().collect();
+        let candidates = [
+            if lead_is_starter {
+                ""
+            } else {
+                lead_text.as_str()
+            },
+            stated.as_str(),
+        ];
+        !candidates.iter().any(|candidate| {
+            word_count(candidate) >= DEFINITION_MIN_WORDS
+                && tokens(candidate)
+                    .into_iter()
+                    .filter(|token| {
+                        !DEFINITION_STOP_WORDS.contains(&token.as_str())
+                            && !title_words.contains(token)
+                    })
+                    .collect::<HashSet<_>>()
+                    .len()
+                    >= DEFINITION_MIN_NOVEL_WORDS
+        })
+    }
+
+    #[test]
+    fn a_definition_is_judged_as_counting_every_word_judged_it() {
+        let titles = ["Ledger", "", "ledger sync", "ΣΟΦΙΑ", "a\nb"];
+        let pieces = [
+            "Ledger", "ledger", "sync", "the", "a", "of", "keeps", "every", "entry", "balanced",
+            "across", "books", "ΣΟΦΙΑΣ", "ΑΣ'Α", "σοφιας", "Σ", "word", "word", "x1", "1", "—", "`code`",
+            "**bold**", "\n", "\n\n", "\n## Definition\n", "\n## Summary\n- ", "\n## Includes\n",
+            "\n- <one thing this capability can do>\n", "Describe the observable, implementation-independent ability, its boundary, and the evidence or scenario that proves the product or system can perform it.",
+            " ", "\t", "\u{a0}", "#",
+        ];
+        let mut seed = 0x2545_F491_4F6C_DD1Du64;
+        for _ in 0..5_000 {
+            let kind = KNOWN_KINDS[usize::try_from(next(&mut seed) % 4).unwrap_or(0)];
+            let title = titles[usize::try_from(next(&mut seed)).unwrap_or(0) % titles.len()];
+            let length = usize::try_from(next(&mut seed) % 40).unwrap_or(0);
+            let body: Vec<&str> = (0..length)
+                .map(|_| pieces[usize::try_from(next(&mut seed)).unwrap_or(0) % pieces.len()])
+                .collect();
+            let body = body.join(" ");
+            let view = view_of(kind, title, &body);
+            assert_eq!(
+                definition_is_missing(title, &view),
+                definition_was_missing(kind, title, &body),
+                "{kind} {title:?} {body:?}"
+            );
         }
     }
 }
