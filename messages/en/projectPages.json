@@ -41,7 +41,7 @@
     "heroUpdatedAt": "Updated {date}",
     "inlineNameAria": "Project name",
     "inlineDescriptionAria": "Project description",
-    "inlineDescriptionPlaceholder": "Describe this project in one line",
+    "inlineDescriptionPlaceholder": "Describe this project in one paragraph",
     "domainOverlapNote": "Concepts in several domains are counted once per domain, so these rows can sum higher than the counts above.",
     "surfaceOpenLibrary": "Open the Wiki",
     "surfaceOpenHarness": "Open the Harness",
