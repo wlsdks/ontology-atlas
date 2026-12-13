@@ -57,6 +57,12 @@ each. Apply them while ranking (step 3) and challenging the request (step 5).
    owner's words, a capture, a walkthrough, or the installed app. If nothing
    observed exists, state that, and make capturing it the first acceptance
    criterion.
+   Then state who it is for and the one thing it should make Atlas remembered
+   for. When the brief carries the marketer's brief, start from its person,
+   positioning sentence and words, and return any line where the spec must
+   drift from it. A page that introduces Atlas gets no spec without that
+   brief: ask the lead for it. For another feature, write the two lines from
+   `docs/PRODUCT-DIRECTION.md`, or tell the lead the marketer is needed.
 2. Read the primary material: the person, moment and proof from your brief,
    `docs/PRODUCT-DIRECTION.md`, the relevant standing decision
    (`pnpm decisions:find <terms>`), the vault concepts involved, and the code,
