@@ -176,7 +176,8 @@ export interface GitDiffResult {
 export interface GitPullResult {
   ok: boolean;
   upstream: string;
-  summary: string;
+  /** Files the pull changed in the whole repository; null when that could not be counted. */
+  changedFiles: number | null;
 }
 
 /** Rust `GitInitResult`. */

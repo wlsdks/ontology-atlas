@@ -786,6 +786,22 @@ describe("GlobalSearch over document text", () => {
     expect(screen.getByText(/approval card/)).toBeInTheDocument();
   });
 
+  it("keeps the last finished answer on screen while a longer query settles, instead of blinking", () => {
+    render(<GlobalSearch open onOpenChange={() => {}} nodes={undoNodes} onSelectNode={() => {}} textSearchRoot="/vault" />);
+    const field = screen.getByRole("combobox");
+    fireEvent.change(field, { target: { value: "zebra" } });
+    expect(screen.getByText(/zebra/)).toBeInTheDocument();
+
+    indexHits.settling = true;
+    fireEvent.change(field, { target: { value: "zebra cr" } });
+    expect(screen.getByText(/"zebra"/)).toBeInTheDocument();
+
+    // A match ends it: the old sentence does not come back under the next unfinished query.
+    fireEvent.change(field, { target: { value: "undo" } });
+    fireEvent.change(field, { target: { value: "undo zebra" } });
+    expect(screen.queryByText(/zebra/)).toBeNull();
+  });
+
   it("asks the index nothing while the palette is closed", () => {
     render(<GlobalSearch open={false} onOpenChange={() => {}} nodes={undoNodes} onSelectNode={() => {}} textSearchRoot="/vault" />);
     expect(indexHits.roots.every((root) => root === null)).toBe(true);
