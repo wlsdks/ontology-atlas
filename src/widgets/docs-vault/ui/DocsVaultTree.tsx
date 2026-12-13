@@ -157,15 +157,11 @@ function TreeNode({
         active={active}
         onClick={() => onSelect(node.slug!)}
         aria-current={active ? 'page' : undefined}
-        className="group relative transition-[background-color,color,transform] motion-safe:hover:-translate-y-px motion-safe:active:translate-y-0 motion-safe:active:scale-[0.99] hover:bg-[color:var(--color-overlay-1)] hover:text-[color:var(--color-text-primary)] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[color:var(--color-indigo-focus-ring)] focus-visible:ring-inset"
+        hoverSurface="lift"
+        hoverInk="strong"
+        className="group transition-[background-color,color,transform] motion-safe:hover:-translate-y-px motion-safe:active:translate-y-0 motion-safe:active:scale-[0.99] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[color:var(--color-indigo-focus-ring)] focus-visible:ring-inset"
         style={{ paddingLeft: `${TREE_ROW_INSET_PX + depth * TREE_INDENT_PX}px` }}
       >
-        {active ? (
-          <span
-            aria-hidden
-            className="pointer-events-none absolute inset-y-1 left-0 w-[2px] rounded-full bg-[color:var(--color-indigo-accent)]"
-          />
-        ) : null}
         <ChevronRight size={ICON_SIZE.sm} aria-hidden data-tree-slot="" className="invisible flex-none" />
         <DocKindGlyph slug={node.slug} docsBySlug={docsBySlug} />
         <span className="min-w-0 flex-1 truncate">
