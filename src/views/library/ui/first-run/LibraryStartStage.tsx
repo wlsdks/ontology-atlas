@@ -143,7 +143,7 @@ export function LibraryStartStage({
   );
 }
 
-/** The anonymous object on its lit dot plate; the 3D scene fades in once the stage has settled. */
+/** The anonymous object on the page itself; the 3D scene fades in once the stage has settled. */
 function StartArt({ t }: { t: LibraryT }) {
   const reduced = usePrefersReducedMotion();
   return (
@@ -155,8 +155,6 @@ function StartArt({ t }: { t: LibraryT }) {
       animate={OVERLAY_SETTLED}
       transition={reduced ? MOTION.fast : MOTION.expressive}
     >
-      <div className="pointer-events-none absolute -inset-x-24 -inset-y-10 bg-[radial-gradient(var(--color-overlay-3)_1px,transparent_1px)] [background-size:16px_16px] [mask-image:radial-gradient(closest-side,black,transparent)]" />
-      <div className="pointer-events-none absolute -inset-x-12 -inset-y-6 bg-[radial-gradient(closest-side,var(--color-indigo-a24),transparent)] opacity-60" />
       <div className="relative aspect-square w-full [mask-image:radial-gradient(closest-side,black_62%,transparent)]">
         <motion.div
           className="absolute inset-0"

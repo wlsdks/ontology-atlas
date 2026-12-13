@@ -26,14 +26,6 @@ const TILE_TONE = {
     'border-[color:var(--color-amber-source-a35)] bg-[color:var(--color-amber-source-a08)] text-[color:var(--color-status-warning)]',
 } as const;
 
-/* The tile's hue, or "something broke" splits across two colours. */
-const GLOW_TONE = {
-  neutral:
-    'bg-[radial-gradient(52%_62%_at_50%_46%,var(--color-indigo-a10)_0%,var(--color-indigo-a06)_40%,transparent_76%)]',
-  warning:
-    'bg-[radial-gradient(52%_62%_at_50%_46%,var(--color-amber-source-a08)_0%,var(--color-amber-source-a06)_40%,transparent_76%)]',
-} as const;
-
 export function TerminalStatePending({ testId }: { testId: string }) {
   return (
     <div
@@ -72,10 +64,6 @@ export function TerminalState({
           'relative isolate flex flex-1 items-center justify-center overflow-hidden pt-16 pb-[calc(4rem+14svh)]',
         )}
       >
-        <div
-          aria-hidden
-          className={cn('pointer-events-none absolute inset-0 -z-10', GLOW_TONE[tone])}
-        />
         <div className="flex w-full max-w-[var(--measure-note-column)] flex-col items-center text-center motion-safe:animate-[atlasStatusIn_var(--motion-settle)_var(--motion-ease)_both]">
           {figure ?? (
             <span
