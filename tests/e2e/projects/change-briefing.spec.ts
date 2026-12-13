@@ -166,6 +166,17 @@ test('returns from the map to the same calendar range and selected comparison', 
   await expect(page.getByRole('combobox', { name: 'Period', exact: true })).toContainText('Month');
 });
 
+test('keeps the window title bar in place while a long change list scrolls under it', async ({ page }) => {
+  await enter(page);
+  await setBriefingMode(page, 'many');
+  await page.getByRole('button', { name: 'Refresh', exact: true }).click();
+  await page.getByTestId('briefing-group-unmapped').click();
+  const main = page.locator('#main');
+  await main.evaluate((node) => node.scrollTo(0, node.scrollHeight));
+  await expect.poll(() => main.evaluate((node) => node.scrollTop)).toBeGreaterThan(0);
+  await expect(page.locator('[data-page-header-row]')).toBeInViewport({ ratio: 1 });
+});
+
 test('narrows unmapped evidence by literal source area and expands every counted file', async ({ page }) => {
   await enter(page);
   await setBriefingMode(page, 'many');

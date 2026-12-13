@@ -442,10 +442,9 @@ export function ChangeBriefingPage() {
      with no scroll padding under it, so it shares the wait's centre. */
   const sourceMissing = (status === 'noSource' || status === 'sourceUngranted') && !seekingLatest;
   const ungrantedRoot = status === 'sourceUngranted' ? data?.sourceRoot : undefined;
-  return <main ref={mainRef} id="main" data-briefing-surface className={cn('flex h-[calc(100%_-_var(--topology-mobile-bottom-tab-reserve))] min-h-0 flex-col overflow-y-auto bg-[color:var(--color-canvas)] text-body text-[color:var(--color-text-primary)] lg:h-full', !sourceMissing && 'pb-8')}>
+  return <main ref={mainRef} id="main" data-briefing-surface className={cn('flex h-[calc(100%_-_var(--topology-mobile-bottom-tab-reserve))] min-h-0 scroll-pt-[calc(var(--app-title-bar-height)+var(--page-header-below,0px))] flex-col overflow-y-auto bg-[color:var(--color-canvas)] text-body text-[color:var(--color-text-primary)] lg:h-full', !sourceMissing && 'pb-8')}>
     <PageHeaderBar
       frame="page"
-      className="static z-auto"
       title={git('title')}
       meta={sourceMissing ? undefined : <Button className="atlas-touch-floor atlas-touch-floor-wide" variant="ghost" size="sm" aria-label={git('changeRepository')} onClick={() => void chooseRepository()}>{(sourceChoice ?? (data?.sourceRoot || (readProject ? null : root)))?.split('/').at(-1) || git('chooseRepository')}</Button>}
       actions={<>
@@ -547,7 +546,6 @@ export function ChangeBriefingPage() {
               <div className="min-w-0 space-y-1">
                 <h2 className="break-all text-title font-[var(--font-weight-strong)]">{current?.area ? (readingGroup.id === '.' ? t('rootFiles') : readingGroup.title) : selected.id === 'unmapped' ? (sourceChoice ? git('sourceHeading') : t('unmapped')) : selected.title}</h2>
                 <p className="text-label text-[color:var(--color-text-secondary)]">{t('groupCounts', { commits: readingGroup.commits.length, files: readingGroup.paths.length })}</p>
-                {selected.id === 'unmapped' && !sourceChoice && <p className="text-label text-[color:var(--color-text-secondary)]">{t('sourceAreaNote')}</p>}
               </div>
               <Button className="atlas-touch-floor atlas-touch-floor-wide" variant="ghost" size="sm" onClick={back}>{t('back')}</Button>
             </div>

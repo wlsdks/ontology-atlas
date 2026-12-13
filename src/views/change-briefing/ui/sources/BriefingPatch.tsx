@@ -30,7 +30,7 @@ export function BriefingPatch({ root, project, data, path, paths, query, onNavig
   const index = paths.indexOf(path);
   const filtered = Boolean(query.trim());
   return <section aria-label={t('patchTitle', { path })} className="space-y-3 border-t border-[color:var(--color-border-soft)] pt-4">
-    <div data-testid="briefing-reading-header" className="sticky top-0 z-10 space-y-2 border-b border-[color:var(--color-border-soft)] bg-[color:var(--color-canvas)] py-3">
+    <div data-testid="briefing-reading-header" className="sticky top-[calc(var(--app-title-bar-height)+var(--page-header-below,0px))] z-10 space-y-2 border-b border-[color:var(--color-border-soft)] bg-[color:var(--color-canvas)] py-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h3 title={path} className="min-w-0 flex-1 break-all text-title font-[var(--font-weight-strong)]">{path.split('/').at(-1)}</h3>
         {(index >= 0 || filtered) && <nav aria-label={t('groupFiles')} className="flex flex-wrap items-center gap-2">
