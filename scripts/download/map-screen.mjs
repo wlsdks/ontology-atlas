@@ -1,7 +1,10 @@
 // The README's map pictures: the live map of this repository's ontology (`--only=map`) and the same
-// ontology in Neural (`--only=neural`), each with the MCP tool server capability selected. Shot only
-// when asked for, English only, outside the gateway's screens. The map is shot in a 1180×760 window
-// so its labels stay legible in GitHub's ~880px README column.
+// ontology in Neural (`--only=neural`), each with one capability selected that has a short
+// definition and relations both ways. Shot only when asked for, English only, outside the gateway's
+// screens. The map is shot in a 1180×760 window so its labels stay legible in GitHub's ~880px README
+// column.
+const README_CONCEPT = "capability:vault-validation";
+
 const probe = (page, read, arg) => page.evaluate(read, arg);
 
 async function stillFor(page, frames) {
@@ -26,7 +29,7 @@ export const MAP_SCREEN = {
   locales: ["en"],
   explicit: true,
   viewport: { width: 1180, height: 760 },
-  prepare: (page) => selectOnRestingMap(page, "capability:mcp-tool-server"),
+  prepare: (page) => selectOnRestingMap(page, README_CONCEPT),
 };
 
 /** Waits for the Flat map to rest, presses the concept `nodeId` on it, and waits for it to rest again. */
@@ -76,12 +79,12 @@ export const NEURAL_SCREEN = {
     await page.getByTestId("topology-view-3d-choice-neural").click();
     await page.waitForFunction(() => window.__atlasMap?.dome?.()?.neural?.painter === "webgl", undefined, { polling: "raf", timeout: 60_000 });
     await domeStillFor(page, 30);
-    const target = await probe(page, () => {
-      const node = window.__atlasMap.nodes().find((item) => item.id === "capability:mcp-tool-server" && !item.hidden);
+    const target = await probe(page, (id) => {
+      const node = window.__atlasMap.nodes().find((item) => item.id === id && !item.hidden);
       const box = document.querySelector('[data-testid="ontology-map-canvas"]')?.getBoundingClientRect();
       return node && box ? { x: box.left + node.x, y: box.top + node.y } : null;
-    });
-    if (!target) throw new Error("the MCP tool server capability is not on the map");
+    }, README_CONCEPT);
+    if (!target) throw new Error(`${README_CONCEPT} is not on the map`);
     await page.mouse.click(target.x, target.y);
     await page.waitForFunction(() => window.__atlasMap?.selection?.().nodeId, undefined, { polling: "raf", timeout: 30_000 });
     await domeStillFor(page, 30);

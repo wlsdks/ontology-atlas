@@ -22,7 +22,7 @@
 
 <p align="center"><a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-5e6ad2.svg" /></a> <a href="https://github.com/wlsdks/ontology-atlas/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/wlsdks/ontology-atlas?color=5e6ad2" /></a> <a href="https://mcpservers.org/servers/wlsdks/ontology-atlas"><img src="https://mcpservers.org/badge.svg" alt="Listed on mcpservers.org" height="20" /></a> <a href="https://stackmap.shipwithai.xyz/repos/wlsdks/ontology-atlas"><img src="https://img.shields.io/endpoint?url=https%3A%2F%2Fstackmap.shipwithai.xyz%2Fapi%2Fbadge%2Fontology-atlas.json" alt="On StackMap" height="20" /></a> <a href="https://glama.ai/mcp/servers/wlsdks/ontology-atlas"><img src="https://glama.ai/mcp/servers/wlsdks/ontology-atlas/badges/score.svg" alt="wlsdks/ontology-atlas MCP server on Glama" height="20" /></a></p>
 
-![A five-second loop of the Atlas map: a capability under Code evidence is selected, the lines to what it depends on and what uses it light up, and a panel opens naming them](docs/assets/readme/map-select.gif)
+![A nine-second loop of the Atlas map: the Vault validation capability is selected, the lines to what it depends on and what uses it light up, and a panel opens naming them](docs/assets/readme/map-select.gif)
 
 ## Why
 
@@ -44,33 +44,36 @@ How is this different from a code graph, a wiki, Obsidian or `CLAUDE.md`? See
 
 1. **Install** the app from the [download page](https://ontologyatlas.com/en/download/).
 2. **Open a folder.** Atlas reads its Markdown in place, or starts an `atlas/` folder in your repository, and shows the path before it writes anything.
-3. **Connect your agent.** In **Agents**, press **Connect** in your tool's MCP column, restart the agent, and ask about your next task.
+3. **Connect your agent.** In **Agents**, open the **MCP** tab, press **Connect** for your tool, restart the agent, and ask about your next task.
 
-macOS (Apple Silicon) is signed and notarized and carries the MCP server inside the app. Linux x64 comes as a `.deb`, an `.rpm` and an AppImage, for glibc 2.35 or later (Ubuntu 22.04, Debian 12, Fedora). Windows x64 is an unsigned beta. There is no app for an Intel Mac or Arm Linux: look at the [sample map](https://ontologyatlas.com/en/sample/), or run the [MCP server from a source checkout](mcp/README.md#1-register-with-an-agent) to connect a coding agent; it is a Rust program that the Git hooks build after each pull. [Releases](https://github.com/wlsdks/ontology-atlas/releases) list each version's files and checksums. Releases marked **Pre-release** on GitHub are betas: installed apps update only to stable releases, so a beta reaches only someone who installs it by hand.
+macOS (Apple Silicon) is signed and notarized and carries the MCP server inside the app. Linux x64 comes as a `.deb`, an `.rpm` and an AppImage, for glibc 2.35 or later (Ubuntu 22.04, Debian 12, Fedora). Windows x64 is an unsigned beta. There is no app for an Intel Mac or Arm Linux: look at the [sample map](https://ontologyatlas.com/en/sample/), or run the [MCP server from a source checkout](mcp/README.md#1-register-with-an-agent) to connect a coding agent; it is a Rust program that the Git hooks build after each pull. [Releases](https://github.com/wlsdks/ontology-atlas/releases) list each version's files and checksums. Releases marked **Pre-release** on GitHub are betas: the Mac and Linux apps offer only stable updates, so a beta reaches only someone who installs it by hand. The Windows beta does not update itself.
 
 ## See it
 
-![The Atlas map of this repository's own ontology with the MCP tool server capability selected: lit lines run to the nine concepts it depends on and the two that use it, across the domains, and a panel on the right lists them](docs/assets/readme/topology-overview.png)
+![The Atlas map of this repository's own ontology with the Vault validation capability selected: lit lines run to what it depends on and to the MCP tool server that uses it, and a panel on the right lists the four it depends on and the one that uses it](docs/assets/readme/topology-overview.png)
 
 **Map** — select a concept and the lines to what it depends on and what uses it light up; the panel names each one. Flat and Neural are two views of the same concepts. [Map](docs/features/map/README.md)
 
 <table>
 <tr>
 <td width="50%"><img src="docs/assets/readme/neural.png" alt="Map, Neural view: the ontology drawn as a volume of lit clusters with one capability selected, and a panel naming what it depends on and what uses it" /><br /><b>Map · Neural</b> — the same concepts as a volume you can turn; select one to see what it depends on and what uses it.</td>
-<td width="50%"><img src="public/gateway/projects.en.webp" alt="Projects: one project's description, its domains as bars sized by the concepts they hold, and the capabilities inside the selected domain" /><br /><b>Projects</b> — what a project is for, how it divides into domains, and what each domain holds.</td>
+<td width="50%"><img src="public/gateway/projects.en.webp" alt="Overview: a project’s domains as blocks holding their capabilities and elements, the documents to check on the right, and what changed in the last seven days" /><br /><b>Overview</b> — what each domain of a project holds, which documents were written before their code last changed, and what changed this week.</td>
 </tr>
 <tr>
-<td width="50%"><img src="public/gateway/library.en.webp" alt="Library: wiki pages on the left with whether each still matches its source, a search box in the middle, and the sources to read first" /><br /><b>Library</b> — documents in, cited wiki pages out; find a passage, then check it in the source.</td>
+<td width="50%"><img src="public/gateway/library.en.webp" alt="Wiki: sources, records and pages on the left, a search box in the middle, and the latest wiki pages below it" /><br /><b>Wiki</b> — documents in, cited wiki pages out; find a passage, then check it in the source.</td>
+<td width="50%"><img src="public/gateway/harness.en.webp" alt="Harness: the files an agent reads in this repository with their sizes, and one skill file open beside the list" /><br /><b>Harness</b> — what an agent reads in your repository, what stops it before it acts, and what checks its work.</td>
 </tr>
 <tr>
-<td width="50%"><img src="public/gateway/changes.en.webp" alt="Changes: one day of merged work with its count, the hours it was merged, and the changes grouped by scope" /><br /><b>Changes</b> — what was merged in a period, counted and grouped, with the pull requests, commits and files behind it.</td>
+<td width="50%"><img src="public/gateway/changes.en.webp" alt="Merged: one day of merged work with its count, the concept on the map it touched, and the changes no concept records" /><br /><b>Merged</b> — what was merged in a period, which concepts on the map it touched, and the commits and files behind it.</td>
 <td width="50%"><img src="public/gateway/git.en.webp" alt="Git: the commit history on the left, and the concept one commit changed with its relations on the right" /><br /><b>Git</b> — each commit by the concepts it changed; an edited document shows up here before you commit it.</td>
 </tr>
 <tr>
-<td width="50%"><img src="public/gateway/harness.en.webp" alt="Harness: the files an agent reads, the rules that stop it before it acts and the checks that run afterwards, with one instruction file open" /><br /><b>Harness</b> — what an agent reads in your repository, what stops it before it acts, and what checks its work.</td>
-<td width="50%"><img src="public/gateway/automations.en.webp" alt="Automations: one scheduled document check with its cadence and last result, and the history of its runs" /><br /><b>Automations</b> — scheduled checks, and what each run found.</td>
+<td width="50%"><img src="public/gateway/automations.en.webp" alt="Automations: one scheduled document check with its cadence and last result, and the history of its runs" /><br /><b>Automations</b> — scheduled checks, and what each run found. For a code folder, open it from <b>Settings</b> › <b>Ontology folder</b> › <b>Scheduled checks</b>.</td>
+<td width="50%"><img src="public/gateway/organization-map.en.webp" alt="The map of an organization folder with a decision open: two accounts of who decides are marked as differing, and the quotes behind them are listed" /><br /><b>Organization folders</b> — a folder with no code can record how an organization works: who decides what, who said so and when, and where accounts differ. <a href="docs/features/organization.md">Organization</a></td>
 </tr>
 </table>
+
+The sidebar also has **Unknowns**, every open question the concept documents record ([Unknowns](docs/features/unknowns.md)), and **Agents**, where you connect and talk to coding agents ([Agents](docs/features/agents.md)).
 
 ## How it works
 
@@ -99,7 +102,7 @@ kind: capability
 title: Vault graph query
 domain: domains/meaning-layer
 path: src-tauri/crates/mcp-server/src/tools/query_ontology.rs
-dependencies: [elements/graph-compiler, elements/graph-engine, elements/vault-file-store]
+dependencies: [capabilities/analysis-archive, elements/graph-compiler, elements/graph-engine, elements/project-meaning-receipt, elements/vault-file-store]
 ---
 
 ## Definition
@@ -111,10 +114,10 @@ without opening every file.
 - Writing anything back to the vault.
 
 ## Uncertainty
-- The engine is roughly 6,400 lines and was not read beyond its header.
+- The operation modules of the graph engine were read only at their headers.
 ```
 
-The map, documents, Library and Git screens all read these files, and so does
+The map, documents, Wiki and Git screens all read these files, and so does
 your agent. These MCP tools answer the questions an agent asks most:
 
 | Before or after a task, the agent asks | Tool |
@@ -133,7 +136,7 @@ Register the server read-only and it offers only the tools that read
 Your agent reaches the folder two ways:
 
 - **MCP:** the agent starts the Atlas MCP server, which reads and writes the folder on disk, even with the app closed. [Connect an agent](docs/guide/connect-agent.md) · [MCP reference](mcp/README.md)
-- **ACP:** Claude Agent and Codex also run in the app's own chat, where you allow or reject their writes. [Agents](docs/features/agents.md)
+- **ACP:** Claude Code and Codex also run in the app's own chat, where a Markdown edit applies at once with Undo and riskier writes wait for you. [Agents](docs/features/agents.md)
 
 ## Local-first
 
@@ -147,7 +150,7 @@ Your agent reaches the folder two ways:
 
 - **In the app's chat, agents write the folder's Markdown directly, and you can undo it.** Shell commands, commits, paths outside the folder, hidden files, agent instruction files, other kinds of file, files undo does not copy, more than five removals in one turn and every write while the conversation's undo is not ready still ask; turn on **Ask before every write** in Settings to be asked for every write. An agent connected over MCP writes under its own tool's permission rules. [Agents](docs/features/agents.md)
 - **Atlas works only in the installed app,** which exists for Apple Silicon Macs, Linux x64 and, as a beta, Windows x64. A browser opens no folder; the website shows a read-only sample map. [Download](docs/features/download.md)
-- **Changes reads public GitHub pull requests only,** after you ask, and the list may be incomplete; private pull requests are not read. [Change briefing](docs/features/change-briefing.md)
+- **Merged reads public GitHub pull requests only,** after you ask, and the list may be incomplete; private pull requests are not read. [Change briefing](docs/features/change-briefing.md)
 - **Git's Pull can change files anywhere in the repository,** not only in the open folder. [Git](docs/features/git.md)
 
 ## Status
@@ -184,7 +187,7 @@ pre-push and CI, merging, lane budgets, and every repository command.
 ## Moru
 
 Moru is Atlas's pixel seal companion; the compass is the app identity. The
-repository includes [74 motions, 16 poses and their sources](assets/brand/moru/README.md),
+repository includes [73 motions, 16 poses and their sources](assets/brand/moru/README.md),
 with where Moru appears in the app and every drawn motion.
 
 <p>

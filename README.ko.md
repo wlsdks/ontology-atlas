@@ -22,7 +22,7 @@
 
 <p align="center"><a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-5e6ad2.svg" /></a> <a href="https://github.com/wlsdks/ontology-atlas/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/wlsdks/ontology-atlas?color=5e6ad2" /></a> <a href="https://mcpservers.org/servers/wlsdks/ontology-atlas"><img src="https://mcpservers.org/badge.svg" alt="Listed on mcpservers.org" height="20" /></a> <a href="https://stackmap.shipwithai.xyz/repos/wlsdks/ontology-atlas"><img src="https://img.shields.io/endpoint?url=https%3A%2F%2Fstackmap.shipwithai.xyz%2Fapi%2Fbadge%2Fontology-atlas.json" alt="On StackMap" height="20" /></a> <a href="https://glama.ai/mcp/servers/wlsdks/ontology-atlas"><img src="https://glama.ai/mcp/servers/wlsdks/ontology-atlas/badges/score.svg" alt="wlsdks/ontology-atlas MCP server on Glama" height="20" /></a></p>
 
-![Atlas 지도를 5초 동안 보여 주는 반복 영상: Code evidence 아래 역량 하나를 고르면 그 역량이 기대는 것과 그것을 쓰는 것으로 가는 선이 밝아지고, 패널이 열려 그 이름을 보여 줘요](docs/assets/readme/map-select.gif)
+![Atlas 지도를 9초 동안 보여 주는 반복 영상: Vault validation 역량을 고르면 그 역량이 기대는 것과 그것을 쓰는 것으로 가는 선이 밝아지고, 패널이 열려 그 이름을 보여 줘요](docs/assets/readme/map-select.gif)
 
 ## 왜 Atlas인가
 
@@ -44,33 +44,36 @@ diff로 보고 그대로 두거나, 고치거나, 거절해요.
 
 1. **설치**: [다운로드 페이지](https://ontologyatlas.com/ko/download/)에서 앱을 받으세요.
 2. **폴더 열기**: Atlas는 폴더 안의 마크다운을 그 자리에서 읽거나 저장소에 `atlas/` 폴더를 새로 만들고, 무엇이든 쓰기 전에 경로를 먼저 보여 줘요.
-3. **에이전트 연결**: **에이전트**에서 쓰는 도구의 MCP 칸에 있는 **연결**을 누르고, 에이전트를 다시 시작한 뒤 다음 작업에 대해 물어보세요.
+3. **에이전트 연결**: **에이전트**의 **MCP 연결** 탭에서 쓰는 도구의 **연결**을 누르고, 에이전트를 다시 시작한 뒤 다음 작업에 대해 물어보세요.
 
-macOS(Apple Silicon)용 앱은 서명과 공증을 거쳤고, 앱 안에 MCP 서버가 들어 있어요. Linux x64용은 glibc 2.35 이상(Ubuntu 22.04, Debian 12, Fedora)에서 쓰는 `.deb`, `.rpm`, AppImage로 나와요. Windows x64는 서명하지 않은 베타예요. Intel Mac과 Arm Linux용 앱은 없어요. [샘플 지도](https://ontologyatlas.com/ko/sample/)를 보거나, [소스 체크아웃에서 MCP 서버를 실행](mcp/README.md#1-register-with-an-agent)해 코딩 에이전트를 연결하세요. [릴리스](https://github.com/wlsdks/ontology-atlas/releases)에 버전마다 파일과 체크섬이 있어요. GitHub에서 **Pre-release** 표시가 붙은 릴리스는 베타예요. 설치된 앱은 정식 릴리스로만 업데이트되기 때문에, 베타는 직접 내려받아 설치한 사람만 쓰게 돼요.
+macOS(Apple Silicon)용 앱은 서명과 공증을 거쳤고, 앱 안에 MCP 서버가 들어 있어요. Linux x64용은 glibc 2.35 이상(Ubuntu 22.04, Debian 12, Fedora)에서 쓰는 `.deb`, `.rpm`, AppImage로 나와요. Windows x64는 서명하지 않은 베타예요. Intel Mac과 Arm Linux용 앱은 없어요. [샘플 지도](https://ontologyatlas.com/ko/sample/)를 보거나, [소스 체크아웃에서 MCP 서버를 실행](mcp/README.md#1-register-with-an-agent)해 코딩 에이전트를 연결하세요. [릴리스](https://github.com/wlsdks/ontology-atlas/releases)에 버전마다 파일과 체크섬이 있어요. GitHub에서 **Pre-release** 표시가 붙은 릴리스는 베타예요. Mac과 Linux 앱은 정식 릴리스로만 업데이트되기 때문에, 베타는 직접 내려받아 설치한 사람만 쓰게 돼요. Windows 베타는 스스로 업데이트하지 않아요.
 
 ## 화면 둘러보기
 
-![이 저장소 자체의 온톨로지를 그린 Atlas 지도에서 MCP tool server 역량을 고른 모습: 그 역량이 기대는 개념 9개와 그것을 쓰는 개념 2개로 밝은 선이 도메인을 가로질러 이어지고, 오른쪽 패널에 그 목록이 나와요](docs/assets/readme/topology-overview.png)
+![이 저장소 자체의 온톨로지를 그린 Atlas 지도에서 Vault validation 역량을 고른 모습: 그 역량이 기대는 개념과 그것을 쓰는 MCP tool server로 밝은 선이 이어지고, 오른쪽 패널에 기대는 개념 4개와 쓰는 개념 1개가 나와요](docs/assets/readme/topology-overview.png)
 
 **지도** — 개념을 고르면 그 개념이 기대는 것과 그것을 쓰는 것으로 가는 선이 밝아지고, 패널이 하나씩 이름을 보여 줘요. 평면과 뉴런은 같은 개념을 다르게 보는 두 보기예요. [지도](docs/features/map/README.md)
 
 <table>
 <tr>
 <td width="50%"><img src="docs/assets/readme/neural.png" alt="지도의 뉴런 보기: 온톨로지를 입체로 그린 화면에서 역량 하나를 고르면, 그 역량이 기대는 것과 그 역량을 쓰는 것이 패널에 나와요" /><br /><b>지도 · 뉴런</b> — 같은 개념을 돌려 볼 수 있는 입체로 그려요. 하나를 고르면 무엇에 기대고 무엇이 그것을 쓰는지 보여요.</td>
-<td width="50%"><img src="public/gateway/projects.ko.webp" alt="프로젝트: 프로젝트 설명, 담긴 개념 수만큼 긴 도메인 막대, 고른 도메인 안의 역량 목록" /><br /><b>프로젝트</b> — 프로젝트가 무엇을 위한 것인지, 어떤 도메인으로 나뉘는지, 도메인마다 무엇이 들어 있는지.</td>
+<td width="50%"><img src="public/gateway/projects.ko.webp" alt="개요: 도메인마다 그 안의 역량과 요소를 담은 블록, 오른쪽에 확인할 문서, 최근 7일 동안 바뀐 것" /><br /><b>개요</b> — 프로젝트의 도메인마다 무엇이 들어 있는지, 문서를 쓴 뒤 코드가 바뀐 곳은 어디인지, 이번 주에 무엇이 바뀌었는지.</td>
 </tr>
 <tr>
-<td width="50%"><img src="public/gateway/library.ko.webp" alt="자료실: 왼쪽에 위키 문서와 원문 일치 여부, 가운데에 찾기 입력란, 그 아래 먼저 읽을 원문" /><br /><b>자료실</b> — 문서가 들어가면 출처가 달린 위키 문서가 나와요. 구절을 찾고 원문에서 확인해요.</td>
+<td width="50%"><img src="public/gateway/library.ko.webp" alt="위키: 왼쪽에 자료·기록·문서, 가운데에 찾기 입력란, 그 아래 최근에 쓴 위키 문서" /><br /><b>위키</b> — 문서가 들어가면 출처가 달린 위키 문서가 나와요. 구절을 찾고 원문에서 확인해요.</td>
+<td width="50%"><img src="public/gateway/harness.ko.webp" alt="하네스: 에이전트가 이 저장소에서 읽는 파일과 크기, 그리고 목록 옆에 열어 둔 스킬 파일 하나" /><br /><b>하네스</b> — 에이전트가 이 저장소에서 읽는 것, 실행 전에 막히는 것, 끝나고 검사받는 것.</td>
 </tr>
 <tr>
-<td width="50%"><img src="public/gateway/changes.ko.webp" alt="변경: 하루 동안 머지된 변경 수, 머지된 시간대, 스코프별로 묶은 변경" /><br /><b>변경</b> — 기간 동안 무엇이 머지됐는지 세고 묶어서 보여 주고, 그 뒤의 풀 리퀘스트·커밋·파일로 이어져요.</td>
+<td width="50%"><img src="public/gateway/changes.ko.webp" alt="머지 기록: 하루 동안 머지된 변경 수, 그 변경이 닿은 지도의 개념, 어떤 개념도 기록하지 않은 변경" /><br /><b>머지 기록</b> — 기간 동안 무엇이 머지됐고 지도의 어느 개념에 닿았는지 보여 주고, 그 뒤의 커밋과 파일로 이어져요.</td>
 <td width="50%"><img src="public/gateway/git.ko.webp" alt="Git: 왼쪽에 커밋 기록, 오른쪽에 한 커밋이 바꾼 개념과 그 관계" /><br /><b>Git</b> — 커밋마다 어떤 개념이 바뀌었는지 보여요. 고친 문서는 커밋하기 전에 여기에 나타나요.</td>
 </tr>
 <tr>
-<td width="50%"><img src="public/gateway/harness.ko.webp" alt="하네스: 에이전트가 읽는 파일, 실행 전에 막는 규칙, 끝난 뒤 검사하는 것, 그리고 열어 둔 지침 파일 하나" /><br /><b>하네스</b> — 에이전트가 이 저장소에서 읽는 것, 실행 전에 막히는 것, 끝나고 검사받는 것.</td>
-<td width="50%"><img src="public/gateway/automations.ko.webp" alt="자동화: 예약한 문서 점검 하나의 주기와 마지막 결과, 그리고 실행 기록" /><br /><b>자동화</b> — 예약 점검과, 실행마다 무엇을 찾았는지.</td>
+<td width="50%"><img src="public/gateway/automations.ko.webp" alt="자동화: 예약한 문서 점검 하나의 주기와 마지막 결과, 그리고 실행 기록" /><br /><b>자동화</b> — 예약 점검과, 실행마다 무엇을 찾았는지. 코드 폴더에서는 <b>설정</b> › <b>온톨로지 폴더</b> › <b>예약 점검</b>에서 열어요.</td>
+<td width="50%"><img src="public/gateway/organization-map.en.webp" alt="조직 폴더의 지도에서 결정 하나를 연 모습: 누가 결정하는지 두 사람의 말이 다르다고 표시되고, 그 근거가 된 말이 아래에 나와요" /><br /><b>조직 폴더</b> — 코드가 없는 폴더에는 조직이 어떻게 일하는지 남길 수 있어요. 누가 무엇을 결정하는지, 누가 언제 그렇게 말했는지, 말이 어디서 엇갈리는지요. <a href="docs/features/organization.md">조직</a></td>
 </tr>
 </table>
+
+왼쪽 메뉴에는 개념 문서에 적힌 풀리지 않은 질문을 모은 **모르는 것**([모르는 것](docs/features/unknowns.md))과, 코딩 에이전트를 연결하고 대화하는 **에이전트**([에이전트](docs/features/agents.md))도 있어요.
 
 ## 동작 방식
 
@@ -98,7 +101,7 @@ kind: capability
 title: Vault graph query
 domain: domains/meaning-layer
 path: src-tauri/crates/mcp-server/src/tools/query_ontology.rs
-dependencies: [elements/graph-compiler, elements/graph-engine, elements/vault-file-store]
+dependencies: [capabilities/analysis-archive, elements/graph-compiler, elements/graph-engine, elements/project-meaning-receipt, elements/vault-file-store]
 ---
 
 ## Definition
@@ -110,10 +113,10 @@ without opening every file.
 - Writing anything back to the vault.
 
 ## Uncertainty
-- The engine is roughly 6,400 lines and was not read beyond its header.
+- The operation modules of the graph engine were read only at their headers.
 ```
 
-지도, 문서, 자료실, Git 화면이 모두 이 파일을 읽고, 에이전트도 같은 파일을 읽어요.
+지도, 문서, 위키, Git 화면이 모두 이 파일을 읽고, 에이전트도 같은 파일을 읽어요.
 에이전트가 가장 자주 묻는 질문에는 이 MCP 도구들이 답해요.
 
 | 작업 전후에 에이전트가 묻는 것 | 도구 |
@@ -132,7 +135,7 @@ without opening every file.
 에이전트가 폴더에 닿는 길은 둘이에요.
 
 - **MCP:** 에이전트가 Atlas MCP 서버를 띄우고, 그 서버가 디스크의 폴더를 직접 읽고 써요. 앱이 꺼져 있어도 돼요. [에이전트 연결하기](docs/guide/connect-agent.md) · [MCP 레퍼런스](mcp/README.md)
-- **ACP:** Claude Agent와 Codex는 앱 안 대화에서도 일하고, 쓰기를 허락할지 거절할지는 내가 정해요. [에이전트](docs/features/agents.md)
+- **ACP:** Claude Code와 Codex는 앱 안 대화에서도 일해요. 마크다운 수정은 바로 적용되고 되돌릴 수 있으며, 위험한 쓰기는 내 허락을 기다려요. [에이전트](docs/features/agents.md)
 
 ## 로컬 우선
 
@@ -146,7 +149,7 @@ without opening every file.
 
 - **앱 안 대화에서는 에이전트가 폴더의 마크다운을 바로 쓰고, 그 변경은 되돌릴 수 있어요.** 셸 명령, 커밋, 폴더 밖 경로, 숨김 파일, 에이전트 지침 파일, 다른 종류의 파일, 되돌리기가 복사하지 않는 파일, 한 턴에 다섯 개를 넘는 삭제, 그리고 대화의 되돌리기가 준비되지 않은 동안의 모든 쓰기는 여전히 물어요. 설정에서 **쓰기 전에 매번 묻기**를 켜면 모든 쓰기를 물어요. MCP로 연결한 에이전트는 그 도구의 권한 규칙에 따라 써요. [에이전트](docs/features/agents.md)
 - **Atlas는 설치한 앱에서만 써요.** 앱은 Apple Silicon Mac용, Linux x64용, 베타인 Windows x64용이 있어요. 브라우저에서는 폴더를 열 수 없고, 웹사이트는 읽기 전용 샘플 지도만 보여 줘요. [다운로드](docs/features/download.md)
-- **변경은 공개 GitHub 풀 리퀘스트만 읽어요.** 직접 눌러야 읽고, 목록이 일부만 나올 수 있어요. 비공개 풀 리퀘스트는 읽지 않아요. [변경 브리핑](docs/features/change-briefing.md)
+- **머지 기록은 공개 GitHub 풀 리퀘스트만 읽어요.** 직접 눌러야 읽고, 목록이 일부만 나올 수 있어요. 비공개 풀 리퀘스트는 읽지 않아요. [변경 브리핑](docs/features/change-briefing.md)
 - **Git의 Pull은 열어 둔 폴더만이 아니라 저장소 어디의 파일이든 바꿀 수 있어요.** [Git](docs/features/git.md)
 
 ## 현재 상태
@@ -175,9 +178,12 @@ pnpm checks:changed -- --run
 검사 고르기, 푸시 전 검사와 CI, 머지, 레인 예산, 저장소 명령 전체는
 [개발 검사](docs/DEVELOPMENT-CHECKS.md)에 있어요.
 
+설치할 때 나온 지 7일이 안 된 의존성 버전은 거부해요. 설치 설정과 급한 보안 수정이 이
+기다림을 건너뛰는 방법은 [SECURITY.md](SECURITY.md#dependency-installs)에 있어요.
+
 ## Moru
 
-모루는 아틀라스의 픽셀 물개 캐릭터이고, 나침반은 앱을 나타내는 심볼이에요. [동작 74개·포즈 16개와 원본](assets/brand/moru/README.md)이 저장소에 들어 있고, 그곳에 앱에서 모루가 나오는 자리와 직접 그린 동작 전부가 있어요.
+모루는 아틀라스의 픽셀 물개 캐릭터이고, 나침반은 앱을 나타내는 심볼이에요. [동작 73개·포즈 16개와 원본](assets/brand/moru/README.md)이 저장소에 들어 있고, 그곳에 앱에서 모루가 나오는 자리와 직접 그린 동작 전부가 있어요.
 
 <p>
 <img src="assets/brand/moru/animated/gif/authored/moru-wave.gif" width="128" height="128" alt="인사하는 모루" />

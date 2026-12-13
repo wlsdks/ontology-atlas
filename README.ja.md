@@ -22,7 +22,7 @@
 
 <p align="center"><a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-5e6ad2.svg" /></a> <a href="https://github.com/wlsdks/ontology-atlas/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/wlsdks/ontology-atlas?color=5e6ad2" /></a> <a href="https://mcpservers.org/servers/wlsdks/ontology-atlas"><img src="https://mcpservers.org/badge.svg" alt="Listed on mcpservers.org" height="20" /></a> <a href="https://stackmap.shipwithai.xyz/repos/wlsdks/ontology-atlas"><img src="https://img.shields.io/endpoint?url=https%3A%2F%2Fstackmap.shipwithai.xyz%2Fapi%2Fbadge%2Fontology-atlas.json" alt="On StackMap" height="20" /></a> <a href="https://glama.ai/mcp/servers/wlsdks/ontology-atlas"><img src="https://glama.ai/mcp/servers/wlsdks/ontology-atlas/badges/score.svg" alt="wlsdks/ontology-atlas MCP server on Glama" height="20" /></a></p>
 
-![Atlas のマップを映す 5 秒のループ：Code evidence の下のケイパビリティを一つ選ぶと、それが依存するものとそれを使うものへの線が光り、パネルが開いてその名前が並ぶ](docs/assets/readme/map-select.gif)
+![Atlas のマップを映す 9 秒のループ：Vault validation ケイパビリティを選ぶと、それが依存するものとそれを使うものへの線が光り、パネルが開いてその名前が並ぶ](docs/assets/readme/map-select.gif)
 
 ## なぜ Atlas か
 
@@ -39,33 +39,36 @@
 
 1. **インストール**: [ダウンロードページ](https://ontologyatlas.com/ja/download/)からアプリを入手します。
 2. **フォルダを開く**: Atlas はフォルダ内の Markdown をその場で読むか、リポジトリに `atlas/` フォルダを新しく作ります。何かを書き込む前に、必ずパスを表示します。
-3. **エージェントを接続**: **エージェント** で使っているツールの MCP 欄にある **接続** を押し、エージェントを再起動して、次のタスクについて質問してみましょう。
+3. **エージェントを接続**: **エージェント** の **MCP接続** タブで、使っているツールの **接続** を押し、エージェントを再起動して、次のタスクについて質問してみましょう。
 
-macOS（Apple Silicon）版は署名と公証済みで、アプリ内に MCP サーバーを同梱しています。Linux x64 版は glibc 2.35 以降（Ubuntu 22.04、Debian 12、Fedora）向けの `.deb`、`.rpm`、AppImage です。Windows x64 は未署名のベータ版です。Intel Mac と Arm Linux 向けのアプリはありません。[サンプルマップ](https://ontologyatlas.com/ja/sample/)を見るか、[ソースのチェックアウトから MCP サーバーを実行](mcp/README.md#1-register-with-an-agent)してコーディングエージェントをつないでください。[Releases](https://github.com/wlsdks/ontology-atlas/releases) に、各バージョンのファイルとチェックサムがあります。GitHub で **Pre-release** と表示されたリリースはベータ版です。インストール済みのアプリは正式リリースにしか更新されないため、ベータ版は手動でインストールした人にだけ届きます。
+macOS（Apple Silicon）版は署名と公証済みで、アプリ内に MCP サーバーを同梱しています。Linux x64 版は glibc 2.35 以降（Ubuntu 22.04、Debian 12、Fedora）向けの `.deb`、`.rpm`、AppImage です。Windows x64 は未署名のベータ版です。Intel Mac と Arm Linux 向けのアプリはありません。[サンプルマップ](https://ontologyatlas.com/ja/sample/)を見るか、[ソースのチェックアウトから MCP サーバーを実行](mcp/README.md#1-register-with-an-agent)してコーディングエージェントをつないでください。[Releases](https://github.com/wlsdks/ontology-atlas/releases) に、各バージョンのファイルとチェックサムがあります。GitHub で **Pre-release** と表示されたリリースはベータ版です。Mac と Linux のアプリは正式リリースにしか更新されないため、ベータ版は手動でインストールした人にだけ届きます。Windows のベータ版は自動では更新されません。
 
 ## 画面を見る
 
-![このリポジトリ自身のオントロジーを描いた Atlas のマップで、MCP tool server ケイパビリティを選んだところ。依存する 9 つの概念と、それを使う 2 つの概念へ光る線がドメインをまたいで伸び、右のパネルにその一覧が出ている](docs/assets/readme/topology-overview.png)
+![このリポジトリ自身のオントロジーを描いた Atlas のマップで、Vault validation ケイパビリティを選んだところ。依存する概念と、それを使う MCP tool server へ光る線が伸び、右のパネルに依存する 4 つと使う側の 1 つが並んでいる](docs/assets/readme/topology-overview.png)
 
 **マップ** — 概念を選ぶと、それが依存するものとそれを使うものへの線が光り、パネルが一つずつ名前を示します。フラットと神経網は、同じ概念の二つのビューです。[マップ](docs/features/map/README.md)
 
 <table>
 <tr>
 <td width="50%"><img src="docs/assets/readme/neural.png" alt="マップの神経網ビュー：オントロジーを立体で描き、ケイパビリティを一つ選ぶと、それが依存するものとそれを使うものがパネルに並ぶ" /><br /><b>マップ · 神経網</b> — 同じ概念を、回して見られる立体として描きます。一つ選ぶと、何に依存し、何から使われているかがわかります。</td>
-<td width="50%"><img src="public/gateway/projects.en.webp" alt="プロジェクト：プロジェクトの説明、含まれる概念の数に応じた長さのドメインのバー、選んだドメイン内のケイパビリティ一覧" /><br /><b>プロジェクト</b> — プロジェクトが何のためにあり、どのドメインに分かれ、各ドメインに何が入っているか。</td>
+<td width="50%"><img src="public/gateway/projects.en.webp" alt="概要：ドメインごとにケイパビリティと要素を収めたブロック、右に確認する文書、直近 7 日間の変更" /><br /><b>概要</b> — プロジェクトの各ドメインに何があるか、書いた後にコードが変わった文書はどれか、今週何が変わったか。</td>
 </tr>
 <tr>
-<td width="50%"><img src="public/gateway/library.en.webp" alt="資料室：左に Wiki ページとソースとの一致状態、中央に検索欄、その下に最初に読むソース" /><br /><b>資料室</b> — 文書を入れると、出典つきの Wiki ページが出てきます。一節を探し、ソースで確かめます。</td>
+<td width="50%"><img src="public/gateway/library.en.webp" alt="Wiki：左に資料・記録・文書、中央に検索欄、その下に最近書いた Wiki ページ" /><br /><b>Wiki</b> — 文書を入れると、出典つきの Wiki ページが出てきます。一節を探し、ソースで確かめます。</td>
+<td width="50%"><img src="public/gateway/harness.en.webp" alt="ハーネス：エージェントがこのリポジトリで読むファイルとサイズ、一覧の横に開いたスキルファイル" /><br /><b>ハーネス</b> — エージェントがこのリポジトリで読むもの、実行前に止められるもの、終了後に検査されるもの。</td>
 </tr>
 <tr>
-<td width="50%"><img src="public/gateway/changes.en.webp" alt="変更：1 日にマージされた変更の数、マージされた時間帯、スコープごとにまとめた変更" /><br /><b>変更</b> — 期間中に何がマージされたかを数えてまとめ、その元のプルリクエスト、コミット、ファイルへ進めます。</td>
+<td width="50%"><img src="public/gateway/changes.en.webp" alt="マージ履歴：1 日にマージされた変更の数、それが触れたマップ上の概念、どの概念にも記録されていない変更" /><br /><b>マージ履歴</b> — 期間中に何がマージされ、マップのどの概念に触れたかを示し、その元のコミットとファイルへ進めます。</td>
 <td width="50%"><img src="public/gateway/git.en.webp" alt="Git：左にコミット履歴、右に一つのコミットが変えた概念とその関係" /><br /><b>Git</b> — コミットごとに、どの概念が変わったかを示します。編集した文書は、コミットする前にここに現れます。</td>
 </tr>
 <tr>
-<td width="50%"><img src="public/gateway/harness.en.webp" alt="ハーネス：エージェントが読むファイル、実行前に止めるルール、終了後に検査するもの、そして開いている指示ファイル" /><br /><b>ハーネス</b> — エージェントがこのリポジトリで読むもの、実行前に止められるもの、終了後に検査されるもの。</td>
-<td width="50%"><img src="public/gateway/automations.en.webp" alt="自動化：予約した文書チェックの頻度と最後の結果、そして実行履歴" /><br /><b>自動化</b> — 定期チェックと、各実行で見つかったこと。</td>
+<td width="50%"><img src="public/gateway/automations.en.webp" alt="自動化：予約した文書チェックの頻度と最後の結果、そして実行履歴" /><br /><b>自動化</b> — 定期チェックと、各実行で見つかったこと。コードのフォルダでは <b>設定</b> › <b>オントロジーフォルダ</b> › <b>定期チェック</b> から開きます。</td>
+<td width="50%"><img src="public/gateway/organization-map.en.webp" alt="組織フォルダのマップで決定を一つ開いたところ：誰が決めるかについて二人の話が食い違うと示され、その根拠となる発言が並ぶ" /><br /><b>組織フォルダ</b> — コードのないフォルダには、組織の動き方を残せます。誰が何を決めるのか、誰がいつそう言ったのか、話がどこで食い違うのか。<a href="docs/features/organization.md">組織</a></td>
 </tr>
 </table>
+
+サイドバーには、概念の文書に記された未解決の問いを集めた **不明点**（[不明点](docs/features/unknowns.md)）と、コーディングエージェントを接続して会話する **エージェント**（[エージェント](docs/features/agents.md)）もあります。
 
 ## しくみ
 
@@ -89,7 +92,7 @@ kind: capability
 title: Vault graph query
 domain: domains/meaning-layer
 path: src-tauri/crates/mcp-server/src/tools/query_ontology.rs
-dependencies: [elements/graph-compiler, elements/graph-engine, elements/vault-file-store]
+dependencies: [capabilities/analysis-archive, elements/graph-compiler, elements/graph-engine, elements/project-meaning-receipt, elements/vault-file-store]
 ---
 
 ## Definition
@@ -101,10 +104,10 @@ without opening every file.
 - Writing anything back to the vault.
 
 ## Uncertainty
-- The engine is roughly 6,400 lines and was not read beyond its header.
+- The operation modules of the graph engine were read only at their headers.
 ```
 
-マップ、文書、資料室、Git の各画面はこれらのファイルを読み、エージェントも同じファイルを読みます。エージェントがよく尋ねる問いには、次の MCP ツールが答えます。
+マップ、文書、Wiki、Git の各画面はこれらのファイルを読み、エージェントも同じファイルを読みます。エージェントがよく尋ねる問いには、次の MCP ツールが答えます。
 
 | タスクの前後にエージェントが尋ねること | ツール |
 |---|---|
@@ -121,7 +124,7 @@ without opening every file.
 エージェントがフォルダに届く道は 2 つあります。
 
 - **MCP:** エージェントが Atlas の MCP サーバーを起動し、そのサーバーがディスク上のフォルダを直接読み書きします。アプリを閉じていても動きます。[エージェントを接続する](docs/guide/connect-agent.md) · [MCP リファレンス](mcp/README.md)
-- **ACP:** Claude Agent と Codex は、アプリ内のチャットでも動かせます。書き込みを許可するか却下するかは、あなたが決めます。[エージェント](docs/features/agents.md)
+- **ACP:** Claude Code と Codex は、アプリ内のチャットでも動かせます。Markdown の編集はすぐに適用されて元に戻せ、リスクのある書き込みはあなたの許可を待ちます。[エージェント](docs/features/agents.md)
 
 ## ローカルファースト
 
@@ -135,7 +138,7 @@ without opening every file.
 
 - **アプリ内のチャットでは、エージェントがフォルダの Markdown を直接書き込み、その変更は元に戻せます。** シェルコマンド、コミット、フォルダ外のパス、隠しファイル、エージェントの指示ファイル、ほかの種類のファイル、元に戻すがコピーしないファイル、1ターンで5件を超える削除、そして会話の元に戻すが準備できていない間のすべての書き込みは、引き続き確認します。設定で**書き込みのたびに確認**をオンにすると、すべての書き込みを確認します。MCP で接続したエージェントは、そのツール自身の権限ルールに従って書き込みます。[エージェント](docs/features/agents.md)
 - **Atlas はインストールしたアプリでのみ使えます。** アプリは Apple Silicon の Mac 向け、Linux x64 向け、ベータ版の Windows x64 向けがあります。ブラウザではフォルダを開けず、Webサイトには読み取り専用のサンプルマップだけがあります。[ダウンロード](docs/features/download.md)
-- **変更が読むのは公開 GitHub のプルリクエストだけです。** 明示的な操作で読み、一覧が一部だけになることがあります。非公開のプルリクエストは読みません。[変更ブリーフィング](docs/features/change-briefing.md)
+- **マージ履歴が読むのは公開 GitHub のプルリクエストだけです。** 明示的な操作で読み、一覧が一部だけになることがあります。非公開のプルリクエストは読みません。[変更ブリーフィング](docs/features/change-briefing.md)
 - **Git のプルは、開いているフォルダに限らず、リポジトリ内のどのファイルでも変更することがあります。** [Git](docs/features/git.md)
 
 ## 現在の状況
@@ -160,9 +163,11 @@ pnpm checks:changed -- --run
 
 検査の選び方、プッシュ前の検査と CI、マージ、レーンの予算、リポジトリのコマンド一覧は[開発チェック](docs/DEVELOPMENT-CHECKS.md)にまとまっています。
 
+インストール時には、公開から 7 日未満の依存パッケージのバージョンを拒否します。設定と、急ぎのセキュリティ修正でこの待ち時間を省く方法は [SECURITY.md](SECURITY.md#dependency-installs) にあります。
+
 ## Moru
 
-Moru は Atlas のピクセルアザラシのキャラクターで、コンパスはアプリのシンボルです。[74 のモーション、16 のポーズと原本](assets/brand/moru/README.md)を同梱しており、そこにアプリで Moru が登場する場所と、描いたモーションのすべてがあります。
+Moru は Atlas のピクセルアザラシのキャラクターで、コンパスはアプリのシンボルです。[73 のモーション、16 のポーズと原本](assets/brand/moru/README.md)を同梱しており、そこにアプリで Moru が登場する場所と、描いたモーションのすべてがあります。
 
 <p>
 <img src="assets/brand/moru/animated/gif/authored/moru-wave.gif" width="128" height="128" alt="挨拶するMoru" />
