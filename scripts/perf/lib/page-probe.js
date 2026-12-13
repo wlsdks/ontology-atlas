@@ -174,11 +174,11 @@
       mark('censusShown');
       if (!progress) mark('censusComplete');
     }
-    // A vault without concepts opens on the Library, so the Sources home's first rows are the first content shown.
-    const library = expectConcepts === 0 ? sourcesHome() : null;
-    if (opened && !starter && library && library.rows > 0) {
+    // A vault without concepts opens on the Library, whose page list is the first content shown.
+    const pages = expectConcepts === 0 ? document.querySelector('[data-testid="wiki-index"]') : null;
+    if (opened && !starter && pages && pages.dataset.state !== 'empty') {
       mark('firstConcepts');
-      if (!progress && !library.reading) mark('loaded');
+      if (!progress && !pages.querySelector('[data-testid="wiki-index-reading"]')) mark('loaded');
     }
     if (opened && ours && !starter && canvas && next.census > 0) {
       mark('firstConcepts');
@@ -311,11 +311,20 @@
     if (!link) throw new Error('no Library link in the rail');
     mark('libraryNav');
     link.click();
+    // The Library opens on its question desk; the Sources home is one press further.
+    const toSources = () => document.querySelector('[data-testid="library-open-sources"]');
+    if (!await until(() => sourcesHome() !== null || toSources() !== null, capMs, 'the Library')) return { ready: false };
+    if (sourcesHome() === null) toSources().click();
+    const noSources = () => document.querySelector('[data-testid="library-sources-empty"]') !== null;
     const ready = await until(() => {
       const home = sourcesHome();
-      return home !== null && home.rows > 0 && !home.reading;
+      return noSources() || (home !== null && home.rows > 0 && !home.reading);
     }, capMs, 'the Sources home');
     if (!ready) return { ready: false };
+    if (noSources()) {
+      note('this folder has no sources; --shape=library writes them');
+      return { ready: true, rows: 0 };
+    }
     mark('libraryReady');
     await wait(settleMs);
     mark('libraryQuiet');
@@ -348,7 +357,9 @@
 
   function read() {
     const fp = firstPaint();
-    const after = (list) => (list ?? []).filter((entry) => fp === null || entry.at >= fp);
+    // Past `walksDone` the harness runs `vmmap`, which suspends this process: that stop is not the app's.
+    const last = state.marks.walksDone ?? Infinity;
+    const after = (list) => (list ?? []).filter((entry) => (fp === null || entry.at >= fp) && entry.at <= last);
     const longtasks = after(state.longtasks);
     const longest = longtasks.reduce((best, entry) => (entry.ms > (best?.ms ?? 0) ? entry : best), null);
     const gaps = after(state.gaps).sort((a, b) => b.ms - a.ms);
