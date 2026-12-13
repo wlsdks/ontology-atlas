@@ -1,7 +1,8 @@
 ---
 title: Overview Two Modes
 doc_type: spec
-status: draft
+status: superseded
+superseded_by: [docs/specs/2026-12-13-overview-developer-first.md]
 area: product
 date: 2026-12-12
 decisions: []

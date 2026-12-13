@@ -1,4 +1,4 @@
-export const FAQ_KEYS = ['privacy', 'difference'] as const;
+export const FAQ_KEYS = ['requirements', 'privacy', 'agentSummary', 'difference'] as const;
 
 /**
  * An answer's first sentence, the gap after it and the rest, so the page sets the direct answer

@@ -6,7 +6,7 @@
   },
   "acp": {
     "expansion": "ACP (Agent Client Protocol)",
-    "explanation": "Atlasのようなアプリがコーディングエージェントとやり取りし、書き込みのたびに確認を取る標準の方式です。"
+    "explanation": "Atlasのようなアプリがコーディングエージェントと会話をし、あなたの答えが必要な場面では尋ねるための標準的な方法です。"
   },
   "apiKey": {
     "expansion": "API key (Application Programming Interface key)",

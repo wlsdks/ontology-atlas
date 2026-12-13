@@ -44,7 +44,7 @@
   },
   "mapFiles": {
     "action": "Map these files",
-    "help": "{count, plural, one {Opens the map's conversation and asks the agent there to read # of these files in the connected code folder and write a concept for it.} other {Opens the map's conversation and asks the agent there to read # of these files in the connected code folder and write concepts for them.}} The request is sent as soon as the agent is connected. Each change to the map waits for your answer unless Auto-approve is on for this folder.",
+    "help": "{count, plural, one {Opens the map's conversation and asks the agent there to read # of these files in the connected code folder and write a concept for it.} other {Opens the map's conversation and asks the agent there to read # of these files in the connected code folder and write concepts for them.}} The request is sent as soon as the agent is connected. Its changes to the map are written as it goes, and Undo takes any of them back; with Ask before every write on, each one waits for your answer.",
     "rest": "{count, plural, one {One request names at most {limit, plural, one {# file} other {# files}}, so # is left for the next one.} other {One request names at most {limit, plural, one {# file} other {# files}}, so # are left for the next one.}}",
     "newInBranch": "{count, plural, one {# of them is new in this branch and not in the connected code folder yet, so the request leaves it out.} other {# of them are new in this branch and not in the connected code folder yet, so the request leaves them out.}}",
     "noneInFolder": "These files are new in this branch and not in the connected code folder yet, so the agent there cannot read them. They can be mapped once that folder holds them.",

@@ -4,7 +4,7 @@
   "openLabel": "Open a folder",
   "openBusy": "Opening folder…",
   "buildFromCodeLabel": "Build ontology from code",
-  "buildFromCodeHint": "Pick a code folder and Atlas creates an atlas folder inside it; your coding agent reads the code and writes a first map in one go. It shows you the path before creating and asks you to allow each write; with Auto-approve on, writing the map, binding the code folder and finishing the map no longer ask.",
+  "buildFromCodeHint": "Get a first map without approving file by file. Pick a code folder and Atlas shows where it will create the atlas folder; your coding agent then reads the code and writes the map in one run. Undo takes back any change, or turn on Ask before every write in Settings to approve each write first.",
   "buildFromCodeBusy": "Opening the folder…",
   "createLabel": "Create a new folder",
   "createBusy": "Writing starter structure…",

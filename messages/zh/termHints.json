@@ -6,7 +6,7 @@
   },
   "acp": {
     "expansion": "ACP (Agent Client Protocol)",
-    "explanation": "Atlas 这类应用与编码智能体通信、并在每次写入前先征求你同意的标准方式。"
+    "explanation": "像 Atlas 这样的应用与编码智能体对话、并在需要你回答时询问你的标准方式。"
   },
   "apiKey": {
     "expansion": "API key (Application Programming Interface key)",

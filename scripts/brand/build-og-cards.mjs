@@ -36,6 +36,8 @@ const INK = {
   amberHub: '#d4b478',
 };
 
+/** The headline's tallest block: the two one-line rows the card was laid out for at 68px. */
+const HEADLINE_MAX_PX = 170;
 /** The hub's place and the map's reach; wider than tall, as the film draws it. */
 const MAP = { cx: 900, cy: 500, rx: 356, ry: 158 };
 /** Mark radius by kind, the film's wide-stage sizes. */
@@ -189,6 +191,9 @@ body { position: relative; font-family: ${stack}; color: ${INK.primary}; -webkit
 h1 { margin-top: 26px; font-weight: 720; line-height: 1.12; letter-spacing: -0.025em; white-space: nowrap; }
 h1 span { display: block; width: max-content; margin: 0 auto; }
 h1 .first { color: ${INK.secondary}; }
+h1 .second { width: auto; white-space: normal; text-wrap: balance; }
+html:lang(ko) h1 .second { word-break: keep-all; }
+html:lang(ja) h1 .second { word-break: auto-phrase; }
 html:lang(ko) h1, html:lang(ja) h1, html:lang(zh-Hans) h1 { letter-spacing: -0.01em; line-height: 1.16; }
 html:lang(ja) h1, html:lang(zh-Hans) h1 { font-feature-settings: "palt"; letter-spacing: 0; }
 .fact { margin-top: 18px; font-size: 28px; font-weight: 560; color: ${INK.tertiary}; }
@@ -198,19 +203,21 @@ ${map}
 <img class="moru" src="${moru.url}" alt="">
 <div class="copy">
   <div class="brand"><img src="${compass}" alt="">Ontology Atlas</div>
-  <h1 id="headline"><span class="first">${escapeHtml(copy.line1)}</span><span>${escapeHtml(copy.line2)}</span></h1>
+  <h1 id="headline"><span class="first">${escapeHtml(copy.line1)}</span><span class="second">${escapeHtml(copy.line2)}</span></h1>
   <div class="fact">${escapeHtml(copy.fact)}</div>
 </div>
 </body></html>`;
 }
 
 /**
- * Largest headline size, from 68px down, whose longer line fits the copy column. A full-width
- * comma or full stop ending a line may hang by half its em box, where it draws no ink.
+ * Largest headline size, from 68px down, whose first line fits the copy column on one line and whose
+ * second wraps to at most two, the whole headline no taller than `HEADLINE_MAX_PX`. A full-width
+ * comma or full stop ending the first line may hang by half its em box, where it draws no ink.
  */
 async function fitHeadline(page) {
-  return page.evaluate(() => {
+  return page.evaluate((maxHeight) => {
     const headline = document.getElementById('headline');
+    const [first, second] = headline.children;
     const column = headline.parentElement.clientWidth;
     const inkWidth = (line) => {
       const text = line.firstChild;
@@ -221,13 +228,14 @@ async function fitHeadline(page) {
       range.setEnd(text, text.data.length);
       return width - range.getBoundingClientRect().width / 2;
     };
+    const lineCount = (line) => Math.round(line.getBoundingClientRect().height / Number.parseFloat(getComputedStyle(line).lineHeight));
     let size = 68;
     for (; size > 40; size -= 1) {
       headline.style.fontSize = `${size}px`;
-      if (Math.max(...[...headline.children].map(inkWidth)) <= column) break;
+      if (inkWidth(first) <= column && lineCount(second) <= 2 && headline.getBoundingClientRect().height <= maxHeight) break;
     }
     return size;
-  });
+  }, HEADLINE_MAX_PX);
 }
 
 async function main() {

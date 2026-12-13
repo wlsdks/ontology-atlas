@@ -14,9 +14,9 @@ import { ModeDoors } from './ModeDoors';
 const JOINS_WITHOUT_SPACE = new Set(['ja', 'zh']);
 
 /**
- * The first screen names the one folder both kinds of user keep and offers the download, then the
- * two doors, Codebase and FDE, each with a real capture. Its first frame is its final frame:
- * nothing here moves. Every branch keeps all four destinations reachable; `TrustLine` alone states
+ * The first screen names the developer's moment after an agent's change and offers the download,
+ * then the Codebase section and, lower, the organization folder, each with a real capture. Its first
+ * frame is its final frame: nothing here moves. Every branch keeps all four destinations reachable; `TrustLine` alone states
  * what checked this visitor's file.
  */
 export function HeroSection({
