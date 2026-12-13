@@ -39,6 +39,14 @@ each. Apply every one, in this order, before you write the brief.
 8. **Brand message.** One sentence holding the core customer, the change they
    get and Atlas's own way. Words that show a scene, not abstractions. If
    another product's name fits the sentence too, it is still blurry.
+9. **Benefit first, feature as proof.** Copy does not stop at listing what
+   the product can do. Lead with the good change in the person's day the
+   feature brings (time or effort saved, fewer mistakes, less to worry
+   about), then let the feature stand behind it as the reason to believe.
+   A feature alone makes the reader translate "so what does this do for
+   me?"; a benefit with no feature behind it, or a change the person cannot
+   actually feel, loses trust. For every line ask: thanks to this feature,
+   what can the person do more easily, more comfortably or with less worry?
 
 ## Judge before you write
 
