@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { buildDefinitionPreview, parseFrontmatter } from "@/shared/lib/vault-document/parse-frontmatter";
 
-import { renameTitleHeading, replaceLeadParagraph } from "./lead-paragraph";
+import { renameTitleHeading, replaceDescription, replaceLeadParagraph } from "./lead-paragraph";
 
 const HEAD = "---\nkind: capability\ntitle: Refunds\n---\n";
 const preview = (raw: string) => {
@@ -62,5 +62,19 @@ describe("renameTitleHeading", () => {
       `${HEAD}\n# Money back\n\nBody.\n`,
     );
     expect(renameTitleHeading(`${HEAD}\n# Overview\n`, "Refunds", "Money back")).toBe(`${HEAD}\n# Overview\n`);
+  });
+});
+
+describe("replaceDescription", () => {
+  it("changes a written description and leaves the body alone", () => {
+    const raw = `${HEAD.replace("---\n", '---\ndescription: "One. Two."\n')}\n# Refunds\n\nBody.\n`;
+    expect(replaceDescription(raw, "One! Two.")).toBe(raw.replace("One. Two.", "One! Two."));
+  });
+
+  it("changes the first paragraph when no description is written, a blank one included, and adds none", () => {
+    for (const head of [HEAD, HEAD.replace("---\n", '---\ndescription: ""\n')]) {
+      const raw = `${head}\n# Refunds\n\nBody. More.\n\nNext.\n`;
+      expect(replaceDescription(raw, "Body! More.")).toBe(raw.replace("Body. More.", "Body! More."));
+    }
   });
 });

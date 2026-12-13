@@ -68,7 +68,7 @@ export {
 } from './lib/derive-ontology-from-vault';
 export { createSummaryStalenessScan, daysBehind, SUMMARY_KINDS } from './lib/summary-freshness';
 export type { SummaryStaleness } from './lib/summary-freshness';
-export { deriveProjectsFromVault } from './lib/projects/derive-projects-from-vault';
+export { borrowedDescription, deriveProjectsFromVault, writtenDescription } from './lib/projects/derive-projects-from-vault';
 export {
   computeProjectSlug,
   findProjectVaultDoc,
@@ -83,6 +83,7 @@ export { findRelatedDocs } from './lib/doc-navigation/related-docs';
 export { buildWikiRetrievalIndex, createWikiTermIntern, wikiRetrievalPage, type WikiRetrievalPage, type WikiRetrievalResult, type WikiTermIntern } from './lib/library/wiki-retrieval';
 export { docsVaultAddress } from './lib/doc-navigation/docs-vault-address';
 export { applyFrontmatterUpdates } from './lib/authoring/frontmatter-updates';
+export { renameTitleHeading, replaceDescription } from './lib/authoring/lead-paragraph';
 export type { FrontmatterUpdateValue } from './lib/authoring/frontmatter-updates';
 export {
   computeRenameRefContext,
