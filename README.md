@@ -50,6 +50,10 @@ macOS (Apple Silicon) is signed and notarized and carries the MCP server inside 
 
 ## See it
 
+Atlas has two kinds of folder: **Codebase**, for a repository, and **FDE**, for a customer's organization. The files in the folder decide which screens you see.
+
+### Codebase: a map of your code
+
 ![The Atlas map of this repository's own ontology with the Vault validation capability selected: lit lines run to what it depends on and to the MCP tool server that uses it, and a panel on the right lists the four it depends on and the one that uses it](docs/assets/readme/topology-overview.png)
 
 **Map** — select a concept and the lines to what it depends on and what uses it light up; the panel names each one. Flat and Neural are two views of the same concepts. [Map](docs/features/map/README.md)
@@ -67,13 +71,36 @@ macOS (Apple Silicon) is signed and notarized and carries the MCP server inside 
 <td width="50%"><img src="public/gateway/changes.en.webp" alt="Merged: one day of merged work with its count, the concept on the map it touched, and the changes no concept records" /><br /><b>Merged</b> — what was merged in a period, which concepts on the map it touched, and the commits and files behind it.</td>
 <td width="50%"><img src="public/gateway/git.en.webp" alt="Git: the commit history on the left, and the concept one commit changed with its relations on the right" /><br /><b>Git</b> — each commit by the concepts it changed; an edited document shows up here before you commit it.</td>
 </tr>
-<tr>
-<td width="50%"><img src="public/gateway/automations.en.webp" alt="Automations: one scheduled document check with its cadence and last result, and the history of its runs" /><br /><b>Automations</b> — scheduled checks, and what each run found. For a code folder, open it from <b>Settings</b> › <b>Ontology folder</b> › <b>Scheduled checks</b>.</td>
-<td width="50%"><img src="public/gateway/organization-map.en.webp" alt="The map of an organization folder with a decision open: two accounts of who decides are marked as differing, and the quotes behind them are listed" /><br /><b>Organization folders</b> — a folder with no code can record how an organization works: who decides what, who said so and when, and where accounts differ. <a href="docs/features/organization.md">Organization</a></td>
-</tr>
 </table>
 
-The sidebar also has **Unknowns**, every open question the concept documents record ([Unknowns](docs/features/unknowns.md)), and **Agents**, where you connect and talk to coding agents ([Agents](docs/features/agents.md)).
+Also in a code folder:
+
+- **Unknowns** gathers every open question the concept documents record; your agent settles what the code can answer, and the rest waits for you. [Unknowns](docs/features/unknowns.md)
+- **Agents** connects coding agents over MCP, and holds the app's own chat and the models you set up. [Agents](docs/features/agents.md)
+- **Fill in the code features missing from the map** sends your agent request after request until the features found in the code are on the map, or you stop it.
+- **Automations** runs checks on a schedule and shows what each run found; open it from **Settings** › **Ontology folder** › **Scheduled checks**. [Automations](docs/features/automations.md)
+- **Harness** also has **Improve**, up to three proposed notes from how your Claude Code sessions went, and **Conflicts**, branches in your worktrees that will collide. Both run on macOS. [Harness](docs/features/harness.md)
+- **Search by meaning** in the Wiki finds passages in other words or another language, with a model on your computer; it is off until you set it up. [Wiki](docs/features/library/workspace.md)
+- **Workshop** shows which agent session holds which Git worktree and whether its work is merged; press `g` then `w`. [Workshop](docs/features/work-status.md)
+
+### FDE: a map of how a customer works
+
+For a forward deployed engineer, or anyone placed inside a customer's organization. An organization folder holds no code. You add your notes and the documents the customer hands over; your coding agent reads them and writes records, each keeping whether it was written, said or seen, when, and the exact words. You rule which account stands. Start one with **New** › **FDE**. What your agent reads goes to that agent's provider. Agents, Automations and Git are here too. The pictures show a sample folder. [Organization](docs/features/organization.md)
+
+<table>
+<tr>
+<td width="50%"><img src="docs/assets/readme/fde-today.webp" alt="Today: the first thing to check with its reason, the promises on a line of days, and the questions to ask" /><br /><b>Today</b> — what to check first, which promises fall due, and whom to ask what.</td>
+<td width="50%"><img src="docs/assets/readme/fde-map.webp" alt="Map: units, seats, systems, decisions and promises joined by lines, with differing accounts and a late promise marked" /><br /><b>Map</b> — who decides, does and promises what, where accounts differ, and what nobody knows yet.</td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/assets/readme/fde-flow.webp" alt="Flow: one process drawn across the people who do it, with solid lines for what was seen and dashed lines for what is on paper" /><br /><b>Flow</b> — how a piece of work really runs, through whose hands, and whether each step was seen or is only on paper.</td>
+<td width="50%"><img src="docs/assets/readme/fde-organization.webp" alt="Organization: the org chart with who decides, owns and does what, and the decisions nobody holds" /><br /><b>Organization</b> — who sits where and holds what, and a brief to prepare each meeting.</td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/assets/readme/fde-measures.webp" alt="Measures: goals with their numbers, one drawn against its target, and what keeps the comparison from being certain" /><br /><b>Measures</b> — whether each goal’s number has moved, and how far the comparison can be trusted.</td>
+<td width="50%"><img src="docs/assets/readme/fde-deliverables.webp" alt="Deliverables: a findings report that sets what paper says beside what people do, with its sources" /><br /><b>Deliverables</b> — the report, weekly updates and scopes your agent drafts, each line checked against the folder.</td>
+</tr>
+</table>
 
 ## How it works
 
@@ -86,6 +113,8 @@ your-repo/
     ├── sources/           documents kept exactly as they arrived
     └── wiki/              pages written from those sources, every fact cited
 ```
+
+An FDE folder keeps its records under `organization/`, the originals under `sources/` and the drafts under `deliverables/`, also as plain Markdown.
 
 A Markdown file whose frontmatter has `kind:` is one concept: a **project**, a
 **domain** (a lasting responsibility), a **capability** (something the system
