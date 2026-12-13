@@ -254,3 +254,14 @@ describe("LibraryStatusStrip — a file that cannot be read", () => {
     expect(text).not.toContain(ko.library.stage.statusReady);
   });
 });
+
+describe("LibraryStatusStrip — an empty source beside written ones", () => {
+  it("says nothing is left to write instead of calling every source written up", () => {
+    render(
+      <IntlProvider locale="ko" messages={ko}>
+        <Harness value={{ ...model({ "wiki/a": [] }), sources: [{ state: "compiled" }, { state: "not-compiled", bytes: 0 }] } as unknown as LibraryUiModel} />
+      </IntlProvider>,
+    );
+    expect(screen.getByTestId("library-status-strip").textContent).toBe(ko.library.progress.allDone);
+  });
+});

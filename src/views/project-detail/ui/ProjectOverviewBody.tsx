@@ -176,7 +176,7 @@ export function ProjectOverviewBody({
   return (
     <div
       data-testid="project-detail-body"
-      className="mt-4 grid min-w-0 grid-cols-1 gap-7 [--namew:128px] [--side-width:300px] @[50rem]/project-page:grid-cols-[minmax(0,1fr)_var(--side-width)] @[50rem]/project-page:gap-6 @[71rem]/project-page:[--namew:152px] @[71rem]/project-page:[--side-width:344px] min-[2000px]:[--namew:176px] min-[2000px]:[--side-width:400px]"
+      className="mt-4 grid min-w-0 grid-cols-1 gap-7 [--namew:180px] [--side-width:300px] @[50rem]/project-page:grid-cols-[minmax(0,1fr)_var(--side-width)] @[50rem]/project-page:gap-6 @[71rem]/project-page:[--namew:208px] @[71rem]/project-page:[--side-width:344px] min-[2000px]:[--namew:240px] min-[2000px]:[--side-width:400px]"
     >
       <div className="flex min-w-0 flex-col gap-3">
         <section aria-labelledby="project-detail-composition-title" data-testid="project-detail-composition" className="min-w-0">

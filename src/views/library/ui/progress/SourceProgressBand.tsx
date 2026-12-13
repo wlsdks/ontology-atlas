@@ -80,7 +80,7 @@ export function SourceProgressBand({
     return () => clearTimeout(id);
   }, [waited]);
 
-  const { total, compiled, byState, percent, today } = progress;
+  const { total, compiled, blank, byState, percent, today } = progress;
   const complete = total > 0 && compiled === total;
   const settledShare = sourceShare(compiled, total);
   const boundaries = stateBoundaries(byState, total);
@@ -289,7 +289,7 @@ export function SourceProgressBand({
         </div>
 
         <ProgressAction
-          complete={complete}
+          complete={total > 0 && compiled + blank === total}
           blocked={blocked}
           batch={batch}
           running={running}

@@ -364,6 +364,7 @@
     "noFormat": "파일",
     "statesAria": "자료 상태 요약: 가장 흔한 상태는 여기 한 번만 적히고, 줄에는 예외만 남아요",
     "needsCompile": "{count, number}개는 아직 위키 문서가 없어요",
+    "blankHint": "빈 파일이라 위키 문서로 쓸 내용이 없어요.",
     "state": {
       "nobody": "아무도",
       "not-compiled": {
@@ -714,7 +715,7 @@
     "blockedNoAgent": "확인된 코딩 에이전트가 이 컴퓨터에 없고, 저장해 둔 로컬 모델 주소도 없어요. 로컬 주소는 에이전트 › 모델에서 추가해요.",
     "blockedLocalOnly": "로컬 모델은 위키 문서 만들기만 할 수 있어요. 질문과 검사에는 연결된 코딩 에이전트가 필요해요.",
     "blockedNoSources": "아직 위키 문서를 만들 자료가 없어요. 1단계에서 자료를 넣어요.",
-    "blockedNothingWaiting": "모든 자료에 지금 내용과 맞는 위키 문서가 있어요.",
+    "blockedNothingWaiting": "더 쓸 위키 문서가 없어요.",
     "transferLocalRemote": "여기 저장된 모델 주소는 {host}라서 이 컴퓨터가 아니므로 위키 문서를 만들지 않아요. 만들면 문서 내용이 그 주소로 전송되기 때문이에요. Atlas가 실제로 보내는 요청은 {file}에 기록돼요.",
     "close": "닫기",
     "status": "{step} {state}",
@@ -1089,7 +1090,7 @@
       "leadRunning": "에이전트가 위에서부터 위키 문서를 쓰고 있어요. 다 쓴 자료는 목록에서 빠져요.",
       "privacy": "Atlas는 자료를 어디에도 보내지 않고, 에이전트에게 맡긴 일만 그 에이전트의 서비스를 거쳐요.",
       "waitingTitle": "여기서 위키 문서를 쓸 자료",
-      "nextEmpty": "여기 있는 자료는 모두 지금 내용과 맞는 위키 문서가 있어요.",
+      "nextEmpty": "여기에는 더 쓸 위키 문서가 없어요.",
       "unreadable": "여기서 읽을 수 없는 자료 {count, number}개",
       "showInList": "목록에서 {count, number}개 모두 보기",
       "clear": "전체 자료 보기"
