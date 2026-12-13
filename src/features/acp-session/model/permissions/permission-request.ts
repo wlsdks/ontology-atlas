@@ -2,6 +2,7 @@ import { HIDDEN_OR_CONTROL_CHARACTER } from '@/shared/lib/agent-writes/plain-vau
 import type { AcpPermissionVerdict } from '@/shared/lib/agent-chat/tauri-acp';
 
 import { asRecord } from '../adapter-json';
+import { structuredToolName } from '../tool-calls/structured-tool-name';
 import type { CorrelatedMcpToolContext } from './mcp-tool-correlation';
 
 export interface AcpPermissionRequest {
@@ -29,11 +30,13 @@ export interface AcpPermissionRequest {
 }
 
 /**
- * The tool's identifier, structured fields first and the title as fallback. This does not break the rule against
- * judging policy by title: an identifier is read, not a sentence written for a person (`allow_always`'s `_meta`
- * carries `targets[].toolName`).
+ * The tool's identifier: the call's own structured name, then the one an `allow_always` option's `_meta`
+ * targets, and the title only from an adapter that sends neither. This does not break the rule against judging
+ * policy by title: an identifier is read, not a sentence written for a person.
  */
 function readToolName(params: Record<string, unknown>): string | null {
+  const structured = structuredToolName(asRecord(params.toolCall));
+  if (structured) return structured;
   const options = Array.isArray(params.options) ? params.options : [];
   for (const entry of options) {
     const changes = asRecord(asRecord(asRecord(entry)._meta).permission).changes;
