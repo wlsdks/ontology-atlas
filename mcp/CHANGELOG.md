@@ -17,6 +17,9 @@
 - On load, a frontmatter value is checked for a broken quote only when it starts with
   one, and a body line is searched for the kind contract's long link only when it
   holds its `#`: the first concept read takes about a tenth less CPU (1.7 s, from 1.9).
+- Lowering a body finds the end of an ASCII run sixteen bytes at a time: the first
+  search of a phrase takes about 3% less CPU on an English vault and about a tenth
+  less on a mixed Korean and English one.
 
 ### Changed — a graph after an edit is patched, not compiled again (2026-12-13)
 

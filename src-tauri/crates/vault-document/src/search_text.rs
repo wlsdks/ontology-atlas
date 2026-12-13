@@ -40,10 +40,7 @@ fn lowercase_noting_stability(text: &str) -> (String, bool) {
     let mut lowered = String::with_capacity(text.len());
     let mut rest = text;
     while !rest.is_empty() {
-        let ascii_end = rest
-            .bytes()
-            .position(|byte| !byte.is_ascii())
-            .unwrap_or(rest.len());
+        let ascii_end = ascii_prefix_length(rest.as_bytes());
         let (ascii, tail) = rest.split_at(ascii_end);
         let start = lowered.len();
         lowered.push_str(ascii);
@@ -74,6 +71,22 @@ fn lowercase_noting_stability(text: &str) -> (String, bool) {
     }
     (lowered, is_stable)
 }
+
+/// How many bytes at the start of `bytes` are ASCII: whole 16-byte blocks first, which
+/// `<[u8]>::is_ascii` checks a word at a time, then byte by byte in the block that ends the run.
+fn ascii_prefix_length(bytes: &[u8]) -> usize {
+    let (blocks, _) = bytes.as_chunks::<ASCII_BLOCK>();
+    let whole_blocks = blocks.iter().take_while(|block| block.is_ascii()).count();
+    let checked = whole_blocks * ASCII_BLOCK;
+    let rest = bytes.get(checked..).unwrap_or_default();
+    checked
+        + rest
+            .iter()
+            .position(|byte| !byte.is_ascii())
+            .unwrap_or(rest.len())
+}
+
+const ASCII_BLOCK: usize = 16;
 
 /// Whether NFC leaves any text made only of such characters as it is: each has combining class 0,
 /// is its own NFC, and is the second part of no canonical decomposition, so none recombines.
@@ -178,6 +191,19 @@ mod tests {
             }
         }
         assert!(nfc.normalize(&stable) == stable.as_str());
+    }
+
+    #[test]
+    fn the_ascii_prefix_ends_at_the_first_byte_past_ascii() {
+        for length in 0..=40 {
+            for place in 0..=length {
+                let mut bytes = vec![b'a'; length];
+                if let Some(byte) = bytes.get_mut(place) {
+                    *byte = 0xEA;
+                }
+                assert_eq!(ascii_prefix_length(&bytes), place, "{length} {place}");
+            }
+        }
     }
 
     #[test]
