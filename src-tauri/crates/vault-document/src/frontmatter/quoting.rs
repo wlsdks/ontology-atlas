@@ -109,41 +109,40 @@ pub(super) enum QuoteFault {
     NeverCloses,
 }
 
-/// Whether the last character closes the opening quote rather than being escaped by an odd run of
+/// Whether the last byte closes the opening quote rather than being escaped by an odd run of
 /// backslashes before it.
-fn closes_with_quote(characters: &[char], quote: char) -> bool {
-    if characters.len() < 2 || characters.last() != Some(&quote) {
+fn closes_with_quote(bytes: &[u8], quote: u8) -> bool {
+    if bytes.len() < 2 || bytes.last() != Some(&quote) {
         return false;
     }
-    let backslashes = characters
+    let backslashes = bytes
         .iter()
         .rev()
         .skip(1)
-        .take_while(|character| **character == '\\')
+        .take_while(|byte| **byte == b'\\')
         .count();
     backslashes % 2 == 0
 }
 
 /// A value that opens a quote it does not close as its last character: readers render the rest as
-/// literal text while the node loads cleanly.
+/// literal text while the node loads cleanly. Read as bytes: both quotes and the backslash are
+/// ASCII, and no byte of a longer UTF-8 character equals one.
 pub(super) fn quote_fault(value: &str) -> Option<QuoteFault> {
-    let trimmed = trim(value);
-    if !trimmed.chars().next().is_some_and(is_quote) {
-        return None;
-    }
-    let trimmed: Vec<char> = trimmed.chars().collect();
-    let quote = *trimmed.first()?;
-    if closes_with_quote(&trimmed, quote) {
+    let trimmed = trim(value).as_bytes();
+    let quote = *trimmed
+        .first()
+        .filter(|byte| is_quote(char::from(**byte)))?;
+    if closes_with_quote(trimmed, quote) {
         return None;
     }
     let mut index = 1;
     while index < trimmed.len() {
-        let character = trimmed.get(index).copied().unwrap_or_default();
-        if character == '\\' && index + 1 < trimmed.len() {
+        let byte = trimmed.get(index).copied().unwrap_or_default();
+        if byte == b'\\' && index + 1 < trimmed.len() {
             index += 2;
             continue;
         }
-        if character == quote {
+        if byte == quote {
             return Some(QuoteFault::ClosesEarly);
         }
         index += 1;
@@ -179,6 +178,71 @@ pub(super) fn suggested_value(value: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The fault as read a character at a time, the way the byte reader must agree with.
+    fn quote_fault_by_characters(value: &str) -> Option<QuoteFault> {
+        let characters: Vec<char> = trim(value).chars().collect();
+        let quote = *characters
+            .first()
+            .filter(|character| is_quote(**character))?;
+        let escaped_backslashes = characters
+            .iter()
+            .rev()
+            .skip(1)
+            .take_while(|character| **character == '\\')
+            .count();
+        if characters.len() >= 2
+            && characters.last() == Some(&quote)
+            && escaped_backslashes % 2 == 0
+        {
+            return None;
+        }
+        let mut index = 1;
+        while index < characters.len() {
+            let character = characters.get(index).copied().unwrap_or_default();
+            if character == '\\' && index + 1 < characters.len() {
+                index += 2;
+                continue;
+            }
+            if character == quote {
+                return Some(QuoteFault::ClosesEarly);
+            }
+            index += 1;
+        }
+        Some(QuoteFault::NeverCloses)
+    }
+
+    #[test]
+    fn the_byte_reader_finds_the_fault_the_character_reader_finds() {
+        let pieces = [
+            "\"",
+            "'",
+            "\\",
+            "a",
+            " ",
+            "\u{ac00}",
+            "\u{a0}",
+            "\u{1f600}",
+            "\u{feff}",
+        ];
+        let mut seed = 0x9E37_79B9_7F4A_7C15u64;
+        for _ in 0..20_000 {
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            let length = usize::try_from(seed % 9).unwrap_or(0);
+            let value: String = (0..length)
+                .map(|place| {
+                    let pick = usize::try_from((seed >> (place * 4 + 8)) % 9).unwrap_or(0);
+                    pieces.get(pick).copied().unwrap_or_default()
+                })
+                .collect();
+            assert!(
+                quote_fault(&value) == quote_fault_by_characters(&value),
+                "{value:?}"
+            );
+        }
+    }
 
     #[test]
     fn a_wrapping_pair_is_taken_off_and_its_escapes_reversed() {
