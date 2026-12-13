@@ -13,7 +13,8 @@ created_by: "agent:claude-code"
 Lists a file's declarations with the line each one starts at, so the next bounded read lands on the range that answers the question instead of the head of a long file.
 
 ## Includes
-- Declarations with their line numbers and a shortened signature: from the syntax tree for the languages `source-scan` parses (`src-tauri/crates/source-scan/src/source_outline.rs`), from headings for Markdown, and from a line scan for Ruby and C#. A language with none of these says `unknown`, never "no declarations".
+- Declarations with their line numbers and a shortened signature: from the syntax tree for the languages `source-scan` parses (`src-tauri/crates/source-scan/src/source_outline.rs`), from headings for Markdown, and from a line scan for Ruby, C# and PHP. A language with none of these says `unknown`, never "no declarations".
+- PHP's scan lists `class`, `interface`, `trait` and `enum`, and named functions: a method when indented, a function at the margin; a closure names nothing and is skipped (`src-tauri/crates/source-reads/src/file_outline.rs`, `php_declarations`).
 - A ceiling of 400 declarations per file, with the truncation said out loud rather than silently dropped.
 
 ## Excludes
@@ -21,4 +22,4 @@ Lists a file's declarations with the line each one starts at, so the next bounde
 - Opening a file itself, and proving absence: a declaration it misses is not evidence there is none.
 
 ## Uncertainty
-- Read on 2026-11-29: the headers of `src-tauri/crates/source-reads/src/file_outline.rs` and `src-tauri/crates/source-scan/src/source_outline.rs`, and `OUTLINE_DECLARATION_LIMIT` (400). The per-language rules were not read, so which declaration shapes each language actually matches is unverified here.
+- Read on 2026-11-29: the headers of `src-tauri/crates/source-reads/src/file_outline.rs` and `src-tauri/crates/source-scan/src/source_outline.rs`, and `OUTLINE_DECLARATION_LIMIT` (400). Read on 2026-12-13: the PHP scanner. The other per-language rules were not read, so which declaration shapes each of them matches is unverified here.

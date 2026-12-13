@@ -17,6 +17,7 @@ enum Family {
     Python,
     Rust,
     Ruby,
+    Php,
     Jvm,
 }
 
@@ -32,6 +33,7 @@ fn family_of(path: &str) -> Option<Family> {
         "py" => Some(Family::Python),
         "rs" => Some(Family::Rust),
         "rb" => Some(Family::Ruby),
+        "php" => Some(Family::Php),
         "java" | "kt" | "kts" | "cs" | "scala" => Some(Family::Jvm),
         _ => None,
     }
@@ -67,6 +69,14 @@ static RUST: LazyLock<[Regex; 2]> = LazyLock::new(|| {
 });
 static RUBY: LazyLock<[Regex; 1]> =
     LazyLock::new(|| [js_regex(r"(?m)^\s*(?:class|module)\s+([A-Z]\w*)")]);
+static PHP: LazyLock<[Regex; 2]> = LazyLock::new(|| {
+    [
+        js_regex(
+            r"(?m)^(?:(?:abstract|final|readonly)\s+)*(?:class|interface|trait|enum)\s+([A-Z]\w*)",
+        ),
+        js_regex(r"(?m)^function\s+&?\s*([A-Za-z_]\w*)\s*\("),
+    ]
+});
 static JVM: LazyLock<[Regex; 1]> = LazyLock::new(|| {
     [js_regex(
         r"(?m)^\s*public\s+(?:final\s+|abstract\s+)*(?:class|interface|enum|record)\s+(\w+)",
@@ -111,6 +121,7 @@ pub fn exports_of_text(path: &str, text: &str) -> Vec<String> {
                 Family::Python => &*PYTHON,
                 Family::Rust => &*RUST,
                 Family::Ruby => &*RUBY,
+                Family::Php => &*PHP,
                 Family::Jvm => &*JVM,
             };
             patterns
@@ -172,5 +183,14 @@ mod tests {
     #[test]
     fn a_file_with_no_known_extension_exports_nothing() {
         assert!(exports_of_text("a.txt", "export class A {}").is_empty());
+    }
+
+    #[test]
+    fn php_exports_are_its_types_then_its_top_level_functions() {
+        let text = "<?php\nnamespace App\\Services;\n\nfunction helper() {}\nfinal class InventoryService extends BaseService\n{\n\tpublic function AddItem() {}\n}\ninterface Printer {}\n";
+        assert_eq!(
+            exports_of_text("services/InventoryService.php", text),
+            ["InventoryService", "Printer", "helper"]
+        );
     }
 }

@@ -35,7 +35,7 @@ pub struct ProductIndex {
 }
 
 /// The code declarations of a product file. The survey already read the file's syntax tree, so its
-/// declarations are taken as they are; only a language the survey has no tree for (Ruby, C#) is
+/// declarations are taken as they are; only a language the survey has no tree for (Ruby, C#, PHP) is
 /// read again here, by its line scanner, and kept by the file's stamp.
 fn declarations_of(file: &SurveyedFile, root: &SourceRoot) -> Vec<DeclarationRow> {
     let declared: Vec<OutlineDeclaration> = if is_line_scanned(&file.path) {

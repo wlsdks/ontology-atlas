@@ -66,6 +66,11 @@ Read the [directions guide](guides/directions.md) only for a new or removed
 primary surface, or a change to navigation or grouping; value changes inside a
 selected shape do not pay for divergence.
 
+A page that introduces Atlas (the gateway, `/download`, `/sample`, the guide's
+landing) is built only after the `marketer`'s brief and the spec written from
+it; its words come from that spec's Copy section, and the finished capture goes
+back to the marketer to check against the brief.
+
 When a product spec governs the change, the §0-B loop captures every
 States row the change touches, and new text uses only the message keys its Copy
 section lists; a missing state or string goes back to the lead, never into the
