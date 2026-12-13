@@ -4,7 +4,7 @@ slug: capabilities/vault-validation
 kind: capability
 title: Vault validation
 display_en: Vault validation
-display_ko: 볼트 검증
+display_ko: 온톨로지 폴더 검증
 domain: domains/meaning-layer
 elements: [elements/meaning-gap-findings]
 path: src-tauri/crates/mcp-server/src/tools/vault_validation_report.rs

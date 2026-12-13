@@ -4,7 +4,7 @@ slug: elements/agent-tool-catalog
 kind: element
 title: Vault agent tool catalog
 display_en: Vault agent tool catalog
-display_ko: 볼트 에이전트 도구 목록
+display_ko: 온톨로지 에이전트 도구 목록
 domain: domains/agent-access
 path: src/shared/lib/llm-connection/tauri-vault-agent-tools.ts
 created_by: "agent:claude-code"

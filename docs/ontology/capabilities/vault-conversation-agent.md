@@ -4,7 +4,7 @@ slug: capabilities/vault-conversation-agent
 kind: capability
 title: Vault conversation agent
 display_en: Vault conversation agent
-display_ko: 볼트 대화 에이전트
+display_ko: 온톨로지 대화 에이전트
 domain: domains/agent-access
 elements: [elements/agent-proposal-applier, elements/agent-system-prompt, elements/agent-tool-catalog, elements/llm-provider-adapter]
 path: src/features/vault-agent/model/agent-loop.ts

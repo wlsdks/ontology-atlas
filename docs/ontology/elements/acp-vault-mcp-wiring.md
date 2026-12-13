@@ -4,7 +4,7 @@ slug: elements/acp-vault-mcp-wiring
 kind: element
 title: ACP vault MCP wiring
 display_en: ACP vault MCP wiring
-display_ko: ACP 볼트 MCP 연결
+display_ko: ACP 온톨로지 폴더 MCP 연결
 domain: domains/agent-access
 path: src/features/acp-session/model/runtime-wiring/vault-mcp-server.ts
 created_by: "agent:claude-code"

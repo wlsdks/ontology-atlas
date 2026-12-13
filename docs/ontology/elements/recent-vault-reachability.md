@@ -4,7 +4,7 @@ slug: elements/recent-vault-reachability
 kind: element
 title: Recent vault reachability
 display_en: Recent vault reachability
-display_ko: 최근 볼트 접근 가능성
+display_ko: 최근 온톨로지 폴더 접근 가능성
 domain: domains/human-workbench
 path: src/features/vault-switch/model/use-recent-vault-reachability.ts
 created_by: "agent:claude-code"

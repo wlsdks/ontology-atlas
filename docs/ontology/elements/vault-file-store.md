@@ -4,7 +4,7 @@ slug: elements/vault-file-store
 kind: element
 title: Vault file store
 display_en: Vault file store
-display_ko: 볼트 파일 저장소
+display_ko: 온톨로지 파일 저장소
 domain: domains/meaning-layer
 path: src-tauri/crates/vault-document/src/document_cache.rs
 created_by: "agent:claude-code"
