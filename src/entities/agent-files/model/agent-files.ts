@@ -222,6 +222,26 @@ function entryBytes(entry: AgentFileEntry): number {
   return utf8ByteLength(String(entry.content ?? ''));
 }
 
+const MARKDOWN_LINK_TARGET = /(\]\()([^()\s]+)(?=\))/;
+
+/**
+ * Two copies say the same when their text is equal, or when they differ only in how a Markdown link
+ * spells its target and both spellings reach one file: each copy writes the path from its own folder.
+ */
+function givesSameGuidance(pathA: string, textA: string, pathB: string, textB: string): boolean {
+  if (textA === textB) return true;
+  const a = textA.split(MARKDOWN_LINK_TARGET);
+  const b = textB.split(MARKDOWN_LINK_TARGET);
+  const folderOf = (path: string) => path.slice(0, path.lastIndexOf('/') + 1);
+  return a.length === b.length && a.every((part, index) => {
+    const other = b[index]!;
+    if (part === other) return true;
+    if (index % 3 !== 2) return false;
+    const reached = normalizePath(folderOf(pathA) + part);
+    return reached !== null && reached === normalizePath(folderOf(pathB) + other);
+  });
+}
+
 function normalizePath(path: string): string | null {
   const parts: string[] = [];
   for (const part of path.split('/')) {
@@ -351,11 +371,12 @@ function compareCopyTrees(
     const agents = agentsByKey.get(key);
     if (claude && agents) {
       comparedFiles += 1;
-      const bytesDiffer = claude.bytes !== agents.bytes;
-      const bothContents =
-        typeof claude.entry.content === 'string' && typeof agents.entry.content === 'string';
-      const contentDiffers = bothContents && claude.entry.content !== agents.entry.content;
-      if (bytesDiffer || contentDiffers) {
+      const claudeText = claude.entry.content;
+      const agentsText = agents.entry.content;
+      const differs = typeof claudeText === 'string' && typeof agentsText === 'string'
+        ? !givesSameGuidance(claude.path, claudeText, agents.path, agentsText)
+        : claude.bytes !== agents.bytes;
+      if (differs) {
         divergedFiles += 1;
         const { code } = tree.diverged;
         drift.push({

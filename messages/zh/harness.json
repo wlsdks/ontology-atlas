@@ -358,6 +358,10 @@
       },
       "stop": "在 {agent} 完成回答时运行。",
       "subagentStop": "在子代理完成工作时运行。",
+      "sessionStart": "在 {agent} 会话开始时运行。输出的内容会一并交给代理阅读。",
+      "promptSubmit": "在你向 {agent} 发送请求后、代理读取之前运行。输出的内容会加入请求。",
+      "permissionRequest": "在 {agent} 即将请求批准时运行。这个脚本可以代你允许或拒绝。",
+      "preCompact": "在 {agent} 将长对话压缩成摘要之前运行。",
       "other": "在 {agent} 发生 {event} 事件时运行。"
     },
     "whenShort": {
@@ -384,6 +388,10 @@
       },
       "stop": "回答结束时",
       "subagentStop": "子代理完成时",
+      "sessionStart": "会话开始时",
+      "promptSubmit": "发送请求时",
+      "permissionRequest": "请求批准前",
+      "preCompact": "压缩对话前",
       "other": "{event}"
     },
     "timesInSettings": "设置中出现 {count} 次",

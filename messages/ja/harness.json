@@ -358,6 +358,10 @@
       },
       "stop": "{agent}が回答を終えるときに動きます。",
       "subagentStop": "サブエージェントが作業を終えるときに動きます。",
+      "sessionStart": "{agent}のセッションが始まるときに動きます。出力した内容はエージェントが一緒に読みます。",
+      "promptSubmit": "{agent}に依頼を送ると、エージェントが読む前に動きます。出力した内容は依頼に加わります。",
+      "permissionRequest": "{agent}が承認を求める直前に動きます。このスクリプトが代わりに許可や拒否をすることができます。",
+      "preCompact": "{agent}が長い会話を要約して縮める直前に動きます。",
       "other": "{agent}で{event}イベントが起きたときに動きます。"
     },
     "whenShort": {
@@ -384,6 +388,10 @@
       },
       "stop": "回答を終えるとき",
       "subagentStop": "サブエージェントが終えるとき",
+      "sessionStart": "セッション開始時",
+      "promptSubmit": "依頼を送るとき",
+      "permissionRequest": "承認を求める前",
+      "preCompact": "会話を要約する前",
       "other": "{event}"
     },
     "timesInSettings": "設定に{count}回",

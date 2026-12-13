@@ -36,7 +36,8 @@ function stateWords(answer: HarnessConflictsRead, t: ConflictsT): { title: strin
     case 'failed':
       return { title: t('failed.title'), body: t('failed.body', { repository: answer.repository }) };
     case 'read':
-      return null;
+      // `branches` counts those with commits of their own, so at zero nothing was compared.
+      return answer.branches === 0 ? { title: t('nothing.title'), body: t('nothing.body', { base: answer.base }) } : null;
   }
 }
 

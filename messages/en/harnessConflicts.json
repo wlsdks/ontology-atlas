@@ -56,6 +56,10 @@
     "soFar": "No collision found so far",
     "body": "{count, plural, one {# branch was} other {# branches were}} compared, with {base} too. Only committed changes count."
   },
+  "nothing": {
+    "title": "No branch has commits to compare",
+    "body": "The branches open in worktrees hold no commits that {base} lacks. Only committed changes count."
+  },
   "one": {
     "title": "This repository has one worktree",
     "body": "Conflicts compares branches open in separate worktrees on this computer. Add a second one and it is compared here."
