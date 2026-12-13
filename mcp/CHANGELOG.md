@@ -14,6 +14,9 @@
   (below U+0300, Hangul syllables, the main Han block) skips that normalization, and a
   body's fingerprint is built with less work: the first search of a phrase takes
   about 6% less CPU again.
+- On load, a frontmatter value is checked for a broken quote only when it starts with
+  one, and a body line is searched for the kind contract's long link only when it
+  holds its `#`: the first concept read takes about a tenth less CPU (1.7 s, from 1.9).
 
 ### Changed — a graph after an edit is patched, not compiled again (2026-12-13)
 

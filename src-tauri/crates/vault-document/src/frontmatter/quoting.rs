@@ -127,9 +127,13 @@ fn closes_with_quote(characters: &[char], quote: char) -> bool {
 /// A value that opens a quote it does not close as its last character: readers render the rest as
 /// literal text while the node loads cleanly.
 pub(super) fn quote_fault(value: &str) -> Option<QuoteFault> {
-    let trimmed: Vec<char> = trim(value).chars().collect();
+    let trimmed = trim(value);
+    if !trimmed.chars().next().is_some_and(is_quote) {
+        return None;
+    }
+    let trimmed: Vec<char> = trimmed.chars().collect();
     let quote = *trimmed.first()?;
-    if !is_quote(quote) || closes_with_quote(&trimmed, quote) {
+    if closes_with_quote(&trimmed, quote) {
         return None;
     }
     let mut index = 1;

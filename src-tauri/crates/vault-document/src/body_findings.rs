@@ -109,7 +109,8 @@ fn word_count(text: &str) -> usize {
 /// The starter line every template ends with; counting it would let an empty node pass on
 /// boilerplate.
 fn is_schema_furniture(line: &str) -> bool {
-    line.contains(META_MODEL_REFERENCE)
+    // A search for the long reference costs a setup per line; a line without its `#` cannot hold it.
+    line.contains('#') && line.contains(META_MODEL_REFERENCE)
 }
 
 #[derive(Clone, Debug, PartialEq)]
