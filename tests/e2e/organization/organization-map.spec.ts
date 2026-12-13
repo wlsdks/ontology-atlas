@@ -77,6 +77,22 @@ const frame = (page: Page) => page.evaluate(() => (window as unknown as { __orga
 
 test.describe("organization map", () => {
   /** One folder, opened once; each step reopens the Map by its address, and the write comes last. */
+  test("at the smallest window, the map's key stays clear of an open document's panel", async ({ page }) => {
+    await page.setViewportSize({ width: 1040, height: 720 });
+    await installDesktopRailRuntime(page, FOLDER_WITH_DOCUMENTS, { fast: [AGENT_RUNTIME], probed: [AGENT_RUNTIME] }, { replaceFixture: true });
+    await stubOrganizationBridge(page, FIXTURE_OVERVIEW);
+    await mountDesktopVault(page);
+    await page.waitForURL(/\/en\/today\/$/);
+    await page.goto("/en/organization-map/");
+    await page.getByTestId("organization-map-document").first().press("Enter");
+    const panel = page.getByTestId("organization-map-panel");
+    await expect(panel).toBeVisible();
+    const panelLeft = (await panel.boundingBox())!.x;
+    const rights = await page.getByTestId("organization-map-key").locator("li").evaluateAll((rows) => rows.map((row) => row.getBoundingClientRect().right));
+    expect(rights.length).toBeGreaterThan(0);
+    for (const right of rights) expect(right).toBeLessThanOrEqual(panelLeft);
+  });
+
   test("the organization Map draws the folder, walks its lines, stays a stage, and takes a node and relation by hand", async ({ page }) => {
     test.setTimeout(180_000);
     await page.setViewportSize({ width: 1440, height: 900 });

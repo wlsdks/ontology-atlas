@@ -48,6 +48,9 @@ test('reads PR Markdown as a whole document without fetching embedded content an
   const original = page.getByTestId('briefing-original');
   await expect(original.getByRole('heading', { name: 'Changes', exact: true })).toBeVisible();
   await expect(original.getByText(title, { exact: true })).toHaveCount(1);
+  // Opening an original scrolls to it; the controls above then rest under the title bar, which the audit reads as covered.
+  await original.evaluate(element => element.closest('main')!.scrollTo(0, 0));
+  await expect(original).toBeInViewport();
   const rampNames = parseRampNames(readdirSync('app/styles').filter(name => name.endsWith('.css')).map(name => readFileSync(`app/styles/${name}`, 'utf8')).join('\n'));
   const audit = await auditPage(page, { width: 1920, rampNames, scope: 'main' });
   await testInfo.attach('formatted-original-audit', { body: JSON.stringify(audit, null, 2), contentType: 'application/json' });

@@ -63,6 +63,14 @@ export function PageHeaderBar({
   const rowRef = useRef<HTMLDivElement>(null);
   const metaRef = useRef<HTMLDivElement>(null);
   const place = useMetaPlace(rowRef, metaRef, Boolean(meta));
+  // What sticks inside the page stops below the line under the bar too, not only below the bar.
+  const belowHeight = place.below ? place.height : 0;
+  useLayoutEffect(() => {
+    const page = rowRef.current?.closest<HTMLElement>('[data-page-header-bar]')?.parentElement;
+    if (!page || !belowHeight) return undefined;
+    page.style.setProperty('--page-header-below', `${belowHeight}px`);
+    return () => { page.style.removeProperty('--page-header-below'); };
+  }, [belowHeight]);
   // One element in both places, so a move keeps focus, an open popover and the arrival fade's end.
   const metaStyle: CSSProperties | undefined = place.below ? { paddingLeft: place.left, paddingRight: place.right } : undefined;
   return (

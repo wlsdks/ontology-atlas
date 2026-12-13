@@ -24,7 +24,7 @@ function FamilySample({ outline }: { outline: 'square' | 'disc' | 'diamond' }) {
 export const KEY_INSET_PX = 64;
 
 /**
- * The map's quiet key in one row at the bottom centre of the free stage (between the list at
+ * The map's quiet key, in one row that wraps where the stage is narrow, at the bottom centre of the free stage (between the list at
  * `leftPx` and what covers `rightPx`), on no ground of its own: the three outlines and what they
  * hold, a small mark and a large one for how many lines meet a document, where accounts differ, and
  * a not-known stub. While a line is lit (`lit`), the three strokes a lit line takes by its basis
@@ -40,8 +40,8 @@ export function MapKey({ lit = false, leftPx, rightPx }: { lit?: boolean; leftPx
       className="pointer-events-none absolute bottom-3 z-10 flex justify-center text-label leading-label text-[color:var(--color-text-tertiary)]"
       style={{ left: leftPx, right: rightPx }}
     >
-      <div className="relative">
-        <ul aria-label={t('map.key')} className="flex items-center gap-4 whitespace-nowrap">
+      <div className="relative min-w-0">
+        <ul aria-label={t('map.key')} className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 whitespace-nowrap">
           <KeyRow sample={<FamilySample outline="square" />}>{t('map.keyWho')}</KeyRow>
           <KeyRow sample={<FamilySample outline="disc" />}>{t('map.keyWhat')}</KeyRow>
           <KeyRow sample={<FamilySample outline="diamond" />}>{t('map.keyIntent')}</KeyRow>
@@ -80,7 +80,7 @@ export function MapKey({ lit = false, leftPx, rightPx }: { lit?: boolean; leftPx
         <ul
           aria-hidden={!lit}
           data-testid="organization-map-key-bases"
-          className={`absolute bottom-full left-1/2 mb-2 flex -translate-x-1/2 items-center gap-4 whitespace-nowrap transition-opacity duration-[var(--motion-base)] ease-[var(--motion-ease)] motion-reduce:transition-none ${lit ? 'opacity-100' : 'opacity-0'}`}
+          className={`absolute inset-x-0 bottom-full mb-2 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 whitespace-nowrap transition-opacity duration-[var(--motion-base)] ease-[var(--motion-ease)] motion-reduce:transition-none ${lit ? 'opacity-100' : 'opacity-0'}`}
         >
           <KeyRow sample={<BasisStrokeSample basis="seen" />}>{t('seen')}</KeyRow>
           <KeyRow sample={<BasisStrokeSample basis="written" />}>{t('map.onPaper')}</KeyRow>
