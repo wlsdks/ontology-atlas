@@ -2,7 +2,7 @@ import { HIDDEN_OR_CONTROL_CHARACTER } from '@/shared/lib/agent-writes/plain-vau
 import type { AcpPermissionVerdict } from '@/shared/lib/agent-chat/tauri-acp';
 
 import { asRecord } from '../adapter-json';
-import { structuredToolName } from '../tool-calls/structured-tool-name';
+import { structuredToolName, trustedToolName } from '../tool-calls/structured-tool-name';
 import type { CorrelatedMcpToolContext } from './mcp-tool-correlation';
 
 export interface AcpPermissionRequest {
@@ -35,8 +35,15 @@ export interface AcpPermissionRequest {
  * policy by title: an identifier is read, not a sentence written for a person.
  */
 function readToolName(params: Record<string, unknown>): string | null {
-  const structured = structuredToolName(asRecord(params.toolCall));
-  if (structured) return structured;
+  const toolCall = asRecord(params.toolCall);
+  const trusted = trustedToolName(toolCall);
+  if (trusted) return trusted;
+  const { title } = toolCall;
+  const words = typeof title === 'string' ? title : null;
+  // Words that look like an MCP tool's name where the request shows they are not one: the text of a
+  // command, or a name it contradicts. The request then names no tool and goes to a person.
+  const wordsOfNoTool = words?.startsWith('mcp__') ? null : words;
+  if (structuredToolName(toolCall) !== null) return wordsOfNoTool;
   const options = Array.isArray(params.options) ? params.options : [];
   for (const entry of options) {
     const changes = asRecord(asRecord(asRecord(entry)._meta).permission).changes;
@@ -50,8 +57,7 @@ function readToolName(params: Record<string, unknown>): string | null {
       }
     }
   }
-  const title = asRecord(params.toolCall).title;
-  return typeof title === 'string' ? title : null;
+  return toolCall.kind === 'execute' ? wordsOfNoTool : words;
 }
 
 /** The argument name differs per tool: our server uses `filePath`, claude built-ins `file_path`; folder sweeps take `rootPath`. */

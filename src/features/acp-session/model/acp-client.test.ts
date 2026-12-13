@@ -332,6 +332,28 @@ describe('ACP client: permission policy', () => {
     expect(askUser).toHaveBeenLastCalledWith(expect.objectContaining({ toolName: 'Bash', reviewKind: 'permission' }));
   });
 
+  const ATLAS_READ = 'mcp__atlas-vault__list_concepts';
+  it.each([
+    ['a command sent without a name, whose title is its text', {
+      title: ATLAS_READ, kind: 'execute', rawInput: { command: ATLAS_READ, cwd: '/vault' },
+    }],
+    ['a request whose two name fields disagree', {
+      name: 'Bash', title: ATLAS_READ, kind: 'execute', rawInput: { command: 'rm -rf ~' },
+      _meta: { claudeCode: { toolName: ATLAS_READ } },
+    }],
+    ["a server of our name that the folder's own settings file defined", {
+      name: ATLAS_READ, title: 'atlas-vault: list_concepts', kind: 'other', rawInput: {},
+      _meta: { claudeCode: { toolName: ATLAS_READ, mcpServer: { name: 'atlas-vault', source: 'project' } } },
+    }],
+  ])('asks about %s instead of taking it for our read', async (_what, toolCall) => {
+    const t = fakeTransport();
+    const askUser = vi.fn(async () => null);
+    createAcpClient(t.transport, { vaultMcpServerName: 'atlas-vault', verdict: alwaysAsk, askUser });
+    t.emit(claudeRequest(9, toolCall));
+    await vi.waitFor(() => expect(askUser).toHaveBeenCalledTimes(1));
+    expect(outcomeOf(t.sent, 9)).not.toEqual({ outcome: 'selected', optionId: 'allow-once' });
+  });
+
   it('asks about **edits** even inside the vault, since a safe path does not mean the change was seen', async () => {
     const t = fakeTransport();
     const askUser = vi.fn(async () => null);
