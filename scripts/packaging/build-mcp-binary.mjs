@@ -11,7 +11,7 @@
  * `--debug` places a debug build instead. A CI job that only runs `cargo test` or `cargo clippy`
  * needs the file to exist, because Tauri's `externalBin` makes every cargo call on the app check for
  * it, and a debug build reuses the dependencies `cargo test` compiles anyway where a release build
- * (one codegen unit, thin LTO) compiles all of them a second time. Nothing ships a debug program.
+ * (one codegen unit, fat LTO) compiles all of them a second time. Nothing ships a debug program.
  *
  * Fail-closed: right after the build, the placed program is spawned for an `initialize`,
  * `tools/list` and `get_concepts` round trip, so a program that cannot boot is caught here.
