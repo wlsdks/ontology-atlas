@@ -61,6 +61,7 @@ fn valid_uid(document: &LoadedDocument) -> Option<&str> {
 }
 
 /// The faults in identity, judged over every node at once so a message names all of them.
+/// O(n) to find, then O(d log d) to order the d uids that are in fault.
 fn identity_faults(nodes: &[&LoadedDocument]) -> Vec<IdentityFault> {
     let mut faults = Vec::new();
     let mut primary: Vec<(&str, SlugList<&str>)> = Vec::with_capacity(nodes.len());

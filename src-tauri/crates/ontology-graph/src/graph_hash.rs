@@ -97,7 +97,8 @@ fn write_json<W: io::Write, T: Serialize + ?Sized>(writer: W, value: &T) {
     let _ = answer_format::json::to_writer(writer, value);
 }
 
-/// Hashes `items` as a JSON array, `write` putting the item at an index into a text.
+/// Hashes `items` as a JSON array, `write` putting the item at an index into a text: O(n) work,
+/// with at most one window of `per_run * RUNS_PER_WINDOW` items' text held at a time.
 fn hash_list<T: Sync>(
     hasher: &mut Sha256,
     items: &[T],
