@@ -1,12 +1,8 @@
-//! Compiling a vault again after some of its files changed, from the graph it had before. When
-//! every changed file keeps what node identity and names are made of (its slug, whether it is a
-//! node, `uid:`, `merged_uids:` and `slug:`), the node order, the names, the aliases and every
-//! unchanged node's edges are the ones a full compile would make again, so only the changed files
-//! are read; otherwise the vault is compiled from nothing.
+//! Compiling a vault again from the graph it had before: when the changed files keep node identity,
+//! node order, names, aliases and every unchanged node's edges stay as a full compile makes them.
 
 use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
-use std::sync::OnceLock;
 
 use answer_format::collation::compare_text;
 use vault_document::LoadedDocument;
@@ -22,30 +18,32 @@ const PATCHED_AT_MOST: usize = 64;
 
 /// Compiles `documents`, the vault now, given `previous`, the graph compiled from
 /// `previous_documents`. The answer is the graph [`compile`] gives for `documents`. Patching is
-/// O(n + e + c·log e) for c changed edges; a full compile is taken when it does not apply.
+/// O(n + e + c·log e + i·log i) for c changed edges and i issues; else a full compile runs.
 pub fn recompile(
     previous: CompiledGraph,
-    previous_documents: &[LoadedDocument],
+    previous_documents: Vec<LoadedDocument>,
     documents: &[LoadedDocument],
 ) -> Result<CompiledGraph, IdentityError> {
-    match patchable(&previous, previous_documents, documents) {
-        Some(changed) => Ok(patch(previous, documents, &changed)),
+    let patching = patchable(&previous, &previous_documents, documents);
+    // The old reads and graph go before the new graph is made, so the two are not held at once.
+    drop(previous_documents);
+    match patching {
+        Some((changed, places)) => Ok(patch(previous, documents, &changed, &places)),
         None => {
-            // Let the old graph go first, so the two are not held at once.
             drop(previous);
             compile(documents)
         }
     }
 }
 
-/// The positions of the documents that changed, when the graph can be patched for them: the
-/// vault lists the same files in the same order, each changed one keeps its identity, and no
-/// other document shares its slug.
-fn patchable(
+/// The positions of the documents that changed, and each node's place, when the graph can be
+/// patched for them: the vault lists as many files, each changed one keeps its identity, no other
+/// document shares its slug, and no two nodes share one.
+fn patchable<'a>(
     previous: &CompiledGraph,
     previous_documents: &[LoadedDocument],
-    documents: &[LoadedDocument],
-) -> Option<Vec<usize>> {
+    documents: &'a [LoadedDocument],
+) -> Option<(Vec<usize>, HashMap<&'a str, usize>)> {
     if previous_documents.len() != documents.len() {
         return None;
     }
@@ -75,7 +73,13 @@ fn patchable(
         .iter()
         .filter(|document| slugs.contains(document.slug()))
         .count();
-    (sharing == changed.len()).then_some(changed)
+    if sharing != changed.len() {
+        return None;
+    }
+    // Two node files can hold one slug (an NFD and an NFC name) with other files listed between
+    // them; a node's place by slug would then be wrong, and only a full compile orders them.
+    let places = node_places(documents);
+    (places.len() == previous.nodes.len()).then_some((changed, places))
 }
 
 /// Whether `new` keeps everything of `old` that node identity, the node order and the names are
@@ -122,6 +126,7 @@ fn patch(
     previous: CompiledGraph,
     documents: &[LoadedDocument],
     changed: &[usize],
+    places: &HashMap<&str, usize>,
 ) -> CompiledGraph {
     let CompiledGraph {
         mut nodes,
@@ -134,31 +139,17 @@ fn patch(
         skipped_non_node_count,
         ..
     } = previous;
-    let places: OnceLock<HashMap<&str, usize>> = OnceLock::new();
-    let place_of = |slug: &str| {
-        places
-            .get_or_init(|| node_places(documents))
-            .get(slug)
-            .copied()
-            .unwrap_or_default()
-    };
+    let place_of = |slug: &str| places.get(slug).copied().unwrap_or_default();
 
-    // Each changed document's place among the nodes, found in one pass over the vault.
-    let mut node_at: Vec<Option<usize>> = Vec::with_capacity(changed.len());
-    let mut nodes_before = 0;
-    let mut next_changed = changed.iter().peekable();
-    for (at, document) in documents.iter().enumerate() {
-        let is_node = document.node_kind().is_some();
-        if next_changed
-            .next_if(|&&changed_at| changed_at == at)
-            .is_some()
-        {
-            node_at.push(is_node.then_some(nodes_before));
-        }
-        if is_node {
-            nodes_before += 1;
-        }
-    }
+    let node_at: Vec<Option<usize>> = changed
+        .iter()
+        .filter_map(|&at| documents.get(at))
+        .map(|document| {
+            document
+                .node_kind()
+                .and_then(|_| places.get(document.slug()).copied())
+        })
+        .collect();
 
     let changed_slugs: HashSet<&str> = changed
         .iter()
@@ -520,7 +511,7 @@ mod tests {
                         if patchable(&previous, &documents, &now).is_some() {
                             patched_steps += 1;
                         }
-                        recompile(previous, &documents, &now)
+                        recompile(previous, documents.clone(), &now)
                     }
                     None => compile(&now),
                 };
@@ -567,7 +558,7 @@ mod tests {
             write("first", &taken);
             let now = read(folder.path(), &cache);
             let full = compile(&now).map(|graph| snapshot(&graph));
-            let again = recompile(graph, &documents, &now).map(|graph| snapshot(&graph));
+            let again = recompile(graph, documents, &now).map(|graph| snapshot(&graph));
             assert!(full.is_err(), "{taken}");
             assert_eq!(
                 again.map_err(|error| error.to_string()),
@@ -593,19 +584,19 @@ mod tests {
         write("first", 0, "");
         let now = read(folder.path(), &cache);
         let full = compile(&now).expect("compiles");
-        let again = recompile(graph, &documents, &now).expect("compiles");
+        let again = recompile(graph, documents, &now).expect("compiles");
         assert_eq!(snapshot(&again), snapshot(&full));
     }
 
-    #[test]
-    fn a_file_whose_slug_another_spelling_shares_is_compiled_whole() {
+    /// Writes `spellings` as element nodes depending on `list`, edits the one at `edited`, and
+    /// compares the graph made again with a full compile.
+    fn assert_an_edit_compiles_as_whole(spellings: &[&str], list: &str, edited: usize) {
         let folder = tempfile::tempdir().expect("folder");
         fs::create_dir_all(folder.path().join("elements")).expect("folder");
-        let spellings = ["elements/caf\u{e9}", "elements/cafe\u{301}", "elements/pay"];
         let write = |at: usize, body: &str| {
             let slug = spellings.get(at).copied().unwrap_or_default();
             let text = format!(
-                "---\nuid: {at:08x}-0000-4000-8000-000000000000\nkind: element\ntitle: T{at}\ndepends_on: [\"pay\"]\n---\n{body}\n"
+                "---\nuid: {at:08x}-0000-4000-8000-000000000000\nkind: element\ntitle: T{at}\ndepends_on: {list}\n---\n{body}\n"
             );
             fs::write(folder.path().join(format!("{slug}.md")), text).expect("file");
         };
@@ -615,11 +606,58 @@ mod tests {
         let cache = DocumentCache::new();
         let documents = read(folder.path(), &cache);
         let graph = compile(&documents).expect("compiles");
-        write(0, "Body again.");
+        write(edited, "Body again.");
         let now = read(folder.path(), &cache);
         let full = compile(&now).expect("compiles");
-        let again = recompile(graph, &documents, &now).expect("compiles");
+        let again = recompile(graph, documents, &now).expect("compiles");
+        assert_eq!(snapshot(&again), snapshot(&full), "{spellings:?}");
+    }
+
+    #[test]
+    fn a_file_whose_slug_another_spelling_shares_is_compiled_whole() {
+        let spellings = ["elements/caf\u{e9}", "elements/cafe\u{301}", "elements/pay"];
+        assert_an_edit_compiles_as_whole(&spellings, "[\"pay\"]", 0);
+    }
+
+    #[test]
+    fn a_node_whose_slug_a_page_shares_keeps_the_pages_issues() {
+        let folder = tempfile::tempdir().expect("folder");
+        fs::create_dir_all(folder.path().join("elements")).expect("folder");
+        let node = |body: &str| {
+            format!("---\nuid: 00000000-0000-4000-8000-000000000000\nkind: element\ntitle: T\n---\n{body}\n")
+        };
+        let path = folder.path().join("elements/caf\u{e9}.md");
+        fs::write(&path, node("Body.")).expect("file");
+        let page = "---\ntitle: Page\ndepends_on: pay\n---\nBody.\n";
+        fs::write(folder.path().join("elements/cafe\u{301}.md"), page).expect("file");
+        let cache = DocumentCache::new();
+        let documents = read(folder.path(), &cache);
+        let graph = compile(&documents).expect("compiles");
+        fs::write(&path, node("Body again.")).expect("file");
+        let now = read(folder.path(), &cache);
+        let full = compile(&now).expect("compiles");
+        assert!(!full.issues().is_empty());
+        let again = recompile(graph, documents, &now).expect("compiles");
         assert_eq!(snapshot(&again), snapshot(&full));
+    }
+
+    #[test]
+    fn a_file_listed_between_two_spellings_of_one_slug_keeps_the_vaults_order() {
+        // The vault lists raw names, so each middle file sorts between the NFD and NFC names.
+        let actions = [
+            "elements/cafe\u{301}",
+            "elements/caff",
+            "elements/caf\u{e9}",
+            "elements/pay",
+        ];
+        assert_an_edit_compiles_as_whole(&actions, "[\"pay\", \"pay\"]", 1);
+        let edges = [
+            "elements/cafe\u{301}",
+            "elements/caf\u{ad}\u{e9}",
+            "elements/caf\u{e9}",
+            "elements/pay",
+        ];
+        assert_an_edit_compiles_as_whole(&edges, "[\"pay\"]", 1);
     }
 
     #[test]
@@ -649,7 +687,7 @@ mod tests {
             let now = read(folder.path(), &cache);
             assert!(patchable(&graph, &documents, &now).is_some());
             let full = compile(&now).expect("compiles");
-            let patched = recompile(graph, &documents, &now).expect("compiles");
+            let patched = recompile(graph, documents.clone(), &now).expect("compiles");
             assert_eq!(snapshot(&patched), snapshot(&full), "round {round}");
             graph = patched;
             documents = now;

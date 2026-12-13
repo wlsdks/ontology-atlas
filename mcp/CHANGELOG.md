@@ -9,7 +9,7 @@
   server reads only those files again and fits their edges and issues into the graph
   it kept; otherwise it compiles the vault as before. Answers and `graphHash` are
   unchanged. On a 50,000-file vault the first graph call after a one-file edit takes
-  220 to 280 ms of CPU, from 650 to 900.
+  280 to 330 ms of CPU, from 650 to 900.
 
 ### Changed — a first load judges bodies with less work (2026-12-13)
 

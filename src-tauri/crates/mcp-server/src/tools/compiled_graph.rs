@@ -36,7 +36,7 @@ impl KeptGraph {
         self.kept
             .try_of_from(documents, |stale| match stale {
                 Some((previous_documents, previous)) => {
-                    ontology_graph::recompile(previous, &previous_documents, documents)
+                    ontology_graph::recompile(previous, previous_documents, documents)
                 }
                 None => ontology_graph::compile(documents),
             })
