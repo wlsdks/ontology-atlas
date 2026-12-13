@@ -238,3 +238,6 @@ None. The owner delegated the choice on 2026-12-13; the `spec-writer` and the
   the agent that commits code and concept together. Japanese was shortened
   after its call to action fell below 844px at 390; criteria 3 and 6 now cover
   all four locales. The link-preview cards wrap the second line to two rows.
+- 2026-12-14: the owner waived criterion 1's recorded walk, so the page deploys
+  without it. The 14-day download comparison stands and now decides alone. The
+  Japanese card breaks its headline between phrases, as the page does.

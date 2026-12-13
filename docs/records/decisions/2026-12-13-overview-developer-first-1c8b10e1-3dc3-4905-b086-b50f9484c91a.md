@@ -19,9 +19,9 @@ above `#demo`.
 **Dissent**: the forward deployed engineer loses the first screen, one day
 after the owner chose equal doors; the mark follows commits, so an agent that has not committed, or that
 commits code and concept together, leaves nothing marked.
-**Falsifier**: in a recorded walk before deploy a developer cannot say what
-Atlas shows after an agent's change, or a forward deployed engineer cannot find
-the organization section and say what its folder holds; or macOS DMG downloads
-over the 14 days after deploy fall more than 30% below the 14 days before.
+**Falsifier**: macOS DMG downloads over the 14 days after deploy fall more than
+30% below the 14 days before. A recorded walk with a developer and a forward
+deployed engineer was planned before deploy; the owner waived it on 2026-12-14,
+so no visitor has been watched.
 Reopen an organization first screen when 4a783c06's week-two test passes.
-**Owner**: delegated the choice on 2026-12-13; the walk is theirs to judge.
+**Owner**: delegated the choice on 2026-12-13; waived the walk on 2026-12-14.
