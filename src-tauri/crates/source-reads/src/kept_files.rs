@@ -1,4 +1,4 @@
-//! The text of repository files and what the line scanners found in them (Ruby and C#, which the
+//! The text of repository files and what the line scanners found in them (Ruby, C# and PHP, which the
 //! survey has no syntax tree for), kept between calls of one server process by the file's stamp (device, inode, size, modification and change times), as
 //! the script server keeps its declaration index by size and time. A call asks one `stat` per file
 //! it needs; only a file whose stamp moved is read and scanned again.
@@ -125,7 +125,7 @@ fn keep(absolute: PathBuf, stamp: FileStamp, text: Arc<str>) {
     }
 }
 
-/// The code declarations of the Ruby or C# file at `path`, read by their line scanner; scanned
+/// The code declarations of the Ruby, C# or PHP file at `path`, read by their line scanner; scanned
 /// again only when the file's stamp moved.
 pub fn kept_line_scanned_declarations(
     root: &SourceRoot,
