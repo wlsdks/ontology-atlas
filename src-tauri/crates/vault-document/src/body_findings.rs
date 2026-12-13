@@ -6,6 +6,7 @@
 //! the starter body comes from ([`crate::starter_body`]) is what tells a filled slot from an empty
 //! one.
 
+use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 use std::sync::LazyLock;
 
@@ -111,13 +112,16 @@ fn is_schema_furniture(line: &str) -> bool {
     line.contains(META_MODEL_REFERENCE)
 }
 
+#[derive(Clone, Debug, PartialEq)]
 struct Section {
-    heading: String,
+    /// The heading as [`heading_names`] reads it, normalized once.
+    named: String,
     lines: Vec<String>,
 }
 
 /// The prose before the first `##` and the sections after it. The `#` title is neither (it repeats
 /// `title`), and fenced code is skipped so a `##` inside a snippet invents no section.
+#[derive(Clone, Debug, PartialEq)]
 struct BodySections {
     lead: Vec<String>,
     sections: Vec<Section>,
@@ -166,7 +170,7 @@ fn parse_sections(body: &str) -> BodySections {
         }
         if let Some(heading) = section_heading(line) {
             sections.push(Section {
-                heading: heading.to_string(),
+                named: normalize_heading(heading),
                 lines: Vec::new(),
             });
             in_section = true;
@@ -208,26 +212,41 @@ fn normalize_heading(heading: &str) -> String {
 }
 
 pub(crate) fn heading_names(heading: &str, synonyms: &[&str]) -> bool {
-    let normalized = normalize_heading(heading);
-    synonyms.iter().any(|name| {
-        normalized == *name
-            || normalized.starts_with(&format!("{name} "))
-            || normalized.ends_with(&format!(" {name}"))
-            || normalized.contains(&format!(" {name} "))
-    })
+    normalized_names(&normalize_heading(heading), synonyms)
+}
+
+/// Whether a normalized heading is one of `synonyms` or holds one between spaces.
+fn normalized_names(normalized: &str, synonyms: &[&str]) -> bool {
+    synonyms.iter().any(|name| names_word(normalized, name))
+}
+
+/// `text` is `name`, or starts with `"{name} "`, ends with `" {name}"` or holds `" {name} "`;
+/// every space is tried as the one before it. O(spaces × name).
+fn names_word(text: &str, name: &str) -> bool {
+    let followed_by_space = |rest: &str| rest.starts_with(' ');
+    text == name
+        || text.strip_prefix(name).is_some_and(followed_by_space)
+        || text
+            .strip_suffix(name)
+            .is_some_and(|rest| rest.ends_with(' '))
+        || text.match_indices(' ').any(|(space, _)| {
+            text.get(space + 1..)
+                .and_then(|rest| rest.strip_prefix(name))
+                .is_some_and(followed_by_space)
+        })
 }
 
 /// The section stating this side of the boundary. The negative side is tested first: "out of
 /// scope" contains "scope", or `## Out of scope` reads as Includes.
 fn boundary_section(sections: &[Section], side: BoundarySide) -> Option<&Section> {
     for section in sections {
-        if heading_names(&section.heading, &EXCLUDES_HEADINGS) {
+        if normalized_names(&section.named, &EXCLUDES_HEADINGS) {
             if side == BoundarySide::Excludes {
                 return Some(section);
             }
             continue;
         }
-        if side == BoundarySide::Includes && heading_names(&section.heading, &INCLUDES_HEADINGS) {
+        if side == BoundarySide::Includes && normalized_names(&section.named, &INCLUDES_HEADINGS) {
             return Some(section);
         }
     }
@@ -236,16 +255,57 @@ fn boundary_section(sections: &[Section], side: BoundarySide) -> Option<&Section
 
 struct View {
     parsed: BodySections,
-    starter: Option<BodySections>,
+    starter: Cow<'static, Starter>,
+}
+
+/// A kind's starter body as read for a title, and its placeholder lines.
+#[derive(Clone, Debug, PartialEq)]
+struct Starter {
+    sections: Option<BodySections>,
     placeholders: HashSet<String>,
 }
 
+impl Starter {
+    fn of(kind: &str, title: &str) -> Self {
+        let sections = starter_body(kind, title).map(|text| parse_sections(&text));
+        Self {
+            placeholders: placeholders_of(sections.as_ref()),
+            sections,
+        }
+    }
+}
+
+/// The starter of each known kind for a title on one line, built once: such a title fills only
+/// the `# ` line, which is skipped, or reads as `#` when it trims to nothing. A title with a line
+/// break is read with its own starter.
+static KIND_STARTERS: LazyLock<HashMap<&'static str, [Starter; 2]>> = LazyLock::new(|| {
+    KNOWN_KINDS
+        .iter()
+        .map(|kind| (*kind, [Starter::of(kind, "T"), Starter::of(kind, "")]))
+        .collect()
+});
+
+fn starter_for(kind: &str, title: &str) -> Cow<'static, Starter> {
+    let kept = KIND_STARTERS
+        .get(kind)
+        .filter(|_| !title.contains('\n'))
+        .map(|[titled, untitled]| {
+            if trim(title).is_empty() {
+                untitled
+            } else {
+                titled
+            }
+        });
+    match kept {
+        Some(starter) => Cow::Borrowed(starter),
+        None => Cow::Owned(Starter::of(kind, title)),
+    }
+}
+
 fn view_of(kind: &str, title: &str, body: &str) -> View {
-    let starter = starter_body(kind, title).map(|text| parse_sections(&text));
     View {
         parsed: parse_sections(body),
-        placeholders: placeholders_of(starter.as_ref()),
-        starter,
+        starter: starter_for(kind, title),
     }
 }
 
@@ -331,13 +391,14 @@ fn content_lines<'a>(section: Option<&'a Section>, placeholders: &HashSet<String
 fn definition_section(sections: &[Section]) -> Option<&Section> {
     sections
         .iter()
-        .find(|section| heading_names(&section.heading, &DEFINITION_HEADINGS))
+        .find(|section| normalized_names(&section.named, &DEFINITION_HEADINGS))
 }
 
 fn definition_is_missing(title: &str, view: &View) -> bool {
     let lead_text = view.parsed.lead.join(" ");
     let starter_lead = view
         .starter
+        .sections
         .as_ref()
         .map(|starter| starter.lead.join(" "))
         .unwrap_or_default();
@@ -345,7 +406,7 @@ fn definition_is_missing(title: &str, view: &View) -> bool {
         !starter_lead.is_empty() && fold(&lead_text).contains(&fold(&starter_lead));
     let stated = content_lines(
         definition_section(&view.parsed.sections),
-        &view.placeholders,
+        &view.starter.placeholders,
     )
     .into_iter()
     .map(strip_marker)
@@ -389,7 +450,7 @@ pub fn body_findings(kind: &str, slug: &str, title: &str, body: &str) -> Vec<Bod
     if is_boundary_kind(kind) {
         for side in [BoundarySide::Includes, BoundarySide::Excludes] {
             let section = boundary_section(&view.parsed.sections, side);
-            if content_lines(section, &view.placeholders).is_empty() {
+            if content_lines(section, &view.starter.placeholders).is_empty() {
                 findings.push(BodyFinding {
                     code: "boundary-missing",
                     message: boundary_missing(slug, kind, side),
@@ -402,8 +463,8 @@ pub fn body_findings(kind: &str, slug: &str, title: &str, body: &str) -> Vec<Bod
             .parsed
             .sections
             .iter()
-            .find(|section| heading_names(&section.heading, &UNCERTAINTY_HEADINGS));
-        if content_lines(section, &view.placeholders).is_empty() {
+            .find(|section| normalized_names(&section.named, &UNCERTAINTY_HEADINGS));
+        if content_lines(section, &view.starter.placeholders).is_empty() {
             findings.push(BodyFinding {
                 code: "uncertainty-missing",
                 message: uncertainty_missing(slug, kind),
@@ -412,7 +473,7 @@ pub fn body_findings(kind: &str, slug: &str, title: &str, body: &str) -> Vec<Bod
     }
     if is_epistemic_kind(kind) {
         if let Some(section) = boundary_section(&view.parsed.sections, BoundarySide::Excludes) {
-            let offending: Vec<String> = content_lines(Some(section), &view.placeholders)
+            let offending: Vec<String> = content_lines(Some(section), &view.starter.placeholders)
                 .into_iter()
                 .map(strip_marker)
                 .filter(|text| !text.is_empty() && states_an_evidence_limit(text))
@@ -427,4 +488,66 @@ pub fn body_findings(kind: &str, slug: &str, title: &str, body: &str) -> Vec<Bod
         }
     }
     findings
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn next(seed: &mut u64) -> u64 {
+        *seed ^= *seed << 13;
+        *seed ^= *seed >> 7;
+        *seed ^= *seed << 17;
+        *seed
+    }
+
+    #[test]
+    fn a_name_is_found_wherever_the_spaced_patterns_find_it() {
+        let names = ["a", "a b", "b a", "ab", "a a", " ", ""];
+        let mut seed = 0x9E37_79B9_7F4A_7C15u64;
+        for _ in 0..20_000 {
+            let length = usize::try_from(next(&mut seed) % 9).unwrap_or(0);
+            let text: String = (0..length)
+                .map(|_| ['a', 'b', ' ', 'z'][usize::try_from(next(&mut seed) % 4).unwrap_or(0)])
+                .collect();
+            for name in names {
+                let patterned = text == name
+                    || text.starts_with(&format!("{name} "))
+                    || text.ends_with(&format!(" {name}"))
+                    || text.contains(&format!(" {name} "));
+                assert_eq!(names_word(&text, name), patterned, "{text:?} {name:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_kept_starter_is_the_one_its_title_would_give() {
+        let titles = [
+            "Checkout",
+            "",
+            " ",
+            "\u{a0}",
+            "\t",
+            "#",
+            "# x",
+            "## Includes",
+            "```",
+            "x\r",
+            "\r",
+            "a\u{2028}b",
+            "a\nb",
+            "a\n## Includes\n- x",
+            "\n",
+            META_MODEL_REFERENCE,
+        ];
+        for kind in KNOWN_KINDS.iter().copied().chain(["unknown"]) {
+            for title in titles {
+                assert_eq!(
+                    *starter_for(kind, title),
+                    Starter::of(kind, title),
+                    "{kind} {title:?}"
+                );
+            }
+        }
+    }
 }
