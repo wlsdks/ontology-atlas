@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
-import { Building2, PenLine, Plug } from 'lucide-react';
+import { PenLine, Plug } from 'lucide-react';
 import { useLocale, useTranslations } from 'use-intl';
 
 import type { AcpEvent, AcpTurnCompletion, AcpTurnStart } from '@/features/acp-session';
@@ -21,7 +21,7 @@ import type {
 } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 import { revealTauriVaultFile } from '@/shared/lib/vault-folder/native-vault/tauri-vault-location';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
-import { Button, controlClass, FeatureStage, PageHeaderBar, useToast, WaitStage } from '@/shared/ui';
+import { Button, buttonVariants, controlClass, FeatureStage, PageHeaderBar, useToast, WaitStage } from '@/shared/ui';
 import { Link } from '@/shared/ui/routing/link';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { PAGE_FRAME, PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from '@/shared/ui/tokens/page-frame';
@@ -454,12 +454,12 @@ export function DeliverablesPage() {
               action={<OpenVaultCta testId="deliverables-open-vault" className="atlas-touch-floor atlas-touch-floor-wide" />}
             />
           ) : state === 'failed' ? (
-            <FeatureStage
-              data-testid="deliverables-failed"
-              art={() => <DeliverablesArtwork />}
+            <WaitStage
               title={t('readFailed')}
+              data-testid="deliverables-failed"
+              className={PAGE_WAIT_LIFT}
               action={(
-                <Button size="sm" data-testid="deliverables-read-again" onClick={() => void readNow()} className="atlas-touch-floor">
+                <Button type="button" variant="outline" className="mt-5 atlas-touch-floor" onClick={() => void readNow()} data-testid="deliverables-read-again">
                   {t('readAgain')}
                 </Button>
               )}
@@ -470,9 +470,8 @@ export function DeliverablesPage() {
               art={() => <DeliverablesArtwork />}
               title={t('deliverables.nothingTitle')}
               action={(
-                <Link to="/$locale/organization/" data-testid="deliverables-to-organization" className={cn(controlClass({ shape: 'link', size: 'lg', tone: 'accent' }), 'atlas-touch-floor gap-2')}>
-                  <Building2 size={ICON_SIZE.sm} aria-hidden />
-                  {t('title')}
+                <Link to="/$locale/organization/" data-testid="deliverables-to-organization" className={cn(buttonVariants({ variant: 'primary', size: 'lg' }), 'atlas-touch-floor atlas-touch-floor-wide')}>
+                  {t('map.goToOrganization')}
                 </Link>
               )}
             />

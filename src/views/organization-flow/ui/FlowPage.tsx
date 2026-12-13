@@ -9,7 +9,7 @@ import type { Basis, OrganizationFlow, ProcessFlow } from '@/shared/lib/vault-fo
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { isOrganizationFolder } from '@/shared/lib/vault-folder/vault-shape';
 import { useViewportBelow } from '@/shared/lib/use-viewport-below';
-import { Button, controlClass, FeatureStage, PageHeaderBar, WaitStage } from '@/shared/ui';
+import { Button, buttonVariants, controlClass, FeatureStage, PageHeaderBar, WaitStage } from '@/shared/ui';
 import { Link } from '@/shared/ui/routing/link';
 import { ORGANIZATION_TURN_SILENCE_MS, OrganizationAgentDock, useChatWidth } from '@/widgets/acp-chat-panel';
 import { DiffersMark, TypeGlyphSvg } from '@/widgets/organization-map';
@@ -175,7 +175,7 @@ export function FlowPage() {
                   title={t('flow.emptyTitle')}
                   body={flow.withoutSteps.length > 0 ? t('flow.emptyBody') : t('flow.noWorkBody')}
                   action={flow.withoutSteps[0] ? findAction(flow.withoutSteps[0], 'stage', 'flow-find-stage') : (
-                    <Link to="/$locale/organization/" data-testid="flow-to-organization" className={cn(controlClass({ shape: 'link', size: 'lg', tone: 'accent' }), 'atlas-touch-floor')}>
+                    <Link to="/$locale/organization/" data-testid="flow-to-organization" className={cn(buttonVariants({ variant: 'primary', size: 'lg' }), 'atlas-touch-floor atlas-touch-floor-wide')}>
                       {t('map.goToOrganization')}
                     </Link>
                   )}
