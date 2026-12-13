@@ -200,9 +200,14 @@ mod tests {
     }
 
     #[test]
-    fn the_letter_ranges_hold_only_letters() {
-        for character in ('\u{AC00}'..='\u{D7A3}').chain('\u{4E00}'..='\u{9FFF}') {
-            assert!(character.is_alphabetic(), "{:X}", u32::from(character));
+    fn letters_and_digits_are_what_the_standard_library_calls_them() {
+        for character in (0..=u32::from(char::MAX)).filter_map(char::from_u32) {
+            assert_eq!(
+                is_letter_or_digit(character),
+                character.is_alphanumeric(),
+                "{:X}",
+                u32::from(character)
+            );
         }
     }
 
