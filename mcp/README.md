@@ -107,8 +107,8 @@ publishing plan is retired (`docs/DECISIONS.md`, 2026-07-27), so there is no
 
 | Channel | Who it is for | What it needs |
 |---|---|---|
-| **App-bundled** (primary) | anyone on macOS or Windows | nothing — the download carries a compiled copy of this server |
-| **Source checkout** | Linux, contributors | Node 24 to run `mcp/src/index.js`, which starts the compiled program; the Rust toolchain in `rust-toolchain.toml` builds it (`pnpm mcp:build-binary`, or the Git hooks do it after a pull) |
+| **App-bundled** (primary) | anyone on macOS (Apple Silicon), Linux x64 or Windows x64 (beta) | nothing — the download carries a compiled copy of this server |
+| **Source checkout** | a machine the app does not support, contributors | Node 24 to run `mcp/src/index.js`, which starts the compiled program; the Rust toolchain in `rust-toolchain.toml` builds it (`pnpm mcp:build-binary`, or the Git hooks do it after a pull) |
 | **MCPB bundle** | a host that installs `.mcpb` files in one click | the bundle from the [latest release](https://github.com/wlsdks/ontology-atlas/releases); it asks for your vault folder |
 | **Container image** | a client that would rather run a container | `docker run --rm -i --user "$(id -u):$(id -g)" -v /path/to/atlas:/vault ghcr.io/wlsdks/ontology-atlas-mcp` |
 
@@ -166,7 +166,7 @@ else:
 The binary keeps serving while the app is closed. It lives on disk, and the
 agent client spawns it once per session.
 
-**Source checkout (fallback).** Where the app is not installed — a Linux box, a
+**Source checkout (fallback).** Where the app is not installed — an Intel Mac, a
 CI runner, or a clone you are developing in — point `node` at the checkout.
 `mcp/src/index.js` starts the program `pnpm mcp:build-binary` placed in
 `src-tauri/binaries/`; the first build after a pull happens on its own (the
@@ -1393,7 +1393,7 @@ Adding a file to the launcher or the clients means adding it to `files` in
 
 ## Status
 
-- Unreleased, lean cuts — the proposal and qualification route is gone: `analyze_repo_structure`
+- v2.8.0, lean cuts — the proposal and qualification route is gone: `analyze_repo_structure`
   takes `rootPath`, `ignore`, `sourceReads` and `sourceOnly`, and a call that still sends `view`,
   `proposal`, `qualification` or `maxDepth` answers `invalid_arguments` with the call that replaces
   it. `query_ontology` lost eight operations (`all_paths`, `centrality`, `builder_context`,
@@ -1406,7 +1406,7 @@ Adding a file to the launcher or the clients means adding it to `files` in
   on `docs/ontology`; `validate_vault` states a repair once per code and pages the unplaced abilities on `unplacedOffset`; a
   batch write reports only the counts it moved. A symbol read no longer carries a `family` line.
   `disconnect_project_source` stays its own tool.
-- Unreleased — 24 tools (13 read + 11 write), down from 33. Nine names no longer run
+- v2.8.0 — 24 tools (13 read + 11 write), down from 33. Nine names no longer run
   and answer `tool_retired` with the call that replaces them (`retiredTool` and
   `replacement` in the repair fields). `git_status`, `git_history` and `git_snapshot` are
   cut: the agent runs its own `git`. Six are folded: `list_constellations` into
