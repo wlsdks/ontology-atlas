@@ -84,6 +84,8 @@ export function useWindowedRows<E extends HTMLElement = HTMLUListElement>({
   initialRows?: number;
 }): [WindowedRows, RefObject<E | null>, (index: number) => void] {
   const listRef = useRef<E | null>(null);
+  /** The list the scroll listener is on: a caller may draw its list only later, or swap it for another. */
+  const [attachedList, setAttachedList] = useState<E | null>(null);
   const heightsRef = useRef<number[]>([]);
   const heightIndexRef = useRef<RowHeightIndex | null>(null);
   const appliedBeforeRef = useRef(0);
@@ -108,7 +110,11 @@ export function useWindowedRows<E extends HTMLElement = HTMLUListElement>({
       heightIndexRef.current = new RowHeightIndex(heightsRef.current);
     }
     let next: WindowedRows;
-    if (!list || !scroller) {
+    if (!list) {
+      // Nothing is drawn yet, so this is the window the list will mount with: never every row.
+      const end = Math.min(count, initialRows ?? INITIAL_ROWS);
+      next = { start: 0, end, before: 0, after: heightIndexRef.current.top(count, 0) - heightIndexRef.current.top(end, 0) };
+    } else if (!scroller) {
       next = EVERYTHING(count);
     } else {
       const style = getComputedStyle(list);
@@ -195,9 +201,15 @@ export function useWindowedRows<E extends HTMLElement = HTMLUListElement>({
     if (changed || heightsRef.current.length !== count) compute();
   });
 
+  // After every render, as a ref's change starts none; before paint, so a late list never shows unwindowed.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useLayoutEffect(() => {
+    setAttachedList(listRef.current);
+  });
+
   useEffect(() => {
     compute();
-    const scroller = scrollParent(listRef.current);
+    const scroller = scrollParent(attachedList);
     if (!scroller) return undefined;
     const onScroll = () => compute();
     scroller.addEventListener("scroll", onScroll, { passive: true });
@@ -207,7 +219,7 @@ export function useWindowedRows<E extends HTMLElement = HTMLUListElement>({
       scroller.removeEventListener("scroll", onScroll);
       observer?.disconnect();
     };
-  }, [compute]);
+  }, [attachedList, compute]);
 
   useEffect(() => {
     scrollToRowRef.current = scrollToRow;
