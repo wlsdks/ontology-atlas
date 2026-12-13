@@ -125,7 +125,7 @@ const SCREENS = [
   },
   {
     name: "projects",
-    route: "/project/ontology-atlas/",
+    route: "/project/fallback/?slug=ontology-atlas",
     async prepare(page) {
       await page.waitForTimeout(3000);
     },
@@ -151,7 +151,8 @@ const SCREENS = [
     name: "changes",
     route: "/changes/",
     async prepare(page) {
-      await page.locator('[data-briefing-surface] button[aria-haspopup="dialog"]').first().click();
+      // The header's vault menu also opens a dialog; the date picker is the period bar's.
+      await page.locator('[data-briefing-surface] section button[aria-haspopup="dialog"]').first().click();
       await page.locator("input[type=date]").fill(BRIEFING_ANCHOR);
       await page.keyboard.press("Escape");
       // Closing the dialog returns focus to its button; the picture shows no focus ring.

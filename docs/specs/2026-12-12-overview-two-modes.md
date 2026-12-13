@@ -293,6 +293,11 @@ because the organization rail has no Unknowns (`destinations.ts:141`), while
 - 2026-12-12: first draft.
 - 2026-12-12: the build went past "only the hero, the doors and one FAQ sentence": the chapter and block rhythm with `SectionRankContext`, `--text-hero-xl`, the Harness tab left out of `#screens`, `step-scenes.tsx` deleted, the HarnessFilm title size, and the `.gateway-facts` engraving removed. The website motion decision (8f761cc3) and the owner's Download readability ask cover them.
 
+- 2026-12-13: Later 1 in part: the six captures `#screens` and the READMEs
+  show were re-shot on the current code rail (no Planning tile, no Automations tile),
+  and the capture script follows the routes that moved (Overview's project
+  detail, the Merged period bar). Organization-rail captures remain.
+
 ## Appendix: decision record input
 
 **Why**: owner, 2026-12-12: the website still tells the code-only story though
