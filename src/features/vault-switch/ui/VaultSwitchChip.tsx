@@ -46,8 +46,13 @@ function tabbables(root: ParentNode): HTMLElement[] {
 /* 416, not 320: at 320 the text column was 168px against a ~260px facts line; the placement shrinks it when the free map is narrower. */
 const POPOVER_WIDTH_PX = 416;
 
-/** A press on it closes the popover and never reaches a map node; it reuses the settings scrim classes so reduced motion keeps its fade. */
-function SwitcherScrim({ open, top }: { open: boolean; top: number }) {
+/**
+ * A press on it closes the popover and never reaches a map node; it reuses the settings scrim classes
+ * so reduced motion keeps its fade. It dims only under a title bar, whose lower edge spans the page:
+ * on a map it would start in the middle of the panels beside the bar and cut them, and no other menu
+ * of the map dims it.
+ */
+function SwitcherScrim({ open, top, dims }: { open: boolean; top: number; dims: boolean }) {
   const { mounted, exiting } = usePanelPresence(open);
   if (!mounted) return null;
   return (
@@ -55,7 +60,7 @@ function SwitcherScrim({ open, top }: { open: boolean; top: number }) {
       aria-hidden
       data-testid="vault-switch-scrim"
       style={{ top }}
-      className={`fixed inset-x-0 bottom-0 z-40 bg-[color:var(--color-backdrop-medium)] ${exiting ? 'app-settings-scrim-out' : 'app-settings-scrim-in'}`}
+      className={`fixed inset-x-0 bottom-0 z-40 ${dims ? 'bg-[color:var(--color-backdrop-medium)]' : ''} ${exiting ? 'app-settings-scrim-out' : 'app-settings-scrim-in'}`}
     />
   );
 }
@@ -342,7 +347,7 @@ export function VaultSwitchChip({ place, onNew }: { place: FolderCrumbPlace; onN
       {anchor && typeof document !== 'undefined'
         ? createPortal(
       <>
-      <SwitcherScrim open={open} top={anchor.scrimTop} />
+      <SwitcherScrim open={open} top={anchor.scrimTop} dims={place === 'bar'} />
       <Surface
         open={open}
         origin="top left"

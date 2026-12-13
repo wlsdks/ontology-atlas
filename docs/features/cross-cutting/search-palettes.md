@@ -24,7 +24,10 @@ While the first build runs, a line under the field counts it up ("Indexing 12,40
 50,000 documents") and the results so far are shown; when the index is off, deleted,
 cannot be opened, or the folder cannot be read, the same line says search covers titles,
 summaries and tags only, and past the app's 100,000-file or 12-level limit it says how
-many documents it searches inside. The Library's wiki list asks the same index, so a page
+many documents it searches inside. The map's and the shell's `⌘K` ask the same index: concepts whose
+document holds the words but whose name, id and summary do not follow the other results in
+their own group, at most eight, and Enter opens the first when nothing else matched. The
+Library's wiki list asks it too, so a page
 is found by its text there too, and so is a Markdown file under `sources/`; the Library's
 source search reads only the other formats (PDF, CSV, DOCX and the like), so no Markdown
 file is searched twice. Without the index a Markdown source matches by its name. Settings › Privacy · data, "Stored on this computer",

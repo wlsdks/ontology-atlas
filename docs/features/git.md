@@ -38,7 +38,8 @@ The rail tile (`navRail.git`), the page headline (`atlasGit.title`) and the tile
 
 Architecture was added without replacing this destination. Git keeps its primary
 desktop rail tile, uncommitted-change badge, `G G` shortcut, and contextual
-change-review, snapshot, and history links.
+change-review, snapshot, and history links. The badge is the count the screen shows
+beside Commit (`use-uncommitted-count.ts`): documents changed since the last commit.
 
 **One sentence on what this screen does**: Verify what concept I changed and decide whether to leave it in one git commit. Therefore, the most prominent things on the screen are **the list of changed concepts and the "Commit" button** pair; everything else is either evidence for that judgment or merely the top/bottom borders of the screen.
 

@@ -74,7 +74,8 @@ the list's one strong rule; Checks names "every tool" at its right. Every row en
 divider and every name starts on one edge. A row is the name (long names lose their folder first
 and keep their end), the mark of a state it carries when it carries one (`lib/file-marks.ts`: a
 hollow ring for an empty file, a half-filled dot for a skill or subagent whose Claude and Codex
-copies differ, an amber diamond for a problem; a plain file draws none), its neutral statuses,
+copies differ, where a link each copy spells from its own folder to one file is no difference,
+an amber diamond for a problem; a plain file draws none), its neutral statuses,
 one 14px mark per tool that reads it (each mark carries the tool's name, and where the host shows
 no logos two letters stand in), and the size or the warning. Only Context names its columns
 (`harness.table.*`), and there a group whose rows all have the same readers draws their marks

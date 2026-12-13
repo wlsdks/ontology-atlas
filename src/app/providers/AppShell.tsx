@@ -21,7 +21,7 @@ import {
   type RailWorkRun,
 } from "@/widgets/app-nav-rail";
 import { AppSettingsMenu } from "@/widgets/app-settings-menu";
-import { useAtlasGitContext } from "@/widgets/atlas-git-panel";
+import { useUncommittedCount } from "@/widgets/atlas-git-panel";
 import { useArrivingManifest, useDataSourceMode, useLocalVault, useVaultSessionIdentityScope } from "@/entities/vault-session";
 import {
   folderMappingRun,
@@ -287,9 +287,8 @@ function AppNavRailSlot() {
   const rootPath = vault.handle ? getTauriVaultRootPath(vault.handle) ?? null : null;
   const unknownsShown = Boolean(vault.manifest) && visibleDestinations.has("unknowns");
   const unknownsCount = useForYouCount(unknownsShown ? rootPath : null, vault.manifest, unknownsTurnEnds);
-  // The badge reads the Git workbench's changeset, or the rail and destination could disagree.
-  const { changeset: gitChangeset } = useAtlasGitContext();
-  const gitDirtyCount = gitChangeset.touchedNodeIds.size;
+  // The count the Git screen shows beside Commit, so the tile never counts what git has recorded.
+  const gitDirtyCount = useUncommittedCount(rootPath, vault.manifest);
 
   const toast = useToast();
   const tShortcutRows = useTranslations("searchWidgets.shortcuts.rows");

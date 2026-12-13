@@ -240,7 +240,7 @@ export function DocsVaultDocumentPane({
             ) : (
               <>
                 <DocFrontmatterBlock
-                    key={selectedDoc.slug}
+                    key={`frontmatter:${selectedDoc.slug}`}
                     doc={selectedDoc}
                     canEdit={canEditCurrent}
                     domainOptions={domainOptions}
@@ -272,7 +272,7 @@ export function DocsVaultDocumentPane({
                     : {})}
                 />
                 <DocsVaultViewer
-                  key={selectedDoc.slug}
+                  key={`body:${selectedDoc.slug}`}
                   doc={selectedDoc}
                   onBodyPainted={(body) => onBodyPainted(selectedDoc.slug, body)}
                   compactTop

@@ -1,6 +1,7 @@
 /**
  * Full-detail agent handoff: one suggested MCP call chain, the same string the copy button
- * copies.
+ * copies. Every call is written with the arguments its tool takes, so an agent can run the text as
+ * it stands; `reachability` walks the direction the reach panel counts.
  */
 import type { FullDetailReachDepth } from "./full-detail-reach";
 
@@ -13,8 +14,12 @@ export function formatFullDetailHandoffChain(
    */
   options: { documented?: boolean; kind?: string } = {},
 ): string {
-  if (options.documented === false) {
-    return `add_concepts({concepts:[{slug:"${slug}", kind:"${options.kind ?? "element"}"}]}) → find_backlinks → reachability --max-depth ${maxDepth}`;
-  }
-  return `get_concepts({slugs:["${slug}"]}) → find_backlinks → reachability --max-depth ${maxDepth}`;
+  const first = options.documented === false
+    ? `add_concepts({concepts:[{slug:"${slug}", kind:"${options.kind ?? "element"}"}]})`
+    : `get_concepts({slugs:["${slug}"]})`;
+  return [
+    first,
+    `find_backlinks({slug:"${slug}"})`,
+    `query_ontology({operation:"reachability", slug:"${slug}", direction:"outgoing", depth:${maxDepth}})`,
+  ].join(" → ");
 }

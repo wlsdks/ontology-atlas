@@ -210,6 +210,15 @@ pub(crate) fn offered_only_from_open_folder(name: &str) -> bool {
             .contains(&lower_extension(&name.to_ascii_lowercase()).as_str())
 }
 
+/// Folders of a bound code root that hold its tests: expected outputs and planted inputs in
+/// document formats, which no one wrote to be read. The open folder keeps its own `tests`,
+/// where a person may file a test plan.
+const DISCOVERY_CODE_ROOT_TEST_DIRS: &[&str] = &["test", "tests", "__tests__"];
+
+pub(crate) fn holds_a_code_roots_tests(name: &str) -> bool {
+    DISCOVERY_CODE_ROOT_TEST_DIRS.contains(&name.to_ascii_lowercase().as_str())
+}
+
 fn names_a_repository_guide(lowered: &str) -> bool {
     let extension = lower_extension(lowered);
     if !DISCOVERY_MARKDOWN_EXTENSIONS.contains(&extension.as_str()) {

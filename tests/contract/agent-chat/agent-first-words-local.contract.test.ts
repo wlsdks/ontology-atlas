@@ -61,6 +61,8 @@ describe('first-words generator — zero model calls', () => {
         missingDefinition: (title: string) => `def:${title}`,
         missingDomain: (title: string) => `domain:${title}`,
         missingRelations: (title: string) => `rel:${title}`,
+        codeChanged: (title: string, path: string) => `changed:${title}:${path}`,
+        codeGone: (title: string, path: string) => `gone:${title}:${path}`,
         mapReview: 'map',
         emptyVault: 'empty',
       };

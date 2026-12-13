@@ -6,7 +6,7 @@ use std::path::Path;
 use crate::canonical_source_root;
 
 use super::discovery_rules::{
-    discovery_accepts_directory, discovery_accepts_file, lower_extension,
+    discovery_accepts_directory, discovery_accepts_file, holds_a_code_roots_tests, lower_extension,
     offered_only_from_open_folder, DISCOVERY_MAX_CANDIDATES, DISCOVERY_MAX_DEPTH,
     DISCOVERY_MIN_FILE_BYTES, DISCOVERY_VAULT_OWNED_DIRS,
 };
@@ -92,7 +92,9 @@ fn walk_candidates(
             continue;
         }
         if file_type.is_dir() {
-            if !discovery_accepts_directory(&relative) {
+            if !discovery_accepts_directory(&relative)
+                || (!root.open_folder && holds_a_code_roots_tests(&name))
+            {
                 continue;
             }
             walk_candidates(&entry.path(), root, &relative, depth + 1, report);

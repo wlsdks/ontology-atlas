@@ -82,3 +82,24 @@ describe('buildAgentFilesUiModel', () => {
     expect(buildAgentFilesUiModel(analysis, docs).driftCount).toBe(0);
   });
 });
+
+describe('analyzeAgentFiles — copies that spell one link from two folders', () => {
+  const pair = (claudeLine: string, agentsLine: string) =>
+    analyzeAgentFiles({ files: [
+      { path: '.claude/skills/ship/SKILL.md', content: `# Ship\n\n${claudeLine}\n` },
+      { path: '.agents/skills/ship/SKILL.md', content: `# Ship\n\n${agentsLine}\n` },
+    ] }).drift.map((finding) => finding.code);
+
+  it('reads them as the same guidance when both links reach one file', () => {
+    expect(pair(
+      'Follow the [workflow](../../../.agents/skills/ship/workflow.md) first.',
+      'Follow the [workflow](workflow.md) first.',
+    )).not.toContain('skill-copy-diverged');
+  });
+
+  it('still reports a link to another file, and other words around the same link', () => {
+    expect(pair('Follow the [workflow](workflow.md).', 'Follow the [workflow](workflow.md).')).not.toContain('skill-copy-diverged');
+    expect(pair('Read [a](../../../.agents/skills/ship/a.md).', 'Read [a](b.md).')).toContain('skill-copy-diverged');
+    expect(pair('Read [a](../../../.agents/skills/ship/a.md) now.', 'Read [a](a.md) later.')).toContain('skill-copy-diverged');
+  });
+});

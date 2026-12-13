@@ -208,9 +208,9 @@ export function TopologyInspectorSurfaces({
   const conceptCode = useConceptCodeReader({ concept: codeConcept, readBody: readConceptBody, vaultPath: gitVaultPath });
   // The same nodes as the map's walk, so this reads its answer instead of walking Git again.
   const mapEvidence = useMapEvidenceStates({ nodes: ontologyInsight?.nodes, enabled: true });
-  const changedEvidence = panelDatasheetModel && mapEvidence.availability === "measured"
-    ? mapEvidence.stalePaths.get(panelDatasheetModel.nodeId) ?? null
-    : null;
+  const changedEvidenceOf = (nodeId: string | undefined) =>
+    nodeId && mapEvidence.availability === "measured" ? mapEvidence.stalePaths.get(nodeId) ?? null : null;
+  const changedEvidence = changedEvidenceOf(panelDatasheetModel?.nodeId);
   const measurePanelWidth = useCallback(
     () => nodePopoverPositionerRef.current?.querySelector<HTMLElement>('[data-testid="map-detail-panel"]')?.offsetWidth ?? 0,
     [nodePopoverPositionerRef],
@@ -232,6 +232,7 @@ export function TopologyInspectorSurfaces({
       nodePopoverPositionerRef.current?.querySelector<HTMLElement>(CODE_ROW_SELECTOR)?.focus({ preventScroll: true });
     });
   }, [closeConceptCode, nodePopoverPositionerRef]);
+  const askToFindPath = conceptCode.target?.path ?? null;
   const onlyProjectSlug = renderProjects.length === 1 ? renderProjects[0]!.slug : null;
   const codeReaderSurface = conceptCode.target && readerPlacement && panelDatasheetModel ? (
     <CodeReader
@@ -244,7 +245,7 @@ export function TopologyInspectorSurfaces({
       reader={conceptCode.reader}
       documentModifiedMs={conceptCode.documentModifiedMs}
       nextSteps={{
-        askToFind: askAgentAboutSelectedNode,
+        askToFind: askToFindPath ? () => askAgentAboutSelectedNode({ path: askToFindPath, gone: true }) : undefined,
         openCodeFolder: onlyProjectSlug ? () => handleSelect(onlyProjectSlug) : undefined,
       }}
       onClose={closeReaderToCodeRow}
@@ -486,7 +487,7 @@ export function TopologyInspectorSurfaces({
               onRename={conceptWritable ? renameConcept : undefined}
               onSaveDescription={conceptWritable ? saveConceptDescription : undefined}
               deleteConcept={conceptWritable ? { referrers: deleteReferrers, onDelete: deleteConcept } : undefined}
-              onAskAgent={askAgentAboutSelectedNode}
+              onAskAgent={() => askAgentAboutSelectedNode(changedEvidence)}
               suppressPrimaryAction={acpPresentationVisible}
               onClose={handleDatasheetClose}
               projectSource={projectSource.view}
@@ -701,6 +702,7 @@ export function TopologyInspectorSurfaces({
           mentionDocumentAddress={heldFullDetailModel.mentionDocumentAddress}
           codeLocations={heldFullDetailModel.codeLocations}
           codePath={heldFullDetailModel.codePath}
+          changedEvidence={changedEvidenceOf(heldFullDetailModel.node.id)}
           projectSource={projectSource.view}
           projectSourceLabels={projectSourceLabels}
           projectSourceBusy={projectSource.busy}

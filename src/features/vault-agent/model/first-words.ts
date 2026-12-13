@@ -20,6 +20,7 @@ export type FirstWordsIntent =
   | { kind: 'missing-definition'; ref: string; title: string }
   | { kind: 'missing-domain'; ref: string; title: string }
   | { kind: 'missing-relations'; ref: string; title: string }
+  | { kind: 'code-changed' | 'code-gone'; ref: string; title: string; path: string }
   | { kind: 'map-review' }
   | { kind: 'empty-vault' };
 
@@ -37,6 +38,8 @@ export interface FirstWordsLabels {
   missingDefinition: (title: string) => string;
   missingDomain: (title: string) => string;
   missingRelations: (title: string) => string;
+  codeChanged: (title: string, path: string) => string;
+  codeGone: (title: string, path: string) => string;
   mapReview: string;
   emptyVault: string;
 }
@@ -52,6 +55,10 @@ export function sentenceForIntent(
       return labels.missingDomain(intent.title);
     case 'missing-relations':
       return labels.missingRelations(intent.title);
+    case 'code-changed':
+      return labels.codeChanged(intent.title, intent.path);
+    case 'code-gone':
+      return labels.codeGone(intent.title, intent.path);
     case 'empty-vault':
       return labels.emptyVault;
     case 'map-review':
@@ -65,10 +72,21 @@ export type FirstWordsNode = Pick<
   'id' | 'kind' | 'title' | 'evidenceIds' | 'hasOwnDocument' | 'agentSlug' | 'ref'
 > & { display?: string | null };
 
-/** The screen slot's sentence, shared with node detail's "ask the agent"; null for a derived concept without a document. */
+/** A file a concept's document cites that changed, or left its path, after the document was written. */
+export interface MovedEvidence {
+  path: string;
+  gone: boolean;
+}
+
+/**
+ * The screen slot's sentence, shared with node detail's "ask the agent"; null for a derived concept
+ * without a document. `moved` is what the screen already says about the concept's code, so the
+ * question is about that file; a concept with no definition yet has no claim to recheck.
+ */
 export function screenIntentFor(
   node: FirstWordsNode | null | undefined,
   docFacts: ReadonlyMap<string, ConceptDocFacts>,
+  moved: MovedEvidence | null = null,
 ): FirstWordsIntent | null {
   if (!node) return null;
   const { ownSlug } = resolveNodeDocument(node);
@@ -77,11 +95,11 @@ export function screenIntentFor(
   if (!doc) return null;
   const ref = resolveNodeAgentTarget(node).ref ?? ownSlug;
   const gaps = detectMeaningGaps(node, doc);
-  return {
-    kind: gaps[0] ?? 'missing-relations',
-    ref,
-    title: node.display ?? node.title,
-  };
+  const title = node.display ?? node.title;
+  if (moved && gaps[0] !== 'missing-definition') {
+    return { kind: moved.gone ? 'code-gone' : 'code-changed', ref, title, path: moved.path };
+  }
+  return { kind: gaps[0] ?? 'missing-relations', ref, title };
 }
 
 export interface BuildFirstWordsInput {

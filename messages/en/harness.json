@@ -358,6 +358,10 @@
       },
       "stop": "Runs when {agent} finishes its answer.",
       "subagentStop": "Runs when a subagent finishes its work.",
+      "sessionStart": "Runs when a {agent} session starts. What it prints is added to what the agent reads.",
+      "promptSubmit": "Runs when you send {agent} a request, before it reads it. What it prints is added to the request.",
+      "permissionRequest": "Runs when {agent} is about to ask for your approval. This script can allow or refuse in your place.",
+      "preCompact": "Runs just before {agent} shortens a long conversation into a summary.",
       "other": "Runs when {event} happens in {agent}."
     },
     "whenShort": {
@@ -384,6 +388,10 @@
       },
       "stop": "when the answer ends",
       "subagentStop": "when a subagent finishes",
+      "sessionStart": "when a session starts",
+      "promptSubmit": "when you send a request",
+      "permissionRequest": "before asking for approval",
+      "preCompact": "before shortening the conversation",
       "other": "{event}"
     },
     "timesInSettings": "{count} times in settings",

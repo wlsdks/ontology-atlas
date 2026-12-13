@@ -358,6 +358,10 @@
       },
       "stop": "{agent}가 답을 마칠 때 돌아요.",
       "subagentStop": "하위 에이전트가 일을 마칠 때 돌아요.",
+      "sessionStart": "{agent} 세션을 시작할 때 돌아요. 출력한 내용을 에이전트가 함께 읽어요.",
+      "promptSubmit": "{agent}에게 요청을 보내면 에이전트가 읽기 전에 돌아요. 출력한 내용이 요청에 더해져요.",
+      "permissionRequest": "{agent}가 승인을 요청하기 직전에 돌아요. 이 스크립트가 대신 허용하거나 거절할 수 있어요.",
+      "preCompact": "{agent}가 긴 대화를 요약해 줄이기 직전에 돌아요.",
       "other": "{agent}에서 {event} 이벤트가 일어날 때 돌아요."
     },
     "whenShort": {
@@ -384,6 +388,10 @@
       },
       "stop": "답을 마칠 때",
       "subagentStop": "하위 에이전트가 마칠 때",
+      "sessionStart": "세션을 시작할 때",
+      "promptSubmit": "요청을 보낼 때",
+      "permissionRequest": "승인을 요청하기 전",
+      "preCompact": "대화를 요약하기 전",
       "other": "{event}"
     },
     "timesInSettings": "설정에 {count}번",

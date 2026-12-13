@@ -72,6 +72,18 @@ describe("what the table feeds", () => {
     }
   });
 
+  it("each wording carries the name the rail gives that destination", () => {
+    for (const locale of ["ko", "en", "ja", "zh"] as const) {
+      const messages = JSON.parse(read(`messages/${locale}.json`));
+      for (const id of DESTINATION_IDS) {
+        const name: string | undefined = messages.navRail?.[id];
+        if (!name) continue;
+        const wording: string = messages.searchWidgets.shortcuts.rows[`goTo_${id}`];
+        expect(wording.toLowerCase(), `${locale}: goTo_${id}`).toContain(name.toLowerCase());
+      }
+    }
+  });
+
   /**
    * Does it collide with a bare letter already in use? The leader grammar makes
    * collisions impossible in principle (`G` then `D` ≠ `D`), but if **the leader

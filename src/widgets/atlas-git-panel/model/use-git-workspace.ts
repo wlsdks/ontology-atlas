@@ -14,6 +14,7 @@ import {
   type GitWorkspaceMemory,
   type GitWorkspaceRead,
 } from "./git-workspace-read";
+import { publishUncommittedCount } from "./use-uncommitted-count";
 
 /* Stable empty values, so callers' `useMemo` dependencies do not change every render. */
 const NO_CHANGES: readonly GitChangeEntry[] = [];
@@ -68,9 +69,10 @@ export function useGitWorkspace({
     (next: GitWorkspaceRead) => {
       setLoadErrorText(null);
       rememberWorkspace({ read: next, referenceMs: Date.now() });
+      if (vaultPath) publishUncommittedCount(vaultPath, next.changes.length);
       setLoadState("ready");
     },
-    [rememberWorkspace],
+    [rememberWorkspace, vaultPath],
   );
   const reportWorkspaceReadFailure = useCallback((error: unknown) => {
     setLoadErrorText(gitErrorMessage(error, nativeErrors));

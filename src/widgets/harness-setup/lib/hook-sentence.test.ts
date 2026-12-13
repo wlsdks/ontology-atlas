@@ -61,7 +61,7 @@ describe('hookSentence', () => {
   });
 
   it('names any other event plainly', () => {
-    expect(say('Claude Code', 'SessionStart', 'startup')).toBe('Claude Code에서 SessionStart 이벤트가 일어날 때 돌아요.');
+    expect(say('Claude Code', 'Notification', null)).toBe('Claude Code에서 Notification 이벤트가 일어날 때 돌아요.');
   });
 });
 
@@ -98,6 +98,16 @@ describe('joinedMatcher', () => {
     const say = t as unknown as (id: string, values: Record<string, string>) => string;
     const { key, values } = hookSentence('PreToolUse', 'Bash', true);
     expect(say(`scopes.whenShort.${key}`, values)).toBe('명령 실행 전 · 막지 못함');
+  });
+
+  it('names the events that belong to no tool in words, not as the event', () => {
+    const say = t as unknown as (id: string, values: Record<string, string>) => string;
+    for (const event of ['SessionStart', 'UserPromptSubmit', 'PermissionRequest', 'PreCompact', 'Stop', 'SubagentStop']) {
+      const { key, values } = hookSentence(event, null);
+      expect(key, event).not.toBe('other');
+      expect(say(`scopes.whenShort.${key}`, values), event).not.toContain(event);
+    }
+    expect(hookSentence('toString', null).key).toBe('other');
   });
 
   it('never says an async hook before a tool can stop it', () => {

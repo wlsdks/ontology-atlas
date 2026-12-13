@@ -12,6 +12,7 @@ export {
 export type {
   FirstWordsChip,
   FirstWordsLabels,
+  MovedEvidence,
   FirstWordsNodeIntentKind,
 } from './model/first-words';
 export { buildSystemPrompt } from './model/system-prompt';
