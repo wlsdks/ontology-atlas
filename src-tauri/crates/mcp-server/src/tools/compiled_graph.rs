@@ -1,7 +1,8 @@
 //! The compiled graph a graph tool answers from. Compiling reads every node's frontmatter, so the
 //! graph is kept beside the session's document cache and used again for as long as every document
 //! it was compiled from is the very read the cache still holds: a file that changed, appeared or
-//! went away gives the next call a new read, and with it a new compile.
+//! went away gives the next call a new read, and with it a new compile, made from the old graph
+//! when only a few files changed.
 
 use std::sync::Arc;
 
@@ -32,8 +33,13 @@ impl KeptGraph {
     /// The graph of `documents`, the vault as this call read it: a call that reads the vault for
     /// more than the graph reads it once.
     pub fn of(&self, documents: &[LoadedDocument]) -> Result<Arc<CompiledGraph>, ToolError> {
-        self.kept.try_of(documents, || {
-            ontology_graph::compile(documents).map_err(|error| ToolError::failed(error.to_string()))
-        })
+        self.kept
+            .try_of_from(documents, |stale| match stale {
+                Some((previous_documents, previous)) => {
+                    ontology_graph::recompile(previous, previous_documents, documents)
+                }
+                None => ontology_graph::compile(documents),
+            })
+            .map_err(|error| ToolError::failed(error.to_string()))
     }
 }

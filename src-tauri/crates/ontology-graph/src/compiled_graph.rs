@@ -4,6 +4,7 @@
 
 use std::borrow::Cow;
 use std::cmp::Ordering;
+use std::fmt;
 
 use answer_format::collation::compare_text;
 use serde::ser::SerializeMap;
@@ -239,20 +240,37 @@ impl EdgeView<'_> {
 
     /// `from->to:via:ref`.
     pub fn id(&self) -> String {
-        format!(
+        EdgeIdText(self).to_string()
+    }
+}
+
+/// An edge's id, written where it goes rather than built as a text first.
+struct EdgeIdText<'a>(&'a EdgeView<'a>);
+
+impl fmt::Display for EdgeIdText<'_> {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let edge = self.0;
+        write!(
+            formatter,
             "{}->{}:{}:{}",
-            self.from_slug(),
-            self.to_name(),
-            self.edge.via,
-            self.edge.reference
+            edge.from_slug(),
+            edge.to_name(),
+            edge.edge.via,
+            edge.edge.reference
         )
+    }
+}
+
+impl Serialize for EdgeIdText<'_> {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.collect_str(self)
     }
 }
 
 impl Serialize for EdgeView<'_> {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         let mut map = serializer.serialize_map(None)?;
-        map.serialize_entry("id", &self.id())?;
+        map.serialize_entry("id", &EdgeIdText(self))?;
         map.serialize_entry("from", self.from_slug())?;
         map.serialize_entry("to", self.to_name())?;
         map.serialize_entry("via", self.edge.via)?;
@@ -321,7 +339,7 @@ impl Serialize for Aliases<'_> {
 
 /// Where in `items` the key is exactly `name`, when `items` are in collation order of their keys.
 /// Strings that collate alike but differ sit side by side, so that run is searched.
-fn find_exact<T>(items: &[T], name: &str, key: impl Fn(&T) -> &str) -> Option<usize> {
+pub(crate) fn find_exact<T>(items: &[T], name: &str, key: impl Fn(&T) -> &str) -> Option<usize> {
     let start = items.partition_point(|item| compare_text(key(item), name) == Ordering::Less);
     let run = items
         .get(start..)?

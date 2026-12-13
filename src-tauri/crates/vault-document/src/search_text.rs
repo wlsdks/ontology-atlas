@@ -13,17 +13,108 @@ pub(crate) fn folded(text: &str) -> Cow<'_, str> {
     if text.is_ascii() && !text.bytes().any(|byte| byte.is_ascii_uppercase()) {
         return Cow::Borrowed(text);
     }
-    let lowered = text.to_lowercase();
+    let (lowered, is_stable) = lowercase_noting_stability(text);
+    if is_stable {
+        return Cow::Owned(lowered);
+    }
     match ComposingNormalizerBorrowed::new_nfc().normalize(&lowered) {
         Cow::Borrowed(_) => Cow::Owned(lowered),
         Cow::Owned(normalized) => Cow::Owned(normalized),
     }
 }
 
+/// `text.to_lowercase()`, in one O(n) pass that copies ASCII runs and caseless scripts as they
+/// are. Only `Σ` lowers by its neighbours, so a text holding one is lowered whole the standard way.
+pub(crate) fn lowercase(text: &str) -> String {
+    lowercase_noting_stability(text).0
+}
+
+/// [`lowercase`], and whether every character of the answer [`is_nfc_stable`].
+fn lowercase_noting_stability(text: &str) -> (String, bool) {
+    if text.contains('Σ') {
+        let lowered = text.to_lowercase();
+        let is_stable = lowered.chars().all(is_nfc_stable);
+        return (lowered, is_stable);
+    }
+    let mut is_stable = true;
+    let mut lowered = String::with_capacity(text.len());
+    let mut rest = text;
+    while !rest.is_empty() {
+        let ascii_end = ascii_prefix_length(rest.as_bytes());
+        let (ascii, tail) = rest.split_at(ascii_end);
+        let start = lowered.len();
+        lowered.push_str(ascii);
+        if let Some(run) = lowered.get_mut(start..) {
+            run.make_ascii_lowercase();
+        }
+        let other_end = tail
+            .bytes()
+            .position(|byte| byte.is_ascii())
+            .unwrap_or(tail.len());
+        let (other, after) = tail.split_at(other_end);
+        // Caseless characters are copied a run at a time.
+        let mut copied_to = 0;
+        for (place, character) in other.char_indices() {
+            if is_caseless(character) {
+                is_stable &= is_nfc_stable(character);
+                continue;
+            }
+            lowered.push_str(other.get(copied_to..place).unwrap_or_default());
+            for lower in character.to_lowercase() {
+                is_stable &= is_nfc_stable(lower);
+                lowered.push(lower);
+            }
+            copied_to = place + character.len_utf8();
+        }
+        lowered.push_str(other.get(copied_to..).unwrap_or_default());
+        rest = after;
+    }
+    (lowered, is_stable)
+}
+
+/// How many bytes at the start of `bytes` are ASCII: whole 16-byte blocks first, which
+/// `<[u8]>::is_ascii` checks a word at a time, then byte by byte in the block that ends the run.
+fn ascii_prefix_length(bytes: &[u8]) -> usize {
+    let (blocks, _) = bytes.as_chunks::<ASCII_BLOCK>();
+    let whole_blocks = blocks.iter().take_while(|block| block.is_ascii()).count();
+    let checked = whole_blocks * ASCII_BLOCK;
+    let rest = bytes.get(checked..).unwrap_or_default();
+    checked
+        + rest
+            .iter()
+            .position(|byte| !byte.is_ascii())
+            .unwrap_or(rest.len())
+}
+
+const ASCII_BLOCK: usize = 16;
+
+/// `char::is_alphanumeric`, answering Hangul syllables and the main Han block, all letters, from
+/// their ranges before the standard library's table search.
+pub(crate) fn is_letter_or_digit(character: char) -> bool {
+    matches!(u32::from(character), 0xAC00..=0xD7A3 | 0x4E00..=0x9FFF) || character.is_alphanumeric()
+}
+
+/// Whether NFC leaves any text made only of such characters as it is: each has combining class 0,
+/// is its own NFC, and is the second part of no canonical decomposition, so none recombines.
+fn is_nfc_stable(character: char) -> bool {
+    matches!(
+        u32::from(character),
+        0..=0x02FF | 0x4E00..=0x9FFF | 0xAC00..=0xD7A3
+    )
+}
+
+/// Whether `character` sits in a block with no case at all: Hangul, kana and Han.
+fn is_caseless(character: char) -> bool {
+    matches!(
+        u32::from(character),
+        0x1100..=0x11FF | 0x3040..=0x30FF | 0x3130..=0x318F | 0x4E00..=0x9FFF | 0xAC00..=0xD7A3
+    )
+}
+
 /// The words of folded text: runs of letters and digits of any script.
 pub(crate) fn words(folded: &str) -> impl Iterator<Item = &str> {
     folded
-        .split(|character: char| !character.is_alphanumeric())
+        .split(|character: char| !is_letter_or_digit(character))
         .filter(|word| !word.is_empty())
 }
 
@@ -68,7 +159,7 @@ pub fn title_terms(text: &str) -> HashSet<String> {
         run.clear();
     };
     for character in lowered.chars() {
-        if !character.is_alphanumeric() {
+        if !is_letter_or_digit(character) {
             close(&mut run, run_unspaced);
             continue;
         }
@@ -86,6 +177,112 @@ pub fn title_terms(text: &str) -> HashSet<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn normalization_leaves_text_of_stable_characters_as_it_is() {
+        use icu_normalizer::properties::{
+            CanonicalCombiningClassMapBorrowed, CanonicalDecompositionBorrowed, Decomposed,
+        };
+        let decompositions = CanonicalDecompositionBorrowed::new();
+        let classes = CanonicalCombiningClassMapBorrowed::new();
+        let nfc = ComposingNormalizerBorrowed::new_nfc();
+        let mut stable = String::new();
+        for character in (0..=u32::from(char::MAX)).filter_map(char::from_u32) {
+            if let Decomposed::Expansion(_, second) = decompositions.decompose(character) {
+                assert!(!is_nfc_stable(second), "{:X}", u32::from(character));
+            }
+            if is_nfc_stable(character) {
+                assert_eq!(classes.get_u8(character), 0, "{:X}", u32::from(character));
+                stable.push(character);
+            }
+        }
+        assert!(nfc.normalize(&stable) == stable.as_str());
+    }
+
+    #[test]
+    fn letters_and_digits_are_what_the_standard_library_calls_them() {
+        for character in (0..=u32::from(char::MAX)).filter_map(char::from_u32) {
+            assert_eq!(
+                is_letter_or_digit(character),
+                character.is_alphanumeric(),
+                "{:X}",
+                u32::from(character)
+            );
+        }
+    }
+
+    #[test]
+    fn the_ascii_prefix_ends_at_the_first_byte_past_ascii() {
+        for length in 0..=40 {
+            for place in 0..=length {
+                let mut bytes = vec![b'a'; length];
+                if let Some(byte) = bytes.get_mut(place) {
+                    *byte = 0xEA;
+                }
+                assert_eq!(ascii_prefix_length(&bytes), place, "{length} {place}");
+            }
+        }
+    }
+
+    #[test]
+    fn every_character_is_lowered_as_the_standard_library_lowers_it() {
+        // `Σ` takes the standard library's own path, so it is left to the mixed test.
+        let mut text = String::new();
+        for character in (0..=u32::from(char::MAX))
+            .filter_map(char::from_u32)
+            .filter(|&character| character != 'Σ')
+        {
+            text.push('a');
+            text.push(character);
+            text.push('B');
+        }
+        let (ours, theirs) = (lowercase(&text), text.to_lowercase());
+        let first_difference = ours
+            .chars()
+            .zip(theirs.chars())
+            .position(|(left, right)| left != right);
+        assert_eq!(first_difference, None);
+        assert_eq!(ours, theirs);
+    }
+
+    #[test]
+    fn mixed_text_and_sigma_are_lowered_as_the_standard_library_lowers_them() {
+        let pieces = [
+            "ΑΣ",
+            "Σ",
+            " ",
+            "ΌΣΟΣ.",
+            "İ",
+            "Ǆ",
+            "지도",
+            "ÉCOLE",
+            "\u{301}",
+            "x",
+            "'",
+            "ẞ",
+        ];
+        let mut seed = 0x9E37_79B9_7F4A_7C15_u64;
+        let mut next = || {
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            seed
+        };
+        let mut texts = vec!["ΑΣ".to_string(), "x ΑΣ'".to_string()];
+        for _ in 0..3_000 {
+            let length = 1 + next() % 8;
+            let text: String = (0..length)
+                .map(|_| {
+                    let at = usize::try_from(next() % pieces.len() as u64).unwrap_or(0);
+                    pieces.get(at).copied().unwrap_or_default()
+                })
+                .collect();
+            texts.push(text);
+        }
+        for text in texts {
+            assert_eq!(lowercase(&text), text.to_lowercase(), "{text:?}");
+        }
+    }
 
     fn overlap(one: &str, other: &str) -> f64 {
         let (one, other) = (title_terms(one), title_terms(other));

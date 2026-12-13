@@ -20,22 +20,29 @@ impl<'a> Line<'a> {
     }
 
     pub fn all_from(text: &'a str, offset: usize) -> Vec<Self> {
-        let mut lines = Vec::new();
+        Self::each_from(text, offset).collect()
+    }
+
+    /// The lines of [`Self::all_from`], one at a time, so a reader that stops early splits no more.
+    pub fn each_from(text: &'a str, offset: usize) -> impl Iterator<Item = Self> {
         let mut start = 0;
-        while start < text.len() {
+        std::iter::from_fn(move || {
+            if start >= text.len() {
+                return None;
+            }
             let rest = text.get(start..).unwrap_or_default();
             let (content, consumed) = match rest.find('\n') {
                 Some(newline) => (rest.get(..newline).unwrap_or_default(), newline + 1),
                 None => (rest, rest.len()),
             };
-            lines.push(Self {
+            let line = Self {
                 text: content.strip_suffix('\r').unwrap_or(content),
                 start: offset + start,
                 end: offset + start + consumed,
-            });
+            };
             start += consumed;
-        }
-        lines
+            Some(line)
+        })
     }
 }
 

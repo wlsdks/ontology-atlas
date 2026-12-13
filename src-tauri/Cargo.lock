@@ -3901,6 +3901,7 @@ dependencies = [
  "answer-format",
  "confined-files",
  "indexmap 2.14.0",
+ "rayon",
  "serde",
  "serde_json",
  "sha2 0.11.1",

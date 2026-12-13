@@ -58,6 +58,8 @@ struct ReadCounts {
     vault_counts_made: usize,
     /// Times the validation's checks were made rather than reused.
     checks_made: usize,
+    /// Wiki pages judged rather than reused.
+    wiki_pages_judged: usize,
 }
 
 fn read_counts(context: &CallContext<'_>) -> Result<ToolOutput, ToolError> {
@@ -68,6 +70,7 @@ fn read_counts(context: &CallContext<'_>) -> Result<ToolOutput, ToolError> {
         body_reads: vault_document::body_reads(),
         checks_made: context.kept_checks().made(),
         vault_counts_made: context.vault_counts().made(),
+        wiki_pages_judged: context.kept_page_checks().judged_pages(),
     })
 }
 

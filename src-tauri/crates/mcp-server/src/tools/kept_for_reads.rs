@@ -47,6 +47,21 @@ impl<T> KeptForReads<T> {
         documents: &[LoadedDocument],
         make: impl FnOnce() -> Result<T, E>,
     ) -> Result<Arc<T>, E> {
+        self.try_of_from(documents, |stale| {
+            // A value that no longer matches the vault is never answered from again; let it go
+            // before the new one is made, so the two are not held at once.
+            drop(stale);
+            make()
+        })
+    }
+
+    /// As [`Self::try_of`], with `make` handed the stale value and the reads it was made from,
+    /// when no answer still holds it, so it can make the new value out of the old.
+    pub fn try_of_from<E>(
+        &self,
+        documents: &[LoadedDocument],
+        make: impl FnOnce(Option<(Vec<LoadedDocument>, T)>) -> Result<T, E>,
+    ) -> Result<Arc<T>, E> {
         let stale = {
             let mut kept = self.kept.lock().unwrap_or_else(PoisonError::into_inner);
             if let Some(kept) = kept
@@ -57,11 +72,13 @@ impl<T> KeptForReads<T> {
             }
             kept.take()
         };
-        // A value that no longer matches the vault is never answered from again; let it go before
-        // the new one is made, so the two are not held at once.
-        drop(stale);
+        let stale = stale.and_then(|kept| {
+            Arc::try_unwrap(kept.value)
+                .ok()
+                .map(|value| (kept.documents, value))
+        });
         self.made.fetch_add(1, Ordering::Relaxed);
-        let value = Arc::new(make()?);
+        let value = Arc::new(make(stale)?);
         let mut kept = self.kept.lock().unwrap_or_else(PoisonError::into_inner);
         *kept = Some(Kept {
             documents: documents.to_vec(),

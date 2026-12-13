@@ -40,6 +40,29 @@ pub(crate) fn hashed_runs(bytes: &[u8]) -> impl Iterator<Item = u64> + '_ {
     })
 }
 
+/// The values of [`hashed_runs`] in another order, from one pass that slides a window of the last
+/// five bytes instead of reading every run again: a body's bits do not depend on the order.
+fn each_hashed_run(bytes: &[u8], mut take: impl FnMut(u64)) {
+    let run_of = |length: usize, window: u64| {
+        let held = window & ((1 << (8 * length)) - 1);
+        ((length as u64) << (8 * length) | held).wrapping_mul(GOLDEN)
+    };
+    let (head, tail) = bytes.split_at(bytes.len().min(LONG_RUN - 1));
+    let mut window = 0u64;
+    for (read, &byte) in head.iter().enumerate() {
+        window = window << 8 | u64::from(byte);
+        if read + 1 >= SHORT_RUN {
+            take(run_of(SHORT_RUN, window));
+        }
+    }
+    // Past the first four bytes every position ends a run of each length.
+    for &byte in tail {
+        window = window << 8 | u64::from(byte);
+        take(run_of(SHORT_RUN, window));
+        take(run_of(LONG_RUN, window));
+    }
+}
+
 impl BodySignature {
     /// The signature of a body already folded (`search_text::folded`). The table has as many bits
     /// as the body has bytes, to the next power of two, between 256 and 65,536.
@@ -51,12 +74,15 @@ impl BodySignature {
         }
         let bit_count_log2 = bits.trailing_zeros();
         let mut words = vec![0u64; bits / 64].into_boxed_slice();
-        for hashed in hashed_runs(bytes) {
+        // The table's length is a power of two, so the mask keeps a word's index inside it and the
+        // lookup below needs no bounds check.
+        let last_word = words.len() - 1;
+        each_hashed_run(bytes, |hashed| {
             let bit = bit_of(hashed, bit_count_log2);
-            if let Some(word) = words.get_mut(bit / 64) {
+            if let Some(word) = words.get_mut((bit / 64) & last_word) {
                 *word |= 1 << (bit % 64);
             }
-        }
+        });
         Self {
             words,
             bit_count_log2,
@@ -85,6 +111,40 @@ fn bit_of(hashed: u64, bit_count_log2: u32) -> usize {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn one_sliding_pass_hashes_the_runs_every_start_reads() {
+        let mut seed = 0x2545_F491_4F6C_DD1Du64;
+        let mut next = || {
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            seed
+        };
+        let mut texts: Vec<Vec<u8>> = [
+            "",
+            "a",
+            "ab",
+            "abc",
+            "abcd",
+            "abcde",
+            "\u{c8fc}\u{bb38} ledger",
+        ]
+        .iter()
+        .map(|text| text.as_bytes().to_vec())
+        .collect();
+        for length in 0..200 {
+            texts.push((0..length).map(|_| next().to_le_bytes()[0]).collect());
+        }
+        for bytes in texts {
+            let mut started: Vec<u64> = hashed_runs(&bytes).collect();
+            let mut slid = Vec::new();
+            each_hashed_run(&bytes, |hashed| slid.push(hashed));
+            started.sort_unstable();
+            slid.sort_unstable();
+            assert_eq!(slid, started, "{bytes:?}");
+        }
+    }
 
     #[test]
     fn a_text_in_the_body_is_never_ruled_out() {

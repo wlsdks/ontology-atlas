@@ -21,6 +21,7 @@ mod compile_issue;
 mod compiled_graph;
 mod graph_compiler;
 mod graph_hash;
+mod graph_recompiler;
 mod identity_error;
 mod query;
 
@@ -31,6 +32,7 @@ pub use compiled_graph::{
     EdgeId, EdgeView, Node, NodeId, Target,
 };
 pub use graph_compiler::compile;
+pub use graph_recompiler::recompile;
 pub use identity_error::{IdentityError, IdentityFault};
 pub use query::{
     containment_reads, is_match_nodes, match_nodes, parse_ignore_patterns, project_holdings,

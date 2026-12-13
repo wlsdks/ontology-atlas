@@ -2,6 +2,75 @@
 
 ## Unreleased
 
+### Changed — a body search lowers text with less work (2026-12-13)
+
+- The first `list_concepts({ mentions })` lowers each body by copying ASCII runs and
+  caseless scripts (Hangul, kana, Han) as they are, and lowers the rest a character
+  at a time; a text holding `Σ` is lowered as before. A body's checks on load lower
+  each line the same way. Answers are unchanged. On a 50,000-file vault the first
+  search of a phrase takes 1.6 s of CPU, from 1.8 to 2.1, and the first concept read
+  2.0 to 2.2 s, from 2.3.
+- A lowered body made only of characters that Unicode normalization cannot change
+  (below U+0300, Hangul syllables, the main Han block) skips that normalization, and a
+  body's fingerprint is built with less work: the first search of a phrase takes
+  about 6% less CPU again.
+- On load, a frontmatter value is checked for a broken quote only when it starts with
+  one, and a body line is searched for the kind contract's long link only when it
+  holds its `#`: the first concept read takes about a tenth less CPU (1.7 s, from 1.9).
+- Lowering a body finds the end of an ASCII run sixteen bytes at a time: the first
+  search of a phrase takes about 3% less CPU on an English vault and about a tenth
+  less on a mixed Korean and English one. A body's fingerprint is built without
+  checking, at every byte, whether a run has started: a few percent less again.
+- Telling letters and digits apart answers Hangul syllables and the main Han block
+  from their ranges: the first concept read takes a few percent less CPU.
+- Reading a file's frontmatter splits its lines only as far as the closing `---`,
+  where it split the whole body too, and a quoted value's closing quote is found
+  without copying the value: the first concept read of a vault with long bodies takes
+  about 5% less CPU.
+
+### Changed — a graph after an edit is patched, not compiled again (2026-12-13)
+
+- When the files that changed since the last graph call keep what node identity is
+  made of (their slug, whether they are nodes, `uid:`, `merged_uids:` and `slug:`), the
+  server reads only those files again and fits their edges and issues into the graph
+  it kept; otherwise it compiles the vault as before. Answers and `graphHash` are
+  unchanged. On a 50,000-file vault the first graph call after a one-file edit takes
+  280 to 330 ms of CPU, from 650 to 900.
+
+### Changed — a first load judges bodies with less work (2026-12-13)
+
+- Each body's checks normalize a heading once, match heading names without building
+  text, reuse each kind's starter template instead of rebuilding it per file, and
+  count a definition's new words in place, stopping once there are enough. Answers
+  are unchanged. On a 50,000-file vault the first concept read after start takes
+  about a third less CPU (2.3 to 2.4 s, from 3.4 to 3.7).
+
+### Changed — the first body search reads less (2026-12-13)
+
+- `list_concepts({ mentions })` finds the body of each file it reads by its fences
+  alone, without parsing the frontmatter again, and fingerprints a body in one pass.
+  Answers are unchanged. On a 50,000-file vault the first search of a phrase takes
+  about half the CPU it did (2.0 to 2.8 s, from 3.6 to 5.0); later searches are as fast
+  as before.
+
+### Changed — a graph is compiled on every core (2026-12-13)
+
+- The graph compile reads each node's edges, resolves names, sorts and writes the
+  graph hash's text on every core, and puts in order only the uids that are in fault.
+  Answers and `graphHash` are unchanged. On a 50,000-file vault the first graph call
+  after a one-file edit waits about half as long (440 to 560 ms on four cores, from
+  870 to 1,050); its CPU time falls by about a tenth.
+
+### Changed — `validate_wiki` judges only the pages that changed (2026-12-13)
+
+- The server keeps each wiki page's own check for the session and judges a page again
+  only when its file changed, or when the raw sources or the concepts every page is
+  judged against changed; the folder's findings are kept while every page's check is.
+  A check is kept only when the text it judged is the bytes the page was read from.
+  Answers are unchanged. On a 50,000-file library vault a repeat call takes 70 to 80 ms
+  of CPU, not about 600, and a call after one page is edited 130 to 140 ms; resident
+  memory grows by about 7 MB.
+
 ### Changed — a write names one next step (2026-11-28)
 
 - `rename_concept`, `merge_concepts`, `delete_concept` and `absorb_document` answer
