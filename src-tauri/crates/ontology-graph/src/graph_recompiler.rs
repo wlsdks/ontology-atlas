@@ -630,6 +630,14 @@ mod tests {
         fs::write(&path, node("Body.")).expect("file");
         let page = "---\ntitle: Page\ndepends_on: pay\n---\nBody.\n";
         fs::write(folder.path().join("elements/cafe\u{301}.md"), page).expect("file");
+        // A normalization-insensitive disk (APFS) stores both spellings as one file, so the page
+        // replaced the node and no two files share the slug there.
+        let files = fs::read_dir(folder.path().join("elements"))
+            .expect("folder")
+            .count();
+        if files < 2 {
+            return;
+        }
         let cache = DocumentCache::new();
         let documents = read(folder.path(), &cache);
         let graph = compile(&documents).expect("compiles");
