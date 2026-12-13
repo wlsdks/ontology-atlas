@@ -1,7 +1,7 @@
 //! A file's declarations with their line numbers, whatever its language: from the syntax tree for
 //! the eight languages `source-scan` parses, from headings for Markdown, and from a line scan for
-//! the two languages with no grammar here (Ruby and C#). A language with none of these gets no
-//! declarations and says so by its language word, `unknown`: "not outlined", never "no
+//! the three languages with no grammar here (Ruby, C# and PHP). A language with none of these gets
+//! no declarations and says so by its language word, `unknown`: "not outlined", never "no
 //! declarations".
 
 use std::sync::LazyLock;
@@ -93,6 +93,7 @@ enum Scanner {
     Markdown,
     Ruby,
     CSharp,
+    Php,
 }
 
 fn language_of(path: &str) -> (&'static str, Option<Scanner>) {
@@ -114,6 +115,7 @@ fn language_of(path: &str) -> (&'static str, Option<Scanner>) {
         ".md" | ".markdown" => ("markdown", Some(Scanner::Markdown)),
         ".rb" => ("ruby", Some(Scanner::Ruby)),
         ".cs" => ("csharp", Some(Scanner::CSharp)),
+        ".php" => ("php", Some(Scanner::Php)),
         _ => ("unknown", None),
     }
 }
@@ -121,7 +123,10 @@ fn language_of(path: &str) -> (&'static str, Option<Scanner>) {
 /// Whether the declarations of `path` come from a line scanner and not from a syntax tree, so a
 /// reader that has the survey's trees must still read the file for them.
 pub fn is_line_scanned(path: &str) -> bool {
-    matches!(language_of(path).1, Some(Scanner::Ruby | Scanner::CSharp))
+    matches!(
+        language_of(path).1,
+        Some(Scanner::Ruby | Scanner::CSharp | Scanner::Php)
+    )
 }
 
 fn indent_of(line: &str) -> usize {
@@ -169,6 +174,7 @@ pub fn outline_file(text: &str, path: &str) -> FileOutline {
         Scanner::Markdown => scan_lines(text, language, markdown_sections),
         Scanner::Ruby => scan_lines(text, language, ruby_declarations),
         Scanner::CSharp => scan_lines(text, language, curly_brace_declarations),
+        Scanner::Php => scan_lines(text, language, php_declarations),
     }
 }
 
@@ -272,6 +278,52 @@ fn ruby_declarations(lines: &[&str], out: &mut Collector) {
         }
         if let Some(name) = RUBY_DEF.captures(trimmed).and_then(|found| found.get(1)) {
             let kind = if indent == 0 {
+                OutlineKind::Function
+            } else {
+                OutlineKind::Method
+            };
+            out.add(index, kind, name.as_str(), line);
+        }
+    }
+}
+
+static PHP_TYPE: LazyLock<Regex> = LazyLock::new(|| {
+    js_regex(r"^(?:(?:abstract|final|readonly)\s+)*(class|interface|trait|enum)\s+([A-Za-z_]\w*)")
+});
+/// A named `function`; a closure (`function (`) names nothing a read could ask for.
+static PHP_FUNCTION: LazyLock<Regex> = LazyLock::new(|| {
+    js_regex(
+        r"^(?:(?:public|protected|private|static|abstract|final|readonly)\s+)*function\s+&?\s*([A-Za-z_]\w*)\s*\(",
+    )
+});
+
+fn php_declarations(lines: &[&str], out: &mut Collector) {
+    for (index, line) in lines.iter().enumerate() {
+        let trimmed = trim_js(line);
+        if trimmed.is_empty()
+            || trimmed.starts_with("//")
+            || trimmed.starts_with('#')
+            || trimmed.starts_with("/*")
+            || trimmed.starts_with('*')
+        {
+            continue;
+        }
+        if let Some(found) = PHP_TYPE.captures(trimmed) {
+            let kind = match found.get(1).map_or("", |word| word.as_str()) {
+                "interface" => OutlineKind::Interface,
+                "enum" => OutlineKind::Enum,
+                _ => OutlineKind::Class,
+            };
+            if let Some(name) = found.get(2) {
+                out.add(index, kind, name.as_str(), line);
+            }
+            continue;
+        }
+        if let Some(name) = PHP_FUNCTION
+            .captures(trimmed)
+            .and_then(|found| found.get(1))
+        {
+            let kind = if indent_of(line) == 0 {
                 OutlineKind::Function
             } else {
                 OutlineKind::Method
@@ -424,5 +476,29 @@ mod tests {
             (unknown.language, unknown.declarations.len()),
             ("unknown", 0)
         );
+    }
+
+    #[test]
+    fn a_php_file_lists_its_types_functions_and_methods_and_never_a_closure_or_a_comment() {
+        let text = "<?php\n\nnamespace Shop\\Services;\n\n// function commented()\nfinal class InventoryService extends BaseService\n{\n\tpublic function AddItem(int $id, float $amount)\n\t{\n\t\t$log = function ($row) { return $row; };\n\t}\n\n\tprivate static function &locate($id)\n\t{\n\t}\n}\n\ninterface Printer {}\ntrait Audited {}\nenum Unit: string {}\nfunction helper() {}\n";
+        let outline = outline_file(text, "services/InventoryService.php");
+        assert_eq!(outline.language, "php");
+        assert_eq!(
+            outline
+                .declarations
+                .iter()
+                .map(|d| (d.line, d.kind.word(), d.name.as_str()))
+                .collect::<Vec<_>>(),
+            [
+                (6, "class", "InventoryService"),
+                (8, "method", "AddItem"),
+                (13, "method", "locate"),
+                (18, "interface", "Printer"),
+                (19, "class", "Audited"),
+                (20, "enum", "Unit"),
+                (21, "function", "helper"),
+            ]
+        );
+        assert!(is_line_scanned("services/InventoryService.php"));
     }
 }

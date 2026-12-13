@@ -10,7 +10,7 @@ with the code around it, or a line range, each cut to byte limits and cited by p
 | `refusal_reason` | The reasons a read has no row, as the answer words them |
 | `opened_file` | A file opened once under the policy and the confined read, decoded, split and outlined |
 | `source_lines` | The text as the lines a read quotes, each with its terminator |
-| `file_outline` | The declarations of a file: the syntax tree for eight languages (`source-scan`), headings for Markdown, line scanners for Ruby and C# |
+| `file_outline` | The declarations of a file: the syntax tree for eight languages (`source-scan`), headings for Markdown, line scanners for Ruby, C# and PHP |
 | `declaration_span` | Where a declaration ends and which one a symbol names |
 | `read_one` | One selector's read and its byte limits |
 | `read_environment` | What the selectors of one call share: the root, the opened files, the product index |

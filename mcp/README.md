@@ -1043,7 +1043,7 @@ refuses with the same reasons. The row carries `status: "outlined"`,
 `language`, `declarationCount`, and `truncated` (a line read's pinned citation carries the hash)
 when the 400-declaration ceiling or the 16 KiB outline budget cut the list
 short. Declarations come from the file's syntax tree for JavaScript/TypeScript, Python, Go, Rust,
-Java and Kotlin, from headings for Markdown, and from a deterministic line scan for Ruby and C#
+Java and Kotlin, from headings for Markdown, and from a deterministic line scan for Ruby, C# and PHP
 (`src-tauri/crates/source-reads/src/file_outline.rs`), in time linear in the file (a line over 1,000 characters, minified or generated code, is skipped and the row says `truncated`); a missing declaration is not
 evidence of absence, an unscanned language returns an empty list, and an outline
 mints no citation, so it supports no claim.
