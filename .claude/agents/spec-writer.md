@@ -113,6 +113,12 @@ is a new spec that names the old one in `supersedes`.
   what is true and what acting does, names the documents it means, and uses no
   word the person has not seen on screen; an error says what failed and how to
   recover, and keeps what the person typed.
+- **Error tone**: an error makes the situation its subject, not the person:
+  what did not work, why, and what to do next, in everyday words ("This code
+  expired on Dec 1. Try another code."), never system words that blame or must
+  be translated ("invalid", "wrong", "cannot be processed"). A polite ending or
+  an apology does not soften a sentence that still blames and offers no next
+  step.
 - **Edge cases**: zero, one, and the largest measured count; first run; Hangul
   input; a moved, renamed, or unreadable folder; two edits at once; offline.
 - **Out of scope**: what could reasonably be in scope and is not, each with its

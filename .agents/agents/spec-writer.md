@@ -109,6 +109,11 @@ is a new spec that names the old one in `supersedes`.
   the spec. Each line states the fact and what acting does, names the documents
   it refers to, and avoids terms the person has not seen on screen; an error
   names the failure and the way to recover, and keeps the person's input.
+- Error tone: the situation is the subject, never the person. Say what did not
+  work, why, and the next step in everyday words ("This code expired on Dec 1.
+  Try another code."); avoid blaming system words ("invalid", "wrong",
+  "cannot be processed"). A polite ending or apology does not fix a sentence
+  that still blames and gives no next step.
 - Edge cases: empty, single, and largest measured counts; first run; Hangul
   input; a folder moved, renamed, or unreadable; concurrent edits; offline.
 - Out of scope: plausible inclusions deliberately left out, each with a reason.
