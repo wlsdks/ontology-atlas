@@ -26,6 +26,7 @@ type LaunchFrame = {
   liftedBy: string | null;
   reading: string | null;
   shellInert: boolean;
+  movingUnderCover: string[];
   speakingOutsideCover: number;
   focusInShell: boolean;
   focused: string;
@@ -76,6 +77,13 @@ async function recordLaunches(page: Page): Promise<void> {
         liftedBy: cover?.getAttribute('data-cold-start-lift') ?? null,
         reading: document.querySelector('[data-vault-load-progress]')?.getAttribute('data-vault-load-progress') ?? null,
         shellInert: document.querySelector('[data-app-shell-pane-frame]')?.closest('[inert]') != null,
+        movingUnderCover: coverIsUp(cover) ? document.getAnimations().flatMap((motion) => {
+          const effect = motion.effect as KeyframeEffect | null;
+          const timed = motion instanceof CSSAnimation || motion instanceof CSSTransition;
+          const greets = effect?.target?.classList.contains('atlas-moru-greeting');
+          if (!timed || greets || !effect?.target?.closest('#root')) return [];
+          return Number(effect.getTiming().duration) > 1 ? [motion instanceof CSSAnimation ? motion.animationName : motion.transitionProperty] : [];
+        }) : [],
         speakingOutsideCover: [...document.querySelectorAll('[role="status"], [aria-live]')].filter(
           (region) => !cover?.contains(region) && !region.closest('[inert], [aria-hidden="true"]') && (region.textContent ?? '').trim() !== '',
         ).length,
@@ -102,12 +110,13 @@ function framesSeeing(frames: LaunchFrame[], layer: LaunchFrame['layer']): numbe
   return frames.flatMap((frame, index) => (frame.layer === layer ? [index] : []));
 }
 
-/** Under the cover the shell takes no focus and says nothing; the cover is the one surface. */
+/** Under the cover the shell takes no focus, says nothing and moves nothing; the cover is the one surface. */
 function expectTheCoverIsModal(frames: LaunchFrame[]): void {
   const covered = frames.filter((frame) => frame.coverUp);
   expect(covered.length, 'the cover was never seen up').toBeGreaterThan(0);
   expect(covered.filter((frame) => !frame.shellInert), 'the shell took input under the cover').toEqual([]);
   expect(covered.filter((frame) => frame.speakingOutsideCover > 0), 'a status under the cover spoke beside it').toEqual([]);
+  expect(covered.flatMap((frame) => frame.movingUnderCover), 'something moved under the cover, which keeps its layers in memory').toEqual([]);
   expect(covered.filter((frame) => frame.focusInShell), 'focus reached the shell under the cover').toEqual([]);
 }
 

@@ -204,7 +204,8 @@ export function MeaningRunStage({
       aria-label={t('stageLabel')}
       data-testid="meaning-run-stage"
       data-stage-step={finished ? 'done' : stage.step ?? 'waiting'}
-      className="relative mt-1 flex items-start gap-3 overflow-hidden rounded-panel border border-[color:var(--color-indigo-line-a22)] bg-[color:var(--color-panel)] p-3"
+      // A layer of its own, so a step's pulse, a new file or the finish repaints this box and not the whole desk.
+      className="relative mt-1 flex items-start gap-3 overflow-hidden rounded-panel border border-[color:var(--color-indigo-line-a22)] bg-[color:var(--color-panel)] p-3 will-change-transform"
     >
       <span aria-hidden className="pointer-events-none absolute -left-10 -top-12 size-40 rounded-full bg-[radial-gradient(closest-side,var(--color-indigo-a14),transparent)]" />
       <StageMoru clip={clipOf(stage.step, finished)} />

@@ -334,3 +334,23 @@ test('a first preparation that finishes in view says what is ready, and Ask a qu
   await expect(page.getByTestId('meaning-run-stage')).toHaveCount(0);
   await expect(page.getByTestId('meaning-desk-sentence')).toHaveText('Searching by words and by meaning');
 });
+
+test('opens on a running preparation with the trail already in its place', async ({ page }) => {
+  await page.addInitScript(() => {
+    const target = window as unknown as { __trailTops: number[] };
+    target.__trailTops = [];
+    const tick = () => {
+      // The line's foot is what the trail stands on; the trail itself rises a few pixels as it enters.
+      const foot = document.querySelector('[data-testid="meaning-desk-line"]')?.getBoundingClientRect().bottom;
+      if (foot !== undefined && document.querySelector('[data-testid="question-desk-entry"]')) target.__trailTops.push(Math.round(foot));
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
+  await openDesk(page, { status: LIBRARY_VECTOR_SCRIPT.preparingMeasured }, { source: { kind: 'builtin' }, paused: false });
+  await expect(page.getByTestId('meaning-run-stage')).toBeVisible();
+  const tops = () => page.evaluate(() => (window as unknown as { __trailTops: number[] }).__trailTops);
+  // Past the whole growth a later box takes, so a slide or a jump would be among the frames.
+  await expect.poll(async () => (await tops()).length).toBeGreaterThan(60);
+  expect([...new Set(await tops())], 'the trail moved after it was drawn').toHaveLength(1);
+});

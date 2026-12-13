@@ -66,6 +66,27 @@
     animation: overlayFadeOut calc(var(--motion-base) / 2) var(--motion-ease) both;
   }
 
+  /*
+   * What the launch cover hides stays still (`ColdStartCover`). Transitions are off outright: a short duration
+   * instead would start one on every element that changes. Animations stand at their end by their times, since one
+   * put back by name would start over in sight, while one given its time back goes on where its own clock stands.
+   */
+  html[data-launch-cover] #root *,
+  html[data-launch-cover] #root *::before,
+  html[data-launch-cover] #root *::after {
+    transition: none !important;
+  }
+
+  /* Only while it hides everything: a loading stand-in may be what it leaves behind, and that one must move.
+     Moru's one greeting keeps its time, or it would be over before anyone saw it. */
+  html[data-launch-cover='whole'] #root *:not(.atlas-moru-greeting),
+  html[data-launch-cover='whole'] #root *::before,
+  html[data-launch-cover='whole'] #root *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+  }
+
   /* Route loading subtitle — most entries finish within 400ms, so we stay silent before that.
      Rendering immediately causes subtitles to flash on every normal entry, which is worse
      than the blank screen we aimed to fix.
