@@ -1148,6 +1148,26 @@ describe("name sides under lit lines", () => {
   ];
   const hubModel = modelOf(hub, hubEdges);
 
+  it("keeps the selected name, and the caption of the concepts outside every domain, clear of the selection ring", () => {
+    const contains = (from: string, to: string): Edge => ({ from, to, type: "contains" });
+    const model = modelOf(
+      [{ id: "p", kind: "project" }, { id: "d", kind: "domain" }, { id: "s", kind: "capability" }, { id: "e", kind: "element" }, { id: "lone", kind: "capability" }],
+      [contains("p", "d"), contains("d", "s"), contains("s", "e")],
+    );
+    const layout = layoutOf(model);
+    const t = TOKENS.paint;
+    for (const [id, roles] of [["lone", ["orphans", "element"]], ["s", ["capability"]], ["e", ["element"]]] as const) {
+      const { names } = namesAt(model, layout, 1, id);
+      const own = names.filter((n) => n.id === id && n.role !== "reach");
+      expect(own.map((n) => n.role), id).toEqual(roles);
+      for (const n of own) {
+        // The glyphs' own edge: the box carries the pad.
+        const apart = Math.max(n.box.minX + t.namePadPx, -n.box.maxX + t.namePadPx, n.box.minY + t.namePadPx, -n.box.maxY + t.namePadPx);
+        expect(apart, `${n.role} of ${id}`).toBeGreaterThanOrEqual(selectedDiscRadius(4, t, 1) + t.selectedRingGapPx + t.selectedRingPx + t.nameGapPx - 1e-6);
+      }
+    }
+  });
+
   it("keeps every lit name off every lit line unless it draws backed, and the selected name clear of its domain's name", () => {
     const layout = layoutOf(hubModel);
     const lines = resolveGraphAttention(hubModel, "s", true).lines;
