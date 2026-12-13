@@ -110,6 +110,8 @@ export interface FullDetailProps {
    * exists (web) a card says why the code is not read here.
    */
   codePath?: string | null;
+  /** The cited file that changed, or left its path, after the document was written; the panel's code row says the same. */
+  changedEvidence?: { path: string; gone: boolean } | null;
   /** Same public, versioned receipt the compact project inspector and agent
    * brief consume. The private binding envelope is intentionally not part of
    * this prop. */
@@ -147,6 +149,7 @@ export function FullDetail({
   mentionDocumentAddress = null,
   codeLocations = [],
   codePath = null,
+  changedEvidence = null,
   projectSource = null,
   projectSourceLabels = null,
   projectSourceBusy = false,
@@ -159,6 +162,7 @@ export function FullDetail({
   // Same editProvenance namespace as DocFrontmatterBlock and OntologyMapDetailPanel, so the
   // three cannot drift.
   const tProvenance = useTranslations("editProvenance");
+  const tCode = useTranslations("codeReader");
   const tDatasheet = useTranslations("topology.nodeDatasheet");
   const getKindLabel = useOntologyKindLabel();
   const { show } = useToast();
@@ -423,7 +427,7 @@ export function FullDetail({
           </code>
         </section>
 
-        {codePaths.length > 0 ? (
+        {codePaths.length > 0 || changedEvidence ? (
           <section data-fulldetail-code-locations className={SECTION_CLASS}>
             <h3 className={SECTION_HEADING_CLASS}>{t("codeLocations.heading")}</h3>
             <ul className="-mx-1.5 mt-1.5 flex flex-col gap-1">
@@ -436,6 +440,19 @@ export function FullDetail({
                 />
               ))}
             </ul>
+            {changedEvidence ? (
+              <p
+                data-testid="full-detail-code-changed"
+                className="mt-1.5 flex min-w-0 items-start gap-2 text-label leading-label text-[color:var(--map-panel-text-secondary)]"
+              >
+                <span className="flex h-[1lh] shrink-0 items-center" aria-hidden>
+                  <span className="h-1.5 w-1.5 rounded-full bg-[color:var(--color-status-warning)]" />
+                </span>
+                <span className="min-w-0 break-words">
+                  {tCode(changedEvidence.gone ? "row.gone" : "row.changed", { path: changedEvidence.path })}
+                </span>
+              </p>
+            ) : null}
           </section>
         ) : null}
 

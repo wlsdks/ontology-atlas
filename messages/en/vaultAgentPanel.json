@@ -73,6 +73,8 @@
     "missingDefinition": "Nobody has written down what \"{title}\" means. Draft it for me",
     "missingDomain": "\"{title}\" is not filed under any group yet. Find where it belongs",
     "missingRelations": "Check whether \"{title}\" is missing any links",
+    "codeChanged": "Check whether \"{title}\" is still right after {path} changed",
+    "codeGone": "The file \"{title}\" rests on, {path}, is no longer there. Find where it went",
     "mapReview": "What looks most wrong on this map right now?",
     "emptyVault": "This folder is still empty. Help me work out what this product is first"
   },

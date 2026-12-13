@@ -73,6 +73,8 @@
     "missingDefinition": "还没有人写下“{title}”是什么意思。请帮我起草",
     "missingDomain": "“{title}”还没有归入任何分组。请找出它该放在哪里",
     "missingRelations": "检查“{title}”是否缺少关联",
+    "codeChanged": "检查 {path} 更改后，“{title}”的说明是否仍然正确",
+    "codeGone": "“{title}”所依据的 {path} 已不在原处。请找出它去了哪里",
     "mapReview": "这张地图上现在哪里最不对劲？",
     "emptyVault": "这个文件夹还是空的。请先帮我理清这个产品是什么"
   },

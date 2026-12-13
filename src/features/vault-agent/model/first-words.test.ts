@@ -16,6 +16,8 @@ const labels: FirstWordsLabels = {
   missingDefinition: (title) => `def:${title}`,
   missingDomain: (title) => `domain:${title}`,
   missingRelations: (title) => `rel:${title}`,
+  codeChanged: (title, path) => `changed:${title}:${path}`,
+  codeGone: (title, path) => `gone:${title}:${path}`,
   mapReview: 'map',
   emptyVault: 'empty',
 };
@@ -131,6 +133,17 @@ describe('buildFirstWords', () => {
     );
     expect(intent?.kind).toBe('missing-relations');
     expect(sentenceForIntent(intent!, labels)).toBe('rel:pay');
+  });
+
+  it('asks about the cited file the screen says changed or is gone', () => {
+    const ask = (moved: { path: string; gone: boolean }, findings: readonly string[] = []) =>
+      sentenceForIntent(
+        screenIntentFor(node({ title: 'pay' }), facts({ 'capabilities/pay': { findings } as never }), moved)!,
+        labels,
+      );
+    expect(ask({ path: 'src/pay.ts', gone: false })).toBe('changed:pay:src/pay.ts');
+    expect(ask({ path: 'src/pay.ts', gone: true })).toBe('gone:pay:src/pay.ts');
+    expect(ask({ path: 'src/pay.ts', gone: false }, ['definition-missing'])).toBe('def:pay');
   });
 
   it('orders chips by name so the same folder yields the same order', () => {

@@ -7,7 +7,7 @@ import type { useTopologyPreferences } from "../use-topology-preferences";
 import type { useTopologyVaultReadModel } from "../use-topology-vault-read-model";
 
 import { resolveNodeAgentTarget } from "@/entities/knowledge-graph";
-import { buildBusinessFlowRequest, nodeIntent, screenIntentFor, sentenceForIntent, type FirstWordsLabels, type ScreenContextSnapshot } from "@/features/vault-agent";
+import { buildBusinessFlowRequest, nodeIntent, screenIntentFor, sentenceForIntent, type FirstWordsLabels, type MovedEvidence, type ScreenContextSnapshot } from "@/features/vault-agent";
 import { projectRootForVault } from "@/features/acp-session";
 import { buildFromCodePrompt, isBuildFromCodePrompt } from "@/features/first-run-starter";
 import { consumeQueuedAgentChatIntent, subscribeAgentChatIntent, type AgentChatIntentMode } from "@/shared/lib/agent-chat/agent-chat-intent";
@@ -144,14 +144,16 @@ export function useTopologyAgentOrchestration({
       missingDefinition: (title) => tAgent("firstWords.missingDefinition", { title }),
       missingDomain: (title) => tAgent("firstWords.missingDomain", { title }),
       missingRelations: (title) => tAgent("firstWords.missingRelations", { title }),
+      codeChanged: (title, path) => tAgent("firstWords.codeChanged", { title, path }),
+      codeGone: (title, path) => tAgent("firstWords.codeGone", { title, path }),
       mapReview: tAgent("firstWords.mapReview"),
       emptyVault: tAgent("firstWords.emptyVault"),
     }),
     [tAgent],
   );
 
-  const askAgentAboutSelectedNode = useCallback(() => {
-    const intent = screenIntentFor(selectedOntologyNode, vaultConceptFactsRef.current);
+  const askAgentAboutSelectedNode = useCallback((moved: MovedEvidence | null) => {
+    const intent = screenIntentFor(selectedOntologyNode, vaultConceptFactsRef.current, moved);
     if (!intent) return;
     setVaultAgentPrefill({
       text: sentenceForIntent(intent, firstWordsLabels),

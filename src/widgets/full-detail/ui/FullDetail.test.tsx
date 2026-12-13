@@ -77,6 +77,7 @@ const messages = {
   topology: {
     nodeDatasheet: { noConnections: "아직 기록된 관계 없음" },
   },
+  codeReader: koMessages.codeReader,
   editProvenance: {
     prefix: "마지막 편집",
     subjectAgent: "AI 에이전트",
@@ -440,6 +441,11 @@ describe('FullDetail code location section', () => {
     expect(screen.getByText("코드 위치")).toBeInTheDocument();
     expect(screen.getByText("mcp/src/index.js")).toBeInTheDocument();
     expect(screen.getByText("mcp/src/verify.mjs")).toBeInTheDocument();
+  });
+
+  it("says which cited file changed after the document, as the map panel does", () => {
+    renderFullDetail({ codeLocations: ["src/a.ts"], changedEvidence: { path: "src/a.ts", gone: false } });
+    expect(screen.getByTestId("full-detail-code-changed")).toHaveTextContent("이 문서를 쓴 뒤에 src/a.ts 파일이 바뀌었어요.");
   });
 
   it("omits the section entirely when codeLocations is empty or omitted", () => {

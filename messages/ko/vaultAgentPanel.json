@@ -73,6 +73,8 @@
     "missingDefinition": "「{title}」의 뜻이 아직 안 적혀 있어요. 초안을 제안해 줘",
     "missingDomain": "「{title}」의 소속이 아직 안 적혀 있어요. 어울리는 묶음을 찾아 줘",
     "missingRelations": "「{title}」에 빠진 연결이 있는지 봐 줘",
+    "codeChanged": "{path} 파일이 바뀐 뒤에도 「{title}」의 설명이 맞는지 확인해 줘",
+    "codeGone": "「{title}」의 근거인 {path} 파일이 그 자리에 없어요. 어디로 갔는지 찾아 줘",
     "mapReview": "이 지도에서 지금 제일 이상한 곳이 어디야?",
     "emptyVault": "이 폴더는 아직 비어 있어요. 무엇을 만드는 제품인지부터 같이 정리해 줘"
   },

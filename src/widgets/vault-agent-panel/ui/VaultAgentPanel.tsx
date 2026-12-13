@@ -190,6 +190,8 @@ export function VaultAgentPanel({
           missingDefinition: (title) => t('firstWords.missingDefinition', { title }),
           missingDomain: (title) => t('firstWords.missingDomain', { title }),
           missingRelations: (title) => t('firstWords.missingRelations', { title }),
+          codeChanged: (title, path) => t('firstWords.codeChanged', { title, path }),
+          codeGone: (title, path) => t('firstWords.codeGone', { title, path }),
           mapReview: t('firstWords.mapReview'),
           emptyVault: t('firstWords.emptyVault'),
         },
