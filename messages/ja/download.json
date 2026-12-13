@@ -339,6 +339,7 @@
     "macUpdateNote": "新しいバージョンが出るとアプリが知らせ、インストールもアプリ内で完了します。",
     "windowsUnsignedNote": "このベータ版は署名されていないため、SmartScreenがインストーラーを止めることがあります。「詳細情報」を押してから「実行」を選んでください。組織が管理するPCでは実行できない場合があります。",
     "windowsUpdateNote": "ベータ版は自動では更新されません。新しいバージョンが出たら、このページからダウンロードし直してください。",
+    "windowsSigningNote": "SignPath Foundationの無料コード署名を申請しています。詳しくは<policy>コード署名ポリシー</policy>をご覧ください。",
     "linuxAppImageNote": "AppImageはインストールせずに実行できます。libfuse2(Ubuntu 24.04ではlibfuse2t64)が必要で、メニュー項目は追加されません。WebKitGTKを同梱しているため、その部分はAtlasの新しいリリースでのみ更新されます。",
     "linuxUpdateNote": "新しいバージョンが出るとアプリが知らせます。AppImageは自分のファイルを置き換え、debとrpmではアプリがパッケージをダウンロードして、インストール用のコマンドを1行表示します。",
     "notInRelease": "{tag}には{platform}用のファイルがありません。公開されるまでは、<sample>サンプル地図</sample>を見るか、<guide>ソースコードからMCPサーバーを動かす</guide>ことができます。",

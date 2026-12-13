@@ -26,7 +26,8 @@
     "fromYourRepo": "내 코드로 첫 지도 만들기",
     "connectAgent": "MCP로 코딩 에이전트 연결하기",
     "growingVault": "코드가 바뀔 때 지도 최신으로 유지하기",
-    "trust": "데이터·개인정보·안전"
+    "trust": "데이터·개인정보·안전",
+    "codeSigning": "코드 서명 정책"
   },
   "guidePrev": "이전 장",
   "guideNext": "다음 장",

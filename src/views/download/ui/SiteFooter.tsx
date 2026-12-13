@@ -2,11 +2,13 @@ import { useTranslations } from 'use-intl';
 import { cn } from '@/shared/lib/cn';
 import { PAGE_COLUMN, PAGE_GUTTER } from '@/shared/lib/public-pages/gateway-frame';
 import { GatewayReadingLinks } from '@/widgets/gateway-chrome';
+import { Link } from '@/shared/ui/routing/link';
 import { controlClass } from '@/shared/ui/control-class';
 import { AtlasSymbol } from '@/shared/ui/marks/brand-mark';
 import { MotionToggle } from '@/shared/ui/controls/motion-toggle';
 
 const THIRD_PARTY_LICENSES_HREF = '/third-party-licenses.txt';
+const FOOTER_LINK_CLASS = cn(controlClass({ shape: 'link', tone: 'secondary', hoverInk: 'strong' }), 'touch-hit-expand');
 
 /** The site pages' footer; a page whose loops need a visible pause passes the toggle's labels. */
 export function SiteFooter({ motionLabels }: { motionLabels?: { pause: string; play: string } }) {
@@ -41,10 +43,32 @@ export function SiteFooter({ motionLabels }: { motionLabels?: { pause: string; p
                 <a
                   href={THIRD_PARTY_LICENSES_HREF}
                   data-testid="download-footer-third-party-licenses"
-                  className={cn(controlClass({ shape: 'link', tone: 'secondary', hoverInk: 'strong' }), 'touch-hit-expand')}
+                  className={FOOTER_LINK_CLASS}
                 >
                   {tFooter('thirdPartyLicenses')}
                 </a>
+                <span aria-hidden className="text-[color:var(--color-text-quaternary)]">
+                  ·
+                </span>
+                <Link
+                  to="/$locale/guide/$segment/"
+                  params={{ segment: 'code-signing' }}
+                  data-testid="download-footer-code-signing"
+                  className={FOOTER_LINK_CLASS}
+                >
+                  {tFooter('codeSigning')}
+                </Link>
+                <span aria-hidden className="text-[color:var(--color-text-quaternary)]">
+                  ·
+                </span>
+                <Link
+                  to="/$locale/guide/$segment/"
+                  params={{ segment: 'trust' }}
+                  data-testid="download-footer-privacy"
+                  className={FOOTER_LINK_CLASS}
+                >
+                  {tFooter('privacy')}
+                </Link>
               </p>
               <p>{tFooter('stack')}</p>
               {motionLabels ? (

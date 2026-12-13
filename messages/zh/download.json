@@ -339,6 +339,7 @@
     "macUpdateNote": "有新版本时，应用会提示你，并在应用内完成安装。",
     "windowsUnsignedNote": "这个测试版尚未签名，SmartScreen 可能会拦截安装程序。请点“更多信息”，再选“仍要运行”。由组织管理的电脑可能不允许这样做。",
     "windowsUpdateNote": "测试版不会自动更新。有新版本时，请在本页重新下载。",
+    "windowsSigningNote": "项目正在向 SignPath Foundation 申请免费代码签名，详见 <policy>《代码签名政策》</policy>。",
     "linuxAppImageNote": "AppImage 无需安装即可运行。它需要 libfuse2(Ubuntu 24.04 上为 libfuse2t64)，不会添加菜单项，并自带 WebKitGTK，这一部分只随 Atlas 的新版本更新。",
     "linuxUpdateNote": "有新版本时，应用会提示你。AppImage 会替换自身的文件；.deb 和 .rpm 则由应用下载安装包，并显示一条安装命令。",
     "notInRelease": "{tag} 没有 {platform} 文件。在它发布之前，你可以 <sample>“查看示例地图”</sample>，或 <guide>“从源代码运行 MCP 服务器”</guide>。",

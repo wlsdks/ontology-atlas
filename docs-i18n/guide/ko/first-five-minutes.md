@@ -16,7 +16,7 @@ macOS 빌드는 Apple Silicon용이고 서명과 공증을 마쳤어요. Windows
 앱에 있어요. 웹 페이지는 내 폴더를 열지 않아요. ontologyatlas.com은 Atlas를
 소개하고 앱을 내려받게 해 줄 뿐이에요.
 
-Linux와 Intel Mac용 앱은 없어요. 그럴 때는 아래 샘플 지도를 보거나, 소스
+Intel Mac용 앱은 없어요. 그럴 때는 아래 샘플 지도를 보거나, 소스
 체크아웃에서 MCP 서버를 실행하세요.
 [소스 체크아웃에서 연결하기](/guide/connect-agent)를
 참고하세요.

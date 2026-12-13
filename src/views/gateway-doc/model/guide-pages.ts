@@ -23,6 +23,7 @@ export const GUIDE_PAGES: readonly GuidePage[] = [
   { slug: 'guide/studio', segment: 'studio', titleKey: 'studio' },
   { slug: 'guide/growing-vault', segment: 'growing-vault', titleKey: 'growingVault' },
   { slug: 'guide/trust', segment: 'trust', titleKey: 'trust' },
+  { slug: 'guide/code-signing', segment: 'code-signing', titleKey: 'codeSigning' },
 ] as const;
 
 /** `/guide` draws the first chapter in place rather than redirecting, so a shared address stays what was sent. */

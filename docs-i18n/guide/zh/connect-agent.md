@@ -35,7 +35,7 @@
 
 ## 从源码克隆连接
 
-不用应用时（例如在 Linux 或 Intel Mac 上），可以从仓库的本地克隆运行服务器。你需要 Git、Node.js 24、pnpm 和 Rust 工具链；`pnpm mcp:build-binary` 会构建服务器程序：
+不用应用时（例如在 Intel Mac 上），可以从仓库的本地克隆运行服务器。你需要 Git、Node.js 24、pnpm 和 Rust 工具链；`pnpm mcp:build-binary` 会构建服务器程序：
 
 ```bash
 git clone https://github.com/wlsdks/ontology-atlas ~/tools/ontology-atlas

@@ -26,7 +26,8 @@
     "fromYourRepo": "Build the first map from your code",
     "connectAgent": "Connect a coding agent over MCP",
     "growingVault": "Keep the map current as code changes",
-    "trust": "Data, privacy and safety"
+    "trust": "Data, privacy and safety",
+    "codeSigning": "Code signing policy"
   },
   "guidePrev": "Previous chapter",
   "guideNext": "Next chapter",

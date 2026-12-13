@@ -339,6 +339,7 @@
     "macUpdateNote": "새 버전이 나오면 앱이 먼저 알려 주고, 설치도 앱 안에서 끝나요.",
     "windowsUnsignedNote": "서명되지 않은 베타라 SmartScreen이 설치 파일을 막을 수 있어요. 추가 정보를 누른 뒤 실행을 누르세요. 회사에서 관리하는 PC에서는 이 방법이 막혀 있을 수 있어요.",
     "windowsUpdateNote": "베타는 스스로 업데이트하지 않아요. 새 버전이 나오면 이 페이지에서 다시 받아 설치하세요.",
+    "windowsSigningNote": "SignPath Foundation에 무료 코드 서명을 신청하고 있어요. 자세한 내용은 <policy>코드 서명 정책</policy>에 있어요.",
     "linuxAppImageNote": "AppImage는 설치 없이 바로 실행돼요. libfuse2(Ubuntu 24.04에서는 libfuse2t64)가 있어야 하고, 앱 메뉴에 등록되지 않아요. WebKitGTK를 직접 담고 있어서, 이 부분은 Atlas 새 버전이 나올 때만 바뀌어요.",
     "linuxUpdateNote": "새 버전이 나오면 앱이 알려 줘요. AppImage는 자기 파일을 새 버전으로 바꾸고, .deb와 .rpm은 앱이 패키지를 받아 둔 뒤 설치 명령 한 줄을 보여 줘요.",
     "notInRelease": "{tag}에는 {platform} 파일이 없어요. 파일이 나올 때까지는 <sample>예시 지도</sample>를 보거나 <guide>소스 코드에서 MCP 서버를 실행</guide>할 수 있어요.",

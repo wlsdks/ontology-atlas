@@ -26,7 +26,8 @@
     "fromYourRepo": "从代码构建第一张地图",
     "connectAgent": "通过 MCP 连接编码智能体",
     "growingVault": "在代码变化时让地图保持最新",
-    "trust": "数据、隐私与安全"
+    "trust": "数据、隐私与安全",
+    "codeSigning": "代码签名政策"
   },
   "guidePrev": "上一章",
   "guideNext": "下一章",

@@ -49,7 +49,7 @@ ontologyatlas.com을 포함한 웹 페이지는 폴더를 열지 않고 아무�
 
 ## 소스 체크아웃에서 연결하기
 
-Linux나 Intel Mac처럼 앱이 없는 환경에서는 저장소를 클론해서 서버를 실행해요. Git,
+Intel Mac처럼 앱이 없는 환경에서는 저장소를 클론해서 서버를 실행해요. Git,
 Node.js 24, pnpm, Rust 툴체인이 필요하고, `pnpm mcp:build-binary`가 서버 프로그램을 빌드해요.
 
 ```bash

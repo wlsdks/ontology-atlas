@@ -48,6 +48,7 @@
     "fromYourRepo": "リポジトリから最初のコードベースオントロジーを作ります。コーディングエージェントがMCP経由でコードを読んで概念と関係を提案し、あなたが承認してから保存します。",
     "connectAgent": "Claude Code、Codex、Cursor、AntigravityをMCPでコードベースのオントロジーに接続し、接続を確かめ、エージェントが何を読み書きできるかを確認します。",
     "growingVault": "コードの変更に合わせてコードベースのオントロジーを最新に保つ方法です。変更後の同期、バックリンクを使った名前変更、古い根拠の発見、重複の防止、Gitでのコミット。",
-    "trust": "Ontology Atlasのデータ、プライバシー、安全性です。ディスクに残るもの、いつ何が外に出うるか、MCPのエージェント、署名済みのmacOS版と署名なしのWindows版。"
+    "trust": "Ontology Atlasのデータ、プライバシー、安全性です。ディスクに残るもの、いつ何が外に出うるか、MCPのエージェント、署名済みのmacOS版と署名なしのWindows版。",
+    "codeSigning": "Ontology Atlasのコード署名ポリシーです。macOS、Linux、Windowsのファイルの署名方法、署名の対象、承認する人、SignPath Foundationへの申請について。"
   }
 }
