@@ -55,17 +55,21 @@ fn lowercase_noting_stability(text: &str) -> (String, bool) {
             .position(|byte| byte.is_ascii())
             .unwrap_or(tail.len());
         let (other, after) = tail.split_at(other_end);
-        for character in other.chars() {
+        // Caseless characters are copied a run at a time.
+        let mut copied_to = 0;
+        for (place, character) in other.char_indices() {
             if is_caseless(character) {
                 is_stable &= is_nfc_stable(character);
-                lowered.push(character);
-            } else {
-                for lower in character.to_lowercase() {
-                    is_stable &= is_nfc_stable(lower);
-                    lowered.push(lower);
-                }
+                continue;
             }
+            lowered.push_str(other.get(copied_to..place).unwrap_or_default());
+            for lower in character.to_lowercase() {
+                is_stable &= is_nfc_stable(lower);
+                lowered.push(lower);
+            }
+            copied_to = place + character.len_utf8();
         }
+        lowered.push_str(other.get(copied_to..).unwrap_or_default());
         rest = after;
     }
     (lowered, is_stable)
