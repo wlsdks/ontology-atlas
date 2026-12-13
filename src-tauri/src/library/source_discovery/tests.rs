@@ -6,7 +6,8 @@ use crate::library::source_import::{import_source_files, import_sources, ImportC
 use std::fs;
 use std::path::PathBuf;
 
-/// Plants each row as a file of its size and returns what the real walk offers.
+/// Plants each row as a file of its size and returns what the real walk offers from the open
+/// folder; a bound code root refuses more, which has its own test below.
 fn offered_by_the_walk(label: &str, rows: &[serde_json::Value]) -> Vec<String> {
     let (fixture, vault) = fixture_with_vault(label);
     let project = fixture.join("project");
@@ -27,7 +28,7 @@ fn offered_by_the_walk(label: &str, rows: &[serde_json::Value]) -> Vec<String> {
         root_path: project.to_string_lossy().into_owned(),
         label: "project".into(),
         skip_relative: Vec::new(),
-        open_folder: false,
+        open_folder: true,
     }])
     .unwrap();
     fs::remove_dir_all(fixture).unwrap();
@@ -123,6 +124,7 @@ fn found_files_keep_their_folders_and_vault_folders_are_never_walked() {
         "meetings/weekly.md",
         "contracts/weekly.md",
         "contracts/sub/weekly.md",
+        "tests/plan.md",
         "sources/old.pdf",
         "wiki/page.md",
         "organization/roles/claims-lead.md",
@@ -149,7 +151,8 @@ fn found_files_keep_their_folders_and_vault_folders_are_never_walked() {
         vec![
             "contracts/sub/weekly.md",
             "contracts/weekly.md",
-            "meetings/weekly.md"
+            "meetings/weekly.md",
+            "tests/plan.md"
         ]
     );
     let keys = report
@@ -172,16 +175,19 @@ fn found_files_keep_their_folders_and_vault_folders_are_never_walked() {
     fs::remove_dir_all(fixture).unwrap();
 }
 
-/// A bound code root's Markdown is developer documentation and its HTML a served page,
-/// never a suggestion.
+/// A bound code root's Markdown is developer documentation, its HTML a served page and its tests'
+/// files expected outputs, never a suggestion.
 #[test]
-fn markdown_and_html_are_offered_only_from_the_open_folder() {
+fn markdown_html_and_test_files_are_offered_only_from_the_open_folder() {
     let (fixture, vault) = fixture_with_vault("markdown-roots");
     let project = fixture.join("project");
     plant_file(&project.join("docs/design.md"), 300);
     plant_file(&project.join("docs/design.pdf"), 300);
     plant_file(&project.join("scripts/preview/page.html"), 300);
     plant_file(&project.join("site/index.HTM"), 300);
+    plant_file(&project.join("tests/goldens/layout.txt"), 300);
+    plant_file(&project.join("src/Test/answers.tsv"), 300);
+    plant_file(&project.join("src/__tests__/spec.ts.txt"), 300);
     let project = fs::canonicalize(&project).unwrap();
     let _scope =
         crate::vault::grants::EnforcedScope::granting(&[PathBuf::from(&vault), project.clone()]);
