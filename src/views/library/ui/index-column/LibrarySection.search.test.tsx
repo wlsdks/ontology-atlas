@@ -408,7 +408,7 @@ describe("a search with no match on either half", () => {
     expect(screen.queryByTestId("library-search-other-half-note")).toBeNull();
   });
 
-  it("prints the same sentence under the wiki list", async () => {
+  it("prints the same sentence where the first page would be", async () => {
     // A wiki with a page: the sentence belongs to the list, not to the "no pages yet" state.
     renderWith({
       handles: bothHandles(),
@@ -419,7 +419,10 @@ describe("a search with no match on either half", () => {
     await waitFor(() => {
       expect(screen.getByTestId("library-search-matches")).toHaveAttribute("data-phase", "ready");
     });
-    expect(screen.getByTestId("library-search-nothing-note")).toHaveTextContent("Nothing matches “qzqzqz”");
+    const note = screen.getByTestId("library-search-nothing-note");
+    expect(note).toHaveTextContent("Nothing matches “qzqzqz”");
+    // Above the index, whose empty frame fills the column: under it the sentence lands at the window's foot.
+    expect(note.compareDocumentPosition(screen.getByTestId("wiki-index")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it("stays silent while the files are still being read, and when something matched", async () => {

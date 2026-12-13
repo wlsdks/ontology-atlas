@@ -335,7 +335,8 @@ exactly as opening the source would and opens a popover beside the chip (above i
 is no room below, never over it) with the cited unit and one unit either side, the file and
 line, the changed or missing state, and Open the source; a file listed above 5 MB is not read
 and the popover says it is too large to show; Escape or a second press closes it and focus
-returns to the chip. The page ends with three short lists by title — the sources it
+returns to the chip. Escape pressed while the file is still being read cancels that read and leaves
+the page open. The page ends with three short lists by title — the sources it
 cites with their citation counts, the pages that link here, and the concepts it names — each
 row the same height and wrapped rather than cut. A desk row opens its page at the block that shows its claim
 (at the top, unmarked, when none does): one scroll when the claim is off screen, none when it is already visible, and a mark behind it

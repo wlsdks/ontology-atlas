@@ -46,8 +46,8 @@ export function useDocReadingScrollSpy(
       for (const h of headings) {
         if (h.getBoundingClientRect().top - rootTop < 32) pick = h.id;
       }
-      // Bottom clamp: a short last section may never pass the baseline.
-      if (root.scrollTop + root.clientHeight >= root.scrollHeight - 8) {
+      // Bottom clamp: a short last section may never pass the baseline. A document that fits is at its top.
+      if (root.scrollTop > 0 && root.scrollTop + root.clientHeight >= root.scrollHeight - 8) {
         pick = headings[headings.length - 1]?.id ?? pick;
       }
       setActiveHeadingSlug(pick);
