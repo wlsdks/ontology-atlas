@@ -81,7 +81,7 @@ export function useGitRemote({
           if (r) notice = t("remoteDoneFetch", { summary: remoteSummary(r.summary, r.ahead, r.behind) });
         } else if (kind === "pull") {
           const r = await gitPull(vaultPath);
-          if (r) notice = t("remoteDonePull", { summary: r.summary });
+          if (r) notice = r.changedFiles === null ? t("remoteDonePullUncounted") : t("remoteDonePull", { count: r.changedFiles });
         } else {
           /* The native push-only path cannot record changes that appeared after this read. */
           const firstSend = remoteState === "never-sent";
