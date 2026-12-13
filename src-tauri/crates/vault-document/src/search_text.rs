@@ -133,15 +133,23 @@ mod tests {
 
     #[test]
     fn every_character_is_lowered_as_the_standard_library_lowers_it() {
-        for character in (0..=u32::from(char::MAX)).filter_map(char::from_u32) {
-            let text = format!("a{character}B");
-            assert_eq!(
-                lowercase(&text),
-                text.to_lowercase(),
-                "{:X}",
-                u32::from(character)
-            );
+        // `Σ` takes the standard library's own path, so it is left to the mixed test.
+        let mut text = String::new();
+        for character in (0..=u32::from(char::MAX))
+            .filter_map(char::from_u32)
+            .filter(|&character| character != 'Σ')
+        {
+            text.push('a');
+            text.push(character);
+            text.push('B');
         }
+        let (ours, theirs) = (lowercase(&text), text.to_lowercase());
+        let first_difference = ours
+            .chars()
+            .zip(theirs.chars())
+            .position(|(left, right)| left != right);
+        assert_eq!(first_difference, None);
+        assert_eq!(ours, theirs);
     }
 
     #[test]
@@ -161,15 +169,24 @@ mod tests {
             "ẞ",
         ];
         let mut seed = 0x9E37_79B9_7F4A_7C15_u64;
+        let mut next = || {
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            seed
+        };
+        let mut texts = vec!["ΑΣ".to_string(), "x ΑΣ'".to_string()];
         for _ in 0..3_000 {
-            let mut text = String::new();
-            for _ in 0..(seed % 9) {
-                seed ^= seed << 13;
-                seed ^= seed >> 7;
-                seed ^= seed << 17;
-                let at = usize::try_from(seed % pieces.len() as u64).unwrap_or(0);
-                text.push_str(pieces.get(at).copied().unwrap_or_default());
-            }
+            let length = 1 + next() % 8;
+            let text: String = (0..length)
+                .map(|_| {
+                    let at = usize::try_from(next() % pieces.len() as u64).unwrap_or(0);
+                    pieces.get(at).copied().unwrap_or_default()
+                })
+                .collect();
+            texts.push(text);
+        }
+        for text in texts {
             assert_eq!(lowercase(&text), text.to_lowercase(), "{text:?}");
         }
     }
