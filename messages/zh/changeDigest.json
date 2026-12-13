@@ -2,7 +2,7 @@
   "purpose": "用通俗的话说明合并进代码的变更，以及它们触及了地图上的哪些概念。",
   "headline": "已合并的变更 · {files} 个文件",
   "story": {
-    "onMap": "{count} 项变更改动了地图上 {names} 背后的代码。",
+    "onMap": "{count} 项变更改动了地图上 {names}背后的代码。",
     "offMap": "{count} 项变更只改动了没有任何概念记录的代码。",
     "mapUnchanged": "没有变更改动地图上概念的代码，地图保持不变。",
     "check": "请确认相关概念的文档仍然符合代码的实际行为。",
@@ -60,7 +60,7 @@
     "title": "地图上变化的地方",
     "caption": "这些概念所描述的代码发生了变化。打开概念，确认它的文档。",
     "count": "{count, number} 项",
-    "more": "另外 {count, number} 个概念",
+    "named": "{first}、{second}、{third} 等 {count, number} 个概念",
     "showMore": "再显示 {count, number} 个概念",
     "moreChanges": "另有 {count, number} 项",
     "showOnMap": "在地图上查看",

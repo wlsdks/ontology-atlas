@@ -41,7 +41,7 @@ test('opens period files from a PR and returns to the same original', async ({ p
   await openBriefing(page);
   await page.getByRole('button', { name: 'Read GitHub PRs' }).click();
   await page.getByRole('button', { name: /Make checkout confirmation clear/ }).click();
-  await page.getByRole('button', { name: 'View files touched in this period' }).click();
+  await page.getByRole('button', { name: 'View every file touched in this period' }).click();
   await expect(page.getByRole('heading', { name: 'Show code changes for the whole period' })).toBeVisible();
   await expect(page.getByText('These are files touched in the selected period, not a verified list of files changed by this PR.')).toBeVisible();
   await expect(page.getByTestId('briefing-file-list').getByText('service.ts')).toBeVisible();
@@ -49,7 +49,7 @@ test('opens period files from a PR and returns to the same original', async ({ p
   await expect(page.getByText(/Compares .*not a single PR or commit/)).toBeVisible();
   await page.getByRole('button', { name: 'Back to PR' }).click();
   await expect(page.getByRole('heading', { name: 'Make checkout confirmation clear' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'View files touched in this period' })).toBeFocused();
+  await expect(page.getByRole('button', { name: 'View every file touched in this period' })).toBeFocused();
 });
 
 test('opens only a commit’s recorded paths and returns to that commit', async ({ page }) => {
@@ -96,7 +96,7 @@ test('keeps the earlier mixed briefing separately accessible when returning', as
   await openBriefing(page);
   await page.getByTestId('briefing-mixed').focus();
   await page.getByTestId('briefing-mixed').press('Enter');
-  await expect(page.getByRole('heading', { name: 'Earlier commit and PR summary' })).toBeFocused();
+  await expect(page.getByRole('heading', { name: 'Commits and PRs together' })).toBeFocused();
   await expect(page.getByText('Commit messages and PR descriptions matched to them. This is not the full PR list.')).toBeVisible();
   await page.getByRole('button', { name: 'Read GitHub PR descriptions', exact: true }).click();
   await page.getByTestId('briefing-originals').click();
@@ -261,4 +261,15 @@ test('retries local remote detection without an automatic GitHub read', async ({
   await page.getByRole('button', { name: 'Check repository again' }).click();
   await expect(page.getByRole('button', { name: 'Read GitHub PRs' })).toBeVisible();
   expect(await page.evaluate(() => (window as unknown as { __briefingProbe: { calls: { command: string }[] } }).__briefingProbe.calls.some(call => call.command === 'git_briefing_public_inventory'))).toBe(false);
+});
+
+test('a failed PR read speaks of earlier results only when some are on screen', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openBriefing(page);
+  await setBriefingMode(page, 'inventory-error');
+  await page.getByRole('button', { name: 'Read GitHub PRs' }).click();
+  await expect(page.getByText('Could not read the PR list. Check the connection and retry.', { exact: true })).toBeVisible();
+  await setBriefingMode(page, 'inventory-large');
+  await page.getByRole('button', { name: 'Read GitHub PRs' }).click();
+  await expect(page.getByText('60 PRs', { exact: true })).toBeVisible();
 });

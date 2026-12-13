@@ -19,6 +19,7 @@ export async function installBriefingRuntime(page: Page) {
       if (command === 'git_briefing_public_repositories') { probe.calls.push({ command, args }); if (probe.mode === 'remote-error') throw new Error('fixture local Git failed'); return ['owner/repo']; }
       if (command === 'git_briefing_public_inventory') {
         probe.calls.push({ command, args });
+        if (probe.mode === 'inventory-error') throw new Error('fixture PR read interrupted');
         const record = (number: number, status: string) => ({ number, title: number === 17 ? 'Make checkout confirmation clear' : 'Keep the order timeline readable', body: `Author original for PR ${number}.`, bodyPresent: true, url: `https://github.com/owner/repo/pull/${number}`, updatedAt: '2026-10-29T00:00:00Z', fetchedAt: '2026-11-01T01:00:00Z', status, digest: number.toString(16).padStart(64, '0') });
         if (probe.mode === 'inventory-hold') {
           await new Promise<void>(resolve => { probe.release = resolve; });

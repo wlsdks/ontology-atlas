@@ -92,13 +92,17 @@ function DigestStory({ digest, conceptTitle, mapless }: { digest: Digest; concep
   const locale = useLocale();
   const { concepts, offMap } = digest.reach;
   const onMap = digest.changes - offMap.length;
-  const names = concepts.slice(0, STORY_NAMES).map(concept => conceptTitle(concept.id));
-  if (concepts.length > STORY_NAMES) names.push(t('reach.more', { count: concepts.length - STORY_NAMES }));
-  const lead = mapless ? null : onMap > 0 ? t('story.onMap', { count: onMap, names: new Intl.ListFormat(locale, { type: 'conjunction' }).format(names) }) : t('story.mapUnchanged');
+  const [first, second, third] = concepts.map(concept => conceptTitle(concept.id));
+  // Up to three concepts are all named; past that the sentence names three and says how many there are.
+  const names = concepts.length > STORY_NAMES
+    ? t('reach.named', { first, second, third, count: concepts.length })
+    : new Intl.ListFormat(locale, { type: 'conjunction' }).format(concepts.map(concept => conceptTitle(concept.id)));
+  const lead = mapless ? null : onMap > 0 ? t('story.onMap', { count: onMap, names }) : t('story.mapUnchanged');
   const rest = [
     mapless && t('story.mapless'),
-    !mapless && onMap > 0 && offMap.length > 0 && t('story.offMap', { count: offMap.length }),
+    // The check is about the concepts the headline names, so it follows them and not the off-map count.
     !mapless && onMap > 0 && t('story.check', { count: concepts.length }),
+    !mapless && onMap > 0 && offMap.length > 0 && t('story.offMap', { count: offMap.length }),
     digest.notable.length > 0 && t('story.notable', { count: digest.notable.length }),
   ].filter(Boolean);
   return <>
