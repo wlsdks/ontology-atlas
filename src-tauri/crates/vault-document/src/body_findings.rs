@@ -55,7 +55,7 @@ fn is_epistemic_kind(kind: &str) -> bool {
 
 /// `\s+` collapsed to one space, trimmed and lowercased.
 fn fold(text: &str) -> String {
-    collapse_whitespace(text).to_lowercase()
+    crate::search_text::lowercase(&collapse_whitespace(text))
 }
 
 /// A list marker (`-`, `*`, `+`, `1.`, `1)`) or a blockquote caret off the start of one line.

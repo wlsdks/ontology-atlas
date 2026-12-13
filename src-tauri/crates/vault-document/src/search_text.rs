@@ -22,7 +22,7 @@ pub(crate) fn folded(text: &str) -> Cow<'_, str> {
 
 /// `text.to_lowercase()`, in one O(n) pass that copies ASCII runs and caseless scripts as they
 /// are. Only `Σ` lowers by its neighbours, so a text holding one is lowered whole the standard way.
-fn lowercase(text: &str) -> String {
+pub(crate) fn lowercase(text: &str) -> String {
     if text.contains('Σ') {
         return text.to_lowercase();
     }

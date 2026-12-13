@@ -6,8 +6,10 @@
 
 - The first `list_concepts({ mentions })` lowers each body by copying ASCII runs and
   caseless scripts (Hangul, kana, Han) as they are, and lowers the rest a character
-  at a time; a text holding `Σ` is lowered as before. Answers are unchanged. On a
-  50,000-file vault the first search of a phrase takes 1.6 s of CPU, from 1.8 to 2.1.
+  at a time; a text holding `Σ` is lowered as before. A body's checks on load lower
+  each line the same way. Answers are unchanged. On a 50,000-file vault the first
+  search of a phrase takes 1.6 s of CPU, from 1.8 to 2.1, and the first concept read
+  2.0 to 2.2 s, from 2.3.
 
 ### Changed — a graph after an edit is patched, not compiled again (2026-12-13)
 
