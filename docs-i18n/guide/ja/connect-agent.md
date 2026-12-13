@@ -35,7 +35,7 @@
 
 ## ソースのチェックアウトから接続する
 
-LinuxやIntel Macなどでアプリを使わない場合は、リポジトリのクローンからサーバを実行します。Git、Node.js 24、pnpm、Rustツールチェーンが必要で、`pnpm mcp:build-binary`がサーバプログラムをビルドします。
+Intel Macなどでアプリを使わない場合は、リポジトリのクローンからサーバを実行します。Git、Node.js 24、pnpm、Rustツールチェーンが必要で、`pnpm mcp:build-binary`がサーバプログラムをビルドします。
 
 ```bash
 git clone https://github.com/wlsdks/ontology-atlas ~/tools/ontology-atlas

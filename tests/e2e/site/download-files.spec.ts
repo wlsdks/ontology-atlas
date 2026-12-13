@@ -125,4 +125,17 @@ test.describe("the download page", () => {
       await context.close();
     }
   });
+
+  test("names SignPath Foundation and reaches the code signing policy from the Windows row and from the overview footer", async ({ page }) => {
+    await page.goto("/en/download/");
+    const note = page.getByTestId("download-windows-signing");
+    await expect(note).toContainText("SignPath Foundation");
+    await note.getByRole("link").click();
+    await expect(page).toHaveURL(/\/en\/guide\/code-signing\/$/);
+    await expect(page.getByRole("heading", { level: 1, name: "Code signing policy" })).toBeVisible();
+
+    await page.goto("/en/overview/");
+    await page.getByTestId("download-footer-code-signing").click();
+    await expect(page).toHaveURL(/\/en\/guide\/code-signing\/$/);
+  });
 });

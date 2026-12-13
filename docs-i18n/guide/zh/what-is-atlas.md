@@ -31,7 +31,8 @@ Atlas 把这些答案放在代码旁边：
 - **macOS 应用**（Apple Silicon）：已签名并经过公证，MCP 服务器内置在应用中。
 - **Windows x64 测试版**：未签名，文件夹和 MCP 功能与 macOS 版相同。
 - **网站**：ontologyatlas.com 介绍 Atlas，并提供一张只读的示例地图。它不打开文件夹，不注册智能体，也不保存密钥。
-- **Linux 和 Intel Mac**：没有对应的应用。请查看示例地图，或者从源码的本地克隆运行 MCP 服务器（[连接编码智能体](/guide/connect-agent)）。
+- **Linux x64**：提供 `.deb`、`.rpm` 和 AppImage，文件夹和 MCP 功能与 macOS 版相同。
+- **Intel Mac**：没有对应的应用。请查看示例地图，或者从源码的本地克隆运行 MCP 服务器（[连接编码智能体](/guide/connect-agent)）。
 
 没有账号，没有 Atlas 服务器，也没有遥测。你的文件夹始终是你磁盘上的普通 Markdown（[数据、隐私与安全](/guide/trust)）。
 

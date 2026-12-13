@@ -63,6 +63,7 @@ The app lists every outbound path in Settings, under **Privacy · data** ›
 | Update download | When you press it | github.com | No |
 | Model providers | When you press it | Anthropic, OpenAI or Google API | What you send |
 | Local model server | When you press it | The address you entered | What you send |
+| Search-by-meaning model download | When you press it | huggingface.co | No |
 | External model review | When you press it | api.typesafe.ai | What you send |
 | Coding agent installs | When you press it | nodejs.org, npm registry | No |
 | ACP adapter packages | When you press it | npm registry, PyPI | No |
@@ -128,12 +129,16 @@ revert it in Git.
 - **Windows x64 beta**: the installer is not signed, so SmartScreen may show an
   unknown-publisher warning, and a managed computer may block it. Before
   release, the build is scanned with Microsoft Defender, installed silently,
-  and launched.
-- **Linux and Intel Mac**: there is no app. Look at the sample map, or run the
-  MCP server from source ([Connect a coding agent](/guide/connect-agent)).
+  and launched. The [code signing policy](/guide/code-signing)
+  says what is changing.
+- **Linux x64**: the `.deb`, `.rpm` and AppImage are signed with Atlas's update
+  key, which the app checks before it installs an update. Before release, each
+  package is installed and launched on the systems it names.
+- **Intel Mac**: there is no app. Look at the sample map, or run the MCP server
+  from source ([Connect a coding agent](/guide/connect-agent)).
 
 On the [releases page](https://github.com/wlsdks/ontology-atlas/releases),
-each installer (`.dmg`, `.exe`) and the MCP bundle (`.mcpb`) has a `.sha256`
+each installer and the MCP bundle (`.mcpb`) has a `.sha256`
 file beside it. Compare that value with the checksum of the file you
 downloaded.
 
@@ -143,11 +148,41 @@ On macOS:
 shasum -a 256 <file>
 ```
 
+On Linux:
+
+```sh
+sha256sum <file>
+```
+
 On Windows, in PowerShell:
 
 ```powershell
 Get-FileHash <file> -Algorithm SHA256
 ```
+
+## Remove the app
+
+Removing the app never touches your ontology folders. Before you remove it,
+press **Remove key** for any model provider under Agents › Models, because the
+system's credential store keeps keys after the app is gone.
+
+- **macOS**: quit the app and move Ontology Atlas from Applications to the Trash.
+- **Windows**: open Settings › Apps › Installed apps, find Ontology Atlas and
+  choose Uninstall. The uninstaller offers to delete the app's data as well.
+- **Linux**: run `sudo apt remove ontology-atlas` for the `.deb` or
+  `sudo dnf remove ontology-atlas` for the `.rpm`. Delete the file itself for
+  the AppImage.
+
+To remove the app's own data too, delete the `dev.jinan.ontology-atlas` folders:
+
+| System | Where |
+|---|---|
+| macOS | `~/Library/Application Support`, `~/Library/Caches`, `~/Library/Logs`, `~/Library/WebKit` |
+| Windows | `%APPDATA%`, `%LOCALAPPDATA%` |
+| Linux | `~/.local/share`, `~/.cache`, `~/.config` |
+
+The `.ontology-atlas/` folder inside each ontology folder holds its settings and
+transfer log. Delete it only if you no longer need them.
 
 ## Open source
 

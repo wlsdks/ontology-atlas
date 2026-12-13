@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Download } from 'lucide-react';
 import { useTranslations } from 'use-intl';
+import { Link } from '@/shared/ui/routing/link';
 import { cn } from '@/shared/lib/cn';
 import { buttonVariants } from '@/shared/ui';
 import { badgeClass } from '@/shared/ui/badge-class';
@@ -8,6 +9,7 @@ import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { RELEASE_MIN_MACOS, RELEASE_MIN_WINDOWS } from '../../lib/release/release-facts';
 import { PLATFORM_NAME, type ReleaseFile, type SitePlatform } from '../../lib/release/release-files';
 import { formatAssetSize } from '../../lib/release/release-state';
+import { INLINE_LINK_CLASS } from '../release/OtherComputers';
 import { NotInRelease } from './NotInRelease';
 
 const LINUX_BUTTON_COPY = {
@@ -122,6 +124,18 @@ export function PlatformRow({
             );
           })
         )}
+        {/* SignPath Foundation requires the download page to name it and link the policy. Under the button, where the row has room. */}
+        {platform === 'windows' && shipped ? (
+          <p data-testid="download-windows-signing" className={FACT_CLASS}>
+            {t.rich('windowsSigningNote', {
+              policy: (chunks) => (
+                <Link to="/$locale/guide/$segment/" params={{ segment: 'code-signing' }} className={INLINE_LINK_CLASS}>
+                  {chunks}
+                </Link>
+              ),
+            })}
+          </p>
+        ) : null}
       </div>
     </section>
   );

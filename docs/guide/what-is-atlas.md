@@ -63,7 +63,9 @@ and what checks its work), **Changes** and **Git**.
 - **Windows x64 beta**: unsigned, with the same folder and MCP features.
 - **Website**: ontologyatlas.com introduces Atlas and shows a read-only sample
   map. It opens no folder, registers no agent and stores no keys.
-- **Linux and Intel Mac**: there is no app. Look at the sample map, or run the
+- **Linux x64**: a `.deb`, an `.rpm` and an AppImage, with the same folder and
+  MCP features.
+- **Intel Mac**: there is no app. Look at the sample map, or run the
   MCP server from a source checkout
   ([Connect a coding agent](/guide/connect-agent)).
 

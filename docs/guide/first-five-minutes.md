@@ -23,7 +23,7 @@ your system's credential store, and registers the MCP server with your coding
 agent in one click. A web page opens none of your folders, so ontologyatlas.com
 only introduces Atlas and hands over the app.
 
-There is no app for Linux or an Intel Mac. There, look at the sample map below,
+There is no app for an Intel Mac. There, look at the sample map below,
 or run the MCP server from a source checkout:
 [Connect from a source checkout](/guide/connect-agent).
 

@@ -30,6 +30,7 @@ Atlas 只读取你选择的文件夹。不过，应用中的 Harness 会按上�
 | 下载更新 | 你按下按钮时 | github.com | 否 |
 | 模型服务商 | 你按下按钮时 | Anthropic、OpenAI 或 Google API | 你发送的内容 |
 | 本地模型服务器 | 你按下按钮时 | 你填写的地址 | 你发送的内容 |
+| 下载语义搜索模型 | 你按下按钮时 | huggingface.co | 否 |
 | 外部模型审阅 | 你按下按钮时 | api.typesafe.ai | 你发送的内容 |
 | 编码智能体安装 | 你按下按钮时 | nodejs.org、npm 仓库 | 否 |
 | ACP 适配器包 | 你按下按钮时 | npm 仓库、PyPI | 否 |
@@ -50,7 +51,14 @@ Atlas MCP 服务器不是一个常驻运行的服务。你的编码智能体在�
 
 由谁批准一次写入，取决于智能体在哪里运行：
 
-- **在应用的智能体对话中**，每一次文件编辑和每一次 Atlas 写入都会等你按下 **仅允许一次** 或 **拒绝**，除非你为该文件夹开启了 **自动批准**。Shell 命令、删除操作以及文件夹以外的路径始终会询问，在该文件夹所属的项目内读取、搜索以及运行 `ls`、`cat`、`find`、`git log` 等只读命令除外；递归搜索子文件夹的 `grep`，以及可能写入文件或启动其他程序的命令仍会询问。项目的 `.git` 文件夹、`.env` 文件、密钥等看起来像机密的文件，智能体一概不读：搜索会跳过它们，直接读取也会被拒绝。
+- **在应用的智能体对话中**，文件夹内的 Markdown 编辑和 Atlas 写入无需询问即可进行，之后可以撤销。以下操作会等你按下 **仅允许一次** 或 **拒绝**：
+  - Shell 命令和文件夹以外的路径。在该文件夹所属的项目内读取、搜索以及运行 `ls`、`cat`、`find`、`git log` 等只读命令除外；递归搜索子文件夹的 `grep`，以及可能写入文件或启动其他程序的命令仍会询问。项目的 `.git` 文件夹、`.env` 文件、密钥等看起来像机密的文件，智能体一概不读：搜索会跳过它们，直接读取也会被拒绝。
+  - 隐藏文件、智能体指令文件和 Markdown 以外的文件；
+  - 撤销功能不会备份的文件，它们也不会出现在地图和智能体的列表中：位于超过 12 层的嵌套文件夹内，位于 `node_modules`、`out`、`build` 或 `dist` 下，位于带有 `CACHEDIR.TAG` 的缓存文件夹内，或大于 32 MiB；
+  - 一轮中超过五次的删除；
+  - 对话的撤销功能尚未就绪时的每一次写入。
+
+  在设置中开启 **每次写入前询问** 后，所有写入都会等待。撤销不会影响你在这一轮中通过 Atlas 保存的内容。它无法区分 Atlas 看不到的程序所做的更改，例如同步客户端或 `git pull`，因此会把这些更改和这一轮一起撤销。
 - **通过 MCP 连接的智能体** 在它自己的终端或编辑器中运行，写入时遵循该工具的权限规则，而不是 Atlas 的规则。
 
 无论哪种情况，改动都是你文件夹中的一份 Markdown diff，你可以在 Git 中审查或撤销它。
@@ -58,10 +66,11 @@ Atlas MCP 服务器不是一个常驻运行的服务。你的编码智能体在�
 ## 核验你下载的应用
 
 - **macOS**：应用使用 Apple Developer ID 签名，并经过 Apple 公证。每个构建在发布之前，发布流程都会验证已签名的磁盘映像和安装后的应用；没有通过验证的构建不会发布。应用内更新同样经过签名。
-- **Windows x64 测试版**：安装程序未签名，因此 SmartScreen 可能会显示“未知发布者”警告，受管理的电脑也可能会阻止它。发布之前，每个构建都要经过 Microsoft Defender 扫描，并实际做一次静默安装和启动。
-- **Linux 和 Intel Mac**：没有对应的应用。请查看示例地图，或者从源码运行 MCP 服务器（[连接编码智能体](/guide/connect-agent)）。
+- **Windows x64 测试版**：安装程序未签名，因此 SmartScreen 可能会显示“未知发布者”警告，受管理的电脑也可能会阻止它。发布之前，每个构建都要经过 Microsoft Defender 扫描，并实际做一次静默安装和启动。今后的变化见[代码签名政策](/guide/code-signing)。
+- **Linux x64**：`.deb`、`.rpm` 和 AppImage 使用 Atlas 的更新密钥签名，应用在安装更新之前会核验这个签名。发布之前，每个软件包都会在所支持的系统上实际安装并启动。
+- **Intel Mac**：没有对应的应用。请查看示例地图，或者从源码运行 MCP 服务器（[连接编码智能体](/guide/connect-agent)）。
 
-[发布页面](https://github.com/wlsdks/ontology-atlas/releases) 上的安装包（`.dmg`、`.exe`）和 MCP 包（`.mcpb`）旁边都有一个 `.sha256` 文件。把其中的值和你下载的文件算出的校验和对比一下。
+[发布页面](https://github.com/wlsdks/ontology-atlas/releases) 上的安装包和 MCP 包（`.mcpb`）旁边都有一个 `.sha256` 文件。把其中的值和你下载的文件算出的校验和对比一下。
 
 在 macOS 上：
 
@@ -69,11 +78,35 @@ Atlas MCP 服务器不是一个常驻运行的服务。你的编码智能体在�
 shasum -a 256 <file>
 ```
 
+在 Linux 上：
+
+```sh
+sha256sum <file>
+```
+
 在 Windows 上，请在 PowerShell 中运行：
 
 ```powershell
 Get-FileHash <file> -Algorithm SHA256
 ```
+
+## 卸载应用
+
+卸载应用不会改动你的本体文件夹。模型 API 密钥在应用删除后仍会留在系统的凭据存储中，因此请先在“智能体”›“模型”中按 **移除密钥**。
+
+- **macOS**：退出应用，把“应用程序”文件夹中的 Ontology Atlas 移到废纸篓。
+- **Windows**：打开设置 › 应用 › 安装的应用，找到 Ontology Atlas 并选择卸载。卸载程序可以同时删除应用的数据。
+- **Linux**：`.deb` 请运行 `sudo apt remove ontology-atlas`，`.rpm` 请运行 `sudo dnf remove ontology-atlas`。AppImage 直接删除文件即可。
+
+如果还要删除应用自己的数据，请删除以下位置中的 `dev.jinan.ontology-atlas` 文件夹：
+
+| 系统 | 位置 |
+|---|---|
+| macOS | `~/Library/Application Support`、`~/Library/Caches`、`~/Library/Logs`、`~/Library/WebKit` |
+| Windows | `%APPDATA%`、`%LOCALAPPDATA%` |
+| Linux | `~/.local/share`、`~/.cache`、`~/.config` |
+
+每个本体文件夹中的 `.ontology-atlas/` 存放该文件夹的设置和传输日志。只有不再需要时才删除它。
 
 ## 开源
 

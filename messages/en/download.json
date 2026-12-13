@@ -339,6 +339,7 @@
     "macUpdateNote": "When a newer version is out, the app offers it and installs it for you.",
     "windowsUnsignedNote": "This beta is unsigned, so SmartScreen may stop the installer. Choose More info, then Run anyway. A PC your organization manages may not allow that.",
     "windowsUpdateNote": "The beta does not update itself. When a newer version is out, download it from this page.",
+    "windowsSigningNote": "The project is applying to SignPath Foundation for free code signing. See the <policy>code signing policy</policy>.",
     "linuxAppImageNote": "The AppImage runs without installing. It needs libfuse2 (libfuse2t64 on Ubuntu 24.04), adds no menu entry, and carries its own WebKitGTK, which is updated only with an Atlas release.",
     "linuxUpdateNote": "When a newer version is out, the app offers it. The AppImage replaces its own file; for a .deb or .rpm the app downloads the package and shows the one command that installs it.",
     "notInRelease": "{tag} has no {platform} file. Until one ships, <sample>see a sample map</sample> or <guide>run the MCP server from the source code</guide>.",

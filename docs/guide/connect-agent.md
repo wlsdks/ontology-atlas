@@ -62,7 +62,7 @@ next. To get the app,
 
 ## Connect from a source checkout
 
-Without the app, for example on Linux or an Intel Mac, run the server from a clone of the
+Without the app, for example on an Intel Mac, run the server from a clone of the
 repository. You need Git, Node.js 24, pnpm and a Rust toolchain; `pnpm mcp:build-binary` builds the server program:
 
 ```bash
