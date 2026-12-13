@@ -6,10 +6,11 @@
 
 - The server keeps each wiki page's own check for the session and judges a page again
   only when its file changed, or when the raw sources or the concepts every page is
-  judged against changed; the folder's findings are still worked out on every call.
-  Answers are unchanged. On a 50,000-file library vault a repeat call takes 105 ms of
-  CPU, not 576, and a call after one page is edited 117 ms, not 565; resident memory
-  grows by about 6 MB.
+  judged against changed; the folder's findings are kept while every page's check is.
+  A check is kept only when the text it judged is the bytes the page was read from.
+  Answers are unchanged. On a 50,000-file library vault a repeat call takes 70 to 80 ms
+  of CPU, not about 600, and a call after one page is edited 130 to 140 ms; resident
+  memory grows by about 7 MB.
 
 ### Changed — a write names one next step (2026-11-28)
 

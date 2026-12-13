@@ -64,7 +64,7 @@ impl<'a> CallContext<'a> {
     }
 
     /// Each wiki page's own check, kept beside the document cache.
-    pub fn kept_page_checks(&self) -> &crate::tools::KeptPageChecks {
+    pub fn kept_page_checks(&self) -> &crate::tools::KeptWikiChecks {
         self.session.kept_page_checks()
     }
 

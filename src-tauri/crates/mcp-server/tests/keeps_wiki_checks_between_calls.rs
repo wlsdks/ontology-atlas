@@ -3,6 +3,8 @@
 //! what every page is judged against (the raw sources, the concepts) judges every page again. After
 //! each change the kept answer is the answer a server that kept nothing gives.
 //!
+//! The vault is written just before each server starts, inside the document cache's settle
+//! window, as an agent's write and check are: a kept check is reused through the cache's reread.
 //! Each test runs its own server and reads its counts through the test build's `__test_read_counts`.
 
 #![allow(
@@ -21,8 +23,6 @@ use serde_json::Value;
 use support::{call, initialize, Live};
 
 const ANSWER_WAIT: Duration = Duration::from_secs(60);
-/// Longer than the document cache's settle window, so a file written before it is trusted.
-const SETTLE_WAIT: Duration = Duration::from_millis(2_200);
 const PAGES: u64 = 3;
 
 fn write(root: &Path, name: &str, text: &str) {
@@ -37,6 +37,10 @@ fn page(name: &str, source: &str, describes: &str) -> String {
     )
 }
 
+fn checkout(frontmatter: &str) -> String {
+    format!("---\n{frontmatter}uid: 00000000-0000-4000-8000-000000000001\ntitle: Checkout\n---\nTakes payment.\n")
+}
+
 /// A vault with one concept, two raw sources and three wiki pages, one citing a source that is
 /// not there yet and one describing a concept that is not there yet.
 fn scene() -> (tempfile::TempDir, PathBuf) {
@@ -45,7 +49,7 @@ fn scene() -> (tempfile::TempDir, PathBuf) {
     write(
         &vault,
         "capabilities/checkout.md",
-        "---\nkind: capability\nuid: 00000000-0000-4000-8000-000000000001\ntitle: Checkout\n---\nTakes payment.\n",
+        &checkout("kind: capability\n"),
     );
     write(&vault, "sources/notes/a.txt", "a\n");
     write(&vault, "sources/notes/b.txt", "b\n");
@@ -64,7 +68,6 @@ fn scene() -> (tempfile::TempDir, PathBuf) {
         "wiki/gamma.md",
         &page("Gamma", "sources/notes/c.txt", "capabilities/checkout"),
     );
-    std::thread::sleep(SETTLE_WAIT);
     (scene, vault)
 }
 
@@ -103,67 +106,96 @@ fn fresh_answer(vault: &Path, arguments: &str) -> Value {
     Server::start(vault).call("validate_wiki", arguments)
 }
 
+/// Starts a server on a fresh scene, checks the folder once, makes `change` and checks again:
+/// the second answer differs from the first, equals a fresh server's, and judged `judged` pages.
+fn after_change(change: impl FnOnce(&Path), judged: u64) {
+    let (_scene, vault) = scene();
+    let mut server = Server::start(&vault);
+    let first = server.call("validate_wiki", "{}");
+    assert_eq!(server.judged(), PAGES);
+
+    change(&vault);
+    let answer = server.call("validate_wiki", "{}");
+    assert_ne!(answer, first, "the change is seen");
+    assert_eq!(answer, fresh_answer(&vault, "{}"));
+    assert_eq!(server.judged(), PAGES + judged);
+}
+
 #[test]
-fn a_repeated_wiki_check_judges_no_page_until_one_changes() {
+fn a_repeated_wiki_check_judges_no_page_again() {
     let (_scene, vault) = scene();
     let mut server = Server::start(&vault);
 
     let first = server.call("validate_wiki", "{}");
     assert_eq!(server.judged(), PAGES);
-    assert_eq!(
-        server.call("validate_wiki", "{}"),
-        first,
-        "a repeat answers alike"
-    );
+    assert_eq!(server.call("validate_wiki", "{}"), first);
     assert_eq!(server.judged(), PAGES, "a repeat judges no page");
+}
 
-    write(
-        &vault,
-        "wiki/alpha.md",
-        &page("Alpha", "sources/notes/a.txt", "capabilities/missing"),
+#[test]
+fn an_edited_page_is_the_only_one_judged_again() {
+    after_change(
+        |vault| {
+            write(
+                vault,
+                "wiki/alpha.md",
+                &page("Alpha", "sources/notes/a.txt", "capabilities/missing"),
+            );
+        },
+        1,
     );
-    let edited = server.call("validate_wiki", "{}");
-    assert_ne!(edited, first, "the edit is seen");
-    assert_eq!(edited, fresh_answer(&vault, "{}"));
-    assert_eq!(server.judged(), PAGES + 1, "only the edited page is judged");
+}
 
-    std::fs::remove_file(vault.join("wiki/beta.md")).expect("remove");
-    let removed = server.call("validate_wiki", "{}");
-    assert_eq!(removed, fresh_answer(&vault, "{}"));
+/// Every document names a concept a page could describe, so a page gone changes them all.
+#[test]
+fn a_removed_page_leaves_the_folder_and_the_others_are_judged_again() {
+    after_change(
+        |vault| std::fs::remove_file(vault.join("wiki/beta.md")).expect("remove"),
+        PAGES - 1,
+    );
 }
 
 #[test]
 fn a_new_raw_source_judges_every_page_again() {
-    let (_scene, vault) = scene();
-    let mut server = Server::start(&vault);
+    after_change(|vault| write(vault, "sources/notes/c.txt", "c\n"), PAGES);
+}
 
-    let first = server.call("validate_wiki", "{}");
-    assert_eq!(server.judged(), PAGES);
-
-    write(&vault, "sources/notes/c.txt", "c\n");
-    let answer = server.call("validate_wiki", "{}");
-    assert_ne!(answer, first, "the cited source is now there");
-    assert_eq!(answer, fresh_answer(&vault, "{}"));
-    assert_eq!(server.judged(), 2 * PAGES);
+/// As many sources as before, so only the names tell the change.
+#[test]
+fn a_renamed_raw_source_judges_every_page_again() {
+    after_change(
+        |vault| {
+            std::fs::rename(
+                vault.join("sources/notes/b.txt"),
+                vault.join("sources/notes/c.txt"),
+            )
+            .expect("rename");
+        },
+        PAGES,
+    );
 }
 
 #[test]
 fn a_new_concept_judges_every_page_again() {
-    let (_scene, vault) = scene();
-    let mut server = Server::start(&vault);
-
-    let first = server.call("validate_wiki", "{}");
-    assert_eq!(server.judged(), PAGES);
-
-    write(
-        &vault,
-        "capabilities/refund.md",
-        "---\nkind: capability\nuid: 00000000-0000-4000-8000-000000000002\ntitle: Refund\n---\nGives money back.\n",
+    after_change(
+        |vault| {
+            write(
+                vault,
+                "capabilities/refund.md",
+                "---\nkind: capability\nuid: 00000000-0000-4000-8000-000000000002\ntitle: Refund\n---\nGives money back.\n",
+            );
+        },
+        PAGES,
     );
-    let answer = server.call("validate_wiki", "{}");
-    assert_ne!(answer, first, "the described concept is now there");
-    assert_eq!(answer, fresh_answer(&vault, "{}"));
-    assert_eq!(server.judged(), 2 * PAGES);
+}
+
+/// As many documents as before, so only the concept's kind tells the change.
+#[test]
+fn a_concept_that_loses_its_kind_judges_every_page_again() {
+    after_change(
+        |vault| write(vault, "capabilities/checkout.md", &checkout("")),
+        PAGES,
+    );
 }
 
 #[test]

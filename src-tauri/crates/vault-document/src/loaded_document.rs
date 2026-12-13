@@ -199,7 +199,7 @@ impl LoadedDocument {
     }
 
     /// Whether `bytes` are the ones this document was read from.
-    pub(crate) fn was_read_from(&self, bytes: &[u8]) -> bool {
+    pub fn was_read_from(&self, bytes: &[u8]) -> bool {
         digest_of(bytes) == self.record.digest
     }
 

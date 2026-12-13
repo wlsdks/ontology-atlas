@@ -21,6 +21,7 @@ use wiki_pages::{
 };
 
 use super::argument_checks::{argument, optional_non_negative_integer, optional_positive_integer};
+use super::kept_page_checks::{KeptPageChecks, PageJudgement};
 use super::read_vault::read_vault;
 use super::reply_bytes::reply_bytes;
 use crate::answer::ToolOutput;
@@ -38,16 +39,33 @@ const MESSAGE_CHARS: usize = 2000;
 const REPLY_BUDGET_BYTES: usize = 128 * 1024;
 const FILES_SAMPLED_PER_CODE: usize = 20;
 
-/// One page as judged: its findings, own first and the folder's after.
-struct Verdict {
+/// The verdicts of the folder, kept by the session beside the checks they were judged from.
+pub type KeptWikiChecks = KeptPageChecks<Vec<Verdict>>;
+
+/// One page as judged: its own findings first, shared with its kept check, then the others.
+pub struct Verdict {
     path: String,
-    problems: Vec<Problem>,
+    /// The page's check; none for a path that names no page.
+    own: Option<Arc<PageCheck>>,
+    /// The folder's findings about the page, or why the path names no page.
+    more: Vec<Problem>,
 }
 
 impl Verdict {
+    fn problems(&self) -> impl Iterator<Item = &Problem> {
+        self.own
+            .iter()
+            .flat_map(|check| check.problems.iter())
+            .chain(&self.more)
+    }
+
+    fn problem_count(&self) -> usize {
+        self.own.as_ref().map_or(0, |check| check.problems.len()) + self.more.len()
+    }
+
     fn codes(&self) -> Vec<&str> {
         let mut codes: Vec<&str> = Vec::new();
-        for problem in &self.problems {
+        for problem in self.problems() {
             if !codes.contains(&problem.code.as_str()) {
                 codes.push(&problem.code);
             }
@@ -56,13 +74,12 @@ impl Verdict {
     }
 
     fn ok(&self) -> bool {
-        self.problems.is_empty()
+        self.problem_count() == 0
     }
 
     /// Whether any finding is more than advisory.
     fn blocking(&self) -> bool {
-        self.problems
-            .iter()
+        self.problems()
             .any(|problem| !is_advisory_code(&problem.code))
     }
 }
@@ -86,15 +103,14 @@ fn shown_page(page: &Verdict, keep: usize) -> ShownPage {
         ok: page.ok(),
         blocking: page.blocking(),
         problems: page
-            .problems
-            .iter()
+            .problems()
             .take(keep)
             .map(|problem| Problem {
                 message: repo_text(&problem.message, MESSAGE_CHARS),
                 ..problem.clone()
             })
             .collect(),
-        problems_omitted: (page.problems.len() > keep).then(|| page.problems.len() - keep),
+        problems_omitted: (page.problem_count() > keep).then(|| page.problem_count() - keep),
     }
 }
 
@@ -102,7 +118,7 @@ fn shown_page(page: &Verdict, keep: usize) -> ShownPage {
 /// is cut, with the cut counted, so a walk always moves forward.
 fn page_cut_to_one_finding(page: &Verdict) -> ShownPage {
     let mut shown = shown_page(page, 1);
-    if let Some(first) = page.problems.first() {
+    if let Some(first) = page.problems().next() {
         let detail = first.detail.as_ref().map(|detail| Detail {
             key: detail.key,
             values: detail.values.as_ref().map(|values| {
@@ -283,11 +299,11 @@ pub fn call(context: &CallContext<'_>, arguments: &Arguments) -> Result<ToolOutp
     }
 }
 
-/// The text of a page, read as one snapshot that never blocks: a page replaced by a pipe or a
+/// The bytes of a page, read as one snapshot that never blocks: a page replaced by a pipe or a
 /// folder after the walk listed it is a failure that names it, not a read that waits forever.
-fn page_text(slug: &str, file: &confined_files::ConfinedPath) -> Result<String, ToolError> {
+fn page_bytes(slug: &str, file: &confined_files::ConfinedPath) -> Result<Vec<u8>, ToolError> {
     match file.read_snapshot() {
-        Ok(Some(snapshot)) => Ok(String::from_utf8_lossy(&snapshot.bytes).into_owned()),
+        Ok(Some(snapshot)) => Ok(snapshot.bytes),
         Ok(None) => Err(ToolError::failed(format!(
             "Could not read the file of \"{slug}\": it is no longer a regular file."
         ))),
@@ -301,7 +317,7 @@ fn page_text(slug: &str, file: &confined_files::ConfinedPath) -> Result<String, 
 fn judge_pages(
     context: &CallContext<'_>,
     paths: Option<&[String]>,
-) -> Result<Vec<Verdict>, ToolError> {
+) -> Result<Arc<Vec<Verdict>>, ToolError> {
     let read = read_vault(context)?;
     let known_sources: HashSet<String> = read.root.raw_source_paths().into_iter().collect();
     let documents = read.vault.documents();
@@ -316,12 +332,18 @@ fn judge_pages(
     // Built only when a page is judged: a call whose every page is kept needs no index.
     let concepts: OnceCell<ConceptIndex> = OnceCell::new();
     let wiki_prefix = format!("{WIKI_DIR}/");
-    let read_page =
-        |slug: &str, file: &confined_files::ConfinedPath| -> Result<PageCheck, ToolError> {
-            let raw = page_text(slug, file)?;
-            let concepts = concepts.get_or_init(|| ConceptIndex::new(entries.iter().copied()));
-            Ok(check_page(&raw, Some(&known_sources), Some(concepts)))
-        };
+    let read_page = |page: &LoadedDocument| -> Result<PageJudgement, ToolError> {
+        let bytes = page_bytes(page.slug(), page.file())?;
+        let concepts = concepts.get_or_init(|| ConceptIndex::new(entries.iter().copied()));
+        Ok(PageJudgement {
+            check: check_page(
+                &String::from_utf8_lossy(&bytes),
+                Some(&known_sources),
+                Some(concepts),
+            ),
+            from_the_read: page.was_read_from(&bytes),
+        })
+    };
 
     let pages: Vec<&LoadedDocument> = documents
         .iter()
@@ -330,12 +352,61 @@ fn judge_pages(
             slug.starts_with(&wiki_prefix) && !is_wiki_furniture_slug(slug)
         })
         .collect();
-    let checks = context
-        .kept_page_checks()
-        .checks(&pages, &known_sources, &entries, |page| {
-            read_page(page.slug(), page.file())
-        })?;
-    let mut folder: Vec<(String, Arc<PageCheck>)> = pages
+    let folder_verdicts = context.kept_page_checks().judged(
+        &pages,
+        &known_sources,
+        &entries,
+        read_page,
+        |checks| folder_verdicts(&pages, checks),
+    )?;
+
+    let Some(paths) = paths else {
+        return Ok(folder_verdicts);
+    };
+    let mut verdicts = Vec::with_capacity(paths.len());
+    for path in paths {
+        if !path.starts_with(&wiki_prefix) {
+            verdicts.push(Verdict {
+                path: path.clone(),
+                own: None,
+                more: vec![Problem::plain(
+                    "not-a-wiki-page",
+                    format!("`{path}` is not under `{wiki_prefix}`, so the wiki page contract does not apply to it."),
+                )],
+            });
+            continue;
+        }
+        let slug = path.strip_suffix(".md").unwrap_or(path);
+        let Some(document) = documents.iter().find(|document| document.slug() == slug) else {
+            verdicts.push(Verdict {
+                path: path.clone(),
+                own: None,
+                more: vec![Problem::plain(
+                    "page-missing",
+                    format!("`{path}` is not in this folder."),
+                )],
+            });
+            continue;
+        };
+        match folder_verdicts.iter().find(|held| held.path == *path) {
+            Some(held) => verdicts.push(Verdict {
+                path: held.path.clone(),
+                own: held.own.clone(),
+                more: held.more.clone(),
+            }),
+            None => verdicts.push(Verdict {
+                path: path.clone(),
+                own: Some(Arc::new(read_page(document)?.check)),
+                more: Vec::new(),
+            }),
+        }
+    }
+    Ok(Arc::new(verdicts))
+}
+
+/// Each page's verdict, in path order: its own check's findings, then the folder's about it.
+fn folder_verdicts(pages: &[&LoadedDocument], checks: &[Arc<PageCheck>]) -> Vec<Verdict> {
+    let mut folder: Vec<(String, &Arc<PageCheck>)> = pages
         .iter()
         .zip(checks)
         .map(|(page, check)| (format!("{}.md", page.slug()), check))
@@ -349,58 +420,16 @@ fn judge_pages(
             links: &check.links,
         })
         .collect();
-    let folder_problems = judge_folder(&folder_pages);
-    let folder_verdicts: Vec<Verdict> = folder
-        .iter()
-        .zip(folder_problems)
-        .map(|((path, check), found)| {
-            let mut problems = check.problems.clone();
-            problems.extend(found);
-            Verdict {
-                path: path.clone(),
-                problems,
-            }
+    let found = judge_folder(&folder_pages);
+    folder
+        .into_iter()
+        .zip(found)
+        .map(|((path, check), more)| Verdict {
+            path,
+            own: Some(Arc::clone(check)),
+            more,
         })
-        .collect();
-
-    let Some(paths) = paths else {
-        return Ok(folder_verdicts);
-    };
-    let mut verdicts = Vec::with_capacity(paths.len());
-    for path in paths {
-        if !path.starts_with(&wiki_prefix) {
-            verdicts.push(Verdict {
-                path: path.clone(),
-                problems: vec![Problem::plain(
-                    "not-a-wiki-page",
-                    format!("`{path}` is not under `{wiki_prefix}`, so the wiki page contract does not apply to it."),
-                )],
-            });
-            continue;
-        }
-        let slug = path.strip_suffix(".md").unwrap_or(path);
-        let Some(document) = documents.iter().find(|document| document.slug() == slug) else {
-            verdicts.push(Verdict {
-                path: path.clone(),
-                problems: vec![Problem::plain(
-                    "page-missing",
-                    format!("`{path}` is not in this folder."),
-                )],
-            });
-            continue;
-        };
-        match folder_verdicts.iter().find(|held| held.path == *path) {
-            Some(held) => verdicts.push(Verdict {
-                path: held.path.clone(),
-                problems: held.problems.clone(),
-            }),
-            None => verdicts.push(Verdict {
-                path: path.clone(),
-                problems: read_page(slug, document.file())?.problems,
-            }),
-        }
-    }
-    Ok(verdicts)
+        .collect()
 }
 
 struct Request {
@@ -582,7 +611,7 @@ fn page_failures(judged: &[Verdict], request: &Request) -> Result<Paged, ToolErr
     let Some(first) = window.first() else {
         return Ok(build(0, None, summary_of()));
     };
-    let (mut kept, mut too_many) = (0usize, first.problems.len().min(PROBLEMS_PER_PAGE) + 1);
+    let (mut kept, mut too_many) = (0usize, first.problem_count().min(PROBLEMS_PER_PAGE) + 1);
     while too_many - kept > 1 {
         let middle = (kept + too_many) / 2;
         if fits(&build(1, Some(shown_page(first, middle)), summary_of()))? {
@@ -614,7 +643,7 @@ mod tests {
 
     use confined_files::VaultRoot;
 
-    use super::page_text;
+    use super::page_bytes;
 
     /// A pipe in place of a page, as after a swap behind the walk's back: the old read opened it
     /// and waited for a writer that never comes, so the whole call hung.
@@ -632,7 +661,7 @@ mod tests {
         let file = root.read_path("wiki/page").expect("a confined path");
         let (sent, answered) = mpsc::channel();
         std::thread::spawn(move || {
-            let _ = sent.send(page_text("wiki/page", &file).is_err());
+            let _ = sent.send(page_bytes("wiki/page", &file).is_err());
         });
         let failed = answered
             .recv_timeout(Duration::from_secs(5))

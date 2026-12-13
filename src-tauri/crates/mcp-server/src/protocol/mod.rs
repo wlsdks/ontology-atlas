@@ -93,7 +93,7 @@ pub struct Session {
     /// The validation's checks of the documents and the repository as they were last read.
     checks: crate::tools::KeptChecks,
     /// Each wiki page's own check, as the page and the vault were last read.
-    page_checks: crate::tools::KeptPageChecks,
+    page_checks: crate::tools::KeptWikiChecks,
     /// What `list_concepts` counts of the whole vault, as it was last read.
     vault_counts: crate::tools::KeptForReads<crate::tools::VaultCounts>,
     /// The source lines served through `sourceReads` so far; the process is the session.
@@ -121,7 +121,7 @@ impl Session {
             documents: DocumentCache::new(),
             graph: KeptGraph::new(),
             checks: crate::tools::KeptChecks::default(),
-            page_checks: crate::tools::KeptPageChecks::default(),
+            page_checks: crate::tools::KeptWikiChecks::default(),
             vault_counts: crate::tools::KeptForReads::default(),
             source_reads: source_reads::SessionReads::new(),
             survey: repository_survey::SurveyCache::default(),
@@ -198,7 +198,7 @@ impl Session {
         &self.vault_counts
     }
 
-    pub fn kept_page_checks(&self) -> &crate::tools::KeptPageChecks {
+    pub fn kept_page_checks(&self) -> &crate::tools::KeptWikiChecks {
         &self.page_checks
     }
 
