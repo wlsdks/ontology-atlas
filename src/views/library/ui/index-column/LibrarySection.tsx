@@ -382,7 +382,7 @@ export function LibrarySection({
     );
   }
 
-  const searchField = searchFieldWith(onNewPage ? <NewPageControl onNewPage={onNewPage} busy={busy} t={t} /> : null);
+  const searchField = searchFieldWith(onNewPage ? <NewPageControl onNewPage={onNewPage} pages={model.wikiPages} onOpenPage={onSelect} busy={busy} t={t} /> : null);
   const { checkValue, logValue } = wikiViewValues({
     lastCompileAt: model.log.lastCompile?.at,
     lastCheckAt: model.log.lastLint?.at,
@@ -416,6 +416,15 @@ export function LibrarySection({
         }}
       />
       <div aria-hidden className="mx-4 h-px flex-none bg-[color:var(--color-divider)]" />
+      {/* Above the index, which fills the column even with no row to show. */}
+      {needle && search.phase !== "reading" && visiblePages.length === 0 && visibleSources.length > 0 ? (
+        <ListNote answer testId="library-search-other-half-note">
+          <OtherSegmentLink count={visibleSources.length} segment="sources" onSwitch={onSegmentChange} t={t} />
+        </ListNote>
+      ) : null}
+      {needle && search.phase !== "reading" && visiblePages.length === 0 && visibleSources.length === 0 && model.wikiPages.length > 0 ? (
+        <ListNote answer testId="library-search-nothing-note">{t("search.nothing", { needle })}</ListNote>
+      ) : null}
       <WikiIndex
         model={model}
         findings={findings}
@@ -427,14 +436,6 @@ export function LibrarySection({
         readingCount={readingCount}
         matches={needle ? visiblePages : null}
       />
-      {needle && search.phase !== "reading" && visiblePages.length === 0 && visibleSources.length > 0 ? (
-        <ListNote testId="library-search-other-half-note">
-          <OtherSegmentLink count={visibleSources.length} segment="sources" onSwitch={onSegmentChange} t={t} />
-        </ListNote>
-      ) : null}
-      {needle && search.phase !== "reading" && visiblePages.length === 0 && visibleSources.length === 0 && model.wikiPages.length > 0 ? (
-        <ListNote testId="library-search-nothing-note">{t("search.nothing", { needle })}</ListNote>
-      ) : null}
     </section>
   );
 }
