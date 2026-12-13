@@ -7,7 +7,7 @@ import { cn } from "@/shared/lib/cn";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import { usePanelPresence } from "@/shared/lib/render-timing/use-presence";
 import { AGENT_DOCK_INSET_SURFACE_CLASS, agentDockReflowStyle, Chip, Surface, Tooltip } from "@/shared/ui";
-import { AcpChatPanel, AcpChatResizeHandle, AcpDockHeader } from "@/widgets/acp-chat-panel";
+import { AcpChatPanel, AcpChatResizeHandle, AcpDockHeader, DOCK_SETTLE_FALLBACK_MS } from "@/widgets/acp-chat-panel";
 
 import { LIBRARY_HANDOFF_APPENDIX } from "../../lib/agent/library-handoff";
 import type { ComponentProps } from "react";
@@ -156,8 +156,11 @@ export function LibraryAgentDock({
       typeof window === "undefined" || typeof window.matchMedia !== "function"
         ? true
         : window.matchMedia("(min-width: 1280px)").matches;
-    // Wide and not born open: the width transition's end is the handoff (below).
-    if (wide && !bornOpenRef.current) return;
+    // Wide and not born open: the width transition's end is the handoff (below), or the timer when none runs.
+    if (wide && !bornOpenRef.current) {
+      const timer = window.setTimeout(() => setSettled(true), DOCK_SETTLE_FALLBACK_MS);
+      return () => window.clearTimeout(timer);
+    }
     const frame = window.requestAnimationFrame(() => setSettled(true));
     return () => window.cancelAnimationFrame(frame);
   }, [open]);

@@ -55,3 +55,34 @@ for (const width of [1440, 1920, 2560]) {
     expect(geometry.stageOffCentre, "the stage centres in the empty detail").toBeLessThanOrEqual(2);
   });
 }
+
+/* Found at 1512 wide: the description stood beside the name and cut it for 41 of the 47 bundled agents. */
+for (const width of [1512, 1920]) {
+  test(`an agent's description stands below its whole name (${width})`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 949 });
+    const agent = (id: string, label: string, description: string) => ({
+      id, label, description, verified: false, isolated: true, icon: null, brandInk: null, website: "https://example.com",
+      license: null, launchKind: "npx", cliPath: "/fixture/cli", adapterPath: null, state: "ready",
+    });
+    const runtimes = [
+      agent("short-acp", "A coding agent with a long name", "Short words."),
+      agent("long-acp", "Antigravity", "A local, extensible, open source agent that automates engineering tasks"),
+    ];
+    await installDesktopRailRuntime(page, {}, { fast: runtimes, probed: runtimes });
+    await mountDesktopVault(page);
+    await page.getByTestId("app-nav-rail-item-agents").click();
+    for (const { id, label } of runtimes) {
+      await page.getByTestId(`agents-chat-row-${id}`).click();
+      const name = page.locator("#agents-chat-detail-name");
+      await expect(name).toHaveText(label);
+      const read = await name.evaluate((heading) => {
+        const description = document.querySelector('[data-testid="agents-chat-description"]')!;
+        return {
+          cut: heading.scrollWidth > heading.clientWidth,
+          below: description.getBoundingClientRect().top >= heading.getBoundingClientRect().bottom,
+        };
+      });
+      expect(read, id).toEqual({ cut: false, below: true });
+    }
+  });
+}

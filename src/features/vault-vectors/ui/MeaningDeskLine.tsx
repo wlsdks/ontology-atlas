@@ -12,7 +12,7 @@ import { usePacedValue } from '../lib/use-paced-value';
 import { deskSentence } from '../model/sentence/desk-sentence';
 import { deskLine, type DeskLine, type DeskLineAction, type DeskProgress } from '../model/desk-line';
 import { useSearchFailure, withSearchFailure } from '../model/search-failure';
-import { resume, stop, useVectorStatus } from '../model/vector-store';
+import { resume, stop, useVectorStatus, useVectorStatusArrived } from '../model/vector-store';
 import { useVectorRunStage } from '../model/stage/desk-stage-presence';
 import { useFinishedInView } from '../model/stage/use-finished-in-view';
 import { BUILTIN_MODEL_NAME } from '../model/model-choices';
@@ -80,11 +80,22 @@ export function MeaningDeskLine({
   const running = staged && { ...staged, readingPath: shownPath };
   const finished = useFinishedInView(running, status);
 
+  // A box this folder's first known status already asks for arrives with the screen, at its full height. Growing
+  // slid the list under it and resized the desk's whole layer on every frame, over 100 MB at the app's launch.
+  // One that comes later still grows: after a press, or once the list was drawn without waiting any longer.
+  const boxed = Boolean(staged) || (roomForStage && !guideSeen && line?.message === 'words' && rootPath !== null);
+  const [opening, setOpening] = useState<{ rootPath: string | null; boxed: boolean } | null>(null);
+  const listDrawn = useVectorStatusArrived(rootPath);
+  if ((line || listDrawn) && opening?.rootPath !== rootPath) setOpening({ rootPath, boxed });
+  else if (line && opening?.boxed && !boxed && !finished) setOpening({ rootPath, boxed: false });
+  const withScreen = opening?.boxed ?? boxed;
+  const boxEntrance = reduced ? false : withScreen ? { opacity: 0 } : { opacity: 0, height: 0 };
+
   if (!line) return <div ref={stage} aria-hidden="true" className="h-6" data-testid="meaning-desk-line" data-state="pending" />;
 
   const sentence = deskSentence(t, locale, line, ring);
   const transition = reduced ? { duration: 0 } : MOTION.settle;
-  const stageEntrance = reduced ? { duration: 0 } : MOTION.expressive;
+  const stageEntrance = reduced ? { duration: 0 } : withScreen ? MOTION.settle : MOTION.expressive;
 
   const openDialog = (event: MouseEvent<HTMLButtonElement>, together: boolean) => {
     // WebKit does not focus a pressed button, so Escape would have nowhere to return focus.
@@ -124,7 +135,8 @@ export function MeaningDeskLine({
             {line.minutesLeft !== null ? <><Separator /><span className="flex-none" data-testid="meaning-desk-minutes">{t('minutesLeft', { minutes: line.minutesLeft })}</span></> : null}
             {pushesPressRight ? (
               <span className="flex min-w-0 flex-1 items-center gap-x-1.5">
-                {shownPath ? <>
+                {/* The box's own feed names the files; here the name would run under the press. */}
+                {shownPath && !running ? <>
                   <Separator />
                   <span className="flex min-w-0 items-center whitespace-pre">
                     <span className="flex-none">{readingBefore}</span>
@@ -180,7 +192,7 @@ export function MeaningDeskLine({
     >
       {showGuide ? (
         <motion.div
-          initial={reduced ? false : { opacity: 0, height: 0 }}
+          initial={boxEntrance}
           animate={{ opacity: 1, height: 'auto' }}
           transition={stageEntrance}
         >
@@ -188,7 +200,7 @@ export function MeaningDeskLine({
         </motion.div>
       ) : shownStage ? (
         <motion.div
-          initial={reduced ? false : { opacity: 0, height: 0 }}
+          initial={boxEntrance}
           animate={{ opacity: 1, height: 'auto' }}
           transition={stageEntrance}
         >

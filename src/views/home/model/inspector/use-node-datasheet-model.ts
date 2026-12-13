@@ -81,6 +81,7 @@ export interface NodeDatasheetDerivation {
     kind: string;
     owner: { id: string; title: string } | null;
     definition: string | null;
+    definitionUnread: boolean;
     powered: boolean;
     /** `""` while Git is still dating documents; null with no date. */
     updatedAtLabel: string | null;
@@ -273,6 +274,7 @@ export function useNodeDatasheetModel({
       kind: nodeFocus.kind,
       owner: readOwner(nodeFocus.kind, nodeFocusData?.significance ?? null, groups),
       definition: selectedOntologyNode.summary?.trim() || null,
+      definitionUnread: selectedOntologyNode.summaryUnread === true,
       powered: freshnessIso ? isWithinRecentWindow(freshnessIso, updatedAgoNowMs) : false,
       updatedAtLabel: ago ? formatUpdatedLabel(ago.key, ago.count) : docDatesReading ? "" : null,
       metric,

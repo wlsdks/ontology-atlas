@@ -88,7 +88,7 @@ describe("the citation popover", () => {
     expect(screen.queryByTestId("wiki-citation-open-source")).toBeNull();
   });
 
-  it("while a read is in flight, leaves Escape to the reader and starts no second read on a second press", async () => {
+  it("while a read is in flight, starts no second read on a second press, and one Escape cancels it without closing the reader", async () => {
     const { press, getFile, finish, button } = setup();
     press();
     press();
@@ -98,9 +98,12 @@ describe("the citation popover", () => {
     window.addEventListener("keydown", reader);
     const escape = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
     act(() => { window.dispatchEvent(escape); });
-    window.removeEventListener("keydown", reader);
-    expect(escape.defaultPrevented).toBe(false);
+    expect(escape.defaultPrevented).toBe(true);
+    expect(reader).not.toHaveBeenCalled();
+    expect(button).toHaveFocus();
+    act(() => { window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })); });
     expect(reader).toHaveBeenCalledTimes(1);
+    window.removeEventListener("keydown", reader);
     // Closed before its read finished: no entry and no passage text are left behind.
     await act(async () => { finish(); await Promise.resolve(); });
     expect(screen.queryByTestId("wiki-citation-popover")).toBeNull();

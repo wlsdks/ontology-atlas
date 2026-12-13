@@ -179,19 +179,11 @@ export function HubRail({
               shape: 'row',
               size: 'sm',
               active,
-              className: `relative focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[color:var(--color-border-strong)] focus-visible:ring-inset ${
-                active
-                  ? ''
-                  : 'hover:bg-[color:var(--color-overlay-1)] hover:text-[color:var(--color-text-primary)]'
-              }`,
+              hoverSurface: 'lift',
+              hoverInk: 'strong',
+              className: 'focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[color:var(--color-border-strong)] focus-visible:ring-inset',
             })}
           >
-            {active ? (
-              <span
-                aria-hidden
-                className="pointer-events-none absolute inset-y-1 left-0 w-[2px] rounded-full bg-[color:var(--color-indigo-accent)]"
-              />
-            ) : null}
             <span
               className="h-1.5 w-1.5 flex-none rounded-full"
               style={{ backgroundColor: dotColor }}

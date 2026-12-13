@@ -205,6 +205,20 @@ describe("useProjectMutations path-agnostic project source", () => {
     );
   });
 
+  it("does not write the body's opening as a description when a form left it alone", async () => {
+    const doc = mocks.vault.manifest!.docs[0];
+    doc.definitionPreview = "A store that sells one thing.";
+    const { result } = renderHook(() => useProjectMutations());
+
+    await act(() => result.current.patchProject("project", { description: doc.definitionPreview, tags: ["shop"] }));
+    await act(() => result.current.updateProject({ ...makeInput(), description: doc.definitionPreview! }));
+    for (const [, updates] of mocks.vault.updateFrontmatter.mock.calls) expect(updates).not.toHaveProperty("description");
+    expect(mocks.vault.updateFrontmatter).toHaveBeenCalledTimes(2);
+
+    await act(() => result.current.patchProject("project", { description: "Written by a person." }));
+    expect(mocks.vault.updateFrontmatter.mock.calls.at(-1)![1]).toEqual({ description: "Written by a person." });
+  });
+
   it("deletes the root project by its source VaultDoc slug", async () => {
     const { result } = renderHook(() => useProjectMutations());
 

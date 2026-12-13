@@ -1,6 +1,9 @@
 import { useLocale, useTranslations } from 'use-intl';
 
+import { LINUX_SHIPPED } from '@/shared/config/site/release-platforms.generated';
+
 import type { FAQ_KEYS } from './faq';
+import { linuxArgument } from './linux-argument';
 
 export interface FaqEntry {
   key: (typeof FAQ_KEYS)[number];
@@ -20,7 +23,13 @@ export function useFaqEntries(): { entries: FaqEntry[]; answerText: (entry: FaqE
   const t = useTranslations('download.faq');
   const join = JOINS_WITHOUT_SPACE.has(useLocale()) ? '' : ' ';
   const entries: FaqEntry[] = [
+    {
+      key: 'requirements',
+      question: t('items.requirements.q'),
+      paragraphs: [t('items.requirements.a', { linux: linuxArgument(LINUX_SHIPPED) }), t('items.requirements.source')],
+    },
     { key: 'privacy', question: t('items.privacy.q'), paragraphs: [t('items.privacy.a'), t('items.privacy.updates')] },
+    { key: 'agentSummary', question: t('items.agentSummary.q'), paragraphs: [t('items.agentSummary.a')] },
     { key: 'difference', question: t('items.difference.q'), paragraphs: [t('items.difference.a')] },
   ];
   return { entries, answerText: (entry) => entry.paragraphs.join(join) };

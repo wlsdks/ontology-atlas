@@ -11,8 +11,10 @@ import { PANE_LIST_BLEED, PANE_ROW_INSET } from "./source-pane-layout";
 
 /** The pages that cite this source and whether each still matches its bytes, or the way to write the first one. */
 export function SourceWriteUps({
-  writeUps, onOpenWiki, onCompile, compileNote, compileBlocked, agentDoor, busy, t,
+  blank, writeUps, onOpenWiki, onCompile, compileNote, compileBlocked, agentDoor, busy, t,
 }: {
+  /** The file is empty, so no page can be written from it. */
+  blank: boolean;
   writeUps: readonly LibraryWriteUpLink[];
   onOpenWiki: (slug: string) => void;
   onCompile: () => void;
@@ -71,6 +73,10 @@ export function SourceWriteUps({
             </li>
           ))}
         </ul>
+      ) : blank ? (
+        <p data-testid="library-source-blank" className="mt-2 text-label leading-body text-[color:var(--color-text-tertiary)] [word-break:keep-all]">
+          {t("sources.blankHint")}
+        </p>
       ) : (
         <div className="mt-2 flex flex-col gap-2">
           <p className="text-label leading-body text-[color:var(--color-text-tertiary)] [word-break:keep-all]">

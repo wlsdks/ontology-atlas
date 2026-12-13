@@ -3,7 +3,7 @@ import { useLocale, useTranslations } from 'use-intl';
 import { motion } from 'framer-motion';
 import { Search } from 'lucide-react';
 
-import { MeaningDeskLine, MeaningSetupPress, useVectorSearch } from '@/features/vault-vectors';
+import { MeaningDeskLine, MeaningSetupPress, useVectorSearch, useVectorStatusArrived } from '@/features/vault-vectors';
 import type { VaultDoc, LibrarySourceRow } from '@/entities/docs-vault';
 import {
   buildQuestionDeskReportBrief,
@@ -124,6 +124,8 @@ export function LibraryQuestionDesk({
   const questionField = useRef<HTMLInputElement>(null);
   const jev = useDeskJev({ pageFacts, sources, sourceHandles, hashes, vaultRoot, vaultScope });
   const meaningSearch = useVectorSearch(vaultRoot, docs.length, visible);
+  // The trail waits for the line above it, whose box would otherwise push it down once drawn.
+  const lineSettled = useVectorStatusArrived(vaultRoot);
 
   useEffect(() => () => { searchId.current += 1; }, []);
 
@@ -384,7 +386,7 @@ export function LibraryQuestionDesk({
         </form>
         {workActivity ? <div className="mt-3">{workActivity}</div> : null}
         <div className="relative mt-6">
-          {slot.map(({ value, leaving }) => <motion.div key={value.slot}
+          {(lineSettled ? slot : []).map(({ value, leaving }) => <motion.div key={value.slot}
             inert={leaving} aria-hidden={leaving || undefined}
             className={leaving ? 'pointer-events-none absolute inset-x-0 top-0' : undefined}
             initial={reducedMotion ? false : OVERLAY_RISE}

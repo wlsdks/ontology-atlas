@@ -3,7 +3,7 @@ uid: c467d5e2-50ac-45f2-bbf0-996a1b6e1dd7
 slug: README
 kind: vault-readme
 title: Ontology Atlas: its own ontology vault
-display_ko: 아틀라스 자기 볼트
+display_ko: 아틀라스 자체 온톨로지 폴더
 display_en: Atlas self-ontology vault
 created_by: "agent:unknown"
 ---

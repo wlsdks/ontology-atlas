@@ -1,6 +1,7 @@
 import type { RefObject } from "react";
 import type { useTranslations } from "use-intl";
 
+import { isBlankSource } from "@/entities/docs-vault";
 import { controlClass } from "@/shared/ui/control-class";
 
 import { libraryDanglingLinkCount, libraryOffTemplateCount, selectCompileTargets } from "@/features/library";
@@ -62,7 +63,8 @@ export function LibraryStatusStrip({
     parts.push(t("stage.statusUnreadable", { count: states.unreadableCount }));
   } else if (model.wikiPages.length > 0) {
     // No step is next, nothing is being measured and pages exist, so the sequence is finished.
-    parts.push(t("stage.statusReady"));
+    // An empty source has no page and never will, so "every source" would be false beside one.
+    parts.push(t(model.sources.some(isBlankSource) ? "progress.allDone" : "stage.statusReady"));
   }
   /*
    * The same two numbers the home prints, in the same words. `needsCompileCount` also counts compiled

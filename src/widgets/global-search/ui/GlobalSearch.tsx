@@ -154,7 +154,7 @@ export function GlobalSearch({
   }, [ontologyPage.results, projectResults, onSelectProject]);
   const hiddenProjectRows = ontologyPage.results.length - ontologyResults.length;
   const listedIds = useMemo(() => new Set(ontologyPage.results.map(({ node }) => node.id)), [ontologyPage.results]);
-  const textResults = useConceptsByText({
+  const { rows: textResults, settling: textSettling } = useConceptsByText({
     rootPath: open ? textSearchRoot : null,
     query: searchedQuery,
     nodes: drawnNodes,
@@ -163,6 +163,12 @@ export function GlobalSearch({
     projectIds: selectedProjectIds,
   });
   const listsProjects = Boolean(projects && projectResults.length > 0 && onSelectProject);
+  // While the next query settles, the last "nothing matches" stays, as the lists do: taken away and
+  // put back on every letter, the sentence blinks.
+  const listsNothing = searchedQuery.trim() !== "" && ontologyResults.length === 0 && !listsProjects && textResults.length === 0;
+  const [unmatchedQuery, setUnmatchedQuery] = useState<string | null>(null);
+  const nextUnmatchedQuery = !listsNothing ? null : textSettling ? unmatchedQuery : searchedQuery;
+  if (nextUnmatchedQuery !== unmatchedQuery) setUnmatchedQuery(nextUnmatchedQuery);
   const firstRowValue = ontologyResults[0]
     ? `ontology:${ontologyResults[0].node.id}`
     : listsProjects && projectResults[0]
@@ -517,9 +523,12 @@ export function GlobalSearch({
               ? totalCorpus === 0
                 ? t(placed("emptyNoCorpus"))
                 : t('emptyIndexed', { count: totalCorpus })
-              : hasFilter
-                ? t('emptyNoMatchFiltered', { query: searchedQuery })
-                : t(placed("emptyNoMatch"), { query: searchedQuery, scope })}
+              : nextUnmatchedQuery === null
+                // The line keeps its height and says nothing until the documents have been searched.
+                ? "\u00a0"
+                : hasFilter
+                  ? t('emptyNoMatchFiltered', { query: nextUnmatchedQuery })
+                  : t(placed("emptyNoMatch"), { query: nextUnmatchedQuery, scope })}
           </Command.Empty>
 
           {ontologyResults.length > 0 ? (

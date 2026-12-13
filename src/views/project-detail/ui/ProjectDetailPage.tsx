@@ -51,7 +51,7 @@ import { useDocumentTitle } from "@/shared/lib/public-pages/use-document-title";
 import { useViewportBelow } from "@/shared/lib/use-viewport-below";
 import { useFailureSentence } from "@/shared/lib/failures/use-failure-sentence";
 import { resolveSubscribeUpdate } from "../model/resolve-subscribe-update";
-import { resolveProjectTagline } from "../model/project-tagline";
+import { resolveProjectDescription } from "../model/project-description";
 import { stripDuplicateHeading } from "@/shared/lib/vault-document/strip-duplicate-heading";
 import { buildProjectDomainComposition } from "../model/domain-composition";
 import { buildDomainRelations } from "../model/domain-relations";
@@ -381,14 +381,13 @@ export function ProjectDetailPage({
     ) => {
       if (!project || !canManageProject) return;
       try {
-        await projectMutations.patchProject(
-          project.slug,
-          field === "name"
-            ? projectHasDisplayName(project, locale)
-              ? { displayName: { locale, value: next } }
-              : { name: next }
-            : { description: next.trim() ? next : null },
-        );
+        if (field === "description") await projectMutations.describeProject(project.slug, next);
+        else {
+          await projectMutations.patchProject(
+            project.slug,
+            projectHasDisplayName(project, locale) ? { displayName: { locale, value: next } } : { name: next },
+          );
+        }
         showToast(field === "name" ? t("saveSuccessName") : t("saveSuccessDescription"), "success");
       } catch (error) {
         const message = projectSaveErrorMessage(error);
@@ -398,8 +397,11 @@ export function ProjectDetailPage({
     };
 
     const dedupedBodyContent = stripDuplicateHeading(bodyContent, project.name);
-    // The project's own line; a document with no description lends its first sentence.
-    const tagline = resolveProjectTagline({ description: project.description, excerpt: bodyContent ? resolveProjectLead(dedupedBodyContent ?? bodyContent) : null });
+    const description = resolveProjectDescription(
+      projectDoc,
+      project,
+      bodyContent ? resolveProjectLead(dedupedBodyContent ?? bodyContent) : null,
+    );
     // The project's own address as text, the form a `returnTo` query carries back here.
     const projectReturnTo = textOfAddress(projectDetailAddress(project.slug));
     const documentAddress = docsVaultAddress({ slug: projectDoc?.slug });
@@ -447,11 +449,12 @@ export function ProjectDetailPage({
       >
         <ProjectHeader
           name={projectName}
-          tagline={tagline ?? project.description ?? ""}
+          description={description.text}
+          descriptionEditable={canManageProject && description.editable}
           updated={t("heroUpdatedAt", { date: formatUpdatedDate(project.updatedAt, locale, new Date(nowMs)) })}
           editable={canManageProject}
           onSaveName={(next) => saveProjectField("name", next)}
-          onSaveTagline={(next) => saveProjectField("description", next)}
+          onSaveDescription={(next) => saveProjectField("description", next)}
           readOnly={canManageProject ? null : <OpenVaultCta testId="project-detail-open-vault" className="atlas-touch-floor atlas-touch-floor-wide" />}
           actions={
             <ProjectActions

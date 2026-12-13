@@ -76,9 +76,13 @@ export function ChatAgentDetail({
           {guarded && lane.action !== 'check' ? doctor.scanButton : null}
         </div>
         {runtime.description ? (
-          <p className="basis-full break-keep text-body-lg leading-body-lg text-[color:var(--color-text-tertiary)] lg:max-w-[42rem]">
-            {runtime.description}
-          </p>
+          // The row is the full-width item and the text holds the reading width: a width limit on the
+          // row itself lets the description fit beside the name and squeeze it.
+          <div className="basis-full" data-testid="agents-chat-description">
+            <p className="break-keep text-body-lg leading-body-lg text-[color:var(--color-text-tertiary)] lg:max-w-[42rem]">
+              {runtime.description}
+            </p>
+          </div>
         ) : null}
       </header>
 

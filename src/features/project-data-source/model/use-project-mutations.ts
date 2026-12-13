@@ -2,10 +2,14 @@ import { useCallback, useMemo } from 'react';
 import { useDataSourceMode } from '@/entities/vault-session';
 import { useLocalVault } from '@/entities/vault-session';
 import {
+  borrowedDescription,
   buildProjectMarkdown,
   buildStarterDisplaySync,
   findProjectVaultDoc,
   projectToFrontmatter,
+  replaceDescription,
+  type VaultDoc,
+  writtenDescription,
 } from '@/entities/docs-vault';
 import type { ProjectInput } from '@/entities/project';
 import type { DataSourceMode } from '@/shared/lib/vault-folder/data-source-mode';
@@ -25,6 +29,8 @@ export interface ProjectMutations {
     slug: string,
     patch: ProjectFrontmatterPatch,
   ) => Promise<void>;
+  /** Replaces exactly the words shown as the description: the frontmatter's, else the first paragraph. */
+  describeProject: (slug: string, next: string) => Promise<void>;
   deleteProject: (slug: string) => Promise<void>;
   canCreate: boolean;
   canEdit: boolean;
@@ -41,6 +47,11 @@ export class ProjectNoFolderError extends Error {
     super(NO_FOLDER_REJECTION);
     this.name = 'ProjectNoFolderError';
   }
+}
+
+/** A form opened on the borrowed body opening and left alone: writing it would invent a description. */
+function leavesBorrowedDescription(doc: VaultDoc, next: string | null | undefined): boolean {
+  return writtenDescription(doc) === null && next?.trim() === borrowedDescription(doc).trim();
 }
 
 export function useProjectMutations(): ProjectMutations {
@@ -79,6 +90,7 @@ export function useProjectMutations(): ProjectMutations {
       // A full-form rename also refreshes a still-default display_<locale>.
       if (existing) {
         Object.assign(fm, buildStarterDisplaySync(existing.frontmatter, input.name));
+        if (leavesBorrowedDescription(existing, input.description)) delete fm.description;
       }
       // Keep the existing title-only key shape so no duplicate title/name pair appears.
       if (
@@ -125,7 +137,7 @@ export function useProjectMutations(): ProjectMutations {
       if (patch.displayName !== undefined) {
         updates[`display_${patch.displayName.locale}`] = patch.displayName.value;
       }
-      if (patch.description !== undefined) {
+      if (patch.description !== undefined && !leavesBorrowedDescription(existing, patch.description)) {
         updates.description = patch.description;
       }
       if (patch.owner !== undefined) {
@@ -138,6 +150,19 @@ export function useProjectMutations(): ProjectMutations {
       await vault.updateFrontmatter(existing.slug, updates, {
         expectedMtime: existing.mtime,
       });
+    },
+    [mode, vault],
+  );
+
+  const describeProject = useCallback(
+    async (slug: string, next: string) => {
+      if (mode === 'no-folder') throw new ProjectNoFolderError();
+      const existing = vault.manifest ? findProjectVaultDoc(vault.manifest, slug) : null;
+      const handle = existing ? vault.fileHandles.get(existing.slug) : undefined;
+      if (!existing || !handle) throw new Error(`Project not found: "${slug}"`);
+      const raw = await (await handle.getFile()).text();
+      const content = replaceDescription(raw, next);
+      if (content !== raw) await vault.saveDoc(existing.slug, content, { expectedMtime: existing.mtime });
     },
     [mode, vault],
   );
@@ -168,6 +193,7 @@ export function useProjectMutations(): ProjectMutations {
     createProject,
     updateProject,
     patchProject,
+    describeProject,
     deleteProject,
     ...capabilities,
     mode,

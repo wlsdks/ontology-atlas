@@ -72,6 +72,8 @@ export interface OntologyMapDetailPanelProps {
   owner: { id: string; title: string } | null;
   /** The definition sentence as written; null shows the quiet "no definition yet" sentence. */
   definition: string | null;
+  /** The document holds a definition this panel cannot read whole; it then says nothing of one. */
+  definitionUnread?: boolean;
   /** Absent reads as no review mark: no judgment line and no review date. */
   review?: ConceptReview;
   /**

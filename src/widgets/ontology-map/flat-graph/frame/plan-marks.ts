@@ -228,7 +228,8 @@ function planElements(it: FlatGraphItem, itemAt: Point, hue: string): void {
     const elementInk = scratch[0]!;
     if (!contextMode && segmentOnScreen(itemAt, elementAt)) {
       const fanned = fanShare(elementId);
-      const s = segmentBetween(itemAt, elementAt, hue, true);
+      // An element the domain holds itself is its member, so its line is a member capability's, not a satellite's.
+      const s = segmentBetween(itemAt, elementAt, hue, !it.direct);
       s.spoke = fanned > 0;
       if (s.spoke) {
         // A spoke starts outside the selection ring, so the ring stays one unbroken circle.
@@ -241,7 +242,8 @@ function planElements(it: FlatGraphItem, itemAt: Point, hue: string): void {
         s.x1 = itemAt.x + (elementAt.x - itemAt.x) * end;
         s.y1 = itemAt.y + (elementAt.y - itemAt.y) * end;
       }
-      const alpha = (P.linkElementAlpha + (P.fanSpokeAlpha - P.linkElementAlpha) * fanned) * Math.min(itemInk, elementInk) * shown;
+      const restAlpha = it.direct ? P.linkCapAlpha : P.linkElementAlpha;
+      const alpha = (restAlpha + (P.fanSpokeAlpha - restAlpha) * fanned) * Math.min(itemInk, elementInk) * shown;
       if (s.alpha !== alpha) s.alpha = alpha;
       L.segments.add(s);
     }

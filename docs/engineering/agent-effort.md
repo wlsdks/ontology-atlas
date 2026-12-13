@@ -30,7 +30,8 @@ more than the run; no comparison has been made for either yet.
 | decide, plan small changes, talk to the owner | lead session | the owner's choice · high from `.claude/settings.json` | none |
 | build one slice from `/delegate`, deciding inside its owned files | `implementer` | Opus · high | 300 |
 | root cause of a reproduced failure or flake, then the fix | `investigator` | Opus · xhigh | 250 |
-| the product spec: person and moment, problem, patterns that already worked, options, first slice and its acceptance | `spec-writer` | Opus · high | 250 |
+| the product spec: person and moment, problem, patterns that already worked, options, first slice and its acceptance; and the design partner for a screen or flow change | `spec-writer` | Opus · high | 250 |
+| who a page or feature is for and what Atlas should be remembered for: segment, target, persona, journey stage, one-sentence message; never edits | `marketer` | Opus · high | 150 |
 | split a decided change into slices: file ownership, cross-slice decisions, order, acceptance | `slice-planner` | Opus · high | 200 |
 | independent review of a diff or a routed decision: correctness, security, contracts; never edits | `code-reviewer` | Opus · xhigh | 150 |
 | design verdict and mockups (scratchpad or pull request, never committed); never edits product code | `design-reviewer` | Opus · high | 300 |

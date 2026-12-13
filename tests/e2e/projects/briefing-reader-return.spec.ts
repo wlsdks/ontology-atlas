@@ -38,6 +38,8 @@ test('returns to the same long original and reading position after leaving Chang
   await expect(original).toContainText('Original section 159');
   await expect(original).toBeFocused();
   await expect.poll(() => original.evaluate(element => element.closest('main')!.scrollTop)).toBe(position);
+  // While the route crossfades, a press on the title bar lands on the shell behind it.
+  await expect(page.locator('html.route-crossfade')).toHaveCount(0);
   const rampNames = parseRampNames(readdirSync('app/styles').filter(name => name.endsWith('.css')).map(name => readFileSync(`app/styles/${name}`, 'utf8')).join('\n'));
   const audit = await auditPage(page, { width: 1920, rampNames, scope: 'main' });
   await testInfo.attach('restored-reading-audit', { body: JSON.stringify(audit, null, 2), contentType: 'application/json' });

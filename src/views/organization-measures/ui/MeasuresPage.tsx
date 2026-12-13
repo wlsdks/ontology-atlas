@@ -12,7 +12,7 @@ import type { MeasureReading, OrganizationMeasures } from '@/shared/lib/vault-fo
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { isOrganizationFolder } from '@/shared/lib/vault-folder/vault-shape';
 import { useViewportBelow } from '@/shared/lib/use-viewport-below';
-import { Button, controlClass, FeatureStage, PageHeaderBar, WaitStage } from '@/shared/ui';
+import { Button, buttonVariants, controlClass, FeatureStage, PageHeaderBar, WaitStage } from '@/shared/ui';
 import { Link } from '@/shared/ui/routing/link';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { PAGE_FRAME, PAGE_LEDE, PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from '@/shared/ui/tokens/page-frame';
@@ -138,7 +138,7 @@ export function MeasuresPage({ search }: { search: MeasuresSearch }) {
           ? 'reading'
           : listed.length > 0 ? 'rows' : read.value.goalsWithout.length > 0 ? 'no-measure' : 'no-goal';
   const toOrganization = (
-    <Link to="/$locale/organization/" data-testid="measures-to-organization" className={cn(controlClass({ shape: 'link', size: 'lg', tone: 'accent' }), 'atlas-touch-floor')}>
+    <Link to="/$locale/organization/" data-testid="measures-to-organization" className={cn(buttonVariants({ variant: 'primary', size: 'lg' }), 'atlas-touch-floor atlas-touch-floor-wide')}>
       {t('map.goToOrganization')}
     </Link>
   );

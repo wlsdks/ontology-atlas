@@ -7,6 +7,30 @@ when choosing clearance, scrolling and the proof surface.
 - A **ramp** is the finite set of allowed type, radius, shadow, and motion values.
 - A **hard cut** is a surface appearing or disappearing in one frame.
 
+## 0-P. Design with the planner
+
+The owner asked for this on 2026-12-13: design work is a conversation with the
+planner agent (`spec-writer`), not a solo build. It applies to any change a
+person will see in a screen or a flow; code with no visible result skips it.
+
+1. **Before building**, start one `spec-writer` as a design partner. Give it the
+   owner's words, a capture of the screen today, what you intend and why, and
+   what you are unsure of. Ask who meets this screen at which moment, whether
+   the change serves them, and what to drop.
+2. **Talk it through.** Answer its questions and say where you disagree, in the
+   same conversation (`SendMessage` on Claude; the host's own follow-up
+   elsewhere). Settle the intent in a few sentences before the first edit.
+3. **After building**, send the same agent the before and after captures and ask
+   whether the result does what you agreed. Fix what you both accept, and look
+   again.
+4. Put the agreed intent, what its view changed and any open disagreement in the
+   pull request. When you cannot agree, the owner's words decide; ask the owner
+   only when they do not settle it.
+
+Where no agent can be started, say so in the pull request and write the intent
+there yourself. This is the owner's named exception to "never delegate to verify
+your own work" in `AGENTS.md`, for design only.
+
 ## 0-Z. Search before adding a value
 
 Before proposing a new primitive or ramp value (dimension, colour, or spacing),
@@ -41,6 +65,11 @@ over every route in `tests/e2e/audited-routes.ts` and the design-system audit
 Read the [directions guide](guides/directions.md) only for a new or removed
 primary surface, or a change to navigation or grouping; value changes inside a
 selected shape do not pay for divergence.
+
+A page that introduces Atlas (the gateway, `/download`, `/sample`, the guide's
+landing) is built only after the `marketer`'s brief and the spec written from
+it; its words come from that spec's Copy section, and the finished capture goes
+back to the marketer to check against the brief.
 
 When a product spec governs the change, the §0-B loop captures every
 States row the change touches, and new text uses only the message keys its Copy

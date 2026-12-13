@@ -1,7 +1,7 @@
 import type { useTopologyPreferences } from "../use-topology-preferences";
 import type { useTopologyVaultReadModel } from "../use-topology-vault-read-model";
 
-import { applyFrontmatterUpdates, buildNewNodeDoc } from "@/entities/docs-vault";
+import { applyFrontmatterUpdates, buildNewNodeDoc, renameTitleHeading, replaceDescription } from "@/entities/docs-vault";
 import { buildOntologyRelationRemovalPlan, edgeAuthoredByFromNode, type MeaningEditRelation, meaningEditRelationForEdgeType, type OntologyRelationEditPlan, parseOntologyMeaningEditParam } from "@/entities/knowledge-graph";
 import { useAgentServer, VaultConflictError } from "@/entities/vault-session";
 import type { AcpTurnActivity } from "@/features/acp-session";
@@ -17,7 +17,6 @@ import { resolveAgentFocusNodeId, resolveOntologyRelationPreview } from "../../l
 import { resolveNodeVaultRef, resolveTopologyNodeEditTarget } from "../../lib/authoring/topology-node-edit";
 import { type CreateNodeInput } from "../../ui/create/CreateNodeForm";
 import { type CreateSelection } from "./create-defaults";
-import { renameTitleHeading, replaceLeadParagraph } from "./lead-paragraph";
 import { useManualWriteUndo } from "./use-manual-write-undo";
 import { selectTopologyNodeRouteState } from "../route-state/url-state";
 import { useAgentConnectModel } from "../agent/use-agent-connect-model";
@@ -487,14 +486,7 @@ export function useTopologyAuthoring({ setRouteState, meaningEditorIntent, meani
     async (next: string) => {
       const edit = await readEditTarget();
       if (!edit) return;
-      const { frontmatter } = parseFrontmatter(edit.raw);
-      const titles = Object.entries(frontmatter)
-        .filter(([key, value]) => (key === "title" || key.startsWith("display_")) && typeof value === "string")
-        .map(([, value]) => (value as string).trim());
-      const content =
-        typeof frontmatter.description === "string"
-          ? applyFrontmatterUpdates(edit.raw, { description: next.trim() || null })
-          : replaceLeadParagraph(edit.raw, next, titles);
+      const content = replaceDescription(edit.raw, next);
       if (content === edit.raw) return;
       await saveInPlace(edit.target.vaultSlug, edit.target.mtime, content, t("conceptEdit.described", { name: edit.node.display ?? edit.node.title }));
     },

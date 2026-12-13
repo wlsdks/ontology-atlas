@@ -127,6 +127,17 @@ fn read_kind_slug_extracts_frontmatter_fields() {
 }
 
 #[test]
+fn read_kind_slug_reads_quotes_as_the_document_reader_does() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let file = dir.path().join("node.md");
+    fs::write(&file, "---\nslug: 'capabilities/it''s'\n---\n").unwrap();
+    assert_eq!(
+        read_kind_slug(&file).1.as_deref(),
+        Some("capabilities/it's")
+    );
+}
+
+#[test]
 fn read_kind_slug_reads_no_further_than_the_frontmatter() {
     let dir_temp = tempfile::tempdir().expect("a temporary folder");
     let dir = dir_temp.path().join("atlas-git-front");

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import {
   deleteVectorModel,
   deleteVectors,
@@ -81,6 +81,20 @@ export function useVectorStatus(rootPath: string | null): VectorStatus | null {
     if (rootPath !== null && !statuses.has(rootPath)) void refresh(rootPath);
   }, [rootPath]);
   return status;
+}
+
+const ARRIVAL_LIMIT_MS = 300;
+
+/** Whether this folder's status has arrived or its wait ran out: what stands under the desk's line is drawn then. */
+export function useVectorStatusArrived(rootPath: string | null): boolean {
+  const known = useVectorStatusOf(rootPath, (status) => status !== null);
+  const [waitedFor, setWaitedFor] = useState<string | null>(null);
+  useEffect(() => {
+    if (rootPath === null || known) return;
+    const id = window.setTimeout(() => setWaitedFor(rootPath), ARRIVAL_LIMIT_MS);
+    return () => window.clearTimeout(id);
+  }, [known, rootPath]);
+  return rootPath === null || known || waitedFor === rootPath;
 }
 
 /** A caller renders only when the selected value changes, so a yes-or-no screen is not redrawn on every progress event. */

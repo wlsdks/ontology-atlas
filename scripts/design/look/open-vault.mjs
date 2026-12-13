@@ -2,10 +2,9 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { loadDesktopHarness, openFolderInApp } from "../../lib/desktop-app/open-folder-in-app.mjs";
+import { loadDesktopHarness, openFolderInApp, waitForAppScreen } from "../../lib/desktop-app/open-folder-in-app.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
-const RAIL_TIMEOUT_MS = 60_000;
 const SKIPPED_DIRECTORIES = new Set(["node_modules"]);
 
 export const VAULT_DIR_ENV = "UI_LOOK_VAULT_DIR";
@@ -37,6 +36,6 @@ export default async function openVault(page, { url, route }) {
   await openFolderInApp(page, files, { baseUrl: url, locale: routeLocale(route) });
 
   await page.goto(`${url}${route}`, { waitUntil: "networkidle" });
-  // The folder is read again on this load; the screen is ready once the rail replaces its placeholder.
-  await page.getByTestId("app-nav-rail").waitFor({ timeout: RAIL_TIMEOUT_MS });
+  // The folder is read again on this load; the screen is ready once that folder is open.
+  await waitForAppScreen(page);
 }

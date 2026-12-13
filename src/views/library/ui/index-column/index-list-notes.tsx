@@ -1,14 +1,21 @@
 import type { ReactNode } from "react";
 import type { useTranslations } from "use-intl";
 
+import { cn } from "@/shared/lib/cn";
 import { controlClass } from "@/shared/ui/control-class";
 import type { LibraryIndexSegment } from "@/shared/lib/preferences/library-preferences";
 
-export function ListNote({ testId, children }: { testId: string; children: ReactNode }) {
+/** `answer`: the note stands alone where the first match would, so it reads as the column's answer, not a caption under a list. */
+export function ListNote({ testId, answer = false, children }: { testId: string; answer?: boolean; children: ReactNode }) {
   return (
     <p
       data-testid={testId}
-      className="px-3 pt-1 text-caption leading-body text-[color:var(--color-text-quaternary)] [word-break:keep-all]"
+      className={cn(
+        "leading-body [word-break:keep-all]",
+        answer
+          ? "px-4 pt-2 text-label text-[color:var(--color-text-tertiary)]"
+          : "px-3 pt-1 text-caption text-[color:var(--color-text-quaternary)]",
+      )}
     >
       {children}
     </p>

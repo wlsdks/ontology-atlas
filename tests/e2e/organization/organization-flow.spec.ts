@@ -15,6 +15,28 @@ const OVERVIEW = {
 };
 
 test.describe("organization flow", () => {
+  test("at the smallest window, the key stands under the drawing and beside an open step's panel, covering neither", async ({ page }) => {
+    await page.setViewportSize({ width: 1040, height: 720 });
+    await openOrganization(page, OVERVIEW);
+    await page.getByTestId("app-nav-rail-item-flow").click();
+    await expect(page.getByTestId("flow")).toHaveAttribute("data-flow-state", "ready", { timeout: 30_000 });
+    const key = page.getByTestId("flow-key");
+    const pane = page.getByTestId("flow-pane");
+    const gapUnderDrawing = async () => {
+      const [keyBox, paneBox] = [await key.boundingBox(), await pane.boundingBox()];
+      return keyBox!.y - (paneBox!.y + paneBox!.height);
+    };
+    expect(await gapUnderDrawing()).toBeGreaterThanOrEqual(0);
+
+    await page.getByTestId("flow-step").nth(1).click();
+    const panel = page.getByTestId("flow-panel");
+    await expect(panel).toBeVisible();
+    expect(await gapUnderDrawing()).toBeGreaterThanOrEqual(0);
+    const names = await key.locator("li").evaluateAll((items) => items.map((item) => item.getBoundingClientRect().right));
+    const panelLeft = await panel.evaluate((element) => element.getBoundingClientRect().left);
+    expect(Math.max(...names)).toBeLessThanOrEqual(panelLeft);
+  });
+
   test("an organization folder's rail reaches Flow, which draws the process with two steps hollow, holds the seen account in front, and opens a step from the keyboard", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await openOrganization(page, OVERVIEW);

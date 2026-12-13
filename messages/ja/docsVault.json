@@ -7,26 +7,17 @@
     "openTreeAriaLabel": "文書一覧を開く",
     "openTreeTitle": "文書一覧",
     "title": "オントロジー",
-    "docCount": "文書{count}件",
-    "localBadge": "ローカル",
     "paletteTooltip": "検索・コマンド・タグ(⌘K)",
     "paletteAriaLabel": "パレットを開く（検索・コマンド・タグ）",
-    "vaultToolsMovedHint": "コーディングエージェントの設定と確認のツールは設定に移りました。右上の歯車(⚙)から開けます。",
     "contractToggleLabel": "フォルダのチェック",
     "contractToggleHide": "フォルダのチェックを閉じる",
     "contractToggleShow": "フォルダのチェックを表示",
-    "vaultPillFolders": "フォルダ{count}個",
-    "vaultPillSwap": "フォルダを切り替え",
     "docListCollapse": "文書一覧を折りたたむ",
-    "docListExpand": "文書一覧を展開",
-    "vaultChipLocalPending": "フォルダ未選択"
+    "docListExpand": "文書一覧を展開"
   },
   "tabs": {
     "stripAriaLabel": "開いている文書",
     "closeAria": "{title}のタブを閉じる"
-  },
-  "vaultChip": {
-    "menuAriaLabel": "フォルダ情報メニュー"
   },
   "editorHeader": {
     "previewTab": "プレビュー",

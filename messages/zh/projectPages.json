@@ -41,7 +41,7 @@
     "heroUpdatedAt": "更新于 {date}",
     "inlineNameAria": "项目名称",
     "inlineDescriptionAria": "项目描述",
-    "inlineDescriptionPlaceholder": "用一句话描述这个项目",
+    "inlineDescriptionPlaceholder": "用一段话描述这个项目",
     "domainOverlapNote": "同一概念属于多个领域时，在每个领域各计一次，因此这些行相加可能超过上方的数量。",
     "surfaceOpenLibrary": "打开 Wiki",
     "surfaceOpenHarness": "打开 Harness",

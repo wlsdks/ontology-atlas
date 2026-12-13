@@ -286,7 +286,9 @@ console.log(`  finished      ${finalized ? (traced ? "finalize_project_meaning s
 if (traced) {
   const reads = [...(oneTools?.reads ?? []), ...(twoTools?.reads ?? [])];
   const outlines = reads.filter((r) => r.mode === "outline").length;
-  console.log(`  reads         ${reads.length} read_source calls, ${outlines} in outline mode`);
+  const surveyReads = [...(oneTools?.sourceReads ?? []), ...(twoTools?.sourceReads ?? [])];
+  const surveyOutlines = surveyReads.filter((r) => r.mode === "outline").length;
+  console.log(`  reads         ${surveyReads.length} survey source reads (${surveyOutlines} outlines), ${reads.length} read_source calls (${outlines} outlines)`);
 }
 console.log(`  written to    ${outDir}/replay.json`);
 if (foreign.length > 0) {

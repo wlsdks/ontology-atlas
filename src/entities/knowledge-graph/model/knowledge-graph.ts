@@ -33,6 +33,8 @@ export interface KnowledgeGraphNode {
   kind: string;
   projectIds: string[];
   summary?: string;
+  /** No `summary`, yet the document holds prose where a definition belongs; never call it missing. */
+  summaryUnread?: boolean;
   evidenceIds: string[];
   /** Whether the node has its own `.md`; absent reads as true. See `resolveNodeDocument`. */
   hasOwnDocument?: boolean;

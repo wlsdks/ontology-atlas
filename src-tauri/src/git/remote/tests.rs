@@ -93,6 +93,25 @@ fn a_pull_with_commits_on_both_sides_merges_instead_of_failing() {
     assert!(scratch.work.join("three.md").exists());
 }
 
+/// A new file makes git end its output with that file's mode, so the count comes from the commits.
+#[test]
+fn a_pull_says_how_many_files_it_changed() {
+    let scratch = Scratch::new("pull-counts-files");
+    scratch.add_origin();
+    scratch.git(&["push", "-q", "-u", "origin", "main"]);
+    push_from_another_computer(&scratch, "new.md", "new");
+    scratch.commit("mine.md", "mine");
+
+    let brought = git_pull(scratch.vault()).expect("the pull merges");
+    assert_eq!(
+        brought.changed_files,
+        Some(1),
+        "the other side's file, not mine"
+    );
+    let again = git_pull(scratch.vault()).expect("a pull with nothing to bring");
+    assert_eq!(again.changed_files, Some(0));
+}
+
 /// A folder received with its `.git` brings the config that names a merge driver and the attribute
 /// that binds it. This driver does nothing and answers "merged", so the other side's line would be
 /// lost; the pull merges as text instead.

@@ -1,8 +1,11 @@
+use std::path::Path;
+
 use serde::Serialize;
 
 use super::classify::{classified_error_string, classify_git_error, git_error_text};
 use super::repo::{
-    divergence_counts, get_current_branch, get_remote_url, get_upstream_ref, require_repo_root,
+    divergence_counts, get_current_branch, get_head_hash, get_remote_url, get_upstream_ref,
+    require_repo_root,
 };
 use super::runner::{run_git, run_network_git, validate_vault_dir};
 use crate::coded_error::coded;
@@ -15,7 +18,24 @@ mod tests;
 pub struct GitPullResult {
     ok: bool,
     upstream: String,
-    summary: String,
+    /// Files the pull changed in the whole repository; `None` when that could not be counted.
+    changed_files: Option<usize>,
+}
+
+/// Counted from the two commits. The last line git prints is its own English, and after a pull that
+/// brings a new file it is that file's mode.
+fn files_changed_since(repo_root: &Path, before: Option<String>) -> Option<usize> {
+    let (before, after) = (before?, get_head_hash(repo_root)?);
+    if before == after {
+        return Some(0);
+    }
+    let out = run_git(
+        repo_root,
+        &["diff", "--name-only", "--no-ext-diff", &before, &after],
+    )
+    .ok()?;
+    out.success
+        .then(|| out.stdout.lines().filter(|line| !line.is_empty()).count())
 }
 
 /// Opt-in. Missing upstream, conflict and non-fast-forward return a clean `Err`.
@@ -31,23 +51,16 @@ pub fn git_pull(vault_path: String) -> Result<GitPullResult, String> {
 
     // `--no-rebase`: a branch with commits on both sides merges instead of failing on git's
     // "how to reconcile" default, and Atlas never rewrites history the user already has.
+    let before = get_head_hash(&repo_root);
     let out = run_network_git(&repo_root, &["pull", "--no-rebase"])?;
     if !out.success {
         let info = classify_git_error(&git_error_text(&out), "pull");
         return Err(classified_error_string(&info));
     }
-    let summary = out
-        .stdout
-        .trim()
-        .lines()
-        .rfind(|l| !l.trim().is_empty())
-        .unwrap_or("up to date")
-        .to_string();
-
     Ok(GitPullResult {
         ok: true,
         upstream,
-        summary,
+        changed_files: files_changed_since(&repo_root, before),
     })
 }
 

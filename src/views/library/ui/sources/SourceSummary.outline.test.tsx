@@ -53,13 +53,14 @@ function renderPane(
     compileNote?: string | null;
     compileBlocked?: boolean;
     agentDoor?: boolean;
+    row?: LibrarySourceRow;
   } = {},
 ) {
   function Harness() {
     const t = useTranslations("library");
     return (
       <SourceSummary
-        row={ROW}
+        row={extra.row ?? ROW}
         hash={null}
         passage={null}
         outline={outline}
@@ -120,7 +121,7 @@ describe("the source pane's outline section", () => {
 
   it("says it cannot read the shape instead of printing zero parts", () => {
     renderPane(outlineState({ format: "pdf", unitCount: 0, unreadable: true }));
-    expect(screen.getByTestId("library-source-outline-unreadable")).toHaveTextContent(
+    expect(screen.getByTestId("library-source-outline-sentence")).toHaveTextContent(
       "does not read the structure of this format",
     );
     expect(screen.queryByTestId("library-source-outline-list")).toBeNull();
@@ -161,15 +162,13 @@ describe("the source pane's outline section", () => {
       "Reading this file's structure",
     );
   });
-  it("prints no line count for a format it cannot outline, and says so instead", () => {
+  it("prints no line count for text without headings, and says that instead of blaming the format", () => {
     renderPane(outlineState({ format: "text", unitCount: 18 }));
-    expect(screen.getByTestId("library-source-outline-unreadable")).toHaveTextContent(
-      "does not read the structure of this format",
-    );
+    expect(screen.getByTestId("library-source-outline-sentence")).toHaveTextContent("has no headings");
     expect(screen.queryByTestId("library-source-outline-list")).toBeNull();
     expect(screen.getByTestId("library-source-outline")).not.toHaveTextContent("18");
     // The marker follows the sentence, so a proof cannot read this pane as an outline.
-    expect(screen.getByTestId("library-source-outline")).toHaveAttribute("data-state", "unreadable");
+    expect(screen.getByTestId("library-source-outline")).toHaveAttribute("data-state", "noHeadings");
   });
 
   it("makes a heading row open the passage it already names", () => {
@@ -220,5 +219,13 @@ describe("the source pane's outline section", () => {
     const reason = screen.getByTestId("library-transfer");
     expect(reason).toHaveClass("text-label");
     expect(reason).not.toHaveClass("text-caption");
+  });
+});
+
+describe("the source pane on an empty file", () => {
+  it("says there is nothing to write from and offers no page to write", () => {
+    const { queryByTestId, getByTestId } = renderPane(null, { row: { ...ROW, bytes: 0 } });
+    expect(getByTestId("library-source-blank").textContent).toBe(enMessages.library.sources.blankHint);
+    expect(queryByTestId("library-source-compile")).toBeNull();
   });
 });

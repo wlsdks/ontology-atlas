@@ -4,7 +4,7 @@ slug: capabilities/vault-git-history
 kind: capability
 title: Vault Git history
 display_en: Vault Git history
-display_ko: 볼트 Git 이력
+display_ko: 온톨로지 폴더 Git 이력
 domain: domains/human-workbench
 elements: []
 path: src/widgets/atlas-git-panel/ui/AtlasGitPanel.tsx

@@ -177,17 +177,12 @@ function CitationPanel({ entry, onClose, onShown, onExited, sourceHandles, recor
     };
   }, [open, place]);
 
-  /* A layout effect: the handler must know the popover is shown in the commit that shows it, or an Escape pressed then closes the reader. */
+  /* A layout effect: an Escape pressed right after the citation must not reach the reader. */
   useLayoutEffect(() => {
     if (!open) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
-      // Before the popover shows, Escape drops the pending read and stays the reader's.
-      if (!ready) {
-        onClose(id, false);
-        return;
-      }
-      // The reader closes its page on Escape; with a popover up, the press is the popover's.
+      // The reader closes its page on Escape; a citation being read or shown takes the press first.
       event.preventDefault();
       event.stopPropagation();
       onClose(id, true);
@@ -204,7 +199,7 @@ function CitationPanel({ entry, onClose, onShown, onExited, sourceHandles, recor
       window.removeEventListener("keydown", onKey, true);
       window.removeEventListener("mousedown", onDown);
     };
-  }, [button, id, onClose, open, ready]);
+  }, [button, id, onClose, open]);
 
   const focused = useRef(false);
   useEffect(() => {
@@ -216,7 +211,7 @@ function CitationPanel({ entry, onClose, onShown, onExited, sourceHandles, recor
   if (!ready) return null;
 
   const file = (citation.path ?? citation.rawPath).split("/").pop() || citation.rawPath;
-  const label = citation.anchor ? passageLabelFor(citation.anchor, passage?.passage?.cited ?? []) : null;
+  const label = citation.anchor ? passageLabelFor(citation.anchor, passage?.passage?.cited ?? [], citation.path ?? citation.rawPath) : null;
   const where = !label || !citation.anchor ? file
     : label.kind === "line" ? t("wikiReader.citationAt", { file, line: label.number })
       : `${file} · ${passageLabelText(label, citation.anchor, t)}`;

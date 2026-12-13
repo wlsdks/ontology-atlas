@@ -22,8 +22,10 @@ export interface VaultDoc {
     line: number;
     message: string;
   }>;
-  /** The first paragraph when short (`buildDefinitionPreview`); a concept's summary on every surface. */
+  /** The whole first paragraph (`buildDefinitionPreview`); a concept's summary on every surface. */
   definitionPreview?: string;
+  /** No `definitionPreview`, yet the body holds prose where a definition belongs (`hasDefinitionProse`). */
+  definitionUnread?: boolean;
   /** Source paths from the project competency block; derived at load, never written back. */
   meaningEvidencePaths?: string[];
   /**

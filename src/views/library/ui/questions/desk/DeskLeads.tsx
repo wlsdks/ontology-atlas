@@ -74,7 +74,7 @@ export function DeskLeads({ set, expandedFor, onShowMore, reduced, citationState
               openRef={!leaving && index === FIRST_LEADS ? firstAppended : undefined}
               jev={canCheck && claim && first ? { busy: jev.preparing || jev.sending, onCheck: () => void jev.prepare(claim, first) } : null}
               jevResult={judgment && claim && first ? <DeskJevResult judgment={judgment} sentence={deskSentenceWindow(claimSentence(claim.text), value.terms)}
-                where={`${claim.pageTitle} · ${first.path.split('/').pop()} · ${passageLabelText(passageLabelFor(first.anchor, []), first.anchor, t)}`} /> : null}
+                where={`${claim.pageTitle} · ${first.path.split('/').pop()} · ${passageLabelText(passageLabelFor(first.anchor, [], first.path), first.anchor, t)}`} /> : null}
               onOpenWiki={onOpenWiki} onOpenSource={onOpenSource} />;
           })}
         </ul>

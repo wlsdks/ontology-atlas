@@ -168,4 +168,20 @@ mod tests {
         );
         assert!(find_declaration(lines, &outline.declarations, "missing").is_none());
     }
+
+    #[test]
+    fn a_php_method_runs_to_the_line_before_the_next_method_at_its_indent() {
+        let text = "<?php\nclass InventoryService\n{\n\tpublic function AddItem($id)\n\t{\n\t\treturn $id;\n\t}\n\n\tpublic function RemoveItem($id)\n\t{\n\t}\n}\n";
+        let cut = SourceLines::new(text);
+        let lines = cut.lines();
+        let outline = outline_file(text, "InventoryService.php");
+        let method = find_declaration(lines, &outline.declarations, "AddItem").expect("method");
+        assert_eq!(method.line, 4);
+        assert_eq!(
+            declaration_end(lines, &outline.declarations, method, Ends::AtAnyDeclaration),
+            7
+        );
+        let member = find_declaration(lines, &outline.declarations, "InventoryService.RemoveItem");
+        assert_eq!(member.map(|found| found.line), Some(9));
+    }
 }

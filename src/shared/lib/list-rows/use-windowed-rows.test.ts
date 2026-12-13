@@ -129,3 +129,41 @@ it("keeps a zero-height scroller bounded and recomputes when it becomes visible"
     vi.unstubAllGlobals();
   }
 });
+
+it("windows a list its caller draws only later, from its first commit and as it scrolls", async () => {
+  const { createElement } = await import("react");
+  const { render, cleanup, fireEvent } = await import("@testing-library/react");
+  const { vi } = await import("vitest");
+  const { useWindowedRows } = await import("./use-windowed-rows");
+  const height = vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(360);
+  const rect = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+    return new DOMRect(0, this.tagName === "UL" ? -this.parentElement!.scrollTop : 0, 100, this.tagName === "LI" ? 36 : 0);
+  });
+  let most = 0;
+  function Switch({ listed }: { listed: boolean }) {
+    const [range, ref] = useWindowedRows({ count: 2000, estimate: 36 });
+    if (listed) most = Math.max(most, range.end - range.start);
+    return createElement("div", { style: { overflowY: "auto" } }, listed
+      ? createElement("ul", { ref, "data-window": `${range.start}-${range.end}` },
+        Array.from({ length: range.end - range.start }, (_, i) => createElement("li", { key: range.start + i })))
+      : null);
+  }
+  try {
+    const result = render(createElement(Switch, { listed: false }));
+    for (let visit = 0; visit < 2; visit += 1) {
+      result.rerender(createElement(Switch, { listed: true }));
+      const scroller = result.container.firstElementChild as HTMLElement;
+      expect(result.container.querySelector("ul")?.getAttribute("data-window")).toBe("0-18");
+      scroller.scrollTop = 3600;
+      fireEvent.scroll(scroller);
+      expect(result.container.querySelector("ul")?.getAttribute("data-window")).toBe("92-118");
+      scroller.scrollTop = 0;
+      result.rerender(createElement(Switch, { listed: false }));
+    }
+    expect(most).toBeLessThanOrEqual(64);
+  } finally {
+    cleanup();
+    height.mockRestore();
+    rect.mockRestore();
+  }
+});

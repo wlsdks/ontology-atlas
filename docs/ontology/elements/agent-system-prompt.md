@@ -4,7 +4,7 @@ slug: elements/agent-system-prompt
 kind: element
 title: Vault agent system prompt
 display_en: Vault agent system prompt
-display_ko: 볼트 에이전트 시스템 프롬프트
+display_ko: 온톨로지 에이전트 시스템 프롬프트
 domain: domains/agent-access
 path: src/features/vault-agent/model/system-prompt.ts
 created_by: "agent:claude-code"

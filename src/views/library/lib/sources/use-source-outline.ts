@@ -18,12 +18,15 @@ export interface SourceOutlineState {
 export function useSourceOutline({
   path,
   handle,
+  mtime,
   enabled,
 }: {
   /** The open source's path, or null when the pane is showing something else. */
   path: string | null;
   /** The handle the folder walk granted for that path, if the folder holds the file. */
   handle: FileSystemFileHandle | undefined;
+  /** The file's listed time: an edit keeps the handle, so this is what asks for another read. */
+  mtime: number | undefined;
   enabled: boolean;
 }): SourceOutlineState | null {
   const [state, setState] = useState<SourceOutlineState | null>(null);
@@ -51,7 +54,7 @@ export function useSourceOutline({
       // Closing the pane, or opening another file, drops the answer. There is no cache.
       live = false;
     };
-  }, [handle, wanted]);
+  }, [handle, mtime, wanted]);
 
   if (!wanted) return null;
   if (!handle) return { path: wanted, phase: 'failed', outline: null };

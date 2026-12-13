@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { waitFor } from '@/tests/helpers/wait-for';
 import { InlineEditable } from './inline-editable';
 
@@ -146,28 +146,38 @@ describe('InlineEditable — editable', () => {
   });
 });
 
-describe('InlineEditable — multiline behavior', () => {
-  it('multiline Enter without modifier does NOT commit (for newline)', () => {
-    const onSave = vi.fn();
-    const { container } = render(
-      <InlineEditable value="원본" editable multiline onSave={onSave} />,
-    );
+describe('InlineEditable: a paragraph', () => {
+  const openParagraph = (onSave: (next: string) => void | Promise<void>) => {
+    const { container } = render(<InlineEditable value="One. Two." view={<i>One.</i>} editable multiline onSave={onSave} />);
+    expect(container).toHaveTextContent(/^One\.$/);
     fireEvent.click(container.firstElementChild as HTMLElement);
-    const ta = container.querySelector('textarea') as HTMLTextAreaElement;
-    fireEvent.change(ta, { target: { value: '한 줄\n두 줄' } });
-    fireEvent.keyDown(ta, { key: 'Enter' });
-    expect(onSave).not.toHaveBeenCalled();
+    return container.querySelector('textarea') as HTMLTextAreaElement;
+  };
+
+  it('opens on the whole value, not on what view mode draws, with the caret at its start', async () => {
+    const field = openParagraph(() => {});
+    expect(field.value).toBe('One. Two.');
+    await waitFor(() => expect([field.selectionStart, field.selectionEnd]).toEqual([0, 0]));
   });
 
-  it('multiline Cmd+Enter commits', async () => {
+  it('Enter commits; Shift+Enter does not', async () => {
     const onSave = vi.fn();
-    const { container } = render(
-      <InlineEditable value="원본" editable multiline onSave={onSave} />,
-    );
-    fireEvent.click(container.firstElementChild as HTMLElement);
-    const ta = container.querySelector('textarea') as HTMLTextAreaElement;
-    fireEvent.change(ta, { target: { value: '신규' } });
-    fireEvent.keyDown(ta, { key: 'Enter', metaKey: true });
-    await waitFor(() => expect(onSave).toHaveBeenCalledWith('신규'));
+    const field = openParagraph(onSave);
+    fireEvent.change(field, { target: { value: 'One! Two.' } });
+    fireEvent.keyDown(field, { key: 'Enter', shiftKey: true });
+    expect(onSave).not.toHaveBeenCalled();
+    fireEvent.keyDown(field, { key: 'Enter' });
+    await waitFor(() => expect(onSave).toHaveBeenCalledWith('One! Two.'));
   });
+});
+
+it('keeps the typed words in the field when the save fails', async () => {
+  const onSave = vi.fn().mockRejectedValue(new Error('conflict'));
+  const { container } = render(<InlineEditable value="Before" editable onSave={onSave} />);
+  fireEvent.click(container.firstElementChild as HTMLElement);
+  const input = () => container.querySelector('input');
+  fireEvent.change(input()!, { target: { value: 'After' } });
+  await act(async () => fireEvent.keyDown(input()!, { key: 'Enter' }));
+  expect(onSave).toHaveBeenCalledOnce();
+  expect(input()).toHaveValue('After');
 });

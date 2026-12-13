@@ -707,5 +707,49 @@
       },
       "body": ""
     }
+  },
+  {
+    "name": "a doubled quote inside single quotes is one quote, in a value, a list and a mapping",
+    "input": "---\ntitle: 'It''s a shop'\nempty: ''\ntags: ['it''s', b]\nsteps:\n  - 'don''t wait'\nrelation_notes: {a/b: 'doesn''t wait, ever'}\n---\n",
+    "expected": {
+      "frontmatter": {
+        "title": "It's a shop",
+        "empty": "",
+        "tags": [
+          "it's",
+          "b"
+        ],
+        "steps": [
+          "don't wait"
+        ],
+        "relation_notes": {
+          "a/b": "doesn't wait, ever"
+        }
+      },
+      "body": ""
+    }
+  },
+  {
+    "name": "a doubled quote is no closer, and the suggested repair keeps it",
+    "input": "---\ntitle: 'It''s ready\nnote: 'It''s' done\n---\n",
+    "expected": {
+      "frontmatter": {
+        "title": "It''s ready",
+        "note": "It''s' done"
+      },
+      "body": "",
+      "diagnostics": [
+        {
+          "code": "malformed-quoted-scalar",
+          "line": 2,
+          "message": "Frontmatter line 2 `title:` opens a quote the value never closes, so the quote is read as literal text. Close the quote or remove it: `title: It's ready`"
+        },
+        {
+          "code": "malformed-quoted-scalar",
+          "line": 3,
+          "message": "Frontmatter line 3 `note:` closes its quote before the end of the value, so the rest is read as literal text. Close the quote or remove it: `note: It's done`"
+        }
+      ]
+    }
   }
 ]

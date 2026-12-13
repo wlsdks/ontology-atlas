@@ -5,8 +5,8 @@ server and provides Play/Pause, frame scrubbing, 64/128px inspection, light/dark
 backgrounds and individual downloads. Reduced motion stays still; offscreen and
 hidden canvases pause.
 
-The pack contains **85 clips: 69 authored motions and 16 labelled compositions**.
-There are **50 authored clips with 24 timed poses** and **19 with 32**. Each composition has **47**. These are authored pose counts, not display fps.
+The pack contains **89 clips: 73 authored motions and 16 labelled compositions**.
+There are **54 authored clips with 24 timed poses** and **19 with 32**. Each composition has **47**. These are authored pose counts, not display fps.
 The pack also has **16 static poses**, including separately simplified 32px/16px faces.
 Singing with notes, a fish friend, a happy dance and a tiny Moru chorus are
 included as expressive clips. Shy smiles, a ball game with a friend, three cuddling
@@ -70,7 +70,7 @@ fan-out is documented in [Brand](../../../docs/design/brand.md#rebuild).
 
 <img src="moru-poses-showcase.png" width="400" height="400" alt="Moru's 16 poses" />
 
-## All 69 drawn motions
+## All 73 drawn motions
 
 ### Waiting
 
@@ -114,6 +114,10 @@ fan-out is documented in [Brand](../../../docs/design/brand.md#rebuild).
 <img src="animated/gif/authored/moru-reply-ready.gif" width="128" height="128" alt="Moru with a reply ready" />
 <img src="animated/gif/authored/moru-no-results.gif" width="128" height="128" alt="Moru finding nothing" />
 <img src="animated/gif/authored/moru-laptop-code.gif" width="128" height="128" alt="Moru coding on a laptop" />
+<img src="animated/gif/authored/moru-notepad-jot.gif" width="128" height="128" alt="Moru jotting on a notepad" />
+<img src="animated/gif/authored/moru-two-sheets.gif" width="128" height="128" alt="Moru comparing two sheets" />
+<img src="animated/gif/authored/moru-pin-note.gif" width="128" height="128" alt="Moru pinning a note to a board" />
+<img src="animated/gif/authored/moru-board-point.gif" width="128" height="128" alt="Moru pointing along a small board" />
 <img src="animated/gif/authored/moru-clap.gif" width="128" height="128" alt="Moru celebrating observed completion" />
 </p>
 

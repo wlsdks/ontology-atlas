@@ -21,6 +21,8 @@ export function passageLabelText(label: PassageLabel, anchor: string, t: Transla
       return t('source.passage.label.sheetRow', { sheet: label.sheet, row: label.row });
     case 'page':
       return t('source.passage.label.page', { number: label.number });
+    case 'unheaded':
+      return t('source.passage.label.unheaded');
     default:
       return t('source.passage.label.anchor', { anchor });
   }
@@ -41,6 +43,6 @@ export function sourceCitationWords(
 ): SourceCitationWords {
   const file = citation.path.split('/').pop() || citation.path;
   if (!citation.anchor) return { text: file, place: null };
-  const place = passageLabelText(passageLabelFor(citation.anchor, []), citation.anchor, t);
+  const place = passageLabelText(passageLabelFor(citation.anchor, [], citation.path), citation.anchor, t);
   return { text: nameFile ? `${file} · ${place}` : place, place };
 }

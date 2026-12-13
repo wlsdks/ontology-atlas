@@ -599,12 +599,16 @@ describe('authored definition projection through the local manifest', () => {
     { name: 'title', metadata: '', body: '# Retry\n\n' + intro + boundaries, expected: intro },
     { name: 'display', metadata: 'display_ko: 재시도\n', body: '# 재시도\n\n다시 읽지만\n보고서를 저장하지 않는다.' + boundaries, expected: '다시 읽지만 보고서를 저장하지 않는다.' },
     { name: 'section', metadata: '', body: '## Excludes\nPersisting a report.', expected: undefined },
-    { name: 'misleading', metadata: '', body: '# Excludes\nPersisting a report.', expected: undefined },
-    { name: 'inferred-title', metadata: '', body: '# Excludes\nPersisting a report.', expected: undefined, omitTitle: true },
-    { name: 'list', metadata: '', body: '- Persisting a report.', expected: undefined },
-    { name: 'long', metadata: '', body: 'A retry is allowed. '.repeat(20) + 'But this is uncertain.', expected: undefined },
+    { name: 'misleading', metadata: '', body: '# Excludes\nPersisting a report.', expected: undefined, unread: true },
+    { name: 'inferred-title', metadata: '', body: '# Excludes\nPersisting a report.', expected: undefined, omitTitle: true, unread: true },
+    { name: 'list', metadata: '', body: '- Persisting a report.', expected: undefined, unread: true },
+    { name: 'long', metadata: '', body: 'A retry is allowed. '.repeat(20) + 'But this is uncertain.', expected: 'A retry is allowed. '.repeat(20) + 'But this is uncertain.' },
+    { name: 'table', metadata: '', body: 'Retries only\n| with approval |', expected: undefined, unread: true },
+    { name: 'summary-section', metadata: '', body: '## Summary\n\nRetries only with approval.', expected: undefined, unread: true },
+    { name: 'described-table', metadata: 'description: Retries.\n', body: '| only |', expected: 'Retries.' },
+    { name: 'nothing', metadata: '', body: '# Retry\n', expected: undefined },
   ];
-  it.each(cases)('preserves definition eligibility for $name', async ({ name, metadata, body, expected, omitTitle }) => {
+  it.each(cases)('preserves definition eligibility for $name', async ({ name, metadata, body, expected, omitTitle, unread }) => {
     const raw = `---\nkind: capability\n${omitTitle ? '' : 'title: Retry\n'}${metadata}---\n${body}`;
     const file = { kind: 'file', name: `${name}.md`, getFile: async () => ({ text: async () => raw, lastModified: 1 }) };
     const root = { kind: 'directory', name: 'Definitions', entries: async function* () { yield [file.name, file]; } } as unknown as FileSystemDirectoryHandle;
@@ -612,6 +616,7 @@ describe('authored definition projection through the local manifest', () => {
     const result = deriveOntologyFromVault(manifest);
     expect(result.nodes).toHaveLength(1);
     expect(result.nodes[0].summary).toBe(expected);
+    expect(result.nodes[0].summaryUnread).toBe(unread);
     if (name === 'intro') {
       expect(await (await file.getFile()).text()).toContain('## Excludes\nPersisting a report.');
     }

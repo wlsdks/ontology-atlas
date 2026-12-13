@@ -6,6 +6,7 @@ import type { useFailureSentence } from "@/shared/lib/failures/use-failure-sente
 import type { useToast } from "@/shared/ui";
 
 import type { LibrarySelection } from "../library-selection";
+import { listedSlug } from "./existing-page";
 
 /**
  * Starts a page a person writes by hand, from a title. Resolves false when nothing was written;
@@ -29,9 +30,10 @@ export function useNewWikiPage({
     async (title: string) => {
       if (!handle) return false;
       const page = buildHumanPage({ title, now: new Date() });
-      if (knownSlugs.has(page.slug)) {
-        toast.show(t("wiki.newPageExists", { page: page.slug }), "error");
-        setSelected({ kind: "wiki", slug: page.slug });
+      // The dialog names an existing page before the press; this covers a file that arrived since.
+      const existing = listedSlug(page.slug, knownSlugs);
+      if (existing !== null) {
+        setSelected({ kind: "wiki", slug: existing });
         return true;
       }
       let nativeWriteReserved = false;

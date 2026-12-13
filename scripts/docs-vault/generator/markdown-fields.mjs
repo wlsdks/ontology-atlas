@@ -55,11 +55,8 @@ export function extractHeadings(body) {
   return out;
 }
 
-export function buildDefinitionPreview(
-  body,
-  frontmatter,
-  max = 320,
-) {
+/** Kept in step with `readLeadParagraph` in src/shared/lib/vault-document/parse-frontmatter.ts by `definitionSectionCases`. */
+export function buildDefinitionPreview(body, frontmatter) {
   const titles = Object.entries(frontmatter)
     .filter(([key, value]) => (key === 'title' || key.startsWith('display_')) && typeof value === 'string')
     .map(([, value]) => value.trim());
@@ -90,15 +87,27 @@ export function buildDefinitionPreview(
     if (/^(?:#{1,6}(?:\s|$)|>|`{3,}|~{3,}|[-+*]\s|\d+[.)]\s|(?:\*\s*){3,}$|(?:_\s*){3,}$)/.test(trimmed)) break;
     paragraph.push(trimmed);
   }
-  const preview = paragraph.join(' ').replace(/\s+/g, ' ').trim();
-  return preview && preview.length <= max ? preview : undefined;
+  return paragraph.join(' ').replace(/\s+/g, ' ').trim() || undefined;
+}
+
+const UNDERSCORE_EMPHASIS = /(?<![\p{L}\p{N}_])(_{1,2})(?=[^\s_])([^_\n]{0,400}[^\s_])\1(?![\p{L}\p{N}_])/gu;
+
+/** Kept in step with `dropInlineMarks` in src/shared/lib/vault-document/parse-frontmatter.ts by `excerptMarkCases`. */
+function dropInlineMarks(text) {
+  return text
+    .split(/(`[^`\n]*`)/)
+    .map((piece, index) => index % 2 === 1
+      ? piece.slice(1, -1)
+      : piece.replace(/[*`>]/g, '').replace(UNDERSCORE_EMPHASIS, (whole, mark, inner) =>
+        mark === '__' && !/\s/.test(inner) ? whole : inner))
+    .join('');
 }
 
 export function buildExcerpt(body) {
   // Kept in sync with src/shared/lib/vault-document/parse-frontmatter.ts buildExcerpt. Strip
   // markdown table separator/hr rows and turn cell pipes into middot separators
   // so a table body reads as prose instead of a wall of `|` pipes.
-  const stripped = body
+  const stripped = dropInlineMarks(body
     .replace(/```[\s\S]*?```/g, '') // fenced code blocks
     .replace(/^#+\s.*$/gm, '') // headings
     .replace(/!\[[^\]]*\]\([^)]*\)/g, '') // images
@@ -107,7 +116,7 @@ export function buildExcerpt(body) {
     .replace(/\s*\|\s*/g, ' · ') // table cell pipes → middot separators
     .replace(/^\s*[-•]\s+/gm, '') // list bullets
     // `#` stays: heading marks are already gone, and `path.tsx#Symbol` needs its separator.
-    .replace(/[*_`>]/g, '') // residual emphasis / quote marks
+  )
     .replace(/\s+/g, ' ') // collapse whitespace
     .replace(/(?:·\s*){2,}/g, '· ') // collapse middot runs from empty cells
     .replace(/^[\s·]+|[\s·]+$/g, '') // trim leading/trailing middots

@@ -2,22 +2,31 @@ import { useState } from "react";
 import type { useTranslations } from "use-intl";
 import { Plus } from "lucide-react";
 
+import type { LibraryWikiPage } from "@/entities/docs-vault";
 import { humanPageSlug } from "@/features/library";
 import { cn } from "@/shared/lib/cn";
 import { isImeComposing } from "@/shared/lib/keyboard/ime-composition";
 import { WIKI_SECTION_MESSAGE_KEYS, WIKI_SECTION_ORDER } from "@/shared/lib/library/wiki-page-schema";
 import { Button, Dialog, IconButton } from "@/shared/ui";
+import { controlClass } from "@/shared/ui/control-class";
 import { Input } from "@/shared/ui/fields/input";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
+
+import { existingPageFor } from "../../model/reader/existing-page";
 
 /** The "+" in the tool row and the centred dialog that starts a page a person writes, from a title. */
 export function NewPageControl({
   onNewPage,
+  pages,
+  onOpenPage,
   busy,
   t,
 }: {
   /** Resolves false when the page was not created, which keeps the dialog open. */
   onNewPage: (title: string) => void | Promise<boolean>;
+  /** The pages already here, so a title that names one says so before the press. */
+  pages: readonly Pick<LibraryWikiPage, "slug" | "title">[];
+  onOpenPage: (slug: string) => void;
   busy: boolean;
   t: ReturnType<typeof useTranslations<"library">>;
 }) {
@@ -28,9 +37,19 @@ export function NewPageControl({
     setOpen(false);
     setTitle("");
   };
+  const existing = open ? existingPageFor(title, pages) : null;
+  const opens = existing?.by === "file";
+  const openExisting = (slug: string) => {
+    close();
+    onOpenPage(slug);
+  };
   const create = async () => {
     const trimmed = title.trim();
     if (!trimmed || busy || creating) return;
+    if (existing?.by === "file") {
+      openExisting(existing.slug);
+      return;
+    }
     setCreating(true);
     try {
       const created = await onNewPage(trimmed);
@@ -41,7 +60,7 @@ export function NewPageControl({
   };
   const previewIsExample = title.trim() === "";
   const previewTitle = title.trim() || t("wiki.newPageExampleTitle");
-  const previewPath = humanPageSlug(previewTitle) + ".md";
+  const previewPath = (opens ? existing.slug : humanPageSlug(previewTitle)) + ".md";
 
   return (
     <>
@@ -104,27 +123,44 @@ export function NewPageControl({
           >
             <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
               <h3 className="text-label font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">
-                {t("wiki.newPagePreviewTitle")}
+                {t(opens ? "wiki.newPageOpens" : "wiki.newPagePreviewTitle")}
               </h3>
-              <span className="font-mono text-caption text-[color:var(--color-text-quaternary)]">
+              <span className={cn("font-mono text-caption text-[color:var(--color-text-quaternary)]", opens && "invisible")}>
                 {t("wiki.newPageFormat")}
               </span>
             </div>
             <p className="mt-2 break-all font-mono text-label text-[color:var(--color-text-secondary)]">
               {previewPath}
             </p>
-            {/* Held, not removed, once a title is typed: the dialog is centred, so a line leaving the preview
-               would move the field under the caret. `invisible` keeps the height. */}
+            {/* One line, held when it has nothing to say: the dialog is centred, so a line leaving the preview
+               would move the field under the caret. `invisible` keeps the height here and below. */}
             <p
-              data-testid="library-new-page-example-note"
-              aria-hidden={!previewIsExample || undefined}
+              data-testid="library-new-page-note"
+              role="status"
+              title={existing ? (existing.by === "file" ? t("wiki.newPageSameFile", { title: existing.title }) : `${existing.slug}.md`) : undefined}
               className={cn(
-                "mt-1 text-caption text-[color:var(--color-text-quaternary)]",
-                !previewIsExample && "invisible",
+                "mt-1 truncate text-caption",
+                existing ? "text-[color:var(--color-text-secondary)]" : "text-[color:var(--color-text-quaternary)]",
+                !previewIsExample && !existing && "invisible",
               )}
             >
-              {t("wiki.newPagePreviewExample")}
+              {existing?.by === "file" ? t("wiki.newPageSameFile", { title: existing.title })
+                : existing ? t.rich("wiki.newPageSameTitle", {
+                  path: `${existing.slug}.md`,
+                  open: (chunks) => (
+                    <button
+                      type="button"
+                      data-testid="library-new-page-open-same-title"
+                      onClick={() => openExisting(existing.slug)}
+                      className={controlClass({ shape: "link", size: "sm", tone: "accent", hoverInk: "strong" })}
+                    >
+                      {chunks}
+                    </button>
+                  ),
+                })
+                  : t("wiki.newPagePreviewExample")}
             </p>
+            <div className={cn(opens && "invisible")}>
             <p className="mt-2 text-caption text-[color:var(--color-text-tertiary)]">
               {t("wiki.newPageMetadata")}
             </p>
@@ -144,6 +180,7 @@ export function NewPageControl({
                 </li>
               ))}
             </ol>
+            </div>
           </section>
           <div className="-mx-4 -mb-4 flex justify-end gap-2 border-t border-[color:var(--color-divider)] px-4 py-3">
             <Button variant="ghost" className="atlas-touch-floor" onClick={close}>
@@ -155,7 +192,7 @@ export function NewPageControl({
               className="atlas-touch-floor"
               disabled={busy || creating || title.trim() === ""}
             >
-              {t("wiki.newPageCreate")}
+              {t(opens ? "wiki.newPageOpen" : "wiki.newPageCreate")}
             </Button>
           </div>
         </form>

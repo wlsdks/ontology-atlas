@@ -30,10 +30,6 @@ export function AppOnlyPage({ locale, linuxShipped = false }: { locale: string; 
         'relative isolate flex flex-1 items-center justify-center overflow-hidden bg-[color:var(--color-canvas)] py-16',
       )}
     >
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(52%_62%_at_50%_46%,var(--color-indigo-a10)_0%,var(--color-indigo-a06)_40%,transparent_76%)]"
-      />
       <div className="flex w-full max-w-[var(--measure-note-column)] flex-col items-center text-center">
         <span
           aria-hidden

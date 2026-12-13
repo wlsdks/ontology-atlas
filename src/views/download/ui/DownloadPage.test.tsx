@@ -1,11 +1,13 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { IntlProvider } from 'use-intl';
+import { createTranslator, IntlProvider } from 'use-intl';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import enMessages from '../../../../messages/en.json';
 import { GITHUB_REPO_URL, MAKER_LINKEDIN_URL } from '@/shared/config/site/social-links';
 import { DEMO_CLIPS } from '../model/demo-clips';
 import { FAQ_KEYS } from '../model/faq';
+import { linuxArgument } from '../model/linux-argument';
+import { LINUX_SHIPPED } from '@/shared/config/site/release-platforms.generated';
 import { RELEASE_VERSION } from '../lib/release/release-facts';
 import { DownloadPage } from './DownloadPage';
 import { TrustLine } from './release/TrustLine';
@@ -418,12 +420,14 @@ describe('DownloadPage', () => {
 
     const rows = within(screen.getByTestId('gateway-faq-section')).getAllByRole('listitem');
     expect(rows).toHaveLength(FAQ_KEYS.length);
+    const t = createTranslator({ locale: 'en', messages: enMessages, namespace: 'download.faq.items' });
     rows.forEach((row, index) => {
-      const item = enMessages.download.faq.items[FAQ_KEYS[index]];
-      expect(within(row).getByRole('heading', { level: 3 })).toHaveTextContent(item.q);
-      expect(row.querySelector('p')!.textContent).toBe(item.a);
+      const key = FAQ_KEYS[index];
+      expect(within(row).getByRole('heading', { level: 3 })).toHaveTextContent(t(`${key}.q`));
+      expect(row.querySelector('p')!.textContent).toBe(t(`${key}.a`, { linux: linuxArgument(LINUX_SHIPPED) }));
     });
-    expect(rows[0]).toHaveTextContent(enMessages.download.faq.items.privacy.updates);
+    const privacyRow = rows[FAQ_KEYS.indexOf('privacy')];
+    expect(privacyRow).toHaveTextContent(enMessages.download.faq.items.privacy.updates);
   });
 
   it.each([
@@ -466,7 +470,7 @@ describe('DownloadPage', () => {
     expect(screen.queryByText(/One folder, three views/i)).not.toBeInTheDocument();
   });
 
-  it('walks decision → the two doors → app window → the build → screens → the steps → the source → colophon', () => {
+  it('walks decision → the two sections → app window → the build → screens → the steps → the source → colophon', () => {
     publishRelease();
     renderDownloadPage();
 
@@ -546,24 +550,21 @@ describe('DownloadPage', () => {
     expect(screen.getByText(lead).compareDocumentPosition(networkLine) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it('opens two doors, Codebase then FDE, each a title, a picture with words and a caption', () => {
+  it('stacks Codebase then the organization folder, each a section named by its title, with a picture and a caption', () => {
     renderDownloadPage();
 
     const { doors } = enMessages.download;
-    const list = screen.getByRole('list', { name: doors.label });
-    const items = within(list).getAllByRole('listitem').filter((item) => item.parentElement === list);
-    expect(items.map((item) => within(item).getByRole('heading', { level: 2 }).textContent)).toEqual([
-      doors.code.title,
-      doors.fde.title,
-    ]);
-    for (const [item, door] of [[items[0]!, doors.code], [items[1]!, doors.fde]] as const) {
-      const picture = within(item).getByRole('img');
-      expect(picture).toHaveAccessibleName(door.alt);
-      expect(item.querySelector('figcaption')).toHaveTextContent(door.caption);
-      expect(item).toHaveTextContent(door.for);
+    const sections = [screen.getByTestId('gateway-door-code'), screen.getByTestId('gateway-door-fde')];
+    expect(sections[0]!.compareDocumentPosition(sections[1]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByRole('region', { name: doors.code.title })).toBe(sections[0]);
+    expect(screen.getByRole('region', { name: doors.fde.title })).toBe(sections[1]);
+    for (const [section, door] of [[sections[0]!, doors.code], [sections[1]!, doors.fde]] as const) {
+      expect(within(section).getByRole('img')).toHaveAccessibleName(door.alt);
+      expect(section.querySelector('figcaption')).toHaveTextContent(door.caption);
+      expect(within(section).getAllByRole('listitem')).toHaveLength(3);
     }
-    expect(within(items[0]!).getByRole('img').getAttribute('src')).toBe('/gateway/map.en.webp');
-    expect(within(items[1]!).getByRole('img').getAttribute('src')).toBe('/gateway/organization-map.en.webp');
+    expect(within(sections[0]!).getByRole('img').getAttribute('src')).toBe('/gateway/map.en.webp');
+    expect(within(sections[1]!).getByRole('img').getAttribute('src')).toBe('/gateway/organization-map.en.webp');
   });
 
   /** Checks only the seconds, never the human-written sentence (`.claude/rules/documentation.md`). */

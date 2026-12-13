@@ -67,8 +67,9 @@ ships (`committed-media.contract.test.ts`). Skill design:
 |---|---|
 | Mechanical maintenance | Technical checks only |
 | One-way change: a public MCP, CLI or vault contract; a route added or removed; what leaves the machine; what an agent may write or approve; first-contact positioning | `pnpm decisions:find`; the person, moment and proof in the pull request; one `code-reviewer`; one decision record |
-| Any other product behavior or copy | Build it and verify the behavior |
-| UI, interaction, topology, responsive, motion, or macOS workbench | `/ui-build`: build from the primitives and look at each slice with `pnpm ui:look`; `/ui-proof` only for the classes its table lists |
+| A page or copy that introduces Atlas (gateway, `/download`, `/sample`, README) | `marketer` brief, then `spec-writer` and `/ui-build` |
+| Any other product behavior or copy | Build it for a named person and verify the behavior |
+| UI, interaction, topology, responsive, motion, or macOS workbench | Agree on intent with the `spec-writer` before changing a screen or flow and review the result together, then `/ui-build`: build from the primitives and look at each slice with `pnpm ui:look`; `/ui-proof` only for the classes its table lists |
 | A new or changed automated gate | `/gate-probe` |
 | Initial ontology or explicit rebuild | `/ontology-bootstrap`; general code analysis alone does not request construction |
 | Meaningful code change in an existing vault | `/ontology-sync` |

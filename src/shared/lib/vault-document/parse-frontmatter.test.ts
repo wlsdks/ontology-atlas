@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { excerptMarkCases } from '../../../../tests/fixtures/excerpt-mark-cases.mjs';
 import { definitionSectionCases } from '../../../../tests/fixtures/definition-section-cases.mjs';
 import { buildDefinitionPreview, buildExcerpt, extractOutLinkTargets, firstHeading, parseFrontmatter } from './parse-frontmatter';
 
@@ -125,11 +126,14 @@ describe('buildExcerpt — markdown is flattened to readable prose', () => {
     // the unreadable failure mode: raw table pipes / separator rows survive
     expect(excerpt).not.toContain('|');
     expect(excerpt).not.toMatch(/-{2,}/);
-    // cells read as middot-separated prose (underscores are stripped as
-    // markdown italic — pre-existing behavior, so list_concepts → listconcepts)
+    // cells read as middot-separated prose
     expect(excerpt).toContain('도구 · 동작');
-    expect(excerpt).toContain('listconcepts · vault 의 모든 노드');
+    expect(excerpt).toContain('list_concepts · vault 의 모든 노드');
     expect(excerpt.startsWith('@modelcontextprotocol/sdk')).toBe(true);
+  });
+
+  it.each(excerptMarkCases)('keeps a name whole while dropping emphasis: %s', (body, expected) => {
+    expect(buildExcerpt(body)).toBe(expected);
   });
 
   it('strips headings, list bullets, links, and emphasis to plain text', () => {
@@ -318,9 +322,9 @@ describe('complete opening definition previews', () => {
   it('preserves multiline qualifications and inline references under a recorded title', () => {
     expect(buildDefinitionPreview('\n# 재시도\n\n다시 읽지만 [[report|보고서]]는\n저장하지 않는다. See `path.ts#retry` and [policy](./policy).\n\n## Excludes\nPersisting a report.', { title: 'Retry', display_ko: '재시도' })).toBe('다시 읽지만 [[report|보고서]]는 저장하지 않는다. See `path.ts#retry` and [policy](./policy).');
   });
-  it('accepts a complete paragraph at the budget and abstains before clipping a late qualification', () => {
-    expect(buildDefinitionPreview('a'.repeat(320), {})).toBe('a'.repeat(320));
-    expect(buildDefinitionPreview('A retry is allowed. '.repeat(20) + 'But this is uncertain.', {})).toBeUndefined();
+  it('keeps a long paragraph whole, late qualification included', () => {
+    const long = 'A retry is allowed. '.repeat(40) + 'But this is uncertain.';
+    expect(buildDefinitionPreview(long, {})).toBe(long);
   });
   it.each([
     '# Excludes\nPersisting a report.',

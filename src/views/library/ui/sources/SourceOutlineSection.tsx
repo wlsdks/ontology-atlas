@@ -19,11 +19,11 @@ export function SourceOutlineSection({ outline, onOpenPassage, t }: {
   onOpenPassage?: (anchor: string) => void;
   t: ReturnType<typeof useTranslations<"library">>;
 }) {
-  const { rows: outlineList, count, unreadable: outlineUnreadable } = outlineSummary(outline, t);
+  const { rows: outlineList, count, sentence } = outlineSummary(outline, t);
   return (
     <section
       data-testid="library-source-outline"
-      data-state={outline.phase === "ready" ? (outlineUnreadable ? "unreadable" : "ready") : outline.phase}
+      data-state={outline.phase === "ready" ? (sentence ?? "ready") : outline.phase}
       aria-labelledby={SOURCE_OUTLINE_HEADING_ID}
       className="mt-5 border-t border-[color:var(--color-border-soft)] pt-4"
     >
@@ -47,19 +47,14 @@ export function SourceOutlineSection({ outline, onOpenPassage, t }: {
         >
           {t("source.outline.failed")}
         </p>
-      ) : outlineUnreadable ? (
-        /*
-         * A format whose shape this reader does not know says so and prints no number: a PDF yields no units,
-         * and "0 parts" would be untrue. A heading-free text or HTML file reaches the same sentence; the Finder
-         * door stays as the honest answer in both.
-         */
+      ) : sentence ? (
         <p
-          data-testid="library-source-outline-unreadable"
+          data-testid="library-source-outline-sentence"
           className="mt-2 text-body leading-body text-[color:var(--color-text-primary)] [word-break:keep-all]"
         >
-          {t("source.outline.unreadable")}
+          {t(`source.outline.${sentence}`)}
         </p>
-      ) : (
+      ) : outlineList.length === 0 ? null : (
         <ul data-testid="library-source-outline-list" className={`mt-2 flex flex-col gap-1 ${PANE_LIST_BLEED}`}>
           {outlineList.map((line, index) => (
             <li key={`${index}-${line.anchor ?? line.text}`}>

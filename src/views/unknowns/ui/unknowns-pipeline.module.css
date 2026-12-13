@@ -337,12 +337,6 @@
 }
 
 /* A backtick span inside a recorded line */
-.code {
-  font-family: var(--font-mono);
-  font-size: var(--text-label);
-  color: var(--color-text-secondary);
-}
-
 /* The work area: the list and the selected line */
 .work {
   display: grid;

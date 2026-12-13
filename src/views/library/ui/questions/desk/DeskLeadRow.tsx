@@ -57,7 +57,7 @@ export function DeskLeadRow({ lead, terms, reason, citationState, jev, jevResult
   // The window is cut before the highlight runs, so a megabyte line costs the row 320 characters.
   const sentence = deskSentenceWindow(lead.kind === 'claim' ? claimSentence(lead.claim.text) : passageSentence(lead.hit.text), terms);
   const runs = deskLeadTermRuns(lead, sentence, terms);
-  const place = (citation: DeskCitation) => passageLabelText(passageLabelFor(citation.anchor, []), citation.anchor, t);
+  const place = (citation: DeskCitation) => passageLabelText(passageLabelFor(citation.anchor, [], citation.path), citation.anchor, t);
   const states = lead.kind === 'claim' ? lead.claim.citations.map(citationState) : [];
   const attention = lead.kind !== 'claim' ? null
     : lead.claim.citations.length === 0 ? t('questionDesk.noCitation')

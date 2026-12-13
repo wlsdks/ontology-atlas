@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { after, before, describe, it, test } from 'node:test';
+import { excerptMarkCases } from '../../tests/fixtures/excerpt-mark-cases.mjs';
 import { definitionSectionCases } from '../../tests/fixtures/definition-section-cases.mjs';
 
 /** This checkout's root — the source the bare-worktree probe below copies from. */
@@ -440,7 +441,7 @@ test('generated manifests retain eligible definitions without flattening boundar
     ['inferred-title', '', '# Excludes\nPersisting a report.', undefined],
     ['section', 'title: Retry\n', '## Excludes\nPersisting a report.', undefined],
     ['list', 'title: Retry\n', '- Persisting a report.', undefined],
-    ['long', 'title: Retry\n', 'A retry is allowed. '.repeat(20) + 'But this is uncertain.', undefined],
+    ['long', 'title: Retry\n', 'A retry is allowed. '.repeat(20) + 'But this is uncertain.', 'A retry is allowed. '.repeat(20) + 'But this is uncertain.'],
   ];
   try {
     await mkdir(path.join(root, 'docs'));
@@ -542,4 +543,9 @@ describe('generated output freshness', () => {
       await rm(directory, { recursive: true, force: true });
     }
   });
+});
+
+test('a generated excerpt keeps names whole while dropping emphasis', async () => {
+  const { buildExcerpt } = await import('./generator/markdown-fields.mjs');
+  for (const [body, expected] of excerptMarkCases) assert.equal(buildExcerpt(body), expected);
 });

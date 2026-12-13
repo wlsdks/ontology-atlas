@@ -9,7 +9,7 @@ import { useOrganizationSeat, writeOrganizationSeat } from '@/shared/lib/prefere
 import type { OrganizationRisk, OrganizationToday } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { describeVaultShape } from '@/shared/lib/vault-folder/vault-shape';
-import { Button, controlClass, FeatureStage, PageHeaderBar, useToast, WaitStage } from '@/shared/ui';
+import { Button, buttonVariants, FeatureStage, PageHeaderBar, useToast, WaitStage } from '@/shared/ui';
 import { Link } from '@/shared/ui/routing/link';
 import { PAGE_FRAME, PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from '@/shared/ui/tokens/page-frame';
 
@@ -164,7 +164,7 @@ export function TodayPage() {
               title={t('today.nothingReadTitle')}
               body={t('today.nothingReadBody')}
               action={(
-                <Link to="/$locale/organization/" data-testid="today-to-organization" className={cn(controlClass({ shape: 'link', size: 'lg', tone: 'accent' }), 'atlas-touch-floor')}>
+                <Link to="/$locale/organization/" data-testid="today-to-organization" className={cn(buttonVariants({ variant: 'primary', size: 'lg' }), 'atlas-touch-floor atlas-touch-floor-wide')}>
                   {t('map.goToOrganization')}
                 </Link>
               )}

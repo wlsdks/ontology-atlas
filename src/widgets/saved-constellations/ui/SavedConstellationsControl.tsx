@@ -515,7 +515,9 @@ export function SavedConstellationsControl({
                   <ConstellationPreview members={members} compact />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-body-lg font-[var(--font-weight-signature)] text-[color:var(--color-text-primary)]">{saved.folder.name}</span>
-                    <span className="mt-1 block line-clamp-1 text-body text-[color:var(--color-text-secondary)]">{saved.folder.purpose || t('purposeUnknown')}</span>
+                    {saved.folder.purpose ? (
+                      <span className="mt-1 line-clamp-2 text-body text-[color:var(--color-text-secondary)]">{saved.folder.purpose}</span>
+                    ) : null}
                     <span className="mt-1 block text-label text-[color:var(--color-text-tertiary)]">{t('memberCount', { count: members.length })}{missing > 0 ? ` · ${t('missingCount', { count: missing })}` : ''}</span>
                   </span>
                 </RowButton>

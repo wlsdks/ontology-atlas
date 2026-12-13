@@ -9,7 +9,7 @@ import type { Basis, OrganizationFlow, ProcessFlow } from '@/shared/lib/vault-fo
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { isOrganizationFolder } from '@/shared/lib/vault-folder/vault-shape';
 import { useViewportBelow } from '@/shared/lib/use-viewport-below';
-import { Button, controlClass, FeatureStage, PageHeaderBar, WaitStage } from '@/shared/ui';
+import { Button, buttonVariants, controlClass, FeatureStage, PageHeaderBar, WaitStage } from '@/shared/ui';
 import { Link } from '@/shared/ui/routing/link';
 import { ORGANIZATION_TURN_SILENCE_MS, OrganizationAgentDock, useChatWidth } from '@/widgets/acp-chat-panel';
 import { DiffersMark, TypeGlyphSvg } from '@/widgets/organization-map';
@@ -31,7 +31,7 @@ type FlowState = 'no-folder' | 'loading' | 'failed' | 'none' | 'ready';
 
 /** The row names' column, which stays in view while the drawing scrolls sideways. */
 const NAMES_WIDTH = 176;
-const KEY_ROOM_PX = 64;
+const DRAWING_FOOT_PX = 24;
 const TRANSFER_ID = 'flow-find-transfer';
 
 /**
@@ -175,7 +175,7 @@ export function FlowPage() {
                   title={t('flow.emptyTitle')}
                   body={flow.withoutSteps.length > 0 ? t('flow.emptyBody') : t('flow.noWorkBody')}
                   action={flow.withoutSteps[0] ? findAction(flow.withoutSteps[0], 'stage', 'flow-find-stage') : (
-                    <Link to="/$locale/organization/" data-testid="flow-to-organization" className={cn(controlClass({ shape: 'link', size: 'lg', tone: 'accent' }), 'atlas-touch-floor')}>
+                    <Link to="/$locale/organization/" data-testid="flow-to-organization" className={cn(buttonVariants({ variant: 'primary', size: 'lg' }), 'atlas-touch-floor atlas-touch-floor-wide')}>
                       {t('map.goToOrganization')}
                     </Link>
                   )}
@@ -393,12 +393,13 @@ function ProcessView({ flow, rootPath, manifestDocs, reduced, staleAfterFailure,
         {header}
       </header>
       <div ref={bodyRef} className="relative flex min-h-0 flex-1">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
       <div
         ref={paneRef}
         data-testid="flow-pane"
         className="atlas-scroll-quiet relative min-h-0 min-w-0 flex-1 overflow-auto"
       >
-        <div className="relative flex" style={{ width: NAMES_WIDTH + geometry.width, paddingBottom: KEY_ROOM_PX, paddingTop: 8 }}>
+        <div className="relative flex" style={{ width: NAMES_WIDTH + geometry.width, paddingBottom: DRAWING_FOOT_PX, paddingTop: 8 }}>
           {geometry.rows.slice(1).map((row) => (
             <div key={`edge-${row.top}`} aria-hidden className="pointer-events-none absolute inset-x-0 h-px bg-[color:var(--color-border-soft)]" style={{ top: 8 + row.top }} />
           ))}
@@ -437,7 +438,8 @@ function ProcessView({ flow, rootPath, manifestDocs, reduced, staleAfterFailure,
           />
         </div>
       </div>
-      <FlowKey contents={keyContents} held={held} onHover={setHoveredBasis} onHold={setHeld} left={NAMES_WIDTH} />
+      <FlowKey contents={keyContents} held={held} onHover={setHoveredBasis} onHold={setHeld} />
+      </div>
       {/* The panel takes its own place beside the drawing, so it covers no step; the drawing scrolls instead. */}
       {pressedStep ? (
         <StepPanel

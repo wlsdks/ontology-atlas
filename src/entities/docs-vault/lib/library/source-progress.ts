@@ -1,5 +1,5 @@
 import type { SourceCompileState } from './source-compile-state';
-import type { LibraryModel } from './vault-library';
+import { isBlankSource, type LibraryModel } from './vault-library';
 import { DAY_MS, dayOfDate, isoDay, localDay, runtimeOffset } from '@/shared/lib/library/recorded-date';
 
 /**
@@ -25,6 +25,8 @@ export interface SourceProgressPoint {
 export interface SourceProgress {
   total: number;
   compiled: number;
+  /** Sources with nothing to write a page from (`isBlankSource`); `byState` counts them as `not-compiled`. */
+  blank: number;
   byState: Readonly<Record<SourceCompileState, number>>;
   /** `compiled / total` in percent, rounded down; 100 only when every source is compiled. */
   percent: number;
@@ -115,9 +117,11 @@ export function deriveSourceProgress(
   const datedDay = (day: number | undefined): number => (day === undefined || day < 0 || day > today ? -1 : day);
 
   let undated = 0;
+  let blank = 0;
   let first = Infinity;
   for (const row of model.sources) {
     byState[row.state] += 1;
+    if (isBlankSource(row)) blank += 1;
     if (row.state !== 'compiled') continue;
     const day = datedDay(row.compiledDay);
     if (day < 0) undated += 1;
@@ -154,6 +158,7 @@ export function deriveSourceProgress(
   return {
     total,
     compiled,
+    blank,
     byState,
     percent,
     underOnePercent: compiled > 0 && compiled * 100 < total,

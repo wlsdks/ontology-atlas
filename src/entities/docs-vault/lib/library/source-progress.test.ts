@@ -5,7 +5,7 @@ import { recordedInstantMs, recordedLocalDay } from '@/shared/lib/library/record
 
 import { deriveSourceProgress, SOURCE_PROGRESS_MAX_POINTS } from './source-progress';
 import { type SourceCompileState } from './source-compile-state';
-import { buildLibraryModel, type LibrarySourceRow } from './vault-library';
+import { buildLibraryModel, sourceNeedsCompile, type LibrarySourceRow } from './vault-library';
 
 /** 2026-11-19 21:00 in Seoul; a fixed offset keeps local days independent of the machine. */
 const SEOUL = { now: Date.parse('2026-11-19T12:00:00Z'), offsetMinutes: () => 540 };
@@ -248,5 +248,26 @@ describe('the series stays readable over any span', () => {
     expect(progress.unit).toBe('month');
     expect(progress.step).toBe(3);
     expect(progress.series[0]).toEqual({ start: '2000-01-03', end: '2000-03-31', count: 1 });
+  });
+});
+
+describe('an empty file among the sources', () => {
+  const empty = (path: string): VaultSourceFile => ({ ...source(path), bytes: 0 });
+  const written = cites('wiki/a', 'sources/a.md', '2026-11-18T01:00:00Z');
+
+  it('waits for no page while nobody cites it, and still counts in the total', () => {
+    const model = buildLibraryModel({
+      docs: [written], sources: [source('sources/a.md'), empty('sources/blank.md')], hashes: new Map([['sources/a.md', HASH('a')]]),
+    });
+    expect([model.needsCompileCount, model.notCompiledCount]).toEqual([0, 0]);
+    expect(deriveSourceProgress(model, SEOUL)).toMatchObject({ total: 2, compiled: 1, blank: 1 });
+  });
+
+  it('still waits when it was emptied after a page was written from it', () => {
+    const model = buildLibraryModel({
+      docs: [written], sources: [empty('sources/a.md')], hashes: new Map([['sources/a.md', HASH('b')]]),
+    });
+    expect(model.sources.map((row) => [row.state, sourceNeedsCompile(row)])).toEqual([['stale', true]]);
+    expect(deriveSourceProgress(model, SEOUL).blank).toBe(0);
   });
 });

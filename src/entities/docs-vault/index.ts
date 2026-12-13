@@ -35,7 +35,7 @@ export type {
 } from './lib/local-manifest/build-local-manifest';
 export type { BuiltVaultEntry } from './lib/local-manifest/md-entry';
 export { VAULT_SOURCES_DIR, vaultWalkSkipsFolder } from './lib/local-manifest/walk-vault';
-export { buildLibraryModel, createLibraryModelBuilder, sourceNeedsCompile } from './lib/library/vault-library';
+export { buildLibraryModel, createLibraryModelBuilder, isBlankSource, sourceNeedsCompile } from './lib/library/vault-library';
 export type { LibraryModel, LibraryOriginalLink, LibrarySourceRow, LibraryWriteUpLink } from './lib/library/vault-library';
 export { countWikiPages, isWikiPage, newestWikiPage, selectWikiPages } from './lib/library/wiki-page-facts';
 export type { LibraryWikiPage } from './lib/library/wiki-page-facts';
@@ -68,7 +68,7 @@ export {
 } from './lib/derive-ontology-from-vault';
 export { createSummaryStalenessScan, daysBehind, SUMMARY_KINDS } from './lib/summary-freshness';
 export type { SummaryStaleness } from './lib/summary-freshness';
-export { deriveProjectsFromVault } from './lib/projects/derive-projects-from-vault';
+export { borrowedDescription, deriveProjectsFromVault, writtenDescription } from './lib/projects/derive-projects-from-vault';
 export {
   computeProjectSlug,
   findProjectVaultDoc,
@@ -83,6 +83,7 @@ export { findRelatedDocs } from './lib/doc-navigation/related-docs';
 export { buildWikiRetrievalIndex, createWikiTermIntern, wikiRetrievalPage, type WikiRetrievalPage, type WikiRetrievalResult, type WikiTermIntern } from './lib/library/wiki-retrieval';
 export { docsVaultAddress } from './lib/doc-navigation/docs-vault-address';
 export { applyFrontmatterUpdates } from './lib/authoring/frontmatter-updates';
+export { renameTitleHeading, replaceDescription } from './lib/authoring/lead-paragraph';
 export type { FrontmatterUpdateValue } from './lib/authoring/frontmatter-updates';
 export {
   computeRenameRefContext,

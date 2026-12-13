@@ -704,17 +704,11 @@ function ResultRow({
   const base = controlClass({
     shape: 'row',
     active,
-    className:
-      'group relative hover:bg-[color:var(--color-overlay-1)]',
+    hoverSurface: 'lift',
+    className: 'group',
   });
   const inner = (
     <>
-      {active ? (
-        <span
-          aria-hidden
-          className="pointer-events-none absolute inset-y-1 left-0 w-[2px] rounded-full bg-[color:var(--color-indigo-accent)]"
-        />
-      ) : null}
       <span className="flex h-5 w-5 flex-none items-center justify-center text-[color:var(--color-text-quaternary)]">
         {row.icon}
       </span>
@@ -762,12 +756,7 @@ function ResultRow({
         row.onRun();
         onClose();
       }}
-      className={controlClass({
-        shape: 'row',
-        active,
-        className:
-          'group relative hover:bg-[color:var(--color-overlay-1)]',
-      })}
+      className={base}
     >
       {inner}
     </button>

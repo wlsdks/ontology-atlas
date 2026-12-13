@@ -17,7 +17,6 @@ import {
   shouldSwitchToDogfoodVault,
 } from '../lib/persistence';
 import { useDocsVaultPersistence } from '../lib/vault-source/use-docs-vault-persistence';
-import { resolveVaultChipIdentity } from '../lib/vault-source/vault-chip-identity';
 import type { useDocsVaultAddress } from './use-docs-vault-url';
 
 /**
@@ -102,12 +101,7 @@ export function useDocsVaultFolder({ address }: { address: ReturnType<typeof use
     });
   const isLocalSourceLoaded = localVault.status === 'loaded' && Boolean(localVault.manifest);
 
-  const vaultChipIdentity = resolveVaultChipIdentity({
-    isLocalSourceLoaded,
-    localFolderName: localVault.handle?.name ?? null,
-  });
   return {
-    localVaultRootPath,
     recentKey,
     recentSlugs,
     setRecentSlugs,
@@ -120,6 +114,5 @@ export function useDocsVaultFolder({ address }: { address: ReturnType<typeof use
     handleOpenDogfoodVault,
     showDogfoodHint,
     isLocalSourceLoaded,
-    vaultChipIdentity,
   };
 }

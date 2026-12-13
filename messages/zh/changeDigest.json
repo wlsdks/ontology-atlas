@@ -60,7 +60,7 @@
     "title": "地图上变化的地方",
     "caption": "这些概念所描述的代码发生了变化。打开概念，确认它的文档。",
     "count": "{count, number} 项",
-    "more": "另外 {count, number} 个概念",
+    "named": "{first}、{second}、{third} 等 {count, number} 个概念",
     "showMore": "再显示 {count, number} 个概念",
     "moreChanges": "另有 {count, number} 项",
     "showOnMap": "在地图上查看",

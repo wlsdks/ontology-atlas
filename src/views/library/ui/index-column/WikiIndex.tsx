@@ -243,7 +243,7 @@ export function WikiIndex({
   };
 
   const readingLine = readingCount !== null ? (
-    <p className="px-4 pt-2 text-label tabular-nums text-[color:var(--color-text-tertiary)]">
+    <p data-testid="wiki-index-reading" className="px-4 pt-2 text-label tabular-nums text-[color:var(--color-text-tertiary)]">
       {t("wikiIndex.reading", { count: readingCount })}
     </p>
   ) : null;

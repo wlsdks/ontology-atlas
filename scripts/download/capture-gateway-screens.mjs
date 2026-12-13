@@ -50,7 +50,7 @@ import {
 } from "./gateway-capture/organization-folder.mjs";
 import { buildOverlay } from "./gateway-capture/sample-library.mjs";
 import { captureHarnessFilm } from "./harness-film-still.mjs";
-import { MAP_SCREEN, NEURAL_SCREEN, selectOnRestingMap } from "./map-screen.mjs";
+import { FDE_SCREENS, MAP_SCREEN, NEURAL_SCREEN, selectOnRestingMap } from "./map-screen.mjs";
 import { writeWebp } from "./webp.mjs";
 
 const VIEWPORT = { width: 1336, height: 860 };
@@ -125,7 +125,7 @@ const SCREENS = [
   },
   {
     name: "projects",
-    route: "/project/ontology-atlas/",
+    route: "/project/fallback/?slug=ontology-atlas",
     async prepare(page) {
       await page.waitForTimeout(3000);
     },
@@ -151,7 +151,8 @@ const SCREENS = [
     name: "changes",
     route: "/changes/",
     async prepare(page) {
-      await page.locator('[data-briefing-surface] button[aria-haspopup="dialog"]').first().click();
+      // The header's vault menu also opens a dialog; the date picker is the period bar's.
+      await page.locator('[data-briefing-surface] section button[aria-haspopup="dialog"]').first().click();
       await page.locator("input[type=date]").fill(BRIEFING_ANCHOR);
       await page.keyboard.press("Escape");
       // Closing the dialog returns focus to its button; the picture shows no focus ring.
@@ -330,7 +331,9 @@ async function shootInContext({ locale, folder, state, shots, bridge, doorShots,
     if (clip && screen.holdsMark) checkMark(`${screen.name} (${state})`, clip, prepared?.mark, MARK_MARGIN);
     const name = `${screen.file ?? screen.name}${state === "before" ? "-before" : ""}`;
     const file = screen.out ? path.join(REPO, screen.out) : path.join(OUT_DIR, `${name}.${locale}.webp`);
-    if (screen.out) {
+    if (screen.out?.endsWith(".webp")) {
+      await writeWebp(browser, await page.screenshot(), file);
+    } else if (screen.out) {
       await page.screenshot({ path: file });
     } else {
       const png = await page.screenshot(clip ? { clip } : {});
@@ -363,7 +366,7 @@ async function main() {
     folder === "organization"
       ? makeBridge(organizationFolder(), unstubbed, { folder: FAKE_ORGANIZATION_ROOT, answers: organizationAnswers(options) })
       : makeBridge(buildOverlay(locale), unstubbed, options);
-  const wanted = [...SCREENS, MAP_SCREEN, NEURAL_SCREEN].filter((screen) => (ONLY ? ONLY.has(screen.name) : !screen.explicit));
+  const wanted = [...SCREENS, MAP_SCREEN, NEURAL_SCREEN, ...FDE_SCREENS].filter((screen) => (ONLY ? ONLY.has(screen.name) : !screen.explicit));
   /** Each door's two shots by `<file>.<locale>`: the PNG crop, its measures and the bridge's map answer. */
   const doorShots = new Map();
 
