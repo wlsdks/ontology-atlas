@@ -11,7 +11,7 @@
   "trustLineLinux": "Free and open source (MIT) · No sign-up · Checksummed and signed with the update key, not notarized",
   "heroWindowsCta": "Windows x64 beta",
   "sampleCta": "See a sample map",
-  "otherComputers": "{linux, select, shipped {The app runs on Apple Silicon Macs, on Linux x64 and, as a beta, on Windows x64. On an Intel Mac or a phone, <sample>see a sample map</sample>, or <guide>run the MCP server from the source code</guide> to connect a coding agent.} other {The app runs on Apple Silicon Macs and, as a beta, on Windows x64. On an Intel Mac, Linux or a phone, <sample>see a sample map</sample>, or <guide>run the MCP server from the source code</guide> to connect a coding agent.}}",
+  "otherComputers": "{linux, select, shipped {The app runs on Apple Silicon Macs, on Linux x64 and, as a beta, on Windows x64. On an Intel Mac or a phone, <sample>see a sample map</sample>. An Intel Mac can also <guide>run the MCP server from the source code</guide> to connect a coding agent; that needs Git, Node.js 24, pnpm and Rust.} other {The app runs on Apple Silicon Macs and, as a beta, on Windows x64. On an Intel Mac, Linux or a phone, <sample>see a sample map</sample>. An Intel Mac or a Linux computer can also <guide>run the MCP server from the source code</guide> to connect a coding agent; that needs Git, Node.js 24, pnpm and Rust.}}",
   "githubCta": "View the source on GitHub",
   "windowsUnsignedShort": "unsigned",
   "demoHeading": "The app, recorded on this repository's folder",
@@ -28,7 +28,7 @@
     "code": {
       "title": "Codebase",
       "for": "For a developer who works with Claude Code or Codex",
-      "body": "An atlas folder in your repository holds one Markdown file per concept: what a part of the code does, why it is built that way, and what depends on it. Your coding agent drafts the first ones from the code, and only what you accept is written.",
+      "body": "An atlas folder in your repository holds one Markdown file per concept: what a part of the code does, why it is built that way, and what depends on it. Your coding agent drafts the first ones from the code in one run; take back any you do not want in the app, or leave it out of your commit.",
       "points": {
         "map": "Map: the concepts drawn on your computer. When code changes after its concept was written, the map marks that concept for a recheck.",
         "mcp": "MCP: Claude Code or Codex reads the same folder while it works, to find which concept a file belongs to and what depends on it.",
@@ -69,7 +69,7 @@
     },
     "step2": {
       "title": "Let your agent draft the map",
-      "body": "The first card offers to have your coding agent read the code and propose a first map, broad areas first. Only what you accept is written to the folder."
+      "body": "No file-by-file approvals: the first card offers to have your coding agent read the code and write a first map in one run, broad areas first. Any change can be undone in the app, or you can have it ask before every write."
     },
     "step3": {
       "title": "Connect the agent you code with",
@@ -260,10 +260,19 @@
   "faq": {
     "title": "Before you install",
     "items": {
+      "requirements": {
+        "q": "What do I need?",
+        "a": "The app, and Claude Code or Codex signed in on the same computer to build the map. Building it is an ordinary task for that agent: it counts toward the agent's own usage, and the code it reads goes to the agent's provider, as it does whenever you code with it. {linux, select, shipped {The app runs on Apple Silicon Macs, on Linux x64, and on Windows x64 as a beta.} other {The app runs on Apple Silicon Macs, and on Windows x64 as a beta.}}",
+        "source": "Without the app, you can still connect a coding agent by running the MCP server from the source code; that needs Git, Node.js 24, pnpm and Rust."
+      },
       "privacy": {
         "q": "Does my code leave my computer?",
         "a": "Atlas has no account and no backend of its own. The map is read and written in a folder on your computer. A coding agent you connect talks to its own provider, as it already does.",
         "updates": "The app also asks ontologyatlas.com whether a newer version exists; turn off Check for updates automatically in Settings to stop that."
+      },
+      "agentSummary": {
+        "q": "Why not just ask my agent what it changed?",
+        "a": "You can, but its answer is its own account of its work, not a check of it. Atlas shows what a change touched from the files that actually changed: the map marks each concept whose code was committed again after the concept was written, so you know what to recheck, and the app's Merged screen lists the parts of the map each change merged into main touched. Both work from the map, so they help from the first change after your agent has built it."
       },
       "difference": {
         "q": "How is it different from a code graph or a code search index?",
@@ -342,10 +351,10 @@
     "windowsSigningNote": "The project is applying to SignPath Foundation for free code signing. See the <policy>code signing policy</policy>.",
     "linuxAppImageNote": "The AppImage runs without installing. It needs libfuse2 (libfuse2t64 on Ubuntu 24.04), adds no menu entry, and carries its own WebKitGTK, which is updated only with an Atlas release.",
     "linuxUpdateNote": "When a newer version is out, the app offers it. The AppImage replaces its own file; for a .deb or .rpm the app downloads the package and shows the one command that installs it.",
-    "notInRelease": "{tag} has no {platform} file. Until one ships, <sample>see a sample map</sample> or <guide>run the MCP server from the source code</guide>.",
+    "notInRelease": "{tag} has no {platform} file. Until one ships, <sample>see a sample map</sample> or <guide>run the MCP server from the source code</guide>; that needs Git, Node.js 24, pnpm and Rust.",
     "handheld": "Atlas is an app for a computer, so it does not run on this device. Here you can <sample>see a sample map</sample>; the files below are for your computer.",
     "otherDevicesTitle": "Other devices",
-    "otherDevices": "There is no app for an Intel Mac, a phone or a tablet. Each of them can <sample>see a sample map</sample> in the browser, and an Intel Mac can <guide>run the MCP server from the source code</guide> to connect a coding agent.",
+    "otherDevices": "There is no app for an Intel Mac, a phone or a tablet. Each of them can <sample>see a sample map</sample> in the browser, and an Intel Mac can <guide>run the MCP server from the source code</guide> to connect a coding agent; that needs Git, Node.js 24, pnpm and Rust.",
     "copy": "Copy",
     "copied": "Copied",
     "copyFailed": "Could not copy. Select the command and copy it by hand.",

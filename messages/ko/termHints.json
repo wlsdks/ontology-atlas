@@ -6,7 +6,7 @@
   },
   "acp": {
     "expansion": "ACP (Agent Client Protocol)",
-    "explanation": "Atlas 같은 앱이 코딩 에이전트와 대화하고, 쓰기 전에 매번 승인을 받는 표준 방식이에요."
+    "explanation": "Atlas 같은 앱이 코딩 에이전트와 대화하고, 내 답이 필요한 단계에서 물어보는 표준 방식이에요."
   },
   "apiKey": {
     "expansion": "API key (Application Programming Interface key)",

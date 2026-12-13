@@ -22,23 +22,28 @@ const QUESTION =
 export function FaqSection() {
   const t = useTranslations('download.faq');
   const list = usePlayOnce<HTMLUListElement>(rowsEntrance);
-  const [privacy, difference] = useFaqEntries().entries;
+  const { entries } = useFaqEntries();
   return (
     <section id="faq" data-testid="gateway-faq-section" className={cn(PAGE_GUTTER, 'mt-[var(--gateway-section-gap)] w-full scroll-mt-24')}>
       <div className={cn(PAGE_COLUMN, 'min-w-0')}>
         <SectionIntro title={t('title')} />
         <ul ref={list} data-testid="gateway-faq-list" className="mt-8 flex min-w-0 flex-col">
-          <li data-testid="gateway-faq-row" data-faq-key={privacy.key} className={cn(ROW, 'lg:items-center')}>
-            <div className="min-w-0">
-              <h3 className={QUESTION}>{privacy.question}</h3>
-              <Answer paragraphs={privacy.paragraphs} className="mt-3" />
-            </div>
-            <PrivacyDrawing />
-          </li>
-          <li data-testid="gateway-faq-row" data-faq-key={difference.key} className={ROW}>
-            <h3 className={QUESTION}>{difference.question}</h3>
-            <Answer paragraphs={difference.paragraphs} />
-          </li>
+          {entries.map((entry) =>
+            entry.key === 'privacy' ? (
+              <li key={entry.key} data-testid="gateway-faq-row" data-faq-key={entry.key} className={cn(ROW, 'lg:items-center')}>
+                <div className="min-w-0">
+                  <h3 className={QUESTION}>{entry.question}</h3>
+                  <Answer paragraphs={entry.paragraphs} className="mt-3" />
+                </div>
+                <PrivacyDrawing />
+              </li>
+            ) : (
+              <li key={entry.key} data-testid="gateway-faq-row" data-faq-key={entry.key} className={ROW}>
+                <h3 className={QUESTION}>{entry.question}</h3>
+                <Answer paragraphs={entry.paragraphs} />
+              </li>
+            ),
+          )}
         </ul>
       </div>
     </section>

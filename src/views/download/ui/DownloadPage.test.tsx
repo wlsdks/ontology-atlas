@@ -1,11 +1,13 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { IntlProvider } from 'use-intl';
+import { createTranslator, IntlProvider } from 'use-intl';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import enMessages from '../../../../messages/en.json';
 import { GITHUB_REPO_URL, MAKER_LINKEDIN_URL } from '@/shared/config/site/social-links';
 import { DEMO_CLIPS } from '../model/demo-clips';
 import { FAQ_KEYS } from '../model/faq';
+import { linuxArgument } from '../model/linux-argument';
+import { LINUX_SHIPPED } from '@/shared/config/site/release-platforms.generated';
 import { RELEASE_VERSION } from '../lib/release/release-facts';
 import { DownloadPage } from './DownloadPage';
 import { TrustLine } from './release/TrustLine';
@@ -418,12 +420,14 @@ describe('DownloadPage', () => {
 
     const rows = within(screen.getByTestId('gateway-faq-section')).getAllByRole('listitem');
     expect(rows).toHaveLength(FAQ_KEYS.length);
+    const t = createTranslator({ locale: 'en', messages: enMessages, namespace: 'download.faq.items' });
     rows.forEach((row, index) => {
-      const item = enMessages.download.faq.items[FAQ_KEYS[index]];
-      expect(within(row).getByRole('heading', { level: 3 })).toHaveTextContent(item.q);
-      expect(row.querySelector('p')!.textContent).toBe(item.a);
+      const key = FAQ_KEYS[index];
+      expect(within(row).getByRole('heading', { level: 3 })).toHaveTextContent(t(`${key}.q`));
+      expect(row.querySelector('p')!.textContent).toBe(t(`${key}.a`, { linux: linuxArgument(LINUX_SHIPPED) }));
     });
-    expect(rows[0]).toHaveTextContent(enMessages.download.faq.items.privacy.updates);
+    const privacyRow = rows[FAQ_KEYS.indexOf('privacy')];
+    expect(privacyRow).toHaveTextContent(enMessages.download.faq.items.privacy.updates);
   });
 
   it.each([

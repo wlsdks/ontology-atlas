@@ -11,7 +11,7 @@
   "trustLineLinux": "免费开源（MIT） · 无需注册 · 提供校验和与更新密钥签名，未经公证",
   "heroWindowsCta": "Windows x64 测试版",
   "sampleCta": "查看示例地图",
-  "otherComputers": "{linux, select, shipped {应用可在 Apple Silicon Mac、Linux x64 和 Windows x64（测试版）上运行。在 Intel Mac 或手机上，可以查看 <sample>“示例地图”</sample>，或按照 <guide>《从源代码运行 MCP 服务器》</guide> 指南连接编码智能体。} other {应用可在 Apple Silicon Mac 和 Windows x64（测试版）上运行。在 Intel Mac、Linux 或手机上，可以查看 <sample>“示例地图”</sample>，或按照 <guide>《从源代码运行 MCP 服务器》</guide> 指南连接编码智能体。}}",
+  "otherComputers": "{linux, select, shipped {应用可在 Apple Silicon Mac、Linux x64 和 Windows x64（测试版）上运行。在 Intel Mac 或手机上，可以查看 <sample>“示例地图”</sample>。在 Intel Mac 上，还可以按照 <guide>《从源代码运行 MCP 服务器》</guide> 指南连接编码智能体，这需要 Git、Node.js 24、pnpm 和 Rust。} other {应用可在 Apple Silicon Mac 和 Windows x64（测试版）上运行。在 Intel Mac、Linux 或手机上，可以查看 <sample>“示例地图”</sample>。在 Intel Mac 或 Linux 电脑上，还可以按照 <guide>《从源代码运行 MCP 服务器》</guide> 指南连接编码智能体，这需要 Git、Node.js 24、pnpm 和 Rust。}}",
   "githubCta": "在 GitHub 上查看源码",
   "windowsUnsignedShort": "未签名",
   "demoHeading": "打开本仓库文件夹的应用录屏",
@@ -28,7 +28,7 @@
     "code": {
       "title": "代码库",
       "for": "写给用 Claude Code 或 Codex 开发的人",
-      "body": "仓库里的 atlas 文件夹中，每个概念是一个 Markdown 文件：写明代码的某一部分做什么、为什么这样构建、哪些部分依赖它。最初的文件由编码智能体读取代码起草，只有你接受的内容才会写入。",
+      "body": "仓库里的 atlas 文件夹中，每个概念是一个 Markdown 文件：写明代码的某一部分做什么、为什么这样构建、哪些部分依赖它。最初的文件由编码智能体读取代码一次起草完成；不想要的可以在应用里撤销，或者不放进提交。",
       "points": {
         "map": "地图：在你的电脑上画出这些概念。概念写成之后代码若发生变化，地图会标出这个概念，提示复查。",
         "mcp": "MCP：Claude Code 或 Codex 工作时读取同一个文件夹，查找某个文件属于哪个概念、哪些部分依赖它。",
@@ -69,7 +69,7 @@
     },
     "step2": {
       "title": "让智能体起草地图",
-      "body": "第一张卡片会建议让你的编码智能体读取代码，提出地图初稿，先从大的领域开始。只有你接受的内容才会写入文件夹。"
+      "body": "无需逐个文件批准：第一张卡片会建议让编码智能体读取代码，一次写出第一版地图，先从大的领域开始。任何更改都可以在应用里撤销；也可以打开设置，让每次写入前先询问你。"
     },
     "step3": {
       "title": "连接你写代码用的智能体",
@@ -260,10 +260,19 @@
   "faq": {
     "title": "安装之前",
     "items": {
+      "requirements": {
+        "q": "我需要什么？",
+        "a": "需要这个应用，以及在同一台电脑上已登录的 Claude Code 或 Codex，用来构建地图。构建地图对这个智能体来说只是一项普通任务：它计入智能体自己的用量，读取的代码会像平时编码时一样发送给智能体的提供方。{linux, select, shipped {应用可在 Apple Silicon Mac、Linux x64 上运行，也可作为测试版在 Windows x64 上运行。} other {应用可在 Apple Silicon Mac 上运行，也可作为测试版在 Windows x64 上运行。}}",
+        "source": "没有应用时，也可以从源代码运行 MCP 服务器来连接编码智能体，这需要 Git、Node.js 24、pnpm 和 Rust。"
+      },
       "privacy": {
         "q": "我的代码会离开我的电脑吗？",
         "a": "Atlas 没有账号，也没有自己运营的后端。地图在你电脑上的文件夹里读写。你连接的编码智能体照常与它自己的服务商通信。",
         "updates": "应用还会向 ontologyatlas.com 询问是否有新版本；要停止，请在设置中关闭“自动检查更新”。"
+      },
+      "agentSummary": {
+        "q": "为什么不直接问智能体它改了什么？",
+        "a": "可以问，但它的回答是它对自己工作的描述，并不是核对后的结果。Atlas 根据实际改动的文件，显示一次更改涉及了哪些部分：概念写好之后，如果它的代码又有新的提交，地图会标出这个概念需要重新检查；应用的 Merged 页面会列出每次合并到 main 的更改涉及了地图的哪些部分。两者都基于地图，所以从智能体建好地图之后的第一次更改起就能派上用场。"
       },
       "difference": {
         "q": "和代码图谱或代码搜索工具有什么不同？",
@@ -342,10 +351,10 @@
     "windowsSigningNote": "项目正在向 SignPath Foundation 申请免费代码签名，详见 <policy>《代码签名政策》</policy>。",
     "linuxAppImageNote": "AppImage 无需安装即可运行。它需要 libfuse2(Ubuntu 24.04 上为 libfuse2t64)，不会添加菜单项，并自带 WebKitGTK，这一部分只随 Atlas 的新版本更新。",
     "linuxUpdateNote": "有新版本时，应用会提示你。AppImage 会替换自身的文件；.deb 和 .rpm 则由应用下载安装包，并显示一条安装命令。",
-    "notInRelease": "{tag} 没有 {platform} 文件。在它发布之前，你可以 <sample>“查看示例地图”</sample>，或 <guide>“从源代码运行 MCP 服务器”</guide>。",
+    "notInRelease": "{tag} 没有 {platform} 文件。在它发布之前，你可以 <sample>“查看示例地图”</sample>，或 <guide>“从源代码运行 MCP 服务器”</guide>，这需要 Git、Node.js 24、pnpm 和 Rust。",
     "handheld": "Atlas 是安装在电脑上的应用，无法在这台设备上运行。在这里你可以 <sample>“查看示例地图”</sample>；下方的文件请在电脑上下载。",
     "otherDevicesTitle": "其他设备",
-    "otherDevices": "没有适用于 Intel Mac、手机和平板的应用。这些设备都可以在浏览器中查看 <sample>“示例地图”</sample>；在 Intel Mac 上，还可以按照 <guide>《从源代码运行 MCP 服务器》</guide> 指南连接编码智能体。",
+    "otherDevices": "没有适用于 Intel Mac、手机和平板的应用。这些设备都可以在浏览器中查看 <sample>“示例地图”</sample>；在 Intel Mac 上，还可以按照 <guide>《从源代码运行 MCP 服务器》</guide> 指南连接编码智能体，这需要 Git、Node.js 24、pnpm 和 Rust。",
     "copy": "复制",
     "copied": "已复制",
     "copyFailed": "无法复制。请选中命令后手动复制。",
