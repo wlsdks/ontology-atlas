@@ -6,8 +6,9 @@ import { computeOntologyChangeset, useChangeBaseline } from "@/entities/knowledg
 import { getTauriVaultRootPath } from "@/shared/lib/vault-folder/native-vault/tauri-vault-runtime";
 
 /**
- * Vault path plus session changeset, so the git destination and the rail badge read
- * the same value; it lives in the widget, the lowest layer both can import.
+ * Vault path plus session changeset for the git destination: what changed since the app's own
+ * baseline, shown where no repository can answer. The rail's badge counts what git has not recorded
+ * (`use-uncommitted-count.ts`).
  */
 export function useAtlasGitContext() {
   const localVault = useLocalVaultState("handle");
