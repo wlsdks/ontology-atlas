@@ -1,8 +1,28 @@
 import { describe, expect, it } from 'vitest';
 import type { ChangeBriefing } from '@/shared/lib/git/tauri-change-briefing';
-import { briefingStatus, digestPartialCount, isReadFailure, needsSourceChoice } from './briefing-status';
+import { briefingStatus, digestPartialCount, isReadFailure, needsSourceChoice, releaseStatus } from './briefing-status';
 
 const read = (status: ChangeBriefing['status'], commits = 0) => ({ root: '/repo', hasRange: true, error: false, loading: false, data: { status, commits: Array.from({ length: commits }) } as unknown as ChangeBriefing });
+
+describe('releaseStatus', () => {
+  const reading = (extra: object) => ({ list: { status: 'measured', tags: [{}] }, listError: false, span: null, spanError: false, walkFailed: null, ...extra }) as unknown as Parameters<typeof releaseStatus>[1];
+  it.each([
+    ['the list is still read', { list: null }, 'loading'],
+    ['the list failed', { list: null, listError: true }, 'readError'],
+    ['its changes are still counted', {}, 'loading'],
+    ['no release exists', { list: { status: 'measured', tags: [] } }, 'noTags'],
+    ['nothing was committed', { list: { status: 'no-commits', tags: [] } }, 'noCommits'],
+    ['no folder is connected', { list: { status: 'no-source', tags: [] } }, 'noSource'],
+    ['the folder is not granted', { list: { status: 'ungranted', tags: [] } }, 'sourceUngranted'],
+    ['counting stopped on a moved repository', { walkFailed: 'stale' }, 'stale'],
+    ['the folder is unreadable', { list: { status: 'unreadable', tags: [] } }, 'sourceUnavailable'],
+    ['the chosen release failed', { spanError: true }, 'readError'],
+    ['the chosen release holds commits', { span: { status: 'measured', commits: [{}] } }, null],
+    ['the chosen release holds none', { span: { status: 'measured', commits: [] } }, 'empty'],
+  ] as const)('answers by release when %s', (_, extra, expected) => {
+    expect(releaseStatus('/repo', reading(extra))).toBe(expected);
+  });
+});
 
 describe('briefingStatus', () => {
   it.each([

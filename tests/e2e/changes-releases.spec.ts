@@ -45,6 +45,14 @@ test('a repository picked alone draws no concept strip and reads only its own ta
   expect(commands.has('git_source_releases')).toBe(true);
 });
 
+test('Commits & PRs by release names why there is no release to read, and never blames the folder', async ({ page }) => {
+  await openByRelease(page, { ...SMALL_HISTORY, tags: [] });
+  await expect(page.getByTestId('releases-empty')).toBeVisible();
+  await page.getByTestId('change-originals').click();
+  await expect(page.getByTestId('releases-empty')).toContainText('This repository has no tags');
+  await expect(page.getByTestId('briefing-status')).toHaveCount(0);
+});
+
 test('5,000 tags: names arrive before any count, a release is chosen while counting, 40 rows at a time, and rest is still', async ({ page }) => {
   test.setTimeout(REST_WINDOW_MS * 3);
   await openByRelease(page, LARGE_HISTORY, { holdWalks: true });
