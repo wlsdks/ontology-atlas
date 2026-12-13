@@ -58,7 +58,7 @@ impl Item {
             Self::Double(text) => {
                 format!("\"{}\"", text.replace('\\', "\\\\").replace('"', "\\\""))
             }
-            Self::Single(text) => format!("'{text}'"),
+            Self::Single(text) => format!("'{}'", text.replace('\'', "''")),
         }
     }
 
@@ -73,11 +73,11 @@ fn item() -> impl Strategy<Value = Item> {
     prop_oneof![
         plain_word().prop_map(Item::Plain),
         awkward_text().prop_map(Item::Double),
-        // Inside single quotes the vault's dialect reads a backslash as an escape and `''` as two
-        // quotes; YAML reads neither. `the_vault_dialect_differs_from_yaml_in_three_places` names it.
+        // Inside single quotes the vault's dialect reads a backslash before a quote or a backslash
+        // as an escape; YAML reads every backslash as itself.
         awkward_text()
-            .prop_filter("a single-quoted text with no quote or backslash", |text| {
-                !text.contains('\'') && !text.contains('\\')
+            .prop_filter("a single-quoted text with no backslash", |text| {
+                !text.contains('\\')
             })
             .prop_map(Item::Single),
     ]
@@ -165,17 +165,14 @@ fn oracle(yaml: &YamlOwned, key: &str) -> Option<Said> {
 }
 
 /// Where the vault's reader is not YAML 1.2, on purpose: the app's reader and the JavaScript server
-/// read a block these three ways, and files written by people and by the writers rely on it.
+/// read a block these two ways, and files written by people and by the writers rely on it.
 #[test]
-fn the_vault_dialect_differs_from_yaml_in_three_places() {
-    let block = "a: 'it''s'\nb: |\n  one\nc: >\n  one\n\n  two\n";
+fn the_vault_dialect_differs_from_yaml_in_two_places() {
+    let block = "b: |\n  one\nc: >\n  one\n\n  two\n";
     let document = Document::from_text(&format!("---\n{block}---\n"));
     let yaml = YamlOwned::load_from_str(block).expect("valid YAML");
     let root = yaml.first().expect("one document");
 
-    // `''` inside single quotes stays two characters; YAML makes it one.
-    assert_eq!(ours(&document, "a"), Some(Said::Text("it''s".to_string())));
-    assert_eq!(oracle(root, "a"), Some(Said::Text("it's".to_string())));
     // A literal block loses its final line break; YAML keeps it.
     assert_eq!(ours(&document, "b"), Some(Said::Text("one".to_string())));
     assert_eq!(oracle(root, "b"), Some(Said::Text("one\n".to_string())));

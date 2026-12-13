@@ -34,13 +34,18 @@ fn is_quote(character: char) -> bool {
     character == '"' || character == '\''
 }
 
-/// `\'` and `\\` inside single quotes. The writer never writes single quotes, so this serves files a
-/// person wrote.
+/// `''` (how YAML writes one quote), `\'` and `\\` inside single quotes. The writer never writes
+/// single quotes, so this serves files a person wrote.
 fn decode_single_quoted(text: &str) -> String {
     let mut decoded = String::with_capacity(text.len());
     let mut characters = text.chars().peekable();
     while let Some(character) = characters.next() {
-        if character == '\\' && matches!(characters.peek(), Some('\'' | '\\')) {
+        let escapes = match character {
+            '\\' => matches!(characters.peek(), Some('\'' | '\\')),
+            '\'' => characters.peek() == Some(&'\''),
+            _ => false,
+        };
+        if escapes {
             if let Some(escaped) = characters.next() {
                 decoded.push(escaped);
             }
@@ -180,7 +185,8 @@ mod tests {
     fn a_wrapping_pair_is_taken_off_and_its_escapes_reversed() {
         assert_eq!(unquote(r#""a \"b\" \\ c\n""#), "a \"b\" \\ c\n");
         assert_eq!(unquote(r"'it\'s'"), "it's");
-        assert_eq!(unquote("'it''s'"), "it''s");
+        assert_eq!(unquote("'it''s'"), "it's");
+        assert_eq!(unquote("''"), "");
         assert_eq!(unquote(r"a\nb"), r"a\nb");
         assert_eq!(unquote(r#""abc"#), "abc");
         assert_eq!(unquote("'"), "");

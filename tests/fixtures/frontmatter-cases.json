@@ -707,5 +707,26 @@
       },
       "body": ""
     }
+  },
+  {
+    "name": "a doubled quote inside single quotes is one quote, in a value, a list and a mapping",
+    "input": "---\ntitle: 'It''s a shop'\nempty: ''\ntags: ['it''s', b]\nsteps:\n  - 'don''t wait'\nrelation_notes: {a/b: 'doesn''t wait, ever'}\n---\n",
+    "expected": {
+      "frontmatter": {
+        "title": "It's a shop",
+        "empty": "",
+        "tags": [
+          "it's",
+          "b"
+        ],
+        "steps": [
+          "don't wait"
+        ],
+        "relation_notes": {
+          "a/b": "doesn't wait, ever"
+        }
+      },
+      "body": ""
+    }
   }
 ]

@@ -797,11 +797,11 @@ and the tree reads all 45. Each row that changes is declared with its corpus cas
 Slice 10 may start after slice 4 under named fields if the manifest shows that the bytes a write
 puts on disk depend only on built functions.
 
-One change for the three readers together, after the merge: the vault dialect reads `''` inside
-single quotes as two characters, a `|` block without its last line break, and a blank line in a `>`
-block as a blank line, where YAML 1.2 reads one quote, the break and a space. The app's reader, the
-JavaScript server and the Rust reader agree on the dialect today (`vault-document`'s oracle test
-names the three places), so each is changed in the same pull request or none is.
+One change for every reader together: the vault dialect reads a `|` block without its last line
+break and a blank line in a `>` block as a blank line, where YAML 1.2 reads the break and a space.
+The app's reader, its codec, the scripts' reader and the Rust reader agree on the dialect
+(`vault-document`'s oracle test names the two places), so each is changed in the same pull request
+or none is.
 
 The app's own `git/runner.rs` still holds a second copy of the hardening table (base flags,
 hooks, `ext::` transport, per-repository filter overrides, diff guard) and of the credential-prompt
@@ -1433,3 +1433,6 @@ None — the owner delegated the open points and the lead decided them on 2026-1
   `nextReads` stays open, because it needs the Uncertainty-section reader of `vault-document`.
   The survey reads a decomposed (NFD) file name on Linux, and a zero commit-date offset is
   written as `Z`. The table above still describes these rows as of their writing.
+- 2026-12-13: `''` inside single quotes reads as one quote, as in YAML 1.2, in all four readers at
+  once, proved by one shared case and the oracle. An edit in the app used to save the two
+  characters it was shown. The two block differences stay under Later.
