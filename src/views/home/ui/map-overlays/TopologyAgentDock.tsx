@@ -13,9 +13,9 @@ import type { useTopologyVaultReadModel } from "../../model/use-topology-vault-r
 import { resolveNodeAgentTarget } from "@/entities/knowledge-graph";
 import { AGENT_DOCK_INSET_SURFACE_CLASS, agentDockReflowStyle, Surface, WidgetErrorFallback } from "@/shared/ui";
 import { ErrorBoundary } from "@/shared/ui/fallbacks/error-boundary";
-import { AcpChatPanel, AcpChatResizeHandle } from "@/widgets/acp-chat-panel";
+import { AcpChatPanel, AcpChatResizeHandle, DOCK_SETTLE_FALLBACK_MS } from "@/widgets/acp-chat-panel";
 import { AnalysisWorkbench } from "@/widgets/analysis-workbench";
-import { useMemo, useState, lazy } from "react";
+import { useEffect, useMemo, useRef, useState, lazy } from "react";
 import { SilentSuspense } from "@/shared/ui/fallbacks/silent-suspense";
 import { useTranslations } from 'use-intl';
 import { subjectSuggestions } from "@/features/acp-session";
@@ -119,6 +119,13 @@ export function TopologyAgentDock({
   );
   const { chatKnownSlugs, chatKnownRelations, handleChatHoverSlug } = topologyCanvasFocus;
 
+  // The frame's width transition starts the session at its end; this starts it when none runs.
+  const reflowFallbackRef = useRef(0);
+  useEffect(() => {
+    if (!acpDockFrameOpen || acpChatOpen) return;
+    reflowFallbackRef.current = window.setTimeout(scheduleAcpSessionStart, DOCK_SETTLE_FALLBACK_MS);
+    return () => window.clearTimeout(reflowFallbackRef.current);
+  }, [acpDockFrameOpen, acpChatOpen, scheduleAcpSessionStart]);
 
   return (<>
     <ErrorBoundary
@@ -165,7 +172,9 @@ export function TopologyAgentDock({
           if (event.target !== event.currentTarget || event.propertyName !== "width") return;
           // Layout claims space before the session launches, so ACP boot cannot interrupt finished
           // motion.
-          if (acpDockFrameOpen && !acpChatOpen) scheduleAcpSessionStart();
+          if (!acpDockFrameOpen || acpChatOpen) return;
+          window.clearTimeout(reflowFallbackRef.current);
+          scheduleAcpSessionStart();
         }}
         className="absolute right-0 top-0 bottom-[var(--topology-mobile-bottom-tab-reserve)] z-30 min-h-0 shrink-0 overflow-hidden bg-[color:var(--color-canvas)] lg:relative lg:inset-auto lg:z-auto"
       >
