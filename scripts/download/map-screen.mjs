@@ -90,3 +90,27 @@ export const NEURAL_SCREEN = {
     await domeStillFor(page, 30);
   },
 };
+
+/** One screen of the sample organization folder, for the README's FDE pictures. */
+const fdeScreen = (name, route, state) => ({
+  name: `fde-${name}`,
+  folder: "organization",
+  route,
+  out: `docs/assets/readme/fde-${name}.webp`,
+  locales: ["en"],
+  explicit: true,
+  viewport: { width: 1336, height: 860 },
+  async prepare(page) {
+    await page.locator(state).first().waitFor({ timeout: 60_000 });
+    await page.waitForTimeout(2500);
+  },
+});
+
+export const FDE_SCREENS = [
+  fdeScreen("today", "/today/", "main"),
+  fdeScreen("map", "/organization-map/?e2e=1", '[data-organization-map-state="ready"]'),
+  fdeScreen("flow", "/flow/", '[data-flow-state="ready"]'),
+  fdeScreen("organization", "/organization/", "main"),
+  fdeScreen("measures", "/measures/", "main"),
+  fdeScreen("deliverables", "/deliverables/", "main"),
+];

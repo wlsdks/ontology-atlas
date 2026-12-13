@@ -45,6 +45,10 @@ macOS（Apple Silicon）版已签名并通过公证，应用内置 MCP 服务器
 
 ## 界面一览
 
+Atlas 有两种文件夹：面向仓库的 **代码库**，和面向客户组织的 **FDE**。显示哪些界面由文件夹里的文件决定。
+
+### 代码库：你的代码地图
+
 ![本仓库自身本体的 Atlas 地图，选中了 Vault validation 能力：发光的连线连到它依赖的概念和使用它的 MCP tool server，右侧面板列出它依赖的 4 个和使用它的 1 个](docs/assets/readme/topology-overview.png)
 
 **地图** — 选中一个概念，通向它所依赖的和使用它的概念的连线就会亮起，面板逐一列出名字。平面和神经是同一组概念的两种视图。[地图](docs/features/map/README.md)
@@ -62,13 +66,36 @@ macOS（Apple Silicon）版已签名并通过公证，应用内置 MCP 服务器
 <td width="50%"><img src="public/gateway/changes.en.webp" alt="合并记录：一天内合并的变更数量、它们涉及的地图概念，以及没有任何概念记录的变更" /><br /><b>合并记录</b> — 一段时间内合并了什么、涉及地图上的哪些概念，再进入背后的提交和文件。</td>
 <td width="50%"><img src="public/gateway/git.en.webp" alt="Git：左侧是提交历史，右侧是某次提交更改的概念及其关系" /><br /><b>Git</b> — 每次提交改了哪些概念；编辑过的文档在提交前就会出现在这里。</td>
 </tr>
-<tr>
-<td width="50%"><img src="public/gateway/automations.en.webp" alt="自动化：一项定时文档检查的周期和最近结果，以及运行记录" /><br /><b>自动化</b> — 定时检查，以及每次运行发现了什么。在代码文件夹中，从 <b>设置</b> › <b>本体文件夹</b> › <b>定时检查</b> 打开。</td>
-<td width="50%"><img src="public/gateway/organization-map.en.webp" alt="组织文件夹的地图上打开了一项决定：关于由谁决定，两种说法被标为不一致，下方列出依据的原话" /><br /><b>组织文件夹</b> — 没有代码的文件夹可以记录一个组织如何运作：谁决定什么、谁在什么时候这样说、说法在哪里不一致。<a href="docs/features/organization.md">组织</a></td>
-</tr>
 </table>
 
-侧边栏还有 **未知项**，汇集概念文档中记录的未解问题（[未知项](docs/features/unknowns.md)），以及 **智能体**，在那里连接编码智能体并与之对话（[智能体](docs/features/agents.md)）。
+代码文件夹里还有这些功能：
+
+- **未知项** 汇集概念文档中记录的未解问题；代码能回答的由智能体解决，其余的等你回答。[未知项](docs/features/unknowns.md)
+- **智能体** 用来通过 MCP 连接编码智能体、在应用内对话，并设置要用的模型。[智能体](docs/features/agents.md)
+- **补上地图上还没有的代码功能** 开始后，会接连向智能体发出请求，直到在代码中找到的功能都上了地图，或者你让它停下。
+- **自动化** 按计划运行检查，并显示每次运行发现了什么；从 **设置** › **本体文件夹** › **定时检查** 打开。[自动化](docs/features/automations.md)
+- **Harness** 里的 **改进** 根据你的 Claude Code 会话情况最多提出三条笔记，**冲突** 指出各工作树中会相互冲突的分支。两者都在 macOS 上运行。[Harness](docs/features/harness.md)
+- **语义搜索** 能在 Wiki 中找到换了说法或用另一种语言写的段落，使用你电脑上的模型，设置之前是关闭的。[Wiki](docs/features/library/workspace.md)
+- **工作室** 显示哪个智能体会话占用哪个 Git 工作树，以及它的工作是否已合并；依次按 `g` 和 `w` 打开。[工作室](docs/features/work-status.md)
+
+### FDE：客户如何运作的地图
+
+写给前线部署工程师，以及任何在客户组织内部工作的人。组织文件夹里没有代码。放入你的笔记和客户交来的文档，编码智能体会读取它们并写下记录，每条都保留它是写下的、听到的还是看到的，何时，以及原话。采信哪种说法由你裁定。在 **新建** 中选择 **FDE** 即可开始。智能体读取的内容会发送给该智能体的服务商。这里也有智能体、自动化和 Git。图片中是示例文件夹。[组织](docs/features/organization.md)
+
+<table>
+<tr>
+<td width="50%"><img src="docs/assets/readme/fde-today.webp" alt="今天：最先要查看的事及其原因、日期线上的承诺，以及要问的问题" /><br /><b>今天</b> — 每天早上先查看什么，哪些承诺到期，该问谁什么。</td>
+<td width="50%"><img src="docs/assets/readme/fde-map.webp" alt="地图：部门、席位、系统、决定和承诺以线相连，不一致的说法和逾期的承诺有标记" /><br /><b>地图</b> — 谁决定、执行、承诺什么，哪里说法不一，哪里还没人知道。</td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/assets/readme/fde-flow.webp" alt="流程：按经手人画出的一项工作，实线是看到的，虚线是写在文档里的" /><br /><b>流程</b> — 一项工作实际经过谁的手、怎样运转，每一步是亲眼所见还是只写在纸上。</td>
+<td width="50%"><img src="docs/assets/readme/fde-organization.webp" alt="组织：显示谁决定、谁负责、谁执行的组织图，以及无人负责的决定" /><br /><b>组织</b> — 谁在哪个席位、负责什么，以及每次会议前的准备。</td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/assets/readme/fde-measures.webp" alt="指标：各目标的数字、与目标线一同画出的一项指标，以及比较不能确定的原因" /><br /><b>指标</b> — 每个目标的数字是否变化，以及这种比较有多可信。</td>
+<td width="50%"><img src="docs/assets/readme/fde-deliverables.webp" alt="交付物：把文档所写与实际做法并列并附出处的报告" /><br /><b>交付物</b> — 智能体起草的报告、每周更新和工作范围，每行都与文件夹核对。</td>
+</tr>
+</table>
 
 ## 工作原理
 
@@ -81,6 +108,8 @@ your-repo/
     ├── sources/           按收到时的原样保存的文档
     └── wiki/              据这些文档撰写的页面，每条事实都有出处
 ```
+
+FDE 文件夹把记录放在 `organization/`，原件放在 `sources/`，草稿放在 `deliverables/`，同样都是普通的 Markdown。
 
 frontmatter 中带有 `kind:` 的 Markdown 文件就是一个概念。概念分为 **项目**、**领域**（长期承担的职责）、**能力**（系统能做的事）和 **要素**（两个及以上能力共用的部件）。它的 `uid` 永不改变，`slug` 是它当前的地址，`path` 指向它所描述的代码。下面这个文件节选自本仓库自己的地图 [`docs/ontology/`](docs/ontology/capabilities/vault-graph-query.md)：
 
