@@ -88,6 +88,12 @@ fn ascii_prefix_length(bytes: &[u8]) -> usize {
 
 const ASCII_BLOCK: usize = 16;
 
+/// `char::is_alphanumeric`, answering Hangul syllables and the main Han block, all letters, from
+/// their ranges before the standard library's table search.
+pub(crate) fn is_letter_or_digit(character: char) -> bool {
+    matches!(u32::from(character), 0xAC00..=0xD7A3 | 0x4E00..=0x9FFF) || character.is_alphanumeric()
+}
+
 /// Whether NFC leaves any text made only of such characters as it is: each has combining class 0,
 /// is its own NFC, and is the second part of no canonical decomposition, so none recombines.
 fn is_nfc_stable(character: char) -> bool {
@@ -108,7 +114,7 @@ fn is_caseless(character: char) -> bool {
 /// The words of folded text: runs of letters and digits of any script.
 pub(crate) fn words(folded: &str) -> impl Iterator<Item = &str> {
     folded
-        .split(|character: char| !character.is_alphanumeric())
+        .split(|character: char| !is_letter_or_digit(character))
         .filter(|word| !word.is_empty())
 }
 
@@ -153,7 +159,7 @@ pub fn title_terms(text: &str) -> HashSet<String> {
         run.clear();
     };
     for character in lowered.chars() {
-        if !character.is_alphanumeric() {
+        if !is_letter_or_digit(character) {
             close(&mut run, run_unspaced);
             continue;
         }
@@ -191,6 +197,13 @@ mod tests {
             }
         }
         assert!(nfc.normalize(&stable) == stable.as_str());
+    }
+
+    #[test]
+    fn the_letter_ranges_hold_only_letters() {
+        for character in ('\u{AC00}'..='\u{D7A3}').chain('\u{4E00}'..='\u{9FFF}') {
+            assert!(character.is_alphabetic(), "{:X}", u32::from(character));
+        }
     }
 
     #[test]

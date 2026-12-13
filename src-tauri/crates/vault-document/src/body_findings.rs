@@ -10,6 +10,7 @@ use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 use std::sync::LazyLock;
 
+use crate::search_text::is_letter_or_digit;
 use answer_format::whitespace::{collapse_whitespace, is_line_terminator, is_whitespace, trim};
 
 use crate::meaning_wording::{
@@ -76,15 +77,11 @@ fn strip_marker(line: &str) -> &str {
     trim(after_marker.trim_start_matches(is_whitespace))
 }
 
-fn is_word_character(character: char) -> bool {
-    character.is_alphabetic() || character.is_numeric()
-}
-
 /// The word tokens of a folded text, punctuation and markup dropped. Lowercasing is left to
 /// `fold`, over the whole text, because a final sigma lowercases by what stands beside it.
 fn word_tokens(folded: &str) -> impl Iterator<Item = &str> {
     folded
-        .split(|character: char| !is_word_character(character))
+        .split(|character: char| !is_letter_or_digit(character))
         .filter(|token| !token.is_empty())
 }
 
@@ -102,7 +99,7 @@ fn has_novel_words(folded: &str, title_words: &HashSet<&str>, wanted: usize) -> 
 
 fn word_count(text: &str) -> usize {
     text.split(is_whitespace)
-        .filter(|token| token.chars().any(is_word_character))
+        .filter(|token| token.chars().any(is_letter_or_digit))
         .count()
 }
 
@@ -547,7 +544,7 @@ mod tests {
     fn definition_was_missing(kind: &str, title: &str, body: &str) -> bool {
         let tokens = |text: &str| -> Vec<String> {
             fold(text)
-                .split(|character: char| !is_word_character(character))
+                .split(|character: char| !is_letter_or_digit(character))
                 .filter(|token| !token.is_empty())
                 .map(str::to_string)
                 .collect()

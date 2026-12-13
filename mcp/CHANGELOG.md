@@ -21,6 +21,8 @@
   search of a phrase takes about 3% less CPU on an English vault and about a tenth
   less on a mixed Korean and English one. A body's fingerprint is built without
   checking, at every byte, whether a run has started: a few percent less again.
+- Telling letters and digits apart answers Hangul syllables and the main Han block
+  from their ranges: the first concept read takes a few percent less CPU.
 
 ### Changed — a graph after an edit is patched, not compiled again (2026-12-13)
 
