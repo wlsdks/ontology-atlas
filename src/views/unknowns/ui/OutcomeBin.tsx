@@ -1,6 +1,8 @@
 import type { ReactNode, Ref } from 'react';
 
 import { cn } from '@/shared/lib/cn';
+import { authoredWords } from '@/shared/lib/concept-display/authored-text';
+import { AuthoredText } from '@/shared/ui/authored-text/authored-text';
 
 import { StateMark, type StateShape } from '@/shared/ui/marks/state-mark';
 import styles from './unknowns-pipeline.module.css';
@@ -74,13 +76,13 @@ export function OutcomeBin({
         <div className={styles.binHead}>{head}</div>
       )}
       {item ? (
-        <p data-testid="unknowns-bin-item" className={styles.binItem} title={`${item.concept} · ${item.statement}`}>
+        <p data-testid="unknowns-bin-item" className={styles.binItem} title={`${item.concept} · ${authoredWords(item.statement)}`}>
           <span data-fresh={item.fresh} className={styles.mark}>
             <StateMark shape={shape} size={9} />
           </span>
           <span className="min-w-0 truncate">
             <span className="text-[color:var(--color-text-secondary)]">{item.concept}</span>
-            {item.statement ? <span className="text-[color:var(--color-text-tertiary)]"> · {item.statement}</span> : null}
+            {item.statement ? <span className="text-[color:var(--color-text-tertiary)]"> · <AuthoredText text={item.statement} codeClassName="font-mono" /></span> : null}
           </span>
         </p>
       ) : (

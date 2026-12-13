@@ -74,7 +74,7 @@ permission card (below).
   `title`), moves `title` with it when both spelled the same name, and renames
   the title heading; slug and uid stay. The description is `description:` when
   the file keeps one, else the paragraph under the title heading
-  (`src/views/home/model/authoring/lead-paragraph.ts`). Delete first names
+  (`src/entities/docs-vault/lib/authoring/lead-paragraph.ts`). Delete first names
   every document that still points here.
 - Create, relation add, change and remove, rename, description and delete each
   answer with a toast and **Undo**

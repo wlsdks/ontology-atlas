@@ -41,7 +41,7 @@
     "heroUpdatedAt": "업데이트 {date}",
     "inlineNameAria": "프로젝트 이름",
     "inlineDescriptionAria": "프로젝트 설명",
-    "inlineDescriptionPlaceholder": "이 프로젝트를 한 줄로 설명하세요",
+    "inlineDescriptionPlaceholder": "이 프로젝트를 한 문단으로 설명하세요",
     "domainOverlapNote": "여러 도메인에 속한 개념은 도메인마다 한 번씩 세어져요. 행의 합이 위 역량·요소 수보다 클 수 있어요.",
     "surfaceOpenLibrary": "위키 열기",
     "surfaceOpenHarness": "하네스 열기",
