@@ -276,9 +276,8 @@ impl Document {
     }
 }
 
-/// A fence line: `---` and nothing but spaces or tabs after it.
 /// The body of a file's bytes as [`Document::body`] gives it, found by the fences alone: what a
-/// reader of the body needs, without reading the frontmatter between them.
+/// reader of the body needs, without parsing the frontmatter between them.
 pub(crate) fn body_of_bytes(bytes: Vec<u8>) -> String {
     let raw = match String::from_utf8(bytes) {
         Ok(text) => text,
@@ -311,6 +310,7 @@ fn body_start(raw: &str) -> usize {
     }
 }
 
+/// A fence line: `---` and nothing but spaces or tabs after it.
 fn is_fence(text: &str) -> bool {
     text.strip_prefix("---").is_some_and(|rest| {
         rest.chars()
