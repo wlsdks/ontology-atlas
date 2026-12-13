@@ -7,6 +7,30 @@ when choosing clearance, scrolling and the proof surface.
 - A **ramp** is the finite set of allowed type, radius, shadow, and motion values.
 - A **hard cut** is a surface appearing or disappearing in one frame.
 
+## 0-P. Design with the planner
+
+The owner asked for this on 2026-12-13: design work is a conversation with the
+planner agent (`spec-writer`), not a solo build. It applies to any change a
+person will see in a screen or a flow; code with no visible result skips it.
+
+1. **Before building**, start one `spec-writer` as a design partner. Give it the
+   owner's words, a capture of the screen today, what you intend and why, and
+   what you are unsure of. Ask who meets this screen at which moment, whether
+   the change serves them, and what to drop.
+2. **Talk it through.** Answer its questions and say where you disagree, in the
+   same conversation (`SendMessage` on Claude; the host's own follow-up
+   elsewhere). Settle the intent in a few sentences before the first edit.
+3. **After building**, send the same agent the before and after captures and ask
+   whether the result does what you agreed. Fix what you both accept, and look
+   again.
+4. Put the agreed intent, what its view changed and any open disagreement in the
+   pull request. When you cannot agree, the owner's words decide; ask the owner
+   only when they do not settle it.
+
+Where no agent can be started, say so in the pull request and write the intent
+there yourself. This is the owner's named exception to "never delegate to verify
+your own work" in `AGENTS.md`, for design only.
+
 ## 0-Z. Search before adding a value
 
 Before proposing a new primitive or ramp value (dimension, colour, or spacing),
