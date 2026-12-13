@@ -650,6 +650,7 @@
         "heading": "見出し：{title}",
         "sheetRow": "シート{sheet} · {row}行目",
         "page": "{number}ページ",
+        "unheaded": "見出しのない部分",
         "anchor": "アドレス{anchor}"
       }
     },

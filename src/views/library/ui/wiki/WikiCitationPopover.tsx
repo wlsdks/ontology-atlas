@@ -216,7 +216,7 @@ function CitationPanel({ entry, onClose, onShown, onExited, sourceHandles, recor
   if (!ready) return null;
 
   const file = (citation.path ?? citation.rawPath).split("/").pop() || citation.rawPath;
-  const label = citation.anchor ? passageLabelFor(citation.anchor, passage?.passage?.cited ?? []) : null;
+  const label = citation.anchor ? passageLabelFor(citation.anchor, passage?.passage?.cited ?? [], citation.path ?? citation.rawPath) : null;
   const where = !label || !citation.anchor ? file
     : label.kind === "line" ? t("wikiReader.citationAt", { file, line: label.number })
       : `${file} · ${passageLabelText(label, citation.anchor, t)}`;

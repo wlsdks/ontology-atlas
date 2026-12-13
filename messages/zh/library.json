@@ -650,6 +650,7 @@
         "heading": "标题：{title}",
         "sheetRow": "工作表 {sheet} · 第 {row} 行",
         "page": "第 {number} 页",
+        "unheaded": "无标题部分",
         "anchor": "地址 {anchor}"
       }
     },

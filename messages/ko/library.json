@@ -650,6 +650,7 @@
         "heading": "제목: {title}",
         "sheetRow": "시트 {sheet} · {row}행",
         "page": "{number}쪽",
+        "unheaded": "제목 없는 부분",
         "anchor": "주소 {anchor}"
       }
     },

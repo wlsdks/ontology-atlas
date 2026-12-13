@@ -583,7 +583,8 @@ now reads that one file and renders the unit the anchor names under a **Cited pa
 section (`library.source.passage.*`) — verbatim, at `text-body-lg` on a soft card, with up
 to two units either side at `text-caption`, because a hard-wrapped line ends mid-sentence.
 The label is the extractor's own precision and no finer: `line 14` for a line, `record 3`
-for a CSV record, `heading: Records` for a Word heading, `sheet Quarterly · row 3` for a
+for a CSV record, `heading: Records` for a Word heading, `the part with no heading` for a Word file's text before
+its first heading, `sheet Quarterly · row 3` for a
 workbook row. A heading address names the heading **and** the paragraphs beneath it, so a
 DOCX section arrives whole. An address the file no longer holds says exactly that and
 shows **no** text — the paragraph beside a renamed heading is not the cited one — and

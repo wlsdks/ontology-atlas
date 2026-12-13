@@ -7,6 +7,7 @@ export type PassageLabel =
   | { kind: 'heading'; title: string }
   | { kind: 'sheet-row'; sheet: string; row: number }
   | { kind: 'page'; number: number }
+  | { kind: 'unheaded' }
   | { kind: 'anchor' };
 
 /** Up to this many units either side of the cited one, for orientation. */
@@ -39,9 +40,10 @@ export interface CitedPassage {
 
 /**
  * `l14` → line 14, `s1r3` → sheet 1 row 3, `h:records` → the heading it names. Shared so a search
- * hit's caption and the passage section name a place the same way.
+ * hit's caption and the passage section name a place the same way. `p1` is a page only outside DOCX,
+ * where it holds every paragraph before the first heading.
  */
-export function passageLabelFor(anchor: string, cited: readonly SourceUnit[]): PassageLabel {
+export function passageLabelFor(anchor: string, cited: readonly SourceUnit[], path: string): PassageLabel {
   const first = cited[0];
   if (first?.kind === 'heading' || (first && anchor.startsWith('h:'))) {
     return { kind: 'heading', title: first.heading ?? first.text };
@@ -59,6 +61,7 @@ export function passageLabelFor(anchor: string, cited: readonly SourceUnit[]): P
   const record = /^r(\d+)$/.exec(anchor);
   if (record) return { kind: 'record', number: Number(record[1]) };
   const page = /^p(\d+)$/.exec(anchor);
+  if (page && /\.docx$/i.test(path)) return { kind: 'unheaded' };
   if (page) return { kind: 'page', number: Number(page[1]) };
   return { kind: 'anchor' };
 }
@@ -79,7 +82,7 @@ export function citedPassage(
     cited: [],
     before: [],
     after: [],
-    label: passageLabelFor(anchor, []),
+    label: passageLabelFor(anchor, [], path),
     unitCount: units.length,
     candidates: [],
     note,
@@ -115,6 +118,6 @@ export function citedPassage(
     cited,
     before: units.slice(Math.max(0, firstIndex - contextUnits), firstIndex),
     after: units.slice(lastIndex + 1, lastIndex + 1 + contextUnits),
-    label: passageLabelFor(anchor, cited),
+    label: passageLabelFor(anchor, cited, path),
   };
 }

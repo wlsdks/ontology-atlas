@@ -213,7 +213,7 @@ export function useSourceSearch({
       hits.set(file.path, {
         path: file.path,
         anchor: first.anchor,
-        label: passageLabelFor(first.anchor, [first]),
+        label: passageLabelFor(first.anchor, [first], file.path),
         text: first.text,
         matches,
       });

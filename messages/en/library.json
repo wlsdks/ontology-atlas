@@ -650,6 +650,7 @@
         "heading": "heading: {title}",
         "sheetRow": "sheet {sheet} · row {row}",
         "page": "page {number}",
+        "unheaded": "the part with no heading",
         "anchor": "address {anchor}"
       }
     },

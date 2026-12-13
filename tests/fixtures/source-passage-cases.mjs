@@ -314,7 +314,7 @@ export const CITED_PASSAGE_CASES = [
     case: 'a DOCX with colliding headings, whose generated anchors and note are the contract',
     anchor: 'p1',
     state: 'resolved',
-    label: { kind: 'page', number: 1 },
+    label: { kind: 'unheaded' },
     cited: ['A note before any heading at all.'],
   },
   {
