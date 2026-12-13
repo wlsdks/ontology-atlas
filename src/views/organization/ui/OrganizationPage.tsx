@@ -674,7 +674,6 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
             <SegmentedControl<OrganizationView>
               ariaLabel={t('view.label')}
               testId="organization-view-switch"
-              size="md"
               value={view}
               onChange={switchView}
               options={[

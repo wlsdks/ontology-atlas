@@ -18,15 +18,13 @@ const ROW = 'flex h-6 items-center gap-2 px-1.5';
 const SAMPLE = 'flex w-7 flex-none items-center justify-center';
 
 /**
- * The key at the drawing's bottom left, naming only what this process has: its accounts, the
- * hollow step only the written account has, where accounts differ, and what is not known. An
- * account's row shows that account alone while the pointer or the focus is on it; pressed, it
+ * The key in its own row under the drawing, so it covers no step. It names only what this process
+ * has: its accounts, the hollow step only the written account has, where accounts differ, and what
+ * is not known. An account's row shows that account alone while the pointer or the focus is on it; pressed, it
  * holds until pressed again or Escape.
  */
-export function FlowKey({ contents, held, onHover, onHold, left }: {
+export function FlowKey({ contents, held, onHover, onHold }: {
   contents: FlowKeyContents;
-  /** Where the drawing starts, right of the row names; the key stands there in one line. */
-  left: number;
   held: Basis | null;
   onHover: (basis: Basis | null) => void;
   onHold: (basis: Basis | null) => void;
@@ -36,8 +34,7 @@ export function FlowKey({ contents, held, onHover, onHold, left }: {
   return (
     <div
       data-testid="flow-key"
-      style={{ left }}
-      className="absolute bottom-3 z-10 flex items-center gap-1 rounded-card border border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)] p-1 text-label leading-label text-[color:var(--color-text-tertiary)]"
+      className="flex flex-none flex-wrap items-center gap-x-3 whitespace-nowrap border-t border-[color:var(--color-border-soft)] px-4 py-1.5 text-label leading-label text-[color:var(--color-text-tertiary)]"
     >
       {contents.bases.length > 0 ? (
         <ul aria-label={t('map.key')} className="flex items-center gap-0.5">
@@ -66,7 +63,7 @@ export function FlowKey({ contents, held, onHover, onHold, left }: {
         </ul>
       ) : null}
       {contents.hollow || contents.differs || contents.notKnown ? (
-        <ul className={cn('flex items-center gap-1', contents.bases.length > 0 && 'ml-0.5 border-l border-[color:var(--color-border-soft)] pl-1.5')}>
+        <ul className="flex flex-wrap items-center gap-x-1">
           {contents.hollow ? (
             <KeyRow sample={(
               <svg aria-hidden width="16" height="16" viewBox="0 0 16 16">
