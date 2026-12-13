@@ -1,6 +1,7 @@
 use serde::Serialize;
 use std::fs;
 use std::path::Path;
+use vault_document::frontmatter::unquote;
 
 use super::classify::first_nonempty_line;
 use super::runner::run_git;
@@ -137,20 +138,6 @@ pub(super) fn read_kind_slug(abs_path: &Path) -> KindSlug {
         }
     }
     (kind, slug)
-}
-
-/// `strip_prefix`/`strip_suffix`, not byte indexing, so a panic cannot abort the
-/// app from the macOS main thread.
-pub(super) fn unquote(value: &str) -> String {
-    for quote in ['"', '\''] {
-        if let Some(inner) = value
-            .strip_prefix(quote)
-            .and_then(|rest| rest.strip_suffix(quote))
-        {
-            return inner.to_string();
-        }
-    }
-    value.to_string()
 }
 
 #[derive(Debug, Serialize)]

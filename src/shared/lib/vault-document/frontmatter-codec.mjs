@@ -240,6 +240,11 @@ function quotedScalarFault(value) {
       i += 1;
       continue;
     }
+    // `''` is one quote inside single quotes, not a closer.
+    if (quote === "'" && trimmed[i] === quote && trimmed[i + 1] === quote) {
+      i += 1;
+      continue;
+    }
     if (trimmed[i] === quote) return 'trailing';
   }
   return 'unterminated';
@@ -253,11 +258,18 @@ function closesWithQuote(trimmed, quote) {
   return backslashes % 2 === 0;
 }
 
+/** The value without its quote marks; `''` inside single quotes was a letter of the text and stays one. */
+function withoutQuotes(trimmed) {
+  const quote = trimmed[0];
+  if (quote !== "'") return trimmed.split(quote).join('');
+  return trimmed.slice(1).split("''").map((part) => part.split(quote).join('')).join(quote);
+}
+
 function pushQuotedScalarDiagnostic(diagnostics, key, line, value) {
   const fault = quotedScalarFault(value);
   if (!fault) return;
   const trimmed = value.trim();
-  const suggestion = trimmed.split(trimmed[0]).join('').replace(/\s+/g, ' ').trim();
+  const suggestion = withoutQuotes(trimmed).replace(/\s+/g, ' ').trim();
   const fix = suggestion ? `: \`${key}: ${suggestion}\`` : '';
   diagnostics.push({
     code: 'malformed-quoted-scalar',
@@ -297,7 +309,7 @@ function unquote(value) {
   const quote = trimmed.length >= 2 ? trimmed[0] : '';
   if ((quote === '"' || quote === "'") && trimmed[trimmed.length - 1] === quote) {
     const inner = trimmed.slice(1, -1);
-    return quote === '"' ? decodeDoubleQuoted(inner) : inner.replace(/\\(['\\])/g, '$1');
+    return quote === '"' ? decodeDoubleQuoted(inner) : inner.replace(/''|\\(['\\])/g, (_, escaped) => escaped ?? "'");
   }
   return value.replace(/^["']|["']$/g, '');
 }

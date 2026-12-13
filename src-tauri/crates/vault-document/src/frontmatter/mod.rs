@@ -19,6 +19,7 @@ pub use diagnostic::{Diagnostic, DiagnosticCode};
 pub use javascript_number::to_number as javascript_number;
 pub use key::Key;
 pub use line::Line;
+pub use quoting::unquote;
 pub use value::{Scalar, Value};
 
 use std::collections::HashMap;
