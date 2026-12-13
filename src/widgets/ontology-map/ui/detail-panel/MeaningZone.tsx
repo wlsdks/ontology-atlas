@@ -12,20 +12,26 @@ const DEFINITION_TEXT =
   "text-body leading-body break-words [overflow-wrap:anywhere] text-[color:var(--map-panel-text-secondary)]";
 
 /**
- * The definition sentence as written, with no label: three lines, and a press opens the rest in
+ * The definition sentence as written, with no label: six lines, and a press opens the rest in
  * place. Only a sentence that is actually cut is pressable. A concept without one says so, quietly.
  */
 export function MeaningZone({ definition }: { definition: string | null }) {
   const t = useTranslations("docsVault.frontmatterBlock.validatorIssues");
+  const zoneRef = useRef<HTMLDivElement | null>(null);
   const textRef = useRef<HTMLSpanElement | null>(null);
   const [open, setOpen] = useState(false);
   const [cut, setCut] = useState(false);
 
   useEffect(() => {
-    const text = textRef.current;
-    if (!text || open || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(() => setCut(text.scrollHeight > text.clientHeight + 1));
-    observer.observe(text);
+    const zone = zoneRef.current;
+    if (!zone || open || typeof ResizeObserver === "undefined") return;
+    // The zone is watched, not the text: the text is remounted when its wrapper becomes a button,
+    // and a detached element measures 0, which would read as "not cut".
+    const observer = new ResizeObserver(() => {
+      const text = textRef.current;
+      if (text) setCut(text.scrollHeight > text.clientHeight + 1);
+    });
+    observer.observe(zone);
     return () => observer.disconnect();
   }, [definition, open]);
 
@@ -45,13 +51,13 @@ export function MeaningZone({ definition }: { definition: string | null }) {
 
   const pressable = open || cut;
   const text = (
-    <span ref={textRef} className={`block ${DEFINITION_TEXT} ${open ? "" : "line-clamp-3"}`}>
+    <span ref={textRef} className={`${open ? "block" : "line-clamp-6"} ${DEFINITION_TEXT}`}>
       {readableDefinition(definition)}
     </span>
   );
   const state = open ? "open" : cut ? "cut" : "whole";
   return (
-    <div className="px-[var(--map-panel-pad)] pb-3">
+    <div ref={zoneRef} className="px-[var(--map-panel-pad)] pb-3">
       {pressable ? (
         <button
           type="button"

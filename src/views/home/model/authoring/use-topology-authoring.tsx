@@ -6,7 +6,7 @@ import { buildOntologyRelationRemovalPlan, edgeAuthoredByFromNode, type MeaningE
 import { useAgentServer, VaultConflictError } from "@/entities/vault-session";
 import type { AcpTurnActivity } from "@/features/acp-session";
 import { type MeaningEditorPreview, type MeaningEditorRelationRow, type MeaningEditorWrite } from "@/features/ontology-meaning-editor";
-import { parseFrontmatter } from "@/shared/lib/vault-document/parse-frontmatter";
+import { parseFrontmatter, recordedTitles } from "@/shared/lib/vault-document/parse-frontmatter";
 import { replaceVaultBody } from "@/shared/lib/vault-document/replace-vault-body";
 import { useHeldValue } from "@/shared/lib/render-timing/use-presence";
 import { useToast } from "@/shared/ui";
@@ -488,13 +488,10 @@ export function useTopologyAuthoring({ setRouteState, meaningEditorIntent, meani
       const edit = await readEditTarget();
       if (!edit) return;
       const { frontmatter } = parseFrontmatter(edit.raw);
-      const titles = Object.entries(frontmatter)
-        .filter(([key, value]) => (key === "title" || key.startsWith("display_")) && typeof value === "string")
-        .map(([, value]) => (value as string).trim());
       const content =
         typeof frontmatter.description === "string"
           ? applyFrontmatterUpdates(edit.raw, { description: next.trim() || null })
-          : replaceLeadParagraph(edit.raw, next, titles);
+          : replaceLeadParagraph(edit.raw, next, recordedTitles(frontmatter));
       if (content === edit.raw) return;
       await saveInPlace(edit.target.vaultSlug, edit.target.mtime, content, t("conceptEdit.described", { name: edit.node.display ?? edit.node.title }));
     },

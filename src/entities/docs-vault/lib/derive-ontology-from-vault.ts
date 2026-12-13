@@ -37,6 +37,8 @@ interface OntologyStubNode {
   source: OntologyStubSource;
   /** Nonblank description or complete opening prose within the preview budget. */
   summary?: string;
+  /** See `VaultDoc.definitionUnread`. */
+  summaryUnread?: boolean;
 }
 
 interface OntologyStubEdge {
@@ -141,6 +143,7 @@ function deriveDocNode(doc: VaultDoc): OntologyStubNode | null {
     createdBy: typeof fm.created_by === 'string' ? fm.created_by.trim() : undefined,
     source: 'frontmatter',
     summary: doc.description?.trim() || doc.definitionPreview || undefined,
+    ...(doc.definitionUnread && !doc.description?.trim() ? { summaryUnread: true } : {}),
   };
 }
 

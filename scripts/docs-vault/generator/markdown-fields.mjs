@@ -55,11 +55,8 @@ export function extractHeadings(body) {
   return out;
 }
 
-export function buildDefinitionPreview(
-  body,
-  frontmatter,
-  max = 320,
-) {
+/** Kept in step with `readLeadParagraph` in src/shared/lib/vault-document/parse-frontmatter.ts by `definitionSectionCases`. */
+export function buildDefinitionPreview(body, frontmatter) {
   const titles = Object.entries(frontmatter)
     .filter(([key, value]) => (key === 'title' || key.startsWith('display_')) && typeof value === 'string')
     .map(([, value]) => value.trim());
@@ -90,8 +87,7 @@ export function buildDefinitionPreview(
     if (/^(?:#{1,6}(?:\s|$)|>|`{3,}|~{3,}|[-+*]\s|\d+[.)]\s|(?:\*\s*){3,}$|(?:_\s*){3,}$)/.test(trimmed)) break;
     paragraph.push(trimmed);
   }
-  const preview = paragraph.join(' ').replace(/\s+/g, ' ').trim();
-  return preview && preview.length <= max ? preview : undefined;
+  return paragraph.join(' ').replace(/\s+/g, ' ').trim() || undefined;
 }
 
 export function buildExcerpt(body) {

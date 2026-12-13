@@ -111,6 +111,7 @@ export function derivationToInsight(
       lastApprovedBy: VAULT_SENTINEL_AUTHOR,
       createdBy: stub.createdBy,
       summary: stub.summary,
+      summaryUnread: stub.summaryUnread,
     };
     cache.set(stub, node);
     return node;

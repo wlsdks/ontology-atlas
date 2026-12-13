@@ -311,6 +311,16 @@ function findDefinitionSection(sections: readonly BodySection[]): BodySection | 
   return sections.find((section) => headingNames(section.heading, BODY_DEFINITION_SECTIONS)) ?? null;
 }
 
+/**
+ * Whether the body holds prose where a definition belongs: before its first `##`, or under a
+ * heading that names one. Asked when the first paragraph could not be read, so nobody is told a
+ * definition is missing while one stands in the document.
+ */
+export function hasDefinitionProse(body: string | null | undefined): boolean {
+  const { lead, sections } = parseBodySections(body);
+  return lead.length > 0 || (findDefinitionSection(sections)?.lines.length ?? 0) > 0;
+}
+
 function starterShape(kind: string, title: string): ParsedBody | null {
   const template = KIND_BODY_TEMPLATES[kind];
   if (!template) return null;

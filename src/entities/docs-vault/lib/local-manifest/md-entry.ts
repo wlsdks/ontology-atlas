@@ -5,7 +5,7 @@ import {
   parseFrontmatter,
 } from '@/shared/lib/vault-document/parse-frontmatter';
 import { citesReadLines } from '@/shared/lib/vault-document/line-cite';
-import { meaningFindings } from '@/shared/lib/vault-document/meaning-findings';
+import { hasDefinitionProse, meaningFindings } from '@/shared/lib/vault-document/meaning-findings';
 import { notMappedAreas } from '@/shared/lib/vault-document/not-mapped-areas';
 import { extractProjectMeaningEvidencePaths } from '@/shared/lib/project-source/project-meaning-evidence';
 import type { WalkEntry } from './walk-vault';
@@ -146,6 +146,7 @@ export function buildMdEntry(
   const linksOut = extractOutLinkTargets(body, slug);
   const kind =
     typeof frontmatter.kind === 'string' ? frontmatter.kind.trim() : '';
+  const definitionPreview = buildDefinitionPreview(body, frontmatter);
   const areasNotMapped = kind === 'project' ? notMappedAreas(body) : null;
 
   const doc: VaultDoc = {
@@ -156,7 +157,8 @@ export function buildMdEntry(
     tags,
     frontmatter,
     ...(diagnostics && diagnostics.length > 0 ? { diagnostics } : {}),
-    definitionPreview: buildDefinitionPreview(body, frontmatter),
+    definitionPreview,
+    ...(kind && !definitionPreview && hasDefinitionProse(body) ? { definitionUnread: true } : {}),
     ...(frontmatter.kind === 'project'
       ? { meaningEvidencePaths: extractProjectMeaningEvidencePaths(body) }
       : {}),

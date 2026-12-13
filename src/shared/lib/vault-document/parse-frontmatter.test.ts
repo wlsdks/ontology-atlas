@@ -318,9 +318,9 @@ describe('complete opening definition previews', () => {
   it('preserves multiline qualifications and inline references under a recorded title', () => {
     expect(buildDefinitionPreview('\n# 재시도\n\n다시 읽지만 [[report|보고서]]는\n저장하지 않는다. See `path.ts#retry` and [policy](./policy).\n\n## Excludes\nPersisting a report.', { title: 'Retry', display_ko: '재시도' })).toBe('다시 읽지만 [[report|보고서]]는 저장하지 않는다. See `path.ts#retry` and [policy](./policy).');
   });
-  it('accepts a complete paragraph at the budget and abstains before clipping a late qualification', () => {
-    expect(buildDefinitionPreview('a'.repeat(320), {})).toBe('a'.repeat(320));
-    expect(buildDefinitionPreview('A retry is allowed. '.repeat(20) + 'But this is uncertain.', {})).toBeUndefined();
+  it('keeps a long paragraph whole, late qualification included', () => {
+    const long = 'A retry is allowed. '.repeat(40) + 'But this is uncertain.';
+    expect(buildDefinitionPreview(long, {})).toBe(long);
   });
   it.each([
     '# Excludes\nPersisting a report.',
