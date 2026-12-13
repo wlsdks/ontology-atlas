@@ -13,7 +13,10 @@ pub(crate) fn folded(text: &str) -> Cow<'_, str> {
     if text.is_ascii() && !text.bytes().any(|byte| byte.is_ascii_uppercase()) {
         return Cow::Borrowed(text);
     }
-    let lowered = lowercase(text);
+    let (lowered, is_stable) = lowercase_noting_stability(text);
+    if is_stable {
+        return Cow::Owned(lowered);
+    }
     match ComposingNormalizerBorrowed::new_nfc().normalize(&lowered) {
         Cow::Borrowed(_) => Cow::Owned(lowered),
         Cow::Owned(normalized) => Cow::Owned(normalized),
@@ -23,9 +26,17 @@ pub(crate) fn folded(text: &str) -> Cow<'_, str> {
 /// `text.to_lowercase()`, in one O(n) pass that copies ASCII runs and caseless scripts as they
 /// are. Only `Σ` lowers by its neighbours, so a text holding one is lowered whole the standard way.
 pub(crate) fn lowercase(text: &str) -> String {
+    lowercase_noting_stability(text).0
+}
+
+/// [`lowercase`], and whether every character of the answer [`is_nfc_stable`].
+fn lowercase_noting_stability(text: &str) -> (String, bool) {
     if text.contains('Σ') {
-        return text.to_lowercase();
+        let lowered = text.to_lowercase();
+        let is_stable = lowered.chars().all(is_nfc_stable);
+        return (lowered, is_stable);
     }
+    let mut is_stable = true;
     let mut lowered = String::with_capacity(text.len());
     let mut rest = text;
     while !rest.is_empty() {
@@ -46,14 +57,27 @@ pub(crate) fn lowercase(text: &str) -> String {
         let (other, after) = tail.split_at(other_end);
         for character in other.chars() {
             if is_caseless(character) {
+                is_stable &= is_nfc_stable(character);
                 lowered.push(character);
             } else {
-                lowered.extend(character.to_lowercase());
+                for lower in character.to_lowercase() {
+                    is_stable &= is_nfc_stable(lower);
+                    lowered.push(lower);
+                }
             }
         }
         rest = after;
     }
-    lowered
+    (lowered, is_stable)
+}
+
+/// Whether NFC leaves any text made only of such characters as it is: each has combining class 0,
+/// is its own NFC, and is the second part of no canonical decomposition, so none recombines.
+fn is_nfc_stable(character: char) -> bool {
+    matches!(
+        u32::from(character),
+        0..=0x02FF | 0x4E00..=0x9FFF | 0xAC00..=0xD7A3
+    )
 }
 
 /// Whether `character` sits in a block with no case at all: Hangul, kana and Han.
@@ -130,6 +154,27 @@ pub fn title_terms(text: &str) -> HashSet<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn normalization_leaves_text_of_stable_characters_as_it_is() {
+        use icu_normalizer::properties::{
+            CanonicalCombiningClassMapBorrowed, CanonicalDecompositionBorrowed, Decomposed,
+        };
+        let decompositions = CanonicalDecompositionBorrowed::new();
+        let classes = CanonicalCombiningClassMapBorrowed::new();
+        let nfc = ComposingNormalizerBorrowed::new_nfc();
+        let mut stable = String::new();
+        for character in (0..=u32::from(char::MAX)).filter_map(char::from_u32) {
+            if let Decomposed::Expansion(_, second) = decompositions.decompose(character) {
+                assert!(!is_nfc_stable(second), "{:X}", u32::from(character));
+            }
+            if is_nfc_stable(character) {
+                assert_eq!(classes.get_u8(character), 0, "{:X}", u32::from(character));
+                stable.push(character);
+            }
+        }
+        assert!(nfc.normalize(&stable) == stable.as_str());
+    }
 
     #[test]
     fn every_character_is_lowered_as_the_standard_library_lowers_it() {

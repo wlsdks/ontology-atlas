@@ -70,9 +70,12 @@ impl BodySignature {
         }
         let bit_count_log2 = bits.trailing_zeros();
         let mut words = vec![0u64; bits / 64].into_boxed_slice();
+        // The table's length is a power of two, so the mask keeps a word's index inside it and the
+        // lookup below needs no bounds check.
+        let last_word = words.len() - 1;
         each_hashed_run(bytes, |hashed| {
             let bit = bit_of(hashed, bit_count_log2);
-            if let Some(word) = words.get_mut(bit / 64) {
+            if let Some(word) = words.get_mut((bit / 64) & last_word) {
                 *word |= 1 << (bit % 64);
             }
         });

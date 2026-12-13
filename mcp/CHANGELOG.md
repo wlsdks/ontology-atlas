@@ -10,6 +10,10 @@
   each line the same way. Answers are unchanged. On a 50,000-file vault the first
   search of a phrase takes 1.6 s of CPU, from 1.8 to 2.1, and the first concept read
   2.0 to 2.2 s, from 2.3.
+- A lowered body made only of characters that Unicode normalization cannot change
+  (below U+0300, Hangul syllables, the main Han block) skips that normalization, and a
+  body's fingerprint is built with less work: the first search of a phrase takes
+  about 6% less CPU again.
 
 ### Changed — a graph after an edit is patched, not compiled again (2026-12-13)
 
