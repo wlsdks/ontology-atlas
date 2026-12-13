@@ -58,7 +58,8 @@ fn decode_single_quoted(text: &str) -> String {
 
 /// Takes off a wrapping pair of quotes and reverses its escapes. Text with no wrapping pair is
 /// literal, not escape syntax: only a stray quote at either end goes.
-pub(super) fn unquote(text: &str) -> String {
+#[must_use]
+pub fn unquote(text: &str) -> String {
     let trimmed = trim(text);
     let mut characters = trimmed.chars();
     if let (Some(first), Some(last)) = (characters.next(), trimmed.chars().next_back()) {
@@ -144,6 +145,11 @@ pub(super) fn quote_fault(value: &str) -> Option<QuoteFault> {
             index += 2;
             continue;
         }
+        // `''` is one quote inside single quotes, not a closer.
+        if quote == '\'' && character == quote && trimmed.get(index + 1) == Some(&quote) {
+            index += 2;
+            continue;
+        }
         if character == quote {
             return Some(QuoteFault::ClosesEarly);
         }
@@ -157,10 +163,17 @@ pub(super) fn quote_fault(value: &str) -> Option<QuoteFault> {
 pub(super) fn suggested_value(value: &str) -> String {
     let trimmed = trim(value);
     let quote = trimmed.chars().next().unwrap_or('"');
-    let without_quotes: String = trimmed
-        .chars()
-        .filter(|character| *character != quote)
-        .collect();
+    // `''` inside single quotes was a letter of the text and stays one.
+    let without_quotes = if quote == '\'' {
+        let inner = trimmed.strip_prefix(quote).unwrap_or(trimmed);
+        let parts: Vec<String> = inner
+            .split("''")
+            .map(|part| part.replace(quote, ""))
+            .collect();
+        parts.join("'")
+    } else {
+        trimmed.replace(quote, "")
+    };
     let mut collapsed = String::with_capacity(without_quotes.len());
     let mut in_whitespace = false;
     for character in without_quotes.chars() {

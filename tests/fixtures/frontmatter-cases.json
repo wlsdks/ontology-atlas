@@ -728,5 +728,28 @@
       },
       "body": ""
     }
+  },
+  {
+    "name": "a doubled quote is no closer, and the suggested repair keeps it",
+    "input": "---\ntitle: 'It''s ready\nnote: 'It''s' done\n---\n",
+    "expected": {
+      "frontmatter": {
+        "title": "It''s ready",
+        "note": "It''s' done"
+      },
+      "body": "",
+      "diagnostics": [
+        {
+          "code": "malformed-quoted-scalar",
+          "line": 2,
+          "message": "Frontmatter line 2 `title:` opens a quote the value never closes, so the quote is read as literal text. Close the quote or remove it: `title: It's ready`"
+        },
+        {
+          "code": "malformed-quoted-scalar",
+          "line": 3,
+          "message": "Frontmatter line 3 `note:` closes its quote before the end of the value, so the rest is read as literal text. Close the quote or remove it: `note: It's done`"
+        }
+      ]
+    }
   }
 ]
