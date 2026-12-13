@@ -251,6 +251,9 @@ Markdown surface here shares (`src/widgets/doc-reading-pane/`), headed by its ti
 line naming the sources it was built from (the Wiki reader, below); a source opens as the six
 facts the folder holds about a file Atlas has never opened (path, format, size, state and
 sha256 or "not measured") plus one door that reveals it in Finder or hands over the bytes.
+An open page or source is read again when its file's modified time changes; the text on screen stays
+until the new text arrives. A source with nothing to outline says why: no reader for the format, no
+text, or no heading.
 With no folder open the whole screen is one centred stage naming the two kinds of file and
 offering the picker, and a folder that is open but holds nothing gets the same grammar with
 the two doors instead. **With a folder open and nothing selected in Sources,

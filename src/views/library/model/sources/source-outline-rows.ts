@@ -8,6 +8,9 @@ export interface OutlineRow {
   anchor?: string;
 }
 
+/** A `source.outline.*` message key. */
+export type OutlineSentence = "unreadable" | "empty" | "noHeadings";
+
 /**
  * Outline rows keep the reader's addresses: Markdown headings use line anchors, DOCX headings `h:`.
  * A format the reader cannot describe says so rather than inventing counts. The count rides on the
@@ -35,15 +38,19 @@ export function outlineRows(
 }
 
 /**
- * The rows once, so the section's marker, its sentence and its list cannot disagree: a format whose
- * shape this reader cannot describe prints the sentence and no list, whether it yielded no units at
- * all (PDF) or its units carry no structure worth listing (Markdown, text, HTML).
+ * The rows once, so the section's marker, its sentence and its list cannot disagree. With nothing to
+ * list, `sentence` says why: this reader has no text for the format (PDF), the file holds no text, or
+ * it has text and no heading. A CSV's count is its whole shape, so it needs no sentence.
  */
 export function outlineSummary(
   outline: SourceOutlineState,
   t: ReturnType<typeof useTranslations<"library">>,
-): { rows: OutlineRow[]; count: string | null; unreadable: boolean } {
-  if (outline.phase !== "ready" || !outline.outline) return { rows: [], count: null, unreadable: false };
+): { rows: OutlineRow[]; count: string | null; sentence: OutlineSentence | null } {
+  if (outline.phase !== "ready" || !outline.outline) return { rows: [], count: null, sentence: null };
   const { rows, count } = outlineRows(outline.outline, t);
-  return { rows, count, unreadable: rows.length === 0 && count === null };
+  const { format, unitCount } = outline.outline;
+  if (rows.length > 0) return { rows, count, sentence: null };
+  if (format === "pdf" || format === "binary") return { rows, count, sentence: "unreadable" };
+  if (unitCount === 0) return { rows, count: null, sentence: "empty" };
+  return { rows, count, sentence: format === "csv" ? null : "noHeadings" };
 }

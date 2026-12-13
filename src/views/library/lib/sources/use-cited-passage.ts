@@ -36,12 +36,15 @@ async function digestHex(bytes: ArrayBuffer): Promise<string | null> {
 export function useCitedPassage({
   citation,
   handle,
+  mtime,
   enabled,
 }: {
   /** The citation the person pressed, or null when they arrived at the file another way. */
   citation: { path: string; anchor?: string } | null;
   /** The handle the folder walk granted for that path, if the folder holds the file. */
   handle: FileSystemFileHandle | undefined;
+  /** The file's listed time: an edit keeps the handle, so this is what asks for another read. */
+  mtime?: number;
   enabled: boolean;
 }): CitedPassageState | null {
   const [state, setState] = useState<CitedPassageState | null>(null);
@@ -77,7 +80,7 @@ export function useCitedPassage({
       // no cache to invalidate because there is no cache.
       live = false;
     };
-  }, [anchor, handle, path, wanted]);
+  }, [anchor, handle, mtime, path, wanted]);
 
   if (!wanted || !path || !anchor) return null;
   if (!handle) {

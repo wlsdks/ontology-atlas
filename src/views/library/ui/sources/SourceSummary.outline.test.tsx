@@ -120,7 +120,7 @@ describe("the source pane's outline section", () => {
 
   it("says it cannot read the shape instead of printing zero parts", () => {
     renderPane(outlineState({ format: "pdf", unitCount: 0, unreadable: true }));
-    expect(screen.getByTestId("library-source-outline-unreadable")).toHaveTextContent(
+    expect(screen.getByTestId("library-source-outline-sentence")).toHaveTextContent(
       "does not read the structure of this format",
     );
     expect(screen.queryByTestId("library-source-outline-list")).toBeNull();
@@ -161,15 +161,13 @@ describe("the source pane's outline section", () => {
       "Reading this file's structure",
     );
   });
-  it("prints no line count for a format it cannot outline, and says so instead", () => {
+  it("prints no line count for text without headings, and says that instead of blaming the format", () => {
     renderPane(outlineState({ format: "text", unitCount: 18 }));
-    expect(screen.getByTestId("library-source-outline-unreadable")).toHaveTextContent(
-      "does not read the structure of this format",
-    );
+    expect(screen.getByTestId("library-source-outline-sentence")).toHaveTextContent("has no headings");
     expect(screen.queryByTestId("library-source-outline-list")).toBeNull();
     expect(screen.getByTestId("library-source-outline")).not.toHaveTextContent("18");
     // The marker follows the sentence, so a proof cannot read this pane as an outline.
-    expect(screen.getByTestId("library-source-outline")).toHaveAttribute("data-state", "unreadable");
+    expect(screen.getByTestId("library-source-outline")).toHaveAttribute("data-state", "noHeadings");
   });
 
   it("makes a heading row open the passage it already names", () => {

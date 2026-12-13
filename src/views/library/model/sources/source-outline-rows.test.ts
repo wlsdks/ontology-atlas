@@ -31,13 +31,19 @@ describe("outlineRows", () => {
 });
 
 describe("outlineSummary", () => {
-  it("marks a read that yields neither rows nor a count unreadable, so the sentence prints and no list", () => {
-    expect(outlineSummary(ready(outline({ format: "pdf" })), t).unreadable).toBe(true);
-    expect(outlineSummary(ready(outline({ format: "csv", unitCount: 3 })), t).unreadable).toBe(false);
+  it("blames the format only when Atlas has no text for it, not a readable file with no text or no heading", () => {
+    const sentence = (over: Partial<SourceOutline>) => outlineSummary(ready(outline(over)), t).sentence;
+    expect(sentence({ format: "pdf" })).toBe("unreadable");
+    expect(sentence({ format: "binary" })).toBe("unreadable");
+    expect(sentence({ format: "text", unitCount: 0 })).toBe("empty");
+    expect(sentence({ format: "csv", unitCount: 0 })).toBe("empty");
+    expect(sentence({ format: "text", unitCount: 3 })).toBe("noHeadings");
+    expect(sentence({ format: "docx", unitCount: 11 })).toBe("noHeadings");
+    expect(sentence({ format: "csv", unitCount: 3 })).toBeNull();
   });
 
-  it("is empty and not unreadable while reading or after a failed read", () => {
-    expect(outlineSummary({ path: "a", phase: "reading", outline: null }, t)).toEqual({ rows: [], count: null, unreadable: false });
-    expect(outlineSummary({ path: "a", phase: "failed", outline: null }, t)).toEqual({ rows: [], count: null, unreadable: false });
+  it("says nothing of its own while reading or after a failed read", () => {
+    expect(outlineSummary({ path: "a", phase: "reading", outline: null }, t)).toEqual({ rows: [], count: null, sentence: null });
+    expect(outlineSummary({ path: "a", phase: "failed", outline: null }, t)).toEqual({ rows: [], count: null, sentence: null });
   });
 });
