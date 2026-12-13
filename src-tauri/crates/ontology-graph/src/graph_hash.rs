@@ -98,7 +98,8 @@ fn write_json<W: io::Write, T: Serialize + ?Sized>(writer: W, value: &T) {
 }
 
 /// Hashes `items` as a JSON array, `write` putting the item at an index into a text: O(n) work,
-/// with at most one window of `per_run * RUNS_PER_WINDOW` items' text held at a time.
+/// with at most two windows of `per_run * RUNS_PER_WINDOW` items' text held at a time. A window
+/// is hashed while the next is written, so the cores do not wait on the one hash.
 fn hash_list<T: Sync>(
     hasher: &mut Sha256,
     items: &[T],
@@ -107,9 +108,10 @@ fn hash_list<T: Sync>(
 ) {
     hasher.update(b"[");
     let per_run = per_run.max(1);
-    for (window_at, window) in items.chunks(per_run * RUNS_PER_WINDOW).enumerate() {
-        let window_start = window_at * per_run * RUNS_PER_WINDOW;
-        let runs: Vec<Vec<u8>> = window
+    let per_window = per_run * RUNS_PER_WINDOW;
+    let write_window = |window_at: usize, window: &[T]| -> Vec<Vec<u8>> {
+        let window_start = window_at * per_window;
+        window
             .par_chunks(per_run)
             .enumerate()
             .map(|(run_at, run)| {
@@ -123,14 +125,28 @@ fn hash_list<T: Sync>(
                 }
                 text
             })
-            .collect();
-        for (run_at, text) in runs.iter().enumerate() {
-            if window_at > 0 || run_at > 0 {
+            .collect()
+    };
+    let mut hashed_any = false;
+    let mut hash_runs = |hasher: &mut Sha256, runs: &[Vec<u8>]| {
+        for text in runs {
+            if hashed_any {
                 hasher.update(b",");
             }
             hasher.update(text);
+            hashed_any = true;
         }
+    };
+    let mut written: Vec<Vec<u8>> = Vec::new();
+    for (window_at, window) in items.chunks(per_window).enumerate() {
+        let previous = std::mem::take(&mut written);
+        let ((), next) = rayon::join(
+            || hash_runs(hasher, &previous),
+            || write_window(window_at, window),
+        );
+        written = next;
     }
+    hash_runs(hasher, &written);
     hasher.update(b"]");
 }
 
