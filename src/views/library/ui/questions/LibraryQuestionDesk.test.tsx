@@ -151,10 +151,10 @@ describe('Library question desk transfer boundary', () => {
     await screen.findByTestId('question-desk-results');
   }
 
-  it('opens an inventoried original before searching without reading or inventing a citation', () => {
+  it('opens an inventoried original before searching without reading or inventing a citation', async () => {
     const onOpenSource = vi.fn();
     render(<Desk onOpenSource={onOpenSource} agentReady={false} includeWiki={false} />);
-    const originals = screen.getByTestId('question-desk-originals');
+    const originals = await screen.findByTestId('question-desk-originals');
     fireEvent.click(within(originals).getByRole('button', { name: /refund.md/ }));
     expect(onOpenSource).toHaveBeenCalledWith('sources/refund.md');
     expect(fileReads).toBe(0);

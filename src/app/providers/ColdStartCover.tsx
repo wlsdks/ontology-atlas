@@ -65,6 +65,21 @@ function useAppInertUnder(up: boolean): void {
   }, [up]);
 }
 
+/**
+ * Says whether the launch cover hides everything (`whole`) or is on its way out (`leaving`), so `base-motion.css`
+ * keeps what it hides still: motion there only made WebKit keep window-sized layers nobody saw, about 200 MB at
+ * the launch's peak.
+ */
+function useStillUnder(cover: "whole" | "leaving" | null): void {
+  useLayoutEffect(() => {
+    if (cover === null) return;
+    document.documentElement.dataset.launchCover = cover;
+    return () => {
+      delete document.documentElement.dataset.launchCover;
+    };
+  }, [cover]);
+}
+
 function LaunchCover({ pathname }: { pathname: string }) {
   const vault = useLocalVault("handle", "recentVaults", "restoreAttempted", "status");
   // Why it lifted: a screen stood, or its limit ran out first.
@@ -103,6 +118,7 @@ function LaunchCover({ pathname }: { pathname: string }) {
   }, [up, screenStands, wait]);
 
   useAppInertUnder(up);
+  useStillUnder(up ? "whole" : mounted ? "leaving" : null);
 
   if (!mounted) return null;
   // Beside the app's root, not in it, so the cover stays live while everything under it is inert.

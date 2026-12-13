@@ -8,6 +8,9 @@ import { parseFrontmatter } from '@/shared/lib/vault-document/parse-frontmatter'
 import { OFF_VECTOR_STATUS, type VectorStatus, type VectorStatusEvent } from '@/shared/lib/vault-folder/vault-vectors/tauri-vault-vectors';
 import { vaultVectorSource } from '@/shared/lib/vault-folder/vault-vectors/vault-vector-source';
 
+/** A folder whose status never comes. */
+const SILENT_ROOT = '/silent';
+
 const counts = vi.hoisted(() => ({
   desk: 0,
   line: 0,
@@ -18,7 +21,7 @@ vi.mock('@/shared/lib/vault-folder/vault-vectors/tauri-vault-vectors', async (or
   const actual = await original<typeof import('@/shared/lib/vault-folder/vault-vectors/tauri-vault-vectors')>();
   return {
     ...actual,
-    vectorStatus: async () => ({ ...actual.OFF_VECTOR_STATUS, phase: 'preparing', filesTotal: 400, passagesTotal: 4000 }),
+    vectorStatus: (rootPath: string) => rootPath === SILENT_ROOT ? new Promise(() => undefined) : Promise.resolve({ ...actual.OFF_VECTOR_STATUS, phase: 'preparing', filesTotal: 400, passagesTotal: 4000 }),
     subscribeVectorStatus: (listener: (event: VectorStatusEvent) => void) => {
       counts.emit = listener;
       return () => undefined;
@@ -75,16 +78,30 @@ afterEach(() => {
   window.localStorage.clear();
 });
 
+function deskOf(vaultRoot: string) {
+  return (
+    <IntlProvider locale="en" messages={en} timeZone="UTC">
+      <LibraryQuestionDesk docs={docs} pageFacts={pageFacts} sources={sources} sourceHandles={empty} hashes={empty}
+        vaultRoot={vaultRoot} vaultScope="folder" agentReady dockOpen={false} visible turnRunning={false} report={null}
+        onSummarize={noop} onInvalidateReport={noop} onFileReport={null} filingReport={false} fileReportNote={null}
+        onBrowse={noop} onOpenWiki={noop} onOpenSource={noop} />
+    </IntlProvider>
+  );
+}
+
+describe('the trail under the line', () => {
+  it('waits for the line it stands under, so the line never pushes it, and not for long', async () => {
+    render(deskOf(SILENT_ROOT));
+    await act(async () => { await vi.advanceTimersByTimeAsync(100); });
+    expect(screen.queryByText(doc.title)).toBeNull();
+    await act(async () => { await vi.advanceTimersByTimeAsync(400); });
+    expect(screen.getAllByText(doc.title).length).toBeGreaterThan(0);
+  });
+});
+
 describe('the Wiki desk while search by meaning prepares', () => {
   it('is not drawn again by status events; only the line is', async () => {
-    render(
-      <IntlProvider locale="en" messages={en} timeZone="UTC">
-        <LibraryQuestionDesk docs={docs} pageFacts={pageFacts} sources={sources} sourceHandles={empty} hashes={empty}
-          vaultRoot={ROOT} vaultScope="folder" agentReady dockOpen={false} visible turnRunning={false} report={null}
-          onSummarize={noop} onInvalidateReport={noop} onFileReport={null} filingReport={false} fileReportNote={null}
-          onBrowse={noop} onOpenWiki={noop} onOpenSource={noop} />
-      </IntlProvider>,
-    );
+    render(deskOf(ROOT));
     await act(async () => {
       await vi.advanceTimersByTimeAsync(1000);
     });
