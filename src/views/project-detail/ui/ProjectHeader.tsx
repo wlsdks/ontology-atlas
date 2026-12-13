@@ -1,28 +1,32 @@
 import type { ReactNode } from "react";
 import { useTranslations } from "use-intl";
+import { authoredWords } from "@/shared/lib/concept-display/authored-text";
+import { AuthoredText } from "@/shared/ui/authored-text/authored-text";
 import { InlineEditable, OntologyMapKindGlyph } from "@/shared/ui";
 import { PAGE_TITLE } from "@/shared/ui/tokens/page-frame";
 
 /**
- * The project in two lines: its name, then its one-line description and when it last changed, with
- * the actions on the right. The full description shows on hover; editing opens the whole field.
+ * The project's name, its description in up to three lines and when it last changed, with the
+ * actions on the right. The full description shows on hover; editing opens all of it.
  */
 export function ProjectHeader({
   name,
-  tagline,
+  description,
+  descriptionEditable,
   updated,
   editable,
   onSaveName,
-  onSaveTagline,
+  onSaveDescription,
   readOnly,
   actions,
 }: {
   name: string;
-  tagline: string;
+  description: string;
+  descriptionEditable: boolean;
   updated: string;
   editable: boolean;
   onSaveName: (next: string) => Promise<void>;
-  onSaveTagline: (next: string) => Promise<void>;
+  onSaveDescription: (next: string) => Promise<void>;
   /** The website's way to open a folder, drawn only when the page cannot edit. */
   readOnly: ReactNode;
   actions: ReactNode;
@@ -43,18 +47,26 @@ export function ProjectHeader({
           />
         </div>
         <div className="mt-1.5 flex min-w-0 items-baseline gap-3">
-          <span title={tagline || undefined} className="min-w-0 max-w-[var(--measure-prose)]">
-            <InlineEditable
-              as="p"
-              value={tagline}
-              editable={editable}
-              onSave={onSaveTagline}
-              ariaLabel={t("inlineDescriptionAria")}
-              placeholder={t("inlineDescriptionPlaceholder")}
-              dataTestId="project-detail-description"
-              className="truncate text-body leading-body text-[color:var(--color-text-tertiary)]"
-            />
-          </span>
+          {description || descriptionEditable ? (
+            <span title={authoredWords(description) || undefined} className="min-w-0 max-w-[var(--measure-prose)] has-[textarea]:flex-1">
+              <InlineEditable
+                as="p"
+                multiline
+                value={description}
+                view={
+                  <span className="line-clamp-3">
+                    <AuthoredText text={description} codeClassName="font-mono text-label" />
+                  </span>
+                }
+                editable={descriptionEditable}
+                onSave={onSaveDescription}
+                ariaLabel={t("inlineDescriptionAria")}
+                placeholder={t("inlineDescriptionPlaceholder")}
+                dataTestId="project-detail-description"
+                className="text-body leading-body text-[color:var(--color-text-tertiary)]"
+              />
+            </span>
+          ) : null}
           <span data-testid="project-detail-updated" className="shrink-0 text-label leading-label tabular-nums text-[color:var(--color-text-quaternary)]">
             {updated}
           </span>

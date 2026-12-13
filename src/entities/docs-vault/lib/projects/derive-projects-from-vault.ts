@@ -13,6 +13,16 @@ export function deriveProjectsFromVault(manifest: VaultManifest): Project[] {
   return projects;
 }
 
+/** The description a person or agent wrote in the frontmatter, else null. */
+export function writtenDescription(doc: Pick<VaultDoc, 'frontmatter'>): string | null {
+  return nonBlankText(doc.frontmatter.description)?.trim() ?? null;
+}
+
+/** The body's opening a project without a description is shown with. Never saved as its description. */
+export function borrowedDescription(doc: VaultDoc): string {
+  return buildExcerpt(doc.definitionPreview ?? '');
+}
+
 function mapVaultDocToProject(doc: VaultDoc): Project | null {
   const fm = doc.frontmatter;
   const slug = computeProjectSlug(doc);
@@ -35,10 +45,7 @@ function mapVaultDocToProject(doc: VaultDoc): Project | null {
     fm.isHub === true || String(fm.isHub).toLowerCase() === 'true'
       ? true
       : undefined; // `false` would be fabricated too.
-  const description =
-    typeof fm.description === 'string' && fm.description.trim()
-      ? fm.description.trim()
-      : buildExcerpt(doc.definitionPreview ?? '');
+  const description = writtenDescription(doc) ?? borrowedDescription(doc);
   // Only an explicit position; layout is otherwise the placement hook's.
   const position = parseSplitPosition(fm) ?? parseInlinePositionOpt(fm.position);
   // Only explicit startedAt / launchedAt.

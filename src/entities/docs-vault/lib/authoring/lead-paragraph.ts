@@ -1,4 +1,5 @@
-import { readLeadParagraph } from "@/shared/lib/vault-document/parse-frontmatter";
+import { parseFrontmatter, readLeadParagraph, recordedTitles } from "@/shared/lib/vault-document/parse-frontmatter";
+import { applyFrontmatterUpdates } from "./frontmatter-updates";
 
 /**
  * The concept panel's description is the paragraph `readLeadParagraph` finds. These edit that
@@ -37,6 +38,15 @@ export function replaceLeadParagraph(raw: string, next: string, titles: readonly
     if (start + insert.length >= lines.length) lines.push("");
   }
   return head + lines.join("\n");
+}
+
+/** A document's description where it stands: the frontmatter's when one is written, else the first paragraph. */
+export function replaceDescription(raw: string, next: string): string {
+  const { frontmatter } = parseFrontmatter(raw);
+  const written = frontmatter.description;
+  return typeof written === "string" && written.trim()
+    ? applyFrontmatterUpdates(raw, { description: next.trim() || null })
+    : replaceLeadParagraph(raw, next, recordedTitles(frontmatter));
 }
 
 export function renameTitleHeading(raw: string, previous: string, next: string): string {

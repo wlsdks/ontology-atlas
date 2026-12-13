@@ -123,7 +123,7 @@ export function UnknownDetail({
         data-testid={raised ? 'unknowns-detail-reserved' : 'unknowns-detail-statement'}
         className="mt-2 max-w-[72ch] whitespace-pre-wrap break-words text-title leading-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]"
       >
-        {raised ? row.statement.trim() || t('raised') : <AuthoredText text={row.statement} codeClassName="font-mono text-label text-[color:var(--color-text-secondary)]" />}
+        {raised ? row.statement.trim() || t('raised') : <AuthoredText text={row.statement} codeClassName="font-mono text-body-lg text-[color:var(--color-text-secondary)]" />}
       </h2>
       {reservedQuestion || (raised && row.statement.trim()) ? (
         <p data-testid={raised ? undefined : 'unknowns-detail-reserved'} className="mt-2 text-body leading-body text-[color:var(--color-text-secondary)]">{t('raised')}</p>

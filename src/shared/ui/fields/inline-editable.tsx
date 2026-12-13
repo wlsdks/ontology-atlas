@@ -8,6 +8,7 @@ import {
 import { cn } from "@/shared/lib/cn";
 import { isImeComposing } from "@/shared/lib/keyboard/ime-composition";
 import { fieldClass } from '@/shared/ui/control-class';
+import { Textarea } from './input';
 
 interface Props {
   value: string;
@@ -15,7 +16,10 @@ interface Props {
   onSave: (next: string) => void | Promise<void>;
   /** Keeps view mode at the same block level as the edit field it swaps in. */
   as?: "h1" | "h2" | "h3" | "p" | "span" | "div";
+  /** A paragraph: the field grows with its words and opens with the caret at its start. */
   multiline?: boolean;
+  /** What view mode draws for a value that is not shown raw. */
+  view?: ReactNode;
   className?: string;
   placeholder?: string;
   allowEmpty?: boolean;
@@ -25,7 +29,7 @@ interface Props {
 
 /**
  * Click to edit in place, commit on Enter or blur, cancel on Escape. A failed save is the
- * caller's to report: the throw is swallowed and view mode returns.
+ * caller's to report: the throw is swallowed and the field stays open on what was typed.
  */
 export function InlineEditable({
   value,
@@ -33,6 +37,7 @@ export function InlineEditable({
   onSave,
   as = "span",
   multiline = false,
+  view,
   className,
   placeholder = "Click to edit",
   allowEmpty = false,
@@ -46,15 +51,14 @@ export function InlineEditable({
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
 
   useEffect(() => {
-    if (!editing) queueMicrotask(() => setDraft(value));
-  }, [value, editing]);
-
-  useEffect(() => {
     if (!editing) return;
-    const element = multiline ? textareaRef.current : inputRef.current;
-    element?.focus();
-    if (element && "select" in element && typeof element.select === "function") {
-      element.select();
+    // A name is retyped; a paragraph is amended, and one keystroke over a selected one replaces it all.
+    if (multiline) {
+      textareaRef.current?.focus();
+      textareaRef.current?.setSelectionRange(0, 0);
+    } else {
+      inputRef.current?.focus();
+      inputRef.current?.select();
     }
   }, [editing, multiline]);
 
@@ -70,6 +74,7 @@ export function InlineEditable({
   };
 
   const commit = async () => {
+    if (saving) return;
     const next = draft.trim();
     if (next === value) {
       setEditing(false);
@@ -82,11 +87,11 @@ export function InlineEditable({
     setSaving(true);
     try {
       await onSave(next);
+      setEditing(false);
     } catch {
-      // The caller reports the failure; here we only return to view mode.
+      // The caller reports the failure; the words stay in the field.
     } finally {
       setSaving(false);
-      setEditing(false);
     }
   };
 
@@ -96,9 +101,7 @@ export function InlineEditable({
       cancel();
       return;
     }
-    const isCommitKey =
-      e.key === "Enter" && (!multiline || e.metaKey || e.ctrlKey) && !isImeComposing(e);
-    if (isCommitKey) {
+    if (e.key === "Enter" && !(multiline && e.shiftKey) && !isImeComposing(e)) {
       e.preventDefault();
       void commit();
     }
@@ -115,7 +118,7 @@ export function InlineEditable({
   if (!editable) {
     return renderView({
       as,
-      content: value || placeholder,
+      content: value ? (view ?? value) : placeholder,
       isEmpty: !value,
       className,
       interactive: false,
@@ -139,11 +142,16 @@ export function InlineEditable({
     };
     if (multiline) {
       return (
-        <textarea
+        <Textarea
           ref={textareaRef}
+          size="sm"
           rows={3}
+          autoGrow
+          maxRows={8}
           {...sharedProps}
-          className={cn(sharedProps.className, "resize-y leading-display")}
+          aria-label={ariaLabel ?? placeholder}
+          placeholder={placeholder}
+          className={cn("w-full", className)}
         />
       );
     }
@@ -152,7 +160,7 @@ export function InlineEditable({
 
   return renderView({
     as,
-    content: value || placeholder,
+    content: value ? (view ?? value) : placeholder,
     isEmpty: !value,
     className,
     interactive: true,
