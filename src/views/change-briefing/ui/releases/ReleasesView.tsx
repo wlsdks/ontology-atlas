@@ -5,10 +5,9 @@ import { topologyReturnAddress } from '@/entities/knowledge-graph';
 import { Link } from '@/shared/ui/routing/link';
 import { cn } from '@/shared/lib/cn';
 import type { BriefingCommit, ChangeBriefing } from '@/shared/lib/git/tauri-change-briefing';
-import { Button, FeatureStage, Select } from '@/shared/ui';
+import { Button, Select } from '@/shared/ui';
 import { Input } from '@/shared/ui/fields/input';
 import { controlClass } from '@/shared/ui/control-class';
-import { BrandPortrait } from '@/shared/ui/marks/moru/brand-portrait';
 import { WaitStage } from '@/shared/ui/status/wait-stage';
 import { ReadFailedStage } from '@/shared/ui/status/read-failed-stage';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
@@ -20,6 +19,7 @@ import { filterRows, sequencesOf, type ReleaseRow } from '../../model/release-li
 import type { ReleaseReading } from '../../model/use-release-reading';
 import { ChangeDigest, type DigestSelection } from '../digest/ChangeDigest';
 import { NoCommitsStage } from '../NoCommitsStage';
+import { NoTagsStage } from './NoTagsStage';
 import { ReleaseList } from './ReleaseList';
 
 const PAGE_SIZE = 40;
@@ -60,7 +60,6 @@ export function ReleasesView(props: ReleasesViewProps) {
   if (list?.status === 'no-commits' && !reading.listError) return <NoCommitsStage testId="releases-status" onRefresh={reading.refresh} />;
   if (reading.listError || !list || (list.status !== 'measured' && list.status !== 'partial')) {
     const status = reading.listError || !list ? 'readError' : STATUS_COPY[list.status] ?? 'sourceUnavailable';
-    const choose = status === 'noSource' || status === 'sourceUngranted' || status === 'sourceUnavailable';
     if (status === 'readError' || status === 'stale' || status === 'sourceUnavailable') return <div className={PAGE_STAGE_FILL}>
       <ReadFailedStage data-testid="releases-status" title={briefing(`failed.${status}.title`)} body={briefing(`failed.${status}.body`)}
         action={status === 'sourceUnavailable'
@@ -69,13 +68,10 @@ export function ReleasesView(props: ReleasesViewProps) {
     </div>;
     return <section role="status" data-testid="releases-status" className="space-y-3 py-6">
       <h2 className="text-title font-[var(--font-weight-strong)]">{briefing(status)}</h2>
-      <Button className="atlas-touch-floor atlas-touch-floor-wide" variant="outline" onClick={choose ? props.onChooseRepository : reading.refresh}>{status === 'stale' ? briefing('refresh') : briefing('retry')}</Button>
+      <Button className="atlas-touch-floor atlas-touch-floor-wide" variant="outline" onClick={reading.refresh}>{briefing('retry')}</Button>
     </section>;
   }
-  if (!list.tags.length) return <div data-testid="releases-empty" className="flex flex-1 flex-col justify-center py-10">
-    <FeatureStage art={() => <div className="flex justify-center"><BrandPortrait expression="curious" /></div>} title={t('empty.title')} body={t('empty.body')}
-      action={<Button size="lg" onClick={reading.refresh}>{t('empty.readAgain')}</Button>} />
-  </div>;
+  if (!list.tags.length) return <NoTagsStage onRefresh={reading.refresh} />;
   return <ReleasesLayout {...props} />;
 }
 

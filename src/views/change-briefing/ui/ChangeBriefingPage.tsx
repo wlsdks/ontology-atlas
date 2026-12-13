@@ -40,8 +40,9 @@ import { BriefingRepositoryStage } from './BriefingRepositoryStage';
 import { ChangeDigest, EmptyDigest, type DigestSelection } from './digest/ChangeDigest';
 import { PublicPullInventory } from './PublicPullInventory';
 import { NoCommitsStage } from './NoCommitsStage';
+import { NoTagsStage } from './releases/NoTagsStage';
 import { ReleasesView } from './releases/ReleasesView';
-import { briefingStatus, digestPartialCount, isReadFailure, needsSourceChoice } from '../model/briefing-status';
+import { briefingStatus, digestPartialCount, isReadFailure, needsSourceChoice, releaseStatus } from '../model/briefing-status';
 
 /** Merged so the stage's bottom breath wins over the form frame's: the repository stages share the wait's centre. */
 const STAGE_FRAME = cn(PAGE_FRAME_FORM, PAGE_STAGE_FILL);
@@ -334,7 +335,7 @@ export function ChangeBriefingPage() {
   }
   const validData = data && (data.status === 'measured' || data.status === 'partial');
   /* While the folder's work tree is asked for, the bound read's `no-source` is not the answer yet. */
-  const status = resolving ? 'loading' : briefingStatus({ root, hasRange: byRelease || Boolean(range), error, loading, data });
+  const status = resolving ? 'loading' : byRelease ? releaseStatus(root, releases) : briefingStatus({ root, hasRange: Boolean(range), error, loading, data });
   const readHistory = (start: number, end: number) => !root ? Promise.resolve(null) : readProject ? gitChangeBriefing(root, readProject, start, end) : gitSourceBriefing(root, start, end);
   const seekingLatest = !byRelease && chosenAnchor === null && period === 'day' && latestDay === undefined && status === 'empty';
   useEffect(() => {
@@ -466,7 +467,7 @@ export function ChangeBriefingPage() {
             : { label: t('retry'), onClick: readAgain, icon: <RefreshCw size={ICON_SIZE.md} aria-hidden /> }} />
       </div>}
       {view === 'digest' && !sourceMissing && digestStatus === 'noCommits' && <NoCommitsStage testId="briefing-status" onRefresh={readAgain} />}
-      {view === 'digest' && !sourceMissing && digestStatus && digestStatus !== 'loading' && digestStatus !== 'noCommits' && !isReadFailure(digestStatus) && <section role="status" data-testid="briefing-status" className="space-y-3 py-6">
+      {view === 'digest' && !sourceMissing && digestStatus && digestStatus !== 'loading' && digestStatus !== 'noCommits' && digestStatus !== 'noTags' && !isReadFailure(digestStatus) && <section role="status" data-testid="briefing-status" className="space-y-3 py-6">
         <h2 className="text-title font-[var(--font-weight-strong)]">{t(digestStatus)}</h2>
         {digestStatus === 'noHistory' && <Button className="atlas-touch-floor atlas-touch-floor-wide" variant="outline" onClick={readAgain}>{t('retry')}</Button>}
       </section>}
@@ -498,7 +499,8 @@ export function ChangeBriefingPage() {
       {commitActivity && (section !== 'commits' || !commitExplain) && <div role="status" className="flex flex-wrap items-center gap-3"><p>{review('commitRunning')}</p><Button className="atlas-touch-floor atlas-touch-floor-wide max-[769px]:min-h-11" variant="outline" size="sm" disabled={commitActivity.busy === 'cancelling'} onClick={commitActivity.stop}>{git('stop')}</Button></div>}
       {mixedActivity && section !== 'mixed' && <div role="status" className="flex flex-wrap items-center gap-3"><p>{review('combinedRunning')}</p><Button className="atlas-touch-floor atlas-touch-floor-wide max-[769px]:min-h-11" variant="outline" size="sm" disabled={mixedActivity.busy === 'cancelling'} onClick={mixedActivity.stop}>{git('stop')}</Button></div>}
       {status === 'noCommits' && <NoCommitsStage testId="briefing-status" onRefresh={refresh} />}
-      {status && status !== 'noCommits' && !(status === 'empty' && (section === 'prs' || activeFileOrigin)) && <section role="status" data-testid="briefing-status" className="space-y-3 py-6">
+      {status === 'noTags' && <NoTagsStage onRefresh={refresh} />}
+      {status && status !== 'noCommits' && status !== 'noTags' && !(status === 'empty' && (section === 'prs' || activeFileOrigin)) && <section role="status" data-testid="briefing-status" className="space-y-3 py-6">
         <h2 className="text-title font-[var(--font-weight-strong)]">{t(status)}</h2>
         {status === 'empty' && <p>{t('emptyHint')}</p>}
         {needsSourceChoice(status) && <div className="flex flex-wrap gap-3"><Button className="atlas-touch-floor atlas-touch-floor-wide" variant="outline" onClick={() => { void pickTauriSourceDirectory(t('repository')).then(path => { if (path) { setSourceChoice(path); refresh(); } }); }}>{status === 'sourceUnavailable' ? t('retry') : git('chooseRepository')}</Button><Link className={controlClass({ shape: 'chip', hoverSurface: 'lift', hoverInk: 'strong' })} to="/$locale/projects/">{t('openProjects')}</Link></div>}

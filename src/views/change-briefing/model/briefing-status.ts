@@ -1,9 +1,10 @@
 import type { ChangeBriefing } from '@/shared/lib/git/tauri-change-briefing';
+import type { ReleaseReading } from './use-release-reading';
 
-export type BriefingStatus = 'invalidRange' | 'readError' | 'loading' | 'stale' | 'noHistory' | 'noCommits' | 'noSource' | 'sourceUngranted' | 'sourceUnavailable' | 'empty';
+export type BriefingStatus = 'invalidRange' | 'readError' | 'loading' | 'stale' | 'noHistory' | 'noCommits' | 'noSource' | 'sourceUngranted' | 'sourceUnavailable' | 'empty' | 'noTags';
 
 /** What the Changes page states instead of commits, or null when it shows them; each answer names its own cause. */
-export function briefingStatus({ root, hasRange, error, loading, data }: { root: string | null; hasRange: boolean; error: boolean; loading: boolean; data: ChangeBriefing | null }): BriefingStatus | null {
+export function briefingStatus({ root, hasRange, error, loading, data }: { root: string | null; hasRange: boolean; error: boolean; loading: boolean; data: Pick<ChangeBriefing, 'status' | 'commits'> | null }): BriefingStatus | null {
   if (!root) return null;
   if (!hasRange) return 'invalidRange';
   if (error) return 'readError';
@@ -18,6 +19,19 @@ export function briefingStatus({ root, hasRange, error, loading, data }: { root:
     case 'partial': return null;
     default: return 'sourceUnavailable';
   }
+}
+
+/**
+ * What Changes states by release instead of commits. The commits are a chosen release's span, so
+ * until there is one the answer is the release list's own: still reading, no tag, or why it failed.
+ */
+export function releaseStatus(root: string | null, { list, listError, span, spanError, walkFailed }: Pick<ReleaseReading, 'list' | 'listError' | 'span' | 'spanError' | 'walkFailed'>): BriefingStatus | null {
+  const state = { root, hasRange: true, error: false, loading: false };
+  if (listError || spanError) return briefingStatus({ ...state, error: true, data: null });
+  if (!list) return briefingStatus({ ...state, loading: true, data: null });
+  const failed = list.status === 'measured' || list.status === 'partial' ? walkFailed : list.status;
+  if (span || failed) return briefingStatus({ ...state, data: span ?? { status: failed!, commits: [] } });
+  return list.tags.length ? 'loading' : 'noTags';
 }
 
 /** Statuses a person settles by choosing the code folder: none connected, its grant lost, or unreadable. */
