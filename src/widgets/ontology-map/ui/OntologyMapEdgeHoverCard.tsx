@@ -109,7 +109,7 @@ export function OntologyMapEdgeHoverCard({ sentence, typeLabel, why, clickHint, 
       data-topology-camera-obstacle="none"
       role="status"
       // `w-max`: without it the width measured near the right edge is the room left there, and the card is placed by a width it will not have.
-      className="pointer-events-none fixed z-40 flex w-max max-w-[280px] flex-col data-[wide=true]:max-w-[400px] gap-1 rounded-[var(--map-panel-radius)] border border-[color:var(--map-panel-border)] bg-[color:var(--map-panel-surface)] px-3 py-2 shadow-[var(--map-panel-shadow)]"
+      className="group/card pointer-events-none fixed z-40 flex w-max max-w-[280px] flex-col data-[wide=true]:max-w-[400px] gap-1 rounded-[var(--map-panel-radius)] border border-[color:var(--map-panel-border)] bg-[color:var(--map-panel-surface)] px-3 py-2 shadow-[var(--map-panel-shadow)]"
       style={{ left, top }}
     >
       <p className="font-mono text-caption uppercase tracking-[var(--tracking-caps-12)] text-[color:var(--map-panel-text-tertiary)]">
@@ -120,11 +120,11 @@ export function OntologyMapEdgeHoverCard({ sentence, typeLabel, why, clickHint, 
       {why ? (
         <>
           <p className="text-label leading-label text-[color:var(--map-panel-text-secondary)]">{sentence}</p>
-          {/* The clamp is only for a reason taller than the smallest window. */}
+          {/* The wide card holds a paragraph, so it reads at the body weight and leading. The clamp is only for a reason taller than a 640px window. */}
           <p
             ref={reasonRef}
             data-testid="map-edge-hover-why"
-            className="line-clamp-[28] text-body font-[var(--font-weight-signature)] leading-label text-[color:var(--map-panel-text-primary)]"
+            className="line-clamp-[26] text-body font-[var(--font-weight-signature)] leading-label group-data-[wide=true]/card:font-normal group-data-[wide=true]/card:leading-body text-[color:var(--map-panel-text-primary)]"
           >
             <AuthoredText text={why} codeClassName="font-mono text-label" />
           </p>
