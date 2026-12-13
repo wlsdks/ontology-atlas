@@ -4,13 +4,13 @@ import { formatFullDetailHandoffChain } from "./full-detail-handoff";
 describe("formatFullDetailHandoffChain", () => {
   it('builds the get_concepts, find_backlinks, reachability call chain', () => {
     expect(formatFullDetailHandoffChain("domains/onboarding-ux", 3)).toBe(
-      'get_concepts({slugs:["domains/onboarding-ux"]}) → find_backlinks → reachability --max-depth 3',
+      'get_concepts({slugs:["domains/onboarding-ux"]}) → find_backlinks({slug:"domains/onboarding-ux"}) → query_ontology({operation:"reachability", slug:"domains/onboarding-ux", direction:"outgoing", depth:3})',
     );
   });
 
-  it('passes the selected step as --max-depth', () => {
-    expect(formatFullDetailHandoffChain("capability:foo", 1)).toBe(
-      'get_concepts({slugs:["capability:foo"]}) → find_backlinks → reachability --max-depth 1',
+  it('passes the selected step as the depth reachability takes', () => {
+    expect(formatFullDetailHandoffChain("capabilities/foo", 1)).toContain(
+      'query_ontology({operation:"reachability", slug:"capabilities/foo", direction:"outgoing", depth:1})',
     );
   });
 });
