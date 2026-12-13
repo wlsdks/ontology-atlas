@@ -71,6 +71,7 @@ export function ChangedDots({
                 <Link
                   {...topologyFocusAddress(row.id)}
                   data-testid="project-detail-changed-row"
+                  title={row.name}
                   aria-label={`${row.name}, ${ageOf(row.agoDays)}`}
                   aria-describedby={opensId}
                   onPointerEnter={() => onLink(row.id)}
