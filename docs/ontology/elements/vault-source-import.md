@@ -4,7 +4,7 @@ slug: elements/vault-source-import
 kind: element
 title: Vault source import
 display_en: Vault source import
-display_ko: 볼트 원본 가져오기
+display_ko: 온톨로지 폴더로 원본 가져오기
 domain: domains/human-workbench
 path: src/features/library/lib/sources/add-sources.ts
 created_by: "agent:claude-code"

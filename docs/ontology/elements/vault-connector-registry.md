@@ -4,7 +4,7 @@ slug: elements/vault-connector-registry
 kind: element
 title: Vault connector registry
 display_en: Vault connector registry
-display_ko: 볼트 커넥터 목록
+display_ko: 온톨로지 폴더 커넥터 목록
 domain: domains/agent-access
 path: src/features/mcp-connectors/model/use-vault-connectors.ts
 created_by: "agent:claude-code"

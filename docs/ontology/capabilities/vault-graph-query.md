@@ -4,7 +4,7 @@ slug: capabilities/vault-graph-query
 kind: capability
 title: Vault graph query
 display_en: Vault graph query
-display_ko: 볼트 그래프 조회
+display_ko: 온톨로지 그래프 조회
 domain: domains/meaning-layer
 elements: [elements/compiled-graph-cache, elements/document-filter-dsl, elements/graph-compiler, elements/graph-engine, elements/growth-hint, elements/project-meaning-receipt, elements/uncertainty-next-reads]
 path: src-tauri/crates/mcp-server/src/tools/query_ontology.rs

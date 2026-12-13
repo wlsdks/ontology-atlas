@@ -4,7 +4,7 @@ slug: capabilities/vault-folder-session
 kind: capability
 title: Vault folder session
 display_en: Vault folder session
-display_ko: 볼트 폴더 세션
+display_ko: 온톨로지 폴더 세션
 domain: domains/human-workbench
 elements: [elements/recent-vault-reachability]
 path: src/features/vault-switch/ui/RecentVaultList.tsx

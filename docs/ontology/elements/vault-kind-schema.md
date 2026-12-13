@@ -4,7 +4,7 @@ slug: elements/vault-kind-schema
 kind: element
 title: Vault kind schema
 display_en: Vault kind schema
-display_ko: 볼트 종류 스키마
+display_ko: 온톨로지 종류 스키마
 domain: domains/meaning-layer
 path: src-tauri/crates/vault-document/src/schema.rs
 created_by: "agent:claude-code"
