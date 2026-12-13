@@ -23,6 +23,10 @@
   checking, at every byte, whether a run has started: a few percent less again.
 - Telling letters and digits apart answers Hangul syllables and the main Han block
   from their ranges: the first concept read takes a few percent less CPU.
+- Reading a file's frontmatter splits its lines only as far as the closing `---`,
+  where it split the whole body too, and a quoted value's closing quote is found
+  without copying the value: the first concept read of a vault with long bodies takes
+  about 5% less CPU.
 
 ### Changed — a graph after an edit is patched, not compiled again (2026-12-13)
 

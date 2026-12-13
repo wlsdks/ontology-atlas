@@ -91,15 +91,7 @@ impl Document {
         } else {
             0
         };
-        let lines = Line::all_from(raw.get(bom..).unwrap_or_default(), bom);
-        let closing = match lines.first() {
-            Some(first) if is_fence(first.text) => lines
-                .iter()
-                .skip(1)
-                .position(|line| is_fence(line.text))
-                .map(|offset| offset + 1),
-            _ => None,
-        };
+        let (lines, closing) = frontmatter_lines(raw.get(bom..).unwrap_or_default(), bom);
         let (layout, frontmatter, diagnostics) = match (lines.first(), closing) {
             _ if raw.is_empty() => (Layout::Empty, Frontmatter::default(), Vec::new()),
             (Some(opening), Some(closing_index)) => {
@@ -293,6 +285,25 @@ pub(crate) fn body_of_bytes(bytes: Vec<u8>) -> String {
     }
 }
 
+/// The file's lines as far as the closing fence, and that fence's index among them, when the first
+/// line opens one; else the first line alone. The body's lines are never split here.
+fn frontmatter_lines(text: &str, offset: usize) -> (Vec<Line<'_>>, Option<usize>) {
+    let mut each_line = Line::each_from(text, offset);
+    let mut lines: Vec<Line> = each_line.next().into_iter().collect();
+    if !lines.first().is_some_and(|first| is_fence(first.text)) {
+        return (lines, None);
+    }
+    for line in each_line {
+        let is_closing = is_fence(line.text);
+        lines.push(line);
+        if is_closing {
+            let closing = lines.len() - 1;
+            return (lines, Some(closing));
+        }
+    }
+    (lines, None)
+}
+
 /// Where [`Document::body_range`] starts: after the closing fence line when the first line opens
 /// one, else after the byte-order mark.
 fn body_start(raw: &str) -> usize {
@@ -331,6 +342,19 @@ fn entry_span(entry: &ReadEntry, lines: &[Line<'_>]) -> Option<EntrySpan> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_first_fence_after_the_opening_closes_the_frontmatter() {
+        let framed = Document::from_text("---\ntitle: a\n---\nbody\n---\nmore\n");
+        assert_eq!(framed.body(), "body\n---\nmore\n");
+        assert_eq!(framed.frontmatter().text("title"), Some("a"));
+        let unclosed = Document::from_text("---\ntitle: a\nbody\n");
+        assert_eq!(unclosed.body(), "---\ntitle: a\nbody\n");
+        assert_eq!(unclosed.frontmatter().text("title"), None);
+        let plain = Document::from_text("body\n---\ntitle: a\n---\n");
+        assert_eq!(plain.body(), "body\n---\ntitle: a\n---\n");
+        assert_eq!(Document::from_text("").body(), "");
+    }
 
     #[test]
     fn the_body_found_by_fences_is_the_parsed_documents_body() {
