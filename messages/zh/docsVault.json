@@ -7,26 +7,17 @@
     "openTreeAriaLabel": "打开文档列表",
     "openTreeTitle": "文档列表",
     "title": "本体",
-    "docCount": "{count} 篇文档",
-    "localBadge": "本地",
     "paletteTooltip": "搜索 · 命令 · 标签（⌘K）",
     "paletteAriaLabel": "打开面板（搜索 · 命令 · 标签）",
-    "vaultToolsMovedHint": "编码智能体的设置与检查工具已移到设置：点右上角的齿轮（⚙）。",
     "contractToggleLabel": "文件夹检查",
     "contractToggleHide": "关闭文件夹检查",
     "contractToggleShow": "显示文件夹检查",
-    "vaultPillFolders": "{count} 个文件夹",
-    "vaultPillSwap": "切换文件夹",
     "docListCollapse": "收起文档列表",
-    "docListExpand": "展开文档列表",
-    "vaultChipLocalPending": "尚无文件夹"
+    "docListExpand": "展开文档列表"
   },
   "tabs": {
     "stripAriaLabel": "已打开的文档",
     "closeAria": "关闭标签页 {title}"
-  },
-  "vaultChip": {
-    "menuAriaLabel": "文件夹信息菜单"
   },
   "editorHeader": {
     "previewTab": "预览",

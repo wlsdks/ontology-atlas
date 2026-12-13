@@ -7,26 +7,17 @@
     "openTreeAriaLabel": "Open document list",
     "openTreeTitle": "Document list",
     "title": "Ontology",
-    "docCount": "{count, plural, one {# document} other {# documents}}",
-    "localBadge": "Local",
     "paletteTooltip": "Search · commands · tags (⌘K)",
     "paletteAriaLabel": "Open palette (search · commands · tags)",
-    "vaultToolsMovedHint": "Coding agent setup and check tools moved to Settings: open the gear (⚙) at the top right.",
     "contractToggleLabel": "Folder checks",
     "contractToggleHide": "Close folder checks",
     "contractToggleShow": "Show folder checks",
-    "vaultPillFolders": "{count, plural, one {# folder} other {# folders}}",
-    "vaultPillSwap": "Switch folder",
     "docListCollapse": "Collapse document list",
-    "docListExpand": "Expand document list",
-    "vaultChipLocalPending": "No folder yet"
+    "docListExpand": "Expand document list"
   },
   "tabs": {
     "stripAriaLabel": "Open documents",
     "closeAria": "Close {title} tab"
-  },
-  "vaultChip": {
-    "menuAriaLabel": "Folder info menu"
   },
   "editorHeader": {
     "previewTab": "Preview",
