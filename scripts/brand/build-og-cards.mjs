@@ -193,6 +193,7 @@ h1 span { display: block; width: max-content; margin: 0 auto; }
 h1 .first { color: ${INK.secondary}; }
 h1 .second { width: auto; white-space: normal; text-wrap: balance; }
 html:lang(ko) h1 .second { word-break: keep-all; }
+html:lang(ja) h1 .second { word-break: auto-phrase; }
 html:lang(ko) h1, html:lang(ja) h1, html:lang(zh-Hans) h1 { letter-spacing: -0.01em; line-height: 1.16; }
 html:lang(ja) h1, html:lang(zh-Hans) h1 { font-feature-settings: "palt"; letter-spacing: 0; }
 .fact { margin-top: 18px; font-size: 28px; font-weight: 560; color: ${INK.tertiary}; }
