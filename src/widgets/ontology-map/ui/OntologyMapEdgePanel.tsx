@@ -6,6 +6,7 @@ import { Button, buttonVariants, CloseButton, RowButton } from "@/shared/ui";
 import { controlClass } from '@/shared/ui/control-class';
 import { cn } from "@/shared/lib/cn";
 import type { AppAddress } from "@/shared/lib/navigation/app-address";
+import { AuthoredText } from "@/shared/ui/authored-text/authored-text";
 
 /**
  * The edge panel's one action wears the node panel's primary grammar: `Button` sm on the chip
@@ -129,7 +130,7 @@ export function OntologyMapEdgePanel({
           data-testid="map-edge-why"
           className="text-body-lg font-[var(--font-weight-signature)] leading-body-lg text-[color:var(--map-panel-text-primary)]"
         >
-          {why}
+          <AuthoredText text={why} codeClassName="font-mono text-body" />
         </p>
       ) : noReasonHint ? (
         <p data-testid="map-edge-no-reason" className="text-caption leading-body text-[color:var(--map-panel-text-tertiary)]">

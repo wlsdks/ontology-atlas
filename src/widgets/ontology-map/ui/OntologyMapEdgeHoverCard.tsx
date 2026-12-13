@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { transientSurface } from "@/shared/ui/surfaces/transient-surface";
 import { currentFloatingRightBound } from "@/shared/lib/overlays/right-dock-reserve";
 import { MAP_CANVAS_SURFACE_ROLE } from "@/shared/lib/map-canvas/focus-map-canvas";
+import { AuthoredText } from "@/shared/ui/authored-text/authored-text";
 import { placeHoverCard, type Rect } from "../interaction/hover-card-placement";
 import { collectCanvasObstacles } from "../interaction/free-area";
 
@@ -110,9 +111,9 @@ export function OntologyMapEdgeHoverCard({ sentence, typeLabel, why, clickHint, 
           <p className="text-label leading-label text-[color:var(--map-panel-text-secondary)]">{sentence}</p>
           <p
             data-testid="map-edge-hover-why"
-            className="line-clamp-3 text-body font-[var(--font-weight-signature)] leading-label text-[color:var(--map-panel-text-primary)]"
+            className="line-clamp-8 text-body font-[var(--font-weight-signature)] leading-label text-[color:var(--map-panel-text-primary)]"
           >
-            {why}
+            <AuthoredText text={why} codeClassName="font-mono text-label" />
           </p>
         </>
       ) : (

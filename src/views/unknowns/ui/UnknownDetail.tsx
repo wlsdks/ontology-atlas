@@ -7,12 +7,12 @@ import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
 import type { RecordedUnknown } from '@/shared/lib/vault-folder/native-vault/tauri-recorded-unknowns';
 import { Button, controlClass, OntologyMapKindGlyph } from '@/shared/ui';
 import { Link } from '@/shared/ui/routing/link';
+import { AuthoredText } from '@/shared/ui/authored-text/authored-text';
 
 import { answerDiff } from '../lib/answer-diff';
 import type { AnswerSubject } from '../lib/answer-request';
 import { labelOf, type ConceptLabel } from '../model/concept-labels';
 import { figureOf, unknownKey } from '../model/unknown-figures';
-import { InlineCode } from './InlineCode';
 import { FigureMark } from './state-marks';
 
 const FIGURE_LABEL = { unread: 'figureUnread', needsRun: 'figureNeedsRun', forYou: 'figureForYou' } as const;
@@ -123,7 +123,7 @@ export function UnknownDetail({
         data-testid={raised ? 'unknowns-detail-reserved' : 'unknowns-detail-statement'}
         className="mt-2 max-w-[72ch] whitespace-pre-wrap break-words text-title leading-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]"
       >
-        {raised ? row.statement.trim() || t('raised') : <InlineCode text={row.statement} />}
+        {raised ? row.statement.trim() || t('raised') : <AuthoredText text={row.statement} codeClassName="font-mono text-label text-[color:var(--color-text-secondary)]" />}
       </h2>
       {reservedQuestion || (raised && row.statement.trim()) ? (
         <p data-testid={raised ? undefined : 'unknowns-detail-reserved'} className="mt-2 text-body leading-body text-[color:var(--color-text-secondary)]">{t('raised')}</p>
@@ -204,7 +204,7 @@ export function UnknownDetail({
                 >
                   <FigureMark figure={figureOf(sibling.state)} size={12} className="mt-1" />
                   <span className="line-clamp-1 break-all text-body leading-body text-[color:var(--color-text-secondary)]">
-                    {sibling.statement.trim() ? <InlineCode text={sibling.statement} /> : t('raised')}
+                    {sibling.statement.trim() ? <AuthoredText text={sibling.statement} codeClassName="font-mono text-label text-[color:var(--color-text-secondary)]" /> : t('raised')}
                   </span>
                 </button>
               </li>

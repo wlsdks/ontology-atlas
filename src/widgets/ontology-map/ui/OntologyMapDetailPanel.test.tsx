@@ -854,6 +854,13 @@ describe("OntologyMapDetailPanel: definition", () => {
     expect(screen.getByTestId("map-detail-panel-definition")).toHaveTextContent(/^This document explains Checkout, idempotency-guard\.$/);
   });
 
+  it("sets a name from a backtick span apart and shows no Markdown marks", () => {
+    renderPanel(undefined, { definition: "The server is `ontology-atlas-mcp`, **one** program." });
+    const definition = screen.getByTestId("map-detail-panel-definition");
+    expect(definition).toHaveTextContent(/^The server is ontology-atlas-mcp, one program\.$/);
+    expect(definition.querySelector("code")).toHaveTextContent("ontology-atlas-mcp");
+  });
+
   it("says nothing of a definition it could not read, rather than calling it missing", () => {
     renderPanel(undefined, { definition: null, definitionUnread: true });
     expect(screen.queryByTestId("map-detail-panel-definition")).not.toBeInTheDocument();

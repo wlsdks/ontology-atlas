@@ -6,10 +6,10 @@ import { useWindowedRows } from '@/shared/lib/list-rows/use-windowed-rows';
 import { OntologyMapKindGlyph } from '@/shared/ui';
 
 import { listboxOptionId } from '@/shared/lib/list-rows/listbox-option-id';
+import { AuthoredText } from '@/shared/ui/authored-text/authored-text';
 import { labelOf, type ConceptLabel } from '../model/concept-labels';
 import { figureOf, unknownKey, type ListBlock, type UnknownFigure } from '../model/unknown-figures';
 import { adjacentKey, type UnknownsListIndex } from '../model/unknowns-list-index';
-import { InlineCode } from './InlineCode';
 import { FigureMark } from './state-marks';
 
 /**
@@ -169,7 +169,7 @@ export function UnknownsList({
                 >
                   <FigureMark figure={figureOf(row.state)} size={12} className="mt-1" />
                   <span className={cn('line-clamp-2 break-words text-body leading-body', selected ? 'text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-text-secondary)]')}>
-                    {row.statement.trim() ? <InlineCode text={row.statement} /> : t('raised')}
+                    {row.statement.trim() ? <AuthoredText text={row.statement} codeClassName="font-mono text-label text-[color:var(--color-text-secondary)]" /> : t('raised')}
                   </span>
                 </div>
               );

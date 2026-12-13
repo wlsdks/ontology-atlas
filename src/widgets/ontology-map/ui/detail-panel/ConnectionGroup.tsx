@@ -1,6 +1,7 @@
 import type { FocusEvent, KeyboardEvent, PointerEvent } from "react";
 import { RowButton } from "@/shared/ui";
 import { OntologyMapKindGlyph } from "@/shared/ui/ontology-node/map-kind-glyph";
+import { authoredWords } from "@/shared/lib/concept-display/authored-text";
 import { shownReachRows } from "./map-datasheet";
 import { GROUP_GLYPH_SLOT, GROUP_ROW_LIST } from "./RelationGroupShell";
 
@@ -96,7 +97,7 @@ export function ConnectionGroup({
           </RowButton>
           {row.reason ? (
             <span id={handlers.reasonId(row)} className="sr-only">
-              {row.reason}
+              {authoredWords(row.reason)}
             </span>
           ) : null}
         </li>

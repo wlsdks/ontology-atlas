@@ -473,9 +473,31 @@ export function buildDefinitionPreview(
   return readLeadParagraph(body, recordedTitles(frontmatter)).text || undefined;
 }
 
+const UNDERSCORE_EMPHASIS = /(?<![\p{L}\p{N}_])(_{1,2})(?=[^\s_])([^_\n]{0,400}[^\s_])\1(?![\p{L}\p{N}_])/gu;
+
+/**
+ * Drops `_…_` and `__…__` around words, never an underscore that belongs to a name: `validate_vault`,
+ * `_private` and `__init__` (one word between double underscores) stay whole.
+ */
+export function dropUnderscoreEmphasis(text: string): string {
+  return text.replace(UNDERSCORE_EMPHASIS, (whole, mark: string, inner: string) =>
+    mark === '__' && !/\s/.test(inner) ? whole : inner,
+  );
+}
+
+/** A code span keeps its inside as written; outside one, emphasis and quote marks go. */
+function dropInlineMarks(text: string): string {
+  return text
+    .split(/(`[^`\n]*`)/)
+    .map((piece, index) =>
+      index % 2 === 1 ? piece.slice(1, -1) : dropUnderscoreEmphasis(piece.replace(/[*`>]/g, '')),
+    )
+    .join('');
+}
+
 export function buildExcerpt(body: string, max = 320): string {
   // A raw table excerpt renders as a wall of pipes, so separator rows go and cell pipes become middots.
-  const stripped = body
+  const stripped = dropInlineMarks(body
     .replace(/```[\s\S]*?```/g, '') // fenced code blocks
     .replace(/^#+\s.*$/gm, '') // headings
     .replace(/!\[[^\]]*\]\([^)]*\)/g, '') // images
@@ -483,7 +505,7 @@ export function buildExcerpt(body: string, max = 320): string {
     .replace(/^[\s|:-]*-{2,}[\s|:-]*$/gm, '')
     .replace(/\s*\|\s*/g, ' · ')
     .replace(/^\s*[-•]\s+/gm, '') // `#` is deliberately not in this class: `path.tsx#Symbol` is content and must keep its separator.
-    .replace(/[*_`>]/g, '')
+  )
     .replace(/\s+/g, ' ') // collapse whitespace
     .replace(/(?:·\s*){2,}/g, '· ')
     .replace(/^[\s·]+|[\s·]+$/g, '')

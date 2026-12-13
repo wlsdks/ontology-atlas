@@ -1,12 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "use-intl";
 
-/** `[[target|label]]` reads as its label and `[[target]]` as the target's last segment. */
-const WIKILINK = /\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g;
-
-function readableDefinition(definition: string): string {
-  return definition.replace(WIKILINK, (_, target: string, label?: string) => (label ?? target.split("/").pop() ?? target).trim());
-}
+import { AuthoredText } from "@/shared/ui/authored-text/authored-text";
 
 const DEFINITION_TEXT =
   "text-body leading-body break-words [overflow-wrap:anywhere] text-[color:var(--map-panel-text-secondary)]";
@@ -52,7 +47,7 @@ export function MeaningZone({ definition }: { definition: string | null }) {
   const pressable = open || cut;
   const text = (
     <span ref={textRef} className={`${open ? "block" : "line-clamp-6"} ${DEFINITION_TEXT}`}>
-      {readableDefinition(definition)}
+      <AuthoredText text={definition} codeClassName="font-mono text-label" />
     </span>
   );
   const state = open ? "open" : cut ? "cut" : "whole";
