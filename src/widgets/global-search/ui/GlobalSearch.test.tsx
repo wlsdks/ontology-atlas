@@ -8,11 +8,11 @@ import type { Project } from "@/entities/project";
 import enMessages from "../../../../messages/en.json";
 import { GlobalSearch } from "./GlobalSearch";
 
-const indexHits = vi.hoisted(() => ({ value: undefined as { path: string; rank: number }[] | undefined, roots: [] as (string | null)[] }));
+const indexHits = vi.hoisted(() => ({ value: undefined as { path: string; rank: number }[] | undefined, roots: [] as (string | null)[], settling: false }));
 vi.mock("@/shared/lib/vault-folder/vault-index/use-vault-index-hits", () => ({
   useVaultIndexHits: ({ rootPath, query }: { rootPath: string | null; query: string }) => {
     indexHits.roots.push(rootPath);
-    return { hits: rootPath && query.trim() ? indexHits.value : undefined, answeredQuery: query, status: null };
+    return { hits: rootPath && query.trim() ? indexHits.value : undefined, answeredQuery: query, status: null, settling: indexHits.settling };
   },
 }));
 
@@ -742,6 +742,7 @@ describe("GlobalSearch over document text", () => {
   afterEach(() => {
     indexHits.value = undefined;
     indexHits.roots = [];
+    indexHits.settling = false;
   });
 
   const undoNodes = [
@@ -772,6 +773,17 @@ describe("GlobalSearch over document text", () => {
     fireEvent.change(field, { target: { value: "approval card" } });
     fireEvent.keyDown(field, { key: "Enter" });
     expect(onSelectNode).toHaveBeenCalledWith(undoNodes[0]);
+  });
+
+  it("says nothing matches only once the documents have been searched", () => {
+    indexHits.settling = true;
+    render(<GlobalSearch open onOpenChange={() => {}} nodes={undoNodes} onSelectNode={() => {}} textSearchRoot="/vault" />);
+    fireEvent.change(screen.getByRole("combobox"), { target: { value: "approval" } });
+    expect(screen.queryByText(/approval/)).toBeNull();
+
+    indexHits.settling = false;
+    fireEvent.change(screen.getByRole("combobox"), { target: { value: "approval card" } });
+    expect(screen.getByText(/approval card/)).toBeInTheDocument();
   });
 
   it("asks the index nothing while the palette is closed", () => {

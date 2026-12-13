@@ -26,7 +26,7 @@ cannot be opened, or the folder cannot be read, the same line says search covers
 summaries and tags only, and past the app's 100,000-file or 12-level limit it says how
 many documents it searches inside. The map's and the shell's `⌘K` ask the same index: concepts whose
 document holds the words but whose name, id and summary do not follow the other results in
-their own group, at most eight, and Enter opens the first when nothing else matched. The
+their own group, at most eight, and Enter opens the first when nothing else matched; the palette says nothing matches only after the index answered. The
 Library's wiki list asks it too, so a page
 is found by its text there too, and so is a Markdown file under `sources/`; the Library's
 source search reads only the other formats (PDF, CSV, DOCX and the like), so no Markdown

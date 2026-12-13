@@ -154,7 +154,7 @@ export function GlobalSearch({
   }, [ontologyPage.results, projectResults, onSelectProject]);
   const hiddenProjectRows = ontologyPage.results.length - ontologyResults.length;
   const listedIds = useMemo(() => new Set(ontologyPage.results.map(({ node }) => node.id)), [ontologyPage.results]);
-  const textResults = useConceptsByText({
+  const { rows: textResults, settling: textSettling } = useConceptsByText({
     rootPath: open ? textSearchRoot : null,
     query: searchedQuery,
     nodes: drawnNodes,
@@ -517,9 +517,12 @@ export function GlobalSearch({
               ? totalCorpus === 0
                 ? t(placed("emptyNoCorpus"))
                 : t('emptyIndexed', { count: totalCorpus })
-              : hasFilter
-                ? t('emptyNoMatchFiltered', { query: searchedQuery })
-                : t(placed("emptyNoMatch"), { query: searchedQuery, scope })}
+              : textSettling
+                // The line keeps its height and says nothing until the documents have been searched.
+                ? "\u00a0"
+                : hasFilter
+                  ? t('emptyNoMatchFiltered', { query: searchedQuery })
+                  : t(placed("emptyNoMatch"), { query: searchedQuery, scope })}
           </Command.Empty>
 
           {ontologyResults.length > 0 ? (
