@@ -93,6 +93,7 @@ const FAMILY: [(&str, &[&str]); 23] = [
         &[
             "answer-format",
             "indexmap",
+            "rayon",
             "serde",
             "sha2",
             "strsim",
