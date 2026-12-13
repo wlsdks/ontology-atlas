@@ -32,7 +32,8 @@ const surfaces = openSurfaces(browser, {
   baseUrl: BASE,
   files: (await loadDesktopHarness()).storefrontFiles(),
   locale: "ko",
-  context: { viewport: VIEWPORT, deviceScaleFactor: 2 },
+  // The app's content security policy would refuse the injected axe script.
+  context: { viewport: VIEWPORT, deviceScaleFactor: 2, bypassCSP: true },
 });
 const rows = [];
 
