@@ -214,7 +214,8 @@ export function orphanCaption(input: NameInput, scale: number): PlacedName | nul
   const text = labels.noDomain?.(count) ?? labels.orphans(count);
   const f = font(400, t.captionPx, fontFamily);
   const w = measureText(text, f);
-  const r = Math.max(...layout.orphanIds.map((id) => input.discRadius(id)));
+  const ringPx = input.selected ? t.selectedRingGapPx + t.selectedRingPx : 0;
+  const r = Math.max(...layout.orphanIds.map((id) => input.discRadius(id) + (id === input.focusId ? ringPx : 0)));
   const dx = ((minX + maxX) / 2 - at.x) * scale;
   const dy = (maxY - at.y) * scale + r + t.nameGapPx + t.captionPx / 2;
   return {

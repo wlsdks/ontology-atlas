@@ -1261,6 +1261,19 @@ describe("an open star in a rebuilt world", () => {
   });
 });
 
+describe("an element its domain holds itself", () => {
+  it("hangs from the domain by the line a member capability has, so it does not read as a stray dot", () => {
+    const domain = model.domains.find((d) => d.directElementIds.length > 0 && d.capabilityIds.length > 0)!;
+    const elementId = domain.directElementIds[0]!;
+    settleAt(cameraOn(domain.id, {}), 1.5, { focusedNodeId: domain.id });
+    const lineTo = (mark: { x: number; y: number }) => framePlan.segments.find((s) => Math.hypot(s.x1 - mark.x, s.y1 - mark.y) < 0.5);
+    const own = lineTo(framePlan.dots.find((d) => d.id === elementId)!);
+    const member = lineTo(framePlan.discs.find((d) => d.id === domain.capabilityIds[0])!);
+    expect(own).toBeDefined();
+    expect({ alpha: own!.alpha, toElement: own!.toElement }).toEqual({ alpha: member!.alpha, toElement: member!.toElement });
+  });
+});
+
 describe("room round a growing mark", () => {
   /** Edge-to-edge screen air every mark keeps from the one a selection or hover grows; a hair under the rule's 6 px for float error. */
   const LEAST_AIR_PX = 5.9;

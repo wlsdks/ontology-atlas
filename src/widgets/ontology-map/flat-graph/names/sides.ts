@@ -110,6 +110,8 @@ function selectedNames(input: NameShape, id: string, role: "capability" | "eleme
   const lineH = figures ? t.captionGapPx + t.captionPx : 0;
   const r = input.discRadius(id);
   const pad = t.namePadPx;
+  // The selection ring stands outside the disc, so the name keeps its gap from the ring.
+  const side = r + t.selectedRingGapPx + t.selectedRingPx + t.nameGapPx;
   const block = (align: CanvasTextAlign, x: number, top: number): PlacedName[] => {
     const nameY = top + px / 2;
     const lineY = nameY + px / 2 + t.captionGapPx + t.captionPx / 2;
@@ -129,19 +131,16 @@ function selectedNames(input: NameShape, id: string, role: "capability" | "eleme
     }
     return out;
   };
-  const side = r + t.nameGapPx;
   const height = px + lineH;
   // A capability's elements fan in rows down its sides, so its name takes the wedge the fan keeps above it, or the side the fan left.
   if (role === "capability" && (input.model.capabilityById.get(id)?.elementIds.length ?? 0) > 0) {
     // Without a layout the side the fan takes is unknown, so a camera's reach keeps both of the name's beside tries.
     const fan = input.layout ? fanSidesOf(input.model, input.layout, id) : { right: false, left: false };
-    // The selection ring stands outside the disc, so the name keeps its gap from the ring.
-    const clear = side + (input.selected && input.focusId === id ? t.selectedRingGapPx + t.selectedRingPx : 0);
     return [
-      block("center", 0, -clear - height), block("right", r, -clear - height), block("left", -r, -clear - height),
-      ...(fan && !fan.right ? [block("left", clear, -px / 2)] : []),
-      ...(fan && !fan.left ? [block("right", -clear, -px / 2)] : []),
-      block("center", 0, clear), block("right", r, clear), block("left", -r, clear),
+      block("center", 0, -side - height), block("right", r, -side - height), block("left", -r, -side - height),
+      ...(fan && !fan.right ? [block("left", side, -px / 2)] : []),
+      ...(fan && !fan.left ? [block("right", -side, -px / 2)] : []),
+      block("center", 0, side), block("right", r, side), block("left", -r, side),
     ];
   }
   return [
