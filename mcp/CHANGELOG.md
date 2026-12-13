@@ -5,9 +5,10 @@
 ### Changed — a first load judges bodies with less work (2026-12-13)
 
 - Each body's checks normalize a heading once, match heading names without building
-  text, and reuse each kind's starter template instead of rebuilding it per file.
-  Answers are unchanged. On a 50,000-file vault the first concept read after start
-  takes about a sixth less CPU (2.8 to 3.0 s, from 3.4 to 3.7).
+  text, reuse each kind's starter template instead of rebuilding it per file, and
+  count a definition's new words in place, stopping once there are enough. Answers
+  are unchanged. On a 50,000-file vault the first concept read after start takes
+  about a third less CPU (2.3 to 2.4 s, from 3.4 to 3.7).
 
 ### Changed — the first body search reads less (2026-12-13)
 
