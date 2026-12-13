@@ -189,11 +189,11 @@ function CheckStep({ number, instruction, children }: { number: number; instruct
   );
 }
 
-/** Below `sm` a command wraps instead of scrolling: the part that varies is the file name at its end. */
+/** A command wraps instead of scrolling: a scrolled line hides its end, where the repository is named. */
 function Command({ text, subject }: { text: string; subject: string }) {
   return (
     <>
-      <code className="min-w-0 whitespace-pre-wrap font-mono text-body leading-body text-[color:var(--color-text-primary)] [overflow-wrap:anywhere] sm:overflow-x-auto sm:whitespace-pre">
+      <code className="min-w-0 whitespace-pre-wrap font-mono text-body leading-body text-[color:var(--color-text-primary)] [overflow-wrap:anywhere]">
         {text}
       </code>
       <CopyAction text={text} subject={subject} />
