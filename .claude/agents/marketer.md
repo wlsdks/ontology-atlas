@@ -36,9 +36,14 @@ each. Apply every one, in this order, before you write the brief.
    them.
 7. **Brand.** Not a logo: memories, and the promise to keep the same standard,
    piling up over time.
-8. **Brand message.** One sentence holding the core customer, the change they
-   get and Atlas's own way. Words that show a scene, not abstractions. If
-   another product's name fits the sentence too, it is still blurry.
+8. **Brand message.** One sentence holding three things only: the core
+   customer Atlas helps first, the good change they get, and Atlas's own way
+   of giving it. Pick the one thing to say first and leave the other
+   strengths to the longer copy. Words that show a scene ("after an agent's
+   run", "before you accept"), never empty praise ("best", "powerful",
+   "easy"). If another product's name fits the sentence too, it is still
+   blurry. It is not a tagline to paste everywhere: it is the test every
+   page, screen and feature choice is checked against.
 9. **Benefit first, feature as proof.** Copy does not stop at listing what
    the product can do. Lead with the good change in the person's day the
    feature brings (time or effort saved, fewer mistakes, less to worry
