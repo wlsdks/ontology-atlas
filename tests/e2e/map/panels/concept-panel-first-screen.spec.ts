@@ -268,7 +268,9 @@ test.describe("the concept panel's first screen", () => {
       await withReason.hover();
       const card = page.getByTestId("map-edge-hover-card");
       await expect(card).toBeVisible();
-      await expect(card.getByTestId("map-edge-hover-why")).toContainText("The hub cannot settle an order");
+      const reason = card.getByTestId("map-edge-hover-why");
+      await expect(reason).toHaveText(LONG_REASON);
+      expect(await reason.evaluate((el) => el.scrollHeight - el.clientHeight), "the whole reason is readable: the card takes no scroll").toBeLessThanOrEqual(1);
       const [cardBox, panelBox] = [(await card.boundingBox())!, (await panel.boundingBox())!];
       expect(cardBox.x + cardBox.width, "the card stands on the map side of the panel").toBeLessThanOrEqual(panelBox.x + 1);
       const after = (await list.boundingBox())!;
