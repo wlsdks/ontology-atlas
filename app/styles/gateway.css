@@ -50,12 +50,12 @@
     row-gap: var(--gateway-block-gap);
   }
 
-  /* The picture takes 60% of the column, held between 0.8 and 1 of its 630px crop, where the app's words still read. */
+  /* The picture takes 60% of the column, held between 0.8 and 1 of its 630px crop, where the app's words still read; px, as the crop's pixels do not grow with text size. */
   .gateway-door {
-    grid-template-columns: minmax(0, 1fr) clamp(31.5rem, 60%, 39.375rem);
+    grid-template-columns: minmax(0, 1fr) clamp(504px, 60%, 630px);
     grid-template-rows: auto auto 1fr;
     grid-template-areas: "title figure" "body figure" "points figure";
-    column-gap: 3rem;
+    column-gap: 48px;
   }
 
   .gateway-door > .gateway-door-figure {

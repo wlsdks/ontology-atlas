@@ -19,8 +19,8 @@
   "demoExpand": "Watch full screen",
   "hero": {
     "titleLine1": "Your coding agent says it's done.",
-    "titleLine2": "See which parts of your code it touched, on the map you both keep.",
-    "lead": "Know what to recheck after your coding agent's work. Once the agent has drawn the map, Atlas marks each part whose code was committed again since it was written down. The map records what your code does and why, as Markdown files in your repository that you and your agent both read and edit.",
+    "titleLine2": "See which parts of your code its commits touched, on the map you both keep.",
+    "lead": "Know what to recheck after your coding agent's work. Once the agent's map is committed, Atlas marks each part whose code was committed again since. The map records what your code does and why, as Markdown files in your repository that you and your agent both read and edit.",
     "network": "Atlas has no account and no backend of its own. A coding agent you connect talks to its own provider, and the app asks ontologyatlas.com whether a newer version exists unless you turn off Check for updates automatically."
   },
   "doors": {

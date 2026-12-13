@@ -152,8 +152,8 @@ locales of churn (reverse by editing the two keys).
 | Key | Where | English |
 |---|---|---|
 | `hero.titleLine1` | H1, first sentence | Your coding agent says it's done. |
-| `hero.titleLine2` | H1, second sentence | See which parts of your code it touched, on the map you both keep. |
-| `hero.lead` | under the H1 | Know what to recheck after your coding agent's work. Once the agent has drawn the map, Atlas marks each part whose code was committed again since it was written down. The map records what your code does and why, as Markdown files in your repository that you and your agent both read and edit. |
+| `hero.titleLine2` | H1, second sentence | See which parts of your code its commits touched, on the map you both keep. |
+| `hero.lead` | under the H1 | Know what to recheck after your coding agent's work. Once the agent's map is committed, Atlas marks each part whose code was committed again since. The map records what your code does and why, as Markdown files in your repository that you and your agent both read and edit. |
 | `doors.fde.title` | FDE section `<h2>` | An organization folder, for forward deployed engineers |
 
 ## Edge cases
@@ -185,14 +185,14 @@ locales of churn (reverse by editing the two keys).
    no list named `doors.label`; no catalogue holds `doors.label` or `doors.*.for`.
    `src/views/download/ui/DownloadPage.test.tsx` (the equal-height check goes).
 3. **First view.** At 1440×900 the H1 and the top 200px of the Codebase picture
-   are inside the viewport. `tests/e2e/gateway/overview-doors.spec.ts`.
+   are inside the viewport, in en, ko, ja and zh. `tests/e2e/gateway/overview-doors.spec.ts`.
 4. **Legible pictures.** At 1024, 1440 and 1920 wide each picture draws at
    ≥ 504 CSS px (0.8 × 630). `overview-doors.spec.ts`.
 5. **Order.** The FDE `<h2>` sits below the Codebase picture's bottom edge and
    above `#demo`'s top, at 1440 and 390. `overview-doors.spec.ts` and the
    order test in `DownloadPage.test.tsx`.
 6. **Phone.** At 390×844 the H1 and `gateway-hero-cta` end inside 844px, en and
-   ko. `overview-doors.spec.ts`.
+   ko, ja and zh. `overview-doors.spec.ts`.
 7. **Motion.** At 1440×900 Codebase plays on load; FDE stays `rest` until
    scrolled into view, then plays to `done` and offers Replay; reduced motion
    and scripts-off cases pass unchanged. `overview-doors.spec.ts`.
@@ -203,7 +203,9 @@ locales of churn (reverse by editing the two keys).
 ## Risks
 
 1. **The H1 claims "touched" but the mark needs a commit.** An agent that has
-   not committed leaves no mark, and the developer reads the headline as false.
+   not committed leaves no mark, and one that commits the code and its concept
+   together leaves both current, so the developer reads the headline as false.
+   The H1 says "its commits" and the lead starts the mark at the map's commit.
    Answer: the lead says "committed again"; probe: criterion 1's walk asks what
    Atlas shows, and a wrong "it shows my edits right away" is a fail.
 2. **The FDE person never scrolls.** Answer: the section sits directly under
@@ -231,3 +233,8 @@ None. The owner delegated the choice on 2026-12-13; the `spec-writer` and the
 - 2026-12-13: decision 1c8b10e1 recorded. Built as specified, with the picture
   column at 60% of the page column, held between 504 and 630px, so the text
   keeps about 300px at 1024; the points align to the top of their row.
+- 2026-12-13: review. The H1 says "its commits touched" and the lead "once the
+  agent's map is committed", since the mark compares commit times; Risk 1 adds
+  the agent that commits code and concept together. Japanese was shortened
+  after its call to action fell below 844px at 390; criteria 3 and 6 now cover
+  all four locales. The link-preview cards wrap the second line to two rows.

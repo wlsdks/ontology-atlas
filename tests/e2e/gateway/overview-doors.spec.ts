@@ -42,14 +42,18 @@ test.describe("overview — Codebase, then the organization folder", () => {
     });
   }
 
-  test("1440×900: the headline and the top of the Codebase picture are in the first view", async ({ page }) => {
-    await openOverview(page, 1440, 900);
-    const h1 = (await page.locator("h1").boundingBox())!;
-    expect(h1.y + h1.height).toBeLessThanOrEqual(900);
-    const [code] = await doorBoxes(page);
-    expect(code!.titleBottom).toBeLessThanOrEqual(900);
-    expect(code!.picture.top + PICTURE_TOP_PX).toBeLessThanOrEqual(900);
-  });
+  for (const locale of ["en", "ko", "ja", "zh"]) {
+    test(`1440×900 ${locale}: the headline and the top of the Codebase picture are in the first view`, async ({ page }) => {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.goto(`/${locale}/overview/`, { waitUntil: "load" });
+      await page.evaluate(() => document.fonts.ready);
+      const h1 = (await page.locator("h1").boundingBox())!;
+      expect(h1.y + h1.height).toBeLessThanOrEqual(900);
+      const [code] = await doorBoxes(page);
+      expect(code!.titleBottom).toBeLessThanOrEqual(900);
+      expect(code!.picture.top + PICTURE_TOP_PX).toBeLessThanOrEqual(900);
+    });
+  }
 
   test("the organization folder's title sits above the demo", async ({ page }) => {
     await openOverview(page, 1440);
@@ -58,7 +62,7 @@ test.describe("overview — Codebase, then the organization folder", () => {
     expect(await fdeTitle.evaluate((title, demoElement) => Boolean(title.compareDocumentPosition(demoElement!) & Node.DOCUMENT_POSITION_FOLLOWING), await demo.elementHandle())).toBe(true);
   });
 
-  for (const locale of ["en", "ko"]) {
+  for (const locale of ["en", "ko", "ja", "zh"]) {
     test(`390×844 ${locale}: the headline and the first action are on the first screen, Codebase first`, async ({ page }) => {
       await page.setViewportSize({ width: 390, height: 844 });
       await page.goto(`/${locale}/overview/`, { waitUntil: "load" });
@@ -68,7 +72,7 @@ test.describe("overview — Codebase, then the organization folder", () => {
       expect(h1.y + h1.height).toBeLessThanOrEqual(844);
       expect(cta.y + cta.height).toBeLessThanOrEqual(844);
       const [code, fde] = await doorBoxes(page);
-      expect(code!.picture.top).toBeLessThan(fde!.picture.top);
+      expect(fde!.titleTop).toBeGreaterThan(code!.picture.top + code!.picture.height);
       // A stacked picture takes the column, the most a phone can give it.
       expect(code!.picture.width).toBeGreaterThan(330);
     });
