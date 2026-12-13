@@ -1,5 +1,5 @@
 import { act, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useDocReadingScrollSpy } from './use-scroll-spy';
 
@@ -16,7 +16,7 @@ function Reader() {
   );
 }
 
-async function marked(scroll: { top: number; client: number; height: number }) {
+function marked(scroll: { top: number; client: number; height: number }) {
   // Headings sit below the 32px baseline, so only the bottom clamp can mark one.
   vi.spyOn(HTMLHeadingElement.prototype, 'getBoundingClientRect').mockReturnValue({ top: 100 } as DOMRect);
   render(<Reader />);
@@ -24,18 +24,20 @@ async function marked(scroll: { top: number; client: number; height: number }) {
   Object.defineProperties(pane, {
     scrollTop: { value: scroll.top }, clientHeight: { value: scroll.client }, scrollHeight: { value: scroll.height },
   });
-  await act(async () => { await new Promise((resolve) => setTimeout(resolve, 80)); });
+  // One frame collects the headings, the next marks one.
+  act(() => { vi.runAllTimers(); });
   return screen.getByRole('status').textContent;
 }
 
 describe('the section an outline marks', () => {
-  afterEach(() => vi.restoreAllMocks());
+  beforeEach(() => { vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame'] }); });
+  afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
 
-  it('marks none in a document that fits its pane: it is at its top, not its end', async () => {
-    expect(await marked({ top: 0, client: 800, height: 800 })).toBe('none');
+  it('marks none in a document that fits its pane: it is at its top, not its end', () => {
+    expect(marked({ top: 0, client: 800, height: 800 })).toBe('none');
   });
 
-  it('marks the last section once scrolled to the end, though it never passes the baseline', async () => {
-    expect(await marked({ top: 400, client: 800, height: 1200 })).toBe('last');
+  it('marks the last section once scrolled to the end, though it never passes the baseline', () => {
+    expect(marked({ top: 400, client: 800, height: 1200 })).toBe('last');
   });
 });
