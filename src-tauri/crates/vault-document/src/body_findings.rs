@@ -322,22 +322,12 @@ fn placeholders_of(starter: Option<&BodySections>) -> HashSet<String> {
     placeholders
 }
 
-/// The placeholders of each known kind, built once. The title only fills a starter's `#` line,
-/// which belongs to no section, so they do not depend on it.
-static KIND_PLACEHOLDERS: LazyLock<HashMap<&'static str, HashSet<String>>> = LazyLock::new(|| {
-    KNOWN_KINDS
-        .iter()
-        .map(|kind| {
-            let starter = starter_body(kind, "").map(|text| parse_sections(&text));
-            (*kind, placeholders_of(starter.as_ref()))
-        })
-        .collect()
-});
-
 /// The placeholder lines of `kind`'s starter body; none for a kind without one.
 pub(crate) fn kind_placeholders(kind: &str) -> &'static HashSet<String> {
     static NONE: LazyLock<HashSet<String>> = LazyLock::new(HashSet::new);
-    KIND_PLACEHOLDERS.get(kind).unwrap_or(&NONE)
+    KIND_STARTERS
+        .get(kind)
+        .map_or(&NONE, |[_, untitled]| &untitled.placeholders)
 }
 
 /// `<…>` somewhere in the text: `<[^>]*>`.
