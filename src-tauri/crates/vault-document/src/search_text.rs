@@ -13,11 +13,55 @@ pub(crate) fn folded(text: &str) -> Cow<'_, str> {
     if text.is_ascii() && !text.bytes().any(|byte| byte.is_ascii_uppercase()) {
         return Cow::Borrowed(text);
     }
-    let lowered = text.to_lowercase();
+    let lowered = lowercase(text);
     match ComposingNormalizerBorrowed::new_nfc().normalize(&lowered) {
         Cow::Borrowed(_) => Cow::Owned(lowered),
         Cow::Owned(normalized) => Cow::Owned(normalized),
     }
+}
+
+/// `text.to_lowercase()`, in one O(n) pass that copies ASCII runs and caseless scripts as they
+/// are. Only `Σ` lowers by its neighbours, so a text holding one is lowered whole the standard way.
+fn lowercase(text: &str) -> String {
+    if text.contains('Σ') {
+        return text.to_lowercase();
+    }
+    let mut lowered = String::with_capacity(text.len());
+    let mut rest = text;
+    while !rest.is_empty() {
+        let ascii_end = rest
+            .bytes()
+            .position(|byte| !byte.is_ascii())
+            .unwrap_or(rest.len());
+        let (ascii, tail) = rest.split_at(ascii_end);
+        let start = lowered.len();
+        lowered.push_str(ascii);
+        if let Some(run) = lowered.get_mut(start..) {
+            run.make_ascii_lowercase();
+        }
+        let other_end = tail
+            .bytes()
+            .position(|byte| byte.is_ascii())
+            .unwrap_or(tail.len());
+        let (other, after) = tail.split_at(other_end);
+        for character in other.chars() {
+            if is_caseless(character) {
+                lowered.push(character);
+            } else {
+                lowered.extend(character.to_lowercase());
+            }
+        }
+        rest = after;
+    }
+    lowered
+}
+
+/// Whether `character` sits in a block with no case at all: Hangul, kana and Han.
+fn is_caseless(character: char) -> bool {
+    matches!(
+        u32::from(character),
+        0x1100..=0x11FF | 0x3040..=0x30FF | 0x3130..=0x318F | 0x4E00..=0x9FFF | 0xAC00..=0xD7A3
+    )
 }
 
 /// The words of folded text: runs of letters and digits of any script.
@@ -86,6 +130,49 @@ pub fn title_terms(text: &str) -> HashSet<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn every_character_is_lowered_as_the_standard_library_lowers_it() {
+        for character in (0..=u32::from(char::MAX)).filter_map(char::from_u32) {
+            let text = format!("a{character}B");
+            assert_eq!(
+                lowercase(&text),
+                text.to_lowercase(),
+                "{:X}",
+                u32::from(character)
+            );
+        }
+    }
+
+    #[test]
+    fn mixed_text_and_sigma_are_lowered_as_the_standard_library_lowers_them() {
+        let pieces = [
+            "ΑΣ",
+            "Σ",
+            " ",
+            "ΌΣΟΣ.",
+            "İ",
+            "Ǆ",
+            "지도",
+            "ÉCOLE",
+            "\u{301}",
+            "x",
+            "'",
+            "ẞ",
+        ];
+        let mut seed = 0x9E37_79B9_7F4A_7C15_u64;
+        for _ in 0..3_000 {
+            let mut text = String::new();
+            for _ in 0..(seed % 9) {
+                seed ^= seed << 13;
+                seed ^= seed >> 7;
+                seed ^= seed << 17;
+                let at = usize::try_from(seed % pieces.len() as u64).unwrap_or(0);
+                text.push_str(pieces.get(at).copied().unwrap_or_default());
+            }
+            assert_eq!(lowercase(&text), text.to_lowercase(), "{text:?}");
+        }
+    }
 
     fn overlap(one: &str, other: &str) -> f64 {
         let (one, other) = (title_terms(one), title_terms(other));

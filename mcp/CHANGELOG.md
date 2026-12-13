@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Changed — a body search lowers text with less work (2026-12-13)
+
+- The first `list_concepts({ mentions })` lowers each body by copying ASCII runs and
+  caseless scripts (Hangul, kana, Han) as they are, and lowers the rest a character
+  at a time; a text holding `Σ` is lowered as before. Answers are unchanged. On a
+  50,000-file vault the first search of a phrase takes 1.6 s of CPU, from 1.8 to 2.1.
+
 ### Changed — a graph after an edit is patched, not compiled again (2026-12-13)
 
 - When the files that changed since the last graph call keep what node identity is
