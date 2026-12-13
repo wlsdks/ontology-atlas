@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Changed — a graph is compiled on every core (2026-12-13)
+
+- The graph compile reads each node's edges, resolves names, sorts and writes the
+  graph hash's text on every core, and puts in order only the uids that are in fault.
+  Answers and `graphHash` are unchanged. On a 50,000-file vault the first graph call
+  after a one-file edit waits about half as long (440 to 560 ms on four cores, from
+  870 to 1,050); its CPU time falls by about a tenth.
+
 ### Changed — `validate_wiki` judges only the pages that changed (2026-12-13)
 
 - The server keeps each wiki page's own check for the session and judges a page again
