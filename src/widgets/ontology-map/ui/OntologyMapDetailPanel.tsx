@@ -54,6 +54,7 @@ export function OntologyMapDetailPanel({
   kind,
   owner,
   definition,
+  definitionUnread = false,
   review,
   summaryStaleness = null,
   summaryHistoryUnavailable = false,
@@ -218,6 +219,8 @@ export function OntologyMapDetailPanel({
       ? [{ label: tEdit("delete"), icon: <Trash2 size={ICON_SIZE.sm} aria-hidden />, testId: "map-detail-panel-action-delete", onSelect: () => setEditMode("delete") }]
       : []),
   ];
+  // Nothing to say between the two rules: one rule then divides the header from the relations.
+  const meaningEmpty = definitionUnread && !projectLayout && !codeRow;
   const moreActions: DetailActionItem[] = [
     ...(showInlineHandoff
       ? [{ label: labels.actionCopyHandoff, icon: <Copy size={ICON_SIZE.sm} aria-hidden />, testId: "map-detail-panel-action-handoff", onSelect: () => onCopyHandoff(handoffText) }]
@@ -339,142 +342,146 @@ export function OntologyMapDetailPanel({
 
           <JudgmentZone items={judgmentItems} />
 
-          <div className="pt-3">
-            {/* The project's source receipt sits in the judgment slot. While it is read the same
-                element holds its place, so the rows arrive where they will stay and the live region
-                announcing them is the one that was already there. */}
-            {projectLayout ? (
-              <div className="px-[var(--map-panel-pad)] pb-3">
-                <div
-                  data-testid={showProjectSource ? "map-project-source-receipt" : "map-project-source-pending"}
-                  data-source-status={showProjectSource ? projectSource.status : undefined}
-                  data-source-version={showProjectSource ? projectSource.contractVersion : undefined}
-                  data-source-measured-at={showProjectSource ? projectSource.measuredAt ?? "unmeasured" : undefined}
-                  data-source-top-gap={showProjectSource ? projectSource.topGap?.id ?? "none" : undefined}
-                  data-source-action={showProjectSource ? projectSource.nextAction.id : undefined}
-                  data-source-currentness={showProjectSource ? projectSource.currentness : undefined}
-                  data-source-cardinality={showProjectSource ? projectSource.bindingCardinality : undefined}
-                  data-source-layout="status-action-separated"
-                  data-source-gap-visible={showProjectSource ? projectSource.topGap !== null : undefined}
-                  aria-live="polite"
-                  aria-busy={showProjectSource ? undefined : true}
-                  className="flex flex-col gap-2 text-body text-[color:var(--map-panel-text-tertiary)]"
-                >
-                  {labels.sourceHeading ? (
-                    <span data-testid="map-project-source-heading" className="sr-only">
-                      {labels.sourceHeading}
-                    </span>
-                  ) : null}
-                  {showProjectSource ? (
-                    /* Keyed apart from the pending rows, so these mount fresh and `ai-row-swap`
-                       crossfades them in: the line that said "reading" becomes the answer in place. */
-                    <Fragment key="read">
-                      <div className="ai-row-swap flex min-w-0 items-center gap-1.5 text-[color:var(--map-panel-text-secondary)]">
-                        <ProjectSourceStatusIcon status={projectSource.status} />
-                        <span className="min-w-0 flex-1 truncate font-[var(--font-weight-signature)]">{labels.sourceStatus}</span>
-                        {/* With no gap the next action stays quiet beside the status: nothing needs a person. */}
-                        {sourceActionStandsBesideStatus ? (
-                          onProjectSourceAction ? (
-                            <button
-                              type="button"
-                              onClick={() => { void onProjectSourceAction(); }}
-                              disabled={projectSourceBusy}
-                              aria-busy={projectSourceBusy}
-                              data-testid="map-project-source-action"
-                              className={`${panelActionClass(false)} disabled:cursor-wait`}
-                            >
-                              {projectSourceBusy ? labels.sourceBusy ?? labels.sourceAction : labels.sourceAction}
-                            </button>
-                          ) : (
-                            <span className="shrink-0">{labels.sourceAction}</span>
-                          )
-                        ) : null}
-                      </div>
-                    </Fragment>
-                  ) : (
-                    <ProjectSourcePendingRows key="pending" label={labels.sourcePending} />
-                  )}
-                  {/* One flex item for the diagnosis and its remedy: the column's gap is paid once,
-                      and the gap line's own spacing rides inside its disclosure so it opens from zero. */}
-                  <div>
-                    {gapMounted ? (
-                      <div
-                        ref={gapBoxRef}
-                        className="ai-row-disclosure"
-                        data-state={showSourceGap ? "open" : "closed"}
-                      >
-                        <div ref={gapContentRef} className="ai-row-disclosure-body pb-2">
-                          <p data-testid="map-project-source-gap" className="text-[color:var(--map-panel-text-secondary)]">
-                            {labels.sourceGapLabel ? (
-                              <span className="sr-only">{labels.sourceGapLabel}: </span>
-                            ) : null}
-                            {heldSourceGap}
-                          </p>
-                        </div>
-                      </div>
+          {meaningEmpty ? null : (
+            <div className="pt-3">
+              {/* The project's source receipt sits in the judgment slot. While it is read the same
+                  element holds its place, so the rows arrive where they will stay and the live region
+                  announcing them is the one that was already there. */}
+              {projectLayout ? (
+                <div className="px-[var(--map-panel-pad)] pb-3">
+                  <div
+                    data-testid={showProjectSource ? "map-project-source-receipt" : "map-project-source-pending"}
+                    data-source-status={showProjectSource ? projectSource.status : undefined}
+                    data-source-version={showProjectSource ? projectSource.contractVersion : undefined}
+                    data-source-measured-at={showProjectSource ? projectSource.measuredAt ?? "unmeasured" : undefined}
+                    data-source-top-gap={showProjectSource ? projectSource.topGap?.id ?? "none" : undefined}
+                    data-source-action={showProjectSource ? projectSource.nextAction.id : undefined}
+                    data-source-currentness={showProjectSource ? projectSource.currentness : undefined}
+                    data-source-cardinality={showProjectSource ? projectSource.bindingCardinality : undefined}
+                    data-source-layout="status-action-separated"
+                    data-source-gap-visible={showProjectSource ? projectSource.topGap !== null : undefined}
+                    aria-live="polite"
+                    aria-busy={showProjectSource ? undefined : true}
+                    className="flex flex-col gap-2 text-body text-[color:var(--map-panel-text-tertiary)]"
+                  >
+                    {labels.sourceHeading ? (
+                      <span data-testid="map-project-source-heading" className="sr-only">
+                        {labels.sourceHeading}
+                      </span>
                     ) : null}
-                    <div
-                      ref={remedyBoxRef}
-                      className="ai-row-disclosure"
-                      data-state={showSourceRemedy ? "open" : "closed"}
-                      // It stays in the DOM while collapsing, so it is disabled immediately
-                      // to keep an invisible button out of tab order and the screen reader.
-                      inert={!showSourceRemedy}
-                    >
-                      {remedyMounted ? (
-                        /* The card's 2px lead-in is padding on the measured body, not a margin, which
-                           would collapse through it and let `overflow: hidden` cut the card's border. */
-                        <div ref={remedyContentRef} className="ai-row-disclosure-body pt-0.5">
-                          <ProjectSourceRemedy
-                            why={projectSource?.nextAction.id === "remeasure_source" ? undefined : labels.sourceWhy}
-                            actionLabel={labels.sourceAction}
-                            busyLabel={labels.sourceBusy}
-                            busy={projectSourceBusy}
-                            onAction={onProjectSourceAction}
-                            proposal={projectSourceProposal}
-                            onConfirmProposal={onProjectSourceConfirmProposal}
-                          />
+                    {showProjectSource ? (
+                      /* Keyed apart from the pending rows, so these mount fresh and `ai-row-swap`
+                         crossfades them in: the line that said "reading" becomes the answer in place. */
+                      <Fragment key="read">
+                        <div className="ai-row-swap flex min-w-0 items-center gap-1.5 text-[color:var(--map-panel-text-secondary)]">
+                          <ProjectSourceStatusIcon status={projectSource.status} />
+                          <span className="min-w-0 flex-1 truncate font-[var(--font-weight-signature)]">{labels.sourceStatus}</span>
+                          {/* With no gap the next action stays quiet beside the status: nothing needs a person. */}
+                          {sourceActionStandsBesideStatus ? (
+                            onProjectSourceAction ? (
+                              <button
+                                type="button"
+                                onClick={() => { void onProjectSourceAction(); }}
+                                disabled={projectSourceBusy}
+                                aria-busy={projectSourceBusy}
+                                data-testid="map-project-source-action"
+                                className={`${panelActionClass(false)} disabled:cursor-wait`}
+                              >
+                                {projectSourceBusy ? labels.sourceBusy ?? labels.sourceAction : labels.sourceAction}
+                              </button>
+                            ) : (
+                              <span className="shrink-0">{labels.sourceAction}</span>
+                            )
+                          ) : null}
+                        </div>
+                      </Fragment>
+                    ) : (
+                      <ProjectSourcePendingRows key="pending" label={labels.sourcePending} />
+                    )}
+                    {/* One flex item for the diagnosis and its remedy: the column's gap is paid once,
+                        and the gap line's own spacing rides inside its disclosure so it opens from zero. */}
+                    <div>
+                      {gapMounted ? (
+                        <div
+                          ref={gapBoxRef}
+                          className="ai-row-disclosure"
+                          data-state={showSourceGap ? "open" : "closed"}
+                        >
+                          <div ref={gapContentRef} className="ai-row-disclosure-body pb-2">
+                            <p data-testid="map-project-source-gap" className="text-[color:var(--map-panel-text-secondary)]">
+                              {labels.sourceGapLabel ? (
+                                <span className="sr-only">{labels.sourceGapLabel}: </span>
+                              ) : null}
+                              {heldSourceGap}
+                            </p>
+                          </div>
                         </div>
                       ) : null}
+                      <div
+                        ref={remedyBoxRef}
+                        className="ai-row-disclosure"
+                        data-state={showSourceRemedy ? "open" : "closed"}
+                        // It stays in the DOM while collapsing, so it is disabled immediately
+                        // to keep an invisible button out of tab order and the screen reader.
+                        inert={!showSourceRemedy}
+                      >
+                        {remedyMounted ? (
+                          /* The card's 2px lead-in is padding on the measured body, not a margin, which
+                             would collapse through it and let `overflow: hidden` cut the card's border. */
+                          <div ref={remedyContentRef} className="ai-row-disclosure-body pt-0.5">
+                            <ProjectSourceRemedy
+                              why={projectSource?.nextAction.id === "remeasure_source" ? undefined : labels.sourceWhy}
+                              actionLabel={labels.sourceAction}
+                              busyLabel={labels.sourceBusy}
+                              busy={projectSourceBusy}
+                              onAction={onProjectSourceAction}
+                              proposal={projectSourceProposal}
+                              onConfirmProposal={onProjectSourceConfirmProposal}
+                            />
+                          </div>
+                        ) : null}
+                      </div>
                     </div>
+                    {/* The failure stands under the pressed button: above the remedy it would push the
+                        button from under the pointer and drop keyboard focus to `<body>`. */}
+                    {projectSourceError ? (
+                      <span
+                        role="status"
+                        data-testid="map-project-source-error"
+                        className="text-[color:var(--color-status-danger)]"
+                      >
+                        {projectSourceError}
+                      </span>
+                    ) : null}
+                    {showProjectSource ? (
+                      <p data-testid="map-project-source-record" className="truncate text-label text-[color:var(--map-panel-text-tertiary)]">
+                        {labels.sourceRecord ? <span className="sr-only">{labels.sourceRecord}: </span> : null}
+                        {[labels.sourceMeasuredAt, labels.sourceKind, labels.sourceCurrentness].filter(Boolean).join(" · ")}
+                      </p>
+                    ) : null}
                   </div>
-                  {/* The failure stands under the pressed button: above the remedy it would push the
-                      button from under the pointer and drop keyboard focus to `<body>`. */}
-                  {projectSourceError ? (
-                    <span
-                      role="status"
-                      data-testid="map-project-source-error"
-                      className="text-[color:var(--color-status-danger)]"
-                    >
-                      {projectSourceError}
-                    </span>
-                  ) : null}
-                  {showProjectSource ? (
-                    <p data-testid="map-project-source-record" className="truncate text-label text-[color:var(--map-panel-text-tertiary)]">
-                      {labels.sourceRecord ? <span className="sr-only">{labels.sourceRecord}: </span> : null}
-                      {[labels.sourceMeasuredAt, labels.sourceKind, labels.sourceCurrentness].filter(Boolean).join(" · ")}
-                    </p>
-                  ) : null}
                 </div>
-              </div>
-            ) : null}
-            {editMode === "describe" && onSaveDescription ? (
-              <InPlaceEditor
-                multiline
-                label={tEdit("describeLabel")}
-                initial={definition ?? ""}
-                testId="map-detail-panel-describe"
-                onSave={onSaveDescription}
-                onDone={() => setEditMode(null)}
-              />
-            ) : (
-              <MeaningZone definition={definition} />
-            )}
-          </div>
+              ) : null}
+              {editMode === "describe" && onSaveDescription ? (
+                <InPlaceEditor
+                  multiline
+                  label={tEdit("describeLabel")}
+                  initial={definition ?? ""}
+                  testId="map-detail-panel-describe"
+                  onSave={onSaveDescription}
+                  onDone={() => setEditMode(null)}
+                />
+              ) : definitionUnread ? null : (
+                <MeaningZone definition={definition} />
+              )}
+            </div>
+          )}
 
           {codeRow ? <CodeRow row={codeRow} /> : null}
 
-          <hr className="h-px border-0 bg-[color:var(--map-panel-zone-divider)]" />
+          {meaningEmpty && judgmentItems.length === 0 ? null : (
+            <hr className="h-px border-0 bg-[color:var(--map-panel-zone-divider)]" />
+          )}
 
           <RelationsZone
             kind={kind}
@@ -570,7 +577,12 @@ function InPlaceEditor({
     value,
     autoFocus: true,
     disabled: saving,
-    onFocus: (event: { currentTarget: HTMLInputElement | HTMLTextAreaElement }) => event.currentTarget.select(),
+    onFocus: ({ currentTarget: field }: { currentTarget: HTMLInputElement | HTMLTextAreaElement }) => {
+      // A name is retyped; a paragraph is amended, and one keystroke over a selected one would replace it all.
+      // At its start, the part in view: a caret below the fold would take the first keystroke out of sight.
+      if (multiline) field.setSelectionRange(0, 0);
+      else field.select();
+    },
     onKeyDown: handleKeyDown,
     "data-testid": testId,
   };

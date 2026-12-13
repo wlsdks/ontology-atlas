@@ -20,8 +20,13 @@ routes: [/topology]
   is its capability; pressing it selects the owner. The time fact is the
   confirmation date while a person's confirmation still matches the file,
   else the changed label inside the recent window, else nothing.
-- The definition shows as written, without a label, cut at three lines and
+- The definition shows as written, without a label, cut at six lines and
   opened in place by a press. A concept without one says so in a quiet line.
+  When the document holds one the panel cannot read as a paragraph (a table
+  or HTML runs into it, or it sits under a heading such as `## Summary`), the
+  panel says nothing of it and offers no description edit; **Details** shows
+  the document. The edit replaces exactly the paragraph the panel shows, and
+  opens with the caret at its start, nothing selected.
 - A judgment row stands between the header and the definition only when a
   fact holds, in this order: the document is marked for a person to decide
   (with its note, two lines), a confirmation the file has since outgrown, a

@@ -82,4 +82,13 @@ describe("resolveAuthoredDescription", () => {
   it("returns null when no doc is found for the project slug", () => {
     expect(resolveAuthoredDescription(undefined)).toBeNull();
   });
+
+  it("keeps the first sentence of a long opening paragraph, and refuses one cut short", () => {
+    const named = { slug: "ontology-atlas", name: "Ontology Atlas" } as never;
+    const long = (first: string) => ({ ...doc({}), definitionPreview: `${first} ${"It keeps more detail here. ".repeat(20)}` }) as VaultDoc;
+    const sentence = "Ontology Atlas maps what a codebase builds and what each change affects.";
+    expect(resolveAuthoredDescription(long(sentence), named)).toBe(sentence);
+    expect(resolveAuthoredDescription(long(`Ontology Atlas ${"maps code ".repeat(40)}.`), named)).toBeNull();
+    expect(resolveAuthoredDescription(long(`Ontology Atlas ${"지".repeat(400)}.`), named)).toBeNull();
+  });
 });

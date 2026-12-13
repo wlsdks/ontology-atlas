@@ -397,6 +397,7 @@ export function TopologyInspectorSurfaces({
               kind={panelDatasheetModel.kind}
               owner={panelDatasheetModel.owner}
               definition={panelDatasheetModel.definition}
+              definitionUnread={panelDatasheetModel.definitionUnread}
               review={conceptReview}
               powered={panelDatasheetModel.powered}
               summaryStaleness={
@@ -485,7 +486,7 @@ export function TopologyInspectorSurfaces({
                     : undefined
               }
               onRename={conceptWritable ? renameConcept : undefined}
-              onSaveDescription={conceptWritable ? saveConceptDescription : undefined}
+              onSaveDescription={conceptWritable && !panelDatasheetModel.definitionUnread ? saveConceptDescription : undefined}
               deleteConcept={conceptWritable ? { referrers: deleteReferrers, onDelete: deleteConcept } : undefined}
               onAskAgent={() => askAgentAboutSelectedNode(changedEvidence)}
               suppressPrimaryAction={acpPresentationVisible}

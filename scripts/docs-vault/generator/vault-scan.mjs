@@ -235,6 +235,7 @@ export async function scanVaultDir(
       title,
       body,
     });
+    const definitionPreview = buildDefinitionPreview(body, frontmatter);
     const nextDoc = {
       slug,
       path: relPath,
@@ -245,7 +246,10 @@ export async function scanVaultDir(
       ...(diagnostics && diagnostics.length > 0 ? { diagnostics } : {}),
       headings,
       excerpt: buildExcerpt(body),
-      definitionPreview: buildDefinitionPreview(body, frontmatter),
+      definitionPreview,
+      ...(meaningCodes && !definitionPreview && meaningRules.hasDefinitionProse(body)
+        ? { definitionUnread: true }
+        : {}),
       // `null` is recorded, not dropped: "nobody asked" and "asked and clean" must not
       // read the same downstream.
       ...(meaningCodes === undefined ? {} : { meaningFindings: meaningCodes }),

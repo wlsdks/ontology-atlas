@@ -402,43 +402,75 @@ export function extractHeadings(body: string): HeadingInfo[] {
   return out;
 }
 
-export function buildDefinitionPreview(
-  body: string,
-  frontmatter: Record<string, unknown>,
-  max = 320,
-): string | undefined {
-  const titles = Object.entries(frontmatter).flatMap(([key, value]) =>
+/** Every recorded name of a document: a first heading that spells one is its title, not content. */
+export function recordedTitles(frontmatter: Record<string, unknown>): string[] {
+  return Object.entries(frontmatter).flatMap(([key, value]) =>
     (key === 'title' || key.startsWith('display_')) && typeof value === 'string' ? [value.trim()] : [],
   );
+}
+
+export interface LeadParagraph {
+  /** The paragraph as one line, whole; `''` when there is none or it cannot be read safely. */
+  text: string;
+  /** A block this reader cannot join into a sentence sits where the paragraph would be. */
+  unsafe: boolean;
+  /** Its lines in the body, `end` exclusive; equal when a new paragraph would go in at `start`. */
+  start: number;
+  end: number;
+}
+
+/**
+ * The body's first paragraph after the title heading and an optional `## Definition`. The panel
+ * shows this text and its editor replaces these lines, so an edit never touches words it did not show.
+ */
+export function readLeadParagraph(body: string, titles: readonly string[]): LeadParagraph {
   const lines = bodyLines(body, true);
+  let at = 0;
   let current = lines.next();
-  while (!current.done && !current.value.trim()) current = lines.next();
+  const step = () => {
+    current = lines.next();
+    at += 1;
+  };
+  const skipBlank = () => {
+    while (!current.done && !current.value.trim()) step();
+  };
+  skipBlank();
   const heading = current.value?.match(/^ {0,3}#\s+(.+?)(?:\s+#+)?\s*$/);
   if (heading && titles.includes(heading[1].trim())) {
-    current = lines.next();
-    while (!current.done && !current.value.trim()) current = lines.next();
+    step();
+    skipBlank();
   }
   if (current.value && /^ {0,3}##[ \t]+Definition(?:[ \t]+#+)?[ \t]*$/.test(current.value)) {
-    current = lines.next();
-    while (!current.done && !current.value.trim()) current = lines.next();
+    step();
+    skipBlank();
   }
+  const start = at;
+  const unsafe: LeadParagraph = { text: '', unsafe: true, start, end: start };
   const paragraph: string[] = [];
-  for (; !current.done; current = lines.next()) {
+  for (; !current.done; step()) {
     const line = current.value;
     const trimmed = line.trim();
     if (!trimmed) break;
-    if (/^(?:=+|-+)\s*$/.test(trimmed) || /^\|?\s*:?-{3,}/.test(trimmed)) return undefined;
+    if (/^(?:=+|-+)\s*$/.test(trimmed) || /^\|?\s*:?-{3,}/.test(trimmed)) return unsafe;
     if (/^(?: {4}|\t)/.test(line)) {
-      if (!paragraph.length) return undefined;
+      if (!paragraph.length) return unsafe;
       paragraph.push(trimmed);
       continue;
     }
-    if (/^(?:\||<|!\[|\[[^\]]+\]:)/.test(trimmed)) return undefined;
+    if (/^(?:\||<|!\[|\[[^\]]+\]:)/.test(trimmed)) return unsafe;
     if (/^(?:#{1,6}(?:\s|$)|>|`{3,}|~{3,}|[-+*]\s|\d+[.)]\s|(?:\*\s*){3,}$|(?:_\s*){3,}$)/.test(trimmed)) break;
     paragraph.push(trimmed);
   }
-  const preview = paragraph.join(' ').replace(/\s+/g, ' ').trim();
-  return preview && preview.length <= max ? preview : undefined;
+  const text = paragraph.join(' ').replace(/\s+/g, ' ').trim();
+  return { text, unsafe: false, start, end: start + paragraph.length };
+}
+
+/** The whole first paragraph, however long; a surface that needs less shortens it itself. */
+export function buildDefinitionPreview(
+  body: string,
+  frontmatter: Record<string, unknown>,
+): string | undefined {
+  return readLeadParagraph(body, recordedTitles(frontmatter)).text || undefined;
 }
 
 export function buildExcerpt(body: string, max = 320): string {

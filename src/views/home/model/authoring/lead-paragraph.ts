@@ -1,13 +1,12 @@
+import { readLeadParagraph } from "@/shared/lib/vault-document/parse-frontmatter";
+
 /**
- * The concept panel's description is the body's first paragraph after the title heading (and an
- * optional `## Definition`), the same paragraph `buildDefinitionPreview` reads back. These edit
- * that paragraph and that heading in the raw file, leaving every other byte alone.
+ * The concept panel's description is the paragraph `readLeadParagraph` finds. These edit that
+ * paragraph and the title heading in the raw file, leaving every other byte alone.
  */
 
 const FRONTMATTER = /^---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/;
 const TITLE_HEADING = /^ {0,3}#\s+(.+?)(?:\s+#+)?\s*$/;
-const DEFINITION_HEADING = /^ {0,3}##[ \t]+Definition(?:[ \t]+#+)?[ \t]*$/;
-const BLOCK_START = /^\s*(?:#{1,6}(?:\s|$)|>|`{3,}|~{3,}|[-+*]\s|\d+[.)]\s|\||<)/;
 
 function splitBody(raw: string): { head: string; lines: string[] } {
   const match = raw.match(FRONTMATTER);
@@ -21,26 +20,21 @@ function skipBlank(lines: readonly string[], from: number): number {
   return i;
 }
 
+/** Writes nothing when the opening cannot be read safely: the panel did not show those words. */
 export function replaceLeadParagraph(raw: string, next: string, titles: readonly string[]): string {
   const { head, lines } = splitBody(raw);
-  let i = skipBlank(lines, 0);
-  const heading = lines[i]?.match(TITLE_HEADING);
-  if (heading && titles.includes(heading[1].trim())) i = skipBlank(lines, i + 1);
-  if (lines[i] !== undefined && DEFINITION_HEADING.test(lines[i])) i = skipBlank(lines, i + 1);
+  const { start, end, unsafe } = readLeadParagraph(raw.slice(head.length), titles);
+  if (unsafe) return raw;
   const text = next.trim().replace(/\s*\n\s*/g, " ");
 
-  let end = i;
-  if (i < lines.length && !BLOCK_START.test(lines[i])) {
-    while (end < lines.length && lines[end].trim() && (end === i || !BLOCK_START.test(lines[end]))) end += 1;
-  }
-  if (end > i) {
-    if (text) lines.splice(i, end - i, text);
-    else lines.splice(i, skipBlank(lines, end) - i);
+  if (end > start) {
+    if (text) lines.splice(start, end - start, text);
+    else lines.splice(start, skipBlank(lines, end) - start);
   } else if (text) {
-    const insert = i < lines.length && lines[i] !== "" ? [text, ""] : [text];
-    if (i > 0 && lines[i - 1].trim()) insert.unshift("");
-    lines.splice(i, 0, ...insert);
-    if (i + insert.length >= lines.length) lines.push("");
+    const insert = start < lines.length && lines[start] !== "" ? [text, ""] : [text];
+    if (start > 0 && lines[start - 1].trim()) insert.unshift("");
+    lines.splice(start, 0, ...insert);
+    if (start + insert.length >= lines.length) lines.push("");
   }
   return head + lines.join("\n");
 }

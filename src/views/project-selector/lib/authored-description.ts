@@ -28,8 +28,8 @@ function resolveBodyDefinition(
   project?: Pick<Project, "name" | "displayNames"> | null,
 ): string | null {
   if (!doc || !project) return null;
-  // 320 is the definition preview's own length, so the whole first sentence fits.
-  const sentence = compactOntologyDescription(buildExcerpt(doc.definitionPreview ?? ''), 320);
+  // One more than the excerpt's 320, for its ellipsis: a sentence cut there must keep that mark and be refused.
+  const sentence = compactOntologyDescription(buildExcerpt(doc.definitionPreview ?? '', 320), 321);
   // A sentence that does not end inside the preview is a cut, not a definition.
   if (!sentence || !/[.!?。！？]$/u.test(sentence)) return null;
   const names = [project.name, doc.title, ...Object.values(project.displayNames ?? {})]

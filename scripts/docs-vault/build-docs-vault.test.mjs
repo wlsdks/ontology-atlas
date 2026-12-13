@@ -440,7 +440,7 @@ test('generated manifests retain eligible definitions without flattening boundar
     ['inferred-title', '', '# Excludes\nPersisting a report.', undefined],
     ['section', 'title: Retry\n', '## Excludes\nPersisting a report.', undefined],
     ['list', 'title: Retry\n', '- Persisting a report.', undefined],
-    ['long', 'title: Retry\n', 'A retry is allowed. '.repeat(20) + 'But this is uncertain.', undefined],
+    ['long', 'title: Retry\n', 'A retry is allowed. '.repeat(20) + 'But this is uncertain.', 'A retry is allowed. '.repeat(20) + 'But this is uncertain.'],
   ];
   try {
     await mkdir(path.join(root, 'docs'));
