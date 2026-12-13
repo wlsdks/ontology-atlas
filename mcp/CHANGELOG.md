@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Changed — a graph after an edit is patched, not compiled again (2026-12-13)
+
+- When the files that changed since the last graph call keep what node identity is
+  made of (their slug, whether they are nodes, `uid:`, `merged_uids:` and `slug:`), the
+  server reads only those files again and fits their edges and issues into the graph
+  it kept; otherwise it compiles the vault as before. Answers and `graphHash` are
+  unchanged. On a 50,000-file vault the first graph call after a one-file edit takes
+  220 to 280 ms of CPU, from 650 to 900.
+
 ### Changed — a first load judges bodies with less work (2026-12-13)
 
 - Each body's checks normalize a heading once, match heading names without building

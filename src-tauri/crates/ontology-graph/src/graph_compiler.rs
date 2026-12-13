@@ -210,6 +210,41 @@ fn listed_aliases(
     (aliases, ambiguous)
 }
 
+/// The lines of `document`'s frontmatter the reader could not honour, and its relation keys that
+/// are not lists, as issues.
+pub(crate) fn malformed_issues(document: &LoadedDocument, issues: &mut Vec<CompileIssue>) {
+    let mut reported: Vec<&str> = Vec::new();
+    for diagnostic in document.diagnostics() {
+        if diagnostic.code != DiagnosticCode::MalformedFrontmatterLine {
+            continue;
+        }
+        reported.push(&diagnostic.message);
+        issues.push(CompileIssue::MalformedFrontmatterLine {
+            slug: document.slug().to_string(),
+            line: Some(diagnostic.line),
+            message: diagnostic.message.clone(),
+        });
+    }
+    for key in GRAPH_ARRAY_KEYS {
+        let is_not_a_list = document
+            .frontmatter()
+            .get(key)
+            .is_some_and(|value| value.as_list().is_none());
+        if !is_not_a_list {
+            continue;
+        }
+        let named = format!("graph relation `{key}:`");
+        if reported.iter().any(|message| message.contains(&named)) {
+            continue;
+        }
+        issues.push(CompileIssue::MalformedFrontmatterLine {
+            slug: document.slug().to_string(),
+            line: None,
+            message: format!("Frontmatter graph relation `{key}:` must be an array."),
+        });
+    }
+}
+
 /// Compiles `documents`, which are every document of the vault in the vault's own order.
 pub fn compile(documents: &[LoadedDocument]) -> Result<CompiledGraph, IdentityError> {
     let node_documents = node_documents(documents);
@@ -249,43 +284,19 @@ pub fn compile(documents: &[LoadedDocument]) -> Result<CompiledGraph, IdentityEr
         })
         .collect();
     for document in documents {
-        let mut reported: Vec<&str> = Vec::new();
-        for diagnostic in document.diagnostics() {
-            if diagnostic.code != DiagnosticCode::MalformedFrontmatterLine {
-                continue;
-            }
-            reported.push(&diagnostic.message);
-            issues.push(CompileIssue::MalformedFrontmatterLine {
-                slug: document.slug().to_string(),
-                line: Some(diagnostic.line),
-                message: diagnostic.message.clone(),
-            });
-        }
-        for key in GRAPH_ARRAY_KEYS {
-            let is_not_a_list = document
-                .frontmatter()
-                .get(key)
-                .is_some_and(|value| value.as_list().is_none());
-            if !is_not_a_list {
-                continue;
-            }
-            let named = format!("graph relation `{key}:`");
-            if reported.iter().any(|message| message.contains(&named)) {
-                continue;
-            }
-            issues.push(CompileIssue::MalformedFrontmatterLine {
-                slug: document.slug().to_string(),
-                line: None,
-                message: format!("Frontmatter graph relation `{key}:` must be an array."),
-            });
-        }
+        malformed_issues(document, &mut issues);
     }
 
     // Each node's edges are read on every core, then put back in the vault's order: the sort below
     // is stable, so edges with equal keys keep the order a single pass gives them.
     let per_document: Vec<DocumentEdges> = node_documents
         .par_iter()
-        .map(|document| edges_of(document, &by_slug, &names, &ordered))
+        .map(|document| {
+            let from = by_slug.get(document.slug()).copied();
+            edges_of(document, from, &names, |node: NodeId| {
+                ordered.get(node.index()).map(|document| document.slug())
+            })
+        })
         .collect();
     let mut canonicalization_actions = Vec::new();
     let mut edges: Vec<(usize, Range<usize>, Edge)> = Vec::new();
@@ -312,7 +323,48 @@ pub fn compile(documents: &[LoadedDocument]) -> Result<CompiledGraph, IdentityEr
 
     sort_issues(&mut issues);
 
-    let mut nodes: Vec<Node> = ordered.iter().map(|document| node_of(document)).collect();
+    let nodes: Vec<Node> = ordered.iter().map(|document| node_of(document)).collect();
+    Ok(finish(Parts {
+        nodes,
+        edges,
+        names,
+        aliases,
+        ambiguous_aliases,
+        issues,
+        canonicalization_actions,
+        skipped_non_node_count,
+    }))
+}
+
+/// What a compile has made before the counts, the adjacency and the hash are taken from it.
+pub(crate) struct Parts {
+    pub(crate) nodes: Vec<Node>,
+    pub(crate) edges: Vec<Edge>,
+    pub(crate) names: ReferenceIndex<'static, NodeId>,
+    pub(crate) aliases: Vec<AliasEntry>,
+    pub(crate) ambiguous_aliases: Vec<AmbiguousAlias>,
+    pub(crate) issues: Vec<CompileIssue>,
+    pub(crate) canonicalization_actions: Vec<CanonicalizationAction>,
+    pub(crate) skipped_non_node_count: usize,
+}
+
+/// The graph of `parts`: each node's degrees counted from the edges, the adjacency, the counts and
+/// the hash. O(n + e), and the hash.
+pub(crate) fn finish(parts: Parts) -> CompiledGraph {
+    let Parts {
+        mut nodes,
+        edges,
+        names,
+        aliases,
+        ambiguous_aliases,
+        issues,
+        canonicalization_actions,
+        skipped_non_node_count,
+    } = parts;
+    for node in &mut nodes {
+        node.out_degree = 0;
+        node.in_degree = 0;
+    }
     let numbered = || {
         edges
             .iter()
@@ -368,23 +420,25 @@ pub fn compile(documents: &[LoadedDocument]) -> Result<CompiledGraph, IdentityEr
         incoming,
     };
     graph.graph_hash = hash_graph(&graph);
-    Ok(graph)
+    graph
 }
 
 /// What one node document adds to the graph: its edges with their order keys, which lie in its
 /// own `order_keys` text, the references that name no node, and the rewrite its lists need.
-struct DocumentEdges {
-    edges: Vec<(Range<usize>, Edge)>,
-    order_keys: String,
-    dangling: Vec<CompileIssue>,
-    canonicalization: Option<CanonicalizationAction>,
+pub(crate) struct DocumentEdges {
+    pub(crate) edges: Vec<(Range<usize>, Edge)>,
+    pub(crate) order_keys: String,
+    pub(crate) dangling: Vec<CompileIssue>,
+    pub(crate) canonicalization: Option<CanonicalizationAction>,
 }
 
-fn edges_of(
+/// The edges `document` draws as node `from`, when it is one, each reference resolved by `names`
+/// and named by `slug_of` the slug of the node it reaches.
+pub(crate) fn edges_of<'a>(
     document: &LoadedDocument,
-    by_slug: &HashMap<&str, NodeId>,
+    from: Option<NodeId>,
     names: &ReferenceIndex<'static, NodeId>,
-    ordered: &[&LoadedDocument],
+    slug_of: impl Fn(NodeId) -> Option<&'a str>,
 ) -> DocumentEdges {
     let frontmatter = document.frontmatter();
     let mut keys = Vec::new();
@@ -417,7 +471,7 @@ fn edges_of(
             expected_mtime: document.modified_ms().unwrap_or(0.0),
         }),
     };
-    let Some(&from) = by_slug.get(document.slug()) else {
+    let Some(from) = from else {
         return read;
     };
     for neighbor in neighbor_refs(frontmatter) {
@@ -436,7 +490,7 @@ fn edges_of(
                 reference: neighbor.reference.clone(),
             });
         }
-        let resolved_slug = resolved.and_then(|node| ordered.get(node.index()).map(|d| d.slug()));
+        let resolved_slug = resolved.and_then(&slug_of);
         let to_name = resolved_slug.unwrap_or(neighbor.reference.as_str());
         let key_start = read.order_keys.len();
         for (part, text) in [
@@ -469,7 +523,7 @@ fn edges_of(
     read
 }
 
-fn node_of(document: &LoadedDocument) -> Node {
+pub(crate) fn node_of(document: &LoadedDocument) -> Node {
     let frontmatter = document.frontmatter();
     let mut merged_uids: Vec<String> = frontmatter
         .list("merged_uids")

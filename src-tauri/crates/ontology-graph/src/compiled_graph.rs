@@ -339,7 +339,7 @@ impl Serialize for Aliases<'_> {
 
 /// Where in `items` the key is exactly `name`, when `items` are in collation order of their keys.
 /// Strings that collate alike but differ sit side by side, so that run is searched.
-fn find_exact<T>(items: &[T], name: &str, key: impl Fn(&T) -> &str) -> Option<usize> {
+pub(crate) fn find_exact<T>(items: &[T], name: &str, key: impl Fn(&T) -> &str) -> Option<usize> {
     let start = items.partition_point(|item| compare_text(key(item), name) == Ordering::Less);
     let run = items
         .get(start..)?
