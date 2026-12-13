@@ -64,8 +64,8 @@ test.describe("download — still", () => {
         (el) => [...el.querySelectorAll("*")].filter((n) => getComputedStyle(n).visibility === "hidden").length,
       );
       expect(hidden, "part of the headline is hidden without a script").toBe(0);
-      // Both doors, Codebase then FDE, each with a described picture and its caption.
-      const doors = page.getByTestId("gateway-doors").locator(":scope > li");
+      // Both sections, Codebase then the organization folder, each with a described picture and its caption.
+      const doors = page.getByTestId("gateway-doors").locator(":scope > section");
       await expect(doors).toHaveCount(2);
       await expect(doors.nth(0)).toHaveAttribute("data-testid", "gateway-door-code");
       for (const door of await doors.all()) {

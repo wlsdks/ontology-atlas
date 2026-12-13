@@ -18,16 +18,14 @@
   "demoPlay": "Play",
   "demoExpand": "Watch full screen",
   "hero": {
-    "titleLine1": "One Markdown folder,",
-    "titleLine2": "kept by you and your coding agents.",
-    "lead": "Atlas is a desktop app for a folder of plain Markdown files about your code or about a customer's organization. It draws the folder as maps and screens on your computer, and your coding agent reads and writes the same files.",
+    "titleLine1": "Your coding agent says it's done.",
+    "titleLine2": "See which parts of your code it touched, on the map you both keep.",
+    "lead": "Know what to recheck after your coding agent's work. Once the agent has drawn the map, Atlas marks each part whose code was committed again since it was written down. The map records what your code does and why, as Markdown files in your repository that you and your agent both read and edit.",
     "network": "Atlas has no account and no backend of its own. A coding agent you connect talks to its own provider, and the app asks ontologyatlas.com whether a newer version exists unless you turn off Check for updates automatically."
   },
   "doors": {
-    "label": "Two kinds of folder",
     "code": {
       "title": "Codebase",
-      "for": "For a developer who works with Claude Code or Codex",
       "body": "An atlas folder in your repository holds one Markdown file per concept: what a part of the code does, why it is built that way, and what depends on it. Your coding agent drafts the first ones from the code in one run; take back any you do not want in the app, or leave it out of your commit.",
       "points": {
         "map": "Map: the concepts drawn on your computer. When code changes after its concept was written, the map marks that concept for a recheck.",
@@ -39,8 +37,7 @@
       "cue": "A commit changes <file>write_checkpoint.rs</file>"
     },
     "fde": {
-      "title": "FDE",
-      "for": "For a forward deployed engineer, or anyone placed inside a customer's organization",
+      "title": "An organization folder, for forward deployed engineers",
       "body": "An organization folder holds how the customer actually works. Your coding agent reads your notes and the documents they hand over and writes claims, each keeping whether it was written, said or seen, when, and the exact words. No code is read. The folder stays on your computer as plain files you can hand over; what your coding agent reads goes to that agent's provider.",
       "points": {
         "today": "Today: what to check first each morning, which promises fall due, and whom to ask what.",
