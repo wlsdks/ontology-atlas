@@ -33,7 +33,9 @@ the contract check, with a line saying how many of each matched; the headers kee
 folder's totals. **New page** starts a page a person writes by hand — the contract's
 sections, `created_by: human`, empty `sources:` — opens it, and leaves the writing to any
 editor; the folder watcher brings the text back and the list says what the page still
-lacks.
+lacks. A title whose file is already here names the page in that file, and the press opens it;
+a title another file carries names that file, one press away, and may still be created. A
+filter that matches nothing says so where the first page would be.
 
 **Check results, a page in the pane** (2026-09-07). The check's closing block also lists
 its findings — a disagreement, a superseded claim, a missing link — each with the pages it

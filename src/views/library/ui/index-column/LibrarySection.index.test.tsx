@@ -30,14 +30,14 @@ const MODEL = {
 
 type ReportProp = { count: number; open: boolean; onOpen: () => void; running?: boolean; unseen?: boolean };
 
-function Harness({ onNewPage = null, report = null, model = MODEL }: { onNewPage?: ((title: string) => void) | null; report?: ReportProp | null; model?: LibraryUiModel }) {
+function Harness({ onNewPage = null, onSelect = () => {}, report = null, model = MODEL }: { onNewPage?: ((title: string) => void) | null; onSelect?: (slug: string) => void; report?: ReportProp | null; model?: LibraryUiModel }) {
   const t = useTranslations("library");
   return (
     <LibrarySection
       model={model}
       selectedSlug={null}
       selectedSourcePath={null}
-      onSelect={() => {}}
+      onSelect={onSelect}
       onOpenSource={() => {}}
       sourceHandles={new Map()}
       vaultScope="test"
@@ -93,6 +93,35 @@ describe("the wiki half of the column is an index: a tool row, two views, the gr
     fireEvent.change(title, { target: { value: "Meeting notes" } });
     fireEvent.keyDown(title, { key: "Enter" });
     expect(onNewPage).toHaveBeenCalledWith("Meeting notes");
+  });
+
+  it("says before the press that a title names a page already here, and opens it instead of writing", () => {
+    const onNewPage = vi.fn();
+    const onSelect = vi.fn();
+    const model = { ...MODEL, wikiPages: [{ ...MODEL.wikiPages[0]!, slug: "wiki/C", title: "C" }, { ...MODEL.wikiPages[0]!, slug: "wiki/refund-rules", title: "Refunds" }] } as LibraryUiModel;
+    mount(<Harness onNewPage={onNewPage} onSelect={onSelect} model={model} />);
+    const type = (value: string) => {
+      fireEvent.click(screen.getByTestId("library-new-page"));
+      fireEvent.change(screen.getByTestId("library-new-page-title"), { target: { value } });
+    };
+
+    // "C++" and "C" are one file, and on this disk so are `c.md` and `C.md`.
+    type("C++");
+    expect(screen.getByTestId("library-new-page-note")).toHaveTextContent("This file already holds “C”.");
+    expect(screen.getByTestId("library-new-page-make")).toHaveTextContent("Open page");
+    fireEvent.click(screen.getByTestId("library-new-page-make"));
+    expect(onSelect).toHaveBeenLastCalledWith("wiki/C");
+
+    // The same title in another file: named and one press away, and still allowed.
+    type(" refunds ");
+    expect(screen.getByTestId("library-new-page-make")).toHaveTextContent("Create page");
+    fireEvent.click(screen.getByTestId("library-new-page-open-same-title"));
+    expect(onSelect).toHaveBeenLastCalledWith("wiki/refund-rules");
+    expect(onNewPage).not.toHaveBeenCalled();
+
+    type("Refunds");
+    fireEvent.click(screen.getByTestId("library-new-page-make"));
+    expect(onNewPage).toHaveBeenCalledWith("Refunds");
   });
 
   it("keeps a failed title for retry and Escape cancels without writing, returning focus", async () => {
