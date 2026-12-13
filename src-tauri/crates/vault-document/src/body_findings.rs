@@ -615,4 +615,47 @@ mod tests {
             );
         }
     }
+
+    #[test]
+    fn a_final_sigma_is_lowercased_by_its_neighbours_in_the_whole_text() {
+        // Split before lowercasing, `ΑΣ` would become the title word `ας` and leave five new words.
+        for (title, body) in [
+            ("ας x", "ΑΣ'Α b c d e x x x"),
+            ("ΑΣ'Β x", "ΑΣ b c d e f x x"),
+        ] {
+            let view = view_of("capability", title, body);
+            assert!(!definition_is_missing(title, &view), "{title:?} {body:?}");
+        }
+    }
+
+    #[test]
+    fn a_section_with_a_real_line_after_a_slot_has_content() {
+        let body = "# Pay\n\nIt settles every order against the ledger books today.\n\n\
+                    ## Includes\n\n- <one thing this capability can do>\n- Refunds\n";
+        let codes: Vec<(&str, String)> =
+            body_findings("capability", "capabilities/pay", "Pay", body)
+                .into_iter()
+                .map(|finding| (finding.code, finding.message))
+                .collect();
+        assert!(!codes
+            .iter()
+            .any(|(code, message)| *code == "boundary-missing" && message.contains("Includes")));
+    }
+
+    #[test]
+    fn evidence_limits_are_listed_in_the_order_the_body_gives_them() {
+        let body = "# Shop\n\n## Excludes\n\n- The billing folder was not read\n\
+                    - Webhooks remain outside this scan\n";
+        let message = body_findings("project", "shop", "Shop", body)
+            .into_iter()
+            .find(|finding| finding.code == "epistemic-exclusion")
+            .map(|finding| finding.message)
+            .unwrap_or_default();
+        let first = message.find("billing folder");
+        let second = message.find("Webhooks");
+        assert!(
+            first.is_some() && second.is_some() && first < second,
+            "{message}"
+        );
+    }
 }
