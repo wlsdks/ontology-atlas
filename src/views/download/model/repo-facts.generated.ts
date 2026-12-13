@@ -6,5 +6,5 @@
 export const REPO_FACTS = {
   stars: 181,
   forks: 25,
-  readOn: '2026-12-12',
+  readOn: '2026-12-13',
 } as const;
