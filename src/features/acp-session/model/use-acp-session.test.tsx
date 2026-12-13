@@ -975,8 +975,9 @@ describe('tool input refinement: the real Claude ACP order', () => {
             update: {
               sessionUpdate: 'tool_call',
               toolCallId: 'tool-read-1',
-              title: 'mcp__atlas-vault__get_concept',
-              kind: 'read',
+              title: 'atlas-vault: get_concept',
+              _meta: { claudeCode: { toolName: 'mcp__atlas-vault__get_concept' } },
+              kind: 'other',
               status: 'pending',
             },
           },
@@ -993,8 +994,9 @@ describe('tool input refinement: the real Claude ACP order', () => {
               sessionUpdate: 'tool_call_update',
               toolCallId: 'tool-read-1',
               rawInput: { slug: 'capabilities/mcp-server', body: 'full' },
-              title: 'mcp__atlas-vault__get_concept',
-              kind: 'read',
+              title: 'atlas-vault: get_concept',
+              _meta: { claudeCode: { toolName: 'mcp__atlas-vault__get_concept' } },
+              kind: 'other',
             },
           },
         }),
@@ -1004,6 +1006,7 @@ describe('tool input refinement: the real Claude ACP order', () => {
     await waitFor(() =>
       expect(result.current.events.find((event) => event.id === 'tool-read-1')).toMatchObject({
         kind: 'tool',
+        title: 'mcp__atlas-vault__get_concept',
         status: 'pending',
         rawInput: { slug: 'capabilities/mcp-server', body: 'full' },
       }),
@@ -1922,8 +1925,8 @@ describe('writes without a card — in-folder Markdown applies unasked once undo
 
 /**
  * The shapes each adapter puts on the wire for one Atlas tool call, read from the shipped code:
- * claude-agent-acp's `GenericReporter` titles an MCP call with its full `mcp__server__tool` name,
- * kind `other`, and its options are `allow-once`, an optional `allow-with-updates` and `reject`.
+ * claude-agent-acp 0.117.1 titles an MCP call `<server>: <tool>` and names it in `name` and
+ * `_meta.claudeCode.toolName`, kind `other`, and its options are `allow-once`, an optional `allow-with-updates` and `reject`.
  * codex-acp 2.10.0 first reports the call as `tool_call` with `rawInput: {server, tool,
  * arguments}` and `_meta.is_mcp_tool_call`, then forwards the server's write elicitation under
  * the same call id with `_meta.is_mcp_tool_approval` and options `allow_once` and `cancel`.
@@ -1937,7 +1940,10 @@ const ADAPTER_SHAPES = {
         { optionId: 'allow-with-updates', name: "Yes, and don't ask again for atlas-vault commands", kind: 'allow_always' },
         { optionId: 'reject', name: 'No', kind: 'reject_once' },
       ],
-      toolCall: { toolCallId: `toolu_${id}`, title: `mcp__atlas-vault__${tool}`, kind: 'other', rawInput: args },
+      toolCall: {
+        toolCallId: `toolu_${id}`, title: `atlas-vault: ${tool}`, kind: 'other', rawInput: args, name: `mcp__atlas-vault__${tool}`,
+        _meta: { claudeCode: { toolName: `mcp__atlas-vault__${tool}`, mcpServer: { name: 'atlas-vault', source: 'dynamic' } } },
+      },
     },
   })],
   'codex-acp': (id: number, tool: string, args: Record<string, unknown>) => [

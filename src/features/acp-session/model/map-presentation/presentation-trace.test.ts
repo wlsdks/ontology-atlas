@@ -84,6 +84,16 @@ function buildTrace(
 }
 
 describe('ACP ontology DNA presentation trace', () => {
+  it("counts Claude's Atlas reads, which it reports as `other`, and still blocks an unnamed tool of that kind", () => {
+    const asOther = (events: AcpEvent[]) =>
+      events.map((event) => (event.kind === 'tool' ? { ...event, toolKind: 'other' } : event));
+    expect(buildTrace({ events: asOther(sourceHiddenTurn(citedAnswer)) }).status).toBe('ready');
+
+    const withStranger = asOther(sourceHiddenTurn(citedAnswer));
+    withStranger.splice(2, 0, read('stranger', 'x', { title: 'mcp__other__get_concept', toolKind: 'other' }));
+    expect(buildTrace({ events: withStranger }).status).toBe('blocked');
+  });
+
   it('turns a completed source-hidden turn into scenes where citations and real read tool ids are bound', () => {
     const result = buildTrace();
 

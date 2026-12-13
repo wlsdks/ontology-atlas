@@ -239,11 +239,13 @@ export function buildAcpPresentationTrace({
     }
     const call = parseAtlasToolCall(tool.title, tool.rawInput);
     const observedReadKind = tool.toolKind === 'read' || tool.toolKind === 'search';
+    // Claude reports every MCP tool as `other`; the row's title is then the tool's structured name.
+    const observedClaudeMcpKind = call?.titleStyle === 'double-underscore' && tool.toolKind === 'other';
     const observedCodexMcpKind = call?.titleStyle === 'envelope' && tool.toolKind === 'execute';
     if (
       !call
       || !PRESENTATION_READ_TOOLS.has(call.name)
-      || (!observedReadKind && !observedCodexMcpKind)
+      || (!observedReadKind && !observedClaudeMcpKind && !observedCodexMcpKind)
       || !new Set(['completed', 'failed']).has(tool.status)
     ) {
       return {

@@ -9,6 +9,7 @@ import { nextEventId, type AcpEvent } from '../conversation/acp-events';
 import { readReportedPlan, type ReportedPlan } from '../investigation/reported-plan';
 import { modeKeepsGate } from '../session-choices/mode-safety';
 import { readSlashCommands, type AcpSlashCommand } from '../session-choices/slash-commands';
+import { rowTitle } from '../tool-calls/structured-tool-name';
 import { keepToolOutput } from '../tool-calls/tool-output';
 import type { ActiveTurn } from '../turns/acp-turn';
 import { terminalMatchesWriter } from '../work-receipts/work-receipt';
@@ -100,7 +101,7 @@ export function applySessionUpdate(
     push({
       kind: 'tool',
       id: typeof update.toolCallId === 'string' ? update.toolCallId : nextEventId(),
-      title: typeof update.title === 'string' ? update.title : '',
+      title: rowTitle(update) ?? '',
       toolKind: typeof update.kind === 'string' ? update.kind : 'other',
       status: typeof update.status === 'string' ? update.status : 'pending',
       rawInput: update.rawInput,
@@ -116,7 +117,7 @@ export function applySessionUpdate(
     const id = typeof update.toolCallId === 'string' ? update.toolCallId : null;
     const nextStatus = typeof update.status === 'string' ? update.status : null;
     if (!id) return;
-    const nextTitle = typeof update.title === 'string' ? update.title : null;
+    const nextTitle = rowTitle(update);
     const nextToolKind = typeof update.kind === 'string' ? update.kind : null;
     const hasRawInput = update.rawInput !== undefined;
     const hasRawOutput = update.rawOutput !== undefined;
