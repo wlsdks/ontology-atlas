@@ -561,12 +561,12 @@ function EntrySidebar({ entries }: { entries: DocEntry[] }) {
                 href={`#${entry.id}`}
                 title={entry.subject}
                 data-testid={`entry-nav-${entry.id}`}
-                className={controlClass({ shape: "row", size: "sm", className: "gap-2 text-[color:var(--color-text-tertiary)] hover:bg-[color:var(--color-elevated)]" })}
+                className={controlClass({ shape: "row", size: "sm", className: "flex-col items-start gap-0.5 text-[color:var(--color-text-tertiary)] hover:bg-[color:var(--color-elevated)]" })}
               >
                 {entry.version ? (
-                  <span className="shrink-0 font-mono text-[color:var(--color-text-quaternary)]">{entry.version}</span>
+                  <span className="font-mono text-[color:var(--color-text-quaternary)]">{entry.version}</span>
                 ) : null}{' '}
-                <span className="min-w-0 truncate">{entry.subject}</span>
+                <span className="line-clamp-2">{entry.subject}</span>
               </a>
             </li>
           ))}
