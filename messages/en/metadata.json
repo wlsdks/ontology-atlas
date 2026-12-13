@@ -49,6 +49,6 @@
     "connectAgent": "Connect Claude Code, Codex, Cursor or Antigravity to your codebase ontology over MCP, check the connection, and see what the agent can read and write.",
     "growingVault": "Keep your codebase ontology current as code changes: sync after edits, rename with backlinks, catch stale evidence, avoid duplicates, and commit with Git.",
     "trust": "Data, privacy and safety in Ontology Atlas: what stays on your disk, what can leave it and when, MCP agents, and signed macOS and unsigned Windows builds.",
-    "codeSigning": "Ontology Atlas code signing policy: how the macOS, Linux and Windows files are signed, what gets signed, who approves it, and the application to SignPath Foundation."
+    "codeSigning": "Ontology Atlas code signing policy: how the macOS, Linux and Windows files are signed, what gets signed and who approves each signing request."
   }
 }
