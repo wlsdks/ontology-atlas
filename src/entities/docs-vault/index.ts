@@ -35,7 +35,7 @@ export type {
 } from './lib/local-manifest/build-local-manifest';
 export type { BuiltVaultEntry } from './lib/local-manifest/md-entry';
 export { VAULT_SOURCES_DIR, vaultWalkSkipsFolder } from './lib/local-manifest/walk-vault';
-export { buildLibraryModel, createLibraryModelBuilder, sourceNeedsCompile } from './lib/library/vault-library';
+export { buildLibraryModel, createLibraryModelBuilder, isBlankSource, sourceNeedsCompile } from './lib/library/vault-library';
 export type { LibraryModel, LibraryOriginalLink, LibrarySourceRow, LibraryWriteUpLink } from './lib/library/vault-library';
 export { countWikiPages, isWikiPage, newestWikiPage, selectWikiPages } from './lib/library/wiki-page-facts';
 export type { LibraryWikiPage } from './lib/library/wiki-page-facts';

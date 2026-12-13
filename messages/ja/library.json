@@ -364,6 +364,7 @@
     "noFormat": "ファイル",
     "statesAria": "資料の状態：最も多い状態はここで1回だけ示し、例外だけが各行に残ります",
     "needsCompile": "Wikiページがまだないもの{count, number}件",
+    "blankHint": "空のファイルなので、Wikiページに書く内容がありません。",
     "state": {
       "nobody": "なし",
       "not-compiled": {
@@ -714,7 +715,7 @@
     "blockedNoAgent": "このコンピュータには確認済みのコーディングエージェントがなく、ローカルモデルのアドレスも保存されていません。ローカルのアドレスはエージェント › モデルで追加します。",
     "blockedLocalOnly": "ローカルモデルにできるのは、Wikiページの作成だけです。質問と検査には、接続したコーディングエージェントが必要です。",
     "blockedNoSources": "Wikiページを作る資料はまだありません。ステップ1で資料を追加します。",
-    "blockedNothingWaiting": "すべての資料に、今の内容と合うWikiページがあります。",
+    "blockedNothingWaiting": "書くWikiページはもうありません。",
     "transferLocalRemote": "ここに保存されているモデルのアドレスは{host}で、このコンピュータではないため、Wikiページを作りません。作ると文書の内容がそのアドレスへ送られるためです。Atlasが実際に送るリクエストは{file}に記録されます。",
     "close": "閉じる",
     "status": "{step} {state}",
@@ -1089,7 +1090,7 @@
       "leadRunning": "エージェントが上からWikiページを書いています。書き終えた資料はこのリストから消えます。",
       "privacy": "Atlasは資料をどこにも送らず、エージェントに任せた作業だけがそのエージェントのサービスを通ります。",
       "waitingTitle": "ここでWikiページを書く資料",
-      "nextEmpty": "ここにある資料にはすべて、今の内容と合うWikiページがあります。",
+      "nextEmpty": "ここには、書くWikiページはもうありません。",
       "unreadable": "ここで読み込めない資料{count, number}件",
       "showInList": "リストで{count, number}件すべて表示",
       "clear": "すべての資料を表示"

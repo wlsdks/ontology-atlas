@@ -53,13 +53,14 @@ function renderPane(
     compileNote?: string | null;
     compileBlocked?: boolean;
     agentDoor?: boolean;
+    row?: LibrarySourceRow;
   } = {},
 ) {
   function Harness() {
     const t = useTranslations("library");
     return (
       <SourceSummary
-        row={ROW}
+        row={extra.row ?? ROW}
         hash={null}
         passage={null}
         outline={outline}
@@ -218,5 +219,13 @@ describe("the source pane's outline section", () => {
     const reason = screen.getByTestId("library-transfer");
     expect(reason).toHaveClass("text-label");
     expect(reason).not.toHaveClass("text-caption");
+  });
+});
+
+describe("the source pane on an empty file", () => {
+  it("says there is nothing to write from and offers no page to write", () => {
+    const { queryByTestId, getByTestId } = renderPane(null, { row: { ...ROW, bytes: 0 } });
+    expect(getByTestId("library-source-blank").textContent).toBe(enMessages.library.sources.blankHint);
+    expect(queryByTestId("library-source-compile")).toBeNull();
   });
 });

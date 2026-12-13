@@ -364,6 +364,7 @@
     "noFormat": "文件",
     "statesAria": "来源状态：最常见的状态在此只说明一次，各行只显示例外情况",
     "needsCompile": "{count} 份还没有 Wiki 页面",
+    "blankHint": "此文件是空的，没有可写成 Wiki 页面的内容。",
     "state": {
       "nobody": "无人",
       "not-compiled": {
@@ -714,7 +715,7 @@
     "blockedNoAgent": "本机没有经过确认的编码智能体，也没有保存本地模型地址。本地地址可在智能体 › 模型中添加。",
     "blockedLocalOnly": "本地模型只能生成 Wiki 页面。提问和检查需要已连接的编码智能体。",
     "blockedNoSources": "还没有可用于生成 Wiki 页面的来源。请在第一步添加来源。",
-    "blockedNothingWaiting": "每份来源都有与当前内容一致的 Wiki 页面。",
+    "blockedNothingWaiting": "没有待写的 Wiki 页面了。",
     "transferLocalRemote": "此处保存的模型地址是 {host}，不是本机，因此不会生成 Wiki 页面：否则文档内容会被发送到该地址。Atlas 实际发出的请求都记录在 {file} 中。",
     "close": "关闭",
     "status": "{step}{state}",
@@ -1089,7 +1090,7 @@
       "leadRunning": "代理正在从上往下写 Wiki 页面。写完的来源会从这个列表中移除。",
       "privacy": "Atlas 不会把你的来源发送到任何地方，只有交给智能体的工作会经过该智能体的服务。",
       "waitingTitle": "此处待写页面的来源",
-      "nextEmpty": "这里的每份来源都有与当前内容一致的 Wiki 页面。",
+      "nextEmpty": "这里没有待写的 Wiki 页面了。",
       "unreadable": "这里有 {count, number} 份来源无法读取",
       "showInList": "在列表中显示全部 {count, number} 份",
       "clear": "显示全部来源"

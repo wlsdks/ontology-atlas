@@ -32,9 +32,14 @@ export interface LibrarySourceRow extends VaultSourceFile {
   reviewPages?: string[];
 }
 
+/** A file of no bytes that no page cites: there is nothing to write a page from. A cited one emptied later is `stale`. */
+export function isBlankSource(row: LibrarySourceRow): boolean {
+  return row.bytes === 0 && row.state === 'not-compiled';
+}
+
 /** Source coverage and the currency of every citing page are separate obligations. */
 export function sourceNeedsCompile(row: LibrarySourceRow): boolean {
-  return row.state === 'not-compiled' || row.state === 'stale' || row.state === 'partial' ||
+  return (row.state === 'not-compiled' && !isBlankSource(row)) || row.state === 'stale' || row.state === 'partial' ||
     (row.reviewPages?.length ?? 0) > 0;
 }
 
@@ -43,6 +48,7 @@ export interface LibraryModel {
   wikiPages: LibraryWikiPage[];
   /** Sources in `not-compiled`, `partial` or `stale`: the count Compile acts on. */
   needsCompileCount: number;
+  /** Sources no page cites, less the blank ones (`isBlankSource`). */
   notCompiledCount: number;
   staleCount: number;
   /** Sources every citing page read only part of, with the bytes still matching. */
@@ -272,7 +278,7 @@ export function createLibraryModelBuilder(): (input: LibraryModelInput) => Libra
       sources: sourceRows,
       wikiPages,
       needsCompileCount: count(sourceNeedsCompile),
-      notCompiledCount: count((row) => row.state === 'not-compiled'),
+      notCompiledCount: count((row) => row.state === 'not-compiled' && !isBlankSource(row)),
       staleCount: count((row) => row.state === 'stale'),
       partialCount: count((row) => row.state === 'partial'),
       // `checking` rows are exactly the paths worth hashing; an mtime change drops a cached hash.
