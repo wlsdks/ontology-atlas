@@ -27,9 +27,9 @@ changing what those pages show or how they are built.
   English body and says so; the changelog is English on every locale and says
   so too.
 - **Read what changed recently.** `/changelog` renders the most recent
-  sections of `docs/CHANGELOG.md` with a list of entries to jump between, one
-  line each: the release, then the title cut with an ellipsis (the full title
-  on hover); the date is read in the entry itself. It says how many older
+  sections of `docs/CHANGELOG.md` with a list of entries to jump between: the
+  release, then up to two lines of its title below it (the full title on hover);
+  the date is read in the entry itself. It says how many older
   sections it folded; the full history stays in the repository.
 - **See when a chapter last changed.** An "Updated <date>" line under the
   title gives the last commit to the body the reader's locale renders, in that
