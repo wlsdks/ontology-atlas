@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { IntlProvider } from "use-intl";
 import type React from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -488,6 +488,27 @@ describe("DocsVaultViewer in the Library reader", () => {
     expect(words.querySelector("[data-link-separator]")).toBeNull();
     expect(cited.querySelector("[data-link-separator]")).toBeNull();
     expect(container.querySelectorAll("[data-link-separator]")).toHaveLength(4);
+  });
+
+  it("reads an edited page again through the same reader, keeping the old text until the new one arrives", async () => {
+    let body = "Old sentence.";
+    let deliver = () => {};
+    const getDocContent = vi.fn(() => new Promise<string>((resolve) => { deliver = () => resolve(body); }));
+    const page = (mtime: number) => (
+      <IntlProvider locale="en" messages={enMessages}>
+        <DocsVaultViewer doc={{ ...doc, slug: "wiki/edited", mtime }} vaultSlugs={new Set()} onNavigate={() => {}} getDocContent={getDocContent} />
+      </IntlProvider>
+    );
+    const { rerender } = render(page(1));
+    await act(async () => deliver());
+    expect(screen.getByText("Old sentence.")).toBeInTheDocument();
+
+    body = "New sentence.";
+    rerender(page(2));
+    expect(screen.getByText("Old sentence.")).toBeInTheDocument();
+    await act(async () => deliver());
+    expect(screen.getByText("New sentence.")).toBeInTheDocument();
+    expect(screen.queryByText("Old sentence.")).toBeNull();
   });
 
   it("leaves the tree as it was on a surface without the reader's titles", async () => {

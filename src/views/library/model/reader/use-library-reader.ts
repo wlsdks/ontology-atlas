@@ -43,11 +43,13 @@ export function useLibraryReader({
   const citedPassage = useCitedPassage({
     citation: sourceCitation?.path === selectedSource?.path ? sourceCitation : null,
     handle: sourceCitation ? localVault.sourceHandles.get(sourceCitation.path) : undefined,
+    mtime: selectedSource?.mtime,
     enabled: hasFolder && selectedSource !== null,
   });
   const sourceOutlineState = useSourceOutline({
     path: selectedSource?.path ?? null,
     handle: selectedSource ? localVault.sourceHandles.get(selectedSource.path) : undefined,
+    mtime: selectedSource?.mtime,
     enabled: hasFolder,
   });
   const selectedAnswer = selectedWikiDoc && isRetainedAnswerPath(selectedWikiDoc.slug) ? selectedWikiDoc : null;

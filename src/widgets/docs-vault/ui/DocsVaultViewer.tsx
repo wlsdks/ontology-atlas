@@ -6,6 +6,7 @@ import {
   docsVaultAddress,
   type VaultDoc,
 } from '@/entities/docs-vault';
+import { cn } from '@/shared/lib/cn';
 import { useDelayedVisible } from '@/shared/lib/render-timing/use-presence';
 import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
 import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-reduced-motion';
@@ -88,10 +89,14 @@ export function DocsVaultViewer({
    * (`shared/lib/navigation/route-arrival-memory.ts`), so an edited file is read again. The read below still
    * runs and replaces it.
    */
-  const [raw, setRaw] = useArrivalMemory<string | null>(
+  const [read, setRead] = useArrivalMemory<string | null>(
     `docs-vault-body:${doc.slug}:${doc.mtime ?? 0}`,
     null,
   );
+  // An edit elsewhere changes the key while the page is open: the last body stays until the next arrives.
+  const [painted, setPainted] = useState(read);
+  if (read !== null && read !== painted) setPainted(read);
+  const raw = read ?? painted;
   const [error, setError] = useState<string | null>(null);
   const showSkeleton = useDelayedVisible(raw === null && error === null);
 
@@ -109,8 +114,8 @@ export function DocsVaultViewer({
     return () => cancelAnimationFrame(handle);
   }, [raw, highlightQuery, reducedMotion]);
 
-  // Remounted through key={doc.slug} and the memory is keyed by slug and mtime, so no reset is
-  // needed here.
+  // Remounted through key={doc.slug}, so no reset is needed here. `doc.mtime` is the only sign of an
+  // edit: a partial folder update keeps the handles, and with them `getDocContent`.
   useEffect(() => {
     // No reader yet: the folder's files have not arrived, and the effect runs again when they do.
     if (!getDocContent) return;
@@ -126,7 +131,8 @@ export function DocsVaultViewer({
          * href (`tests/contract/security/wikilink-url-scheme.contract.test.ts`).
          */
         cleaned = rewriteWikilinks(cleaned);
-        setRaw(cleaned);
+        setRead(cleaned);
+        setError(null);
       })
       .catch((caughtError) => {
         if (cancelled) return;
@@ -135,7 +141,7 @@ export function DocsVaultViewer({
     return () => {
       cancelled = true;
     };
-  }, [doc.slug, getDocContent, setRaw]);
+  }, [doc.slug, doc.mtime, getDocContent, setRead]);
 
   const drawnCitations = useRef<ReadonlyMap<string, number>>(NO_CITATIONS);
   useLayoutEffect(() => {
@@ -215,6 +221,10 @@ export function DocsVaultViewer({
     [components, raw, remarkPlugins],
   );
 
+  const columnClass = compactTop
+    ? "mx-auto max-w-[var(--measure-doc-column)] px-6 pb-8 pt-3 md:px-10 md:pb-10 md:pt-3"
+    : "mx-auto max-w-[var(--measure-doc-column)] px-6 py-8 md:px-10 md:py-10";
+
   if (error) {
     return (
       <div className="flex h-full flex-col items-center justify-center gap-2 p-8 text-center">
@@ -228,9 +238,9 @@ export function DocsVaultViewer({
     );
   }
   if (raw === null) {
-    if (!showSkeleton) return <div className="p-8" aria-hidden />;
+    if (!showSkeleton) return <div className={columnClass} aria-hidden />;
     return (
-      <div className="flex flex-col gap-3 p-8" role="status" aria-label={t('loadingLabel')}>
+      <div className={cn(columnClass, 'flex flex-col gap-3')} role="status" aria-label={t('loadingLabel')}>
         <div className="h-3 w-2/3 animate-pulse rounded-micro bg-[color:var(--color-border-soft)]" aria-hidden />
         <div className="h-3 w-1/2 animate-pulse rounded-micro bg-[color:var(--color-overlay-2)]" aria-hidden />
         <div className="h-3 w-5/6 animate-pulse rounded-micro bg-[color:var(--color-overlay-2)]" aria-hidden />
@@ -240,11 +250,7 @@ export function DocsVaultViewer({
   return (
     <article
       data-docs-viewer
-      className={
-        compactTop
-          ? "mx-auto max-w-[var(--measure-doc-column)] px-6 pb-8 pt-3 md:px-10 md:pb-10 md:pt-3"
-          : "mx-auto max-w-[var(--measure-doc-column)] px-6 py-8 md:px-10 md:py-10"
-      }
+      className={columnClass}
     >
       {rendered}
     </article>

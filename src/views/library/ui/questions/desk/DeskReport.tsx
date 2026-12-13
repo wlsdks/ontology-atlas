@@ -150,7 +150,7 @@ function SafeReportMarkdown({ text, sources, onOpenSource, answer = false }: {
           /* On screen the file and its line, as the rows write them; any other anchor shows the
              address as written. Print keeps the address. */
           const place = SHORT_LINE_ANCHOR.test(citation.anchor)
-            ? `${distinguishingPath(citation.path, byName)} · ${passageLabelText(passageLabelFor(citation.anchor, []), citation.anchor, tLibrary)}`
+            ? `${distinguishingPath(citation.path, byName)} · ${passageLabelText(passageLabelFor(citation.anchor, [], citation.path), citation.anchor, tLibrary)}`
             : address;
           return <CitationPress address={address} place={place} labelled={wikilink?.labelled ? children : null}
             path={citation.path} anchor={citation.anchor} answer={answer} onOpenSource={onOpenSource} />;

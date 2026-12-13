@@ -650,16 +650,19 @@
         "heading": "heading: {title}",
         "sheetRow": "sheet {sheet} · row {row}",
         "page": "page {number}",
+        "unheaded": "the part with no heading",
         "anchor": "address {anchor}"
       }
     },
     "hashJustRead": "{hash} · read just now",
     "openedForCitation": "Atlas read this file once, just now, to show the passage the citation names. The text is stored nowhere and is gone when this pane closes; everything else came from the folder listing, or was computed from that same read.",
-    "openedForOutline": "Atlas read this file once, just now, to show the structure below. The text it read is stored nowhere and is gone when this pane closes. Every other value was read from the folder listing or computed from that one read.",
+    "openedForOutline": "Atlas read this file once, just now, to look for its structure. The text it read is stored nowhere and is gone when this pane closes. Every other value was read from the folder listing or computed from that one read.",
     "outline": {
       "title": "Structure",
       "reading": "Reading this file's structure",
       "unreadable": "Atlas does not read the structure of this format. Open the file to see it.",
+      "empty": "This file has no text.",
+      "noHeadings": "This file has no headings.",
       "failed": "This file could not be read, so its structure is unknown.",
       "sheet": "Sheet {sheet} · {rows, plural, one {# row} other {# rows}}",
       "records": "{count, plural, one {# record} other {# records}}",

@@ -650,16 +650,19 @@
         "heading": "제목: {title}",
         "sheetRow": "시트 {sheet} · {row}행",
         "page": "{number}쪽",
+        "unheaded": "제목 없는 부분",
         "anchor": "주소 {anchor}"
       }
     },
     "hashJustRead": "{hash} · 지금 읽은 값",
     "openedForCitation": "인용한 곳을 보여 주려고 Atlas가 이 파일을 방금 한 번 읽었어요. 읽은 글은 어디에도 저장하지 않고 이 화면을 닫으면 사라져요. 나머지 값은 폴더 목록에서 읽었거나 그 한 번 읽은 내용에서 계산한 값이에요.",
-    "openedForOutline": "아래 구성을 보여 주려고 Atlas가 이 파일을 방금 한 번 읽었어요. 읽은 글은 어디에도 저장하지 않고 이 화면을 닫으면 사라져요. 나머지 값은 폴더 목록에서 읽었거나 그 한 번 읽은 내용에서 계산한 값이에요.",
+    "openedForOutline": "구성을 알아보려고 Atlas가 이 파일을 방금 한 번 읽었어요. 읽은 글은 어디에도 저장하지 않고 이 화면을 닫으면 사라져요. 나머지 값은 폴더 목록에서 읽었거나 그 한 번 읽은 내용에서 계산한 값이에요.",
     "outline": {
       "title": "구성",
       "reading": "이 파일의 구성을 읽고 있어요",
       "unreadable": "Atlas는 이 형식의 구성을 읽지 않아요. 파일에서 직접 보세요.",
+      "empty": "이 파일에는 글이 없어요.",
+      "noHeadings": "이 파일에는 제목이 없어요.",
       "failed": "이 파일을 읽지 못해 구성을 알 수 없어요.",
       "sheet": "시트 {sheet} · {rows, number}행",
       "records": "레코드 {count, number}개",
