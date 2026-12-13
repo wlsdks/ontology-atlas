@@ -27,7 +27,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { binaryFileNameForTriple, hostTargetTriple, MCP_BINARY_OUTPUT_DIR } from '../lib/packaging/mcp-binary.mjs';
+import { hostProgramTriple, sidecarPath } from '../packaging/rust-mcp-program.mjs';
 import { generateScaleVault } from './gen-scale-vault.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
@@ -61,7 +61,10 @@ function usage(message) {
 }
 
 function builtBinary() {
-  const path = join(ROOT, MCP_BINARY_OUTPUT_DIR, binaryFileNameForTriple(hostTargetTriple()));
+  // The program's own host target, Linux included, where `pnpm mcp:build-binary` places it.
+  const triple = hostProgramTriple();
+  if (!triple) usage(`no MCP program is built for ${process.platform}/${process.arch}; pass --server=<binary>`);
+  const path = sidecarPath(ROOT, triple);
   if (!existsSync(path)) usage(`--check gates the compiled server; build it with \`pnpm mcp:build-binary\` or pass --server=<binary> (looked for ${path})`);
   return path;
 }
