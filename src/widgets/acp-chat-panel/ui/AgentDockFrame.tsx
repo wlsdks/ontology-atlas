@@ -7,6 +7,7 @@ import { AGENT_DOCK_INSET_SURFACE_CLASS, agentDockReflowStyle, Surface } from "@
 
 import { AcpChatResizeHandle } from "./AcpChatResizeHandle";
 import { AcpDockHeader } from "./AcpDockHeader";
+import { DOCK_SETTLE_FALLBACK_MS } from "../model/dock-settle";
 
 /**
  * The frame a page docks its conversation in, beside the page from `xl` and over it below. The
@@ -183,8 +184,6 @@ export function AgentDockFrame({
   );
 }
 
-/** Outlasts `--agent-panel-reflow-duration` (260ms), so a running transition still ends first. */
-const DOCK_SETTLE_FALLBACK_MS = 400;
 
 /** Runs `settle` once, on the next frame or after the fallback, whichever comes first. */
 function onNextFrameOrTimer(settle: () => void): () => void {
