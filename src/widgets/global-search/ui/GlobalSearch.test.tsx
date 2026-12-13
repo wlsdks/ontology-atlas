@@ -8,6 +8,14 @@ import type { Project } from "@/entities/project";
 import enMessages from "../../../../messages/en.json";
 import { GlobalSearch } from "./GlobalSearch";
 
+const indexHits = vi.hoisted(() => ({ value: undefined as { path: string; rank: number }[] | undefined, roots: [] as (string | null)[] }));
+vi.mock("@/shared/lib/vault-folder/vault-index/use-vault-index-hits", () => ({
+  useVaultIndexHits: ({ rootPath, query }: { rootPath: string | null; query: string }) => {
+    indexHits.roots.push(rootPath);
+    return { hits: rootPath && query.trim() ? indexHits.value : undefined, answeredQuery: query, status: null };
+  },
+}));
+
 /** The search field's accessible name, read from the catalogue rather than pinned as prose. */
 const COMMAND_LABEL = enMessages.searchWidgets.globalSearch.commandLabel;
 
@@ -727,5 +735,47 @@ describe("GlobalSearch — focus leaves with the dialog", () => {
     // `onCloseAutoFocus` decides synchronously on unmount, so no extra wait is needed.
     await waitFor(() => expect(document.querySelector('[role="dialog"]')).toBeNull());
     expect(document.activeElement, "the closing search pulled focus back to its opener").toBe(sheet);
+  });
+});
+
+describe("GlobalSearch over document text", () => {
+  afterEach(() => {
+    indexHits.value = undefined;
+    indexHits.roots = [];
+  });
+
+  const undoNodes = [
+    node({ id: "capability:review", title: "Meaning write review", agentSlug: "capabilities/review" }),
+    node({ id: "capability:undo", title: "Undo store", agentSlug: "capabilities/undo" }),
+    node({ id: "element:ref", title: "Referenced only", kind: "element", agentSlug: "elements/ref", hasOwnDocument: false }),
+  ];
+
+  it("lists a concept whose document holds the words, once, after the ones matched by name", () => {
+    indexHits.value = ["capabilities/undo.md", "elements/ref.md", "README.md", "capabilities/review.md"].map((path, rank) => ({ path, rank }));
+    const onSelectNode = vi.fn();
+    render(<GlobalSearch open onOpenChange={() => {}} nodes={undoNodes} onSelectNode={onSelectNode} textSearchRoot="/vault" />);
+    fireEvent.change(screen.getByRole("combobox"), { target: { value: "undo" } });
+
+    expect(screen.getAllByRole("option").map((row) => row.textContent)).toEqual([
+      expect.stringContaining("Undo store"),
+      expect.stringContaining("Meaning write review"),
+    ]);
+    expect(screen.getByTestId("global-search-text-group")).toHaveTextContent("Meaning write review");
+    expect(screen.getByTestId("global-search-footer-count")).toHaveTextContent("2");
+  });
+
+  it("opens a text match with Enter when nothing matches by name", () => {
+    indexHits.value = [{ path: "capabilities/review.md", rank: 0 }];
+    const onSelectNode = vi.fn();
+    render(<GlobalSearch open onOpenChange={() => {}} nodes={undoNodes} onSelectNode={onSelectNode} textSearchRoot="/vault" />);
+    const field = screen.getByRole("combobox");
+    fireEvent.change(field, { target: { value: "approval card" } });
+    fireEvent.keyDown(field, { key: "Enter" });
+    expect(onSelectNode).toHaveBeenCalledWith(undoNodes[0]);
+  });
+
+  it("asks the index nothing while the palette is closed", () => {
+    render(<GlobalSearch open={false} onOpenChange={() => {}} nodes={undoNodes} onSelectNode={() => {}} textSearchRoot="/vault" />);
+    expect(indexHits.roots.every((root) => root === null)).toBe(true);
   });
 });

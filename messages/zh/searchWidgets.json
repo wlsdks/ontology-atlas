@@ -17,6 +17,7 @@
     "emptyNoMatchFiltered": "在当前筛选条件下，没有与“{query}”匹配的结果。清除上方的筛选可以扩大搜索范围。",
     "groupConceptRecent": "概念 · 最近",
     "groupConceptMatch": "概念 · 匹配",
+    "groupConceptText": "概念 · 文档正文",
     "groupProjectRecent": "项目 · 最近",
     "groupProjectMatch": "项目 · 匹配",
     "hub": "枢纽",

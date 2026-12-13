@@ -17,6 +17,7 @@
     "emptyNoMatchFiltered": "No results match \"{query}\" with the active filters. Clear the filters above to widen the search.",
     "groupConceptRecent": "Concept · recent",
     "groupConceptMatch": "Concept · matches",
+    "groupConceptText": "Concept · in the document",
     "groupProjectRecent": "Project · recent",
     "groupProjectMatch": "Project · matches",
     "hub": "Hub",

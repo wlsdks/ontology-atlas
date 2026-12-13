@@ -17,6 +17,7 @@
     "emptyNoMatchFiltered": "활성 필터 안에서 \"{query}\"와 일치하는 결과가 없어요. 위의 필터를 해제하면 더 넓게 찾아요.",
     "groupConceptRecent": "개념 · 최근",
     "groupConceptMatch": "개념 · 일치",
+    "groupConceptText": "개념 · 문서 본문에 있음",
     "groupProjectRecent": "프로젝트 · 최근",
     "groupProjectMatch": "프로젝트 · 일치",
     "hub": "허브",

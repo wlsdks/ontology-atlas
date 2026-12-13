@@ -18,7 +18,8 @@ import {
   type MeaningfulOntologyKind,
 } from "@/entities/knowledge-graph";
 import { CloseButton, controlClass, HighlightedText } from "@/shared/ui";
-import { isPathLikeTitle, matchProjects } from "../lib/match";
+import { isPathLikeTitle, matchProjects, type OntologySearchPage } from "../lib/match";
+import { useConceptsByText } from "../model/use-concepts-by-text";
 import { useOntologySearchPage } from "../model/use-ontology-search-page";
 import type { OpenVaultRevision } from "@/features/vault-ontology";
 import { describeMatchReason, reasonLineClass } from "../lib/match-reason";
@@ -65,6 +66,8 @@ export interface GlobalSearchProps {
   onMap?: boolean;
   /** Rust's revision of `nodes`, which then ranks them; without it the palette ranks by itself. */
   searchRevision?: OpenVaultRevision | null;
+  /** The open folder's path, whose index finds a concept by the words in its document; app only. */
+  textSearchRoot?: string | null;
 }
 
 /**
@@ -83,6 +86,7 @@ export function GlobalSearch({
   onSelectionFocus,
   onMap = false,
   searchRevision = null,
+  textSearchRoot = null,
 }: GlobalSearchProps) {
   const t = useTranslations("searchWidgets.globalSearch");
   /*
@@ -149,10 +153,21 @@ export function GlobalSearch({
     return ontologyPage.results.filter(({ node }) => node.kind !== "project" || !listed.has(node.id));
   }, [ontologyPage.results, projectResults, onSelectProject]);
   const hiddenProjectRows = ontologyPage.results.length - ontologyResults.length;
+  const listedIds = useMemo(() => new Set(ontologyPage.results.map(({ node }) => node.id)), [ontologyPage.results]);
+  const textResults = useConceptsByText({
+    rootPath: open ? textSearchRoot : null,
+    query: searchedQuery,
+    nodes: drawnNodes,
+    listed: listedIds,
+    kinds: selectedKinds,
+    projectIds: selectedProjectIds,
+  });
   const listsProjects = Boolean(projects && projectResults.length > 0 && onSelectProject);
   const firstRowValue = ontologyResults[0]
     ? `ontology:${ontologyResults[0].node.id}`
-    : listsProjects && projectResults[0] ? `project:${projectResults[0].project.slug}` : "";
+    : listsProjects && projectResults[0]
+      ? `project:${projectResults[0].project.slug}`
+      : textResults[0] ? `ontology:${textResults[0].id}` : "";
   // cmdk picks its first row as the field changes, but the rows follow the field a render later, so
   // that pick names a row of the previous list and Enter would then choose nothing. A pick holds
   // only on the list it was made on; each new list starts on its own first row.
@@ -180,7 +195,7 @@ export function GlobalSearch({
   const scope = scopeName ?? t(placed("scopeFallback"));
   // The footer number is what was found, with the same card-and-node subtraction as `totalCorpus`.
   const projectNodeMatches = ontologyPage.totalByKind.project ?? 0;
-  const totalMatches = ontologyPage.total + Math.max(0, projectPage.total - projectNodeMatches);
+  const totalMatches = ontologyPage.total + Math.max(0, projectPage.total - projectNodeMatches) + textResults.length;
   const hasFilter = selectedKinds.size > 0 || selectedProjectIds.size > 0;
 
   // Project chips come from the projects prop, or from distinct node projectIds when only nodes
@@ -224,6 +239,57 @@ export function GlobalSearch({
     setQuery("");
     setSelectedKinds(new Set());
     setSelectedProjectIds(new Set());
+  };
+
+  const conceptRow = ({ node, matched }: Pick<OntologySearchPage["results"][number], "node" | "matched">) => {
+    // File-path element titles are demoted to mono tertiary, never hidden, because
+    // the path is the row's only label.
+    // Results use the name the map and INDEX draw.
+    const label = node.display ?? node.title;
+    const pathLike = node.kind === "element" && isPathLikeTitle(label);
+    const reason = describeMatchReason({ matched, label, summary: node.summary, query: searchedQuery });
+    return (
+      <Command.Item
+        key={`ontology:${node.id}`}
+        value={`ontology:${node.id}`}
+        onSelect={() => {
+          selectedResultRef.current = true;
+          onSelectNode(node);
+          closeAndClear();
+        }}
+        className="flex min-h-[var(--control-h-lg)] cursor-pointer items-center gap-2 rounded-chip px-3 py-2 text-body-lg text-[color:var(--color-text-secondary)] aria-selected:bg-[color:var(--color-indigo-a14)] aria-selected:text-[color:var(--color-text-primary)]"
+      >
+        {/* The map's own mark for the kind, so a list of one kind does not repeat its name on every row. */}
+        <span data-search-result-kind={node.kind} className="inline-flex w-5 shrink-0 items-center justify-center text-[color:var(--color-text-tertiary)]">
+          <OntologyMapKindGlyph kind={node.kind} />
+          <span className="sr-only">{kindLabel(node.kind)}</span>
+        </span>
+        <div className="flex min-w-0 flex-1 flex-col md:flex-row md:items-center md:gap-2">
+          <span
+            data-search-result-path-like={pathLike ? "true" : undefined}
+            className={cn(
+              "min-w-0 truncate md:flex-1",
+              pathLike
+                ? "font-mono text-body text-[color:var(--color-text-tertiary)]"
+                : "text-[color:var(--color-text-primary)]",
+            )}
+          >
+            <HighlightedText text={label} query={isEmptyQuery ? undefined : searchedQuery} />
+          </span>
+          {reason ? (
+            <span
+              data-search-result-reason={reason.kind}
+              className={cn(
+                reasonLineClass(reason),
+                reason.kind === "id" && "font-mono text-caption",
+              )}
+            >
+              <HighlightedText text={reason.text} query={reason.query} />
+            </span>
+          ) : null}
+        </div>
+      </Command.Item>
+    );
   };
 
   // cmdk's Command.Dialog has no Title or Description, so Radix Dialog is used directly with
@@ -465,56 +531,7 @@ export function GlobalSearch({
                 </span>
               }
             >
-              {ontologyResults.map(({ node, matched }) => {
-                // File-path element titles are demoted to mono tertiary, never hidden, because
-                // the path is the row's only label.
-                // Results use the name the map and INDEX draw.
-                const label = node.display ?? node.title;
-                const pathLike = node.kind === "element" && isPathLikeTitle(label);
-                const reason = describeMatchReason({ matched, label, summary: node.summary, query: searchedQuery });
-                return (
-                  <Command.Item
-                    key={`ontology:${node.id}`}
-                    value={`ontology:${node.id}`}
-                    onSelect={() => {
-                      selectedResultRef.current = true;
-                      onSelectNode(node);
-                      closeAndClear();
-                    }}
-                    className="flex min-h-[var(--control-h-lg)] cursor-pointer items-center gap-2 rounded-chip px-3 py-2 text-body-lg text-[color:var(--color-text-secondary)] aria-selected:bg-[color:var(--color-indigo-a14)] aria-selected:text-[color:var(--color-text-primary)]"
-                  >
-                    {/* The map's own mark for the kind, so a list of one kind does not repeat its name on every row. */}
-                    <span data-search-result-kind={node.kind} className="inline-flex w-5 shrink-0 items-center justify-center text-[color:var(--color-text-tertiary)]">
-                      <OntologyMapKindGlyph kind={node.kind} />
-                      <span className="sr-only">{kindLabel(node.kind)}</span>
-                    </span>
-                    <div className="flex min-w-0 flex-1 flex-col md:flex-row md:items-center md:gap-2">
-                      <span
-                        data-search-result-path-like={pathLike ? "true" : undefined}
-                        className={cn(
-                          "min-w-0 truncate md:flex-1",
-                          pathLike
-                            ? "font-mono text-body text-[color:var(--color-text-tertiary)]"
-                            : "text-[color:var(--color-text-primary)]",
-                        )}
-                      >
-                        <HighlightedText text={label} query={isEmptyQuery ? undefined : searchedQuery} />
-                      </span>
-                      {reason ? (
-                        <span
-                          data-search-result-reason={reason.kind}
-                          className={cn(
-                            reasonLineClass(reason),
-                            reason.kind === "id" && "font-mono text-caption",
-                          )}
-                        >
-                          <HighlightedText text={reason.text} query={reason.query} />
-                        </span>
-                      ) : null}
-                    </div>
-                  </Command.Item>
-                );
-              })}
+              {ontologyResults.map(conceptRow)}
             </Command.Group>
           ) : null}
 
@@ -571,6 +588,19 @@ export function GlobalSearch({
                 </Command.Item>
                 );
               })}
+            </Command.Group>
+          ) : null}
+
+          {textResults.length > 0 ? (
+            <Command.Group
+              data-testid="global-search-text-group"
+              heading={
+                <span className="px-2 pb-1 pt-2 font-mono text-caption uppercase tracking-[var(--tracking-caps-14)] text-[color:var(--color-text-quaternary)]">
+                  {t('groupConceptText')} · {textResults.length}
+                </span>
+              }
+            >
+              {textResults.map((node) => conceptRow({ node }))}
             </Command.Group>
           ) : null}
         </Command.List>

@@ -17,6 +17,7 @@
     "emptyNoMatchFiltered": "現在の絞り込みでは「{query}」に合う結果がありません。上の絞り込みを解除すると、検索範囲が広がります。",
     "groupConceptRecent": "概念 · 最近",
     "groupConceptMatch": "概念 · 一致",
+    "groupConceptText": "概念・文書の本文",
     "groupProjectRecent": "プロジェクト · 最近",
     "groupProjectMatch": "プロジェクト · 一致",
     "hub": "ハブ",
