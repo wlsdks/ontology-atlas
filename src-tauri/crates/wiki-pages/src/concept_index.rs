@@ -13,6 +13,7 @@ use vault_document::{Names, ReferenceIndex, Resolution};
 use crate::wiki_template::{WIKI_DIR, WIKI_SOURCES_DIR};
 
 /// One document of the folder, wiki pages included.
+#[derive(Clone, Copy)]
 pub struct ConceptEntry<'a> {
     /// Vault-relative, without `.md`.
     pub slug: &'a str,

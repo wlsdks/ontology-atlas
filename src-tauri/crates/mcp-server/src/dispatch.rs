@@ -63,6 +63,11 @@ impl<'a> CallContext<'a> {
         self.session.graph()
     }
 
+    /// Each wiki page's own check, kept beside the document cache.
+    pub fn kept_page_checks(&self) -> &crate::tools::KeptPageChecks {
+        self.session.kept_page_checks()
+    }
+
     /// What `list_concepts` counts of the whole vault, kept beside the document cache.
     pub fn vault_counts(&self) -> &crate::tools::KeptForReads<crate::tools::VaultCounts> {
         self.session.vault_counts()

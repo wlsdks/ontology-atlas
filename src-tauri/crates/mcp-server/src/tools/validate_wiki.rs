@@ -4,7 +4,9 @@
 //! Every page is judged against the whole folder, since a page asked about alone would read as an
 //! orphan. Read-only.
 
+use std::cell::OnceCell;
 use std::collections::HashSet;
+use std::sync::Arc;
 
 use answer_format::json::to_string;
 use answer_format::utf16;
@@ -12,6 +14,7 @@ use repository_survey::repo_text;
 use serde::ser::SerializeMap;
 use serde::{Serialize, Serializer};
 use serde_json::Value;
+use vault_document::LoadedDocument;
 use wiki_pages::{
     check_page, is_advisory_code, is_wiki_furniture_slug, judge_folder, ConceptEntry, ConceptIndex,
     Detail, FolderPage, PageCheck, Problem, Values, WIKI_DIR,
@@ -302,25 +305,41 @@ fn judge_pages(
     let read = read_vault(context)?;
     let known_sources: HashSet<String> = read.root.raw_source_paths().into_iter().collect();
     let documents = read.vault.documents();
-    let concepts = ConceptIndex::new(documents.iter().map(|document| ConceptEntry {
-        slug: document.slug(),
-        kind: document.frontmatter().text("kind"),
-        alias: document.frontmatter().text("slug"),
-    }));
+    let entries: Vec<ConceptEntry<'_>> = documents
+        .iter()
+        .map(|document| ConceptEntry {
+            slug: document.slug(),
+            kind: document.frontmatter().text("kind"),
+            alias: document.frontmatter().text("slug"),
+        })
+        .collect();
+    // Built only when a page is judged: a call whose every page is kept needs no index.
+    let concepts: OnceCell<ConceptIndex> = OnceCell::new();
     let wiki_prefix = format!("{WIKI_DIR}/");
     let read_page =
         |slug: &str, file: &confined_files::ConfinedPath| -> Result<PageCheck, ToolError> {
             let raw = page_text(slug, file)?;
-            Ok(check_page(&raw, Some(&known_sources), Some(&concepts)))
+            let concepts = concepts.get_or_init(|| ConceptIndex::new(entries.iter().copied()));
+            Ok(check_page(&raw, Some(&known_sources), Some(concepts)))
         };
 
-    let mut folder: Vec<(String, PageCheck)> = Vec::new();
-    for document in documents {
-        let slug = document.slug();
-        if slug.starts_with(&wiki_prefix) && !is_wiki_furniture_slug(slug) {
-            folder.push((format!("{slug}.md"), read_page(slug, document.file())?));
-        }
-    }
+    let pages: Vec<&LoadedDocument> = documents
+        .iter()
+        .filter(|document| {
+            let slug = document.slug();
+            slug.starts_with(&wiki_prefix) && !is_wiki_furniture_slug(slug)
+        })
+        .collect();
+    let checks = context
+        .kept_page_checks()
+        .checks(&pages, &known_sources, &entries, |page| {
+            read_page(page.slug(), page.file())
+        })?;
+    let mut folder: Vec<(String, Arc<PageCheck>)> = pages
+        .iter()
+        .zip(checks)
+        .map(|(page, check)| (format!("{}.md", page.slug()), check))
+        .collect();
     folder.sort_by(|left, right| utf16::compare(&left.0, &right.0));
     let folder_pages: Vec<FolderPage<'_>> = folder
         .iter()

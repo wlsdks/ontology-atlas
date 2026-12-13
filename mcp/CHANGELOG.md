@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Changed — `validate_wiki` judges only the pages that changed (2026-12-13)
+
+- The server keeps each wiki page's own check for the session and judges a page again
+  only when its file changed, or when the raw sources or the concepts every page is
+  judged against changed; the folder's findings are still worked out on every call.
+  Answers are unchanged. On a 50,000-file library vault a repeat call takes 105 ms of
+  CPU, not 576, and a call after one page is edited 117 ms, not 565; resident memory
+  grows by about 6 MB.
+
 ### Changed — a write names one next step (2026-11-28)
 
 - `rename_concept`, `merge_concepts`, `delete_concept` and `absorb_document` answer
