@@ -138,7 +138,7 @@ function installDesktopGit({
   // `git_fetch` answers with a code now, not a sentence: only the screen knows the
   // reader's language, and only the screen already holds `ahead`/`behind`.
   fetch = { ok: true, upstream: "origin/main", ahead: 2, behind: 0, summary: "remote-diverged" },
-  pull = { ok: true, upstream: "origin/main", summary: "1개 받아옴" },
+  pull = { ok: true, upstream: "origin/main", changedFiles: 1 },
   /** The whole document at a point in time; `null` means unreadable whole, so the reader draws hunks. */
   documentDiff = null as unknown,
   restore = (args: Record<string, unknown>) => ({
@@ -1029,6 +1029,8 @@ describe("AtlasGitPanel remote actions Fetch, Pull and Push", () => {
         tauriApiMock.invoke.mock.calls.filter(([c]) => c === "git_pull"),
       ).toHaveLength(1),
     );
+    // Counted files in the reader's language, never a line of git's own output.
+    expect(await screen.findByTestId("atlas-git-remote-notice")).toHaveTextContent("저장소에서 파일 1개가 바뀌었어요");
   });
 
   it("keeps Push enabled without pending changes to send existing commits", async () => {
@@ -2955,7 +2957,7 @@ describe("AtlasGitPanel — review fixes on the track", () => {
     });
     return { promise, resolve };
   };
-  const PULLED = { ok: true, upstream: "origin/main", summary: "1개 받아옴" };
+  const PULLED = { ok: true, upstream: "origin/main", changedFiles: 1 };
 
   it("a pull that stops on a conflict says so, and the unfinished merge holds every press", async () => {
     let attempted = false;

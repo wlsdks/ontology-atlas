@@ -28,7 +28,7 @@ test("Pull reads plainly at the repository root and the remote row opens its sco
     runtime.__TAURI_INTERNALS__.invoke = (command, args) => {
       if (command === "git_pull") {
         runtime.__pullCount += 1;
-        return Promise.resolve({ ok: true, upstream: "origin/main", summary: "updated" });
+        return Promise.resolve({ ok: true, upstream: "origin/main", changedFiles: 1 });
       }
       return original(command, args);
     };
