@@ -22,7 +22,8 @@ interface Answer {
  * The one way a screen searches inside documents: the installed app's index, asked again when the
  * query settles, as the first build grows, and after each pass that indexed an edit. On the web, with
  * no folder, or when `enabled` is false, `hits` is undefined and `status` null; callers then match
- * titles, summaries and tags only.
+ * titles, summaries and tags only. `settling` is true until the index answers or refuses the query as
+ * typed, so a caller does not say nothing matches before it has been asked.
  */
 export function useVaultIndexHits({
   rootPath,
@@ -34,11 +35,12 @@ export function useVaultIndexHits({
   query: string;
   limit: number;
   enabled?: boolean;
-}): { hits: VaultIndexHit[] | undefined; answeredQuery: string | null; status: VaultIndexStatus | null } {
+}): { hits: VaultIndexHit[] | undefined; answeredQuery: string | null; status: VaultIndexStatus | null; settling: boolean } {
   const indexSwitch = vaultIndexPreference.use();
   const active = enabled && rootPath !== null;
   const [status, setStatus] = useState<VaultIndexStatus | null>(null);
   const [answer, setAnswer] = useState<Answer | null>(null);
+  const [settledQuery, setSettledQuery] = useState<string | null>(null);
   const [generation, setGeneration] = useState(0);
   const building = status?.state === 'building' || status?.state === 'absent';
   const buildStep = building ? Math.floor((status?.indexed ?? 0) / BUILD_STEP_FILES) : -1;
@@ -82,7 +84,9 @@ export function useVaultIndexHits({
     let cancelled = false;
     const timer = setTimeout(async () => {
       const next = await searchVaultIndex(rootPath, trimmed, limit).catch(() => null);
-      if (cancelled || next === null) return;
+      if (cancelled) return;
+      setSettledQuery(trimmed);
+      if (next === null) return;
       setStatus(next.status);
       setAnswer({ query: trimmed, hits: next.hits });
     }, QUERY_SETTLE_MS);
@@ -94,5 +98,5 @@ export function useVaultIndexHits({
 
   // The previous answer stays while the next query settles, so lists do not flicker.
   const shown = active && trimmed !== '' ? answer : null;
-  return { hits: shown?.hits, answeredQuery: shown?.query ?? null, status: active ? status : null };
+  return { hits: shown?.hits, answeredQuery: shown?.query ?? null, status: active ? status : null, settling: active && trimmed !== '' && settledQuery !== trimmed };
 }

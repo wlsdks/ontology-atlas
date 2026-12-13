@@ -29,15 +29,15 @@ export function useConceptsByText({
   listed,
   kinds,
   projectIds,
-}: ConceptsByTextInput): readonly KnowledgeGraphNode[] {
-  const { hits } = useVaultIndexHits({ rootPath, query, limit: TEXT_HITS });
+}: ConceptsByTextInput): { rows: readonly KnowledgeGraphNode[]; settling: boolean } {
+  const { hits, settling } = useVaultIndexHits({ rootPath, query, limit: TEXT_HITS });
   const byPath = useMemo(() => {
     const map = new Map<string, KnowledgeGraphNode>();
     if (rootPath === null) return map;
     for (const node of nodes) if (node.hasOwnDocument !== false && node.agentSlug) map.set(`${node.agentSlug}.md`, node);
     return map;
   }, [rootPath, nodes]);
-  return useMemo(() => {
+  const rows = useMemo(() => {
     const rows: KnowledgeGraphNode[] = [];
     for (const { path } of hits ?? []) {
       const node = byPath.get(path);
@@ -49,4 +49,5 @@ export function useConceptsByText({
     }
     return rows;
   }, [hits, byPath, listed, kinds, projectIds]);
+  return { rows, settling };
 }
