@@ -60,7 +60,7 @@
     "title": "On the map",
     "caption": "The code these concepts describe changed. Open a concept to check its document.",
     "count": "{count, plural, one {# change} other {# changes}}",
-    "more": "{count, plural, one {# more concept} other {# more concepts}}",
+    "named": "{first}, {second}, {third} and {count, plural, offset:3 one {# more concept} other {# more concepts}}",
     "showMore": "Show {count, plural, one {# more concept} other {# more concepts}}",
     "moreChanges": "and {count, plural, one {# more change} other {# more changes}}",
     "showOnMap": "Show on the map",
