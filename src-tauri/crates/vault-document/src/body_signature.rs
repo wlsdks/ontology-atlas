@@ -47,15 +47,19 @@ fn each_hashed_run(bytes: &[u8], mut take: impl FnMut(u64)) {
         let held = window & ((1 << (8 * length)) - 1);
         ((length as u64) << (8 * length) | held).wrapping_mul(GOLDEN)
     };
+    let (head, tail) = bytes.split_at(bytes.len().min(LONG_RUN - 1));
     let mut window = 0u64;
-    for (read, &byte) in bytes.iter().enumerate() {
+    for (read, &byte) in head.iter().enumerate() {
         window = window << 8 | u64::from(byte);
         if read + 1 >= SHORT_RUN {
             take(run_of(SHORT_RUN, window));
         }
-        if read + 1 >= LONG_RUN {
-            take(run_of(LONG_RUN, window));
-        }
+    }
+    // Past the first four bytes every position ends a run of each length.
+    for &byte in tail {
+        window = window << 8 | u64::from(byte);
+        take(run_of(SHORT_RUN, window));
+        take(run_of(LONG_RUN, window));
     }
 }
 
