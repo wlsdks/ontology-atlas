@@ -3,8 +3,8 @@ import { useTranslations } from "use-intl";
 import { isMapConcept, type KnowledgeGraphNode } from "@/entities/knowledge-graph";
 import { type MapNavigationSpeed } from "@/shared/lib/preferences/map-navigation-speed-preferences";
 import { useHexRelief, writeHexRelief } from "@/shared/lib/preferences/map-view-preferences";
-import { OntologyHexBoardMap, type HexBoardLabels, type HexPlacementRecord, type OntologyMapEdge, type OntologyMapNode } from "@/widgets/ontology-map";
-import { readHexPlacement, writeHexPlacement } from "../../model/map-canvas/hex-board-placement-store";
+import { OntologyHexBoardMap, type HexBoardLabels, type OntologyMapEdge, type OntologyMapNode } from "@/widgets/ontology-map";
+import { useHexPlacement } from "../../model/map-canvas/hex-board-placement-store";
 import { useMapEvidenceStates, useRecheckedConcepts, type MapEvidence, type MapEvidenceAvailability } from "@/features/vault-ontology";
 
 const HEX_SWATCH = "15,7 11.5,13 4.5,13 1,7 4.5,1 11.5,1";
@@ -42,8 +42,7 @@ export function TopologyHexBoardSurface({
   const measuredEvidence = useMapEvidenceStates({ nodes: insightNodes, enabled: true });
   const evidence = synthEvidence ?? measuredEvidence;
   const measured = evidence.availability === "measured";
-  const placement = useMemo(() => (typeof window === "undefined" ? null : readHexPlacement(vaultKey)), [vaultKey]);
-  const onPlacement = useCallback((record: HexPlacementRecord) => writeHexPlacement(vaultKey, record), [vaultKey]);
+  const { placement, onPlacement } = useHexPlacement(vaultKey);
   const staleFiles = useMemo(() => {
     const m = new Map<string, string>();
     for (const [id, path] of evidence.movedPaths) m.set(id, path.split("/").pop() ?? path);

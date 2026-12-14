@@ -20,7 +20,7 @@ export function useDocAccess({
   isLocalSourceLoaded: boolean;
   selectedSlug: string | null;
 }) {
-  const localVault = useLocalVaultState('fileHandles', 'imageHandles');
+  const localVault = useLocalVaultState('example', 'fileHandles', 'imageHandles');
   const [editing, setEditing] = useState(false);
   // Opening another document, or losing write access, ends the edit; adjusted during render, so the
   // editor never paints over the next document.
@@ -47,7 +47,8 @@ export function useDocAccess({
     };
   }, [localVault.imageHandles]);
 
-  const canEditCurrent = isLocalSourceLoaded;
+  // The bundled example reads like a folder but takes no write: every edit control stands down.
+  const canEditCurrent = isLocalSourceLoaded && !localVault.example;
   const editResolver = useMemo<
     ((slug: string) => Promise<string>) | undefined
   >(() => {
@@ -60,5 +61,5 @@ export function useDocAccess({
       return readStrictUtf8Text(await fh.getFile(), `${slug}.md`);
     };
   }, [canEditCurrent, localVault.fileHandles]);
-  return { getDocContent, resolveImage, canEditCurrent, editResolver, editing, setEditing };
+  return { getDocContent, resolveImage, canEditCurrent, example: localVault.example, editResolver, editing, setEditing };
 }

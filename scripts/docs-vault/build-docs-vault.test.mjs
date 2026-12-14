@@ -27,6 +27,7 @@ import {
 } from './build-docs-vault.mjs';
 import { addFrontmatterRelationBacklinks, groupBacklinksBySource } from './generator/backlinks.mjs';
 import { jsonOutputIssue } from './generator/freshness-check.mjs';
+import { buildLocaleOverlay, sampleOverlays } from './generator/locale-overlay.mjs';
 import { ROOT } from './generator/output-paths.mjs';
 
 describe('build-docs-vault script helpers', () => {
@@ -330,6 +331,74 @@ test('dated evidence, drafts, plans and launch copy stay in the repository but l
   } finally {
     await rm(root, { recursive: true, force: true });
   }
+});
+
+describe('sample locale overlay', () => {
+  const english = (frontmatter, body) => `---\n${frontmatter}\n---\n\n${body}\n`;
+  const ORDER = 'uid: 1\nslug: domains/order\nkind: domain\ntitle: Orders\ndescription: "Owns the order."';
+
+  async function sampleWith(overlayFiles) {
+    const root = await mkdtemp(path.join(os.tmpdir(), 'docs-vault-overlay-'));
+    const sample = path.join(root, 'sample');
+    await mkdir(path.join(sample, 'domains'), { recursive: true });
+    await writeFile(path.join(sample, 'domains/order.md'), english(ORDER, '# Orders\n\nSee [[domains/payment|payment]].'), 'utf8');
+    await writeFile(path.join(sample, 'domains/payment.md'), english('uid: 2\nslug: domains/payment\nkind: domain\ntitle: Payments', '# Payments'), 'utf8');
+    // Only a two-letter suffix names an overlay.
+    await mkdir(path.join(root, 'sample.toolong'), { recursive: true });
+    for (const [relative, text] of Object.entries(overlayFiles)) {
+      await mkdir(path.dirname(path.join(root, 'sample.ko', relative)), { recursive: true });
+      await writeFile(path.join(root, 'sample.ko', relative), text, 'utf8');
+    }
+    const overlays = sampleOverlays(sample);
+    const locales = overlays.map((overlay) => overlay.locale);
+    const base = await scanVaultDir(sample, { rootDir: root, check: true });
+    const overlayScan = await scanVaultDir(overlays[0].directory, { rootDir: root, check: true });
+    const build = () => buildLocaleOverlay({
+      baseManifest: base.manifest,
+      overlayManifest: overlayScan.manifest,
+      overlayContent: overlayScan.content,
+      locale: 'ko',
+    });
+    return { root, locales, base, build };
+  }
+
+  it('finds the overlay beside the sample and lays its translation over the same slug', async () => {
+    const { root, locales, base, build } = await sampleWith({
+      'domains/order.md': english(ORDER.replace('Owns the order.', '주문을 맡습니다.'), '# 주문\n\n[[domains/payment|결제]]를 봅니다.'),
+    });
+    try {
+      assert.deepEqual(locales, ['ko']);
+      assert.deepEqual(Object.keys(base.content).sort(), ['domains/order', 'domains/payment']);
+      const overlay = build();
+      assert.deepEqual(overlay.docs.map((doc) => doc.slug), ['domains/order']);
+      const [order] = overlay.docs;
+      const englishOrder = base.manifest.docs.find((doc) => doc.slug === 'domains/order');
+      assert.equal(order.description, '주문을 맡습니다.');
+      assert.equal(order.path, englishOrder.path);
+      assert.equal(order.updatedAt, englishOrder.updatedAt);
+      assert.match(overlay.content['domains/order'], /# 주문/);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it('refuses a translation that changes a relation, links elsewhere, or has no English file', async () => {
+    const { root, build } = await sampleWith({
+      'domains/order.md': english(`${ORDER}\nrelates: [domains/payment]`, '# 주문'),
+      'domains/payment.md': english('uid: 2\nslug: domains/payment\nkind: domain\ntitle: Payments', '# 결제\n\n[[domains/order|주문]]'),
+      'domains/extra.md': english('uid: 3\nslug: domains/extra\nkind: domain\ntitle: Extra', '# 추가'),
+    });
+    try {
+      assert.throws(build, (error) => {
+        assert.match(error.message, /domains\/order\.md changes frontmatter `relates`/);
+        assert.match(error.message, /domains\/payment\.md links other documents/);
+        assert.match(error.message, /domains\/extra\.md has no English file/);
+        return true;
+      });
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
 });
 
 /**

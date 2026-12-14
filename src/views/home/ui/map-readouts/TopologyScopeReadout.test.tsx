@@ -10,13 +10,13 @@ import { TopologyFlatKey, TopologyScopeReadout } from "./TopologyScopeReadout";
 const LEANING: DependencyCensus = { dependencies: 57, betweenDomains: 13, directedPairs: 5 };
 const NONE: DependencyCensus = { dependencies: 0, betweenDomains: 0, directedPairs: 0 };
 
-describe("map scope readout", () => {
-  const view = (total: number | null, members: number | null, synthetic = false, locale = "en", census = LEANING) => (
-    <IntlProvider locale={locale} messages={locale === "ko" ? ko : en}>
-      <TopologyScopeReadout total={total} members={members} synthetic={synthetic} readCensus={() => census} />
-    </IntlProvider>
-  );
+const view = (total: number | null, members: number | null, synthetic = false, locale = "en", census = LEANING) => (
+  <IntlProvider locale={locale} messages={locale === "ko" ? ko : en}>
+    <TopologyScopeReadout total={total} members={members} synthetic={synthetic} readCensus={() => census} />
+  </IntlProvider>
+);
 
+describe("map scope readout", () => {
   it("reports model membership and updates when the scope changes", () => {
     const { rerender } = render(view(125, 125));
     expect(screen.getByTestId("topology-scope-readout")).toHaveAttribute("data-scope-concepts", "125");
@@ -99,12 +99,28 @@ describe("map key at rest", () => {
     expect(lineEntry()).toHaveTextContent("Depends on · wider means more dependencies");
   });
 
-  it.each([
-    ["en", "Depends on · wider means more dependencies · the 8 widest of 22 lines shown"],
-    ["ko", "의존 · 굵을수록 의존이 많음 · 선 22개 중 굵은 8개만 표시"],
-  ] as const)("says in %s how many lines the budget leaves out", (locale, text) => {
-    render(key(FLAT_LINE_BITS.rest, { shown: 8, total: 22 }, locale));
-    expect(lineEntry()).toHaveTextContent(text);
+  it.each([["en", "Whole map · 57 dependencies, 13 between domains, drawn as the 8 widest of 22 domain pairs"], ["ko", "전체 지도 · 의존 57개, 그중 도메인 사이 13개 · 도메인 쌍 22개 중 굵은 8개를 그렸어요"]] as const)(
+    "keeps the key to one sentence and says in %s, in the corner, how many lines the budget draws", (locale, text) => {
+      render(
+        <IntlProvider locale={locale} messages={locale === "ko" ? ko : en}>
+          <TopologyFlatKey evidence={evidence} selected={false} lineKinds={FLAT_LINE_BITS.rest} links={{ shown: 8, total: 22 }} />
+          <TopologyScopeReadout total={84} members={84} synthetic={false} readCensus={() => LEANING} />
+        </IntlProvider>,
+      );
+      expect(lineEntry()).toHaveTextContent(locale === "ko" ? /^의존 · 굵을수록 의존이 많음$/ : /^Depends on · wider means more dependencies$/);
+      expect(screen.getByTestId("topology-scope-readout")).toHaveTextContent(text);
+    },
+  );
+
+  it("drops the drawn part of the corner once the key leaves", () => {
+    const { unmount } = render(
+      <IntlProvider locale="en" messages={en}>
+        <TopologyFlatKey evidence={evidence} selected={false} lineKinds={FLAT_LINE_BITS.rest} links={{ shown: 8, total: 22 }} />
+      </IntlProvider>,
+    );
+    unmount();
+    render(view(84, 84));
+    expect(screen.getByTestId("topology-scope-readout")).toHaveTextContent(/^Whole map · 57 dependencies, 13 between domains$/);
   });
 
   it("drops the line entry when no resting line is drawn", () => {

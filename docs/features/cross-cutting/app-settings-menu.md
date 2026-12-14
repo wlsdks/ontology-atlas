@@ -14,7 +14,7 @@ routes: []
 
   | Group | Panes |
   |---|---|
-  | This computer | General, Map, Notifications, Agents, Privacy · data |
+  | This computer | General, Map, Workshop, Wiki, Notifications, Agents, Privacy · data |
   | This folder | Ontology folder |
   | App | About, Advanced |
 
@@ -26,12 +26,16 @@ routes: []
   any caption outside a card share the card's left edge; row text sits inside the card
   (`tests/e2e/settings/settings-reading.spec.ts`, at 1040 and 1440).
 - **Panes** (`ui/panes/`): General (language, when Atlas opens in the app — ask if several
-  folders exist (default), the last folder, or always ask — view mode on every screen, text size
+  folders exist (default), the last folder, or always ask — view mode, Developer or General, for
+  the open folder (each folder keeps its own, keyed by its absolute path; the map's View menu
+  sets the same value), text size
   Default / Large / Larger, concept icons, Motion status); Map, opening on its Map view group
   (the View menu's own choice, Flat · Neural; Hex or 3D is listed only while it is the current
   view, until the sheet closes, and the Hex relief row only while Hex is), then three headings
   (Canvas: background, drag and zoom speed, INDEX default only where the map injects it;
   Expanding; The path you walked);
+  Workshop (first, **Open Workshop** with its `g w` key, since a code folder's rail has no
+  Workshop tile; then how the Workshop arranges its rooms and which reads it runs);
   Agents (Ask before every write, off by default; When an agent writes a wiki page, app only; door rows to Coding tools, Models · API
   keys with the Keychain key count, and MCP); Privacy · data (what can leave this computer
   as aligned columns: when it happens, whether it carries folder content, whether Atlas records

@@ -218,6 +218,12 @@
     "commandBarAriaLabel": "Map tools",
     "activityGroupAriaLabel": "Agent activity"
   },
+  "recheckLine": {
+    "due": "{total, plural, one {# to recheck} other {# to recheck}} · {changed, number} changed after review · {raised, plural, one {# needs a decision} other {# need a decision}}",
+    "unmeasured": "Code not compared yet · Connect code folder",
+    "dueShort": "{total, plural, one {# to recheck} other {# to recheck}}",
+    "connect": "Connect code folder"
+  },
   "empty": {
     "noMatchesTitle": "No matching concepts",
     "noMatchesBody": "Search, depth, or hub filters are hiding every concept and project.",

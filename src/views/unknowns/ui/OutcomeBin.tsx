@@ -1,4 +1,4 @@
-import type { ReactNode, Ref } from 'react';
+import type { Ref } from 'react';
 
 import { cn } from '@/shared/lib/cn';
 import { authoredWords } from '@/shared/lib/concept-display/authored-text';
@@ -28,7 +28,6 @@ export function OutcomeBin({
   note,
   selected,
   onSelect,
-  children,
   binRef,
 }: {
   figure: string;
@@ -40,7 +39,6 @@ export function OutcomeBin({
   note: string;
   selected: boolean;
   onSelect: (() => void) | null;
-  children?: ReactNode;
   binRef: Ref<HTMLDivElement>;
 }) {
   const head = (
@@ -88,7 +86,6 @@ export function OutcomeBin({
       ) : (
         <p data-testid="unknowns-bin-note" className={cn(styles.binItem, 'text-[color:var(--color-text-quaternary)]')}>{note}</p>
       )}
-      {children}
     </div>
   );
 }

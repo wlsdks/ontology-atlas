@@ -104,6 +104,8 @@ export interface SettleNodeState {
   batch: readonly RecordedUnknown[];
   /** Why no turn can start now, or `null`. */
   blockedReason: string | null;
+  /** With no agent to send to, the press says so and goes to connect one, instead of waiting greyed. */
+  connect: { label: string; onPress: () => void } | null;
   onSettle: () => void;
   /** A settle turn this page started, while it runs: lines reached of lines sent. */
   progress: { done: number; total: number; concepts: number } | null;
@@ -118,7 +120,7 @@ export interface SettleNodeState {
  */
 export function SettleNode({ agentLabel, state, nodeRef }: { agentLabel: string; state: SettleNodeState; nodeRef: Ref<HTMLDivElement> }) {
   const t = useTranslations('unknowns');
-  const { unread, batch, blockedReason, onSettle, progress, onStop, lastTurn } = state;
+  const { unread, batch, blockedReason, connect, onSettle, progress, onStop, lastTurn } = state;
   const agent = (
     <p className="flex min-w-0 items-center gap-1.5 text-label leading-label text-[color:var(--color-text-secondary)]">
       <AgentGlyph />
@@ -176,7 +178,17 @@ export function SettleNode({ agentLabel, state, nodeRef }: { agentLabel: string;
     <div ref={nodeRef} data-node="ready" data-testid="unknowns-node" className={styles.node}>
       {agent}
       {lastTurn ? <Waffle difference={lastTurn} /> : batch.length > 0 ? <Tray batch={batch} /> : null}
-      {batch.length > 0 ? (
+      {batch.length > 0 && connect ? (
+        <Button
+          size="sm"
+          data-testid="unknowns-settle"
+          data-settle-needs="agent"
+          onClick={connect.onPress}
+          className="atlas-touch-floor h-auto min-h-9 max-w-full py-1.5 whitespace-normal text-balance"
+        >
+          {connect.label}
+        </Button>
+      ) : batch.length > 0 ? (
         <Button
           size="sm"
           data-testid="unknowns-settle"
@@ -190,7 +202,7 @@ export function SettleNode({ agentLabel, state, nodeRef }: { agentLabel: string;
       ) : (
         <p data-testid="unknowns-settle-none" className="text-label leading-label text-[color:var(--color-text-tertiary)]">{t('settleNone')}</p>
       )}
-      {blockedReason && batch.length > 0 ? (
+      {blockedReason && batch.length > 0 && !connect ? (
         <p id="unknowns-settle-blocked" className="text-label leading-label text-[color:var(--color-text-secondary)]">{blockedReason}</p>
       ) : null}
       <Meta />

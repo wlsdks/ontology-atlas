@@ -1,6 +1,6 @@
 import { useNavigate } from "@tanstack/react-router";
 import type { AppAddress } from "@/shared/lib/navigation/app-address";
-import { docsVaultAddress } from "@/entities/docs-vault";
+import { docsVaultAddress, type VaultDoc } from "@/entities/docs-vault";
 import { buildTopologyReturnMarker } from "@/entities/knowledge-graph";
 import { AgentActivityChip } from "@/features/agent-activity";
 import { buildConstellationAgentPrompt, useSavedConstellations } from "@/features/saved-constellations";
@@ -12,8 +12,8 @@ import { VAULT_AGENT_PANEL_ID } from "@/shared/config/agent/agent-panel";
 import { cn } from "@/shared/lib/cn";
 import { getTauriVaultRootPath } from "@/shared/lib/vault-folder/native-vault/tauri-vault-runtime";
 import type { useToast } from "@/shared/ui";
-import { ChromeChip, Tooltip } from "@/shared/ui";
-import { CHROME_SEGMENT_COUNT_CLASS, ChromeSegment } from "@/shared/ui/controls/chrome-group";
+import { ChromeChip } from "@/shared/ui";
+import { ChromeSegment } from "@/shared/ui/controls/chrome-group";
 import { CONTROL_PRESS_TRAVEL, CONTROL_TRANSITION } from "@/shared/ui/control-class";
 import { AtlasSymbol } from "@/shared/ui/marks/brand-mark";
 import { AppSettingsMenu } from "@/widgets/app-settings-menu";
@@ -40,6 +40,7 @@ import type { useTopologySceneControls } from "../../model/map-canvas/use-topolo
 import type { useTopologyVaultReadModel } from "../../model/use-topology-vault-read-model";
 import type { MapAnalysisChipModel } from "../../lib/map-analysis/map-analysis-chip";
 import { hasCoverageFact, MapCoverageFactLine } from "./MapCoverageFact";
+import { MapRecheckLine } from "./MapRecheckLine";
 import { recentConceptSets } from "./recent-concept-sets";
 import { useFolderCrumb } from "@/shared/ui/layout/folder-crumb";
 import { TopologyPathChip } from "./TopologyPathChip";
@@ -49,6 +50,13 @@ import { TopologyTrailChip } from "./TopologyTrailChip";
 
 /** The View menu lists this many saved concept sets; the rest wait behind Manage. */
 const VIEW_MENU_RECENT_SETS = 2;
+const NO_DOCS: readonly VaultDoc[] = [];
+/**
+ * Where the toolbar is narrow (the app's smallest window with the concept list open), the search
+ * label folds to its icon and shortcut, so the recheck line's count keeps its seat and the agent
+ * surface its row; the search keeps its accessible name and title.
+ */
+const SEARCH_LABEL_FOLD_CLASS = "@max-[44rem]/map-toolbar:[&_[data-testid=topology-concept-search]_[data-chip-label]]:hidden";
 
 interface TopologyCommandChromeProps {
   /** The code-coverage fact; the folder popover carries it while the map's corner has no room. */
@@ -104,6 +112,7 @@ interface TopologyCommandChromeProps {
     | "handleToggleSpotlight"
     | "spotlightNeedsVault"
     | "ontologyChangeset"
+    | "ontologyInsight"
   >;
   topologyCanvasFocus: Pick<ReturnType<typeof useTopologyCanvasFocus>, "selectedRelationActive" | "setSelectedRelationActive">;
   topologyAuthoring: Pick<ReturnType<typeof useTopologyAuthoring>, "createNodeOpen" | "setSelectedEdge">;
@@ -156,7 +165,7 @@ export function TopologyCommandChrome({
   const { selectedRelationActive, setSelectedRelationActive } = topologyCanvasFocus;
   const {
     vault, tAgent, spotlightOn, recentChanges, handleToggleSpotlight,
-    spotlightNeedsVault, ontologyChangeset
+    spotlightNeedsVault, ontologyChangeset, ontologyInsight
   } = topologyVaultReadModel;
   const { canvasSelectedSlug, resolvedRealmSlug, realmTitle } = topologyGraphProjection;
   const { openVaultAgent, agentDockOpen, closeVaultAgent } = topologyAgentOrchestration;
@@ -205,46 +214,6 @@ export function TopologyCommandChrome({
         count: recentChanges.recentNodeIds.size,
       });
   const recentDisabled = !spotlightNeedsVault && !spotlightOn && !recentChanges.reading && recentChanges.recentNodeIds.size === 0;
-  const recentSegment = (
-    <Tooltip
-      // Decided first: before a folder opens the press opens folder guidance, and the tooltip
-      // says so. Zero recent changes in a user's folder is disabled with its reason, never a
-      // popup. `{days}` is the real window.
-      content={spotlightTooltip}
-      side="bottom"
-      withProvider={false}
-    >
-      <ChromeSegment
-        onClick={handleToggleSpotlight}
-        // Disabled only when off with zero highlights in a user's folder once Git has dated
-        // documents: never a popup for an absence and never hidden, since a vanished control
-        // reads as a missing feature. With no folder loaded it stays pressable and opens
-        // folder guidance.
-        disabled={recentDisabled}
-        aria-pressed={spotlightOn}
-        aria-label={t('controls.spotlightAriaLabel')}
-        data-testid="topology-spotlight-toggle"
-        icon={<HistoryIcon aria-hidden />}
-        active={spotlightOn}
-        // The count arrives inline while the lens is on; the window rides its accessible name.
-        badge={
-          spotlightOn ? (
-            <span
-              aria-live="polite"
-              data-testid="topology-spotlight-window-summary"
-              className={cn(CHROME_SEGMENT_COUNT_CLASS, "motion-swap-in")}
-              aria-label={spotlightSummary}
-              title={spotlightSummary}
-            >
-              {recentChanges.reading ? null : recentChanges.recentNodeIds.size}
-            </span>
-          ) : null
-        }
-      >
-        {t('controls.spotlightLabel')}
-      </ChromeSegment>
-    </Tooltip>
-  );
   const [toolbarElement, setToolbarElement] = useState<HTMLDivElement | null>(null);
   useMapToolbarTopReserve(toolbarElement);
   const [rightChromeReceded, setRightChromeReceded] = useState(false);
@@ -365,7 +334,7 @@ export function TopologyCommandChrome({
             }
           >
           <SearchHint
-            className="self-start"
+            className={cn("self-start", SEARCH_LABEL_FOLD_CLASS)}
             folderSegment={folderSegment}
             openFolderSegment={noFolderSettled ? (
               <ChromeSegment
@@ -381,8 +350,17 @@ export function TopologyCommandChrome({
               </ChromeSegment>
             ) : undefined}
             recentSegment={
-              // Below 1200px the lens folds into the View menu, so the agent surface keeps the top row.
-              <div className="hidden min-[1200px]:contents" data-testid="topology-spotlight-segment-slot">{recentSegment}</div>
+              // The seat the Recent lens held: the lens is a View menu row, and this line answers what to recheck.
+              // The bundled example has no handle; the line still reads it, read only.
+              vault.status === 'loaded' ? (
+                <MapRecheckLine
+                  docs={vault.manifest?.docs ?? NO_DOCS}
+                  fileHandles={vault.fileHandles}
+                  nodes={ontologyInsight?.nodes}
+                  vaultHandle={vault.handle ?? null}
+                  onSelectNode={(nodeId) => handleSelect(nodeId)}
+                />
+              ) : undefined
             }
             viewSegmentRef={viewSegmentRef}
             viewMenu={{
@@ -396,7 +374,6 @@ export function TopologyCommandChrome({
               onReplayGrowth: () => setGrowthReplayToken((current) => current + 1),
               growthReplaying,
               recentChanges: {
-                label: t('controls.spotlightLabel'),
                 hint: spotlightOn ? spotlightSummary : spotlightTooltip,
                 pressed: spotlightOn,
                 disabled: recentDisabled,

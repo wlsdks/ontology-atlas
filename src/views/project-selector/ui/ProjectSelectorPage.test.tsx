@@ -134,9 +134,9 @@ afterEach(() => {
 });
 
 describe("ProjectSelectorPage", () => {
-  it("centres the one project on the stage, and lists two or more under the bar", () => {
+  it("lists the one project under the bar, as it lists two or more", () => {
     const { unmount } = renderPage();
-    expect(document.querySelector("[data-placement]")).toHaveAttribute("data-placement", "stage");
+    expect(document.querySelector("[data-placement]")).toHaveAttribute("data-placement", "list");
     unmount();
     page.projects = [...page.oneProject, { ...page.oneProject[0], slug: "ledger", name: "ledger" }];
     renderPage();

@@ -47,6 +47,10 @@ vi.mock('@/shared/lib/agent-chat/tauri-acp', () => ({
   },
 }));
 
+/** Where a plain `/agents/` lands: the hook reads the open folder's config files, which this page test has none of. */
+const landing = vi.hoisted(() => ({ tab: 'agents' as 'agents' | 'mcp' }));
+vi.mock('../model/use-agents-landing', () => ({ useAgentsLanding: () => landing.tab }));
+
 const folder = vi.hoisted(() => ({ file: {} as Record<string, McpFacts['file']> }));
 vi.mock('../model/use-folder-mcp', () => ({
   useFolderMcp: () => ({
@@ -97,6 +101,7 @@ beforeEach(() => {
     runtime('goose', 'goose', 'cli-missing'),
   ];
   folder.file = { codex: 'ready', 'claude-code': 'missing' };
+  landing.tab = 'agents';
   detection.calls = 0;
   doctor.scan.mockClear();
 });
@@ -270,6 +275,17 @@ describe('three tabs, one at a time', () => {
     await renderPage();
     expect(screen.getByRole('tab', { name: ko.agents.workspace.mcp })).toHaveAttribute('aria-selected', 'true');
     expect(await screen.findByTestId('agents-mcp')).toBeInTheDocument();
+  });
+
+  it('lands a plain address on MCP for a folder no agent reads yet, and writes ?tab=agents to leave it', async () => {
+    landing.tab = 'mcp';
+    await renderPage();
+    expect(screen.getByRole('tab', { name: ko.agents.workspace.mcp })).toHaveAttribute('aria-selected', 'true');
+    expect(await screen.findByTestId('agents-mcp')).toBeInTheDocument();
+    expect(screen.getByText(ko.agents.mcp.lede)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: ko.agents.workspace.agents }));
+    expect(await screen.findByTestId('agents-chat')).toBeInTheDocument();
+    expect(window.location.search).toBe('?tab=agents');
   });
 
   it('asks detection nothing while the models tab is open', async () => {

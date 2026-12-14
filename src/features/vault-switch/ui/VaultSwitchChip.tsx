@@ -87,7 +87,8 @@ let focusPassesToNextChip = false;
  */
 export function VaultSwitchChip({ place, onNew }: { place: FolderCrumbPlace; onNew?: () => void }) {
   const t = useTranslations('vaultSwitch');
-  const vault = useLocalVault('handle', 'recentVaults', 'status');
+  const tExample = useTranslations('firstRun.example');
+  const vault = useLocalVault('example', 'handle', 'recentVaults', 'status');
   const { open: pickFolder, openRecent, forgetRecent, status: vaultStatus } = vault;
   const { open, setOpen, ref, surfaceRef } = useDismissibleMenu({ closeOnFocusAway: true });
   const headerFact = useContext(SwitcherHeaderFactContext);
@@ -250,21 +251,24 @@ export function VaultSwitchChip({ place, onNew }: { place: FolderCrumbPlace; onN
 
   /* The chip stays, marked busy, while the next folder opens, so the rail items do not jump. */
   const handle = vault.handle;
-  if (!handle || (vaultStatus !== 'loaded' && !busy)) return null;
+  // The bundled example has no folder behind it: the chip names it Example, and its menu leads to the person's own folder.
+  // It keeps that name while a folder opens from it, and when that folder fails, so the chip never drops out.
+  const example = vault.example && (vaultStatus === 'loaded' || vaultStatus === 'opening' || vaultStatus === 'error');
+  if (!example && (!handle || (vaultStatus !== 'loaded' && !busy))) return null;
 
   // The absolute path is knowable only on the desktop - a web FSA handle has no path.
-  const path = getTauriVaultRootPath(handle) ?? null;
-  const currentKey = recentVaultRowKey({
+  const path = handle ? getTauriVaultRootPath(handle) ?? null : null;
+  const currentKey = handle ? recentVaultRowKey({
     id: 'current',
     handle,
     desktopRootPath: path ?? undefined,
     name: handle.name,
     createdAt: 0,
     lastAccessedAt: 0,
-  });
+  }) : null;
   // The name the folder was saved under, which a map made inside a code project takes from it.
   const currentRecord = vault.recentVaults.find((record) => recentVaultRowKey(record) === currentKey);
-  const name = currentRecord?.name ?? handle.name;
+  const name = example ? tExample('chip') : currentRecord?.name ?? handle?.name ?? '';
   const kind = currentRecord?.folderKind ?? null;
   const alternatives = vault.recentVaults.filter(
     (record) => recentVaultRowKey(record) !== currentKey,
@@ -277,6 +281,7 @@ export function VaultSwitchChip({ place, onNew }: { place: FolderCrumbPlace; onN
     type: 'button',
     'data-testid': 'vault-switch-chip',
     'data-place': place,
+    'data-example': example ? 'true' : undefined,
     'aria-expanded': open,
     /* `dialog`, not `menu`: without `menuitem` children VoiceOver announces an empty menu. */
     'aria-haspopup': 'dialog',
@@ -414,7 +419,7 @@ export function VaultSwitchChip({ place, onNew }: { place: FolderCrumbPlace; onN
         >
           <FolderOpen size={ICON_SIZE.md} aria-hidden className="shrink-0" />
           <span className="min-w-0 truncate text-body text-[color:var(--color-text-secondary)]">
-            {t('pickAnotherFolder')}
+            {example ? tExample('openMine') : t('pickAnotherFolder')}
           </span>
         </button>
         {alternatives.length > 0 ? (

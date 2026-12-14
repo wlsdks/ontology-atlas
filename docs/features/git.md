@@ -91,6 +91,9 @@ A commit's detail lists **the other steps that changed the focused document** �
 #### Where the steps can go (2026-09-25)
 The header's location line and the dock's last line say which of four states the branch is in, read from `git_status` without contacting any remote (`hasOrigin` comes from `git remote get-url origin`, plus `detached` and `headShortHash`):
 - **Tracking** — the branch has an upstream: `main → origin/main` with Fetch, Pull and Push.
+  The three action buttons, Commit, Push and Pull, read Git's own verbs in Latin script in every
+  language (2026-12-14), as a developer types them; the prose around them keeps each language's
+  own word.
 - **No remote** — no `origin` at all: "No remote repository yet" and the address form that registers one. This is the only state that form appears in; anywhere else it would have rewritten a real `origin` with `git remote set-url`, which is what it did before for every branch without an upstream.
 - **Never sent** — `origin` exists and this branch was never pushed: the line offers one press to send it and record `origin/<branch>` as its upstream. With uncommitted changes the press opens the commit confirm first, like Push, and its hint names the first send.
 - **Detached HEAD** — a commit is checked out: the badge shows its short hash instead of `HEAD`, and both lines say sending needs a branch. No button.

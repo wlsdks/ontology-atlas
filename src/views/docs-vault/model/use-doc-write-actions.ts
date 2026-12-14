@@ -21,7 +21,6 @@ import { useToast } from '@/shared/ui';
 import {
   PINNED_DOCS_STORAGE_PREFIX,
   RECENT_DOCS_STORAGE_PREFIX,
-  pushRecentDoc,
 } from '@/widgets/docs-vault';
 import { kindChangeReceipt } from '../lib/doc-actions/kind-change-receipt';
 import { reclassifyMoveTarget } from '../lib/doc-actions/kind-folder-move';
@@ -107,7 +106,7 @@ export function useDocWriteActions({
 }) {
   const { writeAddress, generalDocsAddress } = address;
   const { manifest, docsBySlug, selectedSlug, selectedDoc } = vault;
-  const { recentKey, setRecentSlugs, setPinnedSlugs } = src;
+  const { recentKey, rememberRecent, setRecentSlugs, setPinnedSlugs, stored } = src;
   const { canEditCurrent } = access;
   const localVault = useLocalVault('fileHandles');
   const referrerListName = useReferrerListName();
@@ -116,6 +115,12 @@ export function useDocWriteActions({
   const navigate = useNavigate({ from: '/$locale' });
   const toast = useToast();
   const failureSentence = useFailureSentence();
+  const tExample = useTranslations('firstRun.example');
+  // The example refuses every write; its reason is a sentence, never the error's English.
+  const createFailedText = useCallback(
+    (error: unknown) => (stored ? t('dialog.createFailed', { message: error instanceof Error ? error.message : String(error) }) : tExample('readOnly')),
+    [stored, t, tExample],
+  );
   const referrersOf = useCallback(
     (slug: string) => {
       return (manifest.backlinkSources?.[slug] ?? []).map((fromSlug) => {
@@ -142,17 +147,17 @@ export function useDocWriteActions({
       writeAddress({ slug: toSlug });
       setRecentSlugs((list) => {
         const mapped = list.map((s) => (s === fromSlug ? toSlug : s));
-        storeSlugListSoon(`${RECENT_DOCS_STORAGE_PREFIX}${recentKey}`, mapped);
+        if (stored) storeSlugListSoon(`${RECENT_DOCS_STORAGE_PREFIX}${recentKey}`, mapped);
         return mapped;
       });
       setPinnedSlugs((list) => {
         const mapped = list.map((s) => (s === fromSlug ? toSlug : s));
-        storeSlugListSoon(`${PINNED_DOCS_STORAGE_PREFIX}${recentKey}`, mapped);
+        if (stored) storeSlugListSoon(`${PINNED_DOCS_STORAGE_PREFIX}${recentKey}`, mapped);
         return mapped;
       });
       return report;
     },
-    [manifest, localVault, recentKey, writeAddress, setPinnedSlugs, setRecentSlugs, appTouchedSlugsRef],
+    [manifest, localVault, recentKey, stored, writeAddress, setPinnedSlugs, setRecentSlugs, appTouchedSlugsRef],
   );
 
   const [deleteTarget, setDeleteTarget] = useState<DeleteDocTarget | null>(null);
@@ -178,12 +183,12 @@ export function useDocWriteActions({
     setRecentSlugs((list) => list.filter((s) => s !== slug));
     setPinnedSlugs((list) => {
       const next = list.filter((s) => s !== slug);
-      if (next.length !== list.length) {
+      if (stored && next.length !== list.length) {
         storeSlugListSoon(`${PINNED_DOCS_STORAGE_PREFIX}${recentKey}`, next);
       }
       return next;
     });
-  }, [deleteTarget, manifest, localVault, recentKey, writeAddress, setPinnedSlugs, setRecentSlugs, appTouchedSlugsRef]);
+  }, [deleteTarget, manifest, localVault, recentKey, stored, writeAddress, setPinnedSlugs, setRecentSlugs, appTouchedSlugsRef]);
 
   const [renameTarget, setRenameTarget] = useState<RenameDocTarget | null>(null);
   const handleRenameCurrent = useCallback(() => {
@@ -217,7 +222,7 @@ export function useDocWriteActions({
 
   const handleScaffoldOntologyStarter = useCallback(async () => {
     const result = await localVault.scaffoldOntology(locale);
-    setRecentSlugs(pushRecentDoc(recentKey, 'README'));
+    rememberRecent('README');
     setAdvancedOpen(false);
     toast.show(
       t('dialog.ontologyStarterDone', {
@@ -232,11 +237,10 @@ export function useDocWriteActions({
   }, [
     locale,
     localVault,
-    recentKey,
+    rememberRecent,
     generalDocsAddress,
     navigate,
     setAdvancedOpen,
-    setRecentSlugs,
     t,
     toast,
   ]);
@@ -255,10 +259,10 @@ export function useDocWriteActions({
   const commitCreateDoc = useCallback(
     async (slug: string, markdown: string) => {
       await localVault.createDoc(slug, markdown);
-      setRecentSlugs(pushRecentDoc(recentKey, slug));
+      rememberRecent(slug);
       writeAddress({ slug });
     },
-    [localVault, recentKey, writeAddress, setRecentSlugs],
+    [localVault, writeAddress, rememberRecent],
   );
   const handleCreateNewDocWithKind = useCallback(
     async (kind: NewDocKind, title: string): Promise<string | undefined> => {
@@ -285,11 +289,11 @@ export function useDocWriteActions({
       try {
         await commitCreateDoc(slug, markdown);
       } catch (error) {
-        return t('dialog.createFailed', { message: error instanceof Error ? error.message : String(error) });
+        return createFailedText(error);
       }
       return undefined;
     },
-    [manifest, commitCreateDoc, t],
+    [manifest, commitCreateDoc, createFailedText, t],
   );
   const openPendingSimilarDoc = useCallback(() => {
     if (!pendingSimilarDoc) return;
@@ -302,9 +306,9 @@ export function useDocWriteActions({
     const { slug, markdown } = pendingSimilarDoc;
     setPendingSimilarDoc(null);
     void commitCreateDoc(slug, markdown).catch((error: unknown) => {
-      toast.show(t('dialog.createFailed', { message: error instanceof Error ? error.message : String(error) }), 'error');
+      toast.show(createFailedText(error), 'error');
     });
-  }, [pendingSimilarDoc, commitCreateDoc, toast, t]);
+  }, [pendingSimilarDoc, commitCreateDoc, toast, createFailedText]);
 
   const handleInsertToc = useCallback(async () => {
     if (!canEditCurrent || !selectedSlug) return;

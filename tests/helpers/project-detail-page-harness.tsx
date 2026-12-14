@@ -110,7 +110,6 @@ export const BASE_EDGES = [
 
 const hoistedMocks = vi.hoisted(() => ({
   evidenceReads: 0,
-  dialogGroupings: 0,
   insightPending: false,
   insightNodes: [] as unknown[],
   insightEdges: [] as unknown[],
@@ -161,17 +160,6 @@ vi.mock("@/features/vault-ontology", () => ({
   useAdaptiveRecentChanges: () => hoistedMocks.recent,
   useVaultConceptFacts: () => hoistedMocks.conceptFacts,
 }));
-
-vi.mock("@/views/project-detail/model/project-to-check", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/views/project-detail/model/project-to-check")>();
-  return {
-    ...actual,
-    groupRowsByReason: (...args: Parameters<typeof actual.groupRowsByReason>) => {
-      hoistedMocks.dialogGroupings += 1;
-      return actual.groupRowsByReason(...args);
-    },
-  };
-});
 
 vi.mock("@/features/project-data-source", () => ({
   useRecordSelectedProject: () => {},
@@ -267,7 +255,6 @@ export function resetProjectDetailMocks() {
   nav.search = "";
   hoistedMocks.evidenceReads = 0;
   hoistedMocks.insightPending = false;
-  hoistedMocks.dialogGroupings = 0;
   hoistedMocks.evidence = { availability: "app-only", states: new Map(), movedPaths: new Map(), stalePaths: new Map() };
   hoistedMocks.recent = { reading: false, windowDays: 7, rows: [], recentNodeIds: new Set() };
   hoistedMocks.conceptFacts = new Map();

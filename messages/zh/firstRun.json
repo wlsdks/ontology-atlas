@@ -1,6 +1,6 @@
 {
-  "title": "把 Markdown 文件夹看成地图",
-  "subtitle": "把文件里写的概念画成地图。",
+  "title": "从一个文件夹开始",
+  "subtitle": "为你的代码、客户的组织或从空白新建一个，或打开已有的文件夹。Atlas 会把其中的文档画成地图。",
   "newTitle": "新建",
   "openShortTitle": "打开",
   "openTitle": "打开文件夹",
@@ -28,7 +28,15 @@
   "example": {
     "title": "文件如何变成地图",
     "body": "文件开头信息栏中的类型决定形状",
-    "badge": "示例"
+    "badge": "示例",
+    "row": "打开示例 · 网上商店",
+    "hint": "只读。不会在这台电脑上创建任何东西。",
+    "chip": "示例 · 网上商店",
+    "openMine": "打开我的文件夹",
+    "loadFailed": "示例没有加载成功。请重试，或打开你自己的文件夹。",
+    "retry": "重试",
+    "readOnlyLabel": "示例 · 只读",
+    "readOnly": "示例是只读的。修改在你自己的文件夹里进行。"
   },
   "examples": {
     "sales-pipeline": {

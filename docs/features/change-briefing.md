@@ -8,9 +8,11 @@ routes: [/changes]
 
 # Changes
 
-Changes answers "what was merged, and which few changes deserve my own eyes?"
-for a connected source repository, without reading each commit in another Git
-application. The Git destination remains scoped to vault documents and checkpoints.
+Changes answers "what should I check again after an agent's work, and what was merged?" It is
+second on a code folder's rail. With a folder open it opens on **To recheck**, then the merged
+digest under the heading **Merged**, for a connected source repository, without reading each
+commit in another Git application. The Git destination remains scoped to vault documents and
+checkpoints; files not committed yet stay there.
 
 An Atlas-made folder, `<project>/atlas`, whose project records no binding needs no choice:
 once the bound read answers that no source is recorded, the page asks whether `<project>` is the
@@ -37,9 +39,31 @@ action chooses that folder, whose picker grants the read and reads again at
 once; "Connect another repository" sits beside it. The plate contains no
 repository results. Cancelling the picker restores focus to the action.
 
+## To recheck
+
+To recheck lists, by concept, what a person should look at again
+(`src/views/change-briefing/ui/recheck/RecheckSection.tsx`, `model/recheck.ts`). It reads the same
+review queue the Documents view reads and the same Git walk the map's evidence uses, so it makes no
+other request. The rows fall into groups, each with its count:
+
+- **Needs a decision**: a document whose `review_state` is `human_decides`, with the agent's note.
+- **Changed after review**: a document someone confirmed whose content changed afterwards.
+- **Code changed after its document**: a capability whose cited source file changed, or is gone,
+  after its document's last commit.
+- **Could not be checked**: a cited file that could not be read.
+
+Each row names the concept and offers **Open document** (the Documents view) and **Show on map**
+(the map focused on that concept with its compact panel). With nothing due the section says so;
+while no code was compared (no cited paths, or Git unreadable) it says code is not compared yet.
+The map's top chrome counts the same rows in one line that opens this page
+([`map/canvas.md`](map/canvas.md)), and the Overview's To check and the
+Documents review queue each became one counted row that opens it. The section stays above the
+repository stage when no repository is chosen. In the bundled example it lists the sample's rows,
+and the digest's place says the example has no Git history.
+
 ## Digest
 
-Changes opens on a digest of the most recent day that has changes. When today
+The digest, under **Merged**, opens on the most recent day that has changes. When today
 has none, it reads widening windows back from today (7, 31 and 366 days, then
 the whole history) and opens the day of the newest change it finds. The digest
 is built only from local history; it makes no agent, model or network request.

@@ -4,7 +4,7 @@ import { SITE_NAME } from '@/shared/config/site/site-entity';
 import type { PageMetadata } from './page-metadata';
 
 const SITE_TAGLINE_FALLBACK =
-  'Understand what your codebase builds, why it is structured that way, and what a change will affect.';
+  "After your coding agent says it's done: what to recheck, by feature, on a Markdown map in your repository.";
 
 /**
  * The site's defaults, which every page inherits and a page's own fields replace whole. The root layout and the

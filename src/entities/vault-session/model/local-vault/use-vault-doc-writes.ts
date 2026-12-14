@@ -24,6 +24,7 @@ import {
 } from './referrer-rewrite';
 import { resolveBundledLaunch, writeAgentConfigFiles } from './vault-sidecars';
 import { FULL_STARTER_SHAPE, writeVaultStarter } from './vault-starter';
+import { ExampleReadOnlyError } from './example-vault';
 import type { VaultSessionCore } from './vault-state';
 
 export function useVaultDocWrites(
@@ -69,6 +70,7 @@ export function useVaultDocWrites(
 
   const openState = useCallback(() => {
     const live = stateRef.current;
+    if (live.example) throw new ExampleReadOnlyError();
     if (live.handle !== openFolderHandle) throw new Error('The folder this action was made for is no longer open');
     if (!live.manifest || live.manifestHandle !== live.handle) throw new Error('The folder is still being read');
     return live;

@@ -14,6 +14,8 @@ for (const width of [1440, 1920, 2560]) {
     await installDesktopRailRuntime(page);
     await mountDesktopVault(page);
     await page.getByTestId("app-nav-rail-item-agents").click();
+    // A folder no agent reads yet lands on MCP; this measures the chat tab.
+    await page.getByTestId("agents-tab-agents").click();
     const stage = page.getByTestId("agents-chat-empty");
     await expect(stage).toBeVisible({ timeout: 60_000 });
     await expect(page.locator("html.route-crossfade")).toHaveCount(0);
@@ -71,6 +73,8 @@ for (const width of [1512, 1920]) {
     await installDesktopRailRuntime(page, {}, { fast: runtimes, probed: runtimes });
     await mountDesktopVault(page);
     await page.getByTestId("app-nav-rail-item-agents").click();
+    // A folder no agent reads yet lands on MCP; this measures the chat tab.
+    await page.getByTestId("agents-tab-agents").click();
     for (const { id, label } of runtimes) {
       await page.getByTestId(`agents-chat-row-${id}`).click();
       const name = page.locator("#agents-chat-detail-name");

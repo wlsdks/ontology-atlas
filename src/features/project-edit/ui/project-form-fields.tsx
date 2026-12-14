@@ -151,17 +151,21 @@ export function CategoryStatusFields({
   statusOptions,
   categoryKnown,
   statusKnown,
+  withCategory,
 }: {
   form: ProjectFormBinding;
   categoryOptions: TaxonomyOption[];
   statusOptions: TaxonomyOption[];
   categoryKnown: boolean;
   statusKnown: boolean;
+  /** A new project asks for its status only: the category keeps its default, editable later. */
+  withCategory: boolean;
 }) {
   const t = useTranslations("settings.projectForm");
   const { values, errors, setValue } = form;
   return (
     <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+      {withCategory ? (
       <FieldRow
         label={t("fields.category")}
         error={errors.category}
@@ -185,6 +189,7 @@ export function CategoryStatusFields({
           </Hint>
         )}
       </FieldRow>
+      ) : null}
 
       <FieldRow
         label={t("fields.status")}

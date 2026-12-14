@@ -7,7 +7,7 @@
   </picture>
 </h1>
 
-<p align="center"><strong>Understand your system as AI agents change its code.</strong></p>
+<p align="center"><strong>After your coding agent says it's done: what to recheck, by feature, on a Markdown map in your repository.</strong></p>
 
 <p align="center">
   A map of what your code does and why, kept as Markdown in your repository<br />

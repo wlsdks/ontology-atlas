@@ -51,13 +51,23 @@ describe("appFolderProblems", () => {
 
   it("refuses the code of the website's download and sample pages even when a chunk names it", () => {
     const { folder, put } = makeAppFolder();
-    put("assets/index-a1.js", `import("./map-b2.js");import("./download-e5.js");import("./sample-storefront.manifest-f6.js");const mark="/logo.png",icons="/acp-icons/",row=\`/brand/mascot-\${name}-row-128.png\`;`);
+    put("assets/index-a1.js", `import("./map-b2.js");import("./download-e5.js");import("./sample-f6.js");const mark="/logo.png",icons="/acp-icons/",row=\`/brand/mascot-\${name}-row-128.png\`;`);
     put("assets/download-e5.js");
-    put("assets/sample-storefront.manifest-f6.js");
+    put("assets/sample-f6.js");
     const problems = appFolderProblems(folder);
     assert.equal(problems.length, 2);
     assert.match(problems.join("\n"), /assets\/download-e5\.js is the code of a page only the website serves/);
-    assert.match(problems.join("\n"), /assets\/sample-storefront\.manifest-f6\.js is the code of a page only the website serves/);
+    assert.match(problems.join("\n"), /assets\/sample-f6\.js is the code of a page only the website serves/);
+  });
+
+  it("keeps the sample's data chunks the door's example names, and still refuses one nothing names", () => {
+    const { folder, put } = makeAppFolder();
+    put("assets/index-a1.js", `import("./map-b2.js");import("./sample-storefront.manifest-f6.js");import("./sample-storefront.content-a7.js");import("./sample-storefront.ko-b8.js");const mark="/logo.png",icons="/acp-icons/",row=\`/brand/mascot-\${name}-row-128.png\`;`);
+    put("assets/sample-storefront.manifest-f6.js");
+    put("assets/sample-storefront.content-a7.js");
+    put("assets/sample-storefront.ko-b8.js");
+    put("assets/sample-storefront.ja-c9.js");
+    assert.deepEqual(appFolderProblems(folder), ["assets/sample-storefront.ja-c9.js is in the bundle folder and no chunk or the document names it"]);
   });
 
   it("refuses a bundle file no chunk names and a public file no code names, even in a folder a chunk names", () => {

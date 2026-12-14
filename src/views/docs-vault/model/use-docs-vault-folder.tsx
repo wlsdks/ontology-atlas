@@ -25,7 +25,7 @@ import type { useDocsVaultAddress } from './use-docs-vault-url';
  */
 export function useDocsVaultFolder({ address }: { address: ReturnType<typeof useDocsVaultAddress> }) {
   const { queryDogfood } = address;
-  const localVault = useLocalVault('handle', 'isReloadingSameVault', 'manifest', 'restoreAttempted', 'status');
+  const localVault = useLocalVault('example', 'handle', 'isReloadingSameVault', 'manifest', 'restoreAttempted', 'status');
   const navRailSettingsSlot = useMemo(
     () => <AppSettingsMenu mode="local" triggerVariant="rail-tile" />,
     [],
@@ -78,7 +78,8 @@ export function useDocsVaultFolder({ address }: { address: ReturnType<typeof use
     setPinnedSlugs,
     pinnedSet,
     togglePin: handleTogglePin,
-  } = useDocsVaultPersistence({ localVault });
+    rememberRecent,
+  } = useDocsVaultPersistence({ localVault, stored: !localVault.example });
 
   /**
    * One predicate for scope-switch cleanup, the missing-document banner and default selection:
@@ -102,7 +103,10 @@ export function useDocsVaultFolder({ address }: { address: ReturnType<typeof use
   const isLocalSourceLoaded = localVault.status === 'loaded' && Boolean(localVault.manifest);
 
   return {
+    /** False for the read-only example: nothing it opens is remembered past this screen. */
+    stored: !localVault.example,
     recentKey,
+    rememberRecent,
     recentSlugs,
     setRecentSlugs,
     pinnedSlugs,

@@ -143,7 +143,7 @@ test.describe("interaction sweep — projects, agents, git", () => {
 
   test("an info hint opened by keyboard focus closes on Escape and keeps the focus", async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
-    await page.goto("/ko/agents/?guides=off");
+    await page.goto("/ko/agents/?tab=agents&guides=off");
     const note = page.getByTestId("app-settings-runtimes-disk-note");
     await expect(note).toBeAttached({ timeout: 30_000 });
     const panel = page.getByRole("tooltip").filter({ has: note });

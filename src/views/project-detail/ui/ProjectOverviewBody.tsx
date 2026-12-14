@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useTranslations } from "use-intl";
+import { useLocale, useTranslations } from "use-intl";
 import type { VaultDoc } from "@/entities/docs-vault";
 import type { MapEvidenceAvailability } from "@/features/vault-ontology";
 import { useMediaQuery } from "@/shared/lib/use-media-query";
@@ -23,9 +23,8 @@ import { useCompositionFrame, useRemScale } from "./composition/use-composition-
 /** Between the map and the relations band below it, in px at a 16px root (`gap-3`). */
 const BAND_GAP_PX = 12;
 
-/** Window heights at which the side lists show more rows. */
+/** Window height at which the side list shows more rows. */
 const TALL_QUERY = "(min-height: 880px)";
-const TALLEST_QUERY = "(min-height: 1300px)";
 
 /**
  * The map's layout beside the relations band (`pairCount` null when no band is drawn): the band lists
@@ -52,6 +51,35 @@ function layoutWithBand(
     if (hiddenConcepts(beside) <= hiddenConcepts(tightest) && beside.mode === tightest.mode) return { layout: beside, bandRows: rows };
   }
   return { layout: tightest, bandRows: fewest };
+}
+
+/** The overflow line under the map, its text step plus the gap above it, in px at a 16px root. */
+const OVERFLOW_LINE_PX = 32;
+/** Each pass drops at least one domain into the line; past this the last fold stays a column. */
+const OVERFLOW_PASSES = 3;
+
+/**
+ * The map without a "+N domains" column: a domain no row has room for is named on one line under the
+ * map instead, and the rows lay out again without it. At most OVERFLOW_PASSES layouts beside the band.
+ */
+function layoutWithOverflowLine(
+  domains: readonly DomainCompositionRow[],
+  frame: { width: number; height: number },
+  pairCount: number | null,
+  looseTitle: string,
+  remScale: number,
+): { layout: CompositionLayout; bandRows: number; overflow: DomainCompositionRow[] } {
+  let shown = domains;
+  const overflow: DomainCompositionRow[] = [];
+  for (let pass = 1; ; pass += 1) {
+    const room = overflow.length > 0 ? { width: frame.width, height: frame.height - OVERFLOW_LINE_PX * remScale } : frame;
+    const result = layoutWithBand(shown, room, pairCount, looseTitle, remScale);
+    const folded = result.layout.blocks.flatMap((block) => (block.kind === "folded-domains" ? block.domains : []));
+    if (folded.length === 0 || pass === OVERFLOW_PASSES) return { ...result, overflow };
+    const foldedIds = new Set(folded.map((domain) => domain.id));
+    overflow.push(...folded);
+    shown = shown.filter((domain) => !foldedIds.has(domain.id));
+  }
 }
 
 /** A fold the layout draws, as the inspector lists it; null when `id` names no drawn fold. */
@@ -85,7 +113,6 @@ export function ProjectOverviewBody({
   changed,
   windowDays,
   changedReading,
-  projectName,
   docs,
   nowMs,
 }: {
@@ -98,18 +125,16 @@ export function ProjectOverviewBody({
   changed: ProjectChanged;
   windowDays: number;
   changedReading: boolean;
-  projectName: string;
   docs: readonly VaultDoc[];
   nowMs: number;
 }) {
   const t = useTranslations("projectPages.detail");
+  const locale = useLocale();
   const noCapabilityTitle = t("noCapability");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [linkedId, setLinkedId] = useState<string | null>(null);
   const [highlightedElementId, setHighlightedElementId] = useState<string | null>(null);
   const tall = useMediaQuery(TALL_QUERY);
-  const tallest = useMediaQuery(TALLEST_QUERY);
-  const driftSlots = tallest ? 9 : tall ? 6 : 3;
   const changedSlots = tall ? 8 : 4;
 
   const frameRef = useRef<HTMLDivElement>(null);
@@ -117,8 +142,8 @@ export function ProjectOverviewBody({
   const remScale = useRemScale();
   const bandShown = domains.length >= 2;
   const pairCount = relations.pairs.length;
-  const { layout, bandRows } = useMemo(
-    () => layoutWithBand(domains, frame, bandShown ? pairCount : null, noCapabilityTitle, remScale),
+  const { layout, bandRows, overflow } = useMemo(
+    () => layoutWithOverflowLine(domains, frame, bandShown ? pairCount : null, noCapabilityTitle, remScale),
     [domains, frame, bandShown, pairCount, noCapabilityTitle, remScale],
   );
   const pathByDocument = useMemo(() => {
@@ -161,16 +186,7 @@ export function ProjectOverviewBody({
   };
 
   const driftList = (
-    <ToCheckList
-      projectName={projectName}
-      toCheck={toCheck}
-      availability={availability}
-      busy={toCheckBusy}
-      slots={driftSlots}
-      nowMs={nowMs}
-      linkedId={linkedId}
-      onLink={setLinkedId}
-    />
+    <ToCheckList toCheck={toCheck} availability={availability} busy={toCheckBusy} />
   );
 
   return (
@@ -198,6 +214,11 @@ export function ProjectOverviewBody({
             linkedId={linkedId}
             onLink={setLinkedId}
           />
+          {overflow.length > 0 ? (
+            <p data-testid="project-detail-more-domains" className="mt-3 truncate text-body leading-body text-[color:var(--color-text-tertiary)]">
+              {t("moreDomains", { count: overflow.length, names: new Intl.ListFormat(locale, { type: "conjunction", style: "narrow" }).format(overflow.map((domain) => domain.title)) })}
+            </p>
+          ) : null}
         </section>
         {bandShown ? <DomainRelationsBand relations={relations} rows={bandRows} arrivalIndex={layout.blocks.length} /> : null}
       </div>

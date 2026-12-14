@@ -218,6 +218,12 @@
     "commandBarAriaLabel": "地图工具",
     "activityGroupAriaLabel": "智能体活动"
   },
+  "recheckLine": {
+    "due": "需要复查的概念 {total} 个 · 确认后有改动 {changed} · 需要决定 {raised}",
+    "unmeasured": "还没有与代码对照 · 连接代码文件夹",
+    "dueShort": "需要复查的概念 {total} 个",
+    "connect": "连接代码文件夹"
+  },
   "empty": {
     "noMatchesTitle": "没有匹配的概念",
     "noMatchesBody": "搜索、深度或枢纽筛选隐藏了所有概念和项目。",

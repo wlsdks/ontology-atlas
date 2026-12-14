@@ -145,8 +145,8 @@ async function expectRestingChrome(page: Page, label: string, width: number) {
   expect(Math.abs(top("agent surface") - top("command bar")), `${label}: the agent surface left the top row`).toBeLessThan(1);
   // The scope is said inside the camera group.
   await expect(page.getByTestId("map-camera-group").getByTestId("topology-scope-readout")).toBeVisible();
-  // Recent changes stands in the bar from 1200px, else in the View menu.
-  await expect(page.getByTestId("topology-spotlight-toggle")).toBeVisible({ visible: width >= 1200 });
+  // The bar's seat for Recent changes holds the line to Changes; the lens is a View menu row.
+  await expect(page.getByTestId("topology-spotlight-toggle")).toHaveCount(0);
 }
 
 // The smallest window in English, whose words run longest, and a wide one in Korean: chrome that

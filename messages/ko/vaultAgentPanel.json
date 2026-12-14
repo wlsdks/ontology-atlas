@@ -57,10 +57,11 @@
   "degraded": {
     "noVaultTitle": "먼저 문서 폴더를 열어주세요",
     "noVaultBody": "에이전트는 지금 열려 있는 폴더에서 일해요. 폴더를 고르면 여기서 바로 이어져요.",
-    "noKeyTitle": "쓰려면 AI 서비스 키가 한 번 필요해요",
-    "noKeyBody": "키는 이 컴퓨터의 키체인에만 있어요. 등록하면 이 자리에서 바로 이어지고, 다시 묻지 않아요. 이미 Claude Code나 Codex를 쓰고 계시면 키 없이도 돼요. 왼쪽 「에이전트」 화면에서 그 도구를 붙이세요.",
+    "noKeyTitle": "이 지도에 물어보려면 코딩 에이전트를 연결하세요",
+    "noKeyBody": "Claude Code나 Codex를 쓰고 있다면 연결만 하면 키 없이 여기서 답해요. 없으면 AI 서비스 키를 한 번 등록하세요. 키는 이 컴퓨터의 키체인에만 있어요.",
     "noVaultAction": "문서 폴더 열기",
-    "noKeyAction": "모델 탭에서 키 등록"
+    "noKeyConnectAction": "{agent} 연결",
+    "noKeyAction": "키로 등록하기"
   },
   "locked": {
     "examplesTitle": "이런 걸 시킬 수 있어요",

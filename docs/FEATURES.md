@@ -199,7 +199,7 @@ The desktop rail's order and hrefs come from
 | Projects | `/projects`, `/project/*` | [`projects.md`](features/projects.md) |
 | Agents | `/agents` (tabs: `src/views/agents/lib/agents-tab-state.ts`) | [`agents.md`](features/agents.md) |
 | Git | `/git` | [`git.md`](features/git.md) |
-| Changes: a digest of merged work (count, worth a look, groups by title label), read by date or by release (local tags, Unreleased first, the concepts whose files changed); PRs, commits and files in Originals | `/changes` | [`change-briefing.md`](features/change-briefing.md) |
+| Changes, second on the rail: first To recheck, the concepts to check again after an agent's work (needs a decision, changed after review, code changed after its document), each with Open document and Show on map, which the map's recheck line counts and opens; then, under Merged, a digest of merged work (count, worth a look, groups by title label), read by date or by release (local tags, Unreleased first, the concepts whose files changed); PRs, commits and files in Originals | `/changes` | [`change-briefing.md`](features/change-briefing.md) |
 | Work status (labelled Workshop): this computer's load in figures against its capacity, which agent session holds which worktree of a repository, whether each is merged, and which Claude Code session waits for its person and for how long, arranged by folder or by session (installed app) | `/work-status` | [`work-status.md`](features/work-status.md) |
 | Website home: what Atlas does, the visitor's download button, films and FAQ | `/overview` | [`download.md`](features/download.md) |
 | Download: one release's files per platform, each file's full SHA-256 and build record, and the commands to check it | `/download` | [`download.md`](features/download.md) |
@@ -254,7 +254,7 @@ and managed-PC risk before the executable CTA. When that warning or an
 organization policy is a blocker there is no browser fallback: the website
 offers the sample map, and the MCP server can run from a source checkout.
 
-Before a vault is connected, the installed app keeps Wiki, Agents and Changes on the rail, Workshop (Work status) reachable by address and `g w`, and offers a folder chooser above the rail. A folder containing only wiki pages still opens in Library; its loaded-folder navigation remains based on its contents.
+Before a vault is connected, the installed app keeps Changes, Wiki and Agents on the rail, Workshop (Work status) reachable by address and `g w`, and offers a folder chooser above the rail; the door also opens the bundled example, read only, without writing anything on the computer ([first run](features/first-run.md)). A folder containing only wiki pages still opens in Library; its loaded-folder navigation remains based on its contents.
 
 Library service imports stage disabled metadata, confirm credential storage, then activate and allow the exact saved definition on this Mac. Pending saves cannot be submitted twice; failed saves can resume the same row. Changed settings and duplicate names require review. An import started while the Library has no sources or wiki pages opens the conversation beside the empty stage, and that conversation keeps its agent session when the first document arrives and the workspace replaces the stage. Service access remains unverified.
 
