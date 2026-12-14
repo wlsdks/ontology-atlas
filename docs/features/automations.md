@@ -30,7 +30,8 @@ run of the lane. An empty lane presents one first schedule action. While a lane 
 one stage centred in the window: an artwork of an example schedule (its name marked "e.g. …", with
 the default cadence) drawn as a real row, over a dial whose hand passes the run mark, Moru reading on
 each pass, and a "Waiting for review" tray that takes one proposal per pass up to three and then
-clears; then a title, one sentence for the state and the one action. The scene loops while visible;
+clears; then a title, two sentences (what a schedule leaves behind, and that a check changes
+nothing while a recheck's edits are undone from Run history) and the one action. The scene loops while visible;
 under reduced motion it rests with one proposal waiting. Saving the first schedule fades the stage into the list while the new row
 rises. The new-schedule button keeps its place in the header bar. The header bar starts at the page
 gutter like every destination's; the body wears the 960px column centred at every width, as Agents does.

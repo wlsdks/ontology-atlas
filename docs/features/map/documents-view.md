@@ -56,7 +56,8 @@ action, and **Back to concept documents** reopens the list without that slug.
   that do not include the Library — it is the only way in.
 - Three sections always visible (2026-07-18 — previously Pinned/Recent were tucked inside a collapsible "filter & saved" disclosure; an Obsidian-style vault workspace uses pinned/recent as often as the tree itself):
   - **Pinned** — pinned docs, unpin action
-  - **Vault** (`DocsVaultTree`) — full folder hierarchy, kind glyphs + per-folder engraved counts, click to select, local search, tag-filter auto-expands folders
+  - **Vault** (`DocsVaultTree`) — full folder hierarchy, kind glyphs + per-folder engraved counts, click to select, local search, tag-filter auto-expands folders. A folder named for a kind (`domains`, `capabilities`, `elements`) reads as the kind name the map uses, then the folder name in code type (`docsVault.tree.kindFolder`, "{kind} {folder}"); any other folder keeps its name
+- The review queue (`ReviewQueueSection`) is one counted row, "{n} to recheck · open in Changes", which opens Changes on To recheck (2026-12-14); the rows themselves live there ([`change-briefing.md`](../change-briefing.md))
   - **Recent** — recently opened docs
 - **List order** (2026-07-26, icon-row menu next to search) — two independent axes, both carried in the URL so a link and an agent handoff reproduce the same list:
   - `?sort=` — `name` (default, omitted) · `recent` (most recently edited first; a folder inherits the newest edit inside it)
