@@ -7,6 +7,7 @@ import type { CheckProgramsSummary, PathGroup, PathRow, PathStage } from '../../
 import { PATH_MARKS, PATH_STAGES } from '../../model/checks-path/path-definition';
 import { HarnessMark } from './HarnessMark';
 import { drawnGroups, GROUP_ROWS_SHOWN } from './stage-rows';
+import { commandRowName } from './path-words';
 
 type Say = (key: string, values?: Record<string, string | number>) => string;
 
@@ -32,7 +33,7 @@ function rowCells(row: PathRow, say: Say, selected: boolean): ReactNode {
           {row.command.tool ? (
             <span className={cn(NAME_CELL, ink)}>{say(`checks.path.tool.${row.command.tool}`)}</span>
           ) : (
-            <span className={cn(NAME_CELL, 'font-mono text-label', ink)}>{row.command.name}</span>
+            <span className={cn(NAME_CELL, 'font-mono text-label', ink)}>{commandRowName(row.command)}</span>
           )}
           <span className={MONO_CELL}>{row.command.written}</span>
         </>

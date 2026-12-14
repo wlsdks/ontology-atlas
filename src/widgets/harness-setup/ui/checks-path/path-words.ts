@@ -1,5 +1,5 @@
 import { systemOf } from '../../model/checks-path/job-groups';
-import type { HostSystem, JobVerdict, WhenFact } from '../../model/checks-path/checks-path-types';
+import type { CommandFact, HostSystem, JobVerdict, WhenFact } from '../../model/checks-path/checks-path-types';
 
 /**
  * The words the Checks path draws from its model: lists of checks, a workflow's moment, a job's
@@ -34,6 +34,11 @@ const SYSTEM_NAMES: Readonly<Record<HostSystem, string | null>> = Object.freeze(
 });
 
 /** Each label once, first seen first: `cargo clippy` run three times is one check. O(n). */
+/** A check script reads as the command a person types (`pnpm lint`), never as the bare script name. */
+export function commandRowName(command: Pick<CommandFact, 'name' | 'checkScript'>): string {
+  return command.checkScript ? `pnpm ${command.checkScript}` : command.name;
+}
+
 export function distinctLabels(labels: readonly string[]): string[] {
   return [...new Set(labels)];
 }

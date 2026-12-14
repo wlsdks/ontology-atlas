@@ -9,7 +9,7 @@ import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import type { CommandFact, HostSystem, JobRow, PathRow, PathStage, WorkflowRow } from '../../model/checks-path/checks-path-types';
 import { detailFor, PATH_MARKS, type DetailSectionId } from '../../model/checks-path/path-definition';
 import { HarnessMark } from './HarnessMark';
-import { listShown, readyOnly, runsOnLabel, verdictSentences, whenLines, type VerdictSentence } from './path-words';
+import { commandRowName, listShown, readyOnly, runsOnLabel, verdictSentences, whenLines, type VerdictSentence } from './path-words';
 import { workflowWhens } from './stage-rows';
 
 type Say = (key: string, values?: Record<string, string | number>) => string;
@@ -129,7 +129,7 @@ function titleOf(row: PathRow, say: Say): { eyebrow: string | null; title: strin
     case 'hook':
       return { eyebrow: null, title: row.name, mono: true };
     case 'command':
-      return { eyebrow: row.hook, title: row.command.tool ? say(`checks.path.tool.${row.command.tool}`) : row.command.name, mono: !row.command.tool };
+      return { eyebrow: row.hook, title: row.command.tool ? say(`checks.path.tool.${row.command.tool}`) : commandRowName(row.command), mono: !row.command.tool };
     case 'job':
       return { eyebrow: row.workflowName, title: row.name, mono: false };
     case 'workflow':

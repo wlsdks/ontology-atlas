@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { JobVerdict, WhenFact } from '../../model/checks-path/checks-path-types';
-import { distinctLabels, listShown, readyOnly, runsOnLabel, verdictSentences, whenLines } from './path-words';
+import { commandRowName, distinctLabels, listShown, readyOnly, runsOnLabel, verdictSentences, whenLines } from './path-words';
 
 const say = (key: string, values: Record<string, string | number> = {}) =>
   Object.keys(values).length === 0 ? key : `${key}(${Object.entries(values).map(([name, value]) => `${name}=${value}`).join(';')})`;
@@ -105,5 +105,12 @@ describe('verdictSentences', () => {
       'macos',
     );
     expect(keys(sentences)).toEqual(['checks.path.ciOnlyWhy', 'checks.path.cantTellJob', 'checks.path.sameToolOtherArgs']);
+  });
+});
+
+describe('commandRowName', () => {
+  it('names a check script by the command a person types and keeps other names as read', () => {
+    expect(commandRowName({ name: 'lint', checkScript: 'lint' })).toBe('pnpm lint');
+    expect(commandRowName({ name: 'fast-checks.mjs', checkScript: null })).toBe('fast-checks.mjs');
   });
 });
