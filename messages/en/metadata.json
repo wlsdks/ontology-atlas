@@ -1,7 +1,7 @@
 {
   "siteName": "Ontology Atlas",
-  "siteTagline": "Shared codebase meaning for people and coding agents",
-  "homeTitle": "Ontology Atlas: codebase ontology for coding agents (MCP)",
+  "siteTagline": "After your coding agent says it's done: what to recheck, by feature, on a Markdown map in your repository.",
+  "homeTitle": "Ontology Atlas: what to recheck after your coding agent's work, by feature",
   "brandReading": "Ontology Atlas",
   "keywords": "ontology, codebase ontology, code knowledge graph, MCP server, Claude Code, Codex, coding agents, software architecture",
   "pages": {
@@ -39,13 +39,13 @@
   "guideDescriptions": {
     "whatIsAnOntology": "What an ontology is: concepts, kinds, relations and agreed meaning, how it differs from a taxonomy, schema or knowledge graph, and one for a codebase.",
     "atlasCompared": "How Ontology Atlas compares with code graphs, repository wikis, Obsidian and Notion, CLAUDE.md and AGENTS.md, and graph databases, and when to use each.",
-    "firstFiveMinutes": "Getting started with Ontology Atlas: download the app or try the browser, open or create an ontology folder, and connect Claude Code or Codex.",
+    "firstFiveMinutes": "Getting started with Ontology Atlas: download the app, open or create an ontology folder, and connect Claude Code or Codex. A browser shows the sample map only.",
     "readingTheMap": "Reading the Ontology Atlas map: domains, capabilities and elements, relation lines, the concept panel, and stale or unknown code evidence.",
     "vaultStructure": "The Atlas ontology folder: one Markdown file per concept, the fields in the info block at its top (uid, slug, kind, title, display names, relations) and layout.",
     "whatBecomesANode": "How to choose concepts for a codebase ontology: when something is a domain, capability, element or document, and the one-sentence test.",
     "relations": "Typed relations in an Atlas ontology: depends on, related, broader, containment; how to write them in a file's info block and query them with MCP and the CLI.",
     "studio": "Editing an Atlas ontology: change relations and concepts on the map, review agent-proposed edits from Claude Code or Codex, and handle file conflicts.",
-    "fromYourRepo": "Build a first codebase ontology from your repository: a coding agent reads the code over MCP, proposes concepts and relations, and you approve before saving.",
+    "fromYourRepo": "Build a first codebase ontology from your repository: a coding agent reads the code over MCP and writes concepts and relations in one run; undo any change in the app, or leave it out of your commit.",
     "connectAgent": "Connect Claude Code, Codex, Cursor or Antigravity to your codebase ontology over MCP, check the connection, and see what the agent can read and write.",
     "growingVault": "Keep your codebase ontology current as code changes: sync after edits, rename with backlinks, catch stale evidence, avoid duplicates, and commit with Git.",
     "trust": "Data, privacy and safety in Ontology Atlas: what stays on your disk, what can leave it and when, MCP agents, and signed macOS and unsigned Windows builds.",

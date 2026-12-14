@@ -19,7 +19,7 @@
   "demoExpand": "Watch full screen",
   "hero": {
     "titleLine1": "Your coding agent says it's done.",
-    "titleLine2": "See which parts of your code its commits touched, on the map you both keep.",
+    "titleLine2": "See what to recheck, by feature.",
     "lead": "Know what to recheck after your coding agent's work. Once the agent's map is committed, Atlas marks each part whose code was committed again since. The map records what your code does and why, as Markdown files in your repository that you and your agent both read and edit.",
     "network": "Atlas has no account and no backend of its own. A coding agent you connect talks to its own provider, and the app asks ontologyatlas.com whether a newer version exists unless you turn off Check for updates automatically."
   },
@@ -117,7 +117,7 @@
   },
   "closingTitle": "Pick a folder and start.",
   "build": {
-    "title": "Build a map with Moru",
+    "title": "Try it in one minute: build a first map",
     "sub": "One sample repository, a little over a minute. Claude Code reads it and writes the first map, you fix what Atlas finds, then see what a commit changed.",
     "repo": "sample repository",
     "mission": {
@@ -143,7 +143,7 @@
       "done": "Map finished"
     },
     "moru": {
-      "closed": "A small shop app. Press the button: Claude Code reads the repository and writes the first map, then we fix what Atlas finds. Can you get all three stars?",
+      "closed": "A small shop app. Press the button: Claude Code reads the repository and writes the first map, then you fix what Atlas finds.",
       "building": "Claude Code is reading {count, plural, one {# file} other {# files}} and writing concepts and relations. Watch the map grow!",
       "rename": "The first map is in! Atlas found what to fix. Start with the names that read like code: {first} and {second}.",
       "renameLast": "One to go! Tap the yellow {name} too.",
@@ -164,7 +164,7 @@
       "confirm": "Got it",
       "restart": "Start over",
       "sample": "See a sample map",
-      "retry": "Try again for three stars"
+      "retry": "Try again"
     },
     "suggested": "Moru’s pick",
     "names": {
@@ -204,7 +204,7 @@
       "brisk": "Under {seconds}s",
       "earned": "Earned:",
       "missed": "Not earned:",
-      "count": "{count, plural, one {# star} other {# stars}}"
+      "count": "Step {count} of 3"
     },
     "pickup": {
       "concept": "+1 concept",
@@ -290,7 +290,7 @@
   },
   "playground": {
     "entryIntro": "I'm Moru, Atlas's little friend.",
-    "entryAction": "Play a mini game with me",
+    "entryAction": "One-minute game",
     "title": "Play with Moru",
     "close": "Close",
     "howTo": "Move Moru with the arrow keys, your mouse or a finger. Catch what falls for one minute and dodge the bugs.",

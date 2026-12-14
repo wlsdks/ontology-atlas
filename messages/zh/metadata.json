@@ -1,7 +1,7 @@
 {
   "siteName": "Ontology Atlas",
-  "siteTagline": "人和编码智能体共享的代码库语义，保存在你自己电脑上的 Markdown 文件夹里",
-  "homeTitle": "Ontology Atlas: 面向编码智能体的代码库本体与知识图谱 (MCP)",
+  "siteTagline": "编码智能体说做完之后：按功能看该复查什么，就在你仓库里的 Markdown 地图上。",
+  "homeTitle": "Ontology Atlas: 编码智能体完成工作后，按功能看该复查什么",
   "brandReading": "Ontology Atlas",
   "keywords": "本体，知识图谱，代码知识图谱，代码库，MCP，Claude Code，Codex，编码智能体，软件架构",
   "pages": {
@@ -39,13 +39,13 @@
   "guideDescriptions": {
     "whatIsAnOntology": "什么是本体：由概念、类型、关系和约定的含义组成；它与分类体系、模式（schema）和知识图谱有何区别，以及代码库的本体是什么样子。",
     "atlasCompared": "将 Ontology Atlas 与代码图谱、仓库 Wiki、Obsidian 和 Notion、CLAUDE.md 与 AGENTS.md 以及图数据库进行比较，并说明各自适合在什么时候使用。",
-    "firstFiveMinutes": "Ontology Atlas 快速上手：下载应用或在浏览器中试用，打开或创建本体文件夹，并连接 Claude Code 或 Codex。",
+    "firstFiveMinutes": "Ontology Atlas 快速上手：下载应用，打开或创建本体文件夹，并连接 Claude Code 或 Codex。浏览器中只能查看示例地图。",
     "readingTheMap": "读懂 Ontology Atlas 的地图：领域、能力和元素，关系连线，概念面板，以及过时或未知的代码依据。",
     "vaultStructure": "Atlas 本体文件夹：每个概念一个 Markdown 文件，顶部信息块中的字段（uid、slug、kind、title、显示名称、关系），以及文件夹布局。",
     "whatBecomesANode": "如何为代码库本体选择概念：什么时候是领域、能力、元素或文档，以及一句话测试。",
     "relations": "Atlas 本体中带类型的关系：依赖、相关、上位概念与包含；如何写在文件顶部的信息块中，以及如何用 MCP 和 CLI 查询。",
     "studio": "编辑 Atlas 本体：在地图上修改关系和概念，审查 Claude Code 或 Codex 提出的改动，并处理文件冲突。",
-    "fromYourRepo": "从你的仓库构建第一个代码库本体：编码智能体通过 MCP 读取代码，提出概念和关系，由你批准后再保存。",
+    "fromYourRepo": "从你的仓库构建第一个代码库本体：编码智能体通过 MCP 读取代码，一次写出概念和关系；不想要的改动可以在应用中撤销，或不放进提交。",
     "connectAgent": "通过 MCP 把 Claude Code、Codex、Cursor 或 Antigravity 连接到你的代码库本体，检查连接，并了解智能体能读写什么。",
     "growingVault": "在代码变化时让代码库本体保持最新：改动后同步，借助反向链接重命名，发现过时的依据，避免重复，并用 Git 提交。",
     "trust": "Ontology Atlas 的数据、隐私与安全：哪些内容留在你的磁盘上，哪些内容会在何时离开，MCP 智能体，以及已签名的 macOS 版和未签名的 Windows 版。",
