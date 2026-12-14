@@ -215,6 +215,11 @@ test.describe("harness checks path", () => {
         await waitForAnimationsDone(page.locator("body"));
         await page.screenshot({ path: `${SHOTS}/${locale}-pullRequest-dialog-${width}.png` });
         await page.keyboard.press("Escape");
+        await section(page).locator('[data-checks-group="partlyLocal"] [data-option-key]').first().click();
+        await expect(dialog(page)).toBeVisible();
+        await waitForAnimationsDone(page.locator("body"));
+        await page.screenshot({ path: `${SHOTS}/${locale}-partlyLocal-dialog-${width}.png` });
+        await page.keyboard.press("Escape");
       }
     }
   });

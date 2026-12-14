@@ -137,7 +137,8 @@ test.describe("harness four tabs", () => {
         expect(await innerScrollers(page), `${id} at ${width}`).toEqual([]);
         const scroller = page.getByTestId("harness-scroll");
         await scroller.evaluate((node) => node.scrollTo({ top: node.scrollHeight }));
-        await expect(section(page, id).locator("[role=option]").last()).toBeInViewport();
+        // Checks' stage rows open a dialog, so they are buttons, not options; every row carries its key.
+        await expect(section(page, id).locator(id === "checks" ? "[data-option-key]" : "[role=option]").last()).toBeInViewport();
       }
     }
     await tab(page, "improve").click();

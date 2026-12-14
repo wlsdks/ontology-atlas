@@ -100,7 +100,7 @@ function CommandWords({ text }: { text: string }) {
   return text.split(' ').map((word, index) => (
     <Fragment key={index}>
       {index > 0 ? ' ' : null}
-      <span className="inline-block max-w-full [overflow-wrap:anywhere]">{word}</span>
+      <span className="inline-block max-w-full indent-0 [overflow-wrap:anywhere]">{word}</span>
     </Fragment>
   ));
 }
