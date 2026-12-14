@@ -130,6 +130,7 @@ export function LibraryPage({ segment, onSegmentChange, toolsHost = null, places
   const workCardShown = workCardHoldsSeat(workRunSnapshot);
   useLibraryToastOffsets({ dialogOpen: answerComparisonOpen, workCardShown });
   const skipReaderFocusRef = useRef(false);
+  const placeSwitchFocusRef = useRef<Element | null>(null);
   const [pageTurnRunning, setTurnRunning] = useState(false);
   const [pageCompileRunning, setCompileRunning] = useState(false);
   const checkRun = workRunSnapshot.run?.folder === workVaultScope ? workRunSnapshot.run : null;
@@ -150,6 +151,7 @@ export function LibraryPage({ segment, onSegmentChange, toolsHost = null, places
     }
   }, [onSegmentChange, workVaultScope]);
   const changeSegment = useCallback((next: LibraryIndexSegment) => {
+    placeSwitchFocusRef.current = document.activeElement;
     writeLibraryIndexSegment(next);
     onSegmentChange?.(next);
   }, [onSegmentChange]);
@@ -287,7 +289,7 @@ export function LibraryPage({ segment, onSegmentChange, toolsHost = null, places
   const agentDoor = nativeVaultRootPath !== null && (agent.route === "unavailable" || agent.route === "local");
   const { readerRef, paneBodyRef } = useLibraryFocus({
     selected, setSelected, mobileBrowseOpen, mobileBrowseBackRef, homeSurface,
-    answerComparisonOpen, skipReaderFocusRef, agent, sources, workActivity,
+    answerComparisonOpen, skipReaderFocusRef, placeSwitchFocusRef, indexSegment, agent, sources, workActivity,
   });
   const templateProblems = useWikiTemplateProblems({
     t, locale, toast, nativeVaultRootPath, turnRunning, choose, busy, model, agent, reader, turns,
