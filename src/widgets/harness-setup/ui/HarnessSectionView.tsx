@@ -23,6 +23,8 @@ import { formatBytes } from './harness-setup-format';
 import { SetupItemDetail, type TranslateFn } from './harness-setup-item';
 import { ScopeHookDetail, ScopeHookList, type ExplainScope } from './scope-hooks';
 import { SECTION_OF_TAB, type HarnessSectionTab, type HarnessSetupModel } from './use-harness-setup-model';
+import type { PathStageId } from '../model/checks-path/checks-path-types';
+import { ChecksPathView } from './checks-path/ChecksPathView';
 
 const DETAIL_TITLE_ID = 'harness-item-detail-title';
 
@@ -129,8 +131,12 @@ export function HarnessSectionView({
   const titleId = `${idPrefix}-title`;
   const { all, setup, areas, scopeGroups, findings, problemKinds } = model;
   const area = areas.find((entry) => entry.id === SECTION_OF_TAB[tab]);
-  const categories: SetupCategory[] = area ? [...area.categories, ...area.aside] : [];
+  /* Checks draws its other groups on the path; its hook list is the Edit stage. */
+  const categories: SetupCategory[] = (area ? [...area.categories, ...area.aside] : []).filter(
+    (entry) => tab !== 'checks' || isHookGroup(entry.id),
+  );
   const [chosenItem, setChosenItem] = useState<string | null>(null);
+  const [checksStage, setChecksStage] = useState<PathStageId | null>(null);
   const [allScripts, setAllScripts] = useState(false);
 
   const scopeGroupOf = (entry: SetupCategory) => (scopes && isHookGroup(entry.id) ? (scopeGroups?.get(entry.id) ?? null) : null);
@@ -177,6 +183,7 @@ export function HarnessSectionView({
 
   const show = (key: string) => {
     setChosenItem(key);
+    if (tab === 'checks') setChecksStage('edit');
     requestAnimationFrame(() => {
       document.querySelector<HTMLElement>(`[data-harness-section="${tab}"] [data-option-key="${CSS.escape(key)}"]`)?.focus();
     });
@@ -184,7 +191,7 @@ export function HarnessSectionView({
 
   const everythingAbsent = categories.every((entry) => entry.absent);
   const nothingUnderFilter = !everythingAbsent && categories.every((entry) => categorySize(entry) === 0);
-  const groupLines = (
+  const groupLines = tab === 'checks' ? null : (
     <InfoHint label={say('info.label')} align="left" className="align-middle">
       <p className="text-label font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{say('info.groups')}</p>
       <dl className="mt-2 flex flex-col gap-1.5 text-label">
@@ -208,7 +215,7 @@ export function HarnessSectionView({
     </header>
   );
 
-  if (everythingAbsent) {
+  if (everythingAbsent && tab !== 'checks') {
     return (
       <section data-testid="harness-section" data-harness-section={tab} aria-labelledby={titleId} className="flex flex-col gap-6">
         {header}
@@ -431,6 +438,36 @@ export function HarnessSectionView({
     ) : (
       <p className="text-label text-[color:var(--color-text-quaternary)]">{t('sectionNone')}</p>
     );
+
+  if (tab === 'checks') {
+    const hooks = categories.find((entry) => entry.id === 'hooks');
+    return (
+      <ChecksPathView
+        report={report}
+        header={header}
+        notices={
+          <>
+            {outsideLine}
+            {problems}
+          </>
+        }
+        titleId={titleId}
+        columnsClassName={columnsClassName}
+        edit={{
+          list: nothingUnderFilter ? table : <div className="flex flex-col">{categories.map(groupBlock)}</div>,
+          detail,
+          count: hooks ? categorySize(hooks) : 0,
+          empty: everythingAbsent && !scopesReading,
+          onMove: setChosenItem,
+        }}
+        everyTool={filter !== null}
+        stage={checksStage}
+        onStage={setChecksStage}
+        onAskAgent={onAskAgent}
+        say={say}
+      />
+    );
+  }
 
   return (
     <section data-testid="harness-section" data-harness-section={tab} aria-labelledby={titleId} className={columnsClassName}>

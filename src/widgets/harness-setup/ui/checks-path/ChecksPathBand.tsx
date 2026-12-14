@@ -1,0 +1,174 @@
+import { Cloud, Laptop } from 'lucide-react';
+import { useRef, useState, type KeyboardEvent } from 'react';
+
+import { MOTION } from '@/shared/motion';
+import { useSlidingIndicator } from '@/shared/motion/use-sliding-indicator';
+import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-reduced-motion';
+import { cn } from '@/shared/lib/cn';
+import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
+
+import type { PathStage, PathStageId } from '../../model/checks-path/checks-path-types';
+import { PATH_MARKS, PATH_STAGES } from '../../model/checks-path/path-definition';
+import { HarnessMark } from './HarnessMark';
+import { litTrail } from './lit-trail';
+
+type Say = (key: string, values?: Record<string, string | number>) => string;
+
+export const STAGE_PANEL_ID = 'checks-stage-panel';
+export const stageTabId = (id: PathStageId) => `checks-stage-${id}`;
+
+const CI_ONLY_SHAPE = PATH_MARKS.find((mark) => mark.id === 'ciOnly')!.shape;
+const TRAVEL_MS = MOTION.base.duration * 1000;
+
+/** The stage index the trail last drew, so a move lights or darkens the wires between. */
+function usePreviousIndex(index: number): number | null {
+  const [state, setState] = useState<{ current: number; previous: number | null }>({ current: index, previous: null });
+  if (state.current !== index) setState({ current: index, previous: state.current });
+  return state.current === index ? state.previous : state.current;
+}
+
+function Wire({ lit, delayMs, className }: { lit: boolean; delayMs: number; className?: string }) {
+  return (
+    <span aria-hidden className={cn('relative h-px min-w-2 bg-[color:var(--color-border-strong)]', className)}>
+      <span
+        data-checks-trail={lit ? 'lit' : 'dark'}
+        className="motion-work-fill absolute inset-x-0 -top-[0.5px] h-0.5 bg-[color:var(--color-text-tertiary)]"
+        style={{ transform: `scaleX(${lit ? 1 : 0})`, opacity: lit ? 1 : 0, transitionDelay: `${delayMs}ms` }}
+      />
+    </span>
+  );
+}
+
+/**
+ * The five stages a change passes, this computer's on the left of a dashed boundary and CI's on the
+ * right, each with its name and count. The selected stage wears one sliding surface; the trail up
+ * to it is lit. A tab set: arrows, Home and End move the selection along the path.
+ */
+export function ChecksPathBand({ stages, selected, onSelect, say }: { stages: readonly PathStage[]; selected: PathStageId; onSelect: (id: PathStageId) => void; say: Say }) {
+  const selectedIndex = Math.max(0, stages.findIndex((stage) => stage.id === selected));
+  const previous = usePreviousIndex(selectedIndex);
+  const reduced = usePrefersReducedMotion();
+  const trail = litTrail(stages.length - 1, reduced ? null : previous, selectedIndex, TRAVEL_MS);
+  const { containerRef, itemRef, indicatorStyle, placed, animated } = useSlidingIndicator(selected, 'surface-x');
+  const tabs = useRef(new Map<PathStageId, HTMLButtonElement>());
+  const localCount = PATH_STAGES.filter((stage) => stage.zone === 'local').length;
+
+  const move = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
+    const last = stages.length - 1;
+    const next =
+      event.key === 'ArrowRight' ? Math.min(index + 1, last)
+      : event.key === 'ArrowLeft' ? Math.max(index - 1, 0)
+      : event.key === 'Home' ? 0
+      : event.key === 'End' ? last
+      : null;
+    if (next === null) return;
+    event.preventDefault();
+    const id = stages[next]!.id;
+    onSelect(id);
+    tabs.current.get(id)?.focus();
+  };
+
+  return (
+    <div
+      data-testid="checks-path-band"
+      className="overflow-hidden rounded-panel border border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)]"
+    >
+      <div
+        ref={containerRef}
+        role="tablist"
+        aria-label={say('checks.path.aria')}
+        className="relative grid grid-cols-[repeat(3,minmax(0,1fr))_1.75rem_repeat(2,minmax(0,1fr))] grid-rows-[2rem_auto]"
+      >
+        <div aria-hidden className="col-start-4 col-end-7 row-start-1 row-end-3 bg-[linear-gradient(to_right,transparent_0.875rem,var(--color-overlay-recessed)_0.875rem)]" />
+        <div aria-hidden className="col-start-4 row-start-1 row-end-3 mx-auto w-0 border-l border-dashed border-[color:var(--color-border-strong)]" />
+        <div className="col-start-1 col-end-4 row-start-1 flex items-center gap-2 px-4 text-label font-[var(--font-weight-medium)] text-[color:var(--color-text-tertiary)]">
+          <Laptop size={ICON_SIZE.md} aria-hidden />
+          {say('checks.path.local')}
+        </div>
+        <div className="col-start-5 col-end-7 row-start-1 flex items-center gap-2 px-4 text-label font-[var(--font-weight-medium)] text-[color:var(--color-text-tertiary)]">
+          <Cloud size={ICON_SIZE.md} aria-hidden />
+          {say('checks.path.ci')}
+        </div>
+        <div className="col-start-4 row-start-2 flex h-9 items-center">
+          <Wire lit={trail[localCount - 1]?.lit ?? false} delayMs={trail[localCount - 1]?.delayMs ?? 0} className="flex-1" />
+        </div>
+        {placed ? (
+          <span
+            aria-hidden
+            data-selection-indicator="surface-x"
+            data-animated={animated ? 'true' : 'false'}
+            className="motion-indicator rounded-card bg-[color:var(--chrome-active-surface)] shadow-[inset_0_0_0_1px_var(--chrome-active-border)]"
+            style={indicatorStyle}
+          />
+        ) : null}
+        {stages.map((stage, index) => {
+          const active = index === selectedIndex;
+          const definition = PATH_STAGES.find((entry) => entry.id === stage.id)!;
+          const column = index < localCount ? index + 1 : index + 2;
+          const segment = trail[index];
+          return (
+            <button
+              key={stage.id}
+              ref={(element) => {
+                if (element) tabs.current.set(stage.id, element);
+                itemRef(stage.id)(element);
+              }}
+              type="button"
+              // eslint-disable-next-line no-restricted-syntax -- a stage carries a node, a wire, a count and a second line, which TabBar's label cannot hold; arrows, Home and End are handled in this band
+              role="tab"
+              id={stageTabId(stage.id)}
+              aria-selected={active}
+              aria-controls={STAGE_PANEL_ID}
+              tabIndex={active ? 0 : -1}
+              data-checks-stage={stage.id}
+              data-empty={stage.empty || undefined}
+              onClick={() => onSelect(stage.id)}
+              onKeyDown={(event) => move(event, index)}
+              style={{ gridColumnStart: column }}
+              className={cn(
+                'relative row-start-2 mx-0.5 flex min-w-0 flex-col rounded-card pb-2.5 text-left focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)]',
+                !placed && active && 'bg-[color:var(--chrome-active-surface)] shadow-[inset_0_0_0_1px_var(--chrome-active-border)]',
+              )}
+            >
+              <span className="flex h-9 items-center gap-2 pl-3">
+                <span
+                  aria-hidden
+                  className={cn(
+                    'size-2.5 shrink-0 rounded-full transition-[transform,background-color] ease-[var(--motion-ease)]',
+                    stage.empty
+                      ? 'border-[1.5px] border-[color:var(--color-text-quaternary)] bg-transparent'
+                      : active
+                        ? 'scale-125 bg-[color:var(--color-text-primary)] ring-4 ring-[color:var(--color-indigo-a16)]'
+                        : index < selectedIndex
+                          ? 'bg-[color:var(--color-text-secondary)]'
+                          : 'bg-[color:var(--color-text-tertiary)]',
+                  )}
+                />
+                <span
+                  className={cn(
+                    'min-w-0 truncate font-[var(--font-weight-strong)]',
+                    active ? 'text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-text-secondary)]',
+                  )}
+                >
+                  {say(definition.nameKey)}
+                </span>
+                {segment ? <Wire lit={segment.lit} delayMs={segment.delayMs} className="flex-1" /> : <span className="flex-1" />}
+              </span>
+              <span className="flex flex-col gap-1 pr-2 pl-[1.875rem] text-label">
+                <span className={cn('truncate', active ? 'text-[color:var(--color-text-secondary)]' : 'text-[color:var(--color-text-tertiary)]')}>
+                  {say(definition.countKey, { count: stage.count })}
+                </span>
+                {stage.onlyCiCount !== null && stage.onlyCiCount > 0 ? (
+                  <span data-checks-only-ci className="flex items-center gap-1.5 whitespace-nowrap text-[color:var(--color-text-secondary)]">
+                    <HarnessMark shape={CI_ONLY_SHAPE} />
+                    <span className="truncate">{say('checks.path.onlyCi', { count: stage.onlyCiCount })}</span>
+                  </span>
+                ) : null}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}

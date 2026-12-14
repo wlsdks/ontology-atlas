@@ -479,13 +479,7 @@
       "ignore": "告诉代理不要读取的文件",
       "contextHooks": "会话或请求开始时运行",
       "permissions": "决定哪些操作直接执行、先询问或禁止",
-      "blockingHooks": "在使用工具之前运行",
-      "hooks": "在使用工具之后或回答结束时运行",
-      "otherHooks": "不属于任何阶段的事件",
-      "unwiredHooks": "没有任何配置调用的脚本",
-      "scripts": "运行检查的 package.json 脚本",
-      "gitHooks": "提交或推送时由 Git 运行",
-      "workflows": "推送后在 CI 中运行"
+      "blockingHooks": "在使用工具之前运行"
     }
   },
   "stageTitle": "查看智能体经过的三个阶段",
@@ -512,14 +506,117 @@
   },
   "checks": {
     "title": "在智能体操作后检查结果的内容",
-    "lead": "按变更后运行的顺序显示钩子、脚本、Git 钩子和 CI 工作流。",
+    "lead": "选择一个阶段，即可查看在那里运行的内容。Atlas 只读取这些文件。",
     "empty": {
       "title": "这里没有检查结果的内容",
       "body": "没有找到工具运行后的钩子、检查脚本、Git 钩子或 CI 工作流。只有有人手动运行检查时，变更才会被检查。"
     },
     "everyTool": "所有工具",
     "showAll": "显示全部 ({count})",
-    "showFewer": "收起"
+    "showFewer": "收起",
+    "path": {
+      "aria": "检查变更的阶段",
+      "local": "这台电脑",
+      "ci": "GitHub (CI)",
+      "stage": {
+        "edit": {
+          "name": "编辑",
+          "when": "在编辑之后或回答结束时运行。"
+        },
+        "commit": {
+          "name": "提交",
+          "when": "提交时运行。"
+        },
+        "push": {
+          "name": "推送",
+          "when": "在提交离开这台电脑之前运行。失败会中止推送。"
+        },
+        "pullRequest": {
+          "name": "拉取请求",
+          "when": "合并之前由 CI 运行。"
+        },
+        "merged": {
+          "name": "合并后",
+          "when": "在合并到 main 之后、发布时或手动启动时运行。"
+        }
+      },
+      "count": {
+        "hooks": "{count} 个钩子",
+        "gitHooks": "{count} 个 Git 钩子",
+        "commands": "{count} 条命令",
+        "jobs": "{count} 个作业",
+        "workflows": "{count} 个工作流"
+      },
+      "onlyCi": "仅在 CI 中 {count} 个",
+      "group": {
+        "checks": "运行的检查",
+        "scripts": "调用的脚本",
+        "afterPull": "拉取或切换分支之后",
+        "onMain": "在 main 上",
+        "release": "发布或手动"
+      },
+      "mark": {
+        "ciOnly": "仅在 CI",
+        "partlyLocal": "部分在推送前也运行",
+        "local": "推送前也运行",
+        "cantTell": "无法判断"
+      },
+      "tool": {
+        "typeCheck": "类型检查",
+        "lint": "代码检查",
+        "unitTests": "单元测试",
+        "nodeTests": "Node 测试",
+        "browserTests": "浏览器测试",
+        "rustTests": "Rust 测试",
+        "rustLint": "Rust 代码检查",
+        "rustFormat": "Rust 格式",
+        "dependencyAudit": "依赖审计",
+        "appBuild": "应用构建"
+      },
+      "event": {
+        "pull_request": "拉取请求",
+        "pull_request_target": "拉取请求（目标分支）",
+        "merge_group": "合并队列",
+        "push": "推送",
+        "pushTo": "推送到 {branches}",
+        "pushTags": "标签 {tags}",
+        "release": "发布",
+        "schedule": "定时",
+        "workflow_dispatch": "手动",
+        "workflow_call": "由其他工作流调用"
+      },
+      "orByHand": "或手动",
+      "whenPaths": "{paths} 中任一变更时",
+      "whenPathsIgnore": "仅 {paths} 变更时不运行",
+      "pathsMore": "{paths} 或其他 {count} 个路径",
+      "cantTellWhy": "这些作业运行 Atlas 不读取的脚本。",
+      "ciOnlyWhy": "这台电脑上没有任何钩子运行 {commands}。",
+      "otherSystem": "它在 {system} 上运行，而这台电脑是 {host}。",
+      "localWhy": "{hook} 会先运行相同的命令。",
+      "alsoLocal": "{checks} 在推送前也会运行。",
+      "cantTellJob": "该作业运行 {script}。Atlas 不读取脚本，因此无法判断它检查什么。",
+      "sameToolOtherArgs": "{tool} 在推送前也会运行，但参数不同。",
+      "declared": "根据 {file}，它运行 {checks}。",
+      "runsNoCheck": "根据 {file}，它不运行任何检查。",
+      "programsUnreadable": "无法读取 {file}。修复后请按“重新读取文件”。",
+      "listMore": "{list} 等另外 {count} 个",
+      "hooksFolder": "仅当 Git 将 {folder} 用作钩子文件夹时才运行。",
+      "runsOn": "运行环境",
+      "when": "何时",
+      "commands": "文件中写的命令",
+      "jobsIn": "作业",
+      "conditional": "仅在条件成立时运行。",
+      "readyOnly": "拉取请求就绪后运行。",
+      "none": "在这个仓库中，这里没有任何运行的内容。",
+      "noCi": "这个仓库没有 .github/workflows 文件夹，因此变更离开这台电脑后不会再有任何检查。",
+      "unreadable": "无法读取此工作流的 YAML。修复文件后请按“重新读取文件”。",
+      "askPush": "询问智能体推送遗漏了什么",
+      "askJob": "请智能体在推送前捕获它",
+      "copyCommand": "复制命令",
+      "askPushPrompt": "{hook} 在这个仓库中每次推送前运行。下面这些 CI 作业运行了它不运行的检查：\n{jobs}\n请逐一说明：这台电脑上的检查能否在推送前捕获同样的失败，如果能，怎么做；如果不能，为什么只能在 CI 中运行（其他系统、浏览器测试等）。请阅读它们调用的脚本；Atlas 不读取脚本。暂时不要修改任何内容。",
+      "askJobPrompt": "{workflow} 中的 CI 作业“{job}”运行了以下内容，而这台电脑上没有任何钩子在推送前运行它们：\n{checks}\n文件中写的命令：\n{commands}\n请说明推送前的检查能否捕获这个作业捕获的问题，如果能，应在哪里运行。请阅读它调用的脚本；Atlas 不读取脚本。暂时不要修改任何内容。",
+      "verdictLead": "{mark}。"
+    }
   },
   "info": {
     "label": "说明",

@@ -479,13 +479,7 @@
       "ignore": "에이전트가 보지 않을 파일이에요",
       "contextHooks": "세션이나 요청이 시작될 때 실행돼요",
       "permissions": "묻지 않고, 묻고, 하지 않을 일을 정해요",
-      "blockingHooks": "도구를 쓰기 직전에 실행돼요",
-      "hooks": "도구를 쓴 뒤나 답을 마칠 때 실행돼요",
-      "otherHooks": "어느 단계에도 들지 않는 이벤트예요",
-      "unwiredHooks": "어느 설정도 부르지 않는 스크립트예요",
-      "scripts": "검사를 돌리는 package.json 스크립트예요",
-      "gitHooks": "커밋이나 푸시 때 Git이 실행해요",
-      "workflows": "푸시한 뒤 CI에서 실행돼요"
+      "blockingHooks": "도구를 쓰기 직전에 실행돼요"
     }
   },
   "stageTitle": "에이전트가 거치는 세 단계를 봐요",
@@ -512,14 +506,117 @@
   },
   "checks": {
     "title": "에이전트가 일한 뒤 결과를 검사하는 것",
-    "lead": "변경 뒤에 실행되는 순서대로 훅, 스크립트, Git 훅, CI 워크플로를 보여 줘요.",
+    "lead": "단계를 고르면 거기서 실행되는 것을 볼 수 있어요. Atlas는 이 파일을 읽기만 해요.",
     "empty": {
       "title": "여기에는 결과를 검사하는 것이 없어요",
       "body": "도구를 쓴 뒤의 훅, 검사 스크립트, Git 훅, CI 워크플로를 하나도 찾지 못했어요. 누군가 직접 검사를 실행해야만 변경이 검사돼요."
     },
     "everyTool": "모든 도구",
     "showAll": "모두 보기 ({count})",
-    "showFewer": "줄여 보기"
+    "showFewer": "줄여 보기",
+    "path": {
+      "aria": "변경을 검사하는 단계",
+      "local": "이 컴퓨터",
+      "ci": "GitHub (CI)",
+      "stage": {
+        "edit": {
+          "name": "편집",
+          "when": "편집 뒤나 답변이 끝날 때 실행돼요."
+        },
+        "commit": {
+          "name": "커밋",
+          "when": "커밋할 때 실행돼요."
+        },
+        "push": {
+          "name": "푸시",
+          "when": "커밋이 이 컴퓨터를 떠나기 전에 실행돼요. 실패하면 푸시가 멈춰요."
+        },
+        "pullRequest": {
+          "name": "풀 리퀘스트",
+          "when": "병합 전에 CI가 실행해요."
+        },
+        "merged": {
+          "name": "병합 후",
+          "when": "main에 병합된 뒤, 릴리스할 때, 또는 직접 시작할 때 실행돼요."
+        }
+      },
+      "count": {
+        "hooks": "훅 {count}개",
+        "gitHooks": "Git 훅 {count}개",
+        "commands": "명령 {count}개",
+        "jobs": "작업 {count}개",
+        "workflows": "워크플로 {count}개"
+      },
+      "onlyCi": "CI에서만 {count}개",
+      "group": {
+        "checks": "실행하는 검사",
+        "scripts": "부르는 스크립트",
+        "afterPull": "pull이나 브랜치 전환 뒤",
+        "onMain": "main에서",
+        "release": "릴리스·직접 실행"
+      },
+      "mark": {
+        "ciOnly": "CI에서만",
+        "partlyLocal": "일부는 푸시 전에도",
+        "local": "푸시 전에도",
+        "cantTell": "알 수 없음"
+      },
+      "tool": {
+        "typeCheck": "타입 검사",
+        "lint": "린트",
+        "unitTests": "단위 테스트",
+        "nodeTests": "Node 테스트",
+        "browserTests": "브라우저 테스트",
+        "rustTests": "Rust 테스트",
+        "rustLint": "Rust 린트",
+        "rustFormat": "Rust 포맷",
+        "dependencyAudit": "의존성 감사",
+        "appBuild": "앱 빌드"
+      },
+      "event": {
+        "pull_request": "풀 리퀘스트",
+        "pull_request_target": "풀 리퀘스트(대상 브랜치)",
+        "merge_group": "병합 대기열",
+        "push": "푸시",
+        "pushTo": "{branches}에 푸시",
+        "pushTags": "태그 {tags}",
+        "release": "릴리스",
+        "schedule": "정해진 시간",
+        "workflow_dispatch": "직접 실행",
+        "workflow_call": "다른 워크플로가 부를 때"
+      },
+      "orByHand": "또는 직접 실행",
+      "whenPaths": "{paths} 중 하나가 바뀔 때",
+      "whenPathsIgnore": "{paths}만 바뀌면 실행하지 않아요",
+      "pathsMore": "{paths} 또는 다른 경로 {count}개",
+      "cantTellWhy": "Atlas가 읽지 않는 스크립트를 실행해요.",
+      "ciOnlyWhy": "이 컴퓨터의 어떤 훅도 {commands}를 실행하지 않아요.",
+      "otherSystem": "{system}에서 실행되고, 이 컴퓨터는 {host}예요.",
+      "localWhy": "{hook}에서 같은 명령을 먼저 실행해요.",
+      "alsoLocal": "{checks}는 푸시 전에도 실행돼요.",
+      "cantTellJob": "이 작업은 {script}를 실행해요. Atlas는 스크립트를 읽지 않아서 무엇을 검사하는지 알 수 없어요.",
+      "sameToolOtherArgs": "{tool}은 푸시 전에도 실행되지만 인자가 달라요.",
+      "declared": "{file}에 따르면 {checks}를 실행해요.",
+      "runsNoCheck": "{file}에 따르면 검사를 실행하지 않아요.",
+      "programsUnreadable": "{file}을 읽지 못했어요. 파일을 고친 뒤 파일 다시 읽기를 눌러 주세요.",
+      "listMore": "{list} 외 {count}개",
+      "hooksFolder": "Git이 {folder}를 훅 폴더로 쓸 때만 실행돼요.",
+      "runsOn": "실행 환경",
+      "when": "언제",
+      "commands": "파일에 적힌 명령",
+      "jobsIn": "작업",
+      "conditional": "조건이 맞을 때만 실행돼요.",
+      "readyOnly": "풀 리퀘스트가 준비되면 실행돼요.",
+      "none": "이 저장소에서는 여기서 실행되는 것이 없어요.",
+      "noCi": "이 저장소에는 .github/workflows 폴더가 없어서, 변경이 이 컴퓨터를 떠난 뒤에는 아무것도 확인하지 않아요.",
+      "unreadable": "이 워크플로의 YAML을 읽지 못했어요. 파일을 고친 뒤 파일 다시 읽기를 눌러 주세요.",
+      "askPush": "푸시가 놓치는 것을 에이전트에게 묻기",
+      "askJob": "푸시 전에 잡도록 에이전트에게 묻기",
+      "copyCommand": "명령 복사",
+      "askPushPrompt": "{hook}은 이 저장소에서 푸시할 때마다 실행돼요. 아래 CI 작업은 이 훅이 실행하지 않는 검사를 실행해요:\n{jobs}\n각 작업마다 이 컴퓨터의 검사가 같은 실패를 푸시 전에 잡을 수 있는지, 있다면 어떻게 잡을지, 아니면 왜 CI에서만 실행할 수 있는지(다른 운영체제, 브라우저 테스트 등) 알려 주세요. 작업이 부르는 스크립트를 직접 읽어 주세요. Atlas는 스크립트를 읽지 않아요. 아직 아무것도 바꾸지 마세요.",
+      "askJobPrompt": "{workflow}의 CI 작업 \"{job}\"은 아래 검사를 실행하는데, 이 컴퓨터의 어떤 훅도 푸시 전에 실행하지 않아요:\n{checks}\n파일에 적힌 명령:\n{commands}\n이 작업이 잡는 것을 푸시 전 검사로 잡을 수 있는지, 있다면 어디서 실행하면 될지 알려 주세요. 작업이 부르는 스크립트를 직접 읽어 주세요. Atlas는 스크립트를 읽지 않아요. 아직 아무것도 바꾸지 마세요.",
+      "verdictLead": "{mark}."
+    }
   },
   "info": {
     "label": "설명",

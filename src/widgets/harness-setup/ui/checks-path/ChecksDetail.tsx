@@ -1,0 +1,288 @@
+import { Copy } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
+
+import { useCopyFeedback } from '@/shared/lib/clipboard/use-copy-feedback';
+import { Button } from '@/shared/ui';
+import { AtlasIcon } from '@/shared/ui/atlas-icon/atlas-icon';
+import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
+
+import type { CommandFact, HostSystem, JobRow, PathRow, PathStage, WorkflowRow } from '../../model/checks-path/checks-path-types';
+import { detailFor, PATH_MARKS, type DetailSectionId } from '../../model/checks-path/path-definition';
+import { HarnessMark } from './HarnessMark';
+import { listShown, readyOnly, runsOnLabel, verdictSentences, whenLines, type VerdictSentence } from './path-words';
+import { workflowWhens } from './stage-rows';
+
+type Say = (key: string, values?: Record<string, string | number>) => string;
+
+/** Stands in for a list inside a sentence, so the list can be drawn with its "and N more" button. */
+const SLOT = '⁣';
+
+const SECTION = 'border-b border-[color:var(--color-border-soft)] px-4 py-3 last:border-b-0';
+const NOTE = 'text-pretty text-label text-[color:var(--color-text-tertiary)]';
+const FACT_LABEL = 'text-label leading-body text-[color:var(--color-text-quaternary)]';
+
+function CopyButton({ text, label, say, testId }: { text: string; label: string; say: Say; testId: string }) {
+  const { state, copy } = useCopyFeedback();
+  return (
+    <Button variant="outline" size="sm" data-testid={testId} onClick={() => void copy(text)} className="shrink-0 text-[color:var(--color-text-tertiary)]">
+      <Copy size={ICON_SIZE.sm} aria-hidden />
+      {state === 'copied' ? say('loop.copied') : state === 'failed' ? say('loop.copyFailed') : label}
+    </Button>
+  );
+}
+
+/** A list of checks inside a sentence: six, then "and N more" as a button that opens the rest. */
+function SlotList({ items, say }: { items: readonly string[]; say: Say }) {
+  const [open, setOpen] = useState(false);
+  const { shown, more } = listShown(items, open);
+  if (more === 0) return <>{shown.join(', ')}</>;
+  const [, tail = ''] = say('checks.path.listMore', { list: SLOT, count: more }).split(SLOT);
+  return (
+    <>
+      {shown.join(', ')}
+      {tail.match(/^\s*/)?.[0]}
+      <button
+        type="button"
+        data-testid="checks-list-more"
+        onClick={() => setOpen(true)}
+        className="text-[color:var(--color-indigo-accent)] underline-offset-2 hover:underline"
+      >
+        {tail.trim()}
+      </button>
+    </>
+  );
+}
+
+function SentenceText({ sentence, say }: { sentence: VerdictSentence; say: Say }) {
+  if (!sentence.list) return <>{say(sentence.key, sentence.values)}</>;
+  const [before = '', after = ''] = say(sentence.key, { ...sentence.values, [sentence.list.name]: SLOT }).split(SLOT);
+  return (
+    <>
+      {before}
+      <SlotList items={sentence.list.items} say={say} />
+      {after}
+    </>
+  );
+}
+
+function CommandsBlock({ commands, label, say }: { commands: readonly CommandFact[]; label: string; say: Say }) {
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex items-center justify-between gap-2">
+        <span className={FACT_LABEL}>{label}</span>
+        <CopyButton text={commands.map((command) => command.written).join('\n')} label={say('checks.path.copyCommand')} say={say} testId="checks-copy-command" />
+      </div>
+      <CodeLines commands={commands} />
+    </div>
+  );
+}
+
+function CodeLines({ commands }: { commands: readonly CommandFact[] }) {
+  return (
+    <div className="flex flex-col gap-1.5 rounded-card border border-[color:var(--color-border-soft)] bg-[color:var(--color-overlay-recessed)] px-2.5 py-2 font-mono text-label text-[color:var(--color-text-secondary)]">
+      {commands.map((command, index) => (
+        <div key={`${index}:${command.written}`} className="pl-[2ch] -indent-[2ch] break-words">
+          <span className="text-[color:var(--color-text-quaternary)]">$ </span>
+          {command.written}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function Verdict({ job, host, say }: { job: JobRow; host: HostSystem; say: Say }) {
+  const mark = PATH_MARKS.find((entry) => entry.id === job.verdict.mark)!;
+  const sentences = verdictSentences(job.verdict, host);
+  return (
+    <div data-checks-verdict={job.verdict.mark} className="flex items-start gap-2.5">
+      <span className="mt-1 text-[color:var(--color-text-secondary)]">
+        <HarnessMark shape={mark.shape} />
+      </span>
+      <p className="min-w-0 text-pretty text-body text-[color:var(--color-text-secondary)]">
+        <b className="font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">{say('checks.path.verdictLead', { mark: say(mark.labelKey) })}</b>{' '}
+        {sentences.map((sentence, index) => (
+          <span key={sentence.key}>
+            {index > 0 ? ' ' : null}
+            <SentenceText sentence={sentence} say={say} />
+          </span>
+        ))}
+      </p>
+    </div>
+  );
+}
+
+function Facts({ rows }: { rows: readonly { label: string; value: ReactNode }[] }) {
+  return (
+    <dl className="grid grid-cols-[4.75rem_minmax(0,1fr)] gap-x-3 gap-y-2">
+      {rows.map((row) => (
+        <div key={row.label} className="col-span-2 grid grid-cols-subgrid">
+          <dt className={FACT_LABEL}>{row.label}</dt>
+          <dd className="min-w-0 text-pretty text-body text-[color:var(--color-text-secondary)]">{row.value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+function titleOf(row: PathRow, say: Say): { eyebrow: string | null; title: string; mono: boolean } {
+  switch (row.kind) {
+    case 'hook':
+      return { eyebrow: null, title: row.name, mono: true };
+    case 'command':
+      return { eyebrow: row.hook, title: row.command.tool ? say(`checks.path.tool.${row.command.tool}`) : row.command.name, mono: !row.command.tool };
+    case 'job':
+      return { eyebrow: row.workflowName, title: row.name, mono: false };
+    case 'workflow':
+      return { eyebrow: null, title: row.readable ? row.name : row.file, mono: !row.readable };
+  }
+}
+
+/**
+ * The selected row's detail, sections and actions in `PATH_DETAILS` order: where it is written, why
+ * a job sits in its group, when it runs and the commands as written, then Ask an agent where there
+ * is a question. Nothing here runs a command; Ask only drafts a message.
+ */
+export function ChecksDetail({
+  row,
+  stage,
+  host,
+  checkNames,
+  headingId,
+  askPrompt,
+  onAskAgent,
+  say,
+}: {
+  row: PathRow;
+  stage: PathStage;
+  host: HostSystem;
+  checkNames: ReadonlyMap<string, string>;
+  headingId: string;
+  /** The question Ask an agent drafts for this row; null hides the action. */
+  askPrompt: string | null;
+  onAskAgent: ((prompt: string) => void) | null;
+  say: Say;
+}) {
+  const { sections, actions } = detailFor(row);
+  const { eyebrow, title, mono } = titleOf(row, say);
+  const path = row.kind === 'hook' || row.kind === 'workflow' ? row.path : null;
+  const has = (section: DetailSectionId) => sections.includes(section);
+
+  const body: ReactNode[] = [];
+  if (row.kind === 'hook' && has('hooksFolder')) {
+    body.push(<p key="folder" className={NOTE}>{say('checks.path.hooksFolder', { folder: row.folder })}</p>);
+  }
+  if (row.kind === 'command') {
+    body.push(<CommandsBlock key="commands" commands={[row.command]} label={say('checks.path.commands')} say={say} />);
+    const declared = row.command.declared;
+    if (has('declared') && declared) {
+      body.push(
+        <p key="declared" className={NOTE}>
+          {declared.length === 0
+            ? say('checks.path.runsNoCheck', { file: '.github/check-programs.yml' })
+            : say('checks.path.declared', { file: '.github/check-programs.yml', checks: declared.map((id) => checkNames.get(id) ?? id).join(', ') })}
+        </p>,
+      );
+    }
+    if (has('cantTellWhy')) body.push(<p key="why" className={NOTE}>{say('checks.path.cantTellWhy')}</p>);
+  }
+  if (row.kind === 'workflow') {
+    if (has('unreadable')) body.push(<p key="unreadable" className="text-pretty text-body text-[color:var(--color-text-secondary)]">{say('checks.path.unreadable')}</p>);
+    if (has('when')) body.push(<Facts key="when" rows={[{ label: say('checks.path.when'), value: whenLines(workflowWhens(stage, row), say).join(' · ') }]} />);
+    if (has('jobs')) body.push(<WorkflowJobs key="jobs" row={row} say={say} />);
+  }
+
+  const jobSections: ReactNode[] =
+    row.kind === 'job'
+      ? [
+          <div key="verdict" className={SECTION}>
+            <Verdict job={row} host={host} say={say} />
+          </div>,
+          <div key="facts" className={`${SECTION} flex flex-col gap-3`}>
+            <Facts
+              rows={[
+                ...(has('runsOn') ? [{ label: say('checks.path.runsOn'), value: row.runsOn.map(runsOnLabel).join(', ') }] : []),
+                {
+                  label: say('checks.path.when'),
+                  value: (
+                    <>
+                      {whenLines([row.when], say).map((line) => (
+                        <span key={line} className="block">{line}</span>
+                      ))}
+                      {row.condition !== null ? (
+                        readyOnly(row.condition) ? (
+                          <span className="block text-[color:var(--color-text-tertiary)]">{say('checks.path.readyOnly')}</span>
+                        ) : (
+                          <>
+                            <span className="block text-[color:var(--color-text-tertiary)]">{say('checks.path.conditional')}</span>
+                            <code data-checks-condition className="mt-1 block break-words font-mono text-label text-[color:var(--color-text-tertiary)]">{row.condition}</code>
+                          </>
+                        )
+                      ) : null}
+                    </>
+                  ),
+                },
+              ]}
+            />
+            {has('commands') ? <CommandsBlock commands={row.commands} label={say('checks.path.commands')} say={say} /> : null}
+          </div>,
+        ]
+      : [];
+
+  const asks = askPrompt !== null && onAskAgent !== null && actions.some((action) => action === 'askPush' || action === 'askJob');
+  return (
+    <div data-testid="checks-detail" data-checks-detail={row.kind} data-checks-row-id={row.id} className="flex flex-col">
+      <div className="border-b border-[color:var(--color-border-soft)] px-4 pt-3.5 pb-3">
+        {eyebrow ? <p className="text-label text-[color:var(--color-text-tertiary)]">{eyebrow}</p> : null}
+        <h3 id={headingId} className={`mt-1 break-words text-title leading-title font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)] ${mono ? 'font-mono' : ''}`}>
+          {title}
+        </h3>
+        {path ? (
+          <div className="mt-1 flex items-center justify-between gap-2">
+            <span className="min-w-0 truncate font-mono text-label text-[color:var(--color-text-quaternary)]">{path}</span>
+            {actions.includes('copyPath') ? <CopyButton text={path} label={say('loop.copyPath')} say={say} testId="checks-copy-path" /> : null}
+          </div>
+        ) : null}
+      </div>
+      {body.length > 0 ? <div className={`${SECTION} flex flex-col gap-3`}>{body}</div> : null}
+      {jobSections}
+      {asks ? (
+        <div className="px-4 pt-3.5 pb-4">
+          <Button
+            variant="outline"
+            size="md"
+            data-testid="checks-ask-agent"
+            onClick={() => onAskAgent!(askPrompt!)}
+            className="h-auto min-h-[var(--control-h-md)] w-full justify-center py-1.5 text-center whitespace-normal text-[color:var(--color-text-primary)]"
+          >
+            <AtlasIcon name="agents" size={ICON_SIZE.lg} />
+            {say(row.kind === 'hook' ? 'checks.path.askPush' : 'checks.path.askJob')}
+          </Button>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function WorkflowJobs({ row, say }: { row: WorkflowRow; say: Say }) {
+  const jobs = row.jobs.filter((job) => job.commands.length > 0);
+  if (jobs.length === 0) return null;
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex items-center justify-between gap-2">
+        <span className={FACT_LABEL}>{say('checks.path.jobsIn')}</span>
+        <CopyButton
+          text={jobs.flatMap((job) => job.commands.map((command) => command.written)).join('\n')}
+          label={say('checks.path.copyCommand')}
+          say={say}
+          testId="checks-copy-command"
+        />
+      </div>
+      {jobs.map((job) => (
+        <div key={job.id} className="flex flex-col gap-1">
+          <span className="text-body text-[color:var(--color-text-secondary)]">{job.name}</span>
+          <CodeLines commands={job.commands} />
+        </div>
+      ))}
+    </div>
+  );
+}

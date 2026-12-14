@@ -88,8 +88,7 @@ no logos two letters stand in), and the size or the warning. Only Context names 
 once on its heading line. A lone permission-rule file's row names deny, ask and allow, zeros
 too.
 Context lists each group's largest file first and selects the largest on arrival without moving
-the page. Checks folds a scripts group longer than eight to its first eight, with
-`harness.checks.showAll` opening it in place. The right column is the selected row's evidence;
+the page. The right column is the selected row's evidence;
 arrow keys, Home and End move the selection, and the right column follows.
 
 **Problems are decided only by the model** (`buildHarnessSetup`). Two kinds count: a hook script a
@@ -105,7 +104,25 @@ one quiet line under its lead (`harness.guardrails.outside`) whose Show selects 
 |---|---|
 | Context — files the agent reads | Instruction files (`CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, nested `AGENTS.md`, `copilot-instructions.md`); Rules, each tagged Always or By path from its `paths:`, list or inline; Skills; Subagents; MCP config; Config files (`.codex/*`, a settings file with no permission rules); Ignore files; Hooks on `SessionStart` or `UserPromptSubmit` |
 | Guardrails — what stops an action before it runs | Permission rules (each settings file with its deny, ask and allow counts, only the lists that hold a rule); Blocking hooks on `PreToolUse`, `PermissionRequest` or `PreCompact` |
-| Checks — what checks the work afterwards | Hooks on `PostToolUse`, `Stop` or `SubagentStop`; Scripts (`package.json` lint, typecheck and test scripts); Git hooks (`.githooks/` files with a name Git runs, not their helper modules); CI workflows (`.github/workflows/`) |
+| Checks — what checks the work afterwards | The path a change takes (below): hooks on `PostToolUse`, `Stop` or `SubagentStop` in Edit; Git hooks in Commit and Push; CI jobs and workflows in Pull request and After merge |
+
+**Checks is drawn as the path one change takes** (`docs/specs/2026-12-14-harness-checks-path.md`):
+five stages on one band, Edit, Commit and Push on this computer, a dashed boundary, then Pull
+request and After merge in CI (`harness.checks.path.*`). Each stage shows its name and one count;
+Pull request adds its Only in CI count. Push is selected on arrival (else the first stage with
+something); arrow keys, Home and End move along the band. The selected stage's heading says when it
+runs and its list fills the left column: Edit is the hook list above; Commit lists commit-time Git
+hooks, then those after a pull or a branch switch; Push lists `pre-push`, the checks it runs and the
+scripts it calls; Pull request lists jobs grouped by what the files tell (Only in CI, Partly before
+push, Also before push, Can't tell), a group with no jobs not drawn and a group past twelve rows
+folded behind `harness.checks.showAll`; After merge lists workflows On main, then Release or by
+hand, a workflow in both drawn once. The right column is the selected row's detail: where it is
+written with Copy file path, why a job sits in its group, Runs on, When, and the commands as written
+with Copy command. Ask an agent drafts a question in the map conversation on `pre-push` and on any
+job CI runs that push does not, and sends nothing. The path is built only while Checks is drawn,
+from texts the scan already read: Git hooks, workflows, check scripts and
+`.github/check-programs.yml`, a declarative file that says what each script a hook or workflow
+calls checks. Atlas reads it and runs nothing.
 
 One table in `entities/agent-files` (`hookEventStep`) sorts hook events, for this screen and for the
 coverage the Analysis brief counts. An event it does not name is listed under Checks as Other

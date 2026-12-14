@@ -1,0 +1,21 @@
+name: Checks
+on:
+  pull_request:
+  push:
+    branches: [main]
+jobs:
+  types:
+    name: Types
+    runs-on: ubuntu-latest
+    steps:
+      - run: npx tsc -b
+  rust:
+    name: Rust lint
+    runs-on: ubuntu-latest
+    steps:
+      - run: cargo clippy --workspace -- -D warnings
+  windows:
+    name: Windows tests
+    runs-on: windows-2022
+    steps:
+      - run: cargo test --workspace

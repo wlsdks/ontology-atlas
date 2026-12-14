@@ -479,13 +479,7 @@
       "ignore": "files the agent is told not to read",
       "contextHooks": "run as a session or a request starts",
       "permissions": "what runs unasked, asks first, or never runs",
-      "blockingHooks": "run just before a tool is used",
-      "hooks": "run after a tool is used or an answer ends",
-      "otherHooks": "events no stage names",
-      "unwiredHooks": "scripts no config calls",
-      "scripts": "package.json scripts that run checks",
-      "gitHooks": "run by Git on commit or push",
-      "workflows": "run in CI after a push"
+      "blockingHooks": "run just before a tool is used"
     }
   },
   "stageTitle": "See the three stages an agent passes",
@@ -512,14 +506,117 @@
   },
   "checks": {
     "title": "What checks the work after an agent acts",
-    "lead": "Hooks, scripts, Git hooks and CI workflows, in the order they run after a change.",
+    "lead": "Select a stage to see what runs there. Atlas only reads these files.",
     "empty": {
       "title": "Nothing checks the work here",
       "body": "No hook after a tool, check script, Git hook or CI workflow was found. A change is checked only when someone runs a check by hand."
     },
     "everyTool": "every tool",
     "showAll": "Show all ({count})",
-    "showFewer": "Show fewer"
+    "showFewer": "Show fewer",
+    "path": {
+      "aria": "Where a change is checked",
+      "local": "This computer",
+      "ci": "GitHub (CI)",
+      "stage": {
+        "edit": {
+          "name": "Edit",
+          "when": "Runs after an edit or when a reply ends."
+        },
+        "commit": {
+          "name": "Commit",
+          "when": "Runs when you commit."
+        },
+        "push": {
+          "name": "Push",
+          "when": "Runs before commits leave this computer. A failure stops the push."
+        },
+        "pullRequest": {
+          "name": "Pull request",
+          "when": "CI runs these before a merge."
+        },
+        "merged": {
+          "name": "After merge",
+          "when": "Runs on main, at a release, or when started by hand."
+        }
+      },
+      "count": {
+        "hooks": "{count, plural, one {# hook} other {# hooks}}",
+        "gitHooks": "{count, plural, one {# Git hook} other {# Git hooks}}",
+        "commands": "{count, plural, one {# command} other {# commands}}",
+        "jobs": "{count, plural, one {# job} other {# jobs}}",
+        "workflows": "{count, plural, one {# workflow} other {# workflows}}"
+      },
+      "onlyCi": "{count} only in CI",
+      "group": {
+        "checks": "Checks it runs",
+        "scripts": "Scripts it calls",
+        "afterPull": "After a pull or a branch switch",
+        "onMain": "On main",
+        "release": "Release or by hand"
+      },
+      "mark": {
+        "ciOnly": "Only in CI",
+        "partlyLocal": "Partly before push",
+        "local": "Also before push",
+        "cantTell": "Can't tell"
+      },
+      "tool": {
+        "typeCheck": "Type check",
+        "lint": "Lint",
+        "unitTests": "Unit tests",
+        "nodeTests": "Node tests",
+        "browserTests": "Browser tests",
+        "rustTests": "Rust tests",
+        "rustLint": "Rust lint",
+        "rustFormat": "Rust format",
+        "dependencyAudit": "Dependency audit",
+        "appBuild": "App build"
+      },
+      "event": {
+        "pull_request": "Pull request",
+        "pull_request_target": "Pull request (target branch)",
+        "merge_group": "Merge queue",
+        "push": "Push",
+        "pushTo": "Push to {branches}",
+        "pushTags": "Tag {tags}",
+        "release": "Release",
+        "schedule": "On a schedule",
+        "workflow_dispatch": "By hand",
+        "workflow_call": "Called by another workflow"
+      },
+      "orByHand": "or by hand",
+      "whenPaths": "When {paths} change",
+      "whenPathsIgnore": "Not when only {paths} change",
+      "pathsMore": "{paths} or {count} other paths",
+      "cantTellWhy": "These run a script Atlas does not read.",
+      "ciOnlyWhy": "No hook on this computer runs {commands}.",
+      "otherSystem": "It runs on {system}, and this computer is {host}.",
+      "localWhy": "{hook} runs the same command first.",
+      "alsoLocal": "{checks} also run before push.",
+      "cantTellJob": "This job runs {script}. Atlas does not read scripts, so it can't tell what that checks.",
+      "sameToolOtherArgs": "{tool} runs before push, with other arguments.",
+      "declared": "{file} says this runs {checks}.",
+      "runsNoCheck": "{file} says this runs no check.",
+      "programsUnreadable": "Atlas could not read {file}. Fix it and press Read files again.",
+      "listMore": "{list} and {count} more",
+      "hooksFolder": "Runs only if Git uses {folder} as its hooks folder.",
+      "runsOn": "Runs on",
+      "when": "When",
+      "commands": "Commands as written",
+      "jobsIn": "Jobs",
+      "conditional": "Runs only when its condition holds.",
+      "readyOnly": "Runs once the pull request is ready.",
+      "none": "Nothing runs here in this repository.",
+      "noCi": "This repository has no .github/workflows folder, so nothing checks a change after it leaves this computer.",
+      "unreadable": "Atlas could not read this workflow's YAML. Fix the file and press Read files again.",
+      "askPush": "Ask an agent what push misses",
+      "askJob": "Ask an agent to catch this before push",
+      "copyCommand": "Copy command",
+      "askPushPrompt": "{hook} runs before every push in this repository. These CI jobs run checks it does not run:\n{jobs}\nFor each one, tell me whether a check on this computer could catch the same failure before push, and how, or why only CI can run it (another system, a browser suite). Read the scripts they call; Atlas does not read scripts. Change nothing yet.",
+      "askJobPrompt": "The CI job \"{job}\" in {workflow} runs these, and no hook on this computer runs them before push:\n{checks}\nIts commands as written:\n{commands}\nTell me whether a check before push could catch what this job catches, and where it would run. Read the scripts it calls; Atlas does not read scripts. Change nothing yet.",
+      "verdictLead": "{mark}."
+    }
   },
   "info": {
     "label": "About this",
