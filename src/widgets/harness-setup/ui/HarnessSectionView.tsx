@@ -3,7 +3,7 @@ import { useTranslations } from 'use-intl';
 
 import { AGENT_TOOL_LABELS, type AgentTool, type HarnessReport } from '@/entities/agent-files';
 import { outsideHooks } from '@/entities/agent-scopes';
-import type { HarnessScopes, ScopeFile, ScopeHook } from '@/shared/lib/harness-scopes/tauri-harness-scopes';
+import type { HarnessScopes, ScopeFile, ScopeHook, ScopeTool } from '@/shared/lib/harness-scopes/tauri-harness-scopes';
 import { cn } from '@/shared/lib/cn';
 import { Button, EmptyState, InfoHint } from '@/shared/ui';
 
@@ -14,14 +14,22 @@ import {
   type SetupProblem,
   type ToolFilter,
 } from '../model/harness-setup';
-import { isHookGroup, reportItemFor, scopeOptionKey, type ScopeHookGroup } from '../model/scope-hook-groups';
+import {
+  isHookGroup,
+  parityPlaces,
+  reportItemFor,
+  scopeOptionKey,
+  type ParityCell,
+  type ParityPlace,
+  type ScopeHookGroup,
+} from '../model/scope-hook-groups';
 import { HarnessToolGlyphs } from './HarnessToolGlyphs';
 import { categorySize, HarnessTableRows, LIST_COLUMNS, moveInPane, optionsOf, TABLE_COLUMNS, type SetupCategory } from './HarnessItemList';
 import { HarnessPermissionBar } from './HarnessPermissionBar';
 import { HarnessSessionLoad } from './HarnessSessionLoad';
 import { formatBytes } from './harness-setup-format';
 import { SetupItemDetail, type TranslateFn } from './harness-setup-item';
-import { ScopeHookDetail, ScopeHookList, type ExplainScope } from './scope-hooks';
+import { leadCell, ScopeHookDetail, ScopeHookList, ScopeParityList, type ExplainScope } from './scope-hooks';
 import { SECTION_OF_TAB, type HarnessSectionTab, type HarnessSetupModel } from './use-harness-setup-model';
 import type { PathStageId } from '../model/checks-path/checks-path-types';
 import { ChecksPathView } from './checks-path/ChecksPathView';
@@ -37,15 +45,20 @@ const LEAD = 'text-pretty text-body text-[color:var(--color-text-secondary)]';
 
 interface ScopeOption {
   key: string;
-  file: ScopeFile;
-  hook: ScopeHook;
-  entries: readonly ScopeHook[];
+  cells: readonly ParityCell[];
+  /** The place's tools where the row merges them; null where a list keeps one row per file. */
+  tools: readonly ScopeTool[] | null;
 }
 
-function scopeOptionsOf(group: ScopeHookGroup | null | undefined): ScopeOption[] {
+function scopeOptionsOf(group: ScopeHookGroup | null, places: readonly ParityPlace[] | null): ScopeOption[] {
+  if (places) return places.flatMap((place) => place.rows.map((row) => ({ key: row.key, cells: row.cells, tools: place.tools })));
   return (group?.headings ?? []).flatMap(({ file, rows }) =>
-    rows.map(({ hook, entries }) => ({ key: scopeOptionKey(file, hook), file, hook, entries })),
+    rows.map((row) => ({ key: scopeOptionKey(file, row.hook), cells: [{ file, row }], tools: null })),
   );
+}
+
+function holdsHook(option: ScopeOption, file: ScopeFile, hook: ScopeHook): boolean {
+  return option.cells.some((cell) => cell.file.id === file.id && cell.row.entries.includes(hook));
 }
 
 /** The readers every top-level row of a group shares, or null when they differ. */
@@ -140,16 +153,29 @@ export function HarnessSectionView({
   const [allScripts, setAllScripts] = useState(false);
 
   const scopeGroupOf = (entry: SetupCategory) => (scopes && isHookGroup(entry.id) ? (scopeGroups?.get(entry.id) ?? null) : null);
-  const reportItemOf = (file: ScopeFile, hook: ScopeHook) => (scopes ? reportItemFor(file, hook, scopes, all.items) : null);
-  const scopeOptions = categories.flatMap((entry) => scopeOptionsOf(scopeGroupOf(entry)));
+  /* Context and Guardrails merge a script's rows across tools; Checks keeps one row per settings file. */
+  const placesByGroup = new Map(
+    tab === 'checks' ? [] : categories.flatMap((entry) => {
+      const group = scopeGroupOf(entry);
+      return group ? [[entry.id, parityPlaces(group.headings)] as const] : [];
+    }),
+  );
+  const placesOf = (entry: SetupCategory) => placesByGroup.get(entry.id) ?? null;
+  const sizeOf = (entry: SetupCategory) => {
+    const places = placesOf(entry);
+    return places ? places.reduce((sum, place) => sum + place.rows.length, 0) : categorySize(entry);
+  };
+  const reportItemOf = (cell: ParityCell) => (scopes ? reportItemFor(cell.file, cell.row.hook, scopes, all.items) : null);
+  const scopeOptionsIn = (entry: SetupCategory) => scopeOptionsOf(scopeGroupOf(entry), placesOf(entry));
+  const scopeOptions = categories.flatMap(scopeOptionsIn);
   const itemOptions = categories.filter((entry) => !scopeGroupOf(entry)).flatMap((entry) => optionsOf(rowsOf(tab, entry.items)));
   const holds = (key: string | null) =>
     key !== null && (scopeOptions.some((option) => option.key === key) || itemOptions.some((option) => option.item.key === key));
 
-  /* The key a problem selects: with every scope read, a hook is listed by its file's option. */
+  /* The key a problem selects: with every scope read, a hook is listed by its row's option. */
   const optionKeyOf = (itemKey: string): string => {
     if (scopes) {
-      for (const option of scopeOptions) if (reportItemOf(option.file, option.hook)?.key === itemKey) return option.key;
+      for (const option of scopeOptions) if (option.cells.some((cell) => reportItemOf(cell)?.key === itemKey)) return option.key;
     }
     return itemKey;
   };
@@ -166,15 +192,21 @@ export function HarnessSectionView({
       categories.flatMap((entry) => scopeGroupOf(entry)?.headings ?? []).filter(({ file }) => file.scope === 'user' && !file.picked)
     ),
   );
-  const outsideKey = outside.first ? scopeOptionKey(outside.first.file, outside.first.hook) : null;
+  const outsideFirst = outside.first;
+  const outsideKey = outsideFirst
+    ? (scopeOptions.find((option) => holdsHook(option, outsideFirst.file, outsideFirst.hook))?.key ?? scopeOptionKey(outsideFirst.file, outsideFirst.hook))
+    : null;
 
-  const largest = itemOptions.reduce<(typeof itemOptions)[number] | null>(
-    (best, option) => (best === null || (option.item.bytes ?? -1) > (best.item.bytes ?? -1) ? option : best),
-    null,
-  );
+  const firstGroup = categories.find((entry) => sizeOf(entry) > 0 || (scopesReading && isHookGroup(entry.id)));
+  /* Arrival opens the first problem, else the top row of the first group a person sees: on Context its largest file. */
+  const firstRowKey = firstGroup
+    ? scopeGroupOf(firstGroup)
+      ? scopeOptionsIn(firstGroup)[0]?.key
+      : optionsOf(rowsOf(tab, firstGroup.items))[0]?.item.key
+    : undefined;
   const fallbackKey =
     (sectionProblems[0] ? optionKeyOf(sectionProblems[0].itemKey) : null) ??
-    (tab === 'context' ? largest?.item.key : null) ??
+    firstRowKey ??
     scopeOptions[0]?.key ??
     itemOptions[0]?.item.key ??
     null;
@@ -190,7 +222,7 @@ export function HarnessSectionView({
   };
 
   const everythingAbsent = categories.every((entry) => entry.absent);
-  const nothingUnderFilter = !everythingAbsent && categories.every((entry) => categorySize(entry) === 0);
+  const nothingUnderFilter = !everythingAbsent && categories.every((entry) => sizeOf(entry) === 0);
   const groupLines = tab === 'checks' ? null : (
     <InfoHint label={say('info.label')} align="left" className="align-middle">
       <p className="text-label font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{say('info.groups')}</p>
@@ -202,6 +234,9 @@ export function HarnessSectionView({
           </div>
         ))}
       </dl>
+      {tab === 'context' && setup.codexSession ? (
+        <p className="mt-3 text-label text-[color:var(--color-text-secondary)]">{say('context.limitInfo')}</p>
+      ) : null}
     </InfoHint>
   );
 
@@ -249,7 +284,7 @@ export function HarnessSectionView({
         <span className="min-w-0">{say('scopes.outsideHooks', { count: outside.count })}</span>
         {outsideKey ? (
           <Button variant="ghost" size="sm" data-testid="harness-outside-show" onClick={() => show(outsideKey)} className="shrink-0">
-            {t('problems.show')}
+            {say('scopes.outsideShow')}
           </Button>
         ) : null}
       </p>
@@ -260,21 +295,11 @@ export function HarnessSectionView({
   const onePermissionFile = permissionItems.length === 1 && permissionsByTool(permissionItems).length === 1;
   const summary =
     tab === 'context' ? (
-      <div className="flex items-center gap-3">
-        <div className="min-w-0 flex-1">
-          <HarnessSessionLoad claudeBytes={setup.claudeSessionBytes} codex={setup.codexSession} filter={filter} t={t} />
-        </div>
-        {setup.codexSession ? (
-          <InfoHint label={say('info.label')} align="right">
-            <p className="text-label text-[color:var(--color-text-secondary)]">{say('context.limitInfo')}</p>
-          </InfoHint>
-        ) : null}
-      </div>
+      <HarnessSessionLoad claudeBytes={setup.claudeSessionBytes} codex={setup.codexSession} filter={filter} t={t} />
     ) : tab === 'guardrails' && !onePermissionFile ? (
       <PermissionSummary items={permissionItems} t={t} />
     ) : null;
 
-  const firstGroup = categories.find((entry) => categorySize(entry) > 0 || (scopesReading && isHookGroup(entry.id)));
   /* Only Context's rows fill the file, readers and size columns, so only Context names them. */
   const columns =
     tab === 'context' ? (
@@ -288,7 +313,8 @@ export function HarnessSectionView({
   const groupBlock = (entry: SetupCategory) => {
     const headingId = `${idPrefix}-${entry.id}`;
     const scopeGroup = scopeGroupOf(entry);
-    const size = categorySize(entry);
+    const places = placesOf(entry);
+    const size = sizeOf(entry);
     if (size === 0 && !(scopesReading && isHookGroup(entry.id))) return null;
     const rows = rowsOf(tab, entry.items);
     /* A long scripts list shows its first rows; a selection past them opens it. */
@@ -333,7 +359,22 @@ export function HarnessSectionView({
             <span className="ml-auto shrink-0 text-label text-[color:var(--color-text-tertiary)]">{say('checks.everyTool')}</span>
           ) : null}
         </div>
-        {scopeGroup && scopes && findings ? (
+        {places && scopes && findings ? (
+          <ScopeParityList
+            places={places}
+            categoryId={entry.id}
+            columns={tab === 'context' ? TABLE_COLUMNS : LIST_COLUMNS}
+            scopes={scopes}
+            findings={findings}
+            reportItemOf={reportItemOf}
+            selectedKey={selectedKey}
+            labelledBy={headingId}
+            showMarks={showVendorMarks}
+            onSelect={setChosenItem}
+            onExplain={onExplainScope}
+            t={t}
+          />
+        ) : scopeGroup && scopes && findings ? (
           <ScopeHookList
             group={scopeGroup}
             categoryId={entry.id}
@@ -400,6 +441,7 @@ export function HarnessSectionView({
   );
 
   const scopeOption = selectedKey && scopes && findings ? scopeOptions.find((option) => option.key === selectedKey) : undefined;
+  const scopeLead = scopeOption ? leadCell(scopeOption, reportItemOf) : null;
   const selectedItem = selectedKey ? (setup.items.get(selectedKey) ?? all.items.get(selectedKey) ?? null) : null;
   /* "Largest in its group" only where the group has another file to be larger than. */
   const selectedGroup = selectedItem ? categories.find((entry) => entry.items.some((item) => item.key === selectedItem.key)) : undefined;
@@ -409,15 +451,16 @@ export function HarnessSectionView({
       ? t(`groups.${selectedGroup.id}`)
       : null;
   const detail =
-    scopeOption && scopes && findings ? (
+    scopeOption && scopeLead && scopes && findings ? (
       <ScopeHookDetail
         key={scopeOption.key}
-        file={scopeOption.file}
-        hook={scopeOption.hook}
-        entries={scopeOption.entries}
+        file={scopeLead.file}
+        hook={scopeLead.row.hook}
+        entries={scopeLead.row.entries}
+        parity={scopeOption.tools && scopeOption.tools.length > 1 ? { cells: scopeOption.cells, tools: scopeOption.tools } : undefined}
         scopes={scopes}
         findings={findings}
-        reportItem={reportItemOf(scopeOption.file, scopeOption.hook)}
+        reportItem={reportItemOf(scopeLead)}
         headingId={DETAIL_TITLE_ID}
         onExplain={onExplainScope}
         t={t}
@@ -455,7 +498,7 @@ export function HarnessSectionView({
             </>
           ),
           detail,
-          count: hooks ? categorySize(hooks) : 0,
+          count: hooks ? sizeOf(hooks) : 0,
           empty: everythingAbsent && !scopesReading,
           onMove: setChosenItem,
         }}

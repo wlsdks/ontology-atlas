@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { outsideHooks } from '@/entities/agent-scopes';
 import type { HarnessScopes, ScopeFile, ScopeHook } from '@/shared/lib/harness-scopes/tauri-harness-scopes';
 
-import { displayPath, hookTitle, isPlainScriptCall, mergeHookRows, rowTags, scopeHookGroups } from './scope-hook-groups';
+import { displayPath, hookTitle, isPlainScriptCall, mergeHookRows, parityPlaces, rowTags, scopeHookGroups } from './scope-hook-groups';
 
 function hook(event: string, command: string, matcher: string | null = null, group = 0, handler = 0): ScopeHook {
   return { event, group, handler, matcher, kind: 'command', command, timeoutSeconds: null, async: null };
@@ -154,5 +154,44 @@ describe('mergeHookRows with async entries', () => {
     const blocking = hook('PreToolUse', 'a.sh', 'Bash');
     const alongside = { ...hook('PreToolUse', 'a.sh', 'Edit', 1), async: true };
     expect(mergeHookRows([blocking, alongside])).toHaveLength(2);
+  });
+});
+
+describe('parityPlaces', () => {
+  const guards = (folder: string, names: readonly string[]) =>
+    names.map((name, handler) => hook('PreToolUse', `bash ${folder}/${name}.sh`, 'Bash', 0, handler));
+  const repository: HarnessScopes = {
+    ...scopes,
+    files: [
+      file('claude-project', 'claude-code', 'project', '/repo/.claude/settings.json', guards('.claude/hooks', ['block-npm-publish', 'block-unsafe-git'])),
+      file('claude-local', 'claude-code', 'local', '/repo/.claude/settings.local.json', [hook('PreToolUse', 'bash .claude/hooks/mine.sh', 'Bash')]),
+      file('codex-project', 'codex', 'project', '/repo/.codex/hooks.json', [
+        ...guards('.codex/hooks', ['block-npm-publish', 'block-unsafe-git', 'block-secret-read']),
+        ...['exec_command', 'functions.exec_command'].map((matcher, group) => hook('PreToolUse', 'bash .codex/hooks/block-secret-read.sh', matcher, group + 1, 2)),
+      ]),
+      file('claude-user', 'claude-code', 'user', '/home/me/.claude/settings.json', [hook('PreToolUse', 'bash ~/.claude/hooks/status.sh pre', 'Bash')]),
+    ],
+  };
+
+  it('draws one row per script across tools, so a guard only one tool runs shows the other tool’s gap', () => {
+    const places = parityPlaces(scopeHookGroups(repository, null).get('blockingHooks')!.headings);
+    expect(places.map((place) => [place.key, place.words])).toEqual([['project', 'repository'], ['user', 'user']]);
+    const [inRepository, mine] = places;
+    expect(inRepository!.tools).toEqual(['claude-code', 'codex']);
+    const byName = Object.fromEntries(
+      inRepository!.rows.map((row) => [hookTitle(row.cells[0]!.row.hook).split('/').pop(), row.cells.map((cell) => cell.file.tool)]),
+    );
+    expect(byName).toEqual({
+      'block-npm-publish.sh': ['claude-code', 'codex'],
+      'block-unsafe-git.sh': ['claude-code', 'codex'],
+      'mine.sh': ['claude-code'],
+      'block-secret-read.sh': ['codex'],
+    });
+    expect(mine!.rows).toHaveLength(1);
+  });
+
+  it('keys a merged row by its first entry, so a selection keeps its key', () => {
+    const [inRepository] = parityPlaces(scopeHookGroups(repository, null).get('blockingHooks')!.headings);
+    expect(inRepository!.rows[0]!.key).toBe('scope:claude-project:PreToolUse:0:0');
   });
 });

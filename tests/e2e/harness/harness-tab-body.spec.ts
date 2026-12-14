@@ -8,7 +8,8 @@ import { waitForAnimationsDone } from "../settle";
  *
  * The right column stays reachable on a long page, the read-by cell names every tool without
  * cutting text, hooks in this computer's own settings are a quiet line rather than a problem, a
- * long scripts list folds, and Settings › Privacy names a small history in kB.
+ * guard one tool lacks shows as a gap in its row, a long scripts list folds, and Settings › Privacy
+ * names a small history in kB.
  */
 
 const SHOTS = process.env.HARNESS_SHOTS;
@@ -44,13 +45,17 @@ function scopeHook(event: string, command: string, matcher: string | null = null
   return { event, group: 0, handler: 0, matcher, kind: "command", command, timeoutSeconds: null, async: null };
 }
 
-/** The repository's settings plus two hooks in the person's own user settings. */
+/** The repository's settings, a Codex guard Claude Code lacks, plus two hooks in the person's own user settings. */
 const SCOPES = {
   platform: "macos",
   repository: HARNESS_SOURCE_ROOT,
   files: [
     scopeFile("claude-project", "claude-code", "project", `${HARNESS_SOURCE_ROOT}/.claude/settings.json`, [
       scopeHook("PreToolUse", "bash .claude/hooks/block-npm-publish.sh", "Bash"),
+    ]),
+    scopeFile("codex-project", "codex", "project", `${HARNESS_SOURCE_ROOT}/.codex/hooks.json`, [
+      scopeHook("PreToolUse", "bash .codex/hooks/block-npm-publish.sh", "Bash"),
+      { ...scopeHook("PreToolUse", "bash .codex/hooks/block-secret-read.sh", "Bash"), handler: 1 },
     ]),
     scopeFile("claude-local", "claude-code", "local", `${HARNESS_SOURCE_ROOT}/.claude/settings.local.json`, [], "missing"),
     scopeFile("claude-user", "claude-code", "user", `${HOME}/.claude/settings.json`, [
@@ -83,7 +88,11 @@ async function installBridges(page: Page, { scopes = false } = {}) {
   );
 }
 
-async function open(page: Page, view: string, options: { scopes?: boolean; sourceOverrides?: Record<string, string> } = {}) {
+async function open(
+  page: Page,
+  view: string,
+  options: { scopes?: boolean; sourceOverrides?: Record<string, string> } = {},
+) {
   await installHarnessRuntime(page, { sourceOverrides: options.sourceOverrides });
   await installBridges(page, { scopes: options.scopes });
   await mountHarnessVault(page);
@@ -158,6 +167,7 @@ test.describe("harness tab body", () => {
     const line = page.getByTestId("harness-outside-hooks");
     // Guardrails lists the user file's PreToolUse hook; its Stop hook belongs to Checks.
     await expect(line).toContainText("내 컴퓨터 설정의 훅 1개도 이 저장소에서 실행돼요");
+    await expect(page.getByTestId("harness-outside-show")).toHaveText("내 컴퓨터 훅 보기");
     await expect(page.getByTestId("harness-problems")).not.toContainText("훅 1개");
     await expect(page.locator("#harness-tab-guardrails")).not.toHaveAttribute("aria-label", /고칠 것 2개/);
     await shot(page, "guardrails-1512");
@@ -168,6 +178,45 @@ test.describe("harness tab body", () => {
     await expect(
       section(page, "guardrails").locator('[data-scope-section="user"] [role=option][aria-selected="true"]'),
     ).toContainText("agent-status.sh");
+  });
+
+  test("Guardrails draws one row per guard with a gap where one tool lacks it, and each tab title carries one (i)", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await open(page, "guardrails", { scopes: true });
+    const repository = section(page, "guardrails").locator('[data-scope-section="project"]');
+    const secretRead = repository.locator("[role=option]", { hasText: "block-secret-read.sh" });
+    await expect(secretRead).toHaveAttribute("data-scope-tools", "codex");
+    await expect(secretRead.locator('[data-tool-absent][data-tool="claude-code"]')).toHaveCount(1);
+    await expect(repository.locator("[role=option]", { hasText: "block-npm-publish.sh" })).toHaveAttribute("data-scope-tools", "claude-code codex");
+    await expect(section(page, "guardrails").locator("[data-scope-explain]").first()).toBeVisible();
+    for (const view of ["guardrails", "context"]) {
+      if (view === "context") await page.locator("#harness-tab-context").click();
+      await expect(section(page, view).locator("h2").first().getByRole("button")).toHaveCount(1);
+    }
+    await expect(page.getByTestId("harness-session-sizes")).toContainText("세션을 시작할 때 읽는 양");
+  });
+
+  test("captures Context and Guardrails at 1440 and 1040, in Korean and English", async ({ page }) => {
+    test.skip(!SHOTS, "captures only when HARNESS_SHOTS names a folder");
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await open(page, "context", { scopes: true });
+    for (const locale of ["ko", "en"] as const) {
+      for (const view of ["context", "guardrails"]) {
+        await page.goto(`/${locale}/architecture/?view=${view}`);
+        await expect(section(page, view)).toBeVisible({ timeout: 30_000 });
+        for (const width of [1440, 1040]) {
+          await page.setViewportSize({ width, height: 900 });
+          await shot(page, `${view}-${locale}-${width}`);
+        }
+      }
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.locator("#harness-tab-context").click();
+      await section(page, "context").locator('[data-option-key^="skill:"]').first().click();
+      await shot(page, `context-skill-${locale}-1440`);
+      await page.goto(`/${locale}/architecture/?view=guardrails`);
+      await section(page, "guardrails").locator("[role=option]", { hasText: "block-secret-read.sh" }).click();
+      await shot(page, `guardrails-gap-${locale}-1440`);
+    }
   });
 
   test("Settings › Privacy names a small history in kB and the Improve tab by its name", async ({ page }) => {
