@@ -31,7 +31,7 @@ import {
   STOREFRONT_MANIFEST_OUT,
   storefrontOverlayOut,
 } from './generator/output-paths.mjs';
-import { buildLocaleOverlay, sampleOverlays } from './generator/locale-overlay.mjs';
+import { buildLocaleOverlay, sampleOverlays, withCarriedReviews } from './generator/locale-overlay.mjs';
 import { movedSlugAliases, splitManifestHeadings, trimToRecentSections } from './generator/shipped-shape.mjs';
 import { ensureDir, scanVaultDir } from './generator/vault-scan.mjs';
 
@@ -162,12 +162,12 @@ async function buildStorefrontSample({ check = false } = {}) {
       check,
       treeName: 'storefront',
     });
-    overlays.push(buildLocaleOverlay({
+    overlays.push(await withCarriedReviews(buildLocaleOverlay({
       baseManifest: scanned.manifest,
       overlayManifest: overlayScan.manifest,
       overlayContent: overlayScan.content,
       locale,
-    }));
+    }), content));
   }
 
   if (check) {
