@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 /**
- * Captures the app screens the gateway's screens stage shows, once per locale
+ * Captures the app screens the Overview and the READMEs show, once per locale
  * (`public/gateway/<screen>.<locale>.webp`). A script, not a hand-taken screenshot: these screens
- * exist only inside the desktop app and the gateway promises each picture is a real screen
- * (`SurfaceCapture`), so the real static export runs in a browser with the Tauri bridge answered by
- * Node against real files: this repository's `docs/ontology`, its harness files (`AGENTS.md`,
- * `.claude/`, `.codex/`) and `git log -- docs/ontology`. Only a small sample library, the
- * project-source binding and one saved automation are added in memory.
+ * exist only inside the desktop app and the Overview promises each picture is a real screen (its
+ * hero window, loop and organization row), so the real static export runs in a browser with the
+ * Tauri bridge answered by Node against real files: this repository's `docs/ontology`, its harness
+ * files (`AGENTS.md`, `.claude/`, `.codex/`) and `git log -- docs/ontology`. Only a small sample
+ * library, the project-source binding and one saved automation are added in memory.
  *
  * Nothing is written but the pictures; every path the app sees is under the fake root
  * `/work/ontology-atlas`, so no private path reaches a picture. The pictures are 1336×860 CSS pixels
