@@ -6,16 +6,20 @@
 //! site-data layout --seeded   the same request answered with the seeded placement
 //! site-data measure --font <file>
 //!                             a JSON list of texts on stdin, their widths in px on stdout
+//! site-data serve             one JSON question about a source's text per line on stdin, one JSON
+//!                             answer per line on stdout, until stdin closes
 //! ```
 //!
+//! `serve` answers every line, a refused or malformed one with its error, and exits 0 at the end.
 //! Exit status: 0 answered; 1 the input was refused (the reason on stderr, naming no id or text);
 //! 2 the command line is wrong.
 
 mod kerning;
 mod layout;
 pub mod measure;
+mod serve;
 
-use std::io::{Read, Write};
+use std::io::{BufReader, Read, Write};
 
 /// How a run ended, as the process's exit status.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -35,7 +39,7 @@ impl Exit {
     }
 }
 
-const USAGE: &str = "usage: site-data layout [--seeded]\n       site-data measure --font <file>\n";
+const USAGE: &str = "usage: site-data layout [--seeded]\n       site-data measure --font <file>\n       site-data serve\n";
 
 /// Runs one command: `args` are the arguments after the program's name.
 pub fn run(
@@ -49,6 +53,15 @@ pub fn run(
         ["layout"] => layout::answer(input, layout::Placement::Settled),
         ["layout", "--seeded"] => layout::answer(input, layout::Placement::Seeded),
         ["measure", "--font", font] => measure::answer_file(input, std::path::Path::new(font)),
+        ["serve"] => {
+            return match serve::answer_lines(&mut BufReader::new(input), output) {
+                Ok(()) => Exit::Answered,
+                Err(error) => {
+                    let _ = writeln!(errors, "site-data: serve ended early: {error}");
+                    Exit::Refused
+                }
+            }
+        }
         _ => {
             let _ = errors.write_all(USAGE.as_bytes());
             return Exit::Usage;

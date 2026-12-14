@@ -2,41 +2,20 @@
 //! names, or the file's outline. The rules are `raw-source-text`'s; this module reads the bytes,
 //! through the same granted-root and containment checks as `vault::read`.
 
-use std::path::Path;
-
-use organization_documents::SOURCE_MAX_BYTES;
 use raw_source_text::{
     read_source_outline as outline_of, read_source_passage as passage_of,
-    read_whole_source as units_of, ArchiveFault, SourceOutline, SourcePassage, UnitsError,
-    WholeSource,
+    read_whole_source as units_of, refuse_past_limit, reply_for, SourceFile, SourceOutline,
+    SourcePassage, SourceReply, UnitsError, WholeSource, SOURCE_MAX_BYTES,
 };
-use serde::Serialize;
 
 use crate::blocking::run_blocking;
-use crate::coded_error::coded;
 use crate::{canonical_root, resolve_existing_inside};
 
-/// The file is over [`SOURCE_MAX_BYTES`]; the detail is its size and the limit, in bytes.
-const FILE_TOO_LARGE: &str = "source-file-too-large";
-/// The file is small enough but its text is not: a ZIP that unpacks, or repeats itself, past what
-/// one read keeps.
-const TEXT_TOO_LARGE: &str = "source-text-too-large";
-/// A DOCX or XLSX that is not one, or is damaged.
-const DAMAGED: &str = "source-damaged";
 /// The file was written to during every attempt to read it.
 const CHANGING: &str = "source-changing";
 
-/// What was read, and the facts of the very bytes it was read from.
-#[derive(Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub(crate) struct SourceReply<T> {
-    sha256: String,
-    /// Whole milliseconds since 1970, as every vault read gives a file's time.
-    mtime_ms: i128,
-    byte_length: usize,
-    #[serde(flatten)]
-    read: T,
-}
+// The organization folder reads the same files, under the limit its own crate states.
+const _: () = assert!(SOURCE_MAX_BYTES == organization_documents::SOURCE_MAX_BYTES);
 
 /// Every citable unit of the source, with no window.
 #[tauri::command]
@@ -77,27 +56,13 @@ fn read_source<T>(
     read: impl FnOnce(&[u8], &str) -> Result<T, UnitsError>,
 ) -> Result<SourceReply<T>, String> {
     let snapshot = read_source_bytes(root_path, relative_path)?;
-    // The name the caller gave, not the file a link inside the vault leads to, says the format.
-    let extension = Path::new(relative_path)
-        .file_name()
-        .and_then(|name| name.to_str())
-        .and_then(|name| name.rsplit_once('.'))
-        .map_or(String::new(), |(_, extension)| extension.to_lowercase());
-    Ok(SourceReply {
-        read: read(&snapshot.bytes, &extension).map_err(|error| coded(code_of(&error), error))?,
+    let file = SourceFile {
+        relative_path,
+        bytes: &snapshot.bytes,
         sha256: ::confined_files::sha256_hex(&snapshot.bytes),
         mtime_ms: snapshot.stamp.modified_whole_milliseconds(),
-        byte_length: snapshot.bytes.len(),
-    })
-}
-
-fn code_of(error: &UnitsError) -> &'static str {
-    match error {
-        UnitsError::WholePastBudget
-        | UnitsError::RowPastBudget { .. }
-        | UnitsError::Archive(ArchiveFault::PastUnpackBudget { .. }) => TEXT_TOO_LARGE,
-        UnitsError::Archive(_) | UnitsError::MissingPart { .. } => DAMAGED,
-    }
+    };
+    reply_for(file, read).map_err(|refusal| refusal.to_string())
 }
 
 /// One version of the file at `relative_path` below the granted `root_path`, which no `..`, absolute
@@ -122,12 +87,7 @@ fn read_source_bytes(
     };
     // Asked before the read, so a file of any size is refused without being held in memory.
     let size = file.stamp().map_err(refusal)?.ok_or_else(missing)?.size();
-    if size > SOURCE_MAX_BYTES {
-        return Err(coded(
-            FILE_TOO_LARGE,
-            format!("{size} > {SOURCE_MAX_BYTES}"),
-        ));
-    }
+    refuse_past_limit(size).map_err(|refusal| refusal.to_string())?;
     file.read_snapshot().map_err(refusal)?.ok_or_else(missing)
 }
 
@@ -284,17 +244,6 @@ mod tests {
         let missing = std::io::Error::from_raw_os_error(2).to_string();
         for absent in ["sources/none.md", "sources"] {
             assert_eq!(vault.units(absent).unwrap_err(), missing, "{absent}");
-        }
-        for error in [
-            UnitsError::WholePastBudget,
-            UnitsError::RowPastBudget {
-                anchor: "s1r1".into(),
-            },
-            UnitsError::Archive(ArchiveFault::PastUnpackBudget {
-                name: "word/document.xml".into(),
-            }),
-        ] {
-            assert_eq!(code_of(&error), "source-text-too-large", "{error}");
         }
     }
 }

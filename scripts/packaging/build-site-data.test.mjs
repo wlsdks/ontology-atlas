@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, renameSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, test } from 'node:test';
@@ -7,6 +7,7 @@ import { afterEach, beforeEach, test } from 'node:test';
 import {
   SITE_DATA_BUILD_COMMAND,
   siteDataBuildInputs,
+  siteDataInputsDigest,
   siteDataProgramPath,
   siteDataRefusal,
 } from './build-site-data.mjs';
@@ -82,6 +83,27 @@ test('a newer test file, example or note does not make the program stale', () =>
     dated(path.join(root, relative), 3_000);
   }
   assert.equal(siteDataRefusal(root, 'darwin'), null);
+});
+
+test('the digest moves with a source, a renamed source and the toolchain, and not with a test or a file time', () => {
+  plant('rust-toolchain.toml', 'channel = "1"');
+  const source = plant('src-tauri/crates/map-layout/src/wire/mod.rs', 'one');
+  const before = siteDataInputsDigest(root);
+  dated(source, 1_000);
+  plant('src-tauri/crates/site-data/tests/program.rs', 'changed');
+  assert.equal(siteDataInputsDigest(root), before);
+
+  plant('src-tauri/crates/map-layout/src/wire/mod.rs', 'two');
+  const edited = siteDataInputsDigest(root);
+  assert.notEqual(edited, before);
+  plant('src-tauri/crates/map-layout/src/wire/mod.rs', 'one');
+  assert.equal(siteDataInputsDigest(root), before);
+
+  renameSync(source, path.join(path.dirname(source), 'codec.rs'));
+  assert.notEqual(siteDataInputsDigest(root), before);
+  renameSync(path.join(path.dirname(source), 'codec.rs'), source);
+  plant('rust-toolchain.toml', 'channel = "2"');
+  assert.notEqual(siteDataInputsDigest(root), before);
 });
 
 test('the program on Windows carries the exe extension', () => {

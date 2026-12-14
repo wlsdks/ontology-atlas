@@ -1,7 +1,7 @@
 [package]
 name = "site-data"
 version = "0.1.0"
-description = "The site-data program: answers a Flat layout request and measures title widths outside the app, for the site build and the tests"
+description = "The site-data program: answers a Flat layout request, measures title widths and reads a source's text outside the app, for the site build and the tests"
 edition = "2021"
 license = "MIT"
 publish = false
@@ -21,6 +21,11 @@ path = "src/lib.rs"
 [dependencies]
 # Every layout request is answered by `map_layout::wire`, the code the app's own command calls.
 map-layout = { path = "../map-layout" }
+# `serve` answers a source's text with the reply the app's own commands give, and the hash it carries.
+raw-source-text = { path = "../raw-source-text" }
+confined-files = { path = "../confined-files" }
+# A `serve` request carries the file's bytes as base64. The app already links this version.
+base64 = "0.22"
 # Glyph advances and pair kerning from the font file `measure` is given, at the weight a title is
 # drawn in. MIT or Apache-2.0. Only the variable-font and OpenType layout tables are switched on.
 ttf-parser = { version = "0.25.1", default-features = false, features = ["std", "variable-fonts", "opentype-layout"] }
