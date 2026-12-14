@@ -345,6 +345,8 @@ programs:
     checks: []
   - command: node scripts/packaging/build-mcp-binary.mjs --skip-verify
     checks: []
+  - command: node scripts/packaging/build-site-data.mjs
+    checks: []
   - command: node scripts/packaging/verify-mcp-binary.mjs
     checks:
       - mcp-verify-binary

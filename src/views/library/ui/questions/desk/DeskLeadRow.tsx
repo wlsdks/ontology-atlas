@@ -3,9 +3,8 @@ import { useTranslations } from 'use-intl';
 import { motion } from 'framer-motion';
 import { BookText, FileText } from 'lucide-react';
 
-import { deskLeadTermRuns, deskSentenceWindow, passageLabelText, type DeskCitation, type DeskLead } from '@/features/library';
+import { deskLeadTermRuns, deskSentenceWindow, passageLabelFor, passageLabelText, type DeskCitation, type DeskLead } from '@/features/library';
 import { truncateMiddlePath } from '@/shared/lib/concept-display/truncate-middle-path';
-import { passageLabelFor } from '@/shared/lib/library/source-passage';
 import { Chip } from '@/shared/ui';
 import { controlClass } from '@/shared/ui/control-class';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';

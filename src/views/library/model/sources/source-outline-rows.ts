@@ -1,6 +1,6 @@
 import type { useTranslations } from "use-intl";
 
-import type { SourceOutline } from "@/shared/lib/library/source-outline";
+import type { SourceOutline } from "@/shared/lib/library/source-text-client";
 import type { SourceOutlineState } from "../../lib/sources/use-source-outline";
 
 export interface OutlineRow {
@@ -9,7 +9,7 @@ export interface OutlineRow {
 }
 
 /** A `source.outline.*` message key. */
-export type OutlineSentence = "unreadable" | "empty" | "noHeadings";
+export type OutlineSentence = "unreadable" | "empty" | "noHeadings" | "stopped";
 
 /**
  * Outline rows keep the reader's addresses: Markdown headings use line anchors, DOCX headings `h:`.
@@ -38,7 +38,8 @@ export function outlineRows(
 }
 
 /**
- * The rows once, so the section's marker, its sentence and its list cannot disagree. With nothing to
+ * The rows once, so the section's marker, its sentence and its list cannot disagree. A file read only
+ * partway always has the sentence that says so, above whatever was listed. Otherwise, with nothing to
  * list, `sentence` says why: this reader has no text for the format (PDF), the file holds no text, or
  * it has text and no heading. A CSV's count is its whole shape, so it needs no sentence.
  */
@@ -48,7 +49,8 @@ export function outlineSummary(
 ): { rows: OutlineRow[]; count: string | null; sentence: OutlineSentence | null } {
   if (outline.phase !== "ready" || !outline.outline) return { rows: [], count: null, sentence: null };
   const { rows, count } = outlineRows(outline.outline, t);
-  const { format, unitCount } = outline.outline;
+  const { format, unitCount, stopped } = outline.outline;
+  if (stopped) return { rows, count, sentence: "stopped" };
   if (rows.length > 0) return { rows, count, sentence: null };
   if (format === "pdf" || format === "binary") return { rows, count, sentence: "unreadable" };
   if (unitCount === 0) return { rows, count: null, sentence: "empty" };

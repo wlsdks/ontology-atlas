@@ -188,7 +188,7 @@ export function LibraryPage({ segment, onSegmentChange, toolsHost = null, places
   );
 
   const reader = useLibraryReader({
-    reducedMotion, localVault, manifest, hasFolder, selected, sourceCitation, docs, model, locale,
+    reducedMotion, localVault, nativeVaultRootPath, manifest, hasFolder, selected, sourceCitation, docs, model, locale,
   });
   // Where the next page body lands once painted: a desk row's claim, or the scroll a Back returns to.
   const landingRef = useRef<ReaderLanding | null>(null);
@@ -274,7 +274,7 @@ export function LibraryPage({ segment, onSegmentChange, toolsHost = null, places
   const overviewBatch = useMemo(() => overviewNextBatch(model.sources, continueBatch), [continueBatch, model.sources]);
 
   const turns = useLibraryTurns({
-    t, locale, toast, failureSentence, localVault, markSelfWrite, unmarkSelfWrite, workVaultScope,
+    t, locale, toast, failureSentence, markSelfWrite, unmarkSelfWrite, workVaultScope,
     latestWorkVaultScopeRef, handle, nativeVaultRootPath, setSelected, latestSelectedRef,
     skipReaderFocusRef, setTurnRunning, setCompileRunning, choose,
     docs, model, currentDeskListingVersion, latestDeskListingVersionRef, agent,
@@ -532,7 +532,6 @@ export function LibraryPage({ segment, onSegmentChange, toolsHost = null, places
               docs={docs}
               pageFacts={model.pageFacts}
               sources={model.sources}
-              sourceHandles={localVault.sourceHandles}
               hashes={model.hashes}
               vaultRoot={nativeVaultRootPath}
               vaultScope={workVaultScope}

@@ -1,0 +1,105 @@
+// Answers the app's source-text commands in a faked app runtime from the code the app runs: one
+// `site-data serve` process per Node process (a Playwright worker, a `pnpm ui:look` audit), started
+// on the first question and ended when this process ends. No reader is written here.
+import { spawn } from "node:child_process";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+import { siteDataProgramPath, siteDataRefusal } from "../../packaging/build-site-data.mjs";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
+
+/**
+ * A native command and its arguments, with the file itself instead of the folder it is in.
+ * @typedef {{ command: string, relativePath: string, anchor?: string, mtimeMs: number, content: string | number[] }} SourceTextRequest
+ * `ok` is the command's reply and `error` the string it fails with.
+ * @typedef {{ ok: unknown } | { error: string }} SourceTextAnswer
+ */
+
+/**
+ * Starts the program built in the checkout at `root`, or throws why it must not answer, naming the
+ * command that builds it. An idle program never keeps this process alive; its input closes when this
+ * process ends, however it ends, and that ends the program.
+ */
+export function startSourceTextProgram(root) {
+  const refusal = siteDataRefusal(root);
+  if (refusal) throw new Error(`The faked app reads a source's text with the app's Rust code, and ${refusal}`);
+  const child = spawn(siteDataProgramPath(root), ["serve"], { stdio: ["pipe", "pipe", "inherit"] });
+  const waiting = [];
+  let ended = null;
+  let partial = [];
+
+  child.unref();
+  child.stdin.unref();
+  child.stdout.unref();
+  const end = (reason) => {
+    ended ??= new Error(`site-data serve ${reason}`);
+    for (const { reject } of waiting.splice(0)) reject(ended);
+    child.stdout.unref();
+  };
+  child.on("error", (error) => end(`could not run: ${error.message}`));
+  child.on("close", (code, signal) => end(`ended with ${signal ?? `exit ${code}`}`));
+  // Writing to a program that has ended fails here too; `close` says how it ended.
+  child.stdin.on("error", () => {});
+  child.stdout.setEncoding("utf8");
+  // Split by hand: `readline` also breaks a line at U+2028, which an answer may hold unescaped.
+  child.stdout.on("data", (chunk) => {
+    const [rest, ...lines] = chunk.split("\n");
+    partial.push(rest);
+    for (const next of lines) {
+      waiting.shift()?.resolve(JSON.parse(partial.join("")));
+      partial = [next];
+    }
+    if (waiting.length === 0) child.stdout.unref();
+  });
+
+  return {
+    /** @param {SourceTextRequest} request @returns {Promise<SourceTextAnswer>} */
+    ask({ content, ...request }) {
+      if (ended) return Promise.reject(ended);
+      child.stdout.ref();
+      return new Promise((resolve, reject) => {
+        waiting.push({ resolve, reject });
+        child.stdin.write(`${JSON.stringify({ ...request, bytes: Buffer.from(content).toString("base64") })}\n`);
+      });
+    },
+    /** Resolves once the program has ended. */
+    close: () =>
+      new Promise((resolve) => {
+        if (ended) return resolve();
+        child.stdout.ref();
+        child.once("close", () => resolve());
+        child.stdin.end();
+      }),
+  };
+}
+
+let program = null;
+
+/** @param {SourceTextRequest} request */
+async function readSourceText(request) {
+  try {
+    program ??= startSourceTextProgram(ROOT);
+    return await program.ask(request);
+  } catch (error) {
+    // The screen under test would show this as a file it cannot read and the spec would time out on
+    // something else, so it is thrown here as well: the test, or the look, fails with this sentence.
+    queueMicrotask(() => {
+      throw error;
+    });
+    throw error;
+  }
+}
+
+const served = new WeakSet();
+
+/**
+ * Gives every document of `page` `window.__readSourceText(request)`, which a faked runtime answers
+ * the source-text commands with. A second call for the same page does nothing.
+ * @param {Pick<import("@playwright/test").Page, "exposeFunction">} page
+ */
+export async function serveSourceText(page) {
+  if (served.has(page)) return;
+  served.add(page);
+  await page.exposeFunction("__readSourceText", readSourceText);
+}

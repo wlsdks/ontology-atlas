@@ -1,3 +1,4 @@
+import { answerSourceText } from "../../answer-source-text";
 import { expect, test, type Page } from "@playwright/test";
 
 import { seedFirstRunSeen } from "../../first-run-seed";
@@ -152,6 +153,7 @@ async function installDesktopBridge(page: Page) {
     },
     { files: { ...VAULT }, runtime: RUNTIME, rootPath: VAULT_ROOT },
   );
+  await answerSourceText(page);
 }
 
 /**

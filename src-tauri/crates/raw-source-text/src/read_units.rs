@@ -5,6 +5,7 @@ use crate::docx_units::offer_docx_units;
 use crate::office_xml::PartStop;
 use crate::plain_units::{offer_html_units, offer_line_units, offer_table_units};
 use crate::source_format::SourceFormat;
+use crate::unit_sink::UnitSink;
 use crate::unit_window::{UnitWindow, WindowCollector};
 use crate::units_error::UnitsError;
 use crate::xlsx_units::offer_xlsx_units;
@@ -32,53 +33,76 @@ pub struct CitableUnits {
 const NO_TEXT_ADVICE: &str =
     "Cite the file by page (`#p<n>`) only when a person can find that page in it.";
 
-fn no_units(format: SourceFormat, from: usize, note: String) -> CitableUnits {
-    CitableUnits {
-        format,
-        unit_count: 0,
-        from,
-        units: Vec::new(),
-        truncated: false,
-        next: None,
-        note: Some(note),
-        stops: Vec::new(),
+/// Whether an unpacked ZIP entry is checked against the checksum the archive records for it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Checksums {
+    Ignored,
+    Verified,
+}
+
+/// What a source was read as, besides the units its sink was offered.
+pub(crate) struct Cut {
+    pub(crate) format: SourceFormat,
+    note: Option<String>,
+    stops: Vec<PartStop>,
+}
+
+impl Cut {
+    fn unread(format: SourceFormat, note: String) -> Self {
+        Self {
+            format,
+            note: Some(note),
+            stops: Vec::new(),
+        }
+    }
+
+    pub(crate) fn stopped(&self) -> bool {
+        !self.stops.is_empty()
+    }
+
+    /// The note and a note for each stop, in order, as one, or `None` when there are none.
+    pub(crate) fn note(&self) -> Option<String> {
+        let notes: Vec<String> = self
+            .note
+            .iter()
+            .cloned()
+            .chain(self.stops.iter().map(PartStop::note))
+            .collect();
+        (!notes.is_empty()).then(|| notes.join(" "))
     }
 }
 
-/// Cuts `bytes`, the file named `<something>.<extension>`, into citable units and keeps `window`.
-pub fn read_units(
+/// Offers every unit of `bytes`, the file named `<something>.<extension>`, to `sink`; of an XLSX,
+/// only the units of `sheet` when it names one.
+pub(crate) fn cut_units(
     bytes: &[u8],
     extension: &str,
-    window: &UnitWindow,
-) -> Result<CitableUnits, UnitsError> {
+    sheet: Option<usize>,
+    checksums: Checksums,
+    sink: &mut impl UnitSink,
+) -> Result<Cut, UnitsError> {
     let format = SourceFormat::of_extension(extension);
-    let from = window.from.max(1);
     if format.is_text() && bytes.iter().take(BINARY_TEST_BYTES).any(|&byte| byte == 0) {
         let note = format!(
             "The file holds a NUL byte, so it is not text and nothing was read. {NO_TEXT_ADVICE}"
         );
-        return Ok(no_units(SourceFormat::Binary, from, note));
+        return Ok(Cut::unread(SourceFormat::Binary, note));
     }
-    let mut collector = WindowCollector::new(window);
     let mut note = None;
     let mut stops = Vec::new();
     match format {
         SourceFormat::Docx => {
-            let mut archive = ZipArchive::open(bytes)?;
+            let mut archive = ZipArchive::open(bytes, checksums)?;
             let document = archive
                 .unpack("word/document.xml")?
                 .ok_or(UnitsError::MissingPart {
                     part: "word/document.xml",
                 })?;
-            note = offer_docx_units(
-                &String::from_utf8_lossy(&document),
-                &mut collector,
-                &mut stops,
-            );
+            note = offer_docx_units(&String::from_utf8_lossy(&document), sink, &mut stops);
         }
         SourceFormat::Xlsx => {
-            let mut archive = ZipArchive::open(bytes)?;
-            offer_xlsx_units(&mut archive, window.sheet, &mut collector, &mut stops)?;
+            let mut archive = ZipArchive::open(bytes, checksums)?;
+            offer_xlsx_units(&mut archive, sheet, sink, &mut stops)?;
         }
         SourceFormat::Csv => {
             let delimiter = if extension.eq_ignore_ascii_case("tsv") {
@@ -86,18 +110,16 @@ pub fn read_units(
             } else {
                 b','
             };
-            let unclosed =
-                offer_table_units(&String::from_utf8_lossy(bytes), delimiter, &mut collector);
+            let unclosed = offer_table_units(&String::from_utf8_lossy(bytes), delimiter, sink);
             note = unclosed.map(|line| {
                 format!("Unclosed quoted record begins at physical line r{line}; its raw remainder was retained as one unit through EOF. This is not a full CSV/TSV validity check.")
             });
         }
-        SourceFormat::Text => offer_line_units(&String::from_utf8_lossy(bytes), &mut collector),
-        SourceFormat::Html => offer_html_units(&String::from_utf8_lossy(bytes), &mut collector),
+        SourceFormat::Text => offer_line_units(&String::from_utf8_lossy(bytes), sink),
+        SourceFormat::Html => offer_html_units(&String::from_utf8_lossy(bytes), sink),
         SourceFormat::Pdf => {
-            return Ok(no_units(
+            return Ok(Cut::unread(
                 format,
-                from,
                 "A PDF is read natively by the agent runtime, page by page; cite `#p<n>` with the page number. This tool returns no text for it.".to_string(),
             ));
         }
@@ -107,29 +129,41 @@ pub fn read_units(
             } else {
                 format!("No text reader for `.{extension}`. {NO_TEXT_ADVICE}")
             };
-            return Ok(no_units(format, from, note));
+            return Ok(Cut::unread(format, note));
         }
     }
+    Ok(Cut {
+        format,
+        note,
+        stops,
+    })
+}
+
+/// Cuts `bytes`, the file named `<something>.<extension>`, into citable units and keeps `window`.
+pub fn read_units(
+    bytes: &[u8],
+    extension: &str,
+    window: &UnitWindow,
+) -> Result<CitableUnits, UnitsError> {
+    let mut collector = WindowCollector::new(window);
+    let cut = cut_units(
+        bytes,
+        extension,
+        window.sheet,
+        Checksums::Ignored,
+        &mut collector,
+    )?;
     let collected = collector.finish();
     let kept = collected.units.len();
     let truncated = collected.first - 1 + kept < collected.unit_count;
     Ok(CitableUnits {
-        format,
+        format: cut.format,
         unit_count: collected.unit_count,
         from: collected.first,
         next: truncated.then_some(collected.first + kept),
         units: collected.units,
         truncated,
-        note: joined_notes(note, &stops),
-        stops,
+        note: cut.note(),
+        stops: cut.stops,
     })
-}
-
-/// `note` and a note for each stop, in order, as one, or `None` when there are none.
-fn joined_notes(note: Option<String>, stops: &[PartStop]) -> Option<String> {
-    let notes: Vec<String> = note
-        .into_iter()
-        .chain(stops.iter().map(PartStop::note))
-        .collect();
-    (!notes.is_empty()).then(|| notes.join(" "))
 }

@@ -1,13 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
+
+import { passageLabelFor, type PassageLabel } from '@/features/library';
+import type { SourceUnit } from '@/shared/lib/library/source-text-client';
+
+import { readSourcesUnits } from './read-sources-units';
 import { sourceSearchPrefix } from './source-search-prefix';
 
-import { passageLabelFor, type PassageLabel } from '@/shared/lib/library/source-passage';
-import { sourceUnits, type SourceUnit } from '@/shared/lib/library/source-units';
-
 /**
- * Reads only on the first keystroke, never on folder open, through granted handles; nothing is kept
- * or sent. Reads publish per file, so the caller shows a reading state. Caps: 200 files and 20 MB
- * from listing sizes.
+ * Reads only on the first keystroke, never on folder open, inside the granted folder; nothing is
+ * kept on disk or sent. Reads publish per file, so the caller shows a reading state. Caps: 200
+ * files and 20 MB from listing sizes.
  */
 
 /**
@@ -99,14 +101,15 @@ interface PlannedRead {
 
 export function useSourceSearch({
   sources,
-  sourceHandles,
+  rootPath,
   vaultScope,
   needle,
   enabled,
 }: {
   /** The folder's source rows, with the size and mtime the listing already knows. */
   sources: readonly { path: string; bytes: number; mtime: number }[];
-  sourceHandles: Map<string, FileSystemFileHandle>;
+  /** The opened folder, which every source's path is inside. */
+  rootPath: string | null;
   /** The folder session's identity, so another folder's units can never leak in. */
   vaultScope: string;
   /** The trimmed, lower-cased query. Empty means nothing has been typed. */
@@ -158,39 +161,28 @@ export function useSourceSearch({
     const unread = planned.filter((file) => !unitsByStamp.has(file.stamp));
     if (unread.length === 0) return;
     let cancelled = false;
-    void (async () => {
-      for (const file of unread) {
-        const handle = sourceHandles.get(file.path);
-        let units: SourceUnit[];
-        if (!handle) {
-          // Recorded as read-with-nothing, never skipped: a skipped file stays out of `readCount` and `phase` stays `reading` forever.
-          units = [];
-        } else {
-          try {
-            const bytes = await (await handle.getFile()).arrayBuffer();
-            if (cancelled) return;
-            units = sourceUnits(new Uint8Array(bytes), file.path).units;
-          } catch {
-            // Recorded with no units, so the search does not retry an unreadable file on every keystroke.
-            units = [];
-          }
-        }
-        if (cancelled) return;
+    void readSourcesUnits({
+      rootPath,
+      sources: unread,
+      wanted: () => !cancelled,
+      onRead: (file, read) => {
         // A new Map per file keeps progress visible without restarting this reader.
         setCache((current) => {
           if (current.key !== plannedKey || current.units.has(file.stamp)) return current;
           const next = new Map(current.units);
-          next.set(file.stamp, units);
+          // A file that could not be read counts as read with nothing: left out, it would keep
+          // `phase` at `reading` forever and be asked for again on every keystroke.
+          next.set(file.stamp, read?.units ?? []);
           return { key: current.key, units: next };
         });
-      }
-    })();
+      },
+    });
     return () => {
       cancelled = true;
     };
     // `plannedKey` stands for `planned`: the same paths at the same mtimes are the same work.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [active, plannedKey, sourceHandles]);
+  }, [active, plannedKey, rootPath]);
 
   return useMemo(() => {
     if (!active) return IDLE;

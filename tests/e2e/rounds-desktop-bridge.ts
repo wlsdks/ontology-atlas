@@ -1,3 +1,4 @@
+import { answerSourceText } from "./answer-source-text";
 import type { Page } from "@playwright/test";
 
 import { roundFingerprint, type RoundRecord } from "../../src/entities/library-round/model/round-record";
@@ -264,6 +265,7 @@ export async function installDesktopBridge(
           : { key: MACHINE_APPROVALS_STORAGE_KEY, value: allowancesFor(options.seedRounds) },
     },
   );
+  await answerSourceText(page);
 }
 
 export async function openDocumentAutomations(page: Page) {

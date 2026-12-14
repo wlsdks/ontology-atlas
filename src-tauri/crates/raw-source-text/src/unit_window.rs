@@ -5,6 +5,7 @@
 use answer_format::utf16;
 
 use crate::citable_unit::Unit;
+use crate::unit_sink::UnitSink;
 
 pub const DEFAULT_UNIT_LIMIT: usize = 200;
 pub const MAX_UNIT_LIMIT: usize = 1000;
@@ -54,9 +55,17 @@ impl WindowCollector {
         }
     }
 
-    /// Counts one unit. `make` runs only when the unit is in the window, so a unit nobody reads
-    /// is never built.
-    pub(crate) fn offer(&mut self, make: impl FnOnce() -> Unit) {
+    pub(crate) fn finish(self) -> CollectedUnits {
+        CollectedUnits {
+            unit_count: self.offered,
+            first: self.first,
+            units: self.kept,
+        }
+    }
+}
+
+impl UnitSink for WindowCollector {
+    fn offer(&mut self, make: impl FnOnce() -> Unit) {
         self.offered += 1;
         if self.offered < self.first || self.offered >= self.after || self.over_budget {
             return;
@@ -68,14 +77,6 @@ impl WindowCollector {
             return;
         }
         self.kept.push(unit);
-    }
-
-    pub(crate) fn finish(self) -> CollectedUnits {
-        CollectedUnits {
-            unit_count: self.offered,
-            first: self.first,
-            units: self.kept,
-        }
     }
 }
 

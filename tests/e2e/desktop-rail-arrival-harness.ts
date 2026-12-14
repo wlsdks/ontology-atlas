@@ -14,6 +14,7 @@ import { discoveryExtension, type DiscoverySkipReason } from "../../src/entities
 import { FIXTURE_VAULT } from "./fixture-vault";
 import { seedFirstRunSeen } from "./first-run-seed";
 import { dogfoodVaultFiles } from "./map/dogfood-vault-files";
+import { serveSourceText, type SourceTextAnswer, type SourceTextRequest } from "../../scripts/design/look/source-text-program.mjs";
 
 /**
  * The faked app runtime: the installed app's native bridge (`window.__TAURI_INTERNALS__`) answered
@@ -68,6 +69,11 @@ import { dogfoodVaultFiles } from "./map/dogfood-vault-files";
  * `sources/`, refusing a repeat of bytes already there and renaming a taken name.
  * Hashes are what the app reads: `hash_vault_files` and every import answer each file's real
  * sha256 (`null` for a file that is not there), never a placeholder.
+ *
+ * The text of a source: `read_source_units`, `read_source_passage` and `read_source_outline` are
+ * answered by the app's own Rust code, through the `site-data serve` program the first such call
+ * starts (`scripts/design/look/source-text-program.mjs`). Nothing here reads a source. Without the
+ * program, or with one older than its sources, the test fails with the command that builds it.
  *
  * Documents reaching `sources/`: `options.proposeSources` makes `discover_source_candidates`
  * propose the served folder's own documents (its name, depth and size rules, as the native walk
@@ -138,6 +144,8 @@ index 1111111..2222222 100644
 `;
 
 /** When one path last changed, as the native `git_paths_last_change` walk answers it. */
+type ReadSourceText = (request: SourceTextRequest) => Promise<SourceTextAnswer>;
+
 export interface StubPathChange {
   exists: boolean;
   isDir: boolean;
@@ -267,6 +275,7 @@ export async function installDesktopRailRuntime(
   options: DesktopRuntimeOptions = {},
 ): Promise<void> {
   await seedFirstRunSeen(page);
+  await serveSourceText(page);
   const served = options.replaceFixture ? { ...extraFiles } : { ...FIXTURE_VAULT, ...extraFiles };
   const proposed = options.proposeSources ? documentsTheWalkProposes(served) : [];
   const externalFiles = {
@@ -900,6 +909,24 @@ export async function installDesktopRailRuntime(
             new DataView(stamped.buffer).setBigUint64(0, BigInt(lastModifiedOf(target, path)), true);
             stamped.set(body, 8);
             return slow(stamped.buffer);
+          }
+          case "read_source_units":
+          case "read_source_passage":
+          case "read_source_outline": {
+            if (!target) return gone();
+            const path = relative(args.relativePath);
+            return afterHeldReads([path], async () => {
+              // A command fails with a string, not an Error, as the native bridge delivers it.
+              if (!hasEntry(target, path)) return Promise.reject("No such file or directory (os error 2)");
+              const answered = await (window as unknown as { __readSourceText: ReadSourceText }).__readSourceText({
+                command,
+                relativePath: String(args.relativePath),
+                anchor: args.anchor as string | undefined,
+                mtimeMs: lastModifiedOf(target, path),
+                content: path in target.files ? target.files[path] : target.binaries[path],
+              });
+              return "ok" in answered ? slow(answered.ok) : Promise.reject(answered.error);
+            });
           }
           case "read_vault_text_tail": {
             if (!target) return gone();
