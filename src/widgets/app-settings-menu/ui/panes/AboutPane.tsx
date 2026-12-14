@@ -138,7 +138,7 @@ function LicencesRow() {
       <Dialog
         open={open}
         onClose={() => setOpen(false)}
-        size="viewport"
+        size="lg"
         labelledBy={titleId}
         testId="app-settings-about-licences-dialog"
         className="flex flex-col gap-4"

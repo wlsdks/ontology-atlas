@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { IntlProvider } from 'use-intl';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -94,6 +94,22 @@ describe('AppUpdateSettings', () => {
     const auto = screen.getByTestId('app-settings-update-auto');
     expect(auto.textContent).not.toContain(ko.settingsAbout.appUpdate.autoNever);
     expect(auto).toHaveTextContent('1.2.7');
+  });
+
+  it.each<[string, UpdatePhase, Partial<AppUpdateValue>]>([
+    ['its notice is on screen again', { kind: 'available', version: '1.2.7', notes: null }, {}],
+    ['a check says this version is the latest', { kind: 'current' }, {}],
+    ['it is installed and waits for a restart', { kind: 'idle' }, { pendingVersion: '1.2.7', readyVersion: '1.2.7' }],
+  ])('says nothing is put off once %s', (_when, phase, pending) => {
+    memory = { lastCheckedAt: null, dismissedVersion: '1.2.7' };
+    renderAt(phase, pending);
+    expect(screen.getByTestId('app-settings-update-auto').textContent).not.toContain('「나중에」');
+  });
+
+  it('says nothing is put off once the version put off is the one running', async () => {
+    memory = { lastCheckedAt: null, dismissedVersion: '1.2.6' };
+    renderAt({ kind: 'idle' });
+    await waitFor(() => expect(screen.getByTestId('app-settings-update-auto').textContent).not.toContain('「나중에」'));
   });
 
   it('starts a check when the button is pressed', () => {

@@ -80,13 +80,13 @@ test.describe("the work card in the shell's notice seat", () => {
   for (const locale of ["en", "ko"] as const) {
     test(`says whole in ${locale} that an update needs a newer macOS, and offers nothing to install`, async ({ page }) => {
       await page.setViewportSize({ width: 1040, height: 720 });
-      await startCheck(page, { offerUpdate: true, updateNeedsMacOS: "14", locale });
+      await startCheck(page, { offerUpdate: true, updateNeedsMacOS: "26.0.1", locale });
       await goToMap(page);
       await page.getByTestId("work-run-hide").click();
       const notice = page.getByTestId("app-update-toast");
       await expect(notice).toHaveAttribute("data-phase", "unsupported");
       await waitForAnimationsDone(notice);
-      await expect(notice.getByTestId("app-update-title")).toContainText("macOS 14");
+      await expect(notice.getByTestId("app-update-title")).toContainText("macOS 26.0.1");
       await expect(notice.getByTestId("app-update-action")).toHaveCount(0);
       const cut = await notice.evaluate((element) =>
         ["app-update-title", "app-update-detail"].flatMap((id) => {

@@ -43,3 +43,28 @@ test('discarding for Duplicate opens the requested copy from saved data', async 
   await expect(page).toHaveURL(/\/project\/new\/\?from=storefront&returnTo=/);
   await expect(page.getByRole('textbox', { name: '이름', exact: true })).not.toHaveValue('Unsaved duplicate probe');
 });
+
+test('a refused save names the folded error beside the button, clear of the title bar', async ({ page }) => {
+  await openEditor(page);
+  const links = page.getByTestId('project-input-links');
+  await links.fill('홈페이지');
+  await page.locator('[aria-controls="project-form-operations-content"]').scrollIntoViewIfNeeded();
+  await page.locator('[aria-controls="project-form-story-content"]').click();
+  await page.getByRole('textbox', { name: '이름', exact: true }).fill('');
+  await page.getByTestId('project-save-top').click();
+  const refusal = page.getByTestId('project-error-banner');
+  await expect(refusal).toBeInViewport({ ratio: 1 });
+  const inSight = (id: string) => page.getByTestId(id).evaluate((element) => {
+    const box = element.getBoundingClientRect();
+    return element.contains(document.elementFromPoint(box.left + box.width / 2, box.top + 2));
+  });
+  await page.getByTestId('project-danger-row').scrollIntoViewIfNeeded();
+  await expect(page.getByTestId('project-danger-row')).toBeInViewport();
+  await expect.poll(() => inSight('project-save-seat')).toBe(true);
+  await expect.poll(() => inSight('project-error-banner')).toBe(true);
+
+  await page.locator('[aria-controls="project-form-story-content"]').click();
+  await expect(refusal).toBeHidden();
+  await links.fill('홈페이지|https://example.com');
+  await expect(page.getByTestId('project-error-links')).toBeHidden();
+});

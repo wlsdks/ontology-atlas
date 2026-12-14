@@ -445,6 +445,8 @@ describe('automatic checks while the app stays open', () => {
     expect(result.current.phase.kind, 'the version put off spoke again').toBe('idle');
     await advance(HOUR_MS + TICK_MS);
     expect(result.current.phase).toMatchObject({ kind: 'available', version: '2.2.0' });
+    expect(result.current.dismissedVersion, 'Later still names the older version').toBeNull();
+    expect(window.localStorage.getItem('app-update:dismissed-version')).toBeFalsy();
   });
 
   it('asks again about the same version a day after Later, and not before', async () => {

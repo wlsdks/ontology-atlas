@@ -201,3 +201,17 @@ export function projectPlacement({
       ? findProjectPlacement(category, allProjects)
       : undefined;
 }
+
+/** The errors a refused save named whose fields fail the same check now; typing adds none. */
+export function errorsStillStanding(
+  refused: FieldErrors,
+  checkNow: () => ProjectSubmissionCheck,
+): FieldErrors {
+  const fields = Object.keys(refused) as (keyof ProjectFormValues)[];
+  if (fields.length === 0) return refused;
+  const check = checkNow();
+  if (check.ok) return {};
+  return Object.fromEntries(
+    fields.filter((field) => check.errors[field]).map((field) => [field, check.errors[field]]),
+  );
+}

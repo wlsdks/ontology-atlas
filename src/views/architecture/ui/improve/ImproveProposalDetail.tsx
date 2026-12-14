@@ -251,7 +251,7 @@ export function ImproveProposalDetail({
       <FactsStrip facts={facts} testId="harness-improve-problem" />
       <KindLimit proposal={proposal} t={t} />
       {proposal.evidence.length > 0 ? (
-        <Disclosure summary={t('detail.where', { count: sessions })} summaryTestId="harness-improve-evidence-toggle">
+        <Disclosure summary={t(sessions.total > sessions.count ? 'detail.whereSome' : 'detail.where', sessions)} summaryTestId="harness-improve-evidence-toggle">
           <div className="pt-2">
             <EvidenceTable proposal={proposal} t={t} />
           </div>

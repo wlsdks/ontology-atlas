@@ -10,7 +10,7 @@
   "openFolder": "{name} 열기",
   "open": "열기",
   "forget": "목록에서 빼기",
-  "forgetFolder": "{name}을 목록에서 빼기",
+  "forgetFolder": "목록에서 {name} 빼기",
   "lastOpenBadge": "마지막 사용",
   "kind": {
     "code": "코드",
@@ -45,7 +45,7 @@
     "closeHelp": "닫기"
   },
   "locate": "다시 찾기",
-  "locateFolder": "폴더 선택 창으로 {name}을 다시 찾기",
+  "locateFolder": "폴더 선택 창에서 {name} 다시 찾기",
   "countedAgo": "{when} 셈",
   "missing": {
     "summary": "찾을 수 없는 폴더 {count}개",

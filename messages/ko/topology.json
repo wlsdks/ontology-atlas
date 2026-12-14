@@ -346,7 +346,7 @@
     "currentLabel": "지금 여기",
     "justNowLabel": "방금 전",
     "stepsAgoLabel": "{count}개 전",
-    "rowAriaLabel": "{title}(으)로 이동",
+    "rowAriaLabel": "{title}{josa} 이동",
     "stepUnrelated": "직접 연결 없음",
     "copyLabel": "프롬프트 복사",
     "copyAriaLabel": "방문 기록을 에이전트용 프롬프트로 복사",

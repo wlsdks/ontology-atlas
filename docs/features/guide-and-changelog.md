@@ -37,6 +37,11 @@ changing what those pages show or how they are built.
   `TechArticle` JSON-LD (with `datePublished` from the English chapter's first
   commit) and `article:modified_time`; a `BreadcrumbList` names Guide, then the
   chapter (`src/views/gateway-doc/lib/guide-structured-data.ts`).
+- **Come back to the app.** In the installed app these pages draw no rail, so
+  their bar leads with "Back to the app", which returns to the screen and query
+  the reader left (`src/shared/lib/navigation/last-app-screen.ts`, memory only),
+  or to `/` without one, and the bar moves the window. The website keeps its
+  brand there.
 - **Read at book size.** Guide and changelog body text is `--text-reading`
   (16px) at `--leading-prose`, under a `--text-hero` page title. At 1920 a
   guide line ran 97 characters at the median and 105 at most (2026-10-15),

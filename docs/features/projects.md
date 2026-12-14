@@ -87,11 +87,11 @@ modal.
 
 ### `/project/fallback/?slug=<slug>&mode=edit` — Full editor
 
-`ProjectForm` in `mode="edit"` (640px centered form column + 260px companion column; 4 sections + sticky save bar). **Create and edit no longer share one layout** (2026-07-27) — see `/project/new` below.
+`ProjectForm` in `mode="edit"` (640px centered form column + 260px companion column; 4 sections + sticky save band). **Create and edit no longer share one layout** (2026-07-27) — see `/project/new` below.
 
 1. **Basics** (always open) — slug (disabled in edit) · name · nameEn · category (taxonomy select) · status (taxonomy select)
 2. **Story** (collapsible) — description (required) · detail (markdown) · tags CSV · stack CSV · linksText (multiline `label|URL`)
-3. **Network** (collapsible) — dependencies picker with cycle check (suggestions from description/detail text)
+3. **Dependencies** (collapsible) — dependencies picker with cycle check (suggestions from description/detail text)
 4. **Operations** (collapsible) — startedAt · launchedAt (date order validated) · owner · icon · progress · `isHub` checkbox
 
 Section labels are engraved (mono uppercase caption + hairline), matching the census styling used elsewhere in this wave.
@@ -101,12 +101,13 @@ Section labels are engraved (mono uppercase caption + hairline), matching the ce
 - name + description required (min 1)
 - linksText: each line `label|https://…`, http(s) only
 - dates: ISO 8601 YYYY-MM-DD, `launchedAt >= startedAt`
+- A refused save puts each error under its field and focuses the first, opening the section that holds it. An error leaves once its field passes; typing adds none. The banner names only errors whose field is folded away, or a failed save or delete; on the full editor it stands under the save band.
 
 #### Actions
 - Save & continue · Save & return · Cancel. Unsaved Cancel, Back and Duplicate actions open an in-app confirmation: Keep editing preserves the form; Discard and leave follows the requested destination. Modified link clicks keep native new-tab behavior. `beforeunload` still guards a browser unload.
 - **Delete** (edit-only) — isolated in a single dashed-border danger row at the bottom of the form (2026-07-18; dashed border is the destructive-action category signal, matching the design system rule); no other delete affordance on this page
 - Form nav pills jump to sections (edit only)
-- Top sticky + bottom save bar (edit only — create has the bottom row only)
+- One save band, sticky below the title bar (edit only; create has the bottom row only): whether there are changes, then the buttons
 
 #### Companion column (260px, sidebar, collapsible <lg)
 - Live preview `ProjectCard` · completeness % · public status · change summary (max 4 items)

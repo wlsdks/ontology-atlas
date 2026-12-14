@@ -195,6 +195,28 @@ describe('Keep, Undo and Skip', () => {
     await waitFor(() => expect(improve.actions.dismiss).toHaveBeenCalledWith('longSession', 'never'));
   });
 
+  it('starts the next proposal with its skip choices closed and focus on its row', async () => {
+    const { rerender } = mount(improveStateFixture());
+    fireEvent.click(within(detail()).getByTestId('harness-improve-dismiss'));
+    screen.getByTestId('harness-improve-not-now').focus();
+    fireEvent.click(screen.getByTestId('harness-improve-not-now'));
+    await waitFor(() => expect(screen.getByTestId('harness-improve-not-now')).toHaveFocus());
+    rerender(improveStateFixture({ proposals: [BIG_OUTPUT_PROPOSAL] }));
+    expect(detail()).toHaveAttribute('data-kind', BIG_OUTPUT_PROPOSAL.kind);
+    expect(screen.queryByTestId('harness-improve-dismiss-choice')).toBeNull();
+    expect(proposals()[0]).toHaveFocus();
+  });
+
+  it('leaves focus where the person moved it while a write was running', async () => {
+    const { improve, rerender } = mount(improveStateFixture());
+    screen.getByTestId('harness-improve-keep').focus();
+    fireEvent.click(screen.getByTestId('harness-improve-keep'));
+    proposals()[1]!.focus();
+    await waitFor(() => expect(improve.actions.keep).toHaveBeenCalled());
+    rerender(improveStateFixture({ proposals: [BIG_OUTPUT_PROPOSAL], kept: [keptFixture({ keepId: 'keep-9', kind: 'longSession' })] }));
+    expect(proposals()[0]).toHaveFocus();
+  });
+
   it('replaces Keep with Copy under managed settings', () => {
     mount(improveStateFixture({ managed: true }));
     expect(screen.queryByTestId('harness-improve-keep')).toBeNull();

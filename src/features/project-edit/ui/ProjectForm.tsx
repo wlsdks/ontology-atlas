@@ -6,7 +6,7 @@ import {
   type FormEvent,
   type ReactNode,
 } from "react";
-import { useTranslations } from "use-intl";
+import { useLocale, useTranslations } from "use-intl";
 
 import { useFailureSentence } from "@/shared/lib/failures/use-failure-sentence";
 import type { FailureCopy } from "@/shared/lib/failures/use-failure-sentence";
@@ -16,6 +16,7 @@ import { slugify } from "@/shared/lib/vault-document/slugify";
 import { controlClass } from "@/shared/ui";
 import {
   computeSuggestedDependencies,
+  projectDisplayName,
   wouldCreateDependencyCycle,
   type ProjectInput,
   type Project,
@@ -26,7 +27,7 @@ import {
   type ProjectFormValues,
 } from "../model/schema";
 import { buildInitialValues, withKeptTaxonomyOption } from "../model/form-values";
-import { checkProjectSubmission, projectPlacement } from "../model/submission";
+import { checkProjectSubmission, errorsStillStanding, projectPlacement } from "../model/submission";
 import { CreateExtras, ExtrasGroup, FormSection } from "./project-form-primitives";
 import {
   CategoryStatusFields,
@@ -42,7 +43,7 @@ import {
   TagsStackFields,
   type ProjectFormBinding,
 } from "./project-form-fields";
-import { ActionRow, DangerRow, EditSaveBand } from "./project-form-action-rows";
+import { CreateActionRow, DangerRow, EditSaveBand, StickySaveSeat } from "./project-form-action-rows";
 import { ErrorBanner, WriteDisabledBanner } from "./project-form-banners";
 import { ProjectFormPreview } from "./ProjectFormPreview";
 import { ProjectFormSectionNav } from "./ProjectFormSectionNav";
@@ -65,9 +66,17 @@ interface Props {
   openVaultAction?: ReactNode;
 }
 
+/** The foldable section of the edit form that holds each field a save can refuse. */
+const EDIT_SECTION_OF_FIELD: Partial<Record<keyof ProjectFormValues, string>> = {
+  description: "project-form-story",
+  linksText: "project-form-story",
+  dependencies: "project-form-network",
+  startedAt: "project-form-operations",
+  launchedAt: "project-form-operations",
+};
+
 const CREATE_ESSENTIAL_FIELDS = new Set<keyof ProjectFormValues>([
   "name",
-  "category",
   "status",
   "description",
 ]);
@@ -96,6 +105,7 @@ export function ProjectForm({
   openVaultAction,
 }: Props) {
   const t = useTranslations("settings.projectForm");
+  const locale = useLocale();
   const failureSentence = useFailureSentence();
   const reducedMotion = usePrefersReducedMotion();
   const { categories, statuses, getCategory, getStatus, categoryLabel, statusLabel } =
@@ -149,7 +159,7 @@ export function ProjectForm({
   const [slugManuallyEdited, setSlugManuallyEdited] = useState(mode === "edit");
   const [slugFieldOpen, setSlugFieldOpen] = useState(false);
   const [createExtrasOpen, setCreateExtrasOpen] = useState(false);
-  const [errors, setErrors] = useState<
+  const [refusedErrors, setRefusedErrors] = useState<
     Partial<Record<keyof ProjectFormValues, string>>
   >({});
   const [submitting, setSubmitting] = useState(false);
@@ -236,10 +246,11 @@ export function ProjectForm({
 
   const focusField = (field: keyof ProjectFormValues) => {
     // Expand a collapsed section before focusing its field; an off-screen error is a dead end.
-    if (mode === "create") {
-      if (field === "slug") setSlugFieldOpen(true);
-      else if (!CREATE_ESSENTIAL_FIELDS.has(field)) setCreateExtrasOpen(true);
-    }
+    const section = EDIT_SECTION_OF_FIELD[field];
+    if (mode === "edit") {
+      if (section) setSectionOpen((current) => ({ ...current, [section]: true }));
+    } else if (field === "slug") setSlugFieldOpen(true);
+    else if (!CREATE_ESSENTIAL_FIELDS.has(field)) setCreateExtrasOpen(true);
     const fieldId = PROJECT_FIELD_IDS[field];
     if (!fieldId || typeof document === "undefined") return;
     window.requestAnimationFrame(() => {
@@ -259,29 +270,31 @@ export function ProjectForm({
     setValues((previous) => ({ ...previous, slug: nextSlug }));
   };
 
+  const checkValues = () => checkProjectSubmission({
+    values,
+    mode,
+    initialProject,
+    allProjects,
+    existingSlugSet,
+    slugManuallyEdited,
+    getCategory,
+    getStatus,
+    t,
+  });
+
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setGlobalError(null);
     setSaveNotice(null);
     const submitBehavior = submitBehaviorRef.current;
-    const check = checkProjectSubmission({
-      values,
-      mode,
-      initialProject,
-      allProjects,
-      existingSlugSet,
-      slugManuallyEdited,
-      getCategory,
-      getStatus,
-      t,
-    });
+    const check = checkValues();
     if (!check.ok) {
-      setErrors(check.errors);
+      setRefusedErrors(check.errors);
       if (check.focus) focusField(check.focus);
       return;
     }
     const { data, category } = check;
-    setErrors({});
+    setRefusedErrors({});
 
     setSubmitting(true);
     try {
@@ -316,6 +329,7 @@ export function ProjectForm({
     }
   };
 
+  const errors = errorsStillStanding(refusedErrors, checkValues);
   const form: ProjectFormBinding = { values, errors, setValue };
   const isDuplicate = Boolean(initialProject);
   const chooseBehavior = (behavior: "stay" | "return") => {
@@ -339,6 +353,8 @@ export function ProjectForm({
     />
   );
 
+  const shownName = initialProject && projectDisplayName(initialProject, locale);
+  const localizedName = mode === "edit" && shownName && shownName !== initialProject.name ? shownName : null;
   const nameField = (
     <NameField
       form={form}
@@ -346,6 +362,7 @@ export function ProjectForm({
         setValue("name", v);
         syncSlugFromName(v);
       }}
+      localizedName={localizedName}
     />
   );
 
@@ -386,11 +403,22 @@ export function ProjectForm({
     <WriteDisabledBanner writeDisabled={writeDisabled} openVaultAction={openVaultAction} />
   );
 
-  const errorBanner = <ErrorBanner globalError={globalError} errors={errors} />;
+  const isFieldInSight = (field: keyof ProjectFormValues) => {
+    if (mode === "edit") {
+      const section = EDIT_SECTION_OF_FIELD[field];
+      return !section || sectionOpen[section];
+    }
+    if (field === "slug") return slugFieldOpen;
+    return CREATE_ESSENTIAL_FIELDS.has(field) || (Boolean(initialProject) && field !== "category" && createExtrasOpen);
+  };
+  /* An error beside its own visible field is not repeated at the top. */
+  const errorsOutOfSight = Object.fromEntries(
+    Object.entries(errors).filter(([field]) => !isFieldInSight(field as keyof ProjectFormValues)),
+  );
+  const errorBanner = <ErrorBanner globalError={globalError} errors={errorsOutOfSight} />;
 
-  const actionRow = (
-    <ActionRow
-      mode={mode}
+  const createActionRow = (
+    <CreateActionRow
       submitting={submitting}
       deleting={deleting}
       writeDisabled={writeDisabled}
@@ -465,7 +493,7 @@ export function ProjectForm({
       </CreateExtras>
       ) : null}
 
-      {actionRow}
+      {createActionRow}
     </form>
   );
 
@@ -473,20 +501,19 @@ export function ProjectForm({
     <form onSubmit={handleSubmit} className="flex flex-col gap-6">
       {writeDisabledBanner}
 
-      <EditSaveBand
-        mode={mode}
-        isDuplicate={isDuplicate}
-        isDirty={isDirty}
-        submitting={submitting}
-        deleting={deleting}
-        writeDisabled={writeDisabled}
-        onCancel={onCancel}
-        onChooseBehavior={chooseBehavior}
-      />
+      <StickySaveSeat>
+        <EditSaveBand
+          isDirty={isDirty}
+          submitting={submitting}
+          deleting={deleting}
+          writeDisabled={writeDisabled}
+          onCancel={onCancel}
+          onChooseBehavior={chooseBehavior}
+        />
+        {errorBanner}
+      </StickySaveSeat>
 
       <ProjectFormSectionNav />
-
-      {errorBanner}
 
       <FormSection
         id="project-form-basics"
@@ -524,12 +551,10 @@ export function ProjectForm({
         description={t("sections.networkDetailedDescription")}
         isOpen={sectionOpen["project-form-network"]}
         onToggle={() => toggleSection("project-form-network")}
-        helperBadge={t("sections.helperBadgeAfterSave")}
         collapseLabel={t("sections.collapseLabel")}
         expandLabel={t("sections.expandLabel")}
       >
         {dependenciesField}
-        {/* No screenshot uploader: images live inline in Markdown or as vault assets. */}
       </FormSection>
 
       <FormSection
@@ -544,8 +569,6 @@ export function ProjectForm({
       >
         {operationsFields}
       </FormSection>
-
-      {actionRow}
 
       {onDelete && (
         <DangerRow submitting={submitting} deleting={deleting} onDelete={handleDelete} />

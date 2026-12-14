@@ -377,6 +377,7 @@
   "detail": {
     "kicker": "Proposal {rank} · {share} of {unit}",
     "where": "Where it happened · {count, plural, one {# session} other {# sessions}}",
+    "whereSome": "Where it happened · {count} of {total} sessions",
     "reads": "What your agent reads every session after Keep",
     "newNote": "new note, {lines, plural, one {# line} other {# lines}}",
     "indexLine": "1 line at the end of the index",

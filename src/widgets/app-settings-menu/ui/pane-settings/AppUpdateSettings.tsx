@@ -32,6 +32,10 @@ export function AppUpdateSettings() {
   const phase = update.phase;
   const checking = phase.kind === 'checking';
   const { pendingVersion, readyVersion } = update;
+  // "Later" is worth saying only while it holds: not once the version is on screen, installed or running.
+  const heldBack = phase.kind === 'idle' || checking || (phase.kind === 'failed' && phase.operation === 'check');
+  const postponedVersion =
+    heldBack && update.dismissedVersion !== readyVersion && update.dismissedVersion !== version ? update.dismissedVersion : null;
   // The notice is put away: the line states the fact and carries the action the card would.
   const awayAction: { text: string; label: string; onClick: () => void } | null =
     phase.kind === 'downloading' && update.noticeHidden
@@ -126,9 +130,7 @@ export function AppUpdateSettings() {
                 }),
               })
             : t('appUpdate.autoNever'),
-          update.dismissedVersion
-            ? t('appUpdate.autoDismissed', { version: update.dismissedVersion })
-            : null,
+          postponedVersion ? t('appUpdate.autoDismissed', { version: postponedVersion }) : null,
         ]
           .filter(Boolean)
           .join(' ')}

@@ -1,6 +1,7 @@
 {
   "guide": "ガイド",
   "changelog": "更新履歴",
+  "backToApp": "アプリに戻る",
   "xLabel": "Xでフォロー",
   "xPending": "Xアカウントはまだ接続されていません",
   "githubLabel": "GitHubのソース",

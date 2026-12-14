@@ -1,6 +1,7 @@
 {
   "guide": "指南",
   "changelog": "更新日志",
+  "backToApp": "返回应用",
   "xLabel": "在 X 上关注",
   "xPending": "X 账号尚未接入",
   "githubLabel": "GitHub 源码",

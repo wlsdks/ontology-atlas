@@ -172,8 +172,15 @@ async function requestCheck(manual: boolean): Promise<void> {
       dismissedAt: state.dismissedAt,
       now,
     });
+    // The feed names another version or none, so "Later" holds nothing back any more.
+    const dismissalOver = state.dismissedVersion !== null && state.dismissedVersion !== version;
+    if (dismissalOver) {
+      writeStored(DISMISSED_VERSION_KEY, '');
+      writeStored(DISMISSED_AT_KEY, '');
+    }
     patchSession({
       lastCheckedAt: now,
+      ...(dismissalOver ? { dismissedVersion: null, dismissedAt: null } : {}),
       // A version this Mac cannot open is never pending: nothing offers to install it.
       pendingVersion: version && !requiredSystemVersion ? version : state.readyVersion,
       ...(next ? { phase: next } : {}),
