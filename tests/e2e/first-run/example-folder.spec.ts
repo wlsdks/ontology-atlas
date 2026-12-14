@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { installDesktopRailRuntime, seedKnownDesktopFolders } from '../desktop-rail-arrival-harness';
+import { installDesktopRailRuntime, seedKnownDesktopFolders, storefrontFiles } from '../desktop-rail-arrival-harness';
 import { navigateInApp } from '../navigate-in-app';
 
 /**
@@ -9,6 +9,8 @@ import { navigateInApp } from '../navigate-in-app';
 
 /** Two known folders: the launch stops at the door's chooser, which lists them above the example. */
 const KNOWN_FOLDERS = ['/Users/probe/shop', '/Users/probe/claims'];
+/** The known folder with a map in it, to switch to from the example. */
+const SHOP = KNOWN_FOLDERS[0];
 
 /** The door's own record of which picture it drew last, which moves on at every visit to the door. */
 const DOOR_PICTURE_KEY = 'atlas.door.example';
@@ -47,8 +49,32 @@ async function openExample(page: Page, locale: string) {
 
 test.beforeEach(async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await installDesktopRailRuntime(page, {}, undefined, { replaceFixture: true, folders: Object.fromEntries(KNOWN_FOLDERS.map((path) => [path, {}])) });
+  await installDesktopRailRuntime(page, {}, undefined, {
+    replaceFixture: true,
+    folders: Object.fromEntries(KNOWN_FOLDERS.map((path) => [path, path === SHOP ? storefrontFiles() : {}])),
+  });
 });
+
+async function seedKnownFolders(page: Page) {
+  await seedKnownDesktopFolders(page, KNOWN_FOLDERS.map((path, index) => ({ path, hoursAgo: index + 1, counts: { documents: 3, concepts: 3 } })));
+}
+
+/** Opens the example from the door with the stored records read first; returns that reading. */
+async function openExampleAfterReading(page: Page): Promise<string> {
+  await page.goto('/en/?guides=off');
+  await expect(page.getByTestId('door-example')).toBeVisible();
+  const before = await storedState(page);
+  await page.getByTestId('door-example-open').click();
+  await expect(page.getByTestId('vault-switch-chip')).toBeVisible({ timeout: 30_000 });
+  return before;
+}
+
+/** Leaving the app is leaving the example: the next launch finds the door and the same records. */
+async function expectNothingStored(page: Page, before: string) {
+  await page.goto('/en/?guides=off');
+  await expect(page.getByTestId('door-example')).toBeVisible();
+  expect(await storedState(page)).toBe(before);
+}
 
 test('the door opens the example as a read-only map, named Example, in General, on the reading rail', async ({ page }) => {
   await openExample(page, 'en');
@@ -88,13 +114,8 @@ test('a write in the example is refused with the reason and the way to a folder'
 });
 
 test('opening and leaving the example changes nothing stored on the computer', async ({ page }) => {
-  await seedKnownDesktopFolders(page, KNOWN_FOLDERS.map((path, index) => ({ path, hoursAgo: index + 1, counts: { documents: 3, concepts: 3 } })));
-  await page.goto('/en/?guides=off');
-  await expect(page.getByTestId('door-example')).toBeVisible();
-  const before = await storedState(page);
-
-  await page.getByTestId('door-example-open').click();
-  await expect(page.getByTestId('vault-switch-chip')).toBeVisible({ timeout: 30_000 });
+  await seedKnownFolders(page);
+  const before = await openExampleAfterReading(page);
   // A reading session: a concept and its walk, the view mode switched, then the other screens.
   await navigateInApp(page, '/en/?p=capabilities/refund&guides=off');
   await expect(page.getByTestId('map-detail-panel')).toBeVisible();
@@ -106,10 +127,55 @@ test('opening and leaving the example changes nothing stored on the computer', a
   await navigateInApp(page, '/en/unknowns/?guides=off');
   await expect(page.getByTestId('unknowns')).toHaveAttribute('data-unknowns-state', 'rows');
 
-  // Leaving the app is leaving the example: the next launch finds the door and the same records.
-  await page.goto('/en/?guides=off');
-  await expect(page.getByTestId('door-example')).toBeVisible();
-  expect(await storedState(page)).toBe(before);
+  await expectNothingStored(page, before);
+});
+
+test('a document opened from Changes reads as the example and keeps no edit, tab or recent', async ({ page }) => {
+  await seedKnownFolders(page);
+  const before = await openExampleAfterReading(page);
+
+  await navigateInApp(page, '/en/changes/?guides=off');
+  await page.getByTestId('recheck-section').getByRole('link', { name: 'Open the document of Account Closure' }).click();
+  await expect(page.getByTestId('docs-example-label')).toHaveText('Example · read only');
+  await expect(page.getByTestId('docs-example-read-only')).toContainText('The example is read only.');
+  await expect(page.getByTestId('docs-example-open-mine')).toHaveText('Open my folder');
+  await expect(page.getByTestId('docs-local-synced')).toHaveCount(0);
+  await expect(page.getByTestId('docs-editor-mode')).toHaveCount(0);
+  await expect(page.getByTestId('docs-file-rename')).toHaveCount(0);
+  await expect(page.getByTestId('doc-review-action')).toHaveCount(0);
+  // An edit attempted from the keyboard: the shortcut, typed words and a save.
+  await page.getByTestId('docs-reading-pane').click();
+  await page.keyboard.press('e');
+  await page.keyboard.type(' changed');
+  await page.keyboard.press('Meta+s');
+  await expect(page.locator('[contenteditable="true"]')).toHaveCount(0);
+
+  await expectNothingStored(page, before);
+});
+
+test('the example on the hex board lays it out afresh and remembers no placement', async ({ page }) => {
+  await seedKnownFolders(page);
+  await page.addInitScript(() => window.localStorage.setItem('atlas.appearance.hex-board', 'on'));
+  const before = await openExampleAfterReading(page);
+
+  // The board has laid out its capabilities, the moment a folder's placement is written.
+  await expect(page.getByTestId('hex-board-map')).not.toHaveAttribute('data-hex-capabilities', '0');
+  expect(await page.evaluate(() => Object.keys(window.localStorage).filter((key) => key.startsWith('atlas.map.hex-board.v1')))).toEqual([]);
+
+  await expectNothingStored(page, before);
+});
+
+test('a known folder opened from the example takes the chip and the whole rail', async ({ page }) => {
+  await seedKnownFolders(page);
+  await openExample(page, 'en');
+  await expect(page.locator('[data-testid^="app-nav-rail-item-"]')).toHaveCount(4);
+
+  await page.getByTestId('vault-switch-chip').click();
+  await page.getByTestId('vault-switch-popover').getByRole('button', { name: /shop/ }).first().click();
+
+  await expect(page.getByTestId('vault-switch-chip')).toHaveText(/shop/, { timeout: 30_000 });
+  await expect(page.getByTestId('vault-switch-chip')).not.toHaveAttribute('data-example', 'true');
+  await expect.poll(() => page.locator('[data-testid^="app-nav-rail-item-"]').count()).toBeGreaterThan(4);
 });
 
 test('in Korean the example reads the Korean overlay', async ({ page }) => {
