@@ -493,8 +493,6 @@
   "connectOtherFolder": "连接其他文件夹",
   "chip": {
     "label": "显示的工具",
-    "improveOnly": "仅读取 Claude Code 记录",
-    "improveOnlyInfo": "改进只读取这台 Mac 上此仓库的 Claude Code 会话和记忆，暂不读取 Codex 或其他工具；其他标签页显示所有工具。",
     "noneForTool": "这里没有属于 {tool} 的内容。",
     "showAll": "显示所有工具"
   },

@@ -493,8 +493,6 @@
   "connectOtherFolder": "Connect another folder",
   "chip": {
     "label": "Tool shown",
-    "improveOnly": "Reads Claude Code only",
-    "improveOnlyInfo": "Improve reads Claude Code's sessions and memory for this repository on this Mac. It does not read Codex or other tools yet; the other tabs show every tool.",
     "noneForTool": "Nothing here for {tool}.",
     "showAll": "Show every tool"
   },

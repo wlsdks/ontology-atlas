@@ -493,8 +493,6 @@
   "connectOtherFolder": "다른 폴더 연결",
   "chip": {
     "label": "보는 도구",
-    "improveOnly": "Claude Code 기록만 읽어요",
-    "improveOnlyInfo": "개선은 이 Mac에서 이 저장소의 Claude Code 세션과 메모리만 읽어요. Codex와 다른 도구는 아직 읽지 않아요. 다른 탭에서는 모든 도구를 보여 줘요.",
     "noneForTool": "여기에는 {tool}에 해당하는 것이 없어요.",
     "showAll": "모든 도구 보기"
   },

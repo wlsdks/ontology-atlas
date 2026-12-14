@@ -493,8 +493,6 @@
   "connectOtherFolder": "別のフォルダを接続",
   "chip": {
     "label": "表示するツール",
-    "improveOnly": "Claude Codeの記録のみ読みます",
-    "improveOnlyInfo": "改善は、このMacにあるこのリポジトリのClaude Codeのセッションとメモリだけを読みます。Codexやほかのツールはまだ読みません。ほかのタブではすべてのツールを表示します。",
     "noneForTool": "ここには{tool}に当てはまるものがありません。",
     "showAll": "すべてのツールを表示"
   },
