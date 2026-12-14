@@ -48,6 +48,7 @@
   "grantAction": "选择 {name}",
   "grantOtherFolder": "你选择的是 {picked}。这个本体文件夹读取的是 {path}。",
   "grantFailed": "未能选择文件夹。请再按一次。",
+  "rebindBody": "Atlas 无法确认这个本体文件夹中与 {name} 的连接记录，所以一个文件都没有读取。重新连接后会显示在这里。",
   "failedMissing": "{path} 已不在原处，其中的文件一个都没有读取，所以这里没有计数。",
   "failedUnsupported": "此版本的应用只在 macOS 上读取已连接代码文件夹的 Harness 文件，所以 {path} 中的文件一个都没有读取，这里也没有计数。",
   "failedBody": "{path} 中有一部分无法读取，所以在能够读取之前，这里不计数。",
