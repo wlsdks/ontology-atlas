@@ -43,8 +43,8 @@ pub enum ArchiveFault {
     Zip64 { name: String },
     #[error("the entry `{name}` would take this read past the file's {file_bytes} bytes: its data overlaps an entry already read")]
     Overlap { name: String, file_bytes: usize },
-    #[error("the entry `{name}` inflates past {limit} bytes, more than it declares or than one read unpacks")]
-    InflatesPastLimit { name: String, limit: usize },
+    #[error("the entry `{name}` inflates past the {declared} bytes it declares")]
+    InflatesPastDeclared { name: String, declared: usize },
     #[error("the entry `{name}` inflated to {actual} bytes, and declares {declared}")]
     WrongInflatedSize {
         name: String,
@@ -247,22 +247,22 @@ impl<'a> ZipArchive<'a> {
     ) -> Result<Vec<u8>, ArchiveFault> {
         let declared_size = entry.uncompressed_size != ZIP64_MARKER;
         let declared = to_usize(entry.uncompressed_size);
-        let limit = if declared_size {
-            declared.min(self.unpack_left)
+        // An entry that says it is larger than what is left is healthy, and too much for one read.
+        let held_to_declared = declared_size && declared <= self.unpack_left;
+        let limit = if held_to_declared {
+            declared
         } else {
             self.unpack_left
         }
         .max(1);
         let out = decompress_to_vec_with_limit(raw, limit).map_err(|error| {
-            if error.status == TINFLStatus::HasMoreOutput {
-                ArchiveFault::InflatesPastLimit {
-                    name: name.to_string(),
-                    limit,
+            let name = name.to_string();
+            match error.status {
+                TINFLStatus::HasMoreOutput if held_to_declared => {
+                    ArchiveFault::InflatesPastDeclared { name, declared }
                 }
-            } else {
-                ArchiveFault::NotDeflate {
-                    name: name.to_string(),
-                }
+                TINFLStatus::HasMoreOutput => ArchiveFault::PastUnpackBudget { name },
+                _ => ArchiveFault::NotDeflate { name },
             }
         })?;
         if declared_size && out.len() != declared {

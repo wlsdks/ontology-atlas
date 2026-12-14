@@ -3,8 +3,8 @@
 
 use miniz_oxide::deflate::compress_to_vec;
 use raw_source_text::{
-    read_units, read_whole_source, ArchiveFault, SourceFormat, UnitWindow, UnitsError,
-    WHOLE_READ_MAX_UNITS,
+    read_units, read_whole_source, ArchiveFault, SourceFormat, SourceRefusal, UnitWindow,
+    UnitsError, WHOLE_READ_MAX_UNITS,
 };
 
 /// One ZIP entry: `declared` is the size the headers claim, `data` the inflated bytes.
@@ -75,19 +75,29 @@ fn read(bytes: &[u8], extension: &str) -> Result<raw_source_text::CitableUnits, 
     read_units(bytes, extension, &UnitWindow::default())
 }
 
+/// A workbook larger than one read unpacks is refused as too large, never as damaged.
+fn assert_past_the_budget(refused: UnitsError) {
+    assert!(
+        matches!(
+            refused,
+            UnitsError::Archive(ArchiveFault::PastUnpackBudget { .. })
+        ),
+        "{refused}"
+    );
+    let shown = SourceRefusal::from(refused).to_string();
+    assert!(shown.starts_with("source-text-too-large: "), "{shown}");
+}
+
 #[test]
 fn an_archive_that_inflates_past_the_budget_is_refused_not_unpacked() {
     let zeros = vec![0_u8; 70 * 1024 * 1024];
     let bomb = zip_of(&[entry("word/document.xml", &zeros)]);
     assert!(bomb.len() < 200 * 1024, "the bomb is {} bytes", bomb.len());
-    let refused = read(&bomb, "docx").expect_err("past the budget");
-    assert!(
-        matches!(
-            refused,
-            UnitsError::Archive(ArchiveFault::InflatesPastLimit { .. })
-        ),
-        "{refused}"
-    );
+    assert_past_the_budget(read(&bomb, "docx").expect_err("past the budget"));
+    // An entry that leaves its size to a ZIP64 field is held to the budget alone.
+    let mut undeclared = entry("word/document.xml", &zeros);
+    undeclared.declared = Some(u32::MAX);
+    assert_past_the_budget(read(&zip_of(&[undeclared]), "docx").expect_err("past the budget"));
     // Two parts that each fit, but not together: the budget is for the whole read.
     let sheet = vec![b' '; 40 * 1024 * 1024];
     let workbook = br#"<workbook><sheets><sheet name="A" sheetId="1" r:id="rId1"/><sheet name="B" sheetId="2" r:id="rId2"/></sheets></workbook>"#;
@@ -96,16 +106,7 @@ fn an_archive_that_inflates_past_the_budget_is_refused_not_unpacked() {
         entry("xl/worksheets/sheet1.xml", &sheet),
         entry("xl/worksheets/sheet2.xml", &sheet),
     ]);
-    let refused = read(&two_sheets, "xlsx").expect_err("past the budget together");
-    assert!(
-        matches!(
-            refused,
-            UnitsError::Archive(
-                ArchiveFault::InflatesPastLimit { .. } | ArchiveFault::PastUnpackBudget { .. }
-            )
-        ),
-        "{refused}"
-    );
+    assert_past_the_budget(read(&two_sheets, "xlsx").expect_err("past the budget together"));
 }
 
 #[test]
@@ -113,7 +114,15 @@ fn an_entry_that_lies_about_its_size_is_refused() {
     let mut liar = entry("word/document.xml", b"<w:document/>");
     liar.declared = Some(7);
     let refused = read(&zip_of(&[liar]), "docx").expect_err("wrong size");
-    assert!(matches!(refused, UnitsError::Archive(_)), "{refused}");
+    assert!(
+        matches!(
+            refused,
+            UnitsError::Archive(ArchiveFault::InflatesPastDeclared { declared: 7, .. })
+        ),
+        "{refused}"
+    );
+    let shown = SourceRefusal::from(refused).to_string();
+    assert!(shown.starts_with("source-damaged: "), "{shown}");
 }
 
 #[test]
