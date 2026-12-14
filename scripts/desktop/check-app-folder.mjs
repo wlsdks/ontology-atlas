@@ -19,10 +19,11 @@ import { isWebsiteOnlyFile } from '../lib/web/website-only-files.mjs';
 
 const CODE_FILE = /\.(?:html|js|css)$/;
 /**
- * The chunks of the pages the app's route tree leaves out (`vite.config.ts`): `/download` and `/sample`, and the
- * sample's two data files. The build names a chunk after its module, then a hash.
+ * The chunks of the pages the app's route tree leaves out (`vite.config.ts`): `/download` and `/sample`. The build
+ * names a chunk after its module, then a hash. The sample's data files (`sample-storefront.manifest`, `.content` and
+ * a locale's overlay such as `.ko`) are not refused: the door's example reads them, fetched on its press.
  */
-const WEBSITE_ONLY_CHUNK = /^assets\/(?:download|sample|sample-storefront\.(?:manifest|content))-[\w-]+\.js$/;
+const WEBSITE_ONLY_CHUNK = /^assets\/(?:download|sample)-[\w-]+\.js$/;
 /** Where the build puts what it bundles; every other top-level file or folder came from `public/`. */
 const BUNDLE_FOLDER = 'assets';
 
