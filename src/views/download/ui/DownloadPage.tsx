@@ -10,7 +10,6 @@ import { SectionRankContext } from '../model/section-rank';
 import { BuildWithMoru } from './build-with-moru/BuildWithMoru';
 import { ClosingSection } from './ClosingSection';
 import { FaqSection } from './FaqSection';
-import { HarnessFilm } from './film/HarnessFilm';
 import { DemoSection } from './demo/DemoSection';
 import { HeroSection } from './hero/HeroSection';
 import { OpenSourceSection } from './OpenSourceSection';
@@ -73,7 +72,6 @@ export function DownloadPage() {
         />
         <Chapter opener={<DemoSection motionLabels={motionLabels} />}>
           <BuildWithMoru handheld={visitorPlatform === 'handheld'} />
-          <HarnessFilm />
           <ScreensSection />
         </Chapter>
         <Chapter opener={<StartSection />}>

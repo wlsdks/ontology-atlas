@@ -18,9 +18,6 @@
  *   node scripts/web/serve-built-folder.mjs --port=3198 --dir=src-tauri/target/desktop-frontend --fallback=index.html &
  *   pnpm gateway:capture -- --base-url=http://127.0.0.1:3198 [--only=library,hero-map] [--locales=ko,en] [--out=public/gateway]
  *
- * `--only=harness-film` shoots the download page's harness film stills instead
- * (`harness-film-still.mjs`), in ko, en, ja and zh; it needs no bridge.
- *
  * `--only=start-folder,start-map,start-mcp` shoots the three states the Overview's start stage
  * swaps through: the first-run folder choice, the map of this repository's ontology, and Agents ›
  * MCP after pressing Connect for Claude Code, which the bridge reports as installed.
@@ -49,7 +46,6 @@ import {
   organizationFolder,
 } from "./gateway-capture/organization-folder.mjs";
 import { buildOverlay } from "./gateway-capture/sample-library.mjs";
-import { captureHarnessFilm } from "./harness-film-still.mjs";
 import { FDE_SCREENS, MAP_SCREEN, NEURAL_SCREEN, selectOnRestingMap } from "./map-screen.mjs";
 import { writeWebp } from "./webp.mjs";
 
@@ -289,7 +285,6 @@ const LOCALES = args.locales ? args.locales.split(",") : ["ko", "en"];
 const BROWSER_LOCALE = { ko: "ko-KR", en: "en-US" };
 
 /** The harness film's stills are shot from the download page itself, in every page language. */
-const FILM_LOCALES = args.locales ? args.locales.split(",") : ["ko", "en", "ja", "zh"];
 
 /** Opens the folder in a fresh context with `bridge` and shoots `shots`; a door's shot keeps its PNG and measures. */
 async function shootInContext({ locale, folder, state, shots, bridge, doorShots, browser }) {
@@ -353,14 +348,6 @@ async function main() {
   mkdirSync(OUT_DIR, { recursive: true });
   const unstubbed = new Set();
   const browser = await chromium.launch();
-
-  if (ONLY?.has("harness-film")) {
-    for (const locale of FILM_LOCALES) {
-      for (const file of await captureHarnessFilm(browser, { baseUrl: BASE_URL, locale, outDir: OUT_DIR })) {
-        console.log(`captured ${path.relative(REPO, file)}`);
-      }
-    }
-  }
 
   const bridgeFor = (folder, locale, options) =>
     folder === "organization"
