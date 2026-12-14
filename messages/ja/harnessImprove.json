@@ -377,6 +377,7 @@
   "detail": {
     "kicker": "提案{rank} · {unit}の{share}",
     "where": "どこで起きたか · {count}セッション",
+    "whereSome": "どこで起きたか · {total}セッション中{count}",
     "reads": "適用すると、エージェントが毎セッション読むメモ",
     "newNote": "新しいメモ{lines}行",
     "indexLine": "目次の末尾に1行",

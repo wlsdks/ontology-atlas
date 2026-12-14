@@ -59,6 +59,15 @@ test.describe("harness tab", () => {
       await expect(tab(page, "guardrails").locator("[data-tab-warning]")).toBeVisible();
     });
 
+    await test.step("every step of the hook's path is read whole in the narrow panel", async () => {
+      const values = detail.locator("[data-harness-chain-node] dd");
+      await expect(values).toHaveText(["PreToolUse", ".claude/settings.json", ".claude/hooks/block-npm-publish.sh"]);
+      const cut = await values.evaluateAll((nodes) =>
+        nodes.filter((node) => node.scrollWidth > node.clientWidth).map((node) => node.textContent),
+      );
+      expect(cut).toEqual([]);
+    });
+
     await test.step("Guardrails adds no WCAG violation", async () => {
       const audit = await axeAudit(page);
       expect(audit.rulesPassed, "the Guardrails axe collection was empty").toBeGreaterThanOrEqual(MIN_AXE_RULES_PASSED);

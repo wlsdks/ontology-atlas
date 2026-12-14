@@ -35,7 +35,7 @@
     "createNamed": "「{name}」 개념을 새로 만들어요",
     "create": "새 개념을 만들어요",
     "createBatch": "개념 {count}개를 새로 만들어요",
-    "relate": "「{from}」에서 「{to}」로 관계를 추가해요",
+    "relate": "「{from}」 → 「{to}」 관계를 추가해요",
     "relateBatch": "관계 {count}개를 추가해요",
     "batch": "이 폴더에 변경 {count}건을 적용해요",
     "updateEntries": "{name} 문서에 {field} {count}개를 추가해요",

@@ -457,7 +457,7 @@
     "candidatesTooltip": "마지막 검사에서 세 문서 이상에 나왔지만 자기 문서가 없는 이름이에요. 코드가 만드는 것(도메인·역량·요소)만 지도의 개념으로 제안할 수 있고, 사람과 조직은 위키에 남아요.",
     "fileAnswer": "위키에 저장",
     "fileAnswerTooltip": "마지막 답을 wiki/answers/ 아래 위키 문서로 써요. 인용한 자료가 그 문서의 출처가 되고, 다른 문서와 같은 서식 검사를 받아요.",
-    "fileAnswerDone": "{page}로 저장했어요.",
+    "fileAnswerDone": "{page} 문서로 저장했어요.",
     "fileAnswerRejected": "저장하지 않았어요. 답이 문서 서식에 맞지 않아요({code}). 인용을 달아 다시 물어보세요.",
     "findingKind": {
       "disagreement": "어긋남",
@@ -495,7 +495,7 @@
     "newPageFailed": "문서를 만들지 못했어요. 폴더에 쓸 수 있는지 확인하세요.",
     "askNextDone": "다음 문서부터는 쓰기 전에 권한을 요청해요. 설정 › 온톨로지 폴더에서 되돌릴 수 있어요.",
     "undo": "되돌리기",
-    "undone": "{page}를 지웠어요.",
+    "undone": "{page} 문서를 지웠어요.",
     "undoFailed": "되돌리지 못했어요. 파일이 이미 없거나 폴더에 쓸 수 없어요.",
     "linkFindingsAriaLabel": "이 문서가 폴더 안에서 이어지는 방식",
     "linkFindingsTitle": "확인할 연결 {count, number}개",
@@ -559,7 +559,7 @@
         "do": "자료 목록에 더하거나, 근거를 고치세요."
       },
       "describes-target-missing": {
-        "what": "이 문서는 {target}을 다룬다고 적혀 있는데, 이 폴더에 그 이름의 개념이 없어요.",
+        "what": "이 문서는 {target} 개념을 다룬다고 적혀 있는데, 이 폴더에 그 이름의 개념이 없어요.",
         "do": "문서에서 그 이름을 지우거나, 이 폴더에 있는 개념의 슬러그로 바꾸세요."
       },
       "bad-describes": {

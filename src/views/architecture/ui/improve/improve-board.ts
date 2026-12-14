@@ -179,9 +179,11 @@ export function figureNow(state: HarnessImproveState, kind: HarnessImproveKind):
   return latest ?? row.startingPoint;
 }
 
-/** Distinct sessions the evidence names. */
-export function evidenceSessions(proposal: HarnessImproveProposal): number {
-  return new Set(proposal.evidence.map((row) => row.session8)).size;
+/** Distinct sessions the evidence names, of all the finding counted: the table keeps only its largest rows. */
+export function evidenceSessions({ kind, evidence, problem }: HarnessImproveProposal): { count: number; total: number } {
+  const count = new Set(evidence.map((row) => row.session8)).size;
+  const found = kind === 'longSession' ? problem.count : problem.sessions;
+  return { count, total: Math.max(count, found ?? 0) };
 }
 
 /** The option index an arrow, Home or End key moves to among `count` options, or null for any other key. */
