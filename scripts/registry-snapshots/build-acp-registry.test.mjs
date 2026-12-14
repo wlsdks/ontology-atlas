@@ -12,6 +12,7 @@ import {
   runtimeLaunchPinIds,
   runtimeLaunchPinIssues,
   withDependencyCutoff,
+  withLaunchedVersions,
 } from "./build-acp-registry.mjs";
 
 const npx = (id, pkg) => ({ id, launch: { kind: "npx", package: pkg, args: [] } });
@@ -139,4 +140,15 @@ test("no launch pin stands today, and the mechanism reports nothing", () => {
     ]),
     [],
   );
+});
+
+test("an installed agent follows the version the registry launches, and an adapter's own CLI stays", () => {
+  const source = [
+    "const INSTALLABLE_CLI: &[(&str, &str)] = &[",
+    '    ("codex-acp", "@openai/codex@0.148.0"),',
+    '    ("qwen-code", "@qwen-code/qwen-code@0.29.10"),',
+    "];",
+  ].join("\n");
+  const agents = [npx("codex-acp", "@agentclientprotocol/codex-acp@2.15.0"), npx("qwen-code", "@qwen-code/qwen-code@0.30.0")];
+  assert.equal(withLaunchedVersions(source, agents), source.replace("0.29.10", "0.30.0"));
 });
