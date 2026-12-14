@@ -1,5 +1,6 @@
 import type { ChecksPath, JobRow } from '../../model/checks-path/checks-path-types';
 import { distinctLabels } from './path-words';
+import { visibleLine } from './visible-text';
 
 type Say = (key: string, values?: Record<string, string | number>) => string;
 
@@ -11,10 +12,11 @@ function missedByPush(job: JobRow): string[] {
   return distinctLabels([...job.verdict.ciOnlyChecks.map((check) => check.label), ...job.verdict.unreadScripts]);
 }
 
+/** Repository text enters a draft through `visibleLine`: one line each, nothing a reader cannot see. */
 function jobLine(job: JobRow): string {
-  const where = [job.workflowFile, ...job.verdict.otherSystems].join(', ');
-  const missed = missedByPush(job);
-  return `- ${job.name} (${where})${missed.length > 0 ? `: ${missed.join(', ')}` : ''}`;
+  const where = [job.workflowFile, ...job.verdict.otherSystems].map(visibleLine).join(', ');
+  const missed = missedByPush(job).map(visibleLine);
+  return `- ${visibleLine(job.name)} (${where})${missed.length > 0 ? `: ${missed.join(', ')}` : ''}`;
 }
 
 /**
@@ -28,7 +30,7 @@ export function askPushPrompt(path: ChecksPath, say: Say): string | null {
     .flatMap((group) => group.rows as JobRow[]);
   if (jobs.length === 0) return null;
   return say('checks.path.askPushPrompt', {
-    hook: hook?.kind === 'hook' ? hook.path : 'pre-push',
+    hook: hook?.kind === 'hook' ? visibleLine(hook.path) : 'pre-push',
     jobs: jobs.map(jobLine).join('\n'),
   });
 }
@@ -36,11 +38,11 @@ export function askPushPrompt(path: ChecksPath, say: Say): string | null {
 /** One job's question: could a check before push catch what it catches. O(commands). */
 export function askJobPrompt(job: JobRow, say: Say): string {
   return say('checks.path.askJobPrompt', {
-    job: job.name,
-    workflow: job.workflowPath,
+    job: visibleLine(job.name),
+    workflow: visibleLine(job.workflowPath),
     checks: missedByPush(job)
-      .map((label) => `- ${label}`)
+      .map((label) => `- ${visibleLine(label)}`)
       .join('\n'),
-    commands: job.commands.map((command) => `$ ${command.written}`).join('\n'),
+    commands: job.commands.map((command) => `$ ${visibleLine(command.written)}`).join('\n'),
   });
 }

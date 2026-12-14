@@ -110,7 +110,9 @@ describe('verdictSentences', () => {
 
 describe('commandRowName', () => {
   it('names a check script by the command a person types and keeps other names as read', () => {
-    expect(commandRowName({ name: 'lint', checkScript: 'lint' })).toBe('pnpm lint');
-    expect(commandRowName({ name: 'fast-checks.mjs', checkScript: null })).toBe('fast-checks.mjs');
+    expect(commandRowName({ name: 'lint', checkScript: 'lint', tokens: ['pnpm', 'lint', '--', '--fix'], programLength: 2 })).toBe('pnpm lint');
+    expect(commandRowName({ name: 'lint', checkScript: 'lint', tokens: ['npm', 'run', 'lint'], programLength: 3 })).toBe('npm run lint');
+    expect(commandRowName({ name: 'lint', checkScript: 'lint', tokens: ['yarn', 'lint'], programLength: 2 })).toBe('yarn lint');
+    expect(commandRowName({ name: 'fast-checks.mjs', checkScript: null, tokens: ['node', 'scripts/fast-checks.mjs'], programLength: 2 })).toBe('fast-checks.mjs');
   });
 });

@@ -148,6 +148,7 @@ describe('buildChecksPath', () => {
     const programs = { path: '.github/check-programs.yml', text: readFileSync(join(FIXTURES, 'check-programs.valid.yml'), 'utf8') };
     const declared = buildChecksPath(input({ checkProgramsFile: programs }));
     expect(declared.programs).toEqual({ state: 'read', path: '.github/check-programs.yml' });
+    expect(declared.checkNames.get('unit-reached')).toEqual(expect.any(String));
     const plan = rowsOf(stage(declared, 'push'), 'scripts').find((row) => row.kind === 'command' && row.command.name === 'prepush-unit-plan.mjs');
     expect(plan).toMatchObject({ command: { declared: ['unit-reached'] } });
 

@@ -3,36 +3,61 @@ import { PATH_MARKS } from './path-definition';
 
 /**
  * A CI job's group from the files alone. A check counts as run before CI only when an Edit, Commit
- * or Push stage runs the same identity: a normalized command line, a check script, a script path or
- * a declared check id. Tool names alone never match; they are only noted.
+ * or Push stage runs the same identity: a normalized command line, a check script or a script path
+ * with the same arguments, or a declared check id. A name with other arguments is only noted.
  */
 
 interface CheckItem extends CheckRef {
-  /** A script Atlas does not read: what it checks is unknown. */
+  /** A script or program Atlas does not read: what it checks is unknown. */
   unread: boolean;
+  /** What runs, without its arguments (`cargo test`, `checkScript:test`), for the other-arguments note. */
+  sameName: string | null;
 }
 
 export interface LocalChecks {
   byIdentity: ReadonlyMap<string, LocalCheckRef>;
-  /** Tool commands (`cargo test`) any local stage runs, with whatever arguments. */
-  toolCommands: ReadonlySet<string>;
+  /** The `sameName` of every check a local stage runs, with whatever arguments. */
+  names: ReadonlySet<string>;
+}
+
+/** Arguments that change every run (`--base=…`, `$FILES`) say nothing about what a command checks. */
+const PER_RUN_ARGUMENT = /^(?:\$|--(?:base|shard|changed)=)/;
+
+/** A command's arguments up to the first per-run one, with a trailing `--` dropped. O(words). */
+function identityArguments(words: readonly string[]): string[] {
+  const cut = words.findIndex((word) => PER_RUN_ARGUMENT.test(word));
+  const kept = cut === -1 ? [...words] : words.slice(0, cut);
+  while (kept.at(-1) === '--') kept.pop();
+  return kept;
+}
+
+/** `npm run test -- --grep a` and `pnpm test --grep a` pass the script the same arguments. */
+function withArguments(name: string, fact: CommandFact): string {
+  const written = fact.tokens.slice(fact.programLength);
+  return [name, ...identityArguments(written[0] === '--' ? written.slice(1) : written)].join(' ');
 }
 
 /** What one command checks, as identities. A declared command is known only by its declared ids. */
 function checkItems(fact: CommandFact, checkNames: ReadonlyMap<string, string>): CheckItem[] {
   if (fact.declared !== null) {
-    return fact.declared.map((id) => ({ identity: `declared:${id}`, label: checkNames.get(id) ?? id, tool: null, unread: false }));
+    return fact.declared.map((id) => ({ identity: `declared:${id}`, label: checkNames.get(id) ?? id, tool: null, unread: false, sameName: null }));
   }
+  if (fact.builds) return [];
   if (fact.kind === 'check' && fact.tool !== null) {
-    return [{ identity: `command:${fact.tokens.join(' ')}`, label: fact.toolCommand ?? fact.name, tool: fact.tool, unread: false }];
+    const label = fact.toolCommand ?? fact.name;
+    return [{ identity: `command:${fact.tokens.join(' ')}`, label, tool: fact.tool, unread: false, sameName: `command:${label}` }];
   }
   if (fact.kind === 'check' && fact.checkScript !== null) {
-    return [{ identity: `checkScript:${fact.checkScript}`, label: fact.checkScript, tool: null, unread: false }];
+    const sameName = `checkScript:${fact.checkScript}`;
+    return [{ identity: withArguments(sameName, fact), label: fact.checkScript, tool: null, unread: false, sameName }];
   }
   if (fact.kind === 'script' && fact.script !== null) {
-    return [{ identity: `script:${fact.script}`, label: fact.script, tool: null, unread: true }];
+    const sameName = `script:${fact.script}`;
+    return [{ identity: withArguments(sameName, fact), label: fact.script, tool: null, unread: true, sameName }];
   }
-  return [];
+  /* A program outside the tool table (`pytest`, `go test ./...`): only the same words match it. */
+  const words = identityArguments(fact.tokens);
+  return [{ identity: `program:${words.join(' ')}`, label: fact.name, tool: null, unread: true, sameName: `program:${fact.name}` }];
 }
 
 /** Every check the local stages run, keyed by identity; the first stage to run one names it. */
@@ -41,16 +66,16 @@ export function localChecks(
   checkNames: ReadonlyMap<string, string>,
 ): LocalChecks {
   const byIdentity = new Map<string, LocalCheckRef>();
-  const toolCommands = new Set<string>();
+  const names = new Set<string>();
   for (const { where, commands } of sources) {
     for (const fact of commands) {
-      if (fact.toolCommand !== null) toolCommands.add(fact.toolCommand);
-      for (const { unread: _unread, ...item } of checkItems(fact, checkNames)) {
+      for (const { unread: _unread, sameName, ...item } of checkItems(fact, checkNames)) {
+        if (sameName !== null) names.add(sameName);
         if (!byIdentity.has(item.identity)) byIdentity.set(item.identity, { ...item, where });
       }
     }
   }
-  return { byIdentity, toolCommands };
+  return { byIdentity, names };
 }
 
 export function systemOf(runsOn: string): HostSystem {
@@ -86,16 +111,19 @@ export function jobVerdict(
   const localRefs: LocalCheckRef[] = [];
   const ciOnlyChecks: CheckRef[] = [];
   const unreadScripts: string[] = [];
-  for (const { unread, ...item } of items.values()) {
+  const otherArguments = new Set<string>();
+  for (const { unread, sameName, ...item } of items.values()) {
     const match = local.byIdentity.get(item.identity);
-    if (match) localRefs.push({ ...item, where: match.where });
-    else if (unread) unreadScripts.push(item.label);
+    if (match) {
+      localRefs.push({ ...item, where: match.where });
+      continue;
+    }
+    if (unread) unreadScripts.push(item.label);
     else ciOnlyChecks.push(item);
+    if (sameName !== null && local.names.has(sameName)) otherArguments.add(item.label);
   }
   const otherSystems = job.runsOn.filter((label) => runsOnAnotherSystem(systemOf(label), host));
-  const sameToolOtherArgs = [
-    ...new Set(ciOnlyChecks.filter((item) => item.tool !== null && local.toolCommands.has(item.label)).map((item) => item.label)),
-  ];
+  const sameToolOtherArgs = [...otherArguments];
   return {
     mark: markOf(otherSystems.length, ciOnlyChecks.length, localRefs.length, unreadScripts.length),
     otherSystems,

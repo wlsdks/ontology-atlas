@@ -33,12 +33,12 @@ const SYSTEM_NAMES: Readonly<Record<HostSystem, string | null>> = Object.freeze(
   unknown: null,
 });
 
-/** Each label once, first seen first: `cargo clippy` run three times is one check. O(n). */
-/** A check script reads as the command a person types (`pnpm lint`), never as the bare script name. */
-export function commandRowName(command: Pick<CommandFact, 'name' | 'checkScript'>): string {
-  return command.checkScript ? `pnpm ${command.checkScript}` : command.name;
+/** A check script reads as the command its hook writes, up to the script (`npm run lint`), never as the bare name. */
+export function commandRowName(command: Pick<CommandFact, 'name' | 'checkScript' | 'tokens' | 'programLength'>): string {
+  return command.checkScript ? command.tokens.slice(0, command.programLength).join(' ') : command.name;
 }
 
+/** Each label once, first seen first: `cargo clippy` run three times is one check. O(n). */
 export function distinctLabels(labels: readonly string[]): string[] {
   return [...new Set(labels)];
 }
