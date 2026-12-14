@@ -367,7 +367,7 @@ test.describe("Harness hook lists", () => {
       await shot(page, `left-guardrails-${width}`);
       await page.goto("/ko/architecture/?view=checks");
       const checks = section(page, "checks");
-      await expect(checks.locator("[role=option]").first()).toBeVisible({ timeout: 60_000 });
+      await expect(checks.locator("[data-option-key]").first()).toBeVisible({ timeout: 60_000 });
       await shot(page, `left-checks-${width}`);
       await page.getByTestId("harness-scroll").evaluate((node) => node.scrollTo({ top: node.scrollHeight }));
       await shot(page, `left-checks-end-${width}`);

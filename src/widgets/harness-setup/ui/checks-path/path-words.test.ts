@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
+import enHarness from '../../../../../messages/en/harness.json';
 import type { JobVerdict, WhenFact } from '../../model/checks-path/checks-path-types';
-import { commandRowName, distinctLabels, listShown, readyOnly, runsOnLabel, verdictSentences, whenLines } from './path-words';
+import { checkName, commandRowName, distinctLabels, listShown, readyOnly, runsOnLabel, verdictText, whenLines } from './path-words';
 
 const say = (key: string, values: Record<string, string | number> = {}) =>
   Object.keys(values).length === 0 ? key : `${key}(${Object.entries(values).map(([name, value]) => `${name}=${value}`).join(';')})`;
@@ -75,36 +76,57 @@ describe('runsOnLabel', () => {
   });
 });
 
-describe('verdictSentences', () => {
-  const keys = (sentences: ReturnType<typeof verdictSentences>) => sentences.map((sentence) => sentence.key);
+describe('verdictText', () => {
+  const keys = (text: ReturnType<typeof verdictText>) => text.sentences.map((sentence) => sentence.key);
 
-  it('says what only CI runs, then what also runs before push', () => {
-    const sentences = verdictSentences(
-      verdict({ mark: 'partlyLocal', ciOnlyChecks: [check('pnpm knip'), check('pnpm knip')], localChecks: [{ ...check('pnpm typecheck'), where: 'pre-push' }] }),
+  it('leads a partly local job with a count, then lists what only CI runs and what runs before push too', () => {
+    const text = verdictText(
+      verdict({
+        mark: 'partlyLocal',
+        ciOnlyChecks: [check('pnpm knip'), check('pnpm knip'), check('cargo test')],
+        localChecks: [{ ...check('pnpm typecheck'), where: 'pre-push' }],
+      }),
       'macos',
     );
-    expect(keys(sentences)).toEqual(['checks.path.ciOnlyWhy', 'checks.path.alsoLocal']);
-    expect(sentences[0]!.list).toEqual({ name: 'commands', items: ['pnpm knip'] });
-    expect(sentences[1]!.list).toEqual({ name: 'checks', items: ['pnpm typecheck'] });
-  });
-
-  it('names another system first, with this computer', () => {
-    const sentences = verdictSentences(verdict({ otherSystems: ['windows-2022'], ciOnlyChecks: [check('cargo clippy')] }), 'macos');
-    expect(sentences[0]).toMatchObject({ key: 'checks.path.otherSystem', values: { system: 'Windows', host: 'macOS' } });
-  });
-
-  it('names the hook that runs a local job first', () => {
-    expect(verdictSentences(verdict({ mark: 'local', localChecks: [{ ...check('tsc'), where: 'pre-push' }] }), 'macos')).toEqual([
-      { key: 'checks.path.localWhy', values: { hook: 'pre-push' }, list: null },
+    expect(text.sentences).toEqual([{ key: 'checks.path.partlyCount', values: { local: '1', total: '3' }, list: null }]);
+    expect(text.lists).toEqual([
+      { labelKey: 'checks.path.mark.ciOnly', items: ['pnpm knip', 'cargo test'] },
+      { labelKey: 'checks.path.mark.local', items: ['pnpm typecheck'] },
     ]);
   });
 
+  it('names another system first, with this computer', () => {
+    const text = verdictText(verdict({ otherSystems: ['windows-2022'], ciOnlyChecks: [check('cargo clippy')] }), 'macos');
+    expect(text.sentences[0]).toMatchObject({ key: 'checks.path.otherSystem', values: { system: 'Windows', host: 'macOS' } });
+  });
+
+  it('names the hook that runs a local job first', () => {
+    expect(verdictText(verdict({ mark: 'local', localChecks: [{ ...check('tsc'), where: 'pre-push' }] }), 'macos')).toEqual({
+      sentences: [{ key: 'checks.path.localWhy', values: { hook: 'pre-push' }, list: null }],
+      lists: [],
+    });
+  });
+
   it('says a script-only job runs scripts Atlas does not read, and notes a tool run with other arguments', () => {
-    const sentences = verdictSentences(
+    const text = verdictText(
       verdict({ mark: 'ciOnly', ciOnlyChecks: [check('cargo test')], unreadScripts: ['scripts/x.mjs'], sameToolOtherArgs: ['cargo test'] }),
       'macos',
     );
-    expect(keys(sentences)).toEqual(['checks.path.ciOnlyWhy', 'checks.path.cantTellJob', 'checks.path.sameToolOtherArgs']);
+    expect(keys(text)).toEqual(['checks.path.ciOnlyWhy', 'checks.path.cantTellJob', 'checks.path.sameToolOtherArgs']);
+  });
+
+  it('starts no English verdict sentence in lower case when a command fills its first slot', () => {
+    const path = enHarness.checks.path as Record<string, unknown>;
+    const keysUsed = ['otherSystem', 'ciOnlyWhy', 'localWhy', 'alsoLocal', 'partlyCount', 'cantTellJob', 'sameToolOtherArgs', 'declared', 'runsNoCheck'];
+    const lowerStarts = keysUsed.filter((key) => /^[a-z]/.test(String(path[key]).replace(/\{(local|total)\}/g, '3').replace(/\{[^}]+\}/g, 'cargo test')));
+    expect(lowerStarts).toEqual([]);
+  });
+});
+
+describe('checkName', () => {
+  it('names a check cut short with three dots by its command instead', () => {
+    expect(checkName('cargo test --test fami...', 'cargo test --test family')).toBe('cargo test --test family');
+    expect(checkName('Rust tests', 'cargo test')).toBe('Rust tests');
   });
 });
 

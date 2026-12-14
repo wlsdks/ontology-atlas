@@ -62,7 +62,8 @@ describe('the committed check programs file', () => {
     assert.ok(file.programs.length > 0, 'the file declares no program');
     for (const [id, name] of Object.entries(file.checks)) {
       assert.match(id, /^[a-z0-9][a-z0-9-]*$/);
-      assert.ok(typeof name === 'string' && name.length > 0 && name.length <= 80, id);
+      assert.ok(typeof name === 'string' && name.length > 0 && name.length <= 2000, id);
+      assert.ok(!name.endsWith('...'), `${id} is named by a cut command: ${name}`);
     }
     const commands = file.programs.map((program) => normalizedWords(program.command).join('\u0000'));
     assert.equal(new Set(commands).size, commands.length);

@@ -221,6 +221,9 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
     if (!model) return { key: id, label };
     const count = sectionCount(model, id);
     const problems = sectionProblemCount(model, id);
+    if (count === undefined) {
+      return problems > 0 ? { key: id, label, count: problems, warning: true, ariaLabel: t('tabs.problemsAria', { label, problems }) } : { key: id, label };
+    }
     return { key: id, label, count, warning: problems > 0, ariaLabel: t('tabs.sectionAria', { label, count, problems }) };
   };
   const switcher = door ? null : (

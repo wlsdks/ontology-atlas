@@ -19,6 +19,8 @@ export const stageTabId = (id: PathStageId) => `checks-stage-${id}`;
 
 const CI_ONLY_SHAPE = PATH_MARKS.find((mark) => mark.id === 'ciOnly')!.shape;
 const TRAVEL_MS = MOTION.base.duration * 1000;
+/** The trail's front ends with the box, not one wire's fill after it: each wire takes `--motion-fast` to fill. */
+const TRAIL_TRAVEL_MS = TRAVEL_MS - MOTION.fast.duration * 1000;
 
 /** The stage index the trail last drew, so a move lights or darkens the wires between. */
 function usePreviousIndex(index: number): number | null {
@@ -50,7 +52,7 @@ function Wire({ lit, delayMs, fromColumn, toColumn }: { lit: boolean; delayMs: n
     >
       <span
         data-checks-trail={lit ? 'lit' : 'dark'}
-        className="motion-work-fill absolute inset-x-0 -top-[0.5px] h-0.5 bg-[color:var(--color-text-tertiary)]"
+        className="motion-work-fill absolute inset-x-0 -top-[0.5px] h-0.5 bg-[color:var(--color-text-tertiary)] [transition-duration:var(--motion-fast)]"
         style={{ transform: `scaleX(${lit ? 1 : 0})`, opacity: lit ? 1 : 0, transitionDelay: `${delayMs}ms` }}
       />
     </span>
@@ -66,7 +68,7 @@ export function ChecksPathBand({ stages, selected, onSelect, say }: { stages: re
   const selectedIndex = Math.max(0, stages.findIndex((stage) => stage.id === selected));
   const previous = usePreviousIndex(selectedIndex);
   const reduced = usePrefersReducedMotion();
-  const trail = litTrail(stages.length - 1, reduced ? null : previous, selectedIndex, TRAVEL_MS);
+  const trail = litTrail(stages.length - 1, reduced ? null : previous, selectedIndex, TRAIL_TRAVEL_MS);
   const { containerRef, itemRef, indicatorStyle, placed, animated } = useSlidingIndicator(selected, 'surface-x');
   const tabs = useRef(new Map<PathStageId, HTMLButtonElement>());
   const localCount = PATH_STAGES.filter((stage) => stage.zone === 'local').length;
@@ -151,7 +153,7 @@ export function ChecksPathBand({ stages, selected, onSelect, say }: { stages: re
                   className={cn(
                     'size-2.5 shrink-0 rounded-full transition-[transform,background-color] ease-[var(--motion-ease)]',
                     stage.empty
-                      ? 'border-[1.5px] border-[color:var(--color-text-quaternary)] bg-transparent'
+                      ? 'size-1.5 bg-[color:var(--color-text-quaternary)]'
                       : active
                         ? 'scale-125 bg-[color:var(--color-text-primary)] ring-[3px] ring-[color:var(--color-indigo-a16)]'
                         : index < selectedIndex

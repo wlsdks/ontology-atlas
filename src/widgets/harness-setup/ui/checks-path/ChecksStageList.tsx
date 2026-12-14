@@ -16,11 +16,12 @@ type Say = (key: string, values?: Record<string, string | number>) => string;
 const MONO_CELL = 'min-w-0 truncate font-mono text-label text-[color:var(--color-text-tertiary)]';
 const NAME_CELL = 'min-w-0 truncate text-body';
 const PAIR_COLUMNS = 'grid grid-cols-[minmax(0,13.5rem)_minmax(0,1fr)] items-center gap-x-3';
-const END_COLUMNS = 'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3';
+const END_COLUMNS = 'grid grid-cols-[minmax(0,24rem)_minmax(0,1fr)] items-center gap-x-3';
+const FILE_CELL = cn(MONO_CELL, 'text-[color:var(--color-text-quaternary)]');
 
 /** What a row says: its name, and the command, path or file beside it. */
-function rowCells(row: PathRow, say: Say, selected: boolean): ReactNode {
-  const ink = selected ? 'text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-text-secondary)]';
+function rowCells(row: PathRow, say: Say): ReactNode {
+  const ink = 'text-[color:var(--color-text-secondary)]';
   switch (row.kind) {
     case 'hook':
       return (
@@ -33,7 +34,10 @@ function rowCells(row: PathRow, say: Say, selected: boolean): ReactNode {
       return (
         <>
           {row.command.tool ? (
-            <span className={cn(NAME_CELL, ink)}>{say(`checks.path.tool.${row.command.tool}`)}</span>
+            <span className={cn(NAME_CELL, ink)}>
+              {say(`checks.path.tool.${row.command.tool}`)}
+              <span className="font-mono text-label text-[color:var(--color-text-tertiary)]"> · {commandRowName(row.command)}</span>
+            </span>
           ) : (
             <span className={cn(NAME_CELL, 'font-mono text-label', ink)}>{commandRowName(row.command)}</span>
           )}
@@ -44,14 +48,14 @@ function rowCells(row: PathRow, say: Say, selected: boolean): ReactNode {
       return (
         <>
           <span className={cn(NAME_CELL, ink)}>{row.name}</span>
-          <span className={cn(MONO_CELL, 'text-right text-[color:var(--color-text-quaternary)]')}>{row.workflowFile}</span>
+          <span className={FILE_CELL}>{row.workflowFile}</span>
         </>
       );
     case 'workflow':
       return row.readable ? (
         <>
           <span className={cn(NAME_CELL, ink)}>{row.name}</span>
-          <span className={cn(MONO_CELL, 'text-right text-[color:var(--color-text-quaternary)]')}>{row.file}</span>
+          <span className={FILE_CELL}>{row.file}</span>
         </>
       ) : (
         <>
@@ -59,7 +63,7 @@ function rowCells(row: PathRow, say: Say, selected: boolean): ReactNode {
             <span className={cn(NAME_CELL, 'font-mono text-label', ink)}>{row.file}</span>
             <span className="text-pretty text-label text-[color:var(--color-text-tertiary)]">{say('checks.path.unreadable')}</span>
           </span>
-          <span className={cn(MONO_CELL, 'text-right text-[color:var(--color-text-quaternary)]')}>{row.path}</span>
+          <span className={FILE_CELL}>{row.path}</span>
         </>
       );
   }
@@ -69,14 +73,15 @@ function GroupBlock({
   group,
   stage,
   headingId,
-  selectedId,
+  focusId,
   onSelect,
   say,
 }: {
   group: PathGroup;
   stage: PathStage;
   headingId: string;
-  selectedId: string | null;
+  /** The one row Tab reaches: the row last opened, or the stage's first. */
+  focusId: string | null;
   onSelect: (id: string) => void;
   say: Say;
 }) {
@@ -85,12 +90,12 @@ function GroupBlock({
   const mark = group.mark ? PATH_MARKS.find((entry) => entry.id === group.mark) : undefined;
   const ownHeadingId = `${headingId}-${group.id}`;
   const foldable = group.rows.length > GROUP_ROWS_SHOWN;
-  const pastFold = foldable && group.rows.slice(GROUP_ROWS_SHOWN).some((row) => row.id === selectedId);
+  const pastFold = foldable && group.rows.slice(GROUP_ROWS_SHOWN).some((row) => row.id === focusId);
   const rows = !foldable || open || pastFold ? group.rows : group.rows.slice(0, GROUP_ROWS_SHOWN);
   const listId = `${ownHeadingId}-list`;
   const columns = group.rows[0]?.kind === 'job' || group.rows[0]?.kind === 'workflow' ? END_COLUMNS : PAIR_COLUMNS;
   return (
-    <section data-checks-group={group.id} aria-labelledby={definition?.headingKey ? ownHeadingId : headingId} className="flex flex-col">
+    <div data-checks-group={group.id} className="flex flex-col">
       {definition?.headingKey ? (
         <h4
           id={ownHeadingId}
@@ -110,28 +115,23 @@ function GroupBlock({
           ) : null}
         </h4>
       ) : null}
-      <ul id={listId} role="listbox" aria-labelledby={definition?.headingKey ? ownHeadingId : headingId} className="flex flex-col">
-        {rows.map((row) => {
-          const selected = row.id === selectedId;
-          return (
-            <li role="none" key={row.id} className="border-b border-[color:var(--color-border-soft)]">
-              <RowButton
-                role="option"
-                aria-selected={selected}
-                tabIndex={selected ? 0 : -1}
-                data-option-key={row.id}
-                data-checks-row={row.kind}
-                active={selected}
-                hoverSurface="lift"
-                size="md"
-                onClick={() => onSelect(row.id)}
-                className={cn(columns, 'w-full')}
-              >
-                {rowCells(row, say, selected)}
-              </RowButton>
-            </li>
-          );
-        })}
+      <ul id={listId} aria-labelledby={definition?.headingKey ? ownHeadingId : headingId} className="flex flex-col">
+        {rows.map((row) => (
+          <li key={row.id} className="border-b border-[color:var(--color-border-soft)]">
+            <RowButton
+              aria-haspopup="dialog"
+              tabIndex={row.id === focusId ? 0 : -1}
+              data-option-key={row.id}
+              data-checks-row={row.kind}
+              hoverSurface="lift"
+              size="md"
+              onClick={() => onSelect(row.id)}
+              className={cn(columns, 'w-full')}
+            >
+              {rowCells(row, say)}
+            </RowButton>
+          </li>
+        ))}
       </ul>
       {foldable ? (
         <div className="px-1 pt-1.5">
@@ -140,7 +140,7 @@ function GroupBlock({
           </Button>
         </div>
       ) : null}
-    </section>
+    </div>
   );
 }
 
@@ -150,7 +150,7 @@ function GroupBlock({
  */
 export function ChecksStageList({
   stage,
-  selectedId,
+  focusId,
   onSelect,
   edit,
   everyTool,
@@ -160,7 +160,7 @@ export function ChecksStageList({
   say,
 }: {
   stage: PathStage;
-  selectedId: string | null;
+  focusId: string | null;
   onSelect: (id: string) => void;
   edit: { list: ReactNode; empty: boolean };
   everyTool: boolean;
@@ -177,7 +177,6 @@ export function ChecksStageList({
   return (
     <div data-checks-list={stage.id} className="flex min-w-0 flex-col">
       <div className="flex min-h-10 min-w-0 items-baseline gap-2.5 border-b border-[color:var(--color-border-strong)] px-2.5 py-2">
-        <span aria-hidden className="size-2.5 shrink-0 self-center rounded-full bg-[color:var(--color-text-primary)] ring-[3px] ring-[color:var(--color-indigo-a16)]" />
         <h3 id={headingId} className="shrink-0 text-title leading-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">
           {say(definition.nameKey)}
         </h3>
@@ -202,7 +201,7 @@ export function ChecksStageList({
       ) : (
         <div className="flex flex-col pt-1">
           {drawnGroups(stage).map((group) => (
-            <GroupBlock key={group.id} group={group} stage={stage} headingId={headingId} selectedId={selectedId} onSelect={onSelect} say={say} />
+            <GroupBlock key={group.id} group={group} stage={stage} headingId={headingId} focusId={focusId} onSelect={onSelect} say={say} />
           ))}
         </div>
       )}

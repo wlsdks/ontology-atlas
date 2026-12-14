@@ -10,7 +10,7 @@ import { normalizeCommandWords, shellCommands } from './shell-commands';
 
 const FORMAT_VERSION = 1;
 const CHECK_ID = /^[a-z0-9][a-z0-9-]*$/;
-const MAX_NAME_LENGTH = 80;
+const MAX_NAME_LENGTH = 2000;
 
 export interface ProgramEntry {
   command: string;

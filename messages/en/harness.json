@@ -5,6 +5,7 @@
   "tabs": {
     "improveAria": "{label}, {count, plural, =0 {nothing to review} other {# proposals to review}}",
     "sectionAria": "{label}, {count} items{problems, plural, =0 {} other {, # to fix}}",
+    "problemsAria": "{label}, {problems} to fix",
     "conflictsAria": "{label}, {count, plural, =0 {none} one {# pair collides} other {# pairs collide}}"
   },
   "views": {
@@ -506,7 +507,7 @@
   },
   "checks": {
     "title": "What checks the work after an agent acts",
-    "lead": "Select a stage to see what runs there. Atlas only reads these files.",
+    "lead": "Select a stage to see what runs there. Atlas only reads the hook and workflow files; it runs nothing.",
     "empty": {
       "title": "Nothing checks the work here",
       "body": "No hook after a tool, check script, Git hook or CI workflow was found. A change is checked only when someone runs a check by hand."
@@ -592,12 +593,13 @@
       "cantTellWhy": "These run a script Atlas does not read.",
       "ciOnlyWhy": "No hook on this computer runs {commands}.",
       "otherSystem": "It runs on {system}, and this computer is {host}.",
-      "localWhy": "{hook} runs the same command first.",
-      "alsoLocal": "{checks} also run before push.",
+      "localWhy": "The same command runs first in {hook}.",
+      "alsoLocal": "Before push, {checks} also run.",
+      "partlyCount": "{local} of {total} checks also run before push.",
       "cantTellJob": "This job runs {script}. Atlas does not read scripts, so it can't tell what that checks.",
-      "sameToolOtherArgs": "{tool} runs before push, with other arguments.",
-      "declared": "{file} says this runs {checks}.",
-      "runsNoCheck": "{file} says this runs no check.",
+      "sameToolOtherArgs": "Before push, {tool} runs with other arguments.",
+      "declared": "According to {file}, this runs {checks}.",
+      "runsNoCheck": "According to {file}, this runs no check.",
       "programsUnreadable": "Atlas could not read {file}. Fix it and press Read files again.",
       "listMore": "{list} and {count} more",
       "hooksFolder": "Runs only if Git uses {folder} as its hooks folder.",
@@ -607,7 +609,7 @@
       "jobsIn": "Jobs",
       "conditional": "Runs only when its condition holds.",
       "readyOnly": "Runs once the pull request is ready.",
-      "none": "Nothing runs here in this repository.",
+      "none": "Nothing runs at this stage in this repository.",
       "noCi": "This repository has no .github/workflows folder, so nothing checks a change after it leaves this computer.",
       "unreadable": "Atlas could not read this workflow's YAML. Fix the file and press Read files again.",
       "askPush": "Ask an agent what push misses",

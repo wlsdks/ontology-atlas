@@ -18,7 +18,7 @@ function pressTab(): boolean {
 }
 
 describe('useDialogFocusTrap', () => {
-  it('lets Tab move inside a dialog opened over another trapping surface', () => {
+  it('moves Tab inside the top dialog opened over another trapping surface', () => {
     render(
       <>
         <Surface name="sheet" />
@@ -27,10 +27,28 @@ describe('useDialogFocusTrap', () => {
     );
     screen.getByText('dialog first').focus();
 
-    const prevented = pressTab();
+    expect(pressTab()).toBe(true);
+    expect(screen.getByText('dialog last')).toHaveFocus();
+  });
 
-    expect(prevented).toBe(false);
+  it('moves every Tab itself, so a browser that skips buttons in Tab order still reaches the next control', () => {
+    render(<Surface name="dialog" />);
+    screen.getByText('dialog first').focus();
+
+    expect(pressTab()).toBe(true);
+    expect(screen.getByText('dialog last')).toHaveFocus();
+    expect(!fireEvent.keyDown(window, { key: 'Tab', shiftKey: true })).toBe(true);
     expect(screen.getByText('dialog first')).toHaveFocus();
+  });
+
+  it('leaves a Tab a control inside the dialog already handled alone', () => {
+    render(<Surface name="dialog" />);
+    const first = screen.getByText('dialog first');
+    first.focus();
+    first.addEventListener('keydown', (event) => event.preventDefault());
+
+    fireEvent.keyDown(first, { key: 'Tab' });
+    expect(first).toHaveFocus();
   });
 
   it('wraps Tab from the last control of the top dialog to its first', () => {

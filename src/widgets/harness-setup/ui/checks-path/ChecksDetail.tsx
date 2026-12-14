@@ -1,5 +1,5 @@
 import { Copy } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { Fragment, useState, type ReactNode } from 'react';
 
 import { useCopyFeedback } from '@/shared/lib/clipboard/use-copy-feedback';
 import { Button } from '@/shared/ui';
@@ -10,7 +10,7 @@ import type { CommandFact, HostSystem, JobRow, PathRow, PathStage, WorkflowRow }
 import { detailFor, PATH_MARKS, type DetailSectionId } from '../../model/checks-path/path-definition';
 import { HarnessMark } from './HarnessMark';
 import { copyText } from './visible-text';
-import { commandRowName, listShown, readyOnly, runsOnLabel, verdictSentences, whenLines, type VerdictSentence } from './path-words';
+import { checkName, commandRowName, listShown, readyOnly, runsOnLabel, verdictText, whenLines, type VerdictList, type VerdictSentence } from './path-words';
 import { workflowWhens } from './stage-rows';
 
 type Say = (key: string, values?: Record<string, string | number>) => string;
@@ -83,32 +83,80 @@ function CodeLines({ commands }: { commands: readonly CommandFact[] }) {
   return (
     <div className="flex flex-col gap-1.5 rounded-card border border-[color:var(--color-border-soft)] bg-[color:var(--color-overlay-recessed)] px-2.5 py-2 font-mono text-label text-[color:var(--color-text-secondary)]">
       {commands.map((command, index) => (
-        <div key={`${index}:${command.written}`} className="pl-[2ch] -indent-[2ch] [overflow-wrap:anywhere]">
+        <div key={`${index}:${command.written}`} className="pl-[2ch] -indent-[2ch]">
           <span className="text-[color:var(--color-text-quaternary)]">$ </span>
-          {command.written}
+          <CommandWords text={command.written} />
         </div>
       ))}
     </div>
   );
 }
 
+/**
+ * A command that wraps between its words, never at a hyphen inside one (`--manifest-path`); a word
+ * wider than the line still breaks anywhere. The spaces stay text, so a copy reads the command.
+ */
+function CommandWords({ text }: { text: string }) {
+  return text.split(' ').map((word, index) => (
+    <Fragment key={index}>
+      {index > 0 ? ' ' : null}
+      <span className="inline-block max-w-full indent-0 [overflow-wrap:anywhere]">{word}</span>
+    </Fragment>
+  ));
+}
+
+/** Checks under one label, each a chip a long command truncates in. */
+function CheckChips({ list, say }: { list: VerdictList; say: Say }) {
+  const [open, setOpen] = useState(false);
+  const { shown, more } = listShown(list.items, open);
+  return (
+    <div data-checks-verdict-list={list.labelKey} className="flex flex-col gap-1.5">
+      <span className={FACT_LABEL}>{say(list.labelKey)}</span>
+      <ul className="flex flex-wrap items-center gap-1.5">
+        {shown.map((item) => (
+          <li key={item} title={item} className="max-w-full truncate rounded-micro bg-[color:var(--color-overlay-2)] px-1.5 py-0.5 font-mono text-label text-[color:var(--color-text-secondary)]">
+            {item}
+          </li>
+        ))}
+        {more > 0 ? (
+          <li>
+            <button
+              type="button"
+              data-testid="checks-list-more"
+              onClick={() => setOpen(true)}
+              className="text-label text-[color:var(--color-indigo-accent)] underline-offset-2 hover:underline"
+            >
+              {say('checks.path.listMore', { list: '', count: more }).trim()}
+            </button>
+          </li>
+        ) : null}
+      </ul>
+    </div>
+  );
+}
+
 function Verdict({ job, host, say }: { job: JobRow; host: HostSystem; say: Say }) {
   const mark = PATH_MARKS.find((entry) => entry.id === job.verdict.mark)!;
-  const sentences = verdictSentences(job.verdict, host);
+  const { sentences, lists } = verdictText(job.verdict, host);
   return (
     <div data-checks-verdict={job.verdict.mark} className="flex items-start gap-2.5">
       <span className="mt-1 text-[color:var(--color-text-secondary)]">
         <HarnessMark shape={mark.shape} />
       </span>
-      <p className="min-w-0 text-pretty text-body text-[color:var(--color-text-secondary)]">
-        <b className="font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{say('checks.path.verdictLead', { mark: say(mark.labelKey) })}</b>{' '}
-        {sentences.map((sentence, index) => (
-          <span key={sentence.key}>
-            {index > 0 ? ' ' : null}
-            <SentenceText sentence={sentence} say={say} />
-          </span>
+      <div className="flex min-w-0 flex-1 flex-col gap-3">
+        <p className="min-w-0 text-pretty text-body text-[color:var(--color-text-secondary)]">
+          <b className="font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{say('checks.path.verdictLead', { mark: say(mark.labelKey) })}</b>{' '}
+          {sentences.map((sentence, index) => (
+            <span key={sentence.key}>
+              {index > 0 ? ' ' : null}
+              <SentenceText sentence={sentence} say={say} />
+            </span>
+          ))}
+        </p>
+        {lists.map((list) => (
+          <CheckChips key={list.labelKey} list={list} say={say} />
         ))}
-      </p>
+      </div>
     </div>
   );
 }
@@ -126,14 +174,22 @@ function Facts({ rows }: { rows: readonly { label: string; value: ReactNode }[] 
   );
 }
 
-function titleOf(row: PathRow, say: Say): { eyebrow: string | null; title: string; mono: boolean } {
+function titleOf(row: PathRow, say: Say): { eyebrow: ReactNode; title: string; mono: boolean } {
   switch (row.kind) {
     case 'hook':
       return { eyebrow: null, title: row.name, mono: true };
     case 'command':
       return { eyebrow: row.hook, title: row.command.tool ? say(`checks.path.tool.${row.command.tool}`) : commandRowName(row.command), mono: !row.command.tool };
     case 'job':
-      return { eyebrow: row.workflowName, title: row.name, mono: false };
+      return {
+        eyebrow: (
+          <>
+            {row.workflowName} · <span className="font-mono text-[color:var(--color-text-quaternary)]">{row.workflowFile}</span>
+          </>
+        ),
+        title: row.name,
+        mono: false,
+      };
     case 'workflow':
       return { eyebrow: null, title: row.readable ? row.name : row.file, mono: !row.readable };
   }
@@ -184,7 +240,7 @@ export function ChecksDetail({
         <p key="declared" className={NOTE}>
           {declared.length === 0
             ? say('checks.path.runsNoCheck', { file: '.github/check-programs.yml' })
-            : say('checks.path.declared', { file: '.github/check-programs.yml', checks: declared.map((id) => checkNames.get(id) ?? id).join(', ') })}
+            : say('checks.path.declared', { file: '.github/check-programs.yml', checks: declared.map((id) => checkName(checkNames.get(id) ?? id, row.command.written)).join(', ') })}
         </p>,
       );
     }

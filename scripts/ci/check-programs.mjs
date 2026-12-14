@@ -126,7 +126,8 @@ const PER_RUN_ARGUMENT = /^--(?:base|shard|changed)=/;
 const ENV_ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*=/;
 const ID_PATTERN = /^[a-z0-9][a-z0-9-]*$/;
 const MAX_ID_LENGTH = 64;
-const MAX_NAME_LENGTH = 80;
+/** The reader's bound (`check-programs-file.ts`); a name is never cut, the reader truncates it on screen. */
+const MAX_NAME_LENGTH = 2000;
 
 /**
  * Splits a command into words, removing quotes; a quoted run joins the word it touches, as in a
@@ -286,10 +287,6 @@ function slug(text) {
   return `${plain.slice(0, MAX_ID_LENGTH - 9).replace(/-+$/, '')}-${digest}`;
 }
 
-function displayName(text) {
-  return text.length <= MAX_NAME_LENGTH ? text : `${text.slice(0, MAX_NAME_LENGTH - 3).trimEnd()}...`;
-}
-
 /** A command's words with leading environment assignments dropped and per-run arguments cut. */
 function identityWords(command) {
   const words = normalizedWords(command);
@@ -317,7 +314,7 @@ export function checkIdentity(command, packageScripts) {
     const [script] = bodies[0];
     return { key: `script:${script}`, id: slug(script), name: `pnpm ${script}` };
   }
-  return { key: `command:${text}`, id: slug(text), name: displayName(text) };
+  return { key: `command:${text}`, id: slug(text), name: text };
 }
 
 function isBuild(words) {

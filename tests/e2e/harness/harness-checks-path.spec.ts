@@ -90,13 +90,13 @@ test.describe("harness checks path", () => {
     await page.goto("/ko/architecture/?view=checks");
     await expect(section(page)).toBeVisible({ timeout: 30_000 });
     await expect(stage(page, "push")).toHaveAttribute("aria-selected", "true");
-    await expect(section(page).locator("[role=tabpanel] [role=option]").first()).toHaveAttribute("data-option-key", "hook:.githooks/pre-push");
+    await expect(section(page).locator("[role=tabpanel] [data-option-key]").first()).toHaveAttribute("data-option-key", "hook:.githooks/pre-push");
     await expect(dialog(page)).toHaveCount(0);
 
     const before = await page.evaluate(() => (window as unknown as { __commands: string[] }).__commands.length);
     await stage(page, "push").press("ArrowRight");
     await expect(stage(page, "pullRequest")).toHaveAttribute("aria-selected", "true");
-    const rows = section(page).locator("[role=tabpanel] [role=option]");
+    const rows = section(page).locator("[role=tabpanel] [data-option-key]");
     await expect(rows).toHaveCount(3);
     for (const index of [0, 1, 2]) await openAndClose(page, rows.nth(index));
     await rows.filter({ hasText: "Windows tests" }).focus();
@@ -153,7 +153,7 @@ test.describe("harness checks path", () => {
       expect(scroller, `${id}: the page scrolls sideways`).toBeLessThanOrEqual(0);
     }
     await stage(page, "pullRequest").click();
-    await section(page).locator("[role=tabpanel] [role=option]").first().click();
+    await section(page).locator("[role=tabpanel] [data-option-key]").first().click();
     await expect(dialog(page)).toBeVisible();
     const dialogSideways = await dialog(page).evaluate((root) =>
       [root, ...root.querySelectorAll("*")].filter((element) => element.scrollWidth > element.clientWidth + 1 && ["auto", "scroll", "visible"].includes(getComputedStyle(element).overflowX))
@@ -170,7 +170,7 @@ test.describe("harness checks path", () => {
     await page.goto("/ko/architecture/?view=checks");
     await expect(section(page)).toBeVisible({ timeout: 30_000 });
     await stage(page, "pullRequest").click();
-    const broken = section(page).locator('[role=option][data-checks-row="workflow"]');
+    const broken = section(page).locator('[data-option-key][data-checks-row="workflow"]');
     await expect(broken).toContainText("checks.yml");
     await expect(broken).toContainText("YAML을 읽지 못했어요");
 
@@ -179,8 +179,8 @@ test.describe("harness checks path", () => {
     });
     await page.getByTestId("harness-overview-retry").click();
     await stage(page, "pullRequest").click();
-    await expect(section(page).locator('[role=option][data-checks-row="job"]')).toHaveCount(3, { timeout: 30_000 });
-    await expect(section(page).locator('[role=option][data-checks-row="workflow"]')).toHaveCount(0);
+    await expect(section(page).locator('[data-option-key][data-checks-row="job"]')).toHaveCount(3, { timeout: 30_000 });
+    await expect(section(page).locator('[data-option-key][data-checks-row="workflow"]')).toHaveCount(0);
   });
 
   test("captures every stage over this repository", async ({ page }) => {
@@ -204,16 +204,21 @@ test.describe("harness checks path", () => {
           await waitForAnimationsDone(page.locator("body"));
           await page.screenshot({ path: `${SHOTS}/${locale}-${id}-${width}.png` });
         }
-        await section(page).locator("[role=tabpanel] [role=option]").first().click();
+        await section(page).locator("[role=tabpanel] [data-option-key]").first().click();
         await expect(dialog(page)).toBeVisible();
         await waitForAnimationsDone(page.locator("body"));
         await page.screenshot({ path: `${SHOTS}/${locale}-merged-dialog-${width}.png` });
         await page.keyboard.press("Escape");
         await stage(page, "pullRequest").click();
-        await section(page).locator('[role=tabpanel] [role=option][data-checks-row="job"]').first().click();
+        await section(page).locator('[role=tabpanel] [data-option-key][data-checks-row="job"]').first().click();
         await expect(dialog(page)).toBeVisible();
         await waitForAnimationsDone(page.locator("body"));
         await page.screenshot({ path: `${SHOTS}/${locale}-pullRequest-dialog-${width}.png` });
+        await page.keyboard.press("Escape");
+        await section(page).locator('[data-checks-group="partlyLocal"] [data-option-key]').first().click();
+        await expect(dialog(page)).toBeVisible();
+        await waitForAnimationsDone(page.locator("body"));
+        await page.screenshot({ path: `${SHOTS}/${locale}-partlyLocal-dialog-${width}.png` });
         await page.keyboard.press("Escape");
       }
     }

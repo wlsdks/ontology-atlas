@@ -18,6 +18,32 @@ import { drawnRows } from './stage-rows';
 type Say = (key: string, values?: Record<string, string | number>) => string;
 
 const DETAIL_HEADING_ID = 'checks-detail-title';
+/** A row of a stage list, or of the Edit stage's shared hook list. */
+const ROW_SELECTOR = '[data-option-key]';
+
+/**
+ * Arrows, Home and End move focus among a stage's rows, which are buttons that open a dialog, not
+ * options: nothing is selected until a row is opened. O(rows).
+ */
+function moveAmongRows(event: KeyboardEvent<HTMLElement>, onMove: (key: string) => void) {
+  const target = event.target as HTMLElement;
+  if (!target.matches(ROW_SELECTOR)) return;
+  const rows = [...event.currentTarget.querySelectorAll<HTMLElement>(ROW_SELECTOR)].filter((row) => !row.closest('[inert]'));
+  const index = rows.indexOf(target);
+  const last = rows.length - 1;
+  const next =
+    event.key === 'ArrowDown' ? Math.min(index + 1, last)
+    : event.key === 'ArrowUp' ? Math.max(index - 1, 0)
+    : event.key === 'Home' ? 0
+    : event.key === 'End' ? last
+    : null;
+  if (next === null || index < 0) return;
+  event.preventDefault();
+  const row = rows[next];
+  if (!row?.dataset.optionKey) return;
+  onMove(row.dataset.optionKey);
+  row.focus();
+}
 /** The heading id the shared hook details give their title. */
 const EDIT_DETAIL_HEADING_ID = 'harness-item-detail-title';
 
@@ -89,10 +115,14 @@ export function ChecksPathView({
    * opens its detail. Focus moves to the row first, so the dialog returns it there on close.
    */
   const openDetail = (event: MouseEvent<HTMLElement>) => {
-    const option = (event.target as HTMLElement).closest<HTMLElement>('[role="option"]');
+    const option = (event.target as HTMLElement).closest<HTMLElement>(ROW_SELECTOR);
     if (!option || !event.currentTarget.contains(option)) return;
     option.focus();
     setDetailOpen(true);
+  };
+  const moveRow = (event: KeyboardEvent<HTMLElement>) => {
+    if (selected === 'edit') moveInPane(event, edit.onMove);
+    else moveAmongRows(event, setChosenRow);
   };
   const close = <CloseButton label={say('close')} onClick={() => setDetailOpen(false)} className="-mt-1 shrink-0" />;
 
@@ -143,13 +173,13 @@ export function ChecksPathView({
             aria-labelledby={stageTabId(selected)}
             data-testid="harness-items"
             onClick={openDetail}
-            onKeyDown={(event: KeyboardEvent<HTMLElement>) => moveInPane(event, selected === 'edit' ? edit.onMove : setChosenRow)}
+            onKeyDown={moveRow}
             className="mt-1 min-w-0 overflow-hidden"
           >
             <div key={selected} className="motion-swap-in">
               <ChecksStageList
                 stage={current}
-                selectedId={row?.id ?? null}
+                focusId={row?.id ?? null}
                 onSelect={setChosenRow}
                 edit={edit}
                 everyTool={everyTool}

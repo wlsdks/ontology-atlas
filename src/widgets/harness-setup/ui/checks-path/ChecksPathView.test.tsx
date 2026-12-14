@@ -62,7 +62,8 @@ function renderSection(report: HarnessReport, tab: HarnessSectionTab = 'checks',
 
 const stageTab = (name: string) => within(screen.getByRole('tablist')).getByRole('tab', { name: new RegExp(`^${name}`) });
 const detail = () => screen.getByTestId('checks-detail');
-const options = () => within(screen.getByRole('tabpanel')).getAllByRole('option');
+const options = () => [...screen.getByRole('tabpanel').querySelectorAll<HTMLElement>('[data-option-key]')];
+const rowNamed = (name: RegExp) => options().find((row) => name.test(row.textContent ?? ''))!;
 const closeDetail = async () => {
   fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
   await waitFor(() => expect(screen.queryByTestId('checks-detail-dialog')).toBeNull());
@@ -76,11 +77,16 @@ beforeEach(async () => {
 });
 
 describe('ChecksPathView', () => {
-  it('arrives on Push with pre-push selected and no detail open', () => {
+  it('arrives on Push with no row selected, the first row reachable by Tab, and no detail open', () => {
     renderSection(report);
     expect(stageTab('푸시')).toHaveAttribute('aria-selected', 'true');
+    const panel = screen.getByRole('tabpanel');
+    expect(within(panel).queryAllByRole('option')).toEqual([]);
+    expect(within(panel).queryAllByRole('listbox')).toEqual([]);
+    expect(panel.querySelectorAll('[aria-selected]')).toHaveLength(0);
     expect(options()[0]).toHaveAttribute('data-option-key', 'hook:.githooks/pre-push');
-    expect(options()[0]).toHaveAttribute('aria-selected', 'true');
+    expect(options()[0]).toHaveAttribute('aria-haspopup', 'dialog');
+    expect(options().filter((row) => row.tabIndex === 0)).toEqual([options()[0]]);
     expect(screen.queryByTestId('checks-detail-dialog')).toBeNull();
   });
 
@@ -124,8 +130,8 @@ describe('ChecksPathView', () => {
     expect(stageTab('풀 리퀘스트')).toHaveAttribute('aria-selected', 'true');
     const [first, second] = options();
     fireEvent.keyDown(first!, { key: 'ArrowDown' });
-    expect(options()[1]).toHaveAttribute('aria-selected', 'true');
     expect(second).toHaveFocus();
+    expect(options().filter((row) => row.tabIndex === 0)).toEqual([second]);
     expect(screen.queryByTestId('checks-detail-dialog')).toBeNull();
   });
 
@@ -140,9 +146,9 @@ describe('ChecksPathView', () => {
     const jobs = Array.from({ length: 14 }, (_, index) => `  j${index}:\n    runs-on: ubuntu-latest\n    steps:\n      - run: cargo test -p c${index}\n`).join('');
     renderSection(await scanHarness(port({ '.githooks/pre-push': 'pnpm lint\n', '.github/workflows/a.yml': `on: pull_request\njobs:\n${jobs}` })));
     fireEvent.click(stageTab('풀 리퀘스트'));
-    expect(within(screen.getByRole('tabpanel')).getAllByRole('option')).toHaveLength(12);
+    expect(options()).toHaveLength(12);
     fireEvent.click(screen.getByTestId('checks-group-toggle'));
-    expect(within(screen.getByRole('tabpanel')).getAllByRole('option')).toHaveLength(14);
+    expect(options()).toHaveLength(14);
   });
 
   it('drafts one question naming only the jobs push misses when Ask an agent is pressed (criterion 8)', () => {
@@ -164,10 +170,10 @@ describe('ChecksPathView', () => {
   it('says why a job sits in its group and quotes a condition of its own', async () => {
     renderSection(report);
     fireEvent.click(stageTab('풀 리퀘스트'));
-    fireEvent.click(screen.getByRole('option', { name: /Windows types/ }));
+    fireEvent.click(rowNamed(/Windows types/));
     expect(detail()).toHaveTextContent(/Windows에서 실행되고/);
     await closeDetail();
-    const other = screen.getAllByRole('option').find((option) => option.dataset.optionKey === 'job:.github/workflows/job-conditions.yml#other')!;
+    const other = options().find((option) => option.dataset.optionKey === 'job:.github/workflows/job-conditions.yml#other')!;
     fireEvent.click(other);
     expect(detail().querySelector('[data-checks-condition]')).toHaveTextContent("github.repository == 'owner/repo'");
   });
@@ -175,14 +181,17 @@ describe('ChecksPathView', () => {
   it('shows an unreadable workflow in place and keeps the others', () => {
     renderSection(report);
     fireEvent.click(stageTab('풀 리퀘스트'));
-    expect(screen.getByRole('option', { name: /unreadable\.yml/ })).toHaveTextContent('YAML을 읽지 못했어요');
-    expect(screen.getByRole('option', { name: /Rust tests/ })).toBeInTheDocument();
+    expect(rowNamed(/unreadable\.yml/)).toHaveTextContent('YAML을 읽지 못했어요');
+    expect(rowNamed(/Rust tests/)).toBeInTheDocument();
   });
 
-  it('draws the five stages hollow with the empty copy when the repository has nothing', async () => {
+  it('draws the five stages empty with the empty copy when the repository has nothing', async () => {
     renderSection(await scanHarness(port({ 'README.md': '# x\n' })));
     expect(within(screen.getByRole('tablist')).getAllByRole('tab')).toHaveLength(5);
     expect(screen.getByRole('tablist').querySelectorAll('[data-empty]')).toHaveLength(5);
+    const dots = [...screen.getByRole('tablist').querySelectorAll('[data-checks-dot]')];
+    expect(dots).toHaveLength(5);
+    expect(dots.filter((dot) => /(^|\s)border(-|\s|$)/.test(dot.className)), 'an empty stage dot is drawn with a ring, the shape a mark uses').toEqual([]);
     expect(screen.getByText(koMessages.harness.checks.empty.title)).toBeInTheDocument();
   });
 

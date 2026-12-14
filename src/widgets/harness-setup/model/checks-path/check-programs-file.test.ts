@@ -33,7 +33,7 @@ describe('readCheckPrograms', () => {
     ['no version', 'checks: {}\nprograms: []\n'],
     ['an id with capitals', 'version: 1\nchecks:\n  TypeCheck: tsc\nprograms: []\n'],
     ['an empty name', 'version: 1\nchecks:\n  typecheck: ""\nprograms: []\n'],
-    ['a name over 80 characters', `version: 1\nchecks:\n  typecheck: ${'x'.repeat(81)}\nprograms: []\n`],
+    ['a name over 2000 characters', `version: 1\nchecks:\n  typecheck: ${'x'.repeat(2001)}\nprograms: []\n`],
     ['a command listed twice', 'version: 1\nchecks: {}\nprograms:\n  - command: node a.mjs\n    checks: []\n  - command: npx  node a.mjs\n    checks: []\n'],
     ['an entry with no command', 'version: 1\nchecks: {}\nprograms:\n  - checks: []\n'],
     ['an entry with no checks list', 'version: 1\nchecks: {}\nprograms:\n  - command: node a.mjs\n'],
