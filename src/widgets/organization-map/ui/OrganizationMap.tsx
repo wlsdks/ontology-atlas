@@ -486,8 +486,8 @@ export function OrganizationMap(props: OrganizationMapProps) {
 
   useEffect(() => {
     const state = live.current;
-    if (state.way) revealClearOfInset(state, [...state.way.documents]);
-    else if (selectedSlug) revealClearOfInset(state, [selectedSlug, ...(state.neighbours.get(selectedSlug) ?? [])]);
+    if (state.way) revealClearOfInset(state, canvasRef.current, [...state.way.documents]);
+    else if (selectedSlug) revealClearOfInset(state, canvasRef.current, [selectedSlug, ...(state.neighbours.get(selectedSlug) ?? [])]);
     state.loop?.wake();
   }, [selectedSlug, props.rightInsetPx, props.topInsetPx, props.bottomInsetPx, ways]);
 
@@ -889,12 +889,12 @@ function zoomAbout(state: LiveState & { loop: FrameLoop | null }, anchor: { x: n
 }
 
 /**
- * Documents under the panel or the way card, or off the free ground, glide the camera so all of
- * them sit in the ground those leave (`revealTarget`): a selected document and its neighbours, or
- * every document on the answered ways. The first is the one centred when they cannot all fit.
+ * Documents or titles under the panel or the way card, or off the free ground, glide the camera so
+ * all of them sit in the ground those leave (`revealTarget`): a selected document's and its
+ * neighbours', or those on the answered ways. The first is centred when they cannot all fit.
  * Nothing moves when they are already there, nor while a hand moves the camera or a node.
  */
-function revealClearOfInset(state: LiveState & { gesture: PointerGesture | null }, slugs: readonly string[]): void {
+function revealClearOfInset(state: LiveState & { gesture: PointerGesture | null }, canvas: HTMLCanvasElement | null, slugs: readonly string[]): void {
   const tokens = state.tokens;
   if (!tokens || state.gesture !== null || state.viewport.width === 0 || slugs.length === 0 || !drawnPosition(state.motion, slugs[0])) return;
   const covered = coveredOf(state);
@@ -903,6 +903,10 @@ function revealClearOfInset(state: LiveState & { gesture: PointerGesture | null 
   for (const each of slugs) {
     const place = drawnPosition(state.motion, each);
     if (place) points.push({ x: place.x, y: place.y, radiusPx: (radiusOf.get(each) ?? tokens.radius) * state.target.tscale });
+  }
+  const shown = new Set(slugs);
+  for (const title of canvas ? roomsOf(state, canvas).boxes : []) {
+    if (shown.has(title.owner)) points.push({ x: title.left, y: title.top, radiusPx: 0 }, { x: title.right, y: title.bottom, radiusPx: 0 });
   }
   const next = revealTarget(state.target, state.viewport, covered.right, tokens.fitMarginPx, points, state.scaleMin, covered.top, covered.left, covered.bottom);
   if (!next) return;

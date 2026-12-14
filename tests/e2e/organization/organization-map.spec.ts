@@ -203,6 +203,25 @@ test.describe("organization map", () => {
       await page.keyboard.press("Escape");
       await expect(panel).toHaveCount(0);
 
+      // A document found beside the panel keeps its title and its neighbours' titles out from under it.
+      await page.getByTestId("organization-map-unit-row").first().click();
+      await expect.poll(() => asleep(page)).toBe(true);
+      await page.keyboard.press("/");
+      await page.keyboard.type("Refund app");
+      await page.keyboard.press("Enter");
+      await expect(page.getByTestId("organization-map-panel-title")).toHaveText("Refund approval");
+      await expect.poll(() => asleep(page)).toBe(true);
+      const approval = "organization/work/refund-approval";
+      const beside = (await frame(page))!;
+      const coveredFrom = (await panel.boundingBox())!.x - beside.canvas.left;
+      const named = new Set([approval, ...FIXTURE_MAP_GRAPH.links.filter((link) => link.from === approval || link.to === approval).flatMap((link) => [link.from, link.to])]);
+      const titles = beside.titles.filter((title) => named.has(title.slug));
+      expect(titles.map((title) => title.slug)).toContain(approval);
+      expect(titles.length).toBeGreaterThan(2);
+      expect(titles.filter((title) => title.right > coveredFrom).map((title) => title.slug)).toEqual([]);
+      await page.keyboard.press("Escape");
+      await expect(panel).toHaveCount(0);
+
       // The way, by keyboard: from Engineer, Find the way to... hands the pick to Find, where Enter picks
       // Finance. The card's documents, read in order along each row, are the lines the map lights.
       await page.keyboard.press("/");
