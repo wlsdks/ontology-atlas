@@ -85,30 +85,6 @@ export const OVERLAP_PROPOSAL = proposalFixture({
   bytesAdded: 169,
 });
 
-/** Turns spent only waiting for a build or CI run to finish or checking whether it had. */
-export const WAIT_TURNS_PROPOSAL = proposalFixture({
-  kind: 'waitTurns',
-  netShare: 0.21,
-  cost: { tokens: 24_700_000, minutes: null, share: 0.22 },
-  problem: {
-    count: null,
-    total: null,
-    sessions: 4,
-    messages: null,
-    calls: null,
-    contextTokens: 24_700_000,
-    sizeChars: null,
-    tool: null,
-    minutes: null,
-    longestMinutes: null,
-    turns: 123,
-    largest: 61,
-  },
-  evidence: [{ session8: '7c19e0b2', atMs: FIXTURE_WEEK_MS + DAY_MS, agent: null, figure: 61 }],
-  file: 'atlas-wait-turns.md',
-  bytesAdded: 123,
-});
-
 export function keptFixture(overrides: Partial<HarnessImproveKeptRow> = {}): HarnessImproveKeptRow {
   return {
     keepId: 'keep-1',

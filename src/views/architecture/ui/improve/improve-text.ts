@@ -2,11 +2,10 @@ import type { useFormatter, useTranslations } from 'use-intl';
 
 import type {
   HarnessImproveKind,
-  HarnessImproveProposal,
   HarnessImproveWriteError,
 } from '@/shared/lib/harness-improve/tauri-harness-improve';
 
-import { EVIDENCE_UNIT, formatCount, formatFigure, formatMinutes, formatTokens } from '../../lib/improve-format';
+import { EVIDENCE_UNIT, formatCount, formatMinutes, formatTokens } from '../../lib/improve-format';
 
 export type ImproveT = ReturnType<typeof useTranslations<'harnessImprove'>>;
 export type ImproveFormat = ReturnType<typeof useFormatter>;
@@ -18,11 +17,6 @@ export function shortDate(format: ImproveFormat, atMs: number): string {
 
 export function dateAndTime(format: ImproveFormat, atMs: number): string {
   return format.dateTime(new Date(atMs), { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
-}
-
-/** A kind's weekly figure with its unit spelled out where the number alone hides it: tokens. */
-export function figureText(t: ImproveT, kind: HarnessImproveKind, value: number, locale: string): string {
-  return kind === 'longSession' ? t('units.tokens', { tokens: formatTokens(value, locale) }) : formatFigure(kind, value, locale);
 }
 
 /** One evidence row's figure, saying what it counts (`EVIDENCE_UNIT`). */
@@ -38,58 +32,6 @@ export function evidenceText(t: ImproveT, kind: HarnessImproveKind, value: numbe
       return formatMinutes(value, locale);
     case 'count':
       return formatCount(value, locale);
-  }
-}
-
-/** `kinds.<kind>.problem` with the raw values Rust measured, each in its unit. */
-export function problemText(t: ImproveT, proposal: HarnessImproveProposal, locale: string): string {
-  const args = proposal.problem;
-  const count = args.count ?? 0;
-  switch (proposal.kind) {
-    case 'longSession':
-      return t('kinds.longSession.problem', {
-        count,
-        total: args.total ?? 0,
-        context: formatTokens(args.contextTokens ?? 0, locale),
-        messages: args.messages ?? 0,
-      });
-    case 'bigOutput':
-      return t('kinds.bigOutput.problem', {
-        count,
-        sessions: args.sessions ?? 0,
-        size: formatCount(args.sizeChars ?? 0, locale),
-        tool: args.tool ?? 'other',
-      });
-    case 'repeatCommand':
-      return t('kinds.repeatCommand.problem', {
-        sessions: args.sessions ?? 0,
-        minutes: formatMinutes(args.minutes ?? 0, locale),
-      });
-    case 'wideSubagent':
-      return t('kinds.wideSubagent.problem', {
-        count,
-        calls: args.calls ?? 0,
-        context: formatTokens(args.contextTokens ?? 0, locale),
-      });
-    case 'longCall':
-      return t('kinds.longCall.problem', {
-        count,
-        minutes: formatMinutes(args.minutes ?? 0, locale),
-        longest: formatMinutes(args.longestMinutes ?? 0, locale),
-      });
-    case 'waitTurns':
-      return t('kinds.waitTurns.problem', {
-        sessions: args.sessions ?? 0,
-        turns: args.turns ?? 0,
-        largest: formatCount(args.largest ?? 0, locale),
-        tokens: t('units.tokens', { tokens: formatTokens(args.contextTokens ?? 0, locale) }),
-      });
-    case 'overlap':
-      return t('kinds.overlap.problem', {
-        sessions: args.sessions ?? 0,
-        minutes: formatMinutes(args.minutes ?? 0, locale),
-        peak: formatCount(args.peak ?? 0, locale),
-      });
   }
 }
 
