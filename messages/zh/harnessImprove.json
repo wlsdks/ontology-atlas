@@ -372,7 +372,7 @@
     "off": "关闭"
   },
   "detail": {
-    "kicker": "提案 {rank} · {unit}的 {share}",
+    "kicker": "提案 {rank} · {unit} 的 {share}",
     "where": "发生在哪里 · {count} 个会话",
     "reads": "保留后智能体每个会话都会读取的笔记",
     "newNote": "新笔记 {lines} 行",

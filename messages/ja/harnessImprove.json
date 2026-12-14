@@ -388,7 +388,7 @@
     "closestValue": "{title} · {share}(基準2%)",
     "period": "読んだ期間",
     "start": "セッション開始時",
-    "startValue": "メモリと指示 {bytes}",
+    "startValue": "メモリと指示：{bytes}",
     "next": "次の点検",
     "nextValue": "約{hours}時間後、Macが空いているとき"
   },
