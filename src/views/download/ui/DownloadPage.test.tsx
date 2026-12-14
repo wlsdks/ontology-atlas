@@ -464,6 +464,7 @@ describe('DownloadPage', () => {
     expect(screen.getByTestId('gateway-hero-picture-window')).toHaveAccessibleName(hero.window.alt);
     expect(screen.getByTestId('gateway-hero-picture-narrow')).toHaveAttribute('src', '/gateway/hero-window-narrow.en.webp');
     expect(screen.getByTestId('gateway-hero-picture-narrow')).toHaveAccessibleName(hero.window.narrowAlt);
+    expect(screen.getByTestId('gateway-hero-lead')).toHaveTextContent(hero.lead);
     const bar = within(window).getByTestId('gateway-hero-bar');
     expect(bar.firstElementChild).toHaveTextContent(hero.window.caption);
     expect(within(bar).getByTestId('gateway-hero-trust')).toBeInTheDocument();
@@ -478,7 +479,8 @@ describe('DownloadPage', () => {
     expect(row).toHaveTextContent(fde.body);
     expect(within(row).getByRole('img')).toHaveAccessibleName(fde.alt);
     expect(within(row).getByRole('img')).toHaveAttribute('src', '/gateway/organization-map.en.webp');
-    expect(row.querySelector('figcaption')).toHaveTextContent(fde.caption);
+    expect(row).toHaveTextContent(fde.caption);
+    expect(within(row).getByTestId('gateway-organization-figure')).toHaveAccessibleDescription(fde.caption);
   });
 
   describe('the page chrome', () => {

@@ -4,7 +4,7 @@
   "downloadSectionLabel": "Download",
   "primaryCtaPublished": "Download for Apple Silicon",
   "windowsDownloadCta": "Download Windows x64 beta",
-  "trustLine": "Free and open source (MIT) · No sign-up · Checked by Apple for malware",
+  "trustLine": "Free and open source (MIT) · No sign-up · Mac app checked by Apple for malware",
   "trustLineWindows": "Free and open source (MIT) · No sign-up · Unsigned beta: SmartScreen may warn",
   "trustLineHandheld": "Free and open source (MIT) · No sign-up · Nothing to install",
   "trustLineLinux": "Free and open source (MIT) · No sign-up · Checksummed and signed with the update key, not notarized",
@@ -15,7 +15,7 @@
   "hero": {
     "titleLine1": "Your coding agent says it's done.",
     "titleLine2": "See what to recheck, by feature.",
-    "lead": "Not the whole diff: Atlas marks each part whose code was committed after the map described it.",
+    "lead": "After it commits, Atlas rings each concept whose code changed on a Markdown map in your repository, so you recheck those, not the whole diff.",
     "window": {
       "caption": "Atlas on its own repository",
       "alt": "The Atlas map of this repository. Concepts whose code was committed after their documents were written are ringed amber. Meaning write safety is open, and its panel says write_checkpoint.rs changed after the document was written.",
@@ -25,7 +25,7 @@
   "doors": {
     "fde": {
       "title": "An organization folder, for forward deployed engineers",
-      "body": "Your coding agent turns your notes and the customer's documents into claims, each marked written, said or seen, with its date and exact words. No code is read.",
+      "body": "See where a customer's documents and what people told you disagree. Your coding agent turns both into claims, each marked written, said or seen, with its date and exact words. No code is read.",
       "alt": "The Atlas Map of a sample organization folder with the Refund threshold decision open. Who decides is marked Accounts differ: the claims team lead on paper and the finance lead as said, each with the quote it rests on.",
       "caption": "A sample folder, in English: the manual and the claims lead name different approvers, so the Map marks Accounts differ."
     }
@@ -110,7 +110,7 @@
       },
       "write": {
         "title": "See the path before a write",
-        "body": "Before it writes anything, Atlas shows the full path of the folder it will create. Undo takes back any change, or turn on Ask before every write in Settings to approve each write first.",
+        "body": "Before it creates the map, Atlas shows the full path of the folder. Undo takes back an agent's change to the map; turn on Ask before every write in Settings to approve each one first.",
         "alt": "Atlas asking whether to create the ontology folder inside a code folder, with the full path and a Create button."
       }
     }

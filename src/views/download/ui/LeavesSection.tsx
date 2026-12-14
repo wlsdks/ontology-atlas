@@ -28,37 +28,39 @@ export function LeavesSection() {
         >
           {t('title')}
         </h2>
-        <table data-testid="gateway-leaves-table" className="mt-6 w-full border-collapse text-left">
-          <thead className="max-md:sr-only">
-            <tr className="border-b border-[color:var(--color-divider)]">
-              <th scope="col" className="w-[34%] py-2 pr-6 text-label leading-label font-[var(--font-weight-emphasis)] text-[color:var(--color-text-tertiary)]">
-                {t('columns.what')}
-              </th>
-              <th scope="col" className="py-2 text-label leading-label font-[var(--font-weight-emphasis)] text-[color:var(--color-text-tertiary)]">
-                {t('columns.where')}
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {ROWS.map((row) => (
-              <tr
-                key={row}
-                data-testid={`gateway-leaves-row-${row}`}
-                className="border-b border-[color:var(--color-divider)] max-md:flex max-md:flex-col max-md:gap-1 max-md:py-3"
-              >
-                <th
-                  scope="row"
-                  className="break-keep py-2.5 pr-6 align-top text-body leading-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)] max-md:p-0"
-                >
-                  {t(`rows.${row}.what`)}
+        <div className="overview-window-edge mt-6">
+          <table data-testid="gateway-leaves-table" className="w-full border-collapse text-left">
+            <thead className="max-md:sr-only">
+              <tr className="border-b border-[color:var(--color-divider)]">
+                <th scope="col" className="w-[34%] py-2 pr-6 text-label leading-label font-[var(--font-weight-emphasis)] text-[color:var(--color-text-tertiary)]">
+                  {t('columns.what')}
                 </th>
-                <td className="max-w-[var(--measure-prose)] break-keep py-2.5 align-top text-body leading-body text-[color:var(--color-text-secondary)] max-md:p-0">
-                  {t(`rows.${row}.where`)}
-                </td>
+                <th scope="col" className="py-2 text-label leading-label font-[var(--font-weight-emphasis)] text-[color:var(--color-text-tertiary)]">
+                  {t('columns.where')}
+                </th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {ROWS.map((row) => (
+                <tr
+                  key={row}
+                  data-testid={`gateway-leaves-row-${row}`}
+                  className="border-b border-[color:var(--color-divider)] max-md:flex max-md:flex-col max-md:gap-1 max-md:py-3"
+                >
+                  <th
+                    scope="row"
+                    className="break-keep py-2.5 pr-6 align-top text-body leading-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)] max-md:p-0"
+                  >
+                    {t(`rows.${row}.what`)}
+                  </th>
+                  <td className="max-w-[var(--measure-prose)] break-keep py-2.5 align-top text-body leading-body text-[color:var(--color-text-secondary)] max-md:p-0">
+                    {t(`rows.${row}.where`)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
         <p className="mt-4 break-keep text-body leading-body text-[color:var(--color-text-tertiary)]">
           {t.rich('more', {
             guide: (chunks: ReactNode) => (

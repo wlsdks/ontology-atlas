@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { IntlProvider } from 'use-intl';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import enMessages from '../../../../messages/en.json';
 import { LoopStage } from './LoopStage';
 
@@ -17,6 +17,8 @@ const page = () => (
 const captureOf = (id: (typeof ROWS)[number]) => screen.getByTestId(`gateway-loop-capture-${id}`);
 
 describe('LoopStage', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
   it('opens on the commit row and its capture, the other captures mounted but hidden', () => {
     render(page());
 
@@ -66,5 +68,23 @@ describe('LoopStage', () => {
       expect(html).toContain(rows[id].body.replace(/'/g, '&#x27;'));
     }
     expect(html.match(/data-state="active"/g)).toHaveLength(1);
+  });
+
+  it('reads as a plain list below md, with nothing to choose', () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query === '(width < 48rem)',
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+    render(page());
+
+    expect(screen.queryByRole('radiogroup')).toBeNull();
+    expect(screen.queryAllByRole('radio')).toEqual([]);
+    const list = screen.getByRole('list', { name: enMessages.download.loop.listLabel });
+    expect(list.querySelectorAll('[aria-checked]')).toHaveLength(0);
+    for (const id of ROWS) {
+      expect(screen.getByTestId(`gateway-loop-row-${id}`)).toHaveTextContent(rows[id].title);
+      expect(screen.getByRole('heading', { name: rows[id].title })).toBeInTheDocument();
+    }
   });
 });

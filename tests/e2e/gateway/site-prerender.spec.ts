@@ -60,11 +60,11 @@ test.describe("the prerendered website", () => {
     });
 
     /**
-     * The Overview reads in at most 450 words (docs/specs/2026-12-14-overview-window-hero.md). A word is a
+     * The Overview reads in at most 475 words (docs/specs/2026-12-14-overview-window-hero.md). A word is a
      * whitespace-separated run with a letter or digit, read from the document's text nodes, so a separator such as
      * `·` is none. Left out: scripts, styles, `aria-hidden` subtrees and the colophon's legal `<footer>`.
      */
-    test("keeps the English Overview within its word budget, the first screen's prose within 71", async ({ page }) => {
+    test("keeps the English Overview within its word budget, the first screen's prose within 96", async ({ page }) => {
       await page.goto("/en/overview/");
       const counts = await page.evaluate(() => {
         const words = (nodes: Node[]) =>
@@ -87,8 +87,8 @@ test.describe("the prerendered website", () => {
           heroControls: words([...hero.querySelectorAll("a, button")]),
         };
       });
-      expect(counts.page, "words in <main>").toBeLessThanOrEqual(450);
-      expect(counts.heroProse, "headline and paragraphs of the first screen").toBeLessThanOrEqual(71);
+      expect(counts.page, "words in <main>").toBeLessThanOrEqual(475);
+      expect(counts.heroProse, "headline and paragraphs of the first screen").toBeLessThanOrEqual(96);
       expect(counts.heroControls, "control labels of the first screen").toBeLessThanOrEqual(20);
     });
 

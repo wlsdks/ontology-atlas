@@ -4,28 +4,49 @@
  */
 
 /*
- * The first screen: the headline, then one window of the app as wide as the first view lets its
- * bar still end inside it. `--overview-hero-rest` is everything else the first view holds (the
- * site header, the gaps, two headline lines and the bar), so the picture gets the remaining height
- * at its 1240×720 aspect: about 1060px at 1440×900. It never drops below 0.8 of the capture (992px)
- * where the column has the room, and never passes the capture's own 1240px. Below `md` the picture
- * is the panel's 342×400 cut at 1:1.
+ * The first screen: the headline and its lead, then one window of the app as wide as the first view
+ * lets its bar still end inside it. `--overview-hero-rest` is everything else the first view holds
+ * (the site header, the gaps, two headline lines, the lead's two lines and the bar), so the picture
+ * gets the remaining height. The window is never narrower than the page column where the capture
+ * fits in it, never below 0.8 of the capture (992px), and never past the capture's own 1240px; when
+ * that width is taller than the first view allows, the picture keeps its scale and crops its empty
+ * top and bottom margins, keeping at least `--overview-hero-crop` of its height. At 1440×900 the
+ * window is the column, 1040px (0.84 of the capture), showing 0.94 of the capture's height. Below `md` the picture is the
+ * panel's 342×400 cut at 1:1.
+ *
+ * `--overview-window-overhang` is how far the window runs past the column on each side, so the loop's
+ * capture, the organization picture and the table end at the window's right edge.
  */
-.overview-hero-title {
-  padding-top: 1.25rem;
+.gateway-page {
+  --overview-hero-rest: 20.75rem;
+  --overview-hero-crop: 0.92;
+  --overview-column: min(calc(100vw - 2 * var(--gateway-origin)), var(--gateway-page-max));
+  --overview-window-width: min(
+    calc(100vw - 3rem),
+    max(62rem, min(77.5rem, max(var(--overview-column), calc((100svh - var(--overview-hero-rest)) * 1240 / 720))))
+  );
+  --overview-window-overhang: clamp(
+    0px,
+    calc((var(--overview-window-width) - var(--overview-column)) / 2),
+    calc(var(--gateway-origin) - 1.5rem)
+  );
 }
 
-/* The headline shares the window's width and left edge, so the two read as one block. */
+/* A phone keeps the gaps tighter, so the bar's first control is on its first screen under the lead. */
+.overview-hero-head {
+  padding-top: 0.5rem;
+}
+
+/* On a phone the headline shares the window's width and left edge, so the two read as one block. */
 .overview-hero-window,
-.overview-hero-title {
-  --overview-hero-rest: 18rem;
+.overview-hero-head {
   /* The cut plus its 1px border on each side, so the picture itself is drawn at 1:1. */
   width: min(calc(100% - 2.875rem), 344px);
   margin-inline: auto;
 }
 
 .overview-hero-window {
-  margin-top: 1.25rem;
+  margin-top: 0.75rem;
 }
 
 .overview-hero-picture {
@@ -33,23 +54,41 @@
 }
 
 @media (width >= 48rem) {
-  .overview-hero-window,
-  .overview-hero-title {
-    width: min(calc(100% - 3rem), max(62rem, min(77.5rem, calc((100svh - var(--overview-hero-rest)) * 1240 / 720))));
+  /* From `md` the headline stands on the page column's left edge, where every heading below starts. */
+  .overview-hero-head {
+    width: auto;
+    margin-inline: var(--gateway-origin);
+    padding-top: 1rem;
+  }
+
+  .overview-hero-window {
+    width: var(--overview-window-width);
+    margin-top: 1rem;
+    container-type: inline-size;
   }
 
   .overview-hero-picture {
-    aspect-ratio: 1240 / 720;
+    aspect-ratio: auto;
+    height: min(
+      calc(100cqw * 720 / 1240),
+      max(calc(100cqw * 720 / 1240 * var(--overview-hero-crop)), calc(100svh - var(--overview-hero-rest)))
+    );
+  }
+
+  /*
+   * The capture's top and bottom margins are empty map, about 26px above the panel and 24px below
+   * the legend; the crop takes from both in that proportion, so neither is cut at 1440×900.
+   */
+  .overview-hero-picture img {
+    object-fit: cover;
+    object-position: 50% 45%;
   }
 }
 
-/*
- * The loop's capture starts at the text column's rows and runs past the column's right edge into the
- * gutter, up to 100px, so it is drawn at about 0.6 of its size where a 1040px column leaves it 0.56.
- */
+/* From `lg` the loop's capture, the organization picture and the table share the window's right edge. */
 @media (width >= 64rem) {
-  .overview-loop-stage {
-    margin-right: calc(-1 * clamp(0px, var(--gateway-origin) - 1.5rem, 6.25rem));
+  .overview-window-edge {
+    margin-right: calc(-1 * var(--overview-window-overhang));
   }
 }
 
@@ -60,22 +99,24 @@
 
 /*
  * A loop row's capture swaps in `--motion-settle`: the new one fades in, the old one fades out in
- * place. Under reduced motion neither rule exists and the swap is instant.
+ * place. Both are opacity only, so reduced motion keeps them: the rule below gives them back the
+ * time the global reduced-motion rule takes, in that rule's layer and after it.
  */
-@media (prefers-reduced-motion: no-preference) {
-  .overview-loop-in {
-    animation: panelCrossfadeIn var(--motion-settle) var(--motion-ease) both;
-  }
-
-  .overview-loop-out {
-    animation: overlayFadeOut var(--motion-settle) var(--motion-ease) both;
-    pointer-events: none;
-  }
+.overview-loop-in {
+  animation: panelCrossfadeIn var(--motion-settle) var(--motion-ease) both;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .overview-loop-out {
-    visibility: hidden;
+.overview-loop-out {
+  animation: overlayFadeOut var(--motion-settle) var(--motion-ease) both;
+  pointer-events: none;
+}
+
+@layer base {
+  @media (prefers-reduced-motion: reduce) {
+    .overview-loop-in,
+    .overview-loop-out {
+      animation-duration: var(--motion-settle) !important;
+    }
   }
 }
 

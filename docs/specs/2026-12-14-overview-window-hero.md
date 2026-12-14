@@ -123,13 +123,14 @@ Removed, and the decisions this overturns (the lead records one fragment):
 ## Flow
 
 1. When the developer opens `/en/overview/` at 1440×900, Atlas shows the two-line
-   H1 over one app window. The window shows the Map of this repository, with
+   H1 and its lead over one app window. The window shows the Map of this repository, with
    concepts ringed amber and the Meaning write safety panel open. Its bottom bar
    holds the caption, the download controls, the trust line and *All files and checksums*.
 2. When they scroll, the loop block lists four rows beside one capture, with
    *A commit lands* selected.
 3. When they press a row, or reach it with the arrow keys, its capture crossfades
-   in place over about 200ms (`MOTION.settle`). Under reduced motion the swap is instant.
+   in place over about 240ms (`MOTION.settle`). The crossfade is opacity only, so it
+   stays under reduced motion.
 4. After the loop come the organization row, *What leaves your computer*, and a
    closing that offers the download controls once more.
 5. When the page offers no file for this computer (a phone, an Intel Mac, or Linux
@@ -152,24 +153,25 @@ Removed, and the decisions this overturns (the lead records one fragment):
 | Nothing published | Bar: `sampleCta`, `githubCta`; `trustLine` | Out of scope — as above |
 | Windows visitor | `windowsDownloadCta` leads; `trustLineWindows`; Mac second | Out of scope — as above |
 | Linux visitor | `heroLinuxCta` once shipped, else `sampleCta`; `trustLineLinux` | Out of scope — as above |
-| Phone visitor, 390 | H1; `hero-window-narrow` at 1:1; bar below with `sampleCta` and `trustLineHandheld`; loop and organization rows as text, without their pictures | Out of scope — as above |
+| Phone visitor, 390 | H1 and lead; `hero-window-narrow` at 1:1; bar below with `sampleCta` and `trustLineHandheld`; loop rows as a plain list with nothing to choose, and the organization row as text, without their pictures | Out of scope — as above |
 | Picture fails | Frame keeps its size; alt shown; bar and text stay | Out of scope — as above |
 | Scripts off | Prerendered: hero, all four rows' text, row 1's capture, table, closing | Out of scope — as above |
-| Reduced motion | Same page; the swap is instant | Out of scope — as above |
+| Reduced motion | Same page; the swap crossfades, opacity only, over `--motion-settle` | Out of scope — as above |
 
 ## Copy
 
 Every key below changes in `messages/{en,ko,ja,zh}/download.json`. The Korean is in
 the pull request, and the builder translates ja and zh. Unchanged: `hero.titleLine1/2`,
-`trustLine*`, the control labels, `heroAllFiles`, `closingTitle`,
-`doors.fde.title/body/alt/caption`, `eyebrow`, `hero.lead` (now read only by
-`gateway-entry-fallback`), `files.*`, `tabs.*`. **Removed in all four locales**:
+`trustLineWindows/Handheld/Linux`, the control labels, `heroAllFiles`, `closingTitle`,
+`doors.fde.title/alt/caption`, `eyebrow`, `files.*`, `tabs.*`. **Removed in all four locales**:
 `hero.network`, `doors.code`, `doors.fde.cue`, `doors.replay`, `demoHeading`,
 `demoPlay`, `demoExpand`, `demoProvisionalNote`, `acpUserLabel`, `start`,
 `screens`, `source`, `build`, `motion`, `faq`, `playground`.
 
 | Key | Where | English |
 |---|---|---|
+| `hero.lead` | under the H1 | After it commits, Atlas rings each concept whose code changed on a Markdown map in your repository, so you recheck those, not the whole diff. |
+| `trustLine` | bar | Free and open source (MIT) · No sign-up · Mac app checked by Apple for malware |
 | `hero.window.caption` | bar, first | Atlas on its own repository |
 | `hero.window.alt` | hero picture | The Atlas map of this repository. Concepts whose code was committed after their documents were written are ringed amber. Meaning write safety is open, and its panel says write_checkpoint.rs changed after the document was written. |
 | `hero.window.narrowAlt` | hero at 390 | The panel of the Meaning write safety concept: its definition, its code file, and a note that write_checkpoint.rs changed after the document was written. |
@@ -181,8 +183,9 @@ the pull request, and the builder translates ja and zh. Unchanged: `hero.titleLi
 | `loop.rows.marks.alt` | capture | The whole map of this repository, with concepts ringed amber where the evidence needs rechecking and a count under each domain. |
 | `loop.rows.file.title` / `.body` | row 3 | Open the concept's Markdown / Each concept is one Markdown file in your repository: what that part of the code does, why, and what depends on it. You review every change to it as a diff. |
 | `loop.rows.file.alt` | capture | The Meaning write safety concept open as its Markdown file in Atlas, with its frontmatter and text. |
-| `loop.rows.write.title` / `.body` | row 4 | See the path before a write / Before it writes anything, Atlas shows the full path of the folder it will create. Undo takes back any change, or turn on Ask before every write in Settings to approve each write first. |
+| `loop.rows.write.title` / `.body` | row 4 | See the path before a write / Before it creates the map, Atlas shows the full path of the folder. Undo takes back an agent's change to the map; turn on Ask before every write in Settings to approve each one first. |
 | `loop.rows.write.alt` | capture | Atlas asking whether to create the ontology folder inside a code folder, with the full path and a Create button. |
+| `doors.fde.body` | organization row | See where a customer's documents and what people told you disagree. Your coding agent turns both into claims, each marked written, said or seen, with its date and exact words. No code is read. |
 | `leaves.title` | H2 | What leaves your computer |
 | `leaves.columns.what` / `.where` | table head | What / Where it goes |
 | `leaves.rows.map.what` / `.where` | row 1 | Your map / Nowhere. It is Markdown in your repository, on this computer. Atlas has no account and no backend of its own. |
@@ -245,11 +248,11 @@ title bar, glow or gradient.
    when; fails on "it marks my edits right away" or no answer. `pnpm ui:look`
    captures (en, ko; 1440×900, 390×844; before, after) go with the pull request.
 2. **First view.** At 1440×900 in en, ko, ja and zh, the H1 is at most two
-   lines, the hero picture renders at no less than 0.8 of 1240×720, and the
-   bar's first control is wholly above 900px.
+   lines, the hero picture renders at no less than 0.8 of 1240×720 wide, showing
+   at least 0.92 of its height, and the whole bar is above 900px.
    `tests/e2e/gateway/overview-window.spec.ts` (new, replacing `overview-doors.spec.ts`).
 3. **Length and words.** At 1440×900 the en document is at most 3,000px tall, and
-   `<main>` holds at most 450 word tokens, counted as today. Checked in
+   `<main>` holds at most 475 word tokens, counted as today. Checked in
    `overview-window.spec.ts` and `site-prerender.spec.ts`.
 4. **Claims survive.** The page holds the visitor's `trustLine*` once, in the
    bar; `windowsUnsignedShort` whenever Windows is published; every
@@ -260,7 +263,8 @@ title bar, glow or gradient.
    `trustLine` and `leaves.rows.map.where`.
 5. **One visual language.** `<main>` contains none of these: `build-with-moru` markup,
    a `canvas`, a `video`, a `/brand/mascot-*` image, FAQPage JSON-LD, the pause toggle,
-   `gateway-doors`. Under reduced motion no animation starts. Checked in
+   `gateway-doors`. Under reduced motion no animation starts until a row is
+   pressed, and the pressed swap still crossfades. Checked in
    `DownloadPage.test.tsx` and `download-still.spec.ts`.
 6. **Swap.** Pressing row 3 shows `concept-file` and marks row 3 selected, and the
    arrow keys move between rows. With scripts off, the HTML holds row 1's capture
@@ -272,7 +276,7 @@ title bar, glow or gradient.
    first screen. `overview-window.spec.ts`.
 8. **Recovery.** When `hero-window.en.webp` answers 404, the frame keeps its
    height within 1px, the alt is its accessible name, and the bar still works.
-   `/download#faq` lands on `#leaves`. On an unsupported computer, `heroAllFiles`
+   `/download#faq` and `/overview#faq` land on `#leaves`. On an unsupported computer, `heroAllFiles`
    opens `/download`. Checked in `overview-window.spec.ts` and
    `web-surface-smoke.spec.ts`.
 
@@ -333,3 +337,17 @@ rest. Reverse by reverting the merge.
   page's motion pause and its shared `MotionToggle`, the set-down motion
   primitive, the star-count generator (`download:repo-facts`), and the
   chapter gap tokens.
+- 2026-12-14: review round. The loop's chosen row is its own surface and
+  border with its title at full ink, not a left rail (DESIGN-SYSTEM's no
+  left-edge selection stripe), and below `md` the rows are a plain list. The
+  loop's capture, the organization picture and the table end at the window's
+  right edge, and the H1 stands on the column's left edge with every H2; the
+  window is never narrower than the column, so at 1440×900 it is the column,
+  1040px. `hero.lead` returns under the H1, so the hero picture crops its
+  empty top and bottom margins (at least 0.92 of its height stays) rather
+  than drawing below 0.8; the bar ends at 896px. The loop's rows are 16rem
+  beside a 768px capture. The organization caption moves under its body,
+  centred against the picture. The crossfade stays under reduced motion, as
+  DESIGN-SYSTEM's opacity-only rule asks; Flow 3 and the States row said
+  instant. Copy: `hero.lead`, `trustLine`, `loop.rows.write.body` and
+  `doors.fde.body`; the word budget rises by the lead's 25 words.

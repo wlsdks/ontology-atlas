@@ -74,10 +74,6 @@ const INTENTIONALLY_STILL: Readonly<Record<string, string>> = {
     "Infinite node-to-node signal shown only while a WorkTrail of unknown length runs, or on the one step in progress of a known plan. Reduced motion holds every such part evenly half lit, claiming no position; the consumer's label and count carry the fact.",
   "overlay-spring-surface":
     "When reduced, the consumer swaps the class to `.overlay-fade-only` (measured in GlobalSearch), so it is already covered by another path rather than a CSS carve-out.",
-  "overview-loop-in":
-    "The Overview's loop capture crossfading in when a row is pressed, declared only inside no-preference. Under reduced motion the swap is instant, as the page's spec asks (docs/specs/2026-12-14-overview-window-hero.md): the row's pressed state and its words carry the change.",
-  "overview-loop-out":
-    "The Overview's leaving loop capture, declared only inside no-preference. Under reduced motion it is hidden at once, so the swap is instant.",
 };
 
 /**

@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 
 /**
  * The Overview's first screen is one real window of the app with the download in its bar
@@ -10,6 +10,8 @@ const WINDOW = { width: 1240, height: 720 };
 /** The phone's cut, drawn at 1:1 (`HERO_PICTURES.narrow`). */
 const NARROW = { width: 342, height: 400 };
 const LEGIBLE_SHARE = 0.8;
+/** The share of the capture's height a short first view may keep, cropping its empty margins (`--overview-hero-crop`). */
+const CROP_FLOOR = 0.92;
 const PAGE_HEIGHT_MAX = 3000;
 
 async function open(page: Page, path: string, viewport: { width: number; height: number }) {
@@ -30,24 +32,35 @@ const pageHeight = (page: Page) =>
 
 test.describe("overview — the window is the hero", () => {
   for (const locale of ["en", "ko", "ja", "zh"]) {
-    test(`1440×900 ${locale}: a two-line headline, the window at 0.8 of its capture or more, the first control in view`, async ({ page }) => {
+    test(`1440×900 ${locale}: a two-line headline and its lead, the window at 0.8 of its capture or more, its bar in view`, async ({ page }) => {
       await open(page, `/${locale}/overview/`, { width: 1440, height: 900 });
       // Each of the headline's two sentences is a block; a line is its height over the line height.
       const lines = await page
         .locator("h1 > span")
         .evaluateAll((spans) => spans.reduce((sum, span) => sum + Math.round(span.getBoundingClientRect().height / parseFloat(getComputedStyle(span).lineHeight)), 0));
       expect(lines, "headline lines").toBeLessThanOrEqual(2);
+      await expect(page.getByTestId("gateway-hero-lead")).toBeVisible();
+      // The picture covers its frame, so its scale is the frame's width over the capture's; a short view crops its height.
       const picture = (await page.getByTestId("gateway-hero-picture-window").boundingBox())!;
       expect(picture.width).toBeGreaterThanOrEqual(WINDOW.width * LEGIBLE_SHARE);
-      expect(picture.height).toBeGreaterThanOrEqual(WINDOW.height * LEGIBLE_SHARE - 1);
-      const first = (await page.getByTestId("gateway-hero-bar").locator("a, button").first().boundingBox())!;
-      expect(first.y + first.height, "the bar's first control ends inside the first view").toBeLessThanOrEqual(900);
+      expect(picture.height).toBeGreaterThanOrEqual((picture.width * WINDOW.height * CROP_FLOOR) / WINDOW.width - 1);
+      const bar = (await page.getByTestId("gateway-hero-bar").boundingBox())!;
+      expect(bar.y + bar.height, "the window's bar ends inside the first view").toBeLessThanOrEqual(900);
     });
   }
 
-  test("1440×900 en: the page is at most 3,000px tall", async ({ page }) => {
+  test("1440×900 en: the page is at most 3,000px tall, its headings on one left edge, its pictures on the window's right edge", async ({ page }) => {
     await open(page, "/en/overview/", { width: 1440, height: 900 });
     expect(await pageHeight(page)).toBeLessThanOrEqual(PAGE_HEIGHT_MAX);
+    const box = async (locator: Locator) => (await locator.boundingBox())!;
+    const left = (await box(page.locator("h1"))).x;
+    for (const heading of await page.locator("main h2").all()) expect(Math.abs((await box(heading)).x - left)).toBeLessThanOrEqual(1);
+    const window = await box(page.getByTestId("gateway-hero-window"));
+    const right = window.x + window.width;
+    for (const testId of ["gateway-loop-stage", "gateway-organization-figure", "gateway-leaves-table"]) {
+      const part = await box(page.getByTestId(testId));
+      expect(Math.abs(part.x + part.width - right), testId).toBeLessThanOrEqual(1);
+    }
   });
 
   test("390×844: the panel's cut at 1:1, no picture drawn smaller than 0.8 of itself, the sample map on the first screen", async ({ browser }) => {
@@ -74,6 +87,10 @@ test.describe("overview — the window is the hero", () => {
         .map((image) => image.getAttribute("src")),
     );
     expect(small).toEqual([]);
+
+    // With no capture beside them, the loop's rows are a plain list: nothing to choose.
+    await expect(page.getByTestId("gateway-loop-rows").getByRole("listitem")).toHaveCount(4);
+    await expect(page.getByTestId("gateway-loop").getByRole("radio")).toHaveCount(0);
 
     await expect(page.getByTestId("gateway-hero-cta")).toHaveText(/See a sample map/);
     const sample = (await page.getByTestId("gateway-hero-cta").boundingBox())!;
@@ -110,9 +127,28 @@ test.describe("overview — the window is the hero", () => {
     await expect(capture("write")).toHaveAttribute("data-state", "active");
   });
 
+  test("under reduced motion a loop row's capture still crossfades, opacity only, over --motion-settle", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await open(page, "/en/overview/", { width: 1440, height: 900 });
+    await page.getByTestId("gateway-loop-row-marks").click();
+    const timing = await page.getByTestId("gateway-loop-capture-marks").evaluate((figure) => {
+      const style = getComputedStyle(figure);
+      const settle = getComputedStyle(document.documentElement).getPropertyValue("--motion-settle").trim();
+      return { name: style.animationName, duration: style.animationDuration, settle };
+    });
+    expect(timing.name).toBe("panelCrossfadeIn");
+    expect(parseFloat(timing.duration) * (timing.duration.endsWith("ms") ? 1 : 1000)).toBe(
+      parseFloat(timing.settle) * (timing.settle.endsWith("ms") ? 1 : 1000),
+    );
+  });
+
   test("an old link to a removed section lands on the section that holds it now", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto("/en/download/#faq");
+    await expect(page).toHaveURL(/\/en\/overview\/#leaves$/);
+    await expect(page.getByTestId("gateway-leaves")).toBeInViewport();
+    await page.goto("about:blank");
+    await page.goto("/en/overview/#faq");
     await expect(page).toHaveURL(/\/en\/overview\/#leaves$/);
     await expect(page.getByTestId("gateway-leaves")).toBeInViewport();
     await page.goto("about:blank");
