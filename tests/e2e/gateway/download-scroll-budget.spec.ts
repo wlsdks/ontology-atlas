@@ -127,7 +127,7 @@ async function parked(page: Page, viewport: { width: number; height: number }): 
       const target = document.querySelector(`[data-testid="${id}"]`)!;
       return target.getBoundingClientRect().top + host.scrollTop - 80;
     }, testId);
-  // The loop follows the first screen, so the leg parks on its capture.
+  // The loop follows the first screen, so the leg parks on its tiles.
   const loopTop = await topOf("gateway-loop");
   await wheelTo(page, (top) => top >= loopTop);
   // measurement window: part of the leg

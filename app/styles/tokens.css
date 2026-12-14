@@ -382,6 +382,11 @@
    * (1600) so 1440 to 1920 renders do not move.
    */
   --gateway-page-max: 1920px;
+  /*
+   * The Overview's column cap, the hero capture's own width: `.gateway-page` re-derives its origin
+   * from it, so a wide screen grows the margins instead of the column (`gateway.css`).
+   */
+  --overview-column-max: 77.5rem;
   /* The one gap every Overview section leaves above itself (`.overview-section`, `gateway.css`). */
   --gateway-block-gap: 64px;
 
@@ -663,6 +668,8 @@
      Reason for promotion: The repo already wanted this size twice —
      `DesktopVaultWelcome` was bypassing the ramp with `md:text-[34px]` + eslint-disable. The moment a second consumer appears is when to promote the value to a name. */
   --text-hero-lg: 2.125rem; /* gateway headline */
+  /* The Overview's first-screen claim beside a 1040px window of the app: at 34px it read as an app title at 1440. */
+  --text-hero-xl: 3rem; /* gateway landing claim */
 
   /* Type ramp letter-spacing pair — 1:1 with text-<step>. Used via tracking-<step>
      utilities. --tracking-display/hero already defined in the "Letter-spacing Scale"
@@ -705,6 +712,8 @@
   --leading-hero: 2.125rem; /* Pair: text-hero 30px — hero headline */
   /* Pair: text-hero-lg 34px — gateway headline. Continues the trend of tightening ratios as you go up the ramp (28/23=1.217 → 34/30=1.133 → 38/34=1.118). 2px grid. */
   --leading-hero-lg: 2.375rem;
+  /* Pair: text-hero-xl 48px — landing claim. 52/48 = 1.083 continues the tightening toward the top. */
+  --leading-hero-xl: 3.25rem;
 
   /* Free step 2 — Reason for non-unit: these two are steps that sit on sizes outside the ramp (clamp hero, nested sizes inside markdown), so fixing them in px would require another token per size. This is where ratio equals intent (cohesion/relaxation). */
   --leading-display-tight: 1.06; /* Places read as a single block like name · value. Max 2 lines */
@@ -727,6 +736,7 @@
      Without combination, only the top two units of the ramp become exceptions without pairs, and "no exceptions" is the value of the spec. */
   --text-hero--line-height: var(--leading-hero);
   --text-hero-lg--line-height: var(--leading-hero-lg);
+  --text-hero-xl--line-height: var(--leading-hero-xl);
 
   /* Radius ramp — 5 steps. Tailwind v4 `--radius-*` namespace generates rounded-<step>.
      Outside this (hairline 1~3px) is only explicit exceptions in the codex table —
@@ -762,8 +772,14 @@
 }
 
 
-@media (min-width: 90rem) {
+@media (min-width: 48rem) {
   :root {
-    --gateway-block-gap: 80px;
+    --gateway-block-gap: 96px;
+  }
+}
+
+@media (min-width: 64rem) {
+  :root {
+    --gateway-block-gap: 120px;
   }
 }

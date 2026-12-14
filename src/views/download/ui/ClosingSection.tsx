@@ -28,7 +28,7 @@ export function ClosingSection({
       <div className={cn(PAGE_COLUMN, 'flex min-w-0 flex-wrap items-center justify-between gap-x-10 gap-y-6 border-t border-[color:var(--color-divider)] pt-12')}>
         <h2
           id="gateway-closing-title"
-          className="break-keep [text-wrap:balance] text-display leading-display font-[var(--font-weight-strong)] tracking-[var(--tracking-display)] text-[color:var(--color-text-primary)]"
+          className="overview-heading break-keep"
         >
           {t('closingTitle')}
         </h2>
