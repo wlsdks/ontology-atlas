@@ -3,8 +3,8 @@
 
 use miniz_oxide::deflate::compress_to_vec;
 use raw_source_text::{
-    read_units, read_whole_source, ArchiveFault, SourceFormat, SourceRefusal, UnitWindow,
-    UnitsError, WHOLE_READ_MAX_UNITS,
+    read_source_outline, read_source_passage, read_units, read_whole_source, ArchiveFault,
+    PassageState, SourceFormat, SourceRefusal, UnitWindow, UnitsError, WHOLE_READ_MAX_UNITS,
 };
 
 /// One ZIP entry: `declared` is the size the headers claim, `data` the inflated bytes.
@@ -448,6 +448,12 @@ fn a_part_that_stops_being_xml_keeps_what_came_before_and_says_where() {
         note.contains("`xl/worksheets/sheet1.xml`") && note.contains("not well-formed XML"),
         "{note}"
     );
+    // A screen is told with a flag: the place it asks for may be in the part that was not read.
+    let cited = read_source_passage(&archive, "xlsx", "s1r3").expect("xlsx");
+    assert_eq!(cited.state, PassageState::Unresolved);
+    assert!(cited.stopped);
+    assert!(read_source_outline(&archive, "xlsx").expect("xlsx").stopped);
+    assert!(read_whole_source(&archive, "xlsx").expect("xlsx").stopped);
     // A whole part reads with no note.
     let whole =
         br#"<worksheet><sheetData><row r="1"><c><v>1</v></c></row></sheetData></worksheet>"#;
@@ -456,6 +462,11 @@ fn a_part_that_stops_being_xml_keeps_what_came_before_and_says_where() {
         entry("xl/worksheets/sheet1.xml", whole),
     ]);
     assert_eq!(read(&archive, "xlsx").expect("xlsx").note, None);
+    assert!(
+        !read_source_passage(&archive, "xlsx", "s1r3")
+            .expect("xlsx")
+            .stopped
+    );
 }
 
 #[test]

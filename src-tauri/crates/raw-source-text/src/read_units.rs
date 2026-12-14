@@ -56,6 +56,10 @@ impl Cut {
         }
     }
 
+    pub(crate) fn stopped(&self) -> bool {
+        !self.stops.is_empty()
+    }
+
     /// The note and a note for each stop, in order, as one, or `None` when there are none.
     pub(crate) fn note(&self) -> Option<String> {
         let notes: Vec<String> = self

@@ -28,6 +28,8 @@ interface SourceRead {
   mtimeMs: number;
   byteLength: number;
   format: SourceTextFormat;
+  /** Reading stopped partway, so the reply is of the part before that and not of the whole file. */
+  stopped: boolean;
   /** The reader's English note on the file, for an agent. */
   note?: string;
 }
@@ -38,8 +40,8 @@ export interface SourceUnits extends SourceRead {
 
 export interface SourcePassage extends SourceRead {
   /**
-   * `resolved`: `cited` holds what the anchor names. `unresolved`: the file has text and nothing at
-   * that address. `no-text`: the file gave no text.
+   * `resolved`: `cited` holds what the anchor names. `unresolved`: what was read has nothing at that
+   * address; the rest may, when `stopped`. `no-text`: the file gave no text.
    */
   state: 'resolved' | 'unresolved' | 'no-text';
   /** More than one for a heading's anchor, which its paragraphs carry too: the section is cited. */

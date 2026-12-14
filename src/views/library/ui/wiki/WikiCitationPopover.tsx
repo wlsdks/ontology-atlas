@@ -275,13 +275,13 @@ function CitationPanel({ entry, onClose, onShown, onExited, rootPath, recordedHa
             </div>
           ) : null}
           {passage?.phase === "ready" && passage.passage?.state === "unresolved" ? (
-            <p className="text-body leading-body text-[color:var(--color-text-secondary)] [overflow-wrap:break-word]">
-              {t("source.passage.missing", { anchor: citation.anchor ?? "" })}
+            <p data-testid="wiki-citation-unresolved" className="text-body leading-body text-[color:var(--color-text-secondary)] [overflow-wrap:break-word]">
+              {t(passage.passage.stopped ? "source.passage.missingStopped" : "source.passage.missing", { anchor: citation.anchor ?? "" })}
             </p>
           ) : null}
           {passage?.phase === "ready" && passage.passage?.state === "no-text" && label && citation.anchor ? (
             <p data-testid="wiki-citation-no-text" className="text-body leading-body text-[color:var(--color-text-secondary)] [overflow-wrap:break-word]">
-              {t("source.passage.noText", { label: passageLabelText(label, citation.anchor, t) })}
+              {t(passage.passage.format === "pdf" ? "source.passage.noText" : "source.passage.noTextOtherFormat", { label: passageLabelText(label, citation.anchor, t) })}
             </p>
           ) : null}
           {passage?.phase === "failed" ? (

@@ -42,6 +42,12 @@ describe("outlineSummary", () => {
     expect(sentence({ format: "csv", unitCount: 3 })).toBeNull();
   });
 
+  it("says a file was read only partway, whatever was listed, and not that it has no headings", () => {
+    const headings = [{ title: "A", anchor: "h:a" }];
+    expect(outlineSummary(ready(outline({ format: "docx", unitCount: 3, stopped: true })), t).sentence).toBe("stopped");
+    expect(outlineSummary(ready(outline({ format: "docx", unitCount: 3, headings, stopped: true })), t)).toMatchObject({ rows: [{ text: "A" }], sentence: "stopped" });
+  });
+
   it("says nothing of its own while reading or after a failed read", () => {
     expect(outlineSummary({ path: "a", phase: "reading", outline: null, error: null }, t)).toEqual({ rows: [], count: null, sentence: null });
     expect(outlineSummary({ path: "a", phase: "failed", outline: null, error: "source-damaged" }, t)).toEqual({ rows: [], count: null, sentence: null });

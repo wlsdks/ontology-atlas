@@ -42,7 +42,7 @@ const outlineState = (outline: Partial<SourceOutline> | null, phase: SourceOutli
   path: ROW.path,
   phase,
   outline: outline
-    ? { format: "xlsx", unitCount: 0, headings: [], sheets: [], unreadable: false, sha256: "a".repeat(64), mtimeMs: 1, byteLength: 4096, ...outline }
+    ? { format: "xlsx", unitCount: 0, headings: [], sheets: [], unreadable: false, stopped: false, sha256: "a".repeat(64), mtimeMs: 1, byteLength: 4096, ...outline }
     : null,
   error: null,
 });
@@ -130,6 +130,12 @@ describe("the source pane's outline section", () => {
     expect(screen.getByTestId("library-source-outline")).not.toHaveTextContent("0");
   });
 
+  it("says once that the list is only of the part it could read, and still lists that part", () => {
+    renderPane(outlineState({ unitCount: 4, sheets: [{ sheet: "Quarterly", rows: 4 }], stopped: true }));
+    expect(screen.getAllByText(enMessages.library.source.outline.stopped)).toHaveLength(1);
+    expect(screen.getByTestId("library-source-outline-list")).toHaveTextContent("Sheet Quarterly · 4 rows");
+  });
+
   it("says the file could not be read, rather than showing an empty shape", () => {
     renderPane(outlineState(null, "failed"));
     expect(screen.getByTestId("library-source-outline-failed")).toHaveTextContent(
@@ -139,10 +145,10 @@ describe("the source pane's outline section", () => {
   });
 
   it("says why when the reader named the reason, in the reader's words and without its byte counts", () => {
-    renderPane({ ...outlineState(null, "failed"), error: "source-file-too-large: 67108865 > 67108864" });
+    renderPane({ ...outlineState(null, "failed"), error: "source-file-too-large: 104857601 > 104857600" });
     const failed = screen.getByTestId("library-source-outline-failed");
     expect(failed).toHaveTextContent(enMessages.nativeErrors["source-file-too-large"]);
-    expect(failed).not.toHaveTextContent("67108865");
+    expect(failed).not.toHaveTextContent("104857601");
   });
 
   it("is absent, not empty, when no read was wanted", () => {

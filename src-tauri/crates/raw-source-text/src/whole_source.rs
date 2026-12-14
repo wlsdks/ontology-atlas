@@ -23,6 +23,8 @@ pub const WHOLE_READ_MAX_BYTES: usize = 3 * UNPACK_BUDGET_BYTES;
 pub struct WholeSource {
     pub format: SourceFormat,
     pub units: Vec<Unit>,
+    /// Reading stopped partway, so the units hold only the part before it.
+    pub stopped: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub note: Option<String>,
 }
@@ -82,6 +84,7 @@ pub fn read_whole_source(bytes: &[u8], extension: &str) -> Result<WholeSource, U
     Ok(WholeSource {
         format: cut.format,
         units: collector.units,
+        stopped: cut.stopped(),
         note: cut.note(),
     })
 }

@@ -33,6 +33,8 @@ pub struct SourceOutline {
     pub sheets: Vec<OutlineSheet>,
     /// No text was read, so the counts say nothing about the file.
     pub unreadable: bool,
+    /// Reading stopped partway, so the outline is of the part before it.
+    pub stopped: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub note: Option<String>,
 }
@@ -63,6 +65,7 @@ pub fn read_source_outline(bytes: &[u8], extension: &str) -> Result<SourceOutlin
         headings,
         sheets: sheets_of(&source.units),
         unreadable: source.units.is_empty(),
+        stopped: source.stopped,
         note: source.note,
     })
 }

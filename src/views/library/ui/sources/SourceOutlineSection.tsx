@@ -49,14 +49,16 @@ export function SourceOutlineSection({ outline, onOpenPassage, t }: {
         >
           {failureReason ? t("source.passage.unreadable", { reason: failureReason }) : t("source.outline.failed")}
         </p>
-      ) : sentence ? (
+      ) : null}
+      {sentence ? (
         <p
           data-testid="library-source-outline-sentence"
           className="mt-2 text-body leading-body text-[color:var(--color-text-primary)] [word-break:keep-all]"
         >
           {t(`source.outline.${sentence}`)}
         </p>
-      ) : outlineList.length === 0 ? null : (
+      ) : null}
+      {outlineList.length === 0 ? null : (
         <ul data-testid="library-source-outline-list" className={`mt-2 flex flex-col gap-1 ${PANE_LIST_BLEED}`}>
           {outlineList.map((line, index) => (
             <li key={`${index}-${line.anchor ?? line.text}`}>

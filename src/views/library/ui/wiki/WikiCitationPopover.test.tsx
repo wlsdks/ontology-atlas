@@ -13,7 +13,7 @@ vi.mock("@/shared/lib/library/source-text-client", () => client);
 
 const SHA256 = "a".repeat(64);
 const PASSAGE: SourcePassage = {
-  sha256: SHA256, mtimeMs: 1, byteLength: 39, format: "text", state: "resolved", unitCount: 3, candidates: [],
+  sha256: SHA256, mtimeMs: 1, byteLength: 39, format: "text", state: "resolved", unitCount: 3, candidates: [], stopped: false,
   before: [{ anchor: "l1", kind: "line", text: "First line." }],
   cited: [{ anchor: "l2", kind: "line", text: "The cited line." }],
   after: [{ anchor: "l3", kind: "line", text: "Third line." }],
@@ -35,10 +35,10 @@ function Harness({ popover, recorded = null, bytes = 100, onReveal = () => {} }:
   );
 }
 
-function setup(options: { recorded?: string | null; bytes?: number; citation?: ReaderCitation } = {}) {
+function setup(options: { recorded?: string | null; bytes?: number; citation?: ReaderCitation; answer?: Partial<SourcePassage> } = {}) {
   // A read that finishes when the test says so.
   let finish: () => void = () => {};
-  client.readSourcePassage.mockImplementation(() => new Promise((resolve) => { finish = () => resolve(PASSAGE); }));
+  client.readSourcePassage.mockImplementation(() => new Promise((resolve) => { finish = () => resolve({ ...PASSAGE, ...options.answer }); }));
   const popover = createRef<WikiCitationPopoverHandle>();
   render(
     <IntlProvider locale="en" messages={en}>
@@ -75,6 +75,24 @@ describe("the citation popover", () => {
     expect(await screen.findByTestId("wiki-citation-too-large")).toHaveTextContent("This file is too large to show here.");
     expect(screen.getByTestId("wiki-citation-open-source")).toBeInTheDocument();
     expect(client.readSourcePassage).not.toHaveBeenCalled();
+  });
+
+  it("blames a change for a missing place only when the whole file was read, and names a PDF only for one", async () => {
+    const { passage } = en.library.source;
+    const nothing = { cited: [], before: [], after: [] };
+    for (const [answer, testId, sentence] of [
+      [{ state: "unresolved", stopped: true }, "wiki-citation-unresolved", passage.missingStopped],
+      [{ state: "unresolved", stopped: false }, "wiki-citation-unresolved", passage.missing],
+      [{ state: "no-text", format: "binary" }, "wiki-citation-no-text", passage.noTextOtherFormat],
+      [{ state: "no-text", format: "pdf" }, "wiki-citation-no-text", passage.noText],
+    ] as const) {
+      const { press, finish } = setup({ answer: { ...nothing, ...answer } });
+      press();
+      finish();
+      const said = await screen.findByTestId(testId);
+      expect(said.textContent).toBe(sentence.replace("{anchor}", "l2").replace("{label}", "line 2"));
+      cleanup();
+    }
   });
 
   it("reads nothing for a citation the folder does not hold, and offers no press on it", async () => {

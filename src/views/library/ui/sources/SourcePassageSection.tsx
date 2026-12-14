@@ -124,7 +124,7 @@ export function SourcePassageSection({ passage, t }: {
             data-testid="library-source-passage-missing"
             className="text-body leading-body text-[color:var(--color-text-primary)] [overflow-wrap:break-word] [word-break:keep-all]"
           >
-            {t("source.passage.missing", { anchor: passage.anchor })}
+            {t(passage.passage.stopped ? "source.passage.missingStopped" : "source.passage.missing", { anchor: passage.anchor })}
           </p>
           {/* The one alternative Atlas is allowed to name: the extractor itself
               reported this heading occurring more than once, so the addresses its
@@ -147,7 +147,7 @@ export function SourcePassageSection({ passage, t }: {
           data-testid="library-source-passage-no-text"
           className="mt-2 text-label leading-body text-[color:var(--color-text-tertiary)] [overflow-wrap:break-word] [word-break:keep-all]"
         >
-          {t("source.passage.noText", { label: placeText })}
+          {t(passage.passage.format === "pdf" ? "source.passage.noText" : "source.passage.noTextOtherFormat", { label: placeText })}
         </p>
       ) : null}
     </section>

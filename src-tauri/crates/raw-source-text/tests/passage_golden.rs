@@ -293,7 +293,11 @@ fn every_recorded_outline_is_the_files_outline() {
         assert_recorded(&golden, name, "outline", &entry["outline"], |source| {
             let outline = read_source_outline(&source.bytes, source.extension())
                 .unwrap_or_else(|error| panic!("{name}: {error}"));
-            serde_json::to_value(outline).expect("an outline is JSON")
+            assert!(!outline.stopped, "{name}");
+            let mut answer = serde_json::to_value(outline).expect("an outline is JSON");
+            // The readers recorded here did not say whether they had stopped.
+            answer.as_object_mut().expect("an object").remove("stopped");
+            answer
         });
     }
 }

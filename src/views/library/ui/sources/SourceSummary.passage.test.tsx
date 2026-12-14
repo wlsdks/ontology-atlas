@@ -36,6 +36,7 @@ function passageState({ anchor = "l14", ...passage }: Partial<SourcePassage> & P
       after: [],
       unitCount: 18,
       candidates: [],
+      stopped: false,
       ...passage,
     },
   };
@@ -300,6 +301,23 @@ describe("the passage a pressed citation shows", () => {
     expect(screen.getByTestId("library-source-passage").getAttribute("data-state")).toBe("no-text");
     expect(screen.getByTestId("library-source-passage-no-text").textContent).toContain("page 2");
     expect(screen.queryByTestId("library-source-passage-cited")).toBeNull();
+  });
+
+  it("names the PDF only when the file is one", () => {
+    renderPane(passageState({ state: "no-text", anchor: "l2", format: "binary" }));
+    expect(screen.getByTestId("library-source-passage-no-text").textContent).toBe(
+      enMessages.library.source.passage.noTextOtherFormat.replace("{label}", "line 2"),
+    );
+    expect(screen.getByTestId("library-source-passage-no-text")).not.toHaveTextContent("PDF");
+  });
+
+  it("does not blame a change for a place in the part of the file it could not read", () => {
+    const { passage } = enMessages.library.source;
+    for (const [stopped, sentence] of [[true, passage.missingStopped], [false, passage.missing]] as const) {
+      const view = renderPane(passageState({ state: "unresolved", anchor: "s1r9", format: "xlsx", stopped }));
+      expect(screen.getByTestId("library-source-passage-missing").textContent).toBe(sentence.replace("{anchor}", "s1r9"));
+      view.unmount();
+    }
   });
 
   it("says the file could not be read rather than showing an empty passage", () => {

@@ -600,7 +600,9 @@ an agent cites is the address the app resolves; it verifies each zip entry's CRC
 what it renders is offered as the document's own words. A file over the 100 MiB read limit,
 one with too much text inside, a damaged one and one still being written each say so in the pane,
 the citation popover and the quote dialog. A PDF, or another format with no reader, is hashed and
-never refused for its size. Measured on a six-source folder: 70 units
+never refused for its size. When a DOCX or XLSX stops being readable partway, the pane and the
+popover say an address they cannot find may be in the part that was not read, rather than that the
+file changed, and the structure list says it covers only the part that was. Measured on a six-source folder: 70 units
 across Markdown, CSV, HTML, DOCX and XLSX, and 26
 of 31 citations resolving — the other five are two pointing at a file the folder does not
 hold and three addresses their files no longer have, all of which a reader could only

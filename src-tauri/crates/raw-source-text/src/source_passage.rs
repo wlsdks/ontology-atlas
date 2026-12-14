@@ -16,7 +16,7 @@ const CONTEXT_UNITS: usize = 2;
 pub enum PassageState {
     /// The anchor names units, and `cited` holds them.
     Resolved,
-    /// The file has text and no unit at that address.
+    /// The file gave text and no unit at that address.
     Unresolved,
     /// The file gave no text: a format with no reader here, or an empty document.
     NoText,
@@ -34,6 +34,8 @@ pub struct SourcePassage {
     pub unit_count: usize,
     /// The numbered anchors of the headings that share the name an unresolved anchor spells.
     pub candidates: Vec<String>,
+    /// Reading stopped partway, so an unresolved anchor may name a place in the rest of the file.
+    pub stopped: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub note: Option<String>,
 }
@@ -87,6 +89,7 @@ pub fn read_source_passage(
         after,
         unit_count,
         candidates,
+        stopped: source.stopped,
         note: source.note,
     })
 }
