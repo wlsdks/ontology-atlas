@@ -4,7 +4,7 @@
     "folder": "{path} 中的 {count} 条笔记",
     "proposals": "待查看的提案 {count} 个",
     "nothing": "没有需要查看的内容",
-    "lead": "逐个打开，看看会改变什么，然后保留或忽略。保留之前什么都不会改变。"
+    "checking": "正在检查"
   },
   "folders": {
     "title": "Claude Code 把本仓库的记忆放在 {count} 个文件夹中。请选择要检查的文件夹。",
@@ -53,28 +53,15 @@
     "checkedJustNow": "刚刚检查",
     "read": "读取了 {count} 个会话",
     "waitingSessions": "仍在进行的 {count} 个会话会在结束 30 分钟后读取",
-    "next": "下一次检查约 {hours} 小时后可以开始。"
+    "next": "下一次检查约 {hours} 小时后可以开始。",
+    "before": "尚未检查 · 第一次检查前 7 天的会话将作为之后比较效果的基准"
   },
   "before": {
-    "title": "尚未检查",
-    "body": "Mac 空闲时第一次检查会自动开始。在那之前 7 天的会话会成为之后比较的基准。",
-    "looksFor": "检查会寻找什么",
-    "looksForNote": "某个模式在一周内出现在 2 个以上会话中，且占该周 2% 以上时，就会成为提案。"
-  },
-  "budget": {
-    "title": "每次会话开始时加载的内容",
-    "memory": "记忆目录 · {bytes} / {limit}",
-    "instructions": "Claude Code 指令 · {bytes}",
-    "codex": "Codex 指令 · {bytes} / {limit}",
-    "adds": "每次会话开始时 +{bytes}",
-    "removes": "每次会话开始时 −{bytes}"
+    "title": "尚未检查"
   },
   "proposal": {
     "more": "应用或跳过一项提议后，其余 {count} 项排名较低的提议会依次显示。",
-    "scopePersonal": "只对你自己生效。这是此 Mac 上的 Claude Code 记忆，不会提交。",
-    "costTokens": "过去 7 天上下文的 {share}（{tokens} 个 token）",
-    "costMinutes": "过去 7 天轮次时间的 {share}（{minutes}）",
-    "costNone": "没有 Atlas 能衡量的每周成本"
+    "scopePersonal": "只对你自己生效。这是此 Mac 上的 Claude Code 记忆，不会提交。"
   },
   "kinds": {
     "longSession": {
@@ -152,17 +139,6 @@
     "calls": "{count} 次",
     "chars": "{count} 个字符"
   },
-  "change": {
-    "title": "更改内容",
-    "newNote": "新笔记 {file}，以及目录末尾的一行",
-    "lines": "{files} 条笔记中的 {count} 行",
-    "deleteNote": "删除 {note} 及其目录行"
-  },
-  "effect": {
-    "habit": "保留后，Atlas 会把之后会话中的同一数值与之前比较，并告诉你是否有效。",
-    "memory": "智能体不再被引向不存在的文件。",
-    "remove": "目录会变短。如果这种模式再次出现，Atlas 会再次提议该规则。"
-  },
   "action": {
     "keep": "保留",
     "dismiss": "忽略",
@@ -176,7 +152,16 @@
   },
   "kept": {
     "line": "已于 {time} 保留。Atlas 写入了 {file}，并保存了之前的版本。",
-    "undone": "已将 {file} 恢复原样。"
+    "undone": "已将 {file} 恢复原样。",
+    "beforeAvg": "保留前 20 个会话的平均值",
+    "afterAvg": "之后 {count} 个会话的平均值",
+    "exact": "会话开始时 · 精确值",
+    "undoHint": "把笔记和目录行原样恢复",
+    "lowerBetter": "{figure} · 越低越好",
+    "date": "{date} 保留",
+    "after": "之后 {value}",
+    "range": "常见范围",
+    "sessionsAfter": "之后 {count} 个会话"
   },
   "noticed": {
     "title": "已发现，无可保留的更改",
@@ -275,28 +260,15 @@
     }
   },
   "since": {
-    "title": "已保留更改的效果",
-    "loaded": "每个会话 Claude Code 首先读取的记忆：{bytes}",
-    "delta": "{count} 次保留，{delta}",
     "tick": "{date} 保留了 {title}",
     "colFigure": "统计什么",
     "watching": "观察中 · 15 个会话中的 {count} 个",
-    "exact": "已应用 · 精确值",
     "edited": "已由你编辑",
     "honesty": "之前与之后比较的是你自己的会话，不是对照实验：工作中的其他变化也会影响这些数值。只有会话开始时的字节数是精确的。",
-    "empty": "还没有保留任何更改。保留提议后，这里会比较保留前后的数值。",
     "weeklyTitle": "我的会话数值，按周 · 越低越好",
     "startingPoint": "第一次检查前",
     "week": "{date} 这一周",
     "beforeAfter": "{before} → {after}",
-    "change": "自 {from} 起 {change}，包括所有变化",
-    "tally": {
-      "kept": "已保留",
-      "helped": "有效",
-      "watching": "观察中"
-    },
-    "allWeeks": "每一周",
-    "nextAdds": "保留提议 {rank} 后 +{bytes}",
     "thisWeek": "本周",
     "thisWeekFrom": "{date} 起",
     "sessions": "{count} 个会话",
@@ -319,11 +291,7 @@
     "band": "通常范围 {low} 至 {high} · 之后 {sessions} 个会话"
   },
   "interval": {
-    "trigger": "每 {hours} 小时检查一次",
-    "title": "检查频率",
-    "option": "每 {hours} 小时",
-    "hint": "只有在有新会话且 Mac 空闲时才会检查，几秒钟即可完成。",
-    "switch": "在后台检查"
+    "option": "每 {hours} 小时"
   },
   "info": {
     "label": "{topic} 说明",
@@ -334,10 +302,6 @@
     "startingPoint": {
       "title": "更改前的数值"
     },
-    "verdict": {
-      "title": "如何判断效果",
-      "body": "Atlas 会把保留更改之后的会话与之前最多 20 个会话进行比较，并排除提出该更改的那一周。它在累计 15 个会话或满 28 天时只判断一次，只有超出之前会话的通常范围时，才判定为有效或变差。"
-    },
     "whatRead": {
       "title": "上次检查读取的内容"
     },
@@ -346,5 +310,159 @@
       "body": "由相同输入生成的构建产物只构建一次，并按输入的哈希放在每个 worktree 都能找到的地方。端口、重型构建或浏览器运行，由使用它的运行在开始时取得、结束时归还；笔记或简报从不提前分配。worktree 生成的其他东西，例如它的依赖文件夹和构建产物，都留在该 worktree 中。",
       "cannotSee": "Atlas 只从你的会话中读取数字，因此看不到某次运行想要哪个端口、命令是否在等锁、命令为什么失败、当时这台 Mac 有多忙，也看不到由钩子启动的构建。"
     }
+  },
+  "board": {
+    "group": {
+      "before": "检查的内容",
+      "proposals": "提案",
+      "kept": "已保留",
+      "below": "低于标准",
+      "notProposed": "未成为提案"
+    },
+    "axis": {
+      "bar": "2% 标准",
+      "window": "最近 7 天"
+    },
+    "legend": {
+      "bar": "2% 标准 · 一周内在 2 个以上会话中出现且超过该周的 2%，就会成为提案",
+      "kept": "保留前的常见范围 · 保留前的平均值 · 之后的平均值",
+      "notProposed": "在 2 个以上会话中出现才会成为提案，且一次只显示几条提案。"
+    },
+    "weekly": "查看每周数值",
+    "read": "上次检查读取的内容 · {sessions} 个会话、{subagents} 次子智能体运行、{notes} 条笔记"
+  },
+  "lead": {
+    "before": "检查会测量下面七种习惯在最近 7 天里的开销。只有超过 2% 的才会成为提案。",
+    "checking": "结束后条形会填满，超过 2% 的会移到最上面。",
+    "proposals": "每个条形是该习惯在最近 7 天里所占的份额。保留之前什么都不会改变。",
+    "nothing": "七种都低于 2% 标准。",
+    "kept": "保留的更改会用之后的 15 个会话与常见范围比较来判断。",
+    "notProposed": "这次没有可保留的提案。每个条形是该习惯在最近 7 天里所占的份额。"
+  },
+  "unit": {
+    "context": "上下文",
+    "turnTime": "轮次时间"
+  },
+  "figure": {
+    "tokens": "{unit} · {tokens} 个令牌",
+    "minutes": "{unit} · {minutes}"
+  },
+  "first": {
+    "kicker": "第一次检查",
+    "title": "在这台 Mac 上读取 Claude Code 的记录，只保留数字",
+    "reads": {
+      "label": "读取",
+      "value": "此仓库的 Claude Code 会话和记忆"
+    },
+    "keeps": {
+      "label": "保留",
+      "value": "只保留次数、大小、时间等数字。不保留你或智能体写的内容"
+    },
+    "sends": {
+      "label": "发送",
+      "value": "无"
+    },
+    "changes": {
+      "label": "更改",
+      "value": "在你按下保留之前无"
+    },
+    "hint": "几秒钟即可完成。不按的话，会在 Mac 空闲时自动进行。",
+    "settings": "关闭检查和数字保留时长在设置 › 隐私·数据中。",
+    "progress": "{total} 个文件中的 {done} 个 · Mac 繁忙时会暂停"
+  },
+  "header": {
+    "auto": "自动检查",
+    "off": "关闭"
+  },
+  "detail": {
+    "kicker": "提案 {rank} · {unit} 的 {share}",
+    "where": "发生在哪里 · {count} 个会话",
+    "reads": "保留后智能体每个会话都会读取的笔记",
+    "newNote": "新笔记 {lines} 行",
+    "indexLine": "目录末尾 1 行",
+    "perSession": "每次开始会话时",
+    "bytes": "+{bytes} · {from} → {to}",
+    "raw": "查看文件原文",
+    "measure": "保留后会在 15 个会话中把“{figure}”与现在（平均 {value}）比较。"
+  },
+  "last": {
+    "kicker": "上次检查",
+    "closest": "最接近的",
+    "closestValue": "{title} · {share}（标准 2%）",
+    "period": "读取的时间段",
+    "start": "会话开始时",
+    "startValue": "记忆和指令 {bytes}",
+    "next": "下次检查",
+    "nextValue": "约 {hours} 小时后，在 Mac 空闲时"
+  },
+  "facts": {
+    "wideSubagent": {
+      "count": "调用工具超过 80 次的子智能体",
+      "calls": "调用最多的工具调用次数",
+      "contextTokens": "当时的上下文令牌"
+    },
+    "longCall": {
+      "count": "占住会话超过 3 分钟的调用",
+      "minutes": "总时间",
+      "longestMinutes": "最长的调用"
+    },
+    "overlap": {
+      "sessions": "重叠的会话",
+      "minutes": "重叠的时间",
+      "peak": "最多时同时运行的命令"
+    },
+    "longSession": {
+      "count": "超过标准的会话",
+      "messages": "最大会话中你的消息",
+      "contextTokens": "最大会话的上下文令牌"
+    },
+    "bigOutput": {
+      "count": "读取超过 15,000 字符的结果",
+      "sessions": "出现这些结果的会话",
+      "sizeChars": "最大结果的字符数"
+    },
+    "waitTurns": {
+      "turns": "只在等待或确认的轮次",
+      "sessions": "这类轮次达 10 次以上的会话",
+      "largest": "最多的会话中的轮次"
+    },
+    "repeatCommand": {
+      "sessions": "同一命令运行三次以上的会话",
+      "minutes": "第二次之后的运行时间"
+    }
+  },
+  "sub": {
+    "wideSubagent": {
+      "first": "子智能体 {count} 个",
+      "second": "最多的调用了 {calls} 次"
+    },
+    "longCall": {
+      "first": "超过 3 分钟的调用 {count} 个",
+      "second": "共 {minutes}"
+    },
+    "overlap": {
+      "first": "{sessions} 个会话",
+      "second": "最多时 {peak} 个同时运行"
+    },
+    "longSession": {
+      "first": "{total} 个会话中的 {count} 个",
+      "second": "最大上下文 {context} 个令牌"
+    },
+    "bigOutput": {
+      "first": "超过 15,000 字符的结果 {count} 个",
+      "second": "{sessions} 个会话"
+    },
+    "waitTurns": {
+      "first": "只在等待或确认的轮次 {turns} 次",
+      "second": "{sessions} 个会话"
+    },
+    "repeatCommand": {
+      "first": "{sessions} 个会话",
+      "second": "第二次之后 {minutes}"
+    }
+  },
+  "shell": {
+    "line": "改进会检查这台 Mac 上的 Claude Code 记录 · 只保留数字，不发送任何内容",
+    "open": "查看改进"
   }
 }

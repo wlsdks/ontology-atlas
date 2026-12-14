@@ -3,7 +3,8 @@ use crate::harness_improve::analysis::raise::{bytes_added, dismiss, shown};
 use crate::harness_improve::analysis::verdict::starting_point_for_keep;
 use crate::harness_improve::analysis::{findings, DAY_MS, SETTLE_MS};
 use crate::harness_improve::contract::{
-    DismissMode, Findings, FindingsInput, Kind, Learning, Notice, SessionRow, SessionStartLoad,
+    DismissMode, Findings, FindingsInput, Kind, Learning, MeasureUnit, Notice, SessionRow,
+    SessionStartLoad,
 };
 
 const NOW: u64 = T0 + 10 * DAY_MS;
@@ -219,6 +220,58 @@ fn a_kind_under_2_percent_net_is_not_raised() {
         ),
     ];
     assert!(check(sessions, NOW, None).proposals.is_empty());
+}
+
+#[test]
+fn every_kind_is_measured_in_order_whether_raised_or_not() {
+    let sessions = vec![
+        showing(
+            "aaaaaaa1",
+            NOW - 2 * DAY_MS,
+            Kind::LongSession,
+            1_000.0,
+            10_000.0,
+        ),
+        showing(
+            "aaaaaaa2",
+            NOW - DAY_MS,
+            Kind::LongSession,
+            1_000.0,
+            10_000.0,
+        ),
+    ];
+    let found = check(sessions, NOW, None);
+    assert!(
+        found.proposals.is_empty(),
+        "under the bar, nothing is raised"
+    );
+    let kinds: Vec<Kind> = found.measured.iter().map(|entry| entry.kind).collect();
+    assert_eq!(kinds, Kind::ALL);
+    let long = &found.measured[0];
+    assert!(
+        long.share > 0.0 && long.share < 0.02,
+        "below the bar but drawn"
+    );
+    assert_eq!(long.unit, MeasureUnit::Tokens);
+    let long_call = found
+        .measured
+        .iter()
+        .find(|entry| entry.kind == Kind::LongCall)
+        .expect("measured");
+    assert_eq!(long_call.share, 0.0);
+    assert_eq!(long_call.unit, MeasureUnit::Minutes);
+}
+
+#[test]
+fn a_raised_kind_is_measured_at_its_proposal_share() {
+    let found = check(long_sessions(), NOW, None);
+    let proposal = &found.proposals[0];
+    let measured = found
+        .measured
+        .iter()
+        .find(|entry| entry.kind == proposal.kind)
+        .expect("measured");
+    assert_eq!(measured.share, proposal.cost.share);
 }
 
 fn four_kinds() -> Vec<SessionRow> {

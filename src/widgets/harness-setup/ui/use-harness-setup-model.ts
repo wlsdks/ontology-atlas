@@ -148,15 +148,6 @@ export const SECTION_OF_TAB: Readonly<Record<HarnessSectionTab, SetupSectionId>>
 });
 
 /**
- * What a section tab counts under the current tool filter. Checks counts nothing here: its stages
- * carry their own counts, and summing them would build the path while another tab is drawn.
- */
-export function sectionCount(model: HarnessSetupModel, tab: HarnessSectionTab): number | undefined {
-  if (tab === 'checks') return undefined;
-  return model.areas.find((area) => area.id === SECTION_OF_TAB[tab])?.total ?? 0;
-}
-
-/**
  * What a section tab holds to fix under the current tool filter: its flagged items, the lines its
  * problems block lists. Hooks in this computer's own settings are not a problem.
  */

@@ -57,9 +57,13 @@ Projects, which measures and writes the record again; neither Improve nor Confli
 folder meanwhile. The shell-wide
 `?focus=main` skip anchor every left-rail link carries is deliberately not a deep link.
 
-**The header** holds the tab bar, the tool chip and, on the three section tabs, Where settings
-live and Read files again. Each section tab shows its item count under the chip and a warning dot
-when it holds a problem. The chip (All · Claude Code · Codex · …, hidden when one tool or none is
+**The header** holds the tab bar and, on the three section tabs, the tool chip, Where settings
+live and Read files again; on Improve it holds Auto check (an interval or Off) and Check now,
+which hides before the first check and while one runs. A tab count is something to act on and zero
+is hidden: Improve counts proposals waiting, Conflicts its pairs, Context and Guardrails their
+problems with a warning dot, and Checks nothing; inventory totals sit on group headings. While the
+first check is pending the section tabs carry one line on what Improve reads, with a link to it.
+The chip (All · Claude Code · Codex · …, hidden when one tool or none is
 found) narrows every section to the files that tool reads; scripts, Git hooks and CI workflows stay
 under every filter because they run whichever agent worked, and their groups say so
 (`harness.checks.everyTool`). A tool with nothing on a tab says so and offers every tool.
@@ -87,8 +91,11 @@ no logos two letters stand in), and the size or the warning. Only Context names 
 (`harness.table.*`), and there a group whose rows all have the same readers draws their marks
 once on its heading line. A lone permission-rule file's row names deny, ask and allow, zeros
 too.
-Context lists each group's largest file first and selects the largest on arrival without moving
-the page. The right column is the selected row's evidence;
+Context lists each group's largest file first. On arrival a section tab selects its first problem,
+else the top row of its first group (on Context, that group's largest file), without moving the
+page. Context's per-tool load sits under the visible caption `harness.sessionRead`; Claude Code
+counts its always-loaded rules even with no `CLAUDE.md`, and Codex's 32 KiB note
+(`harness.context.limitInfo`) is in the title's (i), so each title carries one (i). The right column is the selected row's evidence;
 arrow keys, Home and End move the selection, and the right column follows.
 
 **Problems are decided only by the model** (`buildHarnessSetup`). Two kinds count: a hook script a
@@ -98,7 +105,8 @@ its default 32 KiB `project_doc_max_bytes` (`harness.problemCodexCap`). A tab ho
 in its problems block (`harness.problems.title`) with `harness.problems.show`, which selects its
 row, and carries the warning dot. With none, nothing is drawn: no "all good" banner. Hooks in this
 computer's own settings (User, Managed, System) are normal, not a problem: Guardrails names them in
-one quiet line under its lead (`harness.guardrails.outside`) whose Show selects the first.
+one quiet line under its lead (`harness.scopes.outsideHooks`) whose `harness.scopes.outsideShow`
+selects the first.
 
 | Section | Groups |
 |---|---|
@@ -144,20 +152,26 @@ scope") reads the User, Project, Local and Managed files of Claude Code and the 
 System files of Codex, plus any file picked with `harness.scopes.another.action`. The list then groups
 a category's hooks under one heading line per file, which stays in view while its rows scroll: the
 reach in words ("this repository, shared with the team", "this computer, every repository"), the
-tool's mark and name, a help mark that opens the popup on that scope (where the tool's own scope
-name, such as Project or User, appears), and the path at the right. The repository's files come
+tool's mark and name, the scope's name, which opens the popup on that scope (where the tool's own
+scope name, such as Project or User, appears), and the path at the right. On Context and
+Guardrails the repository's files (shared and local) are one heading and each file outside it
+keeps its own. A row there is one script on one event across tools (`parityPlaces`), with a mark
+per tool that runs it and a dashed mark, titled `harness.scopes.parity.absent`, for a tool of that
+heading that does not. Its detail lists each tool's event and matchers as written and its settings
+file (`harness.scopes.label.tools`), or `harness.scopes.parity.notCalled`. Checks keeps one heading
+per file. The repository's files come
 first, then User, then Managed and System. Entries of one file that run the same command on the
 same event are one row (`mergeHookRows`): Codex lists a shell guard under `Bash`, `exec_command`
 and `functions.exec_command`, so this repository's 13 Codex entries are five rows, and every
 count follows the rows. A row is one line: the script's name, when it runs in a few plain words
-(`harness.scopes.whenShort.*`, plus `harness.scopes.timesInSettings` when the file gives it more
-than one entry), a missing script or a tag (a hook two files define carries
+(`harness.scopes.whenShort.*`), a missing script or a tag (a hook two files define carries
 `harness.scopes.tag.twoFilesClaude` or `harness.scopes.tag.twoFilesCodex`), and its folder only
 when it differs from the file's other rows. The event and every matcher as written are the row's
 title and wait in the detail. A file that is not valid JSON or cannot be opened keeps its heading
 with the reason. On Guardrails under the lead, and on Checks atop
 the Edit stage's list, one quiet line counts the hooks listed under this computer's own settings
-(`harness.guardrails.outside`) and says which group holds them, with Show, which selects the first.
+(`harness.scopes.outsideHooks`) and says which group holds them, with
+`harness.scopes.outsideShow`, which selects the first.
 The detail for a hook opens with one plain sentence of when it runs and what it may stop, built
 from its event and matcher (`lib/hook-sentence.ts`), then who it applies to, and whether the script
 it calls is on disk; the event, the settings file, how files combine and the config excerpt sit in
@@ -191,7 +205,10 @@ entry under the hook's own event whose command runs that script as the scan reso
 permission rule or another event naming the same file. Invisible and bidirectional control
 characters are drawn as their code points, a line is cut past 2,000 characters, and at most 400
 lines around the marked one are drawn, the rest counted above and below. The code scrolls on its
-own, centred on that line. Any other item reads as its facts: the file name over its path, one
+own, centred on that line. Any other item reads as its facts: the file name, over its path only when no preview below names
+it (a skill reads as its folder name, its frontmatter `description` as a quote with
+`harness.skillReadOnUse` and its SKILL.md size, which is also the row's size, the folder's total
+as `harness.skillFolderSize`, and its file behind `harness.fileRaw`), one
 sentence of when it is read where its group decides that for every tool (`lib/read-when.ts`;
 left out otherwise), the size, the tools that read it (each claim cited where a tool's
 documentation was checked), the status with its explanation as text and the declaring text for a
@@ -239,20 +256,30 @@ other file's name only (`.claude/rules/surface-exceptions.md`). The binding they
 **Improve checks Claude Code's memory and sessions on its own and proposes at most three changes**
 (2026-12-11, `docs/specs/2026-11-27-harness-self-improvement.md` slice 1, records `a5248290` and
 `d73dd377`). It is app only; the website shows the app-only page. From connecting a repository
-until its first check ends, Harness shows `harnessImprove.notice.firstCheck` above both views, and
-no file under a config home is opened before that notice has rendered once. The app then checks
+until its first check ends, Improve's first-check panel lists what it reads, keeps, sends and
+changes, the section tabs carry one line saying so, and no file under a config home is opened
+before that notice has rendered once. The app then checks
 in the background, at most about once a day, after a session ends, while the Mac is not busy (a
 day overdue, even when it is), at background priority, and never while the app is closed. A check
 reads the repository's session files by the Tokens inspector's folder and file rules and keeps
 numbers only: counts, sizes, times, short session ids, and tool and hook names, never what the
 person or the agent wrote. It sends nothing, and its end raises no toast, card or notification.
 
-- **Proposals.** Up to three, ranked by their share of the last 7 days' context tokens or turn
-  time: start a new session for a new task, read only the part of a large output, reuse a
+- **One board of seven habits.** The left column is one board on one scale: each habit's share
+  of the last 7 days' context tokens or turn time is a bar against a 2% tick (`measured` in the
+  check's state, every kind in order). Groups read Proposals, Kept and the rest; before the first
+  check all seven are listed with empty bars. The rest keeps every kind not proposed, kept or
+  skipped, whatever its share: it reads Below the bar while all sit under the tick, and Not
+  proposed, with why, once one is measured past it (most often seen in fewer than 2 sessions, or
+  waiting behind the three shown). The 2% label sits on the first group drawn on the scale. Tab
+  reaches the selected row, or the first while none is; arrow keys, Home and End move the
+  selection; the right column (22.5rem, sticky) holds the selected row's detail, the first-check
+  panel, or what the last check read, whose closest kind is the nearest under the tick.
+- **Proposals.** Up to three, ranked by that share: start a new session for a new task, read only the part of a large output, reuse a
   command's output, brief subagents narrowly, run long commands in the background, wait for one
   notice instead of checking again, and take turns on heavy commands that overlap another
-  session's (with an (i) on how sessions share one Mac). Each shows
-  the problem, where it happened behind one press (session short id, time, figure), the diff of
+  session's (with an (i) on how sessions share one Mac). Each detail shows
+  three facts for its kind, the problem, where it happened behind one press (session short id, time, figure), the diff of
   the new note and its one index line, and the bytes it adds at every session start. The proposals
   are rows between hairlines, never cards that hold other frames. A kind needs the pattern in
   two sessions; a kind whose starting point has fewer sessions is still keepable and says how many
@@ -263,12 +290,11 @@ person or the agent wrote. It sends nothing, and its end raises no toast, card o
   byte, and a note the person edited stays, with only its index line removed. **Dismiss** offers
   Not now (shown again only once the figure grows by half) and Never for this; What this read
   restores either. Managed settings replace Keep with Copy.
-- **The right column answers whether a kept change helped first.** Its first card lists the kept
-  changes with their figure before and after, the tallies only once one is kept (Helped in the
-  success tone only above zero), and ends with the bytes Claude Code reads at every session start.
-  The second card is the person's figures week by week, the week before the first check against
-  this week, each row named in plain words with its unit and marked with the proposal it backs,
-  lower being better; a tick marks a week a change was kept and not undone. A kept
+- **A kept change shows whether it helped.** Its row draws the usual range before it, the average
+  before as a tick and the average after as a dot coloured by its verdict, with the figure as
+  before → after; its detail adds the bytes the Keep added and Undo. Weekly figures sit behind a
+  disclosure under the board: the week before the first check against this week, each row named
+  in plain words with its unit, lower being better. A kept
   change is judged once, against the up to 20 sessions before it: Helped, No change or Worse
   against a usual range, or Not enough history to judge; until then it reads Watching with how
   many of 15 sessions followed. Nothing else is summed: no score, points or streak.
@@ -296,15 +322,19 @@ of each with the base branch, at most 200 in one read, and the tab lists only th
   a pair with a branch nobody works on (no agent, no commit for seven days) is listed last under its
   own small heading and not counted, though the page's heading counts it. `?view=conflicts` with one worktree says there is nothing to compare
   (`harnessConflicts.one.*`). Arrival and the rail's number stay Improve's.
-- **The page.** Heading, when the branches were compared and **Compare again**, then the pairs on
-  the left and the selected pair on the right, wider here than on the other tabs because it holds
+- **The page.** Heading and the time of the comparison alone; **Compare again** sits in the page
+  header's actions. Then the pairs on the left and the selected pair on the right, wider here than on the other tabs because it holds
   code: each side's branch, folder and agent, then per file both sides' lines, the text before both
   and each side's commit subjects. An excerpt is eight lines, with Show all for the rest of the 40
   the read sends of one text, named with how many there are. A file too large to show, or one the
   repository names its own merge program for, is named without lines. Merge programs the repository
   names are never run; those of the person's own Git settings are. Pairs that change the
   same files and still merge are one closed line; pairs that were not compared say why, and
-  **Compare again** goes on with the ones past the limit.
+  **Compare again** goes on with the ones past the limit. With no collision, the compared branches
+  are listed instead, each with its folder, the agent at work there if known, its commits ahead of
+  the base branch and that it has no conflict with the base, or, when its pair with the base was
+  not compared, that it was not (`compared`, filled from Workshop's snapshot). The sentence says one branch was compared with the base branch, or several with each
+  other and with the base branch.
 - **Copy note** puts a note for one branch's session on the clipboard, only on the press
   (`conflictNote`, `src/views/architecture/ui/conflicts/conflict-note.ts`): the other branch and its
   folder, the lines, the reasons and what to do, at most 200 lines. Its first line says that quoted

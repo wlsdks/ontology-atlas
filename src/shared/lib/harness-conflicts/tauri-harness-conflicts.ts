@@ -85,6 +85,18 @@ export interface UntriedPair extends CleanPair {
   branch: string | null;
 }
 
+/**
+ * A branch the read holds a result for, the base branch aside, with the worktree it is open in.
+ * Workshop's snapshot gives the folder, agent and count; a branch it has no row for keeps its name.
+ */
+export interface ComparedBranch {
+  branch: string;
+  path: string | null;
+  agent: AgentTool | null;
+  /** Commits past the base branch. */
+  ahead: number | null;
+}
+
 export type HarnessConflictsRead =
   | { state: 'oneWorktree' }
   | { state: 'oldGit'; version: string }
@@ -97,10 +109,10 @@ export type HarnessConflictsRead =
       /** Branches compared, the base branch aside. */
       branches: number;
       /**
-       * Branch names, the base branch's included, with a pair this read holds a result for. One
-       * whose pairs are all in `untried` is not here, and neither is one no worktree has any more.
+       * Branches with a pair this read holds a result for, the base branch aside. One whose pairs
+       * are all in `untried` is not here, and neither is one no worktree has any more.
        */
-      compared: string[];
+      compared: ComparedBranch[];
       /** Listed order: live pairs first, by number of files then newest commit; quiet ones last. */
       pairs: ConflictPair[];
       clean: CleanPair[];

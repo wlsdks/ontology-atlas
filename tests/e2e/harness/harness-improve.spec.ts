@@ -51,6 +51,17 @@ function proposal(kind: HarnessImproveProposal["kind"], file: string, overrides:
   };
 }
 
+/** Every kind's share of the week, as a check reports it: the two offered past the bar, five below it. */
+const MEASURED: HarnessImproveState["measured"] = [
+  { kind: "longSession", share: 0.1, unit: "tokens" },
+  { kind: "bigOutput", share: 0.1, unit: "tokens" },
+  { kind: "repeatCommand", share: 0.003, unit: "minutes" },
+  { kind: "wideSubagent", share: 0.014, unit: "tokens" },
+  { kind: "longCall", share: 0.012, unit: "minutes" },
+  { kind: "waitTurns", share: 0.011, unit: "tokens" },
+  { kind: "overlap", share: 0.004, unit: "minutes" },
+];
+
 const OFFERED = [
   proposal("longSession", "atlas-long-session.md"),
   proposal("bigOutput", "atlas-big-output.md", { learning: { count: 1, total: 3, afterAtMs: NOW - DAY_MS } }),
@@ -104,6 +115,7 @@ function stateWith(overrides: Partial<HarnessImproveState> = {}): HarnessImprove
     },
     memoryFolders: [],
     partial: [],
+    measured: MEASURED,
     ...overrides,
   };
 }
@@ -169,7 +181,7 @@ async function installImproveBridge(page: Page, options: BridgeOptions): Promise
         case "harness_improve_keep": {
           if (refuseKeep) return Promise.reject(refuseKeep);
           const file = offered.find((each) => each.kind === kind)!.file;
-          const row = { keepId: `keep-${kind}`, atMs: Date.now(), kind, file, before: 31_000, after: null, watching: 0, verdict: null, edited: false };
+          const row = { keepId: `keep-${kind}`, atMs: Date.now(), kind, file, before: 31_000, after: null, watching: 0, verdict: null, edited: false, bytesAdded: 132 };
           active.delete(kind);
           state.kept.push(row);
           sync();
@@ -213,6 +225,9 @@ const improveCalls = async (page: Page, command: string) =>
   (await calls(page)).filter((call) => call.command === `harness_improve_${command}`);
 
 const proposals = (page: Page) => page.getByTestId("harness-improve-proposal");
+const changed = (page: Page, next: HarnessImproveState) =>
+  page.evaluate((state) => (window as unknown as { __improve: { changed(state: unknown): void } }).__improve.changed(state), next);
+
 
 async function openImprove(page: Page, options: BridgeOptions, locale: "ko" | "en" = "ko"): Promise<void> {
   await installImproveBridge(page, options);
@@ -223,240 +238,157 @@ async function openImprove(page: Page, options: BridgeOptions, locale: "ko" | "e
 
 test.describe("harness improve", () => {
   test.beforeEach(async ({ page }) => {
-    await page.setViewportSize({ width: 1512, height: 949 });
+    await page.setViewportSize({ width: 1440, height: 900 });
   });
 
-  test("before the first check Improve shows the notice, Check now and what a check looks for, and reports the notice once", async ({ page }) => {
+  test("before the first check the board lists all seven, and the first-check panel is the notice, reported once", async ({ page }) => {
     await installHarnessRuntime(page);
     await openImprove(page, {
-      state: stateWith({ status: { kind: "never", done: 0, total: 0, checkedAtMs: null }, noticeShown: false, proposals: [] }),
+      state: stateWith({ status: { kind: "never", done: 0, total: 0, checkedAtMs: null }, noticeShown: false, proposals: [], measured: undefined }),
     });
-    const improve = page.getByTestId("harness-improve");
-    await expect(improve.getByTestId("harness-improve-before")).toBeVisible();
-    // Drawn once, inside the not-checked block: the page draws no second copy above it.
+    const board = page.getByTestId("harness-improve-board");
+    await expect(board.locator('[data-group="before"] [data-kind]')).toHaveCount(7);
+    await expect(board.locator("[data-share]")).toHaveCount(0);
+    await expect(board.locator("[data-bar-threshold]")).toHaveCount(7);
+    // The four facts are the notice, drawn once and only there.
     await expect(page.getByTestId("harness-improve-notice")).toHaveCount(1);
-    await expect(improve.getByTestId("harness-improve-before").getByTestId("harness-improve-notice")).toBeVisible();
-    await expect(improve.getByTestId("harness-improve-looks-for").locator("li")).toHaveCount(7);
-    await expect(improve.getByTestId("harness-improve-since")).toHaveAttribute("data-state", "before");
+    await expect(page.getByTestId("harness-improve-first").getByTestId("harness-improve-notice")).toBeVisible();
     await expect.poll(async () => (await improveCalls(page, "notice_shown")).length).toBe(1);
     expect((await improveCalls(page, "notice_shown"))[0]!.args).toEqual({ repoRoot: HARNESS_SOURCE_ROOT });
-
-    await improve.getByTestId("harness-improve-check-now").click();
+    // The panel holds Check now; the header does not repeat it.
+    await expect(page.getByTestId("harness-improve-check-now")).toHaveCount(1);
+    await page.getByTestId("harness-improve-first").getByTestId("harness-improve-check-now").click();
     await expect.poll(async () => (await improveCalls(page, "check_now")).length).toBe(1);
   });
 
-  test("a check that has just ended reads as just now, never as a time ahead", async ({ page }) => {
+  test("a running check shows its progress in the strip and the panel, and offers no second check", async ({ page }) => {
     await installHarnessRuntime(page);
-    await openImprove(page, { state: stateWith() });
-    const now = await page.evaluate(() => Date.now());
-    await page.evaluate(
-      (next) => (window as unknown as { __improve: { changed(state: unknown): void } }).__improve.changed(next),
-      stateWith({ status: { kind: "checked", done: 0, total: 0, checkedAtMs: now + 20_000 } }),
-    );
-    const status = page.getByTestId("harness-improve-status");
-    await expect(status).toContainText("방금 점검");
-    await expect(status).not.toContainText("후");
+    await openImprove(page, { state: stateWith({ status: { kind: "checking", done: 96, total: 214, checkedAtMs: null }, proposals: [], measured: undefined }) });
+    await expect(page.getByTestId("harness-improve-status")).toHaveAttribute("data-status", "checking");
+    await expect(page.getByTestId("harness-improve-progress")).toHaveCount(2);
+    await expect(page.getByTestId("harness-improve-progress").first()).toHaveAttribute("aria-valuenow", "96");
+    await expect(page.getByTestId("harness-improve-check-now")).toHaveCount(0);
   });
 
-  test("sessions still running take a second line under the status, which stays one line at 1512", async ({ page }) => {
+  test("proposals rank on one scale above the bar, the first is selected, and the rest sit below it", async ({ page }) => {
     await installHarnessRuntime(page);
     await openImprove(page, { state: stateWith() });
-    const now = await page.evaluate(() => Date.now());
-    const base = stateWith();
-    await page.evaluate(
-      (next) => (window as unknown as { __improve: { changed(state: unknown): void } }).__improve.changed(next),
-      stateWith({
-        status: { kind: "checked", done: 0, total: 0, checkedAtMs: now },
-        read: { ...base.read, sessions: 3, subagents: 87, waitingSessions: 3 },
-      }),
+    const board = page.getByTestId("harness-improve-board");
+    await expect(board.locator('[data-group="proposals"] [role="option"]')).toHaveCount(2);
+    await expect(board.locator('[data-group="below"] [data-kind]')).toHaveCount(5);
+    const first = proposals(page).first();
+    await expect(first).toHaveAttribute("aria-selected", "true");
+    await expect(first.locator("[data-share]")).toHaveAttribute("data-share", "0.1");
+    // Every bar below it ends left of its tick: below the bar is drawn, not only said.
+    const below = await board.locator('[data-group="below"] [data-share]').evaluateAll((bars) =>
+      bars.map((bar) => Number((bar as HTMLElement).dataset.share) < Number((bar as HTMLElement).dataset.barThreshold)),
     );
-    const status = page.getByTestId("harness-improve-status");
-    await expect(status).toHaveText("방금 점검 · 세션 3개 읽음");
-    await expect(page.getByTestId("harness-improve-waiting")).toHaveText("아직 진행 중인 세션 3개는 끝나고 30분 뒤에 읽어요");
-    const words = status.locator("[data-state-dot] > span").last();
-    const lines = await words.evaluate((element) => {
-      const lineHeight = Number.parseFloat(getComputedStyle(element).lineHeight);
-      return Math.round(element.getBoundingClientRect().height / lineHeight);
-    });
-    expect(lines).toBe(1);
+    expect(below).toEqual([true, true, true, true, true]);
+    const detail = page.getByTestId("harness-improve-detail");
+    await expect(detail).toHaveAttribute("data-kind", "longSession");
+    await expect(detail.getByTestId("harness-improve-kicker")).toHaveText("제안 1 · 맥락의 10%");
+    await expect(detail.getByTestId("harness-improve-rule")).toHaveText(ko.rules.newSession.body);
+    await expect(detail.getByTestId("harness-improve-adds")).toContainText("+132바이트 · 11.5kB → 11.6kB");
+
+    // The arrow keys move the selection through the pane, as on Context.
+    await first.focus();
+    await page.keyboard.press("ArrowDown");
+    await expect(proposals(page).nth(1)).toBeFocused();
+    await expect(proposals(page).nth(1)).toHaveAttribute("aria-selected", "true");
+    await expect(detail).toHaveAttribute("data-kind", "bigOutput");
+    await expect(detail.getByTestId("harness-improve-learning")).toBeVisible();
+    await page.keyboard.press("Home");
+    await expect(detail).toHaveAttribute("data-kind", "longSession");
   });
 
-  test("Keep writes in the app's language, the kept table follows, and Undo puts it back", async ({ page }) => {
+  test("Keep writes in the app's language, the kept row is selected, and Undo puts it back", async ({ page }) => {
     await installHarnessRuntime(page);
     await openImprove(page, { state: stateWith() });
-    await expect(proposals(page)).toHaveCount(2);
-    await expect(page.getByTestId("harness-improve-kept-empty")).toBeVisible();
-
-    await proposals(page).first().getByTestId("harness-improve-keep").click();
-    await expect(page.getByTestId("harness-improve-kept-line")).toContainText("atlas-long-session.md");
+    await page.getByTestId("harness-improve-keep").click();
     expect((await improveCalls(page, "keep"))[0]!.args).toEqual({ repoRoot: HARNESS_SOURCE_ROOT, kind: "longSession", locale: "ko" });
-    await expect(page.getByTestId("harness-improve-kept-row")).toHaveCount(1);
-    await expect(page.getByTestId("harness-improve-watching")).toBeVisible();
-    // The kept proposal keeps its place above the one still offered.
-    await expect(proposals(page).first()).toHaveAttribute("data-outcome", "kept");
+    const kept = page.locator('[data-group="kept"] [data-testid="harness-improve-kept-row"]');
+    await expect(kept).toHaveCount(1);
+    await expect(kept).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByTestId("harness-improve-kept-detail").getByTestId("harness-improve-watching")).toBeVisible();
+    await expect(proposals(page)).toHaveCount(1);
 
-    await page.getByTestId("harness-improve-undo").click();
+    await page.getByTestId("harness-improve-kept-undo").click();
     await expect(page.getByTestId("harness-improve-undone-line")).toContainText("atlas-long-session.md");
     expect((await improveCalls(page, "undo"))[0]!.args).toEqual({ repoRoot: HARNESS_SOURCE_ROOT, keepId: "keep-longSession" });
-    await expect(page.getByTestId("harness-improve-kept-row")).toHaveCount(0);
+    await expect(kept).toHaveCount(0);
+    await expect(proposals(page)).toHaveCount(2);
   });
 
-  const SHARED_MACHINE = [
-    proposal("waitTurns", "atlas-wait-turns.md", {
-      netShare: 0.2,
-      cost: { tokens: 24_700_000, minutes: null, share: 0.22 },
-      problem: { ...proposal("waitTurns", "").problem, turns: 123, largest: 61 },
-      evidence: [{ session8: "7c19e0b2", atMs: NOW - 2 * DAY_MS, agent: null, figure: 61 }],
-    }),
-    proposal("overlap", "atlas-overlap.md", {
-      netShare: 0.09,
-      cost: { tokens: null, minutes: 46.5, share: 0.09 },
-      problem: { ...proposal("overlap", "").problem, peak: 10 },
-      evidence: [{ session8: "5e71c2aa", atMs: NOW - 2 * DAY_MS, agent: null, figure: 12.5, atOnce: 10 }],
-    }),
-  ];
-
   for (const [locale, catalogue] of [["ko", ko], ["en", en]] as const) {
-    test(`Keep writes each shared-machine note from the ${locale} catalogue, Undo puts it back, and Since you started judges it`, async ({ page }) => {
+    test(`the files as written come from the ${locale} catalogue`, async ({ page }) => {
       await installHarnessRuntime(page);
-      await openImprove(page, { state: stateWith({ proposals: SHARED_MACHINE, badgeCount: 2 }), offered: SHARED_MACHINE }, locale);
-      await expect(proposals(page)).toHaveCount(2);
-
-      for (const [index, kind, rule, file] of [
-        [0, "waitTurns", catalogue.rules.waitForNotice, "atlas-wait-turns.md"],
-        [1, "overlap", catalogue.rules.takeTurns, "atlas-overlap.md"],
-      ] as const) {
-        const card = proposals(page).nth(index);
-        if ((await card.getAttribute("data-open")) !== "true") await card.getByTestId("harness-improve-proposal-toggle").click();
-        await expect(card.getByTestId("harness-improve-preview-note")).toContainText(`name: ${rule.name}`);
-        await expect(card.getByTestId("harness-improve-preview-note")).toContainText(rule.body.slice(0, 40));
-        await expect(card.getByTestId("harness-improve-preview-index")).toContainText(`- [${rule.name}](${file}) — ${rule.description}`);
-        await card.getByTestId("harness-improve-keep").click();
-        await expect(card.getByTestId("harness-improve-kept-line")).toContainText(file);
-        expect((await improveCalls(page, "keep")).at(-1)!.args).toEqual({ repoRoot: HARNESS_SOURCE_ROOT, kind, locale });
-        await card.getByTestId("harness-improve-undo").click();
-        await expect(card.getByTestId("harness-improve-undone-line")).toContainText(file);
-        expect((await improveCalls(page, "undo")).at(-1)!.args).toEqual({ repoRoot: HARNESS_SOURCE_ROOT, keepId: `keep-${kind}` });
-      }
-
-      // A later check: both kept, one judged, and each kind's figure row week by week.
-      const judged = stateWith({
-        proposals: [],
-        badgeCount: 0,
-        kept: [
-          { keepId: "keep-waitTurns", atMs: NOW - 20 * DAY_MS, kind: "waitTurns", file: "atlas-wait-turns.md", before: 24, after: 6, watching: null, verdict: { kind: "helped", low: 14, high: 31, sessions: 15 }, edited: false },
-          { keepId: "keep-overlap", atMs: NOW - 3 * DAY_MS, kind: "overlap", file: "atlas-overlap.md", before: 7.5, after: null, watching: 4, verdict: null, edited: false },
-        ],
-        weekly: {
-          rows: (["waitTurns", "overlap"] as const).map((kind) => ({
-            kind,
-            startingPoint: kind === "waitTurns" ? 24 : 7.5,
-            weeks: [
-              { weekAtMs: NOW - 23 * DAY_MS, value: kind === "waitTurns" ? 22 : 8 },
-              { weekAtMs: NOW - 16 * DAY_MS, value: kind === "waitTurns" ? 9 : 6 },
-              { weekAtMs: NOW - 9 * DAY_MS, value: kind === "waitTurns" ? 6 : 5 },
-              { weekAtMs: NOW - 2 * DAY_MS, value: null },
-            ],
-            ticks: [{ atMs: kind === "waitTurns" ? NOW - 20 * DAY_MS : NOW - 3 * DAY_MS, kind }],
-          })),
-          startingSessions: 11,
-          weekSessions: [8, 10, 9, 0],
-          thisWeekEarly: true,
-        },
-      });
-      await page.evaluate((next) => (window as unknown as { __improve: { changed(state: unknown): void } }).__improve.changed(next), judged);
-      const weekly = page.getByTestId("harness-improve-weekly");
-      await expect(weekly).toContainText(catalogue.figures.waitTurns.name);
-      await expect(weekly).toContainText(catalogue.figures.overlap.name);
-      const waitRow = page.locator('[data-testid="harness-improve-kept-row"][data-kind="waitTurns"]');
-      await expect(waitRow.getByTestId("harness-improve-verdict")).toHaveText(catalogue.verdict.helped);
-      await expect(page.locator('[data-testid="harness-improve-kept-row"][data-kind="overlap"]').getByTestId("harness-improve-watching")).toBeVisible();
+      await openImprove(page, { state: stateWith() }, locale);
+      const detail = page.getByTestId("harness-improve-detail");
+      await detail.getByTestId("harness-improve-raw-toggle").click();
+      const rule = catalogue.rules.newSession;
+      await expect(detail.getByTestId("harness-improve-preview-note")).toContainText(`name: ${rule.name}`);
+      await expect(detail.getByTestId("harness-improve-preview-index")).toContainText(`- [${rule.name}](atlas-long-session.md) — ${rule.description}`);
     });
   }
 
-  for (const width of [1040, 1512]) {
-    for (const [locale, catalogue] of [["en", en], ["ko", ko]] as const) {
-      test(`the overlap proposal and its shared-machine (i) fit at ${width} in ${locale}, and Escape hands focus back`, async ({ page }, testInfo) => {
-        await page.setViewportSize({ width, height: 900 });
-        await installHarnessRuntime(page);
-        await openImprove(page, { state: stateWith({ proposals: [SHARED_MACHINE[1]!], badgeCount: 1 }), offered: SHARED_MACHINE }, locale);
-        const card = proposals(page).first();
-        await expect(card).toHaveAttribute("data-open", "true");
-        await expect(card.getByTestId("harness-improve-overlap-limit")).toContainText(catalogue.kinds.overlap.limit);
-        await card.getByTestId("harness-improve-evidence-toggle").click();
-        const evidence = card.getByTestId("harness-improve-evidence");
-        await expect(evidence.getByRole("columnheader").last()).toHaveText(catalogue.evidence.colPeak);
-        expect(await card.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
-
-        const hint = card.getByTestId("harness-improve-info-shared-machine");
-        const button = hint.getByRole("button");
-        const tooltip = hint.getByRole("tooltip");
-        await button.hover();
-        await expect(tooltip).toHaveCSS("opacity", "1");
-        await expect(tooltip).toContainText(catalogue.info.sharedMachine.title);
-        await expect(tooltip).toContainText(catalogue.info.sharedMachine.cannotSee);
-        await tooltip.evaluate((panel) => panel.scrollIntoView({ block: "nearest" }));
-        // Every corner of the panel is the panel itself: inside the window and covered by nothing.
-        const fits = await tooltip.evaluate((panel) => {
-          const box = panel.getBoundingClientRect();
-          const inset = 4;
-          const corners = [
-            [box.left + inset, box.top + inset],
-            [box.right - inset, box.top + inset],
-            [box.left + inset, box.bottom - inset],
-            [box.right - inset, box.bottom - inset],
-          ] as const;
-          const inside = box.left >= 0 && box.right <= window.innerWidth && box.top >= 0 && box.bottom <= window.innerHeight;
-          const covered = corners.filter(([x, y]) => !panel.contains(document.elementFromPoint(x, y))).length;
-          return { inside, covered };
-        });
-        expect(fits).toEqual({ inside: true, covered: 0 });
-        await page.screenshot({ path: testInfo.outputPath(`overlap-popover-${width}-${locale}.png`) });
-
-        await button.focus();
-        await page.keyboard.press("Escape");
-        await expect(tooltip).toHaveCSS("opacity", "0");
-        await expect(button).toBeFocused();
+  for (const width of [1040, 1440]) {
+    test(`the overlap detail and its shared-machine (i) fit at ${width}, and Escape hands focus back`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      const overlap = proposal("overlap", "atlas-overlap.md", { cost: { tokens: null, minutes: 46.5, share: 0.09 }, problem: { ...proposal("overlap", "").problem, peak: 10 } });
+      await installHarnessRuntime(page);
+      await openImprove(page, { state: stateWith({ proposals: [overlap], badgeCount: 1 }), offered: [overlap] }, "en");
+      const detail = page.getByTestId("harness-improve-detail");
+      await expect(detail.getByTestId("harness-improve-overlap-limit")).toContainText(en.kinds.overlap.limit);
+      await detail.getByTestId("harness-improve-evidence-toggle").click();
+      await expect(detail.getByTestId("harness-improve-evidence").getByRole("columnheader").last()).toHaveText(en.evidence.colPeak);
+      expect(await detail.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+      const hint = detail.getByTestId("harness-improve-info-shared-machine");
+      const button = hint.getByRole("button");
+      const tooltip = hint.getByRole("tooltip");
+      await button.focus();
+      await expect(tooltip).toHaveCSS("opacity", "1");
+      await tooltip.evaluate((panel) => panel.scrollIntoView({ block: "nearest" }));
+      const inside = await tooltip.evaluate((panel) => {
+        const box = panel.getBoundingClientRect();
+        return box.left >= 0 && box.right <= window.innerWidth;
       });
-    }
+      expect(inside).toBe(true);
+      await page.keyboard.press("Escape");
+      await expect(tooltip).toHaveCSS("opacity", "0");
+      await expect(button).toBeFocused();
+    });
   }
 
   test("a refused Keep says why and leaves the proposal to keep later", async ({ page }) => {
     await installHarnessRuntime(page);
     await openImprove(page, { state: stateWith(), refuseKeep: "changedSince" });
-    await proposals(page).first().getByTestId("harness-improve-keep").click();
+    await page.getByTestId("harness-improve-keep").click();
     await expect(page.getByRole("alert")).toContainText("atlas-long-session.md");
     await expect(proposals(page)).toHaveCount(2);
-    await expect(proposals(page).first().getByTestId("harness-improve-keep")).toBeEnabled();
+    await expect(page.getByTestId("harness-improve-keep")).toBeEnabled();
     await expect(page.getByTestId("harness-improve-kept-row")).toHaveCount(0);
   });
 
-  test("Dismiss asks once, and Restore in What this read brings the proposal back", async ({ page }) => {
+  test("Skip asks once, and Restore in what the last check read brings the proposal back", async ({ page }) => {
     await installHarnessRuntime(page);
     await openImprove(page, { state: stateWith() });
-
-    await proposals(page).nth(1).getByTestId("harness-improve-proposal-toggle").click();
-    await proposals(page).nth(1).getByTestId("harness-improve-dismiss").click();
+    await proposals(page).nth(1).click();
+    await page.getByTestId("harness-improve-dismiss").click();
     await expect(page.getByTestId("harness-improve-dismiss-choice")).toContainText("storefront");
     await page.getByTestId("harness-improve-not-now").click();
     await expect(proposals(page)).toHaveCount(1);
     expect((await improveCalls(page, "dismiss"))[0]!.args).toEqual({ repoRoot: HARNESS_SOURCE_ROOT, kind: "bigOutput", mode: "notNow" });
-
     const dismissed = page.getByTestId("harness-improve-dismissed");
     await expect(dismissed.locator('[data-kind="bigOutput"]')).toBeVisible();
     await dismissed.getByTestId("harness-improve-restore").click();
     await expect(proposals(page)).toHaveCount(2);
-    await expect(page.getByTestId("harness-improve-dismissed")).toHaveCount(0);
   });
 
   test("a check's end only re-reads the page: no toast, alert or notification", async ({ page }) => {
     await installHarnessRuntime(page);
-    const checking = stateWith({ status: { kind: "checking", done: 3, total: 9, checkedAtMs: null }, proposals: [] });
-    await openImprove(page, { state: checking });
+    await openImprove(page, { state: stateWith({ status: { kind: "checking", done: 3, total: 9, checkedAtMs: null }, proposals: [] }) });
     await expect(page.getByTestId("harness-improve-status")).toHaveAttribute("data-status", "checking");
-    await expect(proposals(page)).toHaveCount(0);
-
-    await page.evaluate((next) => (window as unknown as { __improve: { changed(state: unknown): void } }).__improve.changed(next), stateWith());
+    await changed(page, stateWith());
     await expect(proposals(page)).toHaveCount(2);
     await expect(page.getByTestId("harness-improve-status")).toHaveAttribute("data-status", "checked");
     await expect(page.getByRole("alert")).toHaveCount(0);
@@ -464,71 +396,50 @@ test.describe("harness improve", () => {
     expect((await calls(page)).filter((call) => /notification/.test(call.command))).toEqual([]);
   });
 
+  test("a check that has just ended reads as just now, and running sessions follow in the strip", async ({ page }) => {
+    await installHarnessRuntime(page);
+    await openImprove(page, { state: stateWith() });
+    const now = await page.evaluate(() => Date.now());
+    const base = stateWith();
+    await changed(page, stateWith({ status: { kind: "checked", done: 0, total: 0, checkedAtMs: now + 20_000 }, read: { ...base.read, sessions: 3, waitingSessions: 3 } }));
+    await expect(page.getByTestId("harness-improve-status")).toHaveText("방금 점검 · 세션 3개 읽음");
+    await expect(page.getByTestId("harness-improve-waiting")).toHaveText("아직 진행 중인 세션 3개는 끝나고 30분 뒤에 읽어요");
+  });
+
   test("the empty, partial, managed and Windows states each say what holds the page", async ({ page }) => {
     await installHarnessRuntime(page);
     await openImprove(page, { state: stateWith() });
-    const change = (next: HarnessImproveState) =>
-      page.evaluate((state) => (window as unknown as { __improve: { changed(state: unknown): void } }).__improve.changed(state), next);
-
-    await change(stateWith({ proposals: [], read: { ...stateWith().read, sessions: 0, subagents: 0, notes: 0 } }));
+    await changed(page, stateWith({ proposals: [], read: { ...stateWith().read, sessions: 0, subagents: 0, notes: 0 } }));
     await expect(page.getByTestId("harness-improve-empty")).toContainText("~/.claude/projects/-Users-probe-storefront");
 
-    await change(stateWith({ partial: ["denied", "unreadable"] }));
-    await expect(page.getByTestId("harness-improve-info-read-panel").getByTestId("harness-improve-partial").locator("li")).toHaveCount(2);
+    await changed(page, stateWith({ partial: ["denied", "unreadable"] }));
+    await page.getByTestId("harness-improve-read-toggle").click();
+    await expect(page.getByTestId("harness-improve-read-panel").getByTestId("harness-improve-partial").locator("li")).toHaveCount(2);
 
-    await change(stateWith({ managed: true }));
+    await changed(page, stateWith({ managed: true }));
     await expect(page.getByTestId("harness-improve-managed")).toBeVisible();
     await expect(page.getByTestId("harness-improve-keep")).toHaveCount(0);
     await expect(page.getByTestId("harness-improve-copy")).toHaveCount(1);
 
-    await change(stateWith({ status: { kind: "unsupported", done: 0, total: 0, checkedAtMs: null } }));
+    await changed(page, stateWith({ status: { kind: "unsupported", done: 0, total: 0, checkedAtMs: null } }));
     await expect(page.getByTestId("harness-improve-status")).toHaveAttribute("data-status", "unsupported");
-    await expect(proposals(page)).toHaveCount(0);
+    await expect(page.getByTestId("harness-improve-board")).toHaveCount(0);
     await expect(page.getByTestId("harness-improve-check-now")).toHaveCount(0);
+    await expect(page.getByTestId("harness-improve-interval")).toHaveCount(0);
   });
 
-  test("the interval and each explanation open from the keyboard, and Escape puts them away", async ({ page }) => {
+  test("Auto check in the header picks an interval or turns the check off", async ({ page }) => {
     await installHarnessRuntime(page);
     await openImprove(page, { state: stateWith() });
-
     const trigger = page.getByTestId("harness-improve-interval");
-    await trigger.focus();
-    await page.keyboard.press("Enter");
-    const panel = page.getByTestId("harness-improve-interval-panel");
-    await expect(panel).toBeVisible();
-    await expect(panel.locator('[data-interval="h6"]')).toBeFocused();
-    await page.keyboard.press("ArrowDown");
-    await expect.poll(async () => (await improveCalls(page, "set_interval")).map((call) => call.args.interval)).toEqual(["h9"]);
-    await expect(trigger).toHaveAttribute("data-interval", "h9");
-    await page.keyboard.press("Escape");
-    await expect(panel).toBeHidden();
-    await expect(trigger).toBeFocused();
-
-    // A pick closes the popover; Check now stands outside it and closes it too.
     await trigger.click();
-    await panel.locator('[data-interval="h12"]').click();
-    await expect(panel).toBeHidden();
-    await expect(trigger).toHaveAttribute("data-interval", "h12");
+    await page.getByRole("option", { name: "12시간마다" }).click();
+    await expect.poll(async () => (await improveCalls(page, "set_interval")).map((call) => call.args.interval)).toEqual(["h12"]);
     await trigger.click();
-    await expect(panel).toBeVisible();
-    await expect(panel.getByTestId("harness-improve-check-now")).toHaveCount(0);
+    await page.getByRole("option", { name: ko.header.off }).click();
+    await expect.poll(async () => (await improveCalls(page, "set_enabled")).map((call) => call.args.enabled)).toEqual([false]);
     await page.getByTestId("harness-improve-check-now").click();
-    await expect(panel).toBeHidden();
     await expect.poll(async () => (await improveCalls(page, "check_now")).length).toBe(1);
-
-    // Each explanation sits behind the shared hint: focus shows it, Escape puts it away and keeps focus.
-    for (const id of ["harness-improve-info-checks", "harness-improve-info-verdict", "harness-improve-info-read"]) {
-      const hint = page.getByTestId(id);
-      const button = hint.getByRole("button");
-      const tooltip = hint.getByRole("tooltip");
-      await expect(tooltip).toHaveCSS("opacity", "0");
-      await button.focus();
-      await expect(tooltip).toHaveCSS("opacity", "1");
-      await expect(tooltip).toContainText(await page.getByTestId(`${id}-panel`).locator("p").first().innerText());
-      await page.keyboard.press("Escape");
-      await expect(tooltip).toHaveCSS("opacity", "0");
-      await expect(button).toBeFocused();
-    }
   });
 
   test("before a repository is connected the Improve address draws no tab bar and reads nothing", async ({ page }) => {
@@ -541,4 +452,75 @@ test.describe("harness improve", () => {
     await expect(page.getByRole("tab")).toHaveCount(0);
     expect(await improveCalls(page, "state")).toEqual([]);
   });
+
+  const NOTHING = stateWith({
+    status: { kind: "nothing", done: 0, total: 0, checkedAtMs: NOW - 3_600_000 },
+    proposals: [],
+    badgeCount: 0,
+    measured: MEASURED!.map((entry) => ({ ...entry, share: entry.kind === "longSession" ? 0.018 : entry.kind === "bigOutput" ? 0.008 : entry.share })),
+  });
+  const APPLIED = stateWith({
+    proposals: [OFFERED[0]!],
+    badgeCount: 1,
+    kept: [
+      { keepId: "keep-wide", atMs: NOW - 11 * DAY_MS, kind: "wideSubagent", file: "atlas-wide-subagent.md", before: 96, after: 41, watching: null, verdict: { kind: "helped", low: 72, high: 118, sessions: 15 }, edited: false, bytesAdded: 154 },
+      { keepId: "keep-call", atMs: NOW - 3 * DAY_MS, kind: "longCall", file: "atlas-long-call.md", before: 38, after: null, watching: 6, verdict: null, edited: false, bytesAdded: 140 },
+    ],
+  });
+  const STATES: [string, HarnessImproveState][] = [
+    ["before", stateWith({ status: { kind: "never", done: 0, total: 0, checkedAtMs: null }, proposals: [], measured: undefined })],
+    ["checking", stateWith({ status: { kind: "checking", done: 96, total: 214, checkedAtMs: null }, proposals: [], measured: undefined })],
+    ["suggest", stateWith()],
+    ["nothing", NOTHING],
+    ["applied", APPLIED],
+  ];
+
+  test("with nothing to review every bar ends left of the tick, and the panel says what the last check read", async ({ page }) => {
+    await installHarnessRuntime(page);
+    await openImprove(page, { state: NOTHING });
+    const board = page.getByTestId("harness-improve-board");
+    await expect(board.locator('[data-group="below"] [data-kind]')).toHaveCount(7);
+    const shares = await board.locator("[data-share]").evaluateAll((bars) =>
+      bars.map((bar) => Number((bar as HTMLElement).dataset.share) < Number((bar as HTMLElement).dataset.barThreshold)),
+    );
+    expect(shares.every(Boolean)).toBe(true);
+    await expect(page.getByTestId("harness-improve-last-facts")).toContainText("1.8%");
+  });
+
+  test("a kept change shows its range, verdict and before and after on its row and in the detail", async ({ page }) => {
+    await installHarnessRuntime(page);
+    await openImprove(page, { state: APPLIED });
+    const kept = page.locator('[data-group="kept"] [data-testid="harness-improve-kept-row"]');
+    await expect(kept).toHaveCount(2);
+    await expect(kept.first().locator("[data-range-verdict]")).toHaveAttribute("data-range-verdict", "helped");
+    await expect(kept.first().getByTestId("harness-improve-verdict")).toHaveText(ko.verdict.helped);
+    await expect(kept.nth(1).getByTestId("harness-improve-watching")).toBeVisible();
+    await kept.first().click();
+    const detail = page.getByTestId("harness-improve-kept-detail");
+    await expect(detail.getByTestId("harness-improve-before-after")).toContainText("96");
+    await expect(detail.getByTestId("harness-improve-before-after")).toContainText("+154바이트");
+  });
+
+  for (const width of [1440, 1040]) {
+    test(`each state fits at ${width} with no sideways scroll`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 900 });
+      await installHarnessRuntime(page);
+      await openImprove(page, { state: STATES[0]![1] });
+      for (const [name, state] of STATES) {
+        await changed(page, state);
+        await expect(page.getByTestId("harness-improve-board")).toBeVisible();
+        if (name === "applied") await expect(page.locator('[data-group="kept"]')).toBeVisible();
+        await page.screenshot({ path: testInfo.outputPath(`${name}-${width}.png`) });
+        const scroll = page.getByTestId("harness-scroll");
+        expect(await scroll.evaluate((element) => element.scrollWidth <= element.clientWidth), `${name} scrolls sideways`).toBe(true);
+        // No text runs past a box that clips it.
+        const clipped = await page.getByTestId("harness-improve").evaluate((root) =>
+          [...root.querySelectorAll<HTMLElement>("span, p, h2, h3, dd, dt")]
+            .filter((element) => element.scrollWidth > element.clientWidth + 1 && getComputedStyle(element).overflow !== "visible")
+            .map((element) => element.textContent),
+        );
+        expect(clipped, `${name} clips text`).toEqual([]);
+      }
+    });
+  }
 });

@@ -167,6 +167,18 @@ export interface HarnessImproveKeptRow {
   watching: number | null;
   verdict: HarnessImproveJudgment | null;
   edited: boolean;
+  /** Bytes the Keep's index line adds at every session start; 0 from a store before it was kept. */
+  bytesAdded: number;
+}
+
+/** What a share is a fraction of: the week's context tokens or its turn time. */
+export type HarnessImproveMeasureUnit = 'tokens' | 'minutes';
+
+/** One kind's share of the last 7 days, raised or not. */
+export interface HarnessImproveMeasured {
+  kind: HarnessImproveKind;
+  share: number;
+  unit: HarnessImproveMeasureUnit;
 }
 
 export interface HarnessImproveSessionStartLoad {
@@ -230,6 +242,23 @@ export interface HarnessImproveState {
   read: HarnessImproveReadSummary;
   memoryFolders: HarnessImproveMemoryFolder[];
   partial: HarnessImproveReason[];
+  /** Every kind's share from the last check; absent before one and in state stored before it was kept. */
+  measured?: HarnessImproveMeasured[];
+}
+
+/**
+ * Each kind's measured share by kind, or null when the state carries none. An unknown kind or a
+ * share that is not a finite number from 0 up is left out rather than drawn.
+ */
+export function harnessImproveMeasured(state: HarnessImproveState): ReadonlyMap<HarnessImproveKind, HarnessImproveMeasured> | null {
+  const entries = (state.measured ?? []).filter(
+    (entry) =>
+      (HARNESS_IMPROVE_KINDS as readonly string[]).includes(entry.kind) &&
+      Number.isFinite(entry.share) &&
+      entry.share >= 0 &&
+      (entry.unit === 'tokens' || entry.unit === 'minutes'),
+  );
+  return entries.length === 0 ? null : new Map(entries.map((entry) => [entry.kind, entry]));
 }
 
 export interface HarnessImproveSettings {

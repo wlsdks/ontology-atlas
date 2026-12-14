@@ -2,9 +2,17 @@
   "description": "Claude Code's always-loaded instruction bytes (CLAUDE.md, rules without paths:, AGENTS.md when imported), as the Harness scan lists and reads files. `files` maps a path to its UTF-8 text; `links` maps a path to the file it links to. src-tauri/src/harness_improve/memory/tests.rs writes each case to disk; src/widgets/harness-setup/model/instruction-bytes.fixture.test.ts runs it through scanHarness and buildHarnessSetup. Both must read `expected`.",
   "cases": [
     {
-      "name": "no CLAUDE.md reads null even with rules",
+      "name": "no CLAUDE.md still reads the always-loaded rules, not AGENTS.md",
       "files": {
         ".claude/rules/a.md": "# Always\n\nNo frontmatter.\n",
+        "AGENTS.md": "# Agents\n\nShared rules.\n"
+      },
+      "expected": 26
+    },
+    {
+      "name": "no CLAUDE.md and only scoped rules reads null",
+      "files": {
+        ".claude/rules/b.md": "---\npaths:\n  - src/**\n---\n\n# Scoped\n",
         "AGENTS.md": "# Agents\n\nShared rules.\n"
       },
       "expected": null

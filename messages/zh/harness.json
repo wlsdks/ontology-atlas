@@ -99,7 +99,7 @@
   },
   "sectionTotal": "{count} 项",
   "sectionNone": "未找到",
-  "sessionRead": "会话开始时读取的量",
+  "sessionRead": "每次会话开始时读取的量",
   "codexSessionScope": "根目录 + 最大的下级 AGENTS.md",
   "loadingAlways": "始终",
   "loadingPath": "按路径",
@@ -147,6 +147,7 @@
       "sameName": "同名时",
       "notRead": "Atlas 不读取的内容",
       "reach": "适用对象",
+      "tools": "按工具",
       "script": "脚本",
       "event": "事件",
       "settingsFile": "设置文件",
@@ -331,10 +332,12 @@
         "body": "Codex 先读 ~/.codex/AGENTS.md，再从仓库根目录往下读每个 AGENTS.md，总共最多 32 KiB。在同一个文件夹中，AGENTS.override.md 会取代 AGENTS.md。"
       }
     },
-    "outsideHooks": "{count, plural, other {本机设置中的 # 个钩子也会在此仓库中运行。它们在下方的“我的电脑（所有仓库）”中。}}",
+    "outsideHooks": "{count, plural, other {本机设置中的 # 个钩子也会在此仓库中运行。}}",
+    "outsideShow": "查看本机的钩子",
     "group": {
       "project": "此仓库（与团队共享）",
       "local": "此仓库（仅自己）",
+      "repository": "此仓库",
       "user": "我的电脑（所有仓库）",
       "managed": "组织设置（所有仓库）",
       "system": "这台电脑的所有用户",
@@ -408,7 +411,6 @@
       "preCompact": "压缩对话前",
       "other": "{event}"
     },
-    "timesInSettings": "设置中出现 {count} 次",
     "reach": {
       "project": {
         "who": "在此仓库中工作的所有人",
@@ -446,7 +448,15 @@
       "command": "执行的命令",
       "commandHint": "这不只是调用一个脚本：实际运行的是下面的整条命令。"
     },
-    "raw": "查看设置原文"
+    "raw": "查看设置原文",
+    "parity": {
+      "absent": "{tool} 中没有",
+      "notCalled": "不调用此脚本",
+      "mode": {
+        "blocks": "可以阻止",
+        "alongside": "并行运行 · 无法阻止"
+      }
+    }
   },
   "loop": {
     "consequenceMissing": "配置调用了这个脚本，但文件不存在。不会报错，也不会拦截任何操作。",
@@ -487,14 +497,12 @@
   "connectOtherFolder": "连接其他文件夹",
   "chip": {
     "label": "显示的工具",
-    "improveOnly": "仅读取 Claude Code 记录",
-    "improveOnlyInfo": "改进只读取这台 Mac 上此仓库的 Claude Code 会话和记忆，暂不读取 Codex 或其他工具；其他标签页显示所有工具。",
     "noneForTool": "这里没有属于 {tool} 的内容。",
     "showAll": "显示所有工具"
   },
   "context": {
     "title": "智能体在此仓库中读取的内容",
-    "lead": "每组从最大的文件开始。条形显示每次会话开始时读取的量。",
+    "lead": "每组从最大的文件开始。",
     "limitInfo": "Codex 默认将 AGENTS.md 文件合并读取至 32 KiB，超出部分不会读取。"
   },
   "guardrails": {
@@ -645,6 +653,9 @@
     "subagent": "调用这个子代理时，由该代理读取。"
   },
   "sizeLargest": "{group} 中最大",
+  "skillReadOnUse": "使用时读取 · {size}",
+  "skillFolderSize": "文件夹 {size}（含脚本）",
+  "fileRaw": "按原样查看文件",
   "copyDiffers": {
     "title": "与 {other} 用的副本有 {count} 行不同。",
     "invisible": "与 {other} 用的副本只有看不见的字符不同。",

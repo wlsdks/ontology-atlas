@@ -182,5 +182,6 @@ pub fn kept_row(keep: &LedgerKeep, sessions: &[SessionRow], edited: bool) -> Kep
             .then(|| (after.len() as u32).min(WATCH_SESSIONS)),
         verdict: judged,
         edited,
+        bytes_added: keep.write.bytes_added,
     }
 }

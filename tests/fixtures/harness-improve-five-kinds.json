@@ -2,6 +2,43 @@
   "findingsOverFixtures": {
     "checkedAtMs": 1796171400000,
     "judgments": [],
+    "measured": [
+      {
+        "kind": "longSession",
+        "share": 0.0021946378394066958,
+        "unit": "tokens"
+      },
+      {
+        "kind": "bigOutput",
+        "share": 0.0021943452600386906,
+        "unit": "tokens"
+      },
+      {
+        "kind": "repeatCommand",
+        "share": 0.015625,
+        "unit": "minutes"
+      },
+      {
+        "kind": "wideSubagent",
+        "share": 0.014702113242259228,
+        "unit": "tokens"
+      },
+      {
+        "kind": "longCall",
+        "share": 0.0109375,
+        "unit": "minutes"
+      },
+      {
+        "kind": "waitTurns",
+        "share": 0.0,
+        "unit": "tokens"
+      },
+      {
+        "kind": "overlap",
+        "share": 0.0,
+        "unit": "minutes"
+      }
+    ],
     "notices": [
       {
         "averageMs": 1800,
@@ -43,6 +80,43 @@
           "sessions": 36
         },
         "keepId": "keep-big-output"
+      }
+    ],
+    "measured": [
+      {
+        "kind": "longSession",
+        "share": 0.06516042751677123,
+        "unit": "tokens"
+      },
+      {
+        "kind": "bigOutput",
+        "share": 0.028182183901797265,
+        "unit": "tokens"
+      },
+      {
+        "kind": "repeatCommand",
+        "share": 0.00818452380952381,
+        "unit": "minutes"
+      },
+      {
+        "kind": "wideSubagent",
+        "share": 0.014678220782186077,
+        "unit": "tokens"
+      },
+      {
+        "kind": "longCall",
+        "share": 0.006696428571428571,
+        "unit": "minutes"
+      },
+      {
+        "kind": "waitTurns",
+        "share": 0.0,
+        "unit": "tokens"
+      },
+      {
+        "kind": "overlap",
+        "share": 0.0,
+        "unit": "minutes"
       }
     ],
     "notices": [

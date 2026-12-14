@@ -1,4 +1,4 @@
-import { act, fireEvent, screen } from '@testing-library/react';
+import { act, fireEvent, screen, within } from '@testing-library/react';
 import { IntlProvider } from 'use-intl';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -272,8 +272,8 @@ describe('Improve', () => {
     state.report = { status: 'ready', sourceRoot: '/repo', report: fakeReport() };
     window.history.replaceState(null, '', '/ko/architecture/?view=context');
     await mount();
-    expect(screen.getByTestId('harness-improve-notice')).toBeInTheDocument();
-    fireEvent.click(document.querySelector('#harness-tab-improve')!);
+    expect(screen.getByTestId('harness-improve-notice')).toHaveTextContent('숫자만 남기고 보내지 않아요');
+    fireEvent.click(screen.getByTestId('harness-improve-notice-open'));
     expect(await screen.findByTestId('harness-improve')).toBeInTheDocument();
     expect(screen.getAllByTestId('harness-improve-notice')).toHaveLength(1);
     expect(noticeShown).toHaveBeenCalledOnce();
@@ -286,6 +286,17 @@ describe('Improve', () => {
     await mount();
     expect(screen.getByTestId('harness-improve-notice')).toBeInTheDocument();
     expect(noticeShown).not.toHaveBeenCalled();
+  });
+
+  it('holds Auto check and Check now in the header once a first check has ended', async () => {
+    state.app = true;
+    state.improve = improveStateFixture();
+    state.report = { status: 'ready', sourceRoot: '/repo', report: fakeReport() };
+    await mount();
+    expect(await screen.findByTestId('harness-improve')).toBeInTheDocument();
+    const header = screen.getByTestId('harness-improve-check-now').closest('header') ?? document.body;
+    expect(within(header).getByTestId('harness-improve-interval')).toBeInTheDocument();
+    expect(screen.queryByTestId('harness-tool-chip')).toBeNull();
   });
 
   it('keeps the notice away once the first check has ended', async () => {
@@ -541,6 +552,13 @@ describe('the Conflicts tab', () => {
     await mount();
     expect(state.conflictsRoot).toBe('/repo');
     expect(screen.getAllByRole('tab').at(-1)).toHaveAccessibleName('충돌, 충돌하는 브랜치 2쌍');
+  });
+
+  it('hides a count of zero: no pair to settle is nothing to act on', async () => {
+    connect();
+    state.conflicts = { answer: { state: 'failed', repository: 'repo' }, count: 0, drawn: true };
+    await mount();
+    expect(screen.getAllByRole('tab').at(-1)).toHaveAccessibleName('충돌');
   });
 
   it('is not drawn before that is known, and reads nothing without a connected repository', async () => {

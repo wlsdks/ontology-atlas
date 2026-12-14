@@ -1,3 +1,5 @@
+import { useId } from 'react';
+
 import { AGENT_TOOL_LABELS } from '@/entities/agent-files';
 import { cn } from '@/shared/lib/cn';
 
@@ -63,9 +65,9 @@ function Meter({
 }
 
 /**
- * What each tool reads at session start, on one scale: Codex's cap, whose tick ends its track. The
- * numbers are the meaning a screen reader gets; the bars repeat them. A tool the filter leaves out
- * keeps its row, dimmed, so the cells below never move.
+ * What each tool reads at session start, under a caption that says so, on one scale: Codex's cap,
+ * whose tick ends its track. The numbers are the meaning a screen reader gets; the bars repeat them.
+ * A tool the filter leaves out keeps its row, dimmed, so the cells below never move.
  */
 export function HarnessSessionLoad({
   claudeBytes,
@@ -78,15 +80,19 @@ export function HarnessSessionLoad({
   filter: ToolFilter;
   t: TranslateFn;
 }) {
+  const captionId = useId();
   if (claudeBytes === null && codex === null) return null;
   const cap = codex?.cap ?? DEFAULT_CAP_BYTES;
   return (
     <div
       role="group"
-      aria-label={t('sessionRead')}
+      aria-labelledby={captionId}
       data-testid="harness-session-sizes"
       className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2.5 gap-y-1 border-b border-[color:var(--color-divider)] px-0.5 pb-2 text-label"
     >
+      <p id={captionId} className="col-span-3 pb-0.5 text-[color:var(--color-text-tertiary)]">
+        {t('sessionRead')}
+      </p>
       {claudeBytes !== null ? (
         <Meter
           label={AGENT_TOOL_LABELS['claude-code']}
