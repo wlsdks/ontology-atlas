@@ -23,20 +23,20 @@ describe("SearchHint", () => {
     expect(screen.queryByTestId("topology-view-3d")).toBeNull();
   });
 
-  it("lists Recent changes in the View menu for the widths that fold its segment, and marks View while it is on", () => {
+  it("lists Recent changes in the View menu at every width, and marks View while it is on", () => {
     const onToggle = vi.fn();
     render(
       <SearchHint
         onOpenSearch={vi.fn()}
         onRelayout={vi.fn()}
-        viewMenu={{ recentChanges: { label: "Recent changes", pressed: true, disabled: false, onToggle } }}
+        viewMenu={{ recentChanges: { pressed: true, disabled: false, onToggle } }}
       />,
     );
     expect(screen.getByTestId("topology-view-recent-mark").className).toContain("min-[1200px]:hidden");
     fireEvent.click(screen.getByTestId("topology-view-3d"));
     const row = screen.getByTestId("topology-view-menu-recent");
     expect(row).toHaveAttribute("aria-pressed", "true");
-    expect(row.parentElement?.className).toContain("min-[1200px]:hidden");
+    expect(row.closest("[class*='min-[1200px]:hidden']")).toBeNull();
     fireEvent.click(row);
     expect(onToggle).toHaveBeenCalledTimes(1);
     expect(screen.getByTestId("topology-view-3d")).toHaveAttribute("aria-expanded", "false");

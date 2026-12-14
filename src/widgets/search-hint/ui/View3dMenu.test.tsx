@@ -1,8 +1,9 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { IntlProvider } from "use-intl";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import ko from "../../../../messages/ko.json";
+import { bindAudienceFolder, readAudiencePlain } from "@/shared/lib/preferences/audience-preference";
 import { View3dMenu } from "./View3dMenu";
 
 /**
@@ -56,18 +57,78 @@ describe("View3dMenu growth replay row", () => {
   });
 });
 
+describe("View3dMenu words", () => {
+  afterEach(() => {
+    bindAudienceFolder(null);
+  });
+
+  function wordsGroup() {
+    return screen.getByRole("radiogroup", { name: ko.settingsScreen.viewModeLabel });
+  }
+
+  it("lists Developer then General under Words, Developer checked by default", () => {
+    mount();
+    expect(screen.getByText(ko.searchWidgets.hint.viewMenuWords)).toBeInTheDocument();
+    const rows = within(wordsGroup()).getAllByRole("radio");
+    expect(rows.map((row) => row.textContent)).toEqual([ko.settingsScreen.viewModeDev, ko.settingsScreen.viewModePlain]);
+    expect(rows.map((row) => row.getAttribute("aria-checked"))).toEqual(["true", "false"]);
+  });
+
+  it("writes General for the open folder only, and closes on the press", () => {
+    let closedWithFocus: boolean | null = null;
+    bindAudienceFolder("/Users/me/shop");
+    render(
+      <IntlProvider locale="ko" messages={ko}>
+        <View3dMenu open onClose={(returnFocus) => { closedWithFocus = returnFocus; }} />
+      </IntlProvider>,
+    );
+    fireEvent.click(screen.getByTestId("topology-view-menu-words-general"));
+    expect(readAudiencePlain()).toBe(true);
+    expect(closedWithFocus).toBe(true);
+    bindAudienceFolder("/Users/me/engine");
+    expect(readAudiencePlain()).toBe(false);
+  });
+
+  it("keeps the shape's checked row as the one focused on open", () => {
+    mount();
+    expect(screen.getByTestId("topology-view-3d-choice-flat")).toHaveFocus();
+  });
+});
+
+describe("View3dMenu Recent lens", () => {
+  it("lists the lens at every width under its own name, pressed while on", () => {
+    render(
+      <IntlProvider locale="ko" messages={ko}>
+        <View3dMenu
+          open
+          onClose={() => {}}
+          actions={{ onRelayout: () => {}, recentChanges: { pressed: true, disabled: false, onToggle: () => {} } }}
+        />
+      </IntlProvider>,
+    );
+    const row = screen.getByTestId("topology-view-menu-recent");
+    expect(row).toHaveTextContent(ko.searchWidgets.hint.viewMenuRecent);
+    expect(row).toHaveAttribute("aria-pressed", "true");
+    expect(row.closest("[class*='min-[1200px]:hidden']")).toBeNull();
+  });
+});
+
 describe("View3dMenu view picker", () => {
   it("names the radiogroup as the map view picker", () => {
     mount();
-    expect(screen.getByRole("radiogroup")).toHaveAccessibleName("지도 보기");
+    expect(screen.getAllByRole("radiogroup")[0]).toHaveAccessibleName("지도 보기");
   });
 
+  function shapeRows() {
+    return within(screen.getByRole("radiogroup", { name: "지도 보기" })).getAllByRole("radio");
+  }
+
   function rowIds() {
-    return screen.getAllByRole("radio").map((row) => row.getAttribute("data-testid"));
+    return shapeRows().map((row) => row.getAttribute("data-testid"));
   }
 
   function checkedIds() {
-    return screen.getAllByRole("radio")
+    return shapeRows()
       .filter((row) => row.getAttribute("aria-checked") === "true")
       .map((row) => row.getAttribute("data-testid"));
   }
@@ -115,7 +176,7 @@ describe("View3dMenu view picker", () => {
 
   it("gives every row a hint line under its title", () => {
     mount();
-    for (const row of screen.getAllByRole("radio")) {
+    for (const row of shapeRows()) {
       // Title plus hint, two lines. One line means the hint is missing.
       expect(row.querySelectorAll("span").length).toBeGreaterThanOrEqual(2);
     }
@@ -125,7 +186,7 @@ describe("View3dMenu view picker", () => {
     mount();
     fireEvent.keyDown(screen.getByTestId("topology-view-3d-choice-flat"), { key: "ArrowDown" });
     expect(screen.getByTestId("topology-view-3d-choice-neural")).toHaveAttribute("aria-checked", "true");
-    expect(screen.getAllByRole("radio").map((row) => row.tabIndex)).toEqual([-1, 0]);
+    expect(shapeRows().map((row) => row.tabIndex)).toEqual([-1, 0]);
   });
 
   it("checks flat by default, since 3D is opt-in", () => {
