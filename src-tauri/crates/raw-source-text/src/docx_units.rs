@@ -10,7 +10,7 @@ use answer_format::whitespace::{collapse_whitespace, trim};
 use crate::citable_unit::{Unit, UnitKind, UnitPlace};
 use crate::heading_slug::heading_slug;
 use crate::office_xml::{walk, Node, PartStop, ReadStop, Vocabulary::Word};
-use crate::unit_window::WindowCollector;
+use crate::unit_sink::UnitSink;
 
 struct Paragraph {
     text: String,
@@ -129,7 +129,7 @@ fn ambiguous_bases(paragraphs: &[Paragraph], counts: &HashMap<&str, usize>) -> V
 /// the note about headings that repeat, if any.
 pub(crate) fn offer_docx_units(
     document_xml: &str,
-    collector: &mut WindowCollector,
+    collector: &mut impl UnitSink,
     stops: &mut Vec<PartStop>,
 ) -> Option<String> {
     let (paragraphs, stop) = paragraphs_of(document_xml);
@@ -187,7 +187,7 @@ pub(crate) fn offer_docx_units(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::unit_window::UnitWindow;
+    use crate::unit_window::{UnitWindow, WindowCollector};
 
     fn paragraph(style: Option<&str>, text: &str) -> String {
         let style = style.map_or(String::new(), |style| {

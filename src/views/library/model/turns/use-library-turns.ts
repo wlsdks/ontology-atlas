@@ -9,7 +9,7 @@ import {
   type SetStateAction,
 } from "react";
 import { useTranslations } from "use-intl";
-import { useVaultSessionIdentityScope, type LocalVaultState } from "@/entities/vault-session";
+import { useVaultSessionIdentityScope } from "@/entities/vault-session";
 import type { VaultDoc } from "@/entities/docs-vault";
 import {
   type LintFinding,
@@ -41,7 +41,7 @@ import { useIsScreenOnShow } from "@/shared/lib/navigation/use-is-screen-on-show
 import { useWikiWriteMode } from "@/shared/lib/preferences/library-preferences";
 import { nativeVaultFileHashes } from "@/shared/lib/vault-folder/native-vault/tauri-vault-fingerprint";
 import { parseFrontmatter } from "@/shared/lib/vault-document/parse-frontmatter";
-import { citedPassage as resolveCitedPassage } from "@/shared/lib/library/source-passage";
+import { useSourceFailureReason } from "@/shared/lib/library/use-source-failure-reason";
 import type { useFailureSentence } from "@/shared/lib/failures/use-failure-sentence";
 import type { useToast } from "@/shared/ui";
 import { libraryCompileBlockedReason, libraryTransferSentence } from "../../lib/compile/compile-availability";
@@ -64,6 +64,7 @@ import {
   type RetainedLibraryAnswer,
   type RetryAsk,
 } from "./library-answer";
+import { checkReportCitations } from "./report-citations";
 import { turnToolEvents } from "./turn-tool-events";
 import { useEditedPageText } from "./use-edited-page-text";
 import type { useLibraryWorkActivity } from "./use-library-work-activity";
@@ -71,7 +72,7 @@ import { checkOwner, wikiCheckOutcome } from "./wiki-check-outcome";
 import { wikiRevisionStamp } from "./wiki-revision-stamp";
 
 export function useLibraryTurns({
-  t, locale, toast, failureSentence, localVault, markSelfWrite, unmarkSelfWrite, workVaultScope,
+  t, locale, toast, failureSentence, markSelfWrite, unmarkSelfWrite, workVaultScope,
   latestWorkVaultScopeRef, handle, nativeVaultRootPath, setSelected, latestSelectedRef,
   skipReaderFocusRef, setTurnRunning, setCompileRunning, choose,
   docs, model, currentDeskListingVersion, latestDeskListingVersionRef, agent, captureAnswerRefresh,
@@ -81,7 +82,6 @@ export function useLibraryTurns({
   locale: string;
   toast: ReturnType<typeof useToast>;
   failureSentence: ReturnType<typeof useFailureSentence>;
-  localVault: Pick<LocalVaultState, 'sourceHandles'>;
   markSelfWrite: (slug: string) => void;
   unmarkSelfWrite: (slug: string) => void;
   workVaultScope: ReturnType<typeof useVaultSessionIdentityScope>;
@@ -269,6 +269,7 @@ export function useLibraryTurns({
     }
   }, [agent.runtime, failureSentence, handle, lastAnswer, latestSelectedRef, markSelfWrite, model.pairing.originalsByWiki, model.sources, nativeVaultRootPath, setSelected, t, toast, unmarkSelfWrite]);
 
+  const sourceFailureReason = useSourceFailureReason();
   const handleFileReport = useCallback(async () => {
     if (!deskReport || deskReport.answer !== lastAnswer || !handle) return;
     if (!questionDeskReportFileCurrent(deskReport.vaultScope, workVaultScope, deskReport.listingVersion, currentDeskListingVersion)) {
@@ -281,30 +282,24 @@ export function useLibraryTurns({
       coverage: deskReport.coverage, limits: deskReport.limits, generatedAt: deskReport.generatedAt,
     }, locale, new Set(model.sources.map((source) => source.path)));
     if (!plan.ok) { setFileAnswerNote(t(`questionDesk.report.fileRefused.${plan.reason}`)); return; }
-    const bytesByPath = new Map<string, Uint8Array>();
-    try {
-      for (const { path, anchor } of plan.citations) {
-        const listed = model.sources.find((source) => source.path === path);
-        const sourceHandle = localVault.sourceHandles.get(path);
-        if (!listed || !sourceHandle) { setFileAnswerNote(t('questionDesk.report.fileRefused.source')); return; }
-        let bytes = bytesByPath.get(path);
-        if (!bytes) {
-          const file = await sourceHandle.getFile();
-          if (file.lastModified !== listed.mtime || (typeof file.size === 'number' && file.size !== listed.bytes)) { setFileAnswerNote(t('questionDesk.report.fileRefused.changed')); return; }
-          bytes = new Uint8Array(await file.arrayBuffer());
-          bytesByPath.set(path, bytes);
-        }
-        if (resolveCitedPassage(bytes, path, anchor).state !== 'resolved') { setFileAnswerNote(t('questionDesk.report.fileRefused.anchor')); return; }
-      }
-      if (answerGenerationRef.current !== deskReport.answer.generation || latestDeskReportRef.current !== deskReport
-        || !questionDeskReportFileCurrent(deskReport.vaultScope, latestWorkVaultScopeRef.current,
-          deskReport.listingVersion, latestDeskListingVersionRef.current)) {
-        setFileAnswerNote(t('questionDesk.report.outdated'));
-        return;
-      }
-      await handleFileAnswer(plan.answer);
-    } catch { setFileAnswerNote(t('questionDesk.report.fileRefused.source')); }
-  }, [currentDeskListingVersion, deskReport, handle, handleFileAnswer, lastAnswer, latestDeskListingVersionRef, latestWorkVaultScopeRef, localVault.sourceHandles, locale, model.sources, t, workVaultScope]);
+    const refused = await checkReportCitations({
+      rootPath: nativeVaultRootPath, citations: plan.citations, sources: model.sources,
+      // A report replaced or put away while its sources were read says nothing on the next one.
+      wanted: () => answerGenerationRef.current === deskReport.answer.generation && latestDeskReportRef.current === deskReport,
+    });
+    if (refused === 'dropped') return;
+    if (refused) {
+      setFileAnswerNote((refused.reason === 'unreadable' && sourceFailureReason(refused.error))
+        || t(`questionDesk.report.fileRefused.${refused.reason === 'unreadable' ? 'source' : refused.reason}`));
+      return;
+    }
+    if (!questionDeskReportFileCurrent(deskReport.vaultScope, latestWorkVaultScopeRef.current,
+      deskReport.listingVersion, latestDeskListingVersionRef.current)) {
+      setFileAnswerNote(t('questionDesk.report.outdated'));
+      return;
+    }
+    await handleFileAnswer(plan.answer);
+  }, [currentDeskListingVersion, deskReport, handle, handleFileAnswer, lastAnswer, latestDeskListingVersionRef, latestWorkVaultScopeRef, locale, model.sources, nativeVaultRootPath, sourceFailureReason, t, workVaultScope]);
 
   // Read at each request, not from this render: a turn that outlives the page keeps this callback.
   const autoDecide = useCallback(

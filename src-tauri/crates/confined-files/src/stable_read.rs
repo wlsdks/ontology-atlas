@@ -10,12 +10,14 @@
 //! a folder) is reported as absent, so a pipe planted under a name ending in `.md` cannot hang a
 //! read that lists the vault.
 
+use std::fs::File;
 use std::io::{self, Read};
 use std::path::Path;
 
 use crate::modified_time::ModifiedTime;
 use crate::os_error::OsErrorCode;
 use crate::plain_file::{self, FileFacts};
+use crate::source_snapshot::{hex_digest, sha256_of_stream};
 
 /// How many times a file that changes while it is read is read again before the read gives up.
 pub const MAX_ATTEMPTS: usize = 3;
@@ -71,6 +73,14 @@ pub struct FileSnapshot {
     pub stamp: FileStamp,
 }
 
+/// The hash of a file's bytes, which were not kept, and the stamp of the version they belong to.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FileHash {
+    /// In lower-case hexadecimal, as [`crate::sha256_hex`] gives it.
+    pub sha256: String,
+    pub stamp: FileStamp,
+}
+
 /// Why a file could not be read as a snapshot.
 #[derive(Debug, thiserror::Error)]
 pub enum StableReadError {
@@ -105,12 +115,41 @@ pub(crate) fn stamps_of(paths: &[&Path]) -> Vec<Result<Option<FileStamp>, Stable
         .collect()
 }
 
-/// Reads `path` until two looks at the open file agree and the path still names that file. `after_read` is called with the attempt
-/// number between the read and the second look; a test parks a racing edit there.
+/// The bytes of `path` as one version. `after_read` is called with the attempt number between the
+/// read and the second look; a test parks a racing edit there.
 pub(crate) fn read_stable(
     path: &Path,
     after_read: &dyn Fn(usize),
 ) -> Result<Option<FileSnapshot>, StableReadError> {
+    let read = read_one_version(path, after_read, |file, size| {
+        // A file that grows while it is read is read again; the hint is only a start.
+        let hint = usize::try_from(size).map_or(0, |size| size.min(1 << 24));
+        let mut bytes = Vec::with_capacity(hint);
+        file.read_to_end(&mut bytes)?;
+        let length = bytes.len() as u64;
+        Ok((bytes, length))
+    })?;
+    Ok(read.map(|(bytes, stamp)| FileSnapshot { bytes, stamp }))
+}
+
+/// The hash of `path` as one version, whatever its size: no more than a buffer of it is held.
+pub(crate) fn hash_stable(path: &Path) -> Result<Option<FileHash>, StableReadError> {
+    let read = read_one_version(path, &|_| {}, |file, size| {
+        sha256_of_stream(&mut file.take(size.saturating_add(1)))
+    })?;
+    Ok(read.map(|(digest, stamp)| FileHash {
+        sha256: hex_digest(&digest),
+        stamp,
+    }))
+}
+
+/// Calls `read` with the open file and its size until two looks at that file agree, the length
+/// `read` returns is the file's and the path still names it.
+fn read_one_version<T>(
+    path: &Path,
+    after_read: &dyn Fn(usize),
+    read: impl Fn(&mut File, u64) -> io::Result<(T, u64)>,
+) -> Result<Option<(T, FileStamp)>, StableReadError> {
     for attempt in 0..MAX_ATTEMPTS {
         let mut file = match plain_file::open_following(path) {
             Ok(file) => file,
@@ -121,22 +160,14 @@ pub(crate) fn read_stable(
         if !before.regular {
             return Ok(None);
         }
-        // A file that grows while it is read is read again; the hint is only a start.
-        let hint = usize::try_from(before.size).map_or(0, |size| size.min(1 << 24));
-        let mut bytes = Vec::with_capacity(hint);
-        file.read_to_end(&mut bytes)?;
+        let (kept, length) = read(&mut file, before.size)?;
         after_read(attempt);
         let after = FileStamp::of(plain_file::facts_of(&file)?);
         // The name must still lead to the file that was read. On Unix a file that loses its name
         // changes its own times, but on Windows a handle to a file replaced by a rename keeps them.
-        if FileStamp::of(before) == after
-            && bytes.len() as u64 == after.size
-            && stamp_of(path)? == Some(after)
+        if FileStamp::of(before) == after && length == after.size && stamp_of(path)? == Some(after)
         {
-            return Ok(Some(FileSnapshot {
-                bytes,
-                stamp: after,
-            }));
+            return Ok(Some((kept, after)));
         }
     }
     Err(StableReadError::Unstable)

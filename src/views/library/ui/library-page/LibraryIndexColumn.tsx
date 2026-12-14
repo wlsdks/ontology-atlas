@@ -71,7 +71,7 @@ export function LibraryIndexColumn({
   onSegmentChange: (segment: LibraryIndexSegment) => void;
   toolsHost: HTMLElement | null;
   t: ReturnType<typeof useTranslations<"library">>;
-  localVault: Pick<LocalVaultState, 'partialTotal' | 'sourceHandles'>;
+  localVault: Pick<LocalVaultState, 'partialTotal'>;
   workVaultScope: ReturnType<typeof useVaultSessionIdentityScope>;
   handle: FileSystemDirectoryHandle | null;
   nativeVaultRootPath: string | null;
@@ -179,7 +179,6 @@ export function LibraryIndexColumn({
                 ? sourceCitation.anchor ?? null
                 : null
             }
-            sourceHandles={localVault.sourceHandles}
             vaultScope={workVaultScope}
             vaultRootPath={nativeVaultRootPath}
             onSelect={(slug) => choose({ kind: "wiki", slug })}

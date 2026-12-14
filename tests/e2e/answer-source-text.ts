@@ -1,0 +1,36 @@
+import type { Page } from "@playwright/test";
+import { serveSourceText, type SourceTextAnswer, type SourceTextRequest } from "../../scripts/design/look/source-text-program.mjs";
+
+/**
+ * Answers the source-text commands of a faked runtime that has none of its own, from the bytes its
+ * own `read_vault_binary_file` gives, so the fake keeps one copy of its files and its one record of
+ * what was read. Call it after the script that installs the runtime.
+ */
+export async function answerSourceText(page: Page): Promise<void> {
+  await serveSourceText(page);
+  await page.addInitScript(() => {
+    type Invoke = (command: string, args?: Record<string, unknown>, options?: unknown) => Promise<unknown>;
+    const host = window as unknown as {
+      __TAURI_INTERNALS__: { invoke: Invoke };
+      __readSourceText(request: SourceTextRequest): Promise<SourceTextAnswer>;
+    };
+    const runtime = host.__TAURI_INTERNALS__;
+    const invoke = runtime.invoke.bind(runtime);
+    runtime.invoke = async (command, args = {}, options) => {
+      if (!["read_source_units", "read_source_passage", "read_source_outline"].includes(command)) return invoke(command, args, options);
+      const { rootPath, relativePath, anchor } = args as { rootPath: string; relativePath: string; anchor?: string };
+      // The binary read's shape: the modified time as a little-endian u64, then the file.
+      const stamped = (await invoke("read_vault_binary_file", { rootPath, relativePath })) as ArrayBuffer;
+      const answered = await host.__readSourceText({
+        command,
+        relativePath,
+        anchor,
+        mtimeMs: Number(new DataView(stamped).getBigUint64(0, true)),
+        content: [...new Uint8Array(stamped, 8)],
+      });
+      if ("ok" in answered) return answered.ok;
+      // A command fails with a string, not an Error, as the native bridge delivers it.
+      throw answered.error;
+    };
+  });
+}

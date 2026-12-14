@@ -1,7 +1,8 @@
 //! The built program against the case table both wire codecs read
 //! (`tests/fixtures/flat-layout-wire-cases.json`): `layout` answers each request with the table's
 //! reply and `layout --seeded` with its seeded reply; a malformed or oversized request and a wrong
-//! command line are refused with their exit status; `measure` answers JSON with widths.
+//! command line are refused with their exit status; `measure` answers JSON with widths; `serve`
+//! answers each line in order, a malformed one with an error.
 #![allow(
     clippy::indexing_slicing,
     clippy::unwrap_used,
@@ -9,11 +10,13 @@
     reason = "a test file: a bad case should fail the test loudly"
 )]
 
-use std::io::Write;
+use std::io::{BufRead, BufReader, Write};
 use std::process::{Command, Output, Stdio};
 
+use base64::engine::general_purpose::STANDARD;
+use base64::Engine;
 use map_layout::wire::LAYOUT_REQUEST_BYTES_MAX;
-use serde_json::Value;
+use serde_json::{json, Value};
 
 const TABLE: &str = include_str!("../../../../tests/fixtures/flat-layout-wire-cases.json");
 
@@ -148,4 +151,107 @@ fn measure_answers_a_json_question_with_one_width_per_text() {
     assert_eq!(refused.status.code(), Some(1));
     let missing = run(&["measure", "--font", "no-such-font.ttf"], question);
     assert_eq!(missing.status.code(), Some(1));
+}
+
+fn ask(command: &str, relative_path: &str, bytes: &[u8], anchor: Option<&str>) -> Value {
+    let mut request = json!({
+        "command": command,
+        "relativePath": relative_path,
+        "mtimeMs": 978_307_200_123_i64,
+        "bytes": STANDARD.encode(bytes),
+    });
+    if let Some(anchor) = anchor {
+        request["anchor"] = json!(anchor);
+    }
+    request
+}
+
+#[test]
+fn serve_answers_each_command_with_the_reply_a_screen_gets() {
+    let notes = b"# Fees\n\nCards settle on T+2.\nTransfers settle the same day.\n";
+    let requests = [
+        ask("read_source_units", "sources/notes.MD", notes, None),
+        ask("read_source_passage", "sources/notes.MD", notes, Some("l3")),
+        ask("read_source_outline", "sources/notes.MD", notes, None),
+    ];
+    let input: String = requests.iter().map(|line| format!("{line}\n")).collect();
+    let output = run(&["serve"], input.as_bytes());
+    assert_eq!(output.status.code(), Some(0));
+    let answers: Vec<Value> = output
+        .stdout
+        .lines()
+        .map(|line| serde_json::from_str(&line.unwrap()).unwrap())
+        .collect();
+    assert_eq!(answers.len(), 3);
+    for answer in &answers {
+        assert_eq!(answer.as_object().unwrap().len(), 1, "{answer}");
+        // `printf '# Fees\n\nCards settle on T+2.\nTransfers settle the same day.\n' | shasum -a 256`
+        assert_eq!(
+            answer["ok"]["sha256"],
+            "af48913f7cc36994a47c9b1d1f4f7db8bf1a261d7f29c872f153b1dfcf2d95f7"
+        );
+        assert_eq!(answer["ok"]["mtimeMs"], 978_307_200_123_i64);
+        assert_eq!(answer["ok"]["byteLength"], notes.len());
+        assert_eq!(answer["ok"]["format"], "text");
+    }
+    assert_eq!(
+        answers[0]["ok"]["units"][1],
+        json!({ "anchor": "l3", "text": "Cards settle on T+2.", "kind": "line" })
+    );
+    assert_eq!(answers[1]["ok"]["state"], "resolved");
+    assert_eq!(answers[1]["ok"]["cited"][0]["text"], "Cards settle on T+2.");
+    assert_eq!(
+        answers[2]["ok"]["headings"],
+        json!([{ "anchor": "l1", "title": "Fees" }])
+    );
+}
+
+#[test]
+fn serve_answers_a_refused_or_malformed_line_before_the_next_is_sent_and_stays() {
+    let mut child = Command::new(env!("CARGO_BIN_EXE_site-data"))
+        .arg("serve")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut requests = child.stdin.take().unwrap();
+    let mut answers = BufReader::new(child.stdout.take().unwrap());
+    let mut answer_to = |line: &[u8]| -> Value {
+        requests.write_all(line).unwrap();
+        requests.write_all(b"\n").unwrap();
+        let mut answer = String::new();
+        answers.read_line(&mut answer).unwrap();
+        serde_json::from_str(&answer).unwrap()
+    };
+    let units = "read_source_units";
+    let broken = ask(units, "sources/broken.docx", b"only its name", None);
+    assert_eq!(
+        answer_to(broken.to_string().as_bytes()),
+        json!({ "error": "source-damaged: it is too short to be a ZIP file" })
+    );
+    let no_anchor = ask("read_source_passage", "sources/a.md", b"a", None);
+    let unknown = ask("read_vault_text_file", "sources/a.md", b"a", None);
+    let mut not_base64 = ask(units, "sources/a.md", b"a", None);
+    not_base64["bytes"] = json!("#");
+    for line in [
+        b"".as_slice(),
+        b"not JSON",
+        b"\xff\xfe",
+        b"[1]",
+        no_anchor.to_string().as_bytes(),
+        unknown.to_string().as_bytes(),
+        not_base64.to_string().as_bytes(),
+    ] {
+        let answer = answer_to(line);
+        let error = answer["error"].as_str().unwrap();
+        assert!(error.starts_with("request-malformed: "), "{error}");
+    }
+    let read = answer_to(
+        ask(units, "sources/a.md", b"a", None)
+            .to_string()
+            .as_bytes(),
+    );
+    assert_eq!(read["ok"]["units"][0]["text"], "a");
+    drop(requests);
+    assert_eq!(child.wait().unwrap().code(), Some(0));
 }

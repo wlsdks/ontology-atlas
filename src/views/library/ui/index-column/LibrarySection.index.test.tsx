@@ -39,7 +39,6 @@ function Harness({ onNewPage = null, onSelect = () => {}, report = null, model =
       selectedSourcePath={null}
       onSelect={onSelect}
       onOpenSource={() => {}}
-      sourceHandles={new Map()}
       vaultScope="test"
       onAddFiles={() => {}}
       onFindDocuments={() => {}}
@@ -226,7 +225,6 @@ describe("a search whose matches sit on the other half of the switch", () => {
         selectedSourcePath={null}
         onSelect={() => {}}
         onOpenSource={() => {}}
-      sourceHandles={new Map()}
       vaultScope="test"
         onAddFiles={() => {}}
         onFindDocuments={() => {}}
@@ -272,7 +270,6 @@ describe("the Sources place inside the Wiki", () => {
         selectedSourcePath={null}
         onSelect={() => {}}
         onOpenSource={() => {}}
-        sourceHandles={new Map()}
         vaultScope="test"
         onAddFiles={() => {}}
         onFindDocuments={() => {}}

@@ -5,13 +5,14 @@ status: current
 area: ontology-model
 stores: "nothing yet; an in-memory candidate that roundtrips through Markdown"
 contract_version: 1
-enforced_by: [src/shared/lib/meaning-transition/meaning-transition.ts]
+enforced_by: [src/shared/lib/meaning-transition/meaning-transition-v2.ts, src-tauri/src/meaning_transition_archive/envelope.rs]
 ---
 
 # Meaning transition evidence candidate
 
-`src/shared/lib/meaning-transition/meaning-transition.ts` prepares an immutable in-memory evidence
-candidate and roundtrips it through Markdown. It does not store records, read
+`src/shared/lib/meaning-transition/meaning-transition-v2.ts` prepares an immutable in-memory evidence
+candidate and roundtrips it through Markdown. The app no longer writes V1; its TypeScript module went on
+2026-12-14, and the archive (`src-tauri/src/meaning_transition_archive/`) still reads one. It does not store records, read
 canonical Markdown, authenticate a person, verify Git blobs, or grant permission
 to write. The workbench/controller and durable transition work remain open.
 
@@ -65,8 +66,8 @@ navigation and fresh-successor evidence remain required before V4.1 is complete.
 
 ## Live snapshot format
 
-`atlas-meaning-transition/v2` is an additive live-integration format; V1 remains
-readable and writable. V2 stores the explicit meaning action separately from the
+`atlas-meaning-transition/v2` is the live-integration format; a V1 record stays
+readable in the archive. V2 stores the explicit meaning action separately from the
 snapshot creation time and from ACP execution permission. An accepted meaning
 decision therefore remains accepted when a later write is rejected or does not
 run. Without an explicit meaning action, no V2 transition is created.

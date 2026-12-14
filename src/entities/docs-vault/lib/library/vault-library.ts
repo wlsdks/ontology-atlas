@@ -2,7 +2,6 @@ import type { VaultDoc, VaultSourceFile } from '../../model/vault-manifest';
 import {
   earliestCoveredDay,
   judgeSource,
-  pushCoveringPages,
   writeUpFreshness,
   type SourceCompileState,
   type WriteUpFreshness,
@@ -11,17 +10,6 @@ import { collectWikiCitations, isWikiPage, readPathArray, selectWikiPages, type 
 
 /** Retained answers are revised through their own review workflow, not Compile. */
 const WIKI_ANSWERS_PREFIX = 'wiki/answers/';
-
-/**
- * For source row `i`, the indices into `wikiPages` of the pages that make it `compiled` are
- * `pages[offsets[i]]` up to, not including, `pages[offsets[i + 1]]`; a row in any other state has an
- * empty range. Two typed arrays rather than a list per row, so 50,000 rows add about 8 bytes each.
- */
-export interface LibraryCompiledBy {
-  /** `sources.length + 1` entries. */
-  offsets: Int32Array;
-  pages: Int32Array;
-}
 
 export interface LibrarySourceRow extends VaultSourceFile {
   state: SourceCompileState;
@@ -56,8 +44,6 @@ export interface LibraryModel {
   /** Cited sources with a recorded hash that are not yet measured; `unreadable` rows are not retried. */
   pathsNeedingHash: string[];
   pairing: LibraryPairing;
-  /** Which pages make each `compiled` row compiled; `map-reach.ts` reads it. */
-  compiledBy: LibraryCompiledBy;
 }
 
 export interface LibraryOriginalLink {
@@ -111,7 +97,7 @@ function sameCitations(a: readonly WikiCitation[] | undefined, b: readonly WikiC
   for (let i = 0; i < a.length; i += 1) {
     const x = a[i]!;
     const y = b[i]!;
-    if (x.wikiSlug !== y.wikiSlug || x.sourcePath !== y.sourcePath || x.sourceHash !== y.sourceHash || x.truncated !== y.truncated || x.compiledDay !== y.compiledDay || x.page !== y.page) return false;
+    if (x.wikiSlug !== y.wikiSlug || x.sourcePath !== y.sourcePath || x.sourceHash !== y.sourceHash || x.truncated !== y.truncated || x.compiledDay !== y.compiledDay) return false;
   }
   return true;
 }
@@ -123,17 +109,12 @@ interface KeptRow {
   hash: string | undefined;
   unreadable: boolean;
   row: LibrarySourceRow;
-  covering: readonly number[];
 }
-
-const NO_PAGES: readonly number[] = Object.freeze([]);
 
 function sourceRow(source: VaultSourceFile, cited: WikiCitation[] | undefined, hash: string | undefined, unreadable: boolean): KeptRow {
   const actual = hash?.toLowerCase();
   const state = judgeSource(cited, actual, unreadable);
   const compiled = state === 'compiled' && cited !== undefined && actual !== undefined;
-  const covering: number[] = [];
-  if (compiled) pushCoveringPages(covering, cited, actual);
   const row: LibrarySourceRow = {
     ...source,
     state,
@@ -143,7 +124,7 @@ function sourceRow(source: VaultSourceFile, cited: WikiCitation[] | undefined, h
       .filter((citation) => citation.sourceHash !== actual && !citation.wikiSlug.startsWith(WIKI_ANSWERS_PREFIX))
       .map((citation) => citation.wikiSlug))].sort(),
   };
-  return { source, cited, hash, unreadable, row, covering: covering.length > 0 ? covering : NO_PAGES };
+  return { source, cited, hash, unreadable, row };
 }
 
 function writeUpsOf(cited: readonly WikiCitation[], actual: string | undefined, titles: ReadonlyMap<string, string>): LibraryWriteUpLink[] {
@@ -214,8 +195,6 @@ export function createLibraryModelBuilder(): (input: LibraryModelInput) => Libra
     const nextRows: KeptRow[] = [];
     const restated = new Set<string>();
     const rehashed = new Set<string>();
-    const offsets = new Int32Array(list.length + 1);
-    const covering: number[] = [];
     for (let index = 0; index < list.length; index += 1) {
       const source = list[index]!;
       const cited = citations.get(source.path);
@@ -238,8 +217,6 @@ export function createLibraryModelBuilder(): (input: LibraryModelInput) => Libra
         row = { ...row, source, cited };
       }
       nextRows.push(row);
-      for (const page of row.covering) covering.push(page);
-      offsets[index + 1] = covering.length;
     }
     rows = nextRows;
     const sourceRows = nextRows.map((row) => row.row);
@@ -284,7 +261,6 @@ export function createLibraryModelBuilder(): (input: LibraryModelInput) => Libra
       // `checking` rows are exactly the paths worth hashing; an mtime change drops a cached hash.
       pathsNeedingHash: sourceRows.filter((row) => row.state === 'checking').map((row) => row.path),
       pairing: { originalsByWiki: pairing.originalsByWiki, writeUpsBySource: pairing.writeUpsBySource },
-      compiledBy: { offsets, pages: Int32Array.from(covering) },
     };
   };
 }

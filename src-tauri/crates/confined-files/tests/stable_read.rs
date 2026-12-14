@@ -107,12 +107,26 @@ fn a_file_replaced_by_a_rename_in_the_pause_is_read_again_as_the_new_version() {
 }
 
 #[test]
+fn a_hash_is_of_the_whole_file_and_carries_the_stamp_of_the_bytes_it_hashed() {
+    let vault = vault();
+    // Longer than the buffer one step of the hash reads, and not a multiple of it.
+    let text = "0123456789".repeat(20_000);
+    fs::write(vault.root.path().join("note.md"), &text).expect("note");
+    let (file, _) = only_file(&vault);
+    let snapshot = file.read_snapshot().expect("read").expect("present");
+    let hash = file.hash_snapshot().expect("hash").expect("present");
+    assert_eq!(hash.sha256, confined_files::sha256_hex(text.as_bytes()));
+    assert_eq!(hash.stamp, snapshot.stamp);
+}
+
+#[test]
 fn nothing_there_is_absent() {
     let vault = vault();
     fs::write(vault.root.path().join("note.md"), "x").expect("note");
     let (file, path) = only_file(&vault);
     fs::remove_file(path).expect("removed");
     assert!(file.read_snapshot().expect("read").is_none());
+    assert_eq!(file.hash_snapshot().expect("hash"), None);
     assert_eq!(file.stamp().expect("stamp"), None);
 }
 

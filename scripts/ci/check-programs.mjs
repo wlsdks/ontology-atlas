@@ -50,6 +50,7 @@ const LANE_SHARED_CHECKS = Object.freeze({ unit: [REACHED_UNIT_FILES] });
  * to the hook. A row that no workflow or hook calls fails the generator, so the table cannot rot.
  */
 export const SCRIPT_PROGRAMS = Object.freeze([
+  { command: 'node scripts/packaging/build-site-data.mjs', runs: 'nothing' },
   { command: 'node scripts/ci/classify-change.mjs', runs: 'nothing' },
   { command: 'node scripts/ci/prepush-unit-plan.mjs', runs: REACHED_UNIT_FILES },
   { command: 'node scripts/ci/prepush-unit-record.mjs', runs: 'nothing' },

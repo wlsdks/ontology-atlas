@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 
-import { sourceUnits } from '@/shared/lib/library/source-units';
-import { readTauriVaultBytes } from '@/shared/lib/vault-folder/native-vault/tauri-vault-files';
+import { readSourceUnits } from '@/shared/lib/library/source-text-client';
 
 import { quoteInSource, type QuoteInSource } from '../lib/quote-in-source';
 
@@ -9,12 +8,14 @@ import { quoteInSource, type QuoteInSource } from '../lib/quote-in-source';
 export type SourceQuoteState =
   | { phase: 'reading' }
   | ({ phase: 'text' } & QuoteInSource)
-  | { phase: 'not-text' };
+  | { phase: 'not-text' }
+  /** `error` is the read's rejection; `useSourceFailureReason` says it in words. */
+  | { phase: 'failed'; error: unknown };
 
 /**
- * Reads the one source a person opened from a quote, through the folder already granted, and
+ * Reads the one source a person opened from a quote, inside the folder already granted, and
  * finds the quote in it. Nothing is kept once the dialog closes, and nothing leaves the computer.
- * A file with no text reader here (a PDF, an image) or one that cannot be read is `not-text`.
+ * A file with no text reader here (a PDF, an image) is `not-text`.
  */
 export function useSourceQuote(rootPath: string | null, source: string, quote: string, open: boolean): SourceQuoteState {
   const wanted = open && rootPath ? `${rootPath}\u0000${source}\u0000${quote}` : null;
@@ -22,17 +23,12 @@ export function useSourceQuote(rootPath: string | null, source: string, quote: s
   useEffect(() => {
     if (!wanted || !rootPath) return;
     let live = true;
-    void readTauriVaultBytes(rootPath, source).then(
-      (file) => {
-        if (!live) return;
-        const split = file ? sourceUnits(file.bytes, source) : null;
-        const state: SourceQuoteState = split && split.units.length > 0 && split.format !== 'binary' && split.format !== 'pdf'
-          ? { phase: 'text', ...quoteInSource(split.units, quote) }
-          : { phase: 'not-text' };
-        setRead({ key: wanted, state });
+    readSourceUnits(rootPath, source).then(
+      ({ units }) => {
+        if (live) setRead({ key: wanted, state: units.length > 0 ? { phase: 'text', ...quoteInSource(units, quote) } : { phase: 'not-text' } });
       },
-      () => {
-        if (live) setRead({ key: wanted, state: { phase: 'not-text' } });
+      (error: unknown) => {
+        if (live) setRead({ key: wanted, state: { phase: 'failed', error } });
       },
     );
     return () => {

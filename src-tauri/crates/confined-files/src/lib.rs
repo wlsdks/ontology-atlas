@@ -97,7 +97,7 @@ pub use source_snapshot::{
     MAX_FILE_TEXT_BYTES, MAX_TEXT_BYTES, MAX_TRANSPORT_BYTES, SNAPSHOT_CONTRACT,
     SNAPSHOT_DESCRIPTOR,
 };
-pub use stable_read::{FileSnapshot, FileStamp, StableReadError, MAX_ATTEMPTS};
+pub use stable_read::{FileHash, FileSnapshot, FileStamp, StableReadError, MAX_ATTEMPTS};
 pub use temporary_name::{
     atomic_temporary_name, create_temporary_name, is_atlas_temporary, next_atomic_temporary_name,
     next_create_temporary_name,

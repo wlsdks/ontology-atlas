@@ -440,6 +440,9 @@ impl SnapshotSource<'_> {
     }
 }
 
+/// What [`sha256_of_stream`] holds of a file at once.
+const STREAM_BUFFER_BYTES: usize = 64 * 1024;
+
 /// The SHA-256 of `bytes` as lower-case hexadecimal, the form every answer that names a file's
 /// content gives.
 pub fn sha256_hex(bytes: &[u8]) -> String {
@@ -450,6 +453,24 @@ pub fn sha256_hex(bytes: &[u8]) -> String {
 /// where an answer names it.
 pub fn sha256_digest(bytes: &[u8]) -> [u8; 32] {
     Sha256::digest(bytes).into()
+}
+
+/// The SHA-256 of what `reader` gives until it ends, and how many bytes that was, read a buffer at
+/// a time.
+pub(crate) fn sha256_of_stream(reader: &mut impl Read) -> std::io::Result<([u8; 32], u64)> {
+    let mut hasher = Sha256::new();
+    let mut length = 0;
+    let mut buffer = vec![0; STREAM_BUFFER_BYTES];
+    loop {
+        let count = match reader.read(&mut buffer) {
+            Ok(0) => return Ok((hasher.finalize().into(), length)),
+            Ok(count) => count,
+            Err(error) if error.kind() == std::io::ErrorKind::Interrupted => continue,
+            Err(error) => return Err(error),
+        };
+        hasher.update(buffer.get(..count).unwrap_or_default());
+        length += count as u64;
+    }
 }
 
 /// `digest` as lower-case hexadecimal.

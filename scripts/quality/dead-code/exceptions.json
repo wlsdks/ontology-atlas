@@ -272,6 +272,12 @@
       "witness": "scripts/perf/perf-node-drag.mjs"
     },
     {
+      "key": "scripts:runtime:exports:scripts/design/look/source-text-program.mjs:serveSourceText",
+      "reason": "The browser specs' faked app runtimes answer source-text commands through it.",
+      "consumer": "tests/e2e/desktop-rail-arrival-harness.ts",
+      "witness": "serveSourceText"
+    },
+    {
       "key": "scripts:runtime:exports:scripts/lib/desktop-app/open-folder-in-app.mjs:openSurfaces",
       "reason": "The manual contrast and accessibility instruments open the website and the app side by side through it; manual instruments are not runtime entries, so the lane cannot see this consumer.",
       "consumer": "scripts/design/measure-contrast.mjs",
