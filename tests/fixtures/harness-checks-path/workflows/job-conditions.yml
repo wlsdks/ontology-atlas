@@ -1,0 +1,36 @@
+name: Job conditions
+on:
+  pull_request:
+  push:
+    branches: [main]
+jobs:
+  push-only:
+    name: Only on push
+    runs-on: ubuntu-latest
+    if: github.event_name == 'push'
+    steps:
+      - run: pnpm exec tsc -b
+  not-push:
+    name: Not on push
+    runs-on: ubuntu-latest
+    if: ${{ github.event_name != 'push' }}
+    steps:
+      - run: pnpm exec tsc -b
+  canary:
+    name: Push or by hand, not a draft
+    runs-on: windows-2022
+    if: ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.event.pull_request.draft == false }}
+    steps:
+      - run: pnpm exec tsc -b
+  other:
+    name: Another condition
+    runs-on: ubuntu-latest
+    if: github.repository == 'owner/repo'
+    steps:
+      - run: pnpm exec tsc -b
+  status:
+    name: Status only
+    runs-on: ubuntu-latest
+    if: ${{ !cancelled() }}
+    steps:
+      - run: pnpm exec tsc -b

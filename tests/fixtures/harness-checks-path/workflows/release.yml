@@ -1,0 +1,9 @@
+name: Release
+on:
+  release:
+    types: [published]
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - run: node scripts/deploy.mjs

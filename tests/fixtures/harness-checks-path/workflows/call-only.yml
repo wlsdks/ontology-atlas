@@ -1,0 +1,11 @@
+name: Called
+on:
+  workflow_call:
+    inputs:
+      tag:
+        type: string
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - run: node scripts/publish.mjs --tag="${{ inputs.tag }}"

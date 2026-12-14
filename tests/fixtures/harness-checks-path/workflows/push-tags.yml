@@ -1,0 +1,9 @@
+name: Tag push
+on:
+  push:
+    tags: ["v*"]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - run: pnpm tauri build

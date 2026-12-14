@@ -1,0 +1,7 @@
+name: By hand
+on: workflow_dispatch
+jobs:
+  suite:
+    runs-on: macos-15
+    steps:
+      - run: pnpm exec playwright test
