@@ -127,7 +127,7 @@ test('with undo ready, the write applies without a card and is listed for Undo',
   await harness.write(page);
   await harness.finish(page);
 
-  await expect(page.locator('[data-acp-entry="notice"]').filter({ hasText: 'Applied without review' })).toHaveCount(1);
+  await expect(page.locator('[data-acp-entry="notice"]').filter({ hasText: 'Applied without review: Edit a concept · capabilities/task-review' })).toHaveCount(1);
   await expect(page.getByTestId('acp-permission-card')).toHaveCount(0);
   const group = page.getByTestId('agent-undo-changes').getByTestId('agent-undo-group');
   await expect(group).toHaveCount(1);

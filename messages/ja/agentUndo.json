@@ -8,6 +8,7 @@
   },
   "fileCount": "{count}件のファイル",
   "savedInFolder": "フォルダに保存済み",
+  "allUndone": "すべて元に戻しました",
   "ok": "OK",
   "savedCount": "ファイル{count}件を保存済み",
   "reopen": "元に戻す…",

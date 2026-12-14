@@ -8,6 +8,7 @@
   },
   "fileCount": "{count, plural, one {# file} other {# files}}",
   "savedInFolder": "Saved in the folder",
+  "allUndone": "All undone",
   "ok": "OK",
   "savedCount": "{count, plural, one {# file saved} other {# files saved}}",
   "reopen": "Undo…",

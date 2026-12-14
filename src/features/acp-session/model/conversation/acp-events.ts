@@ -27,6 +27,8 @@ export type AcpEvent =
        * `applied-without-review` let through under the write rules (a file or tool name).
        */
       detail?: string;
+      /** The concept an `applied-without-review` Atlas write names, when it names one. */
+      concept?: string;
       /** The mode the adapter moved this session into, verbatim: it is the id the tool itself shows, and a friendly name for a mode this app refuses to offer would name something nobody can pick. */
       mode?: string;
       serverGate?: boolean;

@@ -8,6 +8,8 @@ import { useConversationChanges } from '../model/use-conversation-changes';
 import { conceptsMade } from '../model/concepts-made';
 import { undoReasonKey } from '../model/undo-reason';
 
+const filesOf = (groups: readonly UndoChangedGroup[]) => new Set(groups.flatMap((group) => group.files.map((file) => file.path))).size;
+
 /**
  * Every file the conversation's agent turns changed, grouped by the write that changed them, with
  * Undo per group and for the whole conversation. A group goes back whole: a rename takes its
@@ -35,7 +37,9 @@ export function ChangedThisConversation({
   if (groups.length === 0 && !unrecorded) return null;
 
   const standing = groups.filter((group) => !group.undone);
-  const fileCount = new Set(groups.flatMap((group) => group.files.map((file) => file.path))).size;
+  const fileCount = filesOf(groups);
+  const allUndone = groups.length > 0 && standing.length === 0 && !unrecorded;
+  const savedWords = allUndone ? t('allUndone') : standing.length < groups.length ? t('savedCount', { count: filesOf(standing) }) : t('savedInFolder');
   const blocked = turnRunning || undoing !== null;
   const refusedPaths = refused.flatMap((group) => group.edited);
   // What the agent made leads; the file count and the saved state stay beside it.
@@ -52,7 +56,7 @@ export function ChangedThisConversation({
         aria-label={t('heading')}
         className="flex items-center justify-between gap-2 px-1 text-label tracking-label text-[color:var(--color-text-tertiary)]"
       >
-        <p data-testid="agent-undo-saved-line" className="min-w-0 truncate">{t('savedCount', { count: fileCount })}</p>
+        <p data-testid="agent-undo-saved-line" className="min-w-0 truncate">{allUndone ? savedWords : t('savedCount', { count: filesOf(standing) })}</p>
         <button
           type="button"
           data-testid="agent-undo-reopen"
@@ -85,7 +89,7 @@ export function ChangedThisConversation({
             {t('fileCount', { count: fileCount })}
           </span>
           <span data-testid="agent-undo-saved" className="ml-2 text-label tracking-label font-normal text-[color:var(--color-text-tertiary)]">
-            {t('savedInFolder')}
+            {savedWords}
           </span>
         </p>
         {/* The panel's primary act, outlined: the conversation's Send keeps the one indigo fill. */}
