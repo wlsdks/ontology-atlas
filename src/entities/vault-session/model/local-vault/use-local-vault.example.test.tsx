@@ -71,7 +71,7 @@ async function openedExample() {
   const hook = renderHook(() => useLocalVaultInternal());
   await waitFor(() => expect(hook.result.current.restoreAttempted).toBe(true));
   vi.clearAllMocks();
-  act(() => hook.result.current.openExample(example));
+  await act(() => hook.result.current.openExample(Promise.resolve(example)));
   return hook;
 }
 
@@ -130,5 +130,45 @@ describe('the example', () => {
     expect(hook.result.current.example).toBe(false);
     expect(hook.result.current.manifest?.docs).toEqual([]);
     expect(hook.result.current.fileHandles.has('capabilities/refund')).toBe(false);
+  });
+
+  it('stays shut when a folder is chosen while it is still being fetched', async () => {
+    const hook = renderHook(() => useLocalVaultInternal());
+    await waitFor(() => expect(hook.result.current.restoreAttempted).toBe(true));
+    let deliver: (source: StaticVaultSource) => void = () => {};
+    const pending = new Promise<StaticVaultSource | null>((resolve) => { deliver = resolve; });
+    let opening: Promise<string> = Promise.resolve('');
+    act(() => { opening = hook.result.current.openExample(pending); });
+    await act(() => hook.result.current.openRecent(folder('/Users/me/shop')));
+    await act(async () => deliver(example));
+
+    await expect(opening).resolves.toBe('superseded');
+    expect(hook.result.current.example).toBe(false);
+    expect(hook.result.current.manifest?.docs).toEqual([]);
+  });
+
+  it('says so when the example could not be fetched, and changes nothing', async () => {
+    const hook = renderHook(() => useLocalVaultInternal());
+    await waitFor(() => expect(hook.result.current.restoreAttempted).toBe(true));
+
+    let opening = '';
+    await act(async () => { opening = await hook.result.current.openExample(Promise.resolve(null)); });
+
+    expect(opening).toBe('missing');
+    expect(hook.result.current.example).toBe(false);
+    expect(hook.result.current.status).toBe('idle');
+  });
+
+  it('keeps the example named while a known folder that has gone missing fails to open', async () => {
+    const hook = await openedExample();
+    tauri.tauriVaultPathExists.mockResolvedValueOnce(false);
+
+    await act(() => hook.result.current.openRecent(folder('/Users/me/gone')));
+
+    expect(hook.result.current.status).toBe('error');
+    expect(hook.result.current.errorCode).toBe('path-missing');
+    expect(hook.result.current.example).toBe(true);
+    expect(store.putLocalFsHandle).not.toHaveBeenCalled();
+    expect(store.deleteLocalFsHandle).not.toHaveBeenCalled();
   });
 });

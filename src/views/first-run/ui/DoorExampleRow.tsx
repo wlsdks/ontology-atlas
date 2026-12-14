@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useLocale, useTranslations } from "use-intl";
-import { bundledSamples, type StaticVaultSource } from "@/entities/docs-vault";
+import { bundledSamples } from "@/entities/docs-vault";
+import type { LocalVaultActions } from "@/entities/vault-session";
 import { AtlasIcon } from "@/shared/ui/atlas-icon/atlas-icon";
 import { controlClass } from "@/shared/ui/control-class";
 
@@ -13,7 +14,7 @@ type ExampleLoad = "idle" | "loading" | "failed";
  * press, never before, and handed to `onOpen`; a failed fetch keeps the door and says so with
  * Try again. Nothing here writes to disk, IndexedDB or the folder list.
  */
-export function DoorExampleRow({ busy, onOpen }: { busy: boolean; onOpen: (example: StaticVaultSource) => void }) {
+export function DoorExampleRow({ busy, onOpen }: { busy: boolean; onOpen: LocalVaultActions['openExample'] }) {
   const t = useTranslations("firstRun.example");
   const locale = useLocale();
   const [load, setLoad] = useState<ExampleLoad>("idle");
@@ -25,16 +26,12 @@ export function DoorExampleRow({ busy, onOpen }: { busy: boolean; onOpen: (examp
     };
   }, []);
 
+  // The session takes the fetch at the press, so a folder chosen while it loads still wins.
   const open = async (again: boolean) => {
     setLoad("loading");
-    const example = again ? await bundledSamples.retry(EXAMPLE, locale) : await bundledSamples.load(EXAMPLE, locale);
+    const opening = await onOpen(again ? bundledSamples.retry(EXAMPLE, locale) : bundledSamples.load(EXAMPLE, locale));
     if (!mounted.current) return;
-    if (example) {
-      setLoad("idle");
-      onOpen(example);
-    } else {
-      setLoad("failed");
-    }
+    setLoad(opening === "missing" ? "failed" : "idle");
   };
 
   return (

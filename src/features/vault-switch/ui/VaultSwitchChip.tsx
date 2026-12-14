@@ -252,7 +252,8 @@ export function VaultSwitchChip({ place, onNew }: { place: FolderCrumbPlace; onN
   /* The chip stays, marked busy, while the next folder opens, so the rail items do not jump. */
   const handle = vault.handle;
   // The bundled example has no folder behind it: the chip names it Example, and its menu leads to the person's own folder.
-  const example = vault.example && vaultStatus === 'loaded';
+  // It keeps that name while a folder opens from it, and when that folder fails, so the chip never drops out.
+  const example = vault.example && (vaultStatus === 'loaded' || vaultStatus === 'opening' || vaultStatus === 'error');
   if (!example && (!handle || (vaultStatus !== 'loaded' && !busy))) return null;
 
   // The absolute path is knowable only on the desktop - a web FSA handle has no path.

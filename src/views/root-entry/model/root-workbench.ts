@@ -1,5 +1,5 @@
 import { useSyncExternalStore, type ComponentType } from 'react';
-import type { StaticVaultSource } from '@/entities/docs-vault';
+import type { LocalVaultActions } from '@/entities/vault-session';
 import type { HomeSearch } from '@/shared/lib/navigation/screen-searches';
 
 /**
@@ -10,7 +10,7 @@ import type { HomeSearch } from '@/shared/lib/navigation/screen-searches';
 export interface RootWorkbenchViews {
   HomePage: ComponentType<{ search: HomeSearch }>;
   /** With `onOpenExample`, the door's Open group offers the bundled example. */
-  FirstRunPage: ComponentType<{ onOpenExample?: (example: StaticVaultSource) => void }>;
+  FirstRunPage: ComponentType<{ onOpenExample?: LocalVaultActions['openExample'] }>;
 }
 
 let views: RootWorkbenchViews | null = null;

@@ -1,5 +1,8 @@
 import type { StaticVaultSource, VaultManifest } from '@/entities/docs-vault';
 
+/** How a press of the example ended: opened, not fetched, or overtaken by a folder chosen after it. */
+export type ExampleOpening = 'opened' | 'missing' | 'superseded';
+
 /** A write asked of the bundled example, which has no folder behind it. */
 export class ExampleReadOnlyError extends Error {
   constructor() {

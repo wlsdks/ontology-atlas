@@ -2,9 +2,8 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "
 import { CircleHelp, FolderPlus } from "lucide-react";
 import { Link } from '@/shared/ui/routing/link';
 import { useTranslations } from "use-intl";
-import type { StaticVaultSource } from "@/entities/docs-vault";
 import type { LocalFsHandleRecord } from "@/entities/local-fs-handle";
-import { useLocalVault } from "@/entities/vault-session";
+import { useLocalVault, type LocalVaultActions } from "@/entities/vault-session";
 import { DoorRecentVaultList, recentVaultRowKey } from "@/features/vault-switch";
 import { BuildFromCodeConfirmDialog } from "@/features/first-run-starter";
 import { CodeExplainerDialog, DEFAULT_FOLDER_NAME, NewFolderSteps, useNewFolder, type NewFolderHolds, type NewFolderPlacedKind } from "@/widgets/new-folder";
@@ -41,7 +40,7 @@ const SECTION_HEADING = "text-body font-[var(--font-weight-strong)] text-[color:
  * `onOpenExample`, Open also offers the bundled example, first on a true first run and after the
  * known folders otherwise; the session that receives it holds it in memory, read only.
  */
-export function FirstRunPage({ onOpenExample }: { onOpenExample?: (example: StaticVaultSource) => void } = {}) {
+export function FirstRunPage({ onOpenExample }: { onOpenExample?: LocalVaultActions['openExample'] } = {}) {
   const [chooserHelpOpen, setChooserHelpOpen] = useState(false);
   const t = useTranslations("firstRun");
   const tBriefing = useTranslations("gitBriefing");
