@@ -138,6 +138,10 @@ the undo.
   reads the folder again and draws, of the lines sent, how many were settled
   or removed, became questions, need a run, or are unchanged. A person's own
   edit during the turn is counted with the agent's.
+  With no agent ready the button stays pressable, reads "Connect an agent to
+  check against the code" and opens Agents on its chat agents tab
+  (2026-12-14). The band's columns start at its top, so it takes its tallest
+  column's height.
 - **Record the answer** (a question row) sends the question and the answer as
   typed; the agent writes what the answer establishes into the document
   followed by "(a person's answer, DATE)", with no name, and removes the
@@ -147,7 +151,8 @@ the undo.
   whether the line left its document or is still open there. A reserved
   document has no field, nor do its lines: the
   reserved sentence and **Open the document**, where the review controls clear
-  it. The typed text stays in its field until its turn starts; a request the
+  it. In the bundled example, which is read only, every answer field is
+  disabled and says that answers are written in your own folder. The typed text stays in its field until its turn starts; a request the
   agent does not start, or one whose dock is closed before it starts, leaves
   it there.
 - **Copy N as a checklist** sits in the For you bin and puts

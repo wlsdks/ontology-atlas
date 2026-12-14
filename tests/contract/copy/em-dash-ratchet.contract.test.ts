@@ -74,13 +74,14 @@ describe("em-dash ratchet — user-facing copy", () => {
  * a ban fits better than a cap.
  */
 /**
- * Documents rendered on screen carry no dash: `samples/storefront/**`, `docs/guide/**`,
- * `docs/ontology/**`, `docs/CHANGELOG.md`. The boundary is whether a user reads it; the append-only
- * decisions ledger and agent-facing docs are excluded.
+ * Documents rendered on screen carry no dash: `samples/storefront/**` and its `storefront.ko/`
+ * overlay, `docs/guide/**`, `docs/ontology/**`, `docs/CHANGELOG.md`. The boundary is whether a user
+ * reads it; the append-only decisions ledger and agent-facing docs are excluded.
  */
 describe("em dash — documents rendered on screen", () => {
   const RENDERED_DOC_ROOTS = [
     join(REPO_ROOT, "samples", "storefront"),
+    join(REPO_ROOT, "samples", "storefront.ko"),
     join(REPO_ROOT, "docs", "guide"),
     join(REPO_ROOT, "docs", "ontology"),
   ];

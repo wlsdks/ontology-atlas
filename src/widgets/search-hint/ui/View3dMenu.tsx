@@ -74,8 +74,6 @@ export interface ViewMenuActions {
 }
 
 interface ViewMenuToggle {
-  /** Unread: the menu names the lens itself (`viewMenuRecent`). */
-  label?: string;
   hint?: string;
   pressed: boolean;
   disabled: boolean;

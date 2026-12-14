@@ -38,8 +38,9 @@ The folder's own files decide, never a setting (`describeVaultShape`):
   while it holds none, so a folder of only broken documents opens where its
   problems are listed. A codebase folder and the website never show Today,
   Flow, Measures or Deliverables: in the app their address moves a codebase
-  folder to its map, so switching folders never lands on a dead end, and the
-  website answers with the not-found screen.
+  folder to its map, so switching folders never lands on a dead end, and a
+  notice says why ("Measures is only in an organization folder, so this opened
+  the map of {folder}."); the website answers with the not-found screen.
 - An empty folder, or no folder, shows the codebase rail.
 
 `g t` goes to Today, `g n` to the Map, `g f` to Flow, `g o` to Organization

@@ -129,6 +129,12 @@ export const DESTINATION_ADDRESS: Record<DestinationId, AppAddress> = {
  */
 export const AGENTS_MODELS_ADDRESS: AppAddress = { to: '/$locale/agents/', search: { tab: 'models' } };
 
+/**
+ * The Agents chat-agents tab, named in the address: a plain `/agents/` lands on MCP for a folder
+ * no agent reads yet, so every door that asks for the agent answering beside the map opens this.
+ */
+export const AGENTS_CHAT_ADDRESS: AppAddress = { to: '/$locale/agents/', search: { tab: 'agents' } };
+
 export const MCP_CONNECTORS_ADDRESS = withSearch(DESTINATION_ADDRESS.mcp, { mcp: 'connectors' });
 
 export const NAV_LEADER_KEY = 'g';

@@ -12,8 +12,13 @@ routes: [/agents]
 
 The page's tabs are Chat agents, MCP and Models, in the order of
 `src/views/agents/lib/agents-tab-state.ts`. `?tab=mcp` (or the old `?mcp=connectors` and
-`?install=` addresses) selects MCP, `?tab=models` selects Models; a missing or unknown value
-opens Chat agents.
+`?install=` addresses) selects MCP, `?tab=models` selects Models, `?tab=agents` selects Chat
+agents. Without `?tab=` the page opens on its landing tab (`landingTabOf`): MCP for an open folder
+whose agents read nothing yet (neither `.mcp.json` nor `.codex/config.toml` connects it), since one
+Connect there lets a coding agent read the map before it works; otherwise, with no folder, and
+before the folder's config files are read, Chat agents. Doors that ask for a chat agent (the map
+dock, a chat that failed to launch, Unknowns' check) name `?tab=agents`
+(`AGENTS_CHAT_ADDRESS` in `src/shared/config/destinations.ts`).
 
 **One sentence on what this screen does**: which agents can reach this folder, and by which of
 its two paths: a conversation inside the app (Chat agents), or MCP from the agent's own
@@ -43,7 +48,7 @@ Agents door lands here.
 **MCP** opens with this folder's server band: the folder path, whether the app carries the
 server, when the folder was last read and how many agents are connected, with Check connections
 again (the restart step, the connection status those files add up to and the first-contact
-proof packet, in one dialog) and Copy check prompt. Below it, the four config targets (Claude
+proof packet, in one dialog) and Copy a question that tests the connection. Below it, the four config targets (Claude
 Code, Codex, Cursor, Antigravity) list beside the chosen one's detail, drawn as its file: the
 path, what Atlas does with it, the exact entry (launching the app's bundled server) and one press: Connect (which writes the folder's MCP entry into Claude Code's
 `.mcp.json` or Codex's `.codex/config.toml`), Copy the corrected config when the file is
@@ -120,7 +125,7 @@ own. The rail tile, the composer's limit note and the mapping row read them.
 
 **Where MCP lives**: MCP is **attached to the folder**, not the screen, so an agent connected over MCP needs none of the chat launch machinery. It has its own tab: the folder's server, the four config targets with the file each one writes, and the outside servers the in-app chat uses. An agent's chat detail names its MCP path and opens that tab on it (`docs/records/decisions/2026-12-11-agents-three-tabs-54365be5-4344-4491-b235-69d76c894f36.md`).
 
-**Layout.** Three tabs: Chat agents (default), MCP (`?tab=mcp`) and Models (`?tab=models`). Chat agents is as tall as the window: a 280 to 360px list (on this computer, then available to install, with a name search) scrolls in its own column beside the chosen agent's detail: its state, one primary press, the connection check, the steps install, sign in, chat, and its MCP path. MCP holds the folder's server band, the config targets beside the chosen one's detail, then the outside MCP servers. Chat agents and MCP are work areas and wear the title bar's own box, `PAGE_FRAME` (2026-12-12): their edges stand at the bar's folder name and its right edge (104 at 1440, 232 at 1920), and a wider window adds equal margins. The Models tab keeps `PAGE_FRAME_FORM`, the 960px column centred at every width.
+**Layout.** Three tabs: Chat agents (`?tab=agents`), MCP (`?tab=mcp`) and Models (`?tab=models`). Chat agents is as tall as the window: a 280 to 360px list (on this computer, then available to install, with a name search) scrolls in its own column beside the chosen agent's detail: its state, one primary press, the connection check, the steps install, sign in, chat, and its MCP path. MCP holds the folder's server band, the config targets beside the chosen one's detail, then the outside MCP servers. Chat agents and MCP are work areas and wear the title bar's own box, `PAGE_FRAME` (2026-12-12): their edges stand at the bar's folder name and its right edge (104 at 1440, 232 at 1920), and a wider window adds equal margins. The Models tab keeps `PAGE_FRAME_FORM`, the 960px column centred at every width.
 
 Coding-tool mode lists exclude presets that bypass the permission checkpoint,
 including Codex's workspace-write preset. Codex starts in read-only mode; the
@@ -162,7 +167,7 @@ and with whose key. The strip reads Agents | Models. Decision:
   reader hears "key ending …"); a pasted draft lives only while its row is open.
   Saved-key lookups show their pending state per row and complete independently. A slow
   vendor lookup or experimental external-check lookup does not hold back other controls.
-- **External check** — the Jev evidence check, labelled experimental: a separate Keychain key,
+- **External check** — Check a sentence against its source (Jev), labelled experimental: a separate Keychain key,
   a pasted claim and passage (held read-only while a request is out), the exact JSON request on
   screen before the one press that sends it to `api.typesafe.ai` (the Rust bridge refuses any
   other shape and runs off the main thread), an audit line reserved first that counts pasted

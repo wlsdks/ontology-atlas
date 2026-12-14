@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ReviewQueueRow } from "@/entities/docs-vault";
 import type { KnowledgeGraphNode } from "@/entities/knowledge-graph";
-import { buildProjectToCheck, selectVisibleGroups, selectVisibleRows, type ProjectToCheckInput, type ToCheckRow } from "./project-to-check";
+import { buildProjectToCheck, type ProjectToCheckInput, type ToCheckRow } from "./project-to-check";
 
 const SLUG = "shop";
 
@@ -30,7 +30,6 @@ function input(overrides: Partial<ProjectToCheckInput>): ProjectToCheckInput {
   };
 }
 
-const row = (reason: ToCheckRow["reason"], name: string): ToCheckRow => ({ reason, nodeId: name, docSlug: null, name, kind: "capability", domainName: null });
 const reasonsOf = (rows: readonly ToCheckRow[]) => rows.map((r) => r.reason);
 
 describe("buildProjectToCheck", () => {
@@ -115,7 +114,7 @@ describe("buildProjectToCheck", () => {
         ]),
       }),
     );
-    expect(selectVisibleRows(result.conceptRows, 3).map((r) => [r.reason, r.nodeId])).toEqual([
+    expect(result.conceptRows.map((r) => [r.reason, r.nodeId])).toEqual([
       ["raised", "capability:pay"],
       ["definition-missing", "capability:ship"],
     ]);
@@ -128,51 +127,5 @@ describe("buildProjectToCheck", () => {
     const findingsBySlug = new Map([["docs/a", { findings: ["definition-missing"] }]]);
     const { rows } = buildProjectToCheck(input({ nodes, findingsBySlug, domainNameById: new Map([["capability:a", "Orders"]]) }));
     expect(rows[0]?.domainName).toBe("Orders");
-  });
-});
-
-describe("selectVisibleRows", () => {
-  it("holds one reason to two of three slots while another reason has a row waiting", () => {
-    const rows = [row("stale", "s1"), row("stale", "s2"), row("stale", "s3"), row("definition-missing", "d1")];
-    expect(selectVisibleRows(rows, 3).map((r) => r.name)).toEqual(["s1", "s2", "d1"]);
-  });
-
-  it("gives the third slot back to a held reason when nothing else waits", () => {
-    const rows = [row("stale", "s1"), row("stale", "s2"), row("stale", "s3")];
-    expect(selectVisibleRows(rows, 3).map((r) => r.name)).toEqual(["s1", "s2", "s3"]);
-  });
-
-  it("keeps rank order across three reasons", () => {
-    const rows = [row("raised", "r1"), row("raised", "r2"), row("raised", "r3"), row("stale", "s1"), row("definition-missing", "d1")];
-    expect(selectVisibleRows(rows, 3).map((r) => r.name)).toEqual(["r1", "r2", "s1"]);
-  });
-
-  it("holds each reason to two while another waits, whatever the slot count", () => {
-    const rows = [row("stale", "s1"), row("stale", "s2"), row("stale", "s3"), row("stale", "s4"), row("definition-missing", "d1"), row("definition-missing", "d2")];
-    expect(selectVisibleRows(rows, 6).map((r) => r.name)).toEqual(["s1", "s2", "s3", "s4", "d1", "d2"]);
-    expect(selectVisibleRows(rows, 4).map((r) => r.name)).toEqual(["s1", "s2", "d1", "d2"]);
-  });
-
-  it("shows fewer rows than slots when fewer exist", () => {
-    expect(selectVisibleRows([row("stale", "s1")], 3)).toHaveLength(1);
-    expect(selectVisibleRows([], 3)).toEqual([]);
-  });
-});
-
-describe("selectVisibleGroups", () => {
-  it("puts the visible rows under one header per reason, each counting all of its rows", () => {
-    const rows = [row("stale", "s1"), row("definition-missing", "d1"), row("definition-missing", "d2"), row("definition-missing", "d3"), row("definition-missing", "d4")];
-    expect(selectVisibleGroups(rows, 3).map((group) => [group.reason, group.total, group.rows.map((each) => each.nodeId)])).toEqual([
-      ["stale", 1, ["s1"]],
-      ["definition-missing", 4, ["d1", "d2"]],
-    ]);
-  });
-
-  it("keeps the header and count of a reason none of whose rows fit", () => {
-    const rows = [row("raised", "r1"), row("raised", "r2"), row("stale", "s1")];
-    expect(selectVisibleGroups(rows, 2).map((group) => [group.reason, group.total, group.rows.length])).toEqual([
-      ["raised", 2, 2],
-      ["stale", 1, 0],
-    ]);
   });
 });
