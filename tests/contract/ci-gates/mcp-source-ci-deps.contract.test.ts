@@ -77,17 +77,39 @@ describe("CI builds the MCP program the contract tests start once per run", () =
     }
   });
 
-  it("lets each lane that starts the program download it instead of building it", () => {
+  // A lane starts beside the build and waits only before its download, so the wait must name the
+  // builder exactly: a wrong name or artifact would wait for nothing, and a lane without the wait
+  // would download before the program exists.
+  it("lets each lane that starts the program wait for the build's artifact, then download it", () => {
+    const builderName = /^    name: (.+)$/m.exec(builder)?.[1];
+    expect(builderName).toBe("MCP program");
     for (const lane of ["gates", "unit", "mcp"]) {
       const job = jobBlock(workflow, lane);
-      expect(job, `${lane} does not wait for the build`).toMatch(/^    needs: \[plan, mcp-program\]$/m);
+      expect(job, `${lane} waits for the whole build job instead of its artifact`).toMatch(/^    needs: plan$/m);
+      expect(job, `${lane} cannot read the run's jobs and artifacts`).toMatch(/^    permissions:\n      actions: read\n      contents: read$/m);
       expect(job, `${lane} builds the program itself`).not.toMatch(/mcp:build-binary|build-mcp-binary|actions\/cache\/(?:save|restore)@/);
-      expect(step(job, "Download the MCP program"), `${lane} lost its download`).toContain("name: mcp-program");
+      const download = step(job, "Download the MCP program");
+      expect(download, `${lane} lost its download`).toContain("name: mcp-program");
+      const wait = step(job, "Wait for the MCP program");
+      expect(wait, `${lane} downloads without waiting for the build`).toContain("node scripts/ci/wait-for-run-artifact.mjs");
+      expect(wait).toContain(`--job="${builderName}"`);
+      expect(wait).toContain("--artifact=mcp-program");
+      expect(wait).toContain('--run-id="$GITHUB_RUN_ID"');
+      expect(/^\s+if: (.*)$/m.exec(wait)?.[1], `${lane} downloads on a run it did not wait on`).toBe(/^\s+if: (.*)$/m.exec(download)?.[1]);
+      // The job's ceiling makes room for the wait; the lane's work keeps a ceiling of its own, so a hang
+      // there goes red as soon as it did before the wait existed.
+      const minutes = (text: string) => Number(/^\s+timeout-minutes: (\d+)$/m.exec(text)?.[1] ?? NaN);
+      const work = job.split(/(?=^ {6}- name: )/m).filter((entry) => entry.includes("scripts/ci/run-ci-lane.mjs"));
+      expect(work.length, `${lane} lost its work step`).toBeGreaterThan(0);
+      for (const entry of work) {
+        expect(minutes(entry), `${lane} work has no ceiling of its own`).toBeGreaterThan(0);
+        expect(minutes(job), `${lane} cannot fit its wait and its work`).toBeGreaterThanOrEqual(minutes(wait) + minutes(entry));
+      }
       const ready = step(job, "Make the MCP program runnable after the checkout");
       expect(ready, `${lane} would start a program without its file mode or dated before the checkout`).toContain(
         `chmod +x ${PROGRAM} && touch ${PROGRAM}`,
       );
-      const order = ["Checkout", "Download the MCP program", "Make the MCP program runnable after the checkout"].map((name) =>
+      const order = ["Checkout", "Wait for the MCP program", "Download the MCP program", "Make the MCP program runnable after the checkout"].map((name) =>
         job.indexOf(`      - name: ${name}\n`),
       );
       expect(order, `${lane} dates the program before the checkout writes its sources`).toEqual([...order].sort((a, b) => a - b));

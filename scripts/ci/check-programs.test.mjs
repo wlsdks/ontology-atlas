@@ -129,7 +129,7 @@ describe('the platform each lane is generated for', () => {
 
   it('reads each lane\'s platform from the runs-on of the job that calls it', () => {
     assert.deepEqual(Object.fromEntries(lanePlatforms(inputs.workflowTexts)), {
-      e2e: 'darwin', gates: 'linux', mcp: 'linux', perf: 'linux', static: 'darwin', unit: 'linux', web: 'darwin',
+      e2e: 'darwin', gates: 'linux', mcp: 'linux', perf: 'linux', 'program-size': 'linux', static: 'darwin', unit: 'linux', web: 'darwin',
     });
   });
 

@@ -101,7 +101,8 @@ export const FULL_LANE_COMMANDS = Object.freeze({
     'pnpm docs:links',
     'pnpm docs:meta',
     'pnpm docs:move -- --check',
-    // The release MCP program stays within its size ceiling; the gates lane builds that program first.
+    // The release MCP program stays within its size ceiling. The gates lane plans it and the
+    // `MCP program size` job runs it, beside the lane (`programSizePlanned`).
     PROGRAM_SIZE_COMMAND,
   ]),
   unit: Object.freeze(['pnpm knip', 'pnpm test:run']),
@@ -925,6 +926,33 @@ export function decodePlan(encoded) {
   return validatePlan(plan);
 }
 
+/**
+ * Whether the release program's size check runs: the gates lane plans it, and its fat-LTO build runs
+ * in a job of its own so the other gates finish without waiting for it.
+ */
+export function programSizePlanned(plan) {
+  if (plan.reusedFrom) return false;
+  const { gates } = plan.lanes;
+  return (plan.full ? FULL_LANE_COMMANDS.gates : gates.run ? gates.commands : []).includes(PROGRAM_SIZE_COMMAND);
+}
+
+/** The gates lane's own commands: every planned gate but the size check its own job runs. */
+export function gatesLaneCommands(commands) {
+  return commands.filter((command) => command !== PROGRAM_SIZE_COMMAND);
+}
+
+/** Gates that read the Rust workspace with `cargo metadata`, beside each other (`CONCURRENT_COMMANDS`). */
+export const CARGO_METADATA_GATES = Object.freeze(['pnpm licenses:check', 'pnpm notice:check']);
+
+/**
+ * Whether the gates lane starts cargo, so its job installs the pinned toolchain first: two gates
+ * started side by side would each install it and one would fail renaming the other's download.
+ */
+export function gatesUseCargo(commands) {
+  const own = gatesLaneCommands(commands);
+  return compilesRust(own) || own.some((command) => CARGO_METADATA_GATES.includes(command));
+}
+
 export function needsMcpProgram(plan) {
   const { gates, unit, mcp } = plan.lanes;
   return (gates.run && gates.needsMcp) || (unit.mode !== 'skip' && unit.needsMcp) || mcp.mode !== 'skip';
@@ -949,7 +977,9 @@ function emit(plan, base = null) {
     reused: plan.reusedFrom?.run ?? '',
     gates: gates.run,
     gates_needs_mcp: gates.needsMcp,
-    gates_compiles_rust: compilesRust(gates.commands),
+    gates_compiles_rust: compilesRust(gatesLaneCommands(gates.commands)),
+    gates_uses_cargo: gatesUseCargo(gates.commands),
+    program_size: programSizePlanned(plan),
     unit: unit.mode,
     unit_needs_mcp: unit.needsMcp,
     unit_sharded: unitUsesAllShards(unit),

@@ -1149,9 +1149,9 @@ describe("landing: draft, ready_for_review, and the merge group", () => {
     const checks = all.find((w) => w.name === "checks.yml")!.source;
     const header = jobHeader(checks, "required");
     expect(header).toContain("    name: Required checks\n");
-    expect(header).toContain("    needs: [plan, gates, unit-required, mcp]\n");
+    expect(header).toContain("    needs: [plan, gates, mcp-program-size, unit-required, mcp]\n");
     const job = jobBlock(checks, "required");
-    for (const [variable, lane] of [["PLAN", "plan"], ["GATES", "gates"], ["UNIT", "unit-required"], ["MCP", "mcp"]]) {
+    for (const [variable, lane] of [["PLAN", "plan"], ["GATES", "gates"], ["SIZE", "mcp-program-size"], ["UNIT", "unit-required"], ["MCP", "mcp"]]) {
       expect(job, `${lane} is not read`).toContain(`${variable}: \${{ needs.${lane}.result }}`);
       expect(job, `${lane} is not compared`).toContain(`=$${variable}"`);
     }
@@ -1174,7 +1174,15 @@ describe("landing: draft, ready_for_review, and the merge group", () => {
       "contents: read",
       "pull-requests: read",
     ]);
-    expect(checks.match(/^    permissions:/gm), "only the plan job widens the token").toHaveLength(1);
+    // Besides the plan, only a lane that waits for the MCP program's artifact reads the run, and only that.
+    const widened = [...checks.matchAll(/^  ([A-Za-z0-9_-]+):\n(?:    .*\n)*?    permissions:\n/gm)].map((match) => match[1]);
+    expect(widened.sort(), "a job other than the plan and the waiting lanes widens the token").toEqual(["gates", "mcp", "plan", "unit"]);
+    expect(checks.match(/^    permissions:/gm), "a job widens the token where this scan cannot see it").toHaveLength(widened.length);
+    for (const lane of ["gates", "unit", "mcp"]) {
+      const lanePermissions = /^    permissions:\n((?:      .*\n?)*)/m.exec(jobHeader(checks, lane))?.[1] ?? "";
+      expect(lanePermissions.trim().split("\n").map((line) => line.trim()).sort(), `${lane} reads more than the run`).toEqual(["actions: read", "contents: read"]);
+      expect(jobBlock(checks, lane), `${lane} reads the run for nothing`).toContain("node scripts/ci/wait-for-run-artifact.mjs");
+    }
     const plan = jobBlock(checks, "plan");
     const find = plan.slice(plan.indexOf("      - name: Find a passing run of this tree\n"), plan.indexOf("      - name: Build impact plan\n"));
     expect(find).toContain("        if: github.event_name == 'push'\n");
