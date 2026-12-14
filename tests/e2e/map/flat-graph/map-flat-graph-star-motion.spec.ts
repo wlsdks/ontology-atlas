@@ -40,7 +40,6 @@ const OVERVIEW_TITLES: readonly string[] = [
   "units domain:code-evidence",
   "units domain:human-workbench",
   "units domain:meaning-layer",
-  "units project:ontology-atlas",
 ];
 const OVERVIEW_CAPABILITY_NAMES: Record<string, { fewest: number; most: number }> = {
   "1410x840": { fewest: 12, most: 20 },
