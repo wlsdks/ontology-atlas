@@ -1,0 +1,161 @@
+name: Windows Signing Check
+
+# Proves the SignPath setup on a real installer before a release depends on it: build the installer,
+# have SignPath sign it with the test certificate, then check and install what came back. Nothing here
+# is published; people download only what `release-macos.yml` builds.
+#
+# Manual only, and only from `main`: the token lives in the `release-signing` environment, which
+# admits no other branch. No pull request can reach it, which is why this is not a job in
+# `windows-beta-check.yml`.
+#
+# SignPath trusts a request only when every job before it ran on a GitHub-hosted runner.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+jobs:
+  # Third-party build code runs here, so this job has no environment and no secret.
+  build:
+    name: Build the Windows installer
+    if: ${{ github.ref == 'refs/heads/main' }}
+    runs-on: windows-2022
+    # budget: 1550s (the same build in `release-macos.yml` took 1540 s)
+    timeout-minutes: 45
+    outputs:
+      artifact-id: ${{ steps.upload.outputs.artifact-id }}
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+
+      - name: Enable Corepack pnpm
+        shell: pwsh
+        run: |
+          corepack enable
+          corepack prepare pnpm@10.34.9 --activate
+          pnpm --version
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@6c977a6ca4077a0ceb28ffbe03f59d46e9ac8772 # master #182
+        with:
+          toolchain: 1.100.0
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build Windows NSIS installer
+        run: pnpm desktop:build:windows
+
+      # The artifact configuration refuses an installer whose product name or version differs, so
+      # read them here, where a mismatch costs no signing request.
+      - name: Read the installer's product name and version
+        id: version
+        shell: pwsh
+        run: |
+          $installer = @(Get-ChildItem "src-tauri/target/release/bundle/nsis/*-setup.exe")
+          if ($installer.Count -ne 1) { throw "Expected exactly one NSIS installer, found $($installer.Count)." }
+          $version = (Get-Content package.json | ConvertFrom-Json).version
+          $info = $installer[0].VersionInfo
+          "Product name '$($info.ProductName)', product version '$($info.ProductVersion)'."
+          if ("$($info.ProductName)".Trim() -ne "Ontology Atlas") { throw "The installer's product name is '$($info.ProductName)'." }
+          if ("$($info.ProductVersion)".Trim() -ne $version) { throw "The installer's product version is '$($info.ProductVersion)', not '$version'." }
+          "version=$version" >> $env:GITHUB_OUTPUT
+
+      - name: Upload the unsigned installer
+        id: upload
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: windows-installer-unsigned
+          path: src-tauri/target/release/bundle/nsis/*-setup.exe
+          if-no-files-found: error
+          retention-days: 1
+
+  # The only job that receives the token. It checks out nothing and runs no repository code.
+  sign:
+    name: Sign with the SignPath test certificate
+    needs: build
+    environment: release-signing
+    runs-on: ubuntu-latest
+    # budget: 300s (estimated; the action itself gives up after 600 s)
+    timeout-minutes: 15
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: Submit the installer to SignPath
+        uses: SignPath/github-action-submit-signing-request@a2c5b60d9c75f073142b653c354b632eedce097b # v3.2
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: dbb561c0-1b43-49f8-a3e1-0286e8f5176d
+          project-slug: ontology-atlas
+          signing-policy-slug: test-signing
+          artifact-configuration-slug: windows-installer
+          github-artifact-id: ${{ needs.build.outputs.artifact-id }}
+          parameters: |
+            version: ${{ toJSON(needs.build.outputs.version) }}
+          wait-for-completion: true
+          output-artifact-directory: signed
+
+      - name: Upload the signed installer
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: windows-installer-test-signed
+          path: signed/*-setup.exe
+          if-no-files-found: error
+          retention-days: 1
+
+  verify:
+    name: Check and install the signed installer
+    needs: sign
+    runs-on: windows-2022
+    # budget: 180s (estimated: a download, a signature read and a silent install)
+    timeout-minutes: 10
+    steps:
+      - name: Download the signed installer
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: windows-installer-test-signed
+          path: signed
+
+      # The test certificate chains to no trusted root, so `Valid` is impossible here. A signer must be
+      # present and the file must still match what was signed.
+      - name: Require an intact signature
+        shell: pwsh
+        run: |
+          $installer = @(Get-ChildItem "signed/*-setup.exe")
+          if ($installer.Count -ne 1) { throw "Expected exactly one signed installer, found $($installer.Count)." }
+          $signature = Get-AuthenticodeSignature $installer[0].FullName
+          "Status $($signature.Status): $($signature.StatusMessage)"
+          "Signer: $($signature.SignerCertificate.Subject)"
+          if (-not $signature.SignerCertificate) { throw "SignPath returned an installer with no signature." }
+          if ($signature.Status -in @("NotSigned", "HashMismatch", "NotSupportedFileFormat")) {
+            throw "The returned signature is unusable: $($signature.Status)."
+          }
+
+      - name: Silent install
+        shell: pwsh
+        run: |
+          $installer = (Get-ChildItem "signed/*-setup.exe").FullName
+          $install = Start-Process $installer -ArgumentList '/S' -Wait -PassThru
+          if ($install.ExitCode -ne 0) { throw "NSIS silent install failed with exit $($install.ExitCode)." }
+          $app = Get-ChildItem $env:LOCALAPPDATA -Filter 'ontology-atlas.exe' -File -Recurse -ErrorAction SilentlyContinue |
+            Select-Object -First 1 -ExpandProperty FullName
+          if (-not $app) { throw "The installer completed but ontology-atlas.exe was not found." }
+          if (-not (Test-Path (Join-Path (Split-Path $app) 'ontology-atlas-mcp.exe'))) { throw "The installed app is missing ontology-atlas-mcp.exe." }
+          "Installed: $app"
