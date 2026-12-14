@@ -11,12 +11,13 @@ import { folderPreviewRows, type NewFolderHolds } from '@/widgets/new-folder';
 
 import type { DoorStarter } from './DoorStarterCards';
 import { doorExample, exampleScene } from './stage/door-examples';
-import { codeScene, emptyScene, organizationScene, placeholderScene, summaryScene, unreachedScene, vacantScene, type OrganizationNames, type PanelRowInput } from './stage/door-scene';
+import { codeScene, emptyScene, organizationScene, placeholderScene, summaryScene, unreachedScene, vacantScene, type OrganizationNames, type PanelRowInput, type StarterNames } from './stage/door-scene';
 import { StageKindMark } from './stage/StageKindMark';
 import { DoorScene, type DoorSceneSpec } from './stage/DoorScene';
 import { launchExample } from './stage/example-choice';
 
 const ORGANIZATION_NAMES = ['customer', 'operations', 'operationsHead', 'orderClerk', 'orderLedger', 'orderIntake', 'lateOrders', 'weeklyCounts', 'shipFast'] as const;
+const STARTER_NAMES = ['project', 'domain', 'capability', 'element'] as const;
 
 /** A starter the stage plays: `run` counts presses, so pressing again plays it from the start. */
 export interface DoorPreview {
@@ -61,13 +62,17 @@ function TypeLegend() {
 
 type Compose = DoorSceneSpec['compose'];
 
-/** The picture a starter's preview draws, from the rows its creation step would write; `organizationKey` holds the translated document names. */
-function previewComposer(starter: DoorStarter | null, rows: readonly PanelRowInput[], organizationKey: string): Compose | null {
+/** The picture a starter's preview draws, from the rows its creation step would write; `previewNamesKey` holds the names its concepts carry on the map. */
+function previewComposer(starter: DoorStarter | null, rows: readonly PanelRowInput[], previewNamesKey: string): Compose | null {
+  const values = previewNamesKey.split('\u0000');
+  const named = (keys: readonly string[]) => Object.fromEntries(keys.map((key, index) => [key, values[index]]));
   if (starter === 'code') return (width, height) => codeScene(width, height);
-  if (starter === 'empty') return (width, height) => emptyScene(rows, width, height);
+  if (starter === 'empty') {
+    const names = named(STARTER_NAMES) as StarterNames;
+    return (width, height) => emptyScene(rows, names, width, height);
+  }
   if (starter !== 'organization') return null;
-  const values = organizationKey.split('\u0000');
-  const names = Object.fromEntries(ORGANIZATION_NAMES.map((key, index) => [key, values[index]])) as unknown as OrganizationNames;
+  const names = named(ORGANIZATION_NAMES) as unknown as OrganizationNames;
   return (width, height) => organizationScene(rows, names, width, height);
 }
 
@@ -151,11 +156,11 @@ export function DoorStage({ firstRun, record, unreached = false, preview }: { fi
     },
     [example, namesKey],
   );
-  const organizationKey = ORGANIZATION_NAMES.map((key) => t(`preview.names.${key}`)).join('\u0000');
   const folderName = preview?.folderName ?? '';
   const starter = preview?.starter ?? null;
+  const previewNamesKey = (starter === 'empty' ? STARTER_NAMES.map((key) => t(`preview.starterNames.${key}`)) : ORGANIZATION_NAMES.map((key) => t(`preview.names.${key}`))).join('\u0000');
   const previewRows = usePreviewRows(starter, folderName, preview?.holds ?? 'map');
-  const composePreview = useMemo(() => previewComposer(starter, previewRows, organizationKey), [starter, previewRows, organizationKey]);
+  const composePreview = useMemo(() => previewComposer(starter, previewRows, previewNamesKey), [starter, previewRows, previewNamesKey]);
 
   const summary = record?.mapSummary;
   const picture = useMemo(() => (summary ? readVaultMapSummary(summary) : null), [summary]);

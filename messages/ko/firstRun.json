@@ -96,6 +96,12 @@
       "lateOrders": "늦은 주문",
       "weeklyCounts": "주간 주문 수",
       "shipFast": "이틀 안 출고"
+    },
+    "starterNames": {
+      "project": "내 프로젝트",
+      "domain": "예시 도메인",
+      "capability": "예시 역량",
+      "element": "예시 요소"
     }
   }
 }

@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { readVaultMapSummary, summarizeVaultMap, type MapSummaryDoc } from '@/shared/lib/vault-folder/map-summary/map-summary';
@@ -26,6 +28,8 @@ const NAMES = {
   customer: 'Customer', operations: 'Operations', operationsHead: 'Operations head', orderClerk: 'Order clerk', orderLedger: 'Order ledger',
   orderIntake: 'Order intake', lateOrders: 'Late orders', weeklyCounts: 'Weekly counts', shipFast: 'Ship in two days',
 };
+
+const STARTER = { project: 'My project', domain: 'Example domain', capability: 'Example capability', element: 'Example element' };
 
 /** The creation step's rows as the stage receives them, notes in English. */
 function previewRows(kind: 'organization' | 'empty', folderName: string, holds: NewFolderHolds = 'map'): PanelRowInput[] {
@@ -60,8 +64,8 @@ const SCENES: Record<string, (width: number, height: number) => ScenePicture> = 
   code: (width, height) => codeScene(width, height),
   organization: (width, height) => organizationScene(previewRows('organization', 'customer-organization'), NAMES, width, height),
   longName: (width, height) => organizationScene(previewRows('organization', 'customer-organization-claims-onboarding-2026'), NAMES, width, height),
-  empty: (width, height) => emptyScene(previewRows('empty', 'my-ontology'), width, height),
-  wiki: (width, height) => emptyScene(previewRows('empty', 'my-ontology', 'wiki'), width, height),
+  empty: (width, height) => emptyScene(previewRows('empty', 'my-ontology'), STARTER, width, height),
+  wiki: (width, height) => emptyScene(previewRows('empty', 'my-ontology', 'wiki'), STARTER, width, height),
 };
 
 /** The pictures a first run builds: the examples and the starters' previews. */
@@ -373,18 +377,29 @@ describe('the door stage pictures', () => {
   });
 
   it('sizes a preview panel to its widest row, lets a long folder name widen it only a little, and shows notes only where they fit', () => {
-    const picture = emptyScene(previewRows('empty', 'my-ontology'), 928, 748);
+    const picture = emptyScene(previewRows('empty', 'my-ontology'), STARTER, 928, 748);
     expect(picture.rows.find((row) => row.id === 'capabilities/example-capability.md')!.text).toBe('example-capability.md');
     expect(picture.rows.some((row) => row.note)).toBe(true);
-    expect(emptyScene(previewRows('empty', 'my-ontology'), 536, 512).rows.every((row) => row.note === null)).toBe(true);
+    expect(emptyScene(previewRows('empty', 'my-ontology'), STARTER, 536, 512).rows.every((row) => row.note === null)).toBe(true);
     const long = organizationScene(previewRows('organization', 'a'.repeat(60)), NAMES, 928, 748);
     expect(long.panel!.width).toBe(organizationScene(previewRows('organization', 'b'.repeat(90)), NAMES, 928, 748).panel!.width);
     expect(long.rows[0].text.endsWith('…/')).toBe(true);
   });
 
   it('leaves every place vacant for a folder that holds no starter concept', () => {
-    const picture = emptyScene(previewRows('empty', 'notes', 'wiki'), 928, 748);
+    const picture = emptyScene(previewRows('empty', 'notes', 'wiki'), STARTER, 928, 748);
     expect(picture.nodes.every((node) => node.ghost && node.label === null)).toBe(true);
     expect(picture.leads).toEqual([]);
+  });
+
+  it.each(['en', 'ko', 'ja', 'zh'])('names the starter in %s as the map of the folder it makes does', (locale) => {
+    const read = (path: string) => readFileSync(join(process.cwd(), path), 'utf8');
+    const shown = JSON.parse(read(`messages/${locale}/firstRun.json`)).preview.starterNames;
+    const files = { project: 'project.md', domain: 'domains/example-domain.md', capability: 'capabilities/example-capability.md', element: 'elements/example-element.md' };
+    for (const [concept, file] of Object.entries(files)) {
+      const frontmatter = read(`templates/starter-vault/${locale === 'ko' ? 'ko' : 'en'}/${file}`);
+      const named = frontmatter.match(new RegExp(`^display_${locale}: (.+)$`, 'm')) ?? frontmatter.match(/^title: (.+)$/m);
+      expect(shown[concept], file).toBe(named![1]);
+    }
   });
 });
