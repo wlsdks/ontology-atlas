@@ -5,6 +5,7 @@ import { Link } from '@/shared/ui/routing/link';
 import { GITHUB_REPO_URL } from '@/shared/config/site/social-links';
 import { cn } from '@/shared/lib/cn';
 import { buttonVariants } from '@/shared/ui';
+import { controlClass } from '@/shared/ui/control-class';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { GithubMark } from '@/shared/ui/marks/service-marks/github-mark';
 import { formatAssetSize, type MacosReleaseAsset, type WindowsReleaseAsset } from '../../lib/release/release-state';
@@ -58,6 +59,7 @@ const ACTIONS_STACK = 'max-sm:w-full max-sm:flex-col max-sm:items-stretch';
 
 export function DownloadActions({
   scope,
+  stacked = false,
   className,
   fileWins,
   primaryAsset,
@@ -66,6 +68,8 @@ export function DownloadActions({
   linuxPrimary,
 }: {
   scope: 'hero' | 'closing';
+  /** One filled control the block's full width, the other ways in as a row of links under it. */
+  stacked?: boolean;
   className?: string;
   fileWins: boolean;
   primaryAsset: MacosReleaseAsset | null;
@@ -78,18 +82,19 @@ export function DownloadActions({
   const macFilled = !windowsPrimary && !linuxPrimary;
   const id = TEST_IDS[scope];
   const outlinedPad = cn('px-4 sm:px-6', scope === 'hero' && 'min-[80rem]:px-4');
+  const outlined = stacked
+    ? controlClass({ shape: 'link', tone: 'accent', className: 'touch-hit-expand inline-flex items-center gap-1.5 text-body leading-body' })
+    : cn(buttonVariants({ variant: 'outline', size: 'lg' }), outlinedPad, HERO_CTA_WRAP);
+  const filled = cn(buttonVariants({ size: 'lg' }), HERO_CTA_WRAP, stacked && 'w-full justify-center');
 
   const macLink = primaryAsset ? (
     <a
+      key="mac"
       href={primaryAsset.downloadUrl}
       data-testid={macFilled ? id.cta : id.mac}
-      className={cn(
-        buttonVariants(macFilled ? { size: 'lg' } : { variant: 'outline', size: 'lg' }),
-        !macFilled && outlinedPad,
-        HERO_CTA_WRAP,
-      )}
+      className={macFilled ? filled : outlined}
     >
-      <Download size={ICON_SIZE.lg} aria-hidden />
+      <Download size={macFilled || !stacked ? ICON_SIZE.lg : ICON_SIZE.sm} aria-hidden />
       {t('primaryCtaPublished')}
       <AssetSize bytes={primaryAsset.sizeBytes} onFill={macFilled} />
     </a>
@@ -97,15 +102,12 @@ export function DownloadActions({
   /* As the outlined control the unsigned marker rides on the button: it is needed before downloading. */
   const windowsLink = windowsInstaller ? (
     <a
+      key="windows"
       href={windowsInstaller.downloadUrl}
       data-testid={windowsPrimary ? id.cta : id.windows}
-      className={cn(
-        buttonVariants(windowsPrimary ? { size: 'lg' } : { variant: 'outline', size: 'lg' }),
-        !windowsPrimary && outlinedPad,
-        HERO_CTA_WRAP,
-      )}
+      className={windowsPrimary ? filled : outlined}
     >
-      <Download size={ICON_SIZE.lg} aria-hidden />
+      <Download size={windowsPrimary || !stacked ? ICON_SIZE.lg : ICON_SIZE.sm} aria-hidden />
       {windowsPrimary ? (
         <>
           {t('windowsDownloadCta')}
@@ -125,61 +127,55 @@ export function DownloadActions({
   /* The three Linux files need a choice the hero cannot make, so it opens their card. */
   const linuxLink = linuxPrimary ? (
     <Link
+      key="linux"
       to="/$locale/download/"
       hash="linux"
       data-testid={id.cta}
-      className={cn(buttonVariants({ size: 'lg' }), HERO_CTA_WRAP)}
+      className={filled}
     >
       <Download size={ICON_SIZE.lg} aria-hidden />
       {t('heroLinuxCta')}
     </Link>
   ) : null;
 
-  return (
-    <div className={cn('flex flex-wrap items-center gap-3', ACTIONS_STACK, className)}>
-      {fileWins ? (
-        <>
-          {linuxLink}
-          {windowsPrimary ? windowsLink : null}
-          {macLink}
-          {windowsPrimary ? null : windowsLink}
-        </>
-      ) : (
-        <>
-          <SampleLink
-            to="/$locale/sample/"
-            data-testid={id.cta}
-            className={cn(buttonVariants({ size: 'lg' }), HERO_CTA_WRAP)}
-          >
+  const items = (
+    fileWins
+      ? [linuxLink, windowsPrimary ? windowsLink : null, macLink, windowsPrimary ? null : windowsLink]
+      : [
+          <SampleLink key="sample" to="/$locale/sample/" data-testid={id.cta} className={filled}>
             {t('sampleCta')}
-          </SampleLink>
+          </SampleLink>,
           <a
+            key="github"
             href={GITHUB_REPO_URL}
             target="_blank"
             rel="noreferrer noopener"
             data-testid={id.github}
-            className={cn(buttonVariants({ variant: 'outline', size: 'lg' }), outlinedPad, HERO_CTA_WRAP)}
+            className={outlined}
           >
             <GithubMark />
             {t('githubCta')}
-          </a>
-        </>
-      )}
-      {fileWins && scope === 'hero' ? (
-        <SampleLink
-          to="/$locale/sample/"
-          data-testid="gateway-hero-web-cta"
-          className={cn(
-            buttonVariants({ variant: 'outline', size: 'lg' }),
-            outlinedPad,
-            HERO_CTA_WRAP,
-          )}
-        >
-          {t('sampleCta')}
-        </SampleLink>
-      ) : null}
-    </div>
-  );
+          </a>,
+        ]
+  ).filter(Boolean);
+  if (fileWins && scope === 'hero') {
+    items.push(
+      <SampleLink key="web" to="/$locale/sample/" data-testid="gateway-hero-web-cta" className={outlined}>
+        {t('sampleCta')}
+      </SampleLink>,
+    );
+  }
+  const [first, ...rest] = items;
+
+  if (stacked) {
+    return (
+      <div className={cn('flex min-w-0 flex-col gap-3', className)}>
+        {first}
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2">{rest}</div>
+      </div>
+    );
+  }
+  return <div className={cn('flex flex-wrap items-center gap-3', ACTIONS_STACK, className)}>{items}</div>;
 }
 
 /**

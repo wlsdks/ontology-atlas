@@ -1,40 +1,45 @@
 /*
- * The website's Overview page. Only what the visitor presses moves here (a loop row's capture, the
- * OS control, Copy); the first screen's first frame is its final frame.
+ * The website's Overview page. The first screen's window plays once when first seen and ends on the
+ * frame the prerender shows (`HeroMotion`); elsewhere only what the visitor presses moves.
  */
 
 /*
- * The first screen: the headline, its lead and the download, then one window of the app as wide as
- * the first view lets it stay legible. `--overview-hero-rest` is everything else the first view holds
- * (the site header, the head with its controls and trust line, the gaps), so the picture gets the
- * remaining height. The window is never narrower than the page column where the capture fits in it,
- * never below 0.8 of the capture (992px), and never past the capture's own 1240px; when that width is
- * taller than the first view allows, the picture keeps its scale and crops its empty top and bottom
- * margins, keeping at least `--overview-hero-crop` of its height, so the legend stays whole. At
- * 1440×900 the window is the column, 1040px (0.84 of the capture). Below `md` the picture is the panel's 342×400 cut at 1:1,
- * under the download.
- *
- * `--overview-window-overhang` is how far the window runs past the column on each side, so the loop's
- * capture, the organization picture and the table end at the window's right edge.
+ * The first screen: the claim with the download beside it, then one window of the app, the page
+ * column wide (1040px at 1440, 0.84 of the capture), so the app's words stay legible. The window's
+ * frame keeps `--overview-hero-crop` of the capture's height, taking the empty map above the panel
+ * and below the legend in their 45:55 proportion, so the whole window and its steps fit a 900px
+ * first view. Below `md` the picture is the panel's 342×400 cut at 1:1, under the download.
  */
 .gateway-page {
-  --overview-hero-rest: 23.5rem;
   --overview-hero-crop: 0.92;
   --overview-column: min(calc(100vw - 2 * var(--gateway-origin)), var(--gateway-page-max));
-  --overview-window-width: min(
-    calc(100vw - 3rem),
-    max(62rem, min(77.5rem, max(var(--overview-column), calc((100svh - var(--overview-hero-rest)) * 1240 / 720))))
-  );
-  --overview-window-overhang: clamp(
-    0px,
-    calc((var(--overview-window-width) - var(--overview-column)) / 2),
-    calc(var(--gateway-origin) - 1.5rem)
-  );
 }
 
-/* On a phone the headline shares the window's width and left edge, so the two read as one block. */
+/*
+ * The head's three parts: the claim, its lead and the download. On a phone they stack, the claim a
+ * step smaller so each stored line takes at most two rows.
+ */
 .overview-hero-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "title" "lead" "download";
+  row-gap: 1rem;
   padding-top: 1.5rem;
+}
+
+.overview-hero-title {
+  grid-area: title;
+  font-size: var(--text-hero-lg);
+  line-height: var(--leading-hero-lg);
+}
+
+.overview-hero-lead {
+  grid-area: lead;
+}
+
+.overview-hero-download {
+  grid-area: download;
+  margin-top: 0.5rem;
 }
 
 .overview-hero-window,
@@ -53,78 +58,128 @@
   aspect-ratio: 344 / 402;
 }
 
+/* The frame crops the stage; the stage keeps the capture's own ratio, so every layer stays put. */
+.overview-hero-frame {
+  aspect-ratio: 1240 / calc(720 * var(--overview-hero-crop));
+}
+
+.overview-hero-frame > .overview-hero-stage {
+  translate: 0 calc((1 - var(--overview-hero-crop)) * -45%);
+}
+
+/*
+ * A page that will play paints the play's first frame (`HERO_MOTION_START`), the resting map alone,
+ * so the play begins without a jump; reduced motion and a page without scripts keep the last frame.
+ */
+@media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+  .overview-hero-motion :is([data-hero-layer="open"], [data-hero-layer="panel"], [data-hero-layer="changed"]) {
+    opacity: 0;
+  }
+
+  .overview-hero-motion [data-hero-layer="step"] {
+    transform: scaleX(0);
+  }
+}
+
 @media (width >= 48rem) {
   /* From `md` the headline stands on the page column's left edge, where every heading below starts. */
   .overview-hero-head {
     width: auto;
     margin-inline: var(--gateway-origin);
-    padding-top: 2.75rem;
+    padding-top: 2.5rem;
+  }
+
+  .overview-hero-title {
+    font-size: var(--text-hero-xl);
+    line-height: var(--leading-hero-xl);
+  }
+
+  .overview-hero-download {
+    width: 19.25rem;
   }
 
   .overview-hero-window {
-    width: var(--overview-window-width);
-    margin-top: 2.25rem;
-    container-type: inline-size;
-  }
-
-  .overview-hero-picture {
-    aspect-ratio: auto;
-    height: min(
-      calc(100cqw * 720 / 1240),
-      max(calc(100cqw * 720 / 1240 * var(--overview-hero-crop)), calc(100svh - var(--overview-hero-rest)))
-    );
-  }
-
-  /*
-   * The capture's top and bottom margins are empty map, about 26px above the panel and 24px below
-   * the legend; the crop takes from both in that proportion, so neither is cut.
-   */
-  .overview-hero-picture img {
-    object-fit: cover;
-    object-position: 50% 45%;
+    width: var(--overview-column);
+    margin-top: 2.5rem;
   }
 }
 
 /*
- * From `lg` the organization picture and the table share the window's right edge, and the loop's
- * capture spans the window's whole width.
+ * From `lg` the download stands beside the claim, its foot on the lead's last line. The claim's
+ * column is narrower than the page, so it takes the smaller step until 1440, where the larger one
+ * keeps each stored line on one row.
  */
 @media (width >= 64rem) {
-  .overview-window-edge {
-    margin-right: calc(-1 * var(--overview-window-overhang));
+  .overview-hero-head {
+    grid-template-columns: minmax(0, 1fr) 19.25rem;
+    grid-template-rows: 1fr auto;
+    grid-template-areas: "title download" "lead download";
+    column-gap: 2rem;
   }
 
-  .overview-window-span {
-    margin-inline: calc(-1 * var(--overview-window-overhang));
+  .overview-hero-title {
+    align-self: end;
+    font-size: var(--text-hero-lg);
+    line-height: var(--leading-hero-lg);
   }
+
+  .overview-hero-download {
+    align-self: end;
+    margin-top: 0;
+  }
+}
+
+@media (width >= 90rem) {
+  .overview-hero-title {
+    font-size: var(--text-hero-xl);
+    line-height: var(--leading-hero-xl);
+  }
+}
+
+/*
+ * Japanese states the claim in longer lines, so its claim keeps the smaller step at every width; its
+ * first line then takes two rows beside the download, about the download's own height.
+ */
+:root:lang(ja) .overview-hero-title {
+  font-size: var(--text-hero-lg);
+  line-height: var(--leading-hero-lg);
+}
+
+/* One heading size for every part below the hero, a step under the claim. */
+.overview-heading {
+  font-size: var(--text-hero);
+  line-height: var(--leading-hero);
+  font-weight: var(--font-weight-signature);
+  letter-spacing: var(--tracking-display);
+  color: var(--color-text-primary);
+  text-wrap: balance;
+}
+
+/*
+ * A loop tile's crop of a whole window: the capture as large as the tile lets its focus width fit,
+ * never past 1:1, with the focus point at the tile's centre. The tile keeps one ratio, so the four
+ * crops share a height.
+ */
+.overview-crop {
+  container-type: inline-size;
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 508 / 300;
+}
+
+.overview-crop > img {
+  --crop-scale: min(1px, 100cqw / var(--focus-width));
+  position: absolute;
+  max-width: none;
+  width: calc(1336 * var(--crop-scale));
+  height: auto;
+  left: calc(50cqw - var(--focus-x) * var(--crop-scale));
+  top: calc(100cqw * 150 / 508 - var(--focus-y) * var(--crop-scale));
 }
 
 /* One gap between the page's parts; the hero opens the page and gives its own up. */
 .overview-section {
   margin-top: var(--gateway-block-gap);
-}
-
-/*
- * A loop row's capture swaps in `--motion-settle`: the new one fades in, the old one fades out in
- * place. Both are opacity only, so reduced motion keeps them: the rule below gives them back the
- * time the global reduced-motion rule takes, in that rule's layer and after it.
- */
-.overview-loop-in {
-  animation: panelCrossfadeIn var(--motion-settle) var(--motion-ease) both;
-}
-
-.overview-loop-out {
-  animation: overlayFadeOut var(--motion-settle) var(--motion-ease) both;
-  pointer-events: none;
-}
-
-@layer base {
-  @media (prefers-reduced-motion: reduce) {
-    .overview-loop-in,
-    .overview-loop-out {
-      animation-duration: var(--motion-settle) !important;
-    }
-  }
 }
 
 /*

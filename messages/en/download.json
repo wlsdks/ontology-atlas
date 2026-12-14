@@ -20,6 +20,17 @@
       "caption": "Atlas on its own repository",
       "alt": "The Atlas map of this repository. Concepts whose code was committed after their documents were written are ringed amber. Meaning write safety is open, and its panel says write_checkpoint.rs changed after the document was written.",
       "narrowAlt": "The panel of the Meaning write safety concept: its definition, its code file, and a note that write_checkpoint.rs changed after the document was written."
+    },
+    "motion": {
+      "label": "What happens after a commit",
+      "steps": {
+        "commit": "Your agent commits",
+        "marks": "Atlas rings what changed",
+        "open": "Open one to see why"
+      },
+      "pause": "Pause the demo",
+      "play": "Play the demo",
+      "replay": "Replay the demo"
     }
   },
   "doors": {

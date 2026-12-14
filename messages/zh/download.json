@@ -20,6 +20,17 @@
       "caption": "Atlas 打开它自己的仓库",
       "alt": "打开本仓库的 Atlas 地图。文档写成之后代码又有提交的概念，都套上了琥珀色的圈。Meaning write safety 已展开，面板上写着文档写成之后 write_checkpoint.rs 发生了变化。",
       "narrowAlt": "Meaning write safety 概念的面板：它的定义、代码文件，以及文档写成之后 write_checkpoint.rs 发生变化的提示。"
+    },
+    "motion": {
+      "label": "提交之后会发生什么",
+      "steps": {
+        "commit": "智能体提交代码",
+        "marks": "Atlas 圈出改动之处",
+        "open": "打开一个看原因"
+      },
+      "pause": "暂停演示",
+      "play": "播放演示",
+      "replay": "重新播放演示"
     }
   },
   "doors": {

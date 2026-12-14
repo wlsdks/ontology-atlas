@@ -1,3 +1,7 @@
+import type { HeroMotionFacts } from '../lib/hero-motion/hero-motion-timeline';
+import heroMotionEn from './hero-motion/en.json';
+import heroMotionKo from './hero-motion/ko.json';
+
 /**
  * Captured once per locale (`public/gateway/<file>.<locale>.webp`), or a visitor sees the app in a
  * language it will not speak to them. `scripts/download/capture-gateway-screens.mjs` shoots both, and the
@@ -32,12 +36,13 @@ export function gatewayScreenSrc(file: GatewayScreenFile, locale: string): strin
 }
 
 /**
- * The hero's two pictures, in CSS pixels at scale 2 (`--only=hero-window`): the map of this
- * repository in a 1240×720 window, and the same shot cut to its open panel for a phone, which draws
- * it at 1:1.
+ * The hero's pictures, in CSS pixels at scale 2 (`--only=hero-window`): the map of this repository
+ * in a 1240×720 window with Meaning write safety open, the same map at rest before the press, and
+ * the open shot cut to its panel for a phone, which draws it at 1:1.
  */
 export const HERO_PICTURES = {
   window: { file: 'hero-window', width: 1240, height: 720 },
+  map: { file: 'hero-map', width: 1240, height: 720 },
   narrow: { file: 'hero-window-narrow', width: 342, height: 400 },
 } as const satisfies Record<string, { file: string; width: number; height: number }>;
 export type HeroPicture = keyof typeof HERO_PICTURES;
@@ -55,4 +60,11 @@ export const ORGANIZATION_PICTURE = { file: 'organization-map', locales: ['en'],
 
 export function organizationPictureSrc(locale: string): string {
   return `/gateway/${ORGANIZATION_PICTURE.file}.${shotLocale(locale, ORGANIZATION_PICTURE.locales)}.webp`;
+}
+
+/** What the hero's motion moves over its two pictures, measured in the same capture run as them. */
+const HERO_MOTION_FACTS = { en: heroMotionEn, ko: heroMotionKo } satisfies Record<(typeof GATEWAY_SCREEN_LOCALES)[number], HeroMotionFacts>;
+
+export function heroMotionFacts(locale: string): HeroMotionFacts {
+  return HERO_MOTION_FACTS[shotLocale(locale, GATEWAY_SCREEN_LOCALES) as (typeof GATEWAY_SCREEN_LOCALES)[number]];
 }

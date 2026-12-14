@@ -29,7 +29,7 @@
  * Map of an organization folder, English only, opened with the clock pinned to the crate fixture's
  * day, failing when the open document's mark is not found or falls outside its crop.
  */
-import { mkdirSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 import { chromium } from "@playwright/test";
@@ -59,6 +59,8 @@ const args = Object.fromEntries(
 );
 const BASE_URL = args["base-url"] ?? "http://127.0.0.1:3198";
 const OUT_DIR = path.resolve(REPO, args.out ?? "public/gateway");
+/** Where the hero motion's facts go: beside the pictures when `--out` names a scratch folder. */
+const MOTION_FACTS_DIR = args.out ? OUT_DIR : path.join(REPO, "src/views/download/model/hero-motion");
 const ONLY = args.only ? new Set(args.only.split(",")) : null;
 const VERBOSE = args.verbose === "true";
 
@@ -150,11 +152,16 @@ const SCREENS = [
       await page.waitForFunction(() => (window.__atlasMap?.nodes?.() ?? []).length > 0, undefined, { polling: "raf", timeout: 120_000 });
       const fold = page.getByTestId("topology-index-fold");
       if (await fold.isVisible()) await fold.click();
+      await stillMap(page);
+      const rest = await heroMarks(page);
+      const restShot = await page.screenshot();
       await selectOnRestingMap(page, CHANGED_CONCEPT);
       await page.getByTestId("map-detail-panel-code-changed").waitFor();
       await page.evaluate(() => document.activeElement?.blur());
       await page.waitForTimeout(500);
-      return checkHeroWindow(page);
+      const open = await heroMarks(page);
+      const checked = await checkHeroWindow(page);
+      return { ...checked, motion: { facts: heroMotionFacts(rest, open), restShot } };
     },
   },
   {
@@ -264,6 +271,115 @@ async function checkHeroWindow(page) {
   }
   console.log(`hero-window: ${found.marks} amber-ringed concepts; narrow cut ${JSON.stringify(narrow)}`);
   return { crops: [{ file: "hero-window-narrow", clip: narrow }] };
+}
+
+/**
+ * What the Overview's hero motion needs to move over the two pictures, in window pixels: the
+ * amber-ringed concepts and the hero's concept on the resting map, the camera step from the resting
+ * map to the open one (one scale and one shift, checked against every ringed concept), what of the
+ * resting window stays put while the map moves, and the open panel with its line that the code
+ * changed after the document.
+ */
+function heroMotionFacts(rest, open) {
+  if (!rest.target || !open.target || !open.panel || !open.changed) throw new Error("hero-motion: the concept, its panel or its changed line is missing");
+  const scale = open.camera.scale / rest.camera.scale;
+  const shift = { x: open.target.x - scale * rest.target.x, y: open.target.y - scale * rest.target.y };
+  for (const node of rest.stale) {
+    const moved = open.stale.find((item) => item.id === node.id);
+    if (!moved) continue;
+    const error = Math.hypot(scale * node.x + shift.x - moved.x, scale * node.y + shift.y - moved.y);
+    if (error > 2) throw new Error(`hero-motion: the camera step misplaces ${node.id} by ${error.toFixed(1)}px`);
+  }
+  const inView = (node) => node.x >= 0 && node.x <= HERO_VIEWPORT.width && node.y >= 0 && node.y <= HERO_VIEWPORT.height;
+  const round = (value) => Math.round(value * 1000) / 1000;
+  return {
+    window: HERO_VIEWPORT,
+    stale: rest.stale.filter(inView).map(({ x, y }) => ({ x, y })),
+    target: { x: rest.target.x, y: rest.target.y },
+    camera: { scale: round(scale), x: round(shift.x), y: round(shift.y) },
+    panel: open.panel,
+    changed: open.changed,
+    chrome: rest.chrome,
+  };
+}
+
+/** The map's marks in window pixels: every amber-ringed concept on screen, the hero's concept, and the open panel. */
+function heroMarks(page) {
+  return page.evaluate((id) => {
+    const box = document.querySelector('[data-testid="ontology-map-canvas"]')?.getBoundingClientRect();
+    const panel = document.querySelector('[data-testid="map-detail-panel"]')?.getBoundingClientRect();
+    const nodes = window.__atlasMap?.nodes?.() ?? [];
+    const at = (node) => ({ id: node.id, x: Math.round(box.left + node.x), y: Math.round(box.top + node.y) });
+    return {
+      stale: nodes.filter((node) => node.stale && !node.hidden).map(at),
+      target: nodes.filter((node) => node.id === id).map(at)[0] ?? null,
+      panel: panel ? { x: Math.round(panel.left), y: Math.round(panel.top), width: Math.round(panel.width), height: Math.round(panel.height) } : null,
+      changed: (() => {
+        const line = document.querySelector('[data-testid="map-detail-panel-code-changed"]')?.getBoundingClientRect();
+        return line ? { x: Math.round(line.left), y: Math.round(line.top), width: Math.round(line.width), height: Math.round(line.height) } : null;
+      })(),
+      camera: window.__atlasMap?.camera?.() ?? null,
+      chrome: chromeOver(document.querySelector('[data-testid="ontology-map-canvas"]')),
+    };
+
+    // What stays put when the camera moves: the window left of the map and every surface drawn over
+    // it (toolbar, legend, folded concept list), outermost only.
+    function chromeOver(canvas) {
+      const map = canvas.getBoundingClientRect();
+      const rects = map.left > 0 ? [{ x: 0, y: 0, width: map.left, height: window.innerHeight }] : [];
+      for (const element of document.body.querySelectorAll("*")) {
+        if (element === canvas || element.contains(canvas)) continue;
+        const style = getComputedStyle(element);
+        const alpha = (color) => (color.startsWith("rgba") ? Number(color.slice(color.lastIndexOf(",") + 1, -1)) : color.startsWith("rgb") ? 1 : 0);
+        const surface = alpha(style.backgroundColor) > 0.2 || (parseFloat(style.borderTopWidth) > 0 && alpha(style.borderTopColor) > 0.05);
+        if (!surface || style.visibility === "hidden" || shownOpacity(element) < 0.05) continue;
+        const rect = element.getBoundingClientRect();
+        const inside = rect.left >= map.left - 1 && rect.right <= map.right + 1 && rect.top >= map.top - 1 && rect.bottom <= map.bottom + 1;
+        if (!inside || rect.width < 8 || rect.height < 8 || rect.width * rect.height > (map.width * map.height) / 6) continue;
+        if (clippedAway(element, rect)) continue;
+        rects.push({ x: rect.left, y: rect.top, width: rect.width, height: rect.height });
+      }
+      // A closed drawer keeps its parts laid out but cut away by an ancestor that clips.
+      function clippedAway(element, rect) {
+        for (let node = element.parentElement; node instanceof Element; node = node.parentElement) {
+          const style = getComputedStyle(node);
+          if (style.overflowX === "visible" && style.overflowY === "visible" && style.clipPath === "none") continue;
+          const clip = node.getBoundingClientRect();
+          const width = Math.min(rect.right, clip.right) - Math.max(rect.left, clip.left);
+          const height = Math.min(rect.bottom, clip.bottom) - Math.max(rect.top, clip.top);
+          if (width <= 1 || height <= 1 || style.clipPath !== "none") return true;
+        }
+        return false;
+      }
+      function shownOpacity(element) {
+        let opacity = 1;
+        for (let node = element; node instanceof Element; node = node.parentElement) opacity *= Number(getComputedStyle(node).opacity);
+        return opacity;
+      }
+      const within = (inner, outer) =>
+        inner !== outer && inner.x >= outer.x && inner.y >= outer.y && inner.x + inner.width <= outer.x + outer.width && inner.y + inner.height <= outer.y + outer.height;
+      return rects
+        .filter((rect) => !rects.some((other) => within(rect, other)))
+        .map((rect) => ({ x: Math.floor(rect.x), y: Math.floor(rect.y), width: Math.ceil(rect.width), height: Math.ceil(rect.height) }));
+    }
+  }, CHANGED_CONCEPT);
+}
+
+/** Waits until the map's camera has not moved for a run of frames. */
+async function stillMap(page) {
+  await page.waitForFunction(
+    () => {
+      const camera = window.__atlasMap?.camera?.();
+      if (!camera) return false;
+      const key = [camera.x, camera.y, camera.scale].map((value) => value.toFixed(2)).join();
+      const state = (window.__heroStill ??= { key: null, run: 0 });
+      state.run = key === state.key ? state.run + 1 : 0;
+      state.key = key;
+      return state.run >= 30;
+    },
+    undefined,
+    { polling: "raf", timeout: 60_000 },
+  );
 }
 
 /** Waits for the Organization Map to rest, presses `slug`'s mark, and returns where it rests after. */
@@ -376,6 +492,14 @@ async function shootInContext({ locale, folder, shots, bridge, browser }) {
       await writeWebp(browser, await page.screenshot(clip ? { clip } : {}), file);
     }
     console.log(`captured ${path.relative(REPO, file)}`);
+    if (prepared?.motion) {
+      const { facts, restShot } = prepared.motion;
+      await writeWebp(browser, restShot, path.join(OUT_DIR, `hero-map.${locale}.webp`));
+      const factsFile = path.join(MOTION_FACTS_DIR, `${locale}.json`);
+      mkdirSync(MOTION_FACTS_DIR, { recursive: true });
+      writeFileSync(factsFile, `${JSON.stringify(facts, null, 2)}\n`);
+      console.log(`captured hero-map.${locale}.webp and ${path.relative(REPO, factsFile)}`);
+    }
     for (const crop of prepared?.crops ?? []) {
       const cropFile = path.join(OUT_DIR, `${crop.file}.${locale}.webp`);
       await writeWebp(browser, await page.screenshot({ clip: crop.clip }), cropFile);

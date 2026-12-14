@@ -251,8 +251,8 @@ describe('DownloadPage', () => {
       expect(web).toHaveTextContent(/see a sample map/i);
       expect(filledIds()).toEqual(['gateway-hero-cta', 'gateway-closing-cta']);
 
-      const row = primary.parentElement!;
-      expect(row.querySelectorAll(':scope > a')).toHaveLength(3);
+      const bar = screen.getByTestId('gateway-hero-bar');
+      for (const link of [primary, windows, web]) expect(bar).toContainElement(link);
 
       for (const secondary of [windows, web]) {
         expect(secondary.className).not.toMatch(/--color-indigo-brand/);
@@ -465,7 +465,7 @@ describe('DownloadPage', () => {
     expect(screen.getByTestId('gateway-hero-picture-narrow')).toHaveAttribute('src', '/gateway/hero-window-narrow.en.webp');
     expect(screen.getByTestId('gateway-hero-picture-narrow')).toHaveAccessibleName(hero.window.narrowAlt);
     expect(screen.getByTestId('gateway-hero-lead')).toHaveTextContent(hero.lead);
-    expect(within(window).getByText(hero.window.caption).tagName).toBe('FIGCAPTION');
+    expect(window.querySelector(':scope > figcaption')).toHaveTextContent(hero.window.caption);
     const bar = screen.getByTestId('gateway-hero-bar');
     expect(within(bar).getByTestId('gateway-hero-cta')).toBeInTheDocument();
     expect(within(bar).getByTestId('gateway-hero-trust')).toBeInTheDocument();

@@ -20,6 +20,17 @@
       "caption": "自分のリポジトリを開いたAtlas",
       "alt": "このリポジトリを開いたAtlasのマップ。ドキュメントを書いたあとでコードがコミットされた概念には、琥珀色の輪が付いています。Meaning write safetyが開いていて、そのパネルには、ドキュメントを書いたあとでwrite_checkpoint.rsが変わったと書かれています。",
       "narrowAlt": "Meaning write safetyの概念のパネル。定義、コードのファイル、そしてドキュメントを書いたあとでwrite_checkpoint.rsが変わったという表示が見えます。"
+    },
+    "motion": {
+      "label": "コミットのあとに起きること",
+      "steps": {
+        "commit": "エージェントがコミット",
+        "marks": "Atlasが変わった所を囲む",
+        "open": "開いて理由を見る"
+      },
+      "pause": "デモを一時停止",
+      "play": "デモを再生",
+      "replay": "デモをもう一度見る"
     }
   },
   "doors": {
