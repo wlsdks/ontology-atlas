@@ -285,7 +285,8 @@ function PhaseLayer({
           data-testid={leaving ? undefined : 'app-update-title'}
           className={cn(
             'text-body-lg leading-body-lg font-[var(--font-weight-signature)] text-[color:var(--color-text-primary)]',
-            roomy ? 'line-clamp-2' : 'truncate',
+            // The macOS a version needs ends its title, so that title may take a second line.
+            roomy || phase.kind === 'unsupported' ? 'line-clamp-2 break-keep' : 'truncate',
           )}
         >
           {title}
@@ -323,7 +324,11 @@ function PhaseLayer({
             variant="ghost"
             onClick={quiet.onClick}
             data-testid={leaving ? undefined : 'app-update-dismiss'}
-            className="touch-hit-expand text-[color:var(--color-text-secondary)]"
+            className={cn(
+              'touch-hit-expand text-[color:var(--color-text-secondary)]',
+              // Alone on its row, its word lines up with the sentences above it.
+              !primary && phase.kind !== 'downloading' && '-ml-3',
+            )}
           >
             {quiet.label}
           </Button>
