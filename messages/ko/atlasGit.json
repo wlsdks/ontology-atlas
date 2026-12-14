@@ -18,7 +18,7 @@
   "statusRenamed": "이름 변경 {count}",
   "moreSlugs": "외 {count}건",
   "confirmBody": "이 제목으로 커밋해요:",
-  "confirmButton": "커밋",
+  "confirmButton": "Commit",
   "cancelButton": "취소",
   "pushOptIn": "커밋하고 Push",
   "pushOptInHint": "Push할 곳 {upstream}: 누를 때만 실행돼요.",

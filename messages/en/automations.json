@@ -34,6 +34,8 @@
   "title": "Automations",
   "lede": "Schedule recurring checks, then see what each run found. They run on this computer while Atlas is open.",
   "stageTitle": "Scheduled checks",
+  "stageBody": "Your coding agent rereads, on a schedule, each concept whose code changed after its document, and leaves only what to recheck.",
+  "stageNote": "A check changes nothing; a recheck's edits are listed under Run history, where one press undoes them.",
   "tabsAria": "Automation types",
   "tabs": {
     "ontology": "Ontology",

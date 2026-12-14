@@ -358,6 +358,7 @@ export function ProjectForm({
       statusOptions={statusOptions}
       categoryKnown={!!getCategory(values.category)}
       statusKnown={!!getStatus(values.status)}
+      withCategory={mode === "edit"}
     />
   );
 

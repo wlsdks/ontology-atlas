@@ -144,7 +144,7 @@ export function AutomationsPage({ runner, search }: { search: AutomationsSearch;
   const stageCopy = state === "no-vault"
     ? { body: t("openFolderDescription"),
       action: <OpenVaultCta testId="automations-open-vault" className="atlas-touch-floor atlas-touch-floor-wide" /> }
-    : { body: lane === "ontology" ? t("recheck.facts.runs") : t(`${lane}.facts.runs.body`),
+    : { body: lane === "ontology" ? t("stageBody") : t(`${lane}.facts.runs.body`),
       action: <Button size="lg" data-testid="automations-stage-new" disabled={lanePending} onClick={add}>
         <Plus size={ICON_SIZE.lg} aria-hidden />{t("builder.new")}</Button> };
 
@@ -197,7 +197,7 @@ export function AutomationsPage({ runner, search }: { search: AutomationsSearch;
                   title={t("stageTitle")}
                   body={stageCopy.body}
                   action={stageCopy.action}
-                  note={state === "ready" || stage.exiting ? (lane === "ontology" ? t("recheck.facts.writes") : t(`${lane}.facts.writes.body`)) : undefined} />
+                  note={state === "ready" || stage.exiting ? (lane === "ontology" ? t("stageNote") : t(`${lane}.facts.writes.body`)) : undefined} />
               </section>
             ) : null}
             {staged && broken ? (

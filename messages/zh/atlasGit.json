@@ -18,7 +18,7 @@
   "statusRenamed": "重命名 {count} 个",
   "moreSlugs": "另有 {count} 个",
   "confirmBody": "使用此标题提交：",
-  "confirmButton": "提交",
+  "confirmButton": "Commit",
   "cancelButton": "取消",
   "pushOptIn": "提交并推送",
   "pushOptInHint": "推送到 {upstream}，仅在你点击时执行。",
@@ -86,7 +86,7 @@
   "remoteToggleClose": "关闭",
   "stepSelectHint": "点击查看此提交的具体内容",
   "copyFailed": "复制失败：剪贴板被拦截",
-  "remotePush": "推送",
+  "remotePush": "Push",
   "remoteFetchHint": "获取远程的最新状态，不会改动此文件夹中的文件。",
   "remotePullHint": "比上次检查的远程状态落后 {behind} 个提交。拉取可能更改整个仓库中的文件。",
   "remotePullUnknownHint": "按“重新检查”读取远程状态。拉取可能更改整个仓库中的文件。",
@@ -167,7 +167,7 @@
   "docReaderLong": "文档较长，仅显示更改的部分",
   "docReaderInfoBoxUnchanged": "属性 · 无行更改",
   "track": {
-    "pullLabel": "拉取",
+    "pullLabel": "Pull",
     "pull": {
       "title": "仅在远程的提交 {count} 个",
       "pullingFrom": "正在从 {upstream} 接收…",

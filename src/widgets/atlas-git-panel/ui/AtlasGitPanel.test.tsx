@@ -354,7 +354,7 @@ describe("AtlasGitPanel desktop", () => {
     // Never removed: it stays on the track, inactive, and says why instead of acting.
     const button = await screen.findByTestId("atlas-git-snapshot-button");
     expect(button).toHaveAttribute("aria-disabled", "true");
-    expect(button).toHaveAccessibleName("커밋");
+    expect(button).toHaveAccessibleName("Commit");
     expect(button).toHaveAccessibleDescription(/고친 문서가 없어요/);
   });
 
@@ -797,7 +797,7 @@ describe("AtlasGitPanel empty workbench", () => {
     renderPanel(<AtlasGitPanel vaultPath="/repo/vault" />);
 
     const button = await screen.findByTestId("atlas-git-snapshot-button");
-    expect(button).toHaveAccessibleName("커밋");
+    expect(button).toHaveAccessibleName("Commit");
     expect(button).not.toHaveTextContent(/\d|atlasGit/);
 
     fireEvent.click(button);

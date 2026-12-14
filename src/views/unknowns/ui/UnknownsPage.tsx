@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { CircleHelp, RefreshCw } from 'lucide-react';
+import { useNavigate } from '@tanstack/react-router';
 import { useLocale, useTranslations } from 'use-intl';
 
 import type { AcpEvent, AcpTurnCompletion, AcpTurnStart } from '@/features/acp-session';
@@ -24,6 +25,7 @@ import { buttonVariants, FeatureStage, PageHeaderBar, useToast, WaitStage } from
 import { ReadFailedStage } from '@/shared/ui/status/read-failed-stage';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
+import type { AppAddress } from '@/shared/lib/navigation/app-address';
 import { Link } from '@/shared/ui/routing/link';
 import { PAGE_FRAME, PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from '@/shared/ui/tokens/page-frame';
 import { useChatWidth } from '@/widgets/acp-chat-panel';
@@ -51,6 +53,9 @@ import { sectionHeadingId, UnknownsList } from './UnknownsList';
 import type { BinItem } from './OutcomeBin';
 import { UnknownsPipeline } from './UnknownsPipeline';
 import styles from './unknowns-pipeline.module.css';
+
+/** The chat agents tab: this page's turns run in a chat agent, so an MCP-first Agents landing would miss it. */
+const AGENTS_CHAT_ADDRESS: AppAddress = { to: '/$locale/agents/', search: { tab: 'agents' } };
 
 const FIGURE_LABEL = { unread: 'figureUnread', needsRun: 'figureNeedsRun', forYou: 'figureForYou' } as const;
 
@@ -107,6 +112,7 @@ export function UnknownsPage() {
   const tConnect = useTranslations('agentConnect');
   const locale = useLocale();
   const toast = useToast();
+  const navigate = useNavigate({ from: '/$locale' });
   const mode = useDataSourceMode();
   const vault = useLocalVaultState('handle', 'status', 'manifest');
   const folder = useVaultSessionIdentityScope();
@@ -326,6 +332,7 @@ export function UnknownsPage() {
 
   const dockReady = agent.route === 'agent' && Boolean(agent.runtime && rootPath);
   const blockedReason = running ? t('turnRunning') : dockReady ? null : tConnect('title');
+  const connectAgent = running || dockReady ? null : { label: tConnect('title'), onPress: () => void navigate(AGENTS_CHAT_ADDRESS) };
   const dockCoversPage = useViewportBelow(1280) && dockReady && agent.open;
   const knownSlugs = useMemo(() => new Set(labels.keys()), [labels]);
 
@@ -462,6 +469,7 @@ export function UnknownsPage() {
                   unread: counts.unread,
                   batch,
                   blockedReason: progress ? null : blockedReason,
+                  connect: progress ? null : connectAgent,
                   onSettle: startSettle,
                   progress,
                   onStop: activeTurn ? () => workRuns.stopRun(`turn:${activeTurn.id}`) : null,

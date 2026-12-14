@@ -25,8 +25,8 @@ function renderForm() {
 }
 
 describe("ProjectForm label-to-input association", () => {
-  // The create screen's four required fields — present on the first screen without expanding.
-  it.each([fields.name, fields.category, fields.status, fields.description])(
+  // The create screen's three required fields — present on the first screen without expanding.
+  it.each([fields.name, fields.status, fields.description])(
     "associates the '%s' label with its input",
     (label) => {
       renderForm();

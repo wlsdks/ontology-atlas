@@ -489,7 +489,7 @@ export function AppSettingsMenu({
                         ) : section === 'map' ? (
                           <MapPane screenControls={screenControls} />
                         ) : section === 'workshop' ? (
-                          <WorkshopPane />
+                          <WorkshopPane onClose={leave} />
                         ) : section === 'library' ? (
                           <LibraryPane />
                         ) : section === 'notify' ? (
