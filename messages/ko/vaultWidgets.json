@@ -279,7 +279,8 @@
         "unverifiableHeader": "확인 불가 · {count}",
         "unverifiablePlain": "파일을 읽지 못해 바뀌었는지 알 수 없어요",
         "reviewedOn": "{date} 확인",
-        "reviewedOnTitle": "사람이 이 문서를 읽고 뜻이 맞다고 말한 날이에요"
+        "reviewedOnTitle": "사람이 이 문서를 읽고 뜻이 맞다고 말한 날이에요",
+        "hubLink": "다시 볼 것 {count}개 · 변경에서 보기"
       }
     },
     "empty": {

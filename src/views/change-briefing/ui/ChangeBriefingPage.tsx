@@ -37,6 +37,8 @@ import { BriefingSettings } from './BriefingSettings';
 import { BriefingOverview } from './BriefingOverview';
 import { CommitInventory } from './CommitInventory';
 import { BriefingRepositoryStage } from './BriefingRepositoryStage';
+import { RecheckSection } from './recheck/RecheckSection';
+import { useRecheck } from '../model/use-recheck';
 import { ChangeDigest, EmptyDigest, type DigestSelection } from './digest/ChangeDigest';
 import { PublicPullInventory } from './PublicPullInventory';
 import { NoCommitsStage } from './NoCommitsStage';
@@ -106,6 +108,7 @@ export function ChangeBriefingPage() {
   const fileLimits = useRef(readArrivalMemory<Map<string, number>>('source-briefing:file-limits') ?? new Map<string, number>());
   const [showNarrowFiles, setShowNarrowFiles] = useState(false);
   const docs = useMemo(() => vault.manifest?.docs ?? [], [vault.manifest]);
+  const recheck = useRecheck();
   const projects = docs.filter(doc => doc.frontmatter.kind === 'project');
   const project = sourceChoice ? '' : projects.some(doc => doc.slug === projectChoice) ? projectChoice : projects[0]?.slug ?? '';
   /* `project` is the map the changes land on; `readProject` is what the native read names, empty for a picked or enclosing repository. */
@@ -418,7 +421,10 @@ export function ChangeBriefingPage() {
   </main>;
   if (!root && !resolving) return <main ref={mainRef} id="main" data-briefing-surface className="flex min-h-full flex-col bg-[color:var(--color-canvas)] text-[color:var(--color-text-primary)]">
     <PageHeaderBar frame="page" title={git('title')} actions={<IconButton className="atlas-touch-floor atlas-touch-floor-wide" label={git('briefingSettings')} data-testid="briefing-settings" onClick={() => setSettingsOpen(true)}><Settings2 size={16} aria-hidden /></IconButton>} />
-    <div className={STAGE_FRAME}><BriefingRepositoryStage untrackedProject={untrackedProject} startGit={startGit} onChoose={() => void chooseRepository()} /></div>
+    <div className={STAGE_FRAME}>
+      {vault.handle && <RecheckSection {...recheck} />}
+      <BriefingRepositoryStage untrackedProject={untrackedProject} startGit={startGit} onChoose={() => void chooseRepository()} />
+    </div>
     <BriefingSettings showFolderEntry={!vault.handle} open={settingsOpen} close={() => setSettingsOpen(false)} repository={repository} onCleared={() => setClearedAt(Date.now())} />
   </main>;
   const groupingControl = <SegmentedControl<Grouping> className="-my-0.5 max-[769px]:[&_[role=radio]]:min-h-11" size="md" ariaLabel={releaseCopy('grouping')} value={grouping} onChange={setGrouping} testId="change-grouping"
@@ -454,7 +460,11 @@ export function ChangeBriefingPage() {
     />
     {/* The stage takes the page's one stage frame, as every other first-run stage does, so it fits a 720-high window. */}
     <div ref={digestRef} hidden={view !== 'digest'} className={sourceMissing ? STAGE_FRAME : `${PAGE_FRAME} flex flex-1 flex-col gap-10`}>
-      {view === 'digest' && !sourceMissing && periodBar}
+      {view === 'digest' && vault.handle && <RecheckSection {...recheck} />}
+      {view === 'digest' && !sourceMissing && <div className="space-y-3">
+        <h2 data-testid="change-digest-title" className="text-title font-[var(--font-weight-strong)]">{t('digestTitle')}</h2>
+        {periodBar}
+      </div>}
       {view === 'digest' && sourceMissing && <BriefingRepositoryStage ungrantedRoot={ungrantedRoot} untrackedProject={ungrantedRoot ? null : untrackedProject} startGit={startGit} onChoose={() => void chooseRepository(ungrantedRoot)} onChooseOther={() => void chooseRepository()} />}
       {view === 'digest' && digestStatus === 'loading' && <div className={`${PAGE_STAGE_FILL} relative`}>
         <WaitStage mark="reading" delayed data-testid="briefing-status" className={PAGE_WAIT_LIFT} title={t('loading')} />

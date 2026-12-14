@@ -173,7 +173,6 @@ export function paintDialFrame(input: DialFrameInput): DialFrameResult {
   resetMarks(pool);
   const placement = dialPlacementOf(input.dial);
   const placementText = dialPlacementLine(placement.state, placement.progress, input.labels);
-  const evidenceText = evidence !== null && !evidence.measured ? input.labels?.evidenceUnmeasured?.() ?? null : null;
   const built = buildDialMarks({
     now: input.now, reducedMotion: input.reducedMotion, model, scene, tokens: input.dialTokens, mapTokens: input.mapTokens, inks: inksOf(input), labels: input.labels,
     evidence, attention, inkAttention, previous, inkMix, chordPresence,
@@ -181,7 +180,7 @@ export function paintDialFrame(input: DialFrameInput): DialFrameResult {
     freeRect: input.freeRect, nodeScreen: input.nodeScreen, toScreen: input.toScreen, appearOf: input.appearOf, measureText,
     elementLabel: input.elementLabel, focusedNodeId: input.focusedNodeId, hoveredNodeId: input.hoveredNodeId, agentFocusNodeId: input.agentFocusNodeId, contextAlphas: input.contextAlphas,
     requiredBranchIds: input.requiredBranchIds, contextInkAlphas: input.contextInkAlphas,
-    selectionPulse: input.selectionPulse, hubCount: input.hubCount, hubLines: [placementText, evidenceText], disclosure,
+    selectionPulse: input.selectionPulse, hubCount: input.hubCount, hubLines: [placementText], disclosure,
   }, pool);
   crossfadeNumerals(pool, input.worldKey, input.now, input.reducedMotion);
   if (!input.deferPaint) paintDialMarks(input.ctx, pool, input.mapTokens, { now: input.now, reducedMotion: input.reducedMotion, numeralHaloPx: input.dialTokens.numeralHaloPx });

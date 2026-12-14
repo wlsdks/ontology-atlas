@@ -1,6 +1,21 @@
 {
-  "title": "Merged",
-  "navLabel": "Merged",
+  "title": "Changes",
+  "navLabel": "Changes",
+  "digestTitle": "Merged",
+  "recheck": {
+    "title": "To recheck",
+    "staleHeader": "Code changed after its document · {count}",
+    "empty": "Nothing to recheck. Reviewed documents and their code have not changed since.",
+    "unmeasured": "Code not compared yet. Connect the code folder and Atlas marks each concept whose code changed after its document.",
+    "exampleNoHistory": "The example has no Git history. Open your folder to see merged changes here.",
+    "raisedHeader": "Needs a decision · {count}",
+    "changedHeader": "Changed after review · {count}",
+    "unverifiableHeader": "Could not be checked · {count}",
+    "changedBy": "{name} confirmed it, and it changed afterwards",
+    "changedPlain": "Confirmed once, and it changed afterwards",
+    "unverifiablePlain": "This file could not be read, so whether it changed is unknown",
+    "fileGone": "File gone"
+  },
   "intro": "Code changes merged into main, by day or release, and the capabilities on the map they touched.",
   "project": "Project",
   "period": "Period",

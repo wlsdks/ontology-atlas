@@ -31,6 +31,5 @@
   "reachNeeds": "Depends on {count, number}",
   "reachNeededBy": "Used by {count, number}",
   "reachNone": "No dependency with another domain",
-  "keyDomainLines": "Depends on · wider means more dependencies",
-  "keyDomainLinesCut": "Depends on · wider means more dependencies · the {shown, number} widest of {total, plural, one {# line} other {# lines}} shown"
+  "keyDomainLines": "Depends on · wider means more dependencies"
 }

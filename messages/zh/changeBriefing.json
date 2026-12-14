@@ -1,6 +1,21 @@
 {
-  "title": "合并记录",
-  "navLabel": "合并记录",
+  "title": "变更",
+  "navLabel": "变更",
+  "digestTitle": "已合并的变更",
+  "recheck": {
+    "title": "需要复查",
+    "staleHeader": "文档之后代码有改动 · {count}",
+    "empty": "没有需要复查的内容。已确认的文档和对应代码之后都没有改动。",
+    "unmeasured": "还没有与代码对照。连接代码文件夹后，Atlas 会标出文档之后代码有改动的每个概念。",
+    "exampleNoHistory": "示例没有 Git 历史。打开你自己的文件夹，就能在这里看到已合并的变更。",
+    "raisedHeader": "需要决定 · {count}",
+    "changedHeader": "确认后有改动 · {count}",
+    "unverifiableHeader": "无法检查 · {count}",
+    "changedBy": "{name} 确认过，之后又有改动",
+    "changedPlain": "确认过一次，之后又有改动",
+    "unverifiablePlain": "无法读取此文件，不知道它是否有改动",
+    "fileGone": "文件不在"
+  },
   "intro": "按日期或版本汇总合并到 main 的代码变更，并显示它们涉及地图上的哪些能力。",
   "project": "项目",
   "period": "周期",
