@@ -2,11 +2,15 @@ import type { Box } from "../../dial/dial-shapes";
 import type { ArcPath } from "../marks";
 import { font } from "../names/titles";
 import { labelFontFamily } from "../../render/labels";
+import { LINE_LEAST_PX, placeExitTags, plateOf, restartTagObstacles, setTagEdge, standTag, tagLeft } from "./exit-tag-place";
+import { screenAt } from "./place";
 import { F, type Arc } from "./state";
 
 /** Where a lit line leaves the free map: the name of the concept it runs to, held just inside that edge. */
 export interface ExitTag {
   text: string;
+  /** The concept it names. */
+  far: string;
   /** The words drawn, the arrow on the edge's side. */
   label: string;
   /** The label's width, px. */
@@ -15,6 +19,17 @@ export interface ExitTag {
   x: number;
   y: number;
   edge: "left" | "right" | "top" | "bottom";
+  /** Where along that edge its line leaves, px, and where the tag stands. */
+  leaves: number;
+  at: number;
+  /** What the tags of one edge are ordered by. */
+  order: number;
+  /** Whether its edge has a clear place for it. */
+  fits: boolean;
+  /** Whether this frame it leaves where it stood, keeps its stand or moves along from it, or is still coming in. */
+  move: "leaves" | "keeps" | "comes";
+  /** How far it has come in where it stands, 0 to 1, which its line's end goes to it by. */
+  share: number;
   ink: string;
   alpha: number;
   /** How far its far end has slid under the edge, 0 to 1, which its line's cut end fades by. */
@@ -28,8 +43,6 @@ export interface ExitTag {
 const pool: ExitTag[] = [];
 let count = 0;
 
-/** Air between a tag and the free map's edge, px. */
-const EDGE_AIR_PX = 10;
 /** How far a tag has come in before the names under it give way. */
 const TAG_OBSTACLE_FROM = 0.5;
 /**
@@ -49,6 +62,7 @@ const exited = new Map<string, number>();
 export function restartExitTags(): void {
   count = 0;
   tagBoxCount = 0;
+  restartTagObstacles();
   exited.clear();
 }
 
@@ -147,15 +161,14 @@ export function addExitTag(arc: Arc, fromId: string, toId: string, focusId: stri
   const crossed = probe.x - r.minX - farPad < 1 ? "left" : r.maxX - farPad - probe.x < 1 ? "right" : probe.y - r.minY - farPad < 1 ? "top" : r.maxY - farPad - probe.y < 1 ? "bottom" : null;
   const least = Math.min(farAt.x - r.minX, r.maxX - farAt.x, farAt.y - r.minY, r.maxY - farAt.y);
   const edge = crossed ?? (least === farAt.x - r.minX ? "left" : least === r.maxX - farAt.x ? "right" : least === farAt.y - r.minY ? "top" : "bottom");
-  const tag = pool[count] ?? (pool[count] = { text: "", label: "", w: 0, x: 0, y: 0, edge: "left", ink: "", alpha: 0, whole: 0, arc: null, fromFocus: true });
+  const tag = pool[count] ?? (pool[count] = { text: "", far: "", label: "", w: 0, x: 0, y: 0, edge: "left", leaves: 0, at: 0, order: 0, fits: true, move: "comes", share: 1, ink: "", alpha: 0, whole: 0, arc: null, fromFocus: true });
   count += 1;
   tag.text = text;
-  tag.edge = edge;
-  tag.label = edge === "left" ? `← ${text}` : edge === "right" ? `${text} →` : edge === "top" ? `↑ ${text}` : `↓ ${text}`;
-  tag.w = measureTag(tag.label);
+  tag.far = farId;
+  setTagEdge(tag, edge);
   // The tag stands where its line meets the edge, its arrow at the edge and its words toward the selection.
-  tag.x = edge === "left" ? r.minX + EDGE_AIR_PX : edge === "right" ? r.maxX - EDGE_AIR_PX : probe.x;
-  tag.y = edge === "top" ? chromeBottom(probe.x - tag.w / 2, probe.x + tag.w / 2, r.minY) + EDGE_AIR_PX + tagRowPx() / 2 : edge === "bottom" ? r.maxY - EDGE_AIR_PX : probe.y;
+  tag.leaves = edge === "left" || edge === "right" ? probe.y : probe.x;
+  standTag(tag, tag.leaves);
   tag.ink = ink;
   tag.whole = exitWhole;
   tag.alpha = smooth(SHOW_FROM, 1, reach) * exitWhole;
@@ -163,30 +176,9 @@ export function addExitTag(arc: Arc, fromId: string, toId: string, focusId: stri
   tag.fromFocus = fromFocus;
 }
 
-let measured: { font: string; widths: Map<string, number> } | null = null;
-
-/** A tag's label width at the tag font, cached per label while the font holds. O(1) after the first. */
-function measureTag(label: string): number {
-  const tagFont = font(500, F.P.capNamePx, labelFontFamily());
-  if (measured === null || measured.font !== tagFont) measured = { font: tagFont, widths: new Map() };
-  let w = measured.widths.get(label);
-  if (w === undefined) {
-    const ctx = F.input.ctx;
-    ctx.save();
-    ctx.font = tagFont;
-    w = ctx.measureText(label).width;
-    ctx.restore();
-    measured.widths.set(label, w);
-  }
-  return w;
-}
-
-/** The height one tag takes, its plate and the air to the next. */
-const tagRowPx = () => F.P.capNamePx + F.P.namePadPx * 2 + 2;
 /** Air a line ends short of its tag's plate, px. */
 const TAG_AIR_PX = 3;
 
-const order = (a: ExitTag, b: ExitTag) => (a.edge === b.edge ? (a.edge === "left" || a.edge === "right" ? a.y - b.y : a.x - b.x) : a.edge < b.edge ? -1 : 1);
 const arranged: ExitTag[] = [];
 /** This frame's shown tags' boxes, after the chrome's, so names give way to a tag as to a toolbar. */
 const withTags: Box[] = [];
@@ -202,90 +194,89 @@ export function obstaclesWithTags(chrome: readonly Box[]): readonly Box[] {
 }
 const tagBoxPool: Box[] = [];
 
-/** The left of a tag's words. */
-const tagLeft = (tag: ExitTag) => (tag.edge === "left" ? tag.x : tag.edge === "right" ? tag.x - tag.w : tag.x - tag.w / 2);
+/** A tag's plate with the air its line ends short of it, reused so arranging a tag allocates nothing. */
+const around: Box = { minX: 0, maxX: 0, minY: 0, maxY: 0 };
 
 /**
- * Pushes the frame's tags on one edge apart to a row each, kept inside that edge, then ends each tag's
- * line where it meets the tag's plate, so every line arrives at its own name. O(tags log tags + tags × samples).
+ * Stands the frame's tags clear of the selection's name, the other lit names and one another, then
+ * ends each tag's line where it meets the tag's plate, so every line arrives at its own name.
+ * O(tags × (lit names + samples)), past sorting the tags.
  */
-/**
- * The lowest bottom of the chrome above the free map between `x0` and `x1`, so a top tag sits the
- * same air under the toolbar as a side tag sits inside its panel; 0 with no chrome there. O(obstacles).
- */
-function chromeBottom(x0: number, x1: number, freeTop: number): number {
-  let bottom = 0;
-  for (const box of F.input.nameObstacles ?? []) if (box.maxX > x0 && box.minX < x1 && box.maxY <= freeTop) bottom = Math.max(bottom, box.maxY);
-  return bottom;
-}
-
 export function arrangeExitTags(): void {
   if (count === 0) return;
-  const P = F.P;
-  const r = F.input.freeRect;
-  const row = tagRowPx();
-  arranged.length = 0;
-  for (let i = 0; i < count; i += 1) arranged.push(pool[i]!);
-  arranged.sort(order);
-  for (let i = 1; i < arranged.length; i += 1) {
-    const a = arranged[i - 1]!;
-    const b = arranged[i]!;
-    if (a.edge !== b.edge) continue;
-    if (a.edge === "left" || a.edge === "right") {
-      if (b.y - a.y < row) b.y = a.y + row;
-    } else {
-      const gap = (a.w + b.w) / 2 + P.backingPadXPx * 2 + EDGE_AIR_PX;
-      if (b.x - a.x < gap) b.x = a.x + gap;
-    }
-  }
-  // A run pushed past the bottom of its edge moves up as one, no higher than the edge's top.
-  for (let end = arranged.length - 1; end >= 0; ) {
-    const edge = arranged[end]!.edge;
-    let first = end;
-    while (first > 0 && arranged[first - 1]!.edge === edge) first -= 1;
-    if (edge === "left" || edge === "right") {
-      const over = arranged[end]!.y - (r.maxY - row / 2);
-      const room = arranged[first]!.y - (r.minY + row / 2);
-      const lift = Math.min(Math.max(0, over), Math.max(0, room));
-      if (lift > 0) for (let i = first; i <= end; i += 1) arranged[i]!.y -= lift;
-    }
-    end = first - 1;
-  }
-  for (const tag of arranged) {
+  arranged.length = count;
+  for (let i = 0; i < count; i += 1) arranged[i] = pool[i]!;
+  placeExitTags(arranged);
+  for (let i = 0; i < count; i += 1) {
+    const tag = arranged[i]!;
     if (tag.arc === null) continue;
-    const left = tagLeft(tag);
-    const half = P.capNamePx / 2 + P.backingPadYPx + TAG_AIR_PX;
-    const box = { minX: left - P.backingPadXPx - TAG_AIR_PX, maxX: left + tag.w + P.backingPadXPx + TAG_AIR_PX, minY: tag.y - half, maxY: tag.y + half };
-    endAtTag(tag.arc, tag.fromFocus, box, tag.edge, tag.whole);
+    tag.alpha *= tag.share;
+    plateOf(tag, around);
+    around.minX -= TAG_AIR_PX;
+    around.maxX += TAG_AIR_PX;
+    around.minY -= TAG_AIR_PX;
+    around.maxY += TAG_AIR_PX;
+    if (tag.share > 0) endAtTag(tag.arc, tag.fromFocus, around, tag.edge, tag.whole, tag.share);
     // A line that has its tag reads as running into it: the fade at its cut end gives way as the tag comes in.
     if (tag.fromFocus) tag.arc.fadeEnd *= 1 - tag.alpha;
     else tag.arc.fadeStart *= 1 - tag.alpha;
     if (tag.alpha < TAG_OBSTACLE_FROM) continue;
     const kept = tagBoxPool[tagBoxCount] ?? (tagBoxPool[tagBoxCount] = { minX: 0, maxX: 0, minY: 0, maxY: 0 });
     tagBoxCount += 1;
-    kept.minX = box.minX;
-    kept.maxX = box.maxX;
-    kept.minY = box.minY;
-    kept.maxY = box.maxY;
+    kept.minX = around.minX;
+    kept.maxX = around.maxX;
+    kept.minY = around.minY;
+    kept.maxY = around.maxY;
   }
 }
 
+/** Where the line last read lands on its tag. */
+const landing = { x: 0, y: 0 };
+
+const within = (v: number, from: number, to: number) => Math.min(to, Math.max(from, v));
+
 /**
- * Ends `arc` where, run from the selection's end, it first meets `box`; a line that never meets it,
- * its tag pushed off its row, ends where it reaches the box's inner side. O(EXIT_SAMPLES + EXIT_REFINE).
+ * Finds where a line from `start` lands on a tag's `box`: the middle of the tag's inner side, and as
+ * the tag reaches back to within `LINE_LEAST_PX` of the start, round its corner onto the side that
+ * faces the start. O(1).
  */
-function endAtTag(arc: Arc, fromFocus: boolean, box: { minX: number; minY: number; maxX: number; maxY: number }, edge: ExitTag["edge"], whole: number): void {
+function landOn(box: Box, edge: ExitTag["edge"], start: { x: number; y: number }): void {
+  const middleX = (box.minX + box.maxX) / 2;
+  const middleY = (box.minY + box.maxY) / 2;
+  const way = edge === "right" || edge === "bottom" ? 1 : -1;
+  if (edge === "left" || edge === "right") {
+    const inner = way > 0 ? box.minX : box.maxX;
+    const over = within((start.x - inner) * way + LINE_LEAST_PX, 0, box.maxX - box.minX);
+    landing.x = inner + way * over;
+    landing.y = middleY + (within(start.y, box.minY, box.maxY) - middleY) * Math.min(1, over / LINE_LEAST_PX);
+  } else {
+    const inner = way > 0 ? box.minY : box.maxY;
+    const over = Math.max(0, (start.y - inner) * way + LINE_LEAST_PX);
+    const turned = Math.min(1, over / LINE_LEAST_PX);
+    landing.x = middleX + (within(start.x, box.minX, box.maxX) - middleX) * turned;
+    landing.y = inner + (middleY - inner) * turned;
+  }
+}
+
+/** Whether the point of the line last read is level with where that line lands. */
+const reachedLanding = (edge: ExitTag["edge"]): boolean =>
+  edge === "left" ? probe.x <= landing.x : edge === "right" ? probe.x >= landing.x : edge === "top" ? probe.y <= landing.y : probe.y >= landing.y;
+
+/**
+ * Ends `arc` on its tag's `box`: cut where, run from the selection's end, it comes level with the
+ * tag, then turned about the selection to land on it, its bow kept. `share` of the way: a line runs
+ * to the edge while its tag is out, and to the tag as it comes in. O(EXIT_SAMPLES + EXIT_REFINE).
+ */
+function endAtTag(arc: Arc, fromFocus: boolean, box: Box, edge: ExitTag["edge"], whole: number, share: number): void {
   const path = arc.path;
-  const reached = (x: number, y: number) => {
-    if (x >= box.minX && x <= box.maxX && y >= box.minY && y <= box.maxY) return true;
-    return edge === "left" ? x <= box.maxX : edge === "right" ? x >= box.minX : edge === "top" ? y <= box.maxY : y >= box.minY;
-  };
+  const start = fromFocus ? path.a : path.b;
+  landOn(box, edge, start);
   let clear = 0;
   let met = -1;
   for (let i = 1; i <= EXIT_SAMPLES; i += 1) {
     const s = i / EXIT_SAMPLES;
     pointAt(path, fromFocus ? s : 1 - s, probe);
-    if (reached(probe.x, probe.y)) {
+    if (reachedLanding(edge)) {
       met = s;
       break;
     }
@@ -297,21 +288,34 @@ function endAtTag(arc: Arc, fromFocus: boolean, box: { minX: number; minY: numbe
     for (let i = 0; i < EXIT_REFINE; i += 1) {
       const mid = (clear + met) / 2;
       pointAt(path, fromFocus ? mid : 1 - mid, probe);
-      if (reached(probe.x, probe.y)) met = mid;
+      if (reachedLanding(edge)) met = mid;
       else clear = mid;
     }
-    if (clear <= 0) return;
-    cutArc(arc, fromFocus ? 0 : 1 - clear, fromFocus ? clear : 1, fromFocus, whole);
+    const kept = 1 - share * (1 - clear);
+    if (clear > 0) cutArc(arc, fromFocus ? 0 : 1 - kept, fromFocus ? kept : 1, fromFocus, whole);
   }
-  // The cut end lands on the middle of the tag's inner side, so a tag pushed off its row still
-  // takes its own line; the control point takes half the move, so the curve bends, never kinks.
   const end = fromFocus ? path.b : path.a;
-  const tx = edge === "left" ? box.maxX : edge === "right" ? box.minX : (box.minX + box.maxX) / 2;
-  const ty = edge === "top" ? box.maxY : edge === "bottom" ? box.minY : (box.minY + box.maxY) / 2;
-  const dx = tx - end.x;
-  const dy = ty - end.y;
-  end.x = tx;
-  end.y = ty;
+  const fromX = end.x;
+  const fromY = end.y;
+  end.x += (landing.x - fromX) * share;
+  end.y += (landing.y - fromY) * share;
+  let dx = end.x - fromX;
+  let dy = end.y - fromY;
+  // The line leaves the selection's rim toward where it now lands, so one whose tag made way does not hook back.
+  const disc = F.attention.focusId === null ? undefined : screenAt(F.attention.focusId);
+  if (disc) {
+    const was = Math.atan2(fromY - disc.y, fromX - disc.x);
+    const turn = Math.atan2(Math.sin(Math.atan2(end.y - disc.y, end.x - disc.x) - was), Math.cos(Math.atan2(end.y - disc.y, end.x - disc.x) - was));
+    const offX = start.x - disc.x;
+    const offY = start.y - disc.y;
+    const x = disc.x + offX * Math.cos(turn) - offY * Math.sin(turn);
+    const y = disc.y + offX * Math.sin(turn) + offY * Math.cos(turn);
+    dx += x - start.x;
+    dy += y - start.y;
+    start.x = x;
+    start.y = y;
+  }
+  // The control point takes half of what both ends moved, so the curve bends, never kinks.
   path.c.x += dx / 2;
   path.c.y += dy / 2;
 }
@@ -344,26 +348,15 @@ export function cutArc(arc: Arc, t0: number, t1: number, cutAtEnd: boolean, whol
 
 /** A tag at or below this ink is not drawn. */
 const TAG_DRAWN_ALPHA = 0.01;
-/** The plate `loadPlate` last measured, reused so reading a tag's plate allocates nothing. */
+/** The plate last measured, reused so reading a tag's plate allocates nothing. */
 const plate: Box = { minX: 0, maxX: 0, minY: 0, maxY: 0 };
-
-/** Measures `tag`'s plate into `plate`. O(1). */
-function loadPlate(tag: ExitTag): Box {
-  const P = F.P;
-  const left = tagLeft(tag);
-  plate.minX = left - P.backingPadXPx;
-  plate.maxX = left + tag.w + P.backingPadXPx;
-  plate.minY = tag.y - P.capNamePx / 2 - P.backingPadYPx;
-  plate.maxY = tag.y + P.capNamePx / 2 + P.backingPadYPx;
-  return plate;
-}
 
 /** Hands `visit` the plate of every tag the last frame drew. O(tags). */
 export function eachDrawnExitTag(visit: (minX: number, minY: number, maxX: number, maxY: number) => void): void {
   for (let i = 0; i < count; i += 1) {
     const tag = pool[i]!;
     if (tag.alpha <= TAG_DRAWN_ALPHA) continue;
-    const box = loadPlate(tag);
+    const box = plateOf(tag, plate);
     visit(box.minX, box.minY, box.maxX, box.maxY);
   }
 }
@@ -381,7 +374,7 @@ export function paintExitTags(ctx: CanvasRenderingContext2D, ground: string, hal
     const tag = pool[i]!;
     if (tag.alpha <= TAG_DRAWN_ALPHA) continue;
     const left = tagLeft(tag);
-    const box = loadPlate(tag);
+    const box = plateOf(tag, plate);
     ctx.globalAlpha = tag.alpha * P.backingAlpha;
     ctx.fillStyle = ground;
     ctx.beginPath();

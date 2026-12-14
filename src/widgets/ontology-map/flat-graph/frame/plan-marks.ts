@@ -432,12 +432,10 @@ function chordOf(arc: Arc, symmetric: boolean): DialChordLight {
   const start = symmetric ? a : b;
   const end = symmetric ? b : a;
   chord.key = arc.key;
-  if (chord.a.x !== start.x) chord.a.x = start.x;
-  if (chord.a.y !== start.y) chord.a.y = start.y;
-  if (chord.c.x !== c.x) chord.c.x = c.x;
-  if (chord.c.y !== c.y) chord.c.y = c.y;
-  if (chord.b.x !== end.x) chord.b.x = end.x;
-  if (chord.b.y !== end.y) chord.b.y = end.y;
+  // The line's own points: an edge tag may still move its end this frame, and its light goes with it.
+  chord.a = start;
+  chord.c = c;
+  chord.b = end;
   if (chord.widthPx !== arc.width) chord.widthPx = arc.width;
   return chord;
 }

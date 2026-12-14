@@ -17,7 +17,7 @@ import { openedElements } from "../open";
 import { openRadiusPx } from "../open-star";
 import type { FlatGraphLayout, FlatGraphPaintTokens, FlatGraphTokens } from "../flat-graph-shapes";
 import { planFanPushes } from "./fan-push";
-import { planName, placeName, NAME_RANKS, nameRanks, plannedNames, plannedShows, nameRank, blockShows, memberBlockShows, planNameFallbacks } from "./name-plan";
+import { planName, placeName, NAME_RANKS, nameRanks, plannedNames, plannedShows, nameRank, blockShows, memberBlockShows, noteLitNames, planNameFallbacks } from "./name-plan";
 import { grownMarks, collectGrownMarks, collectLeavingNames, sideClearOfNames } from "./name-room";
 import { arrangeExitTags, exitedShare, obstaclesWithTags, restartExitTags } from "./exit-tags";
 import { hueOf, loadMarkInk, inkOf, screenOf, screenAt, onScreen, pickable, radiusNow, discRadius, grownIds, openedRadius, dotRadius, planOpenStars, lensHidden, ownerStepBack, radiusOf, radiusAt, unsteppedScreen, easedPx } from "./place";
@@ -173,7 +173,7 @@ export function buildPlan(input: DialFrameInput, tokens: FlatGraphTokens, motion
   F.W = input.viewportWidth; F.H = input.viewportHeight; F.growth = growth; F.stamp += 1;
   F.screen = cacheFor(screenCache, layout); F.radii = radiusCacheFor(layout, growth, input.scale); F.orphans = orphansOf(layout);
   let drawn = drawnRadii.get(input.worldKey);
-  if (!drawn) drawnRadii.set(input.worldKey, (drawn = { frame: 0, marks: new Map(), names: new Map(), namesBefore: [], namesNow: [] }));
+  if (!drawn) drawnRadii.set(input.worldKey, (drawn = { frame: 0, marks: new Map(), names: new Map(), namesBefore: [], namesNow: [], tags: new Map(), tagFocus: { x: 0, y: 0, now: 0, frame: -1 } }));
   drawn.frame += 1;
   const before = drawn.namesBefore;
   drawn.namesBefore = drawn.namesNow;
@@ -303,10 +303,7 @@ export function buildPlan(input: DialFrameInput, tokens: FlatGraphTokens, motion
     }
   }
   frameChords.restart();
-  if (!contextMode) {
-    focusLinks(motion);
-    arrangeExitTags();
-  }
+  if (!contextMode) focusLinks(motion);
   L.arcs.seal(); L.focusArcs.seal(); drawnFlowKeys.seal(); frameChords.seal();
   // A far end named by its tag at the edge gives its disc way as the tag comes in, so it is never named twice.
   for (const list of [plan.discs, plan.domains]) for (let i = 0; i < list.length; i += 1) {
@@ -369,6 +366,11 @@ export function buildPlan(input: DialFrameInput, tokens: FlatGraphTokens, motion
   const admission = admitUnder(attention);
   const leaving = F.leavingId;
   const chrome = input.nameObstacles ?? NO_BOXES;
+  // An edge tag keeps clear of the names the selection lights, so it takes its place once they have theirs.
+  if (!contextMode) {
+    noteLitNames(admission.names, chrome, selectedId);
+    arrangeExitTags();
+  }
   // A dimmed name gives way to an edge tag as to the toolbar; a name the selection lights keeps its place.
   const tagged = obstaclesWithTags(chrome);
   // A name gives way to the names drawn before it, so while names give way they are drawn in the

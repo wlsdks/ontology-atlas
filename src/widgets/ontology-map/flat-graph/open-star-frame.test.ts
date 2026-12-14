@@ -17,7 +17,7 @@ import {
 } from "../model/containment-tree";
 import type { OntologyMapTokens } from "../tokens/read-map-tokens";
 import { cachedGraphAttention } from "./attention";
-import { paintFlatGraphFrame } from "./frame";
+import { eachDrawnExitTag, paintFlatGraphFrame } from "./frame";
 import { exitedShare } from "./frame/exit-tags";
 import { F as frameState, framePlan } from "./frame/state";
 import { segmentCrossesBox } from "./names/lit-lines";
@@ -1350,5 +1350,138 @@ describe("a selection's ends and name", () => {
       }
     }
     expect(crowded).toEqual([]);
+  });
+});
+
+describe("the tag of an end off the free map, beside the selection's name", () => {
+  type Plate = { minX: number; minY: number; maxX: number; maxY: number };
+  const subject = "capability:subject";
+  /** What the subject needs and is used by, each where it stands from the subject's disc, px: one under the panel, one above the map and two below it. */
+  const ENDS = [
+    { id: "capability:needed", label: "Partial Cancellation", x: 420, y: -60, needed: true },
+    { id: "capability:above", label: "Price Lookup", x: 10, y: -600, needed: true },
+    { id: "capability:user-a", label: "Payment Reconciliation", x: -30, y: 640, needed: false },
+    { id: "capability:user-b", label: "Support Escalation", x: 25, y: 600, needed: false },
+  ];
+  const world = (() => {
+    const nodes: TreeInputNode[] = [{ id: "project:p", label: "Project", kind: "project" }, { id: "domain:own", label: "Own", kind: "domain" }, { id: subject, label: "Refunds Settled Later", kind: "capability" }];
+    const edges: TreeInputEdge[] = [{ source: "project:p", target: "domain:own", kind: "contains", relationType: "contains" }, { source: "domain:own", target: subject, kind: "contains", relationType: "contains" }];
+    for (const { id, label, needed } of ENDS) {
+      nodes.push({ id, label, kind: "capability" });
+      edges.push({ source: "domain:own", target: id, kind: "contains", relationType: "contains" });
+      edges.push({ source: needed ? subject : id, target: needed ? id : subject, kind: "depends", relationType: "depends_on" });
+    }
+    const tree = readContainmentTree(nodes, edges);
+    const dependencies = rollDomainDependencies(tree, edges);
+    const built = buildDialModel({
+      tree, dependencies, flows: rollDirectedDomainFlows(dependencies, rollRelatesDomainPairs(tree, edges)),
+      elementIds: [], relates: rollRelatesCapabilityPairs(tree, edges), direct: directRelations(edges),
+    });
+    return { model: built, scene: buildFlatGraphScene(built, TOKENS.layout, null) };
+  })();
+  /** The map an open panel leaves at the app's smallest window: about 300 px wide. */
+  const NARROW = { minX: 500, minY: 100, maxX: 800, maxY: 400 };
+  /** The toolbar along its top, which a name and a tag both keep under. */
+  const TOOLBAR = [{ minX: NARROW.minX, minY: 0, maxX: NARROW.maxX, maxY: NARROW.minY }];
+  const LABELLED = { ...LABELS, reachNeeds: (n: number) => `Depends on ${n}`, reachNeededBy: (n: number) => `Used by ${n}` };
+  /** The frame with the subject selected at `x`, `y` on screen, its ends standing off it as `ENDS` says. */
+  const frameAt = (worldKey: object, x: number, y: number, now: number, freeRect = NARROW): DialFrameInput => {
+    const camera = cameraOn(subject, worldKey, world)(1.6, { focusedNodeId: subject, freeRect, now, labels: LABELLED, nameObstacles: TOOLBAR });
+    const home = world.scene.graph!.positions;
+    const own = home.get(subject)!;
+    const nodeAt = (id: string) => {
+      const end = ENDS.find((e) => e.id === id);
+      return end ? { x: own.x + end.x / camera.scale, y: own.y + end.y / camera.scale } : home.get(id);
+    };
+    const toScreen = (wx: number, wy: number) => ({ x: x + (wx - own.x) * camera.scale, y: y + (wy - own.y) * camera.scale });
+    return { ...camera, toScreen, nodeAt: nodeAt as DialFrameInput["nodeAt"], nodeScreen: (id) => { const p = nodeAt(id); return p ? toScreen(p.x, p.y) : null; } };
+  };
+  /** Paints until the map holds still; returns the time it did. */
+  const settleAtPoint = (worldKey: object, x: number, y: number, from: number, freeRect = NARROW): number => {
+    for (let i = 0, now = from; i < 240; i += 1, now += FRAME_MS) if (!paintFlatGraphFrame(frameAt(worldKey, x, y, now, freeRect), TOKENS).branchMembersAnimating && i > 30) return now;
+    throw new Error("the map never came to rest");
+  };
+  const tagPlates = (): Plate[] => {
+    const drawn: Plate[] = [];
+    eachDrawnExitTag((minX, minY, maxX, maxY) => drawn.push({ minX, minY, maxX, maxY }));
+    return drawn;
+  };
+  /** The selection's title and caption as the last frame drew them, a side they are leaving with them. */
+  const nameBoxes = (): Plate[] => framePlan.names.filter((n) => n.name.id === subject && n.ink > 0.02).map((n) => {
+    const { box, dx, dy } = n.name;
+    return { minX: n.x - dx + box.minX, minY: n.y - dy + box.minY, maxX: n.x - dx + box.maxX, maxY: n.y - dy + box.maxY };
+  });
+  const meets = (a: Plate, b: Plate) => Math.min(a.maxX, b.maxX) > Math.max(a.minX, b.minX) && Math.min(a.maxY, b.maxY) > Math.max(a.minY, b.minY);
+  const overName = () => tagPlates().some((tag) => nameBoxes().some((box) => meets(tag, box)));
+
+  /** Whether a lit line ends on `tag`, or the few px of air short of it a line keeps. */
+  const lineEndsOn = (tag: Plate) => framePlan.focusArcs.some(({ path }) => [path.a, path.b].some((end) => end.x > tag.minX - 4 && end.x < tag.maxX + 4 && end.y > tag.minY - 4 && end.y < tag.maxY + 4));
+
+  it("stands off the title and its caption, off the other tags and inside the free map wherever the selection rests, its line still ending on it", () => {
+    const wrong: string[] = [];
+    let named = 0;
+    for (let x = 560; x <= 740; x += 20) for (let y = 180; y <= 380; y += 20) {
+      settleAtPoint({}, x, y, 0);
+      const tags = tagPlates();
+      named += tags.length;
+      if (overName()) wrong.push(`over the name at ${x},${y}`);
+      if (!tags.every(lineEndsOn)) wrong.push(`no line at ${x},${y}`);
+      if (tags.some((tag, i) => tags.slice(i + 1).some((other) => meets(tag, other)))) wrong.push(`two tags at ${x},${y}`);
+      if (tags.some((tag) => tag.minX < NARROW.minX || tag.minY < NARROW.minY || tag.maxX > NARROW.maxX || tag.maxY > NARROW.maxY)) wrong.push(`outside at ${x},${y}`);
+    }
+    expect(named).toBeGreaterThan(250);
+    expect(wrong).toEqual([]);
+  });
+
+  it("is not drawn where the name leaves its edge no clear place, and comes back once it does", () => {
+    const worldKey = {};
+    const alongTop = () => tagPlates().filter((tag) => tag.minY < NARROW.minY + 20);
+    const now = settleAtPoint(worldKey, 650, 175, 0);
+    expect(nameBoxes().length).toBe(2);
+    expect(alongTop()).toEqual([]);
+    settleAtPoint(worldKey, 650, 300, now);
+    expect(alongTop().length).toBe(1);
+  });
+
+  it("moves in a frame no further than the camera did and a tag's own pace, and never over the name on the way", () => {
+    const step = 3;
+    // A tag's own pace is 0.9 px per ms; every name here is another length, so a plate's width says whose it is.
+    const most = step + 0.9 * FRAME_MS + 0.01;
+    const worldKey = {};
+    const legs = [[560, 300], [760, 300], [760, 130], [580, 130], [580, 380], [700, 380], [700, 150]] as const;
+    let [x, y]: readonly [number, number] = legs[0];
+    let now = settleAtPoint(worldKey, x, y, 0);
+    const wrong: string[] = [];
+    let compared = 0;
+    for (const [toX, toY] of legs.slice(1)) {
+      while (x !== toX || y !== toY) {
+        x += Math.max(-step, Math.min(step, toX - x));
+        y += Math.max(-step, Math.min(step, toY - y));
+        const before = tagPlates();
+        paintFlatGraphFrame(frameAt(worldKey, x, y, (now += FRAME_MS)), TOKENS);
+        if (overName()) wrong.push(`over the name at ${x},${y}`);
+        for (const tag of tagPlates()) {
+          const was = before.find((other) => Math.abs(other.maxX - other.minX - tag.maxX + tag.minX) < 0.01);
+          if (!was) continue;
+          compared += 1;
+          const moved = Math.hypot(tag.minX - was.minX, tag.minY - was.minY);
+          if (moved > most) wrong.push(`${moved.toFixed(0)} px at ${x},${y}`);
+        }
+      }
+      now = settleAtPoint(worldKey, x, y, now);
+    }
+    expect(compared).toBeGreaterThan(600);
+    expect(wrong).toEqual([]);
+  });
+
+  it("comes to rest where an edge has room for one tag of two", () => {
+    for (let width = 200; width <= 280; width += 20) {
+      const worldKey = {};
+      const free = { ...NARROW, minX: NARROW.maxX - width };
+      let now = 0;
+      for (let x = free.minX + 40; x <= free.maxX - 40; x += 14) paintFlatGraphFrame(frameAt(worldKey, x, 330, (now += FRAME_MS), free), TOKENS);
+      now = settleAtPoint(worldKey, free.maxX - 40, 330, now, free);
+      for (let i = 0; i < STILL_FRAMES; i += 1) expect(paintFlatGraphFrame(frameAt(worldKey, free.maxX - 40, 330, (now += FRAME_MS), free), TOKENS).branchMembersAnimating).toBe(false);
+    }
   });
 });
