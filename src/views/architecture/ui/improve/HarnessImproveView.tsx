@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { useLocale, useTranslations } from 'use-intl';
+import { useFormatter, useLocale, useNow, useTranslations } from 'use-intl';
 
 import type { HarnessImprove } from '@/entities/harness-improve';
 import {
@@ -10,28 +10,41 @@ import {
   type HarnessImproveNotice,
   type HarnessImproveProposal,
   type HarnessImproveState,
+  type HarnessImproveWriteError,
 } from '@/shared/lib/harness-improve/tauri-harness-improve';
+import { cn } from '@/shared/lib/cn';
 import { Button, Disclosure } from '@/shared/ui';
+import { StateDot, type StateTone } from '@/shared/ui/measure';
 
 import { HARNESS_COLUMNS } from '../harness-frame';
-import { formatBytes, formatMilliseconds, formatShare, repositoryName } from '../../lib/improve-format';
-import { ImproveBefore, ImproveLooksFor } from './ImproveBefore';
+import { checkedAgoMs, formatBytes, formatMilliseconds, formatShare, nextCheckHours, repositoryName } from '../../lib/improve-format';
+import { improveBoard, type Board } from './improve-board';
+import { ImproveBoard, rowKey, type BoardKey } from './ImproveBoard';
+import { CheckProgress, FirstCheckPanel, LastCheckPanel } from './improve-check-panels';
+import { intervalHours } from './ImproveHeaderActions';
+import { ImproveKeptDetail } from './ImproveKeptDetail';
 import { ImproveMemoryFolders } from './ImproveMemoryFolders';
 import { ImproveInfo } from './ImprovePopover';
-import { ImproveProposal, type ProposalOutcome } from './ImproveProposal';
+import { ImproveProposalDetail } from './ImproveProposalDetail';
 import { ImproveRead } from './ImproveRead';
-import { ImproveSince, ImproveSinceBefore, type KeptUndoResult } from './ImproveSince';
-import { ImproveStatus } from './ImproveStatus';
-import type { ImproveT } from './improve-text';
+import { ImproveWeekly } from './ImproveWeekly';
+import { writeErrorText, type ImproveT } from './improve-text';
 
 const PROSE = 'max-w-[var(--measure-prose)] text-body text-[color:var(--color-text-secondary)]';
+const PANEL = 'rounded-panel border border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)] px-4.5 py-4';
+const MINUTE_MS = 60_000;
 
-/** A proposal pressed on this page, held where it stood after the next read drops it. */
-interface Pinned {
-  proposal: HarnessImproveProposal;
-  outcome: ProposalOutcome;
-  index: number;
-}
+/** A check at work reads as live; every other state is a settled fact with a filled, quiet dot. */
+const STATUS_TONE: Readonly<Record<HarnessImproveState['status']['kind'], StateTone>> = {
+  never: 'rest',
+  checked: 'rest',
+  nothing: 'rest',
+  checking: 'live',
+  paused: 'rest',
+  due: 'rest',
+  off: 'rest',
+  unsupported: 'rest',
+};
 
 function NoticeLine({ notice, t }: { notice: HarnessImproveNotice; t: ImproveT }) {
   const locale = useLocale();
@@ -47,31 +60,14 @@ function NoticeLine({ notice, t }: { notice: HarnessImproveNotice; t: ImproveT }
       </li>
     );
   }
-  return (
-    <li>{t('noticed.overLimit', { lineLimit: notice.lineLimit, byteLimit: formatBytes(notice.byteLimit, locale), line: notice.line })}</li>
-  );
+  return <li>{t('noticed.overLimit', { lineLimit: notice.lineLimit, byteLimit: formatBytes(notice.byteLimit, locale), line: notice.line })}</li>;
 }
 
-/** The server's proposals with the ones pressed here put back where they stood. */
-function displayed(proposals: HarnessImproveProposal[], pinned: ReadonlyMap<HarnessImproveKind, Pinned>) {
-  const list: { proposal: HarnessImproveProposal; outcome: ProposalOutcome | null }[] = proposals.map((proposal) => {
-    const held = pinned.get(proposal.kind);
-    /* A refused Keep reads the fresh proposal; a kept one keeps its line until the page leaves. */
-    return held && held.outcome.state !== 'refused' ? { proposal: held.proposal, outcome: held.outcome } : { proposal, outcome: held?.outcome ?? null };
-  });
-  const present = new Set(proposals.map((proposal) => proposal.kind));
-  const gone = [...pinned.values()].filter((held) => !present.has(held.proposal.kind) && held.outcome.state !== 'refused');
-  for (const held of gone.sort((a, b) => a.index - b.index)) {
-    list.splice(Math.min(held.index, list.length), 0, { proposal: held.proposal, outcome: held.outcome });
-  }
-  return list;
-}
-
-/** The left column's title with how a check works behind its (i). */
+/** The left column's title with how a check works behind its one (i). */
 function Title({ children, t }: { children: ReactNode; t: ImproveT }) {
   return (
     <div className="flex items-center gap-1.5">
-      <h2 className="text-title font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]" data-testid="harness-improve-title">
+      <h2 className="text-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]" data-testid="harness-improve-title">
         {children}
       </h2>
       <ImproveInfo title={t('info.howChecks.title')} testId="harness-improve-info-checks">
@@ -79,6 +75,61 @@ function Title({ children, t }: { children: ReactNode; t: ImproveT }) {
       </ImproveInfo>
     </div>
   );
+}
+
+/**
+ * The status strip: a dot and the facts of the check, `·`-separated. A finished check names when
+ * it ended against a clock that ticks once a minute (anything under a minute, or past that clock,
+ * reads as just now); the sessions still running and when the next check can start follow in
+ * tertiary ink. A running check adds its progress bar.
+ */
+function StatusStrip({ state, t }: { state: HarnessImproveState; t: ImproveT }) {
+  const format = useFormatter();
+  const now = useNow({ updateInterval: MINUTE_MS });
+  const { kind, done, total, checkedAtMs } = state.status;
+  const finished = (kind === 'checked' || kind === 'nothing') && checkedAtMs !== null;
+  const words = (() => {
+    if (finished) {
+      const ago = checkedAgoMs(checkedAtMs, now.getTime());
+      const checked = ago === null ? t('status.checkedJustNow') : t('status.checked', { time: format.relativeTime(new Date(checkedAtMs), now) });
+      return [checked, t('status.read', { count: state.read.sessions })].join(' · ');
+    }
+    if (kind === 'checking' || kind === 'paused') return t(`status.${kind}`, { done, total });
+    if (kind === 'unsupported') return t('windows.body');
+    if (kind === 'never') return t('status.before');
+    return t(`status.${kind}`);
+  })();
+  const after = finished
+    ? [
+        ...(state.read.waitingSessions > 0 ? [t('status.waitingSessions', { count: state.read.waitingSessions })] : []),
+        ...(kind === 'nothing' && state.read.enabled ? [t('status.next', { hours: nextCheckHours(checkedAtMs, now.getTime(), intervalHours(state.read.interval)) })] : []),
+      ]
+    : [];
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1" data-testid="harness-improve-status-row">
+      <p role="status" data-testid="harness-improve-status" data-status={kind} className="min-w-0 text-body tabular-nums text-[color:var(--color-text-secondary)]">
+        <StateDot tone={STATUS_TONE[kind]}>
+          <span>{words}</span>
+        </StateDot>
+      </p>
+      {after.length > 0 ? (
+        <>
+          <span aria-hidden className="text-body text-[color:var(--color-text-tertiary)]">·</span>
+          <p data-testid="harness-improve-waiting" className="min-w-0 text-body tabular-nums text-[color:var(--color-text-tertiary)]">
+            {after.join(' · ')}
+          </p>
+        </>
+      ) : null}
+      {kind === 'checking' || kind === 'paused' ? <CheckProgress done={done} total={total} className="w-64 max-w-full" /> : null}
+    </div>
+  );
+}
+
+/** The first proposal, or else no selection; a chosen key holds while its row is on the board. */
+function resolveSelection(board: Board, chosen: BoardKey | null): BoardKey | null {
+  const keys = board.groups.flatMap((group) => group.rows.map(rowKey)).filter((key): key is BoardKey => key !== null);
+  if (chosen && keys.includes(chosen)) return chosen;
+  return keys.find((key) => key.startsWith('proposal:')) ?? null;
 }
 
 function ImproveBody({
@@ -95,14 +146,12 @@ function ImproveBody({
   const t = useTranslations('harnessImprove');
   const locale = useLocale();
   const { actions } = improve;
-  const [pinned, setPinned] = useState<ReadonlyMap<HarnessImproveKind, Pinned>>(new Map());
+  const [chosen, setChosen] = useState<BoardKey | null>(null);
   const [busy, setBusy] = useState(false);
-  const [tableUndo, setTableUndo] = useState<KeptUndoResult | null>(null);
-  /* Opened or closed by a press; otherwise the first proposal still waiting is the open one. */
-  const [opened, setOpened] = useState<ReadonlySet<HarnessImproveKind>>(new Set());
-  const [closed, setClosed] = useState<ReadonlySet<HarnessImproveKind>>(new Set());
+  const [refused, setRefused] = useState<ReadonlyMap<HarnessImproveKind, HarnessImproveWriteError | null>>(new Map());
+  const [undoFailed, setUndoFailed] = useState<ReadonlyMap<string, HarnessImproveWriteError | null>>(new Map());
+  const [undone, setUndone] = useState<{ file: string; noteEdited: boolean } | null>(null);
 
-  const pin = (held: Pinned) => setPinned((previous) => new Map(previous).set(held.proposal.kind, held));
   const run = async (action: () => Promise<void>) => {
     setBusy(true);
     try {
@@ -111,41 +160,23 @@ function ImproveBody({
       setBusy(false);
     }
   };
+  const checkNow = () => void actions.checkNow().catch(() => undefined);
 
-  const list = displayed(state.proposals, pinned);
-  const waiting = list.filter((entry) => entry.outcome === null || entry.outcome.state === 'refused');
-  const firstWaiting = waiting[0]?.proposal.kind ?? null;
-  const isOpen = (kind: HarnessImproveKind) => opened.has(kind) || (kind === firstWaiting && !closed.has(kind));
-  const toggle = (kind: HarnessImproveKind, open: boolean) => {
-    setOpened((previous) => {
-      const next = new Set(previous);
-      if (open) next.delete(kind);
-      else next.add(kind);
-      return next;
-    });
-    setClosed((previous) => {
-      const next = new Set(previous);
-      if (open) next.add(kind);
-      else next.delete(kind);
-      return next;
-    });
-  };
-
-  const keep = (proposal: HarnessImproveProposal, index: number) =>
+  const keep = (proposal: HarnessImproveProposal) =>
     run(async () => {
+      setUndone(null);
       try {
         const row = await actions.keep(proposal.kind, locale);
-        pin({ proposal, index, outcome: { state: 'kept', row, undoError: null, undoFailed: false } });
+        setRefused((previous) => new Map([...previous].filter(([kind]) => kind !== proposal.kind)));
+        setChosen(`kept:${row.keepId}`);
       } catch (error) {
-        pin({ proposal, index, outcome: { state: 'refused', error: harnessImproveWriteError(error) } });
+        setRefused((previous) => new Map(previous).set(proposal.kind, harnessImproveWriteError(error)));
       }
     });
 
-  /** Undo answers in the place it was pressed: the kept proposal, or the kept list's row. */
-  const undo = (row: HarnessImproveKeptRow, from: 'proposal' | 'table') =>
+  const undo = (row: HarnessImproveKeptRow) =>
     run(async () => {
-      const held = [...pinned.values()].find((entry) => entry.outcome.state === 'kept' && entry.outcome.row.keepId === row.keepId);
-      let error: ReturnType<typeof harnessImproveWriteError> = null;
+      let error: HarnessImproveWriteError | null = null;
       let failed = false;
       try {
         await actions.undo(row.keepId);
@@ -153,23 +184,15 @@ function ImproveBody({
         error = harnessImproveWriteError(thrown);
         failed = error !== 'noteEdited';
       }
-      if (held) {
-        pin({
-          ...held,
-          outcome: failed
-            ? { state: 'kept', row, undoError: error, undoFailed: true }
-            : { state: 'undone', file: row.file, noteEdited: error === 'noteEdited' },
-        });
+      if (failed) {
+        setUndoFailed((previous) => new Map(previous).set(row.keepId, error));
+        return;
       }
-      setTableUndo(from === 'table' && (failed || error === 'noteEdited') ? { keepId: row.keepId, error } : null);
+      setUndone({ file: row.file, noteEdited: error === 'noteEdited' });
+      setChosen(`proposal:${row.kind}`);
     });
 
-  const dismiss = (kind: HarnessImproveKind, mode: HarnessImproveDismissMode) =>
-    run(() => actions.dismiss(kind, mode).catch(() => undefined));
-
-  const status = (bare: boolean) => (
-    <ImproveStatus state={state} bare={bare} t={t} onChanged={actions.reload} onCheckNow={() => void actions.checkNow().catch(() => undefined)} />
-  );
+  const dismiss = (kind: HarnessImproveKind, mode: HarnessImproveDismissMode) => run(() => actions.dismiss(kind, mode).catch(() => undefined));
   const restore = (kind: HarnessImproveKind) => void run(() => actions.restore(kind).catch(() => undefined));
   const chooseFolder = (id: string) => void run(() => actions.chooseMemoryFolder(id).catch(() => undefined));
 
@@ -177,19 +200,33 @@ function ImproveBody({
     return (
       <div className="flex flex-col gap-4">
         <Title t={t}>{t('stage.title')}</Title>
-        {status(false)}
+        <StatusStrip state={state} t={t} />
       </div>
     );
   }
 
+  const board = improveBoard(state);
+  const selected = resolveSelection(board, chosen);
+
   if (state.status.checkedAtMs === null) {
+    const running = state.status.kind === 'checking' || state.status.kind === 'paused';
     return (
       <>
-        <div className="flex min-w-0 flex-col gap-4">
-          <Title t={t}>{t('before.title')}</Title>
-          <ImproveBefore status={status(true)} onNoticeRendered={onNoticeRendered} t={t} />
+        <div className="flex min-w-0 flex-col gap-5">
+          <div className="flex flex-col gap-1">
+            <Title t={t}>{running ? t('stage.checking') : t('before.title')}</Title>
+            <p className={PROSE}>{running ? t('lead.checking') : t('lead.before')}</p>
+          </div>
+          <StatusStrip state={state} t={t} />
+          <ImproveBoard board={board} selected={null} onSelect={() => undefined} t={t} />
+          <p data-testid="harness-improve-legend" className="flex items-center gap-2 px-2.5 text-label text-[color:var(--color-text-tertiary)]">
+            <span aria-hidden className="h-3 w-px bg-[color:var(--color-indigo-line-a40)]" />
+            {t('board.legend.bar')}
+          </p>
         </div>
-        <ImproveSinceBefore />
+        <aside className={PANEL}>
+          <FirstCheckPanel state={state} onNoticeRendered={onNoticeRendered} onCheckNow={checkNow} t={t} />
+        </aside>
       </>
     );
   }
@@ -199,70 +236,84 @@ function ImproveBody({
   /* Nothing read yet only because every session found is still being written. */
   const onlyRunning = empty && state.read.waitingSessions + state.read.waitingSubagents > 0;
   const looked = [...state.read.folders, ...(state.read.memoryPath ? [state.read.memoryPath] : [])];
-  const nothing = !empty && !needsFolder && waiting.length === 0;
-  /* The rank each proposal still waiting shows under, for the weekly row it stands on. */
-  const ranks = new Map(
-    list.flatMap(({ proposal, outcome }, index) => (outcome === null || outcome.state === 'refused' ? [[proposal.kind, index + 1] as const] : [])),
-  );
-  /* What keeping the top proposal still waiting would add to the memory read at session start. */
-  const top = waiting[0];
-  const topRank = top ? ranks.get(top.proposal.kind) : undefined;
-  const next = top && topRank !== undefined && !state.managed && !needsFolder ? { rank: topRank, bytes: top.proposal.bytesAdded } : null;
-  const title = onlyRunning ? t('empty.waitingTitle') : empty ? t('empty.title') : waiting.length > 0 ? t('stage.proposals', { count: waiting.length }) : t('stage.nothing');
+  const waiting = needsFolder ? [] : state.proposals;
+  const title = onlyRunning
+    ? t('empty.waitingTitle')
+    : empty
+      ? t('empty.title')
+      : waiting.length > 0
+        ? t('stage.proposals', { count: waiting.length })
+        : t('stage.nothing');
+  const lead = empty || needsFolder ? null : state.kept.length > 0 ? t('lead.kept') : waiting.length > 0 ? t('lead.proposals') : t('lead.nothing');
+  const ranks = new Map(waiting.map((proposal, index) => [proposal.kind, index + 1] as const));
+
+  const selectedRow = board.groups.flatMap((group) => group.rows).find((row) => rowKey(row) === selected) ?? null;
+  const detail =
+    selectedRow?.group === 'proposals' && !needsFolder ? (
+      <ImproveProposalDetail
+        state={state}
+        proposal={selectedRow.proposal}
+        rank={selectedRow.rank}
+        repoName={repositoryName(repoRoot)}
+        busy={busy}
+        refused={refused.has(selectedRow.kind) ? { error: refused.get(selectedRow.kind) ?? null } : null}
+        onKeep={() => void keep(selectedRow.proposal)}
+        onDismiss={(mode) => void dismiss(selectedRow.kind, mode)}
+        t={t}
+      />
+    ) : selectedRow?.group === 'kept' ? (
+      <ImproveKeptDetail
+        row={selectedRow.kept}
+        busy={busy}
+        undoError={undoFailed.has(selectedRow.kept.keepId) ? { error: undoFailed.get(selectedRow.kept.keepId) ?? null } : null}
+        onUndo={() => void undo(selectedRow.kept)}
+        t={t}
+      />
+    ) : (
+      <LastCheckPanel state={state} t={t} />
+    );
 
   return (
     <>
-      <div className="flex min-w-0 flex-col gap-4">
+      <div className="flex min-w-0 flex-col gap-5">
         <div className="flex flex-col gap-1">
           <Title t={t}>{title}</Title>
-          {waiting.length > 0 && !needsFolder ? <p className={PROSE}>{t('stage.lead')}</p> : null}
+          {lead ? <p className={PROSE}>{lead}</p> : null}
         </div>
-        {status(false)}
-
+        <StatusStrip state={state} t={t} />
+        {undone ? (
+          <div role="status" data-testid="harness-improve-undone-line" className="flex flex-col gap-1 text-body text-[color:var(--color-text-secondary)]">
+            <p>{t('kept.undone', { file: undone.file })}</p>
+            {undone.noteEdited ? <p className="text-[color:var(--color-status-warning)]">{writeErrorText(t, 'noteEdited', undone.file)}</p> : null}
+          </div>
+        ) : null}
         {state.managed ? <p className={PROSE} data-testid="harness-improve-managed">{t('managed.body')}</p> : null}
 
         {empty ? (
           <p className={PROSE} data-testid="harness-improve-empty">
-            {t(onlyRunning ? 'empty.waitingBody' : 'empty.body', {
-              paths: new Intl.ListFormat(locale, { type: 'conjunction' }).format(looked),
-            })}
+            {t(onlyRunning ? 'empty.waitingBody' : 'empty.body', { paths: new Intl.ListFormat(locale, { type: 'conjunction' }).format(looked) })}
           </p>
         ) : needsFolder ? (
           <ImproveMemoryFolders folders={state.memoryFolders} busy={busy} onChoose={chooseFolder} />
-        ) : list.length > 0 ? (
-          <section aria-label={t('stage.title')} className="flex flex-col gap-3">
-            <ol className="flex flex-col border-t border-[color:var(--color-border-soft)]" data-testid="harness-improve-proposals">
-              {list.map(({ proposal, outcome }, index) => {
-                const open = isOpen(proposal.kind);
-                return (
-                  <ImproveProposal
-                    key={proposal.kind}
-                    proposal={proposal}
-                    rank={index + 1}
-                    outcome={outcome}
-                    managed={state.managed}
-                    repoName={repositoryName(repoRoot)}
-                    open={open}
-                    busy={busy}
-                    onToggle={() => toggle(proposal.kind, open)}
-                    onKeep={() => void keep(proposal, index)}
-                    onUndo={(row) => void undo(row, 'proposal')}
-                    onDismiss={(mode) => void dismiss(proposal.kind, mode)}
-                  />
-                );
-              })}
-            </ol>
+        ) : (
+          <div className="flex flex-col gap-2">
+            <ImproveBoard board={board} selected={selected} onSelect={(key) => { setChosen(key); setUndone(null); }} t={t} />
             {state.moreCount > 0 ? (
-              <p className="text-label text-[color:var(--color-text-tertiary)]" data-testid="harness-improve-more">
+              <p className="px-2.5 text-label text-[color:var(--color-text-tertiary)]" data-testid="harness-improve-more">
                 {t('proposal.more', { count: state.moreCount })}
               </p>
             ) : null}
-          </section>
-        ) : null}
+          </div>
+        )}
 
-        {nothing ? <div className="pt-4"><ImproveLooksFor t={t} /></div> : null}
-
-        <div className="flex flex-col items-start gap-3 pt-4">
+        <div className="flex flex-col items-start gap-2 pt-2">
+          {state.weekly.rows.length > 0 && !empty ? (
+            <Disclosure summary={t('board.weekly')} summaryTestId="harness-improve-weekly-toggle" className="w-full">
+              <div className="pt-2 pl-6">
+                <ImproveWeekly state={state} ranks={ranks} t={t} />
+              </div>
+            </Disclosure>
+          ) : null}
           {state.notices.length > 0 ? (
             <Disclosure summary={t('noticed.title')} summaryTestId="harness-improve-notices">
               <ul className="flex flex-col gap-1 pl-7 pt-2 text-body text-[color:var(--color-text-secondary)]">
@@ -275,27 +326,18 @@ function ImproveBody({
           <ImproveRead state={state} busy={busy} onRestore={restore} onChooseFolder={chooseFolder} />
         </div>
       </div>
-      {empty ? null : (
-        <ImproveSince
-          state={state}
-          ranks={needsFolder ? new Map() : ranks}
-          next={next}
-          busy={busy}
-          undoResult={tableUndo}
-          onUndo={(row) => void undo(row, 'table')}
-        />
-      )}
+      {empty ? null : <aside className={cn(PANEL, 'min-w-0')}>{detail}</aside>}
     </>
   );
 }
 
 /**
- * Improve: what the background check found in this repository's Claude Code memory and sessions,
- * up to three changes to keep on the left, and what kept changes did since the first check on the
- * right. It draws no page header and no scroller of its own: the Harness tab panel around it is
- * the one scroller, and the right column sticks in it while it fits. A check's end re-reads this
- * view and nothing else: no toast, card or notification announces it. `onNoticeRendered` is called
- * once the not-checked block has painted the first-check notice, which lets the first check start.
+ * Improve: the seven habits a background check measures in this repository's Claude Code sessions
+ * on one board against the 2% bar, and on the right the selected proposal, the selected kept change,
+ * or what the first or last check did. It draws no page header (Auto check and Check now are
+ * `ImproveHeaderActions` in the header's slot) and no scroller of its own. A check's end re-reads
+ * this view and nothing else. `onNoticeRendered` is called once the first-check panel has painted
+ * its four facts, which lets the first check start.
  */
 export function HarnessImproveView({
   repoRoot,

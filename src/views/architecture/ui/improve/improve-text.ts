@@ -6,7 +6,7 @@ import type {
   HarnessImproveWriteError,
 } from '@/shared/lib/harness-improve/tauri-harness-improve';
 
-import { EVIDENCE_UNIT, formatCount, formatFigure, formatMinutes, formatShare, formatTokens } from '../../lib/improve-format';
+import { EVIDENCE_UNIT, formatCount, formatFigure, formatMinutes, formatTokens } from '../../lib/improve-format';
 
 export type ImproveT = ReturnType<typeof useTranslations<'harnessImprove'>>;
 export type ImproveFormat = ReturnType<typeof useFormatter>;
@@ -91,14 +91,6 @@ export function problemText(t: ImproveT, proposal: HarnessImproveProposal, local
         peak: formatCount(args.peak ?? 0, locale),
       });
   }
-}
-
-/** The weekly cost line: tokens or minutes, never both, and `proposal.costNone` with neither. */
-export function costText(t: ImproveT, proposal: HarnessImproveProposal, locale: string): string {
-  const { tokens, minutes, share } = proposal.cost;
-  if (tokens !== null) return t('proposal.costTokens', { share: formatShare(share, locale), tokens: formatTokens(tokens, locale) });
-  if (minutes !== null) return t('proposal.costMinutes', { share: formatShare(share, locale), minutes: formatMinutes(minutes, locale) });
-  return t('proposal.costNone');
 }
 
 /**

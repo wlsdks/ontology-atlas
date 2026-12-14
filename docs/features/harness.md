@@ -57,9 +57,13 @@ Projects, which measures and writes the record again; neither Improve nor Confli
 folder meanwhile. The shell-wide
 `?focus=main` skip anchor every left-rail link carries is deliberately not a deep link.
 
-**The header** holds the tab bar, the tool chip and, on the three section tabs, Where settings
-live and Read files again. Each section tab shows its item count under the chip and a warning dot
-when it holds a problem. The chip (All · Claude Code · Codex · …, hidden when one tool or none is
+**The header** holds the tab bar and, on the three section tabs, the tool chip, Where settings
+live and Read files again; on Improve it holds Auto check (an interval or Off) and Check now,
+which hides before the first check and while one runs. A tab count is something to act on and zero
+is hidden: Improve counts proposals waiting, Conflicts its pairs, Context and Guardrails their
+problems with a warning dot, and Checks nothing; inventory totals sit on group headings. While the
+first check is pending the section tabs carry one line on what Improve reads, with a link to it.
+The chip (All · Claude Code · Codex · …, hidden when one tool or none is
 found) narrows every section to the files that tool reads; scripts, Git hooks and CI workflows stay
 under every filter because they run whichever agent worked, and their groups say so
 (`harness.checks.everyTool`). A tool with nothing on a tab says so and offers every tool.
@@ -239,20 +243,26 @@ other file's name only (`.claude/rules/surface-exceptions.md`). The binding they
 **Improve checks Claude Code's memory and sessions on its own and proposes at most three changes**
 (2026-12-11, `docs/specs/2026-11-27-harness-self-improvement.md` slice 1, records `a5248290` and
 `d73dd377`). It is app only; the website shows the app-only page. From connecting a repository
-until its first check ends, Harness shows `harnessImprove.notice.firstCheck` above both views, and
-no file under a config home is opened before that notice has rendered once. The app then checks
+until its first check ends, Improve's first-check panel lists what it reads, keeps, sends and
+changes, the section tabs carry one line saying so, and no file under a config home is opened
+before that notice has rendered once. The app then checks
 in the background, at most about once a day, after a session ends, while the Mac is not busy (a
 day overdue, even when it is), at background priority, and never while the app is closed. A check
 reads the repository's session files by the Tokens inspector's folder and file rules and keeps
 numbers only: counts, sizes, times, short session ids, and tool and hook names, never what the
 person or the agent wrote. It sends nothing, and its end raises no toast, card or notification.
 
-- **Proposals.** Up to three, ranked by their share of the last 7 days' context tokens or turn
-  time: start a new session for a new task, read only the part of a large output, reuse a
+- **One board of seven habits.** The left column is one board on one scale: each habit's share
+  of the last 7 days' context tokens or turn time is a bar against a 2% tick (`measured` in the
+  check's state, every kind in order). Groups read Proposals, Kept and Below the bar; before the
+  first check all seven are listed with empty bars, and with nothing to review all sit below the
+  tick. Arrow keys, Home and End move the selection; the right column (22.5rem, sticky) holds the
+  selected row's detail, the first-check panel, or what the last check read.
+- **Proposals.** Up to three, ranked by that share: start a new session for a new task, read only the part of a large output, reuse a
   command's output, brief subagents narrowly, run long commands in the background, wait for one
   notice instead of checking again, and take turns on heavy commands that overlap another
-  session's (with an (i) on how sessions share one Mac). Each shows
-  the problem, where it happened behind one press (session short id, time, figure), the diff of
+  session's (with an (i) on how sessions share one Mac). Each detail shows
+  three facts for its kind, the problem, where it happened behind one press (session short id, time, figure), the diff of
   the new note and its one index line, and the bytes it adds at every session start. The proposals
   are rows between hairlines, never cards that hold other frames. A kind needs the pattern in
   two sessions; a kind whose starting point has fewer sessions is still keepable and says how many
@@ -263,12 +273,11 @@ person or the agent wrote. It sends nothing, and its end raises no toast, card o
   byte, and a note the person edited stays, with only its index line removed. **Dismiss** offers
   Not now (shown again only once the figure grows by half) and Never for this; What this read
   restores either. Managed settings replace Keep with Copy.
-- **The right column answers whether a kept change helped first.** Its first card lists the kept
-  changes with their figure before and after, the tallies only once one is kept (Helped in the
-  success tone only above zero), and ends with the bytes Claude Code reads at every session start.
-  The second card is the person's figures week by week, the week before the first check against
-  this week, each row named in plain words with its unit and marked with the proposal it backs,
-  lower being better; a tick marks a week a change was kept and not undone. A kept
+- **A kept change shows whether it helped.** Its row draws the usual range before it, the average
+  before as a tick and the average after as a dot coloured by its verdict, with the figure as
+  before → after; its detail adds the bytes the Keep added and Undo. Weekly figures sit behind a
+  disclosure under the board: the week before the first check against this week, each row named
+  in plain words with its unit, lower being better. A kept
   change is judged once, against the up to 20 sessions before it: Helped, No change or Worse
   against a usual range, or Not enough history to judge; until then it reads Watching with how
   many of 15 sessions followed. Nothing else is summed: no score, points or streak.

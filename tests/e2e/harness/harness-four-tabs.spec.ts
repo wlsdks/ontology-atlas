@@ -186,17 +186,19 @@ test.describe("harness four tabs", () => {
     });
   }
 
-  test("the chip recounts the section tabs for one tool and reads Claude Code only on Improve", async ({ page }) => {
+  test("the section tabs count only problems, recounted for one tool, and Improve trades the chip for Auto check", async ({ page }) => {
     await open(page, improveState({ badgeCount: 3 }));
-    await expect(page.getByTestId("harness-tool-chip")).toHaveText(/Claude Code 기록만 읽어요/);
+    await expect(page.getByTestId("harness-tool-chip")).toHaveCount(0);
+    await expect(page.getByTestId("harness-improve-interval")).toBeVisible();
 
     await tab(page, "context").click();
-    await expect(tab(page, "context")).toHaveAttribute("aria-label", "컨텍스트, 항목 15개");
-    await expect(tab(page, "guardrails")).toHaveAttribute("aria-label", "가드레일, 항목 6개, 고칠 것 1개");
+    // An inventory total is not a thing to act on: Context has no problem, so its tab carries no count.
+    await expect(tab(page, "context")).toHaveText("컨텍스트");
+    await expect(tab(page, "guardrails")).toHaveAttribute("aria-label", "가드레일, 고칠 것 1개");
     await expect(tab(page, "guardrails").locator("[data-tab-warning]")).toBeVisible();
     await page.getByTestId("harness-tool-chip").getByRole("combobox").click();
     await page.getByRole("option", { name: "Codex", exact: true }).click();
-    await expect(tab(page, "context")).toHaveAttribute("aria-label", "컨텍스트, 항목 7개");
+    await expect(tab(page, "guardrails")).toHaveText("가드레일");
     // Checks counts nothing on its tab: its stages carry their own counts.
     await expect(tab(page, "checks")).toHaveText("검증");
     // The missing hook is Claude Code's: under Codex the dot goes with it.
@@ -204,9 +206,9 @@ test.describe("harness four tabs", () => {
     await shot(page, "context-codex-1512");
 
     await tab(page, "improve").click();
-    await expect(page.getByTestId("harness-tool-chip")).toHaveText(/Claude Code 기록만 읽어요/);
+    await expect(page.getByTestId("harness-tool-chip")).toHaveCount(0);
     await tab(page, "context").click();
-    await expect(tab(page, "context")).toHaveAttribute("aria-label", "컨텍스트, 항목 7개");
+    await expect(tab(page, "guardrails")).toHaveText("가드레일");
   });
 
   test("Context selects the largest file without moving the page, and the keyboard reaches it where it stands", async ({ page }) => {
@@ -246,9 +248,14 @@ test.describe("harness four tabs", () => {
     await expect(section(page, "context")).toBeVisible({ timeout: 30_000 });
     await expect(page.getByTestId("harness-improve-notice")).toBeVisible();
     await waitForAnimationsDone(page.locator("body"));
+    // The line is one line, and its link opens Improve.
+    expect(await page.getByTestId("harness-improve-notice").evaluate((note) => note.getBoundingClientRect().height)).toBeLessThan(40);
     await expect(section(page, "context").getByRole("heading", { level: 2 }).first()).toBeInViewport({ ratio: 1 });
     await expect(page.locator("#harness-item-detail-title")).toBeInViewport({ ratio: 1 });
     await shot(page, "context-notice-1512");
+    await page.getByTestId("harness-improve-notice-open").click();
+    await expect(tab(page, "improve")).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByTestId("harness-improve-notice")).toHaveCount(1);
   });
 
   test("an excerpt shows at most 8 lines, and Show all opens the whole text and returns focus", async ({ page }) => {
@@ -285,6 +292,6 @@ test.describe("harness four tabs", () => {
     await page.getByTestId("harness-retry").click();
     await expect(section(page, "checks")).toBeVisible({ timeout: 30_000 });
     await expect(tab(page, "checks")).toHaveAttribute("aria-selected", "true");
-    await expect(tab(page, "context")).toHaveAttribute("aria-label", /^컨텍스트, 항목 \d+개/);
+    await expect(tab(page, "guardrails")).toHaveAttribute("aria-label", "가드레일, 고칠 것 1개");
   });
 });

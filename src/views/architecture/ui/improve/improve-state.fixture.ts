@@ -120,6 +120,7 @@ export function keptFixture(overrides: Partial<HarnessImproveKeptRow> = {}): Har
     watching: 6,
     verdict: null,
     edited: false,
+    bytesAdded: 154,
     ...overrides,
   };
 }
