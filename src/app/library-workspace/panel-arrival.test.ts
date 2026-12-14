@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { fadeIn, tabSwitchFade, tokenMs } from './panel-arrival';
+import { fadeIn, tokenMs } from './panel-arrival';
 
 afterEach(() => {
   document.body.innerHTML = '';
@@ -17,29 +17,17 @@ describe('tokenMs', () => {
   });
 });
 
-describe('tabSwitchFade', () => {
-  it('fades a Sources and Wiki switch, which shares one mounted view, on the movement step', () => {
-    expect(tabSwitchFade('sources', 'wiki', false)).toBe('--motion-base');
-    expect(tabSwitchFade('wiki', 'wiki', false)).toBeNull();
-  });
-
-  it('plays every switch as an opacity fade on the short step under reduced motion', () => {
-    expect(tabSwitchFade('wiki', 'sources', true)).toBe('--motion-fast');
-    expect(tabSwitchFade('sources', 'sources', true)).toBeNull();
-  });
-});
-
 describe('fadeIn', () => {
   it('animates opacity only, on the named token and the entry curve', () => {
     const host = document.createElement('div');
-    host.style.setProperty('--motion-fast', '120ms');
+    host.style.setProperty('--motion-base', '180ms');
     host.style.setProperty('--motion-ease', 'cubic-bezier(0.25, 0.1, 0.25, 1)');
     document.body.append(host);
     const animate = vi.fn();
     host.animate = animate as unknown as HTMLElement['animate'];
-    fadeIn(host, '--motion-fast');
+    fadeIn(host, '--motion-base');
     expect(animate).toHaveBeenCalledWith([{ opacity: 0 }, { opacity: 1 }], {
-      duration: 120,
+      duration: 180,
       easing: 'cubic-bezier(0.25, 0.1, 0.25, 1)',
     });
   });
