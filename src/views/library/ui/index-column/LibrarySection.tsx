@@ -61,11 +61,9 @@ export interface LibrarySectionProps {
   selectedSourcePath: string | null;
   /** The anchor the reader stands on, so a caption lights only for a passage opened, not for a file opened plainly. */
   selectedSourceAnchor?: string | null;
-  /** The folder walk's own handles, so a search can read the words inside a source. */
-  sourceHandles: Map<string, FileSystemFileHandle>;
   /** The open folder's session identity: two browser folders can share a name, so the scope keys the units a search keeps. */
   vaultScope: string;
-  /** The installed app's folder path; with it, the wiki list searches inside pages through the index. */
+  /** The installed app's folder path; with it, a search reads inside sources, and inside pages through the index. */
   vaultRootPath?: string | null;
   onAddFiles: () => void;
   addFilesFeedback?: ActionFeedbackState;
@@ -113,7 +111,6 @@ export function LibrarySection({
   onOpenSource,
   selectedSourcePath,
   selectedSourceAnchor = null,
-  sourceHandles,
   vaultScope,
   vaultRootPath = null,
   onAddFiles,
@@ -141,7 +138,7 @@ export function LibrarySection({
   const needle = query.trim().toLowerCase();
   const search = useSourceSearch({
     sources: model.sources,
-    sourceHandles,
+    rootPath: vaultRootPath,
     vaultScope,
     needle,
     enabled: true,

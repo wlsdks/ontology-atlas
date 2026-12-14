@@ -35,7 +35,7 @@ export { judgePageWrite, wikiNodeIndexOfDocs, wikiPagePathOf } from "./lib/wiki/
 export { appendWikiLog, describeCompileTurn, describeLintTurn } from "./lib/wiki/wiki-log";
 export type { PageWriteRequest, PageWriteVerdict } from "./lib/wiki/judge-page-write";
 export { describeWikiProblem, groupWikiProblems, wikiProblemMachineLine } from "./lib/wiki/describe-wiki-problem";
-export { passageLabelText, sourceCitationWords } from "./lib/sources/passage-label";
+export { passageLabelFor, passageLabelText, sourceCitationWords, type PassageLabel } from "./lib/sources/passage-label";
 export type {
   WikiProblemContext,
   WikiProblemTarget,

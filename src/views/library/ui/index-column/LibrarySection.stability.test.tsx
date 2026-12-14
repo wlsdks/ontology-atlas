@@ -49,7 +49,6 @@ function Harness({ busy }: { busy: boolean }) {
       selectedSourcePath="sources/b.md"
       onSelect={() => {}}
       onOpenSource={() => {}}
-      sourceHandles={new Map()}
       vaultScope="stability"
       onAddFiles={() => {}}
       onFindDocuments={() => {}}

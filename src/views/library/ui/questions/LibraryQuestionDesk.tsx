@@ -18,7 +18,7 @@ import {
   type DeskClaim,
   type LibraryPageFacts,
 } from '@/features/library';
-import { sourceUnits, type SourceUnit } from '@/shared/lib/library/source-units';
+import type { SourceUnit } from '@/shared/lib/library/source-text-client';
 import type { VectorFound } from '@/shared/lib/vault-folder/vault-vectors/tauri-vault-vectors';
 import { useLatestRef } from '@/shared/lib/use-latest-ref';
 import { Button, Chip } from '@/shared/ui';
@@ -26,6 +26,7 @@ import { Input } from '@/shared/ui/fields/input';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { EXIT_TRANSITION, MOTION, OVERLAY_RISE, OVERLAY_SETTLED } from '@/shared/motion';
 import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-reduced-motion';
+import { readSourcesUnits } from '../../lib/sources/read-sources-units';
 import { DeskCoverageInfo } from './desk/DeskCoverageInfo';
 import { DeskEntry } from './desk/DeskEntry';
 import { DeskJevConsent, useDeskJev } from './desk/DeskJev';
@@ -70,7 +71,6 @@ export function LibraryQuestionDesk({
   docs,
   pageFacts,
   sources,
-  sourceHandles,
   hashes,
   vaultRoot,
   vaultScope,
@@ -92,7 +92,6 @@ export function LibraryQuestionDesk({
   docs: readonly VaultDoc[];
   pageFacts: ReadonlyMap<string, LibraryPageFacts>;
   sources: readonly LibrarySourceRow[];
-  sourceHandles: ReadonlyMap<string, FileSystemFileHandle>;
   hashes: ReadonlyMap<string, string>;
   vaultRoot: string | null;
   vaultScope: string;
@@ -122,7 +121,7 @@ export function LibraryQuestionDesk({
   const searchId = useRef(0);
   const sourceUnitsByStamp = useRef(new Map<string, SourceUnit[]>());
   const questionField = useRef<HTMLInputElement>(null);
-  const jev = useDeskJev({ pageFacts, sources, sourceHandles, hashes, vaultRoot, vaultScope });
+  const jev = useDeskJev({ pageFacts, sources, hashes, vaultRoot, vaultScope });
   const meaningSearch = useVectorSearch(vaultRoot, docs.length, visible);
   // The trail waits for the line above it, whose box would otherwise push it down once drawn.
   const lineSettled = useVectorStatusArrived(vaultRoot);
@@ -133,6 +132,7 @@ export function LibraryQuestionDesk({
   const listingVersion = useMemo(() => questionDeskListingVersion(docs, sources), [docs, sources]);
   const readablePages = useMemo(() => countDeskReadablePages(docs, pageFacts), [docs, pageFacts]);
   const claimsBySlug = useMemo(() => new Map([...pageFacts].map(([slug, facts]) => [slug, facts.claims] as const)), [pageFacts]);
+  const listedSources = useMemo(() => new Set(sources.map((source) => source.path)), [sources]);
   const fresh = result !== null && result.listingVersion === listingVersion
     && result.readPages === readablePages;
   const outdated = result !== null && !fresh;
@@ -160,33 +160,29 @@ export function LibraryQuestionDesk({
       ...sources.map((source) => source.path),
     ]));
     try {
+      const uncached: LibrarySourceRow[] = [];
       for (const source of plan) {
-        if (id !== searchId.current) return;
         const cached = sourceUnitsByStamp.current.get(stamp(source));
-        if (cached) {
-          if (cached.length === 0) unreadableSources += 1;
-          else unitsByPath.set(source.path, cached);
-          setReadCount((count) => count + 1);
-          continue;
-        }
-        const handle = sourceHandles.get(source.path);
-        if (!handle) { unreadableSources += 1; setReadCount((count) => count + 1); continue; }
-        try {
-          const file = await handle.getFile();
-          if (id !== searchId.current) return;
-          if (file.lastModified !== source.mtime) {
+        if (!cached) uncached.push(source);
+        else if (cached.length === 0) unreadableSources += 1;
+        else unitsByPath.set(source.path, cached);
+      }
+      setReadCount(plan.length - uncached.length);
+      await readSourcesUnits({
+        rootPath: vaultRoot,
+        sources: uncached,
+        wanted: () => id === searchId.current,
+        onRead: (source, read) => {
+          if (read && read.mtimeMs !== source.mtime) {
             changedSources += 1;
           } else {
-            const units = sourceUnits(new Uint8Array(await file.arrayBuffer()), source.path).units;
-            if (id !== searchId.current) return;
-            sourceUnitsByStamp.current.set(stamp(source), units);
-            if (units.length === 0) unreadableSources += 1;
-            else unitsByPath.set(source.path, units);
+            if (read) sourceUnitsByStamp.current.set(stamp(source), read.units);
+            if (read?.units.length) unitsByPath.set(source.path, read.units);
+            else unreadableSources += 1;
           }
-        } catch { unreadableSources += 1; }
-        if (id !== searchId.current) return;
-        setReadCount((count) => count + 1);
-      }
+          setReadCount((count) => count + 1);
+        },
+      });
       const found = askedByMeaning ? await askedByMeaning : null;
       if (id !== searchId.current) return;
       const searched = searchDesk({
@@ -241,7 +237,7 @@ export function LibraryQuestionDesk({
   }, [afterMeaningJob, askAgainWithMeaning, meaningSearchable, wordsOnlySearchId]);
 
   const citationState = (claim: DeskClaim, citation: DeskCitation): CitationState => {
-    if (!sourceHandles.has(citation.path)) return 'missing';
+    if (!listedSources.has(citation.path)) return 'missing';
     const recorded = claim.recordedHashes[citation.path];
     const measured = hashes.get(citation.path);
     if (!recorded || !measured) return 'unmeasured';

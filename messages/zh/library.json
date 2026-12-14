@@ -644,8 +644,10 @@
       "title": "引用段落",
       "reading": "正在读取此文件",
       "missing": "文件中现在已没有所引用的 {anchor} · 文件可能已变更",
+      "missingStopped": "Atlas 只读取了此文件的一部分。所引用的 {anchor} 可能在未读取的部分中。",
       "ambiguous": "此文件中同一标题出现了不止一次，目前它们的地址分别是 {candidates}。Atlas 无法判断引用的是哪一处，因此不显示段落。",
       "noText": "Atlas 不会把 PDF 转成文本。请在文件中阅读所引用的 {label}。",
+      "noTextOtherFormat": "Atlas 无法将此文件读取为文本。请在文件中阅读所引用的 {label}。",
       "unreadable": "无法读取此文件 · {reason}",
       "unreadableUnknown": "无法读取此文件。它可能已不在文件夹中。",
       "label": {
@@ -667,6 +669,7 @@
       "unreadable": "Atlas 不读取这种格式的结构。请打开文件查看。",
       "empty": "此文件没有文字。",
       "noHeadings": "此文件没有标题。",
+      "stopped": "Atlas 只读取了此文件的一部分。这里只有已读取部分的结构。",
       "failed": "无法读取此文件，因此结构未知。",
       "sheet": "工作表 {sheet} · {rows, number} 行",
       "records": "{count, number} 条记录",

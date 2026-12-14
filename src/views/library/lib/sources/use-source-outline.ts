@@ -1,68 +1,69 @@
 import { useEffect, useState } from 'react';
 
-import { sourceOutline, type SourceOutline } from '@/shared/lib/library/source-outline';
+import { readSourceOutline, type SourceOutline } from '@/shared/lib/library/source-text-client';
 
 /**
- * Reads one file's shape because a person opened its pane: one file, through the granted handle,
+ * Reads one file's shape because a person opened its pane: one file, inside the granted folder,
  * nothing kept. `SourceSummary` prints `source.openedForOutline` once answered. Arriving by a
  * citation reads the file twice (here and `use-cited-passage.ts`).
  */
 
 export interface SourceOutlineState {
   path: string;
-  /** `reading` while the bytes are in flight; `failed` when the file could not be read. */
+  /** `reading` while the read is in flight; `failed` when the file could not be read. */
   phase: 'reading' | 'ready' | 'failed';
   outline: SourceOutline | null;
+  /** The failed read's rejection; `useSourceFailureReason` says it in words. */
+  error: unknown;
 }
 
 export function useSourceOutline({
   path,
-  handle,
+  rootPath,
   mtime,
   enabled,
 }: {
   /** The open source's path, or null when the pane is showing something else. */
   path: string | null;
-  /** The handle the folder walk granted for that path, if the folder holds the file. */
-  handle: FileSystemFileHandle | undefined;
-  /** The file's listed time: an edit keeps the handle, so this is what asks for another read. */
+  /** The opened folder, which the source's path is inside. */
+  rootPath: string | null;
+  /** The file's listed time: an edit keeps the path, so this is what asks for another read. */
   mtime: number | undefined;
   enabled: boolean;
 }): SourceOutlineState | null {
-  const [state, setState] = useState<SourceOutlineState | null>(null);
+  const [answer, setAnswer] = useState<{ key: string; state: SourceOutlineState } | null>(null);
   const wanted = enabled && path ? path : null;
+  // The folder too: two folders may hold the same path.
+  const key = wanted && rootPath ? JSON.stringify([rootPath, wanted]) : null;
 
   useEffect(() => {
-    if (!wanted || !handle) return;
+    if (!key || !rootPath || !wanted) return;
     let live = true;
-    void (async () => {
-      try {
-        const bytes = await (await handle.getFile()).arrayBuffer();
-        const outline = sourceOutline(new Uint8Array(bytes), wanted);
-        if (!live) return;
-        setState({ path: wanted, phase: 'ready', outline });
-      } catch {
-        if (!live) return;
+    readSourceOutline(rootPath, wanted).then(
+      (outline) => {
+        if (live) setAnswer({ key, state: { path: wanted, phase: 'ready', outline, error: null } });
+      },
+      (error: unknown) => {
         /*
          * A shape Atlas could not read is not a shape of zero parts. The section says it
          * could not read the file; it never prints a count it does not have.
          */
-        setState({ path: wanted, phase: 'failed', outline: null });
-      }
-    })();
+        if (live) setAnswer({ key, state: { path: wanted, phase: 'failed', outline: null, error } });
+      },
+    );
     return () => {
       // Closing the pane, or opening another file, drops the answer. There is no cache.
       live = false;
     };
-  }, [handle, mtime, wanted]);
+  }, [key, mtime, rootPath, wanted]);
 
   if (!wanted) return null;
-  if (!handle) return { path: wanted, phase: 'failed', outline: null };
+  if (!key) return { path: wanted, phase: 'failed', outline: null, error: null };
   /*
    * `reading` is derived, as in `use-cited-passage.ts`: while the state holds another
    * file's answer — or nothing yet — this pane is reading, and saying so needs no render
    * of its own.
    */
-  if (!state || state.path !== wanted) return { path: wanted, phase: 'reading', outline: null };
-  return state;
+  if (answer?.key !== key) return { path: wanted, phase: 'reading', outline: null, error: null };
+  return answer.state;
 }

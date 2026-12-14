@@ -1,3 +1,4 @@
+import { answerSourceText } from "../../answer-source-text";
 import type { Page } from "@playwright/test";
 
 /**
@@ -569,6 +570,7 @@ export async function installLocalCompileHarness(
       proposedContextLines: PROPOSED_CONTEXT_LINES,
     },
   );
+  await answerSourceText(page);
 
   return {
     snapshot: (currentPage) =>
