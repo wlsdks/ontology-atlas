@@ -1,18 +1,11 @@
 import { useTranslations } from 'use-intl';
 
 import { useNavigate } from '@tanstack/react-router';
-import { AGENTS_MODELS_ADDRESS } from '@/shared/config/destinations';
-import type { AppAddress } from '@/shared/lib/navigation/app-address';
+import { AGENTS_CHAT_ADDRESS, AGENTS_MODELS_ADDRESS } from '@/shared/config/destinations';
 
 import { useFirstCodingAgent } from '../model/first-coding-agent';
 import type { AgentPanelStage } from '../model/panel-stage';
 import { AgentLockedComposer } from './AgentLockedState';
-
-/**
- * The chat agents tab, named in the address: a plain `/agents/` lands on MCP for a folder no agent
- * reads yet, and the dock asks for the agent that answers beside the map.
- */
-const AGENTS_CHAT_ADDRESS: AppAddress = { to: '/$locale/agents/', search: { tab: 'agents' } };
 
 /**
  * The strip where the composer will stand while the conversation cannot start: it carries the

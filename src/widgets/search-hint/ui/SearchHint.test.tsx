@@ -32,7 +32,7 @@ describe("SearchHint", () => {
         viewMenu={{ recentChanges: { pressed: true, disabled: false, onToggle } }}
       />,
     );
-    expect(screen.getByTestId("topology-view-recent-mark").className).toContain("min-[1200px]:hidden");
+    expect(screen.getByTestId("topology-view-recent-mark").className).not.toMatch(/min-\[\d+px\]:hidden/);
     fireEvent.click(screen.getByTestId("topology-view-3d"));
     const row = screen.getByTestId("topology-view-menu-recent");
     expect(row).toHaveAttribute("aria-pressed", "true");
