@@ -6,6 +6,7 @@ use confined_files::{
 };
 use raw_source_text::{
     read_units, SourceFormat, Unit, UnitWindow, UnitsError, DEFAULT_UNIT_LIMIT, MAX_UNIT_LIMIT,
+    SOURCE_MAX_BYTES,
 };
 use serde::Serialize;
 
@@ -15,9 +16,6 @@ use crate::answer::ToolOutput;
 use crate::arguments::Arguments;
 use crate::dispatch::CallContext;
 use crate::error::{ErrorCode, ToolError};
-
-/// A source is held in memory whole while it is read.
-const MAX_FILE_BYTES: u64 = 100 * 1024 * 1024;
 
 #[derive(Serialize)]
 struct Source<'a> {
@@ -112,7 +110,7 @@ fn count(number: f64) -> usize {
 }
 
 fn read_bytes(root: &VaultRoot, path: &RawSourcePath) -> Result<Vec<u8>, ToolError> {
-    root.read_raw_source(path, MAX_FILE_BYTES)
+    root.read_raw_source(path, SOURCE_MAX_BYTES)
         .map_err(|refusal| read_refusal(path.as_str(), &refusal))
 }
 

@@ -3,9 +3,9 @@ import { createPortal } from "react-dom";
 import type { useTranslations } from "use-intl";
 import { FileText, FolderOpen } from "lucide-react";
 
-import { passageLabelText } from "@/features/library";
-import { passageLabelFor } from "@/shared/lib/library/source-passage";
-import { type SourceUnit } from "@/shared/lib/library/source-units";
+import { passageLabelFor, passageLabelText } from "@/features/library";
+import type { SourceUnit } from "@/shared/lib/library/source-text-client";
+import { useSourceFailureReason } from "@/shared/lib/library/use-source-failure-reason";
 import { cn } from "@/shared/lib/cn";
 import { Surface } from "@/shared/ui";
 import { controlClass } from "@/shared/ui/control-class";
@@ -44,7 +44,8 @@ interface Entry {
 }
 
 interface Props {
-  sourceHandles: ReadonlyMap<string, FileSystemFileHandle>;
+  /** The opened folder, which every citation's path is inside. */
+  rootPath: string | null;
   /** The sha256 this page recorded for the file when it was written, or null when it recorded none. */
   recordedHash: (path: string) => string | null;
   /** Each listed source's byte length, from the directory entry. */
@@ -115,7 +116,7 @@ export const WikiCitationPopover = forwardRef<WikiCitationPopoverHandle, Props>(
   ))}</>;
 });
 
-function CitationPanel({ entry, onClose, onShown, onExited, sourceHandles, recordedHash, listedBytes, canReveal, onOpenSource, onReveal, t }: Props & {
+function CitationPanel({ entry, onClose, onShown, onExited, rootPath, recordedHash, listedBytes, canReveal, onOpenSource, onReveal, t }: Props & {
   entry: Entry;
   onClose: (id: number, returnFocus: boolean) => void;
   onShown: (id: number) => void;
@@ -126,9 +127,10 @@ function CitationPanel({ entry, onClose, onShown, onExited, sourceHandles, recor
   const readPath = tooLarge ? null : citation.path;
   const passage = useCitedPassage({
     citation: readPath && citation.anchor ? { path: readPath, anchor: citation.anchor } : null,
-    handle: readPath ? sourceHandles.get(readPath) : undefined,
+    rootPath,
     enabled: readPath !== null,
   });
+  const failureReason = useSourceFailureReason()(passage?.error);
   const panelRef = useRef<HTMLElement | null>(null);
   const [box, setBox] = useState<{ top: number; left: number; width: number; above: boolean } | null>(null);
   /* Waits for the read, so the popover arrives once with its passage instead of growing. */
@@ -273,18 +275,18 @@ function CitationPanel({ entry, onClose, onShown, onExited, sourceHandles, recor
             </div>
           ) : null}
           {passage?.phase === "ready" && passage.passage?.state === "unresolved" ? (
-            <p className="text-body leading-body text-[color:var(--color-text-secondary)] [overflow-wrap:break-word]">
-              {t("source.passage.missing", { anchor: citation.anchor ?? "" })}
+            <p data-testid="wiki-citation-unresolved" className="text-body leading-body text-[color:var(--color-text-secondary)] [overflow-wrap:break-word]">
+              {t(passage.passage.stopped ? "source.passage.missingStopped" : "source.passage.missing", { anchor: citation.anchor ?? "" })}
             </p>
           ) : null}
           {passage?.phase === "ready" && passage.passage?.state === "no-text" && label && citation.anchor ? (
             <p data-testid="wiki-citation-no-text" className="text-body leading-body text-[color:var(--color-text-secondary)] [overflow-wrap:break-word]">
-              {t("source.passage.noText", { label: passageLabelText(label, citation.anchor, t) })}
+              {t(passage.passage.format === "pdf" ? "source.passage.noText" : "source.passage.noTextOtherFormat", { label: passageLabelText(label, citation.anchor, t) })}
             </p>
           ) : null}
           {passage?.phase === "failed" ? (
             <p className="text-body leading-body text-[color:var(--color-text-secondary)] [overflow-wrap:break-word]">
-              {passage.error ? t("source.passage.unreadable", { reason: passage.error }) : t("source.passage.unreadableUnknown")}
+              {failureReason ? t("source.passage.unreadable", { reason: failureReason }) : t("source.passage.unreadableUnknown")}
             </p>
           ) : null}
         </div>

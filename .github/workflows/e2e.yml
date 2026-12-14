@@ -13,9 +13,10 @@
 #   failing specs of the newest whole run on main or a release tag while it is red (`scripts/lib/landing/pr-land/main-health.mjs`).
 #
 # The specs run on `macos-15`, the system the app ships on and authors run specs on, so a red run
-# reproduces locally. The built folders are built once on Linux and downloaded. A free account runs
-# five macOS jobs at once: three shards and the surfaces, which take about 80 s, so a pull request's
-# macOS lint and test find two slots. The quarantined specs take one of them when any are listed.
+# reproduces locally. The built folders are built once on Linux, the source text program once on
+# macOS, and both are downloaded. A free account runs five macOS jobs at once: three shards and the
+# surfaces, which take about 80 s, so a pull request's macOS lint and test find two slots. The
+# quarantined specs take one of them when any are listed.
 #
 # A whole run runs the journeys alone. The measurement specs (`tests/e2e/post-merge-specs.ts`)
 # measure in Chromium what the Mac app draws in WebKit, so `playwright.config.ts` leaves them out
@@ -130,6 +131,50 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
+  # The browser specs fake the app's runtime, and the fake answers a source's text from the app's own
+  # Rust code through the `site-data` program. It is built once on macOS, beside the Linux build and
+  # before a shard holds a runner, so a shard only downloads it. A cache made on a branch or a tag
+  # serves later runs of that ref; only a run dispatched on main leaves one every ref restores.
+  site-data:
+    name: Source text program (macOS)
+    needs: changes
+    if: ${{ needs.changes.outputs.playwright != 'skip' }}
+    runs-on: macos-15
+    # budget: 120s (not yet measured on a runner: a cold build took 45 CPU seconds on an M5 Pro)
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+
+      - name: Name what the program is built from
+        id: inputs
+        run: echo "digest=$(node scripts/packaging/build-site-data.mjs --inputs-digest)" >> "$GITHUB_OUTPUT"
+
+      # The key is the digest alone: a program of other sources is never restored.
+      - name: Cache the program
+        id: program
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: src-tauri/target/release/site-data
+          key: site-data-${{ runner.os }}-${{ runner.arch }}-${{ steps.inputs.outputs.digest }}
+
+      - name: Install the pinned Rust toolchain
+        if: steps.program.outputs.cache-hit != 'true'
+        timeout-minutes: 3
+        run: rustup toolchain install
+
+      - name: Build the program
+        if: steps.program.outputs.cache-hit != 'true'
+        run: node scripts/packaging/build-site-data.mjs
+
+      - name: Hand the program to the browser jobs
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: site-data-macos
+          path: src-tauri/target/release/site-data
+          if-no-files-found: error
+          retention-days: 1
+
   # The two surfaces that name their own spec file, one after the other on one runner: each is a
   # single spec, and a runner of its own each would take a sixth macOS slot from the shards.
   surfaces:
@@ -209,7 +254,7 @@ jobs:
   # builds its macOS app for 23 to 30. `pnpm e2e:durations` balances the shards.
   suite:
     name: Browser suite (macOS ${{ matrix.shard }}/3)
-    needs: [changes, build]
+    needs: [changes, build, site-data]
     if: ${{ !cancelled() }}
     runs-on: macos-15
     # budget: 960s (measured 538, 559 and 822 s, run 48949183428, 2026-12-12; the cold path adds the
@@ -236,6 +281,10 @@ jobs:
         if: env.ACTIVE == 'true' && needs.build.result != 'success'
         run: exit 1
 
+      - name: Require the source text program
+        if: env.ACTIVE == 'true' && needs.site-data.result != 'success'
+        run: exit 1
+
       - name: Checkout
         if: env.ACTIVE == 'true'
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -250,6 +299,18 @@ jobs:
       - name: Unpack built folders
         if: env.ACTIVE == 'true'
         run: tar -xzf "$RUNNER_TEMP/playwright-built-folders.tgz"
+
+      - name: Download the source text program
+        if: env.ACTIVE == 'true'
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: site-data-macos
+          path: src-tauri/target/release
+
+      # An artifact keeps no file mode, and the fake refuses a program older than its sources.
+      - name: Make the source text program runnable after the checkout
+        if: env.ACTIVE == 'true'
+        run: chmod +x src-tauri/target/release/site-data && touch src-tauri/target/release/site-data
 
       - name: Setup Playwright
         if: env.ACTIVE == 'true'
@@ -290,8 +351,8 @@ jobs:
   # and print passed or failed per file; the job never turns the run red.
   quarantined:
     name: Quarantined specs
-    needs: [changes, build]
-    if: ${{ !cancelled() && needs.changes.outputs.playwright == 'full' && needs.changes.outputs.quarantined != '0' && needs.build.result == 'success' }}
+    needs: [changes, build, site-data]
+    if: ${{ !cancelled() && needs.changes.outputs.playwright == 'full' && needs.changes.outputs.quarantined != '0' && needs.build.result == 'success' && needs.site-data.result == 'success' }}
     runs-on: macos-15
     continue-on-error: true
     # budget: 600s (not yet measured: the registry was empty in the first run; the cold path adds
@@ -312,6 +373,16 @@ jobs:
 
       - name: Unpack built folders
         run: tar -xzf "$RUNNER_TEMP/playwright-built-folders.tgz"
+
+      - name: Download the source text program
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: site-data-macos
+          path: src-tauri/target/release
+
+      # An artifact keeps no file mode, and the fake refuses a program older than its sources.
+      - name: Make the source text program runnable after the checkout
+        run: chmod +x src-tauri/target/release/site-data && touch src-tauri/target/release/site-data
 
       - name: Setup Playwright
         uses: ./.github/actions/setup-playwright

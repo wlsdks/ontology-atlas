@@ -5,10 +5,10 @@ use answer_format::whitespace::trim;
 
 use crate::citable_unit::{Unit, UnitKind, UnitPlace};
 use crate::markup_scan::{decode_xml_text, rewrite_tags, without_elements};
-use crate::unit_window::WindowCollector;
+use crate::unit_sink::UnitSink;
 
 /// A text file: one unit per non-empty line, `l<n>` counting physical lines from the first.
-pub(crate) fn offer_line_units(text: &str, collector: &mut WindowCollector) {
+pub(crate) fn offer_line_units(text: &str, collector: &mut impl UnitSink) {
     for (index, line) in text.split('\n').enumerate() {
         let line = trim(line.strip_suffix('\r').unwrap_or(line));
         if !line.is_empty() {
@@ -27,7 +27,7 @@ fn offer_record(
     start: usize,
     end: usize,
     line: usize,
-    collector: &mut WindowCollector,
+    collector: &mut impl UnitSink,
 ) {
     let record = source.get(start..end).unwrap_or_default();
     if !trim(record).is_empty() {
@@ -47,7 +47,7 @@ fn offer_record(
 pub(crate) fn offer_table_units(
     text: &str,
     delimiter: u8,
-    collector: &mut WindowCollector,
+    collector: &mut impl UnitSink,
 ) -> Option<usize> {
     let source = text.strip_prefix('\u{feff}').unwrap_or(text);
     let bytes = source.as_bytes();
@@ -128,7 +128,7 @@ fn line_break_for(tag: &str) -> Option<&'static str> {
 
 /// An HTML file: scripts and styles dropped, the end of a block a line break, every tag gone,
 /// references decoded; then lines like a text file.
-pub(crate) fn offer_html_units(html: &str, collector: &mut WindowCollector) {
+pub(crate) fn offer_html_units(html: &str, collector: &mut impl UnitSink) {
     let visible = without_elements(&without_elements(html, "script"), "style");
     let text = decode_xml_text(&rewrite_tags(&visible, line_break_for));
     offer_line_units(&text, collector);

@@ -811,7 +811,7 @@ test('exhaustive architecture coverage is owned once across the three lanes', ()
 test('the perf lane starts only for code a measurement could import, and on every full plan', () => {
   const mode = (options) => buildImpactPlan(options).lanes.perf.mode;
   assert.equal(mode({ files: ['src/shared/lib/search-match/node-name-match.ts'] }), 'affected');
-  assert.equal(mode({ files: ['src/shared/lib/library/source-units.perf.test.ts'] }), 'affected');
+  assert.equal(mode({ files: ['src/shared/lib/library/wiki-page-schema.perf.test.ts'] }), 'affected');
   // The import graph decides, wherever the imported code lives.
   assert.equal(mode({ files: ['tests/helpers/work-clock.ts'] }), 'affected');
   // No measurement imports the MCP launcher: the server answers over stdio, and a contract starts it.

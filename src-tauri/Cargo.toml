@@ -161,6 +161,9 @@ confined-files = { path = "crates/confined-files" }
 vault-document = { path = "crates/vault-document" }
 # The organization folder's rules behind its commands (`src/organization/`).
 organization-documents = { path = "crates/organization-documents" }
+# The citable units, passages and outlines of a raw source (`src/source_text.rs`); already linked
+# through `organization-documents`, so no new crate.
+raw-source-text = { path = "crates/raw-source-text" }
 # The automation file and its judge behind `list_automations` (`src/automations.rs`).
 automation-flow = { path = "crates/automation-flow" }
 # The Flat map's layout over the open folder's snapshot (`src/open_vault/layout.rs`); a workspace

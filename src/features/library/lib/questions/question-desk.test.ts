@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { parseFrontmatter } from '@/shared/lib/vault-document/parse-frontmatter';
 import type { VaultDoc } from '@/entities/docs-vault';
-import { sourceUnits } from '@/shared/lib/library/source-units';
 import { MAX_VECTOR_PREFIX_BYTES, MAX_VECTOR_PREFIXES } from '@/shared/lib/vault-folder/vault-vectors/tauri-vault-vectors';
 import { changedPageSources, countDeskReadablePages, deskBriefEvidence, deskLeadTermRuns, deskSearchPrefixes, deskSentenceWindow, DESK_SENTENCE_LIMIT, jevClaimEligibility, jevPayloadEligibility, newestDeskQuestions, questionDeskReportFileCurrent, questionTermRuns, recentDeskPages } from './question-desk';
 import { deskMeaningLeads, deskPageClaims, deskWordLeads, findDeskClaims, fuseDeskLeads, planDeskSourceReads, questionTerms, searchDesk, type DeskClaim, type DeskMeaningLead, type DeskSourceHit } from './desk-search';
@@ -29,6 +28,8 @@ const doc = (slug: string, text = raw): VaultDoc => ({
 });
 const claimsOf = (texts: Iterable<readonly [string, string]>) =>
   new Map([...texts].map(([slug, text]) => [slug, deskPageClaims(text)] as const));
+/** A text source's units as the reader gives them: one per line with text, at its own line number. */
+const lineUnits = (lines: ReadonlyArray<readonly [number, string]>) => lines.map(([line, text]) => ({ anchor: `l${line}`, text, kind: 'line' as const }));
 /** The word list of source passages alone, over the units of one file per entry. */
 const sourceWords = (question: string, files: Record<string, ReadonlyArray<{ anchor: string; text: string }>>) => deskWordLeads({
   terms: questionTerms(question), docs: [], claimsBySlug: new Map(),
@@ -630,8 +631,7 @@ describe('question desk home and lead order', () => {
 });
 
 describe('question desk rows found by meaning', () => {
-  const sourceText = '# Returns\nRefund window is 15 days.\n\n## Exceptions\nOpened items cannot go back.\nThe fee is waived for defects.\n';
-  const units = sourceUnits(new TextEncoder().encode(sourceText), 'sources/returns.md').units;
+  const units = lineUnits([[1, '# Returns'], [2, 'Refund window is 15 days.'], [4, '## Exceptions'], [5, 'Opened items cannot go back.'], [6, 'The fee is waived for defects.']]);
   const pageRaw = `---\ntitle: Returns\nsource_hash:\n  sources/returns.md: ${'a'.repeat(64)}\n---\n## Summary\nHow returns work.\n## Facts\n- Opened items are excluded. [[src:sources/returns.md#l5]]\n- Defects waive the fee. [[src:sources/returns.md#l6]]\n`;
   const page = doc('wiki/returns', pageRaw);
   const base = {
@@ -727,12 +727,11 @@ describe('question desk search by meaning in names Finder wrote', () => {
   const accent = 'café notes';
   const nfd = (text: string) => text.normalize('NFD');
   const pageRaw = '---\ntitle: Returns\n---\n## Facts\n- Opened items are excluded. [[src:sources/returns.md#l5]]\n';
-  const sourceText = '# Notes\nOpened boxes go back to the shelf.\n';
+  const units = lineUnits([[1, '# Notes'], [2, 'Opened boxes go back to the shelf.']]);
 
   it('joins a decomposed hit to its page and to its listed source, and each row opens the listed file', () => {
     const page = doc(`wiki/${hangul}`, pageRaw);
     const listed = `sources/${accent}.md`;
-    const units = sourceUnits(new TextEncoder().encode(sourceText), listed).units;
     const meaning = deskMeaningLeads({
       hits: [
         { path: nfd(`wiki/${hangul}.md`), lineStart: 1, lineEnd: 5, score: 0.5 },
@@ -751,7 +750,6 @@ describe('question desk search by meaning in names Finder wrote', () => {
 
   it('keeps a listing written decomposed as it is listed', () => {
     const listed = nfd(`sources/${accent}.md`);
-    const units = sourceUnits(new TextEncoder().encode(sourceText), listed).units;
     const meaning = deskMeaningLeads({
       hits: [{ path: listed.normalize('NFC'), lineStart: 2, lineEnd: 2, score: 0.5 }],
       docs: [], claimsBySlug: new Map(), searchedSources: new Set([listed]), sourceUnitsByPath: new Map([[listed, units]]),

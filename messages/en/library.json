@@ -644,8 +644,10 @@
       "title": "Cited passage",
       "reading": "Reading this file now",
       "missing": "The cited {anchor} is not in the file now · the file may have changed",
+      "missingStopped": "Atlas read only part of this file. The cited {anchor} may be in the rest.",
       "ambiguous": "The same heading appears more than once in this file. Its occurrences are addressed as {candidates} today. Atlas cannot tell which one was cited, so it shows no passage.",
       "noText": "Atlas does not turn a PDF into text. Read the cited {label} in the file itself.",
+      "noTextOtherFormat": "Atlas cannot read this file as text. Read the cited {label} in the file itself.",
       "unreadable": "This file could not be read · {reason}",
       "unreadableUnknown": "This file could not be read. It may have left the folder.",
       "label": {
@@ -667,6 +669,7 @@
       "unreadable": "Atlas does not read the structure of this format. Open the file to see it.",
       "empty": "This file has no text.",
       "noHeadings": "This file has no headings.",
+      "stopped": "Atlas read only part of this file. The structure here is only of that part.",
       "failed": "This file could not be read, so its structure is unknown.",
       "sheet": "Sheet {sheet} · {rows, plural, one {# row} other {# rows}}",
       "records": "{count, plural, one {# record} other {# records}}",

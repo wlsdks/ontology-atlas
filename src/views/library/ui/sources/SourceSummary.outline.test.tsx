@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import enMessages from "../../../../../messages/en.json";
 import type { LibrarySourceRow } from "@/entities/docs-vault";
-import type { SourceOutline } from "@/shared/lib/library/source-outline";
+import type { SourceOutline } from "@/shared/lib/library/source-text-client";
 import type { SourceOutlineState } from "../../lib/sources/use-source-outline";
 import { SourceSummary } from "./SourceSummary";
 
@@ -42,8 +42,9 @@ const outlineState = (outline: Partial<SourceOutline> | null, phase: SourceOutli
   path: ROW.path,
   phase,
   outline: outline
-    ? { format: "xlsx", unitCount: 0, headings: [], sheets: [], unreadable: false, ...outline }
+    ? { format: "xlsx", unitCount: 0, headings: [], sheets: [], unreadable: false, stopped: false, sha256: "a".repeat(64), mtimeMs: 1, byteLength: 4096, ...outline }
     : null,
+  error: null,
 });
 
 function renderPane(
@@ -129,12 +130,25 @@ describe("the source pane's outline section", () => {
     expect(screen.getByTestId("library-source-outline")).not.toHaveTextContent("0");
   });
 
+  it("says once that the list is only of the part it could read, and still lists that part", () => {
+    renderPane(outlineState({ unitCount: 4, sheets: [{ sheet: "Quarterly", rows: 4 }], stopped: true }));
+    expect(screen.getAllByText(enMessages.library.source.outline.stopped)).toHaveLength(1);
+    expect(screen.getByTestId("library-source-outline-list")).toHaveTextContent("Sheet Quarterly · 4 rows");
+  });
+
   it("says the file could not be read, rather than showing an empty shape", () => {
     renderPane(outlineState(null, "failed"));
     expect(screen.getByTestId("library-source-outline-failed")).toHaveTextContent(
       "could not be read",
     );
     expect(screen.queryByTestId("library-source-outline-list")).toBeNull();
+  });
+
+  it("says why when the reader named the reason, in the reader's words and without its byte counts", () => {
+    renderPane({ ...outlineState(null, "failed"), error: "source-file-too-large: 104857601 > 104857600" });
+    const failed = screen.getByTestId("library-source-outline-failed");
+    expect(failed).toHaveTextContent(enMessages.nativeErrors["source-file-too-large"]);
+    expect(failed).not.toHaveTextContent("104857601");
   });
 
   it("is absent, not empty, when no read was wanted", () => {

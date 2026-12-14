@@ -2,6 +2,7 @@ import { useEffect, useId, useRef } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
+import { useSourceFailureReason } from '@/shared/lib/library/use-source-failure-reason';
 import { revealTauriVaultFile } from '@/shared/lib/vault-folder/native-vault/tauri-vault-location';
 import { CloseButton, controlClass, Dialog, DialogBody } from '@/shared/ui';
 
@@ -32,7 +33,7 @@ function Line({ line }: { line: SourceLine }) {
 /**
  * A quote's source, opened where the person stands: the file's name, its text with the quote
  * marked and scrolled into view, and the file manager's reveal. A file with no text here shows
- * its name and the reveal only. Closing returns focus to the link that opened it.
+ * its name and the reveal only, and one that could not be read says why when the reason is known. Closing returns focus to the link that opened it.
  */
 export function SourceQuoteDialog({ open, onClose, rootPath, source, quote }: {
   open: boolean;
@@ -44,6 +45,7 @@ export function SourceQuoteDialog({ open, onClose, rootPath, source, quote }: {
   const t = useTranslations('organization');
   const titleId = useId();
   const state = useSourceQuote(rootPath, source, quote, open);
+  const failureReason = useSourceFailureReason()(state.phase === 'failed' ? state.error : null);
   const bodyRef = useRef<HTMLDivElement | null>(null);
   const shown = state.phase === 'text' ? state : null;
   const start = shown && shown.lines.length > LINES_DRAWN && shown.first !== null ? Math.max(0, shown.first - LINES_BEFORE) : 0;
@@ -88,6 +90,10 @@ export function SourceQuoteDialog({ open, onClose, rootPath, source, quote }: {
             {lines.map((line, index) => <Line key={start + index} line={line} />)}
           </div>
         </DialogBody>
+      ) : failureReason ? (
+        <p role="status" data-testid="organization-source-quote-failed" className="text-body leading-body text-[color:var(--color-text-secondary)] [word-break:keep-all]">
+          {failureReason}
+        </p>
       ) : null}
     </Dialog>
   );

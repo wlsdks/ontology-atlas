@@ -2319,5 +2319,648 @@
    "note": "No text reader for `.heic`. Cite the file by page (`#p<n>`) only when a person can find that page in it.",
    "units": []
   }
- }
+ },
+ "inputs": {
+  "a Markdown policy, lines with blanks between them": {
+   "path": "sources/settlement-policy.md",
+   "calls": [
+    {},
+    {
+     "from": 3,
+     "limit": 2
+    }
+   ],
+   "base64": "IyBTZXR0bGVtZW50IFBvbGljeQoKIyMgU2V0dGxlbWVudCBjeWNsZQoKQ2FyZCBwYXltZW50cyBzZXR0bGUgb24gVCsyIGJ1c2luZXNzIGRheXMuIEJhbmsgdHJhbnNmZXJzIHNldHRsZSBzYW1lIGRheSB3aGVuCnRoZSB0cmFuc2ZlciBjbGVhcnMgYmVmb3JlIDE1OjAwIEtTVCwgYW5kIG9uIHRoZSBuZXh0IGJ1c2luZXNzIGRheSBvdGhlcndpc2UuCgpBIHdlZWtlbmQgb3IgcHVibGljIGhvbGlkYXkgZG9lcyBub3QgY291bnQgYXMgYSBidXNpbmVzcyBkYXkuCg=="
+  },
+  "a CSV whose quoted record spans two physical lines": {
+   "path": "sources/fee-schedule.csv",
+   "calls": [
+    {},
+    {
+     "from": 2,
+     "limit": 1
+    }
+   ],
+   "base64": "bWV0aG9kLHJlZ2lvbixub3RlCmNhcmRfZG9tZXN0aWMsS1IsInNldHRsZXMgVCsyLApob2xpZGF5cyBleGNsdWRlZCIKYmFua190cmFuc2ZlcixLUixzYW1lIGRheQo="
+  },
+  "a TSV with a literal quote inside a field": {
+   "path": "sources/measurements.tsv",
+   "calls": [
+    {
+     "limit": 1000
+    }
+   ],
+   "base64": "aXRlbQltZWFzdXJlbWVudApwaXBlCTIiIHN0ZWVsCm5leHQJcm93Cg=="
+  },
+  "a CSV with an unclosed quote, which must report its note": {
+   "path": "sources/malformed.csv",
+   "calls": [
+    {}
+   ],
+   "base64": "YSxiCiJ1bnRlcm1pbmF0ZWQsYwpkLGUK"
+  },
+  "an HTML export, tags dropped and then counted as lines": {
+   "path": "sources/merchant-onboarding.html",
+   "calls": [
+    {}
+   ],
+   "base64": "PGh0bWw+PGhlYWQ+PHN0eWxlPmJ7Y29sb3I6cmVkfTwvc3R5bGU+PC9oZWFkPjxib2R5PjxoMT5NZXJjaGFudCBPbmJvYXJkaW5nPC9oMT48cD5BIG1lcmNoYW50IGlzIGxpdmUgd2hlbiB0aHJlZSB0aGluZ3MgYXJlIHRydWUuPC9wPjx1bD48bGk+UmVnaXN0cmF0aW9uIHZlcmlmaWVkPC9saT48bGk+QWNjb3VudCBjb25maXJtZWQ8L2xpPjwvdWw+PHNjcmlwdD52b2lkIDA8L3NjcmlwdD48L2JvZHk+PC9odG1sPg=="
+  },
+  "a DOCX with unique headings, deflated": {
+   "path": "sources/dispute-handling-standard.docx",
+   "calls": [
+    {},
+    {
+     "from": 5,
+     "limit": 2
+    }
+   ],
+   "base64": "UEsDBBQAAAAAAAAAAADHHBc8CAAAAAgAAAATAAAAW0NvbnRlbnRfVHlwZXNdLnhtbDxUeXBlcy8+UEsDBBQAAAAIAAAAAAAgOQVgRgEAAAEDAAARAAAAd29yZC9kb2N1bWVudC54bWytks1OwzAMx1/FChI3VrbLprJ2F0A7IjYeICTeGi1LKjtt17cnaWGABBwmLnYU+eP/s71cnY4WWiQ23hViOrkVgE55bdy+EC/bx5uFAA7SaWm9w0L0yGJVLrtce9Uc0QWIBRznXSFOIv2/et0nXw/miQa3Cb1F6PJW2kKsUabyU5GVy+wcM5hQ3huum4Cwji1tjILN0Jx0Cg1DAo1p5yZjZtKRcy1VFFkTMlKLotxWht/1k4b4DhUCx7pRDvuGFMLOE1S+Awl67K0hkHQsVYgzSTmdpwPqye8K/sKc/Yj5jFx7xzHYOO27y+AeWqPjshCODQcglKoa+ByGJDnWDpVxMAclLaYJgJY9g9+B88HsjJKJ8J+5lCfNl/Ig9VFsHMsBsR6X5cnsjZP2m2aIC/2Ken21mE3ndwwaleFfoLKP48w+r7d8A1BLAQIUABQAAAAAAAAAAADHHBc8CAAAAAgAAAATAAAAAAAAAAAAAAAAAAAAAABbQ29udGVudF9UeXBlc10ueG1sUEsBAhQAFAAAAAgAAAAAACA5BWBGAQAAAQMAABEAAAAAAAAAAAAAAAAAOQAAAHdvcmQvZG9jdW1lbnQueG1sUEsFBgAAAAACAAIAgAAAAK4BAAAAAA==",
+   "base64InTheWordNamespace": "UEsDBBQAAAAAAAAAAADHHBc8CAAAAAgAAAATAAAAW0NvbnRlbnRfVHlwZXNdLnhtbDxUeXBlcy8+UEsDBBQAAAAIAAAAAAB009ISawEAADwDAAARAAAAd29yZC9kb2N1bWVudC54bWytkktPwzAMx7+KFSRuLNsODJW1uwDaEfH4ACHx1mhtEsVZS789TstTAg6IS5wofvx/tteb57aBDiNZ70qxmM0FoNPeWLcvxePDzdmFAErKGdV4h6UYkMSmWveF8frYokvACRwVfSnqlEIhJekaW0UzH9Dx387HViV+xr3sfTQheo1EnL9t5HI+P5etsk7klE/eDNmG8biNo7lPQ4PQF51qSrFFlZUthKzW8t1nPFJ1ZSkcE8KW1TbsBfej7miyaxoD4hT2XmSKzAgFBaWZL0QkjB2K6qG29IoeDfA91QhZN8shf4wagdmg9j0oMFNtAykqR0onbmeOYeIDmtnPCn7DXH6LeYcUvCN2ts74/m9w1501PGeE9kgJIipdj3wOU5bMuVNtHaxAqwZzB8CogcDvwPlkd1arTPjPXJrXg/7Kg3FgsdyWA2KYhuWj3Vunmi+agQf6GfX05GK5WF0SGNSWfoCSb8spPxa/egFQSwECFAAUAAAAAAAAAAAAxxwXPAgAAAAIAAAAEwAAAAAAAAAAAAAAAAAAAAAAW0NvbnRlbnRfVHlwZXNdLnhtbFBLAQIUABQAAAAIAAAAAAB009ISawEAADwDAAARAAAAAAAAAAAAAAAAADkAAAB3b3JkL2RvY3VtZW50LnhtbFBLBQYAAAAAAgACAIAAAADTAQAAAAA="
+  },
+  "a DOCX with colliding headings, whose generated anchors and note are the contract": {
+   "path": "sources/legacy-standard.docx",
+   "calls": [
+    {}
+   ],
+   "base64": "UEsDBBQAAAAIAAAAAADUAScRDgEAAM0CAAARAAAAd29yZC9kb2N1bWVudC54bWzNksFOwzAMhl/FypmtbCdUrZ12mTgiFR4gTTxakdohSdvl7UlaARfggDhw+SNF9p/Pf3w4XgcDEzrfM1Vit70VgKRY9/RciafH8+ZOgA+StDRMWImIXhzrw1xqVuOAFCAZkC/nSlxFvm9Zx3zaLC7LUlJ6K1Xqtw49uglFfQLigNDihR2CpAgdyvwuyADSmO2hSL11Vreo/bC1D4uxbUI0CHM5SVOJ+7V7J4q1eq1ZCepGscXvDX/iPPfOB/DZ4O+RYP87qBOM1L+OaCKQHFCDRxXSF0LoUnrDmIhfEC105QK+2f+XNBtUTHqN8wbmrlcdDDLmXYCWneM5jYBwWUKXpDp2X6EX74tWfG5i/QZQSwECFAAUAAAACAAAAAAA1AEnEQ4BAADNAgAAEQAAAAAAAAAAAAAAAAAAAAAAd29yZC9kb2N1bWVudC54bWxQSwUGAAAAAAEAAQA/AAAAPQEAAAAA",
+   "base64InTheWordNamespace": "UEsDBBQAAAAIAAAAAACdBla6NAEAAAgDAAARAAAAd29yZC9kb2N1bWVudC54bWzNksFOAyEQhl9lwtmWtgdjNt1temk8mlQfgLLTshFmENiu+/bCbtSLejAevPyEMHz88zPb3auzcMUQO6ZarJcrAUia244utXh6PCzuBMSkqFWWCWsxYhS7ZjtULeveISXIAIrVUAuTkq+kjNqgU3HJHimfnTk4lfI2XOTAofWBNcaY+c7KzWp1K53qSBTkiduxrL5IKDLRq+iVzk/7gBHDFUWzB+KEcMIMR1A0gkFVLINKoKxdbmW+2xQNk/oPrH+YwP6YRoswVFdla3E/314LOVfPNbOD5qhzJ98Df/J56EJMEAvg7y3B5nem9tBT99KjHYGUwxYi6pR/H5LJ6bk+O35G9GCqyfhi81/SPKJmauc4b2AwnTbg1FhmAU4cAg+5BYTzFLoibTh8ZV2+D5r8HOLmDVBLAQIUABQAAAAIAAAAAACdBla6NAEAAAgDAAARAAAAAAAAAAAAAAAAAAAAAAB3b3JkL2RvY3VtZW50LnhtbFBLBQYAAAAAAQABAD8AAABjAQAAAAA="
+  },
+  "a DOCX stored without compression": {
+   "path": "sources/stored.docx",
+   "calls": [
+    {}
+   ],
+   "base64": "UEsDBBQAAAAAAAAAAAByplQTGwEAABsBAAARAAAAd29yZC9kb2N1bWVudC54bWw8P3htbCB2ZXJzaW9uPSIxLjAiIGVuY29kaW5nPSJVVEYtOCIgc3RhbmRhbG9uZT0ieWVzIj8+PHc6ZG9jdW1lbnQgeG1sbnM6dz0ieCI+PHc6Ym9keT48dzpwPjx3OnBQcj48dzpwU3R5bGUgdzp2YWw9IkhlYWRpbmcxIi8+PC93OnBQcj48dzpyPjx3OnQ+U3RvcmVkPC93OnQ+PC93OnI+PC93OnA+PHc6cD48dzpyPjx3OnQgeG1sOnNwYWNlPSJwcmVzZXJ2ZSI+QSB6aXAgZW50cnkgd2l0aCBjb21wcmVzc2lvbiBtZXRob2QgMC48L3c6dD48L3c6cj48L3c6cD48L3c6Ym9keT48L3c6ZG9jdW1lbnQ+UEsBAhQAFAAAAAAAAAAAAHKmVBMbAQAAGwEAABEAAAAAAAAAAAAAAAAAAAAAAHdvcmQvZG9jdW1lbnQueG1sUEsFBgAAAAABAAEAPwAAAEoBAAAAAA==",
+   "base64InTheWordNamespace": "UEsDBBQAAAAAAAAAAAAk38OrVgEAAFYBAAARAAAAd29yZC9kb2N1bWVudC54bWw8P3htbCB2ZXJzaW9uPSIxLjAiIGVuY29kaW5nPSJVVEYtOCIgc3RhbmRhbG9uZT0ieWVzIj8+PHc6ZG9jdW1lbnQgeG1sbnM6dz0iaHR0cDovL3NjaGVtYXMub3BlbnhtbGZvcm1hdHMub3JnL3dvcmRwcm9jZXNzaW5nbWwvMjAwNi9tYWluIj48dzpib2R5Pjx3OnA+PHc6cFByPjx3OnBTdHlsZSB3OnZhbD0iSGVhZGluZzEiLz48L3c6cFByPjx3OnI+PHc6dD5TdG9yZWQ8L3c6dD48L3c6cj48L3c6cD48dzpwPjx3OnI+PHc6dCB4bWw6c3BhY2U9InByZXNlcnZlIj5BIHppcCBlbnRyeSB3aXRoIGNvbXByZXNzaW9uIG1ldGhvZCAwLjwvdzp0PjwvdzpyPjwvdzpwPjwvdzpib2R5Pjwvdzpkb2N1bWVudD5QSwECFAAUAAAAAAAAAAAAJN/Dq1YBAABWAQAAEQAAAAAAAAAAAAAAAAAAAAAAd29yZC9kb2N1bWVudC54bWxQSwUGAAAAAAEAAQA/AAAAhQEAAAAA"
+  },
+  "an XLSX with two sheets, shared strings and a trailing empty cell": {
+   "path": "sources/dispute-metrics.xlsx",
+   "calls": [
+    {},
+    {
+     "sheet": 2
+    },
+    {
+     "from": 3,
+     "limit": 1
+    }
+   ],
+   "base64": "UEsDBBQAAAAIAAAAAAAEwmIgVwAAAIsAAAAPAAAAeGwvd29ya2Jvb2sueG1ssynPL8pOys/PtrMpzkhNLSmG0gp5ibmptkqBpYlFJalFOZVKCmBhzxRbJUMlhSKrTCCjyDPFUEkfVUNQamJxfp5Ccn5KajGSHiMkPUYgPfow2/ThDgAAUEsDBBQAAAAIAAAAAAD5YEMNRgAAAI8AAAAaAAAAeGwvX3JlbHMvd29ya2Jvb2sueG1sLnJlbHOzCUrNSSzJzM8rzsgsKLazQeYqeKbYKhV5phgqKYQkFqWnltgqlecXZRdnpKaWFOuDKUO9itwcJX3s+oxw6zOC6dNHtR8AUEsDBBQAAAAIAAAAAABTRZhzMQAAAEEAAAAUAAAAeGwvc2hhcmVkU3RyaW5ncy54bWyzKS4usbMpzrSzKbErLE0sKkktstEHiuiDhCDCKZnFBaUlqcXx+QWpeakpCGl9kF4AUEsDBBQAAAAIAAAAAAClotz/mgAAAGcBAAAYAAAAeGwvd29ya3NoZWV0cy9zaGVldDEueG1sfZBbCsMgEEW3EvwvRg0lH5OBPjZQuoIQhEpLAipm+x2lTCKl/VLnco+HgXXxz/CwNiKU4zrGEcEva+MHoQTClC8nJZo4iEDvhC3IhCCnT3beZ4ozSQwGaQbpAnLzy832Hj3NXUCIqFt9PNyoTiIyjzZ+LifslGZ2cbr8QtWMysOwh/nrQV99e+RyQtP37FGxOyHJerdEue32DVBLAwQUAAAACAAAAAAAcopb1IYAAAAhAQAAGAAAAHhsL3dvcmtzaGVldHMvc2hlZXQyLnhtbLMpzy/KLs5ITS2xswFTLokliXY2RfnlCkW2SoZKdjbJIIajoZJCia1SZl5OZl5qcEkRUDyz2M6mxK4oNbE4Py8+OT8l1UYfaIY+SFg/GarNCZe23NTEvMy8dFQt+kBb4VYbwa02wmGGoYGeCTY7can3L8lILVJIK0osTcFmrz6S9/URoQIAUEsBAhQAFAAAAAgAAAAAAATCYiBXAAAAiwAAAA8AAAAAAAAAAAAAAAAAAAAAAHhsL3dvcmtib29rLnhtbFBLAQIUABQAAAAIAAAAAAD5YEMNRgAAAI8AAAAaAAAAAAAAAAAAAAAAAIQAAAB4bC9fcmVscy93b3JrYm9vay54bWwucmVsc1BLAQIUABQAAAAIAAAAAABTRZhzMQAAAEEAAAAUAAAAAAAAAAAAAAAAAAIBAAB4bC9zaGFyZWRTdHJpbmdzLnhtbFBLAQIUABQAAAAIAAAAAAClotz/mgAAAGcBAAAYAAAAAAAAAAAAAAAAAGUBAAB4bC93b3Jrc2hlZXRzL3NoZWV0MS54bWxQSwECFAAUAAAACAAAAAAAcopb1IYAAAAhAQAAGAAAAAAAAAAAAAAAAAA1AgAAeGwvd29ya3NoZWV0cy9zaGVldDIueG1sUEsFBgAAAAAFAAUAUwEAAPECAAAAAA=="
+  },
+  "a long text file, where the default window truncates and pages": {
+   "path": "sources/log.txt",
+   "calls": [
+    {},
+    {
+     "from": 201,
+     "limit": 1000
+    }
+   ],
+   "base64": "bGluZSAxCmxpbmUgMgpsaW5lIDMKbGluZSA0CmxpbmUgNQpsaW5lIDYKbGluZSA3CmxpbmUgOApsaW5lIDkKbGluZSAxMApsaW5lIDExCmxpbmUgMTIKbGluZSAxMwpsaW5lIDE0CmxpbmUgMTUKbGluZSAxNgpsaW5lIDE3CmxpbmUgMTgKbGluZSAxOQpsaW5lIDIwCmxpbmUgMjEKbGluZSAyMgpsaW5lIDIzCmxpbmUgMjQKbGluZSAyNQpsaW5lIDI2CmxpbmUgMjcKbGluZSAyOApsaW5lIDI5CmxpbmUgMzAKbGluZSAzMQpsaW5lIDMyCmxpbmUgMzMKbGluZSAzNApsaW5lIDM1CmxpbmUgMzYKbGluZSAzNwpsaW5lIDM4CmxpbmUgMzkKbGluZSA0MApsaW5lIDQxCmxpbmUgNDIKbGluZSA0MwpsaW5lIDQ0CmxpbmUgNDUKbGluZSA0NgpsaW5lIDQ3CmxpbmUgNDgKbGluZSA0OQpsaW5lIDUwCmxpbmUgNTEKbGluZSA1MgpsaW5lIDUzCmxpbmUgNTQKbGluZSA1NQpsaW5lIDU2CmxpbmUgNTcKbGluZSA1OApsaW5lIDU5CmxpbmUgNjAKbGluZSA2MQpsaW5lIDYyCmxpbmUgNjMKbGluZSA2NApsaW5lIDY1CmxpbmUgNjYKbGluZSA2NwpsaW5lIDY4CmxpbmUgNjkKbGluZSA3MApsaW5lIDcxCmxpbmUgNzIKbGluZSA3MwpsaW5lIDc0CmxpbmUgNzUKbGluZSA3NgpsaW5lIDc3CmxpbmUgNzgKbGluZSA3OQpsaW5lIDgwCmxpbmUgODEKbGluZSA4MgpsaW5lIDgzCmxpbmUgODQKbGluZSA4NQpsaW5lIDg2CmxpbmUgODcKbGluZSA4OApsaW5lIDg5CmxpbmUgOTAKbGluZSA5MQpsaW5lIDkyCmxpbmUgOTMKbGluZSA5NApsaW5lIDk1CmxpbmUgOTYKbGluZSA5NwpsaW5lIDk4CmxpbmUgOTkKbGluZSAxMDAKbGluZSAxMDEKbGluZSAxMDIKbGluZSAxMDMKbGluZSAxMDQKbGluZSAxMDUKbGluZSAxMDYKbGluZSAxMDcKbGluZSAxMDgKbGluZSAxMDkKbGluZSAxMTAKbGluZSAxMTEKbGluZSAxMTIKbGluZSAxMTMKbGluZSAxMTQKbGluZSAxMTUKbGluZSAxMTYKbGluZSAxMTcKbGluZSAxMTgKbGluZSAxMTkKbGluZSAxMjAKbGluZSAxMjEKbGluZSAxMjIKbGluZSAxMjMKbGluZSAxMjQKbGluZSAxMjUKbGluZSAxMjYKbGluZSAxMjcKbGluZSAxMjgKbGluZSAxMjkKbGluZSAxMzAKbGluZSAxMzEKbGluZSAxMzIKbGluZSAxMzMKbGluZSAxMzQKbGluZSAxMzUKbGluZSAxMzYKbGluZSAxMzcKbGluZSAxMzgKbGluZSAxMzkKbGluZSAxNDAKbGluZSAxNDEKbGluZSAxNDIKbGluZSAxNDMKbGluZSAxNDQKbGluZSAxNDUKbGluZSAxNDYKbGluZSAxNDcKbGluZSAxNDgKbGluZSAxNDkKbGluZSAxNTAKbGluZSAxNTEKbGluZSAxNTIKbGluZSAxNTMKbGluZSAxNTQKbGluZSAxNTUKbGluZSAxNTYKbGluZSAxNTcKbGluZSAxNTgKbGluZSAxNTkKbGluZSAxNjAKbGluZSAxNjEKbGluZSAxNjIKbGluZSAxNjMKbGluZSAxNjQKbGluZSAxNjUKbGluZSAxNjYKbGluZSAxNjcKbGluZSAxNjgKbGluZSAxNjkKbGluZSAxNzAKbGluZSAxNzEKbGluZSAxNzIKbGluZSAxNzMKbGluZSAxNzQKbGluZSAxNzUKbGluZSAxNzYKbGluZSAxNzcKbGluZSAxNzgKbGluZSAxNzkKbGluZSAxODAKbGluZSAxODEKbGluZSAxODIKbGluZSAxODMKbGluZSAxODQKbGluZSAxODUKbGluZSAxODYKbGluZSAxODcKbGluZSAxODgKbGluZSAxODkKbGluZSAxOTAKbGluZSAxOTEKbGluZSAxOTIKbGluZSAxOTMKbGluZSAxOTQKbGluZSAxOTUKbGluZSAxOTYKbGluZSAxOTcKbGluZSAxOTgKbGluZSAxOTkKbGluZSAyMDAKbGluZSAyMDEKbGluZSAyMDIKbGluZSAyMDMKbGluZSAyMDQKbGluZSAyMDUKbGluZSAyMDYKbGluZSAyMDcKbGluZSAyMDgKbGluZSAyMDkKbGluZSAyMTAKbGluZSAyMTEKbGluZSAyMTIKbGluZSAyMTMKbGluZSAyMTQKbGluZSAyMTUKbGluZSAyMTYKbGluZSAyMTcKbGluZSAyMTgKbGluZSAyMTkKbGluZSAyMjAKbGluZSAyMjEKbGluZSAyMjIKbGluZSAyMjMKbGluZSAyMjQKbGluZSAyMjUKbGluZSAyMjYKbGluZSAyMjcKbGluZSAyMjgKbGluZSAyMjkKbGluZSAyMzAKbGluZSAyMzEKbGluZSAyMzIKbGluZSAyMzMKbGluZSAyMzQKbGluZSAyMzUKbGluZSAyMzYKbGluZSAyMzcKbGluZSAyMzgKbGluZSAyMzkKbGluZSAyNDAKbGluZSAyNDEKbGluZSAyNDIKbGluZSAyNDMKbGluZSAyNDQKbGluZSAyNDUKbGluZSAyNDYKbGluZSAyNDcKbGluZSAyNDgKbGluZSAyNDkKbGluZSAyNTAKbGluZSAyNTEKbGluZSAyNTIKbGluZSAyNTMKbGluZSAyNTQKbGluZSAyNTUKbGluZSAyNTYKbGluZSAyNTcKbGluZSAyNTgKbGluZSAyNTkKbGluZSAyNjA="
+  },
+  "a PDF, which returns no text and says so": {
+   "path": "sources/site-survey.pdf",
+   "calls": [
+    {}
+   ],
+   "base64": "JVBERi0xLjQgYmluYXJ5"
+  },
+  "a format with no reader at all": {
+   "path": "sources/photo.heic",
+   "calls": [
+    {}
+   ],
+   "base64": "AAECAwQF"
+  },
+  "outline: frontmatter, then every heading form": {
+   "path": "sources/plan.md",
+   "calls": [],
+   "base64": "LS0tCnRpdGxlOiBQbGFuCiMgbm90IGEgaGVhZGluZwotLS0KIyBPbmUKClR3bwo9PT0KCiAgIyMgVGhyZWUgIyMKRm91cgotLS0KCiMjIyMgRml2ZSAjICMjCQo="
+  },
+  "outline: a byte-order mark before frontmatter, and Windows line ends": {
+   "path": "sources/bom.md",
+   "calls": [],
+   "base64": "77u/LS0tDQphOiBiDQouLi4NCiMgQWZ0ZXINClVuZGVyDQotLS0tLQ0K"
+  },
+  "outline: frontmatter that never closes hides every heading": {
+   "path": "sources/open.markdown",
+   "calls": [],
+   "base64": "LS0tCiMgT25lCiMgVHdvCg=="
+  },
+  "outline: fences hide headings until one as long of the same kind closes them": {
+   "path": "sources/fences.md",
+   "calls": [],
+   "base64": "YGBgYG1kCiMgaW4KYGBgCn5+fn4KIyBzdGlsbCBpbgpgYGBgIGluZm8KIyB5ZXQgaW4KICBgYGBgYCAgCiMgb3V0Cn5+fgpgYGAKIyBpbiB0aWxkZXMKfn5+Ckxhc3QKPQo="
+  },
+  "outline: what is not a heading": {
+   "path": "sources/not.md",
+   "calls": [],
+   "base64": "I25vIHNwYWNlCiMjIyMjIyMgc2V2ZW4KIwojIAogICAgIyBjb2RlCgkjIHRhYgotIGl0ZW0KLS0tCj4gcXVvdGUKLS0tCjEuIG9uZQotLS0KCmFsb25lCgotLS0KICAgIGluZGVudGVkCi0tLQoqKioKLS0tCg=="
+  },
+  "outline: a closed heading of only hashes, and other whitespace": {
+   "path": "sources/odd.md",
+   "calls": [],
+   "base64": "IyAjIwojCVRhYmJlZAkjCiPCoG5ic3AKIyMg44CAV2lkZeOAgAotwqBpdGVtCi0tLQpIZWFkaW5nCiAtLS0JIApB4oCoQgo9PT0KIyBD4oCoRApgYGBh4oCoYgojIG5vdCBmZW5jZWQK"
+  },
+  "outline: lines that end in a lone carriage return": {
+   "path": "sources/mac.md",
+   "calls": [],
+   "base64": "IyBPbmUNdGV4dAojIFR3bw0NClRocmVlDQotLS0NDQo="
+  },
+  "outline: a text file has no headings": {
+   "path": "sources/notes.txt",
+   "calls": [],
+   "base64": "IyBPbmUKVHdvCj09PQo="
+  },
+  "outline: an empty Markdown file": {
+   "path": "sources/empty.md",
+   "calls": [],
+   "base64": "CiAK"
+  }
+ },
+ "citedPassages": [
+  {
+   "case": "a Markdown policy, lines with blanks between them",
+   "anchor": "l5",
+   "state": "resolved",
+   "label": {
+    "kind": "line",
+    "number": 5
+   },
+   "cited": [
+    "Card payments settle on T+2 business days. Bank transfers settle same day when"
+   ],
+   "before": [
+    "# Settlement Policy",
+    "## Settlement cycle"
+   ],
+   "after": [
+    "the transfer clears before 15:00 KST, and on the next business day otherwise.",
+    "A weekend or public holiday does not count as a business day."
+   ]
+  },
+  {
+   "case": "a Markdown policy, lines with blanks between them",
+   "anchor": "l40",
+   "state": "unresolved",
+   "cited": [],
+   "candidates": []
+  },
+  {
+   "case": "a CSV whose quoted record spans two physical lines",
+   "anchor": "r2",
+   "state": "resolved",
+   "label": {
+    "kind": "record",
+    "number": 2
+   },
+   "cited": [
+    "card_domestic,KR,\"settles T+2,\nholidays excluded\""
+   ]
+  },
+  {
+   "case": "a DOCX with unique headings, deflated",
+   "anchor": "h:records",
+   "state": "resolved",
+   "label": {
+    "kind": "heading",
+    "title": "Records"
+   },
+   "cited": [
+    "Records",
+    "Every case keeps the original notification and the network’s decision."
+   ]
+  },
+  {
+   "case": "a DOCX with colliding headings, whose generated anchors and note are the contract",
+   "anchor": "h:scope",
+   "state": "unresolved",
+   "cited": [],
+   "candidates": [
+    "h:scope-1",
+    "h:scope-3"
+   ]
+  },
+  {
+   "case": "a DOCX with colliding headings, whose generated anchors and note are the contract",
+   "anchor": "h:scope-2",
+   "state": "resolved",
+   "label": {
+    "kind": "heading",
+    "title": "Scope 2"
+   },
+   "cited": [
+    "Scope 2",
+    "A uniquely named section that must keep h:scope-2."
+   ]
+  },
+  {
+   "case": "a DOCX with colliding headings, whose generated anchors and note are the contract",
+   "anchor": "p1",
+   "state": "resolved",
+   "label": {
+    "kind": "unheaded"
+   },
+   "cited": [
+    "A note before any heading at all."
+   ]
+  },
+  {
+   "case": "an XLSX with two sheets, shared strings and a trailing empty cell",
+   "anchor": "s1r3",
+   "state": "resolved",
+   "label": {
+    "kind": "sheet-row",
+    "sheet": "Quarterly",
+    "row": 3
+   },
+   "cited": [
+    "2026-Q2 | 388"
+   ]
+  },
+  {
+   "case": "an XLSX with two sheets, shared strings and a trailing empty cell",
+   "anchor": "s2r2",
+   "state": "resolved",
+   "label": {
+    "kind": "sheet-row",
+    "sheet": "Reason codes",
+    "row": 2
+   },
+   "cited": [
+    "10.4 | Other fraud"
+   ]
+  },
+  {
+   "case": "a long text file, where the default window truncates and pages",
+   "anchor": "l250",
+   "state": "resolved",
+   "label": {
+    "kind": "line",
+    "number": 250
+   },
+   "cited": [
+    "line 250"
+   ]
+  },
+  {
+   "case": "a PDF, which returns no text and says so",
+   "anchor": "p2",
+   "state": "no-text",
+   "cited": []
+  }
+ ],
+ "outlinesRecordedFrom": "the TypeScript reader (src/shared/lib/library/source-outline.ts sourceOutline) on 2026-12-14",
+ "outlines": [
+  {
+   "input": "a Markdown policy, lines with blanks between them",
+   "outline": {
+    "format": "text",
+    "unitCount": 5,
+    "headings": [
+     {
+      "anchor": "l1",
+      "title": "Settlement Policy"
+     },
+     {
+      "anchor": "l3",
+      "title": "Settlement cycle"
+     }
+    ],
+    "sheets": [],
+    "unreadable": false
+   }
+  },
+  {
+   "input": "a CSV whose quoted record spans two physical lines",
+   "outline": {
+    "format": "csv",
+    "unitCount": 3,
+    "headings": [],
+    "sheets": [],
+    "unreadable": false
+   }
+  },
+  {
+   "input": "a TSV with a literal quote inside a field",
+   "outline": {
+    "format": "csv",
+    "unitCount": 3,
+    "headings": [],
+    "sheets": [],
+    "unreadable": false
+   }
+  },
+  {
+   "input": "a CSV with an unclosed quote, which must report its note",
+   "outline": {
+    "format": "csv",
+    "unitCount": 2,
+    "headings": [],
+    "sheets": [],
+    "unreadable": false,
+    "note": "Unclosed quoted record begins at physical line r2; its raw remainder was retained as one unit through EOF. This is not a full CSV/TSV validity check."
+   }
+  },
+  {
+   "input": "an HTML export, tags dropped and then counted as lines",
+   "outline": {
+    "format": "html",
+    "unitCount": 4,
+    "headings": [],
+    "sheets": [],
+    "unreadable": false
+   }
+  },
+  {
+   "input": "a DOCX with unique headings, deflated",
+   "outline": {
+    "format": "docx",
+    "unitCount": 6,
+    "headings": [
+     {
+      "anchor": "h:dispute-handling-standard",
+      "title": "Dispute Handling Standard"
+     },
+     {
+      "anchor": "h:response-window",
+      "title": "Response window"
+     },
+     {
+      "anchor": "h:records",
+      "title": "Records"
+     }
+    ],
+    "sheets": [],
+    "unreadable": false
+   }
+  },
+  {
+   "input": "a DOCX with colliding headings, whose generated anchors and note are the contract",
+   "outline": {
+    "format": "docx",
+    "unitCount": 7,
+    "headings": [
+     {
+      "anchor": "h:scope-1",
+      "title": "Scope"
+     },
+     {
+      "anchor": "h:scope-2",
+      "title": "Scope 2"
+     },
+     {
+      "anchor": "h:scope-3",
+      "title": "Scope"
+     }
+    ],
+    "sheets": [],
+    "unreadable": false,
+    "note": "Ambiguous legacy DOCX heading addresses: h:scope (2 occurrences). Duplicate headings use distinct generated anchors in the returned units; cite those anchors instead."
+   }
+  },
+  {
+   "input": "a DOCX stored without compression",
+   "outline": {
+    "format": "docx",
+    "unitCount": 2,
+    "headings": [
+     {
+      "anchor": "h:stored",
+      "title": "Stored"
+     }
+    ],
+    "sheets": [],
+    "unreadable": false
+   }
+  },
+  {
+   "input": "an XLSX with two sheets, shared strings and a trailing empty cell",
+   "outline": {
+    "format": "xlsx",
+    "unitCount": 5,
+    "headings": [],
+    "sheets": [
+     {
+      "sheet": "Quarterly",
+      "rows": 3
+     },
+     {
+      "sheet": "Reason codes",
+      "rows": 2
+     }
+    ],
+    "unreadable": false
+   }
+  },
+  {
+   "input": "a long text file, where the default window truncates and pages",
+   "outline": {
+    "format": "text",
+    "unitCount": 260,
+    "headings": [],
+    "sheets": [],
+    "unreadable": false
+   }
+  },
+  {
+   "input": "a PDF, which returns no text and says so",
+   "outline": {
+    "format": "pdf",
+    "unitCount": 0,
+    "headings": [],
+    "sheets": [],
+    "unreadable": true,
+    "note": "A PDF is read natively by the agent runtime, page by page; cite `#p<n>` with the page number. This tool returns no text for it."
+   }
+  },
+  {
+   "input": "a format with no reader at all",
+   "outline": {
+    "format": "binary",
+    "unitCount": 0,
+    "headings": [],
+    "sheets": [],
+    "unreadable": true,
+    "note": "No text reader for `.heic`. Cite the file by page (`#p<n>`) only when a person can find that page in it."
+   }
+  },
+  {
+   "input": "outline: frontmatter, then every heading form",
+   "outline": {
+    "format": "text",
+    "unitCount": 11,
+    "headings": [
+     {
+      "anchor": "l5",
+      "title": "One"
+     },
+     {
+      "anchor": "l7",
+      "title": "Two"
+     },
+     {
+      "anchor": "l10",
+      "title": "Three"
+     },
+     {
+      "anchor": "l11",
+      "title": "Four"
+     },
+     {
+      "anchor": "l14",
+      "title": "Five #"
+     }
+    ],
+    "sheets": [],
+    "unreadable": false
+   }
+  },
+  {
+   "input": "outline: a byte-order mark before frontmatter, and Windows line ends",
+   "outline": {
+    "format": "text",
+    "unitCount": 6,
+    "headings": [
+     {
+      "anchor": "l4",
+      "title": "After"
+     },
+     {
+      "anchor": "l5",
+      "title": "Under"
+     }
+    ],
+    "sheets": [],
+    "unreadable": false
+   }
+  },
+  {
+   "input": "outline: frontmatter that never closes hides every heading",
+   "outline": {
+    "format": "text",
+    "unitCount": 3,
+    "headings": [],
+    "sheets": [],
+    "unreadable": false
+   }
+  },
+  {
+   "input": "outline: fences hide headings until one as long of the same kind closes them",
+   "outline": {
+    "format": "text",
+    "unitCount": 15,
+    "headings": [
+     {
+      "anchor": "l9",
+      "title": "out"
+     },
+     {
+      "anchor": "l14",
+      "title": "Last"
+     }
+    ],
+    "sheets": [],
+    "unreadable": false
+   }
+  },
+  {
+   "input": "outline: what is not a heading",
+   "outline": {
+    "format": "text",
+    "unitCount": 18,
+    "headings": [
+     {
+      "anchor": "l11",
+      "title": "1. one"
+     },
+     {
+      "anchor": "l19",
+      "title": "***"
+     }
+    ],
+    "sheets": [],
+    "unreadable": false
+   }
+  },
+  {
+   "input": "outline: a closed heading of only hashes, and other whitespace",
+   "outline": {
+    "format": "text",
+    "unitCount": 13,
+    "headings": [
+     {
+      "anchor": "l1",
+      "title": "##"
+     },
+     {
+      "anchor": "l2",
+      "title": "Tabbed"
+     },
+     {
+      "anchor": "l4",
+      "title": "Wide"
+     },
+     {
+      "anchor": "l7",
+      "title": "Heading"
+     },
+     {
+      "anchor": "l9",
+      "title": "A B"
+     },
+     {
+      "anchor": "l11",
+      "title": "C"
+     },
+     {
+      "anchor": "l13",
+      "title": "not fenced"
+     }
+    ],
+    "sheets": [],
+    "unreadable": false
+   }
+  },
+  {
+   "input": "outline: lines that end in a lone carriage return",
+   "outline": {
+    "format": "text",
+    "unitCount": 4,
+    "headings": [
+     {
+      "anchor": "l1",
+      "title": "One"
+     },
+     {
+      "anchor": "l2",
+      "title": "Two"
+     }
+    ],
+    "sheets": [],
+    "unreadable": false
+   }
+  },
+  {
+   "input": "outline: a text file has no headings",
+   "outline": {
+    "format": "text",
+    "unitCount": 3,
+    "headings": [],
+    "sheets": [],
+    "unreadable": false
+   }
+  },
+  {
+   "input": "outline: an empty Markdown file",
+   "outline": {
+    "format": "text",
+    "unitCount": 0,
+    "headings": [],
+    "sheets": [],
+    "unreadable": true
+   }
+  }
+ ]
 }

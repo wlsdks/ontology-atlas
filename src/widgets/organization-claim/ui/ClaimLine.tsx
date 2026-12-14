@@ -21,6 +21,14 @@ function OpenSourceQuote({ source, quote, onClose }: { source: string; quote: st
   return <SourceQuoteDialog open onClose={onClose} rootPath={rootPath} source={source} quote={quote} />;
 }
 
+const YEAR_MS = 365 * 24 * 60 * 60 * 1000;
+
+/** An age between one and two years is told in months: rounded to years, a year and a half would read as two. */
+const ageIn = (when: Date, now: Date) => {
+  const ageMs = now.getTime() - when.getTime();
+  return ageMs >= YEAR_MS && ageMs < 2 * YEAR_MS ? { now, unit: 'month' as const } : { now };
+};
+
 /** One claim: its basis mark, the speaker and their holder, the date and its age, the quote, and its source. */
 export function ClaimLine({ claim, documents, titleOf }: {
   claim: OverviewClaim;
@@ -30,7 +38,7 @@ export function ClaimLine({ claim, documents, titleOf }: {
   const t = useTranslations('organization');
   const format = useFormatter();
   const when = new Date(`${claim.when}T00:00:00`);
-  const age = Number.isNaN(when.getTime()) ? null : format.relativeTime(when, { now: new Date() });
+  const age = Number.isNaN(when.getTime()) ? null : format.relativeTime(when, ageIn(when, new Date()));
   const holder = claim.by ? holderOf(documents, claim.by) : '';
   const [sourceOpen, setSourceOpen] = useState(false);
   return (
