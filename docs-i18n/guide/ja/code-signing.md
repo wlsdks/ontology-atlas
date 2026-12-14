@@ -4,11 +4,11 @@
 
 ## システムごとの署名
 
-- **Windows x64**: まだ署名されていません。オープンソースソフトウェアに無料で署名する[SignPath Foundation](https://signpath.org)への申請を進めています。承認されるまでは署名なしで配布し、実行前にSmartScreenが警告を出すことがあります。
+- **Windows x64**: まだ署名されていません。オープンソースソフトウェアに無料で署名する[SignPath Foundation](https://signpath.org)がこのプロジェクトの署名を用意し、2026-12-14にテスト用証明書での署名に成功しました。正式な証明書はまだ発行されていません。発行されるまでは署名なしで配布し、実行前にSmartScreenが警告を出すことがあります。
 - **macOS**: このプロジェクトのApple Developer IDで署名し、Appleの公証を受けています。
 - **Linux x64**: `.deb`、`.rpm`、AppImageはAtlasのアップデート用の鍵で署名され、アプリはアップデートをインストールする前にこの署名を確認します。
 
-申請が承認されると、Windowsのファイルには次の内容が適用されます。
+正式な証明書が発行され、その証明書で署名したリリースが出ると、Windowsのファイルには次の内容が適用されます。
 
 > Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org)
 
@@ -16,7 +16,7 @@
 
 ## 署名の対象
 
-[公開リポジトリ](https://github.com/wlsdks/ontology-atlas)からGitHub Actionsがビルドしたファイルだけに署名します。第三者のプログラムに、このプロジェクトの名前で署名することはありません。Windowsの署名が始まったら、リクエストごとに人が承認します。
+[公開リポジトリ](https://github.com/wlsdks/ontology-atlas)からGitHub Actionsがビルドしたファイルだけに署名します。第三者のプログラムに、このプロジェクトの名前で署名することはありません。Windowsの署名が始まったら、リリースの署名リクエストごとに人が承認します。
 
 ## 担当者
 
