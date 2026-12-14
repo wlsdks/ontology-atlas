@@ -14,7 +14,8 @@ import {
 } from '@/shared/lib/preferences/expand-preferences';
 import { Chip } from '@/shared/ui/controls/controls';
 import { RowDisclosure } from '@/shared/ui/controls/row-disclosure';
-import { Choice, DETAIL_TOGGLE_CHIP, SettingChangeControls, Slider } from '../settings-primitives';
+import { SegmentedControl } from '@/shared/ui/fields/segmented-control';
+import { DETAIL_TOGGLE_CHIP, SettingChangeControls, SettingsGroup, SettingsRow, Slider } from '../settings-primitives';
 
 export function ExpandSettings() {
   const t = useTranslations('nav.settingsMenu.expand');
@@ -37,41 +38,38 @@ export function ExpandSettings() {
 
   return (
     <div className="grid min-w-0 gap-3" data-testid="app-settings-expand">
-      <div className="grid min-w-0 gap-0.5 rounded-card bg-[color:var(--color-overlay-2)] p-2">
-        <Choice
-          settingId="expand-affordance"
+      <SettingsGroup>
+        <SettingsRow
           label={t('affordanceLabel')}
-          testId="app-settings-expand-affordance"
-          optionTestId={(value) => `app-settings-expand-affordance-${value}`}
-          value={pref.affordance}
-          options={AFFORDANCES}
-          onChange={(affordance) => set({ affordance })}
+          caption={t(`affordanceHint.${pref.affordance}`)}
+          captionsByChoice={AFFORDANCES.map((option) => t(`affordanceHint.${option.value}`))}
+          settingId="expand-affordance"
+          control={
+            <SegmentedControl
+              ariaLabel={t('affordanceLabel')}
+              value={pref.affordance}
+              onChange={(affordance) => set({ affordance })}
+              options={AFFORDANCES.map((option) => ({ ...option, testId: `app-settings-expand-affordance-${option.value}` }))}
+              testId="app-settings-expand-affordance"
+            />
+          }
         />
-        <p
-          data-testid="app-settings-expand-affordance-hint"
-          className="px-2 pb-1 text-body text-[color:var(--color-text-tertiary)]"
-        >
-          {t(`affordanceHint.${pref.affordance}`)}
-        </p>
-      </div>
-
-      <div className="grid min-w-0 gap-0.5 rounded-card bg-[color:var(--color-overlay-2)] p-2">
-        <Choice
-          settingId="expand-structure"
+        <SettingsRow
           label={t('structureLabel')}
-          testId="app-settings-expand-structure"
-          optionTestId={(value) => `app-settings-expand-structure-${value}`}
-          value={pref.structure}
-          options={STRUCTURES}
-          onChange={(structure) => set({ structure })}
+          caption={t(`structureHint.${pref.structure}`)}
+          captionsByChoice={STRUCTURES.map((option) => t(`structureHint.${option.value}`))}
+          settingId="expand-structure"
+          control={
+            <SegmentedControl
+              ariaLabel={t('structureLabel')}
+              value={pref.structure}
+              onChange={(structure) => set({ structure })}
+              options={STRUCTURES.map((option) => ({ ...option, testId: `app-settings-expand-structure-${option.value}` }))}
+              testId="app-settings-expand-structure"
+            />
+          }
         />
-        <p
-          data-testid="app-settings-expand-structure-hint"
-          className="px-2 pb-1 text-body text-[color:var(--color-text-tertiary)]"
-        >
-          {t(`structureHint.${pref.structure}`)}
-        </p>
-      </div>
+      </SettingsGroup>
 
       <div className="min-w-0" data-setting-id="expand-counts">
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 px-0.5">
