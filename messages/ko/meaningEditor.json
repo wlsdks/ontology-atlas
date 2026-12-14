@@ -5,7 +5,7 @@
   "relationHelp": "마크다운에 한 줄로 저장돼요. 대상이 사라지면 폴더 검사가 알려 주고, 저장은 막지 않아요.",
   "target": "이어질 개념",
   "targetHelp": "이 폴더에 있는 개념만 고를 수 있어요. 영향 조회는 ‘{relations}’ 관계만 따라가요.",
-  "why": "이 관계의 이유",
+  "why": "이 관계의 이유 (선택)",
   "whyHint": "알고 있다면 적어 두세요. 다음 사람이 선을 해석하지 않아도 돼요.",
   "relationName": {
     "isA": "상위 개념",
@@ -54,6 +54,8 @@
   "whyRequired": "의존하는 이유",
   "whyDependsHint": "{target} 쪽이 바뀌면 {source}에서 무엇이 깨지는지 적어 주세요.",
   "thatOne": "연결할 개념",
+  "nextTarget": "이어질 개념을 골라 주세요.",
+  "nextWhy": "이유를 적으면 저장할 수 있어요.",
   "keysHint": "Enter로 저장해요.",
   "written": {
     "added": "관계를 추가했어요: {source} → {target}",

@@ -362,7 +362,7 @@ floor is on screen in a visible window, and reduced motion holds the neutral pos
 | First run / missing page, route error, startup failure, missing project and an unread harness, schedule or Git status | Playful companion / curious `BrandPortrait` → `public/brand/mascot-curious-row-128.png` |
 | Browser / Apple Touch | `public/icon.png`, `public/favicon.ico`, `public/apple-icon.png` |
 | PWA / platform icons | `public/brand-icon-512.png`, `src-tauri/icons/**` |
-| Open Graph | `public/og/<locale>.png` per locale and `public/og-image.png` (English, the `x-default`), 1200×630, from `pnpm og:build`; the copy comes from each locale's hero headline, the picture from the Overview's hero window (`hero-window.<locale>.webp`) |
+| Open Graph | `public/og/<locale>.png` per locale and `public/og-image.png` (English, the `x-default`), 1200×630, from `pnpm og:build`; the copy comes from each locale's hero headline, the picture from the Overview's map of the example store (`store-map.<locale>.webp`) |
 | README en/ko/ja/zh | Compass lockup and Moru showcase; expandable motion samples |
 | Menu bar | `src-tauri/icons/tray-template.png` |
 

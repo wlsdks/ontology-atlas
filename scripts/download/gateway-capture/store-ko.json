@@ -1,0 +1,14 @@
+{
+  "commit": "주문 일부만 환불하기",
+  "notes": {
+    "capabilities/order-partial-cancel": {
+      "capabilities/refund": "취소한 상품의 금액은 src/payment/refund.ts의 `refundPayment`가 돌려줍니다."
+    },
+    "capabilities/coupon-redeem": {
+      "capabilities/coupon-issue": "src/marketing/coupon-issue.ts가 지갑에 넣은 쿠폰만 쓸 수 있습니다."
+    },
+    "capabilities/shipping-fee": {
+      "capabilities/coupon-issue": "둘 다 주문 금액이 기준을 넘는지 봅니다."
+    }
+  }
+}

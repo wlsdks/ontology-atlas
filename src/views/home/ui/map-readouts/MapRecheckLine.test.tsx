@@ -72,7 +72,7 @@ describe("MapRecheckLine", () => {
     render(line(raised, vi.fn(), "ko", null));
     const segment = await screen.findByTestId("topology-recheck-line");
     expect(segment).toHaveAttribute("data-recheck-state", "due");
-    expect(segment).toHaveAccessibleName("다시 볼 개념 2개 · 확인 후 바뀜 0 · 결정 필요 1");
+    expect(segment).toHaveAccessibleName("다시 볼 개념 2개 · 확인 후 변경됨 0 · 결정 필요 1");
     fireEvent.click(segment);
     expect(state.navigate).toHaveBeenCalledWith({ to: "/$locale/changes/" });
   });

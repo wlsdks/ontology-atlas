@@ -19,6 +19,7 @@ export function SampleMapStage() {
   return (
     <div
       data-testid="sample-map-stage"
+      data-map-chrome="none"
       className="relative min-h-[max(28rem,calc(100dvh-22rem))] flex-1 overflow-hidden border-t border-[color:var(--color-divider)] bg-[color:var(--color-canvas)]"
     >
       {sample.status === 'ready' ? <SampleMap graph={sample.graph} /> : null}

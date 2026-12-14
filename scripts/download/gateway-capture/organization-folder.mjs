@@ -1,4 +1,4 @@
-// The organization folder the FDE door's picture opens: the template that makes a folder an
+// The organization folder the README's field pictures open: the template that makes a folder an
 // organization folder plus one seat, in memory. Every organization command answers what the
 // organization-documents crate printed for its committed English fixture folder on its fixture day,
 // so nothing in the picture is typed for it.
@@ -54,28 +54,3 @@ export function organizationAnswers() {
     organization_log_read: () => null,
   };
 }
-
-/**
- * Fails a clipped shot that declares a mark when the mark was not found or lies outside the crop: a
- * shot taken anyway would show a panel about a document the picture does not show.
- */
-export function checkMark(name, clip, mark, margin = 0) {
-  if (!mark) throw new Error(`${name}: the open document's mark was not found on the map`);
-  if (!holdsPoint(clip, mark, margin)) {
-    throw new Error(`${name}: the open document's mark (${Math.round(mark.x)}, ${Math.round(mark.y)}) is outside the crop ${JSON.stringify(clip)}`);
-  }
-}
-
-/**
- * Whether a point lies inside a crop with `margin` CSS pixels to spare on every side: the picture
- * must hold the open document's mark, or it shows a panel about a document it does not show.
- */
-export function holdsPoint(crop, point, margin = 0) {
-  return (
-    point.x >= crop.x + margin &&
-    point.x <= crop.x + crop.width - margin &&
-    point.y >= crop.y + margin &&
-    point.y <= crop.y + crop.height - margin
-  );
-}
-
