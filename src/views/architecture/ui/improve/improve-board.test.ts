@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { axisLabels, boardStep, closestKind, improveBoard, proposalFacts, RAISE_BAR } from './improve-board';
+import { axisLabels, boardStep, closestKind, evidenceSessions, improveBoard, proposalFacts, RAISE_BAR } from './improve-board';
 import { BIG_OUTPUT_PROPOSAL, improveStateFixture, keptFixture } from './improve-state.fixture';
 
 const groupsOf = (board: ReturnType<typeof improveBoard>) => board.groups.map((group) => [group.id, group.rows.map((row) => row.kind)]);
@@ -65,6 +65,19 @@ describe('proposalFacts', () => {
       ['sizeChars', 48_210],
     ]);
     expect(proposalFacts('overlap', { ...BIG_OUTPUT_PROPOSAL.problem, minutes: null }).map((fact) => fact.key)).toEqual(['sessions']);
+  });
+});
+
+describe('evidenceSessions', () => {
+  const rows = ['a1', 'a1', 'b2'].map((session8) => ({ ...BIG_OUTPUT_PROPOSAL.evidence[0]!, session8 }));
+
+  it('counts the listed sessions against every one the finding counted', () => {
+    expect(evidenceSessions({ ...BIG_OUTPUT_PROPOSAL, evidence: rows })).toEqual({ count: 2, total: 6 });
+    expect(evidenceSessions({ ...BIG_OUTPUT_PROPOSAL, kind: 'longSession', evidence: rows, problem: { ...BIG_OUTPUT_PROPOSAL.problem, count: 4, sessions: null } })).toEqual({ count: 2, total: 4 });
+  });
+
+  it('never claims fewer sessions than it lists when the total is missing', () => {
+    expect(evidenceSessions({ ...BIG_OUTPUT_PROPOSAL, evidence: rows, problem: { ...BIG_OUTPUT_PROPOSAL.problem, sessions: null } })).toEqual({ count: 2, total: 2 });
   });
 });
 

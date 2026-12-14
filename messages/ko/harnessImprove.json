@@ -377,6 +377,7 @@
   "detail": {
     "kicker": "제안 {rank} · {unit}의 {share}",
     "where": "어디서 일어났나 · 세션 {count}개",
+    "whereSome": "어디서 일어났나 · 세션 {total}개 중 {count}개",
     "reads": "적용하면 에이전트가 세션마다 읽는 메모",
     "newNote": "새 메모 {lines}줄",
     "indexLine": "목차 끝 1줄",

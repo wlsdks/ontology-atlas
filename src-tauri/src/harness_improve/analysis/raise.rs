@@ -185,6 +185,7 @@ fn problem(kind: Kind, recent: &[Unit<'_>], shown: &[&Unit<'_>]) -> ProblemArgs 
                     .total_cmp(&right.figure.unwrap_or(0.0))
             });
             ProblemArgs {
+                sessions,
                 count: Some(count),
                 calls: largest
                     .and_then(|unit| unit.figure)
@@ -194,6 +195,7 @@ fn problem(kind: Kind, recent: &[Unit<'_>], shown: &[&Unit<'_>]) -> ProblemArgs 
             }
         }
         Kind::LongCall => ProblemArgs {
+            sessions,
             count: Some(count),
             minutes: Some(cost + 3.0 * f64::from(count)),
             longest_minutes: largest_instance.map(|(instance, _)| instance.figure),
