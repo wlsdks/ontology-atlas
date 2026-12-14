@@ -1,7 +1,8 @@
 ---
 title: Download One File
 doc_type: spec
-status: current
+status: superseded
+superseded_by: [docs/records/decisions/2026-12-14-download-buttons-back-aba7b2b1-3622-4dac-866b-ae10565af47e.md]
 area: product
 date: 2026-12-14
 decisions: []
@@ -211,3 +212,6 @@ None.
   `download.hero.window.caption`, the alt `files.pictureAlt`, and no new capture ships. The lead block keeps the height
   of the tallest lead, three Linux buttons, so the list starts at one height for every system. The site header drops
   its X and LinkedIn links under 380px and from `md` to 68rem, where they widened the page.
+- 2026-12-14, after it shipped: withdrawn. The owner preferred the page before it, with one visible button per file for
+  every system, and had meant the Overview when calling the design bad. The page is back as it was. Two things stay: the
+  Windows note on SignPath, and the header that no longer widens a narrow page.

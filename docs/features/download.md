@@ -27,40 +27,52 @@ reduced motion, shows the new page at once.
   *All files and checksums* opens `/download`, and a Linux computer is not
   treated as a Mac. A browser at `/{locale}/` is sent here; it is the
   canonical home and the sitemap's only page at priority 1.
-- **`/download`** puts the visitor's own file first and every file of the
-  release under it (`docs/specs/2026-12-14-download-one-file.md`). Every name,
-  size, hash and date comes from the generated release facts
+- **`/download`** is one release's files and the means to check them. Every
+  name, size, hash and date comes from the generated release facts
   (`lib/release/release-files.ts` reads `macos-release.generated.ts`); nothing
-  is typed by hand. It carries the `SoftwareApplication` JSON-LD.
-- **The lead** (`LeadFile`): the H1, the release line (the tag, linked to the
-  GitHub release, the publish day in UTC and *What changed*, to that release's
-  changelog entry), two sentences on what Atlas is, and the page's one filled
-  control. A Mac or Windows visitor gets their installer with its size, what it
-  needs and what the system says on opening it. Linux x64 gets three equal
-  outline buttons, because a user agent cannot name the distribution. A phone,
-  a tablet, Arm Linux, a system the release has no file for and an unpublished
-  release get the sample map and the reason. The button names its system and no
-  label claims to know the computer, so a wrong guess stays readable; the
-  static page leads with the Mac.
-- **The picture** (`MapPicture`): the Overview's window capture
-  (`hero-window.<locale>.webp`) cut to the ringed concept the lead's words
-  describe, in a frame whose top line says it is Atlas on its own repository.
-  From `lg` only; below it the Overview shows the app.
-- **All files and checksums** is one fixed list: macOS, Windows, Linux, Other
-  devices. A row holds the system's name, its requirement and its files as
-  quiet links with their sizes; the Windows row shows *Beta · unsigned* while
-  closed. The list never depends on the guess, so `#mac`, `#windows` and
-  `#linux` land on the same row for everyone, and with scripts on open it.
-- **Installing, updates and checksum** is one native `<details>` per row, so it
-  opens with scripts off and its text is in the page. In it: what the system
-  says when the file is opened, how a newer version arrives, then for each file
-  its full SHA-256 in groups of eight, the command that prints it, and the `gh
-  attestation verify` command only for a file with a build record. The release
-  facts generator asks GitHub for each file's record by digest; only when
-  GitHub answered "none" for every file does the row say the release predates
-  build records, and a record it could not read is shown as unknown, never as
-  none. Copy becomes Copied; a refused clipboard says to copy by hand.
-  Commands wrap instead of scrolling, and a flag is never broken at its hyphen.
+  is typed by hand. It holds, top to bottom: the H1; the release line (the tag,
+  linked to the GitHub release, and the publish day in UTC), with *What changed
+  in {tag}: {title}* linking to that release's changelog entry, the title read
+  from `docs/records/releases/<tag>.md` at build time; the lead and *What Atlas
+  does*; on a phone or tablet the handheld note; three equal cards in a fixed
+  order (macOS, Windows, Linux); the other-computers sentence; and *Check your
+  download*. It carries the `SoftwareApplication` JSON-LD.
+- **The visitor's card** wears a plain 1px `--color-border-strong` outline and
+  the *This computer* label, with no ring, glow or motion. Its Mac or Windows
+  button is the page's one filled control; the Windows card states the unsigned
+  beta's SmartScreen steps above its button. Linux files show as three equal
+  outline buttons (deb, rpm, AppImage), each with its distribution on a second
+  line, because a user agent cannot name the distribution. A platform the
+  release has no file for shows *{tag} has no {platform} file* with the sample
+  map and the MCP server from source, and no status chip. Arm Linux and phones
+  get no card marked; every card stays on screen in the same order whatever the
+  guess, and the static page marks the Mac card.
+- **What each row states**: under the requirement line, what the system says
+  when the file is opened, then how a newer version arrives, in that order in
+  every row. macOS: signed with a Developer ID and checked by Apple, drag the
+  app into Applications; the app offers and installs updates. Windows: the
+  unsigned beta's SmartScreen steps and the managed-PC limit; the beta does not
+  update itself, since the update feed serves no Windows build. Linux: the
+  AppImage's libfuse2, missing menu entry and own WebKitGTK; an AppImage
+  replaces its own file, and a `.deb` or `.rpm` install gets the package
+  downloaded and the one command shown. A platform the release has no file for
+  states neither. From `md` to `xl` the files sit under these facts; from `xl`
+  they take a third column.
+- **Check your download**: a table of every file with its size, full SHA-256,
+  build record and a Copy for the hash (stacked blocks below `md`, the hash in
+  two 32-character lines); a macOS/Windows/Linux control set to the visitor's
+  system; under it the checksum command for each of that system's files, and the
+  `gh attestation verify` command only for files with a build record. The
+  release facts generator asks GitHub for each file's record by digest; only
+  when GitHub answered "none" for every file does the page say the release
+  predates build records, and a record it could not read is shown as unknown,
+  never as none.
+  Copy becomes Copied; a refused clipboard says to copy the command by hand.
+  Commands wrap below `sm` instead of scrolling.
+- **A button per file, always in view**: on 2026-12-14 this page led with the
+  visitor's one file and listed the rest as quiet links for a few hours; the
+  owner put the rows back, because a download page's buttons must be seen to be
+  pressed (`docs/records/decisions/2026-12-14-download-buttons-back-aba7b2b1-3622-4dac-866b-ae10565af47e.md`).
 - **Code signing**: the Windows row names SignPath Foundation and links the
   code signing policy, which the foundation requires of a project's download
   page. The policy is the guide chapter `docs/guide/code-signing.md`
