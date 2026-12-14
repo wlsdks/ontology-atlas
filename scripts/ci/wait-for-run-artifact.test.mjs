@@ -11,7 +11,7 @@ const JOBS = `${RUN}/jobs?filter=latest&per_page=100`;
  * A fake GitHub whose answers advance one poll at a time, and a clock that a sleep moves forward, so
  * a wait of minutes runs in microseconds and counts its polls.
  *
- * @param {Array<{ artifacts?: string[], builder?: { status: string, conclusion?: string | null } | null, error?: Error }>} polls
+ * @param {Array<{ artifacts?: Array<string | { name: string, expired: boolean }>, builder?: { status: string, conclusion?: string | null } | null, siblings?: Array<{ name: string, status: string, conclusion?: string | null }>, error?: Error }>} polls
  */
 function world(polls) {
   let clock = 0;
@@ -21,8 +21,13 @@ function world(polls) {
   const fetchJson = async (path) => {
     const current = answer();
     if (current.error) throw current.error;
-    if (path === ARTIFACTS) return { artifacts: (current.artifacts ?? []).map((name) => ({ name, expired: false })) };
-    if (path === JOBS) return { jobs: current.builder === null ? [] : [{ name: "MCP program", ...(current.builder ?? { status: "in_progress" }) }] };
+    if (path === ARTIFACTS) {
+      return { artifacts: (current.artifacts ?? []).map((entry) => (typeof entry === "string" ? { name: entry, expired: false } : entry)) };
+    }
+    if (path === JOBS) {
+      const builder = current.builder === null ? [] : [{ name: "MCP program", ...(current.builder ?? { status: "in_progress" }) }];
+      return { jobs: [...(current.siblings ?? []), ...builder] };
+    }
     throw new Error(`unexpected request ${path}`);
   };
   const sleep = async (ms) => {
@@ -91,4 +96,18 @@ test("retries a rate limit and a server error rather than calling them permanent
     const read = githubFetchJson({ token: "t", fetchImpl: async () => ({ ok: false, status }) });
     await assert.rejects(read("/x"), (error) => error.permanent === false);
   }
+});
+
+test("waits on past a failed sibling job whose name starts with the builder's", async () => {
+  const sizeCheck = { name: "MCP program size", status: "completed", conclusion: "failure" };
+  const { wait, sleeps } = world([{ siblings: [sizeCheck] }, { siblings: [sizeCheck] }, { siblings: [sizeCheck], artifacts: ["mcp-program"] }]);
+  assert.deepEqual(await wait(), { via: "artifact" });
+  assert.equal(sleeps.length, 2);
+});
+
+test("waits on past an expired artifact of the same name", async () => {
+  const expired = { name: "mcp-program", expired: true };
+  const { wait, sleeps } = world([{ artifacts: [expired] }, { artifacts: [expired, "mcp-program"] }]);
+  assert.deepEqual(await wait(), { via: "artifact" });
+  assert.equal(sleeps.length, 1);
 });
