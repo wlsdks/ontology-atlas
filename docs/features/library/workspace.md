@@ -597,9 +597,10 @@ pane closes, and nothing leaves the computer; the pane therefore stops saying At
 never opened the file, and its sha256 row says it was measured on this read. The splitter
 is the `raw-source-text` crate, the one the MCP `read_source` tool reads with, so an address
 an agent cites is the address the app resolves; it verifies each zip entry's CRC-32, because
-what it renders is offered as the document's own words. A file over the read limit, one with
-too much text inside, a damaged one and one still being written each say so in the pane, the
-citation popover and the quote dialog. Measured on a six-source folder: 70 units
+what it renders is offered as the document's own words. A file over the 100 MiB read limit,
+one with too much text inside, a damaged one and one still being written each say so in the pane,
+the citation popover and the quote dialog. A PDF, or another format with no reader, is hashed and
+never refused for its size. Measured on a six-source folder: 70 units
 across Markdown, CSV, HTML, DOCX and XLSX, and 26
 of 31 citations resolving — the other five are two pointing at a file the folder does not
 hold and three addresses their files no longer have, all of which a reader could only

@@ -84,7 +84,7 @@
   "cancelled": "请求已停止。",
   "construction-loopback-required": "从代码构建需要此电脑上的本地模型地址。请在模型中选择 localhost 或回环地址。",
   "construction-request-limit": "本次构建请求已达到传输上限。请检查未完成的草稿，或选择更小的文件夹重新运行。",
-  "source-file-too-large": "文件超过了 Atlas 可读取的 64 MB 上限。请直接打开文件查看。",
+  "source-file-too-large": "文件超过了 Atlas 可读取的 100 MB 上限。请直接打开文件查看。",
   "source-text-too-large": "文件包含的文字过多，Atlas 无法读取。请直接打开文件查看。",
   "source-damaged": "文件已损坏，或者不是其名称所示的格式。请用创建它的应用打开并重新保存。",
   "source-changing": "其他程序仍在写入该文件。请稍后重试。"

@@ -3,15 +3,16 @@
 //! `site-data` program the browser tests ask both answer with these, so the shape and the codes are
 //! written once.
 
-use std::path::Path;
-
 use serde::Serialize;
 
+use crate::source_format::{extension_of, SourceFormat};
 use crate::units_error::UnitsError;
 use crate::zip_archive::ArchiveFault;
 
-/// The largest file a screen's source is read from, in bytes.
-pub const SOURCE_MAX_BYTES: u64 = 64 * 1024 * 1024;
+/// The largest file a source's text is read from, in bytes: by a screen, by the MCP server's
+/// `read_source` and by the organization folder's quote check. The sentence a screen shows for
+/// [`SourceRefusal::FileTooLarge`] names it (`messages/*/nativeErrors.json`).
+pub const SOURCE_MAX_BYTES: u64 = 100 * 1024 * 1024;
 
 /// The file is over [`SOURCE_MAX_BYTES`]; the detail is its size and the limit, in bytes.
 const FILE_TOO_LARGE: &str = "source-file-too-large";
@@ -27,8 +28,12 @@ pub struct SourceFile<'a> {
     /// The name the caller asked by, not the file a link inside the vault leads to: its extension
     /// says the format.
     pub relative_path: &'a str,
+    /// Empty for a format with no reader ([`SourceFormat::has_reader`]), whose file is hashed and not
+    /// held.
     pub bytes: &'a [u8],
-    /// Of `bytes`, in lowercase hex.
+    /// Of the whole file, as the hash is.
+    pub byte_length: u64,
+    /// In lowercase hex.
     pub sha256: String,
     /// Whole milliseconds since 1970, as every vault read gives a file's time.
     pub mtime_ms: i128,
@@ -40,7 +45,7 @@ pub struct SourceFile<'a> {
 pub struct SourceReply<T> {
     sha256: String,
     mtime_ms: i128,
-    byte_length: usize,
+    byte_length: u64,
     #[serde(flatten)]
     read: T,
 }
@@ -55,10 +60,11 @@ pub enum SourceRefusal {
     Unreadable(#[from] UnitsError),
 }
 
-/// Refuses a file of `size` bytes past [`SOURCE_MAX_BYTES`]. A caller that can ask a file's size asks
-/// this before reading it, so a file of any size is refused without being held in memory.
-pub fn refuse_past_limit(size: u64) -> Result<(), SourceRefusal> {
-    if size > SOURCE_MAX_BYTES {
+/// Refuses a file of `size` bytes past [`SOURCE_MAX_BYTES`] when its format has a reader. A caller
+/// that can ask a file's size asks this before reading it, so a file of any size is refused without
+/// being held in memory.
+pub fn refuse_past_limit(relative_path: &str, size: u64) -> Result<(), SourceRefusal> {
+    if size > SOURCE_MAX_BYTES && SourceFormat::of_file(relative_path).has_reader() {
         return Err(SourceRefusal::FileTooLarge { size });
     }
     Ok(())
@@ -70,17 +76,12 @@ pub fn reply_for<T>(
     file: SourceFile<'_>,
     read: impl FnOnce(&[u8], &str) -> Result<T, UnitsError>,
 ) -> Result<SourceReply<T>, SourceRefusal> {
-    refuse_past_limit(file.bytes.len() as u64)?;
-    let extension = Path::new(file.relative_path)
-        .file_name()
-        .and_then(|name| name.to_str())
-        .and_then(|name| name.rsplit_once('.'))
-        .map_or(String::new(), |(_, extension)| extension.to_lowercase());
+    refuse_past_limit(file.relative_path, file.byte_length)?;
     Ok(SourceReply {
-        read: read(file.bytes, &extension)?,
+        read: read(file.bytes, &extension_of(file.relative_path))?,
         sha256: file.sha256,
         mtime_ms: file.mtime_ms,
-        byte_length: file.bytes.len(),
+        byte_length: file.byte_length,
     })
 }
 
@@ -102,6 +103,7 @@ fn on_one_line(error: &UnitsError) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::{read_source_outline, read_source_passage, read_whole_source, PassageState};
 
     #[test]
     fn a_text_that_is_too_large_and_a_damaged_file_carry_different_codes() {
@@ -127,20 +129,32 @@ mod tests {
     }
 
     #[test]
-    fn a_file_past_the_limit_is_refused_unread() {
-        let bytes = vec![0; usize::try_from(SOURCE_MAX_BYTES).unwrap() + 1];
-        let file = SourceFile {
-            relative_path: "sources/scan.pdf",
-            bytes: &bytes,
+    fn a_file_past_the_limit_is_refused_unread_when_its_format_has_a_reader() {
+        let of = |relative_path| SourceFile {
+            relative_path,
+            bytes: &[],
+            byte_length: SOURCE_MAX_BYTES + 1,
             sha256: String::new(),
             mtime_ms: 0,
         };
-        let refusal = reply_for(file, |_, _| -> Result<(), UnitsError> {
+        let refusal = reply_for(of("sources/rates.CSV"), |_, _| -> Result<(), UnitsError> {
             panic!("the file was read")
         });
         assert_eq!(
             refusal.unwrap_err().to_string(),
-            "source-file-too-large: 67108865 > 67108864"
+            "source-file-too-large: 104857601 > 104857600"
         );
+        for unread in ["sources/scan.PDF", "sources/deck.pptx", "sources/README"] {
+            let passage = reply_for(of(unread), |bytes, extension| {
+                read_source_passage(bytes, extension, "p2")
+            })
+            .unwrap();
+            assert_eq!(passage.read.state, PassageState::NoText, "{unread}");
+            assert_eq!(passage.byte_length, SOURCE_MAX_BYTES + 1, "{unread}");
+            let outline = reply_for(of(unread), read_source_outline).unwrap();
+            assert!(outline.read.unreadable, "{unread}");
+            let whole = reply_for(of(unread), read_whole_source).unwrap();
+            assert!(whole.read.units.is_empty(), "{unread}");
+        }
     }
 }

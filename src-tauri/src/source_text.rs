@@ -4,8 +4,8 @@
 
 use raw_source_text::{
     read_source_outline as outline_of, read_source_passage as passage_of,
-    read_whole_source as units_of, refuse_past_limit, reply_for, SourceFile, SourceOutline,
-    SourcePassage, SourceReply, UnitsError, WholeSource, SOURCE_MAX_BYTES,
+    read_whole_source as units_of, refuse_past_limit, reply_for, SourceFile, SourceFormat,
+    SourceOutline, SourcePassage, SourceReply, UnitsError, WholeSource,
 };
 
 use crate::blocking::run_blocking;
@@ -13,9 +13,6 @@ use crate::{canonical_root, resolve_existing_inside};
 
 /// The file was written to during every attempt to read it.
 const CHANGING: &str = "source-changing";
-
-// The organization folder reads the same files, under the limit its own crate states.
-const _: () = assert!(SOURCE_MAX_BYTES == organization_documents::SOURCE_MAX_BYTES);
 
 /// Every citable unit of the source, with no window.
 #[tauri::command]
@@ -55,22 +52,28 @@ fn read_source<T>(
     relative_path: &str,
     read: impl FnOnce(&[u8], &str) -> Result<T, UnitsError>,
 ) -> Result<SourceReply<T>, String> {
-    let snapshot = read_source_bytes(root_path, relative_path)?;
+    let version = read_version(root_path, relative_path)?;
     let file = SourceFile {
         relative_path,
-        bytes: &snapshot.bytes,
-        sha256: ::confined_files::sha256_hex(&snapshot.bytes),
-        mtime_ms: snapshot.stamp.modified_whole_milliseconds(),
+        bytes: &version.bytes,
+        byte_length: version.stamp.size(),
+        sha256: version.sha256,
+        mtime_ms: version.stamp.modified_whole_milliseconds(),
     };
     reply_for(file, read).map_err(|refusal| refusal.to_string())
 }
 
+/// One version of a source file.
+struct SourceVersion {
+    /// Empty when the format has no reader: the file was hashed, and not held.
+    bytes: Vec<u8>,
+    sha256: String,
+    stamp: ::confined_files::FileStamp,
+}
+
 /// One version of the file at `relative_path` below the granted `root_path`, which no `..`, absolute
 /// path or link may lead out of.
-fn read_source_bytes(
-    root_path: &str,
-    relative_path: &str,
-) -> Result<::confined_files::FileSnapshot, String> {
+fn read_version(root_path: &str, relative_path: &str) -> Result<SourceVersion, String> {
     let path = resolve_existing_inside(root_path, relative_path)?;
     let vault = ::confined_files::VaultRoot::open(&canonical_root(root_path)?)
         .map_err(|error| error.to_string())?;
@@ -85,15 +88,30 @@ fn read_source_bytes(
         ::confined_files::StableReadError::Unstable => CHANGING.to_string(),
         ::confined_files::StableReadError::Io(error) => error.to_string(),
     };
+    if !SourceFormat::of_file(relative_path).has_reader() {
+        let hash = file.hash_snapshot().map_err(refusal)?.ok_or_else(missing)?;
+        return Ok(SourceVersion {
+            bytes: Vec::new(),
+            sha256: hash.sha256,
+            stamp: hash.stamp,
+        });
+    }
     // Asked before the read, so a file of any size is refused without being held in memory.
     let size = file.stamp().map_err(refusal)?.ok_or_else(missing)?.size();
-    refuse_past_limit(size).map_err(|refusal| refusal.to_string())?;
-    file.read_snapshot().map_err(refusal)?.ok_or_else(missing)
+    refuse_past_limit(relative_path, size).map_err(|refusal| refusal.to_string())?;
+    let snapshot = file.read_snapshot().map_err(refusal)?.ok_or_else(missing)?;
+    Ok(SourceVersion {
+        sha256: ::confined_files::sha256_hex(&snapshot.bytes),
+        bytes: snapshot.bytes,
+        stamp: snapshot.stamp,
+    })
 }
 
 #[cfg(test)]
 mod tests {
     use serde_json::{json, Value};
+
+    use raw_source_text::SOURCE_MAX_BYTES;
 
     use super::*;
     use crate::test_folder::TestFolder;
@@ -222,16 +240,34 @@ mod tests {
     fn source_text_of_a_file_over_the_limit_is_refused_with_its_own_code() {
         let vault = Vault::new();
         // Sparse, and zeros: past the limit only its size is asked for.
-        let file = std::fs::File::create(vault.folder.join("vault/sources/scan.pdf")).unwrap();
+        let file = std::fs::File::create(vault.folder.join("vault/sources/rates.csv")).unwrap();
         file.set_len(SOURCE_MAX_BYTES + 1).unwrap();
         assert_eq!(
-            vault.units("sources/scan.pdf").unwrap_err(),
-            "source-file-too-large: 67108865 > 67108864"
+            vault.units("sources/rates.csv").unwrap_err(),
+            "source-file-too-large: 104857601 > 104857600"
         );
-        file.set_len(SOURCE_MAX_BYTES).unwrap();
-        let read = vault.units("sources/scan.pdf").unwrap();
-        assert_eq!(read["format"], "pdf");
-        assert_eq!(read["units"], json!([]));
+    }
+
+    #[test]
+    fn source_text_of_a_format_with_no_reader_is_answered_at_any_size() {
+        let vault = Vault::new();
+        let path = vault.folder.join("vault/sources/scan.pdf");
+        std::fs::File::create(path)
+            .unwrap()
+            .set_len(SOURCE_MAX_BYTES + 1)
+            .unwrap();
+        let root = vault.root();
+        let reply = read_source(&root, "sources/scan.pdf", |bytes, extension| {
+            assert!(bytes.is_empty(), "the file was held in memory");
+            passage_of(bytes, extension, "p2")
+        });
+        let reply = serde_json::to_value(reply.unwrap()).unwrap();
+        assert_eq!(reply["format"], "pdf");
+        assert_eq!(reply["state"], "no-text");
+        assert_eq!(reply["byteLength"], SOURCE_MAX_BYTES + 1);
+        // `head -c 104857601 /dev/zero | shasum -a 256`
+        let sha256 = "7f12a2ac8cc123711b92c20e22583eaa49582c52a8c1f3050f81dd1aa6591007";
+        assert_eq!(reply["sha256"], sha256);
     }
 
     #[test]

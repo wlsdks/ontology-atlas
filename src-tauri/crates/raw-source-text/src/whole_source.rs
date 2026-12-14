@@ -11,12 +11,12 @@ use crate::units_error::UnitsError;
 use crate::zip_archive::UNPACK_BUDGET_BYTES;
 
 /// The most units a whole read keeps: two of Excel's fullest sheets hold 2,097,152 rows, and a
-/// 64 MiB log of 34-byte lines as many.
+/// 100 MiB log of 50-byte lines as many.
 pub const WHOLE_READ_MAX_UNITS: usize = 2 * 1024 * 1024;
 
-/// The most bytes a whole read keeps of text, headings and sheet names. A 64 MiB text file fits
-/// even when none of its bytes are UTF-8 and each becomes a three-byte U+FFFD, so only a file that
-/// repeats itself is refused: an XLSX whose cells all name one long shared string.
+/// The most bytes a whole read keeps of text, headings and sheet names. The largest text file read
+/// fits when it is UTF-8; one that is not, whose bytes each become a three-byte U+FFFD, fits to
+/// 64 MiB. An XLSX whose cells all name one long shared string is refused.
 pub const WHOLE_READ_MAX_BYTES: usize = 3 * UNPACK_BUDGET_BYTES;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
