@@ -334,6 +334,14 @@ test('the program-size check the gates lane plans runs once, in its own job and 
   assert.deepEqual(commandsForLane({ lane: 'program-size', plan: buildImpactPlan({ files: ['README.md'] }) }), []);
 });
 
+test('a gates lane that measures the desktop budget and checks the export builds the app once', () => {
+  const plan = buildImpactPlan({ files: ['vite.config.ts', 'scripts/desktop/check-desktop-performance.mjs'] });
+  const commands = commandsForLane({ lane: 'gates', plan, base: 'abc123', platform: 'linux' });
+  assert.ok(commands.includes('pnpm build:unless-built && pnpm desktop:perf'), commands.join('\n'));
+  assert.ok(commands.includes('pnpm build:unless-built'), commands.join('\n'));
+  assert.ok(!commands.some((command) => /(?:^|&& )pnpm build(?: |$)/.test(command)), 'a plain build repeats the certified one');
+});
+
 test('shared build consumers omit rebuilding and dedicated surface tests have a single owner', () => {
   const plan=buildImpactPlan({files:[],forceFull:true});
   for(const lane of ['static','web','e2e']) {

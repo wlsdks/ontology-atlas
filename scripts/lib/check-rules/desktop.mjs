@@ -100,7 +100,7 @@ export const rules = [
   {
     order: 340,
     // The no-build half of this budget is tests/contract/vault-data/bundled-vault-budget.contract.test.ts.
-    command: 'pnpm build && pnpm desktop:perf',
+    command: 'pnpm build:unless-built && pnpm desktop:perf',
     reason: 'bundled vault data or the desktop performance budget surface changed — re-measure the static budgets',
     matches: [
       /^src\/entities\/docs-vault\/data\//,
