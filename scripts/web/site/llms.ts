@@ -11,7 +11,7 @@ export function llmsTxt(): string {
   const guide = GUIDE_PAGES.map((page) => `- [${titles[page.titleKey] ?? page.segment}](${SITE_URL}/en/${guideCanonicalPath(page)}/)`).join('\n');
   return `# Ontology Atlas
 
-> Understand your system as AI agents change its code. Ontology Atlas is an open-source app that keeps a map of what your code does and why as Markdown in your repository, read by both you and your coding agent.
+> After your coding agent says it's done: what to recheck, by feature, on a Markdown map in your repository. Ontology Atlas is an open-source app that keeps a map of what your code does and why as Markdown in your repository, read by both you and your coding agent.
 
 - One Markdown file per concept, in an \`atlas/\` folder of your repository, versioned and reviewed in Git like the code.
 - Claude Code, Codex, Cursor and Antigravity read the map over MCP before a task; their proposed updates stay proposals until you accept them.

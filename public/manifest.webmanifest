@@ -3,7 +3,7 @@
   "scope": "/",
   "name": "Ontology Atlas",
   "short_name": "Ontology Atlas",
-  "description": "Understand your system as AI agents change its code: a map of what your code does and why, kept as Markdown in your repository.",
+  "description": "After your coding agent says it's done: what to recheck, by feature, on a Markdown map in your repository.",
   "start_url": "/",
   "display": "standalone",
   "orientation": "any",
