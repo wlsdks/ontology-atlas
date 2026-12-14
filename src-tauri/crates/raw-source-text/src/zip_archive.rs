@@ -11,6 +11,8 @@ use std::collections::HashMap;
 
 use miniz_oxide::inflate::{decompress_to_vec_with_limit, TINFLStatus};
 
+use crate::read_units::Checksums;
+
 /// Bytes one read may unpack across a ZIP's entries, each entry unpacked once.
 pub const UNPACK_BUDGET_BYTES: usize = 64 * 1024 * 1024;
 
@@ -49,6 +51,8 @@ pub enum ArchiveFault {
         actual: usize,
         declared: usize,
     },
+    #[error("the entry `{name}` does not match its CRC-32 checksum, so its text is damaged")]
+    WrongChecksum { name: String },
     #[error("the entry `{name}` cannot be inflated")]
     NotDeflate { name: String },
     #[error("the entry `{name}` would take this read past {UNPACK_BUDGET_BYTES} unpacked bytes, the most one read unpacks")]
@@ -58,9 +62,47 @@ pub enum ArchiveFault {
 #[derive(Debug, Clone)]
 struct EntryRecord {
     method: u16,
+    checksum: u32,
     compressed_size: u32,
     uncompressed_size: u32,
     local_offset: usize,
+}
+
+/// The CRC-32 of each byte alone, for [`crc32`].
+#[allow(
+    clippy::indexing_slicing,
+    reason = "run by the compiler, where an index outside the table does not build"
+)]
+const CRC32_OF_BYTE: [u32; 256] = {
+    let mut table = [0; 256];
+    let mut byte = 0;
+    while byte < 256 {
+        let mut value = byte as u32;
+        let mut bit = 0;
+        while bit < 8 {
+            value = if value & 1 == 1 {
+                0xedb8_8320 ^ (value >> 1)
+            } else {
+                value >> 1
+            };
+            bit += 1;
+        }
+        table[byte] = value;
+        byte += 1;
+    }
+    table
+};
+
+/// The checksum a ZIP records of an entry's unpacked bytes.
+fn crc32(bytes: &[u8]) -> u32 {
+    !bytes.iter().fold(u32::MAX, |crc, &byte| {
+        let [low, ..] = crc.to_le_bytes();
+        let of_byte = CRC32_OF_BYTE
+            .get(usize::from(low ^ byte))
+            .copied()
+            .unwrap_or(0);
+        of_byte ^ (crc >> 8)
+    })
 }
 
 pub struct ZipArchive<'a> {
@@ -68,6 +110,7 @@ pub struct ZipArchive<'a> {
     entries: HashMap<String, EntryRecord>,
     unpack_left: usize,
     compressed_left: usize,
+    checksums: Checksums,
 }
 
 fn le16(bytes: &[u8], at: usize) -> Option<u16> {
@@ -86,7 +129,7 @@ fn to_usize(value: u32) -> usize {
 
 impl<'a> ZipArchive<'a> {
     /// Reads the central directory. When two entries share a name, the later one is the entry.
-    pub fn open(bytes: &'a [u8]) -> Result<Self, ArchiveFault> {
+    pub fn open(bytes: &'a [u8], checksums: Checksums) -> Result<Self, ArchiveFault> {
         if bytes.len() < END_RECORD_BYTES {
             return Err(ArchiveFault::TooShort);
         }
@@ -120,6 +163,7 @@ impl<'a> ZipArchive<'a> {
                 name,
                 EntryRecord {
                     method: le16(bytes, offset + 10).ok_or_else(damaged)?,
+                    checksum: le32(bytes, offset + 16).ok_or_else(damaged)?,
                     compressed_size: le32(bytes, offset + 20).ok_or_else(damaged)?,
                     uncompressed_size: le32(bytes, offset + 24).ok_or_else(damaged)?,
                     local_offset: to_usize(le32(bytes, offset + 42).ok_or_else(damaged)?),
@@ -132,6 +176,7 @@ impl<'a> ZipArchive<'a> {
             entries,
             unpack_left: UNPACK_BUDGET_BYTES,
             compressed_left: bytes.len(),
+            checksums,
         })
     }
 
@@ -182,6 +227,15 @@ impl<'a> ZipArchive<'a> {
             });
         }
         self.unpack_left -= unpacked.len();
+        // An archive written as a stream may record no checksum, as zero.
+        if self.checksums == Checksums::Verified
+            && entry.checksum != 0
+            && crc32(&unpacked) != entry.checksum
+        {
+            return Err(ArchiveFault::WrongChecksum {
+                name: name.to_string(),
+            });
+        }
         Ok(Some(unpacked))
     }
 
