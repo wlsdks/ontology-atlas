@@ -1,13 +1,14 @@
 // The fake Tauri bridge: one handler per native command the app calls, answered
-// from the sample library, the real repository and its git history, or, for the
+// from the sample library, a real repository and its git history, or, for the
 // organization folder, from the organization-documents crate's committed answers.
 import { existsSync, readFileSync, statSync } from "node:fs";
 
-import { FAKE_SOURCE_ROOT, FAKE_VAULT_ROOT, MTIME, sha256 } from "./capture-context.mjs";
-import { listDirectory, readText, realPath } from "./fake-filesystem.mjs";
+import { ATLAS_REPOSITORY, MTIME, sha256 } from "./capture-context.mjs";
+import * as files from "./fake-filesystem.mjs";
 import {
   changeBriefing,
   commitDiff,
+  evidenceTextPairs,
   gitHistory,
   lastChange,
   nodeRevisionContent,
@@ -17,12 +18,15 @@ import {
 const BUNDLED_MCP_SERVER = "/Applications/Ontology Atlas.app/Contents/MacOS/ontology-atlas-mcp";
 
 /**
- * `folder` is the root the first-run door opens (the repository's ontology by default), `answers`
- * the organization commands, by name, for an organization folder, `sourcesAsOf` the moment the
- * source files' history is read as of (`lastChange`), and `runtimes` the coding agents found on this
- * computer (none by default).
+ * `repository` is the one the app is shown (this one by default), `folder` the root the first-run door
+ * opens (that repository's ontology by default), `answers` the organization commands, by name, for an
+ * organization folder, `sourcesAsOf` the moment the source files' history is read as of
+ * (`lastChange`), and `runtimes` the coding agents found on this computer (none by default).
  */
-export function makeBridge(overlay, unstubbed, { folder = FAKE_VAULT_ROOT, answers = {}, sourcesAsOf = null, runtimes = [] } = {}) {
+export function makeBridge(overlay, unstubbed, { repository = ATLAS_REPOSITORY, folder = repository.vaultRoot, answers = {}, sourcesAsOf = null, runtimes = [] } = {}) {
+  const realPath = (root, relativePath) => files.realPath(root, relativePath, repository);
+  const listDirectory = (root, relativePath) => files.listDirectory(root, relativePath, overlay, repository);
+  const readText = (root, relativePath) => files.readText(root, relativePath, overlay, repository);
   const vaultRootOf = (input) => input.rootPath ?? input.vaultPath ?? folder;
   return async (command, input = {}) => {
     if (Object.hasOwn(answers, command)) return answers[command](input);
@@ -41,11 +45,11 @@ export function makeBridge(overlay, unstubbed, { folder = FAKE_VAULT_ROOT, answe
         return onDisk && statSync(full).isFile();
       }
       case "list_vault_directory":
-        return listDirectory(vaultRootOf(input), input.relativePath, overlay);
+        return listDirectory(vaultRootOf(input), input.relativePath);
       case "read_vault_text_file":
-        return { text: readText(vaultRootOf(input), input.relativePath, overlay), lastModified: MTIME };
+        return { text: readText(vaultRootOf(input), input.relativePath), lastModified: MTIME };
       case "read_vault_binary_file": {
-        const text = readText(vaultRootOf(input), input.relativePath, overlay);
+        const text = readText(vaultRootOf(input), input.relativePath);
         return { base64: Buffer.from(text, "utf8").toString("base64"), lastModified: MTIME };
       }
       case "write_vault_text_file":
@@ -59,7 +63,7 @@ export function makeBridge(overlay, unstubbed, { folder = FAKE_VAULT_ROOT, answe
       case "hash_vault_files":
         return (input.relativePaths ?? []).map((relativePath) => {
           try {
-            return { relativePath, sha256: sha256(readText(vaultRootOf(input), relativePath, overlay)) };
+            return { relativePath, sha256: sha256(readText(vaultRootOf(input), relativePath)) };
           } catch {
             return { relativePath, sha256: null };
           }
@@ -70,7 +74,7 @@ export function makeBridge(overlay, unstubbed, { folder = FAKE_VAULT_ROOT, answe
         return {
           ok: true,
           initialized: true,
-          repoRoot: FAKE_SOURCE_ROOT,
+          repoRoot: repository.sourceRoot,
           branch: "main",
           upstream: "origin/main",
           changedCount: 0,
@@ -80,40 +84,42 @@ export function makeBridge(overlay, unstubbed, { folder = FAKE_VAULT_ROOT, answe
           stagedOutsideVault: [],
         };
       case "git_history":
-        return gitHistory(input.limit, input.path);
+        return gitHistory(input.limit, input.path, repository);
       case "vault_node_revisions":
-        return input.slugs.flatMap((slug) => nodeRevisions(slug, input.maxRevisions));
+        return input.slugs.flatMap((slug) => nodeRevisions(slug, input.maxRevisions, repository));
       case "vault_node_revision_content":
-        return nodeRevisionContent(input.slug, input.revision);
+        return nodeRevisionContent(input.slug, input.revision, repository);
       case "git_diff":
         return { count: 0, files: [], diff: "", truncated: false };
       case "git_commit_diff":
-        return commitDiff(input.hash);
+        return commitDiff(input.hash, repository);
       case "git_document_diff":
         return { path: input.relativePath, diff: "", untracked: false, tooLarge: false };
       case "git_paths_last_change":
-        return lastChange(input.repoPaths, input.vaultPaths, { sourcesAsOf });
+        return lastChange(input.repoPaths, input.vaultPaths, { sourcesAsOf, repository });
+      case "git_evidence_text_pairs":
+        return evidenceTextPairs(input.pairs, repository);
       case "list_harness_source_directory": {
-        const { full } = realPath(FAKE_SOURCE_ROOT, input.relativePath);
+        const { full } = realPath(repository.sourceRoot, input.relativePath);
         if (!existsSync(full)) throw new Error("harness-path-missing");
         if (!statSync(full).isDirectory()) throw new Error("harness-not-a-directory");
-        return listDirectory(FAKE_SOURCE_ROOT, input.relativePath, overlay).filter((entry) => !entry.name.startsWith(".env"));
+        return listDirectory(repository.sourceRoot, input.relativePath).filter((entry) => !entry.name.startsWith(".env"));
       }
       case "read_harness_source_text": {
-        const { full } = realPath(FAKE_SOURCE_ROOT, input.relativePath);
+        const { full } = realPath(repository.sourceRoot, input.relativePath);
         if (!existsSync(full)) throw new Error("harness-path-missing");
         if (!statSync(full).isFile()) throw new Error("harness-not-a-file");
         const text = readFileSync(full, "utf8");
         return { text, lastModified: MTIME, bytes: Buffer.byteLength(text) };
       }
       case "harness_source_path_exists":
-        return existsSync(realPath(FAKE_SOURCE_ROOT, input.relativePath).full);
+        return existsSync(realPath(repository.sourceRoot, input.relativePath).full);
       case "read_vault_text_files":
         return {
           binary: vaultTextFrames(
             (input.relativePaths ?? []).map((relativePath) => {
               try {
-                return { relativePath, text: readText(vaultRootOf(input), relativePath, overlay), error: null };
+                return { relativePath, text: readText(vaultRootOf(input), relativePath), error: null };
               } catch (error) {
                 return { relativePath, text: null, error: String(error.message ?? error) };
               }
@@ -121,16 +127,16 @@ export function makeBridge(overlay, unstubbed, { folder = FAKE_VAULT_ROOT, answe
           ),
         };
       case "read_vault_text_tail":
-        return readText(vaultRootOf(input), input.relativePath, overlay).split("\n").slice(-input.maxLines).join("\n");
+        return readText(vaultRootOf(input), input.relativePath).split("\n").slice(-input.maxLines).join("\n");
       case "git_bound_evidence_dates":
         return {
           status: "measured",
-          vaultChanges: lastChange([], input.vaultPaths, { sourcesAsOf }).map((row) => ({ ...row, dirty: false })),
-          sourceChanges: lastChange(input.sourcePaths, [], { sourcesAsOf }).map((row) => ({ ...row, dirty: false })),
+          vaultChanges: lastChange([], input.vaultPaths, { sourcesAsOf, repository }).map((row) => ({ ...row, dirty: false })),
+          sourceChanges: lastChange(input.sourcePaths, [], { sourcesAsOf, repository }).map((row) => ({ ...row, dirty: false })),
           omittedVaultPaths: [], omittedSourcePaths: [],
         };
       case "git_change_briefing":
-        return changeBriefing(input.startEpoch, input.endEpoch);
+        return changeBriefing(input.startEpoch, input.endEpoch, repository);
       case "git_briefing_repositories":
         return [];
       case "git_briefing_saved_pull_descriptions":

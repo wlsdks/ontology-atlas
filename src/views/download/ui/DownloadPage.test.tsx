@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { IntlProvider } from 'use-intl';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -9,6 +9,7 @@ import koDownload from '../../../../messages/ko/download.json';
 import zhDownload from '../../../../messages/zh/download.json';
 import { GITHUB_REPO_URL } from '@/shared/config/site/social-links';
 import { RELEASE_VERSION } from '../lib/release/release-facts';
+import { storeExample } from '../model/gateway-screens';
 import { DownloadPage } from './DownloadPage';
 import { TrustLine } from './release/TrustLine';
 
@@ -175,7 +176,6 @@ describe('DownloadPage', () => {
       expect(main).not.toHaveTextContent(`v${RELEASE_VERSION}`);
       expect(main).not.toHaveTextContent('v0.9.0-stale');
       expect(main).not.toHaveTextContent(/SHA-256/);
-      expect(screen.getByTestId('gateway-hero-all-files')).toHaveAttribute('href', '/download/');
     });
 
     it('makes the sample map the strongest action while nothing is published', () => {
@@ -228,7 +228,7 @@ describe('DownloadPage', () => {
       ).toBeTruthy();
     });
 
-    it('hero bar holds the Mac control, the Windows file and all files; the sample map closes the play strip', () => {
+    it('shows every offered file as a button in the hero bar, one filled, and the sample map under the example', () => {
       publishWindowsRelease();
       renderDownloadPage();
 
@@ -248,13 +248,12 @@ describe('DownloadPage', () => {
 
       const web = screen.getByTestId('gateway-hero-web-cta');
       expect(web).toHaveAttribute('href', '/sample/');
-      expect(web).toHaveTextContent(/see a sample map/i);
       expect(filledIds()).toEqual(['gateway-hero-cta', 'gateway-closing-cta']);
 
       const bar = screen.getByTestId('gateway-hero-bar');
-      for (const link of [primary, windows, screen.getByTestId('gateway-hero-all-files')]) expect(bar).toContainElement(link);
+      for (const link of [primary, windows]) expect(bar).toContainElement(link);
       expect(bar).not.toContainElement(web);
-      expect(screen.getByTestId('gateway-hero-window')).toContainElement(web);
+      expect(screen.getByTestId('gateway-store')).toContainElement(web);
 
       for (const secondary of [windows, web]) {
         expect(secondary.className).not.toMatch(/--color-indigo-brand/);
@@ -333,7 +332,7 @@ describe('DownloadPage', () => {
 
 
   /* The bar is the only slot left for the signing fact, so this is its last line of defence. */
-  it('states the signing status that is true today, once, in the hero window\'s bar', () => {
+  it('states the signing status that is true today, once, in the hero bar', () => {
     publishRelease();
     renderDownloadPage();
 
@@ -361,7 +360,6 @@ describe('DownloadPage', () => {
     renderDownloadPage();
 
     expect(screen.getByRole('main')).not.toHaveTextContent(/SHA-256|aaaaaaaa/);
-    expect(screen.getByTestId('gateway-hero-all-files')).toHaveAttribute('href', '/download/');
   });
 
   it('ends on a colophon of reading links, license, stack and trademarks, with no pause control', () => {
@@ -374,21 +372,20 @@ describe('DownloadPage', () => {
     expect(screen.queryByTestId('gateway-footer-motion-toggle')).toBeNull();
   });
 
-  it('keeps the claims a cut must not take: what leaves the computer, the declared line, the path and undo', () => {
+  it('keeps the claims a cut must not take: what leaves the computer, the declared line, the path before writing', () => {
     renderDownloadPage();
 
-    const { loop, leaves } = enMessages.download;
+    const { open, steps, leaves } = enMessages.download;
     const main = screen.getByRole('main');
     for (const row of Object.values(leaves.rows)) {
       expect(main).toHaveTextContent(row.what);
       expect(main).toHaveTextContent(row.where);
     }
-    expect(main).toHaveTextContent(loop.rows.marks.body);
-    expect(main).toHaveTextContent(loop.rows.write.body);
-    expect(loop.rows.marks.body).toMatch(/declared relationship/);
-    expect(loop.rows.write.body).toMatch(/full path/);
-    expect(loop.rows.write.body).toMatch(/Undo/);
-    expect(screen.getAllByText(/no backend of its own/i)).toHaveLength(1);
+    expect(main).toHaveTextContent(open.lines);
+    for (const { title, body } of [steps.folder, steps.agent, steps.commit]) {
+      expect(main).toHaveTextContent(title);
+      expect(main).toHaveTextContent(body);
+    }
     expect(screen.getByTestId('gateway-leaves-guide')).toHaveTextContent('Data, privacy and safety');
   });
 
@@ -430,16 +427,16 @@ describe('DownloadPage', () => {
     expect(screen.queryByRole('button', { name: 'Pet Moru' })).toBeNull();
   });
 
-  it('walks headline → the download → the window → the loop → the organization row → what leaves → the closing → colophon', () => {
+  it('walks headline → the download → the example commit → one feature open → where the map comes from → what leaves → the closing → colophon', () => {
     publishRelease();
     renderDownloadPage();
 
     const order = [
       screen.getByRole('heading', { level: 1 }),
       screen.getByTestId('gateway-hero-cta'),
-      screen.getByTestId('gateway-hero-window'),
-      screen.getByTestId('gateway-loop'),
-      screen.getByTestId('gateway-organization'),
+      screen.getByTestId('gateway-store'),
+      screen.getByTestId('gateway-open'),
+      screen.getByTestId('gateway-steps'),
       screen.getByTestId('gateway-leaves'),
       screen.getByTestId('gateway-closing'),
       screen.getByTestId('download-bottom-band'),
@@ -449,41 +446,34 @@ describe('DownloadPage', () => {
     }
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
     expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.id)).toEqual([
-      'gateway-loop-title',
-      'gateway-organization-title',
+      'gateway-open-title',
+      'gateway-steps-title',
       'gateway-leaves-title',
       'gateway-closing-title',
     ]);
   });
 
-  it('puts the download under the headline, then one real window, captioned, its picture named by its alt', () => {
-    renderDownloadPage();
-
-    const { hero } = enMessages.download;
-    expect(screen.getByRole('heading', { level: 1 })).toHaveAccessibleName(`${hero.titleLine1} ${hero.titleLine2}`);
-    const window = screen.getByTestId('gateway-hero-window');
-    expect(screen.getByTestId('gateway-hero-picture-window')).toHaveAttribute('src', '/gateway/hero-window.en.webp');
-    expect(screen.getByTestId('gateway-hero-picture-window')).toHaveAccessibleName(hero.window.alt);
-    expect(screen.getByTestId('gateway-hero-picture-narrow')).toHaveAttribute('src', '/gateway/hero-window-narrow.en.webp');
-    expect(screen.getByTestId('gateway-hero-picture-narrow')).toHaveAccessibleName(hero.window.narrowAlt);
-    expect(screen.getByTestId('gateway-hero-lead')).toHaveTextContent(hero.lead);
-    expect(window.querySelector(':scope > figcaption')).toHaveTextContent(hero.window.caption);
-    const bar = screen.getByTestId('gateway-hero-bar');
-    expect(within(bar).getByTestId('gateway-hero-cta')).toBeInTheDocument();
-    expect(within(bar).getByTestId('gateway-hero-trust')).toBeInTheDocument();
-    expect(within(bar).getByTestId('gateway-hero-all-files')).toBeInTheDocument();
+  /* The headline is typed text in each language; the capture run's record is what makes it true. */
+  it.each(Object.entries(DOWNLOAD_CATALOGUES))('states the example commit\'s own counts in the headline (%s)', (locale, { hero }) => {
+    const { files, concepts } = storeExample(locale);
+    expect(hero.titleLine1.match(/\d+/g)).toEqual([String(files.length)]);
+    expect(hero.titleLine2.match(/\d+/g)).toEqual([String(concepts.length)]);
   });
 
-  it('names the organization folder in one row with its picture and caption', () => {
+  it('lights a pressed feature\'s files and dims the rest, and presses back to all of them', () => {
     renderDownloadPage();
 
-    const { fde } = enMessages.download.doors;
-    const row = screen.getByRole('region', { name: fde.title });
-    expect(row).toHaveTextContent(fde.body);
-    expect(within(row).getByRole('img')).toHaveAccessibleName(fde.alt);
-    expect(within(row).getByRole('img')).toHaveAttribute('src', '/gateway/organization-map.en.webp');
-    expect(row).toHaveTextContent(fde.caption);
-    expect(within(row).getByTestId('gateway-organization-figure')).toHaveAccessibleDescription(fde.caption);
+    const files = () => within(screen.getByTestId('gateway-store-files')).getAllByRole('listitem').filter((item) => item.dataset.lit === 'true');
+    const all = files().length;
+    const [{ slug, title }] = storeExample('en').concepts as [{ slug: string; title: string }];
+    const button = screen.getByRole('button', { name: title });
+    fireEvent.click(button);
+    expect(button).toHaveAttribute('aria-pressed', 'true');
+    const own = storeExample('en').files.filter((file) => file.concept === slug).map((file) => file.path);
+    expect(files().length).toBeLessThan(all);
+    for (const item of files()) expect(own.some((path) => item.textContent!.startsWith(path))).toBe(true);
+    fireEvent.click(button);
+    expect(files()).toHaveLength(all);
   });
 
   describe('the page chrome', () => {

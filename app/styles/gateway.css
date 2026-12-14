@@ -1,11 +1,11 @@
 /*
- * The website's Overview page. The first screen's window plays once when first seen and ends on the
- * frame the prerender shows (`HeroMotion`); elsewhere only what the visitor presses moves.
+ * The website's Overview page. The example's marks fade in once, on load, and end on the frame a
+ * page without motion shows; elsewhere only what the visitor points at or presses moves.
  */
 
 /*
- * The Overview reads as one column no wider than `--overview-column-max`, the capture's own width:
- * past it the origin grows instead, so the nav, the claim, the window and every part below share
+ * The Overview reads as one column no wider than `--overview-column-max`:
+ * past it the origin grows instead, so the nav, the claim, the example and every part below share
  * one left edge and one right edge on a wide screen.
  */
 .gateway-page {
@@ -16,138 +16,82 @@
   --overview-column: calc(100vw - 2 * var(--gateway-origin));
 }
 
-/*
- * The first screen: the claim with the download beside it, then one window of the app, the column
- * wide (1040px at 1440, 0.84 of the capture), so the app's words stay legible. The capture is
- * 1240×664, so the whole window and its steps fit a 900px first view uncropped. Below `md` the
- * picture is the panel's 342×400 cut at 1:1, under the download.
- */
-
-/*
- * The head's three parts: the claim, its lead and the download. On a phone they stack, the claim a
- * step smaller so each stored line takes at most two rows.
- */
-.overview-hero-head {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-areas: "title" "lead" "download";
-  row-gap: 1rem;
-  padding-top: 1.5rem;
-}
-
+/* The claim: each stored line keeps one row from `md`, and takes at most two on a phone. */
 .overview-hero-title {
-  grid-area: title;
   font-size: var(--text-hero-lg);
   line-height: var(--leading-hero-lg);
-}
-
-.overview-hero-lead {
-  grid-area: lead;
-}
-
-.overview-hero-download {
-  grid-area: download;
-  margin-top: 0.5rem;
-}
-
-.overview-hero-window,
-.overview-hero-head {
-  /* The cut plus its 1px border on each side, so the picture itself is drawn at 1:1. */
-  width: min(calc(100% - 2.875rem), 344px);
-  margin-inline: auto;
-}
-
-.overview-hero-window {
-  margin-top: 2rem;
-}
-
-/* The cut plus the frame's 1px border on each side, so the cut itself keeps 342×400. */
-.overview-hero-picture {
-  aspect-ratio: 344 / 402;
-}
-
-/*
- * A page that will play paints the play's first frame (`heroMotionStart`), the resting map with its
- * surfaces whole, so the play begins without a jump; reduced motion and a page without scripts keep
- * the last frame.
- */
-@media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
-  .overview-hero-motion :is([data-hero-layer="open"], [data-hero-layer="panel"], [data-hero-layer="changed"]) {
-    opacity: 0;
-  }
-
-  .overview-hero-motion [data-hero-layer="restChrome"] {
-    opacity: 1;
-  }
-
-  .overview-hero-motion [data-hero-layer="step"] {
-    opacity: 1;
-    transform: scaleX(0);
-  }
+  text-wrap: balance;
 }
 
 @media (width >= 48rem) {
-  /* From `md` the headline stands on the page column's left edge, where every heading below starts. */
-  .overview-hero-head {
-    width: auto;
-    margin-inline: var(--gateway-origin);
-    padding-top: 2rem;
-  }
-
   .overview-hero-title {
     font-size: var(--text-hero-xl);
     line-height: var(--leading-hero-xl);
   }
-
-  .overview-hero-download {
-    width: 19.25rem;
-  }
-
-  .overview-hero-window {
-    width: var(--overview-column);
-    margin-top: 1.5rem;
-  }
 }
 
 /*
- * From `lg` the download stands beside the claim, its foot on the lead's last line. The claim's
- * column is narrower than the page, so it takes the smaller step until 1440, where the larger one
- * keeps each stored line on one row.
+ * The example commit: its files beside the features the app marked. A phone cuts each picture to
+ * the part that answers the text above it, the three marked features with their whole names and
+ * the open panel, or their words would be too small to read.
  */
+.overview-store-frame {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
 @media (width >= 64rem) {
-  .overview-hero-head {
-    grid-template-columns: minmax(0, 1fr) 19.25rem;
-    grid-template-rows: 1fr auto;
-    grid-template-areas: "title download" "lead download";
-    column-gap: 2rem;
-  }
-
-  .overview-hero-title {
-    align-self: end;
-    font-size: var(--text-hero-lg);
-    line-height: var(--leading-hero-lg);
-  }
-
-  .overview-hero-download {
-    align-self: end;
-    margin-top: 0;
+  .overview-store-frame {
+    grid-template-columns: minmax(0, 340fr) minmax(0, 698fr);
   }
 }
 
-@media (width >= 90rem) {
-  .overview-hero-title {
-    font-size: var(--text-hero-xl);
-    line-height: var(--leading-hero-xl);
+.overview-store-map {
+  aspect-ratio: 698 / 262;
+}
+
+.overview-store-map > img,
+.overview-store-concept > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+@media (width < 30rem) {
+  .overview-store-map {
+    aspect-ratio: 412 / 262;
+  }
+
+  .overview-store-map > img {
+    object-position: 11% 0;
+  }
+
+  .overview-store-concept {
+    aspect-ratio: 371 / 378;
+  }
+
+  .overview-store-concept > img {
+    object-position: 100% 0;
   }
 }
 
-/*
- * Japanese states the claim in longer lines, so its claim keeps the smaller step at every width; its
- * first line then takes two rows beside the download, about the download's own height.
- */
-:root:lang(ja) .overview-hero-title {
-  font-size: var(--text-hero-lg);
-  line-height: var(--leading-hero-lg);
+.overview-store-marks {
+  position: absolute;
+  inset: 0;
+}
+
+/* The files are read first; then the marks arrive, once. */
+@media (prefers-reduced-motion: no-preference) {
+  .overview-store-marks {
+    animation: overview-store-marks calc(var(--motion-base) * 3) var(--motion-ease) calc(var(--motion-base) * 4) both;
+  }
+}
+
+@keyframes overview-store-marks {
+  from {
+    opacity: 0;
+  }
 }
 
 /* One heading size for every part below the hero, a step under the claim. */
@@ -158,28 +102,6 @@
   letter-spacing: var(--tracking-display);
   color: var(--color-text-primary);
   text-wrap: balance;
-}
-
-/*
- * A loop tile's crop of a whole window: exactly the `--crop-*` rectangle at every tile width, so
- * its edges stay where they were chosen to fall clear of words. The tile keeps one ratio, so the
- * four crops share a height.
- */
-.overview-crop {
-  container-type: inline-size;
-  position: relative;
-  overflow: hidden;
-  aspect-ratio: 508 / 300;
-}
-
-.overview-crop > img {
-  --crop-scale: calc(100cqw / var(--crop-width));
-  position: absolute;
-  max-width: none;
-  width: calc(1336 * var(--crop-scale));
-  height: auto;
-  left: calc(-1 * var(--crop-x) * var(--crop-scale));
-  top: calc(-1 * var(--crop-y) * var(--crop-scale));
 }
 
 /* One gap between the page's parts; the hero opens the page and gives its own up. */

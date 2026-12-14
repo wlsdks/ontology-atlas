@@ -14,7 +14,7 @@ export const WEBSITE_SPECS = [
   "gateway/gateway-reading-reach.spec.ts",
   "gateway/guide-inbody-links.spec.ts",
   "gateway/guide-pager.spec.ts",
-  "gateway/overview-window.spec.ts",
+  "gateway/overview-legible.spec.ts",
   "gateway/public-surface-health.spec.ts",
   "gateway/site-prerender.spec.ts",
   "gateway/touch-target-contract.spec.ts",

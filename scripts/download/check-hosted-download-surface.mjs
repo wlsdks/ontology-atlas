@@ -276,7 +276,7 @@ export async function evaluateHostedSurface({ baseUrl, timeoutMs = DEFAULT_TIMEO
     // Needles must survive `renderedText()`, which collapses whitespace runs to one space; a string
     // with `\n` (the headline) never matches, so the headline is not a needle. One needle per section,
     // so a section dropping out of a deployment is caught.
-    koDownloadCopy.loop?.title,
+    koDownloadCopy.steps?.title,
     koDownloadCopy.leaves?.title,
     // The honesty facts: the trust line carries the Apple malware check (notarisation), and the
     // table's first row is the one place that says there is no Atlas backend.
