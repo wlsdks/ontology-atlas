@@ -354,3 +354,4 @@ All slices are Opus. Their files are disjoint.
 - 2026-11-22: cites of `mcp/src/vault/` modules now name the subfolders the vault code was grouped into (`documents/`, `writes/`, `graph/`); no plan changed.
 - 2026-11-22: source line cites follow the code into the files and lines that hold it after the structure cleanup; a cite whose code changed keeps its file and drops the line; no plan changed.
 - 2026-11-28: the Atlas search tool `find_evidence` is now `list_concepts({mentions})`, which keeps its scope (plain Markdown pages answer as `isNode:false`, decision 2026-08-17 (66)); the two mentions above name the new call.
+- 2026-12-14: slice L3's TypeScript reach model (`map-reach.ts`) is removed unread: no screen ever showed it, and a rule that grows with the vault now belongs in Rust (`docs/specs/2026-11-29-app-logic-in-rust.md`). L5 asks Rust for the counts when it is built.

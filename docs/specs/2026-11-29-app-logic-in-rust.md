@@ -577,3 +577,22 @@ composed, not declared by the WebView; reverse by keeping slice 5 out of the mer
   bound, each with a digest of the positions' bits asserted on every lane; (7) gap G1, CPU time
   at 20,000 concepts over 1.5 s, stays open: cutting the separation rounds moves positions by
   design, so it is its own later slice judged at the outer bound with stills.
+- 2026-12-14: the owner asked for every listed module still in TypeScript to go. 146 of 154 remained
+  (1,120 KB). What the code shows today, against the plan above: the Flat map still lays out in
+  TypeScript, since only tests call `open_vault_layout`; slice 4 need not wait for slice 3 as a
+  whole, because the source-text readers need no graph, while `meaning-findings`, `not-mapped-areas`
+  and `line-cite` run inside slice 3's reader and leave with it; the name matchers also serve the tree
+  filters, project ranking and settings search, so deleting the search fallback alone removes little.
+  The work therefore lands as rounds, each one integration branch:
+  (1) source text read by Rust commands, and modules nothing imports; (2) the Flat layout, with
+  `/sample`'s positions written at build time, so graphology leaves; (3) Rust holds the open folder:
+  walk, read, parse, graph, tree, census and projects, replying first in today's shapes; (4) one rule
+  each for validation, health, freshness, review, wiki checks, receipts and the editors, after a byte
+  comparison of `vault-edit` with today's saves; (5) search and the Library lists; (6) the agent loop,
+  which waits for nothing but changes what the audit log counts and so takes the one-way-change
+  review; (7) the other layouts. The list is done when every row is deleted or re-filed as `stays`
+  with its reason. Seven modules are re-filed now: per-frame motion (`relayout-home`, `separation`),
+  view folding and ordering (`density-gate`, `tree-order`), the synthetic graph behind `?synth=`,
+  one percentage's words (`share`) and the baseline's storage format (`change-baseline-persist`).
+  None is a rule an agent shares, so record 70acd733 stands. Removed now: `map-reach`, whose screen was
+  never built, and the V1 meaning transition, which only its own test imported.

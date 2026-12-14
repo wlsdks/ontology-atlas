@@ -216,12 +216,13 @@ to the crates the MCP server uses and to two new ones, `map-layout` and
 and deletes each TypeScript copy as it moves (decision
 `docs/records/decisions/2026-11-29-app-logic-in-rust-70acd733-6536-4bc6-9547-7b13aa167f38.md`).
 
-The Flat map lays out in Rust. The WebView sends the model it is about to draw,
-its measured title blocks and its pins as bytes to `open_vault_layout`, and
-`map_layout::wire::answer` replies with every position, cluster and fitted
-scale. The model, the title rules and the drag relaxation stay in TypeScript.
-Outside the app, the `site-data` program answers the same requests through the
-same entry point for the site build and the tests, and measures title widths
+The Flat map still lays out in TypeScript (`flat-graph/layout.ts`). Its Rust
+replacement is built and tested but no screen calls it yet:
+`open_vault_layout` takes the model about to be drawn, its measured title
+blocks and its pins as bytes, and `map_layout::wire::answer` replies with every
+position, cluster and fitted scale. The model, the title rules and the drag
+relaxation stay in TypeScript. Outside the app, the `site-data` program answers
+the same requests through the same entry point, and measures title widths
 from the font the site ships (`node scripts/packaging/build-site-data.mjs`
 builds it; the installed app never runs it).
 
