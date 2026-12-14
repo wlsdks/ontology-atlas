@@ -798,8 +798,7 @@ jobs:
     needs: plan
     if: ${{ needs.plan.outputs.lint == 'true' && (github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue'))) || github.event_name == 'push' }}
     runs-on: macos-15
-    # budget: 300s (estimated: clippy took 1m48s after the release sidecar; the debug sidecar compiles the
-    # program's crates once more in about a minute warm)
+    # budget: 300s (estimated: clippy took 1m48s after the release sidecar)
     timeout-minutes: 7
     env:
       PLANNED: ${{ needs.plan.outputs.lint }}
@@ -842,9 +841,11 @@ jobs:
         if: env.PLANNED == 'true'
         run: cargo fmt --manifest-path src-tauri/Cargo.toml --all --check
 
-      - name: Place a debug MCP sidecar for cargo
+      # Tauri's build script requires the `externalBin` file to exist; clippy never runs it, so an
+      # empty stand-in saves building the MCP program, as the Windows lint job does.
+      - name: Place a stand-in MCP sidecar for cargo
         if: env.PLANNED == 'true' && (needs.plan.outputs.app == 'true')
-        run: node scripts/packaging/build-mcp-binary.mjs --debug --skip-verify
+        run: mkdir -p src-tauri/binaries && touch src-tauri/binaries/ontology-atlas-mcp-aarch64-apple-darwin
 
       - name: Lint Rust with clippy
         if: env.PLANNED == 'true' && (needs.plan.outputs.full == 'true')
@@ -860,7 +861,7 @@ jobs:
       - name: Refresh main's Rust cache with the macOS lint build
         if: env.PLANNED != 'true' && steps.rust-cache-lookup.outputs.cache-hit != 'true'
         run: |
-          node scripts/packaging/build-mcp-binary.mjs --debug --skip-verify
+          mkdir -p src-tauri/binaries && touch src-tauri/binaries/ontology-atlas-mcp-aarch64-apple-darwin
           cargo clippy --manifest-path src-tauri/Cargo.toml --workspace --all-targets
 
   test-rust-macos:
@@ -908,9 +909,11 @@ jobs:
           # Only main saves: an entry a pull request saves is readable by that pull request alone.
           save-if: ${{ github.ref == 'refs/heads/main' }}
 
-      - name: Place a debug MCP sidecar for cargo
+      # Tauri's build script requires the `externalBin` file to exist; clippy never runs it, so an
+      # empty stand-in saves building the MCP program, as the Windows lint job does.
+      - name: Place a stand-in MCP sidecar for cargo
         if: env.PLANNED == 'true' && (needs.plan.outputs.app == 'true')
-        run: node scripts/packaging/build-mcp-binary.mjs --debug --skip-verify
+        run: mkdir -p src-tauri/binaries && touch src-tauri/binaries/ontology-atlas-mcp-aarch64-apple-darwin
 
       # Before this step a `cfg(unix)` or macOS-only test first ran at release. The platform set
       # includes vault-index's FAT32 and exFAT test, which mounts images with `hdiutil`.
