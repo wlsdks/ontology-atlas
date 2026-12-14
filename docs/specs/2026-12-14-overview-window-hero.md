@@ -1,7 +1,8 @@
 ---
 title: Overview Window Hero
 doc_type: spec
-status: draft
+status: superseded
+superseded_by: [docs/specs/2026-12-14-overview-legible.md]
 area: product
 date: 2026-12-14
 decisions: []

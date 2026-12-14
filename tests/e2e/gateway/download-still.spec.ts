@@ -64,16 +64,14 @@ test.describe("download — still", () => {
         (el) => [...el.querySelectorAll("*")].filter((n) => getComputedStyle(n).visibility === "hidden").length,
       );
       expect(hidden, "part of the headline is hidden without a script").toBe(0);
-      // The window and its bar, all four loop steps with their captures, the organization row and the table.
-      await expect(page.getByTestId("gateway-hero-picture-window")).toBeVisible();
-      await expect(page.getByTestId("gateway-hero-picture-window")).toHaveAttribute("alt", /\S/);
-      for (const id of ["commit", "marks", "file", "write"]) await expect(page.getByTestId(`gateway-loop-capture-${id}`).locator("img")).toBeVisible();
-      for (const id of ["commit", "marks", "file", "write"]) await expect(page.getByTestId(`gateway-loop-row-${id}`)).toBeVisible();
+      // The example with its files and marked map, the open feature, the steps and the table.
+      await expect(page.getByTestId("gateway-store-map")).toBeVisible();
+      await expect(page.getByTestId("gateway-store-map")).toHaveAttribute("alt", /\S/);
       const main = page.locator("main");
       expect(await main.locator("canvas, video").count(), "a canvas or film on the page").toBe(0);
       expect(await main.locator('img[src^="/brand/mascot-"], [data-testid="gateway-build-section"], [data-testid="gateway-doors"]').count()).toBe(0);
       expect(await page.locator('script[type="application/ld+json"]').evaluateAll((nodes) => nodes.filter((node) => /FAQPage/.test(node.textContent ?? "")).length)).toBe(0);
-      for (const id of ["gateway-hero-trust", "gateway-hero-bar", "gateway-loop", "gateway-organization", "gateway-leaves", "gateway-closing"]) {
+      for (const id of ["gateway-hero-trust", "gateway-hero-bar", "gateway-store", "gateway-open", "gateway-steps", "gateway-leaves", "gateway-closing"]) {
         const section = page.getByTestId(id);
         await section.scrollIntoViewIfNeeded();
         await expect(section).toBeVisible();

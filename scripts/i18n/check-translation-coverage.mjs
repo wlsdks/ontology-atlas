@@ -85,6 +85,7 @@ export const ACCEPTED = {
       'connectors.source.claude': 'a lowercase connector identifier shown as written',
       'connectors.source.codex': 'a lowercase connector identifier shown as written',
       'connectors.source.cursor': 'a lowercase connector identifier shown as written',
+      'download.heroLinuxCta': 'a system and processor name, the same in every language',
       'library.source.hash': 'the name of a hash algorithm',
       'termHints.mcp.expansion': 'line 1 of a term hint is identical in every locale',
       'termHints.acp.expansion': 'line 1 of a term hint is identical in every locale',

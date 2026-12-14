@@ -5,7 +5,6 @@ import { Link } from '@/shared/ui/routing/link';
 import { GITHUB_REPO_URL } from '@/shared/config/site/social-links';
 import { cn } from '@/shared/lib/cn';
 import { buttonVariants } from '@/shared/ui';
-import { controlClass } from '@/shared/ui/control-class';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { GithubMark } from '@/shared/ui/marks/service-marks/github-mark';
 import { formatAssetSize, type MacosReleaseAsset, type WindowsReleaseAsset } from '../../lib/release/release-state';
@@ -22,12 +21,14 @@ const TEST_IDS = {
     cta: 'gateway-hero-cta',
     mac: 'gateway-hero-mac',
     windows: 'gateway-hero-windows',
+    linux: 'gateway-hero-linux',
     github: 'gateway-hero-github',
   },
   closing: {
     cta: 'gateway-closing-cta',
     mac: 'gateway-closing-mac',
     windows: 'gateway-closing-windows',
+    linux: 'gateway-closing-linux',
     github: 'gateway-closing-github',
   },
 } as const;
@@ -57,38 +58,35 @@ function SampleLink({
 
 const ACTIONS_STACK = 'max-sm:w-full max-sm:flex-col max-sm:items-stretch';
 
+export interface DownloadChoiceProps {
+  fileWins: boolean;
+  primaryAsset: MacosReleaseAsset | null;
+  windowsInstaller: WindowsReleaseAsset | null;
+  windowsPrimary: boolean;
+  linuxPrimary: boolean;
+  linuxAvailable: boolean;
+}
+
+/**
+ * Every system's file as a button in one row, the visitor's own filled: a button that is not seen
+ * is not pressed. Without a file for this computer, the sample map leads and the source follows.
+ */
 export function DownloadActions({
   scope,
-  stacked = false,
-  trailing,
   className,
   fileWins,
   primaryAsset,
   windowsInstaller,
   windowsPrimary,
   linuxPrimary,
-}: {
-  scope: 'hero' | 'closing';
-  /** One filled control the block's full width, the other ways in as a row of links under it. */
-  stacked?: boolean;
-  /** A last link for the stacked row, such as All files and checksums. */
-  trailing?: ReactNode;
-  className?: string;
-  fileWins: boolean;
-  primaryAsset: MacosReleaseAsset | null;
-  windowsInstaller: WindowsReleaseAsset | null;
-  windowsPrimary: boolean;
-  linuxPrimary: boolean;
-}) {
+  linuxAvailable,
+}: DownloadChoiceProps & { scope: 'hero' | 'closing'; className?: string }) {
   const t = useTranslations('download');
   /** One filled control: Windows' installer, the Linux card, or else the DMG. */
   const macFilled = !windowsPrimary && !linuxPrimary;
   const id = TEST_IDS[scope];
-  const outlinedPad = cn('px-4 sm:px-6', scope === 'hero' && 'min-[80rem]:px-4');
-  const outlined = stacked
-    ? controlClass({ shape: 'link', tone: 'accent', className: 'touch-hit-expand inline-flex items-center gap-1.5 text-body leading-body' })
-    : cn(buttonVariants({ variant: 'outline', size: 'lg' }), outlinedPad, HERO_CTA_WRAP);
-  const filled = cn(buttonVariants({ size: 'lg' }), HERO_CTA_WRAP, stacked && 'w-full justify-center');
+  const outlined = cn(buttonVariants({ variant: 'outline', size: 'lg' }), 'px-4 sm:px-5', HERO_CTA_WRAP);
+  const filled = cn(buttonVariants({ size: 'lg' }), HERO_CTA_WRAP);
 
   const macLink = primaryAsset ? (
     <a
@@ -97,7 +95,7 @@ export function DownloadActions({
       data-testid={macFilled ? id.cta : id.mac}
       className={macFilled ? filled : outlined}
     >
-      <Download size={macFilled || !stacked ? ICON_SIZE.lg : ICON_SIZE.sm} aria-hidden />
+      <Download size={ICON_SIZE.lg} aria-hidden />
       {t('primaryCtaPublished')}
       <AssetSize bytes={primaryAsset.sizeBytes} onFill={macFilled} />
     </a>
@@ -110,7 +108,7 @@ export function DownloadActions({
       data-testid={windowsPrimary ? id.cta : id.windows}
       className={windowsPrimary ? filled : outlined}
     >
-      <Download size={windowsPrimary || !stacked ? ICON_SIZE.lg : ICON_SIZE.sm} aria-hidden />
+      <Download size={ICON_SIZE.lg} aria-hidden />
       {windowsPrimary ? (
         <>
           {t('windowsDownloadCta')}
@@ -128,13 +126,13 @@ export function DownloadActions({
   ) : null;
 
   /* The three Linux files need a choice the hero cannot make, so it opens their card. */
-  const linuxLink = linuxPrimary ? (
+  const linuxLink = linuxAvailable ? (
     <Link
       key="linux"
       to="/$locale/download/"
       hash="linux"
-      data-testid={id.cta}
-      className={filled}
+      data-testid={linuxPrimary ? id.cta : id.linux}
+      className={linuxPrimary ? filled : outlined}
     >
       <Download size={ICON_SIZE.lg} aria-hidden />
       {t('heroLinuxCta')}
@@ -143,7 +141,7 @@ export function DownloadActions({
 
   const items = (
     fileWins
-      ? [linuxLink, windowsPrimary ? windowsLink : null, macLink, windowsPrimary ? null : windowsLink]
+      ? linuxPrimary ? [linuxLink, macLink, windowsLink] : windowsPrimary ? [windowsLink, macLink, linuxLink] : [macLink, windowsLink, linuxLink]
       : [
           <SampleLink key="sample" to="/$locale/sample/" data-testid={id.cta} className={filled}>
             {t('sampleCta')}
@@ -161,19 +159,6 @@ export function DownloadActions({
           </a>,
         ]
   ).filter(Boolean);
-  const [first, ...rest] = items;
-
-  if (stacked) {
-    return (
-      <div className={cn('flex min-w-0 flex-col gap-3', className)}>
-        {first}
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-          {rest}
-          {trailing}
-        </div>
-      </div>
-    );
-  }
   return <div className={cn('flex flex-wrap items-center gap-3', ACTIONS_STACK, className)}>{items}</div>;
 }
 

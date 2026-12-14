@@ -85,7 +85,7 @@ const koDownloadCopy = JSON.parse(
 
 const alignedOverview = `<!doctype html>
 <main>
-  <h2>${koDownloadCopy.loop.title}</h2>
+  <h2>${koDownloadCopy.steps.title}</h2>
   <a href="/ko/sample/">${koDownloadCopy.sampleCta}</a>
   <p>${koDownloadCopy.trustLine}</p>
   <h2>${koDownloadCopy.leaves.title}</h2>

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { seedFirstRunSeen } from "./first-run-seed";
-import { waitFrames } from "./settle";
+import { waitForMapSettled, waitFrames } from "./settle";
 // The `window.__atlasMap` type is declared in exactly one place.
 import "./atlas-map-probe";
 
@@ -43,9 +43,9 @@ test.describe("web smoke 1: the gateway offers the app and a way to look", () =>
     // "Go look" must not loop back to this page or open a screen that needs a folder.
     await expect(page.getByTestId("gateway-hero-web-cta")).toHaveAttribute("href", /\/sample\/?$/);
 
-    // A computer the app does not run on takes All files and checksums, where /download names the
-    // sample map and the MCP server run from source.
-    await page.getByTestId("gateway-hero-all-files").click();
+    // A computer the app does not run on takes the Download page, which names the sample map and
+    // the MCP server run from source.
+    await page.getByTestId("gateway-nav-download").click();
     await expect(page).toHaveURL(/\/ko\/download\/?$/);
     await expect(page.getByTestId("download-other-sample")).toHaveAttribute("href", /\/sample\/?$/);
     await expect(page.getByTestId("download-other-guide")).toHaveAttribute("href", /\/guide\/connect-agent\/?$/);
@@ -87,6 +87,31 @@ test.describe("web smoke 2: the sample map", () => {
     await expect(page.getByTestId("app-nav-rail")).toHaveCount(0);
     await expect(page.getByTestId("first-run-starter")).toHaveCount(0);
   });
+
+  for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
+    test(`stands in the middle of its room, whole, at ${viewport.width}px wide`, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      await gotoSettled(page, "/ko/sample/?e2e=1");
+      await expect(page.getByTestId("ontology-map-canvas")).toBeVisible({ timeout: 20_000 });
+      await waitForMapSettled(page);
+
+      const { room, marks, names } = await page.evaluate(() => {
+        const map = window.__atlasMap!;
+        const room = map.camera()!.width;
+        return {
+          room,
+          marks: map.nodes().filter((node) => !node.hidden).map((node) => node.x),
+          names: map.labels().map((label) => ({ text: label.text, left: label.minX, right: label.maxX })),
+        };
+      });
+      expect(marks.length).toBeGreaterThan(0);
+      expect(names.length).toBeGreaterThan(0);
+      const airLeft = Math.min(...marks);
+      const airRight = room - Math.max(...marks);
+      expect(Math.abs(airLeft - airRight), `air left ${airLeft}, right ${airRight}`).toBeLessThan(room * 0.15);
+      expect(names.filter((name) => name.left < 0 || name.right > room)).toEqual([]);
+    });
+  }
 
   test("a sample that does not arrive says so, and Try again draws the map once the network is back", async ({
     page,
