@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { parseArgs } from './land-args.mjs';
+import { absoluteCleanupArgs, parseArgs } from './land-args.mjs';
 import { describeCleanup, worktreeToRemove } from './landing-deps.mjs';
 
 describe('pr:land argument parsing', () => {
@@ -65,5 +65,13 @@ describe('pr:land argument parsing', () => {
     assert.throws(() => parseArgs(['--worktree']), /needs a path/);
     assert.throws(() => parseArgs(['12', '--force']), /unknown argument/);
     assert.throws(() => parseArgs(['12', '--timeout-minutes=0']), /must be positive/);
+  });
+});
+
+describe('absoluteCleanupArgs', () => {
+  it('pins a relative --cleanup path to the folder pr:land was started in, in both spellings', () => {
+    assert.deepEqual(absoluteCleanupArgs(['4525', '--cleanup', '../slice'], '/repo/.claude/worktrees/here'), ['4525', '--cleanup', '/repo/.claude/worktrees/slice']);
+    assert.deepEqual(absoluteCleanupArgs(['--cleanup=../slice', '4525'], '/repo/.claude/worktrees/here'), ['--cleanup=/repo/.claude/worktrees/slice', '4525']);
+    assert.deepEqual(absoluteCleanupArgs(['4525', '--plan'], '/x'), ['4525', '--plan']);
   });
 });

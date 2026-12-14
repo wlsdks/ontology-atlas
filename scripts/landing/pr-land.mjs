@@ -11,6 +11,7 @@
 import { fileURLToPath } from 'node:url';
 
 import { mainCopyIfStale } from '../lib/landing/run-main-copy.mjs';
+import { mainWorktree } from './bundle-branches.mjs';
 import { DEFAULT_BATCH, QUEUE_LABEL, landingRoute, waiterOutcome, waiterPollSeconds } from '../lib/landing/landing-train.mjs';
 import { awaitOwnCi, tryFastPath } from '../lib/landing/pr-land/direct-merge.mjs';
 import { worktreeToRemove, defaultDeps } from '../lib/landing/pr-land/landing-deps.mjs';
@@ -18,7 +19,7 @@ import { LOCK_REF, describeLock } from '../lib/landing/pr-land/landing-lock.mjs'
 import { missingChangeRecord, refuseLanding } from '../lib/landing/pr-land/landing-refusals.mjs';
 import { hasQueueLabel, queueNeedsConductorOrWarn, queueNeedsConductor, readLockState, readProtection } from '../lib/landing/pr-land/landing-state.mjs';
 import { planLanding, printQueue } from '../lib/landing/pr-land/landing-reports.mjs';
-import { parseArgs } from '../lib/landing/pr-land/land-args.mjs';
+import { absoluteCleanupArgs, parseArgs } from '../lib/landing/pr-land/land-args.mjs';
 import { mainHealthWarnings } from '../lib/landing/pr-land/main-health.mjs';
 import { readReleaseHold } from '../lib/landing/pr-land/release-hold.mjs';
 import { conduct } from '../lib/landing/pr-land/train-conductor.mjs';
@@ -267,8 +268,10 @@ if (process.argv[1] && import.meta.url === `file://${process.argv[1]}`) {
     const copy = mainCopyIfStale({ entry: 'scripts/landing/pr-land.mjs' });
     superviseConductor({
       script: copy?.script ?? fileURLToPath(import.meta.url),
-      argv,
-      cwd: copy?.cwd ?? process.cwd(),
+      argv: absoluteCleanupArgs(argv, process.cwd()),
+      // The conductor serves the whole queue and outlives the worktree it was started from, which
+      // `integration:prune` may remove meanwhile; the main checkout stays.
+      cwd: mainWorktree(copy?.cwd ?? process.cwd()),
       env: { ...process.env, ...copy?.env, ATLAS_PR_LAND_CONDUCTOR: '1' },
     }).then((code) => {
       copy?.cleanup();

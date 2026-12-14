@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
-import { applyPrune, lockHold, makeGit, ownPids, parseArgs, planBundle, prunePlan, selectBranches } from './bundle-branches.mjs';
+import { applyPrune, lockHold, mainWorktree, makeGit, ownPids, parseArgs, planBundle, prunePlan, selectBranches } from './bundle-branches.mjs';
 
 function fixture(callback) {
   const root = realpathSync(mkdtempSync(join(tmpdir(), 'atlas-bundle-')));
@@ -321,4 +321,17 @@ test('prune keeps a branch main took as a squash, a rebase or a cherry-pick: its
   applyPrune(git, actions, { apply: true, base: 'main', io: { log() {} } });
   assert.equal(sh('branch', '--list', 'feat/squashed', 'feat/picked').split('\n').length, 2, 'unmerged history keeps its name');
   assert.equal(sh('branch', '--list', 'feat/merged'), '');
+}));
+
+test('names the folder git could not start in, rather than reading an empty result as a verdict', () => {
+  const gone = join(tmpdir(), 'atlas-bundle-removed-worktree');
+  rmSync(gone, { recursive: true, force: true });
+  assert.throws(() => makeGit(gone).try('rev-parse', 'HEAD'), new RegExp(`could not start git in ${gone}`));
+});
+
+test('finds the main checkout from a linked worktree, which a prune may remove', () => fixture(({ root, sh }) => {
+  const linked = join(root, 'linked');
+  sh('worktree', 'add', '-q', '-b', 'slice', linked);
+  assert.equal(mainWorktree(linked), root);
+  assert.equal(mainWorktree(root), root);
 }));

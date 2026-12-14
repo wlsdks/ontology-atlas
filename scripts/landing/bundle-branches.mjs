@@ -38,6 +38,8 @@ export function parseArgs(argv) {
 export function makeGit(cwd) {
   const run = (argv, { allowFailure = false } = {}) => {
     const result = spawnSync('git', argv, { cwd, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+    // A start that failed (the folder is gone) is no answer from git, so allowFailure never hides it.
+    if (result.error) throw new Error(`could not start git in ${cwd}: ${result.error.message}`);
     if (result.status !== 0 && !allowFailure) {
       throw new Error(`git ${argv.join(' ')} failed: ${(result.stderr || result.stdout).trim()}`);
     }
@@ -47,6 +49,11 @@ export function makeGit(cwd) {
     out: (...argv) => run(argv).stdout,
     try: (...argv) => run(argv, { allowFailure: true }),
   };
+}
+
+/** The repository's main checkout, which outlives the linked worktree a command started in. */
+export function mainWorktree(cwd) {
+  return parseWorktrees(makeGit(cwd).out('worktree', 'list', '--porcelain'))[0].path;
 }
 
 /** Parse `git worktree list --porcelain` into `{ path, branch }` records. */

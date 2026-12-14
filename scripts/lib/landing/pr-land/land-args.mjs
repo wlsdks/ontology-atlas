@@ -1,9 +1,19 @@
 /** `pnpm pr:land`'s command line: its flags, the retired ones, and the combinations it refuses. */
 
+import { resolve } from 'node:path';
+
 const RETIRED_FLAGS = {
   '--parallel-ci': '--parallel-ci is retired: `pnpm pr:ci <n>` then `pnpm pr:land <n>` lets the fast path merge any disjoint green change',
   '--worktree': '--worktree is retired: a landing runs no local lanes now (each author ran `pnpm checks:changed`; the train runs CI once)',
 };
+
+/** `--cleanup`'s path made absolute against `cwd`, since the conductor runs in another folder. */
+export function absoluteCleanupArgs(argv, cwd) {
+  return argv.map((arg, index) => {
+    if (arg.startsWith('--cleanup=')) return `--cleanup=${resolve(cwd, arg.slice('--cleanup='.length))}`;
+    return argv[index - 1] === '--cleanup' ? resolve(cwd, arg) : arg;
+  });
+}
 
 export function parseArgs(argv) {
   const args = {
