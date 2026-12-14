@@ -60,7 +60,7 @@ function ReadRow({
  * How the Workshop lays out its rooms and the reads it runs, as its own header switches set them,
  * under a door to the Workshop itself: a code folder's rail leaves it out (decision fa0dec3e).
  */
-export function WorkshopPane({ onClose = () => {} }: { onClose?: () => void }) {
+export function WorkshopPane({ onClose }: { onClose: () => void }) {
   const t = useTranslations('settingsGathered');
   const arrange = workshopArrangement.use();
   const sessions = useSessionListReadEnabled();

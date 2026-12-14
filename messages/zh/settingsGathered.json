@@ -19,6 +19,7 @@
   "workshop": {
     "openLabel": "打开工作室",
     "openCaption": "代码文件夹的导航栏没有工作室。可以在这里打开，或按 g w 打开。",
+    "openKeywords": "工作室 打开 工作树 会话 房间 快捷键 workshop g w",
     "arrangeGroup": "排列",
     "arrangeLabel": "排列方式",
     "arrangeCaption": "每个文件夹一个房间，或每个会话一个区块。",

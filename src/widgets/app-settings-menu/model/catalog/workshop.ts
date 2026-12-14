@@ -5,6 +5,7 @@ import {
   sessionNamesRead,
   workshopArrangement,
 } from '@/shared/lib/preferences/work-status-preferences';
+import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
 
 import { definedSettingPreference } from '../setting-preference';
 import type { SettingsCatalogEntry } from './settings-catalog-entry';
@@ -13,6 +14,13 @@ import { switchName, tableName } from './value-names';
 const onOff = switchName('settingsGathered.on', 'settingsGathered.off');
 
 export const WORKSHOP_CATALOG: readonly SettingsCatalogEntry[] = [
+  {
+    id: 'workshop-open',
+    section: 'workshop',
+    labelKey: 'settingsGathered.workshop.openLabel',
+    keywordsKey: 'settingsGathered.workshop.openKeywords',
+    address: DESTINATION_ADDRESS.workStatus,
+  },
   {
     id: 'workshop-arrange',
     section: 'workshop',
