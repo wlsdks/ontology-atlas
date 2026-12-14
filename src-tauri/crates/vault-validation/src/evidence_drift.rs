@@ -396,10 +396,12 @@ pub fn evidence_drift(
     repo_root_label: &str,
 ) -> EvidenceDrift {
     let concepts = evidence_concepts(documents);
+    // Each cited path once, in first-cited order; the set keeps this linear in the citations.
     let mut repo_paths: Vec<String> = Vec::new();
+    let mut cited: HashSet<&str> = HashSet::new();
     for concept in &concepts {
         for path in &concept.evidence_paths {
-            if !repo_paths.contains(path) {
+            if cited.insert(path) {
                 repo_paths.push(path.clone());
             }
         }
