@@ -91,7 +91,7 @@ function GroupBlock({
       {definition?.headingKey ? (
         <h4
           id={ownHeadingId}
-          className="flex h-8 items-center gap-2 px-2.5 pt-1.5 text-label font-[var(--font-weight-medium)] text-[color:var(--color-text-tertiary)]"
+          className="flex h-8 items-center gap-2 px-2.5 pt-1.5 text-label font-[var(--font-weight-signature)] text-[color:var(--color-text-tertiary)]"
         >
           {mark ? (
             <span className="text-[color:var(--color-text-secondary)]">
@@ -103,7 +103,7 @@ function GroupBlock({
             {group.rows.length}
           </span>
           {group.mark === 'cantTell' ? (
-            <span className="ml-auto truncate font-[var(--font-weight-regular)] text-[color:var(--color-text-quaternary)]">{say('checks.path.cantTellWhy')}</span>
+            <span className="ml-auto truncate font-normal text-[color:var(--color-text-quaternary)]">{say('checks.path.cantTellWhy')}</span>
           ) : null}
         </h4>
       ) : null}
@@ -172,7 +172,7 @@ export function ChecksStageList({
     <div data-checks-list={stage.id} className="flex min-w-0 flex-col">
       <div className="flex min-h-10 items-baseline gap-2.5 border-b border-[color:var(--color-border-strong)] px-2.5 py-2">
         <span aria-hidden className="size-2.5 shrink-0 self-center rounded-full bg-[color:var(--color-text-primary)] ring-[3px] ring-[color:var(--color-indigo-a16)]" />
-        <h3 id={headingId} className="shrink-0 text-title leading-title font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">
+        <h3 id={headingId} className="shrink-0 text-title leading-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">
           {say(definition.nameKey)}
         </h3>
         <span className="min-w-0 text-pretty text-body text-[color:var(--color-text-tertiary)]">{say(definition.whenKey)}</span>

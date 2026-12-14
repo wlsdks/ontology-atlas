@@ -81,11 +81,11 @@ export function ChecksPathBand({ stages, selected, onSelect, say }: { stages: re
       >
         <div aria-hidden className="col-start-4 col-end-7 row-start-1 row-end-3 bg-[linear-gradient(to_right,transparent_0.875rem,var(--color-overlay-recessed)_0.875rem)]" />
         <div aria-hidden className="col-start-4 row-start-1 row-end-3 mx-auto w-0 border-l border-dashed border-[color:var(--color-border-strong)]" />
-        <div className="col-start-1 col-end-4 row-start-1 flex items-center gap-2 px-4 text-label font-[var(--font-weight-medium)] text-[color:var(--color-text-tertiary)]">
+        <div className="col-start-1 col-end-4 row-start-1 flex items-center gap-2 px-4 text-label font-[var(--font-weight-signature)] text-[color:var(--color-text-tertiary)]">
           <Laptop size={ICON_SIZE.md} aria-hidden />
           {say('checks.path.local')}
         </div>
-        <div className="col-start-5 col-end-7 row-start-1 flex items-center gap-2 px-4 text-label font-[var(--font-weight-medium)] text-[color:var(--color-text-tertiary)]">
+        <div className="col-start-5 col-end-7 row-start-1 flex items-center gap-2 px-4 text-label font-[var(--font-weight-signature)] text-[color:var(--color-text-tertiary)]">
           <Cloud size={ICON_SIZE.md} aria-hidden />
           {say('checks.path.ci')}
         </div>
@@ -146,7 +146,7 @@ export function ChecksPathBand({ stages, selected, onSelect, say }: { stages: re
                 />
                 <span
                   className={cn(
-                    'min-w-0 truncate font-[var(--font-weight-strong)]',
+                    'min-w-0 truncate font-[var(--font-weight-emphasis)]',
                     active ? 'text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-text-secondary)]',
                   )}
                 >

@@ -99,7 +99,7 @@ function Verdict({ job, host, say }: { job: JobRow; host: HostSystem; say: Say }
         <HarnessMark shape={mark.shape} />
       </span>
       <p className="min-w-0 text-pretty text-body text-[color:var(--color-text-secondary)]">
-        <b className="font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">{say('checks.path.verdictLead', { mark: say(mark.labelKey) })}</b>{' '}
+        <b className="font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{say('checks.path.verdictLead', { mark: say(mark.labelKey) })}</b>{' '}
         {sentences.map((sentence, index) => (
           <span key={sentence.key}>
             {index > 0 ? ' ' : null}
@@ -233,7 +233,7 @@ export function ChecksDetail({
     <div data-testid="checks-detail" data-checks-detail={row.kind} data-checks-row-id={row.id} className="flex flex-col">
       <div className="border-b border-[color:var(--color-border-soft)] px-4 pt-3.5 pb-3">
         {eyebrow ? <p className="text-label text-[color:var(--color-text-tertiary)]">{eyebrow}</p> : null}
-        <h3 id={headingId} className={`mt-1 break-words text-title leading-title font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)] ${mono ? 'font-mono' : ''}`}>
+        <h3 id={headingId} className={`mt-1 break-words text-title leading-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)] ${mono ? 'font-mono' : ''}`}>
           {title}
         </h3>
         {path ? (
