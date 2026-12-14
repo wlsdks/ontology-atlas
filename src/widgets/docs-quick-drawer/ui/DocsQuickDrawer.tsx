@@ -102,7 +102,7 @@ export function DocsQuickDrawer({
                 <kbd className="rounded-micro border border-[color:var(--color-overlay-3)] px-1 py-0.5 tabular-nums">↵</kbd>
                 {" "}{t("footerOpen")} ·{" "}
                 <kbd className="rounded-micro border border-[color:var(--color-overlay-3)] px-1 py-0.5 tabular-nums">Esc</kbd>
-                {" "}{t("footerClose")} · {t("footerSwipe")}
+                {" "}{t("footerClose")}
               </p>
             </footer>
           </motion.aside>
