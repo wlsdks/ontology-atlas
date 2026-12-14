@@ -64,10 +64,10 @@ test.describe("download — still", () => {
         (el) => [...el.querySelectorAll("*")].filter((n) => getComputedStyle(n).visibility === "hidden").length,
       );
       expect(hidden, "part of the headline is hidden without a script").toBe(0);
-      // The window and its bar, all four loop rows with the first capture, the organization row and the table.
+      // The window and its bar, all four loop steps with their captures, the organization row and the table.
       await expect(page.getByTestId("gateway-hero-picture-window")).toBeVisible();
       await expect(page.getByTestId("gateway-hero-picture-window")).toHaveAttribute("alt", /\S/);
-      await expect(page.getByTestId("gateway-loop-capture-commit").locator("img")).toBeVisible();
+      for (const id of ["commit", "marks", "file", "write"]) await expect(page.getByTestId(`gateway-loop-capture-${id}`).locator("img")).toBeVisible();
       for (const id of ["commit", "marks", "file", "write"]) await expect(page.getByTestId(`gateway-loop-row-${id}`)).toBeVisible();
       const main = page.locator("main");
       expect(await main.locator("canvas, video").count(), "a canvas or film on the page").toBe(0);

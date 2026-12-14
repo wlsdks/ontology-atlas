@@ -351,3 +351,28 @@ rest. Reverse by reverting the merge.
   DESIGN-SYSTEM's opacity-only rule asks; Flow 3 and the States row said
   instant. Copy: `hero.lead`, `trustLine`, `loop.rows.write.body` and
   `doors.fde.body`; the word budget rises by the lead's 25 words.
+- 2026-12-14: the owner found the built page "weird". The download, trust line
+  and *All files and checksums* move from a bar inside the window to under the
+  lead, so the window reads as a capture, not as app chrome, and a phone meets
+  the download before the panel's cut. Criterion 2 now asks that the H1 is at
+  most two lines, that the download and its trust line end above 900px, and
+  that the window starts in the top half of the first view at no less than 0.8
+  of 1240 wide, still keeping 0.92 of its height. The loop's four rows become
+  four equal-height numbered cards over a capture as wide as the window (0.84
+  of its size, up from 0.57, where its words could not be read), so criterion
+  3's cap rises to 3,500px. The organization row becomes one panel whose
+  picture runs out of its bottom right corner, its caption at the panel's foot.
+- 2026-12-14: the owner found the whitespace and proportions off, the first
+  screen weak, and no motion graphic. The narrowing "no motion graphic on
+  /overview" (8f761cc3) is overturned by decision 812b3906: the window plays once what follows a commit, over the two captures
+  and facts measured with them, with steps that replay a beat, a pause
+  control and a still last frame under reduced motion; criterion 5 now
+  allows that play and its control and nothing else. The H1 stands beside
+  the download at 48px from 1440 (34px narrower and in Japanese), so
+  criterion 2 lets Japanese take three lines. The window is the column
+  (1040px at 1440, 0.84 of the capture). Criterion 6's swap gives way to a
+  2×2 grid of crops with nothing to choose. The organization row drops its
+  panel; every H2 below the hero is `text-hero` at the signature weight;
+  the gap between parts is 120px from `lg`. The capture is 1240×664, so the
+  whole window fits a 900px first view uncropped, and the Overview's column
+  stops at 1240px from there.
