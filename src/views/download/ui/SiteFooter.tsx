@@ -5,13 +5,12 @@ import { GatewayReadingLinks } from '@/widgets/gateway-chrome';
 import { Link } from '@/shared/ui/routing/link';
 import { controlClass } from '@/shared/ui/control-class';
 import { AtlasSymbol } from '@/shared/ui/marks/brand-mark';
-import { MotionToggle } from '@/shared/ui/controls/motion-toggle';
 
 const THIRD_PARTY_LICENSES_HREF = '/third-party-licenses.txt';
 const FOOTER_LINK_CLASS = cn(controlClass({ shape: 'link', tone: 'secondary', hoverInk: 'strong' }), 'touch-hit-expand');
 
-/** The site pages' footer; a page whose loops need a visible pause passes the toggle's labels. */
-export function SiteFooter({ motionLabels }: { motionLabels?: { pause: string; play: string } }) {
+/** The site pages' footer. */
+export function SiteFooter() {
   const tFooter = useTranslations('footer');
   return (
     <div
@@ -71,9 +70,6 @@ export function SiteFooter({ motionLabels }: { motionLabels?: { pause: string; p
                 </Link>
               </p>
               <p>{tFooter('stack')}</p>
-              {motionLabels ? (
-                <MotionToggle labels={motionLabels} testId="gateway-footer-motion-toggle" className="touch-hit-expand gap-1.5" />
-              ) : null}
             </div>
           </div>
         </footer>

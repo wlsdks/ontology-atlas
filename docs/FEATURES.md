@@ -29,7 +29,7 @@ Initial repository analysis distinguishes authored Markdown from literal example
 Document excerpts report omitted prose with an exact, hash-bound source read;
 truncated evidence requires review and does not authorize meaning writes.
 
-Folder entry uses native-resolution Moru in a bounded space; the download page shows it at twice that size, on the app window's top edge or, on a narrow screen, above the headline.
+Folder entry uses native-resolution Moru in a bounded space; the Overview draws no Moru.
 Folder selection offers a small folder; opening yields to the existing waiting view.
 A busy chooser that stays mounted uses quiet stationary poses.
 The download invitation has its own welcome. Short hops move only while airborne and finish landing before a pointer/keyboard hold.
@@ -201,7 +201,7 @@ The desktop rail's order and hrefs come from
 | Git | `/git` | [`git.md`](features/git.md) |
 | Changes, second on the rail: first To recheck, the concepts to check again after an agent's work (needs a decision, changed after review, code changed after its document), each with Open document and Show on map, which the map's recheck line counts and opens; then, under Merged, a digest of merged work (count, worth a look, groups by title label), read by date or by release (local tags, Unreleased first, the concepts whose files changed); PRs, commits and files in Originals | `/changes` | [`change-briefing.md`](features/change-briefing.md) |
 | Work status (labelled Workshop): this computer's load in figures against its capacity, which agent session holds which worktree of a repository, whether each is merged, and which Claude Code session waits for its person and for how long, arranged by folder or by session (installed app) | `/work-status` | [`work-status.md`](features/work-status.md) |
-| Website home: what Atlas does, the visitor's download button, films and FAQ | `/overview` | [`download.md`](features/download.md) |
+| Website home: one real app window with the visitor's download button in its bar, what happens after an agent commits, the organization folder, and what leaves the computer | `/overview` | [`download.md`](features/download.md) |
 | Download: one release's files per platform, each file's full SHA-256 and build record, and the commands to check it | `/download` | [`download.md`](features/download.md) |
 | Guide | `/guide`, `/guide/[segment]` | [`guide-and-changelog.md`](features/guide-and-changelog.md) |
 | Changelog | `/changelog` | [`guide-and-changelog.md`](features/guide-and-changelog.md) |

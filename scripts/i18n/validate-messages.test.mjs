@@ -98,7 +98,7 @@ describe('i18n message catalog', () => {
     const downloadCopy = { en: JSON.stringify(en.download), ko: JSON.stringify(ko.download) };
     assert.doesNotMatch(downloadCopy.en, /Not signed yet|Open Anyway|certificate pending/i);
     assert.doesNotMatch(downloadCopy.ko, /아직 서명되지 않음|확인 없이 열기|인증서 준비 중/);
-    assert.match(en.download.trustLine, /Checked by Apple/);
+    assert.match(en.download.trustLine, /checked by Apple/);
     assert.match(ko.download.trustLine, /Apple 악성코드 검사/);
 
     for (const gone of ['releaseNotesHeading', 'releaseNotesSource', 'releaseNotesCaption']) {
@@ -499,13 +499,12 @@ describe('i18n message catalog', () => {
     );
   });
 
-  /* A property, not a sentence: the first screen's Codebase door must name the agent and MCP. */
-  it('names the agent and the protocol on the gateway first screen, in both languages', async () => {
+  /* A property, not a sentence: the first screen's headline names the coding agent, and the loop's first row the agents by name. */
+  it('names the agent on the gateway first screen, and which agents, in both languages', async () => {
     for (const [locale, agent] of [['en', /\bagent\b/], ['ko', /에이전트/]]) {
       const messages = await readJson(path.join(MESSAGES_DIR, `${locale}.json`));
-      const door = messages.download.doors.code.body;
-      assert.match(door, agent, `${locale} Codebase door must name the agent that writes the files`);
-      assert.match(door, /\bMCP\b/, `${locale} Codebase door must name how the agent reaches Atlas`);
+      assert.match(messages.download.hero.titleLine1, agent, `${locale} headline must name the coding agent`);
+      assert.match(messages.download.loop.rows.commit.body, /Claude Code/, `${locale} loop must name the agents it follows`);
     }
   });
 });

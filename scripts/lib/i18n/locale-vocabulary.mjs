@@ -151,8 +151,6 @@ export const VOCABULARY = {
         'acpChat.tool.readSource',
         'automations.documents.facts.runs.body',
         'automations.documents.facts.writes.body',
-        'download.screens.caption.automations',
-        'download.screens.caption.library',
         'failures.answer-previous-changed',
         'failures.answer-sources-unmeasured',
         'metadata.descriptions.library',

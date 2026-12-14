@@ -385,7 +385,6 @@ function refreshDownloadPage(options) {
   console.log(`[desktop-release-run] refreshing /download for ${options.tag}`);
 
   const generated = RELEASE_FACTS_FILES.join(" and ");
-  const repoFacts = "src/views/download/model/repo-facts.generated.ts";
   /* `run` answers with a string on success and the raw spawn result when a failure is allowed, so the shape is normalised once, here. */
   const attempted = (bin, args) => {
     const result = run(bin, args, { allowFailure: true });
@@ -419,10 +418,7 @@ function refreshDownloadPage(options) {
     ["git", ["fetch", "origin", "main", "--quiet"]],
     ["git", ["checkout", "-B", branch, "origin/main", "--quiet"]],
     ["pnpm", ["download:release-facts", "--", `--tag=${options.tag}`]],
-    // The star and fork counts ride along so their printed day is this release's. A failed read
-    // writes nothing, and the release facts still go out with the older day.
-    ["pnpm", ["download:repo-facts"], { optional: true }],
-    ["git", ["add", "--", ...RELEASE_FACTS_FILES, repoFacts]],
+    ["git", ["add", "--", ...RELEASE_FACTS_FILES]],
     ["git", ["commit", "--quiet", "-m", `chore: point /download at ${options.tag}`]],
     ["git", ["push", "--quiet", "-u", "origin", branch]],
   ];

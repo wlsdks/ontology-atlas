@@ -276,16 +276,12 @@ export async function evaluateHostedSurface({ baseUrl, timeoutMs = DEFAULT_TIMEO
     // Needles must survive `renderedText()`, which collapses whitespace runs to one space; a string
     // with `\n` (the headline) never matches, so the headline is not a needle. One needle per section,
     // so a section dropping out of a deployment is caught.
-    koDownloadCopy.doors?.code?.body,
-    koDownloadCopy.doors?.fde?.title,
-    koDownloadCopy.build?.title,
-    koDownloadCopy.screens?.title,
-    koDownloadCopy.start?.title,
-    // The honesty facts: the trust line carries the Apple malware check (notarisation), and
-    // the FAQ's privacy answer is the one place that says there is no Atlas backend.
+    koDownloadCopy.loop?.title,
+    koDownloadCopy.leaves?.title,
+    // The honesty facts: the trust line carries the Apple malware check (notarisation), and the
+    // table's first row is the one place that says there is no Atlas backend.
     koDownloadCopy.trustLine,
-    koDownloadCopy.source?.title,
-    koDownloadCopy.faq?.items?.privacy?.a,
+    koDownloadCopy.leaves?.rows?.map?.where,
   ]);
   // A deploy can sit on either side of the release-facts commit: published offers the real file,
   // pending offers the sample map.

@@ -85,14 +85,11 @@ const koDownloadCopy = JSON.parse(
 
 const alignedOverview = `<!doctype html>
 <main>
-  <p>${koDownloadCopy.doors.code.body}</p><h2>${koDownloadCopy.doors.fde.title}</h2>
+  <h2>${koDownloadCopy.loop.title}</h2>
   <a href="/ko/sample/">${koDownloadCopy.sampleCta}</a>
   <p>${koDownloadCopy.trustLine}</p>
-  <h2>${koDownloadCopy.build.title}</h2>
-  <h2>${koDownloadCopy.screens.title}</h2>
-  <h2>${koDownloadCopy.start.title}</h2>
-  <h2>${koDownloadCopy.source.title}</h2>
-  <p><strong>${koDownloadCopy.faq.items.privacy.a.split(". ")[0]}.</strong> ${koDownloadCopy.faq.items.privacy.a.split(". ").slice(1).join(". ")}</p>
+  <h2>${koDownloadCopy.leaves.title}</h2>
+  <table><tr><th>${koDownloadCopy.leaves.rows.map.what}</th><td>${koDownloadCopy.leaves.rows.map.where}</td></tr></table>
 </main>`;
 
 const alignedFiles = `<!doctype html>
