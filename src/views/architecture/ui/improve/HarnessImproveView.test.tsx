@@ -113,6 +113,27 @@ describe('the board', () => {
     expect(screen.getByTestId('harness-improve-board').querySelectorAll('[data-group="below"] [data-share]')).toHaveLength(0);
   });
 
+  it('names a group past the bar Not proposed with its reason, and the lead claims nothing below the bar', () => {
+    const checkedAtMs = improveStateFixture().status.checkedAtMs;
+    mount(
+      improveStateFixture({
+        proposals: [],
+        kept: [],
+        status: { kind: 'nothing', done: 0, total: 0, checkedAtMs },
+        measured: [
+          { kind: 'longSession', share: 0.1, unit: 'tokens' },
+          { kind: 'longCall', share: 0.012, unit: 'minutes' },
+        ],
+      }),
+    );
+    const group = screen.getByTestId('harness-improve-board').querySelector<HTMLElement>('[data-group="notProposed"]')!;
+    expect(within(group).getByRole('heading')).toHaveTextContent(en.harnessImprove.board.group.notProposed);
+    expect(group).toHaveTextContent(en.harnessImprove.board.legend.notProposed);
+    expect(within(group).getAllByTestId('harness-improve-below')).toHaveLength(7);
+    expect(screen.queryByText(en.harnessImprove.lead.nothing)).toBeNull();
+    expect(screen.getByTestId('harness-improve-last-facts')).toHaveTextContent('1.2%');
+  });
+
   it('shows the overlap limit and the shared-machine pattern behind its (i)', () => {
     mount(improveStateFixture({ proposals: [OVERLAP_PROPOSAL] }));
     expect(within(detail()).getByTestId('harness-improve-overlap-limit')).toHaveTextContent(en.harnessImprove.kinds.overlap.limit);

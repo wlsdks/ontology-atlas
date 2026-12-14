@@ -244,7 +244,12 @@ function ImproveBody({
       : waiting.length > 0
         ? t('stage.proposals', { count: waiting.length })
         : t('stage.nothing');
-  const lead = empty || needsFolder ? null : state.kept.length > 0 ? t('lead.kept') : waiting.length > 0 ? t('lead.proposals') : t('lead.nothing');
+  const lead =
+    empty || needsFolder ? null
+    : state.kept.length > 0 ? t('lead.kept')
+    : waiting.length > 0 ? t('lead.proposals')
+    : board.groups.some((group) => group.id === 'notProposed') ? t('lead.notProposed')
+    : t('lead.nothing');
   const ranks = new Map(waiting.map((proposal, index) => [proposal.kind, index + 1] as const));
 
   const selectedRow = board.groups.flatMap((group) => group.rows).find((row) => rowKey(row) === selected) ?? null;

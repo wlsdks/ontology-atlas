@@ -270,7 +270,7 @@ function moveOnBoard(event: KeyboardEvent<HTMLElement>, onSelect: (key: BoardKey
 }
 
 /**
- * The seven-pattern board: one group per standing (to measure, proposals, kept, below the bar), each
+ * The seven-pattern board: one group per standing (to measure, proposals, kept, the rest), each
  * row a habit with its share of the week on one scale against the 2% bar. Proposals and kept
  * changes are options of one pane: a press, the arrow keys, Home and End select one for the detail.
  */
@@ -299,6 +299,11 @@ export function ImproveBoard({
           <section key={group.id} aria-labelledby={headingId} data-group={group.id} className="flex flex-col">
             <GroupHeading group={group} first={index === 0} scaleMax={board.scaleMax} headingId={headingId} t={t} />
             {group.id === 'kept' ? <KeptLegend t={t} /> : null}
+            {group.id === 'notProposed' ? (
+              <p data-testid="harness-improve-not-proposed-reason" className="px-2.5 pt-2 pb-1 text-label text-[color:var(--color-text-tertiary)]">
+                {t('board.legend.notProposed')}
+              </p>
+            ) : null}
             <ul role={interactive ? 'listbox' : undefined} aria-labelledby={headingId} className="flex flex-col">
               <Rows group={group} scaleMax={board.scaleMax} selected={selected} onSelect={onSelect} t={t} />
             </ul>

@@ -267,10 +267,14 @@ person or the agent wrote. It sends nothing, and its end raises no toast, card o
 
 - **One board of seven habits.** The left column is one board on one scale: each habit's share
   of the last 7 days' context tokens or turn time is a bar against a 2% tick (`measured` in the
-  check's state, every kind in order). Groups read Proposals, Kept and Below the bar; before the
-  first check all seven are listed with empty bars, and with nothing to review all sit below the
-  tick. Arrow keys, Home and End move the selection; the right column (22.5rem, sticky) holds the
-  selected row's detail, the first-check panel, or what the last check read.
+  check's state, every kind in order). Groups read Proposals, Kept and the rest; before the first
+  check all seven are listed with empty bars. The rest keeps every kind not proposed, kept or
+  skipped, whatever its share: it reads Below the bar while all sit under the tick, and Not
+  proposed, with why, once one is measured past it (most often seen in fewer than 2 sessions, or
+  waiting behind the three shown). The 2% label sits on the first group drawn on the scale. Tab
+  reaches the selected row, or the first while none is; arrow keys, Home and End move the
+  selection; the right column (22.5rem, sticky) holds the selected row's detail, the first-check
+  panel, or what the last check read, whose closest kind is the nearest under the tick.
 - **Proposals.** Up to three, ranked by that share: start a new session for a new task, read only the part of a large output, reuse a
   command's output, brief subagents narrowly, run long commands in the background, wait for one
   notice instead of checking again, and take turns on heavy commands that overlap another

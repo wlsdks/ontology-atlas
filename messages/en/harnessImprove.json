@@ -316,7 +316,8 @@
       "before": "What a check measures",
       "proposals": "Proposals",
       "kept": "Kept",
-      "below": "Below the bar"
+      "below": "Below the bar",
+      "notProposed": "Not proposed"
     },
     "axis": {
       "bar": "2% bar",
@@ -324,7 +325,8 @@
     },
     "legend": {
       "bar": "2% bar · A pattern becomes a proposal once it shows in 2 sessions in a week and costs more than 2% of that week",
-      "kept": "Usual range before · Average before · Average after"
+      "kept": "Usual range before · Average before · Average after",
+      "notProposed": "A pattern becomes a proposal once it shows in 2 or more sessions, and only a few show at a time."
     },
     "weekly": "Show the weekly figures",
     "read": "What the last check read · {sessions, plural, one {# session} other {# sessions}}, {subagents, plural, one {# subagent run} other {# subagent runs}}, {notes, plural, one {# note} other {# notes}}"
@@ -334,7 +336,8 @@
     "checking": "When it ends, the bars fill and anything past 2% moves to the top.",
     "proposals": "Each bar is that habit's share of the last 7 days. Nothing changes until you keep one.",
     "nothing": "All seven are below the 2% bar.",
-    "kept": "A kept change is judged on the 15 sessions after it, against your usual range."
+    "kept": "A kept change is judged on the 15 sessions after it, against your usual range.",
+    "notProposed": "Nothing to keep this time. Each bar is that habit's share of the last 7 days."
   },
   "unit": {
     "context": "context",

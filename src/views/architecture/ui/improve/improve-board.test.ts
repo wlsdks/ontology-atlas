@@ -13,7 +13,7 @@ describe('improveBoard', () => {
     expect(board.groups[0]!.rows).toHaveLength(7);
   });
 
-  it('ranks proposals, keeps kept changes apart, and sorts the rest below the bar by share', () => {
+  it('ranks proposals, keeps kept changes apart, and sorts the rest by share, naming the group past the bar Not proposed', () => {
     const board = improveBoard(
       improveStateFixture({
         proposals: [BIG_OUTPUT_PROPOSAL],
@@ -29,10 +29,23 @@ describe('improveBoard', () => {
     expect(groupsOf(board)).toEqual([
       ['proposals', ['bigOutput']],
       ['kept', ['wideSubagent']],
-      // longSession measures past the bar but is not shown, and waitTurns was dismissed: no row.
-      ['below', ['longCall', 'overlap', 'repeatCommand']],
+      // longSession measures past the bar but is not proposed; waitTurns was dismissed: no row.
+      ['notProposed', ['longSession', 'longCall', 'overlap', 'repeatCommand']],
     ]);
     expect(board.scaleMax).toBeCloseTo(0.1, 10);
+  });
+
+  it('keeps a habit measured past the bar but never raised as a row, and the group under the bar Below the bar', () => {
+    const measured = [
+      { kind: 'longSession', share: 0.1, unit: 'tokens' },
+      { kind: 'longCall', share: 0.012, unit: 'minutes' },
+    ] as const;
+    const past = improveBoard(improveStateFixture({ proposals: [], kept: [], measured: [...measured] }));
+    expect(past.groups.map((group) => group.id)).toEqual(['notProposed']);
+    expect(past.groups[0]!.rows.map((row) => row.kind).slice(0, 2)).toEqual(['longSession', 'longCall']);
+    expect(past.groups[0]!.rows).toHaveLength(7);
+    const under = improveBoard(improveStateFixture({ proposals: [], kept: [], measured: [measured[1]] }));
+    expect(under.groups.map((group) => group.id)).toEqual(['below']);
   });
 });
 
@@ -57,8 +70,21 @@ describe('proposalFacts', () => {
 
 describe('closestKind', () => {
   it('names the kind measured closest to the bar, or none without shares', () => {
-    expect(closestKind(improveStateFixture({ measured: [{ kind: 'overlap', share: 0.004, unit: 'minutes' }, { kind: 'longSession', share: 0.018, unit: 'tokens' }] }))).toEqual({ kind: 'longSession', share: 0.018 });
+    expect(closestKind(improveStateFixture({ proposals: [], measured: [{ kind: 'overlap', share: 0.004, unit: 'minutes' }, { kind: 'longSession', share: 0.018, unit: 'tokens' }] }))).toEqual({ kind: 'longSession', share: 0.018 });
     expect(closestKind(improveStateFixture())).toBeNull();
+  });
+
+  it('names the closest kind under the bar, never one past it or a kept one', () => {
+    const state = improveStateFixture({
+      proposals: [],
+      kept: [keptFixture()],
+      measured: [
+        { kind: 'longSession', share: 0.1, unit: 'tokens' },
+        { kind: 'wideSubagent', share: 0.015, unit: 'tokens' },
+        { kind: 'longCall', share: 0.012, unit: 'minutes' },
+      ],
+    });
+    expect(closestKind(state)).toEqual({ kind: 'longCall', share: 0.012 });
   });
 });
 
