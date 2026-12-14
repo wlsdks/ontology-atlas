@@ -2,8 +2,7 @@ import { useEffect, useRef } from 'react';
 import { useTranslations } from 'use-intl';
 import { motion } from 'framer-motion';
 
-import { deskSentenceWindow, passageLabelText, type DeskCitation, type DeskClaim, type DeskLead } from '@/features/library';
-import { passageLabelFor } from '@/shared/lib/library/source-passage';
+import { deskSentenceWindow, passageLabelFor, passageLabelText, type DeskCitation, type DeskClaim, type DeskLead } from '@/features/library';
 import { Chip } from '@/shared/ui';
 import { EXIT_TRANSITION, MOTION, OVERLAY_RISE, OVERLAY_SETTLED } from '@/shared/motion';
 import { staggerDelaySeconds } from '@/shared/motion/stagger';

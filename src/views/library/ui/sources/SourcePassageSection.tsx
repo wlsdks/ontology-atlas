@@ -1,9 +1,10 @@
 import type { useTranslations } from "use-intl";
 import { useEffect, useRef } from "react";
 
-import { passageLabelText } from "@/features/library";
+import { passageLabelFor, passageLabelText } from "@/features/library";
 import { cn } from "@/shared/lib/cn";
-import type { SourceUnit } from "@/shared/lib/library/source-units";
+import type { SourceUnit } from "@/shared/lib/library/source-text-client";
+import { useSourceFailureReason } from "@/shared/lib/library/use-source-failure-reason";
 import type { CitedPassageState } from "../../lib/sources/use-cited-passage";
 import { citationKey } from "../../model/sources/source-summary-facts";
 
@@ -37,6 +38,8 @@ export function SourcePassageSection({ passage, t }: {
   passage: CitedPassageState;
   t: ReturnType<typeof useTranslations<"library">>;
 }) {
+  const failureReason = useSourceFailureReason()(passage.error);
+  const placeText = passageLabelText(passageLabelFor(passage.anchor, passage.passage?.cited ?? [], passage.path), passage.anchor, t);
   const passageSectionRef = useRef<HTMLElement | null>(null);
   const landingKey = passage.phase !== "reading" ? citationKey(passage) : null;
   useEffect(() => {
@@ -69,7 +72,7 @@ export function SourcePassageSection({ passage, t }: {
         >
           #{passage.anchor}
           {passage.phase === "ready" && passage.passage?.state === "resolved"
-            ? ` · ${passageLabelText(passage.passage.label, passage.anchor, t)}`
+            ? ` · ${placeText}`
             : null}
         </p>
       </div>
@@ -85,8 +88,8 @@ export function SourcePassageSection({ passage, t }: {
           data-testid="library-source-passage-unreadable"
           className="mt-2 text-label leading-body text-[color:var(--color-text-tertiary)] [overflow-wrap:break-word] [word-break:keep-all]"
         >
-          {passage.error
-            ? t("source.passage.unreadable", { reason: passage.error })
+          {failureReason
+            ? t("source.passage.unreadable", { reason: failureReason })
             : t("source.passage.unreadableUnknown")}
         </p>
       ) : null}
@@ -144,9 +147,7 @@ export function SourcePassageSection({ passage, t }: {
           data-testid="library-source-passage-no-text"
           className="mt-2 text-label leading-body text-[color:var(--color-text-tertiary)] [overflow-wrap:break-word] [word-break:keep-all]"
         >
-          {t("source.passage.noText", {
-            label: passageLabelText(passage.passage.label, passage.anchor, t),
-          })}
+          {t("source.passage.noText", { label: placeText })}
         </p>
       ) : null}
     </section>

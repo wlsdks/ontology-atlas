@@ -79,7 +79,7 @@ export const rules = [
       /^src\/views\/library\/ui\/(?:check-report|wiki)\/[^/]+\.tsx?$/,
       /^src\/views\/library\/model\/reader\/(?:reader-landing|wiki-reader-facts|use-wiki-reader-facts)[^/]*\.tsx?$/,
       /^src\/views\/library\/lib\/sources\/use-cited-passage\.ts$/,
-      /^src\/shared\/lib\/library\/source-(?:passage|units|zip|markup-scan)\.ts$/,
+      /^src\/shared\/lib\/library\/source-text-client\.ts$/,
     ],
   },
   {

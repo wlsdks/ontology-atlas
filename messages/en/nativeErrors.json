@@ -83,5 +83,9 @@
   "acp-line-rewrite-failed": "The message to the agent could not be prepared. Try opening the conversation again.",
   "cancelled": "The request was stopped.",
   "construction-loopback-required": "Build from code needs a local model address on this computer. Choose a localhost or loopback address in Models.",
-  "construction-request-limit": "This construction request reached its transfer limit. Review the incomplete draft or choose a narrower folder and run again."
+  "construction-request-limit": "This construction request reached its transfer limit. Review the incomplete draft or choose a narrower folder and run again.",
+  "source-file-too-large": "The file is larger than 64 MB, the most Atlas reads. Open the file itself to check it.",
+  "source-text-too-large": "The file holds more text than Atlas can read. Open the file itself to check it.",
+  "source-damaged": "The file is damaged, or is not the kind of file its name says. Open it in the app that made it and save it again.",
+  "source-changing": "Another program is still writing to the file. Try again in a moment."
 }

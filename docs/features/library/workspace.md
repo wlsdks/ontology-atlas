@@ -590,16 +590,17 @@ workbook row. A heading address names the heading **and** the paragraphs beneath
 DOCX section arrives whole. An address the file no longer holds says exactly that and
 shows **no** text — the paragraph beside a renamed heading is not the cited one — and
 names alternatives only where the extractor itself reported that heading occurring twice.
-A PDF keeps its page number and the Finder door. The bytes come from the handle the folder
-walk already granted (`read_vault_binary_file`), the text is stored nowhere and dropped when the
+A PDF keeps its page number and the Finder door. The app reads the one file in
+Rust, inside the folder already granted (`read_source_passage`, `src-tauri/src/source_text.rs`),
+the text is stored nowhere and dropped when the
 pane closes, and nothing leaves the computer; the pane therefore stops saying Atlas has
 never opened the file, and its sha256 row says it was measured on this read. The splitter
-is `src/shared/lib/library/source-units.ts` (the zip reader is `source-zip.ts`), the MCP `read_source` reader's twin, pinned unit for
-unit by `tests/contract/vault-format/source-passage-parity.contract.test.ts`; it carries its own
-raw-DEFLATE decoder (a Word or Excel file is a zip, and the app's macOS floor does not
-guarantee `DecompressionStream`) and verifies each zip entry's CRC-32, because what it
-renders is offered as the document's own words. Measured on a six-source folder: 70 units
-across Markdown, CSV, HTML, DOCX and XLSX, byte-identical between the two readers, and 26
+is the `raw-source-text` crate, the one the MCP `read_source` tool reads with, so an address
+an agent cites is the address the app resolves; it verifies each zip entry's CRC-32, because
+what it renders is offered as the document's own words. A file over the read limit, one with
+too much text inside, a damaged one and one still being written each say so in the pane, the
+citation popover and the quote dialog. Measured on a six-source folder: 70 units
+across Markdown, CSV, HTML, DOCX and XLSX, and 26
 of 31 citations resolving — the other five are two pointing at a file the folder does not
 hold and three addresses their files no longer have, all of which a reader could only
 discover before by opening the documents themselves.

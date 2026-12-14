@@ -16,11 +16,12 @@ import { useWikiReaderFacts } from "./use-wiki-reader-facts";
 import type { LibrarySelection } from "../library-selection";
 
 export function useLibraryReader({
-  reducedMotion, localVault, manifest, hasFolder, selected, sourceCitation, docs, model, locale,
+  reducedMotion, localVault, nativeVaultRootPath, manifest, hasFolder, selected, sourceCitation, docs, model, locale,
 }: {
   reducedMotion: boolean;
   locale: string;
-  localVault: Pick<LocalVaultState, 'fileHandles' | 'imageHandles' | 'sourceHandles'>;
+  localVault: Pick<LocalVaultState, 'fileHandles' | 'imageHandles'>;
+  nativeVaultRootPath: string | null;
   manifest: VaultManifest | null;
   hasFolder: boolean;
   selected: LibrarySelection;
@@ -42,13 +43,13 @@ export function useLibraryReader({
   }, [model.sources, opened]);
   const citedPassage = useCitedPassage({
     citation: sourceCitation?.path === selectedSource?.path ? sourceCitation : null,
-    handle: sourceCitation ? localVault.sourceHandles.get(sourceCitation.path) : undefined,
+    rootPath: nativeVaultRootPath,
     mtime: selectedSource?.mtime,
     enabled: hasFolder && selectedSource !== null,
   });
   const sourceOutlineState = useSourceOutline({
     path: selectedSource?.path ?? null,
-    handle: selectedSource ? localVault.sourceHandles.get(selectedSource.path) : undefined,
+    rootPath: nativeVaultRootPath,
     mtime: selectedSource?.mtime,
     enabled: hasFolder,
   });
@@ -176,7 +177,6 @@ export function useLibraryReader({
     reportAdvisoryOpen, setReportAdvisoryOpen, pendingReportJumpRef, jumpToReportSection,
     advisorySlugs, handleReportHeadingNavigate, outlineHeadings, handleHeadingNavigate, vaultSlugs,
     getDocContent, resolveImage, ...facts,
-    sourceHandles: localVault.sourceHandles,
   };
 }
 

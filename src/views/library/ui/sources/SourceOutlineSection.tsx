@@ -1,6 +1,7 @@
 import type { useTranslations } from "use-intl";
 import { Hash } from "lucide-react";
 
+import { useSourceFailureReason } from "@/shared/lib/library/use-source-failure-reason";
 import { controlClass } from "@/shared/ui/control-class";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import type { SourceOutlineState } from "../../lib/sources/use-source-outline";
@@ -20,6 +21,7 @@ export function SourceOutlineSection({ outline, onOpenPassage, t }: {
   t: ReturnType<typeof useTranslations<"library">>;
 }) {
   const { rows: outlineList, count, sentence } = outlineSummary(outline, t);
+  const failureReason = useSourceFailureReason()(outline.error);
   return (
     <section
       data-testid="library-source-outline"
@@ -45,7 +47,7 @@ export function SourceOutlineSection({ outline, onOpenPassage, t }: {
           data-testid="library-source-outline-failed"
           className="mt-2 text-body leading-body text-[color:var(--color-text-primary)] [word-break:keep-all]"
         >
-          {t("source.outline.failed")}
+          {failureReason ? t("source.passage.unreadable", { reason: failureReason }) : t("source.outline.failed")}
         </p>
       ) : sentence ? (
         <p
