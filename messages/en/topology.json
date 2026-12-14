@@ -45,7 +45,7 @@
     "expandHint": "Expand map"
   },
   "nodeDatasheet": {
-    "noConnections": "no relations recorded yet · relations are written in the info block at the top of the file",
+    "noConnections": "no relations recorded yet",
     "directLinks": "Direct relations {count, number}",
     "domainCount": "{count, plural, one {# domain} other {# domains}}",
     "domainLinks": "{count, plural, one {# relation} other {# relations}} with this domain",

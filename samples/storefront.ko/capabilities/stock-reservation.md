@@ -1,0 +1,16 @@
+---
+uid: 03c839c5-318a-4165-939a-94645aba831f
+slug: capabilities/stock-reservation
+kind: capability
+title: Stock Reservation
+display_ko: 재고 선점
+display_en: Stock Reservation
+description: "결제가 진행 중인 주문의 수량을 잡아 두어서, 손님 두 명이 마지막 하나를 같이 살 수 없게 합니다. 이 기능은 결국 언제 잡느냐는 질문입니다. 이 쇼핑몰은 결제를 시작할 때 잡고, 정해진 시간이 지나면 자동으로 풉니다. 그 시간을 얼마로 할지는 아직 어림잡은 값입니다."
+domain: domains/inventory
+dependencies: [capabilities/stock-tracking]
+elements: [elements/stock-hold]
+---
+
+# 재고 선점
+
+결제가 진행 중인 주문의 수량을 잡아 두어서, 손님 두 명이 마지막 하나를 같이 살 수 없게 합니다. 이 기능은 결국 언제 잡느냐는 질문입니다. 이 쇼핑몰은 결제를 시작할 때 잡고, 정해진 시간이 지나면 자동으로 풉니다. 그 시간을 얼마로 할지는 아직 어림잡은 값입니다.
