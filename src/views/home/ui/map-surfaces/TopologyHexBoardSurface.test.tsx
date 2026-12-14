@@ -17,6 +17,9 @@ vi.mock("@/widgets/ontology-map", () => ({
     return null;
   },
 }));
+vi.mock("../../model/map-canvas/hex-board-placement-store", () => ({
+  useHexPlacement: () => ({ placement: null, onPlacement: () => {} }),
+}));
 vi.mock("@/features/vault-ontology", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/features/vault-ontology")>()),
   useMapEvidenceStates: () => ({ availability: "no-paths", states: new Map(), movedPaths: new Map(), stalePaths: new Map() }),
