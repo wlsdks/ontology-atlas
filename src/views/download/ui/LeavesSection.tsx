@@ -6,7 +6,7 @@ import { controlClass } from '@/shared/ui/control-class';
 import { Link } from '@/shared/ui/routing/link';
 
 /** Every way something leaves the computer, in the order a developer asks about them (`docs/guide/trust.md`). */
-const ROWS = ['map', 'agent', 'update', 'pressed', 'site'] as const;
+const ROWS = ['map', 'agent', 'update', 'pressed'] as const;
 
 /**
  * What leaves your computer: one hairline table, what on the left and where it goes on the right.
