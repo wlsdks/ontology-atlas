@@ -351,7 +351,7 @@ test('each plan output starts the workflow job named for it, and nothing else st
   for (const [output, name] of Object.entries(JOB_OF_OUTPUT)) {
     const job = jobs.find((block) => block.includes(`\n    name: ${name}\n`));
     assert.ok(job, `no job is named ${name}`);
-    assert.match(job, /\n    needs: (?:plan|\[plan(?:, [\w-]+)*\])\n/, `${name} waits for the plan`);
+    assert.match(job, /\n    needs: plan\n/, `${name} waits for the plan`);
     assert.match(job.split('\n').find((line) => line.startsWith('    if: ')) ?? '', new RegExp(`^    if: \\$\\{\\{ needs\\.plan\\.outputs\\.${output} == 'true' && `), `${name} runs on its plan output`);
   }
   for (const name of ALWAYS_EXEMPT_JOBS) assert.ok(workflow.includes(`\n    name: ${name}\n`), `no job is named ${name}`);

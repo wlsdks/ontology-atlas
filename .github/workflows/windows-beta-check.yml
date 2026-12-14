@@ -161,8 +161,8 @@ jobs:
         run: cargo audit --file src-tauri/Cargo.lock --deny unsound --ignore RUSTSEC-2024-0429
 
   # Rustfmt reads the same files on every OS, so it runs once, on the cheapest runner, beside the
-  # plan and on every run. Each job that compiles Rust needs it, so a formatting slip fails the run
-  # before a macOS or Windows runner starts.
+  # plan and on every run; a formatting slip fails the run within a minute. No job waits for it:
+  # that would delay every Rust job to save minutes on the rare run it fails.
   format-rust:
     name: Check Rust formatting
     if: ${{ github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue')) }}
@@ -299,7 +299,7 @@ jobs:
   # a folder whose whole name is a dependency's.
   test-rust-linux:
     name: Test portable Rust crates on Linux
-    needs: [plan, format-rust]
+    needs: plan
     if: ${{ needs.plan.outputs.portable == 'true' && (github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue'))) || github.event_name == 'push' }}
     runs-on: ubuntu-latest
     # budget: 360s (estimated: the portable crates compile in about 1 minute warm and ontology-graph's
@@ -404,7 +404,7 @@ jobs:
   # steps, because a failing command inside one multi-line pwsh step does not fail the step.
   windows-differential:
     name: Compare the MCP program with the goldens on Windows
-    needs: [plan, format-rust]
+    needs: plan
     if: ${{ needs.plan.outputs.goldens == 'true' && (github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue'))) || github.event_name == 'push' }}
     runs-on: windows-2022
     # budget: 600s (estimated: setup and cache 2 min, the program 2.5 min, 151 of the 364 cases whose
@@ -500,7 +500,7 @@ jobs:
   # 29 trains. Apart, it waits for the longer of the two.
   lint-rust-windows:
     name: Lint Rust on Windows
-    needs: [plan, format-rust]
+    needs: plan
     if: ${{ needs.plan.outputs.windowsLint == 'true' && (github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue'))) || github.event_name == 'push' }}
     runs-on: windows-2022
     # budget: 420s (measured on 2026-12-12: 97 and 147 s on an exact cache key, 211 s cold, as after a
@@ -568,7 +568,7 @@ jobs:
 
   test-rust-windows:
     name: Test Rust on Windows
-    needs: [plan, format-rust]
+    needs: plan
     if: ${{ needs.plan.outputs.windows == 'true' && (github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue'))) || github.event_name == 'push' }}
     runs-on: windows-2022
     # budget: 900s (measured on 2026-12-12 without clippy: 417 and 667 s on an exact cache key, the
@@ -703,7 +703,6 @@ jobs:
   # and spawn-checked here, in the release profile the installer carries.
   build-windows-beta:
     name: Verify unsigned Windows x64 beta
-    needs: format-rust
     if: ${{ github.event_name != 'pull_request' && github.event_name != 'push' && github.event.pull_request.draft == false }}
     runs-on: windows-2022
     # budget: 1800s for a Cargo.lock change, which misses the Rust cache: two such installer builds
@@ -823,7 +822,7 @@ jobs:
   # for this public repository. Lint and tests are two jobs so neither waits for the other.
   lint-rust-macos:
     name: Lint Rust on macOS
-    needs: [plan, format-rust]
+    needs: plan
     if: ${{ needs.plan.outputs.lint == 'true' && (github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue'))) || github.event_name == 'push' }}
     runs-on: macos-15
     # budget: 300s (estimated: clippy took 1m48s after the release sidecar)
@@ -890,7 +889,7 @@ jobs:
 
   test-rust-macos:
     name: Test Rust on macOS
-    needs: [plan, format-rust]
+    needs: plan
     if: ${{ needs.plan.outputs.platform == 'true' && (github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue'))) || github.event_name == 'push' }}
     runs-on: macos-15
     # budget: 600s (measured on main 2026-11-30: the job took 10m03s, the test build 4m33s and the

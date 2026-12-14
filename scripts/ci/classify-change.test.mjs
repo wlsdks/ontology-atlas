@@ -6,6 +6,7 @@ import test from 'node:test';
 import { suggestFocusedChecks } from '../lib/ci/focused-check-suggestions.mjs';
 import { RUST_LINT_COMMAND, isRustCrateTestCommand } from '../lib/check-rules/desktop.mjs';
 import { commandsForLane } from './run-ci-lane.mjs';
+import { ALWAYS_EXEMPT_JOBS, JOB_OF_OUTPUT } from './rust-impact.mjs';
 import {
   CORE_CONTRACT_DIRECTORIES,
   coreContractFiles,
@@ -431,12 +432,13 @@ test('the Rust lint is suggested for Rust changes, left out of every Linux lane,
     assert.ok(sidecarAt > -1 && sidecarAt < job(name).indexOf(`run: ${command}`), `${name} places the sidecar before the first cargo call`);
   }
   assert.match(job('lint-rust-macos'), /runs-on: macos-15/);
-  // Rustfmt is the same on every OS: it runs once, and a job that compiles Rust starts only after it passed.
+  // Rustfmt is the same on every OS: it runs once, early and on its own, and a reused run must have passed it.
   assert.ok(job('format-rust').includes(`run: ${format}`), 'rustfmt runs in format-rust');
   assert.match(job('format-rust'), /components: rustfmt/);
-  for (const name of ['test-rust-linux', 'windows-differential', 'lint-rust-windows', 'test-rust-windows', 'build-windows-beta', 'lint-rust-macos', 'test-rust-macos']) {
-    assert.match(job(name), /\n {4}needs: (?:format-rust|\[plan, format-rust\])\n/, `${name} waits for rustfmt`);
-  }
+  assert.match(job('format-rust'), /runs-on: ubuntu-latest/);
+  assert.doesNotMatch(job('format-rust'), /\n {4}needs:/, 'format-rust waits for no other job');
+  const formatName = /\n {4}name: (.+)\n/.exec(job('format-rust'))?.[1];
+  assert.ok(![...ALWAYS_EXEMPT_JOBS, ...Object.values(JOB_OF_OUTPUT)].includes(formatName), 'a reused run may skip rustfmt');
   for (const trigger of ['src-tauri/**', 'rust-toolchain.toml']) {
     assert.equal(workflow.split(`- "${trigger}"`).length - 1, 2, `pull_request and push both trigger on ${trigger}`);
   }

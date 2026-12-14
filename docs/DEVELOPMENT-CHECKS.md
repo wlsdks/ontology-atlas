@@ -107,8 +107,8 @@ selects (changed crates and their dependents; version fields alone select none;
 manual runs select every crate). Clippy runs per OS, because it lints only the `cfg` branches its host
 compiles: macOS lints the whole workspace, Windows lints
 the platform crates. Rustfmt is the same on every OS, so `Check Rust formatting`
-runs it once on Linux beside the plan, and every job that compiles Rust waits
-for it: a formatting slip fails the run before a macOS or Windows runner starts. The test jobs run `cargo nextest run --profile ci`
+runs it once on Linux beside the plan, and a formatting slip fails the run
+within a minute while the other jobs go on. The test jobs run `cargo nextest run --profile ci`
 (`src-tauri/.config/nextest.toml`): each test in a process of its own and the
 test binaries side by side, where `cargo test` ran one binary after another
 (279 s against 91 s for the whole workspace on an M-series laptop at six at a
@@ -284,7 +284,7 @@ before relying on it.
 | Vault freshness | 30 s | 24 s avg | frontmatter integrity and node drift (FYI, never fails the PR) |
 | **Native Rust, wall clock** | — | 15-19 min before 2026-11-29 (macOS cut at its 15-minute limit; Windows 961-1,326 s in the train runs of 2026-11-29) | — |
 | Native · portable Rust crates on Linux | 360 s | estimated; ontology-graph's adversarial vaults ran 74 s on an M-series laptop | the crates whose answer is the same on every OS |
-| Native · check Rust formatting | 60 s | estimated; rustfmt took 5 s inside the macOS lint job after an 11 s checkout and a 10 s toolchain install | rustfmt, before any Rust job compiles |
+| Native · check Rust formatting | 60 s | estimated; rustfmt took 5 s inside the macOS lint job after an 11 s checkout and a 10 s toolchain install | rustfmt, beside the Rust jobs |
 | Native · lint Rust on macOS | 300 s | estimated; clippy took 1m48s | `unix` and macOS-only lint findings |
 | Native · test Rust on macOS | 480 s | estimated; the whole workspace's debug test build took 3m52s | the app and the platform crates on the shipped OS |
 | Native · goldens on Windows | 600 s | estimated; the whole comparison of 364 cases took 5m24s after a 1m21s build, and Windows runs the 151 that touch the file system | the program answers the goldens on Windows where file systems differ |
