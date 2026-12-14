@@ -48,9 +48,10 @@ pub mod starter_body;
 mod uncertainty_items;
 mod validation;
 mod vault_issues;
+mod vault_names;
 mod walk_notice;
 
-pub use backlinks::{find_backlinks, AmbiguousReferences, Backlink};
+pub use backlinks::{AmbiguousReferences, Backlink, ReferrerTable};
 pub use body_delivery::{
     describe_body_delivery, summary_excerpt, BodyDelivery, BodyInfo, BodyMode, EXCERPT_MAX_CHARS,
     FULL_BODY_MAX_CHARS, FULL_BODY_MAX_DOCUMENTS, SUMMARY_MAX_CHARS,
@@ -86,5 +87,6 @@ pub use slug_resolution::{
 };
 pub use uncertainty_items::{is_not_mapped_line, uncertainty_items, UncertaintyItem, UnknownState};
 pub use validation::{validate_document, Issue, Severity};
-pub use vault_issues::{count_vault_issues, VaultIssues};
+pub use vault_issues::{count_vault_issues, DuplicateClaims, VaultIssues};
+pub use vault_names::VaultNames;
 pub use walk_notice::{vault_walk, VaultWalk};

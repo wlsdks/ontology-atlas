@@ -94,6 +94,10 @@ pub struct Session {
     checks: crate::tools::KeptChecks,
     /// Each wiki page's own check, as the page and the vault were last read.
     page_checks: crate::tools::KeptWikiChecks,
+    /// Who names whom through relation keys, as the vault was last read, for `find_backlinks`.
+    referrer_table: crate::tools::KeptForReads<vault_document::ReferrerTable>,
+    /// The vault's names, as it was last read, for `get_concepts` and `find_backlinks`.
+    vault_names: crate::tools::KeptForReads<vault_document::VaultNames>,
     /// What `list_concepts` counts of the whole vault, as it was last read.
     vault_counts: crate::tools::KeptForReads<crate::tools::VaultCounts>,
     /// The source lines served through `sourceReads` so far; the process is the session.
@@ -122,6 +126,8 @@ impl Session {
             graph: KeptGraph::new(),
             checks: crate::tools::KeptChecks::default(),
             page_checks: crate::tools::KeptWikiChecks::default(),
+            referrer_table: crate::tools::KeptForReads::default(),
+            vault_names: crate::tools::KeptForReads::default(),
             vault_counts: crate::tools::KeptForReads::default(),
             source_reads: source_reads::SessionReads::new(),
             survey: repository_survey::SurveyCache::default(),
@@ -196,6 +202,14 @@ impl Session {
 
     pub fn vault_counts(&self) -> &crate::tools::KeptForReads<crate::tools::VaultCounts> {
         &self.vault_counts
+    }
+
+    pub fn referrer_table(&self) -> &crate::tools::KeptForReads<vault_document::ReferrerTable> {
+        &self.referrer_table
+    }
+
+    pub fn vault_names(&self) -> &crate::tools::KeptForReads<vault_document::VaultNames> {
+        &self.vault_names
     }
 
     pub fn kept_page_checks(&self) -> &crate::tools::KeptWikiChecks {

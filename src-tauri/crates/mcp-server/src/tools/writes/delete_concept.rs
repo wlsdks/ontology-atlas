@@ -3,9 +3,7 @@
 //! it only says what it would do.
 
 use confined_files::PlanEntry;
-use vault_document::{
-    find_backlinks, summary_excerpt, AmbiguousReferences, Backlink, ReferenceIndex,
-};
+use vault_document::{summary_excerpt, AmbiguousReferences, Backlink, ReferrerTable, VaultNames};
 use vault_edit::{NodeFields, Setting, SourceDocument};
 
 use super::answer_fields::{output, Fields};
@@ -62,9 +60,11 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
     let source = SourceDocument::read(path.as_confined(), &slug)
         .map_err(|refusal| source_refusal(&view, &slug, refusal))?;
     require_not_reserved(view.document(&slug), "delete_concept")?;
-    let index = ReferenceIndex::new(view.documents());
-    let backlinks = find_backlinks(view.documents(), &index, &slug, AmbiguousReferences::Count)
-        .map_err(|error| ToolError::failed(error.to_string()))?;
+    let names = VaultNames::new(view.documents());
+    let backlinks =
+        ReferrerTable::for_target(view.documents(), &names, &slug, AmbiguousReferences::Count)
+            .find_backlinks(view.documents(), &names, &slug)
+            .map_err(|error| ToolError::failed(error.to_string()))?;
     let rows = Setting::List(backlinks.iter().map(referrer_row).collect());
     let fields = NodeFields::from_frontmatter(source.document.frontmatter());
     let uid = fields.text("uid").map(Setting::text);

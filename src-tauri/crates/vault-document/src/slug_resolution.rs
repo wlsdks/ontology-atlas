@@ -27,6 +27,18 @@ impl ReferenceIndex<'_> {
         root: &VaultRoot,
         name: &str,
     ) -> Result<Option<String>, AmbiguousName> {
+        self.resolve_typed_as(root, name, |slug| slug)
+    }
+}
+
+impl<T: Copy> ReferenceIndex<'_, T> {
+    /// [`ReferenceIndex::resolve_typed`] for an index whose targets `slug_of` names.
+    pub fn resolve_typed_as<'s>(
+        &self,
+        root: &VaultRoot,
+        name: &str,
+        slug_of: impl Fn(T) -> &'s str,
+    ) -> Result<Option<String>, AmbiguousName> {
         if trim(name).is_empty() {
             return Ok(None);
         }
@@ -37,12 +49,13 @@ impl ReferenceIndex<'_> {
             return Ok(Some(on_disk));
         }
         match self.lookup(name) {
-            Resolution::Named(slug, _) => Ok(Some(slug.to_string())),
-            Resolution::Ambiguous(slugs, by) => {
+            Resolution::Named(target, _) => Ok(Some(slug_of(target).to_string())),
+            Resolution::Ambiguous(targets, by) => {
                 let rule = match by {
                     MatchedBy::DeclaredSlug => "frontmatter slug alias",
                     MatchedBy::Slug | MatchedBy::Ending => "tail slug alias",
                 };
+                let slugs: Vec<&str> = targets.iter().map(|&target| slug_of(target)).collect();
                 Err(AmbiguousName(format!(
                     "Ambiguous {rule} \"{name}\" matches: {}. Use an exact vault-relative slug.",
                     slugs.join(", ")

@@ -28,40 +28,6 @@ fn is_path_like(reference: &str) -> bool {
         })
 }
 
-/// The documents a call asks findings about.
-enum Asked<'s> {
-    Every,
-    Slugs(HashSet<&'s str>),
-}
-
-impl Asked<'_> {
-    fn includes(&self, slug: &str) -> bool {
-        match self {
-            Self::Every => true,
-            Self::Slugs(slugs) => slugs.contains(slug),
-        }
-    }
-
-    /// The claims the documents asked about make, or `None` when every document is asked about: a
-    /// pass over the vault then gathers only the claims those documents share with others.
-    fn claims_of<'d, C: IntoIterator<Item = &'d str>>(
-        &self,
-        documents: &'d [LoadedDocument],
-        claims: impl Fn(&'d LoadedDocument) -> C,
-    ) -> Option<HashSet<&'d str>> {
-        match self {
-            Self::Every => None,
-            Self::Slugs(_) => Some(
-                documents
-                    .iter()
-                    .filter(|document| self.includes(document.slug()))
-                    .flat_map(claims)
-                    .collect(),
-            ),
-        }
-    }
-}
-
 /// The `slug:` a document declares, trimmed, when it declares one.
 fn declared_slug(document: &LoadedDocument) -> Option<&str> {
     document
@@ -92,33 +58,163 @@ fn identities(document: &LoadedDocument) -> Vec<&str> {
     identities
 }
 
+/// Which claim the documents of a duplicate group share.
+#[derive(Debug, Clone, Copy)]
+enum Claim {
+    Slug,
+    Identity,
+}
+
+/// Two or more documents that make one claim, by their places in the vault.
+#[derive(Debug)]
+struct ClaimGroup {
+    claim: Claim,
+    text: String,
+    members: Vec<usize>,
+}
+
+impl ClaimGroup {
+    /// The finding about the member whose slug is `slug`, naming every other member.
+    fn issue_for(&self, documents: &[LoadedDocument], slug: &str, with_messages: bool) -> Issue {
+        let message = with_messages.then(|| {
+            let rest = self
+                .members
+                .iter()
+                .filter_map(|&place| documents.get(place).map(LoadedDocument::slug))
+                .filter(|other| *other != slug)
+                .collect::<Vec<_>>()
+                .join(", ");
+            let text = &self.text;
+            match self.claim {
+                Claim::Slug => format!(
+                    "`slug: {text}` is also claimed by {rest}. Relations naming it cannot resolve to one node — change one slug or merge with rename_concept."
+                ),
+                Claim::Identity => format!(
+                    "UID {text} is also claimed by {rest} as a primary or merged identity. Permanent identity must resolve to exactly one surviving node."
+                ),
+            }
+        });
+        let code = match self.claim {
+            Claim::Slug => "duplicate-slug",
+            Claim::Identity => "duplicate-uid",
+        };
+        Issue {
+            code,
+            severity: Severity::Error,
+            message,
+        }
+    }
+}
+
+/// Every `slug:` and identity two or more documents claim, each group once with its members'
+/// places, and for each slug the groups its documents are in: linear in the documents, where the
+/// findings' sentences, each naming a whole group, would grow with a group's size squared.
+#[derive(Debug, Default)]
+pub struct DuplicateClaims {
+    groups: Vec<ClaimGroup>,
+    /// Per slug, a group's index for each of its documents in it, in the order findings take.
+    by_slug: HashMap<String, Vec<usize>>,
+}
+
+impl DuplicateClaims {
+    pub fn of(documents: &[LoadedDocument]) -> Self {
+        let mut claims = Self::default();
+        claims.gather(documents, Claim::Slug, |document| {
+            declared_slug(document).into_iter().collect()
+        });
+        claims.gather(documents, Claim::Identity, identities);
+        claims
+    }
+
+    /// The groups of `claim`, in the order the vault first makes each claim.
+    fn gather<'d>(
+        &mut self,
+        documents: &'d [LoadedDocument],
+        claim: Claim,
+        claims_of: impl Fn(&'d LoadedDocument) -> Vec<&'d str>,
+    ) {
+        let mut found: Vec<(&str, Vec<usize>)> = Vec::new();
+        let mut position: HashMap<&str, usize> = HashMap::new();
+        for (place, document) in documents.iter().enumerate() {
+            for text in claims_of(document) {
+                let at = *position.entry(text).or_insert_with(|| {
+                    found.push((text, Vec::new()));
+                    found.len() - 1
+                });
+                if let Some((_, members)) = found.get_mut(at) {
+                    members.push(place);
+                }
+            }
+        }
+        for (text, members) in found {
+            if members.len() < 2 {
+                continue;
+            }
+            let group = self.groups.len();
+            for &place in &members {
+                if let Some(document) = documents.get(place) {
+                    self.by_slug
+                        .entry(document.slug().to_string())
+                        .or_default()
+                        .push(group);
+                }
+            }
+            self.groups.push(ClaimGroup {
+                claim,
+                text: text.to_string(),
+                members,
+            });
+        }
+    }
+}
+
 impl VaultIssues {
     /// Every finding about `documents`. `with_messages` is false when only their number matters.
-    pub fn find(
+    pub fn find<T: Copy>(
         documents: &[LoadedDocument],
-        index: &ReferenceIndex<'_>,
+        index: &ReferenceIndex<'_, T>,
         with_messages: bool,
-    ) -> Self {
-        Self::of(documents, index, with_messages, &Asked::Every)
-    }
-
-    /// The findings about the documents of `slugs` only, each as [`Self::find`] gives it: a call
-    /// that reads a few nodes does not gather what every other node shares.
-    pub fn about(documents: &[LoadedDocument], index: &ReferenceIndex<'_>, slugs: &[&str]) -> Self {
-        let asked = Asked::Slugs(slugs.iter().copied().collect());
-        Self::of(documents, index, true, &asked)
-    }
-
-    fn of(
-        documents: &[LoadedDocument],
-        index: &ReferenceIndex<'_>,
-        with_messages: bool,
-        asked: &Asked<'_>,
     ) -> Self {
         let mut found = Self::default();
-        found.add_dangling_references(documents, index, with_messages, asked);
-        found.add_duplicate_slugs(documents, with_messages, asked);
-        found.add_duplicate_identities(documents, with_messages, asked);
+        found.add_dangling_references(documents.iter(), index, with_messages);
+        for group in &DuplicateClaims::of(documents).groups {
+            for document in group
+                .members
+                .iter()
+                .filter_map(|&place| documents.get(place))
+            {
+                let issue = group.issue_for(documents, document.slug(), with_messages);
+                found.add(document.slug(), issue);
+            }
+        }
+        found
+    }
+
+    /// The findings about the documents of `slugs` only, each as [`Self::find`] gives it, with the
+    /// duplicate claims of `duplicates`, made from these documents.
+    pub fn about<T: Copy>(
+        documents: &[LoadedDocument],
+        index: &ReferenceIndex<'_, T>,
+        slugs: &[&str],
+        duplicates: &DuplicateClaims,
+    ) -> Self {
+        let asked: HashSet<&str> = slugs.iter().copied().collect();
+        let mut found = Self::default();
+        let asked_documents = documents
+            .iter()
+            .filter(|document| asked.contains(document.slug()));
+        found.add_dangling_references(asked_documents, index, true);
+        for slug in asked {
+            for group in duplicates
+                .by_slug
+                .get(slug)
+                .into_iter()
+                .flatten()
+                .filter_map(|&group| duplicates.groups.get(group))
+            {
+                found.add(slug, group.issue_for(documents, slug, true));
+            }
+        }
         found
     }
 
@@ -137,17 +233,13 @@ impl VaultIssues {
             .push(issue);
     }
 
-    fn add_dangling_references(
+    fn add_dangling_references<'d, T: Copy>(
         &mut self,
-        documents: &[LoadedDocument],
-        index: &ReferenceIndex<'_>,
+        documents: impl Iterator<Item = &'d LoadedDocument>,
+        index: &ReferenceIndex<'_, T>,
         with_messages: bool,
-        asked: &Asked<'_>,
     ) {
-        for document in documents
-            .iter()
-            .filter(|document| asked.includes(document.slug()))
-        {
+        for document in documents {
             for neighbor in neighbor_refs(document.frontmatter()) {
                 if neighbor.key == "elements" && is_path_like(&neighbor.reference) {
                     continue;
@@ -164,115 +256,6 @@ impl VaultIssues {
                         severity: Severity::Warning,
                         message: with_messages
                             .then(|| format!("`{key}:` graph reference \"{reference}\" does not resolve to any node in the vault.")),
-                    },
-                );
-            }
-        }
-    }
-
-    fn add_duplicate_slugs(
-        &mut self,
-        documents: &[LoadedDocument],
-        with_messages: bool,
-        asked: &Asked<'_>,
-    ) {
-        let wanted = asked.claims_of(documents, declared_slug);
-        let mut by_declared: Vec<(&str, Vec<&LoadedDocument>)> = Vec::new();
-        let mut position: HashMap<&str, usize> = HashMap::new();
-        for document in documents {
-            let Some(declared) = declared_slug(document) else {
-                continue;
-            };
-            if wanted
-                .as_ref()
-                .is_some_and(|wanted| !wanted.contains(declared))
-            {
-                continue;
-            }
-            let at = *position.entry(declared).or_insert_with(|| {
-                by_declared.push((declared, Vec::new()));
-                by_declared.len() - 1
-            });
-            if let Some((_, group)) = by_declared.get_mut(at) {
-                group.push(document);
-            }
-        }
-        for (declared, group) in by_declared {
-            if group.len() < 2 {
-                continue;
-            }
-            for document in group
-                .iter()
-                .filter(|document| asked.includes(document.slug()))
-            {
-                let rest = group
-                    .iter()
-                    .filter(|other| other.slug() != document.slug())
-                    .map(|other| other.slug())
-                    .collect::<Vec<_>>()
-                    .join(", ");
-                self.add(
-                    document.slug(),
-                    Issue {
-                        code: "duplicate-slug",
-                        severity: Severity::Error,
-                        message: with_messages.then(|| format!(
-                            "`slug: {declared}` is also claimed by {rest}. Relations naming it cannot resolve to one node — change one slug or merge with rename_concept."
-                        )),
-                    },
-                );
-            }
-        }
-    }
-
-    fn add_duplicate_identities(
-        &mut self,
-        documents: &[LoadedDocument],
-        with_messages: bool,
-        asked: &Asked<'_>,
-    ) {
-        let wanted = asked.claims_of(documents, identities);
-        let mut claims: Vec<(&str, Vec<&LoadedDocument>)> = Vec::new();
-        let mut position: HashMap<&str, usize> = HashMap::new();
-        for document in documents {
-            for identity in identities(document) {
-                if wanted
-                    .as_ref()
-                    .is_some_and(|wanted| !wanted.contains(identity))
-                {
-                    continue;
-                }
-                let at = *position.entry(identity).or_insert_with(|| {
-                    claims.push((identity, Vec::new()));
-                    claims.len() - 1
-                });
-                if let Some((_, group)) = claims.get_mut(at) {
-                    group.push(document);
-                }
-            }
-        }
-        for (identity, group) in claims {
-            if group.len() < 2 {
-                continue;
-            }
-            for document in group
-                .iter()
-                .filter(|document| asked.includes(document.slug()))
-            {
-                let rest = group
-                    .iter()
-                    .filter(|other| other.slug() != document.slug())
-                    .map(|other| other.slug())
-                    .collect::<Vec<_>>()
-                    .join(", ");
-                self.add(
-                    document.slug(),
-                    Issue {
-                        code: "duplicate-uid",
-                        severity: Severity::Error,
-                        message: with_messages.then(|| format!(
-                            "UID {identity} is also claimed by {rest} as a primary or merged identity. Permanent identity must resolve to exactly one surviving node."
-                        )),
                     },
                 );
             }
