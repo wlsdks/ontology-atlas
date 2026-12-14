@@ -11,6 +11,14 @@ const PACKAGE_DIRECTORY = '(?:app|cli|mcp|scripts|src|tests)/';
 const REPOSITORY_FILE = new RegExp(`^${PACKAGE_DIRECTORY}[^?#]+\\.(?:[cm]?[jt]sx?|json)$`);
 const PATH_LITERAL = new RegExp(`(['"\`])((?:\\.{1,2}/|@/|${PACKAGE_DIRECTORY})[^'"\`\\s$]*)\\1`, 'g');
 const IMPORT_SPECIFIER = /(['"])((?:\.{1,2}\/|@\/)[^'"\s$]*)\1/g;
+// A dynamic import or require whose template literal has placeholders, such as
+// import(`../messages/${locale}/metadata.json`): the text before the first placeholder and after
+// the last one bound the files it may load. A template anywhere else is a string, not an edge.
+const templateSpecifier = (roots) =>
+  new RegExp(`\\b(?:import|require)\\s*\\(\\s*\`((?:${roots})[^\`\\s$]*)((?:\\$\\{[^\`}]*\\}[^\`\\s$]*)+)\``, 'g');
+const PATH_TEMPLATE = templateSpecifier(`\\.{1,2}/|@/|${PACKAGE_DIRECTORY}`);
+const IMPORT_TEMPLATE = templateSpecifier('\\.{1,2}/|@/');
+const TEMPLATE_TARGET = /\.(?:[cm]?[jt]sx?|json)$/;
 const COMMENT_LINE = /^\s*(?:\/\/|\/\*|\*).*$/gm;
 const TOKEN = /\s+|\/\/[^\r\n]*|\/\*[\s\S]*?\*\/|"(?:\\[\s\S]|[^"\\\r\n])*"|'(?:\\[\s\S]|[^'\\\r\n])*'|[A-Za-z_$][\w$]*|[^\s]/g;
 const IDENTIFIER = /^[A-Za-z_$][\w$]*$/;
@@ -26,8 +34,16 @@ export function createTestReach(root = process.cwd()) {
     return fileCache.get(path);
   };
   const aliases = readAliases(root);
-  const full = { dependents: new Map(), unresolved: new Map() };
-  const runtime = { dependents: new Map(), unresolved: new Map() };
+  // A template names files by pattern, so a file it would name that is missing on disk (deleted,
+  // or a catalogue built at install) is matched against it at query time.
+  const templates = [];
+  const full = { dependents: new Map(), unresolved: new Map(), templates };
+  const runtime = { dependents: new Map(), unresolved: new Map(), templates };
+  const listed = new Map();
+  const filesUnder = (directory) => {
+    if (!listed.has(directory)) listed.set(directory, listFiles(root, directory));
+    return listed.get(directory);
+  };
   const tests = TEST_DIRECTORIES.flatMap((directory) => listFiles(root, directory)).filter(testKind);
   const visited = new Set(tests);
   const queue = [...tests];
@@ -57,6 +73,19 @@ export function createTestReach(root = process.cwd()) {
         queue.push(target);
       }
     }
+    for (const match of uncommented.matchAll(from.startsWith('tests/') ? PATH_TEMPLATE : IMPORT_TEMPLATE)) {
+      const template = templatePattern(from, match, aliases);
+      if (template === null) continue;
+      templates.push({ ...template, from });
+      // A dynamic import is a runtime edge in both graphs.
+      for (const target of filesUnder(template.directory).filter((path) => matchesTemplate(path, template))) {
+        for (const graph of [full, runtime]) addEdge(graph.dependents, target, from);
+        if (!visited.has(target)) {
+          visited.add(target);
+          queue.push(target);
+        }
+      }
+    }
   }
 
   /**
@@ -78,8 +107,9 @@ export function createTestReach(root = process.cwd()) {
   return { testsReaching };
 }
 
-function reachable(paths, { dependents, unresolved }) {
-  const reached = new Set(paths.flatMap((path) => [path, ...(unresolved.get(path) ?? [])]));
+function reachable(paths, { dependents, unresolved, templates }) {
+  const named = (path) => templates.filter((template) => matchesTemplate(path, template)).map(({ from }) => from);
+  const reached = new Set(paths.flatMap((path) => [path, ...(unresolved.get(path) ?? []), ...named(path)]));
   const stack = [...reached];
   while (stack.length > 0) {
     for (const dependent of dependents.get(stack.pop()) ?? []) {
@@ -89,6 +119,28 @@ function reachable(paths, { dependents, unresolved }) {
     }
   }
   return [...reached].sort();
+}
+
+/**
+ * `{ prefix, suffix, directory }` for a template specifier match, or null when its fixed prefix
+ * leaves the repository or names no folder below its root (a pattern that wide selects nothing).
+ */
+function templatePattern(from, match, aliases) {
+  const prefix = specifierBase(from, match[1], aliases);
+  if (prefix === null) return null;
+  const directory = prefix.slice(0, prefix.lastIndexOf('/'));
+  if (directory === '' || directory === '.') return null;
+  const suffix = match[2].slice(match[2].lastIndexOf('}') + 1).replace(/[?#].*$/, '');
+  return { prefix, suffix, directory };
+}
+
+function matchesTemplate(path, { prefix, suffix }) {
+  return (
+    TEMPLATE_TARGET.test(path) &&
+    path.length >= prefix.length + suffix.length &&
+    path.startsWith(prefix) &&
+    path.endsWith(suffix)
+  );
 }
 
 function typeOnlySpecifierStarts(source) {

@@ -146,16 +146,40 @@ fi
 if [ -s "$TMP/node-files" ]; then
   lane scripts "xargs -0 pnpm exec node --test -- <'$TMP/node-files'"
 fi
+# Asked once: did every change since the merge base pass `checks:changed -- --run` on this exact
+# content? Each lane that rerun would repeat may then be skipped.
+proof=''
+proven() {
+  if [ -z "$proof" ]; then
+    if node scripts/lib/ci/focused-checks-proof.mjs --covers="$MERGE_BASE"; then proof=yes; else proof=no; fi
+  fi
+  [ "$proof" = yes ]
+}
 # The import graph selects unit files once; performance and full contract suites stay in CI.
 if [ -n "$UNIT_COMMAND" ] && [ "$UNIT_COMMAND" != ':' ]; then
-  if ! touched '^messages/' && node scripts/lib/ci/focused-checks-proof.mjs --covers="$MERGE_BASE"; then
+  if ! touched '^messages/' && proven; then
     echo '[pre-push] unit: every change since the merge base passed checks:changed --run on this exact content; skipped (CI reruns it)'
   else
     lane unit "$UNIT_COMMAND"
   fi
 fi
+# The crate-boundary contract reads every crate manifest, the route trees and the register in
+# docs/ARCHITECTURE.md it generates. Its inputs are those of its `checks:changed` row
+# (`scripts/lib/check-rules/docs.mjs`; `scripts/ci/prepush.test.mjs` holds the two equal). It ran
+# in CI alone, where a dependency added to a crate manifest turned it red twice (2026-12). It took
+# 7.8 s from an empty build folder and 0.6 s warm (2026-12-14), beside the other lanes.
+FAMILY_BOUNDARY_INPUTS='^docs/ARCHITECTURE\.md$|^src-tauri/Cargo\.toml$|^src-tauri/crates/[^/]+/(Cargo|clippy)\.toml$|^src-tauri/crates/confined-files/tests/family_boundary\.rs$|^src/app/(app-)?route-tree\.gen\.ts$'
+if touched "$FAMILY_BOUNDARY_INPUTS"; then
+  if ! command -v cargo >/dev/null 2>&1; then
+    echo '[pre-push] crates: cargo is not installed here; CI runs the crate-boundary contract.'
+  elif proven; then
+    echo '[pre-push] crates: every change since the merge base passed checks:changed --run on this exact content; skipped (CI reruns it)'
+  else
+    lane crates 'cargo test --manifest-path src-tauri/Cargo.toml -p confined-files --test family_boundary'
+  fi
+fi
 if [ "$lane_count" -eq 0 ]; then
-  echo '[pre-push] No type, lint, unit or script lane matches this change; CI runs the rest.'
+  echo '[pre-push] No type, lint, unit, script or crate lane matches this change; CI runs the rest.'
   exit 0
 fi
 

@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import { pathToFileURL } from 'node:url';
 
-import { RUST_LINT_COMMAND } from '../check-rules/desktop.mjs';
+import { RUST_LINT_COMMAND, isRustCrateTestCommand, rustCrateTestRow } from '../check-rules/desktop.mjs';
 import { relatedMessagesCommand } from '../check-rules/i18n.mjs';
 import { rules as SECURITY_RULES } from '../check-rules/security.mjs';
 
@@ -646,6 +646,33 @@ describe('focused check suggestions', () => {
       assert.ok(!commandNames(suggestFocusedChecks([path])).includes(RUST_LINT_COMMAND), path);
     }
     assert.match(RUST_LINT_COMMAND, /cargo clippy .* -- -D warnings && cargo fmt .* --check$/);
+  });
+
+  it('runs the tests of each changed crate, which clippy only compiles', () => {
+    const crateTests = (paths) => commandNames(suggestFocusedChecks(paths)).filter(isRustCrateTestCommand);
+    assert.deepEqual(crateTests(['src-tauri/crates/ontology-graph/src/graph_recompiler.rs']), [
+      'cargo test --manifest-path src-tauri/Cargo.toml -p ontology-graph',
+    ]);
+    assert.deepEqual(crateTests(['src-tauri/crates/vault-index/tests/index.rs', 'src-tauri/crates/answer-format/Cargo.toml']), [
+      'cargo test --manifest-path src-tauri/Cargo.toml -p answer-format -p vault-index',
+    ]);
+    assert.deepEqual(crateTests(['src-tauri/src/git/briefing/tests.rs']), [
+      'pnpm mcp:build-binary && cargo test --manifest-path src-tauri/Cargo.toml -p ontology-atlas',
+    ], 'the app builds the MCP sidecar first');
+    for (const path of ['src-tauri/crates/vault-index/README.md', 'src-tauri/crates/vault-index/clippy.toml', 'src-tauri/tauri.conf.json', 'src/shared/lib/cn.ts']) {
+      assert.deepEqual(crateTests([path]), [], path);
+    }
+    assert.ok(
+      crateTests(['src-tauri/src/vault/write.rs']).length === 0,
+      'test:desktop:bridge already runs every crate',
+    );
+    const manifests = { 'src-tauri/crates/folder/Cargo.toml': '[package]\nname = "declared-name"\n' };
+    const readManifest = (path) => {
+      if (!(path in manifests)) throw new Error('missing');
+      return manifests[path];
+    };
+    assert.equal(rustCrateTestRow(['src-tauri/crates/folder/src/lib.rs'], { readManifest }).command, 'cargo test --manifest-path src-tauri/Cargo.toml -p declared-name');
+    assert.equal(rustCrateTestRow(['src-tauri/crates/removed/src/lib.rs'], { readManifest }), null, 'a removed crate has nothing to test');
   });
 
   it('points the Agents destination at the three e2e specs that drive it', () => {

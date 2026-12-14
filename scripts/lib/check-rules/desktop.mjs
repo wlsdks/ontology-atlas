@@ -1,4 +1,5 @@
 /** The macOS app: readiness, ACP registry, performance budgets, runtime split, and the native vault bridge. */
+import { readFileSync } from 'node:fs';
 
 /**
  * A panic in a Tauri sync command runs on the main thread and aborts the app, so `unwrap`, slice
@@ -10,6 +11,51 @@
  */
 export const RUST_LINT_COMMAND =
   'pnpm mcp:build-binary && cargo clippy --manifest-path src-tauri/Cargo.toml --workspace --all-targets -- -D warnings && cargo fmt --manifest-path src-tauri/Cargo.toml --all --check';
+
+const RUST_TEST = 'cargo test --manifest-path src-tauri/Cargo.toml';
+const APP_PACKAGE = 'ontology-atlas';
+const CRATE_FILE = /^src-tauri\/crates\/([^/]+)\/(?!.*\.md$)(?!clippy\.toml$).+$/;
+const APP_FILE = /^src-tauri\/(?:src\/.+\.rs|build\.rs)$/;
+const PACKAGE_NAME = /^\[package\]\s*$[\s\S]*?^\s*name\s*=\s*"([^"]+)"/m;
+
+/**
+ * The `cargo test` row for the workspace packages whose files changed: each file under
+ * `src-tauri/crates/<folder>/` (prose and the lint file aside) selects the package its manifest
+ * names, and a Rust file of the app selects the app, whose build needs the MCP sidecar first.
+ * Null when no package is selected. Crates that depend on a selected one are left to
+ * `windows-beta-check.yml`, which tests them with the change on every OS; clippy above compiles
+ * them here either way.
+ */
+export function rustCrateTestRow(paths, { readManifest = (path) => readFileSync(path, 'utf8') } = {}) {
+  const packages = new Set();
+  const selecting = [];
+  for (const path of paths) {
+    const folder = CRATE_FILE.exec(path)?.[1];
+    let name = null;
+    if (folder) {
+      try {
+        name = PACKAGE_NAME.exec(readManifest(`src-tauri/crates/${folder}/Cargo.toml`))?.[1] ?? null;
+      } catch {
+        name = null;
+      }
+    } else if (APP_FILE.test(path)) name = APP_PACKAGE;
+    if (!name) continue;
+    packages.add(name);
+    selecting.push(path);
+  }
+  if (packages.size === 0) return null;
+  const selection = [...packages].sort().map((name) => `-p ${name}`).join(' ');
+  return {
+    command: `${packages.has(APP_PACKAGE) ? 'pnpm mcp:build-binary && ' : ''}${RUST_TEST} ${selection}`,
+    reason: 'Rust crate changed — run the tests of each changed workspace package',
+    paths: selecting,
+  };
+}
+
+/** Whether `command` is a row of `rustCrateTestRow`, which needs a native toolchain. */
+export function isRustCrateTestCommand(command) {
+  return new RegExp(`^(?:pnpm mcp:build-binary && )?${RUST_TEST.replaceAll('.', '\\.')}(?: -p [a-z0-9_-]+)+$`).test(command);
+}
 
 export const rules = [
   {
