@@ -54,6 +54,15 @@ export async function waitForRunArtifact({ repo, runId, artifact, job, timeoutMs
       }
     } catch (error) {
       if (error instanceof WaitFailure || error?.permanent) throw error;
+      if (Number.isFinite(error?.retryAfterMs)) {
+        const pauseMs = Math.max(POLL_MS, error.retryAfterMs);
+        if (now() + pauseMs - started >= timeoutMs) {
+          throw new WaitFailure(`GitHub's rate limit outlasts the ${Math.round(timeoutMs / 60_000)}-minute wait for ${artifact}`);
+        }
+        log(`rate limited; reading run ${runId} again in ${Math.ceil(pauseMs / 1000)} s`);
+        await sleep(pauseMs);
+        continue;
+      }
       errors += 1;
       log(`could not read run ${runId}: ${error instanceof Error ? error.message : String(error)}`);
       if (errors >= TRANSIENT_ERRORS) throw new WaitFailure(`GitHub did not answer ${errors} times in a row`);
@@ -65,8 +74,25 @@ export async function waitForRunArtifact({ repo, runId, artifact, job, timeoutMs
   }
 }
 
-/** A GitHub REST reader; a 4xx other than 429 is permanent, since no retry changes the answer. */
-export function githubFetchJson({ token, apiUrl = "https://api.github.com", fetchImpl = fetch }) {
+/**
+ * How long GitHub asks a rate-limited client to wait (`retry-after`, or the reset of an exhausted
+ * quota), in milliseconds; null when the answer is no rate limit.
+ */
+export function rateLimitWaitMs(response, nowMs) {
+  const retryAfter = Number(response.headers?.get("retry-after"));
+  if (response.headers?.get("retry-after") && Number.isFinite(retryAfter)) return Math.max(0, retryAfter * 1000);
+  if (response.headers?.get("x-ratelimit-remaining") === "0") {
+    const resetSeconds = Number(response.headers.get("x-ratelimit-reset"));
+    if (Number.isFinite(resetSeconds)) return Math.max(0, resetSeconds * 1000 - nowMs);
+  }
+  return null;
+}
+
+/**
+ * A GitHub REST reader. A rate limit (a 403 or 429 that says when to come back) carries its wait;
+ * any other 4xx but 429 is permanent, since no retry changes the answer.
+ */
+export function githubFetchJson({ token, apiUrl = "https://api.github.com", fetchImpl = fetch, now = Date.now }) {
   return async (path) => {
     const response = await fetchImpl(`${apiUrl}${path}`, {
       headers: { Accept: "application/vnd.github+json", Authorization: `Bearer ${token}`, "X-GitHub-Api-Version": "2022-11-28" },
@@ -74,7 +100,9 @@ export function githubFetchJson({ token, apiUrl = "https://api.github.com", fetc
     });
     if (response.ok) return response.json();
     const error = new Error(`GET ${path} answered ${response.status}`);
-    error.permanent = response.status >= 400 && response.status < 500 && response.status !== 429;
+    const waitMs = response.status === 403 || response.status === 429 ? rateLimitWaitMs(response, now()) : null;
+    if (waitMs !== null) error.retryAfterMs = waitMs;
+    else error.permanent = response.status >= 400 && response.status < 500 && response.status !== 429;
     throw error;
   };
 }

@@ -80,7 +80,7 @@ test("rides out a few unreadable answers but gives up on a run of them", async (
 });
 
 test("stops at once when GitHub refuses the token, since no retry changes the answer", async () => {
-  const refuse = githubFetchJson({ token: "t", fetchImpl: async () => ({ ok: false, status: 403 }) });
+  const refuse = githubFetchJson({ token: "t", fetchImpl: async () => respond(403) });
   const sleeps = [];
   const wait = () =>
     waitForRunArtifact({
@@ -93,7 +93,7 @@ test("stops at once when GitHub refuses the token, since no retry changes the an
 
 test("retries a rate limit and a server error rather than calling them permanent", async () => {
   for (const status of [429, 502]) {
-    const read = githubFetchJson({ token: "t", fetchImpl: async () => ({ ok: false, status }) });
+    const read = githubFetchJson({ token: "t", fetchImpl: async () => respond(status) });
     await assert.rejects(read("/x"), (error) => error.permanent === false);
   }
 });
@@ -110,4 +110,43 @@ test("waits on past an expired artifact of the same name", async () => {
   const { wait, sleeps } = world([{ artifacts: [expired] }, { artifacts: [expired, "mcp-program"] }]);
   assert.deepEqual(await wait(), { via: "artifact" });
   assert.equal(sleeps.length, 1);
+});
+
+/** A response as `fetch` returns it, with the headers GitHub sends on a rate limit. */
+const respond = (status, headers = {}, body = {}) => ({
+  ok: status < 400,
+  status,
+  headers: new Headers(headers),
+  json: async () => body,
+});
+
+test("sleeps out a rate-limited 403 until its reset or retry-after, then reads the run again", async () => {
+  for (const [headers, expectedPauseMs] of [
+    [{ "retry-after": "40" }, 40_000],
+    [{ "x-ratelimit-remaining": "0", "x-ratelimit-reset": "90" }, 90_000],
+  ]) {
+    let clock = 0;
+    const sleeps = [];
+    const answers = [respond(403, headers), respond(200, {}, { artifacts: [{ name: "mcp-program", expired: false }] })];
+    const fetchJson = githubFetchJson({ token: "t", now: () => clock, fetchImpl: async () => answers.shift() });
+    const result = await waitForRunArtifact({
+      repo: "owner/name", runId: "7", artifact: "mcp-program", job: "MCP program", timeoutMs: 15 * 60_000,
+      fetchJson, now: () => clock, sleep: async (ms) => { sleeps.push(ms); clock += ms; },
+    });
+    assert.deepEqual(result, { via: "artifact" });
+    assert.deepEqual(sleeps, [expectedPauseMs]);
+  }
+});
+
+test("fails at once when the rate limit resets after the deadline", async () => {
+  const fetchJson = githubFetchJson({ token: "t", now: () => 0, fetchImpl: async () => respond(403, { "retry-after": "3600" }) });
+  const sleeps = [];
+  await assert.rejects(
+    waitForRunArtifact({
+      repo: "owner/name", runId: "7", artifact: "mcp-program", job: "MCP program", timeoutMs: 15 * 60_000,
+      fetchJson, now: () => 0, sleep: async (ms) => { sleeps.push(ms); },
+    }),
+    /rate limit outlasts the 15-minute wait/,
+  );
+  assert.equal(sleeps.length, 0);
 });
