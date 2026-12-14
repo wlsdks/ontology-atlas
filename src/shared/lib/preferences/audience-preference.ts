@@ -23,6 +23,9 @@ const NONE: PlainByFolder = Object.freeze({});
 /** The folder whose value reads and writes go to; `null` while none with a path is open. */
 let boundFolder: string | null = null;
 
+/** The value of a folder held only in memory (the read-only example); `null` while none is bound. */
+let memoryPlain: boolean | null = null;
+
 /** Parsed once per stored string, so every read of one value parses it once. */
 let cached: { raw: string | null; byFolder: PlainByFolder } = { raw: null, byFolder: NONE };
 
@@ -69,13 +72,26 @@ function notify(): void {
  * `null`. The shell calls it as the open folder changes; subscribers redraw at once.
  */
 export function bindAudienceFolder(rootPath: string | null): void {
-  if (rootPath === boundFolder) return;
+  if (memoryPlain === null && rootPath === boundFolder) return;
   boundFolder = rootPath;
+  memoryPlain = null;
+  if (typeof window !== "undefined") notify();
+}
+
+/**
+ * Points reads and writes at a value kept in memory only, starting at `plain`: the example is no
+ * folder of the person's, so its view mode is never stored. Binding a folder ends it.
+ */
+export function bindAudienceMemory(plain: boolean): void {
+  if (memoryPlain !== null) return;
+  boundFolder = null;
+  memoryPlain = plain;
   if (typeof window !== "undefined") notify();
 }
 
 export function readAudiencePlain(): boolean {
   if (typeof window === "undefined") return DEFAULT_AUDIENCE_PLAIN;
+  if (memoryPlain !== null) return memoryPlain;
   if (boundFolder !== null) {
     const kept = readByFolder()[boundFolder];
     if (kept !== undefined) return kept;
@@ -85,6 +101,11 @@ export function readAudiencePlain(): boolean {
 
 export function writeAudiencePlain(next: boolean): void {
   if (typeof window === "undefined") return;
+  if (memoryPlain !== null) {
+    memoryPlain = next;
+    notify();
+    return;
+  }
   try {
     if (boundFolder === null) {
       window.localStorage.setItem(AUDIENCE_PLAIN_KEY, next ? "1" : "0");
