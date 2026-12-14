@@ -503,7 +503,17 @@
     "ruleInOrganization": "Rule it in Organization and this mark changes",
     "noCiteStates": "It cites no place.",
     "noCiteProposes": "A proposal; it cites no place.",
-    "problem": "The file breaks the shape: {detail}",
+    "problem": "The file breaks the shape. {reason}",
+    "problemReasons": {
+      "unreadable": "Atlas could not read this file as text.",
+      "unreadableProperties": "The properties at the top could not be read.",
+      "unknownKeys": "Its properties hold keys the shape does not have: {keys}",
+      "missingTitle": "It has no title.",
+      "badDate": "Its written date is missing or not in the form YYYY-MM-DD.",
+      "badType": "Its type is missing or not weekly, scope or field-note.",
+      "textBeforeSections": "There is text before the first ## section.",
+      "sectionCount": "{kind}: {expected} sections expected, {count} found. ## Mine is not counted."
+    },
     "problemShort": "Breaks the shape",
     "nothingTitle": "Read your sources in Organization first.",
     "runWrite": "Write a deliverable",

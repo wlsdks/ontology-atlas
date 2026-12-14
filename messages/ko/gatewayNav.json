@@ -1,6 +1,7 @@
 {
   "guide": "가이드",
   "changelog": "변경 내역",
+  "backToApp": "앱으로 돌아가기",
   "xLabel": "X에서 보기",
   "xPending": "X 계정은 아직 연결되지 않았어요",
   "githubLabel": "GitHub 저장소",

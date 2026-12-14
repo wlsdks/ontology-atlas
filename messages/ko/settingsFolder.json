@@ -1,8 +1,8 @@
 {
   "folderLabel": "폴더",
   "folderEmpty": "선택 안 됨",
-  "folderDocCount": "개념 문서 {count}개",
-  "folderDocCountIssues": "개념 문서 {count}개 · 오류 {errors} · 경고 {warnings}",
+  "folderDocCount": "문서 {docs}개 · 개념 {concepts}개",
+  "folderDocCountIssues": "문서 {docs}개 · 개념 {concepts}개 · 오류 {errors} · 경고 {warnings}",
   "folderOpen": "폴더 열기",
   "folderChange": "바꾸기",
   "folderOpening": "여는 중…",

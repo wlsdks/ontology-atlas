@@ -1,8 +1,8 @@
 {
   "folderLabel": "フォルダ",
   "folderEmpty": "未選択",
-  "folderDocCount": "概念文書{count}件",
-  "folderDocCountIssues": "概念文書{count}件・エラー{errors}件・警告{warnings}件",
+  "folderDocCount": "文書{docs}件・概念{concepts}件",
+  "folderDocCountIssues": "文書{docs}件・概念{concepts}件・エラー{errors}件・警告{warnings}件",
   "folderOpen": "フォルダを開く",
   "folderChange": "変更",
   "folderOpening": "開いています…",
