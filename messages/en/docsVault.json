@@ -394,6 +394,6 @@
     "backToMap": "Back to the map"
   },
   "tree": {
-    "kindFolder": "{kind} {folder}"
+    "kindFolder": "{kind, select, other {{folder}}}"
   }
 }
