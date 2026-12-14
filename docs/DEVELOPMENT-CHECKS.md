@@ -135,7 +135,10 @@ push that touches `src-tauri/**` it installs them in `ubuntu:22.04`, the glibc
 floor the Linux release promises, and runs `cargo check` and clippy over the
 app crate with an empty stand-in sidecar, then the app tests whose Linux branch
 differs (the keyring readers, the AppImage MCP copy, the NVIDIA guard), since a
-compile cannot see a runtime panic.
+compile cannot see a runtime panic. Every run does the same work, so a push whose
+tree an earlier run passed reuses that verdict (`find-passing-run-of-tree.mjs`)
+and only refreshes main's Rust cache when its exact key is missing, installing
+the GTK/WebKitGTK headers only then.
 
 A release does not rerun the code's tests. Its `require-green-ci` job
 (`scripts/desktop/check-release-ci-runs.mjs`) requires the newest finished
@@ -285,7 +288,7 @@ before relying on it.
 | Native · lint Rust on Windows | 420 s | measured 2026-12-12: 97 and 147 s on an exact cache key, 211 s cold | `windows` lint findings, beside the tests rather than before them |
 | Native · test Rust on Windows | 900 s | measured 2026-12-12: 417 and 667 s on an exact cache key, 839 s cold | the app and the platform crates on Windows |
 | Native · check, lint and test the app on Linux (`linux-check.yml`) | 1500 s | estimated; a cold check of the app crate took 77 s on a 17-core arm64 machine (2026-12-11) | `target_os = "linux"` code and Tauri's GTK/WebKitGTK half compile and lint clean in `ubuntu:22.04` (glibc 2.35), and its Linux-only tests pass |
-| Native · reuse a passing run of the same tree (push, manual) | 60 s | estimated; a sparse checkout and a few API reads | the test and lint jobs above skip on a tree an earlier run passed |
+| Native · reuse a passing run of the same tree (push, manual; `linux-check.yml` on push) | 60 s | estimated; a sparse checkout and a few API reads | the test and lint jobs above skip on a tree an earlier run passed |
 | Windows beta · installer (manual) | 1800 s | 1,378 s median over 4 runs (2026-11-16 to 11-30) | the unsigned installer installs, launches and is clean |
 | Release · require green CI on the release commit | 1800 s | not yet measured; seconds once the runs on the commit are finished | the release commit passed Checks, the native tests and the Linux check |
 | Windows beta · Rust audit (also in the release) | 40 s | not yet measured alone; its steps took 10 s inside the Windows job | Rust advisories and unsoundness, from a lockfile-only checkout |
