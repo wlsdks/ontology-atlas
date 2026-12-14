@@ -472,6 +472,22 @@ fn wide_subagents_of_one_session_raise_nothing() {
 }
 
 #[test]
+fn a_finding_counts_every_session_though_its_evidence_lists_five() {
+    let sessions: Vec<SessionRow> = (0..7)
+        .map(|index| {
+            wide(
+                &format!("aaaaaaa{index}"),
+                NOW - 2 * DAY_MS + index * 60_000,
+                300.0,
+            )
+        })
+        .collect();
+    let found = check(sessions, NOW, None);
+    assert_eq!(found.proposals[0].evidence.len(), 5);
+    assert_eq!(found.proposals[0].problem.sessions, Some(7));
+}
+
+#[test]
 fn evidence_shows_each_sessions_largest_before_a_sessions_second() {
     let mut sessions: Vec<SessionRow> = (0..6)
         .map(|index| {

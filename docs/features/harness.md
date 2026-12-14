@@ -192,7 +192,8 @@ User, **Show another settings file** opens the native picker for a settings fold
 badges; a problem adds one amber line of consequence (`harness.loop.consequenceMissing`) in place of
 its warning badge, so the detail states it once. A hook
 then reads as three nodes in run order, When, Called by and File it calls (`HarnessCauseChain`,
-`harness.loop.chain.*`), unboxed tints joined by links; a missing script makes the last link and
+`harness.loop.chain.*`), unboxed tints joined by links, stacked in a narrow detail and side by side
+from 48rem, each path wrapped rather than cut so its file name is always read; a missing script makes the last link and
 node dashed amber, the one node drawn with a border, and a command
 that runs no script inside the repository (a plain command, an absolute path, a path through `..`),
 which the scan never reads, makes the last link dotted and neutral with one line saying Atlas cannot
