@@ -72,8 +72,9 @@ export function useTopologyAuthoring({ setRouteState, meaningEditorIntent, meani
     at: number;
     startedAt: number;
   } | null>(null);
+  // The read-only example offers no editor: an edit there says why and leads to a folder.
   const meaningEditorSource = useMemo(() => {
-    if (!selectedOntologyNode || !nodeEditTarget) return null;
+    if (vault.example || !selectedOntologyNode || !nodeEditTarget) return null;
     return {
       id: selectedOntologyNode.id,
       slug: nodeEditTarget.vaultSlug.replace(/^ontology\//, ""),
@@ -81,7 +82,7 @@ export function useTopologyAuthoring({ setRouteState, meaningEditorIntent, meani
       kind: selectedOntologyNode.kind,
       frontmatter: nodeEditTarget.frontmatter,
     };
-  }, [nodeEditTarget, selectedOntologyNode]);
+  }, [nodeEditTarget, selectedOntologyNode, vault.example]);
   const meaningEditorCandidates = useMemo(() => {
     const nodes = ontologyInsight?.nodes ?? [];
     const byId = new Map(nodes.map((node) => [node.id, node]));
@@ -296,7 +297,7 @@ export function useTopologyAuthoring({ setRouteState, meaningEditorIntent, meani
       createNodeIntent: false,
     }));
   }, [setRouteState, setCreateNodeOpen]);
-  const canCreateNode = vault.manifest !== null;
+  const canCreateNode = vault.manifest !== null && !vault.example;
   const {
     selectedEdge, setSelectedEdge, edgePanelModel, edgePanelOpen, heldEdgePanelModel,
     setHoverEdge, handleHoverEdge, hoverEdgeCardModel, handleHoverCluster, clusterHoverCardModel,

@@ -74,6 +74,7 @@ export function UnknownDetail({
   answer,
   onAnswerChange,
   answerBlockedReason,
+  answerElsewhere = null,
   onAnswer,
   onSelectSibling,
 }: {
@@ -94,6 +95,8 @@ export function UnknownDetail({
   onAnswerChange: (answer: string) => void;
   /** Why an answer cannot start now, or `null` when it can. */
   answerBlockedReason: string | null;
+  /** No answer can be written here at all (the read-only example): the field is off and this is the way on. */
+  answerElsewhere?: { label: string; onPress: () => void } | null;
   onAnswer: (answer: string, subject: AnswerSubject, today: string) => void;
   onSelectSibling: (row: RecordedUnknown) => void;
 }) {
@@ -158,6 +161,7 @@ export function UnknownDetail({
           answer={answer}
           onAnswerChange={onAnswerChange}
           blockedReason={answerBlockedReason}
+          elsewhere={answerElsewhere}
           onAnswer={onAnswer}
         />
       ) : null}
@@ -221,7 +225,7 @@ export function UnknownDetail({
  * uncertainty section, the answer with its stamp, and the done item when nothing else stays open.
  * The agent writes it; a contradiction keeps the line instead, said under the preview.
  */
-function AnswerField({ row, subject, today, lastOpen, answer, onAnswerChange, blockedReason, onAnswer }: {
+function AnswerField({ row, subject, today, lastOpen, answer, onAnswerChange, blockedReason, elsewhere, onAnswer }: {
   row: RecordedUnknown;
   subject: AnswerSubject;
   today: string;
@@ -229,6 +233,7 @@ function AnswerField({ row, subject, today, lastOpen, answer, onAnswerChange, bl
   answer: string;
   onAnswerChange: (answer: string) => void;
   blockedReason: string | null;
+  elsewhere: { label: string; onPress: () => void } | null;
   onAnswer: (answer: string, subject: AnswerSubject, today: string) => void;
 }) {
   const t = useTranslations('unknowns');
@@ -252,13 +257,14 @@ function AnswerField({ row, subject, today, lastOpen, answer, onAnswerChange, bl
         aria-describedby="unknowns-answer-diff"
         placeholder={t(subject === 'run' ? 'resultPlaceholder' : 'answerPlaceholder')}
         value={answer}
+        disabled={elsewhere !== null}
         onChange={(event) => onAnswerChange(event.target.value)}
         onKeyDown={(event) => {
           if (event.key !== 'Enter' || event.shiftKey || isImeComposing(event)) return;
           event.preventDefault();
           submit();
         }}
-        className="min-h-19 w-full resize-y rounded-card border border-[color:var(--color-border-strong)] bg-[color:var(--color-overlay-1)] px-3 py-2.5 text-body leading-body text-[color:var(--color-text-primary)] placeholder:text-[color:var(--color-text-quaternary)] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[color:var(--color-indigo-focus-ring)]"
+        className="min-h-19 w-full resize-y rounded-card border border-[color:var(--color-border-strong)] bg-[color:var(--color-overlay-1)] px-3 py-2.5 text-body leading-body text-[color:var(--color-text-primary)] placeholder:text-[color:var(--color-text-quaternary)] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[color:var(--color-indigo-focus-ring)] disabled:cursor-not-allowed disabled:opacity-55"
       />
       <p className={cn(quiet, 'mt-3.5 flex min-w-0 items-center gap-2')}>
         {t('diffLabel')}
@@ -302,6 +308,11 @@ function AnswerField({ row, subject, today, lastOpen, answer, onAnswerChange, bl
         </Button>
         {blockedReason ? (
           <p id="unknowns-answer-blocked" className={quiet}>{blockedReason}</p>
+        ) : null}
+        {elsewhere ? (
+          <button type="button" data-testid="unknowns-answer-elsewhere" onClick={elsewhere.onPress} className={cn(controlClass({ shape: 'link', size: 'sm', tone: 'accent' }), 'atlas-touch-floor')}>
+            {elsewhere.label}
+          </button>
         ) : null}
       </div>
     </form>

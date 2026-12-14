@@ -260,14 +260,23 @@
   gap: 6px;
 }
 
-/* The bins */
+/* The bins, and under them the action on the questions a person decides */
+.outcomes {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
 .bins {
   position: relative;
   z-index: 1;
   display: grid;
   min-width: 0;
-  /* One height for the three, at least room for a head, a line and an action. */
-  grid-auto-rows: minmax(96px, 1fr);
+  /* One height for the three: a head and a line, so the band is no taller than the agent beside it. */
+  grid-auto-rows: 1fr;
+  width: 100%;
   overflow: hidden;
   border: 1px solid var(--color-border-soft);
   border-radius: var(--radius-card);

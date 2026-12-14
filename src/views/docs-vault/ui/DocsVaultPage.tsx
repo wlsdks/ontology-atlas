@@ -98,15 +98,16 @@ function DocsVaultContent({
   const [treeToolsHost, setTreeToolsHost] = useState<HTMLDivElement | null>(null);
   const docListPresence = usePanelPresence(!docListCollapsed);
   const docListLeaving = docListToggled && docListCollapsed && docListPresence.mounted;
+  const src = useDocsVaultFolder({ address });
+  const listCollapsedStored = src.stored;
   const toggleDocListCollapsed = useCallback(() => {
     setDocListToggled(true);
     setDocListCollapsedState((collapsed) => {
       const next = !collapsed;
-      storeListCollapsed(next);
+      if (listCollapsedStored) storeListCollapsed(next);
       return next;
     });
-  }, []);
-  const src = useDocsVaultFolder({ address });
+  }, [listCollapsedStored]);
   const {
     handleTogglePin,
     showDesktopWelcome,

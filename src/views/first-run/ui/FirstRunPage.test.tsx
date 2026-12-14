@@ -760,12 +760,15 @@ describe('FirstRunPage', () => {
   describe('the example', () => {
     const example = { source: 'storefront' } as StaticVaultSource;
     afterEach(() => vi.restoreAllMocks());
+    // The session's side: it takes the fetch at the press and opens what arrives.
+    const session = () => vi.fn(async (pending: Promise<StaticVaultSource | null>) => ((await pending) ? 'opened' as const : 'missing' as const));
+    const handed = async (onOpenExample: ReturnType<typeof session>, call: number) => onOpenExample.mock.calls[call]?.[0];
     const follows = (first: HTMLElement, second: HTMLElement) =>
       Boolean(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING);
 
     it('leads the Open group on a first run, fetches the sample only on the press, and hands it on without opening a folder', async () => {
       const load = vi.spyOn(bundledSamples, 'load').mockResolvedValue(example);
-      const onOpenExample = vi.fn();
+      const onOpenExample = session();
       render(<FirstRunPage onOpenExample={onOpenExample} />);
 
       expect(follows(screen.getByTestId('door-example'), screen.getByTestId('door-recent-slot'))).toBe(true);
@@ -774,7 +777,8 @@ describe('FirstRunPage', () => {
 
       fireEvent.click(screen.getByTestId('door-example-open'));
 
-      await waitFor(() => expect(onOpenExample).toHaveBeenCalledWith(example));
+      await waitFor(() => expect(onOpenExample).toHaveBeenCalledTimes(1));
+      await expect(handed(onOpenExample, 0)).resolves.toBe(example);
       expect(load).toHaveBeenCalledWith('storefront', 'ko');
       expect(mocks.vault.open).not.toHaveBeenCalled();
       expect(mocks.vault.openRecent).not.toHaveBeenCalled();
@@ -790,15 +794,15 @@ describe('FirstRunPage', () => {
     it('says a failed fetch on the door, and Try again asks once more', async () => {
       vi.spyOn(bundledSamples, 'load').mockResolvedValue(null);
       const retry = vi.spyOn(bundledSamples, 'retry').mockResolvedValue(example);
-      const onOpenExample = vi.fn();
+      const onOpenExample = session();
       render(<FirstRunPage onOpenExample={onOpenExample} />);
 
       fireEvent.click(screen.getByTestId('door-example-open'));
 
       expect(await screen.findByRole('alert')).toHaveTextContent('loadFailed');
-      expect(onOpenExample).not.toHaveBeenCalled();
       fireEvent.click(screen.getByTestId('door-example-retry'));
-      await waitFor(() => expect(onOpenExample).toHaveBeenCalledWith(example));
+      await waitFor(() => expect(onOpenExample).toHaveBeenCalledTimes(2));
+      await expect(handed(onOpenExample, 1)).resolves.toBe(example);
       expect(retry).toHaveBeenCalledWith('storefront', 'ko');
     });
 

@@ -5,7 +5,7 @@ import { useLocale, useTranslations } from 'use-intl';
 
 import type { AcpEvent, AcpTurnCompletion, AcpTurnStart } from '@/features/acp-session';
 import { deriveOntologyFromVault } from '@/entities/docs-vault';
-import { useDataSourceMode, useLocalVaultState, useVaultSessionIdentityScope } from '@/entities/vault-session';
+import { useDataSourceMode, useLocalVaultActions, useLocalVaultState, useVaultSessionIdentityScope } from '@/entities/vault-session';
 import { OpenVaultCta } from '@/features/docs-vault-local';
 import {
   turnScreen,
@@ -24,8 +24,7 @@ import type { RecordedUnknown } from '@/shared/lib/vault-folder/native-vault/tau
 import { buttonVariants, FeatureStage, PageHeaderBar, useToast, WaitStage } from '@/shared/ui';
 import { ReadFailedStage } from '@/shared/ui/status/read-failed-stage';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
-import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
-import type { AppAddress } from '@/shared/lib/navigation/app-address';
+import { AGENTS_CHAT_ADDRESS, DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import { Link } from '@/shared/ui/routing/link';
 import { PAGE_FRAME, PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from '@/shared/ui/tokens/page-frame';
 import { useChatWidth } from '@/widgets/acp-chat-panel';
@@ -44,6 +43,7 @@ import { sentRowsUnchanged, turnDifference, type TurnDifference } from '../model
 import { arrivalFigure, figureCounts, figureOf, listBlocks, unknownKey, type UnknownFigure } from '../model/unknown-figures';
 import { unknownsField } from '../model/unknowns-field';
 import { unknownsListIndex } from '../model/unknowns-list-index';
+import { useExampleUnknowns } from '../model/example/use-example-unknowns';
 import { useRecordedUnknowns } from '../model/use-recorded-unknowns';
 import { useUnknownsAgent, type UnknownsRequestKind } from '../model/use-unknowns-agent';
 import { UnknownDetail, type UnreadPlace } from './UnknownDetail';
@@ -54,8 +54,6 @@ import type { BinItem } from './OutcomeBin';
 import { UnknownsPipeline } from './UnknownsPipeline';
 import styles from './unknowns-pipeline.module.css';
 
-/** The chat agents tab: this page's turns run in a chat agent, so an MCP-first Agents landing would miss it. */
-const AGENTS_CHAT_ADDRESS: AppAddress = { to: '/$locale/agents/', search: { tab: 'agents' } };
 
 const FIGURE_LABEL = { unread: 'figureUnread', needsRun: 'figureNeedsRun', forYou: 'figureForYou' } as const;
 
@@ -110,17 +108,24 @@ export function UnknownsPage() {
   const t = useTranslations('unknowns');
   const tSwitch = useTranslations('vaultSwitch');
   const tConnect = useTranslations('agentConnect');
+  const tExample = useTranslations('firstRun.example');
   const locale = useLocale();
   const toast = useToast();
   const navigate = useNavigate({ from: '/$locale' });
   const mode = useDataSourceMode();
-  const vault = useLocalVaultState('handle', 'status', 'manifest');
+  const vault = useLocalVaultState('handle', 'status', 'manifest', 'example', 'fileHandles');
+  const { open: openFolder } = useLocalVaultActions();
   const folder = useVaultSessionIdentityScope();
   const rootPath = vault.handle ? getTauriVaultRootPath(vault.handle) ?? null : null;
   // A folder switching for another: the first opening keeps the open-a-folder stage, its button busy.
   const vaultLoading = mode === 'local' && (vault.status === 'opening' || vault.status === 'loading');
   // Read once the folder's own manifest stands, so a switch reads the new folder once, not twice.
-  const { answer, failed, readNow } = useRecordedUnknowns(mode === 'local' && !vaultLoading ? rootPath : null, vault.manifest);
+  const recorded = useRecordedUnknowns(mode === 'local' && !vaultLoading ? rootPath : null, vault.manifest);
+  // The example has no folder for the native reader: its rows come from its bundled documents.
+  const exampleAnswer = useExampleUnknowns(vault.example ? vault.fileHandles : null);
+  const answer = vault.example ? exampleAnswer : recorded.answer;
+  const failed = !vault.example && recorded.failed;
+  const { readNow } = recorded;
   const rows = useMemo(() => answer?.rows ?? [], [answer]);
   const labels = useMemo(() => conceptLabels(vault.manifest?.docs ?? [], locale), [vault.manifest, locale]);
   const counts = useMemo(() => figureCounts(rows), [rows]);
@@ -331,8 +336,9 @@ export function UnknownsPage() {
   };
 
   const dockReady = agent.route === 'agent' && Boolean(agent.runtime && rootPath);
-  const blockedReason = running ? t('turnRunning') : dockReady ? null : tConnect('title');
-  const connectAgent = running || dockReady ? null : { label: tConnect('title'), onPress: () => void navigate(AGENTS_CHAT_ADDRESS) };
+  const blockedReason = vault.example ? t('exampleReadOnly') : running ? t('turnRunning') : dockReady ? null : tConnect('title');
+  const connectAgent = vault.example || running || dockReady ? null : { label: t('settleNeedsAgent'), onPress: () => void navigate(AGENTS_CHAT_ADDRESS) };
+  const answerElsewhere = vault.example ? { label: tExample('openMine'), onPress: () => void openFolder() } : null;
   const dockCoversPage = useViewportBelow(1280) && dockReady && agent.open;
   const knownSlugs = useMemo(() => new Set(labels.keys()), [labels]);
 
@@ -511,6 +517,7 @@ export function UnknownsPage() {
                       answer={answerDraft?.key === currentKey ? answerDraft.text : ''}
                       onAnswerChange={(text) => setAnswerDraft({ key: unknownKey(selected), text })}
                       answerBlockedReason={blockedReason}
+                      answerElsewhere={answerElsewhere}
                       onAnswer={(typed, subject, today) => startAnswer(selected, typed, subject, today)}
                       onSelectSibling={selectRow}
                     />

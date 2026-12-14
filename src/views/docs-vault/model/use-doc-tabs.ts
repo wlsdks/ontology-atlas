@@ -17,7 +17,7 @@ export function useDocTabs({
 }) {
   const { writeAddress } = address;
   const { vaultSlugs, scopedDocSlugs, normalizedQuerySlug, selectedSlug, docsBySlug } = vault;
-  const { recentKey } = src;
+  const { recentKey, stored } = src;
   const locale = useLocale();
   const {
     tabs: openDocTabs,
@@ -30,6 +30,7 @@ export function useDocTabs({
     sourceKey: recentKey,
     validSlugs: vaultSlugs,
     visibleSlugs: scopedDocSlugs,
+    stored,
   });
   // Restore the last active tab once per vault, only after hydration, so the default README
   // does not open first and overwrite `lastActivatedAt`. The restore is settled once the address

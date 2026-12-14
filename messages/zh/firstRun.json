@@ -34,7 +34,9 @@
     "chip": "示例 · 网上商店",
     "openMine": "打开我的文件夹",
     "loadFailed": "示例没有加载成功。请重试，或打开你自己的文件夹。",
-    "retry": "重试"
+    "retry": "重试",
+    "readOnlyLabel": "示例 · 只读",
+    "readOnly": "示例是只读的。修改在你自己的文件夹里进行。"
   },
   "examples": {
     "sales-pipeline": {

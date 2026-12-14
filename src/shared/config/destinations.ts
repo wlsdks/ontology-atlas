@@ -192,6 +192,12 @@ const ORGANIZATION_ONLY: ReadonlySet<DestinationId> = new Set(['today', 'organiz
 
 const CODEBASE_DESTINATIONS: ReadonlyArray<DestinationId> = DESTINATION_IDS.filter((id) => !ORGANIZATION_ONLY.has(id));
 
+/**
+ * The rail of the bundled example: what reads a codebase folder. Wiki, Agents, Harness and Git work
+ * on a folder of one's own, which the example is not.
+ */
+export const EXAMPLE_DESTINATIONS: ReadonlySet<DestinationId> = new Set(['map', 'changes', 'unknowns', 'projects']);
+
 /** `organizationDocuments`: the organization folder holds a document beyond its template and log. */
 type DestinationShape = { map: boolean; wiki: boolean; organization: boolean; organizationDocuments?: boolean };
 

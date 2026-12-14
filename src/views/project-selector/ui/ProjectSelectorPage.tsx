@@ -64,7 +64,7 @@ function ProjectSelectorContent() {
   const selectedSlug = dataSourceMode === "no-folder" ? null : selection;
   const orderedProjects = useMemo(() => selectedFirst(projects, selectedSlug), [projects, selectedSlug]);
   const docs = useVaultDocs();
-  const vault = useLocalVaultState("handle", "status");
+  const vault = useLocalVaultState("example", "handle", "status");
   const tSwitch = useTranslations("vaultSwitch");
   const navRailSettingsSlot = useMemo(
     () => <AppSettingsMenu mode={dataSourceMode} triggerVariant="rail-tile" />,
@@ -187,7 +187,8 @@ function ProjectSelectorContent() {
               })}
             </ul>
             <motion.div layout={reducedMotion ? false : "position"} layoutDependency={setKey} transition={TILE_SPRING}>
-              <NextProjectSection t={t} />
+              {/* The read-only example takes no new project. */}
+              {vault.example ? null : <NextProjectSection t={t} />}
             </motion.div>
           </motion.div>
           )}
