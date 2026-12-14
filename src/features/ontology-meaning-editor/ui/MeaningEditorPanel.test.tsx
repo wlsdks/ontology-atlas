@@ -54,6 +54,18 @@ function pickTarget(query: string) {
 }
 
 describe('MeaningEditorPanel', () => {
+  it('says what is still missing while a relation cannot be saved, and moves to a dependency\'s reason', () => {
+    renderPanel();
+    const step = () => screen.getByTestId('meaning-editor-apply').closest('footer');
+    expect(step()).toHaveTextContent(COPY.nextTarget);
+    pickTarget('mcp');
+    expect(step()).toHaveTextContent(COPY.nextWhy);
+    expect(screen.getByTestId('meaning-editor-why')).toHaveFocus();
+    fireEvent.change(screen.getByTestId('meaning-editor-why'), { target: { value: 'Tool calls pass through it.' } });
+    expect(step()).toHaveTextContent(COPY.keysHint);
+    expect(screen.getByTestId('meaning-editor-apply')).toBeEnabled();
+  });
+
   it('writes a dependency at once on Enter, and only with its reason', async () => {
     const props = renderPanel();
     pickTarget('mcp');

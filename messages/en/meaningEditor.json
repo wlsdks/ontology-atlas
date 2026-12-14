@@ -5,7 +5,7 @@
   "relationHelp": "Saved as one line in the Markdown. Folder validation warns if its target goes missing; it never blocks a write.",
   "target": "Connected concept",
   "targetHelp": "Only concepts already in this folder can be picked. An impact query follows “{relations}” lines only.",
-  "why": "Why this relation exists",
+  "why": "Why this relation exists (optional)",
   "whyHint": "Add the reason when you know it so the next person does not have to infer the line.",
   "relationName": {
     "isA": "Is a kind of",
@@ -54,6 +54,8 @@
   "whyRequired": "Why it depends on it",
   "whyDependsHint": "What breaks in {source} when {target} changes?",
   "thatOne": "that one",
+  "nextTarget": "Choose the concept it connects to.",
+  "nextWhy": "Write the reason to save.",
   "keysHint": "Enter saves.",
   "written": {
     "added": "Relation added: {source} → {target}",

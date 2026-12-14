@@ -45,7 +45,7 @@
     "expandHint": "展开地图"
   },
   "nodeDatasheet": {
-    "noConnections": "尚未记录任何关系 · 关系写在文件顶部的信息块中",
+    "noConnections": "尚未记录任何关系",
     "directLinks": "直接关系 {count, number}",
     "domainCount": "{count, number} 个领域",
     "domainLinks": "与此领域的关系 {count, number} 条",

@@ -106,6 +106,7 @@ export function MeaningEditorPanel({
   const [error, setError] = useState<string | null>(null);
   const relationLabelId = useId();
   const targetRef = useRef<HTMLInputElement>(null);
+  const whyRef = useRef<HTMLTextAreaElement>(null);
 
   /* Reopening reuses this mounted instance, so opening starts from what it was opened for. */
   const [openedWith, setOpenedWith] = useState(`${open}:${initialRelation}:${initialTargetId ?? ''}`);
@@ -137,6 +138,7 @@ export function MeaningEditorPanel({
   );
   const whyRequired = draft?.relation === 'dependsOn';
   const canApply = Boolean(draft && target) && (!whyRequired || Boolean(draft?.why.trim()));
+  const nextStep = !target ? 'nextTarget' : canApply ? 'keysHint' : 'nextWhy';
   const sortedRows = useMemo(
     () =>
       relations.toSorted(
@@ -248,6 +250,7 @@ export function MeaningEditorPanel({
   const chooseTarget = (id: string) => {
     setDraft((current) => (current ? { ...current, targetId: id } : current));
     setQuery(null);
+    if (whyRequired) whyRef.current?.focus();
   };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLElement>) => {
@@ -460,6 +463,7 @@ export function MeaningEditorPanel({
               </p>
             </div>
             <Textarea
+              ref={whyRef}
               label={t(whyRequired ? 'whyRequired' : 'why')}
               className="w-full"
               rows={2}
@@ -487,7 +491,7 @@ export function MeaningEditorPanel({
         <footer className="sticky bottom-0 flex items-center justify-end gap-2 border-t border-[color:var(--map-panel-divider)] bg-[color:var(--map-panel-surface)] px-[var(--map-panel-pad)] py-3">
           {draft ? (
             <>
-              <span className="mr-auto text-label text-[color:var(--map-panel-text-quaternary)]">{t('keysHint')}</span>
+              <span className="mr-auto text-label text-[color:var(--map-panel-text-quaternary)]">{t(nextStep)}</span>
               {relations.length > 0 ? (
                 <Button variant="ghost" onClick={() => setDraft(null)} disabled={saving}>
                   {t('cancel')}
