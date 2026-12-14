@@ -195,9 +195,10 @@ function steadyMb(run, pids, from, to) {
   }));
 }
 
-function peakMb(run, pids) {
+/** The kernel's peak is for a process's life, so `until` (epoch ms) reads the peak reached by then. */
+function peakMb(run, pids, until = Infinity) {
   let peak = null;
-  for (const s of run.samples) for (const pid of pids) {
+  for (const s of run.samples) if (s.t <= until) for (const pid of pids) {
     const value = s.byPid[pid]?.peakMb ?? s.byPid[pid]?.mb;
     if (typeof value === 'number' && (peak === null || value > peak)) peak = value;
   }
@@ -275,6 +276,7 @@ async function measure(shape, files) {
     console.log(`- walk ${name}: ${s.frames} frames, interval p95 ${fmt(s.intervalP95, 'ms')} max ${fmt(s.intervalMax, 'ms')}, rAF work p95 ${fmt(s.workP95, 'ms')} max ${fmt(s.workMax, 'ms')}${s.error ? `, error ${s.error}` : ''}`);
   }
   if (firstPage?.rowPick) console.log(`- row pick ${firstPage.rowPick.label}: first frame ${fmt(firstPage.rowPick.firstFrameMs, 'ms')}, press handled in ${fmt(firstPage.rowPick.pressMs, 'ms')}`);
+  if (at(first, 'libraryNav') !== null) console.log(`- WebView peak before the Library walk ${fmt(peakMb(first, wc, at(first, 'libraryNav')), 'MB')}, by the end of it ${fmt(peakMb(first, wc), 'MB')}`);
   if (libraryMb !== null) console.log(`- WebView with the Library open ${libraryMb.toFixed(0)} MB`);
   console.log(`- processes: app ${mainPid} (peak ${fmt(mainPid ? peakMb(first, [mainPid]) : null, 'MB')}); WebKit ${Object.entries(first.helpers).map(([pid, helper]) => `${helper.kind} ${pid} (peak ${fmt(peakMb(first, [Number(pid)]), 'MB')})`).join(', ')}; children of the app: ${kids.length ? kids.map((pid) => `${first.childNames[pid] || '?'} ${pid} (peak ${fmt(peakMb(first, [pid]), 'MB')})`).join(', ') : 'none'}`);
   for (const [pid, processDetails] of Object.entries(first.extra)) {
