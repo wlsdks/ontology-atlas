@@ -1,0 +1,6 @@
+#!/bin/sh
+# Type check and lint before a push.
+set -e
+pnpm exec tsc -b
+pnpm lint
+node scripts/ci/plan.mjs

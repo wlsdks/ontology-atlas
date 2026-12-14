@@ -31,6 +31,7 @@ import {
   type ToolFilter,
 } from '@/widgets/harness-setup';
 import {
+  HEADER_ACTION_LABEL,
   useHarnessScopes,
   WhereSettingsButton,
   WhereSettingsDialog,
@@ -221,6 +222,9 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
     if (!model) return { key: id, label };
     const count = sectionCount(model, id);
     const problems = sectionProblemCount(model, id);
+    if (count === undefined) {
+      return problems > 0 ? { key: id, label, count: problems, warning: true, ariaLabel: t('tabs.problemsAria', { label, problems }) } : { key: id, label };
+    }
     return { key: id, label, count, warning: problems > 0, ariaLabel: t('tabs.sectionAria', { label, count, problems }) };
   };
   const switcher = door ? null : (
@@ -354,10 +358,11 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
                   size="sm"
                   data-testid="harness-overview-retry"
                   className="border-[color:var(--color-border-soft)] text-[color:var(--color-text-secondary)]"
+                  title={t('reread')}
                   onClick={rereadHarness}
                 >
                   <RefreshCw size={ICON_SIZE.sm} aria-hidden />
-                  <span className="max-sm:sr-only">{t('reread')}</span>
+                  <span className={HEADER_ACTION_LABEL}>{t('reread')}</span>
                 </Button>
               ) : null}
             </>

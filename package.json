@@ -175,6 +175,8 @@
     "test:checks:proof": "node --test scripts/lib/ci/focused-checks-proof.test.mjs",
     "test:checks:changed": "node --test scripts/lib/ci/focused-check-suggestions.test.mjs scripts/ci/suggest-focused-checks.test.mjs scripts/lib/import-graph/test-reach.test.mjs scripts/lib/heavy-slots.test.mjs",
     "test:ci:impact": "node --test scripts/ci/classify-change.test.mjs scripts/ci/plan-base.test.mjs scripts/ci/run-ci-lane.test.mjs scripts/lib/ci/reviewed-main-push.test.mjs scripts/ci/reviewed-main-push.test.mjs",
+    "ci:programs": "node scripts/ci/check-programs.mjs",
+    "ci:programs:check": "node scripts/ci/check-programs.mjs --check",
     "pr:land": "node scripts/landing/pr-land.mjs",
     "main:health": "node scripts/landing/main-health.mjs",
     "pr:queue": "node scripts/landing/pr-land.mjs --queue",
@@ -269,6 +271,7 @@
     "three": "0.187.0",
     "unified": "11.0.5",
     "use-intl": "^4.15.1",
+    "yaml": "2.9.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {

@@ -20,6 +20,14 @@ describe('harnessReadClass', () => {
     expect(harnessReadClass('web/package.json')).toBe('not-allowed');
   });
 
+  it('reads the declared check programs file at its one path only', () => {
+    expect(harnessReadClass('.github/check-programs.yml')).toBe('text');
+    expect(harnessReadClass('.github/check-programs.yaml')).toBe('not-allowed');
+    expect(harnessReadClass('.github/actions/check-programs.yml')).toBe('not-allowed');
+    expect(harnessReadClass('web/.github/check-programs.yml')).toBe('not-allowed');
+    expect(harnessReadClass('../.github/check-programs.yml')).toBe('invalid');
+  });
+
   it('rejects a path that leaves the folder', () => {
     expect(harnessReadClass('../outside.md')).toBe('invalid');
     expect(harnessReadClass('a\\b.md')).toBe('invalid');

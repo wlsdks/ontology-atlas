@@ -1,0 +1,18 @@
+# Generated. Do not edit.
+version: 1
+generator: fixture
+checks:
+  typecheck: pnpm typecheck
+  check-tokens: pnpm check:tokens
+  unit-reached: Unit tests the change reaches
+programs:
+  - command: node scripts/ci/run-ci-lane.mjs --lane=gates
+    checks: [typecheck, check-tokens]
+  - command: node scripts/ci/run-ci-lane.mjs
+    checks: []
+  - command: pnpm exec node scripts/ci/prepush-unit-plan.mjs
+    checks: [unit-reached]
+  - command: tsc -b
+    checks: [typecheck]
+  - command: node scripts/ci/classify-change.mjs
+    checks: []

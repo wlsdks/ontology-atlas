@@ -1,0 +1,6 @@
+version: 1
+checks:
+  typecheck: pnpm typecheck
+programs:
+  - command: node scripts/ci/run-ci-lane.mjs --lane=gates
+    checks: [typecheck, not-declared]

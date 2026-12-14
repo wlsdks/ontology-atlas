@@ -46,14 +46,22 @@ export function fastCheckPlan(paths, { cwd = process.cwd(), scripts, suggestions
   };
 }
 
+/**
+ * Untracked files a lane could read in place of what the pushed HEAD holds: source folders, and
+ * the workflows and hooks `pnpm ci:programs:check` reads.
+ */
+export function untrackedInputs(files) {
+  return files.filter((file) => /^(?:app|src|scripts|tests|mcp|cli|\.github|\.githooks)\//.test(file));
+}
+
 function main(argv) {
   const base = argv.find((arg) => arg.startsWith('--base='))?.slice('--base='.length);
   const output = argv.find((arg) => arg.startsWith('--output='))?.slice('--output='.length);
   if (argv.length !== 2 || !/^[a-f0-9]{40}$/.test(base ?? '') || !output) {
     throw new Error('usage: fast-checks --base=<40-hex-sha> --output=<directory>');
   }
-  const untracked = execFileSync('git', ['ls-files', '--others', '--exclude-standard', '-z'], { encoding: 'utf8' })
-    .split('\0').filter((file) => /^(?:app|src|scripts|tests|mcp|cli)\//.test(file));
+  const untracked = untrackedInputs(execFileSync('git', ['ls-files', '--others', '--exclude-standard', '-z'], { encoding: 'utf8' })
+    .split('\0'));
   if (untracked.length) {
     throw new Error(`Untracked inputs could mask missing files in the pushed HEAD: ${untracked.slice(0, 3).map((file) => JSON.stringify(file)).join(', ')}`);
   }

@@ -1,0 +1,7 @@
+name: Any push
+on: push
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - run: pnpm exec vitest run
