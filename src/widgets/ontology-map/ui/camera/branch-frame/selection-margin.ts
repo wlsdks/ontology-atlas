@@ -111,7 +111,7 @@ function graphSelectionFrame(
   const capped = Math.min(band.maxScale, band.zoomBase * paint.selectZoomMaxRatio);
   const zoom = (element ? elementSelectionZoom : graphSelectionZoom)({
     model, layout: dial.scene.graph!, paint, attention, labels: dial.labels ?? null, measureText, fontFamily, elementLabel,
-    staleByDomain: staleBound(model), medianElementPitch: dial.scene.medianElementPitch, hubCaption: dial.labels?.evidenceUnmeasured?.() ?? null, near, framed: element ? whole : near, domainId,
+    staleByDomain: staleBound(model), medianElementPitch: dial.scene.medianElementPitch, hubCaption: null, near, framed: element ? whole : near, domainId,
     entryScale: band.entryScale, maxScale: inOpenStar ? Math.max(capped, camera.tscale) : capped,
   });
   const farEnds = [...whole].filter((of) => !near.has(of)).flatMap((of) => world.nodeById.get(of) ?? []);
