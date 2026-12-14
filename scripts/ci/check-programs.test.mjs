@@ -15,13 +15,17 @@ import {
   generateCheckPrograms,
   hookLaneCommands,
   isWordPrefix,
+  lanePlatforms,
   normalizedWords,
+  PACKAGE_SCRIPT_BUILDS,
   readCheckProgramInputs,
   scriptCalls,
 } from './check-programs.mjs';
 import { CHECK_PROGRAMS_INPUTS } from '../lib/check-rules/ci.mjs';
 import { importClosure } from '../lib/import-graph/test-reach.mjs';
 import { fastCheckPlan } from '../lib/prepush/fast-checks.mjs';
+import { prepushUnitTests, vitestCommand } from './prepush-unit-plan.mjs';
+import { commandsForLane, SWEPT_VITEST_PROJECTS } from './run-ci-lane.mjs';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const GENERATOR = fileURLToPath(new URL('./check-programs.mjs', import.meta.url));
@@ -94,6 +98,90 @@ describe('which checks share an id', () => {
   });
 });
 
+describe('the one id two commands share by assertion, not by a package script body', () => {
+  const sha = 'a'.repeat(40);
+  const probes = [
+    'src/a.test.ts', 'src/a.test.tsx', 'src/a.spec.ts', 'src/a.spec.tsx', 'src/a.perf.test.ts',
+    'tests/contract/a.contract.test.ts', 'scripts/a.test.mjs', 'mcp/a.test.ts', 'src/a.ts',
+  ];
+  const excludes = (command) => commandWords(command).filter((word) => word.startsWith('--exclude=')).map((word) => word.slice('--exclude='.length));
+  const projects = (command) => commandWords(command).filter((word) => word.startsWith('--project=')).map((word) => word.slice('--project='.length));
+
+  it('selects the same src/ test files on the push as the unit lane\'s affected run, without perf or contract tests', () => {
+    const push = prepushUnitTests({ paths: probes, base: sha, exists: () => true, reach: { testsReaching: () => ({ unit: [] }) } });
+    assert.deepEqual(push, ['src/a.spec.ts', 'src/a.spec.tsx', 'src/a.test.ts', 'src/a.test.tsx']);
+    assert.deepEqual(excludes(vitestCommand(['src/a.test.ts'])).sort(), ['**/*.perf.test.*', 'tests/contract/**']);
+
+    const unit = { mode: 'affected', affected: true, knip: false, contract: 'skip', contractFiles: [], extraCommands: [] };
+    const lane = commandsForLane({ lane: 'unit', plan: { lanes: { unit } }, base: sha, shard: '1/1' });
+    assert.equal(lane.length, 1, lane.join('\n'));
+    assert.match(lane[0], /^pnpm exec vitest run --changed=/);
+    assert.deepEqual(excludes(lane[0]), ['tests/contract/**']);
+    // Perf files belong to the `perf` project alone, so naming every other project leaves them out.
+    assert.deepEqual(projects(lane[0]).sort(), [...SWEPT_VITEST_PROJECTS].sort());
+    assert.ok(!SWEPT_VITEST_PROJECTS.includes('perf'));
+  });
+});
+
+describe('the platform each lane is generated for', () => {
+  const file = parse(generated);
+
+  it('reads each lane\'s platform from the runs-on of the job that calls it', () => {
+    assert.deepEqual(Object.fromEntries(lanePlatforms(inputs.workflowTexts)), {
+      e2e: 'darwin', gates: 'linux', mcp: 'linux', perf: 'linux', static: 'darwin', unit: 'linux', web: 'darwin',
+    });
+  });
+
+  it('leaves out of the gates program the macOS-only check its Linux job skips', () => {
+    const gates = longestEntryChecks(file, 'node scripts/ci/run-ci-lane.mjs --lane=gates');
+    assert.ok(gates.includes('typecheck'));
+    assert.ok(!gates.includes('test-desktop-bridge'));
+  });
+
+  it('fails on a lane whose job runs on a system it cannot name', async () => {
+    await assert.rejects(
+      generateCheckPrograms(withWorkflow('planted.yml', 'on: push\njobs:\n  a:\n    runs-on: ${{ matrix.runner }}\n    steps:\n      - run: node scripts/ci/run-ci-lane.mjs --lane=gates\n')),
+      /planted\.yml: job a calls lane gates on/,
+    );
+  });
+
+  it('fails on one lane that jobs on two systems call', async () => {
+    await assert.rejects(
+      generateCheckPrograms(withWorkflow('planted.yml', 'on: push\njobs:\n  a:\n    runs-on: macos-15\n    steps:\n      - run: node scripts/ci/run-ci-lane.mjs --lane=gates\n')),
+      /lane gates runs on both/,
+    );
+  });
+});
+
+describe('package-script builds a hook or workflow calls', () => {
+  const file = parse(generated);
+  const program = (command) => file.programs.find((entry) => entry.command === command);
+
+  it('declares a build that runs no check with no checks, so Push does not list it as unread', () => {
+    assert.deepEqual(program('pnpm docs-vault:build')?.checks, []);
+    assert.deepEqual(program('pnpm mcp:differential:build')?.checks, []);
+  });
+
+  it('leaves undeclared a build that also verifies what it built', () => {
+    for (const script of ['mcp:build-binary', 'mcp:build-bundle', 'desktop:build:windows']) {
+      assert.equal(PACKAGE_SCRIPT_BUILDS.find((row) => row.script === script)?.runs, 'unread', script);
+      assert.equal(program(`pnpm ${script}`), undefined, script);
+    }
+  });
+
+  it('fails on a build call no row decides', async () => {
+    const planted = { ...withWorkflow('planted.yml', 'on: push\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n      - run: pnpm planted:build\n') };
+    planted.packageScripts = { ...inputs.packageScripts, 'planted:build': 'node scripts/planted.mjs' };
+    await assert.rejects(generateCheckPrograms(planted), /pnpm planted:build/);
+  });
+
+  it('declares no package script that is not a build as running nothing', () => {
+    const empty = file.programs.filter((entry) => /^pnpm [^\s]+$/.test(entry.command) && entry.checks.length === 0);
+    assert.ok(empty.length > 0);
+    for (const entry of empty) assert.match(entry.command, /(?:^pnpm |:)build(?:[-:]|$)/);
+  });
+});
+
 describe('what the CI lanes and the push declare here', () => {
   const file = parse(generated);
 
@@ -132,7 +220,7 @@ describe('coverage of script calls', () => {
 
   it('fails on a lane the runner does not know', async () => {
     await assert.rejects(
-      generateCheckPrograms(withWorkflow('planted.yml', 'on: push\njobs:\n  a:\n    steps:\n      - run: node scripts/ci/run-ci-lane.mjs --lane=planted\n')),
+      generateCheckPrograms(withWorkflow('planted.yml', 'on: push\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n      - run: node scripts/ci/run-ci-lane.mjs --lane=planted\n')),
       /unknown CI lane: planted/,
     );
   });

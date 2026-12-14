@@ -14,8 +14,8 @@ redraws it as the path one change takes, in five stages: Edit, Commit, Push, Pul
 merge. A dashed line marks where the change leaves this computer. Each stage shows its name and a
 count; the selected stage says in one line when it runs and lists what runs there. A pull
 request's CI jobs are grouped by what Atlas can tell from the files: Only in CI, Also before push,
-or Can't tell (the job runs a script Atlas does not read). Atlas reads the same files as today,
-needs no new permission, and runs none of them. Durations, recent CI failures and running checks
+or Can't tell (the job runs a script Atlas does not read). Atlas reads the same files as today plus
+`.github/check-programs.yml`, needs no new permission, and runs none of them. Durations, recent CI failures and running checks
 from the tab come in later slices.
 
 Mockups (dark, token values from `pnpm design:tokens`): **`refined/simplified/S1-push-ko.png`**,
@@ -168,11 +168,13 @@ run one.
   lists its hook, then "Checks it runs", then "Scripts it calls".
 - **A CI job's group:** **Only in CI** when one of its checks is not run before CI, or when it runs
   on Windows while this computer is a Mac (and the reverse). A check counts as run before CI when
-  an Edit, Commit or Push stage runs the same command line (after `pnpm exec`/`npx` and spacing
-  are normalized), the same check script, or the same script path. Otherwise, **Also before push**
-  when every check it runs is matched. Otherwise, **Can't tell**. A tool that matches only with
-  other arguments is noted in the detail ("cargo test runs before push, with other arguments"),
-  never as a match. Pull request lists its jobs in these groups, in that order, each headed by its
+  an Edit, Commit or Push stage runs the same command line after normalizing: `pnpm exec`/`npx`
+  and spacing, and per-run words (`--base=`, `--shard=`, `--changed=` and what follows) cut. A
+  script or check script matches only on the same normalized arguments too. The same tool, script
+  or check script with other arguments is noted in the detail ("cargo test runs before push, with
+  other arguments"), never matched. Otherwise, **Also before push** when every check it runs is
+  matched. Otherwise, **Can't tell**: a command that is not a setup line and names no tool in the
+  table makes its job Can't tell, and never drops the job from the list. Pull request lists its jobs in these groups, in that order, each headed by its
   mark and count; a group with no jobs is not drawn. Rows carry the job name and its workflow file,
   no per-row mark, system chip or command. Marks differ by shape (ring, filled dot, dashed ring),
   never by colour alone, and none is amber: Only in CI is a fact, not a problem.
@@ -325,8 +327,8 @@ stage.
    runs `node scripts/x.mjs`, the groups are Also before push, Only in CI (noted "other
    arguments"), Only in CI (Windows) and Can't tell. *Fails if* matching drops to tool names
    alone (unit test).
-5. **Nothing new is read or run.** Given the scan of this repository, the set of paths read equals
-   today's (`harness-read-scope` tests), and no process is spawned while Checks is drawn
+5. **Nothing new is read or run.** Given the scan of this repository, the set of paths read is
+   today's set plus `.github/check-programs.yml` (`harness-read-scope` tests), and no process is spawned while Checks is drawn
    (`tests/e2e/harness/harness-checks-path.spec.ts`, process-count probe).
 6. **Every row opens.** Given any Git hook, workflow, job or command row, keyboard selection shows
    its detail, and each row has an accessible name (`HarnessSectionView` test plus an axe pass in
@@ -336,6 +338,22 @@ stage.
    groups (e2e spec).
 8. **Ask an agent sends nothing.** Pressing it fills the conversation box with the Only in CI and
    Can't tell jobs by name, and no message leaves until send (existing draft-intent test, extended).
+9. **The programs file cannot drift.** Given a hand edit to `.github/check-programs.yml`, or a
+   changed input (a workflow, `.githooks/pre-push`, `package.json`, the planner or a rule file)
+   without `pnpm ci:programs`, `pnpm ci:programs:check` fails before the push and in CI. An
+   untracked workflow or hook refuses the push, so the local gate reads what CI reads; each lane is
+   generated for the system its job runs on (`scripts/ci/check-programs.test.mjs`,
+   `scripts/lib/prepush/fast-checks.test.mjs`).
+10. **No Can't tell here.** Given this checkout, no pull-request job sits under Can't tell, and
+    every job that runs `run-ci-lane.mjs` is judged against pre-push
+    (`tests/contract/harness/checks-path-this-repository.contract.test.ts`).
+11. **One mark size.** Every mark is drawn at the one `--harness-mark-size` step, the four shapes
+    differ by drawing (fill, stroke, dash) and never by hue, and the token is declared once
+    (`tests/contract/harness/harness-mark-size.contract.test.ts`).
+12. **Motion and fold.** Moving the selection lights the wires it passes nearest first, or darkens
+    them farthest first, over the base motion duration; the first selection and reduced motion draw
+    at once (`lit-trail.test.ts`). A group past twelve rows folds and Show all opens it in place
+    (`ChecksPathView.test.tsx`).
 
 ## Risks
 
@@ -397,3 +415,7 @@ CI. Reverse it by making the first stage with something the default.
   shows two groups. Jobs that run no check are not listed (plan D4). The program correspondence
   file `.github/check-programs.yml` is generated (`pnpm ci:programs`), and drift is checked locally
   and in CI. The harness read scope grows by exactly that one path.
+- 2026-12-14 (review round): criterion 5 counts `.github/check-programs.yml` among the paths read.
+  Criteria 9 to 12 add the drift gate, no Can't tell on this repository, one mark size, and motion
+  and fold. The matching rule now matches a script or check script only on the same normalized
+  arguments, and an unknown non-setup command makes its job Can't tell instead of dropping it.

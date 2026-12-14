@@ -79,7 +79,6 @@ checks:
   test-contracts: pnpm test:contracts
   test-decisions: pnpm test:decisions
   test-design-tokens: pnpm test:design:tokens
-  test-desktop-bridge: pnpm test:desktop:bridge
   test-desktop-check: pnpm test:desktop:check
   test-desktop-runtime: pnpm test:desktop:runtime
   test-dev-checks: pnpm test:dev-checks
@@ -222,7 +221,6 @@ programs:
       - test-claude-hooks
       - test-decisions
       - test-design-tokens
-      - test-desktop-bridge
       - test-desktop-check
       - test-desktop-runtime
       - test-dev-checks
@@ -380,9 +378,13 @@ programs:
       - web-first-vite-deploy-guard
   - command: node scripts/web/indexnow.mjs submit
     checks: []
+  - command: pnpm docs-vault:build
+    checks: []
   - command: pnpm lint
     checks:
       - lint
+  - command: pnpm mcp:differential:build
+    checks: []
   - command: tsc -b
     checks:
       - typecheck
