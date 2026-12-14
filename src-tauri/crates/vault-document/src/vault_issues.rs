@@ -94,9 +94,9 @@ fn identities(document: &LoadedDocument) -> Vec<&str> {
 
 impl VaultIssues {
     /// Every finding about `documents`. `with_messages` is false when only their number matters.
-    pub fn find(
+    pub fn find<T: Copy>(
         documents: &[LoadedDocument],
-        index: &ReferenceIndex<'_>,
+        index: &ReferenceIndex<'_, T>,
         with_messages: bool,
     ) -> Self {
         Self::of(documents, index, with_messages, &Asked::Every)
@@ -104,14 +104,50 @@ impl VaultIssues {
 
     /// The findings about the documents of `slugs` only, each as [`Self::find`] gives it: a call
     /// that reads a few nodes does not gather what every other node shares.
-    pub fn about(documents: &[LoadedDocument], index: &ReferenceIndex<'_>, slugs: &[&str]) -> Self {
+    pub fn about<T: Copy>(
+        documents: &[LoadedDocument],
+        index: &ReferenceIndex<'_, T>,
+        slugs: &[&str],
+    ) -> Self {
         let asked = Asked::Slugs(slugs.iter().copied().collect());
         Self::of(documents, index, true, &asked)
     }
 
-    fn of(
+    /// Every document's duplicate `slug:` and identity findings, the part of [`Self::find`] that
+    /// needs no index: kept, it answers [`Self::about_with`] for any slugs.
+    pub fn duplicates(documents: &[LoadedDocument]) -> Self {
+        let mut found = Self::default();
+        found.add_duplicate_slugs(documents, true, &Asked::Every);
+        found.add_duplicate_identities(documents, true, &Asked::Every);
+        found
+    }
+
+    /// [`Self::about`], with the duplicate findings taken from `duplicates` instead of a pass
+    /// over the vault: a group's message names all its members whoever is asked about.
+    pub fn about_with<T: Copy>(
         documents: &[LoadedDocument],
-        index: &ReferenceIndex<'_>,
+        index: &ReferenceIndex<'_, T>,
+        slugs: &[&str],
+        duplicates: &Self,
+    ) -> Self {
+        let asked: HashSet<&str> = slugs.iter().copied().collect();
+        let mut found = Self::default();
+        found.add_dangling_references(documents, index, true, &Asked::Slugs(asked.clone()));
+        for slug in asked {
+            if let Some(issues) = duplicates.by_slug.get(slug) {
+                found
+                    .by_slug
+                    .entry(slug.to_string())
+                    .or_default()
+                    .extend(issues.iter().cloned());
+            }
+        }
+        found
+    }
+
+    fn of<T: Copy>(
+        documents: &[LoadedDocument],
+        index: &ReferenceIndex<'_, T>,
         with_messages: bool,
         asked: &Asked<'_>,
     ) -> Self {
@@ -137,10 +173,10 @@ impl VaultIssues {
             .push(issue);
     }
 
-    fn add_dangling_references(
+    fn add_dangling_references<T: Copy>(
         &mut self,
         documents: &[LoadedDocument],
-        index: &ReferenceIndex<'_>,
+        index: &ReferenceIndex<'_, T>,
         with_messages: bool,
         asked: &Asked<'_>,
     ) {

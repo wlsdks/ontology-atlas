@@ -78,6 +78,25 @@ impl<'a> CallContext<'a> {
         self.session.referrer_table()
     }
 
+    /// The vault's names of `documents`, kept beside the document cache.
+    pub fn vault_names(
+        &self,
+        documents: &[vault_document::LoadedDocument],
+    ) -> std::sync::Arc<vault_document::VaultNames> {
+        let made = self.session.vault_names().try_of(documents, || {
+            Ok::<_, std::convert::Infallible>(vault_document::VaultNames::new(documents))
+        });
+        match made {
+            Ok(names) => names,
+            Err(never) => match never {},
+        }
+    }
+
+    /// How many times the vault's names were made rather than reused.
+    pub fn vault_names_made(&self) -> usize {
+        self.session.vault_names().made()
+    }
+
     /// The validation's checks kept beside the document cache.
     pub fn kept_checks(&self) -> &crate::tools::KeptChecks {
         self.session.kept_checks()

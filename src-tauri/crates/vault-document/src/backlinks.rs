@@ -1,16 +1,16 @@
 //! Who points at a node: the documents whose relation keys name it, and the ones whose body links
 //! to it. Asked before a rename, a merge or a delete.
 
-use std::borrow::Cow;
 use std::collections::HashMap;
 
 use serde::Serialize;
 
 use crate::frontmatter::Value;
 use crate::loaded_document::{DisplayTitle, FileReadError, LoadedDocument};
-use crate::reference_index::{Names, ReferenceIndex, Resolution};
+use crate::reference_index::{ReferenceIndex, Resolution};
 use crate::relations::neighbor_refs;
 use crate::schema::is_node_uid;
+use crate::vault_names::VaultNames;
 
 /// One document that points at the target.
 #[derive(Debug, Serialize)]
@@ -59,27 +59,12 @@ struct Referral {
 /// per reference and resolved target: r when ambiguity is ignored, up to r × candidates counted.
 #[derive(Debug)]
 pub struct ReferrerTable {
-    index: ReferenceIndex<'static, usize>,
     documents: usize,
     /// The relation keys the referrals came through, each once.
     keys: Vec<&'static str>,
     /// The referrals naming each document, by its place in the vault, in the vault's order of
     /// referring documents and each one's order of references.
     by_target: Vec<Vec<Referral>>,
-}
-
-/// Each document's names, copied so the index outlives the reads, answering with its place.
-fn places(documents: &[LoadedDocument]) -> ReferenceIndex<'static, usize> {
-    ReferenceIndex::of_names(documents.iter().enumerate().map(|(place, document)| {
-        Names {
-            slug: Cow::Owned(document.slug().to_string()),
-            declared: document
-                .frontmatter()
-                .text("slug")
-                .map(|declared| Cow::Owned(declared.to_string())),
-            target: place,
-        }
-    }))
 }
 
 /// The place of the first document with the slug `target_slug` names, or with that slug itself:
@@ -100,27 +85,33 @@ fn target_place(
 
 impl ReferrerTable {
     /// The referrals naming every document, to be kept for many questions.
-    pub fn new(documents: &[LoadedDocument], ambiguous: AmbiguousReferences) -> Self {
-        Self::of(documents, ambiguous, None)
+    pub fn new(
+        documents: &[LoadedDocument],
+        names: &VaultNames,
+        ambiguous: AmbiguousReferences,
+    ) -> Self {
+        Self::of(documents, names, ambiguous, None)
     }
 
     /// The referrals naming `target_slug` alone, for one question: an ambiguous reference counted
     /// for each of its k candidates would otherwise be kept k times.
     pub fn for_target(
         documents: &[LoadedDocument],
+        names: &VaultNames,
         target_slug: &str,
         ambiguous: AmbiguousReferences,
     ) -> Self {
-        Self::of(documents, ambiguous, Some(target_slug))
+        Self::of(documents, names, ambiguous, Some(target_slug))
     }
 
     fn of(
         documents: &[LoadedDocument],
+        names: &VaultNames,
         ambiguous: AmbiguousReferences,
         only: Option<&str>,
     ) -> Self {
-        let index = places(documents);
-        let only = only.map(|target_slug| target_place(&index, documents, target_slug));
+        let index = names.index(documents);
+        let only = only.map(|target_slug| target_place(index, documents, target_slug));
         let mut first_with_slug: HashMap<&str, usize> = HashMap::with_capacity(documents.len());
         let first: Vec<usize> = documents
             .iter()
@@ -174,7 +165,6 @@ impl ReferrerTable {
             }
         }
         Self {
-            index,
             documents: documents.len(),
             keys,
             by_target,
@@ -188,6 +178,7 @@ impl ReferrerTable {
     pub fn find_backlinks<'a>(
         &self,
         documents: &'a [LoadedDocument],
+        names: &VaultNames,
         target_slug: &str,
     ) -> Result<Vec<Backlink<'a>>, FileReadError> {
         debug_assert_eq!(
@@ -195,7 +186,7 @@ impl ReferrerTable {
             self.documents,
             "the reads the table was made from"
         );
-        let target_place = target_place(&self.index, documents, target_slug);
+        let target_place = target_place(names.index(documents), documents, target_slug);
         let resolved_target = target_place
             .and_then(|place| documents.get(place))
             .map_or(target_slug, LoadedDocument::slug);
@@ -278,7 +269,7 @@ mod tests {
     use confined_files::VaultRoot;
 
     use super::*;
-    use crate::{DocumentCache, LoadedVault};
+    use crate::{DocumentCache, LoadedVault, VaultIssues};
 
     /// The backlinks as they were found before the table: every reference of every document
     /// resolved again for each question.
@@ -409,7 +400,19 @@ mod tests {
     fn file_text(seed: &mut u64, place: usize) -> String {
         let mut lines = vec!["---".to_string()];
         if !next(seed).is_multiple_of(3) {
-            lines.push(format!("uid: 00000000-0000-4000-8000-{place:012}"));
+            // Now and then a uid another file holds too, or one it absorbed by a merge.
+            let uid = if next(seed).is_multiple_of(4) {
+                place / 2
+            } else {
+                place
+            };
+            lines.push(format!("uid: 00000000-0000-4000-8000-{uid:012}"));
+            if next(seed).is_multiple_of(5) {
+                let merged = (place + 1) % SLUGS.len();
+                lines.push(format!(
+                    "merged_uids: [\"00000000-0000-4000-8000-{merged:012}\"]"
+                ));
+            }
             lines.push("kind: capability".to_string());
             lines.push(format!("title: T{place}"));
         }
@@ -438,36 +441,94 @@ mod tests {
         lines.join("\n") + "\n"
     }
 
+    /// A vault of some of [`SLUGS`], each file drawn from `vault_seed`.
+    fn plant_vault(vault_seed: u64) -> tempfile::TempDir {
+        let mut seed = vault_seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1;
+        let folder = tempfile::tempdir().expect("folder");
+        for (place, slug) in SLUGS.iter().enumerate() {
+            if next(&mut seed).is_multiple_of(6) {
+                continue;
+            }
+            let path = folder.path().join(format!("{slug}.md"));
+            if let Some(parent) = path.parent() {
+                fs::create_dir_all(parent).expect("folder");
+            }
+            fs::write(path, file_text(&mut seed, place)).expect("file");
+        }
+        folder
+    }
+
+    #[test]
+    fn kept_names_answer_as_a_fresh_index_does() {
+        let names_asked: Vec<&str> = SLUGS.iter().chain(&REFERENCES).copied().collect();
+        let (mut duplicates, mut dangling, mut ambiguous) = (0, 0, 0);
+        for vault_seed in 1..=60u64 {
+            let folder = plant_vault(vault_seed);
+            let root = VaultRoot::open(folder.path()).expect("vault");
+            let vault = LoadedVault::load(&root, &DocumentCache::new()).expect("reads");
+            let documents = vault.documents();
+            let fresh = ReferenceIndex::new(documents);
+            let names = VaultNames::new(documents);
+            for name in &names_asked {
+                let expected = fresh.resolve_typed(&root, name);
+                ambiguous += usize::from(expected.is_err());
+                assert_eq!(
+                    names.resolve_typed(&root, documents, name),
+                    expected,
+                    "vault {vault_seed}, name {name:?}"
+                );
+            }
+            let slugs: Vec<&str> = documents.iter().map(LoadedDocument::slug).collect();
+            let mut asked_sets: Vec<Vec<&str>> = slugs.iter().map(|slug| vec![*slug]).collect();
+            asked_sets.push(slugs.clone());
+            asked_sets.push(vec!["nope", "notes/page", "notes/page"]);
+            for asked in &asked_sets {
+                let expected = VaultIssues::about(documents, &fresh, asked);
+                let kept = names.issues_about(documents, asked);
+                for slug in &slugs {
+                    let issues = expected.for_slug(slug);
+                    duplicates += issues
+                        .iter()
+                        .filter(|issue| issue.code.starts_with("duplicate"))
+                        .count();
+                    dangling += issues
+                        .iter()
+                        .filter(|issue| issue.code.starts_with("dangling"))
+                        .count();
+                    assert_eq!(
+                        kept.for_slug(slug),
+                        issues,
+                        "vault {vault_seed}, {slug:?} among {asked:?}"
+                    );
+                }
+            }
+        }
+        assert!(
+            duplicates > 50 && dangling > 50 && ambiguous > 20,
+            "{duplicates} {dangling} {ambiguous}"
+        );
+    }
+
     #[test]
     fn the_table_finds_the_backlinks_a_fresh_resolution_finds() {
         let targets: Vec<&str> = SLUGS.iter().chain(&REFERENCES).copied().collect();
         let (mut keyed, mut ambiguous_tails) = (0, 0);
         for vault_seed in 1..=60u64 {
-            let mut seed = vault_seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1;
-            let folder = tempfile::tempdir().expect("folder");
-            for (place, slug) in SLUGS.iter().enumerate() {
-                if next(&mut seed).is_multiple_of(6) {
-                    continue;
-                }
-                let path = folder.path().join(format!("{slug}.md"));
-                if let Some(parent) = path.parent() {
-                    fs::create_dir_all(parent).expect("folder");
-                }
-                fs::write(path, file_text(&mut seed, place)).expect("file");
-            }
+            let folder = plant_vault(vault_seed);
             let root = VaultRoot::open(folder.path()).expect("vault");
             let vault = LoadedVault::load(&root, &DocumentCache::new()).expect("reads");
             let documents = vault.documents();
+            let names = VaultNames::new(documents);
             for mode in [AmbiguousReferences::Ignore, AmbiguousReferences::Count] {
-                let table = ReferrerTable::new(documents, mode);
+                let table = ReferrerTable::new(documents, &names, mode);
                 for target in &targets {
-                    let alone = ReferrerTable::for_target(documents, target, mode);
+                    let alone = ReferrerTable::for_target(documents, &names, target, mode);
                     assert_eq!(
-                        format!("{:?}", alone.find_backlinks(documents, target)),
-                        format!("{:?}", table.find_backlinks(documents, target)),
+                        format!("{:?}", alone.find_backlinks(documents, &names, target)),
+                        format!("{:?}", table.find_backlinks(documents, &names, target)),
                         "vault {vault_seed}, target {target:?} alone, {mode:?}"
                     );
-                    let answer = table.find_backlinks(documents, target);
+                    let answer = table.find_backlinks(documents, &names, target);
                     for backlink in answer.iter().flatten() {
                         keyed += usize::from(backlink.matched_keys.is_some());
                         ambiguous_tails += usize::from(backlink.ambiguous_tail.is_some());

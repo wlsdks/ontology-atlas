@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Changed — `get_concepts` keeps the vault's names (2026-12-14)
+
+- `get_concepts` keeps the index of the vault's names, and which documents claim one
+  `slug:` or identity twice, for as long as the vault reads the same, instead of
+  building both from every document on each call; `find_backlinks` shares the same
+  names. Answers are unchanged. On a 50,000-node vault a repeated call takes about
+  80 ms of CPU, from about 170, and the server holds about 9 MB more while the names
+  are kept.
+
 ### Changed — `find_backlinks` keeps who names whom (2026-12-14)
 
 - `find_backlinks` keeps a table of which document each relation key names, made once
