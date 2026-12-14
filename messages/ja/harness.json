@@ -479,13 +479,7 @@
       "ignore": "エージェントに読ませないファイルです",
       "contextHooks": "セッションや依頼の開始時に実行されます",
       "permissions": "聞かずに行うこと、聞いてから行うこと、行わないことを決めます",
-      "blockingHooks": "ツールを使う直前に実行されます",
-      "hooks": "ツールを使った後や回答の終わりに実行されます",
-      "otherHooks": "どの段階にも入らないイベントです",
-      "unwiredHooks": "どの設定からも呼ばれないスクリプトです",
-      "scripts": "チェックを実行するpackage.jsonのスクリプトです",
-      "gitHooks": "コミットやプッシュのときにGitが実行します",
-      "workflows": "プッシュ後にCIで実行されます"
+      "blockingHooks": "ツールを使う直前に実行されます"
     }
   },
   "stageTitle": "エージェントが通る三つの段階を見る",
@@ -512,14 +506,117 @@
   },
   "checks": {
     "title": "エージェントが作業した後に結果を検査するもの",
-    "lead": "変更の後に実行される順に、フック、スクリプト、Gitフック、CIワークフローを表示します。",
+    "lead": "段階を選ぶと、そこで実行されるものが見られます。Atlasはこれらのファイルを読むだけです。",
     "empty": {
       "title": "ここには結果を検査するものがありません",
       "body": "ツールの後のフック、検査スクリプト、Gitフック、CIワークフローが見つかりませんでした。誰かが手で検査を実行したときだけ変更が検査されます。"
     },
     "everyTool": "すべてのツール",
     "showAll": "すべて表示 ({count})",
-    "showFewer": "一部だけ表示"
+    "showFewer": "一部だけ表示",
+    "path": {
+      "aria": "変更を検査する段階",
+      "local": "このコンピューター",
+      "ci": "GitHub (CI)",
+      "stage": {
+        "edit": {
+          "name": "編集",
+          "when": "編集の後や回答の終わりに実行されます。"
+        },
+        "commit": {
+          "name": "コミット",
+          "when": "コミットするときに実行されます。"
+        },
+        "push": {
+          "name": "プッシュ",
+          "when": "コミットがこのコンピューターを離れる前に実行されます。失敗するとプッシュが止まります。"
+        },
+        "pullRequest": {
+          "name": "プルリクエスト",
+          "when": "マージの前にCIが実行します。"
+        },
+        "merged": {
+          "name": "マージ後",
+          "when": "mainへのマージ後、リリース時、または手動で開始したときに実行されます。"
+        }
+      },
+      "count": {
+        "hooks": "フック{count}件",
+        "gitHooks": "Gitフック{count}件",
+        "commands": "コマンド{count}件",
+        "jobs": "ジョブ{count}件",
+        "workflows": "ワークフロー{count}件"
+      },
+      "onlyCi": "CIのみ{count}件",
+      "group": {
+        "checks": "実行する検査",
+        "scripts": "呼び出すスクリプト",
+        "afterPull": "pullやブランチ切り替えの後",
+        "onMain": "mainで",
+        "release": "リリース・手動"
+      },
+      "mark": {
+        "ciOnly": "CIのみ",
+        "partlyLocal": "一部はプッシュ前にも",
+        "local": "プッシュ前にも",
+        "cantTell": "判断できない"
+      },
+      "tool": {
+        "typeCheck": "型チェック",
+        "lint": "リント",
+        "unitTests": "単体テスト",
+        "nodeTests": "Nodeテスト",
+        "browserTests": "ブラウザーテスト",
+        "rustTests": "Rustテスト",
+        "rustLint": "Rustリント",
+        "rustFormat": "Rustフォーマット",
+        "dependencyAudit": "依存関係の監査",
+        "appBuild": "アプリのビルド"
+      },
+      "event": {
+        "pull_request": "プルリクエスト",
+        "pull_request_target": "プルリクエスト（ターゲットブランチ）",
+        "merge_group": "マージキュー",
+        "push": "プッシュ",
+        "pushTo": "{branches}へのプッシュ",
+        "pushTags": "タグ {tags}",
+        "release": "リリース",
+        "schedule": "スケジュール",
+        "workflow_dispatch": "手動",
+        "workflow_call": "別のワークフローからの呼び出し"
+      },
+      "orByHand": "または手動",
+      "whenPaths": "{paths}のいずれかが変わったとき",
+      "whenPathsIgnore": "{paths}だけが変わったときは実行しません",
+      "pathsMore": "{paths}ほか{count}件のパス",
+      "cantTellWhy": "Atlasが読まないスクリプトを実行します。",
+      "ciOnlyWhy": "このコンピューターのどのフックも{commands}を実行しません。",
+      "otherSystem": "{system}で実行され、このコンピューターは{host}です。",
+      "localWhy": "{hook}が同じコマンドを先に実行します。",
+      "alsoLocal": "{checks}はプッシュ前にも実行されます。",
+      "cantTellJob": "このジョブは{script}を実行します。Atlasはスクリプトを読まないため、何を検査するかは分かりません。",
+      "sameToolOtherArgs": "{tool}はプッシュ前にも実行されますが、引数が異なります。",
+      "declared": "{file}によると、これは{checks}を実行します。",
+      "runsNoCheck": "{file}によると、これは検査を実行しません。",
+      "programsUnreadable": "{file}を読めませんでした。ファイルを直してから「ファイルを読み直す」を押してください。",
+      "listMore": "{list}ほか{count}件",
+      "hooksFolder": "Gitが{folder}をフックフォルダーとして使う場合だけ実行されます。",
+      "runsOn": "実行環境",
+      "when": "いつ",
+      "commands": "ファイルに書かれたコマンド",
+      "jobsIn": "ジョブ",
+      "conditional": "条件が成り立つときだけ実行されます。",
+      "readyOnly": "プルリクエストの準備ができると実行されます。",
+      "none": "このリポジトリでは、ここで実行されるものはありません。",
+      "noCi": "このリポジトリには.github/workflowsフォルダーがないため、変更がこのコンピューターを離れた後は何も検査しません。",
+      "unreadable": "このワークフローのYAMLを読めませんでした。ファイルを直してから「ファイルを読み直す」を押してください。",
+      "askPush": "プッシュが見逃すものをエージェントに聞く",
+      "askJob": "プッシュ前に捕まえる方法をエージェントに聞く",
+      "copyCommand": "コマンドをコピー",
+      "askPushPrompt": "{hook}はこのリポジトリでプッシュのたびに実行されます。次のCIジョブは、このフックが実行しない検査を実行します:\n{jobs}\nそれぞれについて、このコンピューターの検査が同じ失敗をプッシュ前に捕まえられるか、できるならその方法を、できないならなぜCIでしか実行できないのか（別のOS、ブラウザーテストなど）を教えてください。ジョブが呼び出すスクリプトを読んでください。Atlasはスクリプトを読みません。まだ何も変更しないでください。",
+      "askJobPrompt": "{workflow}のCIジョブ「{job}」は次を実行しますが、このコンピューターのどのフックもプッシュ前には実行しません:\n{checks}\nファイルに書かれたコマンド:\n{commands}\nこのジョブが捕まえるものをプッシュ前の検査で捕まえられるか、できるならどこで実行するかを教えてください。ジョブが呼び出すスクリプトを読んでください。Atlasはスクリプトを読みません。まだ何も変更しないでください。",
+      "verdictLead": "{mark}。"
+    }
   },
   "info": {
     "label": "説明",

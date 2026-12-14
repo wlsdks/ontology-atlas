@@ -120,7 +120,7 @@ export function buildChecksPath(input: ChecksPathInput): ChecksPath {
   const pushRows = new Map<string, PathRow[]>([
     ['hook', prePush ? [prePush] : []],
     ['checks', pushCommands.filter((row) => row.command.kind === 'check')],
-    ['scripts', pushCommands.filter((row) => row.command.kind === 'script')],
+    ['scripts', pushCommands.filter((row) => row.command.kind === 'script' && !runsNoCheck(row.command.declared))],
   ]);
 
   const workflows = [...input.workflowTexts]
@@ -165,7 +165,7 @@ export function buildChecksPath(input: ChecksPathInput): ChecksPath {
   const stages = [
     stageOf('edit', new Map(), input.editCount, null),
     stageOf('commit', commitRows, commitRows.get('commit')?.length ?? 0, null),
-    stageOf('push', pushRows, pushCommands.filter((row) => row.command.kind !== 'other').length, null),
+    stageOf('push', pushRows, (pushRows.get('checks')?.length ?? 0) + (pushRows.get('scripts')?.length ?? 0), null),
     stageOf('pullRequest', pullRequestRows, jobRows.length, pullRequestRows.get('ciOnly')?.length ?? 0),
     stageOf('merged', mergedRows, mergedPaths.size, null),
   ];
@@ -175,4 +175,9 @@ export function buildChecksPath(input: ChecksPathInput): ChecksPath {
     hasCi: input.workflowTexts.size > 0,
     programs: programsSummary(programs),
   };
+}
+
+/** A script the program file declares with `checks: []` (a planner, a build, a recorder) checks nothing. */
+function runsNoCheck(declared: readonly string[] | null): boolean {
+  return declared !== null && declared.length === 0;
 }
