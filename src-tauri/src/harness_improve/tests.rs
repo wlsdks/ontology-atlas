@@ -355,6 +355,11 @@ fn improve_state_round_trips_with_camel_case_names() {
             chosen: true,
         }],
         partial: vec![Reason::Denied],
+        measured: vec![Measured {
+            kind: Kind::WideSubagent,
+            share: 0.5,
+            unit: MeasureUnit::Tokens,
+        }],
     };
     round_trip(
         &state,
@@ -384,7 +389,8 @@ fn improve_state_round_trips_with_camel_case_names() {
                 "id": "f1", "path": "~/.claude/projects/x/memory", "notes": 7,
                 "changedAtMs": 400, "chosen": true
             }],
-            "partial": ["denied"]
+            "partial": ["denied"],
+            "measured": [{ "kind": "wideSubagent", "share": 0.5, "unit": "tokens" }]
         }),
     );
 }
@@ -537,6 +543,11 @@ fn findings_round_trip_with_camel_case_names() {
             keep_id: "k1".into(),
             judgment: judgment(),
         }],
+        measured: vec![Measured {
+            kind: Kind::LongCall,
+            share: 0.25,
+            unit: MeasureUnit::Minutes,
+        }],
     };
     round_trip(
         &findings,
@@ -549,7 +560,8 @@ fn findings_round_trip_with_camel_case_names() {
             "judgments": [{
                 "keepId": "k1",
                 "judgment": { "kind": "same", "low": 1.5, "high": 3.5, "sessions": 15 }
-            }]
+            }],
+            "measured": [{ "kind": "longCall", "share": 0.25, "unit": "minutes" }]
         }),
     );
 }

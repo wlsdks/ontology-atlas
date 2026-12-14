@@ -233,6 +233,7 @@ pub(crate) fn build(store: &Store, root: &Path, supported: bool) -> ImproveState
             .map(|state| state.memory_folders.clone())
             .unwrap_or_default(),
         partial: repo.map(|state| state.partial).unwrap_or_default(),
+        measured: findings.measured,
     }
 }
 
