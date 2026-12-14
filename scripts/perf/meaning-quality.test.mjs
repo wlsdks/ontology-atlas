@@ -13,14 +13,15 @@ function smallVault() {
     'wiki/defrost': page('Defrost', ['Evaporators run a defrost cycle every 6 hours.']),
     'wiki/fleet': page('Fleet', ['The fleet runs 9 reefer vans for chilled loads.']),
   };
-  const source = '# Log\nChilled loads leave the dock at 6.\n';
   const docs = Object.entries(pages).map(([slug, raw]) => ({ slug, title: slug, frontmatter: app.parseFrontmatter(raw).frontmatter }));
   const claimsBySlug = new Map(Object.entries(pages).map(([slug, raw]) => [slug, app.deskPageClaims(raw)]));
-  const bytes = new TextEncoder().encode(source);
   return {
     docs, claimsBySlug,
-    sources: [{ path: 'sources/log.md', bytes: bytes.length, mtime: 0 }],
-    unitsByPath: new Map([['sources/log.md', app.sourceUnits(bytes, 'sources/log.md').units]]),
+    sources: [{ path: 'sources/log.md', bytes: 41, mtime: 0 }],
+    unitsByPath: new Map([['sources/log.md', [
+      { anchor: 'l1', text: '# Log', kind: 'line' },
+      { anchor: 'l2', text: 'Chilled loads leave the dock at 6.', kind: 'line' },
+    ]]]),
   };
 }
 

@@ -1,3 +1,4 @@
+import { answerSourceText } from "../../answer-source-text";
 import { expect, type Page } from "@playwright/test";
 import { openWikiPlace } from "../wiki-place";
 
@@ -186,6 +187,7 @@ export async function installLibraryCheckBridge(page: Page) {
     },
     { files: { ...LIBRARY_CHECK_VAULT }, rootPath: LIBRARY_CHECK_VAULT_ROOT },
   );
+  await answerSourceText(page);
 }
 
 /**

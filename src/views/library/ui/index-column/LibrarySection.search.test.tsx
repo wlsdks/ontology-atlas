@@ -1,11 +1,12 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { waitFor } from "@/tests/helpers/wait-for";
 import { IntlProvider, useTranslations } from "use-intl";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import enMessages from "../../../../../messages/en.json";
 import { writeLibraryIndexQuery } from "@/shared/lib/preferences/library-preferences";
 import type { LibraryUiModel } from "@/features/library";
+import type { SourceUnit } from "@/shared/lib/library/source-text-client";
 import { LibrarySection } from "./LibrarySection";
 
 const index = vi.hoisted(() => ({ hits: undefined as Array<{ path: string; rank: number }> | undefined }));
@@ -18,30 +19,27 @@ vi.mock("@/shared/lib/vault-folder/vault-index/use-vault-index-hits", () => ({
  * opened, captioning with an address that is not the unit's own, and truncating a folder silently.
  */
 
-const SETTLEMENT = [
-  "# Settlement Policy",
-  "",
-  "## Settlement cycle",
-  "",
-  "Card payments settle on T+2 business days. Bank transfers settle same day when",
-  "the transfer clears before 15:00 KST, and on the next business day otherwise.",
-].join("\n");
+const reads = vi.hoisted(() => ({ units: vi.fn() }));
+vi.mock("@/shared/lib/library/source-text-client", () => ({ readSourceUnits: reads.units }));
 
-const FEES = "method,region,note\ncard_domestic,KR,T+2\nbank_transfer,KR,same day\n";
+const SETTLEMENT: SourceUnit[] = [
+  { anchor: "l1", kind: "line", text: "# Settlement Policy" },
+  { anchor: "l3", kind: "line", text: "## Settlement cycle" },
+  { anchor: "l5", kind: "line", text: "Card payments settle on T+2 business days. Bank transfers settle same day when" },
+  { anchor: "l6", kind: "line", text: "the transfer clears before 15:00 KST, and on the next business day otherwise." },
+];
 
-/** A handle that behaves like the folder walk's, for the two calls the reader makes. */
-function handleFor(text: string): FileSystemFileHandle {
-  const bytes = new TextEncoder().encode(text);
-  return {
-    getFile: async () => ({
-      arrayBuffer: async () => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
-    }),
-  } as unknown as FileSystemFileHandle;
-}
+const FEES: SourceUnit[] = [
+  { anchor: "r1", kind: "row", text: "method,region,note" },
+  { anchor: "r2", kind: "row", text: "card_domestic,KR,T+2" },
+  { anchor: "r3", kind: "row", text: "bank_transfer,KR,same day" },
+];
+
+type Files = ReadonlyMap<string, SourceUnit[] | Promise<never>>;
 
 const SOURCES = [
-  { path: "sources/fee-schedule.csv", name: "fee-schedule.csv", format: "csv", bytes: FEES.length, mtime: 1, state: "not-compiled", citedBy: [] },
-  { path: "sources/settlement-policy.txt", name: "settlement-policy.txt", format: "txt", bytes: SETTLEMENT.length, mtime: 1, state: "not-compiled", citedBy: [] },
+  { path: "sources/fee-schedule.csv", name: "fee-schedule.csv", format: "csv", bytes: 63, mtime: 1, state: "not-compiled", citedBy: [] },
+  { path: "sources/settlement-policy.txt", name: "settlement-policy.txt", format: "txt", bytes: 200, mtime: 1, state: "not-compiled", citedBy: [] },
 ];
 
 function modelWith(sources: typeof SOURCES, wikiPages: unknown[] = [], verdicts: Map<string, unknown> = new Map()): LibraryUiModel {
@@ -63,7 +61,6 @@ function modelWith(sources: typeof SOURCES, wikiPages: unknown[] = [], verdicts:
 }
 
 function Harness({
-  handles,
   onOpenSource = () => {},
   sources = SOURCES,
   wikiPages = [],
@@ -72,7 +69,6 @@ function Harness({
   selectedSourceAnchor = null,
   segment = "sources" as const,
 }: {
-  handles: Map<string, FileSystemFileHandle>;
   onOpenSource?: (row: { path: string }, anchor?: string) => void;
   sources?: typeof SOURCES;
   wikiPages?: unknown[];
@@ -90,8 +86,8 @@ function Harness({
       selectedSourceAnchor={selectedSourceAnchor}
       onSelect={() => {}}
       onOpenSource={onOpenSource}
-      sourceHandles={handles}
       vaultScope="folder-a"
+      vaultRootPath="/folder-a"
       onAddFiles={() => {}}
       onFindDocuments={() => {}}
       onImportFromService={() => {}}
@@ -103,7 +99,13 @@ function Harness({
   );
 }
 
-function renderWith(props: Parameters<typeof Harness>[0]) {
+/** `files` is the folder on disk: a file outside it cannot be read, and a pending one never lands. */
+function renderWith({ files, ...props }: Parameters<typeof Harness>[0] & { files: Files }) {
+  reads.units.mockImplementation(async (_root: string, path: string) => {
+    const units = files.get(path);
+    if (!units) throw new Error("No such file or directory (os error 2)");
+    return { units: await units };
+  });
   return render(
     <IntlProvider locale="en" messages={enMessages} timeZone="UTC">
       <Harness {...props} />
@@ -111,26 +113,29 @@ function renderWith(props: Parameters<typeof Harness>[0]) {
   );
 }
 
-const bothHandles = () =>
-  new Map<string, FileSystemFileHandle>([
-    ["sources/fee-schedule.csv", handleFor(FEES)],
-    ["sources/settlement-policy.txt", handleFor(SETTLEMENT)],
-  ]);
+const BOTH: Files = new Map([
+  ["sources/fee-schedule.csv", FEES],
+  ["sources/settlement-policy.txt", SETTLEMENT],
+]);
 
-/** One file whose read never lands, so the reading phase can be held open. */
-const pendingHandles = () =>
-  new Map<string, FileSystemFileHandle>([
-    ["sources/settlement-policy.txt", handleFor(SETTLEMENT)],
-    [
-      "sources/fee-schedule.csv",
-      { getFile: () => new Promise(() => {}) } as unknown as FileSystemFileHandle,
-    ],
-  ]);
+let land: Array<() => void> = [];
+/** One file whose read does not land while the case runs, so the reading phase can be held open. */
+const pending = (): Files => new Map<string, SourceUnit[] | Promise<never>>([
+  ["sources/settlement-policy.txt", SETTLEMENT],
+  ["sources/fee-schedule.csv", new Promise<never>((_resolve, reject) => { land.push(() => reject(new Error("released"))); })],
+]);
+
+// Every search on the page shares the same few reads, so a case gives back the one it held.
+afterEach(() => {
+  for (const release of land) release();
+  land = [];
+});
 
 beforeEach(() => {
   // Module memory, so one case's query would otherwise reach the next case's mount.
   writeLibraryIndexQuery("", "");
   index.hits = undefined;
+  reads.units.mockReset();
 });
 
 describe("the wiki list searches inside pages through the app's index", () => {
@@ -141,32 +146,30 @@ describe("the wiki list searches inside pages through the app's index", () => {
 
   it("lists a page whose body matched in the index, however its title reads", async () => {
     index.hits = [{ path: "wiki/beta.md", rank: -1 }];
-    renderWith({ handles: new Map(), wikiPages: pages, segment: "wiki" });
+    renderWith({ files: new Map(), wikiPages: pages, segment: "wiki" });
     fireEvent.change(screen.getByTestId("library-search"), { target: { value: "quillwort" } });
     await waitFor(() => expect(screen.getByTestId("library-wiki-wiki/beta")).toBeInTheDocument());
     expect(screen.queryByTestId("library-wiki-wiki/alpha")).toBeNull();
   });
 
   it("finds a Markdown source by its text through the index, never by reading it", async () => {
-    const read = vi.fn();
-    const handles = new Map([["sources/notes.md", { getFile: read } as unknown as FileSystemFileHandle]]);
     const sources = [{ path: "sources/notes.md", name: "notes.md", format: "md", bytes: 10, mtime: 1, state: "not-compiled", citedBy: [] }];
     index.hits = [{ path: "sources/notes.md", rank: -1 }];
-    renderWith({ handles, sources, segment: "sources" });
+    renderWith({ files: new Map([["sources/notes.md", SETTLEMENT]]), sources, segment: "sources" });
     fireEvent.change(screen.getByTestId("library-search"), { target: { value: "quillwort" } });
     await waitFor(() => expect(screen.getByTestId("library-source-sources/notes.md")).toBeInTheDocument());
-    expect(read).not.toHaveBeenCalled();
+    expect(reads.units).not.toHaveBeenCalled();
   });
 
   it("matches titles, summaries and tags when there is no index, as on the web", async () => {
-    renderWith({ handles: new Map(), wikiPages: pages, segment: "wiki" });
+    renderWith({ files: new Map(), wikiPages: pages, segment: "wiki" });
     fireEvent.change(screen.getByTestId("library-search"), { target: { value: "ledger" } });
     await waitFor(() => expect(screen.getByTestId("library-wiki-wiki/alpha")).toBeInTheDocument());
     expect(screen.queryByTestId("library-wiki-wiki/beta")).toBeNull();
   });
 
   it("finds a page by its summary when there is no index", async () => {
-    renderWith({ handles: new Map(), wikiPages: pages, segment: "wiki" });
+    renderWith({ files: new Map(), wikiPages: pages, segment: "wiki" });
     fireEvent.change(screen.getByTestId("library-search"), { target: { value: "quillwort" } });
     await waitFor(() => expect(screen.getByTestId("library-wiki-wiki/beta")).toBeInTheDocument());
     expect(screen.queryByTestId("library-wiki-wiki/alpha")).toBeNull();
@@ -175,7 +178,7 @@ describe("the wiki list searches inside pages through the app's index", () => {
 
 describe("the index search reads the sources", () => {
   it("finds a phrase that is in the file and not in any path, and captions it with the unit’s own address", async () => {
-    renderWith({ handles: bothHandles() });
+    renderWith({ files: BOTH });
 
     /*
      * Before the keystroke the matches line is present and empty, so the height is reserved and only the
@@ -211,14 +214,7 @@ describe("the index search reads the sources", () => {
      * while a second file is still in flight — *not read yet* and *not there* are
      * different facts, and only one of them is a search result.
      */
-    const handles = new Map<string, FileSystemFileHandle>([
-      ["sources/settlement-policy.txt", handleFor(SETTLEMENT)],
-      [
-        "sources/fee-schedule.csv",
-        { getFile: () => new Promise(() => {}) } as unknown as FileSystemFileHandle,
-      ],
-    ]);
-    renderWith({ handles });
+    renderWith({ files: pending() });
 
     fireEvent.change(screen.getByTestId("library-search"), { target: { value: "T+2" } });
 
@@ -245,14 +241,13 @@ describe("the index search reads the sources", () => {
      */
     expect(line).toHaveAttribute("aria-live", "polite");
     const counter = line.querySelector("[aria-hidden]");
-    /* `0/2` here: the reads run in path order and this fixture's first file is the one
-       that never lands. The fact under test is where the number lives, not its value. */
-    expect(counter?.textContent).toContain("0/2");
+    // The other file landed while this one is held: reads run side by side.
+    expect(counter?.textContent).toContain("1/2");
   });
 
   it("sends the caption’s press to the file at that unit, not to the top of the pane", async () => {
     const onOpenSource = vi.fn();
-    renderWith({ handles: bothHandles(), onOpenSource });
+    renderWith({ files: BOTH, onOpenSource });
 
     fireEvent.change(screen.getByTestId("library-search"), { target: { value: "T+2" } });
     await waitFor(() => {
@@ -276,7 +271,7 @@ describe("the index search reads the sources", () => {
   });
 
   it("keeps matching paths, so a filename search works while the files are being read", async () => {
-    renderWith({ handles: new Map() });
+    renderWith({ files: new Map() });
     fireEvent.change(screen.getByTestId("library-search"), { target: { value: "fee-schedule" } });
     await waitFor(() => {
       expect(screen.getByTestId("library-source-sources/fee-schedule.csv")).toBeTruthy();
@@ -295,15 +290,12 @@ describe("the index search reads the sources", () => {
       path: `sources/note-${String(index).padStart(3, "0")}.txt`,
       name: `note-${index}.txt`,
       format: "txt",
-      bytes: SETTLEMENT.length,
+      bytes: 200,
       mtime: 1,
       state: "not-compiled",
       citedBy: [],
     }));
-    const handles = new Map<string, FileSystemFileHandle>(
-      many.map((row) => [row.path, handleFor(SETTLEMENT)] as const),
-    );
-    renderWith({ handles, sources: many as unknown as typeof SOURCES });
+    renderWith({ files: new Map(many.map((row) => [row.path, SETTLEMENT] as const)), sources: many as unknown as typeof SOURCES });
 
     fireEvent.change(screen.getByTestId("library-search"), { target: { value: "T+2" } });
     await waitFor(() => {
@@ -318,7 +310,7 @@ describe("the index search reads the sources", () => {
      * Filtering on `matches || hits` alone would drop every row whose read has not landed; an unread
      * file is neither a match nor a miss.
      */
-    renderWith({ handles: pendingHandles() });
+    renderWith({ files: pending() });
     fireEvent.change(screen.getByTestId("library-search"), { target: { value: "T+2" } });
 
     await waitFor(() => {
@@ -339,7 +331,7 @@ describe("the index search reads the sources", () => {
     /* `sourcePaths` because the wiki half draws its shelf before a query is typed, and
        the shelf reads each page's freshness from them. */
     const pages = [{ slug: "alpha", title: "Alpha", createdBy: "agent:claude", sourcePaths: [] }];
-    const reading = renderWith({ handles: pendingHandles(), wikiPages: pages, segment: "wiki" });
+    const reading = renderWith({ files: pending(), wikiPages: pages, segment: "wiki" });
     fireEvent.change(screen.getByTestId("library-search"), { target: { value: "T+2" } });
     await waitFor(() => {
       expect(screen.getByTestId("library-search-matches")).toHaveAttribute("data-phase", "reading");
@@ -348,7 +340,7 @@ describe("the index search reads the sources", () => {
     reading.unmount();
 
     // Once every file has been read, the same note is an answer and prints.
-    renderWith({ handles: bothHandles(), wikiPages: pages, segment: "wiki" });
+    renderWith({ files: BOTH, wikiPages: pages, segment: "wiki" });
     fireEvent.change(screen.getByTestId("library-search"), { target: { value: "T+2" } });
     await waitFor(() => {
       expect(screen.getByTestId("library-search-other-half-note")).toHaveTextContent("Show 2 sources");
@@ -357,7 +349,7 @@ describe("the index search reads the sources", () => {
 
   it("says which passage it opens, and which one the reader is standing on", async () => {
     renderWith({
-      handles: bothHandles(),
+      files: BOTH,
       selectedSourcePath: "sources/settlement-policy.txt",
       selectedSourceAnchor: "l5",
     });
@@ -380,14 +372,14 @@ describe("the index search reads the sources", () => {
   it("comes back holding the question, so a door does not cost a retype", () => {
     /* Pressing the Agents door from a blocked step and returning through the rail must not cost a retype. */
     writeLibraryIndexQuery("folder-a", "T+2");
-    const held = renderWith({ handles: bothHandles() });
+    const held = renderWith({ files: BOTH });
     expect(screen.getByTestId("library-search")).toHaveValue("T+2");
     held.unmount();
 
     // Another folder's question is its own: the scope is what separates them, and a
     // folder that closed can never match again.
     writeLibraryIndexQuery("folder-b", "T+2");
-    renderWith({ handles: bothHandles() });
+    renderWith({ files: BOTH });
     expect(screen.getByTestId("library-search")).toHaveValue("");
     writeLibraryIndexQuery("", "");
   });
@@ -399,7 +391,7 @@ describe("the index search reads the sources", () => {
  */
 describe("a search with no match on either half", () => {
   it("prints one sentence naming the word under the sources list", async () => {
-    renderWith({ handles: bothHandles() });
+    renderWith({ files: BOTH });
     fireEvent.change(screen.getByTestId("library-search"), { target: { value: "qzqzqz" } });
     await waitFor(() => {
       expect(screen.getByTestId("library-search-matches")).toHaveAttribute("data-phase", "ready");
@@ -411,7 +403,7 @@ describe("a search with no match on either half", () => {
   it("prints the same sentence where the first page would be", async () => {
     // A wiki with a page: the sentence belongs to the list, not to the "no pages yet" state.
     renderWith({
-      handles: bothHandles(),
+      files: BOTH,
       segment: "wiki",
       wikiPages: [{ slug: "wiki/sash", title: "Sash frames", sourcePaths: [], createdBy: "agent:claude", compiledAt: null }],
     });
@@ -426,7 +418,7 @@ describe("a search with no match on either half", () => {
   });
 
   it("stays silent while the files are still being read, and when something matched", async () => {
-    renderWith({ handles: bothHandles() });
+    renderWith({ files: BOTH });
     fireEvent.change(screen.getByTestId("library-search"), { target: { value: "T+2" } });
     await waitFor(() => {
       expect(screen.getByTestId("library-search-matches")).toHaveAttribute("data-phase", "ready");

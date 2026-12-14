@@ -9,7 +9,6 @@ const citation = (sourceHash: string | null, truncated = false): WikiCitation =>
   sourceHash,
   truncated,
   compiledDay: 1,
-  page: 0,
 });
 
 describe('judgeSource', () => {

@@ -74,7 +74,7 @@ export function LibraryDocumentColumn({
     selectedAnswer, answerHistory, answerRefreshButtonRef, articleScrollRef, activeHeadingSlug,
     backToTop, reportSpy, reportBackToTop, reportAdvisoryOpen, setReportAdvisoryOpen,
     handleReportHeadingNavigate, outlineHeadings, handleHeadingNavigate, vaultSlugs, getDocContent,
-    resolveImage, linkTargets, neighbours, recordedHash, sourceHandles,
+    resolveImage, linkTargets, neighbours, recordedHash,
   } = reader;
   const { handleOpenSource } = sources;
   const {
@@ -288,7 +288,7 @@ export function LibraryDocumentColumn({
         <WikiCitationPopover
           key={selectedWikiDoc.slug}
           ref={citationPopoverRef}
-          sourceHandles={sourceHandles}
+          rootPath={nativeVaultRootPath}
           recordedHash={recordedHash}
           listedBytes={listedBytes}
           canReveal={nativeVaultRootPath !== null}

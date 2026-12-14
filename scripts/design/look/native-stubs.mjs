@@ -38,6 +38,7 @@ function recordingPage() {
       navigated = true;
     },
     setViewportSize: async () => {},
+    exposeFunction: async () => {},
     getByTestId: () => locator,
   };
   return { page, scripts, navigated: () => navigated };
