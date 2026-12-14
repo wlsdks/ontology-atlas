@@ -258,3 +258,8 @@ export function parityPlaces(headings: readonly ScopeRowHeading[]): ParityPlace[
     };
   });
 }
+
+/** The rows a merged list draws for these headings: one per script across tools, per place. */
+export function parityRowCount(headings: readonly ScopeRowHeading[]): number {
+  return parityPlaces(headings).reduce((sum, place) => sum + place.rows.length, 0);
+}
