@@ -1,5 +1,29 @@
 /** CI planning and landing: the impact planner, Playwright allocation, pre-push, the lander, and this advisor itself. */
 
+import { fileURLToPath } from 'node:url';
+
+import { importClosure } from '../import-graph/test-reach.mjs';
+
+const REPOSITORY_ROOT = fileURLToPath(new URL('../../../', import.meta.url));
+
+function exactPath(path) {
+  return new RegExp(`^${path.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`);
+}
+
+/**
+ * What `.github/check-programs.yml` is generated from: every module the generator imports, the
+ * rule files it reads by listing, the hook and workflows it scans, the package scripts it resolves
+ * and the file itself.
+ */
+const CHECK_PROGRAMS_INPUTS = Object.freeze([
+  ...[...importClosure(['scripts/ci/check-programs.mjs', 'scripts/ci/check-programs.test.mjs'], REPOSITORY_ROOT)].sort().map(exactPath),
+  /^scripts\/lib\/check-rules\//,
+  /^\.githooks\/pre-push$/,
+  /^\.github\/workflows\/[^/]+\.ya?ml$/,
+  /^\.github\/check-programs\.yml$/,
+  /^package\.json$/,
+]);
+
 /**
  * The one list of files that ARE the CI planner. `classify-change.mjs` imports it as its full-plan
  * trigger (PLANNER_SURFACE), so that promise and the `test:ci:impact` rule cannot drift apart. The
@@ -50,6 +74,12 @@ export const rules = [
     command: 'pnpm test:ci:impact',
     reason: 'CI impact planner, executor, or workflow wiring changed',
     matches: [...CI_PLANNER_SURFACE_PATTERNS, ...BROWSER_EXECUTION_SURFACE_PATTERNS],
+  },
+  {
+    order: 75,
+    command: 'node --test scripts/ci/check-programs.test.mjs',
+    reason: 'the declared check programs file is generated from these; a stale one misgroups CI jobs on Harness › Checks',
+    matches: CHECK_PROGRAMS_INPUTS,
   },
   {
     order: 80,
