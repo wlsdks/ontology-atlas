@@ -30,6 +30,7 @@ export function RecentlyWritten({
   sourceExists,
   onOpenPage,
   firstStep,
+  needsAgent,
   reserve,
   t,
 }: {
@@ -39,6 +40,8 @@ export function RecentlyWritten({
   onOpenPage: (slug: string) => void;
   /** The write button's label, when the app can press it; null on the web. */
   firstStep: string | null;
+  /** The write button waits for a coding agent, so the first step asks for one before the press. */
+  needsAgent: boolean;
   /** Keep five rows of height while pages may still arrive. */
   reserve: boolean;
   t: ReturnType<typeof useTranslations<"library">>;
@@ -50,7 +53,9 @@ export function RecentlyWritten({
         <h3 id="sources-recent-title" className="text-body-lg font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">
           {t("sourcesHome.recent.title")}
         </h3>
-        <span className="text-label leading-label text-[color:var(--color-text-tertiary)]">{t("sourcesHome.recent.order")}</span>
+        {pages.length > 0 || reserve ? (
+          <span className="text-label leading-label text-[color:var(--color-text-tertiary)]">{t("sourcesHome.recent.order")}</span>
+        ) : null}
       </div>
       {pages.length > 0 || reserve ? (
         <ol className="flex flex-col" style={{ minHeight: reserve ? RECENT_PAGE_COUNT * RECENT_ROW_PX : undefined }}>
@@ -91,7 +96,7 @@ export function RecentlyWritten({
       ) : anyPage ? (
         <p className="px-4 py-4 text-body leading-body text-[color:var(--color-text-tertiary)]">{t("sourcesHome.recent.empty")}</p>
       ) : firstStep !== null ? (
-        <FirstPageSteps action={firstStep} t={t} />
+        <FirstPageSteps action={firstStep} needsAgent={needsAgent} t={t} />
       ) : (
         <p className="max-w-[62ch] px-4 py-4 text-body leading-body text-[color:var(--color-text-tertiary)]">{t("sourcesHome.recent.none")}</p>
       )}
@@ -100,9 +105,9 @@ export function RecentlyWritten({
 }
 
 /** Three steps side by side: the press, the agent reading, and the page that lands here. */
-function FirstPageSteps({ action, t }: { action: string; t: ReturnType<typeof useTranslations<"library">> }) {
+function FirstPageSteps({ action, needsAgent, t }: { action: string; needsAgent: boolean; t: ReturnType<typeof useTranslations<"library">> }) {
   const steps = [
-    { Icon: Sparkles, text: t("sourcesHome.recent.steps.press", { action }) },
+    { Icon: Sparkles, text: t(needsAgent ? "sourcesHome.recent.steps.connectThenPress" : "sourcesHome.recent.steps.press", { action }) },
     { Icon: FileText, text: t("sourcesHome.recent.steps.read") },
     { Icon: BookOpen, text: t("sourcesHome.recent.steps.write") },
   ];
