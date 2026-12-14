@@ -43,6 +43,7 @@ import { HarnessConnectSource } from './HarnessConnectSource';
 import { HarnessGrantSource } from './HarnessGrantSource';
 import { HarnessRebindSource } from './HarnessRebindSource';
 import { HarnessSkippedLine } from './HarnessSkippedLine';
+import { ConflictsHeaderActions } from './conflicts/ConflictsHeaderActions';
 import { HarnessConflictsView } from './conflicts/HarnessConflictsView';
 import { HarnessImproveView } from './improve/HarnessImproveView';
 import { ImproveFirstCheckNotice } from './improve/ImproveFirstCheckNotice';
@@ -351,6 +352,7 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
           door ? null : (
             <>
               {chip}
+              {view === 'conflicts' ? <ConflictsHeaderActions conflicts={conflicts} /> : null}
               {section !== null ? <WhereSettingsButton onClick={() => setWhereRequest({})} /> : null}
               {section !== null && reportState.status === 'ready' ? (
                 <Button

@@ -179,8 +179,9 @@ describe('conflictNote', () => {
 
 describe('settledPairs', () => {
   type Answer = Parameters<typeof settledPairs>[0];
+  const rows = (...branches: string[]) => branches.map((branch) => ({ branch, path: null, agent: null, ahead: null }));
   const answer = (patch: Partial<Answer> = {}): Answer => ({
-    state: 'read', readAtMs: 0, base: 'main', branches: 2, compared: ['feat/a', 'feat/b', 'main'], pairs: [], clean: [], untried: [], ...patch,
+    state: 'read', readAtMs: 0, base: 'main', branches: 2, compared: rows('feat/a', 'feat/b'), pairs: [], clean: [], untried: [], ...patch,
   });
   const before = answer({ pairs: [pair([file('x.ts')])] });
   const ids = (next: Answer, previous = before) => settledPairs(previous, next).map(({ id }) => id);
@@ -191,8 +192,8 @@ describe('settledPairs', () => {
 
   it('says nothing of a branch that was not compared: its worktree went, switched or stopped in a rebase', () => {
     expect(ids(answer({ compared: [] }))).toEqual([]);
-    expect(ids(answer({ compared: ['feat/a', 'main'] }))).toEqual([]);
-    expect(ids(answer({ compared: ['feat/a', 'b 1234567', 'main'] }))).toEqual([]);
+    expect(ids(answer({ compared: rows('feat/a') }))).toEqual([]);
+    expect(ids(answer({ compared: rows('feat/a', 'b 1234567') }))).toEqual([]);
   });
 
   it('says nothing of a pair that still collides or was left untried', () => {
@@ -203,7 +204,7 @@ describe('settledPairs', () => {
   it('says nothing of a base branch that is not the one compared now', () => {
     const onMain = answer({ pairs: [pair([], { b: side('main', { path: null }), bIsBase: true })] });
     expect(ids(answer(), onMain)).toEqual(['p']);
-    expect(ids(answer({ base: 'develop', compared: ['develop', 'feat/a', 'feat/b'] }), onMain)).toEqual([]);
+    expect(ids(answer({ base: 'develop', compared: rows('feat/a', 'feat/b') }), onMain)).toEqual([]);
   });
 
   it('says nothing when a collision on one of its files is now told at the base branch', () => {

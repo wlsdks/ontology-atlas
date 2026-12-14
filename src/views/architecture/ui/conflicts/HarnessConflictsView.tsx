@@ -4,9 +4,10 @@ import { useFormatter, useNow, useTranslations } from 'use-intl';
 import type { ConflictsAnswer, HarnessConflicts } from '@/entities/harness-conflicts';
 import type { ConflictPair, HarnessConflictsRead, UntriedPair } from '@/shared/lib/harness-conflicts/tauri-harness-conflicts';
 import { cn } from '@/shared/lib/cn';
-import { Button, Disclosure, InfoHint, RowButton } from '@/shared/ui';
+import { Disclosure, InfoHint, RowButton } from '@/shared/ui';
 import { StateDot } from '@/shared/ui/measure';
 
+import { ComparedBranches } from './ComparedBranches';
 import { ConflictPairDetail } from './ConflictPairDetail';
 import { readTime, settledPairs, type ConflictsT } from './conflict-text';
 
@@ -132,7 +133,7 @@ export function HarnessConflictsView({ conflicts }: { conflicts: HarnessConflict
   const format = useFormatter();
   const now = useNow({ updateInterval: MINUTE_MS });
   const idPrefix = useId();
-  const { answer, last, again, compareAgain } = conflicts;
+  const { answer, last, again } = conflicts;
   const reading = useRevealed(answer === null);
   const settled = useSettled(last);
   const [chosen, setChosen] = useState<string | null>(null);
@@ -174,22 +175,21 @@ export function HarnessConflictsView({ conflicts }: { conflicts: HarnessConflict
       <p className={cn(PROSE, '[overflow-wrap:anywhere]')}>{body}</p>
     </header>
   );
-  /* One worktree has nothing to compare again: a second one is picked up by itself. */
+  /* One worktree has nothing to compare again: a second one is picked up by itself. Compare again
+     itself is `ConflictsHeaderActions`, in the page header. */
   const status =
     answer.state === 'oneWorktree' ? null : (
-      <div data-testid="harness-conflicts-status" className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <p role="status" className="text-body tabular-nums text-[color:var(--color-text-secondary)] empty:hidden">
-          {again ? (
-            <StateDot tone="live">{t('status.reading')}</StateDot>
-          ) : last ? (
-            <StateDot tone="fine">{t('status.checked', { count: last.branches, time: readTime(format, last.readAtMs, now) })}</StateDot>
-          ) : null}
-        </p>
-        <Button variant="outline" size="sm" data-testid="harness-conflicts-again" aria-busy={again} onClick={compareAgain}>
-          {t('status.again')}
-        </Button>
-      </div>
+      <p role="status" data-testid="harness-conflicts-status" className="text-body tabular-nums text-[color:var(--color-text-tertiary)] empty:hidden">
+        {again ? (
+          <StateDot tone="live">
+            <span className="text-[color:var(--color-text-secondary)]">{t('status.reading')}</span>
+          </StateDot>
+        ) : last ? (
+          t('status.checked', { time: readTime(format, last.readAtMs, now) })
+        ) : null}
+      </p>
     );
+  const compared = none && last.compared.length > 0 ? <ComparedBranches branches={last.compared} base={last.base} t={t} /> : null;
 
   const settledLines = (
     <div role="status" data-testid="harness-conflicts-settled" className="flex flex-col gap-1 empty:hidden">
@@ -253,7 +253,10 @@ export function HarnessConflictsView({ conflicts }: { conflicts: HarnessConflict
           </aside>
         </div>
       ) : (
-        <div className="flex flex-col items-start gap-5 empty:hidden">{rest}</div>
+        <div className="flex flex-col gap-5 empty:hidden">
+          {compared}
+          {rest ? <div className="flex flex-col items-start gap-5 empty:hidden">{rest}</div> : null}
+        </div>
       )}
     </section>
   );

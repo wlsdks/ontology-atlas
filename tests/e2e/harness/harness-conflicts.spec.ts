@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import type {
+  ComparedBranch,
   ConflictFile,
   ConflictPair,
   ConflictSide,
@@ -115,6 +116,9 @@ const B = side("fix/coupon-dates", { head: "c07d2e1", agent: "codex" });
 const BASE = side("main", { path: null, head: "e5529af" });
 const COLLIDING = pair(A, B, [COUPON]);
 
+/** A compared branch as Rust sends it, from the side's worktree; Workshop knows no folder for a detached one. */
+const compared = ({ branch, path, agent }: ConflictSide, ahead = 2): ComparedBranch => ({ branch, path, agent, ahead });
+
 type Answer = HarnessConflictsRead | "reject";
 type Read = Extract<HarnessConflictsRead, { state: "read" }>;
 
@@ -123,7 +127,7 @@ const read = (patch: Partial<Read> = {}): Read => ({
   readAtMs: NOW,
   base: "main",
   branches: 3,
-  compared: [A.branch, B.branch, "docs/returns", BASE.branch],
+  compared: [compared(A, 3), compared(B, 1), compared(side("docs/returns"))],
   pairs: [],
   clean: [],
   untried: [],
@@ -219,7 +223,7 @@ async function expectOneScroller(page: Page) {
   expect(overflow, "nothing runs past the right edge").toBeLessThanOrEqual(1);
 }
 
-const WIDTHS = [1512, 1040] as const;
+const WIDTHS = [1512, 1440, 1040] as const;
 
 test.describe("harness conflicts", () => {
   test.use({ colorScheme: "dark" });
@@ -314,7 +318,7 @@ test.describe("harness conflicts", () => {
   test("a worktree that went away takes its pair with it, and nothing says the branches stopped colliding", async ({ page }) => {
     await open(page, read({ pairs: [COLLIDING] }));
     await expect(title(page)).toContainText("1 pair of branches collides", { timeout: 30_000 });
-    await commit(page, read({ branches: 1, compared: [A.branch, BASE.branch] }));
+    await commit(page, read({ branches: 1, compared: [compared(A)] }));
     await expect(title(page)).toContainText(en.none.title);
     await expect(page.getByTestId("harness-conflicts-settled")).toHaveText("");
   });
@@ -341,7 +345,7 @@ test.describe("harness conflicts", () => {
   test("a collision that moved to the base branch takes the pair's place and is never called settled", async ({ page }) => {
     await open(page, read({ pairs: [COLLIDING] }));
     await expect(title(page)).toBeVisible({ timeout: 30_000 });
-    await commit(page, read({ branches: 1, compared: [B.branch, BASE.branch], pairs: [pair(B, BASE, [COUPON], { bIsBase: true })] }));
+    await commit(page, read({ branches: 1, compared: [compared(B)], pairs: [pair(B, BASE, [COUPON], { bIsBase: true })] }));
     await expect(page.getByTestId("harness-conflicts-pair")).toHaveText(/fix\/coupon-dates and main/);
     await expect(page.getByTestId("harness-conflicts-settled")).toHaveText("");
     await expect(view(page)).toContainText(fill(en.side.base, { base: "main" }));
@@ -386,7 +390,7 @@ test.describe("harness conflicts", () => {
       await expect(view(page)).not.toContainText(en.none.title);
       if (cause.answer.state === "failed") {
         // The last result stays, named with its time.
-        await expect(page.getByTestId("harness-conflicts-status")).toContainText(/3 branches compared · \d/);
+        await expect(page.getByTestId("harness-conflicts-status")).toHaveText(/^Compared at \d/);
         await expect(page.getByTestId("harness-conflicts-pair")).toHaveCount(1);
         await shot(page, "failed-with-last");
       }
@@ -400,6 +404,25 @@ test.describe("harness conflicts", () => {
       await expect(page.getByTestId("harness-conflicts-pair")).toHaveCount(1);
     });
   }
+
+  test("with no collision, lists who works where on each compared branch, and the time alone", async ({ page }) => {
+    await open(page, read());
+    await expect(title(page)).toContainText(en.none.title, { timeout: 30_000 });
+    const rows = page.getByTestId("harness-conflicts-compared-row");
+    await expect(rows).toHaveCount(3);
+    await expect(rows.first()).toHaveAttribute("data-branch", A.branch);
+    await expect(rows.first()).toContainText(A.path!);
+    await expect(rows.first()).toContainText("Claude Code is at work here");
+    await expect(rows.first()).toContainText("3 commits ahead");
+    await expect(rows.nth(1)).toContainText("1 commit ahead");
+    for (const row of await rows.all()) await expect(row).toContainText("No conflict with main");
+    await expect(page.getByTestId("harness-conflicts-status")).toHaveText(/^Compared at \d/);
+    await expect(view(page).locator('[data-state-dot="fine"]')).toHaveCount(0);
+    // One branch was compared with the base branch alone.
+    await commit(page, read({ branches: 1, compared: [compared(A)] }));
+    await expect(view(page)).toContainText("1 branch was compared with main.");
+    await expect(rows).toHaveCount(1);
+  });
 
   test("a failure after a result without pairs never reads as no collision", async ({ page }) => {
     await open(page, read());
@@ -429,7 +452,17 @@ test.describe("harness conflicts", () => {
   /** Each row of the spec's States, and the strings a person must see for it. */
   const STATES: readonly { name: string; answer: Answer; words: (copy: (typeof COPY)[Locale]) => string[]; action?: "again" | "copy" }[] = [
     { name: "one-worktree", answer: { state: "oneWorktree" }, words: (copy) => [copy.one.title, copy.one.body] },
-    { name: "none", answer: read(), words: (copy) => [copy.none.title], action: "again" },
+    {
+      name: "none",
+      answer: read(),
+      words: (copy) => [
+        copy.none.title,
+        copy === COPY.en ? "3 branches were compared with each other and with main." : "브랜치 3개를 서로, 그리고 main 브랜치와 비교했어요.",
+        copy.compared.title,
+        fill(copy.compared.clean, { base: "main" }),
+      ],
+      action: "again",
+    },
     {
       name: "clean",
       answer: read({ clean: [{ id: "c", a: "feat/cart-merge", b: "docs/returns", files: ["docs/returns.md"] }] }),
@@ -440,7 +473,7 @@ test.describe("harness conflicts", () => {
       name: "collision",
       answer: read({
         branches: 4,
-        compared: ["feat/cart-merge", "기능/쿠폰-날짜", "chore/old-icons", "docs/returns", "main"],
+        compared: ["feat/cart-merge", "기능/쿠폰-날짜", "chore/old-icons", "docs/returns"].map((name) => compared(side(name))),
         pairs: [
           pair(
             side("feat/cart-merge", { agent: "claudeCode", uncommittedFiles: 2 }),
@@ -499,7 +532,7 @@ test.describe("harness conflicts", () => {
     { name: "failed", answer: { state: "failed", repository: "storefront" }, words: (copy) => [copy.failed.title, fill(copy.failed.body, { repository: "storefront" })], action: "again" },
   ];
   for (const locale of ["en", "ko"] as const) {
-    test(`each state says its words and its next action in ${locale} at 1512 and 1040`, async ({ page }) => {
+    test(`each state says its words and its next action in ${locale} at 1512, 1440 and 1040`, async ({ page }) => {
       test.slow();
       await open(page, STATES[0].answer, { locale });
       for (const [index, state] of STATES.entries()) {

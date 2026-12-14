@@ -1,5 +1,5 @@
-//! Which agent program works in which worktree, from Workshop's own snapshot, so the machine's
-//! processes are listed and credited in one place.
+//! Which agent program works in which worktree, on which branch and how far past the base branch,
+//! from Workshop's own snapshot, so the machine's processes and worktrees are read in one place.
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex, PoisonError};
@@ -24,23 +24,45 @@ struct Known {
     is_asking: bool,
 }
 
-/// A snapshot's agents and the fingerprint Workshop gave with it: while that stands, no snapshot is
-/// taken, and asking for it starts no process.
+/// A snapshot's worktrees and the fingerprint Workshop gave with it: while that stands, no snapshot
+/// is taken, and asking for it starts no process.
 #[derive(Clone, Default)]
 pub(super) struct Seen {
     pub(super) fingerprint: Option<String>,
-    pub(super) agents: Vec<Agent>,
+    pub(super) worktrees: Vec<WorktreeAtWork>,
+}
+
+/// One worktree row of Workshop's snapshot, by the path Git lists it under.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct WorktreeAtWork {
+    pub(super) path: String,
+    pub(super) branch: Option<String>,
+    /// Commits past the base branch, as Workshop counted them.
+    pub(super) ahead: Option<u32>,
+    /// The first agent program Workshop credits with this worktree.
+    pub(super) tool: Option<String>,
+}
+
+/// The agent of each worktree that has one.
+pub(super) fn agents_of(worktrees: &[WorktreeAtWork]) -> Vec<Agent> {
+    let agents = worktrees.iter().filter_map(|worktree| {
+        Some(Agent {
+            worktree: worktree.path.clone(),
+            tool: worktree.tool.clone()?,
+        })
+    });
+    agents.collect()
 }
 
 impl AgentsAtWork {
-    /// The agents in the repository at `root`, or the last ones known there when `ask` has not
+    /// The worktrees of the repository at `root`, or the last ones known there when `ask` has not
     /// answered within `wait`. `ask` gets what was seen last and may hand it back.
     pub(super) fn list(
         &self,
         root: &Path,
         wait: Duration,
         ask: impl FnOnce(Seen) -> Seen + Send + 'static,
-    ) -> Vec<Agent> {
+    ) -> Vec<WorktreeAtWork> {
         let until = Instant::now() + wait;
         let (known, changed) = &*self.0;
         let mut ask = Some(ask);
@@ -64,7 +86,7 @@ impl AgentsAtWork {
                         asking.lock().seen = seen;
                     });
                 }
-                _ if now.root == root => return now.seen.agents.clone(),
+                _ if now.root == root => return now.seen.worktrees.clone(),
                 _ => return vec![],
             }
         }
@@ -98,17 +120,22 @@ pub(super) fn from_workshop(app: &AppHandle, root: &Path, last: Seen) -> Seen {
     let snapshot = serde_json::to_value(work_status_read(sessions, root));
     Seen {
         fingerprint,
-        agents: snapshot.as_ref().map(agents_in).unwrap_or_default(),
+        worktrees: snapshot.as_ref().map(worktrees_in).unwrap_or_default(),
     }
 }
 
-/// The first agent of each worktree row.
-pub(super) fn agents_in(snapshot: &Value) -> Vec<Agent> {
+/// Each worktree row with a path, and the first agent Workshop credits with it.
+pub(super) fn worktrees_in(snapshot: &Value) -> Vec<WorktreeAtWork> {
     let rows = snapshot["worktrees"].as_array().into_iter().flatten();
     rows.filter_map(|row| {
-        Some(Agent {
-            worktree: row["path"].as_str()?.to_string(),
-            tool: row.pointer("/agentProcesses/0/tool")?.as_str()?.to_string(),
+        let text = |pointer: &str| row.pointer(pointer)?.as_str().map(str::to_string);
+        Some(WorktreeAtWork {
+            path: text("/path")?,
+            branch: text("/branch"),
+            ahead: row["ahead"]
+                .as_u64()
+                .and_then(|ahead| u32::try_from(ahead).ok()),
+            tool: text("/agentProcesses/0/tool"),
         })
     })
     .collect()

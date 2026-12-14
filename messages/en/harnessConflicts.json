@@ -3,7 +3,7 @@
   "lead": "The two branches of each pair do not merge without a conflict. Copy the note for one of the two sessions, so it can plan for the other's change before either is merged.",
   "about": "Atlas tries each merge in a temporary folder, using the commits on this computer. It fetches nothing and changes no branch, worktree or file. A merge without conflicts can still break a build or a test.",
   "status": {
-    "checked": "{count, plural, one {# branch} other {# branches}} compared · {time}",
+    "checked": "Compared at {time}",
     "reading": "Comparing branches",
     "again": "Compare again"
   },
@@ -54,7 +54,12 @@
   "none": {
     "title": "No branches collide",
     "soFar": "No collision found so far",
-    "body": "{count, plural, one {# branch was} other {# branches were}} compared, with {base} too. Only committed changes count."
+    "body": "{count, plural, =1 {1 branch was compared with {base}. Only committed changes count.} other {# branches were compared with each other and with {base}. Only committed changes count.}}"
+  },
+  "compared": {
+    "title": "Branches compared",
+    "clean": "No conflict with {base}",
+    "ahead": "{count, plural, one {# commit ahead} other {# commits ahead}}"
   },
   "nothing": {
     "title": "No branch has commits to compare",

@@ -5,9 +5,10 @@ use std::time::{Duration, Instant, SystemTime};
 
 use serde_json::json;
 use tauri::Manager;
-use worktree_conflicts::{Agent, ConflictFileKind, Conflicts};
+use worktree_conflicts::{ConflictFileKind, Conflicts};
 
-use super::agents::{agents_in, AgentsAtWork, Seen};
+use super::agents::{agents_of, worktrees_in, AgentsAtWork, Seen, WorktreeAtWork};
+use super::answer::Answer;
 use super::trial_folder::TrialFolder;
 use super::{holds_secrets, locked, Opened, Remembered};
 use crate::acp::session::AcpSessions;
@@ -196,7 +197,7 @@ fn the_agent_of_a_worktree_is_the_one_workshop_credits() {
     let snapshot = json!({ "worktrees": [
         row("/r", &[]), row("/a", &["codex", "claudeCode"]), row("/b", &["claudeCode"]),
     ]});
-    let found: Vec<(String, String)> = agents_in(&snapshot)
+    let found: Vec<(String, String)> = agents_of(&worktrees_in(&snapshot))
         .into_iter()
         .map(|agent| (agent.worktree, agent.tool))
         .collect();
@@ -204,14 +205,97 @@ fn the_agent_of_a_worktree_is_the_one_workshop_credits() {
     assert_eq!(found, expected.map(|(a, b)| (a.to_string(), b.to_string())));
 }
 
+fn worktree(
+    path: &str,
+    branch: Option<&str>,
+    ahead: Option<u32>,
+    tool: Option<&str>,
+) -> WorktreeAtWork {
+    WorktreeAtWork {
+        path: path.into(),
+        branch: branch.map(str::to_string),
+        ahead,
+        tool: tool.map(str::to_string),
+    }
+}
+
+#[test]
+fn a_worktree_row_keeps_its_branch_and_commits_past_the_base() {
+    let snapshot = json!({ "worktrees": [
+        { "path": "/r", "branch": "main", "ahead": 0, "agentProcesses": [] },
+        { "path": "/a", "branch": "a", "ahead": 3, "agentProcesses": [{ "tool": "codex" }] },
+        { "path": "/d", "branch": null, "ahead": null, "agentProcesses": [] },
+        { "branch": "no-path", "ahead": 1 },
+    ]});
+    let expected = [
+        worktree("/r", Some("main"), Some(0), None),
+        worktree("/a", Some("a"), Some(3), Some("codex")),
+        worktree("/d", None, None, None),
+    ];
+    assert_eq!(worktrees_in(&snapshot), expected);
+}
+
+fn read_naming(compared: &[&str]) -> Conflicts {
+    Conflicts::Read {
+        read_at_ms: 7,
+        base: "main".into(),
+        branches: 2,
+        compared: compared.iter().map(|name| name.to_string()).collect(),
+        pairs: vec![],
+        clean: vec![],
+        untried: vec![],
+    }
+}
+
+/// The tab lists who works where when nothing collides, so each compared branch carries its folder,
+/// agent and commits; one Workshop has no row for keeps its name and nothing it would have to guess.
+#[test]
+fn a_read_names_each_compared_branch_by_its_worktree() {
+    let worktrees = [
+        worktree("/r", Some("main"), Some(0), Some("claudeCode")),
+        worktree("/a", Some("a"), Some(3), Some("codex")),
+        worktree("/b", Some("b"), Some(1), None),
+    ];
+    let answer = Answer::new(read_naming(&["a", "b", "gone", "main"]), &worktrees);
+    let shown = serde_json::to_value(answer).expect("json");
+    let row = |branch: &str, path: Option<&str>, agent: Option<&str>, ahead: Option<u32>| json!({ "branch": branch, "path": path, "agent": agent, "ahead": ahead });
+    assert_eq!(
+        shown,
+        json!({
+            "state": "read",
+            "readAtMs": 7,
+            "base": "main",
+            "branches": 2,
+            "compared": [
+                row("a", Some("/a"), Some("codex"), Some(3)),
+                row("b", Some("/b"), None, Some(1)),
+                row("gone", None, None, None),
+            ],
+            "pairs": [],
+            "clean": [],
+            "untried": [],
+        })
+    );
+}
+
+#[test]
+fn an_answer_without_a_read_is_the_comparison_as_it_was() {
+    for conflicts in [
+        Conflicts::OneWorktree,
+        Conflicts::Failed {
+            repository: "r".into(),
+        },
+    ] {
+        let expected = serde_json::to_value(&conflicts).expect("json");
+        let answer = Answer::new(conflicts, &[worktree("/a", Some("a"), Some(1), None)]);
+        assert_eq!(serde_json::to_value(answer).expect("json"), expected);
+    }
+}
+
 fn seen(fingerprint: &str) -> Seen {
-    let worktree = fingerprint.to_string();
     Seen {
-        fingerprint: Some(worktree.clone()),
-        agents: vec![Agent {
-            worktree,
-            tool: "codex".into(),
-        }],
+        fingerprint: Some(fingerprint.to_string()),
+        worktrees: vec![worktree(fingerprint, Some("a"), Some(1), Some("codex"))],
     }
 }
 
@@ -221,7 +305,10 @@ fn seen(fingerprint: &str) -> Seen {
 fn a_snapshot_that_hangs_leaves_the_agents_last_known() {
     let agents = AgentsAtWork::default();
     let (root, long) = (Path::new("/r"), Duration::from_secs(60));
-    assert_eq!(agents.list(root, long, |_| seen("one")), seen("one").agents);
+    assert_eq!(
+        agents.list(root, long, |_| seen("one")),
+        seen("one").worktrees
+    );
     let (end, ended) = mpsc::channel::<()>();
     let hangs = move |_| {
         let _ = ended.recv();
@@ -229,25 +316,25 @@ fn a_snapshot_that_hangs_leaves_the_agents_last_known() {
     };
     let started = Instant::now();
     let short = Duration::from_millis(50);
-    assert_eq!(agents.list(root, short, hangs), seen("one").agents);
+    assert_eq!(agents.list(root, short, hangs), seen("one").worktrees);
     let not_asked = |_: Seen| -> Seen { panic!("asked behind one that hangs") };
-    assert_eq!(agents.list(root, short, not_asked), seen("one").agents);
+    assert_eq!(agents.list(root, short, not_asked), seen("one").worktrees);
     assert_eq!(agents.list(Path::new("/other"), short, not_asked), vec![]);
     assert!(started.elapsed() < Duration::from_secs(30));
 
     end.send(()).expect("it waits");
     let hands_back = |last: Seen| last;
-    assert_eq!(agents.list(root, long, hands_back), seen("two").agents);
+    assert_eq!(agents.list(root, long, hands_back), seen("two").worktrees);
     // One that panics is over as well.
     assert_eq!(
         agents.list(root, long, |_| panic!("the snapshot stopped")),
-        seen("two").agents
+        seen("two").worktrees
     );
     let other = agents.list(Path::new("/other"), long, |last| {
-        assert!(last.agents.is_empty(), "another repository's agents");
+        assert!(last.worktrees.is_empty(), "another repository's worktrees");
         seen("three")
     });
-    assert_eq!(other, seen("three").agents);
+    assert_eq!(other, seen("three").worktrees);
 }
 
 #[test]
@@ -270,7 +357,7 @@ fn a_read_behind_one_that_does_not_end_gives_up() {
     assert_eq!(*after, None, "with nothing a stopped read left");
 }
 
-/// [`agents_in`] reads Workshop's answer as the page does, so its names must be in it.
+/// [`worktrees_in`] reads Workshop's answer as the page does, so its names must be in it.
 #[test]
 fn workshops_snapshot_still_names_the_worktree_and_its_agents() {
     let fixture = Fixture::new();
@@ -285,4 +372,10 @@ fn workshops_snapshot_still_names_the_worktree_and_its_agents() {
     for row in rows {
         assert!(row["path"].is_string() && row["agentProcesses"].is_array());
     }
+    let branches: Vec<_> = worktrees_in(&snapshot)
+        .into_iter()
+        .map(|row| (row.branch, row.ahead))
+        .collect();
+    let named = |branch: &str, ahead| (Some(branch.to_string()), Some(ahead));
+    assert_eq!(branches, [named("main", 0), named("a", 1), named("b", 1)]);
 }

@@ -52,7 +52,7 @@ export function readTime(format: ReturnType<typeof useFormatter>, atMs: number, 
 /**
  * Pairs of `previous` that no longer collide, as far as `next` shows. A row also leaves when a
  * worktree is removed, switches branch or stops in a rebase, and then nothing was compared: so both
- * branches must be in `next.compared`, and the pair not among the untried. A collision that one side
+ * branches must be `next.base` or in `next.compared`, and the pair not among the untried. A collision that one side
  * took in with the base branch is told at the base branch alone, so a pair with one of its files
  * there still collides.
  */
@@ -61,7 +61,7 @@ export function settledPairs(
   next: Extract<HarnessConflictsRead, { state: 'read' }>,
 ): ConflictPair[] {
   const open = new Set([...next.pairs, ...next.untried].map((pair) => pair.id));
-  const compared = new Set(next.compared);
+  const compared = new Set([next.base, ...next.compared.map((row) => row.branch)]);
   const toldAtBase = ({ a, b, files }: ConflictPair) => {
     const paths = new Set(files.map((file) => file.path));
     return next.pairs.some(
