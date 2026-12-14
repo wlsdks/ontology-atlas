@@ -1,7 +1,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { waitFor } from '@/tests/helpers/wait-for';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { StaticVaultSource } from '@/entities/docs-vault';
+import type { ExampleSource } from './example-vault';
 import type { LocalFsHandleRecord } from '@/entities/local-fs-handle';
 
 const tauri = vi.hoisted(() => ({
@@ -60,7 +60,7 @@ const example = {
     tree: { name: 'storefront', path: '', type: 'dir' },
   },
   content: { 'capabilities/refund': REFUND },
-} as unknown as StaticVaultSource;
+} as unknown as ExampleSource;
 
 function folder(rootPath: string): LocalFsHandleRecord {
   const handle = { kind: 'directory', name: rootPath.split('/').pop(), rootPath } as unknown as FileSystemDirectoryHandle;
@@ -135,8 +135,8 @@ describe('the example', () => {
   it('stays shut when a folder is chosen while it is still being fetched', async () => {
     const hook = renderHook(() => useLocalVaultInternal());
     await waitFor(() => expect(hook.result.current.restoreAttempted).toBe(true));
-    let deliver: (source: StaticVaultSource) => void = () => {};
-    const pending = new Promise<StaticVaultSource | null>((resolve) => { deliver = resolve; });
+    let deliver: (source: ExampleSource) => void = () => {};
+    const pending = new Promise<ExampleSource | null>((resolve) => { deliver = resolve; });
     let opening: Promise<string> = Promise.resolve('');
     act(() => { opening = hook.result.current.openExample(pending); });
     await act(() => hook.result.current.openRecent(folder('/Users/me/shop')));

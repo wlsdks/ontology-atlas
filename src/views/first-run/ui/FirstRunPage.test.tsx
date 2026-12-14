@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { bundledSamples, type StaticVaultSource } from '@/entities/docs-vault';
+import { bundledSamples } from '@/entities/docs-vault';
 import { summarizeVaultMap } from '@/shared/lib/vault-folder/map-summary/map-summary';
 
 import { FirstRunPage } from './FirstRunPage';
@@ -758,7 +758,7 @@ describe('FirstRunPage', () => {
   });
 
   describe('the example', () => {
-    const example = { source: 'storefront' } as StaticVaultSource;
+    const example = { source: 'storefront' } as Awaited<ReturnType<typeof bundledSamples.load>>;
     afterEach(() => vi.restoreAllMocks());
     // The session's side: it takes the fetch at the press and opens what arrives.
     const session = () => vi.fn(async (pending: Promise<unknown>) => ((await pending) ? 'opened' as const : 'missing' as const));
