@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { buildImpactPlan, FULL_LANE_COMMANDS, fullBrowserAfterMerge, reuseReviewedMainPlan } from './classify-change.mjs';
+import { buildImpactPlan, FULL_LANE_COMMANDS, fullBrowserAfterMerge, PROGRAM_SIZE_COMMAND, reuseReviewedMainPlan } from './classify-change.mjs';
 import { commandsForLane, MACOS_ONLY_GATE_COMMANDS, runCommands } from './run-ci-lane.mjs';
 import { MERGE_SMOKE_SPECS } from './merge-smoke-specs.mjs';
 
@@ -11,7 +11,7 @@ test('verified main reuse emits no duplicate commands in any required lane', () 
   const plan = reuseReviewedMainPlan(full, {
     skip: true, commit: head, tree: 'c'.repeat(40), reviewedHead: 'd'.repeat(40), pullRequest: 12,
   }, { eventName: 'push', base: 'a'.repeat(40), head });
-  for (const lane of ['gates', 'unit', 'mcp', 'e2e', 'static', 'web']) {
+  for (const lane of ['gates', 'program-size', 'unit', 'mcp', 'e2e', 'static', 'web']) {
     for (const shard of ['1/3', '2/3', '3/3']) {
       assert.deepEqual(commandsForLane({ lane, plan, shard, eventName: 'push' }), [], `${lane} ${shard}`);
     }
@@ -286,9 +286,21 @@ test('the Tauri bridge gate leaves the gates lane on a host without a Tauri tool
 test('a full plan keeps every full gate on Linux, because the bridge is not among them', () => {
   const plan = { full: true, lanes: { gates: { commands: [] } } };
   assert.deepEqual(
-    commandsForLane({ lane: 'gates', plan, platform: 'linux' }),
-    [...FULL_LANE_COMMANDS.gates],
+    [...commandsForLane({ lane: 'gates', plan, platform: 'linux' }), ...commandsForLane({ lane: 'program-size', plan })].sort(),
+    [...FULL_LANE_COMMANDS.gates].sort(),
   );
+});
+
+test('the program-size check the gates lane plans runs once, in its own job and never in the lane', () => {
+  for (const plan of [
+    buildImpactPlan({ files: ['src-tauri/crates/mcp-server/src/main.rs'] }),
+    buildImpactPlan({ files: [], forceFull: true }),
+  ]) {
+    assert.ok(plan.lanes.gates.commands.includes(PROGRAM_SIZE_COMMAND), 'the planner still plans the check');
+    assert.ok(!commandsForLane({ lane: 'gates', plan, base: 'abc123', platform: 'linux' }).includes(PROGRAM_SIZE_COMMAND));
+    assert.deepEqual(commandsForLane({ lane: 'program-size', plan }), [PROGRAM_SIZE_COMMAND]);
+  }
+  assert.deepEqual(commandsForLane({ lane: 'program-size', plan: buildImpactPlan({ files: ['README.md'] }) }), []);
 });
 
 test('shared build consumers omit rebuilding and dedicated surface tests have a single owner', () => {

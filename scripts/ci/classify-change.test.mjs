@@ -26,6 +26,8 @@ import {
   unitUsesAllShards,
   isRelatedSweep,
   needsMcpProgram,
+  programSizePlanned,
+  gatesLaneCommands,
   packageScriptChange,
   PACKAGE_SCRIPT_CHECKS,
   reuseReviewedMainPlan,
@@ -266,6 +268,15 @@ test('the program-size check runs, with the program built, when any crate the MC
   });
   assert.deepEqual(unplanned, [], 'a change that can grow the release program must run its size check in the gates lane');
   assert.ok(FULL_LANE_COMMANDS.gates.includes(PROGRAM_SIZE_COMMAND), 'a full run measures the program too');
+});
+
+test('the plan says whether the program-size job runs, and the gates lane never builds the release program', () => {
+  assert.equal(programSizePlanned(buildImpactPlan({ files: ['src-tauri/Cargo.lock'] })), true);
+  assert.equal(programSizePlanned(buildImpactPlan({ files: [], forceFull: true })), true);
+  assert.equal(programSizePlanned(buildImpactPlan({ files: ['docs/DEVELOPMENT-CHECKS.md'] })), false);
+  const full = buildImpactPlan({ files: [], forceFull: true }).lanes.gates.commands;
+  assert.deepEqual(gatesLaneCommands(full), full.filter((command) => command !== PROGRAM_SIZE_COMMAND));
+  assert.equal(compilesRust(gatesLaneCommands(full)), false, 'only the size check compiles Rust among the gates');
 });
 
 test('a lane that compiles Rust after the cached MCP program is told so, and only then', () => {
@@ -884,6 +895,7 @@ test('a push reuses the verdict of a run that passed every job on its exact tree
   assert.deepEqual(decoded.reusedFrom, { run: 48744851600, commit: head, tree });
   assert.match(decoded.reason, /Checks run 48744851600 passed every job on this exact tree/);
   assert.equal(needsMcpProgram(decoded), false, 'a reused tree builds no MCP program');
+  assert.equal(programSizePlanned(decoded), false, 'a reused tree measures no program');
   for (const lane of ['gates', 'unit', 'perf', 'mcp']) assert.deepEqual(commandsForLane({ lane, plan: decoded, eventName: 'push' }), [], lane);
   assert.equal(plan.lanes.unit.mode, 'affected', 'reuse must not mutate the fallback plan');
   for (const options of [

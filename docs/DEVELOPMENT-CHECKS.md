@@ -181,7 +181,9 @@ The browser workflow keeps its own policy.
 One job per run (`MCP program`) builds the Rust MCP program on a cache miss and
 hands it to the lanes that start it as an artifact; only a push to `main`
 saves that cache and the Rust build cache, which every pull request
-reads. A `package.json` change confined to `scripts` entries runs the checks
+reads. The release program's size check, which the gates lane plans, runs in
+its own job (`MCP program size`) beside the lanes, since its fat-LTO build
+outlasted every other gate; it keeps a Rust cache of its own. A `package.json` change confined to `scripts` entries runs the checks
 for the files those scripts name plus the command-table, script-reference and
 `checks:changed` tests; any other `package.json` field still runs every lane.
 An edit under `scripts/lib/check-rules/` runs the advisor's own tests rather
@@ -194,8 +196,8 @@ imports; source-reading contracts retain them. Exact default Node test files run
 once across command aliases; flags and lifecycle hooks keep their semantics.
 
 Merging waits for one context, `Required checks` in `checks.yml`, which passes
-only when the impact plan, Types · Lint · Docs, Unit · Contract and MCP each
-succeeded. No browser spec runs before merge. The browser suite (`e2e.yml`)
+only when the impact plan, Types · Lint · Docs, MCP program size, Unit ·
+Contract and MCP each succeeded. No browser spec runs before merge. The browser suite (`e2e.yml`)
 runs after merge on `macos-15`, never on a schedule: on a release tag when
 `pnpm desktop:release-run` dispatches it, and on any branch dispatched by hand.
 A whole run (a dispatch with an empty `plan_from`) is
@@ -266,7 +268,8 @@ before relying on it.
 | Checks · Types · Lint · Docs | 260 s | 150 s avg / 238 s max | type, lint and documentation gates |
 | Checks · Unit · Contract (x3) | 310 s | 2026-11-18, 22 trains: shards 79-340 s, 4-201 s, 4-285 s; full sweep 271 / 222 / 186 s by file count | affected unit tests and reached plus core contracts; the full sweep nightly |
 | Checks · MCP | 390 s | 146 s avg / 382 s max | the MCP boundary |
-| Checks · Required checks | 10 s | not yet measured | the one context `main` requires: plan, gates, unit and MCP each `success` |
+| Checks · Required checks | 10 s | not yet measured | the one context `main` requires: plan, gates, program size, unit and MCP each `success` |
+| Checks · MCP program size | 900 s | not yet measured alone; its fat-LTO release build took 105-179 s inside the gates lane (2026-12) | the release MCP program within its size ceiling |
 | Checks · MCP program | — | not yet measured; the per-lane build took 102-114 s median before it moved here | the one build of the MCP program a run's lanes start |
 | Browser surfaces (macOS) | 180 s | 159 s (run 45020130503, 2026-11-22: setup 46 s, static 27 s, web 49 s) | static-export-only behaviour, the unattended gateway; every whole run, so before a stable release |
 | Browser suite (macOS x3) | 960 s | 538, 559 and 822 s per shard, 15 min end to end (run 48949183428, 2026-12-12) | rendered journeys; dispatched before a stable release and by hand, never before merge |

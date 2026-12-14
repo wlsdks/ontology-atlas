@@ -4,7 +4,7 @@ import { spawn as spawnAsync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { decodePlan, FULL_LANE_COMMANDS, isRelatedSweep, unitUsesAllShards } from './classify-change.mjs';
+import { decodePlan, FULL_LANE_COMMANDS, gatesLaneCommands, isRelatedSweep, PROGRAM_SIZE_COMMAND, programSizePlanned, unitUsesAllShards } from './classify-change.mjs';
 import { collapseCoveredContractCommands } from './suggest-focused-checks.mjs';
 import { MERGE_SMOKE_SPECS } from './merge-smoke-specs.mjs';
 import { quarantinedVitestFiles, readQuarantine, vitestExcludeGlob } from '../lib/ci/quarantine.mjs';
@@ -71,7 +71,7 @@ export function commandsForLane({
   prebuilt = false,
   quarantinedVitest = [],
 }) {
-  if (!plan?.lanes?.[lane] && !['static', 'web', 'e2e'].includes(lane)) {
+  if (!plan?.lanes?.[lane] && !['static', 'web', 'e2e', 'program-size'].includes(lane)) {
     throw new Error(`unknown CI lane: ${lane}`);
   }
   // A reused main push verifies nothing again, except the browser suite after merge: every push
@@ -79,10 +79,13 @@ export function commandsForLane({
   const browserAfterMerge = ['static', 'web', 'e2e'].includes(lane) && plan.lanes?.e2e?.mode === 'full';
   if (plan.reusedFrom && !browserAfterMerge) return [];
 
+  // The size check the gates lane plans runs in its own job, whose fat-LTO build would hold up the lane.
+  if (lane === 'program-size') return programSizePlanned(plan) ? [PROGRAM_SIZE_COMMAND] : [];
+
   if (lane === 'gates') {
-    const commands = plan.full
+    const commands = gatesLaneCommands(plan.full
       ? [...FULL_LANE_COMMANDS.gates]
-      : [...plan.lanes.gates.commands];
+      : [...plan.lanes.gates.commands]);
     if (eventName === 'pull_request' && base) {
       commands.unshift(`pnpm decisions:check -- --base=${shellArgument(base)}`);
     }

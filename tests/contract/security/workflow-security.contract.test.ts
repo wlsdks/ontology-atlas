@@ -1149,9 +1149,9 @@ describe("landing: draft, ready_for_review, and the merge group", () => {
     const checks = all.find((w) => w.name === "checks.yml")!.source;
     const header = jobHeader(checks, "required");
     expect(header).toContain("    name: Required checks\n");
-    expect(header).toContain("    needs: [plan, gates, unit-required, mcp]\n");
+    expect(header).toContain("    needs: [plan, gates, mcp-program-size, unit-required, mcp]\n");
     const job = jobBlock(checks, "required");
-    for (const [variable, lane] of [["PLAN", "plan"], ["GATES", "gates"], ["UNIT", "unit-required"], ["MCP", "mcp"]]) {
+    for (const [variable, lane] of [["PLAN", "plan"], ["GATES", "gates"], ["SIZE", "mcp-program-size"], ["UNIT", "unit-required"], ["MCP", "mcp"]]) {
       expect(job, `${lane} is not read`).toContain(`${variable}: \${{ needs.${lane}.result }}`);
       expect(job, `${lane} is not compared`).toContain(`=$${variable}"`);
     }
