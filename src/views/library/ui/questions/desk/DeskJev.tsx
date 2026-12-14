@@ -61,6 +61,7 @@ export function useDeskJev({ pageFacts, sources, hashes, vaultRoot, vaultScope }
   const reset = () => {
     requestId.current += 1;
     setPreparing(false);
+    setSending(false);
     setSelection(null);
     setFinding(null);
     setNote(null);
