@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { renderToString } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { RootEntryPage } from './RootEntryPage';
@@ -29,7 +29,9 @@ vi.mock('@/shared/lib/desktop-shell/desktop-shell', () => ({
 }));
 
 vi.mock('@/views/first-run', () => ({
-  FirstRunPage: () => <div data-testid="first-run">first run</div>,
+  FirstRunPage: ({ onOpenExample }: { onOpenExample?: (example: unknown) => void }) => (
+    <button type="button" data-testid="first-run" onClick={() => onOpenExample?.('storefront')}>first run</button>
+  ),
 }));
 
 vi.mock('@/views/home', () => ({
@@ -68,6 +70,17 @@ describe('RootEntryPage', () => {
     render(<RootEntryPage search={{}} />);
 
     expect(await screen.findByTestId('first-run')).toBeInTheDocument();
+  });
+
+  it('hands the door the session that opens the example', async () => {
+    mocks.isDesktopShell = true;
+    const openExample = vi.fn();
+    mocks.vaultState = { ...mocks.vaultState, openExample };
+
+    render(<RootEntryPage search={{}} />);
+    fireEvent.click(await screen.findByTestId('first-run'));
+
+    expect(openExample).toHaveBeenCalledWith('storefront');
   });
 
   it('holds the neutral boot frame until the vault restore attempt settles', () => {

@@ -9,6 +9,7 @@ import {
   type LocalVaultSnapshot,
   type VaultStampIndex,
   type VaultBuildObserver,
+  type StaticVaultSource,
   type VaultManifest,
 } from '@/entities/docs-vault';
 import { recordLocalFsHandleContents, verifyHandlePermission } from '@/entities/local-fs-handle';
@@ -33,6 +34,7 @@ import {
   type VaultOpenOptions,
   type VaultOpenResult,
 } from './vault-starter';
+import { exampleVault } from './example-vault';
 import { verifyRead } from './vault-handle';
 import { emptyState, withArrivedPart, type State, type VaultSessionCore } from './vault-state';
 import { useVaultChoice } from './use-vault-choice';
@@ -114,6 +116,8 @@ export function useLocalVaultInternal() {
     // door cannot forget to.
     setAwaitingVaultChoice(false);
     setState((s) => {
+      // The example is replaced whole: nothing of it reads as the opening folder's.
+      if (s.example) return { ...emptyState('loading'), handle };
       const cleared = { ...s, handle, errorMessage: null, errorCode: null, partialTotal: 0 };
       /*
        * Re-reading an already open folder is not opening one: keep the frame on screen and swap
@@ -208,6 +212,7 @@ export function useLocalVaultInternal() {
         lastLoadedAt: Date.now(),
         manifestHandle: handle,
         partialTotal: 0,
+        example: false,
       };
       if (arrivedPart) startTransition(() => setState(loaded));
       else setState(loaded);
@@ -255,6 +260,7 @@ export function useLocalVaultInternal() {
         lastLoadedAt: null,
         manifestHandle: null,
         partialTotal: 0,
+        example: false,
       });
       return null;
     }
@@ -500,6 +506,18 @@ export function useLocalVaultInternal() {
     }
   }, [stateRef, load]);
 
+  /**
+   * Opens the bundled example in memory, read only: no folder, so no picker, no recent-folder
+   * record, no watcher and no IndexedDB write. Closing it, or opening a folder, drops it whole.
+   */
+  const openExample = useCallback((source: StaticVaultSource) => {
+    pickerSequenceRef.current += 1;
+    beginVaultReadSession(null);
+    setAwaitingVaultChoice(false);
+    const { manifest, fileHandles } = exampleVault(source);
+    setState({ ...emptyState('loaded'), manifest, fileHandles, lastLoadedAt: Date.now(), example: true });
+  }, [beginVaultReadSession]);
+
   const core: VaultSessionCore = {
     setState,
     stateRef,
@@ -549,6 +567,8 @@ export function useLocalVaultInternal() {
     agentActivityLog: state.agentActivityLog,
     acpWorkReceipts: state.acpWorkReceipts,
     mapAnalysisRecord: state.mapAnalysisRecord,
+    /** The bundled example is open, read only; see `openExample`. */
+    example: state.example,
     recentVaults,
     awaitingVaultChoice,
     storedVaultRecord,
@@ -573,6 +593,7 @@ export function useLocalVaultInternal() {
     dismissPickedCodeProject,
     open,
     openRecent,
+    openExample,
     readListedPictures,
     forgetRecent,
     close,

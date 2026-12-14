@@ -61,7 +61,7 @@ export function ChangeBriefingPage() {
   const digestCopy = useTranslations('changeDigest');
   const releaseCopy = useTranslations('releases');
   const locale = useLocale();
-  const vault = useLocalVaultState('handle', 'lastLoadedAt', 'manifest');
+  const vault = useLocalVaultState('handle', 'lastLoadedAt', 'manifest', 'example');
   const identity = useVaultSessionIdentityScope();
   const [clearedAt, setClearedAt] = useArrivalMemory('git-pr:cleared-at', 0);
   const [sourceChoice, setSourceChoice] = useArrivalMemory<string | null>("source-briefing:repository", null);
@@ -418,6 +418,17 @@ export function ChangeBriefingPage() {
   if (!hydrated) return <main ref={mainRef} id="main" data-briefing-surface className="flex min-h-full flex-col bg-[color:var(--color-canvas)] text-[color:var(--color-text-primary)]">
     <PageHeaderBar frame="page" title={git('title')} />
     <div className={STAGE_FRAME} />
+  </main>;
+  /* The example is held in memory with no repository behind it: To recheck reads its documents, and the digest has no history to read. */
+  if (vault.example) return <main ref={mainRef} id="main" data-briefing-surface data-briefing-example className="flex min-h-full flex-col bg-[color:var(--color-canvas)] text-[color:var(--color-text-primary)]">
+    <PageHeaderBar frame="page" title={git('title')} />
+    <div className={`${PAGE_FRAME} flex flex-1 flex-col gap-10`}>
+      <RecheckSection {...recheck} />
+      <section aria-labelledby="change-digest-title" className="space-y-3">
+        <h2 id="change-digest-title" data-testid="change-digest-title" className="text-title font-[var(--font-weight-strong)]">{t('digestTitle')}</h2>
+        <p data-testid="change-example-no-history" className="max-w-[72ch] text-body text-[color:var(--color-text-secondary)]">{t('recheck.exampleNoHistory')}</p>
+      </section>
+    </div>
   </main>;
   if (!root && !resolving) return <main ref={mainRef} id="main" data-briefing-surface className="flex min-h-full flex-col bg-[color:var(--color-canvas)] text-[color:var(--color-text-primary)]">
     <PageHeaderBar frame="page" title={git('title')} actions={<IconButton className="atlas-touch-floor atlas-touch-floor-wide" label={git('briefingSettings')} data-testid="briefing-settings" onClick={() => setSettingsOpen(true)}><Settings2 size={16} aria-hidden /></IconButton>} />
