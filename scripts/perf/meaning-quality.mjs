@@ -8,7 +8,8 @@
 // called as `LibraryQuestionDesk.tsx` calls it. The meaning side embeds passages and questions
 // through Ollama's `/api/embed` on this computer and hands the nearest passages to it, as the app
 // hands its own search's. Without Ollama only the words-only side runs.
-// Passages come from the app's index itself (`vault-index-bench passages`), the only splitter.
+// Passages come from the app's index itself (`vault-index-bench passages`), and a source's units from
+// the MCP program's `read_source`, which reads them with the same Rust crate the app does.
 
 import { execFileSync, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -18,6 +19,9 @@ import { loadavg, tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+
+import { cargoProgramPath, CARGO_PACKAGE, hostProgramTriple } from '../packaging/rust-mcp-program.mjs';
+import { openTimedToolSession } from './lib/timed-tool-session.mjs';
 
 const ROOT = resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const FIXTURE = join(ROOT, 'tests', 'fixtures', 'meaning-search');
@@ -62,6 +66,23 @@ export async function* cratePassages(directory) {
   }
   const code = await closed;
   if (code !== 0) throw new Error(`vault-index-bench passages exited with ${code}`);
+}
+
+/** Every unit of each source at `paths` in the vault at `directory`, by path. */
+async function crateSourceUnits(directory, paths) {
+  execFileSync('cargo', ['build', '--release', '--quiet', '-p', CARGO_PACKAGE, '--manifest-path', MANIFEST], { stdio: 'inherit' });
+  const session = await openTimedToolSession({ command: cargoProgramPath(ROOT, hostProgramTriple()), vaultRoot: directory });
+  const unitsByPath = new Map();
+  try {
+    for (const path of paths) {
+      const { value } = await session.call('read_source', { path });
+      if (value.truncated) throw new Error(`${path} holds more units than one read_source call returns`);
+      unitsByPath.set(path, value.units);
+    }
+  } finally {
+    session.close();
+  }
+  return unitsByPath;
 }
 
 export async function ollamaVersion(base) {
@@ -170,9 +191,8 @@ export async function importDesk() {
     }`;
   register(`data:text/javascript,${encodeURIComponent(hooks)}`);
   const desk = await import(pathToFileURL(join(ROOT, 'src/features/library/lib/questions/desk-search.ts')).href);
-  const passage = await import(pathToFileURL(join(ROOT, 'src/shared/lib/library/source-units.ts')).href);
   const frontmatter = await import(pathToFileURL(join(ROOT, 'src/shared/lib/vault-document/parse-frontmatter.ts')).href);
-  return { ...desk, ...passage, ...frontmatter };
+  return { ...desk, ...frontmatter };
 }
 
 /**
@@ -223,7 +243,6 @@ async function readVaultFixture(app) {
   const docs = [];
   const claimsBySlug = new Map();
   const sources = [];
-  const unitsByPath = new Map();
   for (const [path, raw] of Object.entries(files)) {
     if (path.startsWith('wiki/')) {
       const slug = path.replace(/\.md$/, '');
@@ -231,19 +250,19 @@ async function readVaultFixture(app) {
       docs.push({ slug, title: String(frontmatter.title ?? slug), frontmatter });
       claimsBySlug.set(slug, app.deskPageClaims(raw));
     } else if (path.startsWith('sources/')) {
-      const bytes = new TextEncoder().encode(raw);
-      sources.push({ path, bytes: bytes.length, mtime: 0 });
-      unitsByPath.set(path, app.sourceUnits(bytes, path).units);
+      sources.push({ path, bytes: Buffer.byteLength(raw), mtime: 0 });
     }
   }
   const directory = mkdtempSync(join(tmpdir(), 'atlas-meaning-quality-vault-'));
   const passages = [];
+  let unitsByPath;
   try {
     for (const [path, text] of Object.entries(files)) {
       mkdirSync(dirname(join(directory, path)), { recursive: true });
       writeFileSync(join(directory, path), text);
     }
     for await (const passage of cratePassages(directory)) passages.push(passage);
+    unitsByPath = await crateSourceUnits(directory, sources.map((source) => source.path));
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }

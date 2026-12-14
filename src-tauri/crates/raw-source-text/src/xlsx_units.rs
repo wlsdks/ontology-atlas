@@ -14,7 +14,7 @@ use crate::office_xml::{
     Vocabulary::{OfficeRelationships, PackageRelationships, Sheet},
     Walked,
 };
-use crate::unit_window::WindowCollector;
+use crate::unit_sink::UnitSink;
 use crate::units_error::UnitsError;
 use crate::zip_archive::{ZipArchive, UNPACK_BUDGET_BYTES};
 
@@ -199,7 +199,7 @@ fn row_size(cells: &[Cow<'_, str>]) -> usize {
 fn offer_row(
     sheet: &SheetEntry,
     row: OpenRow<'_>,
-    collector: &mut WindowCollector,
+    collector: &mut impl UnitSink,
 ) -> ControlFlow<UnitsError> {
     let anchor = || format!("s{}r{}", sheet.number, row.number);
     if row.cells.is_empty() {
@@ -220,7 +220,7 @@ fn offer_row(
 pub(crate) fn offer_xlsx_units(
     archive: &mut ZipArchive<'_>,
     only_sheet: Option<usize>,
-    collector: &mut WindowCollector,
+    collector: &mut impl UnitSink,
     stops: &mut Vec<PartStop>,
 ) -> Result<(), UnitsError> {
     let mut note_stop = |stop: Option<ReadStop>, part: &str, kind: &str| {

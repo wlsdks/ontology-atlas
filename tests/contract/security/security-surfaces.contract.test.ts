@@ -39,7 +39,7 @@ describe('security surfaces', () => {
       /^src\/views\/library\/ui\/(?:check-report|wiki|questions\/desk)\/[^/]+\.tsx?$/.test(path),
     ).concat([
       'src/views/library/lib/sources/use-cited-passage.ts',
-      ...['passage', 'units', 'outline', 'zip', 'markup-scan'].map((name) => `src/shared/lib/library/source-${name}.ts`),
+      'src/shared/lib/library/source-text-client.ts',
     ]);
     expect(readPath.length).toBeGreaterThan(10);
     expect(readPath.filter((path) => !covered(path))).toEqual([]);

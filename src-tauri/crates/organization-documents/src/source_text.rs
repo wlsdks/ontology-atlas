@@ -5,11 +5,10 @@ use std::collections::{BTreeSet, HashMap};
 
 use confined_files::{RawSourcePath, VaultRoot};
 use icu_normalizer::ComposingNormalizerBorrowed;
-use raw_source_text::{read_units, PartStop, SourceFormat, UnitWindow, MAX_UNIT_LIMIT};
+use raw_source_text::{
+    read_units, PartStop, SourceFormat, UnitWindow, MAX_UNIT_LIMIT, SOURCE_MAX_BYTES,
+};
 use rayon::prelude::*;
-
-/// The largest source read for a quote check; a larger one is reported as not readable.
-pub const SOURCE_MAX_BYTES: u64 = 64 * 1024 * 1024;
 
 /// A source as the quote check sees it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -97,7 +96,7 @@ fn read_source(root: &VaultRoot, path: &str) -> SourceText {
         Err(refusal) => return SourceText::Missing(refusal.to_string()),
     };
     let format = SourceFormat::of_extension(&parsed.extension());
-    if matches!(format, SourceFormat::Pdf | SourceFormat::Binary) {
+    if !format.has_reader() {
         return match root.read_raw_source(&parsed, 0) {
             Err(confined_files::RawSourceReadRefusal::TooLarge { .. }) => {
                 SourceText::NotReadableHere

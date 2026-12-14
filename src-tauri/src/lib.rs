@@ -36,6 +36,7 @@ mod organization;
 mod project_source;
 mod rfc3339;
 mod secrets;
+mod source_text;
 mod system_calls;
 #[cfg(any(target_os = "macos", test))]
 mod terminal_profiles;
@@ -398,6 +399,9 @@ pub fn run() {
             vault::read::read_vault_text_files,
             vault::read::read_vault_text_tail,
             vault::read::read_vault_binary_file,
+            source_text::read_source_units,
+            source_text::read_source_passage,
+            source_text::read_source_outline,
             vault::recorded_unknowns::recorded_unknowns,
             vault::recorded_unknowns::recorded_unknown_counts,
             organization::organization_overview,

@@ -12,8 +12,6 @@ export interface WikiCitation {
   truncated: boolean;
   /** Local day index of the citing page's `compiled_at`, or -1 when it has no believable one. */
   compiledDay: number;
-  /** The citing page's index in `LibraryModel.wikiPages`, or -1 when it is not listed there. */
-  page: number;
 }
 
 export interface LibraryWikiPage {
@@ -24,8 +22,6 @@ export interface LibraryWikiPage {
   compiledAt: string | null;
   summary?: string;
   tags?: string[];
-  /** The concept slugs the page says it is about, trimmed NFC as written: null with no `describes:` list, empty when a writer checked and found none; resolved in `map-reach.ts`. Absent reads as null. */
-  describes?: readonly string[] | null;
 }
 
 export function isWikiPage(doc: VaultDoc): boolean {
@@ -54,21 +50,6 @@ const NON_ASCII = /[^\u0000-\u007f]/;
 /** ASCII is already NFC, and nearly every path is ASCII, so most paths skip the ICU call. */
 function toNfc(path: string): string {
   return NON_ASCII.test(path) ? path.normalize('NFC') : path;
-}
-
-const NO_CONCEPT: readonly string[] = Object.freeze([]);
-
-/** Nearly every list is already trimmed NFC strings, so the frontmatter's own array is kept rather than copied (50,000 pages add no array); a scalar is not a list. */
-function readDescribes(value: unknown): readonly string[] | null {
-  if (!Array.isArray(value)) return null;
-  if (value.length === 0) return NO_CONCEPT;
-  for (const entry of value) {
-    if (typeof entry !== 'string' || entry !== entry.trim() || toNfc(entry) !== entry) {
-      // Non-strings are dropped and empty strings kept, as `validateWikiPage` reads the list.
-      return value.filter((item): item is string => typeof item === 'string').map((item) => toNfc(item.trim()));
-    }
-  }
-  return value as string[];
 }
 
 function readHashMap(value: unknown): Map<string, string> {
@@ -109,7 +90,6 @@ export function selectWikiPages(docs: readonly VaultDoc[]): LibraryWikiPage[] {
     compiledAt: readCompiledAt(doc),
     summary: doc.description || doc.definitionPreview || '',
     tags: doc.tags,
-    describes: readDescribes(doc.frontmatter.describes),
   }));
 }
 
@@ -129,11 +109,8 @@ export function collectWikiCitations(
     }
     return day;
   };
-  // Counts listed pages in `selectWikiPages`'s order, so a citation can name its page by index.
-  let listed = 0;
   for (const doc of docs) {
     if (!isWikiPage(doc)) continue;
-    const page = isWikiFurnitureSlug(doc.slug) ? -1 : listed++;
     const hashes = readHashMap(doc.frontmatter.source_hash);
     const truncated = new Set(readPathArray(doc.frontmatter.sources_truncated));
     const compiledDay = dayOf(readCompiledAt(doc));
@@ -144,7 +121,6 @@ export function collectWikiCitations(
         sourceHash: hashes.get(sourcePath) ?? null,
         truncated: truncated.has(sourcePath),
         compiledDay,
-        page,
       };
       const list = out.get(sourcePath);
       if (list) list.push(citation);

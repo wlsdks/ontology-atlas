@@ -41,7 +41,6 @@ function Harness({ model, segment, stateFilter = null, groupFilter = null }: { m
       selectedSourcePath={null}
       onSelect={() => {}}
       onOpenSource={() => {}}
-      sourceHandles={new Map()}
       vaultScope="test"
       onAddFiles={() => {}}
       onFindDocuments={() => {}}
