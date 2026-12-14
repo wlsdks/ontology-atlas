@@ -31,6 +31,7 @@ import {
   type ToolFilter,
 } from '@/widgets/harness-setup';
 import {
+  HEADER_ACTION_LABEL,
   useHarnessScopes,
   WhereSettingsButton,
   WhereSettingsDialog,
@@ -357,10 +358,11 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
                   size="sm"
                   data-testid="harness-overview-retry"
                   className="border-[color:var(--color-border-soft)] text-[color:var(--color-text-secondary)]"
+                  title={t('reread')}
                   onClick={rereadHarness}
                 >
                   <RefreshCw size={ICON_SIZE.sm} aria-hidden />
-                  <span className="max-sm:sr-only">{t('reread')}</span>
+                  <span className={HEADER_ACTION_LABEL}>{t('reread')}</span>
                 </Button>
               ) : null}
             </>
