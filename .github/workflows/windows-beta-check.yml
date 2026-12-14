@@ -909,8 +909,8 @@ jobs:
           # Only main saves: an entry a pull request saves is readable by that pull request alone.
           save-if: ${{ github.ref == 'refs/heads/main' }}
 
-      # Tauri's build script requires the `externalBin` file to exist; clippy never runs it, so an
-      # empty stand-in saves building the MCP program, as the Windows lint job does.
+      # Tauri's build script requires the `externalBin` file to exist; no test starts it (the MCP
+      # tests start the binary Cargo builds for them), so an empty stand-in replaces the program.
       - name: Place a stand-in MCP sidecar for cargo
         if: env.PLANNED == 'true' && (needs.plan.outputs.app == 'true')
         run: mkdir -p src-tauri/binaries && touch src-tauri/binaries/ontology-atlas-mcp-aarch64-apple-darwin
@@ -963,5 +963,5 @@ jobs:
       - name: Refresh main's Rust cache with the macOS test build
         if: env.PLANNED != 'true' && steps.rust-cache-lookup.outputs.cache-hit != 'true'
         run: |
-          node scripts/packaging/build-mcp-binary.mjs --debug --skip-verify
+          mkdir -p src-tauri/binaries && touch src-tauri/binaries/ontology-atlas-mcp-aarch64-apple-darwin
           cargo test --manifest-path src-tauri/Cargo.toml --locked --no-run $(node scripts/ci/rust-test-crates.mjs --set=platform)

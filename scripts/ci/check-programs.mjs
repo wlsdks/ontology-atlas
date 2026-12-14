@@ -23,7 +23,7 @@ import { pathToFileURL } from 'node:url';
 
 import { parse, stringify } from 'yaml';
 
-import { buildImpactPlan, commandLane, PACKAGE_SCRIPT_CHECKS } from './classify-change.mjs';
+import { buildImpactPlan, commandLane, PACKAGE_SCRIPT_CHECKS, PROGRAM_SIZE_COMMAND } from './classify-change.mjs';
 import { commandsForLane, MACOS_ONLY_GATE_COMMANDS } from './run-ci-lane.mjs';
 import { importCheckRules } from '../lib/ci/focused-check-suggestions.mjs';
 
@@ -335,8 +335,10 @@ async function defaultLaneChecks() {
     const commands = [false, true].flatMap((prebuilt) =>
       commandsForLane({ lane, plan, base: 'BASE', shard: '1/1', eventName: 'pull_request', platform, prebuilt }));
     const rows = RULE_ROW_LANES.includes(lane) ? ruleCommands.filter((command) => commandLane(command) === lane) : [];
-    // The runner drops these from gates off macOS, whether the full plan or a rule row asked.
-    const skipped = lane === 'gates' && platform !== 'darwin' ? MACOS_ONLY_GATE_COMMANDS : [];
+    // The runner drops these from gates, whether the full plan or a rule row asked: the size
+    // check runs in its own lane, the macOS-only checks run only on macOS.
+    const macosOnly = platform !== 'darwin' ? MACOS_ONLY_GATE_COMMANDS : [];
+    const skipped = lane === 'gates' ? [PROGRAM_SIZE_COMMAND, ...macosOnly] : [];
     commands.push(...rows.filter((command) => !skipped.includes(command)));
     return [...new Set(commands)];
   };
