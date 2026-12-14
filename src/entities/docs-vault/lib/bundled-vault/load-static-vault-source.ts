@@ -1,32 +1,56 @@
 import { bundledVaultManifest } from './bundled-manifest';
+import { withSampleOverlay, type SampleOverlay } from './sample-overlay';
 import type { StaticVaultSource } from './static-vault-source';
 
 /**
- * The site's sample map (`/sample`) is the one bundled vault that arrives at run time: fetched with `import()` when the page asks, so no other route ships its JSON and the installed app never fetches it. Build-time callers and `/download` keep the synchronous `resolveStaticVaultSource`.
+ * The bundled sample arrives at run time: fetched with `import()` when `/sample` asks, or when the
+ * installed app's door opens it as the example, so no other screen ships its JSON. A locale with an
+ * overlay (`samples/storefront/ko/`) fetches it beside the English files and reads its translated
+ * documents. Build-time callers and `/download` keep the synchronous `resolveStaticVaultSource`.
  */
 type LoadableSample = 'storefront';
 
-const loaded = new Map<LoadableSample, StaticVaultSource>();
-const inflight = new Map<LoadableSample, Promise<StaticVaultSource | null>>();
-const failed = new Set<LoadableSample>();
+/** The locales whose overlay the build writes; any other locale reads the English sample. */
+const OVERLAYS: Record<string, () => Promise<{ default: unknown }>> = {
+  ko: () => import('../../data/sample-storefront.ko.json'),
+};
+
+/** One cache entry per sample and the overlay it reads (`storefront:en`, `storefront:ko`). */
+type SampleKey = `${LoadableSample}:${string}`;
+
+/** The locale whose files a reader of `locale` gets: its own overlay, or the English sample. */
+function overlayLocale(locale: string): string {
+  return Object.hasOwn(OVERLAYS, locale) ? locale : 'en';
+}
+
+function sampleKey(source: LoadableSample, locale: string): SampleKey {
+  return `${source}:${overlayLocale(locale)}`;
+}
+
+const loaded = new Map<SampleKey, StaticVaultSource>();
+const inflight = new Map<SampleKey, Promise<StaticVaultSource | null>>();
+const failed = new Set<SampleKey>();
 const listeners = new Set<() => void>();
 
 // The build fixes the JSON's schema, so the adapter casts it once.
-async function importSource(): Promise<StaticVaultSource> {
-  const [manifest, content] = await Promise.all([
+async function importSource(locale: string): Promise<StaticVaultSource> {
+  const overlay = Object.hasOwn(OVERLAYS, locale) ? OVERLAYS[locale] : null;
+  const [manifest, content, translated] = await Promise.all([
     import('../../data/sample-storefront.manifest.json'),
     import('../../data/sample-storefront.content.json'),
+    overlay ? overlay() : null,
   ]);
-  return {
+  const english: StaticVaultSource = {
     source: 'storefront',
     manifest: bundledVaultManifest(manifest.default),
     content: content.default as Record<string, string>,
   };
+  return translated ? withSampleOverlay(english, translated.default as SampleOverlay) : english;
 }
 
 /** The sample if it has arrived, else null. Stable between calls so a store snapshot can return it. */
-export function peekStaticVaultSource(source: LoadableSample): StaticVaultSource | null {
-  return loaded.get(source) ?? null;
+export function peekStaticVaultSource(source: LoadableSample, locale = 'en'): StaticVaultSource | null {
+  return loaded.get(sampleKey(source, locale)) ?? null;
 }
 
 /**
@@ -35,10 +59,11 @@ export function peekStaticVaultSource(source: LoadableSample): StaticVaultSource
  */
 export type StaticVaultSourceState = 'idle' | 'loading' | 'ready' | 'failed';
 
-export function staticVaultSourceState(source: LoadableSample): StaticVaultSourceState {
-  if (loaded.has(source)) return 'ready';
-  if (failed.has(source)) return 'failed';
-  return inflight.has(source) ? 'loading' : 'idle';
+export function staticVaultSourceState(source: LoadableSample, locale = 'en'): StaticVaultSourceState {
+  const key = sampleKey(source, locale);
+  if (loaded.has(key)) return 'ready';
+  if (failed.has(key)) return 'failed';
+  return inflight.has(key) ? 'loading' : 'idle';
 }
 
 export function subscribeStaticVaultSource(onChange: () => void): () => void {
@@ -54,13 +79,13 @@ function notify(): void {
 
 const RETRY_DELAY_MS = 300;
 
-async function importWithRetry(): Promise<StaticVaultSource> {
+async function importWithRetry(locale: string): Promise<StaticVaultSource> {
   try {
-    return await importSource();
+    return await importSource(locale);
   } catch {
     // A chunk that failed once is often a dropped connection; one more try before saying so.
     await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS));
-    return importSource();
+    return importSource(locale);
   }
 }
 
@@ -68,27 +93,28 @@ async function importWithRetry(): Promise<StaticVaultSource> {
  * Starts the import once per sample. The promise never rejects: it resolves to the sample, or to
  * null after the failure is recorded, so a waiting screen wakes either way and reads the state.
  */
-export function loadStaticVaultSource(source: LoadableSample): Promise<StaticVaultSource | null> {
-  const ready = loaded.get(source);
+export function loadStaticVaultSource(source: LoadableSample, locale = 'en'): Promise<StaticVaultSource | null> {
+  const key = sampleKey(source, locale);
+  const ready = loaded.get(key);
   if (ready) return Promise.resolve(ready);
-  if (failed.has(source)) return Promise.resolve(null);
-  let pending = inflight.get(source);
+  if (failed.has(key)) return Promise.resolve(null);
+  let pending = inflight.get(key);
   if (!pending) {
-    pending = importWithRetry().then(
+    pending = importWithRetry(overlayLocale(locale)).then(
       (value) => {
-        loaded.set(source, value);
-        inflight.delete(source);
+        loaded.set(key, value);
+        inflight.delete(key);
         notify();
         return value;
       },
       () => {
-        failed.add(source);
-        inflight.delete(source);
+        failed.add(key);
+        inflight.delete(key);
         notify();
         return null;
       },
     );
-    inflight.set(source, pending);
+    inflight.set(key, pending);
   }
   return pending;
 }
@@ -106,9 +132,10 @@ function reloadThisDocument(): void {
  */
 export function retryStaticVaultSource(
   source: LoadableSample,
+  locale = 'en',
   reloadDocument: () => void = reloadThisDocument,
 ): Promise<StaticVaultSource | null> {
-  if (!failed.has(source)) return loadStaticVaultSource(source);
+  if (!failed.has(sampleKey(source, locale))) return loadStaticVaultSource(source, locale);
   reloadDocument();
   return new Promise(() => undefined);
 }

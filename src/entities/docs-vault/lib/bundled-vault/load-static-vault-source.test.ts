@@ -31,6 +31,22 @@ describe('loadStaticVaultSource', () => {
     expect(onChange).toHaveBeenCalledTimes(1);
     expect(a?.source).toBe('storefront');
   });
+
+  it('reads the Korean overlay for ko, and the English sample for a locale with none', async () => {
+    const [english, korean, japanese] = await Promise.all([
+      loadStaticVaultSource('storefront'),
+      loadStaticVaultSource('storefront', 'ko'),
+      loadStaticVaultSource('storefront', 'ja'),
+    ]);
+    expect(japanese).toBe(english);
+    expect(korean).not.toBe(english);
+    expect(peekStaticVaultSource('storefront', 'ko')).toBe(korean);
+    const project = (source: typeof english) => source?.manifest.docs.find((doc) => doc.slug === 'storefront');
+    expect(project(english)?.description).not.toMatch(/\p{Script=Hangul}/u);
+    expect(project(korean)?.description).toMatch(/\p{Script=Hangul}/u);
+    expect(korean?.content.storefront).toMatch(/\p{Script=Hangul}/u);
+    expect(korean?.manifest.docs).toHaveLength(english?.manifest.docs.length ?? -1);
+  });
 });
 
 describe('a sample that cannot be downloaded', () => {
@@ -68,7 +84,7 @@ describe('a sample that cannot be downloaded', () => {
     await loader.loadStaticVaultSource('storefront');
     const reloadDocument = vi.fn();
 
-    void loader.retryStaticVaultSource('storefront', reloadDocument);
+    void loader.retryStaticVaultSource('storefront', 'en', reloadDocument);
 
     expect(reloadDocument).toHaveBeenCalledTimes(1);
     expect(attempts).toBe(2);
@@ -79,7 +95,7 @@ describe('a sample that cannot be downloaded', () => {
     const loader = await import('./load-static-vault-source');
     const reloadDocument = vi.fn();
 
-    const sample = await loader.retryStaticVaultSource('storefront', reloadDocument);
+    const sample = await loader.retryStaticVaultSource('storefront', 'en', reloadDocument);
 
     expect(sample?.source).toBe('storefront');
     expect(reloadDocument).not.toHaveBeenCalled();
