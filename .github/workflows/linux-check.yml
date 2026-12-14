@@ -14,11 +14,19 @@ name: Linux App Check
 # trigger: it produces no required context. `scripts/desktop/check-release-ci-runs.mjs` reads its
 # verdict on the release commit, so `require-green-ci` refuses a tag without a green run; a release
 # commit this filter skipped asks for a manual run.
+#
+# Every run checks, lints and tests the whole app crate the same way, so a run that passed on a tree
+# proves that tree. A push to main whose tree an earlier run passed (the train's or the pull
+# request's) reuses that verdict and concludes green without checking again, which is the verdict
+# the release reads. Only main saves the Rust cache, so that push still asks whether main holds the
+# job's exact key and, when it does not, compiles what the job compiles without checking anything
+# (`rust-cache-refresh.contract.test.ts`); `find-passing-run-of-tree.mjs` never reuses such a run.
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - ".github/workflows/linux-check.yml"
+      - "scripts/desktop/find-passing-run-of-tree.mjs"
       - "src-tauri/**"
       - "rust-toolchain.toml"
   push:
@@ -26,6 +34,7 @@ on:
       - main
     paths:
       - ".github/workflows/linux-check.yml"
+      - "scripts/desktop/find-passing-run-of-tree.mjs"
       - "src-tauri/**"
       - "rust-toolchain.toml"
   workflow_dispatch:
@@ -43,9 +52,42 @@ env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
 jobs:
+  # On a push, the newest earlier run that passed every job on this tree; empty on any other event,
+  # and when GitHub cannot be read, so the check runs.
+  plan:
+    name: Find a passing run of this tree
+    if: ${{ github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue')) }}
+    runs-on: ubuntu-latest
+    # budget: 60s (estimated: a sparse checkout and a few API reads, as in `windows-beta-check.yml`)
+    timeout-minutes: 3
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      check: ${{ steps.tree.outputs.run == '' }}
+      run: ${{ steps.tree.outputs.run }}
+    steps:
+      - name: Checkout the lookup script
+        if: github.event_name == 'push'
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/desktop
+
+      - name: Find a passing run of this tree
+        id: tree
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          node scripts/desktop/find-passing-run-of-tree.mjs
+          --repo="$GITHUB_REPOSITORY" --workflow=linux-check.yml
+          --tree="$(git rev-parse 'HEAD^{tree}')" --exclude-run="$GITHUB_RUN_ID"
+
   check-rust-linux:
     name: Check and lint the app on Linux
-    if: ${{ github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue')) }}
+    needs: plan
+    if: ${{ needs.plan.outputs.check == 'true' && (github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue'))) || github.event_name == 'push' }}
     runs-on: ubuntu-latest
     container:
       image: ubuntu:22.04@sha256:b000e69a50ff940390233025e7a337fb8469b509e2334fa4d018ac30f3e18cdb
@@ -53,20 +95,19 @@ jobs:
     # 17-core arm64 machine on 2026-12-11, so about 8 min on the 4-core runner; clippy reuses it, and
     # the Linux tests' debug build about as long again)
     timeout-minutes: 40
+    env:
+      PLANNED: ${{ needs.plan.outputs.check }}
     steps:
-      # Tauri's documented Linux build dependencies, plus D-Bus for the keyring and single-instance
-      # crates. apt has no wait of its own, so each fetch is bounded and retried.
-      - name: Install the Tauri build dependencies
+      # What the checkout and the toolchain install need. apt has no wait of its own, so each fetch is
+      # bounded and retried.
+      - name: Install the checkout and toolchain prerequisites
         shell: bash
         env:
           DEBIAN_FRONTEND: noninteractive
         run: |
           apt_options=(-o Acquire::http::Timeout=15 -o Acquire::https::Timeout=15 -o Acquire::Retries=2)
           apt-get "${apt_options[@]}" update
-          apt-get "${apt_options[@]}" install -y --no-install-recommends \
-            build-essential ca-certificates curl file git pkg-config \
-            libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev \
-            libssl-dev libxdo-dev libdbus-1-dev
+          apt-get "${apt_options[@]}" install -y --no-install-recommends ca-certificates curl git
 
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -79,9 +120,36 @@ jobs:
           toolchain: 1.100.0
           components: clippy
 
+      # On a push that reuses a verdict, only a missing exact key on main lets it go on. The key reads
+      # the toolchain and the lockfile, never the system libraries, so they install after it.
+      - name: Look up this job's Rust cache on main
+        id: rust-cache-lookup
+        if: env.PLANNED != 'true'
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: src-tauri
+          shared-key: linux-app-check
+          lookup-only: true
+          save-if: false
+
+      # Tauri's documented Linux build dependencies, plus D-Bus for the keyring and single-instance
+      # crates.
+      - name: Install the Tauri build dependencies
+        if: env.PLANNED == 'true' || steps.rust-cache-lookup.outputs.cache-hit != 'true'
+        shell: bash
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: |
+          apt_options=(-o Acquire::http::Timeout=15 -o Acquire::https::Timeout=15 -o Acquire::Retries=2)
+          apt-get "${apt_options[@]}" install -y --no-install-recommends \
+            build-essential file pkg-config \
+            libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev \
+            libssl-dev libxdo-dev libdbus-1-dev
+
       # v2.9.3 keeps Cargo 1.100's `build/<package>/<hash>/` folders; v2.9.1 dropped every
       # hyphen-named dependency from the entry it saved (`windows-beta-check.yml` says how).
       - name: Cache Rust build
+        if: env.PLANNED == 'true' || steps.rust-cache-lookup.outputs.cache-hit != 'true'
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: src-tauri
@@ -92,12 +160,15 @@ jobs:
       # Tauri's build script requires the `externalBin` file to exist; check and clippy never run it,
       # so an empty stand-in saves building the MCP program.
       - name: Place a stand-in MCP sidecar for cargo
+        if: env.PLANNED == 'true'
         run: install -D -m 0755 /dev/null src-tauri/binaries/ontology-atlas-mcp-x86_64-unknown-linux-gnu
 
       - name: Check the app crate on Linux
+        if: env.PLANNED == 'true'
         run: cargo check --manifest-path src-tauri/Cargo.toml --locked -p ontology-atlas --all-targets
 
       - name: Lint the app crate on Linux with clippy
+        if: env.PLANNED == 'true'
         run: cargo clippy --manifest-path src-tauri/Cargo.toml --locked -p ontology-atlas --all-targets -- -D warnings
 
       # A compile cannot see a runtime failure: a keyring that starts its own runtime on Tauri's
@@ -105,6 +176,16 @@ jobs:
       # keyring readers, the AppImage MCP copy and the NVIDIA guard. No Secret Service runs here;
       # the readers must return an error, never panic.
       - name: Run the app's Linux-only tests
+        if: env.PLANNED == 'true'
         run: >-
           cargo test --manifest-path src-tauri/Cargo.toml --locked -p ontology-atlas --lib --
           on_a_runtime_worker keyring agent_setup:: graphics_tests::
+
+      # A reused verdict, and main lacks this job's exact key: build what the steps above build.
+      - name: Refresh main's Rust cache with the Linux app build
+        if: env.PLANNED != 'true' && steps.rust-cache-lookup.outputs.cache-hit != 'true'
+        run: |
+          install -D -m 0755 /dev/null src-tauri/binaries/ontology-atlas-mcp-x86_64-unknown-linux-gnu
+          cargo check --manifest-path src-tauri/Cargo.toml --locked -p ontology-atlas --all-targets
+          cargo clippy --manifest-path src-tauri/Cargo.toml --locked -p ontology-atlas --all-targets
+          cargo test --manifest-path src-tauri/Cargo.toml --locked -p ontology-atlas --lib --no-run

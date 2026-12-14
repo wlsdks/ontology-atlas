@@ -5,8 +5,8 @@ import { readFileSync } from 'node:fs';
  * A panic in a Tauri sync command runs on the main thread and aborts the app, so `unwrap`, slice
  * indexing and `panic!` in non-test Rust are findings (`[workspace.lints.clippy]` in
  * `src-tauri/Cargo.toml`). The sidecar is built first for the same reason as `test:desktop:bridge`.
- * `windows-beta-check.yml` runs both commands on macOS and the clippy command over the crates that
- * branch on the OS on Windows (`scripts/ci/rust-test-crates.mjs`); the Linux
+ * `windows-beta-check.yml` runs rustfmt once on Linux, clippy on macOS, and clippy over the crates
+ * that branch on the OS on Windows (`scripts/ci/rust-test-crates.mjs`); the Linux
  * gates runner cannot compile the crate, so the CI planner keeps this command out of its lanes.
  */
 export const RUST_LINT_COMMAND =
@@ -100,7 +100,7 @@ export const rules = [
   {
     order: 340,
     // The no-build half of this budget is tests/contract/vault-data/bundled-vault-budget.contract.test.ts.
-    command: 'pnpm build && pnpm desktop:perf',
+    command: 'pnpm build:unless-built && pnpm desktop:perf',
     reason: 'bundled vault data or the desktop performance budget surface changed — re-measure the static budgets',
     matches: [
       /^src\/entities\/docs-vault\/data\//,

@@ -195,7 +195,6 @@ programs:
       - licenses-check
       - lint
       - mcp-catalogue-check
-      - mcp-program-size-check
       - mcp-registry-check
       - notice-check
       - package-check
@@ -270,6 +269,9 @@ programs:
   - command: node scripts/ci/run-ci-lane.mjs --lane=perf
     checks:
       - test-perf
+  - command: node scripts/ci/run-ci-lane.mjs --lane=program-size
+    checks:
+      - mcp-program-size-check
   - command: node scripts/ci/run-ci-lane.mjs --lane=static
     checks:
       - playwright-test-tests-e2e-contextual-meaning-editor-spec-ts
@@ -306,6 +308,8 @@ programs:
   - command: node scripts/ci/rust-impact.mjs
     checks: []
   - command: node scripts/ci/rust-test-crates.mjs
+    checks: []
+  - command: node scripts/ci/wait-for-run-artifact.mjs
     checks: []
   - command: node scripts/desktop-release/build-updater-manifest.mjs
     checks: []

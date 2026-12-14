@@ -57,6 +57,8 @@ jobs:
       gates: ${{ steps.impact.outputs.gates }}
       gates_needs_mcp: ${{ steps.impact.outputs.gates_needs_mcp }}
       gates_compiles_rust: ${{ steps.impact.outputs.gates_compiles_rust }}
+      gates_uses_cargo: ${{ steps.impact.outputs.gates_uses_cargo }}
+      program_size: ${{ steps.impact.outputs.program_size }}
       unit: ${{ steps.impact.outputs.unit }}
       unit_needs_mcp: ${{ steps.impact.outputs.unit_needs_mcp }}
       unit_sharded: ${{ steps.impact.outputs.unit_sharded }}
@@ -98,7 +100,9 @@ jobs:
           REUSED_RUN: ${{ steps.tree.outputs.run }}
         run: node scripts/ci/classify-change.mjs --event="$EVENT_NAME" --base="${MERGE_GROUP_BASE_SHA:-origin/$BASE_REF}" --compare-to="$COMPARE_TO" --reused-run="$REUSED_RUN"
 
-  # The one job that builds the MCP program the gates, unit and MCP lanes start; they download it.
+  # The one job that builds the MCP program the gates, unit and MCP lanes start. They start beside it,
+  # and each waits for its artifact only before the first step that runs the program
+  # (`scripts/ci/wait-for-run-artifact.mjs`), failing at once when this job fails.
   # Its cache key hashes every build input, so an exact hit is the program these sources build.
   mcp-program:
     name: MCP program
@@ -187,12 +191,104 @@ jobs:
         if: env.USED != 'true' && env.SAVE != 'true' && needs.plan.result == 'success'
         run: echo "No planned lane starts the MCP program"
 
-  gates:
-    name: Types · Lint · Docs
-    needs: [plan, mcp-program]
+  # The release MCP program's size ceiling, which the gates lane plans: its fat-LTO build outlasts
+  # every other gate, so it runs beside them. The release profile shares no compiled dependency with
+  # the lanes' no-LTO program, so it keeps a Rust cache of its own, refreshed on main like that one.
+  mcp-program-size:
+    name: MCP program size
+    needs: plan
     if: ${{ !cancelled() && (github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue'))) }}
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 15
+    env:
+      CI_LANE_REPORT: ci-lane-report.jsonl
+      ACTIVE: ${{ needs.plan.outputs.program_size }}
+      CI_IMPACT_PLAN: ${{ needs.plan.outputs.plan }}
+      REUSED_RUN: ${{ needs.plan.outputs.reused }}
+      SAVE: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'schedule') }}
+    steps:
+      - name: Require impact plan
+        if: needs.plan.result != 'success'
+        run: |
+          echo "::error::CI impact planning failed; refusing to turn a missing verdict into green"
+          exit 1
+
+      - name: Checkout
+        if: env.ACTIVE == 'true' || env.SAVE == 'true'
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+
+      # A push to main that plans no size check still asks whether main holds this cache's exact key,
+      # and builds the release program to save it when it does not.
+      - name: Look up the release Rust cache on main
+        id: rust-cache-lookup
+        if: env.ACTIVE != 'true' && env.SAVE == 'true'
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: src-tauri
+          shared-key: mcp-program-size-linux
+          lookup-only: true
+          save-if: false
+
+      - name: Setup Node.js
+        if: env.ACTIVE == 'true'
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+
+      - name: Enable Corepack pnpm
+        if: env.ACTIVE == 'true'
+        run: |
+          corepack enable
+          corepack prepare pnpm@10.34.9 --activate
+          pnpm --version
+
+      - name: Install dependencies
+        if: env.ACTIVE == 'true'
+        run: pnpm install --frozen-lockfile
+
+      - name: Cache Rust build
+        if: env.ACTIVE == 'true' || steps.rust-cache-lookup.outputs.cache-hit == 'false'
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: src-tauri
+          shared-key: mcp-program-size-linux
+          save-if: ${{ env.SAVE == 'true' }}
+
+      - name: Check the release MCP program's size
+        if: env.ACTIVE == 'true'
+        run: node scripts/ci/run-ci-lane.mjs --lane=program-size
+
+      - name: Build the release MCP program to refresh main's cache
+        if: env.ACTIVE != 'true' && steps.rust-cache-lookup.outputs.cache-hit == 'false'
+        run: cargo build --release -p mcp-server --manifest-path src-tauri/Cargo.toml
+
+      - name: Skip the program size check
+        if: env.ACTIVE != 'true' && needs.plan.result == 'success'
+        run: |
+          if [ -n "$REUSED_RUN" ]; then echo "Checks run $REUSED_RUN passed every job on this tree; nothing runs again"
+          else echo "No change can grow the release MCP program"; fi
+
+      - name: Upload lane report
+        continue-on-error: true
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: ci-lane-report-program-size
+          path: ci-lane-report.jsonl
+          if-no-files-found: ignore
+          retention-days: 90
+
+  gates:
+    name: Types · Lint · Docs
+    needs: plan
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue'))) }}
+    permissions:
+      actions: read
+      contents: read
+    runs-on: ubuntu-latest
+    # The lane's former ceiling plus 15 minutes for the wait below, `MCP program`'s limit, so a build
+    # that may still pass is never cut short. The work steps keep the former ceiling as their own.
+    timeout-minutes: 27
     env:
       CI_LANE_REPORT: ci-lane-report.jsonl
       ACTIVE: ${{ needs.plan.outputs.gates }}
@@ -229,6 +325,17 @@ jobs:
         if: env.ACTIVE == 'true'
         run: pnpm install --frozen-lockfile
 
+      # The lane installs beside the `MCP program` job, not after it, and takes the program once that
+      # job hands it over; a failed or cancelled build fails this step on the next poll.
+      - name: Wait for the MCP program
+        if: env.ACTIVE == 'true' && env.NEED_MCP == 'true'
+        timeout-minutes: 16
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          node scripts/ci/wait-for-run-artifact.mjs --repo="$GITHUB_REPOSITORY" --run-id="$GITHUB_RUN_ID"
+          --artifact=mcp-program --job="MCP program" --timeout-minutes=15
+
       - name: Download the MCP program
         if: env.ACTIVE == 'true' && env.NEED_MCP == 'true'
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
@@ -252,11 +359,12 @@ jobs:
       # `licenses:check` and `notice:check` run `cargo metadata` side by side; without this step both
       # auto-install the `rust-toolchain.toml` channel at once and one fails renaming the other's download.
       - name: Install the pinned Rust toolchain
-        if: env.ACTIVE == 'true'
+        if: env.ACTIVE == 'true' && needs.plan.outputs.gates_uses_cargo == 'true'
         run: rustup toolchain install
 
       - name: Run planned type, lint, and documentation gates
         if: env.ACTIVE == 'true'
+        timeout-minutes: 11
         env:
           BASE_REF: ${{ github.base_ref }}
           PLAN_BASE: ${{ needs.plan.outputs.base }}
@@ -290,10 +398,15 @@ jobs:
   # `vitest-timings.jsonl`, which `pnpm unit:durations` folds into the weights.
   unit:
     name: Unit · Contract ${{ matrix.shard }}/3
-    needs: [plan, mcp-program]
+    needs: plan
     if: ${{ !cancelled() && (github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue'))) }}
+    permissions:
+      actions: read
+      contents: read
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    # The lane's former ceiling plus 15 minutes for the wait below, `MCP program`'s limit, so a build
+    # that may still pass is never cut short. The work steps keep the former ceiling as their own.
+    timeout-minutes: 27
     strategy:
       fail-fast: false
       matrix:
@@ -338,6 +451,17 @@ jobs:
         if: env.ACTIVE == 'true'
         run: pnpm install --frozen-lockfile
 
+      # The lane installs beside the `MCP program` job, not after it, and takes the program once that
+      # job hands it over; a failed or cancelled build fails this step on the next poll.
+      - name: Wait for the MCP program
+        if: env.ACTIVE == 'true' && env.NEED_MCP == 'true'
+        timeout-minutes: 16
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          node scripts/ci/wait-for-run-artifact.mjs --repo="$GITHUB_REPOSITORY" --run-id="$GITHUB_RUN_ID"
+          --artifact=mcp-program --job="MCP program" --timeout-minutes=15
+
       - name: Download the MCP program
         if: env.ACTIVE == 'true' && env.NEED_MCP == 'true'
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
@@ -352,6 +476,7 @@ jobs:
 
       - name: Run affected unit and contract evidence (shard ${{ matrix.shard }}/3)
         if: env.ACTIVE == 'true'
+        timeout-minutes: 11
         env:
           BASE_REF: ${{ github.base_ref }}
           PLAN_BASE: ${{ needs.plan.outputs.base }}
@@ -367,6 +492,7 @@ jobs:
       # merge and print passed or failed per file without failing the run.
       - name: Run the quarantined unit files
         if: ${{ !cancelled() && env.ACTIVE == 'true' && matrix.shard == 1 && github.event_name == 'push' }}
+        timeout-minutes: 11
         continue-on-error: true
         run: node scripts/ci/quarantine.mjs run-unit
 
@@ -492,7 +618,7 @@ jobs:
   # or cancelled lane is not a pass.
   required:
     name: Required checks
-    needs: [plan, gates, unit-required, mcp]
+    needs: [plan, gates, mcp-program-size, unit-required, mcp]
     if: ${{ !cancelled() && (github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue'))) }}
     runs-on: ubuntu-latest
     timeout-minutes: 2
@@ -501,25 +627,31 @@ jobs:
         env:
           PLAN: ${{ needs.plan.result }}
           GATES: ${{ needs.gates.result }}
+          SIZE: ${{ needs.mcp-program-size.result }}
           UNIT: ${{ needs.unit-required.result }}
           MCP: ${{ needs.mcp.result }}
         run: |
           red=0
-          for lane in "Check impact plan=$PLAN" "Types · Lint · Docs=$GATES" "Unit · Contract=$UNIT" "MCP=$MCP"; do
+          for lane in "Check impact plan=$PLAN" "Types · Lint · Docs=$GATES" "MCP program size=$SIZE" "Unit · Contract=$UNIT" "MCP=$MCP"; do
             if [ "${lane#*=}" != "success" ]; then
               echo "::error::${lane%%=*} reported ${lane#*=}"
               red=1
             fi
           done
           if [ "$red" -ne 0 ]; then exit 1; fi
-          echo "the impact plan, Types · Lint · Docs, Unit · Contract and MCP passed"
+          echo "the impact plan, Types · Lint · Docs, MCP program size, Unit · Contract and MCP passed"
 
   mcp:
     name: MCP
-    needs: [plan, mcp-program]
+    needs: plan
     if: ${{ !cancelled() && (github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue'))) }}
+    permissions:
+      actions: read
+      contents: read
     runs-on: ubuntu-latest
-    timeout-minutes: 14
+    # The lane's former ceiling plus 15 minutes for the wait below, `MCP program`'s limit, so a build
+    # that may still pass is never cut short. The work steps keep the former ceiling as their own.
+    timeout-minutes: 29
     env:
       CI_LANE_REPORT: ci-lane-report.jsonl
       ACTIVE: ${{ needs.plan.outputs.mcp != 'skip' }}
@@ -555,6 +687,17 @@ jobs:
         if: env.ACTIVE == 'true'
         run: pnpm install --frozen-lockfile
 
+      # The lane installs beside the `MCP program` job, not after it, and takes the program once that
+      # job hands it over; a failed or cancelled build fails this step on the next poll.
+      - name: Wait for the MCP program
+        if: env.ACTIVE == 'true' && env.NEED_MCP == 'true'
+        timeout-minutes: 16
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          node scripts/ci/wait-for-run-artifact.mjs --repo="$GITHUB_REPOSITORY" --run-id="$GITHUB_RUN_ID"
+          --artifact=mcp-program --job="MCP program" --timeout-minutes=15
+
       - name: Download the MCP program
         if: env.ACTIVE == 'true' && env.NEED_MCP == 'true'
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
@@ -577,6 +720,7 @@ jobs:
 
       - name: Run affected MCP boundary evidence
         if: env.ACTIVE == 'true'
+        timeout-minutes: 13
         run: node scripts/ci/run-ci-lane.mjs --lane=mcp
 
       - name: Skip unaffected MCP setup

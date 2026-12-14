@@ -6,6 +6,7 @@ import test from 'node:test';
 import { suggestFocusedChecks } from '../lib/ci/focused-check-suggestions.mjs';
 import { RUST_LINT_COMMAND, isRustCrateTestCommand } from '../lib/check-rules/desktop.mjs';
 import { commandsForLane } from './run-ci-lane.mjs';
+import { ALWAYS_EXEMPT_JOBS, JOB_OF_OUTPUT } from './rust-impact.mjs';
 import {
   CORE_CONTRACT_DIRECTORIES,
   coreContractFiles,
@@ -26,6 +27,9 @@ import {
   unitUsesAllShards,
   isRelatedSweep,
   needsMcpProgram,
+  programSizePlanned,
+  gatesLaneCommands,
+  gatesUseCargo,
   packageScriptChange,
   PACKAGE_SCRIPT_CHECKS,
   reuseReviewedMainPlan,
@@ -268,6 +272,23 @@ test('the program-size check runs, with the program built, when any crate the MC
   assert.ok(FULL_LANE_COMMANDS.gates.includes(PROGRAM_SIZE_COMMAND), 'a full run measures the program too');
 });
 
+test('the plan says whether the program-size job runs, and the gates lane never builds the release program', () => {
+  assert.equal(programSizePlanned(buildImpactPlan({ files: ['src-tauri/Cargo.lock'] })), true);
+  assert.equal(programSizePlanned(buildImpactPlan({ files: [], forceFull: true })), true);
+  assert.equal(programSizePlanned(buildImpactPlan({ files: ['docs/DEVELOPMENT-CHECKS.md'] })), false);
+  const full = buildImpactPlan({ files: [], forceFull: true }).lanes.gates.commands;
+  assert.deepEqual(gatesLaneCommands(full), full.filter((command) => command !== PROGRAM_SIZE_COMMAND));
+  assert.equal(compilesRust(gatesLaneCommands(full)), false, 'only the size check compiles Rust among the gates');
+});
+
+test('the gates job installs the Rust toolchain only when a planned gate starts cargo', () => {
+  assert.equal(gatesUseCargo(buildImpactPlan({ files: [], forceFull: true }).lanes.gates.commands), true);
+  assert.equal(gatesUseCargo(buildImpactPlan({ files: ['docs/DEVELOPMENT-CHECKS.md'] }).lanes.gates.commands), false);
+  assert.equal(gatesUseCargo(['pnpm notice:check']), true, 'cargo metadata needs the toolchain');
+  assert.equal(gatesUseCargo(['pnpm typecheck', PROGRAM_SIZE_COMMAND]), false, 'the size check installs its own in its job');
+  assert.equal(gatesUseCargo(['cargo test --manifest-path src-tauri/Cargo.toml -p confined-files --test family_boundary']), true);
+});
+
 test('a lane that compiles Rust after the cached MCP program is told so, and only then', () => {
   const full = buildImpactPlan({ files: [], forceFull: true }).lanes;
   assert.equal(compilesRust(full.gates.commands), true, 'a full run checks the release program size');
@@ -410,8 +431,14 @@ test('the Rust lint is suggested for Rust changes, left out of every Linux lane,
     const sidecarAt = job(name).search(/run: (?:pnpm mcp:build-binary|node scripts\/packaging\/build-mcp-binary\.mjs|mkdir -p src-tauri\/binaries && touch src-tauri\/binaries\/ontology-atlas-mcp-)/);
     assert.ok(sidecarAt > -1 && sidecarAt < job(name).indexOf(`run: ${command}`), `${name} places the sidecar before the first cargo call`);
   }
-  assert.ok(job('lint-rust-macos').includes(`run: ${format}`), 'rustfmt runs on macOS');
   assert.match(job('lint-rust-macos'), /runs-on: macos-15/);
+  // Rustfmt is the same on every OS: it runs once, early and on its own, and a reused run must have passed it.
+  assert.ok(job('format-rust').includes(`run: ${format}`), 'rustfmt runs in format-rust');
+  assert.match(job('format-rust'), /components: rustfmt/);
+  assert.match(job('format-rust'), /runs-on: ubuntu-latest/);
+  assert.doesNotMatch(job('format-rust'), /\n {4}needs:/, 'format-rust waits for no other job');
+  const formatName = /\n {4}name: (.+)\n/.exec(job('format-rust'))?.[1];
+  assert.ok(![...ALWAYS_EXEMPT_JOBS, ...Object.values(JOB_OF_OUTPUT)].includes(formatName), 'a reused run may skip rustfmt');
   for (const trigger of ['src-tauri/**', 'rust-toolchain.toml']) {
     assert.equal(workflow.split(`- "${trigger}"`).length - 1, 2, `pull_request and push both trigger on ${trigger}`);
   }
@@ -884,6 +911,7 @@ test('a push reuses the verdict of a run that passed every job on its exact tree
   assert.deepEqual(decoded.reusedFrom, { run: 48744851600, commit: head, tree });
   assert.match(decoded.reason, /Checks run 48744851600 passed every job on this exact tree/);
   assert.equal(needsMcpProgram(decoded), false, 'a reused tree builds no MCP program');
+  assert.equal(programSizePlanned(decoded), false, 'a reused tree measures no program');
   for (const lane of ['gates', 'unit', 'perf', 'mcp']) assert.deepEqual(commandsForLane({ lane, plan: decoded, eventName: 'push' }), [], lane);
   assert.equal(plan.lanes.unit.mode, 'affected', 'reuse must not mutate the fallback plan');
   for (const options of [

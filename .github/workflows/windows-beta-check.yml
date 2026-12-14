@@ -160,6 +160,33 @@ jobs:
       - name: Audit Rust dependencies
         run: cargo audit --file src-tauri/Cargo.lock --deny unsound --ignore RUSTSEC-2024-0429
 
+  # Rustfmt reads the same files on every OS, so it runs once, on the cheapest runner, beside the
+  # plan and on every run; a formatting slip fails the run within a minute. No job waits for it:
+  # that would delay every Rust job to save minutes on the rare run it fails.
+  format-rust:
+    name: Check Rust formatting
+    if: ${{ github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue')) }}
+    runs-on: ubuntu-latest
+    # budget: 60s (estimated: the step took 5 s inside the macOS lint job, after a checkout of 11 s and
+    # a toolchain install of 10 s)
+    timeout-minutes: 3
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@6c977a6ca4077a0ceb28ffbe03f59d46e9ac8772 # master #182
+        with:
+          toolchain: 1.100.0
+          components: rustfmt
+
+      - name: Check Rust formatting
+        run: cargo fmt --manifest-path src-tauri/Cargo.toml --all --check
+
   # Which crates this change can affect, and so which jobs below run; `rust-impact.mjs` says why in
   # the run summary. A push or manual run that finds an earlier passing run of this tree for every job
   # its plan would run reuses that verdict and runs none. The runner's own Cargo reads the workspace
@@ -466,7 +493,7 @@ jobs:
   # `not(unix)`; macOS compiles `unix` and macOS-only code and lints the whole workspace; code gated on
   # `target_os = "linux"` is compiled by neither, because this runner lacks the GTK/WebKitGTK headers,
   # so `linux-check.yml` installs them and lints the app crate on Linux. Rustfmt is not per-OS, so it
-  # runs once, on macOS.
+  # runs once, in `format-rust`.
   #
   # Clippy and the tests ran in one job until 2026-12-12, so a train waited for their sum: in 23 runs
   # the job's step medians were clippy 166 s and the tests 536 s, and Windows finished last in 26 of
@@ -798,8 +825,7 @@ jobs:
     needs: plan
     if: ${{ needs.plan.outputs.lint == 'true' && (github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue'))) || github.event_name == 'push' }}
     runs-on: macos-15
-    # budget: 300s (estimated: clippy took 1m48s after the release sidecar; the debug sidecar compiles the
-    # program's crates once more in about a minute warm)
+    # budget: 300s (estimated: clippy took 1m48s after the release sidecar)
     timeout-minutes: 7
     env:
       PLANNED: ${{ needs.plan.outputs.lint }}
@@ -818,7 +844,7 @@ jobs:
         uses: dtolnay/rust-toolchain@6c977a6ca4077a0ceb28ffbe03f59d46e9ac8772 # master #182
         with:
           toolchain: 1.100.0
-          components: clippy, rustfmt
+          components: clippy
 
       # On a push that does not plan this job, only a missing exact key on main lets it go on.
       - name: Look up this job's Rust cache on main
@@ -838,13 +864,11 @@ jobs:
           # Only main saves: an entry a pull request saves is readable by that pull request alone.
           save-if: ${{ github.ref == 'refs/heads/main' }}
 
-      - name: Check Rust formatting
-        if: env.PLANNED == 'true'
-        run: cargo fmt --manifest-path src-tauri/Cargo.toml --all --check
-
-      - name: Place a debug MCP sidecar for cargo
+      # Tauri's build script requires the `externalBin` file to exist; clippy never runs it, so an
+      # empty stand-in saves building the MCP program, as the Windows lint job does.
+      - name: Place a stand-in MCP sidecar for cargo
         if: env.PLANNED == 'true' && (needs.plan.outputs.app == 'true')
-        run: node scripts/packaging/build-mcp-binary.mjs --debug --skip-verify
+        run: mkdir -p src-tauri/binaries && touch src-tauri/binaries/ontology-atlas-mcp-aarch64-apple-darwin
 
       - name: Lint Rust with clippy
         if: env.PLANNED == 'true' && (needs.plan.outputs.full == 'true')
@@ -860,7 +884,7 @@ jobs:
       - name: Refresh main's Rust cache with the macOS lint build
         if: env.PLANNED != 'true' && steps.rust-cache-lookup.outputs.cache-hit != 'true'
         run: |
-          node scripts/packaging/build-mcp-binary.mjs --debug --skip-verify
+          mkdir -p src-tauri/binaries && touch src-tauri/binaries/ontology-atlas-mcp-aarch64-apple-darwin
           cargo clippy --manifest-path src-tauri/Cargo.toml --workspace --all-targets
 
   test-rust-macos:
@@ -908,9 +932,11 @@ jobs:
           # Only main saves: an entry a pull request saves is readable by that pull request alone.
           save-if: ${{ github.ref == 'refs/heads/main' }}
 
-      - name: Place a debug MCP sidecar for cargo
+      # Tauri's build script requires the `externalBin` file to exist; no test starts it (the MCP
+      # tests start the binary Cargo builds for them), so an empty stand-in replaces the program.
+      - name: Place a stand-in MCP sidecar for cargo
         if: env.PLANNED == 'true' && (needs.plan.outputs.app == 'true')
-        run: node scripts/packaging/build-mcp-binary.mjs --debug --skip-verify
+        run: mkdir -p src-tauri/binaries && touch src-tauri/binaries/ontology-atlas-mcp-aarch64-apple-darwin
 
       # Before this step a `cfg(unix)` or macOS-only test first ran at release. The platform set
       # includes vault-index's FAT32 and exFAT test, which mounts images with `hdiutil`.
@@ -960,5 +986,5 @@ jobs:
       - name: Refresh main's Rust cache with the macOS test build
         if: env.PLANNED != 'true' && steps.rust-cache-lookup.outputs.cache-hit != 'true'
         run: |
-          node scripts/packaging/build-mcp-binary.mjs --debug --skip-verify
+          mkdir -p src-tauri/binaries && touch src-tauri/binaries/ontology-atlas-mcp-aarch64-apple-darwin
           cargo test --manifest-path src-tauri/Cargo.toml --locked --no-run $(node scripts/ci/rust-test-crates.mjs --set=platform)

@@ -30,7 +30,8 @@ export const RELEASE_CI_WORKFLOWS = Object.freeze([
   Object.freeze({
     file: "linux-check.yml",
     label: "Linux App Check",
-    // Every run checks the whole app crate; a commit its path filter skipped needs a manual run.
+    // Every run checks the whole app crate, so a push that reused a passing run of its tree carries
+    // that verdict; a commit its path filter skipped needs a manual run.
     events: new Set(["push", "workflow_dispatch"]),
   }),
 ]);

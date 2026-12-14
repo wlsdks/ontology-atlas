@@ -105,8 +105,10 @@ sources tests once, on Linux; the app and every other crate test on macOS and on
 Windows. Each job tests only the crates `node scripts/ci/rust-impact.mjs`
 selects (changed crates and their dependents; version fields alone select none;
 manual runs select every crate). Clippy runs per OS, because it lints only the `cfg` branches its host
-compiles: macOS lints the whole workspace and checks formatting, Windows lints
-the platform crates. The test jobs run `cargo nextest run --profile ci`
+compiles: macOS lints the whole workspace, Windows lints
+the platform crates. Rustfmt is the same on every OS, so `Check Rust formatting`
+runs it once on Linux beside the plan, and a formatting slip fails the run
+within a minute while the other jobs go on. The test jobs run `cargo nextest run --profile ci`
 (`src-tauri/.config/nextest.toml`): each test in a process of its own and the
 test binaries side by side, where `cargo test` ran one binary after another
 (279 s against 91 s for the whole workspace on an M-series laptop at six at a
@@ -133,7 +135,10 @@ push that touches `src-tauri/**` it installs them in `ubuntu:22.04`, the glibc
 floor the Linux release promises, and runs `cargo check` and clippy over the
 app crate with an empty stand-in sidecar, then the app tests whose Linux branch
 differs (the keyring readers, the AppImage MCP copy, the NVIDIA guard), since a
-compile cannot see a runtime panic.
+compile cannot see a runtime panic. Every run does the same work, so a push whose
+tree an earlier run passed reuses that verdict (`find-passing-run-of-tree.mjs`)
+and only refreshes main's Rust cache when its exact key is missing, installing
+the GTK/WebKitGTK headers only then.
 
 A release does not rerun the code's tests. Its `require-green-ci` job
 (`scripts/desktop/check-release-ci-runs.mjs`) requires the newest finished
@@ -179,9 +184,14 @@ program before it runs (`tests/contract/support/mcp-program.global-setup.mjs`).
 The browser workflow keeps its own policy.
 
 One job per run (`MCP program`) builds the Rust MCP program on a cache miss and
-hands it to the lanes that start it as an artifact; only a push to `main`
+hands it to the lanes that start it as an artifact. The lanes start beside it
+and install; just before the download each waits for the artifact
+(`scripts/ci/wait-for-run-artifact.mjs`, which reads the run with `actions: read`)
+and fails on the next poll when the build fails or is cancelled. Only a push to `main`
 saves that cache and the Rust build cache, which every pull request
-reads. A `package.json` change confined to `scripts` entries runs the checks
+reads. The release program's size check, which the gates lane plans, runs in
+its own job (`MCP program size`) beside the lanes, since its fat-LTO build
+outlasted every other gate; it keeps a Rust cache of its own. A `package.json` change confined to `scripts` entries runs the checks
 for the files those scripts name plus the command-table, script-reference and
 `checks:changed` tests; any other `package.json` field still runs every lane.
 An edit under `scripts/lib/check-rules/` runs the advisor's own tests rather
@@ -194,8 +204,8 @@ imports; source-reading contracts retain them. Exact default Node test files run
 once across command aliases; flags and lifecycle hooks keep their semantics.
 
 Merging waits for one context, `Required checks` in `checks.yml`, which passes
-only when the impact plan, Types · Lint · Docs, Unit · Contract and MCP each
-succeeded. No browser spec runs before merge. The browser suite (`e2e.yml`)
+only when the impact plan, Types · Lint · Docs, MCP program size, Unit ·
+Contract and MCP each succeeded. No browser spec runs before merge. The browser suite (`e2e.yml`)
 runs after merge on `macos-15`, never on a schedule: on a release tag when
 `pnpm desktop:release-run` dispatches it, and on any branch dispatched by hand.
 A whole run (a dispatch with an empty `plan_from`) is
@@ -266,20 +276,22 @@ before relying on it.
 | Checks · Types · Lint · Docs | 260 s | 150 s avg / 238 s max | type, lint and documentation gates |
 | Checks · Unit · Contract (x3) | 310 s | 2026-11-18, 22 trains: shards 79-340 s, 4-201 s, 4-285 s; full sweep 271 / 222 / 186 s by file count | affected unit tests and reached plus core contracts; the full sweep nightly |
 | Checks · MCP | 390 s | 146 s avg / 382 s max | the MCP boundary |
-| Checks · Required checks | 10 s | not yet measured | the one context `main` requires: plan, gates, unit and MCP each `success` |
+| Checks · Required checks | 10 s | not yet measured | the one context `main` requires: plan, gates, program size, unit and MCP each `success` |
+| Checks · MCP program size | 900 s | not yet measured alone; its fat-LTO release build took 105-179 s inside the gates lane (2026-12) | the release MCP program within its size ceiling |
 | Checks · MCP program | — | not yet measured; the per-lane build took 102-114 s median before it moved here | the one build of the MCP program a run's lanes start |
 | Browser surfaces (macOS) | 180 s | 159 s (run 45020130503, 2026-11-22: setup 46 s, static 27 s, web 49 s) | static-export-only behaviour, the unattended gateway; every whole run, so before a stable release |
 | Browser suite (macOS x3) | 960 s | 538, 559 and 822 s per shard, 15 min end to end (run 48949183428, 2026-12-12) | rendered journeys; dispatched before a stable release and by hand, never before merge |
 | Vault freshness | 30 s | 24 s avg | frontmatter integrity and node drift (FYI, never fails the PR) |
 | **Native Rust, wall clock** | — | 15-19 min before 2026-11-29 (macOS cut at its 15-minute limit; Windows 961-1,326 s in the train runs of 2026-11-29) | — |
 | Native · portable Rust crates on Linux | 360 s | estimated; ontology-graph's adversarial vaults ran 74 s on an M-series laptop | the crates whose answer is the same on every OS |
-| Native · lint Rust on macOS | 300 s | estimated; clippy took 1m48s | `unix` and macOS-only lint findings, rustfmt |
+| Native · check Rust formatting | 60 s | estimated; rustfmt took 5 s inside the macOS lint job after an 11 s checkout and a 10 s toolchain install | rustfmt, beside the Rust jobs |
+| Native · lint Rust on macOS | 300 s | estimated; clippy took 1m48s | `unix` and macOS-only lint findings |
 | Native · test Rust on macOS | 480 s | estimated; the whole workspace's debug test build took 3m52s | the app and the platform crates on the shipped OS |
 | Native · goldens on Windows | 600 s | estimated; the whole comparison of 364 cases took 5m24s after a 1m21s build, and Windows runs the 151 that touch the file system | the program answers the goldens on Windows where file systems differ |
 | Native · lint Rust on Windows | 420 s | measured 2026-12-12: 97 and 147 s on an exact cache key, 211 s cold | `windows` lint findings, beside the tests rather than before them |
 | Native · test Rust on Windows | 900 s | measured 2026-12-12: 417 and 667 s on an exact cache key, 839 s cold | the app and the platform crates on Windows |
 | Native · check, lint and test the app on Linux (`linux-check.yml`) | 1500 s | estimated; a cold check of the app crate took 77 s on a 17-core arm64 machine (2026-12-11) | `target_os = "linux"` code and Tauri's GTK/WebKitGTK half compile and lint clean in `ubuntu:22.04` (glibc 2.35), and its Linux-only tests pass |
-| Native · reuse a passing run of the same tree (push, manual) | 60 s | estimated; a sparse checkout and a few API reads | the test and lint jobs above skip on a tree an earlier run passed |
+| Native · reuse a passing run of the same tree (push, manual; `linux-check.yml` on push) | 60 s | estimated; a sparse checkout and a few API reads | the test and lint jobs above skip on a tree an earlier run passed |
 | Windows beta · installer (manual) | 1800 s | 1,378 s median over 4 runs (2026-11-16 to 11-30) | the unsigned installer installs, launches and is clean |
 | Release · require green CI on the release commit | 1800 s | not yet measured; seconds once the runs on the commit are finished | the release commit passed Checks, the native tests and the Linux check |
 | Windows beta · Rust audit (also in the release) | 40 s | not yet measured alone; its steps took 10 s inside the Windows job | Rust advisories and unsoundness, from a lockfile-only checkout |

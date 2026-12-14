@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { buildImpactPlan, FULL_LANE_COMMANDS, fullBrowserAfterMerge, reuseReviewedMainPlan } from './classify-change.mjs';
+import { buildImpactPlan, FULL_LANE_COMMANDS, fullBrowserAfterMerge, PROGRAM_SIZE_COMMAND, reuseReviewedMainPlan } from './classify-change.mjs';
 import { commandsForLane, MACOS_ONLY_GATE_COMMANDS, runCommands } from './run-ci-lane.mjs';
 import { MERGE_SMOKE_SPECS } from './merge-smoke-specs.mjs';
+import { changedFiles, relatedArguments } from './vitest-related-changed.mjs';
 
 test('verified main reuse emits no duplicate commands in any required lane', () => {
   const head = 'b'.repeat(40);
@@ -11,7 +12,7 @@ test('verified main reuse emits no duplicate commands in any required lane', () 
   const plan = reuseReviewedMainPlan(full, {
     skip: true, commit: head, tree: 'c'.repeat(40), reviewedHead: 'd'.repeat(40), pullRequest: 12,
   }, { eventName: 'push', base: 'a'.repeat(40), head });
-  for (const lane of ['gates', 'unit', 'mcp', 'e2e', 'static', 'web']) {
+  for (const lane of ['gates', 'program-size', 'unit', 'mcp', 'e2e', 'static', 'web']) {
     for (const shard of ['1/3', '2/3', '3/3']) {
       assert.deepEqual(commandsForLane({ lane, plan, shard, eventName: 'push' }), [], `${lane} ${shard}`);
     }
@@ -43,6 +44,44 @@ test('a related sweep is split across every shard and leaves the measurement pro
     assert.equal(sweep.length, 1, shard);
     assert.ok(sweep[0].endsWith(`--project=contract-node --project=contract-node-isolated --project=unit-node --project=unit-node-isolated --project=jsdom --project=jsdom-forks --shard=${shard}`), sweep[0]);
   }
+});
+
+test('an affected run and a related sweep with its options are one Vitest invocation per shard', () => {
+  const plan = buildImpactPlan({ files: ['messages/en/library.json', 'src/widgets/docs-vault/ui/DocsVaultEditor.tsx'] });
+  assert.equal(plan.lanes.unit.affected, true);
+  const [related] = plan.lanes.unit.extraCommands.filter((command) => command.startsWith('pnpm exec vitest related '));
+  const sources = related.split(' ').filter((token) => token.startsWith('messages/'));
+  assert.ok(sources.length > 0, related);
+  for (const shard of ['1/3', '2/3', '3/3']) {
+    const commands = commandsForLane({ lane: 'unit', plan, base: 'abc123', shard });
+    const sweeps = commands.filter((command) => / vitest (?:run --changed|related )|vitest-related-changed/.test(command));
+    assert.deepEqual(sweeps, [
+      `node scripts/ci/vitest-related-changed.mjs --changed='abc123' -- --passWithNoTests --exclude='tests/contract/**' ${sources.join(' ')} --project=contract-node --project=contract-node-isolated --project=unit-node --project=unit-node-isolated --project=jsdom --project=jsdom-forks --shard=${shard}`,
+    ], shard);
+  }
+  const alone = buildImpactPlan({ files: ['src/widgets/docs-vault/ui/DocsVaultEditor.tsx'] });
+  assert.ok(commandsForLane({ lane: 'unit', plan: alone, base: 'abc123', shard: '1/3' }).some((command) => command.startsWith("pnpm exec vitest run --changed='abc123' ")));
+});
+
+test('an affected unit plan still runs an extra command that is not a related sweep', () => {
+  const plan = buildImpactPlan({ files: ['src/widgets/docs-vault/ui/DocsVaultEditor.tsx'] });
+  assert.equal(plan.lanes.unit.affected, true);
+  const named = 'pnpm exec vitest run src/shared/lib/agent-activity/vault-shape-events.test.ts';
+  plan.lanes.unit.extraCommands = [...plan.lanes.unit.extraCommands, named];
+  assert.ok(commandsForLane({ lane: 'unit', plan, base: 'abc123', shard: '1/3' }).some((command) => command.startsWith(named)));
+});
+
+test('the joined sweep reads the changed files the way --changed does, each file once', () => {
+  const calls = [];
+  const git = (args) => {
+    calls.push(args.join(' '));
+    return { diff: 'src/a.ts\nsrc/b.ts\n', 'diff --cached': 'src/b.ts\n', 'ls-files': 'src/c.ts\n' }[args[0] === 'diff' && args[1] === '--cached' ? 'diff --cached' : args[0]];
+  };
+  const changed = changedFiles('abc123', git);
+  assert.deepEqual(calls, ['diff --name-only abc123...HEAD', 'diff --cached --name-only', 'ls-files --other --modified --exclude-standard']);
+  assert.deepEqual(relatedArguments(changed, ['messages/en.json', '--shard=1/3']), [
+    'exec', 'vitest', 'related', '--run', 'src/a.ts', 'src/b.ts', 'src/c.ts', 'messages/en.json', '--shard=1/3',
+  ]);
 });
 
 /**
@@ -286,9 +325,29 @@ test('the Tauri bridge gate leaves the gates lane on a host without a Tauri tool
 test('a full plan keeps every full gate on Linux, because the bridge is not among them', () => {
   const plan = { full: true, lanes: { gates: { commands: [] } } };
   assert.deepEqual(
-    commandsForLane({ lane: 'gates', plan, platform: 'linux' }),
-    [...FULL_LANE_COMMANDS.gates],
+    [...commandsForLane({ lane: 'gates', plan, platform: 'linux' }), ...commandsForLane({ lane: 'program-size', plan })].sort(),
+    [...FULL_LANE_COMMANDS.gates].sort(),
   );
+});
+
+test('the program-size check the gates lane plans runs once, in its own job and never in the lane', () => {
+  for (const plan of [
+    buildImpactPlan({ files: ['src-tauri/crates/mcp-server/src/main.rs'] }),
+    buildImpactPlan({ files: [], forceFull: true }),
+  ]) {
+    assert.ok(plan.lanes.gates.commands.includes(PROGRAM_SIZE_COMMAND), 'the planner still plans the check');
+    assert.ok(!commandsForLane({ lane: 'gates', plan, base: 'abc123', platform: 'linux' }).includes(PROGRAM_SIZE_COMMAND));
+    assert.deepEqual(commandsForLane({ lane: 'program-size', plan }), [PROGRAM_SIZE_COMMAND]);
+  }
+  assert.deepEqual(commandsForLane({ lane: 'program-size', plan: buildImpactPlan({ files: ['README.md'] }) }), []);
+});
+
+test('a gates lane that measures the desktop budget and checks the export builds the app once', () => {
+  const plan = buildImpactPlan({ files: ['vite.config.ts', 'scripts/desktop/check-desktop-performance.mjs'] });
+  const commands = commandsForLane({ lane: 'gates', plan, base: 'abc123', platform: 'linux' });
+  assert.ok(commands.includes('pnpm build:unless-built && pnpm desktop:perf'), commands.join('\n'));
+  assert.ok(commands.includes('pnpm build:unless-built'), commands.join('\n'));
+  assert.ok(!commands.some((command) => /(?:^|&& )pnpm build(?: |$)/.test(command)), 'a plain build repeats the certified one');
 });
 
 test('shared build consumers omit rebuilding and dedicated surface tests have a single owner', () => {
