@@ -4,6 +4,7 @@
   "body": "This page does not exist. The link may be outdated or a project may have been renamed. Choose where to go below.",
   "appTitle": "No screen at this address",
   "appBody": "The link may be old, or the folder open now has no such screen.",
+  "organizationOnlyRedirect": "{screen} is only in an organization folder, so this opened the map of {folder}.",
   "map": "Go to map",
   "search": "Search",
   "home": "Home",

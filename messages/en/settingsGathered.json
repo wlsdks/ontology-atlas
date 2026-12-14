@@ -17,6 +17,8 @@
     "reliefKeywords": "relief height tilt tiles dependents hex 3d"
   },
   "workshop": {
+    "openLabel": "Open Workshop",
+    "openCaption": "A code folder's rail has no Workshop. Open it here or with g w.",
     "arrangeGroup": "Arrangement",
     "arrangeLabel": "Arrange by",
     "arrangeCaption": "One room per folder, or one block per session.",

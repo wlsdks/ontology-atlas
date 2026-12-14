@@ -17,6 +17,8 @@
     "reliefKeywords": "立体 高度 倾斜 方块 依赖 六边形 relief"
   },
   "workshop": {
+    "openLabel": "打开工作室",
+    "openCaption": "代码文件夹的导航栏没有工作室。可以在这里打开，或按 g w 打开。",
     "arrangeGroup": "排列",
     "arrangeLabel": "排列方式",
     "arrangeCaption": "每个文件夹一个房间，或每个会话一个区块。",
