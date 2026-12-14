@@ -12,7 +12,8 @@ import { waitForAnimationsDone } from "../settle";
  *
  * The fixture repository gains a pre-push hook and a pull-request workflow; criterion 7 breaks that
  * workflow's YAML, then fixes it and reads the files again. `CHECKS_PATH_SHOTS=<dir>` also captures
- * every stage over this checkout's own hooks and workflows at 1440x900 and 1040x720.
+ * every stage, and a row's dialog, over this checkout's own hooks and workflows at 1440x900 and
+ * 1040x720.
  */
 
 const FIXTURE = path.join(import.meta.dirname, "fixtures/checks-path");
@@ -65,6 +66,17 @@ async function openChecks(page: Page, sourceOverrides: Record<string, string>) {
 const section = (page: Page) => page.locator('[data-testid="harness-section"][data-harness-section="checks"]');
 const stage = (page: Page, id: string) => page.locator(`[role=tab][data-checks-stage="${id}"]`);
 const detail = (page: Page) => page.getByTestId("checks-detail");
+const dialog = (page: Page) => page.getByTestId("checks-detail-dialog");
+
+/** Opens a row's detail with a click, checks the dialog holds it, then closes it with Escape. */
+async function openAndClose(page: Page, row: ReturnType<Page["locator"]>) {
+  await row.click();
+  await expect(dialog(page)).toBeVisible();
+  await expect(detail(page)).toHaveAttribute("data-checks-row-id", (await row.getAttribute("data-option-key"))!);
+  await page.keyboard.press("Escape");
+  await expect(dialog(page)).toHaveCount(0);
+  await expect(row).toBeFocused();
+}
 
 test.describe("harness checks path", () => {
   // The installed app's content security policy refuses the inline axe script the first test injects.
@@ -78,19 +90,20 @@ test.describe("harness checks path", () => {
     await page.goto("/ko/architecture/?view=checks");
     await expect(section(page)).toBeVisible({ timeout: 30_000 });
     await expect(stage(page, "push")).toHaveAttribute("aria-selected", "true");
-    await expect(detail(page)).toHaveAttribute("data-checks-row-id", "hook:.githooks/pre-push");
+    await expect(section(page).locator("[role=tabpanel] [role=option]").first()).toHaveAttribute("data-option-key", "hook:.githooks/pre-push");
+    await expect(dialog(page)).toHaveCount(0);
 
     const before = await page.evaluate(() => (window as unknown as { __commands: string[] }).__commands.length);
     await stage(page, "push").press("ArrowRight");
     await expect(stage(page, "pullRequest")).toHaveAttribute("aria-selected", "true");
     const rows = section(page).locator("[role=tabpanel] [role=option]");
     await expect(rows).toHaveCount(3);
-    for (const index of [0, 1, 2]) {
-      await rows.nth(index).click();
-      await expect(detail(page)).toHaveAttribute("data-checks-row-id", (await rows.nth(index).getAttribute("data-option-key"))!);
-    }
-    await rows.filter({ hasText: "Windows tests" }).click();
+    for (const index of [0, 1, 2]) await openAndClose(page, rows.nth(index));
+    await rows.filter({ hasText: "Windows tests" }).focus();
+    await page.keyboard.press("Enter");
     await expect(detail(page)).toContainText("Windows에서 실행되고");
+    await page.getByTestId("checks-detail-dialog").getByRole("button", { name: "닫기" }).click();
+    await expect(dialog(page)).toHaveCount(0);
     const after = await page.evaluate(() => (window as unknown as { __commands: string[] }).__commands.slice());
     expect(after.slice(before).filter((command) => !command.startsWith("plugin:event")), "Checks asks the app for nothing while it is drawn").toEqual([]);
 
@@ -103,6 +116,50 @@ test.describe("harness checks path", () => {
       return run.violations.map((violation) => `${violation.id}: ${(violation as unknown as { nodes: Array<{ target: string[] }> }).nodes.map((node) => node.target.join(" ")).join(", ")}`);
     });
     expect(violations).toEqual([]);
+  });
+
+  test("at 1040px the band's selection clears every wire and nothing on Checks scrolls sideways", async ({ page }) => {
+    await page.setViewportSize({ width: 1040, height: 720 });
+    await openChecks(page, SOURCE);
+    await mountHarnessVault(page);
+    await page.goto("/ko/architecture/?view=checks");
+    await expect(section(page)).toBeVisible({ timeout: 30_000 });
+    await expect(page.locator("[data-checks-wire]"), "one wire per pair of neighbouring stages").toHaveCount(4);
+    for (const id of ["edit", "commit", "push", "pullRequest", "merged"]) {
+      await stage(page, id).click();
+      await waitForAnimationsDone(page.locator("body"));
+      const overlaps = await page.evaluate(() => {
+        const band = document.querySelector('[data-testid="checks-path-band"]')!;
+        const box = band.querySelector("[data-selection-indicator]")!.getBoundingClientRect();
+        return [...band.querySelectorAll("[data-checks-wire]")]
+          .map((wire) => wire.getBoundingClientRect())
+          .filter((wire) => wire.bottom > box.top && wire.top < box.bottom).length;
+      });
+      expect(overlaps, `${id}: wires the selection box crosses`).toBe(0);
+      const bandBottom = await page.evaluate(() => {
+        const band = document.querySelector('[data-testid="checks-path-band"]')!;
+        return band.getBoundingClientRect().bottom - band.querySelector("[data-selection-indicator]")!.getBoundingClientRect().bottom;
+      });
+      expect(bandBottom, `${id}: the selection box touches the band's border`).toBeGreaterThanOrEqual(8);
+      const sideways = await page.evaluate(() =>
+        [document.querySelector('[data-harness-section="checks"]')!, ...document.querySelectorAll('[data-harness-section="checks"] *')]
+          // A truncated name clips on purpose; what may not happen is a box that scrolls or spills sideways.
+          .filter((element) => ["auto", "scroll", "visible"].includes(getComputedStyle(element).overflowX) && !element.closest("[data-checks-stage-label]"))
+          .filter((element) => element.scrollWidth > element.clientWidth + 1)
+          .map((element) => `${element.tagName.toLowerCase()}.${(element.getAttribute("class") ?? "").slice(0, 60)}`),
+      );
+      expect(sideways, `${id}: elements wider than their box`).toEqual([]);
+      const scroller = await page.getByTestId("harness-scroll").evaluate((node) => node.scrollWidth - node.clientWidth);
+      expect(scroller, `${id}: the page scrolls sideways`).toBeLessThanOrEqual(0);
+    }
+    await stage(page, "pullRequest").click();
+    await section(page).locator("[role=tabpanel] [role=option]").first().click();
+    await expect(dialog(page)).toBeVisible();
+    const dialogSideways = await dialog(page).evaluate((root) =>
+      [root, ...root.querySelectorAll("*")].filter((element) => element.scrollWidth > element.clientWidth + 1 && ["auto", "scroll", "visible"].includes(getComputedStyle(element).overflowX))
+        .map((element) => `${element.tagName.toLowerCase()}.${(element.getAttribute("class") ?? "").slice(0, 60)} ${element.scrollWidth}/${element.clientWidth}`),
+    );
+    expect(dialogSideways, "the dialog scrolls sideways").toEqual([]);
   });
 
   test("an unreadable workflow says so in place, and Read files again restores its jobs (criterion 7)", async ({ page }) => {
@@ -147,6 +204,17 @@ test.describe("harness checks path", () => {
           await waitForAnimationsDone(page.locator("body"));
           await page.screenshot({ path: `${SHOTS}/${locale}-${id}-${width}.png` });
         }
+        await section(page).locator("[role=tabpanel] [role=option]").first().click();
+        await expect(dialog(page)).toBeVisible();
+        await waitForAnimationsDone(page.locator("body"));
+        await page.screenshot({ path: `${SHOTS}/${locale}-merged-dialog-${width}.png` });
+        await page.keyboard.press("Escape");
+        await stage(page, "pullRequest").click();
+        await section(page).locator('[role=tabpanel] [role=option][data-checks-row="job"]').first().click();
+        await expect(dialog(page)).toBeVisible();
+        await waitForAnimationsDone(page.locator("body"));
+        await page.screenshot({ path: `${SHOTS}/${locale}-pullRequest-dialog-${width}.png` });
+        await page.keyboard.press("Escape");
       }
     }
   });

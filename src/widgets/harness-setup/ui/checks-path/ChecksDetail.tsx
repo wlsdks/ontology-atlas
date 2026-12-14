@@ -83,7 +83,7 @@ function CodeLines({ commands }: { commands: readonly CommandFact[] }) {
   return (
     <div className="flex flex-col gap-1.5 rounded-card border border-[color:var(--color-border-soft)] bg-[color:var(--color-overlay-recessed)] px-2.5 py-2 font-mono text-label text-[color:var(--color-text-secondary)]">
       {commands.map((command, index) => (
-        <div key={`${index}:${command.written}`} className="pl-[2ch] -indent-[2ch] break-words">
+        <div key={`${index}:${command.written}`} className="pl-[2ch] -indent-[2ch] [overflow-wrap:anywhere]">
           <span className="text-[color:var(--color-text-quaternary)]">$ </span>
           {command.written}
         </div>
@@ -152,6 +152,7 @@ export function ChecksDetail({
   headingId,
   askPrompt,
   onAskAgent,
+  close,
   say,
 }: {
   row: PathRow;
@@ -162,6 +163,8 @@ export function ChecksDetail({
   /** The question Ask an agent drafts for this row; null hides the action. */
   askPrompt: string | null;
   onAskAgent: ((prompt: string) => void) | null;
+  /** The dialog's close control, drawn beside the title. */
+  close: ReactNode;
   say: Say;
 }) {
   const { sections, actions } = detailFor(row);
@@ -216,7 +219,7 @@ export function ChecksDetail({
                         ) : (
                           <>
                             <span className="block text-[color:var(--color-text-tertiary)]">{say('checks.path.conditional')}</span>
-                            <code data-checks-condition className="mt-1 block break-words font-mono text-label text-[color:var(--color-text-tertiary)]">{row.condition}</code>
+                            <code data-checks-condition className="mt-1 block [overflow-wrap:anywhere] font-mono text-label text-[color:var(--color-text-tertiary)]">{row.condition}</code>
                           </>
                         )
                       ) : null}
@@ -230,14 +233,19 @@ export function ChecksDetail({
         ]
       : [];
 
-  const asks = askPrompt !== null && onAskAgent !== null && actions.some((action) => action === 'askPush' || action === 'askJob');
+  const asks = askPrompt !== null && onAskAgent !== null && actions.includes('askJob');
   return (
     <div data-testid="checks-detail" data-checks-detail={row.kind} data-checks-row-id={row.id} className="flex flex-col">
       <div className="border-b border-[color:var(--color-border-soft)] px-4 pt-3.5 pb-3">
-        {eyebrow ? <p className="text-label text-[color:var(--color-text-tertiary)]">{eyebrow}</p> : null}
-        <h3 id={headingId} className={`mt-1 break-words text-title leading-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)] ${mono ? 'font-mono' : ''}`}>
-          {title}
-        </h3>
+        <div className="flex items-start gap-3">
+          <div className="min-w-0 flex-1">
+            {eyebrow ? <p className="truncate text-label text-[color:var(--color-text-tertiary)]">{eyebrow}</p> : null}
+            <h3 id={headingId} className={`mt-1 [overflow-wrap:anywhere] text-title leading-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)] ${mono ? 'font-mono' : ''}`}>
+              {title}
+            </h3>
+          </div>
+          {close}
+        </div>
         {path ? (
           <div className="mt-1 flex items-center justify-between gap-2">
             <span className="min-w-0 truncate font-mono text-label text-[color:var(--color-text-quaternary)]">{path}</span>
@@ -257,7 +265,7 @@ export function ChecksDetail({
             className="h-auto min-h-[var(--control-h-md)] w-full justify-center py-1.5 text-center whitespace-normal text-[color:var(--color-text-primary)]"
           >
             <AtlasIcon name="agents" size={ICON_SIZE.lg} />
-            {say(row.kind === 'hook' ? 'checks.path.askPush' : 'checks.path.askJob')}
+            {say('checks.path.askJob')}
           </Button>
         </div>
       ) : null}

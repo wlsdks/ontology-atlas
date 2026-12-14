@@ -27,9 +27,27 @@ function usePreviousIndex(index: number): number | null {
   return state.current === index ? state.previous : state.current;
 }
 
-function Wire({ lit, delayMs, className }: { lit: boolean; delayMs: number; className?: string }) {
+/** Where each dot sits in its column, and the gap a wire keeps from it, in px. */
+const DOT_INSET_PX = 16;
+const DOT_SIZE_PX = 10;
+const WIRE_GAP_PX = 6;
+
+/**
+ * One wire from a stage's dot to the next one's, its own grid item in the rail row from the first
+ * stage's column to the start of the next stage's, so the crossing wire spans the boundary whole.
+ */
+function Wire({ lit, delayMs, fromColumn, toColumn }: { lit: boolean; delayMs: number; fromColumn: number; toColumn: number }) {
   return (
-    <span aria-hidden className={cn('relative h-px min-w-2 bg-[color:var(--color-border-strong)]', className)}>
+    <span
+      aria-hidden
+      data-checks-wire
+      className="pointer-events-none relative row-start-2 h-px self-center bg-[color:var(--color-border-strong)]"
+      style={{
+        gridColumn: `${fromColumn} / ${toColumn}`,
+        marginLeft: DOT_INSET_PX + DOT_SIZE_PX + WIRE_GAP_PX,
+        marginRight: -(DOT_INSET_PX - WIRE_GAP_PX),
+      }}
+    >
       <span
         data-checks-trail={lit ? 'lit' : 'dark'}
         className="motion-work-fill absolute inset-x-0 -top-[0.5px] h-0.5 bg-[color:var(--color-text-tertiary)]"
@@ -68,6 +86,8 @@ export function ChecksPathBand({ stages, selected, onSelect, say }: { stages: re
     tabs.current.get(id)?.focus();
   };
 
+  const columnOf = (index: number) => (index < localCount ? index + 1 : index + 2);
+
   return (
     <div
       data-testid="checks-path-band"
@@ -77,21 +97,21 @@ export function ChecksPathBand({ stages, selected, onSelect, say }: { stages: re
         ref={containerRef}
         role="tablist"
         aria-label={say('checks.path.aria')}
-        className="relative grid grid-cols-[repeat(3,minmax(0,1fr))_1.75rem_repeat(2,minmax(0,1fr))] grid-rows-[2rem_auto]"
+        className="relative grid grid-cols-[repeat(3,minmax(0,1fr))_1.75rem_repeat(2,minmax(0,1fr))] grid-rows-[2rem_2.25rem_auto] pb-3"
       >
-        <div aria-hidden className="col-start-4 col-end-7 row-start-1 row-end-3 bg-[linear-gradient(to_right,transparent_0.875rem,var(--color-overlay-recessed)_0.875rem)]" />
-        <div aria-hidden className="col-start-4 row-start-1 row-end-3 mx-auto w-0 border-l border-dashed border-[color:var(--color-border-strong)]" />
+        <div aria-hidden className="col-start-4 col-end-7 row-start-1 row-end-4 -mb-3 bg-[linear-gradient(to_right,transparent_0.875rem,var(--color-overlay-recessed)_0.875rem)]" />
+        <div aria-hidden className="col-start-4 row-start-1 row-end-4 -mb-3 mx-auto w-0 border-l border-dashed border-[color:var(--color-border-strong)]" />
         <div className="col-start-1 col-end-4 row-start-1 flex items-center gap-2 px-4 text-label font-[var(--font-weight-signature)] text-[color:var(--color-text-tertiary)]">
-          <Laptop size={ICON_SIZE.md} aria-hidden />
-          {say('checks.path.local')}
+          <Laptop size={ICON_SIZE.md} aria-hidden className="shrink-0" />
+          <span className="truncate">{say('checks.path.local')}</span>
         </div>
         <div className="col-start-5 col-end-7 row-start-1 flex items-center gap-2 px-4 text-label font-[var(--font-weight-signature)] text-[color:var(--color-text-tertiary)]">
-          <Cloud size={ICON_SIZE.md} aria-hidden />
-          {say('checks.path.ci')}
+          <Cloud size={ICON_SIZE.md} aria-hidden className="shrink-0" />
+          <span className="truncate">{say('checks.path.ci')}</span>
         </div>
-        <div className="col-start-4 row-start-2 flex h-9 items-center">
-          <Wire lit={trail[localCount - 1]?.lit ?? false} delayMs={trail[localCount - 1]?.delayMs ?? 0} className="flex-1" />
-        </div>
+        {trail.map((segment, index) => (
+          <Wire key={index} lit={segment.lit} delayMs={segment.delayMs} fromColumn={columnOf(index)} toColumn={columnOf(index + 1)} />
+        ))}
         {placed ? (
           <span
             aria-hidden
@@ -104,17 +124,14 @@ export function ChecksPathBand({ stages, selected, onSelect, say }: { stages: re
         {stages.map((stage, index) => {
           const active = index === selectedIndex;
           const definition = PATH_STAGES.find((entry) => entry.id === stage.id)!;
-          const column = index < localCount ? index + 1 : index + 2;
-          const segment = trail[index];
           return (
             <button
               key={stage.id}
               ref={(element) => {
                 if (element) tabs.current.set(stage.id, element);
-                itemRef(stage.id)(element);
               }}
               type="button"
-              // eslint-disable-next-line no-restricted-syntax -- a stage carries a node, a wire, a count and a second line, which TabBar's label cannot hold; arrows, Home and End are handled in this band
+              // eslint-disable-next-line no-restricted-syntax -- a stage carries a node on the rail, a count and a second line, which TabBar's label cannot hold; arrows, Home and End are handled in this band
               role="tab"
               id={stageTabId(stage.id)}
               aria-selected={active}
@@ -124,26 +141,33 @@ export function ChecksPathBand({ stages, selected, onSelect, say }: { stages: re
               data-empty={stage.empty || undefined}
               onClick={() => onSelect(stage.id)}
               onKeyDown={(event) => move(event, index)}
-              style={{ gridColumnStart: column }}
-              className={cn(
-                'relative row-start-2 mx-0.5 flex min-w-0 flex-col rounded-card pb-2.5 text-left focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)]',
-                !placed && active && 'bg-[color:var(--chrome-active-surface)] shadow-[inset_0_0_0_1px_var(--chrome-active-border)]',
-              )}
+              style={{ gridColumnStart: columnOf(index) }}
+              className="relative row-start-2 row-end-4 flex min-w-0 flex-col rounded-card text-left focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)]"
             >
-              <span className="flex h-9 items-center gap-2 pl-3">
+              <span className="flex h-9 shrink-0 items-center" style={{ paddingLeft: DOT_INSET_PX }}>
                 <span
                   aria-hidden
+                  data-checks-dot
                   className={cn(
                     'size-2.5 shrink-0 rounded-full transition-[transform,background-color] ease-[var(--motion-ease)]',
                     stage.empty
                       ? 'border-[1.5px] border-[color:var(--color-text-quaternary)] bg-transparent'
                       : active
-                        ? 'scale-125 bg-[color:var(--color-text-primary)] ring-4 ring-[color:var(--color-indigo-a16)]'
+                        ? 'scale-125 bg-[color:var(--color-text-primary)] ring-[3px] ring-[color:var(--color-indigo-a16)]'
                         : index < selectedIndex
                           ? 'bg-[color:var(--color-text-secondary)]'
                           : 'bg-[color:var(--color-text-tertiary)]',
                   )}
                 />
+              </span>
+              <span
+                ref={itemRef(stage.id)}
+                data-checks-stage-label
+                className={cn(
+                  'mx-1 flex min-w-0 flex-1 flex-col gap-1 rounded-card px-3 py-2',
+                  !placed && active && 'bg-[color:var(--chrome-active-surface)] shadow-[inset_0_0_0_1px_var(--chrome-active-border)]',
+                )}
+              >
                 <span
                   className={cn(
                     'min-w-0 truncate font-[var(--font-weight-emphasis)]',
@@ -152,14 +176,11 @@ export function ChecksPathBand({ stages, selected, onSelect, say }: { stages: re
                 >
                   {say(definition.nameKey)}
                 </span>
-                {segment ? <Wire lit={segment.lit} delayMs={segment.delayMs} className="flex-1" /> : <span className="flex-1" />}
-              </span>
-              <span className="flex flex-col gap-1 pr-2 pl-[1.875rem] text-label">
-                <span className={cn('truncate', active ? 'text-[color:var(--color-text-secondary)]' : 'text-[color:var(--color-text-tertiary)]')}>
+                <span className={cn('truncate text-label', active ? 'text-[color:var(--color-text-secondary)]' : 'text-[color:var(--color-text-tertiary)]')}>
                   {say(definition.countKey, { count: stage.count })}
                 </span>
                 {stage.onlyCiCount !== null && stage.onlyCiCount > 0 ? (
-                  <span data-checks-only-ci className="flex items-center gap-1.5 whitespace-nowrap text-[color:var(--color-text-secondary)]">
+                  <span data-checks-only-ci className="flex min-w-0 items-center gap-1.5 whitespace-nowrap text-label text-[color:var(--color-text-secondary)]">
                     <HarnessMark shape={CI_ONLY_SHAPE} />
                     <span className="truncate">{say('checks.path.onlyCi', { count: stage.onlyCiCount })}</span>
                   </span>
