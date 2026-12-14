@@ -53,18 +53,21 @@ export function AgentLockedState({
 
 /**
  * The composer's position: same strip, width, height (56px, a 2-row textarea) and radius as the real
- * composer, showing its future placeholder. It is a single control; no disabled input is drawn.
+ * composer, showing its future placeholder. It is a single control; no disabled input is drawn. A
+ * second way in, when there is one, is a plain link under it, so the strip keeps one primary press.
  */
 export function AgentLockedComposer({
   hint,
   actionLabel,
   onAction,
   testId,
+  secondary,
 }: {
   hint: string;
   actionLabel: string;
   onAction?: () => void;
   testId: string;
+  secondary?: { label: string; onAction: () => void; testId: string };
 }) {
   const content = (
     <>
@@ -98,6 +101,16 @@ export function AgentLockedComposer({
       >
         {content}
       </button>
+      {secondary ? (
+        <button
+          type="button"
+          data-testid={secondary.testId}
+          onClick={secondary.onAction}
+          className={controlClass({ shape: 'link', size: 'sm', tone: 'muted', hoverInk: 'strong', className: 'mt-2 ml-auto flex' })}
+        >
+          {secondary.label}
+        </button>
+      ) : null}
     </footer>
   );
 }

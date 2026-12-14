@@ -57,10 +57,11 @@
   "degraded": {
     "noVaultTitle": "请先打开文档文件夹",
     "noVaultBody": "智能体在你打开的文件夹中工作。选好文件夹后，会从这里接着来。",
-    "noKeyTitle": "需要一次 AI 服务密钥",
-    "noKeyBody": "密钥只保存在这台电脑的钥匙串里。登记一次后，这里会立即连上，之后不会再问。如果你已在用 Claude Code 或 Codex，则不需要密钥：请在左侧的“智能体”中连接该工具。",
+    "noKeyTitle": "要询问这张地图，请连接编程智能体",
+    "noKeyBody": "如果你在用 Claude Code 或 Codex，连接后它会在这里回答，不需要密钥。没有的话，请登记一次 AI 服务密钥，密钥只保存在这台电脑的钥匙串里。",
     "noVaultAction": "打开文档文件夹",
-    "noKeyAction": "在模型中添加密钥"
+    "noKeyConnectAction": "连接 {agent}",
+    "noKeyAction": "改用密钥"
   },
   "locked": {
     "examplesTitle": "可以这样问",
