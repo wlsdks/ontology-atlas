@@ -1,18 +1,21 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
 /**
- * The Overview's first screen is one real window of the app with the download in its bar
- * (docs/specs/2026-12-14-overview-window-hero.md, criteria 2, 3, 7 and 8).
+ * The Overview's first screen is the claim and the download over one real window of the app, which
+ * plays what happens after a commit once (docs/specs/2026-12-14-overview-window-hero.md, criteria 2,
+ * 3, 7 and 8, as revised).
  */
 
 /** The hero window's capture in CSS pixels (`HERO_PICTURES.window`); it draws at no less than 0.8 of it. */
-const WINDOW = { width: 1240, height: 720 };
+const WINDOW = { width: 1240, height: 664 };
 /** The phone's cut, drawn at 1:1 (`HERO_PICTURES.narrow`). */
 const NARROW = { width: 342, height: 400 };
 const LEGIBLE_SHARE = 0.8;
-/** The share of the capture's height a short first view may keep, cropping its empty margins (`--overview-hero-crop`). */
-const CROP_FLOOR = 0.92;
-const PAGE_HEIGHT_MAX = 3000;
+/** The Overview's column cap (`--overview-column-max`), the capture's own width. */
+const COLUMN_MAX = 1240;
+const PAGE_HEIGHT_MAX = 3500;
+/** Japanese states the claim in longer lines; its first takes two rows (`gateway.css`). */
+const HEADLINE_LINES: Record<string, number> = { en: 2, ko: 2, ja: 3, zh: 2 };
 
 async function open(page: Page, path: string, viewport: { width: number; height: number }) {
   await page.setViewportSize(viewport);
@@ -32,24 +35,26 @@ const pageHeight = (page: Page) =>
 
 test.describe("overview — the window is the hero", () => {
   for (const locale of ["en", "ko", "ja", "zh"]) {
-    test(`1440×900 ${locale}: a two-line headline and its lead, the window at 0.8 of its capture or more, its bar in view`, async ({ page }) => {
+    test(`1440×900 ${locale}: a short headline, its lead and the download in view, the whole window at 0.8 of its capture or more`, async ({ page }) => {
       await open(page, `/${locale}/overview/`, { width: 1440, height: 900 });
       // Each of the headline's two sentences is a block; a line is its height over the line height.
       const lines = await page
         .locator("h1 > span")
         .evaluateAll((spans) => spans.reduce((sum, span) => sum + Math.round(span.getBoundingClientRect().height / parseFloat(getComputedStyle(span).lineHeight)), 0));
-      expect(lines, "headline lines").toBeLessThanOrEqual(2);
+      expect(lines, "headline lines").toBeLessThanOrEqual(HEADLINE_LINES[locale]!);
       await expect(page.getByTestId("gateway-hero-lead")).toBeVisible();
-      // The picture covers its frame, so its scale is the frame's width over the capture's; a short view crops its height.
+      // The picture fills its frame at the capture's own ratio, uncropped, and ends inside the first view.
       const picture = (await page.getByTestId("gateway-hero-picture-window").boundingBox())!;
       expect(picture.width).toBeGreaterThanOrEqual(WINDOW.width * LEGIBLE_SHARE);
-      expect(picture.height).toBeGreaterThanOrEqual((picture.width * WINDOW.height * CROP_FLOOR) / WINDOW.width - 1);
+      expect(Math.abs(picture.height - (picture.width * WINDOW.height) / WINDOW.width)).toBeLessThanOrEqual(1);
+      expect(picture.y + picture.height, "the whole window is in the first view").toBeLessThanOrEqual(900);
       const bar = (await page.getByTestId("gateway-hero-bar").boundingBox())!;
-      expect(bar.y + bar.height, "the window's bar ends inside the first view").toBeLessThanOrEqual(900);
+      expect(bar.y + bar.height, "the download and its trust line end inside the first view").toBeLessThanOrEqual(900);
+      expect(picture.y, "the window starts inside the first view").toBeLessThan(900 / 2);
     });
   }
 
-  test("1440×900 en: the page is at most 3,000px tall, its headings on one left edge, its pictures on the window's right edge", async ({ page }) => {
+  test("1440×900 en: the page is at most 3,500px tall, its headings on one left edge, its pictures on the window's right edge", async ({ page }) => {
     await open(page, "/en/overview/", { width: 1440, height: 900 });
     expect(await pageHeight(page)).toBeLessThanOrEqual(PAGE_HEIGHT_MAX);
     const box = async (locator: Locator) => (await locator.boundingBox())!;
@@ -57,10 +62,22 @@ test.describe("overview — the window is the hero", () => {
     for (const heading of await page.locator("main h2").all()) expect(Math.abs((await box(heading)).x - left)).toBeLessThanOrEqual(1);
     const window = await box(page.getByTestId("gateway-hero-window"));
     const right = window.x + window.width;
-    for (const testId of ["gateway-loop-stage", "gateway-organization-figure", "gateway-leaves-table"]) {
+    for (const testId of ["gateway-loop-rows", "gateway-organization-figure", "gateway-leaves-table"]) {
       const part = await box(page.getByTestId(testId));
       expect(Math.abs(part.x + part.width - right), testId).toBeLessThanOrEqual(1);
     }
+  });
+
+  test("1920×1080 en: the column stops at the capture's width, centred, the nav on its left edge", async ({ page }) => {
+    await open(page, "/en/overview/", { width: 1920, height: 1080 });
+    const box = async (testId: string) => (await page.getByTestId(testId).boundingBox())!;
+    const window = await box("gateway-hero-window");
+    expect(window.width).toBeLessThanOrEqual(COLUMN_MAX);
+    expect(Math.abs(window.x - (1920 - window.width) / 2)).toBeLessThanOrEqual(1);
+    const left = (await page.locator("h1").boundingBox())!.x;
+    expect(Math.abs(left - window.x)).toBeLessThanOrEqual(1);
+    const brand = (await page.getByTestId("download-gnb").getByRole("link").first().boundingBox())!;
+    expect(Math.abs(brand.x - window.x), "the nav's brand").toBeLessThanOrEqual(1);
   });
 
   test("390×844: the panel's cut at 1:1, no picture drawn smaller than 0.8 of itself, the sample map on the first screen", async ({ browser }) => {
@@ -88,7 +105,7 @@ test.describe("overview — the window is the hero", () => {
     );
     expect(small).toEqual([]);
 
-    // With no capture beside them, the loop's rows are a plain list: nothing to choose.
+    // The loop's steps are a plain list: nothing to choose.
     await expect(page.getByTestId("gateway-loop-rows").getByRole("listitem")).toHaveCount(4);
     await expect(page.getByTestId("gateway-loop").getByRole("radio")).toHaveCount(0);
 
@@ -100,46 +117,65 @@ test.describe("overview — the window is the hero", () => {
 
   test("a hero picture that fails keeps its frame, shows its alt, and leaves the bar working", async ({ page }) => {
     await open(page, "/en/overview/", { width: 1440, height: 900 });
-    const before = (await page.getByTestId("gateway-hero-picture").boundingBox())!;
+    const before = (await page.getByTestId("gateway-hero-motion").boundingBox())!;
 
     await page.route("**/gateway/hero-window.en.webp", (route) => route.fulfill({ status: 404, body: "" }));
     await open(page, "/en/overview/", { width: 1440, height: 900 });
     const picture = page.getByTestId("gateway-hero-picture-window");
     await expect.poll(() => picture.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth === 0)).toBe(true);
-    const after = (await page.getByTestId("gateway-hero-picture").boundingBox())!;
+    const after = (await page.getByTestId("gateway-hero-motion").boundingBox())!;
     expect(Math.abs(after.height - before.height)).toBeLessThanOrEqual(1);
     await expect(picture).toHaveAccessibleName(/The Atlas map of this repository/);
     await page.getByTestId("gateway-hero-all-files").click();
     await expect(page).toHaveURL(/\/en\/download\/$/);
   });
 
-  test("a loop row swaps the capture in place, by press and by arrow key", async ({ page }) => {
+  test("the window plays once when first seen and holds the open map; the button then replays it", async ({ page }) => {
     await open(page, "/en/overview/", { width: 1440, height: 900 });
-    const row = (id: string) => page.getByTestId(`gateway-loop-row-${id}`);
-    const capture = (id: string) => page.getByTestId(`gateway-loop-capture-${id}`);
-    await expect(capture("commit")).toHaveAttribute("data-state", "active");
-    await row("file").click();
-    await expect(row("file")).toHaveAttribute("aria-checked", "true");
-    await expect(capture("file")).toHaveAttribute("data-state", "active");
-    await expect(capture("file").locator("img")).toBeVisible();
-    await page.keyboard.press("ArrowDown");
-    await expect(row("write")).toHaveAttribute("aria-checked", "true");
-    await expect(capture("write")).toHaveAttribute("data-state", "active");
+    const stage = page.getByTestId("gateway-hero-motion");
+    await expect(stage).toHaveAttribute("data-hero-motion", "running");
+    // A condition wait on the play's own end: it runs about 6.5 s.
+    await expect(stage).toHaveAttribute("data-hero-motion", "done", { timeout: 20_000 });
+    await expect.poll(() => page.getByTestId("gateway-hero-picture-window").evaluate((img) => getComputedStyle(img).opacity)).toBe("1");
+    const toggle = page.getByTestId("gateway-hero-motion-toggle");
+    await expect(toggle).toHaveAccessibleName(/Replay/);
+    await toggle.click();
+    await expect(stage).toHaveAttribute("data-hero-motion", "running");
   });
 
-  test("under reduced motion a loop row's capture still crossfades, opacity only, over --motion-settle", async ({ page }) => {
+  test("the pause button holds every layer still, and a step plays from its own beat", async ({ page }) => {
+    await open(page, "/en/overview/", { width: 1440, height: 900 });
+    const stage = page.getByTestId("gateway-hero-motion");
+    await expect(stage).toHaveAttribute("data-hero-motion", "running");
+    const toggle = page.getByTestId("gateway-hero-motion-toggle");
+    await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-pressed", "true");
+    // The play's own animations, not a control's colour transition.
+    const play = () =>
+      page.getByTestId("gateway-hero-window").evaluate((figure) =>
+        figure
+          .getAnimations({ subtree: true })
+          .filter((animation) => ((animation.effect as KeyframeEffect | null)?.target as Element | null)?.hasAttribute("data-hero-layer"))
+          .map((animation) => ({ state: animation.playState, time: Number(animation.currentTime) })),
+      );
+    const states = async () => [...new Set((await play()).map((animation) => animation.state))];
+    await expect.poll(states).toEqual(["paused"]);
+
+    await page.getByTestId("gateway-hero-step-open").click();
+    await expect(toggle).toHaveAttribute("aria-pressed", "false");
+    await expect.poll(states).toEqual(["running"]);
+    // The open step starts as the veil has lifted (`HERO_MOTION_STEPS`).
+    expect(Math.min(...(await play()).map((animation) => animation.time))).toBeGreaterThanOrEqual(3500);
+  });
+
+  test("under reduced motion the window is the open map, still, with no control", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await open(page, "/en/overview/", { width: 1440, height: 900 });
-    await page.getByTestId("gateway-loop-row-marks").click();
-    const timing = await page.getByTestId("gateway-loop-capture-marks").evaluate((figure) => {
-      const style = getComputedStyle(figure);
-      const settle = getComputedStyle(document.documentElement).getPropertyValue("--motion-settle").trim();
-      return { name: style.animationName, duration: style.animationDuration, settle };
-    });
-    expect(timing.name).toBe("panelCrossfadeIn");
-    expect(parseFloat(timing.duration) * (timing.duration.endsWith("ms") ? 1 : 1000)).toBe(
-      parseFloat(timing.settle) * (timing.settle.endsWith("ms") ? 1 : 1000),
-    );
+    const stage = page.getByTestId("gateway-hero-motion");
+    await expect(stage).toHaveAttribute("data-hero-motion", "still");
+    await expect(page.getByTestId("gateway-hero-motion-toggle")).toHaveCount(0);
+    expect(await page.getByTestId("gateway-hero-window").evaluate((figure) => figure.getAnimations({ subtree: true }).length)).toBe(0);
+    expect(await page.getByTestId("gateway-hero-picture-window").evaluate((img) => getComputedStyle(img).opacity)).toBe("1");
   });
 
   test("an old link to a removed section lands on the section that holds it now", async ({ page }) => {

@@ -228,7 +228,7 @@ describe('DownloadPage', () => {
       ).toBeTruthy();
     });
 
-    it('hero holds exactly the Mac control, the Windows file, and the playground — one filled winner', () => {
+    it('hero bar holds the Mac control, the Windows file and all files; the sample map closes the play strip', () => {
       publishWindowsRelease();
       renderDownloadPage();
 
@@ -251,8 +251,10 @@ describe('DownloadPage', () => {
       expect(web).toHaveTextContent(/see a sample map/i);
       expect(filledIds()).toEqual(['gateway-hero-cta', 'gateway-closing-cta']);
 
-      const row = primary.parentElement!;
-      expect(row.querySelectorAll(':scope > a')).toHaveLength(3);
+      const bar = screen.getByTestId('gateway-hero-bar');
+      for (const link of [primary, windows, screen.getByTestId('gateway-hero-all-files')]) expect(bar).toContainElement(link);
+      expect(bar).not.toContainElement(web);
+      expect(screen.getByTestId('gateway-hero-window')).toContainElement(web);
 
       for (const secondary of [windows, web]) {
         expect(secondary.className).not.toMatch(/--color-indigo-brand/);
@@ -428,14 +430,14 @@ describe('DownloadPage', () => {
     expect(screen.queryByRole('button', { name: 'Pet Moru' })).toBeNull();
   });
 
-  it('walks headline → the window and its bar → the loop → the organization row → what leaves → the closing → colophon', () => {
+  it('walks headline → the download → the window → the loop → the organization row → what leaves → the closing → colophon', () => {
     publishRelease();
     renderDownloadPage();
 
     const order = [
       screen.getByRole('heading', { level: 1 }),
-      screen.getByTestId('gateway-hero-window'),
       screen.getByTestId('gateway-hero-cta'),
+      screen.getByTestId('gateway-hero-window'),
       screen.getByTestId('gateway-loop'),
       screen.getByTestId('gateway-organization'),
       screen.getByTestId('gateway-leaves'),
@@ -454,7 +456,7 @@ describe('DownloadPage', () => {
     ]);
   });
 
-  it('puts the headline over one real window, captioned, its picture named by its alt', () => {
+  it('puts the download under the headline, then one real window, captioned, its picture named by its alt', () => {
     renderDownloadPage();
 
     const { hero } = enMessages.download;
@@ -465,8 +467,9 @@ describe('DownloadPage', () => {
     expect(screen.getByTestId('gateway-hero-picture-narrow')).toHaveAttribute('src', '/gateway/hero-window-narrow.en.webp');
     expect(screen.getByTestId('gateway-hero-picture-narrow')).toHaveAccessibleName(hero.window.narrowAlt);
     expect(screen.getByTestId('gateway-hero-lead')).toHaveTextContent(hero.lead);
-    const bar = within(window).getByTestId('gateway-hero-bar');
-    expect(bar.firstElementChild).toHaveTextContent(hero.window.caption);
+    expect(window.querySelector(':scope > figcaption')).toHaveTextContent(hero.window.caption);
+    const bar = screen.getByTestId('gateway-hero-bar');
+    expect(within(bar).getByTestId('gateway-hero-cta')).toBeInTheDocument();
     expect(within(bar).getByTestId('gateway-hero-trust')).toBeInTheDocument();
     expect(within(bar).getByTestId('gateway-hero-all-files')).toBeInTheDocument();
   });

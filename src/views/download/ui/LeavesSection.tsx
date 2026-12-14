@@ -24,11 +24,11 @@ export function LeavesSection() {
       <div className={cn(PAGE_COLUMN, 'min-w-0')}>
         <h2
           id="gateway-leaves-title"
-          className="break-keep text-display leading-display font-[var(--font-weight-strong)] tracking-[var(--tracking-display)] text-[color:var(--color-text-primary)]"
+          className="overview-heading break-keep"
         >
           {t('title')}
         </h2>
-        <div className="overview-window-edge mt-6">
+        <div className="mt-8">
           <table data-testid="gateway-leaves-table" className="w-full border-collapse text-left">
             <thead className="max-md:sr-only">
               <tr className="border-b border-[color:var(--color-divider)]">
