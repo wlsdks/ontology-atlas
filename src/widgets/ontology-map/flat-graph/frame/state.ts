@@ -213,7 +213,17 @@ interface FrameState {
 interface OpenStarSlot { rooms: ReadonlyMap<string, StarRoom>; world: boolean; domain: boolean; fixedPx: number }
 interface DrawnRadius { r: number; perMs: number; at: number; frame: number }
 /** Per world: its frame count, and what each mark drew and in which of those frames. */
-export interface DrawnMarks { frame: number; marks: Map<string, DrawnRadius>; names: Map<string, DrawnName[]>; namesBefore: DrawnName[]; namesNow: DrawnName[] }
+export interface DrawnMarks {
+  frame: number; marks: Map<string, DrawnRadius>; names: Map<string, DrawnName[]>; namesBefore: DrawnName[]; namesNow: DrawnName[];
+  /** By its line: where each edge tag last drew, and where the selection stood in the last frame with a tag. */
+  tags: Map<string, DrawnTag>; tagFocus: { x: number; y: number; now: number; frame: number };
+}
+/**
+ * One edge tag as a frame drew it: the concept it names, the edge and the place on it it was given, then
+ * the edge and the point it had reached on its way there, how far it had come in, and how far its line
+ * ran on past that edge to the concept's own disc.
+ */
+export interface DrawnTag { far: string; placeEdge: "left" | "right" | "top" | "bottom"; place: number; edge: DrawnTag["placeEdge"]; at: number; x: number; y: number; share: number; runsOn: number; frame: number }
 /**
  * One name's drawn ink and offset from its mark on one side of the mark, the frame it last drew, the
  * frame it was last admitted in, the last it was admitted off screen, the last it drew on its way

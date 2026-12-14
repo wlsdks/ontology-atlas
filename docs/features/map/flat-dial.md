@@ -243,6 +243,20 @@ exactly as with it closed. A recorded reason
 (`relation_notes`) does not reach the map's edges yet, so lines carry no mark
 for it.
 
+A lit line whose far end is gone from the free map, its centre under the panel
+or past the edge, ends at an exit tag: that concept's name and an arrow, on the
+edge the line leaves by. At rest each far end is named once, by its own disc
+and name or by its tag in full, and the two change over in the map's own fade
+time. The names on the free map come first, the selection's above all. A tag
+slides along its edge to stand clear of them and of the other tags, and its
+line lands on it wherever it stands. A tag is drawn wherever its edge has a
+clear place for it, and only there: without one the concept's disc stays, and
+the line runs on to that disc while it is in sight, else it ends at the edge,
+drawing back over the disc centre's first 24 px out of sight so it never jumps.
+In one frame a tag moves no further than the camera did plus its own pace; one
+whose place lies across the name, or is about to be taken by it, fades out
+rather than going at once.
+
 A hovered or selected domain draws its reach at domain level: the partner
 domains its detail panel lists, one taper per partner and direction in the same
 two inks, so a pair that depends both ways draws two tapers bowed apart. A
