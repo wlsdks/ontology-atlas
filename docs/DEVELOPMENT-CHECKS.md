@@ -75,16 +75,19 @@ headers of `scripts/ci/classify-change.mjs`, `scripts/ci/run-ci-lane.mjs`,
 under `.github/workflows/`.
 
 Pre-push validates the pushed commit, refuses a checkout that could mask its
-inputs, and runs four lanes in parallel: the type check, lint on the changed
-files, and the unit and Node tests the change maps. Message-part changes use
+inputs, and runs up to five lanes in parallel: the type check, lint on the
+changed files, the unit and Node tests the change maps, and the crate-boundary
+contract (`family_boundary`) when a crate manifest, a route tree or the register
+in `docs/ARCHITECTURE.md` changed, the same inputs as its `checks:changed` row. Message-part changes use
 their composed catalogue once; cross-package imports also select their frontend
 tests. Every other gate (documents, records, workflows, languages, licenses)
 runs in CI only, which ran each of them either way and had seen none of them
 fail in two months. The whole hook includes preparation in its reported
 duration. Full contract, Knip and browser suites remain CI work. The hook builds a stale MCP program only
 when a lane will start it (an `mcp/` or `cli/` change, or a selected script
-test whose imports enter `mcp/`); a Rust-only change runs no Rust in the hook,
-because CI compiles, lints and tests it on every OS it ships on.
+test whose imports enter `mcp/`); beyond that contract a Rust change runs no
+Rust in the hook, because CI compiles, lints and tests it on every OS it ships
+on.
 
 The unit lane remembers which test files passed at which tree
 (`scripts/lib/prepush/unit-pass-record.mjs`, kept in the Git directory). The
@@ -256,6 +259,7 @@ before relying on it.
 |---|---|---|---|
 | **pre-push, whole hook** | 90 s | **50 s** for one web file, three lanes, against 54 s and six lanes before the cut (both 2026-11-30); the unit lane is 49-53 s of it | the common failure, found before CI |
 | pre-push `unit` | — | 49-53 s for one web file (2026-11-30); after one failed file of 105, the next push ran 5 files in 14 s against 105 s (2026-12-12); skipped when every change since the merge base passed `checks:changed -- --run` on the same content | the tests that import the change |
+| pre-push `crates` | — | 7.8 s from an empty build folder, 0.6 s warm (2026-12-14) | the crate-boundary contract, which a crate manifest's new dependency turned red in CI twice |
 | pre-push `typecheck` · `lint` · `scripts` | — | 2-8 s · 2-3 s · 14 s for this branch's script tests (2026-11-30) | types, ESLint on the changed files, the Node tests a changed script maps |
 | **PR CI, wall clock** | 8 min | plan 25 s, then the slowest job | — |
 | Checks · Check impact plan | 25 s | 21 s avg | a missing plan is RED |

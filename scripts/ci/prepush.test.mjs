@@ -6,6 +6,7 @@ import { dirname, join } from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 
 import { contentTree, proofFile, recordProof, treeOf } from '../lib/ci/focused-checks-proof.mjs';
+import { rules as DOCS_RULES } from '../lib/check-rules/docs.mjs';
 import { createTestReach } from '../lib/import-graph/test-reach.mjs';
 import { fastCheckPlan, selectNodeTestFiles } from '../lib/prepush/fast-checks.mjs';
 import { prepushUnitCommand } from './prepush-unit-plan.mjs';
@@ -126,8 +127,50 @@ test('documents, workflows and the lockfile start no lane, so CI alone judges th
   });
   const result = fixture.run();
   assert.equal(result.status, 0, result.stdout + result.stderr);
-  assert.match(result.stdout, /No type, lint, unit or script lane matches this change/);
+  assert.match(result.stdout, /No type, lint, unit, script or crate lane matches this change/);
   assert.deepEqual(fixture.commands(), []);
+});
+
+const FAMILY_BOUNDARY = 'cargo test --manifest-path src-tauri/Cargo.toml -p confined-files --test family_boundary';
+
+function cargoShim(fixture) {
+  const log = join(fixture.cwd, 'cargo.jsonl');
+  writeFileSync(join(fixture.cwd, 'bin/cargo'), `#!${process.execPath}\nconst fs = require('node:fs');\nfs.appendFileSync(${JSON.stringify(log)}, JSON.stringify(process.argv.slice(2)) + '\\n');\nprocess.exit(process.env.FAIL_CARGO ? 9 : 0);\n`, { mode: 0o755 });
+  return () => existsSync(log) ? readFileSync(log, 'utf8').trim().split('\n').map((line) => JSON.parse(line).join(' ')) : [];
+}
+
+test('a crate manifest change runs the crate-boundary contract, and its failure blocks the push', (t) => {
+  const fixture = hookFixture(t, { 'src-tauri/crates/probe/Cargo.toml': '[package]\nname = "probe"\n\n[dependencies]\nwalkdir = "2"\n' });
+  const cargo = cargoShim(fixture);
+  const green = fixture.run();
+  assert.equal(green.status, 0, green.stdout + green.stderr);
+  assert.match(green.stdout, /Running .*\bcrates\b/);
+  assert.deepEqual(cargo(), [FAMILY_BOUNDARY.slice('cargo '.length)]);
+  const red = fixture.run({ env: { FAIL_CARGO: '1' } });
+  assert.equal(red.status, 1, red.stdout + red.stderr);
+  assert.match(red.stdout, /FAIL\s+crates/);
+});
+
+test('a change outside the contract inputs starts no cargo', (t) => {
+  const fixture = hookFixture(t, { 'src-tauri/crates/probe/src/lib.rs': 'pub fn probe() {}\n', 'src-tauri/Cargo.lock': 'version = 4\n' });
+  const cargo = cargoShim(fixture);
+  const result = fixture.run();
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  assert.deepEqual(cargo(), []);
+});
+
+test('the hook starts the crate-boundary contract for exactly the paths its checks:changed row names', () => {
+  const rule = DOCS_RULES.find((row) => row.command === FAMILY_BOUNDARY);
+  assert.ok(rule, 'docs.mjs no longer names the crate-boundary contract');
+  const hook = readFileSync(new URL('../../.githooks/pre-push', import.meta.url), 'utf8');
+  const inputs = /^FAMILY_BOUNDARY_INPUTS='([^']+)'$/m.exec(hook)?.[1];
+  assert.ok(inputs, 'the hook names no FAMILY_BOUNDARY_INPUTS');
+  const hookPattern = new RegExp(inputs);
+  const tracked = execFileSync('git', ['ls-files', 'src-tauri', 'docs', 'src/app'], { encoding: 'utf8' }).trim().split('\n');
+  const samples = [...tracked, 'src-tauri/Cargo.lock', 'src-tauri/crates/probe/Cargo.toml', 'src/app/app-route-tree.gen.ts'];
+  const selected = samples.filter((path) => rule.matches.some((pattern) => pattern.test(path)));
+  assert.ok(selected.length > 20, `the rule matched only ${selected.length} tracked paths`);
+  assert.deepEqual(samples.filter((path) => hookPattern.test(path)), selected);
 });
 
 test('unit plan targets only existing changed tests while ignoring package metadata', () => {
