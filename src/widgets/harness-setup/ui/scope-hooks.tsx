@@ -700,15 +700,20 @@ function ScriptFact({ hook, reportItem, scopes, t }: { hook: ScopeHook; reportIt
  * them, or that the tool does not call the script.
  */
 function ToolEntries({
+  lead,
   parity,
   scopes,
   t,
 }: {
+  /** The hook the detail is titled by: a cell names its command only when it differs. */
+  lead: ScopeHook;
   parity: { cells: readonly ParityCell[]; tools: readonly ScopeTool[] };
   scopes: HarnessScopes;
   t: TranslateFn;
 }) {
   const say = t as unknown as (key: string, values?: Record<string, string | number>) => string;
+  /* Only a PreToolUse answer can stop the action, and only when the hook is waited for. */
+  const modeOf = (hook: ScopeHook) => (hook.event !== 'PreToolUse' ? null : hook.async === true ? 'alongside' : 'blocks');
   return (
     <ul data-scope-tool-entries className="flex flex-col gap-2">
       {parity.tools.map((tool) => {
@@ -719,16 +724,30 @@ function ToolEntries({
             {cells.length === 0 ? (
               <span className={NOTE}>{say('scopes.parity.notCalled')}</span>
             ) : (
-              cells.map((cell) => (
-                <span key={cell.file.id} className="flex min-w-0 flex-col">
-                  <span className={cn('font-mono text-label text-[color:var(--color-text-secondary)]', BREAKABLE)}>
-                    <Breakable text={rawWhen(cell.row.entries)} />
+              cells.map((cell) => {
+                const { hook } = cell.row;
+                const mode = modeOf(hook);
+                return (
+                  <span key={cell.file.id} data-scope-tool-cell={cell.file.id} className="flex min-w-0 flex-col">
+                    <span className={cn('font-mono text-label text-[color:var(--color-text-secondary)]', BREAKABLE)}>
+                      <Breakable text={rawWhen(cell.row.entries)} />
+                    </span>
+                    {hook.command !== null && hook.command !== lead.command ? (
+                      <span data-scope-tool-command className={cn('font-mono text-label text-[color:var(--color-text-secondary)]', BREAKABLE)}>
+                        <Breakable text={hook.command} />
+                      </span>
+                    ) : null}
+                    {mode ? (
+                      <span data-scope-tool-mode={mode} className={NOTE}>
+                        {say(`scopes.parity.mode.${mode}`)}
+                      </span>
+                    ) : null}
+                    <span className={cn('font-mono text-label text-[color:var(--color-text-tertiary)]', BREAKABLE)}>
+                      <Breakable text={displayPath(cell.file.path, scopes)} />
+                    </span>
                   </span>
-                  <span className={cn('font-mono text-label text-[color:var(--color-text-tertiary)]', BREAKABLE)}>
-                    <Breakable text={displayPath(cell.file.path, scopes)} />
-                  </span>
-                </span>
-              ))
+                );
+              })
             )}
           </li>
         );
@@ -813,7 +832,7 @@ export function ScopeHookDetail({
         </Fact>
         {parity ? (
           <Fact label={say('scopes.label.tools')}>
-            <ToolEntries parity={parity} scopes={scopes} t={t} />
+            <ToolEntries lead={hook} parity={parity} scopes={scopes} t={t} />
           </Fact>
         ) : null}
         <Fact label={say('scopes.label.script')}>

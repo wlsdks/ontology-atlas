@@ -217,13 +217,16 @@ function placeKey(file: ScopeFile): string {
   return file.scope === 'local' ? 'project' : file.scope;
 }
 
-/** A script is the same across tools when its file name and event match: `.claude/hooks/a.sh` and `.codex/hooks/a.sh`. */
+/**
+ * A script is the same across tools when its file name, event and blocking match: `.claude/hooks/a.sh`
+ * and `.codex/hooks/a.sh`. An async entry cannot block, so it stays apart, as `mergeHookRows` keeps it.
+ */
 function parityIdentity(file: ScopeFile, row: ScopeHookRow): string {
   const { hook } = row;
   if (hook.kind !== 'command' || !hook.command) return `own:${scopeOptionKey(file, hook)}`;
   const title = hookTitle(hook);
-  if (!SCRIPT_FILE.test(title)) return `command:${hook.event}:${hook.command.trim()}`;
-  return `script:${hook.event}:${title.slice(Math.max(title.lastIndexOf('/'), title.lastIndexOf('\\')) + 1)}`;
+  const name = SCRIPT_FILE.test(title) ? `script:${title.slice(Math.max(title.lastIndexOf('/'), title.lastIndexOf('\\')) + 1)}` : `command:${hook.command.trim()}`;
+  return JSON.stringify([hook.event, hook.async === true, name]);
 }
 
 /**

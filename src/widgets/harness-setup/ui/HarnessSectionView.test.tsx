@@ -249,6 +249,31 @@ describe('HarnessSectionView lists', () => {
     expect(entries[1]).toHaveTextContent('PreToolUse Bash exec_command functions.exec_command');
   });
 
+  it('lists both files of a one-tool place in a merged row’s detail, with the command and mode that differ', () => {
+    const scopes: HarnessScopes = {
+      ...SCOPES,
+      files: [
+        scopeFile('claude-project', 'claude-code', '/repo/.claude/settings.json', [scopeHook('PreToolUse', 'bash .claude/hooks/guard.sh', 'Bash', 0, 0)]),
+        {
+          ...scopeFile('claude-local', 'claude-code', '/repo/.claude/settings.local.json', [
+            scopeHook('PreToolUse', 'bash .claude/hooks/guard.sh --dry-run', 'Bash', 0, 0),
+          ]),
+          scope: 'local',
+        },
+      ],
+    };
+    renderSection('guardrails', null, scopes);
+    fireEvent.click(document.querySelector('[data-scope-hook="scope:claude-project:PreToolUse:0:0"]')!);
+    const cells = screen.getByTestId('scope-hook-detail').querySelectorAll<HTMLElement>('[data-scope-tool-cell]');
+    expect([...cells].map((cell) => cell.dataset.scopeToolCell)).toEqual(['claude-project', 'claude-local']);
+    expect(cells[0]!.querySelector('[data-scope-tool-command]')).toBeNull();
+    expect(cells[1]!.querySelector('[data-scope-tool-command]')).toHaveTextContent('bash .claude/hooks/guard.sh --dry-run');
+    expect([...cells].map((cell) => cell.querySelector('[data-scope-tool-mode]')?.getAttribute('data-scope-tool-mode'))).toEqual([
+      'blocks',
+      'blocks',
+    ]);
+  });
+
   it('lists every matcher of a merged row in the settings as written', () => {
     renderSection('guardrails', null, SCOPES);
     fireEvent.click(document.querySelector('[data-scope-hook="scope:codex-project:PreToolUse:0:0"]')!);

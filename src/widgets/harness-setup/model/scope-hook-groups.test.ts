@@ -190,6 +190,19 @@ describe('parityPlaces', () => {
     expect(mine!.rows).toHaveLength(1);
   });
 
+  it('keeps an async guard apart from a blocking one of the same name in another tool', () => {
+    const alongside: ScopeHook = { ...hook('PreToolUse', 'bash .claude/hooks/guard.sh', 'Bash'), async: true };
+    const mixed: HarnessScopes = {
+      ...scopes,
+      files: [
+        file('claude-project', 'claude-code', 'project', '/repo/.claude/settings.json', [alongside]),
+        file('codex-project', 'codex', 'project', '/repo/.codex/hooks.json', [hook('PreToolUse', 'bash .codex/hooks/guard.sh --dry-run', 'Bash')]),
+      ],
+    };
+    const [place] = parityPlaces(scopeHookGroups(mixed, null).get('blockingHooks')!.headings);
+    expect(place!.rows.map((row) => row.cells.map((cell) => cell.file.tool))).toEqual([['claude-code'], ['codex']]);
+  });
+
   it('keys a merged row by its first entry, so a selection keeps its key', () => {
     const [inRepository] = parityPlaces(scopeHookGroups(repository, null).get('blockingHooks')!.headings);
     expect(inRepository!.rows[0]!.key).toBe('scope:claude-project:PreToolUse:0:0');

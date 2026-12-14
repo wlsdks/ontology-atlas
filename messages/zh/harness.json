@@ -451,7 +451,11 @@
     "raw": "查看设置原文",
     "parity": {
       "absent": "{tool} 中没有",
-      "notCalled": "不调用此脚本"
+      "notCalled": "不调用此脚本",
+      "mode": {
+        "blocks": "可以阻止",
+        "alongside": "并行运行 · 无法阻止"
+      }
     }
   },
   "loop": {
