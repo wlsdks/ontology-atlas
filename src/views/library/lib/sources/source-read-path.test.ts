@@ -10,10 +10,14 @@ import { readSourceOutline, readSourcePassage, readSourceUnits } from '@/shared/
 import { createTauriVaultHandle } from '@/shared/lib/vault-folder/native-vault/tauri-vault-handle';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 
-vi.stubGlobal('window', globalThis);
-afterEach(() => resetTauriApiMock(tauriApiMock));
+afterEach(() => {
+  resetTauriApiMock(tauriApiMock);
+  // Test files share a worker, where a left-over `window` reads as a browser.
+  vi.unstubAllGlobals();
+});
 
 it('asks for a source at the place its own handle reads, in a vault opened inside a larger repository', async () => {
+  vi.stubGlobal('window', globalThis);
   const tree: Record<string, Array<{ name: string; kind: string }>> = {
     '': [{ name: 'sources', kind: 'directory' }],
     sources: [{ name: 'finance', kind: 'directory' }],
