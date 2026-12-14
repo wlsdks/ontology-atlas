@@ -27,8 +27,6 @@ const SIDE_HOLD_PX = 16;
 const TAG_PX_PER_MS = 0.9;
 /** A tag whose edge moves further than this in one frame, px, is at a new place: a panel opened or closed. */
 const NEW_PLACE_PX = 64;
-/** How many walks over the names a tag takes to find a clear place on one side before that side counts as full. */
-const CLEAR_WALKS = 4;
 /** Nearer than this to the end of a closed span, px, a tag is clear of it. */
 const CLEAR_PX = 1e-6;
 
@@ -178,19 +176,42 @@ function closes(box: Box, tag: ExitTag, lead: number): boolean {
   return true;
 }
 
-/** `at` moved the way `way` along the edge until no name shuts it to `tag`; infinite with that side full. O(lit names). */
-function clearOf(tag: ExitTag, at: number, way: -1 | 1, lead: number): number {
-  let p = at;
-  for (let walk = 0; walk < CLEAR_WALKS; walk += 1) {
-    const before = p;
-    if (ownShown && closes(own, tag, lead) && p > shut[0]! + CLEAR_PX && p < shut[1]! - CLEAR_PX) p = way < 0 ? shut[0]! : shut[1]!;
-    // Names stand down a fan in the order they were admitted, so one walk each way passes a column of them.
-    for (let i = 0; i < litCount; i += 1) {
-      if (closes(lit[walk % 2 === 0 ? i : litCount - 1 - i]!, tag, lead) && p > shut[0]! + CLEAR_PX && p < shut[1]! - CLEAR_PX) p = way < 0 ? shut[0]! : shut[1]!;
-    }
-    if (p === before) return p;
+/** The starts and the ends of the spans of its edge shut to a tag, each sorted on its own, the rest of both infinite. */
+let starts = new Float64Array(32);
+let ends = new Float64Array(32);
+
+/**
+ * Leaves in `shut` the nearest clear places to `at` on either side along a tag's edge, both of them `at`
+ * where that is clear. Sorted apart, the spans part wherever the next start lies past as many ends.
+ * O(lit names + k log k) in the k of them that stand in the tag's row.
+ */
+function clearRound(tag: ExitTag, at: number, lead: number): void {
+  if (starts.length < litCount + 2) {
+    starts = new Float64Array((litCount + 2) * 2);
+    ends = new Float64Array((litCount + 2) * 2);
   }
-  return way * Infinity;
+  let k = 0;
+  for (let i = ownShown ? -1 : 0; i < litCount; i += 1) {
+    if (!closes(i < 0 ? own : lit[i]!, tag, lead)) continue;
+    starts[k] = shut[0]!;
+    ends[k] = shut[1]!;
+    k += 1;
+  }
+  // The engine sorts a whole typed array of numbers in place, allocating nothing.
+  starts.fill(Infinity, k).sort();
+  ends.fill(Infinity, k).sort();
+  shut[0] = at;
+  shut[1] = at;
+  let from = starts[0]!;
+  for (let i = 0; i < k && from < at - CLEAR_PX; i += 1) {
+    if (starts[i + 1]! < ends[i]! - CLEAR_PX) continue;
+    if (at < ends[i]! - CLEAR_PX) {
+      shut[0] = from;
+      shut[1] = ends[i]!;
+      return;
+    }
+    from = starts[i + 1]!;
+  }
 }
 
 const edgeFrom = (edge: TagEdge) => (isSide(edge) ? F.input.freeRect.minY : F.input.freeRect.minX);
@@ -223,15 +244,16 @@ function drawnBefore(tag: ExitTag): DrawnTag | null {
 
 /**
  * Where a tag would stand alone on its edge: where its line leaves, or past the names there on the
- * nearer side, the side its line comes from and the side it last stood on counting as nearer. O(lit names).
+ * nearer side, the side its line comes from and the side it last stood on counting as nearer. O(`clearRound`).
  */
 function wanted(tag: ExitTag): number {
   const first = firstPlace(tag);
   const last = lastPlace(tag);
   const leaves = Math.min(last, Math.max(first, tag.leaves));
-  const before = clearOf(tag, leaves, -1, LEAD_PX);
-  if (before === leaves) return leaves;
-  const past = clearOf(tag, leaves, 1, LEAD_PX);
+  clearRound(tag, leaves, LEAD_PX);
+  const before = shut[0]!;
+  const past = shut[1]!;
+  if (before === past) return leaves;
   const along = drift(tag.edge);
   const shutBefore = before + Math.min(0, along) < first;
   const shutPast = past + Math.max(0, along) > last;
@@ -260,7 +282,7 @@ function shutOut(tag: ExitTag): boolean {
 /**
  * Gives the tags of one edge, in the order their lines leave by it, a place each: clear of the names
  * and of one another, pushed along the edge and back from its end as a run; one that finds none, or
- * whose end is back on the map, does not fit and takes none. O(tags × lit names).
+ * whose end is back on the map, does not fit and takes none. O(tags × `clearRound`).
  */
 function placeRun(tags: readonly ExitTag[], from: number, to: number): void {
   let taken = -Infinity;
@@ -268,7 +290,8 @@ function placeRun(tags: readonly ExitTag[], from: number, to: number): void {
     const tag = tags[i]!;
     if (!tag.gone) continue;
     const half = halfRun(tag);
-    tag.at = clearOf(tag, Math.max(wanted(tag), taken + half), 1, 0);
+    clearRound(tag, Math.max(wanted(tag), taken + half), 0);
+    tag.at = shut[1]!;
     taken = tag.at + half;
   }
   taken = Infinity;
@@ -276,7 +299,10 @@ function placeRun(tags: readonly ExitTag[], from: number, to: number): void {
     const tag = tags[i]!;
     const half = halfRun(tag);
     const most = Math.min(lastPlace(tag), taken - half);
-    if (tag.at > most) tag.at = clearOf(tag, most, -1, 0);
+    if (tag.at > most) {
+      clearRound(tag, most, 0);
+      tag.at = shut[0]!;
+    }
     tag.fits = tag.gone && tag.at >= firstPlace(tag) - CLEAR_PX && !shutOut(tag);
     if (tag.fits) taken = tag.at - half;
   }
@@ -349,7 +375,8 @@ function settleTag(tag: ExitTag, stepPx: number, stepMs: number): void {
       tag.y = before.y;
     } else {
       // A tag on its way out keeps to its own side of the name, and off the tags that leave with it.
-      const to = arrives ? place : clearOf(tag, before.at, before.at < place ? -1 : 1, LEAD_PX);
+      if (!arrives) clearRound(tag, before.at, LEAD_PX);
+      const to = arrives ? place : shut[before.at < place ? 0 : 1]!;
       const next = toward(before.at, Math.min(lastPlace(tag), Math.max(firstPlace(tag), to)), stepPx);
       const waits = arrives && takenAt(tag, next) && takenAt(tag, place) && !takenAt(tag, before.at);
       standTag(tag, waits ? before.at : next);
@@ -371,11 +398,14 @@ function settleTag(tag: ExitTag, stepPx: number, stepMs: number): void {
     plateOf(tag, plate);
     addLitBox(plate.minX, plate.maxX, plate.minY, plate.maxY);
   }
-  if (!F.reducedMotion && (share !== full || tag.at !== place || tag.edge !== edge)) F.lagging = true;
+  // A line runs to its end's disc until its tag first has a place, and a tag between two places keeps it at the edge.
+  const runsOn = F.reducedMotion ? 1 - full : toward(before === null ? 1 : before.runsOn, 1 - full, stepMs / FLAT_MOTION.riseMs);
+  if (!F.reducedMotion && (share !== full || runsOn !== 1 - full || tag.at !== place || tag.edge !== edge)) F.lagging = true;
   tag.share = share;
+  tag.runsOn = runsOn;
   const { key } = tag.arc!;
   let drawn = F.names.tags.get(key);
-  if (!drawn) F.names.tags.set(key, (drawn = { far: tag.far, placeEdge: edge, place: 0, edge, at: 0, x: 0, y: 0, share: 0, frame: 0 }));
+  if (!drawn) F.names.tags.set(key, (drawn = { far: tag.far, placeEdge: edge, place: 0, edge, at: 0, x: 0, y: 0, share: 0, runsOn: 0, frame: 0 }));
   drawn.far = tag.far;
   drawn.placeEdge = edge;
   // One with no place keeps its turn, so two tags with room for one never trade it back and forth.
@@ -385,6 +415,7 @@ function settleTag(tag: ExitTag, stepPx: number, stepMs: number): void {
   drawn.x = tag.x;
   drawn.y = tag.y;
   drawn.share = share;
+  drawn.runsOn = runsOn;
   drawn.frame = F.frame;
 }
 
@@ -396,7 +427,8 @@ const comesAfter = (a: ExitTag, b: ExitTag) => (a.edge === b.edge ? a.order > b.
 
 /**
  * Places the frame's tags, edge by edge in the order their lines leave it, then moves each toward
- * its place from what the frame before drew. O(tags × lit names), a tag being a lit name the map does not show.
+ * its place from what the frame before drew. O(tags × (lit names + k log k)), k of the names in a tag's
+ * row, a tag being a lit name the map does not show.
  */
 export function placeExitTags(tags: ExitTag[]): void {
   for (let i = 0; i < tags.length; i += 1) {

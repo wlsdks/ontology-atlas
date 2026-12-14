@@ -220,9 +220,10 @@ export interface DrawnMarks {
 }
 /**
  * One edge tag as a frame drew it: the concept it names, the edge and the place on it it was given, then
- * the edge and the point it had reached on its way there, and how far it had come in.
+ * the edge and the point it had reached on its way there, how far it had come in, and how far its line
+ * ran on past that edge to the concept's own disc.
  */
-export interface DrawnTag { far: string; placeEdge: "left" | "right" | "top" | "bottom"; place: number; edge: DrawnTag["placeEdge"]; at: number; x: number; y: number; share: number; frame: number }
+export interface DrawnTag { far: string; placeEdge: "left" | "right" | "top" | "bottom"; place: number; edge: DrawnTag["placeEdge"]; at: number; x: number; y: number; share: number; runsOn: number; frame: number }
 /**
  * One name's drawn ink and offset from its mark on one side of the mark, the frame it last drew, the
  * frame it was last admitted in, the last it was admitted off screen, the last it drew on its way

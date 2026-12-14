@@ -249,9 +249,10 @@ edge the line leaves by. At rest each far end is named once, by its own disc
 and name or by its tag in full, and the two change over in the map's own fade
 time. The names on the free map come first, the selection's above all. A tag
 slides along its edge to stand clear of them and of the other tags, and its
-line lands on it wherever it stands. Where the edge leaves it no clear place it
-is not drawn: the line then ends at that edge and the concept's disc stays. In
-one frame a tag moves no further than the camera did plus its own pace; one
+line lands on it wherever it stands. A tag is drawn wherever its edge has a
+clear place for it, and only there: without one the concept's disc stays, and
+the line runs on to that disc while it is in sight, else it ends at the edge.
+In one frame a tag moves no further than the camera did plus its own pace; one
 whose place lies across the name, or is about to be taken by it, fades out
 rather than going at once.
 

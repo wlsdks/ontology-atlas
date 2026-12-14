@@ -21,7 +21,8 @@ import {
 import type { OntologyMapTokens } from "../tokens/read-map-tokens";
 import { cachedGraphAttention } from "./attention";
 import { eachDrawnExitTag, paintFlatGraphFrame } from "./frame";
-import { exitedShare } from "./frame/exit-tags";
+import { plateOf, setTagEdge, standTag } from "./frame/exit-tag-place";
+import { type ExitTag, exitedShare } from "./frame/exit-tags";
 import { F as frameState, framePlan } from "./frame/state";
 import { FLAT_MOTION } from "./motion";
 import { segmentCrossesBox } from "./names/lit-lines";
@@ -1316,6 +1317,113 @@ describe("a selection's ends and name", () => {
     settleAt(cameraOn(id, {}), zoom, { focusedNodeId: id, freeRect: free });
   };
   const capabilities = [...model.capabilityById.keys()];
+  type Plate = { minX: number; minY: number; maxX: number; maxY: number };
+  const drawnTags = () => [...frameState.names.tags.values()].filter((tag) => tag.frame === frameState.frame && tag.share > 0);
+  /** The free map beside an open detail panel, the concept list on its other side, its foot ending short of the canvas. */
+  const BETWEEN = { minX: 300, minY: 148, maxX: 760, maxY: 744 };
+  const PANELS = [{ minX: 0, minY: 24, maxX: 292, maxY: H }, { minX: 768, minY: 24, maxX: W, maxY: H }];
+  /** A camera at the scale `BETWEEN` gives, with `id` at `x`, `y` on screen. */
+  const cameraAt = (id: string, worldKey: object, x: number, y: number) => cameraOn(id, worldKey, { model, scene }, { minX: x - 230, maxX: x + 230, minY: y - 298, maxY: y + 298 });
+
+  /**
+   * Every place 2 px apart along its edge where the tag of `far` would stand clear of what the last frame
+   * drew: `EDGE_AIR` from the corners and the other tags, 5 px from a lit name or disc.
+   */
+  const clearPlaces = (built: DialModel, far: string, edge: ExitTag["edge"], free: Plate): number[] => {
+    const EDGE_AIR = 11;
+    const solid: Plate[] = [];
+    const add = (box: Plate, air: number) => solid.push({ minX: box.minX - air, minY: box.minY - air, maxX: box.maxX + air, maxY: box.maxY + air });
+    const onMap = (p: Point | undefined) => p !== undefined && p.x >= free.minX && p.x <= free.maxX && p.y >= free.minY && p.y <= free.maxY;
+    const marks = [...framePlan.discs, ...framePlan.domains, ...framePlan.dots].filter((d) => frameState.attention.named.has(d.id) && onMap(d));
+    for (const d of marks) add({ minX: d.x - d.r, minY: d.y - d.r, maxX: d.x + d.r, maxY: d.y + d.r }, d.id === frameState.attention.focusId ? EDGE_AIR : 5);
+    for (const { name, x, y, ink } of framePlan.names) {
+      if (ink > 0.02 && marks.some((d) => d.id === name.id)) add({ minX: x - name.dx + name.box.minX, minY: y - name.dy + name.box.minY, maxX: x - name.dx + name.box.maxX, maxY: y - name.dy + name.box.maxY }, 5);
+    }
+    eachDrawnExitTag((minX, minY, maxX, maxY) => add({ minX, minY, maxX, maxY }, EDGE_AIR));
+    const tag = { text: built.capabilityById.get(far)?.label ?? built.domainById.get(far)?.label ?? far } as ExitTag;
+    setTagEdge(tag, edge);
+    const side = edge === "left" || edge === "right";
+    const plate = { minX: 0, minY: 0, maxX: 0, maxY: 0 };
+    const clear: number[] = [];
+    for (let at = side ? free.minY : free.minX; at <= (side ? free.maxY : free.maxX); at += 2) {
+      standTag(tag, at);
+      plateOf(tag, plate);
+      if (side ? plate.minY < free.minY + EDGE_AIR || plate.maxY > free.maxY - EDGE_AIR : plate.minX < free.minX + EDGE_AIR || plate.maxX > free.maxX - EDGE_AIR) continue;
+      if (!solid.some((box) => plate.minX < box.maxX && plate.maxX > box.minX && plate.minY < box.maxY && plate.maxY > box.minY)) clear.push(at);
+    }
+    return clear;
+  };
+
+  it("names the ends under the panel past a long column of the selection's names", () => {
+    const id = "capability:project-source-binding";
+    settleAt(cameraAt(id, {}, 645, 595), 1.5, { focusedNodeId: id, freeRect: BETWEEN, nameObstacles: PANELS, elementLabel: (end) => frozenVault.nodes.find((node) => node.id === end)?.title ?? end });
+    expect(drawnTags().map((tag) => tag.far)).toEqual(expect.arrayContaining(["element:graph-engine", "element:vault-file-store"]));
+  });
+
+  it("draws the line to an end in view past the foot of the free map all the while the selection reaches that foot and goes past it", () => {
+    const id = "capability:agent-environment-doctor";
+    const far = "element:acp-runtime-gate";
+    const worldKey = {};
+    const wrong: string[] = [];
+    let was: Point | null = null;
+    let now = 0;
+    for (let y = 734; y <= 760; y += 1) {
+      for (let i = 0; i < (y === 734 ? 60 : 1); i += 1, now += FRAME_MS) paintFlatGraphFrame(cameraAt(id, worldKey, 530, y)(1.5, { focusedNodeId: id, freeRect: BETWEEN, nameObstacles: PANELS, now }), TOKENS);
+      const disc = [...framePlan.discs, ...framePlan.dots].find((d) => d.id === far)!;
+      const { key, path } = framePlan.focusArcs.find((arc) => arc.key.includes(far))!;
+      const [start, end] = key.endsWith(far) ? [path.a, path.b] : [path.b, path.a];
+      expect(disc.y).toBeGreaterThan(BETWEEN.maxY);
+      expect(disc.y).toBeLessThan(H);
+      if (Math.hypot(end.x - start.x, end.y - start.y) < 4) wrong.push(`no line at y ${y}`);
+      if (was !== null && Math.hypot(end.x - was.x, end.y - was.y) > 24) wrong.push(`its end jumps at y ${y}`);
+      if (y === 760 && Math.hypot(end.x - disc.x, end.y - disc.y) > disc.r + 12) wrong.push("short of its disc");
+      was = { x: end.x, y: end.y };
+    }
+    expect(wrong).toEqual([]);
+  });
+
+  /** A free map 300 px wide between its panels, its foot ending short of the canvas. */
+  const SLIM = { minX: 300, minY: 148, maxX: 600, maxY: 744 };
+  const SLIM_PANELS = [{ minX: 0, minY: 24, maxX: 292, maxY: H }, { minX: 608, minY: 24, maxX: W, maxY: H }];
+
+  it("ends both lines of a pair that depends both ways at an edge with room for one of their tags", () => {
+    const built = vaultModel(deriveOntologyFromVault(storefrontManifest as unknown as VaultManifest) as unknown as typeof frozenVault);
+    const world = { model: built, scene: buildFlatGraphScene(built, TOKENS.layout, null) };
+    let shared = 0;
+    for (const [id, zoom, x, y] of [["domain:catalog", 2.2, 450, 660], ["domain:order", 1.5, 360, 690], ["domain:order", 2.2, 360, 690]] as const) {
+      settleAt(cameraOn(id, {}, world, { minX: x - 150, maxX: x + 150, minY: y - 298, maxY: y + 298 }), zoom, { focusedNodeId: id, freeRect: SLIM, nameObstacles: SLIM_PANELS });
+      const tags = [...frameState.names.tags].filter(([, tag]) => tag.frame === frameState.frame);
+      for (const [key, tag] of tags) {
+        if (tag.share > 0 || !tags.some(([, other]) => other.far === tag.far && other.share === 1)) continue;
+        shared += 1;
+        const { path } = framePlan.focusArcs.find((arc) => arc.key === key)!;
+        expect(Math.max(path.a.y, path.b.y)).toBeLessThanOrEqual(SLIM.maxY + 1);
+      }
+    }
+    expect(shared).toBeGreaterThan(2);
+  });
+
+  it("draws a line on to its end's disc and back over the fade, never at once, as its edge runs out of room in a pan", () => {
+    const id = "capability:import-dependency-inference";
+    const worldKey = {};
+    const last = new Map<string, Point>();
+    let most = 0;
+    let now = 0;
+    for (let i = 0; i <= 110; i += 1) {
+      const y = 560 + (i <= 55 ? i : 110 - i) * 3;
+      const camera = cameraOn(id, worldKey, { model, scene }, { minX: 300, maxX: 600, minY: y - 298, maxY: y + 298 });
+      for (let k = 0; k < (i === 0 ? 60 : 1); k += 1, now += FRAME_MS) paintFlatGraphFrame(camera(1.5, { focusedNodeId: id, freeRect: SLIM, nameObstacles: SLIM_PANELS, now }), TOKENS);
+      for (const { key, path } of framePlan.focusArcs) {
+        const end = key.endsWith(`>${id}`) ? path.a : path.b;
+        const was = last.get(key);
+        if (was && i > 0) most = Math.max(most, Math.hypot(end.x - was.x, end.y - was.y));
+        last.set(key, { x: end.x, y: end.y });
+      }
+    }
+    expect(most).toBeGreaterThan(10);
+    // The disc lies some 500 px on, seven frames' fade away: at once it is a step of over 150 px.
+    expect(most).toBeLessThan(100);
+  });
 
   it("names an end the panel cuts once: by its edge tag, its disc and name gone", () => {
     const twice: string[] = [];
@@ -1340,30 +1448,38 @@ describe("a selection's ends and name", () => {
     expect(twice).toEqual([]);
   });
 
-  it("takes an end's disc and name off the visible canvas only for a tag it draws", () => {
+  it("takes an end's disc and name off the visible canvas only for a tag it draws, and runs its line to the disc it keeps", () => {
     // A free map 300 px wide whose foot ends short of the canvas, so an end below it still stands in view.
     const free = { minX: 300, minY: 148, maxX: 600, maxY: 744 };
     const at = { minX: 300, maxX: 600, minY: 386, maxY: 982 };
     const lost: string[] = [];
     let below = 0;
+    let kept = 0;
     for (const id of capabilities) for (const zoom of [1.5, 2.5, 4]) {
       settleAt(cameraOn(id, {}, { model, scene }, at), zoom, { focusedNodeId: id, freeRect: free });
       const tagged = new Set([...frameState.names.tags.values()].filter((t) => t.frame === frameState.frame && t.share > 0).map((t) => t.far));
-      const marks = [...framePlan.discs.map((d) => ({ id: d.id, x: d.x, y: d.y, ink: d.ink })), ...framePlan.dots.map((d) => ({ id: d.id, x: d.x, y: d.y, ink: d.alpha }))];
+      const marks = [...framePlan.discs.map((d) => ({ id: d.id, x: d.x, y: d.y, r: d.r, ink: d.ink })), ...framePlan.dots.map((d) => ({ id: d.id, x: d.x, y: d.y, r: d.r, ink: d.alpha }))];
       for (const d of marks) {
         if (d.id === id || frameState.attention.lit?.has(d.id) !== true || d.x < free.minX || d.x > free.maxX || d.y < free.maxY || d.y > H) continue;
         below += 1;
-        if (d.ink < 0.1 && !tagged.has(d.id)) lost.push(`${id} at ${zoom}x -> ${d.id}`);
+        if (tagged.has(d.id)) continue;
+        if (d.ink < 0.1) lost.push(`${id} at ${zoom}x -> ${d.id}`);
+        for (const { key, path } of framePlan.focusArcs) {
+          if (!key.endsWith(`:${id}>${d.id}`) && !key.endsWith(`:${d.id}>${id}`)) continue;
+          kept += 1;
+          if (Math.min(...[path.a, path.b].map((end) => Math.hypot(end.x - d.x, end.y - d.y))) > d.r + 12) lost.push(`${id} at ${zoom}x: no line to ${d.id}`);
+        }
       }
     }
     expect(below).toBeGreaterThan(20);
+    expect(kept).toBeGreaterThan(5);
     expect(lost).toEqual([]);
   });
 
   it.each([
     ["the storefront", () => vaultModel(deriveOntologyFromVault(storefrontManifest as unknown as VaultManifest) as unknown as typeof frozenVault)],
     ["the frozen vault", () => model],
-  ])("names each end once at rest, by its own name or its tag in full, and stands no tag on a name or an end: %s", (_, read) => {
+  ])("names each end once at rest, by its own name or its tag in full, with a tag wherever its edge has a clear place and none on a name or an end: %s", (_, read) => {
     const built = read();
     const world = { model: built, scene: buildFlatGraphScene(built, TOKENS.layout, null) };
     // The app at 1410 x 840 with the concept list, the toolbar and the detail panel open; the list ends short of the free map's foot.
@@ -1390,6 +1506,17 @@ describe("a selection's ends and name", () => {
           tagged += 1;
           if (exitedShare(tag.far) < 1) wrong.push(`${at}: faint tag ${tag.far}`);
           if ((inkOf.get(tag.far) ?? 0) > 0.02 || framePlan.names.some((n) => n.name.id === tag.far && n.ink > 0.02)) wrong.push(`${at}: twice ${tag.far}`);
+        }
+        for (const { key, path } of framePlan.focusArcs) {
+          const far = key.slice(key.indexOf(":") + 1).split(">").find((end) => end !== id)!;
+          const place = camera(zoom, {}).nodeScreen(far);
+          const end = key.endsWith(`>${far}`) ? path.b : path.a;
+          const long = Math.hypot(path.a.x - path.b.x, path.a.y - path.b.y) > 2;
+          if (long && (inkOf.get(far) ?? 0) < 0.02 && (end.x < free.minX - 1 || end.x > free.maxX + 1 || end.y < 0 || end.y > free.maxY + 1)) wrong.push(`${at}: a line past the edge to nothing, ${key}`);
+          if (place === null || (place.x >= free.minX && place.x <= free.maxX && place.y >= free.minY && place.y <= free.maxY) || drawnTags().some((tag) => tag.far === far)) continue;
+          const tag = frameState.names.tags.get(key);
+          if (tag === undefined || tag.frame !== frameState.frame) wrong.push(`${at}: no edge for ${far}`);
+          else if (clearPlaces(built, far, tag.placeEdge, free).length > 0) wrong.push(`${at}: room for ${far} ${tag.placeEdge} at ${clearPlaces(built, far, tag.placeEdge, free)[0]}`);
         }
         eachDrawnExitTag((minX, minY, maxX, maxY) => {
           for (const d of [...framePlan.discs, ...framePlan.dots]) {
@@ -1453,12 +1580,12 @@ describe("the tag of an end off the free map, beside the selection's name", () =
   })();
   /** The map an open panel leaves at the app's smallest window: about 300 px wide. */
   const NARROW = { minX: 500, minY: 100, maxX: 800, maxY: 400 };
-  /** The toolbar along its top, which a name and a tag both keep under. */
-  const TOOLBAR = [{ minX: NARROW.minX, minY: 0, maxX: NARROW.maxX, maxY: NARROW.minY }];
+  /** The toolbar along its top, which a name and a tag both keep under, and that panel. */
+  const CHROME = [{ minX: NARROW.minX, minY: 0, maxX: NARROW.maxX, maxY: NARROW.minY }, { minX: NARROW.maxX + 8, minY: 0, maxX: W, maxY: H }];
   const LABELLED = { ...LABELS, reachNeeds: (n: number) => `Depends on ${n}`, reachNeededBy: (n: number) => `Used by ${n}` };
   /** The frame with the subject selected at `x`, `y` on screen, its ends standing off it as `ENDS` says. */
   const frameAt = (worldKey: object, x: number, y: number, now: number, freeRect = NARROW): DialFrameInput => {
-    const camera = cameraOn(subject, worldKey, world)(1.6, { focusedNodeId: subject, freeRect, now, labels: LABELLED, nameObstacles: TOOLBAR });
+    const camera = cameraOn(subject, worldKey, world)(1.6, { focusedNodeId: subject, freeRect, now, labels: LABELLED, nameObstacles: CHROME });
     const home = world.scene.graph!.positions;
     const own = home.get(subject)!;
     const nodeAt = (id: string) => {
