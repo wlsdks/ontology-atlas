@@ -22,11 +22,11 @@ page body fades out and the next one in within `--motion-base`, and the
 underline travels to the new tab. A browser without view transitions, or
 reduced motion, shows the new page at once.
 
-- **`/overview`** is the landing that `/download` used to be, changed in
-  three ways: its first screen was rewritten on 2026-12-12 (below), under the
-  hero's trust line *All files and checksums* opens `/download`, and a Linux computer is no longer treated as a Mac. A browser
-  at `/{locale}/` is sent here; it is the canonical home and the sitemap's
-  only page at priority 1, and it carries the FAQ's JSON-LD.
+- **`/overview`** is the landing that `/download` used to be, rebuilt on
+  2026-12-14 around one window of the app (below); in the window's bar
+  *All files and checksums* opens `/download`, and a Linux computer is not
+  treated as a Mac. A browser at `/{locale}/` is sent here; it is the
+  canonical home and the sitemap's only page at priority 1.
 - **`/download`** is one release's files and the means to check them. Every
   name, size, hash and date comes from the generated release facts
   (`lib/release/release-files.ts` reads `macos-release.generated.ts`); nothing
@@ -74,9 +74,10 @@ reduced motion, shows the new page at once.
   page. The policy is the guide chapter `docs/guide/code-signing.md`
   (`/guide/code-signing`). Until a release ships a signed installer, the row,
   the chapter and `trust.md` say the file is unsigned; they change together.
-- **Old links**: `/download#faq`, `#screens`, `#demo`, `#source`, `#start` and
-  `#build` forward to the same section of `/overview` from the head boot script,
-  before the files page paints.
+- **Old links**: the head boot script forwards a removed section's anchor,
+  on `/download` or `/overview`, to the section that holds it now before the
+  page paints: `#faq` to `#leaves`; `#screens`, `#demo`, `#build` and `#start`
+  to `#loop`; `#source` to the top of `/overview`.
 - **Linux files**: the release facts generator reads the `.deb`, `.rpm` and
   AppImage from the GitHub Release, all three or none, and refuses a release
   that carries only some of them or whose `.sha256` disagrees with GitHub's
@@ -93,6 +94,13 @@ that sentence; the remake removed what could not (a second landing hero, a
 Korean-only changelog excerpt, 12 same-weight boxes, and the signing copy that
 had become false).
 
+- **One window (2026-12-14, `docs/specs/2026-12-14-overview-window-hero.md`, decision d2d85604):** the page is about 2,930px at 1440×900 and 450 words, in six parts, and every entry below describes a page that is gone except where this one keeps it.
+  - **Hero** (`HeroSection`): the two-line headline over one real capture of the app (`hero-window.<locale>.webp`, 1240×720 CSS pixels at scale 2): this repository's map with one concept whose code changed after its document ringed amber and its panel open saying so. The window draws between 992 and 1240px wide by the screen's height, about 1054px at 1440×900, so its bar is in the first view; the bar holds the label *Atlas on this repository's own folder*, the platform download, the trust line and *All files and checksums*. A phone draws a 342×400 cut of the panel at 1:1 (`hero-window-narrow`) instead of the whole window. `pnpm gateway:capture --only=hero-window` fails when fewer than two amber marks sit in the frame or a panel part falls outside the phone's cut.
+  - **Loop** (`LoopStage`, `#loop`): four rows, *A commit lands*, *Atlas marks what to recheck*, *The map is a file*, *Your agent writes it, and you can undo it*, as one radio group beside one capture (`git`, `start-map`, `concept-file`, `start-path`). Pressing a row, or an arrow key, swaps the capture in place with a `--motion-settle` crossfade; under reduced motion the swap is instant. Below 48rem the rows stand alone, with no capture.
+  - **Organization folder** (`OrganizationRow`, `#organization`): one row with the organization map picture (English only, 630×489).
+  - **What leaves your computer** (`LeavesSection`, `#leaves`): a two-column table, what and where it is set, for the map, the agent, update checks, data you press to send and this website; it links the Trust chapter of `/guide`.
+  - **Closing and footer**: a heading with the download controls, then the colophon without a motion control.
+  - Gone with this pass: the Moru game and playground, the demo film, the screens stage, the three start steps, the open-source section, the FAQ and its FAQPage JSON-LD, the closing map, the two doors with their before pictures, and the page's pause control, with their code, pictures and message keys.
 - **Half the words (2026-12-14, `docs/specs/2026-12-14-overview-copy-cut.md`, decision aa4ed384):** the page reads in about 870 words, not 1,743 (`site-prerender.spec.ts` holds it to 880 and the first screen's headline and paragraphs to 71). The lead and network line are one sentence each. The two folder sections keep title, body, picture and caption and lose their three points. The first screen and the closing lose their release facts strip, and the hero its sentence for computers with no app: versions, checksums and other computers are on `/download`, one press away under *All files and checksums*. The Harness film is gone with its code, stills and capture step; Harness is the screens stage's first tab again, and the stage opens on Merged. The build section loses its sub, the requirements answer its second paragraph, and the open-source section keeps the star count, licence and star button without the fork count, contribution drawing, folder tour or link list. Entries below that describe these parts are history.
 - **Developer first (2026-12-13, `docs/specs/2026-12-13-overview-developer-first.md`):** the headline, the lead and the door layout of the pass below give way; the rest of it stands.
   - The headline is *Your coding agent says it's done. / See what to recheck, by feature.* (second line since 2026-12-14, `docs/specs/2026-12-14-usability-round.md`), the same claim in every language, at `hero-lg` so it holds two lines at 1440 and 1040 in English and Korean. The lead puts the benefit first, what to recheck after an agent's work, and says that once the agent's map is committed, Atlas marks each part whose code was committed again since. The link-preview cards (`pnpm og:build`) draw the same two lines, the second wrapping to at most two rows. The network line is unchanged.
