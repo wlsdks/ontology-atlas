@@ -49,6 +49,6 @@
     "connectAgent": "Claude Code, Codex, Cursor, Antigravity를 MCP로 코드베이스 온톨로지에 연결하고, 연결을 확인하고, 에이전트가 읽고 쓸 수 있는 것을 알아봐요.",
     "growingVault": "코드가 바뀌어도 코드베이스 온톨로지를 최신으로: 변경 뒤 동기화, 백링크로 안전하게 이름 바꾸기, 낡은 근거 찾기, 중복 피하기, Git 커밋.",
     "trust": "Ontology Atlas의 데이터·개인정보·안전: 내 디스크에 남는 것, 언제 무엇이 밖으로 나가는지, MCP 에이전트, 서명된 macOS 빌드와 서명 없는 Windows 빌드.",
-    "codeSigning": "Ontology Atlas의 코드 서명 정책: macOS·Linux·Windows 파일에 어떻게 서명하는지, 서명 대상, 승인하는 사람, SignPath Foundation 신청 상황."
+    "codeSigning": "Ontology Atlas의 코드 서명 정책: macOS·Linux·Windows 파일에 어떻게 서명하는지, 서명 대상, 승인하는 사람, SignPath Foundation 서명 준비 상황."
   }
 }
