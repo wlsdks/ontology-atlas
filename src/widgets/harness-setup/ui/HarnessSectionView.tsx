@@ -17,6 +17,7 @@ import {
 import {
   isHookGroup,
   parityPlaces,
+  parityRowCount,
   reportItemFor,
   scopeOptionKey,
   type ParityCell,
@@ -187,11 +188,12 @@ export function HarnessSectionView({
    * the number is the rows a person counts under those headings. Context names none: its hooks are
    * rarely the question there.
    */
-  const outside = outsideHooks(
-    tab === 'context' ? [] : (
-      categories.flatMap((entry) => scopeGroupOf(entry)?.headings ?? []).filter(({ file }) => file.scope === 'user' && !file.picked)
-    ),
+  const outsideHeadings = tab === 'context' ? [] : (
+    categories.flatMap((entry) => scopeGroupOf(entry)?.headings ?? []).filter(({ file }) => file.scope === 'user' && !file.picked)
   );
+  const outside = outsideHooks(outsideHeadings);
+  /* Guardrails draws one row per script across tools, so its line counts those rows. */
+  const outsideCount = tab === 'checks' ? outside.count : parityRowCount(outsideHeadings);
   const outsideFirst = outside.first;
   const outsideKey = outsideFirst
     ? (scopeOptions.find((option) => holdsHook(option, outsideFirst.file, outsideFirst.hook))?.key ?? scopeOptionKey(outsideFirst.file, outsideFirst.hook))
@@ -279,9 +281,9 @@ export function HarnessSectionView({
 
   /* Hooks in this computer's own settings are normal, so they are a quiet line, not a problem. */
   const outsideLine =
-    outside.count > 0 ? (
+    outsideCount > 0 ? (
       <p data-testid="harness-outside-hooks" className="-my-1.5 flex min-w-0 flex-wrap items-center gap-x-1 text-label text-[color:var(--color-text-tertiary)]">
-        <span className="min-w-0">{say('scopes.outsideHooks', { count: outside.count })}</span>
+        <span className="min-w-0">{say('scopes.outsideHooks', { count: outsideCount })}</span>
         {outsideKey ? (
           <Button variant="ghost" size="sm" data-testid="harness-outside-show" onClick={() => show(outsideKey)} className="shrink-0">
             {say('scopes.outsideShow')}
