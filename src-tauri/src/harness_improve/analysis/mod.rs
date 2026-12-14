@@ -177,5 +177,6 @@ pub fn findings(input: &FindingsInput) -> Findings {
             now,
         ),
         judgments,
+        measured: raise::measured(&recent, &week),
     }
 }
