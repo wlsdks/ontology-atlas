@@ -178,6 +178,27 @@ describe('ChecksPathView', () => {
     expect(detail().querySelector('[data-checks-condition]')).toHaveTextContent("github.repository == 'owner/repo'");
   });
 
+  it('shows every check under a verdict in full, wrapping rather than cut short', async () => {
+    renderSection(report);
+    fireEvent.click(stageTab('풀 리퀘스트'));
+    const chips: HTMLElement[] = [];
+    for (const key of options().map((row) => row.dataset.optionKey!)) {
+      fireEvent.click(options().find((row) => row.dataset.optionKey === key)!);
+      chips.push(...detail().querySelectorAll<HTMLElement>('[data-checks-verdict-list] ul > li:not(:has(button))'));
+      await closeDetail();
+    }
+    expect(chips.length, 'the fixture names checks under some verdict').toBeGreaterThan(0);
+    expect(chips.filter((chip) => chip.classList.contains('truncate') || chip.hasAttribute('title')).map((chip) => chip.textContent)).toEqual([]);
+  });
+
+  it('writes a command once when its row name already is the whole command', async () => {
+    const withScript = await scanHarness(port({ ...REPOSITORY, '.githooks/pre-push': `${REPOSITORY['.githooks/pre-push']}\npnpm lint\n` }));
+    renderSection(withScript);
+    const row = options().find((option) => option.textContent?.includes('pnpm lint'))!;
+    expect(row, 'the hook\'s pnpm lint line is listed on Push').toBeDefined();
+    expect(row.textContent?.match(/pnpm lint/g)).toHaveLength(1);
+  });
+
   it('shows an unreadable workflow in place and keeps the others', () => {
     renderSection(report);
     fireEvent.click(stageTab('풀 리퀘스트'));

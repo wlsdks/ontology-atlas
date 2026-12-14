@@ -41,7 +41,8 @@ function rowCells(row: PathRow, say: Say): ReactNode {
           ) : (
             <span className={cn(NAME_CELL, 'font-mono text-label', ink)}>{commandRowName(row.command)}</span>
           )}
-          <span className={MONO_CELL}>{row.command.written}</span>
+          {/* A row whose name already is the whole command leaves the second column empty. */}
+          <span className={MONO_CELL}>{commandRowName(row.command) === row.command.written ? null : row.command.written}</span>
         </>
       );
     case 'job':
@@ -176,7 +177,8 @@ export function ChecksStageList({
   const note = (text: string) => <p className="px-2.5 py-4 text-pretty text-body text-[color:var(--color-text-tertiary)]">{text}</p>;
   return (
     <div data-checks-list={stage.id} className="flex min-w-0 flex-col">
-      <div className="flex min-h-10 min-w-0 items-baseline gap-2.5 border-b border-[color:var(--color-border-strong)] px-2.5 py-2">
+      {/* At least the Ask button's height (2rem) plus the padding and rule, so every stage's list starts at one y. */}
+      <div className="flex min-h-[3.0625rem] min-w-0 items-baseline gap-2.5 border-b border-[color:var(--color-border-strong)] px-2.5 py-2">
         <h3 id={headingId} className="shrink-0 text-title leading-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">
           {say(definition.nameKey)}
         </h3>

@@ -1,5 +1,5 @@
 import { Copy } from 'lucide-react';
-import { Fragment, useState, type ReactNode } from 'react';
+import { Fragment, useRef, useState, type ReactNode } from 'react';
 
 import { useCopyFeedback } from '@/shared/lib/clipboard/use-copy-feedback';
 import { Button } from '@/shared/ui';
@@ -105,17 +105,18 @@ function CommandWords({ text }: { text: string }) {
   ));
 }
 
-/** Checks under one label, each a chip a long command truncates in. */
+/** Checks under one label, each a chip that wraps a long command between its words, read in full. */
 function CheckChips({ list, say }: { list: VerdictList; say: Say }) {
   const [open, setOpen] = useState(false);
+  const listRef = useRef<HTMLUListElement>(null);
   const { shown, more } = listShown(list.items, open);
   return (
     <div data-checks-verdict-list={list.labelKey} className="flex flex-col gap-1.5">
       <span className={FACT_LABEL}>{say(list.labelKey)}</span>
-      <ul className="flex flex-wrap items-center gap-1.5">
+      <ul ref={listRef} tabIndex={-1} className="flex flex-wrap items-center gap-1.5 rounded-micro">
         {shown.map((item) => (
-          <li key={item} title={item} className="max-w-full truncate rounded-micro bg-[color:var(--color-overlay-2)] px-1.5 py-0.5 font-mono text-label text-[color:var(--color-text-secondary)]">
-            {item}
+          <li key={item} className="max-w-full rounded-micro bg-[color:var(--color-overlay-2)] px-1.5 py-0.5 font-mono text-label text-[color:var(--color-text-secondary)]">
+            <CommandWords text={item} />
           </li>
         ))}
         {more > 0 ? (
@@ -123,7 +124,10 @@ function CheckChips({ list, say }: { list: VerdictList; say: Say }) {
             <button
               type="button"
               data-testid="checks-list-more"
-              onClick={() => setOpen(true)}
+              onClick={() => {
+                setOpen(true);
+                requestAnimationFrame(() => listRef.current?.focus());
+              }}
               className="text-label text-[color:var(--color-indigo-accent)] underline-offset-2 hover:underline"
             >
               {say('checks.path.listMore', { list: '', count: more }).trim()}
