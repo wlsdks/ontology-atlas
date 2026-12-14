@@ -41,6 +41,7 @@ import { useHarnessFixDraft } from '../model/use-harness-fix-draft';
 import { HarnessConnectSource } from './HarnessConnectSource';
 import { HarnessGrantSource } from './HarnessGrantSource';
 import { HarnessRebindSource } from './HarnessRebindSource';
+import { HarnessSkippedLine } from './HarnessSkippedLine';
 import { HarnessConflictsView } from './conflicts/HarnessConflictsView';
 import { HarnessImproveView } from './improve/HarnessImproveView';
 import { ImproveFirstCheckNotice } from './improve/ImproveFirstCheckNotice';
@@ -268,6 +269,7 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
   const sectionBody = (tab: HarnessSectionTab) =>
     reportState.status === 'ready' && model ? (
       <div className="architecture-result-arrive">
+        <HarnessSkippedLine skipped={reportState.report.skipped} />
         <HarnessSectionView
           tab={tab}
           model={model}

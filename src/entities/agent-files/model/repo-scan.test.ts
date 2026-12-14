@@ -118,6 +118,30 @@ describe('scanHarness — a source root that is not there', () => {
   });
 });
 
+describe('scanHarness — a file the port reads past', () => {
+  it('records the skipped path once with its reason and counts every other file', async () => {
+    const port = fixturePort(REPO);
+    const read = port.readText.bind(port);
+    port.readText = async (path) =>
+      path === 'src/AGENTS.md' || path === '.claude/settings.json' ? { skipped: 'not-allowed' } : read(path);
+
+    const report = await scanHarness(port);
+
+    expect(report.skipped).toEqual([
+      { path: '.claude/settings.json', reason: 'not-allowed' },
+      { path: 'src/AGENTS.md', reason: 'not-allowed' },
+    ]);
+    const paths = report.analysis.records.map((record) => record.path);
+    expect(paths).toEqual(expect.arrayContaining(['AGENTS.md', 'CLAUDE.md', '.claude/rules/git.md']));
+    expect(paths).not.toContain('src/AGENTS.md');
+  });
+
+  it('reports nothing skipped when every file reads', async () => {
+    const report = await scanHarness(fixturePort(REPO));
+    expect(report.skipped).toEqual([]);
+  });
+});
+
 describe('scanHarness — the size cap', () => {
   it('measures the merged root + worst nested document, which is what Codex truncates', async () => {
     const big = 'x'.repeat(20_000);

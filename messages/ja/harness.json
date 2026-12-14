@@ -52,6 +52,18 @@
   "failedMissing": "{path}がもうその場所にないため、ファイルを一つも読んでおらず、ここでは何も数えていません。",
   "failedUnsupported": "このバージョンのアプリが接続されたコードフォルダーのハーネスファイルを読めるのはmacOSだけです。そのため{path}のファイルを一つも読んでおらず、ここでは何も数えていません。",
   "failedBody": "{path}の一部を読めなかったため、読めるようになるまでここでは何も数えません。",
+  "skipped": {
+    "count": "{count}件のファイルを読めませんでした",
+    "more": "ほか{count}件",
+    "reason": {
+      "notAllowed": "Atlasが読まないファイルへのリンク",
+      "secret": "秘密のファイルへのリンク",
+      "tooLarge": "大きすぎます",
+      "notText": "テキストではありません",
+      "changed": "読み取り中に変更されました",
+      "unreadable": "開けませんでした"
+    }
+  },
   "empty": "エージェント用のファイルがありません",
   "emptyBody": "AGENTS.md、CLAUDE.md、.claude/rulesなどのファイルも、hookや検査スクリプトもありません。エージェントはこのリポジトリについて何も読まずに始めます。",
   "loadingTitle": "このリポジトリを読み込み中",

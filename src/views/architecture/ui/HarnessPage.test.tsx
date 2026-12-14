@@ -145,6 +145,7 @@ function fakeReport(overrides: Partial<HarnessReport> = {}): HarnessReport {
     contents: new Map(),
     checkScripts: new Array(57).fill('x'),
     topLevelFolders: [],
+    skipped: [],
     ...overrides,
   };
 }
@@ -496,6 +497,26 @@ describe('honest degradation', () => {
       expect(state.conflictsRoot).toBeNull();
     },
   );
+
+  it('names the files it could not read in one line and still draws the tabs', async () => {
+    const skipped = [
+      { path: '.claude/skills/review/logo.png', reason: 'not-text' as const },
+      { path: 'src/AGENTS.md', reason: 'not-allowed' as const },
+    ];
+    state.report = { status: 'ready', sourceRoot: '/repo', report: fakeReport({ skipped }) };
+    await mount();
+    const line = screen.getByTestId('harness-skipped');
+    expect(line).toHaveTextContent('src/AGENTS.md');
+    expect(line).toHaveTextContent('.claude/skills/review/logo.png');
+    expect(screen.queryByTestId('harness-failed-stage')).toBeNull();
+    expect(screen.getAllByRole('tab').length).toBeGreaterThanOrEqual(3);
+  });
+
+  it('draws no unread line when every file was read', async () => {
+    state.report = { status: 'ready', sourceRoot: '/repo', report: fakeReport() };
+    await mount();
+    expect(screen.queryByTestId('harness-skipped')).toBeNull();
+  });
 
   it('names the platform when the app cannot read a connected folder on it', async () => {
     state.report = { status: 'failed', sourceRoot: '/repo', code: 'harness-unsupported-platform', message: '.: harness-unsupported-platform' };
