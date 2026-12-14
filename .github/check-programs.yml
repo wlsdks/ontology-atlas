@@ -9,7 +9,7 @@ checks:
   benchmark-change-flow-dry-run: pnpm benchmark:change-flow --dry-run
   benchmark-dry-run: pnpm benchmark --dry-run
   benchmark-scale-dry-run: pnpm benchmark:scale --dry-run
-  cargo-test-manifest-path-src-tauri-cargo-toml-p-confine-e0f697c8: cargo test --manifest-path src-tauri/Cargo.toml -p confined-files --test fami...
+  cargo-test-manifest-path-src-tauri-cargo-toml-p-confine-e0f697c8: cargo test --manifest-path src-tauri/Cargo.toml -p confined-files --test family_boundary
   changelog-check: pnpm changelog:check
   check-tokens: pnpm check:tokens
   ci-programs-check: pnpm ci:programs:check
@@ -72,7 +72,7 @@ checks:
   test-ci-gate-yield-test: node --test scripts/ci/gate-yield.test.mjs
   test-ci-impact: pnpm test:ci:impact
   test-ci-prepush-test: node --test scripts/ci/prepush.test.mjs
-  test-ci-prepush-test-lib-prepush-unit-pass-record-test: node --test scripts/ci/prepush.test.mjs scripts/lib/prepush/unit-pass-record....
+  test-ci-prepush-test-lib-prepush-unit-pass-record-test: node --test scripts/ci/prepush.test.mjs scripts/lib/prepush/unit-pass-record.test.mjs
   test-ci-run-playwright-ci-test: node --test scripts/ci/run-playwright-ci.test.mjs
   test-ci-vitest-shard-sequencer-test: node --test scripts/ci/vitest-shard-sequencer.test.mjs
   test-claude-hooks: pnpm test:claude:hooks
@@ -127,18 +127,18 @@ checks:
   verify-linux-verify-linux-app-launch: node scripts/verify-linux/verify-linux-app-launch.mjs
   verify-windows-verify-windows-app-launch: node scripts/verify-windows/verify-windows-app-launch.mjs
   vitest-on-reached-unit-files: vitest run on the unit files the change reaches
-  vitest-related-run-passwithnotests-exclude-tests-contra-ba0cbb1f: vitest related --run --passWithNoTests --exclude=tests/contract/** messages/e...
-  vitest-run-project-contract-node-project-contract-node-aea76e99: vitest run --project=contract-node --project=contract-node-isolated --project...
-  vitest-run-src-shared-lib-cn-test-ts-tests-contract-vau-351be16d: vitest run src/shared/lib/cn.test.ts tests/contract/vault-format/vault-schema...
-  vitest-run-tests-contract-agent-instructions-design-bui-b8db537e: vitest run tests/contract/agent-instructions/design-build-recipe.contract.tes...
-  vitest-run-tests-contract-agent-instructions-field-tria-26303e99: vitest run tests/contract/agent-instructions/field-trial-replay-scripts.contr...
-  vitest-run-tests-contract-ci-gates-e2e-change-scope-con-1dd35553: vitest run tests/contract/ci-gates/e2e-change-scope.contract.test.ts tests/co...
+  vitest-related-run-passwithnotests-exclude-tests-contra-ba0cbb1f: vitest related --run --passWithNoTests --exclude=tests/contract/** messages/en.json messages/ja.json messages/ko.json messages/zh.json
+  vitest-run-project-contract-node-project-contract-node-aea76e99: vitest run --project=contract-node --project=contract-node-isolated --project=unit-node --project=unit-node-isolated --project=jsdom --project=jsdom-forks
+  vitest-run-src-shared-lib-cn-test-ts-tests-contract-vau-351be16d: vitest run src/shared/lib/cn.test.ts tests/contract/vault-format/vault-schema.contract.test.ts
+  vitest-run-tests-contract-agent-instructions-design-bui-b8db537e: vitest run tests/contract/agent-instructions/design-build-recipe.contract.test.ts
+  vitest-run-tests-contract-agent-instructions-field-tria-26303e99: vitest run tests/contract/agent-instructions/field-trial-replay-scripts.contract.test.ts
+  vitest-run-tests-contract-ci-gates-e2e-change-scope-con-1dd35553: vitest run tests/contract/ci-gates/e2e-change-scope.contract.test.ts tests/contract/ci-gates/e2e-suite-split.contract.test.ts tests/contract/ci-gates/ci-bounded-network.contract.test.ts
   vitest-run-tests-contract-ci-gates-node-test-reachabili-8192ff97: vitest run tests/contract/ci-gates/node-test-reachability.contract.test.ts
   vitest-run-tests-contract-ci-gates-test-title-language-74c0c87f: vitest run tests/contract/ci-gates/test-title-language.contract.test.ts
   vitest-run-tests-contract-ci-gates-unit-test-load-safet-6c7bb0dd: vitest run tests/contract/ci-gates/unit-test-load-safety.contract.test.ts
   vitest-run-tests-contract-controls-ime-enter-guard-cont-3df2237c: vitest run tests/contract/controls/ime-enter-guard.contract.test.ts
-  vitest-run-tests-contract-design-tokens-undeclared-toke-12944d38: vitest run tests/contract/design-tokens/undeclared-token-ref.contract.test.ts...
-  vitest-run-tests-contract-harness-agent-files-contract-ba833bdc: vitest run tests/contract/harness/agent-files.contract.test.ts tests/contract...
+  vitest-run-tests-contract-design-tokens-undeclared-toke-12944d38: vitest run tests/contract/design-tokens/undeclared-token-ref.contract.test.ts tests/contract/design-tokens/design-doc-token-integrity.contract.test.ts tests/contract/design-tokens/quaternary-ink-surface.contract.test.ts
+  vitest-run-tests-contract-harness-agent-files-contract-ba833bdc: vitest run tests/contract/harness/agent-files.contract.test.ts tests/contract/agent-instructions/nested-agents-pointers.contract.test.ts tests/contract/agent-instructions/skill-routing.contract.test.ts tests/contract/agent-instructions/rules-path-scope.contract.test.ts tests/contract/security/secret-read-guard.contract.test.ts tests/contract/ci-gates/node-test-reachability.contract.test.ts tests/contract/agent-instructions/agent-file-citations.contract.test.ts
   vitest-run-tests-contract-routes-gateway-routes-contract-test-ts: vitest run tests/contract/routes/gateway-routes.contract.test.ts
   vitest-run-tests-contract-routes-guide-inbody-links-con-f5327bb5: vitest run tests/contract/routes/guide-inbody-links.contract.test.ts
   vitest-run-tests-contract-vault-data-bundled-vault-budg-df6e3cdf: vitest run tests/contract/vault-data/bundled-vault-budget.contract.test.ts
