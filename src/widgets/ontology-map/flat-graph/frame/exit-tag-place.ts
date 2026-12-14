@@ -183,7 +183,7 @@ let ends = new Float64Array(32);
 /**
  * Leaves in `shut` the nearest clear places to `at` on either side along a tag's edge, both of them `at`
  * where that is clear. Sorted apart, the spans part wherever the next start lies past as many ends.
- * O(lit names + k log k) in the k of them that stand in the tag's row.
+ * O(n log n) in the n slots of the buffer, 32 or up to twice the most names a frame has lit.
  */
 function clearRound(tag: ExitTag, at: number, lead: number): void {
   if (starts.length < litCount + 2) {
@@ -197,7 +197,7 @@ function clearRound(tag: ExitTag, at: number, lead: number): void {
     ends[k] = shut[1]!;
     k += 1;
   }
-  // The engine sorts a whole typed array of numbers in place, allocating nothing.
+  // Sorted whole, not to k: a view of the first k would be allocated on every call.
   starts.fill(Infinity, k).sort();
   ends.fill(Infinity, k).sort();
   shut[0] = at;
@@ -427,8 +427,8 @@ const comesAfter = (a: ExitTag, b: ExitTag) => (a.edge === b.edge ? a.order > b.
 
 /**
  * Places the frame's tags, edge by edge in the order their lines leave it, then moves each toward
- * its place from what the frame before drew. O(tags × (lit names + k log k)), k of the names in a tag's
- * row, a tag being a lit name the map does not show.
+ * its place from what the frame before drew. O(tags × `clearRound`), a tag
+ * being a lit name the map does not show.
  */
 export function placeExitTags(tags: ExitTag[]): void {
   for (let i = 0; i < tags.length; i += 1) {
