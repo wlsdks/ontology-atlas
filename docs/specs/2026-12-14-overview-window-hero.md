@@ -351,3 +351,14 @@ rest. Reverse by reverting the merge.
   DESIGN-SYSTEM's opacity-only rule asks; Flow 3 and the States row said
   instant. Copy: `hero.lead`, `trustLine`, `loop.rows.write.body` and
   `doors.fde.body`; the word budget rises by the lead's 25 words.
+- 2026-12-14: the owner found the built page "weird". The download, trust line
+  and *All files and checksums* move from a bar inside the window to under the
+  lead, so the window reads as a capture, not as app chrome, and a phone meets
+  the download before the panel's cut. Criterion 2 now asks that the H1 is at
+  most two lines, that the download and its trust line end above 900px, and
+  that the window starts in the top half of the first view at no less than 0.8
+  of 1240 wide, still keeping 0.92 of its height. The loop's four rows become
+  four equal-height numbered cards over a capture as wide as the window (0.84
+  of its size, up from 0.57, where its words could not be read), so criterion
+  3's cap rises to 3,500px. The organization row becomes one panel whose
+  picture runs out of its bottom right corner, its caption at the panel's foot.

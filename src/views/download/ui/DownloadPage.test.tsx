@@ -428,14 +428,14 @@ describe('DownloadPage', () => {
     expect(screen.queryByRole('button', { name: 'Pet Moru' })).toBeNull();
   });
 
-  it('walks headline → the window and its bar → the loop → the organization row → what leaves → the closing → colophon', () => {
+  it('walks headline → the download → the window → the loop → the organization row → what leaves → the closing → colophon', () => {
     publishRelease();
     renderDownloadPage();
 
     const order = [
       screen.getByRole('heading', { level: 1 }),
-      screen.getByTestId('gateway-hero-window'),
       screen.getByTestId('gateway-hero-cta'),
+      screen.getByTestId('gateway-hero-window'),
       screen.getByTestId('gateway-loop'),
       screen.getByTestId('gateway-organization'),
       screen.getByTestId('gateway-leaves'),
@@ -454,7 +454,7 @@ describe('DownloadPage', () => {
     ]);
   });
 
-  it('puts the headline over one real window, captioned, its picture named by its alt', () => {
+  it('puts the download under the headline, then one real window, captioned, its picture named by its alt', () => {
     renderDownloadPage();
 
     const { hero } = enMessages.download;
@@ -465,8 +465,9 @@ describe('DownloadPage', () => {
     expect(screen.getByTestId('gateway-hero-picture-narrow')).toHaveAttribute('src', '/gateway/hero-window-narrow.en.webp');
     expect(screen.getByTestId('gateway-hero-picture-narrow')).toHaveAccessibleName(hero.window.narrowAlt);
     expect(screen.getByTestId('gateway-hero-lead')).toHaveTextContent(hero.lead);
-    const bar = within(window).getByTestId('gateway-hero-bar');
-    expect(bar.firstElementChild).toHaveTextContent(hero.window.caption);
+    expect(within(window).getByText(hero.window.caption).tagName).toBe('FIGCAPTION');
+    const bar = screen.getByTestId('gateway-hero-bar');
+    expect(within(bar).getByTestId('gateway-hero-cta')).toBeInTheDocument();
     expect(within(bar).getByTestId('gateway-hero-trust')).toBeInTheDocument();
     expect(within(bar).getByTestId('gateway-hero-all-files')).toBeInTheDocument();
   });

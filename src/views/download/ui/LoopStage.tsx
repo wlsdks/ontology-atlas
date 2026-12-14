@@ -27,17 +27,19 @@ const NARROW_QUERY = '(width < 48rem)';
 
 const ROW_TITLE = 'break-keep text-title leading-title font-[var(--font-weight-strong)]';
 const ROW_BODY = 'break-keep [text-wrap:pretty] text-body leading-body text-[color:var(--color-text-secondary)]';
+const STEP_NUMBER = 'font-mono text-label leading-label text-[color:var(--color-text-tertiary)] tabular-nums';
 
 /**
- * The loop after an agent commits: four rows beside one capture. Pressing a row, or reaching it
+ * The loop after an agent commits: four numbered steps in a row over one capture as wide as the
+ * hero's window, so its words stay legible. Pressing a row, or reaching it
  * with the arrow keys, swaps the capture in place; nothing advances by itself, so the page needs no
  * pause. Every capture stays mounted in one grid cell, invisible when not chosen, so a swap shows a
  * loaded picture; the swap crossfades over `--motion-settle`, opacity only, so reduced motion keeps
  * it (`.overview-loop-in`, `gateway.css`). The chosen row is its own surface and border with its
- * title at full ink. The prerendered page shows the first row's capture and all four rows' words.
- * Below `md` the rows are a plain list, with no choice and no capture: a capture at a phone's width
- * is too small to read. The prerender is the wide group; its chosen look starts at `md`, so a phone
- * shows no chosen row before its list replaces the group.
+ * title at full ink; the four share one height. The prerendered page shows the first row's capture
+ * and all four rows' words. Below `md` the rows are a plain list, with no choice and no capture: a
+ * capture at a phone's width is too small to read. The prerender is the wide group; its chosen look
+ * starts at `md`, so a phone shows no chosen row before its list replaces the group.
  */
 export function LoopStage() {
   const t = useTranslations('download.loop');
@@ -74,18 +76,24 @@ export function LoopStage() {
             {t('title')}
           </h2>
 
-          <div className="mt-6 grid min-w-0 gap-x-4 gap-y-8 lg:grid-cols-[minmax(0,16rem)_minmax(0,1fr)]">
+          <div className="mt-6 flex min-w-0 flex-col gap-4">
             {narrow ? (
               <ol data-testid="gateway-loop-rows" aria-label={t('listLabel')} className="flex min-w-0 flex-col gap-5">
-                {ROWS.map(({ id }) => (
+                {ROWS.map(({ id }, index) => (
                   <li key={id} data-testid={`gateway-loop-row-${id}`} className="flex min-w-0 flex-col gap-1">
+                    <span className={STEP_NUMBER}>{index + 1}</span>
                     <h3 className={cn(ROW_TITLE, 'text-[color:var(--color-text-primary)]')}>{t(`rows.${id}.title`)}</h3>
                     <p className={ROW_BODY}>{t(`rows.${id}.body`)}</p>
                   </li>
                 ))}
               </ol>
             ) : (
-              <div {...group.groupProps} aria-label={t('listLabel')} data-testid="gateway-loop-rows" className="flex min-w-0 flex-col gap-0.5">
+              <div
+                {...group.groupProps}
+                aria-label={t('listLabel')}
+                data-testid="gateway-loop-rows"
+                className="grid min-w-0 gap-3 md:grid-cols-2 lg:grid-cols-4"
+              >
                 {ROWS.map(({ id }, index) => {
                   const checked = id === active;
                   return (
@@ -97,28 +105,29 @@ export function LoopStage() {
                       aria-describedby={`gateway-loop-row-${id}-body`}
                       data-testid={`gateway-loop-row-${id}`}
                       className={cn(
-                        'group flex min-w-0 flex-col gap-0.5 rounded-[var(--radius-card)] border px-3 py-2 text-left',
+                        'group flex min-w-0 flex-col gap-1.5 rounded-[var(--radius-card)] border p-4 text-left',
                         'focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)]',
                         'transition-colors duration-[var(--motion-fast)]',
-                        'border-transparent',
                         checked
-                          ? 'md:border-[color:var(--color-border-strong)] md:bg-[color:var(--color-panel)]'
-                          : 'md:hover:bg-[color:var(--color-panel)]',
+                          ? 'border-[color:var(--color-border-soft)] md:border-[color:var(--color-border-strong)] md:bg-[color:var(--color-elevated)]'
+                          : 'border-[color:var(--color-border-soft)] md:hover:bg-[color:var(--color-panel)]',
                       )}
                     >
+                      <span className={cn(STEP_NUMBER, checked && 'text-[color:var(--color-text-secondary)]')}>{index + 1}</span>
                       <span
                         id={`gateway-loop-row-${id}-title`}
                         className={cn(
                           ROW_TITLE,
-                          'text-[color:var(--color-text-primary)]',
-                          !checked && 'md:text-[color:var(--color-text-secondary)] md:group-hover:text-[color:var(--color-text-primary)]',
+                          checked
+                            ? 'text-[color:var(--color-text-primary)]'
+                            : 'text-[color:var(--color-text-secondary)] group-hover:text-[color:var(--color-text-primary)]',
                         )}
                       >
                         {t(`rows.${id}.title`)}
                       </span>
                       <span
                         id={`gateway-loop-row-${id}-body`}
-                        className={cn(ROW_BODY, !checked && 'md:text-[color:var(--color-text-tertiary)]')}
+                        className={cn(ROW_BODY, !checked && 'text-[color:var(--color-text-tertiary)]')}
                       >
                         {t(`rows.${id}.body`)}
                       </span>
@@ -128,7 +137,7 @@ export function LoopStage() {
               </div>
             )}
 
-            <div data-testid="gateway-loop-stage" className="overview-window-edge grid min-w-0 self-start max-md:hidden [&>*]:[grid-area:1/1]">
+            <div data-testid="gateway-loop-stage" className="overview-window-span grid min-w-0 max-md:hidden [&>*]:[grid-area:1/1]">
               {ROWS.map(({ id, file }) => {
                 const state = stateOf(id);
                 return (

@@ -4,21 +4,21 @@
  */
 
 /*
- * The first screen: the headline and its lead, then one window of the app as wide as the first view
- * lets its bar still end inside it. `--overview-hero-rest` is everything else the first view holds
- * (the site header, the gaps, two headline lines, the lead's two lines and the bar), so the picture
- * gets the remaining height. The window is never narrower than the page column where the capture
- * fits in it, never below 0.8 of the capture (992px), and never past the capture's own 1240px; when
- * that width is taller than the first view allows, the picture keeps its scale and crops its empty
- * top and bottom margins, keeping at least `--overview-hero-crop` of its height. At 1440×900 the
- * window is the column, 1040px (0.84 of the capture), showing 0.94 of the capture's height. Below `md` the picture is the
- * panel's 342×400 cut at 1:1.
+ * The first screen: the headline, its lead and the download, then one window of the app as wide as
+ * the first view lets it stay legible. `--overview-hero-rest` is everything else the first view holds
+ * (the site header, the head with its controls and trust line, the gaps), so the picture gets the
+ * remaining height. The window is never narrower than the page column where the capture fits in it,
+ * never below 0.8 of the capture (992px), and never past the capture's own 1240px; when that width is
+ * taller than the first view allows, the picture keeps its scale and crops its empty top and bottom
+ * margins, keeping at least `--overview-hero-crop` of its height, so the legend stays whole. At
+ * 1440×900 the window is the column, 1040px (0.84 of the capture). Below `md` the picture is the panel's 342×400 cut at 1:1,
+ * under the download.
  *
  * `--overview-window-overhang` is how far the window runs past the column on each side, so the loop's
  * capture, the organization picture and the table end at the window's right edge.
  */
 .gateway-page {
-  --overview-hero-rest: 20.75rem;
+  --overview-hero-rest: 23.5rem;
   --overview-hero-crop: 0.92;
   --overview-column: min(calc(100vw - 2 * var(--gateway-origin)), var(--gateway-page-max));
   --overview-window-width: min(
@@ -32,12 +32,11 @@
   );
 }
 
-/* A phone keeps the gaps tighter, so the bar's first control is on its first screen under the lead. */
+/* On a phone the headline shares the window's width and left edge, so the two read as one block. */
 .overview-hero-head {
-  padding-top: 0.5rem;
+  padding-top: 1.5rem;
 }
 
-/* On a phone the headline shares the window's width and left edge, so the two read as one block. */
 .overview-hero-window,
 .overview-hero-head {
   /* The cut plus its 1px border on each side, so the picture itself is drawn at 1:1. */
@@ -46,11 +45,12 @@
 }
 
 .overview-hero-window {
-  margin-top: 0.75rem;
+  margin-top: 2rem;
 }
 
+/* The cut plus the frame's 1px border on each side, so the cut itself keeps 342×400. */
 .overview-hero-picture {
-  aspect-ratio: 342 / 400;
+  aspect-ratio: 344 / 402;
 }
 
 @media (width >= 48rem) {
@@ -58,12 +58,12 @@
   .overview-hero-head {
     width: auto;
     margin-inline: var(--gateway-origin);
-    padding-top: 1rem;
+    padding-top: 2.75rem;
   }
 
   .overview-hero-window {
     width: var(--overview-window-width);
-    margin-top: 1rem;
+    margin-top: 2.25rem;
     container-type: inline-size;
   }
 
@@ -77,7 +77,7 @@
 
   /*
    * The capture's top and bottom margins are empty map, about 26px above the panel and 24px below
-   * the legend; the crop takes from both in that proportion, so neither is cut at 1440×900.
+   * the legend; the crop takes from both in that proportion, so neither is cut.
    */
   .overview-hero-picture img {
     object-fit: cover;
@@ -85,10 +85,17 @@
   }
 }
 
-/* From `lg` the loop's capture, the organization picture and the table share the window's right edge. */
+/*
+ * From `lg` the organization picture and the table share the window's right edge, and the loop's
+ * capture spans the window's whole width.
+ */
 @media (width >= 64rem) {
   .overview-window-edge {
     margin-right: calc(-1 * var(--overview-window-overhang));
+  }
+
+  .overview-window-span {
+    margin-inline: calc(-1 * var(--overview-window-overhang));
   }
 }
 
