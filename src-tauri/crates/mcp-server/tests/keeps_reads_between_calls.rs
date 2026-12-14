@@ -3,7 +3,8 @@
 //! session and made again only when a vault file, or a repository file they read, changed;
 //! `list_concepts`'s whole-vault counts are kept while the vault reads the same. A
 //! `query_ontology` `health` looks at each vault file once, however many parts of its answer read
-//! the vault.
+//! the vault, and `find_backlinks`'s table of who names whom is kept while the vault reads the
+//! same.
 //!
 //! Each test runs its own server and reads its counts through the test build's `__test_read_counts`.
 
@@ -199,4 +200,30 @@ fn a_repeated_listing_counts_the_vault_once_until_a_note_changes() {
     let grown = server.call("list_concepts", "{}");
     assert_eq!(number(&server.counts(), "vaultCountsMade"), 2);
     assert_ne!(grown["census"], first["census"], "the new node is counted");
+}
+
+#[test]
+fn a_repeated_backlink_question_names_its_referrers_once_until_a_note_changes() {
+    let (_scene, repository, vault) = scene();
+    let mut server = Server::start(&vault, &repository);
+
+    let first = server.call("find_backlinks", r#"{"slug":"capabilities/order"}"#);
+    let other = server.call("find_backlinks", r#"{"slug":"projects/shop"}"#);
+    let repeat = server.call("find_backlinks", r#"{"slug":"capabilities/order"}"#);
+    assert_eq!(repeat, first, "a kept table gives the same referrers");
+    assert_ne!(other, first, "one table answers for every target");
+    assert_eq!(number(&server.counts(), "referrerTablesMade"), 1);
+
+    write(
+        &vault,
+        "capabilities/new.md",
+        "---\nkind: capability\ntitle: new\ndepends_on: [order]\n---\nNew.\n",
+    );
+    let grown = server.call("find_backlinks", r#"{"slug":"capabilities/order"}"#);
+    assert_eq!(number(&server.counts(), "referrerTablesMade"), 2);
+    assert_eq!(
+        number(&grown, "total"),
+        number(&first, "total") + 1,
+        "the new referrer is found: {grown}"
+    );
 }
