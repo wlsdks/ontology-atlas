@@ -99,7 +99,7 @@
   },
   "sectionTotal": "{count}件",
   "sectionNone": "見つかりませんでした",
-  "sessionRead": "セッション開始時に読む量",
+  "sessionRead": "セッションを始めるたびに読む量",
   "codexSessionScope": "ルート＋最大の下位AGENTS.md",
   "loadingAlways": "常時",
   "loadingPath": "パス指定",
@@ -147,6 +147,7 @@
       "sameName": "名前が同じとき",
       "notRead": "Atlasが読まないもの",
       "reach": "適用対象",
+      "tools": "ツールごと",
       "script": "スクリプト",
       "event": "イベント",
       "settingsFile": "設定ファイル",
@@ -331,10 +332,12 @@
         "body": "Codexは~/.codex/AGENTS.mdの次に、リポジトリのルートから各AGENTS.mdを読み、合計で32 KiBまでです。1つのフォルダの中ではAGENTS.override.mdがAGENTS.mdの代わりになります。"
       }
     },
-    "outsideHooks": "{count, plural, other {このコンピューターの設定にあるフック#個もこのリポジトリで実行されます。下の「自分のコンピューター（すべてのリポジトリ）」にあります。}}",
+    "outsideHooks": "{count, plural, other {このコンピューターの設定にあるフック#個もこのリポジトリで実行されます。}}",
+    "outsideShow": "自分のコンピューターのフックを見る",
     "group": {
       "project": "このリポジトリ（チームと共有）",
       "local": "このリポジトリ（自分だけ）",
+      "repository": "このリポジトリ",
       "user": "自分のコンピューター（すべてのリポジトリ）",
       "managed": "組織の設定（すべてのリポジトリ）",
       "system": "このコンピューターのすべてのユーザー",
@@ -408,7 +411,6 @@
       "preCompact": "会話を要約する前",
       "other": "{event}"
     },
-    "timesInSettings": "設定に{count}回",
     "reach": {
       "project": {
         "who": "このリポジトリで作業するすべての人",
@@ -446,7 +448,11 @@
       "command": "実行するコマンド",
       "commandHint": "スクリプトを1つ呼ぶだけのコマンドではありません。実際に実行されるのは下のコマンド全体です。"
     },
-    "raw": "設定の原文を見る"
+    "raw": "設定の原文を見る",
+    "parity": {
+      "absent": "{tool}にはない",
+      "notCalled": "このスクリプトを呼びません"
+    }
   },
   "loop": {
     "consequenceMissing": "設定はこのスクリプトを呼び出しますが、ファイルがありません。エラーは出ず、何も止めません。",
@@ -494,7 +500,7 @@
   },
   "context": {
     "title": "このリポジトリでエージェントが読むもの",
-    "lead": "グループごとに大きいファイルから表示します。バーはセッション開始のたびに読む量です。",
+    "lead": "グループごとに大きいファイルから表示します。",
     "limitInfo": "Codexは既定でAGENTS.mdファイルを合わせて32 KiBまで読みます。それ以降は読みません。"
   },
   "guardrails": {
@@ -645,6 +651,9 @@
     "subagent": "このサブエージェントを呼ぶと、そのエージェントが読みます。"
   },
   "sizeLargest": "{group}の中でいちばん大きい",
+  "skillReadOnUse": "使うときに読みます · {size}",
+  "skillFolderSize": "フォルダー{size}（スクリプトを含む）",
+  "fileRaw": "ファイルをそのまま見る",
   "copyDiffers": {
     "title": "{other}用のコピーと{count}行違います。",
     "invisible": "{other}用のコピーとは見えない文字だけが違います。",

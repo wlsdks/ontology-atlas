@@ -99,7 +99,7 @@
   },
   "sectionTotal": "{count}개",
   "sectionNone": "찾은 항목이 없어요",
-  "sessionRead": "세션 시작 때 읽는 양",
+  "sessionRead": "세션을 시작할 때 읽는 양",
   "codexSessionScope": "루트 + 가장 큰 하위 AGENTS.md",
   "loadingAlways": "항상",
   "loadingPath": "경로 지정",
@@ -147,6 +147,7 @@
       "sameName": "같은 이름일 때",
       "notRead": "Atlas가 읽지 않는 것",
       "reach": "적용 대상",
+      "tools": "도구별",
       "script": "스크립트",
       "event": "이벤트",
       "settingsFile": "설정 파일",
@@ -331,10 +332,12 @@
         "body": "Codex는 ~/.codex/AGENTS.md 다음에 저장소 루트부터 각 AGENTS.md를 읽고, 합쳐서 32 KiB까지예요. 한 폴더 안에서는 AGENTS.override.md가 AGENTS.md를 대신해요."
       }
     },
-    "outsideHooks": "{count, plural, other {내 컴퓨터 설정의 훅 #개도 이 저장소에서 실행돼요. 아래 ‘내 컴퓨터 (모든 저장소)’ 묶음에 있어요.}}",
+    "outsideHooks": "{count, plural, other {내 컴퓨터 설정의 훅 #개도 이 저장소에서 실행돼요.}}",
+    "outsideShow": "내 컴퓨터 훅 보기",
     "group": {
       "project": "이 저장소 (팀과 공유)",
       "local": "이 저장소 (나만)",
+      "repository": "이 저장소",
       "user": "내 컴퓨터 (모든 저장소)",
       "managed": "조직 설정 (모든 저장소)",
       "system": "이 컴퓨터의 모든 사용자",
@@ -408,7 +411,6 @@
       "preCompact": "대화를 요약하기 전",
       "other": "{event}"
     },
-    "timesInSettings": "설정에 {count}번",
     "reach": {
       "project": {
         "who": "이 저장소에서 일하는 모든 사람",
@@ -446,7 +448,11 @@
       "command": "실행하는 명령",
       "commandHint": "스크립트 하나만 부르는 명령이 아니에요. 실제로 실행되는 건 아래 명령 전체예요."
     },
-    "raw": "설정 파일 내용 보기"
+    "raw": "설정 파일 내용 보기",
+    "parity": {
+      "absent": "{tool}에는 없음",
+      "notCalled": "이 스크립트를 부르지 않아요"
+    }
   },
   "loop": {
     "consequenceMissing": "설정은 이 스크립트를 부르지만 파일이 없어요. 오류 없이, 아무것도 막지 않아요.",
@@ -494,7 +500,7 @@
   },
   "context": {
     "title": "이 저장소에서 에이전트가 읽는 것",
-    "lead": "묶음마다 큰 파일부터 보여요. 막대는 세션을 시작할 때마다 읽는 양이에요.",
+    "lead": "묶음마다 큰 파일부터 보여요.",
     "limitInfo": "Codex는 기본으로 AGENTS.md 파일들을 합쳐 32 KiB까지만 읽어요. 그 뒤는 읽지 않아요."
   },
   "guardrails": {
@@ -645,6 +651,9 @@
     "subagent": "이 하위 에이전트를 부를 때 그 에이전트가 읽어요."
   },
   "sizeLargest": "{group} 중 가장 커요",
+  "skillReadOnUse": "쓸 때 읽어요 · {size}",
+  "skillFolderSize": "폴더 {size} (스크립트 포함)",
+  "fileRaw": "파일 그대로 보기",
   "copyDiffers": {
     "title": "{other}용 복사본과 {count}줄이 달라요.",
     "invisible": "{other}용 복사본과 보이지 않는 글자만 달라요.",

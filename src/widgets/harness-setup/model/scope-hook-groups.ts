@@ -1,6 +1,6 @@
 import { hookEventStep, type HookEventStep } from '@/entities/agent-files';
 import { scopeHeadings, scopeHookKey, type ScopeHeading, type ScopeHookTag } from '@/entities/agent-scopes';
-import type { HarnessScopes, ScopeFile, ScopeHook } from '@/shared/lib/harness-scopes/tauri-harness-scopes';
+import type { HarnessScopes, ScopeFile, ScopeHook, ScopeTool } from '@/shared/lib/harness-scopes/tauri-harness-scopes';
 
 import type { SetupGroupId, SetupItem, ToolFilter } from './harness-setup';
 
@@ -180,4 +180,78 @@ export function reportItemFor(
     if (hook.command?.includes(item.label)) return item;
   }
   return null;
+}
+
+/** One tool's entries for a parity row: the row of one settings file. */
+export interface ParityCell {
+  file: ScopeFile;
+  row: ScopeHookRow;
+}
+
+/** One script on one event, with every settings file of a place that runs it, in heading order. */
+export interface ParityRow {
+  /** The first cell's option key, so a row is selected by the same key as before it was merged. */
+  key: string;
+  cells: readonly ParityCell[];
+}
+
+/**
+ * The files of one place and their rows merged across tools. The repository's own files (shared and
+ * local) are one place; each file outside it (this computer's, the organisation's, a picked one)
+ * keeps its own, so what runs in every repository stays apart.
+ */
+export interface ParityPlace {
+  key: string;
+  /** The `scopes.group` words: `repository` when the place holds both shared and local files. */
+  words: string;
+  headings: readonly ScopeRowHeading[];
+  /** Every tool that has a row here, Claude Code first: the readers column's marks. */
+  tools: readonly ScopeTool[];
+  rows: readonly ParityRow[];
+}
+
+const TOOL_ORDER: readonly ScopeTool[] = ['claude-code', 'codex'];
+
+function placeKey(file: ScopeFile): string {
+  if (file.picked) return `picked:${file.id}`;
+  return file.scope === 'local' ? 'project' : file.scope;
+}
+
+/** A script is the same across tools when its file name and event match: `.claude/hooks/a.sh` and `.codex/hooks/a.sh`. */
+function parityIdentity(file: ScopeFile, row: ScopeHookRow): string {
+  const { hook } = row;
+  if (hook.kind !== 'command' || !hook.command) return `own:${scopeOptionKey(file, hook)}`;
+  const title = hookTitle(hook);
+  if (!SCRIPT_FILE.test(title)) return `command:${hook.event}:${hook.command.trim()}`;
+  return `script:${hook.event}:${title.slice(Math.max(title.lastIndexOf('/'), title.lastIndexOf('\\')) + 1)}`;
+}
+
+/**
+ * A category's headings as places whose rows each name one script and every tool that runs it, so a
+ * guard one tool lacks shows as a gap in its row. Keeps the headings' order. Pure, O(rows).
+ */
+export function parityPlaces(headings: readonly ScopeRowHeading[]): ParityPlace[] {
+  const places = new Map<string, { headings: ScopeRowHeading[]; rows: Map<string, ParityCell[]> }>();
+  for (const heading of headings) {
+    const key = placeKey(heading.file);
+    const place = places.get(key) ?? { headings: [], rows: new Map<string, ParityCell[]>() };
+    places.set(key, place);
+    place.headings.push(heading);
+    for (const row of heading.rows) {
+      const identity = parityIdentity(heading.file, row);
+      place.rows.set(identity, [...(place.rows.get(identity) ?? []), { file: heading.file, row }]);
+    }
+  }
+  return [...places].map(([key, place]) => {
+    const files = place.headings.map((heading) => heading.file);
+    const mixed = files.some((file) => file.scope === 'local') && files.some((file) => file.scope === 'project');
+    const rows = [...place.rows.values()].map((cells) => ({ key: scopeOptionKey(cells[0]!.file, cells[0]!.row.hook), cells }));
+    return {
+      key,
+      words: mixed ? 'repository' : files[0]!.picked ? 'picked' : files[0]!.scope,
+      headings: place.headings,
+      tools: TOOL_ORDER.filter((tool) => rows.some((row) => row.cells.some((cell) => cell.file.tool === tool))),
+      rows,
+    };
+  });
 }

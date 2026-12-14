@@ -130,7 +130,7 @@ function warningOf(item: SetupItem, problemKinds: ProblemKinds, t: TranslateFn):
   return warning ? { key: warning.key, text: tagText(warning, item, t).text } : null;
 }
 
-function WarningBadge({ warning }: { warning: { key: string; text: string } }) {
+export function WarningBadge({ warning }: { warning: { key: string; text: string } }) {
   return (
     <span data-harness-status={warning.key} className={badgeClass({ shape: 'tag', className: cn('shrink-0 whitespace-nowrap', WARNING_BADGE) })}>
       {warning.text}

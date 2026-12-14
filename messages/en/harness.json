@@ -99,7 +99,7 @@
   },
   "sectionTotal": "{count, plural, one {# item} other {# items}}",
   "sectionNone": "None found",
-  "sessionRead": "Read at session start",
+  "sessionRead": "Read at every session start",
   "codexSessionScope": "root + largest nested AGENTS.md",
   "loadingAlways": "Always",
   "loadingPath": "By path",
@@ -147,6 +147,7 @@
       "sameName": "When names match",
       "notRead": "What Atlas does not read",
       "reach": "Applies to",
+      "tools": "By tool",
       "script": "Script",
       "event": "Event",
       "settingsFile": "Settings file",
@@ -331,10 +332,12 @@
         "body": "Codex reads ~/.codex/AGENTS.md, then each AGENTS.md from the repository root down, up to 32 KiB in all. In one folder, AGENTS.override.md replaces AGENTS.md."
       }
     },
-    "outsideHooks": "{count, plural, one {# hook in your computer's settings also runs in this repository. It is under “My computer (every repository)” below.} other {# hooks in your computer's settings also run in this repository. They are under “My computer (every repository)” below.}}",
+    "outsideHooks": "{count, plural, one {# hook in your computer's settings also runs in this repository.} other {# hooks in your computer's settings also run in this repository.}}",
+    "outsideShow": "Show my computer's hooks",
     "group": {
       "project": "This repository (shared with the team)",
       "local": "This repository (only you)",
+      "repository": "This repository",
       "user": "My computer (every repository)",
       "managed": "Organisation (every repository)",
       "system": "Every user of this computer",
@@ -408,7 +411,6 @@
       "preCompact": "before shortening the conversation",
       "other": "{event}"
     },
-    "timesInSettings": "{count} times in settings",
     "reach": {
       "project": {
         "who": "Everyone who works in this repository",
@@ -446,7 +448,11 @@
       "command": "Command it runs",
       "commandHint": "This is not a call to one script: the whole command below is what runs."
     },
-    "raw": "Show the settings as written"
+    "raw": "Show the settings as written",
+    "parity": {
+      "absent": "Not in {tool}",
+      "notCalled": "Does not call this script"
+    }
   },
   "loop": {
     "consequenceMissing": "The config calls this script, but the file is missing. Nothing errors, and nothing is blocked.",
@@ -494,7 +500,7 @@
   },
   "context": {
     "title": "What an agent reads in this repository",
-    "lead": "Largest first in each group. The bar shows what is read at every session start.",
+    "lead": "Largest first in each group.",
     "limitInfo": "Codex reads AGENTS.md files together up to 32 KiB by default; what comes after is not read."
   },
   "guardrails": {
@@ -645,6 +651,9 @@
     "subagent": "Read by this subagent when it is called."
   },
   "sizeLargest": "largest in {group}",
+  "skillReadOnUse": "Read when used · {size}",
+  "skillFolderSize": "Folder {size}, scripts included",
+  "fileRaw": "Show the file as written",
   "copyDiffers": {
     "title": "{count, plural, one {# line differs from the {other} copy.} other {# lines differ from the {other} copy.}}",
     "invisible": "Only invisible characters differ from the {other} copy.",
