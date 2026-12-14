@@ -1,5 +1,5 @@
 import { parseFrontmatter } from '@/shared/lib/vault-document/parse-frontmatter';
-import type { SourceUnit } from '@/shared/lib/library/source-units';
+import type { SourceUnit } from '@/shared/lib/library/source-text-client';
 import type { VaultDoc } from '@/entities/docs-vault';
 import { fuseScoredLists } from './lead-fusion';
 

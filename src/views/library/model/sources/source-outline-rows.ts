@@ -1,6 +1,6 @@
 import type { useTranslations } from "use-intl";
 
-import type { SourceOutline } from "@/shared/lib/library/source-outline";
+import type { SourceOutline } from "@/shared/lib/library/source-text-client";
 import type { SourceOutlineState } from "../../lib/sources/use-source-outline";
 
 export interface OutlineRow {

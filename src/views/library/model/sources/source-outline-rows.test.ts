@@ -1,7 +1,7 @@
 import { createTranslator } from "use-intl";
 import { describe, expect, it } from "vitest";
 
-import type { SourceOutline } from "@/shared/lib/library/source-outline";
+import type { SourceOutline } from "@/shared/lib/library/source-text-client";
 
 import en from "../../../../../messages/en.json";
 import type { SourceOutlineState } from "../../lib/sources/use-source-outline";
@@ -10,7 +10,7 @@ import { outlineRows, outlineSummary } from "./source-outline-rows";
 const t = createTranslator({ locale: "en", messages: en, namespace: "library" }) as unknown as Parameters<typeof outlineRows>[1];
 const outline = (over: Partial<SourceOutline>) =>
   ({ format: "md", unitCount: 0, headings: [], sheets: [], ...over }) as unknown as SourceOutline;
-const ready = (value: SourceOutline): SourceOutlineState => ({ path: "a", phase: "ready", outline: value });
+const ready = (value: SourceOutline): SourceOutlineState => ({ path: "a", phase: "ready", outline: value, error: null });
 
 describe("outlineRows", () => {
   it("lists each sheet, then each heading with its address, and no count for markdown", () => {
@@ -43,7 +43,7 @@ describe("outlineSummary", () => {
   });
 
   it("says nothing of its own while reading or after a failed read", () => {
-    expect(outlineSummary({ path: "a", phase: "reading", outline: null }, t)).toEqual({ rows: [], count: null, sentence: null });
-    expect(outlineSummary({ path: "a", phase: "failed", outline: null }, t)).toEqual({ rows: [], count: null, sentence: null });
+    expect(outlineSummary({ path: "a", phase: "reading", outline: null, error: null }, t)).toEqual({ rows: [], count: null, sentence: null });
+    expect(outlineSummary({ path: "a", phase: "failed", outline: null, error: "source-damaged" }, t)).toEqual({ rows: [], count: null, sentence: null });
   });
 });

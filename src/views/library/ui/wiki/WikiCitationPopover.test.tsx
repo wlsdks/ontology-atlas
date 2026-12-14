@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { waitFor } from "@/tests/helpers/wait-for";
 import { IntlProvider, useTranslations } from "use-intl";
@@ -6,25 +5,22 @@ import { createRef } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import en from "../../../../../messages/en.json";
+import type { SourcePassage } from "@/shared/lib/library/source-text-client";
 import { clipLines, POPOVER_LINE_CHARS, WikiCitationPopover, type ReaderCitation, type WikiCitationPopoverHandle } from "./WikiCitationPopover";
 
-const TEXT = "First line.\nThe cited line.\nThird line.\n";
-const sha = (text: string) => createHash("sha256").update(text).digest("hex");
+const client = vi.hoisted(() => ({ readSourcePassage: vi.fn() }));
+vi.mock("@/shared/lib/library/source-text-client", () => client);
 
-/** A granted handle whose read finishes when the test says so, counting each read. */
-function handle(text = TEXT) {
-  let finish: () => void = () => {};
-  const gate = new Promise<void>((resolve) => { finish = resolve; });
-  const getFile = vi.fn(async () => {
-    await gate;
-    return { arrayBuffer: async () => new TextEncoder().encode(text).buffer } as unknown as File;
-  });
-  return { handle: { getFile } as unknown as FileSystemFileHandle, getFile, finish: () => finish() };
-}
+const SHA256 = "a".repeat(64);
+const PASSAGE: SourcePassage = {
+  sha256: SHA256, mtimeMs: 1, byteLength: 39, format: "text", state: "resolved", unitCount: 3, candidates: [],
+  before: [{ anchor: "l1", kind: "line", text: "First line." }],
+  cited: [{ anchor: "l2", kind: "line", text: "The cited line." }],
+  after: [{ anchor: "l3", kind: "line", text: "Third line." }],
+};
 
-function Harness({ popover, handles, recorded = null, bytes = 100, onReveal = () => {} }: {
+function Harness({ popover, recorded = null, bytes = 100, onReveal = () => {} }: {
   popover: React.RefObject<WikiCitationPopoverHandle | null>;
-  handles: ReadonlyMap<string, FileSystemFileHandle>;
   recorded?: string | null;
   bytes?: number;
   onReveal?: (path: string) => void;
@@ -33,34 +29,36 @@ function Harness({ popover, handles, recorded = null, bytes = 100, onReveal = ()
   return (
     <>
       <button type="button" data-testid="cite">cite</button>
-      <WikiCitationPopover ref={popover} sourceHandles={handles} recordedHash={() => recorded}
+      <WikiCitationPopover ref={popover} rootPath="/folder" recordedHash={() => recorded}
         listedBytes={new Map([["sources/a.txt", bytes]])} canReveal onOpenSource={() => {}} onReveal={onReveal} t={t} />
     </>
   );
 }
 
-function setup(options: { recorded?: string | null; bytes?: number; citation?: ReaderCitation; text?: string } = {}) {
-  const file = handle(options.text);
+function setup(options: { recorded?: string | null; bytes?: number; citation?: ReaderCitation } = {}) {
+  // A read that finishes when the test says so.
+  let finish: () => void = () => {};
+  client.readSourcePassage.mockImplementation(() => new Promise((resolve) => { finish = () => resolve(PASSAGE); }));
   const popover = createRef<WikiCitationPopoverHandle>();
-  const handles = new Map([["sources/a.txt", file.handle]]);
   render(
     <IntlProvider locale="en" messages={en}>
-      <Harness popover={popover} handles={handles} recorded={options.recorded ?? null} bytes={options.bytes} />
+      <Harness popover={popover} recorded={options.recorded ?? null} bytes={options.bytes} />
     </IntlProvider>,
   );
   const button = screen.getByTestId("cite") as HTMLButtonElement;
   const citation = options.citation ?? { path: "sources/a.txt", rawPath: "sources/a.txt", anchor: "l2" };
   const press = () => act(() => popover.current!.open(citation, button));
-  return { ...file, press, button };
+  return { press, button, finish: () => finish() };
 }
 
 afterEach(() => {
+  client.readSourcePassage.mockReset();
   cleanup();
 });
 
 describe("the citation popover", () => {
   it("says a source changed only when the page recorded a hash that the bytes no longer match", async () => {
-    for (const [recorded, changed] of [[null, false], [sha(TEXT), false], ["b".repeat(64), true]] as const) {
+    for (const [recorded, changed] of [[null, false], [SHA256, false], ["b".repeat(64), true]] as const) {
       const { press, finish } = setup({ recorded });
       press();
       finish();
@@ -72,27 +70,27 @@ describe("the citation popover", () => {
   });
 
   it("does not read a source listed above 5 MB, and offers the source instead", async () => {
-    const { press, getFile } = setup({ bytes: 5_000_001 });
+    const { press } = setup({ bytes: 5_000_001 });
     press();
     expect(await screen.findByTestId("wiki-citation-too-large")).toHaveTextContent("This file is too large to show here.");
     expect(screen.getByTestId("wiki-citation-open-source")).toBeInTheDocument();
-    expect(getFile).not.toHaveBeenCalled();
+    expect(client.readSourcePassage).not.toHaveBeenCalled();
   });
 
   it("reads nothing for a citation the folder does not hold, and offers no press on it", async () => {
-    const { press, getFile } = setup({ citation: { path: null, rawPath: "sources/a.txt", anchor: "l2" } });
+    const { press } = setup({ citation: { path: null, rawPath: "sources/a.txt", anchor: "l2" } });
     press();
     expect(await screen.findByTestId("wiki-citation-missing")).toHaveTextContent("This file is not in the folder.");
-    expect(getFile).not.toHaveBeenCalled();
+    expect(client.readSourcePassage).not.toHaveBeenCalled();
     expect(screen.queryByTestId("wiki-citation-reveal")).toBeNull();
     expect(screen.queryByTestId("wiki-citation-open-source")).toBeNull();
   });
 
   it("while a read is in flight, starts no second read on a second press, and one Escape cancels it without closing the reader", async () => {
-    const { press, getFile, finish, button } = setup();
+    const { press, finish, button } = setup();
     press();
     press();
-    expect(getFile).toHaveBeenCalledTimes(1);
+    expect(client.readSourcePassage).toHaveBeenCalledTimes(1);
     expect(button).toHaveAttribute("aria-expanded", "true");
     const reader = vi.fn();
     window.addEventListener("keydown", reader);

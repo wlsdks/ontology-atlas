@@ -596,3 +596,8 @@ composed, not declared by the WebView; reverse by keeping slice 5 out of the mer
   one percentage's words (`share`) and the baseline's storage format (`change-baseline-persist`).
   None is a rule an agent shares, so record 70acd733 stands. Removed now: `map-reach`, whose screen was
   never built, and the V1 meaning transition, which only its own test imported.
+- 2026-12-14: round 1's screens read source text from Rust. The citation pane and popover, the
+  outline, the list search, the question desk, its Jev check, report filing and the organization
+  quote dialog ask `read_source_units`, `read_source_passage` or `read_source_outline`. The six
+  TypeScript readers (43 KB, `source-units.ts` above among them), the parity contract and its
+  fixture script are gone; the recorded answers stay as the crate's own test.
