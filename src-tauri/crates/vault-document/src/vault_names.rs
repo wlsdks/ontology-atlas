@@ -10,7 +10,7 @@ use confined_files::VaultRoot;
 use crate::loaded_document::LoadedDocument;
 use crate::reference_index::{Names, ReferenceIndex};
 use crate::slug_resolution::AmbiguousName;
-use crate::vault_issues::VaultIssues;
+use crate::vault_issues::{DuplicateClaims, VaultIssues};
 
 /// The names of one read of the vault. Every method takes the documents it was made from.
 #[derive(Debug)]
@@ -19,7 +19,7 @@ pub struct VaultNames {
     index: ReferenceIndex<'static, usize>,
     documents: usize,
     /// Made by the first question that needs them.
-    duplicates: OnceLock<VaultIssues>,
+    duplicates: OnceLock<DuplicateClaims>,
 }
 
 impl VaultNames {
@@ -67,7 +67,7 @@ impl VaultNames {
     pub fn issues_about(&self, documents: &[LoadedDocument], slugs: &[&str]) -> VaultIssues {
         let duplicates = self
             .duplicates
-            .get_or_init(|| VaultIssues::duplicates(documents));
-        VaultIssues::about_with(documents, self.index(documents), slugs, duplicates)
+            .get_or_init(|| DuplicateClaims::of(documents));
+        VaultIssues::about(documents, self.index(documents), slugs, duplicates)
     }
 }

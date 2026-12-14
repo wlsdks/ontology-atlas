@@ -482,11 +482,15 @@ mod tests {
             let mut asked_sets: Vec<Vec<&str>> = slugs.iter().map(|slug| vec![*slug]).collect();
             asked_sets.push(slugs.clone());
             asked_sets.push(vec!["nope", "notes/page", "notes/page"]);
+            let every = VaultIssues::find(documents, &fresh, true);
             for asked in &asked_sets {
-                let expected = VaultIssues::about(documents, &fresh, asked);
                 let kept = names.issues_about(documents, asked);
                 for slug in &slugs {
-                    let issues = expected.for_slug(slug);
+                    let issues = if asked.contains(slug) {
+                        every.for_slug(slug)
+                    } else {
+                        &[]
+                    };
                     duplicates += issues
                         .iter()
                         .filter(|issue| issue.code.starts_with("duplicate"))

@@ -9,7 +9,9 @@
 use std::fs;
 
 use confined_files::VaultRoot;
-use vault_document::{count_vault_issues, DocumentCache, LoadedVault, ReferenceIndex, VaultIssues};
+use vault_document::{
+    count_vault_issues, DocumentCache, DuplicateClaims, LoadedVault, ReferenceIndex, VaultIssues,
+};
 
 const FIRST_UID: &str = "11111111-1111-4111-8111-111111111111";
 const SECOND_UID: &str = "22222222-2222-4222-8222-222222222222";
@@ -55,7 +57,7 @@ fn the_findings_about_a_few_slugs_are_those_every_slug_gets() {
         vec!["b", "d"],
         vec!["a", "b", "c", "d", "e"],
     ] {
-        let about = VaultIssues::about(documents, &index, &asked);
+        let about = VaultIssues::about(documents, &index, &asked, &DuplicateClaims::of(documents));
         for slug in ["a", "b", "c", "d", "e"] {
             let expected = if asked.contains(&slug) {
                 every.for_slug(slug)
