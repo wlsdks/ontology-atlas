@@ -54,6 +54,34 @@ beforeEach(() => {
 });
 
 describe("ProjectForm save rejection focus", () => {
+  it("drops each error as its field is filled, and adds none while typing", async () => {
+    Element.prototype.scrollIntoView = vi.fn();
+    const copy = koMessages.settings.projectForm;
+    render(
+      <IntlProvider locale="ko" messages={koMessages}>
+        <TaxonomyProvider>
+          <ProjectForm mode="create" allProjects={[]} onSubmit={vi.fn()} onCancel={() => {}} />
+        </TaxonomyProvider>
+      </IntlProvider>,
+    );
+    const name = screen.getByLabelText(copy.fields.name);
+    const description = screen.getByTestId("project-input-description");
+    fireEvent.change(name, { target: { value: "정산" } });
+    fireEvent.change(name, { target: { value: "" } });
+    expect(name).not.toHaveAttribute("aria-invalid", "true");
+
+    fireEvent.click(screen.getByTestId("project-save"));
+    await waitFor(() => expect(name).toHaveAttribute("aria-invalid", "true"));
+    expect(name).toHaveAccessibleDescription(copy.validation.nameRequired);
+    expect(screen.queryByTestId("project-error-banner")).toBeNull();
+    fireEvent.change(name, { target: { value: "정산" } });
+    expect(name).not.toHaveAttribute("aria-invalid", "true");
+    expect(description).toHaveAttribute("aria-invalid", "true");
+
+    fireEvent.change(description, { target: { value: "판매자에게 줄 돈을 계산한다" } });
+    expect(description).not.toHaveAttribute("aria-invalid", "true");
+  });
+
   it("focuses the name on an empty create form without flagging the automatic slug as an error", async () => {
     Element.prototype.scrollIntoView = vi.fn();
     const onSubmit = vi.fn();
@@ -71,6 +99,23 @@ describe("ProjectForm save rejection focus", () => {
     expect(screen.queryByLabelText(koMessages.settings.projectForm.fields.slug)).toBeNull();
     expect(onSubmit).not.toHaveBeenCalled();
   });
+
+  it("names an error in a closed section at the top until the section opens", async () => {
+    Element.prototype.scrollIntoView = vi.fn();
+    const copy = koMessages.settings.projectForm;
+    await act(async () => { renderEdit(vi.fn()); });
+    fireEvent.change(screen.getByLabelText(copy.fields.name), { target: { value: "" } });
+    fireEvent.change(screen.getByTestId("project-input-description"), { target: { value: "" } });
+    fireEvent.click(document.querySelector('[aria-controls="project-form-story-content"]')!);
+    fireEvent.click(screen.getAllByTestId("project-save-return")[0]);
+    const banner = await screen.findByTestId("project-error-banner");
+    expect(banner).toHaveTextContent(copy.validation.descriptionRequired);
+    expect(banner).not.toHaveTextContent(copy.validation.nameRequired);
+
+    fireEvent.click(document.querySelector('[aria-controls="project-form-story-content"]')!);
+    expect(screen.queryByTestId("project-error-banner")).toBeNull();
+  });
+
   it("moves focus to the error banner when the save fails", async () => {
     const scrollSpy = vi.fn();
     Element.prototype.scrollIntoView = scrollSpy;

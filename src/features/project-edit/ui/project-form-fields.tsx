@@ -8,7 +8,7 @@ import {
 } from "../model/schema";
 import { DependencyPicker } from "./DependencyPicker";
 import { MarkdownField } from "./MarkdownField";
-import { FieldRow, Hint, Input, Textarea } from "./project-form-primitives";
+import { errorAria, FieldRow, Hint, Input, Textarea } from "./project-form-primitives";
 
 export const PROJECT_FIELD_IDS: Partial<Record<keyof ProjectFormValues, string>> = {
   slug: "project-field-slug",
@@ -68,7 +68,7 @@ export function SlugField({
         disabled={mode === "edit"}
         mono
         spellCheck={false}
-        aria-invalid={Boolean(errors.slug)}
+        {...errorAria(PROJECT_FIELD_IDS.slug, errors.slug)}
       />
       {mode === "create" && (
         <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -121,7 +121,7 @@ export function NameField({
         onChange={onChange}
         placeholder={t("fields.namePlaceholder")}
         autoComplete="off"
-        aria-invalid={Boolean(errors.name)}
+        {...errorAria(PROJECT_FIELD_IDS.name, errors.name)}
       />
     </FieldRow>
   );
@@ -236,7 +236,7 @@ export function DescriptionField({ form }: { form: ProjectFormBinding }) {
         rows={2}
         placeholder={t("fields.descriptionPlaceholder")}
         autoComplete="off"
-        aria-invalid={Boolean(errors.description)}
+        {...errorAria(PROJECT_FIELD_IDS.description, errors.description)}
       />
     </FieldRow>
   );
@@ -299,6 +299,7 @@ export function LinksField({ form }: { form: ProjectFormBinding }) {
     >
       <Textarea
         id={PROJECT_FIELD_IDS.linksText}
+        {...errorAria(PROJECT_FIELD_IDS.linksText, errors.linksText)}
         name="linksText"
         data-testid="project-input-links"
         value={values.linksText ?? ""}
@@ -359,6 +360,7 @@ export function OperationsFields({ form }: { form: ProjectFormBinding }) {
         >
           <Input
             id={PROJECT_FIELD_IDS.startedAt}
+            {...errorAria(PROJECT_FIELD_IDS.startedAt, errors.startedAt)}
             name="startedAt"
             data-testid="project-input-started-at"
             type="date"
@@ -375,6 +377,7 @@ export function OperationsFields({ form }: { form: ProjectFormBinding }) {
         >
           <Input
             id={PROJECT_FIELD_IDS.launchedAt}
+            {...errorAria(PROJECT_FIELD_IDS.launchedAt, errors.launchedAt)}
             name="launchedAt"
             data-testid="project-input-launched-at"
             type="date"

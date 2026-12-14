@@ -2,6 +2,7 @@ import { useEffect, useState, type MouseEvent } from "react";
 import { PAGE_FRAME_FORM, PAGE_LEDE, PAGE_TITLE } from "@/shared/ui/tokens/page-frame";
 import { Link } from '@/shared/ui/routing/link';
 import { useNavigate } from '@tanstack/react-router';
+import { cn } from "@/shared/lib/cn";
 import { addressOfText, screenPathOf, type AppAddress } from "@/shared/lib/navigation/app-address";
 import { navigateWithViewTransition } from "@/shared/lib/navigation/route-view-transition";
 import { ArrowLeft, ArrowUpRight, CopyPlus } from "lucide-react";
@@ -286,7 +287,7 @@ function EditorContent({
               {t("eyebrowEdit")}
             </p>
           )}
-          <div className="mt-2 flex flex-col gap-2 md:flex-row md:items-baseline md:justify-between">
+          <div className={cn("mt-2 flex flex-col gap-2 md:flex-row md:items-baseline md:justify-between", mode === "create" && "max-w-[var(--measure-stage-column)]")}>
             <h1 className={PAGE_TITLE}>{pageTitle}</h1>
             {isDirty && (
               <span

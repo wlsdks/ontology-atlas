@@ -26,7 +26,7 @@ import {
   type ProjectFormValues,
 } from "../model/schema";
 import { buildInitialValues, withKeptTaxonomyOption } from "../model/form-values";
-import { checkProjectSubmission, projectPlacement } from "../model/submission";
+import { checkProjectSubmission, errorsStillStanding, projectPlacement } from "../model/submission";
 import { CreateExtras, ExtrasGroup, FormSection } from "./project-form-primitives";
 import {
   CategoryStatusFields,
@@ -65,9 +65,17 @@ interface Props {
   openVaultAction?: ReactNode;
 }
 
+/** The foldable section of the edit form that holds each field a save can refuse. */
+const EDIT_SECTION_OF_FIELD: Partial<Record<keyof ProjectFormValues, string>> = {
+  description: "project-form-story",
+  linksText: "project-form-story",
+  dependencies: "project-form-network",
+  startedAt: "project-form-operations",
+  launchedAt: "project-form-operations",
+};
+
 const CREATE_ESSENTIAL_FIELDS = new Set<keyof ProjectFormValues>([
   "name",
-  "category",
   "status",
   "description",
 ]);
@@ -149,7 +157,7 @@ export function ProjectForm({
   const [slugManuallyEdited, setSlugManuallyEdited] = useState(mode === "edit");
   const [slugFieldOpen, setSlugFieldOpen] = useState(false);
   const [createExtrasOpen, setCreateExtrasOpen] = useState(false);
-  const [errors, setErrors] = useState<
+  const [refusedErrors, setRefusedErrors] = useState<
     Partial<Record<keyof ProjectFormValues, string>>
   >({});
   const [submitting, setSubmitting] = useState(false);
@@ -236,10 +244,11 @@ export function ProjectForm({
 
   const focusField = (field: keyof ProjectFormValues) => {
     // Expand a collapsed section before focusing its field; an off-screen error is a dead end.
-    if (mode === "create") {
-      if (field === "slug") setSlugFieldOpen(true);
-      else if (!CREATE_ESSENTIAL_FIELDS.has(field)) setCreateExtrasOpen(true);
-    }
+    const section = EDIT_SECTION_OF_FIELD[field];
+    if (mode === "edit") {
+      if (section) setSectionOpen((current) => ({ ...current, [section]: true }));
+    } else if (field === "slug") setSlugFieldOpen(true);
+    else if (!CREATE_ESSENTIAL_FIELDS.has(field)) setCreateExtrasOpen(true);
     const fieldId = PROJECT_FIELD_IDS[field];
     if (!fieldId || typeof document === "undefined") return;
     window.requestAnimationFrame(() => {
@@ -259,29 +268,31 @@ export function ProjectForm({
     setValues((previous) => ({ ...previous, slug: nextSlug }));
   };
 
+  const checkValues = () => checkProjectSubmission({
+    values,
+    mode,
+    initialProject,
+    allProjects,
+    existingSlugSet,
+    slugManuallyEdited,
+    getCategory,
+    getStatus,
+    t,
+  });
+
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setGlobalError(null);
     setSaveNotice(null);
     const submitBehavior = submitBehaviorRef.current;
-    const check = checkProjectSubmission({
-      values,
-      mode,
-      initialProject,
-      allProjects,
-      existingSlugSet,
-      slugManuallyEdited,
-      getCategory,
-      getStatus,
-      t,
-    });
+    const check = checkValues();
     if (!check.ok) {
-      setErrors(check.errors);
+      setRefusedErrors(check.errors);
       if (check.focus) focusField(check.focus);
       return;
     }
     const { data, category } = check;
-    setErrors({});
+    setRefusedErrors({});
 
     setSubmitting(true);
     try {
@@ -316,6 +327,7 @@ export function ProjectForm({
     }
   };
 
+  const errors = errorsStillStanding(refusedErrors, checkValues);
   const form: ProjectFormBinding = { values, errors, setValue };
   const isDuplicate = Boolean(initialProject);
   const chooseBehavior = (behavior: "stay" | "return") => {
@@ -386,7 +398,19 @@ export function ProjectForm({
     <WriteDisabledBanner writeDisabled={writeDisabled} openVaultAction={openVaultAction} />
   );
 
-  const errorBanner = <ErrorBanner globalError={globalError} errors={errors} />;
+  const isFieldInSight = (field: keyof ProjectFormValues) => {
+    if (mode === "edit") {
+      const section = EDIT_SECTION_OF_FIELD[field];
+      return !section || sectionOpen[section];
+    }
+    if (field === "slug") return slugFieldOpen;
+    return CREATE_ESSENTIAL_FIELDS.has(field) || (Boolean(initialProject) && field !== "category" && createExtrasOpen);
+  };
+  /* An error beside its own visible field is not repeated at the top. */
+  const errorsOutOfSight = Object.fromEntries(
+    Object.entries(errors).filter(([field]) => !isFieldInSight(field as keyof ProjectFormValues)),
+  );
+  const errorBanner = <ErrorBanner globalError={globalError} errors={errorsOutOfSight} />;
 
   const actionRow = (
     <ActionRow

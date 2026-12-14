@@ -87,6 +87,14 @@ export function ExtrasGroup({
   );
 }
 
+const errorIdOf = (fieldId: string) => `${fieldId}-error`;
+
+/** What a field says to a screen reader about the error its row draws. */
+export const errorAria = (fieldId: string | undefined, error: string | undefined) => ({
+  "aria-invalid": Boolean(error),
+  "aria-describedby": error && fieldId ? errorIdOf(fieldId) : undefined,
+});
+
 export function FieldRow({
   label,
   error,
@@ -111,6 +119,7 @@ export function FieldRow({
       {children}
       {error && (
         <p
+          id={fieldId ? errorIdOf(fieldId) : undefined}
           role="alert"
           data-testid={errorTestId}
           className="text-body text-[color:var(--color-status-danger)]"

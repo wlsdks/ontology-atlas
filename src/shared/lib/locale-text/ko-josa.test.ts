@@ -52,8 +52,8 @@ describe("josa for names ending in a digit follows the spoken sound", () => {
     expect(josa(word, "object")).toBe(expected);
   });
 
-  it("1 ends in a rieul sound, so it gets the direction exception", () => {
-    expect(josa("v1", "direction")).toBe("로");
+  it("1, 7 and 8 end in a rieul sound, so they get the direction exception", () => {
+    expect(["v1", "v7", "v8"].map((word) => josa(word, "direction"))).toEqual(["로", "로", "로"]);
     expect(josa("v3", "direction")).toBe("으로");
   });
 });
