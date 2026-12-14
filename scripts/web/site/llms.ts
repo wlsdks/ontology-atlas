@@ -11,14 +11,14 @@ export function llmsTxt(): string {
   const guide = GUIDE_PAGES.map((page) => `- [${titles[page.titleKey] ?? page.segment}](${SITE_URL}/en/${guideCanonicalPath(page)}/)`).join('\n');
   return `# Ontology Atlas
 
-> Understand your system as AI agents change its code. Ontology Atlas is an open-source app that keeps a map of what your code does and why as Markdown in your repository, read by both you and your coding agent.
+> After your coding agent says it's done: what to recheck, by feature, on a Markdown map in your repository. Ontology Atlas is an open-source app that keeps a map of what your code does and why as Markdown in your repository, read by both you and your coding agent.
 
 - One Markdown file per concept, in an \`atlas/\` folder of your repository, versioned and reviewed in Git like the code.
-- Claude Code, Codex, Cursor and Antigravity read the map over MCP before a task; their proposed updates stay proposals until you accept them.
+- Claude Code, Codex, Cursor and Antigravity read the map over MCP before a task. Every agent edit is a Markdown diff you keep, correct or revert; in the app's own chat a Markdown edit applies at once and Undo takes it back.
 - After a commit, the map marks the concepts whose files changed, so you know what to recheck.
 - A line on the map is a declared relationship, not proof of runtime impact; missing evidence shows as unknown.
 - Free and MIT licensed. No account and no backend run by Atlas; a coding agent you connect talks to its own provider.
-- Desktop app for macOS (Apple Silicon, notarized) and a Windows x64 beta. Elsewhere, a read-only sample map is on the website and the MCP server runs from the source code.
+- Desktop app for macOS (Apple Silicon, notarized), Linux x64 and, as a beta, Windows x64. Elsewhere, a read-only sample map is on the website and the MCP server runs from the source code.
 
 ## Start
 

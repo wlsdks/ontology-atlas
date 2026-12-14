@@ -173,6 +173,7 @@ const STORAGE_KEY_REGISTRY: StorageEntry[] = [
   { key: "ontology-atlas:guide-auto-start:v1", kind: "storage", scope: "global", note: "tour auto-start preference" },
   { key: "ontology-atlas:launch-folder:v1", kind: "storage", scope: "global", note: "which folder the app opens at launch" },
   { key: "demo:audience-plain:v1", kind: "storage", scope: "global", note: "plain-language register preference" },
+  { key: "ontology-atlas:audience-plain-by-folder:v1", kind: "storage", scope: "global", file: "src/shared/lib/preferences/audience-preference.ts", note: "View mode (General or Developer) per folder, one map keyed by the folder's identity; the example keeps its mode in memory" },
   { key: "demo:left-panel-collapsed:v2", kind: "storage", scope: "global", note: "left panel collapsed preference" },
   { key: "demo:index-panel-collapsed:v1", kind: "storage", scope: "global", note: "INDEX collapsed preference" },
   { key: "demo:sigma-hub-rail-open:v1", kind: "storage", scope: "global", note: "hub rail open preference" },
@@ -181,8 +182,6 @@ const STORAGE_KEY_REGISTRY: StorageEntry[] = [
   { key: "demo:first-run-starter-dismissed:v1", kind: "storage", scope: "global", note: "first-run card, one time only (session)" },
   { key: "demo:vault-start-steps-dismissed:v1", kind: "storage", scope: "global", note: "first-steps card, one time only (session); withdrawn once the last step is passed" },
   { key: "vault-open-guide:auto:v1", kind: "storage", scope: "global", note: "open-folder guide, one time only" },
-  { key: "atlas.download.motion", kind: "storage", scope: "global", note: "The download page's motion pause (`motion-pause.ts`, WCAG 2.2.2): a per-browser convenience, never vault data" },
-  { key: "atlas.download.moru-play.best", kind: "storage", scope: "global", note: "The best score in the download page's Play with Moru popup (`moru-play.ts`): a per-browser convenience, never vault data" },
 
   // Things that *define* the scope (they are the answer to "which vault")
   { key: "docs-vault:current-handle", kind: "storage", scope: "global", note: "IndexedDB: current vault handle" },

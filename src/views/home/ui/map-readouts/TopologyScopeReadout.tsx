@@ -4,6 +4,7 @@ import { cn } from "@/shared/lib/cn";
 import { useHeldFlag } from "../../model/map-readouts/use-held-flag";
 import { FLAT_LINE_BITS, type DependencyCensus } from "@/widgets/ontology-map";
 import type { MapEvidence } from "@/features/vault-ontology";
+import { useDrawnDomainLines, usePublishDrawnDomainLines } from "./drawn-domain-lines";
 
 /**
  * The map's scope line. The whole map states how its parts lean on each other, the folder's
@@ -18,12 +19,16 @@ export function TopologyScopeReadout({ total, members, synthetic, readCensus }: 
   readCensus: () => DependencyCensus;
 }) {
   const t = useTranslations("firstRunStarter.readout");
+  const lines = useDrawnDomainLines();
   if (total === null || total <= 0 || (!synthetic && (members === null || members <= 0 || members > total))) return null;
   const whole = !synthetic && members === total;
   const census = whole ? readCensus() : null;
-  const wholeLine = census && census.dependencies > 0
-    ? t("scopeDependencies", { dependencies: census.dependencies, between: census.betweenDomains })
-    : t("scopeNoDependencies");
+  // Every number in one sentence: the lines the key draws are the widest of the domain pairs, said only while some are left out.
+  const wholeLine = !census || census.dependencies === 0
+    ? t("scopeNoDependencies")
+    : lines && lines.total > lines.shown
+      ? t("scopeDependencies", { dependencies: census.dependencies, between: census.betweenDomains, shown: lines.shown, pairs: lines.total })
+      : t("scopeDependenciesTotals", { dependencies: census.dependencies, between: census.betweenDomains });
   return (
     <div
       data-testid="topology-scope-readout"
@@ -123,8 +128,7 @@ const DOMAIN_SELECTION_SHAPES = [
  * The marks on screen now, each beside a drawn sample: at rest the capability disc and the
  * domain lines, under a selection the kinds of line it draws. `lineKinds` holds `FLAT_LINE_BITS`;
  * null before the map has drawn, when the resting lines are what it will show. `links` is the
- * resting lines' budget: how many it draws of every directed domain pair, so the key can say how
- * many it leaves out.
+ * resting lines' budget, which the scope line states beside the map's other numbers.
  */
 export function TopologyFlatKey({ evidence, selected, lineKinds, links }: {
   evidence: MapEvidence;
@@ -133,6 +137,7 @@ export function TopologyFlatKey({ evidence, selected, lineKinds, links }: {
   links: { shown: number; total: number } | null;
 }) {
   const t = useTranslations("mapDial");
+  usePublishDrawnDomainLines(links);
   const stale = [...evidence.states.values()].some((state) => state === "stale");
   const bits = lineKinds ?? FLAT_LINE_BITS.rest;
   const betweenDomains = (bits & FLAT_LINE_BITS.domains) !== 0;
@@ -150,7 +155,7 @@ export function TopologyFlatKey({ evidence, selected, lineKinds, links }: {
       {restLines ? (
         <span data-legend-key data-key-shape="rest" className={key}>
           <KeySample shape="rest" />
-          {links && links.total > links.shown ? t("keyDomainLinesCut", { shown: links.shown, total: links.total }) : t("keyDomainLines")}
+          {t("keyDomainLines")}
         </span>
       ) : null}
       {lines.map(([shape, labelKey]) => (

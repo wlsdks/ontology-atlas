@@ -4,317 +4,34 @@
   "downloadSectionLabel": "下载",
   "primaryCtaPublished": "下载 Apple Silicon 版",
   "windowsDownloadCta": "下载 Windows x64 测试版",
-  "factMinOsSuffix": "及以上",
-  "trustLine": "免费开源（MIT） · 无需注册 · 已通过 Apple 恶意软件检查",
+  "trustLine": "免费开源（MIT） · 无需注册 · Mac 应用已通过 Apple 恶意软件检查",
   "trustLineWindows": "免费开源（MIT） · 无需注册 · 未签名测试版，SmartScreen 可能会警告",
   "trustLineHandheld": "免费开源（MIT） · 无需注册 · 无需安装",
   "trustLineLinux": "免费开源（MIT） · 无需注册 · 提供校验和与更新密钥签名，未经公证",
   "heroWindowsCta": "Windows x64 测试版",
   "sampleCta": "查看示例地图",
-  "otherComputers": "{linux, select, shipped {应用可在 Apple Silicon Mac、Linux x64 和 Windows x64（测试版）上运行。在 Intel Mac 或手机上，可以查看 <sample>“示例地图”</sample>。在 Intel Mac 上，还可以按照 <guide>《从源代码运行 MCP 服务器》</guide> 指南连接编码智能体，这需要 Git、Node.js 24、pnpm 和 Rust。} other {应用可在 Apple Silicon Mac 和 Windows x64（测试版）上运行。在 Intel Mac、Linux 或手机上，可以查看 <sample>“示例地图”</sample>。在 Intel Mac 或 Linux 电脑上，还可以按照 <guide>《从源代码运行 MCP 服务器》</guide> 指南连接编码智能体，这需要 Git、Node.js 24、pnpm 和 Rust。}}",
   "githubCta": "在 GitHub 上查看源码",
   "windowsUnsignedShort": "未签名",
-  "demoHeading": "打开本仓库文件夹的应用录屏",
-  "demoPlay": "播放",
-  "demoExpand": "全屏观看",
   "hero": {
     "titleLine1": "编码智能体说它做完了。",
-    "titleLine2": "在你和它共同维护的地图上，看清它的提交动了代码的哪些部分。",
-    "lead": "知道编码智能体干完活后该复查什么。智能体画的地图提交之后，凡是代码又有新提交的部分，Atlas 都会标出来。地图以仓库里的 Markdown 文件记录代码做什么、为什么这样做，你和智能体读写的是同样的文件。",
-    "network": "Atlas 没有账号，也没有自己运营的后端。你连接的编码智能体与它自己的服务商通信；除非你关闭“自动检查更新”，应用会向 ontologyatlas.com 询问是否有新版本。"
+    "titleLine2": "按功能看清该复查什么。",
+    "lead": "提交之后，Atlas 会在你仓库里的 Markdown 地图上，把代码有变动的每个概念圈出来，你只需复查这些概念，不必看整个 diff。",
+    "window": {
+      "caption": "Atlas 打开它自己的仓库",
+      "alt": "打开本仓库的 Atlas 地图。文档写成之后代码又有提交的概念，都套上了琥珀色的圈。Meaning write safety 已展开，面板上写着文档写成之后 write_checkpoint.rs 发生了变化。",
+      "narrowAlt": "Meaning write safety 概念的面板：它的定义、代码文件，以及文档写成之后 write_checkpoint.rs 发生变化的提示。"
+    }
   },
   "doors": {
-    "code": {
-      "title": "代码库",
-      "body": "仓库里的 atlas 文件夹中，每个概念是一个 Markdown 文件：写明代码的某一部分做什么、为什么这样构建、哪些部分依赖它。最初的文件由编码智能体读取代码一次起草完成；不想要的可以在应用里撤销，或者不放进提交。",
-      "points": {
-        "map": "地图：在你的电脑上画出这些概念。概念写成之后代码若发生变化，地图会标出这个概念，提示复查。",
-        "mcp": "MCP：Claude Code 或 Codex 工作时读取同一个文件夹，查找某个文件属于哪个概念、哪些部分依赖它。",
-        "decide": "概念的含义由你决定。每次改动都是一份普通的 Markdown diff，和代码一起提交。"
-      },
-      "alt": "打开本仓库的 Atlas 地图，Meaning write safety 概念已展开，显示它的定义、代码文件，以及概念写成后该文件发生变化的提示。",
-      "caption": "Atlas 打开它自己的仓库。Meaning write safety 概念写成之后，write_checkpoint.rs 发生了变化，所以地图提示需要复查。",
-      "cue": "一次提交修改了 <file>write_checkpoint.rs</file>"
-    },
     "fde": {
       "title": "面向前线部署工程师的组织文件夹",
-      "body": "组织文件夹记录客户实际如何运作。你的编码智能体读取你的笔记和对方交来的文档，写下一条条记录，每条都保留它是写下的、听到的还是看到的，何时，以及原话。不读取代码。文件夹以普通文件留在你的电脑上，可以直接交接；编码智能体读取的内容会发送给该智能体的服务商。",
-      "points": {
-        "today": "今天：每天早上先查看什么，哪些承诺到期，该问谁什么。",
-        "map": "地图、流程、组织：谁决定、执行、承诺什么，一项工作实际怎样运转，哪里说法不一、哪里还没人知道。采信哪种说法由你裁定。",
-        "deliver": "指标与交付物：每个目标的数字是否变化，以及编码智能体写下的草稿：每行都与文件夹核对，没有依据的行会被标出。"
-      },
+      "body": "看清客户的文档和别人告诉你的话在哪里不一致。你的编码智能体把两者整理成一条条记录，每条都标明是写下的、听到的还是看到的，并附上日期和原话。不读取代码。",
       "alt": "打开示例组织文件夹的 Atlas 地图，退款阈值这一决定已展开。谁来决定被标为说法不一：文档上是理赔团队负责人，口头上是财务负责人，各自附有所依据的原话。",
-      "caption": "一个英文的示例组织文件夹。理赔手册写着超过阈值的退款由理赔团队负责人批准；理赔负责人却说由财务负责人签字，所以地图标出这两种说法不一致。",
-      "cue": "读取新的来源：会议记录，11 月 12 日"
-    },
-    "replay": "重播"
+      "caption": "一个英文的示例文件夹：手册和理赔负责人说的批准人不同，所以地图标出“说法不一”。"
+    }
   },
   "factUnpublished": "尚未发布",
-  "factVersionLabel": "版本",
-  "factRequiresLabel": "系统要求",
-  "factChangelogLabel": "更新日志",
-  "factChangelogValue": "{tag} 的变更内容",
-  "factShaLink": "发布页面上 {file} 的校验和文件",
-  "demoProvisionalNote": "一次录下应用窗口的 {seconds} 秒。没有剪辑，没有加速，也没有声音。",
-  "acpUserLabel": "你",
-  "start": {
-    "title": "三步得到你自己的地图",
-    "step1": {
-      "title": "打开你的项目文件夹",
-      "body": "Atlas 会读取其中已有的 Markdown，或者在仓库里新建一个 atlas/ 文件夹，并在写入任何内容之前先显示路径。"
-    },
-    "step2": {
-      "title": "让智能体起草地图",
-      "body": "无需逐个文件批准：第一张卡片会建议让编码智能体读取代码，一次写出第一版地图，先从大的领域开始。任何更改都可以在应用里撤销；也可以打开设置，让每次写入前先询问你。"
-    },
-    "step3": {
-      "title": "连接你写代码用的智能体",
-      "body": "在 {agents} › {mcp} 中，为 Claude Code 或 Codex 按下 {connect} 并重启智能体。此后它在工作时会读取同一个文件夹。"
-    }
-  },
-  "screens": {
-    "title": "一个文件夹，每个界面一种读法",
-    "sub": "同一个 Markdown 文件夹在应用里会按用途打开成不同界面。点一下名称就能看到对应界面，地图会在此浏览器中打开一张示例地图。",
-    "listLabel": "应用的各个界面",
-    "mapLink": "地图，在此浏览器中打开示例地图",
-    "mapHint": "示例地图",
-    "door": "打开 {name}",
-    "alt": "Atlas 应用的 {name} 界面",
-    "caption": {
-      "library": "一个示例 Wiki，含五个来源和六个 Wiki 页面，与本仓库的本体并列。来源有变动的页面在打开前就会被标出。取自应用截图。",
-      "automations": "对该示例 Wiki 的工作日检查，以及发现某个 Wiki 页面的来源已变动的那次运行。取自应用截图。",
-      "projects": "Ontology Atlas 的一页总览：它的领域、概念、Wiki 和 Harness 放在一起。取自应用截图。",
-      "changes": "本仓库一天的历史：当天合并的变更按所涉及的范围分组展示。取自应用截图。",
-      "git": "本仓库本体文件夹的 Git 历史，按每次提交改动的概念来阅读。取自应用截图。"
-    }
-  },
-  "source": {
-    "title": "全部源码都是公开的",
-    "sub": "应用、MCP 服务器和 CLI 都在同一个仓库里。可以阅读、自己构建，改好了再发回来。",
-    "caption": "问题和建议请提 Issue，修好的内容请发 Pull Request。",
-    "graph": {
-      "fork": "Fork 仓库",
-      "change": "修改",
-      "merge": "发送 Pull Request"
-    },
-    "stars": "Star",
-    "forks": "Fork",
-    "license": "许可证",
-    "licenseValue": "MIT",
-    "readOn": "这些数字于 {date} 从 GitHub 读取。",
-    "dir": {
-      "app": "界面和地图渲染器",
-      "desktop": "macOS、Linux 与 Windows 应用",
-      "mcp": "智能体调用的 MCP 服务器",
-      "vault": "这个仓库自己的本体"
-    },
-    "star": "在 GitHub 上点 Star",
-    "contribute": "贡献指南",
-    "security": "安全策略",
-    "issues": "Issue",
-    "releases": "发布版本"
-  },
   "closingTitle": "选一个文件夹，马上就能开始。",
-  "build": {
-    "title": "和 Moru 一起做地图",
-    "sub": "一个示例仓库，一分钟多一点。Claude Code 读完仓库写出第一张地图，你修改 Atlas 找到的地方，再看看一次提交改了什么。",
-    "repo": "示例仓库",
-    "mission": {
-      "eyebrow": "1 分钟任务",
-      "title": "完成一个商店应用的地图"
-    },
-    "files": "{count} 个文件",
-    "stepCount": "{step}/6",
-    "steps": {
-      "open": "打开",
-      "build": "生成",
-      "rename": "改名",
-      "link": "连接",
-      "change": "变化",
-      "done": "完成"
-    },
-    "quests": {
-      "open": "生成第一张地图",
-      "build": "Claude Code 写地图",
-      "rename": "修改像代码的名字",
-      "link": "连上孤立的概念",
-      "change": "找出提交改了哪个概念",
-      "done": "完成地图"
-    },
-    "moru": {
-      "closed": "一个小商店应用。按下按钮，Claude Code 会读取仓库并写出第一张地图，然后我们修改 Atlas 找到的地方。能拿到三颗星吗？",
-      "building": "Claude Code 正在读取 {count} 个文件，写下概念和关系。看地图长出来吧！",
-      "rename": "第一张地图出来了！Atlas 找到了要改的地方。先点像代码一样的名字 {first} 和 {second}。",
-      "renameLast": "还剩一个！也点一下黄色的 {name}。",
-      "renaming": "把 {name} 改成人们常说的词吧，叫什么好？",
-      "renameHint": "用人话起的名字，第一次看地图的人也能马上读懂。",
-      "linkStart": "现在 {first} 和 {second} 是孤立的。先点孤立的概念，再点它该连上的概念。",
-      "linkLast": "还剩一个！把孤立的 {name} 也连上。",
-      "linkEnd": "很好！{from} {reason}。现在点 {to} 连上线。",
-      "miss": "哎呀，不是那个。请点发光的概念（{name}）。",
-      "commit": "全改好了！现在 Claude Code 改了代码并提交了。在地图上看看吧？",
-      "impact": "改动的文件在 {name} 里，并沿着你刚连的线，影响到依赖它的 {linked}。点发光的 {name}。",
-      "inspect": "改了什么、连着哪些概念，一眼就能看到。",
-      "done": "完成！这张地图以 Markdown 文件留在仓库里，你和智能体一起读它。"
-    },
-    "actions": {
-      "start": "生成第一张地图",
-      "commit": "在地图上查看",
-      "confirm": "知道了",
-      "restart": "重新开始",
-      "sample": "查看示例地图",
-      "retry": "再挑战三颗星"
-    },
-    "suggested": "Moru 推荐",
-    "names": {
-      "shop": "商店",
-      "shopping": "购物",
-      "catalog": "商品目录",
-      "search": "搜索",
-      "cart": "购物车",
-      "orders": "订单",
-      "payment": "支付",
-      "shipping": "配送",
-      "coupon": "优惠券",
-      "members": "会员",
-      "login": "登录",
-      "profile": "个人资料",
-      "refund": "退款",
-      "alerts": "通知"
-    },
-    "relations": {
-      "findsItems": "查找商品",
-      "readsTotal": "读取总额",
-      "needsLogin": "需要登录",
-      "reversesPayment": "撤销支付",
-      "sendsUpdates": "发送配送消息"
-    },
-    "commitAuthor": "Claude Code 提交了",
-    "commitMessage": "fix(payment): 卡支付金额取整",
-    "inspect": {
-      "changedFile": "改动的文件",
-      "linked": "相连的概念",
-      "note": "地图会给这个概念打上改动标记，让你知道该重新确认它写的内容。"
-    },
-    "result": "{seconds} 秒完成 · {misses, plural, =0 {一次都没点错} other {点错 # 次}}",
-    "stars": {
-      "built": "地图完成",
-      "flawless": "零失误",
-      "brisk": "{seconds} 秒内",
-      "earned": "已获得：",
-      "missed": "未获得：",
-      "count": "{count} 颗星"
-    },
-    "pickup": {
-      "concept": "+1 概念",
-      "renamed": "已改名",
-      "relation": "+1 关系",
-      "changed": "有改动"
-    },
-    "honesty": "这是用示例仓库展示的体验。实际使用时，在应用里按下“生成第一张地图”，Claude Code 或 Codex 会通过 MCP 读取仓库并写下概念和关系，Atlas 会数出像代码的名字和孤立的概念。你可以自己改，也可以交给智能体。",
-    "stageLabel": "和 Moru 一起做的示例地图",
-    "nodeLabel": "{name} 概念，{count} 个文件",
-    "altNames": {
-      "login": "账户",
-      "coupon": "折扣"
-    },
-    "found": "Atlas 找到 · 像代码的名字 {names} 个 · 孤立的概念 {lone} 个",
-    "log": {
-      "read": "src/ 中的 {count} 个文件",
-      "cluster": "{name} 等 {count} 个",
-      "relations": "{count} 条关系"
-    }
-  },
-  "harnessFilm": {
-    "label": "Harness 标签页：你仓库里的代理配置",
-    "example": "示例仓库",
-    "actsLabel": "跳到某一幕",
-    "acts": {
-      "1": {
-        "title": "一次扫描，收齐你的代理配置",
-        "body": "一次读取 CLAUDE.md、AGENTS.md、规则、技能、子代理、hook、脚本和 CI 工作流，并把它们分成代理读取的内容、执行前拦下的内容和执行后检查的内容。"
-      },
-      "2": {
-        "title": "按代理工具筛选",
-        "body": "选一个扫描找到的工具，比如 Claude Code 或 Codex，所有列表和数字都会收窄到这个工具读取的文件。"
-      },
-      "3": {
-        "title": "找出缺失的 hook 脚本",
-        "body": "配置引用了但磁盘上没有的 hook 脚本，或超过 Codex 默认上限 32 KiB 的 AGENTS.md，会显示成一行，点一下就跳到要修改的地方。"
-      },
-      "4": {
-        "title": "标出 Claude 与 Codex 不一致的副本",
-        "caption": "Atlas 应用的 Harness 标签页。只读取仓库。",
-        "body": "技能或子代理的 Claude Code 副本与 Codex 副本不同时，会在文件上标出，并把两份副本并排显示。Atlas 只读取仓库。"
-      }
-    }
-  },
-  "motion": {
-    "pause": "暂停动效",
-    "play": "恢复动效"
-  },
-  "faq": {
-    "title": "安装之前",
-    "items": {
-      "requirements": {
-        "q": "我需要什么？",
-        "a": "需要这个应用，以及在同一台电脑上已登录的 Claude Code 或 Codex，用来构建地图。构建地图对这个智能体来说只是一项普通任务：它计入智能体自己的用量，读取的代码会像平时编码时一样发送给智能体的提供方。{linux, select, shipped {应用可在 Apple Silicon Mac、Linux x64 上运行，也可作为测试版在 Windows x64 上运行。} other {应用可在 Apple Silicon Mac 上运行，也可作为测试版在 Windows x64 上运行。}}",
-        "source": "没有应用时，也可以从源代码运行 MCP 服务器来连接编码智能体，这需要 Git、Node.js 24、pnpm 和 Rust。"
-      },
-      "privacy": {
-        "q": "我的代码会离开我的电脑吗？",
-        "a": "Atlas 没有账号，也没有自己运营的后端。地图在你电脑上的文件夹里读写。你连接的编码智能体照常与它自己的服务商通信。",
-        "updates": "应用还会向 ontologyatlas.com 询问是否有新版本；要停止，请在设置中关闭“自动检查更新”。"
-      },
-      "agentSummary": {
-        "q": "为什么不直接问智能体它改了什么？",
-        "a": "可以问，但它的回答是它对自己工作的描述，并不是核对后的结果。Atlas 根据实际改动的文件，显示一次更改涉及了哪些部分：概念写好之后，如果它的代码又有新的提交，地图会标出这个概念需要重新检查；应用的 Merged 页面会列出每次合并到 main 的更改涉及了地图的哪些部分。两者都基于地图，所以从智能体建好地图之后的第一次更改起就能派上用场。"
-      },
-      "difference": {
-        "q": "和代码图谱或代码搜索工具有什么不同？",
-        "a": "那些工具展示从代码计算出的结果。Atlas 记下单看代码无法知道的目的和原因，并把这份记录的每次修改作为 Markdown 差异逐一审阅。地图上的线是写下的关系，而不是运行时影响的证据。"
-      }
-    },
-    "diagram": {
-      "computer": "你的电脑",
-      "folder": "仓库文件夹",
-      "app": "Atlas 应用",
-      "agent": "编码智能体",
-      "readsWrites": "读写",
-      "mcp": "MCP",
-      "traffic": "智能体原本的通信",
-      "provider": "智能体的服务商",
-      "noBackend": "没有 Atlas 后端"
-    }
-  },
-  "playground": {
-    "entryIntro": "我是 Atlas 的小伙伴 Moru。",
-    "entryAction": "和我玩个小游戏吧",
-    "title": "和 Moru 一起玩",
-    "close": "关闭",
-    "howTo": "用方向键、鼠标或手指移动 Moru。在一分钟内接住落下的东西，躲开虫子。",
-    "start": "开始",
-    "stop": "停止",
-    "again": "再玩一次",
-    "score": "得分 {count}",
-    "secondsUnit": "秒",
-    "magnetOn": "磁铁：{seconds} 秒内东西会被吸向 Moru",
-    "slowOn": "慢动作 {seconds} 秒",
-    "endTime": "时间到！",
-    "endLives": "生命用完了",
-    "endStopped": "已中途停止",
-    "newBest": "新纪录！",
-    "bestRecord": "最高纪录：{count}",
-    "summary": "最长连击 {combo} · 接住 {caught} 个",
-    "legend": "会落下的东西",
-    "legendCatch": "每个 +{points}，连续接住可得 ×2 至 ×4",
-    "legendGold": "金星 +{points}",
-    "legendBug": "虫子：三条生命少一条",
-    "legendPower": "磁铁 {magnet} 秒 · 慢动作 {slow} 秒",
-    "reduced": "你的设备开启了减少动态效果，游戏会平稳进行，没有震动和闪烁。",
-    "paused": "此页面的动态效果已暂停，所以游戏暂停。重新开启动态效果即可游玩。"
-  },
   "tabs": {
     "overview": "概览",
     "download": "下载",
@@ -371,5 +88,61 @@
       "recordStep": "如果有 GitHub CLI，也请运行这条命令。它会显示构建该文件的工作流运行和提交；如果文件在构建后被改动，它会失败。",
       "recordMissing": "{tag} 发布于每个文件开始留有构建记录之前，因此只能核对校验和。"
     }
+  },
+  "loop": {
+    "title": "在你的智能体提交之后",
+    "listLabel": "提交之后的步骤",
+    "rows": {
+      "commit": {
+        "title": "一次提交进来",
+        "body": "Claude Code 或 Codex 照常提交。Atlas 读取 Git 历史，指出每次提交改动了哪些概念。",
+        "alt": "Atlas 的 Git 界面：本仓库的提交，每一条都列出它改动的概念。"
+      },
+      "marks": {
+        "title": "地图标出这些概念",
+        "body": "文档写成之后代码又有提交的概念会套上琥珀色的圈，你只需复查这些概念，不必看整个 diff。未提交的修改不会被标出。地图上的线是声明的关系，不能证明运行时的影响。",
+        "alt": "本仓库的完整地图：需要复查证据的概念套着琥珀色的圈，每个领域下方写着数量。"
+      },
+      "file": {
+        "title": "打开概念的 Markdown",
+        "body": "每个概念都是你仓库里的一个 Markdown 文件：写明代码的这一部分做什么、为什么、哪些部分依赖它。对它的每次修改，你都以 diff 来审阅。",
+        "alt": "在 Atlas 中以 Markdown 文件打开的 Meaning write safety 概念，可以看到文件开头的信息栏和正文。"
+      },
+      "write": {
+        "title": "写入之前先看路径",
+        "body": "Atlas 在创建地图之前，会先显示该文件夹的完整路径。智能体对地图的修改可以用撤销收回；如果想逐一先批准，请在设置中打开“每次写入前询问”。",
+        "alt": "Atlas 询问是否在代码文件夹里创建本体文件夹，显示完整路径和创建按钮。"
+      }
+    }
+  },
+  "leaves": {
+    "title": "什么会离开你的电脑",
+    "columns": {
+      "what": "内容",
+      "where": "去向"
+    },
+    "rows": {
+      "map": {
+        "what": "你的地图",
+        "where": "哪儿也不去。它是你仓库里的 Markdown，就在这台电脑上。Atlas 没有账号，也没有自己的后端。"
+      },
+      "agent": {
+        "what": "你的编码智能体读取的内容",
+        "where": "像你平时用它写代码一样，发往智能体自己的服务商。构建地图也计入该智能体的用量。Atlas 看不到这部分流量。"
+      },
+      "update": {
+        "what": "更新检查",
+        "where": "自动向 ontologyatlas.com 询问是否有新版本。可在设置 › 关于中关闭“自动检查更新”。"
+      },
+      "pressed": {
+        "what": "下载、模型调用、Git push",
+        "where": "只在你按下时发生。设置 › 隐私 · 数据 › 外部传输会逐条列出。"
+      },
+      "site": {
+        "what": "本网站",
+        "where": "只加载自己的文件，不会打开你电脑上的任何文件夹。"
+      }
+    },
+    "more": "每条路径及其发送的内容，详见 <guide>《数据、隐私与安全》</guide>。"
   }
 }

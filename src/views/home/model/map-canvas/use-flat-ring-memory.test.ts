@@ -1,8 +1,11 @@
 import { renderHook } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { DialMemory } from "@/widgets/ontology-map";
-import { writeFlatRingMemory } from "./flat-ring-memory-store";
+import { readFlatRingMemory, writeFlatRingMemory } from "./flat-ring-memory-store";
 import { useFlatRingMemory } from "./use-flat-ring-memory";
+
+const vault = vi.hoisted(() => ({ example: false }));
+vi.mock("@/entities/vault-session", () => ({ useLocalVaultState: () => vault }));
 
 const memory = (angle: number): DialMemory => ({
   order: ["domain:a"],
@@ -12,7 +15,21 @@ const memory = (angle: number): DialMemory => ({
 });
 
 describe("useFlatRingMemory", () => {
-  afterEach(() => window.localStorage.clear());
+  afterEach(() => {
+    window.localStorage.clear();
+    vault.example = false;
+  });
+
+  it("keeps the read-only example's arrangement in memory, never in storage", () => {
+    writeFlatRingMemory("no-folder", memory(3));
+    vault.example = true;
+    const { result } = renderHook(() => useFlatRingMemory("no-folder"));
+    expect(result.current.current()).toBeNull();
+    const next = memory(4);
+    result.current.write(next);
+    expect(result.current.current()).toBe(next);
+    expect(readFlatRingMemory("no-folder")?.angleById.get("domain:a")).toEqual({ step: 0, angle: 3 });
+  });
 
   it("reads the folder's record once and returns the latest write", () => {
     writeFlatRingMemory("local:alpha", memory(1));

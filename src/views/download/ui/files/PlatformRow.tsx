@@ -9,7 +9,7 @@ import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { RELEASE_MIN_MACOS, RELEASE_MIN_WINDOWS } from '../../lib/release/release-facts';
 import { PLATFORM_NAME, type ReleaseFile, type SitePlatform } from '../../lib/release/release-files';
 import { formatAssetSize } from '../../lib/release/release-state';
-import { INLINE_LINK_CLASS } from '../release/OtherComputers';
+import { INLINE_LINK_CLASS } from './way-in-links';
 import { NotInRelease } from './NotInRelease';
 
 const LINUX_BUTTON_COPY = {

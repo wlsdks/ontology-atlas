@@ -145,6 +145,7 @@ function fakeReport(overrides: Partial<HarnessReport> = {}): HarnessReport {
     contents: new Map(),
     checkScripts: new Array(57).fill('x'),
     topLevelFolders: [],
+    skipped: [],
     ...overrides,
   };
 }
@@ -474,6 +475,47 @@ describe('honest degradation', () => {
     });
     expect(state.reloadNonce).toBe(before);
     expect(screen.queryByTestId('harness-grant-other')).toBeNull();
+  });
+
+  it.each(['harness-binding-invalid', 'harness-binding-changed', 'harness-binding-ambiguous'])(
+    'offers connecting the folder again, with no retry and no Improve, when the app refuses the connection record (%s)',
+    async (code) => {
+      state.app = true;
+      state.improve = improveStateFixture();
+      state.report = { status: 'failed', sourceRoot: '/Users/probe/storefront', code, message: `.: ${code}` };
+      await mount();
+      const stage = screen.getByTestId('harness-unread-stage');
+      expect(stage).toHaveAttribute('data-harness-unread', 'binding-refused');
+      expect(stage).toHaveAttribute('data-failure-code', code);
+      expect(screen.getByTestId('harness-rebind-path')).toHaveTextContent('/Users/probe/storefront');
+      expect(stage).not.toHaveTextContent(koMessages.harness.failedBody.split('{path}')[1]!.trim());
+      expect(screen.queryByTestId('harness-failed-stage')).toBeNull();
+      expect(screen.queryByTestId('harness-retry')).toBeNull();
+      expect(screen.queryByRole('tab')).toBeNull();
+      expect(screen.getByRole('link', { name: koMessages.harness.connectSourceAction })).toHaveAttribute('href', '/projects/');
+      expect(state.improveRoot).toBeNull();
+      expect(state.conflictsRoot).toBeNull();
+    },
+  );
+
+  it('names the files it could not read in one line and still draws the tabs', async () => {
+    const skipped = [
+      { path: '.claude/skills/review/logo.png', reason: 'not-text' as const },
+      { path: 'src/AGENTS.md', reason: 'not-allowed' as const },
+    ];
+    state.report = { status: 'ready', sourceRoot: '/repo', report: fakeReport({ skipped }) };
+    await mount();
+    const line = screen.getByTestId('harness-skipped');
+    expect(line).toHaveTextContent('src/AGENTS.md');
+    expect(line).toHaveTextContent('.claude/skills/review/logo.png');
+    expect(screen.queryByTestId('harness-failed-stage')).toBeNull();
+    expect(screen.getAllByRole('tab').length).toBeGreaterThanOrEqual(3);
+  });
+
+  it('draws no unread line when every file was read', async () => {
+    state.report = { status: 'ready', sourceRoot: '/repo', report: fakeReport() };
+    await mount();
+    expect(screen.queryByTestId('harness-skipped')).toBeNull();
   });
 
   it('names the platform when the app cannot read a connected folder on it', async () => {

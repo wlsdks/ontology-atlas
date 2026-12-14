@@ -4,6 +4,7 @@ import type { useTranslations } from "use-intl";
 import { cn } from "@/shared/lib/cn";
 import { controlClass } from "@/shared/ui/control-class";
 import type { LibraryIndexSegment } from "@/shared/lib/preferences/library-preferences";
+import { OTHER_PLACE_MATCHES_TEST_ID } from "../../model/index-column/index-home-row";
 
 /** `answer`: the note stands alone where the first match would, so it reads as the column's answer, not a caption under a list. */
 export function ListNote({ testId, answer = false, children }: { testId: string; answer?: boolean; children: ReactNode }) {
@@ -39,7 +40,7 @@ export function OtherSegmentLink({
       {t("search.noneHere")}{" "}
       <button
         type="button"
-        data-testid="library-search-other-half"
+        data-testid={OTHER_PLACE_MATCHES_TEST_ID}
         onClick={() => onSwitch(segment)}
         // Accent, not muted: in a quaternary caption a muted link reads as more caption, and this is the one way out of the dead end.
         className={controlClass({ shape: "link", size: "sm", tone: "accent", hoverInk: "strong", className: "atlas-touch-floor" })}

@@ -3,6 +3,7 @@ import { posix } from 'node:path';
 
 import { isSupportedSourcePath } from '../../quality/source-language/source-paths.mjs';
 import { readTestReach } from '../import-graph/test-reach.mjs';
+import { RUST_LINT_COMMAND, rustCrateTestRow } from '../check-rules/desktop.mjs';
 
 /**
  * The changed-path focused-check advisor: which checks a set of changed paths
@@ -159,11 +160,16 @@ export function suggestFocusedChecks(paths = [], { deletedPaths = [], commentOnl
     directMappedTestSuggestions(behaviorPaths, 'focusedCheck', 'direct focused-check advisor test for changed helper'),
     'pnpm test:checks:changed',
   );
+  const withRustCrateTests = insertBeforeCommand(
+    withFocusedCheckDirect,
+    directRustCrateTestSuggestions(rulePaths.filter((path) => !commentOnly.has(path)), staticCommands),
+    RUST_LINT_COMMAND,
+  );
   const escalations = rulesToSuggestions(ESCALATIONS, rulePaths);
   return {
     paths: normalizedPaths,
     deletedPaths: normalizedDeleted,
-    commands: uniqueCommands(withFocusedCheckDirect),
+    commands: uniqueCommands(withRustCrateTests),
     escalations,
   };
 }
@@ -236,6 +242,16 @@ function directVitestTestSuggestions(paths, deletedPaths, { allContractsRun }) {
     });
   }
   return rows;
+}
+
+/**
+ * A changed workspace crate runs its own tests (`rustCrateTestRow`); clippy alone compiles them
+ * without running one. `test:desktop:bridge` already runs every crate's tests, so it stands in.
+ */
+function directRustCrateTestSuggestions(paths, staticCommands) {
+  if (staticCommands.some((item) => item.command === 'pnpm test:desktop:bridge')) return [];
+  const row = rustCrateTestRow(paths);
+  return row ? [row] : [];
 }
 
 /**

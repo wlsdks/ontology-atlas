@@ -61,6 +61,8 @@ test("only an agent on this computer reads as connected once its config is writt
   await page.goto("/ko/?guides=off");
   await page.getByTestId("first-run-open").click();
   await page.getByTestId("app-nav-rail-item-agents").click();
+  // A folder no agent reads yet lands on MCP; this walk starts from the chat detail.
+  await page.getByTestId("agents-tab-agents").click();
 
   const claudeDetail = page.getByTestId("app-settings-runtime-claude-acp");
   await expect(claudeDetail).toContainText("앱 안 대화 없음");

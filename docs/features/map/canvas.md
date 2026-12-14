@@ -181,10 +181,18 @@ The Flat overview is the dial: [`flat-dial.md`](flat-dial.md).
   segments, plus one fact drawn as ink:
   - the **command bar** at the free map's top left (`map-command-bar`): the
     folder (or **Open ontology folder ⌘O** before one is open; hidden below
-    `lg`), **Search ⌘K**, **View**, which also holds the concept sets, layout
-    (Auto-arrange, Replay) and the Documents door, and **Recent**, the
-    recent-changes lens with its count while on. Realm, path and walked-trail
-    chips follow the bar;
+    `lg`), **Search ⌘K**, **View**, which also holds the words (Developer or
+    General, kept per folder), the concept sets, **Keep recent changes bright**
+    (the recent-changes lens, which marks the View segment with a dot while on),
+    layout (Auto-arrange, Replay) and the Documents door, and the **recheck
+    line** (`MapRecheckLine`), which sits where the Recent toggle sat. The line
+    counts the concepts to recheck ("3 to recheck · 1 changed after review · 1
+    needs a decision", each concept once) and opens Changes on To recheck; while
+    no code was compared it reads "Code not compared yet · Connect code folder"
+    and selects the project whose code folder is not connected, where the source
+    picker sits; with nothing due and the code compared it is hidden. Where the
+    toolbar has no room beside the agent surface it gives way, and Changes stays
+    on the rail. Realm, path and walked-trail chips follow the bar;
   - the **code-analysis fact** after it, tertiary ink with the share in
     secondary ink. It yields full, then short, then hidden when it no longer
     fits beside the activity group, and then appears under the folder name in

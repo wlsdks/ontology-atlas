@@ -14,7 +14,9 @@ The installed app's `/` with no folder open is one screen, the door, split in tw
 
 **The left pane (about 520px)** holds the commands:
 
-- the mascot and "Ontology Atlas", then the headline and a one-line sub;
+- the mascot and "Ontology Atlas", then the headline, "Start with a folder", and a sub that names
+  the four ways in (for your code, for a customer's organization, from scratch, or one you have),
+  with no promotion and no file format;
 - **Open**: help over up to five recent folders. Each row is one button on one
   grid: the kind's mark, the name with its kind word, the folder that holds it
   (the part that tells two namesakes apart in brighter ink), a concept count
@@ -22,14 +24,20 @@ The installed app's `/` with no folder open is one screen, the door, split in tw
   the active row. A folder Atlas could not check carries an amber dot on its
   mark and no warning line, so every row keeps one height. Arrow keys move
   between rows. Under them one row holds "Open another folder…" (⌘O) and, when
-  some are gone, "{n} not found · Clean up", which opens the same review;
+  some are gone, "{n} not found · Clean up", which opens the same review. After the folders,
+  **Open the example · Online store** opens the bundled online store sample read only
+  (`DoorExampleRow`): its data chunks are fetched on the press, never before, and held in memory,
+  so nothing is written to disk, IndexedDB or the recent-folder list. While it is open the folder
+  chip reads "Example · Online store" with **Open my folder**, the rail shows Map, Changes,
+  Unknowns and Overview, an edit shows the sample notice, and Unknowns' answers are disabled with
+  the reason. A failed fetch keeps the door and says so, with Try again;
 - **New**: three cards of one height, Code, FDE and Empty, pressed by 1, 2 and
   3. Code picks the project and confirms `<project>/atlas` (below). FDE and
   Empty then ask where in the pane: the home folder (`~/Ontology Atlas/`, no
   picker) or a chosen empty folder, with Empty's Holds choice above. Back
   and Escape return focus to the card that led there. The cards carry no
   separate Preview: the creation step's stage plays what the starter makes;
-- Merged, which needs no folder, and one trust sentence.
+- Changes, which needs no folder, and one trust sentence.
 
 **The right stage** draws the active row's last map as domain islands: the
 project hexagon at the centre, each domain on a disc sized by how many concepts
@@ -61,7 +69,8 @@ the stage is a bare plate, never the first-run example. The picture follows the
 folder while it is open: a rename or move rewrites it when it changes.
 
 **On a true first run**, with no folder known, New comes above Open, with Code
-leading; Open is one line saying where folders will gather and the Browse row,
+leading; Open starts with the example row, then one line saying where folders will gather and the
+Browse row,
 with no empty rows standing in for folders. The stage shows a marked example map building itself, one of five with
 shapes of their own (a sales-data pipeline, a client's logistics teams as islands,
 an admin console's deep tree, a match server's hub and satellites, an online shop's

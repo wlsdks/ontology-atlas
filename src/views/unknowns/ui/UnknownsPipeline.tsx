@@ -163,6 +163,7 @@ export function UnknownsPipeline({
         domainsRef={domainsRef}
       />
       <SettleNode agentLabel={agentLabel} state={settle} nodeRef={nodeRef} />
+      <div className={styles.outcomes}>
       <div className={styles.bins}>
         <OutcomeBin
           figure="forYou"
@@ -174,9 +175,7 @@ export function UnknownsPipeline({
           selected={figure === 'forYou'}
           onSelect={() => onPickFigure('forYou')}
           binRef={forYouRef}
-        >
-          {copyAction}
-        </OutcomeBin>
+        />
         <OutcomeBin
           figure="needsRun"
           shape="half"
@@ -199,6 +198,8 @@ export function UnknownsPipeline({
           onSelect={null}
           binRef={settledRef}
         />
+      </div>
+      {copyAction}
       </div>
     </div>
   );

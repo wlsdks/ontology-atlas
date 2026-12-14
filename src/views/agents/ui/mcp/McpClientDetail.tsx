@@ -93,9 +93,10 @@ export function McpClientDetail({
                 <figcaption className="text-label leading-label text-[color:var(--color-text-tertiary)]">
                   {writable ? t('mcp.entryToWrite') : t('mcp.entryToPaste')}
                 </figcaption>
+                {/* An absolute path outruns a narrow detail column: it wraps, as a sideways scroll would hide its end. */}
                 <pre
                   data-testid="agents-mcp-entry"
-                  className="atlas-scroll-quiet max-h-64 min-w-0 overflow-auto rounded-chip border border-[color:var(--color-border-soft)] bg-[color:var(--color-canvas)] px-4 py-3 font-mono text-label leading-prose text-[color:var(--color-text-secondary)]"
+                  className="atlas-scroll-quiet max-h-64 min-w-0 overflow-y-auto whitespace-pre-wrap [overflow-wrap:anywhere] rounded-chip border border-[color:var(--color-border-soft)] bg-[color:var(--color-canvas)] px-4 py-3 font-mono text-label leading-prose text-[color:var(--color-text-secondary)]"
                 >
                   {configText}
                 </pre>

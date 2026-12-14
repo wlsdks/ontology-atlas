@@ -46,6 +46,11 @@ export interface State {
   /** The handle `manifest` was built from: tells "re-reading" from "switching" folders. */
   manifestHandle: FileSystemDirectoryHandle | null;
   partialTotal: number;
+  /**
+   * The bundled example is open: held in memory with no folder behind it, read only. Its documents
+   * are read through `fileHandles` built from the bundled text; every write refuses.
+   */
+  example: boolean;
 }
 
 export function withArrivedPart(s: State, partialTotal: number): State {
@@ -84,6 +89,7 @@ export function emptyState(status: Status = 'idle'): State {
     lastLoadedAt: null,
     manifestHandle: null,
     partialTotal: 0,
+    example: false,
   };
 }
 

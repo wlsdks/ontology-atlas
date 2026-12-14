@@ -17,6 +17,9 @@
     "reliefKeywords": "起伏 高さ 傾き タイル 依存 ヘックス　relief"
   },
   "workshop": {
+    "openLabel": "作業室を開く",
+    "openCaption": "コードフォルダーのレールには作業室がありません。ここから、または「g w」で開きます。",
+    "openKeywords": "作業室 開く ワークツリー セッション 部屋 ショートカット　workshop g w",
     "arrangeGroup": "並べ方",
     "arrangeLabel": "並べ方",
     "arrangeCaption": "フォルダごとに部屋1つ、またはセッションごとにブロック1つで表示します。",

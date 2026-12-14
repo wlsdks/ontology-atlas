@@ -60,5 +60,7 @@
   "turnRunning": "에이전트가 아직 작업 중이에요.",
   "readFailed": "이 폴더의 모르는 것을 읽지 못했어요",
   "readFailedBody": "폴더는 바뀌지 않았으니 안심하고 다시 읽어도 돼요.",
-  "readAgain": "다시 읽기"
+  "readAgain": "다시 읽기",
+  "exampleReadOnly": "예시는 읽기 전용이에요. 답은 내 폴더에서 적어요.",
+  "settleNeedsAgent": "에이전트를 연결하고 코드와 대조"
 }

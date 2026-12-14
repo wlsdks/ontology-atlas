@@ -37,6 +37,8 @@ import { BriefingSettings } from './BriefingSettings';
 import { BriefingOverview } from './BriefingOverview';
 import { CommitInventory } from './CommitInventory';
 import { BriefingRepositoryStage } from './BriefingRepositoryStage';
+import { RecheckSection } from './recheck/RecheckSection';
+import { useRecheck } from '../model/use-recheck';
 import { ChangeDigest, EmptyDigest, type DigestSelection } from './digest/ChangeDigest';
 import { PublicPullInventory } from './PublicPullInventory';
 import { NoCommitsStage } from './NoCommitsStage';
@@ -59,7 +61,7 @@ export function ChangeBriefingPage() {
   const digestCopy = useTranslations('changeDigest');
   const releaseCopy = useTranslations('releases');
   const locale = useLocale();
-  const vault = useLocalVaultState('handle', 'lastLoadedAt', 'manifest');
+  const vault = useLocalVaultState('handle', 'lastLoadedAt', 'manifest', 'example');
   const identity = useVaultSessionIdentityScope();
   const [clearedAt, setClearedAt] = useArrivalMemory('git-pr:cleared-at', 0);
   const [sourceChoice, setSourceChoice] = useArrivalMemory<string | null>("source-briefing:repository", null);
@@ -106,6 +108,9 @@ export function ChangeBriefingPage() {
   const fileLimits = useRef(readArrivalMemory<Map<string, number>>('source-briefing:file-limits') ?? new Map<string, number>());
   const [showNarrowFiles, setShowNarrowFiles] = useState(false);
   const docs = useMemo(() => vault.manifest?.docs ?? [], [vault.manifest]);
+  const recheck = useRecheck();
+  /* With rows to recheck, they own the page and a missing repository follows them as a section. */
+  const recheckListed = vault.handle !== null && !recheck.reading && recheck.recheck.total > 0;
   const projects = docs.filter(doc => doc.frontmatter.kind === 'project');
   const project = sourceChoice ? '' : projects.some(doc => doc.slug === projectChoice) ? projectChoice : projects[0]?.slug ?? '';
   /* `project` is the map the changes land on; `readProject` is what the native read names, empty for a picked or enclosing repository. */
@@ -416,9 +421,23 @@ export function ChangeBriefingPage() {
     <PageHeaderBar frame="page" title={git('title')} />
     <div className={STAGE_FRAME} />
   </main>;
+  /* The example is held in memory with no repository behind it: To recheck reads its documents, and the digest has no history to read. */
+  if (vault.example) return <main ref={mainRef} id="main" data-briefing-surface data-briefing-example className="flex min-h-full flex-col bg-[color:var(--color-canvas)] text-[color:var(--color-text-primary)]">
+    <PageHeaderBar frame="page" title={git('title')} />
+    <div className={`${PAGE_FRAME} flex flex-1 flex-col gap-10`}>
+      <RecheckSection {...recheck} />
+      <section aria-labelledby="change-digest-title" className="space-y-3">
+        <h2 id="change-digest-title" data-testid="change-digest-title" className="text-title font-[var(--font-weight-strong)]">{t('digestTitle')}</h2>
+        <p data-testid="change-example-no-history" className="max-w-[72ch] text-body text-[color:var(--color-text-secondary)]">{t('recheck.exampleNoHistory')}</p>
+      </section>
+    </div>
+  </main>;
   if (!root && !resolving) return <main ref={mainRef} id="main" data-briefing-surface className="flex min-h-full flex-col bg-[color:var(--color-canvas)] text-[color:var(--color-text-primary)]">
     <PageHeaderBar frame="page" title={git('title')} actions={<IconButton className="atlas-touch-floor atlas-touch-floor-wide" label={git('briefingSettings')} data-testid="briefing-settings" onClick={() => setSettingsOpen(true)}><Settings2 size={16} aria-hidden /></IconButton>} />
-    <div className={STAGE_FRAME}><BriefingRepositoryStage untrackedProject={untrackedProject} startGit={startGit} onChoose={() => void chooseRepository()} /></div>
+    <div className={recheckListed ? `${PAGE_FRAME_FORM} flex flex-col gap-10` : STAGE_FRAME}>
+      {vault.handle && <RecheckSection {...recheck} />}
+      <BriefingRepositoryStage secondary={recheckListed} untrackedProject={untrackedProject} startGit={startGit} onChoose={() => void chooseRepository()} />
+    </div>
     <BriefingSettings showFolderEntry={!vault.handle} open={settingsOpen} close={() => setSettingsOpen(false)} repository={repository} onCleared={() => setClearedAt(Date.now())} />
   </main>;
   const groupingControl = <SegmentedControl<Grouping> className="-my-0.5 max-[769px]:[&_[role=radio]]:min-h-11" size="md" ariaLabel={releaseCopy('grouping')} value={grouping} onChange={setGrouping} testId="change-grouping"
@@ -453,9 +472,13 @@ export function ChangeBriefingPage() {
       </>}
     />
     {/* The stage takes the page's one stage frame, as every other first-run stage does, so it fits a 720-high window. */}
-    <div ref={digestRef} hidden={view !== 'digest'} className={sourceMissing ? STAGE_FRAME : `${PAGE_FRAME} flex flex-1 flex-col gap-10`}>
-      {view === 'digest' && !sourceMissing && periodBar}
-      {view === 'digest' && sourceMissing && <BriefingRepositoryStage ungrantedRoot={ungrantedRoot} untrackedProject={ungrantedRoot ? null : untrackedProject} startGit={startGit} onChoose={() => void chooseRepository(ungrantedRoot)} onChooseOther={() => void chooseRepository()} />}
+    <div ref={digestRef} hidden={view !== 'digest'} className={sourceMissing && !recheckListed ? STAGE_FRAME : `${PAGE_FRAME} flex flex-1 flex-col gap-10`}>
+      {view === 'digest' && vault.handle && <RecheckSection {...recheck} />}
+      {view === 'digest' && !sourceMissing && <div className="space-y-3">
+        <h2 data-testid="change-digest-title" className="text-title font-[var(--font-weight-strong)]">{t('digestTitle')}</h2>
+        {periodBar}
+      </div>}
+      {view === 'digest' && sourceMissing && <BriefingRepositoryStage secondary={recheckListed} ungrantedRoot={ungrantedRoot} untrackedProject={ungrantedRoot ? null : untrackedProject} startGit={startGit} onChoose={() => void chooseRepository(ungrantedRoot)} onChooseOther={() => void chooseRepository()} />}
       {view === 'digest' && digestStatus === 'loading' && <div className={`${PAGE_STAGE_FILL} relative`}>
         <WaitStage mark="reading" delayed data-testid="briefing-status" className={PAGE_WAIT_LIFT} title={t('loading')} />
       </div>}

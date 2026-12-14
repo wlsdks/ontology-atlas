@@ -62,11 +62,13 @@ async function renderEdit() {
 }
 
 describe("ProjectForm create layout", () => {
-  it("starts with only the four required fields expanded", () => {
+  it("starts with only the three required fields expanded, and asks for no category", () => {
     renderCreate();
-    for (const label of [fields.name, fields.category, fields.status, fields.description]) {
+    for (const label of [fields.name, fields.status, fields.description]) {
       expect(screen.getByLabelText(label)).toBeInTheDocument();
     }
+    // Status says where a new project stands; its category keeps the default, editable later.
+    expect(screen.queryByLabelText(fields.category)).not.toBeInTheDocument();
   });
 
   it("keeps optional fields off a new project's form", () => {

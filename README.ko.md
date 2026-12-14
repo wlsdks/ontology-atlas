@@ -7,7 +7,7 @@
   </picture>
 </h1>
 
-<p align="center"><strong>AI 에이전트가 코드를 바꿔도 내 시스템을 계속 이해하세요.</strong></p>
+<p align="center"><strong>코딩 에이전트가 끝냈다고 한 뒤, 무엇을 다시 볼지 기능 단위로. 내 저장소의 마크다운 지도로.</strong></p>
 
 <p align="center">
   코드가 무엇을 하고 왜 그렇게 생겼는지 담은 지도를 저장소 안 마크다운으로 남겨요.<br />

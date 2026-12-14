@@ -218,6 +218,12 @@
     "commandBarAriaLabel": "지도 도구",
     "activityGroupAriaLabel": "에이전트 활동"
   },
+  "recheckLine": {
+    "due": "다시 볼 개념 {total}개 · 확인 후 바뀜 {changed} · 결정 필요 {raised}",
+    "unmeasured": "아직 코드와 대조하지 않았어요 · 코드 폴더 연결",
+    "dueShort": "다시 볼 개념 {total}개",
+    "connect": "코드 폴더 연결"
+  },
   "empty": {
     "noMatchesTitle": "필터에 맞는 개념 없음",
     "noMatchesBody": "검색어, 깊이, 허브 필터 때문에 개념과 프로젝트가 숨겨졌어요.",

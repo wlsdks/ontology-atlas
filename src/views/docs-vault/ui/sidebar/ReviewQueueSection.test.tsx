@@ -1,6 +1,10 @@
 import { render, screen } from '@testing-library/react';
+import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
+vi.mock('@/shared/ui/routing/link', () => ({
+  Link: ({ to, children, ...rest }: { to: string; children: ReactNode }) => <a href={to} {...rest}>{children}</a>,
+}));
 import { ReviewQueueSection } from './ReviewQueueSection';
 
 type T = Parameters<typeof ReviewQueueSection>[0]['t'];
@@ -11,95 +15,27 @@ const t = ((key: string, values?: Record<string, unknown>) =>
 
 describe('ReviewQueueSection', () => {
   it('draws nothing at all when nothing is waiting', () => {
-    // No "0 waiting" card at the top of the list.
-    const { container } = render(
-      <ReviewQueueSection rows={[]} selectedSlug={null} onSelect={vi.fn()} t={t} />,
-    );
+    // No "0 waiting" row at the top of the list.
+    const { container } = render(<ReviewQueueSection rows={[]} t={t} />);
     expect(container.firstChild).toBeNull();
   });
 
-  it('keeps the two reasons in separate groups with their own counts', () => {
+  it('is one row that counts every waiting document and opens Changes, where they are listed', () => {
     render(
       <ReviewQueueSection
         rows={[
           { slug: 'capabilities/a', title: 'A', reason: 'raised', note: 'Who owns this boundary?' },
           { slug: 'capabilities/b', title: 'B', reason: 'changed-since-review', reviewedBy: 'dana' },
+          { slug: 'capabilities/c', title: 'C', reason: 'unverifiable' },
         ]}
         selectedSlug={null}
         onSelect={vi.fn()}
         t={t}
       />,
     );
-    // Two kinds of work stay two rows.
-    expect(screen.getByText('review.raisedHeader:1')).toBeInTheDocument();
-    expect(screen.getByText('review.changedHeader:1')).toBeInTheDocument();
-  });
-
-  it("shows the agent's own sentence so a row can be triaged without opening it", () => {
-    render(
-      <ReviewQueueSection
-        rows={[{ slug: 'capabilities/a', title: 'A', reason: 'raised', note: 'Who owns this boundary?' }]}
-        selectedSlug={null}
-        onSelect={vi.fn()}
-        t={t}
-      />,
-    );
-    expect(screen.getByText('Who owns this boundary?')).toBeInTheDocument();
-  });
-
-  it('names who confirmed a drifted node, because that is who has to look again', () => {
-    render(
-      <ReviewQueueSection
-        rows={[{ slug: 'capabilities/b', title: 'B', reason: 'changed-since-review', reviewedBy: 'dana' }]}
-        selectedSlug={null}
-        onSelect={vi.fn()}
-        t={t}
-      />,
-    );
-    expect(screen.getByText('review.changedBy:dana')).toBeInTheDocument();
-  });
-
-  it('keeps an unverifiable approval as its own group, not folded into either answer', () => {
-    render(
-      <ReviewQueueSection
-        rows={[
-          { slug: 'capabilities/a', title: 'A', reason: 'changed-since-review' },
-          { slug: 'capabilities/b', title: 'B', reason: 'unverifiable' },
-        ]}
-        selectedSlug={null}
-        onSelect={vi.fn()}
-        t={t}
-      />,
-    );
-    // "Could not be checked" is neither fine nor drifted.
-    expect(screen.getByText('review.unverifiableHeader:1')).toBeInTheDocument();
-    expect(screen.getByText('review.changedHeader:1')).toBeInTheDocument();
-    expect(screen.getByText('review.unverifiablePlain')).toBeInTheDocument();
-  });
-
-  it('selects the document the row names', async () => {
-    const onSelect = vi.fn();
-    render(
-      <ReviewQueueSection
-        rows={[{ slug: 'capabilities/a', title: 'A', reason: 'raised' }]}
-        selectedSlug={null}
-        onSelect={onSelect}
-        t={t}
-      />,
-    );
-    screen.getByRole('button', { name: /A/ }).click();
-    expect(onSelect).toHaveBeenCalledWith('capabilities/a');
-  });
-
-  it('marks the open row as current so the list and the canvas agree', () => {
-    render(
-      <ReviewQueueSection
-        rows={[{ slug: 'capabilities/a', title: 'A', reason: 'raised' }]}
-        selectedSlug="capabilities/a"
-        onSelect={vi.fn()}
-        t={t}
-      />,
-    );
-    expect(screen.getByRole('button', { name: /A/ })).toHaveAttribute('aria-current', 'true');
+    const link = screen.getByTestId('docs-review-queue-hub-link');
+    expect(link).toHaveAttribute('href', '/$locale/changes/');
+    expect(link).toHaveTextContent('review.hubLink:3');
+    expect(screen.queryByText('A')).toBeNull();
   });
 });

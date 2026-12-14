@@ -1,13 +1,13 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
-import { createTranslator, IntlProvider } from 'use-intl';
+import { render, screen, within } from '@testing-library/react';
+import { IntlProvider } from 'use-intl';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import enMessages from '../../../../messages/en.json';
-import { GITHUB_REPO_URL, MAKER_LINKEDIN_URL } from '@/shared/config/site/social-links';
-import { DEMO_CLIPS } from '../model/demo-clips';
-import { FAQ_KEYS } from '../model/faq';
-import { linuxArgument } from '../model/linux-argument';
-import { LINUX_SHIPPED } from '@/shared/config/site/release-platforms.generated';
+import enDownload from '../../../../messages/en/download.json';
+import jaDownload from '../../../../messages/ja/download.json';
+import koDownload from '../../../../messages/ko/download.json';
+import zhDownload from '../../../../messages/zh/download.json';
+import { GITHUB_REPO_URL } from '@/shared/config/site/social-links';
 import { RELEASE_VERSION } from '../lib/release/release-facts';
 import { DownloadPage } from './DownloadPage';
 import { TrustLine } from './release/TrustLine';
@@ -130,6 +130,8 @@ function renderDownloadPage() {
   return render(<IntlWrapper>{<DownloadPage />}</IntlWrapper>);
 }
 
+const DOWNLOAD_CATALOGUES = { en: enDownload, ko: koDownload, ja: jaDownload, zh: zhDownload };
+
 describe('DownloadPage', () => {
   beforeEach(() => {
     mocks.release = {
@@ -166,17 +168,14 @@ describe('DownloadPage', () => {
   });
 
   describe('before a release is published', () => {
-    it('names the current repo version — not the stale generated tag — while unpublished', () => {
+    it('names no version and no file facts, leaving them to /download', () => {
       renderDownloadPage();
 
-      const facts = screen.getByTestId('gateway-facts');
-      expect(facts).toHaveTextContent(
-        new RegExp(`v${RELEASE_VERSION.replace(/\./g, '\\.')}`),
-      );
-      expect(facts).toHaveTextContent(/not published yet/i);
-      expect(facts).not.toHaveTextContent('v0.9.0-stale');
-      expect(facts).not.toHaveTextContent(/SHA-256/);
-      expect(facts).not.toHaveTextContent(/DMG/);
+      const main = screen.getByRole('main');
+      expect(main).not.toHaveTextContent(`v${RELEASE_VERSION}`);
+      expect(main).not.toHaveTextContent('v0.9.0-stale');
+      expect(main).not.toHaveTextContent(/SHA-256/);
+      expect(screen.getByTestId('gateway-hero-all-files')).toHaveAttribute('href', '/download/');
     });
 
     it('makes the sample map the strongest action while nothing is published', () => {
@@ -214,7 +213,6 @@ describe('DownloadPage', () => {
       expect(appleSilicon).toHaveTextContent(/Download for Apple Silicon/i);
       // 13,002,342 B in decimal MB, as Finder reports.
       expect(appleSilicon).toHaveTextContent(/13\.0 MB/);
-      expect(screen.getAllByText(/macOS 14 or later · Apple Silicon/).length).toBeGreaterThan(0);
       expect(filledIds()).toEqual(['gateway-hero-cta', 'gateway-closing-cta']);
     });
 
@@ -277,14 +275,8 @@ describe('DownloadPage', () => {
           expect.stringMatching(/_windows_x64-setup\.exe$/),
         );
         expect(primary).toHaveTextContent(/21\.5 MB/);
-        expect(screen.getAllByText(/Unsigned beta: SmartScreen/i)).toHaveLength(2);
-        expect(screen.getByTestId('gateway-closing-trust')).toHaveTextContent(
-          enMessages.download.trustLineWindows,
-        );
-        // The checksum is the Windows file's, and it opens the release page.
-        const sha = screen.getByTestId('gateway-facts-sha');
-        expect(sha).toHaveAccessibleName(/_windows_x64-setup\.exe/);
-        expect(sha).toHaveTextContent('cccccccc…cccccccc');
+        expect(screen.getAllByText(/Unsigned beta: SmartScreen/i)).toHaveLength(1);
+        expect(screen.getByTestId('gateway-hero-trust')).toHaveTextContent(enMessages.download.trustLineWindows);
 
         const mac = screen.getByTestId('gateway-hero-mac');
         expect(mac.className).not.toMatch(/--color-indigo-brand/);
@@ -326,12 +318,10 @@ describe('DownloadPage', () => {
         for (const scope of ['hero', 'closing'] as const) {
           expect(screen.getByTestId(`gateway-${scope}-github`)).toHaveAttribute('href', GITHUB_REPO_URL);
         }
-        expect(screen.queryByTestId('gateway-facts-sha')).not.toBeInTheDocument();
         expect(screen.queryByText('DMG')).not.toBeInTheDocument();
 
         expect(screen.getByTestId('gateway-hero-cta')).toHaveAttribute('href', '/sample/');
         expect(screen.getByTestId('gateway-hero-trust')).toHaveTextContent(enMessages.download.trustLineHandheld);
-        expect(screen.getByTestId('gateway-closing-trust')).toHaveTextContent(enMessages.download.trustLineHandheld);
         expect(screen.queryByText(/Checked by Apple/i)).not.toBeInTheDocument();
       } finally {
         delete (navigator as { userAgent?: string }).userAgent;
@@ -340,109 +330,81 @@ describe('DownloadPage', () => {
   });
 
 
-  /* The only slots left for the signing fact, so this is its last line of defence. */
-  it('states the signing status that is true today, once in the hero and once in the closing', () => {
+  /* The bar is the only slot left for the signing fact, so this is its last line of defence. */
+  it('states the signing status that is true today, once, in the hero window\'s bar', () => {
     publishRelease();
     renderDownloadPage();
 
-    expect(within(screen.getByTestId('gateway-hero')).getAllByText(/Checked by Apple/i)).toHaveLength(1);
-    expect(screen.getAllByText(/Checked by Apple/i)).toHaveLength(2);
+    expect(within(screen.getByTestId('gateway-hero-bar')).getAllByText(/Checked by Apple/i)).toHaveLength(1);
+    expect(screen.getAllByText(/Checked by Apple/i)).toHaveLength(1);
+    expect(screen.queryByTestId('gateway-closing-trust')).toBeNull();
 
     expect(screen.queryByText(/Not signed yet/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Open Anyway/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/certificate pending/i)).not.toBeInTheDocument();
-    expect(screen.queryByText(/Release gate requires/i)).not.toBeInTheDocument();
   });
 
-  it('links the hash to the release page, which lists the file with its .sha256 beside it', () => {
+  it('marks the Windows file unsigned wherever it is offered', () => {
     publishRelease();
+    publishWindowsRelease();
     renderDownloadPage();
 
-    const sha = screen.getByTestId('gateway-facts-sha');
-    expect(sha).toHaveAttribute('href', `https://github.com/wlsdks/ontology-atlas/releases/tag/v${RELEASE_VERSION}`);
-    expect(sha).toHaveAttribute('target', '_blank');
-    expect(sha).toHaveAccessibleName(
-      `The checksum file for ontology-atlas_${RELEASE_VERSION}_aarch64.dmg on the release page`,
-    );
-    expect(sha).toHaveTextContent('aaaaaaaa…aaaaaaaa');
-  });
-
-  it('offers no hash link while nothing is published', () => {
-    renderDownloadPage();
-
-    expect(screen.queryByTestId('gateway-facts-sha')).not.toBeInTheDocument();
-  });
-
-  it('ends on the screens and a colophon of reading links, license, stack and trademarks', () => {
-    publishRelease();
-    renderDownloadPage();
-
-    for (const id of ['gateway-evidence-section', 'gateway-agents-section', 'download-closing-band']) {
-      expect(screen.queryByTestId(id)).not.toBeInTheDocument();
+    for (const scope of ['hero', 'closing'] as const) {
+      expect(screen.getByTestId(`gateway-${scope}-windows`)).toHaveTextContent(enMessages.download.windowsUnsignedShort);
     }
-    expect(document.querySelector('[data-gateway-stage]')).toBeNull();
+  });
+
+  it('leaves versions and checksums to /download', () => {
+    publishRelease();
+    renderDownloadPage();
+
+    expect(screen.getByRole('main')).not.toHaveTextContent(/SHA-256|aaaaaaaa/);
+    expect(screen.getByTestId('gateway-hero-all-files')).toHaveAttribute('href', '/download/');
+  });
+
+  it('ends on a colophon of reading links, license, stack and trademarks, with no pause control', () => {
+    renderDownloadPage();
+
     const footer = screen.getByTestId('download-bottom-band').querySelector('footer')!;
-    expect(footer).not.toHaveTextContent(/only after clearing|Defender scan/i);
     expect(footer).toHaveTextContent(enMessages.footer.license);
     expect(footer).toHaveTextContent(enMessages.footer.stack);
     expect(footer).toHaveTextContent(enMessages.footer.trademarks);
+    expect(screen.queryByTestId('gateway-footer-motion-toggle')).toBeNull();
   });
 
-  // Scoped to Atlas: the updater and a connected agent do use the network.
-  it('keeps no sign-up in the hero and the no-backend fact in one FAQ answer', () => {
-    publishRelease();
+  it('keeps the claims a cut must not take: what leaves the computer, the declared line, the path and undo', () => {
     renderDownloadPage();
 
-    // The lead and the FAQ answer carry the same checked words; no other block restates them.
-    expect(within(screen.getByTestId('gateway-hero')).getAllByText(/No sign-up/i)).toHaveLength(1);
-    expect(within(screen.getByTestId('gateway-hero')).getAllByText(/no backend of its own/i)).toHaveLength(1);
-    expect(within(screen.getByTestId('gateway-faq-section')).getAllByText(/no backend of its own/i)).toHaveLength(1);
-    expect(screen.getAllByText(/no backend of its own/i)).toHaveLength(2);
-    expect(screen.queryByText(/nothing sent to a server/i)).not.toBeInTheDocument();
-    // Chromium on the web does open a folder.
-    expect(
-      screen.queryByText(/never opens or edits your folders/i),
-    ).not.toBeInTheDocument();
+    const { loop, leaves } = enMessages.download;
+    const main = screen.getByRole('main');
+    for (const row of Object.values(leaves.rows)) {
+      expect(main).toHaveTextContent(row.what);
+      expect(main).toHaveTextContent(row.where);
+    }
+    expect(main).toHaveTextContent(loop.rows.marks.body);
+    expect(main).toHaveTextContent(loop.rows.write.body);
+    expect(loop.rows.marks.body).toMatch(/declared relationship/);
+    expect(loop.rows.write.body).toMatch(/full path/);
+    expect(loop.rows.write.body).toMatch(/Undo/);
+    expect(screen.getAllByText(/no backend of its own/i)).toHaveLength(1);
+    expect(screen.getByTestId('gateway-leaves-guide')).toHaveTextContent('Data, privacy and safety');
   });
 
-  it('puts the maker contact in the closing, a profile link of the person behind the page', () => {
-    renderDownloadPage();
-
-    const link = within(screen.getByTestId('gateway-closing')).getByTestId('gateway-closing-contact-link');
-    expect(link).toHaveAttribute('href', MAKER_LINKEDIN_URL);
-    expect(link.getAttribute('rel')?.split(' ')).toEqual(expect.arrayContaining(['me', 'noreferrer']));
-    expect(link).toHaveTextContent(enMessages.footer.contact.link);
-    expect(screen.getByTestId('download-bottom-band')).not.toHaveTextContent(enMessages.footer.contact.lead);
-  });
-
-  it('shows every FAQ answer whole, in the words the FAQPage markup quotes', () => {
-    renderDownloadPage();
-
-    const rows = within(screen.getByTestId('gateway-faq-section')).getAllByRole('listitem');
-    expect(rows).toHaveLength(FAQ_KEYS.length);
-    const t = createTranslator({ locale: 'en', messages: enMessages, namespace: 'download.faq.items' });
-    rows.forEach((row, index) => {
-      const key = FAQ_KEYS[index];
-      expect(within(row).getByRole('heading', { level: 3 })).toHaveTextContent(t(`${key}.q`));
-      expect(row.querySelector('p')!.textContent).toBe(t(`${key}.a`, { linux: linuxArgument(LINUX_SHIPPED) }));
-    });
-    const privacyRow = rows[FAQ_KEYS.indexOf('privacy')];
-    expect(privacyRow).toHaveTextContent(enMessages.download.faq.items.privacy.updates);
-  });
-
-  it.each([
-    ['a Mac', 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Safari/605.1.15'],
-    ['Windows', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126.0.0.0 Safari/537.36'],
-    ['Linux', 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/126.0.0.0 Safari/537.36'],
-    ['a phone', 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148'],
-  ])('names the update check under the lead for %s', (_visitor, userAgent) => {
-    publishRelease();
-    Object.defineProperty(navigator, 'userAgent', { value: userAgent, configurable: true });
-    renderDownloadPage();
-
-    expect(within(screen.getByTestId('gateway-hero')).getByTestId('gateway-hero-network')).toHaveTextContent(
-      enMessages.download.hero.network,
-    );
+  it('never says a mark follows an agent run, in any language', () => {
+    /** A sentence that names a mark and a run together; Japanese and Chinese end sentences with 。 */
+    const MARK_AND_RUN = {
+      en: [/\bmark/i, /\brun\b/i],
+      ko: [/표시/, /실행/],
+      ja: [/印/, /実行/],
+      zh: [/标出/, /运行/],
+    } as const;
+    const strings = (value: unknown): string[] =>
+      typeof value === 'string' ? [value] : value && typeof value === 'object' ? Object.values(value).flatMap(strings) : [];
+    for (const [locale, catalogue] of Object.entries(DOWNLOAD_CATALOGUES)) {
+      const [mark, run] = MARK_AND_RUN[locale as keyof typeof MARK_AND_RUN];
+      const sentences = strings(catalogue).flatMap((text) => text.split(/(?<=[.!?。])\s*/));
+      expect(sentences.filter((sentence) => mark.test(sentence) && run.test(sentence)), locale).toEqual([]);
+    }
   });
 
   it('tells a Linux visitor with a Linux file what checked it, never Apple', () => {
@@ -455,152 +417,78 @@ describe('DownloadPage', () => {
     expect(screen.getByTestId('trust')).not.toHaveTextContent(/Apple/);
   });
 
-  it('keeps the hosted page focused on app releases instead of browser vault work', () => {
+  it('speaks in one visual language: no game, mascot, canvas, film, FAQ, pause toggle or doors', () => {
     renderDownloadPage();
 
-    expect(screen.queryByRole('link', { name: /Open my markdown folder/i })).not.toBeInTheDocument();
+    const main = screen.getByRole('main');
+    expect(main.querySelector('canvas, video, [data-testid="gateway-build-section"], [data-testid="gateway-doors"]')).toBeNull();
+    expect(main.querySelector('img[src^="/brand/mascot-"]')).toBeNull();
+    expect(main.querySelector('[data-testid="gateway-faq-section"]')).toBeNull();
+    expect(screen.queryByRole('button', { name: /pause/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Pet Moru' })).toBeNull();
   });
 
-  it('does not stack a second landing page under the hero', () => {
-    renderDownloadPage();
-
-    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
-    expect(screen.queryByText(/Until we all finally/i)).not.toBeInTheDocument();
-    expect(screen.queryByText(/Write a markdown file per piece/i)).not.toBeInTheDocument();
-    expect(screen.queryByText(/One folder, three views/i)).not.toBeInTheDocument();
-  });
-
-  it('walks decision → the two sections → app window → the build → screens → the steps → the source → colophon', () => {
+  it('walks headline → the window and its bar → the loop → the organization row → what leaves → the closing → colophon', () => {
     publishRelease();
     renderDownloadPage();
 
-    const heading = screen.getByRole('heading', { level: 1 });
-    const primaryCta = screen.getByTestId('gateway-hero-cta');
-    const doors = screen.getByTestId('gateway-doors');
-    const build = screen.getByTestId('gateway-build-section');
-    const steps = screen.getByTestId('gateway-start-steps');
-    const source = screen.getByTestId('gateway-source-repository');
-    const demo = screen.getByTestId('demo-stage');
-    const library = screen.getByTestId('gateway-library-capture');
-    const colophon = screen.getByTestId('download-bottom-band');
-
-    for (const [earlier, later] of [
-      [heading, primaryCta],
-      [primaryCta, doors],
-      [doors, demo],
-      [demo, build],
-      [build, library],
-      [library, steps],
-      [steps, source],
-      [source, colophon],
-    ] as const) {
-      expect(
-        earlier.compareDocumentPosition(later) & Node.DOCUMENT_POSITION_FOLLOWING,
-      ).toBeTruthy();
+    const order = [
+      screen.getByRole('heading', { level: 1 }),
+      screen.getByTestId('gateway-hero-window'),
+      screen.getByTestId('gateway-hero-cta'),
+      screen.getByTestId('gateway-loop'),
+      screen.getByTestId('gateway-organization'),
+      screen.getByTestId('gateway-leaves'),
+      screen.getByTestId('gateway-closing'),
+      screen.getByTestId('download-bottom-band'),
+    ];
+    for (let index = 1; index < order.length; index += 1) {
+      expect(order[index - 1]!.compareDocumentPosition(order[index]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     }
-  });
-
-  it('shows the folder’s other screens on one stage, in the rail’s order, swapped in place, without the filmed Harness', () => {
-    renderDownloadPage();
-
-    const stage = screen.getByTestId('gateway-screens-stage');
-    const tabs = screen.getAllByRole('tab').filter((tab) => stage.contains(tab));
-    expect(tabs.map((tab) => tab.textContent)).toEqual([
-      'Wiki',
-      'Automations',
-      enMessages.navRail.projects,
-      enMessages.navRail.changes,
-      'Git',
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+    expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.id)).toEqual([
+      'gateway-loop-title',
+      'gateway-organization-title',
+      'gateway-leaves-title',
+      'gateway-closing-title',
     ]);
-    expect(screen.queryByTestId('gateway-architecture-section')).toBeNull();
-
-    for (const tab of tabs) {
-      expect(document.getElementById(tab.getAttribute('aria-controls')!)).not.toBeNull();
-    }
-
-    const library = screen.getByTestId('gateway-library-section');
-    expect(library).toHaveAttribute('data-state', 'active');
-    expect(library.querySelector('img')?.getAttribute('src')).toMatch(/\/gateway\/library\.en\.webp$/);
-    const door = (id: string) => screen.getByTestId(`gateway-${id}-door`);
-    expect(door('library')).toHaveAttribute('href', '/library/');
-    expect(door('library').parentElement).toHaveAttribute('data-state', 'active');
-
-    fireEvent.click(screen.getByTestId('gateway-screens-tab-git'));
-    const git = screen.getByTestId('gateway-git-section');
-    expect(git).toHaveAttribute('data-state', 'active');
-    expect(door('git')).toHaveAttribute('href', '/git/');
-    expect(door('git')).toHaveTextContent('Open Git');
-    expect(door('git').parentElement).toHaveAttribute('data-state', 'active');
-    expect(library).toHaveAttribute('data-state', 'leaving');
-
-    fireEvent.keyDown(screen.getByTestId('gateway-screens-tab-git'), { key: 'Home' });
-    expect(library).toHaveAttribute('data-state', 'active');
   });
 
-  it('renders the catalogue headline, lead and network line in their semantic slots', () => {
+  it('puts the headline over one real window, captioned, its picture named by its alt', () => {
     renderDownloadPage();
 
-    const heading = screen.getByRole('heading', { level: 1 });
-    const { titleLine1, titleLine2, lead, network } = enMessages.download.hero;
-
-    expect(heading).toHaveAccessibleName(`${titleLine1} ${titleLine2}`);
-    expect(screen.getByText(lead).tagName).toBe('P');
-    const networkLine = screen.getByTestId('gateway-hero-network');
-    expect(networkLine).toHaveTextContent(network);
-    expect(screen.getByText(lead).compareDocumentPosition(networkLine) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const { hero } = enMessages.download;
+    expect(screen.getByRole('heading', { level: 1 })).toHaveAccessibleName(`${hero.titleLine1} ${hero.titleLine2}`);
+    const window = screen.getByTestId('gateway-hero-window');
+    expect(screen.getByTestId('gateway-hero-picture-window')).toHaveAttribute('src', '/gateway/hero-window.en.webp');
+    expect(screen.getByTestId('gateway-hero-picture-window')).toHaveAccessibleName(hero.window.alt);
+    expect(screen.getByTestId('gateway-hero-picture-narrow')).toHaveAttribute('src', '/gateway/hero-window-narrow.en.webp');
+    expect(screen.getByTestId('gateway-hero-picture-narrow')).toHaveAccessibleName(hero.window.narrowAlt);
+    expect(screen.getByTestId('gateway-hero-lead')).toHaveTextContent(hero.lead);
+    const bar = within(window).getByTestId('gateway-hero-bar');
+    expect(bar.firstElementChild).toHaveTextContent(hero.window.caption);
+    expect(within(bar).getByTestId('gateway-hero-trust')).toBeInTheDocument();
+    expect(within(bar).getByTestId('gateway-hero-all-files')).toBeInTheDocument();
   });
 
-  it('stacks Codebase then the organization folder, each a section named by its title, with a picture and a caption', () => {
+  it('names the organization folder in one row with its picture and caption', () => {
     renderDownloadPage();
 
-    const { doors } = enMessages.download;
-    const sections = [screen.getByTestId('gateway-door-code'), screen.getByTestId('gateway-door-fde')];
-    expect(sections[0]!.compareDocumentPosition(sections[1]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(screen.getByRole('region', { name: doors.code.title })).toBe(sections[0]);
-    expect(screen.getByRole('region', { name: doors.fde.title })).toBe(sections[1]);
-    for (const [section, door] of [[sections[0]!, doors.code], [sections[1]!, doors.fde]] as const) {
-      expect(within(section).getByRole('img')).toHaveAccessibleName(door.alt);
-      expect(section.querySelector('figcaption')).toHaveTextContent(door.caption);
-      expect(within(section).getAllByRole('listitem')).toHaveLength(3);
-    }
-    expect(within(sections[0]!).getByRole('img').getAttribute('src')).toBe('/gateway/map.en.webp');
-    expect(within(sections[1]!).getByRole('img').getAttribute('src')).toBe('/gateway/organization-map.en.webp');
-  });
-
-  /** Checks only the seconds, never the human-written sentence (`.claude/rules/documentation.md`). */
-  it('states the attached clip at the registry length', () => {
-    renderDownloadPage();
-
-    const note = screen.getByTestId('demo-provisional-note');
-    expect(note).toHaveTextContent(new RegExp(`${DEMO_CLIPS[0].seconds}s`, 'i'));
-  });
-
-  it('names exactly one version while no build is out', () => {
-    renderDownloadPage();
-
-    const facts = screen.getByTestId('gateway-facts');
-    expect(facts).toHaveTextContent(`v${RELEASE_VERSION}`);
-    expect(facts).not.toHaveTextContent('v0.9.0-stale');
+    const { fde } = enMessages.download.doors;
+    const row = screen.getByRole('region', { name: fde.title });
+    expect(row).toHaveTextContent(fde.body);
+    expect(within(row).getByRole('img')).toHaveAccessibleName(fde.alt);
+    expect(within(row).getByRole('img')).toHaveAttribute('src', '/gateway/organization-map.en.webp');
+    expect(row).toHaveTextContent(fde.caption);
+    expect(within(row).getByTestId('gateway-organization-figure')).toHaveAccessibleDescription(fde.caption);
   });
 
   describe('the page chrome', () => {
-    it('keeps compass identity in chrome and one Moru to play with, beside the build section', () => {
+    it('keeps compass identity in chrome', () => {
       mocks.pathname = '/download';
       renderDownloadPage();
 
-      expect(screen.getByTestId('gateway-brand-mark')).toHaveAttribute(
-        'src',
-        '/brand/atlas-symbol.png',
-      );
-      const build = screen.getByTestId('gateway-build-section');
-      const companion = within(build).getByRole('button', { name: 'Pet Moru' });
-      // The way into Moru's game sits beside the build section; the closing's Moru is a picture with no button.
-      expect(within(build).getByTestId('gateway-moru-play')).toHaveAttribute('aria-haspopup', 'dialog');
-      expect(within(screen.getByTestId('gateway-hero')).queryByRole('button', { name: 'Pet Moru' })).toBeNull();
-      expect(within(screen.getByTestId('gateway-closing')).queryAllByRole('button')).toEqual([]);
-      fireEvent.contextMenu(companion);
-      fireEvent.click(screen.getByRole('menuitem', { name: 'Pause Moru animation' }));
-      expect(companion).toHaveAttribute('data-moru-paused', 'true');
+      expect(screen.getByTestId('gateway-brand-mark')).toHaveAttribute('src', '/brand/atlas-symbol.png');
     });
 
     it('names the page in the breadcrumb at /download', () => {

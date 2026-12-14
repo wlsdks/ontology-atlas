@@ -11,19 +11,14 @@
  * namespaces their client modules ask for differ in either direction.
  */
 export const GATEWAY_MESSAGE_PATHS = [
-  'agentConnect',
   'conceptReach',
   'download',
   'edgeTypes',
-  'featuresMisc.vaultDiffToaster',
   'footer',
   'gatewayNav',
-  'harness',
   'kinds',
   'locale',
   'mapEntry',
-  'moru',
-  'navRail',
   'sampleMap',
   'topology.canvas',
   'topology.controls',

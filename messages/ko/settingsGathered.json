@@ -17,6 +17,9 @@
     "reliefKeywords": "입체 높이 기울기 칸 의존 육각 relief"
   },
   "workshop": {
+    "openLabel": "작업실 열기",
+    "openCaption": "코드 폴더의 레일에는 작업실이 없어요. 여기서 열거나 g w로 열어요.",
+    "openKeywords": "작업실 열기 워크트리 세션 방 단축키 workshop g w",
     "arrangeGroup": "늘어놓기",
     "arrangeLabel": "보기 기준",
     "arrangeCaption": "폴더마다 방 하나, 또는 세션마다 블록 하나로 보여 줘요.",

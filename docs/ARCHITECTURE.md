@@ -522,9 +522,7 @@ scan and is the only place problems are decided: a missing hook script, or Codex
 over its default limit; `hookEventStep` in `entities/agent-files` is the one hook-event table.
 `useHarnessSetupModel` applies the tool chip, and `HarnessSectionView` draws one section tab: its
 problems block, one table grouped by kind and the selected row's detail with an 8-line excerpt
-and Show all; marks, cause chain and config preview are pure modules in `lib/`. The download
-page's harness film plays the same header, chip and `HarnessSectionView` on an example repository
-in an inert window, so its presses neither scroll nor focus the host page.
+and Show all; marks, cause chain and config preview are pure modules in `lib/`.
 It reads files only, through the installed app's read-only harness commands
 (`src-tauri/src/harness_source/`), which serve only the connected repository's allowlisted harness
 files, and a refused read is named instead of drawing a shorter list.
@@ -563,7 +561,7 @@ same Vite bundle into a WebView. Nothing is forked, and nothing should be.
 public pages prerendered, and `src-tauri/target/desktop-frontend`
 (`frontendDist`) is the installed app's. The app folder leaves out what the
 website alone serves: the files in `scripts/lib/web/website-only-files.mjs`
-(the gateway's videos and screenshots, Open Graph images, `llms*.txt`, the
+(the gateway's screenshots, Open Graph images, `llms*.txt`, the
 sitemap and `robots.txt`) and the code of the `/overview`, `/download` and
 `/sample` pages, since the app's router is built from
 `src/app/app-route-tree.gen.ts`, the route tree generated without those three
@@ -1227,7 +1225,7 @@ app's route tree has no `/sample`, like `/overview` and `/download`.
                            pages /project/[slug] and /project/[slug]/edit existed only for
                            bundled samples and are removed
 /overview                  the website's home and canonical page: what Atlas does, the
-                           visitor's download button, the films, FAQ. Website only
+                           visitor's download button, the recorded take, FAQ. Website only
 /download                  one release's files: a card per platform, every file's full SHA-256
                            and build record, and the commands to check a file on each system,
                            all from the generated release facts. Old /download#faq-style
@@ -1298,8 +1296,10 @@ Its finite mascot consumes that same feed and appears in the status lane only
 for observed read/completion events; it adds no polling or idle simulation.
 
 **One piece of code decides which nav item is active; each screen size shows a
-different list of buttons.** The desktop rail shows Map,
-Architecture, Wiki, Unknowns, Projects, Agents, Changes and Git. Agents carries
+different list of buttons.** The desktop rail shows Map, Changes, Unknowns,
+Overview and Wiki, then after a gap Agents, Harness and Git (`RAIL_ORDER`,
+`RAIL_WORK_GROUP`); each tile names its job in a one-line hint on hover and focus
+(`navRail.hints`). Agents carries
 three body tabs, `agents`, `models` and `mcp`, addressed by `?tab=`. The mobile bottom
 bar shows Map, Architecture, Wiki and Projects. The Wiki holds Sources and the pages;
 which list shows comes from the open folder's files (`describeVaultShape`;
@@ -1307,7 +1307,7 @@ which list shows comes from the open folder's files (`describeVaultShape`;
 the shortcut sheet and the bottom bar), never a setting. That codebase rail has no
 Automations or Work status tile: both pages open by address and by `g u` and `g w`, with no
 tile active, so a scheduled run's ring has no tile there. Without a folder, a page that
-opens without one keeps a rail of Wiki, Agents and Changes
+opens without one keeps a rail of Changes, Wiki and Agents
 (`FOLDER_OPTIONAL_RAIL_DESTINATIONS`). A folder is a codebase folder or an
 organization folder: any concept document makes it a codebase folder, and an empty
 folder or none shows that rail. A folder with only wiki pages shows Wiki, Automations,

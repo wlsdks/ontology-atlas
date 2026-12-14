@@ -15,12 +15,14 @@ merging, and instruction integrity".
 ## Language
 
 Contributor prose is English. Han, kana and Hangul appear only as
-`display_<locale>` data, inside `templates/starter-vault/<locale>/**` and
-`templates/organization/<locale>/**`, in the
+`display_<locale>` data, inside `templates/starter-vault/<locale>/**`,
+`templates/organization/<locale>/**` and a bundled sample's overlay
+`samples/<name>.<locale>/**`, in the
 localized READMEs (`README.{ko,ja,zh}.md`), in the guide's translations
 (`docs-i18n/guide/{ko,ja,zh}/`), and in the labels of `README.md`'s language
 switcher links. The localized READMEs follow `README.md` section for section,
-and a guide translation its `docs/guide/` chapter. The rule covers strings a program prints:
+a guide translation its `docs/guide/` chapter, and a sample overlay file the
+English file at the same path. The rule covers strings a program prints:
 `pnpm source:language` holds `scripts/**` and `mcp/**` at zero, and the
 matcher data in `src-tauri/crates/document-absorption/src/` is the `display_ko` exception.
 `pnpm docs:language` ratchets the remaining scopes.

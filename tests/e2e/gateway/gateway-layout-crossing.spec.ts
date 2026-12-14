@@ -38,7 +38,8 @@ test.describe("website page crossing", () => {
     await expect(page.getByTestId("gateway-hero").locator("h1")).toBeVisible();
     await markDocument(page);
 
-    await page.getByTestId("gateway-other-sample").click();
+    // The hero's sample-map control: the call to action before a release, the outlined one after.
+    await page.getByTestId("gateway-hero").locator('a[href$="/sample/"]').first().click();
     await expect(page).toHaveURL(/\/ko\/sample\/?$/);
     await expect(page.getByTestId("ontology-map-canvas")).toBeVisible({ timeout: 20_000 });
     expect(await sameDocument(page), "the press into the sample map did not load the sample's own document").toBe(false);

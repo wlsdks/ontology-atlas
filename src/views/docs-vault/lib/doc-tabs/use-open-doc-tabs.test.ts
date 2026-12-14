@@ -33,7 +33,7 @@ describe("useOpenDocTabs", () => {
   it("restores the previous session's tabs for the vault on its first render", () => {
     seed(["a", "b", "c"]);
     const { result } = renderHook(() =>
-      useOpenDocTabs({ sourceKey: SOURCE, validSlugs: new Set(["a", "b", "c"]) }),
+      useOpenDocTabs({ sourceKey: SOURCE, validSlugs: new Set(["a", "b", "c"]), stored: true }),
     );
     expect(result.current.tabs.map((tab) => tab.slug)).toEqual(["a", "b", "c"]);
     expect(result.current.hydrated).toBe(true);
@@ -44,7 +44,7 @@ describe("useOpenDocTabs", () => {
     seed(["a", "b", "c"]);
     storeActiveDocSlug(SOURCE, "a");
     const { result } = renderHook(() =>
-      useOpenDocTabs({ sourceKey: SOURCE, validSlugs: new Set(["a", "b", "c"]) }),
+      useOpenDocTabs({ sourceKey: SOURCE, validSlugs: new Set(["a", "b", "c"]), stored: true }),
     );
     await act(async () => {});
     expect(result.current.restoredActiveSlug).toBe("a");
@@ -53,7 +53,7 @@ describe("useOpenDocTabs", () => {
   it("remembers an explicit active slug for the current vault", async () => {
     seed(["a", "b"]);
     const { result } = renderHook(() =>
-      useOpenDocTabs({ sourceKey: SOURCE, validSlugs: new Set(["a", "b"]) }),
+      useOpenDocTabs({ sourceKey: SOURCE, validSlugs: new Set(["a", "b"]), stored: true }),
     );
     await act(async () => {});
     act(() => {
@@ -70,6 +70,7 @@ describe("useOpenDocTabs", () => {
       useOpenDocTabs({
         sourceKey: SOURCE,
         validSlugs: new Set(["a", "b", "c", "d"]),
+        stored: true,
       }),
     );
 
@@ -89,7 +90,7 @@ describe("useOpenDocTabs", () => {
     );
     const { result, rerender } = renderHook(
       ({ sourceKey }: { sourceKey: string }) =>
-        useOpenDocTabs({ sourceKey, validSlugs: new Set(["a", "b", "x", "y"]) }),
+        useOpenDocTabs({ sourceKey, validSlugs: new Set(["a", "b", "x", "y"]), stored: true }),
       { initialProps: { sourceKey: SOURCE } },
     );
     await act(async () => {});
@@ -109,7 +110,7 @@ describe("useOpenDocTabs", () => {
   it("adds a new tab and persists it once hydrated", async () => {
     seed(["a"]);
     const { result } = renderHook(() =>
-      useOpenDocTabs({ sourceKey: SOURCE, validSlugs: new Set(["a", "b"]) }),
+      useOpenDocTabs({ sourceKey: SOURCE, validSlugs: new Set(["a", "b"]), stored: true }),
     );
     await act(async () => {});
     act(() => {
@@ -127,6 +128,7 @@ describe("useOpenDocTabs", () => {
         sourceKey: SOURCE,
         validSlugs: new Set(["ontology/a", "README"]),
         visibleSlugs: new Set(["ontology/a"]),
+        stored: true,
       }),
     );
     await act(async () => {});
@@ -143,6 +145,7 @@ describe("useOpenDocTabs", () => {
         sourceKey: SOURCE,
         validSlugs: new Set(["README"]),
         visibleSlugs: new Set(),
+        stored: true,
       }),
     );
     await act(async () => {});
@@ -150,5 +153,20 @@ describe("useOpenDocTabs", () => {
     expect(result.current.tabs).toEqual([]);
     expect(result.current.restoredActiveSlug).toBeNull();
     expect(readStoredDocTabs(SOURCE).map((tab) => tab.slug)).toEqual(["README"]);
+  });
+
+  it("keeps the example's tabs in the screen and writes none to storage", () => {
+    seed(["a"]);
+    const before = JSON.stringify(Object.entries(window.localStorage));
+    const { result } = renderHook(() =>
+      useOpenDocTabs({ sourceKey: SOURCE, validSlugs: new Set(["a", "b"]), stored: false }),
+    );
+    expect(result.current.tabs).toEqual([]);
+    act(() => {
+      result.current.openTab("b", "B");
+      result.current.rememberActiveSlug("b");
+    });
+    expect(result.current.tabs.map((tab) => tab.slug)).toEqual(["b"]);
+    expect(JSON.stringify(Object.entries(window.localStorage))).toBe(before);
   });
 });

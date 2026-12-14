@@ -48,9 +48,22 @@
   "grantAction": "Choose {name}",
   "grantOtherFolder": "You chose {picked}. This ontology folder reads {path}.",
   "grantFailed": "The folder could not be chosen. Press again.",
+  "rebindBody": "Atlas could not confirm this ontology folder's connection to {name}, so none of its files were read. Connect it again to fill this in.",
   "failedMissing": "{path} is not there any more, so none of its files were read and nothing is counted here.",
   "failedUnsupported": "This version of the app reads a connected code folder's harness files on macOS only, so none of {path}'s files were read and nothing is counted here.",
   "failedBody": "Part of {path} could not be read, so nothing is counted here until it can be.",
+  "skipped": {
+    "count": "{count, plural, one {# file not read} other {# files not read}}",
+    "more": "{count} more",
+    "reason": {
+      "notAllowed": "links to a file Atlas does not read",
+      "secret": "links to a secret file",
+      "tooLarge": "too large",
+      "notText": "not text",
+      "changed": "changed while reading",
+      "unreadable": "could not be opened"
+    }
+  },
   "empty": "No agent files",
   "emptyBody": "There is no AGENTS.md, CLAUDE.md, .claude/rules, hook or check script here. An agent starts on this repository having read nothing about it.",
   "loadingTitle": "Reading this repository",

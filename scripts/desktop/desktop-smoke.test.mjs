@@ -87,7 +87,7 @@ test("desktop smoke wording is read from the live message catalog and refuses a 
 
   assert.throws(() => resolveRouteText({ keysByRoute: { "/overview": ["download.factStripRetired"] } }), /no longer exists/);
   // The key must be live and carry a placeholder: a deleted key makes the probe throw "missing key" instead.
-  assert.throws(() => resolveRouteText({ keysByRoute: { "/overview": ["download.factShaLink"] } }), /ICU placeholder/);
+  assert.throws(() => resolveRouteText({ keysByRoute: { "/overview": ["download.files.release"] } }), /ICU placeholder/);
   assert.throws(() => resolveOverviewTitles({ locales: [] }), /at least one locale/);
 });
 
@@ -207,6 +207,19 @@ test("desktop smoke follows a route's lazy chunks, and an unrelated chunk cannot
     delete manifest[source].dynamicImports;
     write(path.dirname(manifestPath), "manifest.json", JSON.stringify(manifest));
     assert.ok(failing(evaluate(folders)).includes("route-chunk-text:/topology"), "a chunk the route does not load cannot satisfy it");
+  } finally {
+    fs.rmSync(folders.root, { recursive: true, force: true });
+  }
+});
+
+test("desktop smoke does not count copy the page carries only inside a script", () => {
+  const folders = makeCurrentFolders();
+  try {
+    const page = path.join(folders.siteDir, "en/overview/index.html");
+    const [firstFragment] = ROUTE_TEXT["en:/overview"];
+    const html = fs.readFileSync(page, "utf8").replace(firstFragment, "");
+    fs.writeFileSync(page, `${html}<script type="application/json">${JSON.stringify(firstFragment)}</script>`);
+    assert.deepEqual(failing(evaluate(folders)), ["route-text:en:/overview"]);
   } finally {
     fs.rmSync(folders.root, { recursive: true, force: true });
   }

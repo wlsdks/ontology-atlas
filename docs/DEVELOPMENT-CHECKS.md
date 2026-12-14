@@ -75,16 +75,19 @@ headers of `scripts/ci/classify-change.mjs`, `scripts/ci/run-ci-lane.mjs`,
 under `.github/workflows/`.
 
 Pre-push validates the pushed commit, refuses a checkout that could mask its
-inputs, and runs four lanes in parallel: the type check, lint on the changed
-files, and the unit and Node tests the change maps. Message-part changes use
+inputs, and runs up to five lanes in parallel: the type check, lint on the
+changed files, the unit and Node tests the change maps, and the crate-boundary
+contract (`family_boundary`) when a crate manifest, a route tree or the register
+in `docs/ARCHITECTURE.md` changed, the same inputs as its `checks:changed` row. Message-part changes use
 their composed catalogue once; cross-package imports also select their frontend
 tests. Every other gate (documents, records, workflows, languages, licenses)
 runs in CI only, which ran each of them either way and had seen none of them
 fail in two months. The whole hook includes preparation in its reported
 duration. Full contract, Knip and browser suites remain CI work. The hook builds a stale MCP program only
 when a lane will start it (an `mcp/` or `cli/` change, or a selected script
-test whose imports enter `mcp/`); a Rust-only change runs no Rust in the hook,
-because CI compiles, lints and tests it on every OS it ships on.
+test whose imports enter `mcp/`); beyond that contract a Rust change runs no
+Rust in the hook, because CI compiles, lints and tests it on every OS it ships
+on, and `pnpm checks:changed` names the changed crates' `cargo test` locally.
 
 The unit lane remembers which test files passed at which tree
 (`scripts/lib/prepush/unit-pass-record.mjs`, kept in the Git directory). The
@@ -256,6 +259,7 @@ before relying on it.
 |---|---|---|---|
 | **pre-push, whole hook** | 90 s | **50 s** for one web file, three lanes, against 54 s and six lanes before the cut (both 2026-11-30); the unit lane is 49-53 s of it | the common failure, found before CI |
 | pre-push `unit` | — | 49-53 s for one web file (2026-11-30); after one failed file of 105, the next push ran 5 files in 14 s against 105 s (2026-12-12); skipped when every change since the merge base passed `checks:changed -- --run` on the same content | the tests that import the change |
+| pre-push `crates` | — | 7.8 s from an empty build folder, 0.6 s warm (2026-12-14) | the crate-boundary contract, which a crate manifest's new dependency turned red in CI twice |
 | pre-push `typecheck` · `lint` · `scripts` | — | 2-8 s · 2-3 s · 14 s for this branch's script tests (2026-11-30) | types, ESLint on the changed files, the Node tests a changed script maps |
 | **PR CI, wall clock** | 8 min | plan 25 s, then the slowest job | — |
 | Checks · Check impact plan | 25 s | 21 s avg | a missing plan is RED |
@@ -308,6 +312,7 @@ What each contributor command answers, sorted by command.
 |---|---|
 | `ATLAS_WRITE_REGISTER=1 cargo test --manifest-path src-tauri/Cargo.toml -p confined-files --test family_boundary` | Rewrites the register of crates and routes in `docs/ARCHITECTURE.md` from `cargo metadata` and the route trees. Without the variable the same test fails on a hand edit of the register, a crate whose manifest states no `kind` or `domain` under `[package.metadata.atlas]`, an edge from a crate to a later kind (foundation, rule, service, program), a service crate depending on another, a rule-to-rule edge not on `RULE_EDGES`, or a listed edge that is gone |
 | `cargo nextest run --manifest-path src-tauri/Cargo.toml --locked --profile ci <-p crate...>` | The Rust tests CI runs, each in its own process with the test binaries side by side, every failure reported (`src-tauri/.config/nextest.toml`); doc-tests are not included, so CI follows it with `cargo test --doc` on the same crates. Needs `cargo-nextest` (`cargo install cargo-nextest --locked`) |
+| `cargo test --manifest-path src-tauri/Cargo.toml -p <crate...>` | The tests of the workspace packages a change touched, each named by its folder's manifest (the app's after `pnpm mcp:build-binary`); `pnpm checks:changed` names it for a change under `src-tauri/crates/<crate>/` or to the app's Rust, and leaves it out when `pnpm test:desktop:bridge` already tests every crate. CI tests them, with their dependents, in `windows-beta-check.yml` |
 | `node scripts/ci/quarantine.mjs run-browser` · `run-unit` · `check-expiry [--today=YYYY-MM-DD]` · `prove <file>` | Run the quarantined Playwright specs or Vitest files and print passed or failed per file; fail when an entry in `tests/quarantine.json` is past its `expires` day; repeat one file 65 times in batches of 5, 10 and 50, stopping at the first failure, as the evidence that a fix holds |
 | `node scripts/ci/run-playwright-ci.mjs --help` | Browser shard options, including `--only` for a named set of spec files, without discovering or running tests; unknown options fail before execution |
 | `node scripts/ci/rust-impact.mjs --base=origin/main [--head=<rev>]` | The Rust crates the changed files select (changed crates and their dependents) and why each was selected; version fields alone select none |
@@ -341,12 +346,11 @@ What each contributor command answers, sorted by command.
 | `pnpm docs:check` | Docs gates, including `pnpm docs:language`, `pnpm source:language`, `pnpm changelog:check`, `pnpm dev-checks:check`, `pnpm docs:meta` |
 | `pnpm docs:meta` · `pnpm doc:history -- <path>` | Every living document's kind, status and area; one document's commits across moves |
 | `pnpm docs:move` | Moves the documents in `docs/.moved.json` and rewrites references (`-- --check` only reports) |
-| `pnpm download:repo-facts` | Records this repository's star and fork counts, with the day read, for the download page's open-source section |
 | `pnpm e2e:durations -- <timings dir>` | Rebalances the browser shards from downloaded `playwright-timings-*` reports |
 | `pnpm e2e:sleeps:check` | Refuses a new fixed `waitForTimeout` without a `// measurement window:` note |
 | `pnpm exec vitest run tests/contract/ci-gates/unit-test-load-safety.contract.test.ts` | Refuses a unit or contract test outside `*.perf.test.*` that reads an elapsed wall time, sleeps on the real clock, or gives a case its own time limit beyond the recorded few; it reads sources, so its verdict is the same on a busy machine |
 | `pnpm gates:yield -- --runs=200` | Which CI checks ever failed, per run, from the lane reports CI uploads |
-| `pnpm gateway:capture -- --base-url=<static export>` | Re-shoots the app screens in `public/gateway/`, in Korean and English; `--only=map,neural` re-shoots this README's two map pictures; `--only=fde-today,fde-map,fde-flow,fde-organization,fde-measures,fde-deliverables` re-shoots its FDE pictures from the sample organization folder; `--only=harness-film` re-shoots the download page's harness film stills in all four languages; `--only=hero-map,door-organization` re-shoots the Overview's two door pictures after and before their change and writes the pieces the doors play (`src/views/download/model/door-pieces.json`), failing when the two shots differ outside the planned pieces (it draws the stray pixels beside the shots); `--only=start-folder,start-map,start-mcp` re-shoots the three states of the Overview's start stage |
+| `pnpm gateway:capture -- --base-url=<static export>` | Re-shoots the app screens in `public/gateway/`, in Korean and English; `--only=map,neural` re-shoots this README's two map pictures; `--only=fde-today,fde-map,fde-flow,fde-organization,fde-measures,fde-deliverables` re-shoots its FDE pictures from the sample organization folder; `--only=hero-window` re-shoots the Overview's hero window and its phone cut, failing when fewer than two amber-ringed concepts sit in the frame or a part of the open panel falls outside the cut; `--only=git,start-map,concept-file,start-path` re-shoots the four captures of the Overview's loop; `--only=organization-map` re-shoots its organization folder picture |
 | `pnpm harness:improve-fixture -- --out=<empty folder>` | Writes the largest session-folder shape Harness Improve was measured against (274 session files, 2.9 GB, one of 603 MB) as a stand-in Claude Code config home, every text digits only; `--files`, `--total-bytes` and `--largest-bytes` scale it down; the shape the first check's memory, CPU and background-class figures are taken over ([spec](specs/2026-11-27-harness-self-improvement.md), criterion 3) |
 | `pnpm harness:seed-ledger -- --repo=<repository>` | Seeds `tests/fixtures/harness-improve-ledger/four-weeks.json` into the app data folder's Harness Improve store for that repository, every `atMs` and `*AtMs` moved by whole days so its latest moment falls within the last day; refuses to overwrite an existing history without `--replace`; for recording the verdict moment in the installed app ([spec](specs/2026-11-27-harness-self-improvement.md), criterion 1) |
 | `pnpm harness:tokens -- --since=<date>` | Where Claude Code tokens went per agent type, from local transcripts, and which runs broke the compaction window or turn caps ([budget](engineering/agent-effort.md#token-budget)) |

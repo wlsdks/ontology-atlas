@@ -7,7 +7,6 @@
  */
 export const WEBSITE_SPECS = [
   "gateway/app-address-in-a-browser.spec.ts",
-  "gateway/demo-clip-locale.spec.ts",
   "gateway/download-scroll-budget.spec.ts",
   "gateway/download-still.spec.ts",
   "gateway/download-text-zoom.spec.ts",
@@ -15,12 +14,9 @@ export const WEBSITE_SPECS = [
   "gateway/gateway-reading-reach.spec.ts",
   "gateway/guide-inbody-links.spec.ts",
   "gateway/guide-pager.spec.ts",
-  "gateway/harness-film.spec.ts",
-  "gateway/moru-download-hero.spec.ts",
-  "gateway/overview-doors.spec.ts",
+  "gateway/overview-window.spec.ts",
   "gateway/public-surface-health.spec.ts",
   "gateway/site-prerender.spec.ts",
-  "gateway/start-stage.spec.ts",
   "gateway/touch-target-contract.spec.ts",
   "site/download-files.spec.ts",
   "web-surface-smoke.spec.ts",

@@ -52,35 +52,21 @@ test.describe("the Overview reads as a map of the project", () => {
     }
   });
 
-  test("a capability whose code changed after its document draws a labelled drift row under its reason and folds its tile's corner", async ({ page }) => {
+  test("a capability whose code changed after its document is counted in one row to Changes and folds its tile's corner", async ({ page }) => {
     await openProjectPage(page);
-    const drift = page.getByTestId("project-detail-drift-row").and(page.locator('[data-reason="stale"]'));
-    await expect(drift).toHaveCount(1);
-    await expect(drift.getByTestId("project-detail-to-check-name")).toHaveAttribute("href", /\/topology\/\?mode=focus&p=capability%3Acheckout$/);
-    const [documentTick, codeTick] = [(await drift.getByTestId("project-detail-drift-document").boundingBox())!, (await drift.getByTestId("project-detail-drift-code").boundingBox())!];
-    expect(documentTick.x, "the document tick sits before the code tick on the 14-day axis").toBeLessThan(codeTick.x);
-    // Each tick is named under it, apart from the other.
-    const [documentLabel, codeLabel] = [drift.getByTestId("project-detail-drift-label-document"), drift.getByTestId("project-detail-drift-label-code")];
-    await expect(documentLabel).toHaveText("문서 6일 전");
-    await expect(codeLabel).toHaveText("코드 어제");
-    const [documentBox, codeBox] = [(await documentLabel.boundingBox())!, (await codeLabel.boundingBox())!];
-    expect(documentBox.x + documentBox.width).toBeLessThan(codeBox.x);
-    // The reasons are headers in words, each over its own rows.
-    await expect(page.getByTestId("project-detail-to-check-group").first()).toHaveAttribute("data-reason", "stale");
-    await expect(page.getByTestId("project-detail-to-check-group").first().getByRole("heading")).toHaveText("문서를 쓴 뒤 코드가 바뀜 · 1");
+    // The rows are listed in Changes; the Overview keeps the count and the way there.
+    const link = page.getByTestId("project-detail-to-check-link");
+    await expect(link).toHaveAttribute("data-to-check-count", "1");
+    await expect(link).toHaveText("다시 볼 것 1개 · 변경에서 보기");
+    await expect(link).toHaveAttribute("href", /\/changes\/$/);
     const cell = page.locator('[data-testid="project-detail-capability-cell"][data-cell-id="capability:checkout"]');
     await expect(cell).toHaveAttribute("data-stale", "true");
     await expect(cell.getByTestId("project-detail-capability-fold")).toBeVisible();
     await expect(cell).toContainText("문서 6일 전 · 코드 어제");
-    // Every row's action opens the document it is settled in, and says what it does.
-    for (const row of await page.getByTestId("project-detail-drift-row").all()) {
-      await expect(row.getByTestId("project-detail-to-check-act")).toHaveAttribute("href", /\/docs\/\?slug=/);
-    }
-    await expect(drift.getByTestId("project-detail-to-check-act")).toHaveText("문서 다시 보기");
     await expect(page.getByTestId("project-detail-changed-map-link")).toHaveAttribute("href", /\/topology\/\?recent=auto$/);
   });
 
-  test("while Git is still read, the fold key dims and what to check holds skeleton rows, not a verdict", async ({ page }) => {
+  test("while Git is still read, the fold key dims and what to check says it is reading, not a verdict", async ({ page }) => {
     await installDesktopRailRuntime(page, {}, undefined, { gitPathChanges: GIT_PATH_CHANGES });
     // The walk never answers here, so the page stays in the state it shows while Git is read.
     await page.addInitScript(() => {
@@ -93,7 +79,7 @@ test.describe("the Overview reads as a map of the project", () => {
     await expect(page.getByTestId("project-detail-to-check-reading")).toBeVisible({ timeout: 30_000 });
     await expect(page.getByTestId("project-detail-drift")).toHaveAttribute("aria-busy", "true");
     await expect(page.getByTestId("project-detail-stale-legend")).toHaveCSS("opacity", "0.4");
-    await expect(page.getByTestId("project-detail-drift-row")).toHaveCount(0);
+    await expect(page.getByTestId("project-detail-to-check-link")).toHaveCount(0);
     await expect(page.getByTestId("project-detail-to-check-empty")).toHaveCount(0);
     await expect(page.getByTestId("project-detail-capability-fold")).toHaveCount(0);
   });
@@ -112,7 +98,6 @@ test.describe("the Overview reads as a map of the project", () => {
           body: box("project-detail-body"),
           map: box("project-detail-map"),
           side: box("project-detail-now"),
-          driftHeights: heights("project-detail-to-check-name"),
           changedHeights: heights("project-detail-changed-row"),
         };
       });
@@ -120,7 +105,6 @@ test.describe("the Overview reads as a map of the project", () => {
       expect(layout.side.left - layout.map.right, "the map and the side column stand one gap apart").toBeCloseTo(24, 0);
       expect(layout.side.right).toBeCloseTo(layout.body.right, 0);
       expect(Math.round(layout.side.width)).toBe(344);
-      expect(new Set(layout.driftHeights).size, "drift rows differ in height").toBeLessThanOrEqual(1);
       expect(new Set(layout.changedHeights).size, "changed rows differ in height").toBeLessThanOrEqual(1);
     });
   }

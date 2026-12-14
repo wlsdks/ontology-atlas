@@ -48,9 +48,22 @@
   "grantAction": "选择 {name}",
   "grantOtherFolder": "你选择的是 {picked}。这个本体文件夹读取的是 {path}。",
   "grantFailed": "未能选择文件夹。请再按一次。",
+  "rebindBody": "Atlas 无法确认这个本体文件夹中与 {name} 的连接记录，所以一个文件都没有读取。重新连接后会显示在这里。",
   "failedMissing": "{path} 已不在原处，其中的文件一个都没有读取，所以这里没有计数。",
   "failedUnsupported": "此版本的应用只在 macOS 上读取已连接代码文件夹的 Harness 文件，所以 {path} 中的文件一个都没有读取，这里也没有计数。",
   "failedBody": "{path} 中有一部分无法读取，所以在能够读取之前，这里不计数。",
+  "skipped": {
+    "count": "{count} 个文件未读取",
+    "more": "另有 {count} 个",
+    "reason": {
+      "notAllowed": "链接到 Atlas 不读取的文件",
+      "secret": "链接到机密文件",
+      "tooLarge": "太大",
+      "notText": "不是文本",
+      "changed": "读取时已更改",
+      "unreadable": "无法打开"
+    }
+  },
   "empty": "没有代理文件",
   "emptyBody": "这里没有 AGENTS.md、CLAUDE.md、.claude/rules 之类的文件，也没有 hook 或检查脚本。代理开始处理这个仓库时什么也没读到。",
   "loadingTitle": "正在读取此仓库",

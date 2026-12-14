@@ -10,14 +10,51 @@ import { harnessReadClass, isReadableHarnessPath } from './harness-read-scope';
 
 type DirEntries = readonly { name: string; kind: 'file' | 'directory' }[];
 
-/** `null` means the path does not exist; a read that fails throws, so it never counts as absence. */
+type FileText = { text: string; lastModified: number | null; bytes?: number };
+
+/** Why one path went unread while the rest of the scan still counts. */
+type HarnessSkipReason = 'not-allowed' | 'secret' | 'too-large' | 'not-text' | 'changed' | 'unreadable';
+
+interface HarnessSkippedPath {
+  path: string;
+  reason: HarnessSkipReason;
+}
+
+type Skipped = { skipped: HarnessSkipReason };
+
+/**
+ * `null` means the path does not exist and `{ skipped }` that this one path was refused; a read
+ * that fails for the whole source throws, so it never counts as absence.
+ */
 export interface HarnessScanPort {
-  listDir(relativePath: string): Promise<DirEntries | null>;
-  readText(
-    relativePath: string,
-  ): Promise<{ text: string; lastModified: number | null; bytes?: number } | null>;
+  listDir(relativePath: string): Promise<DirEntries | Skipped | null>;
+  readText(relativePath: string): Promise<FileText | Skipped | null>;
   /** Optional; without it the fallback costs two round trips (`listDir`, then `readText`). */
   pathExists?(relativePath: string): Promise<boolean>;
+}
+
+/** The port the passes walk: a skipped path reads as absent once it is recorded. */
+interface ScanReader {
+  listDir(relativePath: string): Promise<DirEntries | null>;
+  readText(relativePath: string): Promise<FileText | null>;
+  pathExists?(relativePath: string): Promise<boolean>;
+}
+
+function isSkipped(result: object | null): result is Skipped {
+  return result !== null && 'skipped' in result;
+}
+
+function recordingSkips(port: HarnessScanPort, skipped: Map<string, HarnessSkipReason>): ScanReader {
+  const settle = <T extends object>(path: string, result: T | Skipped | null): T | null => {
+    if (!isSkipped(result)) return result;
+    skipped.set(path, result.skipped);
+    return null;
+  };
+  return {
+    listDir: async (path) => settle(path, await port.listDir(path)),
+    readText: async (path) => settle(path, await port.readText(path)),
+    pathExists: port.pathExists?.bind(port),
+  };
 }
 
 const ROOT_FILES = Object.freeze([
@@ -83,10 +120,12 @@ export interface HarnessReport {
   gitHookFiles: readonly string[];
   workflowFiles: readonly string[];
   topLevelFolders: readonly string[];
+  /** Paths the source refused one by one, sorted; the counts above leave them out. */
+  skipped: readonly HarnessSkippedPath[];
 }
 
 async function walk(
-  port: HarnessScanPort,
+  port: ScanReader,
   root: string,
   depth: number,
   out: AgentFileEntry[],
@@ -113,7 +152,7 @@ async function walk(
  * `templates/starter-vault/en/AGENTS.md` are shipped product data.
  */
 async function nestedAgentsFiles(
-  port: HarnessScanPort,
+  port: ScanReader,
   entries: DirEntries,
   out: AgentFileEntry[],
   folders: string[],
@@ -130,7 +169,7 @@ async function nestedAgentsFiles(
   }
 }
 
-async function readGitHooks(port: HarnessScanPort): Promise<Map<string, string>> {
+async function readGitHooks(port: ScanReader): Promise<Map<string, string>> {
   const out = new Map<string, string>();
   const entries = await port.listDir('.githooks');
   if (!entries) return out;
@@ -142,7 +181,7 @@ async function readGitHooks(port: HarnessScanPort): Promise<Map<string, string>>
   return out;
 }
 
-async function readWorkflows(port: HarnessScanPort): Promise<Map<string, string>> {
+async function readWorkflows(port: ScanReader): Promise<Map<string, string>> {
   const out = new Map<string, string>();
   const entries = await port.listDir('.github/workflows');
   if (!entries) return out;
@@ -199,13 +238,15 @@ export async function scanHarness(
   options: HarnessScanOptions = {},
 ): Promise<HarnessReport> {
   const files: AgentFileEntry[] = [];
+  const skipped = new Map<string, HarnessSkipReason>();
+  const reader = recordingSkips(port, skipped);
   const report = options.onProgress ?? (() => {});
-  const rootEntries = await port.listDir('');
+  const rootEntries = await reader.listDir('');
   /* A missing source root is a failed read, not an empty harness. */
   if (!rootEntries) throw codedFailure('harness-source-missing');
 
   for (const [index, path] of ROOT_FILES.entries()) {
-    const file = await port.readText(path);
+    const file = await reader.readText(path);
     /* Reported after the unit: `done` counts finished units. */
     report({ stage: 'roots', done: index + 1, total: ROOT_FILES.length });
     if (!file) continue;
@@ -213,9 +254,9 @@ export async function scanHarness(
   }
   report({ stage: 'nested', done: 0, total: null });
   const rootFolders: string[] = [];
-  await nestedAgentsFiles(port, rootEntries, files, rootFolders);
+  await nestedAgentsFiles(reader, rootEntries, files, rootFolders);
   for (const [index, directory] of SCAN_DIRS.entries()) {
-    await walk(port, directory, 0, files);
+    await walk(reader, directory, 0, files);
     report({ stage: 'agent-directories', done: index + 1, total: SCAN_DIRS.length });
   }
 
@@ -227,22 +268,23 @@ export async function scanHarness(
     if (contentByPath.has(path)) return true;
     if (harnessReadClass(path) === 'invalid') return false;
     if (port.pathExists) return port.pathExists(path);
+    /* A probe, not a read: a refused script still exists. */
     return (await port.readText(path)) !== null;
   };
   const hookGroups: HookConfigFacts[] = [];
   for (const [index, config] of HOOK_CONFIGS.entries()) {
     report({ stage: 'hooks', done: index, total: HOOK_CONFIGS.length });
-    const text = contentByPath.get(config.path) ?? (await port.readText(config.path))?.text ?? null;
+    const text = contentByPath.get(config.path) ?? (await reader.readText(config.path))?.text ?? null;
     if (text === null) continue;
     hookGroups.push(
       await collectHookFacts(config.path, text, scriptExists, { approvalGate: config.approvalGate }),
     );
   }
 
-  const scripts = checkScripts((await port.readText('package.json'))?.text ?? null);
-  const gitHooks = await readGitHooks(port);
-  const workflows = await readWorkflows(port);
-  const gitignore = await port.readText('.gitignore');
+  const scripts = checkScripts((await reader.readText('package.json'))?.text ?? null);
+  const gitHooks = await readGitHooks(reader);
+  const workflows = await readWorkflows(reader);
+  const gitignore = await reader.readText('.gitignore');
   const excludedFolders = options.excludedFolders ?? [];
   const ignoredRoots = ignoredRootNames(gitignore?.text ?? null);
   return {
@@ -261,5 +303,8 @@ export async function scanHarness(
     topLevelFolders: rootFolders
       .filter((name) => !excludedFolders.includes(name) && !ignoredRoots.has(name))
       .sort(),
+    skipped: [...skipped]
+      .map(([path, reason]) => ({ path, reason }))
+      .sort((a, b) => (a.path < b.path ? -1 : 1)),
   };
 }

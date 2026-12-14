@@ -26,6 +26,7 @@ const TREE: Record<string, Array<{ name: string; kind: 'file' | 'directory' }>> 
   '': [
     { name: 'AGENTS.md', kind: 'file' },
     { name: '.claude', kind: 'directory' },
+    { name: 'src', kind: 'directory' },
   ],
   '.claude/skills': [{ name: 'review', kind: 'directory' }],
   '.claude/skills/review': [
@@ -35,6 +36,7 @@ const TREE: Record<string, Array<{ name: string; kind: 'file' | 'directory' }>> 
 };
 const FILES: Record<string, string> = {
   'AGENTS.md': '# Guide\n',
+  'src/AGENTS.md': '# Nested\n',
   '.claude/settings.json': '{}',
   '.claude/skills/review/SKILL.md': '# Review\n',
 };
@@ -114,7 +116,7 @@ describe('the harness bridge port', () => {
     });
   });
 
-  it('reads a missing path as absence and a binary file as no text', async () => {
+  it('reads a missing path as absence and names a binary file as one it did not read', async () => {
     serveTree({ '.claude/skills/review/logo.png': 'harness-not-text' });
 
     const report = await scanHarness(bridgePort(SOURCE));
@@ -123,6 +125,49 @@ describe('the harness bridge port', () => {
       expect.arrayContaining(['AGENTS.md', '.claude/settings.json', '.claude/skills/review/SKILL.md']),
     );
     expect(report.contents.has('.claude/skills/review/logo.png')).toBe(false);
+    expect(report.skipped).toEqual([{ path: '.claude/skills/review/logo.png', reason: 'not-text' }]);
+  });
+
+  it('skips a file the app may not read, names it, and still counts the others', async () => {
+    serveTree({ 'src/AGENTS.md': 'harness-path-not-allowed' });
+
+    const report = await scanHarness(bridgePort(SOURCE));
+
+    expect(report.skipped).toEqual([{ path: 'src/AGENTS.md', reason: 'not-allowed' }]);
+    expect(report.analysis.records.map((record) => record.path)).toEqual(
+      expect.arrayContaining(['AGENTS.md', '.claude/settings.json', '.claude/skills/review/SKILL.md']),
+    );
+    expect(report.contents.has('src/AGENTS.md')).toBe(false);
+  });
+
+  it.each([
+    ['harness-path-denied', 'secret'],
+    ['harness-path-invalid', 'not-allowed'],
+    ['harness-file-too-large', 'too-large'],
+    ['harness-path-changed', 'changed'],
+    ['harness-read-failed: src/AGENTS.md: Permission denied (os error 13)', 'unreadable'],
+  ])('reads past one file refused with %s, naming why', async (refusal, reason) => {
+    serveTree({ 'src/AGENTS.md': refusal });
+
+    const report = await scanHarness(bridgePort(SOURCE));
+
+    expect(report.skipped).toEqual([{ path: 'src/AGENTS.md', reason }]);
+    expect(report.contents.has('AGENTS.md')).toBe(true);
+  });
+
+  it('names a folder it could not list and still reads the rest', async () => {
+    serveTree({ '.claude/skills': 'harness-listing-too-large' });
+
+    const report = await scanHarness(bridgePort(SOURCE));
+
+    expect(report.skipped).toEqual([{ path: '.claude/skills', reason: 'too-large' }]);
+    expect(report.contents.has('AGENTS.md')).toBe(true);
+  });
+
+  it('fails the reading when the source root itself cannot be listed', async () => {
+    serveTree({ '': 'harness-read-failed: : Permission denied (os error 13)' });
+
+    await expect(scanHarness(bridgePort(SOURCE))).rejects.toMatchObject({ code: 'harness-read-failed' });
   });
 
   it('passes the on-disk size through', async () => {

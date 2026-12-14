@@ -43,7 +43,7 @@ import { AgentAttentionWatcher } from "@/features/agent-attention";
 import { mappingShare } from "@/shared/lib/vault-document/mapping-share";
 import { getTauriVaultRootPath } from "@/shared/lib/vault-folder/native-vault/tauri-vault-runtime";
 import { describeVaultShape } from "@/shared/lib/vault-folder/vault-shape";
-import { AGENTS_MODELS_ADDRESS, DESTINATION_ADDRESS, destinationsForVaultShape, FOLDER_OPTIONAL_DESTINATIONS, FOLDER_OPTIONAL_RAIL_DESTINATIONS, railDestinationsForVaultShape, type DestinationId } from "@/shared/config/destinations";
+import { AGENTS_MODELS_ADDRESS, DESTINATION_ADDRESS, destinationsForVaultShape, EXAMPLE_DESTINATIONS, FOLDER_OPTIONAL_DESTINATIONS, FOLDER_OPTIONAL_RAIL_DESTINATIONS, railDestinationsForVaultShape, type DestinationId } from "@/shared/config/destinations";
 import { AppUpdateProvider, UpdateToast, useAppUpdateContext } from "@/features/app-update";
 import { isMapCanvasRoute, resolveActiveNavDestination, stripLocalePrefix } from "@/shared/lib/navigation/nav-destination";
 import { useInstallNotice } from "@/features/acp-doctor";
@@ -253,7 +253,7 @@ function AppNavRailSlot() {
   const navigate = useNavigate({ from: '/$locale' });
   const pathname = stripLocalePrefix(useCommittedAddress().pathname);
   const dataSourceMode = useDataSourceMode();
-  const vault = useLocalVault("handle", "isReloadingSameVault", "manifest", "partialTotal", "recentVaults", "restoreAttempted", "status");
+  const vault = useLocalVault("example", "handle", "isReloadingSameVault", "manifest", "partialTotal", "recentVaults", "restoreAttempted", "status");
   const readingContext = useMapReadingContext(vault.handle);
   const mapReturnAddress = !isMapCanvasRoute(pathname) && readingContext.selectedId
     ? topologyReturnAddress(readingContext.selectedId)
@@ -278,11 +278,11 @@ function AppNavRailSlot() {
   // The `G` keys reach every destination the folder earns; the rail draws fewer tiles
   // (`railDestinationsForVaultShape`), so a codebase folder's Automations and Workshop have keys and no tile.
   const vaultShape = useMemo(() => (vault.manifest ? describeVaultShape(vault.manifest.docs) : null), [vault.manifest]);
-  const visibleDestinations = useMemo(() => destinationsForVaultShape(vaultShape), [vaultShape]);
+  const visibleDestinations = useMemo(() => (vault.example ? EXAMPLE_DESTINATIONS : destinationsForVaultShape(vaultShape)), [vault.example, vaultShape]);
   const automationsBusy = workRuns.some((run) => run.destination === "automations");
   const railDestinations = useMemo(
-    () => railDestinationsForVaultShape(vaultShape, automationsBusy ? AUTOMATIONS_BUSY : undefined),
-    [vaultShape, automationsBusy],
+    () => (vault.example ? EXAMPLE_DESTINATIONS : railDestinationsForVaultShape(vaultShape, automationsBusy ? AUTOMATIONS_BUSY : undefined)),
+    [vault.example, vaultShape, automationsBusy],
   );
   const rootPath = vault.handle ? getTauriVaultRootPath(vault.handle) ?? null : null;
   const unknownsShown = Boolean(vault.manifest) && visibleDestinations.has("unknowns");

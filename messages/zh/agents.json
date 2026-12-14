@@ -78,7 +78,7 @@
       "checked": "上次检查",
       "checkedValue": "{when} · {count} 个已连接",
       "checkAgain": "重新检查连接",
-      "copyProof": "复制检查用语句",
+      "copyProof": "复制一个检验连接的问题",
       "proofCopied": "已复制",
       "noFolder": "打开文件夹后，就能把智能体连接到它。"
     },
@@ -183,7 +183,7 @@
     "auditRecent": "最近 {count} 条",
     "auditPurposeJudgment": "依据检查",
     "jev": {
-      "name": "Jev 依据检查",
+      "name": "核对语句与依据（Jev）",
       "caption": "发送前先显示请求",
       "keyLabel": "Jev API key",
       "pasteSafety": "你的密钥只存放在这台电脑的钥匙串中。只有在你发送检查时，它才会发往 {host}。",
@@ -210,7 +210,7 @@
     }
   },
   "chat": {
-    "lede": "选择在地图旁通过 ACP 对话的智能体，并做好准备。",
+    "lede": "选择在地图旁对话的智能体，并做好准备。",
     "listLabel": "可在应用中对话的智能体",
     "here": "在这台电脑上",
     "available": "安装后可用",
@@ -315,7 +315,7 @@
     "mcpNone": "Atlas 不写入这个智能体的 MCP 配置文件。请按照智能体的说明添加这个文件夹的 MCP 服务器。"
   },
   "mcp": {
-    "lede": "连接 MCP 服务器，让智能体在自己的终端中读写这个文件夹。",
+    "lede": "连接一次，编程智能体在自己的终端里开始工作前就会先读这张地图。",
     "clientsTitle": "使用这个文件夹的智能体",
     "clientsCount": "已连接 {count}/{total}",
     "file": "配置文件",

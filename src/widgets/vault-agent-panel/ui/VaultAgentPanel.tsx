@@ -307,7 +307,7 @@ export function VaultAgentPanel({
         </div>
 
         {/* The locked state's composer position stands on the same strip as the real composer. */}
-        <AgentStageFloor stage={stage} onOpenFolder={onOpenFolder} />
+        <AgentStageFloor stage={stage} open={open} onOpenFolder={onOpenFolder} />
 
         {stage.kind === 'chat' ? (
           // The stage and this strip arrive on one curve, with no new duration, or the same input would read

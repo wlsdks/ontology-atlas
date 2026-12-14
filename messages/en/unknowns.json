@@ -60,5 +60,7 @@
   "turnRunning": "The agent is still working.",
   "readFailed": "This folder's unknowns were not read",
   "readFailedBody": "Nothing in the folder changed, so reading it again is safe.",
-  "readAgain": "Read again"
+  "readAgain": "Read again",
+  "exampleReadOnly": "The example is read only. Answers are written in your own folder.",
+  "settleNeedsAgent": "Connect an agent to check against the code"
 }

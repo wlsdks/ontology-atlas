@@ -11,7 +11,6 @@
   "ringAtLeast": "他の{min, number}ドメイン以上が利用",
   "ringAtMostOne": "利用する他ドメインは1つまで",
   "linksShown": "リンク{total, number}件中{shown, number}件を表示",
-  "evidenceUnmeasured": "根拠は未確認",
   "reading": "{total, number}件中{read, number}件のファイルを読み込み中",
   "settling": "ファイルを読みながら概念を配置しています",
   "legendNeeds": "依存先",
@@ -31,6 +30,5 @@
   "reachNeeds": "{count, number}件に依存",
   "reachNeededBy": "{count, number}件が依存",
   "reachNone": "他のドメインとの依存なし",
-  "keyDomainLines": "依存先 · 太いほど依存が多い",
-  "keyDomainLinesCut": "依存先 · 太いほど依存が多い · {total, number}本のうち太い{shown, number}本を表示"
+  "keyDomainLines": "依存先 · 太いほど依存が多い"
 }

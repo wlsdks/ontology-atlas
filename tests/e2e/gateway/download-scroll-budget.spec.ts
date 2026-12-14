@@ -127,22 +127,11 @@ async function parked(page: Page, viewport: { width: number; height: number }): 
       const target = document.querySelector(`[data-testid="${id}"]`)!;
       return target.getBoundingClientRect().top + host.scrollTop - 80;
     }, testId);
-  // The recorded take follows the first screen, so the leg parks on it while it plays.
-  const demoTop = await topOf("gateway-demo-section");
-  await wheelTo(page, (top) => top >= demoTop);
+  // The loop follows the first screen, so the leg parks on its capture.
+  const loopTop = await topOf("gateway-loop");
+  await wheelTo(page, (top) => top >= loopTop);
   // measurement window: part of the leg
   await page.waitForTimeout(4000);
-  // Each block's drawing plays while the leg rests on it.
-  const stops = [
-    { id: "gateway-harness", attribute: "data-gateway-harness", value: /playing/ },
-  ];
-  for (const { id, attribute, value } of stops) {
-    const top = await topOf(id);
-    await wheelTo(page, (scrolled) => scrolled >= top);
-    await expect(page.getByTestId(id)).toHaveAttribute(attribute, value);
-    // measurement window: part of the leg
-    await page.waitForTimeout(1500);
-  }
   await wheelTo(page, () => false);
   // measurement window: part of the leg
   await page.waitForTimeout(1000);

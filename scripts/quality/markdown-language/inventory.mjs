@@ -14,6 +14,9 @@ const QUOTED_EVIDENCE_COORDINATE = /^\s*-\s*Focused test:\s*(`[^`\n]+#[^`\n]+`)\
 /** The starter vault in a reader's language; `en/` beside it is the English source. */
 const LOCALE_TEMPLATE = /^templates\/(?:starter-vault|organization)\/(?!en\/)[a-z]{2}\//;
 
+/** A bundled sample's overlay in a reader's language (`samples/storefront.ko/`); the sample itself is the English source. */
+const LOCALE_SAMPLE = /^samples\/[a-z0-9-]+\.(?!en\/)[a-z]{2}\//;
+
 /** Guide chapters in the reader's language, beside the English vault source in `docs/guide/`. */
 const LOCALIZED_GUIDE = /^docs-i18n\/guide\/(?:ko|ja|zh)\/[a-z0-9-]+\.md$/;
 
@@ -55,6 +58,9 @@ export function classifyMarkdownPath(path) {
   if (LOCALE_TEMPLATE.test(path)) {
     return { kind: 'locale-template', scope: null };
   }
+  if (LOCALE_SAMPLE.test(path)) {
+    return { kind: 'locale-sample', scope: null };
+  }
   if (LOCALIZED_READMES.includes(path)) {
     return { kind: 'localized-readme', scope: null };
   }
@@ -92,6 +98,7 @@ export function auditMarkdownEntries(entries) {
     generatedFiles: 0,
     harnessFiles: { codex: 0, claude: 0 },
     localeTemplateFiles: 0,
+    localeSampleFiles: 0,
     localizedReadmeFiles: 0,
     localizedGuideFiles: 0,
     languageSwitcherLines: 0,
@@ -117,6 +124,11 @@ export function auditMarkdownEntries(entries) {
     }
     if (classification.kind === 'locale-template') {
       result.localeTemplateFiles += 1;
+      result.skippedFiles += 1;
+      continue;
+    }
+    if (classification.kind === 'locale-sample') {
+      result.localeSampleFiles += 1;
       result.skippedFiles += 1;
       continue;
     }

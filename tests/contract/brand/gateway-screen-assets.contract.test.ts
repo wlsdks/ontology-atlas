@@ -4,16 +4,15 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import {
-  DOOR_PICTURE_PIXELS,
-  DOOR_PICTURES,
-  doorBeforeSrc,
-  doorPictureSrc,
   GATEWAY_SCREEN_FILES,
   GATEWAY_SCREEN_LOCALES,
   GATEWAY_SCREEN_PIXELS,
   gatewayScreenSrc,
+  HERO_PICTURES,
+  heroPictureSrc,
+  ORGANIZATION_PICTURE,
+  organizationPictureSrc,
 } from '@/views/download/model/gateway-screens';
-import { STILL_LOCALES, STILL_NAMES, stillSrc } from '@/views/download/lib/harness-film/harness-scene';
 
 import { webpSize } from '../lib/webp-size';
 
@@ -50,36 +49,32 @@ describe('gateway screen captures — one set per locale', () => {
     });
   }
 
-  for (const [door, { locales }] of Object.entries(DOOR_PICTURES)) {
-    for (const locale of locales) {
-      it(`the ${door} door's ${locale} pictures, after and before, exist and have the crop's size`, () => {
-        for (const src of [doorPictureSrc(door as never, locale), doorBeforeSrc(door as never, locale)]) {
-          const buffer = readFileSync(join(process.cwd(), 'public', src));
-          expect(buffer.length, src).toBeGreaterThan(10_000);
-          expect(webpSize(buffer), src).toEqual(DOOR_PICTURE_PIXELS);
-        }
+  for (const [picture, { width, height }] of Object.entries(HERO_PICTURES)) {
+    const pixels = { width: width * 2, height: height * 2 };
+    it(`the hero's ${picture} picture exists in each locale at its CSS size at scale 2, not one file twice`, () => {
+      const [first, ...rest] = GATEWAY_SCREEN_LOCALES.map((locale) => {
+        const src = heroPictureSrc(picture as never, locale);
+        const buffer = readFileSync(join(process.cwd(), 'public', src));
+        expect(buffer.length, src).toBeGreaterThan(10_000);
+        expect(webpSize(buffer), src).toEqual(pixels);
+        return buffer;
       });
-    }
-    if (locales.length > 1) {
-      it(`the ${door} door's pictures are not one file twice`, () => {
-        const [first, ...rest] = locales.map((locale) => readFileSync(join(process.cwd(), 'public', doorPictureSrc(door as never, locale))));
-        for (const other of rest) expect(other.equals(first!)).toBe(false);
-      });
-    }
+      for (const other of rest) expect(other.equals(first!)).toBe(false);
+    });
   }
 
+  it('the organization picture exists at its CSS size at scale 2', () => {
+    const buffer = readFileSync(join(process.cwd(), 'public', organizationPictureSrc('en')));
+    expect(buffer.length).toBeGreaterThan(10_000);
+    expect(webpSize(buffer)).toEqual({ width: ORGANIZATION_PICTURE.width * 2, height: ORGANIZATION_PICTURE.height * 2 });
+    expect(organizationPictureSrc('ko')).toBe(organizationPictureSrc('en'));
+  });
+
   it('no old capture without a locale and no unregistered capture remains', () => {
-    const doorPictures = Object.values(DOOR_PICTURES).flatMap(({ file, locales }) =>
-      locales.flatMap((locale) => [`${file}.${locale}.webp`, `${file}-before.${locale}.webp`]),
-    );
     const expected = new Set(
-      GATEWAY_SCREEN_FILES.flatMap((file) =>
-        GATEWAY_SCREEN_LOCALES.map((locale) => `${file}.${locale}.webp`),
-      ).concat(doorPictures).concat(
-        STILL_NAMES.flatMap((name) =>
-          STILL_LOCALES.map((locale) => stillSrc(name, locale).replace('/gateway/', '')),
-        ),
-      ),
+      [...GATEWAY_SCREEN_FILES, ...Object.values(HERO_PICTURES).map(({ file }) => file)]
+        .flatMap((file) => GATEWAY_SCREEN_LOCALES.map((locale) => `${file}.${locale}.webp`))
+        .concat(ORGANIZATION_PICTURE.locales.map((locale) => `${ORGANIZATION_PICTURE.file}.${locale}.webp`)),
     );
     const strays = readdirSync(DIR).filter((name) => !expected.has(name));
     expect(strays, 'a capture nobody reads only adds to the shipped size').toEqual([]);

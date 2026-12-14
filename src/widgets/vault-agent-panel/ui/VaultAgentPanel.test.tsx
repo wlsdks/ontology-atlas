@@ -82,6 +82,13 @@ vi.mock('@/entities/vault-session/model/vault-provider/LocalVaultProvider', asyn
   };
 });
 
+/** What detection finds on this computer: the dock's Connect names the first of Claude Code and Codex. */
+const detection = vi.hoisted(() => ({ list: null as { id: string; state: string }[] | null }));
+vi.mock('@/shared/lib/agent-chat/tauri-acp', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/shared/lib/agent-chat/tauri-acp')>()),
+  detectAcpRuntimes: async () => detection.list,
+}));
+
 /** Where the panel's doors navigated — the no-key door goes to the Agents models tab. */
 const navigation = vi.hoisted(() => ({ pushed: [] as string[] }));
 vi.mock("@tanstack/react-router", async (importOriginal) => {
@@ -94,6 +101,7 @@ import { VaultAgentPanel } from './VaultAgentPanel';
 
 beforeEach(() => {
   navigation.pushed.length = 0;
+  detection.list = null;
 });
 
 function renderPanel(overrides: Partial<Parameters<typeof VaultAgentPanel>[0]> = {}) {
@@ -223,18 +231,31 @@ describe('VaultAgentPanel', () => {
     expect(screen.getByTestId('vault-agent-panel').style.width).toBe('0px');
   });
 
-  it('with no key it offers a door to the place instead of giving directions in words', async () => {
-    // With no key the panel offers a door to settings in the composer's position rather than directions.
+  it('with no key it offers to connect a coding agent first, and a key as the second way', async () => {
+    // The composer's position is one working control that connects an agent; the key stays one link away.
     secrets.stored = false;
     renderPanel();
-    const door = await screen.findByTestId('vault-agent-open-settings');
-    // It stands in the composer's **position**, and that position is a single control
-    // that really works (no disabled button, no imitation input that does nothing).
-    expect(door).toHaveAccessibleName(messages.vaultAgentPanel.degraded.noKeyAction);
+    const connect = await screen.findByTestId('vault-agent-connect-agent');
+    expect(connect).toHaveAccessibleName('Claude Code 연결');
     expect(screen.queryByTestId('vault-agent-input')).not.toBeInTheDocument();
+    fireEvent.click(connect);
+    expect(navigation.pushed).toEqual(['/agents/?tab=agents']);
 
-    fireEvent.click(door);
-    expect(navigation.pushed).toEqual(['/agents/?tab=models']);
+    const key = screen.getByTestId('vault-agent-open-settings');
+    expect(key).toHaveAccessibleName(messages.vaultAgentPanel.degraded.noKeyAction);
+    fireEvent.click(key);
+    expect(navigation.pushed).toEqual(['/agents/?tab=agents', '/agents/?tab=models']);
+    secrets.stored = true;
+  });
+
+  it('names Codex when it is on this computer and Claude Code is not', async () => {
+    secrets.stored = false;
+    detection.list = [
+      { id: 'claude-acp', state: 'cli-missing' },
+      { id: 'codex-acp', state: 'login-needed' },
+    ];
+    renderPanel();
+    await waitFor(() => expect(screen.getByTestId('vault-agent-connect-agent')).toHaveAccessibleName('Codex 연결'));
     secrets.stored = true;
   });
 
@@ -388,7 +409,7 @@ describe('VaultAgentPanel', () => {
     // arrives, the same text stays in the same place, so it reads as "this opened".
     secrets.stored = false;
     renderPanel();
-    expect(await screen.findByTestId('vault-agent-open-settings')).toHaveTextContent(
+    expect(await screen.findByTestId('vault-agent-connect-agent')).toHaveTextContent(
       messages.vaultAgentPanel.placeholderFirst,
     );
 

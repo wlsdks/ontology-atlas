@@ -28,6 +28,8 @@ interface Props {
   onSelectProject: (slug: string) => void;
   containerLabel?: string | null;
   onEnterContainer?: (slug: string) => void;
+  /** False in a folder nothing may be written to (the read-only example): no management actions. */
+  editable?: boolean;
 }
 
 export function ProjectDrawer({
@@ -40,6 +42,7 @@ export function ProjectDrawer({
   onSelectProject,
   containerLabel,
   onEnterContainer,
+  editable = true,
 }: Props) {
   const t = useTranslations("vaultWidgets.projectDrawer");
   const { ref: asideLockoutRef, onAnimationStart: asideLockoutOnAnimationStart } = useExitLockout<HTMLElement>();
@@ -122,13 +125,13 @@ export function ProjectDrawer({
                 />
               )}
 
-              <div className="mt-5">
+              {editable ? <div className="mt-5">
                 <PublicQuickActions
                   projectSlug={project.slug}
                   label={t("manageLabel")}
                   className="w-full border border-[color:var(--color-border-soft)] bg-[color:var(--color-overlay-1)] shadow-none"
                 />
-              </div>
+              </div> : null}
 
               <footer className="mt-6 border-t border-[color:var(--color-overlay-2)] pt-4 md:mt-8">
                 <p className="font-mono text-caption uppercase tracking-[var(--tracking-caps-10)] text-[color:var(--color-text-quaternary)]">

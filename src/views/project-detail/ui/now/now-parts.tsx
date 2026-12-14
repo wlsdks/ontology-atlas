@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { useTranslations } from "use-intl";
 
-export const SECTION_HEADING_CLASS =
+const SECTION_HEADING_CLASS =
   "text-body-lg leading-body-lg font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]";
 
 /** One row of a dot-on-axis list: the name column, then the time track. */

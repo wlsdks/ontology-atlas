@@ -96,7 +96,6 @@ const downloadPage = [
   "src/views/download/ui/hero/HeroSection.tsx",
   "src/views/download/ui/ClosingSection.tsx",
   "src/views/download/ui/release/DownloadActions.tsx",
-  "src/views/download/ui/release/FactsStrip.tsx",
   "src/views/download/ui/release/TrustLine.tsx",
 ]
   .map(readText)
@@ -564,10 +563,10 @@ if (
   hostedDownloadSurfaceScript.includes('readFileSync(path.join(REPO_ROOT, "messages", "ko", "download.json")') &&
   // The Overview tab holds the landing copy. In either release-facts state the visitor gets something
   // to decide on (a file, or the browser map), and the verifier treats both as one deployment contract.
-  // The hero trust line carries the Apple check; the no-backend fact is `faq.items.privacy.a`.
+  // The hero trust line carries the Apple check; the no-backend fact is `leaves.rows.map.where`.
   hostedDownloadSurfaceScript.includes("assertIncludes(overviewText, overviewPath") &&
   hostedDownloadSurfaceScript.includes("koDownloadCopy.trustLine") &&
-  hostedDownloadSurfaceScript.includes("koDownloadCopy.faq?.items?.privacy?.a") &&
+  hostedDownloadSurfaceScript.includes("koDownloadCopy.leaves?.rows?.map?.where") &&
   hostedDownloadSurfaceScript.includes("assertIncludesOneOf(overviewText, overviewPath") &&
   hostedDownloadSurfaceScript.includes("koDownloadCopy.primaryCtaPublished") &&
   hostedDownloadSurfaceScript.includes("koDownloadCopy.sampleCta") &&
@@ -778,7 +777,7 @@ if (
   rootEntryPage.includes("const vaultOpen = Boolean(vault.manifest || vault.partialTotal)") &&
   rootEntryPage.includes("if (views) return <views.HomePage search={search} />") &&
   rootEntryPage.includes("isDesktopShell()") &&
-  rootEntryPage.includes("return vault.restoreAttempted && views ? <views.FirstRunPage /> : <NeutralFrame />") &&
+  rootEntryPage.includes("return vault.restoreAttempted && views ? <views.FirstRunPage onOpenExample={openExample} /> : <NeutralFrame />") &&
   // The first-run branch is also reached when the launch stops for the person to choose between known
   // folders (`FirstRunPage` is the launch chooser): check that the runtime test is still there and that
   // the choosing state reaches the same screen.
@@ -828,10 +827,8 @@ if (
   downloadPage.includes("macosAssetFor") &&
   downloadPage.includes("formatAssetSize") &&
   // The page reads release facts from the generated module: the hero reads the Windows asset
-  // (`windowsAsset`) and names the in-development version when nothing is published
-  // (`displayReleaseTag`).
+  // (`windowsAsset`).
   downloadPage.includes("windowsAsset") &&
-  downloadPage.includes("displayReleaseTag") &&
   downloadPage.includes("gateway-hero-windows") &&
   internalPipelineLeaks.every(
     (marker) => !downloadPage.includes(marker) && !downloadRoute.includes(marker),
@@ -852,7 +849,7 @@ if (
   /미서명/.test(koMessages.download?.trustLineWindows ?? "") &&
   /SmartScreen/.test(enMessages.download?.trustLineWindows ?? "") &&
   /SmartScreen/.test(koMessages.download?.trustLineWindows ?? "") &&
-  /\{file\}/.test(enMessages.download?.factShaLink ?? "") &&
+  /SHA-256/.test(enMessages.download?.files?.check?.hashStep ?? "") &&
   readText("docs/guide/trust.md").includes("shasum -a 256 <file>") &&
   readText("docs/guide/trust.md").includes("Get-FileHash <file> -Algorithm SHA256") &&
   // Claiming signing requires the release asset chain to actually sign, notarise,
@@ -1583,7 +1580,7 @@ if (
   rootEntryPage.includes("restoreAttempted") &&
   rootEntryPage.includes("vault.manifest") &&
   rootEntryPage.includes("NeutralFrame") &&
-  rootEntryPage.includes("<views.FirstRunPage />")
+  rootEntryPage.includes("<views.FirstRunPage onOpenExample={openExample} />")
 ) {
   pass("desktop root entry renders the first-run surface for first launch and stale restored vaults without rendering marketing");
 } else {

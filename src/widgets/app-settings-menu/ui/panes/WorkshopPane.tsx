@@ -1,5 +1,8 @@
 import { useTranslations } from 'use-intl';
 
+import { DESTINATION_ICON } from '@/shared/config/destination-icon';
+import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
+
 import {
   useFilePulseEnabled,
   useLoadReadEnabled,
@@ -14,7 +17,7 @@ import {
 } from '@/shared/lib/preferences/work-status-preferences';
 import { SegmentedControl } from '@/shared/ui/fields/segmented-control';
 
-import { SegmentSwitch, SettingsGroup, SettingsRow } from '../settings-primitives';
+import { SegmentSwitch, SettingsDoorRow, SettingsGroup, SettingsRow } from '../settings-primitives';
 
 const ARRANGEMENTS: readonly WorkshopArrangement[] = ['folder', 'session'];
 
@@ -53,8 +56,11 @@ function ReadRow({
   );
 }
 
-/** How the Workshop lays out its rooms and the reads it runs, as its own header switches set them. */
-export function WorkshopPane() {
+/**
+ * How the Workshop lays out its rooms and the reads it runs, as its own header switches set them,
+ * under a door to the Workshop itself: a code folder's rail leaves it out (decision fa0dec3e).
+ */
+export function WorkshopPane({ onClose }: { onClose: () => void }) {
   const t = useTranslations('settingsGathered');
   const arrange = workshopArrangement.use();
   const sessions = useSessionListReadEnabled();
@@ -63,6 +69,17 @@ export function WorkshopPane() {
   const load = useLoadReadEnabled();
   return (
     <div className="grid min-w-0 gap-6">
+      <SettingsGroup testId="app-settings-workshop-open-group">
+        <SettingsDoorRow
+          settingId="workshop-open"
+          testId="app-settings-workshop-open"
+          label={t('workshop.openLabel')}
+          caption={t('workshop.openCaption')}
+          icon={DESTINATION_ICON.workStatus}
+          address={DESTINATION_ADDRESS.workStatus}
+          onLeave={onClose}
+        />
+      </SettingsGroup>
       <SettingsGroup label={t('workshop.arrangeGroup')} testId="app-settings-workshop-arrange-group">
         <SettingsRow
           settingId="workshop-arrange"
