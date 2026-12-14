@@ -78,13 +78,16 @@ export function MeaningModelDialog({ open, rootPath, guided = false, onStarted, 
   const [notice, setNotice] = useState<Notice>(null);
   const [deleting, setDeleting] = useState(false);
   const [introRead, setIntroRead] = useState(false);
-  const wizardStep: WizardStep | null = guided ? (introRead ? 'choose' : 'intro') : null;
+  const [rereading, setRereading] = useState(false);
+  const unreadable = answer !== null && 'failed' in answer;
+  const wizardStep: WizardStep | null = guided && !unreadable ? (introRead ? 'choose' : 'intro') : null;
 
   const readProbe = useCallback(() => {
     let live = true;
     probeVectors(rootPath, readLocalEndpoint().baseUrl)
       .then((probe) => { if (live) setAnswer({ probe }); })
-      .catch(() => { if (live) setAnswer({ failed: true }); });
+      .catch(() => { if (live) setAnswer({ failed: true }); })
+      .finally(() => { if (live) setRereading(false); });
     return () => { live = false; };
   }, [rootPath]);
 
@@ -146,7 +149,8 @@ export function MeaningModelDialog({ open, rootPath, guided = false, onStarted, 
             <h2 id={titleId} className="text-title font-[var(--font-weight-strong)] leading-title text-[color:var(--color-text-primary)]">{t(guided ? 'setup' : 'dialogTitle')}</h2>
             {wizardStep ? <div className="mt-2"><WizardSteps at={wizardStep} /></div> : (
               <p className="mt-1 max-w-[70ch] text-body leading-body text-[color:var(--color-text-secondary)]" data-testid="meaning-setup-lead">
-                {t('lead', { files: probe?.files ?? 0 })}
+                {/* The count is known only once the folder is read: its sentence keeps its place until then. */}
+                {t.rich('lead', { files: probe?.files ?? 0, reads: (chunks) => (unreadable ? null : <span className={probe ? undefined : 'invisible'}>{chunks}</span>) })}
               </p>
             )}
           </div>
@@ -157,10 +161,17 @@ export function MeaningModelDialog({ open, rootPath, guided = false, onStarted, 
         </div>
         <DialogBody>
         <AnimatePresence initial={false} mode="wait">
-        {wizardStep === 'intro' ? (
+        {unreadable ? (
+          <motion.div key="unreadable" className="flex flex-wrap items-center gap-x-4 gap-y-2" data-testid="meaning-setup-unreadable" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={fade}>
+            <p role="alert" className="text-body leading-body text-[color:var(--color-danger-text)]">{t('unreadable')}</p>
+            <Button variant="outline" size="sm" disabled={rereading} data-testid="meaning-setup-retry" onClick={() => { setRereading(true); readProbe(); }}>
+              {t(rereading ? 'unreadableReading' : 'unreadableRetry')}
+            </Button>
+          </motion.div>
+        ) : wizardStep === 'intro' ? (
           <motion.div key="intro" className="min-h-[22rem] rounded-card border border-[color:var(--color-divider)] p-4" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={fade}>
             {probe ? <WizardIntro probe={probe} runners={choices.filter((choice) => choice.kind === 'runner' && choice.reachable).length} onNext={() => setIntroRead(true)} />
-              : answer === null ? <Placeholder /> : <p className="text-body leading-body text-[color:var(--color-danger-text)]">{t('unreadable')}</p>}
+              : <Placeholder />}
           </motion.div>
         ) : (
         <motion.div key="choose" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={fade}>
@@ -172,11 +183,11 @@ export function MeaningModelDialog({ open, rootPath, guided = false, onStarted, 
           </div>
           <div className="flex min-h-[22rem] min-w-0 flex-col rounded-card border border-[color:var(--color-divider)] p-4">
             <AnimatePresence initial={false} mode="wait">
-              {answer === null ? (
+              {!probe || !selected ? (
                 <motion.div key="placeholder" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={fade}>
                   <Placeholder />
                 </motion.div>
-              ) : probe && selected ? (
+              ) : (
                 <motion.div key={selected.id} className="flex flex-1 flex-col" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={fade} data-testid="meaning-setup-facts">
                   <MeaningModelDetail
                     choice={selected}
@@ -194,10 +205,6 @@ export function MeaningModelDialog({ open, rootPath, guided = false, onStarted, 
                     onShowFolder={showFolder}
                   />
                 </motion.div>
-              ) : (
-                <motion.p key="unreadable" className="text-body leading-body text-[color:var(--color-danger-text)]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={fade}>
-                  {t('unreadable')}
-                </motion.p>
               )}
             </AnimatePresence>
           </div>
