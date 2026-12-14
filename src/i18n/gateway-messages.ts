@@ -18,7 +18,6 @@ export const GATEWAY_MESSAGE_PATHS = [
   'featuresMisc.vaultDiffToaster',
   'footer',
   'gatewayNav',
-  'harness',
   'kinds',
   'locale',
   'mapEntry',

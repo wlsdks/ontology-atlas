@@ -1,5 +1,5 @@
 import { useTranslations } from 'use-intl';
-import { wayInLinks } from '../release/OtherComputers';
+import { wayInLinks } from './way-in-links';
 
 /** A release without a file for this platform still offers the two ways in that need none. */
 export function NotInRelease({ tag, platform, className, testId }: { tag: string; platform: string; className: string; testId: string }) {

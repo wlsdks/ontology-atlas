@@ -4,14 +4,12 @@
   "downloadSectionLabel": "Download",
   "primaryCtaPublished": "Download for Apple Silicon",
   "windowsDownloadCta": "Download Windows x64 beta",
-  "factMinOsSuffix": " or later",
   "trustLine": "Free and open source (MIT) · No sign-up · Checked by Apple for malware",
   "trustLineWindows": "Free and open source (MIT) · No sign-up · Unsigned beta: SmartScreen may warn",
   "trustLineHandheld": "Free and open source (MIT) · No sign-up · Nothing to install",
   "trustLineLinux": "Free and open source (MIT) · No sign-up · Checksummed and signed with the update key, not notarized",
   "heroWindowsCta": "Windows x64 beta",
   "sampleCta": "See a sample map",
-  "otherComputers": "{linux, select, shipped {The app runs on Apple Silicon Macs, on Linux x64 and, as a beta, on Windows x64. On an Intel Mac or a phone, <sample>see a sample map</sample>. An Intel Mac can also <guide>run the MCP server from the source code</guide> to connect a coding agent; that needs Git, Node.js 24, pnpm and Rust.} other {The app runs on Apple Silicon Macs and, as a beta, on Windows x64. On an Intel Mac, Linux or a phone, <sample>see a sample map</sample>. An Intel Mac or a Linux computer can also <guide>run the MCP server from the source code</guide> to connect a coding agent; that needs Git, Node.js 24, pnpm and Rust.}}",
   "githubCta": "View the source on GitHub",
   "windowsUnsignedShort": "unsigned",
   "demoHeading": "The app, recorded on this repository's folder",
@@ -20,105 +18,73 @@
   "hero": {
     "titleLine1": "Your coding agent says it's done.",
     "titleLine2": "See what to recheck, by feature.",
-    "lead": "Know what to recheck after your coding agent's work. Once the agent's map is committed, Atlas marks each part whose code was committed again since. The map records what your code does and why, as Markdown files in your repository that you and your agent both read and edit.",
-    "network": "Atlas has no account and no backend of its own. A coding agent you connect talks to its own provider, and the app asks ontologyatlas.com whether a newer version exists unless you turn off Check for updates automatically."
+    "lead": "Not the whole diff: Atlas marks each part whose code was committed after the map described it.",
+    "network": "No Atlas backend: your agent talks to its own provider; the update check to ontologyatlas.com can be turned off."
   },
   "doors": {
     "code": {
       "title": "Codebase",
-      "body": "An atlas folder in your repository holds one Markdown file per concept: what a part of the code does, why it is built that way, and what depends on it. Your coding agent drafts the first ones from the code in one run; take back any you do not want in the app, or leave it out of your commit.",
-      "points": {
-        "map": "Map: the concepts drawn on your computer. When code changes after its concept was written, the map marks that concept for a recheck.",
-        "mcp": "MCP: Claude Code or Codex reads the same folder while it works, to find which concept a file belongs to and what depends on it.",
-        "decide": "You decide what a concept means. Each change is an ordinary Markdown diff you commit with the code."
-      },
+      "body": "An atlas folder in your repository holds one Markdown file per concept: what a part of the code does, why, and what depends on it. Your agent drafts and reads these files over MCP; you review each change as a Markdown diff.",
       "alt": "The Atlas map of this repository with the Meaning write safety concept open: its definition, its code file, and a note that the file changed after the concept was written.",
       "caption": "Atlas on its own repository. write_checkpoint.rs changed after the Meaning write safety concept was written, so the map asks for a recheck.",
       "cue": "A commit changes <file>write_checkpoint.rs</file>"
     },
     "fde": {
       "title": "An organization folder, for forward deployed engineers",
-      "body": "An organization folder holds how the customer actually works. Your coding agent reads your notes and the documents they hand over and writes claims, each keeping whether it was written, said or seen, when, and the exact words. No code is read. The folder stays on your computer as plain files you can hand over; what your coding agent reads goes to that agent's provider.",
-      "points": {
-        "today": "Today: what to check first each morning, which promises fall due, and whom to ask what.",
-        "map": "Map, Flow and Organization: who decides, does and promises what, how a piece of work really runs, and where accounts differ or nobody knows yet. You rule which account stands.",
-        "deliver": "Measures and Deliverables: whether each goal's number has moved, and drafts your coding agent writes, each line checked against the folder and marked where nothing supports it."
-      },
+      "body": "Your coding agent turns your notes and the customer's documents into claims, each marked written, said or seen, with its date and exact words. No code is read.",
       "alt": "The Atlas Map of a sample organization folder with the Refund threshold decision open. Who decides is marked Accounts differ: the claims team lead on paper and the finance lead as said, each with the quote it rests on.",
-      "caption": "A sample organization folder, in English. The claims manual says the claims team lead approves a refund above the threshold; the claims lead said the finance lead signs, so the Map marks the two accounts as differing.",
+      "caption": "A sample folder, in English: the manual and the claims lead name different approvers, so the Map marks Accounts differ.",
       "cue": "Read the new sources: meeting note, Nov 12"
     },
     "replay": "Replay"
   },
   "factUnpublished": "not published yet",
-  "factVersionLabel": "Version",
-  "factRequiresLabel": "Requires",
-  "factChangelogLabel": "Changelog",
-  "factChangelogValue": "What changed in {tag}",
-  "factShaLink": "The checksum file for {file} on the release page",
   "demoProvisionalNote": "{seconds}s from one take of the app window. Nothing is cut or sped up, and there is no sound.",
   "acpUserLabel": "You",
   "start": {
     "title": "Three steps to your own map",
     "step1": {
       "title": "Open your project's folder",
-      "body": "Atlas reads the Markdown already there, or starts an atlas/ folder in your repository, and shows the path before it writes anything."
+      "body": "Atlas reads the Markdown already there or starts an atlas/ folder, and shows the path before it writes."
     },
     "step2": {
       "title": "Let your agent draft the map",
-      "body": "No file-by-file approvals: the first card offers to have your coding agent read the code and write a first map in one run, broad areas first. Any change can be undone in the app, or you can have it ask before every write."
+      "body": "Your coding agent writes a first map in one run. Undo any change, or have Atlas ask before every write."
     },
     "step3": {
       "title": "Connect the agent you code with",
-      "body": "In {agents} › {mcp}, press {connect} for Claude Code or Codex and restart it. From then on it reads the same folder while it works."
+      "body": "In {agents} › {mcp}, press {connect} for Claude Code or Codex, then restart it."
     }
   },
   "screens": {
     "title": "One folder, read on every screen",
-    "sub": "The same Markdown folder opens as a screen for each job in the app. Press a name to see that screen; Map opens a sample map in this browser.",
+    "sub": "Captured from the app.",
     "listLabel": "Screens of the app",
     "mapLink": "Map, opens a sample map in this browser",
     "mapHint": "sample map",
     "door": "Open {name}",
     "alt": "The {name} screen of the Atlas app",
     "caption": {
-      "library": "A sample wiki of five sources and six wiki pages beside this repository's ontology. The page whose source changed is marked before you open it. Captured from the app.",
-      "automations": "A weekday check of that sample wiki, and the run that found one wiki page's source had changed. Captured from the app.",
-      "projects": "Ontology Atlas on one page: its domains, concepts, wiki and harness together. Captured from the app.",
-      "changes": "One day of this repository's history: the changes merged that day, grouped by the area they touched. Captured from the app.",
-      "git": "The Git history of this repository's ontology folder, read as the concepts each commit changed. Captured from the app."
+      "architecture": "What your agents read in this repository, largest file first.",
+      "library": "A sample wiki; the page whose source changed is marked.",
+      "automations": "A weekday check of that wiki, finding one changed source.",
+      "projects": "This repository on one page: its domains, concepts and wiki.",
+      "changes": "One day's merged changes, grouped by the area each touched.",
+      "git": "This repository's Git history, read as the concepts each commit changed."
     }
   },
   "source": {
     "title": "Every line is public",
-    "sub": "The app, the MCP server and the CLI sit in one repository. Read it, build it yourself, send a fix.",
-    "caption": "Bugs and ideas arrive as issues, fixes as pull requests.",
-    "graph": {
-      "fork": "Fork it",
-      "change": "Change it",
-      "merge": "Send a pull request"
-    },
+    "sub": "The app, the MCP server and the CLI sit in one repository.",
     "stars": "Stars",
-    "forks": "Forks",
     "license": "License",
     "licenseValue": "MIT",
-    "readOn": "Counts read from GitHub on {date}.",
-    "dir": {
-      "app": "Screens and the map renderer",
-      "desktop": "The macOS, Linux and Windows app",
-      "mcp": "The MCP server agents call",
-      "vault": "This repository's own ontology"
-    },
-    "star": "Star it on GitHub",
-    "contribute": "Contributing",
-    "security": "Security",
-    "issues": "Issues",
-    "releases": "Releases"
+    "readOn": "Star count read from GitHub on {date}.",
+    "star": "Star it on GitHub"
   },
   "closingTitle": "Pick a folder and start.",
   "build": {
     "title": "Try it in about a minute: build a first map",
-    "sub": "One sample repository, a little over a minute. Claude Code reads it and writes the first map, you fix what Atlas finds, then see what a commit changed.",
     "repo": "sample repository",
     "mission": {
       "eyebrow": "1-minute mission",
@@ -212,7 +178,7 @@
       "relation": "+1 relation",
       "changed": "Changed"
     },
-    "honesty": "A guided sample. In real use you press Build the first map in the app; Claude Code or Codex reads your repository over MCP and writes the concepts and relations, and Atlas counts names that read like code and concepts that stand alone. You fix them yourself or hand them to your agent.",
+    "honesty": "A guided sample. In the app, Build the first map has Claude Code or Codex write your repository's concepts and relations over MCP.",
     "stageLabel": "Sample map built with Moru",
     "nodeLabel": "{name} concept, {count, plural, one {# file} other {# files}}",
     "altNames": {
@@ -226,30 +192,6 @@
       "relations": "{count, plural, one {# relation} other {# relations}}"
     }
   },
-  "harnessFilm": {
-    "label": "The Harness tab: your repository's agent setup",
-    "example": "Example repository",
-    "actsLabel": "Jump to a scene",
-    "acts": {
-      "1": {
-        "title": "One scan gathers your agent setup",
-        "body": "One read collects CLAUDE.md, AGENTS.md, rules, skills, subagents, hooks, scripts and CI workflows, and sorts them into what the agent reads, what stops it before it acts and what checks its work afterwards."
-      },
-      "2": {
-        "title": "Filter by agent tool",
-        "body": "Pick one tool the scan found, such as Claude Code or Codex, and every list and count narrows to the files that tool reads."
-      },
-      "3": {
-        "title": "It finds a missing hook script",
-        "body": "A hook script a config names but the disk lacks, or an AGENTS.md over Codex's default 32 KiB limit, shows as one line that takes you to the place to fix."
-      },
-      "4": {
-        "title": "Tags Claude and Codex copies that differ",
-        "caption": "The Harness tab. Read-only.",
-        "body": "A skill or subagent whose Claude Code and Codex copies differ is tagged, and both copies are shown side by side. Atlas only reads the repository."
-      }
-    }
-  },
   "motion": {
     "pause": "Pause motion",
     "play": "Play motion"
@@ -259,8 +201,7 @@
     "items": {
       "requirements": {
         "q": "What do I need?",
-        "a": "The app, and Claude Code or Codex signed in on the same computer to build the map. Building it is an ordinary task for that agent: it counts toward the agent's own usage, and the code it reads goes to the agent's provider, as it does whenever you code with it. {linux, select, shipped {The app runs on Apple Silicon Macs, on Linux x64, and on Windows x64 as a beta.} other {The app runs on Apple Silicon Macs, and on Windows x64 as a beta.}}",
-        "source": "Without the app, you can still connect a coding agent by running the MCP server from the source code; that needs Git, Node.js 24, pnpm and Rust."
+        "a": "{linux, select, shipped {An Apple Silicon Mac, a Linux x64 computer or, as a beta, a Windows x64 one} other {An Apple Silicon Mac or, as a beta, a Windows x64 computer}}, with Claude Code or Codex signed in. Building the map counts toward that agent's own usage, and the code it reads goes to its provider, as when you code with it."
       },
       "privacy": {
         "q": "Does my code leave my computer?",
@@ -269,7 +210,7 @@
       },
       "agentSummary": {
         "q": "Why not just ask my agent what it changed?",
-        "a": "You can, but its answer is its own account of its work, not a check of it. Atlas shows what a change touched from the files that actually changed: the map marks each concept whose code was committed again after the concept was written, so you know what to recheck, and the app's Merged screen lists the parts of the map each change merged into main touched. Both work from the map, so they help from the first change after your agent has built it."
+        "a": "You can, but its answer is its own account, not a check. Atlas reads the files that changed: the map marks each concept whose code was committed after it was written, and the Merged screen lists what each merge into main touched."
       },
       "difference": {
         "q": "How is it different from a code graph or a code search index?",
