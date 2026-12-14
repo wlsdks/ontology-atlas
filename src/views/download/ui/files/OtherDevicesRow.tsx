@@ -1,5 +1,5 @@
 import { useTranslations } from 'use-intl';
-import { wayInLinks } from '../release/OtherComputers';
+import { wayInLinks } from './way-in-links';
 import { ROW_CLASS } from './PlatformRow';
 
 const TITLE_ID = 'download-row-other-name';

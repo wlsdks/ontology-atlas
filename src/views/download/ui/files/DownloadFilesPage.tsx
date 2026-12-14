@@ -5,7 +5,7 @@ import { PAGE_COLUMN, PAGE_GUTTER } from '@/shared/lib/public-pages/gateway-fram
 import { GatewayNav } from '@/widgets/gateway-chrome';
 import { filesFor, publishedDayUtc, RELEASE_FILES, type ReleaseFiles, type SitePlatform } from '../../lib/release/release-files';
 import { useVisitorDesktopPlatform, visitorCardPlatform } from '../../lib/release/visitor-platform';
-import { INLINE_LINK_CLASS } from '../release/OtherComputers';
+import { INLINE_LINK_CLASS } from './way-in-links';
 import { SiteFooter } from '../SiteFooter';
 import { FileCheckSection } from './FileCheckSection';
 import { OtherDevicesRow } from './OtherDevicesRow';

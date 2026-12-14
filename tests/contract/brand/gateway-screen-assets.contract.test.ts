@@ -13,7 +13,6 @@ import {
   GATEWAY_SCREEN_PIXELS,
   gatewayScreenSrc,
 } from '@/views/download/model/gateway-screens';
-import { STILL_LOCALES, STILL_NAMES, stillSrc } from '@/views/download/lib/harness-film/harness-scene';
 
 import { webpSize } from '../lib/webp-size';
 
@@ -75,11 +74,7 @@ describe('gateway screen captures — one set per locale', () => {
     const expected = new Set(
       GATEWAY_SCREEN_FILES.flatMap((file) =>
         GATEWAY_SCREEN_LOCALES.map((locale) => `${file}.${locale}.webp`),
-      ).concat(doorPictures).concat(
-        STILL_NAMES.flatMap((name) =>
-          STILL_LOCALES.map((locale) => stillSrc(name, locale).replace('/gateway/', '')),
-        ),
-      ),
+      ).concat(doorPictures),
     );
     const strays = readdirSync(DIR).filter((name) => !expected.has(name));
     expect(strays, 'a capture nobody reads only adds to the shipped size').toEqual([]);

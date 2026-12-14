@@ -93,7 +93,7 @@ describe('i18n message catalog', () => {
       assert.doesNotMatch(value, /\{size\}/, `${locale}: the size is drawn by the span`);
       assert.doesNotMatch(value, /\bMB\b|\bGB\b/, `${locale}: size literals are forbidden`);
     }
-    assert.match(en.download.factShaLink, /\{file\}/);
+    assert.match(en.download.files.check.hashStep, /SHA-256/);
 
     const downloadCopy = { en: JSON.stringify(en.download), ko: JSON.stringify(ko.download) };
     assert.doesNotMatch(downloadCopy.en, /Not signed yet|Open Anyway|certificate pending/i);
@@ -499,16 +499,12 @@ describe('i18n message catalog', () => {
     );
   });
 
-  /* A property, not a sentence: the first screen's Codebase door must name a coding agent and MCP. */
-  it('names the coding agent and the protocol on the gateway first screen, in both languages', async () => {
-    for (const locale of ['en', 'ko']) {
+  /* A property, not a sentence: the first screen's Codebase door must name the agent and MCP. */
+  it('names the agent and the protocol on the gateway first screen, in both languages', async () => {
+    for (const [locale, agent] of [['en', /\bagent\b/], ['ko', /에이전트/]]) {
       const messages = await readJson(path.join(MESSAGES_DIR, `${locale}.json`));
-      const door = Object.values(messages.download.doors.code.points).join(' ');
-      assert.match(
-        door,
-        /Claude Code/,
-        `${locale} Codebase door must name the coding agent the reader already runs`,
-      );
+      const door = messages.download.doors.code.body;
+      assert.match(door, agent, `${locale} Codebase door must name the agent that writes the files`);
       assert.match(door, /\bMCP\b/, `${locale} Codebase door must name how the agent reaches Atlas`);
     }
   });

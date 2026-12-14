@@ -5,8 +5,6 @@ import { PAGE_COLUMN, PAGE_GUTTER } from '@/shared/lib/public-pages/gateway-fram
 import { controlClass } from '@/shared/ui/control-class';
 import { type MacosReleaseAsset, type WindowsReleaseAsset } from '../../lib/release/release-state';
 import { DownloadActions } from '../release/DownloadActions';
-import { FactsStrip } from '../release/FactsStrip';
-import { OtherComputers } from '../release/OtherComputers';
 import { TrustLine } from '../release/TrustLine';
 import { ModeDoors } from './ModeDoors';
 
@@ -17,10 +15,10 @@ const JOINS_WITHOUT_SPACE = new Set(['ja', 'zh']);
  * The first screen names the developer's moment after an agent's change and offers the download,
  * then the Codebase section and, lower, the organization folder, each with a real capture. Its first
  * frame is its final frame: nothing here moves. Every branch keeps all four destinations reachable; `TrustLine` alone states
- * what checked this visitor's file.
+ * what checked this visitor's file. Versions, checksums and the computers the app does not run on are one step away, on
+ * the page *All files and checksums* opens.
  */
 export function HeroSection({
-  published,
   primaryAsset,
   windowsInstaller,
   windowsPrimary: heroWindowsPrimary,
@@ -28,7 +26,6 @@ export function HeroSection({
   fileWins,
   handheld,
 }: {
-  published: boolean;
   primaryAsset: MacosReleaseAsset | null;
   windowsInstaller: WindowsReleaseAsset | null;
   windowsPrimary: boolean;
@@ -90,22 +87,10 @@ export function HeroSection({
           >
             {t('heroAllFiles')}
           </Link>
-
-          <OtherComputers className="mt-3" />
         </div>
       </div>
 
       <ModeDoors />
-
-      <FactsStrip
-        className="gateway-facts mt-[var(--gateway-block-gap)]"
-        published={published}
-        primaryAsset={primaryAsset}
-        windowsAsset={windowsInstaller}
-        windowsPrimary={heroWindowsPrimary}
-        sizeOnCta={fileWins}
-        handheld={handheld}
-      />
     </section>
   );
 }

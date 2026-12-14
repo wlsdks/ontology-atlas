@@ -14,7 +14,7 @@ const t = createTranslator({ locale: 'en', messages: enMessages, namespace: 'dow
 
 /** Each row's paragraphs as the page must print them, the answer's `{linux}` choice resolved. */
 const PARAGRAPHS: Record<(typeof FAQ_KEYS)[number], string[]> = {
-  requirements: [t('items.requirements.a', { linux: linuxArgument(LINUX_SHIPPED) }), FAQ.items.requirements.source],
+  requirements: [t('items.requirements.a', { linux: linuxArgument(LINUX_SHIPPED) })],
   privacy: [FAQ.items.privacy.a, FAQ.items.privacy.updates],
   agentSummary: [FAQ.items.agentSummary.a],
   difference: [FAQ.items.difference.a],

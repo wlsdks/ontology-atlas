@@ -59,6 +59,41 @@ test.describe("the prerendered website", () => {
       }
     });
 
+    /**
+     * The Overview reads in half the words it once took (docs/specs/2026-12-14-overview-copy-cut.md). A word is a
+     * whitespace-separated run with a letter or digit, read from the document's text nodes, so a separator such as
+     * `·` is none. Left out: scripts, styles, `aria-hidden` subtrees (the Moru line drawn letter by letter sits there
+     * beside its whole-sentence copy) and the colophon's legal `<footer>`.
+     */
+    test("keeps the English Overview within its word budget, the first screen's prose within 71", async ({ page }) => {
+      await page.goto("/en/overview/");
+      const counts = await page.evaluate(() => {
+        const words = (nodes: Node[]) =>
+          nodes
+            .flatMap((node) => {
+              const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+              const texts: string[] = [];
+              for (let text = walker.nextNode(); text; text = walker.nextNode()) {
+                if (!text.parentElement?.closest('script, style, [aria-hidden="true"], main footer')) texts.push(text.nodeValue ?? "");
+              }
+              return texts;
+            })
+            .join(" ")
+            .split(/\s+/)
+            .filter((token) => /[\p{L}\p{N}]/u.test(token)).length;
+        const hero = document.querySelector('[data-testid="gateway-hero"]')!;
+        const outsideDoors = (selector: string) => [...hero.querySelectorAll(selector)].filter((element) => !element.closest('[data-testid="gateway-doors"]'));
+        return {
+          page: words([document.querySelector("main")!]),
+          heroProse: words(outsideDoors("h1, p")),
+          heroControls: words(outsideDoors("a, button")),
+        };
+      });
+      expect(counts.page, "words in <main>").toBeLessThanOrEqual(880);
+      expect(counts.heroProse, "headline and paragraphs of the first screen").toBeLessThanOrEqual(71);
+      expect(counts.heroControls, "control labels of the first screen").toBeLessThanOrEqual(20);
+    });
+
     test("has an app address's page that says the app is needed", async ({ page }) => {
       for (const locale of routing.locales) {
         await page.goto(`/${locale}/topology/`);

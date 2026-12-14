@@ -10,19 +10,11 @@ import {
   type MacosReleaseAsset,
   type WindowsReleaseAsset,
 } from '../../model/macos-release.generated';
-import { resolveDisplayReleaseTag } from './pending-release-tag';
-import { RELEASE_VERSION } from './release-facts';
 
 export type DesktopArch = MacosReleaseAsset['arch'];
 
 export function isMacosReleasePublished(): boolean {
   return MACOS_RELEASE.published && MACOS_RELEASE.assets.length > 0;
-}
-
-export function macosPublishedDate(): Date | null {
-  if (!MACOS_RELEASE.publishedAt) return null;
-  const date = new Date(MACOS_RELEASE.publishedAt);
-  return Number.isNaN(date.getTime()) ? null : date;
 }
 
 export function macosAssetFor(arch: DesktopArch): MacosReleaseAsset | null {
@@ -36,15 +28,6 @@ function isWindowsReleasePublished(): boolean {
 export function windowsAsset(): WindowsReleaseAsset | null {
   if (!isWindowsReleasePublished()) return null;
   return WINDOWS_RELEASE.assets[0] ?? null;
-}
-
-/** The tag the page names: the published release's, or the in-development version's. */
-export function displayReleaseTag(published: boolean): string {
-  return resolveDisplayReleaseTag({ published, publishedTag: MACOS_RELEASE.tag, releaseVersion: RELEASE_VERSION });
-}
-
-export function releasePageUrl(platform: 'macos' | 'windows'): string {
-  return platform === 'windows' ? WINDOWS_RELEASE.releaseUrl : MACOS_RELEASE.releaseUrl;
 }
 
 export function formatAssetSize(sizeBytes: number): string {
