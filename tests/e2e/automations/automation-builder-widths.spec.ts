@@ -50,6 +50,8 @@ test.describe("the automation builder's widths", () => {
       await page.getByTestId("automation-change-block").click();
       await page.getByTestId("automation-pick-recheckConcepts").click();
       await capture(page, testInfo, `${width}-recheck`);
+      const cut = await page.locator('[data-testid^="automation-block-"] span').evaluateAll((spans) => spans.filter((span) => getComputedStyle(span).webkitLineClamp !== "none" && span.scrollHeight > span.clientHeight + 1).map((span) => span.textContent));
+      expect(cut, "no block hides part of what it does").toEqual([]);
       await page.getByTestId("automation-save").click();
       await expect(page.getByTestId("automation-builder")).toHaveCount(0);
       await capture(page, testInfo, `${width}-saved`);

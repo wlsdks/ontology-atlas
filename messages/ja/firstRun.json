@@ -96,6 +96,12 @@
       "lateOrders": "遅れた注文",
       "weeklyCounts": "週次の受注数",
       "shipFast": "2日以内に出荷"
+    },
+    "starterNames": {
+      "project": "My project",
+      "domain": "Example domain",
+      "capability": "Example capability",
+      "element": "Example element"
     }
   }
 }

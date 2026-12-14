@@ -2,7 +2,7 @@
 slug: domains/example-domain
 kind: domain
 title: Example domain
-display_ko: 예시 영역
+display_ko: 예시 도메인
 display_en: Example domain
 capabilities:
   - capabilities/example-capability
@@ -10,7 +10,7 @@ elements:
   - elements/example-element
 ---
 
-# 예시 영역
+# 예시 도메인
 
 *도메인*은 구현을 다시 써도 남을 만큼 지속적인 책임·문제·어휘·소유권 경계이며,
 서로 응집된 역량을 묶습니다. 소스/패키지 폴더, 팀, 기술, 생명주기 단계, 워크플로
@@ -21,11 +21,11 @@ https://github.com/wlsdks/ontology-atlas/blob/main/docs/ONTOLOGY-ATLAS-SPEC.md#2
 
 ## Includes
 
-- 이름을 바꾼 뒤, 이 영역이 실제로 맡는 책임 하나를 여기에 적습니다.
+- 이름을 바꾼 뒤, 이 도메인이 실제로 맡는 책임 하나를 여기에 적습니다.
 
 ## Excludes
 
-- 이 영역과 자주 헷갈리지만 아닌 이웃 영역을 적어, 읽는 사람이 둘을 가릅니다.
+- 이 도메인과 자주 헷갈리지만 아닌 이웃 도메인을 적어, 읽는 사람이 둘을 가릅니다.
 
 ## Uncertainty
 

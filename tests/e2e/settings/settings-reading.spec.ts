@@ -36,6 +36,33 @@ for (const [width, height] of [[1040, 720]] as const) {
       });
     }
 
+    test('the close button stands clear of every pane, however far it is scrolled', async ({ page }) => {
+      await openSettings(page, 'ko');
+      const close = (await page.getByRole('button', { name: '설정 닫기' }).boundingBox())!;
+      for (const section of ['screen', 'map', 'workshop', 'library', 'notify', 'agents', 'privacy', 'workspace', 'about', 'advanced']) {
+        await page.getByTestId(`app-settings-nav-${section}`).click();
+        const pane = page.getByTestId(`app-settings-pane-${section}`);
+        await expect(pane).toBeVisible();
+        const contentRight = await pane.evaluate((element) => Math.max(...[...element.children].map((child) => child.getBoundingClientRect().right)));
+        expect(contentRight, `${section} runs under the close button`).toBeLessThanOrEqual(close.x);
+      }
+    });
+
+    test('choosing an expand option leaves the row and its control where they were', async ({ page }) => {
+      await openSettings(page, 'en');
+      await page.getByTestId('app-settings-nav-map').click();
+      for (const row of ['affordance', 'structure']) {
+        const options = page.locator(`[data-testid^="app-settings-expand-${row}-"]`);
+        const places = new Set<string>();
+        for (const option of await options.all()) {
+          await option.click();
+          await expect(option).toHaveAttribute('aria-checked', 'true');
+          places.add(JSON.stringify([await page.locator(`[data-setting-id="expand-${row}"]`).boundingBox(), await page.getByTestId(`app-settings-expand-${row}`).boundingBox()]));
+        }
+        expect([...places], `${row} moves with its description`).toHaveLength(1);
+      }
+    });
+
     test('expanded map controls fit the pane and remain reachable', async ({ page }) => {
       await installDesktopRailRuntime(page);
       await page.emulateMedia({ reducedMotion: 'reduce' });

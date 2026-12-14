@@ -2,7 +2,7 @@
 slug: capabilities/example-capability
 kind: capability
 title: Example capability
-display_ko: 예시 기능
+display_ko: 예시 역량
 display_en: Example capability
 domain: domains/example-domain
 elements:

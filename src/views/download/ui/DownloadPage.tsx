@@ -6,15 +6,15 @@ import { useVisitorDesktopPlatform } from '../lib/release/visitor-platform';
 import { ClosingSection } from './ClosingSection';
 import { HeroSection } from './hero/HeroSection';
 import { LeavesSection } from './LeavesSection';
-import { LoopStage } from './LoopStage';
-import { OrganizationRow } from './OrganizationRow';
+import { MapSteps } from './MapSteps';
 import { SiteFooter } from './SiteFooter';
+import { OpenFeature } from './store/OpenFeature';
 
 /**
- * Serves /overview: the headline over one real window of the app on this repository, the download
- * in its bar; then what happens after an agent commits, one capture swapped by the row pressed; the
- * organization folder; what leaves the computer; the download once more. Content is in the
- * prerendered HTML, so the page reads with scripts off, and nothing on it moves unless pressed.
+ * Serves /overview: one commit of an example store as fourteen files and as the few features the
+ * app marked for it, under the download; one of those features opened; where the map comes from;
+ * what leaves the computer; the download once more. Content is in the prerendered HTML, so the page
+ * reads with scripts off.
  */
 export function DownloadPage() {
   const published = isMacosReleasePublished();
@@ -32,7 +32,7 @@ export function DownloadPage() {
   });
   /** No file of this release is for this computer, so the trust line states no installer facts for it. */
   const noFileHere = visitorPlatform === 'handheld' || ((visitorPlatform === 'linux' || visitorPlatform === 'linux-arm') && !linuxPrimary);
-  const download = { primaryAsset, windowsInstaller, windowsPrimary, linuxPrimary, fileWins };
+  const download = { primaryAsset, windowsInstaller, windowsPrimary, linuxPrimary, linuxAvailable, fileWins };
 
   return (
     <div className="gateway-page relative flex min-h-full w-full flex-col">
@@ -40,8 +40,8 @@ export function DownloadPage() {
 
       <main id="main" tabIndex={-1} className="relative flex min-w-0 flex-1 flex-col">
         <HeroSection {...download} handheld={noFileHere} />
-        <LoopStage />
-        <OrganizationRow />
+        <OpenFeature />
+        <MapSteps />
         <LeavesSection />
         <ClosingSection {...download} />
         <SiteFooter />

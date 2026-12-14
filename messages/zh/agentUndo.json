@@ -8,6 +8,7 @@
   },
   "fileCount": "{count} 个文件",
   "savedInFolder": "已保存到文件夹",
+  "allUndone": "已全部撤销",
   "ok": "确定",
   "savedCount": "已保存 {count} 个文件",
   "reopen": "撤销…",

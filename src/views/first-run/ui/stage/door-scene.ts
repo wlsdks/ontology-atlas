@@ -1104,13 +1104,8 @@ export function organizationScene(previewRows: readonly PanelRowInput[], names: 
   return { width, height, scale, nodes: withNameSteps([...nodes.values()]), edges, rows, leads: leadsClearOf(leads, nodes.values(), scale), panel, tour: [], end, arrival: 'each', islands: null };
 }
 
-/** What an empty folder's starter writes, in the language its files are written in (`templates/starter-vault`). */
-const EMPTY_STARTER_TITLES = {
-  project: 'My project',
-  domain: 'Example domain',
-  capability: 'Example capability',
-  element: 'Example element',
-} as const;
+/** The starter's concepts by the names the map gives them once the folder is made (`templates/starter-vault`). */
+export type StarterNames = Readonly<Record<'project' | 'domain' | 'capability' | 'element', string>>;
 
 /** The starter's chain stepping down from the project, and the vacant places round it. */
 const EMPTY_PLACES: Readonly<Record<string, readonly [number, number]>> = {
@@ -1143,7 +1138,7 @@ const EMPTY_VACANT_FIRST_STEP = 15;
  * person's agent to fill. A folder that holds no starter concept (a wiki only) leaves every place
  * vacant. The rows are the creation step's preview (`folderPreviewRows`).
  */
-export function emptyScene(previewRows: readonly PanelRowInput[], width: number, height: number): ScenePicture {
+export function emptyScene(previewRows: readonly PanelRowInput[], names: StarterNames, width: number, height: number): ScenePicture {
   const scale = markScale(width, height);
   const conceptRowId = new Map<SceneShape, string>();
   const specs = previewRows.map((row, index) => {
@@ -1158,14 +1153,14 @@ export function emptyScene(previewRows: readonly PanelRowInput[], width: number,
   const root: SceneTree = {
     id: 'project',
     shape: 'project',
-    label: EMPTY_STARTER_TITLES.project,
+    label: names.project,
     children: [
       {
         id: 'domain',
         shape: 'domain',
-        label: EMPTY_STARTER_TITLES.domain,
+        label: names.domain,
         children: [
-          { id: 'capability', shape: 'capability', label: EMPTY_STARTER_TITLES.capability, children: [{ id: 'element', shape: 'element', label: EMPTY_STARTER_TITLES.element }] },
+          { id: 'capability', shape: 'capability', label: names.capability, children: [{ id: 'element', shape: 'element', label: names.element }] },
           ghost('g-c0', 'capability', [ghost('g-c0e0', 'element')]),
         ],
       },

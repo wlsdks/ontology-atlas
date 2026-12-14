@@ -704,8 +704,8 @@ describe('focused check suggestions', () => {
     for (const file of [
       'src/views/download/ui/DownloadPage.tsx',
       'src/views/download/ui/hero/HeroSection.tsx',
-      'src/views/download/ui/LoopStage.tsx',
-      'src/views/download/ui/OrganizationRow.tsx',
+      'src/views/download/ui/store/StoreCommit.tsx',
+      'src/views/download/ui/MapSteps.tsx',
       'src/views/download/ui/LeavesSection.tsx',
       'src/views/download/ui/ClosingSection.tsx',
       'src/views/download/ui/release/DownloadActions.tsx',

@@ -2,7 +2,7 @@
 slug: domains/example-domain
 kind: domain
 title: Example domain
-display_ko: 예시 영역
+display_ko: 예시 도메인
 display_en: Example domain
 capabilities:
   - capabilities/example-capability

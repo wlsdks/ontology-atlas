@@ -17,6 +17,8 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../..');
 const OUT = join(ROOT, 'src-tauri', 'src', 'acp-registry.json');
+/** Holds `INSTALLABLE_CLI`, the agent versions Atlas installs for a person. */
+const INSTALLED_VERSIONS = join(ROOT, 'src-tauri', 'src', 'acp', 'install', 'cli.rs');
 /** Icons are fetched and bundled at build time too: a CDN fetch on every launch is traffic the user never enabled. The registry publishes them for client UIs as identification marks. */
 const ICON_DIR = join(ROOT, 'public', 'acp-icons');
 const SOURCE = 'https://cdn.agentclientprotocol.com/registry/v1/latest/registry.json';
@@ -335,8 +337,27 @@ export function launchLabel(agent) {
   return launch.package ?? launch.command ?? launch.kind ?? '(unknown)';
 }
 
+/**
+ * `cli.rs` with each `INSTALLABLE_CLI` package at the version the snapshot launches, so a session runs
+ * what was installed. A package the registry does not launch (an agent's own CLI behind an adapter) stays.
+ */
+export function withLaunchedVersions(rustSource, agents) {
+  const launched = new Map(agents.filter((agent) => agent.launch.kind === 'npx').map((agent) => [agent.id, agent.launch.package]));
+  const nameOf = (spec) => spec.slice(0, spec.lastIndexOf('@'));
+  return rustSource.replace(/^( {4}\("([^"]+)", ")([^"]+)("\),)$/gm, (line, head, id, installed, tail) => {
+    const current = launched.get(id);
+    return current && nameOf(current) === nameOf(installed) ? `${head}${current}${tail}` : line;
+  });
+}
+
 async function main() {
   const check = process.argv.includes('--check');
+  const rustSource = readFileSync(INSTALLED_VERSIONS, 'utf8');
+  if (check && withLaunchedVersions(rustSource, JSON.parse(readFileSync(OUT, 'utf8')).agents) !== rustSource) {
+    console.error('[acp-registry] Atlas installs another version of an agent than the snapshot launches (src-tauri/src/acp/install/cli.rs).');
+    console.error('  Run node scripts/registry-snapshots/build-acp-registry.mjs, review the diff, and commit.');
+    process.exit(1);
+  }
   const response = await fetch(SOURCE, { headers: { accept: 'application/json' } });
   if (!response.ok) {
     console.error(`[acp-registry] fetch failed: HTTP ${response.status}`);
@@ -435,6 +456,7 @@ async function main() {
     committed = null;
   }
   writeFileSync(OUT, `${JSON.stringify(withDependencyCutoff(normalized, committed), null, 2)}\n`);
+  writeFileSync(INSTALLED_VERSIONS, withLaunchedVersions(rustSource, normalized.agents));
   const verified = normalized.agents.filter((a) => a.verified).length;
   console.log(`[acp-registry] ${icons} icons → public/acp-icons/`);
   console.log(

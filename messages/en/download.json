@@ -13,42 +13,47 @@
   "githubCta": "View the source on GitHub",
   "windowsUnsignedShort": "unsigned",
   "hero": {
-    "titleLine1": "Your coding agent says it's done.",
-    "titleLine2": "See what to recheck, by feature.",
-    "lead": "After it commits, Atlas rings each concept whose code changed on a Markdown map in your repository, so you recheck those, not the whole diff.",
-    "window": {
-      "caption": "Atlas on its own repository",
-      "alt": "The Atlas map of this repository. Concepts whose code was committed after their documents were written are ringed amber. Meaning write safety is open, and its panel says write_checkpoint.rs changed after the document was written.",
-      "narrowAlt": "The panel of the Meaning write safety concept: its definition, its code file, and a note that write_checkpoint.rs changed after the document was written."
-    },
-    "motion": {
-      "label": "What happens after a commit",
-      "steps": {
-        "marks": "Your agent commits; Atlas rings what changed",
-        "open": "Open a ringed concept",
-        "changed": "See which file changed"
-      },
-      "pause": "Pause the demo",
-      "play": "Play the demo",
-      "replay": "Replay the demo"
-    }
+    "titleLine1": "The agent changed 14 files.",
+    "titleLine2": "3 features to check.",
+    "lead": "After each commit, your Atlas map marks the features whose code changed. Start with those."
   },
-  "doors": {
-    "fde": {
-      "title": "An organization folder, for forward deployed engineers",
-      "body": "See where a customer's documents and what people told you disagree. Your coding agent turns both into claims, each marked written, said or seen, with its date and exact words. No code is read.",
-      "alt": "The Atlas Map of a sample organization folder with the Refund threshold decision open. Who decides is marked Accounts differ: the claims team lead on paper and the finance lead as said, each with the quote it rests on.",
-      "caption": "A sample folder, in English: the manual and the claims lead name different approvers, so the Map marks Accounts differ."
+  "store": {
+    "files": "{count, plural, one {# file} other {# files}} changed",
+    "commit": "Commit: {subject}",
+    "lines": "{lines, plural, one {# line} other {# lines}}",
+    "moreFiles": "{count} more",
+    "features": "{count, plural, one {# feature} other {# features}} to check",
+    "caption": "Example: the code of a small online store.",
+    "mapAlt": "The store drawn as an Atlas map. Three features whose code this commit changed are ringed amber: Refund Processing, Partial Cancellation and Coupon Redemption.",
+    "openSample": "Open the sample map"
+  },
+  "open": {
+    "title": "Open a marked feature to see which file changed.",
+    "body": "You also see what the feature does and which other features use it.",
+    "lines": "Lines are relationships written in the documents. Atlas did not run the code to find them.",
+    "alt": "Refund Processing open in Atlas: what it does, its code file, and a note that the file changed after this document was written."
+  },
+  "steps": {
+    "title": "The coding agent you already use builds the map.",
+    "folder": {
+      "title": "Open your code folder",
+      "body": "Atlas first shows where the map will be saved. No file is created until you press Create."
+    },
+    "agent": {
+      "title": "Hand it to your agent",
+      "body": "Claude Code or Codex reads the code and writes a document for each feature. This counts toward your agent's usage."
+    },
+    "commit": {
+      "title": "Commit as usual",
+      "body": "The map marks features whose code changed after their document was written. Uncommitted edits are not marked."
     }
   },
   "factUnpublished": "not published yet",
-  "closingTitle": "Pick a folder and start.",
   "tabs": {
     "overview": "Overview",
     "download": "Download",
     "label": "Site pages"
   },
-  "heroAllFiles": "All files and checksums",
   "heroLinuxCta": "Linux x64",
   "files": {
     "title": "Download Ontology Atlas",
@@ -100,34 +105,8 @@
       "recordMissing": "{tag} was published before each file got a build record, so only the checksum applies to it."
     }
   },
-  "loop": {
-    "title": "After your agent commits",
-    "listLabel": "Steps after a commit",
-    "rows": {
-      "commit": {
-        "title": "A commit lands",
-        "body": "Claude Code or Codex commits as it already does. Atlas reads the Git history and names the concepts each commit changed.",
-        "alt": "The Git screen in Atlas: this repository's commits, each listed by the concepts it changed."
-      },
-      "marks": {
-        "title": "The map marks those concepts",
-        "body": "A concept whose code was committed after its document is ringed amber, so you recheck those, not the whole diff. Uncommitted edits mark nothing. A line on the map is a declared relationship, not proof of runtime impact.",
-        "alt": "The whole map of this repository, with concepts ringed amber where the evidence needs rechecking and a count under each domain."
-      },
-      "file": {
-        "title": "Open the concept's Markdown",
-        "body": "Each concept is one Markdown file in your repository: what that part of the code does, why, and what depends on it. You review every change to it as a diff.",
-        "alt": "The Meaning write safety concept open as its Markdown file in Atlas, with the info block at the top of the file and its text."
-      },
-      "write": {
-        "title": "See the path before a write",
-        "body": "Before it creates the map, Atlas shows the full path of the folder. Undo takes back an agent's change to the map; turn on Ask before every write in Settings to approve each one first.",
-        "alt": "Atlas asking whether to create the ontology folder inside a code folder, with the full path and a Create button."
-      }
-    }
-  },
   "leaves": {
-    "title": "What leaves your computer",
+    "title": "What leaves your computer?",
     "columns": {
       "what": "What",
       "where": "Where it goes"
@@ -135,25 +114,25 @@
     "rows": {
       "map": {
         "what": "Your map",
-        "where": "Nowhere. It is Markdown in your repository, on this computer. Atlas has no account and no backend of its own."
+        "where": "Atlas does not upload it. It is saved as Markdown files in your repository."
       },
       "agent": {
-        "what": "What your coding agent reads",
-        "where": "The agent's own provider, as when you code with it. Building the map counts toward that agent's usage. Atlas does not see this traffic."
+        "what": "What your agent reads",
+        "where": "It goes to the agent's own provider, as it does whenever you code with it. Atlas has no server that receives your code."
       },
       "update": {
-        "what": "The update check",
-        "where": "ontologyatlas.com, automatically, to ask whether a newer version exists. Turn off Check for updates automatically in Settings › About."
+        "what": "Update check",
+        "where": "Atlas asks ontologyatlas.com automatically whether a newer version exists. You can turn this off in Settings."
       },
       "pressed": {
-        "what": "Downloads, model calls, Git push",
-        "where": "Only when you press them. Settings › Privacy · data › Outbound transfers lists each one."
-      },
-      "site": {
-        "what": "This website",
-        "where": "Loads only its own files and opens no folder on your computer."
+        "what": "Downloads, AI model calls, Git push",
+        "where": "Only when you press them."
       }
     },
     "more": "<guide>Data, privacy and safety</guide> lists every path and what it sends."
+  },
+  "closing": {
+    "title": "Start with one code folder.",
+    "organization": "No code? Atlas can also map a customer's organization from documents and interviews."
   }
 }

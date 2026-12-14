@@ -499,12 +499,12 @@ describe('i18n message catalog', () => {
     );
   });
 
-  /* A property, not a sentence: the first screen's headline names the coding agent, and the loop's first row the agents by name. */
+  /* A property, not a sentence: the first screen's headline names the coding agent, and the steps name the agents that write the map. */
   it('names the agent on the gateway first screen, and which agents, in both languages', async () => {
     for (const [locale, agent] of [['en', /\bagent\b/], ['ko', /에이전트/]]) {
       const messages = await readJson(path.join(MESSAGES_DIR, `${locale}.json`));
       assert.match(messages.download.hero.titleLine1, agent, `${locale} headline must name the coding agent`);
-      assert.match(messages.download.loop.rows.commit.body, /Claude Code/, `${locale} loop must name the agents it follows`);
+      assert.match(messages.download.steps.agent.body, /Claude Code/, `${locale} steps must name the agents`);
     }
   });
 });

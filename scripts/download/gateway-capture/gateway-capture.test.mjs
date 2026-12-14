@@ -1,13 +1,17 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import path from 'node:path';
-import { describe, it } from 'node:test';
+import { after, before, describe, it } from 'node:test';
 
-import { FAKE_ORGANIZATION_ROOT, FAKE_SOURCE_ROOT, FAKE_VAULT_ROOT, MTIME, REPO, VAULT_DIR, sha256 } from './capture-context.mjs';
+import { judgeEvidence, movedEvidencePairs, unchangedEvidencePairs } from '../../../src/shared/lib/git/evidence-verdict.mjs';
+import { FAKE_ORGANIZATION_ROOT, FAKE_SOURCE_ROOT, FAKE_STORE_ROOT, FAKE_VAULT_ROOT, MTIME, REPO, VAULT_DIR, sha256, shownRepository } from './capture-context.mjs';
 import { listDirectory, readText, realPath } from './fake-filesystem.mjs';
-import { checkMark, holdsPoint, organizationAnswers, organizationFolder } from './organization-folder.mjs';
+import { organizationAnswers, organizationFolder } from './organization-folder.mjs';
 import { vaultTextFrames } from './native-bridge.mjs';
-import { changeEntry, relativeTime } from './repo-history.mjs';
+import { changeEntry, evidenceTextPairs, gitHistory, lastChange, relativeTime } from './repo-history.mjs';
 import { PAGES, wikiPage } from './sample-library.mjs';
+import { STORE_CODE_FIRST } from './store-code.mjs';
+import { STORE_COMMIT_FILES, STORE_CONCEPTS, STORE_FIRST_COMMIT_AT, STORE_MARKED, STORE_SECOND_COMMIT_AT, commitLines, makeStoreRepository } from './store-repository.mjs';
 
 describe('fake roots', () => {
   it('maps the fake vault root to docs/ontology and the fake source root to the repository', () => {
@@ -119,22 +123,7 @@ describe('compiled sample pages', () => {
   });
 });
 
-describe('the organization picture', () => {
-  const crop = { x: 470, y: 0, width: 630, height: 489 };
-
-  it('refuses a crop that leaves the open document outside, or at its very edge', () => {
-    assert.equal(holdsPoint(crop, { x: 600, y: 300 }, 24), true);
-    assert.equal(holdsPoint(crop, { x: 430, y: 300 }, 24), false);
-    assert.equal(holdsPoint(crop, { x: 600, y: 480 }, 24), false);
-    assert.equal(holdsPoint(crop, { x: 480, y: 300 }, 24), false);
-  });
-
-  it('fails a shot whose mark was not found or sits outside the crop, before the shutter', () => {
-    assert.throws(() => checkMark('organization-map', crop, null, 24), /not found/);
-    assert.throws(() => checkMark('organization-map', crop, { x: 430, y: 300 }, 24), /outside the crop/);
-    assert.doesNotThrow(() => checkMark('organization-map', crop, { x: 600, y: 300 }, 24));
-  });
-
+describe('the organization pictures', () => {
   it('opens an organization folder held only in memory, never a path on disk', () => {
     const folder = organizationFolder();
     assert.deepEqual(listDirectory(FAKE_ORGANIZATION_ROOT, '', folder), [{ name: 'organization', kind: 'directory' }]);
@@ -150,3 +139,76 @@ describe('the organization picture', () => {
     assert.ok(differs.some((row) => row.slug === 'organization/decisions/refund-threshold'));
   });
 });
+
+for (const locale of ['en', 'ko']) {
+  describe(`the example store (${locale})`, () => {
+    const CODED = Object.entries(STORE_CONCEPTS).filter(([, code]) => code);
+    let store;
+    let shown;
+
+    /** The slugs the app would mark: its own rule over the answers the bridge gives it. */
+    const marked = () => {
+      const concepts = CODED.map(([slug, code]) => ({ slug, docPath: `docs/ontology/${slug}.md`, evidencePaths: [code] }));
+      const rows = lastChange([...concepts.map(({ docPath }) => docPath), ...CODED.map(([, code]) => code)], [], { repository: shown });
+      const changes = new Map(rows.map((row) => [row.path, row]));
+      const unchangedPairs = unchangedEvidencePairs(evidenceTextPairs(movedEvidencePairs(concepts, changes), shown));
+      return concepts
+        .filter(({ docPath, evidencePaths }) => {
+          const document = changes.get(docPath);
+          const entries = evidencePaths.map((file) => ({ path: file, change: changes.get(file) }));
+          const { verdict } = judgeEvidence({ docChangedAt: document.lastChangedAt, docCommit: document.lastCommit, unchangedPairs, entries });
+          assert.ok(verdict === 'current' || verdict === 'stale', `${docPath} is ${verdict}`);
+          return verdict === 'stale';
+        })
+        .map(({ slug }) => slug);
+    };
+
+    before(() => {
+      store = makeStoreRepository(locale);
+      shown = shownRepository(store.dir, FAKE_STORE_ROOT);
+    });
+    after(() => store.remove());
+
+    it('holds twelve valid documents, each capability with a code file that exists', () => {
+      assert.equal(Object.keys(STORE_CONCEPTS).length, 12);
+      for (const [slug, code] of CODED) assert.ok(Object.hasOwn(STORE_CODE_FIRST, code), `${slug} names ${code}`);
+      const out = execFileSync('node', ['scripts/vault/validate-vault.mjs', path.join(store.dir, 'docs/ontology')], { cwd: REPO, encoding: 'utf8' });
+      assert.match(out, /12 files/);
+    });
+
+    it('marks nothing at the first commit and exactly the three concepts after the second', () => {
+      assert.deepEqual(marked(), []);
+      store.commitPartialRefund();
+      assert.deepEqual(marked().sort(), [...STORE_MARKED].sort());
+    });
+
+    it('changes the listed 14 files in the second commit, no document among them', () => {
+      const lines = commitLines(store.dir);
+      assert.equal(lines.size, 14);
+      assert.deepEqual([...lines.keys()].sort(), [...STORE_COMMIT_FILES].sort());
+      assert.ok([...lines.values()].every((count) => count > 0));
+      assert.ok([...lines.keys()].every((file) => !file.startsWith('docs/')));
+      assert.deepEqual(STORE_COMMIT_FILES.slice(0, 3), STORE_MARKED.map((slug) => STORE_CONCEPTS[slug]));
+    });
+
+    it('commits at fixed times, so a second store has the same history', () => {
+      const log = (dir) => execFileSync('git', ['-C', dir, 'log', '--format=%H %cI %s'], { encoding: 'utf8' });
+      const again = makeStoreRepository(locale);
+      try {
+        again.commitPartialRefund();
+        assert.equal(log(again.dir), log(store.dir));
+      } finally {
+        again.remove();
+      }
+      const times = log(store.dir).trim().split('\n').map((line) => Date.parse(line.split(' ')[1]));
+      assert.deepEqual(times, [STORE_SECOND_COMMIT_AT, STORE_FIRST_COMMIT_AT].map((at) => Date.parse(at)));
+    });
+
+    it('is read under its fake root, never its temporary path', () => {
+      const overlay = new Map();
+      assert.equal(readText(FAKE_STORE_ROOT, STORE_CONCEPTS[STORE_MARKED[0]], overlay, shown).includes('refundPayment'), true);
+      assert.throws(() => readText(FAKE_SOURCE_ROOT, 'AGENTS.md', overlay, shown), /unknown root/);
+      assert.equal(JSON.stringify(gitHistory(10, null, shown)).includes(store.dir), false);
+    });
+  });
+}

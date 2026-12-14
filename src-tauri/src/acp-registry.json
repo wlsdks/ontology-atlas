@@ -1,7 +1,7 @@
 {
   "source": "https://cdn.agentclientprotocol.com/registry/v1/latest/registry.json",
   "registryVersion": "1.0.0",
-  "npmDependencyCutoff": "2026-12-12T13:36:47.308Z",
+  "npmDependencyCutoff": "2026-12-14T16:17:23.379Z",
   "agents": [
     {
       "id": "claude-acp",
@@ -31,7 +31,7 @@
       "cli": "codex",
       "launch": {
         "kind": "npx",
-        "package": "@agentclientprotocol/codex-acp@2.14.1",
+        "package": "@agentclientprotocol/codex-acp@2.15.0",
         "args": []
       }
     },
@@ -153,7 +153,7 @@
       "cli": null,
       "launch": {
         "kind": "npx",
-        "package": "@tencent-ai/codebuddy-code@2.191.0",
+        "package": "@tencent-ai/codebuddy-code@2.191.1",
         "args": [
           "--acp"
         ]
@@ -294,7 +294,7 @@
       "cli": null,
       "launch": {
         "kind": "npx",
-        "package": "dirac-cli@0.6.6",
+        "package": "dirac-cli@0.6.7",
         "args": [
           "--acp"
         ]
@@ -674,7 +674,7 @@
       "cli": null,
       "launch": {
         "kind": "npx",
-        "package": "@compass-ai/nova@1.1.70",
+        "package": "@compass-ai/nova@1.1.71",
         "args": [
           "acp"
         ]
@@ -780,7 +780,7 @@
       "cli": "qwen",
       "launch": {
         "kind": "npx",
-        "package": "@qwen-code/qwen-code@0.29.10",
+        "package": "@qwen-code/qwen-code@0.30.0",
         "args": [
           "--acp",
           "--experimental-skills"
@@ -799,7 +799,7 @@
       "cli": null,
       "launch": {
         "kind": "npx",
-        "package": "@smbcloud/sigit@1.7.11",
+        "package": "@smbcloud/sigit@1.7.12",
         "args": []
       }
     },

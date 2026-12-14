@@ -1,13 +1,13 @@
-// What `git log` and friends say about this repository, shaped the way the
-// desktop app's native commands answer.
+// What `git log` and friends say about a shown repository (this one unless told another), shaped the
+// way the desktop app's native commands answer.
 import { execFileSync } from "node:child_process";
-import { existsSync, statSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 
-import { FAKE_SOURCE_ROOT, REPO, sha256 } from "./capture-context.mjs";
+import { ATLAS_REPOSITORY, sha256 } from "./capture-context.mjs";
 
-function git(...gitArgs) {
-  return execFileSync("git", ["-C", REPO, ...gitArgs], { encoding: "utf8", maxBuffer: 64 << 20 });
+function git(repository, ...gitArgs) {
+  return execFileSync("git", ["-C", repository.dir, ...gitArgs], { encoding: "utf8", maxBuffer: 64 << 20 });
 }
 
 const STATUS = { A: "added", M: "modified", D: "deleted", R: "renamed" };
@@ -39,10 +39,10 @@ const NODE_SLUG = /^[a-z0-9][a-z0-9/-]*$/;
 const REVISION = /^[0-9a-f]{40}$/;
 
 /** A concept's commits newest first, as the desktop app's `vault_node_revisions` lists them. */
-export function nodeRevisions(slug, maxRevisions) {
+export function nodeRevisions(slug, maxRevisions, repository = ATLAS_REPOSITORY) {
   if (!NODE_SLUG.test(slug)) return [];
   const count = Number.isInteger(maxRevisions) && maxRevisions > 0 ? maxRevisions : 8;
-  return git("log", `-n${count}`, "--pretty=format:%H %cI", "--no-renames", "--", `docs/ontology/${slug}.md`)
+  return git(repository, "log", `-n${count}`, "--pretty=format:%H %cI", "--no-renames", "--", `docs/ontology/${slug}.md`)
     .split("\n")
     .filter((line) => line.trim())
     .map((line) => {
@@ -51,18 +51,19 @@ export function nodeRevisions(slug, maxRevisions) {
     });
 }
 
-export function nodeRevisionContent(slug, revision) {
+export function nodeRevisionContent(slug, revision, repository = ATLAS_REPOSITORY) {
   if (!NODE_SLUG.test(slug) || !REVISION.test(revision)) return null;
   try {
-    return git("show", `${revision}:docs/ontology/${slug}.md`);
+    return git(repository, "show", `${revision}:docs/ontology/${slug}.md`);
   } catch {
     return null;
   }
 }
 
-export function gitHistory(limit, onlyPath) {
+export function gitHistory(limit, onlyPath, repository = ATLAS_REPOSITORY) {
   const pathspec = onlyPath ? `docs/ontology/${onlyPath}` : "docs/ontology";
   const raw = git(
+    repository,
     "log",
     `-n${limit ?? 50}`,
     "--name-status",
@@ -89,9 +90,9 @@ export function gitHistory(limit, onlyPath) {
     });
 }
 
-export function commitDiff(hash) {
-  const diff = git("show", "--format=", hash, "--", "docs/ontology");
-  const files = git("show", "--format=", "--name-status", hash, "--", "docs/ontology")
+export function commitDiff(hash, repository = ATLAS_REPOSITORY) {
+  const diff = git(repository, "show", "--format=", hash, "--", "docs/ontology");
+  const files = git(repository, "show", "--format=", "--name-status", hash, "--", "docs/ontology")
     .split("\n")
     .filter((line) => line.trim())
     .map((line) => {
@@ -105,27 +106,50 @@ export function commitDiff(hash) {
  * Each path's last commit. With `sourcesAsOf`, a source path (not under `docs/ontology`) answers its
  * last commit at or before that moment: the code as it stood then, the Codebase door's before state.
  */
-export function lastChange(repoPaths, vaultPaths, { sourcesAsOf = null } = {}) {
+export function lastChange(repoPaths, vaultPaths, { sourcesAsOf = null, repository = ATLAS_REPOSITORY } = {}) {
   const out = [];
   const probe = (repoPath, reported) => {
-    const full = path.join(REPO, repoPath);
+    const full = path.join(repository.dir, repoPath);
     const exists = existsSync(full);
     let lastChangedAt = null;
+    let lastCommit = null;
     const until = sourcesAsOf && repoPath === reported ? [`--until=${sourcesAsOf}`] : [];
     try {
-      lastChangedAt = git("log", "-1", "--format=%cI", ...until, "--", repoPath).trim() || null;
+      const last = git(repository, "log", "-1", "--format=%cI %H", ...until, "--", repoPath).trim();
+      if (last) [lastChangedAt, lastCommit] = last.split(" ");
     } catch {
-      lastChangedAt = null;
+      // A path Git cannot walk stays undated.
     }
-    out.push({ path: reported, exists, isDir: exists && statSync(full).isDirectory(), lastChangedAt });
+    out.push({ path: reported, exists, isDir: exists && statSync(full).isDirectory(), lastChangedAt, lastCommit });
   };
   for (const repoPath of repoPaths ?? []) probe(repoPath, repoPath);
   for (const vaultPath of vaultPaths ?? []) probe(`docs/ontology/${vaultPath}`, vaultPath);
   return out;
 }
 
-export function changeBriefing(startEpoch, endEpoch) {
+/**
+ * Each cited file as its document's commit held it and as it is now, so the app can tell a change in
+ * comments, imports or layout from one in the code, as `git_evidence_text_pairs` answers.
+ */
+export function evidenceTextPairs(pairs, repository = ATLAS_REPOSITORY) {
+  const read = (text) => {
+    try {
+      return text();
+    } catch {
+      return null;
+    }
+  };
+  return (pairs ?? []).map(({ path: file, commit }) => ({
+    path: file,
+    commit,
+    before: read(() => git(repository, "show", `${commit}:${file}`)),
+    after: read(() => readFileSync(path.join(repository.dir, file), "utf8")),
+  }));
+}
+
+export function changeBriefing(startEpoch, endEpoch, repository = ATLAS_REPOSITORY) {
   const raw = git(
+    repository,
     "log",
     "--first-parent",
     "--diff-merges=first-parent",
@@ -150,18 +174,18 @@ export function changeBriefing(startEpoch, endEpoch) {
         paths: rest.split("\n").filter((line) => line.trim()),
       };
     });
-  const head = git("rev-parse", "HEAD").trim();
+  const head = git(repository, "rev-parse", "HEAD").trim();
   const tip = commits[0]?.hash ?? null;
-  const base = tip ? git("rev-parse", `${commits.at(-1).hash}^`).trim() : null;
+  const base = tip ? git(repository, "rev-parse", `${commits.at(-1).hash}^`).trim() : null;
   return {
     status: "measured",
-    sourceRoot: FAKE_SOURCE_ROOT,
+    sourceRoot: repository.sourceRoot,
     snapshot: sha256(`${head}:${startEpoch}:${endEpoch}`),
     head,
     base,
     tip,
     commits,
-    netPaths: tip ? git("diff", "--name-only", base, tip).split("\n").filter(Boolean) : null,
+    netPaths: tip ? git(repository, "diff", "--name-only", base, tip).split("\n").filter(Boolean) : null,
     limit: 200,
     partialReasons: [],
   };

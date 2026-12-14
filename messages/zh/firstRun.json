@@ -96,6 +96,12 @@
       "lateOrders": "延迟订单",
       "weeklyCounts": "每周订单数",
       "shipFast": "两天内发货"
+    },
+    "starterNames": {
+      "project": "My project",
+      "domain": "Example domain",
+      "capability": "Example capability",
+      "element": "Example element"
     }
   }
 }

@@ -23,6 +23,8 @@ const DOOR_STAGE_STILL =
  */
 const INTENTIONALLY_STILL: Readonly<Record<string, string>> = {
   "atlas-moru-greeting": "The finite welcome becomes the neutral seal pose; the folder title, picker and keyboard actions remain unchanged.",
+  "overview-store-marks":
+    "The Overview example's amber marks, which fade in once over a map already there. Under reduced motion the marked map is the first picture drawn, so nothing arrives. overview-legible.spec.ts checks it.",
   "automation-dial-hand":
     "The automations stage's cadence hand sweeping its dial. Under reduced motion the artwork never applies the class: the hand rests on the run mark beside one proposal waiting in the tray, and the stage's text carries the schedule. AutomationScheduleArtwork.test.tsx checks the class is absent.",
   "motion-reading-node": READING_MARK_STILL,

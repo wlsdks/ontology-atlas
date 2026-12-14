@@ -23,7 +23,7 @@ const MAP_DESTINED = [
   {
     testid: "gateway-hero-web-cta",
     route: "/sample",
-    why: "hero button that opens the sample map; a browser has no map of its own to open",
+    why: "link under the example that opens the sample map; a browser has no map of its own to open",
   },
   /**
    * Removing a row does not weaken the gate: it guards that a control promising the map goes to the

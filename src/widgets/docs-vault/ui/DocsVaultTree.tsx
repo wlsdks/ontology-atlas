@@ -49,6 +49,11 @@ function countDocs(node: VaultTreeNode, visibleDocSlugs?: Set<string>): number {
   );
 }
 
+function shownDocName(node: VaultTreeNode, docsBySlug: Map<string, VaultDoc> | undefined, locale: string): string {
+  const frontmatter = node.slug ? docsBySlug?.get(node.slug)?.frontmatter : undefined;
+  return resolveLocaleDisplayName(frontmatter, locale, node.title ?? node.name);
+}
+
 function DocKindGlyph({
   slug,
   docsBySlug,
@@ -191,11 +196,7 @@ function TreeNode({
         <ChevronRight size={ICON_SIZE.sm} aria-hidden data-tree-slot="" className="invisible flex-none" />
         <DocKindGlyph slug={node.slug} docsBySlug={docsBySlug} />
         <span className="min-w-0 flex-1 truncate">
-          {resolveLocaleDisplayName(
-            docsBySlug?.get(node.slug)?.frontmatter,
-            locale,
-            node.title ?? node.name,
-          )}
+          {shownDocName(node, docsBySlug, locale)}
         </span>
       </RowButton>
     );
@@ -262,6 +263,7 @@ export function DocsVaultTree({
   docsBySlug,
 }: Props) {
   const t = useTranslations('vaultWidgets.tree');
+  const locale = useLocale();
   const children = useMemo(() => tree.children ?? [], [tree]);
   const tagSlugs = activeTag ? activeTagSlugs : undefined;
   const normalizedQuery = normalizeForMatch(query ?? '');
@@ -270,12 +272,14 @@ export function DocsVaultTree({
     () => ({
       sort,
       group,
+      shownName: (node) => shownDocName(node, docsBySlug, locale),
+      locale,
       recency:
         sort === 'recent' && docsBySlug
           ? buildDocsTreeRecencyIndex(tree, docsBySlug)
           : undefined,
     }),
-    [docsBySlug, group, sort, tree],
+    [docsBySlug, group, locale, sort, tree],
   );
   return (
     <nav

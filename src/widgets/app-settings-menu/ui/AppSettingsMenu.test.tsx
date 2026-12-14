@@ -839,12 +839,12 @@ describe('AppSettingsMenu appearance pickers', () => {
   /** One line on what the chosen value does — the names alone do not separate the three. */
   it('updates the description for the chosen affordance and structure', () => {
     openSection('map');
-    const hint = () => screen.getByTestId('app-settings-expand-affordance-hint').textContent;
+    const rowText = (id: string) => document.querySelector(`[data-setting-id="${id}"] p + p > :not([aria-hidden])`)?.textContent;
+    const hint = () => rowText('expand-affordance');
     const before = hint();
     fireEvent.click(screen.getByTestId('app-settings-expand-affordance-pill'));
     expect(hint()).not.toBe(before);
-    const structureHint = () =>
-      screen.getByTestId('app-settings-expand-structure-hint').textContent;
+    const structureHint = () => rowText('expand-structure');
     const structureBefore = structureHint();
     fireEvent.click(screen.getByTestId('app-settings-expand-structure-ring'));
     expect(structureHint()).not.toBe(structureBefore);
