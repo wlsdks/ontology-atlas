@@ -572,6 +572,10 @@ export interface DeliverableSection {
   carriesSpeakerWords: boolean;
 }
 
+export type DeliverableProblemCode =
+  | 'unreadable' | 'unreadableProperties' | 'unknownKeys' | 'missingTitle'
+  | 'badDate' | 'badType' | 'textBeforeSections' | 'sectionCount';
+
 /** One deliverable, each line judged against the folder. `text` is the raw file, set only with `problem`. */
 export interface Deliverable {
   path: string;
@@ -587,7 +591,8 @@ export interface Deliverable {
   flagged: number;
   /** The file has a `## Mine`. */
   mine: boolean;
-  problem: { code: string; detail: string } | null;
+  /** `values` are what the reason's words name; `detail` is the English line an agent's request carries. */
+  problem: { code: DeliverableProblemCode; values: string[]; detail: string } | null;
   text: string | null;
 }
 

@@ -39,12 +39,12 @@ describe('the write request', () => {
 });
 
 describe('the shape fix request', () => {
-  const problem = { code: 'sections', detail: '4 sections, and a weekly has 5 before an optional ## Mine' };
+  const problem = { code: 'sectionCount', detail: '4 sections, and a weekly has 5 before an optional ## Mine' };
 
   it("carries the problem's code and detail as material, the shape of the file's own kind, and keeps ## Mine byte for byte", () => {
     const text = buildFixShapeRequest({ vaultRoot: ROOT, path: PATH, kind: 'weekly', problem, locale: 'en' });
     expect(text).toContain(`\`${PATH}\` breaks the shape of a deliverable.`);
-    expect(text).toContain(`sections | ${problem.detail}`);
+    expect(text).toContain(`sectionCount | ${problem.detail}`);
     expect(text).toContain('`type: weekly`');
     expect(text).not.toContain('`type: scope`');
     expect(text).toContain('Never write `kind:`.');
@@ -52,7 +52,7 @@ describe('the shape fix request', () => {
   });
 
   it('asks the agent to choose one of the three kinds by the content and say which, when the file names none', () => {
-    const text = buildFixShapeRequest({ vaultRoot: ROOT, path: PATH, kind: null, problem: { code: 'type', detail: 'type "monthly" is not weekly, scope or field-note' }, locale: 'ko' });
+    const text = buildFixShapeRequest({ vaultRoot: ROOT, path: PATH, kind: null, problem: { code: 'badType', detail: 'type "monthly" is not weekly, scope or field-note' }, locale: 'ko' });
     for (const kind of ['weekly', 'scope', 'field-note']) expect(text).toContain(`\`type: ${kind}\``);
     expect(text).toContain('고른 종류를 보고에 적어');
     expect(text).toContain('`## Mine` 아래는 한 글자도 바꾸지 마');

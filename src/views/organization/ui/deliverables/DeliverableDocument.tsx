@@ -173,6 +173,12 @@ export function DeliverableDocument({
 /** A file that breaks a deliverable's shape: why, and its text as it is. */
 export function DeliverableProblem({ deliverable, actions }: { deliverable: Deliverable; actions: React.ReactNode }) {
   const t = useTranslations('organization');
+  const reason = deliverable.problem && t(`deliverables.problemReasons.${deliverable.problem.code}`, {
+    keys: deliverable.problem.values[0] ?? '',
+    count: deliverable.problem.values[0] ?? '',
+    expected: deliverable.problem.values[1] ?? '',
+    kind: deliverable.type ? t(`deliverables.kinds.${deliverable.type}.name`) : '',
+  });
   return (
     <article data-testid="deliverable-problem" data-path={deliverable.path} className="flex min-w-0 max-w-[var(--measure-doc-column)] flex-col gap-4 pb-6">
       <header className="flex min-w-0 flex-wrap items-start justify-between gap-x-6 gap-y-3">
@@ -180,7 +186,7 @@ export function DeliverableProblem({ deliverable, actions }: { deliverable: Deli
           <p className="font-mono text-label leading-label text-[color:var(--color-text-tertiary)]">{deliverable.path}</p>
           <h2 className="break-words text-title leading-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">{deliverable.title ?? deliverable.path.split('/').pop()}</h2>
           <p data-testid="deliverable-problem-reason" className="text-body leading-body text-[color:var(--color-status-warning)]">
-            {t('deliverables.problem', { detail: deliverable.problem?.detail ?? '' })}
+            {deliverable.problem?.code === 'unreadable' ? reason : t('deliverables.problem', { reason: reason ?? '' })}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">{actions}</div>
