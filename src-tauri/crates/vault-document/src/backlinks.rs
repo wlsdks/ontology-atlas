@@ -48,67 +48,87 @@ pub enum AmbiguousReferences {
 /// an ambiguous reference could mean.
 #[derive(Debug, Clone, Copy)]
 struct Referral {
-    document: usize,
-    key: &'static str,
+    document: u32,
+    /// The key's place in the table's `keys`.
+    key: u8,
     ambiguous: bool,
 }
 
 /// Who names whom through relation keys, for one read of the vault, so a backlink question looks
-/// its target up instead of resolving every reference of every document again. Made in
-/// O(n + r) for n documents and r references; owns its names, so it can be kept between calls.
+/// its target up instead of resolving every reference of every document again. Holds one referral
+/// per reference and resolved target: r when ambiguity is ignored, up to r × candidates counted.
 #[derive(Debug)]
 pub struct ReferrerTable {
     index: ReferenceIndex<'static, usize>,
-    slugs: Vec<String>,
-    /// Each target's referrals, in the vault's order of documents and each document's order of
-    /// references.
-    by_target: HashMap<String, Vec<Referral>>,
+    documents: usize,
+    /// The relation keys the referrals came through, each once.
+    keys: Vec<&'static str>,
+    /// The referrals naming each document, by its place in the vault, in the vault's order of
+    /// referring documents and each one's order of references.
+    by_target: Vec<Vec<Referral>>,
+}
+
+/// Each document's names, copied so the index outlives the reads, answering with its place.
+fn places(documents: &[LoadedDocument]) -> ReferenceIndex<'static, usize> {
+    ReferenceIndex::of_names(documents.iter().enumerate().map(|(place, document)| {
+        Names {
+            slug: Cow::Owned(document.slug().to_string()),
+            declared: document
+                .frontmatter()
+                .text("slug")
+                .map(|declared| Cow::Owned(declared.to_string())),
+            target: place,
+        }
+    }))
 }
 
 impl ReferrerTable {
-    pub fn new(documents: &[LoadedDocument]) -> Self {
-        let slugs: Vec<String> = documents
-            .iter()
-            .map(|document| document.slug().to_string())
-            .collect();
-        let index =
-            ReferenceIndex::of_names(documents.iter().enumerate().map(|(place, document)| {
-                Names {
-                    slug: Cow::Owned(document.slug().to_string()),
-                    declared: document
-                        .frontmatter()
-                        .text("slug")
-                        .map(|declared| Cow::Owned(declared.to_string())),
-                    target: place,
-                }
-            }));
-        let mut by_target: HashMap<String, Vec<Referral>> = HashMap::new();
+    pub fn new(documents: &[LoadedDocument], ambiguous: AmbiguousReferences) -> Self {
+        let index = places(documents);
+        let mut by_target: Vec<Vec<Referral>> = vec![Vec::new(); documents.len()];
+        let mut keys: Vec<&'static str> = Vec::new();
+        let mut refer = |target: usize, referral: Referral| {
+            if let Some(referrals) = by_target.get_mut(target) {
+                referrals.push(referral);
+            }
+        };
         for (place, document) in documents.iter().enumerate() {
+            let Ok(place) = u32::try_from(place) else {
+                break;
+            };
             for neighbor in neighbor_refs(document.frontmatter()) {
-                let (targets, ambiguous) = match index.lookup(&neighbor.reference) {
-                    Resolution::Named(target, _) => (vec![target], false),
-                    Resolution::Ambiguous(targets, _) => (targets.to_vec(), true),
-                    Resolution::Unnamed => continue,
+                let key = keys
+                    .iter()
+                    .position(|key| *key == neighbor.key)
+                    .unwrap_or_else(|| {
+                        keys.push(neighbor.key);
+                        keys.len() - 1
+                    });
+                let Ok(key) = u8::try_from(key) else {
+                    continue;
                 };
-                for target in targets {
-                    let slug = slugs.get(target).map_or("", String::as_str);
-                    let referral = Referral {
-                        document: place,
-                        key: neighbor.key,
-                        ambiguous,
-                    };
-                    match by_target.get_mut(slug) {
-                        Some(referrals) => referrals.push(referral),
-                        None => {
-                            by_target.insert(slug.to_string(), vec![referral]);
+                let referral = |ambiguous| Referral {
+                    document: place,
+                    key,
+                    ambiguous,
+                };
+                match index.lookup(&neighbor.reference) {
+                    Resolution::Named(target, _) => refer(target, referral(false)),
+                    Resolution::Ambiguous(targets, _)
+                        if ambiguous == AmbiguousReferences::Count =>
+                    {
+                        for &target in targets {
+                            refer(target, referral(true));
                         }
                     }
+                    Resolution::Ambiguous(..) | Resolution::Unnamed => {}
                 }
             }
         }
         Self {
             index,
-            slugs,
+            documents: documents.len(),
+            keys,
             by_target,
         }
     }
@@ -121,13 +141,20 @@ impl ReferrerTable {
         &self,
         documents: &'a [LoadedDocument],
         target_slug: &str,
-        ambiguous: AmbiguousReferences,
     ) -> Result<Vec<Backlink<'a>>, FileReadError> {
-        let resolved_target = self
-            .index
-            .resolve(target_slug)
-            .and_then(|place| self.slugs.get(place))
-            .map_or(target_slug, String::as_str);
+        debug_assert_eq!(
+            documents.len(),
+            self.documents,
+            "the reads the table was made from"
+        );
+        let target_place = self.index.resolve(target_slug).or_else(|| {
+            documents
+                .iter()
+                .position(|document| document.slug() == target_slug)
+        });
+        let resolved_target = target_place
+            .and_then(|place| documents.get(place))
+            .map_or(target_slug, LoadedDocument::slug);
         let mut needles: Vec<&str> = Vec::new();
         for needle in [
             target_slug,
@@ -143,14 +170,18 @@ impl ReferrerTable {
             }
         }
         let mut keyed: HashMap<usize, (Vec<&'static str>, bool)> = HashMap::new();
-        for referral in self.by_target.get(resolved_target).into_iter().flatten() {
-            if referral.ambiguous && ambiguous == AmbiguousReferences::Ignore {
+        for referral in target_place
+            .and_then(|place| self.by_target.get(place))
+            .into_iter()
+            .flatten()
+        {
+            let Some(&key) = self.keys.get(usize::from(referral.key)) else {
                 continue;
-            }
-            let (keys, ambiguous_hit) = keyed.entry(referral.document).or_default();
+            };
+            let (keys, ambiguous_hit) = keyed.entry(referral.document as usize).or_default();
             *ambiguous_hit |= referral.ambiguous;
-            if !keys.contains(&referral.key) {
-                keys.push(referral.key);
+            if !keys.contains(&key) {
+                keys.push(key);
             }
         }
         let mut matches = Vec::new();
@@ -282,7 +313,9 @@ mod tests {
         Ok(matches)
     }
 
-    const SLUGS: [&str; 8] = [
+    const SLUGS: [&str; 10] = [
+        "notes/caf\u{e9}",
+        "elements/cafe\u{301}",
         "capabilities/a",
         "elements/a",
         "domains/x",
@@ -292,7 +325,9 @@ mod tests {
         "notes/a",
         "x",
     ];
-    const REFERENCES: [&str; 12] = [
+    const REFERENCES: [&str; 14] = [
+        "caf\u{e9}",
+        "cafe\u{301}",
         "a",
         "capabilities/a",
         "elements/a",
@@ -334,7 +369,8 @@ mod tests {
             lines.push(format!("title: T{place}"));
         }
         if next(seed).is_multiple_of(5) {
-            lines.push("slug: alias".to_string());
+            let declared = pick(seed, &["alias", "notes/page", "cafe\u{301}"]);
+            lines.push(format!("slug: {declared}"));
         }
         for key in KEYS {
             if next(seed).is_multiple_of(2) {
@@ -377,10 +413,10 @@ mod tests {
             let root = VaultRoot::open(folder.path()).expect("vault");
             let vault = LoadedVault::load(&root, &DocumentCache::new()).expect("reads");
             let documents = vault.documents();
-            let table = ReferrerTable::new(documents);
-            for target in &targets {
-                for mode in [AmbiguousReferences::Ignore, AmbiguousReferences::Count] {
-                    let answer = table.find_backlinks(documents, target, mode);
+            for mode in [AmbiguousReferences::Ignore, AmbiguousReferences::Count] {
+                let table = ReferrerTable::new(documents, mode);
+                for target in &targets {
+                    let answer = table.find_backlinks(documents, target);
                     for backlink in answer.iter().flatten() {
                         keyed += usize::from(backlink.matched_keys.is_some());
                         ambiguous_tails += usize::from(backlink.ambiguous_tail.is_some());

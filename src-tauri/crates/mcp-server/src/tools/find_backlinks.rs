@@ -23,10 +23,10 @@ pub fn call(context: &CallContext<'_>, arguments: &Arguments) -> Result<ToolOutp
     let read = read_vault(context)?;
     let documents = read.vault.documents();
     let table = context.referrer_table().try_of(documents, || {
-        Ok::<_, ToolError>(ReferrerTable::new(documents))
+        Ok::<_, ToolError>(ReferrerTable::new(documents, AmbiguousReferences::Ignore))
     })?;
     let mut matches = table
-        .find_backlinks(documents, &slug, AmbiguousReferences::Ignore)
+        .find_backlinks(documents, &slug)
         .map_err(|error| ToolError::failed(error.to_string()))?;
     matches.sort_by(|left, right| compare_text(left.slug, right.slug));
     ToolOutput::json(&Backlinks {

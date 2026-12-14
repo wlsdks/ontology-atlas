@@ -60,8 +60,8 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
     let source = SourceDocument::read(path.as_confined(), &slug)
         .map_err(|refusal| source_refusal(&view, &slug, refusal))?;
     require_not_reserved(view.document(&slug), "delete_concept")?;
-    let backlinks = ReferrerTable::new(view.documents())
-        .find_backlinks(view.documents(), &slug, AmbiguousReferences::Count)
+    let backlinks = ReferrerTable::new(view.documents(), AmbiguousReferences::Count)
+        .find_backlinks(view.documents(), &slug)
         .map_err(|error| ToolError::failed(error.to_string()))?;
     let rows = Setting::List(backlinks.iter().map(referrer_row).collect());
     let fields = NodeFields::from_frontmatter(source.document.frontmatter());
