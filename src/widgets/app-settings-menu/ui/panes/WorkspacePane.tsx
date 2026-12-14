@@ -11,6 +11,7 @@ import { DESTINATION_ADDRESS, MCP_CONNECTORS_ADDRESS } from '@/shared/config/des
 import { cn } from '@/shared/lib/cn';
 import { createVaultFileProjectSourceStore } from '@/shared/lib/project-source/project-source-store';
 import { gitStatus, type GitStatusResult } from '@/shared/lib/git/tauri-git';
+import { countVaultContents } from '@/shared/lib/vault-folder/vault-shape';
 import { openTauriVaultInFinder } from '@/shared/lib/vault-folder/native-vault/tauri-vault-location';
 import {
   getTauriVaultRootPath,
@@ -128,6 +129,7 @@ export function WorkspacePane({
     rememberRouteFocusIntent(screenPathOf(vaultAddress));
   };
 
+  const contents = countVaultContents(localVault.manifest?.docs ?? []);
   const folderCaption =
     localVault.status === 'error'
       ? localVault.errorCode === 'grant-needed'
@@ -144,11 +146,12 @@ export function WorkspacePane({
         : isLoaded
           ? validation
             ? t('folderDocCountIssues', {
-                count: localVault.manifest?.docs.length ?? 0,
+                docs: contents.docCount,
+                concepts: contents.conceptCount,
                 errors: validation.errorCount,
                 warnings: validation.warningCount,
               })
-            : t('folderDocCount', { count: localVault.manifest?.docs.length ?? 0 })
+            : t('folderDocCount', { docs: contents.docCount, concepts: contents.conceptCount })
           : undefined;
 
   const reading = t('kept.reading');

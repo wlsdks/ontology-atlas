@@ -1,8 +1,8 @@
 {
   "folderLabel": "文件夹",
   "folderEmpty": "未选择",
-  "folderDocCount": "{count} 份概念文档",
-  "folderDocCountIssues": "{count} 份概念文档 · {errors} 个错误 · {warnings} 个警告",
+  "folderDocCount": "{docs} 篇文档 · {concepts} 个概念",
+  "folderDocCountIssues": "{docs} 篇文档 · {concepts} 个概念 · {errors} 个错误 · {warnings} 个警告",
   "folderOpen": "打开文件夹",
   "folderChange": "更改",
   "folderOpening": "正在打开…",
