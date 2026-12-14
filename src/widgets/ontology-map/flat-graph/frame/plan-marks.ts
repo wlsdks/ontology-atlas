@@ -388,9 +388,9 @@ export function focusLinks(motion: GraphMotion): void {
     // A line that runs under a panel or off the canvas names where it goes at the edge it leaves by, and ends there.
     const focusId = F.attention.focusId;
     const fromFocus = line.from === focusId;
-    const inside = focusId !== null && (fromFocus || line.to === focusId) ? exitShare(mark.path, fromFocus, fromFocus ? b : a, discRadius(fromFocus ? line.to : line.from)) : -1;
+    const inside = focusId !== null && (fromFocus || line.to === focusId) ? exitShare(mark.path, fromFocus, fromFocus ? a : b, fromFocus ? b : a, discRadius(fromFocus ? line.to : line.from)) : -1;
     if (current && focusId !== null) addExitTag(mark, line.from, line.to, focusId, line.kind === "neededBy" ? F.tokens.inks.reach : F.tokens.inks.arc, reach, inside);
-    if (inside > 0) cutArc(mark, fromFocus ? 0 : 1 - inside, fromFocus ? inside : 1, fromFocus, exitWholeShare());
+    if (inside >= 0) cutArc(mark, fromFocus ? 0 : 1 - inside, fromFocus ? inside : 1, fromFocus, exitWholeShare());
     L.focusArcs.add(mark);
     if (current) F.lineKinds |= lift !== undefined ? FLAT_LINE_BITS.indirect : FLAT_LINE_BITS[line.kind] | (betweenDomains ? FLAT_LINE_BITS.domains : 0);
     // The light runs along the selection's own lines; its impact beyond them stays still.

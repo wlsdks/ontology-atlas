@@ -305,31 +305,6 @@ export function buildPlan(input: DialFrameInput, tokens: FlatGraphTokens, motion
   frameChords.restart();
   if (!contextMode) focusLinks(motion);
   L.arcs.seal(); L.focusArcs.seal(); drawnFlowKeys.seal(); frameChords.seal();
-  // A far end named by its tag at the edge gives its disc way as the tag comes in, so it is never named twice.
-  for (const list of [plan.discs, plan.domains]) for (let i = 0; i < list.length; i += 1) {
-    const d = list[i]!;
-    const gone = exitedShare(d.id);
-    if (gone > 0) d.ink *= 1 - gone;
-  }
-  for (let i = 0; i < plan.dots.length; i += 1) {
-    const d = plan.dots[i]!;
-    const gone = exitedShare(d.id);
-    if (gone > 0) d.alpha *= 1 - gone;
-  }
-
-  for (let dIndex = 0; dIndex < plan.domains.length; dIndex += 1) {
-    const d = plan.domains[dIndex]!;
-    addGlow(d, false);
-  }
-  for (let dIndex = 0; dIndex < plan.discs.length; dIndex += 1) {
-    const d = plan.discs[dIndex]!;
-    addGlow(d, false);
-  }
-  for (let dIndex = 0; dIndex < plan.project.length; dIndex += 1) {
-    const d = plan.project[dIndex]!;
-    addGlow(d, true);
-  }
-  L.glows.seal();
 
   const selectedId = input.focusedNodeId;
   if (selectedId && !contextMode) {
@@ -371,6 +346,33 @@ export function buildPlan(input: DialFrameInput, tokens: FlatGraphTokens, motion
     noteLitNames(admission.names, chrome, selectedId);
     arrangeExitTags();
   }
+  // A far end named by its tag at the edge gives its disc way as the tag comes in, so it is named once
+  // and stays on the map where no tag is drawn.
+  for (const list of [plan.discs, plan.domains]) for (let i = 0; i < list.length; i += 1) {
+    const d = list[i]!;
+    const gone = exitedShare(d.id);
+    if (gone > 0) d.ink *= 1 - gone;
+  }
+  for (let i = 0; i < plan.dots.length; i += 1) {
+    const d = plan.dots[i]!;
+    const gone = exitedShare(d.id);
+    if (gone > 0) d.alpha *= 1 - gone;
+  }
+
+  for (let dIndex = 0; dIndex < plan.domains.length; dIndex += 1) {
+    const d = plan.domains[dIndex]!;
+    addGlow(d, false);
+  }
+  for (let dIndex = 0; dIndex < plan.discs.length; dIndex += 1) {
+    const d = plan.discs[dIndex]!;
+    addGlow(d, false);
+  }
+  for (let dIndex = 0; dIndex < plan.project.length; dIndex += 1) {
+    const d = plan.project[dIndex]!;
+    addGlow(d, true);
+  }
+  L.glows.seal();
+
   // A dimmed name gives way to an edge tag as to the toolbar; a name the selection lights keeps its place.
   const tagged = obstaclesWithTags(chrome);
   // A name gives way to the names drawn before it, so while names give way they are drawn in the

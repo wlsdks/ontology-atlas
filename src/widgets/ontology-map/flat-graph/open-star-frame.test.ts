@@ -20,6 +20,7 @@ import { cachedGraphAttention } from "./attention";
 import { eachDrawnExitTag, paintFlatGraphFrame } from "./frame";
 import { exitedShare } from "./frame/exit-tags";
 import { F as frameState, framePlan } from "./frame/state";
+import { FLAT_MOTION } from "./motion";
 import { segmentCrossesBox } from "./names/lit-lines";
 import { stepScale, zoomStep } from "./names/zoom-step";
 import { domainStarIds } from "./open-star";
@@ -1336,6 +1337,26 @@ describe("a selection's ends and name", () => {
     expect(twice).toEqual([]);
   });
 
+  it("takes an end's disc and name off the visible canvas only for a tag it draws", () => {
+    // A free map 300 px wide whose foot ends short of the canvas, so an end below it still stands in view.
+    const free = { minX: 300, minY: 148, maxX: 600, maxY: 744 };
+    const at = { minX: 300, maxX: 600, minY: 386, maxY: 982 };
+    const lost: string[] = [];
+    let below = 0;
+    for (const id of capabilities) for (const zoom of [1.5, 2.5, 4]) {
+      settleAt(cameraOn(id, {}, { model, scene }, at), zoom, { focusedNodeId: id, freeRect: free });
+      const tagged = new Set([...frameState.names.tags.values()].filter((t) => t.frame === frameState.frame && t.share > 0).map((t) => t.far));
+      const marks = [...framePlan.discs.map((d) => ({ id: d.id, x: d.x, y: d.y, ink: d.ink })), ...framePlan.dots.map((d) => ({ id: d.id, x: d.x, y: d.y, ink: d.alpha }))];
+      for (const d of marks) {
+        if (d.id === id || frameState.attention.lit?.has(d.id) !== true || d.x < free.minX || d.x > free.maxX || d.y < free.maxY || d.y > H) continue;
+        below += 1;
+        if (d.ink < 0.1 && !tagged.has(d.id)) lost.push(`${id} at ${zoom}x -> ${d.id}`);
+      }
+    }
+    expect(below).toBeGreaterThan(20);
+    expect(lost).toEqual([]);
+  });
+
   it("keeps every other capability clear of the edge the selection's name reads from", () => {
     const lead = 47.5;
     const crowded: string[] = [];
@@ -1443,12 +1464,45 @@ describe("the tag of an end off the free map, beside the selection's name", () =
     expect(alongTop().length).toBe(1);
   });
 
-  it("moves in a frame no further than the camera did and a tag's own pace, and never over the name on the way", () => {
+  it("is drawn at rest wherever the name stands clear of its row, however near", () => {
+    const missing: string[] = [];
+    let near = 0;
+    for (let y = 180; y <= 260; y += 4) {
+      settleAtPoint({}, 650, y, 0);
+      const top = Math.min(...nameBoxes().map((box) => box.minY));
+      const row = NARROW.minY + 30;
+      if (top < row || top > row + 40) continue;
+      near += 1;
+      if (!tagPlates().some((tag) => tag.minY < NARROW.minY + 20)) missing.push(`name ${(top - row).toFixed(0)} px under the row`);
+    }
+    expect(near).toBeGreaterThan(4);
+    expect(missing).toEqual([]);
+  });
+
+  it("ends every line inside the free map or on its tag, the selection right beside an edge too", () => {
+    const past: string[] = [];
+    // A line starts on the selection's own ring, which an edge this near may cut.
+    const ring = 20;
+    for (const [x, y] of [[650, 104], [650, 110], [650, 122], [650, 396], [650, 388], [796, 250], [788, 250], [504, 250]] as const) {
+      settleAtPoint({}, x, y, 0);
+      for (const { key, path } of framePlan.focusArcs) for (const end of [path.a, path.b]) {
+        if (end.x >= NARROW.minX && end.x <= NARROW.maxX && end.y >= NARROW.minY && end.y <= NARROW.maxY) continue;
+        if (Math.hypot(end.x - x, end.y - y) < ring) continue;
+        past.push(`${key} to ${end.x.toFixed(0)},${end.y.toFixed(0)} from ${x},${y}`);
+      }
+    }
+    expect(past).toEqual([]);
+  });
+
+  it("moves in a frame no further than the camera did and a tag's own pace, never over the name on the way and never gone at once", () => {
     const step = 3;
+    // How far in each tag stood in the frame before: one on its way out takes the whole of a name's exit to go.
+    const stood = new Map<string, number>();
+    const mostGone = FRAME_MS / FLAT_MOTION.exitMs + 0.01;
     // A tag's own pace is 0.9 px per ms; every name here is another length, so a plate's width says whose it is.
     const most = step + 0.9 * FRAME_MS + 0.01;
     const worldKey = {};
-    const legs = [[560, 300], [760, 300], [760, 130], [580, 130], [580, 380], [700, 380], [700, 150]] as const;
+    const legs = [[560, 300], [760, 300], [760, 130], [580, 130], [580, 380], [700, 380], [700, 150], [530, 150], [530, 330], [650, 330], [650, 120]] as const;
     let [x, y]: readonly [number, number] = legs[0];
     let now = settleAtPoint(worldKey, x, y, 0);
     const wrong: string[] = [];
@@ -1460,6 +1514,12 @@ describe("the tag of an end off the free map, beside the selection's name", () =
         const before = tagPlates();
         paintFlatGraphFrame(frameAt(worldKey, x, y, (now += FRAME_MS)), TOKENS);
         if (overName()) wrong.push(`over the name at ${x},${y}`);
+        for (const [key, tag] of frameState.names.tags) {
+          const share = tag.frame === frameState.frame ? tag.share : 0;
+          const gone = (stood.get(key) ?? 0) - share;
+          if (gone > mostGone) wrong.push(`${tag.far} ${gone.toFixed(2)} gone at ${x},${y}`);
+          stood.set(key, share);
+        }
         for (const tag of tagPlates()) {
           const was = before.find((other) => Math.abs(other.maxX - other.minX - tag.maxX + tag.minX) < 0.01);
           if (!was) continue;
@@ -1469,6 +1529,7 @@ describe("the tag of an end off the free map, beside the selection's name", () =
         }
       }
       now = settleAtPoint(worldKey, x, y, now);
+      stood.clear();
     }
     expect(compared).toBeGreaterThan(600);
     expect(wrong).toEqual([]);

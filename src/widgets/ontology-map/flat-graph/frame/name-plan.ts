@@ -5,7 +5,7 @@ import { nameBlockDraws, nameBlockEnd } from "../names";
 import { type PlacedName } from "../names/placed-name";
 import { FLAT_TIER_TIMING, tierNameAlpha } from "../../morph/tier-assembly";
 import { addLitBox, addOwnName } from "./exit-tag-place";
-import { exitedShare } from "./exit-tags";
+import { exitedShare, mayExit } from "./exit-tags";
 import { grownMarks, nameClear, onGrownDot, CAPTION_ROWS } from "./name-room";
 import { loadInk, ownerStepBack, screenAt, discRadius, dotRadius } from "./place";
 
@@ -308,7 +308,7 @@ export function noteLitNames(list: readonly PlacedName[], chrome: readonly Box[]
   for (let from = 0; from < list.length;) {
     const { id } = list[from]!;
     const end = nameBlockEnd(list, from);
-    const at = named.has(id) && exitedShare(id) === 0 ? screenAt(id) : undefined;
+    const at = named.has(id) && !mayExit(id) ? screenAt(id) : undefined;
     if (at && blockShows(list, from, end, chrome, selectedId)) {
       for (let i = from; i < end; i += 1) {
         const n = list[i]!;

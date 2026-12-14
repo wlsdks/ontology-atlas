@@ -17,7 +17,7 @@ export const EDGE_AIR_PX = 10;
 export const LINE_LEAST_PX = 24;
 /** Air a tag's plate keeps from a name, px. */
 const NAME_AIR_PX = 4;
-/** How near its row the selection's name comes before a tag starts to make room for it, px. */
+/** How near its row the selection's name comes before a tag starts to make room for it, px, where its edge has room. */
 const LEAD_PX = 48;
 /** What standing across the name from where its line starts costs a tag, px of move: the line would run through the name. */
 const FAR_SIDE_PX = 48;
@@ -146,19 +146,30 @@ export function plateOf(tag: ExitTag, out: Box): Box {
 const plate = emptyBox();
 const meets = (a: Box, b: Box) => a.minX < b.maxX && a.maxX > b.minX && a.minY < b.maxY && a.maxY > b.minY;
 
+/** How fast the selection, its name with it, moves on screen this frame, px per ms. */
+const pace = { x: 0, y: 0 };
+
+/** How far the names move along `edge` while a tag fades, px, so a tag starts to go before its room is gone. */
+const drift = (edge: TagEdge) => (isSide(edge) ? pace.y : pace.x) * FLAT_MOTION.exitMs;
+
+/** How far `box` lies inward of the row or column `tag` stands in, past the air between them, px; negative in it. O(1). */
+function rowGap(box: Box, tag: ExitTag): number {
+  const at = plateOf(tag, plate);
+  return (isSide(tag.edge) ? Math.max(box.minX - at.maxX, at.minX - box.maxX) : Math.max(box.minY - at.maxY, at.minY - box.maxY)) - NAME_AIR_PX;
+}
+
 /** The span of its edge `closes` found shut to a tag's middle, a slot so the two numbers allocate nothing. */
 const shut = new Float64Array(2);
 
 /**
  * Whether `box` shuts part of its edge to `tag`, the part left in `shut`. The selection's name shuts
- * it little by little over the last `LEAD_PX` before it reaches the tag's row, so a camera step moves
+ * it little by little over the last `lead` px before it reaches the tag's row, so a camera step moves
  * the tag about as far and it stands clear before the name is there. O(1).
  */
-function closes(box: Box, tag: ExitTag): boolean {
+function closes(box: Box, tag: ExitTag, lead: number): boolean {
   const side = isSide(tag.edge);
-  const at = plateOf(tag, plate);
-  const off = (side ? Math.max(box.minX - at.maxX, at.minX - box.maxX) : Math.max(box.minY - at.maxY, at.minY - box.maxY)) - NAME_AIR_PX;
-  const share = off <= 0 ? 1 : box === own ? 1 - off / LEAD_PX : 0;
+  const off = rowGap(box, tag);
+  const share = off <= 0 ? 1 : box === own ? 1 - off / lead : 0;
   if (share <= 0) return false;
   const reach = NAME_AIR_PX + (side ? halfPlate() : tag.w / 2 + F.P.backingPadXPx);
   const from = (side ? box.minY : box.minX) - reach;
@@ -170,15 +181,15 @@ function closes(box: Box, tag: ExitTag): boolean {
 }
 
 /** `at` moved the way `way` along the edge until no name shuts it to `tag`; infinite with that side full. O(lit names). */
-function clearOf(tag: ExitTag, at: number, way: -1 | 1, withLit: boolean): number {
+function clearOf(tag: ExitTag, at: number, way: -1 | 1, withLit: boolean, lead: number): number {
   const from = withLit ? 0 : tagsFrom;
   let p = at;
   for (let walk = 0; walk < CLEAR_WALKS; walk += 1) {
     const before = p;
-    if (ownShown && closes(own, tag) && p > shut[0]! + CLEAR_PX && p < shut[1]! - CLEAR_PX) p = way < 0 ? shut[0]! : shut[1]!;
+    if (ownShown && closes(own, tag, lead) && p > shut[0]! + CLEAR_PX && p < shut[1]! - CLEAR_PX) p = way < 0 ? shut[0]! : shut[1]!;
     // Names stand down a fan in the order they were admitted, so one walk each way passes a column of them.
     for (let i = from; i < litCount; i += 1) {
-      if (closes(lit[walk % 2 === 0 ? i : litCount - 1 - i + from]!, tag) && p > shut[0]! + CLEAR_PX && p < shut[1]! - CLEAR_PX) p = way < 0 ? shut[0]! : shut[1]!;
+      if (closes(lit[walk % 2 === 0 ? i : litCount - 1 - i + from]!, tag, lead) && p > shut[0]! + CLEAR_PX && p < shut[1]! - CLEAR_PX) p = way < 0 ? shut[0]! : shut[1]!;
     }
     if (p === before) return p;
   }
@@ -196,7 +207,7 @@ const lastPlace = (tag: ExitTag) => Math.max(edgeTo(tag.edge) - halfRun(tag), (e
  * 0 where the line starts level with the name or runs to the edge beside it. O(1).
  */
 function lineSide(tag: ExitTag): number {
-  if (tag.arc === null || !ownShown || !closes(own, tag)) return 0;
+  if (tag.arc === null || !ownShown || !closes(own, tag, LEAD_PX)) return 0;
   const start = tag.fromFocus ? tag.arc.path.a : tag.arc.path.b;
   const { edge } = tag;
   const run = LINE_LEAST_PX;
@@ -221,17 +232,32 @@ function wanted(tag: ExitTag, withLit: boolean): number {
   const first = firstPlace(tag);
   const last = lastPlace(tag);
   const leaves = Math.min(last, Math.max(first, tag.leaves));
-  const before = clearOf(tag, leaves, -1, withLit);
+  const before = clearOf(tag, leaves, -1, withLit, LEAD_PX);
   if (before === leaves) return leaves;
-  const past = clearOf(tag, leaves, 1, withLit);
-  if (before < first) return past;
-  if (past > last) return before;
+  const past = clearOf(tag, leaves, 1, withLit, LEAD_PX);
+  const along = drift(tag.edge);
+  const shutBefore = before + Math.min(0, along) < first;
+  const shutPast = past + Math.max(0, along) > last;
+  if (shutBefore && !shutPast) return past;
+  if (shutPast && !shutBefore) return before;
   const side = lineSide(tag);
   const drawn = drawnBefore(tag);
   const held = drawn === null || drawn.placeEdge !== tag.edge ? 0 : drawn.place - leaves;
   const costBefore = leaves - before + (side > 0 ? FAR_SIDE_PX : 0) + (held > 0 ? SIDE_HOLD_PX : 0);
   const costPast = past - leaves + (side < 0 ? FAR_SIDE_PX : 0) + (held < 0 ? SIDE_HOLD_PX : 0);
-  return costBefore <= costPast ? before : past;
+  // With neither side clear this far ahead of the name, it makes what room its edge has.
+  return Math.min(last, Math.max(first, costBefore <= costPast ? before : past));
+}
+
+/**
+ * Whether the selection's name is about to take the whole of a tag's edge: as near its row as the name
+ * comes while the tag fades, so the tag has gone once it is there. At rest only the row itself. O(1).
+ */
+function shutOut(tag: ExitTag): boolean {
+  const { edge } = tag;
+  const along = drift(edge);
+  const toEdge = edge === "right" ? pace.x : edge === "left" ? -pace.x : edge === "bottom" ? pace.y : -pace.y;
+  return ownShown && rowGap(own, tag) <= Math.max(0, toEdge) * FLAT_MOTION.exitMs && closes(own, tag, Infinity) && shut[0]! + Math.min(0, along) < firstPlace(tag) && shut[1]! + Math.max(0, along) > lastPlace(tag);
 }
 
 /**
@@ -244,7 +270,7 @@ function placeRun(tags: readonly ExitTag[], from: number, to: number, withLit: b
   for (let i = from; i < to; i += 1) {
     const tag = tags[i]!;
     const half = halfRun(tag);
-    tag.at = clearOf(tag, Math.max(wanted(tag, withLit), taken + half), 1, withLit);
+    tag.at = clearOf(tag, Math.max(wanted(tag, withLit), taken + half), 1, withLit, 0);
     taken = tag.at + half;
   }
   let all = true;
@@ -253,25 +279,19 @@ function placeRun(tags: readonly ExitTag[], from: number, to: number, withLit: b
     const tag = tags[i]!;
     const half = halfRun(tag);
     const most = Math.min(lastPlace(tag), taken - half);
-    if (tag.at > most) tag.at = clearOf(tag, most, -1, withLit);
-    tag.fits = tag.at >= firstPlace(tag) - CLEAR_PX;
+    if (tag.at > most) tag.at = clearOf(tag, most, -1, withLit, 0);
+    tag.fits = tag.at >= firstPlace(tag) - CLEAR_PX && !shutOut(tag);
     if (tag.fits) taken = tag.at - half;
     else all = false;
   }
   return all;
 }
 
-/** Whether a tag drawn at `from` would pass over the selection's name on its way to its place; the name's span is left in `shut`. */
+/** Whether a tag drawn at `from` would pass over the selection's name on its way to its place. */
 function passesName(tag: ExitTag, from: number): boolean {
-  if (!ownShown || !closes(own, tag)) return false;
+  if (!ownShown || !closes(own, tag, 0)) return false;
   const middle = (shut[0]! + shut[1]!) / 2;
-  return from < middle !== tag.at < middle && meetsBand(tag);
-}
-
-/** Whether the selection's name stands in the row or column `tag` moves along. */
-function meetsBand(tag: ExitTag): boolean {
-  plateOf(tag, plate);
-  return isSide(tag.edge) ? plate.minX < own.maxX && plate.maxX > own.minX : plate.minY < own.maxY && plate.maxY > own.minY;
+  return from < middle !== tag.at < middle;
 }
 
 /** Whether the plate last read meets one this frame already draws. O(tags). */
@@ -335,7 +355,7 @@ function settleTag(tag: ExitTag, stepPx: number, stepMs: number): void {
       tag.y = before.y;
     } else if (before.share > 0) {
       // A tag on its way out keeps to its own side of the name, and off the tags that leave with it.
-      const to = arrives ? place : clearOf(tag, before.at, before.at < place ? -1 : 1, true);
+      const to = arrives ? place : clearOf(tag, before.at, before.at < place ? -1 : 1, true, LEAD_PX);
       const next = toward(before.at, Math.min(lastPlace(tag), Math.max(firstPlace(tag), to)), stepPx);
       const waits = arrives && takenAt(tag, next) && takenAt(tag, place) && !takenAt(tag, before.at);
       standTag(tag, waits ? before.at : next);
@@ -396,6 +416,15 @@ export function placeExitTags(tags: ExitTag[]): void {
     for (; k > 0 && comesAfter(tags[k - 1]!, tag); k -= 1) tags[k] = tags[k - 1]!;
     tags[k] = tag;
   }
+  const focus = F.attention.focusId === null ? undefined : screenAt(F.attention.focusId);
+  const seen = F.names.tagFocus;
+  const stepMs = Math.min(Math.max(0, F.now - seen.now), MARK_STEP_MAX_MS);
+  const movedX = focus !== undefined && seen.frame === F.frame - 1 ? focus.x - seen.x : 0;
+  const movedY = focus !== undefined && seen.frame === F.frame - 1 ? focus.y - seen.y : 0;
+  const moved = Number.isFinite(movedX + movedY);
+  pace.x = moved && stepMs > 0 ? movedX / stepMs : 0;
+  pace.y = moved && stepMs > 0 ? movedY / stepMs : 0;
+  const stepPx = (moved ? Math.hypot(movedX, movedY) : 0) + stepMs * TAG_PX_PER_MS;
   tagsFrom = litCount;
   for (let from = 0; from < tags.length;) {
     const { edge } = tags[from]!;
@@ -415,11 +444,6 @@ export function placeExitTags(tags: ExitTag[]): void {
     }
     from = to;
   }
-  const focus = F.attention.focusId === null ? undefined : screenAt(F.attention.focusId);
-  const seen = F.names.tagFocus;
-  const stepMs = Math.min(Math.max(0, F.now - seen.now), MARK_STEP_MAX_MS);
-  const moved = focus !== undefined && seen.frame === F.frame - 1 ? Math.hypot(focus.x - seen.x, focus.y - seen.y) : 0;
-  const stepPx = (Number.isFinite(moved) ? moved : 0) + stepMs * TAG_PX_PER_MS;
   // The names have been read: from here the boxes are the plates this frame draws, those on their way out first.
   litCount = 0;
   tagsFrom = 0;

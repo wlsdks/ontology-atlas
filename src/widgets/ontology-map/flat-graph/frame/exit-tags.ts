@@ -56,7 +56,7 @@ const EXIT_REFINE = 8;
 /** The share of its run a line has drawn before its tag starts to show. */
 const SHOW_FROM = 0.8;
 
-/** How far each far end of the frame has given its place to its tag, 0 to 1. */
+/** How far each far end a tag may name has given its place to that tag, 0 to 1: as far as the tag is drawn. */
 const exited = new Map<string, number>();
 
 export function restartExitTags(): void {
@@ -66,8 +66,11 @@ export function restartExitTags(): void {
   exited.clear();
 }
 
-/** How far `id`'s disc and name have given way to its tag this frame, 0 to 1. O(1). */
+/** How far `id`'s disc and name have given way to its tag this frame, 0 to 1, read once the tags are arranged. O(1). */
 export const exitedShare = (id: string): number => exited.get(id) ?? 0;
+
+/** Whether a tag may name `id` this frame, read before the tags are arranged. O(1). */
+export const mayExit = (id: string): boolean => exited.has(id);
 
 const smooth = (from: number, to: number, v: number) => {
   const t = Math.min(1, Math.max(0, (v - from) / (to - from)));
@@ -105,20 +108,23 @@ let exitWhole = 0;
 export const exitWholeShare = (): number => exitWhole;
 
 /**
- * How far along a lit line of the selection, as a share of it from the selection's end, the line
- * leaves the free map toward a far end whose disc, centred at `far` with radius `farR`, a panel or
- * the canvas edge has begun to cut; -1 when that disc is whole on the free map or the selection's own
- * end is not. Sampled from the selection's end, then halved
- * down to the edge. O(EXIT_SAMPLES + EXIT_REFINE).
+ * How far along a lit line of the selection, centred at `near`, as a share of it from the selection's
+ * end, the line leaves the free map toward a far end whose disc, centred at `far` with radius `farR`,
+ * a panel or the canvas edge has begun to cut: 0 for a line that starts past that edge, -1 when that
+ * disc is whole on the free map or the selection is off it. Sampled from the selection's end, then
+ * halved down to the edge. O(EXIT_SAMPLES + EXIT_REFINE).
  */
-export function exitShare(path: ArcPath, fromFocus: boolean, far: { x: number; y: number }, farR: number): number {
-  const near = fromFocus ? path.a : path.b;
-  // The edge is read at the far disc's own radius in from the free map's, so its tag starts as the disc is first cut.
-  farPad = farR;
+export function exitShare(path: ArcPath, fromFocus: boolean, near: { x: number; y: number }, far: { x: number; y: number }, farR: number): number {
+  const start = fromFocus ? path.a : path.b;
   farAt.x = far.x;
   farAt.y = far.y;
   exitWhole = smooth(0, Math.max(FADE_MIN_PX, farR), outsideBy(far.x, far.y, farR));
   if (exitWhole <= 0 || outsideBy(near.x, near.y, 0) > 0) return -1;
+  const depth = -signedOutside(start.x, start.y, 0);
+  if (depth <= 0) return 0;
+  // The edge is read at the far disc's own radius in from the free map's, so its tag starts as the disc is
+  // first cut, and closer to it where the line starts nearer than that, so every line is cut before it.
+  farPad = Math.min(farR, depth / 2);
   let inside = 0;
   let out = 1;
   for (let i = 1; i <= EXIT_SAMPLES; i += 1) {
@@ -146,14 +152,14 @@ export function exitShare(path: ArcPath, fromFocus: boolean, far: { x: number; y
  * once the frame's tags are arranged. O(1).
  */
 export function addExitTag(arc: Arc, fromId: string, toId: string, focusId: string, ink: string, reach: number, inside: number): void {
-  if (reach < SHOW_FROM || inside < 0) return;
+  if (reach < SHOW_FROM || inside <= 0) return;
   const path = arc.path;
   const fromFocus = fromId === focusId;
   if (!fromFocus && toId !== focusId) return;
   const farId = fromFocus ? toId : fromId;
   const text = conceptText(farId);
   if (!text) return;
-  exited.set(farId, Math.max(exited.get(farId) ?? 0, exitWhole));
+  if (!exited.has(farId)) exited.set(farId, 0);
   pointAt(path, fromFocus ? inside : 1 - inside, probe);
   const r = F.input.freeRect;
   // The edge the line crosses, read at the disc's radius in; a line whose run stays inside that names
@@ -211,6 +217,7 @@ export function arrangeExitTags(): void {
     const tag = arranged[i]!;
     if (tag.arc === null) continue;
     tag.alpha *= tag.share;
+    exited.set(tag.far, Math.max(exitedShare(tag.far), tag.alpha));
     plateOf(tag, around);
     around.minX -= TAG_AIR_PX;
     around.maxX += TAG_AIR_PX;
