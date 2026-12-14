@@ -19,6 +19,8 @@ const TEXT_FILES = new Set([
   'GEMINI.md',
   '.cursorrules',
   '.github/copilot-instructions.md',
+  /* Which checks each script a hook or workflow calls runs; read, never run. */
+  '.github/check-programs.yml',
   '.cursorignore',
   '.cursorindexingignore',
   '.codeiumignore',

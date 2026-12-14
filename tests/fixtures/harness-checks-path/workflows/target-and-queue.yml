@@ -1,0 +1,9 @@
+name: Target and merge queue
+on:
+  pull_request_target:
+  merge_group:
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - run: pnpm exec eslint .

@@ -1,6 +1,24 @@
 /** CI planning and landing: the impact planner, Playwright allocation, pre-push, the lander, and this advisor itself. */
 
 /**
+ * What `.github/check-programs.yml` is generated from: every module the generator imports
+ * (`scripts/ci/check-programs.test.mjs` holds this list to its import closure), the rule files it
+ * reads by listing, the hook and workflows it scans, the package scripts it resolves (and the
+ * exact pin of its YAML writer), and the file itself.
+ */
+export const CHECK_PROGRAMS_INPUTS = Object.freeze([
+  /^scripts\/ci\/(?:check-programs|classify-change|merge-smoke-specs|plan-base|prepush-unit-plan|reviewed-main-push|run-ci-lane|suggest-focused-checks)\.mjs$/,
+  /^scripts\/lib\/ci\/(?:check-passes|check-steps|comment-only-change|focused-check-suggestions|focused-checks-proof|package-script-files|quarantine|reviewed-main-push)\.mjs$/,
+  /^scripts\/lib\/(?:heavy-slots|row-producer|import-graph\/test-reach|landing\/worktree-overlap)\.mjs$/,
+  /^scripts\/quality\/source-language\/source-paths\.mjs$/,
+  /^scripts\/lib\/check-rules\//,
+  /^\.githooks\/pre-push$/,
+  /^\.github\/workflows\/[^/]+\.ya?ml$/,
+  /^\.github\/check-programs\.yml$/,
+  /^package\.json$/,
+]);
+
+/**
  * The one list of files that ARE the CI planner. `classify-change.mjs` imports it as its full-plan
  * trigger (PLANNER_SURFACE), so that promise and the `test:ci:impact` rule cannot drift apart. The
  * rule files here are planner surface too.
@@ -50,6 +68,12 @@ export const rules = [
     command: 'pnpm test:ci:impact',
     reason: 'CI impact planner, executor, or workflow wiring changed',
     matches: [...CI_PLANNER_SURFACE_PATTERNS, ...BROWSER_EXECUTION_SURFACE_PATTERNS],
+  },
+  {
+    order: 75,
+    command: 'node --test scripts/ci/check-programs.test.mjs',
+    reason: 'the declared check programs file is generated from these; a stale one misgroups CI jobs on Harness › Checks',
+    matches: CHECK_PROGRAMS_INPUTS,
   },
   {
     order: 80,

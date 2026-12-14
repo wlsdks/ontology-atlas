@@ -462,6 +462,12 @@
    */
   --measure-note-column: 560px;
 
+  /*
+   * Harness › Checks marks (`HarnessMark`): one step for the path, group headings and verdicts, so the
+   * four shapes stay comparable. 12px is the smallest that keeps the dashed ring and half dot distinct.
+   */
+  --harness-mark-size: 12px;
+
   --page-bottom-breath: 40px;
 
   /*

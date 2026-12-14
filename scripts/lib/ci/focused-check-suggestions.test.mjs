@@ -195,6 +195,7 @@ describe('focused check suggestions', () => {
     assert.deepEqual(ruleCommands(gate).filter((command) => command !== DEAD_CODE_COMMAND && command !== COMMENT_REFS_COMMAND && command !== TEST_HYGIENE_COMMAND && !isScriptLint(command)), [
       'pnpm exec node --test scripts/quality/source-language/inventory.test.mjs',
       SOURCE_LANGUAGE_COMMAND,
+      'node --test scripts/ci/check-programs.test.mjs',
       'pnpm test:source:language',
       'pnpm design:ontology',
       'pnpm desktop:check',
@@ -415,6 +416,7 @@ describe('focused check suggestions', () => {
 
     assert.deepEqual(domainCommands(result), [
       'pnpm test:ci:impact',
+      'node --test scripts/ci/check-programs.test.mjs',
       'pnpm exec node --test scripts/ci/run-focused-node-test.test.mjs',
       'pnpm exec node --test scripts/lib/ci/focused-check-suggestions.test.mjs',
       'pnpm exec node --test scripts/lib/pnpm-script-refs.test.mjs',
@@ -912,6 +914,7 @@ describe('focused check suggestions', () => {
     ]);
 
     assert.deepEqual(domainCommands(result), [
+      'node --test scripts/ci/check-programs.test.mjs',
       // The release workflow is also where the MCP ecosystem bundle is built and
       // uploaded, so editing it re-checks that the registry entry still points at
       // an artifact the release actually carries.
@@ -1166,6 +1169,7 @@ describe('focused check suggestions', () => {
       'pnpm exec node --test scripts/lib/ci/focused-check-suggestions.test.mjs',
       'pnpm exec node --test scripts/ci/suggest-focused-checks.test.mjs',
       'pnpm test:ci:impact',
+      'node --test scripts/ci/check-programs.test.mjs',
       'pnpm test:checks:changed',
     ]);
   });

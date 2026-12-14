@@ -1,0 +1,14 @@
+name: Path filters
+on:
+  pull_request:
+    paths:
+      - "src-tauri/**"
+      - "mcp/**"
+      - "rust-toolchain.toml"
+    paths-ignore:
+      - "docs/**"
+jobs:
+  rust:
+    runs-on: ubuntu-latest
+    steps:
+      - run: cargo clippy --workspace -- -D warnings

@@ -4,4 +4,4 @@
  */
 export { useHarnessScopes } from './model/use-harness-scopes';
 export { WhereSettingsDialog, type WhereSettingsRequest } from './ui/WhereSettingsDialog';
-export { WhereSettingsButton } from './ui/WhereSettingsButton';
+export { HEADER_ACTION_LABEL, WhereSettingsButton } from './ui/WhereSettingsButton';

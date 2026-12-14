@@ -429,7 +429,7 @@ linked into a shipped binary.
 
 `foldhash`
 
-## npm packages (181)
+## npm packages (182)
 
 Present in the production dependency tree that builds the static web export.
 Platform-specific native build tools, which differ per build machine and never
@@ -451,9 +451,9 @@ ship, are held to the license policy but not listed.
 
 `intl-messageformat`
 
-### ISC (2)
+### ISC (3)
 
-`@ungap/structured-clone`, `lucide-react`
+`@ungap/structured-clone`, `lucide-react`, `yaml`
 
 ### MIT (170)
 

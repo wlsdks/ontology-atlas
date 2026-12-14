@@ -70,6 +70,8 @@ export const FULL_LANE_COMMANDS = Object.freeze({
     'pnpm test:checks:changed',
     'pnpm test:checks:proof',
     'pnpm test:ci:impact',
+    // The declared check programs file (`.github/check-programs.yml`) matches its inputs.
+    'pnpm ci:programs:check',
     'node --test scripts/ci/run-playwright-ci.test.mjs',
     'node --test scripts/ci/vitest-shard-sequencer.test.mjs',
     'node --test scripts/ci/prepush.test.mjs scripts/lib/prepush/unit-pass-record.test.mjs',
@@ -144,6 +146,8 @@ export const PACKAGE_SCRIPT_CHECKS = Object.freeze([
   'pnpm test:checks:changed',
   'pnpm test:dogfood:script-refs',
   'pnpm exec vitest run tests/contract/ci-gates/node-test-reachability.contract.test.ts',
+  // A script body can decide which checks share an id in `.github/check-programs.yml`.
+  'node --test scripts/ci/check-programs.test.mjs',
 ]);
 
 /**
@@ -292,7 +296,7 @@ function isBrowserInput(path) {
  */
 export const NATIVE_TOOLCHAIN_COMMANDS = Object.freeze([RUST_LINT_COMMAND]);
 
-function commandLane(command) {
+export function commandLane(command) {
   if (NATIVE_TOOLCHAIN_COMMANDS.includes(command) || isRustCrateTestCommand(command)) return 'native';
   if (command.startsWith(PLAYWRIGHT_PREFIX)) return 'e2e';
   if (

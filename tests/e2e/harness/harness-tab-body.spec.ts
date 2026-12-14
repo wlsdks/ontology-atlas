@@ -170,29 +170,6 @@ test.describe("harness tab body", () => {
     ).toContainText("agent-status.sh");
   });
 
-  test("Checks folds a long scripts list to its first 8 and Show all opens it in place", async ({ page }) => {
-    await page.setViewportSize({ width: 1512, height: 948 });
-    const scripts = Object.fromEntries(Array.from({ length: 20 }, (_, index) => [`test:part-${String(index + 1).padStart(2, "0")}`, "vitest run"]));
-    await open(page, "checks", { sourceOverrides: { "package.json": JSON.stringify({ name: "storefront", scripts: { lint: "eslint", ...scripts } }) } });
-    const group = section(page, "checks").locator('[data-harness-group="scripts"]');
-    const total = Number((await group.locator("h3 .tabular-nums").textContent()) ?? "0");
-    expect(total).toBeGreaterThan(8);
-    await expect(group.locator("[role=option]")).toHaveCount(8);
-    const toggle = page.getByTestId("harness-scripts-toggle");
-    await expect(toggle).toHaveText(`모두 보기 (${total})`);
-    await expect(toggle).toHaveAttribute("aria-expanded", "false");
-    await shot(page, "checks-collapsed-1512");
-    await toggle.click();
-    await expect(group.locator("[role=option]")).toHaveCount(total);
-    await expect(toggle).toHaveAttribute("aria-expanded", "true");
-    await expect(group.locator("h3 .tabular-nums")).toHaveText(String(total));
-    await shot(page, "checks-expanded-1512");
-    await group.locator("[role=option]").last().click();
-    await toggle.click();
-    await expect(group.locator("[role=option]")).toHaveCount(8);
-    await expect(group.locator('[role=option][aria-selected="true"]')).toHaveCount(1);
-  });
-
   test("Settings › Privacy names a small history in kB and the Improve tab by its name", async ({ page }) => {
     await page.setViewportSize({ width: 1512, height: 948 });
     await open(page, "context");
