@@ -76,13 +76,12 @@ describe('which checks share an id', () => {
     assert.equal(checkIdentity('pnpm exec tsc -b', scripts).id, checkIdentity('pnpm typecheck', scripts).id);
   });
 
-  it('keeps CI\'s changed-file Vitest run and the push\'s reached-file run apart', () => {
+  it('credits the CI unit lane with the reached-file unit run the push also makes', () => {
     const file = parse(generated);
-    const ciChanged = checkIdentity("pnpm exec vitest run --changed='origin/main' --exclude='tests/contract/**' --passWithNoTests", scripts).id;
     const pushReached = longestEntryChecks(file, 'node scripts/ci/prepush-unit-plan.mjs --base=abc');
     assert.equal(pushReached.length, 1);
-    assert.notEqual(ciChanged, pushReached[0]);
-    assert.ok(!longestEntryChecks(file, 'node scripts/ci/run-ci-lane.mjs --lane=unit').includes(pushReached[0]));
+    assert.ok(longestEntryChecks(file, 'node scripts/ci/run-ci-lane.mjs --lane=unit').includes(pushReached[0]));
+    assert.ok(!longestEntryChecks(file, 'node scripts/ci/run-ci-lane.mjs --lane=gates').includes(pushReached[0]));
   });
 
   it('never equates one tool run with other arguments', () => {

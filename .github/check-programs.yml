@@ -283,6 +283,7 @@ programs:
       - test-run-tests-contract-copy-em-dash-ratchet-contract-test-ts
       - test-run-tests-contract-vault-data-vault-section-shape-5329977c
       - test-security
+      - vitest-on-reached-unit-files
       - vitest-related-run-passwithnotests-exclude-tests-contra-ba0cbb1f
       - vitest-run-project-contract-node-project-contract-node-aea76e99
       - vitest-run-src-shared-lib-cn-test-ts-tests-contract-vau-351be16d

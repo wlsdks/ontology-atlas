@@ -29,6 +29,14 @@ const LANE_RUNNER = 'node scripts/ci/run-ci-lane.mjs';
 /** The lanes whose plan passes a matching rule row's command on as written, beside the full set. */
 const RULE_ROW_LANES = Object.freeze(['gates', 'unit', 'mcp']);
 
+const REACHED_UNIT_FILES = Object.freeze({ id: 'vitest-on-reached-unit-files', name: 'vitest run on the unit files the change reaches' });
+
+/**
+ * Checks a CI lane runs that its full plan cannot show: the unit lane's affected run takes a
+ * per-change base, and the pre-push unit plan exists to select the same files before the push.
+ */
+const LANE_SHARED_CHECKS = Object.freeze({ unit: [REACHED_UNIT_FILES] });
+
 /**
  * Scripts a workflow or hook calls outside the lane runner. `nothing`: it runs no check (a planner,
  * a build, a recorder, a stager); `itself`: the script is the check; otherwise the check it hands
@@ -36,7 +44,7 @@ const RULE_ROW_LANES = Object.freeze(['gates', 'unit', 'mcp']);
  */
 export const SCRIPT_PROGRAMS = Object.freeze([
   { command: 'node scripts/ci/classify-change.mjs', runs: 'nothing' },
-  { command: 'node scripts/ci/prepush-unit-plan.mjs', runs: { id: 'vitest-on-reached-unit-files', name: 'vitest run on the unit files the change reaches' } },
+  { command: 'node scripts/ci/prepush-unit-plan.mjs', runs: REACHED_UNIT_FILES },
   { command: 'node scripts/ci/prepush-unit-record.mjs', runs: 'nothing' },
   { command: 'node scripts/ci/quarantine.mjs check-expiry', runs: 'itself' },
   { command: 'node scripts/ci/quarantine.mjs run-browser', runs: 'itself' },
@@ -311,6 +319,7 @@ export async function generateCheckPrograms({ workflowTexts, hookTexts, packageS
   }
   for (const lane of [...lanes].sort()) {
     const ids = checksForLane(lane).flatMap(checkParts).map((part) => declare(checkIdentity(part, packageScripts)));
+    for (const shared of LANE_SHARED_CHECKS[lane] ?? []) ids.push(declare({ key: `listed:${shared.id}`, ...shared }));
     addProgram([...runnerWords, `--lane=${lane}`], ids, `lane ${lane}`);
   }
 
