@@ -1,0 +1,135 @@
+import { describe, expect, it } from 'vitest';
+
+import type { CommandFact, HostSystem, JobVerdict } from './checks-path-types';
+import { groupByMark, jobVerdict, localChecks, systemOf } from './job-groups';
+import { classifyCommand, shellCommands } from './shell-commands';
+
+type Declarations = Readonly<Record<string, readonly string[]>>;
+
+function facts(text: string, declarations: Declarations = {}): CommandFact[] {
+  return shellCommands(text).map((command) =>
+    classifyCommand(command, {
+      checkScripts: new Set(['lint']),
+      declare: (words) => declarations[words.join(' ')] ?? null,
+    }),
+  );
+}
+
+const PRE_PUSH = ["lane typecheck 'pnpm exec tsc -b'", "lane crates 'cargo test -p a'", 'node scripts/plan.mjs --base=x'].join('\n');
+const CHECK_NAMES = new Map([
+  ['typecheck', 'pnpm typecheck'],
+  ['unit-reached', 'Unit tests the change reaches'],
+  ['contracts', 'Contract tests'],
+]);
+
+function verdict(
+  ciText: string,
+  { runsOn = ['ubuntu-latest'], host = 'macos', declarations = {}, prePush = PRE_PUSH }: {
+    runsOn?: string[];
+    host?: HostSystem;
+    declarations?: Declarations;
+    prePush?: string;
+  } = {},
+): JobVerdict | null {
+  const local = localChecks([{ where: 'pre-push', commands: facts(prePush, declarations) }], CHECK_NAMES);
+  return jobVerdict({ commands: facts(ciText, declarations), runsOn }, local, host, CHECK_NAMES);
+}
+
+describe('jobVerdict (criterion 4)', () => {
+  it('groups a job Also before push when pre-push runs the same command line after normalization', () => {
+    expect(verdict('npx  tsc -b')).toMatchObject({
+      mark: 'local',
+      localChecks: [{ label: 'tsc', where: 'pre-push' }],
+      ciOnlyChecks: [],
+    });
+  });
+
+  it('groups the same tool with other arguments Only in CI and notes it, never matching by tool name', () => {
+    expect(verdict('cargo test -p b')).toMatchObject({
+      mark: 'ciOnly',
+      ciOnlyChecks: [{ label: 'cargo test', tool: 'rustTests' }],
+      sameToolOtherArgs: ['cargo test'],
+    });
+    expect(verdict('pnpm exec tsc -p other')).toMatchObject({ mark: 'ciOnly', sameToolOtherArgs: ['tsc'] });
+  });
+
+  it('groups a job on another system than this computer Only in CI', () => {
+    expect(verdict('npx tsc -b', { runsOn: ['windows-2022'] })).toMatchObject({ mark: 'ciOnly', otherSystems: ['windows-2022'] });
+    expect(verdict('npx tsc -b', { runsOn: ['macos-15'], host: 'windows' })).toMatchObject({ mark: 'ciOnly', otherSystems: ['macos-15'] });
+    expect(verdict('npx tsc -b', { runsOn: ['ubuntu-latest'], host: 'macos' })).toMatchObject({ mark: 'local', otherSystems: [] });
+    expect(verdict('npx tsc -b', { runsOn: ['windows-2022'], host: 'unknown' })).toMatchObject({ mark: 'local' });
+  });
+
+  it('groups a job that only runs a script nothing local runs as Can\'t tell', () => {
+    expect(verdict('node scripts/x.mjs')).toMatchObject({ mark: 'cantTell', unreadScripts: ['scripts/x.mjs'] });
+  });
+
+  it('counts a script that pre-push runs by the same path as run before CI', () => {
+    expect(verdict('node ./scripts/plan.mjs --base=y')).toMatchObject({ mark: 'local', localChecks: [{ label: 'scripts/plan.mjs' }] });
+  });
+
+  it('groups a job Partly before push when some checks run before push and others only in CI', () => {
+    expect(verdict('pnpm exec tsc -b\ncargo clippy --workspace')).toMatchObject({
+      mark: 'partlyLocal',
+      localChecks: [{ label: 'tsc', where: 'pre-push' }],
+      ciOnlyChecks: [{ label: 'cargo clippy', tool: 'rustLint' }],
+    });
+  });
+
+  it('keeps Can\'t tell when a matched check sits beside a script Atlas does not read', () => {
+    expect(verdict('pnpm exec tsc -b\nnode scripts/x.mjs')).toMatchObject({ mark: 'cantTell', unreadScripts: ['scripts/x.mjs'] });
+  });
+
+  it('lists no job that runs no check (setup lines, inline programs, or scripts declared to check nothing)', () => {
+    expect(verdict('corepack enable\npnpm install --frozen-lockfile\nnode -e "1"')).toBeNull();
+    expect(verdict('node scripts/ci/classify-change.mjs', { declarations: { 'node scripts/ci/classify-change.mjs': [] } })).toBeNull();
+  });
+
+  it('matches declared checks by id, naming them from the file', () => {
+    const declarations = {
+      'node scripts/plan.mjs --base=x': ['unit-reached'],
+      'node scripts/ci/run-ci-lane.mjs --lane=unit': ['unit-reached', 'contracts'],
+    };
+    expect(verdict('node scripts/ci/run-ci-lane.mjs --lane=unit', { declarations })).toMatchObject({
+      mark: 'partlyLocal',
+      localChecks: [{ label: 'Unit tests the change reaches', where: 'pre-push' }],
+      ciOnlyChecks: [{ label: 'Contract tests' }],
+    });
+  });
+
+  it('never equates a declared check with a tool command of the same name', () => {
+    const declarations = { 'node scripts/ci/run-ci-lane.mjs --lane=gates': ['typecheck'] };
+    expect(verdict('node scripts/ci/run-ci-lane.mjs --lane=gates', { declarations })).toMatchObject({
+      mark: 'ciOnly',
+      ciOnlyChecks: [{ label: 'pnpm typecheck' }],
+      sameToolOtherArgs: [],
+    });
+  });
+
+  it('counts each check once per job', () => {
+    expect(verdict('pnpm exec tsc -b\nnpx tsc -b')?.localChecks).toHaveLength(1);
+  });
+});
+
+describe('groupByMark', () => {
+  it('orders groups by the mark list and leaves out a group with no jobs', () => {
+    const row = (mark: JobVerdict['mark'], id: string) => ({ id, verdict: { mark } as JobVerdict });
+    const groups = groupByMark([row('cantTell', 'a'), row('ciOnly', 'b'), row('partlyLocal', 'c'), row('ciOnly', 'd')]);
+    expect(groups.map((group) => [group.mark, group.rows.map((entry) => entry.id)])).toEqual([
+      ['ciOnly', ['b', 'd']],
+      ['partlyLocal', ['c']],
+      ['cantTell', ['a']],
+    ]);
+  });
+});
+
+describe('systemOf', () => {
+  it.each([
+    ['windows-2022', 'windows'],
+    ['macos-15', 'macos'],
+    ['ubuntu-latest', 'linux'],
+    ['self-hosted', 'unknown'],
+  ])('reads %s as %s', (label, system) => {
+    expect(systemOf(label)).toBe(system);
+  });
+});

@@ -1,0 +1,54 @@
+name: Marks
+on:
+  pull_request:
+jobs:
+  types:
+    name: Types
+    runs-on: ubuntu-latest
+    steps:
+      - run: npx  tsc   -b
+  rust-tests:
+    name: Rust tests
+    runs-on: ubuntu-latest
+    steps:
+      - run: cargo test -p b
+  windows:
+    name: Windows types
+    runs-on: windows-2022
+    steps:
+      - run: npx tsc -b
+  scripts-only:
+    name: Script only
+    runs-on: ubuntu-latest
+    steps:
+      - run: node scripts/x.mjs
+  partly:
+    name: Types and Rust lint
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          pnpm exec tsc -b
+          cargo clippy --workspace -- -D warnings
+  setup-only:
+    name: Setup only
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          corepack enable
+          pnpm install --frozen-lockfile
+          echo "done"
+  composite:
+    name: Composite action
+    runs-on: ubuntu-latest
+    steps:
+      - uses: ./.github/actions/setup-playwright
+  matrix:
+    name: Unit ${{ matrix.shard }}/3
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        shard: [1, 2, 3]
+        os: [ubuntu-latest]
+    steps:
+      - run: pnpm exec vitest run --shard=${{ matrix.shard }}/3
