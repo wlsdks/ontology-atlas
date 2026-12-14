@@ -1298,8 +1298,10 @@ Its finite mascot consumes that same feed and appears in the status lane only
 for observed read/completion events; it adds no polling or idle simulation.
 
 **One piece of code decides which nav item is active; each screen size shows a
-different list of buttons.** The desktop rail shows Map,
-Architecture, Wiki, Unknowns, Projects, Agents, Changes and Git. Agents carries
+different list of buttons.** The desktop rail shows Map, Changes, Unknowns,
+Overview and Wiki, then after a gap Agents, Harness and Git (`RAIL_ORDER`,
+`RAIL_WORK_GROUP`); each tile names its job in a one-line hint on hover and focus
+(`navRail.hints`). Agents carries
 three body tabs, `agents`, `models` and `mcp`, addressed by `?tab=`. The mobile bottom
 bar shows Map, Architecture, Wiki and Projects. The Wiki holds Sources and the pages;
 which list shows comes from the open folder's files (`describeVaultShape`;
@@ -1307,7 +1309,7 @@ which list shows comes from the open folder's files (`describeVaultShape`;
 the shortcut sheet and the bottom bar), never a setting. That codebase rail has no
 Automations or Work status tile: both pages open by address and by `g u` and `g w`, with no
 tile active, so a scheduled run's ring has no tile there. Without a folder, a page that
-opens without one keeps a rail of Wiki, Agents and Changes
+opens without one keeps a rail of Changes, Wiki and Agents
 (`FOLDER_OPTIONAL_RAIL_DESTINATIONS`). A folder is a codebase folder or an
 organization folder: any concept document makes it a codebase folder, and an empty
 folder or none shows that rail. A folder with only wiki pages shows Wiki, Automations,

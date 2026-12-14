@@ -21,6 +21,7 @@ vi.mock("@/shared/lib/vault-folder/native-vault/tauri-vault-runtime", async (imp
 }));
 vi.mock("./AgentUsageTile", () => ({ AgentUsageTile: () => null }));
 vi.mock("../model/use-harness-improve-count", () => ({ useHarnessImproveCount: () => mocks.count }));
+vi.mock("../model/use-audience-folder-binding", () => ({ useAudienceFolderBinding: () => undefined }));
 
 function renderRail() {
   return render(

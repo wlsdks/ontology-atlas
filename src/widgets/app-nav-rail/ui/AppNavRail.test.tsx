@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import koMessages from "../../../../messages/ko.json";
 import { agentUsage } from "@/entities/agent-usage";
 import { beginMapNavigation, cancelMapNavigation } from "@/shared/lib/navigation/map-navigation-pending";
+import { DESTINATION_IDS, RAIL_ORDER, railDestinationsForVaultShape } from "@/shared/config/destinations";
 import { AppNavRail } from "./AppNavRail";
 
 const mocks = vi.hoisted(() => ({
@@ -245,6 +246,47 @@ describe("AppNavRail", () => {
       "/git/?focus=main",
     );
   });
+});
+
+describe("rail order, groups and hints", () => {
+  const codebaseRail = railDestinationsForVaultShape({ map: true, wiki: false, organization: false });
+
+  function drawnIds() {
+    return screen.getAllByTestId(/^app-nav-rail-item-/).map((item) => item.dataset.testid?.replace("app-nav-rail-item-", ""));
+  }
+
+  it("orders a codebase folder's rail Map, Changes, Unknowns, Overview, Wiki, then Agents, Harness, Git after a gap", () => {
+    mocks.pathname = "/topology";
+    renderRail(<AppNavRail visibleDestinations={codebaseRail} />);
+    expect(drawnIds()).toEqual(["map", "changes", "unknowns", "projects", "library", "agents", "architecture", "git"]);
+    const groupStarts = screen.getAllByRole("listitem").filter((item) => item.hasAttribute("data-rail-group-start"));
+    expect(groupStarts).toHaveLength(1);
+    expect(groupStarts[0]).toContainElement(screen.getByTestId("app-nav-rail-item-agents"));
+    expect(screen.getByTestId("app-nav-rail-item-changes")).toHaveTextContent(koMessages.navRail.changes);
+  });
+
+  it("places every destination in the rail's order exactly once", () => {
+    expect([...RAIL_ORDER].sort()).toEqual([...DESTINATION_IDS].sort());
+  });
+
+  it("opens no gap when the rail holds only tools", () => {
+    renderRail(<AppNavRail visibleDestinations={new Set(["agents", "git"])} />);
+    expect(screen.getAllByRole("listitem").some((item) => item.hasAttribute("data-rail-group-start"))).toBe(false);
+  });
+
+  it.each(["map", "changes", "unknowns", "projects", "library", "agents", "architecture", "git"] as const)(
+    "shows %s's one-line meaning on keyboard focus, and Escape puts it away",
+    async (id) => {
+      renderRail(<AppNavRail visibleDestinations={codebaseRail} />);
+      const item = screen.getByTestId(`app-nav-rail-item-${id}`);
+      act(() => item.focus());
+      const hint = await screen.findByTestId(`app-nav-rail-hint-${id}`);
+      expect(hint).toHaveTextContent(koMessages.navRail.hints[id]);
+      expect(hint.textContent).not.toBe(item.textContent);
+      fireEvent.keyDown(document.activeElement ?? item, { key: "Escape" });
+      expect(screen.queryByTestId(`app-nav-rail-hint-${id}`)).toBeNull();
+    },
+  );
 });
 
 describe("Git destination preservation", () => {
