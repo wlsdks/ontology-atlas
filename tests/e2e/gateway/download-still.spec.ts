@@ -64,19 +64,16 @@ test.describe("download — still", () => {
         (el) => [...el.querySelectorAll("*")].filter((n) => getComputedStyle(n).visibility === "hidden").length,
       );
       expect(hidden, "part of the headline is hidden without a script").toBe(0);
-      // Both sections, Codebase then the organization folder, each with a described picture and its caption.
-      const doors = page.getByTestId("gateway-doors").locator(":scope > section");
-      await expect(doors).toHaveCount(2);
-      await expect(doors.nth(0)).toHaveAttribute("data-testid", "gateway-door-code");
-      for (const door of await doors.all()) {
-        // The door's own picture is its end state; the before picture the motion starts from stays hidden.
-        const picture = door.locator(".gateway-door-picture > img");
-        await expect(picture).toBeVisible();
-        await expect(picture).toHaveAttribute("alt", /\S/);
-        await expect(door.locator(".door-motion-layers")).toBeHidden();
-        await expect(door.locator("figcaption")).toBeVisible();
-      }
-      for (const id of ["gateway-hero-trust", "gateway-hero-network", "gateway-demo-section", "gateway-screens-section", "gateway-start-steps", "gateway-source-section"]) {
+      // The window and its bar, all four loop rows with the first capture, the organization row and the table.
+      await expect(page.getByTestId("gateway-hero-picture-window")).toBeVisible();
+      await expect(page.getByTestId("gateway-hero-picture-window")).toHaveAttribute("alt", /\S/);
+      await expect(page.getByTestId("gateway-loop-capture-commit").locator("img")).toBeVisible();
+      for (const id of ["commit", "marks", "file", "write"]) await expect(page.getByTestId(`gateway-loop-row-${id}`)).toBeVisible();
+      const main = page.locator("main");
+      expect(await main.locator("canvas, video").count(), "a canvas or film on the page").toBe(0);
+      expect(await main.locator('img[src^="/brand/mascot-"], [data-testid="gateway-build-section"], [data-testid="gateway-doors"]').count()).toBe(0);
+      expect(await page.locator('script[type="application/ld+json"]').evaluateAll((nodes) => nodes.filter((node) => /FAQPage/.test(node.textContent ?? "")).length)).toBe(0);
+      for (const id of ["gateway-hero-trust", "gateway-hero-bar", "gateway-loop", "gateway-organization", "gateway-leaves", "gateway-closing"]) {
         const section = page.getByTestId(id);
         await section.scrollIntoViewIfNeeded();
         await expect(section).toBeVisible();

@@ -358,12 +358,11 @@ floor is on screen in a visible window, and reduced motion holds the neutral pos
 | Surface | Asset |
 |---|---|
 | Gateway header | `AtlasSymbol` → `public/brand/atlas-symbol.png` |
-| Overview, beside *Build a map with Moru* | Playful `BrandCompanion` at its native cell, with the small Moru that opens the mini game under it (`MoruGreeting`); the first screen draws no Moru |
 | Character marks | `BrandMark` → `public/brand/mascot-{full,compact,micro}.png` |
 | First run / missing page, route error, startup failure, missing project and an unread harness, schedule or Git status | Playful companion / curious `BrandPortrait` → `public/brand/mascot-curious-row-128.png` |
 | Browser / Apple Touch | `public/icon.png`, `public/favicon.ico`, `public/apple-icon.png` |
 | PWA / platform icons | `public/brand-icon-512.png`, `src-tauri/icons/**` |
-| Open Graph | `public/og/<locale>.png` per locale and `public/og-image.png` (English, the `x-default`), 1200×630, from `pnpm og:build`; the copy comes from each locale's hero headline |
+| Open Graph | `public/og/<locale>.png` per locale and `public/og-image.png` (English, the `x-default`), 1200×630, from `pnpm og:build`; the copy comes from each locale's hero headline, the picture from the Overview's hero window (`hero-window.<locale>.webp`) |
 | README en/ko/ja/zh | Compass lockup and Moru showcase; expandable motion samples |
 | Menu bar | `src-tauri/icons/tray-template.png` |
 

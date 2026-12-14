@@ -561,7 +561,7 @@ same Vite bundle into a WebView. Nothing is forked, and nothing should be.
 public pages prerendered, and `src-tauri/target/desktop-frontend`
 (`frontendDist`) is the installed app's. The app folder leaves out what the
 website alone serves: the files in `scripts/lib/web/website-only-files.mjs`
-(the gateway's videos and screenshots, Open Graph images, `llms*.txt`, the
+(the gateway's screenshots, Open Graph images, `llms*.txt`, the
 sitemap and `robots.txt`) and the code of the `/overview`, `/download` and
 `/sample` pages, since the app's router is built from
 `src/app/app-route-tree.gen.ts`, the route tree generated without those three

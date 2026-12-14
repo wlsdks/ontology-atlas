@@ -1,149 +1,123 @@
 /*
- * The website's Overview page. Only state moves here (the tab underline, the OS control, Copy); the
- * first screen's first frame is its final frame, and facts (SHA, size, version) never move.
+ * The website's Overview page. Only what the visitor presses moves here (a loop row's capture, the
+ * OS control, Copy); the first screen's first frame is its final frame.
  */
 
 /*
- * The first screen: the headline, lead and network line in seven twelfths beside the download in
- * five. Below 64rem they stack, the claim first, so the download stays on a phone's first screen.
+ * The first screen: the headline and its lead, then one window of the app as wide as the first view
+ * lets its bar still end inside it. `--overview-hero-rest` is everything else the first view holds
+ * (the site header, the gaps, two headline lines, the lead's two lines and the bar), so the picture
+ * gets the remaining height. The window is never narrower than the page column where the capture
+ * fits in it, never below 0.8 of the capture (992px), and never past the capture's own 1240px; when
+ * that width is taller than the first view allows, the picture keeps its scale and crops its empty
+ * top and bottom margins, keeping at least `--overview-hero-crop` of its height. At 1440×900 the
+ * window is the column, 1040px (0.84 of the capture), showing 0.94 of the capture's height. Below `md` the picture is the
+ * panel's 342×400 cut at 1:1.
+ *
+ * `--overview-window-overhang` is how far the window runs past the column on each side, so the loop's
+ * capture, the organization picture and the table end at the window's right edge.
  */
-.gateway-hero-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  row-gap: 2rem;
-  padding-top: 2.5rem;
+.gateway-page {
+  --overview-hero-rest: 20.75rem;
+  --overview-hero-crop: 0.92;
+  --overview-column: min(calc(100vw - 2 * var(--gateway-origin)), var(--gateway-page-max));
+  --overview-window-width: min(
+    calc(100vw - 3rem),
+    max(62rem, min(77.5rem, max(var(--overview-column), calc((100svh - var(--overview-hero-rest)) * 1240 / 720))))
+  );
+  --overview-window-overhang: clamp(
+    0px,
+    calc((var(--overview-window-width) - var(--overview-column)) / 2),
+    calc(var(--gateway-origin) - 1.5rem)
+  );
 }
 
+/* A phone keeps the gaps tighter, so the bar's first control is on its first screen under the lead. */
+.overview-hero-head {
+  padding-top: 0.5rem;
+}
+
+/* On a phone the headline shares the window's width and left edge, so the two read as one block. */
+.overview-hero-window,
+.overview-hero-head {
+  /* The cut plus its 1px border on each side, so the picture itself is drawn at 1:1. */
+  width: min(calc(100% - 2.875rem), 344px);
+  margin-inline: auto;
+}
+
+.overview-hero-window {
+  margin-top: 0.75rem;
+}
+
+.overview-hero-picture {
+  aspect-ratio: 342 / 400;
+}
+
+@media (width >= 48rem) {
+  /* From `md` the headline stands on the page column's left edge, where every heading below starts. */
+  .overview-hero-head {
+    width: auto;
+    margin-inline: var(--gateway-origin);
+    padding-top: 1rem;
+  }
+
+  .overview-hero-window {
+    width: var(--overview-window-width);
+    margin-top: 1rem;
+    container-type: inline-size;
+  }
+
+  .overview-hero-picture {
+    aspect-ratio: auto;
+    height: min(
+      calc(100cqw * 720 / 1240),
+      max(calc(100cqw * 720 / 1240 * var(--overview-hero-crop)), calc(100svh - var(--overview-hero-rest)))
+    );
+  }
+
+  /*
+   * The capture's top and bottom margins are empty map, about 26px above the panel and 24px below
+   * the legend; the crop takes from both in that proportion, so neither is cut at 1440×900.
+   */
+  .overview-hero-picture img {
+    object-fit: cover;
+    object-position: 50% 45%;
+  }
+}
+
+/* From `lg` the loop's capture, the organization picture and the table share the window's right edge. */
 @media (width >= 64rem) {
-  .gateway-hero-grid {
-    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
-    column-gap: 3.5rem;
-    align-items: start;
-    padding-top: 3.5rem;
+  .overview-window-edge {
+    margin-right: calc(-1 * var(--overview-window-overhang));
   }
+}
+
+/* One gap between the page's parts; the hero opens the page and gives its own up. */
+.overview-section {
+  margin-top: var(--gateway-block-gap);
 }
 
 /*
- * The two kinds of folder, stacked, Codebase first. From 64rem each is one row: title and body on
- * the left, the picture on the right. Below 64rem, and at a text zoom that makes 64rem wider than
- * the window, one column puts the picture under the body.
+ * A loop row's capture swaps in `--motion-settle`: the new one fades in, the old one fades out in
+ * place. Both are opacity only, so reduced motion keeps them: the rule below gives them back the
+ * time the global reduced-motion rule takes, in that rule's layer and after it.
  */
-.gateway-doors {
-  display: grid;
-  row-gap: 3.5rem;
+.overview-loop-in {
+  animation: panelCrossfadeIn var(--motion-settle) var(--motion-ease) both;
 }
 
-.gateway-door {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-areas: "title" "body" "figure";
-  align-content: start;
-}
-
-.gateway-door-title { grid-area: title; }
-.gateway-door-body { grid-area: body; }
-.gateway-door-figure { grid-area: figure; }
-
-@media (width >= 64rem) {
-  .gateway-doors {
-    row-gap: var(--gateway-block-gap);
-  }
-
-  /* The picture takes 60% of the column, held between 0.8 and 1 of its 630px crop, where the app's words still read; px, as the crop's pixels do not grow with text size. */
-  .gateway-door {
-    grid-template-columns: minmax(0, 1fr) clamp(504px, 60%, 630px);
-    grid-template-rows: auto 1fr;
-    grid-template-areas: "title figure" "body figure";
-    column-gap: 48px;
-  }
-
-  .gateway-door > .gateway-door-figure {
-    margin-top: 0;
-  }
-}
-
-.gateway-door-figure {
-  margin-top: 1.25rem;
-}
-
-/* The picture's frame holds the crop's aspect, so a picture that fails to load keeps its place. */
-.gateway-door-picture {
-  aspect-ratio: 1260 / 978;
-}
-
-.gateway-door-picture > img {
-  display: block;
-  width: 100%;
-  height: 100%;
-}
-
-/*
- * A door's change, played once from the before state (`DoorFigure`). The layers show only where a
- * script runs and motion is allowed, and only until the door has played: without them the
- * prerendered after picture is the whole picture, so scripts off and reduced motion show the end.
- */
-.door-motion-layers {
-  display: none;
-  position: absolute;
-  inset: 0;
+.overview-loop-out {
+  animation: overlayFadeOut var(--motion-settle) var(--motion-ease) both;
   pointer-events: none;
 }
 
-.door-motion-piece {
-  position: absolute;
-  background-repeat: no-repeat;
-  will-change: transform, opacity, clip-path;
-}
-
-.door-motion-before {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-}
-
-@media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
-  [data-door-motion='rest'] .door-motion-layers,
-  [data-door-motion='playing'] .door-motion-layers {
-    display: block;
-  }
-
-  [data-door-motion='rest'] .door-cue {
-    opacity: 0;
-  }
-}
-
-/* The set-down primitive's reduced equivalent: the door shows its change already made. */
 @layer base {
   @media (prefers-reduced-motion: reduce) {
-    .door-motion-layers {
-      display: none !important;
-    }
-
-    .door-cue {
-      opacity: 1 !important;
+    .overview-loop-in,
+    .overview-loop-out {
+      animation-duration: var(--motion-settle) !important;
     }
   }
-}
-
-/*
- * The page reads in chapters: the wide gap opens one, the narrow gap (`--gateway-section-gap`)
- * separates the sections inside it, and a chapter's first section gives its own gap up.
- */
-.gateway-chapter {
-  margin-top: var(--gateway-chapter-gap);
-}
-
-.gateway-chapter > :first-child {
-  margin-top: 0;
-}
-
-/* A phone close-up is a crop of the app window, so its cut edges fade instead of ending on a line. */
-.harness-phone-shots {
-  mask-image:
-    linear-gradient(to right, transparent 0%, black 7%, black 93%, transparent 100%),
-    linear-gradient(to bottom, transparent 0%, black 6%, black 84%, transparent 100%);
-  mask-composite: intersect;
 }
 
 /*
@@ -154,905 +128,4 @@
 :root:lang(ja) .gateway-page :is(h1, h2, h3) {
   word-break: auto-phrase;
   text-wrap: balance;
-}
-
-/*
- * The screens swap in 240ms: the new capture fades in from 2% larger, the old one fades out in
- * place; their captions only fade. Under reduced motion these rules do not exist and the base
- * opacity-only crossfade in `base-motion.css` applies.
- */
-@media (prefers-reduced-motion: no-preference) {
-  .gateway-screen-stage > .gateway-screen-in {
-    animation: gatewayScreenIn var(--motion-settle) var(--motion-ease) both;
-  }
-
-  .gateway-screen-captions > .gateway-screen-in {
-    animation-duration: var(--motion-settle);
-  }
-
-  .gateway-screen-stage > .gateway-screen-out,
-  .gateway-screen-captions > .gateway-screen-out {
-    animation-duration: var(--motion-settle);
-  }
-}
-
-@keyframes gatewayScreenIn {
-  from {
-    opacity: 0;
-    transform: scale(1.02);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-/*
- * Build a map with Moru (`BuildWithMoru`). The stage is a size container, so every piece is placed
- * in percent of it (`--x`, `--y`) and moves by `translate` alone. Each move is one transition per
- * input; the only loops are a target's ring and the changed concept's ring, paused unless the
- * frame is in view (`data-build-motion`).
- */
-.build-frame {
-  position: relative;
-  isolation: isolate;
-  border: 1px solid var(--color-border-strong);
-  background: var(--color-panel);
-}
-
-.build-bar {
-  border-bottom: 1px solid var(--color-border-soft);
-}
-
-.build-map {
-  container-type: size;
-  aspect-ratio: 4 / 5;
-  /* Never taller than the window under the header and the stage's bar, so the game is played whole. */
-  max-height: calc(100svh - 4rem - 2.75rem - 2rem);
-  user-select: none;
-  -webkit-user-select: none;
-}
-
-.build-stage {
-  background:
-    radial-gradient(circle at center, var(--color-overlay-3) 1px, transparent 1.5px) 0 0 / 22px 22px,
-    var(--color-canvas);
-}
-
-@container (min-width: 40rem) {
-  .build-map {
-    aspect-ratio: 16 / 10;
-  }
-}
-
-/* A tall stage (a phone's) places each piece at its tall layout's point. */
-@container (max-aspect-ratio: 6 / 5) {
-  .build-map .build-at,
-  .build-map .build-hint-at {
-    translate: calc(var(--tx, var(--x)) * 1cqw) calc(var(--ty, var(--y)) * 1cqh);
-  }
-}
-
-/* Pieces on the stage grow with it, so a wide stage is not a phone's map left small in its middle. */
-
-@container (min-width: 52rem) {
-  .build-zoom {
-    zoom: 1.12;
-  }
-}
-
-@container (min-width: 64rem) {
-  .build-zoom {
-    zoom: 1.24;
-  }
-}
-
-/* Beside the panel the map is as tall as the panel's tallest step where the window has the room. */
-@container build (min-width: 60rem) {
-  .build-map {
-    min-height: min(38.5rem, calc(100svh - 4rem - 2.75rem - 2rem));
-  }
-}
-
-.build-panel {
-  border-top: 1px solid var(--color-border-soft);
-}
-
-@container (min-width: 60rem) {
-  .build-panel {
-    border-top: 0;
-    border-left: 1px solid var(--color-border-soft);
-    /* The board sets the frame's one height; on a short window a long step scrolls inside the panel. */
-    contain: size;
-    overflow-y: auto;
-  }
-}
-
-.build-at {
-  position: absolute;
-  left: 0;
-  top: 0;
-  width: 0;
-  height: 0;
-  translate: calc(var(--x) * 1cqw) calc(var(--y) * 1cqh);
-  transition:
-    translate var(--motion-expressive) var(--motion-ease) var(--delay, 0ms),
-    opacity var(--motion-slow) var(--motion-ease) var(--delay, 0ms),
-    scale var(--motion-slow) var(--motion-ease-place) var(--delay, 0ms);
-}
-
-.build-center,
-.build-node-anchor {
-  position: absolute;
-  left: 0;
-  top: 0;
-  width: max-content;
-  translate: -50% -50%;
-}
-
-/* A concept's dot, not its whole label, sits on its point: 12px of padding plus half the dot. */
-.build-node-anchor {
-  --build-dot: 18px;
-  translate: -50% calc(-12px - var(--build-dot) / 2);
-}
-
-.build-node-anchor[data-kind='domain'] {
-  --build-dot: 24px;
-}
-
-.build-node-anchor[data-kind='project'] {
-  --build-dot: 30px;
-}
-
-.build-node-mark,
-.build-node-dot {
-  width: var(--build-dot);
-  height: var(--build-dot);
-}
-
-.build-node-mark {
-  transition: scale var(--motion-settle) var(--motion-ease-place);
-}
-
-@media (hover: hover) {
-  .build-node:not(:disabled):hover .build-node-mark {
-    scale: 1.15;
-  }
-}
-
-/* The concept a relation is drawn from can be dragged, so a touch drag does not scroll the page. */
-.build-node[data-grab] {
-  touch-action: none;
-  cursor: grab;
-}
-
-/* The mission card, gone once the first map is asked for. */
-.build-mission-at {
-  opacity: 0;
-  scale: 0.9;
-}
-
-.build-mission-at[data-shown] {
-  opacity: 1;
-  scale: 1;
-}
-
-/* Atlas's count of what to fix, pinned to the stage's top edge while it is read. */
-.build-found {
-  z-index: 1;
-  color: var(--color-text-primary);
-  border: 1px solid var(--color-amber-source-a30);
-  background: var(--color-panel);
-  opacity: 0;
-  transition: opacity var(--motion-slow) var(--motion-ease);
-}
-
-.build-found[data-shown] {
-  opacity: 1;
-}
-
-.build-found-dot {
-  background: var(--color-status-warning);
-}
-
-/* The agent's tool calls, the newest brightest. */
-.build-log-row {
-  color: var(--color-text-tertiary);
-}
-
-.build-log-row[data-latest] {
-  color: var(--color-text-primary);
-}
-
-.build-log-tool {
-  color: var(--map-indigo-bright);
-}
-
-.build-log-row[data-atlas] .build-log-tool {
-  color: var(--color-status-warning);
-}
-
-.build-folder-icon {
-  color: var(--color-text-primary);
-  border: 1px solid var(--color-border-strong);
-  background: var(--color-overlay-1);
-}
-
-/* The mission card around the closed folder, and its Start button lit like a game's. */
-.build-mission-chip {
-  color: var(--map-indigo-bright);
-  border: 1px solid var(--color-indigo-a14);
-  background: var(--color-overlay-1);
-}
-
-.build-start {
-  border-color: var(--map-indigo-bright);
-}
-
-/* The glow yields to the button's focus ring, which is also a box-shadow. */
-.build-start:not(:focus-visible) {
-  box-shadow: 0 0 0 4px var(--color-indigo-a14);
-}
-
-/* The tutorial hand: its fingertip sits on the point; hidden unless motion is allowed. */
-.build-hint-at {
-  position: absolute;
-  left: 0;
-  top: 0;
-  width: 0;
-  height: 0;
-  display: none;
-  pointer-events: none;
-  translate: calc(var(--x) * 1cqw) calc(var(--y) * 1cqh);
-}
-
-/* Lucide's pointer has its fingertip at (8, 2) of 24; at 40px that is (13.3, 3.3). */
-.build-hint-hand {
-  left: -13.3px;
-  top: -3.3px;
-  color: var(--color-canvas);
-  fill: var(--color-text-primary);
-  filter: drop-shadow(0 2px 6px var(--color-canvas));
-}
-
-.build-hint-ripple {
-  left: -16px;
-  top: -16px;
-  width: 32px;
-  height: 32px;
-  border: 2px solid var(--color-text-primary);
-  opacity: 0;
-}
-
-/* Drawn pieces that answer nothing: the pointer, the carried file and the labels never take a press
-   meant for the concept under them. */
-.build-agent-at,
-.build-carry-at,
-.build-edge-label-at {
-  pointer-events: none;
-}
-
-/* Concepts. */
-.build-node-at {
-  --delay: calc(var(--motion-stagger) * 3 * var(--order, 0));
-  opacity: 0;
-  scale: 0.4;
-  pointer-events: none;
-}
-
-.build-node-at[data-shown] {
-  opacity: 1;
-  scale: 1;
-  pointer-events: auto;
-}
-
-.build-node {
-  color: var(--color-text-primary);
-  min-width: var(--touch-target-min);
-  min-height: var(--touch-target-min);
-}
-
-.build-node:not(:disabled):hover .build-node-name {
-  color: var(--color-text-primary);
-}
-
-.build-node-dot {
-  border: 2px solid var(--map-indigo-bright);
-  background: radial-gradient(circle, var(--map-indigo-bright) 0 35%, var(--map-node-fill-capability) 40%);
-  transition: border-color var(--motion-settle) var(--motion-ease), scale var(--motion-settle) var(--motion-ease-place);
-}
-
-.build-node-ring {
-  border: 2px solid var(--map-indigo-bright);
-  opacity: 0;
-}
-
-.build-node[data-picked] .build-node-dot {
-  scale: 1.25;
-  border-color: var(--color-text-primary);
-}
-
-.build-node[data-changed] .build-node-dot {
-  border-color: var(--map-recent-change);
-  background: radial-gradient(circle, var(--map-recent-change) 0 35%, var(--map-node-fill-capability) 40%);
-}
-
-.build-node[data-changed] .build-node-ring {
-  border-color: var(--map-recent-change);
-}
-
-/* The project is the map's amber hub; a domain holds a cluster and is drawn a step larger. */
-.build-node[data-kind='project'] .build-node-dot {
-  border-color: var(--map-amber-hub);
-  background: radial-gradient(circle, var(--map-amber-hub) 0 38%, var(--map-node-fill-project) 44%);
-}
-
-.build-node[data-kind='domain'] .build-node-dot {
-  border-width: 3px;
-  background: radial-gradient(circle, var(--map-indigo-bright) 0 30%, var(--map-node-fill-domain) 36%);
-}
-
-.build-node[data-kind='capability'] .build-node-name {
-  color: var(--color-text-secondary);
-}
-
-/* A concept Atlas counted as standing alone: a dashed amber edge until a line reaches it. */
-.build-node[data-lone] .build-node-dot {
-  border-style: dashed;
-  border-color: var(--color-status-warning);
-}
-
-/* Without the pulse (reduced motion), the concept to tap keeps one still halo. */
-.build-node[data-target] .build-node-ring,
-.build-node[data-changed] .build-node-ring {
-  opacity: 0.6;
-  scale: 1.7;
-}
-
-.build-node[data-checked] .build-node-ring {
-  opacity: 0;
-}
-
-/* The lines from a cluster's domain to its concepts, quieter than the relations. */
-.build-tree {
-  stroke: var(--map-indigo-bright);
-  stroke-width: 1;
-  stroke-dasharray: 1;
-  stroke-dashoffset: 1;
-  opacity: 0.32;
-  transition: stroke-dashoffset var(--motion-expressive) var(--motion-ease) calc(var(--motion-base) * 1);
-}
-
-.build-tree[data-drawn] {
-  stroke-dashoffset: 0;
-}
-
-/* Relations draw from their first concept to their second. */
-.build-edge {
-  stroke: var(--map-indigo-bright);
-  stroke-width: 1.5;
-  stroke-linecap: round;
-  stroke-dasharray: 1;
-  stroke-dashoffset: 1;
-  opacity: 0.85;
-  transition:
-    stroke-dashoffset var(--motion-choreography) var(--motion-ease),
-    stroke var(--motion-settle) var(--motion-ease);
-}
-
-.build-edge[data-drawn] {
-  stroke-dashoffset: 0;
-}
-
-/* A relation dragged into place is already drawn; it does not draw a second time. */
-.build-edge[data-by-hand] {
-  transition: stroke var(--motion-settle) var(--motion-ease);
-}
-
-/* The wire a person drags from one concept, caught by the concept it is drawn to. */
-.build-wire {
-  opacity: 0;
-  transition: opacity var(--motion-base) var(--motion-ease);
-}
-
-.build-wire[data-live] {
-  opacity: 1;
-}
-
-.build-wire line {
-  stroke: var(--map-indigo-bright);
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-dasharray: 5 6;
-  opacity: 0.75;
-}
-
-.build-wire circle {
-  fill: var(--map-indigo-bright);
-  transform-box: fill-box;
-  transform-origin: center;
-  transition: scale var(--motion-settle) var(--motion-ease-place);
-}
-
-.build-wire[data-snapped] line {
-  stroke-dasharray: none;
-  opacity: 1;
-}
-
-.build-wire[data-snapped] circle {
-  scale: 1.6;
-}
-
-/* WebKit paints a round cap on a dash of zero length; an undrawn line has none. */
-.build-edge:not([data-drawn]) {
-  stroke-linecap: butt;
-}
-
-.build-edge[data-hot] {
-  stroke: var(--map-recent-change);
-}
-
-.build-edge-label-at {
-  opacity: 0;
-  transition-delay: calc(var(--motion-choreography) * 0.6);
-}
-
-.build-edge-label-at[data-shown] {
-  opacity: 1;
-}
-
-/* Under reduced motion each piece lands at once. The global rule shortens a move to nothing but
-   keeps its wait, which would hold a piece at its old place (a label after the stage resizes, a
-   concept in its stagger) and then jump it there. */
-@media (prefers-reduced-motion: reduce) {
-  .build-at,
-  .build-tree {
-    transition-delay: 0ms;
-  }
-}
-
-.build-edge-label {
-  color: var(--color-text-secondary);
-  border: 1px solid var(--color-border-soft);
-  background: var(--color-canvas);
-}
-
-/* The agent at work: a named pointer, the way a shared document shows who is writing. */
-.build-agent-at {
-  opacity: 0;
-}
-
-.build-agent-at[data-shown] {
-  opacity: 1;
-}
-
-.build-agent {
-  translate: 10px 6px;
-}
-
-.build-agent-pointer {
-  color: var(--color-text-primary);
-  filter: drop-shadow(0 1px 2px var(--color-canvas));
-}
-
-.build-agent-tag {
-  color: var(--color-canvas);
-  background: var(--color-text-primary);
-  font-weight: var(--font-weight-strong);
-}
-
-/* A name that reads like code is the one Atlas counts to fix. */
-.build-node .build-node-name[data-code-name] {
-  color: var(--color-status-warning);
-}
-
-.build-node-name {
-  --type-step: var(--motion-stagger);
-}
-
-/* What a move earns, rising from the concept it happened to. */
-.build-pickup {
-  display: none;
-  pointer-events: none;
-  color: var(--color-text-primary);
-  border: 1px solid var(--color-border-strong);
-  background: var(--color-panel);
-  translate: -50% 0;
-  opacity: 0;
-}
-
-.build-pickup[data-tone='changed'] {
-  color: var(--map-recent-change);
-  border-color: var(--map-recent-change);
-}
-
-/* The commit's reach: once its file lands, a light runs along each relation of the changed
-   concept and the concepts at the other ends ring once. */
-.build-pulse {
-  stroke: var(--map-recent-change);
-  stroke-width: 3;
-  stroke-linecap: round;
-  stroke-dasharray: 0.18 2;
-  stroke-dashoffset: 0.18;
-  opacity: 0;
-  filter: drop-shadow(0 0 4px var(--map-recent-change));
-}
-
-.build-node[data-touched] .build-node-ring {
-  border-color: var(--map-recent-change);
-}
-
-/* Sparks thrown from a concept's dot: named, linked, and all together when the map is done. */
-.build-burst {
-  display: none;
-  pointer-events: none;
-}
-
-.build-spark {
-  width: 5px;
-  height: 5px;
-  margin: -2.5px 0 0 -2.5px;
-  background: var(--map-indigo-bright);
-  opacity: 0;
-}
-
-.build-spark:nth-child(even) {
-  background: var(--color-text-primary);
-}
-
-.build-node[data-changed] .build-spark:nth-child(odd) {
-  background: var(--map-recent-change);
-}
-
-/* The commit and the file it carries into the concept that holds it. */
-.build-commit {
-  border: 1px solid var(--color-border-strong);
-  background: var(--color-panel);
-  opacity: 0;
-  translate: 0 -8px;
-  transition:
-    opacity var(--motion-slow) var(--motion-ease),
-    translate var(--motion-slow) var(--motion-ease);
-}
-
-.build-commit[data-shown] {
-  opacity: 1;
-  translate: 0 0;
-}
-
-.build-carry {
-  color: var(--map-recent-change);
-  border: 1px solid var(--map-recent-change);
-  background: var(--color-canvas);
-}
-
-.build-carry-at {
-  opacity: 0;
-}
-
-.build-carry-at[data-carry='landed'] {
-  transition: translate var(--motion-choreography) var(--motion-ease);
-}
-
-/* The changed concept and, after it, the file it is: one cell, cross-faded. */
-.build-file-card {
-  border: 1px solid var(--color-border-soft);
-  background: var(--color-canvas);
-}
-
-.build-code-key {
-  color: var(--map-indigo-bright);
-}
-
-.build-detail {
-  opacity: 0;
-  translate: 0 8px;
-  transition:
-    opacity var(--motion-slow) var(--motion-ease),
-    translate var(--motion-slow) var(--motion-ease);
-}
-
-.build-detail[data-open] {
-  opacity: 1;
-  translate: 0 0;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .build-details {
-    animation: buildLineIn var(--motion-slow) var(--motion-ease) both;
-  }
-}
-
-/* The panel: steps, Moru's line, Moru and the step's choices. */
-.build-step-bar {
-  background-color: var(--color-overlay-3);
-  transition: background-color var(--motion-slow) var(--motion-ease);
-}
-
-.build-step {
-  color: var(--color-text-tertiary);
-}
-
-.build-step[data-step='done'] .build-step-bar {
-  background-color: var(--map-indigo-bright);
-}
-
-.build-step[data-step='now'] {
-  color: var(--color-text-primary);
-}
-
-.build-step[data-step='now'] .build-step-bar {
-  background-color: var(--color-text-primary);
-}
-
-/* The run's clock and the wide panel's mission list. */
-.build-clock {
-  color: var(--color-text-tertiary);
-}
-
-.build-clock[data-stopped] {
-  color: var(--color-text-primary);
-}
-
-.build-quest {
-  color: var(--color-text-tertiary);
-  border: 1px solid transparent;
-  transition:
-    color var(--motion-slow) var(--motion-ease),
-    background-color var(--motion-slow) var(--motion-ease),
-    border-color var(--motion-slow) var(--motion-ease);
-}
-
-.build-quest[data-quest='now'] {
-  color: var(--color-text-primary);
-  border-color: var(--color-border-soft);
-  background-color: var(--color-overlay-1);
-}
-
-.build-quest[data-quest='done'] {
-  color: var(--color-text-secondary);
-}
-
-.build-quest-mark {
-  color: var(--color-canvas);
-  border: 1.5px solid var(--color-border-strong);
-  transition:
-    background-color var(--motion-slow) var(--motion-ease),
-    border-color var(--motion-slow) var(--motion-ease);
-}
-
-.build-quest[data-quest='now'] .build-quest-mark {
-  border-color: var(--color-text-primary);
-}
-
-.build-quest[data-quest='done'] .build-quest-mark {
-  border-color: var(--map-indigo-bright);
-  background-color: var(--map-indigo-bright);
-}
-
-/* The finish: three stars, earned ones lit. */
-.build-clear {
-  border: 1px solid var(--color-border-strong);
-  background: var(--color-overlay-1);
-}
-
-.build-star {
-  color: var(--color-text-tertiary);
-}
-
-.build-star[data-earned] {
-  color: var(--color-text-primary);
-}
-
-.build-star[data-earned] .build-star-mark > svg {
-  filter: drop-shadow(0 0 6px var(--map-indigo-bright));
-}
-
-.build-bubble {
-  border: 1px solid var(--color-border-strong);
-  background: var(--color-overlay-1);
-}
-
-/* The tail points down at Moru. */
-.build-bubble::after {
-  content: '';
-  position: absolute;
-  left: 2.75rem;
-  bottom: -6px;
-  width: 10px;
-  height: 10px;
-  rotate: 45deg;
-  border-right: 1px solid var(--color-border-strong);
-  border-bottom: 1px solid var(--color-border-strong);
-  background: var(--color-panel);
-}
-
-/* Transitions, not keyframes: a layer that leaves mid-fade starts from the opacity it shows. */
-.build-moru-layer {
-  transition: opacity var(--motion-base) var(--motion-ease);
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  @starting-style {
-    .build-moru-layer {
-      opacity: 0;
-    }
-  }
-}
-
-.build-moru-layer[data-build-moru-layer='out'] {
-  opacity: 0;
-}
-
-.build-moru-emote {
-  opacity: 0;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .build-line {
-    animation: buildLineIn var(--motion-slow) var(--motion-ease) both;
-  }
-
-  .build-carry-at[data-carry='landed'] {
-    animation: buildCarry var(--motion-choreography) var(--motion-ease) both;
-  }
-
-  .build-moru-emote {
-    animation: buildEmote var(--motion-choreography) var(--motion-ease) both;
-  }
-
-  .build-letter {
-    animation: buildLetter var(--motion-base) var(--motion-ease) both;
-    animation-delay: calc(var(--type-step, calc(var(--motion-stagger) / 3)) * var(--i));
-  }
-
-  .build-hint-at {
-    display: block;
-    animation: buildHintTap calc(var(--motion-base) * 9) var(--motion-ease) calc(var(--motion-choreography) * 1.5) infinite both;
-    animation-play-state: paused;
-  }
-
-  .build-hint-ripple {
-    animation: buildHintRipple calc(var(--motion-base) * 9) var(--motion-ease) calc(var(--motion-choreography) * 1.5) infinite both;
-    animation-play-state: paused;
-  }
-
-  [data-build-motion='running'] .build-hint-at,
-  [data-build-motion='running'] .build-hint-ripple {
-    animation-play-state: running;
-  }
-
-  .build-log-row[data-latest] {
-    animation: buildLineIn var(--motion-slow) var(--motion-ease) both;
-  }
-
-  .build-pickup {
-    display: block;
-    animation: buildPickup var(--motion-choreography) var(--motion-ease) var(--burst-delay) both;
-  }
-
-  .build-quest[data-quest='done'] .build-quest-mark {
-    animation: buildPop var(--motion-slow) var(--motion-ease-place) both;
-  }
-
-  .build-star[data-earned] .build-star-mark > svg {
-    animation: buildStarIn var(--motion-slow) var(--motion-ease-place) both;
-    animation-delay: calc(var(--motion-slow) + var(--motion-stagger) * 6 * var(--order));
-  }
-
-  .build-node[data-changed] .build-node-dot {
-    animation: buildPop var(--motion-slow) var(--motion-ease-place) calc(var(--motion-choreography) * 0.8) both;
-  }
-
-  .build-burst {
-    display: block;
-  }
-
-  .build-spark {
-    animation: buildSpark var(--motion-expressive) var(--motion-ease) both;
-    animation-delay: var(--burst-delay);
-  }
-
-  .build-pulse {
-    animation: buildPulse var(--motion-choreography) var(--motion-ease) var(--motion-expressive) both;
-  }
-
-  .build-node[data-touched] .build-node-ring {
-    animation: buildTouch var(--motion-expressive) var(--motion-ease) calc(var(--motion-choreography) * 1.4) both;
-  }
-
-  .build-node[data-target] .build-node-ring,
-  .build-node[data-changed] .build-node-ring {
-    animation: buildRing calc(var(--motion-base) * 9) var(--motion-ease) infinite;
-    animation-play-state: paused;
-  }
-
-  [data-build-motion='running'] .build-node[data-target] .build-node-ring,
-  [data-build-motion='running'] .build-node[data-changed] .build-node-ring {
-    animation-play-state: running;
-  }
-}
-
-@keyframes buildLineIn {
-  from { opacity: 0; translate: 0 4px; }
-  to { opacity: 1; translate: 0 0; }
-}
-
-
-@keyframes buildEmote {
-  0% { opacity: 0; translate: 0 6px; scale: 0.6; }
-  20% { opacity: 1; translate: 0 0; scale: 1; }
-  75% { opacity: 1; translate: 0 -18px; }
-  100% { opacity: 0; translate: 0 -26px; }
-}
-
-@keyframes buildCarry {
-  0% { opacity: 0; scale: 0.8; }
-  15% { opacity: 1; scale: 1; }
-  75% { opacity: 1; scale: 0.9; }
-  100% { opacity: 0; scale: 0.5; }
-}
-
-@keyframes buildHintTap {
-  0% { opacity: 0; scale: 1; }
-  15% { opacity: 1; scale: 1; }
-  35% { scale: 0.82; }
-  50% { scale: 1; }
-  80% { opacity: 1; }
-  100% { opacity: 0; scale: 1; }
-}
-
-@keyframes buildHintRipple {
-  0%, 33% { opacity: 0; scale: 0.6; }
-  38% { opacity: 0.8; }
-  70% { opacity: 0; scale: 1.8; }
-  100% { opacity: 0; scale: 1.8; }
-}
-
-@keyframes buildPickup {
-  0% { opacity: 0; translate: -50% 0; scale: 0.8; }
-  12% { opacity: 1; translate: -50% -14px; scale: 1; }
-  70% { opacity: 1; translate: -50% -24px; }
-  100% { opacity: 0; translate: -50% -32px; }
-}
-
-@keyframes buildPop {
-  0% { scale: 1; }
-  40% { scale: 1.45; }
-  100% { scale: 1; }
-}
-
-@keyframes buildStarIn {
-  0% { opacity: 0; scale: 0.2; rotate: -40deg; }
-  100% { opacity: 1; scale: 1; rotate: 0deg; }
-}
-
-@keyframes buildLetter {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-
-@keyframes buildSpark {
-  0% { opacity: 0; transform: rotate(var(--a)) translateY(-10px); }
-  10% { opacity: 1; }
-  70% { opacity: 1; transform: rotate(var(--a)) translateY(-36px) scale(0.9); }
-  100% { opacity: 0; transform: rotate(var(--a)) translateY(-44px) scale(0.5); }
-}
-
-@keyframes buildPulse {
-  0% { opacity: 0; stroke-dashoffset: 0.18; }
-  8% { opacity: 1; }
-  85% { opacity: 1; }
-  100% { opacity: 0; stroke-dashoffset: -1; }
-}
-
-@keyframes buildTouch {
-  0% { opacity: 0; scale: 1; }
-  12% { opacity: 0.9; }
-  100% { opacity: 0; scale: 2.6; }
-}
-
-@keyframes buildRing {
-  0% { opacity: 0.85; scale: 1; }
-  100% { opacity: 0; scale: 2.6; }
 }

@@ -1,7 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router';
 
-import { faqStructuredData, OverviewPage, useFaqEntries } from '@/views/download';
-import { JsonLd } from '@/shared/ui';
+import { OverviewPage } from '@/views/download';
 
 import { loadScreenMetadata } from '../../-site/load-screen-metadata';
 import { MetadataTags } from '../../-site/metadata-tags';
@@ -24,14 +23,10 @@ export const Route = createFileRoute('/$locale/_site/overview')({
 
 function OverviewRoute() {
   const resolved = Route.useLoaderData();
-  const { entries, answerText } = useFaqEntries();
-  const answers = entries.map((entry) => ({ question: entry.question, answer: answerText(entry) }));
   return (
     <>
       <MetadataTags resolved={resolved} />
       <OverviewPage />
-      {/* After the page root, so the layout slot's first child is the page; search engines read JSON-LD wherever it sits. */}
-      <JsonLd data={faqStructuredData(answers)} />
     </>
   );
 }

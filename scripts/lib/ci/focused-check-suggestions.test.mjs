@@ -702,11 +702,13 @@ describe('focused check suggestions', () => {
     for (const file of [
       'src/views/download/ui/DownloadPage.tsx',
       'src/views/download/ui/hero/HeroSection.tsx',
-      'src/views/download/ui/film/FilmSection.tsx',
+      'src/views/download/ui/LoopStage.tsx',
+      'src/views/download/ui/OrganizationRow.tsx',
+      'src/views/download/ui/LeavesSection.tsx',
       'src/views/download/ui/ClosingSection.tsx',
-      'src/views/download/ui/ScreensSection.tsx',
       'src/views/download/ui/release/DownloadActions.tsx',
-      'src/views/download/ui/release/FactsStrip.tsx',
+      'src/views/download/ui/release/TrustLine.tsx',
+      'app/styles/gateway.css',
     ]) {
       const commands = domainCommands(suggestFocusedChecks([file]));
       assert.ok(commands.includes('pnpm exec playwright test tests/e2e/gateway/download-scroll-budget.spec.ts'), file);

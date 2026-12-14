@@ -110,20 +110,6 @@
     animation-delay: var(--route-loading-delay);
   }
 
-  /*
-   * Both pictures stack in one grid cell; the leaving one fades out under its own keyframe
-   * `overlayFadeOut` on 2/3 of `--motion-base`. Opacity only: a sliding picture reads as the page
-   * moving.
-   */
-  .gateway-screen-in {
-    animation: panelCrossfadeIn var(--motion-base) var(--motion-ease) both;
-  }
-
-  .gateway-screen-out {
-    animation: overlayFadeOut calc(var(--motion-base) * 0.67) var(--motion-ease) both;
-    pointer-events: none;
-  }
-
   /* Keep the settings frame and navigation stationary while its selected content changes. */
   .settings-section-in {
     animation: panelCrossfadeIn var(--motion-fast) var(--motion-ease) both;

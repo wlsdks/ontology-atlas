@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 /**
- * Captures the app screens the gateway's screens stage shows, once per locale
+ * Captures the app screens the Overview and the READMEs show, once per locale
  * (`public/gateway/<screen>.<locale>.webp`). A script, not a hand-taken screenshot: these screens
- * exist only inside the desktop app and the gateway promises each picture is a real screen
- * (`SurfaceCapture`), so the real static export runs in a browser with the Tauri bridge answered by
- * Node against real files: this repository's `docs/ontology`, its harness files (`AGENTS.md`,
- * `.claude/`, `.codex/`) and `git log -- docs/ontology`. Only a small sample library, the
- * project-source binding and one saved automation are added in memory.
+ * exist only inside the desktop app and the Overview promises each picture is a real screen (its
+ * hero window, loop and organization row), so the real static export runs in a browser with the
+ * Tauri bridge answered by Node against real files: this repository's `docs/ontology`, its harness
+ * files (`AGENTS.md`, `.claude/`, `.codex/`) and `git log -- docs/ontology`. Only a small sample
+ * library, the project-source binding and one saved automation are added in memory.
  *
  * Nothing is written but the pictures; every path the app sees is under the fake root
  * `/work/ontology-atlas`, so no private path reaches a picture. The pictures are 1336×860 CSS pixels
@@ -16,18 +16,18 @@
  *
  *   pnpm build
  *   node scripts/web/serve-built-folder.mjs --port=3198 --dir=src-tauri/target/desktop-frontend --fallback=index.html &
- *   pnpm gateway:capture -- --base-url=http://127.0.0.1:3198 [--only=library,hero-map] [--locales=ko,en] [--out=public/gateway]
+ *   pnpm gateway:capture -- --base-url=http://127.0.0.1:3198 [--only=library,hero-window] [--locales=ko,en] [--out=public/gateway]
  *
- * `--only=start-folder,start-map,start-mcp` shoots the three states the Overview's start stage
- * swaps through: the first-run folder choice, the map of this repository's ontology, and Agents ›
- * MCP after pressing Connect for Claude Code, which the bridge reports as installed.
- *
- * The Overview's two door pictures are crops (`DOOR_CROP`): `--only=hero-map` (the code map, ko and
- * en) and `--only=door-organization` (the Organization Map of an organization folder, English only,
- * opened with the clock pinned to the crate fixture's day). The second fails when the open
- * document's mark is not found or falls outside its crop. Each door is shot twice, after and before
- * the change it names (`<file>-before.<locale>.webp`), and the pieces the page plays between them
- * are written to `src/views/download/model/door-pieces.json` (`gateway-capture/door-states.mjs`).
+ * The Overview's pictures (`--only=hero-window,start-map,concept-file,start-path`, ko and en):
+ * `hero-window` is the map of this repository in a 1240×720 window with Meaning write safety open,
+ * and the same shot cut to its panel for a phone (`hero-window-narrow`); the run fails unless the
+ * window holds at least two amber-ringed concepts and the panel's line that the code changed after
+ * the document, and unless the phone cut holds the panel's kind line, title, definition, code line
+ * and that line whole. `start-map` is the whole map, `concept-file` the concept open as its
+ * Markdown, `start-path` the first run's Code door answered with a code folder that has no map
+ * yet. `--only=organization-map` shoots the organization row's picture: a crop of the Organization
+ * Map of an organization folder, English only, opened with the clock pinned to the crate fixture's
+ * day, failing when the open document's mark is not found or falls outside its crop.
  */
 import { mkdirSync } from "node:fs";
 import path from "node:path";
@@ -35,10 +35,7 @@ import path from "node:path";
 import { chromium } from "@playwright/test";
 
 import { FAKE_ORGANIZATION_ROOT, REPO } from "./gateway-capture/capture-context.mjs";
-import { recordDoorPieces } from "./gateway-capture/door-pieces.mjs";
-import { DOOR_MEASURES, measureDoorState, organizationMapChanges, planDoorPieces } from "./gateway-capture/door-states.mjs";
 import { makeBridge } from "./gateway-capture/native-bridge.mjs";
-import { lastChange } from "./gateway-capture/repo-history.mjs";
 import {
   checkMark,
   ORGANIZATION_FIXTURE_DAY,
@@ -68,33 +65,29 @@ const VERBOSE = args.verbose === "true";
 // A UTC day (the capture browser's clock) on which this repository has commits.
 const BRIEFING_ANCHOR = "2026-11-10";
 
-/** A door picture's size in CSS pixels; `DOOR_PICTURE_PIXELS` in `gateway-screens.ts` is it at scale 2. */
-const DOOR_CROP = { width: 630, height: 489 };
+/** The organization row's picture in CSS pixels; `ORGANIZATION_PICTURE` in `gateway-screens.ts` draws it. */
+const ORGANIZATION_CROP = { width: 630, height: 489 };
 /** How far inside the crop the open document's mark must sit, so its whole shape shows. */
 const MARK_MARGIN = 24;
 const REFUND_THRESHOLD = "organization/decisions/refund-threshold";
-/** The FDE door's change: the meeting note whose account of Who decides differs from the manual's. */
-const MEETING_NOTE = "sources/2026-11-12-finance-meeting.md";
-/** The Codebase door's concept: its code changed in commits after it was written. */
-const CHANGED_CONCEPT = "capabilities/meaning-write-safety.md";
-/** Claude Code as the agent detection answers when it is installed and signed in. */
-const CLAUDE_CODE_INSTALLED = {
-  id: "claude-acp",
-  label: "Claude Agent",
-  description: "",
-  website: null,
-  license: null,
-  verified: true,
-  icon: null,
-  brandInk: null,
-  launchKind: "npx",
-  state: "ready",
-  cliPath: "/usr/local/bin/claude",
-  adapterPath: null,
-  adapterPackage: null,
-  isolated: true,
-  installable: false,
-};
+/** The hero's concept: its code changed in commits after it was written. */
+const CHANGED_CONCEPT = "capability:meaning-write-safety";
+const CHANGED_CONCEPT_FILE = "capabilities/meaning-write-safety.md";
+/** The hero window, the width the Overview shows it at most (`HERO_PICTURES.window` in `gateway-screens.ts`). */
+const HERO_VIEWPORT = { width: 1240, height: 720 };
+/** The phone's cut of the hero: the open panel, at 1:1 on a 390px screen. */
+const HERO_NARROW = { width: 342, height: 400 };
+/** The least amber-ringed concepts the hero window must hold, or its claim shows nothing. */
+const HERO_LEAST_MARKS = 2;
+/** The code folder the first run's Code door is answered with: code, and no map yet. */
+const FAKE_CODE_FOLDER = "/work/checkout-service";
+const FAKE_CODE_ENTRIES = [
+  { name: ".github", kind: "directory" },
+  { name: "src", kind: "directory" },
+  { name: "tests", kind: "directory" },
+  { name: "README.md", kind: "file" },
+  { name: "package.json", kind: "file" },
+];
 
 /** A press on empty map at 1100×760 and how far right it pans, measured on the crate fixture. */
 const ORGANIZATION_PAN = { from: { x: 300, y: 660 }, byX: 150 };
@@ -134,16 +127,6 @@ const SCREENS = [
     },
   },
   {
-    name: "automations",
-    route: "/automations/",
-    async prepare(page) {
-      // The saved check is a documents automation: it compares the Library's pages with
-      // their sources and needs no agent.
-      await page.getByTestId("automations-tab-documents").click();
-      await page.waitForTimeout(3000);
-    },
-  },
-  {
     name: "changes",
     route: "/changes/",
     async prepare(page) {
@@ -157,46 +140,39 @@ const SCREENS = [
     },
   },
   {
-    // The Codebase door's picture (`map.<locale>.webp`): the map with Meaning write safety open, a
-    // concept whose code changed after it was written, so the panel asks for a recheck; the crop
-    // holds the concept, its MCP tool server neighbour and the panel to Used by. Named apart from
-    // the README's `--only=map`.
-    name: "hero-map",
-    file: "map",
-    door: "code",
-    // Before: the code as it stood when the concept was last written, so nothing it reads is newer.
-    before: () => ({ sourcesAsOf: lastChange([], [CHANGED_CONCEPT])[0].lastChangedAt }),
+    // The hero: the map of this repository in the window the Overview shows, the concept list
+    // folded, Meaning write safety open, whose panel says its code changed after the document.
+    name: "hero-window",
+    explicit: true,
+    viewport: HERO_VIEWPORT,
     route: "/topology/?e2e=1",
-    prepare: (page) => selectOnRestingMap(page, "capability:meaning-write-safety"),
-    clip: () => ({ x: 706, y: 0, ...DOOR_CROP }),
+    async prepare(page) {
+      await page.waitForFunction(() => (window.__atlasMap?.nodes?.() ?? []).length > 0, undefined, { polling: "raf", timeout: 120_000 });
+      const fold = page.getByTestId("topology-index-fold");
+      if (await fold.isVisible()) await fold.click();
+      await selectOnRestingMap(page, CHANGED_CONCEPT);
+      await page.getByTestId("map-detail-panel-code-changed").waitFor();
+      await page.evaluate(() => document.activeElement?.blur());
+      await page.waitForTimeout(500);
+      return checkHeroWindow(page);
+    },
   },
   {
-    // The FDE door's picture (`organization-map.en.webp`): Refund threshold open on the
+    // The organization row's picture (`organization-map.en.webp`): Refund threshold open on the
     // Organization Map, its Who decides marked Accounts differ. The crop is the window's right part,
     // the panel's quotes whole, and must hold the open document's mark, which a pan brings inside.
-    name: "door-organization",
-    file: "organization-map",
+    name: "organization-map",
     folder: "organization",
-    door: "fde",
     holdsMark: true,
-    // Before: the meeting note not yet read into Refund threshold, so Who decides has one account.
-    before: () => ({ unread: { slug: REFUND_THRESHOLD, source: MEETING_NOTE } }),
     locales: ["en"],
     explicit: true,
     viewport: { width: 1100, height: 760 },
     route: "/organization-map/?e2e=1",
     prepare: (page) => openOnOrganizationMap(page, REFUND_THRESHOLD),
-    clip: (viewport) => ({ x: viewport.width - DOOR_CROP.width, y: 0, ...DOOR_CROP }),
+    clip: (viewport) => ({ x: viewport.width - ORGANIZATION_CROP.width, y: 0, ...ORGANIZATION_CROP }),
   },
   {
-    // The start stage's first state: the folder choice the app opens with, before any folder.
-    name: "start-folder",
-    explicit: true,
-    firstRun: true,
-    prepare: (page) => page.getByTestId("first-run-open").waitFor(),
-  },
-  {
-    // The start stage's second state: the map of this repository's ontology, which agents drafted.
+    // Loop row 2: the map of this repository's ontology, which agents drafted, amber where its code moved on.
     name: "start-map",
     explicit: true,
     route: "/topology/?e2e=1",
@@ -206,20 +182,89 @@ const SCREENS = [
     },
   },
   {
-    // The start stage's third state: Agents › MCP once Connect has written Claude Code's config.
-    name: "start-mcp",
+    // Loop row 3: the hero's concept open as its Markdown file, frontmatter and first paragraph.
+    name: "concept-file",
     explicit: true,
-    runtimes: [CLAUDE_CODE_INSTALLED],
-    route: "/agents/?tab=mcp",
+    route: `/docs/?slug=${encodeURIComponent(CHANGED_CONCEPT_FILE.replace(/\.md$/, ""))}`,
     async prepare(page) {
-      const lane = page.getByTestId("agents-lane-mcp-claude-code");
-      await lane.getByRole("button").first().click();
-      await page.waitForFunction(() => document.querySelector('[data-testid="agents-lane-mcp-claude-code"]')?.getAttribute("data-path-state") === "open", undefined, { timeout: 30_000 });
+      // Edit shows the file as it is on disk: its frontmatter, then its text.
+      await page.getByTestId("docs-editor-mode").getByRole("tab").nth(1).click({ timeout: 60_000 });
+      await page.getByText("kind: capability").first().waitFor();
       await page.evaluate(() => document.activeElement?.blur());
-      await page.waitForTimeout(1500);
+      await page.waitForTimeout(2500);
+    },
+  },
+  {
+    // Loop row 4: the first run's Code door, its picker answered with a code folder that has no map
+    // yet, so Atlas asks before creating one and shows the full path.
+    name: "start-path",
+    explicit: true,
+    firstRun: true,
+    codeFolder: true,
+    async prepare(page) {
+      await page.getByTestId("first-run-code-project").click();
+      // Code first explains what it will do; Continue opens the folder picker.
+      await page.getByTestId("code-explainer-continue").click();
+      const dialog = page.getByTestId("build-from-code-confirm");
+      await dialog.waitFor();
+      const path = (await page.getByTestId("build-from-code-path").textContent()) ?? "";
+      if (!path.startsWith(FAKE_CODE_FOLDER)) throw new Error(`start-path: the dialog shows ${path}, not a path in ${FAKE_CODE_FOLDER}`);
+      await page.evaluate(() => document.activeElement?.blur());
+      await page.waitForTimeout(1000);
     },
   },
 ];
+
+/**
+ * Fails the hero unless the window holds at least two amber-ringed concepts and the open panel's
+ * line that the code changed after the document; returns the phone's cut, which must hold the
+ * panel's kind line, title, definition, code line and that line whole.
+ */
+async function checkHeroWindow(page) {
+  const found = await page.evaluate((viewport) => {
+    const canvas = document.querySelector('[data-testid="ontology-map-canvas"]')?.getBoundingClientRect();
+    const panel = document.querySelector('[data-testid="map-detail-panel"]')?.getBoundingClientRect();
+    const inside = (node) =>
+      canvas && node.x >= canvas.left && node.x <= canvas.left + canvas.width && node.y >= 0 && node.y <= viewport.height &&
+      !(panel && node.x >= panel.left && node.x <= panel.right && node.y >= panel.top && node.y <= panel.bottom);
+    const marks = (window.__atlasMap?.nodes?.() ?? []).filter((node) => node.stale && !node.hidden && inside(node)).length;
+    const rect = (selector) => {
+      const element = document.querySelector(selector);
+      if (!element) return null;
+      const box = element.getBoundingClientRect();
+      return { left: box.left, top: box.top, right: box.right, bottom: box.bottom };
+    };
+    return {
+      marks,
+      panel: rect('[data-testid="map-detail-panel"]'),
+      parts: {
+        kind: rect('[data-testid="map-detail-panel-meta"]'),
+        title: rect('[data-testid="map-detail-panel"] h2, [data-testid="map-detail-panel"] [role="heading"]'),
+        definition: rect('[data-testid="map-detail-panel-definition"]'),
+        code: rect('[data-testid="map-detail-panel-code"]'),
+        changed: rect('[data-testid="map-detail-panel-code-changed"]'),
+      },
+    };
+  }, HERO_VIEWPORT);
+  if (found.marks < HERO_LEAST_MARKS) throw new Error(`hero-window: ${found.marks} amber-ringed concepts in the window, fewer than ${HERO_LEAST_MARKS}`);
+  for (const [part, box] of Object.entries(found.parts)) {
+    if (!box) throw new Error(`hero-window: the panel shows no ${part} line`);
+    if (box.bottom > HERO_VIEWPORT.height || box.top < 0) throw new Error(`hero-window: the panel's ${part} line is outside the window`);
+  }
+  const { parts } = found;
+  // Centred on the panel's text column: the panel is wider than a phone's cut, its border is not.
+  const left = Math.min(...Object.values(parts).map((box) => box.left));
+  const right = Math.max(...Object.values(parts).map((box) => box.right));
+  const x = Math.round(Math.min(Math.max((left + right) / 2 - HERO_NARROW.width / 2, 0), HERO_VIEWPORT.width - HERO_NARROW.width));
+  const y = Math.round(Math.min(Math.max(parts.kind.top - 16, 0), HERO_VIEWPORT.height - HERO_NARROW.height));
+  const narrow = { x, y, ...HERO_NARROW };
+  for (const [part, box] of Object.entries(parts)) {
+    const whole = box.left >= narrow.x && box.right <= narrow.x + narrow.width && box.top >= narrow.y && box.bottom <= narrow.y + narrow.height;
+    if (!whole) throw new Error(`hero-window-narrow: the panel's ${part} line ${JSON.stringify(box)} is not whole in ${JSON.stringify(narrow)}`);
+  }
+  console.log(`hero-window: ${found.marks} amber-ringed concepts; narrow cut ${JSON.stringify(narrow)}`);
+  return { crops: [{ file: "hero-window-narrow", clip: narrow }] };
+}
 
 /** Waits for the Organization Map to rest, presses `slug`'s mark, and returns where it rests after. */
 async function openOnOrganizationMap(page, slug) {
@@ -284,11 +329,9 @@ async function installRuntime(context, bridge) {
 const LOCALES = args.locales ? args.locales.split(",") : ["ko", "en"];
 const BROWSER_LOCALE = { ko: "ko-KR", en: "en-US" };
 
-/** The harness film's stills are shot from the download page itself, in every page language. */
-
-/** Opens the folder in a fresh context with `bridge` and shoots `shots`; a door's shot keeps its PNG and measures. */
-async function shootInContext({ locale, folder, state, shots, bridge, doorShots, browser }) {
-  // A fresh context per locale, folder and state: its own storage, overlay and opened folder.
+/** Opens the folder in a fresh context with `bridge` and shoots `shots`; a shot's `prepare` may return crops cut from the same frame. */
+async function shootInContext({ locale, folder, shots, bridge, browser }) {
+  // A fresh context per locale and folder: its own storage, overlay and opened folder.
   const context = await browser.newContext({
     viewport: VIEWPORT,
     deviceScaleFactor: 2,
@@ -323,25 +366,32 @@ async function shootInContext({ locale, folder, state, shots, bridge, doorShots,
     // The pointer rests off the picture so no hover state is captured.
     await page.mouse.move(viewport.width - 2, viewport.height - 2);
     const clip = screen.clip?.(viewport);
-    if (clip && screen.holdsMark) checkMark(`${screen.name} (${state})`, clip, prepared?.mark, MARK_MARGIN);
-    const name = `${screen.file ?? screen.name}${state === "before" ? "-before" : ""}`;
-    const file = screen.out ? path.join(REPO, screen.out) : path.join(OUT_DIR, `${name}.${locale}.webp`);
+    if (clip && screen.holdsMark) checkMark(screen.name, clip, prepared?.mark, MARK_MARGIN);
+    const file = screen.out ? path.join(REPO, screen.out) : path.join(OUT_DIR, `${screen.file ?? screen.name}.${locale}.webp`);
     if (screen.out?.endsWith(".webp")) {
       await writeWebp(browser, await page.screenshot(), file);
     } else if (screen.out) {
       await page.screenshot({ path: file });
     } else {
-      const png = await page.screenshot(clip ? { clip } : {});
-      await writeWebp(browser, png, file);
-      if (screen.door) {
-        const key = `${screen.file}.${locale}`;
-        const measures = await measureDoorState(page, DOOR_MEASURES[screen.door]);
-        doorShots.set(key, { ...doorShots.get(key), [state]: { screen, locale, clip, png, measures } });
-      }
+      await writeWebp(browser, await page.screenshot(clip ? { clip } : {}), file);
     }
     console.log(`captured ${path.relative(REPO, file)}`);
+    for (const crop of prepared?.crops ?? []) {
+      const cropFile = path.join(OUT_DIR, `${crop.file}.${locale}.webp`);
+      await writeWebp(browser, await page.screenshot({ clip: crop.clip }), cropFile);
+      console.log(`captured ${path.relative(REPO, cropFile)}`);
+    }
   }
   await context.close();
+}
+
+/** The first run's Code door answered with a code folder that holds code and no map; everything else as `bridge`. */
+function codeFolderBridge(bridge) {
+  return async (command, input = {}) => {
+    if (command === "pick_vault_directory") return FAKE_CODE_FOLDER;
+    if (command === "list_vault_directory" && (input.rootPath ?? input.vaultPath) === FAKE_CODE_FOLDER) return FAKE_CODE_ENTRIES;
+    return bridge(command, input);
+  };
 }
 
 async function main() {
@@ -349,56 +399,22 @@ async function main() {
   const unstubbed = new Set();
   const browser = await chromium.launch();
 
-  const bridgeFor = (folder, locale, options) =>
+  const bridgeFor = (folder, locale) =>
     folder === "organization"
-      ? makeBridge(organizationFolder(), unstubbed, { folder: FAKE_ORGANIZATION_ROOT, answers: organizationAnswers(options) })
-      : makeBridge(buildOverlay(locale), unstubbed, options);
+      ? makeBridge(organizationFolder(), unstubbed, { folder: FAKE_ORGANIZATION_ROOT, answers: organizationAnswers() })
+      : makeBridge(buildOverlay(locale), unstubbed);
   const wanted = [...SCREENS, MAP_SCREEN, NEURAL_SCREEN, ...FDE_SCREENS].filter((screen) => (ONLY ? ONLY.has(screen.name) : !screen.explicit));
-  /** Each door's two shots by `<file>.<locale>`: the PNG crop, its measures and the bridge's map answer. */
-  const doorShots = new Map();
 
   for (const locale of LOCALES) {
     for (const folder of [...new Set(wanted.map((screen) => screen.folder ?? "code"))]) {
-      for (const state of ["after", "before"]) {
-        const screens = wanted.filter(
-          (screen) => (screen.folder ?? "code") === folder && (!screen.locales || screen.locales.includes(locale)) && (state === "after" || screen.before),
-        );
-        if (!screens.length) continue;
-        // One bridge per context: a before state is the folder as it stood, and found agents are the
-        // computer's, both of which the app reads once.
-        const own = (screen) => state === "before" || screen.runtimes;
-        const groups = [screens.filter((screen) => !own(screen)), ...screens.filter(own).map((screen) => [screen])].filter((group) => group.length);
-        for (const shots of groups) {
-          const [first] = shots;
-          const options = { ...(state === "before" ? first.before() : {}), ...(first.runtimes ? { runtimes: first.runtimes } : {}) };
-          await shootInContext({ locale, folder, state, shots, bridge: bridgeFor(folder, locale, options), doorShots, browser });
-        }
+      const screens = wanted.filter((screen) => (screen.folder ?? "code") === folder && (!screen.locales || screen.locales.includes(locale)));
+      // A shot that answers the folder picker its own way gets its own context.
+      const groups = [screens.filter((screen) => !screen.codeFolder), ...screens.filter((screen) => screen.codeFolder).map((screen) => [screen])].filter((group) => group.length);
+      for (const shots of groups) {
+        const bridge = bridgeFor(folder, locale);
+        await shootInContext({ locale, folder, shots, bridge: shots[0].codeFolder ? codeFolderBridge(bridge) : bridge, browser });
       }
     }
-  }
-
-  for (const [key, shots] of doorShots) {
-    if (!shots.after || !shots.before) continue;
-    const { screen, locale } = shots.after;
-    const plan = planDoorPieces({
-      door: screen.door,
-      before: shots.before.measures,
-      after: shots.after.measures,
-      clip: shots.after.clip,
-      mapChanges:
-        screen.folder === "organization"
-          ? organizationMapChanges(organizationAnswers(screen.before()).organization_map({}).links, organizationAnswers().organization_map({}).links, REFUND_THRESHOLD)
-          : undefined,
-    });
-    const stray = await recordDoorPieces({
-      key,
-      door: screen.door,
-      beforePng: shots.before.png,
-      afterPng: shots.after.png,
-      plan,
-      strayFile: path.join(OUT_DIR, `${screen.file}-stray.${locale}.png`),
-    });
-    console.log(`planned ${key}: ${plan.pieces.length} pieces, ${stray} stray pixels`);
   }
 
   await browser.close();

@@ -2,7 +2,7 @@
  * The script `index.html` runs before first paint: it picks the language of the window from the path,
  * else the stored choice, else the system list (the order `detectLocale` answers in), marks the
  * installed app and the text size, and sends a plain browser at a language's root on to the overview
- * page, and an old `/download#section` link on to that section of the overview. It is written as text because it must run before any bundle loads, and the document's policy
+ * page, and an old `/download#section` or `/overview#section` link on to the overview section that now holds it. It is written as text because it must run before any bundle loads, and the document's policy
  * allows it inline by its hash (`script-src 'self'` plus the hash the build computes from this text,
  * `web-content-security-policy.ts`): the root's redirect script is the only other inline script.
  */
@@ -13,8 +13,18 @@ export interface BootScriptOptions {
   storageKey: string;
 }
 
-/** Sections of the landing that old `/download#…` links name; they now live on `/overview`. */
-export const OVERVIEW_SECTIONS = ['faq', 'screens', 'demo', 'source', 'start', 'build'] as const;
+/**
+ * Sections old `/download#…` and `/overview#…` links name, and the section of today's overview that
+ * holds what each carried; `''` is the top of the page.
+ */
+export const OLD_OVERVIEW_SECTIONS: Readonly<Record<string, string>> = {
+  faq: 'leaves',
+  screens: 'loop',
+  demo: 'loop',
+  build: 'loop',
+  start: 'loop',
+  source: '',
+};
 
 export function buildBootScript({ htmlLang, defaultLocale, storageKey }: BootScriptOptions): string {
   const codes = Object.keys(htmlLang);
@@ -33,8 +43,12 @@ export function buildBootScript({ htmlLang, defaultLocale, storageKey }: BootScr
     `d.lang=m[c===null?${JSON.stringify(defaultLocale)}:c];`,
     'try{var z=localStorage.getItem("atlas.appearance.text-size");if(z==="large"||z==="larger")d.setAttribute("data-text-size",z);}catch(e){}',
     'if(window.isTauri){d.setAttribute("data-shell","desktop");}',
-    `else{var r=/\\/(${codes.join('|')})(\\/download)?\\/?$/.exec(location.pathname),f=String(location.hash||"").slice(1);`,
-    `if(r&&(!r[2]||/^(${OVERVIEW_SECTIONS.join('|')})$/.test(f)))location.replace(location.pathname.slice(0,r.index).replace(/^\\/+/,"/")+"/"+r[1]+"/overview/"+(r[2]?"#"+f:""));}`,
+    `else{var r=/\\/(${codes.join('|')})(\\/download|\\/overview)?\\/?$/.exec(location.pathname),f=String(location.hash||"").slice(1);`,
+    `var x=${JSON.stringify(OLD_OVERVIEW_SECTIONS)},g=Object.prototype.hasOwnProperty.call(x,f)?x[f]:null;`,
+    'if(r){var b=location.pathname.slice(0,r.index).replace(/^\\/+/,"/")+"/"+r[1]+"/overview/";',
+    'if(!r[2])location.replace(b);',
+    'else if(g!==null){if(r[2]!=="/overview")location.replace(b+(g?"#"+g:""));',
+    'else if(g)location.replace("#"+g);else history.replaceState(null,"",location.pathname+location.search);}}}',
     '}catch(e){}',
   ].join('');
 }
