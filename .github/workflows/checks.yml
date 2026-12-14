@@ -57,6 +57,7 @@ jobs:
       gates: ${{ steps.impact.outputs.gates }}
       gates_needs_mcp: ${{ steps.impact.outputs.gates_needs_mcp }}
       gates_compiles_rust: ${{ steps.impact.outputs.gates_compiles_rust }}
+      gates_uses_cargo: ${{ steps.impact.outputs.gates_uses_cargo }}
       program_size: ${{ steps.impact.outputs.program_size }}
       unit: ${{ steps.impact.outputs.unit }}
       unit_needs_mcp: ${{ steps.impact.outputs.unit_needs_mcp }}
@@ -340,7 +341,7 @@ jobs:
       # `licenses:check` and `notice:check` run `cargo metadata` side by side; without this step both
       # auto-install the `rust-toolchain.toml` channel at once and one fails renaming the other's download.
       - name: Install the pinned Rust toolchain
-        if: env.ACTIVE == 'true'
+        if: env.ACTIVE == 'true' && needs.plan.outputs.gates_uses_cargo == 'true'
         run: rustup toolchain install
 
       - name: Run planned type, lint, and documentation gates

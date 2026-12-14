@@ -28,6 +28,7 @@ import {
   needsMcpProgram,
   programSizePlanned,
   gatesLaneCommands,
+  gatesUseCargo,
   packageScriptChange,
   PACKAGE_SCRIPT_CHECKS,
   reuseReviewedMainPlan,
@@ -277,6 +278,14 @@ test('the plan says whether the program-size job runs, and the gates lane never 
   const full = buildImpactPlan({ files: [], forceFull: true }).lanes.gates.commands;
   assert.deepEqual(gatesLaneCommands(full), full.filter((command) => command !== PROGRAM_SIZE_COMMAND));
   assert.equal(compilesRust(gatesLaneCommands(full)), false, 'only the size check compiles Rust among the gates');
+});
+
+test('the gates job installs the Rust toolchain only when a planned gate starts cargo', () => {
+  assert.equal(gatesUseCargo(buildImpactPlan({ files: [], forceFull: true }).lanes.gates.commands), true);
+  assert.equal(gatesUseCargo(buildImpactPlan({ files: ['docs/DEVELOPMENT-CHECKS.md'] }).lanes.gates.commands), false);
+  assert.equal(gatesUseCargo(['pnpm notice:check']), true, 'cargo metadata needs the toolchain');
+  assert.equal(gatesUseCargo(['pnpm typecheck', PROGRAM_SIZE_COMMAND]), false, 'the size check installs its own in its job');
+  assert.equal(gatesUseCargo(['cargo test --manifest-path src-tauri/Cargo.toml -p confined-files --test family_boundary']), true);
 });
 
 test('a lane that compiles Rust after the cached MCP program is told so, and only then', () => {

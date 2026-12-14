@@ -941,6 +941,18 @@ export function gatesLaneCommands(commands) {
   return commands.filter((command) => command !== PROGRAM_SIZE_COMMAND);
 }
 
+/** Gates that read the Rust workspace with `cargo metadata`, beside each other (`CONCURRENT_COMMANDS`). */
+export const CARGO_METADATA_GATES = Object.freeze(['pnpm licenses:check', 'pnpm notice:check']);
+
+/**
+ * Whether the gates lane starts cargo, so its job installs the pinned toolchain first: two gates
+ * started side by side would each install it and one would fail renaming the other's download.
+ */
+export function gatesUseCargo(commands) {
+  const own = gatesLaneCommands(commands);
+  return compilesRust(own) || own.some((command) => CARGO_METADATA_GATES.includes(command));
+}
+
 export function needsMcpProgram(plan) {
   const { gates, unit, mcp } = plan.lanes;
   return (gates.run && gates.needsMcp) || (unit.mode !== 'skip' && unit.needsMcp) || mcp.mode !== 'skip';
@@ -966,6 +978,7 @@ function emit(plan, base = null) {
     gates: gates.run,
     gates_needs_mcp: gates.needsMcp,
     gates_compiles_rust: compilesRust(gatesLaneCommands(gates.commands)),
+    gates_uses_cargo: gatesUseCargo(gates.commands),
     program_size: programSizePlanned(plan),
     unit: unit.mode,
     unit_needs_mcp: unit.needsMcp,
