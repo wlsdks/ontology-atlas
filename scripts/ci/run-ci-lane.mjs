@@ -47,8 +47,15 @@ const QUARANTINE_LANES = Object.freeze(['unit', 'perf']);
  * name their own files are left as written.
  */
 function withoutQuarantined(command, quarantinedVitest) {
-  if (quarantinedVitest.length === 0 || !/^pnpm (?:exec vitest (?:run|related)|test:perf)\b/.test(command)) return command;
+  if (quarantinedVitest.length === 0 || !/^(?:pnpm (?:exec vitest (?:run|related)|test:perf)|node scripts\/ci\/vitest-related-changed\.mjs)\b/.test(command)) return command;
   return `${command}${quarantinedVitest.map((file) => ` --exclude=${shellArgument(vitestExcludeGlob(file))}`).join('')}`;
+}
+
+const RELATED_SWEEP_WITH_AFFECTED_OPTIONS = /^pnpm exec vitest related --run --passWithNoTests --exclude='tests\/contract\/\*\*' ((?:[\w./-]+ ?)+)$/;
+
+/** The sources of a `vitest related` sweep whose options are the affected run's, else none. */
+function relatedSources(command) {
+  return RELATED_SWEEP_WITH_AFFECTED_OPTIONS.exec(command)?.[1].trim().split(' ') ?? [];
 }
 
 /** `"2/3"` -> `[2, 3]`, refusing anything that is not a shard. */
@@ -116,11 +123,16 @@ export function commandsForLane({
     }
     const commands = [];
     if (unit.knip && wholeGraphOnly) commands.push('pnpm knip');
+    // A related sweep with the affected run's own options joins it: two sweeps ran every test
+    // importing both a changed file and a named source twice.
+    const joined = unit.affected ? unit.extraCommands.filter((command) => relatedSources(command)) : [];
     if (unit.affected) {
       if (!base) throw new Error('affected Vitest lane requires a comparison base');
+      const sources = unique(joined.flatMap(relatedSources));
       commands.push(
-        sharded(
-          `pnpm exec vitest run --changed=${shellArgument(base)} --exclude='tests/contract/**' ${MEASURED_LANES_EXCLUDED} --passWithNoTests`,
+        sharded(sources.length > 0
+          ? `node scripts/ci/vitest-related-changed.mjs --changed=${shellArgument(base)} -- --passWithNoTests --exclude='tests/contract/**' ${sources.join(' ')} ${MEASURED_LANES_EXCLUDED}`
+          : `pnpm exec vitest run --changed=${shellArgument(base)} --exclude='tests/contract/**' ${MEASURED_LANES_EXCLUDED} --passWithNoTests`,
         ),
       );
     }
@@ -133,7 +145,7 @@ export function commandsForLane({
       if (unitUsesAllShards(unit)) commands.push(sharded(`pnpm exec vitest run ${files} --passWithNoTests ${MEASURED_LANES_EXCLUDED}`));
       else if (wholeGraphOnly) commands.push(`pnpm exec vitest run ${files}`);
     }
-    for (const command of unit.extraCommands) {
+    for (const command of unit.extraCommands.filter((entry) => !joined.includes(entry))) {
       if (isRelatedSweep(command)) commands.push(sharded(`${command} ${MEASURED_LANES_EXCLUDED}`));
       else if (wholeGraphOnly) commands.push(command);
     }
