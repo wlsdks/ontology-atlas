@@ -26,7 +26,7 @@ export function useFaqEntries(): { entries: FaqEntry[]; answerText: (entry: FaqE
     {
       key: 'requirements',
       question: t('items.requirements.q'),
-      paragraphs: [t('items.requirements.a', { linux: linuxArgument(LINUX_SHIPPED) }), t('items.requirements.source')],
+      paragraphs: [t('items.requirements.a', { linux: linuxArgument(LINUX_SHIPPED) })],
     },
     { key: 'privacy', question: t('items.privacy.q'), paragraphs: [t('items.privacy.a'), t('items.privacy.updates')] },
     { key: 'agentSummary', question: t('items.agentSummary.q'), paragraphs: [t('items.agentSummary.a')] },

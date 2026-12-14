@@ -30,15 +30,15 @@ function run(payload) {
   return { status: result.status, stderr: result.stderr, output };
 }
 
-test('writes the counts GitHub returned with the day they were read', () => {
-  const { status, output } = run({ stargazers_count: 156, forks_count: 23 });
+test('writes the count GitHub returned with the day it was read', () => {
+  const { status, output } = run({ stargazers_count: 156 });
   assert.equal(status, 0);
-  assert.match(output, /stars: 156,\n {2}forks: 23,\n {2}readOn: '\d{4}-\d{2}-\d{2}',/);
+  assert.match(output, /stars: 156,\n {2}readOn: '\d{4}-\d{2}-\d{2}',/);
 });
 
-test('writes nothing when a count is missing', () => {
-  const { status, stderr, output } = run({ stargazers_count: 156 });
+test('writes nothing when the count is missing', () => {
+  const { status, stderr, output } = run({ forks_count: 23 });
   assert.equal(status, 1);
-  assert.match(stderr, /no usable fork count/);
+  assert.match(stderr, /no usable star count/);
   assert.equal(output, null);
 });

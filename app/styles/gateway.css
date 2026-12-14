@@ -24,9 +24,9 @@
 }
 
 /*
- * The two kinds of folder, stacked, Codebase first. From 64rem each is one row: title, body and
- * points on the left, the picture on the right. Below 64rem, and at a text zoom that makes 64rem
- * wider than the window, one column puts the picture between the body and the points.
+ * The two kinds of folder, stacked, Codebase first. From 64rem each is one row: title and body on
+ * the left, the picture on the right. Below 64rem, and at a text zoom that makes 64rem wider than
+ * the window, one column puts the picture under the body.
  */
 .gateway-doors {
   display: grid;
@@ -36,14 +36,13 @@
 .gateway-door {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-areas: "title" "body" "figure" "points";
+  grid-template-areas: "title" "body" "figure";
   align-content: start;
 }
 
 .gateway-door-title { grid-area: title; }
 .gateway-door-body { grid-area: body; }
 .gateway-door-figure { grid-area: figure; }
-.gateway-door-points { grid-area: points; }
 
 @media (width >= 64rem) {
   .gateway-doors {
@@ -53,8 +52,8 @@
   /* The picture takes 60% of the column, held between 0.8 and 1 of its 630px crop, where the app's words still read; px, as the crop's pixels do not grow with text size. */
   .gateway-door {
     grid-template-columns: minmax(0, 1fr) clamp(504px, 60%, 630px);
-    grid-template-rows: auto auto 1fr;
-    grid-template-areas: "title figure" "body figure" "points figure";
+    grid-template-rows: auto 1fr;
+    grid-template-areas: "title figure" "body figure";
     column-gap: 48px;
   }
 
@@ -125,12 +124,6 @@
       opacity: 1 !important;
     }
   }
-}
-
-/* A release fact reads at the ink of the text around it: no engraving, no shadow. */
-.gateway-facts {
-  --engraved-numeral-face: var(--color-text-primary);
-  --engraved-numeral-text-shadow: none;
 }
 
 /*

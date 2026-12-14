@@ -96,7 +96,6 @@ const downloadPage = [
   "src/views/download/ui/hero/HeroSection.tsx",
   "src/views/download/ui/ClosingSection.tsx",
   "src/views/download/ui/release/DownloadActions.tsx",
-  "src/views/download/ui/release/FactsStrip.tsx",
   "src/views/download/ui/release/TrustLine.tsx",
 ]
   .map(readText)
@@ -828,10 +827,8 @@ if (
   downloadPage.includes("macosAssetFor") &&
   downloadPage.includes("formatAssetSize") &&
   // The page reads release facts from the generated module: the hero reads the Windows asset
-  // (`windowsAsset`) and names the in-development version when nothing is published
-  // (`displayReleaseTag`).
+  // (`windowsAsset`).
   downloadPage.includes("windowsAsset") &&
-  downloadPage.includes("displayReleaseTag") &&
   downloadPage.includes("gateway-hero-windows") &&
   internalPipelineLeaks.every(
     (marker) => !downloadPage.includes(marker) && !downloadRoute.includes(marker),
@@ -852,7 +849,7 @@ if (
   /미서명/.test(koMessages.download?.trustLineWindows ?? "") &&
   /SmartScreen/.test(enMessages.download?.trustLineWindows ?? "") &&
   /SmartScreen/.test(koMessages.download?.trustLineWindows ?? "") &&
-  /\{file\}/.test(enMessages.download?.factShaLink ?? "") &&
+  /SHA-256/.test(enMessages.download?.files?.check?.hashStep ?? "") &&
   readText("docs/guide/trust.md").includes("shasum -a 256 <file>") &&
   readText("docs/guide/trust.md").includes("Get-FileHash <file> -Algorithm SHA256") &&
   // Claiming signing requires the release asset chain to actually sign, notarise,

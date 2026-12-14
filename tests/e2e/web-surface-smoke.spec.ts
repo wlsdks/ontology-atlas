@@ -43,10 +43,12 @@ test.describe("web smoke 1: the gateway offers the app and a way to look", () =>
     // "Go look" must not loop back to this page or open a screen that needs a folder.
     await expect(page.getByTestId("gateway-hero-web-cta")).toHaveAttribute("href", /\/sample\/?$/);
 
-    // One sentence names the computers the app does not run on and where they go instead.
-    await expect(page.getByTestId("gateway-other-computers")).toBeVisible();
-    await expect(page.getByTestId("gateway-other-sample")).toHaveAttribute("href", /\/sample\/?$/);
-    await expect(page.getByTestId("gateway-other-guide")).toHaveAttribute("href", /\/guide\/connect-agent\/?$/);
+    // A computer the app does not run on takes All files and checksums, where /download names the
+    // sample map and the MCP server run from source.
+    await page.getByTestId("gateway-hero-all-files").click();
+    await expect(page).toHaveURL(/\/ko\/download\/?$/);
+    await expect(page.getByTestId("download-other-sample")).toHaveAttribute("href", /\/sample\/?$/);
+    await expect(page.getByTestId("download-other-guide")).toHaveAttribute("href", /\/guide\/connect-agent\/?$/);
   });
 });
 

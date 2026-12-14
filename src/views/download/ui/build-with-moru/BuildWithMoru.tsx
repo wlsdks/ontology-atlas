@@ -152,7 +152,7 @@ export function BuildWithMoru({ handheld }: { handheld: boolean }) {
       <div className={cn(PAGE_COLUMN, '@container min-w-0')}>
         <div className="flex min-w-0 flex-col gap-8 @min-[52rem]:flex-row @min-[52rem]:items-end @min-[52rem]:justify-between">
           <div className="min-w-0">
-            <SectionIntro title={t('title')} sub={t('sub')} />
+            <SectionIntro title={t('title')} />
           </div>
           <MoruGreeting className="shrink-0" />
         </div>

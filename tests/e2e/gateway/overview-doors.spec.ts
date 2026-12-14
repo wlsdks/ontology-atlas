@@ -94,7 +94,7 @@ test.describe("overview — Codebase, then the organization folder", () => {
     await expect(fde.getByRole("img")).toHaveAccessibleName(/Refund threshold/);
     await expect(fde.locator("figcaption")).toBeVisible();
     await expect(fde.getByRole("heading", { level: 2 })).toBeVisible();
-    await expect(fde.locator("li")).toHaveCount(3);
+    await expect(fde.locator(".gateway-door-body")).toBeVisible();
   });
 });
 

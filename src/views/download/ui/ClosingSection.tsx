@@ -4,14 +4,12 @@ import { PAGE_COLUMN, PAGE_GUTTER } from '@/shared/lib/public-pages/gateway-fram
 import type { StageGraph } from '../lib/stage-graph';
 import type { MacosReleaseAsset, WindowsReleaseAsset } from '../lib/release/release-state';
 import { DownloadActions } from './release/DownloadActions';
-import { FactsStrip } from './release/FactsStrip';
 import { TrustLine } from './release/TrustLine';
 import { ClosingContact } from './ClosingContact';
 import { ClosingMap } from './ClosingMap';
 
 export function ClosingSection({
   graph,
-  published,
   primaryAsset,
   windowsInstaller,
   windowsPrimary,
@@ -20,7 +18,6 @@ export function ClosingSection({
   handheld,
 }: {
   graph: StageGraph;
-  published: boolean;
   primaryAsset: MacosReleaseAsset | null;
   windowsInstaller: WindowsReleaseAsset | null;
   windowsPrimary: boolean;
@@ -58,17 +55,6 @@ export function ClosingSection({
               className="mt-5 text-body-lg leading-body-lg text-[color:var(--color-text-secondary)]"
               windowsPrimary={windowsPrimary}
               linuxPrimary={linuxPrimary}
-              handheld={handheld}
-            />
-            <FactsStrip
-              scope="gateway-closing"
-              row
-              className="gateway-facts mt-8"
-              published={published}
-              primaryAsset={primaryAsset}
-              windowsAsset={windowsInstaller}
-              windowsPrimary={windowsPrimary}
-              sizeOnCta={fileWins}
               handheld={handheld}
             />
           </div>

@@ -13,11 +13,9 @@ import { TabBar } from '@/shared/ui/controls/tab-bar';
 import { type GatewayScreenFile, gatewayScreenSrc } from '../model/gateway-screens';
 import { SurfaceCapture } from './SurfaceCapture';
 
-/**
- * The map runs live in the browser, so its row links there instead of showing a capture; Harness
- * has its own film just above, so it is no tab here.
- */
+/** The map runs live in the browser, so its row links there instead of showing a capture. */
 const CAPTURED = [
+  'architecture',
   'library',
   'automations',
   'projects',
@@ -28,6 +26,7 @@ type CapturedId = (typeof CAPTURED)[number];
 
 /** Each capture's door opens the destination it shows (`DESTINATION_ADDRESS`). */
 const SCREENS: Record<CapturedId, { file: GatewayScreenFile }> = {
+  architecture: { file: 'harness' },
   library: { file: 'library' },
   automations: { file: 'automations' },
   projects: { file: 'projects' },
@@ -38,6 +37,9 @@ const SCREENS: Record<CapturedId, { file: GatewayScreenFile }> = {
 const SCREEN_ORDER: readonly CapturedId[] = DESTINATION_IDS.filter(
   (id): id is CapturedId => (CAPTURED as readonly string[]).includes(id),
 );
+
+/** Merged opens first: one day's changes, read by area, is the page's claim at work. */
+const FIRST_SCREEN: CapturedId = 'changes';
 
 const CAPTURE_WIDTH = 1336;
 const CAPTURE_HEIGHT = 860;
@@ -51,7 +53,7 @@ const COLUMN_FROM_PX = 1792;
 const SWAP_MS = MOTION.settle.duration * 1000;
 
 /**
- * The app's other destinations as tabs in the rail's order. Every panel stays mounted in one grid
+ * The app's other destinations as tabs in the rail's order, opening on Merged. Every panel stays mounted in one grid
  * cell, invisible when inactive, so lazy images are ready; a swap crossfades in place, the new
  * capture settling from 2% larger (`gateway.css`). Strip below 112rem, column above.
  */
@@ -59,7 +61,7 @@ export function ScreensStage({ intro }: { intro: ReactNode }) {
   const t = useTranslations('download.screens');
   const tRail = useTranslations('navRail');
   const locale = useLocale();
-  const [active, setActive] = useState<CapturedId>(SCREEN_ORDER[0]!);
+  const [active, setActive] = useState<CapturedId>(FIRST_SCREEN);
   /** No entrance on first paint: the section's scroll entrance is the arrival. */
   const [swapped, setSwapped] = useState(false);
   const { leaving } = useSurfaceSwap(active, SWAP_MS);

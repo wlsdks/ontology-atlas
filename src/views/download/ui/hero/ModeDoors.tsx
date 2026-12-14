@@ -7,13 +7,12 @@ import type { Door } from '../../model/gateway-screens';
 import { DoorFigure } from './DoorFigure';
 
 const DOORS: readonly Door[] = ['code', 'fde'];
-const POINTS = { code: ['map', 'mcp', 'decide'], fde: ['today', 'map', 'deliver'] } as const satisfies Record<Door, readonly string[]>;
 
 /**
  * The two kinds of folder as two stacked sections, Codebase first: the developer's moment leads and
  * the organization folder follows lower on the page. From `lg` each section is one row, words on the
  * left and the picture on the right at no less than 0.8 of its crop (`.gateway-door`); below it the
- * picture sits between the body and the points. Each picture plays its change once when it comes into
+ * picture follows the body. Each picture plays its change once when it comes into
  * view (`DoorFigure`), and loads eagerly: the Codebase picture is part of the first screen.
  */
 export function ModeDoors() {
@@ -45,16 +44,6 @@ export function ModeDoors() {
             caption={t(`${door}.caption`)}
             replayLabel={t('replay')}
           />
-          <ul className="gateway-door-points mt-4 grid max-w-[40rem] content-start gap-3">
-            {POINTS[door].map((point) => (
-              <li
-                key={point}
-                className="max-w-[var(--measure-prose)] border-t border-[color:var(--color-divider)] pt-3 break-keep [text-wrap:pretty] text-body-lg leading-body-lg text-[color:var(--color-text-secondary)]"
-              >
-                {t(`${door}.points.${point}`)}
-              </li>
-            ))}
-          </ul>
         </section>
       ))}
     </div>

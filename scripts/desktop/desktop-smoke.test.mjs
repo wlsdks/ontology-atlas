@@ -87,7 +87,7 @@ test("desktop smoke wording is read from the live message catalog and refuses a 
 
   assert.throws(() => resolveRouteText({ keysByRoute: { "/overview": ["download.factStripRetired"] } }), /no longer exists/);
   // The key must be live and carry a placeholder: a deleted key makes the probe throw "missing key" instead.
-  assert.throws(() => resolveRouteText({ keysByRoute: { "/overview": ["download.factShaLink"] } }), /ICU placeholder/);
+  assert.throws(() => resolveRouteText({ keysByRoute: { "/overview": ["download.source.readOn"] } }), /ICU placeholder/);
   assert.throws(() => resolveOverviewTitles({ locales: [] }), /at least one locale/);
 });
 

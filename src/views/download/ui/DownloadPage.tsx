@@ -42,7 +42,7 @@ export function DownloadPage() {
   const published = isMacosReleasePublished();
   const primaryAsset = published ? macosAssetFor('aarch64') : null;
   const graph = useStageGraph();
-  /** Decided once for the CTA, trust line and facts strip, or they disagree. */
+  /** Decided once for the CTA and the trust line, or they disagree. */
   const visitorPlatform = useVisitorDesktopPlatform();
   const windowsInstaller = windowsAsset();
   const linuxAvailable = filesFor(RELEASE_FILES, 'linux').length > 0;
@@ -53,7 +53,7 @@ export function DownloadPage() {
     linuxAvailable,
     visitorPlatform,
   });
-  /** No file of this release is for this computer, so the page states no installer facts for it. */
+  /** No file of this release is for this computer, so the trust line states no installer facts for it. */
   const noFileHere = visitorPlatform === 'handheld' || ((visitorPlatform === 'linux' || visitorPlatform === 'linux-arm') && !linuxPrimary);
 
   return (
@@ -62,7 +62,6 @@ export function DownloadPage() {
 
       <main id="main" tabIndex={-1} className="relative flex min-w-0 flex-1 flex-col">
         <HeroSection
-          published={published}
           primaryAsset={primaryAsset}
           windowsInstaller={windowsInstaller}
           windowsPrimary={windowsPrimary}
@@ -82,7 +81,6 @@ export function DownloadPage() {
           opener={
             <ClosingSection
               graph={graph}
-              published={published}
               primaryAsset={primaryAsset}
               windowsInstaller={windowsInstaller}
               windowsPrimary={windowsPrimary}
