@@ -15,8 +15,8 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) 248px 300px;
   gap: 56px;
-  /* The bins stand taller than a short field: the field and the agent meet them at their middle. */
-  align-items: center;
+  /* The band is as tall as its tallest column; each column starts at its top, so a short field leaves no hole above it. */
+  align-items: start;
 }
 
 .flows {
