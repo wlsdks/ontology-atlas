@@ -67,6 +67,8 @@ export function GatewayNav() {
       className={cn(
         PAGE_GUTTER,
         'sticky top-0 z-30 w-full shrink-0 border-b border-[color:var(--color-divider)] bg-[color:var(--color-canvas)]',
+        // The macOS window buttons end 69px into the window's smallest width.
+        inApp && 'md:pl-[max(var(--gateway-origin),6rem)]',
       )}
     >
       {/*
@@ -84,7 +86,7 @@ export function GatewayNav() {
             {...addressOfText(lastAppScreen(pathname))}
             params={params}
             data-testid="gateway-back-to-app"
-            className={controlClass({ hoverInk: 'strong', shape: 'link', className: 'touch-hit-expand w-fit gap-1.5 whitespace-nowrap text-body leading-body' })}
+            className={controlClass({ hoverInk: 'strong', shape: 'link', className: 'touch-hit-expand w-fit gap-1.5 whitespace-nowrap text-body leading-body text-[color:var(--color-text-primary)]' })}
           >
             <ArrowLeft size={ICON_SIZE.sm} aria-hidden />
             {tNav('backToApp')}
