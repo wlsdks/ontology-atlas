@@ -20,6 +20,9 @@ import {
 const ROUTE_TEXT = resolveRouteText();
 const TITLES = resolveOverviewTitles();
 
+/** Text as React's server render writes it into the page. */
+const escapeAsRendered = (text) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#x27;");
+
 function write(root, relativePath, contents = "<!doctype html>") {
   const filePath = path.join(root, relativePath);
   fs.mkdirSync(path.dirname(filePath), { recursive: true });
@@ -56,7 +59,8 @@ function makeCurrentFolders() {
   write(root, "manifest.json", JSON.stringify(manifest));
 
   for (const locale of DESKTOP_SMOKE_LOCALES) {
-    write(siteDir, `${locale}/overview/index.html`, `<title>${TITLES[locale]}</title><main>${ROUTE_TEXT[`${locale}:/overview`].join(" ")}</main>`);
+    // Escaped as the prerender writes it: the English title's apostrophe arrives as `&#x27;`.
+    write(siteDir, `${locale}/overview/index.html`, `<title>${escapeAsRendered(TITLES[locale])}</title><main>${escapeAsRendered(ROUTE_TEXT[`${locale}:/overview`].join(" "))}</main>`);
   }
   for (const file of DESKTOP_SMOKE_SITE_FILES) write(siteDir, file, "x");
   write(siteDir, "assets/download-c3.js", DESKTOP_SMOKE_ROUTE_CHUNK_TEXT["/overview"].join("\n"));
