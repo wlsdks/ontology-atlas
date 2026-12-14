@@ -69,7 +69,7 @@ export function GatewayNav() {
       <div
         className={cn(
           PAGE_COLUMN,
-          'flex min-h-14 items-center gap-3 md:grid md:min-h-16 md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]',
+          'flex min-h-14 items-center gap-3 md:max-[52rem]:gap-x-1 md:grid md:min-h-16 md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]',
         )}
       >
         <Link
@@ -124,7 +124,7 @@ export function GatewayNav() {
               rel="noreferrer noopener"
               data-testid="gateway-x-link"
               aria-label={tNav('xLabel')}
-              className={GATEWAY_ICON_LINK}
+              className={cn(GATEWAY_ICON_LINK, WIDE_ENOUGH_FOR_ALL)}
             >
               <XMark size={14} aria-hidden />
             </a>
@@ -151,7 +151,7 @@ export function GatewayNav() {
             data-testid="gateway-linkedin-link"
             aria-label={tNav('linkedinLabel')}
             title={tNav('linkedinLabel')}
-            className={GATEWAY_ICON_LINK}
+            className={cn(GATEWAY_ICON_LINK, WIDE_ENOUGH_FOR_ALL)}
           >
             <LinkedInMark size={14} aria-hidden />
           </a>
@@ -223,6 +223,12 @@ function SiteTabs({
     </ul>
   );
 }
+
+/**
+ * The bar does not wrap: from `md` to 68rem the tabs share its row, and a phone under 380px holds the mark,
+ * GitHub and the languages only, so the two profile links give way there instead of widening the page.
+ */
+const WIDE_ENOUGH_FOR_ALL = 'max-[23.75rem]:hidden md:max-[68rem]:hidden';
 
 /** The social links, at the locale switch's size (`design.md`: affordance is relative to neighbours). */
 const GATEWAY_ICON_LINK = controlClass({

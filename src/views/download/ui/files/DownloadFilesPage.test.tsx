@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { IntlProvider } from 'use-intl';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import enMessages from '../../../../../messages/en.json';
@@ -36,72 +36,73 @@ function renderAs(agent: keyof typeof USER_AGENTS, release = RELEASE_FILES) {
 
 /** The page's one filled control wears the primary plane. */
 const filledLinks = () => [...document.querySelectorAll('a[class*="--color-indigo-brand"]')].map((link) => link.getAttribute('data-testid'));
-const markedRows = () => [...document.querySelectorAll('[data-this-computer]')].map((row) => row.getAttribute('data-testid'));
+const leadLinks = () => within(screen.getByTestId('download-lead')).getAllByRole('link').map((link) => link.getAttribute('data-testid'));
+const listedFiles = () => [...screen.getByTestId('download-rows').querySelectorAll('a[data-testid^="download-file-"]')].map((link) => link.getAttribute('href'));
+const WITH_LINUX = releaseFilesOf(LINUX_RELEASE_SOURCES);
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.restoreAllMocks();
+  window.location.hash = '';
+});
 
 describe('DownloadFilesPage', () => {
-  it('marks a Mac visitor row and fills only its DMG', () => {
-    renderAs('mac');
-    expect(markedRows()).toEqual(['download-row-mac']);
-    expect(filledLinks()).toEqual(['download-file-dmg']);
-  });
-
-  it('fills the EXE for a Windows visitor, with the unsigned note before it', () => {
+  it('leads with one filled file for a Mac or Windows visitor, with what it needs and what opening it does', () => {
+    const mac = renderAs('mac');
+    expect(filledLinks()).toEqual(['download-lead-dmg']);
+    expect(screen.getByTestId('download-lead')).toHaveTextContent(/Download for Apple Silicon.*Apple Silicon \(M1 or later\).*Applications/);
+    mac.unmount();
     renderAs('windows');
-    const row = screen.getByTestId('download-row-windows');
-    expect(filledLinks()).toEqual(['download-file-exe']);
-    const note = within(row).getByText(/SmartScreen/);
-    expect(note.compareDocumentPosition(within(row).getByTestId('download-file-exe')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(filledLinks()).toEqual(['download-lead-exe']);
+    expect(screen.getByTestId('download-lead')).toHaveTextContent(/beta.*Windows.*SmartScreen/);
   });
 
-  it('keeps the rows in one order with one this-computer label each, whatever the guess', () => {
-    const rowOrder = () => screen.getAllByTestId(/^download-row-(mac|windows|linux|other)$/).map((row) => row.getAttribute('data-testid'));
-    const order = ['download-row-mac', 'download-row-windows', 'download-row-linux', 'download-row-other'];
-    for (const agent of ['mac', 'windows', 'linux', 'androidTablet'] as const) {
-      const view = renderAs(agent);
-      expect(rowOrder(), agent).toEqual(order);
-      expect(screen.getAllByText('This computer'), agent).toHaveLength(3);
+  it('leads a Linux visitor with three equal buttons, since a browser cannot name the distribution', () => {
+    renderAs('linux', WITH_LINUX);
+    expect(leadLinks()).toEqual(['download-lead-deb', 'download-lead-rpm', 'download-lead-appimage']);
+    expect(new Set(within(screen.getByTestId('download-lead')).getAllByRole('link').map((link) => link.className)).size).toBe(1);
+    expect(filledLinks()).toEqual([]);
+  });
+
+  it('leads with the sample map where no file runs, and says why', () => {
+    const unpublished = releaseFilesOf({ ...LINUX_RELEASE_SOURCES, macos: { ...LINUX_RELEASE_SOURCES.macos, published: false, publishedAt: null } });
+    for (const [agent, release, reason] of [
+      ['androidTablet', WITH_LINUX, /does not run on this device/],
+      ['linuxArm', WITH_LINUX, /x64 computers/],
+      ['linux', RELEASE_WITHOUT_LINUX, /has no Linux file/],
+      ['linuxArm', RELEASE_WITHOUT_LINUX, /has no Linux file/],
+      ['mac', unpublished, /^See a sample map$/],
+    ] as const) {
+      const view = renderAs(agent, release);
+      expect(filledLinks(), agent).toEqual(['download-lead-sample']);
+      expect(screen.getByTestId('download-lead'), agent).toHaveTextContent(reason);
       view.unmount();
     }
   });
 
-  it('tells a Linux visitor that a release without Linux files has none, and fills nothing', () => {
-    renderAs('linux', RELEASE_WITHOUT_LINUX);
-    expect(markedRows()).toEqual(['download-row-linux']);
-    expect(screen.getByTestId('download-row-linux-missing')).toHaveTextContent(`${RELEASE_WITHOUT_LINUX.tag} has no Linux file`);
-    expect(within(screen.getByTestId('download-row-linux')).queryByText(/AppImage/)).toBeNull();
-    expect(filledLinks()).toEqual([]);
+  it('lists every file of the release in one order, whatever the guess', () => {
+    const rows = () => screen.getAllByTestId(/^download-row-(mac|windows|linux|other)$/).map((row) => row.getAttribute('data-testid'));
+    for (const agent of ['mac', 'windows', 'linux', 'linuxArm', 'androidTablet'] as const) {
+      const view = renderAs(agent, WITH_LINUX);
+      expect(rows(), agent).toEqual(['download-row-mac', 'download-row-windows', 'download-row-linux', 'download-row-other']);
+      expect(listedFiles(), agent).toEqual(WITH_LINUX.files.map((file) => file.downloadUrl));
+      view.unmount();
+    }
   });
 
-  it('leaves Linux to its own row, with or without Linux files in the release', () => {
-    const withoutLinux = renderAs('mac', RELEASE_WITHOUT_LINUX);
-    expect(screen.getByTestId('download-row-other')).not.toHaveTextContent('Linux');
-    expect(screen.getByTestId('download-row-linux')).toHaveTextContent('has no Linux file');
-    withoutLinux.unmount();
-    renderAs('mac', releaseFilesOf(LINUX_RELEASE_SOURCES));
-    expect(screen.getByTestId('download-row-other')).toHaveTextContent(/^Other devices/);
-    expect(screen.getByTestId('download-row-other')).not.toHaveTextContent('Linux');
+  it('names the system and size of a quiet file link for assistive technology, and keeps unsigned in view', () => {
+    renderAs('mac', WITH_LINUX);
+    expect(screen.getByTestId('download-file-deb')).toHaveAccessibleName(/^Download \.deb \d/);
+    const row = screen.getByTestId('download-row-windows');
+    expect(within(row).getByText(/unsigned$/).closest('details')).toBeNull();
+    expect(row.querySelector('summary')).toHaveTextContent(/^Windows: /);
   });
 
-  it('gives a Linux visitor three equal outline buttons, deb, rpm and AppImage, once Linux files ship', () => {
-    renderAs('linux', releaseFilesOf(LINUX_RELEASE_SOURCES));
+  it('says a release without Linux files has none, with nothing to open in that row', () => {
+    renderAs('mac', RELEASE_WITHOUT_LINUX);
     const row = screen.getByTestId('download-row-linux');
-    const buttons = within(row).getAllByRole('link');
-    expect(buttons.map((link) => link.getAttribute('data-testid'))).toEqual(['download-file-deb', 'download-file-rpm', 'download-file-appimage']);
-    expect(new Set(buttons.map((link) => link.className)).size).toBe(1);
-    expect(filledLinks()).toEqual([]);
-  });
-
-  it('marks no row for Arm Linux and leads a tablet with the handheld note, keeping every row', () => {
-    const arm = renderAs('linuxArm');
-    expect(markedRows()).toEqual([]);
-    expect(screen.getByTestId('download-shell-linux')).toHaveAttribute('aria-checked', 'true');
-    expect(screen.getAllByTestId(/^download-row-(mac|windows|linux)$/)).toHaveLength(3);
-    arm.unmount();
-    renderAs('androidTablet');
-    expect(screen.getByTestId('download-handheld')).toBeInTheDocument();
-    expect(markedRows()).toEqual([]);
+    expect(row).toHaveTextContent(`${RELEASE_WITHOUT_LINUX.tag} has no Linux file`);
+    expect(row.querySelector('details')).toBeNull();
+    expect(screen.getByTestId('download-row-other')).not.toHaveTextContent('Linux');
   });
 
   it('says an unpublished release is not out yet, on the release line and every row, with no file to check', () => {
@@ -109,7 +110,15 @@ describe('DownloadFilesPage', () => {
     renderAs('mac', unpublished);
     expect(screen.getByTestId('download-release')).toHaveTextContent(/^v9\.0\.0 · not published yet$/);
     expect(screen.getAllByText('not published yet')).toHaveLength(3);
-    expect(screen.queryByTestId('download-check')).toBeNull();
+    expect(listedFiles()).toEqual([]);
+    expect(document.querySelector('details')).toBeNull();
+  });
+
+  it('opens only the row the address names', () => {
+    window.location.hash = '#windows';
+    renderAs('mac', WITH_LINUX);
+    const open = [...document.querySelectorAll('details')].filter((details) => details.open).map((details) => details.getAttribute('data-testid'));
+    expect(open).toEqual(['download-details-windows']);
   });
 
   it('shows every full hash of the release facts in groups of eight, named whole for assistive technology', () => {
@@ -121,21 +130,6 @@ describe('DownloadFilesPage', () => {
     expect([...hashes[0]!.children].map((group) => group.textContent?.length)).toEqual(Array(8).fill(8));
   });
 
-  it('shows only the chosen system once scripts run, and the Linux panel names its three files', () => {
-    renderAs('linux', releaseFilesOf(LINUX_RELEASE_SOURCES));
-    const panel = (shell: string) => screen.getByTestId(`download-check-panel-${shell}`);
-    expect(panel('mac')).not.toBeVisible();
-    expect(panel('windows')).not.toBeVisible();
-    expect(within(panel('linux')).getAllByTestId(/^download-check-file-/).map((file) => file.getAttribute('data-testid'))).toEqual([
-      'download-check-file-deb',
-      'download-check-file-rpm',
-      'download-check-file-appimage',
-    ]);
-    fireEvent.click(screen.getByTestId('download-shell-mac'));
-    expect(panel('mac')).toBeVisible();
-    expect(panel('linux')).not.toBeVisible();
-  });
-
   it('says the release predates build records only when GitHub answered none for every file', () => {
     const { macos, windows, linux } = LINUX_RELEASE_SOURCES;
     const withRecords = (attested: boolean | undefined) => ({
@@ -144,7 +138,7 @@ describe('DownloadFilesPage', () => {
       linux: linux && { ...linux, assets: linux.assets.map((asset) => ({ ...asset, attested })) },
     });
     const none = renderAs('mac', releaseFilesOf(withRecords(false)));
-    expect(screen.getByTestId('download-record-missing')).toHaveTextContent('v9.0.0 was published before');
+    expect(within(screen.getByTestId('download-row-mac')).getByTestId('download-record-missing')).toHaveTextContent('v9.0.0 was published before');
     expect(screen.queryByText(/gh attestation verify/)).toBeNull();
     expect(screen.queryByTestId('download-check-record')).toBeNull();
     none.unmount();
@@ -154,9 +148,9 @@ describe('DownloadFilesPage', () => {
     expect(within(screen.getByTestId('download-check-file-dmg')).getByTestId('download-check-record')).toHaveTextContent('Build record: Unknown');
   });
 
-  it('shows the build-record command only for the recorded files of the chosen system', () => {
+  it('shows the build-record command only for the recorded files', () => {
     renderAs('linux', releaseFilesOf(LINUX_RELEASE_SOURCES));
-    const commands = within(screen.getByTestId('download-check-panel-linux'))
+    const commands = within(screen.getByTestId('download-check-linux'))
       .getAllByText(/gh attestation verify/)
       .map((line) => line.textContent);
     expect(commands).toEqual([

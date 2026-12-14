@@ -17,7 +17,7 @@ const PUBLIC_PAGES = [
   { path: "/changelog/", reads: "gateway-doc-body" },
   { path: "/sample/", reads: "sample-map-size" },
   { path: "/overview/", reads: "download-gnb" },
-  { path: "/download/", reads: "download-check" },
+  { path: "/download/", reads: "download-rows" },
 ] as const;
 
 function listenForProblems(page: Page): string[] {

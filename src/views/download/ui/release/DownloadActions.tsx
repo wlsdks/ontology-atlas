@@ -127,12 +127,11 @@ export function DownloadActions({
     </a>
   ) : null;
 
-  /* The three Linux files need a choice the hero cannot make, so it opens their card. */
+  /* The three Linux files need a choice the hero cannot make, so it opens their page, where they lead. */
   const linuxLink = linuxPrimary ? (
     <Link
       key="linux"
       to="/$locale/download/"
-      hash="linux"
       data-testid={id.cta}
       className={filled}
     >
