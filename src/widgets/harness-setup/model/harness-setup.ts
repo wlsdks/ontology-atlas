@@ -389,14 +389,14 @@ function codexSession(report: HarnessReport): CodexSessionSize | null {
 
 function claudeSessionBytes(report: HarnessReport, rules: ReadonlyMap<string, ScopeDeclaration>): number | null {
   const records = report.analysis.records;
-  const claudeMd = records.find((record) => record.ruleId === 'claude-md');
-  if (!claudeMd) return null;
+  const hasClaudeMd = records.some((record) => record.ruleId === 'claude-md');
   const read = records.filter(
     (record) =>
+      record.ruleId === 'claude-md' ||
       (record.ruleId === 'claude-rules' && !rules.get(record.path)?.declaration) ||
-      (record.ruleId === 'agents-md' && importsAgentsMd(report)),
+      (hasClaudeMd && record.ruleId === 'agents-md' && importsAgentsMd(report)),
   );
-  return read.reduce((sum, record) => sum + record.bytes, claudeMd.bytes);
+  return read.length === 0 ? null : read.reduce((sum, record) => sum + record.bytes, 0);
 }
 
 export function itemHolds(item: SetupItem, key: string | null): boolean {
