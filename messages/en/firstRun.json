@@ -1,6 +1,6 @@
 {
-  "title": "See a Markdown folder as a map",
-  "subtitle": "Atlas draws the concepts written in your files.",
+  "title": "Start with a folder",
+  "subtitle": "Make one for your code, for a customer's organization or from scratch, or open one you have. Atlas draws its documents as a map.",
   "newTitle": "New",
   "openShortTitle": "Open",
   "openTitle": "Open a folder",
@@ -28,7 +28,13 @@
   "example": {
     "title": "How files become a map",
     "body": "The kind in the info block at the top of a file sets its shape",
-    "badge": "Example"
+    "badge": "Example",
+    "row": "Open the example · Online store",
+    "hint": "Read only. Nothing is created on this computer.",
+    "chip": "Example · Online store",
+    "openMine": "Open my folder",
+    "loadFailed": "The example did not load. Try again, or open your own folder.",
+    "retry": "Try again"
   },
   "examples": {
     "sales-pipeline": {

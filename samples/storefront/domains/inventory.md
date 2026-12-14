@@ -20,3 +20,7 @@ The flow has four steps: goods arrive from suppliers and receiving raises the co
 On the map this area has the opposite shape: four things it does, ten things it keeps. Stock looks like "one number" but is really a ledger, physical counts, adjustments and snapshots kept separately, and the moment those four disagree is what a stock incident is. What grows here is not features but things that must be kept distinct.
 
 The most common incident is overselling: two shoppers buying the last item at almost the same moment. It is guaranteed whenever reservation lags behind tracking, so of the four steps, reservation has to be exact first. The boundary: how a sold-out product is shown on screen belongs to the catalog area, physically taking goods off the shelf belongs to fulfillment, and this area guards only the truth of the numbers.
+
+## Open questions
+
+- How long a reserved item stays held when payment never completes.

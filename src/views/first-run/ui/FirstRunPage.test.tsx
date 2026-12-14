@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { bundledSamples, type StaticVaultSource } from '@/entities/docs-vault';
 import { summarizeVaultMap } from '@/shared/lib/vault-folder/map-summary/map-summary';
 
 import { FirstRunPage } from './FirstRunPage';
@@ -753,6 +754,58 @@ describe('FirstRunPage', () => {
       render(<FirstRunPage />);
 
       expect(screen.queryByTestId('recent-vault-list')).toBeNull();
+    });
+  });
+
+  describe('the example', () => {
+    const example = { source: 'storefront' } as StaticVaultSource;
+    afterEach(() => vi.restoreAllMocks());
+    const follows = (first: HTMLElement, second: HTMLElement) =>
+      Boolean(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING);
+
+    it('leads the Open group on a first run, fetches the sample only on the press, and hands it on without opening a folder', async () => {
+      const load = vi.spyOn(bundledSamples, 'load').mockResolvedValue(example);
+      const onOpenExample = vi.fn();
+      render(<FirstRunPage onOpenExample={onOpenExample} />);
+
+      expect(follows(screen.getByTestId('door-example'), screen.getByTestId('door-recent-slot'))).toBe(true);
+      expect(screen.getByTestId('door-example')).toHaveTextContent('hint');
+      expect(load).not.toHaveBeenCalled();
+
+      fireEvent.click(screen.getByTestId('door-example-open'));
+
+      await waitFor(() => expect(onOpenExample).toHaveBeenCalledWith(example));
+      expect(load).toHaveBeenCalledWith('storefront', 'ko');
+      expect(mocks.vault.open).not.toHaveBeenCalled();
+      expect(mocks.vault.openRecent).not.toHaveBeenCalled();
+    });
+
+    it('comes after the known folders', async () => {
+      mocks.vault.recentVaults = [{ id: 'a', handle: { kind: 'directory', name: 'atlas' }, desktopRootPath: '/Users/me/atlas', name: 'atlas', createdAt: 1, lastAccessedAt: 1 }];
+      render(<FirstRunPage onOpenExample={vi.fn()} />);
+
+      expect(follows(await screen.findByTestId('recent-vault-list'), screen.getByTestId('door-example'))).toBe(true);
+    });
+
+    it('says a failed fetch on the door, and Try again asks once more', async () => {
+      vi.spyOn(bundledSamples, 'load').mockResolvedValue(null);
+      const retry = vi.spyOn(bundledSamples, 'retry').mockResolvedValue(example);
+      const onOpenExample = vi.fn();
+      render(<FirstRunPage onOpenExample={onOpenExample} />);
+
+      fireEvent.click(screen.getByTestId('door-example-open'));
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('loadFailed');
+      expect(onOpenExample).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByTestId('door-example-retry'));
+      await waitFor(() => expect(onOpenExample).toHaveBeenCalledWith(example));
+      expect(retry).toHaveBeenCalledWith('storefront', 'ko');
+    });
+
+    it('is not offered when no session can hold it', () => {
+      render(<FirstRunPage />);
+
+      expect(screen.queryByTestId('door-example')).toBeNull();
     });
   });
 });

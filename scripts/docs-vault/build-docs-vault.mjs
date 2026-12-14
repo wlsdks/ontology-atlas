@@ -29,7 +29,9 @@ import {
   STOREFRONT_CONTENT_OUT,
   STOREFRONT_HEADINGS_OUT,
   STOREFRONT_MANIFEST_OUT,
+  storefrontOverlayOut,
 } from './generator/output-paths.mjs';
+import { buildLocaleOverlay, sampleOverlays } from './generator/locale-overlay.mjs';
 import { movedSlugAliases, splitManifestHeadings, trimToRecentSections } from './generator/shipped-shape.mjs';
 import { ensureDir, scanVaultDir } from './generator/vault-scan.mjs';
 
@@ -152,18 +154,37 @@ async function buildStorefrontSample({ check = false } = {}) {
   });
   const { content } = scanned;
   const { manifest, headingsBySlug } = splitManifestHeadings(scanned.manifest);
+  const overlays = [];
+  for (const { locale, directory } of sampleOverlays(SAMPLES_STOREFRONT_DIR)) {
+    const overlayScan = await scanVaultDir(directory, {
+      rootDir: ROOT,
+      publicOutDir: null,
+      check,
+      treeName: 'storefront',
+    });
+    overlays.push(buildLocaleOverlay({
+      baseManifest: scanned.manifest,
+      overlayManifest: overlayScan.manifest,
+      overlayContent: overlayScan.content,
+      locale,
+    }));
+  }
 
   if (check) {
-    await assertStorefrontOutputsCurrent({ manifest, headingsBySlug, content });
-    console.log(`[docs-vault] storefront sample current · ${manifest.docs.length} docs`);
+    await assertStorefrontOutputsCurrent({ manifest, headingsBySlug, content, overlays });
+    console.log(`[docs-vault] storefront sample current · ${manifest.docs.length} docs · overlays ${overlays.map((overlay) => overlay.locale).join(', ') || 'none'}`);
     return;
   }
 
   await writeFile(STOREFRONT_MANIFEST_OUT, JSON.stringify(manifest, null, 2), 'utf8');
   await writeFile(STOREFRONT_HEADINGS_OUT, JSON.stringify(headingsBySlug, null, 2), 'utf8');
   await writeFile(STOREFRONT_CONTENT_OUT, JSON.stringify(content, null, 2), 'utf8');
+  for (const overlay of overlays) {
+    await writeFile(storefrontOverlayOut(overlay.locale), JSON.stringify(overlay, null, 2), 'utf8');
+  }
   console.log(
-    `[docs-vault] storefront sample ${manifest.docs.length} docs → ${path.relative(ROOT, STOREFRONT_MANIFEST_OUT)}`,
+    `[docs-vault] storefront sample ${manifest.docs.length} docs → ${path.relative(ROOT, STOREFRONT_MANIFEST_OUT)}`
+      + overlays.map((overlay) => ` · ${overlay.locale} overlay ${overlay.docs.length} docs`).join(''),
   );
 }
 

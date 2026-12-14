@@ -31,3 +31,8 @@ export const SAMPLES_STOREFRONT_DIR = path.join(ROOT, 'samples', 'storefront');
 export const STOREFRONT_MANIFEST_OUT = path.join(DATA_DIR, 'sample-storefront.manifest.json');
 export const STOREFRONT_HEADINGS_OUT = path.join(DATA_DIR, 'sample-storefront.headings.json');
 export const STOREFRONT_CONTENT_OUT = path.join(DATA_DIR, 'sample-storefront.content.json');
+// A locale overlay of the sample (`samples/storefront/ko/`) ships only its translated documents,
+// laid over the English manifest by slug when the reader's locale asks for it.
+export function storefrontOverlayOut(locale) {
+  return path.join(DATA_DIR, `sample-storefront.${locale}.json`);
+}

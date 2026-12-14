@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "
 import { CircleHelp, FolderPlus } from "lucide-react";
 import { Link } from '@/shared/ui/routing/link';
 import { useTranslations } from "use-intl";
+import type { StaticVaultSource } from "@/entities/docs-vault";
 import type { LocalFsHandleRecord } from "@/entities/local-fs-handle";
 import { useLocalVault } from "@/entities/vault-session";
 import { DoorRecentVaultList, recentVaultRowKey } from "@/features/vault-switch";
@@ -19,6 +20,7 @@ import { AtlasIcon } from "@/shared/ui/atlas-icon/atlas-icon";
 import { BrandMark } from "@/shared/ui/marks/brand-mark";
 import { Button, Dialog, IconButton } from '@/shared/ui';
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
+import { DoorExampleRow } from "./DoorExampleRow";
 import { DoorKey } from "./DoorKey";
 import { DOOR_STARTERS, DoorStarterCards, type DoorStarter } from "./DoorStarterCards";
 import { DoorStage, type DoorPreview } from "./DoorStage";
@@ -35,9 +37,11 @@ const SECTION_HEADING = "text-body font-[var(--font-weight-strong)] text-[color:
  * recent folders beside Browse; New is three starters, Code, FDE and Empty: Code explains itself
  * before its picker, FDE and Empty open their creation step. The stage draws the active recent
  * folder's last map, the starter being previewed or created, or on a true first run an example
- * map, always captioned as one: a bundled demo would read as the person's own data.
+ * map, always captioned as one: a bundled demo would read as the person's own data. With
+ * `onOpenExample`, Open also offers the bundled example, first on a true first run and after the
+ * known folders otherwise; the session that receives it holds it in memory, read only.
  */
-export function FirstRunPage() {
+export function FirstRunPage({ onOpenExample }: { onOpenExample?: (example: StaticVaultSource) => void } = {}) {
   const [chooserHelpOpen, setChooserHelpOpen] = useState(false);
   const t = useTranslations("firstRun");
   const tBriefing = useTranslations("gitBriefing");
@@ -222,9 +226,12 @@ export function FirstRunPage() {
     </section>
   );
 
+  const exampleRow = onOpenExample ? <DoorExampleRow busy={busy} onOpen={onOpenExample} /> : null;
+
   const openSection = firstRun ? (
     <section aria-labelledby="door-open-heading" className="flex flex-col gap-1.5">
       <h2 id="door-open-heading" className={cn(SECTION_HEADING, "flex h-7 shrink-0 items-center")}>{t("openShortTitle")}</h2>
+      {exampleRow}
       <RecentSlotPlaceholder
         note={t("recentNote")}
         footer={
@@ -279,6 +286,7 @@ export function FirstRunPage() {
         onForgetAll={(records) => void vault.forgetRecent(records)}
         onLocate={() => void handleOpen()}
       />
+      {exampleRow}
     </section>
   );
 

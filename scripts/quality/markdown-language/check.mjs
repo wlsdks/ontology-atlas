@@ -95,7 +95,7 @@ export function runMarkdownLanguageCheck({ root = process.cwd(), json = false } 
   } else {
     console.log(
       `[markdown-language] scanned ${audit.scannedFiles} canonical files · `
-      + `${audit.allowedLocaleLines} display_ko lines · ${audit.localeTemplateFiles} Korean template files · `
+      + `${audit.allowedLocaleLines} display_ko lines · ${audit.localeTemplateFiles} Korean template files · ${audit.localeSampleFiles} sample overlay files · `
       + `${audit.localizedReadmeFiles} localized READMEs · ${audit.localizedGuideFiles} localized guide chapters · ${audit.languageSwitcherLines} language switcher lines`,
     );
     for (const [scopeName, scope] of Object.entries(audit.scopes)) {

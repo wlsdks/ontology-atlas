@@ -37,6 +37,28 @@ test('allows the intentionally Korean vault template as locale content', () => {
   assert.equal(result.localeTemplateFiles, 1);
 });
 
+test('allows a bundled sample overlay in a reader language, and not the sample itself', () => {
+  assert.equal(classifyMarkdownPath('samples/storefront.ko/storefront.md').kind, 'locale-sample');
+  assert.equal(classifyMarkdownPath('samples/storefront.ko/domains/order.md').kind, 'locale-sample');
+  // The English sample beside the overlay, an `.en` folder, and a locale-looking folder inside the sample stay canonical.
+  for (const path of [
+    'samples/storefront/storefront.md',
+    'samples/storefront/domains/order.md',
+    'samples/storefront.en/storefront.md',
+    'samples/storefront/ko/order.md',
+    'samples/ko/storefront.md',
+  ]) {
+    assert.equal(classifyMarkdownPath(path).kind, 'canonical', path);
+  }
+
+  const result = auditMarkdownEntries([
+    { path: 'samples/storefront.ko/storefront.md', content: '# 온라인 쇼핑몰\n실제 회사가 아닙니다.\n' },
+    { path: 'samples/storefront/storefront.md', content: '# 온라인 쇼핑몰\n' },
+  ]);
+  assert.equal(result.localeSampleFiles, 1);
+  assert.deepEqual(result.violations.map(({ path }) => path), ['samples/storefront/storefront.md']);
+});
+
 test('allows the three localized root READMEs as locale content, and no other path', () => {
   for (const path of ['README.ko.md', 'README.ja.md', 'README.zh.md']) {
     assert.equal(classifyMarkdownPath(path).kind, 'localized-readme', path);

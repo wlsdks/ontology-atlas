@@ -15,6 +15,7 @@ import {
   STOREFRONT_CONTENT_OUT,
   STOREFRONT_HEADINGS_OUT,
   STOREFRONT_MANIFEST_OUT,
+  storefrontOverlayOut,
 } from './output-paths.mjs';
 import { walk } from './vault-scan.mjs';
 
@@ -117,12 +118,15 @@ export async function assertOutputsCurrent({
   }
 }
 
-export async function assertStorefrontOutputsCurrent({ manifest, headingsBySlug, content }) {
+export async function assertStorefrontOutputsCurrent({ manifest, headingsBySlug, content, overlays = [] }) {
   const issues = [];
   for (const issue of [
     await jsonOutputIssue(STOREFRONT_MANIFEST_OUT, manifest, comparableManifest),
     await jsonOutputIssue(STOREFRONT_HEADINGS_OUT, headingsBySlug),
     await jsonOutputIssue(STOREFRONT_CONTENT_OUT, content),
+    ...(await Promise.all(
+      overlays.map((overlay) => jsonOutputIssue(storefrontOverlayOut(overlay.locale), overlay, comparableManifest)),
+    )),
   ]) {
     if (issue) issues.push(issue);
   }
