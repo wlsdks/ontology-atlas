@@ -113,15 +113,15 @@ function ConnectCodeFolderSegment({ full, short, nodes, vaultHandle, onSelectNod
 /**
  * The whole line where the toolbar has room for it beside the agent surface, a short form where it has
  * less, and only the count (or the icon) where it has least. It never hides: it is the map's entry to
- * Changes, and the agent surface keeps the top row because each form is narrower than the room the
- * toolbar leaves at that width; where it is narrowest the search label has already folded to its icon.
+ * Changes. Below 44rem the search label has folded to its icon, which frees the count's room, so the
+ * agent surface keeps the top row at the app's smallest window with the concept list open.
  */
 function ToolbarWidthText({ full, short, least }: { full: string; short: string; least: string | null }) {
   return (
     <>
       <span aria-hidden className="hidden @min-[60rem]/map-toolbar:inline">{full}</span>
-      <span aria-hidden className="hidden @min-[32rem]/map-toolbar:inline @min-[60rem]/map-toolbar:hidden">{short}</span>
-      {least !== null ? <span aria-hidden className="tabular-nums @min-[32rem]/map-toolbar:hidden">{least}</span> : null}
+      <span aria-hidden className="hidden @min-[50rem]/map-toolbar:inline @min-[60rem]/map-toolbar:hidden">{short}</span>
+      {least !== null ? <span aria-hidden className="tabular-nums @min-[50rem]/map-toolbar:hidden">{least}</span> : null}
     </>
   );
 }

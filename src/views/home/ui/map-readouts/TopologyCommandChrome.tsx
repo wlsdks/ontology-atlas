@@ -53,10 +53,10 @@ const VIEW_MENU_RECENT_SETS = 2;
 const NO_DOCS: readonly VaultDoc[] = [];
 /**
  * Where the toolbar is narrow (the app's smallest window with the concept list open), the search
- * label folds to its icon and shortcut before the recheck line gives up any words; its accessible
- * name and title stay.
+ * label folds to its icon and shortcut, so the recheck line's count keeps its seat and the agent
+ * surface its row; the search keeps its accessible name and title.
  */
-const SEARCH_LABEL_FOLD_CLASS = "@max-[40rem]/map-toolbar:[&_[data-testid=topology-concept-search]_[data-chip-label]]:hidden";
+const SEARCH_LABEL_FOLD_CLASS = "@max-[44rem]/map-toolbar:[&_[data-testid=topology-concept-search]_[data-chip-label]]:hidden";
 
 interface TopologyCommandChromeProps {
   /** The code-coverage fact; the folder popover carries it while the map's corner has no room. */
