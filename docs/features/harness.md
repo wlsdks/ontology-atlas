@@ -155,8 +155,8 @@ than one entry), a missing script or a tag (a hook two files define carries
 `harness.scopes.tag.twoFilesClaude` or `harness.scopes.tag.twoFilesCodex`), and its folder only
 when it differs from the file's other rows. The event and every matcher as written are the row's
 title and wait in the detail. A file that is not valid JSON or cannot be opened keeps its heading
-with the reason. On Guardrails and Checks, under the lead,
-one quiet line counts the hooks listed under this computer's own settings
+with the reason. On Guardrails under the lead, and on Checks atop
+the Edit stage's list, one quiet line counts the hooks listed under this computer's own settings
 (`harness.guardrails.outside`) and says which group holds them, with Show, which selects the first.
 The detail for a hook opens with one plain sentence of when it runs and what it may stop, built
 from its event and matcher (`lib/hook-sentence.ts`), then who it applies to, and whether the script

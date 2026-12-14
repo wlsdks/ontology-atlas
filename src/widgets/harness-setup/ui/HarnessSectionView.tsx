@@ -445,16 +445,16 @@ export function HarnessSectionView({
       <ChecksPathView
         report={report}
         header={header}
-        notices={
-          <>
-            {outsideLine}
-            {problems}
-          </>
-        }
+        notices={problems}
         titleId={titleId}
         columnsClassName={columnsClassName}
         edit={{
-          list: nothingUnderFilter ? table : <div className="flex flex-col">{categories.map(groupBlock)}</div>,
+          list: (
+            <>
+              {outsideLine}
+              {nothingUnderFilter ? table : <div className="flex flex-col">{categories.map(groupBlock)}</div>}
+            </>
+          ),
           detail,
           count: hooks ? categorySize(hooks) : 0,
           empty: everythingAbsent && !scopesReading,

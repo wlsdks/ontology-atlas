@@ -195,11 +195,12 @@ test.describe("Where settings live", () => {
     await expect(line).toContainText("훅 1개");
     expect(await lineCount(guardrails)).toBe(await userRows(guardrails));
 
-    /* Checks lists the Stop hook, so its line counts that one. */
+    /* Checks lists the Stop hook in its Edit stage, so that stage's line counts that one. */
     await page.getByTestId("harness-tool-chip").getByRole("combobox").click();
     await page.getByRole("option", { name: "전체", exact: true }).click();
     await page.goto("/ko/architecture/?view=checks");
     const checks = section(page, "checks");
+    await checks.locator("#checks-stage-edit").click();
     await expect(checks.getByTestId("harness-outside-hooks")).toContainText("훅 1개", { timeout: 60_000 });
     expect(await lineCount(checks)).toBe(await userRows(checks));
 
