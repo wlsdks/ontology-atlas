@@ -15,7 +15,7 @@ created_by: "agent:unknown"
 
 Lets a visitor of the website compare the macOS, Windows and Linux files of one release, read what each needs and how far it is trusted, and decide whether to install the desktop app, on one page. The website opens no folder; the app is the only place Atlas works on a person's files.
 
-The page leads with the one file for the visitor's system, or with the sample map and the reason where no file of the release runs (`src/views/download/ui/files/LeadFile.tsx:L31-L42`). Below it every file stands in one list whose order never depends on that guess (`src/views/download/ui/files/DownloadFilesPage.tsx:L16`). Each system's row opens in place to what the system says when the file is opened, how a newer version arrives and how to check the file; the Windows row says its beta is unsigned while still closed.
+Each system has one row, in the same order whatever computer the visitor uses (`src/views/download/ui/files/DownloadFilesPage.tsx:L14`). Under its requirement each row says what the system does when the file is opened, then how a newer version arrives, and both come before its button: the Windows row says its beta is unsigned and does not update itself (`src/views/download/ui/files/PlatformRow.tsx:L19-L24`).
 
 ## Includes
 

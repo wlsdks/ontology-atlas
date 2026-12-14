@@ -1,9 +1,13 @@
-import { Fragment, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
+import { cn } from '@/shared/lib/cn';
+import { useHydrated } from '@/shared/lib/render-timing/use-hydrated';
+import { SegmentedControl } from '@/shared/ui/fields/segmented-control';
 import {
   buildRecordCommand,
   checksumCommand,
   filesFor,
+  PLATFORM_NAME,
   type BuildRecord,
   type ChecksumShell,
   type ReleaseFile,
@@ -11,7 +15,10 @@ import {
 } from '../../lib/release/release-files';
 import { formatAssetSize } from '../../lib/release/release-state';
 import { CopyAction } from './CopyAction';
+import { NotInRelease } from './NotInRelease';
 
+const CHECK_TITLE_ID = 'download-check-title';
+const SHELLS: readonly ChecksumShell[] = ['mac', 'windows', 'linux'];
 /** A 64-character hash reads as eight groups of eight, four to a line below `sm`. */
 const HASH_GROUP_LENGTH = 8;
 /** A program's name, the same in every language. */
@@ -28,28 +35,97 @@ function hashGroups(hash: string): string[] {
 }
 
 /**
- * One system's files, each with the command that prints its SHA-256 and the hash to compare. A
- * build-record command is shown only for a file GitHub recorded, since it fails for any other. When
- * GitHub answered "none" for every file of the release, one sentence says why instead.
+ * "Check your download": one panel per system, each file with the command that prints its SHA-256 and
+ * the hash to compare. A build-record command is shown only for a file GitHub recorded, since it fails
+ * for any other. When GitHub answered "none" for every file, the build-record fact is left out and one
+ * sentence says why. With scripts off every panel stands stacked; with them, the control shows one.
  */
-export function FileChecks({ release, shell }: { release: ReleaseFiles; shell: ChecksumShell }) {
+export function FileCheckSection({ release, visitorShell }: { release: ReleaseFiles; visitorShell: ChecksumShell }) {
   const t = useTranslations('download.files.check');
+  const hydrated = useHydrated();
+  const [chosenShell, setChosenShell] = useState<ChecksumShell | null>(null);
+  const shell = chosenShell ?? visitorShell;
+  if (!release.published) return null;
   const noneRecorded = release.files.every((file) => file.record === 'none');
+
   return (
-    <div data-testid={`download-check-${shell}`} className="flex min-w-0 flex-col gap-4">
-      <div className="max-w-[var(--measure-prose)]">
-        <h4 className="text-title leading-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">{t('title')}</h4>
-        <p className="mt-1.5 break-keep text-body-lg leading-body-lg text-[color:var(--color-text-secondary)] [text-wrap:pretty]">{t('lead')}</p>
-      </div>
-      {filesFor(release, shell).map((file) => (
-        <FileCheck key={file.fileName} file={file} shell={shell} showRecord={!noneRecorded} />
+    <section aria-labelledby={CHECK_TITLE_ID} data-testid="download-check" className="mt-16 min-w-0">
+      <h2
+        id={CHECK_TITLE_ID}
+        className="text-display leading-display font-[var(--font-weight-strong)] tracking-[var(--tracking-display)] text-[color:var(--color-text-primary)] [text-wrap:balance]"
+      >
+        {t('title')}
+      </h2>
+      <p className="mt-3 max-w-[var(--measure-prose)] break-keep text-title leading-title text-[color:var(--color-text-secondary)] [text-wrap:pretty]">{t('lead')}</p>
+
+      {hydrated ? (
+        <SegmentedControl
+          labelledBy={CHECK_TITLE_ID}
+          className="mt-7"
+          value={shell}
+          onChange={setChosenShell}
+          options={SHELLS.map((value) => ({ value, label: PLATFORM_NAME[value], testId: `download-shell-${value}` }))}
+          testId="download-shell"
+        />
+      ) : null}
+      {SHELLS.map((panelShell) => (
+        <ShellPanel
+          key={panelShell}
+          release={release}
+          shell={panelShell}
+          hidden={hydrated && panelShell !== shell}
+          titled={!hydrated}
+          showRecord={!noneRecorded}
+        />
       ))}
       {noneRecorded ? (
-        <p data-testid="download-record-missing" className="max-w-[var(--measure-prose)] text-body-lg leading-body-lg text-[color:var(--color-text-secondary)] [text-wrap:pretty]">
+        <p data-testid="download-record-missing" className="mt-4 max-w-[var(--measure-prose)] text-body-lg leading-body-lg text-[color:var(--color-text-secondary)] [text-wrap:pretty]">
           {t('recordMissing', { tag: release.tag })}
         </p>
       ) : null}
-    </div>
+    </section>
+  );
+}
+
+function ShellPanel({
+  release,
+  shell,
+  hidden,
+  titled,
+  showRecord,
+}: {
+  release: ReleaseFiles;
+  shell: ChecksumShell;
+  hidden: boolean;
+  /** Without the control, each stacked panel names its system. */
+  titled: boolean;
+  showRecord: boolean;
+}) {
+  const files = filesFor(release, shell);
+  const titleId = `download-check-panel-${shell}-name`;
+  return (
+    <section aria-labelledby={titleId} data-testid={`download-check-panel-${shell}`} hidden={hidden} className="mt-5">
+      <h3
+        id={titleId}
+        className={cn('mb-3 text-title leading-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]', !titled && 'sr-only')}
+      >
+        {PLATFORM_NAME[shell]}
+      </h3>
+      {files.length === 0 ? (
+        <NotInRelease
+          tag={release.tag}
+          platform={PLATFORM_NAME[shell]}
+          testId={`download-check-panel-${shell}-missing`}
+          className="max-w-[var(--measure-prose)] text-body-lg leading-body-lg text-[color:var(--color-text-secondary)] [text-wrap:pretty]"
+        />
+      ) : (
+        <div className="flex flex-col gap-4">
+          {files.map((file) => (
+            <FileCheck key={file.fileName} file={file} shell={shell} showRecord={showRecord} />
+          ))}
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -113,20 +189,12 @@ function CheckStep({ number, instruction, children }: { number: number; instruct
   );
 }
 
-/**
- * A command wraps instead of scrolling: a scrolled line hides its end, where the repository is named.
- * A flag stays whole, since a line may otherwise break after its hyphen.
- */
+/** A command wraps instead of scrolling: a scrolled line hides its end, where the repository is named. */
 function Command({ text, subject }: { text: string; subject: string }) {
   return (
     <>
       <code className="min-w-0 whitespace-pre-wrap font-mono text-body leading-body text-[color:var(--color-text-primary)] [overflow-wrap:anywhere]">
-        {text.split(' ').map((word, index) => (
-          <Fragment key={index}>
-            {index > 0 ? ' ' : null}
-            {word.startsWith('-') ? <span className="whitespace-nowrap">{word}</span> : word}
-          </Fragment>
-        ))}
+        {text}
       </code>
       <CopyAction text={text} subject={subject} />
     </>
