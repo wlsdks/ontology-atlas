@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Changed — `find_backlinks` keeps who names whom (2026-12-14)
+
+- `find_backlinks` keeps a table of which document each relation key names, made once
+  for as long as the vault reads the same, and looks its target up there instead of
+  resolving every reference of every document again. Answers are unchanged. On a
+  50,000-node vault a repeated call takes about 90 ms of CPU, from about 190, and the
+  server holds about 10 MB more while the table is kept.
+
 ### Changed — a body search lowers text with less work (2026-12-13)
 
 - The first `list_concepts({ mentions })` lowers each body by copying ASCII runs and

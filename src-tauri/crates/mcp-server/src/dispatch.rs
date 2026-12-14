@@ -73,6 +73,11 @@ impl<'a> CallContext<'a> {
         self.session.vault_counts()
     }
 
+    /// Who names whom through relation keys, kept beside the document cache.
+    pub fn referrer_table(&self) -> &crate::tools::KeptForReads<vault_document::ReferrerTable> {
+        self.session.referrer_table()
+    }
+
     /// The validation's checks kept beside the document cache.
     pub fn kept_checks(&self) -> &crate::tools::KeptChecks {
         self.session.kept_checks()

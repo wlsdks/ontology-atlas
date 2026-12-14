@@ -56,6 +56,8 @@ struct ReadCounts {
     body_reads: usize,
     /// Times `list_concepts`'s whole-vault counts were made rather than reused.
     vault_counts_made: usize,
+    /// Times `find_backlinks`'s table of who names whom was made rather than reused.
+    referrer_tables_made: usize,
     /// Times the validation's checks were made rather than reused.
     checks_made: usize,
     /// Wiki pages judged rather than reused.
@@ -70,6 +72,7 @@ fn read_counts(context: &CallContext<'_>) -> Result<ToolOutput, ToolError> {
         body_reads: vault_document::body_reads(),
         checks_made: context.kept_checks().made(),
         vault_counts_made: context.vault_counts().made(),
+        referrer_tables_made: context.referrer_table().made(),
         wiki_pages_judged: context.kept_page_checks().judged_pages(),
     })
 }

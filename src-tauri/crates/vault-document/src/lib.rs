@@ -50,7 +50,7 @@ mod validation;
 mod vault_issues;
 mod walk_notice;
 
-pub use backlinks::{find_backlinks, AmbiguousReferences, Backlink};
+pub use backlinks::{AmbiguousReferences, Backlink, ReferrerTable};
 pub use body_delivery::{
     describe_body_delivery, summary_excerpt, BodyDelivery, BodyInfo, BodyMode, EXCERPT_MAX_CHARS,
     FULL_BODY_MAX_CHARS, FULL_BODY_MAX_DOCUMENTS, SUMMARY_MAX_CHARS,
