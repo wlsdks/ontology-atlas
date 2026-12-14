@@ -26,16 +26,12 @@ const FORBIDDEN_BINDINGS = [
 /**
  * The only files outside the entity that may take bundled JSON statically. Anything else would put
  * the bundled vault back into every route's first load (docs/DECISIONS.md, 2026-07-28, 2026-08-30).
- * `resolveStaticVaultSource` carries all five files and runs only at build time; `dogfoodManifest` is
- * the one manifest `/download` draws before first paint.
+ * `resolveStaticVaultSource` carries all five files and runs only at build time.
  */
 const STATIC_IMPORTERS: Record<string, Set<string>> = {
   resolveStaticVaultSource: new Set([
     path.join('src', 'views', 'gateway-doc', 'lib', 'read-vault-doc.ts'),
     path.join('src', 'views', 'sample-map', 'lib', 'read-sample-census.ts'),
-  ]),
-  dogfoodManifest: new Set([
-    path.join('src', 'features', 'vault-ontology', 'model', 'use-dogfood-insight.ts'),
   ]),
 };
 
