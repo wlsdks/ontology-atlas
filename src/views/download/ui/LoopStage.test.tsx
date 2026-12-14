@@ -20,11 +20,11 @@ const page = () => (
 );
 
 describe('LoopStage', () => {
-  it('lists the four steps in order, each a heading over its body with its own capture', () => {
+  it('lists the four steps in order, each a numbered heading over its body with its own capture', () => {
     render(page());
 
     const list = screen.getByRole('list', { name: enMessages.download.loop.listLabel });
-    expect([...list.querySelectorAll('h3')].map((heading) => heading.textContent)).toEqual(ROWS.map(([id]) => rows[id].title));
+    expect([...list.querySelectorAll('h3')].map((heading) => heading.textContent)).toEqual(ROWS.map(([id], index) => `${index + 1}${rows[id].title}`));
     for (const [id, file] of ROWS) {
       const row = screen.getByTestId(`gateway-loop-row-${id}`);
       expect(row).toHaveTextContent(rows[id].body);

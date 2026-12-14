@@ -4,16 +4,24 @@
  */
 
 /*
- * The first screen: the claim with the download beside it, then one window of the app, the page
- * column wide (1040px at 1440, 0.84 of the capture), so the app's words stay legible. The window's
- * frame keeps `--overview-hero-crop` of the capture's height, taking the empty map above the panel
- * and below the legend in their 45:55 proportion, so the whole window and its steps fit a 900px
- * first view. Below `md` the picture is the panel's 342×400 cut at 1:1, under the download.
+ * The Overview reads as one column no wider than `--overview-column-max`, the capture's own width:
+ * past it the origin grows instead, so the nav, the claim, the window and every part below share
+ * one left edge and one right edge on a wide screen.
  */
 .gateway-page {
-  --overview-hero-crop: 0.92;
-  --overview-column: min(calc(100vw - 2 * var(--gateway-origin)), var(--gateway-page-max));
+  --gateway-origin: max(
+    clamp(32px, calc(72px + (100vw - 1040px) * 0.32), calc(var(--gateway-gutter) * 1px)),
+    calc((100vw - var(--overview-column-max)) / 2)
+  );
+  --overview-column: calc(100vw - 2 * var(--gateway-origin));
 }
+
+/*
+ * The first screen: the claim with the download beside it, then one window of the app, the column
+ * wide (1040px at 1440, 0.84 of the capture), so the app's words stay legible. The capture is
+ * 1240×664, so the whole window and its steps fit a 900px first view uncropped. Below `md` the
+ * picture is the panel's 342×400 cut at 1:1, under the download.
+ */
 
 /*
  * The head's three parts: the claim, its lead and the download. On a phone they stack, the claim a
@@ -58,25 +66,22 @@
   aspect-ratio: 344 / 402;
 }
 
-/* The frame crops the stage; the stage keeps the capture's own ratio, so every layer stays put. */
-.overview-hero-frame {
-  aspect-ratio: 1240 / calc(720 * var(--overview-hero-crop));
-}
-
-.overview-hero-frame > .overview-hero-stage {
-  translate: 0 calc((1 - var(--overview-hero-crop)) * -45%);
-}
-
 /*
- * A page that will play paints the play's first frame (`HERO_MOTION_START`), the resting map alone,
- * so the play begins without a jump; reduced motion and a page without scripts keep the last frame.
+ * A page that will play paints the play's first frame (`heroMotionStart`), the resting map with its
+ * surfaces whole, so the play begins without a jump; reduced motion and a page without scripts keep
+ * the last frame.
  */
 @media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
   .overview-hero-motion :is([data-hero-layer="open"], [data-hero-layer="panel"], [data-hero-layer="changed"]) {
     opacity: 0;
   }
 
+  .overview-hero-motion [data-hero-layer="restChrome"] {
+    opacity: 1;
+  }
+
   .overview-hero-motion [data-hero-layer="step"] {
+    opacity: 1;
     transform: scaleX(0);
   }
 }
@@ -86,7 +91,7 @@
   .overview-hero-head {
     width: auto;
     margin-inline: var(--gateway-origin);
-    padding-top: 2.5rem;
+    padding-top: 2rem;
   }
 
   .overview-hero-title {
@@ -100,7 +105,7 @@
 
   .overview-hero-window {
     width: var(--overview-column);
-    margin-top: 2.5rem;
+    margin-top: 1.5rem;
   }
 }
 
@@ -156,9 +161,9 @@
 }
 
 /*
- * A loop tile's crop of a whole window: the capture as large as the tile lets its focus width fit,
- * never past 1:1, with the focus point at the tile's centre. The tile keeps one ratio, so the four
- * crops share a height.
+ * A loop tile's crop of a whole window: exactly the `--crop-*` rectangle at every tile width, so
+ * its edges stay where they were chosen to fall clear of words. The tile keeps one ratio, so the
+ * four crops share a height.
  */
 .overview-crop {
   container-type: inline-size;
@@ -168,13 +173,13 @@
 }
 
 .overview-crop > img {
-  --crop-scale: min(1px, 100cqw / var(--focus-width));
+  --crop-scale: calc(100cqw / var(--crop-width));
   position: absolute;
   max-width: none;
   width: calc(1336 * var(--crop-scale));
   height: auto;
-  left: calc(50cqw - var(--focus-x) * var(--crop-scale));
-  top: calc(100cqw * 150 / 508 - var(--focus-y) * var(--crop-scale));
+  left: calc(-1 * var(--crop-x) * var(--crop-scale));
+  top: calc(-1 * var(--crop-y) * var(--crop-scale));
 }
 
 /* One gap between the page's parts; the hero opens the page and gives its own up. */

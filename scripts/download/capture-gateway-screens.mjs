@@ -19,7 +19,7 @@
  *   pnpm gateway:capture -- --base-url=http://127.0.0.1:3198 [--only=library,hero-window] [--locales=ko,en] [--out=public/gateway]
  *
  * The Overview's pictures (`--only=hero-window,start-map,concept-file,start-path`, ko and en):
- * `hero-window` is the map of this repository in a 1240×720 window with Meaning write safety open,
+ * `hero-window` is the map of this repository in a 1240×664 window with Meaning write safety open,
  * and the same shot cut to its panel for a phone (`hero-window-narrow`); the run fails unless the
  * window holds at least two amber-ringed concepts and the panel's line that the code changed after
  * the document, and unless the phone cut holds the panel's kind line, title, definition, code line
@@ -76,7 +76,7 @@ const REFUND_THRESHOLD = "organization/decisions/refund-threshold";
 const CHANGED_CONCEPT = "capability:meaning-write-safety";
 const CHANGED_CONCEPT_FILE = "capabilities/meaning-write-safety.md";
 /** The hero window, the width the Overview shows it at most (`HERO_PICTURES.window` in `gateway-screens.ts`). */
-const HERO_VIEWPORT = { width: 1240, height: 720 };
+const HERO_VIEWPORT = { width: 1240, height: 664 };
 /** The phone's cut of the hero: the open panel, at 1:1 on a 390px screen. */
 const HERO_NARROW = { width: 342, height: 400 };
 /** The least amber-ringed concepts the hero window must hold, or its claim shows nothing. */
@@ -155,13 +155,15 @@ const SCREENS = [
       await stillMap(page);
       const rest = await heroMarks(page);
       const restShot = await page.screenshot();
+      const ringed = await ringedOnPicture(page, restShot, rest.drawn);
+      console.log(`hero-motion: ringed on the resting map: ${ringed.map((node) => node.label ?? node.id).join(", ")}`);
       await selectOnRestingMap(page, CHANGED_CONCEPT);
       await page.getByTestId("map-detail-panel-code-changed").waitFor();
       await page.evaluate(() => document.activeElement?.blur());
       await page.waitForTimeout(500);
       const open = await heroMarks(page);
       const checked = await checkHeroWindow(page);
-      return { ...checked, motion: { facts: heroMotionFacts(rest, open), restShot } };
+      return { ...checked, motion: { facts: heroMotionFacts(rest, open, ringed), restShot } };
     },
   },
   {
@@ -280,8 +282,9 @@ async function checkHeroWindow(page) {
  * resting window stays put while the map moves, and the open panel with its line that the code
  * changed after the document.
  */
-function heroMotionFacts(rest, open) {
+function heroMotionFacts(rest, open, ringed) {
   if (!rest.target || !open.target || !open.panel || !open.changed) throw new Error("hero-motion: the concept, its panel or its changed line is missing");
+  if (!ringed.some((node) => node.id === CHANGED_CONCEPT)) throw new Error(`hero-motion: ${CHANGED_CONCEPT} wears no amber ring on the resting map`);
   const scale = open.camera.scale / rest.camera.scale;
   const shift = { x: open.target.x - scale * rest.target.x, y: open.target.y - scale * rest.target.y };
   for (const node of rest.stale) {
@@ -290,17 +293,90 @@ function heroMotionFacts(rest, open) {
     const error = Math.hypot(scale * node.x + shift.x - moved.x, scale * node.y + shift.y - moved.y);
     if (error > 2) throw new Error(`hero-motion: the camera step misplaces ${node.id} by ${error.toFixed(1)}px`);
   }
-  const inView = (node) => node.x >= 0 && node.x <= HERO_VIEWPORT.width && node.y >= 0 && node.y <= HERO_VIEWPORT.height;
   const round = (value) => Math.round(value * 1000) / 1000;
+  // A surface in both pictures stays put; one only the resting map draws gives way as the map opens.
+  const same = (a, b) => Math.abs(a.x - b.x) <= 2 && Math.abs(a.y - b.y) <= 2 && Math.abs(a.width - b.width) <= 2 && Math.abs(a.height - b.height) <= 2;
   return {
     window: HERO_VIEWPORT,
-    stale: rest.stale.filter(inView).map(({ x, y }) => ({ x, y })),
+    stale: ringOrder(ringed, CHANGED_CONCEPT).map(({ x, y }) => ({ x, y })),
     target: { x: rest.target.x, y: rest.target.y },
     camera: { scale: round(scale), x: round(shift.x), y: round(shift.y) },
     panel: open.panel,
     changed: open.changed,
-    chrome: rest.chrome,
+    chrome: rest.chrome.filter((rect) => open.chrome.some((other) => same(rect, other))),
+    restChrome: rest.chrome.filter((rect) => !open.chrome.some((other) => same(rect, other))),
   };
+}
+
+/**
+ * The ringed concepts in the order the play sets them down: cluster by cluster, each cluster round
+ * its own centre, the pressed concept's cluster last and the pressed concept the very last.
+ * Clusters are single-link groups within 90px. O(n²) over a dozen or two concepts.
+ */
+function ringOrder(ringed, lastId) {
+  const clusters = [];
+  for (const node of ringed) {
+    const near = clusters.filter((cluster) => cluster.some((other) => Math.hypot(other.x - node.x, other.y - node.y) <= 90));
+    const merged = [node, ...near.flat()];
+    for (const cluster of near) clusters.splice(clusters.indexOf(cluster), 1);
+    clusters.push(merged);
+  }
+  const centre = (cluster) => ({ x: cluster.reduce((sum, node) => sum + node.x, 0) / cluster.length, y: cluster.reduce((sum, node) => sum + node.y, 0) / cluster.length });
+  const holdsLast = (cluster) => cluster.some((node) => node.id === lastId);
+  const ordered = clusters.sort((a, b) => Number(holdsLast(a)) - Number(holdsLast(b)) || centre(a).x - centre(b).x);
+  return ordered.flatMap((cluster) => {
+    const middle = centre(cluster);
+    const around = [...cluster].sort((a, b) => Math.atan2(a.y - middle.y, a.x - middle.x) - Math.atan2(b.y - middle.y, b.x - middle.x));
+    return [...around.filter((node) => node.id !== lastId), ...around.filter((node) => node.id === lastId)];
+  });
+}
+
+/**
+ * The concepts the resting picture draws an amber ring round, read from its pixels, so the play
+ * rings exactly what the map drew whatever view drew it: each warm amber pixel near a concept counts
+ * for the nearest one, and a concept is ringed when its pixels surround it on at least three sides.
+ */
+async function ringedOnPicture(page, shot, drawn) {
+  return page.evaluate(
+    async ({ data, nodes }) => {
+      // The app's content policy refuses a data: fetch, so the bytes are decoded here.
+      const bytes = Uint8Array.from(atob(data), (char) => char.charCodeAt(0));
+      const bitmap = await createImageBitmap(new Blob([bytes], { type: "image/png" }));
+      const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+      const context = canvas.getContext("2d");
+      context.drawImage(bitmap, 0, 0);
+      const { width, height } = canvas;
+      const pixels = context.getImageData(0, 0, width, height).data;
+      const scale = width / window.innerWidth;
+      const reach = 14 * scale;
+      const sides = nodes.map(() => new Set());
+      const counts = nodes.map(() => 0);
+      for (let y = 0; y < height; y += 1) {
+        for (let x = 0; x < width; x += 1) {
+          const at = (y * width + x) * 4;
+          const red = pixels[at];
+          const green = pixels[at + 1];
+          const blue = pixels[at + 2];
+          if (!(red > 150 && green > 100 && blue < 120 && red - blue > 70 && red >= green)) continue;
+          let best = -1;
+          let bestDistance = reach;
+          for (let index = 0; index < nodes.length; index += 1) {
+            const distance = Math.hypot(nodes[index].x * scale - x, nodes[index].y * scale - y);
+            if (distance < bestDistance) {
+              bestDistance = distance;
+              best = index;
+            }
+          }
+          if (best < 0) continue;
+          counts[best] += 1;
+          const node = nodes[best];
+          sides[best].add(`${Math.sign(Math.round(x - node.x * scale))}${Math.sign(Math.round(y - node.y * scale))}`);
+        }
+      }
+      return nodes.filter((_, index) => counts[index] >= 12 && sides[index].size >= 4);
+    },
+    { data: shot.toString("base64"), nodes: drawn },
+  );
 }
 
 /** The map's marks in window pixels: every amber-ringed concept on screen, the hero's concept, and the open panel. */
@@ -309,9 +385,13 @@ function heroMarks(page) {
     const box = document.querySelector('[data-testid="ontology-map-canvas"]')?.getBoundingClientRect();
     const panel = document.querySelector('[data-testid="map-detail-panel"]')?.getBoundingClientRect();
     const nodes = window.__atlasMap?.nodes?.() ?? [];
-    const at = (node) => ({ id: node.id, x: Math.round(box.left + node.x), y: Math.round(box.top + node.y) });
+    const at = (node) => ({ id: node.id, label: node.label, x: Math.round(box.left + node.x), y: Math.round(box.top + node.y) });
     return {
       stale: nodes.filter((node) => node.stale && !node.hidden).map(at),
+      drawn: nodes
+        .filter((node) => !node.hidden && (node.alpha ?? 1) > 0.5)
+        .map(at)
+        .filter((node) => node.x >= 0 && node.x <= window.innerWidth && node.y >= 0 && node.y <= window.innerHeight),
       target: nodes.filter((node) => node.id === id).map(at)[0] ?? null,
       panel: panel ? { x: Math.round(panel.left), y: Math.round(panel.top), width: Math.round(panel.width), height: Math.round(panel.height) } : null,
       changed: (() => {

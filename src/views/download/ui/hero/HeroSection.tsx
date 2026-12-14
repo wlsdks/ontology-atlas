@@ -8,10 +8,12 @@ import { TrustLine } from '../release/TrustLine';
 import { HeroMotion } from './HeroMotion';
 
 const { narrow: NARROW } = HERO_PICTURES;
+const LINK = controlClass({ shape: 'link', tone: 'accent', className: 'touch-hit-expand w-fit text-body leading-body' });
 
 /**
  * The first screen: the claim on the left and the download beside it, then one window of the app on
- * this repository playing what happens after a commit (`HeroMotion`), three steps over it. From `md`
+ * this repository playing what happens after a commit (`HeroMotion`), three steps over it, the
+ * sample map's link at their end when a file leads the download. From `md`
  * the window is the page column, 1040px at 1440, so the app's words stay legible; a phone gets the
  * open panel's cut at 1:1 instead, still. A picture that fails keeps its frame and shows its alt.
  */
@@ -56,14 +58,12 @@ export function HeroSection({
             windowsInstaller={windowsInstaller}
             windowsPrimary={windowsPrimary}
             linuxPrimary={linuxPrimary}
+            trailing={
+              <Link to="/$locale/download/" data-testid="gateway-hero-all-files" className={LINK}>
+                {t('heroAllFiles')}
+              </Link>
+            }
           />
-          <Link
-            to="/$locale/download/"
-            data-testid="gateway-hero-all-files"
-            className={controlClass({ shape: 'link', tone: 'accent', className: 'touch-hit-expand w-fit text-body leading-body' })}
-          >
-            {t('heroAllFiles')}
-          </Link>
           <TrustLine
             testId="gateway-hero-trust"
             className="[text-wrap:pretty]"
@@ -81,7 +81,13 @@ export function HeroSection({
             mapSrc={heroPictureSrc('map', locale)}
             openSrc={heroPictureSrc('window', locale)}
             alt={t('hero.window.alt')}
-            caption={t('hero.window.caption')}
+            aside={
+              fileWins ? (
+                <Link to="/$locale/sample/" data-testid="gateway-hero-web-cta" className={LINK}>
+                  {t('sampleCta')}
+                </Link>
+              ) : null
+            }
           />
         </div>
         <div
@@ -99,8 +105,7 @@ export function HeroSection({
             className="block h-full w-full break-keep p-0 text-body leading-body text-[color:var(--color-text-tertiary)]"
           />
         </div>
-        {/* From `md` the motion's strip shows the caption; this one then stays for assistive technology. */}
-        <figcaption className="mt-2 break-keep text-label leading-label text-[color:var(--color-text-tertiary)] md:sr-only">
+        <figcaption className="mt-2 break-keep text-label leading-label text-[color:var(--color-text-tertiary)]">
           {t('hero.window.caption')}
         </figcaption>
       </figure>

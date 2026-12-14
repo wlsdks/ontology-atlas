@@ -4,21 +4,35 @@ import { useLocale, useTranslations } from 'use-intl';
 import { cn } from '@/shared/lib/cn';
 import { PAGE_COLUMN, PAGE_GUTTER } from '@/shared/lib/public-pages/gateway-frame';
 
-import { GATEWAY_SCREEN_CSS, type GatewayScreenFile, gatewayScreenSrc } from '../model/gateway-screens';
+import {
+  GATEWAY_SCREEN_CSS,
+  type GatewayScreenFile,
+  type GatewayScreenLocale,
+  gatewayScreenLocale,
+  gatewayScreenSrc,
+} from '../model/gateway-screens';
+
+/** A crop's top left and width in the capture's CSS pixels; its height follows the tile's 508:300. */
+type Crop = { x: number; y: number; width: number };
 
 /**
- * What happens after an agent's commit, in order, each with the part of a capture that shows it: the
- * point to centre and the width that must fit, in the capture's CSS pixels. A crop is drawn as
- * large as its tile lets that width fit, never past 1:1 (0.85 of it at 1440).
+ * What happens after an agent's commit, in order, each with the part of a capture that shows it.
+ * Each crop's edges fall on a pane's edge or in empty space in both locales' captures, so no word
+ * is cut; the tile always shows exactly the crop, the 2x capture keeping it sharp up to 2:1. The
+ * Korean map lays its domains out apart from the English one, so it has its own crop.
  */
 const ROWS = [
-  { id: 'commit', file: 'git', focus: { x: 390, y: 377, width: 600 } },
-  { id: 'marks', file: 'start-map', focus: { x: 820, y: 590, width: 560 } },
-  { id: 'file', file: 'concept-file', focus: { x: 700, y: 290, width: 640 } },
-  { id: 'write', file: 'start-path', focus: { x: 668, y: 430, width: 600 } },
-] as const satisfies readonly { id: string; file: GatewayScreenFile; focus: { x: number; y: number; width: number } }[];
+  { id: 'commit', file: 'git', crop: { en: { x: 436, y: 206, width: 520 } } },
+  { id: 'marks', file: 'start-map', crop: { en: { x: 600, y: 470, width: 440 }, ko: { x: 618, y: 500, width: 440 } } },
+  { id: 'file', file: 'concept-file', crop: { en: { x: 344, y: 88, width: 668 } } },
+  { id: 'write', file: 'start-path', crop: { en: { x: 358, y: 250, width: 620 } } },
+] as const satisfies readonly { id: string; file: GatewayScreenFile; crop: { en: Crop } & Partial<Record<GatewayScreenLocale, Crop>> }[];
 
-const STEP_NUMBER = 'font-mono text-label leading-label text-[color:var(--color-text-tertiary)] tabular-nums';
+function cropFor(crop: { en: Crop } & Partial<Record<GatewayScreenLocale, Crop>>, locale: string): Crop {
+  return crop[gatewayScreenLocale(locale)] ?? crop.en;
+}
+
+const STEP_NUMBER = 'mr-2.5 font-mono font-normal text-[color:var(--color-text-tertiary)] tabular-nums';
 
 /**
  * The loop after an agent commits: four steps, two by two, each a crop of the app on this
@@ -47,12 +61,14 @@ export function LoopStage() {
           aria-label={t('listLabel')}
           className="mt-8 grid min-w-0 gap-x-6 gap-y-6 md:grid-cols-2 md:gap-y-12"
         >
-          {ROWS.map(({ id, file, focus }, index) => (
+          {ROWS.map(({ id, file, crop }, index) => {
+            const { x, y, width } = cropFor(crop, locale);
+            return (
             <li key={id} data-testid={`gateway-loop-row-${id}`} className="flex min-w-0 flex-col">
               <figure
                 data-testid={`gateway-loop-capture-${id}`}
                 className="overview-crop max-md:hidden rounded-[var(--radius-panel)] border border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)]"
-                style={{ '--focus-x': focus.x, '--focus-y': focus.y, '--focus-width': focus.width } as CSSProperties}
+                style={{ '--crop-x': x, '--crop-y': y, '--crop-width': width } as CSSProperties}
               >
                 <img
                   src={gatewayScreenSrc(file, locale)}
@@ -64,19 +80,18 @@ export function LoopStage() {
                   className="break-keep text-body leading-body text-[color:var(--color-text-tertiary)]"
                 />
               </figure>
-              <div className="flex min-w-0 gap-3 md:mt-5">
-                <span className={cn(STEP_NUMBER, 'pt-0.5')}>{index + 1}</span>
-                <div className="flex min-w-0 flex-col gap-1.5">
-                  <h3 className="break-keep text-title leading-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">
-                    {t(`rows.${id}.title`)}
-                  </h3>
-                  <p className="max-w-[32rem] break-keep [text-wrap:pretty] text-body leading-body text-[color:var(--color-text-secondary)]">
-                    {t(`rows.${id}.body`)}
-                  </p>
-                </div>
+              <div className="flex min-w-0 flex-col gap-1.5 md:mt-5">
+                <h3 className="break-keep text-title leading-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">
+                  <span className={STEP_NUMBER}>{index + 1}</span>
+                  {t(`rows.${id}.title`)}
+                </h3>
+                <p className="max-w-[32rem] break-keep [text-wrap:pretty] text-body leading-body text-[color:var(--color-text-secondary)]">
+                  {t(`rows.${id}.body`)}
+                </p>
               </div>
             </li>
-          ))}
+            );
+          })}
         </ol>
       </div>
     </section>

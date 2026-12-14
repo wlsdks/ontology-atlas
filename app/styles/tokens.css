@@ -382,6 +382,11 @@
    * (1600) so 1440 to 1920 renders do not move.
    */
   --gateway-page-max: 1920px;
+  /*
+   * The Overview's column cap, the hero capture's own width: `.gateway-page` re-derives its origin
+   * from it, so a wide screen grows the margins instead of the column (`gateway.css`).
+   */
+  --overview-column-max: 77.5rem;
   /* The one gap every Overview section leaves above itself (`.overview-section`, `gateway.css`). */
   --gateway-block-gap: 64px;
 

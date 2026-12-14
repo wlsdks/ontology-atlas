@@ -228,7 +228,7 @@ describe('DownloadPage', () => {
       ).toBeTruthy();
     });
 
-    it('hero holds exactly the Mac control, the Windows file, and the playground — one filled winner', () => {
+    it('hero bar holds the Mac control, the Windows file and all files; the sample map closes the play strip', () => {
       publishWindowsRelease();
       renderDownloadPage();
 
@@ -252,7 +252,9 @@ describe('DownloadPage', () => {
       expect(filledIds()).toEqual(['gateway-hero-cta', 'gateway-closing-cta']);
 
       const bar = screen.getByTestId('gateway-hero-bar');
-      for (const link of [primary, windows, web]) expect(bar).toContainElement(link);
+      for (const link of [primary, windows, screen.getByTestId('gateway-hero-all-files')]) expect(bar).toContainElement(link);
+      expect(bar).not.toContainElement(web);
+      expect(screen.getByTestId('gateway-hero-window')).toContainElement(web);
 
       for (const secondary of [windows, web]) {
         expect(secondary.className).not.toMatch(/--color-indigo-brand/);

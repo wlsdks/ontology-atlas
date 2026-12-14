@@ -24,9 +24,9 @@
     "motion": {
       "label": "提交之后会发生什么",
       "steps": {
-        "commit": "智能体提交代码",
-        "marks": "Atlas 圈出改动之处",
-        "open": "打开一个看原因"
+        "marks": "提交后，Atlas 圈出改动之处",
+        "open": "打开一个被圈出的概念",
+        "changed": "看哪个文件变了"
       },
       "pause": "暂停演示",
       "play": "播放演示",

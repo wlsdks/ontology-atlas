@@ -60,6 +60,7 @@ const ACTIONS_STACK = 'max-sm:w-full max-sm:flex-col max-sm:items-stretch';
 export function DownloadActions({
   scope,
   stacked = false,
+  trailing,
   className,
   fileWins,
   primaryAsset,
@@ -70,6 +71,8 @@ export function DownloadActions({
   scope: 'hero' | 'closing';
   /** One filled control the block's full width, the other ways in as a row of links under it. */
   stacked?: boolean;
+  /** A last link for the stacked row, such as All files and checksums. */
+  trailing?: ReactNode;
   className?: string;
   fileWins: boolean;
   primaryAsset: MacosReleaseAsset | null;
@@ -158,20 +161,16 @@ export function DownloadActions({
           </a>,
         ]
   ).filter(Boolean);
-  if (fileWins && scope === 'hero') {
-    items.push(
-      <SampleLink key="web" to="/$locale/sample/" data-testid="gateway-hero-web-cta" className={outlined}>
-        {t('sampleCta')}
-      </SampleLink>,
-    );
-  }
   const [first, ...rest] = items;
 
   if (stacked) {
     return (
       <div className={cn('flex min-w-0 flex-col gap-3', className)}>
         {first}
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-2">{rest}</div>
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+          {rest}
+          {trailing}
+        </div>
       </div>
     );
   }

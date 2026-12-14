@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Pause, Play, RotateCcw } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 import { cn } from '@/shared/lib/cn';
@@ -8,12 +8,11 @@ import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { createHeroMotionPlayer, type HeroMotionPlayer, type HeroMotionState } from '../../lib/hero-motion/hero-motion-player';
 import {
   boxIn,
-  chromeHoles,
   clipTo,
+  clipWithout,
   HERO_MOTION_STEPS,
   heroMotionTracks,
   PATCH_SHARE,
-  panelClip,
   patchPicture,
   placeIn,
   type HeroMotionFacts,
@@ -41,13 +40,14 @@ export function HeroMotion({
   mapSrc,
   openSrc,
   alt,
-  caption,
+  aside,
 }: {
   facts: HeroMotionFacts;
   mapSrc: string;
   openSrc: string;
   alt: string;
-  caption: string;
+  /** A last item for the strip, after the steps. */
+  aside?: ReactNode;
 }) {
   const t = useTranslations('download.hero.motion');
   const reduced = usePrefersReducedMotion();
@@ -119,7 +119,7 @@ export function HeroMotion({
   });
 
   return (
-    <div className="overview-hero-motion flex flex-col gap-3">
+    <div className="overview-hero-motion flex flex-col gap-2">
       <div ref={stripRef} className="flex min-w-0 items-end gap-6">
         <ol aria-label={t('label')} className="flex min-w-0 flex-1 flex-wrap gap-x-7 gap-y-2">
           {HERO_MOTION_STEPS.map((step, index) => {
@@ -147,14 +147,17 @@ export function HeroMotion({
                   <span
                     data-hero-layer="step"
                     data-hero-index={index}
-                    className="block h-full w-full origin-left rounded-full bg-[color:var(--color-text-secondary)]"
+                    className={cn(
+                      'block h-full w-full origin-left rounded-full bg-[color:var(--color-text-secondary)]',
+                      index < HERO_MOTION_STEPS.length - 1 && 'opacity-0',
+                    )}
                   />
                 </span>
               </li>
             );
           })}
         </ol>
-        <p aria-hidden className="shrink-0 break-keep pb-2.5 text-body leading-body text-[color:var(--color-text-tertiary)] max-lg:hidden">{caption}</p>
+        {aside ? <div className="shrink-0 pb-2.5">{aside}</div> : null}
         {live && !reduced ? (
           <IconButton
             data-testid="gateway-hero-motion-toggle"
@@ -168,12 +171,12 @@ export function HeroMotion({
         ) : null}
       </div>
 
-      <div className="overview-hero-frame relative w-full overflow-hidden rounded-[var(--radius-panel)] border border-[color:var(--color-border-soft)] bg-[color:var(--color-map-ground)] shadow-[var(--shadow-elevation-3)]">
+      <div className="relative w-full overflow-hidden rounded-[var(--radius-panel)] border border-[color:var(--color-border-soft)] bg-[color:var(--color-map-ground)] shadow-[var(--shadow-elevation-3)]">
         <div
           ref={stageRef}
           data-testid="gateway-hero-motion"
           data-hero-motion={motion}
-          className="overview-hero-stage relative aspect-[1240/720] w-full overflow-hidden"
+          className="relative aspect-[1240/664] w-full overflow-hidden"
         >
           <img
             data-hero-layer="map"
@@ -184,19 +187,8 @@ export function HeroMotion({
             aria-hidden
             decoding="async"
             className={cn(PICTURE, 'origin-top-left')}
-            style={{ clipPath: chromeHoles(facts) }}
+            style={{ clipPath: clipWithout(facts, [...facts.chrome, ...facts.restChrome]) }}
           />
-          {facts.chrome.map((rect) => (
-            <img
-              key={`${rect.x}-${rect.y}`}
-              src={mapSrc}
-              alt=""
-              aria-hidden
-              decoding="async"
-              className={cn(PICTURE, 'pointer-events-none')}
-              style={{ clipPath: clipTo(facts, rect) }}
-            />
-          ))}
           <div data-hero-layer="veil" className={cn(LAYER, 'inset-0 opacity-0')}>
             <div className="h-full w-full bg-[color:var(--color-canvas)] opacity-70" />
           </div>
@@ -209,12 +201,31 @@ export function HeroMotion({
               <span data-hero-layer="patch" data-hero-index={index} className="relative block aspect-square w-full overflow-hidden rounded-full opacity-0">
                 <img src={mapSrc} alt="" aria-hidden decoding="async" className="absolute block h-auto max-w-none" style={patchPicture(facts, point)} />
               </span>
-              <span
-                data-hero-layer="ripple"
-                data-hero-index={index}
-                className="absolute inset-0 block rounded-full border-2 border-[color:var(--color-status-warning)] opacity-0"
-              />
             </span>
+          ))}
+          {facts.chrome.map((rect) => (
+            <img
+              key={`${rect.x}-${rect.y}`}
+              src={mapSrc}
+              alt=""
+              aria-hidden
+              decoding="async"
+              className={cn(PICTURE, 'pointer-events-none')}
+              style={{ clipPath: clipTo(facts, rect) }}
+            />
+          ))}
+          {facts.restChrome.map((rect, index) => (
+            <img
+              key={`${rect.x}-${rect.y}`}
+              data-hero-layer="restChrome"
+              data-hero-index={index}
+              src={mapSrc}
+              alt=""
+              aria-hidden
+              decoding="async"
+              className={cn(PICTURE, 'pointer-events-none opacity-0')}
+              style={{ clipPath: clipTo(facts, rect) }}
+            />
           ))}
           <img
             data-testid="gateway-hero-picture-window"
@@ -226,6 +237,7 @@ export function HeroMotion({
             fetchPriority="high"
             decoding="async"
             className={PICTURE}
+            style={{ clipPath: clipWithout(facts, [facts.panel]) }}
           />
           <img
             data-hero-layer="panel"
@@ -236,7 +248,7 @@ export function HeroMotion({
             aria-hidden
             decoding="async"
             className={PICTURE}
-            style={{ clipPath: panelClip(facts) }}
+            style={{ clipPath: clipTo(facts, facts.panel, '1%') }}
           />
           <span
             data-hero-layer="changed"

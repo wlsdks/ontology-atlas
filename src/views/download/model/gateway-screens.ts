@@ -31,18 +31,25 @@ function shotLocale(locale: string, shot: readonly string[]): string {
   return shot.includes(locale) ? locale : 'en';
 }
 
+export type GatewayScreenLocale = (typeof GATEWAY_SCREEN_LOCALES)[number];
+
+/** The locale whose captures a page in `locale` shows. */
+export function gatewayScreenLocale(locale: string): GatewayScreenLocale {
+  return shotLocale(locale, GATEWAY_SCREEN_LOCALES) as GatewayScreenLocale;
+}
+
 export function gatewayScreenSrc(file: GatewayScreenFile, locale: string): string {
-  return `/gateway/${file}.${shotLocale(locale, GATEWAY_SCREEN_LOCALES)}.webp`;
+  return `/gateway/${file}.${gatewayScreenLocale(locale)}.webp`;
 }
 
 /**
  * The hero's pictures, in CSS pixels at scale 2 (`--only=hero-window`): the map of this repository
- * in a 1240×720 window with Meaning write safety open, the same map at rest before the press, and
+ * in a 1240×664 window with Meaning write safety open, the same map at rest before the press, and
  * the open shot cut to its panel for a phone, which draws it at 1:1.
  */
 export const HERO_PICTURES = {
-  window: { file: 'hero-window', width: 1240, height: 720 },
-  map: { file: 'hero-map', width: 1240, height: 720 },
+  window: { file: 'hero-window', width: 1240, height: 664 },
+  map: { file: 'hero-map', width: 1240, height: 664 },
   narrow: { file: 'hero-window-narrow', width: 342, height: 400 },
 } as const satisfies Record<string, { file: string; width: number; height: number }>;
 export type HeroPicture = keyof typeof HERO_PICTURES;
@@ -63,8 +70,8 @@ export function organizationPictureSrc(locale: string): string {
 }
 
 /** What the hero's motion moves over its two pictures, measured in the same capture run as them. */
-const HERO_MOTION_FACTS = { en: heroMotionEn, ko: heroMotionKo } satisfies Record<(typeof GATEWAY_SCREEN_LOCALES)[number], HeroMotionFacts>;
+const HERO_MOTION_FACTS = { en: heroMotionEn, ko: heroMotionKo } satisfies Record<GatewayScreenLocale, HeroMotionFacts>;
 
 export function heroMotionFacts(locale: string): HeroMotionFacts {
-  return HERO_MOTION_FACTS[shotLocale(locale, GATEWAY_SCREEN_LOCALES) as (typeof GATEWAY_SCREEN_LOCALES)[number]];
+  return HERO_MOTION_FACTS[gatewayScreenLocale(locale)];
 }

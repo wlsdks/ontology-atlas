@@ -7,12 +7,12 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
  */
 
 /** The hero window's capture in CSS pixels (`HERO_PICTURES.window`); it draws at no less than 0.8 of it. */
-const WINDOW = { width: 1240, height: 720 };
+const WINDOW = { width: 1240, height: 664 };
 /** The phone's cut, drawn at 1:1 (`HERO_PICTURES.narrow`). */
 const NARROW = { width: 342, height: 400 };
 const LEGIBLE_SHARE = 0.8;
-/** The share of the capture's height a short first view may keep, cropping its empty margins (`--overview-hero-crop`). */
-const CROP_FLOOR = 0.92;
+/** The Overview's column cap (`--overview-column-max`), the capture's own width. */
+const COLUMN_MAX = 1240;
 const PAGE_HEIGHT_MAX = 3500;
 /** Japanese states the claim in longer lines; its first takes two rows (`gateway.css`). */
 const HEADLINE_LINES: Record<string, number> = { en: 2, ko: 2, ja: 3, zh: 2 };
@@ -35,7 +35,7 @@ const pageHeight = (page: Page) =>
 
 test.describe("overview — the window is the hero", () => {
   for (const locale of ["en", "ko", "ja", "zh"]) {
-    test(`1440×900 ${locale}: a short headline, its lead and the download in view, the window at 0.8 of its capture or more`, async ({ page }) => {
+    test(`1440×900 ${locale}: a short headline, its lead and the download in view, the whole window at 0.8 of its capture or more`, async ({ page }) => {
       await open(page, `/${locale}/overview/`, { width: 1440, height: 900 });
       // Each of the headline's two sentences is a block; a line is its height over the line height.
       const lines = await page
@@ -43,10 +43,11 @@ test.describe("overview — the window is the hero", () => {
         .evaluateAll((spans) => spans.reduce((sum, span) => sum + Math.round(span.getBoundingClientRect().height / parseFloat(getComputedStyle(span).lineHeight)), 0));
       expect(lines, "headline lines").toBeLessThanOrEqual(HEADLINE_LINES[locale]!);
       await expect(page.getByTestId("gateway-hero-lead")).toBeVisible();
-      // The picture covers its frame, so its scale is the frame's width over the capture's; a short view crops its height.
+      // The picture fills its frame at the capture's own ratio, uncropped, and ends inside the first view.
       const picture = (await page.getByTestId("gateway-hero-picture-window").boundingBox())!;
       expect(picture.width).toBeGreaterThanOrEqual(WINDOW.width * LEGIBLE_SHARE);
-      expect(picture.height).toBeGreaterThanOrEqual((picture.width * WINDOW.height * CROP_FLOOR) / WINDOW.width - 1);
+      expect(Math.abs(picture.height - (picture.width * WINDOW.height) / WINDOW.width)).toBeLessThanOrEqual(1);
+      expect(picture.y + picture.height, "the whole window is in the first view").toBeLessThanOrEqual(900);
       const bar = (await page.getByTestId("gateway-hero-bar").boundingBox())!;
       expect(bar.y + bar.height, "the download and its trust line end inside the first view").toBeLessThanOrEqual(900);
       expect(picture.y, "the window starts inside the first view").toBeLessThan(900 / 2);
@@ -65,6 +66,18 @@ test.describe("overview — the window is the hero", () => {
       const part = await box(page.getByTestId(testId));
       expect(Math.abs(part.x + part.width - right), testId).toBeLessThanOrEqual(1);
     }
+  });
+
+  test("1920×1080 en: the column stops at the capture's width, centred, the nav on its left edge", async ({ page }) => {
+    await open(page, "/en/overview/", { width: 1920, height: 1080 });
+    const box = async (testId: string) => (await page.getByTestId(testId).boundingBox())!;
+    const window = await box("gateway-hero-window");
+    expect(window.width).toBeLessThanOrEqual(COLUMN_MAX);
+    expect(Math.abs(window.x - (1920 - window.width) / 2)).toBeLessThanOrEqual(1);
+    const left = (await page.locator("h1").boundingBox())!.x;
+    expect(Math.abs(left - window.x)).toBeLessThanOrEqual(1);
+    const brand = (await page.getByTestId("download-gnb").getByRole("link").first().boundingBox())!;
+    expect(Math.abs(brand.x - window.x), "the nav's brand").toBeLessThanOrEqual(1);
   });
 
   test("390×844: the panel's cut at 1:1, no picture drawn smaller than 0.8 of itself, the sample map on the first screen", async ({ browser }) => {
@@ -151,7 +164,8 @@ test.describe("overview — the window is the hero", () => {
     await page.getByTestId("gateway-hero-step-open").click();
     await expect(toggle).toHaveAttribute("aria-pressed", "false");
     await expect.poll(states).toEqual(["running"]);
-    expect(Math.min(...(await play()).map((animation) => animation.time))).toBeGreaterThanOrEqual(4300);
+    // The open step starts as the veil has lifted (`HERO_MOTION_STEPS`).
+    expect(Math.min(...(await play()).map((animation) => animation.time))).toBeGreaterThanOrEqual(3500);
   });
 
   test("under reduced motion the window is the open map, still, with no control", async ({ page }) => {

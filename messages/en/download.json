@@ -24,9 +24,9 @@
     "motion": {
       "label": "What happens after a commit",
       "steps": {
-        "commit": "Your agent commits",
-        "marks": "Atlas rings what changed",
-        "open": "Open one to see why"
+        "marks": "Your agent commits; Atlas rings what changed",
+        "open": "Open a ringed concept",
+        "changed": "See which file changed"
       },
       "pause": "Pause the demo",
       "play": "Play the demo",

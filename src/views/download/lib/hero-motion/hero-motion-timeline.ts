@@ -7,9 +7,10 @@ export type WindowPoint = { x: number; y: number };
 
 /**
  * What `pnpm gateway:capture --only=hero-window` measured on the two pictures, in window pixels:
- * the amber-ringed concepts and the hero's concept on the resting map, the camera step from the
- * resting map to the open one, the resting window's surfaces that stay put while the map moves
- * (`chrome`), and the open panel with its line that the code changed.
+ * the concepts the resting map draws an amber ring round, in the order the play sets them down
+ * with the pressed one last; the pressed concept; the camera step from the resting map to the open
+ * one; the surfaces both pictures draw in one place (`chrome`) and those only the resting map draws
+ * (`restChrome`); and the open panel with its line that the code changed.
  */
 export type HeroMotionFacts = {
   window: { width: number; height: number };
@@ -19,20 +20,11 @@ export type HeroMotionFacts = {
   panel: WindowRect;
   changed: WindowRect;
   chrome: readonly WindowRect[];
+  restChrome: readonly WindowRect[];
 };
 
-/** The whole play, a whole number of `--motion-base` steps; it ends on the frame the prerender shows. */
+/** The whole play, a whole number of `--motion-base` steps; it ends on the still frame. */
 export const HERO_MOTION_DURATION_MS = Math.round(MOTION.base.duration * 1000 * 36);
-
-/** The three things the play shows, in order, each with the part of it it owns. */
-export const HERO_MOTION_STEPS = [
-  { id: 'commit', fromMs: 0, toMs: 1300 },
-  { id: 'marks', fromMs: 1300, toMs: 4300 },
-  { id: 'open', fromMs: 4300, toMs: HERO_MOTION_DURATION_MS },
-] as const;
-
-export type HeroMotionLayer = 'veil' | 'map' | 'open' | 'panel' | 'changed' | 'pointer' | 'patch' | 'ripple' | 'step';
-export type HeroMotionTrack = { layer: HeroMotionLayer; index?: number; keyframes: Keyframe[] };
 
 const EASE = `cubic-bezier(${MOTION_EASE.join(', ')})`;
 /** A figure set down: fast out, long settle (`--motion-ease-place`). */
@@ -41,28 +33,43 @@ const CAMERA_EASE = springEasing(SPRING.canvas);
 const CAMERA_MS = springSettleMs(SPRING.canvas);
 const SURFACE_EASE = springEasing(SPRING.surface);
 const SURFACE_MS = springSettleMs(SPRING.surface);
+const BASE_MS = MOTION.base.duration * 1000;
+const SLOW_MS = MOTION.slow.duration * 1000;
 
-const CAMERA_START_MS = 4350;
+const PRESS_MS = 4100;
+/** The camera answers the press within `--motion-fast`, as one input reads as one event. */
+const CAMERA_START_MS = PRESS_MS + 60;
 /** The open map fades in once the camera has all but arrived, so the two maps never show apart. */
 const OPEN_FADE_MS = CAMERA_START_MS + Math.round(CAMERA_MS * 0.85);
+const PANEL_MS = OPEN_FADE_MS + 120;
+const CHANGED_MS = PANEL_MS + SURFACE_MS;
 
 /** When each beat starts, in ms from the play's start. */
 const BEAT = {
   veilIn: 200,
-  patchStart: 1300,
-  patchStaggerMs: 90,
-  patchMs: MOTION.slow.duration * 1000,
-  rippleMs: 1100,
+  patchStart: 800,
+  /** The last ring lands at least this long before the veil lifts. */
+  patchClearMs: 150,
+  patchMaxStaggerMs: 160,
   veilLift: 3000,
   pointerIn: 3400,
   pointerArrive: 4050,
-  press: 4100,
+  press: PRESS_MS,
   camera: CAMERA_START_MS,
   openFade: OPEN_FADE_MS,
-  openFadeMs: MOTION.slow.duration * 1000,
-  panel: OPEN_FADE_MS + 120,
-  changed: OPEN_FADE_MS + 120 + SURFACE_MS,
+  panel: PANEL_MS,
+  changed: CHANGED_MS,
 } as const;
+
+/** The three things the play shows, in order, each with the part of it it owns. */
+export const HERO_MOTION_STEPS = [
+  { id: 'marks', fromMs: 0, toMs: BEAT.veilLift + 500 },
+  { id: 'open', fromMs: BEAT.veilLift + 500, toMs: BEAT.changed },
+  { id: 'changed', fromMs: BEAT.changed, toMs: HERO_MOTION_DURATION_MS },
+] as const;
+
+export type HeroMotionLayer = 'veil' | 'map' | 'restChrome' | 'open' | 'panel' | 'changed' | 'pointer' | 'patch' | 'step';
+export type HeroMotionTrack = { layer: HeroMotionLayer; index?: number; keyframes: Keyframe[] };
 
 /** A keyframe at `ms` into the play; `easing` shapes the segment that leaves it. */
 function at(ms: number, props: Keyframe, easing: string = EASE): Keyframe {
@@ -74,6 +81,11 @@ function track(start: Keyframe, frames: Keyframe[], end: Keyframe): Keyframe[] {
   return [at(0, start), ...frames, at(HERO_MOTION_DURATION_MS, end)];
 }
 
+/** Keyframes sorted by offset, the order WAAPI requires. */
+function inOrder(frames: Keyframe[]): Keyframe[] {
+  return [...frames].sort((a, b) => (a.offset as number) - (b.offset as number));
+}
+
 const percent = (value: number, whole: number) => `${(value / whole) * 100}%`;
 
 /** The camera step as a transform on the resting map's picture, whose origin is its top left. */
@@ -82,138 +94,164 @@ export function cameraTransform(facts: HeroMotionFacts): string {
   return `translate(${percent(camera.x, window.width)}, ${percent(camera.y, window.height)}) scale(${camera.scale})`;
 }
 
-/**
- * What each layer shows when nothing plays: the open map with its changed line outlined. Reduced
- * motion, a page without scripts and the play's last frame show it.
- */
-export const HERO_MOTION_STILL: Record<HeroMotionLayer, Keyframe> = {
-  veil: { opacity: 0 },
-  map: { transform: 'translate(0%, 0%) scale(1)' },
-  open: { opacity: 1 },
-  panel: { opacity: 1, transform: 'translateX(0%)' },
-  changed: { opacity: 1, transform: 'scale(1)' },
-  pointer: { opacity: 0, transform: 'translate(0%, 0%) scale(1)' },
-  patch: { opacity: 0, transform: 'scale(1)' },
-  ripple: { opacity: 0, transform: 'scale(2.6)' },
-  step: { transform: 'scaleX(1)' },
-};
+const LAST_STEP = HERO_MOTION_STEPS.length - 1;
 
 /**
- * What the play starts on, where it differs from the still: the resting map alone. A page that will
- * play shows it from its first paint (`gateway.css`), so nothing jumps when the play begins.
+ * What a layer shows when nothing plays: the open map with its changed line outlined, the last
+ * step's bar filled. Reduced motion, a page without scripts and the play's last frame show it.
  */
-export const HERO_MOTION_START: Partial<Record<HeroMotionLayer, Keyframe>> = {
-  open: { opacity: 0 },
-  panel: { opacity: 0, transform: 'translateX(2%)' },
-  changed: { opacity: 0, transform: 'scale(1.04)' },
-  ripple: { opacity: 0, transform: 'scale(0.6)' },
-  step: { transform: 'scaleX(0)' },
-};
+export function heroMotionStill(layer: HeroMotionLayer, index = 0): Keyframe {
+  switch (layer) {
+    case 'veil':
+    case 'restChrome':
+    case 'pointer':
+    case 'patch':
+      return { opacity: 0, transform: 'translate(0%, 0%) scale(1)' };
+    case 'map':
+      return { opacity: 0, transform: 'translate(0%, 0%) scale(1)' };
+    case 'open':
+      return { opacity: 1 };
+    case 'panel':
+      return { opacity: 1, transform: 'translateX(0%)' };
+    case 'changed':
+      return { opacity: 1, transform: 'scale(1)' };
+    case 'step':
+      return { opacity: index === LAST_STEP ? 1 : 0, transform: 'scaleX(1)' };
+  }
+}
+
+/**
+ * What a layer shows when the play starts: the resting map alone, its surfaces whole and no bar
+ * filled. A page that will play paints it from its first frame (`gateway.css`), so nothing jumps.
+ */
+export function heroMotionStart(layer: HeroMotionLayer): Keyframe {
+  switch (layer) {
+    case 'veil':
+    case 'pointer':
+    case 'patch':
+      return { opacity: 0, transform: 'translate(0%, 0%) scale(1)' };
+    case 'map':
+    case 'restChrome':
+      return { opacity: 1, transform: 'translate(0%, 0%) scale(1)' };
+    case 'open':
+      return { opacity: 0 };
+    case 'panel':
+      return { opacity: 0, transform: 'translateX(2%)' };
+    case 'changed':
+      return { opacity: 0, transform: 'scale(1.04)' };
+    case 'step':
+      return { opacity: 1, transform: 'scaleX(0)' };
+  }
+}
+
+/** Where the pointer comes from, in its own widths: about 250px below right of the concept. */
+const POINTER_FROM = 'translate(900%, 900%) scale(1)';
+const POINTER_IN = 'translate(760%, 760%) scale(1)';
+const IDENTITY = 'translate(0%, 0%) scale(1)';
+const POINTER_HOME = IDENTITY;
 
 /**
  * Every layer's keyframes over the play, opacity and transform only: a veil falls on the resting
- * map as the commit lands; each amber-ringed concept is set down through the veil with a ring going
- * out from it; the veil lifts on the whole map; the pointer presses the hero's concept; the map
- * takes the camera step the app took, under the window's surfaces that stay put, and the open map
- * fades in as it arrives; the panel arrives and its changed line is outlined. Every track starts
- * on `HERO_MOTION_START` where it names the layer and ends on `HERO_MOTION_STILL`.
+ * map, under its own surfaces; each amber-ringed concept is set down through it, cluster by
+ * cluster, the pressed one last; the veil lifts; the pointer comes from a distance and presses the
+ * concept; the map takes the camera step the app took and dims as the app's focus dims it, the
+ * surfaces only the resting map draws give way, and the open map fades in as the camera arrives;
+ * the panel arrives and its changed line is outlined. Each step's bar fills while its step plays.
  */
 export function heroMotionTracks(facts: HeroMotionFacts): HeroMotionTrack[] {
-  const S = HERO_MOTION_STILL;
-  const START = HERO_MOTION_START;
-  const identity = S.map.transform as string;
+  const still = heroMotionStill;
+  const start = heroMotionStart;
   const moved = cameraTransform(facts);
+  const settled = BEAT.camera + CAMERA_MS;
   const tracks: HeroMotionTrack[] = [
     {
-      layer: 'open',
-      keyframes: track(START.open as Keyframe, [
-        at(BEAT.openFade, { opacity: 0 }),
-        at(BEAT.openFade + BEAT.openFadeMs, S.open),
-      ], S.open),
-    },
-    {
       layer: 'veil',
-      keyframes: track(S.veil, [
-        at(BEAT.veilIn, S.veil),
-        at(BEAT.veilIn + 500, { opacity: 1 }),
+      keyframes: track(start('veil'), [
+        at(BEAT.veilIn, { opacity: 0 }),
+        at(BEAT.veilIn + 400, { opacity: 1 }),
         at(BEAT.veilLift, { opacity: 1 }),
         at(BEAT.veilLift + 500, { opacity: 0 }),
-      ], S.veil),
+      ], still('veil')),
     },
     {
       layer: 'map',
-      keyframes: track(S.map, [
-        at(BEAT.camera, { transform: identity }, CAMERA_EASE),
-        at(BEAT.camera + CAMERA_MS, { transform: moved }),
-        at(HERO_MOTION_DURATION_MS - 1, { transform: moved }),
-      ], S.map),
+      // Opacity and transform keyframes interleave; each property eases between its own keyframes.
+      keyframes: track(start('map'), inOrder([
+        at(BEAT.camera, { opacity: 1, transform: IDENTITY }, CAMERA_EASE),
+        // Dims through the camera step and meets the open map's fade, so the window never sits dark.
+        at(BEAT.openFade, { opacity: 0.35 }),
+        at(settled, { transform: moved }),
+        at(BEAT.openFade + SLOW_MS, { opacity: 0 }),
+        at(HERO_MOTION_DURATION_MS - 1, { opacity: 0, transform: moved }),
+      ]), still('map')),
+    },
+    {
+      layer: 'open',
+      keyframes: track(start('open'), [at(BEAT.openFade, { opacity: 0 }), at(BEAT.openFade + SLOW_MS, still('open'))], still('open')),
     },
     {
       layer: 'panel',
-      keyframes: track(START.panel as Keyframe, [
-        at(BEAT.panel, START.panel as Keyframe, SURFACE_EASE),
-        at(BEAT.panel + SURFACE_MS, S.panel),
-      ], S.panel),
+      keyframes: track(start('panel'), [at(BEAT.panel, start('panel'), SURFACE_EASE), at(BEAT.panel + SURFACE_MS, still('panel'))], still('panel')),
     },
     {
       layer: 'changed',
-      keyframes: track(START.changed as Keyframe, [
-        at(BEAT.changed, START.changed as Keyframe),
-        at(BEAT.changed + 360, S.changed),
-      ], S.changed),
+      keyframes: track(start('changed'), [at(BEAT.changed, start('changed')), at(BEAT.changed + SLOW_MS, still('changed'))], still('changed')),
     },
     {
       layer: 'pointer',
-      keyframes: track(S.pointer, [
-        at(BEAT.pointerIn, { opacity: 0, transform: 'translate(160%, 220%) scale(1)' }),
-        at(BEAT.pointerIn + 200, { opacity: 1, transform: 'translate(120%, 165%) scale(1)' }),
-        at(BEAT.pointerArrive, { opacity: 1, transform: 'translate(0%, 0%) scale(1)' }),
+      keyframes: track(start('pointer'), [
+        at(BEAT.pointerIn, { opacity: 0, transform: POINTER_FROM }, 'linear'),
+        at(BEAT.pointerIn + 160, { opacity: 1, transform: POINTER_IN }),
+        at(BEAT.pointerArrive, { opacity: 1, transform: POINTER_HOME }),
         at(BEAT.press + 60, { opacity: 1, transform: 'translate(0%, 0%) scale(0.86)' }),
-        at(BEAT.press + 220, { opacity: 1, transform: 'translate(0%, 0%) scale(1)' }),
-        at(BEAT.camera + 300, S.pointer),
-      ], S.pointer),
+        at(BEAT.press + 220, { opacity: 1, transform: POINTER_HOME }),
+        at(BEAT.camera + 300, still('pointer')),
+      ], still('pointer')),
     },
   ];
 
+  facts.restChrome.forEach((_, index) => {
+    tracks.push({
+      layer: 'restChrome',
+      index,
+      keyframes: track(start('restChrome'), [at(BEAT.camera, { opacity: 1 }), at(BEAT.camera + BASE_MS, { opacity: 0 })], still('restChrome')),
+    });
+  });
+
+  const lastStartMs = BEAT.veilLift - BEAT.patchClearMs - SLOW_MS;
+  const staggerMs = facts.stale.length > 1 ? Math.min(BEAT.patchMaxStaggerMs, (lastStartMs - BEAT.patchStart) / (facts.stale.length - 1)) : 0;
   facts.stale.forEach((_, index) => {
-    const start = BEAT.patchStart + index * BEAT.patchStaggerMs;
+    const begin = BEAT.patchStart + index * staggerMs;
     tracks.push({
       layer: 'patch',
       index,
-      keyframes: track(S.patch, [
-        at(start, { opacity: 0, transform: 'scale(1.5)' }, PLACE),
-        at(start + BEAT.patchMs, { opacity: 1, transform: 'scale(1)' }),
-        at(BEAT.veilLift + 500, { opacity: 1, transform: 'scale(1)' }),
-        at(BEAT.veilLift + 520, S.patch),
-      ], S.patch),
-    });
-    tracks.push({
-      layer: 'ripple',
-      index,
-      keyframes: track(START.ripple as Keyframe, [
-        at(start + 120, START.ripple as Keyframe, PLACE),
-        at(start + 240, { opacity: 0.85, transform: 'scale(1)' }, PLACE),
-        at(start + 120 + BEAT.rippleMs, S.ripple),
-      ], S.ripple),
+      keyframes: track(start('patch'), [
+        at(begin, { opacity: 0, transform: 'translate(0%, 0%) scale(1.5)' }, PLACE),
+        at(begin + SLOW_MS, { opacity: 1, transform: 'translate(0%, 0%) scale(1)' }),
+        at(BEAT.veilLift + 500, { opacity: 1, transform: 'translate(0%, 0%) scale(1)' }),
+        at(BEAT.veilLift + 520, still('patch')),
+      ], still('patch')),
     });
   });
 
   HERO_MOTION_STEPS.forEach((step, index) => {
+    const ends = index === LAST_STEP ? [] : [at(step.toMs + BASE_MS, still('step', index))];
     tracks.push({
       layer: 'step',
       index,
-      keyframes: track(START.step as Keyframe, [
-        at(step.fromMs, START.step as Keyframe, 'linear'),
-        at(step.toMs - 1, S.step),
-      ], S.step),
+      keyframes: track(start('step'), [
+        at(step.fromMs, start('step'), 'linear'),
+        at(step.toMs - 1, { opacity: 1, transform: 'scaleX(1)' }),
+        ...ends,
+      ], still('step', index)),
     });
   });
 
   return tracks;
 }
 
-/** The ring patch's side as a share of the picture's width: a concept and its amber ring. */
-export const PATCH_SHARE = 0.04;
+/** A ring patch's side as a share of the picture's width: a concept and its amber ring, no label. */
+export const PATCH_SHARE = 0.022;
 
 /** Where the resting map sits inside a round patch centred on `point`, so the patch shows exactly what lies under it. */
 export function patchPicture(facts: HeroMotionFacts, point: WindowPoint): { left: string; top: string; width: string } {
@@ -251,23 +289,17 @@ export function clipTo(facts: HeroMotionFacts, rect: WindowRect, corner = '0%'):
 }
 
 /**
- * The whole picture less the window's surfaces, as one even-odd polygon whose holes are joined to
- * its outline by edges walked there and back: the moving map then carries no copy of a surface
- * that stays put. Holes move with the picture, as the surfaces they hide were drawn on it.
+ * The whole picture less `rects`, as one even-odd polygon whose holes are joined to its outline by
+ * edges walked there and back. Holes move with the picture, as what they hide was drawn on it.
  */
-export function chromeHoles(facts: HeroMotionFacts): string {
+export function clipWithout(facts: HeroMotionFacts, rects: readonly WindowRect[]): string {
   const { window } = facts;
   const point = (x: number, y: number) => `${percent(x, window.width)} ${percent(y, window.height)}`;
   const points = [point(0, 0), point(window.width, 0), point(window.width, window.height), point(0, window.height), point(0, 0)];
-  for (const rect of facts.chrome) {
+  for (const rect of rects) {
     const right = rect.x + rect.width;
     const bottom = rect.y + rect.height;
     points.push(point(rect.x, rect.y), point(right, rect.y), point(right, bottom), point(rect.x, bottom), point(rect.x, rect.y), point(0, 0));
   }
   return `polygon(evenodd, ${points.join(', ')})`;
-}
-
-/** The panel's rectangle as a clip on the whole picture, so the open picture shows only its panel. */
-export function panelClip(facts: HeroMotionFacts): string {
-  return clipTo(facts, facts.panel, '1%');
 }
