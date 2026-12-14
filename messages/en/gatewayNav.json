@@ -1,6 +1,7 @@
 {
   "guide": "Guide",
   "changelog": "Changelog",
+  "backToApp": "Back to the app",
   "xLabel": "Follow on X",
   "xPending": "The X account is not connected yet",
   "githubLabel": "Source on GitHub",

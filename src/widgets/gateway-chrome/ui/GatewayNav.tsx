@@ -1,6 +1,9 @@
+import { ArrowLeft } from 'lucide-react';
 import { useLocale, useTranslations } from 'use-intl';
 import { appLocaleOf, type AppLocale } from '@/i18n/locales';
 import { Link } from '@/shared/ui/routing/link';
+import { addressOfText } from '@/shared/lib/navigation/app-address';
+import { lastAppScreen } from '@/shared/lib/navigation/last-app-screen';
 import { useCommittedAddress } from '@/shared/lib/navigation/use-committed-address';
 import { LocaleSwitch } from '@/features/locale-switch';
 import { cn } from '@/shared/lib/cn';
@@ -11,6 +14,7 @@ import { GithubMark, LinkedInMark, XMark } from '@/shared/ui';
 import { controlClass } from '@/shared/ui/control-class';
 import { AtlasSymbol } from '@/shared/ui/marks/brand-mark';
 import { isDesktopShell } from '@/shared/lib/desktop-shell/desktop-shell';
+import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
 type SitePage = 'overview' | 'download' | 'changelog' | 'guide';
 
@@ -29,12 +33,14 @@ function sitePageOf(path: string): SitePage | null {
 /**
  * Top chrome for the website's pages and for `/guide` and `/changelog` in the installed app. On the
  * website it holds the four site tabs; the app offers no download of itself, so there only Guide and
- * Changelog show. Below `md` the tabs take a second row of their own.
+ * Changelog show, beside a labelled way back to the screen the reader left. These pages draw no rail and no title bar,
+ * so in the app the bar also moves the window. Below `md` the tabs take a second row of their own.
  */
 export function GatewayNav() {
   const tNav = useTranslations('gatewayNav');
   const tTabs = useTranslations('download.tabs');
-  const path = stripLocalePrefix(useCommittedAddress().pathname);
+  const { pathname } = useCommittedAddress();
+  const path = stripLocalePrefix(pathname);
   // Named, not inherited: the chrome also stands on the not-found page, outside any language's routes.
   const params = { locale: appLocaleOf(useLocale()) };
   const current = sitePageOf(path);
@@ -57,6 +63,7 @@ export function GatewayNav() {
   return (
     <nav
       data-testid="download-gnb"
+      data-tauri-drag-region={inApp ? 'deep' : undefined}
       className={cn(
         PAGE_GUTTER,
         'sticky top-0 z-30 w-full shrink-0 border-b border-[color:var(--color-divider)] bg-[color:var(--color-canvas)]',
@@ -72,9 +79,20 @@ export function GatewayNav() {
           'flex min-h-14 items-center gap-3 md:max-[52rem]:gap-x-1 md:grid md:min-h-16 md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]',
         )}
       >
+        {inApp ? (
+          <Link
+            {...addressOfText(lastAppScreen(pathname))}
+            params={params}
+            data-testid="gateway-back-to-app"
+            className={controlClass({ hoverInk: 'strong', shape: 'link', className: 'touch-hit-expand w-fit gap-1.5 whitespace-nowrap text-body leading-body' })}
+          >
+            <ArrowLeft size={ICON_SIZE.sm} aria-hidden />
+            {tNav('backToApp')}
+          </Link>
+        ) : (
         <Link
-          // The website's home is the overview; `/` there only redirects to it. In the app `/` is the map.
-          to={inApp ? '/$locale/' : '/$locale/overview/'}
+          // The website's home is the overview; `/` there only redirects to it.
+          to="/$locale/overview/"
           params={params}
           className={controlClass({ hoverInk: 'strong', shape: "link", className: "touch-hit-expand w-fit gap-2" })}
         >
@@ -90,6 +108,7 @@ export function GatewayNav() {
             Ontology Atlas
           </span>
         </Link>
+        )}
 
         <div className="hidden h-full md:flex">{tabs('bar')}</div>
 

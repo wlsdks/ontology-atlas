@@ -1,6 +1,7 @@
 import { memo, useCallback, useEffect, useMemo, useState, type ComponentProps, type ReactNode } from "react";
 import { Link } from '@/shared/ui/routing/link';
 import { useNavigate } from '@tanstack/react-router';
+import { rememberAppScreen } from '@/shared/lib/navigation/last-app-screen';
 import { useCommittedAddress } from '@/shared/lib/navigation/use-committed-address';
 import { useDestinationShortcuts } from "@/shared/lib/keyboard/use-destination-shortcuts";
 import { focusMapCanvasWhenReady } from "@/shared/lib/map-canvas/focus-map-canvas";
@@ -251,7 +252,9 @@ function VaultOpeningPane({ words, reserveRail }: { words: VaultOpeningWords; re
 function AppNavRailSlot() {
   const { settingsSlot, hidden } = useNavRailShellValue();
   const navigate = useNavigate({ from: '/$locale' });
-  const pathname = stripLocalePrefix(useCommittedAddress().pathname);
+  const address = useCommittedAddress();
+  const pathname = stripLocalePrefix(address.pathname);
+  useEffect(() => rememberAppScreen(address.pathname, address.searchString), [address]);
   const dataSourceMode = useDataSourceMode();
   const vault = useLocalVault("example", "handle", "isReloadingSameVault", "manifest", "partialTotal", "recentVaults", "restoreAttempted", "status");
   const readingContext = useMapReadingContext(vault.handle);
