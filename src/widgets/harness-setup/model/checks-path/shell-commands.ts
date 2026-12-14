@@ -29,6 +29,16 @@ const RUNNERS = new Set([
 ]);
 const SETUP_WORDS = new Set(['install', 'corepack', 'rustup', 'apt-get', 'mkdir', 'chmod', 'touch', 'rm', 'cd', 'echo', 'printf', 'git']);
 const SETUP_SUBCOMMANDS = new Set(['install', 'i', 'ci', 'add', 'remove', 'store', 'config', 'setup', 'env', 'fetch', 'sync', 'venv', 'pip', 'cache', '--version', '-v', '-V', '--help']);
+/** Shell builtins and utilities that move or print data; none of them is a check. */
+const SHELL_UTILITIES = new Set([
+  'set', 'export', 'unset', 'break', 'continue', 'local', 'declare', 'readonly', 'shift', 'trap', 'exit', 'return', 'true', 'false', ':', 'test',
+  '[', '[[', 'source', '.', 'eval', 'read', 'wait', 'for', 'case', 'esac', 'fi', 'done', 'in', 'function', 'select', 'cat',
+  'grep', 'sed', 'awk', 'jq', 'yq', 'tee', 'head', 'tail', 'sort', 'uniq', 'ls', 'cp', 'mv', 'ln', 'find', 'wc', 'tr', 'cut',
+  'curl', 'wget', 'gh', 'tar', 'zip', 'unzip', 'gzip', 'sleep', 'date', 'env', 'which', 'command', 'type', 'basename',
+  'dirname', 'realpath', 'readlink', 'pwd', 'pushd', 'popd', 'shasum', 'sha256sum', 'base64', 'printenv', 'uname', 'kill',
+]);
+/** A word that can name a program; an expression, a glob or a case pattern cannot. */
+const PROGRAM_NAME = /^[A-Za-z0-9_./][A-Za-z0-9_./+-]*$/;
 const PREFIX_KEYWORDS = new Set(['if', 'then', 'else', 'elif', 'do', 'while', 'until', '!', 'time', 'exec', '{', 'sudo', 'nohup']);
 const XARGS_FLAGS_WITH_VALUE = new Set(['-n', '-I', '-P', '-L', '-d', '-E', '-s']);
 const SCRIPT_FILE = /\.(?:sh|bash|mjs|cjs|js|ts|mts|py)$/;
@@ -41,7 +51,7 @@ function isScriptPath(word: string): boolean {
 }
 
 /** Reads `text` into commands appended to `out`; `depth` counts quoted and substituted levels. */
-function scan(text: string, depth: number, out: ShellCommand[]): void {
+function scan(text: string, depth: number, out: ShellCommand[], functions: ReadonlySet<string>): void {
   let index = 0;
   let words: Word[] = [];
   let raw = '';
@@ -74,8 +84,8 @@ function scan(text: string, depth: number, out: ShellCommand[]): void {
     const inner = substitutions;
     words = [];
     substitutions = [];
-    if (segment.length > 0) readSegment(segment, depth, out);
-    if (depth < MAX_NESTING) for (const substitution of inner) scan(substitution, depth + 1, out);
+    if (segment.length > 0) readSegment(segment, depth, out, functions);
+    if (depth < MAX_NESTING) for (const substitution of inner) scan(substitution, depth + 1, out, functions);
   };
 
   /** The index of the `closer` matching the opener at `open`; quoted text inside `$(…)` is skipped. */
@@ -126,7 +136,7 @@ function scan(text: string, depth: number, out: ShellCommand[]): void {
         cursor += 2;
       } else if (char === '$' && (text[cursor + 1] === '(' || text[cursor + 1] === '{')) {
         const end = closeExpansion(cursor + 1);
-        if (text[cursor + 1] === '(') substitutions.push(text.slice(cursor + 2, end));
+        if (text[cursor + 1] === '(' && text[cursor + 2] !== '(') substitutions.push(text.slice(cursor + 2, end));
         quoted += text.slice(cursor, end + 1);
         cursor = end + 1;
       } else if (char === '`') {
@@ -213,7 +223,8 @@ function scan(text: string, depth: number, out: ShellCommand[]): void {
       append(expansion, expansion, false, expansion.length);
     } else if (char === '$' && (next === '(' || next === '{')) {
       const end = closeExpansion(index + 1);
-      if (next === '(') substitutions.push(text.slice(index + 2, end));
+      /* `$((…))` is arithmetic, never a command. */
+      if (next === '(' && text[index + 2] !== '(') substitutions.push(text.slice(index + 2, end));
       const expansion = text.slice(index, end + 1);
       append(expansion, expansion, false, expansion.length);
     } else {
@@ -259,24 +270,41 @@ function isSetup(words: readonly string[]): boolean {
   return SETUP_SUBCOMMANDS.has(words[1]) || (argument !== undefined && SETUP_SUBCOMMANDS.has(argument) && words[0] !== 'node');
 }
 
-function readSegment(segment: readonly Word[], depth: number, out: ShellCommand[]): void {
+function readSegment(segment: readonly Word[], depth: number, out: ShellCommand[], functions: ReadonlySet<string>): void {
   const words = withoutPrefixes(segment);
   if (words.length === 0) return;
   const values = words.map((word) => word.value);
   if (SETUP_WORDS.has(values[0])) return;
+  const command = { written: words.map((word) => word.raw).join(' '), words: values };
   if (RUNNERS.has(values[0]) || isScriptPath(values[0])) {
-    if (!isSetup(normalizeCommandWords(values))) out.push({ written: words.map((word) => word.raw).join(' '), words: values });
+    if (!isSetup(normalizeCommandWords(values))) out.push(command);
     return;
   }
-  /* A wrapper such as `lane typecheck 'pnpm exec tsc -b'` carries its command as a quoted word. */
-  if (depth >= MAX_NESTING) return;
-  for (const word of words) if (word.wholeQuoted) scan(word.value, depth + 1, out);
+  /*
+   * A wrapper such as `lane typecheck 'pnpm exec tsc -b'` carries its command as a quoted word. Any
+   * quoted word may be plain text (`[ "$A" != "success" ]`), so only a known runner counts there.
+   */
+  const quoted: ShellCommand[] = [];
+  if (depth < MAX_NESTING) for (const word of words) if (word.wholeQuoted) scan(word.value, depth + 1, quoted, functions);
+  out.push(...quoted.filter((inner) => RUNNERS.has(inner.words[0]) || isScriptPath(inner.words[0])));
+  /* Any other program (`pytest`, `./gradlew test`) is a command Atlas cannot judge, unless it wraps one. */
+  if (quoted.length === 0 && !SHELL_UTILITIES.has(values[0]) && !functions.has(values[0]) && PROGRAM_NAME.test(values[0]) && !isSetup(values)) {
+    out.push(command);
+  }
+}
+
+/** `name() {` or `function name`: a call to one runs the script's own text, never another program. O(length). */
+const FUNCTION_DEFINITION = /^[ \t]*(?:function[ \t]+([A-Za-z_][\w-]*)|([A-Za-z_][\w-]*)[ \t]*\([ \t]*\))/gm;
+
+function definedFunctions(text: string): Set<string> {
+  return new Set([...text.matchAll(FUNCTION_DEFINITION)].map((match) => match[1] ?? match[2]));
 }
 
 /** Every command in a hook or `run:` text, in order; comments and heredoc bodies are skipped. */
 export function shellCommands(text: string): ShellCommand[] {
   const out: ShellCommand[] = [];
-  scan(String(text ?? ''), 0, out);
+  const source = String(text ?? '');
+  scan(source, 0, out, definedFunctions(source));
   return out;
 }
 
@@ -351,23 +379,30 @@ const PNPM_BUILTINS = new Set([
 const YARN_BUILTINS = new Set([...PNPM_BUILTINS, 'workspace', 'workspaces', 'up', 'set', 'cache', 'info', 'node']);
 const PNPM_FLAGS_WITH_VALUE = new Set(['--filter', '-F', '-C', '--dir']);
 
+/** Where a name sits in `tokens`: the words up to `end` name what runs, the rest are its arguments. */
+interface NamedAt {
+  name: string;
+  end: number;
+}
+
 /** The `package.json` script a package manager runs, or null when it runs something else. */
-function packageScriptName(tokens: readonly string[]): string | null {
+function packageScript(tokens: readonly string[]): NamedAt | null {
   const [runner] = tokens;
+  const at = (index: number, name = tokens[index]) => (name === undefined ? null : { name, end: index + 1 });
   if (runner === 'npm') {
-    if (tokens[1] === 'run' || tokens[1] === 'run-script') return tokens[2] ?? null;
-    if (tokens[1] === 'test' || tokens[1] === 't') return 'test';
-    if (tokens[1] === 'start') return 'start';
+    if (tokens[1] === 'run' || tokens[1] === 'run-script') return at(2);
+    if (tokens[1] === 'test' || tokens[1] === 't') return at(1, 'test');
+    if (tokens[1] === 'start') return at(1);
     return null;
   }
-  if (runner === 'bun') return tokens[1] === 'run' && tokens[2] && !isScriptPath(tokens[2]) ? tokens[2] : null;
+  if (runner === 'bun') return tokens[1] === 'run' && tokens[2] && !isScriptPath(tokens[2]) ? at(2) : null;
   if (runner !== 'pnpm' && runner !== 'yarn') return null;
   let index = 1;
   while (index < tokens.length && tokens[index].startsWith('-')) index += PNPM_FLAGS_WITH_VALUE.has(tokens[index]) ? 2 : 1;
   const name = tokens[index];
   if (name === undefined) return null;
-  if (name === 'run' || name === 'run-script') return tokens[index + 1] ?? null;
-  return (runner === 'pnpm' ? PNPM_BUILTINS : YARN_BUILTINS).has(name) ? null : name;
+  if (name === 'run' || name === 'run-script') return at(index + 1);
+  return (runner === 'pnpm' ? PNPM_BUILTINS : YARN_BUILTINS).has(name) ? null : at(index);
 }
 
 const INLINE_FLAGS = new Set(['-e', '--eval', '-p', '--print', '-c', '-m']);
@@ -379,8 +414,8 @@ function stripDotSlash(path: string): string {
 }
 
 /** The repository file a runner executes; null for inline code or a bare program. */
-function scriptFile(tokens: readonly string[]): string | null {
-  if (isScriptPath(tokens[0])) return stripDotSlash(tokens[0]);
+function scriptFile(tokens: readonly string[]): NamedAt | null {
+  if (isScriptPath(tokens[0])) return { name: stripDotSlash(tokens[0]), end: 1 };
   if (!FILE_RUNNERS.has(tokens[0])) return null;
   let index = 1;
   if ((tokens[0] === 'deno' || tokens[0] === 'uv' || tokens[0] === 'bun') && tokens[1] === 'run') index = 2;
@@ -389,7 +424,20 @@ function scriptFile(tokens: readonly string[]): string | null {
     index += FLAGS_WITH_VALUE.has(tokens[index]) ? 2 : 1;
   }
   const file = tokens[index];
-  return file !== undefined && (file.includes('/') || SCRIPT_FILE.test(file)) ? stripDotSlash(file) : null;
+  return file !== undefined && (file.includes('/') || SCRIPT_FILE.test(file)) ? { name: stripDotSlash(file), end: index + 1 } : null;
+}
+
+function makeTarget(tokens: readonly string[]): NamedAt | null {
+  if (tokens[0] !== 'make') return null;
+  const target = tokens.findIndex((word, index) => index > 0 && !word.startsWith('-'));
+  return target === -1 ? { name: 'make', end: 1 } : { name: `make ${tokens[target]}`, end: target + 1 };
+}
+
+const BUILD_SCRIPT = /(?:^|:)build(?:-|$)/;
+
+/** A build compiles and checks nothing by its shape: `cargo build`, `go build`, a `build` package script. */
+function isBuild(tokens: readonly string[], script: NamedAt | null): boolean {
+  return script !== null ? BUILD_SCRIPT.test(script.name) : firstArgument(tokens) === 'build';
 }
 
 function baseName(path: string): string {
@@ -406,21 +454,25 @@ export interface CommandContext {
 export function classifyCommand(command: ShellCommand, context: CommandContext): CommandFact {
   const tokens = normalizeCommandWords(command.words);
   const base = { written: command.written, tokens, declared: context.declare(tokens) };
+  const unnamed = { toolCommand: null, checkScript: null, script: null };
   const tool = toolOf(tokens);
   if (tool) {
-    return { ...base, kind: 'check', tool: tool.id, toolCommand: tool.command, checkScript: null, script: null, name: tool.command };
+    return { ...base, ...unnamed, kind: 'check', tool: tool.id, toolCommand: tool.command, name: tool.command, programLength: tokens.length, builds: false };
   }
-  const packageScript = packageScriptName(tokens);
-  if (packageScript !== null && context.checkScripts.has(packageScript)) {
-    return { ...base, kind: 'check', tool: null, toolCommand: null, checkScript: packageScript, script: null, name: packageScript };
+  const packageName = packageScript(tokens);
+  if (packageName !== null && context.checkScripts.has(packageName.name)) {
+    const name = packageName.name;
+    return { ...base, ...unnamed, kind: 'check', tool: null, checkScript: name, name, programLength: packageName.end, builds: false };
   }
   const file = scriptFile(tokens);
-  const script =
-    file ?? (tokens[0] === 'make' ? ['make', firstArgument(tokens)].filter(Boolean).join(' ') : null) ?? packageScript;
+  const script = file ?? makeTarget(tokens) ?? packageName;
   if (script !== null) {
-    return { ...base, kind: 'script', tool: null, toolCommand: null, checkScript: null, script, name: file ? baseName(file) : script };
+    const name = file ? baseName(file.name) : script.name;
+    const builds = script === packageName && isBuild(tokens, script);
+    return { ...base, ...unnamed, kind: 'script', tool: null, script: script.name, name, programLength: script.end, builds };
   }
-  return { ...base, kind: 'other', tool: null, toolCommand: null, checkScript: null, script: null, name: tokens.slice(0, 2).join(' ') };
+  const name = tokens.slice(0, 2).join(' ');
+  return { ...base, ...unnamed, kind: 'other', tool: null, name, programLength: tokens.length, builds: isBuild(tokens, null) };
 }
 
 /** A local action or a reusable workflow: shown as "uses …" and counted as a script. */
@@ -436,5 +488,7 @@ export function usesCommand(target: string): CommandFact {
     script,
     declared: null,
     name: `uses ${baseName(target.replace(/@.*$/, ''))}`,
+    programLength: 2,
+    builds: false,
   };
 }

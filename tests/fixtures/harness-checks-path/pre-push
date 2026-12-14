@@ -7,6 +7,10 @@ cd "$(git rev-parse --show-toplevel)"
 MERGE_BASE=$(git merge-base origin/main HEAD)
 UNIT_COMMAND=$(node scripts/ci/prepush-unit-plan.mjs "--base=$MERGE_BASE")
 
+touched() {
+  git diff --name-only "$MERGE_BASE" | grep -q "$1"
+}
+
 lane() {
   name=$1
   shift

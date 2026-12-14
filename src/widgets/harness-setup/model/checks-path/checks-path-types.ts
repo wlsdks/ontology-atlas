@@ -71,6 +71,13 @@ export interface CommandFact {
   declared: readonly string[] | null;
   /** A short name for a row: the script's file name, the check script, or the tool command. */
   name: string;
+  /**
+   * How many `tokens` name what runs (`npm run lint` is 3, `node scripts/a.mjs` 2); the rest are its
+   * arguments. A tool or another program counts every word.
+   */
+  programLength: number;
+  /** A build (`cargo build`, a `build` package script): it compiles and checks nothing by its shape. */
+  builds: boolean;
 }
 
 export interface CheckRef {
@@ -200,4 +207,6 @@ export interface ChecksPath {
   /** False when the repository has no workflow files. */
   hasCi: boolean;
   programs: CheckProgramsSummary;
+  /** Declared check ids to their names from the programs file; empty when it is absent or unreadable. */
+  checkNames: ReadonlyMap<string, string>;
 }

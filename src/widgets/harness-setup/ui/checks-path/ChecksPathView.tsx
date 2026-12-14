@@ -7,7 +7,6 @@ import { useSwapHeight } from '@/shared/lib/render-timing/use-presence';
 import { EmptyState } from '@/shared/ui';
 
 import { buildChecksPath } from '../../model/checks-path/build-checks-path';
-import { checkNames, readCheckPrograms } from '../../model/checks-path/check-programs-file';
 import { checksPathInput } from '../../model/checks-path/checks-path-input';
 import type { JobRow, PathStageId } from '../../model/checks-path/checks-path-types';
 import { moveInPane } from '../HarnessItemList';
@@ -66,9 +65,10 @@ export function ChecksPathView({
   onAskAgent: ((prompt: string) => void) | null;
   say: Say;
 }) {
-  const path = useMemo(() => buildChecksPath(checksPathInput(report, { editCount: edit.count, platform: hostPlatform() })), [report, edit.count]);
-  const names = useMemo(() => checkNames(readCheckPrograms(report.checkProgramsFile)), [report.checkProgramsFile]);
-  const host = useMemo(() => checksPathInput(report, { editCount: 0, platform: hostPlatform() }).host, [report]);
+  const input = useMemo(() => checksPathInput(report, { editCount: edit.count, platform: hostPlatform() }), [report, edit.count]);
+  const path = useMemo(() => buildChecksPath(input), [input]);
+  const { host } = input;
+  const names = path.checkNames;
   const selected = stage ?? path.initialStage;
   const current = path.stages.find((entry) => entry.id === selected)!;
   const [chosenRow, setChosenRow] = useState<string | null>(null);

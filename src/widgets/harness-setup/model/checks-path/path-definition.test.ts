@@ -22,6 +22,8 @@ const command: CommandFact = {
   script: null,
   declared: null,
   name: 'cargo test',
+  programLength: 2,
+  builds: false,
 };
 
 const job = (mark: PathMarkId, condition: string | null = null): JobRow => ({

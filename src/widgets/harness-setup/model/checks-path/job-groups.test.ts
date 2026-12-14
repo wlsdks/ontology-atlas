@@ -80,8 +80,8 @@ describe('jobVerdict (criterion 4)', () => {
     expect(verdict('pnpm exec tsc -b\nnode scripts/x.mjs')).toMatchObject({ mark: 'cantTell', unreadScripts: ['scripts/x.mjs'] });
   });
 
-  it('lists no job that runs no check (setup lines, inline programs, or scripts declared to check nothing)', () => {
-    expect(verdict('corepack enable\npnpm install --frozen-lockfile\nnode -e "1"')).toBeNull();
+  it('lists no job that runs no check (setup lines or scripts declared to check nothing)', () => {
+    expect(verdict('corepack enable\npnpm install --frozen-lockfile')).toBeNull();
     expect(verdict('node scripts/ci/classify-change.mjs', { declarations: { 'node scripts/ci/classify-change.mjs': [] } })).toBeNull();
   });
 
@@ -108,6 +108,47 @@ describe('jobVerdict (criterion 4)', () => {
 
   it('counts each check once per job', () => {
     expect(verdict('pnpm exec tsc -b\nnpx tsc -b')?.localChecks).toHaveLength(1);
+  });
+});
+
+describe('jobVerdict: arguments are part of what a check is', () => {
+  const scripts = (text: string) =>
+    shellCommands(text).map((command) => classifyCommand(command, { checkScripts: new Set(['test', 'test:e2e', 'lint']), declare: () => null }));
+  const judge = (prePush: string, ci: string) =>
+    jobVerdict({ commands: scripts(ci), runsOn: ['ubuntu-latest'] }, localChecks([{ where: 'pre-push', commands: scripts(prePush) }], new Map()), 'macos', new Map());
+
+  it.each([
+    ['node scripts/check.mjs --lane=types', 'node scripts/check.mjs --lane=all', 'cantTell'],
+    ['pnpm test -- src/one.test.ts', 'pnpm test', 'ciOnly'],
+    ['pnpm test:e2e --grep smoke', 'pnpm test:e2e', 'ciOnly'],
+  ])('never matches %s before push with %s in CI', (prePush, ci, mark) => {
+    const result = judge(prePush, ci);
+    expect(result).toMatchObject({ mark, localChecks: [] });
+    expect(result?.sameToolOtherArgs).toHaveLength(1);
+  });
+
+  it('matches the same script with the same arguments, whichever runner calls it', () => {
+    expect(judge('npm run test:e2e -- --grep smoke', 'pnpm test:e2e --grep smoke')).toMatchObject({ mark: 'local' });
+    expect(judge('pnpm run lint', 'yarn lint')).toMatchObject({ mark: 'local' });
+  });
+
+  it('cuts a per-run argument or a variable before comparing', () => {
+    expect(judge('node scripts/plan.mjs --lane=unit "--base=$MERGE_BASE"', 'node scripts/plan.mjs --lane=unit --base=origin/main')).toMatchObject({ mark: 'local' });
+    expect(judge('pnpm test -- "$FILES"', 'pnpm test')).toMatchObject({ mark: 'local' });
+  });
+});
+
+describe('jobVerdict: a tool outside the fixed table', () => {
+  it.each(['go test ./...', 'pytest', 'mvn -B test', './gradlew test', 'bundle exec rspec'])('lists a job that runs %s as Can\'t tell', (run) => {
+    expect(verdict(run)).toMatchObject({ mark: 'cantTell', unreadScripts: [expect.any(String)] });
+  });
+
+  it('counts it as run before push when pre-push runs the same command', () => {
+    expect(verdict('pytest -q', { prePush: 'pytest -q' })).toMatchObject({ mark: 'local' });
+  });
+
+  it('still lists no job that only sets up or builds', () => {
+    expect(verdict('go build ./...\ncargo build --release\npnpm build\npnpm desktop:build')).toBeNull();
   });
 });
 

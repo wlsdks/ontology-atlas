@@ -174,6 +174,7 @@ export function buildChecksPath(input: ChecksPathInput): ChecksPath {
     initialStage: initialStageId(stages),
     hasCi: input.workflowTexts.size > 0,
     programs: programsSummary(programs),
+    checkNames: names,
   };
 }
 

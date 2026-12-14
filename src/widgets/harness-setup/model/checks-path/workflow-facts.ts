@@ -145,25 +145,34 @@ function splitTopLevel(text: string, operator: '&&' | '||'): string[] {
   return parts;
 }
 
-/** `((a))` reads `a`; `(a) || (b)` stays. */
-function withoutOuterParens(text: string): string {
-  let current = text.trim();
-  while (current.startsWith('(') && current.endsWith(')')) {
-    let depth = 0;
-    let closesAtEnd = true;
-    for (let index = 0; index < current.length - 1; index += 1) {
-      if (current[index] === '(') depth += 1;
-      else if (current[index] === ')') depth -= 1;
-      if (depth === 0) {
-        closesAtEnd = false;
-        break;
-      }
-    }
-    if (!closesAtEnd) break;
-    current = current.slice(1, -1).trim();
+/**
+ * `((a))` reads `a`; `(a) || (b)` stays. One pass pairs each `(` with its `)`, then the outer layers
+ * peel from both ends at once: O(length). `work.scanned` counts the characters read, for its test.
+ */
+export function withoutOuterParens(text: string, work: { scanned: number } = { scanned: 0 }): string {
+  const closerOf = new Int32Array(text.length).fill(-1);
+  const open: number[] = [];
+  for (let index = 0; index < text.length; index += 1) {
+    work.scanned += 1;
+    if (text[index] === '(') open.push(index);
+    else if (text[index] === ')' && open.length > 0) closerOf[open.pop()!] = index;
   }
-  return current;
+  const isSpace = (index: number) => /\s/.test(text[index]);
+  let start = 0;
+  let end = text.length - 1;
+  for (;;) {
+    while (start <= end && isSpace(start)) start += 1;
+    while (end >= start && isSpace(end)) end -= 1;
+    work.scanned += 1;
+    if (start >= end || text[start] !== '(' || closerOf[start] !== end) break;
+    start += 1;
+    end -= 1;
+  }
+  return text.slice(start, end + 1);
 }
+
+/** An `if:` longer than this is quoted, not read: real conditions are a few hundred characters. */
+export const MAX_CONDITION_LENGTH = 4096;
 
 const EVENT_COMPARISON = /^github\.event_name\s*(==|!=)\s*'([^']*)'$/;
 const EVENT_COMPARISON_REVERSED = /^'([^']*)'\s*(==|!=)\s*github\.event_name$/;
@@ -213,6 +222,7 @@ function eventDisjunction(text: string): EventRule | null {
 export function jobCondition(value: unknown): { events: EventRule; condition: string | null } {
   const text = scalarText(value);
   if (text === null) return { events: EVERY_EVENT, condition: null };
+  if (text.length > MAX_CONDITION_LENGTH) return { events: EVERY_EVENT, condition: `${text.slice(0, MAX_CONDITION_LENGTH)}…` };
   const expression = /^\$\{\{([\s\S]*)\}\}$/.exec(text.trim())?.[1] ?? text;
   let events = EVERY_EVENT;
   const rest: string[] = [];

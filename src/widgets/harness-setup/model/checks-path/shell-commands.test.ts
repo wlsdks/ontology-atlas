@@ -63,6 +63,15 @@ describe('shellCommands', () => {
     ]);
   });
 
+  it('reads a program outside the runner list, a wrapper by the command it quotes, and leaves shell utilities out', () => {
+    const shell = 'for attempt in 1 2; do pytest -q && break; done\nsleep "$((attempt * 30))"\n[ "$PLAN" != "success" ]';
+    expect(written(`${shell}\n./gradlew test\nlane unit 'go test ./...'\nset -e\nexport A=1\ncat log | grep x\njq . out.json\ntest -f a`)).toEqual([
+      'pytest -q',
+      './gradlew test',
+      'go test ./...',
+    ]);
+  });
+
   it('reads a long line in time linear in its length', () => {
     const long = `pnpm exec tsc ${'"a\\" b" '.repeat(20_000)}`;
     expect(shellCommands(long)).toHaveLength(1);

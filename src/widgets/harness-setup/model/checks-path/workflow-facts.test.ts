@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { classifyCommand, shellCommands, usesCommand } from './shell-commands';
-import { jobCondition, pathLabel, workflowFacts, type WorkflowFacts } from './workflow-facts';
+import { jobCondition, MAX_CONDITION_LENGTH, pathLabel, withoutOuterParens, workflowFacts, type WorkflowFacts } from './workflow-facts';
 
 const FIXTURES = join(__dirname, '../../../../../tests/fixtures/harness-checks-path/workflows');
 const reader = {
@@ -94,6 +94,26 @@ describe('jobCondition', () => {
     ["'push' == github.event_name && contains(github.ref, 'main')", { only: ['push'], except: [] }, "contains(github.ref, 'main')"],
   ])('reads %s as an event rule and a remaining condition', (text, events, condition) => {
     expect(jobCondition(text)).toEqual({ events, condition });
+  });
+
+  it('strips nested outer parentheses in work linear in their number', () => {
+    const layers = 500_000;
+    const text = `${'('.repeat(layers)}a${')'.repeat(layers)}`;
+    const work = { scanned: 0 };
+    expect(withoutOuterParens(text, work)).toBe('a');
+    expect(work.scanned).toBeLessThanOrEqual(2 * text.length);
+  });
+
+  it('keeps (a) || (b) as written', () => {
+    expect(withoutOuterParens(' (a) || (b) ')).toBe('(a) || (b)');
+    expect(withoutOuterParens('( (a) )')).toBe('a');
+  });
+
+  it('quotes a condition past the length it reads, applying no event rule from it', () => {
+    const long = `github.event_name == 'push' && ${'x'.repeat(MAX_CONDITION_LENGTH)}`;
+    const { events, condition } = jobCondition(long);
+    expect(events).toEqual({ only: null, except: [] });
+    expect(condition!.length).toBeLessThanOrEqual(MAX_CONDITION_LENGTH + 1);
   });
 
   it('applies no rule when the job has no condition', () => {

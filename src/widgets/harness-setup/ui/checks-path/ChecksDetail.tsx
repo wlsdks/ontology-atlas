@@ -9,6 +9,7 @@ import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import type { CommandFact, HostSystem, JobRow, PathRow, PathStage, WorkflowRow } from '../../model/checks-path/checks-path-types';
 import { detailFor, PATH_MARKS, type DetailSectionId } from '../../model/checks-path/path-definition';
 import { HarnessMark } from './HarnessMark';
+import { copyText } from './visible-text';
 import { commandRowName, listShown, readyOnly, runsOnLabel, verdictSentences, whenLines, type VerdictSentence } from './path-words';
 import { workflowWhens } from './stage-rows';
 
@@ -21,10 +22,11 @@ const SECTION = 'border-b border-[color:var(--color-border-soft)] px-4 py-3 last
 const NOTE = 'text-pretty text-label text-[color:var(--color-text-tertiary)]';
 const FACT_LABEL = 'text-label leading-body text-[color:var(--color-text-quaternary)]';
 
-function CopyButton({ text, label, say, testId }: { text: string; label: string; say: Say; testId: string }) {
+/** Copies `lines` one a line, each without the characters a reader cannot see. */
+function CopyButton({ lines, label, say, testId }: { lines: readonly string[]; label: string; say: Say; testId: string }) {
   const { state, copy } = useCopyFeedback();
   return (
-    <Button variant="outline" size="sm" data-testid={testId} onClick={() => void copy(text)} className="shrink-0 text-[color:var(--color-text-tertiary)]">
+    <Button variant="outline" size="sm" data-testid={testId} onClick={() => void copy(copyText(lines))} className="shrink-0 text-[color:var(--color-text-tertiary)]">
       <Copy size={ICON_SIZE.sm} aria-hidden />
       {state === 'copied' ? say('loop.copied') : state === 'failed' ? say('loop.copyFailed') : label}
     </Button>
@@ -70,7 +72,7 @@ function CommandsBlock({ commands, label, say }: { commands: readonly CommandFac
     <div className="flex flex-col gap-2">
       <div className="flex items-center justify-between gap-2">
         <span className={FACT_LABEL}>{label}</span>
-        <CopyButton text={commands.map((command) => command.written).join('\n')} label={say('checks.path.copyCommand')} say={say} testId="checks-copy-command" />
+        <CopyButton lines={commands.map((command) => command.written)} label={say('checks.path.copyCommand')} say={say} testId="checks-copy-command" />
       </div>
       <CodeLines commands={commands} />
     </div>
@@ -239,7 +241,7 @@ export function ChecksDetail({
         {path ? (
           <div className="mt-1 flex items-center justify-between gap-2">
             <span className="min-w-0 truncate font-mono text-label text-[color:var(--color-text-quaternary)]">{path}</span>
-            {actions.includes('copyPath') ? <CopyButton text={path} label={say('loop.copyPath')} say={say} testId="checks-copy-path" /> : null}
+            {actions.includes('copyPath') ? <CopyButton lines={[path]} label={say('loop.copyPath')} say={say} testId="checks-copy-path" /> : null}
           </div>
         ) : null}
       </div>
@@ -271,7 +273,7 @@ function WorkflowJobs({ row, say }: { row: WorkflowRow; say: Say }) {
       <div className="flex items-center justify-between gap-2">
         <span className={FACT_LABEL}>{say('checks.path.jobsIn')}</span>
         <CopyButton
-          text={jobs.flatMap((job) => job.commands.map((command) => command.written)).join('\n')}
+          lines={jobs.flatMap((job) => job.commands.map((command) => command.written))}
           label={say('checks.path.copyCommand')}
           say={say}
           testId="checks-copy-command"
