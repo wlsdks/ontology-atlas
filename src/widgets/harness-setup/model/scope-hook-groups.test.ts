@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { outsideHooks } from '@/entities/agent-scopes';
 import type { HarnessScopes, ScopeFile, ScopeHook } from '@/shared/lib/harness-scopes/tauri-harness-scopes';
 
-import { displayPath, hookTitle, isPlainScriptCall, mergeHookRows, parityPlaces, rowTags, scopeHookGroups } from './scope-hook-groups';
+import { displayPath, hookTitle, isPlainScriptCall, mergeHookRows, parityPlaces, parityRowCount, rowTags, scopeHookGroups } from './scope-hook-groups';
 
 function hook(event: string, command: string, matcher: string | null = null, group = 0, handler = 0): ScopeHook {
   return { event, group, handler, matcher, kind: 'command', command, timeoutSeconds: null, async: null };
@@ -47,6 +47,19 @@ describe('scopeHookGroups', () => {
     expect(outsideOf(null, 'blockingHooks').count).toBe(2);
     expect(outsideOf('claude-code', 'blockingHooks').count).toBe(1);
     expect(outsideOf(null, 'hooks')).toMatchObject({ count: 1, first: { file: { id: 'claude-user' }, hook: { event: 'Stop' } } });
+  });
+
+  it('counts one script both tools run on this computer as the one row the merged list draws', () => {
+    const shared: HarnessScopes = {
+      ...scopes,
+      files: [
+        file('claude-user', 'claude-code', 'user', '/home/me/.claude/settings.json', [hook('PreToolUse', 'bash ~/.claude/hooks/status.sh pre', 'Bash')]),
+        file('codex-user', 'codex', 'user', '/home/me/.codex/hooks.json', [hook('PreToolUse', 'bash ~/.codex/hooks/status.sh pre', 'Bash')]),
+      ],
+    };
+    const headings = scopeHookGroups(shared, null).get('blockingHooks')?.headings ?? [];
+    expect(outsideHooks(headings).count).toBe(2);
+    expect(parityRowCount(headings)).toBe(1);
   });
 });
 

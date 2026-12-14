@@ -159,17 +159,16 @@ test.describe("Where settings live", () => {
     const guardrails = section(page, "guardrails");
     await expect(guardrails.getByTestId("scope-hook-list")).toBeVisible({ timeout: 60_000 });
 
-    /* Guardrails lists the PreToolUse hooks only: Claude Code's and Codex's User file, not the Stop hook. */
+    /* Guardrails lists the PreToolUse hooks only, not the Stop hook; one script both tools run is one row. */
     const line = guardrails.getByTestId("harness-outside-hooks");
-    await expect(line).toContainText("내 컴퓨터 설정의 훅 2개도 이 저장소에서 실행돼요");
-    await expect(line).toContainText("‘내 컴퓨터 (모든 저장소)’");
+    await expect(line).toContainText("내 컴퓨터 설정의 훅 1개도 이 저장소에서 실행돼요");
     expect(await lineCount(guardrails)).toBe(await userRows(guardrails));
     /* The list says where a hook lives in words; the jump row that looked like tabs is gone. */
     await expect(guardrails.locator("[data-scope-tab]")).toHaveCount(0);
-    await expect(guardrails.locator('[data-scope-heading="claude-user"]')).toContainText("내 컴퓨터 (모든 저장소)");
-    await expect(guardrails.locator('[data-scope-heading="claude-project"]')).toContainText("이 저장소 (팀과 공유)");
+    await expect(guardrails.locator('[data-scope-heading="user"]')).toContainText("내 컴퓨터 (모든 저장소)");
+    await expect(guardrails.locator('[data-scope-heading="project"]')).toContainText("이 저장소 (팀과 공유)");
 
-    const show = line.getByRole("button", { name: "보기" });
+    const show = line.getByRole("button", { name: "내 컴퓨터 훅 보기" });
     await show.focus();
     await page.keyboard.press("Enter");
     const detail = page.getByTestId("scope-hook-detail");
@@ -271,7 +270,7 @@ test.describe("Where settings live", () => {
       await page.goto("/ko/architecture/?view=context");
       await section(page, "context").locator('[role=option][data-option-key="skill:.claude/skills/po-pass"]').click({ timeout: 60_000 });
       const file = page.getByTestId("harness-item-detail");
-      await expect(file.locator("#harness-item-detail-title")).toHaveText("SKILL.md");
+      await expect(file.locator("#harness-item-detail-title")).toHaveText("po-pass");
       await expect(file.locator("[data-harness-detail-path]")).toHaveText(".claude/skills/po-pass/SKILL.md");
       await expect(file.locator("[data-harness-read-when]")).toHaveText(
         "Claude Code가 이 스킬을 쓸 때만 전부 읽어요. 평소에는 이름과 설명만 읽어요.",
@@ -334,13 +333,13 @@ test.describe("Harness hook lists", () => {
     await mountHarnessVault(page);
     await page.goto("/ko/architecture/?view=guardrails");
     const guardrails = section(page, "guardrails");
-    const codex = guardrails.locator('[data-scope-section="project"]').filter({ has: page.locator('[data-scope-heading="codex-project"]') });
+    const codex = guardrails.locator('[data-scope-section="project"]');
     await expect(codex.locator("[role=option]")).toHaveCount(5, { timeout: 60_000 });
 
-    /* Thirteen Codex entries are five scripts; a script listed under three shell matchers says so once. */
+    /* Thirteen Codex entries and Claude Code's guards are five scripts; the detail names each matcher. */
     const first = codex.locator("[role=option]").first();
-    await expect(first.locator("[data-hook-when]")).toHaveText("명령 실행 전 · 설정에 3번");
-    await expect(codex.locator("[role=option]").last().locator("[data-hook-when]")).toHaveText("파일 수정 전");
+    await expect(first.locator("[data-hook-when]")).toHaveText("명령 실행 전");
+    await expect(codex.locator("[role=option]").filter({ hasText: "block-generated-edit.sh" }).locator("[data-hook-when]")).toHaveText("파일 수정 전");
     for (const row of await guardrails.locator("[role=option][data-scope-hook]").all()) {
       await expect(row.locator("[data-hook-when]")).toHaveCount(1);
       await expect(row).not.toContainText("PreToolUse");
@@ -350,10 +349,11 @@ test.describe("Harness hook lists", () => {
     /* The heading is one line and the Codex trust note waits in the detail. */
     await expect(guardrails.locator('[data-scope-file-note="codex-review"]')).toHaveCount(0);
     await expect(guardrails.locator("[data-harness-columns]")).toHaveCount(0);
-    const heading = guardrails.locator('[data-scope-heading="codex-project"]');
+    const heading = guardrails.locator('[data-scope-heading="project"]');
     expect((await heading.boundingBox())?.height ?? 0).toBeLessThan(48);
 
-    await first.click();
+    /* A guard only Codex runs leads its detail with Codex's entries: one script under three shell matchers. */
+    await codex.locator("[role=option]").filter({ hasText: "block-secret-read.sh" }).click();
     const detail = page.getByTestId("scope-hook-detail");
     await detail.getByTestId("scope-hook-raw").click();
     await expect(detail.locator("[data-scope-matchers] li")).toHaveText(["Bash", "exec_command", "functions.exec_command"]);
