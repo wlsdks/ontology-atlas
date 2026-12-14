@@ -28,11 +28,13 @@ function Harness({
   pages = [],
   readingCount = null,
   batch,
+  needsAgent = false,
 }: {
   sources: readonly LibrarySourceRow[];
   pages?: LibraryWikiPage[];
   readingCount?: number | null;
   batch?: SourcesNextBatch;
+  needsAgent?: boolean;
 }) {
   const [pick, setPick] = useState<SourcePick | null>(null);
   // Each render is a first arrival: a folder seen once draws its bars at once afterwards.
@@ -44,6 +46,7 @@ function Harness({
         sources={sources}
         pages={pages}
         batch={batch ?? nextBatch(sources)}
+        needsAgent={needsAgent}
         readingCount={readingCount}
         pick={pick}
         onPick={setPick}
@@ -71,6 +74,24 @@ describe("SourcesOverview", () => {
     expect(screen.getByTestId("sources-group-folder").getAttribute("aria-checked")).toBe("true");
     expect(screen.getByTestId("sources-recent-steps")).toBeTruthy();
     expect(screen.getByTestId("sources-meta").textContent).toBe("1 folder · 1 source");
+  });
+
+  it("asks for a coding agent before the press while the write button waits for one", () => {
+    const { steps } = en.library.sourcesHome.recent;
+    const beforeAction = (message: string) => message.split("{action}")[0]!;
+    const firstStep = () => within(screen.getByTestId("sources-recent-steps")).getAllByRole("listitem")[0]!.textContent;
+    const { rerender } = render(<Harness sources={[row("sources/fees.csv")]} needsAgent />);
+    expect(firstStep()).toContain(beforeAction(steps.connectThenPress));
+    act(() => rerender(<Harness sources={[row("sources/fees.csv")]} />));
+    expect(firstStep()).not.toContain(beforeAction(steps.connectThenPress));
+  });
+
+  it("says how the recent pages are ordered only once there is one to order", () => {
+    render(<Harness sources={[row("sources/fees.csv")]} />);
+    expect(screen.queryByText(en.library.sourcesHome.recent.order)).toBeNull();
+    cleanup();
+    render(<Harness sources={[row("sources/fees.csv")]} readingCount={1} />);
+    expect(screen.getByText(en.library.sourcesHome.recent.order)).toBeTruthy();
   });
 
   it("reads by file type when the files sit in one first-level folder beside sources/ itself", () => {
