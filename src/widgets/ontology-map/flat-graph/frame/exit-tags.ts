@@ -32,8 +32,8 @@ export interface ExitTag {
   share: number;
   ink: string;
   alpha: number;
-  /** How far its far end has slid under the edge, 0 to 1, which its line's cut end fades by. */
-  whole: number;
+  /** Whether its far end is off the free map; a tag whose end has come back only fades out. */
+  gone: boolean;
   /** The line it names, ended at this tag once the tags are arranged. */
   arc: Arc | null;
   /** Whether that line runs from the selection, so its cut end is its curve's end. */
@@ -45,18 +45,13 @@ let count = 0;
 
 /** How far a tag has come in before the names under it give way. */
 const TAG_OBSTACLE_FROM = 0.5;
-/**
- * The least run, px, over which a far end's tag comes in and its disc and name go: from the moment the
- * disc's rim meets the edge to the moment the edge reaches its centre, so a half-cut disc is never named.
- */
-const FADE_MIN_PX = 2;
 /** Samples along a line's curve when finding where it leaves the free map. */
 const EXIT_SAMPLES = 24;
 const EXIT_REFINE = 8;
 /** The share of its run a line has drawn before its tag starts to show. */
 const SHOW_FROM = 0.8;
 
-/** How far each far end a tag may name has given its place to that tag, 0 to 1: as far as the tag is drawn. */
+/** How far each far end has given its place to its tag, 0 to 1: as far as the tag is drawn. */
 const exited = new Map<string, number>();
 
 export function restartExitTags(): void {
@@ -68,9 +63,6 @@ export function restartExitTags(): void {
 
 /** How far `id`'s disc and name have given way to its tag this frame, 0 to 1, read once the tags are arranged. O(1). */
 export const exitedShare = (id: string): number => exited.get(id) ?? 0;
-
-/** Whether a tag may name `id` this frame, read before the tags are arranged. O(1). */
-export const mayExit = (id: string): boolean => exited.has(id);
 
 const smooth = (from: number, to: number, v: number) => {
   const t = Math.min(1, Math.max(0, (v - from) / (to - from)));
@@ -85,99 +77,84 @@ function pointAt(path: ArcPath, t: number, out: { x: number; y: number }): void 
 
 const probe = { x: 0, y: 0 };
 
-/** How far `p` lies outside the free map shrunk by `pad`, px; negative inside it. */
-function signedOutside(x: number, y: number, pad: number): number {
+const offMap = ({ x, y }: { x: number; y: number }): boolean => {
   const r = F.input.freeRect;
-  return Math.max(r.minX + pad - x, x - r.maxX + pad, r.minY + pad - y, y - r.maxY + pad);
+  return x < r.minX || x > r.maxX || y < r.minY || y > r.maxY;
+};
+
+/** Whether `id` is an end the free map has lost: its centre is off it, so a tag names it there. O(1). */
+export function endGone(id: string): boolean {
+  const at = id === F.attention.focusId ? undefined : screenAt(id);
+  return at !== undefined && offMap(at);
 }
-
-const outsideBy = (x: number, y: number, pad: number) => Math.max(0, signedOutside(x, y, pad));
-
-/** The far end's radius and centre the last `exitShare` read the edge by. */
-let farPad = 0;
-const farAt = { x: 0, y: 0 };
 
 function conceptText(id: string): string | null {
   const { model } = F;
   return model.capabilityById.get(id)?.label ?? model.domainById.get(id)?.label ?? F.input.elementLabel(id) ?? null;
 }
 
-let exitWhole = 0;
-
-/** How whole the last `exitShare` line's leaving is, 0 to 1 as its far end's disc slides under the edge, so its fade grows in. */
-export const exitWholeShare = (): number => exitWhole;
-
 /**
- * How far along a lit line of the selection, centred at `near`, as a share of it from the selection's
- * end, the line leaves the free map toward a far end whose disc, centred at `far` with radius `farR`,
- * a panel or the canvas edge has begun to cut: 0 for a line that starts past that edge, -1 when that
- * disc is whole on the free map or the selection is off it. Sampled from the selection's end, then
- * halved down to the edge. O(EXIT_SAMPLES + EXIT_REFINE).
+ * How far along a lit line of the selection `focusId` to `farId`, as a share of it from the
+ * selection's end, the line leaves the free map toward an end gone from it: 1 for a line that stops
+ * inside, 0 for one that starts past the edge, -1 for an end still on the map or a selection off it.
+ * Sampled from the selection's end, then halved down to the edge. O(EXIT_SAMPLES + EXIT_REFINE).
  */
-export function exitShare(path: ArcPath, fromFocus: boolean, near: { x: number; y: number }, far: { x: number; y: number }, farR: number): number {
-  const start = fromFocus ? path.a : path.b;
-  farAt.x = far.x;
-  farAt.y = far.y;
-  exitWhole = smooth(0, Math.max(FADE_MIN_PX, farR), outsideBy(far.x, far.y, farR));
-  if (exitWhole <= 0 || outsideBy(near.x, near.y, 0) > 0) return -1;
-  const depth = -signedOutside(start.x, start.y, 0);
-  if (depth <= 0) return 0;
-  // The edge is read at the far disc's own radius in from the free map's, so its tag starts as the disc is
-  // first cut, and closer to it where the line starts nearer than that, so every line is cut before it.
-  farPad = Math.min(farR, depth / 2);
+export function exitShare(path: ArcPath, fromFocus: boolean, focusId: string, farId: string): number {
+  const focus = screenAt(focusId);
+  if (!endGone(farId) || focus === undefined || offMap(focus)) return -1;
+  if (offMap(fromFocus ? path.a : path.b)) return 0;
   let inside = 0;
   let out = 1;
   for (let i = 1; i <= EXIT_SAMPLES; i += 1) {
     const s = i / EXIT_SAMPLES;
     pointAt(path, fromFocus ? s : 1 - s, probe);
-    if (outsideBy(probe.x, probe.y, farPad) > 0) {
+    if (offMap(probe)) {
       out = s;
       break;
     }
     inside = s;
   }
+  if (inside === 1) return 1;
   for (let i = 0; i < EXIT_REFINE; i += 1) {
     const mid = (inside + out) / 2;
     pointAt(path, fromFocus ? mid : 1 - mid, probe);
-    if (outsideBy(probe.x, probe.y, farPad) > 0) out = mid;
+    if (offMap(probe)) out = mid;
     else inside = mid;
   }
   return inside;
 }
 
 /**
- * Records a tag for a lit line of the selection whose far end lies off the free map, under a panel or
- * past the canvas: the line's own ink names where it goes at the point it leaves, `inside` of the way
- * from the selection (from `exitShare`). `arc`, already ended at the edge, is ended again at its tag
- * once the frame's tags are arranged. O(1).
+ * Records a tag for a lit line of the selection whose far end is gone from the free map: the line's own
+ * ink names where it goes at the point it leaves, `inside` of the way from the selection (from
+ * `exitShare`), and one the frame before drew for an end since come back, to fade out. `arc` is ended
+ * at its tag once the frame's tags are arranged. O(1).
  */
-export function addExitTag(arc: Arc, fromId: string, toId: string, focusId: string, ink: string, reach: number, inside: number): void {
-  if (reach < SHOW_FROM || inside <= 0) return;
-  const path = arc.path;
-  const fromFocus = fromId === focusId;
-  if (!fromFocus && toId !== focusId) return;
-  const farId = fromFocus ? toId : fromId;
+export function addExitTag(arc: Arc, farId: string, fromFocus: boolean, ink: string, reach: number, inside: number): void {
+  const gone = inside > 0;
+  const drawn = F.reducedMotion ? undefined : F.names.tags.get(arc.key);
+  const fades = drawn !== undefined && drawn.frame === F.frame - 1 && drawn.share > 0;
+  if (reach < SHOW_FROM || (!gone && !fades)) return;
   const text = conceptText(farId);
-  if (!text) return;
-  if (!exited.has(farId)) exited.set(farId, 0);
-  pointAt(path, fromFocus ? inside : 1 - inside, probe);
+  const far = screenAt(farId);
+  if (!text || !far) return;
+  pointAt(arc.path, fromFocus ? inside : 1 - inside, probe);
   const r = F.input.freeRect;
-  // The edge the line crosses, read at the disc's radius in; a line whose run stays inside that names
-  // the edge the far disc is under, the one its centre lies nearest to.
-  const crossed = probe.x - r.minX - farPad < 1 ? "left" : r.maxX - farPad - probe.x < 1 ? "right" : probe.y - r.minY - farPad < 1 ? "top" : r.maxY - farPad - probe.y < 1 ? "bottom" : null;
-  const least = Math.min(farAt.x - r.minX, r.maxX - farAt.x, farAt.y - r.minY, r.maxY - farAt.y);
-  const edge = crossed ?? (least === farAt.x - r.minX ? "left" : least === r.maxX - farAt.x ? "right" : least === farAt.y - r.minY ? "top" : "bottom");
-  const tag = pool[count] ?? (pool[count] = { text: "", far: "", label: "", w: 0, x: 0, y: 0, edge: "left", leaves: 0, at: 0, order: 0, fits: true, move: "comes", share: 1, ink: "", alpha: 0, whole: 0, arc: null, fromFocus: true });
+  // The edge the line crosses, or for a line that stops inside the edge its end is past.
+  const p = inside < 1 ? probe : far;
+  const least = Math.min(p.x - r.minX, r.maxX - p.x, p.y - r.minY, r.maxY - p.y);
+  const edge = !gone ? drawn!.placeEdge : least === p.x - r.minX ? "left" : least === r.maxX - p.x ? "right" : least === p.y - r.minY ? "top" : "bottom";
+  const tag = pool[count] ?? (pool[count] = { text: "", far: "", label: "", w: 0, x: 0, y: 0, edge: "left", leaves: 0, at: 0, order: 0, fits: true, move: "comes", share: 1, ink: "", alpha: 0, gone: true, arc: null, fromFocus: true });
   count += 1;
   tag.text = text;
   tag.far = farId;
+  tag.gone = gone;
   setTagEdge(tag, edge);
   // The tag stands where its line meets the edge, its arrow at the edge and its words toward the selection.
-  tag.leaves = edge === "left" || edge === "right" ? probe.y : probe.x;
+  tag.leaves = !gone ? drawn!.place : edge === "left" || edge === "right" ? p.y : p.x;
   standTag(tag, tag.leaves);
   tag.ink = ink;
-  tag.whole = exitWhole;
-  tag.alpha = smooth(SHOW_FROM, 1, reach) * exitWhole;
+  tag.alpha = smooth(SHOW_FROM, 1, reach);
   tag.arc = arc;
   tag.fromFocus = fromFocus;
 }
@@ -223,7 +200,7 @@ export function arrangeExitTags(): void {
     around.maxX += TAG_AIR_PX;
     around.minY -= TAG_AIR_PX;
     around.maxY += TAG_AIR_PX;
-    if (tag.share > 0) endAtTag(tag.arc, tag.fromFocus, around, tag.edge, tag.whole, tag.share);
+    if (tag.share > 0) endAtTag(tag.arc, tag.fromFocus, around, tag.edge, tag.share);
     // A line that has its tag reads as running into it: the fade at its cut end gives way as the tag comes in.
     if (tag.fromFocus) tag.arc.fadeEnd *= 1 - tag.alpha;
     else tag.arc.fadeStart *= 1 - tag.alpha;
@@ -274,7 +251,7 @@ const reachedLanding = (edge: ExitTag["edge"]): boolean =>
  * tag, then turned about the selection to land on it, its bow kept. `share` of the way: a line runs
  * to the edge while its tag is out, and to the tag as it comes in. O(EXIT_SAMPLES + EXIT_REFINE).
  */
-function endAtTag(arc: Arc, fromFocus: boolean, box: Box, edge: ExitTag["edge"], whole: number, share: number): void {
+function endAtTag(arc: Arc, fromFocus: boolean, box: Box, edge: ExitTag["edge"], share: number): void {
   const path = arc.path;
   const start = fromFocus ? path.a : path.b;
   landOn(box, edge, start);
@@ -299,7 +276,7 @@ function endAtTag(arc: Arc, fromFocus: boolean, box: Box, edge: ExitTag["edge"],
       else clear = mid;
     }
     const kept = 1 - share * (1 - clear);
-    if (clear > 0) cutArc(arc, fromFocus ? 0 : 1 - kept, fromFocus ? kept : 1, fromFocus, whole);
+    if (clear > 0) cutArc(arc, fromFocus ? 0 : 1 - kept, fromFocus ? kept : 1, fromFocus);
   }
   const end = fromFocus ? path.b : path.a;
   const fromX = end.x;
@@ -329,10 +306,11 @@ function endAtTag(arc: Arc, fromFocus: boolean, box: Box, edge: ExitTag["edge"],
 
 /**
  * Keeps the share `t0` to `t1` of `arc`'s curve, a quadratic cut by blossoming, and fades the cut end
- * in by `whole` of the line's own fade. O(1).
+ * out over as much of the line as was cut off, the line's own fade at most. O(1).
  */
-export function cutArc(arc: Arc, t0: number, t1: number, cutAtEnd: boolean, whole: number): void {
+export function cutArc(arc: Arc, t0: number, t1: number, cutAtEnd: boolean): void {
   const { a, c, b } = arc.path;
+  const lost = Math.hypot(b.x - a.x, b.y - a.y) * (1 - t1 + t0);
   const u0 = 1 - t0;
   const u1 = 1 - t1;
   const mid = t0 * u1 + u0 * t1;
@@ -348,7 +326,7 @@ export function cutArc(arc: Arc, t0: number, t1: number, cutAtEnd: boolean, whol
   c.y = cy;
   b.x = bx;
   b.y = by;
-  const fade = Math.min(0.5, F.P.lineFadePx / (Math.hypot(bx - ax, by - ay) || 1)) * whole;
+  const fade = Math.min(0.5, Math.min(F.P.lineFadePx, lost) / (Math.hypot(bx - ax, by - ay) || 1));
   if (cutAtEnd) arc.fadeEnd = Math.max(arc.fadeEnd, fade);
   else arc.fadeStart = Math.max(arc.fadeStart, fade);
 }

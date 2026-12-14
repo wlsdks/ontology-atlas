@@ -5,7 +5,7 @@ import { nameBlockDraws, nameBlockEnd } from "../names";
 import { type PlacedName } from "../names/placed-name";
 import { FLAT_TIER_TIMING, tierNameAlpha } from "../../morph/tier-assembly";
 import { addLitBox, addOwnName } from "./exit-tag-place";
-import { exitedShare, mayExit } from "./exit-tags";
+import { endGone, exitedShare } from "./exit-tags";
 import { grownMarks, nameClear, onGrownDot, CAPTION_ROWS } from "./name-room";
 import { loadInk, ownerStepBack, screenAt, discRadius, dotRadius } from "./place";
 
@@ -297,10 +297,13 @@ export function memberBlockShows(list: readonly PlacedName[], from: number, to: 
   return blockShows(list, from, to, chrome, null) && blockInsideFree(list, from, to);
 }
 
+const keepDisc = ({ x, y }: Point, r: number) => addLitBox(x - r, x + r, y - r, y + r);
+
 /**
  * Hands the edge tags what they keep clear of: the selection's name block where it draws this frame
- * and where it is still leaving a side, every other lit name that shows, and the selection's disc in
- * its ring. A far end going over to its own tag is left out. O(names admitted).
+ * and where it is still leaving a side, every other lit name that shows with its disc, and the
+ * selection's disc in its ring. An end gone from the free map is left out: its name gives way to the
+ * tags. O(names admitted).
  */
 export function noteLitNames(list: readonly PlacedName[], chrome: readonly Box[], selectedId: string | null): void {
   const { focusId, named } = F.attention;
@@ -308,11 +311,14 @@ export function noteLitNames(list: readonly PlacedName[], chrome: readonly Box[]
   for (let from = 0; from < list.length;) {
     const { id } = list[from]!;
     const end = nameBlockEnd(list, from);
-    const at = named.has(id) && !mayExit(id) ? screenAt(id) : undefined;
+    const at = named.has(id) && !endGone(id) ? screenAt(id) : undefined;
+    if (at && id !== focusId) keepDisc(at, discRadius(id));
     if (at && blockShows(list, from, end, chrome, selectedId)) {
       for (let i = from; i < end; i += 1) {
         const n = list[i]!;
         const row = drawnNameOf(n, false);
+        // A name the frame before kept out, for want of room, takes none from a tag.
+        if (id !== focusId && row.admitted === F.frame - 1 && row.frame !== F.frame - 1) continue;
         row.name = n;
         glideName(row);
         const x = at.x + row.dx - n.dx;
@@ -325,8 +331,7 @@ export function noteLitNames(list: readonly PlacedName[], chrome: readonly Box[]
   }
   const at = screenAt(focusId);
   if (!at) return;
-  const r = discRadius(focusId) + (F.attention.selected ? F.P.selectedRingGapPx + F.P.selectedRingPx : 0);
-  addLitBox(at.x - r, at.x + r, at.y - r, at.y + r);
+  keepDisc(at, discRadius(focusId) + (F.attention.selected ? F.P.selectedRingGapPx + F.P.selectedRingPx : 0));
   const rows = F.names.names.get(focusId);
   if (rows) for (let i = 0; i < rows.length; i += 1) {
     const row = rows[i]!;

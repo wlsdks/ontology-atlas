@@ -3,6 +3,9 @@ import { join } from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { VaultManifest } from "@/entities/docs-vault";
+import storefrontManifest from "@/entities/docs-vault/data/sample-storefront.manifest.json";
+import { deriveOntologyFromVault } from "@/entities/docs-vault/lib/derive-ontology-from-vault";
 import { isContainmentRelation } from "@/entities/knowledge-graph";
 
 import frozenVault from "../../../../tests/fixtures/map-vault/dogfood-graph.json";
@@ -1355,6 +1358,54 @@ describe("a selection's ends and name", () => {
     }
     expect(below).toBeGreaterThan(20);
     expect(lost).toEqual([]);
+  });
+
+  it.each([
+    ["the storefront", () => vaultModel(deriveOntologyFromVault(storefrontManifest as unknown as VaultManifest) as unknown as typeof frozenVault)],
+    ["the frozen vault", () => model],
+  ])("names each end once at rest, by its own name or its tag in full, and stands no tag on a name or an end: %s", (_, read) => {
+    const built = read();
+    const world = { model: built, scene: buildFlatGraphScene(built, TOKENS.layout, null) };
+    // The app at 1410 x 840 with the concept list, the toolbar and the detail panel open; the list ends short of the free map's foot.
+    const free = { minX: 388, minY: 84, maxX: 1050, maxY: 780 };
+    const nameObstacles = [{ minX: 88, minY: 24, maxX: 388, maxY: 581 }, { minX: 412, minY: 24, maxX: 920, maxY: 60 }, { minX: 1058, minY: 30, maxX: W, maxY: 503 }];
+    const stops = [[0, 0], [-160, 0], [-240, 0], [160, 0], [240, 0], [0, 0], [0, -160], [0, -260], [0, 160], [0, 260]] as const;
+    const wrong: string[] = [];
+    let tagged = 0;
+    const ids = [...built.capabilityById.keys(), ...built.domainById.keys()].filter((_id, i) => i % 2 === 0);
+    for (const id of ids) for (const zoom of [1.8, 2.8]) {
+      const worldKey = {};
+      let now = 0;
+      for (const [dx, dy] of stops) {
+        const camera = cameraOn(id, worldKey, world, { minX: free.minX + dx, maxX: free.maxX + dx, minY: free.minY + dy, maxY: free.maxY + dy });
+        for (let i = 0, still = 0; still < 3; i += 1, now += FRAME_MS) {
+          if (i > 400) throw new Error(`${id} never came to rest`);
+          still = paintFlatGraphFrame(camera(zoom, { focusedNodeId: id, freeRect: free, nameObstacles, now }), TOKENS).branchMembersAnimating ? 0 : still + 1;
+        }
+        const at = `${id} ${zoom}x ${dx},${dy}`;
+        const inkOf = new Map([...framePlan.discs, ...framePlan.domains].map((d) => [d.id, d.ink]));
+        for (const d of framePlan.dots) inkOf.set(d.id, d.alpha);
+        for (const tag of frameState.names.tags.values()) {
+          if (tag.frame !== frameState.frame || tag.share === 0) continue;
+          tagged += 1;
+          if (exitedShare(tag.far) < 1) wrong.push(`${at}: faint tag ${tag.far}`);
+          if ((inkOf.get(tag.far) ?? 0) > 0.02 || framePlan.names.some((n) => n.name.id === tag.far && n.ink > 0.02)) wrong.push(`${at}: twice ${tag.far}`);
+        }
+        eachDrawnExitTag((minX, minY, maxX, maxY) => {
+          for (const d of [...framePlan.discs, ...framePlan.dots]) {
+            if (frameState.attention.named.has(d.id) && (inkOf.get(d.id) ?? 0) > 0.02 && d.x >= free.minX && d.x <= free.maxX && d.y >= free.minY && d.y <= free.maxY
+              && minX < d.x + d.r && maxX > d.x - d.r && minY < d.y + d.r && maxY > d.y - d.r) wrong.push(`${at}: over disc ${d.id}`);
+          }
+          for (const { name, x, y, ink } of framePlan.names) {
+            const left = x - name.dx;
+            const top = y - name.dy;
+            if (ink > 0.02 && minX < left + name.box.maxX && maxX > left + name.box.minX && minY < top + name.box.maxY && maxY > top + name.box.minY) wrong.push(`${at}: over ${name.role} ${name.id}`);
+          }
+        });
+      }
+    }
+    expect(tagged).toBeGreaterThan(200);
+    expect(wrong).toEqual([]);
   });
 
   it("keeps every other capability clear of the edge the selection's name reads from", () => {

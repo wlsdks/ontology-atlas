@@ -4,7 +4,7 @@ import { directItemId } from "../layout";
 import { arcPathInto, graphDiscRadiusPx, litLineTrimsInto, smoothstep, sunk, type RestArc } from "../marks";
 import type { GraphMotion } from "../motion";
 import type { FlatGraphCluster, FlatGraphItem } from "../flat-graph-shapes";
-import { addExitTag, cutArc, exitShare, exitWholeShare } from "./exit-tags";
+import { addExitTag, cutArc, exitShare } from "./exit-tags";
 import { hueOf, loadMarkInk, ownerInkShare, ownerStepBack, loadGlowShare, screenOf, fanShare, alongSpoke, screenAt, onScreen, discRadius, dotRadius, segmentOnScreen, lensHidden } from "./place";
 import { crowdClear } from "./push-crowd";
 import { DRAWN_INK, ROOM_GONE_PX, ROOM_WHOLE_PX, type Disc, type Segment, type Arc, LINE_KINDS, REST_ARC, type Light, segments, dots, discs, glows, lights, arcMarks, chordPool, alphaCache, frameChords, shownElements, cacheFor, L, F as frameState, movedRoom, scratch } from "./state";
@@ -388,9 +388,12 @@ export function focusLinks(motion: GraphMotion): void {
     // A line that runs under a panel or off the canvas names where it goes at the edge it leaves by, and ends there.
     const focusId = F.attention.focusId;
     const fromFocus = line.from === focusId;
-    const inside = focusId !== null && (fromFocus || line.to === focusId) ? exitShare(mark.path, fromFocus, fromFocus ? a : b, fromFocus ? b : a, discRadius(fromFocus ? line.to : line.from)) : -1;
-    if (current && focusId !== null) addExitTag(mark, line.from, line.to, focusId, line.kind === "neededBy" ? F.tokens.inks.reach : F.tokens.inks.arc, reach, inside);
-    if (inside >= 0) cutArc(mark, fromFocus ? 0 : 1 - inside, fromFocus ? inside : 1, fromFocus, exitWholeShare());
+    if (focusId !== null && (fromFocus || line.to === focusId)) {
+      const farId = fromFocus ? line.to : line.from;
+      const inside = exitShare(mark.path, fromFocus, focusId, farId);
+      if (current) addExitTag(mark, farId, fromFocus, line.kind === "neededBy" ? F.tokens.inks.reach : F.tokens.inks.arc, reach, inside);
+      if (inside >= 0) cutArc(mark, fromFocus ? 0 : 1 - inside, fromFocus ? inside : 1, fromFocus);
+    }
     L.focusArcs.add(mark);
     if (current) F.lineKinds |= lift !== undefined ? FLAT_LINE_BITS.indirect : FLAT_LINE_BITS[line.kind] | (betweenDomains ? FLAT_LINE_BITS.domains : 0);
     // The light runs along the selection's own lines; its impact beyond them stays still.
