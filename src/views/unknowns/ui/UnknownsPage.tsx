@@ -24,8 +24,7 @@ import type { RecordedUnknown } from '@/shared/lib/vault-folder/native-vault/tau
 import { buttonVariants, FeatureStage, PageHeaderBar, useToast, WaitStage } from '@/shared/ui';
 import { ReadFailedStage } from '@/shared/ui/status/read-failed-stage';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
-import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
-import type { AppAddress } from '@/shared/lib/navigation/app-address';
+import { AGENTS_CHAT_ADDRESS, DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import { Link } from '@/shared/ui/routing/link';
 import { PAGE_FRAME, PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from '@/shared/ui/tokens/page-frame';
 import { useChatWidth } from '@/widgets/acp-chat-panel';
@@ -55,8 +54,6 @@ import type { BinItem } from './OutcomeBin';
 import { UnknownsPipeline } from './UnknownsPipeline';
 import styles from './unknowns-pipeline.module.css';
 
-/** The chat agents tab: this page's turns run in a chat agent, so an MCP-first Agents landing would miss it. */
-const AGENTS_CHAT_ADDRESS: AppAddress = { to: '/$locale/agents/', search: { tab: 'agents' } };
 
 const FIGURE_LABEL = { unread: 'figureUnread', needsRun: 'figureNeedsRun', forYou: 'figureForYou' } as const;
 
