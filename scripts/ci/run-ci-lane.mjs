@@ -125,7 +125,7 @@ export function commandsForLane({
     if (unit.knip && wholeGraphOnly) commands.push('pnpm knip');
     // A related sweep with the affected run's own options joins it: two sweeps ran every test
     // importing both a changed file and a named source twice.
-    const joined = unit.affected ? unit.extraCommands.filter((command) => relatedSources(command)) : [];
+    const joined = unit.affected ? unit.extraCommands.filter((command) => relatedSources(command).length > 0) : [];
     if (unit.affected) {
       if (!base) throw new Error('affected Vitest lane requires a comparison base');
       const sources = unique(joined.flatMap(relatedSources));
