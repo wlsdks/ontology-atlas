@@ -82,12 +82,60 @@ fn places(documents: &[LoadedDocument]) -> ReferenceIndex<'static, usize> {
     }))
 }
 
+/// The place of the first document with the slug `target_slug` names, or with that slug itself:
+/// files whose names differ only in Unicode form share one slug, and the first answers for both.
+fn target_place(
+    index: &ReferenceIndex<'_, usize>,
+    documents: &[LoadedDocument],
+    target_slug: &str,
+) -> Option<usize> {
+    let resolved_target = index
+        .resolve(target_slug)
+        .and_then(|place| documents.get(place))
+        .map_or(target_slug, LoadedDocument::slug);
+    documents
+        .iter()
+        .position(|document| document.slug() == resolved_target)
+}
+
 impl ReferrerTable {
+    /// The referrals naming every document, to be kept for many questions.
     pub fn new(documents: &[LoadedDocument], ambiguous: AmbiguousReferences) -> Self {
+        Self::of(documents, ambiguous, None)
+    }
+
+    /// The referrals naming `target_slug` alone, for one question: an ambiguous reference counted
+    /// for each of its k candidates would otherwise be kept k times.
+    pub fn for_target(
+        documents: &[LoadedDocument],
+        target_slug: &str,
+        ambiguous: AmbiguousReferences,
+    ) -> Self {
+        Self::of(documents, ambiguous, Some(target_slug))
+    }
+
+    fn of(
+        documents: &[LoadedDocument],
+        ambiguous: AmbiguousReferences,
+        only: Option<&str>,
+    ) -> Self {
         let index = places(documents);
+        let only = only.map(|target_slug| target_place(&index, documents, target_slug));
+        let mut first_with_slug: HashMap<&str, usize> = HashMap::with_capacity(documents.len());
+        let first: Vec<usize> = documents
+            .iter()
+            .enumerate()
+            .map(|(place, document)| *first_with_slug.entry(document.slug()).or_insert(place))
+            .collect();
         let mut by_target: Vec<Vec<Referral>> = vec![Vec::new(); documents.len()];
         let mut keys: Vec<&'static str> = Vec::new();
         let mut refer = |target: usize, referral: Referral| {
+            let Some(&target) = first.get(target) else {
+                return;
+            };
+            if only.is_some_and(|only| only != Some(target)) {
+                return;
+            }
             if let Some(referrals) = by_target.get_mut(target) {
                 referrals.push(referral);
             }
@@ -147,11 +195,7 @@ impl ReferrerTable {
             self.documents,
             "the reads the table was made from"
         );
-        let target_place = self.index.resolve(target_slug).or_else(|| {
-            documents
-                .iter()
-                .position(|document| document.slug() == target_slug)
-        });
+        let target_place = target_place(&self.index, documents, target_slug);
         let resolved_target = target_place
             .and_then(|place| documents.get(place))
             .map_or(target_slug, LoadedDocument::slug);
@@ -313,8 +357,9 @@ mod tests {
         Ok(matches)
     }
 
-    const SLUGS: [&str; 10] = [
+    const SLUGS: [&str; 11] = [
         "notes/caf\u{e9}",
+        "notes/cafe\u{301}",
         "elements/cafe\u{301}",
         "capabilities/a",
         "elements/a",
@@ -416,6 +461,12 @@ mod tests {
             for mode in [AmbiguousReferences::Ignore, AmbiguousReferences::Count] {
                 let table = ReferrerTable::new(documents, mode);
                 for target in &targets {
+                    let alone = ReferrerTable::for_target(documents, target, mode);
+                    assert_eq!(
+                        format!("{:?}", alone.find_backlinks(documents, target)),
+                        format!("{:?}", table.find_backlinks(documents, target)),
+                        "vault {vault_seed}, target {target:?} alone, {mode:?}"
+                    );
                     let answer = table.find_backlinks(documents, target);
                     for backlink in answer.iter().flatten() {
                         keyed += usize::from(backlink.matched_keys.is_some());
