@@ -1,10 +1,9 @@
-import { useMemo, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useMemo, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
 
 import type { HarnessReport } from '@/entities/agent-files';
 import { hostPlatform } from '@/shared/lib/desktop-shell/shared-keyring';
-import { cn } from '@/shared/lib/cn';
 import { useSwapHeight } from '@/shared/lib/render-timing/use-presence';
-import { EmptyState } from '@/shared/ui';
+import { CloseButton, Dialog, DialogBody, EmptyState } from '@/shared/ui';
 
 import { buildChecksPath } from '../../model/checks-path/build-checks-path';
 import { checksPathInput } from '../../model/checks-path/checks-path-input';
@@ -21,7 +20,6 @@ type Say = (key: string, values?: Record<string, string | number>) => string;
 const DETAIL_HEADING_ID = 'checks-detail-title';
 /** The heading id the shared hook details give their title. */
 const EDIT_DETAIL_HEADING_ID = 'harness-item-detail-title';
-const PANEL = 'rounded-panel border border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)]';
 
 /** Edit's list and detail come from the hook list the other tabs share. */
 export interface EditStage {
@@ -35,7 +33,7 @@ export interface EditStage {
 
 /**
  * Harness › Checks as the path one change takes: the five stages on a band, the selected stage's
- * contents on the left and its selected row's detail on the right. The path is built here, only
+ * contents at full width below it, and a row's detail in a dialog that a click, Enter or Space opens. The path is built here, only
  * while Checks is drawn, from texts the scan already read.
  */
 export function ChecksPathView({
@@ -43,7 +41,6 @@ export function ChecksPathView({
   header,
   notices,
   titleId,
-  columnsClassName,
   edit,
   everyTool,
   stage,
@@ -55,7 +52,6 @@ export function ChecksPathView({
   header: ReactNode;
   notices: ReactNode;
   titleId: string;
-  columnsClassName: string;
   edit: EditStage;
   /** The tool filter is on: every stage it does not narrow says so. */
   everyTool: boolean;
@@ -72,6 +68,7 @@ export function ChecksPathView({
   const selected = stage ?? path.initialStage;
   const current = path.stages.find((entry) => entry.id === selected)!;
   const [chosenRow, setChosenRow] = useState<string | null>(null);
+  const [detailOpen, setDetailOpen] = useState(false);
   const { hostRef, capture } = useSwapHeight(selected);
 
   const rows = drawnRows(current);
@@ -84,14 +81,27 @@ export function ChecksPathView({
   };
   const nothing = path.stages.every((entry) => entry.empty);
 
-  const askPrompt =
-    row?.kind === 'hook' && row.name === 'pre-push' ? askPushPrompt(path, say)
-    : row?.kind === 'job' ? askJobPrompt(row as JobRow, say)
-    : null;
+  const askPrompt = row?.kind === 'job' ? askJobPrompt(row as JobRow, say) : null;
+  const pushPrompt = selected === 'push' ? askPushPrompt(path, say) : null;
+  const pushAsk = pushPrompt !== null && onAskAgent !== null ? () => onAskAgent(pushPrompt) : null;
+  /*
+   * A row's own click picks it (the stage list's or the shared hook list's select callback); this
+   * opens its detail. Focus moves to the row first, so the dialog returns it there on close.
+   */
+  const openDetail = (event: MouseEvent<HTMLElement>) => {
+    const option = (event.target as HTMLElement).closest<HTMLElement>('[role="option"]');
+    if (!option || !event.currentTarget.contains(option)) return;
+    option.focus();
+    setDetailOpen(true);
+  };
+  const close = <CloseButton label={say('close')} onClick={() => setDetailOpen(false)} className="-mt-1 shrink-0" />;
 
   const detail =
     selected === 'edit' ? (
-      <div className="px-4.5 py-4">{edit.detail}</div>
+      <div className="flex items-start gap-3 px-4.5 py-4">
+        <div className="min-w-0 flex-1 @container/guide-detail">{edit.detail}</div>
+        {close}
+      </div>
     ) : row ? (
       <ChecksDetail
         key={row.id}
@@ -102,6 +112,7 @@ export function ChecksPathView({
         headingId={DETAIL_HEADING_ID}
         askPrompt={askPrompt}
         onAskAgent={onAskAgent}
+        close={close}
         say={say}
       />
     ) : (
@@ -124,15 +135,16 @@ export function ChecksPathView({
       {nothing ? (
         <EmptyState title={say('checks.empty.title')} description={say('checks.empty.body')} />
       ) : (
-        <div className={cn(columnsClassName, 'mt-1')}>
+        <>
           <div
             ref={hostRef}
             role="tabpanel"
             id={STAGE_PANEL_ID}
             aria-labelledby={stageTabId(selected)}
             data-testid="harness-items"
+            onClick={openDetail}
             onKeyDown={(event: KeyboardEvent<HTMLElement>) => moveInPane(event, selected === 'edit' ? edit.onMove : setChosenRow)}
-            className="min-w-0 overflow-hidden"
+            className="mt-1 min-w-0 overflow-hidden"
           >
             <div key={selected} className="motion-swap-in">
               <ChecksStageList
@@ -143,20 +155,22 @@ export function ChecksPathView({
                 everyTool={everyTool}
                 hasCi={path.hasCi}
                 programs={path.programs}
+                onAskPush={pushAsk}
                 say={say}
               />
             </div>
           </div>
-          <aside
-            aria-labelledby={selected === 'edit' ? EDIT_DETAIL_HEADING_ID : DETAIL_HEADING_ID}
-            data-testid="harness-detail-pane"
-            className={cn(PANEL, 'group/detail min-w-0 overflow-hidden @container/guide-detail')}
+          <Dialog
+            open={detailOpen}
+            onClose={() => setDetailOpen(false)}
+            size="md"
+            labelledBy={selected === 'edit' ? EDIT_DETAIL_HEADING_ID : DETAIL_HEADING_ID}
+            testId="checks-detail-dialog"
+            className="flex max-h-[calc(100dvh-var(--chrome-inset)*2)] flex-col overflow-hidden p-0"
           >
-            <div key={`${selected}:${row?.id ?? ''}`} className="motion-swap-in">
-              {detail}
-            </div>
-          </aside>
-        </div>
+            <DialogBody className="group/detail">{detail}</DialogBody>
+          </Dialog>
+        </>
       )}
     </section>
   );

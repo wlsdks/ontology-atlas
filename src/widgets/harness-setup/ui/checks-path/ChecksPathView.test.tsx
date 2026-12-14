@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { IntlProvider } from 'use-intl';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -62,6 +62,11 @@ function renderSection(report: HarnessReport, tab: HarnessSectionTab = 'checks',
 
 const stageTab = (name: string) => within(screen.getByRole('tablist')).getByRole('tab', { name: new RegExp(`^${name}`) });
 const detail = () => screen.getByTestId('checks-detail');
+const options = () => within(screen.getByRole('tabpanel')).getAllByRole('option');
+const closeDetail = async () => {
+  fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
+  await waitFor(() => expect(screen.queryByTestId('checks-detail-dialog')).toBeNull());
+};
 
 let report: HarnessReport;
 
@@ -71,23 +76,44 @@ beforeEach(async () => {
 });
 
 describe('ChecksPathView', () => {
-  it('arrives on Push with pre-push selected and its detail open', () => {
+  it('arrives on Push with pre-push selected and no detail open', () => {
     renderSection(report);
     expect(stageTab('푸시')).toHaveAttribute('aria-selected', 'true');
-    expect(detail()).toHaveAttribute('data-checks-row-id', 'hook:.githooks/pre-push');
-    expect(within(detail()).getByRole('heading', { name: 'pre-push' })).toBeInTheDocument();
+    expect(options()[0]).toHaveAttribute('data-option-key', 'hook:.githooks/pre-push');
+    expect(options()[0]).toHaveAttribute('aria-selected', 'true');
+    expect(screen.queryByTestId('checks-detail-dialog')).toBeNull();
   });
 
-  it('opens a detail for every row of every stage, and each row has a name (criterion 6)', () => {
+  it('opens a row in a dialog on click, closes it with Escape and returns focus to the row', async () => {
+    renderSection(report);
+    const row = options()[0]!;
+    fireEvent.click(row);
+    const dialog = screen.getByTestId('checks-detail-dialog');
+    expect(dialog).toHaveAccessibleName('pre-push');
+    expect(within(dialog).getByTestId('checks-detail')).toHaveAttribute('data-checks-row-id', 'hook:.githooks/pre-push');
+    await closeDetail();
+    expect(row).toHaveFocus();
+  });
+
+  it('opens the Edit stage\'s shared hook detail in the same dialog', async () => {
+    const settings = { hooks: { PostToolUse: [{ matcher: 'Edit', hooks: [{ type: 'command', command: 'pnpm lint' }] }] } };
+    renderSection(await scanHarness(port({ ...REPOSITORY, '.claude/settings.json': JSON.stringify(settings) })));
+    fireEvent.click(stageTab('편집'));
+    fireEvent.click(options()[0]!);
+    expect(screen.getByTestId('checks-detail-dialog')).toHaveAccessibleName();
+  });
+
+  it('opens a detail for every row of every stage, and each row has a name (criterion 6)', async () => {
     renderSection(report);
     for (const name of ['커밋', '푸시', '풀 리퀘스트', '병합 후']) {
       fireEvent.click(stageTab(name));
-      const options = within(screen.getByRole('tabpanel')).getAllByRole('option');
-      expect(options.length, name).toBeGreaterThan(0);
-      for (const option of options) {
+      const rows = options();
+      expect(rows.length, name).toBeGreaterThan(0);
+      for (const option of rows) {
         expect(option.textContent?.trim(), option.dataset.optionKey).not.toBe('');
         fireEvent.click(option);
         expect(detail()).toHaveAttribute('data-checks-row-id', option.dataset.optionKey);
+        await closeDetail();
       }
     }
   });
@@ -96,9 +122,11 @@ describe('ChecksPathView', () => {
     renderSection(report);
     fireEvent.keyDown(stageTab('푸시'), { key: 'ArrowRight' });
     expect(stageTab('풀 리퀘스트')).toHaveAttribute('aria-selected', 'true');
-    const [first, second] = within(screen.getByRole('tabpanel')).getAllByRole('option');
+    const [first, second] = options();
     fireEvent.keyDown(first!, { key: 'ArrowDown' });
-    expect(detail()).toHaveAttribute('data-checks-row-id', second!.dataset.optionKey);
+    expect(options()[1]).toHaveAttribute('aria-selected', 'true');
+    expect(second).toHaveFocus();
+    expect(screen.queryByTestId('checks-detail-dialog')).toBeNull();
   });
 
   it('groups Pull request jobs by mark and draws no group without jobs', async () => {
@@ -120,7 +148,7 @@ describe('ChecksPathView', () => {
   it('drafts one question naming only the jobs push misses when Ask an agent is pressed (criterion 8)', () => {
     const onAskAgent = vi.fn();
     renderSection(report, 'checks', onAskAgent);
-    fireEvent.click(screen.getByTestId('checks-ask-agent'));
+    fireEvent.click(screen.getByTestId('checks-stage-ask'));
     expect(onAskAgent).toHaveBeenCalledTimes(1);
     const prompt = onAskAgent.mock.calls[0]![0] as string;
     expect(prompt).toContain('Rust tests');
@@ -130,14 +158,15 @@ describe('ChecksPathView', () => {
 
   it('offers no Ask an agent where no agent can take the draft', () => {
     renderSection(report, 'checks', null);
-    expect(screen.queryByTestId('checks-ask-agent')).toBeNull();
+    expect(screen.queryByTestId('checks-stage-ask')).toBeNull();
   });
 
-  it('says why a job sits in its group and quotes a condition of its own', () => {
+  it('says why a job sits in its group and quotes a condition of its own', async () => {
     renderSection(report);
     fireEvent.click(stageTab('풀 리퀘스트'));
     fireEvent.click(screen.getByRole('option', { name: /Windows types/ }));
     expect(detail()).toHaveTextContent(/Windows에서 실행되고/);
+    await closeDetail();
     const other = screen.getAllByRole('option').find((option) => option.dataset.optionKey === 'job:.github/workflows/job-conditions.yml#other')!;
     fireEvent.click(other);
     expect(detail().querySelector('[data-checks-condition]')).toHaveTextContent("github.repository == 'owner/repo'");

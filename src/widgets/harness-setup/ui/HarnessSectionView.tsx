@@ -447,7 +447,6 @@ export function HarnessSectionView({
         header={header}
         notices={problems}
         titleId={titleId}
-        columnsClassName={columnsClassName}
         edit={{
           list: (
             <>
