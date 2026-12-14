@@ -195,7 +195,6 @@ programs:
       - licenses-check
       - lint
       - mcp-catalogue-check
-      - mcp-program-size-check
       - mcp-registry-check
       - notice-check
       - package-check

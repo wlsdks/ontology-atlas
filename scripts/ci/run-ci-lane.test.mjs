@@ -63,6 +63,14 @@ test('an affected run and a related sweep with its options are one Vitest invoca
   assert.ok(commandsForLane({ lane: 'unit', plan: alone, base: 'abc123', shard: '1/3' }).some((command) => command.startsWith("pnpm exec vitest run --changed='abc123' ")));
 });
 
+test('an affected unit plan still runs an extra command that is not a related sweep', () => {
+  const plan = buildImpactPlan({ files: ['src/widgets/docs-vault/ui/DocsVaultEditor.tsx'] });
+  assert.equal(plan.lanes.unit.affected, true);
+  const named = 'pnpm exec vitest run src/shared/lib/agent-activity/vault-shape-events.test.ts';
+  plan.lanes.unit.extraCommands = [...plan.lanes.unit.extraCommands, named];
+  assert.ok(commandsForLane({ lane: 'unit', plan, base: 'abc123', shard: '1/3' }).some((command) => command.startsWith(named)));
+});
+
 test('the joined sweep reads the changed files the way --changed does, each file once', () => {
   const calls = [];
   const git = (args) => {
