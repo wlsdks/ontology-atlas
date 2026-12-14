@@ -113,15 +113,20 @@ pub fn mine_of(text: &str) -> String {
 /// Why a file is not read as a deliverable.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct DeliverableProblem {
-    /// `frontmatter`, `type` or `sections`.
-    pub code: String,
+    /// `unreadable`, `unreadableProperties`, `unknownKeys`, `missingTitle`, `badDate`, `badType`, `textBeforeSections` or `sectionCount`;
+    /// the screen words each in the person's language.
+    pub code: &'static str,
+    /// What those words name: the keys, or the sections the file has and the number its type has.
+    pub values: Vec<String>,
+    /// The same in one English line, for the request that asks an agent to fix the file.
     pub detail: String,
 }
 
 impl DeliverableProblem {
-    fn new(code: &str, detail: impl Into<String>) -> Self {
+    fn new(code: &'static str, values: Vec<String>, detail: impl Into<String>) -> Self {
         Self {
-            code: code.to_string(),
+            code,
+            values,
             detail: detail.into(),
         }
     }
@@ -177,13 +182,21 @@ pub(crate) fn read_deliverable(
         sections: Ok(Vec::new()),
     };
     if let Some(reason) = &file.unreadable {
-        read.sections = Err(DeliverableProblem::new("frontmatter", reason.clone()));
+        read.sections = Err(DeliverableProblem::new(
+            "unreadable",
+            Vec::new(),
+            reason.clone(),
+        ));
         return read;
     }
     let frontmatter = match OrganizationDocument::read(file.text.as_str()) {
         Ok(document) => document,
         Err(reason) => {
-            read.sections = Err(DeliverableProblem::new("frontmatter", reason.to_string()));
+            read.sections = Err(DeliverableProblem::new(
+                "unreadableProperties",
+                Vec::new(),
+                reason.to_string(),
+            ));
             return read;
         }
     };
@@ -243,37 +256,46 @@ fn shape_problem(
     unknown.sort_unstable();
     if !unknown.is_empty() {
         return Some(DeliverableProblem::new(
-            "frontmatter",
+            "unknownKeys",
+            vec![unknown.join(", ")],
             format!("keys the shape does not list: {}", unknown.join(", ")),
         ));
     }
     if read.title.is_none() {
-        return Some(DeliverableProblem::new("frontmatter", "title is missing"));
+        return Some(DeliverableProblem::new(
+            "missingTitle",
+            Vec::new(),
+            "title is missing",
+        ));
     }
     if read.written.is_none() {
         let written = frontmatter.text("written").unwrap_or_default();
         return Some(DeliverableProblem::new(
-            "frontmatter",
+            "badDate",
+            Vec::new(),
             format!("written \"{written}\" is not a date written YYYY-MM-DD"),
         ));
     }
     let Some(kind) = read.kind else {
         let kind = frontmatter.text("type").unwrap_or_default();
         return Some(DeliverableProblem::new(
-            "type",
+            "badType",
+            Vec::new(),
             format!("type \"{kind}\" is not weekly, scope or field-note"),
         ));
     };
     if preamble {
         return Some(DeliverableProblem::new(
-            "sections",
+            "textBeforeSections",
+            Vec::new(),
             "text before the first ## section",
         ));
     }
     let expected = kind.sections_state().len();
     (sections != expected).then(|| {
         DeliverableProblem::new(
-            "sections",
+            "sectionCount",
+            vec![sections.to_string(), expected.to_string()],
             format!(
                 "{sections} sections, and a {} has {expected} before an optional ## {MINE}",
                 kind.name()
@@ -475,7 +497,7 @@ mod tests {
 
     const WEEKLY: &str = "---\ntype: weekly\ntitle: Week\nwritten: 2026-11-25\n---\n\n## One\n\n- a [[organization/work/x#steps]]\n\n## Two\n\n## Three\n\n## Four\n\n## Five\n";
 
-    fn problem(text: &str) -> Option<(String, String)> {
+    fn problem(text: &str) -> Option<(&'static str, String)> {
         read(text)
             .sections
             .err()
@@ -524,41 +546,29 @@ mod tests {
     fn unknown_keys_an_unknown_kind_or_the_wrong_count_of_sections_is_a_problem_with_its_code() {
         assert_eq!(problem(WEEKLY), None);
         let extra = WEEKLY.replace("written:", "author: Dana\nwritten:");
-        assert_eq!(
-            problem(&extra).map(|found| found.0),
-            Some("frontmatter".into())
-        );
+        assert_eq!(problem(&extra).map(|found| found.0), Some("unknownKeys"));
         // Keyed `kind:` by mistake: the folder lists the file as breaking the shape, naming the key.
         let keyed_kind = WEEKLY.replace("type: weekly", "kind: weekly");
         assert_eq!(
             problem(&keyed_kind),
-            Some((
-                "frontmatter".into(),
-                "keys the shape does not list: kind".into()
-            ))
+            Some(("unknownKeys", "keys the shape does not list: kind".into()))
         );
         let unknown_kind = WEEKLY.replace("type: weekly", "type: monthly");
-        assert_eq!(
-            problem(&unknown_kind).map(|found| found.0),
-            Some("type".into())
-        );
+        assert_eq!(problem(&unknown_kind).map(|found| found.0), Some("badType"));
         let six = format!("{WEEKLY}\n## Six\n");
-        assert_eq!(problem(&six).map(|found| found.0), Some("sections".into()));
+        assert_eq!(problem(&six).map(|found| found.0), Some("sectionCount"));
         let four = WEEKLY.replace("## Five\n", "");
-        assert_eq!(problem(&four).map(|found| found.0), Some("sections".into()));
+        assert_eq!(problem(&four).map(|found| found.0), Some("sectionCount"));
         let not_a_date = WEEKLY.replace("2026-11-25", "last Friday");
-        assert_eq!(
-            problem(&not_a_date).map(|found| found.0),
-            Some("frontmatter".into())
-        );
+        assert_eq!(problem(&not_a_date).map(|found| found.0), Some("badDate"));
         assert_eq!(
             problem("## One\n").map(|found| found.0),
-            Some("frontmatter".into())
+            Some("unreadableProperties")
         );
         let preamble = WEEKLY.replace("---\n\n## One", "---\n\nAn untitled sentence.\n\n## One");
         assert_eq!(
             problem(&preamble).map(|found| found.0),
-            Some("sections".into())
+            Some("textBeforeSections")
         );
         let title_heading = WEEKLY.replace("---\n\n## One", "---\n\n# Week\n\n## One");
         assert_eq!(problem(&title_heading), None);
@@ -574,7 +584,7 @@ mod tests {
         let mine_too_early = WEEKLY.replace("## Five\n", "## Mine\n");
         assert_eq!(
             problem(&mine_too_early).map(|found| found.0),
-            Some("sections".into())
+            Some("sectionCount")
         );
     }
 

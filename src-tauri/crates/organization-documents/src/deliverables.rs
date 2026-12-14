@@ -162,7 +162,7 @@ pub struct ListedDeliverable {
     pub counts: MarkCounts,
     pub flagged: usize,
     /// The problem's code when the file breaks the shape.
-    pub problem: Option<String>,
+    pub problem: Option<&'static str>,
 }
 
 /// One read of the folder's deliverables: the list, and every one of them judged line by line
@@ -572,7 +572,7 @@ pub fn deliverables(folder: &FolderRead, today: &str) -> Deliverables {
             written: judged.written.clone(),
             counts: judged.counts,
             flagged: judged.flagged,
-            problem: judged.problem.as_ref().map(|problem| problem.code.clone()),
+            problem: judged.problem.as_ref().map(|problem| problem.code),
         })
         .collect();
     Deliverables { items, documents }
@@ -1057,7 +1057,7 @@ mod tests {
             .map(|item| {
                 (
                     item.path.as_str(),
-                    item.problem.as_deref(),
+                    item.problem,
                     item.counts.paper,
                     item.counts.unsupported,
                 )
@@ -1066,9 +1066,9 @@ mod tests {
         assert_eq!(
             rows,
             [
-                ("deliverables/a.md", Some("frontmatter"), 0, 0),
-                ("deliverables/b.md", Some("type"), 0, 0),
-                ("deliverables/c.md", Some("sections"), 0, 0),
+                ("deliverables/a.md", Some("unknownKeys"), 0, 0),
+                ("deliverables/b.md", Some("badType"), 0, 0),
+                ("deliverables/c.md", Some("sectionCount"), 0, 0),
                 ("deliverables/d.md", None, 1, 1),
             ]
         );
