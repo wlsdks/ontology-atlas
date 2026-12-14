@@ -302,6 +302,31 @@ describe("workflow security contract", () => {
     expect(offenders).toEqual([]);
   });
 
+  it("gives the Windows signing token to one step of a manual workflow that runs no repository code beside it", () => {
+    // GitHub reads secret names without case.
+    const readers = all.filter(({ source }) => /signpath_api_token/i.test(source));
+    expect(readers.map(({ name }) => name)).toEqual(["windows-signing-check.yml"]);
+    const { source } = readers[0];
+    expect(source.match(/signpath_api_token/gi)).toHaveLength(1);
+    expect(stepNamesUsingSecret(source, "SIGNPATH_API_TOKEN")).toEqual(["Submit the installer to SignPath"]);
+    // Any other event runs on main too, so the environment's branch rule would admit it.
+    const triggers = source.slice(source.indexOf("\non:\n"), source.indexOf("\npermissions:\n"));
+    expect([...triggers.matchAll(/^ {2}(\S+):/gm)].map((match) => match[1])).toEqual(["workflow_dispatch"]);
+    expect(source.match(/environment:/g)).toHaveLength(1);
+    const sign = jobBlock(source, "sign");
+    expect(sign).toMatch(/^    environment: release-signing$/m);
+    expect(sign).toMatch(/^    runs-on: ubuntu-latest$/m);
+    expect(sign).toMatch(/^          signing-policy-slug: test-signing$/m);
+    expect(shellScripts(sign)).toEqual([]);
+    expect([...sign.matchAll(/uses: (\S+)/g)].map((match) => match[1].split("@")[0])).toEqual([
+      "SignPath/github-action-submit-signing-request",
+      "actions/upload-artifact",
+    ]);
+    // The action hands this job's GITHUB_TOKEN to SignPath, so it may only read.
+    expect(writePermissionsByJob(source)).toEqual({});
+    expect(source).not.toMatch(/write-all/);
+  });
+
   it("the release fetches the DMG layout tool before the signing identity is on the runner", () => {
     // After the import the keychain is unlocked and the notary key is on disk, so the packaging
     // run must find the pinned writer already installed (scripts/desktop/package-macos-dmg.mjs).

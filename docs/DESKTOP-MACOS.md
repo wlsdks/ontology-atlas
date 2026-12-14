@@ -513,6 +513,14 @@ and staging scripts, the workflows); it runs `pnpm desktop:check`,
 `pnpm mcp:build-binary`, `pnpm test:desktop:bridge`, and an NSIS build without
 updater artifacts.
 
+`.github/workflows/windows-signing-check.yml` is a manual run on `main` that
+proves the SignPath setup: it builds the installer, has SignPath sign it under
+the `test-signing` policy and the `windows-installer` artifact configuration,
+then checks the signature and installs the result. It publishes nothing, and
+the released installer stays unsigned until SignPath issues the release
+certificate. Its token is the `SIGNPATH_API_TOKEN` secret of the
+`release-signing` environment.
+
 ## Linux packages
 
 Three jobs in `release-macos.yml` make the Linux x64 `.deb`, `.rpm` and AppImage,
