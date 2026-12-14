@@ -140,14 +140,27 @@ function KeptLegend({ t }: { t: ImproveT }) {
   );
 }
 
-function OptionRow({ row, selected, onSelect, children }: { row: BoardRow; selected: boolean; onSelect: (key: BoardKey) => void; children: ReactNode }) {
+function OptionRow({
+  row,
+  selected,
+  tabbable,
+  onSelect,
+  children,
+}: {
+  row: BoardRow;
+  selected: boolean;
+  /** The one option Tab reaches: the selected one, or the first while none is. */
+  tabbable: boolean;
+  onSelect: (key: BoardKey) => void;
+  children: ReactNode;
+}) {
   const key = rowKey(row)!;
   return (
     <li role="none" className={ROW_LINE}>
       <RowButton
         role="option"
         aria-selected={selected}
-        tabIndex={selected ? 0 : -1}
+        tabIndex={tabbable ? 0 : -1}
         size="lg"
         active={selected}
         hoverSurface="lift"
@@ -167,12 +180,14 @@ function Rows({
   group,
   scaleMax,
   selected,
+  tabbable,
   onSelect,
   t,
 }: {
   group: BoardGroup;
   scaleMax: number;
   selected: BoardKey | null;
+  tabbable: BoardKey | null;
   onSelect: (key: BoardKey) => void;
   t: ImproveT;
 }) {
@@ -210,7 +225,7 @@ function Rows({
       const before = kept.before === null ? DASH : formatFigure(kept.kind, kept.before, locale);
       const after = kept.after === null || kept.verdict === null ? '…' : formatFigure(kept.kind, kept.after, locale);
       return (
-        <OptionRow key={key} row={row} selected={active} onSelect={onSelect}>
+        <OptionRow key={key} row={row} selected={active} tabbable={key === tabbable} onSelect={onSelect}>
           <span />
           <span className="flex min-w-0 flex-col gap-1">
             <Title text={kindTitle(t, kept.kind)} selected={active} />
@@ -233,7 +248,7 @@ function Rows({
     }
     const proposal = row.proposal;
     return (
-      <OptionRow key={key} row={row} selected={active} onSelect={onSelect}>
+      <OptionRow key={key} row={row} selected={active} tabbable={key === tabbable} onSelect={onSelect}>
         <span className="self-start pt-0.5 text-body-lg tabular-nums text-[color:var(--color-text-tertiary)]">{row.rank}</span>
         <span className="flex min-w-0 flex-col gap-0.5">
           <Title text={kindTitle(t, proposal.kind)} selected={active} />
@@ -286,6 +301,8 @@ export function ImproveBoard({
   t: ImproveT;
 }) {
   const baseId = useId();
+  const options = board.groups.flatMap((group) => group.rows.map(rowKey)).filter((key): key is BoardKey => key !== null);
+  const tabbable = selected !== null && options.includes(selected) ? selected : (options[0] ?? null);
   return (
     <div
       data-testid="harness-improve-board"
@@ -305,7 +322,7 @@ export function ImproveBoard({
               </p>
             ) : null}
             <ul role={interactive ? 'listbox' : undefined} aria-labelledby={headingId} className="flex flex-col">
-              <Rows group={group} scaleMax={board.scaleMax} selected={selected} onSelect={onSelect} t={t} />
+              <Rows group={group} scaleMax={board.scaleMax} selected={selected} tabbable={tabbable} onSelect={onSelect} t={t} />
             </ul>
           </section>
         );

@@ -176,6 +176,11 @@ describe('Keep, Undo and Skip', () => {
     expect(await screen.findByTestId('harness-improve-undone-line')).toHaveTextContent('atlas-wide-subagent.md');
   });
 
+  it('reaches a kept change by Tab when no proposal is selected', () => {
+    mount(improveStateFixture({ proposals: [], kept: [keptFixture()] }));
+    expect(screen.getByTestId('harness-improve-kept-row')).toHaveAttribute('tabindex', '0');
+  });
+
   it('asks once between Not now and Never before skipping', async () => {
     const { improve } = mount(improveStateFixture());
     fireEvent.click(within(detail()).getByTestId('harness-improve-dismiss'));
