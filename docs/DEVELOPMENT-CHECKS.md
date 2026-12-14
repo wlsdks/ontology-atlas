@@ -75,16 +75,19 @@ headers of `scripts/ci/classify-change.mjs`, `scripts/ci/run-ci-lane.mjs`,
 under `.github/workflows/`.
 
 Pre-push validates the pushed commit, refuses a checkout that could mask its
-inputs, and runs four lanes in parallel: the type check, lint on the changed
-files, and the unit and Node tests the change maps. Message-part changes use
+inputs, and runs up to five lanes in parallel: the type check, lint on the
+changed files, the unit and Node tests the change maps, and the crate-boundary
+contract (`family_boundary`) when a crate manifest, a route tree or the register
+in `docs/ARCHITECTURE.md` changed, the same inputs as its `checks:changed` row. Message-part changes use
 their composed catalogue once; cross-package imports also select their frontend
 tests. Every other gate (documents, records, workflows, languages, licenses)
 runs in CI only, which ran each of them either way and had seen none of them
 fail in two months. The whole hook includes preparation in its reported
 duration. Full contract, Knip and browser suites remain CI work. The hook builds a stale MCP program only
 when a lane will start it (an `mcp/` or `cli/` change, or a selected script
-test whose imports enter `mcp/`); a Rust-only change runs no Rust in the hook,
-because CI compiles, lints and tests it on every OS it ships on.
+test whose imports enter `mcp/`); beyond that contract a Rust change runs no
+Rust in the hook, because CI compiles, lints and tests it on every OS it ships
+on, and `pnpm checks:changed` names the changed crates' `cargo test` locally.
 
 The unit lane remembers which test files passed at which tree
 (`scripts/lib/prepush/unit-pass-record.mjs`, kept in the Git directory). The
@@ -256,6 +259,7 @@ before relying on it.
 |---|---|---|---|
 | **pre-push, whole hook** | 90 s | **50 s** for one web file, three lanes, against 54 s and six lanes before the cut (both 2026-11-30); the unit lane is 49-53 s of it | the common failure, found before CI |
 | pre-push `unit` | — | 49-53 s for one web file (2026-11-30); after one failed file of 105, the next push ran 5 files in 14 s against 105 s (2026-12-12); skipped when every change since the merge base passed `checks:changed -- --run` on the same content | the tests that import the change |
+| pre-push `crates` | — | 7.8 s from an empty build folder, 0.6 s warm (2026-12-14) | the crate-boundary contract, which a crate manifest's new dependency turned red in CI twice |
 | pre-push `typecheck` · `lint` · `scripts` | — | 2-8 s · 2-3 s · 14 s for this branch's script tests (2026-11-30) | types, ESLint on the changed files, the Node tests a changed script maps |
 | **PR CI, wall clock** | 8 min | plan 25 s, then the slowest job | — |
 | Checks · Check impact plan | 25 s | 21 s avg | a missing plan is RED |
@@ -308,6 +312,7 @@ What each contributor command answers, sorted by command.
 |---|---|
 | `ATLAS_WRITE_REGISTER=1 cargo test --manifest-path src-tauri/Cargo.toml -p confined-files --test family_boundary` | Rewrites the register of crates and routes in `docs/ARCHITECTURE.md` from `cargo metadata` and the route trees. Without the variable the same test fails on a hand edit of the register, a crate whose manifest states no `kind` or `domain` under `[package.metadata.atlas]`, an edge from a crate to a later kind (foundation, rule, service, program), a service crate depending on another, a rule-to-rule edge not on `RULE_EDGES`, or a listed edge that is gone |
 | `cargo nextest run --manifest-path src-tauri/Cargo.toml --locked --profile ci <-p crate...>` | The Rust tests CI runs, each in its own process with the test binaries side by side, every failure reported (`src-tauri/.config/nextest.toml`); doc-tests are not included, so CI follows it with `cargo test --doc` on the same crates. Needs `cargo-nextest` (`cargo install cargo-nextest --locked`) |
+| `cargo test --manifest-path src-tauri/Cargo.toml -p <crate...>` | The tests of the workspace packages a change touched, each named by its folder's manifest (the app's after `pnpm mcp:build-binary`); `pnpm checks:changed` names it for a change under `src-tauri/crates/<crate>/` or to the app's Rust, and leaves it out when `pnpm test:desktop:bridge` already tests every crate. CI tests them, with their dependents, in `windows-beta-check.yml` |
 | `node scripts/ci/quarantine.mjs run-browser` · `run-unit` · `check-expiry [--today=YYYY-MM-DD]` · `prove <file>` | Run the quarantined Playwright specs or Vitest files and print passed or failed per file; fail when an entry in `tests/quarantine.json` is past its `expires` day; repeat one file 65 times in batches of 5, 10 and 50, stopping at the first failure, as the evidence that a fix holds |
 | `node scripts/ci/run-playwright-ci.mjs --help` | Browser shard options, including `--only` for a named set of spec files, without discovering or running tests; unknown options fail before execution |
 | `node scripts/ci/rust-impact.mjs --base=origin/main [--head=<rev>]` | The Rust crates the changed files select (changed crates and their dependents) and why each was selected; version fields alone select none |

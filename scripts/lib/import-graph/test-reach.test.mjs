@@ -62,6 +62,18 @@ const example = <div>import type View from './view'</div>;
 import type { Later } from './later';
 `);
 write('src/graph/later.ts');
+write('src/pages/meta.test.ts', `it.each(['en', 'ko'])('%s', async (locale) => {
+  const { default: metadata } = await import(\`../../messages/\${locale}/metadata.json\`);
+  const strings = await import(\`./locales/\${locale}-\${'strings'}.ts\`);
+  const named = \`./table-\${locale}.json\`;
+});
+`);
+write('messages/en/metadata.json', '{}');
+write('messages/ko/metadata.json', '{}');
+write('messages/en/other.json', '{}');
+write('src/pages/locales/en-strings.ts', "import { shared } from '../shared';\n");
+write('src/pages/shared.ts');
+write('src/pages/table-en.json', '{}');
 
 const reach = createTestReach(repo);
 
@@ -121,5 +133,15 @@ test('quoted and template code examples cannot masquerade as type-only declarati
   assert.ok(reach.testsReaching(['src/graph/view.ts']).unit.includes('src/graph/template-data.test.ts'));
   for (const changed of ['src/graph/view.ts', 'src/graph/later.ts']) {
     assert.ok(reach.testsReaching([changed]).unit.includes('src/graph/unsupported.test.ts'), changed);
+  }
+});
+
+test('a dynamic import of a template literal reaches every file its fixed prefix and suffix bound', () => {
+  for (const changed of ['messages/en/metadata.json', 'messages/ko/metadata.json', 'src/pages/locales/en-strings.ts', 'src/pages/shared.ts']) {
+    assert.deepEqual(reach.testsReaching([changed]), { contract: [], unit: ['src/pages/meta.test.ts'], perf: [] }, changed);
+  }
+  assert.deepEqual(reach.testsReaching(['messages/fr/metadata.json']).unit, ['src/pages/meta.test.ts'], 'a locale missing on disk');
+  for (const unrelated of ['messages/en/other.json', 'src/pages/table-en.json']) {
+    assert.deepEqual(reach.testsReaching([unrelated]).unit, [], unrelated);
   }
 });
