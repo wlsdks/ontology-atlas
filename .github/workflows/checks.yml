@@ -286,8 +286,8 @@ jobs:
       actions: read
       contents: read
     runs-on: ubuntu-latest
-    # The lane's own ceiling plus 15 minutes for the wait below: `MCP program`'s limit, so a build
-    # that may still pass is never cut short.
+    # The lane's former ceiling plus 15 minutes for the wait below, `MCP program`'s limit, so a build
+    # that may still pass is never cut short. The work steps keep the former ceiling as their own.
     timeout-minutes: 27
     env:
       CI_LANE_REPORT: ci-lane-report.jsonl
@@ -364,6 +364,7 @@ jobs:
 
       - name: Run planned type, lint, and documentation gates
         if: env.ACTIVE == 'true'
+        timeout-minutes: 11
         env:
           BASE_REF: ${{ github.base_ref }}
           PLAN_BASE: ${{ needs.plan.outputs.base }}
@@ -403,8 +404,8 @@ jobs:
       actions: read
       contents: read
     runs-on: ubuntu-latest
-    # The lane's own ceiling plus 15 minutes for the wait below: `MCP program`'s limit, so a build
-    # that may still pass is never cut short.
+    # The lane's former ceiling plus 15 minutes for the wait below, `MCP program`'s limit, so a build
+    # that may still pass is never cut short. The work steps keep the former ceiling as their own.
     timeout-minutes: 27
     strategy:
       fail-fast: false
@@ -475,6 +476,7 @@ jobs:
 
       - name: Run affected unit and contract evidence (shard ${{ matrix.shard }}/3)
         if: env.ACTIVE == 'true'
+        timeout-minutes: 11
         env:
           BASE_REF: ${{ github.base_ref }}
           PLAN_BASE: ${{ needs.plan.outputs.base }}
@@ -490,6 +492,7 @@ jobs:
       # merge and print passed or failed per file without failing the run.
       - name: Run the quarantined unit files
         if: ${{ !cancelled() && env.ACTIVE == 'true' && matrix.shard == 1 && github.event_name == 'push' }}
+        timeout-minutes: 11
         continue-on-error: true
         run: node scripts/ci/quarantine.mjs run-unit
 
@@ -646,8 +649,8 @@ jobs:
       actions: read
       contents: read
     runs-on: ubuntu-latest
-    # The lane's own ceiling plus 15 minutes for the wait below: `MCP program`'s limit, so a build
-    # that may still pass is never cut short.
+    # The lane's former ceiling plus 15 minutes for the wait below, `MCP program`'s limit, so a build
+    # that may still pass is never cut short. The work steps keep the former ceiling as their own.
     timeout-minutes: 29
     env:
       CI_LANE_REPORT: ci-lane-report.jsonl
@@ -717,6 +720,7 @@ jobs:
 
       - name: Run affected MCP boundary evidence
         if: env.ACTIVE == 'true'
+        timeout-minutes: 13
         run: node scripts/ci/run-ci-lane.mjs --lane=mcp
 
       - name: Skip unaffected MCP setup

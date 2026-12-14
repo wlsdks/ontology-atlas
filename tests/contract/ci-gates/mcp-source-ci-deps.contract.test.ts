@@ -96,6 +96,15 @@ describe("CI builds the MCP program the contract tests start once per run", () =
       expect(wait).toContain("--artifact=mcp-program");
       expect(wait).toContain('--run-id="$GITHUB_RUN_ID"');
       expect(/^\s+if: (.*)$/m.exec(wait)?.[1], `${lane} downloads on a run it did not wait on`).toBe(/^\s+if: (.*)$/m.exec(download)?.[1]);
+      // The job's ceiling makes room for the wait; the lane's work keeps a ceiling of its own, so a hang
+      // there goes red as soon as it did before the wait existed.
+      const minutes = (text: string) => Number(/^\s+timeout-minutes: (\d+)$/m.exec(text)?.[1] ?? NaN);
+      const work = job.split(/(?=^ {6}- name: )/m).filter((entry) => entry.includes("scripts/ci/run-ci-lane.mjs"));
+      expect(work.length, `${lane} lost its work step`).toBeGreaterThan(0);
+      for (const entry of work) {
+        expect(minutes(entry), `${lane} work has no ceiling of its own`).toBeGreaterThan(0);
+        expect(minutes(job), `${lane} cannot fit its wait and its work`).toBeGreaterThanOrEqual(minutes(wait) + minutes(entry));
+      }
       const ready = step(job, "Make the MCP program runnable after the checkout");
       expect(ready, `${lane} would start a program without its file mode or dated before the checkout`).toContain(
         `chmod +x ${PROGRAM} && touch ${PROGRAM}`,
