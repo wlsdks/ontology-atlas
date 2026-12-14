@@ -294,7 +294,7 @@ describe('focused check suggestions', () => {
       'pnpm test:vault:audit',
       // The generator decides the shape of the bundled vault data, so the desktop static budget
       // measurement is suggested with it.
-      'pnpm build && pnpm desktop:perf',
+      'pnpm build:unless-built && pnpm desktop:perf',
       'pnpm test:vault:migrate',
       'pnpm vault:migrate --list',
       'pnpm test:contracts',
@@ -316,7 +316,7 @@ describe('focused check suggestions', () => {
     ]);
 
     assert.ok(
-      result.commands.some((row) => row.command === 'pnpm build && pnpm desktop:perf'),
+      result.commands.some((row) => row.command === 'pnpm build:unless-built && pnpm desktop:perf'),
       'bundled vault data must trigger the desktop budget measurement',
     );
   });
@@ -786,7 +786,7 @@ describe('focused check suggestions', () => {
     assert.deepEqual(domainCommands(result), [
       'pnpm desktop:check',
       'pnpm typecheck',
-      'pnpm build',
+      'pnpm build:unless-built',
     ]);
   });
 
@@ -798,13 +798,13 @@ describe('focused check suggestions', () => {
   it('suggests a real export when the app shell changes, and not for an ordinary page', () => {
     const shell = suggestFocusedChecks(['src/app/providers/AppShell.tsx']);
     assert.ok(
-      shell.commands.some((row) => row.command === 'pnpm build'),
+      shell.commands.some((row) => row.command === 'pnpm build:unless-built'),
       'a shell change must ask for a real static export',
     );
 
     const page = suggestFocusedChecks(['src/views/agents/ui/AgentsPage.tsx']);
     assert.ok(
-      !page.commands.some((row) => row.command === 'pnpm build'),
+      !page.commands.some((row) => row.command === 'pnpm build:unless-built'),
       'an ordinary page must not drag the slowest command in the advisor with it',
     );
   });
