@@ -2,7 +2,10 @@
 //! text name. Each is read through `read_units`, the only entry, and must end in an answer.
 
 use miniz_oxide::deflate::compress_to_vec;
-use raw_source_text::{read_units, ArchiveFault, SourceFormat, UnitWindow, UnitsError};
+use raw_source_text::{
+    read_units, read_whole_source, ArchiveFault, SourceFormat, UnitWindow, UnitsError,
+    WHOLE_READ_MAX_UNITS,
+};
 
 /// One ZIP entry: `declared` is the size the headers claim, `data` the inflated bytes.
 struct Entry<'a> {
@@ -180,6 +183,17 @@ fn a_text_file_of_millions_of_lines_is_windowed_and_counted() {
     );
     assert!(units.truncated);
     assert_eq!(units.next, Some(1_999_995));
+}
+
+#[test]
+fn a_whole_read_of_more_units_than_it_keeps_is_refused_not_cut_short() {
+    let held = "a\n".repeat(WHOLE_READ_MAX_UNITS);
+    let whole = read_whole_source(held.as_bytes(), "txt").expect("as many as it keeps");
+    assert_eq!(whole.units.len(), WHOLE_READ_MAX_UNITS);
+    assert_eq!(
+        read_whole_source(format!("{held}a").as_bytes(), "txt"),
+        Err(UnitsError::WholePastBudget)
+    );
 }
 
 #[test]

@@ -3858,6 +3858,7 @@ dependencies = [
  "objc2-foundation",
  "organization-documents",
  "project-source",
+ "raw-source-text",
  "rayon",
  "reqwest",
  "rfd",
@@ -4537,11 +4538,13 @@ name = "raw-source-text"
 version = "0.1.0"
 dependencies = [
  "answer-format",
+ "base64 0.22.1",
  "icu_normalizer",
  "miniz_oxide",
  "proptest",
  "quick-xml",
  "serde",
+ "serde_json",
  "thiserror 2.0.21",
 ]
 
