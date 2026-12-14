@@ -150,7 +150,7 @@ function KeptLegend({ t }: { t: ImproveT }) {
     <p data-testid="harness-improve-kept-legend" className="flex flex-wrap items-center gap-x-4 gap-y-1 px-2.5 pt-2 pb-1 text-label text-[color:var(--color-text-tertiary)]">
       <span className="inline-flex items-center gap-1.5"><span aria-hidden className="h-1.5 w-3 rounded-micro bg-[color:var(--color-overlay-3)]" />{range}</span>
       <span className="inline-flex items-center gap-1.5"><span aria-hidden className="h-3 w-0.5 rounded-micro bg-[color:var(--color-text-tertiary)]" />{before}</span>
-      <span className="inline-flex items-center gap-1.5"><span aria-hidden className="size-2 rounded-full bg-[color:var(--color-status-success)]" />{after}</span>
+      <span className="inline-flex items-center gap-1.5"><span aria-hidden className="size-2 rounded-full bg-[color:var(--color-text-tertiary)]" />{after}</span>
     </p>
   );
 }
