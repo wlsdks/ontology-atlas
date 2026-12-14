@@ -215,6 +215,7 @@ test("a source's units are read by the app's own code from the file as it is now
   const before = await factsOf(FEES);
   expect(await native(page, "read_source_units", file)).toEqual({
     ...before,
+    stopped: false,
     units: [
       { anchor: "l1", text: "# Fees", kind: "line" },
       { anchor: "l3", text: "Cards settle on T+2.", kind: "line" },
@@ -229,6 +230,7 @@ test("a source's units are read by the app's own code from the file as it is now
   expect(after.mtimeMs).toBeGreaterThan(before.mtimeMs);
   expect(await native(page, "read_source_units", file)).toEqual({
     ...after,
+    stopped: false,
     units: [{ anchor: "l1", text: "Cards settle on T+1.", kind: "line" }],
   });
 });
