@@ -4,7 +4,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 
 import { suggestFocusedChecks } from '../lib/ci/focused-check-suggestions.mjs';
-import { RUST_LINT_COMMAND } from '../lib/check-rules/desktop.mjs';
+import { RUST_LINT_COMMAND, isRustCrateTestCommand } from '../lib/check-rules/desktop.mjs';
 import { commandsForLane } from './run-ci-lane.mjs';
 import {
   CORE_CONTRACT_DIRECTORIES,
@@ -380,6 +380,7 @@ test('the Rust lint is suggested for Rust changes, left out of every Linux lane,
     for (const lane of ['gates', 'unit', 'mcp']) {
       for (const command of commandsForLane({ lane, plan, base: 'abc123', platform: 'linux' })) {
         assert.notEqual(command, RUST_LINT_COMMAND, `${path} would run the Rust lint on the ${lane} lane`);
+        assert.ok(!isRustCrateTestCommand(command), `${path} would run a crate's tests on the ${lane} lane`);
       }
     }
   }

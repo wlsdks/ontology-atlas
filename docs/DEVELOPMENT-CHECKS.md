@@ -87,7 +87,7 @@ duration. Full contract, Knip and browser suites remain CI work. The hook builds
 when a lane will start it (an `mcp/` or `cli/` change, or a selected script
 test whose imports enter `mcp/`); beyond that contract a Rust change runs no
 Rust in the hook, because CI compiles, lints and tests it on every OS it ships
-on.
+on, and `pnpm checks:changed` names the changed crates' `cargo test` locally.
 
 The unit lane remembers which test files passed at which tree
 (`scripts/lib/prepush/unit-pass-record.mjs`, kept in the Git directory). The
@@ -312,6 +312,7 @@ What each contributor command answers, sorted by command.
 |---|---|
 | `ATLAS_WRITE_REGISTER=1 cargo test --manifest-path src-tauri/Cargo.toml -p confined-files --test family_boundary` | Rewrites the register of crates and routes in `docs/ARCHITECTURE.md` from `cargo metadata` and the route trees. Without the variable the same test fails on a hand edit of the register, a crate whose manifest states no `kind` or `domain` under `[package.metadata.atlas]`, an edge from a crate to a later kind (foundation, rule, service, program), a service crate depending on another, a rule-to-rule edge not on `RULE_EDGES`, or a listed edge that is gone |
 | `cargo nextest run --manifest-path src-tauri/Cargo.toml --locked --profile ci <-p crate...>` | The Rust tests CI runs, each in its own process with the test binaries side by side, every failure reported (`src-tauri/.config/nextest.toml`); doc-tests are not included, so CI follows it with `cargo test --doc` on the same crates. Needs `cargo-nextest` (`cargo install cargo-nextest --locked`) |
+| `cargo test --manifest-path src-tauri/Cargo.toml -p <crate...>` | The tests of the workspace packages a change touched, each named by its folder's manifest (the app's after `pnpm mcp:build-binary`); `pnpm checks:changed` names it for a change under `src-tauri/crates/<crate>/` or to the app's Rust, and leaves it out when `pnpm test:desktop:bridge` already tests every crate. CI tests them, with their dependents, in `windows-beta-check.yml` |
 | `node scripts/ci/quarantine.mjs run-browser` · `run-unit` · `check-expiry [--today=YYYY-MM-DD]` · `prove <file>` | Run the quarantined Playwright specs or Vitest files and print passed or failed per file; fail when an entry in `tests/quarantine.json` is past its `expires` day; repeat one file 65 times in batches of 5, 10 and 50, stopping at the first failure, as the evidence that a fix holds |
 | `node scripts/ci/run-playwright-ci.mjs --help` | Browser shard options, including `--only` for a named set of spec files, without discovering or running tests; unknown options fail before execution |
 | `node scripts/ci/rust-impact.mjs --base=origin/main [--head=<rev>]` | The Rust crates the changed files select (changed crates and their dependents) and why each was selected; version fields alone select none |
