@@ -10,14 +10,16 @@ area: product
 Here you build the first codebase ontology for your repository: the domains,
 capabilities and elements your code implements, and the relations between them.
 A coding agent such as Claude Code or Codex reads the code over MCP and
-proposes the map. You review it, and only what you approve is written.
+writes the first map. In the app's agent chat its Markdown edits apply at once
+and you can undo them; an agent in its own terminal writes under that tool's
+rules. Either way each change is a Markdown diff you keep, correct or revert.
 
 ## Who does what
 
 Atlas does not turn your code into meaning on its own. The agent reads the
-code, proposes concepts and relations with evidence, and writes the ones you
-accept as Markdown in the ontology folder. Your code is only read, never
-changed.
+code and writes concepts and relations with evidence as Markdown in the
+ontology folder; you review that diff and keep what is right. Your code is
+only read, never changed.
 
 Repository scans give evidence, not answers. `analyze_repo_structure` and
 `infer_imports` write nothing. A folder name or an import

@@ -20,7 +20,8 @@ function renderEntry() {
       <MoruPlayEntry />
     </IntlProvider>,
   );
-  return screen.getByRole('button', { name: "I'm Moru, Atlas's little friend. Play a mini game with me" });
+  const { entryIntro, entryAction } = enMessages.download.playground;
+  return screen.getByRole('button', { name: `${entryIntro} ${entryAction}` });
 }
 
 describe("the hero's tiny Moru opens a popup to play with Moru", () => {
