@@ -38,15 +38,6 @@ export function earliestCoveredDay(citations: readonly WikiCitation[], actualHas
   return earliest;
 }
 
-export function pushCoveringPages(out: number[], citations: readonly WikiCitation[], actualHash: string): void {
-  let last = -1;
-  for (const citation of citations) {
-    if (citation.sourceHash !== actualHash || citation.truncated || citation.page < 0 || citation.page === last) continue;
-    out.push(citation.page);
-    last = citation.page;
-  }
-}
-
 /**
  * `unchecked`: a hash was recorded but the file is not measured; permanent when hashing is
  * impossible, so it must not collapse into `behind`.

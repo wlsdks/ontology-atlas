@@ -2,7 +2,10 @@
 //! text name. Each is read through `read_units`, the only entry, and must end in an answer.
 
 use miniz_oxide::deflate::compress_to_vec;
-use raw_source_text::{read_units, ArchiveFault, SourceFormat, UnitWindow, UnitsError};
+use raw_source_text::{
+    read_source_outline, read_source_passage, read_units, read_whole_source, ArchiveFault,
+    PassageState, SourceFormat, SourceRefusal, UnitWindow, UnitsError, WHOLE_READ_MAX_UNITS,
+};
 
 /// One ZIP entry: `declared` is the size the headers claim, `data` the inflated bytes.
 struct Entry<'a> {
@@ -72,19 +75,29 @@ fn read(bytes: &[u8], extension: &str) -> Result<raw_source_text::CitableUnits, 
     read_units(bytes, extension, &UnitWindow::default())
 }
 
+/// A workbook larger than one read unpacks is refused as too large, never as damaged.
+fn assert_past_the_budget(refused: UnitsError) {
+    assert!(
+        matches!(
+            refused,
+            UnitsError::Archive(ArchiveFault::PastUnpackBudget { .. })
+        ),
+        "{refused}"
+    );
+    let shown = SourceRefusal::from(refused).to_string();
+    assert!(shown.starts_with("source-text-too-large: "), "{shown}");
+}
+
 #[test]
 fn an_archive_that_inflates_past_the_budget_is_refused_not_unpacked() {
     let zeros = vec![0_u8; 70 * 1024 * 1024];
     let bomb = zip_of(&[entry("word/document.xml", &zeros)]);
     assert!(bomb.len() < 200 * 1024, "the bomb is {} bytes", bomb.len());
-    let refused = read(&bomb, "docx").expect_err("past the budget");
-    assert!(
-        matches!(
-            refused,
-            UnitsError::Archive(ArchiveFault::InflatesPastLimit { .. })
-        ),
-        "{refused}"
-    );
+    assert_past_the_budget(read(&bomb, "docx").expect_err("past the budget"));
+    // An entry that leaves its size to a ZIP64 field is held to the budget alone.
+    let mut undeclared = entry("word/document.xml", &zeros);
+    undeclared.declared = Some(u32::MAX);
+    assert_past_the_budget(read(&zip_of(&[undeclared]), "docx").expect_err("past the budget"));
     // Two parts that each fit, but not together: the budget is for the whole read.
     let sheet = vec![b' '; 40 * 1024 * 1024];
     let workbook = br#"<workbook><sheets><sheet name="A" sheetId="1" r:id="rId1"/><sheet name="B" sheetId="2" r:id="rId2"/></sheets></workbook>"#;
@@ -93,16 +106,7 @@ fn an_archive_that_inflates_past_the_budget_is_refused_not_unpacked() {
         entry("xl/worksheets/sheet1.xml", &sheet),
         entry("xl/worksheets/sheet2.xml", &sheet),
     ]);
-    let refused = read(&two_sheets, "xlsx").expect_err("past the budget together");
-    assert!(
-        matches!(
-            refused,
-            UnitsError::Archive(
-                ArchiveFault::InflatesPastLimit { .. } | ArchiveFault::PastUnpackBudget { .. }
-            )
-        ),
-        "{refused}"
-    );
+    assert_past_the_budget(read(&two_sheets, "xlsx").expect_err("past the budget together"));
 }
 
 #[test]
@@ -110,7 +114,15 @@ fn an_entry_that_lies_about_its_size_is_refused() {
     let mut liar = entry("word/document.xml", b"<w:document/>");
     liar.declared = Some(7);
     let refused = read(&zip_of(&[liar]), "docx").expect_err("wrong size");
-    assert!(matches!(refused, UnitsError::Archive(_)), "{refused}");
+    assert!(
+        matches!(
+            refused,
+            UnitsError::Archive(ArchiveFault::InflatesPastDeclared { declared: 7, .. })
+        ),
+        "{refused}"
+    );
+    let shown = SourceRefusal::from(refused).to_string();
+    assert!(shown.starts_with("source-damaged: "), "{shown}");
 }
 
 #[test]
@@ -180,6 +192,17 @@ fn a_text_file_of_millions_of_lines_is_windowed_and_counted() {
     );
     assert!(units.truncated);
     assert_eq!(units.next, Some(1_999_995));
+}
+
+#[test]
+fn a_whole_read_of_more_units_than_it_keeps_is_refused_not_cut_short() {
+    let held = "a\n".repeat(WHOLE_READ_MAX_UNITS);
+    let whole = read_whole_source(held.as_bytes(), "txt").expect("as many as it keeps");
+    assert_eq!(whole.units.len(), WHOLE_READ_MAX_UNITS);
+    assert_eq!(
+        read_whole_source(format!("{held}a").as_bytes(), "txt"),
+        Err(UnitsError::WholePastBudget)
+    );
 }
 
 #[test]
@@ -425,6 +448,12 @@ fn a_part_that_stops_being_xml_keeps_what_came_before_and_says_where() {
         note.contains("`xl/worksheets/sheet1.xml`") && note.contains("not well-formed XML"),
         "{note}"
     );
+    // A screen is told with a flag: the place it asks for may be in the part that was not read.
+    let cited = read_source_passage(&archive, "xlsx", "s1r3").expect("xlsx");
+    assert_eq!(cited.state, PassageState::Unresolved);
+    assert!(cited.stopped);
+    assert!(read_source_outline(&archive, "xlsx").expect("xlsx").stopped);
+    assert!(read_whole_source(&archive, "xlsx").expect("xlsx").stopped);
     // A whole part reads with no note.
     let whole =
         br#"<worksheet><sheetData><row r="1"><c><v>1</v></c></row></sheetData></worksheet>"#;
@@ -433,6 +462,11 @@ fn a_part_that_stops_being_xml_keeps_what_came_before_and_says_where() {
         entry("xl/worksheets/sheet1.xml", whole),
     ]);
     assert_eq!(read(&archive, "xlsx").expect("xlsx").note, None);
+    assert!(
+        !read_source_passage(&archive, "xlsx", "s1r3")
+            .expect("xlsx")
+            .stopped
+    );
 }
 
 #[test]

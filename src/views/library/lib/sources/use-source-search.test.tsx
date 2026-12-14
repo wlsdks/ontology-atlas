@@ -1,21 +1,23 @@
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { waitFor } from "@/tests/helpers/wait-for";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { useSourceSearch } from "./use-source-search";
 
+const client = vi.hoisted(() => ({ readSourceUnits: vi.fn() }));
+vi.mock("@/shared/lib/library/source-text-client", () => client);
+
+const unitsOf = (text: string) => ({ units: [{ anchor: "l1", kind: "line", text }] });
+const readsOf = (path: string) => client.readSourceUnits.mock.calls.filter(([, read]) => read === path).length;
+
+beforeEach(() => { client.readSourceUnits.mockReset(); });
 afterEach(cleanup);
 
 it("rereads a retired file version while keeping unchanged files cached", async () => {
   let text = "# match first version";
-  const changed = vi.fn(async () => ({ arrayBuffer: async () => new TextEncoder().encode(text).buffer }));
-  const unchanged = vi.fn(async () => ({ arrayBuffer: async () => new TextEncoder().encode("# match unchanged").buffer }));
-  const handles = new Map([
-    ["sources/a.txt", { getFile: changed } as unknown as FileSystemFileHandle],
-    ["sources/b.txt", { getFile: unchanged } as unknown as FileSystemFileHandle],
-  ]);
+  client.readSourceUnits.mockImplementation(async (_root: string, path: string) => unitsOf(path === "sources/a.txt" ? text : "# match unchanged"));
   const { result, rerender } = renderHook(({ mtime, needle }) => useSourceSearch({
     sources: [{ path: "sources/a.txt", bytes: 100, mtime }, { path: "sources/b.txt", bytes: 100, mtime: 1 }],
-    sourceHandles: handles, vaultScope: "versions", needle, enabled: true,
+    rootPath: "/vault", vaultScope: "versions", needle, enabled: true,
   }), { initialProps: { mtime: 1, needle: "match" } });
   await waitFor(() => expect(result.current.phase).toBe("ready"));
   text = "# match second version";
@@ -24,102 +26,112 @@ it("rereads a retired file version while keeping unchanged files cached", async 
   text = "# match returned version with new bytes";
   rerender({ mtime: 1, needle: "match" });
   await waitFor(() => expect(result.current.hits.get("sources/a.txt")?.text).toBe(text));
-  expect(changed).toHaveBeenCalledTimes(3);
-  expect(unchanged).toHaveBeenCalledTimes(1);
+  expect(readsOf("sources/a.txt")).toBe(3);
+  expect(readsOf("sources/b.txt")).toBe(1);
   rerender({ mtime: 1, needle: "returned" });
   await waitFor(() => expect(result.current.hits.size).toBe(1));
-  expect(changed).toHaveBeenCalledTimes(3);
+  expect(readsOf("sources/a.txt")).toBe(3);
 });
 
 it("retires removed files while idle without reading until a query resumes", async () => {
   let text = "# match before removal";
-  const read = vi.fn(async () => ({ arrayBuffer: async () => new TextEncoder().encode(text).buffer }));
-  const handles = new Map([["sources/a.txt", { getFile: read } as unknown as FileSystemFileHandle]]);
+  client.readSourceUnits.mockImplementation(async () => unitsOf(text));
   const { result, rerender } = renderHook(({ present, needle, enabled }) => useSourceSearch({
     sources: present ? [{ path: "sources/a.txt", bytes: 100, mtime: 1 }] : [],
-    sourceHandles: handles, vaultScope: "removed", needle, enabled,
+    rootPath: "/vault", vaultScope: "removed", needle, enabled,
   }), { initialProps: { present: true, needle: "match", enabled: true } });
   await waitFor(() => expect(result.current.phase).toBe("ready"));
   rerender({ present: false, needle: "", enabled: true });
   text = "# match after return";
   rerender({ present: true, needle: "", enabled: true });
   expect(result.current.phase).toBe("idle");
-  expect(read).toHaveBeenCalledTimes(1);
+  expect(client.readSourceUnits).toHaveBeenCalledTimes(1);
   rerender({ present: true, needle: "match", enabled: false });
-  expect(read).toHaveBeenCalledTimes(1);
+  expect(client.readSourceUnits).toHaveBeenCalledTimes(1);
   rerender({ present: true, needle: "match", enabled: true });
   await waitFor(() => expect(result.current.hits.get("sources/a.txt")?.text).toBe(text));
-  expect(read).toHaveBeenCalledTimes(2);
+  expect(client.readSourceUnits).toHaveBeenCalledTimes(2);
 });
 
 it("does not reread an in-flight file when the preceding result is published", async () => {
-  const pending = new Map<string, Array<(bytes: ArrayBuffer) => void>>();
+  const landed = new Map<string, () => void>();
+  client.readSourceUnits.mockImplementation((_root: string, path: string) => new Promise((resolve) => {
+    landed.set(path, () => resolve(unitsOf("# match")));
+  }));
   const paths = ["sources/a.txt", "sources/b.txt"];
   const sources = paths.map(path => ({ path, bytes: 10, mtime: 1 }));
-  const handles = new Map(paths.map(path => [path, {
-    getFile: async () => ({ arrayBuffer: () => new Promise<ArrayBuffer>(resolve => {
-      const queue = pending.get(path) ?? [];
-      queue.push(resolve);
-      pending.set(path, queue);
-    }) }),
-  } as unknown as FileSystemFileHandle]));
   const { result } = renderHook(() => useSourceSearch({
-    sources, sourceHandles: handles, vaultScope: "single-reader", needle: "match", enabled: true,
+    sources, rootPath: "/vault", vaultScope: "single-reader", needle: "match", enabled: true,
   }));
-  await waitFor(() => expect(pending.get(paths[0])).toHaveLength(1));
-  await act(async () => pending.get(paths[0])![0](new TextEncoder().encode("# match").buffer));
-  await waitFor(() => expect(pending.has(paths[1])).toBe(true));
-  expect(pending.get(paths[1])).toHaveLength(1);
-  await act(async () => pending.get(paths[1])![0](new TextEncoder().encode("# match").buffer));
+  await waitFor(() => expect(landed.size).toBe(2));
+  await act(async () => landed.get(paths[1])!());
+  expect(result.current).toMatchObject({ phase: "reading", readCount: 1 });
+  await act(async () => landed.get(paths[0])!());
   await waitFor(() => expect(result.current.phase).toBe("ready"));
+  expect(client.readSourceUnits).toHaveBeenCalledTimes(2);
   expect(result.current.readCount).toBe(2);
   expect(result.current.hits.size).toBe(2);
 });
 
 it("discards an old folder read after the search scope changes", async () => {
-  const releases: Array<(bytes: ArrayBuffer) => void> = [];
+  const releases: Array<(units: unknown) => void> = [];
+  client.readSourceUnits.mockImplementation(() => new Promise((resolve) => releases.push(resolve)));
   const sources = [{ path: "sources/a.txt", bytes: 10, mtime: 1 }];
-  const handles = new Map([[sources[0].path, {
-    getFile: async () => ({ arrayBuffer: () => new Promise<ArrayBuffer>(resolve => releases.push(resolve)) }),
-  } as unknown as FileSystemFileHandle]]);
   const { result, rerender } = renderHook(({ scope }) => useSourceSearch({
-    sources, sourceHandles: handles, vaultScope: scope, needle: "new", enabled: true,
+    sources, rootPath: "/vault", vaultScope: scope, needle: "new", enabled: true,
   }), { initialProps: { scope: "old" } });
   await waitFor(() => expect(releases).toHaveLength(1));
   rerender({ scope: "new" });
   await waitFor(() => expect(releases).toHaveLength(2));
-  await act(async () => releases[0](new TextEncoder().encode("# new from old folder").buffer));
+  await act(async () => releases[0](unitsOf("# new from old folder")));
   expect(result.current.readCount).toBe(0);
   expect(result.current.hits.size).toBe(0);
-  await act(async () => releases[1](new TextEncoder().encode("# new folder").buffer));
+  await act(async () => releases[1](unitsOf("# new folder")));
   await waitFor(() => expect(result.current.phase).toBe("ready"));
   expect(result.current.hits.get(sources[0].path)?.text).toBe("# new folder");
 });
 
 it("never opens a Markdown source, which the vault index searches", async () => {
-  const markdown = vi.fn(async () => ({ arrayBuffer: async () => new TextEncoder().encode("# match").buffer }));
-  const text = vi.fn(async () => ({ arrayBuffer: async () => new TextEncoder().encode("match").buffer }));
-  const handles = new Map([
-    ["sources/notes.md", { getFile: markdown } as unknown as FileSystemFileHandle],
-    ["sources/fees.csv", { getFile: text } as unknown as FileSystemFileHandle],
-  ]);
+  client.readSourceUnits.mockImplementation(async () => unitsOf("match"));
   const { result } = renderHook(() => useSourceSearch({
-    sources: [...handles.keys()].map((path) => ({ path, bytes: 10, mtime: 1 })),
-    sourceHandles: handles, vaultScope: "markdown", needle: "match", enabled: true,
+    sources: ["sources/notes.md", "sources/fees.csv"].map((path) => ({ path, bytes: 10, mtime: 1 })),
+    rootPath: "/vault", vaultScope: "markdown", needle: "match", enabled: true,
   }));
   await waitFor(() => expect(result.current.phase).toBe("ready"));
-  expect(markdown).not.toHaveBeenCalled();
+  expect(client.readSourceUnits.mock.calls).toEqual([["/vault", "sources/fees.csv"]]);
   expect([...result.current.hits.keys()]).toEqual(["sources/fees.csv"]);
   expect(result.current.plannedCount).toBe(1);
 });
 
 it("searches an upper-case .MD source, which the vault index does not admit", async () => {
-  const upper = vi.fn(async () => ({ arrayBuffer: async () => new TextEncoder().encode("match").buffer }));
-  const handles = new Map([["sources/README.MD", { getFile: upper } as unknown as FileSystemFileHandle]]);
+  client.readSourceUnits.mockImplementation(async () => unitsOf("match"));
   const { result } = renderHook(() => useSourceSearch({
     sources: [{ path: "sources/README.MD", bytes: 10, mtime: 1 }],
-    sourceHandles: handles, vaultScope: "markdown", needle: "match", enabled: true,
+    rootPath: "/vault", vaultScope: "markdown", needle: "match", enabled: true,
   }));
   await waitFor(() => expect(result.current.phase).toBe("ready"));
   expect([...result.current.hits.keys()]).toEqual(["sources/README.MD"]);
+});
+
+it("counts a file that cannot be read as read, and asks for it once however often the query changes", async () => {
+  client.readSourceUnits.mockRejectedValue("source-damaged: no central directory");
+  const { result, rerender } = renderHook(({ needle }) => useSourceSearch({
+    sources: [{ path: "sources/a.docx", bytes: 10, mtime: 1 }], rootPath: "/vault", vaultScope: "damaged", needle, enabled: true,
+  }), { initialProps: { needle: "match" } });
+  await waitFor(() => expect(result.current).toMatchObject({ phase: "ready", readCount: 1 }));
+  rerender({ needle: "matches" });
+  expect(result.current.phase).toBe("ready");
+  expect(client.readSourceUnits).toHaveBeenCalledTimes(1);
+});
+
+it("asks for no more files once the query is cleared", async () => {
+  const land: Array<() => void> = [];
+  client.readSourceUnits.mockImplementation(() => new Promise((resolve) => land.push(() => resolve(unitsOf("match")))));
+  const sources = Array.from({ length: 12 }, (_, index) => ({ path: `sources/${index}.txt`, bytes: 10, mtime: 1 }));
+  const { rerender } = renderHook(({ needle }) => useSourceSearch({ sources, rootPath: "/vault", vaultScope: "cleared", needle, enabled: true }),
+    { initialProps: { needle: "match" } });
+  await waitFor(() => expect(land).toHaveLength(4));
+  rerender({ needle: "" });
+  await act(async () => { for (const reply of [...land]) reply(); });
+  expect(client.readSourceUnits).toHaveBeenCalledTimes(4);
 });

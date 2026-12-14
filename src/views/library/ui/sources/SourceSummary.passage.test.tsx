@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import enMessages from "../../../../../messages/en.json";
 import type { LibrarySourceRow } from "@/entities/docs-vault";
-import type { CitedPassage } from "@/shared/lib/library/source-passage";
+import type { SourcePassage } from "@/shared/lib/library/source-text-client";
 import type { CitedPassageState } from "../../lib/sources/use-cited-passage";
 import { SourceSummary } from "./SourceSummary";
 
@@ -17,23 +17,26 @@ const ROW: LibrarySourceRow = {
   state: "compiled",
 } as unknown as LibrarySourceRow;
 
-function passageState(passage: Partial<CitedPassage> & Pick<CitedPassage, "state">): CitedPassageState {
+const SHA256 = "60dba891e88d9c54fd05506ba05889f6a66c87cc68135dfeb0db92eaa9c423dc";
+
+function passageState({ anchor = "l14", ...passage }: Partial<SourcePassage> & Pick<SourcePassage, "state"> & { anchor?: string }): CitedPassageState {
   return {
     path: ROW.path,
-    anchor: passage.anchor ?? "l14",
+    anchor,
     phase: "ready",
     error: null,
-    hash: "60dba891e88d9c54fd05506ba05889f6a66c87cc68135dfeb0db92eaa9c423dc",
+    hash: SHA256,
     passage: {
-      path: ROW.path,
-      anchor: passage.anchor ?? "l14",
+      sha256: SHA256,
+      mtimeMs: ROW.mtime,
+      byteLength: ROW.bytes,
       format: "text",
       cited: [],
       before: [],
       after: [],
-      label: { kind: "line", number: 14 },
       unitCount: 18,
       candidates: [],
+      stopped: false,
       ...passage,
     },
   };
@@ -114,7 +117,6 @@ describe("the passage a pressed citation shows", () => {
       passageState({
         state: "resolved",
         anchor: "h:records",
-        label: { kind: "heading", title: "Records" },
         cited: [
           { anchor: "h:records", kind: "heading", heading: "Records", text: "Records" },
           { anchor: "h:records", kind: "paragraph", heading: "Records", text: "Held for five years." },
@@ -130,7 +132,7 @@ describe("the passage a pressed citation shows", () => {
   });
 
   it("shows no text at all for an address the file no longer holds", () => {
-    renderPane(passageState({ state: "unresolved", anchor: "l28", label: { kind: "line", number: 28 } }));
+    renderPane(passageState({ state: "unresolved", anchor: "l28" }));
     expect(screen.getByTestId("library-source-passage").getAttribute("data-state")).toBe("unresolved");
     expect(screen.getByTestId("library-source-passage-missing").textContent).toContain("l28");
     // The one assertion this file exists for.
@@ -191,7 +193,7 @@ describe("the passage a pressed citation shows", () => {
       ],
       [
         "library-source-passage-no-text",
-        passageState({ state: "no-text", anchor: "p2", format: "pdf", label: { kind: "page", number: 2 } }),
+        passageState({ state: "no-text", anchor: "p2", format: "pdf" }),
       ],
       [
         "library-source-passage-unreadable",
@@ -294,12 +296,28 @@ describe("the passage a pressed citation shows", () => {
         state: "no-text",
         anchor: "p2",
         format: "pdf",
-        label: { kind: "page", number: 2 },
       }),
     );
     expect(screen.getByTestId("library-source-passage").getAttribute("data-state")).toBe("no-text");
     expect(screen.getByTestId("library-source-passage-no-text").textContent).toContain("page 2");
     expect(screen.queryByTestId("library-source-passage-cited")).toBeNull();
+  });
+
+  it("names the PDF only when the file is one", () => {
+    renderPane(passageState({ state: "no-text", anchor: "l2", format: "binary" }));
+    expect(screen.getByTestId("library-source-passage-no-text").textContent).toBe(
+      enMessages.library.source.passage.noTextOtherFormat.replace("{label}", "line 2"),
+    );
+    expect(screen.getByTestId("library-source-passage-no-text")).not.toHaveTextContent("PDF");
+  });
+
+  it("does not blame a change for a place in the part of the file it could not read", () => {
+    const { passage } = enMessages.library.source;
+    for (const [stopped, sentence] of [[true, passage.missingStopped], [false, passage.missing]] as const) {
+      const view = renderPane(passageState({ state: "unresolved", anchor: "s1r9", format: "xlsx", stopped }));
+      expect(screen.getByTestId("library-source-passage-missing").textContent).toBe(sentence.replace("{anchor}", "s1r9"));
+      view.unmount();
+    }
   });
 
   it("says the file could not be read rather than showing an empty passage", () => {
@@ -308,11 +326,18 @@ describe("the passage a pressed citation shows", () => {
       anchor: "l14",
       phase: "failed",
       passage: null,
-      error: "zip entry word/document.xml failed its CRC-32 check",
+      error: "source-damaged: zip entry word/document.xml failed its CRC-32 check",
       hash: null,
     });
     expect(screen.getByTestId("library-source-passage").getAttribute("data-state")).toBe("failed");
-    expect(screen.getByTestId("library-source-passage-unreadable").textContent).toContain("CRC-32");
+    const unreadable = screen.getByTestId("library-source-passage-unreadable");
+    expect(unreadable).toHaveTextContent(enMessages.nativeErrors["source-damaged"]);
+    expect(unreadable).not.toHaveTextContent("CRC-32");
     expect(screen.queryByTestId("library-source-passage-cited")).toBeNull();
+  });
+
+  it("falls back to its own sentence for a failure with no words, such as a file that left the folder", () => {
+    renderPane({ path: ROW.path, anchor: "l14", phase: "failed", passage: null, error: "No such file or directory (os error 2)", hash: null });
+    expect(screen.getByTestId("library-source-passage-unreadable").textContent).toBe(enMessages.library.source.passage.unreadableUnknown);
   });
 });

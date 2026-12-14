@@ -1,7 +1,7 @@
 import type { VaultDoc } from '@/entities/docs-vault';
 import { recordedInstantMs } from '@/shared/lib/library/recorded-date';
 import { MAX_VECTOR_PREFIX_BYTES, MAX_VECTOR_PREFIXES } from '@/shared/lib/vault-folder/vault-vectors/tauri-vault-vectors';
-import type { SourceUnit } from '@/shared/lib/library/source-units';
+import type { SourceUnit } from '@/shared/lib/library/source-text-client';
 import { isRetainedAnswerPath, retainedAnswerHeads, SHA256, sourceList, type RetainedAnswerHead } from './answer-revision';
 import { deskPages, matchedTermPiece, type DeskCitation, type DeskClaim, type DeskLead, type DeskSourceHit } from './desk-search';
 

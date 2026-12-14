@@ -5,8 +5,7 @@ import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 
 import type { LibrarySourceRow } from '@/entities/docs-vault';
-import { passageLabelText, questionDeskReportFilename, serializeQuestionDeskReport, splitQuestionDeskReportSections } from '@/features/library';
-import { passageLabelFor } from '@/shared/lib/library/source-passage';
+import { passageLabelFor, passageLabelText, questionDeskReportFilename, serializeQuestionDeskReport, splitQuestionDeskReportSections } from '@/features/library';
 import { controlClass } from '@/shared/ui/control-class';
 import { normalizeOriginalPaths, parseWikilinkHref, resolveSourceCitation, rewriteWikilinks } from '@/shared/lib/library/source-citation';
 import { WIKI_CITATION_ANCHOR_PATTERN } from '@/shared/lib/library/wiki-page-schema';

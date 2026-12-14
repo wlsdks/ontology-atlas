@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+
 import { expect, test, type Page } from "@playwright/test";
 
 import {
@@ -20,7 +22,7 @@ import {
 /**
  * The faked app runtime is the substrate every other spec stands on, so each thing the slice
  * promises is proved here once: several folders by path, writes that outlive a reload, create,
- * remove and rename, and both source pickers.
+ * remove and rename, both source pickers, and a source's text read by the app's own Rust code.
  */
 
 const ALPHA = "/Users/probe/alpha-folder";
@@ -190,6 +192,77 @@ test("both source pickers answer what the test chose, and the import copies from
     "sources/wire.png",
   ]);
   expect(await native<string[]>(page, "pick_source_files", {}), "the chosen answers outlive a reload").toEqual([notes, wire]);
+});
+
+const FEES = "# Fees\n\nCards settle on T+2.\nTransfers settle the same day.\n\n## Refunds\n\nRefunds follow the card.\n";
+
+/** Opens the fake on a folder holding `sources/fees.md`, and answers what each reply must say of that file. */
+async function openWithFees(page: Page) {
+  await installDesktopRailRuntime(page, {}, undefined, { replaceFixture: true, folders: { [ALPHA]: { ...FOLDERS[ALPHA], "sources/fees.md": FEES } }, vaultPick: ALPHA });
+  await page.goto("/en/?guides=off", { waitUntil: "domcontentloaded" });
+  const file = { rootPath: ALPHA, relativePath: "sources/fees.md" };
+  const factsOf = async (bytes: string | Uint8Array) => ({
+    format: "text",
+    sha256: createHash("sha256").update(bytes).digest("hex"),
+    byteLength: Buffer.from(bytes).length,
+    mtimeMs: (await native<{ lastModified: number }>(page, "read_vault_text_file", file)).lastModified,
+  });
+  return { file, factsOf };
+}
+
+test("a source's units are read by the app's own code from the file as it is now", async ({ page }) => {
+  const { file, factsOf } = await openWithFees(page);
+  const before = await factsOf(FEES);
+  expect(await native(page, "read_source_units", file)).toEqual({
+    ...before,
+    stopped: false,
+    units: [
+      { anchor: "l1", text: "# Fees", kind: "line" },
+      { anchor: "l3", text: "Cards settle on T+2.", kind: "line" },
+      { anchor: "l4", text: "Transfers settle the same day.", kind: "line" },
+      { anchor: "l6", text: "## Refunds", kind: "line" },
+      { anchor: "l8", text: "Refunds follow the card.", kind: "line" },
+    ],
+  });
+
+  await writeDesktopFile(page, "sources/fees.md", "Cards settle on T+1.\n", ALPHA);
+  const after = await factsOf("Cards settle on T+1.\n");
+  expect(after.mtimeMs).toBeGreaterThan(before.mtimeMs);
+  expect(await native(page, "read_source_units", file)).toEqual({
+    ...after,
+    stopped: false,
+    units: [{ anchor: "l1", text: "Cards settle on T+1.", kind: "line" }],
+  });
+});
+
+test("a source's passage is the one its anchor names", async ({ page }) => {
+  const { file, factsOf } = await openWithFees(page);
+  const passage = await native<{ cited: { text: string }[]; before: unknown[]; after: unknown[] }>(page, "read_source_passage", { ...file, anchor: "l4" });
+  expect(passage).toMatchObject({ ...(await factsOf(FEES)), state: "resolved", unitCount: 5 });
+  expect(passage.cited.map(({ text }) => text)).toEqual(["Transfers settle the same day."]);
+  expect([passage.before.length, passage.after.length]).toEqual([2, 2]);
+  expect(await native(page, "read_source_passage", { ...file, anchor: "l40" })).toMatchObject({ state: "unresolved", cited: [] });
+});
+
+test("a source's outline is its headings", async ({ page }) => {
+  const { file, factsOf } = await openWithFees(page);
+  expect(await native(page, "read_source_outline", file)).toMatchObject({
+    ...(await factsOf(FEES)),
+    headings: [
+      { anchor: "l1", title: "Fees" },
+      { anchor: "l6", title: "Refunds" },
+    ],
+  });
+});
+
+test("a source the app refuses is refused with the app's own code", async ({ page }) => {
+  await openWithFees(page);
+  await writeDesktopFile(page, "sources/plan.docx", Uint8Array.of(0x50, 0x4b, 0xff, 0x00), ALPHA);
+  for (const command of ["read_source_units", "read_source_passage", "read_source_outline"]) {
+    const refused = await nativeError(page, command, { rootPath: ALPHA, relativePath: "sources/plan.docx", anchor: "p1" });
+    expect(refused, command).toBe("source-damaged: it is too short to be a ZIP file");
+  }
+  expect(await nativeError(page, "read_source_units", { rootPath: ALPHA, relativePath: "sources/gone.md" })).toBe("No such file or directory (os error 2)");
 });
 
 test("the Storefront and Atlas sample folders are served as the folder they are", async ({ page }) => {

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { waitFor } from '@/tests/helpers/wait-for';
 import { IntlProvider } from 'use-intl';
 import { describe, expect, it, vi } from 'vitest';
@@ -7,14 +7,8 @@ import { describe, expect, it, vi } from 'vitest';
 import koMessages from '../../../../messages/ko.json';
 import { SourceQuoteDialog } from './SourceQuoteDialog';
 
-const files = vi.hoisted(() => new Map<string, string>());
-vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-files', () => ({
-  readTauriVaultBytes: async (_root: string, path: string) => {
-    const text = files.get(path);
-    if (text === undefined) throw new Error(`missing ${path}`);
-    return { bytes: new TextEncoder().encode(text), lastModified: 0 };
-  },
-}));
+const client = vi.hoisted(() => ({ readSourceUnits: vi.fn() }));
+vi.mock('@/shared/lib/library/source-text-client', () => client);
 const revealed = vi.hoisted(() => [] as string[]);
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-location', () => ({
   revealTauriVaultFile: async (_root: string, path: string) => { revealed.push(path); },
@@ -32,7 +26,13 @@ function Opener({ source, quote }: { source: string; quote: string }) {
 
 describe('SourceQuoteDialog', () => {
   it('opens on the file with the quote marked, reveals it, and Escape gives focus back to the link', async () => {
-    files.set('sources/2026-11-10-lead.md', '# 회의\n\n승인은 10만원을 넘으면\n보상팀장이 해요.\n');
+    client.readSourceUnits.mockResolvedValue({
+      units: [
+        { anchor: 'l1', kind: 'line', text: '# 회의' },
+        { anchor: 'l3', kind: 'line', text: '승인은 10만원을 넘으면' },
+        { anchor: 'l4', kind: 'line', text: '보상팀장이 해요.' },
+      ],
+    });
     render(<Opener source="sources/2026-11-10-lead.md" quote="10만원을 넘으면 보상팀장이" />);
     const link = screen.getByRole('button', { name: 'sources/2026-11-10-lead.md' });
     link.focus();
@@ -49,7 +49,8 @@ describe('SourceQuoteDialog', () => {
     expect(link).toHaveFocus();
   });
 
-  it('shows only the name and the reveal for a file it cannot read as text', async () => {
+  it('shows only the name and the reveal for a file with no text here', async () => {
+    client.readSourceUnits.mockResolvedValue({ units: [] });
     render(<Opener source="sources/scan.pdf" quote="anything" />);
     fireEvent.click(screen.getByRole('button', { name: 'sources/scan.pdf' }));
     const dialog = await screen.findByRole('dialog', { name: 'scan.pdf' });
@@ -57,5 +58,29 @@ describe('SourceQuoteDialog', () => {
     expect(dialog.querySelector('[data-testid="organization-source-quote-text"]')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: '닫기' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('says why a file could not be read', async () => {
+    client.readSourceUnits.mockRejectedValue('source-damaged: no central directory');
+    render(<Opener source="sources/plan.docx" quote="anything" />);
+    fireEvent.click(screen.getByRole('button', { name: 'sources/plan.docx' }));
+    expect((await screen.findByTestId('organization-source-quote-failed')).textContent).toBe(koMessages.nativeErrors['source-damaged']);
+  });
+
+  it('drops the text of a source that is no longer the one open', async () => {
+    const landed = new Map<string, () => void>();
+    client.readSourceUnits.mockImplementation((_root: string, path: string) => new Promise((resolve) => {
+      landed.set(path, () => resolve({ units: [{ anchor: 'l1', kind: 'line', text: `text of ${path}` }] }));
+    }));
+    const dialog = (source: string) => (
+      <IntlProvider locale="ko" messages={koMessages}>
+        <SourceQuoteDialog open onClose={() => {}} rootPath="/acme" source={source} quote="text" />
+      </IntlProvider>
+    );
+    const view = render(dialog('sources/a.md'));
+    view.rerender(dialog('sources/b.md'));
+    await act(async () => landed.get('sources/b.md')!());
+    await act(async () => landed.get('sources/a.md')!());
+    expect(screen.getByTestId('organization-source-quote-text')).toHaveTextContent('text of sources/b.md');
   });
 });
