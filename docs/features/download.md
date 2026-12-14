@@ -72,7 +72,7 @@ reduced motion, shows the new page at once.
 - **A button per file, always in view**: on 2026-12-14 this page led with the
   visitor's one file and listed the rest as quiet links for a few hours; the
   owner put the rows back, because a download page's buttons must be seen to be
-  pressed (`docs/specs/2026-12-14-download-one-file.md`).
+  pressed (`docs/records/decisions/2026-12-14-download-buttons-back-aba7b2b1-3622-4dac-866b-ae10565af47e.md`).
 - **Code signing**: the Windows row names SignPath Foundation and links the
   code signing policy, which the foundation requires of a project's download
   page. The policy is the guide chapter `docs/guide/code-signing.md`

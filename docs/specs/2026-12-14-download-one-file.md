@@ -2,6 +2,7 @@
 title: Download One File
 doc_type: spec
 status: superseded
+superseded_by: [docs/records/decisions/2026-12-14-download-buttons-back-aba7b2b1-3622-4dac-866b-ae10565af47e.md]
 area: product
 date: 2026-12-14
 decisions: []
