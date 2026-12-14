@@ -48,7 +48,13 @@ folder the app may not read yet (`source-root-not-granted`, as after copying or 
 ontology folder) gets the same stage (`HarnessGrantSource`, `data-harness-unread="not-granted"`):
 it names the folder and its path above the title and offers choosing that folder, whose picker
 grants the read, then reads again;
-a pick of another folder names the one this ontology folder reads, with Projects beside it. The shell-wide
+a pick of another folder names the one this ontology folder reads, with Projects beside it. A
+connection record the app refuses before reading a file (`harness-binding-invalid`, `-changed`,
+`-ambiguous`: one Atlas did not write, such as one without its receipt, or one whose folder is no
+longer the folder recorded) gets the same stage (`HarnessRebindSource`,
+`data-harness-unread="binding-refused"`): it names the folder, says no file was read, and links to
+Projects, which measures and writes the record again; neither Improve nor Conflicts reads that
+folder meanwhile. The shell-wide
 `?focus=main` skip anchor every left-rail link carries is deliberately not a deep link.
 
 **The header** holds the tab bar, the tool chip and, on the three section tabs, Where settings

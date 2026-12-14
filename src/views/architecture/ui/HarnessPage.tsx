@@ -40,6 +40,7 @@ import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/ta
 import { useHarnessFixDraft } from '../model/use-harness-fix-draft';
 import { HarnessConnectSource } from './HarnessConnectSource';
 import { HarnessGrantSource } from './HarnessGrantSource';
+import { HarnessRebindSource } from './HarnessRebindSource';
 import { HarnessConflictsView } from './conflicts/HarnessConflictsView';
 import { HarnessImproveView } from './improve/HarnessImproveView';
 import { ImproveFirstCheckNotice } from './improve/ImproveFirstCheckNotice';
@@ -53,6 +54,22 @@ import { HARNESS_COLUMNS, HARNESS_FRAME_CONTAINER, HARNESS_GUTTER_X, useStickyAs
 const PROGRESS_REVEAL_MS = 400;
 
 const ALL_TOOLS = 'all';
+
+/** The app refuses the connection record itself, before any file is read; connecting again rewrites it. */
+const REFUSED_BINDING_CODES: ReadonlySet<string> = new Set([
+  'harness-binding-invalid',
+  'harness-binding-changed',
+  'harness-binding-ambiguous',
+]);
+
+function isRefusedBinding(code: string | null): code is string {
+  return code !== null && REFUSED_BINDING_CODES.has(code);
+}
+
+/** The read named no repository the app may read: an ungranted folder or a refused record. */
+function leavesNoReadableRoot(code: string | null) {
+  return code === 'source-root-not-granted' || isRefusedBinding(code);
+}
 
 function failedReasonKey(code: string | null) {
   if (code === 'harness-source-missing') return 'failedMissing';
@@ -71,7 +88,7 @@ function connectedRoot(state: ReturnType<typeof useHarnessReport>): string | nul
     case 'loading':
       return state.sourceRoot === '' ? undefined : state.sourceRoot;
     case 'failed':
-      return state.code === 'source-root-not-granted' || state.sourceRoot === '' ? null : state.sourceRoot;
+      return leavesNoReadableRoot(state.code) || state.sourceRoot === '' ? null : state.sourceRoot;
     default:
       return null;
   }
@@ -173,11 +190,11 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
     };
   }, [loading]);
 
-  /* No source, an ungranted one or an unsupported platform: the door or stage fills the page with no tabs (decision 8e69bcb5). */
+  /* No source, an ungranted or refused one, or an unsupported platform: the door or stage fills the page with no tabs (decision 8e69bcb5). */
   const door =
     reportState.status === 'no-source' ||
     (reportState.status === 'failed' &&
-      (reportState.code === 'source-root-not-granted' || reportState.code === 'harness-unsupported-platform'));
+      (leavesNoReadableRoot(reportState.code) || reportState.code === 'harness-unsupported-platform'));
   const views = HARNESS_VIEWS.filter((id) => (id === 'improve' ? improveRoot !== null : id !== 'conflicts' || conflicts.drawn));
   /*
    * Improve's count is the rail's, in the accent, only above zero; a section's is its items under
@@ -307,6 +324,8 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
           rereadHarness();
         }}
       />
+    ) : reportState.status === 'failed' && isRefusedBinding(reportState.code) ? (
+      <HarnessRebindSource sourceRoot={reportState.sourceRoot} code={reportState.code} />
     ) : door ? (
       sectionBody('context')
     ) : null;

@@ -48,6 +48,7 @@
   "grantAction": "Choose {name}",
   "grantOtherFolder": "You chose {picked}. This ontology folder reads {path}.",
   "grantFailed": "The folder could not be chosen. Press again.",
+  "rebindBody": "Atlas could not confirm this ontology folder's connection to {name}, so none of its files were read. Connect it again to fill this in.",
   "failedMissing": "{path} is not there any more, so none of its files were read and nothing is counted here.",
   "failedUnsupported": "This version of the app reads a connected code folder's harness files on macOS only, so none of {path}'s files were read and nothing is counted here.",
   "failedBody": "Part of {path} could not be read, so nothing is counted here until it can be.",
