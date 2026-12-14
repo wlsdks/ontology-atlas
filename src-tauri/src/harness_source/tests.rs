@@ -519,3 +519,29 @@ fn names_the_platform_it_cannot_read_on() {
     assert_eq!(f.list("").err().as_deref(), unsupported);
     assert_eq!(f.exists("AGENTS.md").err().as_deref(), unsupported);
 }
+
+#[cfg(unix)]
+#[test]
+fn reads_the_check_programs_file_and_nothing_beside_it() {
+    let f = Fixture::new();
+    let _scope = f.grant();
+    f.put(".github/check-programs.yml", "version: 1\n");
+    f.put(".github/check-programs.yaml", SECRET);
+    f.put(".github/actions/check-programs.yml", SECRET);
+    f.put(".github/dependabot.yml", SECRET);
+    assert_eq!(
+        f.read(".github/check-programs.yml").unwrap().text,
+        "version: 1\n"
+    );
+    for path in [
+        ".github/check-programs.yaml",
+        ".github/actions/check-programs.yml",
+        ".github/dependabot.yml",
+    ] {
+        assert_eq!(
+            f.read(path).unwrap_err(),
+            "harness-path-not-allowed",
+            "{path:?}"
+        );
+    }
+}
