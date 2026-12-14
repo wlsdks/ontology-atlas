@@ -22,11 +22,16 @@ pub fn call(context: &CallContext<'_>, arguments: &Arguments) -> Result<ToolOutp
     let slug = required_non_blank_text(arguments, "slug")?;
     let read = read_vault(context)?;
     let documents = read.vault.documents();
+    let names = context.vault_names(documents);
     let table = context.referrer_table().try_of(documents, || {
-        Ok::<_, ToolError>(ReferrerTable::new(documents, AmbiguousReferences::Ignore))
+        Ok::<_, ToolError>(ReferrerTable::new(
+            documents,
+            &names,
+            AmbiguousReferences::Ignore,
+        ))
     })?;
     let mut matches = table
-        .find_backlinks(documents, &slug)
+        .find_backlinks(documents, &names, &slug)
         .map_err(|error| ToolError::failed(error.to_string()))?;
     matches.sort_by(|left, right| compare_text(left.slug, right.slug));
     ToolOutput::json(&Backlinks {

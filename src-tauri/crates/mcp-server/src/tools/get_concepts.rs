@@ -10,8 +10,8 @@ use vault_document::schema::node_uid_issue;
 use vault_document::{
     dependency_refs, describe_body_delivery, describe_review, find_graph_references, neighbor_refs,
     normalized_refs, relation_note_for, resolve_uid, slug_not_found_hint, suggest_similar_slugs,
-    BodyDelivery, BodyMode, Issue, LoadedDocument, LoadedVault, NamedReadError, ReferenceIndex,
-    VaultIssues, EXCERPT_MAX_CHARS, FULL_BODY_MAX_CHARS, FULL_BODY_MAX_DOCUMENTS,
+    BodyDelivery, BodyMode, Issue, LoadedDocument, LoadedVault, NamedReadError, VaultIssues,
+    VaultNames, EXCERPT_MAX_CHARS, FULL_BODY_MAX_CHARS, FULL_BODY_MAX_DOCUMENTS,
 };
 
 use super::argument_checks::{argument, non_blank_text};
@@ -229,7 +229,7 @@ struct Request<'a> {
     mode: BodyMode,
     root: &'a VaultRoot,
     documents: &'a [LoadedDocument],
-    lookup: ReferenceIndex<'a>,
+    names: &'a VaultNames,
 }
 
 /// One selection resolved: the text it was given as, and the slug it names when it names one.
@@ -244,8 +244,8 @@ impl Request<'_> {
         let text = non_blank_text(selected, name)?;
         let canonical = match self.selector {
             Selector::Slug => self
-                .lookup
-                .resolve_typed(self.root, &text)
+                .names
+                .resolve_typed(self.root, self.documents, &text)
                 .map_err(|ambiguous| ToolError::failed(ambiguous.to_string()))?,
             Selector::Uid => {
                 if let Some(issue) = node_uid_issue(Some(&Value::Text(text.clone()))) {
@@ -372,12 +372,13 @@ pub fn call(context: &CallContext<'_>, arguments: &Arguments) -> Result<ToolOutp
     }
     let read = read_vault(context)?;
     let documents = read.vault.documents();
+    let names = context.vault_names(documents);
     let request = Request {
         selector,
         mode,
         root: &read.root,
         documents,
-        lookup: ReferenceIndex::new(documents),
+        names: &names,
     };
     let resolved: Vec<Result<Resolved, ToolError>> = selected
         .iter()
@@ -389,7 +390,7 @@ pub fn call(context: &CallContext<'_>, arguments: &Arguments) -> Result<ToolOutp
             .iter()
             .filter_map(|resolved| resolved.as_ref().ok()?.canonical.as_deref())
             .collect();
-        VaultIssues::about(documents, &request.lookup, &asked)
+        names.issues_about(documents, &asked)
     };
     let results: Vec<Result<Found, ToolError>> = resolved
         .into_iter()

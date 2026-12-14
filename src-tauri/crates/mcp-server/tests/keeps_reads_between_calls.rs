@@ -227,3 +227,41 @@ fn a_repeated_backlink_question_names_its_referrers_once_until_a_note_changes() 
         "the new referrer is found: {grown}"
     );
 }
+
+#[test]
+fn repeated_concept_reads_name_the_vault_once_until_a_note_changes() {
+    let (_scene, repository, vault) = scene();
+    let mut server = Server::start(&vault, &repository);
+
+    let first = server.call(
+        "get_concepts",
+        r#"{"slugs":["capabilities/order","order"]}"#,
+    );
+    let repeat = server.call(
+        "get_concepts",
+        r#"{"slugs":["capabilities/order","order"]}"#,
+    );
+    assert_eq!(repeat, first, "kept names give the same concepts");
+    server.call("find_backlinks", r#"{"slug":"capabilities/order"}"#);
+    assert_eq!(
+        number(&server.counts(), "vaultNamesMade"),
+        1,
+        "the concepts and the backlinks share one naming of the vault"
+    );
+
+    write(
+        &vault,
+        "capabilities/order.md",
+        &format!(
+            "---\nkind: capability\nuid: {}\ntitle: order\ndepends_on: [gone]\n---\nRuns order.\n",
+            uid(1)
+        ),
+    );
+    let changed = server.call("get_concepts", r#"{"slugs":["capabilities/order"]}"#);
+    assert_eq!(number(&server.counts(), "vaultNamesMade"), 2);
+    let warnings = changed["concepts"][0]["warnings"].to_string();
+    assert!(
+        warnings.contains("dangling-graph-reference"),
+        "the new reference that names nothing is found: {changed}"
+    );
+}
