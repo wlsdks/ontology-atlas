@@ -6,6 +6,29 @@ const FOCUSABLE_SELECTOR =
 /** Open Tab-trapping surfaces, oldest first. Only the last one answers Tab, or two traps fight over one press. */
 const openTabTraps: symbol[] = [];
 
+/** A hidden control takes no focus; where the browser cannot tell (jsdom), every control counts as shown. */
+function isShown(element: HTMLElement): boolean {
+  return typeof element.checkVisibility === "function" ? element.checkVisibility() : true;
+}
+
+/** Tab enters a radio group at its checked radio only; arrows move inside it. */
+function isPassedRadio(element: HTMLElement, container: HTMLElement): boolean {
+  if (!(element instanceof HTMLInputElement) || element.type !== "radio" || element.checked || !element.name) return false;
+  return container.querySelector(`input[type="radio"][name="${CSS.escape(element.name)}"]:checked`) !== null;
+}
+
+/**
+ * Where Tab goes from focus that is on none of the dialog's controls (the container, a row with
+ * `tabIndex={-1}`, the page behind): the next control after it in document order, or the previous
+ * one for Shift+Tab, wrapping. O(controls).
+ */
+function nextFromOutsideTheList(items: readonly HTMLElement[], active: Element | null, container: HTMLElement, backwards: boolean): HTMLElement {
+  if (!active || active === container || !container.contains(active)) return backwards ? items.at(-1)! : items[0]!;
+  const after = (item: HTMLElement) => Boolean(active.compareDocumentPosition(item) & Node.DOCUMENT_POSITION_FOLLOWING);
+  if (backwards) return [...items].reverse().find((item) => !after(item)) ?? items.at(-1)!;
+  return items.find(after) ?? items[0]!;
+}
+
 interface UseDialogFocusTrapOptions {
   open: boolean;
   onEscape?: () => void;
@@ -51,7 +74,10 @@ export function useDialogFocusTrap<T extends HTMLElement>({
       Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
         (element) =>
           !element.hasAttribute("disabled") &&
-          element.getAttribute("aria-hidden") !== "true",
+          element.getAttribute("aria-hidden") !== "true" &&
+          !element.closest("[inert]") &&
+          !isPassedRadio(element, container) &&
+          isShown(element),
       );
 
     if (initialFocus === "container") {
@@ -70,29 +96,25 @@ export function useDialogFocusTrap<T extends HTMLElement>({
         onEscapeRef.current();
         return;
       }
-      if (event.key !== "Tab" || !trapTab) return;
+      if (event.key !== "Tab" || !trapTab || event.defaultPrevented) return;
       if (openTabTraps.at(-1) !== trapId) return;
 
+      /*
+       * Every Tab is moved here, not only the wrap: WebKit leaves buttons out of Tab order unless
+       * the person turned "Press Tab to highlight each item" on, which strands focus on the first.
+       */
+      event.preventDefault();
       const items = focusables();
-      const first = items[0];
-      const last = items.at(-1);
-      if (!first || !last) {
-        event.preventDefault();
+      if (items.length === 0) {
         container.focus({ preventScroll: true });
         return;
       }
-
       const active = document.activeElement;
-      if (!container.contains(active)) {
-        event.preventDefault();
-        (event.shiftKey ? last : first).focus({ preventScroll: true });
-      } else if (event.shiftKey && (active === first || active === container)) {
-        event.preventDefault();
-        last.focus({ preventScroll: true });
-      } else if (!event.shiftKey && active === last) {
-        event.preventDefault();
-        first.focus({ preventScroll: true });
-      }
+      const at = active instanceof HTMLElement ? items.indexOf(active) : -1;
+      (at === -1
+        ? nextFromOutsideTheList(items, active, container, event.shiftKey)
+        : items[(at + (event.shiftKey ? -1 : 1) + items.length) % items.length]!
+      ).focus({ preventScroll: true });
     };
 
     window.addEventListener("keydown", handleKeyDown);
