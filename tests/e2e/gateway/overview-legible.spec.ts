@@ -62,6 +62,18 @@ test.describe("overview: one commit, its files and its features", () => {
     });
   }
 
+  test("a narrow desktop window cuts no file path, in any language", async ({ page }) => {
+    for (const locale of ["en", "ko", "ja", "zh"]) {
+      for (const width of [1024, 1040]) {
+        await open(page, `/${locale}/overview/`, { width, height: 768 });
+        const paths = page.getByTestId("gateway-store-files").locator("span[title]");
+        expect(await paths.count()).toBeGreaterThan(0);
+        const cut = await paths.evaluateAll((spans) => spans.filter((span) => span.scrollWidth > span.clientWidth).map((span) => span.textContent));
+        expect(cut, `${locale} at ${width}`).toEqual([]);
+      }
+    }
+  });
+
   for (const [width, height] of [[390, 844], [320, 640]] as const) {
     test(`${width}x${height} en: each picture keeps its named part whole, nothing runs off the side`, async ({ page }) => {
       await open(page, "/en/overview/", { width, height });
