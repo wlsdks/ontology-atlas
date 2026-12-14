@@ -27,9 +27,9 @@ export function organizationFolder() {
  * from a committed fixture: the overview and the map the crate printed (`tests/e2e/organization`),
  * the rest its golden files. `organization_map` keeps a held position as the command does.
  */
-export function organizationAnswers({ unread = null } = {}) {
-  const read = { overview: json(`${E2E}/fixture-overview.json`), map: json(`${E2E}/fixture-map.json`) };
-  const { overview, map } = unread ? beforeReading(read, unread) : read;
+export function organizationAnswers() {
+  const overview = json(`${E2E}/fixture-overview.json`);
+  const map = json(`${E2E}/fixture-map.json`);
   const deliverables = json(`${GOLDEN}/deliverables.json`);
   return {
     organization_overview: () => overview,
@@ -79,46 +79,3 @@ export function holdsPoint(crop, point, margin = 0) {
   );
 }
 
-/**
- * The overview and map as they stood before one source was read into one document: that source's
- * claims leave the document, an answer left with no claim leaves its relation, and the map's lines
- * and the Accounts differ list follow what remains. Every other document keeps the crate's answer,
- * and every position stays, as the map holds positions while a folder changes.
- */
-function beforeReading({ overview, map }, { slug, source }) {
-  const document = overview.documents.find((candidate) => candidate.slug === slug);
-  if (!document) throw new Error(`${slug} is not in the overview`);
-  const relations = document.relations
-    .map((relation) => ({
-      ...relation,
-      answers: relation.answers
-        .map((answer) => ({ ...answer, claims: answer.claims.filter((claim) => claim.source !== source) }))
-        .filter((answer) => answer.claims.length > 0),
-    }))
-    .filter((relation) => relation.answers.length > 0);
-  if (JSON.stringify(relations) === JSON.stringify(document.relations)) throw new Error(`${source} says nothing in ${slug}`);
-  const standing = (says) => relations.find((relation) => relation.says === says)?.answers.filter((answer) => answer.standing) ?? [];
-  const lineOf = new Map(
-    relations.flatMap((relation) => relation.answers.filter((answer) => answer.to).map((answer) => [`${relation.says}>${answer.to}`, { relation, answer }])),
-  );
-  const links = map.links.flatMap((link) => {
-    if (link.from !== slug) return [link];
-    const kept = lineOf.get(`${link.says}>${link.to}`);
-    if (!kept) return [];
-    const bases = [...new Set(kept.answer.claims.map((claim) => claim.basis))];
-    return [{ ...link, bases: link.bases.filter((basis) => bases.includes(basis)), differs: kept.relation.one && standing(link.says).length > 1 }];
-  });
-  // A line that left takes one from the degree of each of its ends.
-  const lost = new Map();
-  for (const link of map.links.filter((candidate) => !links.some((kept) => kept.from === candidate.from && kept.to === candidate.to && kept.says === candidate.says))) {
-    for (const end of [link.from, link.to]) lost.set(end, (lost.get(end) ?? 0) + 1);
-  }
-  return {
-    overview: {
-      ...overview,
-      documents: overview.documents.map((candidate) => (candidate === document ? { ...document, relations } : candidate)),
-      accountsDiffer: overview.accountsDiffer.filter((entry) => entry.slug !== slug || standing(entry.says).length > 1),
-    },
-    map: { ...map, links, documents: map.documents.map((candidate) => (lost.has(candidate.slug) ? { ...candidate, degree: candidate.degree - lost.get(candidate.slug) } : candidate)) },
-  };
-}

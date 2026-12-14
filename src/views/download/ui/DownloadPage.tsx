@@ -1,47 +1,24 @@
-import type { ReactNode } from 'react';
-import { useTranslations } from 'use-intl';
 import { GatewayNav } from '@/widgets/gateway-chrome';
 import { chooseDownload } from '../lib/release/download-choice';
 import { filesFor, RELEASE_FILES } from '../lib/release/release-files';
 import { isMacosReleasePublished, macosAssetFor, windowsAsset } from '../lib/release/release-state';
 import { useVisitorDesktopPlatform } from '../lib/release/visitor-platform';
-import { useStageGraph } from '../lib/use-stage-graph';
-import { SectionRankContext } from '../model/section-rank';
-import { BuildWithMoru } from './build-with-moru/BuildWithMoru';
 import { ClosingSection } from './ClosingSection';
-import { FaqSection } from './FaqSection';
-import { DemoSection } from './demo/DemoSection';
 import { HeroSection } from './hero/HeroSection';
-import { OpenSourceSection } from './OpenSourceSection';
-import { ScreensSection } from './ScreensSection';
+import { LeavesSection } from './LeavesSection';
+import { LoopStage } from './LoopStage';
+import { OrganizationRow } from './OrganizationRow';
 import { SiteFooter } from './SiteFooter';
-import { StartSection } from './StartSection';
 
 /**
- * A run of sections read as one chapter: the wide gap above it, the first section titled at the
- * chapter step and the rest at the block step (`SectionRankContext`).
- */
-function Chapter({ opener, children }: { opener: ReactNode; children?: ReactNode }) {
-  return (
-    <div className="gateway-chapter flex min-w-0 flex-col">
-      {opener}
-      <SectionRankContext.Provider value="block">{children}</SectionRankContext.Provider>
-    </div>
-  );
-}
-
-/**
- * Serves /overview: the first screen names the one folder both kinds of user keep and offers the
- * download, with a door and a real capture for each kind; then the app at work, then how to start
- * and why to trust it. Content is in the prerendered HTML, so the page reads with scripts off, and
- * nothing on it moves until the visitor acts or a section plays.
+ * Serves /overview: the headline over one real window of the app on this repository, the download
+ * in its bar; then what happens after an agent commits, one capture swapped by the row pressed; the
+ * organization folder; what leaves the computer; the download once more. Content is in the
+ * prerendered HTML, so the page reads with scripts off, and nothing on it moves unless pressed.
  */
 export function DownloadPage() {
-  const tMotion = useTranslations('download.motion');
-  const motionLabels = { pause: tMotion('pause'), play: tMotion('play') };
   const published = isMacosReleasePublished();
   const primaryAsset = published ? macosAssetFor('aarch64') : null;
-  const graph = useStageGraph();
   /** Decided once for the CTA and the trust line, or they disagree. */
   const visitorPlatform = useVisitorDesktopPlatform();
   const windowsInstaller = windowsAsset();
@@ -55,43 +32,19 @@ export function DownloadPage() {
   });
   /** No file of this release is for this computer, so the trust line states no installer facts for it. */
   const noFileHere = visitorPlatform === 'handheld' || ((visitorPlatform === 'linux' || visitorPlatform === 'linux-arm') && !linuxPrimary);
+  const download = { primaryAsset, windowsInstaller, windowsPrimary, linuxPrimary, fileWins };
 
   return (
     <div className="gateway-page relative flex min-h-full w-full flex-col">
       <GatewayNav />
 
       <main id="main" tabIndex={-1} className="relative flex min-w-0 flex-1 flex-col">
-        <HeroSection
-          primaryAsset={primaryAsset}
-          windowsInstaller={windowsInstaller}
-          windowsPrimary={windowsPrimary}
-          linuxPrimary={linuxPrimary}
-          fileWins={fileWins}
-          handheld={noFileHere}
-        />
-        <Chapter opener={<DemoSection motionLabels={motionLabels} />}>
-          <BuildWithMoru handheld={visitorPlatform === 'handheld'} />
-          <ScreensSection />
-        </Chapter>
-        <Chapter opener={<StartSection />}>
-          <OpenSourceSection />
-          <FaqSection />
-        </Chapter>
-        <Chapter
-          opener={
-            <ClosingSection
-              graph={graph}
-              primaryAsset={primaryAsset}
-              windowsInstaller={windowsInstaller}
-              windowsPrimary={windowsPrimary}
-              linuxPrimary={linuxPrimary}
-              fileWins={fileWins}
-              handheld={noFileHere}
-            />
-          }
-        />
-
-        <SiteFooter motionLabels={motionLabels} />
+        <HeroSection {...download} handheld={noFileHere} />
+        <LoopStage />
+        <OrganizationRow />
+        <LeavesSection />
+        <ClosingSection {...download} />
+        <SiteFooter />
       </main>
     </div>
   );

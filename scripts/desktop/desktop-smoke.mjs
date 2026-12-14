@@ -55,7 +55,7 @@ export const DESKTOP_SMOKE_ROUTE_TEXT_KEYS = {
   // from the source). Both keys render in every release state.
   "/overview": [
     "download.eyebrow",
-    "download.screens.title",
+    "download.loop.title",
   ],
 };
 
@@ -111,8 +111,8 @@ export const DESKTOP_SMOKE_ROUTE_CHUNK_TEXT = {
   // contract test reads this file as text and would flag them.
   "/overview": [
     "gateway-hero-cta",
-    "gateway-demo-section",
-    "gateway-screens-section",
+    "gateway-hero-window",
+    "gateway-loop",
   ],
   "/docs": [
     "data-docs-header-zone",

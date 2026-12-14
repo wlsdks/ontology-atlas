@@ -101,7 +101,7 @@ test.describe("the download page", () => {
     // A link from elsewhere loads the page; from /download itself `#faq` would only scroll.
     await page.goto("about:blank");
     await page.goto("/en/download/#faq");
-    await expect(page).toHaveURL(/\/en\/overview\/#faq$/);
+    await expect(page).toHaveURL(/\/en\/overview\/#leaves$/);
     await page.waitForLoadState("load");
     expect(await page.evaluate(() => sessionStorage.getItem("download-painted"))).toBeNull();
   });

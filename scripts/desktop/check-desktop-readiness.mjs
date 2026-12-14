@@ -563,10 +563,10 @@ if (
   hostedDownloadSurfaceScript.includes('readFileSync(path.join(REPO_ROOT, "messages", "ko", "download.json")') &&
   // The Overview tab holds the landing copy. In either release-facts state the visitor gets something
   // to decide on (a file, or the browser map), and the verifier treats both as one deployment contract.
-  // The hero trust line carries the Apple check; the no-backend fact is `faq.items.privacy.a`.
+  // The hero trust line carries the Apple check; the no-backend fact is `leaves.rows.map.where`.
   hostedDownloadSurfaceScript.includes("assertIncludes(overviewText, overviewPath") &&
   hostedDownloadSurfaceScript.includes("koDownloadCopy.trustLine") &&
-  hostedDownloadSurfaceScript.includes("koDownloadCopy.faq?.items?.privacy?.a") &&
+  hostedDownloadSurfaceScript.includes("koDownloadCopy.leaves?.rows?.map?.where") &&
   hostedDownloadSurfaceScript.includes("assertIncludesOneOf(overviewText, overviewPath") &&
   hostedDownloadSurfaceScript.includes("koDownloadCopy.primaryCtaPublished") &&
   hostedDownloadSurfaceScript.includes("koDownloadCopy.sampleCta") &&

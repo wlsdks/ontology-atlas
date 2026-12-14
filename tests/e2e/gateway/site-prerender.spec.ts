@@ -60,10 +60,9 @@ test.describe("the prerendered website", () => {
     });
 
     /**
-     * The Overview reads in half the words it once took (docs/specs/2026-12-14-overview-copy-cut.md). A word is a
+     * The Overview reads in at most 450 words (docs/specs/2026-12-14-overview-window-hero.md). A word is a
      * whitespace-separated run with a letter or digit, read from the document's text nodes, so a separator such as
-     * `·` is none. Left out: scripts, styles, `aria-hidden` subtrees (the Moru line drawn letter by letter sits there
-     * beside its whole-sentence copy) and the colophon's legal `<footer>`.
+     * `·` is none. Left out: scripts, styles, `aria-hidden` subtrees and the colophon's legal `<footer>`.
      */
     test("keeps the English Overview within its word budget, the first screen's prose within 71", async ({ page }) => {
       await page.goto("/en/overview/");
@@ -82,14 +81,13 @@ test.describe("the prerendered website", () => {
             .split(/\s+/)
             .filter((token) => /[\p{L}\p{N}]/u.test(token)).length;
         const hero = document.querySelector('[data-testid="gateway-hero"]')!;
-        const outsideDoors = (selector: string) => [...hero.querySelectorAll(selector)].filter((element) => !element.closest('[data-testid="gateway-doors"]'));
         return {
           page: words([document.querySelector("main")!]),
-          heroProse: words(outsideDoors("h1, p")),
-          heroControls: words(outsideDoors("a, button")),
+          heroProse: words([...hero.querySelectorAll("h1, p")]),
+          heroControls: words([...hero.querySelectorAll("a, button")]),
         };
       });
-      expect(counts.page, "words in <main>").toBeLessThanOrEqual(880);
+      expect(counts.page, "words in <main>").toBeLessThanOrEqual(450);
       expect(counts.heroProse, "headline and paragraphs of the first screen").toBeLessThanOrEqual(71);
       expect(counts.heroControls, "control labels of the first screen").toBeLessThanOrEqual(20);
     });

@@ -204,6 +204,8 @@ export function useTopologyMapInstrumentation({
              *  typed signal is the only window onto "is the ring actually on this
              *  node". */
             agentFocus: agentFocusNodeIdRef.current === n.id,
+            /** Whether the draw rings this node as stale (`freshness.ts`): its code changed after its document. */
+            stale: n.stale,
             /** A collapsed subtree is replaced by a chip and is not on screen. */
             hidden: isPreviewEndpointHidden(clustered?.has(n.id) ?? false, preview, n.id),
             /**

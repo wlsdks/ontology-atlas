@@ -7,7 +7,6 @@ export const WEBSITE_ONLY_ENTRIES = Object.freeze([
   // The raw Markdown copies of the bundled vault (6.4 MB): the app reads the same documents from its bundled
   // manifest data and never requests one by address, so shipping them cost every install and served nothing.
   'docs-vault',
-  'demo',
   'gateway',
   'og',
   'og-image.png',

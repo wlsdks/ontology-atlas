@@ -143,7 +143,6 @@ export const rules = [
   spec(5374, 'projects/project-composition-width.spec.ts', "the project composition's widths changed", [under('src/views/project-detail/ui')]),
   spec(5375, 'work-status-pulse.spec.ts', 'the work room pulse changed', [under('src/widgets/work-tracks'), /^app\/styles\/work-status-tokens\.css$/]),
   // The website
-  spec(5381, 'gateway/moru-download-hero.spec.ts', 'the download hero changed', [under('src/views/download/ui/hero')]),
   spec(5382, 'vault-session/door-stage-rest.spec.ts', 'the first screen\'s preview coming to rest changed', DOOR_STAGE),
   spec(5383, 'app-shell/settings-changed-frames.spec.ts', 'the settings sheet\'s changed count changed', SETTINGS_CHANGED),
 ];

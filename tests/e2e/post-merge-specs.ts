@@ -96,7 +96,5 @@ export const POST_MERGE_SPECS = [
   "projects/project-brief-page.spec.ts",
   "projects/project-composition-width.spec.ts",
   "work-status-pulse.spec.ts",
-  // Website animation
-  "gateway/moru-download-hero.spec.ts",
 ] as const;
 
