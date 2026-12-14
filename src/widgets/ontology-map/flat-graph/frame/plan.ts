@@ -17,9 +17,9 @@ import { openedElements } from "../open";
 import { openRadiusPx } from "../open-star";
 import type { FlatGraphLayout, FlatGraphPaintTokens, FlatGraphTokens } from "../flat-graph-shapes";
 import { planFanPushes } from "./fan-push";
-import { planName, placeName, NAME_RANKS, nameRanks, plannedNames, plannedShows, nameRank, blockShows, memberBlockShows, planNameFallbacks } from "./name-plan";
+import { planName, placeName, NAME_RANKS, nameRanks, plannedNames, plannedShows, nameRank, blockShows, memberBlockShows, noteLitNames, planNameFallbacks } from "./name-plan";
 import { grownMarks, collectGrownMarks, collectLeavingNames, sideClearOfNames } from "./name-room";
-import { arrangeExitTags, exitedShare, obstaclesWithTags, restartExitTags } from "./exit-tags";
+import { arrangeExitTags, endGone, exitedShare, obstaclesWithTags, restartExitTags } from "./exit-tags";
 import { hueOf, loadMarkInk, inkOf, screenOf, screenAt, onScreen, pickable, radiusNow, discRadius, grownIds, openedRadius, dotRadius, planOpenStars, lensHidden, ownerStepBack, radiusOf, radiusAt, unsteppedScreen, easedPx } from "./place";
 import { disc, light, addGlow, discAt, planCluster, markExpandedItems, focusLinks, restLine } from "./plan-marks";
 import { DRAWN_INK, ELEMENT_PICK_PX, type Disc, type Name, type Ring, type LabelBox, FrameList, names, hubNames, dotRows, nameRows, labelBoxPool, pickPool, POOLS, setBox, type StampedPoint, alphaCache, frameChords, shownElements, cacheFor, L, framePlan, PLAN_LISTS, type DrawnMarks, F as frameState, scratch } from "./state";
@@ -173,7 +173,7 @@ export function buildPlan(input: DialFrameInput, tokens: FlatGraphTokens, motion
   F.W = input.viewportWidth; F.H = input.viewportHeight; F.growth = growth; F.stamp += 1;
   F.screen = cacheFor(screenCache, layout); F.radii = radiusCacheFor(layout, growth, input.scale); F.orphans = orphansOf(layout);
   let drawn = drawnRadii.get(input.worldKey);
-  if (!drawn) drawnRadii.set(input.worldKey, (drawn = { frame: 0, marks: new Map(), names: new Map(), namesBefore: [], namesNow: [] }));
+  if (!drawn) drawnRadii.set(input.worldKey, (drawn = { frame: 0, marks: new Map(), names: new Map(), namesBefore: [], namesNow: [], tags: new Map(), tagFocus: { x: 0, y: 0, now: 0, frame: -1 } }));
   drawn.frame += 1;
   const before = drawn.namesBefore;
   drawn.namesBefore = drawn.namesNow;
@@ -303,36 +303,8 @@ export function buildPlan(input: DialFrameInput, tokens: FlatGraphTokens, motion
     }
   }
   frameChords.restart();
-  if (!contextMode) {
-    focusLinks(motion);
-    arrangeExitTags();
-  }
+  if (!contextMode) focusLinks(motion);
   L.arcs.seal(); L.focusArcs.seal(); drawnFlowKeys.seal(); frameChords.seal();
-  // A far end named by its tag at the edge gives its disc way as the tag comes in, so it is never named twice.
-  for (const list of [plan.discs, plan.domains]) for (let i = 0; i < list.length; i += 1) {
-    const d = list[i]!;
-    const gone = exitedShare(d.id);
-    if (gone > 0) d.ink *= 1 - gone;
-  }
-  for (let i = 0; i < plan.dots.length; i += 1) {
-    const d = plan.dots[i]!;
-    const gone = exitedShare(d.id);
-    if (gone > 0) d.alpha *= 1 - gone;
-  }
-
-  for (let dIndex = 0; dIndex < plan.domains.length; dIndex += 1) {
-    const d = plan.domains[dIndex]!;
-    addGlow(d, false);
-  }
-  for (let dIndex = 0; dIndex < plan.discs.length; dIndex += 1) {
-    const d = plan.discs[dIndex]!;
-    addGlow(d, false);
-  }
-  for (let dIndex = 0; dIndex < plan.project.length; dIndex += 1) {
-    const d = plan.project[dIndex]!;
-    addGlow(d, true);
-  }
-  L.glows.seal();
 
   const selectedId = input.focusedNodeId;
   if (selectedId && !contextMode) {
@@ -369,7 +341,40 @@ export function buildPlan(input: DialFrameInput, tokens: FlatGraphTokens, motion
   const admission = admitUnder(attention);
   const leaving = F.leavingId;
   const chrome = input.nameObstacles ?? NO_BOXES;
-  // A dimmed name gives way to an edge tag as to the toolbar; a name the selection lights keeps its place.
+  // An edge tag keeps clear of the names the selection lights, so it takes its place once they have theirs.
+  if (!contextMode) {
+    noteLitNames(admission.names, chrome, selectedId);
+    arrangeExitTags();
+  }
+  // A far end named by its tag at the edge gives its disc way as the tag comes in, so it is named once
+  // and stays on the map where no tag is drawn.
+  for (const list of [plan.discs, plan.domains]) for (let i = 0; i < list.length; i += 1) {
+    const d = list[i]!;
+    const gone = exitedShare(d.id);
+    if (gone > 0) d.ink *= 1 - gone;
+  }
+  for (let i = 0; i < plan.dots.length; i += 1) {
+    const d = plan.dots[i]!;
+    const gone = exitedShare(d.id);
+    if (gone > 0) d.alpha *= 1 - gone;
+  }
+
+  for (let dIndex = 0; dIndex < plan.domains.length; dIndex += 1) {
+    const d = plan.domains[dIndex]!;
+    addGlow(d, false);
+  }
+  for (let dIndex = 0; dIndex < plan.discs.length; dIndex += 1) {
+    const d = plan.discs[dIndex]!;
+    addGlow(d, false);
+  }
+  for (let dIndex = 0; dIndex < plan.project.length; dIndex += 1) {
+    const d = plan.project[dIndex]!;
+    addGlow(d, true);
+  }
+  L.glows.seal();
+
+  // A dimmed name gives way to an edge tag as to the toolbar; a name the selection lights keeps its place
+  // while its concept stands on the free map.
   const tagged = obstaclesWithTags(chrome);
   // A name gives way to the names drawn before it, so while names give way they are drawn in the
   // order they rank; with nothing grown no name gives way, and admission's order stands. O(names).
@@ -386,7 +391,7 @@ export function buildPlan(input: DialFrameInput, tokens: FlatGraphTokens, motion
   for (let nIndex = 0; nIndex < admission.names.length;) {
     const end = nameBlockEnd(admission.names, nIndex);
     const id = admission.names[nIndex]!.id;
-    const under = attention.named.has(id) ? chrome : tagged;
+    const under = attention.named.has(id) && !endGone(id) ? chrome : tagged;
     const show = memberOfStar(id) ? memberBlockShows(admission.names, nIndex, end, under) : blockShows(admission.names, nIndex, end, under, contextMode ? null : selectedId);
     for (let i = nIndex; i < end; i += 1) {
       planned[i] = admission.names[i]!;
@@ -394,7 +399,7 @@ export function buildPlan(input: DialFrameInput, tokens: FlatGraphTokens, motion
     }
     nIndex = end;
   }
-  // An open star's member whose side runs under chrome or out of the free map takes the best of its other
+  // An open star's member whose side runs under chrome, a tag or out of the free map takes the best of its other
   // sides that clears it and every other name drawn now or the frame before, members in admission's order.
   // O(members off their side × other sides × (names + names drawn before)).
   for (let nIndex = 0; nIndex < admission.names.length;) {
@@ -402,7 +407,7 @@ export function buildPlan(input: DialFrameInput, tokens: FlatGraphTokens, motion
     const id = planned[nIndex]!.id;
     const alternates = shows[nIndex] || end !== nIndex + 1 ? undefined : admission.alternates.get(id);
     for (let k = 0; alternates !== undefined && k < alternates.length && !shows[nIndex]; k += 1) {
-      if (memberBlockShows(alternates, k, k + 1, chrome) && sideClearOfNames(alternates[k]!, planned, shows)) {
+      if (memberBlockShows(alternates, k, k + 1, tagged) && sideClearOfNames(alternates[k]!, planned, shows)) {
         planned[nIndex] = alternates[k]!;
         shows[nIndex] = true;
       }
@@ -423,7 +428,7 @@ export function buildPlan(input: DialFrameInput, tokens: FlatGraphTokens, motion
       }
     }
   }
-  planNameFallbacks(admission.fallbacks, alphas, chrome, starId, underChrome);
+  planNameFallbacks(admission.fallbacks, alphas, tagged, starId, underChrome);
   // A deselected name keeps its selected size and fades on the exit mix while its rest name fades in.
   if (leaving !== null) {
     const before = admitUnder(motion.previous);
