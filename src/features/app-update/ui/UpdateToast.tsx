@@ -327,7 +327,7 @@ function PhaseLayer({
             className={cn(
               'touch-hit-expand text-[color:var(--color-text-secondary)]',
               // Alone on its row, its word lines up with the sentences above it.
-              !primary && phase.kind !== 'downloading' && '-ml-3',
+              !primary && phase.kind !== 'downloading' && '-ml-3.5',
             )}
           >
             {quiet.label}
