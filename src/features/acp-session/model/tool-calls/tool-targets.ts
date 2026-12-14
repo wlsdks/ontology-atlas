@@ -106,6 +106,12 @@ export function readToolCommandArgument(rawInput: unknown): string | null {
   return firstString(toolArguments(rawInput as Record<string, unknown>), ['command']);
 }
 
+/** The first concept a call names, whether or not the folder holds it yet. */
+export function readToolConceptArgument(rawInput: unknown): string | null {
+  if (!rawInput || typeof rawInput !== 'object' || Array.isArray(rawInput)) return null;
+  return firstString(toolArguments(rawInput as Record<string, unknown>), SLUG_ARG_KEYS);
+}
+
 export function readToolFallbackTarget(rawInput: unknown): ToolFallbackTarget | null {
   if (!rawInput || typeof rawInput !== 'object' || Array.isArray(rawInput)) return null;
   const input = toolArguments(rawInput as Record<string, unknown>);

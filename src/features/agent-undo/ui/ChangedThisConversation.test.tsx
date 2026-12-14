@@ -124,6 +124,22 @@ describe('Changed this conversation', () => {
     expect(screen.getAllByTestId('agent-undo-group-button')[0]).toBeEnabled();
   });
 
+  it('counts only the writes that still stand, and says so once every one is undone', async () => {
+    const [first, second] = rename.groups.map((group) => ({ ...group, undone: true }));
+    tauri.invoke.mockResolvedValueOnce({ ...rename, groups: [first!, rename.groups[1]!] });
+    const { unmount } = show();
+    expect(await screen.findByTestId('agent-undo-saved')).toHaveTextContent('1 file saved');
+    fireEvent.click(screen.getByTestId('agent-undo-ok'));
+    expect(await screen.findByTestId('agent-undo-saved-line')).toHaveTextContent('1 file saved');
+    unmount();
+
+    tauri.invoke.mockResolvedValueOnce({ ...rename, groups: [first!, second!] });
+    show();
+    expect(await screen.findByTestId('agent-undo-saved')).toHaveTextContent(en.agentUndo.allUndone);
+    fireEvent.click(screen.getByTestId('agent-undo-ok'));
+    expect(await screen.findByTestId('agent-undo-saved-line')).toHaveTextContent(en.agentUndo.allUndone);
+  });
+
   it('holds every Undo while a turn runs, and shows nothing for a conversation that changed nothing', async () => {
     tauri.invoke.mockResolvedValueOnce(rename);
     const { unmount } = show(true);

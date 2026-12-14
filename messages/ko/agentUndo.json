@@ -8,6 +8,7 @@
   },
   "fileCount": "{count}개 파일",
   "savedInFolder": "폴더에 저장됨",
+  "allUndone": "모두 되돌림",
   "ok": "확인",
   "savedCount": "파일 {count}개 저장됨",
   "reopen": "되돌리기…",

@@ -9,6 +9,7 @@ import { nextEventId, type AcpEvent, type AcpSessionStatus } from '../conversati
 import { hasVaultMcpServer, VAULT_MCP_SERVER_NAME } from '../runtime-wiring/vault-mcp-server';
 import { modeCopyKey } from '../session-choices/mode-copy';
 import type { TaskBaselineCaptureResult } from '../task-baseline';
+import { readToolConceptArgument } from '../tool-calls/tool-targets';
 import type { AcpTurnStart, ActiveTurn } from '../turns/acp-turn';
 import { workReceipt } from '../work-receipts/work-receipt';
 import { isCodeFolderLookup } from './code-folder-read';
@@ -233,7 +234,8 @@ export function askPermission(request: AcpPermissionRequest, session: Permission
       && arrivalTurn.removedConcepts.length >= REMOVALS_PER_TURN_WITHOUT_CARD;
     if (withoutCard && !undoMissing && !overBudget) {
       if (withoutCard.removes !== null) arrivalTurn?.removedConcepts.push(withoutCard.removes);
-      push({ kind: 'notice', id: nextEventId(), text: 'applied-without-review', detail: withoutCard.target });
+      const concept = request.reviewKind === 'ontology-write' ? readToolConceptArgument(request.rawInput) : null;
+      push({ kind: 'notice', id: nextEventId(), text: 'applied-without-review', detail: withoutCard.target, ...(concept ? { concept } : {}) });
       if (request.reviewKind === 'ontology-write') {
         recordOntologyWrite('allowed', true);
         setApprovedOntologyWriteTracked(request);

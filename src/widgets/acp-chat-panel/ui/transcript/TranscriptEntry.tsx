@@ -283,6 +283,8 @@ export const TranscriptEntry = memo(function TranscriptEntry({
     );
   }
 
+  // The write is one of Atlas's own tools or a file path; only a tool has words of its own.
+  const appliedWrite = toolLabel(`mcp__${VAULT_MCP_SERVER_NAME}__${event.detail ?? ''}`, VAULT_MCP_SERVER_NAME);
   return (
     <p
       data-acp-entry="notice"
@@ -304,7 +306,9 @@ export const TranscriptEntry = memo(function TranscriptEntry({
           : event.text === 'auto-refused'
             ? t('notice.autoRefused', { detail: event.detail ?? '' })
             : event.text === 'applied-without-review'
-              ? t('notice.appliedWithoutReview', { target: event.detail ?? '' })
+              ? t('notice.appliedWithoutReview', {
+                target: [appliedWrite.kind === 'known' ? t(`tool.${appliedWrite.text}`) : appliedWrite.text, event.concept].filter(Boolean).join(' · '),
+              })
               : event.text === 'undo-not-ready'
                 ? t('notice.undoNotReady')
                 : t(event.text === 'died-mid-turn' ? 'notice.diedMidTurn' : 'notice.gateOff')}
