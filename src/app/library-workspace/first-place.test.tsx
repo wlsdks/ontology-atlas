@@ -26,7 +26,8 @@ vi.mock('@/shared/ui', () => ({
   TabBar: () => <div role="tablist" />,
   RouteLoadingFallback: () => null,
 }));
-vi.mock('./panel-arrival', () => ({ fadeIn: vi.fn(), prefersReducedMotion: () => true, tabSwitchFade: () => null, whenIdle: () => () => {}, whenLoaded: () => () => {} }));
+const fadeIn = vi.hoisted(() => vi.fn());
+vi.mock('./panel-arrival', () => ({ fadeIn, prefersReducedMotion: () => false }));
 
 const { LibraryWorkspace } = await import('./index');
 
@@ -46,5 +47,17 @@ describe('the Wiki place a folder first opens on', () => {
     vault.current = { ...vault.current, manifest: manifest(1) };
     rerender(<LibraryWorkspace search={{}} />);
     expect(screen.getByTestId('library-place')).toHaveAttribute('data-segment', 'sources');
+  });
+});
+
+describe('switching between Wiki and Sources', () => {
+  it('never fades the whole pane, which costs the WebView three more screen buffers', () => {
+    vault.current = { ...vault.current, manifest: manifest(1) };
+    const { rerender } = render(<LibraryWorkspace search={{ tab: 'wiki' }} />);
+    fadeIn.mockClear();
+    rerender(<LibraryWorkspace search={{ tab: 'sources' }} />);
+    expect(screen.getByTestId('library-place')).toHaveAttribute('data-segment', 'sources');
+    rerender(<LibraryWorkspace search={{ tab: 'wiki' }} />);
+    expect(fadeIn).not.toHaveBeenCalled();
   });
 });

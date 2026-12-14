@@ -14,7 +14,7 @@ import {
 import { selectOpenVaultHandle } from '@/shared/lib/vault-folder/select-open-vault-handle';
 import { PageHeaderBar } from '@/shared/ui';
 
-import { fadeIn, prefersReducedMotion, tabSwitchFade, type LibraryTab } from './panel-arrival';
+import { fadeIn, prefersReducedMotion, type LibraryTab } from './panel-arrival';
 import styles from './library-workspace.module.css';
 
 export function LibraryWorkspace({ search }: { search: LibrarySearch }) {
@@ -39,7 +39,6 @@ export function LibraryWorkspace({ search }: { search: LibrarySearch }) {
   const [toolsHost, setToolsHost] = useState<HTMLDivElement | null>(null);
   const [placesHost, setPlacesHost] = useState<HTMLDivElement | null>(null);
   const panelRef = useRef<HTMLDivElement | null>(null);
-  const previousTab = useRef(tab);
   const resourceCount = sourceCount + wikiCount;
   const previousResources = useRef({ handle, count: resourceCount });
   useLayoutEffect(() => {
@@ -49,13 +48,6 @@ export function LibraryWorkspace({ search }: { search: LibrarySearch }) {
     const panel = panelRef.current;
     if (panel) fadeIn(panel, '--motion-base');
   }, [handle, resourceCount]);
-  useLayoutEffect(() => {
-    const from = previousTab.current;
-    previousTab.current = tab;
-    const panel = panelRef.current;
-    const token = panel ? tabSwitchFade(from, tab, prefersReducedMotion()) : null;
-    if (panel && token) fadeIn(panel, token);
-  }, [tab]);
 
   const selectTab = useCallback((next: LibraryTab) => {
     if (next === tab) return;
