@@ -90,7 +90,7 @@ how often a person opens Checks; whether other repositories call their checks di
 ## Patterns that already worked
 
 | Pattern | Mechanism, and why it worked | How it fails | Atlas borrows |
-|---|---|---|---|
+|---|---|---|
 | [GitHub Actions visualization graph](https://docs.github.com/en/actions/how-tos/monitor-workflows/use-the-visualization-graph) | Each job is a node, lines show what waits on what, and selecting a job opens its log. You see order before you read detail | Shows one workflow and one run, after the fact. It cannot show what runs on your own computer | stages in run order; selecting one opens what runs there |
 | [Nx task graph (`--graph`)](https://nx.dev/docs/features/explore-graph) | Shows what a command *would* run, built from configuration, before anything runs | A large workspace becomes a tangle | a preview built only from configuration; a fixed five-stage line instead of a free graph |
 | [lefthook configuration](https://github.com/evilmartians/lefthook/blob/v1.5.6/docs/usage.md) | One file lists each Git hook's commands, and they can run in parallel, so "what does pre-push run" is a readable list | Works only for repositories that adopt lefthook | a hook's commands as a list, read from any hook script as written |
@@ -109,7 +109,7 @@ no moment.
 **Ranked by value against cost.**
 
 | Problem | Value | Cost | Slice |
-|---|---|---|---|
+|---|---|---|
 | Which check runs at which moment; the inventory as a picture | answers both personas; turns three dead groups into something you can open | reads only files already read; no new permission | **1** |
 | What only CI catches | the owner's standing rule; 37 of 45 failures were CI-only | same files plus a matching rule. Programs hide some jobs (this repository's main jobs), so part of the answer goes to the agent | **1** |
 | How long each pre-push lane takes | budget visibility | no file records it. It needs a timing record the hook writes and a new read path; `.git/` is denied today | 2 |
@@ -119,7 +119,7 @@ no moment.
 **Shape.**
 
 | Option | Gives | Costs | Verdict |
-|---|---|---|---|
+|---|---|---|
 | Status quo, plus details on bare rows | the smallest change | still a list by file kind; the owner's complaint stands | loses |
 | **A. The path** (`A1`, `A2`) | order and the computer/CI boundary at a glance; counts; one stage open at a time, so the wide screen is used and never crowded | a new stage model and a command-matching rule | **chosen** |
 | B. Matrix of check × moment (`B-matrix.png`) | the most direct answer to "what runs where" | rows need a check's meaning, and a fixed tool table misses unknown commands. It is a grid of dots to a newcomer and close to the coverage matrix overturned in `c52ae218` | loses; its "only in CI" grouping moves into A's pull-request detail |
@@ -228,50 +228,50 @@ run one.
 
 Namespace `harness`. The spec's catalogue entries are not yet written to `messages/{en,ko}/harness.json`
 because this draft lives outside the repository. The lead writes them when the spec moves into
-`docs/specs/`. Korean follows the catalogue's existing 해요체.
+`docs/specs/`. Korean follows the catalogue's existing polite register; the Korean strings live in `messages/ko/harness.json`, not here, because contributor prose is English.
 
-| Key | Where | English | Korean |
-|---|---|---|---|
-| `checks.title` (unchanged) | heading | What checks the work after an agent acts | 에이전트가 일한 뒤 결과를 검사하는 것 |
-| `checks.lead` (changed) | under it | Select a stage to see what runs there. Atlas only reads these files. | 단계를 고르면 거기서 실행되는 것을 볼 수 있어요. Atlas는 이 파일을 읽기만 해요. |
-| `checks.path.local` | zone | This computer | 이 컴퓨터 |
+| Key | Where | English |
+|---|---|---|
+| `checks.title` (unchanged) | heading | What checks the work after an agent acts |
+| `checks.lead` (changed) | under it | Select a stage to see what runs there. Atlas only reads these files. |
+| `checks.path.local` | zone | This computer |
 | `checks.path.ci` | zone | GitHub (CI) | GitHub (CI) |
-| `checks.path.stage.edit.name` / `.when` | stage / heading | Edit / Runs after an edit or when a reply ends. | 편집 / 편집 뒤나 답변이 끝날 때 실행돼요. |
-| `checks.path.stage.commit.name` / `.when` | stage / heading | Commit / Runs when you commit. | 커밋 / 커밋할 때 실행돼요. |
-| `checks.path.stage.push.name` / `.when` | stage / heading | Push / Runs before commits leave this computer. A failure stops the push. | 푸시 / 커밋이 이 컴퓨터를 떠나기 전에 실행돼요. 실패하면 푸시가 멈춰요. |
-| `checks.path.stage.pullRequest.name` / `.when` | stage / heading | Pull request / CI runs these before a merge. | 풀 리퀘스트 / 병합 전에 CI가 실행해요. |
-| `checks.path.stage.merged.name` / `.when` | stage / heading | After merge / Runs on main, at a release, or when started by hand. | 병합 후 / main에 병합된 뒤, 릴리스할 때, 또는 직접 시작할 때 실행돼요. |
-| `checks.path.count.hooks` | Edit | {count, plural, one {# hook} other {# hooks}} | 훅 {count}개 |
-| `checks.path.count.gitHooks` | Commit | {count, plural, one {# Git hook} other {# Git hooks}} | Git 훅 {count}개 |
-| `checks.path.count.commands` | Push | {count, plural, one {# command} other {# commands}} | 명령 {count}개 |
-| `checks.path.count.jobs` | Pull request | {count, plural, one {# job} other {# jobs}} | 작업 {count}개 |
-| `checks.path.count.workflows` | After merge | {count, plural, one {# workflow} other {# workflows}} | 워크플로 {count}개 |
-| `checks.path.onlyCi` | Pull request, second line | {count} only in CI | CI에서만 {count}개 |
-| `checks.path.group.checks` | Push list | Checks it runs | 실행하는 검사 |
-| `checks.path.group.scripts` | Push list | Scripts it calls | 부르는 스크립트 |
-| `checks.path.group.afterPull` | Commit list, last | After a pull or a branch switch | pull이나 브랜치 전환 뒤 |
-| `checks.path.group.onMain` | After merge list | On main | main에서 |
-| `checks.path.group.release` | After merge list | Release or by hand | 릴리스·직접 실행 |
-| `checks.path.mark.ciOnly` | group, verdict | Only in CI | CI에서만 |
-| `checks.path.mark.local` | group, verdict | Also before push | 푸시 전에도 |
-| `checks.path.mark.cantTell` | group, verdict | Can't tell | 알 수 없음 |
-| `checks.path.cantTellWhy` | Can't tell group, right | These run a script Atlas does not read. | Atlas가 읽지 않는 스크립트를 실행해요. |
-| `checks.path.ciOnlyWhy` | job verdict | No hook on this computer runs {commands}. | 이 컴퓨터의 어떤 훅도 {commands}를 실행하지 않아요. |
-| `checks.path.otherSystem` | job verdict | It runs on {system}, and this computer is {host}. | {system}에서 실행되고, 이 컴퓨터는 {host}예요. |
-| `checks.path.localWhy` | job verdict | {hook} runs the same command first. | {hook}이 같은 명령을 먼저 실행해요. |
-| `checks.path.cantTellJob` | job verdict | This job runs {script}. Atlas does not read scripts, so it can't tell what that checks. | 이 작업은 {script}를 실행해요. Atlas는 스크립트를 읽지 않아서 무엇을 검사하는지 알 수 없어요. |
-| `checks.path.sameToolOtherArgs` | job detail | {tool} runs before push, with other arguments. | {tool}은 푸시 전에도 실행되지만 인자가 달라요. |
-| `checks.path.hooksFolder` | Git hook detail | Runs only if Git uses {folder} as its hooks folder. | Git이 {folder}를 훅 폴더로 쓸 때만 실행돼요. |
-| `checks.path.runsOn` | job detail | Runs on | 실행 환경 |
-| `checks.path.when` | job detail | When | 언제 |
-| `checks.path.commands` | job detail | Commands as written | 파일에 적힌 명령 |
-| `checks.path.conditional` | job | Runs only when its condition holds. | 조건이 맞을 때만 실행돼요. |
-| `checks.path.none` | empty stage | Nothing runs here in this repository. | 이 저장소에서는 여기서 실행되는 것이 없어요. |
-| `checks.path.noCi` | CI stage | This repository has no .github/workflows folder, so nothing checks a change after it leaves this computer. | 이 저장소에는 .github/workflows 폴더가 없어서, 변경이 이 컴퓨터를 떠난 뒤에는 아무것도 확인하지 않아요. |
-| `checks.path.unreadable` | workflow row | Atlas could not read this workflow's YAML. Fix the file and press Read files again. | 이 워크플로의 YAML을 읽지 못했어요. 파일을 고친 뒤 다시 읽기를 눌러 주세요. |
-| `checks.path.askPush` | Push detail | Ask an agent what push misses | 푸시가 놓치는 것을 에이전트에게 묻기 |
-| `checks.path.askJob` | job detail | Ask an agent to catch this before push | 푸시 전에 잡도록 에이전트에게 묻기 |
-| `checks.path.copyCommand` | job detail | Copy command | 명령 복사 |
+| `checks.path.stage.edit.name` / `.when` | stage / heading | Edit / Runs after an edit or when a reply ends. |
+| `checks.path.stage.commit.name` / `.when` | stage / heading | Commit / Runs when you commit. |
+| `checks.path.stage.push.name` / `.when` | stage / heading | Push / Runs before commits leave this computer. A failure stops the push. |
+| `checks.path.stage.pullRequest.name` / `.when` | stage / heading | Pull request / CI runs these before a merge. |
+| `checks.path.stage.merged.name` / `.when` | stage / heading | After merge / Runs on main, at a release, or when started by hand. |
+| `checks.path.count.hooks` | Edit | {count, plural, one {# hook} other {# hooks}} |
+| `checks.path.count.gitHooks` | Commit | {count, plural, one {# Git hook} other {# Git hooks}} |
+| `checks.path.count.commands` | Push | {count, plural, one {# command} other {# commands}} |
+| `checks.path.count.jobs` | Pull request | {count, plural, one {# job} other {# jobs}} |
+| `checks.path.count.workflows` | After merge | {count, plural, one {# workflow} other {# workflows}} |
+| `checks.path.onlyCi` | Pull request, second line | {count} only in CI |
+| `checks.path.group.checks` | Push list | Checks it runs |
+| `checks.path.group.scripts` | Push list | Scripts it calls |
+| `checks.path.group.afterPull` | Commit list, last | After a pull or a branch switch |
+| `checks.path.group.onMain` | After merge list | On main |
+| `checks.path.group.release` | After merge list | Release or by hand |
+| `checks.path.mark.ciOnly` | group, verdict | Only in CI |
+| `checks.path.mark.local` | group, verdict | Also before push |
+| `checks.path.mark.cantTell` | group, verdict | Can't tell |
+| `checks.path.cantTellWhy` | Can't tell group, right | These run a script Atlas does not read. |
+| `checks.path.ciOnlyWhy` | job verdict | No hook on this computer runs {commands}. |
+| `checks.path.otherSystem` | job verdict | It runs on {system}, and this computer is {host}. |
+| `checks.path.localWhy` | job verdict | {hook} runs the same command first. |
+| `checks.path.cantTellJob` | job verdict | This job runs {script}. Atlas does not read scripts, so it can't tell what that checks. |
+| `checks.path.sameToolOtherArgs` | job detail | {tool} runs before push, with other arguments. |
+| `checks.path.hooksFolder` | Git hook detail | Runs only if Git uses {folder} as its hooks folder. |
+| `checks.path.runsOn` | job detail | Runs on |
+| `checks.path.when` | job detail | When |
+| `checks.path.commands` | job detail | Commands as written |
+| `checks.path.conditional` | job | Runs only when its condition holds. |
+| `checks.path.none` | empty stage | Nothing runs here in this repository. |
+| `checks.path.noCi` | CI stage | This repository has no .github/workflows folder, so nothing checks a change after it leaves this computer. |
+| `checks.path.unreadable` | workflow row | Atlas could not read this workflow's YAML. Fix the file and press Read files again. |
+| `checks.path.askPush` | Push detail | Ask an agent what push misses |
+| `checks.path.askJob` | job detail | Ask an agent to catch this before push |
+| `checks.path.copyCommand` | job detail | Copy command |
 
 Reused as they are: `copyPath` (Copy file path), `checks.showAll`, `checks.everyTool`,
 `checks.empty.*`. Retired: `loop.groupLine.workflows` ("run in CI after a push") is untrue for 4
@@ -388,7 +388,7 @@ CI. Reverse it by making the first stage with something the default.
   node, gate label, per-stage line and fact line, off-path line, trust chip, mark tally, per-row
   marks, system chips and commands in job rows, quoted file comment and the note under Ask were
   cut or moved. CI jobs are grouped by mark instead of by workflow. Korean copy moved to the
-  catalogue's 해요체. Mockups in `refined/simplified/`.
+  catalogue's polite register. Mockups in `refined/simplified/`.
 - 2026-12-14 (lead, after the slice plan): on this repository every pull-request job that shares a
   check with pre-push also runs one that pre-push does not, so the strict "Also before push" group
   would stay empty and every job would read "Only in CI", which is untrue. A fourth mark,
