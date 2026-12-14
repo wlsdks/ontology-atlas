@@ -184,7 +184,10 @@ program before it runs (`tests/contract/support/mcp-program.global-setup.mjs`).
 The browser workflow keeps its own policy.
 
 One job per run (`MCP program`) builds the Rust MCP program on a cache miss and
-hands it to the lanes that start it as an artifact; only a push to `main`
+hands it to the lanes that start it as an artifact. The lanes start beside it
+and install; just before the download each waits for the artifact
+(`scripts/ci/wait-for-run-artifact.mjs`, which reads the run with `actions: read`)
+and fails on the next poll when the build fails or is cancelled. Only a push to `main`
 saves that cache and the Rust build cache, which every pull request
 reads. The release program's size check, which the gates lane plans, runs in
 its own job (`MCP program size`) beside the lanes, since its fat-LTO build

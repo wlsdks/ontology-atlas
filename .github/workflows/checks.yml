@@ -100,7 +100,9 @@ jobs:
           REUSED_RUN: ${{ steps.tree.outputs.run }}
         run: node scripts/ci/classify-change.mjs --event="$EVENT_NAME" --base="${MERGE_GROUP_BASE_SHA:-origin/$BASE_REF}" --compare-to="$COMPARE_TO" --reused-run="$REUSED_RUN"
 
-  # The one job that builds the MCP program the gates, unit and MCP lanes start; they download it.
+  # The one job that builds the MCP program the gates, unit and MCP lanes start. They start beside it,
+  # and each waits for its artifact only before the first step that runs the program
+  # (`scripts/ci/wait-for-run-artifact.mjs`), failing at once when this job fails.
   # Its cache key hashes every build input, so an exact hit is the program these sources build.
   mcp-program:
     name: MCP program
@@ -278,10 +280,15 @@ jobs:
 
   gates:
     name: Types · Lint · Docs
-    needs: [plan, mcp-program]
+    needs: plan
     if: ${{ !cancelled() && (github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue'))) }}
+    permissions:
+      actions: read
+      contents: read
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    # The lane's own ceiling plus 15 minutes for the wait below: `MCP program`'s limit, so a build
+    # that may still pass is never cut short.
+    timeout-minutes: 27
     env:
       CI_LANE_REPORT: ci-lane-report.jsonl
       ACTIVE: ${{ needs.plan.outputs.gates }}
@@ -317,6 +324,17 @@ jobs:
       - name: Install dependencies
         if: env.ACTIVE == 'true'
         run: pnpm install --frozen-lockfile
+
+      # The lane installs beside the `MCP program` job, not after it, and takes the program once that
+      # job hands it over; a failed or cancelled build fails this step on the next poll.
+      - name: Wait for the MCP program
+        if: env.ACTIVE == 'true' && env.NEED_MCP == 'true'
+        timeout-minutes: 16
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          node scripts/ci/wait-for-run-artifact.mjs --repo="$GITHUB_REPOSITORY" --run-id="$GITHUB_RUN_ID"
+          --artifact=mcp-program --job="MCP program" --timeout-minutes=15
 
       - name: Download the MCP program
         if: env.ACTIVE == 'true' && env.NEED_MCP == 'true'
@@ -379,10 +397,15 @@ jobs:
   # `vitest-timings.jsonl`, which `pnpm unit:durations` folds into the weights.
   unit:
     name: Unit · Contract ${{ matrix.shard }}/3
-    needs: [plan, mcp-program]
+    needs: plan
     if: ${{ !cancelled() && (github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue'))) }}
+    permissions:
+      actions: read
+      contents: read
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    # The lane's own ceiling plus 15 minutes for the wait below: `MCP program`'s limit, so a build
+    # that may still pass is never cut short.
+    timeout-minutes: 27
     strategy:
       fail-fast: false
       matrix:
@@ -426,6 +449,17 @@ jobs:
       - name: Install dependencies
         if: env.ACTIVE == 'true'
         run: pnpm install --frozen-lockfile
+
+      # The lane installs beside the `MCP program` job, not after it, and takes the program once that
+      # job hands it over; a failed or cancelled build fails this step on the next poll.
+      - name: Wait for the MCP program
+        if: env.ACTIVE == 'true' && env.NEED_MCP == 'true'
+        timeout-minutes: 16
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          node scripts/ci/wait-for-run-artifact.mjs --repo="$GITHUB_REPOSITORY" --run-id="$GITHUB_RUN_ID"
+          --artifact=mcp-program --job="MCP program" --timeout-minutes=15
 
       - name: Download the MCP program
         if: env.ACTIVE == 'true' && env.NEED_MCP == 'true'
@@ -606,10 +640,15 @@ jobs:
 
   mcp:
     name: MCP
-    needs: [plan, mcp-program]
+    needs: plan
     if: ${{ !cancelled() && (github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue'))) }}
+    permissions:
+      actions: read
+      contents: read
     runs-on: ubuntu-latest
-    timeout-minutes: 14
+    # The lane's own ceiling plus 15 minutes for the wait below: `MCP program`'s limit, so a build
+    # that may still pass is never cut short.
+    timeout-minutes: 29
     env:
       CI_LANE_REPORT: ci-lane-report.jsonl
       ACTIVE: ${{ needs.plan.outputs.mcp != 'skip' }}
@@ -644,6 +683,17 @@ jobs:
       - name: Install dependencies
         if: env.ACTIVE == 'true'
         run: pnpm install --frozen-lockfile
+
+      # The lane installs beside the `MCP program` job, not after it, and takes the program once that
+      # job hands it over; a failed or cancelled build fails this step on the next poll.
+      - name: Wait for the MCP program
+        if: env.ACTIVE == 'true' && env.NEED_MCP == 'true'
+        timeout-minutes: 16
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          node scripts/ci/wait-for-run-artifact.mjs --repo="$GITHUB_REPOSITORY" --run-id="$GITHUB_RUN_ID"
+          --artifact=mcp-program --job="MCP program" --timeout-minutes=15
 
       - name: Download the MCP program
         if: env.ACTIVE == 'true' && env.NEED_MCP == 'true'
