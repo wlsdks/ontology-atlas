@@ -357,13 +357,12 @@ export function buildPlan(input: DialFrameInput, tokens: FlatGraphTokens, motion
   // it (the floor rose past it) only climbs, so names need hold no lower than where it stands. Read
   // back from the zoom it carries noise, so it is rounded down to 1/4096 octave: names cached per floor keep it.
   const zoomFloorScale = input.zoomRatio > 0 ? 2 ** (Math.floor(Math.log2(input.scale / Math.max(1, input.zoomRatio)) * FLOOR_STEPS_PER_OCTAVE) / FLOOR_STEPS_PER_OCTAVE) : 0;
-  const unmeasuredLine = evidence !== null && !evidence.measured ? input.labels?.evidenceUnmeasured?.() ?? null : null;
   const admitUnder = (a: GraphAttention) => admittedNames({
     model, layout, tokens: P, labels: input.labels, measureText, fontFamily, scale: input.scale, growth: stepGrowth,
     elementLabel: input.elementLabel, staleByDomain: measured ? evidence!.staleByDomain : null,
     lit: contextMode ? null : a.lit, focusId: a.focusId, attentionKey: contextMode ? `context|${a.key}` : a.key, openStarId: F.starNow ? input.focusedNodeId : null, agentFocusId: contextMode ? null : input.agentFocusNodeId,
     selected: a.selected, named: a.named, reach: a.reach, lines: contextMode ? NO_LINES : a.lines,
-    discRadius: stepRadius, elementSpacingPx, hubCaption: unmeasuredLine, zoomFloorScale,
+    discRadius: stepRadius, elementSpacingPx, hubCaption: null, zoomFloorScale,
   });
   collectGrownMarks();
   collectLeavingNames();
@@ -443,24 +442,19 @@ export function buildPlan(input: DialFrameInput, tokens: FlatGraphTokens, motion
     if (row.frame !== F.frame && row.admitted !== F.frame) placeName(row, alphas, 1, true);
   }
   const hub = plan.project[0];
-  if (hub) {
-    const placement = dialPlacementOf(input.dial);
-    let line = 0;
-    const hubLine = (text: string | null | undefined) => {
-      if (!text) return;
-      const font = hubCaptionFont(P.captionPx, fontFamily);
-      const w = measureText(text, font);
-      const dy = hub.r + P.nameGapPx + P.captionPx / 2 + line * (P.captionPx + P.captionGapPx);
-      line += 1;
-      const name = hubNames.take();
-      name.id = hub.id; name.text = text; name.font = font;
-      if (name.dy !== dy) name.dy = dy;
-      setBox(name.box, -w / 2 - P.namePadPx, w / 2 + P.namePadPx, dy - P.captionPx / 2 - P.namePadPx, dy + P.captionPx / 2 + P.namePadPx);
-      if (boxUnderAny(chrome, hub.x + name.box.minX, hub.x + name.box.maxX, hub.y + name.box.minY, hub.y + name.box.maxY)) return;
+  const placement = hub ? dialPlacementOf(input.dial) : null;
+  const hubText = placement ? dialPlacementLine(placement.state, placement.progress, input.labels) : null;
+  if (hub && hubText) {
+    const font = hubCaptionFont(P.captionPx, fontFamily);
+    const w = measureText(hubText, font);
+    const dy = hub.r + P.nameGapPx + P.captionPx / 2;
+    const name = hubNames.take();
+    name.id = hub.id; name.text = hubText; name.font = font;
+    if (name.dy !== dy) name.dy = dy;
+    setBox(name.box, -w / 2 - P.namePadPx, w / 2 + P.namePadPx, dy - P.captionPx / 2 - P.namePadPx, dy + P.captionPx / 2 + P.namePadPx);
+    if (!boxUnderAny(chrome, hub.x + name.box.minX, hub.x + name.box.maxX, hub.y + name.box.minY, hub.y + name.box.maxY)) {
       L.names.add(nameMark(name, hub.x, hub.y + dy, inkOf(hub.id), inks.name, P.nameHaloPx));
-    };
-    hubLine(dialPlacementLine(placement.state, placement.progress, input.labels));
-    hubLine(unmeasuredLine);
+    }
   }
 
   L.names.seal();

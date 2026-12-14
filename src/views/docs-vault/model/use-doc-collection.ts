@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import type { VaultManifest } from '@/entities/docs-vault';
-import { pushRecentDoc } from '@/widgets/docs-vault';
 import {
   buildTagIndexForDocs,
   filterDocsByCollection,
@@ -42,7 +41,7 @@ export function useDocCollection({
     selectedSlug,
     selectedDoc,
   } = vault;
-  const { recentKey, recentSlugs, setRecentSlugs, pinnedSlugs, vaultScopeSettled } = src;
+  const { recentSlugs, rememberRecent, pinnedSlugs, vaultScopeSettled } = src;
   const {
     openDocTabsHydrated,
     pendingRestoredActiveSlug,
@@ -188,10 +187,10 @@ export function useDocCollection({
       }
       rememberActiveSlug(slug);
       setHighlightQuery(query);
-      setRecentSlugs(pushRecentDoc(recentKey, slug));
+      rememberRecent(slug);
       writeAddress({ slug });
     },
-    [documentScope, generalDocsAddress, recentKey, rememberActiveSlug, writeAddress, navigate, scopedDocSlugs, setRecentSlugs],
+    [documentScope, generalDocsAddress, rememberActiveSlug, writeAddress, navigate, scopedDocSlugs, rememberRecent],
   );
 
   const handleCloseDocTab = useCallback(

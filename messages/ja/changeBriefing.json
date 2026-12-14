@@ -1,6 +1,21 @@
 {
-  "title": "マージ履歴",
-  "navLabel": "マージ履歴",
+  "title": "変更",
+  "navLabel": "変更",
+  "digestTitle": "マージ済みの変更",
+  "recheck": {
+    "title": "見直すもの",
+    "staleHeader": "文書の後にコードが変更 · {count}",
+    "empty": "見直すものはありません。確認済みの文書とそのコードは、その後変わっていません。",
+    "unmeasured": "まだコードと照合していません。コードフォルダを接続すると、文書の後にコードが変わった概念ごとに印を付けます。",
+    "exampleNoHistory": "例にはGitの履歴がありません。自分のフォルダを開くと、マージ済みの変更がここに表示されます。",
+    "raisedHeader": "判断が必要 · {count}",
+    "changedHeader": "確認後に変更 · {count}",
+    "unverifiableHeader": "確認できない · {count}",
+    "changedBy": "{name}が確認した後に変更されました",
+    "changedPlain": "一度確認された後に変更されました",
+    "unverifiablePlain": "このファイルを読み取れないため、変更されたかどうかは不明です",
+    "fileGone": "ファイルなし"
+  },
   "intro": "mainにマージされたコードの変更を日付・リリースごとにまとめ、マップのどの能力に触れたかを示します。",
   "project": "プロジェクト",
   "period": "期間",

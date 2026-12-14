@@ -17,8 +17,8 @@
   "demoExpand": "全屏观看",
   "hero": {
     "titleLine1": "编码智能体说它做完了。",
-    "titleLine2": "在你和它共同维护的地图上，看清它的提交动了代码的哪些部分。",
-    "lead": "只需复查这些部分，而不是整个 diff：地图写下之后代码又有提交的每个部分，Atlas 都会标出来。",
+    "titleLine2": "按功能看清该复查什么。",
+    "lead": "不必复查整个 diff：地图写下之后代码又有提交的每个部分，Atlas 都会标出来。",
     "network": "没有 Atlas 后端：智能体与它自己的服务商通信；向 ontologyatlas.com 的更新检查可以关闭。"
   },
   "doors": {
@@ -84,7 +84,7 @@
   },
   "closingTitle": "选一个文件夹，马上就能开始。",
   "build": {
-    "title": "和 Moru 一起做地图",
+    "title": "大约一分钟体验：做出第一张地图",
     "repo": "示例仓库",
     "mission": {
       "eyebrow": "1 分钟任务",
@@ -109,7 +109,7 @@
       "done": "完成地图"
     },
     "moru": {
-      "closed": "一个小商店应用。按下按钮，Claude Code 会读取仓库并写出第一张地图，然后我们修改 Atlas 找到的地方。能拿到三颗星吗？",
+      "closed": "一个小商店应用。按下按钮，Claude Code 会读取仓库并写出第一张地图，然后由你修改 Atlas 找到的地方。",
       "building": "Claude Code 正在读取 {count} 个文件，写下概念和关系。看地图长出来吧！",
       "rename": "第一张地图出来了！Atlas 找到了要改的地方。先点像代码一样的名字 {first} 和 {second}。",
       "renameLast": "还剩一个！也点一下黄色的 {name}。",
@@ -130,7 +130,7 @@
       "confirm": "知道了",
       "restart": "重新开始",
       "sample": "查看示例地图",
-      "retry": "再挑战三颗星"
+      "retry": "再试一次"
     },
     "suggested": "Moru 推荐",
     "names": {
@@ -170,7 +170,7 @@
       "brisk": "{seconds} 秒内",
       "earned": "已获得：",
       "missed": "未获得：",
-      "count": "{count} 颗星"
+      "count": "达成 3 个目标中的 {count} 个"
     },
     "pickup": {
       "concept": "+1 概念",
@@ -231,7 +231,7 @@
   },
   "playground": {
     "entryIntro": "我是 Atlas 的小伙伴 Moru。",
-    "entryAction": "和我玩个小游戏吧",
+    "entryAction": "一分钟小游戏",
     "title": "和 Moru 一起玩",
     "close": "关闭",
     "howTo": "用方向键、鼠标或手指移动 Moru。在一分钟内接住落下的东西，躲开虫子。",

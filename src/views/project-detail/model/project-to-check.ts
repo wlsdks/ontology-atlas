@@ -5,7 +5,6 @@ import type { KnowledgeGraphNode } from "@/entities/knowledge-graph";
 export const TO_CHECK_REASONS = ["raised", "changed-since-review", "stale", "unverifiable", "definition-missing"] as const;
 export type ToCheckReason = (typeof TO_CHECK_REASONS)[number];
 
-const SLOTS_PER_REASON = 2;
 const MISSING_DEFINITION_CODE = "definition-missing";
 
 export interface ToCheckRow {
@@ -45,7 +44,7 @@ export interface ProjectToCheck {
   /** Every row, grouped by reason in rank order; a concept appears once per reason it has. */
   rows: ToCheckRow[];
   conceptCount: number;
-  /** One row per concept, under its highest-ranked reason, in `rows` order; `selectVisibleRows` picks from these. */
+  /** One row per concept, under its highest-ranked reason, in `rows` order. */
   conceptRows: ToCheckRow[];
 }
 
@@ -115,50 +114,4 @@ export function buildProjectToCheck(input: ProjectToCheckInput): ProjectToCheck 
   for (const row of rows) if (!firstRowPerConcept.has(row.nodeId)) firstRowPerConcept.set(row.nodeId, row);
   const conceptRows = [...firstRowPerConcept.values()];
   return { rows, conceptCount: conceptRows.length, conceptRows };
-}
-
-export function groupRowsByReason(rows: readonly ToCheckRow[]): { reason: ToCheckReason; rows: ToCheckRow[] }[] {
-  return TO_CHECK_REASONS.map((reason) => ({ reason, rows: rows.filter((row) => row.reason === reason) })).filter(
-    (group) => group.rows.length > 0,
-  );
-}
-
-/**
- * Fills the slots in rank order, holding each reason to `SLOTS_PER_REASON` while another reason
- * waits; a slot nobody else can use goes back to the held rows.
- */
-export function selectVisibleRows(rows: readonly ToCheckRow[], slots: number): ToCheckRow[] {
-  const taken = new Set<ToCheckRow>();
-  const perReason = new Map<ToCheckReason, number>();
-  for (const row of rows) {
-    if (taken.size === slots) break;
-    const used = perReason.get(row.reason) ?? 0;
-    if (used >= SLOTS_PER_REASON) continue;
-    taken.add(row);
-    perReason.set(row.reason, used + 1);
-  }
-  for (const row of rows) {
-    if (taken.size === slots) break;
-    taken.add(row);
-  }
-  return rows.filter((row) => taken.has(row));
-}
-
-export interface VisibleReasonGroup {
-  reason: ToCheckReason;
-  /** Concepts whose first reason this is, shown or not. */
-  total: number;
-  rows: ToCheckRow[];
-}
-
-/**
- * The rows `selectVisibleRows` picks, under one header per reason in rank order; a reason none of
- * whose rows fit keeps its header and count. O(rows).
- */
-export function selectVisibleGroups(conceptRows: readonly ToCheckRow[], slots: number): VisibleReasonGroup[] {
-  const visible = new Set(selectVisibleRows(conceptRows, slots));
-  return TO_CHECK_REASONS.map((reason) => {
-    const ofReason = conceptRows.filter((row) => row.reason === reason);
-    return { reason, total: ofReason.length, rows: ofReason.filter((row) => visible.has(row)) };
-  }).filter((group) => group.total > 0);
 }

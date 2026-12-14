@@ -1,7 +1,7 @@
 {
   "siteName": "Ontology Atlas",
-  "siteTagline": "사람과 코딩 에이전트가 함께 쓰는 코드베이스의 의미",
-  "homeTitle": "Ontology Atlas: 코딩 에이전트를 위한 코드베이스 온톨로지 (MCP)",
+  "siteTagline": "코딩 에이전트가 끝냈다고 한 뒤, 무엇을 다시 볼지 기능 단위로. 내 저장소의 마크다운 지도로.",
+  "homeTitle": "Ontology Atlas: 코딩 에이전트 작업 뒤 다시 볼 곳을 기능 단위로",
   "brandReading": "온톨로지 아틀라스",
   "keywords": "온톨로지, 코드베이스 온톨로지, 지식 그래프, MCP, Claude Code, Codex, 코딩 에이전트, 소프트웨어 아키텍처",
   "pages": {
@@ -15,7 +15,7 @@
     "changelog": "변경 내역"
   },
   "descriptions": {
-    "home": "코딩 에이전트가 코드를 바꿔도 시스템을 계속 이해하세요. 로컬 마크다운 폴더로 작업 맥락을 공유하고, 기록된 의미와 근거를 살펴보며, 무엇을 남길지 정하세요.",
+    "home": "코딩 에이전트가 끝냈다고 한 뒤, 무엇을 다시 볼지 기능 단위로. 내 저장소의 마크다운 지도로. 에이전트가 그린 지도를 커밋해 두면, Atlas는 그 뒤로 코드가 다시 커밋된 부분마다 표시해요.",
     "download": "에이전트와 코드베이스 맥락을 공유하고 기록된 의미·근거·미확인 사항을 살펴보는 Ontology Atlas를 받으세요. macOS는 서명·공증 완료, Linux x64는 패키지 세 가지, Windows는 미서명 베타이며 Atlas 백엔드는 없어요.",
     "topology": "프로젝트의 도메인 · 역량 · 요소와 그 의존 관계를 한 화면의 지도로 봐요. 파일 맨 위 정보칸이 곧 지도이고, 파일은 내 디스크에만 있어요.",
     "sample": "예시 온라인 상점 코드의 도메인 · 역량 · 요소와 그 사이의 관계를 읽기 전용 지도로 봐요. 앱에서는 Ontology Atlas가 내 코드를 이렇게 그려요.",
@@ -39,13 +39,13 @@
   "guideDescriptions": {
     "whatIsAnOntology": "온톨로지란 무엇일까요? 개념, 종류, 관계, 합의된 의미로 이뤄진 온톨로지가 분류 체계·스키마·지식 그래프와 어떻게 다른지, 코드베이스 온톨로지는 어떻게 생겼는지 설명해요.",
     "atlasCompared": "Ontology Atlas를 코드 그래프, 저장소 위키, Obsidian과 Notion, CLAUDE.md와 AGENTS.md, 그래프 데이터베이스와 비교하고, 각각 언제 쓰면 좋은지 정리했어요.",
-    "firstFiveMinutes": "Ontology Atlas 시작하기: 앱을 내려받거나 브라우저로 써 보고, 온톨로지 폴더를 열거나 만든 뒤 Claude Code나 Codex를 연결해요.",
+    "firstFiveMinutes": "Ontology Atlas 시작하기: 앱을 내려받고, 온톨로지 폴더를 열거나 만든 뒤 Claude Code나 Codex를 연결해요. 브라우저에서는 예시 지도만 볼 수 있어요.",
     "readingTheMap": "Ontology Atlas 지도 읽는 법: 도메인·역량·요소, 관계 선, 개념 패널, 그리고 오래됐거나 알 수 없는 코드 근거 표시.",
     "vaultStructure": "Atlas 온톨로지 폴더: 개념 하나당 마크다운 파일 하나, 파일 맨 위 정보칸의 필드(uid, slug, kind, title, 표시 이름, 관계), 폴더 구성.",
     "whatBecomesANode": "코드베이스 온톨로지의 개념 고르기: 무엇이 도메인·역량·요소·문서가 되는지, 그리고 한 문장 테스트.",
     "relations": "Atlas 온톨로지의 관계 유형: 의존, 관련, 상위 개념, 포함. 파일 맨 위 정보칸에 쓰는 법과 MCP·CLI로 조회하는 법.",
     "studio": "Atlas 온톨로지 편집하기: 지도에서 관계와 개념을 고치고, Claude Code나 Codex가 제안한 변경을 검토하고, 파일 충돌을 처리해요.",
-    "fromYourRepo": "내 저장소로 첫 코드베이스 온톨로지 만들기: 코딩 에이전트가 MCP로 코드를 읽고 개념과 관계를 제안하면, 승인한 것만 저장해요.",
+    "fromYourRepo": "내 저장소로 첫 코드베이스 온톨로지 만들기: 코딩 에이전트가 MCP로 코드를 읽고 개념과 관계를 한 번에 써요. 앱의 에이전트 대화에서 한 변경은 되돌리고, 그 밖의 변경은 커밋에서 빼면 돼요.",
     "connectAgent": "Claude Code, Codex, Cursor, Antigravity를 MCP로 코드베이스 온톨로지에 연결하고, 연결을 확인하고, 에이전트가 읽고 쓸 수 있는 것을 알아봐요.",
     "growingVault": "코드가 바뀌어도 코드베이스 온톨로지를 최신으로: 변경 뒤 동기화, 백링크로 안전하게 이름 바꾸기, 낡은 근거 찾기, 중복 피하기, Git 커밋.",
     "trust": "Ontology Atlas의 데이터·개인정보·안전: 내 디스크에 남는 것, 언제 무엇이 밖으로 나가는지, MCP 에이전트, 서명된 macOS 빌드와 서명 없는 Windows 빌드.",

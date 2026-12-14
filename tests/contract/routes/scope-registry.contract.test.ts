@@ -173,6 +173,7 @@ const STORAGE_KEY_REGISTRY: StorageEntry[] = [
   { key: "ontology-atlas:guide-auto-start:v1", kind: "storage", scope: "global", note: "tour auto-start preference" },
   { key: "ontology-atlas:launch-folder:v1", kind: "storage", scope: "global", note: "which folder the app opens at launch" },
   { key: "demo:audience-plain:v1", kind: "storage", scope: "global", note: "plain-language register preference" },
+  { key: "ontology-atlas:audience-plain-by-folder:v1", kind: "storage", scope: "global", file: "src/shared/lib/preferences/audience-preference.ts", note: "View mode (General or Developer) per folder, one map keyed by the folder's identity; the example keeps its mode in memory" },
   { key: "demo:left-panel-collapsed:v2", kind: "storage", scope: "global", note: "left panel collapsed preference" },
   { key: "demo:index-panel-collapsed:v1", kind: "storage", scope: "global", note: "INDEX collapsed preference" },
   { key: "demo:sigma-hub-rail-open:v1", kind: "storage", scope: "global", note: "hub rail open preference" },

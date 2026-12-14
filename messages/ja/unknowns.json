@@ -60,5 +60,7 @@
   "turnRunning": "エージェントはまだ作業中です。",
   "readFailed": "このフォルダの不明点を読めませんでした",
   "readFailedBody": "フォルダは何も変わっていないので、安心してもう一度読めます。",
-  "readAgain": "もう一度読む"
+  "readAgain": "もう一度読む",
+  "exampleReadOnly": "例は読み取り専用です。答えは自分のフォルダで書きます。",
+  "settleNeedsAgent": "エージェントを接続してコードと照合"
 }

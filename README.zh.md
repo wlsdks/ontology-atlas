@@ -7,7 +7,7 @@
   </picture>
 </h1>
 
-<p align="center"><strong>AI 智能体改动代码时，你依然能看懂自己的系统。</strong></p>
+<p align="center"><strong>编码智能体说做完之后：按功能看该复查什么，就在你仓库里的 Markdown 地图上。</strong></p>
 
 <p align="center">
   把代码做了什么、为什么这样设计，整理成一张地图，以 Markdown 的形式保存在你的仓库里。<br />

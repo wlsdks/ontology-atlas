@@ -78,7 +78,7 @@
       "checked": "마지막 확인",
       "checkedValue": "{when} · {count}곳 연결됨",
       "checkAgain": "연결 다시 확인",
-      "copyProof": "확인용 문장 복사",
+      "copyProof": "연결을 확인하는 질문 복사",
       "proofCopied": "복사했어요",
       "noFolder": "폴더를 열면 에이전트에 이 폴더를 연결할 수 있어요."
     },
@@ -183,7 +183,7 @@
     "auditRecent": "최근 {count, plural, other {#건}}",
     "auditPurposeJudgment": "근거 점검",
     "jev": {
-      "name": "Jev 근거 점검",
+      "name": "문장과 근거 대조 (Jev)",
       "caption": "보내기 전에 요청을 보여줘요",
       "keyLabel": "Jev API key",
       "pasteSafety": "키는 이 컴퓨터의 키체인에만 저장돼요. 점검을 눌러 보낼 때만 {host}로 가요.",
@@ -210,7 +210,7 @@
     }
   },
   "chat": {
-    "lede": "지도 옆에서 ACP로 대화할 에이전트를 고르고 준비해요.",
+    "lede": "지도 옆에서 대화할 에이전트를 고르고 준비해요.",
     "listLabel": "앱에서 대화할 수 있는 에이전트",
     "here": "이 컴퓨터에 있음",
     "available": "설치하면 쓸 수 있음",
@@ -315,7 +315,7 @@
     "mcpNone": "Atlas는 이 에이전트의 MCP 설정 파일을 쓰지 않아요. 에이전트 안내대로 이 폴더의 MCP 서버를 추가해요."
   },
   "mcp": {
-    "lede": "에이전트가 자기 터미널에서 이 폴더를 읽고 쓰도록 MCP 서버를 연결해요.",
+    "lede": "한 번 연결하면 코딩 에이전트가 자기 터미널에서 일하기 전에 이 지도를 읽어요.",
     "clientsTitle": "이 폴더를 쓸 에이전트",
     "clientsCount": "{total}개 중 {count}개 연결됨",
     "file": "설정 파일",

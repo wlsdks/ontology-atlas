@@ -5,7 +5,7 @@ import { stringifySearch } from '@/shared/lib/navigation/atlas-search';
 import { agentsSearch } from '@/shared/lib/navigation/screen-searches';
 import { AGENTS_MODELS_ADDRESS, DESTINATION_ADDRESS, MCP_CONNECTORS_ADDRESS } from '@/shared/config/destinations';
 
-import { agentsTabOf, landsOnConnectors, withAgentsTab } from './agents-tab-state';
+import { agentsTabOf, landingTabOf, landsOnConnectors, withAgentsTab } from './agents-tab-state';
 
 const query = (text: string) => ({ ...Object.fromEntries(new URLSearchParams(text)), ...agentsSearch(Object.fromEntries(new URLSearchParams(text))) });
 
@@ -17,6 +17,29 @@ describe('agents tab state', () => {
     expect(agentsTabOf(query('mcp=connectors'))).toBe('mcp');
     expect(agentsTabOf(query('install=abc'))).toBe('mcp');
     expect(agentsTabOf(query('tab=connectors'))).toBe('agents');
+  });
+
+  it('opens a plain address on the landing tab, and an explicit tab wins over it', () => {
+    expect(agentsTabOf(query(''), 'mcp')).toBe('mcp');
+    expect(agentsTabOf(query('tab=agents'), 'mcp')).toBe('agents');
+    expect(agentsTabOf(query('tab=models'), 'mcp')).toBe('models');
+    expect(agentsTabOf(query('tab=agents'))).toBe('agents');
+  });
+
+  it('lands on MCP only for an open folder whose agents read nothing yet', () => {
+    const none = { mcpJson: false, codexConfig: false };
+    expect(landingTabOf({ open: true, agentConfig: none })).toBe('mcp');
+    // A config file that holds another server, not this folder's, connects nothing.
+    expect(landingTabOf({ open: true, agentConfig: { ...none, mcpJson: true, mcpJsonValid: false } })).toBe('mcp');
+    expect(landingTabOf({ open: true, agentConfig: { ...none, mcpJson: true, mcpJsonValid: true } })).toBe('agents');
+    expect(landingTabOf({ open: true, agentConfig: { ...none, codexConfig: true, codexConfigValid: true } })).toBe('agents');
+    expect(landingTabOf({ open: false, agentConfig: none })).toBe('agents');
+    expect(landingTabOf({ open: true, agentConfig: null })).toBe('agents');
+  });
+
+  it('writes the chat tab when the landing tab is MCP, or the plain address would land back on MCP', () => {
+    expect(stringifySearch(withAgentsTab(query(''), 'agents', 'mcp'))).toBe('?tab=agents');
+    expect(stringifySearch(withAgentsTab(query('tab=agents'), 'mcp', 'mcp'))).toBe('');
   });
 
   it('scrolls to the outside servers only for a connectors link', () => {

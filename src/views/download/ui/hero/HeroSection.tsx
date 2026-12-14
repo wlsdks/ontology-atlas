@@ -40,7 +40,7 @@ export function HeroSection({
     <section data-testid="gateway-hero" className={cn(PAGE_GUTTER, 'relative flex w-full flex-col')}>
       <div className={cn(PAGE_COLUMN, 'gateway-hero-grid min-w-0')}>
         <div className="min-w-0">
-          <h1 className="break-keep [text-wrap:balance] text-hero-lg md:text-hero-xl font-[var(--font-weight-signature)] tracking-[var(--tracking-display)] text-[color:var(--color-text-primary)]">
+          <h1 className="break-keep [text-wrap:balance] text-hero-lg font-[var(--font-weight-signature)] tracking-[var(--tracking-display)] text-[color:var(--color-text-primary)]">
             {joinsWithoutSpace ? (
               // Japanese and Chinese break between any two characters; each line starts its own row so the
               // break falls after the first line's comma, never a particle short of it.

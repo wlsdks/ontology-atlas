@@ -23,6 +23,7 @@ import {
 } from "@/entities/project";
 import { useDocumentTitle } from "@/shared/lib/public-pages/use-document-title";
 import { Button, Dialog, controlClass, useToast } from "@/shared/ui";
+import { PageHeaderBar } from "@/shared/ui/layout/page-header-bar";
 
 interface Props {
   mode: "create" | "edit";
@@ -68,6 +69,7 @@ function EditorContent({
   savedNotice,
 }: Props) {
   const t = useTranslations("projectPages.editor");
+  const tSelector = useTranslations("projectPages.selector");
   const locale = useLocale();
   const navigate = useNavigate({ from: '/$locale' });
   const toast = useToast();
@@ -239,11 +241,29 @@ function EditorContent({
     );
   }
 
+  const pageTitle = mode === "create"
+    ? duplicateFromSlug
+      ? t("titleDuplicate", { name: projectName ?? duplicateFromSlug })
+      : t("titleNew")
+    : projectName;
+
   return (
     // No `shrink-0` here: `AppShell`'s body slot owns it for every page.
     <div className="flex min-h-full w-full">
       {/* Base `pb` plus `lg:pb`: `max-lg:pb-[...]` loses to `md:py-10` by stylesheet order. */}
-      <main id="main" tabIndex={-1} className="min-w-0 flex-1 bg-[color:var(--color-canvas)] pb-[calc(var(--topology-mobile-bottom-tab-reserve)+24px)] lg:pb-10">
+      <main id="main" tabIndex={-1} className="flex min-w-0 flex-1 flex-col bg-[color:var(--color-canvas)] pb-[calc(var(--topology-mobile-bottom-tab-reserve)+24px)] lg:pb-10">
+      {/* The bar names the place, as on Overview's other screens; the page keeps the one h1. */}
+      <PageHeaderBar
+        frame="page"
+        title={tSelector("headerTitle")}
+        titleAs="p"
+        meta={pageTitle ? (
+          <span data-testid="project-editor-crumb" className="flex items-baseline gap-2 text-body-lg leading-body-lg text-[color:var(--color-text-secondary)]">
+            <span aria-hidden className="text-body leading-body text-[color:var(--color-text-quaternary)]">/</span>
+            {pageTitle}
+          </span>
+        ) : null}
+      />
       <div className={PAGE_FRAME_FORM}>
         <Link
           {...returnAddress}
@@ -267,13 +287,7 @@ function EditorContent({
             </p>
           )}
           <div className="mt-2 flex flex-col gap-2 md:flex-row md:items-baseline md:justify-between">
-            <h1 className={PAGE_TITLE}>
-              {mode === "create"
-                ? duplicateFromSlug
-                  ? t("titleDuplicate", { name: projectName ?? duplicateFromSlug })
-                  : t("titleNew")
-                : projectName}
-            </h1>
+            <h1 className={PAGE_TITLE}>{pageTitle}</h1>
             {isDirty && (
               <span
                 role="status"

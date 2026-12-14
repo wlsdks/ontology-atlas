@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { bundledSamples } from '@/entities/docs-vault';
 import { summarizeVaultMap } from '@/shared/lib/vault-folder/map-summary/map-summary';
 
 import { FirstRunPage } from './FirstRunPage';
@@ -753,6 +754,62 @@ describe('FirstRunPage', () => {
       render(<FirstRunPage />);
 
       expect(screen.queryByTestId('recent-vault-list')).toBeNull();
+    });
+  });
+
+  describe('the example', () => {
+    const example = { source: 'storefront' } as Awaited<ReturnType<typeof bundledSamples.load>>;
+    afterEach(() => vi.restoreAllMocks());
+    // The session's side: it takes the fetch at the press and opens what arrives.
+    const session = () => vi.fn(async (pending: Promise<unknown>) => ((await pending) ? 'opened' as const : 'missing' as const));
+    const handed = async (onOpenExample: ReturnType<typeof session>, call: number) => onOpenExample.mock.calls[call]?.[0];
+    const follows = (first: HTMLElement, second: HTMLElement) =>
+      Boolean(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING);
+
+    it('leads the Open group on a first run, fetches the sample only on the press, and hands it on without opening a folder', async () => {
+      const load = vi.spyOn(bundledSamples, 'load').mockResolvedValue(example);
+      const onOpenExample = session();
+      render(<FirstRunPage onOpenExample={onOpenExample} />);
+
+      expect(follows(screen.getByTestId('door-example'), screen.getByTestId('door-recent-slot'))).toBe(true);
+      expect(screen.getByTestId('door-example')).toHaveTextContent('hint');
+      expect(load).not.toHaveBeenCalled();
+
+      fireEvent.click(screen.getByTestId('door-example-open'));
+
+      await waitFor(() => expect(onOpenExample).toHaveBeenCalledTimes(1));
+      await expect(handed(onOpenExample, 0)).resolves.toBe(example);
+      expect(load).toHaveBeenCalledWith('storefront', 'ko');
+      expect(mocks.vault.open).not.toHaveBeenCalled();
+      expect(mocks.vault.openRecent).not.toHaveBeenCalled();
+    });
+
+    it('comes after the known folders', async () => {
+      mocks.vault.recentVaults = [{ id: 'a', handle: { kind: 'directory', name: 'atlas' }, desktopRootPath: '/Users/me/atlas', name: 'atlas', createdAt: 1, lastAccessedAt: 1 }];
+      render(<FirstRunPage onOpenExample={vi.fn()} />);
+
+      expect(follows(await screen.findByTestId('recent-vault-list'), screen.getByTestId('door-example'))).toBe(true);
+    });
+
+    it('says a failed fetch on the door, and Try again asks once more', async () => {
+      vi.spyOn(bundledSamples, 'load').mockResolvedValue(null);
+      const retry = vi.spyOn(bundledSamples, 'retry').mockResolvedValue(example);
+      const onOpenExample = session();
+      render(<FirstRunPage onOpenExample={onOpenExample} />);
+
+      fireEvent.click(screen.getByTestId('door-example-open'));
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('loadFailed');
+      fireEvent.click(screen.getByTestId('door-example-retry'));
+      await waitFor(() => expect(onOpenExample).toHaveBeenCalledTimes(2));
+      await expect(handed(onOpenExample, 1)).resolves.toBe(example);
+      expect(retry).toHaveBeenCalledWith('storefront', 'ko');
+    });
+
+    it('is not offered when no session can hold it', () => {
+      render(<FirstRunPage />);
+
+      expect(screen.queryByTestId('door-example')).toBeNull();
     });
   });
 });

@@ -155,3 +155,30 @@ export function closeDocTab(
   const neighbor = leftNeighbor ?? rightNeighbor;
   return { tabs: nextTabs, nextActiveSlug: neighbor?.slug ?? null };
 }
+
+/** Where a folder's open tabs and active tab are kept between visits to the screen. */
+export interface DocTabStore {
+  readTabs: (sourceKey: string) => DocTab[];
+  writeTabs: (sourceKey: string, tabs: DocTab[]) => void;
+  readActive: (sourceKey: string) => string | null;
+  writeActive: (sourceKey: string, slug: string) => void;
+}
+
+export const STORED_DOC_TABS: DocTabStore = {
+  readTabs: readStoredDocTabs,
+  writeTabs: storeDocTabs,
+  readActive: readStoredActiveDocSlug,
+  writeActive: storeActiveDocSlug,
+};
+
+/** Tabs held for as long as the screen lives: the read-only example keeps nothing on the computer. */
+export function memoryDocTabs(): DocTabStore {
+  const tabs = new Map<string, DocTab[]>();
+  const active = new Map<string, string>();
+  return {
+    readTabs: (sourceKey) => tabs.get(sourceKey) ?? [],
+    writeTabs: (sourceKey, next) => void tabs.set(sourceKey, next),
+    readActive: (sourceKey) => active.get(sourceKey) ?? null,
+    writeActive: (sourceKey, slug) => void active.set(sourceKey, slug),
+  };
+}

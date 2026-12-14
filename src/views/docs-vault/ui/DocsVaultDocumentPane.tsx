@@ -100,8 +100,9 @@ export function DocsVaultDocumentPane({
 }) {
   const t = useTranslations('docsVault');
   const toast = useToast();
-  const localVault = useLocalVaultState('agentActivityStatus', 'selfEditTimestamps');
-  const { saveDoc } = useLocalVaultActions();
+  const tExample = useTranslations('firstRun.example');
+  const localVault = useLocalVaultState('agentActivityStatus', 'example', 'selfEditTimestamps');
+  const { open: openFolder, saveDoc } = useLocalVaultActions();
   const backlinkSources = manifest.backlinkSources?.[selectedDoc.slug] ?? [];
   // The header's Map action already opens a concept on the map; the strip offers it only where the
   // header has none, so one document never shows two links to the same place.
@@ -168,7 +169,11 @@ export function DocsVaultDocumentPane({
           ))}
         </div>
       ) : null}
-      {isLocalSourceLoaded ? (
+      {localVault.example ? (
+        <span data-testid="docs-example-label" className="flex-none text-label leading-label text-[color:var(--color-text-tertiary)]">
+          {tExample('readOnlyLabel')}
+        </span>
+      ) : isLocalSourceLoaded ? (
         <span data-testid="docs-local-synced" className="flex-none text-label leading-label text-[color:var(--color-text-quaternary)]">
           <span
             className="mr-1.5 inline-block h-[5px] w-[5px] rounded-full bg-[color:var(--color-indigo-accent)] align-middle"
@@ -271,6 +276,15 @@ export function DocsVaultDocumentPane({
                       }
                     : {})}
                 />
+                {localVault.example && selectedReviewRow ? (
+                  // Where a person would confirm or take the decision: the example says why it cannot, and where it can.
+                  <p data-testid="docs-example-read-only" className="mx-auto flex max-w-[var(--measure-doc-column)] flex-wrap items-center gap-x-3 gap-y-1 px-6 py-2 text-label leading-label text-[color:var(--color-text-secondary)] md:px-10">
+                    <span>{tExample('readOnly')}</span>
+                    <button type="button" data-testid="docs-example-open-mine" onClick={() => void openFolder()} className={controlClass({ shape: 'chip', size: 'md', tone: 'muted', hoverSurface: 'lift' })}>
+                      {tExample('openMine')}
+                    </button>
+                  </p>
+                ) : null}
                 <DocsVaultViewer
                   key={`body:${selectedDoc.slug}`}
                   doc={selectedDoc}

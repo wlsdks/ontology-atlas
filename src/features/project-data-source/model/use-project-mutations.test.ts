@@ -7,6 +7,7 @@ import { useProjectMutations } from "./use-project-mutations";
 const mocks = vi.hoisted(() => ({
   mode: "local" as "local" | "no-folder",
   vault: {
+    example: false,
     manifest: null as VaultManifest | null,
     fileHandles: new Map<string, unknown>(),
     createDoc: vi.fn(),
@@ -77,6 +78,7 @@ function makeInput(slug = "project"): ProjectInput {
 describe("useProjectMutations path-agnostic project source", () => {
   beforeEach(() => {
     mocks.mode = "local";
+    mocks.vault.example = false;
     mocks.vault.manifest = makeManifest("project", "project");
     mocks.vault.fileHandles = new Map([["project", {}]]);
     mocks.vault.createDoc.mockReset();
@@ -225,5 +227,11 @@ describe("useProjectMutations path-agnostic project source", () => {
     await act(() => result.current.deleteProject("project"));
 
     expect(mocks.vault.deleteDoc).toHaveBeenCalledWith("project");
+  });
+
+  it("offers no create, edit or delete while the read-only example is open", () => {
+    mocks.vault.example = true;
+    const { result } = renderHook(() => useProjectMutations());
+    expect([result.current.canCreate, result.current.canEdit, result.current.canDelete]).toEqual([false, false, false]);
   });
 });

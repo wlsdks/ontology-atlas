@@ -279,7 +279,8 @@
         "unverifiableHeader": "无法检查 · {count}",
         "unverifiablePlain": "无法读取此文件，不知道它是否有改动",
         "reviewedOn": "{date} 检查",
-        "reviewedOnTitle": "有人读过这篇文档并认定语义正确的那一天"
+        "reviewedOnTitle": "有人读过这篇文档并认定语义正确的那一天",
+        "hubLink": "需要复查 {count} 项 · 在变更中查看"
       }
     },
     "empty": {

@@ -57,10 +57,11 @@
   "degraded": {
     "noVaultTitle": "Open a document folder first",
     "noVaultBody": "The agent works in the folder you have open. Pick a folder and this picks up right here.",
-    "noKeyTitle": "This needs an AI service key, once",
-    "noKeyBody": "The key stays in this computer's keychain only. Register it once and this spot connects right away, and you are not asked again. If you already use Claude Code or Codex, no key is needed: connect that tool from the Agents destination on the left.",
+    "noKeyTitle": "Connect a coding agent to ask about this map",
+    "noKeyBody": "If you use Claude Code or Codex, connect it and it answers here with no key. Without one, add an AI service key once; it stays in this computer's keychain.",
     "noVaultAction": "Open a document folder",
-    "noKeyAction": "Add a key in Models"
+    "noKeyConnectAction": "Connect {agent}",
+    "noKeyAction": "Add a key instead"
   },
   "locked": {
     "examplesTitle": "What you can ask for",

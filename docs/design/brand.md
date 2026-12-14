@@ -17,7 +17,7 @@ lockups. **Moru** is the expressive pixel seal in character, welcome, pending an
 verified-work slots. The rail remains brand-free; topology hexagons retain their
 typed data role. The previous traveler is no longer shipping artwork.
 
-Product promise: **Understand your system as AI agents change its code.**
+Product promise: **After your coding agent says it's done: what to recheck, by feature, on a Markdown map in your repository.**
 Category: a local-first codebase ontology workbench. Asset shorthand:
 **Understand your codebase.** The compass is an orientation metaphor, not a claim
 of automatic understanding, complete impact analysis or safe code. See the

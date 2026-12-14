@@ -184,7 +184,7 @@ export function SearchHint({
                         <span
                           aria-hidden
                           data-testid="topology-view-recent-mark"
-                          className="size-1.5 shrink-0 rounded-full bg-[color:var(--color-text-secondary)] min-[1200px]:hidden"
+                          className="size-1.5 shrink-0 rounded-full bg-[color:var(--color-text-secondary)]"
                         />
                       ) : null}
                       <ChevronDown aria-hidden className="-ml-0.5 size-3 shrink-0 text-[color:var(--color-text-quaternary)]" />

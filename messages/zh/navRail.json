@@ -11,8 +11,18 @@
   "agents": "智能体",
   "mcp": "MCP",
   "git": "Git",
-  "changes": "合并记录",
+  "changes": "变更",
   "workStatus": "工作室",
+  "hints": {
+    "map": "把代码所做的事画成相连概念的地图",
+    "changes": "编程代理完成工作后要复查的内容，以及已合并的变更",
+    "unknowns": "文档中写明尚不清楚的内容",
+    "projects": "每个项目一页概览：组成部分和要检查的内容",
+    "library": "用你自己的资料整理成、带出处的页面",
+    "agents": "读写这个文件夹的编程代理",
+    "architecture": "代理读什么、被什么拦下、由什么检查",
+    "git": "尚未提交的文件，以及推送它们"
+  },
   "usage": {
     "agentFallback": "智能体",
     "tileName": "{agent} 用量",

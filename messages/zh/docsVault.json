@@ -392,5 +392,8 @@
     "conceptDocuments": "概念文档",
     "conceptSets": "概念集",
     "backToMap": "返回地图"
+  },
+  "tree": {
+    "kindFolder": "{kind} {folder}"
   }
 }

@@ -777,7 +777,7 @@ if (
   rootEntryPage.includes("const vaultOpen = Boolean(vault.manifest || vault.partialTotal)") &&
   rootEntryPage.includes("if (views) return <views.HomePage search={search} />") &&
   rootEntryPage.includes("isDesktopShell()") &&
-  rootEntryPage.includes("return vault.restoreAttempted && views ? <views.FirstRunPage /> : <NeutralFrame />") &&
+  rootEntryPage.includes("return vault.restoreAttempted && views ? <views.FirstRunPage onOpenExample={openExample} /> : <NeutralFrame />") &&
   // The first-run branch is also reached when the launch stops for the person to choose between known
   // folders (`FirstRunPage` is the launch chooser): check that the runtime test is still there and that
   // the choosing state reaches the same screen.
@@ -1580,7 +1580,7 @@ if (
   rootEntryPage.includes("restoreAttempted") &&
   rootEntryPage.includes("vault.manifest") &&
   rootEntryPage.includes("NeutralFrame") &&
-  rootEntryPage.includes("<views.FirstRunPage />")
+  rootEntryPage.includes("<views.FirstRunPage onOpenExample={openExample} />")
 ) {
   pass("desktop root entry renders the first-run surface for first launch and stale restored vaults without rendering marketing");
 } else {

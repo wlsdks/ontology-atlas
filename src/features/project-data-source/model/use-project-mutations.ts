@@ -56,7 +56,7 @@ function leavesBorrowedDescription(doc: VaultDoc, next: string | null | undefine
 
 export function useProjectMutations(): ProjectMutations {
   const mode = useDataSourceMode();
-  const vault = useLocalVault('fileHandles', 'manifest');
+  const vault = useLocalVault('example', 'fileHandles', 'manifest');
 
   const createProject = useCallback(
     async (input: ProjectInput) => {
@@ -180,13 +180,14 @@ export function useProjectMutations(): ProjectMutations {
     [mode, vault],
   );
 
+  // The read-only example has documents but takes no write.
   const capabilities = useMemo(
     () => ({
-      canCreate: mode !== 'no-folder',
-      canEdit: mode !== 'no-folder',
-      canDelete: mode !== 'no-folder',
+      canCreate: mode !== 'no-folder' && !vault.example,
+      canEdit: mode !== 'no-folder' && !vault.example,
+      canDelete: mode !== 'no-folder' && !vault.example,
     }),
-    [mode],
+    [mode, vault.example],
   );
 
   return {

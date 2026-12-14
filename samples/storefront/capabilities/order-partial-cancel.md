@@ -14,3 +14,7 @@ elements: []
 # Partial Cancellation
 
 Drops some items and keeps the rest alive, so only the difference is refunded and the remaining parcel still ships. Full cancellation is easy; the partial case drags shipping fees, coupon thresholds, earned points, and already-picked stock into one recalculation.
+
+## Open questions
+
+- [ ] Check whether cancelling one item re-checks the coupon's minimum amount.

@@ -17,8 +17,8 @@
   "demoExpand": "Watch full screen",
   "hero": {
     "titleLine1": "Your coding agent says it's done.",
-    "titleLine2": "See which parts of your code its commits touched, on the map you both keep.",
-    "lead": "Recheck those, not the whole diff: Atlas marks each part whose code was committed after the map described it.",
+    "titleLine2": "See what to recheck, by feature.",
+    "lead": "Not the whole diff: Atlas marks each part whose code was committed after the map described it.",
     "network": "No Atlas backend: your agent talks to its own provider; the update check to ontologyatlas.com can be turned off."
   },
   "doors": {
@@ -84,7 +84,7 @@
   },
   "closingTitle": "Pick a folder and start.",
   "build": {
-    "title": "Build a map with Moru",
+    "title": "Try it in about a minute: build a first map",
     "repo": "sample repository",
     "mission": {
       "eyebrow": "1-minute mission",
@@ -109,7 +109,7 @@
       "done": "Map finished"
     },
     "moru": {
-      "closed": "A small shop app. Press the button: Claude Code reads the repository and writes the first map, then we fix what Atlas finds. Can you get all three stars?",
+      "closed": "A small shop app. Press the button: Claude Code reads the repository and writes the first map, then you fix what Atlas finds.",
       "building": "Claude Code is reading {count, plural, one {# file} other {# files}} and writing concepts and relations. Watch the map grow!",
       "rename": "The first map is in! Atlas found what to fix. Start with the names that read like code: {first} and {second}.",
       "renameLast": "One to go! Tap the yellow {name} too.",
@@ -130,7 +130,7 @@
       "confirm": "Got it",
       "restart": "Start over",
       "sample": "See a sample map",
-      "retry": "Try again for three stars"
+      "retry": "Try again"
     },
     "suggested": "Moru’s pick",
     "names": {
@@ -170,7 +170,7 @@
       "brisk": "Under {seconds}s",
       "earned": "Earned:",
       "missed": "Not earned:",
-      "count": "{count, plural, one {# star} other {# stars}}"
+      "count": "{count} of 3 goals met"
     },
     "pickup": {
       "concept": "+1 concept",
@@ -231,7 +231,7 @@
   },
   "playground": {
     "entryIntro": "I'm Moru, Atlas's little friend.",
-    "entryAction": "Play a mini game with me",
+    "entryAction": "One-minute game",
     "title": "Play with Moru",
     "close": "Close",
     "howTo": "Move Moru with the arrow keys, your mouse or a finger. Catch what falls for one minute and dodge the bugs.",

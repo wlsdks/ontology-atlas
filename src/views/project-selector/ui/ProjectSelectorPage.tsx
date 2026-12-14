@@ -19,7 +19,7 @@ import { badgeClass } from "@/shared/ui/badge-class";
 import { usePanelPresence } from "@/shared/lib/render-timing/use-presence";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import { controlClass } from "@/shared/ui/control-class";
-import { PAGE_COLUMN_STAGE, PAGE_FRAME, PAGE_LEDE, PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from "@/shared/ui/tokens/page-frame";
+import { PAGE_FRAME, PAGE_LEDE, PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from "@/shared/ui/tokens/page-frame";
 import { PageHeaderBar } from "@/shared/ui/layout/page-header-bar";
 import { WaitStage } from "@/shared/ui/status/wait-stage";
 import { cn } from "@/shared/lib/cn";
@@ -64,7 +64,7 @@ function ProjectSelectorContent() {
   const selectedSlug = dataSourceMode === "no-folder" ? null : selection;
   const orderedProjects = useMemo(() => selectedFirst(projects, selectedSlug), [projects, selectedSlug]);
   const docs = useVaultDocs();
-  const vault = useLocalVaultState("handle", "status");
+  const vault = useLocalVaultState("example", "handle", "status");
   const tSwitch = useTranslations("vaultSwitch");
   const navRailSettingsSlot = useMemo(
     () => <AppSettingsMenu mode={dataSourceMode} triggerVariant="rail-tile" />,
@@ -74,10 +74,9 @@ function ProjectSelectorContent() {
   const reducedMotion = usePrefersReducedMotion();
   const loading = dataSourceMode === "local" && (vault.status === "opening" || vault.status === "loading");
   const empty = projects.length === 0;
-  const sole = projects.length === 1;
   const stage = usePanelPresence(empty && !loading);
-  // A body holding one stage (no project yet, or the one project) centres it on the slot; two or more are a list under the bar.
-  const placedOnStage = stage.mounted || sole;
+  // Only the stage for no project yet is centred on the slot; any project, even the one, is a list under the bar.
+  const placedOnStage = stage.mounted;
   const openingName = vault.handle?.name;
   const ready = loaded && dataSourceMode === "local";
   const scope = useVaultIdentityScope();
@@ -151,8 +150,8 @@ function ProjectSelectorContent() {
           ) : null}
           {empty ? null : (
           <motion.div
-            data-placement={placedOnStage ? "stage" : "list"}
-            className={cn("min-w-0", placedOnStage && cn(PAGE_COLUMN_STAGE, "my-auto"))}
+            data-placement="list"
+            className="min-w-0"
             initial={stage.exiting ? { opacity: 0 } : false}
             animate={{ opacity: 1 }}
             layout={reducedMotion ? false : "position"}
@@ -165,7 +164,7 @@ function ProjectSelectorContent() {
 
             <ul
               data-testid="project-selector-grid"
-              className={cn("mt-7 grid list-none grid-cols-1 gap-[var(--card-gap)] p-0", !sole && "md:grid-cols-2")}
+              className={cn("mt-7 grid list-none grid-cols-1 gap-[var(--card-gap)] p-0 md:grid-cols-2")}
             >
               {orderedProjects.map((project) => {
                 const doc = findProjectDocInList(docs, project.slug);
@@ -188,7 +187,8 @@ function ProjectSelectorContent() {
               })}
             </ul>
             <motion.div layout={reducedMotion ? false : "position"} layoutDependency={setKey} transition={TILE_SPRING}>
-              <NextProjectSection t={t} />
+              {/* The read-only example takes no new project. */}
+              {vault.example ? null : <NextProjectSection t={t} />}
             </motion.div>
           </motion.div>
           )}

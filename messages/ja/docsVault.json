@@ -392,5 +392,8 @@
     "conceptDocuments": "概念の文書",
     "conceptSets": "概念セット",
     "backToMap": "マップに戻る"
+  },
+  "tree": {
+    "kindFolder": "{kind} {folder}"
   }
 }

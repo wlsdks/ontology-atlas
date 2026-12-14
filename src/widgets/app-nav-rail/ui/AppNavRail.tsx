@@ -8,7 +8,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { useCommittedAddress } from '@/shared/lib/navigation/use-committed-address';
 import { isMapCanvasRoute, stripLocalePrefix } from '@/shared/lib/navigation/nav-destination';
 import { useTranslations } from "use-intl";
-import { DESTINATION_ADDRESS } from "@/shared/config/destinations";
+import { DESTINATION_ADDRESS, RAIL_ORDER, RAIL_WORK_GROUP } from "@/shared/config/destinations";
 import { DESTINATION_ICON } from "@/shared/config/destination-icon";
 import { AtlasIcon } from "@/shared/ui/atlas-icon/atlas-icon";
 import { cn } from "@/shared/lib/cn";
@@ -32,6 +32,16 @@ import { AgentUsageTile } from "./AgentUsageTile";
 import { controlClass } from '@/shared/ui/control-class';
 import { screenPathOf, withSearch, type AppAddress } from '@/shared/lib/navigation/app-address';
 import { useHarnessImproveCount } from "../model/use-harness-improve-count";
+import { useAudienceFolderBinding } from "../model/use-audience-folder-binding";
+import { Tooltip, TooltipProvider } from "@/shared/ui/hints/tooltip";
+
+/** The destinations whose rail tile carries a one-line meaning (`navRail.hints`). */
+const RAIL_HINT_IDS: ReadonlySet<AppNavRailItemId> = new Set([
+  "map", "changes", "unknowns", "projects", "library", "agents", "architecture", "git",
+]);
+
+/** Long enough that a pointer crossing the rail raises no hint; moving along it then shows each at once. */
+const RAIL_HINT_DELAY_MS = 500;
 
 export interface AppNavRailProps {
   settingsSlot?: ReactNode;
@@ -131,17 +141,28 @@ export function AppNavRail({
   );
 
   // Addresses come from `shared/config/destinations` so keyboard navigation and the shortcut sheet
-  // share them.
-  const allDestinations: RailDestination[] = [
+  // share them; the order is `RAIL_ORDER`.
+  const byId: Partial<Record<AppNavRailItemId, RailDestination>> = {
     // The code folder's Map label: an organization folder's graph is its map, and the two never share a rail.
-    { id: "today", address: DESTINATION_ADDRESS.today, label: t("today") },
-    { id: "organizationMap", address: DESTINATION_ADDRESS.organizationMap, label: t("map") },
-    { id: "flow", address: DESTINATION_ADDRESS.flow, label: t("flow") },
-    { id: "organization", address: DESTINATION_ADDRESS.organization, label: t("organization") },
-    { id: "measures", address: DESTINATION_ADDRESS.measures, label: t("measures") },
-    { id: "deliverables", address: DESTINATION_ADDRESS.deliverables, label: t("deliverables") },
-    { id: "map", address: contextAddresses?.map ?? DESTINATION_ADDRESS.map, label: t("map") },
-    {
+    today: { id: "today", address: DESTINATION_ADDRESS.today, label: t("today") },
+    organizationMap: { id: "organizationMap", address: DESTINATION_ADDRESS.organizationMap, label: t("map") },
+    flow: { id: "flow", address: DESTINATION_ADDRESS.flow, label: t("flow") },
+    organization: { id: "organization", address: DESTINATION_ADDRESS.organization, label: t("organization") },
+    measures: { id: "measures", address: DESTINATION_ADDRESS.measures, label: t("measures") },
+    deliverables: { id: "deliverables", address: DESTINATION_ADDRESS.deliverables, label: t("deliverables") },
+    map: { id: "map", address: contextAddresses?.map ?? DESTINATION_ADDRESS.map, label: t("map") },
+    changes: { id: "changes", address: DESTINATION_ADDRESS.changes, label: t("changes") },
+    unknowns: { id: "unknowns", address: DESTINATION_ADDRESS.unknowns, label: t("unknowns"), badgeCount: unknownsCount },
+    projects: { id: "projects", address: contextAddresses?.projects ?? DESTINATION_ADDRESS.projects, label: t("projects") },
+    library: { id: "library", address: contextAddresses?.docs ?? DESTINATION_ADDRESS.library, label: t("library") },
+    automations: { id: "automations", address: DESTINATION_ADDRESS.automations, label: t("automations") },
+    agents: {
+      id: "agents",
+      address: contextAddresses?.agents ?? DESTINATION_ADDRESS.agents,
+      label: t("agents"),
+      badgeCount: agentsNoticeCount,
+    },
+    architecture: {
       id: "architecture",
       // With proposals waiting the item lands on them; with none, Harness's own arrival rule decides.
       address: harnessImproveCount > 0
@@ -151,23 +172,15 @@ export function AppNavRail({
       badgeCount: harnessImproveCount,
       badgeLabel: harnessImproveCount > 0 ? t("harnessImproveBadge", { count: harnessImproveCount }) : undefined,
     },
-    { id: "library", address: contextAddresses?.docs ?? DESTINATION_ADDRESS.library, label: t("library") },
-    { id: "unknowns", address: DESTINATION_ADDRESS.unknowns, label: t("unknowns"), badgeCount: unknownsCount },
-    { id: "automations", address: DESTINATION_ADDRESS.automations, label: t("automations") },
-    { id: "projects", address: contextAddresses?.projects ?? DESTINATION_ADDRESS.projects, label: t("projects") },
-    {
-      id: "agents",
-      address: contextAddresses?.agents ?? DESTINATION_ADDRESS.agents,
-      label: t("agents"),
-      badgeCount: agentsNoticeCount,
-    },
-    { id: "changes", address: DESTINATION_ADDRESS.changes, label: t("changes") },
-    { id: "git", address: DESTINATION_ADDRESS.git, label: t("git"), badgeCount: gitDirtyCount },
-    { id: "workStatus", address: DESTINATION_ADDRESS.workStatus, label: t("workStatus") },
-  ];
-  const destinations = allDestinations.filter(
-    (destination) => !visibleDestinations || visibleDestinations.has(destination.id),
-  );
+    git: { id: "git", address: DESTINATION_ADDRESS.git, label: t("git"), badgeCount: gitDirtyCount },
+    workStatus: { id: "workStatus", address: DESTINATION_ADDRESS.workStatus, label: t("workStatus") },
+  };
+  const destinations = RAIL_ORDER.flatMap((id) => {
+    const destination = byId[id];
+    return destination && (!visibleDestinations || visibleDestinations.has(id)) ? [destination] : [];
+  });
+  // The gap opens before the first tool, and only when a place to read comes before it.
+  const gapBeforeIndex = destinations.findIndex(({ id }) => RAIL_WORK_GROUP.has(id));
 
   return (
     <aside
@@ -202,6 +215,7 @@ export function AppNavRail({
         aria-label={t("ariaLabel")}
         className="flex w-full min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto overscroll-contain"
       >
+        <TooltipProvider delayDuration={RAIL_HINT_DELAY_MS}>
         <ul ref={containerRef} className="relative flex w-full flex-col gap-0.5">
           <span
             aria-hidden
@@ -212,7 +226,7 @@ export function AppNavRail({
             className="motion-indicator z-0 rounded-card bg-[color:var(--chrome-active-surface)] shadow-[inset_0_0_0_1px_var(--color-indigo-line-a22)]"
             style={indicatorStyle ?? { opacity: 0 }}
           />
-          {destinations.map(({ id, address, label, badgeCount: ownBadge, badgeLabel }) => {
+          {destinations.map(({ id, address, label, badgeCount: ownBadge, badgeLabel }, index) => {
             const isActive = activeId === id;
             const run = workRuns.find((candidate) => candidate.destination === id) ?? null;
             const badgeCount = run?.state === "finished" ? run.count : ownBadge;
@@ -230,8 +244,8 @@ export function AppNavRail({
                   : undefined;
             const isShownActive = shownActiveId === id;
             const surfacePath = screenPathOf(address);
-            return (
-              <li key={id}>
+            const hint = RAIL_HINT_IDS.has(id) ? t(`hints.${id}`) : null;
+            const link = (
                 <Link
                   {...withRouteFocus(address)}
                   onClick={(event) => {
@@ -248,7 +262,7 @@ export function AppNavRail({
                   }}
                   /*
                    * No `title`: the label is visible under the icon and a native tooltip would
-                   * cover it.
+                   * cover it; the hint opens to the rail's right instead.
                    */
                   aria-current={isActive ? "page" : undefined}
                   aria-label={runName}
@@ -324,10 +338,29 @@ export function AppNavRail({
                   </span>
                   {badgeCount && badgeSpoken ? <span className="sr-only">{`, ${badgeSpoken}`}</span> : null}
                 </Link>
+            );
+            const opensGroup = index > 0 && index === gapBeforeIndex;
+            return (
+              <li key={id} data-rail-group-start={opensGroup ? "" : undefined} className={cn(opensGroup && "mt-3")}>
+                {hint ? (
+                  /*
+                   * The label says the name; the hint says the job, in one line, on hover and on
+                   * keyboard focus, beside the rail so it covers no label.
+                   */
+                  <Tooltip
+                    content={<span data-testid={`app-nav-rail-hint-${id}`}>{hint}</span>}
+                    side="right"
+                    withProvider={false}
+                    panelClassName="max-w-[min(18rem,calc(100vw-6rem))] break-keep leading-label"
+                  >
+                    {link}
+                  </Tooltip>
+                ) : link}
               </li>
             );
           })}
         </ul>
+        </TooltipProvider>
       </nav>
 
       <div
@@ -337,6 +370,8 @@ export function AppNavRail({
         {/* Only the app runs an agent inside Atlas, so only the app has usage to show. */}
         {desktopRuntime === true ? <AgentUsageTile /> : null}
         {desktopRuntime === true ? <HarnessImproveCount onCount={setHarnessImproveCount} /> : null}
+        {/* Only the app's folders have an absolute path to keep a view mode under. */}
+        {desktopRuntime === true ? <AudienceFolderBinding /> : null}
         {settingsSlot}
       </div>
       </div>
@@ -407,5 +442,11 @@ function RunRing({ id, fraction, still = false }: { id: AppNavRailItemId; fracti
 function HarnessImproveCount({ onCount }: { onCount: (count: number) => void }) {
   const count = useHarnessImproveCount();
   useEffect(() => onCount(count), [count, onCount]);
+  return null;
+}
+
+/** Points the view mode at the open folder (`useAudienceFolderBinding`). */
+function AudienceFolderBinding() {
+  useAudienceFolderBinding();
   return null;
 }

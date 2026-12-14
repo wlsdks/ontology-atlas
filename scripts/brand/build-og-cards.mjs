@@ -24,7 +24,7 @@ const LOCALES = ['en', 'ko', 'ja', 'zh'];
 const WIDTH = 1200;
 const HEIGHT = 630;
 const MORU = { path: 'assets/brand/mascot/mascot-presentation-128.png', scale: 4, x: 70, y: 232 };
-const PLATFORMS = 'macOS · Windows';
+const PLATFORMS = 'macOS · Linux · Windows';
 
 /** Values of `app/styles/tokens.css` and `base-map-tokens.css` (dark), which a raster cannot read. */
 const INK = {

@@ -9,12 +9,13 @@ routes: []
 # AppNavRail
 
 ### `AppNavRail` (desktop, `lg:` and up — left side, on every page)
-- Destinations of a codebase folder's rail, in the order and with the hrefs of
-  `src/widgets/app-nav-rail/ui/AppNavRail.tsx` and
-  `src/shared/config/destinations.ts`: Map (`/`, `/topology`, and its Documents view `/docs`) · Harness
-  (`/architecture`) · Library (`/library`) · Unknowns (`/unknowns`) ·
-  Projects (`/projects` or `/project/*`) ·
-  Agents (`/agents`) · Changes (`/changes`) · Git (`/git`). MCP is a tab of Agents; `/mcp` redirects
+- Destinations of a codebase folder's rail, in `RAIL_ORDER` (`src/shared/config/destinations.ts`)
+  with the hrefs of `src/widgets/app-nav-rail/ui/AppNavRail.tsx`: Map (`/`, `/topology`, and its
+  Documents view `/docs`) · Changes (`/changes`) · Unknowns (`/unknowns`) · Overview (`/projects`
+  or `/project/*`) · Wiki (`/library`), then after a gap (`RAIL_WORK_GROUP`) Agents (`/agents`) ·
+  Harness (`/architecture`) · Git (`/git`). Each of these tiles shows a one-line meaning
+  (`navRail.hints.<id>`) to its right on hover and keyboard focus; leaving or Escape puts it
+  away. MCP is a tab of Agents; `/mcp` redirects
   there and has no tile. Automations (`/automations`, `g u`) and Workshop (`/work-status`, `g w`)
   have no tile on this rail: both open by address and by their `G` keys, Automations also from
   Settings › Folder › Scheduled checks and from a run's doors, and on either page no tile is active.
@@ -44,5 +45,5 @@ Organization; a map, an empty folder, or no folder shows the codebase rail above
 The `G` keys and the shortcut sheet read `destinationsForVaultShape`, which keeps Automations
 and Workshop for a codebase folder; the phone tabs read it too and never held either.
 In the installed app with no folder open, a page that opens without one (Library, Agents,
-Changes, Workshop) keeps a rail of Library, Agents and Changes
+Changes, Workshop) keeps a rail of Changes, Library and Agents
 (`FOLDER_OPTIONAL_RAIL_DESTINATIONS`).

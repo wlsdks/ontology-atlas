@@ -2,7 +2,8 @@ import { withSearch, type AppAddress } from '@/shared/lib/navigation/app-address
 
 /**
  * The destination registry: ids, default addresses and keyboard shortcuts as data, so the rail,
- * keyboard navigation and the shortcut sheet read one list. Labels and icons stay in the rail.
+ * keyboard navigation and the shortcut sheet read one list. Labels and icons stay in the rail, and
+ * the rail draws in `RAIL_ORDER`.
  *
  * Navigation uses a leader key (`G`, then a letter), as GitHub and Linear do: ⌘1–⌘9 are the
  * browser's tab switches, and bare letters are taken (`D`, `F`, `?`, `/`). The time window lets
@@ -41,6 +42,33 @@ export const DESTINATION_IDS = [
 ] as const;
 
 export type DestinationId = (typeof DESTINATION_IDS)[number] | 'docs' | 'mcp';
+
+/**
+ * The rail's order: an organization folder's own screens, then the places that read a code folder
+ * (Map, Changes, Unknowns, Overview, Wiki), then after a gap the tools that act on it
+ * (`RAIL_WORK_GROUP`). Every id in `DESTINATION_IDS`, once.
+ */
+export const RAIL_ORDER = [
+  'today',
+  'organizationMap',
+  'flow',
+  'organization',
+  'measures',
+  'deliverables',
+  'map',
+  'changes',
+  'unknowns',
+  'projects',
+  'library',
+  'automations',
+  'agents',
+  'architecture',
+  'git',
+  'workStatus',
+] as const satisfies ReadonlyArray<(typeof DESTINATION_IDS)[number]>;
+
+/** The rail's second group, drawn after a gap. */
+export const RAIL_WORK_GROUP: ReadonlySet<DestinationId> = new Set(['automations', 'agents', 'architecture', 'git', 'workStatus']);
 
 /** The destinations that open without a folder: their `G` keys answer, and the rail stays on them. */
 export const FOLDER_OPTIONAL_DESTINATIONS: ReadonlySet<DestinationId> = new Set(['library', 'agents', 'changes', 'workStatus']);
@@ -101,6 +129,12 @@ export const DESTINATION_ADDRESS: Record<DestinationId, AppAddress> = {
  */
 export const AGENTS_MODELS_ADDRESS: AppAddress = { to: '/$locale/agents/', search: { tab: 'models' } };
 
+/**
+ * The Agents chat-agents tab, named in the address: a plain `/agents/` lands on MCP for a folder
+ * no agent reads yet, so every door that asks for the agent answering beside the map opens this.
+ */
+export const AGENTS_CHAT_ADDRESS: AppAddress = { to: '/$locale/agents/', search: { tab: 'agents' } };
+
 export const MCP_CONNECTORS_ADDRESS = withSearch(DESTINATION_ADDRESS.mcp, { mcp: 'connectors' });
 
 export const NAV_LEADER_KEY = 'g';
@@ -157,6 +191,12 @@ const ORGANIZATION_DESTINATIONS: ReadonlyArray<DestinationId> = ['today', 'organ
 const ORGANIZATION_ONLY: ReadonlySet<DestinationId> = new Set(['today', 'organizationMap', 'flow', 'organization', 'measures', 'deliverables']);
 
 const CODEBASE_DESTINATIONS: ReadonlyArray<DestinationId> = DESTINATION_IDS.filter((id) => !ORGANIZATION_ONLY.has(id));
+
+/**
+ * The rail of the bundled example: what reads a codebase folder. Wiki, Agents, Harness and Git work
+ * on a folder of one's own, which the example is not.
+ */
+export const EXAMPLE_DESTINATIONS: ReadonlySet<DestinationId> = new Set(['map', 'changes', 'unknowns', 'projects']);
 
 /** `organizationDocuments`: the organization folder holds a document beyond its template and log. */
 type DestinationShape = { map: boolean; wiki: boolean; organization: boolean; organizationDocuments?: boolean };

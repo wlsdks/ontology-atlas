@@ -314,6 +314,7 @@ export function TopologyInspectorSurfaces({
           handleSelect(slug, { preserveImpact: impactMode !== "none" })
         }
         containerLabel={null}
+        editable={canCreateNode}
       />
     ) : null}
     <Surface

@@ -1,10 +1,27 @@
-import { afterEach, describe, expect, it } from "vitest";
-import { readHexPlacement, writeHexPlacement } from "./hex-board-placement-store";
+import { renderHook } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { readHexPlacement, useHexPlacement, writeHexPlacement } from "./hex-board-placement-store";
+
+const vault = vi.hoisted(() => ({ example: false }));
+vi.mock("@/entities/vault-session", () => ({ useLocalVaultState: () => vault }));
 
 const record = (q: number) => ({ version: 1 as const, reg: 2, seeds: { "domain:a": [q, 0] as [number, number] }, cells: {} });
 
 describe("hex board placement store", () => {
-  afterEach(() => window.localStorage.clear());
+  afterEach(() => {
+    window.localStorage.clear();
+    vault.example = false;
+  });
+
+  it("gives the read-only example no placement and keeps its board out of storage", () => {
+    writeHexPlacement("no-folder", record(5));
+    const before = JSON.stringify(Object.entries(window.localStorage));
+    vault.example = true;
+    const { result } = renderHook(() => useHexPlacement("no-folder"));
+    expect(result.current.placement).toBeNull();
+    result.current.onPlacement(record(6));
+    expect(JSON.stringify(Object.entries(window.localStorage))).toBe(before);
+  });
 
   it("keeps one placement per vault identity under atlas.map.hex-board.v1:", () => {
     writeHexPlacement("local:alpha", record(3));

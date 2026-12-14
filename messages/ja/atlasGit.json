@@ -18,7 +18,7 @@
   "statusRenamed": "名前変更{count}件",
   "moreSlugs": "ほか{count}件",
   "confirmBody": "この件名でコミットします：",
-  "confirmButton": "コミット",
+  "confirmButton": "Commit",
   "cancelButton": "キャンセル",
   "pushOptIn": "コミットしてプッシュ",
   "pushOptInHint": "{upstream}にプッシュします。押したときだけ実行されます。",
@@ -86,7 +86,7 @@
   "remoteToggleClose": "閉じる",
   "stepSelectHint": "押すと、このコミットの正確な値が表示されます",
   "copyFailed": "コピーに失敗しました：クリップボードがブロックされました",
-  "remotePush": "プッシュ",
+  "remotePush": "Push",
   "remoteFetchHint": "リモートの最新の状態を取得します。このフォルダのファイルは変更されません。",
   "remotePullHint": "最後に確認したリモートの状態より{behind}件遅れています。プルするとリポジトリ全体のファイルが変わることがあります。",
   "remotePullUnknownHint": "「もう一度確認」を押すとリモートを読み込みます。プルするとリポジトリ全体のファイルが変わることがあります。",
@@ -167,7 +167,7 @@
   "docReaderLong": "文書が長いため、変更部分のみ表示しています",
   "docReaderInfoBoxUnchanged": "プロパティ · 変更行なし",
   "track": {
-    "pullLabel": "プル",
+    "pullLabel": "Pull",
     "pull": {
       "title": "リモートだけにあるコミット{count}件",
       "pullingFrom": "{upstream}から受け取り中…",

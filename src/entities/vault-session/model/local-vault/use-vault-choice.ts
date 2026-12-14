@@ -263,6 +263,11 @@ export function useVaultChoice({
   const close = useCallback(async () => {
     pickerSequenceRef.current += 1;
     const session = beginVaultReadSession(null);
+    // The example was never remembered, so closing it forgets nothing.
+    if (stateRef.current.example) {
+      setState(emptyState('idle'));
+      return;
+    }
     try {
       await deleteLocalFsHandle();
       await refreshRecentVaults();
@@ -271,7 +276,7 @@ export function useVaultChoice({
         setState(emptyState('idle'));
       }
     }
-  }, [beginVaultReadSession, refreshRecentVaults, mountedRef, pickerSequenceRef, setState, vaultReadSessionRef]);
+  }, [beginVaultReadSession, refreshRecentVaults, mountedRef, pickerSequenceRef, setState, stateRef, vaultReadSessionRef]);
 
   /** Stops listing folders as known and deletes their search indexes; the folders are never touched. Every write goes through the store's queue and the list is read back once. */
   const forgetRecent = useCallback(
@@ -365,6 +370,7 @@ export function useVaultChoice({
               lastLoadedAt: null,
               manifestHandle: null,
               partialTotal: 0,
+              example: false,
             });
           }
           return;
@@ -412,6 +418,7 @@ export function useVaultChoice({
           lastLoadedAt: null,
           manifestHandle: null,
           partialTotal: 0,
+          example: false,
         });
       }
     })()
@@ -447,6 +454,7 @@ export function useVaultChoice({
           lastLoadedAt: null,
           manifestHandle: null,
           partialTotal: 0,
+          example: false,
         });
       })
       .finally(() => {

@@ -78,7 +78,7 @@
       "checked": "Last checked",
       "checkedValue": "{when} · {count} connected",
       "checkAgain": "Check connections again",
-      "copyProof": "Copy check prompt",
+      "copyProof": "Copy a question that tests the connection",
       "proofCopied": "Copied",
       "noFolder": "Open a folder to connect your agents to it."
     },
@@ -183,7 +183,7 @@
     "auditRecent": "Latest {count}",
     "auditPurposeJudgment": "Evidence check",
     "jev": {
-      "name": "Jev evidence check",
+      "name": "Check a sentence against its source (Jev)",
       "caption": "Shows the request before sending",
       "keyLabel": "Jev API key",
       "pasteSafety": "Your key is stored only in this computer’s Keychain. It goes to {host} only when you send a check.",
@@ -210,7 +210,7 @@
     }
   },
   "chat": {
-    "lede": "Choose the agent you talk to over ACP beside the map, and get it ready.",
+    "lede": "Choose the agent you talk to beside the map, and get it ready.",
     "listLabel": "Agents the app can talk to",
     "here": "On this computer",
     "available": "Available to install",
@@ -315,7 +315,7 @@
     "mcpNone": "Atlas does not write this agent's MCP config. Add this folder's MCP server as the agent's guide says."
   },
   "mcp": {
-    "lede": "Connect this folder's MCP server so agents can read and write it from their own terminal.",
+    "lede": "Connect once and your coding agent reads this map before it works, from its own terminal.",
     "clientsTitle": "Agents that can use this folder",
     "clientsCount": "{count} of {total} connected",
     "file": "Config file",

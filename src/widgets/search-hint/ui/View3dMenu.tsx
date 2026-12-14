@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { Bookmark, BookmarkPlus, Box, Check, FileText, Hexagon, History, Map as MapIcon, Play, RefreshCcw, Square, Waypoints } from 'lucide-react';
+import { Bookmark, BookmarkPlus, Box, Check, Code, FileText, Hexagon, History, Map as MapIcon, Play, RefreshCcw, Square, Type, Waypoints } from 'lucide-react';
 import { armMapLayoutMorph } from '@/shared/lib/map-canvas/map-layout-morph-store';
 import { usePanelPresence } from '@/shared/lib/render-timing/use-presence';
 import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-reduced-motion';
@@ -9,15 +9,20 @@ import { useRovingRadioGroup } from '@/shared/lib/keyboard/use-roving-radio-grou
 import { controlClass } from '@/shared/ui/control-class';
 import { transientSurface } from '@/shared/ui/surfaces/transient-surface';
 import { useMapView, writeMapView } from '@/shared/lib/preferences/map-view-preferences';
+import { useAudiencePlain } from '@/shared/lib/preferences/audience-preference';
 import type { MapLayoutView } from '@/shared/lib/map-canvas/map-layout-morph-store';
 
 /**
  * The View menu the command bar's View segment opens: how the map is drawn, in one place.
  * Map shape first (every offered view, flat included, is one radio list so the current view reads
- * from one place; rows name the visible shape, never the internal key), then the saved concept
- * sets, then the rare layout actions, then the documents door. Each row is its icon and its word;
+ * from one place; rows name the visible shape, never the internal key), then the words (the open
+ * folder's view mode), then the saved concept sets, the Recent lens, the rare layout actions, and
+ * the documents door. Each row is its icon and its word;
  * only Replay, whose effect a word cannot show, keeps a line under it.
  */
+
+/** Developer, then General (plain words); the values `useAudiencePlain` keeps for the open folder. */
+const WORDS_CHOICES: readonly boolean[] = [false, true];
 
 /** Every view in list order. Hex and the 3D tree are listed only while one of them is current. */
 const VIEW_ORDER: readonly MapLayoutView[] = ['flat', 'hex', '3d', 'neural'];
@@ -64,12 +69,11 @@ export interface ViewMenuActions {
   onReplayGrowth?: () => void;
   growthReplaying?: boolean;
   onOpenDocuments?: () => void;
-  /** The Recent changes lens, listed here only below 1200px, where the bar folds its segment away. */
+  /** The Recent changes lens, which keeps recently changed concepts bright; it lives only here. */
   recentChanges?: ViewMenuToggle;
 }
 
 interface ViewMenuToggle {
-  label: string;
   hint?: string;
   pressed: boolean;
   disabled: boolean;
@@ -164,7 +168,9 @@ export function View3dMenu({
 }) {
   const t = useTranslations('searchWidgets.hint');
   const tControls = useTranslations('topology.controls');
+  const tScreen = useTranslations('settingsScreen');
   const value = useMapView();
+  const [audiencePlain, setAudiencePlain] = useAudiencePlain();
   const boxRef = useRef<HTMLDivElement | null>(null);
   const presence = usePanelPresence(open);
   const reducedMotion = usePrefersReducedMotion();
@@ -195,6 +201,7 @@ export function View3dMenu({
    * watching; a press, Enter included, chooses, closes and returns focus to the segment.
    */
   const group = useRovingRadioGroup({ value, values: choices, onChange: write });
+  const wordsGroup = useRovingRadioGroup({ value: audiencePlain, values: WORDS_CHOICES, onChange: setAudiencePlain });
 
   // On open, focus the checked view. The box mounts one commit after `open`, so both are
   // awaited. A layout effect, or an Escape landing before a passive effect lets that
@@ -302,6 +309,30 @@ export function View3dMenu({
           );
         })}
       </div>
+      <Rule />
+      <SectionLabel>{t('viewMenuWords')}</SectionLabel>
+      <div {...wordsGroup.groupProps} aria-label={tScreen('viewModeLabel')} className="flex flex-col gap-0.5">
+        {WORDS_CHOICES.map((plain, index) => {
+          const active = plain === audiencePlain;
+          const item = wordsGroup.itemProps(index);
+          const Icon = plain ? Type : Code;
+          return (
+            <MenuRow
+              key={plain ? 'general' : 'developer'}
+              {...item}
+              onClick={() => {
+                item.onClick();
+                onClose(true);
+              }}
+              data-testid={`topology-view-menu-words-${plain ? 'general' : 'developer'}`}
+              active={active}
+              icon={<Icon aria-hidden />}
+              label={plain ? tScreen('viewModePlain') : tScreen('viewModeDev')}
+              trailing={active ? <Check aria-hidden className="size-3.5 text-[color:var(--color-text-primary)]" /> : null}
+            />
+          );
+        })}
+      </div>
       {actions ? (
         <>
           {actions.onManageConceptSets ? (
@@ -327,7 +358,7 @@ export function View3dMenu({
             </>
           ) : null}
           {actions.recentChanges ? (
-            <div className="min-[1200px]:hidden">
+            <>
               <Rule />
               <MenuRow
                 data-testid="topology-view-menu-recent"
@@ -335,12 +366,12 @@ export function View3dMenu({
                 disabled={actions.recentChanges.disabled}
                 active={actions.recentChanges.pressed}
                 icon={<History aria-hidden />}
-                label={actions.recentChanges.label}
+                label={t('viewMenuRecent')}
                 hint={actions.recentChanges.hint}
                 trailing={actions.recentChanges.pressed ? <Check aria-hidden className="size-3.5 text-[color:var(--color-text-primary)]" /> : null}
                 onClick={runAndClose(actions.recentChanges.onToggle)}
               />
-            </div>
+            </>
           ) : null}
           <Rule />
           <SectionLabel>{t('viewMenuLayout')}</SectionLabel>

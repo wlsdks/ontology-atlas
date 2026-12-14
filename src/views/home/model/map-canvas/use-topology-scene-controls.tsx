@@ -199,7 +199,6 @@ export function useTopologySceneControls({
       reading: (read, total) => tDial("reading", { read, total }),
       settling: () => tDial("settling"),
       linksShown: (shown, total) => tDial("linksShown", { shown, total }),
-      evidenceUnmeasured: () => tDial("evidenceUnmeasured"),
       noDomain: (count) => tDial("noDomain", { count }),
       reachNeeds: (count) => tDial("reachNeeds", { count }),
       reachNeededBy: (count) => tDial("reachNeededBy", { count }),

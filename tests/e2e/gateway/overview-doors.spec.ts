@@ -49,6 +49,11 @@ test.describe("overview — Codebase, then the organization folder", () => {
       await page.evaluate(() => document.fonts.ready);
       const h1 = (await page.locator("h1").boundingBox())!;
       expect(h1.y + h1.height).toBeLessThanOrEqual(900);
+      if (locale === "en" || locale === "ko") {
+        // The headline holds two lines where its words run in spaces (docs/specs/2026-12-14-usability-round.md).
+        const lineHeight = await page.locator("h1").evaluate((el) => parseFloat(getComputedStyle(el).lineHeight));
+        expect(Math.round(h1.height / lineHeight)).toBeLessThanOrEqual(2);
+      }
       const [code] = await doorBoxes(page);
       expect(code!.titleBottom).toBeLessThanOrEqual(900);
       expect(code!.picture.top + PICTURE_TOP_PX).toBeLessThanOrEqual(900);
