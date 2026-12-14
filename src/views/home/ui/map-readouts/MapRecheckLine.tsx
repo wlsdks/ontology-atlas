@@ -12,12 +12,6 @@ import { recheckLineCounts, recheckLineState } from "./recheck-line-counts";
 
 const NO_NODES: readonly KnowledgeGraphNode[] = [];
 
-/**
- * Below this toolbar width the line would push the agent surface off the top row, so it gives way;
- * Changes stays on the rail.
- */
-const TOOLBAR_ROOM_CLASS = "hidden @min-[44rem]/map-toolbar:inline-flex";
-
 function reviewMarksKey(docs: readonly VaultDoc[]): string {
   const marks: string[] = [];
   for (const doc of docs) {
@@ -81,7 +75,6 @@ export function MapRecheckLine({ docs, fileHandles, nodes, vaultHandle, onSelect
       data-recheck-total={state.counts.total}
       icon={<ListChecks aria-hidden />}
       tone="secondary"
-      className={TOOLBAR_ROOM_CLASS}
     >
       <ToolbarWidthText full={full} short={t("dueShort", { total: state.counts.total })} least={String(state.counts.total)} />
     </ChromeSegment>
@@ -111,7 +104,6 @@ function ConnectCodeFolderSegment({ full, short, nodes, vaultHandle, onSelectNod
       data-recheck-state="unmeasured"
       icon={<FolderCode aria-hidden />}
       tone="secondary"
-      className={TOOLBAR_ROOM_CLASS}
     >
       <ToolbarWidthText full={full} short={short} least={null} />
     </ChromeSegment>
@@ -120,14 +112,16 @@ function ConnectCodeFolderSegment({ full, short, nodes, vaultHandle, onSelectNod
 
 /**
  * The whole line where the toolbar has room for it beside the agent surface, a short form where it has
- * less, and only the count (or the icon) where it has least.
+ * less, and only the count (or the icon) where it has least. It never hides: it is the map's entry to
+ * Changes, and the agent surface keeps the top row because each form is narrower than the room the
+ * toolbar leaves at that width; where it is narrowest the search label has already folded to its icon.
  */
 function ToolbarWidthText({ full, short, least }: { full: string; short: string; least: string | null }) {
   return (
     <>
       <span aria-hidden className="hidden @min-[60rem]/map-toolbar:inline">{full}</span>
-      <span aria-hidden className="hidden @min-[50rem]/map-toolbar:inline @min-[60rem]/map-toolbar:hidden">{short}</span>
-      {least !== null ? <span aria-hidden className="tabular-nums @min-[50rem]/map-toolbar:hidden">{least}</span> : null}
+      <span aria-hidden className="hidden @min-[32rem]/map-toolbar:inline @min-[60rem]/map-toolbar:hidden">{short}</span>
+      {least !== null ? <span aria-hidden className="tabular-nums @min-[32rem]/map-toolbar:hidden">{least}</span> : null}
     </>
   );
 }

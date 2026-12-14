@@ -51,6 +51,12 @@ import { TopologyTrailChip } from "./TopologyTrailChip";
 /** The View menu lists this many saved concept sets; the rest wait behind Manage. */
 const VIEW_MENU_RECENT_SETS = 2;
 const NO_DOCS: readonly VaultDoc[] = [];
+/**
+ * Where the toolbar is narrow (the app's smallest window with the concept list open), the search
+ * label folds to its icon and shortcut before the recheck line gives up any words; its accessible
+ * name and title stay.
+ */
+const SEARCH_LABEL_FOLD_CLASS = "@max-[40rem]/map-toolbar:[&_[data-testid=topology-concept-search]_[data-chip-label]]:hidden";
 
 interface TopologyCommandChromeProps {
   /** The code-coverage fact; the folder popover carries it while the map's corner has no room. */
@@ -328,7 +334,7 @@ export function TopologyCommandChrome({
             }
           >
           <SearchHint
-            className="self-start"
+            className={cn("self-start", SEARCH_LABEL_FOLD_CLASS)}
             folderSegment={folderSegment}
             openFolderSegment={noFolderSettled ? (
               <ChromeSegment

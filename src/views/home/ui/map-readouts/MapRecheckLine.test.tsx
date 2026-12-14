@@ -48,8 +48,9 @@ describe("MapRecheckLine", () => {
     const segment = await screen.findByTestId("topology-recheck-line");
     expect(segment).toHaveAttribute("data-recheck-state", "due");
     expect(segment).toHaveAccessibleName("2 to recheck · 0 changed after review · 1 needs a decision");
-    // Where the toolbar is narrow the line keeps its count.
+    // Where the toolbar is narrow the line keeps its count: it is the map's entry to Changes and never hides.
     expect(segment).toHaveTextContent(/2 to recheck2$/);
+    expect(segment.className).not.toMatch(/(^|\s)hidden(\s|$)/);
     fireEvent.click(segment);
     expect(state.navigate).toHaveBeenCalledWith({ to: "/$locale/changes/" });
   });
