@@ -116,14 +116,29 @@ function Axis({ scaleMax, t }: { scaleMax: number; t: ImproveT }) {
   );
 }
 
-function GroupHeading({ group, first, scaleMax, headingId, t }: { group: BoardGroup; first: boolean; scaleMax: number; headingId: string; t: ImproveT }) {
+function GroupHeading({
+  group,
+  first,
+  axis,
+  scaleMax,
+  headingId,
+  t,
+}: {
+  group: BoardGroup;
+  first: boolean;
+  /** The first group whose rows are drawn on the share scale carries its labels. */
+  axis: boolean;
+  scaleMax: number;
+  headingId: string;
+  t: ImproveT;
+}) {
   return (
     <div className={cn(ROW_GRID, 'border-b border-[color:var(--color-border-strong)] px-2.5 pb-2', first ? 'pt-0' : 'pt-8')}>
       <h3 id={headingId} className="col-span-2 flex min-w-0 items-baseline text-body-lg font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">
         <span className="min-w-0">{t(`board.group.${group.id}`)}</span>
         <span className="ml-2 tabular-nums text-[color:var(--color-text-tertiary)]">{group.rows.length}</span>
       </h3>
-      {first && group.id !== 'kept' ? <Axis scaleMax={scaleMax} t={t} /> : <span />}
+      {axis ? <Axis scaleMax={scaleMax} t={t} /> : <span />}
       {first ? <span className="self-end text-right text-label text-[color:var(--color-text-tertiary)]">{t('board.axis.window')}</span> : <span />}
     </div>
   );
@@ -303,6 +318,7 @@ export function ImproveBoard({
   const baseId = useId();
   const options = board.groups.flatMap((group) => group.rows.map(rowKey)).filter((key): key is BoardKey => key !== null);
   const tabbable = selected !== null && options.includes(selected) ? selected : (options[0] ?? null);
+  const axisGroup = board.groups.find((group) => group.id !== 'kept');
   return (
     <div
       data-testid="harness-improve-board"
@@ -314,7 +330,7 @@ export function ImproveBoard({
         const interactive = group.id === 'proposals' || group.id === 'kept';
         return (
           <section key={group.id} aria-labelledby={headingId} data-group={group.id} className="flex flex-col">
-            <GroupHeading group={group} first={index === 0} scaleMax={board.scaleMax} headingId={headingId} t={t} />
+            <GroupHeading group={group} first={index === 0} axis={group === axisGroup} scaleMax={board.scaleMax} headingId={headingId} t={t} />
             {group.id === 'kept' ? <KeptLegend t={t} /> : null}
             {group.id === 'notProposed' ? (
               <p data-testid="harness-improve-not-proposed-reason" className="px-2.5 pt-2 pb-1 text-label text-[color:var(--color-text-tertiary)]">

@@ -134,6 +134,12 @@ describe('the board', () => {
     expect(screen.getByTestId('harness-improve-last-facts')).toHaveTextContent('1.2%');
   });
 
+  it('labels the bar on the first group that is not Kept when nothing is proposed', () => {
+    mount(improveStateFixture({ proposals: [], kept: [keptFixture()], measured: [{ kind: 'longCall', share: 0.012, unit: 'minutes' }] }));
+    const below = screen.getByTestId('harness-improve-board').querySelector('[data-group="below"]')!;
+    expect(below).toHaveTextContent(en.harnessImprove.board.axis.bar);
+  });
+
   it('shows the overlap limit and the shared-machine pattern behind its (i)', () => {
     mount(improveStateFixture({ proposals: [OVERLAP_PROPOSAL] }));
     expect(within(detail()).getByTestId('harness-improve-overlap-limit')).toHaveTextContent(en.harnessImprove.kinds.overlap.limit);
