@@ -255,9 +255,13 @@ test('a desk row opens the page at its claim, marked, and the home row returns t
     const [box, view] = await Promise.all([claim.boundingBox(), scroller(page).boundingBox()]);
     return box!.y >= view!.y && box!.y + box!.height <= view!.y + view!.height;
   }).toBe(true);
-  const [markBox, claimBox] = await Promise.all([mark.boundingBox(), claim.boundingBox()]);
-  expect(markBox!.y).toBeLessThanOrEqual(claimBox!.y);
-  expect(markBox!.y + markBox!.height).toBeGreaterThanOrEqual(claimBox!.y + claimBox!.height);
+  // Both boxes from one frame: the reader may still be scrolling to the claim.
+  const { markBox, claimBox } = await claim.evaluate((item) => {
+    const edges = (element: Element) => { const { top, bottom } = element.getBoundingClientRect(); return { top, bottom }; };
+    return { markBox: edges(document.querySelector('[data-reader-claim-mark]')!), claimBox: edges(item) };
+  });
+  expect(markBox.top).toBeLessThanOrEqual(claimBox.top);
+  expect(markBox.bottom).toBeGreaterThanOrEqual(claimBox.bottom);
   // The mark fades and leaves the DOM.
   await expect(mark).toHaveCount(0, { timeout: 5_000 });
 
