@@ -54,13 +54,15 @@ export function buildDocsTreeRecencyIndex(
   return recency;
 }
 
-function label(node: VaultTreeNode): string {
-  return node.title ?? node.name;
-}
+const ownName = (node: VaultTreeNode): string => node.title ?? node.name;
 
 export interface DocsTreeOrder {
   sort: DocsTreeSort;
   group: DocsTreeGroup;
+  /** The name a row shows, which is the name it is sorted by; a node's own name when omitted. */
+  shownName?: (node: VaultTreeNode) => string;
+  /** The reader's language, whose alphabet orders the names. */
+  locale?: string;
   recency?: DocsTreeRecencyIndex;
 }
 
@@ -70,8 +72,10 @@ export interface DocsTreeOrder {
  */
 export function sortDocsTreeNodes(
   nodes: readonly VaultTreeNode[],
-  { sort, group, recency }: DocsTreeOrder,
+  { sort, group, recency, shownName = ownName, locale }: DocsTreeOrder,
 ): VaultTreeNode[] {
+  const names = new Map(nodes.map((node) => [node, shownName(node)]));
+  const { compare } = new Intl.Collator(locale);
   return nodes.toSorted((a, b) => {
     if (a.type !== b.type) {
       const foldersFirst = group === 'folders';
@@ -82,6 +86,6 @@ export function sortDocsTreeNodes(
       const delta = (recency.get(b.path) ?? 0) - (recency.get(a.path) ?? 0);
       if (delta !== 0) return delta;
     }
-    return label(a).localeCompare(label(b), 'ko');
+    return compare(names.get(a)!, names.get(b)!);
   });
 }

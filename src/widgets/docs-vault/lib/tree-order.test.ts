@@ -53,6 +53,13 @@ describe('folder and doc grouping', () => {
     ]);
   });
 
+  it('sorts by the name a row shows, not by the name behind it', () => {
+    const shown: Record<string, string> = { refund: '환불', cart: '장바구니', 'sign-up': '가입' };
+    const rows = [doc('refund', 'refund', 'A refund'), doc('cart', 'cart', 'Cart'), doc('sign-up', 'sign-up', 'Sign up')];
+    const sorted = sortDocsTreeNodes(rows, { sort: 'name', group: 'folders', locale: 'ko', shownName: (node) => shown[node.slug!]! });
+    expect(sorted.map((node) => shown[node.slug!])).toEqual(['가입', '장바구니', '환불']);
+  });
+
   it('does not mutate the input array', () => {
     const before = labels(nodes);
     sortDocsTreeNodes(nodes, { sort: 'name', group: 'folders' });
