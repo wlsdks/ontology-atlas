@@ -5384,7 +5384,10 @@ checksum = "8ee5873ec9cce0195efcb7a4e9507a04cd49aec9c83d0389df45b1ef7ba2e649"
 name = "site-data"
 version = "0.1.0"
 dependencies = [
+ "base64 0.22.1",
+ "confined-files",
  "map-layout",
+ "raw-source-text",
  "serde",
  "serde_json",
  "ttf-parser",

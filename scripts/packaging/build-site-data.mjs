@@ -1,9 +1,13 @@
 #!/usr/bin/env node
 /**
- * Builds the `site-data` program (`src-tauri/crates/site-data`), which answers Flat layout requests
- * and measures title widths for the site build and the tests. The installed app never runs it.
+ * Builds the `site-data` program (`src-tauri/crates/site-data`), which answers Flat layout requests,
+ * measures title widths and reads a source's text for the site build and the tests. The installed app
+ * never runs it.
  *
  *   node scripts/packaging/build-site-data.mjs
+ *   node scripts/packaging/build-site-data.mjs --inputs-digest
+ *                              prints one digest of everything the program is built from and builds
+ *                              nothing; the browser suite keys its cache of the program on it
  *
  * The program is Cargo's own release output, `src-tauri/target/release/site-data`. Its callers
  * refuse it when it is older than a file it is built from (`siteDataRefusal`), so after a
@@ -12,6 +16,7 @@
  * refused forever.
  */
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, statSync, utimesSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -56,6 +61,17 @@ export function siteDataBuildInputs(root) {
   return files.filter((file) => existsSync(file));
 }
 
+/** One SHA-256 over the build inputs, the pinned toolchain and this script, each by path and content. */
+export function siteDataInputsDigest(root) {
+  const digest = createHash('sha256');
+  const files = [...siteDataBuildInputs(root), path.join(root, 'rust-toolchain.toml'), fileURLToPath(import.meta.url)];
+  const named = files.map((file) => [path.relative(root, file).split(path.sep).join('/'), file]);
+  for (const [name, file] of named.sort(([left], [right]) => (left < right ? -1 : 1))) {
+    digest.update(`${name}\0${createHash('sha256').update(readFileSync(file)).digest('hex')}\n`);
+  }
+  return digest.digest('hex');
+}
+
 /**
  * Why the program at `root` must not answer, naming the build command, or null when it is at least
  * as new as every file it is built from. One stat per input.
@@ -92,7 +108,8 @@ function build(root) {
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
-    build(process.cwd());
+    if (process.argv.includes('--inputs-digest')) console.log(siteDataInputsDigest(process.cwd()));
+    else build(process.cwd());
   } catch (error) {
     console.error(`✖ ${error instanceof Error ? error.message : String(error)}`);
     process.exit(1);

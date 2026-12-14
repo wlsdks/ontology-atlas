@@ -10,6 +10,7 @@ mod read_units;
 mod source_format;
 mod source_outline;
 mod source_passage;
+mod source_reply;
 mod unit_sink;
 mod unit_window;
 mod units_error;
@@ -23,6 +24,9 @@ pub use read_units::{read_units, CitableUnits};
 pub use source_format::SourceFormat;
 pub use source_outline::{read_source_outline, OutlineHeading, OutlineSheet, SourceOutline};
 pub use source_passage::{read_source_passage, PassageState, SourcePassage};
+pub use source_reply::{
+    refuse_past_limit, reply_for, SourceFile, SourceRefusal, SourceReply, SOURCE_MAX_BYTES,
+};
 pub use unit_window::{UnitWindow, DEFAULT_UNIT_LIMIT, MAX_UNIT_LIMIT, MAX_WINDOW_CHARS};
 pub use units_error::UnitsError;
 pub use whole_source::{
