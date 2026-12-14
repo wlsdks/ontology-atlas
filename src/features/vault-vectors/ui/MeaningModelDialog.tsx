@@ -149,8 +149,9 @@ export function MeaningModelDialog({ open, rootPath, guided = false, onStarted, 
             <h2 id={titleId} className="text-title font-[var(--font-weight-strong)] leading-title text-[color:var(--color-text-primary)]">{t(guided ? 'setup' : 'dialogTitle')}</h2>
             {wizardStep ? <div className="mt-2"><WizardSteps at={wizardStep} /></div> : (
               <p className="mt-1 max-w-[70ch] text-body leading-body text-[color:var(--color-text-secondary)]" data-testid="meaning-setup-lead">
+                {t('lead')}
                 {/* The count is known only once the folder is read: its sentence keeps its place until then. */}
-                {t.rich('lead', { files: probe?.files ?? 0, reads: (chunks) => (unreadable ? null : <span className={probe ? undefined : 'invisible'}>{chunks}</span>) })}
+                {unreadable ? null : <span className={cn('block', !probe && 'invisible')}>{t('leadReads', { files: probe?.files ?? 0 })}</span>}
               </p>
             )}
           </div>
