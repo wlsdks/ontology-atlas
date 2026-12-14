@@ -27,8 +27,8 @@ const RUNNERS = new Set([
   'pnpm', 'npm', 'npx', 'yarn', 'bun', 'bunx', 'node', 'deno', 'cargo', 'make', 'go', 'python', 'python3', 'uv',
   'tsc', 'eslint', 'vitest', 'jest', 'playwright', 'tauri', 'bash', 'sh', 'tsx',
 ]);
-const SETUP_WORDS = new Set(['install', 'corepack', 'rustup', 'apt-get', 'mkdir', 'chmod', 'touch', 'rm', 'cd', 'echo', 'printf', 'git']);
-const SETUP_SUBCOMMANDS = new Set(['install', 'i', 'ci', 'add', 'remove', 'store', 'config', 'setup', 'env', 'fetch', 'sync', 'venv', 'pip', 'cache', '--version', '-v', '-V', '--help']);
+const SETUP_WORDS = new Set(['install', 'corepack', 'rustup', 'apt-get', 'apt', 'mkdir', 'chmod', 'touch', 'rm', 'cd', 'echo', 'printf', 'git']);
+const SETUP_SUBCOMMANDS = new Set(['install', 'i', 'ci', 'add', 'remove', 'store', 'config', 'setup', 'env', 'fetch', 'sync', 'venv', 'pip', 'cache', 'version', '-version', '--version', '-v', '-V', '--help']);
 /** Shell builtins and utilities that move or print data; none of them is a check. */
 const SHELL_UTILITIES = new Set([
   'set', 'export', 'unset', 'break', 'continue', 'local', 'declare', 'readonly', 'shift', 'trap', 'exit', 'return', 'true', 'false', ':', 'test',
@@ -36,11 +36,28 @@ const SHELL_UTILITIES = new Set([
   'grep', 'sed', 'awk', 'jq', 'yq', 'tee', 'head', 'tail', 'sort', 'uniq', 'ls', 'cp', 'mv', 'ln', 'find', 'wc', 'tr', 'cut',
   'curl', 'wget', 'gh', 'tar', 'zip', 'unzip', 'gzip', 'sleep', 'date', 'env', 'which', 'command', 'type', 'basename',
   'dirname', 'realpath', 'readlink', 'pwd', 'pushd', 'popd', 'shasum', 'sha256sum', 'base64', 'printenv', 'uname', 'kill',
+  'mktemp', 'nproc', 'seq', 'expr', 'let', 'shopt', 'ulimit',
 ]);
 /** A word that can name a program; an expression, a glob or a case pattern cannot. */
 const PROGRAM_NAME = /^[A-Za-z0-9_./][A-Za-z0-9_./+-]*$/;
 const PREFIX_KEYWORDS = new Set(['if', 'then', 'else', 'elif', 'do', 'while', 'until', '!', 'time', 'exec', '{', 'sudo', 'nohup']);
 const XARGS_FLAGS_WITH_VALUE = new Set(['-n', '-I', '-P', '-L', '-d', '-E', '-s']);
+/** Wrappers that run the program after their own flags; each maps to its flags that take a value. */
+const WRAPPER_FLAGS_WITH_VALUE = new Map([
+  ['xargs', XARGS_FLAGS_WITH_VALUE],
+  ['env', new Set(['-u', '-C', '-S'])],
+  ['timeout', new Set(['-s', '-k', '--signal', '--kill-after'])],
+  ['xvfb-run', new Set(['-e', '-f', '-n', '-p', '-s', '-w'])],
+]);
+/** Words before a case arm's `)`, when a pattern is due: after `case … in` and after `;;`. */
+const CASE_ARM_END = /^;(?:;&?|&)/;
+/** `name=(…)` or `name+=(…)`: an array literal, never a subshell. */
+const ARRAY_ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*(?:\[[^\]]*\])?\+?=$/;
+/** A substitution whose output is a value: assigned, or printed by these. */
+const VALUE_PRINTERS = new Set(['echo', 'printf']);
+const INLINE_NODE_FLAGS = new Set(['-p', '--print', '-e', '--eval']);
+/** A function's quoted argument that reads as one plain command (`'pytest -q'`), not a pattern or a path. */
+const WRAPPED_PROGRAM = /^\s*[A-Za-z][\w.+-]*(?:\s[^|&;()<>`$]*)?$/;
 const SCRIPT_FILE = /\.(?:sh|bash|mjs|cjs|js|ts|mts|py)$/;
 const ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*=/;
 const REDIRECT = /^(?:\d*|&)(?:>>?|<)/;
@@ -51,7 +68,7 @@ function isScriptPath(word: string): boolean {
 }
 
 /** Reads `text` into commands appended to `out`; `depth` counts quoted and substituted levels. */
-function scan(text: string, depth: number, out: ShellCommand[], functions: ReadonlySet<string>): void {
+function scan(text: string, depth: number, out: ShellCommand[], functions: ReadonlySet<string>, inValue = false): void {
   let index = 0;
   let words: Word[] = [];
   let raw = '';
@@ -60,6 +77,7 @@ function scan(text: string, depth: number, out: ShellCommand[], functions: Reado
   let quotedParts = 0;
   let substitutions: string[] = [];
   const heredocs: string[] = [];
+  let casePatternDue = false;
 
   const append = (wordRaw: string, wordValue: string, quoted: boolean, advance: number) => {
     raw += wordRaw;
@@ -71,11 +89,16 @@ function scan(text: string, depth: number, out: ShellCommand[], functions: Reado
 
   const endWord = () => {
     if (raw === '') return;
+    if (casePatternDue && words.length === 0 && raw === 'esac') casePatternDue = false;
     words.push({ raw, value, wholeQuoted: parts === 1 && quotedParts === 1 });
     raw = '';
     value = '';
     parts = 0;
     quotedParts = 0;
+    if (words.length === 3 && words[0].raw === 'case' && words[2].raw === 'in') {
+      words = [];
+      casePatternDue = true;
+    }
   };
 
   const endSegment = () => {
@@ -84,9 +107,14 @@ function scan(text: string, depth: number, out: ShellCommand[], functions: Reado
     const inner = substitutions;
     words = [];
     substitutions = [];
-    if (segment.length > 0) readSegment(segment, depth, out, functions);
-    if (depth < MAX_NESTING) for (const substitution of inner) scan(substitution, depth + 1, out, functions);
+    if (segment.length > 0) readSegment(segment, depth, out, functions, inValue);
+    const valueOnly = segment.length > 0 && (VALUE_PRINTERS.has(segment[0].raw) || segment.every((word) => !word.wholeQuoted && ASSIGNMENT.test(word.raw)));
+    if (depth < MAX_NESTING) for (const substitution of inner) scan(substitution, depth + 1, out, functions, valueOnly);
   };
+
+  /** Arithmetic (`((…))`, `for ((…))`, `if ((…))`) is never a command. */
+  const opensArithmetic = () =>
+    text[index + 1] === '(' && raw === '' && words.every((word) => PREFIX_KEYWORDS.has(word.raw) || word.raw === 'for');
 
   /** The index of the `closer` matching the opener at `open`; quoted text inside `$(…)` is skipped. */
   const closeGroup = (open: number, opener: string, closer: string): number => {
@@ -198,6 +226,25 @@ function scan(text: string, depth: number, out: ShellCommand[], functions: Reado
     } else if (char === '#' && raw === '') {
       const newline = text.indexOf('\n', index);
       index = newline === -1 ? text.length : newline;
+    } else if (casePatternDue && (char === '|' || char === ')' || (char === '(' && raw === '' && words.length === 0))) {
+      endWord();
+      if (char === ')') {
+        words = [];
+        substitutions = [];
+        casePatternDue = false;
+      }
+      index += 1;
+    } else if (char === ';' && CASE_ARM_END.test(text.slice(index, index + 3))) {
+      endSegment();
+      index += CASE_ARM_END.exec(text.slice(index, index + 3))![0].length;
+      casePatternDue = true;
+    } else if (char === '(' && opensArithmetic()) {
+      words = [];
+      index = closeGroup(index, '(', ')') + 1;
+    } else if (char === '(' && ARRAY_ASSIGNMENT.test(raw)) {
+      const end = closeGroup(index, '(', ')');
+      const literal = text.slice(index, end + 1);
+      append(literal, literal, false, literal.length);
     } else if (char === ';' || char === '|' || char === '(' || char === ')') {
       endSegment();
       index += 1;
@@ -240,11 +287,13 @@ function withoutPrefixes(words: readonly Word[]): Word[] {
     const word = words[start];
     if (!word.wholeQuoted && ASSIGNMENT.test(word.raw)) start += 1;
     else if (PREFIX_KEYWORDS.has(word.raw)) start += 1;
-    else if (word.raw === 'xargs') {
+    else if (WRAPPER_FLAGS_WITH_VALUE.has(word.raw)) {
+      const withValue = WRAPPER_FLAGS_WITH_VALUE.get(word.raw)!;
       start += 1;
       while (start < words.length && words[start].value.startsWith('-')) {
-        start += XARGS_FLAGS_WITH_VALUE.has(words[start].value) ? 2 : 1;
+        start += withValue.has(words[start].value) ? 2 : 1;
       }
+      if (word.raw === 'timeout') start += 1;
     } else break;
   }
   const kept: Word[] = [];
@@ -265,16 +314,30 @@ function firstArgument(words: readonly string[]): string | undefined {
 
 function isSetup(words: readonly string[]): boolean {
   if (SETUP_WORDS.has(words[0])) return true;
+  if ((words[0] === 'docker' && words[1] === 'compose') || words[0] === 'docker-compose') return true;
   if (words[0] === 'yarn' && words.length === 1) return true;
   const argument = firstArgument(words);
   return SETUP_SUBCOMMANDS.has(words[1]) || (argument !== undefined && SETUP_SUBCOMMANDS.has(argument) && words[0] !== 'node');
 }
 
-function readSegment(segment: readonly Word[], depth: number, out: ShellCommand[], functions: ReadonlySet<string>): void {
+/** `curl … | bash`, `python3 - <<EOF`: the program reads its code from input, which is no check Atlas can name. */
+function readsCodeFromInput(values: readonly string[]): boolean {
+  if (!FILE_RUNNERS.has(values[0])) return false;
+  const rest = values.slice(1);
+  if (rest.includes('-')) return true;
+  return (values[0] === 'bash' || values[0] === 'sh') && (rest.includes('-s') || rest.every((word) => word.startsWith('-') && word !== '-c'));
+}
+
+/** `X=$(node -p …)` or `echo "v=$(node -e …)"`: inline code that computes a value. */
+function computesValue(values: readonly string[]): boolean {
+  return values[0] === 'node' && nodeFlags(values).some((flag) => INLINE_NODE_FLAGS.has(flag));
+}
+
+function readSegment(segment: readonly Word[], depth: number, out: ShellCommand[], functions: ReadonlySet<string>, inValue: boolean): void {
   const words = withoutPrefixes(segment);
   if (words.length === 0) return;
   const values = words.map((word) => word.value);
-  if (SETUP_WORDS.has(values[0])) return;
+  if (SETUP_WORDS.has(values[0]) || readsCodeFromInput(values) || (inValue && computesValue(values))) return;
   const command = { written: words.map((word) => word.raw).join(' '), words: values };
   if (RUNNERS.has(values[0]) || isScriptPath(values[0])) {
     if (!isSetup(normalizeCommandWords(values))) out.push(command);
@@ -285,12 +348,23 @@ function readSegment(segment: readonly Word[], depth: number, out: ShellCommand[
    * quoted word may be plain text (`[ "$A" != "success" ]`), so only a known runner counts there.
    */
   const quoted: ShellCommand[] = [];
-  if (depth < MAX_NESTING) for (const word of words) if (word.wholeQuoted) scan(word.value, depth + 1, quoted, functions);
-  out.push(...quoted.filter((inner) => RUNNERS.has(inner.words[0]) || isScriptPath(inner.words[0])));
-  /* Any other program (`pytest`, `./gradlew test`) is a command Atlas cannot judge, unless it wraps one. */
-  if (quoted.length === 0 && !SHELL_UTILITIES.has(values[0]) && !functions.has(values[0]) && PROGRAM_NAME.test(values[0]) && !isSetup(values)) {
-    out.push(command);
+  const wrapper = functions.has(values[0]);
+  if (depth < MAX_NESTING) {
+    for (const word of words) {
+      if (!word.wholeQuoted) continue;
+      const inner: ShellCommand[] = [];
+      scan(word.value, depth + 1, inner, functions);
+      const program = wrapper && WRAPPED_PROGRAM.test(word.value);
+      quoted.push(...inner.filter((command) => RUNNERS.has(command.words[0]) || isScriptPath(command.words[0]) || (program && isOtherProgram(command.words))));
+    }
   }
+  out.push(...quoted);
+  /* Any other program (`pytest`, `./gradlew test`) is a command Atlas cannot judge, unless it wraps one. */
+  if (quoted.length === 0 && !wrapper && isOtherProgram(values)) out.push(command);
+}
+
+function isOtherProgram(values: readonly string[]): boolean {
+  return !SHELL_UTILITIES.has(values[0]) && !SETUP_WORDS.has(values[0]) && PROGRAM_NAME.test(values[0]) && !isSetup(values);
 }
 
 /** `name() {` or `function name`: a call to one runs the script's own text, never another program. O(length). */
@@ -427,13 +501,22 @@ function scriptFile(tokens: readonly string[]): NamedAt | null {
   return file !== undefined && (file.includes('/') || SCRIPT_FILE.test(file)) ? { name: stripDotSlash(file), end: index + 1 } : null;
 }
 
+const MAKE_FLAGS_WITH_VALUE = new Set(['-C', '-f', '-I', '-o', '-W', '--directory', '--file', '--makefile', '--include-dir']);
+
+/** The first make goal: flag values (`-C sub`, `-j 4`) and variable assignments (`ARGS=x`) are not goals. */
 function makeTarget(tokens: readonly string[]): NamedAt | null {
   if (tokens[0] !== 'make') return null;
-  const target = tokens.findIndex((word, index) => index > 0 && !word.startsWith('-'));
-  return target === -1 ? { name: 'make', end: 1 } : { name: `make ${tokens[target]}`, end: target + 1 };
+  let index = 1;
+  while (index < tokens.length) {
+    const word = tokens[index];
+    if (MAKE_FLAGS_WITH_VALUE.has(word) || (word === '-j' && /^\d+$/.test(tokens[index + 1] ?? ''))) index += 2;
+    else if (word.startsWith('-') || word.includes('=')) index += 1;
+    else return { name: `make ${word}`, end: index + 1 };
+  }
+  return { name: 'make', end: 1 };
 }
 
-const BUILD_SCRIPT = /(?:^|:)build(?:-|$)/;
+const BUILD_SCRIPT = /(?:^|:)build(?:[-:]|$)/;
 
 /** A build compiles and checks nothing by its shape: `cargo build`, `go build`, a `build` package script. */
 function isBuild(tokens: readonly string[], script: NamedAt | null): boolean {

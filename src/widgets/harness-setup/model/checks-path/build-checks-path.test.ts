@@ -170,6 +170,19 @@ describe('buildChecksPath', () => {
     expect(rowsOf(undeclared, 'scripts').map((row) => (row.kind === 'command' ? row.command.name : row.kind))).toContain('classify-change.mjs');
   });
 
+  it('lists in Push a program outside the tool table that a pull request job matches there', () => {
+    const matched = buildChecksPath(
+      input({
+        gitHookTexts: new Map([['pre-push', '#!/bin/sh\npytest -q\ngo build ./...\n']]),
+        workflowTexts: new Map([['.github/workflows/ci.yml', 'on: pull_request\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - run: pytest -q\n']]),
+      }),
+    );
+    const push = stage(matched, 'push');
+    expect(rowsOf(push, 'scripts').map((row) => (row.kind === 'command' ? row.command.written : row.kind))).toEqual(['pytest -q']);
+    expect(push.count).toBe(1);
+    expect(rowsOf(stage(matched, 'pullRequest'), 'local')).toHaveLength(1);
+  });
+
   it('gives every row a distinct id within its stage', () => {
     for (const found of path.stages) {
       const ids = found.groups.flatMap((group) => group.rows.map((row) => row.id));

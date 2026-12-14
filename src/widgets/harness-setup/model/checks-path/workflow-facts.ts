@@ -146,15 +146,20 @@ function splitTopLevel(text: string, operator: '&&' | '||'): string[] {
 }
 
 /**
- * `((a))` reads `a`; `(a) || (b)` stays. One pass pairs each `(` with its `)`, then the outer layers
- * peel from both ends at once: O(length). `work.scanned` counts the characters read, for its test.
+ * `((a))` reads `a`; `(a) || (b)` stays. One pass pairs each `(` with its `)` outside `'…'`, then
+ * the outer layers peel from both ends at once: O(length). `work.scanned` counts the characters read, for its test.
  */
 export function withoutOuterParens(text: string, work: { scanned: number } = { scanned: 0 }): string {
   const closerOf = new Int32Array(text.length).fill(-1);
   const open: number[] = [];
   for (let index = 0; index < text.length; index += 1) {
     work.scanned += 1;
-    if (text[index] === '(') open.push(index);
+    if (text[index] === "'") {
+      const close = text.indexOf("'", index + 1);
+      const end = close === -1 ? text.length - 1 : close;
+      work.scanned += end - index;
+      index = end;
+    } else if (text[index] === '(') open.push(index);
     else if (text[index] === ')' && open.length > 0) closerOf[open.pop()!] = index;
   }
   const isSpace = (index: number) => /\s/.test(text[index]);
