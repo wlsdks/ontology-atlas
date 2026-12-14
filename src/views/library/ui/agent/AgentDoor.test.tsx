@@ -23,7 +23,7 @@ function renderIn(locale: "en" | "ko", node: React.ReactNode) {
 }
 
 describe("the door out of a blocked step", () => {
-  it("goes to the agents destination and wears the rail's own word for it", async () => {
+  it("goes to the coding-agents tab and wears the rail's own word for it", async () => {
     await renderIn("ko", <AgentDoor />);
     const door = screen.getByTestId("library-agent-door");
     /*
@@ -34,9 +34,10 @@ describe("the door out of a blocked step", () => {
     /*
      * Locale-prefixed, because the router's `Link` keeps the screen's `$locale` — `/ko/agents/`,
      * not `/agents/`. Asserting the prefix is the point: a plain anchor here would drop the
-     * locale and bounce the person through a redirect.
+     * locale and bounce the person through a redirect. The tab is named, since a plain arrival
+     * lands on MCP for a folder no agent reads yet.
      */
-    expect(door.getAttribute("href")).toBe("/ko/agents/");
+    expect(door.getAttribute("href")).toBe("/ko/agents/?tab=agents");
   });
 
   it("is one control, not a sentence", async () => {

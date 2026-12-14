@@ -2,14 +2,15 @@ import { useTranslations } from "use-intl";
 
 import { Link } from '@/shared/ui/routing/link';
 import { cn } from "@/shared/lib/cn";
-import { DESTINATION_ADDRESS } from "@/shared/config/destinations";
+import { AGENTS_CHAT_ADDRESS } from "@/shared/config/destinations";
 import { buttonVariants } from "@/shared/ui";
 import { controlClass } from "@/shared/ui/control-class";
 
 /**
  * The label is `navRail.agents`, the rail's own word, so the door and the rail tile are visibly one
  * door. It repairs only the coding-agent clause of `stage.blockedNoAgent`, not the local-address
- * clause. Absent on the web.
+ * clause, so it opens the coding-agents tab by name: a plain arrival at Agents lands on MCP for a
+ * folder no agent reads yet. Absent on the web.
  */
 export function AgentDoor({
   testId,
@@ -26,7 +27,7 @@ export function AgentDoor({
   if (variant === "link") {
     return (
       <Link
-        {...DESTINATION_ADDRESS.agents}
+        {...AGENTS_CHAT_ADDRESS}
         data-testid={testId ?? "library-agent-door"}
         className={controlClass({
           shape: "link",
@@ -41,7 +42,7 @@ export function AgentDoor({
   }
   return (
     <Link
-      {...DESTINATION_ADDRESS.agents}
+      {...AGENTS_CHAT_ADDRESS}
       data-testid={testId ?? "library-agent-door"}
       /*
        * `outline`, not `primary`: the press this stands beside is refused, and the way
