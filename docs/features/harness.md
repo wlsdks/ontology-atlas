@@ -332,8 +332,8 @@ of each with the base branch, at most 200 in one read, and the tab lists only th
   same files and still merge are one closed line; pairs that were not compared say why, and
   **Compare again** goes on with the ones past the limit. With no collision, the compared branches
   are listed instead, each with its folder, the agent at work there if known, its commits ahead of
-  the base branch and that it has no conflict with the base (`compared`, filled from Workshop's
-  snapshot). The sentence says one branch was compared with the base branch, or several with each
+  the base branch and that it has no conflict with the base, or, when its pair with the base was
+  not compared, that it was not (`compared`, filled from Workshop's snapshot). The sentence says one branch was compared with the base branch, or several with each
   other and with the base branch.
 - **Copy note** puts a note for one branch's session on the clipboard, only on the press
   (`conflictNote`, `src/views/architecture/ui/conflicts/conflict-note.ts`): the other branch and its

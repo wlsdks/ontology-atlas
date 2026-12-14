@@ -59,6 +59,7 @@
   "compared": {
     "title": "比較したブランチ",
     "clean": "{base}とのコンフリクトなし",
+    "notCompared": "{base}とは未比較",
     "ahead": "先行コミット{count}"
   },
   "nothing": {
