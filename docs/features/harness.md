@@ -91,8 +91,11 @@ no logos two letters stand in), and the size or the warning. Only Context names 
 (`harness.table.*`), and there a group whose rows all have the same readers draws their marks
 once on its heading line. A lone permission-rule file's row names deny, ask and allow, zeros
 too.
-Context lists each group's largest file first and selects the largest on arrival without moving
-the page. The right column is the selected row's evidence;
+Context lists each group's largest file first. On arrival a section tab selects its first problem,
+else the top row of its first group (on Context, that group's largest file), without moving the
+page. Context's per-tool load sits under the visible caption `harness.sessionRead`; Claude Code
+counts its always-loaded rules even with no `CLAUDE.md`, and Codex's 32 KiB note
+(`harness.context.limitInfo`) is in the title's (i), so each title carries one (i). The right column is the selected row's evidence;
 arrow keys, Home and End move the selection, and the right column follows.
 
 **Problems are decided only by the model** (`buildHarnessSetup`). Two kinds count: a hook script a
@@ -102,7 +105,8 @@ its default 32 KiB `project_doc_max_bytes` (`harness.problemCodexCap`). A tab ho
 in its problems block (`harness.problems.title`) with `harness.problems.show`, which selects its
 row, and carries the warning dot. With none, nothing is drawn: no "all good" banner. Hooks in this
 computer's own settings (User, Managed, System) are normal, not a problem: Guardrails names them in
-one quiet line under its lead (`harness.guardrails.outside`) whose Show selects the first.
+one quiet line under its lead (`harness.scopes.outsideHooks`) whose `harness.scopes.outsideShow`
+selects the first.
 
 | Section | Groups |
 |---|---|
@@ -148,20 +152,26 @@ scope") reads the User, Project, Local and Managed files of Claude Code and the 
 System files of Codex, plus any file picked with `harness.scopes.another.action`. The list then groups
 a category's hooks under one heading line per file, which stays in view while its rows scroll: the
 reach in words ("this repository, shared with the team", "this computer, every repository"), the
-tool's mark and name, a help mark that opens the popup on that scope (where the tool's own scope
-name, such as Project or User, appears), and the path at the right. The repository's files come
+tool's mark and name, the scope's name, which opens the popup on that scope (where the tool's own
+scope name, such as Project or User, appears), and the path at the right. On Context and
+Guardrails the repository's files (shared and local) are one heading and each file outside it
+keeps its own. A row there is one script on one event across tools (`parityPlaces`), with a mark
+per tool that runs it and a dashed mark, titled `harness.scopes.parity.absent`, for a tool of that
+heading that does not. Its detail lists each tool's event and matchers as written and its settings
+file (`harness.scopes.label.tools`), or `harness.scopes.parity.notCalled`. Checks keeps one heading
+per file. The repository's files come
 first, then User, then Managed and System. Entries of one file that run the same command on the
 same event are one row (`mergeHookRows`): Codex lists a shell guard under `Bash`, `exec_command`
 and `functions.exec_command`, so this repository's 13 Codex entries are five rows, and every
 count follows the rows. A row is one line: the script's name, when it runs in a few plain words
-(`harness.scopes.whenShort.*`, plus `harness.scopes.timesInSettings` when the file gives it more
-than one entry), a missing script or a tag (a hook two files define carries
+(`harness.scopes.whenShort.*`), a missing script or a tag (a hook two files define carries
 `harness.scopes.tag.twoFilesClaude` or `harness.scopes.tag.twoFilesCodex`), and its folder only
 when it differs from the file's other rows. The event and every matcher as written are the row's
 title and wait in the detail. A file that is not valid JSON or cannot be opened keeps its heading
 with the reason. On Guardrails under the lead, and on Checks atop
 the Edit stage's list, one quiet line counts the hooks listed under this computer's own settings
-(`harness.guardrails.outside`) and says which group holds them, with Show, which selects the first.
+(`harness.scopes.outsideHooks`) and says which group holds them, with
+`harness.scopes.outsideShow`, which selects the first.
 The detail for a hook opens with one plain sentence of when it runs and what it may stop, built
 from its event and matcher (`lib/hook-sentence.ts`), then who it applies to, and whether the script
 it calls is on disk; the event, the settings file, how files combine and the config excerpt sit in
@@ -195,7 +205,10 @@ entry under the hook's own event whose command runs that script as the scan reso
 permission rule or another event naming the same file. Invisible and bidirectional control
 characters are drawn as their code points, a line is cut past 2,000 characters, and at most 400
 lines around the marked one are drawn, the rest counted above and below. The code scrolls on its
-own, centred on that line. Any other item reads as its facts: the file name over its path, one
+own, centred on that line. Any other item reads as its facts: the file name, over its path only when no preview below names
+it (a skill reads as its folder name, its frontmatter `description` as a quote with
+`harness.skillReadOnUse` and its SKILL.md size, which is also the row's size, the folder's total
+as `harness.skillFolderSize`, and its file behind `harness.fileRaw`), one
 sentence of when it is read where its group decides that for every tool (`lib/read-when.ts`;
 left out otherwise), the size, the tools that read it (each claim cited where a tool's
 documentation was checked), the status with its explanation as text and the declaring text for a
@@ -305,15 +318,19 @@ of each with the base branch, at most 200 in one read, and the tab lists only th
   a pair with a branch nobody works on (no agent, no commit for seven days) is listed last under its
   own small heading and not counted, though the page's heading counts it. `?view=conflicts` with one worktree says there is nothing to compare
   (`harnessConflicts.one.*`). Arrival and the rail's number stay Improve's.
-- **The page.** Heading, when the branches were compared and **Compare again**, then the pairs on
-  the left and the selected pair on the right, wider here than on the other tabs because it holds
+- **The page.** Heading and the time of the comparison alone; **Compare again** sits in the page
+  header's actions. Then the pairs on the left and the selected pair on the right, wider here than on the other tabs because it holds
   code: each side's branch, folder and agent, then per file both sides' lines, the text before both
   and each side's commit subjects. An excerpt is eight lines, with Show all for the rest of the 40
   the read sends of one text, named with how many there are. A file too large to show, or one the
   repository names its own merge program for, is named without lines. Merge programs the repository
   names are never run; those of the person's own Git settings are. Pairs that change the
   same files and still merge are one closed line; pairs that were not compared say why, and
-  **Compare again** goes on with the ones past the limit.
+  **Compare again** goes on with the ones past the limit. With no collision, the compared branches
+  are listed instead, each with its folder, the agent at work there if known, its commits ahead of
+  the base branch and that it has no conflict with the base (`compared`, filled from Workshop's
+  snapshot). The sentence says one branch was compared with the base branch, or several with each
+  other and with the base branch.
 - **Copy note** puts a note for one branch's session on the clipboard, only on the press
   (`conflictNote`, `src/views/architecture/ui/conflicts/conflict-note.ts`): the other branch and its
   folder, the lines, the reasons and what to do, at most 200 lines. Its first line says that quoted
