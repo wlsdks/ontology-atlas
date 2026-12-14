@@ -517,7 +517,7 @@
     "path": {
       "aria": "변경을 검사하는 단계",
       "local": "이 컴퓨터",
-      "ci": "GitHub (CI)",
+      "ci": "GitHub에서 (CI)",
       "stage": {
         "edit": {
           "name": "편집",

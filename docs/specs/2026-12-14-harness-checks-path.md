@@ -237,7 +237,7 @@ because this draft lives outside the repository. The lead writes them when the s
 | `checks.title` (unchanged) | heading | What checks the work after an agent acts |
 | `checks.lead` (changed) | under it | Select a stage to see what runs there. Atlas only reads these files. |
 | `checks.path.local` | zone | This computer |
-| `checks.path.ci` | zone | GitHub (CI) | GitHub (CI) |
+| `checks.path.ci` | zone | GitHub (CI) |
 | `checks.path.stage.edit.name` / `.when` | stage / heading | Edit / Runs after an edit or when a reply ends. |
 | `checks.path.stage.commit.name` / `.when` | stage / heading | Commit / Runs when you commit. |
 | `checks.path.stage.push.name` / `.when` | stage / heading | Push / Runs before commits leave this computer. A failure stops the push. |
