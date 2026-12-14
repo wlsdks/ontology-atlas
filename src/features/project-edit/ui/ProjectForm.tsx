@@ -6,7 +6,7 @@ import {
   type FormEvent,
   type ReactNode,
 } from "react";
-import { useTranslations } from "use-intl";
+import { useLocale, useTranslations } from "use-intl";
 
 import { useFailureSentence } from "@/shared/lib/failures/use-failure-sentence";
 import type { FailureCopy } from "@/shared/lib/failures/use-failure-sentence";
@@ -16,6 +16,7 @@ import { slugify } from "@/shared/lib/vault-document/slugify";
 import { controlClass } from "@/shared/ui";
 import {
   computeSuggestedDependencies,
+  projectDisplayName,
   wouldCreateDependencyCycle,
   type ProjectInput,
   type Project,
@@ -42,7 +43,7 @@ import {
   TagsStackFields,
   type ProjectFormBinding,
 } from "./project-form-fields";
-import { ActionRow, DangerRow, EditSaveBand } from "./project-form-action-rows";
+import { CreateActionRow, DangerRow, EditSaveBand, StickySaveSeat } from "./project-form-action-rows";
 import { ErrorBanner, WriteDisabledBanner } from "./project-form-banners";
 import { ProjectFormPreview } from "./ProjectFormPreview";
 import { ProjectFormSectionNav } from "./ProjectFormSectionNav";
@@ -104,6 +105,7 @@ export function ProjectForm({
   openVaultAction,
 }: Props) {
   const t = useTranslations("settings.projectForm");
+  const locale = useLocale();
   const failureSentence = useFailureSentence();
   const reducedMotion = usePrefersReducedMotion();
   const { categories, statuses, getCategory, getStatus, categoryLabel, statusLabel } =
@@ -351,6 +353,8 @@ export function ProjectForm({
     />
   );
 
+  const shownName = initialProject && projectDisplayName(initialProject, locale);
+  const localizedName = mode === "edit" && shownName && shownName !== initialProject.name ? shownName : null;
   const nameField = (
     <NameField
       form={form}
@@ -358,6 +362,7 @@ export function ProjectForm({
         setValue("name", v);
         syncSlugFromName(v);
       }}
+      localizedName={localizedName}
     />
   );
 
@@ -412,9 +417,8 @@ export function ProjectForm({
   );
   const errorBanner = <ErrorBanner globalError={globalError} errors={errorsOutOfSight} />;
 
-  const actionRow = (
-    <ActionRow
-      mode={mode}
+  const createActionRow = (
+    <CreateActionRow
       submitting={submitting}
       deleting={deleting}
       writeDisabled={writeDisabled}
@@ -489,7 +493,7 @@ export function ProjectForm({
       </CreateExtras>
       ) : null}
 
-      {actionRow}
+      {createActionRow}
     </form>
   );
 
@@ -497,20 +501,19 @@ export function ProjectForm({
     <form onSubmit={handleSubmit} className="flex flex-col gap-6">
       {writeDisabledBanner}
 
-      <EditSaveBand
-        mode={mode}
-        isDuplicate={isDuplicate}
-        isDirty={isDirty}
-        submitting={submitting}
-        deleting={deleting}
-        writeDisabled={writeDisabled}
-        onCancel={onCancel}
-        onChooseBehavior={chooseBehavior}
-      />
+      <StickySaveSeat>
+        <EditSaveBand
+          isDirty={isDirty}
+          submitting={submitting}
+          deleting={deleting}
+          writeDisabled={writeDisabled}
+          onCancel={onCancel}
+          onChooseBehavior={chooseBehavior}
+        />
+        {errorBanner}
+      </StickySaveSeat>
 
       <ProjectFormSectionNav />
-
-      {errorBanner}
 
       <FormSection
         id="project-form-basics"
@@ -548,12 +551,10 @@ export function ProjectForm({
         description={t("sections.networkDetailedDescription")}
         isOpen={sectionOpen["project-form-network"]}
         onToggle={() => toggleSection("project-form-network")}
-        helperBadge={t("sections.helperBadgeAfterSave")}
         collapseLabel={t("sections.collapseLabel")}
         expandLabel={t("sections.expandLabel")}
       >
         {dependenciesField}
-        {/* No screenshot uploader: images live inline in Markdown or as vault assets. */}
       </FormSection>
 
       <FormSection
@@ -568,8 +569,6 @@ export function ProjectForm({
       >
         {operationsFields}
       </FormSection>
-
-      {actionRow}
 
       {onDelete && (
         <DangerRow submitting={submitting} deleting={deleting} onDelete={handleDelete} />

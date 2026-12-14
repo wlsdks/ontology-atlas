@@ -151,14 +151,11 @@
     "eyebrowEdit": "プロジェクトを編集",
     "titleNew": "新規プロジェクト",
     "titleDuplicate": "複製を作成 · {name}",
-    "headerSubtitle": "基本情報・つながり・スクリーンショット・詳細な説明を一か所で整理する編集画面です。",
     "dirtyBadge": "未保存",
     "openPublicAria": "詳細ページを新しいタブで開く",
     "openPublicLabel": "詳細ページを見る",
     "duplicateLabel": "複製",
     "savedNotice": "保存しました。ここで整え続けることも、詳細ページを開いて結果をすぐ確認することもできます。",
-    "publicCompanionEyebrow": "詳細ページと並行して作業",
-    "publicCompanionDesc": "編集中でも、詳細ページとリンク先の文書を開いて、実際の見え方を確認できます。変更は、保存して開き直すとすぐ反映されます。",
     "headerSubtitleCreate": "名前と一行の説明があれば作れます。ほかは後からで構いません。"
   }
 }

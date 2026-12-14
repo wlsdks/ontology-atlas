@@ -151,14 +151,11 @@
     "eyebrowEdit": "프로젝트 편집",
     "titleNew": "새 프로젝트",
     "titleDuplicate": "복제본 만들기 · {name}",
-    "headerSubtitle": "기본 정보, 연결 관계, 스크린샷과 상세 설명을 한 번에 정리하는 편집 화면이에요.",
     "dirtyBadge": "저장 안 됨",
     "openPublicAria": "상세 화면을 새 탭에서 보기",
     "openPublicLabel": "상세 화면 보기",
     "duplicateLabel": "복제",
     "savedNotice": "방금 저장했어요. 이 화면에서 계속 다듬거나 상세 화면 보기로 바로 결과를 확인할 수 있어요.",
-    "publicCompanionEyebrow": "상세 화면과 함께 작업",
-    "publicCompanionDesc": "편집 중에도 상세 화면과 연결 문서를 열어 실제로 보이는 모습을 바로 확인할 수 있어요. 변경 후 저장하고 다시 열면 상세 화면에 즉시 반영돼요.",
     "headerSubtitleCreate": "이름과 한 줄 설명이면 돼요. 나머지는 나중에 채워도 돼요."
   }
 }

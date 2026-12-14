@@ -151,14 +151,11 @@
     "eyebrowEdit": "Edit project",
     "titleNew": "New project",
     "titleDuplicate": "Make duplicate · {name}",
-    "headerSubtitle": "An edit screen that organizes basic info, connections, screenshots, and detailed descriptions in one place.",
     "dirtyBadge": "Unsaved",
     "openPublicAria": "Open the detail page in a new tab",
     "openPublicLabel": "View detail page",
     "duplicateLabel": "Duplicate",
     "savedNotice": "Just saved. You can keep refining here, or open the detail page to verify the result immediately.",
-    "publicCompanionEyebrow": "Working alongside the detail page",
-    "publicCompanionDesc": "Even while editing, you can open the detail page and linked docs to see how it actually reads. Changes appear there immediately after saving and reopening.",
     "headerSubtitleCreate": "A name and a one-line description are enough. The rest can wait."
   }
 }

@@ -8,6 +8,7 @@ import {
 } from "../model/schema";
 import { DependencyPicker } from "./DependencyPicker";
 import { MarkdownField } from "./MarkdownField";
+import { josa } from "@/shared/lib/locale-text/ko-josa";
 import { errorAria, FieldRow, Hint, Input, Textarea } from "./project-form-primitives";
 
 export const PROJECT_FIELD_IDS: Partial<Record<keyof ProjectFormValues, string>> = {
@@ -105,11 +106,15 @@ export function SlugField({
 export function NameField({
   form,
   onChange,
+  localizedName,
 }: {
   form: ProjectFormBinding;
   onChange: (value: string) => void;
+  /** The name screens show in this language when the document holds one; this field edits the title. */
+  localizedName: string | null;
 }) {
   const t = useTranslations("settings.projectForm");
+  const tQuickEdit = useTranslations("settings.quickEdit");
   const { values, errors } = form;
   return (
     <FieldRow label={t("fields.name")} error={errors.name} fieldId={PROJECT_FIELD_IDS.name}>
@@ -123,6 +128,9 @@ export function NameField({
         autoComplete="off"
         {...errorAria(PROJECT_FIELD_IDS.name, errors.name)}
       />
+      {localizedName ? (
+        <Hint>{tQuickEdit("fieldNameDisplayHint", { name: localizedName, josa: josa(localizedName, "direction") })}</Hint>
+      ) : null}
     </FieldRow>
   );
 }

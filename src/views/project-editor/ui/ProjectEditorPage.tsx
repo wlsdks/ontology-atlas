@@ -2,7 +2,6 @@ import { useEffect, useState, type MouseEvent } from "react";
 import { PAGE_FRAME_FORM, PAGE_LEDE, PAGE_TITLE } from "@/shared/ui/tokens/page-frame";
 import { Link } from '@/shared/ui/routing/link';
 import { useNavigate } from '@tanstack/react-router';
-import { cn } from "@/shared/lib/cn";
 import { addressOfText, screenPathOf, type AppAddress } from "@/shared/lib/navigation/app-address";
 import { navigateWithViewTransition } from "@/shared/lib/navigation/route-view-transition";
 import { ArrowLeft, ArrowUpRight, CopyPlus } from "lucide-react";
@@ -287,9 +286,9 @@ function EditorContent({
               {t("eyebrowEdit")}
             </p>
           )}
-          <div className={cn("mt-2 flex flex-col gap-2 md:flex-row md:items-baseline md:justify-between", mode === "create" && "max-w-[var(--measure-stage-column)]")}>
+          <div className="mt-2 flex max-w-[var(--measure-stage-column)] flex-col gap-2 md:flex-row md:items-baseline md:justify-between">
             <h1 className={PAGE_TITLE}>{pageTitle}</h1>
-            {isDirty && (
+            {mode === "create" && isDirty && (
               <span
                 role="status"
                 aria-live="polite"
@@ -303,9 +302,9 @@ function EditorContent({
               </span>
             )}
           </div>
-          <p className={`mt-2 max-w-xl ${PAGE_LEDE}`}>
-            {mode === "create" ? t("headerSubtitleCreate") : t("headerSubtitle")}
-          </p>
+          {mode === "create" ? (
+            <p className={`mt-2 max-w-xl ${PAGE_LEDE}`}>{t("headerSubtitleCreate")}</p>
+          ) : null}
           <div className={mode === "edit" ? "mt-4 flex justify-start" : "hidden"}>
             <div className="flex flex-wrap gap-2">
               {mode === "edit" && slug && publicProjectAddress && (
@@ -351,16 +350,6 @@ function EditorContent({
         ) : null}
 
         <section className={mode === "create" ? "mt-6" : "mt-10"}>
-          {mode === "edit" && slug && (
-            <div className="mb-6 rounded-panel border border-[color:var(--color-indigo-a18)] bg-[color:var(--color-indigo-a06)] px-5 py-4">
-              <p className="font-mono text-caption uppercase tracking-[var(--tracking-caps-12)] text-[color:var(--color-indigo-accent)]">
-                {t("publicCompanionEyebrow")}
-              </p>
-              <p className="mt-2 text-body-lg leading-title text-[color:var(--color-text-secondary)]">
-                {t("publicCompanionDesc")}
-              </p>
-            </div>
-          )}
           <ProjectForm
             mode={mode}
             initialProject={project ?? undefined}

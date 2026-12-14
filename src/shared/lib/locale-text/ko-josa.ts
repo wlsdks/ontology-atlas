@@ -38,7 +38,7 @@ const DIGIT_HAS_BATCHIM: Record<string, boolean> = {
   "9": false,
 };
 
-/** 일, 칠 and 팔. */
+/** These digits' Korean names end in rieul. */
 const DIGITS_READ_WITH_RIEUL = new Set(["1", "7", "8"]);
 
 interface Batchim {
