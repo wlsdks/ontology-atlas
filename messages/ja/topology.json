@@ -218,6 +218,12 @@
     "commandBarAriaLabel": "マップのツール",
     "activityGroupAriaLabel": "エージェントの活動"
   },
+  "recheckLine": {
+    "due": "見直す概念 {total}件 · 確認後に変更 {changed} · 判断が必要 {raised}",
+    "unmeasured": "まだコードと照合していません · コードフォルダを接続",
+    "dueShort": "見直す概念 {total}件",
+    "connect": "コードフォルダを接続"
+  },
   "empty": {
     "noMatchesTitle": "一致する概念はありません",
     "noMatchesBody": "検索、深さ、ハブの絞り込みで、すべての概念とプロジェクトが隠れています。",
