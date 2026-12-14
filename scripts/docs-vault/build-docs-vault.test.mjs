@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { cpSync } from 'node:fs';
+import { cpSync, readdirSync } from 'node:fs';
 import { mkdtemp, mkdir, rm, stat, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -27,8 +27,10 @@ import {
 } from './build-docs-vault.mjs';
 import { addFrontmatterRelationBacklinks, groupBacklinksBySource } from './generator/backlinks.mjs';
 import { jsonOutputIssue } from './generator/freshness-check.mjs';
-import { buildLocaleOverlay, sampleOverlays } from './generator/locale-overlay.mjs';
+import { buildLocaleOverlay, sampleOverlays, withCarriedReviews } from './generator/locale-overlay.mjs';
 import { ROOT } from './generator/output-paths.mjs';
+import { importTypeScriptModule } from '../lib/import-typescript-module.mjs';
+import { parseFrontmatter } from '../lib/parse-frontmatter.mjs';
 
 describe('build-docs-vault script helpers', () => {
   it('parses check/help flags and rejects accidental writes from unknown args', () => {
@@ -398,6 +400,37 @@ describe('sample locale overlay', () => {
     } finally {
       await rm(root, { recursive: true, force: true });
     }
+  });
+});
+
+describe('reviews on the storefront overlay', () => {
+  it('reads every review on a translation as the English document reads it', async () => {
+    const { reviewCurrentness } = await importTypeScriptModule(new URL('../../src/entities/docs-vault/lib/review.ts', import.meta.url));
+    const read = async (raw) => {
+      const { frontmatter, body } = parseFrontmatter(raw);
+      return reviewCurrentness(frontmatter, body);
+    };
+    const sample = path.join(ROOT, 'samples/storefront');
+    const base = await scanVaultDir(sample, { rootDir: ROOT, check: true });
+    for (const { locale, directory } of sampleOverlays(sample)) {
+      const scan = await scanVaultDir(directory, { rootDir: ROOT, check: true });
+      const overlay = await withCarriedReviews(buildLocaleOverlay({
+        baseManifest: base.manifest, overlayManifest: scan.manifest, overlayContent: scan.content, locale,
+      }), base.content);
+      const verdicts = {};
+      for (const doc of overlay.docs.filter((candidate) => candidate.frontmatter.reviewed_digest)) {
+        verdicts[doc.slug] = await read(overlay.content[doc.slug]);
+        assert.equal(verdicts[doc.slug], await read(base.content[doc.slug]), `${locale} ${doc.slug}`);
+        assert.ok(overlay.content[doc.slug].includes(`reviewed_digest: ${doc.frontmatter.reviewed_digest}`));
+      }
+      assert.deepEqual(verdicts, { 'capabilities/cart': 'current', 'capabilities/refund': 'changed-since-review' });
+    }
+  });
+
+  it('carries every document of the sample in Korean', () => {
+    const sample = path.join(ROOT, 'samples/storefront');
+    const files = (root) => readdirSync(root, { recursive: true }).filter((file) => file.endsWith('.md')).sort();
+    assert.deepEqual(files(`${sample}.ko`), files(sample));
   });
 });
 

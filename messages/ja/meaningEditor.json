@@ -5,7 +5,7 @@
   "relationHelp": "Markdownに1行で保存されます。対象がなくなるとフォルダの検証が知らせますが、書き込みは止めません。",
   "target": "つなぐ概念",
   "targetHelp": "選べるのはこのフォルダにある概念だけです。影響クエリは「{relations}」の行だけをたどります。",
-  "why": "このつながりがある理由",
+  "why": "このつながりがある理由（任意）",
   "whyHint": "理由が分かっていれば書いておくと、次の人が行の意味を推測せずに済みます。",
   "relationName": {
     "isA": "上位概念",
@@ -54,6 +54,8 @@
   "whyRequired": "依存する理由",
   "whyDependsHint": "{target}が変わると{source}で何が壊れるかを書いてください。",
   "thatOne": "つなぐ概念",
+  "nextTarget": "つなぐ概念を選んでください。",
+  "nextWhy": "理由を書くと保存できます。",
   "keysHint": "Enterで保存します。",
   "written": {
     "added": "つながりを追加しました：{source} → {target}",

@@ -45,7 +45,7 @@
     "expandHint": "マップを広げる"
   },
   "nodeDatasheet": {
-    "noConnections": "関係はまだ記録されていません · 関係はファイル先頭の情報ブロックに書きます",
+    "noConnections": "関係はまだ記録されていません",
     "directLinks": "直接の関係{count, number}件",
     "domainCount": "ドメイン{count, number}件",
     "domainLinks": "このドメインとの関係{count, number}件",

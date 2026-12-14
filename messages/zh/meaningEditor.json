@@ -5,7 +5,7 @@
   "relationHelp": "保存为 Markdown 中的一行。目标缺失时文件夹校验会提示，但不会阻止写入。",
   "target": "关联的概念",
   "targetHelp": "只能选择此文件夹中已有的概念。影响查询只沿“{relations}”行走。",
-  "why": "为什么存在这条关系",
+  "why": "为什么存在这条关系（可选）",
   "whyHint": "知道原因时就写上，这样下一个人不必再去推断这一行。",
   "relationName": {
     "isA": "上位概念",
@@ -54,6 +54,8 @@
   "whyRequired": "依赖的原因",
   "whyDependsHint": "当 {target} 改变时，{source} 中什么会出问题？",
   "thatOne": "要连接的概念",
+  "nextTarget": "请选择要连接的概念。",
+  "nextWhy": "写下原因后即可保存。",
   "keysHint": "按 Enter 保存。",
   "written": {
     "added": "已添加关系：{source} → {target}",

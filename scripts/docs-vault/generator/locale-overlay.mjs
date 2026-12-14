@@ -4,6 +4,8 @@
 // only those documents, and the app lays them over the English manifest by slug.
 import { readdirSync } from 'node:fs';
 import path from 'node:path';
+import { importTypeScriptModule } from '../../lib/import-typescript-module.mjs';
+import { parseFrontmatter } from '../../lib/parse-frontmatter.mjs';
 
 /** Frontmatter an overlay may translate; every other key must match the English file. */
 const TRANSLATED_FRONTMATTER = new Set(['description', 'review_note']);
@@ -80,4 +82,43 @@ export function buildLocaleOverlay({ baseManifest, overlayManifest, overlayConte
     throw new Error(`[docs-vault] the ${locale} sample overlay does not match the sample:\n  ${problems.join('\n  ')}`);
   }
   return { locale, docs, content };
+}
+
+/** The app's review rule, or null in a bare worktree, where the `prepare` hook copies the build without `src/`. */
+async function loadReviewRule() {
+  try {
+    return await importTypeScriptModule(new URL('../../../src/entities/docs-vault/lib/review.ts', import.meta.url));
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The overlay with each review that is current on the English document current on its translation.
+ * A review binds a digest of the document's words, so a translated copy carrying the English digest
+ * would read as changed after its review. A review the English document has outlived keeps its
+ * digest, so both languages say the same. Only the shipped copy is rebound; the overlay file keeps
+ * the English digest. O(reviewed overlay documents × their length).
+ */
+export async function withCarriedReviews(overlay, baseContent) {
+  const reviewed = overlay.docs.filter((doc) => doc.frontmatter.reviewed_digest);
+  const rule = reviewed.length > 0 ? await loadReviewRule() : null;
+  if (!rule) return overlay;
+  const digests = new Map();
+  for (const { slug } of reviewed) {
+    const english = parseFrontmatter(baseContent[slug]);
+    if ((await rule.reviewCurrentness(english.frontmatter, english.body)) !== 'current') continue;
+    const translated = parseFrontmatter(overlay.content[slug]);
+    digests.set(slug, await rule.reviewDigest(translated.frontmatter, translated.body));
+  }
+  return {
+    ...overlay,
+    docs: overlay.docs.map((doc) => (digests.has(doc.slug)
+      ? { ...doc, frontmatter: { ...doc.frontmatter, reviewed_digest: digests.get(doc.slug) } }
+      : doc)),
+    content: Object.fromEntries(Object.entries(overlay.content).map(([slug, raw]) => [
+      slug,
+      digests.has(slug) ? raw.replace(/^reviewed_digest: .*$/m, `reviewed_digest: ${digests.get(slug)}`) : raw,
+    ])),
+  };
 }
