@@ -1,6 +1,6 @@
 import { useTranslations } from 'use-intl';
 import { wayInLinks } from './way-in-links';
-import { ROW_CLASS, ROW_NAME_CLASS } from './PlatformRow';
+import { ROW_CLASS } from './PlatformRow';
 
 const TITLE_ID = 'download-row-other-name';
 
@@ -9,10 +9,10 @@ export function OtherDevicesRow() {
   const t = useTranslations('download.files');
   return (
     <section aria-labelledby={TITLE_ID} data-testid="download-row-other" className={ROW_CLASS}>
-      <h3 id={TITLE_ID} className={ROW_NAME_CLASS}>
+      <h2 id={TITLE_ID} className="pt-0.5 text-title leading-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">
         {t('otherDevicesTitle')}
-      </h3>
-      <p className="min-w-0 max-w-[var(--measure-prose)] lg:col-span-2 break-keep text-body-lg leading-body-lg text-[color:var(--color-text-secondary)] [text-wrap:pretty]">
+      </h2>
+      <p className="min-w-0 max-w-[var(--measure-prose)] break-keep text-body-lg leading-body-lg text-[color:var(--color-text-secondary)] [text-wrap:pretty]">
         {t.rich('otherDevices', wayInLinks('download-other'))}
       </p>
     </section>
