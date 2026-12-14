@@ -92,7 +92,7 @@ jobs:
     needs: build
     environment: release-signing
     runs-on: ubuntu-latest
-    # budget: 300s (estimated; the action itself gives up after 600 s)
+    # budget: 300s (estimated; the action waits up to 600 s for SignPath to finish signing)
     timeout-minutes: 15
     permissions:
       actions: read
