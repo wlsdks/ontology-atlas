@@ -181,6 +181,8 @@ pub(crate) fn read_class(path: &str) -> ReadClass {
         [".mcp.json"] => ReadClass::McpServers,
         ["package.json"] => ReadClass::PackageScripts,
         [".github", "copilot-instructions.md"] => ReadClass::Text,
+        // Which checks each script a hook or workflow calls runs; read, never run.
+        [".github", "check-programs.yml"] => ReadClass::Text,
         [".claude", "settings.json"] => ReadClass::ClaudeSettings,
         [".codex", "hooks.json"] => ReadClass::CodexHooks,
         [".codex", "config.toml"] => ReadClass::TomlMcpHeaders,

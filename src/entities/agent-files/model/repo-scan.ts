@@ -111,6 +111,9 @@ export function isPairDrift(code: string): boolean {
 
 const CHECK_SCRIPT_NAME = /^(lint|test|typecheck)(:|$)/;
 
+/** Which checks each script a hook or workflow calls runs, declared by the repository. */
+const CHECK_PROGRAMS_PATH = '.github/check-programs.yml';
+
 export interface HarnessReport {
   analysis: AgentFilesAnalysis;
   hookGroups: readonly HookConfigFacts[];
@@ -119,6 +122,13 @@ export interface HarnessReport {
   declarations: readonly ScopeDeclaration[];
   gitHookFiles: readonly string[];
   workflowFiles: readonly string[];
+  /** Git hook name to its text; an unreadable hook is the empty string. */
+  gitHookTexts: ReadonlyMap<string, string>;
+  /** Workflow path to its text. */
+  workflowTexts: ReadonlyMap<string, string>;
+  /** Check script name to its command, as `checkScripts` lists them. */
+  checkScriptCommands: ReadonlyMap<string, string>;
+  checkProgramsFile: { path: string; text: string } | null;
   topLevelFolders: readonly string[];
   /** Paths the source refused one by one, sorted; the counts above leave them out. */
   skipped: readonly HarnessSkippedPath[];
@@ -284,6 +294,7 @@ export async function scanHarness(
   const scripts = checkScripts((await reader.readText('package.json'))?.text ?? null);
   const gitHooks = await readGitHooks(reader);
   const workflows = await readWorkflows(reader);
+  const checkPrograms = await reader.readText(CHECK_PROGRAMS_PATH);
   const gitignore = await reader.readText('.gitignore');
   const excludedFolders = options.excludedFolders ?? [];
   const ignoredRoots = ignoredRootNames(gitignore?.text ?? null);
@@ -300,6 +311,10 @@ export async function scanHarness(
     }),
     gitHookFiles: [...gitHooks.keys()].sort(),
     workflowFiles: [...workflows.keys()].sort(),
+    gitHookTexts: gitHooks,
+    workflowTexts: workflows,
+    checkScriptCommands: scripts,
+    checkProgramsFile: checkPrograms ? { path: CHECK_PROGRAMS_PATH, text: checkPrograms.text } : null,
     topLevelFolders: rootFolders
       .filter((name) => !excludedFolders.includes(name) && !ignoredRoots.has(name))
       .sort(),

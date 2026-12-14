@@ -245,6 +245,45 @@ describe('guide citations', () => {
   });
 });
 
+describe('scanHarness — the texts the Checks path is drawn from', () => {
+  const CHECKS_REPO = {
+    ...REPO,
+    '.githooks/pre-push': '#!/bin/sh\npnpm exec tsc -b\n',
+    '.github/workflows/checks.yml': 'on: pull_request\n',
+    '.github/workflows/notes.txt': 'not a workflow\n',
+    '.github/check-programs.yml': 'version: 1\n',
+  };
+
+  it('carries each Git hook, workflow and check script as written', async () => {
+    const report = await scanHarness(fixturePort(CHECKS_REPO));
+    expect(report.gitHookTexts.get('pre-push')).toBe('#!/bin/sh\npnpm exec tsc -b\n');
+    expect([...report.gitHookTexts.keys()].sort()).toEqual(['commit-msg', 'pre-commit', 'pre-push']);
+    expect([...report.workflowTexts]).toEqual([['.github/workflows/checks.yml', 'on: pull_request\n']]);
+    expect(report.checkScriptCommands.get('typecheck')).toBe('tsc --noEmit');
+    expect(report.checkScriptCommands.has('build')).toBe(false);
+  });
+
+  it('reads the declared check programs file after the workflows, and carries its path', async () => {
+    const port = fixturePort(CHECKS_REPO);
+    const read = port.readText.bind(port);
+    const reads: string[] = [];
+    port.readText = async (path) => {
+      reads.push(path);
+      return read(path);
+    };
+    const report = await scanHarness(port);
+    expect(report.checkProgramsFile).toEqual({ path: '.github/check-programs.yml', text: 'version: 1\n' });
+    expect(reads.indexOf('.github/check-programs.yml')).toBeGreaterThan(
+      reads.indexOf('.github/workflows/checks.yml'),
+    );
+  });
+
+  it('reports no check programs file when the repository has none', async () => {
+    const report = await scanHarness(fixturePort(REPO));
+    expect(report.checkProgramsFile).toBeNull();
+  });
+});
+
 describe('scanHarness — what it may read', () => {
   it('reads no document outside the harness allowlist', async () => {
     const port = fixturePort({
