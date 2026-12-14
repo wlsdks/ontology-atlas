@@ -19,6 +19,8 @@ routes: []
 | `⌘O` | Home / Topology static sample | Open a local Markdown folder |
 | `Esc` | All | Close the highest-priority open dialog, picker, preview, or map state |
 | `Enter` | Map canvas with a selection | Zoom in to the selected node, the double-click's twin; `Esc` returns the camera unless you moved it since |
+| `↑↓` `Home` `End` | Concept list, an open menu | Move between rows or items; a menu wraps |
+| `←` `→` | Concept list | Close the branch or climb to its parent; open it or enter its first row |
 | `↑↓` | Hub rail | Cycle hubs |
 | `Home` / `End` | Hub rail | First / last hub |
 | `Tab` (in palette) | Workspace palette | Cycle mode (`""` → `>` → `#`) |

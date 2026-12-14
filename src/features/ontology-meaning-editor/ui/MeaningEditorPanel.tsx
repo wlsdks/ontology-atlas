@@ -105,6 +105,7 @@ export function MeaningEditorPanel({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const relationLabelId = useId();
+  const addRef = useRef<HTMLButtonElement | null>(null);
   const targetRef = useRef<HTMLInputElement>(null);
   const whyRef = useRef<HTMLTextAreaElement>(null);
 
@@ -173,7 +174,7 @@ export function MeaningEditorPanel({
     setError(null);
     try {
       await onApply(plan, what, targetTitle);
-      setDraft(null);
+      leaveDraft();
       setQuery(null);
     } catch {
       setError(t('saveError'));
@@ -240,6 +241,12 @@ export function MeaningEditorPanel({
     });
   };
 
+  /** The draft's fields go with it, so focus moves to what the list offers next. */
+  const leaveDraft = () => {
+    setDraft(null);
+    window.requestAnimationFrame(() => addRef.current?.focus());
+  };
+
   const startAdd = () => {
     setError(null);
     setDraft({ relation: firstRelation, targetId: '', why: '', from: null });
@@ -259,7 +266,7 @@ export function MeaningEditorPanel({
       event.preventDefault();
       event.stopPropagation();
       if (query !== null) setQuery(null);
-      else if (draft && relations.length > 0) setDraft(null);
+      else if (draft && relations.length > 0) leaveDraft();
       else onClose();
       return;
     }
@@ -493,7 +500,7 @@ export function MeaningEditorPanel({
             <>
               <span className="mr-auto text-label text-[color:var(--map-panel-text-quaternary)]">{t(nextStep)}</span>
               {relations.length > 0 ? (
-                <Button variant="ghost" onClick={() => setDraft(null)} disabled={saving}>
+                <Button variant="ghost" onClick={leaveDraft} disabled={saving}>
                   {t('cancel')}
                 </Button>
               ) : null}
@@ -507,7 +514,7 @@ export function MeaningEditorPanel({
               </Button>
             </>
           ) : (
-            <Button variant="outline" onClick={startAdd} disabled={saving} data-testid="meaning-editor-add">
+            <Button ref={addRef} variant="outline" onClick={startAdd} disabled={saving} data-testid="meaning-editor-add">
               <Plus size={ICON_SIZE.sm} aria-hidden />
               {t('add')}
             </Button>

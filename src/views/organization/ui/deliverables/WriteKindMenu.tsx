@@ -2,6 +2,7 @@ import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent } f
 import { PenLine } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
+import { menuItemForKey } from '@/shared/lib/keyboard/menu-keys';
 import type { DeliverableKind } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 import { Button, Surface } from '@/shared/ui';
 import { controlClass } from '@/shared/ui/control-class';
@@ -37,12 +38,10 @@ export function WriteKindMenu({ blockedReason, onWrite }: {
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (!open) return;
-    const entries = [...(menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])];
-    const at = entries.indexOf(document.activeElement as HTMLElement);
-    const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
-    if (step !== undefined) {
+    const item = menuItemForKey(menuRef.current, event.key);
+    if (item) {
       event.preventDefault();
-      entries[(at + step + entries.length) % entries.length]?.focus();
+      item.focus();
     } else if (event.key === 'Escape') {
       event.preventDefault();
       event.stopPropagation();

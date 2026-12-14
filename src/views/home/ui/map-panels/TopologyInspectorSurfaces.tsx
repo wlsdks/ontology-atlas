@@ -549,6 +549,7 @@ export function TopologyInspectorSurfaces({
               onClose={closeMeaningEditor}
               onExited={() => {
                 if (!panelOpen) setNodePanelMounted(false);
+                returnFocusIfDropped("map-detail-panel-edit-menu-trigger");
               }}
               className="col-start-1 row-start-1 max-lg:w-[min(520px,calc(100vw-1.5rem))]"
             />

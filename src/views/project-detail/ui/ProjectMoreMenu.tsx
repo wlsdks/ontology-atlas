@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 
 import { MoreHorizontal } from "lucide-react";
 import { Link } from '@/shared/ui/routing/link';
 import { Button, Surface, controlClass } from "@/shared/ui";
+import { menuItemForKey } from "@/shared/lib/keyboard/menu-keys";
 import { transientSurface } from "@/shared/ui/surfaces/transient-surface";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import type { AppAddress } from "@/shared/lib/navigation/app-address";
@@ -57,17 +58,10 @@ export function ProjectMoreMenu({ label, items }: { label: string; items: readon
       setOpen(false);
       return;
     }
-    const enabled = [...(menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]:not([disabled])') ?? [])];
-    const index = enabled.indexOf(document.activeElement as HTMLElement);
-    const next =
-      event.key === "ArrowDown" ? (index + 1) % enabled.length
-        : event.key === "ArrowUp" ? (index - 1 + enabled.length) % enabled.length
-          : event.key === "Home" ? 0
-            : event.key === "End" ? enabled.length - 1
-              : null;
-    if (next === null) return;
+    const item = menuItemForKey(menuRef.current, event.key);
+    if (!item) return;
     event.preventDefault();
-    enabled[next]?.focus();
+    item.focus();
   };
   const select = (item: ProjectMenuItem) => {
     close();
