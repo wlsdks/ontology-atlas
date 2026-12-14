@@ -31,9 +31,9 @@ const evidence = (availability: MapEvidence["availability"], stale: string[] = [
   stalePaths: new Map(stale.map((id) => [id, { path: "src/a.ts", gone: false, changedAt: null, documentChangedAt: null }])),
 });
 
-const line = (docs: VaultDoc[], onSelectNode = vi.fn(), locale: "en" | "ko" = "en") => (
+const line = (docs: VaultDoc[], onSelectNode = vi.fn(), locale: "en" | "ko" = "en", vaultHandle: FileSystemDirectoryHandle | null = {} as FileSystemDirectoryHandle) => (
   <IntlProvider locale={locale} messages={locale === "ko" ? ko : en}>
-    <MapRecheckLine docs={docs} fileHandles={new Map()} nodes={nodes} vaultHandle={{} as FileSystemDirectoryHandle} onSelectNode={onSelectNode} />
+    <MapRecheckLine docs={docs} fileHandles={new Map()} nodes={nodes} vaultHandle={vaultHandle} onSelectNode={onSelectNode} />
   </IntlProvider>
 );
 
@@ -65,6 +65,23 @@ describe("MapRecheckLine", () => {
     expect(segment).toHaveTextContent(/코드 폴더 연결$/);
     fireEvent.click(segment);
     expect(onSelectNode).toHaveBeenCalledWith("project:storefront");
+  });
+
+  it("counts what is due in the read-only example, which has no folder handle, and opens Changes", async () => {
+    state.evidence = evidence("no-paths", ["capability:checkout"]);
+    render(line(raised, vi.fn(), "ko", null));
+    const segment = await screen.findByTestId("topology-recheck-line");
+    expect(segment).toHaveAttribute("data-recheck-state", "due");
+    expect(segment).toHaveAccessibleName("다시 볼 개념 2개 · 확인 후 바뀜 0 · 결정 필요 1");
+    fireEvent.click(segment);
+    expect(state.navigate).toHaveBeenCalledWith({ to: "/$locale/changes/" });
+  });
+
+  it("offers no code folder to connect in the read-only example", async () => {
+    state.evidence = evidence("no-paths");
+    const { container } = render(line([], vi.fn(), "en", null));
+    await Promise.resolve();
+    expect(container).toBeEmptyDOMElement();
   });
 
   it("draws nothing when nothing is due and the code was compared", async () => {

@@ -44,13 +44,15 @@ function useReviewRows(docs: readonly VaultDoc[], fileHandles: ReadonlyMap<strin
 
 /**
  * The map's one line to Changes: how many concepts to recheck, or, while code was never compared,
- * the way to connect the code folder. Hidden when nothing is due and the evidence is measured.
+ * the way to connect the code folder. Hidden when nothing is due and the evidence is measured. A
+ * folder held only in memory (the bundled example, `vaultHandle` null) is read only: it still counts
+ * what is due and opens Changes, but has no code folder to connect.
  */
 export function MapRecheckLine({ docs, fileHandles, nodes, vaultHandle, onSelectNode }: {
   docs: readonly VaultDoc[];
   fileHandles: ReadonlyMap<string, FileSystemFileHandle>;
   nodes: readonly KnowledgeGraphNode[] | undefined;
-  vaultHandle: FileSystemDirectoryHandle;
+  vaultHandle: FileSystemDirectoryHandle | null;
   onSelectNode: (nodeId: string) => void;
 }) {
   const t = useTranslations("topology.recheckLine");
@@ -63,7 +65,7 @@ export function MapRecheckLine({ docs, fileHandles, nodes, vaultHandle, onSelect
   );
   const state = recheckLineState(counts, evidence.availability);
   if (state.kind === "hidden") return null;
-  if (state.kind === "unmeasured") return <ConnectCodeFolderSegment full={t("unmeasured")} short={t("connect")} nodes={nodes ?? NO_NODES} vaultHandle={vaultHandle} onSelectNode={onSelectNode} />;
+  if (state.kind === "unmeasured") return vaultHandle === null ? null : <ConnectCodeFolderSegment full={t("unmeasured")} short={t("connect")} nodes={nodes ?? NO_NODES} vaultHandle={vaultHandle} onSelectNode={onSelectNode} />;
   const full = t("due", { ...state.counts });
   return (
     <ChromeSegment
