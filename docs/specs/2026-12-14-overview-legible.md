@@ -43,7 +43,7 @@ Column 1040px, section gaps 88px, H2 28/36px.
    - Left 340px: count, commit subject, seven paths with line counts in 13px mono, then the rest as a number. A path that
      belongs to no feature is dimmer.
    - Right 700px: one 55px strip with the count and three 16px names, each with the amber ring; under it the map, undimmed.
-2. **Open a marked feature.** Text 320px left, a 672×330 picture right: the app with *Refund Processing* open.
+2. **Open a marked feature.** Text 320px left, a 672×378 picture right: the app with *Refund Processing* open.
 3. **Where the map comes from.** Three numbered text columns under a hairline, 40px apart.
 4. **What leaves your computer.** Four rows with a 300px label column, then today's guide link (`leaves.more`).
 5. **Start.** H2, one sentence, the three buttons. Footer.

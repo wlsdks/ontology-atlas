@@ -16,14 +16,13 @@
  *
  *   pnpm build
  *   node scripts/web/serve-built-folder.mjs --port=3198 --dir=src-tauri/target/desktop-frontend --fallback=index.html &
- *   pnpm gateway:capture -- --base-url=http://127.0.0.1:3198 [--only=library,hero-window] [--locales=ko,en] [--out=public/gateway]
+ *   pnpm gateway:capture -- --base-url=http://127.0.0.1:3198 [--only=library,git] [--locales=ko,en] [--out=public/gateway]
  *
  * `--only=store` makes the Overview's example: a small online store in a temporary folder with two
  * real Git commits, shot as `store-map-before`, `store-map` and `store-concept`, and its second
  * commit's files as `src/views/download/model/store-example/<locale>.json`
  * (`gateway-capture/store-screens.mjs`, which fails the run unless the app marks exactly the three
- * concepts that commit changed). `--only=hero-window` is the map of this repository in a 1240×664
- * window with Meaning write safety open, for the link-preview cards.
+ * concepts that commit changed).
  */
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -32,11 +31,10 @@ import { chromium } from "@playwright/test";
 
 import { FAKE_ORGANIZATION_ROOT, REPO } from "./gateway-capture/capture-context.mjs";
 import { makeBridge } from "./gateway-capture/native-bridge.mjs";
-import { ringedOnPicture } from "./gateway-capture/map-picture.mjs";
 import { ORGANIZATION_FIXTURE_DAY, organizationAnswers, organizationFolder } from "./gateway-capture/organization-folder.mjs";
 import { buildOverlay } from "./gateway-capture/sample-library.mjs";
 import { captureStore } from "./gateway-capture/store-screens.mjs";
-import { FDE_SCREENS, MAP_SCREEN, NEURAL_SCREEN, selectOnRestingMap } from "./map-screen.mjs";
+import { FDE_SCREENS, MAP_SCREEN, NEURAL_SCREEN } from "./map-screen.mjs";
 import { writeWebp } from "./webp.mjs";
 
 const VIEWPORT = { width: 1336, height: 860 };
@@ -59,13 +57,6 @@ const VERBOSE = args.verbose === "true";
 
 // A UTC day (the capture browser's clock) on which this repository has commits.
 const BRIEFING_ANCHOR = "2026-11-10";
-
-/** The hero window's concept: its code changed in commits after it was written. */
-const CHANGED_CONCEPT = "capability:meaning-write-safety";
-/** The hero window, the app picture the link-preview cards hold (`scripts/brand/build-og-cards.mjs`). */
-const HERO_VIEWPORT = { width: 1240, height: 664 };
-/** The least amber-ringed concepts the hero window must hold, or its claim shows nothing. */
-const HERO_LEAST_MARKS = 2;
 
 /**
  * Each screen: where to go and what to wait for before the shutter. `prepare` runs after the
@@ -112,25 +103,6 @@ const SCREENS = [
       // Closing the dialog returns focus to its button; the picture shows no focus ring.
       await page.evaluate(() => document.activeElement?.blur());
       await page.waitForTimeout(2500);
-    },
-  },
-  {
-    // The map of this repository with the concept list folded and Meaning write safety open, whose
-    // panel says its code changed after the document.
-    name: "hero-window",
-    explicit: true,
-    viewport: HERO_VIEWPORT,
-    route: "/topology/?e2e=1",
-    async prepare(page) {
-      await page.waitForFunction(() => (window.__atlasMap?.nodes?.() ?? []).length > 0, undefined, { polling: "raf", timeout: 120_000 });
-      const fold = page.getByTestId("topology-index-fold");
-      if (await fold.isVisible()) await fold.click();
-      await selectOnRestingMap(page, CHANGED_CONCEPT);
-      await page.getByTestId("map-detail-panel-code-changed").waitFor();
-      await page.evaluate(() => document.activeElement?.blur());
-      await page.waitForTimeout(500);
-      const ringed = await ringedOnPicture(page, await page.screenshot());
-      if (ringed.length < HERO_LEAST_MARKS) throw new Error(`hero-window: ${ringed.length} amber-ringed concepts in the window, fewer than ${HERO_LEAST_MARKS}`);
     },
   },
 ];

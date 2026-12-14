@@ -119,8 +119,8 @@ press their download without hunting for it.* Spec:
   and Chinese show the English ones, and name the features in English so the
   text and the picture agree.
 - **Narrow screens**: below 64rem the files stack above the features; below
-  48rem each picture keeps its own size and is cut to the part the text names,
-  so its words stay readable.
+  30rem each picture is cut to the part the text names, the three marked
+  features with their whole names and the open panel.
 - **Motion**: the amber marks fade in once over a map that is already there;
   nothing loops, so the page has no pause control. Reduced motion and a page
   without scripts show the marked map at once.

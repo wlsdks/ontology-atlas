@@ -45,7 +45,7 @@ export function gatewayScreenSrc(file: GatewayScreenFile, locale: string): strin
 export const STORE_PICTURES = {
   map: { file: 'store-map', width: 698, height: 262 },
   mapBefore: { file: 'store-map-before', width: 698, height: 262 },
-  concept: { file: 'store-concept', width: 672, height: 330 },
+  concept: { file: 'store-concept', width: 672, height: 378 },
 } as const satisfies Record<string, { file: string; width: number; height: number }>;
 export type StorePicture = keyof typeof STORE_PICTURES;
 

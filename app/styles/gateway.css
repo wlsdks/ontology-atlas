@@ -31,9 +31,9 @@
 }
 
 /*
- * The example commit: its files beside the features the app marked. Both pictures are drawn at
- * their capture's own size; a phone keeps that size and cuts each to the part that answers the
- * text above it, the marked features and the open panel, or their words would be too small to read.
+ * The example commit: its files beside the features the app marked. A phone cuts each picture to
+ * the part that answers the text above it, the three marked features with their whole names and
+ * the open panel, or their words would be too small to read.
  */
 .overview-store-frame {
   display: grid;
@@ -58,18 +58,20 @@
   object-fit: cover;
 }
 
-@media (width < 48rem) {
+@media (width < 30rem) {
   .overview-store-map {
-    aspect-ratio: auto;
-    height: 262px;
+    aspect-ratio: 412 / 262;
   }
 
   .overview-store-map > img {
-    object-position: 22% 50%;
+    object-position: 11% 0;
+  }
+
+  .overview-store-concept {
+    aspect-ratio: 371 / 378;
   }
 
   .overview-store-concept > img {
-    height: 330px;
     object-position: 100% 0;
   }
 }
