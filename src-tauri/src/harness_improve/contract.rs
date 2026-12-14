@@ -416,6 +416,9 @@ pub struct KeptRow {
     pub verdict: Option<Judgment>,
     /// The person changed the note after Atlas wrote it.
     pub edited: bool,
+    /// Bytes the Keep's index line adds at every session start, the exact effect it had.
+    #[serde(default)]
+    pub bytes_added: u64,
 }
 
 /// Bytes Claude Code loads at every session start, from the last check.

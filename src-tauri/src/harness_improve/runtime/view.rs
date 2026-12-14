@@ -88,6 +88,7 @@ fn kept_row(keep: &LedgerKeep, ledger: &Ledger, edited: &[String]) -> KeptRow {
             .then_some(after_count.min(WATCH_SESSIONS)),
         verdict: keep.judgment.clone(),
         edited: edited.contains(&keep.keep_id),
+        bytes_added: keep.write.bytes_added,
     }
 }
 

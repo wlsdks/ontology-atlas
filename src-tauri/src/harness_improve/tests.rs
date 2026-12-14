@@ -228,6 +228,7 @@ fn kept_row() -> KeptRow {
         watching: None,
         verdict: Some(judgment()),
         edited: true,
+        bytes_added: 154,
     }
 }
 
@@ -236,7 +237,7 @@ fn kept_row_wire() -> serde_json::Value {
         "keepId": "k1", "atMs": 3000, "kind": "longCall", "file": "atlas-long-call.md",
         "before": 2.5, "after": 2.0, "watching": null,
         "verdict": { "kind": "same", "low": 1.5, "high": 3.5, "sessions": 15 },
-        "edited": true
+        "edited": true, "bytesAdded": 154
     })
 }
 
