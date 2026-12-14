@@ -451,7 +451,11 @@
     "raw": "Show the settings as written",
     "parity": {
       "absent": "Not in {tool}",
-      "notCalled": "Does not call this script"
+      "notCalled": "Does not call this script",
+      "mode": {
+        "blocks": "Can block",
+        "alongside": "Runs alongside · cannot block"
+      }
     }
   },
   "loop": {

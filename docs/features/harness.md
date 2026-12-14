@@ -267,10 +267,14 @@ person or the agent wrote. It sends nothing, and its end raises no toast, card o
 
 - **One board of seven habits.** The left column is one board on one scale: each habit's share
   of the last 7 days' context tokens or turn time is a bar against a 2% tick (`measured` in the
-  check's state, every kind in order). Groups read Proposals, Kept and Below the bar; before the
-  first check all seven are listed with empty bars, and with nothing to review all sit below the
-  tick. Arrow keys, Home and End move the selection; the right column (22.5rem, sticky) holds the
-  selected row's detail, the first-check panel, or what the last check read.
+  check's state, every kind in order). Groups read Proposals, Kept and the rest; before the first
+  check all seven are listed with empty bars. The rest keeps every kind not proposed, kept or
+  skipped, whatever its share: it reads Below the bar while all sit under the tick, and Not
+  proposed, with why, once one is measured past it (most often seen in fewer than 2 sessions, or
+  waiting behind the three shown). The 2% label sits on the first group drawn on the scale. Tab
+  reaches the selected row, or the first while none is; arrow keys, Home and End move the
+  selection; the right column (22.5rem, sticky) holds the selected row's detail, the first-check
+  panel, or what the last check read, whose closest kind is the nearest under the tick.
 - **Proposals.** Up to three, ranked by that share: start a new session for a new task, read only the part of a large output, reuse a
   command's output, brief subagents narrowly, run long commands in the background, wait for one
   notice instead of checking again, and take turns on heavy commands that overlap another
@@ -328,8 +332,8 @@ of each with the base branch, at most 200 in one read, and the tab lists only th
   same files and still merge are one closed line; pairs that were not compared say why, and
   **Compare again** goes on with the ones past the limit. With no collision, the compared branches
   are listed instead, each with its folder, the agent at work there if known, its commits ahead of
-  the base branch and that it has no conflict with the base (`compared`, filled from Workshop's
-  snapshot). The sentence says one branch was compared with the base branch, or several with each
+  the base branch and that it has no conflict with the base, or, when its pair with the base was
+  not compared, that it was not (`compared`, filled from Workshop's snapshot). The sentence says one branch was compared with the base branch, or several with each
   other and with the base branch.
 - **Copy note** puts a note for one branch's session on the clipboard, only on the press
   (`conflictNote`, `src/views/architecture/ui/conflicts/conflict-note.ts`): the other branch and its

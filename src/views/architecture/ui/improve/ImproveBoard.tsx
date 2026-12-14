@@ -116,14 +116,29 @@ function Axis({ scaleMax, t }: { scaleMax: number; t: ImproveT }) {
   );
 }
 
-function GroupHeading({ group, first, scaleMax, headingId, t }: { group: BoardGroup; first: boolean; scaleMax: number; headingId: string; t: ImproveT }) {
+function GroupHeading({
+  group,
+  first,
+  axis,
+  scaleMax,
+  headingId,
+  t,
+}: {
+  group: BoardGroup;
+  first: boolean;
+  /** The first group whose rows are drawn on the share scale carries its labels. */
+  axis: boolean;
+  scaleMax: number;
+  headingId: string;
+  t: ImproveT;
+}) {
   return (
     <div className={cn(ROW_GRID, 'border-b border-[color:var(--color-border-strong)] px-2.5 pb-2', first ? 'pt-0' : 'pt-8')}>
       <h3 id={headingId} className="col-span-2 flex min-w-0 items-baseline text-body-lg font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">
         <span className="min-w-0">{t(`board.group.${group.id}`)}</span>
         <span className="ml-2 tabular-nums text-[color:var(--color-text-tertiary)]">{group.rows.length}</span>
       </h3>
-      {first && group.id !== 'kept' ? <Axis scaleMax={scaleMax} t={t} /> : <span />}
+      {axis ? <Axis scaleMax={scaleMax} t={t} /> : <span />}
       {first ? <span className="self-end text-right text-label text-[color:var(--color-text-tertiary)]">{t('board.axis.window')}</span> : <span />}
     </div>
   );
@@ -135,19 +150,32 @@ function KeptLegend({ t }: { t: ImproveT }) {
     <p data-testid="harness-improve-kept-legend" className="flex flex-wrap items-center gap-x-4 gap-y-1 px-2.5 pt-2 pb-1 text-label text-[color:var(--color-text-tertiary)]">
       <span className="inline-flex items-center gap-1.5"><span aria-hidden className="h-1.5 w-3 rounded-micro bg-[color:var(--color-overlay-3)]" />{range}</span>
       <span className="inline-flex items-center gap-1.5"><span aria-hidden className="h-3 w-0.5 rounded-micro bg-[color:var(--color-text-tertiary)]" />{before}</span>
-      <span className="inline-flex items-center gap-1.5"><span aria-hidden className="size-2 rounded-full bg-[color:var(--color-status-success)]" />{after}</span>
+      <span className="inline-flex items-center gap-1.5"><span aria-hidden className="size-2 rounded-full bg-[color:var(--color-text-tertiary)]" />{after}</span>
     </p>
   );
 }
 
-function OptionRow({ row, selected, onSelect, children }: { row: BoardRow; selected: boolean; onSelect: (key: BoardKey) => void; children: ReactNode }) {
+function OptionRow({
+  row,
+  selected,
+  tabbable,
+  onSelect,
+  children,
+}: {
+  row: BoardRow;
+  selected: boolean;
+  /** The one option Tab reaches: the selected one, or the first while none is. */
+  tabbable: boolean;
+  onSelect: (key: BoardKey) => void;
+  children: ReactNode;
+}) {
   const key = rowKey(row)!;
   return (
     <li role="none" className={ROW_LINE}>
       <RowButton
         role="option"
         aria-selected={selected}
-        tabIndex={selected ? 0 : -1}
+        tabIndex={tabbable ? 0 : -1}
         size="lg"
         active={selected}
         hoverSurface="lift"
@@ -167,12 +195,14 @@ function Rows({
   group,
   scaleMax,
   selected,
+  tabbable,
   onSelect,
   t,
 }: {
   group: BoardGroup;
   scaleMax: number;
   selected: BoardKey | null;
+  tabbable: BoardKey | null;
   onSelect: (key: BoardKey) => void;
   t: ImproveT;
 }) {
@@ -210,7 +240,7 @@ function Rows({
       const before = kept.before === null ? DASH : formatFigure(kept.kind, kept.before, locale);
       const after = kept.after === null || kept.verdict === null ? '…' : formatFigure(kept.kind, kept.after, locale);
       return (
-        <OptionRow key={key} row={row} selected={active} onSelect={onSelect}>
+        <OptionRow key={key} row={row} selected={active} tabbable={key === tabbable} onSelect={onSelect}>
           <span />
           <span className="flex min-w-0 flex-col gap-1">
             <Title text={kindTitle(t, kept.kind)} selected={active} />
@@ -233,7 +263,7 @@ function Rows({
     }
     const proposal = row.proposal;
     return (
-      <OptionRow key={key} row={row} selected={active} onSelect={onSelect}>
+      <OptionRow key={key} row={row} selected={active} tabbable={key === tabbable} onSelect={onSelect}>
         <span className="self-start pt-0.5 text-body-lg tabular-nums text-[color:var(--color-text-tertiary)]">{row.rank}</span>
         <span className="flex min-w-0 flex-col gap-0.5">
           <Title text={kindTitle(t, proposal.kind)} selected={active} />
@@ -270,7 +300,7 @@ function moveOnBoard(event: KeyboardEvent<HTMLElement>, onSelect: (key: BoardKey
 }
 
 /**
- * The seven-pattern board: one group per standing (to measure, proposals, kept, below the bar), each
+ * The seven-pattern board: one group per standing (to measure, proposals, kept, the rest), each
  * row a habit with its share of the week on one scale against the 2% bar. Proposals and kept
  * changes are options of one pane: a press, the arrow keys, Home and End select one for the detail.
  */
@@ -286,6 +316,9 @@ export function ImproveBoard({
   t: ImproveT;
 }) {
   const baseId = useId();
+  const options = board.groups.flatMap((group) => group.rows.map(rowKey)).filter((key): key is BoardKey => key !== null);
+  const tabbable = selected !== null && options.includes(selected) ? selected : (options[0] ?? null);
+  const axisGroup = board.groups.find((group) => group.id !== 'kept');
   return (
     <div
       data-testid="harness-improve-board"
@@ -297,10 +330,15 @@ export function ImproveBoard({
         const interactive = group.id === 'proposals' || group.id === 'kept';
         return (
           <section key={group.id} aria-labelledby={headingId} data-group={group.id} className="flex flex-col">
-            <GroupHeading group={group} first={index === 0} scaleMax={board.scaleMax} headingId={headingId} t={t} />
+            <GroupHeading group={group} first={index === 0} axis={group === axisGroup} scaleMax={board.scaleMax} headingId={headingId} t={t} />
             {group.id === 'kept' ? <KeptLegend t={t} /> : null}
+            {group.id === 'notProposed' ? (
+              <p data-testid="harness-improve-not-proposed-reason" className="px-2.5 pt-2 pb-1 text-label text-[color:var(--color-text-tertiary)]">
+                {t('board.legend.notProposed')}
+              </p>
+            ) : null}
             <ul role={interactive ? 'listbox' : undefined} aria-labelledby={headingId} className="flex flex-col">
-              <Rows group={group} scaleMax={board.scaleMax} selected={selected} onSelect={onSelect} t={t} />
+              <Rows group={group} scaleMax={board.scaleMax} selected={selected} tabbable={tabbable} onSelect={onSelect} t={t} />
             </ul>
           </section>
         );

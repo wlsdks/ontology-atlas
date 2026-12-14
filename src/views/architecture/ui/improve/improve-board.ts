@@ -34,7 +34,8 @@ const KIND_UNIT: Readonly<Record<HarnessImproveKind, HarnessImproveMeasureUnit>>
   overlap: 'minutes',
 };
 
-export type BoardGroupId = 'before' | 'proposals' | 'kept' | 'below';
+/** `notProposed` is the rest when any of it is measured past the bar, `below` when none is. */
+export type BoardGroupId = 'before' | 'proposals' | 'kept' | 'below' | 'notProposed';
 
 export type BoardRow =
   | { group: 'before'; kind: HarnessImproveKind; unit: HarnessImproveMeasureUnit }
@@ -58,10 +59,20 @@ export function proposalUnit(proposal: HarnessImproveProposal): HarnessImproveMe
   return proposal.cost.minutes !== null && proposal.cost.tokens === null ? 'minutes' : 'tokens';
 }
 
+/** The kinds a check placed elsewhere than the rest: proposed, kept or dismissed. */
+function placedKinds(state: HarnessImproveState): Set<HarnessImproveKind> {
+  return new Set([
+    ...state.proposals.map((proposal) => proposal.kind),
+    ...state.kept.map((row) => row.kind),
+    ...state.read.dismissed.map((entry) => entry.kind),
+  ]);
+}
+
 /**
  * The board for a state: before the first check every kind with nothing measured; after it the
- * proposals by rank, the kept changes, then every other kind below the bar by share. A dismissed
- * kind, and one measured past the bar but not shown, stand on no row. O(kinds log kinds).
+ * proposals by rank, the kept changes, then every other kind by share. A dismissed kind stands on
+ * no row; one measured past the bar but not proposed keeps its row, its bar past the tick.
+ * O(kinds log kinds).
  */
 export function improveBoard(state: HarnessImproveState): Board {
   if (state.status.checkedAtMs === null) {
@@ -79,21 +90,16 @@ export function improveBoard(state: HarnessImproveState): Board {
     proposal,
   }));
   const kept: BoardRow[] = state.kept.map((row) => ({ group: 'kept', kind: row.kind, kept: row }));
-  const placed = new Set<HarnessImproveKind>([
-    ...state.proposals.map((proposal) => proposal.kind),
-    ...state.kept.map((row) => row.kind),
-    ...state.read.dismissed.map((entry) => entry.kind),
-  ]);
+  const placed = placedKinds(state);
   const below = BOARD_ORDER.filter((kind) => !placed.has(kind))
     .map((kind) => ({ kind, share: measured?.get(kind)?.share ?? null }))
-    .filter((entry) => entry.share === null || entry.share < RAISE_BAR)
     .sort((a, b) => (b.share ?? -1) - (a.share ?? -1))
     .map<BoardRow>(({ kind, share }) => ({ group: 'below', kind, unit: measured?.get(kind)?.unit ?? KIND_UNIT[kind], share }));
   const groups: BoardGroup[] = [
-    { id: 'proposals' as const, rows: proposals },
-    { id: 'kept' as const, rows: kept },
-    { id: 'below' as const, rows: below },
-  ].filter((group) => group.rows.length > 0);
+    { id: 'proposals', rows: proposals },
+    { id: 'kept', rows: kept },
+    { id: below.some((row) => row.group === 'below' && row.share !== null && row.share >= RAISE_BAR) ? 'notProposed' : 'below', rows: below },
+  ].filter((group): group is BoardGroup => group.rows.length > 0);
   const shares = [
     ...state.proposals.map((proposal) => proposal.cost.share),
     ...below.flatMap((row) => (row.group === 'below' && row.share !== null ? [row.share] : [])),
@@ -149,12 +155,19 @@ export function sessionStartBytes(loadedBytes: number, bytesAdded: number): { fr
   return { from: loadedBytes, to: loadedBytes + bytesAdded };
 }
 
-/** The kind measured closest to the bar, for the last check's panel; null with nothing measured. */
+/**
+ * The board's kind measured closest to the bar from under it, for the last check's panel; null with
+ * nothing measured under it. A proposed, kept or dismissed kind is not on the rows it reads.
+ */
 export function closestKind(state: HarnessImproveState): { kind: HarnessImproveKind; share: number } | null {
   const measured = harnessImproveMeasured(state);
   if (!measured) return null;
+  const placed = placedKinds(state);
   let best: { kind: HarnessImproveKind; share: number } | null = null;
-  for (const entry of measured.values()) if (!best || entry.share > best.share) best = { kind: entry.kind, share: entry.share };
+  for (const entry of measured.values()) {
+    if (placed.has(entry.kind) || entry.share >= RAISE_BAR) continue;
+    if (!best || entry.share > best.share) best = { kind: entry.kind, share: entry.share };
+  }
   return best;
 }
 

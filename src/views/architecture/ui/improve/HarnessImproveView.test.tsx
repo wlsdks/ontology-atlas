@@ -113,6 +113,33 @@ describe('the board', () => {
     expect(screen.getByTestId('harness-improve-board').querySelectorAll('[data-group="below"] [data-share]')).toHaveLength(0);
   });
 
+  it('names a group past the bar Not proposed with its reason, and the lead claims nothing below the bar', () => {
+    const checkedAtMs = improveStateFixture().status.checkedAtMs;
+    mount(
+      improveStateFixture({
+        proposals: [],
+        kept: [],
+        status: { kind: 'nothing', done: 0, total: 0, checkedAtMs },
+        measured: [
+          { kind: 'longSession', share: 0.1, unit: 'tokens' },
+          { kind: 'longCall', share: 0.012, unit: 'minutes' },
+        ],
+      }),
+    );
+    const group = screen.getByTestId('harness-improve-board').querySelector<HTMLElement>('[data-group="notProposed"]')!;
+    expect(within(group).getByRole('heading')).toHaveTextContent(en.harnessImprove.board.group.notProposed);
+    expect(group).toHaveTextContent(en.harnessImprove.board.legend.notProposed);
+    expect(within(group).getAllByTestId('harness-improve-below')).toHaveLength(7);
+    expect(screen.queryByText(en.harnessImprove.lead.nothing)).toBeNull();
+    expect(screen.getByTestId('harness-improve-last-facts')).toHaveTextContent('1.2%');
+  });
+
+  it('labels the bar on the first group that is not Kept when nothing is proposed', () => {
+    mount(improveStateFixture({ proposals: [], kept: [keptFixture()], measured: [{ kind: 'longCall', share: 0.012, unit: 'minutes' }] }));
+    const below = screen.getByTestId('harness-improve-board').querySelector('[data-group="below"]')!;
+    expect(below).toHaveTextContent(en.harnessImprove.board.axis.bar);
+  });
+
   it('shows the overlap limit and the shared-machine pattern behind its (i)', () => {
     mount(improveStateFixture({ proposals: [OVERLAP_PROPOSAL] }));
     expect(within(detail()).getByTestId('harness-improve-overlap-limit')).toHaveTextContent(en.harnessImprove.kinds.overlap.limit);
@@ -153,6 +180,11 @@ describe('Keep, Undo and Skip', () => {
     fireEvent.click(within(keptDetail).getByTestId('harness-improve-kept-undo'));
     await waitFor(() => expect(improve.actions.undo).toHaveBeenCalledWith('keep-1'));
     expect(await screen.findByTestId('harness-improve-undone-line')).toHaveTextContent('atlas-wide-subagent.md');
+  });
+
+  it('reaches a kept change by Tab when no proposal is selected', () => {
+    mount(improveStateFixture({ proposals: [], kept: [keptFixture()] }));
+    expect(screen.getByTestId('harness-improve-kept-row')).toHaveAttribute('tabindex', '0');
   });
 
   it('asks once between Not now and Never before skipping', async () => {

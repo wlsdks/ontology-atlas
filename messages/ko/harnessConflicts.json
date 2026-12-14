@@ -59,6 +59,7 @@
   "compared": {
     "title": "비교한 브랜치",
     "clean": "{base} 브랜치와 충돌 없음",
+    "notCompared": "{base} 브랜치와는 아직 비교하지 못함",
     "ahead": "앞선 커밋 {count}"
   },
   "nothing": {

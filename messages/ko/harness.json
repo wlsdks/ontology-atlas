@@ -451,7 +451,11 @@
     "raw": "설정 파일 내용 보기",
     "parity": {
       "absent": "{tool}에는 없음",
-      "notCalled": "이 스크립트를 부르지 않아요"
+      "notCalled": "이 스크립트를 부르지 않아요",
+      "mode": {
+        "blocks": "막을 수 있음",
+        "alongside": "따로 돌아 막지 못함"
+      }
     }
   },
   "loop": {

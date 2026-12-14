@@ -71,6 +71,17 @@ describe('HarnessConflictsView without a collision', () => {
     expect(within(list).queryAllByRole('button')).toEqual([]);
   });
 
+  it('claims no conflict with the base only for a branch whose pair with it was compared', () => {
+    const answer = read([branch('feat/a'), branch('feat/b')]);
+    const untried = [{ id: 'u', a: 'feat/b', b: 'main', files: ['src/a.ts'], reason: 'uncommitted' as const, branch: 'feat/b' }];
+    inKorean(<HarnessConflictsView conflicts={conflictsOf({ ...answer, clean: [{ id: 'c', a: 'feat/a', b: 'feat/b', files: [] }], untried })} />);
+    const rows = within(screen.getByTestId('harness-conflicts-compared')).getAllByTestId('harness-conflicts-compared-row');
+    const row = (name: string) => rows.find((entry) => entry.dataset.branch === name)!;
+    expect(row('feat/a').textContent).toContain('main 브랜치와 충돌 없음');
+    expect(row('feat/b').textContent).not.toContain('충돌 없음');
+    expect(row('feat/b').textContent).toContain('main 브랜치와는 아직 비교하지 못함');
+  });
+
   it('draws no compared rows while a pair collides', () => {
     const answer = read([branch('feat/a')]);
     const side = (name: string, path: string | null) => ({ branch: name, path, head: 'abc', committedAtMs: 0, agent: null, inProgress: false, uncommittedFiles: 0 });

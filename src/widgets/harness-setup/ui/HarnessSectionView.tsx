@@ -457,7 +457,11 @@ export function HarnessSectionView({
         file={scopeLead.file}
         hook={scopeLead.row.hook}
         entries={scopeLead.row.entries}
-        parity={scopeOption.tools && scopeOption.tools.length > 1 ? { cells: scopeOption.cells, tools: scopeOption.tools } : undefined}
+        parity={
+          scopeOption.tools && (scopeOption.cells.length > 1 || scopeOption.tools.length > 1)
+            ? { cells: scopeOption.cells, tools: scopeOption.tools }
+            : undefined
+        }
         scopes={scopes}
         findings={findings}
         reportItem={reportItemOf(scopeLead)}

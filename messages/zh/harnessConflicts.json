@@ -59,6 +59,7 @@
   "compared": {
     "title": "已比较的分支",
     "clean": "与 {base} 无冲突",
+    "notCompared": "尚未与 {base} 比较",
     "ahead": "领先 {count} 个提交"
   },
   "nothing": {

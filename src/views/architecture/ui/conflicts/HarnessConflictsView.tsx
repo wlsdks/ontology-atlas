@@ -189,7 +189,7 @@ export function HarnessConflictsView({ conflicts }: { conflicts: HarnessConflict
         ) : null}
       </p>
     );
-  const compared = none && last.compared.length > 0 ? <ComparedBranches branches={last.compared} base={last.base} t={t} /> : null;
+  const compared = none && last.compared.length > 0 ? <ComparedBranches branches={last.compared} base={last.base} untried={last.untried} t={t} /> : null;
 
   const settledLines = (
     <div role="status" data-testid="harness-conflicts-settled" className="flex flex-col gap-1 empty:hidden">

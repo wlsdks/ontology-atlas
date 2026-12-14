@@ -451,7 +451,11 @@
     "raw": "設定の原文を見る",
     "parity": {
       "absent": "{tool}にはない",
-      "notCalled": "このスクリプトを呼びません"
+      "notCalled": "このスクリプトを呼びません",
+      "mode": {
+        "blocks": "止められる",
+        "alongside": "並行して動く・止められない"
+      }
     }
   },
   "loop": {

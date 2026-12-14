@@ -59,6 +59,7 @@
   "compared": {
     "title": "Branches compared",
     "clean": "No conflict with {base}",
+    "notCompared": "Not compared with {base} yet",
     "ahead": "{count, plural, one {# commit ahead} other {# commits ahead}}"
   },
   "nothing": {
