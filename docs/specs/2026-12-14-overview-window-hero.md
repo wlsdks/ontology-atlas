@@ -373,4 +373,6 @@ rest. Reverse by reverting the merge.
   (1040px at 1440, 0.84 of the capture). Criterion 6's swap gives way to a
   2×2 grid of crops with nothing to choose. The organization row drops its
   panel; every H2 below the hero is `text-hero` at the signature weight;
-  the gap between parts is 120px from `lg`.
+  the gap between parts is 120px from `lg`. The capture is 1240×664, so the
+  whole window fits a 900px first view uncropped, and the Overview's column
+  stops at 1240px from there.
