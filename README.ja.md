@@ -7,7 +7,7 @@
   </picture>
 </h1>
 
-<p align="center"><strong>エージェントが「完了」と言ったあと、何を見直すかを機能ごとに。リポジトリのMarkdownマップで。</strong></p>
+<p align="center"><strong>コーディングエージェントが「完了」と言ったあと、何を見直すかを機能ごとに。リポジトリのMarkdownマップで。</strong></p>
 
 <p align="center">
   コードが何をしていて、なぜそうなっているのかを示すマップを、リポジトリ内の Markdown として残します。<br />

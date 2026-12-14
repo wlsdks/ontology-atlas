@@ -117,7 +117,7 @@
   },
   "closingTitle": "选一个文件夹，马上就能开始。",
   "build": {
-    "title": "一分钟体验：做出第一张地图",
+    "title": "大约一分钟体验：做出第一张地图",
     "sub": "一个示例仓库，一分钟多一点。Claude Code 读完仓库写出第一张地图，你修改 Atlas 找到的地方，再看看一次提交改了什么。",
     "repo": "示例仓库",
     "mission": {
@@ -204,7 +204,7 @@
       "brisk": "{seconds} 秒内",
       "earned": "已获得：",
       "missed": "未获得：",
-      "count": "第 {count} 步，共 3 步"
+      "count": "达成 3 个目标中的 {count} 个"
     },
     "pickup": {
       "concept": "+1 概念",

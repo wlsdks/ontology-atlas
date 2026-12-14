@@ -117,7 +117,7 @@
   },
   "closingTitle": "폴더 하나를 고르면 바로 시작해요.",
   "build": {
-    "title": "1분 체험: 첫 지도 만들기",
+    "title": "1분 남짓 체험: 첫 지도 만들기",
     "sub": "예시 저장소 하나로 1분 남짓이면 돼요. Claude Code가 저장소를 읽고 첫 지도를 쓰면, Atlas가 찾아 준 곳을 내가 고치고, 커밋이 무엇을 바꿨는지 봐요.",
     "repo": "예시 저장소",
     "mission": {
@@ -204,7 +204,7 @@
       "brisk": "{seconds}초 안에",
       "earned": "받은 별:",
       "missed": "못 받은 별:",
-      "count": "3단계 중 {count}단계"
+      "count": "목표 3개 중 {count}개"
     },
     "pickup": {
       "concept": "+1 개념",

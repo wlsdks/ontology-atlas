@@ -135,9 +135,9 @@ Deviation is a defect.
 
 ### Type ramp
 
-Steps: caption, label, body, body-lg, title, reading, display, hero, hero-lg, hero-xl (`pnpm design:tokens -- --prefix=--text-`).
+Steps: caption, label, body, body-lg, title, reading, display, hero, hero-lg (`pnpm design:tokens -- --prefix=--text-`).
 
-- `hero-xl` (44/48) is the Overview's one h1. `hero-lg` (34/38) titles a chapter of that page, `display` (23/28) a section inside a chapter and each door, `title` (16/24) a FAQ question at the strong weight, so the headline outranks every heading by size.
+- `hero-lg` (34/38) sets the Overview's one h1 and titles a chapter of that page; the two share size and weight, and the h1 outranks a chapter title by place: first on the page, beside the download. `display` (23/28) sets a section inside a chapter and each door, `title` (16/24) a FAQ question at the strong weight.
 
 - Declared in `rem`, so a browser's text-only zoom reaches type; pixels at the default root are the ramp's numbers. Chrome geometry (tile, rail and dock widths, hit floors, dialog tiers) stays `px`: type follows the reader, boxes do not. A chrome box that stays absolute while its padding, icon and label follow the root declares a clip or collapse rule.
 - `reading` is authored-document body on `--leading-prose`. It equals `title` in size and differs in kind: `--measure-doc-column` derives from it, so swapping them moves the reading column.

@@ -117,7 +117,7 @@
   },
   "closingTitle": "Pick a folder and start.",
   "build": {
-    "title": "Try it in one minute: build a first map",
+    "title": "Try it in about a minute: build a first map",
     "sub": "One sample repository, a little over a minute. Claude Code reads it and writes the first map, you fix what Atlas finds, then see what a commit changed.",
     "repo": "sample repository",
     "mission": {
@@ -204,7 +204,7 @@
       "brisk": "Under {seconds}s",
       "earned": "Earned:",
       "missed": "Not earned:",
-      "count": "Step {count} of 3"
+      "count": "{count} of 3 goals met"
     },
     "pickup": {
       "concept": "+1 concept",

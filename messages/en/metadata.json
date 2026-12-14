@@ -15,7 +15,7 @@
     "changelog": "Changelog"
   },
   "descriptions": {
-    "home": "Keep understanding your system as coding agents change its code. Share context, inspect recorded meaning and evidence, and keep it in a local Markdown folder.",
+    "home": "After your coding agent says it's done: what to recheck, by feature, on a Markdown map in your repository. Once the agent's map is committed, Atlas marks each part whose code was committed again since.",
     "download": "Download Ontology Atlas to share codebase context with agents and inspect meaning, evidence and unknowns. macOS (signed), Linux, Windows beta. No Atlas backend.",
     "topology": "See your project's domains, capabilities, elements and dependencies as one map. Each file's info block is the map, and the files stay on your own disk.",
     "sample": "A read-only map of a sample online store's code: domains, capabilities, elements and their relations. Ontology Atlas draws your own code this way in the app.",
@@ -45,7 +45,7 @@
     "whatBecomesANode": "How to choose concepts for a codebase ontology: when something is a domain, capability, element or document, and the one-sentence test.",
     "relations": "Typed relations in an Atlas ontology: depends on, related, broader, containment; how to write them in a file's info block and query them with MCP and the CLI.",
     "studio": "Editing an Atlas ontology: change relations and concepts on the map, review agent-proposed edits from Claude Code or Codex, and handle file conflicts.",
-    "fromYourRepo": "Build a first codebase ontology from your repository: a coding agent reads the code over MCP and writes concepts and relations in one run; undo any change in the app, or leave it out of your commit.",
+    "fromYourRepo": "Build a first codebase ontology from your repository: a coding agent reads the code over MCP and writes concepts and relations in one run; undo a change made in the app's agent chat, and leave any other change out of your commit.",
     "connectAgent": "Connect Claude Code, Codex, Cursor or Antigravity to your codebase ontology over MCP, check the connection, and see what the agent can read and write.",
     "growingVault": "Keep your codebase ontology current as code changes: sync after edits, rename with backlinks, catch stale evidence, avoid duplicates, and commit with Git.",
     "trust": "Data, privacy and safety in Ontology Atlas: what stays on your disk, what can leave it and when, MCP agents, and signed macOS and unsigned Windows builds.",
