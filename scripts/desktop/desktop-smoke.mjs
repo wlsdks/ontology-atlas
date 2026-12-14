@@ -51,11 +51,11 @@ export function resolveOverviewTitles({ root = process.cwd(), locales = DESKTOP_
  * a deleted key stops `resolveRouteText` at once.
  */
 export const DESKTOP_SMOKE_ROUTE_TEXT_KEYS = {
-  // `eyebrow` is one line (the hero's `stageTitle` has a line break, so its rendered text differs
-  // from the source). Both keys render in every release state.
+  // Two section headings, one line each, that render in every release state. The page is read
+  // with its scripts removed, so a key the page carries only in its message bundle does not count.
   "/overview": [
-    "download.eyebrow",
-    "download.screens.title",
+    "download.loop.title",
+    "download.leaves.title",
   ],
 };
 
@@ -111,8 +111,8 @@ export const DESKTOP_SMOKE_ROUTE_CHUNK_TEXT = {
   // contract test reads this file as text and would flag them.
   "/overview": [
     "gateway-hero-cta",
-    "gateway-demo-section",
-    "gateway-screens-section",
+    "gateway-hero-window",
+    "gateway-loop",
   ],
   "/docs": [
     "data-docs-header-zone",
@@ -141,6 +141,11 @@ const BOOT_FRAME_OPENING = '<div id="boot"';
 
 function hasAllText(text, fragments) {
   return fragments.every((fragment) => text.includes(fragment));
+}
+
+/** A page's markup without its scripts, so only what the page renders is matched. */
+function withoutScripts(html) {
+  return html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "");
 }
 
 /** Every script of a folder's `assets/`, joined: the site's one bundle serves every page, so a marker is read across it. */
@@ -246,7 +251,7 @@ export function evaluateDesktopSmoke({
     addCheck(
       `route-text:${locale}:${DESKTOP_SMOKE_SITE_ROUTE}`,
       `${locale}${DESKTOP_SMOKE_SITE_ROUTE} current handoff copy is in the page`,
-      typeof html === "string" && hasAllText(html, expectedText),
+      typeof html === "string" && hasAllText(withoutScripts(html), expectedText),
       expectedText.join(", "),
     );
   }

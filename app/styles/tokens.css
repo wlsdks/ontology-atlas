@@ -382,15 +382,8 @@
    * (1600) so 1440 to 1920 renders do not move.
    */
   --gateway-page-max: 1920px;
-  /*
-   * The Overview reads in chapters: the wide gap opens a chapter, the narrow one separates the
-   * sections inside it, so the rhythm says which sections belong together. One value each, never
-   * per section. `--gateway-section-gap` is the gap a section leaves above itself: the block gap,
-   * which the first section of a chapter gives up (`.gateway-chapter`, `gateway.css`).
-   */
-  --gateway-chapter-gap: 112px;
+  /* The one gap every Overview section leaves above itself (`.overview-section`, `gateway.css`). */
   --gateway-block-gap: 64px;
-  --gateway-section-gap: var(--gateway-block-gap);
 
   /*
    * Origin = max(gutter, (viewport - `--page-max`) / 2): the single x every gateway element and the
@@ -771,7 +764,6 @@
 
 @media (min-width: 90rem) {
   :root {
-    --gateway-chapter-gap: 160px;
     --gateway-block-gap: 80px;
   }
 }

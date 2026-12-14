@@ -22,15 +22,17 @@ function run({ pathname = '/', hash = '', stored = null, languages = [], isTauri
 }) {
   const attributes: Record<string, string> = {};
   const replaced: string[] = [];
+  const rewritten: string[] = [];
   const documentElement = { lang: '', setAttribute: (name: string, value: string) => (attributes[name] = value) };
   vm.runInNewContext(script, {
     document: { documentElement },
-    location: { pathname, hash, replace: (to: string) => replaced.push(to) },
+    location: { pathname, hash, search: '', replace: (to: string) => replaced.push(to) },
+    history: { replaceState: (_state: unknown, _title: string, to: string) => rewritten.push(to) },
     localStorage: { getItem: (key: string) => (key === STORAGE_KEY ? stored : null) },
     navigator: { languages, language: languages[0] ?? '' },
     window: isTauri ? { isTauri: true } : {},
   });
-  return { lang: documentElement.lang, attributes, replaced };
+  return { lang: documentElement.lang, attributes, replaced, rewritten };
 }
 
 describe('boot script', () => {
@@ -67,9 +69,14 @@ describe('boot script', () => {
     expect(run({ pathname: '/ko/topology/' }).replaced).toEqual([]);
   });
 
-  it('sends an old landing section link on the download page to that section of the overview, before paint', () => {
-    expect(run({ pathname: '/ja/download/', hash: '#faq' }).replaced).toEqual(['/ja/overview/#faq']);
-    expect(run({ pathname: '/ja/download', hash: '#screens' }).replaced).toEqual(['/ja/overview/#screens']);
+  it('sends an old section link to the overview section that now holds it, before paint', () => {
+    expect(run({ pathname: '/ja/download/', hash: '#faq' }).replaced).toEqual(['/ja/overview/#leaves']);
+    expect(run({ pathname: '/ja/download', hash: '#screens' }).replaced).toEqual(['/ja/overview/#loop']);
+    expect(run({ pathname: '/ja/download/', hash: '#source' }).replaced).toEqual(['/ja/overview/']);
+    expect(run({ pathname: '/ko/overview/', hash: '#faq' }).replaced).toEqual(['#leaves']);
+    for (const old of ['#demo', '#build', '#start']) expect(run({ pathname: '/en/overview/', hash: old }).replaced).toEqual(['#loop']);
+    expect(run({ pathname: '/en/overview/', hash: '#source' })).toMatchObject({ replaced: [], rewritten: ['/en/overview/'] });
+    expect(run({ pathname: '/en/overview/', hash: '#leaves' })).toMatchObject({ replaced: [], rewritten: [] });
     expect(run({ pathname: '/ja/download/', hash: '#linux' }).replaced).toEqual([]);
     expect(run({ pathname: '/ja/download/' }).replaced).toEqual([]);
     expect(run({ pathname: '/ja/download/', hash: '#faq', isTauri: true }).replaced).toEqual([]);

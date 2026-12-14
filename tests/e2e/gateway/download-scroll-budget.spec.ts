@@ -127,9 +127,9 @@ async function parked(page: Page, viewport: { width: number; height: number }): 
       const target = document.querySelector(`[data-testid="${id}"]`)!;
       return target.getBoundingClientRect().top + host.scrollTop - 80;
     }, testId);
-  // The recorded take follows the first screen, so the leg parks on it while it plays.
-  const demoTop = await topOf("gateway-demo-section");
-  await wheelTo(page, (top) => top >= demoTop);
+  // The loop follows the first screen, so the leg parks on its capture.
+  const loopTop = await topOf("gateway-loop");
+  await wheelTo(page, (top) => top >= loopTop);
   // measurement window: part of the leg
   await page.waitForTimeout(4000);
   await wheelTo(page, () => false);
