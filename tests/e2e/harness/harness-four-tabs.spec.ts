@@ -211,14 +211,14 @@ test.describe("harness four tabs", () => {
     await expect(tab(page, "guardrails")).toHaveText("가드레일");
   });
 
-  test("Context selects the largest file without moving the page, and the keyboard reaches it where it stands", async ({ page }) => {
+  test("Context selects its first group's largest file without moving the page, and the keyboard reaches it where it stands", async ({ page }) => {
     await open(page, improveState(), "/ko/architecture/?view=context");
     const selected = section(page, "context").locator('[role=option][aria-selected="true"]');
-    await expect(selected).toHaveAttribute("data-harness-item", "file:.codex/hooks.json", { timeout: 30_000 });
-    await expect(page.getByTestId("harness-item-detail")).toHaveAttribute("data-harness-item", "file:.codex/hooks.json");
+    await expect(selected).toHaveAttribute("data-harness-item", "file:AGENTS.md", { timeout: 30_000 });
+    await expect(page.getByTestId("harness-item-detail")).toHaveAttribute("data-harness-item", "file:AGENTS.md");
     expect(await page.getByTestId("harness-scroll").evaluate((node) => node.scrollTop), "arrival scrolled the page").toBe(0);
     // The list's one tab stop is the selected row, so Tab lands on it and the browser brings it into view.
-    await expect(section(page, "context").locator('[role=option][tabindex="0"]')).toHaveAttribute("data-harness-item", "file:.codex/hooks.json");
+    await expect(section(page, "context").locator('[role=option][tabindex="0"]')).toHaveAttribute("data-harness-item", "file:AGENTS.md");
     await page.setViewportSize({ width: 1512, height: 600 });
     await selected.focus();
     await expect(selected).toBeInViewport({ ratio: 1 });
