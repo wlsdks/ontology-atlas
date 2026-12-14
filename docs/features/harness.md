@@ -207,9 +207,13 @@ read is refused or a file is out of reach, these views name what they cannot rea
 drawing a shorter list and calling it the inventory.
 
 **A refused read is never an empty harness** (2026-10-17). Only a path that is not there reads as
-absent. Any other refusal fails the whole reading, and the screen says why instead of drawing
-an empty table. That includes the bridge refusing the source root, or the root itself
-being gone. The harness commands take the opened folder and a project, never a path: they read
+absent. A refusal that leaves nothing readable fails the whole reading, and the screen says why
+instead of drawing an empty table: the bridge refusing the source root or its connection record,
+an unsupported platform, or the root itself being gone or unlistable. A refusal of one path inside
+a readable root skips only that path (a link to a file outside the allowlist or to a secret-named
+one, a file too large or not text, one that changed or could not be opened while read): the scan
+carries on, the report lists each skipped path with its reason, and the result opens with one
+quiet line naming them (`harness.skipped`), three at most, then how many more. The harness commands take the opened folder and a project, never a path: they read
 that project's one recorded code folder, and only when the app already holds its read grant (the
 repository containing the opened folder, or a folder picked in the app since it last opened). Inside it they return the
 allowlisted harness files' text, configuration reduced to names, hooks and scripts, and every
