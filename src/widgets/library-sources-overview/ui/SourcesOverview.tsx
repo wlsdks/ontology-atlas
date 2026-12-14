@@ -70,6 +70,7 @@ export function SourcesOverview({
   sources,
   pages,
   batch,
+  needsAgent,
   readingCount,
   pick,
   onPick,
@@ -81,6 +82,8 @@ export function SourcesOverview({
   sources: readonly LibrarySourceRow[];
   pages: readonly LibraryWikiPage[];
   batch: SourcesNextBatch;
+  /** This computer has no coding agent to write the batch. */
+  needsAgent: boolean;
   /** Sources counted so far while the folder is still being read; null once it is read. */
   readingCount: number | null;
   pick: SourcePick | null;
@@ -353,6 +356,7 @@ export function SourcesOverview({
             sourceExists={(path) => index.keyOf(path, "folder") !== undefined}
             onOpenPage={onOpenPage}
             firstStep={action}
+            needsAgent={needsAgent}
             reserve={recent.pages.length > 0 || readingCount !== null}
             t={t}
           />

@@ -612,6 +612,7 @@ export function LibraryPage({ segment, onSegmentChange, toolsHost = null, places
                   sources={model.sources}
                   pages={model.wikiPages}
                   batch={overviewBatch}
+                  needsAgent={nativeVaultRootPath !== null && agent.route === "unavailable"}
                   readingCount={localVault.partialTotal > 0 ? model.sources.length : null}
                   pick={sourcePick}
                   onPick={setSourcePick}

@@ -1106,6 +1106,7 @@
       "none": "When a wiki page is written, it appears here with the sources it came from. A wiki page sums up sources in Markdown and notes, for each fact, where in a source it came from.",
       "steps": {
         "press": "Press “{action}”.",
+        "connectThenPress": "Connect a coding agent, then press “{action}”.",
         "read": "The agent reads the source from start to end.",
         "write": "It writes a wiki page: a Markdown file that sums up the source and notes, for each fact, where in the source it came from. The page then appears here."
       }

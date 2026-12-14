@@ -1106,6 +1106,7 @@
       "none": "写好 Wiki 页面后，它会和来源一起显示在这里。Wiki 页面是总结来源的 Markdown 文件，每条事实都注明了它在来源中的位置。",
       "steps": {
         "press": "按下“{action}”。",
+        "connectThenPress": "先连接编码代理，再按下“{action}”。",
         "read": "代理会从头到尾读取来源。",
         "write": "它会把来源总结成一个 Markdown 格式的 Wiki 页面，并为每条事实注明出自来源的哪个位置。写好后会显示在这里。"
       }
