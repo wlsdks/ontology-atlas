@@ -132,9 +132,42 @@ describe('jobVerdict: arguments are part of what a check is', () => {
     expect(judge('pnpm run lint', 'yarn lint')).toMatchObject({ mark: 'local' });
   });
 
-  it('cuts a per-run argument or a variable before comparing', () => {
+  it('drops only a per-run argument before comparing', () => {
     expect(judge('node scripts/plan.mjs --lane=unit "--base=$MERGE_BASE"', 'node scripts/plan.mjs --lane=unit --base=origin/main')).toMatchObject({ mark: 'local' });
-    expect(judge('pnpm test -- "$FILES"', 'pnpm test')).toMatchObject({ mark: 'local' });
+    expect(judge('pnpm test -- --shard=$N --project=unit', 'pnpm test -- --shard=1/3 --project=unit')).toMatchObject({ mark: 'local' });
+  });
+
+  it.each([
+    ['fixed arguments after a per-run one', 'node scripts/check.mjs "--base=$B" --lane=types', 'node scripts/check.mjs --base=origin/main --lane=all'],
+    ['fixed arguments after a per-run one', 'pnpm test -- "--changed=$B" --project=unit', 'pnpm test -- --changed=origin/main --project=e2e'],
+    ['a variable subset of the full run', 'pnpm test -- "$FILES"', 'pnpm test'],
+    ['a variable argument', 'node scripts/check.mjs $LANE', 'node scripts/check.mjs'],
+    ['a variable argument', 'pytest -q $ARGS', 'pytest -q'],
+    ['a matrix value', 'pnpm test', 'pnpm test -- ${{ matrix.project }}'],
+    ['a runner flag before the script', 'pnpm test', 'pnpm -r test'],
+    ['a runner flag value before the script', 'pnpm --filter web test', 'pnpm --filter api test'],
+    ['a `--` pnpm passes through', 'pnpm test -- --grep smoke', 'pnpm test --grep smoke'],
+    ['a flag npm swallows', 'pnpm test --grep smoke', 'npm run test --grep smoke'],
+    ['the same flag npm swallows on both sides', 'npm run test --grep smoke', 'npm run test --grep smoke'],
+    ['a make flag before the target', 'make test', 'make -C sub test'],
+  ])('never matches %s: %s before push with %s in CI, and notes it', (_case, prePush, ci) => {
+    const result = judge(prePush, ci);
+    expect(result?.mark).not.toBe('local');
+    expect(result?.mark).not.toBe('partlyLocal');
+    expect(result?.localChecks).toEqual([]);
+    expect(result?.sameToolOtherArgs).toHaveLength(1);
+  });
+
+  it('matches the arguments npm passes after `--` with the ones pnpm passes directly', () => {
+    expect(judge('npm run test -- a', 'pnpm test a')).toMatchObject({ mark: 'local' });
+    expect(judge('npm test -- a', 'pnpm test a')).toMatchObject({ mark: 'local' });
+    expect(judge('pnpm --filter web test', 'pnpm --filter web test')).toMatchObject({ mark: 'local' });
+    expect(judge('pnpm test -- ${{ matrix.project }}', 'pnpm test -- ${{ matrix.project }}')).toMatchObject({ mark: 'local' });
+  });
+
+  it('never calls a job run before push when CI also runs a program whose quoted argument looks like words', () => {
+    expect(judge('pnpm test', 'pnpm test\npytest -m "not slow"')).toMatchObject({ mark: 'cantTell', unreadScripts: ['pytest -m'] });
+    expect(judge('pnpm test', 'pytest -m "not integration"')).toMatchObject({ mark: 'cantTell' });
   });
 });
 

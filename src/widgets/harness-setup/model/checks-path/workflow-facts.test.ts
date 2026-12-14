@@ -106,6 +106,8 @@ describe('jobCondition', () => {
 
   it('keeps (a) || (b) as written', () => {
     expect(withoutOuterParens(' (a) || (b) ')).toBe('(a) || (b)');
+    expect(withoutOuterParens("(a == '(') || (b == ')')")).toBe("(a == '(') || (b == ')')");
+    expect(withoutOuterParens("(contains(x, ')'))")).toBe("contains(x, ')')");
     expect(withoutOuterParens('( (a) )')).toBe('a');
   });
 

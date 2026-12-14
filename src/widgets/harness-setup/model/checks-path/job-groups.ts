@@ -12,6 +12,8 @@ interface CheckItem extends CheckRef {
   unread: boolean;
   /** What runs, without its arguments (`cargo test`, `checkScript:test`), for the other-arguments note. */
   sameName: string | null;
+  /** False when the written words do not say which arguments the check gets (`npm run x --flag`). */
+  matchable: boolean;
 }
 
 export interface LocalChecks {
@@ -20,44 +22,68 @@ export interface LocalChecks {
   names: ReadonlySet<string>;
 }
 
-/** Arguments that change every run (`--base=…`, `$FILES`) say nothing about what a command checks. */
-const PER_RUN_ARGUMENT = /^(?:\$|--(?:base|shard|changed)=)/;
+/**
+ * Flags whose value changes every run (`--base=…`) say nothing about what a command checks. Every
+ * other word stays, a variable (`$FILES`) or a matrix value (`${{ … }}`) included.
+ */
+const PER_RUN_FLAGS = new Set(['--base', '--changed', '--shard']);
 
-/** A command's arguments up to the first per-run one, with a trailing `--` dropped. O(words). */
+/** The words that say what a command checks: per-run flags dropped, a trailing `--` too. O(words). */
 function identityArguments(words: readonly string[]): string[] {
-  const cut = words.findIndex((word) => PER_RUN_ARGUMENT.test(word));
-  const kept = cut === -1 ? [...words] : words.slice(0, cut);
+  const kept: string[] = [];
+  for (let index = 0; index < words.length; index += 1) {
+    const word = words[index];
+    if (PER_RUN_FLAGS.has(word)) index += 1;
+    else if (!PER_RUN_FLAGS.has(word.slice(0, word.indexOf('=')))) kept.push(word);
+  }
   while (kept.at(-1) === '--') kept.pop();
   return kept;
 }
 
-/** `npm run test -- --grep a` and `pnpm test --grep a` pass the script the same arguments. */
-function withArguments(name: string, fact: CommandFact): string {
+/** The runner's own flags between it and what it runs (`pnpm -r`, `--filter web`, `make -C sub`). */
+function runnerFlags(fact: CommandFact): string[] {
+  return fact.tokens.slice(1, fact.programLength - 1).filter((word) => word !== 'run' && word !== 'run-script');
+}
+
+/**
+ * What a script gets. npm passes the words after its `--` (`npm run x -- a` is `pnpm x a`) and keeps
+ * a flag written before it for itself, so those words cannot be compared; pnpm and yarn pass `--` on.
+ */
+function scriptArguments(fact: CommandFact): { words: string[]; matchable: boolean } {
   const written = fact.tokens.slice(fact.programLength);
-  return [name, ...identityArguments(written[0] === '--' ? written.slice(1) : written)].join(' ');
+  if (fact.tokens[0] !== 'npm') return { words: written, matchable: true };
+  const separator = written.indexOf('--');
+  const before = separator === -1 ? written : written.slice(0, separator);
+  const after = separator === -1 ? [] : written.slice(separator + 1);
+  return { words: [...before, ...after], matchable: !before.some((word) => word.startsWith('-')) };
+}
+
+function withArguments(name: string, fact: CommandFact): { identity: string; matchable: boolean } {
+  const { words, matchable } = scriptArguments(fact);
+  return { identity: [name, ...runnerFlags(fact), ...identityArguments(words)].join(' '), matchable };
 }
 
 /** What one command checks, as identities. A declared command is known only by its declared ids. */
 function checkItems(fact: CommandFact, checkNames: ReadonlyMap<string, string>): CheckItem[] {
   if (fact.declared !== null) {
-    return fact.declared.map((id) => ({ identity: `declared:${id}`, label: checkNames.get(id) ?? id, tool: null, unread: false, sameName: null }));
+    return fact.declared.map((id) => ({ identity: `declared:${id}`, label: checkNames.get(id) ?? id, tool: null, unread: false, sameName: null, matchable: true }));
   }
   if (fact.builds) return [];
   if (fact.kind === 'check' && fact.tool !== null) {
     const label = fact.toolCommand ?? fact.name;
-    return [{ identity: `command:${fact.tokens.join(' ')}`, label, tool: fact.tool, unread: false, sameName: `command:${label}` }];
+    return [{ identity: `command:${fact.tokens.join(' ')}`, label, tool: fact.tool, unread: false, sameName: `command:${label}`, matchable: true }];
   }
   if (fact.kind === 'check' && fact.checkScript !== null) {
     const sameName = `checkScript:${fact.checkScript}`;
-    return [{ identity: withArguments(sameName, fact), label: fact.checkScript, tool: null, unread: false, sameName }];
+    return [{ ...withArguments(sameName, fact), label: fact.checkScript, tool: null, unread: false, sameName }];
   }
   if (fact.kind === 'script' && fact.script !== null) {
     const sameName = `script:${fact.script}`;
-    return [{ identity: withArguments(sameName, fact), label: fact.script, tool: null, unread: true, sameName }];
+    return [{ ...withArguments(sameName, fact), label: fact.script, tool: null, unread: true, sameName }];
   }
   /* A program outside the tool table (`pytest`, `go test ./...`): only the same words match it. */
   const words = identityArguments(fact.tokens);
-  return [{ identity: `program:${words.join(' ')}`, label: fact.name, tool: null, unread: true, sameName: `program:${fact.name}` }];
+  return [{ identity: `program:${words.join(' ')}`, label: fact.name, tool: null, unread: true, sameName: `program:${fact.name}`, matchable: true }];
 }
 
 /** Every check the local stages run, keyed by identity; the first stage to run one names it. */
@@ -69,9 +95,9 @@ export function localChecks(
   const names = new Set<string>();
   for (const { where, commands } of sources) {
     for (const fact of commands) {
-      for (const { unread: _unread, sameName, ...item } of checkItems(fact, checkNames)) {
+      for (const { unread: _unread, sameName, matchable, ...item } of checkItems(fact, checkNames)) {
         if (sameName !== null) names.add(sameName);
-        if (!byIdentity.has(item.identity)) byIdentity.set(item.identity, { ...item, where });
+        if (matchable && !byIdentity.has(item.identity)) byIdentity.set(item.identity, { ...item, where });
       }
     }
   }
@@ -112,8 +138,8 @@ export function jobVerdict(
   const ciOnlyChecks: CheckRef[] = [];
   const unreadScripts: string[] = [];
   const otherArguments = new Set<string>();
-  for (const { unread, sameName, ...item } of items.values()) {
-    const match = local.byIdentity.get(item.identity);
+  for (const { unread, sameName, matchable, ...item } of items.values()) {
+    const match = matchable ? local.byIdentity.get(item.identity) : undefined;
     if (match) {
       localRefs.push({ ...item, where: match.where });
       continue;

@@ -120,7 +120,7 @@ export function buildChecksPath(input: ChecksPathInput): ChecksPath {
   const pushRows = new Map<string, PathRow[]>([
     ['hook', prePush ? [prePush] : []],
     ['checks', pushCommands.filter((row) => row.command.kind === 'check')],
-    ['scripts', pushCommands.filter((row) => row.command.kind === 'script' && !runsNoCheck(row.command.declared))],
+    ['scripts', pushCommands.filter((row) => runsUnreadCheck(row.command))],
   ]);
 
   const workflows = [...input.workflowTexts]
@@ -181,4 +181,10 @@ export function buildChecksPath(input: ChecksPathInput): ChecksPath {
 /** A script the program file declares with `checks: []` (a planner, a build, a recorder) checks nothing. */
 function runsNoCheck(declared: readonly string[] | null): boolean {
   return declared !== null && declared.length === 0;
+}
+
+/** A script, or a program outside the tool table that is no build: what matching reads as unread. */
+function runsUnreadCheck(command: CommandFact): boolean {
+  if (runsNoCheck(command.declared)) return false;
+  return command.kind === 'script' || (command.kind === 'other' && (command.declared !== null || !command.builds));
 }

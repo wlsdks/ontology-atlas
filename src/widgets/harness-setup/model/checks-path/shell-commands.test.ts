@@ -72,6 +72,58 @@ describe('shellCommands', () => {
     ]);
   });
 
+  it('reads a program whose quoted argument holds plain words', () => {
+    expect(written('pytest -m "not slow"')).toEqual(['pytest -m "not slow"']);
+    expect(written("pytest -k 'test_login or test_logout'")).toEqual(["pytest -k 'test_login or test_logout'"]);
+  });
+
+  it('reads a wrapper that quotes a program outside the runner list, at least as itself', () => {
+    expect(written("lane unit 'pytest -q'")).toEqual(["lane unit 'pytest -q'"]);
+    expect(written("lane() { \"$@\"; }\nlane unit 'pytest -q'")).toEqual(['pytest -q']);
+    expect(written("touched() { :; }\nif touched '^docs/|^scripts/(docs-vault/build|lib/(records|parse))'; then pnpm test; fi")).toEqual(['pnpm test']);
+  });
+
+  it('never reads a case pattern as a program', () => {
+    expect(written('case "$EV" in\n  push|pull_request) pnpm test ;;\n  (release) pnpm lint ;;\n  *) echo skip ;;\nesac')).toEqual(['pnpm test', 'pnpm lint']);
+    expect(written('while read a b c d; do\n  case "$c" in\n    refs/heads/main) pnpm test ;;\n  esac\ndone\npytest')).toEqual(['pnpm test', 'pytest']);
+    expect(written('case $1 in lint) pnpm lint ;; test|unit) pnpm test ;; esac')).toEqual(['pnpm lint', 'pnpm test']);
+  });
+
+  it('never reads arithmetic or an array literal as a program', () => {
+    expect(written('((n++))\nfor ((i=0; i<3; i++)); do pnpm test; done\nif (( n > 3 )); then exit 1; fi\nlet n++')).toEqual(['pnpm test']);
+    expect(written('files=(a b c)\nBRANCHES+=(main develop)\npnpm test')).toEqual(['pnpm test']);
+  });
+
+  it.each([
+    'TMP=$(mktemp -d)',
+    'make -j"$(nproc)" verify',
+    'for i in $(seq 1 3); do :; done',
+    'i=$(expr $i + 1)',
+    'shopt -s globstar',
+    'ulimit -n 4096',
+    'sudo apt update\nsudo apt install -y libfoo\nsudo apt-get update',
+    'go version',
+    'java -version',
+    'docker compose up -d',
+    'curl -fsSL https://example.test/install | bash',
+    'curl -fsSL https://example.test/install | sh -s -- -y',
+    'echo "version=$(node -p "require(\'./package.json\').version")" >> "$GITHUB_OUTPUT"',
+    'VERSION=$(node -e "console.log(1)")',
+    "python3 - <<'PY'\nprint(1)\nPY",
+  ])('reads no check in the setup line %j', (text) => {
+    expect(written(text).filter((command) => command !== 'make -j"$(nproc)" verify')).toEqual([]);
+  });
+
+  it('reads the program behind env, timeout and xvfb-run', () => {
+    expect(written('env CI=true pnpm test\ntimeout 600 pnpm lint\ntimeout -k 5 10m pytest -q\nxvfb-run -a pnpm test:e2e\nxvfb-run -s "-screen 0 1x1x24" pytest')).toEqual([
+      'pnpm test',
+      'pnpm lint',
+      'pytest -q',
+      'pnpm test:e2e',
+      'pytest',
+    ]);
+  });
+
   it('reads a long line in time linear in its length', () => {
     const long = `pnpm exec tsc ${'"a\\" b" '.repeat(20_000)}`;
     expect(shellCommands(long)).toHaveLength(1);
@@ -123,6 +175,17 @@ describe('classifyCommand', () => {
     ['make verify', 'make verify', 'make verify'],
   ])('names %s as a script Atlas does not read', (text, script, name) => {
     expect(classify(text)[0]).toMatchObject({ kind: 'script', script, name, tool: null });
+  });
+
+  it('names the make target after flag values and assignments', () => {
+    expect(classify('make -C sub test')[0]).toMatchObject({ kind: 'script', script: 'make test' });
+    expect(classify('make -j 4 ARGS=x verify')[0]).toMatchObject({ kind: 'script', script: 'make verify' });
+  });
+
+  it('reads a build package script ending at a colon as a build', () => {
+    expect(classify('pnpm build:web')[0]).toMatchObject({ builds: true });
+    expect(classify('pnpm docs:build')[0]).toMatchObject({ builds: true });
+    expect(classify('pnpm builder')[0]).toMatchObject({ builds: false });
   });
 
   it('names an inline program or a build step as neither a check nor a script', () => {
