@@ -608,7 +608,7 @@
       "sameToolOtherArgs": "{tool}은 푸시 전에도 실행되지만 인자가 달라요.",
       "declared": "{file}에 따르면 {checks}를 실행해요.",
       "runsNoCheck": "{file}에 따르면 검사를 실행하지 않아요.",
-      "programsUnreadable": "{file}을 읽지 못했어요. 파일을 고친 뒤 파일 다시 읽기를 눌러 주세요.",
+      "programsUnreadable": "{file} 파일을 읽지 못했어요. 파일을 고친 뒤 파일 다시 읽기를 눌러 주세요.",
       "listMore": "{list} 외 {count}개",
       "hooksFolder": "Git이 {folder}를 훅 폴더로 쓸 때만 실행돼요.",
       "runsOn": "실행 환경",
