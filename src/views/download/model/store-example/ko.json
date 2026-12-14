@@ -1,0 +1,89 @@
+{
+  "commit": "주문 일부만 환불하기",
+  "files": [
+    {
+      "path": "src/payment/refund.ts",
+      "lines": 28,
+      "concept": "capabilities/refund"
+    },
+    {
+      "path": "src/order/partial-cancel.ts",
+      "lines": 36,
+      "concept": "capabilities/order-partial-cancel"
+    },
+    {
+      "path": "src/marketing/coupon-redeem.ts",
+      "lines": 10,
+      "concept": "capabilities/coupon-redeem"
+    },
+    {
+      "path": "src/payment/refund-record.ts",
+      "lines": 9,
+      "concept": null
+    },
+    {
+      "path": "src/order/order-lines.ts",
+      "lines": 16,
+      "concept": null
+    },
+    {
+      "path": "src/marketing/coupon-wallet.ts",
+      "lines": 5,
+      "concept": null
+    },
+    {
+      "path": "src/api/orders.ts",
+      "lines": 14,
+      "concept": null
+    },
+    {
+      "path": "src/api/refunds.ts",
+      "lines": 9,
+      "concept": null
+    },
+    {
+      "path": "src/notifications/refund-email.ts",
+      "lines": 7,
+      "concept": null
+    },
+    {
+      "path": "src/shared/money.ts",
+      "lines": 12,
+      "concept": null
+    },
+    {
+      "path": "db/migrations/0007_partial_refund.sql",
+      "lines": 8,
+      "concept": null
+    },
+    {
+      "path": "tests/refund.test.ts",
+      "lines": 19,
+      "concept": null
+    },
+    {
+      "path": "tests/partial-cancel.test.ts",
+      "lines": 20,
+      "concept": null
+    },
+    {
+      "path": "package.json",
+      "lines": 2,
+      "concept": null
+    }
+  ],
+  "concepts": [
+    {
+      "slug": "capabilities/refund",
+      "title": "환불 처리"
+    },
+    {
+      "slug": "capabilities/order-partial-cancel",
+      "title": "부분 취소"
+    },
+    {
+      "slug": "capabilities/coupon-redeem",
+      "title": "쿠폰 사용"
+    }
+  ]
+}
