@@ -51,6 +51,12 @@ import { TopologyTrailChip } from "./TopologyTrailChip";
 /** The View menu lists this many saved concept sets; the rest wait behind Manage. */
 const VIEW_MENU_RECENT_SETS = 2;
 const NO_DOCS: readonly VaultDoc[] = [];
+/**
+ * Where the toolbar is narrow (the app's smallest window with the concept list open), the search
+ * label folds to its icon and shortcut, so the recheck line's count keeps its seat and the agent
+ * surface its row; the search keeps its accessible name and title.
+ */
+const SEARCH_LABEL_FOLD_CLASS = "@max-[44rem]/map-toolbar:[&_[data-testid=topology-concept-search]_[data-chip-label]]:hidden";
 
 interface TopologyCommandChromeProps {
   /** The code-coverage fact; the folder popover carries it while the map's corner has no room. */
@@ -328,7 +334,7 @@ export function TopologyCommandChrome({
             }
           >
           <SearchHint
-            className="self-start"
+            className={cn("self-start", SEARCH_LABEL_FOLD_CLASS)}
             folderSegment={folderSegment}
             openFolderSegment={noFolderSettled ? (
               <ChromeSegment
@@ -345,12 +351,13 @@ export function TopologyCommandChrome({
             ) : undefined}
             recentSegment={
               // The seat the Recent lens held: the lens is a View menu row, and this line answers what to recheck.
-              vault.status === 'loaded' && vault.handle ? (
+              // The bundled example has no handle; the line still reads it, read only.
+              vault.status === 'loaded' ? (
                 <MapRecheckLine
                   docs={vault.manifest?.docs ?? NO_DOCS}
                   fileHandles={vault.fileHandles}
                   nodes={ontologyInsight?.nodes}
-                  vaultHandle={vault.handle}
+                  vaultHandle={vault.handle ?? null}
                   onSelectNode={(nodeId) => handleSelect(nodeId)}
                 />
               ) : undefined

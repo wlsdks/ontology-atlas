@@ -12,12 +12,6 @@ import { recheckLineCounts, recheckLineState } from "./recheck-line-counts";
 
 const NO_NODES: readonly KnowledgeGraphNode[] = [];
 
-/**
- * Below this toolbar width the line would push the agent surface off the top row, so it gives way;
- * Changes stays on the rail.
- */
-const TOOLBAR_ROOM_CLASS = "hidden @min-[44rem]/map-toolbar:inline-flex";
-
 function reviewMarksKey(docs: readonly VaultDoc[]): string {
   const marks: string[] = [];
   for (const doc of docs) {
@@ -50,13 +44,15 @@ function useReviewRows(docs: readonly VaultDoc[], fileHandles: ReadonlyMap<strin
 
 /**
  * The map's one line to Changes: how many concepts to recheck, or, while code was never compared,
- * the way to connect the code folder. Hidden when nothing is due and the evidence is measured.
+ * the way to connect the code folder. Hidden when nothing is due and the evidence is measured. A
+ * folder held only in memory (the bundled example, `vaultHandle` null) is read only: it still counts
+ * what is due and opens Changes, but has no code folder to connect.
  */
 export function MapRecheckLine({ docs, fileHandles, nodes, vaultHandle, onSelectNode }: {
   docs: readonly VaultDoc[];
   fileHandles: ReadonlyMap<string, FileSystemFileHandle>;
   nodes: readonly KnowledgeGraphNode[] | undefined;
-  vaultHandle: FileSystemDirectoryHandle;
+  vaultHandle: FileSystemDirectoryHandle | null;
   onSelectNode: (nodeId: string) => void;
 }) {
   const t = useTranslations("topology.recheckLine");
@@ -69,7 +65,7 @@ export function MapRecheckLine({ docs, fileHandles, nodes, vaultHandle, onSelect
   );
   const state = recheckLineState(counts, evidence.availability);
   if (state.kind === "hidden") return null;
-  if (state.kind === "unmeasured") return <ConnectCodeFolderSegment full={t("unmeasured")} short={t("connect")} nodes={nodes ?? NO_NODES} vaultHandle={vaultHandle} onSelectNode={onSelectNode} />;
+  if (state.kind === "unmeasured") return vaultHandle === null ? null : <ConnectCodeFolderSegment full={t("unmeasured")} short={t("connect")} nodes={nodes ?? NO_NODES} vaultHandle={vaultHandle} onSelectNode={onSelectNode} />;
   const full = t("due", { ...state.counts });
   return (
     <ChromeSegment
@@ -81,7 +77,6 @@ export function MapRecheckLine({ docs, fileHandles, nodes, vaultHandle, onSelect
       data-recheck-total={state.counts.total}
       icon={<ListChecks aria-hidden />}
       tone="secondary"
-      className={TOOLBAR_ROOM_CLASS}
     >
       <ToolbarWidthText full={full} short={t("dueShort", { total: state.counts.total })} least={String(state.counts.total)} />
     </ChromeSegment>
@@ -111,7 +106,6 @@ function ConnectCodeFolderSegment({ full, short, nodes, vaultHandle, onSelectNod
       data-recheck-state="unmeasured"
       icon={<FolderCode aria-hidden />}
       tone="secondary"
-      className={TOOLBAR_ROOM_CLASS}
     >
       <ToolbarWidthText full={full} short={short} least={null} />
     </ChromeSegment>
@@ -120,7 +114,9 @@ function ConnectCodeFolderSegment({ full, short, nodes, vaultHandle, onSelectNod
 
 /**
  * The whole line where the toolbar has room for it beside the agent surface, a short form where it has
- * less, and only the count (or the icon) where it has least.
+ * less, and only the count (or the icon) where it has least. It never hides: it is the map's entry to
+ * Changes. Below 44rem the search label has folded to its icon, which frees the count's room, so the
+ * agent surface keeps the top row at the app's smallest window with the concept list open.
  */
 function ToolbarWidthText({ full, short, least }: { full: string; short: string; least: string | null }) {
   return (

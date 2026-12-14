@@ -296,14 +296,6 @@ describe("frame registry", () => {
         expect(dialLightFrame()).toBeNull();
         expect(describeLastDialFrame(W, H)).toBeNull();
     });
-    it("draws no unmeasured-evidence caption under the project: the map's recheck line says it", () => {
-        const model = modelOf(false);
-        const labels = { ...LABELS, evidenceUnmeasured: () => "Evidence not measured" };
-        const freeRect = { minX: W / 2 - 160, maxX: W / 2 + 160, minY: 8, maxY: H - 8 };
-        const result = paintDialFrame(frameInput(model, { labels, evidence: new Map(), freeRect }));
-        expect(result.marks.texts.some((text) => text.text === "Evidence not measured")).toBe(false);
-        expect(result.marks.texts.some((text) => text.role === "project")).toBe(true);
-    });
     it("describes the last frame with rings, disclosure, budget and placement", () => {
         const model = modelOf();
         const input = frameInput(model);

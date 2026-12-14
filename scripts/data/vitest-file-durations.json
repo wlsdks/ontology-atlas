@@ -1493,7 +1493,6 @@
     "unit-node:src/views/project-detail/model/connected-projects.test.ts": 0.05,
     "unit-node:src/views/project-detail/model/domain-composition.test.ts": 0.124,
     "unit-node:src/views/project-detail/model/domain-relations.test.ts": 0.153,
-    "unit-node:src/views/project-detail/model/drift-axis-labels.test.ts": 0.038,
     "unit-node:src/views/project-detail/model/drift-track.test.ts": 0.043,
     "unit-node:src/views/project-detail/model/project-brief.test.ts": 0.038,
     "unit-node:src/views/project-detail/model/project-changed.test.ts": 0.057,

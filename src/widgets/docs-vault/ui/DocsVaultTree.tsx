@@ -80,6 +80,7 @@ function FolderName({ name }: { name: string }) {
   const kind = kindForContainmentKey(name);
   if (!kind) return <span className="min-w-0 flex-1 truncate">{name}</span>;
   const text = tFolder('kindFolder', { kind: tKinds(kind), folder: name });
+  if (text === name) return <span className="min-w-0 flex-1 truncate" data-tree-kind-folder={kind}>{name}</span>;
   const at = text.lastIndexOf(name);
   return (
     <span className="min-w-0 flex-1 truncate" data-tree-kind-folder={kind}>
