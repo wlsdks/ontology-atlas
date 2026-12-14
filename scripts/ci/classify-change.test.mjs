@@ -430,8 +430,13 @@ test('the Rust lint is suggested for Rust changes, left out of every Linux lane,
     const sidecarAt = job(name).search(/run: (?:pnpm mcp:build-binary|node scripts\/packaging\/build-mcp-binary\.mjs|mkdir -p src-tauri\/binaries && touch src-tauri\/binaries\/ontology-atlas-mcp-)/);
     assert.ok(sidecarAt > -1 && sidecarAt < job(name).indexOf(`run: ${command}`), `${name} places the sidecar before the first cargo call`);
   }
-  assert.ok(job('lint-rust-macos').includes(`run: ${format}`), 'rustfmt runs on macOS');
   assert.match(job('lint-rust-macos'), /runs-on: macos-15/);
+  // Rustfmt is the same on every OS: it runs once, and a job that compiles Rust starts only after it passed.
+  assert.ok(job('format-rust').includes(`run: ${format}`), 'rustfmt runs in format-rust');
+  assert.match(job('format-rust'), /components: rustfmt/);
+  for (const name of ['test-rust-linux', 'windows-differential', 'lint-rust-windows', 'test-rust-windows', 'build-windows-beta', 'lint-rust-macos', 'test-rust-macos']) {
+    assert.match(job(name), /\n {4}needs: (?:format-rust|\[plan, format-rust\])\n/, `${name} waits for rustfmt`);
+  }
   for (const trigger of ['src-tauri/**', 'rust-toolchain.toml']) {
     assert.equal(workflow.split(`- "${trigger}"`).length - 1, 2, `pull_request and push both trigger on ${trigger}`);
   }

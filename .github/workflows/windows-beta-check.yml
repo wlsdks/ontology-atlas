@@ -160,6 +160,33 @@ jobs:
       - name: Audit Rust dependencies
         run: cargo audit --file src-tauri/Cargo.lock --deny unsound --ignore RUSTSEC-2024-0429
 
+  # Rustfmt reads the same files on every OS, so it runs once, on the cheapest runner, beside the
+  # plan and on every run. Each job that compiles Rust needs it, so a formatting slip fails the run
+  # before a macOS or Windows runner starts.
+  format-rust:
+    name: Check Rust formatting
+    if: ${{ github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue')) }}
+    runs-on: ubuntu-latest
+    # budget: 60s (estimated: the step took 5 s inside the macOS lint job, after a checkout of 11 s and
+    # a toolchain install of 10 s)
+    timeout-minutes: 3
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@6c977a6ca4077a0ceb28ffbe03f59d46e9ac8772 # master #182
+        with:
+          toolchain: 1.100.0
+          components: rustfmt
+
+      - name: Check Rust formatting
+        run: cargo fmt --manifest-path src-tauri/Cargo.toml --all --check
+
   # Which crates this change can affect, and so which jobs below run; `rust-impact.mjs` says why in
   # the run summary. A push or manual run that finds an earlier passing run of this tree for every job
   # its plan would run reuses that verdict and runs none. The runner's own Cargo reads the workspace
@@ -272,7 +299,7 @@ jobs:
   # a folder whose whole name is a dependency's.
   test-rust-linux:
     name: Test portable Rust crates on Linux
-    needs: plan
+    needs: [plan, format-rust]
     if: ${{ needs.plan.outputs.portable == 'true' && (github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue'))) || github.event_name == 'push' }}
     runs-on: ubuntu-latest
     # budget: 360s (estimated: the portable crates compile in about 1 minute warm and ontology-graph's
@@ -377,7 +404,7 @@ jobs:
   # steps, because a failing command inside one multi-line pwsh step does not fail the step.
   windows-differential:
     name: Compare the MCP program with the goldens on Windows
-    needs: plan
+    needs: [plan, format-rust]
     if: ${{ needs.plan.outputs.goldens == 'true' && (github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue'))) || github.event_name == 'push' }}
     runs-on: windows-2022
     # budget: 600s (estimated: setup and cache 2 min, the program 2.5 min, 151 of the 364 cases whose
@@ -466,14 +493,14 @@ jobs:
   # `not(unix)`; macOS compiles `unix` and macOS-only code and lints the whole workspace; code gated on
   # `target_os = "linux"` is compiled by neither, because this runner lacks the GTK/WebKitGTK headers,
   # so `linux-check.yml` installs them and lints the app crate on Linux. Rustfmt is not per-OS, so it
-  # runs once, on macOS.
+  # runs once, in `format-rust`.
   #
   # Clippy and the tests ran in one job until 2026-12-12, so a train waited for their sum: in 23 runs
   # the job's step medians were clippy 166 s and the tests 536 s, and Windows finished last in 26 of
   # 29 trains. Apart, it waits for the longer of the two.
   lint-rust-windows:
     name: Lint Rust on Windows
-    needs: plan
+    needs: [plan, format-rust]
     if: ${{ needs.plan.outputs.windowsLint == 'true' && (github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue'))) || github.event_name == 'push' }}
     runs-on: windows-2022
     # budget: 420s (measured on 2026-12-12: 97 and 147 s on an exact cache key, 211 s cold, as after a
@@ -541,7 +568,7 @@ jobs:
 
   test-rust-windows:
     name: Test Rust on Windows
-    needs: plan
+    needs: [plan, format-rust]
     if: ${{ needs.plan.outputs.windows == 'true' && (github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue'))) || github.event_name == 'push' }}
     runs-on: windows-2022
     # budget: 900s (measured on 2026-12-12 without clippy: 417 and 667 s on an exact cache key, the
@@ -676,6 +703,7 @@ jobs:
   # and spawn-checked here, in the release profile the installer carries.
   build-windows-beta:
     name: Verify unsigned Windows x64 beta
+    needs: format-rust
     if: ${{ github.event_name != 'pull_request' && github.event_name != 'push' && github.event.pull_request.draft == false }}
     runs-on: windows-2022
     # budget: 1800s for a Cargo.lock change, which misses the Rust cache: two such installer builds
@@ -795,7 +823,7 @@ jobs:
   # for this public repository. Lint and tests are two jobs so neither waits for the other.
   lint-rust-macos:
     name: Lint Rust on macOS
-    needs: plan
+    needs: [plan, format-rust]
     if: ${{ needs.plan.outputs.lint == 'true' && (github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue'))) || github.event_name == 'push' }}
     runs-on: macos-15
     # budget: 300s (estimated: clippy took 1m48s after the release sidecar)
@@ -817,7 +845,7 @@ jobs:
         uses: dtolnay/rust-toolchain@6c977a6ca4077a0ceb28ffbe03f59d46e9ac8772 # master #182
         with:
           toolchain: 1.100.0
-          components: clippy, rustfmt
+          components: clippy
 
       # On a push that does not plan this job, only a missing exact key on main lets it go on.
       - name: Look up this job's Rust cache on main
@@ -836,10 +864,6 @@ jobs:
           workspaces: src-tauri
           # Only main saves: an entry a pull request saves is readable by that pull request alone.
           save-if: ${{ github.ref == 'refs/heads/main' }}
-
-      - name: Check Rust formatting
-        if: env.PLANNED == 'true'
-        run: cargo fmt --manifest-path src-tauri/Cargo.toml --all --check
 
       # Tauri's build script requires the `externalBin` file to exist; clippy never runs it, so an
       # empty stand-in saves building the MCP program, as the Windows lint job does.
@@ -866,7 +890,7 @@ jobs:
 
   test-rust-macos:
     name: Test Rust on macOS
-    needs: plan
+    needs: [plan, format-rust]
     if: ${{ needs.plan.outputs.platform == 'true' && (github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue'))) || github.event_name == 'push' }}
     runs-on: macos-15
     # budget: 600s (measured on main 2026-11-30: the job took 10m03s, the test build 4m33s and the
