@@ -20,6 +20,7 @@
   "store": {
     "files": "改动的文件 {count} 个",
     "commit": "提交：{subject}",
+    "lines": "{lines} 行",
     "moreFiles": "另有 {count} 个",
     "features": "待检查的功能 {count} 个",
     "caption": "示例：一家网店的代码。",

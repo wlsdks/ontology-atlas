@@ -26,6 +26,13 @@ export const STORE_CONCEPTS = {
   "capabilities/shipment-tracking": "src/fulfillment/shipment-tracking.ts",
 };
 
+/** The second code file of three capabilities, which their documents name in `elements:`. */
+export const STORE_SECOND_FILES = {
+  "capabilities/refund": "src/payment/refund-record.ts",
+  "capabilities/order-partial-cancel": "src/order/order-lines.ts",
+  "capabilities/coupon-redeem": "src/marketing/coupon-wallet.ts",
+};
+
 /** The three concepts the second commit must leave marked, in the order the Overview names them. */
 export const STORE_MARKED = ["capabilities/refund", "capabilities/order-partial-cancel", "capabilities/coupon-redeem"];
 export const STORE_COMMIT_FILES = Object.keys(STORE_CODE_PARTIAL_REFUND);
@@ -65,7 +72,7 @@ function sampleDocument(slug, locale) {
   return readFileSync(existsSync(own) ? own : path.join(REPO, "samples/storefront", `${slug}.md`), "utf8");
 }
 
-/** `text` without its references to concepts outside `STORE_CONCEPTS`, with its code file as `path:` and the reason of each relation in `notes`. */
+/** `text` without its references to concepts outside `STORE_CONCEPTS`, with its code files as `path:` and `elements:`, and the reason of each relation in `notes`. */
 export function storeDocument(slug, text, notes = {}) {
   const kept = (target) => Object.hasOwn(STORE_CONCEPTS, target);
   const [, head, body] = /^---\n([\s\S]*?)\n---\n([\s\S]*)$/.exec(text);
@@ -79,6 +86,8 @@ export function storeDocument(slug, text, notes = {}) {
   });
   const code = STORE_CONCEPTS[slug];
   if (code) lines.push(`path: ${code}`);
+  const second = STORE_SECOND_FILES[slug];
+  if (second) lines.push(`elements: [${second}]`);
   const reasons = Object.entries(notes[slug] ?? {}).map(([target, why]) => `${target}: ${JSON.stringify(why)}`);
   if (reasons.length) lines.push(`relation_notes: { ${reasons.join(", ")} }`);
   const linked = body.replace(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g, (link, target, label) => (kept(target) ? link : label ?? target));

@@ -20,6 +20,7 @@
   "store": {
     "files": "{count, plural, one {# file} other {# files}} changed",
     "commit": "Commit: {subject}",
+    "lines": "{lines, plural, one {# line} other {# lines}}",
     "moreFiles": "{count} more",
     "features": "{count, plural, one {# feature} other {# features}} to check",
     "caption": "Example: the code of a small online store.",

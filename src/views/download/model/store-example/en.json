@@ -19,17 +19,17 @@
     {
       "path": "src/payment/refund-record.ts",
       "lines": 9,
-      "concept": null
+      "concept": "capabilities/refund"
     },
     {
       "path": "src/order/order-lines.ts",
       "lines": 16,
-      "concept": null
+      "concept": "capabilities/order-partial-cancel"
     },
     {
       "path": "src/marketing/coupon-wallet.ts",
       "lines": 5,
-      "concept": null
+      "concept": "capabilities/coupon-redeem"
     },
     {
       "path": "src/api/orders.ts",

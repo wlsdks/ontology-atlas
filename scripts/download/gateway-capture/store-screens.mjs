@@ -3,7 +3,7 @@
 // that commit's files as data. Nothing is drawn or composed here; what the app does not show fails the run.
 import { shownRepository, FAKE_STORE_ROOT } from "./capture-context.mjs";
 import { chromeOverMap, dragMap, drawnConcepts, drawnNames, ringedOnPicture, stillMap } from "./map-picture.mjs";
-import { commitLines, makeStoreRepository, STORE_COMMIT_FILES, STORE_CONCEPTS, STORE_DAY, STORE_MARKED } from "./store-repository.mjs";
+import { commitLines, makeStoreRepository, STORE_COMMIT_FILES, STORE_CONCEPTS, STORE_DAY, STORE_MARKED, STORE_SECOND_FILES } from "./store-repository.mjs";
 
 /** The Flat map with the concept list folded. */
 const MAP_ROUTE = "/topology/?e2e=1&index=collapsed";
@@ -32,8 +32,10 @@ const CONCEPT_LAYOUT_WINDOW = { width: 1240, height: 760 };
 const CONCEPT_WINDOW = { en: { width: 1240, height: 394 }, ko: { width: 1240, height: 404 } };
 /** What is kept right of the panel. */
 const CONCEPT_MARGIN = 16;
+/** How far the wheel turns in, so the app writes the neighbour's name clear of the concept's own. */
+const CONCEPT_WHEEL = { en: 420, ko: 240 };
 /** Where the lit concept is dragged to: its name whole left of the panel, and no other mark half behind it. */
-const CONCEPT_AT = { en: { x: 771, y: 172 }, ko: { x: 778, y: 181 } };
+const CONCEPT_AT = { en: { x: 711, y: 150 }, ko: { x: 700, y: 181 } };
 
 const nodeId = (slug) => slug.replace("capabilities/", "capability:");
 const CAPABILITIES = Object.keys(STORE_CONCEPTS).filter((slug) => slug.startsWith("capabilities/"));
@@ -203,7 +205,7 @@ async function captureConcept({ repository, open, url, locale }) {
   // One turn of the wheel under the concept parts it from its domain.
   let node = await lit();
   await page.mouse.move(node.x + 3, node.y + 30);
-  await page.mouse.wheel(0, -240);
+  await page.mouse.wheel(0, -CONCEPT_WHEEL[locale]);
   await page.waitForTimeout(800);
   await stillMap(page);
   node = await lit();
@@ -219,7 +221,7 @@ async function captureConcept({ repository, open, url, locale }) {
   expect(panel.y >= clip.y + 8 && panel.y + panel.height <= clip.y + clip.height - 8, `the panel is ${panel.height} pixels tall, too tall for the picture`);
   const map = { ...clip, width: panel.x - clip.x };
   const name = (await drawnNames(page)).find(({ id, text }) => id === nodeId(slug) && text === title);
-  expect(name && inside(name.box, map, 8), `the name ${title} is not whole beside its panel`);
+  expect(name && inside(name.box, map, 8), `the name ${title} is not whole beside its panel: ${JSON.stringify(name?.box)} in ${JSON.stringify(map)}`);
   const over = (await chromeOverMap(page)).filter((rect) => touches(rect, map));
   expect(over.length === 0, `the app draws ${JSON.stringify(over)} beside the panel`);
   const frame = { x: panel.x, y: panel.y, width: panel.width, height: panel.height };
@@ -248,11 +250,12 @@ function cutLines() {
   return cut;
 }
 
-/** The commit as the Overview lists it; `concept` is the one whose panel names that file as its code. */
+/** The commit as the Overview lists it; `concept` is the one whose document names that file as its code. */
 function commitExample(store, concepts) {
   const lines = commitLines(store.dir);
   expect(same(lines.keys(), STORE_COMMIT_FILES), `the second commit changes ${lines.size} other files than the listed ${STORE_COMMIT_FILES.length}`);
   const owner = new Map([...concepts].map(([slug, { path }]) => [path, slug]));
+  for (const [slug, path] of Object.entries(STORE_SECOND_FILES)) owner.set(path, slug);
   return {
     commit: store.subject,
     files: STORE_COMMIT_FILES.map((path) => ({ path, lines: lines.get(path), concept: owner.get(path) ?? null })),
@@ -270,7 +273,7 @@ export async function captureStore({ locale, open, url }) {
     const repository = shownRepository(store.dir, FAKE_STORE_ROOT);
     const { pictures, concepts } = await captureMaps({ repository, commit: () => store.commitPartialRefund(), open, url, enlarged: MAP_ENLARGED[locale] });
     const example = commitExample(store, concepts);
-    expect(same(example.files.map(({ concept }) => concept).filter(Boolean), STORE_MARKED), "the commit's files belong to other concepts than the marked ones");
+    expect(same(new Set(example.files.map(({ concept }) => concept).filter(Boolean)), STORE_MARKED), "the commit's files belong to other concepts than the marked ones");
     return { pictures: { ...pictures, ...(await captureConcept({ repository, open, url, locale })) }, example };
   } finally {
     store.remove();

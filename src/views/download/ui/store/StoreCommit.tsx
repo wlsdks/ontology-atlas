@@ -41,12 +41,12 @@ export function StoreCommit() {
                   key={file.path}
                   data-lit={on}
                   className={cn(
-                    'flex justify-between gap-4 font-mono text-body leading-[26px] transition-colors duration-[var(--motion-fast)]',
+                    'flex items-baseline justify-between gap-4 font-mono text-body leading-[26px] transition-colors duration-[var(--motion-fast)]',
                     on ? 'text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-text-tertiary)]',
                   )}
                 >
                   <span className="min-w-0 truncate" title={file.path}>{file.path}</span>
-                  <span className="tabular-nums">{file.lines}</span>
+                  <span className="shrink-0 font-sans text-label tabular-nums">{t('lines', { lines: file.lines })}</span>
                 </li>
               );
             })}

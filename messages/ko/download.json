@@ -20,6 +20,7 @@
   "store": {
     "files": "바뀐 파일 {count}개",
     "commit": "커밋: {subject}",
+    "lines": "{lines}줄",
     "moreFiles": "그 밖에 {count}개",
     "features": "확인할 기능 {count}개",
     "caption": "온라인 쇼핑몰 코드로 만든 예시예요.",
