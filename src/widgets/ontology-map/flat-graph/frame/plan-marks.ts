@@ -4,7 +4,7 @@ import { directItemId } from "../layout";
 import { arcPathInto, graphDiscRadiusPx, litLineTrimsInto, smoothstep, sunk, type RestArc } from "../marks";
 import type { GraphMotion } from "../motion";
 import type { FlatGraphCluster, FlatGraphItem } from "../flat-graph-shapes";
-import { addExitTag, cutArc, exitShare, exitWholeShare } from "./exit-tags";
+import { endAtFar } from "./exit-tags";
 import { hueOf, loadMarkInk, ownerInkShare, ownerStepBack, loadGlowShare, screenOf, fanShare, alongSpoke, screenAt, onScreen, discRadius, dotRadius, segmentOnScreen, lensHidden } from "./place";
 import { crowdClear } from "./push-crowd";
 import { DRAWN_INK, ROOM_GONE_PX, ROOM_WHOLE_PX, type Disc, type Segment, type Arc, LINE_KINDS, REST_ARC, type Light, segments, dots, discs, glows, lights, arcMarks, chordPool, alphaCache, frameChords, shownElements, cacheFor, L, F as frameState, movedRoom, scratch } from "./state";
@@ -385,12 +385,13 @@ export function focusLinks(motion: GraphMotion): void {
       if (line.kind === "needs") mark.fadeStart = fade;
       else mark.fadeEnd = fade;
     }
-    // A line that runs under a panel or off the canvas names where it goes at the edge it leaves by, and ends there.
+    // A line that runs under a panel or off the canvas ends at the edge it leaves by, at a tag that names where it goes.
     const focusId = F.attention.focusId;
     const fromFocus = line.from === focusId;
-    const inside = focusId !== null && (fromFocus || line.to === focusId) ? exitShare(mark.path, fromFocus, fromFocus ? b : a, discRadius(fromFocus ? line.to : line.from)) : -1;
-    if (current && focusId !== null) addExitTag(mark, line.from, line.to, focusId, line.kind === "neededBy" ? F.tokens.inks.reach : F.tokens.inks.arc, reach, inside);
-    if (inside > 0) cutArc(mark, fromFocus ? 0 : 1 - inside, fromFocus ? inside : 1, fromFocus, exitWholeShare());
+    if (focusId !== null && (fromFocus || line.to === focusId)) {
+      const farId = fromFocus ? line.to : line.from;
+      endAtFar(mark, farId, fromFocus, focusId, line.kind === "neededBy" ? F.tokens.inks.reach : F.tokens.inks.arc, current ? reach : 0);
+    }
     L.focusArcs.add(mark);
     if (current) F.lineKinds |= lift !== undefined ? FLAT_LINE_BITS.indirect : FLAT_LINE_BITS[line.kind] | (betweenDomains ? FLAT_LINE_BITS.domains : 0);
     // The light runs along the selection's own lines; its impact beyond them stays still.
@@ -432,12 +433,10 @@ function chordOf(arc: Arc, symmetric: boolean): DialChordLight {
   const start = symmetric ? a : b;
   const end = symmetric ? b : a;
   chord.key = arc.key;
-  if (chord.a.x !== start.x) chord.a.x = start.x;
-  if (chord.a.y !== start.y) chord.a.y = start.y;
-  if (chord.c.x !== c.x) chord.c.x = c.x;
-  if (chord.c.y !== c.y) chord.c.y = c.y;
-  if (chord.b.x !== end.x) chord.b.x = end.x;
-  if (chord.b.y !== end.y) chord.b.y = end.y;
+  // The line's own points: an edge tag may still move its end this frame, and its light goes with it.
+  chord.a = start;
+  chord.c = c;
+  chord.b = end;
   if (chord.widthPx !== arc.width) chord.widthPx = arc.width;
   return chord;
 }

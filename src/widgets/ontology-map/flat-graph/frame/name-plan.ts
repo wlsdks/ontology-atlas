@@ -1,10 +1,11 @@
 import type { Box, Point } from "../../dial/dial-shapes";
 import { inkUnder } from "../attention";
 import { FLAT_MOTION } from "../motion";
-import { nameBlockDraws } from "../names";
+import { nameBlockDraws, nameBlockEnd } from "../names";
 import { type PlacedName } from "../names/placed-name";
 import { FLAT_TIER_TIMING, tierNameAlpha } from "../../morph/tier-assembly";
-import { exitedShare } from "./exit-tags";
+import { addLitBox, addOwnName } from "./exit-tag-place";
+import { endGone, exitedShare } from "./exit-tags";
 import { grownMarks, nameClear, onGrownDot, CAPTION_ROWS } from "./name-room";
 import { loadInk, ownerStepBack, screenAt, discRadius, dotRadius } from "./place";
 
@@ -294,6 +295,52 @@ function blockInsideFree(list: readonly PlacedName[], from: number, to: number):
 /** Whether an opened domain star's member block may draw: clear of the chrome and inside the free map. */
 export function memberBlockShows(list: readonly PlacedName[], from: number, to: number, chrome: readonly Box[]): boolean {
   return blockShows(list, from, to, chrome, null) && blockInsideFree(list, from, to);
+}
+
+const keepDisc = ({ x, y }: Point, r: number) => addLitBox(x - r, x + r, y - r, y + r);
+
+/**
+ * Hands the edge tags what they keep clear of: the selection's name block where it draws this frame
+ * and where it is still leaving a side, every other lit name that shows with its disc, and the
+ * selection's disc in its ring. An end gone from the free map is left out: its name gives way to the
+ * tags. O(names admitted).
+ */
+export function noteLitNames(list: readonly PlacedName[], chrome: readonly Box[], selectedId: string | null): void {
+  const { focusId, named } = F.attention;
+  if (focusId === null) return;
+  for (let from = 0; from < list.length;) {
+    const { id } = list[from]!;
+    const end = nameBlockEnd(list, from);
+    const at = named.has(id) && !endGone(id) ? screenAt(id) : undefined;
+    if (at && id !== focusId) keepDisc(at, discRadius(id));
+    if (at && blockShows(list, from, end, chrome, selectedId)) {
+      for (let i = from; i < end; i += 1) {
+        const n = list[i]!;
+        const row = drawnNameOf(n, false);
+        // A name the frame before kept out, for want of room, takes none from a tag.
+        if (id !== focusId && row.admitted === F.frame - 1 && row.frame !== F.frame - 1) continue;
+        row.name = n;
+        glideName(row);
+        const x = at.x + row.dx - n.dx;
+        const y = at.y + row.dy - n.dy;
+        if (id === focusId) addOwnName(x + n.box.minX, x + n.box.maxX, y + n.box.minY, y + n.box.maxY, false);
+        else addLitBox(x + n.box.minX, x + n.box.maxX, y + n.box.minY, y + n.box.maxY);
+      }
+    }
+    from = end;
+  }
+  const at = screenAt(focusId);
+  if (!at) return;
+  keepDisc(at, discRadius(focusId) + (F.attention.selected ? F.P.selectedRingGapPx + F.P.selectedRingPx : 0));
+  const rows = F.names.names.get(focusId);
+  if (rows) for (let i = 0; i < rows.length; i += 1) {
+    const row = rows[i]!;
+    if (row.glided === F.frame || row.frame !== F.frame - 1 || row.alpha <= DRAWN_INK) continue;
+    const { name } = row;
+    const x = at.x + row.dx - name.dx;
+    const y = at.y + row.dy - name.dy;
+    addOwnName(x + name.box.minX, x + name.box.maxX, y + name.box.minY, y + name.box.maxY, true);
+  }
 }
 
 /** Each fallback side drawn on its plate, made once per side: its plate covers the grown dots it stands on. */
