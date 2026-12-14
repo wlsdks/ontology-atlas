@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { useFormatter, useLocale, useNow, useTranslations } from 'use-intl';
 
 import type { HarnessImprove } from '@/entities/harness-improve';
@@ -29,6 +29,7 @@ import { ImproveProposalDetail } from './ImproveProposalDetail';
 import { ImproveRead } from './ImproveRead';
 import { ImproveWeekly } from './ImproveWeekly';
 import { writeErrorText, type ImproveT } from './improve-text';
+import { useFocusAfterWrite } from './use-focus-after-write';
 
 const PROSE = 'max-w-[var(--measure-prose)] text-body text-[color:var(--color-text-secondary)]';
 const PANEL = 'rounded-panel border border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)] px-4.5 py-4';
@@ -152,7 +153,11 @@ function ImproveBody({
   const [undoFailed, setUndoFailed] = useState<ReadonlyMap<string, HarnessImproveWriteError | null>>(new Map());
   const [undone, setUndone] = useState<{ file: string; noteEdited: boolean } | null>(null);
 
+  const column = useRef<HTMLDivElement>(null);
+  const holdFocus = useFocusAfterWrite({ column, state, busy });
+
   const run = async (action: () => Promise<void>) => {
+    holdFocus();
     setBusy(true);
     try {
       await action();
@@ -256,6 +261,8 @@ function ImproveBody({
   const detail =
     selectedRow?.group === 'proposals' && !needsFolder ? (
       <ImproveProposalDetail
+        /* Its open choices belong to this proposal: the next one starts closed under the pointer. */
+        key={selectedRow.kind}
         state={state}
         proposal={selectedRow.proposal}
         rank={selectedRow.rank}
@@ -280,7 +287,7 @@ function ImproveBody({
 
   return (
     <>
-      <div className="flex min-w-0 flex-col gap-5">
+      <div ref={column} className="flex min-w-0 flex-col gap-5">
         <div className="flex flex-col gap-1">
           <Title t={t}>{title}</Title>
           {lead ? <p className={PROSE}>{lead}</p> : null}
