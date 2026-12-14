@@ -65,6 +65,7 @@ const domUnitFiles = [
   'src/shared/lib/keyboard/shell-key-claims.test.ts',
   'src/shared/lib/keyboard/surface-requests.test.ts',
   'src/shared/lib/keyboard/use-destination-shortcuts.test.ts',
+  'src/shared/lib/keyboard/menu-keys.test.ts',
   'src/shared/lib/keyboard/use-typing-shortcut.test.ts',
   'src/shared/lib/list-rows/use-windowed-rows.test.ts',
   'src/shared/lib/llm-connection/local-endpoint.test.ts',

@@ -1,6 +1,7 @@
 import { forwardRef, useCallback, useEffect, useId, useRef, type KeyboardEvent, type ReactNode } from 'react';
 import { MoreHorizontal } from 'lucide-react';
 import { cn } from '@/shared/lib/cn';
+import { menuItemForKey } from '@/shared/lib/keyboard/menu-keys';
 import { IconButton, Surface } from '@/shared/ui';
 import { controlClass } from '@/shared/ui/control-class';
 import { transientSurface } from '@/shared/ui/surfaces/transient-surface';
@@ -43,15 +44,10 @@ export const AutomationRowMenu = forwardRef<HTMLButtonElement, {
 
   const onMenuKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (!open) return;
-    const entries = [...(menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])];
-    const at = entries.indexOf(document.activeElement as HTMLElement);
-    const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
-    if (step !== undefined) {
+    const item = menuItemForKey(menuRef.current, event.key);
+    if (item) {
       event.preventDefault();
-      entries[(at + step + entries.length) % entries.length]?.focus();
-    } else if (event.key === 'Home' || event.key === 'End') {
-      event.preventDefault();
-      entries[event.key === 'Home' ? 0 : entries.length - 1]?.focus();
+      item.focus();
     } else if (event.key === 'Escape') {
       event.preventDefault();
       event.stopPropagation();

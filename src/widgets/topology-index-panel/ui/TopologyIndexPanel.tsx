@@ -26,6 +26,7 @@ import {
   isRovingNavKey,
   nextRovingId,
   resolveActiveRowId,
+  sidewaysRowId,
 } from "../lib/roving-tabindex";
 import type { IndexAddConcept } from "./TopologyIndexAddRow";
 import { type IndexAddLabels, TopologyIndexTreeRow } from "./TopologyIndexTreeRow";
@@ -290,9 +291,12 @@ export function TopologyIndexPanel({
 
   const handleTreeKeyDown = (event: ReactKeyboardEvent<HTMLElement>) => {
     const key = event.key;
-    if (!isRovingNavKey(key)) return;
+    // A row that opened or closed its own branch has answered the arrow.
+    if (event.defaultPrevented) return;
+    const sideways = (event.target as HTMLElement).closest("[data-index-row]") ? sidewaysRowId(visibleRoots, isOpen, resolvedActiveRowId, key) : null;
+    if (!isRovingNavKey(key) && sideways === null) return;
     event.preventDefault();
-    const nextId = nextRovingId(orderedRowIds, resolvedActiveRowId, key);
+    const nextId = isRovingNavKey(key) ? nextRovingId(orderedRowIds, resolvedActiveRowId, key) : sideways;
     if (nextId === null) return;
     setActiveRowId(nextId);
     focusRow(nextId);

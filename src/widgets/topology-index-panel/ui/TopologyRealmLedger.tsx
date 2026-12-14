@@ -17,9 +17,10 @@ import { OntologyMapKindGlyph } from "@/shared/ui/ontology-node/map-kind-glyph";
 import { controlClass } from "@/shared/ui";
 import {
   flattenVisibleRowIds,
+  isRovingNavKey,
   nextRovingId,
   resolveActiveRowId,
-  type RovingNavKey,
+  sidewaysRowId,
 } from "../lib/roving-tabindex";
 import { TopologyIndexTreeRow } from "./TopologyIndexTreeRow";
 import { fieldClass } from '@/shared/ui/control-class';
@@ -132,9 +133,12 @@ export function TopologyRealmLedger({
 
   const handleTreeKeyDown = (event: ReactKeyboardEvent<HTMLElement>) => {
     const key = event.key;
-    if (key !== "ArrowDown" && key !== "ArrowUp" && key !== "Home" && key !== "End") return;
+    // A row that opened or closed its own branch has answered the arrow.
+    if (event.defaultPrevented) return;
+    const sideways = sidewaysRowId(visibleRoots, isOpen, resolvedActiveRowId, key);
+    if (!isRovingNavKey(key) && sideways === null) return;
     event.preventDefault();
-    const nextId = nextRovingId(orderedRowIds, resolvedActiveRowId, key as RovingNavKey);
+    const nextId = isRovingNavKey(key) ? nextRovingId(orderedRowIds, resolvedActiveRowId, key) : sideways;
     if (nextId === null) return;
     setActiveRowId(nextId);
     focusRow(nextId);
