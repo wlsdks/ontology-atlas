@@ -1,22 +1,16 @@
 /** CI planning and landing: the impact planner, Playwright allocation, pre-push, the lander, and this advisor itself. */
 
-import { fileURLToPath } from 'node:url';
-
-import { importClosure } from '../import-graph/test-reach.mjs';
-
-const REPOSITORY_ROOT = fileURLToPath(new URL('../../../', import.meta.url));
-
-function exactPath(path) {
-  return new RegExp(`^${path.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`);
-}
-
 /**
- * What `.github/check-programs.yml` is generated from: every module the generator imports, the
- * rule files it reads by listing, the hook and workflows it scans, the package scripts it resolves
- * and the file itself.
+ * What `.github/check-programs.yml` is generated from: every module the generator imports
+ * (`scripts/ci/check-programs.test.mjs` holds this list to its import closure), the rule files it
+ * reads by listing, the hook and workflows it scans, the package scripts it resolves (and the
+ * exact pin of its YAML writer), and the file itself.
  */
-const CHECK_PROGRAMS_INPUTS = Object.freeze([
-  ...[...importClosure(['scripts/ci/check-programs.mjs', 'scripts/ci/check-programs.test.mjs'], REPOSITORY_ROOT)].sort().map(exactPath),
+export const CHECK_PROGRAMS_INPUTS = Object.freeze([
+  /^scripts\/ci\/(?:check-programs|classify-change|merge-smoke-specs|plan-base|reviewed-main-push|run-ci-lane|suggest-focused-checks)\.mjs$/,
+  /^scripts\/lib\/ci\/(?:check-passes|check-steps|comment-only-change|focused-check-suggestions|focused-checks-proof|package-script-files|quarantine|reviewed-main-push)\.mjs$/,
+  /^scripts\/lib\/(?:heavy-slots|row-producer|import-graph\/test-reach|landing\/worktree-overlap)\.mjs$/,
+  /^scripts\/quality\/source-language\/source-paths\.mjs$/,
   /^scripts\/lib\/check-rules\//,
   /^\.githooks\/pre-push$/,
   /^\.github\/workflows\/[^/]+\.ya?ml$/,

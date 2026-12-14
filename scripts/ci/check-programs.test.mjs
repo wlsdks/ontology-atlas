@@ -19,6 +19,8 @@ import {
   readCheckProgramInputs,
   scriptCalls,
 } from './check-programs.mjs';
+import { CHECK_PROGRAMS_INPUTS } from '../lib/check-rules/ci.mjs';
+import { importClosure } from '../lib/import-graph/test-reach.mjs';
 import { fastCheckPlan } from '../lib/prepush/fast-checks.mjs';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
@@ -199,6 +201,12 @@ describe('the pnpm ci:programs:check command', () => {
 });
 
 describe('the push runs this drift test for every input of the file', () => {
+  it('names every module the generator imports as an input', () => {
+    const modules = [...importClosure(['scripts/ci/check-programs.mjs'], ROOT)];
+    assert.ok(modules.length > 1, 'the import closure is empty');
+    assert.deepEqual(modules.filter((path) => !CHECK_PROGRAMS_INPUTS.some((pattern) => pattern.test(path))), []);
+  });
+
   for (const path of [
     CHECK_PROGRAMS_PATH,
     '.github/workflows/release-macos.yml',
