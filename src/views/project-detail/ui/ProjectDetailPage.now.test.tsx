@@ -21,7 +21,7 @@ describe("ProjectDetailPage", () => {
   describe("beside the map: what drifted and what changed", () => {
     const withDoc = (id: string, kind: string, title: string, docSlug: string) => ({ ...ontologyNode(id, kind, [SLUG], title), evidenceIds: [docSlug] });
 
-    it("draws a stale capability as a document tick and a later code tick, and folds its cell's corner", () => {
+    it("counts a stale capability in one row to Changes, and folds its cell's corner", () => {
       mocks.insightNodes = BASE_NODES;
       mocks.insightEdges = BASE_EDGES;
       mocks.evidence = {
@@ -34,20 +34,11 @@ describe("ProjectDetailPage", () => {
       };
       renderPage();
 
-      const row = screen.getByTestId("project-detail-drift-row");
-      expect(row).toHaveAttribute("data-reason", "stale");
-      expect(row).toHaveAttribute("title", "mcp/src/server.mjs");
-      const name = within(row).getByTestId("project-detail-to-check-name");
-      expect(name).toHaveAttribute("href", "/topology/?mode=focus&p=capability%3Amcp-server");
-      expect(name).toHaveAccessibleName("MCP Server: document 6d ago, code yesterday");
-      // Its reason is a header in words, and both times are named under the axis.
-      expect(within(screen.getByTestId("project-detail-to-check-group")).getByRole("heading")).toHaveTextContent("Code changed after the document · 1");
-      expect(row).toHaveTextContent(/6d ago.*yesterday/);
-      // With no document of its own, the row's action opens it on the map.
-      expect(within(row).getByTestId("project-detail-to-check-act")).toHaveTextContent(detail.toCheckActionCompare);
-      const documentTick = within(row).getByTestId("project-detail-drift-document");
-      const codeTick = within(row).getByTestId("project-detail-drift-code");
-      expect(Number.parseFloat(documentTick.style.left)).toBeLessThan(Number.parseFloat(codeTick.style.left));
+      // The rows are listed in Changes; the Overview keeps the count and the way there.
+      const link = screen.getByTestId("project-detail-to-check-link");
+      expect(link).toHaveTextContent("1 to recheck · open in Changes");
+      expect(link.getAttribute("href")).toMatch(/\/changes\/$/);
+      expect(screen.queryByTestId("project-detail-drift-row")).not.toBeInTheDocument();
       expect(screen.getByTestId("project-detail-stale-legend")).toHaveTextContent(detail.legendStale);
       const cell = cellOf("MCP Server");
       expect(cell).toHaveAttribute("data-stale", "true");
@@ -57,7 +48,7 @@ describe("ProjectDetailPage", () => {
       expect(screen.getByTestId("project-detail-domain-stale")).toHaveTextContent("1");
     });
 
-    it("pins no tick for a document older than the 14-day axis and says its age in words, with no second cap", () => {
+    it("says a document older than the 14-day axis in words on its cell", () => {
       mocks.insightNodes = BASE_NODES;
       mocks.insightEdges = BASE_EDGES;
       mocks.evidence = {
@@ -70,11 +61,7 @@ describe("ProjectDetailPage", () => {
       };
       renderPage();
 
-      const row = screen.getByTestId("project-detail-drift-row");
-      expect(within(row).queryByTestId("project-detail-drift-beyond")).not.toBeInTheDocument();
       expect(document.querySelector('[data-cell-id="capability:mcp-server"]')).toHaveTextContent("30d");
-      expect(within(row).queryByTestId("project-detail-drift-document")).not.toBeInTheDocument();
-      expect(within(row).getByTestId("project-detail-drift-code")).toBeInTheDocument();
     });
 
     it("draws no stale mark when evidence was not measured, and says nothing was found in what Atlas read", () => {
@@ -97,51 +84,28 @@ describe("ProjectDetailPage", () => {
       expect(screen.queryByTestId("project-detail-domain-stale")).not.toBeInTheDocument();
     });
 
-    it("dims the fold key and holds three skeleton rows while the Git walk reads", () => {
+    it("dims the fold key and says it is comparing while the Git walk reads", () => {
       mocks.insightNodes = BASE_NODES;
       mocks.insightEdges = BASE_EDGES;
       mocks.evidence = { availability: "reading", states: new Map(), movedPaths: new Map(), stalePaths: new Map() };
       renderPage();
 
       expect(screen.getByTestId("project-detail-stale-legend")).toHaveTextContent(detail.legendStaleReading);
-      expect(screen.getByTestId("project-detail-to-check-heading").nextSibling).toHaveTextContent("…");
       expect(screen.getByTestId("project-detail-to-check-reading")).toHaveTextContent(detail.toCheckReading);
       expect(screen.queryByTestId("project-detail-to-check-empty")).not.toBeInTheDocument();
     });
 
-    it("opens every row in a dialog grouped by reason when more rows exist than fit", () => {
-      const names = ["Alpha", "Beta", "Gamma", "Delta"];
-      mocks.insightNodes = [...BASE_NODES, ...names.map((name) => withDoc(`capability:${name}`, "capability", name, `capabilities/${name}`))];
-      mocks.insightEdges = BASE_EDGES;
-      mocks.conceptFacts = new Map(names.map((name) => [`capabilities/${name}`, { findings: ["definition-missing"] }]));
-      renderPage();
-
-      expect(screen.getAllByTestId("project-detail-drift-row")).toHaveLength(3);
-      expect(mocks.dialogGroupings, "a closed dialog groups nothing").toBe(0);
-      fireEvent.click(screen.getByTestId("project-detail-to-check-view-all"));
-      const dialog = screen.getByRole("dialog");
-      expect(within(dialog).getByText("No definition sentence · 4")).toBeInTheDocument();
-      expect(within(dialog).getAllByTestId("project-detail-to-check-row")).toHaveLength(4);
-    });
-
-    it("sends a document with no definition sentence to that document, marked rather than explained", () => {
+    it("counts no missing definition as a recheck: Changes does not list it", () => {
       mocks.insightNodes = [...BASE_NODES, withDoc("capability:checkout", "capability", "Checkout", "capabilities/checkout")];
       mocks.insightEdges = BASE_EDGES;
       mocks.conceptFacts = new Map([["capabilities/checkout", { findings: ["definition-missing"] }]]);
       renderPage();
 
-      const row = screen.getByTestId("project-detail-drift-row");
-      expect(row).toHaveAttribute("data-reason", "definition-missing");
-      const action = within(row).getByTestId("project-detail-to-check-act");
-      expect(action).toHaveTextContent(detail.toCheckActionDefine);
-      expect(action.getAttribute("href")).toContain("slug=capabilities%2Fcheckout");
-      expect(within(row).getByTestId("project-detail-to-check-name")).toHaveAccessibleName(`Checkout: ${detail.toCheckMarkNoDefinition}`);
-      const group = screen.getByTestId("project-detail-to-check-group");
-      expect(group).toHaveAttribute("data-reason", "definition-missing");
-      expect(group.querySelector('[data-mark="definition-missing"]')).not.toBeNull();
+      expect(screen.getByTestId("project-detail-to-check-empty")).toHaveTextContent(detail.toCheckNone);
+      expect(screen.queryByTestId("project-detail-to-check-link")).not.toBeInTheDocument();
     });
 
-    it("opens a document the agent raised in /docs, with the agent's note on hover", async () => {
+    it("counts a document the agent raised and leads to Changes", async () => {
       mocks.insightNodes = [...BASE_NODES, withDoc("capability:checkout", "capability", "Checkout", "capabilities/checkout")];
       mocks.insightEdges = BASE_EDGES;
       mocks.vaultDocs = [
@@ -149,12 +113,8 @@ describe("ProjectDetailPage", () => {
       ];
       renderPage();
 
-      const row = await screen.findByTestId("project-detail-drift-row");
-      expect(row).toHaveAttribute("data-reason", "raised");
-      expect(row).toHaveAttribute("title", "Needs a decision: “One capability or two?”");
-      const action = within(row).getByTestId("project-detail-to-check-act");
-      expect(action).toHaveTextContent(detail.toCheckActionDecide);
-      expect(action.getAttribute("href")).toContain("slug=capabilities%2Fcheckout");
+      const link = await screen.findByTestId("project-detail-to-check-link");
+      expect(link).toHaveAttribute("data-to-check-count", "1");
     });
 
     it("places this project's changes on the lens's own axis, newest first, and draws no second mark for them in the map", () => {

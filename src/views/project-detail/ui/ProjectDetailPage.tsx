@@ -526,7 +526,6 @@ export function ProjectDetailPage({
             changed={changed}
             windowDays={recentChanges.windowDays}
             changedReading={recentChanges.reading}
-            projectName={projectName}
             docs={vaultDocs}
             nowMs={nowMs}
           />
