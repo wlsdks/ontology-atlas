@@ -1,4 +1,4 @@
-import type { StaticVaultSource, VaultManifest } from '@/entities/docs-vault';
+import type { VaultManifest } from '@/entities/docs-vault';
 
 /** How a press of the example ended: opened, not fetched, or overtaken by a folder chosen after it. */
 export type ExampleOpening = 'opened' | 'missing' | 'superseded';
@@ -28,6 +28,12 @@ function readOnlyFile(name: string, text: string, lastModified: number): FileSys
   return handle as unknown as FileSystemFileHandle;
 }
 
+/** What the example reads from a bundled sample: its manifest and each document's text by slug. */
+export interface ExampleSource {
+  manifest: VaultManifest;
+  content: Record<string, string>;
+}
+
 export interface ExampleVault {
   manifest: VaultManifest;
   fileHandles: Map<string, FileSystemFileHandle>;
@@ -38,7 +44,7 @@ export interface ExampleVault {
  * (`<slug>.md`), each file's date is its document's `updatedAt`, and each file reads the bundled
  * text and refuses every write. Nothing is copied anywhere: the text stays in the loaded chunk.
  */
-export function exampleVault(source: StaticVaultSource): ExampleVault {
+export function exampleVault(source: ExampleSource): ExampleVault {
   const fileHandles = new Map<string, FileSystemFileHandle>();
   const docs = source.manifest.docs.map((doc) => {
     const parsed = Date.parse(doc.updatedAt);

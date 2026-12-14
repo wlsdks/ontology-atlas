@@ -9,7 +9,6 @@ import {
   type LocalVaultSnapshot,
   type VaultStampIndex,
   type VaultBuildObserver,
-  type StaticVaultSource,
   type VaultManifest,
 } from '@/entities/docs-vault';
 import { recordLocalFsHandleContents, verifyHandlePermission } from '@/entities/local-fs-handle';
@@ -34,7 +33,7 @@ import {
   type VaultOpenOptions,
   type VaultOpenResult,
 } from './vault-starter';
-import { exampleVault, type ExampleOpening } from './example-vault';
+import { exampleVault, type ExampleOpening, type ExampleSource } from './example-vault';
 import { verifyRead } from './vault-handle';
 import { emptyState, withArrivedPart, type State, type VaultSessionCore } from './vault-state';
 import { useVaultChoice } from './use-vault-choice';
@@ -514,7 +513,7 @@ export function useLocalVaultInternal() {
    * Called on the press with the example still being fetched: a folder the person chooses after
    * the press wins, so the example opens only if no later pick or open was issued meanwhile.
    */
-  const openExample = useCallback(async (pending: Promise<StaticVaultSource | null>): Promise<ExampleOpening> => {
+  const openExample = useCallback(async (pending: Promise<ExampleSource | null>): Promise<ExampleOpening> => {
     pickerSequenceRef.current += 1;
     const pressed = pickerSequenceRef.current;
     const source = await pending;

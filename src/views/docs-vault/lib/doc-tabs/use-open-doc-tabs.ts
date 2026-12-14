@@ -58,7 +58,10 @@ export function useOpenDocTabs({
     if (validSlugs.size === 0) return;
     setTabs((previous) => {
       const next = pruneMissingDocTabs(previous, validSlugs);
-      if (next !== previous) store.writeTabs(sourceKeyRef.current, next);
+      if (next !== previous) {
+        const key = sourceKeyRef.current;
+        queueMicrotask(() => store.writeTabs(key, next));
+      }
       return next;
     });
   }, [validSlugs, store]);
