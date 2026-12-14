@@ -240,6 +240,20 @@ describe('HarnessSectionView lists', () => {
     expect(document.querySelector('[data-harness-group="blockingHooks"] h3 .tabular-nums')).toHaveTextContent(/^6$/);
   });
 
+  it('counts a place’s merged rows for a screen reader, not each file’s rows', () => {
+    const both: HarnessScopes = {
+      ...SCOPES,
+      files: [
+        scopeFile('claude-project', 'claude-code', '/repo/.claude/settings.json', [scopeHook('PreToolUse', 'bash .claude/hooks/block-npm-publish.sh', 'Bash', 0, 0)]),
+        SCOPES.files[1]!,
+      ],
+    };
+    renderSection('guardrails', null, both);
+    const heading = document.querySelector('[data-harness-group="blockingHooks"] [data-scope-heading]')!;
+    const count = [...heading.querySelectorAll('.sr-only')].map((node) => node.textContent).find((text) => text?.endsWith('개'));
+    expect(count).toBe('5개');
+  });
+
   it('lists each tool’s matchers as written in a merged row’s detail, and that a tool does not call the script', () => {
     renderSection('guardrails', null, SCOPES);
     fireEvent.click(document.querySelector('[data-scope-hook="scope:codex-project:PreToolUse:0:2"]')!);

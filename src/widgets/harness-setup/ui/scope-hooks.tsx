@@ -234,6 +234,8 @@ interface HeadingPlace {
   key: string;
   words: string;
   headings: readonly ScopeRowHeading[];
+  /** A place whose rows merge tools counts those rows, not each file's. */
+  rows?: readonly ParityRow[];
 }
 
 function singleFilePlace(heading: ScopeRowHeading): HeadingPlace {
@@ -267,7 +269,7 @@ function ScopePlaceHeading({
   const lead = files[0]!;
   const tools = [...new Set(files.map((file) => file.tool))];
   const name = say(`scopes.group.${place.words}`);
-  const count = place.headings.reduce((sum, heading) => sum + heading.hooks.length, 0);
+  const count = place.rows?.length ?? place.headings.reduce((sum, heading) => sum + heading.hooks.length, 0);
   return (
     <div
       data-scope-heading={place.key}
