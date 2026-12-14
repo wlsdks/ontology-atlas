@@ -126,6 +126,12 @@ describe('buildHarnessSetup', () => {
     expect(setup.items.get('file:src/AGENTS.md')?.importedByClaudeMd).toBeUndefined();
   });
 
+  it('reads a skill’s description from its SKILL.md frontmatter', async () => {
+    const skill = '---\nname: review\ndescription: Review a pull request before it lands.\n---\n# review\n';
+    const setup = buildHarnessSetup(await scanHarness(memoryPort({ '.claude/skills/review/SKILL.md': skill, '.claude/skills/review/run.sh': 'echo\n' })));
+    expect(setup.items.get('skill:.claude/skills/review')?.description).toBe('Review a pull request before it lands.');
+  });
+
   it('lists only what a person must fix, one row per missing script however many events name it', () => {
     const setup = buildHarnessSetup(report);
     expect(setup.problems.map((problem) => problem.kind).sort()).toEqual(['codex-cap', 'hook-missing']);
@@ -147,9 +153,10 @@ describe('buildHarnessSetup', () => {
     expect(setup.items.get('file:.claude/agents/scout.md')?.differsFrom).toBeUndefined();
   });
 
-  it('counts a skill once per directory and keeps each of its files selectable', () => {
+  it('sizes a skill by its SKILL.md and names the whole folder apart, keeping each file selectable', () => {
     const skill = buildHarnessSetup(report).items.get('skill:.claude/skills/review');
-    expect(skill?.bytes).toBe(REPO['.claude/skills/review/SKILL.md']!.length + REPO['.claude/skills/review/workflow.md']!.length);
+    expect(skill?.bytes).toBe(REPO['.claude/skills/review/SKILL.md']!.length);
+    expect(skill?.folderBytes).toBe(REPO['.claude/skills/review/SKILL.md']!.length + REPO['.claude/skills/review/workflow.md']!.length);
     expect(skill?.files?.map((file) => file.key)).toEqual([
       'file:.claude/skills/review/SKILL.md',
       'file:.claude/skills/review/workflow.md',

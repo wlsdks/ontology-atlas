@@ -31,10 +31,15 @@ const SETTINGS = JSON.stringify(
   2,
 );
 
+/** A skill larger than any instruction file, in a group below them, with a script beside it. */
+const SKILL = ['---', 'name: big', 'description: Lands a pull request.', '---', ...Array.from({ length: 60 }, (_, index) => `step ${index + 1}`)].join('\n');
+
 const FILES: Record<string, string> = {
   'AGENTS.md': Array.from({ length: 20 }, (_, index) => `line ${index + 1}`).join('\n'),
   'CLAUDE.md': '@AGENTS.md\n',
   '.claude/settings.json': SETTINGS,
+  '.claude/skills/big/SKILL.md': SKILL,
+  '.claude/skills/big/run.sh': 'x'.repeat(4096),
 };
 
 function port(): HarnessScanPort {
@@ -150,6 +155,24 @@ describe('HarnessSectionView previews', () => {
     expect(detail).toHaveTextContent('처음 8줄 · 전체 20줄');
   });
 
+  it('arrives on the largest row of the first group, not a larger file in a group further down', () => {
+    renderSection('context');
+    expect(screen.getByTestId('harness-item-detail').getAttribute('data-harness-item')).toBe('file:AGENTS.md');
+  });
+
+  it('quotes a skill’s description with what it reads on use, names its path once and keeps the file behind a press', () => {
+    renderSection('context');
+    fireEvent.click(document.querySelector('[data-option-key="skill:.claude/skills/big"]')!);
+    const detail = screen.getByTestId('harness-item-detail');
+    expect(detail.querySelector('[data-harness-skill-description]')).toHaveTextContent('Lands a pull request.');
+    expect(detail.querySelector('[data-harness-skill-read]')).toHaveTextContent(`쓸 때 읽어요 · ${new TextEncoder().encode(SKILL).length} B`);
+    expect(detail.querySelector('[data-harness-skill-folder]')).not.toBeNull();
+    expect(within(detail).getAllByText('.claude/skills/big/SKILL.md')).toHaveLength(1);
+    expect(within(detail).queryByRole('group', { name: '.claude/skills/big/SKILL.md' })).toBeNull();
+    fireEvent.click(within(detail).getByTestId('harness-file-raw'));
+    expect(within(detail).getByRole('group', { name: '.claude/skills/big/SKILL.md' })).toHaveTextContent('step 1');
+  });
+
   it('names an excerpt of 8 lines or fewer in full, with no Show all', () => {
     renderSection('context');
     fireEvent.click(document.querySelector('[data-option-key="file:CLAUDE.md"]')!);
@@ -185,25 +208,84 @@ describe('HarnessSectionView lists', () => {
     expect(document.querySelectorAll('[data-harness-columns]')).toHaveLength(1);
   });
 
-  it('draws each hook row on one line that says when it runs, one row per script in a settings file', () => {
-    renderSection('guardrails', null, SCOPES);
+  it('draws one row per script across tools, a dashed mark for the tool that lacks it, and says when it runs in plain words', () => {
+    const both: HarnessScopes = {
+      ...SCOPES,
+      files: [
+        scopeFile('claude-project', 'claude-code', '/repo/.claude/settings.json', [
+          scopeHook('PreToolUse', '.claude/hooks/gone.sh', 'Bash', 0, 2),
+          scopeHook('PreToolUse', 'bash .claude/hooks/block-npm-publish.sh', 'Bash', 0, 3),
+        ]),
+        SCOPES.files[1]!,
+      ],
+    };
+    renderSection('guardrails', null, both);
     const list = screen.getByTestId('scope-hook-list');
-    expect(list.querySelector('[data-scope-file-note="codex-review"]')).toBeNull();
-    const rows = [...list.querySelectorAll<HTMLElement>('[role="option"][data-scope-hook]')];
+    const sections = list.querySelectorAll('[data-scope-section]');
+    expect(sections).toHaveLength(1);
+    const rows = [...sections[0]!.querySelectorAll<HTMLElement>('[role="option"][data-scope-hook]')];
     for (const row of rows) {
       expect(row.querySelector('[data-hook-when]')).not.toBeNull();
       expect(row.textContent).not.toContain('PreToolUse');
+      expect(row.textContent).not.toContain('설정에');
     }
-    const codex = [...list.querySelectorAll<HTMLElement>('[data-scope-section="project"]')].find((section) =>
-      section.querySelector('[data-scope-heading="codex-project"]'),
-    )!;
-    const codexRows = codex.querySelectorAll<HTMLElement>('[role="option"]');
-    expect(codexRows).toHaveLength(5);
-    expect(codexRows[0]!.querySelector('[data-hook-when]')).toHaveTextContent('명령 실행 전 · 설정에 3번');
-    expect(codexRows[0]!.title).toContain('PreToolUse Bash exec_command functions.exec_command');
-    expect(codexRows[4]!.querySelector('[data-hook-when]')).toHaveTextContent(/^파일 수정 전$/);
-    /* The section counts the rows it draws: one Claude Code hook and five Codex rows. */
+    const toolsOf = (name: string) => rows.find((row) => row.textContent?.includes(name))!;
+    expect(toolsOf('block-npm-publish.sh').dataset.scopeTools).toBe('claude-code codex');
+    expect(toolsOf('block-npm-publish.sh').querySelector('[data-tool-absent]')).toBeNull();
+    expect(toolsOf('block-secret-read.sh').dataset.scopeTools).toBe('codex');
+    expect(toolsOf('block-secret-read.sh').querySelector('[data-tool-absent]')?.getAttribute('data-tool')).toBe('claude-code');
+    expect(toolsOf('block-generated-edit.sh').querySelector('[data-hook-when]')).toHaveTextContent(/^파일 수정 전$/);
+    /* The section counts the rows it draws: gone.sh, then five scripts one of which both tools run. */
+    expect(rows).toHaveLength(6);
     expect(document.querySelector('[data-harness-group="blockingHooks"] h3 .tabular-nums')).toHaveTextContent(/^6$/);
+  });
+
+  it('counts a place’s merged rows for a screen reader, not each file’s rows', () => {
+    const both: HarnessScopes = {
+      ...SCOPES,
+      files: [
+        scopeFile('claude-project', 'claude-code', '/repo/.claude/settings.json', [scopeHook('PreToolUse', 'bash .claude/hooks/block-npm-publish.sh', 'Bash', 0, 0)]),
+        SCOPES.files[1]!,
+      ],
+    };
+    renderSection('guardrails', null, both);
+    const heading = document.querySelector('[data-harness-group="blockingHooks"] [data-scope-heading]')!;
+    const count = [...heading.querySelectorAll('.sr-only')].map((node) => node.textContent).find((text) => text?.endsWith('개'));
+    expect(count).toBe('5개');
+  });
+
+  it('lists each tool’s matchers as written in a merged row’s detail, and that a tool does not call the script', () => {
+    renderSection('guardrails', null, SCOPES);
+    fireEvent.click(document.querySelector('[data-scope-hook="scope:codex-project:PreToolUse:0:2"]')!);
+    const entries = screen.getByTestId('scope-hook-detail').querySelectorAll<HTMLElement>('[data-scope-tool-entry]');
+    expect([...entries].map((entry) => entry.dataset.scopeToolEntry)).toEqual(['claude-code', 'codex']);
+    expect(entries[0]).toHaveTextContent('이 스크립트를 부르지 않아요');
+    expect(entries[1]).toHaveTextContent('PreToolUse Bash exec_command functions.exec_command');
+  });
+
+  it('lists both files of a one-tool place in a merged row’s detail, with the command and mode that differ', () => {
+    const scopes: HarnessScopes = {
+      ...SCOPES,
+      files: [
+        scopeFile('claude-project', 'claude-code', '/repo/.claude/settings.json', [scopeHook('PreToolUse', 'bash .claude/hooks/guard.sh', 'Bash', 0, 0)]),
+        {
+          ...scopeFile('claude-local', 'claude-code', '/repo/.claude/settings.local.json', [
+            scopeHook('PreToolUse', 'bash .claude/hooks/guard.sh --dry-run', 'Bash', 0, 0),
+          ]),
+          scope: 'local',
+        },
+      ],
+    };
+    renderSection('guardrails', null, scopes);
+    fireEvent.click(document.querySelector('[data-scope-hook="scope:claude-project:PreToolUse:0:0"]')!);
+    const cells = screen.getByTestId('scope-hook-detail').querySelectorAll<HTMLElement>('[data-scope-tool-cell]');
+    expect([...cells].map((cell) => cell.dataset.scopeToolCell)).toEqual(['claude-project', 'claude-local']);
+    expect(cells[0]!.querySelector('[data-scope-tool-command]')).toBeNull();
+    expect(cells[1]!.querySelector('[data-scope-tool-command]')).toHaveTextContent('bash .claude/hooks/guard.sh --dry-run');
+    expect([...cells].map((cell) => cell.querySelector('[data-scope-tool-mode]')?.getAttribute('data-scope-tool-mode'))).toEqual([
+      'blocks',
+      'blocks',
+    ]);
   });
 
   it('lists every matcher of a merged row in the settings as written', () => {

@@ -8,7 +8,7 @@ import { badgeClass } from '@/shared/ui/badge-class';
 import { controlClass } from '@/shared/ui/control-class';
 import { cn } from '@/shared/lib/cn';
 import { useCopyFeedback } from '@/shared/lib/clipboard/use-copy-feedback';
-import { Button } from '@/shared/ui';
+import { Button, Disclosure } from '@/shared/ui';
 
 import { causeChain } from '../lib/cause-chain';
 import { fixRequestOf, type FixRequest } from '../lib/fix-request';
@@ -260,10 +260,45 @@ function consequenceOf(problem: SetupProblem | null, t: TranslateFn): string | n
     : t('problemCodexCap', { size: formatBytes(problem.bytes) });
 }
 
-/** A file detail's title: the file's own name, or the item's name where its path points inside a file. */
-function fileTitle(item: SetupItem): string {
+/**
+ * A file detail's title: the file's own name, the item's name where its path points inside a file,
+ * or a skill's folder name, since every skill's entry file is `SKILL.md`.
+ */
+function fileTitle(item: SetupItem, skill: boolean): string {
   if (item.path.includes('#')) return item.label;
-  return item.path.slice(item.path.lastIndexOf('/') + 1);
+  const parts = item.path.split('/');
+  return (skill ? parts.at(-2) : undefined) ?? parts.at(-1) ?? item.path;
+}
+
+/**
+ * What a tool reads of a skill: its description, as a plain quote, always; its `SKILL.md`, in full,
+ * when it uses the skill. The folder's whole size is a secondary fact, since scripts beside it run
+ * rather than being read.
+ */
+function SkillRead({ item, largestIn, t }: { item: SetupItem; largestIn: string | null; t: TranslateFn }) {
+  return (
+    <div data-harness-skill-read className="-mt-1 flex flex-col gap-1.5">
+      {item.description ? (
+        <blockquote
+          data-harness-skill-description
+          className="text-pretty border-l-2 border-[color:var(--color-border-strong)] pl-3 text-body text-[color:var(--color-text-secondary)]"
+        >
+          {item.description}
+        </blockquote>
+      ) : null}
+      {item.bytes !== null ? (
+        <p className="text-label tabular-nums text-[color:var(--color-text-tertiary)]">
+          {t('skillReadOnUse', { size: formatBytes(item.bytes) })}
+          {largestIn ? ` · ${t('sizeLargest', { group: largestIn })}` : ''}
+        </p>
+      ) : null}
+      {item.folderBytes !== undefined ? (
+        <p data-harness-skill-folder className="text-label tabular-nums text-[color:var(--color-text-quaternary)]">
+          {t('skillFolderSize', { size: formatBytes(item.folderBytes) })}
+        </p>
+      ) : null}
+    </div>
+  );
 }
 
 /** Said by the first sentence (always, by path) or the copy callout, so not repeated as a tag. */
@@ -423,12 +458,15 @@ function FileDetail({
   t: TranslateFn;
 }) {
   const capped = item.ruleId === 'agents-md' || item.ruleId === 'nested-agents-md';
-  const title = fileTitle(item);
   const when = readWhen(item);
+  const skill = when === 'skill';
+  const title = fileTitle(item, skill);
   const omit = when ? SAID_ELSEWHERE : new Set<StatusTag['key']>(['copy']);
   const twin = item.pairPaths && item.differsFrom ? item.pairPaths : null;
   const twinKind = item.ruleId === 'claude-agents' || item.ruleId === 'agents-agents' ? 'subagent' : 'skill';
   const shown = item.hasContent ? item.path : item.namedBy && report.contents.has(item.namedBy) ? item.namedBy : null;
+  /* An open preview names its file above its lines, so the head names the path only when none does. */
+  const previewNamesPath = shown === item.path && !twin && !skill;
   return (
     <div
       data-testid={current ? 'harness-item-detail' : undefined}
@@ -439,7 +477,7 @@ function FileDetail({
         <h2 id={headingId} className={cn('font-mono text-body-lg text-[color:var(--color-text-primary)]', BREAKABLE)}>
           <Breakable text={title} />
         </h2>
-        {title !== item.path ? (
+        {title !== item.path && !previewNamesPath ? (
           <p data-harness-detail-path className={cn('font-mono text-label text-[color:var(--color-text-tertiary)]', BREAKABLE)}>
             <Breakable text={item.path} />
           </p>
@@ -456,8 +494,9 @@ function FileDetail({
           {t(`readWhen.${when}`, { tools: item.tools.map((tool) => AGENT_TOOL_LABELS[tool]).join(', ') })}
         </p>
       ) : null}
+      {skill ? <SkillRead item={item} largestIn={largestIn} t={t} /> : null}
       <dl className="-mt-2 divide-y divide-[color:var(--color-overlay-1)]">
-        {item.bytes !== null ? (
+        {item.bytes !== null && !skill ? (
           <Fact label={t('detailSize')}>
             <p className="text-body tabular-nums text-[color:var(--color-text-primary)]">
               <span className="font-[var(--font-weight-emphasis)]">{formatBytes(item.bytes)}</span>
@@ -488,6 +527,10 @@ function FileDetail({
           showVendorMarks={showVendorMarks}
           t={t}
         />
+      ) : shown && skill ? (
+        <Disclosure summary={t('fileRaw')} summaryTestId="harness-file-raw">
+          <ShownFile path={shown} text={report.contents.get(shown) ?? ''} current={current} showVendorMarks={showVendorMarks} t={t} />
+        </Disclosure>
       ) : shown ? (
         <ShownFile path={shown} text={report.contents.get(shown) ?? ''} current={current} showVendorMarks={showVendorMarks} t={t} />
       ) : null}

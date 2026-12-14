@@ -4,7 +4,7 @@
     "folder": "{path}의 메모 {count}개",
     "proposals": "검토할 제안 {count}개",
     "nothing": "검토할 것이 없어요",
-    "lead": "하나씩 열어 바뀌는 것을 보고 적용하거나 넘기세요. 적용하기 전에는 아무것도 바뀌지 않아요."
+    "checking": "점검하고 있어요"
   },
   "folders": {
     "title": "Claude Code가 이 저장소의 메모리를 {count}개 폴더에 두고 있어요. 점검할 폴더를 골라 주세요.",
@@ -53,28 +53,15 @@
     "checkedJustNow": "방금 점검",
     "read": "세션 {count}개 읽음",
     "waitingSessions": "아직 진행 중인 세션 {count}개는 끝나고 30분 뒤에 읽어요",
-    "next": "다음 점검은 약 {hours}시간 뒤에 시작될 수 있어요."
+    "next": "다음 점검은 약 {hours}시간 뒤에 시작될 수 있어요.",
+    "before": "점검 전 · 첫 점검 전 7일의 세션이 나중에 효과를 비교할 기준이 돼요"
   },
   "before": {
-    "title": "아직 점검하지 않았어요",
-    "body": "Mac이 한가해지면 첫 점검이 저절로 시작돼요. 그 전 7일의 세션이 나중에 비교할 기준이 돼요.",
-    "looksFor": "점검이 찾는 것",
-    "looksForNote": "한 주에 세션 2개 이상에서 보이고 그 주의 2% 이상을 차지하면 제안이 돼요."
-  },
-  "budget": {
-    "title": "세션을 시작할 때마다 읽는 양",
-    "memory": "메모리 목차 · {limit} 중 {bytes}",
-    "instructions": "Claude Code 지침 · {bytes}",
-    "codex": "Codex 지침 · {limit} 중 {bytes}",
-    "adds": "세션을 시작할 때마다 +{bytes}",
-    "removes": "세션을 시작할 때마다 −{bytes}"
+    "title": "아직 점검하지 않았어요"
   },
   "proposal": {
     "more": "제안을 적용하거나 넘기면 순위가 낮은 제안 {count}개가 차례로 나와요.",
-    "scopePersonal": "나에게만 적용돼요. 이 Mac의 Claude Code 메모리이고 커밋되지 않아요.",
-    "costTokens": "최근 7일 맥락의 {share}(토큰 {tokens} 개)",
-    "costMinutes": "최근 7일 턴 시간의 {share}({minutes})",
-    "costNone": "Atlas가 잴 수 있는 주간 비용이 없어요"
+    "scopePersonal": "나에게만 적용돼요. 이 Mac의 Claude Code 메모리이고 커밋되지 않아요."
   },
   "kinds": {
     "longSession": {
@@ -152,17 +139,6 @@
     "calls": "{count}번",
     "chars": "{count}자"
   },
-  "change": {
-    "title": "바뀌는 내용",
-    "newNote": "새 메모 파일 {file} 하나와 목차 끝의 한 줄",
-    "lines": "메모 {files}개의 {count}줄",
-    "deleteNote": "{note} 메모와 목차의 그 줄 삭제"
-  },
-  "effect": {
-    "habit": "적용하면 Atlas가 다음 세션들의 같은 수치를 전과 비교해서 효과가 있었는지 알려 줘요.",
-    "memory": "에이전트가 더 이상 없는 파일을 찾으러 가지 않아요.",
-    "remove": "목차가 짧아져요. 같은 패턴이 다시 보이면 Atlas가 규칙을 다시 제안해요."
-  },
   "action": {
     "keep": "적용",
     "dismiss": "넘기기",
@@ -176,7 +152,16 @@
   },
   "kept": {
     "line": "{time}에 적용했어요. Atlas가 {file}에 쓰고 이전 버전을 저장했어요.",
-    "undone": "{file} 파일을 원래대로 돌렸어요."
+    "undone": "{file} 파일을 원래대로 돌렸어요.",
+    "beforeAvg": "적용 전 세션 20개 평균",
+    "afterAvg": "이후 세션 {count}개 평균",
+    "exact": "세션 시작 때 · 정확한 값",
+    "undoHint": "메모와 목차 줄을 그대로 되돌려요",
+    "lowerBetter": "{figure} · 낮을수록 좋아요",
+    "date": "{date} 적용",
+    "after": "이후 {value}",
+    "range": "평소 범위",
+    "sessionsAfter": "이후 세션 {count}개"
   },
   "noticed": {
     "title": "발견했지만 바꿀 것은 없음",
@@ -275,28 +260,15 @@
     }
   },
   "since": {
-    "title": "적용한 변경의 효과",
-    "loaded": "세션마다 Claude Code가 먼저 읽는 메모리: {bytes}",
-    "delta": "적용 {count}번으로 {delta}",
     "tick": "{date}에 {title} 적용",
     "colFigure": "무엇을 세나",
     "watching": "지켜보는 중 · 세션 15개 중 {count}개",
-    "exact": "적용됨 · 정확한 값",
     "edited": "내가 고침",
     "honesty": "전과 후는 내 세션끼리 비교한 것이지 통제된 실험이 아니에요. 작업의 다른 변화도 이 수치를 움직여요. 정확한 값은 세션 시작 때 읽는 바이트뿐이에요.",
-    "empty": "아직 적용한 변경이 없어요. 제안을 적용하면 여기서 적용 전과 후의 수치를 비교해 보여 드려요.",
     "weeklyTitle": "내 세션 수치, 주마다 · 낮을수록 좋아요",
     "startingPoint": "첫 점검 전",
     "week": "{date} 주",
     "beforeAfter": "{before} → {after}",
-    "change": "{from} 이후 {change}, 모든 변화 포함",
-    "tally": {
-      "kept": "적용",
-      "helped": "도움됨",
-      "watching": "지켜보는 중"
-    },
-    "allWeeks": "주별 전체 보기",
-    "nextAdds": "{rank, plural, =2 {제안 2를} =4 {제안 4를} =5 {제안 5를} other {제안 #을}} 적용하면 +{bytes}",
     "thisWeek": "이번 주",
     "thisWeekFrom": "{date}부터",
     "sessions": "세션 {count}개",
@@ -319,11 +291,7 @@
     "band": "평소 범위 {low}~{high} · 이후 세션 {sessions}개"
   },
   "interval": {
-    "trigger": "{hours}시간마다 점검",
-    "title": "점검 주기",
-    "option": "{hours}시간마다",
-    "hint": "새 세션이 있고 Mac이 한가할 때만 점검해요. 몇 초면 끝나요.",
-    "switch": "백그라운드에서 점검"
+    "option": "{hours}시간마다"
   },
   "info": {
     "label": "{topic} 설명 보기",
@@ -334,10 +302,6 @@
     "startingPoint": {
       "title": "적용 전 수치"
     },
-    "verdict": {
-      "title": "효과를 판단하는 방식",
-      "body": "적용한 뒤의 세션을 적용 전 세션 최대 20개와 비교해요. 제안이 나온 주는 빼요. 세션 15개가 쌓이거나 28일이 지나면 한 번만 판단하고, 전 세션들의 평소 범위를 벗어났을 때만 효과 있음이나 나빠짐으로 판단해요."
-    },
     "whatRead": {
       "title": "마지막 점검이 읽은 것"
     },
@@ -346,5 +310,159 @@
       "body": "같은 입력으로 만든 빌드 결과는 한 번만 만들고, 그 입력의 해시로 모든 worktree가 찾을 수 있는 곳에 둬요. 포트, 무거운 빌드, 브라우저 실행은 쓰는 실행이 시작할 때 가져가고 끝나면 돌려줘요. 메모나 지시문에 미리 정해 두지 않아요. 그 밖에 worktree가 만드는 것, 예를 들어 패키지 폴더와 빌드 결과는 그 worktree에만 둬요.",
       "cannotSee": "Atlas는 세션에서 숫자만 읽어서, 실행이 어떤 포트를 원했는지, 명령이 잠금을 기다렸는지, 명령이 왜 실패했는지, 그때 Mac이 얼마나 바빴는지, 훅이 시작한 빌드는 볼 수 없어요."
     }
+  },
+  "board": {
+    "group": {
+      "before": "점검하는 것",
+      "proposals": "제안",
+      "kept": "적용함",
+      "below": "기준 아래",
+      "notProposed": "제안하지 않은 것"
+    },
+    "axis": {
+      "bar": "2% 기준",
+      "window": "최근 7일"
+    },
+    "legend": {
+      "bar": "2% 기준 · 한 주에 세션 2개 이상에서 보이고 그 주의 2%를 넘으면 제안이 돼요",
+      "kept": "적용 전 평소 범위 · 적용 전 평균 · 이후 평균",
+      "notProposed": "세션 2개 이상에서 보여야 제안이 되고, 제안은 한 번에 몇 개만 보여요."
+    },
+    "weekly": "주별 수치 보기",
+    "read": "마지막 점검이 읽은 것 · 세션 {sessions}개, 하위 에이전트 실행 {subagents}개, 메모 {notes}개"
+  },
+  "lead": {
+    "before": "점검은 아래 일곱 가지 습관이 최근 7일에 얼마를 썼는지 재요. 2%를 넘는 것만 제안이 돼요.",
+    "checking": "끝나면 막대가 채워지고, 2%를 넘는 것이 위로 올라와요.",
+    "proposals": "막대는 각 습관이 최근 7일에 쓴 몫이에요. 적용하기 전에는 아무것도 바뀌지 않아요.",
+    "nothing": "일곱 가지 모두 2% 기준 아래예요.",
+    "kept": "적용한 변경은 이후 세션 15개를 평소 범위와 비교해 판단해요.",
+    "notProposed": "이번에는 적용할 제안이 없어요. 막대는 각 습관이 최근 7일에 쓴 몫이에요."
+  },
+  "unit": {
+    "context": "맥락",
+    "turnTime": "턴 시간"
+  },
+  "figure": {
+    "tokens": "{unit} · 토큰 {tokens}",
+    "minutes": "{unit} · {minutes}"
+  },
+  "first": {
+    "kicker": "첫 점검",
+    "title": "이 Mac에서 Claude Code 기록을 읽고 숫자만 남겨요",
+    "reads": {
+      "label": "읽는 것",
+      "value": "이 저장소의 Claude Code 세션과 메모리"
+    },
+    "keeps": {
+      "label": "남기는 것",
+      "value": "횟수·크기·시간 같은 숫자만. 나나 에이전트가 쓴 글은 남기지 않아요"
+    },
+    "sends": {
+      "label": "보내는 것",
+      "value": "없음"
+    },
+    "changes": {
+      "label": "바꾸는 것",
+      "value": "내가 적용을 누르기 전에는 없음"
+    },
+    "hint": "몇 초면 끝나요. 누르지 않으면 Mac이 한가할 때 저절로 해요.",
+    "settings": "끄기와 숫자를 남길 기간은 설정 › 개인정보·데이터에 있어요.",
+    "progress": "파일 {total}개 중 {done}개 · Mac이 바빠지면 잠시 멈춰요"
+  },
+  "header": {
+    "auto": "자동 점검",
+    "off": "꺼짐"
+  },
+  "detail": {
+    "kicker": "제안 {rank} · {unit}의 {share}",
+    "where": "어디서 일어났나 · 세션 {count}개",
+    "reads": "적용하면 에이전트가 세션마다 읽는 메모",
+    "newNote": "새 메모 {lines}줄",
+    "indexLine": "목차 끝 1줄",
+    "perSession": "세션을 시작할 때마다",
+    "bytes": "+{bytes} · {from} → {to}",
+    "raw": "파일 그대로 보기",
+    "measure": "적용 후 세션 15개에서 ‘{figure}’를 지금(평균 {value})과 비교해요."
+  },
+  "last": {
+    "kicker": "마지막 점검",
+    "closest": "가장 가까운 것",
+    "closestValue": "{title} · {share} (기준 2%)",
+    "period": "읽은 기간",
+    "start": "세션 시작 때",
+    "startValue": "메모리와 지침 {bytes}",
+    "next": "다음 점검",
+    "nextValue": "약 {hours}시간 뒤, Mac이 한가할 때"
+  },
+  "facts": {
+    "wideSubagent": {
+      "count": "80번 넘게 호출한 하위 에이전트",
+      "calls": "가장 많이 부른 도구 호출",
+      "contextTokens": "그때 맥락 토큰"
+    },
+    "longCall": {
+      "count": "3분 넘게 붙잡은 호출",
+      "minutes": "모두 합친 시간",
+      "longestMinutes": "가장 긴 호출"
+    },
+    "overlap": {
+      "sessions": "겹친 세션",
+      "minutes": "겹친 시간",
+      "peak": "가장 많을 때 함께 돈 명령"
+    },
+    "longSession": {
+      "count": "기준을 넘은 세션",
+      "messages": "가장 큰 세션의 내 메시지",
+      "contextTokens": "가장 큰 세션의 맥락 토큰"
+    },
+    "bigOutput": {
+      "count": "15,000자 넘게 읽은 결과",
+      "sessions": "그런 결과가 나온 세션",
+      "sizeChars": "가장 큰 결과의 글자 수"
+    },
+    "waitTurns": {
+      "turns": "기다리거나 확인만 한 차례",
+      "sessions": "그런 차례가 10번 넘은 세션",
+      "largest": "가장 많은 세션의 차례"
+    },
+    "repeatCommand": {
+      "sessions": "같은 명령을 세 번 이상 실행한 세션",
+      "minutes": "두 번째 이후 실행 시간"
+    }
+  },
+  "sub": {
+    "wideSubagent": {
+      "first": "하위 에이전트 {count}개",
+      "second": "가장 많은 것은 {calls}번 호출"
+    },
+    "longCall": {
+      "first": "3분 넘게 붙잡은 호출 {count}개",
+      "second": "모두 {minutes}"
+    },
+    "overlap": {
+      "first": "세션 {sessions}개",
+      "second": "가장 많을 때 {peak}개가 함께 실행"
+    },
+    "longSession": {
+      "first": "세션 {total}개 중 {count}개",
+      "second": "가장 큰 맥락 토큰 {context}"
+    },
+    "bigOutput": {
+      "first": "15,000자 넘는 결과 {count}개",
+      "second": "세션 {sessions}개"
+    },
+    "waitTurns": {
+      "first": "기다리거나 확인만 한 차례 {turns}번",
+      "second": "세션 {sessions}개"
+    },
+    "repeatCommand": {
+      "first": "세션 {sessions}개",
+      "second": "두 번째 이후 {minutes}"
+    }
+  },
+  "shell": {
+    "line": "개선이 이 Mac의 Claude Code 기록을 점검해요 · 숫자만 남기고 보내지 않아요",
+    "open": "개선 보기"
   }
 }

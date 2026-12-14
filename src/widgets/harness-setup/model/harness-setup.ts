@@ -8,6 +8,7 @@ import {
   type HookEventStep,
   type ScopeDeclaration,
 } from '@/entities/agent-files';
+import { parseFrontmatter } from '@/shared/lib/vault-document/parse-frontmatter';
 
 /**
  * The Harness Setup page's model: every scanned artefact sorted by the step of the agent's loop it
@@ -65,6 +66,10 @@ export interface SetupItem {
   differsFrom?: 'claude-code' | 'codex';
   pairPaths?: readonly [string, string];
   files?: readonly SetupItem[];
+  /** A skill folder's every file together, scripts included; `bytes` is its `SKILL.md` alone. */
+  folderBytes?: number;
+  /** A `SKILL.md`'s frontmatter `description`: what a tool reads of the skill before it uses it. */
+  description?: string;
 }
 
 export interface PermissionCounts {
@@ -210,6 +215,15 @@ function differingPairs(report: HarnessReport): Map<string, readonly [string, st
   return out;
 }
 
+const SKILL_ENTRY = '/SKILL.md';
+
+/** The frontmatter `description` of a skill's entry file, or undefined when it names none. */
+export function skillDescription(text: string | undefined): string | undefined {
+  if (text === undefined) return undefined;
+  const description = parseFrontmatter(text).frontmatter.description;
+  return typeof description === 'string' && description.trim() !== '' ? description.trim() : undefined;
+}
+
 function fileItem(
   record: AgentFileRecord,
   report: HarnessReport,
@@ -232,6 +246,7 @@ function fileItem(
     declaration: rule?.declaration || undefined,
     differsFrom: pair ? (record.path === pair[0] ? 'codex' : 'claude-code') : undefined,
     pairPaths: pair,
+    description: record.path.endsWith(SKILL_ENTRY) ? skillDescription(report.contents.get(record.path)) : undefined,
   };
 }
 
@@ -374,14 +389,14 @@ function codexSession(report: HarnessReport): CodexSessionSize | null {
 
 function claudeSessionBytes(report: HarnessReport, rules: ReadonlyMap<string, ScopeDeclaration>): number | null {
   const records = report.analysis.records;
-  const claudeMd = records.find((record) => record.ruleId === 'claude-md');
-  if (!claudeMd) return null;
+  const hasClaudeMd = records.some((record) => record.ruleId === 'claude-md');
   const read = records.filter(
     (record) =>
+      record.ruleId === 'claude-md' ||
       (record.ruleId === 'claude-rules' && !rules.get(record.path)?.declaration) ||
-      (record.ruleId === 'agents-md' && importsAgentsMd(report)),
+      (hasClaudeMd && record.ruleId === 'agents-md' && importsAgentsMd(report)),
   );
-  return read.reduce((sum, record) => sum + record.bytes, claudeMd.bytes);
+  return read.length === 0 ? null : read.reduce((sum, record) => sum + record.bytes, 0);
 }
 
 export function itemHolds(item: SetupItem, key: string | null): boolean {
@@ -400,19 +415,24 @@ function skillDirectories(files: readonly SetupItem[]): SetupItem[] {
   }
   return [...byDirectory].map(([directory, inside]) => {
     if (inside.length === 1 && inside[0]?.path === directory) return inside[0];
-    const entry = inside.find((file) => file.path.endsWith('/SKILL.md')) ?? inside[0]!;
+    const skillMd = inside.find((file) => file.path.endsWith(SKILL_ENTRY));
+    const entry = skillMd ?? inside[0]!;
     const differing = entry.pairPaths ? entry : inside.find((file) => file.pairPaths);
+    const folderBytes = inside.reduce((sum, file) => sum + (file.bytes ?? 0), 0);
     return {
       key: `skill:${directory}`,
       label: directory,
       path: entry.path,
       hasContent: entry.hasContent,
       tools: entry.tools,
-      bytes: inside.reduce((sum, file) => sum + (file.bytes ?? 0), 0),
+      /* What a tool reads in full when it uses the skill; the folder's other files only when SKILL.md sends it there. */
+      bytes: skillMd ? skillMd.bytes : folderBytes,
       ruleId: entry.ruleId,
       differsFrom: differing?.differsFrom,
       pairPaths: differing?.pairPaths,
       files: inside.length > 1 ? inside : undefined,
+      folderBytes: inside.length > 1 ? folderBytes : undefined,
+      description: entry.description,
     };
   });
 }

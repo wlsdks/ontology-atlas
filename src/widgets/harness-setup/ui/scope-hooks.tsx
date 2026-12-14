@@ -8,20 +8,35 @@ import {
   scopeHookKey,
   type ScopeFinding,
   type ScopeFindings,
-  type ScopeHeading,
 } from '@/entities/agent-scopes';
 import { cn } from '@/shared/lib/cn';
 import type { HarnessScopes, ScopeFile, ScopeHook, ScopeTool } from '@/shared/lib/harness-scopes/tauri-harness-scopes';
-import { Disclosure, IconButton, RowButton } from '@/shared/ui';
+import { Disclosure, RowButton } from '@/shared/ui';
 import { badgeClass } from '@/shared/ui/badge-class';
+import { controlClass } from '@/shared/ui/control-class';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
 import { hookSentence, joinedMatcher } from '../lib/hook-sentence';
 import type { SetupGroupId, SetupItem } from '../model/harness-setup';
-import { displayPath, hookTitle, isPlainScriptCall, reportItemFor, rowTags, scopeOptionKey, type ScopeHookGroup, type ScopeHookRow, type ScopeRowTag } from '../model/scope-hook-groups';
+import {
+  displayPath,
+  hookTitle,
+  isPlainScriptCall,
+  reportItemFor,
+  rowTags,
+  scopeOptionKey,
+  type ParityCell,
+  type ParityPlace,
+  type ParityRow,
+  type ScopeHookGroup,
+  type ScopeHookRow,
+  type ScopeRowHeading,
+  type ScopeRowTag,
+} from '../model/scope-hook-groups';
 import { excerptWindow, ExcerptFooter } from './HarnessExcerpt';
 import { Breakable, BREAKABLE } from './Breakable';
 import { HarnessToolGlyphs } from './HarnessToolGlyphs';
+import { WarningBadge } from './HarnessItemList';
 import { DETAIL_HEAD, Fact, ItemStatus, NEUTRAL_BADGE, type TranslateFn } from './harness-setup-item';
 
 /** Asks the page to open "Where settings live" on one tool's scope row. */
@@ -30,7 +45,7 @@ export type ExplainScope = (tool: ScopeTool, row: string) => void;
 const NOTE = 'text-pretty text-label text-[color:var(--color-text-tertiary)]';
 const BODY = 'text-pretty text-body text-[color:var(--color-text-primary)]';
 
-/** Claude Code's own scope name; the list and the detail say it in plain words, the (?) explainer keeps it. */
+/** Claude Code's own scope name; the list and the detail say it in plain words, the link to its explanation keeps it. */
 function scopeName(file: ScopeFile): string {
   return SCOPE_NAMES[file.scope];
 }
@@ -214,12 +229,25 @@ function HookTags({ tags, t }: { tags: readonly ScopeRowTag[]; t: TranslateFn })
   );
 }
 
+/** The files a heading line names: one settings file, or every file of a place whose rows merge tools. */
+interface HeadingPlace {
+  key: string;
+  words: string;
+  headings: readonly ScopeRowHeading[];
+  /** A place whose rows merge tools counts those rows, not each file's. */
+  rows?: readonly ParityRow[];
+}
+
+function singleFilePlace(heading: ScopeRowHeading): HeadingPlace {
+  return { key: heading.file.id, words: scopeWords(heading.file), headings: [heading] };
+}
+
 /**
- * A settings file's heading on one line: who it reaches in words, the tool, the (?) that opens
- * "Where settings live" on its scope, and its path at the right. It stays in view while its rows scroll.
+ * A place's heading on one line: who it reaches in words, which opens "Where settings live" on its
+ * scope, the tools, and the files' paths at the right. It stays in view while its rows scroll.
  */
-function ScopeFileHeading({
-  heading,
+function ScopePlaceHeading({
+  place,
   scopes,
   findings,
   first,
@@ -227,7 +255,7 @@ function ScopeFileHeading({
   onExplain,
   t,
 }: {
-  heading: ScopeHeading;
+  place: HeadingPlace;
   scopes: HarnessScopes;
   findings: ScopeFindings;
   /** Right under the section heading, which already leaves room above it. */
@@ -237,43 +265,73 @@ function ScopeFileHeading({
   t: TranslateFn;
 }) {
   const say = t as unknown as (key: string, values?: Record<string, string | number>) => string;
-  const { file } = heading;
-  const path = displayPath(file.path, scopes);
+  const files = place.headings.map((heading) => heading.file);
+  const lead = files[0]!;
+  const tools = [...new Set(files.map((file) => file.tool))];
+  const name = say(`scopes.group.${place.words}`);
+  const count = place.rows?.length ?? place.headings.reduce((sum, heading) => sum + heading.hooks.length, 0);
   return (
     <div
-      data-scope-heading={file.id}
+      data-scope-heading={place.key}
       className={cn(
         'sticky -top-4 z-[1] flex flex-col gap-px bg-[color:var(--color-canvas)] px-2.5 pb-1 before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-2 before:bg-[color:var(--color-canvas)]',
         first ? 'pt-3' : 'pt-4',
       )}
     >
       <div className="flex min-h-5 min-w-0 items-center gap-x-2">
-        <span className="shrink-0 whitespace-nowrap text-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-secondary)]">
-          {say(`scopes.group.${scopeWords(file)}`)}
-        </span>
-        <span className="flex shrink-0 items-center gap-1.5 whitespace-nowrap text-label text-[color:var(--color-text-tertiary)]">
-          {showMarks ? <HarnessToolGlyphs tools={[file.tool]} showMarks /> : null}
-          <span aria-hidden={showMarks || undefined}>{AGENT_TOOL_LABELS[file.tool]}</span>
-        </span>
         {onExplain ? (
-          <IconButton
-            label={say('scopes.help', { scope: scopeName(file) })}
-            size="xs"
-            data-scope-explain={file.id}
-            onClick={() => onExplain(file.tool, file.picked ? file.id : file.scope)}
-            className="-ml-1 shrink-0 text-[color:var(--color-text-quaternary)]"
+          <button
+            type="button"
+            title={say('scopes.help', { scope: scopeName(lead) })}
+            data-scope-explain={lead.id}
+            onClick={() => onExplain(lead.tool, lead.picked ? lead.id : lead.scope)}
+            className={controlClass({
+              shape: 'link',
+              hoverInk: 'strong',
+              className: 'shrink-0 whitespace-nowrap text-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-secondary)] underline decoration-dotted decoration-[color:var(--color-text-quaternary)] underline-offset-4',
+            })}
           >
-            <CircleHelp size={ICON_SIZE.sm} aria-hidden />
-          </IconButton>
-        ) : null}
-        <ScopePath path={path} className="ml-auto min-w-0 justify-end text-label text-[color:var(--color-text-tertiary)]" />
-        {heading.hooks.length > 0 ? <span className="sr-only">{say('sectionTotal', { count: heading.hooks.length })}</span> : null}
+            {name}
+          </button>
+        ) : (
+          <span className="shrink-0 whitespace-nowrap text-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-secondary)]">{name}</span>
+        )}
+        <span className="flex shrink-0 items-center gap-1.5 whitespace-nowrap text-label text-[color:var(--color-text-tertiary)]">
+          {showMarks ? <HarnessToolGlyphs tools={tools} showMarks /> : null}
+          {/* Several tools' marks name themselves; their names in words would crowd out the paths. */}
+          {showMarks && tools.length > 1 ? null : (
+            <span aria-hidden={showMarks || undefined}>{tools.map((tool) => AGENT_TOOL_LABELS[tool]).join(' · ')}</span>
+          )}
+        </span>
+        <ScopePath
+          path={files.map((file) => displayPath(file.path, scopes)).join(' · ')}
+          className="ml-auto min-w-0 justify-end text-label text-[color:var(--color-text-tertiary)]"
+        />
+        {count > 0 ? <span className="sr-only">{say('sectionTotal', { count })}</span> : null}
       </div>
-      <FileNotes file={file} scopes={scopes} t={t} />
-      {findingsOfFile(file, findings).map((finding) => (
-        <FindingLine key={finding.kind} finding={finding} scopes={scopes} t={t} />
+      {files.map((file) => (
+        <FileNotes key={file.id} file={file} scopes={scopes} t={t} />
       ))}
+      {files.flatMap((file) =>
+        findingsOfFile(file, findings).map((finding) => <FindingLine key={`${file.id}:${finding.kind}`} finding={finding} scopes={scopes} t={t} />),
+      )}
     </div>
+  );
+}
+
+function placeLabel(place: HeadingPlace, scopes: HarnessScopes, say: (key: string) => string): string {
+  const files = place.headings.map((heading) => heading.file);
+  return [
+    say(`scopes.group.${place.words}`),
+    [...new Set(files.map((file) => AGENT_TOOL_LABELS[file.tool]))].join(', '),
+    files.map((file) => displayPath(file.path, scopes)).join(', '),
+  ].join(' · ');
+}
+
+/** Findings a hook list names above its headings: a tool that blocks what another does not, managed-only. */
+function listFindings(findings: ScopeFindings, categoryId: SetupGroupId): ScopeFinding[] {
+  return findings.lines.filter(
+    (finding) => (finding.kind === 'tool-gap' && categoryId === 'blockingHooks') || finding.kind === 'managed-only',
   );
 }
 
@@ -305,9 +363,7 @@ export function ScopeHookList({
   t: TranslateFn;
 }) {
   const say = t as unknown as (key: string, values?: Record<string, string | number>) => string;
-  const lines = findings.lines.filter(
-    (finding) => (finding.kind === 'tool-gap' && categoryId === 'blockingHooks') || finding.kind === 'managed-only',
-  );
+  const lines = listFindings(findings, categoryId);
   return (
     <div data-testid="scope-hook-list" className="flex flex-col gap-2">
       {lines.map((finding) => (
@@ -324,10 +380,10 @@ export function ScopeHookList({
           return (
             <section key={heading.file.id} aria-labelledby={headingId} data-scope-section={scopeWords(heading.file)} className="flex flex-col">
               <span id={headingId} className="sr-only">
-                {`${say(`scopes.group.${scopeWords(heading.file)}`)} · ${AGENT_TOOL_LABELS[heading.file.tool]} · ${displayPath(heading.file.path, scopes)}`}
+                {placeLabel(singleFilePlace(heading), scopes, say)}
               </span>
-              <ScopeFileHeading
-                heading={heading}
+              <ScopePlaceHeading
+                place={singleFilePlace(heading)}
                 scopes={scopes}
                 findings={findings}
                 first={index === 0 && lines.length === 0}
@@ -364,10 +420,188 @@ export function ScopeHookList({
   );
 }
 
+/** The cell a parity row's detail opens on: a cell whose script is missing, else the first. */
+export function leadCell(row: ParityRow, reportItemOf: (cell: ParityCell) => SetupItem | null): ParityCell {
+  return row.cells.find((cell) => reportItemOf(cell)?.hookStatus === 'missing') ?? row.cells[0]!;
+}
+
 /**
- * One script on one line: its name, when it runs in a few plain words (how many entries the file
- * gives it when more than one), a missing script or a tag, and its folder when the file's other
- * rows run from elsewhere. The event and matchers as written are its title and wait in the detail.
+ * Pane 2 of a hook category on Context and Guardrails: one row per script, the tools that run it in
+ * the readers column and a dashed plate for a tool of the place that does not, under one heading per
+ * place, so this computer's own hooks stay apart from the repository's.
+ */
+export function ScopeParityList({
+  places,
+  categoryId,
+  columns,
+  scopes,
+  findings,
+  reportItemOf,
+  selectedKey,
+  labelledBy,
+  showMarks,
+  onSelect,
+  onExplain,
+  t,
+}: {
+  places: readonly ParityPlace[];
+  categoryId: SetupGroupId;
+  /** The section's row grid: name, readers, warning. */
+  columns: string;
+  scopes: HarnessScopes;
+  findings: ScopeFindings;
+  reportItemOf: (cell: ParityCell) => SetupItem | null;
+  selectedKey: string | null;
+  labelledBy: string;
+  showMarks: boolean;
+  onSelect: (key: string) => void;
+  onExplain?: ExplainScope;
+  t: TranslateFn;
+}) {
+  const say = t as unknown as (key: string, values?: Record<string, string | number>) => string;
+  const lines = listFindings(findings, categoryId);
+  const absentLabel = (tool: string) => say('scopes.parity.absent', { tool: AGENT_TOOL_LABELS[tool as ScopeTool] });
+  return (
+    <div data-testid="scope-hook-list" className="flex flex-col gap-2">
+      {lines.map((finding) => (
+        <FindingLine key={finding.kind} finding={finding} scopes={scopes} t={t} />
+      ))}
+      <div className="flex flex-col">
+        {places.map((place, index) => {
+          const headingId = `${labelledBy}-${place.key.replace(/[^a-z0-9-]/gi, '-')}`;
+          return (
+            <section key={place.key} aria-labelledby={headingId} data-scope-section={place.words} className="flex flex-col">
+              <span id={headingId} className="sr-only">
+                {placeLabel(place, scopes, say)}
+              </span>
+              <ScopePlaceHeading
+                place={place}
+                scopes={scopes}
+                findings={findings}
+                first={index === 0 && lines.length === 0}
+                showMarks={showMarks}
+                onExplain={onExplain}
+                t={t}
+              />
+              {place.rows.length > 0 ? (
+                <ul role="listbox" aria-labelledby={headingId} className="flex flex-col">
+                  {place.rows.map((row) => (
+                    <ParityRowItem
+                      key={row.key}
+                      row={row}
+                      tools={place.tools}
+                      columns={columns}
+                      scopes={scopes}
+                      findings={findings}
+                      reportItemOf={reportItemOf}
+                      selected={row.key === selectedKey}
+                      showMarks={showMarks}
+                      absentLabel={absentLabel}
+                      onSelect={onSelect}
+                      t={t}
+                    />
+                  ))}
+                </ul>
+              ) : null}
+            </section>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function ParityRowItem({
+  row,
+  tools,
+  columns,
+  scopes,
+  findings,
+  reportItemOf,
+  selected,
+  showMarks,
+  absentLabel,
+  onSelect,
+  t,
+}: {
+  row: ParityRow;
+  tools: readonly ScopeTool[];
+  columns: string;
+  scopes: HarnessScopes;
+  findings: ScopeFindings;
+  reportItemOf: (cell: ParityCell) => SetupItem | null;
+  selected: boolean;
+  showMarks: boolean;
+  absentLabel: (tool: string) => string;
+  onSelect: (key: string) => void;
+  t: TranslateFn;
+}) {
+  const say = t as unknown as (key: string, values?: Record<string, string | number>) => string;
+  const lead = leadCell(row, reportItemOf);
+  const { hook } = lead.row;
+  const entries = row.cells.flatMap((cell) => cell.row.entries);
+  const path = readableScript(displayPath(hookTitle(hook), scopes));
+  const sentence = hookSentence(hook.event, joinedMatcher(entries.map((entry) => entry.matcher)), hook.async === true);
+  const tags = row.cells.flatMap((cell) => rowTags(cell.row.entries, (entry) => findings.tags.get(scopeHookKey(cell.file.id, entry)) ?? []));
+  const item = reportItemOf(lead);
+  const missing = item?.hookStatus === 'missing' ? item : null;
+  const present = new Set(row.cells.map((cell) => cell.file.tool));
+  const rawTitle = row.cells.map((cell) => `${AGENT_TOOL_LABELS[cell.file.tool]}: ${rawWhen(cell.row.entries)}`).join('\n');
+  return (
+    <li role="none" className="border-b border-[color:var(--color-border-soft)]">
+      <RowButton
+        role="option"
+        aria-selected={selected}
+        tabIndex={selected ? 0 : -1}
+        data-option-key={row.key}
+        data-scope-hook={row.key}
+        data-scope-tools={[...present].join(' ')}
+        active={selected}
+        hoverSurface="lift"
+        size="md"
+        onClick={() => onSelect(row.key)}
+        title={`${path}\n${rawTitle}`}
+        className={cn(columns, 'w-full')}
+      >
+        <span className="flex min-w-0 items-baseline gap-2">
+          <span className={cn('min-w-0 shrink truncate font-mono text-body', selected ? 'text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-text-secondary)]')}>
+            {splitTitle(path).name}
+          </span>
+          <span data-hook-when className="min-w-0 shrink-[2] truncate text-label text-[color:var(--color-text-tertiary)]">
+            {say(`scopes.whenShort.${sentence.key}`, sentence.values)}
+          </span>
+          <HookTags tags={dedupeTags(tags)} t={t} />
+        </span>
+        <span className="flex min-w-0 items-center overflow-hidden">
+          <HarnessToolGlyphs
+            tools={tools}
+            showMarks={showMarks}
+            absent={{ tools: tools.filter((tool) => !present.has(tool)), label: absentLabel }}
+          />
+        </span>
+        <span className="flex justify-end">
+          {missing ? <WarningBadge warning={{ key: 'missing', text: t('hookMissing') }} /> : null}
+        </span>
+      </RowButton>
+    </li>
+  );
+}
+
+/** One tag per kind across a row's tools, as one tool's row already shows them. */
+function dedupeTags(tags: readonly ScopeRowTag[]): ScopeRowTag[] {
+  const seen = new Set<string>();
+  return tags.filter((tag) => {
+    const key = tag.kind === 'two-files' ? `${tag.kind}:${tag.tool}` : tag.kind;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+/**
+ * One script on one line: its name, when it runs in a few plain words, a missing script or a tag,
+ * and its folder when the file's other rows run from elsewhere. The event and matchers as written
+ * are its title and wait in the detail.
  */
 function ScopeHookRowItem({
   file,
@@ -401,10 +635,7 @@ function ScopeHookRowItem({
   const item = reportItemFor(file, hook, scopes, reportItems);
   const tags = rowTags(entries, (entry) => findings.tags.get(scopeHookKey(file.id, entry)) ?? []);
   const sentence = hookSentence(hook.event, joinedMatcher(entries.map((entry) => entry.matcher)), hook.async === true);
-  const when = [
-    say(`scopes.whenShort.${sentence.key}`, sentence.values),
-    ...(entries.length > 1 ? [say('scopes.timesInSettings', { count: entries.length })] : []),
-  ].join(' · ');
+  const when = say(`scopes.whenShort.${sentence.key}`, sentence.values);
   return (
     <li role="none" className="border-b border-[color:var(--color-border-soft)]">
       <RowButton
@@ -467,6 +698,67 @@ function ScriptFact({ hook, reportItem, scopes, t }: { hook: ScopeHook; reportIt
 }
 
 /**
+ * Each tool of a merged row: the settings file and the event with every matcher as that file writes
+ * them, or that the tool does not call the script.
+ */
+function ToolEntries({
+  lead,
+  parity,
+  scopes,
+  t,
+}: {
+  /** The hook the detail is titled by: a cell names its command only when it differs. */
+  lead: ScopeHook;
+  parity: { cells: readonly ParityCell[]; tools: readonly ScopeTool[] };
+  scopes: HarnessScopes;
+  t: TranslateFn;
+}) {
+  const say = t as unknown as (key: string, values?: Record<string, string | number>) => string;
+  /* Only a PreToolUse answer can stop the action, and only when the hook is waited for. */
+  const modeOf = (hook: ScopeHook) => (hook.event !== 'PreToolUse' ? null : hook.async === true ? 'alongside' : 'blocks');
+  return (
+    <ul data-scope-tool-entries className="flex flex-col gap-2">
+      {parity.tools.map((tool) => {
+        const cells = parity.cells.filter((cell) => cell.file.tool === tool);
+        return (
+          <li key={tool} data-scope-tool-entry={tool} className="flex min-w-0 flex-col gap-0.5">
+            <span className="text-body text-[color:var(--color-text-primary)]">{AGENT_TOOL_LABELS[tool]}</span>
+            {cells.length === 0 ? (
+              <span className={NOTE}>{say('scopes.parity.notCalled')}</span>
+            ) : (
+              cells.map((cell) => {
+                const { hook } = cell.row;
+                const mode = modeOf(hook);
+                return (
+                  <span key={cell.file.id} data-scope-tool-cell={cell.file.id} className="flex min-w-0 flex-col">
+                    <span className={cn('font-mono text-label text-[color:var(--color-text-secondary)]', BREAKABLE)}>
+                      <Breakable text={rawWhen(cell.row.entries)} />
+                    </span>
+                    {hook.command !== null && hook.command !== lead.command ? (
+                      <span data-scope-tool-command className={cn('font-mono text-label text-[color:var(--color-text-secondary)]', BREAKABLE)}>
+                        <Breakable text={hook.command} />
+                      </span>
+                    ) : null}
+                    {mode ? (
+                      <span data-scope-tool-mode={mode} className={NOTE}>
+                        {say(`scopes.parity.mode.${mode}`)}
+                      </span>
+                    ) : null}
+                    <span className={cn('font-mono text-label text-[color:var(--color-text-tertiary)]', BREAKABLE)}>
+                      <Breakable text={displayPath(cell.file.path, scopes)} />
+                    </span>
+                  </span>
+                );
+              })
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/**
  * Pane 3 for one hook row from any settings file. Its first sentence says when the hook runs and
  * what its answer does, then who it reaches and whether its script is on disk; the event, every
  * matcher, the file and the entries as written wait in "Show the settings as written".
@@ -480,6 +772,7 @@ export function ScopeHookDetail({
   reportItem,
   headingId,
   action,
+  parity,
   onExplain,
   t,
 }: {
@@ -487,6 +780,8 @@ export function ScopeHookDetail({
   hook: ScopeHook;
   /** Every entry the row stands for, `hook` first. */
   entries?: readonly ScopeHook[];
+  /** A merged row's every tool: the files that run its script and the tools of its place that do not. */
+  parity?: { cells: readonly ParityCell[]; tools: readonly ScopeTool[] };
   scopes: HarnessScopes;
   findings: ScopeFindings;
   reportItem: SetupItem | null;
@@ -537,6 +832,11 @@ export function ScopeHookDetail({
           <p className={cn(BODY, 'font-[var(--font-weight-emphasis)]')}>{say(`scopes.reach.${reach}.who`, { variable: VARIABLE[file.tool] })}</p>
           <p className={cn('mt-1', NOTE)}>{say(reachNoteKey(file, scopes))}</p>
         </Fact>
+        {parity ? (
+          <Fact label={say('scopes.label.tools')}>
+            <ToolEntries lead={hook} parity={parity} scopes={scopes} t={t} />
+          </Fact>
+        ) : null}
         <Fact label={say('scopes.label.script')}>
           <ScriptFact hook={hook} reportItem={reportItem} scopes={scopes} t={t} />
         </Fact>

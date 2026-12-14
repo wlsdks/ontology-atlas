@@ -4,7 +4,7 @@
     "folder": "{path}のメモ{count}件",
     "proposals": "確認する提案{count}件",
     "nothing": "確認するものはありません",
-    "lead": "一つずつ開いて変わる内容を確かめ、適用するか見送ってください。適用するまで何も変わりません。"
+    "checking": "点検しています"
   },
   "folders": {
     "title": "Claude Codeはこのリポジトリのメモリを{count}個のフォルダーに置いています。点検するフォルダーを選んでください。",
@@ -53,28 +53,15 @@
     "checkedJustNow": "たった今点検",
     "read": "{count}セッションを読みました",
     "waitingSessions": "まだ実行中の{count}セッションは、終わってから30分後に読みます",
-    "next": "次の点検は約{hours}時間後に始められます。"
+    "next": "次の点検は約{hours}時間後に始められます。",
+    "before": "点検前 · 最初の点検の前7日のセッションが、あとで効果を比べる基準になります"
   },
   "before": {
-    "title": "まだ点検していません",
-    "body": "Macが空いているときに最初の点検が自動で始まります。その前の7日間のセッションが、後で比べる基準になります。",
-    "looksFor": "点検が探すもの",
-    "looksForNote": "1週間に2セッション以上で見られ、その週の2%以上を占めるパターンが提案になります。"
-  },
-  "budget": {
-    "title": "セッション開始のたびに読み込む量",
-    "memory": "メモリ目次 · {limit}中{bytes}",
-    "instructions": "Claude Codeの指示 · {bytes}",
-    "codex": "Codexの指示 · {limit}中{bytes}",
-    "adds": "セッション開始のたびに+{bytes}",
-    "removes": "セッション開始のたびに−{bytes}"
+    "title": "まだ点検していません"
   },
   "proposal": {
     "more": "提案を適用するかスキップすると、順位の低い提案{count}件が順に表示されます。",
-    "scopePersonal": "自分にだけ適用されます。このMacのClaude Codeメモリで、コミットされません。",
-    "costTokens": "直近7日のコンテキストの{share}（{tokens}トークン）",
-    "costMinutes": "直近7日のターン時間の{share}（{minutes}）",
-    "costNone": "Atlasが測れる週あたりのコストはありません"
+    "scopePersonal": "自分にだけ適用されます。このMacのClaude Codeメモリで、コミットされません。"
   },
   "kinds": {
     "longSession": {
@@ -152,17 +139,6 @@
     "calls": "{count}回",
     "chars": "{count}文字"
   },
-  "change": {
-    "title": "変更内容",
-    "newNote": "新しいメモ{file}と目次末尾の1行",
-    "lines": "{files}件のメモの{count}行",
-    "deleteNote": "{note}と目次のその行を削除"
-  },
-  "effect": {
-    "habit": "適用すると、Atlasが次のセッションの同じ値を以前と比べ、効果があったかを伝えます。",
-    "memory": "エージェントが存在しないファイルを探しに行かなくなります。",
-    "remove": "目次が短くなります。同じパターンが戻れば、Atlasがルールを再び提案します。"
-  },
   "action": {
     "keep": "適用",
     "dismiss": "見送る",
@@ -176,7 +152,16 @@
   },
   "kept": {
     "line": "{time}に適用しました。Atlasが{file}に書き込み、以前の版を保存しました。",
-    "undone": "{file}を元に戻しました。"
+    "undone": "{file}を元に戻しました。",
+    "beforeAvg": "適用前20セッションの平均",
+    "afterAvg": "適用後{count}セッションの平均",
+    "exact": "セッション開始時 · 正確な値",
+    "undoHint": "メモと目次の行をそのまま元に戻します",
+    "lowerBetter": "{figure} · 低いほど良い",
+    "date": "{date}に適用",
+    "after": "適用後{value}",
+    "range": "通常範囲",
+    "sessionsAfter": "適用後{count}セッション"
   },
   "noticed": {
     "title": "見つかったが適用するものはない",
@@ -275,28 +260,15 @@
     }
   },
   "since": {
-    "title": "適用した変更の効果",
-    "loaded": "セッションごとにClaude Codeが最初に読むメモリ：{bytes}",
-    "delta": "{count}回の適用で{delta}",
     "tick": "{date}に{title}を適用",
     "colFigure": "数えるもの",
     "watching": "観察中 · 15セッション中{count}",
-    "exact": "適用済み · 正確な値",
     "edited": "自分で編集",
     "honesty": "前と後は自分のセッション同士の比較で、統制された実験ではありません。作業のほかの変化もこの数値を動かします。正確なのはセッション開始時のバイト数だけです。",
-    "empty": "まだ適用した変更はありません。提案を適用すると、適用前と後の数値をここで比べて表示します。",
     "weeklyTitle": "自分のセッションの数値、週ごと · 低いほど良い",
     "startingPoint": "最初の点検の前",
     "week": "{date}の週",
     "beforeAfter": "{before} → {after}",
-    "change": "{from}以降{change}（すべての変化を含む）",
-    "tally": {
-      "kept": "適用",
-      "helped": "効果あり",
-      "watching": "観察中"
-    },
-    "allWeeks": "すべての週",
-    "nextAdds": "提案{rank}を適用すると+{bytes}",
     "thisWeek": "今週",
     "thisWeekFrom": "{date}から",
     "sessions": "セッション{count}件",
@@ -319,11 +291,7 @@
     "band": "通常の範囲{low}〜{high} · 適用後{sessions}セッション"
   },
   "interval": {
-    "trigger": "{hours}時間ごとに点検",
-    "title": "点検の間隔",
-    "option": "{hours}時間ごと",
-    "hint": "新しいセッションがあり、Macが空いているときだけ点検します。数秒で終わります。",
-    "switch": "バックグラウンドで点検"
+    "option": "{hours}時間ごと"
   },
   "info": {
     "label": "{topic}の説明",
@@ -334,10 +302,6 @@
     "startingPoint": {
       "title": "変更前の数値"
     },
-    "verdict": {
-      "title": "効果の判定方法",
-      "body": "適用後のセッションを、適用前の最大20セッションと比べます。提案が出た週は除きます。15セッションたまるか28日たったときに一度だけ判定し、以前のセッションの通常の範囲を外れたときだけ、効果ありまたは悪化とします。"
-    },
     "whatRead": {
       "title": "前回の点検が読んだもの"
     },
@@ -346,5 +310,159 @@
       "body": "同じ入力から作られるビルド結果は一度だけ作り、入力のハッシュでどのworktreeからも見つかる場所に置きます。ポート、重いビルド、ブラウザの実行は、使う実行が始まるときに取り、終わるときに返します。メモやブリーフで前もって割り当てることはしません。それ以外にworktreeが作るもの(パッケージフォルダーやビルド結果など)は、そのworktreeに置いたままにします。",
       "cannotSee": "Atlasがセッションから読むのは数値だけです。そのため、実行がどのポートを求めたか、コマンドがロックを待ったか、コマンドが失敗した理由、そのときMacがどれだけ混んでいたか、フックが始めたビルドは分かりません。"
     }
+  },
+  "board": {
+    "group": {
+      "before": "点検するもの",
+      "proposals": "提案",
+      "kept": "適用済み",
+      "below": "基準未満",
+      "notProposed": "提案していないもの"
+    },
+    "axis": {
+      "bar": "2%基準",
+      "window": "直近7日"
+    },
+    "legend": {
+      "bar": "2%基準 · 1週間に2セッション以上で見られ、その週の2%を超えると提案になります",
+      "kept": "適用前の通常範囲 · 適用前の平均 · 適用後の平均",
+      "notProposed": "2つ以上のセッションで見られると提案になり、提案は一度に数件だけ表示されます。"
+    },
+    "weekly": "週ごとの数値を見る",
+    "read": "前回の点検が読んだもの · {sessions}セッション、サブエージェント実行{subagents}件、メモ{notes}件"
+  },
+  "lead": {
+    "before": "点検は、下の7つの習慣が直近7日にどれだけ使ったかを測ります。2%を超えたものだけが提案になります。",
+    "checking": "終わるとバーが埋まり、2%を超えたものが上に移ります。",
+    "proposals": "バーは各習慣が直近7日に使った割合です。適用するまで何も変わりません。",
+    "nothing": "7つとも2%基準未満です。",
+    "kept": "適用した変更は、その後の15セッションを通常範囲と比べて判断します。",
+    "notProposed": "今回は適用する提案がありません。バーは各習慣が直近7日に使った割合です。"
+  },
+  "unit": {
+    "context": "コンテキスト",
+    "turnTime": "ターン時間"
+  },
+  "figure": {
+    "tokens": "{unit} · {tokens}トークン",
+    "minutes": "{unit} · {minutes}"
+  },
+  "first": {
+    "kicker": "最初の点検",
+    "title": "このMacでClaude Codeの記録を読み、数値だけを残します",
+    "reads": {
+      "label": "読むもの",
+      "value": "このリポジトリのClaude Codeのセッションとメモリ"
+    },
+    "keeps": {
+      "label": "残すもの",
+      "value": "回数・サイズ・時間などの数値だけ。あなたやエージェントが書いた文は残しません"
+    },
+    "sends": {
+      "label": "送るもの",
+      "value": "なし"
+    },
+    "changes": {
+      "label": "変えるもの",
+      "value": "適用を押すまではなし"
+    },
+    "hint": "数秒で終わります。押さなければ、Macが空いているときに自動で行います。",
+    "settings": "オフにする設定と数値を残す期間は、設定 › プライバシー・データにあります。",
+    "progress": "{total}ファイル中{done} · Macが忙しくなると一時停止します"
+  },
+  "header": {
+    "auto": "自動点検",
+    "off": "オフ"
+  },
+  "detail": {
+    "kicker": "提案{rank} · {unit}の{share}",
+    "where": "どこで起きたか · {count}セッション",
+    "reads": "適用すると、エージェントが毎セッション読むメモ",
+    "newNote": "新しいメモ{lines}行",
+    "indexLine": "目次の末尾に1行",
+    "perSession": "セッションを始めるたびに",
+    "bytes": "+{bytes} · {from} → {to}",
+    "raw": "ファイルをそのまま見る",
+    "measure": "適用後の15セッションで「{figure}」を現在(平均{value})と比べます。"
+  },
+  "last": {
+    "kicker": "前回の点検",
+    "closest": "最も近いもの",
+    "closestValue": "{title} · {share}(基準2%)",
+    "period": "読んだ期間",
+    "start": "セッション開始時",
+    "startValue": "メモリと指示：{bytes}",
+    "next": "次の点検",
+    "nextValue": "約{hours}時間後、Macが空いているとき"
+  },
+  "facts": {
+    "wideSubagent": {
+      "count": "ツールを80回超えて呼んだサブエージェント",
+      "calls": "最も多く呼んだツール呼び出し",
+      "contextTokens": "そのときのコンテキストトークン"
+    },
+    "longCall": {
+      "count": "セッションを3分超えて止めた呼び出し",
+      "minutes": "合計時間",
+      "longestMinutes": "最も長い呼び出し"
+    },
+    "overlap": {
+      "sessions": "重なったセッション",
+      "minutes": "重なった時間",
+      "peak": "最も多いときに同時に動いたコマンド"
+    },
+    "longSession": {
+      "count": "基準を超えたセッション",
+      "messages": "最大のセッションでのあなたのメッセージ",
+      "contextTokens": "最大のセッションのコンテキストトークン"
+    },
+    "bigOutput": {
+      "count": "15,000文字を超えて読んだ結果",
+      "sessions": "その結果が出たセッション",
+      "sizeChars": "最大の結果の文字数"
+    },
+    "waitTurns": {
+      "turns": "待つか確認だけのターン",
+      "sessions": "そのターンが10回以上あったセッション",
+      "largest": "最も多いセッションのターン"
+    },
+    "repeatCommand": {
+      "sessions": "同じコマンドを3回以上実行したセッション",
+      "minutes": "2回目以降の実行時間"
+    }
+  },
+  "sub": {
+    "wideSubagent": {
+      "first": "サブエージェント{count}件",
+      "second": "最多は{calls}回の呼び出し"
+    },
+    "longCall": {
+      "first": "3分を超えた呼び出し{count}件",
+      "second": "合計{minutes}"
+    },
+    "overlap": {
+      "first": "{sessions}セッション",
+      "second": "最多で{peak}件が同時に実行"
+    },
+    "longSession": {
+      "first": "{total}セッション中{count}",
+      "second": "最大コンテキスト{context}トークン"
+    },
+    "bigOutput": {
+      "first": "15,000文字を超える結果{count}件",
+      "second": "{sessions}セッション"
+    },
+    "waitTurns": {
+      "first": "待つか確認だけのターン{turns}回",
+      "second": "{sessions}セッション"
+    },
+    "repeatCommand": {
+      "first": "{sessions}セッション",
+      "second": "2回目以降{minutes}"
+    }
+  },
+  "shell": {
+    "line": "改善がこのMacのClaude Codeの記録を点検します · 数値だけを残し、送りません",
+    "open": "改善を見る"
   }
 }

@@ -31,7 +31,7 @@ function Side({ pair, side, copied, onCopy, t }: { pair: ConflictPair; side: Sid
         <p className={SECONDARY}>{t('side.base', { base: branch })}</p>
       ) : (
         <p className="text-body text-[color:var(--color-text-secondary)]">
-          <StateDot tone={agent ? 'live' : 'fine'}>{agent ? t('holder.live', { tool: toolLabel(agent) }) : t('holder.none')}</StateDot>
+          {agent ? <StateDot tone="live">{t('holder.live', { tool: toolLabel(agent) })}</StateDot> : t('holder.none')}
         </p>
       )}
       {inProgress ? <p className={SECONDARY}>{t('side.inProgress')}</p> : null}

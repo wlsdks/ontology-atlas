@@ -1,18 +1,17 @@
 import { useFormatter, useLocale, useTranslations } from 'use-intl';
 
 import type { HarnessImproveKind, HarnessImproveState } from '@/shared/lib/harness-improve/tauri-harness-improve';
-import { Button } from '@/shared/ui';
+import { Button, Disclosure } from '@/shared/ui';
 
 import { partialLines, retentionDays } from '../../lib/improve-format';
 import { ImproveMemoryFolders } from './ImproveMemoryFolders';
-import { ImproveInfo } from './ImprovePopover';
 import { kindTitle, shortDate } from './improve-text';
 
 /**
- * What the last check read, behind its named hint, then the dismissed kinds with Restore and the
- * memory folder when there are several. Which sessions, subagent runs and notes the last check
+ * What the last check read, behind one disclosure under the board, then the dismissed kinds with
+ * Restore and the memory folder when there are several. Which sessions, subagent runs and notes the last check
  * counted, the subagent runs, files and long commands it left unread or uncompared, what is kept and for how long, and the
- * first-check notice once the first check has ended sit behind the hint.
+ * first-check notice once the first check has ended sit behind the disclosure.
  */
 export function ImproveRead({
   state,
@@ -33,8 +32,11 @@ export function ImproveRead({
   const folders = new Intl.ListFormat(locale, { type: 'conjunction' }).format(read.folders);
   return (
     <section aria-label={t('info.whatRead.title')} data-testid="harness-improve-read" className="flex flex-col items-start gap-3">
-      <div>
-        <ImproveInfo title={t('info.whatRead.title')} testId="harness-improve-info-read" side="above" named>
+      <Disclosure
+        summary={t('board.read', { sessions: read.sessions, subagents: read.subagents, notes: read.notes })}
+        summaryTestId="harness-improve-read-toggle"
+      >
+        <div data-testid="harness-improve-read-panel" className="flex max-w-[var(--measure-prose)] flex-col gap-2 pl-6 pt-2 text-body text-[color:var(--color-text-secondary)]">
           {read.fromAtMs !== null && read.toAtMs !== null && read.sessions + read.subagents > 0 ? (
             <p data-testid="harness-improve-read-sessions">
               {t('read.sessions', {
@@ -65,8 +67,8 @@ export function ImproveRead({
           <p>{days === null ? t('read.keptOff') : t('read.kept', { days })}</p>
           <p data-testid="harness-improve-read-notice">{t('notice.firstCheck')}</p>
           <p className="text-label text-[color:var(--color-text-tertiary)]">{t('read.settings')}</p>
-        </ImproveInfo>
-      </div>
+        </div>
+      </Disclosure>
 
       {read.dismissed.length > 0 ? (
         <div className="flex w-full flex-col gap-1" data-testid="harness-improve-dismissed">

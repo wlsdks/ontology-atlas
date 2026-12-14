@@ -309,6 +309,24 @@ pub struct Proposal {
     pub bytes_added: u64,
 }
 
+/// What a share is a fraction of: the week's context tokens or its turn time.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum MeasureUnit {
+    Tokens,
+    Minutes,
+}
+
+/// One kind's share of the last 7 days, raised or not: what the board draws for every kind.
+/// `share` is the same gross fraction `Cost::share` carries for a raised kind.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Measured {
+    pub kind: Kind,
+    pub share: f64,
+    pub unit: MeasureUnit,
+}
+
 /// Collapsed and uncounted: something seen that has nothing to keep.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
@@ -398,6 +416,9 @@ pub struct KeptRow {
     pub verdict: Option<Judgment>,
     /// The person changed the note after Atlas wrote it.
     pub edited: bool,
+    /// Bytes the Keep's index line adds at every session start, the exact effect it had.
+    #[serde(default)]
+    pub bytes_added: u64,
 }
 
 /// Bytes Claude Code loads at every session start, from the last check.
@@ -485,6 +506,10 @@ pub struct ImproveState {
     pub memory_folders: Vec<MemoryFolder>,
     /// One entry per file not read.
     pub partial: Vec<Reason>,
+    /// Every kind's share from the last check, in `Kind::ALL` order; empty before one, or from
+    /// findings stored before it was kept.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub measured: Vec<Measured>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -707,6 +732,9 @@ pub struct Findings {
     pub notices: Vec<Notice>,
     pub weekly: Weekly,
     pub judgments: Vec<KeepJudgment>,
+    /// Every kind's share of the last 7 days, in `Kind::ALL` order.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub measured: Vec<Measured>,
 }
 
 impl Default for Findings {
@@ -718,6 +746,7 @@ impl Default for Findings {
             notices: Vec::new(),
             weekly: Weekly::default(),
             judgments: Vec::new(),
+            measured: Vec::new(),
         }
     }
 }

@@ -4,7 +4,7 @@
     "folder": "{count, plural, one {# note} other {# notes}} in {path}",
     "proposals": "{count, plural, one {# proposal to review} other {# proposals to review}}",
     "nothing": "Nothing to review",
-    "lead": "Open one, see what changes, then keep it or skip it. Nothing changes until you keep it."
+    "checking": "Checking"
   },
   "folders": {
     "title": "Claude Code keeps memory for this repository in {count, plural, one {# folder} other {# folders}}. Choose the one to check.",
@@ -53,28 +53,15 @@
     "checkedJustNow": "Checked just now",
     "read": "read {count, plural, one {# session} other {# sessions}}",
     "waitingSessions": "{count, plural, one {# session still running is read 30 minutes after it ends} other {# sessions still running are read 30 minutes after they end}}",
-    "next": "The next check can start in about {hours, plural, one {# hour} other {# hours}}."
+    "next": "The next check can start in about {hours, plural, one {# hour} other {# hours}}.",
+    "before": "Not checked yet · the 7 days before the first check become the baseline"
   },
   "before": {
-    "title": "Not checked yet",
-    "body": "The first check starts on its own once your Mac is idle. Your sessions in the 7 days before it become what later weeks are compared with.",
-    "looksFor": "What a check looks for",
-    "looksForNote": "A pattern becomes a proposal once it shows in 2 sessions in a week and costs 2% or more of that week."
-  },
-  "budget": {
-    "title": "Loaded at every session start",
-    "memory": "Memory index · {bytes} of {limit}",
-    "instructions": "Claude Code instructions · {bytes}",
-    "codex": "Codex instructions · {bytes} of {limit}",
-    "adds": "+{bytes} at every session start",
-    "removes": "−{bytes} at every session start"
+    "title": "Not checked yet"
   },
   "proposal": {
     "more": "{count, plural, one {Keep or skip one of these and the # lower-ranked proposal shows next.} other {Keep or skip one of these and the # lower-ranked proposals show next, one at a time.}}",
-    "scopePersonal": "Applies only to you. It is Claude Code memory on this Mac and is not committed.",
-    "costTokens": "{share} of your context in the last 7 days ({tokens} tokens)",
-    "costMinutes": "{share} of turn time in the last 7 days ({minutes})",
-    "costNone": "No weekly cost Atlas can measure"
+    "scopePersonal": "Applies only to you. It is Claude Code memory on this Mac and is not committed."
   },
   "kinds": {
     "longSession": {
@@ -152,17 +139,6 @@
     "calls": "{count, plural, one {# call} other {# calls}}",
     "chars": "{count, plural, one {# character} other {# characters}}"
   },
-  "change": {
-    "title": "The change",
-    "newNote": "New note {file} and one line at the end of the index",
-    "lines": "{count, plural, one {# line} other {# lines}} in {files, plural, one {# note} other {# notes}}",
-    "deleteNote": "Delete {note} and its index line"
-  },
-  "effect": {
-    "habit": "After you keep it, Atlas compares this figure in your next sessions with the ones before and tells you whether it helped.",
-    "memory": "The agent is no longer sent to a file that is not there.",
-    "remove": "The index gets shorter. If the pattern returns, Atlas proposes the rule again."
-  },
   "action": {
     "keep": "Keep",
     "dismiss": "Dismiss",
@@ -176,7 +152,16 @@
   },
   "kept": {
     "line": "Kept {time}. Atlas wrote {file} and saved its earlier version.",
-    "undone": "Put {file} back as it was."
+    "undone": "Put {file} back as it was.",
+    "beforeAvg": "Average of 20 sessions before",
+    "afterAvg": "Average of {count, plural, one {# session} other {# sessions}} after",
+    "exact": "At session start · exact",
+    "undoHint": "Puts the note and the index line back as they were",
+    "lowerBetter": "{figure} · lower is better",
+    "date": "Kept {date}",
+    "after": "After {value}",
+    "range": "Usual range",
+    "sessionsAfter": "{count, plural, one {# session} other {# sessions}} after"
   },
   "noticed": {
     "title": "Noticed, nothing to keep",
@@ -275,28 +260,15 @@
     }
   },
   "since": {
-    "title": "What your kept changes did",
-    "loaded": "Memory Claude Code reads first in every session: {bytes}",
-    "delta": "{delta} from {count, plural, one {# Keep} other {# Keeps}}",
     "tick": "Kept {title} on {date}",
     "colFigure": "What is counted",
     "watching": "Watching · {count} of 15 sessions",
-    "exact": "Applied · exact",
     "edited": "edited by you",
     "honesty": "Before and after compare your own sessions, not a controlled test: other changes in your work also move these figures. Only bytes at session start are exact.",
-    "empty": "No changes kept yet. Once you keep a proposal, this compares your figures before and after it.",
     "weeklyTitle": "Your session figures, week by week · lower is better",
     "startingPoint": "Before the first check",
     "week": "Week of {date}",
     "beforeAfter": "{before} → {after}",
-    "change": "{change} since {from}, from any change",
-    "tally": {
-      "kept": "kept",
-      "helped": "helped",
-      "watching": "watching"
-    },
-    "allWeeks": "Every week",
-    "nextAdds": "+{bytes} if you keep proposal {rank}",
     "thisWeek": "This week",
     "thisWeekFrom": "from {date}",
     "sessions": "{count, plural, one {# session} other {# sessions}}",
@@ -319,11 +291,7 @@
     "band": "Usual range {low} to {high} · {sessions, plural, one {# session} other {# sessions}} after"
   },
   "interval": {
-    "trigger": "Checks every {hours, plural, one {hour} other {# hours}}",
-    "title": "How often to check",
-    "option": "{hours, plural, one {Every hour} other {Every # hours}}",
-    "hint": "A check runs only when there is a new session and the Mac is idle. It takes a few seconds.",
-    "switch": "Check in the background"
+    "option": "{hours, plural, one {Every hour} other {Every # hours}}"
   },
   "info": {
     "label": "About {topic}",
@@ -334,10 +302,6 @@
     "startingPoint": {
       "title": "Figures before a change"
     },
-    "verdict": {
-      "title": "How a change is judged",
-      "body": "Atlas compares the sessions after you kept a change with up to 20 sessions before it, leaving out the week that raised it. It judges once, after 15 sessions or 28 days, and only outside the usual range of the sessions before."
-    },
     "whatRead": {
       "title": "What the last check read"
     },
@@ -346,5 +310,159 @@
       "body": "Build output made from the same inputs is built once and kept where every worktree finds it by a hash of those inputs. A port, a heavy build or a browser run is taken by the run that uses it when it starts and given back when it ends; a note or a brief never assigns one ahead. Everything else a worktree makes, such as its packages folder and build output, stays in that worktree.",
       "cannotSee": "Atlas reads only numbers from your sessions, so it cannot see which port a run wanted, whether a command waited for a lock, why a command failed, how busy the Mac was then, or builds that hooks started."
     }
+  },
+  "board": {
+    "group": {
+      "before": "What a check measures",
+      "proposals": "Proposals",
+      "kept": "Kept",
+      "below": "Below the bar",
+      "notProposed": "Not proposed"
+    },
+    "axis": {
+      "bar": "2% bar",
+      "window": "Last 7 days"
+    },
+    "legend": {
+      "bar": "2% bar · A pattern becomes a proposal once it shows in 2 sessions in a week and costs more than 2% of that week",
+      "kept": "Usual range before · Average before · Average after",
+      "notProposed": "A pattern becomes a proposal once it shows in 2 or more sessions, and only a few show at a time."
+    },
+    "weekly": "Show the weekly figures",
+    "read": "What the last check read · {sessions, plural, one {# session} other {# sessions}}, {subagents, plural, one {# subagent run} other {# subagent runs}}, {notes, plural, one {# note} other {# notes}}"
+  },
+  "lead": {
+    "before": "A check measures what each of these seven habits cost in the last 7 days. Only those past 2% become proposals.",
+    "checking": "When it ends, the bars fill and anything past 2% moves to the top.",
+    "proposals": "Each bar is that habit's share of the last 7 days. Nothing changes until you keep one.",
+    "nothing": "All seven are below the 2% bar.",
+    "kept": "A kept change is judged on the 15 sessions after it, against your usual range.",
+    "notProposed": "Nothing to keep this time. Each bar is that habit's share of the last 7 days."
+  },
+  "unit": {
+    "context": "context",
+    "turnTime": "turn time"
+  },
+  "figure": {
+    "tokens": "{unit} · {tokens} tokens",
+    "minutes": "{unit} · {minutes}"
+  },
+  "first": {
+    "kicker": "First check",
+    "title": "Reads Claude Code's records on this Mac and keeps only numbers",
+    "reads": {
+      "label": "Reads",
+      "value": "This repository's Claude Code sessions and memory"
+    },
+    "keeps": {
+      "label": "Keeps",
+      "value": "Numbers only: counts, sizes, times. Nothing you or the agent wrote"
+    },
+    "sends": {
+      "label": "Sends",
+      "value": "Nothing"
+    },
+    "changes": {
+      "label": "Changes",
+      "value": "Nothing until you press Keep"
+    },
+    "hint": "Takes a few seconds. Otherwise it runs on its own when your Mac is idle.",
+    "settings": "Turn it off or choose how long numbers stay in Settings › Privacy · data.",
+    "progress": "{done} of {total, plural, one {# file} other {# files}} · pauses while your Mac is busy"
+  },
+  "header": {
+    "auto": "Auto check",
+    "off": "Off"
+  },
+  "detail": {
+    "kicker": "Proposal {rank} · {share} of {unit}",
+    "where": "Where it happened · {count, plural, one {# session} other {# sessions}}",
+    "reads": "What your agent reads every session after Keep",
+    "newNote": "new note, {lines, plural, one {# line} other {# lines}}",
+    "indexLine": "1 line at the end of the index",
+    "perSession": "At every session start",
+    "bytes": "+{bytes} · {from} → {to}",
+    "raw": "Show the files as written",
+    "measure": "After Keep, Atlas compares ‘{figure}’ over 15 sessions with now (average {value})."
+  },
+  "last": {
+    "kicker": "Last check",
+    "closest": "Closest",
+    "closestValue": "{title} · {share} (bar 2%)",
+    "period": "Period read",
+    "start": "At session start",
+    "startValue": "Memory and instructions, {bytes}",
+    "next": "Next check",
+    "nextValue": "In about {hours} h, when your Mac is idle"
+  },
+  "facts": {
+    "wideSubagent": {
+      "count": "subagents past 80 tool calls",
+      "calls": "tool calls by the busiest",
+      "contextTokens": "its context tokens"
+    },
+    "longCall": {
+      "count": "calls that held a session past 3 minutes",
+      "minutes": "time in all",
+      "longestMinutes": "the longest call"
+    },
+    "overlap": {
+      "sessions": "sessions that overlapped",
+      "minutes": "time overlapped",
+      "peak": "commands at once at the peak"
+    },
+    "longSession": {
+      "count": "sessions past the bar",
+      "messages": "your messages in the largest",
+      "contextTokens": "context tokens in the largest"
+    },
+    "bigOutput": {
+      "count": "results read past 15,000 characters",
+      "sessions": "sessions they came in",
+      "sizeChars": "characters in the largest"
+    },
+    "waitTurns": {
+      "turns": "turns spent only waiting or checking",
+      "sessions": "sessions with 10 or more",
+      "largest": "turns in the busiest session"
+    },
+    "repeatCommand": {
+      "sessions": "sessions that ran one command three times or more",
+      "minutes": "time in the runs after the second"
+    }
+  },
+  "sub": {
+    "wideSubagent": {
+      "first": "{count, plural, one {# subagent} other {# subagents}}",
+      "second": "the busiest made {calls} calls"
+    },
+    "longCall": {
+      "first": "{count, plural, one {# call} other {# calls}} past 3 minutes",
+      "second": "{minutes} in all"
+    },
+    "overlap": {
+      "first": "{sessions, plural, one {# session} other {# sessions}}",
+      "second": "up to {peak} at once"
+    },
+    "longSession": {
+      "first": "{count} of {total, plural, one {# session} other {# sessions}}",
+      "second": "largest context {context} tokens"
+    },
+    "bigOutput": {
+      "first": "{count, plural, one {# result} other {# results}} past 15,000 characters",
+      "second": "{sessions, plural, one {# session} other {# sessions}}"
+    },
+    "waitTurns": {
+      "first": "{turns, plural, one {# turn} other {# turns}} only waiting or checking",
+      "second": "{sessions, plural, one {# session} other {# sessions}}"
+    },
+    "repeatCommand": {
+      "first": "{sessions, plural, one {# session} other {# sessions}}",
+      "second": "{minutes} after the second run"
+    }
+  },
+  "shell": {
+    "line": "Improve checks Claude Code's records on this Mac · keeps numbers only, sends nothing",
+    "open": "Open Improve"
   }
 }

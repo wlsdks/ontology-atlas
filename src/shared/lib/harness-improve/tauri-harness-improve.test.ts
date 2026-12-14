@@ -20,6 +20,7 @@ import {
   chooseHarnessImproveMemoryFolder,
   deleteHarnessImproveHistory,
   dismissHarnessImprove,
+  harnessImproveMeasured,
   harnessImproveWriteError,
   keepHarnessImprove,
   markHarnessImproveNoticeShown,
@@ -31,6 +32,7 @@ import {
   setHarnessImproveRetention,
   subscribeHarnessImproveChanged,
   undoHarnessImprove,
+  type HarnessImproveState,
 } from './tauri-harness-improve';
 
 afterEach(() => {
@@ -111,5 +113,38 @@ describe('Harness Improve bridge', () => {
     expect(harnessImproveWriteError('noteEdited')).toBe('noteEdited');
     expect(harnessImproveWriteError('harness-source-missing')).toBeNull();
     expect(harnessImproveWriteError(new Error('changedSince'))).toBeNull();
+  });
+});
+
+describe('harnessImproveMeasured', () => {
+  const state = (measured: unknown) => ({ measured }) as unknown as HarnessImproveState;
+
+  it('reads each kind measured by kind', () => {
+    const measured = harnessImproveMeasured(
+      state([
+        { kind: 'wideSubagent', share: 0.5, unit: 'tokens' },
+        { kind: 'longCall', share: 0, unit: 'minutes' },
+      ]),
+    );
+    expect(measured?.get('wideSubagent')).toEqual({ kind: 'wideSubagent', share: 0.5, unit: 'tokens' });
+    expect(measured?.get('longCall')?.share).toBe(0);
+  });
+
+  it('is null when the state carries no shares, as a store from before them does', () => {
+    expect(harnessImproveMeasured(state(undefined))).toBeNull();
+    expect(harnessImproveMeasured(state([]))).toBeNull();
+  });
+
+  it('leaves out an unknown kind, an unknown unit and a share that is not a finite fraction', () => {
+    const measured = harnessImproveMeasured(
+      state([
+        { kind: 'retired', share: 0.1, unit: 'tokens' },
+        { kind: 'overlap', share: Number.NaN, unit: 'minutes' },
+        { kind: 'bigOutput', share: -0.1, unit: 'tokens' },
+        { kind: 'waitTurns', share: 0.1, unit: 'hours' },
+        { kind: 'longSession', share: 0.01, unit: 'tokens' },
+      ]),
+    );
+    expect([...(measured?.keys() ?? [])]).toEqual(['longSession']);
   });
 });

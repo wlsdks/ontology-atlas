@@ -22,4 +22,11 @@ describe('StateDot', () => {
     expect(drawn[3].dot).toContain('bg-[color:var(--workshop-act)]');
     expect(drawn[1].root).not.toContain('text-[color:');
   });
+
+  it('draws rest as a filled tertiary dot, not the ring that reads as an empty radio button', () => {
+    const { container } = render(<StateDot tone="rest">Checked</StateDot>);
+    const dot = container.firstElementChild!.firstElementChild!;
+    expect(dot.className).toContain('bg-[color:var(--color-text-tertiary)]');
+    expect(dot.className).not.toContain('border');
+  });
 });

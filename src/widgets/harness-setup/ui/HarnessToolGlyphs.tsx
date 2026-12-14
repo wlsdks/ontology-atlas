@@ -24,19 +24,45 @@ function markOf(tool: AgentTool): { icon: string; ink: string | null } | null {
   return icon ? { icon, ink: null } : null;
 }
 
+/** Tools a row's column names that do not run its script: each draws a hollow plate named by `label`. */
+export interface AbsentTools {
+  tools: readonly AgentTool[];
+  label: (tool: AgentTool) => string;
+}
+
+const ABSENT_PLATE =
+  'flex size-3.5 shrink-0 items-center justify-center rounded-micro border border-dashed border-[color:var(--color-text-quaternary)]';
+
 /**
  * The tools that read an item, one 14px plate each: the tool's bundled mark, or two letters where
  * the host shows no logos. A single tool without logos keeps its name, which fits the column. Each
  * plate carries the tool's name as its title and accessible text, so the cell never cuts a name.
+ * A tool in `absent` keeps its place in the order as an empty dashed plate, so a gap reads as one.
  */
-export function HarnessToolGlyphs({ tools, showMarks }: { tools: readonly AgentTool[]; showMarks: boolean }) {
+export function HarnessToolGlyphs({
+  tools,
+  showMarks,
+  absent,
+}: {
+  tools: readonly AgentTool[];
+  showMarks: boolean;
+  absent?: AbsentTools;
+}) {
   if (tools.length === 0) return null;
-  if (!showMarks && tools.length === 1) {
+  if (!showMarks && tools.length === 1 && !absent?.tools.length) {
     return <span className="whitespace-nowrap">{AGENT_TOOL_LABELS[tools[0]!]}</span>;
   }
   return (
     <span className="inline-flex shrink-0 items-center gap-[3px]">
       {tools.map((tool) => {
+        if (absent?.tools.includes(tool)) {
+          const label = absent.label(tool);
+          return (
+            <span key={tool} title={label} data-tool={tool} data-tool-absent="" className={ABSENT_PLATE}>
+              <span className="sr-only">{label}</span>
+            </span>
+          );
+        }
         const name = AGENT_TOOL_LABELS[tool];
         const mark = showMarks ? markOf(tool) : null;
         return (

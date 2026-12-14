@@ -1,9 +1,10 @@
 //! Harness Conflicts: which branches open in the chosen repository's worktrees collide, and what
 //! each side changed. The comparing is `worktree-conflicts`; this module asks for the grant, says
-//! which agent works where, and gives each read a folder for its trial merges. Nothing is written
+//! which agent works where on which branch, and gives each read a folder for its trial merges. Nothing is written
 //! to the repository, nothing leaves the machine, and what is kept between reads is in memory.
 
 mod agents;
+mod answer;
 mod trial_folder;
 
 #[cfg(test)]
@@ -16,7 +17,8 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tauri::{AppHandle, Manager};
 use worktree_conflicts::{read, Agent, Base, Conflicts, Kept, Limits, Request, TextRead};
 
-use agents::{from_workshop, AgentsAtWork};
+use agents::{agents_of, from_workshop, AgentsAtWork};
+use answer::Answer;
 use trial_folder::TrialFolder;
 
 /// The last repository read. Held for a whole read, so the tab and Workshop asking at once cost
@@ -47,9 +49,11 @@ impl Remembered {
 /// Compares the branches, going on from what the last read kept. `again` also retries the pairs Git
 /// gave no verdict on.
 #[tauri::command(async)]
-pub fn harness_conflicts_read(app: AppHandle, repository_path: String, again: bool) -> Conflicts {
-    let failed = || Conflicts::Failed {
-        repository: folder_name(Path::new(&repository_path)),
+pub fn harness_conflicts_read(app: AppHandle, repository_path: String, again: bool) -> Answer {
+    let failed = || {
+        Answer::Other(Conflicts::Failed {
+            repository: folder_name(Path::new(&repository_path)),
+        })
     };
     let Ok(folder_for_trials) = app.path().app_cache_dir() else {
         return failed();
@@ -58,7 +62,7 @@ pub fn harness_conflicts_read(app: AppHandle, repository_path: String, again: bo
         return failed();
     };
     let root = repository.root.clone();
-    let agents = AGENTS.list(&repository.root, WAIT_FOR_AGENTS, move |last| {
+    let worktrees = AGENTS.list(&repository.root, WAIT_FOR_AGENTS, move |last| {
         from_workshop(&app, &root, last)
     });
     let Some(mut remembered) = locked(&REMEMBERED, WAIT_FOR_A_READ) else {
@@ -72,8 +76,8 @@ pub fn harness_conflicts_read(app: AppHandle, repository_path: String, again: bo
         remembered.kept.retry_failed();
     }
     repository
-        .read(remembered, &agents, &folder_for_trials)
-        .unwrap_or_else(failed)
+        .read(remembered, &agents_of(&worktrees), &folder_for_trials)
+        .map_or_else(failed, |conflicts| Answer::new(conflicts, &worktrees))
 }
 
 /// What is remembered, or `None` when another read still holds it after `wait`. What a read that

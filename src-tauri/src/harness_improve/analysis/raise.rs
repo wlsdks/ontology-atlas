@@ -5,8 +5,8 @@ use super::units::{units, Unit};
 use super::verdict::{starting_units, MIN_SESSIONS};
 use super::{RAISE_BAR, WEEK_MS};
 use crate::harness_improve::contract::{
-    Cost, DismissMode, Dismissed, Evidence, Findings, Kind, Learning, Notice, ProblemArgs,
-    Proposal, SessionRow, SessionStartLoad, MAX_PROPOSALS,
+    Cost, DismissMode, Dismissed, Evidence, Findings, Kind, Learning, MeasureUnit, Measured,
+    Notice, ProblemArgs, Proposal, SessionRow, SessionStartLoad, MAX_PROPOSALS,
 };
 use serde::Deserialize;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -226,6 +226,45 @@ pub(super) struct Context<'a> {
     pub overlap_peak: u32,
 }
 
+/// The kind's cost over the last 7 days and that cost's share of the week, from the units that
+/// show its pattern, whether or not it is raised.
+fn week_cost(kind: Kind, shown: &[&Unit<'_>], week: &Week) -> (f64, f64) {
+    let cost: f64 = shown.iter().map(|unit| unit.cost).sum();
+    let denominator = if in_tokens(kind) {
+        week.context_tokens as f64
+    } else {
+        week.turn_minutes
+    };
+    let share = if denominator > 0.0 {
+        cost / denominator
+    } else {
+        0.0
+    };
+    (cost, share)
+}
+
+/// Every kind's share of the last 7 days' live rows, in `Kind::ALL` order: the board's bars.
+pub(super) fn measured(recent_rows: &[&SessionRow], week: &Week) -> Vec<Measured> {
+    Kind::ALL
+        .iter()
+        .map(|kind| {
+            let recent = units(recent_rows, *kind);
+            let shown: Vec<&Unit<'_>> = recent.iter().filter(|unit| unit.shows()).collect();
+            let share = week_cost(*kind, &shown, week).1;
+            Measured {
+                kind: *kind,
+                // An empty sum is -0.0; the page reads a plain zero.
+                share: if share > 0.0 { share } else { 0.0 },
+                unit: if in_tokens(*kind) {
+                    MeasureUnit::Tokens
+                } else {
+                    MeasureUnit::Minutes
+                },
+            }
+        })
+        .collect()
+}
+
 /// The kind's proposal from the last 7 days' live rows, or `None` when it is not raised.
 /// `settled` (gone rows included) feeds the learning count.
 pub(super) fn proposal(
@@ -240,17 +279,7 @@ pub(super) fn proposal(
     if sessions.len() < MIN_PATTERN_SESSIONS {
         return None;
     }
-    let cost: f64 = shown.iter().map(|unit| unit.cost).sum();
-    let denominator = if in_tokens(kind) {
-        context.week.context_tokens as f64
-    } else {
-        context.week.turn_minutes
-    };
-    let share = if denominator > 0.0 {
-        cost / denominator
-    } else {
-        0.0
-    };
+    let (cost, share) = week_cost(kind, &shown, &context.week);
     let bytes = bytes_added(kind);
     let net_share = share - context.week.note_share(bytes);
     if net_share < RAISE_BAR {
