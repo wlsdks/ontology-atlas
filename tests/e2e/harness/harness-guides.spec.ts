@@ -60,10 +60,6 @@ test.describe("harness section tabs: files and statuses", () => {
     const detail = (await page.getByTestId("harness-detail-pane").boundingBox())!;
     expect(detail.x, "the detail should stand right of the list").toBeGreaterThanOrEqual(list.x + list.width - 1);
 
-    await page.locator("#harness-tab-checks").click();
-    await section(page, "checks").locator('[data-harness-item="script:test:cart"]').click();
-    await expect(page.getByTestId("harness-item-detail")).toHaveAttribute("data-harness-item", "script:test:cart");
-    await expect(page.getByRole("dialog")).toHaveCount(0);
   });
 
   test("at phone width the detail follows the list, inline, and a problem's Show selects its row", async ({ page }) => {

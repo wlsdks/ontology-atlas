@@ -156,6 +156,19 @@ describe('buildChecksPath', () => {
     expect(stage(broken, 'pullRequest').count).toBe(stage(path, 'pullRequest').count);
   });
 
+  it('leaves out of Push a script the programs file declares as running no check', () => {
+    const programs = { path: '.github/check-programs.yml', text: readFileSync(join(FIXTURES, 'check-programs.valid.yml'), 'utf8') };
+    const prePush = `${readFileSync(join(FIXTURES, 'pre-push'), 'utf8')}\nnode scripts/ci/classify-change.mjs\n`;
+    const hooks = new Map([...input().gitHookTexts, ['pre-push', prePush]]);
+    const withPlanner = buildChecksPath(input({ gitHookTexts: hooks, checkProgramsFile: programs }));
+    const push = stage(withPlanner, 'push');
+    const scripts = rowsOf(push, 'scripts').map((row) => (row.kind === 'command' ? row.command.name : row.kind));
+    expect(scripts).not.toContain('classify-change.mjs');
+    expect(push.count).toBe(rowsOf(push, 'checks').length + rowsOf(push, 'scripts').length);
+    const undeclared = stage(buildChecksPath(input({ gitHookTexts: hooks })), 'push');
+    expect(rowsOf(undeclared, 'scripts').map((row) => (row.kind === 'command' ? row.command.name : row.kind))).toContain('classify-change.mjs');
+  });
+
   it('gives every row a distinct id within its stage', () => {
     for (const found of path.stages) {
       const ids = found.groups.flatMap((group) => group.rows.map((row) => row.id));
