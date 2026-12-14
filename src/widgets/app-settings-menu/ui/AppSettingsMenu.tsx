@@ -447,7 +447,7 @@ export function AppSettingsMenu({
                     ref={paneRef}
                     key={listing ? 'search' : section}
                     className={cn(
-                      'grid min-h-0 min-w-0 flex-1 content-start gap-6 overflow-y-auto p-4 sm:px-8 sm:pt-6 sm:pb-8',
+                      'grid min-h-0 min-w-0 flex-1 content-start gap-6 overflow-y-auto p-4 sm:pt-6 sm:pr-14 sm:pb-8 sm:pl-8',
                       animateSection && 'settings-section-in',
                     )}
                     onAnimationEnd={(event) => {
@@ -510,7 +510,7 @@ export function AppSettingsMenu({
                   </div>
                   </div>
                 </div>
-                <div className="absolute right-2 top-2 sm:right-8 sm:top-5">
+                <div className="absolute right-2 top-2 sm:right-3 sm:top-5">
                   <CloseButton label={t('closeLabel')} onClick={() => closePanel()} />
                 </div>
               </div>
