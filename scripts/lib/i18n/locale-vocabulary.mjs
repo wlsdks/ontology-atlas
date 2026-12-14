@@ -88,6 +88,7 @@ export const VOCABULARY = {
         'settings.projectForm.fields.stackPlaceholder': "technology names",
         'settings.projectForm.fields.tagsPlaceholder': "example tags",
         'agents.models.providerGemini': "a product name",
+        'harness.checks.path.ci': "a product name and its abbreviation",
         'workStatus.tool.claudeCode': "a product name",
         'workStatus.load.tool.node': "a runtime's own name",
         'agents.models.localBaseUrlPlaceholder': "a URL",

@@ -115,25 +115,42 @@ export interface VerdictSentence {
   list: { name: string; items: readonly string[] } | null;
 }
 
+/** A list of checks under its own label, one chip each. */
+export interface VerdictList {
+  labelKey: string;
+  items: readonly string[];
+}
+
+export interface VerdictText {
+  sentences: VerdictSentence[];
+  lists: VerdictList[];
+}
+
 /**
- * Why a job sits in its group, as the sentences its verdict supports, in reading order: another
- * system, what only CI runs, what runs before push too, the scripts Atlas does not read, and any
- * tool push runs with other arguments.
+ * Why a job sits in its group, in reading order: another system, then what only CI runs and what
+ * runs before push too (a partly local job counts them in one sentence and lists them under two
+ * labels), the scripts Atlas does not read, and any tool push runs with other arguments.
  */
-export function verdictSentences(verdict: JobVerdict, host: HostSystem): VerdictSentence[] {
+export function verdictText(verdict: JobVerdict, host: HostSystem): VerdictText {
   const sentences: VerdictSentence[] = [];
+  const lists: VerdictList[] = [];
   const hostName = systemName(host);
   const other = verdict.otherSystems[0];
   if (other !== undefined && hostName) {
     sentences.push({ key: 'checks.path.otherSystem', values: { system: systemName(systemOf(other)) ?? other, host: hostName }, list: null });
   }
   const ciOnly = distinctLabels(verdict.ciOnlyChecks.map((check) => check.label));
-  if (ciOnly.length > 0) sentences.push({ key: 'checks.path.ciOnlyWhy', values: {}, list: { name: 'commands', items: ciOnly } });
   const local = distinctLabels(verdict.localChecks.map((check) => check.label));
-  if (verdict.mark === 'local') {
-    sentences.push({ key: 'checks.path.localWhy', values: { hook: distinctLabels(verdict.localChecks.map((check) => check.where)).join(', ') }, list: null });
-  } else if (local.length > 0) {
-    sentences.push({ key: 'checks.path.alsoLocal', values: {}, list: { name: 'checks', items: local } });
+  if (verdict.mark === 'partlyLocal' && ciOnly.length > 0 && local.length > 0) {
+    sentences.push({ key: 'checks.path.partlyCount', values: { local: String(local.length), total: String(ciOnly.length + local.length) }, list: null });
+    lists.push({ labelKey: 'checks.path.mark.ciOnly', items: ciOnly }, { labelKey: 'checks.path.mark.local', items: local });
+  } else {
+    if (ciOnly.length > 0) sentences.push({ key: 'checks.path.ciOnlyWhy', values: {}, list: { name: 'commands', items: ciOnly } });
+    if (verdict.mark === 'local') {
+      sentences.push({ key: 'checks.path.localWhy', values: { hook: distinctLabels(verdict.localChecks.map((check) => check.where)).join(', ') }, list: null });
+    } else if (local.length > 0) {
+      sentences.push({ key: 'checks.path.alsoLocal', values: {}, list: { name: 'checks', items: local } });
+    }
   }
   if (verdict.unreadScripts.length > 0) {
     sentences.push({ key: 'checks.path.cantTellJob', values: {}, list: { name: 'script', items: distinctLabels(verdict.unreadScripts) } });
@@ -141,5 +158,10 @@ export function verdictSentences(verdict: JobVerdict, host: HostSystem): Verdict
   if (verdict.sameToolOtherArgs.length > 0) {
     sentences.push({ key: 'checks.path.sameToolOtherArgs', values: { tool: verdict.sameToolOtherArgs.join(', ') }, list: null });
   }
-  return sentences;
+  return { sentences, lists };
+}
+
+/** A name an older `check-programs.yml` cut short with three dots reads as the command it names. */
+export function checkName(name: string, command: string): string {
+  return name.endsWith('...') ? command : name;
 }

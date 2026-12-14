@@ -5,6 +5,7 @@
   "tabs": {
     "improveAria": "{label}，{count, plural, =0 {没有待查看的提案} other {待查看的提案 # 个}}",
     "sectionAria": "{label}，{count} 项{problems, plural, =0 {} other {，# 项待修复}}",
+    "problemsAria": "{label}，{problems} 项待修复",
     "conflictsAria": "{label}，{count, plural, =0 {没有} other {# 对分支有冲突}}"
   },
   "views": {
@@ -506,7 +507,7 @@
   },
   "checks": {
     "title": "在智能体操作后检查结果的内容",
-    "lead": "选择一个阶段，即可查看在那里运行的内容。Atlas 只读取这些文件。",
+    "lead": "选择一个阶段，即可查看在那里运行的内容。Atlas 只读取钩子和工作流文件，不运行任何内容。",
     "empty": {
       "title": "这里没有检查结果的内容",
       "body": "没有找到工具运行后的钩子、检查脚本、Git 钩子或 CI 工作流。只有有人手动运行检查时，变更才会被检查。"
@@ -594,6 +595,7 @@
       "otherSystem": "它在 {system} 上运行，而这台电脑是 {host}。",
       "localWhy": "{hook} 会先运行相同的命令。",
       "alsoLocal": "{checks} 在推送前也会运行。",
+      "partlyCount": "{total} 项检查中有 {local} 项在推送前也会运行。",
       "cantTellJob": "该作业运行 {script}。Atlas 不读取脚本，因此无法判断它检查什么。",
       "sameToolOtherArgs": "{tool} 在推送前也会运行，但参数不同。",
       "declared": "根据 {file}，它运行 {checks}。",
@@ -607,7 +609,7 @@
       "jobsIn": "作业",
       "conditional": "仅在条件成立时运行。",
       "readyOnly": "拉取请求就绪后运行。",
-      "none": "在这个仓库中，这里没有任何运行的内容。",
+      "none": "在这个仓库中，这个阶段没有任何运行的内容。",
       "noCi": "这个仓库没有 .github/workflows 文件夹，因此变更离开这台电脑后不会再有任何检查。",
       "unreadable": "无法读取此工作流的 YAML。修复文件后请按“重新读取文件”。",
       "askPush": "询问智能体推送遗漏了什么",

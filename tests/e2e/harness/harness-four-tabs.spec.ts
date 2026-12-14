@@ -196,7 +196,8 @@ test.describe("harness four tabs", () => {
     await page.getByTestId("harness-tool-chip").getByRole("combobox").click();
     await page.getByRole("option", { name: "Codex", exact: true }).click();
     await expect(tab(page, "context")).toHaveAttribute("aria-label", "컨텍스트, 항목 7개");
-    await expect(tab(page, "checks")).toHaveAttribute("aria-label", "검증, 항목 5개");
+    // Checks counts nothing on its tab: its stages carry their own counts.
+    await expect(tab(page, "checks")).toHaveText("검증");
     // The missing hook is Claude Code's: under Codex the dot goes with it.
     await expect(page.locator("[data-tab-warning]")).toHaveCount(0);
     await shot(page, "context-codex-1512");
@@ -283,6 +284,6 @@ test.describe("harness four tabs", () => {
     await page.getByTestId("harness-retry").click();
     await expect(section(page, "checks")).toBeVisible({ timeout: 30_000 });
     await expect(tab(page, "checks")).toHaveAttribute("aria-selected", "true");
-    await expect(tab(page, "checks")).toHaveAttribute("aria-label", "검증, 항목 5개");
+    await expect(tab(page, "context")).toHaveAttribute("aria-label", /^컨텍스트, 항목 \d+개/);
   });
 });

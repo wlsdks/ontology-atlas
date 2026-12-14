@@ -5,6 +5,7 @@
   "tabs": {
     "improveAria": "{label}、{count, plural, =0 {確認する提案なし} other {確認する提案#件}}",
     "sectionAria": "{label}、{count}件{problems, plural, =0 {} other {、直すもの#件}}",
+    "problemsAria": "{label}、直すもの{problems}件",
     "conflictsAria": "{label}、{count, plural, =0 {なし} other {#組がコンフリクト}}"
   },
   "views": {
@@ -506,7 +507,7 @@
   },
   "checks": {
     "title": "エージェントが作業した後に結果を検査するもの",
-    "lead": "段階を選ぶと、そこで実行されるものが見られます。Atlasはこれらのファイルを読むだけです。",
+    "lead": "段階を選ぶと、そこで実行されるものが見られます。Atlasはフックとワークフローのファイルを読むだけで、何も実行しません。",
     "empty": {
       "title": "ここには結果を検査するものがありません",
       "body": "ツールの後のフック、検査スクリプト、Gitフック、CIワークフローが見つかりませんでした。誰かが手で検査を実行したときだけ変更が検査されます。"
@@ -594,6 +595,7 @@
       "otherSystem": "{system}で実行され、このコンピューターは{host}です。",
       "localWhy": "{hook}が同じコマンドを先に実行します。",
       "alsoLocal": "{checks}はプッシュ前にも実行されます。",
+      "partlyCount": "検査{total}件のうち{local}件はプッシュ前にも実行されます。",
       "cantTellJob": "このジョブは{script}を実行します。Atlasはスクリプトを読まないため、何を検査するかは分かりません。",
       "sameToolOtherArgs": "{tool}はプッシュ前にも実行されますが、引数が異なります。",
       "declared": "{file}によると、これは{checks}を実行します。",
@@ -607,7 +609,7 @@
       "jobsIn": "ジョブ",
       "conditional": "条件が成り立つときだけ実行されます。",
       "readyOnly": "プルリクエストの準備ができると実行されます。",
-      "none": "このリポジトリでは、ここで実行されるものはありません。",
+      "none": "このリポジトリでは、この段階で実行されるものはありません。",
       "noCi": "このリポジトリには「.github/workflows」フォルダーがないため、変更がこのコンピューターを離れた後は何も検査しません。",
       "unreadable": "このワークフローのYAMLを読めませんでした。ファイルを直してから「ファイルを読み直す」を押してください。",
       "askPush": "プッシュが見逃すものをエージェントに聞く",
