@@ -2,14 +2,14 @@
 slug: capabilities/example-capability
 kind: capability
 title: Example capability
-display_ko: 예시 기능
+display_ko: 예시 역량
 display_en: Example capability
 domain: domains/example-domain
 elements:
   - elements/example-element
 ---
 
-# 예시 기능
+# 예시 역량
 
 *역량*은 현재 모듈이나 프레임워크를 전제로 하지 않고 제품·운영자·에이전트·의존
 시스템이 수행할 수 있는 관찰 가능한 능력입니다. 컴포넌트, 패키지, UI 화면,

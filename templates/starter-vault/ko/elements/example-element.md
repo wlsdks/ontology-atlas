@@ -2,12 +2,12 @@
 slug: elements/example-element
 kind: element
 title: Example element
-display_ko: 예시 구성요소
+display_ko: 예시 요소
 display_en: Example element
 domain: domains/example-domain
 ---
 
-# 예시 구성요소
+# 예시 요소
 
 *요소*는 역량을 실현하거나 증명하며 누군가 열어볼 수 있는 근거가 있는 독립된
 구현 역할입니다. 경로, import edge, 의존성 이름은 근거일 뿐 그 자체로 개념이

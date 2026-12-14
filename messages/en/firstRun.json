@@ -96,6 +96,12 @@
       "lateOrders": "Late orders",
       "weeklyCounts": "Weekly counts",
       "shipFast": "Ship in two days"
+    },
+    "starterNames": {
+      "project": "My project",
+      "domain": "Example domain",
+      "capability": "Example capability",
+      "element": "Example element"
     }
   }
 }
