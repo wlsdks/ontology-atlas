@@ -1,13 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   closeDocTab,
+  memoryDocTabs,
   openOrActivateDocTab,
   pruneMissingDocTabs,
-  readStoredActiveDocSlug,
-  readStoredDocTabs,
   resolveRestoredActiveDocSlug,
-  storeActiveDocSlug,
-  storeDocTabs,
+  STORED_DOC_TABS,
   type DocTab,
 } from "./doc-tabs";
 
@@ -15,6 +13,8 @@ export interface UseOpenDocTabsArgs {
   sourceKey: string;
   validSlugs: ReadonlySet<string>;
   visibleSlugs?: ReadonlySet<string>;
+  /** False for the read-only example: its tabs live in this screen only. */
+  stored: boolean;
 }
 
 export interface UseOpenDocTabsResult {
@@ -30,9 +30,12 @@ export function useOpenDocTabs({
   sourceKey,
   validSlugs,
   visibleSlugs,
+  stored,
 }: UseOpenDocTabsArgs): UseOpenDocTabsResult {
+  const store = useMemo(() => (stored ? STORED_DOC_TABS : memoryDocTabs()), [stored]);
   const [tabs, setTabs] = useState<DocTab[]>([]);
   const [hydratedSourceKey, setHydratedSourceKey] = useState<string | null>(null);
+  const [hydratedStore, setHydratedStore] = useState(store);
   const [storedActive, setStoredActive] = useState<{
     sourceKey: string;
     slug: string | null;
@@ -40,10 +43,11 @@ export function useOpenDocTabs({
   const sourceKeyRef = useRef(sourceKey);
 
   // Replace the tab set wholesale on a vault change, during render, so tabs never leak between vaults.
-  if (hydratedSourceKey !== sourceKey) {
+  if (hydratedSourceKey !== sourceKey || hydratedStore !== store) {
     setHydratedSourceKey(sourceKey);
-    setTabs(readStoredDocTabs(sourceKey));
-    setStoredActive({ sourceKey, slug: readStoredActiveDocSlug(sourceKey) });
+    setHydratedStore(store);
+    setTabs(store.readTabs(sourceKey));
+    setStoredActive({ sourceKey, slug: store.readActive(sourceKey) });
   }
   useEffect(() => {
     sourceKeyRef.current = sourceKey;
@@ -54,45 +58,45 @@ export function useOpenDocTabs({
     if (validSlugs.size === 0) return;
     setTabs((previous) => {
       const next = pruneMissingDocTabs(previous, validSlugs);
-      if (next !== previous) storeDocTabs(sourceKeyRef.current, next);
+      if (next !== previous) store.writeTabs(sourceKeyRef.current, next);
       return next;
     });
-  }, [validSlugs]);
+  }, [validSlugs, store]);
 
   // Merge from storage, never from state: before hydration `previous` is empty, and right after a
   // vault switch it holds the previous vault's tabs.
   const openTab = useCallback((slug: string, title: string) => {
     setTabs(() => {
       const key = sourceKeyRef.current;
-      const next = openOrActivateDocTab(readStoredDocTabs(key), { slug, title });
-      storeDocTabs(key, next);
+      const next = openOrActivateDocTab(store.readTabs(key), { slug, title });
+      store.writeTabs(key, next);
       return next;
     });
-  }, []);
+  }, [store]);
 
   // Returns synchronously so the caller can `handleSelect` in the same handler; reads storage
   // like `openTab`, so the callback stays stable.
   const closeTab = useCallback(
     (slug: string, activeSlug: string | null): string | null => {
       const key = sourceKeyRef.current;
-      const storedTabs = readStoredDocTabs(key);
+      const storedTabs = store.readTabs(key);
       const result = closeDocTab(storedTabs, slug, activeSlug);
       const visibleTabs = visibleSlugs
         ? storedTabs.filter((tab) => visibleSlugs.has(tab.slug))
         : storedTabs;
       const visibleResult = closeDocTab(visibleTabs, slug, activeSlug);
       setTabs(result.tabs);
-      storeDocTabs(key, result.tabs);
+      store.writeTabs(key, result.tabs);
       return visibleResult.nextActiveSlug;
     },
-    [visibleSlugs],
+    [visibleSlugs, store],
   );
 
   const rememberActiveSlug = useCallback((slug: string) => {
     const key = sourceKeyRef.current;
-    storeActiveDocSlug(key, slug);
+    store.writeActive(key, slug);
     setStoredActive({ sourceKey: key, slug });
-  }, []);
+  }, [store]);
 
   const hydrated = hydratedSourceKey === sourceKey;
   const visibleTabs = visibleSlugs

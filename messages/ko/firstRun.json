@@ -34,7 +34,9 @@
     "chip": "예시 · 온라인 쇼핑몰",
     "openMine": "내 폴더 열기",
     "loadFailed": "예시를 불러오지 못했어요. 다시 시도하거나 내 폴더를 여세요.",
-    "retry": "다시 시도"
+    "retry": "다시 시도",
+    "readOnlyLabel": "예시 · 읽기 전용",
+    "readOnly": "예시는 읽기 전용이에요. 고치는 건 내 폴더에서 해요."
   },
   "examples": {
     "sales-pipeline": {

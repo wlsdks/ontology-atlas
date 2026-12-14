@@ -34,7 +34,9 @@
     "chip": "Example · Online store",
     "openMine": "Open my folder",
     "loadFailed": "The example did not load. Try again, or open your own folder.",
-    "retry": "Try again"
+    "retry": "Try again",
+    "readOnlyLabel": "Example · read only",
+    "readOnly": "The example is read only. Changes are made in your own folder."
   },
   "examples": {
     "sales-pipeline": {
