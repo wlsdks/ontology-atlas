@@ -15,6 +15,7 @@ import {
 import { useBodyScrollLock } from '@/shared/lib/overlays/use-body-scroll-lock';
 import { useDialogFocusTrap } from '@/shared/lib/overlays/use-dialog-focus-trap';
 import { Button, CloseButton, Surface, controlClass } from "@/shared/ui";
+import { josa } from '@/shared/lib/locale-text/ko-josa';
 import { fieldClass } from '@/shared/ui/control-class';
 import type { AppAddress } from "@/shared/lib/navigation/app-address";
 
@@ -34,6 +35,8 @@ interface QuickEditValues {
   owner: string;
   tags: string;
 }
+
+const QUICK_EDIT_TITLE_ID = "project-quick-edit-title";
 
 const FIELD_INPUT_CLASS = fieldClass({ size: "lg", className: "mt-1.5 w-full" });
 
@@ -68,13 +71,11 @@ function QuickEditDrawerFrame({
   open,
   onClose,
   ariaCloseOverlay,
-  ariaDialog,
   children,
 }: {
   open: boolean;
   onClose: () => void;
   ariaCloseOverlay: string;
-  ariaDialog: string;
   children: React.ReactNode;
 }) {
   // This frame mounts only after Surface has mounted, so the focus hook can always
@@ -99,9 +100,9 @@ function QuickEditDrawerFrame({
         // eslint-disable-next-line no-restricted-syntax -- an edge drawer; Dialog has no edge variant yet
         role="dialog"
         aria-modal="true"
-        aria-label={ariaDialog}
+        aria-labelledby={QUICK_EDIT_TITLE_ID}
         tabIndex={-1}
-        className="absolute right-0 top-0 flex h-full w-full max-w-[30rem] flex-col border-l border-[color:var(--color-divider)] bg-[color:var(--color-surface-deep-a98)] shadow-[var(--shadow-elevation-dock-side)] focus:outline-none"
+        className="absolute right-0 top-0 flex h-full w-full max-w-[30rem] flex-col border-l border-[color:var(--color-divider)] bg-[color:var(--color-panel)] shadow-[var(--shadow-elevation-dock-side)] focus:outline-none"
       >
         {children}
       </section>
@@ -274,17 +275,11 @@ export function ProjectQuickEditPanel({
           open={open}
           onClose={() => setOpen(false)}
           ariaCloseOverlay={t("ariaCloseOverlay")}
-          ariaDialog={t("ariaDialog")}
         >
-          <div className="flex items-start justify-between gap-4 border-b border-[color:var(--color-border-soft)] px-5 py-5">
-            <div>
-              <p className="font-mono text-caption uppercase tracking-[var(--tracking-caps-12)] text-[color:var(--color-indigo-accent)]">
-                {t("headerEyebrow")}
-              </p>
-              <p className="mt-2 text-body-lg leading-title text-[color:var(--color-text-secondary)]">
-                {t("headerSubtitle")}
-              </p>
-            </div>
+          <div className="flex items-center justify-between gap-4 border-b border-[color:var(--color-border-soft)] px-5 py-5">
+            <h2 id={QUICK_EDIT_TITLE_ID} className="text-title leading-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">
+              {t("title")}
+            </h2>
             <CloseButton label={t("closeLabel")} onClick={() => setOpen(false)} />
           </div>
 
@@ -307,7 +302,7 @@ export function ProjectQuickEditPanel({
                   data-testid="public-quick-edit-name-hint"
                   className="mt-1.5 block break-keep text-label leading-prose text-[color:var(--color-text-quaternary)]"
                 >
-                  {t("fieldNameDisplayHint", { name: displayName ?? "", locale: displayLocale ?? "" })}
+                  {t("fieldNameDisplayHint", { name: displayName ?? "", locale: displayLocale ?? "", josa: josa(displayName ?? "", "direction") })}
                 </span>
               ) : null}
             </label>

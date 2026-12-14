@@ -38,6 +38,9 @@ const DIGIT_HAS_BATCHIM: Record<string, boolean> = {
   "9": false,
 };
 
+/** These digits' Korean names end in rieul. */
+const DIGITS_READ_WITH_RIEUL = new Set(["1", "7", "8"]);
+
 interface Batchim {
   has: boolean | null;
   rieul: boolean;
@@ -53,7 +56,7 @@ function readBatchim(word: string): Batchim {
     return { has: jong !== 0, rieul: jong === JONG_RIEUL };
   }
   const digit = DIGIT_HAS_BATCHIM[last];
-  if (digit !== undefined) return { has: digit, rieul: last === "1" };
+  if (digit !== undefined) return { has: digit, rieul: DIGITS_READ_WITH_RIEUL.has(last) };
   return { has: null, rieul: false };
 }
 

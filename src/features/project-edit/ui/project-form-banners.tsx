@@ -2,7 +2,6 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { useTranslations } from "use-intl";
 
 import type { FailureCopy } from "@/shared/lib/failures/use-failure-sentence";
-import { usePrefersReducedMotion } from "@/shared/lib/render-timing/use-prefers-reduced-motion";
 import type { ProjectFormBinding } from "./project-form-fields";
 
 /*
@@ -43,16 +42,11 @@ export function ErrorBanner({
   errors: ProjectFormBinding["errors"];
 }) {
   const t = useTranslations("settings.projectForm");
-  const reducedMotion = usePrefersReducedMotion();
   const errorBannerRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     if (!globalError) return;
-    const node = errorBannerRef.current;
-    if (!node) return;
-    // jsdom lacks `scrollIntoView`; focus is what matters.
-    node.scrollIntoView?.({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'center' });
-    node.focus();
-  }, [globalError, reducedMotion]);
+    errorBannerRef.current?.focus();
+  }, [globalError]);
 
   if (!globalError && Object.keys(errors).length === 0) return null;
   return (
@@ -62,7 +56,8 @@ export function ErrorBanner({
       tabIndex={-1}
       data-testid="project-error-banner"
       data-failure-detail={globalError?.detail ?? undefined}
-      className="rounded-card border border-[color:var(--color-danger-a32)] bg-[color:var(--color-danger-a08)] px-3 py-3 text-body-lg text-[color:var(--color-status-danger)]"
+      /* Opaque: the form scrolls under it. */
+      className="rounded-card border border-[color:var(--color-danger-a32)] bg-[color-mix(in_srgb,var(--color-status-danger)_8%,var(--color-panel))] px-3 py-3 text-body-lg text-[color:var(--color-status-danger)]"
     >
       <p className="font-[var(--font-weight-signature)]">
         {globalError?.sentence ?? t("validation.globalErrorBanner")}

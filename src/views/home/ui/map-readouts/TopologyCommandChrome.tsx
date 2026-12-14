@@ -1,4 +1,5 @@
 import { useNavigate } from "@tanstack/react-router";
+import { josa } from '@/shared/lib/locale-text/ko-josa';
 import type { AppAddress } from "@/shared/lib/navigation/app-address";
 import { docsVaultAddress, type VaultDoc } from "@/entities/docs-vault";
 import { buildTopologyReturnMarker } from "@/entities/knowledge-graph";
@@ -485,7 +486,7 @@ export function TopologyCommandChrome({
                     currentLabel: t("footprint.currentLabel"),
                     justNowLabel: t("footprint.justNowLabel"),
                     stepsAgoLabel: (count) => t("footprint.stepsAgoLabel", { count }),
-                    rowAriaLabel: (title) => t("footprint.rowAriaLabel", { title }),
+                    rowAriaLabel: (title) => t("footprint.rowAriaLabel", { title, josa: josa(title, "direction") }),
                     stepUnrelatedLabel: t("footprint.stepUnrelated"),
                     copyLabel: t("footprint.copyLabel"),
                     copyAriaLabel: t("footprint.copyAriaLabel"),

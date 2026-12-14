@@ -1,20 +1,19 @@
+import { useEffect, useRef, type ReactNode } from "react";
 import { useTranslations } from "use-intl";
 
-import { fieldLabel } from "@/shared/ui/control-class";
 import { cn } from "@/shared/lib/cn";
 import { Button } from "@/shared/ui";
 
 type SubmitBehavior = "stay" | "return";
 
-export function ActionRow({
-  mode,
+/** Creating has one way forward, into the new project. Editing saves from its sticky band. */
+export function CreateActionRow({
   submitting,
   deleting,
   writeDisabled,
   onCancel,
   onChooseBehavior,
 }: {
-  mode: "create" | "edit";
   submitting: boolean;
   deleting: boolean;
   writeDisabled: boolean;
@@ -22,12 +21,6 @@ export function ActionRow({
   onChooseBehavior: (behavior: SubmitBehavior) => void;
 }) {
   const t = useTranslations("settings.projectForm");
-  const primarySubmitLabel = submitting
-    ? t("actions.saving")
-    : mode === "create"
-      ? t("actions.createAndContinue")
-      : t("actions.saveAndContinue");
-  const returnSubmitLabel = t("actions.saveAndReturn");
   return (
     <div className="flex flex-wrap items-center justify-end gap-2 border-t border-[color:var(--color-overlay-2)] pt-6">
       <Button
@@ -39,41 +32,45 @@ export function ActionRow({
       >
         {t("actions.cancel")}
       </Button>
-      {/* Creating has one way forward, into the new project; a second "create and return" only split the choice. */}
-      {mode === "edit" ? (
-      <Button
-        data-testid="project-save-return"
-        type="submit"
-        data-submit-behavior="return"
-        variant="outline"
-        onClick={() => {
-          onChooseBehavior("return");
-        }}
-        disabled={submitting || deleting || writeDisabled}
-      >
-        {returnSubmitLabel}
-      </Button>
-      ) : null}
-      {/* One filled primary CTA per screen: edit's sticky band carries it, so this repeat is outline. */}
       <Button
         data-testid="project-save"
         type="submit"
         data-submit-behavior="stay"
-        variant={mode === "edit" ? "outline" : "primary"}
         onClick={() => {
           onChooseBehavior("stay");
         }}
         disabled={submitting || deleting || writeDisabled}
       >
-        {primarySubmitLabel}
+        {submitting ? t("actions.saving") : t("actions.createAndContinue")}
       </Button>
     </div>
   );
 }
 
+/**
+ * Keeps the band and what a save was refused for below the title bar, and tells the sections under
+ * it how tall both stand so a link or a focused field stops clear of them.
+ */
+export function StickySaveSeat({ children }: { children: ReactNode }) {
+  const seatRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    const seat = seatRef.current;
+    const form = seat?.parentElement;
+    if (!seat || !form || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => {
+      form.style.setProperty("--project-save-seat-height", `${seat.offsetHeight}px`);
+    });
+    observer.observe(seat);
+    return () => observer.disconnect();
+  }, []);
+  return (
+    <div ref={seatRef} data-testid="project-save-seat" className="sticky top-[calc(var(--app-title-bar-height)+0.5rem)] z-10 flex flex-col gap-2 rounded-panel bg-[color:var(--color-panel)]">
+      {children}
+    </div>
+  );
+}
+
 export function EditSaveBand({
-  mode,
-  isDuplicate,
   isDirty,
   submitting,
   deleting,
@@ -81,8 +78,6 @@ export function EditSaveBand({
   onCancel,
   onChooseBehavior,
 }: {
-  mode: "create" | "edit";
-  isDuplicate: boolean;
   isDirty: boolean;
   submitting: boolean;
   deleting: boolean;
@@ -91,95 +86,53 @@ export function EditSaveBand({
   onChooseBehavior: (behavior: SubmitBehavior) => void;
 }) {
   const t = useTranslations("settings.projectForm");
-  const primarySubmitLabel = submitting
-    ? t("actions.saving")
-    : mode === "create"
-      ? t("actions.createAndContinue")
-      : t("actions.saveAndContinue");
+  const primarySubmitLabel = submitting ? t("actions.saving") : t("actions.saveAndContinue");
   const returnSubmitLabel = t("actions.saveAndReturn");
-  const editorModeLabel =
-    mode === "create"
-      ? isDuplicate
-        ? t("actions.modeDuplicate")
-        : t("actions.modeCreate")
-      : t("actions.modeEdit");
   const dirtyStateLabel = isDirty ? t("actions.dirty") : t("actions.clean");
-  const compactDirtyStateLabel = isDirty ? t("actions.compactDirty") : t("actions.compactClean");
   return (
-    <>
-      {/* This band floats over the scrolling form, so it takes the ladder's lowest floating shadow. */}
-      <div className="sticky top-4 z-10 rounded-panel border border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)] p-[var(--card-pad)] shadow-[inset_0_1px_0_var(--color-overlay-2),var(--shadow-elevation-1)]">
-        <div className="flex flex-col gap-3">
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <p className={fieldLabel({ className: "font-mono uppercase tracking-[var(--tracking-caps-12)]" })}>
-                {editorModeLabel}
-              </p>
-              <p className="mt-2 hidden text-body-lg text-[color:var(--color-text-secondary)] md:block">
-                {t("actions.headerHelpEdit")}
-              </p>
-              <span
-                className={cn(
-                  "mt-2 inline-flex rounded-full border px-3 py-1 font-mono text-caption uppercase tracking-[var(--tracking-caps-08)] md:hidden",
-                  isDirty
-                    ? "border-[color:var(--color-indigo-a30)] bg-[color:var(--color-indigo-a12)] text-[color:var(--color-text-primary)]"
-                    : "border-[color:var(--color-divider)] text-[color:var(--color-text-tertiary)]",
-                )}
-              >
-                {compactDirtyStateLabel}
-              </span>
-            </div>
-            <span
-              className={cn(
-                "hidden rounded-full border px-3 py-1 font-mono text-caption uppercase tracking-[var(--tracking-caps-08)] md:inline-flex",
-                isDirty
-                  ? "border-[color:var(--color-indigo-a30)] bg-[color:var(--color-indigo-a12)] text-[color:var(--color-text-primary)]"
-                  : "border-[color:var(--color-divider)] text-[color:var(--color-text-tertiary)]",
-              )}
-            >
-              {dirtyStateLabel}
-            </span>
-          </div>
-          <div className="grid grid-cols-2 gap-2 md:flex md:flex-wrap md:items-center md:justify-end">
-            <Button
-              data-testid="project-cancel-top"
-              type="button"
-              variant="ghost"
-              onClick={onCancel}
-              disabled={submitting || deleting}
-              className="justify-center"
-            >
-              {t("actions.cancel")}
-            </Button>
-            <Button
-              data-testid="project-save-return-top"
-              type="submit"
-              data-submit-behavior="return"
-              variant="outline"
-              onClick={() => {
-                onChooseBehavior("return");
-              }}
-              disabled={submitting || deleting || writeDisabled}
-              className="justify-center"
-            >
-              {returnSubmitLabel}
-            </Button>
-            <Button
-              data-testid="project-save-top"
-              type="submit"
-              data-submit-behavior="stay"
-              onClick={() => {
-                onChooseBehavior("stay");
-              }}
-              disabled={submitting || deleting || writeDisabled}
-              className="col-span-2 justify-center md:col-span-1 md:min-w-[88px]"
-            >
-              {primarySubmitLabel}
-            </Button>
-          </div>
-        </div>
+    /* This band floats over the scrolling form, so it takes the ladder's lowest floating shadow. */
+    <div className="flex flex-col gap-2 rounded-panel border border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)] p-[var(--card-pad)] shadow-[inset_0_1px_0_var(--color-overlay-2),var(--shadow-elevation-1)] md:flex-row md:items-center md:justify-between">
+      <p data-testid="project-save-state" data-dirty={isDirty} className={cn("shrink-0 text-body", isDirty ? "text-[color:var(--color-text-primary)]" : "text-[color:var(--color-text-tertiary)]")}>
+        {dirtyStateLabel}
+      </p>
+      <div className="grid grid-cols-2 gap-2 md:flex md:flex-wrap md:items-center md:justify-end">
+        <Button
+          data-testid="project-cancel-top"
+          type="button"
+          variant="ghost"
+          onClick={onCancel}
+          disabled={submitting || deleting}
+          className="justify-center"
+        >
+          {t("actions.cancel")}
+        </Button>
+        <Button
+          data-testid="project-save-return-top"
+          type="submit"
+          data-submit-behavior="return"
+          variant="outline"
+          onClick={() => {
+            onChooseBehavior("return");
+          }}
+          disabled={submitting || deleting || writeDisabled}
+          className="justify-center"
+        >
+          {returnSubmitLabel}
+        </Button>
+        <Button
+          data-testid="project-save-top"
+          type="submit"
+          data-submit-behavior="stay"
+          onClick={() => {
+            onChooseBehavior("stay");
+          }}
+          disabled={submitting || deleting || writeDisabled}
+          className="col-span-2 justify-center md:col-span-1 md:min-w-[88px]"
+        >
+          {primarySubmitLabel}
+        </Button>
       </div>
-    </>
+    </div>
   );
 }
 

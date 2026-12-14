@@ -87,6 +87,14 @@ export function ExtrasGroup({
   );
 }
 
+const errorIdOf = (fieldId: string) => `${fieldId}-error`;
+
+/** What a field says to a screen reader about the error its row draws. */
+export const errorAria = (fieldId: string | undefined, error: string | undefined) => ({
+  "aria-invalid": Boolean(error),
+  "aria-describedby": error && fieldId ? errorIdOf(fieldId) : undefined,
+});
+
 export function FieldRow({
   label,
   error,
@@ -111,6 +119,7 @@ export function FieldRow({
       {children}
       {error && (
         <p
+          id={fieldId ? errorIdOf(fieldId) : undefined}
           role="alert"
           data-testid={errorTestId}
           className="text-body text-[color:var(--color-status-danger)]"
@@ -150,7 +159,7 @@ export function FormSection({
   return (
     <section
       id={id}
-      className="scroll-mt-28 rounded-panel border border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)] px-4 py-5 shadow-[inset_0_1px_0_var(--color-overlay-2)] md:px-5"
+      className="scroll-mt-[calc(var(--app-title-bar-height)+var(--project-save-seat-height,5rem)+1.25rem)] [&_:is(input,textarea,button)]:scroll-mt-[calc(var(--app-title-bar-height)+var(--project-save-seat-height,5rem)+1.25rem)] rounded-panel border border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)] px-4 py-5 shadow-[inset_0_1px_0_var(--color-overlay-2)] md:px-5"
     >
       <div className="mb-5">
         <div className="mb-3 flex items-center gap-2.5">

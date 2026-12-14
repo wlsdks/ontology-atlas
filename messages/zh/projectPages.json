@@ -151,14 +151,11 @@
     "eyebrowEdit": "编辑项目",
     "titleNew": "新建项目",
     "titleDuplicate": "创建副本 · {name}",
-    "headerSubtitle": "在一处整理基本信息、连接、截图和详细描述的编辑页面。",
     "dirtyBadge": "未保存",
     "openPublicAria": "在新标签页中打开详情页",
     "openPublicLabel": "查看详情页",
     "duplicateLabel": "复制",
     "savedNotice": "刚刚已保存。可以继续在这里完善，也可以打开详情页立即确认效果。",
-    "publicCompanionEyebrow": "与详情页同步工作",
-    "publicCompanionDesc": "编辑时也可以打开详情页和链接的文档，查看实际呈现的样子。保存并重新打开后，更改会立即显示在那里。",
     "headerSubtitleCreate": "有名称和一行描述就够了，其余可以之后再补。"
   }
 }

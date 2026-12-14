@@ -123,7 +123,7 @@ export function ProjectFormPreview({
 
   return (
     <aside className="order-none">
-      <div className="lg:sticky lg:top-10">
+      <div className="lg:sticky lg:top-[calc(var(--app-title-bar-height)+0.5rem)]">
         <button
           type="button"
           data-testid="project-mobile-preview-toggle"

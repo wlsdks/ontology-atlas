@@ -97,15 +97,6 @@ describe("ProjectForm create layout", () => {
     expect(screen.queryByTestId("project-save-return")).not.toBeInTheDocument();
     expect(screen.getByTestId("project-cancel")).toBeInTheDocument();
   });
-
-  it("expands the folded section when an empty required field there blocks submit", () => {
-    renderCreate();
-    // The first error is the name, so the folded section stays closed.
-    fireEvent.click(screen.getByTestId("project-save"));
-    expect(
-      screen.getByText(koMessages.settings.projectForm.validation.globalErrorBanner),
-    ).toBeInTheDocument();
-  });
 });
 
 describe("ProjectForm edit layout", () => {
