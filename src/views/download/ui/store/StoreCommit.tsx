@@ -69,7 +69,7 @@ export function StoreCommit() {
                     onPointerEnter={(event) => event.pointerType === 'mouse' && setPointed(slug)}
                     onPointerLeave={() => setPointed(null)}
                     className={cn(
-                      'focus-ring inline-flex min-h-9 items-center gap-2 rounded-[var(--radius-control)] text-body-lg leading-body-lg font-[var(--font-weight-strong)] transition-colors duration-[var(--motion-fast)]',
+                      'focus-ring inline-flex min-h-9 items-center gap-2 rounded-[var(--radius-chip)] text-body-lg leading-body-lg font-[var(--font-weight-strong)] transition-colors duration-[var(--motion-fast)]',
                       lit === null || lit === slug ? 'text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-text-tertiary)]',
                     )}
                   >

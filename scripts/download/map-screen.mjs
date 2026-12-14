@@ -33,7 +33,7 @@ export const MAP_SCREEN = {
 };
 
 /** Waits for the Flat map to rest, presses the concept `nodeId` on it, and waits for it to rest again. */
-export async function selectOnRestingMap(page, nodeId) {
+async function selectOnRestingMap(page, nodeId) {
   await page.waitForFunction(() => (window.__atlasMap?.nodes?.() ?? []).length > 0, undefined, { polling: "raf", timeout: 120_000 });
   await stillFor(page, 30);
   const target = await probe(page, (id) => {

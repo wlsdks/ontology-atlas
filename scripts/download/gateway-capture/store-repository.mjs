@@ -73,7 +73,7 @@ function sampleDocument(slug, locale) {
 }
 
 /** `text` without its references to concepts outside `STORE_CONCEPTS`, with its code files as `path:` and `elements:`, and the reason of each relation in `notes`. */
-export function storeDocument(slug, text, notes = {}) {
+function storeDocument(slug, text, notes = {}) {
   const kept = (target) => Object.hasOwn(STORE_CONCEPTS, target);
   const [, head, body] = /^---\n([\s\S]*?)\n---\n([\s\S]*)$/.exec(text);
   const lines = head.split("\n").flatMap((line) => {
@@ -95,7 +95,7 @@ export function storeDocument(slug, text, notes = {}) {
 }
 
 /** The store's documents in `locale`, vault-relative path to text. */
-export function storeDocuments(locale) {
+function storeDocuments(locale) {
   return new Map(Object.keys(STORE_CONCEPTS).map((slug) => [`${slug}.md`, storeDocument(slug, sampleDocument(slug, locale), WORDS[locale].notes)]));
 }
 

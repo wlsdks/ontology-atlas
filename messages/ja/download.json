@@ -18,11 +18,11 @@
     "lead": "コミットすると、コードが変わった機能に印が付きます。まずそこから確認できます。"
   },
   "store": {
-    "files": "変更されたファイル {count}件",
-    "commit": "コミット: {subject}",
+    "files": "変更されたファイル{count}件",
+    "commit": "コミット：{subject}",
     "lines": "{lines}行",
     "moreFiles": "ほか{count}件",
-    "features": "確認する機能 {count}件",
+    "features": "確認する機能{count}件",
     "caption": "オンラインストアのコードで作った例です。",
     "mapAlt": "オンラインストアを描いたAtlasのマップ。このコミットでコードが変わった3つの機能に、琥珀色の輪が付いています。",
     "openSample": "サンプルマップを開く"

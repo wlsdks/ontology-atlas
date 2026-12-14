@@ -110,13 +110,13 @@ the three features. The mock's panel is a drawing: the shipped one is the app's,
 
 1. **The headline reads as a fake.** The frame repeats its numbers and the caption calls it an example. Probe: criterion 1 also asks.
 2. **English hides two of the three ringed names** at the mock's scale. The capture's concept set is tuned until criterion 2 passes.
-3. **"3 features" hides four files no feature records.** They stay in the count, dimmer; the app groups them as *Outside the map*.
+3. **"3 features" hides eight files no feature records.** They stay in the count, dimmer; the app groups them as *Outside the map*.
 
 ## Revisions
 
 - 2026-12-14: first draft, two directions for mock-ups.
 - 2026-12-14: the owner picked the files-and-features frame, smaller. New H1 from the example's numbers, final English.
-- 2026-12-15: real pictures. Each feature owns two of the fourteen files, so a dim file never looks missed; phones cut both pictures
-  to the part the text names; the concept picture is 672×378, the height of the app's whole panel.
 - 2026-12-14: built. The H1 numbers are typed and tested instead of formatted; the motion is one fade of the marked map, since a
   path-by-path reveal kept the reader waiting; every path stays on a phone.
+- 2026-12-15: real pictures. Each feature owns two of the fourteen files, so a dim file never looks missed; phones cut both pictures
+  to the part the text names; the concept picture is 672×378, the height of the app's whole panel.
