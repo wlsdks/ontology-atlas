@@ -145,8 +145,10 @@ selection only the line kinds that selection draws.
 
 The bottom corner has one passive scope line, without a generic legend or click invitation.
 Its figures come from the folder's files, not visible marks or zoom: the whole map states its
-`depends_on` relations and how many of them join two domains, "Whole map · 57 dependencies, 13
-between domains", or "Whole map · no dependency recorded yet" when it has none, in every view.
+`depends_on` relations and how many of them join two domains, and, when the resting lines leave
+pairs out, how many they draw, in one sentence: "Whole map · 57 dependencies, 13 between domains,
+drawn as the 8 widest of 22 domain pairs", or "Whole map · no dependency recorded yet" when it has
+none, in every view.
 They are the `depends_on` count and the sum of the `domain_matrix` rows an agent gets for the folder
 (`readDependencyCensus`, counted once per edge list from the map's own roll-up;
 `domain-flow-parity.contract.test.ts` binds both). A recorded realm shows its known member count
@@ -167,10 +169,10 @@ fading in, pointed at the disc of the domain it depends on, widening with the
 count on the `--map-graph-line-taper-*` widths. They paint in the neutral ink
 `--map-graph-name` at `--map-graph-rest-line-alpha`, which clears 3:1 on the
 canvas, so the resting map stays achromatic. A folder with no dependency between
-domains draws none. The key reads "Depends on · wider means more dependencies"
-and, when more pairs exist than the budget draws, adds "the 8 widest of 22 lines
-shown" from `__atlasMap.dial().budget`, which reports the pairs drawn of all the
-directed pairs; pointing at a domain still draws every one of its partners.
+domains draws none. The key reads "Depends on · wider means more dependencies" and nothing
+more; the corner's scope line says how many pairs the resting lines draw, from
+`__atlasMap.dial().budget`, which reports the pairs drawn of all the directed pairs; pointing at a
+domain still draws every one of its partners.
 
 ## Focus
 
@@ -393,8 +395,9 @@ assembly immediately.
 
 Evidence state stays attached to real concepts. Stale members carry an amber
 pip, and a domain caption counts them. A concept with unknown evidence draws a
-dashed hollow disc. When evidence has not been measured, a caption under the
-project states that limitation.
+dashed hollow disc. When evidence has not been measured, the canvas draws no caption for it: the
+map's recheck line says code is not compared yet and offers to connect the code folder
+([`canvas.md`](canvas.md)).
 
 ## Performance bars
 

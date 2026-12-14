@@ -367,7 +367,6 @@ export function TopologyCommandChrome({
               onReplayGrowth: () => setGrowthReplayToken((current) => current + 1),
               growthReplaying,
               recentChanges: {
-                label: t('controls.spotlightLabel'),
                 hint: spotlightOn ? spotlightSummary : spotlightTooltip,
                 pressed: spotlightOn,
                 disabled: recentDisabled,
