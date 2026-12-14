@@ -17,6 +17,7 @@ import {
   type DocsTreeSort,
 } from '../lib/tree-order';
 import { resolveLocaleDisplayName } from '@/shared/lib/locale-text/locale-display-name';
+import { kindForContainmentKey } from '@/shared/lib/vault-document/containment-keys';
 import { normalizeForMatch } from '@/shared/lib/search-match/node-name-match';
 import { RowButton } from '@/shared/ui';
 import { matchesDocsTreeQuery } from '../lib/tree-query';
@@ -66,6 +67,30 @@ function DocKindGlyph({
       className="text-[color:var(--color-text-quaternary)]"
       aria-hidden
     />
+  );
+}
+
+/**
+ * A folder named for a kind (`capabilities`) reads as the kind the map shows, then the folder name in
+ * code type, so the tree and the map use one word. Any other folder keeps its name.
+ */
+function FolderName({ name }: { name: string }) {
+  const tFolder = useTranslations('docsVault.tree');
+  const tKinds = useTranslations('kinds');
+  const kind = kindForContainmentKey(name);
+  if (!kind) return <span className="min-w-0 flex-1 truncate">{name}</span>;
+  const text = tFolder('kindFolder', { kind: tKinds(kind), folder: name });
+  const at = text.lastIndexOf(name);
+  return (
+    <span className="min-w-0 flex-1 truncate" data-tree-kind-folder={kind}>
+      {at < 0 ? text : (
+        <>
+          {text.slice(0, at)}
+          <span className="font-mono text-label font-normal text-[color:var(--color-text-quaternary)]">{name}</span>
+          {text.slice(at + name.length)}
+        </>
+      )}
+    </span>
   );
 }
 
@@ -191,7 +216,7 @@ function TreeNode({
           <ChevronRight size={ICON_SIZE.sm} aria-hidden />
         )}
         <Folder size={ICON_SIZE.sm} aria-hidden />
-        <span className="min-w-0 flex-1 truncate">{node.name}</span>
+        <FolderName name={node.name} />
         {docCount > 0 ? (
           <span
             data-token="engraved-numeral"

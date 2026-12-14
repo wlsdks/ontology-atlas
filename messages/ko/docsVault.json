@@ -392,5 +392,8 @@
     "conceptDocuments": "개념 문서",
     "conceptSets": "개념 묶음",
     "backToMap": "지도로 돌아가기"
+  },
+  "tree": {
+    "kindFolder": "{kind} {folder}"
   }
 }
