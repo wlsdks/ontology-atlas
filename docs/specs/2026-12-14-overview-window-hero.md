@@ -362,3 +362,15 @@ rest. Reverse by reverting the merge.
   of its size, up from 0.57, where its words could not be read), so criterion
   3's cap rises to 3,500px. The organization row becomes one panel whose
   picture runs out of its bottom right corner, its caption at the panel's foot.
+- 2026-12-14: the owner found the whitespace and proportions off, the first
+  screen weak, and no motion graphic. The narrowing "no motion graphic on
+  /overview" (8f761cc3) is overturned by decision 812b3906: the window plays once what follows a commit, over the two captures
+  and facts measured with them, with steps that replay a beat, a pause
+  control and a still last frame under reduced motion; criterion 5 now
+  allows that play and its control and nothing else. The H1 stands beside
+  the download at 48px from 1440 (34px narrower and in Japanese), so
+  criterion 2 lets Japanese take three lines. The window is the column
+  (1040px at 1440, 0.84 of the capture). Criterion 6's swap gives way to a
+  2×2 grid of crops with nothing to choose. The organization row drops its
+  panel; every H2 below the hero is `text-hero` at the signature weight;
+  the gap between parts is 120px from `lg`.
