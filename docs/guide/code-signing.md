@@ -13,16 +13,18 @@ who approves it.
 
 ## How each system's files are signed
 
-- **Windows x64**: not signed yet. The project is applying to
-  [SignPath Foundation](https://signpath.org), which signs open-source software
-  for free. Until it is accepted, the installer stays unsigned and SmartScreen
-  may warn before it runs.
+- **Windows x64**: not signed yet. [SignPath Foundation](https://signpath.org),
+  which signs open-source software for free, has set up signing for this
+  project, and a signing run with a test certificate passed on 2026-12-14. The
+  release certificate is not issued yet. Until it is, the installer stays
+  unsigned and SmartScreen may warn before it runs.
 - **macOS**: signed with the project's own Apple Developer ID and notarized by
   Apple.
 - **Linux x64**: the `.deb`, `.rpm` and AppImage are signed with Atlas's update
   key, which the app checks before it installs an update.
 
-Once the application is accepted, this applies to the Windows files:
+Once the release certificate is issued and a release is signed with it, this
+applies to the Windows files:
 
 > Free code signing provided by [SignPath.io](https://about.signpath.io),
 > certificate by [SignPath Foundation](https://signpath.org)
@@ -34,7 +36,7 @@ Windows will then show SignPath Foundation as the publisher.
 Only files that GitHub Actions builds from the
 [public repository](https://github.com/wlsdks/ontology-atlas). Third-party
 programs are not signed in the project's name. Once Windows signing starts, a
-person approves every signing request.
+person approves every release signing request.
 
 ## Team roles
 
