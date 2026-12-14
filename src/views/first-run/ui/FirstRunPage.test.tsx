@@ -761,7 +761,7 @@ describe('FirstRunPage', () => {
     const example = { source: 'storefront' } as StaticVaultSource;
     afterEach(() => vi.restoreAllMocks());
     // The session's side: it takes the fetch at the press and opens what arrives.
-    const session = () => vi.fn(async (pending: Promise<StaticVaultSource | null>) => ((await pending) ? 'opened' as const : 'missing' as const));
+    const session = () => vi.fn(async (pending: Promise<unknown>) => ((await pending) ? 'opened' as const : 'missing' as const));
     const handed = async (onOpenExample: ReturnType<typeof session>, call: number) => onOpenExample.mock.calls[call]?.[0];
     const follows = (first: HTMLElement, second: HTMLElement) =>
       Boolean(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING);
