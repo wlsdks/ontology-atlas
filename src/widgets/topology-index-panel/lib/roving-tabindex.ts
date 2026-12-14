@@ -55,6 +55,31 @@ export function nextRovingId(
 }
 
 /**
+ * Where a sideways arrow goes when the row itself had nothing to open or close: ArrowLeft to the
+ * parent, ArrowRight to the first child of an open row. Null when there is nowhere to go.
+ */
+export function sidewaysRowId(
+  roots: readonly OntologyTreeNode[],
+  isOpen: (nodeId: string) => boolean,
+  currentId: string | null,
+  key: string,
+): string | null {
+  if (key !== "ArrowLeft" && key !== "ArrowRight") return null;
+  const find = (entries: readonly OntologyTreeNode[], parentId: string | null): string | null | undefined => {
+    for (const entry of entries) {
+      if (entry.node.id === currentId) {
+        if (key === "ArrowLeft") return parentId;
+        return isOpen(entry.node.id) ? (entry.children[0]?.node.id ?? null) : null;
+      }
+      const inside = isOpen(entry.node.id) ? find(entry.children, entry.node.id) : undefined;
+      if (inside !== undefined) return inside;
+    }
+    return undefined;
+  };
+  return find(roots, null) ?? null;
+}
+
+/**
  * The row holding tabIndex=0: a visible active row, else the visible selected node, else the first
  * row.
  */
