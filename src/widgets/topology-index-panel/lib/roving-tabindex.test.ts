@@ -5,6 +5,7 @@ import {
   flattenVisibleRowIds,
   nextRovingId,
   resolveActiveRowId,
+  sidewaysRowId,
 } from "./roving-tabindex";
 
 function node(id: string): KnowledgeGraphNode {
@@ -114,5 +115,28 @@ describe("resolveActiveRowId", () => {
 
   it("empty list yields null", () => {
     expect(resolveActiveRowId([], "a", "b")).toBeNull();
+  });
+});
+
+describe("sidewaysRowId", () => {
+  const open = new Set(["project", "domainA"]);
+  const go = (id: string | null, key: string) => sidewaysRowId(roots, (nodeId) => open.has(nodeId), id, key);
+
+  it("ArrowLeft climbs from a row to its parent and stops at the root", () => {
+    expect(go("capA2", "ArrowLeft")).toBe("domainA");
+    expect(go("domainB", "ArrowLeft")).toBe("project");
+    expect(go("project", "ArrowLeft")).toBeNull();
+  });
+
+  it("ArrowRight enters an open row's first child and stays on a closed row or a leaf", () => {
+    expect(go("domainA", "ArrowRight")).toBe("capA1");
+    expect(go("domainB", "ArrowRight")).toBeNull();
+    expect(go("capA1", "ArrowRight")).toBeNull();
+  });
+
+  it("answers no other key and no row that is out of sight", () => {
+    expect(go("capA1", "ArrowDown")).toBeNull();
+    expect(go("capB1", "ArrowLeft")).toBeNull();
+    expect(go(null, "ArrowLeft")).toBeNull();
   });
 });

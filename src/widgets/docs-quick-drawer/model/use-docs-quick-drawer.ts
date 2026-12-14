@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { useEffect, useEffectEvent, useMemo, useRef, useState, type RefObject } from "react";
 import { useLocale } from "use-intl";
 import {
   findRelatedDocs,
@@ -8,6 +8,7 @@ import {
   type VaultTreeNode,
 } from "@/entities/docs-vault";
 import { useLocalVaultState, useOpenFolderManifest } from "@/entities/vault-session";
+import { isImeComposing } from "@/shared/lib/keyboard/ime-composition";
 import { useBodyScrollLock } from "@/shared/lib/overlays/use-body-scroll-lock";
 import {
   buildFlatDocs,
@@ -109,20 +110,23 @@ export function useDocsQuickDrawer({
     };
   }, [open, pinnedKey, recentKey]);
 
+  const closeOnEscape = useEffectEvent((event: KeyboardEvent) => {
+    if (event.key !== "Escape") return;
+    event.stopPropagation();
+    if (!isImeComposing(event)) onClose();
+  });
+
   useEffect(() => {
     if (!open) return;
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        event.stopPropagation();
-        onClose();
-      }
-    };
-    window.addEventListener("keydown", closeOnEscape);
+    const handleKeyDown = (event: KeyboardEvent) => closeOnEscape(event);
+    // Captured: the map listened first and would drop its selection on the same press.
+    window.addEventListener("keydown", handleKeyDown, true);
     return () => {
-      window.removeEventListener("keydown", closeOnEscape);
+      window.removeEventListener("keydown", handleKeyDown, true);
+      // Only a real close hands focus back; a caller's new `onClose` must not pull it out of the drawer.
       previousFocusRef.current?.focus();
     };
-  }, [open, onClose]);
+  }, [open]);
 
   const docs = useMemo(() => buildFlatDocs(activeManifest, locale), [activeManifest, locale]);
   const tagIndex = useMemo(() => buildTagIndex(docs), [docs]);

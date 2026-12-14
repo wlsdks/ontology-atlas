@@ -58,6 +58,71 @@ test.describe("keyboard path (trusted events)", () => {
       timeout: 5000,
     });
   });
+
+  test("the concept list climbs and descends with the sideways arrows", async ({ page }) => {
+    await openTopology(page);
+    const rows = page.getByTestId("topology-index-row");
+    const domain = rows.nth(1);
+    await domain.focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(domain).toHaveAttribute("aria-expanded", "true");
+    await page.keyboard.press("ArrowRight");
+    await expect(rows.nth(2)).toBeFocused();
+    await page.keyboard.press("ArrowLeft");
+    await expect(domain).toBeFocused();
+    await expect(domain).toHaveAttribute("aria-expanded", "true");
+    await page.keyboard.press("ArrowLeft");
+    await expect(domain).toHaveAttribute("aria-expanded", "false");
+  });
+
+  test("the panel's Edit menu takes focus, answers the arrows and gives focus back", async ({ page }) => {
+    await openTopology(page);
+    await openDatasheetByKeyboard(page);
+    const trigger = page.getByTestId("map-detail-panel-edit-menu-trigger");
+    await trigger.focus();
+    await page.keyboard.press("Enter");
+    const items = page.getByTestId("map-detail-panel-edit-menu").getByRole("menuitem");
+    await expect(items.first()).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    await expect(items.nth(1)).toBeFocused();
+    await page.keyboard.press("ArrowUp");
+    await page.keyboard.press("ArrowUp");
+    await expect(items.last()).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("map-detail-panel-edit-menu")).toHaveCount(0);
+    await expect(trigger).toBeFocused();
+    await expect(page.getByTestId("topology-node-popover-positioner"), "the same Escape closed the panel too").toBeVisible();
+  });
+
+  test("Escape leaves the relation editor one step at a time and lands back on the concept's Edit menu", async ({ page }) => {
+    await openTopology(page);
+    await openDatasheetByKeyboard(page);
+    await page.getByTestId("map-detail-panel-edit-menu-trigger").focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByTestId("map-detail-panel-action-edit")).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page.getByTestId("meaning-editor-target")).toBeFocused();
+    await expect(async () => {
+      await page.keyboard.press("Escape");
+      await expect(page.getByTestId("meaning-editor-add")).toBeFocused({ timeout: 500 });
+    }).toPass();
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("map-detail-panel-edit-menu-trigger")).toBeFocused();
+    expect(new URL(page.url()).searchParams.get("p"), "the concept was let go").toBeTruthy();
+  });
+
+  test("Escape closes the documents drawer and keeps the concept chosen under it", async ({ page }) => {
+    await openTopology(page);
+    await openDatasheetByKeyboard(page);
+    const chosen = new URL(page.url()).searchParams.get("p");
+    expect(chosen).toBeTruthy();
+    await page.keyboard.press("d");
+    const drawer = page.locator('[role="dialog"][aria-modal="true"]');
+    await expect(drawer.locator("input")).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(drawer).toHaveCount(0);
+    expect(new URL(page.url()).searchParams.get("p")).toBe(chosen);
+  });
 });
 
 /** Closing a surface gives focus back to the control that opened it. */
