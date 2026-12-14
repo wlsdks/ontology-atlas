@@ -14,7 +14,7 @@ type Read = Extract<HarnessConflictsRead, { state: 'read' }>;
 const branch = (name: string, patch: Partial<ComparedBranch> = {}): ComparedBranch => ({ branch: name, path: `/work/${name}`, agent: null, ahead: 1, ...patch });
 const read = (compared: ComparedBranch[]): Read => ({
   state: 'read',
-  readAtMs: new Date(2026, 11, 14, 18, 14).getTime(),
+  readAtMs: Date.UTC(2026, 11, 14, 9, 14),
   base: 'main',
   branches: compared.length,
   compared,
@@ -35,7 +35,7 @@ const conflictsOf = (answer: HarnessConflictsRead, patch: Partial<HarnessConflic
 
 const inKorean = (children: React.ReactNode) =>
   render(
-    <IntlProvider locale="ko" messages={koMessages} timeZone="Asia/Seoul" now={new Date(2026, 11, 14, 19, 0)}>
+    <IntlProvider locale="ko" messages={koMessages} timeZone="Asia/Seoul" now={new Date(Date.UTC(2026, 11, 14, 10, 0))}>
       {children}
     </IntlProvider>,
   );
