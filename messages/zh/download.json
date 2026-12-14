@@ -13,43 +13,47 @@
   "githubCta": "在 GitHub 上查看源码",
   "windowsUnsignedShort": "未签名",
   "hero": {
-    "titleLine1": "编码智能体说它做完了。",
-    "titleLine2": "按功能看清该复查什么。",
-    "lead": "提交之后，Atlas 会在你仓库里的 Markdown 地图上，把代码有变动的每个概念圈出来，你只需复查这些概念，不必看整个 diff。",
-    "window": {
-      "caption": "Atlas 打开它自己的仓库",
-      "alt": "打开本仓库的 Atlas 地图。文档写成之后代码又有提交的概念，都套上了琥珀色的圈。Meaning write safety 已展开，面板上写着文档写成之后 write_checkpoint.rs 发生了变化。",
-      "narrowAlt": "Meaning write safety 概念的面板：它的定义、代码文件，以及文档写成之后 write_checkpoint.rs 发生变化的提示。"
-    },
-    "motion": {
-      "label": "提交之后会发生什么",
-      "steps": {
-        "marks": "提交后，Atlas 圈出改动之处",
-        "open": "打开一个被圈出的概念",
-        "changed": "看哪个文件变了"
-      },
-      "pause": "暂停演示",
-      "play": "播放演示",
-      "replay": "重新播放演示"
-    }
+    "titleLine1": "智能体改了 14 个文件。",
+    "titleLine2": "需要检查的功能有 3 个。",
+    "lead": "每次提交后，代码有变动的功能会在地图上标出来，你马上就知道该从哪里查起。"
   },
-  "doors": {
-    "fde": {
-      "title": "面向前线部署工程师的组织文件夹",
-      "body": "看清客户的文档和别人告诉你的话在哪里不一致。你的编码智能体把两者整理成一条条记录，每条都标明是写下的、听到的还是看到的，并附上日期和原话。不读取代码。",
-      "alt": "打开示例组织文件夹的 Atlas 地图，退款阈值这一决定已展开。谁来决定被标为说法不一：文档上是理赔团队负责人，口头上是财务负责人，各自附有所依据的原话。",
-      "caption": "一个英文的示例文件夹：手册和理赔负责人说的批准人不同，所以地图标出“说法不一”。"
+  "store": {
+    "files": "改动的文件 {count} 个",
+    "commit": "提交：{subject}",
+    "moreFiles": "另有 {count} 个",
+    "features": "待检查的功能 {count} 个",
+    "caption": "示例：一家网店的代码。",
+    "mapAlt": "用 Atlas 地图画出的网店。这次提交改动了代码的三个功能，都套上了琥珀色的圈。",
+    "openSample": "打开示例地图"
+  },
+  "open": {
+    "title": "点开标出的功能，就能看到哪个文件变了。",
+    "body": "这个功能做什么、还有哪些功能在用它，也都在同一个画面里。",
+    "lines": "连线是文档里写下的关系，并不是运行代码得出的结果。",
+    "alt": "在 Atlas 里打开 Refund Processing：它的作用、代码文件，以及文档写成之后该文件发生变化的提示。"
+  },
+  "steps": {
+    "title": "地图由你正在用的编码智能体来建。",
+    "folder": {
+      "title": "打开代码文件夹",
+      "body": "Atlas 会先告诉你地图保存在哪里。按下“创建”之前，不会生成任何文件。"
+    },
+    "agent": {
+      "title": "交给智能体",
+      "body": "Claude Code 或 Codex 读取代码，为每个功能写一份说明文档。这会计入该智能体的用量。"
+    },
+    "commit": {
+      "title": "照常提交",
+      "body": "文档写成之后代码又有变动的功能，会在地图上标出来。未提交的修改不会标出。"
     }
   },
   "factUnpublished": "尚未发布",
-  "closingTitle": "选一个文件夹，马上就能开始。",
   "tabs": {
     "overview": "概览",
     "download": "下载",
     "label": "站点页面"
   },
-  "heroAllFiles": "所有文件与校验和",
-  "heroLinuxCta": "获取 Linux x64 版",
+  "heroLinuxCta": "Linux x64",
   "files": {
     "title": "下载 Ontology Atlas",
     "release": "{tag} · 发布于 {date}",
@@ -100,34 +104,8 @@
       "recordMissing": "{tag} 发布于每个文件开始留有构建记录之前，因此只能核对校验和。"
     }
   },
-  "loop": {
-    "title": "在你的智能体提交之后",
-    "listLabel": "提交之后的步骤",
-    "rows": {
-      "commit": {
-        "title": "一次提交进来",
-        "body": "Claude Code 或 Codex 照常提交。Atlas 读取 Git 历史，指出每次提交改动了哪些概念。",
-        "alt": "Atlas 的 Git 界面：本仓库的提交，每一条都列出它改动的概念。"
-      },
-      "marks": {
-        "title": "地图标出这些概念",
-        "body": "文档写成之后代码又有提交的概念会套上琥珀色的圈，你只需复查这些概念，不必看整个 diff。未提交的修改不会被标出。地图上的线是声明的关系，不能证明运行时的影响。",
-        "alt": "本仓库的完整地图：需要复查证据的概念套着琥珀色的圈，每个领域下方写着数量。"
-      },
-      "file": {
-        "title": "打开概念的 Markdown",
-        "body": "每个概念都是你仓库里的一个 Markdown 文件：写明代码的这一部分做什么、为什么、哪些部分依赖它。对它的每次修改，你都以 diff 来审阅。",
-        "alt": "在 Atlas 中以 Markdown 文件打开的 Meaning write safety 概念，可以看到文件开头的信息栏和正文。"
-      },
-      "write": {
-        "title": "写入之前先看路径",
-        "body": "Atlas 在创建地图之前，会先显示该文件夹的完整路径。智能体对地图的修改可以用撤销收回；如果想逐一先批准，请在设置中打开“每次写入前询问”。",
-        "alt": "Atlas 询问是否在代码文件夹里创建本体文件夹，显示完整路径和创建按钮。"
-      }
-    }
-  },
   "leaves": {
-    "title": "什么会离开你的电脑",
+    "title": "哪些数据会离开你的电脑？",
     "columns": {
       "what": "内容",
       "where": "去向"
@@ -135,25 +113,25 @@
     "rows": {
       "map": {
         "what": "你的地图",
-        "where": "哪儿也不去。它是你仓库里的 Markdown，就在这台电脑上。Atlas 没有账号，也没有自己的后端。"
+        "where": "Atlas 不会上传它。它以 Markdown 文件的形式保存在你的仓库里。"
       },
       "agent": {
-        "what": "你的编码智能体读取的内容",
-        "where": "像你平时用它写代码一样，发往智能体自己的服务商。构建地图也计入该智能体的用量。Atlas 看不到这部分流量。"
+        "what": "智能体读取的内容",
+        "where": "和你平时用它写代码一样，发送给智能体的服务商。Atlas 没有接收你代码的服务器。"
       },
       "update": {
         "what": "更新检查",
-        "where": "自动向 ontologyatlas.com 询问是否有新版本。可在设置 › 关于中关闭“自动检查更新”。"
+        "where": "自动向 ontologyatlas.com 询问是否有新版本，可在设置中关闭。"
       },
       "pressed": {
-        "what": "下载、模型调用、Git push",
-        "where": "只在你按下时发生。设置 › 隐私 · 数据 › 外部传输会逐条列出。"
-      },
-      "site": {
-        "what": "本网站",
-        "where": "只加载自己的文件，不会打开你电脑上的任何文件夹。"
+        "what": "下载、AI 模型调用、Git push",
+        "where": "只在你按下时才会发送。"
       }
     },
     "more": "每条路径及其发送的内容，详见 <guide>《数据、隐私与安全》</guide>。"
+  },
+  "closing": {
+    "title": "从一个代码文件夹开始。",
+    "organization": "没有代码也可以。Atlas 还能根据文档和访谈，绘制客户的组织地图。"
   }
 }

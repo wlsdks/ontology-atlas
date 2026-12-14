@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
  * Bakes the 1200x630 link-preview card per locale into `public/og/<locale>.png`, and the English
- * card into `public/og-image.png`. The picture is the Overview's hero window, the app's map of this
- * repository (`public/gateway/hero-window.<locale>.webp`, English where no capture exists in that
+ * card into `public/og-image.png`. The picture is the Overview's example map, the app's own with its
+ * marked features (`public/gateway/store-map.<locale>.webp`, English where no capture exists in that
  * language), set into the card's lower right; headline and fact line come from
  * `messages/<locale>/download.json`. Moru's face and the centred headline stay inside the middle
  * 630x630 square that some apps crop a link card to. Japanese and Chinese use the operating
@@ -37,7 +37,7 @@ const INK = {
 
 /** The headline's tallest block: the two one-line rows the card was laid out for at 68px. */
 const HEADLINE_MAX_PX = 170;
-/** The hero window's place: its top left, the width it is drawn at, and its corner (`--radius-panel`). */
+/** The example map's place: its top left, the width it is drawn at, and its corner (`--radius-panel`). */
 const WINDOW = { x: 548, y: 352, width: 760, radius: 12 };
 /** Locales with their own capture (`GATEWAY_SCREEN_LOCALES`); the others show the English one. */
 const WINDOW_LOCALES = ['en', 'ko'];
@@ -83,7 +83,7 @@ async function compassDataUrl() {
 
 async function windowDataUrl(locale) {
   const shot = WINDOW_LOCALES.includes(locale) ? locale : 'en';
-  const scaled = await sharp(join(ROOT, 'public/gateway', `hero-window.${shot}.webp`)).resize({ width: WINDOW.width }).png().toBuffer();
+  const scaled = await sharp(join(ROOT, 'public/gateway', `store-map.${shot}.webp`)).resize({ width: WINDOW.width }).png().toBuffer();
   return dataUrl(scaled, 'image/png');
 }
 
