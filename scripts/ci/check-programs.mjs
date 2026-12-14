@@ -5,9 +5,15 @@
  * nothing. `--check` regenerates and fails when the committed file differs.
  *
  * Every id comes from code: a CI lane's checks from the planner (`commandsForLane` over the full
- * plan, plus the rule rows the planner passes on as written), two commands share an id only when
- * one is the package script whose body is the other, and every `node scripts/…` call in a workflow
- * or `.githooks/pre-push` must match an entry, so no script is left to guess.
+ * plan for the system its job's `runs-on` names, plus the rule rows the planner passes on as
+ * written), two commands share an id only when one is the package script whose body is the other,
+ * and every `node scripts/…` call and package-script build in a workflow or `.githooks/pre-push`
+ * must match an entry, so no script is left to guess.
+ *
+ * One id is shared by assertion instead: `vitest-on-reached-unit-files`, between
+ * `prepush-unit-plan.mjs` and the unit lane's `--changed` run. Both select the `src/` tests a change
+ * reaches without perf or contract tests; `check-programs.test.mjs` derives both and fails when
+ * either domain moves (docs/records/decisions/2026-12-14-check-programs-unit-credit-asserted-f058973d-082d-4549-abc3-d23c7a6e9f0a.md).
  */
 
 import { createHash } from 'node:crypto';
@@ -18,7 +24,7 @@ import { pathToFileURL } from 'node:url';
 import { parse, stringify } from 'yaml';
 
 import { buildImpactPlan, commandLane, PACKAGE_SCRIPT_CHECKS } from './classify-change.mjs';
-import { commandsForLane } from './run-ci-lane.mjs';
+import { commandsForLane, MACOS_ONLY_GATE_COMMANDS } from './run-ci-lane.mjs';
 import { importCheckRules } from '../lib/ci/focused-check-suggestions.mjs';
 
 export const CHECK_PROGRAMS_PATH = '.github/check-programs.yml';
@@ -33,7 +39,8 @@ const REACHED_UNIT_FILES = Object.freeze({ id: 'vitest-on-reached-unit-files', n
 
 /**
  * Checks a CI lane runs that its full plan cannot show: the unit lane's affected run takes a
- * per-change base, and the pre-push unit plan exists to select the same files before the push.
+ * per-change base, and the pre-push unit plan selects the same files before the push (the one
+ * asserted equivalence the header names).
  */
 const LANE_SHARED_CHECKS = Object.freeze({ unit: [REACHED_UNIT_FILES] });
 
@@ -81,6 +88,28 @@ export const SCRIPT_PROGRAMS = Object.freeze([
   { command: 'node scripts/verify-windows/verify-windows-app-launch.mjs', runs: 'itself' },
   { command: 'node scripts/web/first-vite-deploy-guard.mjs', runs: 'itself' },
   { command: 'node scripts/web/indexnow.mjs submit', runs: 'nothing' },
+]);
+
+/**
+ * Package-script builds a workflow or hook calls as `pnpm <script>`. `nothing`: it only builds;
+ * `unread`: it also verifies what it built, so it stays undeclared and the reader cannot tell. A
+ * build call without a row, or a row nothing calls, fails the generator.
+ */
+export const PACKAGE_SCRIPT_BUILDS = Object.freeze([
+  { script: 'build', runs: 'unread' },
+  { script: 'build:site', runs: 'unread' },
+  { script: 'desktop:build:windows', runs: 'unread' },
+  { script: 'docs-vault:build', runs: 'nothing' },
+  { script: 'mcp:build-binary', runs: 'unread' },
+  { script: 'mcp:build-bundle', runs: 'unread' },
+  { script: 'mcp:differential:build', runs: 'nothing' },
+]);
+
+/** `runs-on` labels to the `process.platform` value `commandsForLane` plans for. */
+const RUNNER_PLATFORMS = Object.freeze([
+  [/^ubuntu-/, 'linux'],
+  [/^macos-/, 'darwin'],
+  [/^windows-/, 'win32'],
 ]);
 
 /** A wrapper whose checks are those of the command after its `--`. */
@@ -152,11 +181,20 @@ function writtenCommand(words) {
  * `<`, `>` or backtick. Comment lines are skipped and backslash continuations joined first.
  */
 export function scriptCalls(text) {
+  return shellCalls(text, /(?<![\w./$-])node\s+scripts\//g);
+}
+
+/** Each `pnpm <name>` call in a shell text, read as `scriptCalls` reads a `node scripts/…` call. */
+export function packageScriptCalls(text) {
+  return shellCalls(text, /(?<![\w./$-])pnpm\s+(?!exec\b)[a-z][\w:-]*/g);
+}
+
+function shellCalls(text, start) {
   const calls = [];
   const lines = String(text).replace(/\\\r?\n/g, ' ').split(/\r?\n/);
   for (const line of lines) {
     if (line.trim().startsWith('#')) continue;
-    for (const match of line.matchAll(/(?<![\w./$-])node\s+scripts\//g)) {
+    for (const match of line.matchAll(start)) {
       let end = match.index;
       let quote = null;
       for (; end < line.length; end += 1) {
@@ -175,16 +213,51 @@ export function scriptCalls(text) {
   return calls;
 }
 
-/** The `run:` text of every step of a workflow, in file order; an unreadable workflow throws. */
-export function workflowRunTexts(yamlText) {
+/** Every step's `run:` text with its job's id and `runs-on`, in file order; an unreadable workflow throws. */
+export function workflowRuns(yamlText) {
   const workflow = parse(yamlText, { maxAliasCount: 100 });
-  const texts = [];
-  for (const job of Object.values(workflow?.jobs ?? {})) {
-    for (const step of job?.steps ?? []) {
-      if (typeof step?.run === 'string') texts.push(step.run);
+  const runs = [];
+  for (const [job, body] of Object.entries(workflow?.jobs ?? {})) {
+    for (const step of body?.steps ?? []) {
+      if (typeof step?.run === 'string') runs.push({ job, runsOn: body['runs-on'], text: step.run });
     }
   }
-  return texts;
+  return runs;
+}
+
+/** The platform a `runs-on` value names, or null for an expression, a list or a self-hosted label. */
+export function runnerPlatform(runsOn) {
+  if (typeof runsOn !== 'string') return null;
+  return RUNNER_PLATFORMS.find(([pattern]) => pattern.test(runsOn))?.[1] ?? null;
+}
+
+function laneOf(words) {
+  const runnerWords = normalizedWords(LANE_RUNNER);
+  if (!isWordPrefix(runnerWords, words)) return null;
+  return words.slice(runnerWords.length).find((word) => word.startsWith('--lane='))?.slice('--lane='.length) ?? null;
+}
+
+/**
+ * Each lane a workflow calls, to the platform of the job that calls it. Throws on a job whose
+ * `runs-on` names no known system, and on a lane jobs on two systems call: the file holds one
+ * program per command.
+ */
+export function lanePlatforms(workflowTexts) {
+  const platforms = new Map();
+  for (const [path, text] of [...workflowTexts].sort(([a], [b]) => (a < b ? -1 : 1))) {
+    for (const { job, runsOn, text: run } of workflowRuns(text)) {
+      for (const call of scriptCalls(run)) {
+        const lane = laneOf(normalizedWords(call));
+        if (!lane) continue;
+        const platform = runnerPlatform(runsOn);
+        if (!platform) throw new Error(`${path}: job ${job} calls lane ${lane} on ${JSON.stringify(runsOn ?? null)}, which names no system`);
+        const known = platforms.get(lane);
+        if (known && known !== platform) throw new Error(`lane ${lane} runs on both ${known} and ${platform}; the file holds one program per command`);
+        platforms.set(lane, platform);
+      }
+    }
+  }
+  return new Map([...platforms].sort(([a], [b]) => (a < b ? -1 : 1)));
 }
 
 /** `lane <name> <command>` lines of a hook, each command unquoted. */
@@ -249,7 +322,7 @@ export function checkIdentity(command, packageScripts) {
 
 function isBuild(words) {
   if (words[0] === 'cargo' && words[1] === 'build') return true;
-  return words[0] === 'pnpm' && /(?:^|:)build(?:-|$)/.test(words[1] ?? '');
+  return words[0] === 'pnpm' && /(?:^|:)build(?:[-:]|$)/.test(words[1] ?? '');
 }
 
 /** Each check a command line runs: its `&&` parts, builds left out. */
@@ -261,10 +334,13 @@ async function defaultLaneChecks() {
   const plan = buildImpactPlan({ forceFull: true });
   const { rules } = await importCheckRules();
   const ruleCommands = [...rules.map((rule) => rule.command), ...PACKAGE_SCRIPT_CHECKS];
-  return (lane) => {
+  return (lane, platform) => {
     const commands = [false, true].flatMap((prebuilt) =>
-      commandsForLane({ lane, plan, base: 'BASE', shard: '1/1', eventName: 'pull_request', platform: 'darwin', prebuilt }));
-    if (RULE_ROW_LANES.includes(lane)) commands.push(...ruleCommands.filter((command) => commandLane(command) === lane));
+      commandsForLane({ lane, plan, base: 'BASE', shard: '1/1', eventName: 'pull_request', platform, prebuilt }));
+    const rows = RULE_ROW_LANES.includes(lane) ? ruleCommands.filter((command) => commandLane(command) === lane) : [];
+    // The runner drops these from gates off macOS, whether the full plan or a rule row asked.
+    const skipped = lane === 'gates' && platform !== 'darwin' ? MACOS_ONLY_GATE_COMMANDS : [];
+    commands.push(...rows.filter((command) => !skipped.includes(command)));
     return [...new Set(commands)];
   };
 }
@@ -272,7 +348,7 @@ async function defaultLaneChecks() {
 /**
  * The file's content from its inputs. Throws on a `node scripts/…` call no entry covers, a table
  * row nothing calls, or two checks that would share an id.
- * @param {{ workflowTexts: Map<string, string>, hookTexts: Map<string, string>, packageScripts: Record<string, string>, laneChecks?: (lane: string) => string[] }} input
+ * @param {{ workflowTexts: Map<string, string>, hookTexts: Map<string, string>, packageScripts: Record<string, string>, laneChecks?: (lane: string, platform: string) => string[] }} input
  */
 export async function generateCheckPrograms({ workflowTexts, hookTexts, packageScripts, laneChecks }) {
   const checksForLane = laneChecks ?? (await defaultLaneChecks());
@@ -297,28 +373,34 @@ export async function generateCheckPrograms({ workflowTexts, hookTexts, packageS
   };
 
   const calls = [];
+  const builds = [];
+  const shellTexts = [];
   for (const [path, text] of [...workflowTexts].sort(([a], [b]) => (a < b ? -1 : 1))) {
     let runs;
     try {
-      runs = workflowRunTexts(text);
+      runs = workflowRuns(text);
     } catch (error) {
       throw new Error(`${path} is not readable YAML: ${error instanceof Error ? error.message : String(error)}`, { cause: error });
     }
-    for (const run of runs) for (const call of scriptCalls(run)) calls.push({ path, call, words: normalizedWords(call) });
+    for (const run of runs) shellTexts.push([path, run.text]);
   }
-  for (const [path, text] of [...hookTexts].sort(([a], [b]) => (a < b ? -1 : 1))) {
+  for (const [path, text] of [...hookTexts].sort(([a], [b]) => (a < b ? -1 : 1))) shellTexts.push([path, text]);
+  for (const [path, text] of shellTexts) {
     for (const call of scriptCalls(text)) calls.push({ path, call, words: normalizedWords(call) });
+    for (const call of packageScriptCalls(text)) {
+      const words = normalizedWords(call);
+      if (Object.hasOwn(packageScripts, words[1]) && isBuild(words.slice(0, 2))) builds.push({ path, script: words[1] });
+    }
   }
 
   const runnerWords = normalizedWords(LANE_RUNNER);
-  const lanes = new Set();
-  for (const { words } of calls) {
-    if (!isWordPrefix(runnerWords, words)) continue;
-    const lane = words.slice(runnerWords.length).find((word) => word.startsWith('--lane='))?.slice('--lane='.length);
-    if (lane) lanes.add(lane);
+  const platforms = lanePlatforms(workflowTexts);
+  for (const { path, words } of calls) {
+    const lane = laneOf(words);
+    if (lane && !platforms.has(lane)) throw new Error(`${path}: lane ${lane} is called outside a workflow job, so it has no system`);
   }
-  for (const lane of [...lanes].sort()) {
-    const ids = checksForLane(lane).flatMap(checkParts).map((part) => declare(checkIdentity(part, packageScripts)));
+  for (const [lane, platform] of platforms) {
+    const ids = checksForLane(lane, platform).flatMap(checkParts).map((part) => declare(checkIdentity(part, packageScripts)));
     for (const shared of LANE_SHARED_CHECKS[lane] ?? []) ids.push(declare({ key: `listed:${shared.id}`, ...shared }));
     addProgram([...runnerWords, `--lane=${lane}`], ids, `lane ${lane}`);
   }
@@ -334,6 +416,20 @@ export async function generateCheckPrograms({ workflowTexts, hookTexts, packageS
       : [declare(row.runs === 'itself' ? checkIdentity(row.command, packageScripts) : { key: `listed:${row.runs.id}`, ...row.runs })];
     scriptChecks.set(row.command, ids);
     addProgram(words, ids, 'SCRIPT_PROGRAMS');
+  }
+
+  for (const row of PACKAGE_SCRIPT_BUILDS) {
+    if (!builds.some((build) => build.script === row.script)) {
+      throw new Error(`no workflow or hook calls "pnpm ${row.script}"; remove its row from PACKAGE_SCRIPT_BUILDS`);
+    }
+    if (row.runs === 'nothing') addProgram(['pnpm', row.script], [], 'PACKAGE_SCRIPT_BUILDS');
+  }
+  const undecided = builds.filter((build) => !PACKAGE_SCRIPT_BUILDS.some((row) => row.script === build.script));
+  if (undecided.length > 0) {
+    throw new Error(
+      `${undecided.length} package-script build(s) no row decides:\n${undecided.map(({ path, script }) => `  ${path}: pnpm ${script}`).join('\n')}\n`
+      + 'Add each to PACKAGE_SCRIPT_BUILDS in scripts/ci/check-programs.mjs.',
+    );
   }
 
   const longestEntry = (words) => [...programs.values()]
