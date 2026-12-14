@@ -42,7 +42,7 @@
 
 @media (width >= 64rem) {
   .overview-store-frame {
-    grid-template-columns: minmax(0, 340fr) minmax(0, 698fr);
+    grid-template-columns: minmax(max-content, 340fr) minmax(0, 698fr);
   }
 }
 
