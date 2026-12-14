@@ -148,6 +148,19 @@ function withoutScripts(html) {
   return html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "");
 }
 
+/** The character references React's server render writes for text, read back as the characters a browser shows. */
+const CHARACTER_REFERENCES = { "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&#x27;": "'", "&#39;": "'" };
+
+function asRendered(markup) {
+  return markup.replace(/&(?:amp|lt|gt|quot|#x27|#39);/g, (reference) => CHARACTER_REFERENCES[reference]);
+}
+
+/** The page's title as the browser shows it, or null when it has none. */
+function renderedTitle(html) {
+  const match = /<title>([\s\S]*?)<\/title>/i.exec(html);
+  return match ? asRendered(match[1]) : null;
+}
+
 /** Every script of a folder's `assets/`, joined: the site's one bundle serves every page, so a marker is read across it. */
 function readAllScripts(folder) {
   const assets = path.join(folder, "assets");
@@ -244,14 +257,14 @@ export function evaluateDesktopSmoke({
     addCheck(
       `route-title:${locale}:${DESKTOP_SMOKE_SITE_ROUTE}`,
       `${locale}${DESKTOP_SMOKE_SITE_ROUTE} page title matches`,
-      typeof html === "string" && html.includes(`<title>${expectedTitles[locale]}</title>`),
+      typeof html === "string" && renderedTitle(html) === expectedTitles[locale],
       expectedTitles[locale],
     );
     const expectedText = expectedRouteText[`${locale}:${DESKTOP_SMOKE_SITE_ROUTE}`];
     addCheck(
       `route-text:${locale}:${DESKTOP_SMOKE_SITE_ROUTE}`,
       `${locale}${DESKTOP_SMOKE_SITE_ROUTE} current handoff copy is in the page`,
-      typeof html === "string" && hasAllText(withoutScripts(html), expectedText),
+      typeof html === "string" && hasAllText(asRendered(withoutScripts(html)), expectedText),
       expectedText.join(", "),
     );
   }
