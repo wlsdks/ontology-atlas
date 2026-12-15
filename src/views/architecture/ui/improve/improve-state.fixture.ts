@@ -130,8 +130,6 @@ export function improveStateFixture(overrides: Partial<HarnessImproveState> = {}
     kept: [],
     loadedBytes: 11_480,
     load: { indexBytes: 2_310, indexLines: 24, instructionBytes: 9_170, codexBytes: null },
-    changeBytes: null,
-    deltaBytes: null,
     read: {
       sessions: 42,
       subagents: 17,
