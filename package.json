@@ -133,7 +133,7 @@
     "test:agent-skills": "node --test .agents/skills/ontology-bootstrap/scripts/*.test.mjs",
     "test:vault:validate": "node --test scripts/vault/validate-vault-script.test.mjs",
     "vault:migrate": "node scripts/vault/migrate-vault.mjs",
-    "test:vault:migrate": "node --test scripts/vault/migrate-vault.test.mjs scripts/vault/migrate-node-uids.test.mjs scripts/migrations/*.test.mjs",
+    "test:vault:migrate": "node --test scripts/vault/migrate-vault.test.mjs scripts/migrations/*.test.mjs",
     "vault:audit": "node scripts/vault/audit-vault-paths.mjs",
     "test:vault:audit": "node --test scripts/vault/audit-vault-paths.test.mjs",
     "vault:freshness": "node scripts/vault/vault-freshness-drift.mjs",

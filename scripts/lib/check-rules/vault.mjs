@@ -19,7 +19,6 @@ export const rules = [
     reason: 'vault migration behavior changed',
     matches: [
       /^scripts\/vault\/migrate-vault\.(?:mjs|test\.mjs)$/,
-      /^scripts\/vault\/migrate-node-uids\.(?:mjs|test\.mjs)$/,
       /^scripts\/migrations\/[^/]+\.(?:mjs|test\.mjs)$/,
     ],
   },
