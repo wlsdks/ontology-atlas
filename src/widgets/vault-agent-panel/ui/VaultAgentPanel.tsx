@@ -217,6 +217,7 @@ export function VaultAgentPanel({
     connection.kind === 'key' ? t(`provider.${connection.provider}`) : connection.kind === 'local' ? connection.host : '';
   const seat = connection.kind === 'local' ? connection.model || connection.host : destinationName;
   const lastTurn = agent.turns.at(-1);
+  const auditTotal = agent.turns.reduce((sum, turn) => sum + turn.auditCount, 0);
   const status = agent.running ? 'thinking' : lastTurn?.status === 'aborted' ? 'stopped' : null;
   // A single answerer leaves nothing to choose, so the seat keeps its plain name.
   const answererSelect =
@@ -294,7 +295,7 @@ export function VaultAgentPanel({
             ) : null
           }
         />
-        <AgentConnectionBlock connection={connection} vaultPath={readableVaultPath} />
+        <AgentConnectionBlock connection={connection} vaultPath={readableVaultPath} auditCount={auditTotal} />
         {moreOpen && stage.kind === 'chat' ? (
           <div data-testid="vault-agent-more-panel" className="shrink-0 agent-panel-stage-swap">
             <AgentMetaDisclosure

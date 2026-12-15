@@ -69,6 +69,7 @@ export const rules = [
       /^src\/widgets\/acp-chat-panel\/(?!.*\.test\.tsx?$).+\.tsx?$/,
       /^src\/widgets\/vault-agent-panel\/(?!.*\.test\.tsx?$).+\.tsx?$/,
       /^src\/shared\/ui\/(?:chat-markdown|agent-dock)\/(?!.*\.test\.tsx?$).+\.tsx?$/,
+      /^src\/shared\/lib\/agent-chat\/markdown-blocks\.ts$/,
       /^src\/shared\/ui\/(?:document\/json-ld|ontology-node\/node-explanation-edit)\.tsx$/,
       /^src\/app\/document\/SiteDocument\.tsx$/,
       /^src\/widgets\/docs-vault\/ui\/(?:(?:DocsVaultBacklinks|DocsVaultEditor|DocsVaultViewer)\.tsx|(?:editor|viewer)\/(?!.*\.test\.tsx?$)[^/]+\.tsx?)$/,

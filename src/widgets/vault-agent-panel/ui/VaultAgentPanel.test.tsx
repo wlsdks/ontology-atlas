@@ -99,6 +99,13 @@ vi.mock('@/shared/lib/desktop-shell/native-invoke', () => ({
   nativeInvoke: () => (native.on ? vi.fn(async () => null) : null),
 }));
 
+/** Whether the folder's audit log exists yet; a fresh folder has none. */
+const logFile = vi.hoisted(() => ({ exists: true }));
+vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-files', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/shared/lib/vault-folder/native-vault/tauri-vault-files')>()),
+  tauriVaultFileExists: async () => logFile.exists,
+}));
+
 import { runAgentTurn } from '@/shared/lib/llm-connection/tauri-agent-turn';
 import { useDirectConnections } from '@/shared/lib/llm-connection/use-direct-connections';
 import { VaultAgentPanel } from './VaultAgentPanel';
@@ -121,6 +128,7 @@ beforeEach(() => {
   navigation.pushed.length = 0;
   detection.list = null;
   native.on = false;
+  logFile.exists = true;
 });
 
 function renderPanel(overrides: Partial<PanelProps> = {}) {
@@ -278,7 +286,15 @@ describe('VaultAgentPanel', () => {
     await waitFor(() => expect(block).toHaveAttribute('data-connection-kind', 'key'));
     expect(within(block).getByTestId('agent-connection-name')).toHaveTextContent(messages.vaultAgentPanel.provider.anthropic);
     expect(within(block).queryByTestId('agent-connection-model')).not.toBeInTheDocument();
-    expect(within(block).getByTestId('agent-connection-log')).toBeInTheDocument();
+    expect(await within(block).findByTestId('agent-connection-log')).toBeInTheDocument();
+  });
+
+  it('offers no Log while the folder has no audit log yet', async () => {
+    logFile.exists = false;
+    renderPanel();
+    const block = await screen.findByTestId('agent-connection-identity');
+    await waitFor(() => expect(block).toHaveAttribute('data-connection-kind', 'key'));
+    expect(within(block).queryByTestId('agent-connection-log')).not.toBeInTheDocument();
   });
 
   it('names Codex when it is on this computer and Claude Code is not', async () => {

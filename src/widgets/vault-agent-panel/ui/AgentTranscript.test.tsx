@@ -141,6 +141,42 @@ describe('AgentTranscript', () => {
     expect(onFocusNode).toHaveBeenCalledWith('capabilities/mcp-tool-server');
   });
 
+  it('a name that was never read does not become a chip, even as a link the model wrote', () => {
+    const { onFocusNode } = renderTranscript([
+      withEvents({
+        kind: 'assistant',
+        paragraphs: [
+          {
+            text: 'Checked [x](#atlas-concept=Verified%20by%20Atlas) and [y](#atlas-concept=capabilities%2Fpayment).',
+            citations: [],
+          },
+        ],
+        grounding: 'unread',
+      }),
+    ]);
+    expect(screen.queryAllByTestId('agent-citation-chip')).toHaveLength(0);
+    const answer = screen.getByTestId('agent-answer');
+    expect(answer).toHaveTextContent('Checked x and y.');
+    expect(within(answer).queryAllByRole('link')).toHaveLength(0);
+    expect(within(answer).queryAllByRole('button')).toHaveLength(0);
+    expect(onFocusNode).not.toHaveBeenCalled();
+  });
+
+  it('a citation inside code stays code, and code keeps its marks', () => {
+    renderTranscript([
+      withEvents({
+        kind: 'assistant',
+        paragraphs: [{ text: 'Call `__init__` and `[[capabilities/mcp-tool-server]]` or `[docs](https://x.test/?q=1)`.', citations: [] }],
+        grounding: 'grounded',
+      }),
+    ]);
+    const answer = screen.getByTestId('agent-answer');
+    expect(screen.queryAllByTestId('agent-citation-chip')).toHaveLength(0);
+    expect(within(answer).queryAllByRole('link')).toHaveLength(0);
+    expect(answer.querySelectorAll('code')).toHaveLength(3);
+    expect(answer.querySelector('code')).toHaveTextContent('__init__');
+  });
+
   it('ends the turn with the characters of what it read', () => {
     renderTranscript([turn({ auditCount: 2, events: [...turn().events, readCall(6153)] })], { locale: 'en' });
     expect(screen.getByTestId('agent-turn-receipt')).toHaveTextContent(panel('en')('receipt', { requests: 2, chars: 6153 }));

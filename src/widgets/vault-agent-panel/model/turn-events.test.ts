@@ -46,13 +46,16 @@ const NOTICES: VaultAgentNotices = {
   failed: '<notice:failed>',
 };
 
-/** The recorded case as Rust means it: each `turn.*` change of its departure applied. */
+/** The recorded case as Rust means it: each `turn.*` change of each of its departures applied. */
 function expectedTurn(entry: RecordedCase): AgentTurn {
   const turn = structuredClone(entry.turn) as unknown as Record<string, unknown>;
-  const departure = departures.find((candidate) => candidate.case === `${entry.provider} / ${entry.name}`);
-  for (const change of departure?.changes ?? []) {
+  const changes = departures
+    .filter((candidate) => candidate.case === `${entry.provider} / ${entry.name}`)
+    .flatMap((departure) => departure.changes);
+  for (const change of changes) {
     if (!change.path.startsWith('turn.')) continue;
-    const keys = change.path.slice('turn.'.length).split('.');
+    // `events[2].paragraphs[0].text` as keys and indexes, as golden_tests.rs reads a path.
+    const keys = change.path.slice('turn.'.length).split(/[.[\]]+/).filter(Boolean);
     const last = keys.pop()!;
     const holder = keys.reduce<Record<string, unknown>>((node, key) => node[key] as Record<string, unknown>, turn);
     holder[last] = 'value' in change ? change.value : String(holder[last]).replace(change.replace.from, change.replace.to);

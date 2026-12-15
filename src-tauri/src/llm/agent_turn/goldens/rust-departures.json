@@ -316,6 +316,42 @@
           "value": 25
         }
       ]
+    },
+    {
+      "file": "turns.json",
+      "case": "local / tool-call-and-citation",
+      "fix": "f",
+      "reason": "The answer's code and bold marks were dropped because the panel showed plain text; the panel now renders Markdown, so the marks stay, and a [[name]] inside code is not a citation.",
+      "changes": [
+        {
+          "path": "turn.events[2].paragraphs[0].text",
+          "value": "The vault conversation agent runs each turn in `agent-loop.ts`, reads the vault through the bundled server's tools, and leaves every vendor detail to one adapter [[capabilities/vault-conversation-agent]]."
+        }
+      ]
+    },
+    {
+      "file": "turns.json",
+      "case": "anthropic / tool-call-and-citation",
+      "fix": "f",
+      "reason": "The answer's code and bold marks were dropped because the panel showed plain text; the panel now renders Markdown, so the marks stay, and a [[name]] inside code is not a citation.",
+      "changes": [
+        {
+          "path": "turn.events[3].paragraphs[0].text",
+          "value": "The vault conversation agent runs each turn in `agent-loop.ts`, reads the vault through the bundled server's tools, and leaves every vendor detail to one adapter [[capabilities/vault-conversation-agent]]."
+        }
+      ]
+    },
+    {
+      "file": "turns.json",
+      "case": "anthropic / preview-asked-by-model",
+      "fix": "f",
+      "reason": "The answer's code and bold marks were dropped because the panel showed plain text; the panel now renders Markdown, so the marks stay, and a [[name]] inside code is not a citation.",
+      "changes": [
+        {
+          "path": "turn.events[2].paragraphs[0].text",
+          "value": "Binding would write `projects/ontology-atlas.md` and nothing else."
+        }
+      ]
     }
   ]
 }
