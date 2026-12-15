@@ -177,7 +177,9 @@ joins `isolatedUnitFiles` (project `unit-node-isolated`); `contract-node`
 shares one the same way, and such a contract joins `isolatedContractFiles`
 (project `contract-node-isolated`); a DOM test that changes the time zone joins
 `forkedDomFiles` (project `jsdom-forks`), since the `jsdom` project runs in
-worker threads.
+worker threads. Every Vitest run formats dates in UTC, the runners' zone:
+`vitest.config.ts` sets `TZ` before any worker starts, so a test that builds a
+time in the machine's zone fails on a contributor's machine as it does in CI.
 `vitest-shared-context.contract.test.ts` finds a missing entry. The
 `contract-node` project builds a missing or stale MCP
 program before it runs (`tests/contract/support/mcp-program.global-setup.mjs`).
