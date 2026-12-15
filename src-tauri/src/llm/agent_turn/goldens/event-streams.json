@@ -1550,7 +1550,7 @@
         {
           "seq": 19,
           "kind": "sent",
-          "roundsUsed": 6,
+          "roundsUsed": 7,
           "sentChars": 328391,
           "auditCount": 7
         },
@@ -1584,7 +1584,7 @@
           "seq": 21,
           "kind": "notice",
           "code": "round-cap",
-          "round": 6,
+          "round": 7,
           "cap": 6
         },
         {
@@ -2874,7 +2874,7 @@
         {
           "seq": 73,
           "kind": "sent",
-          "roundsUsed": 24,
+          "roundsUsed": 25,
           "sentChars": 1362777,
           "auditCount": 25
         },
@@ -2895,7 +2895,7 @@
           "seq": 75,
           "kind": "notice",
           "code": "round-cap",
-          "round": 24,
+          "round": 25,
           "cap": 24
         },
         {

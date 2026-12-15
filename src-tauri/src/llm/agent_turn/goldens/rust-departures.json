@@ -284,6 +284,38 @@
           }
         }
       ]
+    },
+    {
+      "file": "turns.json",
+      "case": "anthropic / round-cap-and-wrap-up",
+      "fix": "b",
+      "reason": "The wrap-up send after the cap was not counted as a round, though it was sent and audited; it now counts, and its HTTP status and send errors end the turn with the notice a normal round shows.",
+      "changes": [
+        {
+          "path": "turn.roundsUsed",
+          "value": 7
+        },
+        {
+          "path": "progress[7].roundsUsed",
+          "value": 7
+        }
+      ]
+    },
+    {
+      "file": "turns.json",
+      "case": "local / construction-cap",
+      "fix": "b",
+      "reason": "The wrap-up send after the cap was not counted as a round, though it was sent and audited; it now counts, and its HTTP status and send errors end the turn with the notice a normal round shows.",
+      "changes": [
+        {
+          "path": "turn.roundsUsed",
+          "value": 25
+        },
+        {
+          "path": "progress[25].roundsUsed",
+          "value": 25
+        }
+      ]
     }
   ]
 }

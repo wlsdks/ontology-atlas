@@ -674,3 +674,85 @@ fn a_send_that_stop_dropped_ends_the_turn_cancelled() {
     let kinds: Vec<_> = ran.events.iter().map(|event| event.body.clone()).collect();
     assert_eq!(kinds, [AgentTurnEventBody::Cancelled]);
 }
+
+/// The recorded round-cap scenario with its wrap-up answer replaced.
+fn wrap_up_answering(answer: Json) -> Vec<AgentTurnEvent> {
+    let file = golden("turns.json");
+    let mut case = cases(&file)
+        .into_iter()
+        .find(|case| text(case, "name") == "round-cap-and-wrap-up")
+        .unwrap();
+    let Json::Object(entries) = &mut case else {
+        unreachable!()
+    };
+    let script = &mut entries
+        .iter_mut()
+        .find(|(key, _)| key == "script")
+        .unwrap()
+        .1;
+    let Json::Object(script) = script else {
+        unreachable!()
+    };
+    let answers = &mut script
+        .iter_mut()
+        .find(|(key, _)| key == "answers")
+        .unwrap()
+        .1;
+    let Json::Array(answers) = answers else {
+        unreachable!()
+    };
+    *answers.last_mut().unwrap() = answer;
+    run_case(&case, "system", &catalog()).events
+}
+
+fn last_two(events: &[AgentTurnEvent]) -> Vec<AgentTurnEventBody> {
+    events[events.len() - 2..]
+        .iter()
+        .map(|event| event.body.clone())
+        .collect()
+}
+
+#[test]
+fn a_wrap_up_answered_with_an_error_status_ends_the_turn_with_its_notice() {
+    let events = wrap_up_answering(
+        super::ordered_json::parse(r#"{"status":429,"body":"{\"error\":\"slow down\"}"}"#).unwrap(),
+    );
+    let ending = last_two(&events);
+    assert!(
+        matches!(
+            ending[0],
+            AgentTurnEventBody::Sent {
+                rounds_used: 7,
+                audit_count: 7,
+                ..
+            }
+        ),
+        "{ending:?}"
+    );
+    assert_eq!(
+        ending[1],
+        AgentTurnEventBody::Error {
+            code: TurnErrorCode::RateLimited,
+            detail: None
+        }
+    );
+}
+
+#[test]
+fn an_audit_blocked_wrap_up_shows_its_notice() {
+    let blocked = format!(
+        "{}the audit log could not be written",
+        crate::llm::AUDIT_BLOCKED_PREFIX
+    );
+    let events = wrap_up_answering(Json::object(vec![("throws", Json::String(blocked))]));
+    assert_eq!(
+        events.last().unwrap().body,
+        AgentTurnEventBody::Error {
+            code: TurnErrorCode::AuditBlocked,
+            detail: None
+        }
+    );
+    assert!(!events
+        .iter()
+        .any(|event| matches!(event.body, AgentTurnEventBody::Notice { .. })));
+}

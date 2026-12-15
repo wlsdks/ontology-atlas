@@ -13,8 +13,8 @@ use super::protocol::{
     TurnErrorCode,
 };
 use super::provider::{
-    Adapter, AgentTool, NormalizedStop, Retry, Review, ToolResultPayload, TurnAssembly,
-    WireExchange,
+    Adapter, AgentTool, NormalizedResponse, NormalizedStop, Retry, Review, ToolResultPayload,
+    TurnAssembly, WireExchange,
 };
 use super::scope::{counted_chars, ScopeCount, SendScope};
 use super::tool_branches::{
@@ -173,6 +173,70 @@ impl Totals {
     }
 }
 
+/// What every send of the turn shares: where it goes and for which model and question.
+struct Sender<'a, O> {
+    outbound: &'a mut O,
+    adapter: Adapter,
+    model: &'a str,
+    question: &'a str,
+}
+
+/// Sends one round and reads its answer; `Err` is the event that ends the turn. A round counts
+/// once its answer arrived, whatever the answer says.
+fn send_round<O: Outbound, K: Sink>(
+    sender: &mut Sender<'_, O>,
+    assembly: &TurnAssembly<'_>,
+    count: &ScopeCount,
+    totals: &mut Totals,
+    events: &mut Events<'_, K>,
+    stop: &StopFlag,
+) -> Result<NormalizedResponse, AgentTurnEventBody> {
+    let body = sender.adapter.build_body(assembly);
+    let scope = count.for_body(&body);
+    let echo = sender.outbound.send(&OutboundSend {
+        body: &body,
+        scope: &scope,
+        model: sender.model,
+        question: sender.question,
+    });
+    let echo = match echo {
+        Ok(echo) => echo,
+        Err(_) if stop.is_requested() => return Err(AgentTurnEventBody::Cancelled),
+        Err(SendFailure::Cancelled) => return Err(AgentTurnEventBody::Cancelled),
+        Err(SendFailure::Failed(message)) => {
+            return Err(AgentTurnEventBody::Error {
+                code: error_code_for(None, &message),
+                detail: None,
+            })
+        }
+    };
+    totals.rounds += 1;
+    totals.sent_chars += counted_chars(&body);
+    totals.audit_count += 1;
+    events.emit(totals.sent_event());
+    if stop.is_requested() {
+        return Err(AgentTurnEventBody::Cancelled);
+    }
+    if !(200..300).contains(&echo.status) {
+        return Err(AgentTurnEventBody::Error {
+            code: error_code_for(Some(echo.status), &echo.body),
+            detail: None,
+        });
+    }
+    let parsed = sender.adapter.parse_response(&echo.body);
+    match parsed.stop {
+        NormalizedStop::Refusal => Err(AgentTurnEventBody::Error {
+            code: TurnErrorCode::ProviderRefused,
+            detail: parsed.error_message.filter(|message| !message.is_empty()),
+        }),
+        NormalizedStop::Error => Err(AgentTurnEventBody::Error {
+            code: TurnErrorCode::Failed,
+            detail: parsed.error_message.filter(|message| !message.is_empty()),
+        }),
+        _ => Ok(parsed),
+    }
+}
+
 /// Runs one turn to its terminal event: `done`, `cancelled` or `error`.
 pub(crate) fn run_turn<O: Outbound, S: Server, G: Gate, K: Sink>(
     request: &AgentTurnRequest,
@@ -194,6 +258,12 @@ pub(crate) fn run_turn<O: Outbound, S: Server, G: Gate, K: Sink>(
         AGENT_ROUND_CAP
     };
     let tools = server.tools();
+    let mut sender = Sender {
+        outbound,
+        adapter,
+        model: &model,
+        question: &request.question,
+    };
     let mut branches = ToolBranches::new(&tools);
     let mut exchanges: Vec<WireExchange> = Vec::new();
     let mut count = ScopeCount::default();
@@ -236,48 +306,17 @@ pub(crate) fn run_turn<O: Outbound, S: Server, G: Gate, K: Sink>(
             exchanges: &exchanges,
             tools: &tools,
         };
-        let body = adapter.build_body(&assembly);
-        let scope = count.for_body(&body);
-        let echo = outbound.send(&OutboundSend {
-            body: &body,
-            scope: &scope,
-            model: &model,
-            question: &request.question,
-        });
-        let echo = match echo {
-            Ok(echo) => echo,
-            Err(_) if stop.is_requested() => finish!(AgentTurnEventBody::Cancelled),
-            Err(SendFailure::Cancelled) => finish!(AgentTurnEventBody::Cancelled),
-            Err(SendFailure::Failed(message)) => finish!(AgentTurnEventBody::Error {
-                code: error_code_for(None, &message),
-                detail: None,
-            }),
+        let parsed = match send_round(
+            &mut sender,
+            &assembly,
+            &count,
+            &mut totals,
+            &mut events,
+            stop,
+        ) {
+            Ok(parsed) => parsed,
+            Err(end) => finish!(end),
         };
-        totals.rounds += 1;
-        totals.sent_chars += counted_chars(&body);
-        totals.audit_count += 1;
-        events.emit(totals.sent_event());
-        if stop.is_requested() {
-            finish!(AgentTurnEventBody::Cancelled);
-        }
-        if !(200..300).contains(&echo.status) {
-            finish!(AgentTurnEventBody::Error {
-                code: error_code_for(Some(echo.status), &echo.body),
-                detail: None,
-            });
-        }
-
-        let parsed = adapter.parse_response(&echo.body);
-        if matches!(parsed.stop, NormalizedStop::Error | NormalizedStop::Refusal) {
-            finish!(AgentTurnEventBody::Error {
-                code: if parsed.stop == NormalizedStop::Refusal {
-                    TurnErrorCode::ProviderRefused
-                } else {
-                    TurnErrorCode::Failed
-                },
-                detail: parsed.error_message.filter(|message| !message.is_empty()),
-            });
-        }
         match adapter.review(&assembly, &parsed) {
             Review::Accept => {}
             Review::Retry {
@@ -390,35 +429,30 @@ pub(crate) fn run_turn<O: Outbound, S: Server, G: Gate, K: Sink>(
             exchanges: &exchanges,
             tools: &[],
         };
-        let body = adapter.build_body(&assembly);
-        let scope = count.for_body(&body);
-        let echo = outbound.send(&OutboundSend {
-            body: &body,
-            scope: &scope,
-            model: &model,
-            question: &request.question,
-        });
-        // A failed wrap-up is not a failure of the turn: what was read is already shown.
-        if let Ok(echo) = echo {
-            totals.sent_chars += counted_chars(&body);
-            totals.audit_count += 1;
-            events.emit(totals.sent_event());
-            if stop.is_requested() {
-                finish!(AgentTurnEventBody::Cancelled);
+        // The wrap-up is a round like any other: counted, and its failures end the turn the same
+        // way, so a blocked or refused wrap-up shows its notice.
+        let parsed = match send_round(
+            &mut sender,
+            &assembly,
+            &count,
+            &mut totals,
+            &mut events,
+            stop,
+        ) {
+            Ok(parsed) => parsed,
+            Err(end) => finish!(end),
+        };
+        match adapter.review(&assembly, &parsed) {
+            Review::Accept => {}
+            Review::Retry { message, .. } | Review::Fail { message, .. } => {
+                finish!(AgentTurnEventBody::Error {
+                    code: TurnErrorCode::Failed,
+                    detail: Some(message),
+                })
             }
-            let parsed = adapter.parse_response(&echo.body);
-            match adapter.review(&assembly, &parsed) {
-                Review::Accept => {}
-                Review::Retry { message, .. } | Review::Fail { message, .. } => {
-                    finish!(AgentTurnEventBody::Error {
-                        code: TurnErrorCode::Failed,
-                        detail: Some(message),
-                    })
-                }
-            }
-            if !super::js_text::trim(&parsed.text).is_empty() {
-                events.emit(text_event(&parsed.text, &count));
-            }
+        }
+        if !super::js_text::trim(&parsed.text).is_empty() {
+            events.emit(text_event(&parsed.text, &count));
         }
     }
     if stop.is_requested() {
