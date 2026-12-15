@@ -668,6 +668,21 @@ describe('focused check suggestions', () => {
     assert.equal(rustCrateTestRow(['src-tauri/crates/removed/src/lib.rs'], { readManifest }), null, 'a removed crate has nothing to test');
   });
 
+  it('runs the tests of a crate whose Rust names a changed file, as a shared case table', () => {
+    const crateTests = (paths) => commandNames(suggestFocusedChecks(paths)).filter(isRustCrateTestCommand);
+    assert.deepEqual(crateTests(['tests/fixtures/project-graph-hash-cases.json']), [
+      'cargo test --manifest-path src-tauri/Cargo.toml -p project-source',
+    ]);
+    assert.deepEqual(crateTests(['tests/fixtures/frontmatter-cases.json']), [
+      'cargo test --manifest-path src-tauri/Cargo.toml -p vault-document',
+    ]);
+    assert.deepEqual(
+      crateTests(['src/features/map/ui/Map.tsx']),
+      [],
+      'a folder a Rust literal names (`src/features`) selects no crate',
+    );
+  });
+
   it('points the Agents destination at the three e2e specs that drive it', () => {
     /*
      * Without this rule none of these files suggests a Playwright spec, while
@@ -1078,6 +1093,8 @@ describe('focused check suggestions', () => {
     const result = suggestFocusedChecks(['app/globals.css', 'app/styles/tokens.css']);
 
     assert.deepEqual(domainCommands(result), [
+      // The title bar's Rust test reads `--app-title-bar-height` from tokens.css.
+      'pnpm mcp:build-binary && cargo test --manifest-path src-tauri/Cargo.toml -p ontology-atlas',
       'pnpm check:tokens',
       TOKEN_GATES_COMMAND,
       'pnpm exec playwright test tests/e2e/design-audits/overflow-sweep.spec.ts',
