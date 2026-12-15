@@ -47,6 +47,16 @@ test("keeps a family's only row", () => {
   assert.deepEqual(supersededCaches([row(1, `v0-rust-test-rust-linux-Linux-x64-8b7e8100-${OLD_HASH}`, "2026-12-13T00:00:00Z")]), []);
 });
 
+test("never deletes main's only row of a family beside newer rows of that family on other refs", () => {
+  const family = "v0-rust-test-rust-linux-Linux-x64-8b7e8100";
+  const rows = [
+    row(1, `${family}-${OLD_HASH}`, "2026-12-13T00:00:00Z"),
+    row(2, `${family}-${NEW_HASH}`, "2026-12-14T00:00:00Z", { ref: "refs/pull/999/merge" }),
+    row(3, `${family}-${NEW_HASH}`, "2026-12-15T00:00:00Z", { ref: "refs/heads/main2" }),
+  ];
+  assert.deepEqual(supersededCaches(rows), []);
+});
+
 test("never deletes a row on another ref, even beside a newer row of its family on main", () => {
   const key = `v0-rust-test-rust-linux-Linux-x64-8b7e8100-${OLD_HASH}`;
   const rows = [
@@ -65,8 +75,9 @@ test("never deletes a key of another shape", () => {
     row(5, "v0-rust-test-rust-linux-Linux-x64-8b7e8100", "2026-12-12T00:00:00Z"),
     row(6, "v0-rust-test-rust-linux-Linux-x64-8b7e8100-4D627BCC", "2026-12-13T00:00:00Z"),
     row(7, "v0-rust-test-rust-linux-Linux-x64-8b7e8100-4d627bc", "2026-12-14T00:00:00Z"),
+    row(8, "v0-rust-test-rust-linux-Linux-x64-8b7e8100-aaaaaaaa", "2026-12-15T00:00:00Z"),
   ];
-  assert.deepEqual(supersededCaches([...rows, ...today.filter((cache) => cache.id >= 300)]), []);
+  assert.deepEqual(ids(supersededCaches([...rows, ...today.filter((cache) => cache.id >= 300)])), []);
 });
 
 test("deletes the two older rows of a family with three generations", () => {
@@ -79,11 +90,18 @@ test("deletes the two older rows of a family with three generations", () => {
   assert.deepEqual(ids(supersededCaches(rows)), [1, 2]);
 });
 
-test("treats a changed first hash as the same family and deletes the older row", () => {
+test("keeps a row whose environment hash no newer row shares, since it is another restore key", () => {
   const rows = [
-    row(1, `v0-rust-test-rust-macos-Darwin-arm64-6d25d486-${NEW_HASH}`, "2026-12-13T00:00:00Z"),
+    row(1, `v0-rust-test-rust-macos-Darwin-arm64-6d25d486-${OLD_HASH}`, "2026-12-13T00:00:00Z"),
     row(2, `v0-rust-test-rust-macos-Darwin-arm64-abcdef01-${NEW_HASH}`, "2026-12-14T00:00:00Z"),
   ];
+  assert.deepEqual(supersededCaches(rows), []);
+});
+
+test("returns a superseded row once when the list repeats it", () => {
+  const family = "v0-rust-mcp-program-linux-Linux-x64-30e4717d";
+  const older = row(1, `${family}-${OLD_HASH}`, "2026-12-13T00:00:00Z");
+  const rows = [older, { ...older }, row(2, `${family}-${NEW_HASH}`, "2026-12-14T00:00:00Z")];
   assert.deepEqual(ids(supersededCaches(rows)), [1]);
 });
 
@@ -104,8 +122,11 @@ test("keeps a row whose date does not parse, and still judges the others by thei
   assert.deepEqual(supersededCaches([row(1, `${family}-11111111`, "not a date"), row(2, `${family}-22222222`, "2026-12-12T00:00:00Z")]), []);
 });
 
-/** Runs the CLI against a fake `gh` that lists `caches` and fails to delete the ids in `failIds`. */
-function runCli(args, { caches, failIds = [], listFails = false }) {
+/**
+ * Runs the CLI against a fake `gh` that lists `caches`, fails to delete the ids in `failIds`, and
+ * answers HTTP 404 as gh does for the ids in `goneIds`.
+ */
+function runCli(args, { caches, failIds = [], goneIds = [], listFails = false }) {
   const dir = mkdtempSync(join(tmpdir(), "prune-superseded-caches-"));
   try {
     const listing = join(dir, "caches.jsonl");
@@ -119,7 +140,8 @@ function runCli(args, { caches, failIds = [], listFails = false }) {
       "#!/bin/sh",
       `echo "$*" >> '${calls}'`,
       `if [ "$3" = "DELETE" ]; then`,
-      ...failIds.map((id) => `  case "$4" in */${id}) echo 'HTTP 500' >&2; exit 1;; esac`),
+      ...failIds.map((id) => `  case "$4" in */${id}) echo 'gh: Server Error (HTTP 500)' >&2; exit 1;; esac`),
+      ...goneIds.map((id) => `  case "$4" in */${id}) echo 'gh: Not Found (HTTP 404)' >&2; exit 1;; esac`),
       "  exit 0",
       "fi",
       listFails ? "echo 'HTTP 403' >&2; exit 1" : `cat '${listing}'`,
@@ -162,6 +184,21 @@ test("--apply tries every deletion after one fails, then exits non-zero", () => 
   assert.match(result.stderr, /could not delete .*id 101/);
   assert.match(result.stderr, /1 of 9 deletions failed/);
   assert.match(result.stdout, /across 8 caches/);
+});
+
+test("--apply counts a cache already gone as neither a failure nor freed space", () => {
+  const result = runCli(["--repo=owner/name", "--apply"], { caches: today, goneIds: [101] });
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.deleted.length, 9);
+  assert.match(result.stdout, /^already gone \S+ \(id 101\)$/m);
+  const freedBytes = OLD_BYTES - FAMILIES[1][1];
+  assert.match(result.stdout.trim().split("\n").at(-1), new RegExp(`\\(${freedBytes} bytes\\) across 8 caches$`));
+});
+
+test("--apply deletes a cache the list repeats only once", () => {
+  const result = runCli(["--repo=owner/name", "--apply"], { caches: [...today, today[0]] });
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.deleted.length, 9);
 });
 
 test("exits non-zero and deletes nothing when the list cannot be read", () => {

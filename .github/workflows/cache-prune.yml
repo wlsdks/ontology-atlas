@@ -1,5 +1,6 @@
-# Deletes the Rust caches on main that a newer entry of the same job replaced, so GitHub's 10 GB
-# limit never evicts an entry a job still wants (`scripts/ci/prune-superseded-caches.mjs`).
+# Deletes the Rust caches on main that a newer entry of the same restore key (job and environment)
+# replaced, so GitHub's 10 GB limit never evicts an entry a job still wants
+# (`scripts/ci/prune-superseded-caches.mjs`).
 name: Cache prune
 
 on:
