@@ -15,7 +15,7 @@ import { FIXTURE_VAULT } from "./fixture-vault";
 import { seedFirstRunSeen } from "./first-run-seed";
 import { dogfoodVaultFiles } from "./map/dogfood-vault-files";
 import { serveSourceText, type SourceTextAnswer, type SourceTextRequest } from "../../scripts/design/look/source-text-program.mjs";
-import { serveLayoutProgram, type LayoutAnswer } from "../../scripts/design/look/layout-program.mjs";
+import { serveFakeLayoutCommand, type FakeLayoutWindow } from "./fake-layout-command";
 
 /**
  * The faked app runtime: the installed app's native bridge (`window.__TAURI_INTERNALS__`) answered
@@ -76,11 +76,8 @@ import { serveLayoutProgram, type LayoutAnswer } from "../../scripts/design/look
  * starts (`scripts/design/look/source-text-program.mjs`). Nothing here reads a source. Without the
  * program, or with one older than its sources, the test fails with the command that builds it.
  *
- * The Flat map's layout: `open_vault_layout` is answered by the app's own Rust code too, one
- * `site-data layout` process per request (`scripts/design/look/layout-program.mjs`), and refused as
- * the command refuses: `layout-malformed` past 8 MiB or for bytes the wire refuses, `cancelled`
- * for a number at or below one this page already sent and for a request a newer one outdated
- * before its answer, `layout-failed` when no finite picture came out. A spec holds every layout
+ * The Flat map's layout: `open_vault_layout` is answered by the app's own Rust code too, as every
+ * fake answers it (`fake-layout-command.ts`). A spec holds every layout
  * answer with `holdDesktopReads(page, [FLAT_LAYOUTS])` and makes them fail with
  * `refuseDesktopLayouts`.
  *
@@ -294,7 +291,7 @@ export async function installDesktopRailRuntime(
 ): Promise<void> {
   await seedFirstRunSeen(page);
   await serveSourceText(page);
-  await serveLayoutProgram(page);
+  await serveFakeLayoutCommand(page);
   const served = options.replaceFixture ? { ...extraFiles } : { ...FIXTURE_VAULT, ...extraFiles };
   const proposed = options.proposeSources ? documentsTheWalkProposes(served) : [];
   const externalFiles = {
@@ -516,7 +513,6 @@ export async function installDesktopRailRuntime(
         size: bytesOf(folder, path)?.length ?? 0,
       });
       let failWrites: RegExp[] = [];
-      let layoutRefusal: string | null = null;
       const refusedWrite = (path: string): Promise<never> | null =>
         failWrites.some((pattern) => pattern.test(path)) ? Promise.reject(new Error(`QA write denied: ${path}`)) : null;
       const folderRootOf = (args: Record<string, unknown>) => (typeof args.rootPath === "string" ? args.rootPath : root);
@@ -586,9 +582,6 @@ export async function installDesktopRailRuntime(
         },
         failWrites: (patterns: string[]) => {
           failWrites = patterns.map((pattern) => new RegExp(pattern));
-        },
-        refuseLayouts: (code: string | null) => {
-          layoutRefusal = code;
         },
         offer: (offered: { path: string; relativePath: string }[]) => {
           for (const file of offered) rememberOffer(file.path, file.relativePath);
@@ -718,38 +711,14 @@ export async function installDesktopRailRuntime(
         return results;
       };
 
-      /**
-       * `open_vault_layout` as `src-tauri/src/open_vault/layout.rs` answers it: the body's size and
-       * head first, then its number against this page's newest (a reload forgets them, as the
-       * app does), then the app's Rust layout; a newer request outdates this one until it answers.
-       */
-      const LAYOUT_REQUEST_BYTES_MAX = 8 * 1024 * 1024;
-      const LAYOUT_WIRE_VERSION = 1;
-      let newestLayout = 0;
-      const base64Of = (bytes: Uint8Array) => {
-        let text = "";
-        for (let at = 0; at < bytes.length; at += 0x8000) text += String.fromCharCode(...bytes.subarray(at, at + 0x8000));
-        return btoa(text);
-      };
-      const layOut = async (args: unknown): Promise<ArrayBuffer> => {
-        // A command fails with a string, not an Error, as the native bridge delivers it.
-        const body = ArrayBuffer.isView(args) ? new Uint8Array(args.buffer, args.byteOffset, args.byteLength) : null;
-        if (!body || body.byteLength > LAYOUT_REQUEST_BYTES_MAX || body.byteLength < 5 || body[0] !== LAYOUT_WIRE_VERSION) {
-          return Promise.reject("layout-malformed");
-        }
-        const number = new DataView(body.buffer, body.byteOffset + 1, 4).getUint32(0, true);
-        if (number <= newestLayout) return Promise.reject("cancelled");
-        newestLayout = number;
-        const answered = await afterHeldReads([input.layoutHold], () =>
-          layoutRefusal === null
-            ? (window as unknown as { __askLayoutProgram: (body: string) => Promise<LayoutAnswer> }).__askLayoutProgram(base64Of(body))
-            : Promise.resolve({ error: layoutRefusal } as LayoutAnswer),
+      /** `open_vault_layout` (`fake-layout-command.ts`), held with the paths and slowed as every answer is. */
+      const layOut = (args: unknown): Promise<ArrayBuffer> =>
+        (window as unknown as FakeLayoutWindow).__fakeLayoutCommand.layOut(args, (ask) =>
+          afterHeldReads([input.layoutHold], ask).then(async (answered) => {
+            await slow(null);
+            return answered;
+          }),
         );
-        await slow(null);
-        if (number !== newestLayout) return Promise.reject("cancelled");
-        if ("error" in answered) return Promise.reject(answered.error);
-        return Uint8Array.from(atob(answered.ok), (character) => character.charCodeAt(0)).buffer;
-      };
 
       /** `read_vault_text_files` answers framed bytes; see `src/shared/lib/vault-folder/vault-text-frames.ts`. */
       const textFrames = (reads: { relativePath: string; text: string | null; error: string | null; lastModified: number }[]): ArrayBuffer => {
@@ -1399,7 +1368,6 @@ interface DesktopFakeWindow {
     pickSourceFiles(paths: string[]): void;
     addExternal(path: string, value: string | { bytes: number[] }): void;
     failWrites(patterns: string[]): void;
-    refuseLayouts(code: LayoutRefusalCode | null): void;
     offer(files: { path: string; relativePath: string }[]): void;
     emit(event: string, payload: unknown): void;
   };
@@ -1495,7 +1463,7 @@ export async function refuseDesktopWrites(page: Page, patterns: readonly RegExp[
  * a call with `null`; numbering, holds and latency stay as they are.
  */
 export async function refuseDesktopLayouts(page: Page, code: LayoutRefusalCode | null): Promise<void> {
-  await page.evaluate((refusal) => (window as unknown as DesktopFakeWindow).__desktopFake.refuseLayouts(refusal), code);
+  await page.evaluate((refusal) => (window as unknown as FakeLayoutWindow).__fakeLayoutCommand.refuse(refusal), code);
 }
 
 /** One folder the app has opened before, as its recent list records it. */
