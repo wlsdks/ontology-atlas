@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { scopeFindings, scopeHookKey } from './scope-findings';
-import { testFile, testHook, testScopes } from './test-scopes';
+import { testFile, testHook, testScopes } from './scope-cases.fixture';
 
 const isGuardrailEvent = (event: string) => event === 'PreToolUse';
 

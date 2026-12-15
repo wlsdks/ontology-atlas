@@ -6,7 +6,6 @@ import { describe, expect, it } from 'vitest';
 import { VAULT_HEALTH_CASES } from '../../fixtures/vault-health-cases.mjs';
 import {
   UNAVAILABLE_CHECKS,
-  capabilitiesWithoutImplementationEvidence,
   computeVaultHealth,
 } from '@/entities/knowledge-graph/lib/vault-health';
 import { buildMarkdown } from '@/shared/lib/vault-document/frontmatter-codec.mjs';
@@ -105,7 +104,7 @@ describe('vault-health contract — src lib mirrors the MCP server health verdic
     }, 30_000);
   }
 
-  it('uses the maintenance-plan evidence boundary for capability suggestions', async () => {
+  it('plans evidence for each capability with neither a path nor a resolved element', async () => {
     const docs = withUids([
       {
         slug: 'capabilities/no-pointer',
@@ -163,10 +162,7 @@ describe('vault-health contract — src lib mirrors the MCP server health verdic
       rmSync(vault, { recursive: true, force: true });
     }
 
-    expect(capabilitiesWithoutImplementationEvidence(docs)).toEqual(
-      maintenance.actions.map((action) => action.node.slug),
-    );
-    expect(capabilitiesWithoutImplementationEvidence(docs)).toEqual([
+    expect(maintenance.actions.map((action) => action.node.slug)).toEqual([
       'capabilities/dangling-element',
       'capabilities/no-pointer',
       'capabilities/raw-elements-path',

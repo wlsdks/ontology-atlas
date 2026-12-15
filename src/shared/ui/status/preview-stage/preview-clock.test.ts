@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import { ARRIVE_LEAD_MS, BEAT, PREVIEW_BUDGET_MS, PREVIEW_SPRING, landedBy, runEnd, runShift } from './preview-clock';
+import { ARRIVE_LEAD_MS, BEAT, PREVIEW_SPRING, landedBy, runEnd, runShift } from './preview-clock';
+
+/** Everything a specimen moves runs and is still by then: arrive, assemble, rest. */
+const PREVIEW_BUDGET_MS = 2500;
 import { SPECIMENS } from './specimens/registry';
 
 const timeline = { end: 1200 };

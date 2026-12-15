@@ -16,7 +16,7 @@ import { admitNamesAt } from "../../../flat-graph/names";
 import { domainTitleBlocks, hubBlockReachPx } from "../../../flat-graph/names/titles";
 import { stepScale, zoomStep } from "../../../flat-graph/names/zoom-step";
 import { domainStarIds, domainStarRooms, openRadiusPx } from "../../../flat-graph/open-star";
-import { buildFlatGraphScene } from "../../../flat-graph/scene";
+import { buildFlatGraphScene } from "../../../flat-graph/drained-layout.fixture";
 import { resolveFlatGraphTokens } from "../../../flat-graph/tokens";
 import {
   directRelations, readContainmentTree, rollDirectedDomainFlows, rollDomainDependencies, rollRelatesCapabilityPairs,

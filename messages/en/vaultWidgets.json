@@ -38,7 +38,6 @@
     "yearsAgo": "{count}y ago"
   },
   "projectDrawer": {
-    "ariaLabelFallback": "Project details",
     "ariaLabelWithName": "{name} details",
     "closeAriaLabel": "Close",
     "categoryProject": "Project",

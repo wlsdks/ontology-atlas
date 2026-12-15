@@ -117,15 +117,6 @@ export function createSummaryStalenessScan(slug: string) {
   };
 }
 
-export function summaryStalenessOf(revisions: readonly NodeRevision[]): SummaryStaleness | null {
-  if (revisions.length < 2) return null;
-  const scan = createSummaryStalenessScan(revisions[0].slug);
-  for (const revision of revisions) {
-    if (scan.push(revision)) break;
-  }
-  return scan.finish();
-}
-
 /** Floored at 1 so a real lag never reads as zero. */
 export function daysBehind(staleness: SummaryStaleness): number {
   return Math.max(1, Math.round(staleness.behindByMs / DAY_MS));

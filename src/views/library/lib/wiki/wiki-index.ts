@@ -87,10 +87,6 @@ function notInFuture(ms: number, nowMs: number): number {
   return Number.isFinite(ms) && ms <= nowMs + CLOCK_SKEW_MS ? ms : Number.NaN;
 }
 
-export function parseWrittenAt(compiledAt: string | null, nowMs: number): number {
-  return compiledAt ? notInFuture(parseCompiledAt(compiledAt), nowMs) : Number.NaN;
-}
-
 /** The first folder under `wiki/`, or null for a page at its top. */
 function firstFolder(slug: string): string | null {
   if (!slug.startsWith(WIKI_PREFIX)) return null;

@@ -7,7 +7,7 @@ import type { PublicPullInventory as Inventory, PublicPullVersion } from '@/shar
 
 const bridge = vi.hoisted(() => ({ repositories: vi.fn(), read: vi.fn() }));
 vi.mock('use-intl', () => ({ useLocale: () => 'en', useTranslations: () => (key: string) => key }));
-vi.mock('@/shared/lib/git/tauri-pr-inventory', () => ({ publicPullRepositories: bridge.repositories, readPublicPulls: bridge.read, invalidateNativePublicPullOriginals: vi.fn(), isNativePublicPullOriginal: () => true }));
+vi.mock('@/shared/lib/git/tauri-pr-inventory', () => ({ publicPullRepositories: bridge.repositories, readPublicPulls: bridge.read }));
 vi.mock('./sources/OriginalSourceBody', () => ({ OriginalSourceBody: ({ source }: { source: { text: string } }) => <div>{source.text}</div> }));
 import { PublicPullInventory } from './PublicPullInventory';
 

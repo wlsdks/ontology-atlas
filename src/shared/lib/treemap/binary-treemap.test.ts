@@ -1,12 +1,15 @@
 import { describe, expect, it } from "vitest";
 
-import { binaryTreemap, fitTreemap, insetForGap, type Box, type TreemapItem } from "./binary-treemap";
+import { compareTreemapItems, fitTreemap, insetForGap, partitionInOrder, type Box, type TreemapItem } from "./binary-treemap";
 
 const BOX: Box = { x: 0, y: 0, width: 900, height: 600 };
 
 function items(values: readonly number[]): TreemapItem<number>[] {
   return values.map((value, index) => ({ value, key: `item-${String(index).padStart(3, "0")}`, data: index }));
 }
+
+/** The partition of items sorted largest first, ties by key: what `fitTreemap` lays out when every item fits. */
+const binaryTreemap = <T,>(list: readonly TreemapItem<T>[], box: Box) => partitionInOrder([...list].sort(compareTreemapItems), box);
 
 const area = (rect: { width: number; height: number }) => rect.width * rect.height;
 

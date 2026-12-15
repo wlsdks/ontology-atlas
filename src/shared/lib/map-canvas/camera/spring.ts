@@ -10,9 +10,6 @@
  */
 export const MAX_FRAME_DELTA_SECONDS = 0.05;
 
-/** `ω·dt` at or above this diverges (measured); the contract test measures headroom against it. */
-export const SPRING_STABILITY_LIMIT = 1.0;
-
 export interface SpringAxisState {
   value: number;
   /** Current velocity, in value-units per second. */

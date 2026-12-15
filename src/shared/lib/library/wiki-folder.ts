@@ -82,13 +82,11 @@ export interface WikiFolderFacts {
 }
 
 /**
- * What one version of a page gives every later judgement. The MCP fields: `codes` are the distinct
- * codes `validateWikiPage` reports with neither `knownSources` nor `nodes`, and `describes` and the
- * distinct cited paths are checked per call. `head` and `tail` are this twin's own: the problems no
- * folder input changes, so a page's problem list is rebuilt without its text.
+ * What one version of a page gives every later judgement: `describes` and the distinct cited paths
+ * are checked per call; `head` and `tail` are the problems no folder input changes, so a page's
+ * problem list is rebuilt without its text.
  */
 export interface WikiPageFacts extends WikiFolderFacts {
-  readonly codes: readonly string[];
   readonly describes: readonly string[];
   readonly citations: readonly string[];
   readonly head: readonly WikiProblem[];
@@ -112,20 +110,6 @@ function wikiFolderFacts(text: string, body: string, frontmatter: Record<string,
   return { sources: [...new Set(readDeclaredSources(frontmatter))], links, linkLines };
 }
 
-/** One frozen list per distinct code sequence: tens of thousands of pages share a handful. */
-const sharedCodeLists = new Map<string, readonly string[]>();
-
-function sharedCodeList(codes: string[]): readonly string[] {
-  if (codes.length === 0) return NONE;
-  const key = codes.join('\n');
-  let list = sharedCodeLists.get(key);
-  if (!list) {
-    list = Object.freeze(codes);
-    sharedCodeLists.set(key, list);
-  }
-  return list;
-}
-
 /** `values` copied out of the page text in one pass, so kept facts keep none of it alive. */
 function detachedList<T>(values: readonly T[]): readonly T[] {
   return values.length === 0 ? NONE : structuredClone(values);
@@ -141,12 +125,7 @@ export function wikiPageFacts(raw: string): WikiPageFacts {
   const { head, tail } = pageOwnProblems(text, frontmatter, body);
   const citations = distinctCitedPaths(body);
   const { sources, links, linkLines } = wikiFolderFacts(text, body, frontmatter);
-  const codes: string[] = [];
-  for (const { code } of [...head, ...tail, ...citationTargetProblems(citations, sources, null)]) {
-    if (!codes.includes(code)) codes.push(code);
-  }
   return {
-    codes: sharedCodeList(codes),
     describes: detachedList(readDescribes(frontmatter.describes)),
     citations: detachedList(citations),
     sources: detachedList(sources),
@@ -174,27 +153,6 @@ export function wikiPageProblems(facts: WikiPageFacts, options: WikiJudgeOptions
     ? citationTargetProblems(facts.citations, facts.sources, knownSourceSet(options.knownSources))
     : NONE;
   return [...facts.head, ...describes, ...facts.tail, ...cited];
-}
-
-/** The distinct codes `validateWikiPage(raw, options)` reports, in no promised order. The list may be shared: never edit it. */
-export function wikiPageCodes(facts: WikiPageFacts, options: WikiJudgeOptions = {}): readonly string[] {
-  let codes = facts.codes;
-  const add = (code: string) => {
-    if (!codes.includes(code)) codes = [...codes, code];
-  };
-  if (options.nodes !== undefined && options.nodes !== null && facts.describes.length > 0) {
-    const index = wikiNodeIndexOf(options.nodes);
-    const namesNoConcept = (entry: string) => {
-      const resolved = index.resolve(entry);
-      return !(typeof resolved === 'object' && resolved.node);
-    };
-    if (facts.describes.some(namesNoConcept)) add('describes-target-missing');
-  }
-  if (options.knownSources && facts.citations.length > 0) {
-    const known = knownSourceSet(options.knownSources)!;
-    if (facts.citations.some((path) => !known.has(path))) add('citation-target-missing');
-  }
-  return codes;
 }
 
 export interface WikiFolderJudgement {

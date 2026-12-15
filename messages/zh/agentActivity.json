@@ -31,7 +31,6 @@
   "toolLabel": "工具",
   "historyTitle": "近期历史",
   "inboxFooter": "运行了什么、你允许或拒绝了什么，只记录在此文件夹内，不会外传。",
-  "receiptTitle": "工作结果",
   "receiptResult": {
     "pending": "等待运行",
     "completed": "已完成",

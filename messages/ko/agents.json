@@ -59,14 +59,9 @@
       "copyConfigName": "설정 복사: {agent}의 {path}에 붙여 넣어요"
     },
     "line": {
-      "chatHere": "앱 안에서 바로 대화해요",
-      "mcpOnly": "MCP로만 연결해요",
-      "signInFirst": "로그인하면 앱 안에서 대화해요",
       "found": "이 컴퓨터에서 찾았어요",
       "notFound": "이 컴퓨터에서 못 찾음",
-      "cantRun": "이 컴퓨터에서 아직 실행 못 해요",
-      "detecting": "이 컴퓨터에서 찾는 중",
-      "terminalOnly": "자기 터미널에서 써요"
+      "detecting": "이 컴퓨터에서 찾는 중"
     },
     "server": {
       "title": "이 폴더의 MCP 서버",

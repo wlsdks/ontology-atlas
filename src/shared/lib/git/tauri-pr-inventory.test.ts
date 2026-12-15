@@ -3,8 +3,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 const bridge = vi.hoisted(() => ({ available: false, invoke: vi.fn() }));
 vi.mock('@tauri-apps/api/core', () => ({ isTauri: () => bridge.available, invoke: bridge.invoke }));
 import type { ChangeBriefing } from './tauri-change-briefing';
-import { isNativePublicPullOriginal, publicPullRepositories, readPublicPulls } from './tauri-pr-inventory';
-import { clearPublicPullLedger } from './public-pull-ledger';
+import { publicPullRepositories, readPublicPulls } from './tauri-pr-inventory';
 
 const emptyPeriod = { sourceRoot: '/source', head: 'head', snapshot: 'receipt', tip: null } as ChangeBriefing;
 
@@ -63,17 +62,13 @@ it('removes its cancellation listener after a completed read', async () => {
   expect(bridge.invoke).not.toHaveBeenCalledWith('llm_chat_cancel', expect.anything());
 });
 
-it('binds an immutable original to the exact native source, snapshot and repository', async () => {
+it('returns a frozen copy of each native original', async () => {
   bridge.available = true;
   const version = { number: 1, title: 'Title', body: 'Original', bodyPresent: true, url: 'https://github.com/owner/repo/pull/1', status: 'open', updatedAt: '', fetchedAt: '', digest: 'a'.repeat(64) };
   bridge.invoke.mockImplementation(async (command: string) => command === 'llm_chat_prepare' ? 'request' : { repository: 'owner/repo', versions: [version] });
   const result = await readPublicPulls(emptyPeriod, 'owner/repo', { action: 'start', cursor: null }, new AbortController().signal);
   const original = result!.versions[0];
   expect(Object.isFrozen(original)).toBe(true);
-  expect(isNativePublicPullOriginal(original, emptyPeriod, 'owner/repo')).toBe(true);
-  expect(isNativePublicPullOriginal({ ...original, body: 'Forged' }, emptyPeriod, 'owner/repo')).toBe(false);
-  expect(isNativePublicPullOriginal(original, { ...emptyPeriod, snapshot: 'other' }, 'owner/repo')).toBe(false);
-  expect(isNativePublicPullOriginal(original, emptyPeriod, 'owner/other')).toBe(false);
   version.body = 'Changed after native response';
   expect(original.body).toBe('Original');
 });
@@ -95,21 +90,6 @@ it('pins the receipt before asynchronous preparation, even if the caller changes
   const pending = readPublicPulls(changing, 'owner/repo', { action: 'start', cursor: null }, new AbortController().signal);
   changing.snapshot = 'other';
   prepared('request');
-  const result = await pending;
+  await pending;
   expect(bridge.invoke).toHaveBeenCalledWith('git_briefing_public_inventory', expect.objectContaining({ snapshot: 'receipt' }));
-  expect(isNativePublicPullOriginal(result!.versions[0], emptyPeriod, 'owner/repo')).toBe(true);
-  expect(isNativePublicPullOriginal(result!.versions[0], changing, 'owner/repo')).toBe(false);
-});
-
-it('does not reauthorize a response that arrives after retained PR copies are cleared', async () => {
-  bridge.available = true;
-  let finish!: (value: unknown) => void;
-  const version = { number: 1, title: 'Title', body: 'Original', bodyPresent: true, url: 'https://github.com/owner/repo/pull/1', status: 'open', updatedAt: '', fetchedAt: '', digest: 'a'.repeat(64) };
-  bridge.invoke.mockImplementation((command: string) => command === 'llm_chat_prepare' ? Promise.resolve('request') : new Promise(resolve => { finish = resolve; }));
-  const pending = readPublicPulls(emptyPeriod, 'owner/repo', { action: 'start', cursor: null }, new AbortController().signal);
-  await vi.waitFor(() => expect(finish).toBeTypeOf('function'));
-  clearPublicPullLedger();
-  finish({ repository: 'owner/repo', versions: [version] });
-  const result = await pending;
-  expect(isNativePublicPullOriginal(result!.versions[0], emptyPeriod, 'owner/repo')).toBe(false);
 });

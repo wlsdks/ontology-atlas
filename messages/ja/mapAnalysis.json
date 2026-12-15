@@ -32,14 +32,12 @@
   },
   "action": {
     "mapRestHelp": "マップの会話を開きます。見積もりと開始ボタンはそこにあります。",
-    "catchUp": "新規・変更されたコードを分析",
-    "catchUpBody": "読むファイルは{files, number}件です。エージェントへの依頼は約{requests, number}回、{duration}ほどかかります。"
+    "catchUp": "新規・変更されたコードを分析"
   },
   "changed": {
     "none": "{number, number}回目の分析以降、変更されたコードファイルはありません。",
     "some": "{number, number}回目の分析以降、コードに新しいファイルが{added, number}件、変更されたファイルが{changed, number}件あります。上の割合にはまだ含まれていません。",
     "behind": "概念{count, number}件は、指しているコードが変更される前に書かれました。",
-    "unknownCommit": "変更されたファイルを数えられません。{number, number}回目の分析で読んだコミット（{commit}）がこのリポジトリの履歴にありません。",
     "noGit": "変更されたファイルを数えられません。接続されたコードフォルダはGitリポジトリではありません。"
   }
 }

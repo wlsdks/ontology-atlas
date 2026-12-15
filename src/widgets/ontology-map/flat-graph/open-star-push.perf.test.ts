@@ -13,7 +13,7 @@ import {
 import type { OntologyMapTokens } from "../tokens/read-map-tokens";
 import { paintFlatGraphFrame } from "./frame";
 import { domainStarIds } from "./open-star";
-import { buildFlatGraphScene } from "./scene";
+import { buildFlatGraphScene } from "./drained-layout.fixture";
 import { resolveFlatGraphTokens } from "./tokens";
 import { startWorkClock } from "../../../../tests/helpers/work-clock";
 

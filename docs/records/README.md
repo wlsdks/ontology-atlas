@@ -63,29 +63,20 @@ Fragments whose names start with a UUID (`po-runs`, `po-updates`, `po-policy`)
 are unordered on disk: any "latest" or "since" claim sorts by the `date`
 field, never by listing order.
 
-## Worktrees and old branches
+## Worktrees and generated output
 
 The generated `src/entities/docs-vault/data/` and `public/docs-vault/` trees are
 local build products. Commit authored documents, fragments and generator code.
 Never force-add generated mirrors. Checkout and merge hooks regenerate them
-without touching the index. Actual edits to the same implementation or current
-reference document still require an ordinary reviewed merge.
+without touching the index, so a merge never conflicts on them. Actual edits to
+the same implementation or current reference document still require an
+ordinary reviewed merge.
 
-For a branch started before this migration:
+If a frozen ledger conflicts or was edited, recover the exact historical
+baseline from the Git blob named in `docs/records/legacy.json` and convert the
+new decisions, facts or observations to fragments with the writers. Do not
+overwrite history or refresh its checksum to make a check pass.
 
-1. Save its new ledger records outside the repository and inspect its diff
-   against the branch's merge base. Preserve every independent authored change.
-2. Merge current main. Use `pnpm docs-vault:resolve-conflicts -- --dry-run` for
-   generated-only conflicts, then its write mode. It removes old generated
-   conflict entries from the index and recreates local output.
-3. If a frozen ledger conflicts or was edited, recover the exact historical
-   baseline from the Git blob named in `docs/records/legacy.json`. Convert the
-   saved new decisions/facts/observations to fragments with the writers. Do not
-   overwrite history or refresh its checksum to make a check pass.
-4. Stage the resolved authored inputs, run `pnpm checks:changed -- --run`, commit
-   and push. Open a draft PR and land with `pnpm pr:land <number>`.
-
-The resolver refuses ambiguous historical changes. It does not use an `ours`
-or `union` merge driver. Release facts, external registry captures, golden
-fixtures and accepted review evidence remain tracked because they are inputs
-or historical evidence, rather than reproducible Docs Vault output.
+Release facts, external registry captures, golden fixtures and accepted review
+evidence remain tracked because they are inputs or historical evidence, rather
+than reproducible Docs Vault output.
