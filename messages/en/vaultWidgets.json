@@ -227,6 +227,9 @@
     },
     "sidebar": {
       "treeSearchCount": "{count, plural, one {# result} other {# results}}",
+      "treeSearching": "Searching…",
+      "treeSearchFailed": "Search could not run ({code}). The list is shown without it.",
+      "treeSearchAgain": "Search again",
       "searchLabel": "Search documents",
       "searchPlaceholder": "Find by name or path",
       "clearSearch": "Clear search",

@@ -10,8 +10,7 @@ use super::protocol::{OpenVaultError, OpenVaultIdentity, RequestKind, RequestSta
 use super::search::{
     NameFilterList, NameFilterRequest, ProjectCard, ProjectRow, ProjectSource, RankProjectsReply,
     RankProjectsRequest, SearchEvidence, SearchField, SearchReply, SearchRequest, SearchRow,
-    SimilarTitleFound, SimilarTitleReply, SimilarTitleRequest, NAME_QUERY_BYTES_MAX,
-    PROJECT_CARDS_MAX, PROJECT_REQUEST_BYTES_MAX, SEARCH_LIMIT_MAX,
+    SimilarTitleFound, SimilarTitleReply, SimilarTitleRequest, SEARCH_LIMIT_MAX,
 };
 use super::snapshot::typescript::{GraphSnapshotJson, NodeKindName};
 use super::snapshot::{NodeKind, SNAPSHOT_BYTES_MAX, SNAPSHOT_FORMAT_VERSION};
@@ -61,7 +60,6 @@ fn generated_bindings() -> String {
         format!("export const SEARCH_LIMIT_MAX = {SEARCH_LIMIT_MAX};\n"),
         declaration::<NameFilterList>(&config),
         declaration::<NameFilterRequest>(&config),
-        format!("export const NAME_QUERY_BYTES_MAX = {NAME_QUERY_BYTES_MAX};\n"),
         declaration::<SimilarTitleRequest>(&config),
         declaration::<SimilarTitleFound>(&config),
         declaration::<SimilarTitleReply>(&config),
@@ -70,8 +68,6 @@ fn generated_bindings() -> String {
         declaration::<ProjectSource>(&config),
         declaration::<ProjectRow>(&config),
         declaration::<RankProjectsReply>(&config),
-        format!("export const PROJECT_CARDS_MAX = {PROJECT_CARDS_MAX};\n"),
-        format!("export const PROJECT_REQUEST_BYTES_MAX = {PROJECT_REQUEST_BYTES_MAX};\n"),
     ]
     .join("\n")
     .lines()

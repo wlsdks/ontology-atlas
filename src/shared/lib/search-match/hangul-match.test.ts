@@ -1,48 +1,28 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import {
-  findHangulMatch,
-  hangulIncludes,
-  hangulStartsWith,
-  isChosungQuery,
-  toChosung,
-} from "./hangul-match";
+import { findHangulMatch, hangulIncludes, hangulStartsWith } from "./hangul-match";
 
-describe("toChosung", () => {
-  it("reduces a syllable to its single initial consonant", () => {
-    expect(toChosung("장바구니")).toBe("ㅈㅂㄱㄴ");
-    expect(toChosung("주문서 작성")).toBe("ㅈㅁㅅ ㅈㅅ");
-    expect(toChosung("회원 탈퇴")).toBe("ㅎㅇ ㅌㅌ");
-  });
+/** The corpus Rust's parity test reads: a query, the text it was matched in, the range found. */
+interface CorpusCase {
+  query: string;
+  haystack?: number | null;
+  range?: [number, number] | null;
+}
 
-  it("leaves non-Hangul characters as they are (length preserved)", () => {
-    expect(toChosung("MCP 서버")).toBe("MCP ㅅㅂ");
-    expect(toChosung("auth-login")).toBe("auth-login");
-    expect(toChosung("결제 API v2")).toBe("ㄱㅈ API v2");
-  });
-
-  it("leaves an already isolated consonant as it is", () => {
-    expect(toChosung("ㅈㅂㄱㄴ")).toBe("ㅈㅂㄱㄴ");
-  });
-});
-
-describe("isChosungQuery", () => {
-  it("only a query made purely of isolated consonants is an initial-consonant query", () => {
-    expect(isChosungQuery("ㅈㅂㄱㄴ")).toBe(true);
-    expect(isChosungQuery("ㅈㅁㅅ ㅈㅅ")).toBe(true);
-    expect(isChosungQuery("ㄱ")).toBe(true);
-  });
-
-  it("a query mixing complete syllables, vowels or Latin is not an initial-consonant query", () => {
-    expect(isChosungQuery("장바구니")).toBe(false);
-    expect(isChosungQuery("장바ㄱ")).toBe(false);
-    expect(isChosungQuery("ㅏㅏ")).toBe(false);
-    expect(isChosungQuery("abc")).toBe(false);
-    expect(isChosungQuery("")).toBe(false);
-    expect(isChosungQuery("   ")).toBe(false);
-  });
-});
+const corpusPath = join(import.meta.dirname, "..", "..", "..", "..", "src-tauri", "crates", "name-match", "tests", "fixtures", "parity-corpus.json");
 
 describe("findHangulMatch with an initial-consonant query", () => {
+  it("leaves a query mixing syllables, vowels or Latin to the other paths", () => {
+    expect(findHangulMatch("장바구니", "ㅏㅏ")).toBeNull();
+    expect(findHangulMatch("MCP 서버", "MCP ㅅㅂ")).toBeNull();
+  });
+
+  it("reads a Latin run in the name as itself, so initials still find the Hangul part", () => {
+    expect(findHangulMatch("MCP 서버", "ㅅㅂ")).toEqual({ start: 4, end: 6 });
+    expect(findHangulMatch("결제 API v2", "ㄱㅈ")).toEqual({ start: 0, end: 2 });
+  });
+
   it("finds a name from its initial consonants alone", () => {
     expect(findHangulMatch("장바구니", "ㅈㅂㄱㄴ")).toEqual({ start: 0, end: 4 });
     expect(findHangulMatch("주문서 작성", "ㅈㅁㅅ")).toEqual({ start: 0, end: 3 });
@@ -155,5 +135,25 @@ describe("NFD input", () => {
       end: 4,
     });
     expect(hangulIncludes("장바구니", "ㅈㅂㄱㄴ".normalize("NFD"))).toBe(true);
+  });
+});
+
+describe("the parity corpus Rust answers", () => {
+  it("finds every range the Rust copy is held to", () => {
+    const corpus = JSON.parse(readFileSync(corpusPath, "utf8")) as {
+      texts: string[];
+      queries: CorpusCase[];
+      addedQueries: CorpusCase[];
+    };
+    const cases = [...corpus.queries, ...corpus.addedQueries].filter(
+      (entry): entry is CorpusCase & { haystack: number } => typeof entry.haystack === "number",
+    );
+    expect(cases).toHaveLength(1221);
+    const differing = cases.flatMap((entry) => {
+      const found = findHangulMatch(corpus.texts[entry.haystack] ?? "", entry.query);
+      const range = found ? [found.start, found.end] : null;
+      return JSON.stringify(range) === JSON.stringify(entry.range ?? null) ? [] : [{ query: entry.query, range, expected: entry.range }];
+    });
+    expect(differing).toEqual([]);
   });
 });

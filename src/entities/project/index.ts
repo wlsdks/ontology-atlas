@@ -36,5 +36,3 @@ export { topologyFocusAddress, topologyProjectAddress, topologyProjectNodeAddres
 export { ProjectCard } from "./ui/ProjectCard";
 export { ProjectMetaGrid } from "./ui/ProjectMetaGrid";
 export { projectDisplayName, projectHasDisplayName, readDisplayNames } from "./lib/display-name";
-export { rankProjectMatches } from "./lib/match-projects";
-export type { ProjectMatchSource } from "./lib/match-projects";

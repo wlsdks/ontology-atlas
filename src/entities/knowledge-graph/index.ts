@@ -91,8 +91,8 @@ export {
   MEANINGFUL_ONTOLOGY_KINDS,
   flattenTree,
   filterTreeByNodeIds,
-  filterTreeByQuery,
-  countMatchingTreeNodes,
+  filterTreeByMatches,
+  countMatchedTreeNodes,
   isGraphDrawnKind,
 } from "./lib/ontology-tree";
 export type {

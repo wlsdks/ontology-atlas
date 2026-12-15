@@ -1,58 +1,36 @@
-import { findNameMatch, idSearchText, normalizeForMatch } from "@/shared/lib/search-match/node-name-match";
-import type { KnowledgeGraphNode } from "../../model";
 import type { OntologyTreeNode } from "./ontology-tree-node";
 
 /**
- * Whether a node's names or id slug match a `normalizeForMatch` query, by the `⌘K` palette's rule
- * (`findNameMatch`, `idSearchText`), so INDEX and the palette answer the same typing alike.
+ * How many rows of the tree are among the concepts a name search matched; ancestors kept for
+ * structure are not counted. O(n) over the tree.
  */
-export function knowledgeNodeMatchesQuery(
-  node: KnowledgeGraphNode,
-  normalizedQuery: string,
-): boolean {
-  if (normalizedQuery === "") return false;
-  if (findNameMatch(node, normalizedQuery)) return true;
-  const id = idSearchText(node.id, normalizedQuery);
-  return id !== null && normalizeForMatch(id).includes(normalizedQuery);
-}
-
-/** Matching nodes only, not ancestors kept for structure; 0 for an empty query. */
-export function countMatchingTreeNodes(
+export function countMatchedTreeNodes(
   roots: readonly OntologyTreeNode[],
-  query: string,
+  matchedIds: ReadonlySet<string>,
 ): number {
-  const normalizedQuery = normalizeForMatch(query);
-  if (normalizedQuery === "") return 0;
   let count = 0;
   const walk = (node: OntologyTreeNode): void => {
-    if (knowledgeNodeMatchesQuery(node.node, normalizedQuery)) count += 1;
+    if (matchedIds.has(node.node.id)) count += 1;
     for (const child of node.children) walk(child);
   };
   for (const root of roots) walk(root);
   return count;
 }
 
-/** Keeps matches, their ancestors and all their descendants in one O(n) pass; an empty query returns the roots. */
-export function filterTreeByQuery(
+/**
+ * Folds the tree to the concepts a name search matched (Rust answers the set): each match with
+ * every descendant, and the ancestors that lead to it. One O(n) pass.
+ */
+export function filterTreeByMatches(
   roots: readonly OntologyTreeNode[],
-  query: string,
+  matchedIds: ReadonlySet<string>,
 ): OntologyTreeNode[] {
-  const normalizedQuery = normalizeForMatch(query);
-  if (normalizedQuery === "") return roots.slice();
-
   function visit(node: OntologyTreeNode): OntologyTreeNode | null {
-    const matches = knowledgeNodeMatchesQuery(node.node, normalizedQuery);
+    if (matchedIds.has(node.node.id)) return { ...node, children: node.children };
     const filteredChildren = node.children
       .map(visit)
       .filter((c): c is OntologyTreeNode => c !== null);
-
-    if (matches) {
-      return { ...node, children: node.children };
-    }
-    if (filteredChildren.length > 0) {
-      return { ...node, children: filteredChildren };
-    }
-    return null;
+    return filteredChildren.length > 0 ? { ...node, children: filteredChildren } : null;
   }
 
   return roots

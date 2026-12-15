@@ -3,6 +3,9 @@
  * vault: a query of consonant initials, spaces ignored on both sides; and a last syllable the IME
  * has not finished, whose keys are a jamo prefix of the syllable plus the next one's initial (a
  * two-set keyboard shows that initial as a final). Ranges index the haystack's NFC form.
+ *
+ * Only the mark inside a row already drawn and the fixed settings list read it; Rust ranks and
+ * filters the folder (`name_match::hangul`), and both copies answer the committed parity corpus.
  */
 
 const SYLLABLE_FIRST = 0xac00;
@@ -83,7 +86,7 @@ function jamoOf(char: string): string[] {
  * left alone. Length is preserved one-for-one so an index into the result is an
  * index into the input.
  */
-export function toChosung(value: string): string {
+function toChosung(value: string): string {
   let out = "";
   for (const char of value) {
     const code = char.codePointAt(0) ?? 0;
@@ -92,15 +95,7 @@ export function toChosung(value: string): string {
   return out;
 }
 
-/**
- * Nobody types the space between words reduced to initials, so neither side keeps it;
- * `findHangulMatch` keeps its own map back for highlighting.
- */
-export function chosungKey(value: string): string {
-  return toChosung(value).replace(/ /g, "");
-}
-
-export function isChosungQuery(value: string): boolean {
+function isChosungQuery(value: string): boolean {
   let sawConsonant = false;
   for (const char of value) {
     if (char === " ") continue;
@@ -131,7 +126,7 @@ function prefixReach(target: string, next: string, prefix: string): 0 | 1 | 2 {
   return prefixJamo.length > ownKeys ? 2 : 1;
 }
 
-export function containsHangul(value: string): boolean {
+function containsHangul(value: string): boolean {
   for (const char of value) {
     const code = char.codePointAt(0) ?? 0;
     // Syllables, plus the compatibility-jamo block an IME emits mid-syllable.
