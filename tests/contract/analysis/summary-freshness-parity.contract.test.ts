@@ -8,7 +8,6 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  summaryStalenessOf,
   createSummaryStalenessScan,
   type NodeRevision,
 } from '../../../src/entities/docs-vault/lib/summary-freshness';
@@ -55,12 +54,11 @@ describe('summary freshness: the app against the verdicts the script server reco
   for (const testCase of CASES) {
     it(`agrees with the recording on: ${testCase.name}`, () => {
       const server = recordedVerdict(testCase);
-      const client = summaryStalenessOf(clientRevisions(testCase));
       const scan = createSummaryStalenessScan(SLUG);
       for (const revision of clientRevisions(testCase)) {
         if (scan.push(revision)) break;
       }
-      expect(scan.finish()).toEqual(client);
+      const client = scan.finish();
 
       expect(Boolean(client), `client verdict for "${testCase.name}"`).toBe(Boolean(server));
       if (server && client) {

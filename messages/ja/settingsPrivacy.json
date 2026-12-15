@@ -38,7 +38,6 @@
     "connectors": "MCPサーバ",
     "git-remote": "Gitのプッシュ・プル・フェッチ",
     "coding-tools": "コーディングエージェント",
-    "website-files": "Webサイトのファイル",
     "git-pr-descriptions": "GitHub PRの説明の取得",
     "vector-model": "意味検索モデルのダウンロード"
   },

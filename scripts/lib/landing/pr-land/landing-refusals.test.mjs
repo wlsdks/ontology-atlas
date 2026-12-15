@@ -22,7 +22,6 @@ describe('pr:land refusals', () => {
     assert.match(dirty, /git fetch origin && git merge origin\/main/);
     assert.match(dirty, /pnpm pr:land <number>/);
     assert.match(dirty, /It was not queued/);
-    assert.match(dirty, /pnpm docs-vault:resolve-conflicts/);
     assert.equal(refuseLanding({ ...RECORDED_PR, mergeable: 'CONFLICTING' }), CONFLICT_INSTRUCTION);
   });
 

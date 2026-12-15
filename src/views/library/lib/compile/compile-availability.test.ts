@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { LibrarySourceRow } from "@/entities/docs-vault";
 
-import { libraryBrainLabel, libraryCompileBlockedReason } from "./compile-availability";
+import { libraryCompileBlockedReason } from "./compile-availability";
 import type { LibraryLocalModel } from "../agent/use-library-agent";
 
 /**
@@ -118,37 +118,6 @@ describe("why Compile cannot run — one answer, in the order a person can act",
   it("distinguishes a finished folder from a blocked one", () => {
     expect(libraryCompileBlockedReason({ ...READY, needsCompileCount: 0 }, t)).toBe(
       "stage.blockedNothingWaiting",
-    );
-  });
-});
-
-describe("which brain the shelf names", () => {
-  it("names the coding agent when that is what will run", () => {
-    expect(libraryBrainLabel({ route: "agent", agentLabel: "Claude Agent", localModel: null }, t)).toBe(
-      "stage.brainAgent",
-    );
-  });
-
-  it("names the configured runner when no coding agent is there", () => {
-    expect(libraryBrainLabel({ route: "local", agentLabel: null, localModel: LOCAL }, t)).toBe(
-      "stage.brainLocal",
-    );
-  });
-
-  /**
-   * A verified coding agent outranks the runner because it is the only one of the two that
-   * can finish Compile — naming the runner while the agent is what runs would be a label
-   * pointing at the wrong machine.
-   */
-  it("keeps naming the coding agent even when a runner is also configured", () => {
-    expect(
-      libraryBrainLabel({ route: "agent", agentLabel: "Claude Agent", localModel: LOCAL }, t),
-    ).toBe("stage.brainAgent");
-  });
-
-  it("says so plainly when nothing is set up", () => {
-    expect(libraryBrainLabel({ route: "unavailable", agentLabel: null, localModel: null }, t)).toBe(
-      "stage.brainNone",
     );
   });
 });

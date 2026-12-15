@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { clusterRadius, clusterVolumeAnchors } from './cluster-volume';
-import { buildDomeModel } from '../model-build';
+import { buildDomeModel } from '../dome-model.fixture';
 import { DOME_PITCH_DEFAULT, DOME_YAW_DEFAULT } from '../camera/orbit';
 import type { DomeInputNode } from '../dome-shapes';
 

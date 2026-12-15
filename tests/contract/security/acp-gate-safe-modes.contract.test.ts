@@ -3,11 +3,10 @@ import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import {
-  keepGateSafeModes,
-  readSessionChoices,
-  type AcpChoice,
-} from '@/features/acp-session/model/session-choices/acp-session-choices';
+import { readSessionChoices, type AcpChoice } from '@/features/acp-session/model/session-choices/acp-session-choices';
+import { partitionModes } from '@/features/acp-session/model/session-choices/mode-safety';
+
+const keepGateSafeModes = (modes: AcpChoice[]): AcpChoice[] => partitionModes(modes).offered;
 
 /**
  * Modes that let tool use through without `session/request_permission` are never offered; `dontAsk`

@@ -1,7 +1,5 @@
 import { planStubs, stubCandidates, type Stub, type StubPlan } from "./flow/stubs";
-export { fanAngles } from "./flow/stubs";
 import { flowHeadSize } from "./flow/arrow-size";
-export { flowHeadSize } from "./flow/arrow-size";
 import { quadAt, quadLength, trimmedPiece, overlaps, inside } from "./flow/geometry";
 import { createBranchRouter, type BranchRouter } from "./branches/routes";
 import { NUMERAL_FONT_PX, numeralFont, scaledLabelFont, scaledLabelFontSize, tabularWidth } from "../render/labels";

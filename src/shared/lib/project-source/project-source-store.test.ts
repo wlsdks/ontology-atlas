@@ -7,10 +7,10 @@ import {
 } from "./project-source-receipt";
 import {
   PROJECT_SOURCES_VAULT_FILE,
-  createMemoryProjectSourceStore,
   createProjectSourceStore,
   createVaultFileProjectSourceStore,
 } from "./project-source-store";
+import { createMemoryProjectSourceStore } from "./project-source-store.fixture";
 import { VAULT_SIDECAR_DIR } from "../vault-folder/vault-sidecar";
 
 function createFakeVaultHandle(options: { readOnly?: boolean } = {}) {

@@ -102,10 +102,6 @@
       "title": "目次にないメモ",
       "problem": "{note}は{date}に最後に変更され、目次にないためClaude Codeはセッション開始時に読みません。適用する前に下で読んでください。"
     },
-    "staleNote": {
-      "title": "なくなったファイルについてのメモ",
-      "problem": "{note}が参照するファイルはすべてなくなりました：{paths}。"
-    },
     "waitTurns": {
       "title": "確認を繰り返さず、通知を一度待つ",
       "problem": "{sessions, plural, other {#件のセッション}}で、エージェントは処理の終了を待つか、終わったかを確認するだけのターンを{turns, plural, other {#回}}使いました。最も多いセッションでは{largest}です。そのたびに会話全体を読み直しています。合計{tokens}。",
@@ -265,7 +261,6 @@
     "watching": "観察中 · 15セッション中{count}",
     "edited": "自分で編集",
     "honesty": "前と後は自分のセッション同士の比較で、統制された実験ではありません。作業のほかの変化もこの数値を動かします。正確なのはセッション開始時のバイト数だけです。",
-    "weeklyTitle": "自分のセッションの数値、週ごと · 低いほど良い",
     "startingPoint": "最初の点検の前",
     "week": "{date}の週",
     "beforeAfter": "{before} → {after}",

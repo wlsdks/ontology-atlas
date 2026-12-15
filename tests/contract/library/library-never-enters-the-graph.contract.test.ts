@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 
-import { buildLocalManifest } from '@/entities/docs-vault/lib/local-manifest/build-local-manifest';
+import { buildLocalManifest } from '@/entities/docs-vault/lib/local-manifest/build-local-manifest.fixture';
 import { deriveOntologyFromVault } from '@/entities/docs-vault/lib/derive-ontology-from-vault';
 
 /**
