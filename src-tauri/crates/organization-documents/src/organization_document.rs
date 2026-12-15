@@ -582,4 +582,38 @@ mod tests {
         let read = read_on_a_small_stack(DOCUMENT.into()).unwrap();
         assert_eq!(read.claims().len(), 2);
     }
+
+    /// Nine anchors, each a list of nine aliases of the one before: 9^9 nodes once expanded.
+    fn alias_bomb() -> String {
+        let mut text = String::from("---\nl0: &l0 [lol, lol, lol, lol, lol, lol, lol, lol, lol]\n");
+        for level in 1..9 {
+            let aliases = vec![format!("*l{}", level - 1); 9].join(", ");
+            text.push_str(&format!("l{level}: &l{level} [{aliases}]\n"));
+        }
+        text.push_str("---\n");
+        text
+    }
+
+    /// saphyr 0.4.1 sets no nesting limit and its alias budget can be bypassed; until a release
+    /// fixes both, the event pre-check must refuse these before `MarkedYaml` builds anything.
+    #[test]
+    fn ten_thousand_levels_and_an_alias_bomb_are_refused_before_saphyr_loads_them() {
+        let block = format!("---\nclaims:\n{}x\n---\n", "- ".repeat(10_000));
+        let flow = format!(
+            "---\nclaims: {}x{}\n---\n",
+            "{a: ".repeat(10_000),
+            "}".repeat(10_000)
+        );
+        for (text, refusal) in [
+            (block, Unreadable::TooDeep),
+            (flow, Unreadable::TooDeep),
+            (alias_bomb(), Unreadable::AnchorOrAlias),
+        ] {
+            assert!(text.len() < FRONTMATTER_MAX_BYTES);
+            let started = std::time::Instant::now();
+            assert_eq!(read_on_a_small_stack(text).unwrap_err(), refusal);
+            // The refusal reads a few hundred events; a second is room for a loaded machine.
+            assert!(started.elapsed() < std::time::Duration::from_secs(1));
+        }
+    }
 }

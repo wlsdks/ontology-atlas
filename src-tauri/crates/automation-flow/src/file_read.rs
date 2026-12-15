@@ -327,4 +327,56 @@ mod tests {
             ]
         );
     }
+
+    /// Runs `read_file` on a thread with a 2 MiB stack, the size of a spawned thread's default, so
+    /// a tree too deep to drop would abort this test rather than pass on a larger main stack.
+    fn refusal_on_a_small_stack(text: String) -> Vec<Refusal> {
+        std::thread::Builder::new()
+            .stack_size(2 * 1024 * 1024)
+            .spawn(move || {
+                let mut refusals = Vec::new();
+                assert!(read_file(text.into_bytes(), &mut refusals).is_none());
+                refusals
+            })
+            .unwrap()
+            .join()
+            .unwrap()
+    }
+
+    /// Nine anchors, each a list of nine aliases of the one before: 9^9 nodes once expanded.
+    fn alias_bomb() -> String {
+        let mut text = String::from("---\nl0: &l0 [lol, lol, lol, lol, lol, lol, lol, lol, lol]\n");
+        for level in 1..9 {
+            let aliases = vec![format!("*l{}", level - 1); 9].join(", ");
+            text.push_str(&format!("l{level}: &l{level} [{aliases}]\n"));
+        }
+        text.push_str("---\n");
+        text
+    }
+
+    /// saphyr 0.4.1 sets no nesting limit and its alias budget can be bypassed; until a release
+    /// fixes both, the event pre-check must refuse these before `MarkedYaml` builds anything.
+    #[test]
+    fn ten_thousand_levels_and_an_alias_bomb_are_refused_before_saphyr_loads_them() {
+        let block = format!("---\nblocks:\n{}x\n---\n", "- ".repeat(10_000));
+        let flow = format!(
+            "---\nblocks: {}x{}\n---\n",
+            "{a: ".repeat(10_000),
+            "}".repeat(10_000)
+        );
+        for (text, reason) in [
+            (block, Unreadable::TooDeep),
+            (flow, Unreadable::TooDeep),
+            (alias_bomb(), Unreadable::AnchorOrAlias),
+        ] {
+            assert!(text.len() < FRONTMATTER_MAX_BYTES);
+            let started = std::time::Instant::now();
+            assert_eq!(
+                refusal_on_a_small_stack(text),
+                [Refusal::Unreadable { reason }]
+            );
+            // The refusal reads a few hundred events; a second is room for a loaded machine.
+            assert!(started.elapsed() < std::time::Duration::from_secs(1));
+        }
+    }
 }
