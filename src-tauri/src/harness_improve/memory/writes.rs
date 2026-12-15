@@ -4,7 +4,7 @@
 //! `RENAME_SWAP`, and swaps back when the file it took out is not the one it read. A note is moved
 //! into the versions folder only while its bytes are still Atlas's; an edited note is never moved.
 
-use super::super::contract::{KeepWrite, Kind, WriteError};
+use super::super::contract::{unix_ms, KeepWrite, Kind, WriteError};
 use super::index::{self, MEMORY_INDEX};
 use super::note;
 use crate::confined_files::{create_entry_atomically, create_first_free_entry_with};
@@ -16,6 +16,7 @@ use std::ffi::{CStr, CString};
 use std::fs::File;
 use std::io::{self, Read, Write};
 use std::path::Path;
+use std::time::SystemTime;
 
 /// Versions older than this are pruned at the next Keep or Undo.
 pub const VERSION_DAYS: u64 = 90;
@@ -35,12 +36,6 @@ pub(crate) trait Pause {
 
 pub(crate) struct NoPause;
 impl Pause for NoPause {}
-
-fn now_ms() -> u64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |elapsed| elapsed.as_millis() as u64)
-}
 
 fn c_name(name: &str) -> Result<CString, WriteError> {
     CString::new(name).map_err(|_| WriteError::WriteFailed)
@@ -89,11 +84,13 @@ fn version_names(at_ms: u64, name: &str) -> impl Iterator<Item = CString> + '_ {
 
 /// Saves `bytes` as a new 0600 version of `name`; returns the version's file name.
 fn save_version(versions: &File, name: &str, bytes: &[u8]) -> Result<String, WriteError> {
-    let created =
-        create_first_free_entry_with(versions, version_names(now_ms(), name), 0o600, |file| {
-            file.write_all(bytes)
-        })
-        .map_err(failed)?;
+    let created = create_first_free_entry_with(
+        versions,
+        version_names(unix_ms(SystemTime::now()), name),
+        0o600,
+        |file| file.write_all(bytes),
+    )
+    .map_err(failed)?;
     let (_, version) = created.ok_or(WriteError::WriteFailed)?;
     Ok(version.to_string_lossy().into_owned())
 }
@@ -148,7 +145,7 @@ fn retire(
     }
     pause.between_hash_and_retire();
     let shown = name.to_string_lossy().into_owned();
-    for version in version_names(now_ms(), &shown) {
+    for version in version_names(unix_ms(SystemTime::now()), &shown) {
         match rustix::fs::renameat_with(parent, name, versions, &version, RenameFlags::NOREPLACE) {
             Ok(()) => {
                 let moved = read_entry(versions, &version).ok().flatten();
@@ -298,7 +295,7 @@ pub(crate) fn keep_with(
     }
 
     let versions_folder = open_versions(versions)?;
-    prune_versions(versions, now_ms());
+    prune_versions(versions, unix_ms(SystemTime::now()));
     let index_version = match &before {
         Some((bytes, _)) => save_version(&versions_folder, MEMORY_INDEX, bytes)?,
         None => String::new(),
@@ -489,7 +486,7 @@ fn undo_steps(
             Err(_) => return Err(WriteError::WriteFailed),
         }
     }
-    prune_versions(versions, now_ms());
+    prune_versions(versions, unix_ms(SystemTime::now()));
     match retire(
         &folder,
         &note_name,

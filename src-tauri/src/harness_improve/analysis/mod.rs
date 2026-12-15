@@ -10,7 +10,7 @@ pub mod overlap;
 pub mod raise;
 pub mod reader;
 mod records;
-mod units;
+pub(crate) mod units;
 pub mod verdict;
 mod waits;
 pub mod weekly;

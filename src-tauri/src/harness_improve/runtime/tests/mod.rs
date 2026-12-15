@@ -11,9 +11,10 @@ mod store;
 mod when_it_runs;
 
 use crate::harness_improve::contract::*;
+use crate::harness_improve::memory::folders::folder_name;
 use crate::harness_improve::memory::index::{Hold, IndexFacts};
 use crate::harness_improve::memory::writes::Undone;
-use crate::harness_improve::runtime::check::{folder_name, CheckEnd};
+use crate::harness_improve::runtime::check::CheckEnd;
 use crate::harness_improve::runtime::env::{
     sha256_hex, Clock, ContractParts, Env, Gauge, Parts, Pressure,
 };

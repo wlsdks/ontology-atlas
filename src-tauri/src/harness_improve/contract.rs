@@ -8,7 +8,7 @@ use std::ffi::OsString;
 use std::fs;
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
-use std::time::UNIX_EPOCH;
+use std::time::{SystemTime, UNIX_EPOCH};
 
 /// The event a change to a repository's state emits: a re-read signal only, never a notification.
 pub const CHANGED_EVENT: &str = "harness-improve-changed";
@@ -795,12 +795,14 @@ fn entry_kind(file_type: fs::FileType) -> EntryKind {
     }
 }
 
-fn modified_ms(metadata: &fs::Metadata) -> u64 {
-    metadata
-        .modified()
-        .ok()
-        .and_then(|time| time.duration_since(UNIX_EPOCH).ok())
+/// Milliseconds from the Unix epoch to `time`; 0 for a time before it.
+pub(crate) fn unix_ms(time: SystemTime) -> u64 {
+    time.duration_since(UNIX_EPOCH)
         .map_or(0, |elapsed| elapsed.as_millis() as u64)
+}
+
+fn modified_ms(metadata: &fs::Metadata) -> u64 {
+    metadata.modified().map_or(0, unix_ms)
 }
 
 /// The disk as it is.

@@ -2,6 +2,7 @@
 //! never reads a config home, so the page can ask as often as it likes.
 
 use super::super::analysis::raise::shown;
+use super::super::analysis::units::mean;
 use super::super::contract::{
     CheckStatus, Dismissed, ImproveState, KeptRow, Kind, Ledger, LedgerKeep, Proposal, ReadSummary,
     Status, WATCH_SESSIONS,
@@ -43,10 +44,6 @@ pub(crate) fn figures(ledger: &Ledger, kind: Kind) -> Vec<(u64, f64)> {
                 .map(|figure| (row.started_at_ms, figure))
         })
         .collect()
-}
-
-fn mean(values: &[f64]) -> Option<f64> {
-    (!values.is_empty()).then(|| values.iter().sum::<f64>() / values.len() as f64)
 }
 
 fn kept_row(keep: &LedgerKeep, ledger: &Ledger, edited: &[String]) -> KeptRow {

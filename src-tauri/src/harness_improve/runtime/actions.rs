@@ -11,11 +11,12 @@ use super::super::contract::{
 use super::super::memory::folders::folder_path;
 use super::super::memory::writes::Undone;
 use super::check::{chosen_folder, prune, run_check, CheckEnd, FolderIndex};
-use super::env::{hex, random_bytes};
+use super::env::random_bytes;
 use super::schedule::Trigger;
 use super::store::{repo_key, PendingKeep, RepoState};
 use super::view::{row_for, shown_proposals};
 use super::{clear_progress, progress, Runtime};
+use crate::lower_hex::lower_hex;
 use std::io;
 use std::path::Path;
 
@@ -134,7 +135,7 @@ pub(crate) fn keep(
         sessions: 0,
     });
     let planned = LedgerKeep {
-        keep_id: hex(&random_bytes::<8>()),
+        keep_id: lower_hex(&random_bytes::<8>()),
         at_ms: now,
         kind,
         starting_point: point,
