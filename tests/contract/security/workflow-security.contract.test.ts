@@ -763,7 +763,45 @@ describe("workflow security contract", () => {
     );
     expect(writePermissionsByJob(pages)).toEqual({ deploy: ["pages", "id-token"] });
   });
+
+  it("grants actions: write only to the cache prune job, which runs main's one script on a timer or by hand", () => {
+    const grantsActionsWrite = all
+      .filter(({ source }) => /^\s+actions: write\s*$/m.test(commentless(source)))
+      .map(({ name }) => name);
+    expect(grantsActionsWrite).toEqual(["cache-prune.yml"]);
+    const prune = all.find((w) => w.name === "cache-prune.yml")!.source;
+    expect(cachePruneProblems(prune)).toEqual([]);
+    const planted: [string, string][] = [
+      ["a pull-request trigger", prune.replace("  workflow_dispatch:\n", "  workflow_dispatch:\n  pull_request:\n")],
+      ["a workflow-wide permission", prune.replace("permissions: {}\n", "permissions:\n  contents: read\n")],
+      ["a further write", prune.replace("      contents: read\n", "      contents: write\n")],
+      ["a second command", prune.replace("--apply\n", "--apply\n      - run: pnpm install\n")],
+      ["a branch other than main", prune.replace("    if: github.ref == 'refs/heads/main'\n", "")],
+      ["a token left in git config", prune.replace("          persist-credentials: false\n", "")],
+    ];
+    expect(planted.filter(([, source]) => cachePruneProblems(source).length === 0).map(([label]) => label)).toEqual([]);
+  });
 });
+
+/** The one job holding `actions: write`: what may start it, what it may hold, and the one thing it runs. */
+function cachePruneProblems(source: string): string[] {
+  const problems: string[] = [];
+  const check = (ok: boolean, problem: string) => {
+    if (!ok) problems.push(problem);
+  };
+  const triggers = ["schedule", "workflow_dispatch"];
+  const others = ["push", "pull_request", "pull_request_target", "workflow_run", "workflow_call", "merge_group", "issue_comment", "repository_dispatch"];
+  check(triggers.every((trigger) => hasTrigger(source, trigger)) && !others.some((trigger) => hasTrigger(source, trigger)), "starts on something other than a schedule or a dispatch");
+  check(/^permissions: \{\}$/m.test(source), "the workflow-wide token is not empty");
+  check(JSON.stringify(writePermissionsByJob(source)) === JSON.stringify({ prune: ["actions"] }), "a job other than prune writes, or prune writes more than caches");
+  const header = jobHeader(source, "prune");
+  check(/^    permissions:\n      actions: write\n      contents: read\n    timeout/m.test(header), "prune holds more than actions: write and contents: read");
+  check(/^    if: github\.ref == 'refs\/heads\/main'$/m.test(header), "prune runs on a branch other than main");
+  const block = jobBlock(source, "prune");
+  check(/^\s+persist-credentials: false$/m.test(block), "the checkout keeps the token in git config");
+  check(JSON.stringify(shellScripts(block)) === JSON.stringify(['node scripts/ci/prune-superseded-caches.mjs --repo="$GITHUB_REPOSITORY" --apply']), "prune runs more than the one script");
+  return problems;
+}
 
 /**
  * The Linux release follows the macOS split: `build-linux` runs the third-party build code with no

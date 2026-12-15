@@ -54,6 +54,7 @@ export const SCRIPT_PROGRAMS = Object.freeze([
   { command: 'node scripts/ci/classify-change.mjs', runs: 'nothing' },
   { command: 'node scripts/ci/prepush-unit-plan.mjs', runs: REACHED_UNIT_FILES },
   { command: 'node scripts/ci/prepush-unit-record.mjs', runs: 'nothing' },
+  { command: 'node scripts/ci/prune-superseded-caches.mjs', runs: 'nothing' },
   { command: 'node scripts/ci/quarantine.mjs check-expiry', runs: 'itself' },
   { command: 'node scripts/ci/quarantine.mjs run-browser', runs: 'itself' },
   { command: 'node scripts/ci/quarantine.mjs run-unit', runs: 'itself' },
