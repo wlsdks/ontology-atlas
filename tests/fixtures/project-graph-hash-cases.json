@@ -1,0 +1,122 @@
+[
+  {
+    "name": "keeps the hash of a project whose slugs are lower-case Latin",
+    "why": "Lower-case kebab slugs order alike under every rule, so the common vault keeps its v1 hash and its receipts stay current.",
+    "projectSlug": "music-streaming",
+    "documents": [
+      {
+        "slug": "music-streaming",
+        "text": "---\nkind: project\ntitle: Music\npath: ./src/app\ndomains: [domains/audio]\ncapabilities:\n  - capabilities/play\n  - capabilities/library-sync\n---\n"
+      },
+      {
+        "slug": "capabilities/play",
+        "text": "---\nkind: capability\ntitle: Play\npath: src/play\nelements: [elements/mixer, elements/engine, elements/engine]\n---\n"
+      },
+      {
+        "slug": "capabilities/library-sync",
+        "text": "---\nkind: capability\ntitle: Library sync\ndomain: domains/audio\n---\n"
+      },
+      {
+        "slug": "elements/engine",
+        "text": "---\nkind: element\nname: Engine\nrelates: [elements/mixer-v2, elements/mixer, elements/mixer10]\n---\n"
+      }
+    ],
+    "hash": "project-graph-v1:c0c4d296"
+  },
+  {
+    "name": "orders two Han ideographs by code unit, not by radical and stroke",
+    "why": "The reported input: Node's collator puts U+4E17 first, the Rust tables U+4E16.",
+    "projectSlug": "p",
+    "documents": [
+      {
+        "slug": "p",
+        "text": "---\nkind: project\ntitle: P\nrelates:\n  - elements/世\n  - elements/丗\n---\n"
+      }
+    ],
+    "hash": "project-graph-v1:201530da"
+  },
+  {
+    "name": "orders Han from Extension A, the core block and Extension B by code unit",
+    "why": "The Rust tables put the core block before Extension A and Extension B after both; Node interleaves them by radical and stroke.",
+    "projectSlug": "p",
+    "documents": [
+      {
+        "slug": "p",
+        "text": "---\nkind: project\ntitle: P\nrelates:\n  - elements/𠀋\n  - elements/齊\n  - elements/㐀\n  - elements/一\n---\n"
+      }
+    ],
+    "hash": "project-graph-v1:3f5e5702"
+  },
+  {
+    "name": "orders an astral character before a late Basic Multilingual Plane one, as UTF-16 does",
+    "why": "UTF-16 puts U+2000B (surrogates D840 DC0B) before U+FF21; code point order and the collator put U+FF21 first.",
+    "projectSlug": "p",
+    "documents": [
+      {
+        "slug": "p",
+        "text": "---\nkind: project\ntitle: P\nrelates:\n  - elements/Ａ\n  - elements/𠀋\n---\n"
+      }
+    ],
+    "hash": "project-graph-v1:b9c2c1e1"
+  },
+  {
+    "name": "orders ASCII case, digits and punctuation by code unit",
+    "why": "The collator puts lower case before upper and _ before -; code units put upper case first and - before . before digits before : before _.",
+    "projectSlug": "p",
+    "documents": [
+      {
+        "slug": "p",
+        "text": "---\nkind: project\ntitle: P\nrelates:\n  - elements/user_profile\n  - elements/user-profile\n  - elements/user.v2\n  - elements/User\n  - \"elements/user:1\"\n  - elements/user10\n  - elements/user2\n  - elements/billing\n---\n"
+      }
+    ],
+    "hash": "project-graph-v1:6f6733e7"
+  },
+  {
+    "name": "orders documents by slug code unit across scripts",
+    "why": "The collator puts Latin, then Hangul, then kana; code units put kana before Hangul and upper-case Latin before lower.",
+    "projectSlug": "p",
+    "documents": [
+      {
+        "slug": "p",
+        "text": "---\nkind: project\ntitle: P\nelements: [elements/가, elements/カ, elements/Zeta, elements/alpha]\n---\n"
+      },
+      {
+        "slug": "elements/가",
+        "text": "---\nkind: element\ntitle: Ga\n---\n"
+      },
+      {
+        "slug": "elements/カ",
+        "text": "---\nkind: element\ntitle: Ka\n---\n"
+      },
+      {
+        "slug": "elements/Zeta",
+        "text": "---\nkind: element\ntitle: Zeta\n---\n"
+      },
+      {
+        "slug": "elements/alpha",
+        "text": "---\nkind: element\ntitle: Alpha\n---\n"
+      }
+    ],
+    "hash": "project-graph-v1:8f211d4a"
+  },
+  {
+    "name": "orders documents whose slugs the collator calls equal",
+    "why": "A soft hyphen is ignorable to the collator, so the old order of these two followed the order the caller listed them in, and the app and the server list them differently.",
+    "projectSlug": "p",
+    "documents": [
+      {
+        "slug": "p",
+        "text": "---\nkind: project\ntitle: P\n---\n"
+      },
+      {
+        "slug": "elements/a­",
+        "text": "---\nkind: element\ntitle: Soft\n---\n"
+      },
+      {
+        "slug": "elements/a",
+        "text": "---\nkind: element\ntitle: Plain\n---\n"
+      }
+    ],
+    "hash": "project-graph-v1:665c03da"
+  }
+]

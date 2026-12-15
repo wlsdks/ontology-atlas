@@ -1,4 +1,9 @@
-import { compareText } from '../locale-text/compare-text.mjs';
+/**
+ * UTF-16 code-unit order, the order the server's `answer_format::utf16::compare` gives. A
+ * collator would not do: two ICU builds order Han differently, and each side compares the other's
+ * hashes (`tests/fixtures/project-graph-hash-cases.json`).
+ */
+const compareCodeUnits = (left, right) => (left < right ? -1 : left > right ? 1 : 0);
 
 const GRAPH_ARRAY_KEYS = Object.freeze([
   "domains",
@@ -18,7 +23,7 @@ function nonBlank(value) {
 
 function stringArray(value) {
   if (!Array.isArray(value)) return [];
-  return [...new Set(value.map(nonBlank).filter(Boolean))].sort((a, b) => compareText(a, b));
+  return [...new Set(value.map(nonBlank).filter(Boolean))].sort(compareCodeUnits);
 }
 
 function canonicalDoc(doc) {
@@ -48,13 +53,14 @@ function canonicalDoc(doc) {
 
 /**
  * Semantic change detector for one project's ontology documents. Callers own
- * containment; this owns the canonicalization, byte-identical to the Rust server's.
+ * containment; this owns the canonicalization, byte-identical to the Rust server's:
+ * slugs and relation lists in UTF-16 code-unit order, so no locale or ICU version moves it.
  */
 export function buildProjectSourceGraphHash(projectSlug, docs) {
   const canonical = [...docs]
     .filter((doc) => doc && typeof doc.slug === "string" && doc.slug.length > 0)
     .map(canonicalDoc)
-    .sort((a, b) => compareText(a.slug, b.slug));
+    .sort((a, b) => compareCodeUnits(a.slug, b.slug));
   const value = JSON.stringify({ version: 1, projectSlug, docs: canonical });
   let hash = 0x811c9dc5;
   for (let index = 0; index < value.length; index += 1) {
