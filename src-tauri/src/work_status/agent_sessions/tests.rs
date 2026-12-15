@@ -503,7 +503,6 @@ mod with_posix_paths {
 mod the_call {
     use std::ffi::OsStr;
     use std::fs;
-    use std::os::unix::fs::PermissionsExt;
     use std::path::{Path, PathBuf};
     use std::time::{Duration, Instant};
 
@@ -524,8 +523,7 @@ mod the_call {
         /// A stand-in `claude` that runs `script` whatever its arguments.
         fn program(&self, script: &str) -> PathBuf {
             let path = self.0.join("claude");
-            fs::write(&path, format!("#!/bin/sh\n{script}\n")).expect("stub written");
-            fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).expect("stub runnable");
+            crate::test_program::write_stand_in(&path, script);
             path
         }
     }
@@ -641,8 +639,7 @@ mod the_call {
 
         // The program is named whole and given its own environment, so nothing inherited reaches it.
         let real = scratch.0.join("real");
-        fs::write(&real, "#!/bin/sh\nenv\n").expect("real program");
-        fs::set_permissions(&real, fs::Permissions::from_mode(0o755)).expect("runnable");
+        crate::test_program::write_stand_in(&real, "env");
         let command = list_command(&real, &home, &scratch.0);
         let printed = run_capped(command, TIME_LIMIT, OUTPUT_CAP_BYTES).expect("the program ran");
         let printed = String::from_utf8_lossy(&printed);
