@@ -18,6 +18,13 @@ const WEBVIEW_VERIFY_APP_UPDATE_ENV: &str = "ONTOLOGY_ATLAS_VERIFY_APP_UPDATE";
 /// Unit tests mock `listenInstallProgress`, so only the app shows whether `app.emit`
 /// reaches React. Meaningful only when launched with no tools (`env -i HOME=<empty>`).
 const WEBVIEW_VERIFY_ACP_INSTALL_ENV: &str = "ONTOLOGY_ATLAS_VERIFY_ACP_INSTALL";
+/// One API-key agent turn against the verifier's loopback model, then a Stop. Runs after the AI
+/// settings flow, which connects that model the way a person does.
+const WEBVIEW_VERIFY_AGENT_TURN_ENV: &str = "ONTOLOGY_ATLAS_VERIFY_AGENT_TURN";
+/// The turn waits on a model and a Stop, so the poll ends on the probe's verdict; this count is
+/// only the hang detector (1,200 polls of 250 ms).
+const WEBVIEW_VERIFY_AGENT_TURN_POLLS: usize = 1200;
+const WEBVIEW_VERIFY_AGENT_TURN_POLL_MS: u64 = 250;
 
 const WEBVIEW_VERIFY_ROUTE_ATTEMPTS: usize = 20;
 const WEBVIEW_VERIFY_ROUTE_INTERVAL_MS: u64 = 400;
@@ -43,6 +50,17 @@ fn is_safe_webview_verify_route(route: &str) -> bool {
         && !route
             .chars()
             .any(|ch| matches!(ch, ' ' | '"' | '\'' | '<' | '>' | '\\'))
+}
+
+/// A concept slug travels into the probe and the map's address, so only slug characters pass.
+fn is_safe_verify_slug(value: &str) -> bool {
+    !value.is_empty()
+        && value.len() <= 200
+        && !value.starts_with('/')
+        && !value.split('/').any(|part| part.is_empty() || part == "..")
+        && value
+            .chars()
+            .all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '-' | '_' | '/' | '.'))
 }
 
 /// Unsafe characters are rejected, not escaped, even in verification builds.
@@ -240,6 +258,53 @@ const APP_UPDATE_VERIFY_SCRIPT: &str = include_str!("app_update_verify.js");
 
 const AI_SETTINGS_VERIFY_SCRIPT: &str = include_str!("ai_settings_verify.js");
 
+/// Runs a turn and a Stop through the panel only the real runner can answer, recording the turn's
+/// channel events, the panel and the Stop timings for the verifier.
+const AGENT_TURN_VERIFY_SCRIPT: &str = include_str!("agent_turn_verify.js");
+
+fn build_webview_verify_agent_turn_script(slug: &str, vault_root: &str) -> String {
+    AGENT_TURN_VERIFY_SCRIPT
+        .replace("__ATLAS_AGENT_TURN_SLUG__", &js_string_literal(slug))
+        .replace("__ATLAS_AGENT_TURN_VAULT__", &js_string_literal(vault_root))
+}
+
+/// Whether the probe's state, as `eval_with_callback` hands it over (the JSON text of the string
+/// the expression returned), says the run is over.
+fn agent_turn_verify_finished(result: &str) -> bool {
+    let inner = serde_json::from_str::<String>(result).unwrap_or_else(|_| result.to_string());
+    serde_json::from_str::<serde_json::Value>(&inner)
+        .ok()
+        .and_then(|state| state.get("state").and_then(|value| value.as_str().map(str::to_owned)))
+        .is_some_and(|state| state == "done" || state == "failed")
+}
+
+/// Prints the probe's state each time it changes, until it says done or failed.
+async fn report_agent_turn_verify(window: &tauri::WebviewWindow) {
+    let last = Arc::new(std::sync::Mutex::new(String::new()));
+    let finished = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    for _ in 0..WEBVIEW_VERIFY_AGENT_TURN_POLLS {
+        let last = Arc::clone(&last);
+        let flag = Arc::clone(&finished);
+        let _ = window.eval_with_callback(
+            "JSON.stringify(window.__ontologyAtlasAgentTurnVerify || {})",
+            move |result| {
+                let mut seen = last.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+                if *seen != result {
+                    write_verify_line(format!("[ontology-atlas-agent-turn-verify] {result}"));
+                    if agent_turn_verify_finished(&result) {
+                        flag.store(true, std::sync::atomic::Ordering::SeqCst);
+                    }
+                    *seen = result;
+                }
+            },
+        );
+        tokio::time::sleep(Duration::from_millis(WEBVIEW_VERIFY_AGENT_TURN_POLL_MS)).await;
+        if finished.load(std::sync::atomic::Ordering::SeqCst) {
+            break;
+        }
+    }
+}
+
 /// The file bytes are the probe.
 const DOM_MARKER_PROBE_SCRIPT: &str = include_str!("dom_marker_probe.js");
 
@@ -349,12 +414,16 @@ pub(crate) fn spawn_webview_verify(window: &tauri::WebviewWindow) {
     let verify_vault = std::env::var(WEBVIEW_VERIFY_VAULT_ENV)
         .ok()
         .filter(|path| !path.trim().is_empty());
+    let verify_vault_raw = verify_vault.clone();
     let verify_ai_settings = std::env::var_os(WEBVIEW_VERIFY_AI_SETTINGS_ENV).is_some();
     let verify_ai_base_url = std::env::var(WEBVIEW_VERIFY_AI_BASE_URL_ENV)
         .ok()
         .filter(|url| is_safe_verify_base_url(url));
     let verify_app_update = std::env::var_os(WEBVIEW_VERIFY_APP_UPDATE_ENV).is_some();
     let verify_acp_install = std::env::var_os(WEBVIEW_VERIFY_ACP_INSTALL_ENV).is_some();
+    let verify_agent_turn = std::env::var(WEBVIEW_VERIFY_AGENT_TURN_ENV)
+        .ok()
+        .filter(|slug| is_safe_verify_slug(slug));
     tauri::async_runtime::spawn(async move {
         if let Some(vault_path) = verify_vault {
             let bootstrap_script = grant_and_build_verify_vault_bootstrap(&vault_path);
@@ -418,6 +487,12 @@ pub(crate) fn spawn_webview_verify(window: &tauri::WebviewWindow) {
                                         })()"#,
                     );
                 }
+            }
+        }
+        if let (Some(slug), Some(raw_vault)) = (verify_agent_turn.as_deref(), verify_vault_raw.as_deref()) {
+            if let Some(root) = verify_vault_roots(raw_vault).first() {
+                let _ = verify_window.eval(build_webview_verify_agent_turn_script(slug, root));
+                report_agent_turn_verify(&verify_window).await;
             }
         }
         if std::env::var_os("ONTOLOGY_ATLAS_VERIFY_AUDIT_READ").is_some() {
@@ -528,6 +603,67 @@ mod tests {
         assert!(script.contains("CLICK_COOLDOWN"));
         // Only one place declares success.
         assert_eq!(script.matches("\"done\"").count(), 1);
+    }
+
+    #[test]
+    fn agent_turn_verify_slug_guard_passes_only_slug_characters() {
+        for slug in ["capabilities/mcp-tool-server", "domains/agent-access", "a.b_c-d"] {
+            assert!(is_safe_verify_slug(slug), "{slug}");
+        }
+        for slug in [
+            "",
+            "/capabilities/x",
+            "capabilities//x",
+            "capabilities/../x",
+            "capabilities/x\"",
+            "capabilities/x y",
+            "capabilities/x&guides=on",
+            "capabilities/x?p=y",
+        ] {
+            assert!(!is_safe_verify_slug(slug), "{slug}");
+        }
+    }
+
+    #[test]
+    fn agent_turn_verify_script_carries_its_slug_and_vault_and_drives_the_panel() {
+        let script = build_webview_verify_agent_turn_script(
+            "capabilities/mcp-tool-server",
+            "/tmp/Atlas Fixture/ontology",
+        );
+
+        assert!(script.contains("const slug = \"capabilities/mcp-tool-server\""));
+        assert!(script.contains("const rootPath = \"/tmp/Atlas Fixture/ontology\""));
+        assert!(!script.contains("__ATLAS_AGENT_TURN_"));
+        assert!(script.contains("window.__ontologyAtlasAgentTurnVerify = result"));
+        // It waits for the AI settings flow to have connected the loopback model.
+        assert!(script.contains("__ontologyAtlasAiSettingsVerify"));
+        for test_id in [
+            "map-detail-panel-action-ask-agent",
+            "agent-scope-accept",
+            "vault-agent-input",
+            "vault-agent-send",
+            "vault-agent-stop",
+            "agent-tool-line",
+            "agent-answer",
+            "agent-citation-chip",
+        ] {
+            assert!(script.contains(test_id), "{test_id}");
+        }
+        // Only one place declares success.
+        assert_eq!(script.matches("result.state = \"done\"").count(), 1);
+    }
+
+    #[test]
+    fn agent_turn_verify_ends_its_poll_only_on_a_verdict() {
+        let wrapped = |state: &str| {
+            serde_json::to_string(&format!(r#"{{"state":"{state}","step":"x"}}"#)).unwrap()
+        };
+        assert!(agent_turn_verify_finished(&wrapped("done")));
+        assert!(agent_turn_verify_finished(&wrapped("failed")));
+        assert!(!agent_turn_verify_finished(&wrapped("running")));
+        assert!(agent_turn_verify_finished(r#"{"state":"done"}"#));
+        assert!(!agent_turn_verify_finished(r#""{}""#));
+        assert!(!agent_turn_verify_finished("not json"));
     }
 
     #[test]
