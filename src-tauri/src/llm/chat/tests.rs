@@ -557,7 +557,10 @@ fn llm_chat_refuses_a_named_vendor() {
     for vendor in ["anthropic", "openai", "gemini", "Anthropic", "unknown"] {
         for base_url in [None, Some("http://localhost:11434".to_string())] {
             let refused = compile_chat_base_url(vendor, base_url).unwrap_err();
-            assert!(refused.starts_with("endpoint-fixed-for-provider"), "{refused}");
+            assert!(
+                refused.starts_with("endpoint-fixed-for-provider"),
+                "{refused}"
+            );
         }
     }
     assert_eq!(
