@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { useTranslations } from "use-intl";
 
+import { focusMapCanvasWhenReady } from "@/shared/lib/map-canvas/focus-map-canvas";
 import { Button } from "@/shared/ui/controls/button";
 
 import { measureArrangeNoticePlace, type NoticePlace } from "./arrange-notice-place";
@@ -13,6 +14,7 @@ const samePlace = (a: NoticePlace | null, b: NoticePlace | null) =>
  * It stands in the free map, clear of the panels, the key and the tool row
  * (`arrange-notice-place.ts`), and moves when they do. It stays until a layout settles or the
  * reader asks again; it never takes focus on its own, and the camera does not frame around it.
+ * Arrange again takes the notice and its focused button away, so focus goes to the map first.
  */
 export function ArrangeFailedNotice({ code, onArrangeAgain, canvasRef }: { code: string; onArrangeAgain: () => void; canvasRef: RefObject<HTMLCanvasElement | null> }) {
   const t = useTranslations("mapEntry");
@@ -58,7 +60,10 @@ export function ArrangeFailedNotice({ code, onArrangeAgain, canvasRef }: { code:
       data-placed={place !== null}
     >
       <p className="min-w-0 flex-1 text-body leading-body text-[color:var(--map-panel-text-primary)]">{t("arrangeFailed", { code })}</p>
-      <Button variant="outline" size="sm" data-testid="map-arrange-again" onClick={onArrangeAgain}>
+      <Button variant="outline" size="sm" data-testid="map-arrange-again" onClick={() => {
+        focusMapCanvasWhenReady();
+        onArrangeAgain();
+      }}>
         {t("arrangeAgain")}
       </Button>
     </div>
