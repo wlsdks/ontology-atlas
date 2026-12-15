@@ -10,10 +10,10 @@ use crate::compiled_graph::{CompiledGraph, EdgeId, NodeId};
 use crate::query::domain_lookup::DomainLookup;
 use crate::query::edge_rows::{CompiledEdge, PathEdge};
 use crate::query::node_resolution::resolve;
-use crate::query::node_summary::{summaries, NodeSummary};
+use crate::query::node_summary::{NodeSummary, summaries};
 use crate::query::operation_defaults::{EXPLAIN_RELATION_LIMIT, PATH_MAX_HOPS};
 use crate::query::query_error::QueryError;
-use crate::query::relation_set::{allowed, RelationSet};
+use crate::query::relation_set::{RelationSet, allowed};
 use crate::query::request::{Direction, QueryRequest};
 
 use super::row_page::RowPage;

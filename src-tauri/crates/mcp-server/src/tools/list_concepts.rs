@@ -13,8 +13,8 @@ use serde::Serialize;
 use vault_document::frontmatter::Value;
 use vault_document::schema::KNOWN_KINDS;
 use vault_document::{
-    count_vault_issues, kind_census, vault_walk, FilterError, KindCensus, LoadedDocument,
-    QueryFilter, ReferenceIndex, VaultWalk, SUMMARY_MAX_CHARS,
+    FilterError, KindCensus, LoadedDocument, QueryFilter, ReferenceIndex, SUMMARY_MAX_CHARS,
+    VaultWalk, count_vault_issues, kind_census, vault_walk,
 };
 
 use self::mentions_ranking::Found;
@@ -118,7 +118,7 @@ fn filter_refusal(error: FilterError) -> ToolError {
     }
 }
 
-#[allow(
+#[expect(
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
     reason = "the arguments were checked to be whole numbers from zero up to 500, or a page start the vault bounds"

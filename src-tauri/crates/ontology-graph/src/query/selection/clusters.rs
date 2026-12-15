@@ -14,10 +14,10 @@ use serde::Serialize;
 use crate::compiled_graph::{CompiledGraph, NodeId};
 use crate::query::edge_rows::PathEdge;
 use crate::query::name_counts::{domain_counts, kind_counts};
-use crate::query::node_summary::{summaries, NodeSummary};
+use crate::query::node_summary::{NodeSummary, summaries};
 use crate::query::operation_defaults::{CLUSTER_GROUP_LIMIT, CLUSTER_NODE_LIMIT, ITERATIONS};
 use crate::query::query_error::QueryError;
-use crate::query::relation_set::{allowed, RelationSet};
+use crate::query::relation_set::{RelationSet, allowed};
 use crate::query::request::QueryRequest;
 
 /// The nodes each node shares an allowed resolved edge with, each once, in code unit order.
@@ -69,11 +69,11 @@ pub(crate) fn connected_components(
                 .get(current.index())
                 .map_or(&[][..], Vec::as_slice)
             {
-                if let Some(slot) = visited.get_mut(next.index()) {
-                    if !*slot {
-                        *slot = true;
-                        queue.push(*next);
-                    }
+                if let Some(slot) = visited.get_mut(next.index())
+                    && !*slot
+                {
+                    *slot = true;
+                    queue.push(*next);
                 }
             }
         }
@@ -182,11 +182,11 @@ fn propagate_labels(
             else {
                 continue;
             };
-            if let Some(slot) = labels.get_mut(node.index()) {
-                if *slot != best {
-                    *slot = best;
-                    changed = true;
-                }
+            if let Some(slot) = labels.get_mut(node.index())
+                && *slot != best
+            {
+                *slot = best;
+                changed = true;
             }
         }
         if !changed {

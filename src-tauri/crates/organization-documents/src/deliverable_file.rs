@@ -7,7 +7,7 @@ use icu_normalizer::ComposingNormalizerBorrowed;
 use serde::Serialize;
 use vault_document::Document;
 
-use crate::organization_document::{text_to_the_end_under, OrganizationDocument, Unreadable};
+use crate::organization_document::{OrganizationDocument, Unreadable, text_to_the_end_under};
 use crate::shape::is_date;
 use crate::source_text::squash;
 

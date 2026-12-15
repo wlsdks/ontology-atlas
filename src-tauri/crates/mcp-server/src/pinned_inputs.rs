@@ -18,7 +18,7 @@ const SEED_VARIABLE: &str = "ATLAS_DIFF_UID_SEED";
 pub fn clock_ms() -> Option<i64> {
     let text = std::env::var(CLOCK_VARIABLE).ok()?;
     let milliseconds: f64 = text.trim().parse().ok()?;
-    #[allow(
+    #[expect(
         clippy::cast_possible_truncation,
         reason = "an epoch time in milliseconds"
     )]
@@ -27,8 +27,13 @@ pub fn clock_ms() -> Option<i64> {
 
 /// The next id of `stream`, or `None` when no seed is pinned.
 pub fn next_id(stream: &str) -> Option<String> {
-    static COUNTERS: Mutex<Option<HashMap<String, u64>>> = Mutex::new(None);
     let seed = std::env::var(SEED_VARIABLE).ok()?;
+    seeded_id(&seed, stream)
+}
+
+/// The next id of `stream` drawn from `seed`.
+fn seeded_id(seed: &str, stream: &str) -> Option<String> {
+    static COUNTERS: Mutex<Option<HashMap<String, u64>>> = Mutex::new(None);
     let index = {
         let mut counters = COUNTERS.lock().unwrap_or_else(PoisonError::into_inner);
         let counter = counters
@@ -63,13 +68,13 @@ pub fn next_id(stream: &str) -> Option<String> {
 mod tests {
     use super::*;
 
+    /// The seed is passed in, not set in the environment: a variable set here would reach every
+    /// other test of this process that writes a node identity while this one runs.
     #[test]
     fn a_seeded_id_is_a_version_four_uuid_and_each_stream_counts_apart() {
-        std::env::set_var(SEED_VARIABLE, "unit");
-        let first = next_id("schema").expect("seeded");
-        let other = next_id("other").expect("seeded");
-        let second = next_id("schema").expect("seeded");
-        std::env::remove_var(SEED_VARIABLE);
+        let first = seeded_id("unit", "schema").expect("seeded");
+        let other = seeded_id("unit", "other").expect("seeded");
+        let second = seeded_id("unit", "schema").expect("seeded");
         assert!(vault_document::schema::is_node_uid(&first), "{first}");
         assert!(vault_document::schema::is_node_uid(&second), "{second}");
         assert_ne!(first, second);

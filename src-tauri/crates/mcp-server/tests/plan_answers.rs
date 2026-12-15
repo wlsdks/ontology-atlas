@@ -5,7 +5,7 @@
 //! the differential corpus's own (`tests/differential/corpus/graph/query-plan-<case>.jsonl`); the
 //! vaults are the storefront sample and the planted ones kept beside the rows.
 
-#![allow(
+#![expect(
     clippy::disallowed_methods,
     clippy::disallowed_types,
     clippy::indexing_slicing,
@@ -19,7 +19,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, UNIX_EPOCH};
 
 use serde_json::Value;
-use support::{call, request, run_to_end, INITIALIZED};
+use support::{INITIALIZED, call, request, run_to_end};
 
 const CASES: [&str; 4] = ["storefront", "tangle", "containment-tangle", "empty"];
 

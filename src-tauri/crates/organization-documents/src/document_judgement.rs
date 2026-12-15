@@ -8,14 +8,14 @@ use serde::Serialize;
 
 use crate::organization_document::{ClaimsField, OrganizationDocument, RawClaim};
 use crate::shape::{
-    commitment_state_rank, fact_name, fact_name_key, fact_says, is_date, plain_number,
-    positive_whole_number, relation, visible_text, AnswerKind, Basis, DocumentType, MeasureWord,
-    CLAIM_KEYS, DOCUMENT_KEYS, DUE, ENDED, ENDED_WITHOUT_DATE, FACT, FACT_NAME_MAX_CHARS,
-    FACT_NAME_MIN_CHARS, FACT_VALUE_MAX_CHARS, IF, IF_MAX_CHARS, JUDGED, MEASURE_VALUE_MAX_CHARS,
-    NUMBER_DIGITS_MAX, ORGANIZATION_DIR, PART_OF, QUOTE_MAX_CHARS, QUOTE_MIN_CHARS, RELATIONS,
-    RULED_OUT, SAMPLE, SECTIONS, STATE, THEN, UNIT, UNIT_MAX_CHARS,
+    AnswerKind, Basis, CLAIM_KEYS, DOCUMENT_KEYS, DUE, DocumentType, ENDED, ENDED_WITHOUT_DATE,
+    FACT, FACT_NAME_MAX_CHARS, FACT_NAME_MIN_CHARS, FACT_VALUE_MAX_CHARS, IF, IF_MAX_CHARS, JUDGED,
+    MEASURE_VALUE_MAX_CHARS, MeasureWord, NUMBER_DIGITS_MAX, ORGANIZATION_DIR, PART_OF,
+    QUOTE_MAX_CHARS, QUOTE_MIN_CHARS, RELATIONS, RULED_OUT, SAMPLE, SECTIONS, STATE, THEN, UNIT,
+    UNIT_MAX_CHARS, commitment_state_rank, fact_name, fact_name_key, fact_says, is_date,
+    plain_number, positive_whole_number, relation, visible_text,
 };
-use crate::source_text::{squash, SourceText};
+use crate::source_text::{SourceText, squash};
 use raw_source_text::PartStop;
 
 /// One finding: where (a slug, or `<slug> claim <n>`), its code, and the value it is about.

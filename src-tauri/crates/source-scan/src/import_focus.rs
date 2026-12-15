@@ -144,12 +144,12 @@ pub fn build_import_impact_focus(
             "limit must be an integer between 1 and 100.",
         ));
     }
-    if let Some(after) = request.after_edge_id {
-        if after.is_empty() || answer_format::whitespace::trim(after) != after {
-            return Err(SourceScanError::invalid(
-                "afterEdgeId must be null or a nonblank string without surrounding whitespace.",
-            ));
-        }
+    if let Some(after) = request.after_edge_id
+        && (after.is_empty() || answer_format::whitespace::trim(after) != after)
+    {
+        return Err(SourceScanError::invalid(
+            "afterEdgeId must be null or a nonblank string without surrounding whitespace.",
+        ));
     }
 
     let incoming = edges.iter().filter(|edge| edge.to == normalized).count();
@@ -189,7 +189,7 @@ pub fn build_import_impact_focus(
             None => {
                 return Err(SourceScanError::not_found(format!(
                     "afterEdgeId was not found in the current focused import evidence: {after}. Omit afterEdgeId to restart from the first current edge."
-                )))
+                )));
             }
         },
     };

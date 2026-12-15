@@ -119,20 +119,18 @@ pub fn read_jvm_source(
             "type_parameter" | "enum_constant" | "enum_entry" => {
                 let name = node.child_by_field_name("name").or_else(|| {
                     let mut cursor = node.walk();
-                    let found = node
-                        .named_children(&mut cursor)
-                        .find(|child| matches!(child.kind(), "identifier" | "type_identifier"));
-                    found
+                    node.named_children(&mut cursor)
+                        .find(|child| matches!(child.kind(), "identifier" | "type_identifier"))
                 });
                 if let Some(name) = name {
                     local_names.insert(parsed.text_of(name).to_string());
                 }
             }
             "identifier" | "type_identifier" => {
-                if let Some(reference) = capitalised_reference(parsed, node) {
-                    if seen_references.insert(reference.clone()) {
-                        references.push(reference);
-                    }
+                if let Some(reference) = capitalised_reference(parsed, node)
+                    && seen_references.insert(reference.clone())
+                {
+                    references.push(reference);
                 }
             }
             _ => {}
@@ -150,11 +148,11 @@ pub fn read_jvm_source(
         .or_else(|| file_name.strip_suffix(".kt"))
         .unwrap_or(file_name);
     if kotlin {
-        if top_level_members > 0 {
-            if let Some(facade) = facade_name(facade_annotation, stem) {
-                push_unique(&mut declarations, &facade);
-                push_unique(&mut file.types, &facade);
-            }
+        if top_level_members > 0
+            && let Some(facade) = facade_name(facade_annotation, stem)
+        {
+            push_unique(&mut declarations, &facade);
+            push_unique(&mut file.types, &facade);
         }
     } else if !stem.is_empty() {
         push_unique(&mut declarations, stem);
@@ -304,7 +302,7 @@ fn capitalised_reference(parsed: &ParsedSource<'_>, node: Node<'_>) -> Option<St
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::bounded_parse::{parse_bounded, ParseLimits};
+    use crate::bounded_parse::{ParseLimits, parse_bounded};
     use crate::source_language::SourceLanguage;
 
     fn read(language: SourceLanguage, name: &str, source: &str) -> JvmFile {

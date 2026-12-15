@@ -1,5 +1,7 @@
 //! Running the server as an agent does: a child process on standard input and output.
 
+// `allow`, not `expect`: every integration-test binary compiles this module and leaves
+// a different part unused, and one that uses all of it would find nothing to expect.
 #![allow(
     dead_code,
     reason = "each integration test file compiles this module and uses part of it"
@@ -8,8 +10,8 @@
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, Command, Stdio};
-use std::sync::mpsc::{self, Receiver};
 use std::sync::Once;
+use std::sync::mpsc::{self, Receiver};
 use std::time::Duration;
 
 use serde::Deserialize;
@@ -166,7 +168,9 @@ pub fn initialize(version: &str) -> String {
     request(
         1,
         "initialize",
-        &format!("{{\"protocolVersion\":\"{version}\",\"capabilities\":{{}},\"clientInfo\":{{\"name\":\"t\",\"version\":\"1\"}}}}"),
+        &format!(
+            "{{\"protocolVersion\":\"{version}\",\"capabilities\":{{}},\"clientInfo\":{{\"name\":\"t\",\"version\":\"1\"}}}}"
+        ),
     )
 }
 

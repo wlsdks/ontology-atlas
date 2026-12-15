@@ -3,7 +3,7 @@
 //! file nobody may read. Each is asked of the server over stdio, the way an agent meets it, so the
 //! answer holds for what an agent can write, read or count, whatever modules sit underneath.
 
-#![allow(
+#![expect(
     clippy::disallowed_methods,
     clippy::disallowed_types,
     reason = "these tests start the program and plant and read the files a vault holds"
@@ -15,7 +15,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use serde_json::Value;
-use support::{call, request, Live, INITIALIZED};
+use support::{INITIALIZED, Live, call, request};
 
 const WAIT: Duration = Duration::from_secs(10);
 
@@ -253,7 +253,9 @@ fn a_composed_reference_resolves_to_a_decomposed_file_name() {
     );
     plant(
         &vault.path().join("ref.md"),
-        &format!("---\nuid: 11890f3e-7b5d-4c0a-8f14-123456789abc\nkind: capability\ntitle: Ref\ndomain: {COMPOSED}\n---\nx\n"),
+        &format!(
+            "---\nuid: 11890f3e-7b5d-4c0a-8f14-123456789abc\nkind: capability\ntitle: Ref\ndomain: {COMPOSED}\n---\nx\n"
+        ),
     );
     let answer = Session::over(vault.path()).call("compile_ontology", r#"{"full":true}"#);
     assert!(!answer.is_error, "{}", answer.value);

@@ -104,7 +104,7 @@ pub fn list_constellations(collections: &Collections) -> Vec<Constellation> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::collections_validation::{validate, Collections};
+    use crate::collections_validation::{Collections, validate};
 
     fn collections(text: &str) -> Collections {
         let value: serde_json::Value = serde_json::from_str(text).expect("json");

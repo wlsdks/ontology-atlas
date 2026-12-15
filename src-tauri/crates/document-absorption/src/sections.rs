@@ -157,7 +157,9 @@ mod tests {
         assert_eq!(headless.intro, "Just a paragraph with no headings at all.");
         assert!(headless.sections.is_empty());
 
-        let fenced = split_document("```sh\n# install with a curl one-liner\necho skip\n```\n\n# Actual Title\n\n## Rules\n\nbody\n");
+        let fenced = split_document(
+            "```sh\n# install with a curl one-liner\necho skip\n```\n\n# Actual Title\n\n## Rules\n\nbody\n",
+        );
         assert_eq!(fenced.title.as_deref(), Some("Actual Title"));
         assert_eq!(
             fenced.intro,

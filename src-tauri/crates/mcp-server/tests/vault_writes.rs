@@ -2,7 +2,7 @@
 //! bytes and answers a write leaves. The oracle comparison against the script server is the
 //! differential corpus; these tests hold what no corpus case can state without the other server.
 
-#![allow(
+#![expect(
     clippy::disallowed_methods,
     clippy::disallowed_types,
     reason = "these tests start the program and plant and read the files a write leaves"
@@ -13,7 +13,7 @@ mod support;
 use std::time::Duration;
 
 use serde_json::Value;
-use support::{call, request, Live, INITIALIZED};
+use support::{INITIALIZED, Live, call, request};
 
 const WAIT: Duration = Duration::from_secs(10);
 
@@ -170,7 +170,10 @@ fn a_rename_moves_the_file_and_every_reference_to_it_and_answers_with_the_keys_t
 fn a_file_that_already_has_a_device_name_is_still_a_referrer_and_can_be_renamed_and_deleted() {
     let mut vault = Vault::start();
     let referrer = |slug: &str| {
-        format!("---\nuid: 33333333-3333-4333-8333-33333333333{}\nslug: {slug}\nkind: document\ntitle: T\nrelates: [notes]\n---\n\nBody.\n", slug.len())
+        format!(
+            "---\nuid: 33333333-3333-4333-8333-33333333333{}\nslug: {slug}\nkind: document\ntitle: T\nrelates: [notes]\n---\n\nBody.\n",
+            slug.len()
+        )
     };
     vault.plant("aux.md", &referrer("aux"));
     vault.plant("con.md", &referrer("con"));
@@ -186,9 +189,11 @@ fn a_file_that_already_has_a_device_name_is_still_a_referrer_and_can_be_renamed_
         .filter_map(|update| update["slug"].as_str())
         .collect();
     assert!(updated.contains(&"aux"), "{renamed}");
-    assert!(vault
-        .file("aux.md")
-        .is_some_and(|text| text.contains("relates: [minutes]")));
+    assert!(
+        vault
+            .file("aux.md")
+            .is_some_and(|text| text.contains("relates: [minutes]"))
+    );
     assert_eq!(
         vault.call(
             "rename_concept",
@@ -318,9 +323,9 @@ fn a_stale_expected_mtime_refuses_the_write_and_says_how_to_recover() {
         r#"{"slug":"notes","body":"new","expected_mtime":5}"#,
     );
     assert_eq!(answer["errorCode"], "vault_conflict");
-    assert!(answer["error"]
-        .as_str()
-        .is_some_and(|text| text.ends_with("Re-read the doc with get_concepts to get the current expected_mtime, then retry the write.")));
+    assert!(answer["error"].as_str().is_some_and(|text| text.ends_with(
+        "Re-read the doc with get_concepts to get the current expected_mtime, then retry the write."
+    )));
     assert_eq!(vault.file("notes.md").as_deref(), Some(NOTES));
 }
 
@@ -357,9 +362,11 @@ fn a_delete_is_refused_while_a_reference_could_mean_the_node() {
         r#"{"slug":"capabilities/x","confirm":true}"#,
     );
     assert_eq!(answer["ok"], false);
-    assert!(answer["error"]
-        .as_str()
-        .is_some_and(|text| text.starts_with("Refusing to delete: 1 backlinks point here: other")));
+    assert!(
+        answer["error"].as_str().is_some_and(
+            |text| text.starts_with("Refusing to delete: 1 backlinks point here: other")
+        )
+    );
     assert!(vault.file("capabilities/x.md").is_some());
 }
 

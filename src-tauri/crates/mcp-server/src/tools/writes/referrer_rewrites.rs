@@ -24,7 +24,7 @@ pub fn backlink_updates(plan: &RedirectPlan) -> Setting {
                 .into_setting()
         })
         .collect();
-    #[allow(clippy::cast_precision_loss, reason = "a count of files")]
+    #[expect(clippy::cast_precision_loss, reason = "a count of files")]
     let total = updates.len() as f64;
     Fields::new()
         .with("updates", Setting::List(updates))

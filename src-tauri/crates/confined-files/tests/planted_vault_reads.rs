@@ -8,7 +8,7 @@ use std::fs;
 use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
 
-use confined_files::{write_atomically, AtomicWrite, SlugError, VaultRoot, VAULT_SOURCES_DIR};
+use confined_files::{AtomicWrite, SlugError, VAULT_SOURCES_DIR, VaultRoot, write_atomically};
 
 struct Planted {
     _directory: tempfile::TempDir,

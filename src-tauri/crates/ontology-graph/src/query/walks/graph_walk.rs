@@ -2,7 +2,7 @@
 
 use crate::compiled_graph::{CompiledGraph, EdgeId, NodeId};
 use crate::query::edge_rows::name_reached;
-use crate::query::relation_set::{allowed, RelationSet};
+use crate::query::relation_set::{RelationSet, allowed};
 use crate::query::request::Direction;
 use crate::query::step::Step;
 

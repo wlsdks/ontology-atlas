@@ -1,7 +1,7 @@
 //! A quote from a DOCX or XLSX source is looked for in the text of its units, read through
 //! `raw-source-text`: one inside the document passes, one that is not there is refused.
 
-#![allow(
+#![expect(
     clippy::disallowed_methods,
     reason = "this test plants the files of a temporary folder, which the reader then walks"
 )]
@@ -60,7 +60,9 @@ fn decision(slug_name: &str, quote: &str) -> String {
 }
 
 fn decision_from(slug_name: &str, source: &str, quote: &str) -> String {
-    format!("---\ntype: decision\ntitle: {slug_name}\nsummary: Who approves.\nclaims:\n  - says: threshold\n    value: \"500\"\n    basis: written\n    when: 2026-01-10\n    source: {source}\n    quote: \"{quote}\"\n---\n\n## Summary\n\n## Open questions\n\n## My reading\n")
+    format!(
+        "---\ntype: decision\ntitle: {slug_name}\nsummary: Who approves.\nclaims:\n  - says: threshold\n    value: \"500\"\n    basis: written\n    when: 2026-01-10\n    source: {source}\n    quote: \"{quote}\"\n---\n\n## Summary\n\n## Open questions\n\n## My reading\n"
+    )
 }
 
 fn plant(root: &Path, relative: &str, bytes: &[u8]) {

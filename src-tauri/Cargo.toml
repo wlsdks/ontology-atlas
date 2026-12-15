@@ -44,6 +44,10 @@ members = [
   "crates/worktree-conflicts",
 ]
 
+[workspace.package]
+edition = "2024"
+rust-version = "1.100"
+
 # A panic in a sync Tauri command runs on the main thread and takes the app down, so non-test code
 # reports an error instead. `clippy.toml` lets tests keep using these.
 [workspace.lints.clippy]

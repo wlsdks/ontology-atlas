@@ -10,7 +10,7 @@ use confined_files::AbsorbedPlace;
 
 use super::shown_text::shown;
 use crate::arguments::Arguments;
-use crate::raw_json::{string_member, Kind};
+use crate::raw_json::{Kind, string_member};
 use crate::write_tool::WriteTool;
 
 /// What the agent sent, read the way the card needs it: a value of another type is no value.
@@ -263,46 +263,166 @@ mod tests {
     fn each_tool_says_what_it_will_do_in_the_words_the_card_already_shows() {
         use WriteTool::*;
         let cases: &[(WriteTool, &str, &str)] = &[
-            (AddConcepts, r#"{"concepts":[{"slug":"elements/a","kind":"element","title":"A"}]}"#, "Create concept elements/a"),
-            (AddConcepts, r#"{"concepts":[{"kind":"element"}]}"#, "Create 1 concept(s)"),
-            (AddConcepts, r#"{"concepts":[{"slug":"a"},{"slug":"b"}]}"#, "Create 2 concept(s)"),
+            (
+                AddConcepts,
+                r#"{"concepts":[{"slug":"elements/a","kind":"element","title":"A"}]}"#,
+                "Create concept elements/a",
+            ),
+            (
+                AddConcepts,
+                r#"{"concepts":[{"kind":"element"}]}"#,
+                "Create 1 concept(s)",
+            ),
+            (
+                AddConcepts,
+                r#"{"concepts":[{"slug":"a"},{"slug":"b"}]}"#,
+                "Create 2 concept(s)",
+            ),
             (AddConcepts, r#"{"concepts":[]}"#, "Create 0 concept(s)"),
             (AddConcepts, r#"{"concepts":"x"}"#, "Create concepts"),
             (AddConcept, r#"{"slug":"s"}"#, "Create concept s"),
             (AddConcept, r#"{"slug":""}"#, "Create one concept"),
-            (AddRelations, r#"{"relations":[{"from":"a","to":"b"}]}"#, "Link a \u{2192} b"),
-            (AddRelations, r#"{"relations":[{"from":"a"},{"from":"b"}]}"#, "Add 2 relation(s)"),
+            (
+                AddRelations,
+                r#"{"relations":[{"from":"a","to":"b"}]}"#,
+                "Link a \u{2192} b",
+            ),
+            (
+                AddRelations,
+                r#"{"relations":[{"from":"a"},{"from":"b"}]}"#,
+                "Add 2 relation(s)",
+            ),
             (AddRelations, r#"{}"#, "Add relations"),
             (AddRelation, r#"{"from":"a","to":"b"}"#, "Link a \u{2192} b"),
             (AddRelation, r#"{"from":"a"}"#, "Add one relation"),
-            (RemoveRelation, r#"{"from":"a","to":"b"}"#, "Remove the link a \u{2192} b"),
-            (RemoveRelation, r#"{"from":5,"to":"b"}"#, "Remove one relation"),
-            (RemoveRelation, r#"{"from":"a","to":"b","replaceWith":{"to":"c"}}"#, "Replace the link a \u{2192} b with a \u{2192} c"),
-            (RemoveRelation, r#"{"from":"a","to":"b","replaceWith":{}}"#, "Replace one relation"),
-            (RemoveRelation, r#"{"from":"a","to":"b","replaceWith":null}"#, "Remove the link a \u{2192} b"),
+            (
+                RemoveRelation,
+                r#"{"from":"a","to":"b"}"#,
+                "Remove the link a \u{2192} b",
+            ),
+            (
+                RemoveRelation,
+                r#"{"from":5,"to":"b"}"#,
+                "Remove one relation",
+            ),
+            (
+                RemoveRelation,
+                r#"{"from":"a","to":"b","replaceWith":{"to":"c"}}"#,
+                "Replace the link a \u{2192} b with a \u{2192} c",
+            ),
+            (
+                RemoveRelation,
+                r#"{"from":"a","to":"b","replaceWith":{}}"#,
+                "Replace one relation",
+            ),
+            (
+                RemoveRelation,
+                r#"{"from":"a","to":"b","replaceWith":null}"#,
+                "Remove the link a \u{2192} b",
+            ),
             (PatchConcept, r#"{"slug":"s"}"#, "Edit concept s"),
-            (RenameConcept, r#"{"oldSlug":"a","newSlug":"b"}"#, "Rename a \u{2192} b"),
+            (
+                RenameConcept,
+                r#"{"oldSlug":"a","newSlug":"b"}"#,
+                "Rename a \u{2192} b",
+            ),
             (RenameConcept, r#"{"oldSlug":"a"}"#, "Rename one concept"),
-            (RenameConcept, r#"{"oldSlug":"a","newSlug":"b","overwrite":true}"#, "Rename a \u{2192} b, replacing b if it exists"),
-            (RenameConcept, r#"{"oldSlug":"a","newSlug":"b","overwrite":false}"#, "Rename a \u{2192} b"),
-            (RenameConcept, r#"{"oldSlug":"a","newKind":"domain"}"#, "Change the kind of a to domain, remove its domain if it has one and replace its body if it is still the generated starter"),
-            (RenameConcept, r#"{"newKind":"domain"}"#, "Change one concept kind"),
-            (RenameConcept, r#"{"oldSlug":"a","newKind":"element","domain":"d","newSlug":"b"}"#, "Change the kind of a to element, rename it to b, set its domain to d and replace its body if it is still the generated starter"),
-            (RenameConcept, r#"{"oldSlug":"a","newKind":"element","domain":"d","body":"x"}"#, "Change the kind of a to element, set its domain to d and replace its body"),
-            (RenameConcept, r#"{"oldSlug":"a","newKind":"capability","newSlug":"b","domain":"d","body":""}"#, "Change the kind of a to capability, rename it to b, set its domain to d and replace its body"),
-            (RenameConcept, r#"{"oldSlug":"a","newKind":"domain","domain":"d"}"#, "Change the kind of a to domain, remove its domain if it has one and replace its body if it is still the generated starter"),
-            (RenameConcept, r#"{"oldSlug":"a","newKind":"domain","domain":null,"body":"x"}"#, "Change the kind of a to domain, remove its domain if it has one and replace its body"),
-            (RenameConcept, r#"{"oldSlug":"a","newKind":"capability"}"#, "Change the kind of a to capability and replace its body if it is still the generated starter"),
-            (MergeConcepts, r#"{"fromSlug":"a","intoSlug":"b"}"#, "Merge a into b"),
+            (
+                RenameConcept,
+                r#"{"oldSlug":"a","newSlug":"b","overwrite":true}"#,
+                "Rename a \u{2192} b, replacing b if it exists",
+            ),
+            (
+                RenameConcept,
+                r#"{"oldSlug":"a","newSlug":"b","overwrite":false}"#,
+                "Rename a \u{2192} b",
+            ),
+            (
+                RenameConcept,
+                r#"{"oldSlug":"a","newKind":"domain"}"#,
+                "Change the kind of a to domain, remove its domain if it has one and replace its body if it is still the generated starter",
+            ),
+            (
+                RenameConcept,
+                r#"{"newKind":"domain"}"#,
+                "Change one concept kind",
+            ),
+            (
+                RenameConcept,
+                r#"{"oldSlug":"a","newKind":"element","domain":"d","newSlug":"b"}"#,
+                "Change the kind of a to element, rename it to b, set its domain to d and replace its body if it is still the generated starter",
+            ),
+            (
+                RenameConcept,
+                r#"{"oldSlug":"a","newKind":"element","domain":"d","body":"x"}"#,
+                "Change the kind of a to element, set its domain to d and replace its body",
+            ),
+            (
+                RenameConcept,
+                r#"{"oldSlug":"a","newKind":"capability","newSlug":"b","domain":"d","body":""}"#,
+                "Change the kind of a to capability, rename it to b, set its domain to d and replace its body",
+            ),
+            (
+                RenameConcept,
+                r#"{"oldSlug":"a","newKind":"domain","domain":"d"}"#,
+                "Change the kind of a to domain, remove its domain if it has one and replace its body if it is still the generated starter",
+            ),
+            (
+                RenameConcept,
+                r#"{"oldSlug":"a","newKind":"domain","domain":null,"body":"x"}"#,
+                "Change the kind of a to domain, remove its domain if it has one and replace its body",
+            ),
+            (
+                RenameConcept,
+                r#"{"oldSlug":"a","newKind":"capability"}"#,
+                "Change the kind of a to capability and replace its body if it is still the generated starter",
+            ),
+            (
+                MergeConcepts,
+                r#"{"fromSlug":"a","intoSlug":"b"}"#,
+                "Merge a into b",
+            ),
             (DeleteConcept, r#"{}"#, "Delete one concept"),
-            (AbsorbDocument, r#"{"filePath":"/tmp/a b.md"}"#, "Absorb \"/tmp/a b.md\" into typed nodes"),
-            (ConnectProjectSource, r#"{}"#, "Connect a source folder to this vault"),
-            (ConnectProjectSource, r#"{"projectSlug":"p"}"#, "Connect p to the source folder inferred from this vault's location"),
-            (ConnectProjectSource, r#"{"projectSlug":"p","rootPath":"/r"}"#, "Connect p to the source folder \"/r\""),
-            (DisconnectProjectSource, r#"{}"#, "Disconnect a source folder from this vault"),
-            (FinalizeProjectMeaning, r#"{"projectSlug":"p"}"#, "Re-measure the source folder connected to p and write its project meaning receipt"),
-            (FinalizeProjectMeaning, r#"{"answers":[]}"#, "Write the competency answers section of the project, re-measure the source folder connected to the project and write its project meaning receipt"),
-            (FinalizeProjectMeaning, r#"{"projectSlug":"p","answers":[{}]}"#, "Write the competency answers section of p, re-measure the source folder connected to p and write its project meaning receipt"),
+            (
+                AbsorbDocument,
+                r#"{"filePath":"/tmp/a b.md"}"#,
+                "Absorb \"/tmp/a b.md\" into typed nodes",
+            ),
+            (
+                ConnectProjectSource,
+                r#"{}"#,
+                "Connect a source folder to this vault",
+            ),
+            (
+                ConnectProjectSource,
+                r#"{"projectSlug":"p"}"#,
+                "Connect p to the source folder inferred from this vault's location",
+            ),
+            (
+                ConnectProjectSource,
+                r#"{"projectSlug":"p","rootPath":"/r"}"#,
+                "Connect p to the source folder \"/r\"",
+            ),
+            (
+                DisconnectProjectSource,
+                r#"{}"#,
+                "Disconnect a source folder from this vault",
+            ),
+            (
+                FinalizeProjectMeaning,
+                r#"{"projectSlug":"p"}"#,
+                "Re-measure the source folder connected to p and write its project meaning receipt",
+            ),
+            (
+                FinalizeProjectMeaning,
+                r#"{"answers":[]}"#,
+                "Write the competency answers section of the project, re-measure the source folder connected to the project and write its project meaning receipt",
+            ),
+            (
+                FinalizeProjectMeaning,
+                r#"{"projectSlug":"p","answers":[{}]}"#,
+                "Write the competency answers section of p, re-measure the source folder connected to p and write its project meaning receipt",
+            ),
         ];
         for (tool, call, expected) in cases {
             assert_eq!(said(*tool, call), *expected, "{} {call}", tool.name());

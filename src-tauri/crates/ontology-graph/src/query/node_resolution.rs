@@ -12,11 +12,7 @@ const SUGGESTION_LIMIT: usize = 3;
 
 fn last_segment(slug: &str) -> &str {
     let tail = slug.rsplit('/').next().unwrap_or(slug);
-    if tail.is_empty() {
-        slug
-    } else {
-        tail
-    }
+    if tail.is_empty() { slug } else { tail }
 }
 
 /// Slugs near `candidate`, for a name that matched none: the same last segment first, then a last

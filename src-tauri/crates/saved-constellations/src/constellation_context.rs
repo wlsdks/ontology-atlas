@@ -10,16 +10,16 @@ use answer_format::whitespace::trim;
 use serde::Serialize;
 use vault_document::frontmatter::{Frontmatter, Value};
 use vault_document::schema::{
-    review_currentness, Currentness, REVIEWED_AT_KEY, REVIEWED_BY_KEY, REVIEW_NOTE_KEY,
-    REVIEW_STATE_CONFIRMED, REVIEW_STATE_HUMAN_DECIDES, REVIEW_STATE_KEY,
+    Currentness, REVIEW_NOTE_KEY, REVIEW_STATE_CONFIRMED, REVIEW_STATE_HUMAN_DECIDES,
+    REVIEW_STATE_KEY, REVIEWED_AT_KEY, REVIEWED_BY_KEY, review_currentness,
 };
 use vault_document::{
-    describe_body_delivery, neighbor_refs, relation_note_for, BodyMode, FileReadError,
-    LoadedDocument,
+    BodyMode, FileReadError, LoadedDocument, describe_body_delivery, neighbor_refs,
+    relation_note_for,
 };
 
 use crate::collections_validation::{Collections, Folder, Item, Target};
-use crate::constellation_list::{constellation_folders, purpose_of, Purpose};
+use crate::constellation_list::{Purpose, constellation_folders, purpose_of};
 
 const EXCERPT_CHARS: usize = 400;
 
@@ -376,7 +376,7 @@ fn resolve_member<'a>(
 
 fn graph_resolver<'a>(
     graph_documents: &[&'a LoadedDocument],
-) -> impl Fn(&str) -> Option<&'a LoadedDocument> {
+) -> impl Fn(&str) -> Option<&'a LoadedDocument> + use<'a> {
     let exact: HashMap<&str, &LoadedDocument> = graph_documents
         .iter()
         .map(|document| (document.slug(), *document))
@@ -718,10 +718,8 @@ pub fn constellation_context<'a>(
 
 #[cfg(test)]
 mod tests {
-    #![allow(
+    #![expect(
         clippy::disallowed_methods,
-        clippy::indexing_slicing,
-        clippy::panic,
         reason = "a test plants the vault whose nodes the constellation names"
     )]
 

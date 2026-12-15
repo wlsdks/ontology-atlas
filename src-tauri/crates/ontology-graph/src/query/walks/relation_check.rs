@@ -10,10 +10,10 @@ use answer_format::whitespace::trim;
 use serde::Serialize;
 
 use crate::compiled_graph::{CompiledGraph, EdgeId, Target};
-use crate::query::edge_rows::{name_reached, CompiledEdge};
+use crate::query::edge_rows::{CompiledEdge, name_reached};
 use crate::query::node_resolution::resolve;
 use crate::query::query_error::QueryError;
-use crate::query::relation_set::{public_relation_type, RELATION_TYPE_VALUES};
+use crate::query::relation_set::{RELATION_TYPE_VALUES, public_relation_type};
 use crate::query::request::QueryRequest;
 
 const NEARBY_LIMIT: usize = 5;
@@ -213,13 +213,17 @@ fn recommendation(
         return Recommendation {
             decision: "safe_to_add",
             severity: "info",
-            reason: format!("No exact or inverse edge found; {from_kind} --{relation}--> {to_kind} is an existing schema pattern."),
+            reason: format!(
+                "No exact or inverse edge found; {from_kind} --{relation}--> {to_kind} is an existing schema pattern."
+            ),
         };
     }
     Recommendation {
         decision: "review_new_schema",
         severity: "warn",
-        reason: format!("No exact or inverse edge found; {from_kind} --{relation}--> {to_kind} would introduce a new schema pattern."),
+        reason: format!(
+            "No exact or inverse edge found; {from_kind} --{relation}--> {to_kind} would introduce a new schema pattern."
+        ),
     }
 }
 

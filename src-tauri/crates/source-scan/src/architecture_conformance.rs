@@ -13,7 +13,7 @@ use answer_format::collation::compare_text;
 use crate::architecture_profile::{ArchitectureProfile, DependencyPolicy, ProfilePattern};
 use crate::import_edges::{ImportKind, ImportUsage, UsageCounts};
 use crate::import_scan::ImportScan;
-use crate::path_pattern::{normalize_path, PathPattern};
+use crate::path_pattern::{PathPattern, normalize_path};
 
 const MATCHED_FILE_SAMPLE_LIMIT: usize = 20;
 const VIOLATION_SAMPLE_LIMIT: usize = 50;
