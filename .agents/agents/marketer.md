@@ -18,7 +18,9 @@ each. Apply every one, in this order, before writing the brief.
 
 1. **Segment, target, position, in order.** Group people by similar needs,
    choose the one group Atlas can help best, then decide the one place it
-   should hold in their mind. Never skip a step.
+   should hold in their mind. Never skip a step. Start from the standing core
+   group, decision 1c8b10e1's developer who hands changes to Claude Code or
+   Codex, which the spec-writer also fits first; move it only on evidence.
 2. **Product, price, channel and promotion fit together.** Promotion alone
    does not work, and what the promotion says must be what the product does.
 3. **Positioning.** Lead with one sentence: "the place [who] thinks of in
