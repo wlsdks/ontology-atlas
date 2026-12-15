@@ -632,7 +632,7 @@
       "alsoInCiYes": "CIでも実行します",
       "alsoInCiNo": "このコンピューターでだけ実行します",
       "alsoInCiUnknown": "Atlasが読まないスクリプトなので分かりません",
-      "alsoInCiJobs": "{jobs} ジョブが同じチェックを実行します。"
+      "alsoInCiJobs": "{jobs}ジョブが同じチェックを実行します。"
     },
     "push": {
       "title": "プッシュ時間",
