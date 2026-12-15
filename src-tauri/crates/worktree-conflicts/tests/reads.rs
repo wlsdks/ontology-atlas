@@ -1,7 +1,6 @@
 //! What one read answers for a repository in each state a person meets.
-#![allow(
+#![expect(
     clippy::disallowed_methods,
-    clippy::disallowed_types,
     clippy::panic,
     reason = "a test writes its fixture and runs the plain git"
 )]

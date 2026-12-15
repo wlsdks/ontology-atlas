@@ -1,11 +1,7 @@
 //! What a run means, as the judge and the sentence read it: whether a send asks first, and
 //! whether a picked block has surely run.
 
-#![allow(
-    clippy::unwrap_used,
-    clippy::panic,
-    reason = "a test fails by panicking"
-)]
+#![expect(clippy::unwrap_used, reason = "a test fails by panicking")]
 
 use automation_flow::{BlockId, FolderKind, Refusal, WayPart, judge, sentence_parts};
 

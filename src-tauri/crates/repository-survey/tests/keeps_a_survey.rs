@@ -1,6 +1,6 @@
 //! A survey is kept until the repository changes, and a changed file is what changes it.
 
-#![allow(
+#![expect(
     clippy::disallowed_methods,
     reason = "a test plants and rewrites the files a survey reads, which the crate never writes"
 )]

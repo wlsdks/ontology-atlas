@@ -279,9 +279,8 @@ pub fn remove_source_bindings(
 }
 
 #[cfg(test)]
-#[allow(
+#[expect(
     clippy::disallowed_methods,
-    clippy::disallowed_types,
     reason = "a test builds its folders with the standard library"
 )]
 mod tests {

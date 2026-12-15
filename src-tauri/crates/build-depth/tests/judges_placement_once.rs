@@ -4,7 +4,7 @@
 //!
 //! This file holds one test: the count of bodies read is kept per process.
 
-#![allow(
+#![expect(
     clippy::disallowed_methods,
     reason = "a test plants the repository and the vault the measure reads"
 )]

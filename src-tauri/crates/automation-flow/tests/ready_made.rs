@@ -5,9 +5,8 @@
 //! (rewrite with `AUTOMATION_GOLDEN_WRITE=1`); writing it gives its own bytes back; read with CRLF
 //! line ends it is the same automation.
 
-#![allow(
+#![expect(
     clippy::disallowed_methods,
-    clippy::unwrap_used,
     clippy::panic,
     reason = "this test reads the ready-made files and writes the goldens on request; a helper outside a test may fail it"
 )]

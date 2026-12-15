@@ -190,7 +190,7 @@ mod tests {
     use vault_document::{DocumentCache, LoadedVault};
 
     #[test]
-    #[allow(
+    #[expect(
         clippy::disallowed_methods,
         reason = "a test plants the vault the placement reads"
     )]

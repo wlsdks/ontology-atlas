@@ -323,7 +323,7 @@ pub fn read_meaning_assessment(vault: &Path, project: &AssessedProject<'_>) -> A
 }
 
 #[cfg(test)]
-#[allow(
+#[expect(
     clippy::disallowed_methods,
     reason = "a test builds its folders with the standard library"
 )]

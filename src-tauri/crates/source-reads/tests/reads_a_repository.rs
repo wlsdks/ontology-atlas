@@ -1,7 +1,7 @@
 //! The reads a call makes against a real folder: what is served, what is refused by name, and what a
 //! session remembers of the lines it served.
 
-#![allow(
+#![expect(
     clippy::disallowed_methods,
     reason = "a test plants the files a read opens, which the crate otherwise never writes"
 )]

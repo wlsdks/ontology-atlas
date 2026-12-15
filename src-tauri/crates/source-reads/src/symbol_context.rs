@@ -253,7 +253,10 @@ impl Builder<'_> {
         }
     }
 
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "each argument becomes one field of the candidate, and every caller holds them apart"
+    )]
     fn add(
         &mut self,
         role: ContextRole,

@@ -259,7 +259,7 @@ impl ReferrerTable {
 }
 
 #[cfg(test)]
-#[allow(
+#[expect(
     clippy::disallowed_methods,
     reason = "the test plants the files of a temporary vault, which the reads then see"
 )]

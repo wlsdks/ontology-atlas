@@ -106,7 +106,7 @@ fn cites_exact_line(line: &str, evidence: &str) -> bool {
     })
 }
 
-#[allow(
+#[expect(
     clippy::too_many_lines,
     reason = "one pass: users of each read, the roles they reach, their place"
 )]

@@ -1,9 +1,8 @@
 //! `search_evidence` over a planted vault: what ranks where, what a Unicode form does not change,
 //! and that a query of thousands of words or a body the query is absent from costs no error.
 
-#![allow(
+#![expect(
     clippy::disallowed_methods,
-    clippy::disallowed_types,
     reason = "these tests plant the files of a temporary vault, which the search then reads"
 )]
 

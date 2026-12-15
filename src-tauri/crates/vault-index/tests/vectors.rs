@@ -1,7 +1,11 @@
 //! Search by meaning's store: recovery, incremental updates, the grace period, deletes, damage,
 //! hostile answers and the caps, with a deterministic stand-in for the embedding model.
 
-#![allow(clippy::unwrap_used, clippy::indexing_slicing, clippy::panic)]
+#![expect(
+    clippy::unwrap_used,
+    clippy::indexing_slicing,
+    reason = "a helper outside a test fails the test that called it"
+)]
 
 mod common;
 

@@ -1,9 +1,8 @@
 //! The unknowns of a whole vault: which files the walk gives the reader, what a file it cannot
 //! read counts as, and the order of the rows.
 
-#![allow(
+#![expect(
     clippy::disallowed_methods,
-    clippy::disallowed_types,
     reason = "these tests plant the files of a temporary vault, which the reader then walks"
 )]
 

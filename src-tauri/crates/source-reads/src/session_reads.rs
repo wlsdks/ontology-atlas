@@ -338,7 +338,7 @@ mod tests {
     use crate::{parse_source_reads, read_source_evidence};
     use confined_files::ScanRoots;
 
-    #[allow(
+    #[expect(
         clippy::disallowed_methods,
         reason = "a test plants the file whose read is recorded"
     )]

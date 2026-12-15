@@ -1,8 +1,7 @@
 //! What the vault says of a few nodes is what it says of them when every node is asked about.
 
-#![allow(
+#![expect(
     clippy::disallowed_methods,
-    clippy::disallowed_types,
     reason = "this test plants the files of a temporary vault, which the read then sees"
 )]
 

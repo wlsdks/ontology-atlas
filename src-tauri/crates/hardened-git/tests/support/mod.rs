@@ -44,7 +44,8 @@ impl TempDir {
 /// starts with `\\?\`, which `git` reads as the name of another computer.
 #[allow(
     dead_code,
-    reason = "only the tests of nested repositories name a folder to git"
+    reason = "only the tests of nested repositories name a folder to git; the other test files \
+              that share this module leave it unused"
 )]
 pub fn for_git(path: &Path) -> String {
     let text = path.to_string_lossy();
@@ -80,7 +81,8 @@ const STAND_IN_FIRST_RUN: &str = "ATLAS_STAND_IN_FIRST_RUN";
 #[cfg(unix)]
 #[allow(
     dead_code,
-    reason = "only the test that counts the git a run starts plants a stand-in"
+    reason = "only the test that counts the git a run starts plants a stand-in; the other test \
+              files that share this module leave it unused"
 )]
 pub fn write_stand_in(path: &Path, body: &str) {
     use std::os::unix::fs::PermissionsExt;

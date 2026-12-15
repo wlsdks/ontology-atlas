@@ -379,7 +379,7 @@ fn build(
 
 #[cfg(test)]
 mod tests {
-    #![allow(
+    #![expect(
         clippy::disallowed_methods,
         reason = "a test plants the files a survey reads, which the crate never writes"
     )]

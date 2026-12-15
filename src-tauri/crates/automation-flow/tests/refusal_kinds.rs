@@ -1,11 +1,7 @@
 //! One small file for each refusal kind the other tests do not reach, each answered with exactly
 //! that refusal (or holding it, where one fault also leaves a block unreached).
 
-#![allow(
-    clippy::unwrap_used,
-    clippy::panic,
-    reason = "a test fails by panicking"
-)]
+#![expect(clippy::unwrap_used, reason = "a test fails by panicking")]
 
 use automation_flow::{
     BlockId, Field, FolderKind, MOST_BLOCKS, Refusal, ResultShape, Unreadable, judge,

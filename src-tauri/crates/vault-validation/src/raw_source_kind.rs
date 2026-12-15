@@ -47,7 +47,7 @@ pub fn raw_source_kind_issues(root: &VaultRoot) -> Vec<(String, Issue)> {
 }
 
 #[cfg(test)]
-#[allow(
+#[expect(
     clippy::disallowed_methods,
     reason = "a test plants the files the check reads, which the crate otherwise never writes"
 )]

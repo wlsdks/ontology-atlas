@@ -122,7 +122,7 @@ mod tests {
     /// A canonical vault folder, removed with the `TempDir` it is held beside.
     struct Vault(
         std::path::PathBuf,
-        #[allow(dead_code, reason = "held to be dropped")] tempfile::TempDir,
+        #[expect(dead_code, reason = "held to be dropped")] tempfile::TempDir,
     );
 
     impl Vault {

@@ -3,7 +3,7 @@
 //! run here through this crate's reader. The cases are one file, `tests/fixtures/frontmatter-cases.json`,
 //! so a fourth reader cannot agree with a copy that drifted.
 
-#![allow(
+#![expect(
     clippy::disallowed_methods,
     reason = "the test reads the shared fixture, which is a file of the repository and not a vault"
 )]

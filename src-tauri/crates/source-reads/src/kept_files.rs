@@ -187,7 +187,7 @@ pub fn kept_line_scanned_declarations(
 }
 
 #[cfg(test)]
-#[allow(
+#[expect(
     clippy::disallowed_methods,
     reason = "the test plants a file and resolves its folder, which the crate otherwise never does"
 )]

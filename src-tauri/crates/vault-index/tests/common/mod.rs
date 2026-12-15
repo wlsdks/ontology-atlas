@@ -1,5 +1,12 @@
-#![allow(dead_code)]
-#![allow(clippy::unwrap_used, clippy::indexing_slicing, clippy::panic)]
+#![allow(
+    dead_code,
+    reason = "each test file that shares this module uses a different part of it"
+)]
+#![expect(
+    clippy::unwrap_used,
+    clippy::indexing_slicing,
+    reason = "a helper outside a test fails the test that called it"
+)]
 
 pub mod walk;
 

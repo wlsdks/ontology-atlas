@@ -225,7 +225,7 @@ fn suggest_moves(drifts: &mut [Drift], source: &dyn SourceFiles) {
 }
 
 #[cfg(all(test, windows))]
-#[allow(
+#[expect(
     clippy::disallowed_methods,
     reason = "a test plants the files the check reads, which the crate otherwise never writes"
 )]

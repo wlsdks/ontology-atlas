@@ -238,7 +238,6 @@ pub(crate) fn current_hash(
 /// A scan of the vault named here waits on the barrier twice before it walks, so a test holds a
 /// scan in flight between the two waits.
 #[cfg(test)]
-#[allow(clippy::type_complexity)]
 pub(crate) static SCAN_PAUSE: std::sync::Mutex<
     Option<(std::path::PathBuf, std::sync::Arc<std::sync::Barrier>)>,
 > = std::sync::Mutex::new(None);

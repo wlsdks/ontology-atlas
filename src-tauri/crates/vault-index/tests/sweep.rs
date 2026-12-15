@@ -1,7 +1,10 @@
 //! The launch sweep and Delete against live builds, litter and unreadable indexes. They act on
 //! every index under the root, so they run in their own process, one at a time.
 
-#![allow(clippy::unwrap_used, clippy::indexing_slicing, clippy::panic)]
+#![expect(
+    clippy::unwrap_used,
+    reason = "a helper outside a test fails the test that called it"
+)]
 
 mod common;
 

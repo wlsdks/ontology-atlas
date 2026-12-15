@@ -1,9 +1,8 @@
 //! An organization folder's documents and deliverables are not concepts: the validation reports no
 //! missing `kind:` for them, and still reports it for a loose note beside them.
 
-#![allow(
+#![expect(
     clippy::disallowed_methods,
-    clippy::disallowed_types,
     reason = "this test plants the files of a temporary vault, which the read then sees"
 )]
 

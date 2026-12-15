@@ -130,7 +130,7 @@ fn score_of(behind_ms: i64) -> f64 {
     if behind_ms <= 0 {
         return 0.0;
     }
-    #[allow(
+    #[expect(
         clippy::cast_precision_loss,
         reason = "a lag in milliseconds is far below 2^53"
     )]
@@ -144,7 +144,7 @@ fn description_of(slug: &str, child_count: usize, behind_ms: Option<i64>) -> Str
             "\"{slug}\" summarises {child_count} node(s), but its history does not go back far enough to tell whether its description or its membership moved last. Read it against its children by hand."
         ),
         Some(behind) => {
-            #[allow(
+            #[expect(
                 clippy::cast_precision_loss,
                 reason = "a lag in milliseconds is far below 2^53"
             )]

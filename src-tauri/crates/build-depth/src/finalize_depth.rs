@@ -404,7 +404,7 @@ pub fn finalize_gate(documents: &[LoadedDocument], depth: &BuildDepth<'_>) -> Ve
 
 #[cfg(test)]
 mod tests {
-    #![allow(
+    #![expect(
         clippy::disallowed_methods,
         reason = "a test plants the repository and the vault the depth is measured from"
     )]

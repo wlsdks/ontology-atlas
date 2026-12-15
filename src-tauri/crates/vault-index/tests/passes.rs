@@ -1,4 +1,7 @@
-#![allow(clippy::unwrap_used, clippy::indexing_slicing, clippy::panic)]
+#![expect(
+    clippy::unwrap_used,
+    reason = "a helper outside a test fails the test that called it"
+)]
 
 mod common;
 

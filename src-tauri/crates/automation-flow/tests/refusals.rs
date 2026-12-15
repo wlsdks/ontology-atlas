@@ -1,10 +1,9 @@
 //! The judge's refusals, one small file each, beside a neighbour it accepts; and a folder where a
 //! malformed file and a valid one are both listed.
 
-#![allow(
+#![expect(
     clippy::disallowed_methods,
     clippy::unwrap_used,
-    clippy::panic,
     reason = "this test plants the files of a temporary folder, which the reader then walks; a helper outside a test may fail it"
 )]
 

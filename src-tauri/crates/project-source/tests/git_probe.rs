@@ -1,7 +1,7 @@
 //! The probe of a Git folder against a real repository: the fingerprint moves with the index and
 //! with the bytes of a changed file only, the vault inside the source does not count, and a tree
 //! of tens of thousands of files is listed whole.
-#![allow(
+#![expect(
     clippy::disallowed_methods,
     clippy::disallowed_types,
     reason = "a test builds its repository with the standard library and the installed git"

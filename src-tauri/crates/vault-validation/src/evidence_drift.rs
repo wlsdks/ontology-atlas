@@ -523,7 +523,7 @@ pub fn evidence_drift(
 
 #[cfg(test)]
 mod tests {
-    #![allow(
+    #![expect(
         clippy::disallowed_methods,
         reason = "a test plants the file whose stamp is asked"
     )]

@@ -277,9 +277,8 @@ pub(crate) fn survey_findings(
 
 #[cfg(test)]
 mod tests {
-    #![allow(
+    #![expect(
         clippy::disallowed_methods,
-        clippy::indexing_slicing,
         reason = "a test plants the repository and the vault the findings read"
     )]
 

@@ -1,7 +1,7 @@
 //! The history the validation keeps between calls follows the repository: kept while no commit
 //! lands, read again as soon as one does.
 
-#![allow(
+#![expect(
     clippy::disallowed_methods,
     clippy::disallowed_types,
     reason = "these tests start git and plant the files a repository holds"

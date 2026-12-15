@@ -4,7 +4,8 @@
 
 #![allow(
     dead_code,
-    reason = "the support module is shared with the other test file"
+    reason = "the support module is shared with other test files, and which of its parts this \
+              file leaves unused differs by platform"
 )]
 
 mod support;

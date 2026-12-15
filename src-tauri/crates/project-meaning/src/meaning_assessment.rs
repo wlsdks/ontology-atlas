@@ -667,7 +667,7 @@ fn action(id: &'static str) -> NextActionId {
 }
 
 /// A categorical assessment from versioned evidence receipts.
-#[allow(
+#[expect(
     clippy::too_many_lines,
     reason = "one ordered decision list: the first failing rule names the gap"
 )]
