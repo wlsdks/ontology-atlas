@@ -16,12 +16,12 @@ const UNSAFE_IN_BRANCH = /[\s\p{Cc}]/u;
 const BRANCH_PREFIX = 'refs/heads/';
 
 /** The name as written, or null when it would break a line or name a path. */
-export function laneName(name) {
+function laneName(name) {
   return typeof name === 'string' && LANE_NAME.test(name) ? name : null;
 }
 
 /** Whole seconds in 0..86,400; anything unreadable is 0. */
-export function boundedSeconds(value) {
+function boundedSeconds(value) {
   const seconds = Math.floor(Number(value));
   if (!Number.isFinite(seconds) || seconds < 0) return 0;
   return Math.min(seconds, MAX_SECONDS);

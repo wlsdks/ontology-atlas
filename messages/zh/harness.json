@@ -661,7 +661,7 @@
         "noLanes": "没有运行任何内容"
       },
       "source": "读取自 {hook} 写入这个仓库 Git 文件夹的 {file}。Atlas 只读取它。",
-      "askRecordPrompt": "请让这个仓库的 {hook} 记录每次推送的耗时，这样 Atlas 就能在 Harness › 检查 › 推送中显示它。\n追加写入 `git rev-parse --git-common-dir` 给出的文件夹中的 atlas-push-times.tsv。格式 1：每行一条记录，字段之间用一个制表符分隔。\nlane{tab}名称{tab}pass|fail|skip{tab}秒数[{tab}原因]\npush{tab}结束时间（Unix 秒）{tab}pass|fail{tab}整个钩子耗时的秒数{tab}分支[{tab}目标秒数]\n- 钩子运行或跳过的每项检查各写一行 lane。跳过时，原因是 proven（之前在相同内容上已通过）或 missing（没有安装它的工具）；其他情况省略。\n- 分支是这次推送更新的远程分支名，不带 refs/heads/，用空格分隔，最多 5 个；没有时写 -。\n- 钩子结束时，把一次推送的 lane 行和随后的 push 行一次性追加写入。没有运行任何内容的推送只写 push 行。被中断的推送什么也不写。\n- 文件超过 1,200 行时，通过临时文件和重命名只保留最后 1,000 行。\n- 记录绝不能让推送失败或变慢：忽略所有错误。\n提交之前，先把改动给我看。"
+      "askRecordPrompt": "请让这个仓库的 {hook} 记录每次推送的耗时，这样 Atlas 就能在 Harness › 检查 › 推送中显示它。\n追加写入 `git rev-parse --git-common-dir` 给出的文件夹中的 atlas-push-times.tsv。格式 1：每行一条记录，字段之间用一个制表符分隔。\nlane{tab}name{tab}pass|fail|skip{tab}seconds[{tab}cause]\npush{tab}end time in Unix seconds{tab}pass|fail{tab}seconds the whole hook took{tab}branches[{tab}budget seconds]\n- 钩子运行或跳过的每项检查各写一行 lane。跳过时，原因是 proven（之前在相同内容上已通过）或 missing（没有安装它的工具）；其他情况省略。\n- 分支是这次推送更新的远程分支名，不带 refs/heads/，用空格分隔，最多 5 个；没有时写 -。\n- 钩子结束时，把一次推送的 lane 行和随后的 push 行一次性追加写入。没有运行任何内容的推送只写 push 行。被中断的推送什么也不写。\n- 文件超过 1,200 行时，通过临时文件和重命名只保留最后 1,000 行。\n- 记录绝不能让推送失败或变慢：忽略所有错误。\n提交之前，先把改动给我看。"
     }
   },
   "info": {
