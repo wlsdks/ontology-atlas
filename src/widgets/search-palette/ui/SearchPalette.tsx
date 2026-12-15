@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { badgeClass } from "@/shared/ui/badge-class";
 import { Link } from '@/shared/ui/routing/link';
 import { useNavigate } from '@tanstack/react-router';
@@ -22,15 +22,15 @@ import { mergeRefs } from "@/shared/lib/merge-refs";
 import { splitHighlightSegments } from '@/shared/lib/search-match/highlight-match';
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
 import { useBodyScrollLock } from '@/shared/lib/overlays/use-body-scroll-lock';
-import {
-  projectDisplayName,
-  rankProjectMatches,
-  type Project,
-  type ProjectMatchSource,
-} from '@/entities/project';
+import { projectDisplayName, type Project } from '@/entities/project';
 import { useTaxonomy } from '@/features/taxonomy';
 import { docsVaultAddress, type VaultDoc } from '@/entities/docs-vault';
-import { useOpenFolderManifest } from '@/entities/vault-session';
+import { useOpenFolderManifest, useVaultSessionIdentityScope } from '@/entities/vault-session';
+import type { ProjectSource } from '@/shared/lib/open-vault/open-vault-protocol';
+import { nextRequestNumber } from '@/shared/lib/open-vault/request-number';
+import { rankOpenVaultProjects } from '@/shared/lib/open-vault/tauri-open-vault';
+import { useHeldAnswer } from '@/shared/lib/open-vault/use-held-answer';
+import { projectCardOf } from '@/shared/lib/search-match/project-card';
 import { fieldClass } from '@/shared/ui/control-class';
 import { transientSurface } from "@/shared/ui/surfaces/transient-surface";
 
@@ -69,7 +69,7 @@ const MATCH_FIELD_KEYS = {
   stack: 'matchFieldStack',
   description: 'matchFieldDescription',
   category: 'matchFieldCategory',
-} as const satisfies Record<ProjectMatchSource, string>;
+} as const satisfies Record<ProjectSource, string>;
 
 const RECENT_SEARCH_KEY = 'demo:recent-search-slugs:v1';
 const RECENT_MAX = 5;
@@ -143,7 +143,18 @@ interface DialogProps {
 }
 
 type LayerFilter = 'all' | 'hub' | 'node';
-type ProjectSearchResult = { project: Project; source?: ProjectMatchSource };
+type ProjectSearchResult = { project: Project; source?: ProjectSource };
+
+/** The rows of one answered input; the document rows are matched with the same query. */
+interface ProjectAnswer {
+  query: string;
+  results: ProjectSearchResult[];
+}
+
+/** How many ranked projects the palette lists. */
+const RESULT_LIMIT = 20;
+/** How many recently updated projects an empty field lists. */
+const RECENT_LIMIT = 10;
 type PaletteRow =
   | { kind: 'doc'; doc: VaultDoc }
   | { kind: 'project'; result: ProjectSearchResult };
@@ -198,23 +209,49 @@ function SearchPaletteDialog({
     () => projects.filter((p) => matchesLayerFilter(p, layerFilter)),
     [projects, layerFilter],
   );
-  const results = useMemo<ProjectSearchResult[]>(() => {
-    if (!query.trim()) {
-      return filteredProjects
+  const recentResults = useMemo<ProjectSearchResult[]>(
+    () =>
+      filteredProjects
         .slice()
         .sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime())
-        .slice(0, 10)
-        .map((project) => ({ project }));
-    }
-    return rankProjectMatches(filteredProjects, query).slice(0, 20);
-  }, [filteredProjects, query]);
+        .slice(0, RECENT_LIMIT)
+        .map((project) => ({ project })),
+    [filteredProjects],
+  );
+  // Rust ranks the cards of the chosen layer; an empty field lists the recent ones without asking.
+  const input = query.trim() ? JSON.stringify([query, layerFilter]) : null;
+  const ask = useMemo(
+    () =>
+      input === null
+        ? null
+        : async (): Promise<ProjectAnswer> => {
+            const reply = await rankOpenVaultProjects({
+              request: nextRequestNumber('projects'),
+              query,
+              projects: filteredProjects.map(projectCardOf),
+            });
+            const results = reply.rows.slice(0, RESULT_LIMIT).flatMap((row) => {
+              const project = filteredProjects[row.project];
+              return project ? [{ project, source: row.source }] : [];
+            });
+            return { query, results };
+          },
+    [input, query, filteredProjects],
+  );
+  const search = useHeldAnswer({ input, scope: useVaultSessionIdentityScope(), ask });
+  const failure = search.held?.status === 'failed' ? search.held : null;
+  const answer = search.held?.status === 'answered' ? search.held.value : null;
+  // Before the first answer to a typed input, the recent list it was typed over stays.
+  const showsRecent = search.held === null;
+  const answeredQuery = answer?.query ?? '';
+  const results = useMemo(
+    () => (answer ? answer.results : showsRecent ? recentResults : []),
+    [answer, showsRecent, recentResults],
+  );
 
-  // Search the open folder's documents; the hook runs outside useMemo and passes only its value.
+  // The open folder's documents, matched with the answered query so they change with the rows.
   const folderDocs = useOpenFolderManifest().docs;
-  const docResults = useMemo(() => {
-    if (!query.trim()) return [];
-    return matchVaultDocs(query, folderDocs);
-  }, [query, folderDocs]);
+  const docResults = useMemo(() => matchVaultDocs(answeredQuery, folderDocs), [answeredQuery, folderDocs]);
   const rows = useMemo<PaletteRow[]>(
     () => [
       ...docResults.map((doc) => ({ kind: 'doc' as const, doc })),
@@ -223,6 +260,39 @@ function SearchPaletteDialog({
     [docResults, results],
   );
   const activeRow = rows[activeIndex] ?? null;
+  // A row picked by arrow or pointer since the last keystroke opens on Enter even while behind.
+  const [pickedByPerson, setPickedByPerson] = useState(false);
+  // Enter pressed while behind, for the input it was pressed on: the answer's first row opens.
+  const [enterFor, setEnterFor] = useState<string | null>(null);
+  const enterDue = enterFor !== null && !search.behind && search.held?.input === enterFor;
+  const waitShown = search.waitNamed || (enterFor !== null && search.behind);
+  // Each answer starts on its own first row.
+  const [answerShown, setAnswerShown] = useState(search.held);
+  if (answerShown !== search.held) {
+    setAnswerShown(search.held);
+    setActiveIndex(0);
+    setPickedByPerson(false);
+  }
+
+  const openRow = useCallback(
+    (row: PaletteRow) => {
+      if (row.kind === 'doc') {
+        void navigate(docsVaultAddress({ slug: row.doc.slug }));
+        onClose();
+        return;
+      }
+      pushRecentSlug(row.result.project.slug);
+      onSelect(row.result.project.slug);
+      onClose();
+    },
+    [navigate, onClose, onSelect],
+  );
+  // The remembered Enter acts once, on the answer it waited for: a failure or an empty answer forgets it.
+  const firstRow = enterDue && !failure ? (rows[0] ?? null) : null;
+  if (enterDue && !firstRow) setEnterFor(null);
+  useEffect(() => {
+    if (firstRow) openRow(firstRow);
+  }, [firstRow, openRow]);
 
   useEffect(() => {
     const id = requestAnimationFrame(() =>
@@ -267,6 +337,7 @@ function SearchPaletteDialog({
   useLayoutEffect(() => {
     const handleKey = (e: KeyboardEvent) => {
       if (isImeComposing(e)) return;
+      if (e.key !== 'Enter') setEnterFor(null);
       if (e.key === 'Escape') {
         e.preventDefault();
         onClose();
@@ -274,35 +345,38 @@ function SearchPaletteDialog({
       }
       if (e.key === 'ArrowDown') {
         e.preventDefault();
+        setPickedByPerson(true);
         setActiveIndex((i) => Math.min(i + 1, Math.max(rows.length - 1, 0)));
         return;
       }
       if (e.key === 'ArrowUp') {
         e.preventDefault();
+        setPickedByPerson(true);
         setActiveIndex((i) => Math.max(i - 1, 0));
         return;
       }
-      if (e.key === 'Enter') {
-        e.preventDefault();
-        if (activeRow?.kind === 'doc') {
-          void navigate(docsVaultAddress({ slug: activeRow.doc.slug }));
-          onClose();
-          return;
-        }
-        if (activeRow?.kind === 'project') {
-          pushRecentSlug(activeRow.result.project.slug);
-          onSelect(activeRow.result.project.slug);
-          onClose();
-        }
+      if (e.key !== 'Enter') return;
+      // Enter on a control (Search again, a layer tab) belongs to that control.
+      if (e.target instanceof HTMLButtonElement) return;
+      e.preventDefault();
+      if (!pickedByPerson && failure && !search.behind) {
+        search.askAgain();
+        return;
       }
+      if (!pickedByPerson && search.behind) {
+        setEnterFor(input);
+        return;
+      }
+      if (activeRow) openRow(activeRow);
     };
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
-  }, [activeRow, rows.length, onClose, onSelect, navigate]);
+  }, [activeRow, rows.length, onClose, openRow, pickedByPerson, failure, search, input]);
 
   const handleQueryChange = (next: string) => {
     setQuery(next);
     setActiveIndex(0);
+    setPickedByPerson(false);
   };
 
   useEffect(() => {
@@ -344,6 +418,7 @@ function SearchPaletteDialog({
         data-overlay-spring="true"
         data-search-palette-panel="true"
         onClick={(event) => event.stopPropagation()}
+        onPointerDownCapture={() => setEnterFor(null)}
         {...transientSurface("sheet")}
         // eslint-disable-next-line no-restricted-syntax -- a command palette; Dialog has no palette variant yet
       role="dialog"
@@ -391,7 +466,7 @@ function SearchPaletteDialog({
               id="search-palette-title"
               className="font-mono text-caption uppercase tracking-[var(--tracking-caps-12)] text-[color:var(--color-text-quaternary)]"
             >
-              {query.trim() ? t('headingResults') : t('headingRecent')}
+              {showsRecent ? t('headingRecent') : t('headingResults')}
             </p>
             {containerLabel ? (
               <span className={badgeClass({ shape: "pill", className: "border border-[color:var(--color-indigo-line-a32)] bg-[color:var(--color-indigo-a12)] font-mono uppercase tracking-[var(--tracking-caps-12)] text-[color:var(--color-indigo-line-a90)]" })}>
@@ -399,11 +474,12 @@ function SearchPaletteDialog({
               </span>
             ) : null}
           </div>
-          <span
-            aria-live="polite"
-            className="font-mono text-caption uppercase tracking-[var(--tracking-caps-12)] tabular-nums text-[color:var(--color-text-quaternary)]"
-          >
-            {t('rowsCount', { count: rows.length })}
+          <span className="font-mono text-caption uppercase tracking-[var(--tracking-caps-12)] tabular-nums text-[color:var(--color-text-quaternary)]">
+            {failure ? null : waitShown && rows.length > 0 ? (
+              <span data-testid="project-search-pending">{t('searching')}</span>
+            ) : (
+              t('rowsCount', { count: rows.length })
+            )}
           </span>
         </div>
         <div
@@ -489,6 +565,10 @@ function SearchPaletteDialog({
           id="search-palette-results"
           ref={listRef}
           role="listbox"
+          data-testid="project-search-list"
+          data-answered-query={search.held ? answeredQuery : undefined}
+          aria-busy={search.behind}
+          onPointerMove={() => setPickedByPerson(true)}
           className="flex-1 overflow-y-auto overscroll-y-contain md:max-h-[50vh] md:flex-none"
         >
           {docResults.length > 0 ? (
@@ -538,8 +618,29 @@ function SearchPaletteDialog({
               </ul>
             </div>
           ) : null}
-          {results.length === 0 ? (
-            docResults.length > 0 ? null : projects.length === 0 ? (
+          {failure ? (
+            <div data-testid="project-search-failed" className="flex flex-col items-center gap-3 px-4 py-8 text-center">
+              <p className="text-body-lg text-[color:var(--color-text-secondary)]">
+                {t('searchFailed', { code: failure.code })}
+              </p>
+              <button
+                type="button"
+                data-testid="project-search-again"
+                onClick={() => {
+                  search.askAgain();
+                  inputRef.current?.focus({ preventScroll: true });
+                }}
+                className={controlClass({ shape: 'pill', size: 'md', tone: 'secondary' })}
+              >
+                {t('searchAgain')}
+              </button>
+            </div>
+          ) : results.length === 0 ? (
+            docResults.length > 0 ? null : waitShown ? (
+              <p data-testid="project-search-pending" className="px-4 py-8 text-center text-body-lg text-[color:var(--color-text-tertiary)]">
+                {t('searching')}
+              </p>
+            ) : projects.length === 0 ? (
               <div className="flex flex-col items-center px-4 py-8 text-center">
                 <p className="text-body-lg text-[color:var(--color-text-secondary)]">
                   {t('emptyNoProjectsTitle')}
@@ -582,7 +683,7 @@ function SearchPaletteDialog({
               <div className="flex flex-col items-center px-4 py-8 text-center">
                 <p className="text-body-lg text-[color:var(--color-text-secondary)]">{t('emptyNoMatchTitle')}</p>
                 <p className="mt-2 text-body leading-title text-[color:var(--color-text-tertiary)]">
-                  {t('emptyNoMatchBody', { query: query.trim() })}
+                  {t('emptyNoMatchBody', { query: answeredQuery.trim() })}
                 </p>
                 <button
                   type="button"
@@ -640,7 +741,7 @@ function SearchPaletteDialog({
                                 : 'text-[color:var(--color-text-primary)]',
                             )}
                           >
-                            {highlightMatch(projectDisplayName(r.project, locale), query)}
+                            {highlightMatch(projectDisplayName(r.project, locale), answeredQuery)}
                           </span>
                           {r.project.isHub ? (
                             <span className="rounded-full bg-[color:var(--color-indigo-brand)] px-1.5 py-0.5 font-mono text-caption uppercase tracking-[var(--tracking-caps-10)] text-[color:var(--color-text-on-accent)]">
@@ -693,8 +794,20 @@ function SearchPaletteDialog({
               <kbd>ESC</kbd> {t('shortcutClose')}
             </span>
           </div>
-          <span>{query.trim() ? t('footerResults', { count: rows.length }) : t('footerRecent')}</span>
+          <span>{failure ? null : showsRecent ? t('footerRecent') : t('footerResults', { count: rows.length })}</span>
         </div>
+        {/* The one live region: the failure, the named wait, then the answered count or sentence. */}
+        <p role="status" data-testid="project-search-status" className="sr-only">
+          {failure
+            ? t('searchFailed', { code: failure.code })
+            : waitShown
+              ? t('searching')
+              : search.behind
+                ? ''
+                : rows.length > 0 || showsRecent
+                  ? t('rowsCount', { count: rows.length })
+                  : t('emptyNoMatchBody', { query: answeredQuery.trim() })}
+        </p>
       </motion.div>
     </motion.div>
   );

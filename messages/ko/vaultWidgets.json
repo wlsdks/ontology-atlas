@@ -227,6 +227,9 @@
     },
     "sidebar": {
       "treeSearchCount": "검색 결과 {count}개",
+      "treeSearching": "검색하는 중…",
+      "treeSearchFailed": "검색하지 못했어요 ({code}). 검색 없이 목록을 보여줘요.",
+      "treeSearchAgain": "다시 검색",
       "searchLabel": "문서 검색",
       "searchPlaceholder": "이름 또는 경로로 찾기",
       "clearSearch": "검색어 지우기",

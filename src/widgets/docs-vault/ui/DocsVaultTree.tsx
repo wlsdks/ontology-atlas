@@ -18,18 +18,26 @@ import {
 } from '../lib/tree-order';
 import { resolveLocaleDisplayName } from '@/shared/lib/locale-text/locale-display-name';
 import { kindForContainmentKey } from '@/shared/lib/vault-document/containment-keys';
-import { normalizeForMatch } from '@/shared/lib/search-match/node-name-match';
+import { normalizeForMatch } from '@/shared/lib/search-match/normalize-for-match';
 import { RowButton } from '@/shared/ui';
-import { matchesDocsTreeQuery } from '../lib/tree-query';
 
 const TREE_ROW_INSET_PX = 10;
 const TREE_INDENT_PX = 12;
+
+/** An answered documents search: the query and the documents Rust matched by slug. */
+export interface DocsTreeSearch {
+  query: string;
+  keptSlugs: ReadonlySet<string>;
+}
 
 interface Props {
   tree: VaultTreeNode;
   selectedSlug: string | null;
   onSelect: (slug: string) => void;
-  query?: string;
+  /** The last answered search; absent, the tree is the list without one. */
+  search?: DocsTreeSearch | null;
+  /** A newer search is out: the rows drawn answer an older one. */
+  searchBehind?: boolean;
   sort?: DocsTreeSort;
   group?: DocsTreeGroup;
   activeTag?: string | null;
@@ -112,30 +120,33 @@ function matchesTag(node: VaultTreeNode, activeTagSlugs?: Set<string>): boolean 
   return node.children?.some((c) => matchesTag(c, activeTagSlugs)) ?? false;
 }
 
-function matchesQuery(
+/**
+ * Rust answers for the manifest's documents; a tree row with no manifest document keeps its own
+ * literal check of its name and path against the same answered query.
+ */
+function matchesSearch(
   node: VaultTreeNode,
-  query: string,
+  search: DocsTreeSearch | null,
   docsBySlug?: Map<string, VaultDoc>,
 ): boolean {
-  if (!query) return true;
-  const doc = node.slug ? docsBySlug?.get(node.slug) : undefined;
-  if (doc && matchesDocsTreeQuery(doc, query)) return true;
+  if (!search) return true;
+  if (node.slug && docsBySlug?.has(node.slug)) return search.keptSlugs.has(node.slug);
   return [node.title, node.name, node.slug, node.path]
     .filter((value): value is string => Boolean(value))
-    .some((value) => normalizeForMatch(value).includes(query));
+    .some((value) => normalizeForMatch(value).includes(search.query));
 }
 
-function containsQueryMatch(
+function containsSearchMatch(
   node: VaultTreeNode,
-  query: string,
+  search: DocsTreeSearch | null,
   visibleDocSlugs?: Set<string>,
   docsBySlug?: Map<string, VaultDoc>,
 ): boolean {
   if (!matchesVisibleDoc(node, visibleDocSlugs)) return false;
-  if (!query) return true;
-  if (node.type === 'doc') return matchesQuery(node, query, docsBySlug);
+  if (!search) return true;
+  if (node.type === 'doc') return matchesSearch(node, search, docsBySlug);
   return node.children?.some((child) =>
-    containsQueryMatch(child, query, visibleDocSlugs, docsBySlug),
+    containsSearchMatch(child, search, visibleDocSlugs, docsBySlug),
   ) ?? false;
 }
 
@@ -155,7 +166,7 @@ function TreeNode({
   depth,
   selectedSlug,
   onSelect,
-  query,
+  search,
   activeTagSlugs,
   visibleDocSlugs,
   docsBySlug,
@@ -165,7 +176,7 @@ function TreeNode({
   depth: number;
   selectedSlug: string | null;
   onSelect: (slug: string) => void;
-  query: string;
+  search: DocsTreeSearch | null;
   activeTagSlugs?: Set<string>;
   visibleDocSlugs?: Set<string>;
   docsBySlug?: Map<string, VaultDoc>;
@@ -178,10 +189,10 @@ function TreeNode({
   );
   if (!matchesVisibleDoc(node, visibleDocSlugs)) return null;
   if (!matchesTag(node, activeTagSlugs)) return null;
-  if (!containsQueryMatch(node, query, visibleDocSlugs, docsBySlug)) return null;
+  if (!containsSearchMatch(node, search, visibleDocSlugs, docsBySlug)) return null;
 
   if (node.type === 'doc' && node.slug) {
-    if (!matchesQuery(node, query, docsBySlug)) return null;
+    if (!matchesSearch(node, search, docsBySlug)) return null;
     const active = selectedSlug === node.slug;
     return (
       <RowButton
@@ -228,7 +239,7 @@ function TreeNode({
           </span>
         ) : null}
       </RowButton>
-      {(open || activeTagSlugs || query) && node.children ? (
+      {(open || activeTagSlugs || search) && node.children ? (
         <div>
           {sortDocsTreeNodes(node.children, order).map((child) => (
             <TreeNode
@@ -237,7 +248,7 @@ function TreeNode({
               depth={depth + 1}
               selectedSlug={selectedSlug}
               onSelect={onSelect}
-              query={query}
+              search={search}
               activeTagSlugs={activeTagSlugs}
               visibleDocSlugs={visibleDocSlugs}
               docsBySlug={docsBySlug}
@@ -254,7 +265,8 @@ export function DocsVaultTree({
   tree,
   selectedSlug,
   onSelect,
-  query,
+  search = null,
+  searchBehind = false,
   sort = DEFAULT_DOCS_TREE_SORT,
   group = DEFAULT_DOCS_TREE_GROUP,
   activeTag,
@@ -266,7 +278,12 @@ export function DocsVaultTree({
   const locale = useLocale();
   const children = useMemo(() => tree.children ?? [], [tree]);
   const tagSlugs = activeTag ? activeTagSlugs : undefined;
-  const normalizedQuery = normalizeForMatch(query ?? '');
+  const answeredQuery = search?.query;
+  const keptSlugs = search?.keptSlugs;
+  const treeSearch = useMemo<DocsTreeSearch | null>(
+    () => (answeredQuery !== undefined && keptSlugs ? { query: normalizeForMatch(answeredQuery), keptSlugs } : null),
+    [answeredQuery, keptSlugs],
+  );
   // Modification times come from the manifest and are computed only for recency order.
   const order = useMemo<DocsTreeOrder>(
     () => ({
@@ -284,6 +301,9 @@ export function DocsVaultTree({
   return (
     <nav
       aria-label={t('navAria')}
+      data-testid="docs-vault-tree"
+      data-answered-query={search?.query}
+      aria-busy={searchBehind}
       className="flex h-full flex-col gap-0.5 overflow-auto px-0.5 py-2"
     >
       {sortDocsTreeNodes(children, order).map((child) => (
@@ -293,7 +313,7 @@ export function DocsVaultTree({
           depth={0}
           selectedSlug={selectedSlug}
           onSelect={onSelect}
-          query={normalizedQuery}
+          search={treeSearch}
           activeTagSlugs={tagSlugs}
           visibleDocSlugs={visibleDocSlugs}
           docsBySlug={docsBySlug}

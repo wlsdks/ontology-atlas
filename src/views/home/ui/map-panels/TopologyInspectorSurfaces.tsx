@@ -126,7 +126,6 @@ interface TopologyInspectorSurfacesProps {
     | "createNode"
     | "closeCreateNode"
     | "createNodeDomainOptions"
-    | "createNodeExistingConcepts"
     | "renameConcept"
     | "saveConceptDescription"
     | "deleteReferrers"
@@ -155,7 +154,7 @@ export function TopologyInspectorSurfaces({
     createNodeOpen, nodeEditTarget, setMeaningEditorState, meaningEditorSource, openMeaningEditor, canCreateNode,
     heldMeaningEditorState, meaningEditorCandidates, setMeaningPreview, applyMeaningEditor,
     closeMeaningEditor, meaningEditorRelations, removeIncomingRelation, hoverEdgeCardModel, selectedEdge, clusterHoverCardModel, heldEdgePanelModel,
-    edgePanelOpen, setSelectedEdge, createNode, closeCreateNode, createNodeDomainOptions, createNodeExistingConcepts,
+    edgePanelOpen, setSelectedEdge, createNode, closeCreateNode, createNodeDomainOptions,
     renameConcept, saveConceptDescription, deleteReferrers, deleteConcept
   } = topologyAuthoring;
   const conceptWritable = canCreateNode && nodeEditTarget !== null;
@@ -331,7 +330,6 @@ export function TopologyInspectorSurfaces({
           defaultKind={createNodeDefaults.kind}
           defaultParent={createNodeDefaults.parent}
           parentOptions={createNodeDomainOptions}
-          existingConcepts={createNodeExistingConcepts}
           primaryLocale={activeLocale}
           secondaryLocale={activeLocale === "en" ? "ko" : "en"}
           onCreate={createNode}

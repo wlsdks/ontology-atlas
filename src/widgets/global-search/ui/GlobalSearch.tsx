@@ -1,4 +1,4 @@
-import { useCallback, useDeferredValue, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { OntologyMapKindGlyph } from "@/shared/ui/ontology-node/map-kind-glyph";
 import { Command } from "cmdk";
 import * as Dialog from "@radix-ui/react-dialog";
@@ -18,10 +18,11 @@ import {
   type MeaningfulOntologyKind,
 } from "@/entities/knowledge-graph";
 import { CloseButton, controlClass, HighlightedText } from "@/shared/ui";
-import { isPathLikeTitle, matchProjects, type OntologySearchPage } from "../lib/match";
+import { isPathLikeTitle, type OntologySearchPage } from "../lib/search-rows";
 import { useConceptsByText } from "../model/use-concepts-by-text";
-import { useOntologySearchPage } from "../model/use-ontology-search-page";
-import type { OpenVaultRevision } from "@/features/vault-ontology";
+import { RECENT_INPUT, inputKeyOf, queryOfInput, useOntologySearchPage, type PaletteAnswer } from "../model/use-ontology-search-page";
+import type { OpenVaultRevisionState } from "@/features/vault-ontology";
+import { isImeComposing } from "@/shared/lib/keyboard/ime-composition";
 import { describeMatchReason, reasonLineClass } from "../lib/match-reason";
 import { focusMapCanvasWhenReady, MAP_CANVAS_SURFACE_ROLE } from "@/shared/lib/map-canvas/focus-map-canvas";
 
@@ -31,6 +32,9 @@ import { focusMapCanvasWhenReady, MAP_CANVAS_SURFACE_ROLE } from "@/shared/lib/m
  */
 const RESULT_LIMIT = 20;
 
+const EMPTY_CONCEPT_PAGE: OntologySearchPage = { results: [], total: 0, totalByKind: {} };
+const EMPTY_PROJECT_PAGE = { results: [], total: 0 } as const;
+
 function toggledSet<T>(set: ReadonlySet<T>, value: T): ReadonlySet<T> {
   const next = new Set(set);
   if (next.has(value)) next.delete(value);
@@ -38,7 +42,11 @@ function toggledSet<T>(set: ReadonlySet<T>, value: T): ReadonlySet<T> {
   return next;
 }
 
-const EMPTY_PROJECT_PAGE = { results: [], total: 0 } as const;
+/** Keys that move the highlight: a row the person picks rather than the first one. */
+const PICKING_KEYS: ReadonlySet<string> = new Set(["ArrowDown", "ArrowUp", "Home", "End", "PageDown", "PageUp"]);
+
+/** Outside the app no snapshot can be sent; a test or a caller without Rust passes its own state. */
+const NO_RUNTIME: OpenVaultRevisionState = { status: "refused", code: "no-runtime", resendSnapshot: () => undefined };
 
 type PlacedCopyKey =
   | "dialogAriaLabel"
@@ -64,17 +72,19 @@ export interface GlobalSearchProps {
    * (`user-facing-vocabulary.contract.test.ts`).
    */
   onMap?: boolean;
-  /** Rust's revision of `nodes`, which then ranks them; without it the palette ranks by itself. */
-  searchRevision?: OpenVaultRevision | null;
+  /** Where Rust stands on `nodes`, which it ranks; refused or absent, the palette says it cannot search. */
+  revisionState?: OpenVaultRevisionState;
+  /** The open folder: a change drops the rows and a remembered Enter of the one before. */
+  folderScope?: string;
   /** The open folder's path, whose index finds a concept by the words in its document; app only. */
   textSearchRoot?: string | null;
 }
 
 /**
- * Search palette for concepts and projects over one loaded scope, named in the footer. Our matchers
- * score and sort (Rust's `open_vault_search` in the app, `matchOntologyNodes` without it, and
- * `matchProjects`); cmdk only displays and navigates (`shouldFilter={false}`). Item values are
- * `<source>:<id>` to avoid collisions.
+ * Search palette for concepts and projects over one loaded scope, named in the footer. Rust ranks
+ * both (`open_vault_search`, `open_vault_rank_projects`); the rows of the last answer stay until the
+ * typed input is answered, and Enter pressed before that opens the answer's first row. cmdk only
+ * displays and navigates (`shouldFilter={false}`). Item values are `<source>:<id>` to avoid collisions.
  */
 export function GlobalSearch({
   open,
@@ -85,7 +95,8 @@ export function GlobalSearch({
   onSelectProject,
   onSelectionFocus,
   onMap = false,
-  searchRevision = null,
+  revisionState = NO_RUNTIME,
+  folderScope = "",
   textSearchRoot = null,
 }: GlobalSearchProps) {
   const t = useTranslations("searchWidgets.globalSearch");
@@ -112,8 +123,6 @@ export function GlobalSearch({
     if (holder instanceof HTMLElement && contentRef.current?.contains(holder)) holder.blur();
   }, [open]);
   const [query, setQuery] = useState("");
-  // The field echoes every keystroke at once; the matchers and the rows they feed follow when idle.
-  const searchedQuery = useDeferredValue(query);
   const [selectedKinds, setSelectedKinds] = useState<ReadonlySet<string>>(
     () => new Set(),
   );
@@ -132,19 +141,37 @@ export function GlobalSearch({
   // Count what the map draws: a `vault-readme` is a document, not a node (same predicate as the
   // recent-changes lens).
   const drawnNodes = useMemo(() => nodes.filter((node) => isGraphDrawnKind(node.kind)), [nodes]);
-  const ontologyPage = useOntologySearchPage({
-    query: searchedQuery,
-    nodes,
-    drawnNodes,
+  const ontologySize = drawnNodes.length;
+  const projectSize = projects?.length ?? 0;
+  // A project card is the same entity as its kind:project node, so projects already counted as
+  // nodes are subtracted.
+  const projectNodeCount = useMemo(() => drawnNodes.filter((node) => node.kind === "project").length, [drawnNodes]);
+  const totalCorpus = ontologySize + Math.max(0, projectSize - projectNodeCount);
+  const search = useOntologySearchPage({
+    open,
+    query,
     kinds: selectedKinds,
     projectIds: selectedProjectIds,
+    projects: projects && onSelectProject ? projects : null,
     limit: RESULT_LIMIT,
-    revision: searchRevision,
+    folderScope,
+    revisionState,
+    hasConcepts: totalCorpus > 0,
   });
-  const projectPage = useMemo(
-    () => (projects ? matchProjects(searchedQuery, projects, RESULT_LIMIT) : EMPTY_PROJECT_PAGE),
-    [searchedQuery, projects],
-  );
+  const failure = search.held?.status === "failed" ? search.held : null;
+  // The last answer for an empty field draws on the first frame of the next opening.
+  const [recent, setRecent] = useState<{ folderScope: string; answer: PaletteAnswer } | null>(null);
+  const heldRecent = search.held?.status === "answered" && search.held.input === RECENT_INPUT ? search.held.value : null;
+  if (heldRecent && recent?.answer !== heldRecent) setRecent({ folderScope, answer: heldRecent });
+  const answer: PaletteAnswer | null =
+    search.held?.status === "answered"
+      ? search.held.value
+      : search.held === null && recent?.folderScope === folderScope && query === "" && selectedKinds.size === 0 && selectedProjectIds.size === 0
+        ? recent.answer
+        : null;
+  const answeredQuery = answer?.query ?? (search.held ? queryOfInput(search.held.input) : "");
+  const ontologyPage = answer?.concepts ?? EMPTY_CONCEPT_PAGE;
+  const projectPage = answer?.projects ?? EMPTY_PROJECT_PAGE;
   const projectResults = projectPage.results;
   // A project node and its card are one entity; when the card is listed, the node row would repeat it.
   const ontologyResults = useMemo(() => {
@@ -156,38 +183,38 @@ export function GlobalSearch({
   const listedIds = useMemo(() => new Set(ontologyPage.results.map(({ node }) => node.id)), [ontologyPage.results]);
   const { rows: textResults, settling: textSettling } = useConceptsByText({
     rootPath: open ? textSearchRoot : null,
-    query: searchedQuery,
+    query,
     nodes: drawnNodes,
     listed: listedIds,
     kinds: selectedKinds,
     projectIds: selectedProjectIds,
   });
   const listsProjects = Boolean(projects && projectResults.length > 0 && onSelectProject);
+  const listsNames = ontologyResults.length > 0 || listsProjects;
   // While the next query settles, the last "nothing matches" stays, as the lists do: taken away and
   // put back on every letter, the sentence blinks.
-  const listsNothing = searchedQuery.trim() !== "" && ontologyResults.length === 0 && !listsProjects && textResults.length === 0;
+  const listsNothing = answer !== null && answeredQuery.trim() !== "" && !listsNames && textResults.length === 0;
   const [unmatchedQuery, setUnmatchedQuery] = useState<string | null>(null);
-  const nextUnmatchedQuery = !listsNothing ? null : textSettling ? unmatchedQuery : searchedQuery;
+  const nextUnmatchedQuery = !listsNothing ? null : textSettling ? unmatchedQuery : answeredQuery;
   if (nextUnmatchedQuery !== unmatchedQuery) setUnmatchedQuery(nextUnmatchedQuery);
-  const firstRowValue = ontologyResults[0]
+  const firstNameRow = ontologyResults[0]
     ? `ontology:${ontologyResults[0].node.id}`
     : listsProjects && projectResults[0]
       ? `project:${projectResults[0].project.slug}`
-      : textResults[0] ? `ontology:${textResults[0].id}` : "";
-  // cmdk picks its first row as the field changes, but the rows follow the field a render later, so
-  // that pick names a row of the previous list and Enter would then choose nothing. A pick holds
-  // only on the list it was made on; each new list starts on its own first row.
-  const [pick, setPick] = useState<{ ontologyPage: typeof ontologyPage; projectPage: typeof projectPage; value: string } | null>(null);
-  const selectedRowValue =
-    pick && pick.ontologyPage === ontologyPage && pick.projectPage === projectPage ? pick.value : firstRowValue;
+      : "";
+  const firstRowValue = firstNameRow || (textResults[0] ? `ontology:${textResults[0].id}` : "");
+  // A pick holds only on the list it was made on; each new answer starts on its own first row.
+  const [pick, setPick] = useState<{ answer: PaletteAnswer | null; value: string } | null>(null);
+  const selectedRowValue = pick && pick.answer === answer ? pick.value : firstRowValue;
+  // A row picked by arrow or pointer since the last keystroke opens on Enter even while behind.
+  const [pickedByPerson, setPickedByPerson] = useState(false);
+  // Enter pressed while behind, for the input it was pressed on: the answer's first row opens.
+  const [enterFor, setEnterFor] = useState<string | null>(null);
+  const enterWaits = enterFor !== null && search.behind;
+  const enterDue = enterFor !== null && !search.behind && search.held?.input === enterFor;
+  const waitShown = search.waitNamed || enterWaits;
 
-  const isEmptyQuery = searchedQuery.trim() === "";
-  const ontologySize = drawnNodes.length;
-  const projectSize = projects?.length ?? 0;
-  // A project card is the same entity as its kind:project node, so projects already counted as
-  // nodes are subtracted.
-  const projectNodeCount = useMemo(() => drawnNodes.filter((node) => node.kind === "project").length, [drawnNodes]);
-  const totalCorpus = ontologySize + Math.max(0, projectSize - projectNodeCount);
+  const isEmptyQuery = answeredQuery.trim() === "";
   const locale = useLocale();
   const scopeName = useMemo(() => {
     if (projects?.length !== 1) return null;
@@ -245,7 +272,65 @@ export function GlobalSearch({
     setQuery("");
     setSelectedKinds(new Set());
     setSelectedProjectIds(new Set());
+    setEnterFor(null);
+    setPickedByPerson(false);
   };
+
+  // A changed folder drops a remembered Enter with the rows it was waiting on.
+  const [enterScope, setEnterScope] = useState(folderScope);
+  if (enterScope !== folderScope) {
+    setEnterScope(folderScope);
+    setEnterFor(null);
+  }
+
+  const changeQuery = (next: string) => {
+    setQuery(next);
+    setPickedByPerson(false);
+  };
+
+  /**
+   * Enter in the field opens a picked row at once. Unpicked, it opens the first row of the answer
+   * to what was typed: at once when caught up, else when that answer arrives. A failure asks again.
+   */
+  const handleCommandKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== "Enter") {
+      setEnterFor(null);
+      if (PICKING_KEYS.has(event.key)) setPickedByPerson(true);
+      return;
+    }
+    if (event.target !== inputRef.current || isImeComposing(event) || pickedByPerson) return;
+    if (failure && !search.behind) {
+      event.preventDefault();
+      search.askAgain();
+      return;
+    }
+    if (search.behind) {
+      event.preventDefault();
+      setEnterFor(inputKeyOf(query, selectedKinds, selectedProjectIds));
+    }
+  };
+
+  const openConcept = (node: KnowledgeGraphNode) => {
+    selectedResultRef.current = true;
+    onSelectNode(node);
+    closeAndClear();
+  };
+  const openProject = (project: Project) => {
+    selectedResultRef.current = true;
+    onSelectProject?.(project);
+    closeAndClear();
+  };
+  const firstConcept = ontologyResults[0]?.node ?? null;
+  const firstProject = listsProjects ? (projectResults[0]?.project ?? null) : null;
+  // The remembered Enter acts once, on the answer it waited for: a failure or an empty answer forgets it.
+  const enterOpens = enterDue && !failure && (firstConcept !== null || firstProject !== null);
+  if (enterDue && !enterOpens) setEnterFor(null);
+  useEffect(() => {
+    if (!enterOpens) return;
+    if (firstConcept) openConcept(firstConcept);
+    else if (firstProject) openProject(firstProject);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- acts on the answer's arrival only; the openers are rebuilt each render.
+  }, [enterOpens, firstConcept, firstProject]);
 
   const conceptRow = ({ node, matched }: Pick<OntologySearchPage["results"][number], "node" | "matched">) => {
     // File-path element titles are demoted to mono tertiary, never hidden, because
@@ -253,16 +338,12 @@ export function GlobalSearch({
     // Results use the name the map and INDEX draw.
     const label = node.display ?? node.title;
     const pathLike = node.kind === "element" && isPathLikeTitle(label);
-    const reason = describeMatchReason({ matched, label, summary: node.summary, query: searchedQuery });
+    const reason = describeMatchReason({ matched, label, summary: node.summary, query: answeredQuery });
     return (
       <Command.Item
         key={`ontology:${node.id}`}
         value={`ontology:${node.id}`}
-        onSelect={() => {
-          selectedResultRef.current = true;
-          onSelectNode(node);
-          closeAndClear();
-        }}
+        onSelect={() => openConcept(node)}
         className="flex min-h-[var(--control-h-lg)] cursor-pointer items-center gap-2 rounded-chip px-3 py-2 text-body-lg text-[color:var(--color-text-secondary)] aria-selected:bg-[color:var(--color-indigo-a14)] aria-selected:text-[color:var(--color-text-primary)]"
       >
         {/* The map's own mark for the kind, so a list of one kind does not repeat its name on every row. */}
@@ -280,7 +361,7 @@ export function GlobalSearch({
                 : "text-[color:var(--color-text-primary)]",
             )}
           >
-            <HighlightedText text={label} query={isEmptyQuery ? undefined : searchedQuery} />
+            <HighlightedText text={label} query={isEmptyQuery ? undefined : answeredQuery} />
           </span>
           {reason ? (
             <span
@@ -360,7 +441,10 @@ export function GlobalSearch({
           }}
           onKeyDownCapture={() => { keyboardInteractionRef.current = true; }}
           onEscapeKeyDown={() => { keyboardInteractionRef.current = true; }}
-          onPointerDownCapture={() => { keyboardInteractionRef.current = false; }}
+          onPointerDownCapture={() => {
+            keyboardInteractionRef.current = false;
+            setEnterFor(null);
+          }}
           // Closes only when the full-screen wrapper itself is pressed: Radix's
           // `onPointerDownOutside` never fires because the scrim is inside Content. Matches the
           // settings sheet's scrim contract for mouse, touch and pen.
@@ -378,7 +462,8 @@ export function GlobalSearch({
             label={t(placed("commandLabel"))}
             shouldFilter={false}
             value={selectedRowValue}
-            onValueChange={(value) => setPick({ ontologyPage, projectPage, value })}
+            onValueChange={(value) => setPick({ answer, value })}
+            onKeyDown={handleCommandKeyDown}
             className="flex h-[calc(100dvh-var(--topology-mobile-bottom-tab-reserve))] w-full flex-col overflow-hidden border border-[color:var(--color-divider)] bg-[color:var(--color-panel)] shadow-[var(--shadow-elevation-2)] md:h-auto md:max-w-[var(--topology-search-sheet-floating-width)] md:rounded-sheet"
             onClick={(event) => event.stopPropagation()}
           >
@@ -390,7 +475,7 @@ export function GlobalSearch({
           <Command.Input
             ref={inputRef}
             value={query}
-            onValueChange={setQuery}
+            onValueChange={changeQuery}
             placeholder={
               projects && projects.length > 0
                 ? t('placeholderWithProjects')
@@ -517,19 +602,53 @@ export function GlobalSearch({
           ) : null}
         </div>
 
-        <Command.List className="flex-1 overflow-y-auto overscroll-y-contain px-2 py-2 md:max-h-[52vh] md:flex-none">
-          <Command.Empty className="px-3 py-6 text-center text-body-lg text-[color:var(--color-text-tertiary)]">
-            {isEmptyQuery
-              ? totalCorpus === 0
-                ? t(placed("emptyNoCorpus"))
-                : t('emptyIndexed', { count: totalCorpus })
-              : nextUnmatchedQuery === null
+        <Command.List
+          data-testid="global-search-list"
+          data-answered-query={search.held || answer ? answeredQuery : undefined}
+          aria-busy={search.behind}
+          onPointerMove={() => setPickedByPerson(true)}
+          className="flex-1 overflow-y-auto overscroll-y-contain px-2 py-2 md:max-h-[52vh] md:flex-none"
+        >
+          {failure ? (
+            <div
+              data-testid="global-search-failed"
+              className="flex flex-col items-center gap-3 px-3 py-6 text-center"
+              onKeyDown={keepEnterOnTheFocusedControl}
+            >
+              <p className="text-body-lg text-[color:var(--color-text-secondary)]">{t("searchFailed", { code: failure.code })}</p>
+              <button
+                type="button"
+                data-testid="global-search-again"
+                onClick={() => {
+                  search.askAgain();
+                  inputRef.current?.focus({ preventScroll: true });
+                }}
+                className={controlClass({ shape: "pill", size: "md", tone: "secondary" })}
+              >
+                {t("searchAgain")}
+              </button>
+            </div>
+          ) : (
+            <Command.Empty className="px-3 py-6 text-center text-body-lg text-[color:var(--color-text-tertiary)]">
+              {totalCorpus === 0 ? (
+                t(placed("emptyNoCorpus"))
+              ) : waitShown ? (
+                <span data-testid="global-search-pending">{t("searching")}</span>
+              ) : answer === null ? (
+                // The line keeps its height and says nothing until the first answer arrives.
+                "\u00a0"
+              ) : isEmptyQuery ? (
+                t("emptyIndexed", { count: totalCorpus })
+              ) : nextUnmatchedQuery === null ? (
                 // The line keeps its height and says nothing until the documents have been searched.
-                ? "\u00a0"
-                : hasFilter
-                  ? t('emptyNoMatchFiltered', { query: nextUnmatchedQuery })
-                  : t(placed("emptyNoMatch"), { query: nextUnmatchedQuery, scope })}
-          </Command.Empty>
+                "\u00a0"
+              ) : hasFilter ? (
+                t("emptyNoMatchFiltered", { query: nextUnmatchedQuery })
+              ) : (
+                t(placed("emptyNoMatch"), { query: nextUnmatchedQuery, scope })
+              )}
+            </Command.Empty>
+          )}
 
           {ontologyResults.length > 0 ? (
             <Command.Group
@@ -554,16 +673,12 @@ export function GlobalSearch({
               }
             >
               {projectResults.map(({ project, matched }) => {
-                const reason = describeMatchReason({ matched, label: project.name, summary: project.slug, query: searchedQuery });
+                const reason = describeMatchReason({ matched, label: project.name, summary: project.slug, query: answeredQuery });
                 return (
                 <Command.Item
                   key={`project:${project.slug}`}
                   value={`project:${project.slug}`}
-                  onSelect={() => {
-                    selectedResultRef.current = true;
-                    onSelectProject(project);
-                    closeAndClear();
-                  }}
+                  onSelect={() => openProject(project)}
                   className="flex min-h-[var(--control-h-lg)] cursor-pointer items-center gap-2 rounded-chip px-3 py-2 text-body-lg text-[color:var(--color-text-secondary)] aria-selected:bg-[color:var(--color-indigo-a14)] aria-selected:text-[color:var(--color-text-primary)]"
                 >
                   <span className="inline-flex shrink-0 items-center rounded-full border border-[color:var(--color-indigo-a20)] bg-[color:var(--color-indigo-a06)] px-1.5 py-[1px] font-mono text-caption uppercase tracking-[var(--tracking-caps-10)] text-[color:var(--color-indigo-text-strong)]">
@@ -574,7 +689,7 @@ export function GlobalSearch({
                     <span className="min-w-0 truncate text-[color:var(--color-text-primary)] md:flex-1">
                       <HighlightedText
                         text={projectDisplayName(project, locale)}
-                        query={isEmptyQuery ? undefined : searchedQuery}
+                        query={isEmptyQuery ? undefined : answeredQuery}
                       />
                     </span>
                     {reason ? (
@@ -621,12 +736,18 @@ export function GlobalSearch({
            */}
           {/* Only the scope name yields, by truncating. */}
           <span data-testid="global-search-footer-count" className="flex min-w-0 items-center gap-1">
-            <span className="shrink-0">
-              {isEmptyQuery
-                ? t('indexed', { count: totalCorpus })
-                : t('matches', { count: totalMatches })}
-            </span>
-            <span aria-hidden className="shrink-0">·</span>
+            {failure || (waitShown && !listsNames) || (answer === null && !waitShown) ? null : (
+              <>
+                {waitShown ? (
+                  <span data-testid="global-search-pending" className="shrink-0">{t("searching")}</span>
+                ) : (
+                  <span className="shrink-0">
+                    {isEmptyQuery ? t("indexed", { count: totalCorpus }) : t("matches", { count: totalMatches })}
+                  </span>
+                )}
+                <span aria-hidden className="shrink-0">·</span>
+              </>
+            )}
             <span data-testid="global-search-footer-scope" className="min-w-0 truncate">
               {scope}
             </span>
@@ -638,6 +759,24 @@ export function GlobalSearch({
           </span>
         </div>
           </Command>
+          {/* The one live region: the failure, the named wait, then the answered count or sentence. */}
+          <p role="status" data-testid="global-search-status" className="sr-only">
+            {failure
+              ? t("searchFailed", { code: failure.code })
+              : waitShown
+                ? t("searching")
+                : search.behind || answer === null
+                  ? ""
+                  : listsNames || textResults.length > 0
+                    ? isEmptyQuery
+                      ? t("indexed", { count: totalCorpus })
+                      : t("matches", { count: totalMatches })
+                    : nextUnmatchedQuery === null
+                      ? ""
+                      : hasFilter
+                        ? t("emptyNoMatchFiltered", { query: nextUnmatchedQuery })
+                        : t(placed("emptyNoMatch"), { query: nextUnmatchedQuery, scope })}
+          </p>
           <div
             aria-hidden="true"
             data-testid="global-search-bottom-reserve-scrim"
