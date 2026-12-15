@@ -3,7 +3,7 @@
 
 use serde::Serialize;
 use std::fs;
-use std::io::Read;
+use std::io::{Read, Seek, SeekFrom};
 use std::path::Path;
 use std::time::UNIX_EPOCH;
 
@@ -55,6 +55,42 @@ pub(super) fn read_settings_below(
     let base = fs::canonicalize(base).map_err(|error| io_failure(&error))?;
     let file = open_below(&base, relative)?;
     read_bounded(file)
+}
+
+/// At most the last `max_bytes` of one regular file below `base`, opened as `read_settings_below`
+/// opens one. A read that starts past the file's start drops the partial line it begins in, so
+/// what is returned starts at a line. O(`max_bytes`).
+pub(super) fn read_tail_below(
+    base: &Path,
+    relative: &[&str],
+    max_bytes: u64,
+) -> Result<Vec<u8>, OpenFailure> {
+    #[cfg(test)]
+    OPENED.with(|opened| {
+        let mut path = base.to_path_buf();
+        path.extend(relative);
+        opened.borrow_mut().push(path);
+    });
+    let base = fs::canonicalize(base).map_err(|error| io_failure(&error))?;
+    let mut file = open_below(&base, relative)?;
+    let metadata = file.metadata().map_err(|error| io_failure(&error))?;
+    if !metadata.is_file() {
+        return Err(OpenFailure::NotAFile);
+    }
+    let start = metadata.len().saturating_sub(max_bytes);
+    // One byte before the cut says whether the cut falls at a line's start.
+    let from = start.saturating_sub(1);
+    file.seek(SeekFrom::Start(from))
+        .map_err(|error| io_failure(&error))?;
+    let mut bytes = Vec::new();
+    file.take(max_bytes + (start - from))
+        .read_to_end(&mut bytes)
+        .map_err(|error| io_failure(&error))?;
+    if start > 0 {
+        let first_line_end = bytes.iter().position(|byte| *byte == b'\n');
+        bytes.drain(..first_line_end.map_or(bytes.len(), |end| end + 1));
+    }
+    Ok(bytes)
 }
 
 fn read_bounded(file: fs::File) -> Result<SettingsBytes, OpenFailure> {

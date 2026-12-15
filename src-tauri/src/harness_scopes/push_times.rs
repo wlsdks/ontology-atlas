@@ -1,0 +1,274 @@
+//! The one file Harness › Checks reads in a repository's Git folder: `atlas-push-times.tsv`, which
+//! the repository's own `pre-push` appends to. The common Git folder is found as Improve finds it
+//! (`harness_improve::runtime::roots::common_dir`), the file is opened by its fixed name, regular,
+//! without following a link, and only its last 256 KiB are read. Nothing else in a Git folder is
+//! opened or listed, nothing is written and nothing is run. Format 1 is parsed by the page
+//! (`src/widgets/harness-setup/model/checks-path/push-times.ts`).
+
+use super::open::{read_tail_below, OpenFailure};
+use super::FileStatus;
+use crate::harness_improve::contract::ConfigFs;
+use crate::harness_improve::runtime::roots::common_dir;
+use serde::Serialize;
+use std::path::Path;
+
+pub(super) const PUSH_TIMES_FILE: &str = "atlas-push-times.tsv";
+/// The hook keeps the file at about 1,000 lines of well under 256 bytes each.
+pub(super) const PUSH_TIMES_MAX_BYTES: u64 = 256 * 1024;
+
+/// What the page gets: the record's text, or why there is none. `missing` with no path means the
+/// repository has no Git folder Atlas can find; `invalid` means the bytes are not UTF-8.
+#[derive(Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct PushTimes {
+    status: FileStatus,
+    /// The record's path in the common Git folder, shown with Copy file path.
+    path: Option<String>,
+    failure: Option<OpenFailure>,
+    /// Whole lines only: a read that began past the file's start dropped its first, cut line.
+    text: Option<String>,
+}
+
+pub(super) fn read_push_times(fs: &dyn ConfigFs, repository: &Path) -> PushTimes {
+    let Some((common, _linked)) = common_dir(fs, repository) else {
+        return PushTimes {
+            status: FileStatus::Missing,
+            path: None,
+            failure: None,
+            text: None,
+        };
+    };
+    let path = Some(common.join(PUSH_TIMES_FILE).to_string_lossy().into_owned());
+    match read_tail_below(&common, &[PUSH_TIMES_FILE], PUSH_TIMES_MAX_BYTES) {
+        Ok(bytes) => match String::from_utf8(bytes) {
+            Ok(text) => PushTimes {
+                status: FileStatus::Read,
+                path,
+                failure: None,
+                text: Some(text),
+            },
+            Err(_) => PushTimes {
+                status: FileStatus::Invalid,
+                path,
+                failure: None,
+                text: None,
+            },
+        },
+        Err(OpenFailure::Missing) => PushTimes {
+            status: FileStatus::Missing,
+            path,
+            failure: None,
+            text: None,
+        },
+        Err(failure) => PushTimes {
+            status: FileStatus::Unreadable,
+            path,
+            failure: Some(failure),
+            text: None,
+        },
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::open::OPENED;
+    use super::*;
+    use crate::harness_improve::contract::{FsOp, RecordingConfigFs, SystemConfigFs};
+    use crate::test_folder::TestFolder;
+    use std::fs;
+    use std::path::PathBuf;
+
+    const SECRET: &str = "planted-7f3a";
+    const RECORD: &str = "lane\tunit\tpass\t12\npush\t1765800000\tpass\t14\tmain\t90\n";
+
+    /// A main checkout whose `.git` folder holds the record beside files that must never be read.
+    fn checkout(base: &Path) -> PathBuf {
+        let root = base.join("repo");
+        let git = root.join(".git");
+        fs::create_dir_all(git.join("worktrees")).unwrap();
+        fs::write(git.join("config"), format!("[remote]\n\turl = {SECRET}\n")).unwrap();
+        fs::write(git.join("HEAD"), format!("ref: refs/heads/{SECRET}\n")).unwrap();
+        fs::write(
+            git.join("atlas-prepush-unit-passes.json"),
+            format!("{{\"{SECRET}\":1}}"),
+        )
+        .unwrap();
+        fs::write(git.join(PUSH_TIMES_FILE), RECORD).unwrap();
+        root
+    }
+
+    /// `name` as a linked worktree of `root`, its records written as Git writes them.
+    fn linked(base: &Path, root: &Path, name: &str) -> PathBuf {
+        let worktree = base.join(name);
+        fs::create_dir_all(&worktree).unwrap();
+        let admin = root.join(".git/worktrees").join(name);
+        fs::create_dir_all(&admin).unwrap();
+        fs::write(admin.join("commondir"), "../..\n").unwrap();
+        fs::write(
+            admin.join("gitdir"),
+            format!("{}\n", worktree.join(".git").display()),
+        )
+        .unwrap();
+        fs::write(admin.join("HEAD"), format!("ref: refs/heads/{SECRET}\n")).unwrap();
+        fs::write(
+            worktree.join(".git"),
+            format!("gitdir: {}\n", admin.display()),
+        )
+        .unwrap();
+        worktree
+    }
+
+    fn opened_by_the_reader() -> Vec<PathBuf> {
+        OPENED.with(|opened| opened.borrow_mut().drain(..).collect())
+    }
+
+    fn text(read: &PushTimes) -> &str {
+        read.text.as_deref().expect("the record's text")
+    }
+
+    #[test]
+    fn only_the_push_times_file_is_read_in_the_git_folder() {
+        let base = TestFolder::canonical("push-times-only");
+        let root = checkout(&base);
+        let worktree = linked(&base, &root, "wt");
+        let git = root.join(".git");
+        let admin = git.join("worktrees/wt");
+        for (from, resolver_records) in [
+            (root.clone(), vec![]),
+            (
+                worktree,
+                vec![admin.join("commondir"), admin.join("gitdir")],
+            ),
+        ] {
+            opened_by_the_reader();
+            let fs = RecordingConfigFs::new();
+            let read = read_push_times(&fs, &from);
+            assert_eq!(read.status, FileStatus::Read);
+            assert_eq!(text(&read), RECORD);
+            assert_eq!(
+                read.path.as_deref(),
+                Some(git.join(PUSH_TIMES_FILE).to_string_lossy().as_ref())
+            );
+            let returned = serde_json::to_string(&read).unwrap();
+            assert!(
+                !returned.contains(SECRET),
+                "no other file's text is returned"
+            );
+
+            let calls = fs.calls();
+            assert!(
+                calls.iter().all(|call| call.op != FsOp::ReadDir),
+                "no folder is listed: {calls:?}"
+            );
+            // Inside the Git folder: the folder's own kind, the resolver's two records of a
+            // linked worktree, and the record. Nothing else is opened.
+            for call in calls.iter().filter(|call| call.path.starts_with(&git)) {
+                let allowed = (call.op == FsOp::Metadata && call.path == git)
+                    || (call.op == FsOp::OpenRead && resolver_records.contains(&call.path));
+                assert!(allowed, "{call:?} reaches into the Git folder");
+            }
+            assert_eq!(opened_by_the_reader(), vec![git.join(PUSH_TIMES_FILE)]);
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_link_at_the_name_is_refused() {
+        let base = TestFolder::canonical("push-times-link");
+        let root = checkout(&base);
+        let git = root.join(".git");
+        fs::remove_file(git.join(PUSH_TIMES_FILE)).unwrap();
+        std::os::unix::fs::symlink(git.join("config"), git.join(PUSH_TIMES_FILE)).unwrap();
+        let read = read_push_times(&SystemConfigFs, &root);
+        assert_eq!(read.status, FileStatus::Unreadable);
+        assert_eq!(read.failure, Some(OpenFailure::Link));
+        assert_eq!(read.text, None);
+    }
+
+    #[test]
+    fn a_folder_at_the_name_is_refused() {
+        let base = TestFolder::canonical("push-times-folder");
+        let root = checkout(&base);
+        let git = root.join(".git");
+        fs::remove_file(git.join(PUSH_TIMES_FILE)).unwrap();
+        fs::create_dir(git.join(PUSH_TIMES_FILE)).unwrap();
+        let read = read_push_times(&SystemConfigFs, &root);
+        assert_eq!(read.status, FileStatus::Unreadable);
+        assert_eq!(read.failure, Some(OpenFailure::NotAFile));
+        assert_eq!(read.text, None);
+    }
+
+    #[test]
+    fn a_commondir_that_does_not_name_the_root_back_reads_nothing() {
+        let base = TestFolder::canonical("push-times-planted");
+        let root = checkout(&base);
+        let worktree = linked(&base, &root, "wt");
+        // The record names another folder, so this one is not a listed worktree of `root`.
+        let other = base.join("other");
+        fs::create_dir_all(&other).unwrap();
+        fs::write(
+            root.join(".git/worktrees/wt/gitdir"),
+            format!("{}\n", other.join(".git").display()),
+        )
+        .unwrap();
+        opened_by_the_reader();
+        let read = read_push_times(&SystemConfigFs, &worktree);
+        assert_eq!(read.status, FileStatus::Missing);
+        assert_eq!(read.path, None);
+        assert_eq!(opened_by_the_reader(), Vec::<PathBuf>::new());
+    }
+
+    #[test]
+    fn no_record_and_no_git_folder_are_both_missing() {
+        let base = TestFolder::canonical("push-times-missing");
+        let root = checkout(&base);
+        fs::remove_file(root.join(".git").join(PUSH_TIMES_FILE)).unwrap();
+        let read = read_push_times(&SystemConfigFs, &root);
+        assert_eq!(read.status, FileStatus::Missing);
+        assert!(read.path.is_some(), "the record's place is known");
+
+        let plain = base.join("plain");
+        fs::create_dir_all(&plain).unwrap();
+        let read = read_push_times(&SystemConfigFs, &plain);
+        assert_eq!((read.status, read.path), (FileStatus::Missing, None));
+    }
+
+    #[test]
+    fn a_large_record_returns_only_its_last_whole_lines() {
+        let base = TestFolder::canonical("push-times-tail");
+        let root = checkout(&base);
+        let line = format!("lane\tunit\tpass\t{}\n", "1".repeat(40));
+        let lines = (PUSH_TIMES_MAX_BYTES as usize / line.len()) + 50;
+        let whole = format!("FIRST{}", line.repeat(lines));
+        fs::write(root.join(".git").join(PUSH_TIMES_FILE), &whole).unwrap();
+        let read = read_push_times(&SystemConfigFs, &root);
+        let tail = text(&read);
+        assert!(tail.len() as u64 <= PUSH_TIMES_MAX_BYTES);
+        assert!(!tail.contains("FIRST"));
+        assert!(whole.ends_with(tail));
+        assert!(tail.starts_with("lane\t"), "a line cut mid-way is dropped");
+        assert_eq!(tail.len() % line.len(), 0);
+
+        // A cut that falls exactly at a line's start keeps that line: 4,096 lines of 64 bytes.
+        let line = format!("lane\tunit\tpass\t{}\n", "1".repeat(48));
+        let exact = line.repeat(PUSH_TIMES_MAX_BYTES as usize / line.len());
+        assert_eq!(exact.len() as u64, PUSH_TIMES_MAX_BYTES);
+        fs::write(
+            root.join(".git").join(PUSH_TIMES_FILE),
+            format!("{}\n{exact}", "x".repeat(9)),
+        )
+        .unwrap();
+        let read = read_push_times(&SystemConfigFs, &root);
+        assert_eq!(text(&read), exact.as_str());
+    }
+
+    #[test]
+    fn bytes_that_are_not_utf8_are_invalid() {
+        let base = TestFolder::canonical("push-times-utf8");
+        let root = checkout(&base);
+        fs::write(root.join(".git").join(PUSH_TIMES_FILE), b"push\t\xff\xfe\n").unwrap();
+        let read = read_push_times(&SystemConfigFs, &root);
+        assert_eq!(read.status, FileStatus::Invalid);
+        assert_eq!(read.text, None);
+    }
+}

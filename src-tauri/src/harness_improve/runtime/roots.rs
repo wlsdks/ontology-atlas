@@ -48,7 +48,8 @@ fn gitdir_line(fs: &dyn ConfigFs, dot_git: &Path) -> Option<PathBuf> {
 /// that folder is the common one, as Git reads it (a submodule's `.git/modules/<name>`); with
 /// `commondir` the root is a linked worktree only when the admin folder sits in that folder's
 /// `worktrees/` and its `gitdir` names the root back, so a planted record widens nothing.
-fn common_dir(fs: &dyn ConfigFs, root: &Path) -> Option<(PathBuf, bool)> {
+/// Harness › Checks finds its push-times record here too (`harness_scopes::push_times`).
+pub(crate) fn common_dir(fs: &dyn ConfigFs, root: &Path) -> Option<(PathBuf, bool)> {
     let dot_git = root.join(".git");
     match fs.metadata(&dot_git).ok()?.kind {
         EntryKind::Dir => Some((std::fs::canonicalize(dot_git).ok()?, false)),

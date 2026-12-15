@@ -2,8 +2,9 @@
  * Agent settings from every scope: the bridge over `src-tauri/src/harness_scopes/`. Rust opens a
  * constant list of files plus files the person picked, and returns only hook entries, two switches
  * and permission-rule counts; no `env` value, helper, `http` address or header, prompt or rule
- * text crosses this bridge. A browser cannot read a home or dot folder, so on the web both calls
- * return `null` without invoking.
+ * text crosses this bridge. The same read carries one file from the repository's common Git folder,
+ * `atlas-push-times.tsv`, as text: nothing else there is read. A browser cannot read a home or dot
+ * folder, so on the web both calls return `null` without invoking.
  */
 import { invoke, isTauri } from '@tauri-apps/api/core';
 
@@ -77,6 +78,17 @@ export interface ScopeInlineHooks {
   unknownEvents: number;
 }
 
+/**
+ * `atlas-push-times.tsv` in the repository's common Git folder. `missing` with no path: Atlas found
+ * no Git folder. `invalid`: not UTF-8. `text` holds whole lines, at most the file's last 256 KiB.
+ */
+export interface ScopePushTimes {
+  status: ScopeFileStatus;
+  path: string | null;
+  failure: ScopeOpenFailure | null;
+  text: string | null;
+}
+
 export interface HarnessScopes {
   platform: ScopePlatform;
   /** The connected folder's absolute path. */
@@ -90,6 +102,8 @@ export interface HarnessScopes {
   };
   /** Git's view of the Local file Claude Code reads; `null` outside a work tree. */
   localFileGit: { tracked: boolean; ignored: boolean } | null;
+  /** The record Checks › Push reads; a reply without it draws no Push times. */
+  pushTimes?: ScopePushTimes;
 }
 
 export type PickRefusal = 'name' | 'link' | 'not-a-file' | 'in-repository' | 'too-many' | 'unreadable';
