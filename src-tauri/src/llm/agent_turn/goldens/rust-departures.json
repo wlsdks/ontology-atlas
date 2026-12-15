@@ -254,6 +254,36 @@
           "value": 14102
         }
       ]
+    },
+    {
+      "file": "bodies.json",
+      "case": "anthropic / retry-exchange",
+      "fix": "a",
+      "reason": "A retry sent the Anthropic and Gemini models an empty user turn and dropped the correction; it now carries the instruction as a text part after the tool results, as the local adapter sends it.",
+      "changes": [
+        {
+          "path": "body",
+          "replace": {
+            "from": "ntent\":[]}]}",
+            "to": "ntent\":[{\"type\":\"text\",\"text\":\"The required evidence read did not happen. Call get_concepts now. Do not answer or describe a plan.\"}]}]}"
+          }
+        }
+      ]
+    },
+    {
+      "file": "bodies.json",
+      "case": "gemini / retry-exchange",
+      "fix": "a",
+      "reason": "A retry sent the Anthropic and Gemini models an empty user turn and dropped the correction; it now carries the instruction as a text part after the tool results, as the local adapter sends it.",
+      "changes": [
+        {
+          "path": "body",
+          "replace": {
+            "from": "parts\":[]}],\"too",
+            "to": "parts\":[{\"text\":\"The required evidence read did not happen. Call get_concepts now. Do not answer or describe a plan.\"}]}],\"too"
+          }
+        }
+      ]
     }
   ]
 }

@@ -34,7 +34,7 @@ pub(super) fn build_body(turn: &TurnAssembly<'_>) -> String {
             ("role", Json::str("assistant")),
             ("content", resent(&exchange.assistant)),
         ]));
-        let results = exchange
+        let mut blocks: Vec<Json> = exchange
             .tool_results
             .iter()
             .map(|result| {
@@ -49,9 +49,16 @@ pub(super) fn build_body(turn: &TurnAssembly<'_>) -> String {
                 Json::object(block)
             })
             .collect();
+        // A retry's correction follows the results in the same user turn, as text.
+        if let Some(retry) = &exchange.retry {
+            blocks.push(Json::object(vec![
+                ("type", Json::str("text")),
+                ("text", Json::str(&retry.instruction)),
+            ]));
+        }
         messages.push(Json::object(vec![
             ("role", Json::str("user")),
-            ("content", Json::Array(results)),
+            ("content", Json::Array(blocks)),
         ]));
     }
     let tools = turn
