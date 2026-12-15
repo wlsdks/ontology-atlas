@@ -316,6 +316,45 @@ mod tests {
     }
 
     #[test]
+    fn a_submodule_reads_the_record_in_the_folder_its_gitdir_names() {
+        let base = TestFolder::canonical("push-times-submodule");
+        let modules = base.join("super/.git/modules/sub");
+        fs::create_dir_all(&modules).unwrap();
+        fs::write(modules.join("config"), SECRET).unwrap();
+        fs::write(modules.join(PUSH_TIMES_FILE), RECORD).unwrap();
+        let sub = base.join("super/sub");
+        fs::create_dir_all(&sub).unwrap();
+        // Git writes a submodule's `.git` file relative, and its admin folder has no `commondir`.
+        fs::write(sub.join(".git"), "gitdir: ../.git/modules/sub\n").unwrap();
+        opened_by_the_reader();
+        let read = read_push_times(&SystemConfigFs, &sub);
+        assert_eq!(read.status, FileStatus::Read);
+        assert_eq!(text(&read), RECORD);
+        assert_eq!(
+            read.path.as_deref(),
+            Some(modules.join(PUSH_TIMES_FILE).to_string_lossy().as_ref())
+        );
+        assert_eq!(opened_by_the_reader(), vec![modules.join(PUSH_TIMES_FILE)]);
+    }
+
+    #[test]
+    fn a_gitdir_naming_another_checkouts_git_folder_reads_nothing() {
+        let base = TestFolder::canonical("push-times-borrowed");
+        let other = checkout(&base);
+        let root = base.join("borrower");
+        fs::create_dir_all(&root).unwrap();
+        fs::write(
+            root.join(".git"),
+            format!("gitdir: {}\n", other.join(".git").display()),
+        )
+        .unwrap();
+        opened_by_the_reader();
+        let read = read_push_times(&SystemConfigFs, &root);
+        assert_eq!((read.status, read.path), (FileStatus::Missing, None));
+        assert_eq!(opened_by_the_reader(), Vec::<PathBuf>::new());
+    }
+
+    #[test]
     fn no_record_and_no_git_folder_are_both_missing() {
         let base = TestFolder::canonical("push-times-missing");
         let root = checkout(&base);

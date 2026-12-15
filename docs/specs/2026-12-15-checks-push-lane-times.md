@@ -149,15 +149,18 @@ fields separated by one tab, each line ending in `\n`.
 - *Recent pushes:* the last 10 pushes, newest first.
 
 **What Atlas reads:** that one file, by fixed name, in the common Git folder. Atlas finds that
-folder as the sixteenth exception does. The file must be regular and is opened without following a
-link. Atlas reads at most its last 256 KiB, at Harness's scan and on Read files again. **Never:**
+folder as the sixteenth exception does: a `.git` folder; a `.git` file's `gitdir:` admin folder
+inside its `commondir`'s `worktrees/` that names the root back; or, with no `commondir`, the folder
+its `gitdir:` names, unless that is another checkout's `.git` (a submodule's). The file must be
+regular, have a single name (no hard link) and is opened without following a link. Atlas reads at most its last 256 KiB, at Harness's scan and on Read files again. **Never:**
 any other file in the Git folder, a listing of it, or a write.
 
 **Exception text (for the lead's decision record).** These are appends to the second exception:
 - **Files:** "; and `atlas-push-times.tsv` in the repository's common Git folder, found as the
   sixteenth finds it (a `.git` folder, or a `.git` file's `gitdir:` admin folder inside its
-  `commondir`'s `worktrees/` that names the root back), by fixed name, regular, no link followed, at
-  most its last 256 KiB"
+  `commondir`'s `worktrees/` that names the root back, or, with no `commondir`, the folder its
+  `gitdir:` names, unless that is another checkout's `.git`), by fixed name, regular, no link
+  followed, a single name (no hard link), at most its last 256 KiB"
 - **Never returned:** "; any other file in a Git folder, or a listing of one"
 - **Gate:** "; `only_the_push_times_file_is_read_in_the_git_folder`"
 - **Record:** "; push times: `<new record>`"
