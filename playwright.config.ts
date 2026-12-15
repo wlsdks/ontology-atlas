@@ -81,11 +81,18 @@ export function runsJourneysOnly(env: Record<string, string | undefined>): boole
   return plan?.lanes?.e2e?.mode === 'full';
 }
 
+/**
+ * `PLAYWRIGHT_PROBES=1` runs the measuring probes (`*.probe.ts`) alone, one at a time: they write
+ * figures for a script to compare rather than check a journey, so no other run collects them.
+ */
+const runsProbes = process.env.PLAYWRIGHT_PROBES === '1';
+
 const globs = (files: readonly string[]) => files.map((file) => `**/${file}`);
 const inBoth = POST_MERGE_SPECS.filter((file) => (WEBSITE_SPECS as readonly string[]).includes(file));
 const journeysOnly = runsJourneysOnly(process.env);
 
 function projects(): Project[] {
+  if (runsProbes) return [{ name: 'probe', testMatch: '**/*.probe.ts', workers: 1, use: { baseURL: appOrigin.origin } }];
   const app: Project[] = [
     { name: 'smoke', testIgnore: globs([...POST_MERGE_SPECS, ...WEBSITE_SPECS]), use: { baseURL: appOrigin.origin } },
     {
