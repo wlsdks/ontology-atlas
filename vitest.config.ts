@@ -266,7 +266,6 @@ const isolatedUnitFiles = [
   'src/widgets/docs-quick-drawer/lib/doc-catalog.test.ts',
   'src/widgets/ontology-map/dial/frame/marks.test.ts',
   'src/widgets/ontology-map/flat-graph/flat-graph.test.ts',
-  'src/widgets/ontology-map/flat-graph/layout.test.ts',
   'src/widgets/ontology-map/flat-graph/open-star-frame.test.ts',
   'src/widgets/ontology-map/light/light-sources.test.ts',
   'src/widgets/ontology-map/model/board/hex-router.test.ts',

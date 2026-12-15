@@ -164,22 +164,10 @@
       "witness": "VAULT_TOOL_LABEL_KEYS"
     },
     {
-      "key": "frontend:runtime:files:src/widgets/ontology-map/flat-graph/layout.ts:src/widgets/ontology-map/flat-graph/layout.ts",
-      "reason": "The TypeScript half of the Flat layout parity: the app lays the Flat map out in Rust, and flat-layout-parity.test.ts compares that answer with this layout until the file is deleted; the importers test keeps every product path off it; test files are not runtime entries, so the lane cannot see this consumer.",
-      "consumer": "src/widgets/ontology-map/flat-graph/flat-layout-importers.test.ts",
-      "witness": "src/widgets/ontology-map/flat-graph/layout.ts"
-    },
-    {
-      "key": "frontend:runtime:files:src/widgets/ontology-map/flat-graph/seed.ts:src/widgets/ontology-map/flat-graph/seed.ts",
-      "reason": "The TypeScript half of the Flat layout parity: the app lays the Flat map out in Rust, and flat-layout-parity.test.ts compares that answer with this layout until the file is deleted; the importers test keeps every product path off it; test files are not runtime entries, so the lane cannot see this consumer.",
-      "consumer": "src/widgets/ontology-map/flat-graph/flat-layout-importers.test.ts",
-      "witness": "src/widgets/ontology-map/flat-graph/seed.ts"
-    },
-    {
-      "key": "frontend:runtime:files:src/widgets/ontology-map/flat-graph/separate.ts:src/widgets/ontology-map/flat-graph/separate.ts",
-      "reason": "The TypeScript half of the Flat layout parity: the app lays the Flat map out in Rust, and flat-layout-parity.test.ts compares that answer with this layout until the file is deleted; the importers test keeps every product path off it; test files are not runtime entries, so the lane cannot see this consumer.",
-      "consumer": "src/widgets/ontology-map/flat-graph/flat-layout-importers.test.ts",
-      "witness": "src/widgets/ontology-map/flat-graph/separate.ts"
+      "key": "frontend:runtime:exports:src/widgets/ontology-map/ui/world/topology-world.ts:buildTopologyWorld",
+      "reason": "The world built at once with no Flat layout source, which tests of the light, realm and map adapter draw from; the app builds every world in steps and asks Rust for the Flat layout; test files are not runtime entries, so the lane cannot see this consumer.",
+      "consumer": "src/widgets/ontology-map/light/light-sources.test.ts",
+      "witness": "buildTopologyWorld"
     },
     {
       "key": "frontend:runtime:exports:src/widgets/harness-setup/lib/file-marks.ts:fileMarks",
