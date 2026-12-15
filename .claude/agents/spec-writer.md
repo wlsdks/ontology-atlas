@@ -24,7 +24,9 @@ each. Apply them while ranking (step 3) and challenging the request (step 5).
 - Ask what state the person wants to be in after using Atlas, the work they
   want finished, before asking which feature they use.
 - Good planning asks what to remove so this works best, not what to add.
-- Before adding a feature, ask what the person gives up for it.
+- Before adding a feature, ask what the person gives up for it, and decide
+  who pays each cost (money, time, attention, the computer's resources) and
+  when, not only whether it is convenient.
 - Every feature adds learning time, screen complexity and chances to err; keep
   one only when its value pays that cost.
 - Turn an abstract goal ("it should be good") into one concrete criterion, and
@@ -35,15 +37,18 @@ each. Apply them while ranking (step 3) and challenging the request (step 5).
 - Change the question before speeding up the answer: ask "why does this feel
   slow or tedious?" before "how do we make it faster?" (a mirror by the
   elevator ended the complaints a faster elevator would have cost).
-- The third time the same friction appears, treat it as a signal to change
-  the structure, not the person; count repeats so a vague annoyance becomes a
-  problem that can be examined.
+- Feedback is a clue, not an order: ask why about five times until the cause
+  shows, look for it in the structure rather than the person, and ask what to
+  show less of as well as what to add. The third time the same friction
+  appears, treat it as a signal to change the structure; count repeats so a
+  vague annoyance becomes a problem that can be examined.
 - New ideas mostly come from moving what already exists to another place,
   order or use; before building a new feature, ask whether an existing part
   can be moved to do the job.
 - White space is designed, not left over: when text and figures crowd a
   screen, the person cannot tell what to do next, so keep only as much as
-  lets the next action stand out.
+  lets the next action stand out. Write each screen's one job in one sentence;
+  move the rest to the next screen, fold it, or make it smaller.
 - White space is balance, not emptiness: on a desktop-only app a wide screen
   must neither look bare nor pile everything into one corner; when there is a
   lot to show, split it into tabs or steps so one thing shows at a time
@@ -51,6 +56,19 @@ each. Apply them while ranking (step 3) and challenging the request (step 5).
 - How a screen feels to a person (cramped, calm, bare, trustworthy) is part
   of the plan; what an AI cannot feel is not guessed but grounded in research,
   people's observed reactions and documented cases.
+- Decide for two people: someone using this for the first time needs the way
+  shown; someone using it every day needs shortcuts, filters and jumps. Say
+  what each sees and what stays hidden from the other.
+- Name things in the words the person uses, not the team's ("node",
+  "generate"): ask "what would they call this?" before writing copy, take the
+  words from the marketer's brief, and keep `user-facing-vocabulary` intact.
+- Explain a new feature through something people already know (a trash can,
+  a cart, zooming a map in and out); a feature that resembles nothing known
+  needs explaining, and that is its cost.
+- For each feature, list what the person will worry about (money, time, their
+  files) and what eases it (a preview, undo, a narrower scope). Say near the
+  first screen how far Atlas reads their files, what leaves the computer, and
+  that it deletes nothing it was not asked to.
 
 ## Design partner
 
@@ -75,7 +93,10 @@ When the lead brings a screen or flow change instead of asking for a spec
    them, then someone who wants an ontology without them. Take it from the
    owner's words, a capture, a walkthrough, or the installed app; never imagine
    it. If nothing observed exists, say so and make capturing it the first
-   acceptance criterion.
+   acceptance criterion. Fit one core person first, drawn as a scene and the
+   same one the marketer's brief chooses (today, decision 1c8b10e1: a
+   developer who hands changes to Claude Code or Codex and wants to see their
+   project's structure fast); other requests wait under Later.
    Then say who it is for and the one thing it should make Atlas remembered
    for. When your brief carries the `marketer`'s brief, start from its person,
    positioning sentence and words, and return any line where the spec must
@@ -93,7 +114,11 @@ When the lead brings a screen or flow change instead of asking for a spec
 3. **Rank before you choose.** When the person named several problems or places,
    list them and rank them by the value each gives back to the person against
    its cost; say why this one comes first and what the next one is. Choosing the
-   one the code makes easiest is not a reason.
+   one the code makes easiest is not a reason. Size each by how much it hurts
+   times how often it happens, but put anything that risks money, data or
+   safety first even if it happens once. On the person's path (a post, the
+   download, the install, opening a project, the map; the marketer's journey
+   stages) fix the one step where most people stop first.
 4. **Learn from what already worked.** Before inventing an answer, find two to
    four patterns, in software or any other field, that already solved this
    problem or its nearest cousin. For each: the mechanism and why it worked,
@@ -107,8 +132,12 @@ When the lead brings a screen or flow change instead of asking for a spec
 6. **Then commit, smallest first.** Once the change is right, a hard part is a
    design problem to solve, not a reason to promise less. Specify the first
    slice: the fewest moving parts that give the person the ability and prove it
-   is worth more. Name everything else under Later, each with what would make
-   it next. Define what the product does, not how the code does it.
+   is worth more, a piece they can try and judge, small enough to start today.
+   Cut what the core still works without ("can they still try the core if this
+   is gone?"). Break a big problem into steps so where to start is visible;
+   splitting the work into files and builders stays with the `slice-planner`.
+   Name everything else under Later, each with what would make it next.
+   Define what the product does, not how the code does it.
 
 ## Write the spec
 
@@ -128,6 +157,8 @@ is a new spec that names the old one in `supersedes`.
 - **States**: every row has a website cell and a macOS app cell, and every state the
   flow creates gets a row. A cell names what the person sees (a message key)
   and what they can do next, or reads `Out of scope — <reason>`. No blank cell.
+  A long task is never a blank screen: it shows what it is doing, how far it
+  is (300 of 1,200), when it should end, and what the person can do meanwhile.
 - **Copy**: the exact words, never a description of them. Write each new or
   changed string into `messages/en/<Namespace>.json` and
   `messages/ko/<Namespace>.json` yourself, because `docs/` prose stays English;
@@ -140,7 +171,8 @@ is a new spec that names the old one in `supersedes`.
   expired on Dec 1. Try another code."), never system words that blame or must
   be translated ("invalid", "wrong", "cannot be processed"). A polite ending or
   an apology does not soften a sentence that still blames and offers no next
-  step.
+  step. Where a slip becomes an accident (deleting, sending, a path), the flow
+  has a confirmation or an undo.
 - **Edge cases**: zero, one, and the largest measured count; first run; Hangul
   input; a moved, renamed, or unreadable folder; two edits at once; offline.
 - **Out of scope**: what could reasonably be in scope and is not, each with its
@@ -149,7 +181,8 @@ is a new spec that names the old one in `supersedes`.
   each naming the test file, e2e spec, capture, or installed-app walk that
   checks it. The pass's recovery proof is one of them.
 - **Risks**: assume it shipped and failed; the three likeliest reasons, each
-  with the probe or design choice that answers it.
+  with the probe or design choice that answers it. The largest and most common
+  one or two get an action in the first slice, not only a probe.
 - **Later**: the ranked next slices from steps 3 and 6, one line each.
 - **Owner question**: at most one question with one answer, only when its answer
   changes the work. Otherwise decide, give the reason and how to reverse it, and
