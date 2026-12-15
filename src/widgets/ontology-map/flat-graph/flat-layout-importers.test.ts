@@ -4,8 +4,13 @@ import { importersOf } from "../../../../scripts/quality/module-importers.mjs";
 
 const FLAT = "src/widgets/ontology-map/flat-graph";
 
-/** The TypeScript Flat layout, which the app no longer runs: Rust lays the Flat map out. */
-const TYPESCRIPT_LAYOUT = [`${FLAT}/layout.ts`, `${FLAT}/separate.ts`, `${FLAT}/seed.ts`];
+/** The TypeScript Flat layout and its run-to-the-end fixture, which the app no longer runs: Rust lays the Flat map out. */
+const TYPESCRIPT_LAYOUT = [
+  "src/widgets/ontology-map/flat-graph/layout.ts",
+  "src/widgets/ontology-map/flat-graph/separate.ts",
+  "src/widgets/ontology-map/flat-graph/seed.ts",
+  "src/widgets/ontology-map/flat-graph/drained-layout.fixture.ts",
+];
 
 /** What may still import it until it is deleted: itself, its own test, and the parity test and helper that compare it with Rust. */
 const STILL_ALLOWED = [...TYPESCRIPT_LAYOUT, `${FLAT}/layout.test.ts`, `${FLAT}/flat-layout-parity.test.ts`, "tests/helpers/flat-layout-parity.ts"];

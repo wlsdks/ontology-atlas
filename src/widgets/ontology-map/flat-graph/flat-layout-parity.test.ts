@@ -25,7 +25,7 @@ import type { DialModel } from "../dial/dial-shapes";
 import { circularDomainOrder } from "../dial/order";
 import type { FlatGraphFrame, FlatGraphTitle } from "./flat-graph-shapes";
 import { fromFlatLayoutReply } from "./flat-layout-request";
-import { layoutFlatGraph } from "./layout";
+import { layoutFlatGraph } from "./drained-layout.fixture";
 import { claimFlatGraphFolder, flatGraphPins, settleFlatGraph } from "./scene";
 
 /**

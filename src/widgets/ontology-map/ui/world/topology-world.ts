@@ -17,7 +17,7 @@ import { resolveContainsParents } from "./assembly/contains-parents";
 import { computeRelaxScope } from "./framing/density-fold";
 import { computeFullBounds, computeSpineBounds, extentBounds } from "./framing/world-bounds";
 import { computeEdgeControlPoint } from "./geometry/world-geometry";
-import { drainSteps, drainStepsAsync, type LayoutSteps } from "./lifecycle/run-steps-sliced";
+import { drainSteps, type LayoutSteps } from "./lifecycle/run-steps-sliced";
 
 export type WorldNodeKind = "project" | "domain" | "capability" | "element";
 
@@ -161,11 +161,6 @@ type WorldArgsWithoutLayout = Parameters<typeof buildTopologyWorldSteps> extends
  */
 export function buildTopologyWorld(...args: WorldArgsWithoutLayout): TopologyWorld {
   return drainSteps(buildTopologyWorldSteps(...args));
-}
-
-/** The world with its Flat graph laid out by `flatLayoutSource`, every step run as soon as the answer it waits for comes. */
-export function layOutTopologyWorld(...args: Parameters<typeof buildTopologyWorldSteps>): Promise<TopologyWorld> {
-  return drainStepsAsync(buildTopologyWorldSteps(...args));
 }
 
 /** Edges the world's tail turns into geometry between two steps. */

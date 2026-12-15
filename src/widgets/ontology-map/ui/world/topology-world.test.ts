@@ -304,7 +304,7 @@ describe("the world with the Flat graph laid out by Rust", () => {
      */
     async function open(shownBefore: Read | null, reads: readonly Read[], stored: DialMemory | null) {
         vi.resetModules();
-        const { layOutTopologyWorld: layOut } = await import("./topology-world");
+        const { layOutTopologyWorld: layOut } = await import("./drained-world.fixture");
         const { claimDialOrderFolder } = await import("../../dial/order");
         const { claimFlatGraphFolder, settleFlatGraph } = await import("../../flat-graph/scene");
         const { labelFontFamily } = await import("../../render/labels");
@@ -328,7 +328,7 @@ describe("the world with the Flat graph laid out by Rust", () => {
      */
     async function freshBuilder() {
         vi.resetModules();
-        const world = await import("./topology-world");
+        const world = { ...(await import("./topology-world")), ...(await import("./drained-world.fixture")) };
         const { runStepsSliced } = await import("./lifecycle/run-steps-sliced");
         let clock = 0;
         let waiting: (() => void)[] = [];

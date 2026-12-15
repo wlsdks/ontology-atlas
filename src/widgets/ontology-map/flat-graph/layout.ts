@@ -565,13 +565,7 @@ function fallbackTitle(tokens: FlatGraphLayoutTokens): FlatGraphTitle {
  * Cost: O(I·D²) for the domains once, then O(P·D·(I·b² + R·n²)) for P ≤ 20 passes over D clusters
  * of b bodies and n members with R separation rounds; elements are O(E). An input equal to the
  * last call's returns a copy of that layout after an O(input) comparison.
- */
-export function layoutFlatGraph(model: DialModel, order: readonly string[], tokens: FlatGraphLayoutTokens, pins: RememberedPins | null, frame: FlatGraphFrame | null = null): FittedLayout {
-  return drainSteps(layoutFlatGraphSteps(model, order, tokens, pins, frame));
-}
-
-/**
- * `layoutFlatGraph` cut at every cluster and domain ForceAtlas2 iteration. A run left unfinished is
+ * The steps are cut at every cluster and domain ForceAtlas2 iteration. A run left unfinished is
  * resumed by the next call with equal inputs, so a superseded build's work is never repeated.
  */
 export function* layoutFlatGraphSteps(model: DialModel, order: readonly string[], tokens: FlatGraphLayoutTokens, pins: RememberedPins | null, frame: FlatGraphFrame | null = null): LayoutSteps<FittedLayout> {

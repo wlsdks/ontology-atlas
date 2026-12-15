@@ -143,7 +143,6 @@ checks:
   vitest-run-tests-contract-routes-gateway-routes-contract-test-ts: vitest run tests/contract/routes/gateway-routes.contract.test.ts
   vitest-run-tests-contract-routes-guide-inbody-links-con-f5327bb5: vitest run tests/contract/routes/guide-inbody-links.contract.test.ts
   vitest-run-tests-contract-vault-data-bundled-vault-budg-df6e3cdf: vitest run tests/contract/vault-data/bundled-vault-budget.contract.test.ts
-  web-first-vite-deploy-guard: node scripts/web/first-vite-deploy-guard.mjs
 programs:
   - command: cargo test --manifest-path src-tauri/Cargo.toml -p confined-files --test family_boundary
     checks:
@@ -385,9 +384,8 @@ programs:
   - command: node scripts/verify-windows/verify-windows-app-launch.mjs
     checks:
       - verify-windows-verify-windows-app-launch
-  - command: node scripts/web/first-vite-deploy-guard.mjs
-    checks:
-      - web-first-vite-deploy-guard
+  - command: node scripts/web/indexnow.mjs changed
+    checks: []
   - command: node scripts/web/indexnow.mjs submit
     checks: []
   - command: pnpm docs-vault:build

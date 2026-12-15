@@ -12,6 +12,6 @@ it('names the size limit Rust holds a source to, in every language', () => {
   expect(limit).toBeDefined();
   for (const locale of ['en', 'ko', 'ja', 'zh']) {
     const sentence = JSON.parse(read(`messages/${locale}/nativeErrors.json`))['source-file-too-large'];
-    expect(sentence.match(/(\d+) ?MB/)?.[1], locale).toBe(limit);
+    expect([...sentence.matchAll(/(\d+) ?MB/g)].map((figure) => figure[1]), locale).toEqual([limit]);
   }
 });

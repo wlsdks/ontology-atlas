@@ -1,7 +1,7 @@
 # src/shared/lib/treemap
 
-Pure treemap geometry, no DOM. `binaryTreemap(items, box)` returns one rect per item whose area is
-its share of the box; `insetForGap(rect, bounds, gapPx)` turns edge-to-edge rects into rects a
+Pure treemap geometry, no DOM. `partitionInOrder(ordered, box)` returns one rect per item whose
+area is its share of the box; `insetForGap(rect, bounds, gapPx)` turns edge-to-edge rects into rects a
 whole-pixel gap apart with the outer edges flush; `fitTreemap(items, box, { floor, gapPx, fold })`
 keeps the largest items that can all be drawn at least `floor` in size and folds the rest into one
 item the caller values.

@@ -44,7 +44,6 @@
   },
   "branch": {
     "basis": "显示的是 {branch} 中的 {path}。",
-    "changedLines": "在 {branch} 中改动",
     "removed": "这里删除了 {count} 行"
   },
   "copyPath": "复制路径",

@@ -273,3 +273,4 @@ pack. Existing scene framing keeps blanket peekaboo in the catalogue.
 - 2026-11-13: Moru motions, friends, pups and weather scenes added; hops grounded and playback kept in the context menu.
 - 2026-11-14: prop gestures, wordless emotions, playful encounters and the 32-pose dance added; motion refined and variations quieted.
 - 2026-11-22: source line cites follow the code into the files and lines that hold it after the structure cleanup; a cite whose code changed keeps its file and drops the line; no plan changed.
+- 2026-12-15: the `moru` catalogue entries (`messages/<locale>/moru.json`) were removed because nothing read them; re-add them with the screen that reads them. Only "Pet Moru" is quoted here; all four locales are in Git at `2e3d503d9a`.

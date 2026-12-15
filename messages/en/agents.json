@@ -59,14 +59,9 @@
       "copyConfigName": "Copy config: paste it into {agent}'s {path}"
     },
     "line": {
-      "chatHere": "Chat with it right here",
-      "mcpOnly": "Connects over MCP only",
-      "signInFirst": "Sign in to chat in the app",
       "found": "Found on this computer",
       "notFound": "Not found on this computer",
-      "cantRun": "Can't run on this computer yet",
-      "detecting": "Looking on this computer",
-      "terminalOnly": "Use it in its own terminal"
+      "detecting": "Looking on this computer"
     },
     "server": {
       "title": "This folder's MCP server",

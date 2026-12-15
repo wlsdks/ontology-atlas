@@ -6,7 +6,7 @@ import { join, relative } from "node:path";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
 import { deriveOntologyFromVault } from "@/entities/docs-vault/lib/derive-ontology-from-vault";
-import { buildLocalManifest } from "@/entities/docs-vault/lib/local-manifest/build-local-manifest";
+import { buildLocalManifest } from "@/entities/docs-vault/lib/local-manifest/build-local-manifest.fixture";
 import { isContainmentRelation } from "@/entities/knowledge-graph";
 import { decodeFlatLayoutReply, encodeFlatLayoutRequest, type FlatLayoutRequest } from "@/shared/lib/open-vault/flat-layout-wire";
 import { MemoryVault } from "@/tests/helpers/memory-vault";

@@ -1,0 +1,227 @@
+//! The crate's `unsafe` stays in `system_calls/` on every host. `#![deny(unsafe_code)]` in
+//! `lib.rs` is the compiler's half, but an inner `allow` reopens it, and code under
+//! `cfg(windows)` or `target_os = "linux"` is only compiled, so only linted, on its own lane.
+//! These tests read every `.rs` file under `src/`, whatever its `cfg`: the lint level is named
+//! only where the crate sets it, and the keyword appears only in `system_calls/`.
+
+use std::path::{Path, PathBuf};
+
+const CONFINED_FOLDER: &str = "system_calls/";
+
+/// The source with comments and string, byte-string, raw-string and character literals turned
+/// into spaces, so only real tokens remain. Line breaks are kept, so lines still count.
+fn code_only(source: &str) -> String {
+    let text: Vec<char> = source.chars().collect();
+    let mut code = String::with_capacity(source.len());
+    let mut at = 0;
+    while at < text.len() {
+        let end = literal_or_comment_end(&text, at);
+        match end {
+            Some(end) => {
+                for &character in &text[at..end] {
+                    code.push(if character == '\n' { '\n' } else { ' ' });
+                }
+                at = end;
+            }
+            None => {
+                code.push(text[at]);
+                at += 1;
+            }
+        }
+    }
+    code
+}
+
+/// Where the comment or literal starting at `at` ends, or `None` when none starts there.
+fn literal_or_comment_end(text: &[char], at: usize) -> Option<usize> {
+    let next = |offset: usize| text.get(at + offset).copied();
+    match (next(0)?, next(1)) {
+        ('/', Some('/')) => Some(
+            (at..text.len())
+                .find(|&index| text[index] == '\n')
+                .unwrap_or(text.len()),
+        ),
+        ('/', Some('*')) => {
+            let mut depth = 0usize;
+            let mut index = at;
+            while index < text.len() {
+                match (text[index], text.get(index + 1).copied()) {
+                    ('/', Some('*')) => {
+                        depth += 1;
+                        index += 2;
+                    }
+                    ('*', Some('/')) => {
+                        depth -= 1;
+                        index += 2;
+                        if depth == 0 {
+                            return Some(index);
+                        }
+                    }
+                    _ => index += 1,
+                }
+            }
+            Some(text.len())
+        }
+        ('r', Some('#' | '"')) => {
+            let hashes = text[at + 1..]
+                .iter()
+                .take_while(|&&character| character == '#')
+                .count();
+            if text.get(at + 1 + hashes) != Some(&'"') {
+                return None;
+            }
+            let mut index = at + 2 + hashes;
+            while index < text.len() {
+                if text[index] == '"'
+                    && (1..=hashes).all(|offset| text.get(index + offset) == Some(&'#'))
+                {
+                    return Some(index + 1 + hashes);
+                }
+                index += 1;
+            }
+            Some(text.len())
+        }
+        ('"', _) => {
+            let mut index = at + 1;
+            while index < text.len() {
+                match text[index] {
+                    '\\' => index += 2,
+                    '"' => return Some(index + 1),
+                    _ => index += 1,
+                }
+            }
+            Some(text.len())
+        }
+        // A character literal; a lifetime or a label (`'a`) is code.
+        ('\'', Some('\\')) => (at + 3..text.len())
+            .find(|&index| text[index] == '\'')
+            .map(|index| index + 1),
+        ('\'', Some(_)) if next(2) == Some('\'') => Some(at + 3),
+        _ => None,
+    }
+}
+
+/// Each word of the code (a keyword or an identifier) with its line, from 1.
+fn words(code: &str) -> Vec<(usize, String)> {
+    let mut found = Vec::new();
+    for (line, text) in code.lines().enumerate() {
+        let mut word = String::new();
+        for character in text.chars().chain([' ']) {
+            if character.is_alphanumeric() || character == '_' {
+                word.push(character);
+            } else if !word.is_empty() {
+                found.push((line + 1, std::mem::take(&mut word)));
+            }
+        }
+    }
+    found
+}
+
+fn rust_files(folder: &Path, into: &mut Vec<PathBuf>) {
+    for entry in std::fs::read_dir(folder).unwrap() {
+        let path = entry.unwrap().path();
+        if path.is_dir() {
+            rust_files(&path, into);
+        } else if path.extension().is_some_and(|extension| extension == "rs") {
+            into.push(path);
+        }
+    }
+}
+
+/// Every `.rs` file of the crate as its path below `src/` with `/` between names, and its code.
+fn crate_sources() -> Vec<(String, String)> {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let mut files = Vec::new();
+    rust_files(&root, &mut files);
+    files.sort();
+    files
+        .into_iter()
+        .map(|path| {
+            let name = path
+                .strip_prefix(&root)
+                .unwrap()
+                .components()
+                .map(|part| part.as_os_str().to_string_lossy().into_owned())
+                .collect::<Vec<_>>()
+                .join("/");
+            (name, code_only(&std::fs::read_to_string(&path).unwrap()))
+        })
+        .collect()
+}
+
+/// `file:line` of each place `word` is written as code.
+fn sites(sources: &[(String, String)], word: &str) -> Vec<String> {
+    sources
+        .iter()
+        .flat_map(|(name, code)| {
+            words(code)
+                .into_iter()
+                .filter(|(_, found)| found == word)
+                .map(move |(line, _)| format!("{name}:{line}"))
+        })
+        .collect()
+}
+
+fn without_spaces(code: &str) -> String {
+    code.chars()
+        .filter(|character| !character.is_whitespace())
+        .collect()
+}
+
+#[test]
+fn the_reader_sees_code_and_skips_comments_and_literals() {
+    let keyword = "unsafe";
+    let real = "let x = unsafe { f() };\nunsafe fn g() {}\n#[unsafe(no_mangle)]\nunsafe_code";
+    assert_eq!(
+        sites(&[("real".into(), code_only(real))], keyword),
+        ["real:1", "real:2", "real:3"]
+    );
+    let hidden = r##"// unsafe { f() }
+let s = "unsafe \" unsafe";
+/* outer /* unsafe */ unsafe */
+let r = r#"unsafe " unsafe"#;
+let b = br"unsafe";
+let c = '"'; let q = '\''; let u = '\u{1F600}';
+fn f<'a>(x: &'a str) -> &'a str { x } // unsafe"##;
+    let code = code_only(hidden);
+    assert!(sites(&[("hidden".into(), code.clone())], keyword).is_empty());
+    let last_line: Vec<String> = words(&code)
+        .into_iter()
+        .filter(|(line, _)| *line == 7)
+        .map(|(_, word)| word)
+        .collect();
+    assert_eq!(
+        last_line,
+        ["fn", "f", "a", "x", "a", "str", "a", "str", "x"]
+    );
+}
+
+/// `lib.rs` denies the lint for the crate and allows it on `mod system_calls` alone; `main.rs`
+/// forbids it. Naming it anywhere else, an `allow` above any item, reopens the crate.
+#[test]
+fn the_unsafe_code_lint_is_set_only_where_the_crate_confines_it() {
+    let sources = crate_sources();
+    let code_of = |name: &str| {
+        let (_, code) = sources.iter().find(|(file, _)| file == name).unwrap();
+        without_spaces(code)
+    };
+    assert!(code_of("lib.rs").contains("#![deny(unsafe_code)]"));
+    assert!(code_of("lib.rs").contains("#[allow(unsafe_code)]modsystem_calls;"));
+    assert!(code_of("main.rs").contains("#![forbid(unsafe_code)]"));
+    let named: Vec<String> = sites(&sources, "unsafe_code")
+        .into_iter()
+        .map(|site| site.split(':').next().unwrap().to_string())
+        .collect();
+    assert_eq!(named, ["lib.rs", "lib.rs", "main.rs"]);
+}
+
+#[test]
+fn unsafe_code_is_written_only_under_system_calls() {
+    let sources = crate_sources();
+    let all = sites(&sources, "unsafe");
+    let (inside, outside): (Vec<String>, Vec<String>) = all
+        .into_iter()
+        .partition(|site| site.starts_with(CONFINED_FOLDER));
+    assert!(!inside.is_empty(), "the confined folder is read");
+    assert!(outside.is_empty(), "{outside:?}");
+}

@@ -9,7 +9,7 @@ import { expect } from "vitest";
 import storefrontManifest from "@/entities/docs-vault/data/sample-storefront.manifest.json";
 import type { VaultManifest, VaultOntologyDerivation } from "@/entities/docs-vault";
 import { deriveOntologyFromVault } from "@/entities/docs-vault/lib/derive-ontology-from-vault";
-import { buildLocalManifest } from "@/entities/docs-vault/lib/local-manifest/build-local-manifest";
+import { buildLocalManifest } from "@/entities/docs-vault/lib/local-manifest/build-local-manifest.fixture";
 import { isContainmentRelation } from "@/entities/knowledge-graph";
 import { decodeFlatLayoutReply, encodeFlatLayoutRequest } from "@/shared/lib/open-vault/flat-layout-wire";
 import { buildDialModel } from "@/widgets/ontology-map/dial/dial-model";
@@ -17,7 +17,7 @@ import type { DialLabels, DialModel, Point } from "@/widgets/ontology-map/dial/d
 import { circularDomainOrder } from "@/widgets/ontology-map/dial/order";
 import type { FittedLayout, FittedScales, FlatGraphFrame, RememberedPins } from "@/widgets/ontology-map/flat-graph/flat-graph-shapes";
 import { fromFlatLayoutReply, toFlatLayoutRequest } from "@/widgets/ontology-map/flat-graph/flat-layout-request";
-import { layoutFlatGraph } from "@/widgets/ontology-map/flat-graph/layout";
+import { layoutFlatGraph } from "@/widgets/ontology-map/flat-graph/drained-layout.fixture";
 import { domainTitleBlocks, hubBlockReachPx } from "@/widgets/ontology-map/flat-graph/names/titles";
 import { resolveFlatGraphTokens } from "@/widgets/ontology-map/flat-graph/tokens";
 import {

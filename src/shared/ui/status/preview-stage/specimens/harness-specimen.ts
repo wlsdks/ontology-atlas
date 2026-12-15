@@ -37,8 +37,6 @@ export const LANE_ROW_PX = 22;
 export const LANE_PAD_TOP_PX = 14;
 const LANE_PAD_BOTTOM_PX = 12;
 const LANE_MIN_PX = 40;
-/** The closest two visible paths may come: a row less a little, so lines never touch. */
-export const TEXT_CLEARANCE_PX = LANE_ROW_PX - 4;
 /**
  * Where a path's glyphs can ink inside its row, rounded outward: the 13 px mono at `--leading-body`
  * (20 px) sits centred in the 22 px row, its baseline 15.5 px down, ascenders 10.8 px above it and
@@ -185,26 +183,6 @@ export function harnessScene(): HarnessScene {
     liftAt,
     end,
   };
-}
-
-/**
- * Each path's text where it shows at `t`, and whether it shows: a row that never lifts from its write
- * on; a lifted row in the list until its lift has faded it (`--motion-fast`), then in its lane from
- * its landing. The specimen draws exactly these windows, so a test can hold the text apart.
- */
-export function harnessTextsAt(scene: HarnessScene, t: number): { path: string; y: number }[] {
-  return scene.rows.flatMap(row => {
-    if (!row.lifts) return t > row.writeAt ? [{ path: row.path, y: row.laneY }] : [];
-    const texts: { path: string; y: number }[] = [];
-    if (t > row.writeAt && t < scene.liftAt + BEAT.fast) texts.push({ path: row.path, y: row.listY });
-    if (t > row.landAt) texts.push({ path: row.path, y: row.laneY });
-    return texts;
-  });
-}
-
-/** Each bar's row top while it shows: from the lift until its fade-out (`--motion-fast` from its row's landing) ends. */
-export function harnessBarsAt(scene: HarnessScene, t: number): { path: string; y: number }[] {
-  return scene.rows.flatMap(row => (row.lifts && t >= scene.liftAt && t < row.landAt + BEAT.fast ? [{ path: row.path, y: barTopAt(row, t) }] : []));
 }
 
 /** The one scene every render reads; it depends on nothing but the tokens. */

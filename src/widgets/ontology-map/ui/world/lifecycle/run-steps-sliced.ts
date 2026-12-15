@@ -19,27 +19,7 @@ export function drainSteps<T>(steps: LayoutSteps<T>): T {
   for (;;) {
     const step = steps.next();
     if (step.done) return step.value;
-    if (step.value !== undefined) throw new Error("these steps wait for an answer; run them with `drainStepsAsync` or `runStepsSliced`");
-  }
-}
-
-/** Runs every step at once, waiting for each answer a step asks for. A rejected answer is thrown into the steps. */
-export async function drainStepsAsync<T>(steps: LayoutSteps<T>): Promise<T> {
-  let step = steps.next();
-  for (;;) {
-    if (step.done) return step.value;
-    if (step.value === undefined) {
-      step = steps.next();
-      continue;
-    }
-    let answer: unknown;
-    try {
-      answer = await step.value;
-    } catch (error) {
-      step = steps.throw(error);
-      continue;
-    }
-    step = steps.next(answer);
+    if (step.value !== undefined) throw new Error("these steps wait for an answer; run them with `runStepsSliced`");
   }
 }
 

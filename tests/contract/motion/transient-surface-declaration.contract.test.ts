@@ -3,11 +3,7 @@ import { join, relative } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import {
-  ANCHORED_KINDS,
-  FOCUSLESS_KINDS,
-  type TransientSurfaceKind,
-} from "@/shared/ui/surfaces/transient-surface";
+import type { TransientSurfaceKind } from "@/shared/ui/surfaces/transient-surface";
 
 /**
  * The sweep in `tests/e2e/map/transient-surface-contract.spec.ts` measures only declared surfaces, so a
@@ -67,16 +63,6 @@ describe("transient surface declaration contract", () => {
     const used = new Set(declaredKinds);
     const unused = KINDS.filter((kind) => !used.has(kind));
     expect(unused, `unused kinds: ${unused.join(", ")}`).toEqual([]);
-  });
-
-  it("kinds that cannot receive focus and kinds that must stand beside are told apart", () => {
-    // If these two sets become identical, splitting the kinds meant nothing.
-    expect(FOCUSLESS_KINDS.length).toBeGreaterThan(0);
-    expect(ANCHORED_KINDS.length).toBeGreaterThan(FOCUSLESS_KINDS.length);
-    for (const kind of FOCUSLESS_KINDS) expect(KINDS).toContain(kind);
-    for (const kind of ANCHORED_KINDS) expect(KINDS).toContain(kind);
-    // A sheet that blocks what is behind it must take focus — trapping is that surface's job.
-    expect(FOCUSLESS_KINDS).not.toContain("sheet");
   });
 
   /**
