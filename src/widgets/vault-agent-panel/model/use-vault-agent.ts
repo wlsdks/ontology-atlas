@@ -140,7 +140,8 @@ export function useVaultAgent(args: UseVaultAgentArgs) {
       setApproval((current) => (current && current.status === 'pending' ? { ...current, status: 'cancelled' } : current));
 
       // The frame it was pressed in — it does not wait for the network.
-      const turn = startTurn({ text, screenContext: args.screenContext });
+      const started = startTurn({ text, screenContext: args.screenContext });
+      const turn: AgentTurn = construction ? { ...started, construction: true } : started;
       setTurns((current) => [...current, turn]);
       setRunning(true);
       setElapsedSeconds(0);

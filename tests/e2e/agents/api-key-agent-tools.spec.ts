@@ -48,7 +48,9 @@ test.describe("the API-key agent works the vault through the turn the app runs",
     const state = await agentTurnPlayerState(page);
     expect(state.gateAnswers).toEqual([{ callId: "toolu_1", answer: { kind: "write", apply: true, mayPreview: false } }]);
     expect(state.requests).toEqual([expect.objectContaining({ provider: "anthropic", question: "Tighten this note.", construction: false })]);
-    await expect(page.getByTestId("agent-tool-line")).toContainText(`patch_concept ${CODE_CONCEPTS.current}`);
+    const row = page.getByTestId("agent-tool-line");
+    await expect(row).toHaveAttribute("data-tool-outcome", "done");
+    await expect(row.getByTestId("agent-tool-concept")).toHaveAttribute("data-slug", CODE_CONCEPTS.current);
     await expect(page.getByTestId("agent-tool-approval")).toHaveCount(0);
   });
 

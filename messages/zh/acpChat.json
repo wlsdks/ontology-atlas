@@ -368,7 +368,6 @@
     "done": "先到这里",
     "nothingLeft": "目前没有需要检查的内容。",
     "nothingCounted": "目前没有计入需要修复的内容。",
-    "providerNote": "智能体在这里读取的内容会发送给 {runtime} 的提供方。",
     "connectSource": {
       "label": "先连接代码文件夹",
       "because": "此项目还没有连接代码文件夹",
@@ -530,5 +529,10 @@
     "open": "思考 {count} 条",
     "title": "智能体的思考",
     "close": "关闭"
+  },
+  "connection": {
+    "label": "这段对话的连接",
+    "badge": "编程智能体",
+    "note": "在这台电脑上的 {runtime} 中运行。读取的内容会发送给 {runtime} 的提供方，Atlas 的记录不包括这些。"
   }
 }

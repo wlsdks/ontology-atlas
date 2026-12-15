@@ -1,17 +1,7 @@
 {
   "title": "에이전트",
-  "subtitle": "지도를 같이 보며 문서 폴더를 고쳐요",
   "close": "패널 닫기",
-  "you": "나:",
-  "send": "보내기",
-  "stop": "멈추기",
-  "placeholder": "이어서 말하기…",
-  "placeholderFirst": "무엇을 시킬지 여기에 적어요",
-  "thinking": "생각 중",
-  "thinkingSeconds": "생각 중 · {seconds}초",
   "unsupported": "이번 답은 이 폴더를 읽지 않고 한 거예요. 그대로 믿지 마세요.",
-  "charsLabel": "{chars}자",
-  "footer": "{provider} · 기록 {rounds}건",
   "boundary": "여기서 에이전트는 문서 폴더와 그 폴더가 속한 코드 저장소를 읽고, 폴더의 마크다운만 써요. 명령은 실행하지 못해서, 명령이 필요한 일은 내 컴퓨터의 터미널에서 여는 AI가 나아요.",
   "handoffSummary": "터미널에서 이어가기",
   "handoffNote": "아래를 복사해 내 컴퓨터의 터미널에 붙여넣어요. 실행은 사용자가 해요. 앱은 명령을 대신 치지 않아요.",
@@ -20,17 +10,17 @@
   "provider": {
     "anthropic": "Anthropic",
     "openai": "OpenAI",
-    "gemini": "Gemini",
+    "gemini": "Google Gemini",
     "local": "로컬 러너"
   },
   "screenContext": {
-    "lookingAt": "화면: {title}{josa} 보는 중",
-    "wholeMap": "화면: 지도 전체를 보는 중"
+    "lookingAt": "화면: {title}",
+    "wholeMap": "화면: 지도 전체"
   },
   "scope": {
     "title": "보내기 전에 알려드려요",
     "body": "이 대화에서 에이전트는 Claude Code와 Codex가 쓰는 도구를 그대로 써요. 문서 폴더와 그 폴더가 속한 코드 저장소를 읽고, 폴더의 마크다운을 써요. 도구가 돌려준 내용은 다음 요청과 함께 {provider}({host})로 보내져요. 문서 내용, 읽은 코드, 이 컴퓨터의 폴더 경로가 여기에 들어가요.",
-    "liveRows": "무엇을 읽어 몇 자를 보냈는지 대화에 한 줄씩 그대로 남아요.",
+    "liveRows": "무엇을 읽었는지 대화에 한 줄씩 남고, 답마다 몇 자를 보냈는지 끝에 적혀요.",
     "recorded": "모든 왕복이 {path}에 기록되고, 그때 함께 보낸 도구 응답도 하나하나 기록돼요.",
     "accept": "알겠어요",
     "cancel": "그만두기",
@@ -42,7 +32,7 @@
   },
   "notice": {
     "roundCap": "여기까지 하고 정리할게요.",
-    "aborted": "여기까지 읽었어요.",
+    "aborted": "멈췄어요. 그 뒤로 보낸 건 없어요.",
     "networkFailed": "연결에 실패했어요.",
     "timedOut": "모델이 제한 시간 안에 답하지 못했어요. 질문을 좁히거나 더 빠른 모델로 다시 시도해 주세요.",
     "rateLimited": "지금은 호출 한도예요. 잠시 뒤에 다시 해주세요.",
@@ -57,36 +47,27 @@
   "degraded": {
     "noVaultTitle": "먼저 문서 폴더를 열어주세요",
     "noVaultBody": "에이전트는 지금 열려 있는 폴더에서 일해요. 폴더를 고르면 여기서 바로 이어져요.",
-    "noKeyTitle": "이 지도에 물어보려면 코딩 에이전트를 연결하세요",
-    "noKeyBody": "Claude Code나 Codex를 쓰고 있다면 연결만 하면 키 없이 여기서 답해요. 없으면 AI 서비스 키를 한 번 등록하세요. 키는 이 컴퓨터의 키체인에만 있어요.",
     "noVaultAction": "문서 폴더 열기",
-    "noKeyConnectAction": "{agent} 연결",
-    "noKeyAction": "키로 등록하기"
+    "noKeyConnectAction": "{agent} 연결"
   },
   "locked": {
     "examplesTitle": "이런 걸 시킬 수 있어요",
     "consentPromise": "에이전트가 고친 내용은 바로 저장되고, 하나씩 되돌릴 수 있어요. 고칠 때마다 먼저 확인하려면 '쓰기 전에 매번 묻기'를 켜세요."
   },
-  "sessionSummary": "이 대화에서 개념 {concepts}개 · 연결 {relations}개",
   "firstWords": {
-    "title": "무엇부터 할까요?",
-    "hint": "누르면 아래 칸에 문장이 앉아요. 고쳐서 보내도 돼요",
     "missingDefinition": "「{title}」의 뜻이 아직 안 적혀 있어요. 초안을 제안해 줘",
     "missingDomain": "「{title}」의 소속이 아직 안 적혀 있어요. 어울리는 묶음을 찾아 줘",
     "missingRelations": "「{title}」에 빠진 연결이 있는지 봐 줘",
     "codeChanged": "{path} 파일이 바뀐 뒤에도 「{title}」의 설명이 맞는지 확인해 줘",
     "codeGone": "「{title}」의 근거인 {path} 파일이 그 자리에 없어요. 어디로 갔는지 찾아 줘",
     "mapReview": "이 지도에서 지금 제일 이상한 곳이 어디야?",
-    "emptyVault": "이 폴더는 아직 비어 있어요. 무엇을 만드는 제품인지부터 같이 정리해 줘"
+    "emptyVault": "이 폴더는 아직 비어 있어요. 무엇을 만드는 제품인지부터 같이 정리해 줘",
+    "heading": "무엇부터 할까요? · 누르면 입력창에 넣어요"
   },
   "nextStep": {
     "title": "다음 한 걸음"
   },
-  "retry": {
-    "title": "다시 해볼까요"
-  },
   "uncited": "이 턴에 읽은 파일:",
-  "footerDetail": "이번 차례에 오간 글자 수 {chars}자예요. 대부분은 화면에 안 보이는 안내문이에요.",
   "reground": {
     "title": "{cap}번 중 {round}번째에서 멈췄어요. 이 폴더를 다시 읽고 답하게 하기"
   },
@@ -106,8 +87,81 @@
   },
   "construction": {
     "action": "코드에서 만들기",
-    "boundary": "연결된 코드를 이 대화에서 지도로 옮기도록 에이전트에게 맡겨요. 바뀐 것은 하나씩 보이고 되돌릴 수 있어요.",
-    "noCode": "코드에서 만들기는 이 폴더에 연결된 코드 폴더가 있어야 해요. 이 폴더를 프로젝트 안의 atlas/로 두거나, 지도의 프로젝트에서 코드를 연결하세요.",
+    "boundary": "연결된 코드의 구조와 읽은 파일을 최대 {cap}번의 요청으로 {destination}에 보내요. 바뀐 것은 하나씩 보이고 되돌릴 수 있어요.",
     "request": "연결된 코드로 지도를 만들어 줘. analyze_repo_structure로 살펴보고, 보이는 개념과 관계를 add_concepts와 add_relations로 추가한 뒤, validate_vault, connect_project_source, finalize_project_meaning을 실행해 줘."
+  },
+  "connection": {
+    "badgeKey": "API key",
+    "badgeLocal": "로컬 모델",
+    "badgeAddress": "주소로 연결",
+    "noteKey": "읽은 내용은 내 키로 {host}에 보내요. 요청마다 이 폴더에 기록돼요.",
+    "noteLocal": "읽은 내용은 이 컴퓨터의 {host}까지만 가요. 요청마다 이 폴더에 기록돼요.",
+    "noteAddress": "읽은 내용은 이 컴퓨터 밖의 {host}로 보내요. 요청마다 이 폴더에 기록돼요.",
+    "log": "기록",
+    "noneName": "연결 안 됨",
+    "noneNote": "누가 답할지 고르기 전에는 아무것도 보내지 않아요."
+  },
+  "choose": {
+    "heading": "여기서 누가 답할지 고르세요",
+    "found": "찾음",
+    "agentFound": "이 컴퓨터에서 찾았어요. 키 없이 여기서 답해요.",
+    "agentNotFound": "터미널에서 쓰는 계정으로, 키 없이 여기서 답해요.",
+    "key": "API key 추가",
+    "keyLine": "Anthropic, OpenAI, Gemini. 키는 이 컴퓨터의 키체인에만 있어요.",
+    "local": "로컬 모델 쓰기",
+    "localLine": "Ollama처럼 이 컴퓨터에서 도는 모델 서버예요. 에이전트가 읽은 내용이 밖으로 나가지 않아요."
+  },
+  "more": {
+    "label": "더 보기"
+  },
+  "toolRow": {
+    "waits": "확인을 기다려요",
+    "more": "{names} 외 {count, number}개",
+    "sentTitle": "이 응답에서 {chars, number}자를 보냈어요"
+  },
+  "working": {
+    "step": "최대 {cap}단계 중 {round}단계"
+  },
+  "receipt": "요청 {requests, number}건 · 읽은 내용 {chars, number}자를 보냈어요",
+  "receiptNoReads": "요청 {requests, number}건 · 폴더 내용은 보내지 않았어요",
+  "askAgain": "다시 묻기",
+  "error": {
+    "openModels": "에이전트 → 모델 열기",
+    "networkFailed": {
+      "title": "{host}에 연결하지 못했어요",
+      "hint": "연결을 확인한 뒤 다시 물어봐 주세요. 지도를 보고 고치는 일은 연결 없이도 돼요."
+    },
+    "timedOut": {
+      "title": "{destination}에서 제때 답이 오지 않았어요",
+      "hint": "질문을 좁히거나 더 빠른 모델을 고른 뒤 다시 물어봐 주세요."
+    },
+    "rateLimited": {
+      "title": "이 키의 {destination} 호출 한도에 닿았어요",
+      "hint": "1분쯤 기다렸다가 다시 물어봐 주세요."
+    },
+    "rejected": {
+      "title": "{destination}에서 이 키를 받아 주지 않았어요",
+      "hint": "에이전트 → 모델에서 키를 바꾼 뒤 다시 물어봐 주세요."
+    },
+    "auditBlocked": {
+      "title": "기록을 쓸 수 없어서 아무것도 보내지 않았어요",
+      "hint": "Atlas는 {path}에 기록한 다음에만 보내요. 이 폴더에 쓸 수 있는지 확인한 뒤 다시 물어봐 주세요."
+    },
+    "cloudModel": {
+      "title": "이 모델은 Ollama 서버에서 돌아가서 아무것도 보내지 않았어요",
+      "hint": "에이전트 → 모델에서 이 컴퓨터에 설치된 모델을 골라 주세요."
+    },
+    "cloudModelUnconfirmed": {
+      "title": "이 모델이 어디서 돌아가는지 로컬 서버가 확인해 주지 않아서 아무것도 보내지 않았어요",
+      "hint": "다시 물어보거나, 에이전트 → 모델에서 다른 모델을 골라 주세요."
+    },
+    "providerRefused": {
+      "title": "{destination}에서 이 요청을 거절했어요",
+      "hint": "표현을 바꾸거나 다른 것을 물어봐 주세요."
+    },
+    "failed": {
+      "title": "오류로 이번 차례가 끝났어요",
+      "hint": "다시 물어봐 주세요. 같은 일이 반복되면 「자세히」의 내용을 알려 주세요."
+    }
   }
 }

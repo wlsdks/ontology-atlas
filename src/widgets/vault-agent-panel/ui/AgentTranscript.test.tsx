@@ -1,28 +1,32 @@
-// The body's three contracts: progress shows only real events · grounding has two branches · chips lead to the map.
-import { fireEvent, render, screen } from '@testing-library/react';
+// The transcript's contracts: progress shows only real events · grounding has two branches · a citation leads to the map.
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import { createTranslator, IntlProvider } from 'use-intl';
 import { describe, expect, it, vi } from 'vitest';
 
-import type { AgentTurn } from '@/features/vault-agent';
+import type { AgentEvent, AgentTurn } from '@/features/vault-agent';
+import type { AgentTurnEvent } from '@/shared/lib/llm-connection/agent-turn-protocol';
 
-import { AgentTranscript, type AgentTranscriptLabels } from './AgentTranscript';
+import en from '../../../../messages/en.json';
+import ko from '../../../../messages/ko.json';
+import type { ConceptName } from '../model/concept-names';
+import { foldTurnEvent, type VaultAgentNotices } from '../model/turn-events';
+import { AgentTranscript } from './AgentTranscript';
 
-const labels: AgentTranscriptLabels = {
-  you: '나:',
-  lookingAt: (title) => `화면: ${title} 을(를) 보는 중`,
-  wholeMap: '화면: 지도 전체를 보는 중',
-  unsupported: '이 턴에는 볼트를 읽지 않고 답했어요.',
-  uncited: '이 턴에 읽은 파일:',
-  charsLabel: (chars) => `${chars}자`,
-  thinking: '생각 중',
-  thinkingSeconds: (seconds) => `생각 중 · ${seconds}초`,
-  footer: ({ provider, rounds }) => `${provider} · ${rounds}건`,
-  footerDetail: ({ chars }) => `이 턴에 오간 글 ${chars}자`,
-  nextStepTitle: '다음 한 걸음',
-  retryTitle: '다시 해볼까요',
-  regroundTitle: ({ round, cap }) => `${round}/${cap}번째에서 멈췄어요 — 읽고 다시 답하게 하기`,
-};
+const CATALOGS = { en, ko } as const;
+type Locale = keyof typeof CATALOGS;
 
-function turn(overrides: Partial<AgentTurn> = {}): AgentTurn {
+const NAMES = new Map<string, ConceptName>([
+  ['capabilities/payment', { title: '결제 처리', kind: 'capability' }],
+  ['capabilities/mcp-tool-server', { title: 'MCP tool server', kind: 'capability' }],
+  ['elements/llm-provider-adapter', { title: 'LLM provider adapter', kind: 'element' }],
+]);
+
+const QUESTION = '이 개념에 빠진 연결 이어줘';
+
+function turn(overrides: Partial<AgentTurn> = {}, focusedSlug: string | null = 'capabilities/payment'): AgentTurn {
   return {
     id: 't1',
     roundsUsed: 1,
@@ -32,342 +36,217 @@ function turn(overrides: Partial<AgentTurn> = {}): AgentTurn {
     events: [
       {
         kind: 'user',
-        text: '이 개념에 빠진 연결 이어줘',
-        screenContext: {
-          focusedSlug: 'capabilities/payment',
-          focusedTitle: '결제 처리',
-          focusedKind: 'capability',
-          lenses: [],
-          projectTitle: null,
-          visibleNodeCount: 12,
-        },
+        text: QUESTION,
+        screenContext: { focusedSlug, focusedTitle: null, focusedKind: null, lenses: [], projectTitle: null, visibleNodeCount: 12 },
       },
     ],
     ...overrides,
   };
 }
 
-function renderTranscript(t: AgentTurn, elapsedSeconds: number | null = null) {
-  const onFocusNode = vi.fn();
-  const onPrefill = vi.fn();
-  render(
-    <AgentTranscript
-      turns={[t]}
-      labels={labels}
-      providerLabel="Anthropic"
-      onFocusNode={onFocusNode}
-      onPrefill={onPrefill}
-      renderProposal={() => null}
-      elapsedSeconds={elapsedSeconds}
-    />,
-  );
-  return { onFocusNode, onPrefill };
+function withEvents(...events: AgentEvent[]): AgentTurn {
+  return turn({ events: [...turn().events, ...events] });
 }
 
+function renderTranscript(turns: AgentTurn[], { locale = 'ko', headerSubject = 'capabilities/payment' }: { locale?: Locale; headerSubject?: string | null } = {}) {
+  const onFocusNode = vi.fn();
+  const onPrefill = vi.fn();
+  const onOpenModels = vi.fn();
+  render(
+    <IntlProvider locale={locale} messages={CATALOGS[locale]}>
+      <AgentTranscript
+        turns={turns}
+        names={NAMES}
+        headerSubject={headerSubject}
+        destination={{ name: 'Anthropic', host: 'api.anthropic.com' }}
+        onFocusNode={onFocusNode}
+        onPrefill={onPrefill}
+        onOpenModels={onOpenModels}
+      />
+    </IntlProvider>,
+  );
+  return { onFocusNode, onPrefill, onOpenModels };
+}
+
+const panel = (locale: Locale) => createTranslator({ locale, messages: CATALOGS[locale], namespace: 'vaultAgentPanel' });
+const chat = (locale: Locale) => createTranslator({ locale, messages: CATALOGS[locale], namespace: 'acpChat' });
+
+const readCall = (sentChars: number, outcome: 'ok' | 'error' = 'ok'): AgentEvent => ({
+  kind: 'toolLine',
+  call: { id: 'c1', name: 'get_concepts', args: { slugs: ['capabilities/mcp-tool-server'] }, target: '1 slugs', sentChars, outcome, summary: 'get_concepts 1 slugs' },
+});
+
 describe('AgentTranscript', () => {
-  it('the user bubble echoes the on-screen context as is', () => {
-    // What the agent saw always stays on screen — the mismatch being visible is the signal to correct.
-    renderTranscript(turn());
-    expect(screen.getByTestId('agent-screen-context-echo')).toHaveTextContent(
-      '화면: 결제 처리 을(를) 보는 중',
-    );
+  it('draws the question as a bubble with no subject line while the header names the same concept', () => {
+    renderTranscript([turn()]);
+    expect(screen.getByTestId('agent-user-turn')).toHaveTextContent(QUESTION);
+    expect(screen.queryByTestId('agent-screen-context-echo')).not.toBeInTheDocument();
   });
 
-  it('a tool row says what was read and how many characters went out, from measurement', () => {
+  it('names the subject once, on the first of a run of questions about another concept', () => {
     renderTranscript(
-      turn({
-        events: [
-          ...turn().events,
-          {
-            kind: 'toolLine',
-            call: {
-              id: 'c1',
-              name: 'get_concept',
-              args: {},
-              target: 'capabilities/payment',
-              sentChars: 1020,
-              outcome: 'ok',
-              summary: '읽음: capabilities/payment',
-            },
-          },
-        ],
-      }),
+      [turn({ id: 'a' }, 'capabilities/mcp-tool-server'), turn({ id: 'b' }, 'capabilities/mcp-tool-server')],
+      { headerSubject: 'capabilities/payment' },
     );
-    const line = screen.getByTestId('agent-tool-line');
-    expect(line).toHaveTextContent('읽음: capabilities/payment');
-    expect(line).toHaveTextContent('1020자');
+    const echoes = screen.getAllByTestId('agent-screen-context-echo');
+    expect(echoes).toHaveLength(1);
+    expect(echoes[0]).toHaveTextContent(panel('ko')('screenContext.lookingAt', { title: 'MCP tool server' }));
   });
 
-  it('while running, text is always present together with the waiting dots', () => {
-    // Even with the dot's pulse stopped under reduced-motion, the information must not
-    // shrink — the text carries the "still working" the motion was carrying.
-    renderTranscript(turn({ status: 'running' }), 2);
-    expect(screen.getByTestId('agent-pending-dot')).toBeInTheDocument();
-    expect(screen.getByTestId('agent-pending')).toHaveTextContent('생각 중');
+  it.each(['en', 'ko'] as const)('a %s tool row reads in the product words with the concept title and its outcome', (locale) => {
+    renderTranscript([withEvents(readCall(6153))], { locale });
+    const row = screen.getByTestId('agent-tool-line');
+    expect(row).toHaveTextContent(chat(locale)('tool.read'));
+    expect(row).toHaveTextContent('MCP tool server');
+    expect(row).not.toHaveTextContent('get_concepts');
+    expect(row).not.toHaveTextContent('slugs');
+    expect(within(row).getByTestId('agent-tool-outcome')).toHaveTextContent(chat(locale)('toolOutcome.done'));
+    expect(row).toHaveAttribute('title', panel(locale)('toolRow.sentTitle', { chars: 6153 }));
   });
 
-  it('past 5 seconds it adds the real elapsed seconds', () => {
-    renderTranscript(turn({ status: 'running' }), 7);
-    expect(screen.getByTestId('agent-pending')).toHaveTextContent('생각 중 · 7초');
+  it.each(['en', 'ko'] as const)('a %s row counts one character in the singular', (locale) => {
+    renderTranscript([withEvents(readCall(1))], { locale });
+    expect(screen.getByTestId('agent-tool-line')).toHaveAttribute('title', panel(locale)('toolRow.sentTitle', { chars: 1 }));
   });
 
-  it('an answer that read nothing is drawn demoted', () => {
-    renderTranscript(
-      turn({
-        events: [
-          ...turn().events,
-          {
-            kind: 'assistant',
-            paragraphs: [{ text: '제 생각에는요', citations: [] }],
-            grounding: 'unread',
-          },
-        ],
+  it('a call in flight reads running, and one the turn left behind reads stopped', () => {
+    const started: AgentEvent = { ...readCall(0), running: true } as AgentEvent;
+    renderTranscript([turn({ status: 'running', events: [...turn().events, started] })]);
+    expect(screen.getByTestId('agent-tool-outcome')).toHaveTextContent(chat('ko')('toolOutcome.running'));
+  });
+
+  it('a held write waits for the person', () => {
+    renderTranscript([withEvents({ kind: 'toolLine', call: { id: 'w', name: 'patch_concept', args: { slug: 'capabilities/payment' }, target: 'capabilities/payment', sentChars: 166, outcome: 'blocked-write', summary: '' } })]);
+    expect(screen.getByTestId('agent-tool-outcome')).toHaveTextContent(panel('ko')('toolRow.waits'));
+  });
+
+  it('while running it shows the step out of the cap', () => {
+    renderTranscript([turn({ status: 'running', roundsUsed: 2 })]);
+    expect(screen.getByTestId('agent-pending')).toHaveTextContent(panel('ko')('working.step', { round: 2, cap: 6 }));
+  });
+
+  it('a citation is the concept title inline, and pressing it takes the map selection path', () => {
+    const { onFocusNode } = renderTranscript([
+      withEvents({
+        kind: 'assistant',
+        paragraphs: [{ text: 'It answers tool calls [[capabilities/mcp-tool-server]] and [[never-read]].', citations: ['capabilities/mcp-tool-server'] }],
+        grounding: 'grounded',
       }),
-    );
-    expect(screen.getByTestId('agent-answer')).toHaveAttribute('data-demoted', 'true');
-    expect(screen.getByTestId('agent-answer-unsupported')).toBeInTheDocument();
-  });
-
-  /**
-   * The agent read grounding, yet the screen said "Answered without reading grounding"; a read answer
-   * with missing notation is corrected from the read list, not demoted.
-   */
-  it('an answer that read something but lacks the marking is not demoted and is corrected with the list of what was read', () => {
-    const { onFocusNode } = renderTranscript(
-      turn({
-        events: [
-          ...turn().events,
-          {
-            kind: 'assistant',
-            paragraphs: [{ text: 'capabilities/checkout 은 결제의 시작점이에요.', citations: [] }],
-            grounding: 'uncited',
-            sources: ['capabilities/checkout', 'capabilities/refund'],
-          },
-        ],
-      }),
-    );
-    expect(screen.getByTestId('agent-answer')).toHaveAttribute('data-demoted', 'false');
-    expect(screen.queryByTestId('agent-answer-unsupported')).not.toBeInTheDocument();
+    ]);
     const chips = screen.getAllByTestId('agent-citation-chip');
-    expect(chips.map((chip) => chip.dataset.citationSlug)).toEqual([
-      'capabilities/checkout',
-      'capabilities/refund',
+    expect(chips).toHaveLength(1);
+    expect(chips[0]).toHaveTextContent('MCP tool server');
+    expect(screen.getByTestId('agent-answer')).toHaveTextContent('never-read');
+    fireEvent.click(chips[0]!);
+    expect(onFocusNode).toHaveBeenCalledWith('capabilities/mcp-tool-server');
+  });
+
+  it('ends the turn with the characters of what it read', () => {
+    renderTranscript([turn({ auditCount: 2, events: [...turn().events, readCall(6153)] })], { locale: 'en' });
+    expect(screen.getByTestId('agent-turn-receipt')).toHaveTextContent(panel('en')('receipt', { requests: 2, chars: 6153 }));
+  });
+
+  it('says no folder text went out when it read nothing', () => {
+    renderTranscript([turn({ auditCount: 1 })], { locale: 'en' });
+    expect(screen.getByTestId('agent-turn-receipt')).toHaveTextContent(panel('en')('receiptNoReads', { requests: 1 }));
+  });
+
+  it('a stopped turn says so and asks again by returning the question to the box', () => {
+    const { onPrefill } = renderTranscript([
+      turn({ status: 'aborted', events: [...turn().events, { kind: 'notice', code: 'aborted', text: panel('ko')('notice.aborted') }] }),
     ]);
-    // A correction chip takes **the same path** as a citation chip — the same action looking different is a defect.
-    fireEvent.click(chips[0]);
-    expect(onFocusNode).toHaveBeenCalledWith('capabilities/checkout');
-    // No control is attached: this is not a problem to fix but an accurate self-description.
-    expect(screen.queryByTestId('agent-retry')).not.toBeInTheDocument();
+    expect(screen.getByTestId('agent-stopped')).toHaveTextContent(panel('ko')('notice.aborted'));
+    fireEvent.click(screen.getByTestId('agent-ask-again'));
+    expect(onPrefill).toHaveBeenCalledWith(QUESTION);
   });
 
-  /**
-   * The `no-tool-call` notice is absorbed by the chip title so one turn does not stack three warnings;
-   * the type code stays in the data.
-   */
-  const noToolCallTurn = () =>
-    turn({
-      roundsUsed: 1,
-      events: [
-        ...turn().events,
-        {
-          kind: 'assistant',
-          paragraphs: [{ text: '아마 그럴 거예요.', citations: [] }],
-          grounding: 'unread',
-        },
-        { kind: 'notice', code: 'no-tool-call', text: '1/6번째에서 도구를 한 번도 안 부르고 멈췄어요.' },
-      ],
-    });
-
-  it('a turn that read nothing gets a way back, in the same chip slot rather than a new banner', () => {
-    const { onPrefill } = renderTranscript(noToolCallTurn());
-    expect(screen.getByTestId('agent-retry-title')).toHaveTextContent(
-      '1/6번째에서 멈췄어요 — 읽고 다시 답하게 하기',
-    );
-    fireEvent.click(screen.getByTestId('agent-retry-chip'));
-    expect(onPrefill).toHaveBeenCalledWith('이 개념에 빠진 연결 이어줘');
+  it('a rate-limited turn is the error card naming the provider, and asks again on a press', () => {
+    const { onPrefill } = renderTranscript([
+      turn({ status: 'failed', events: [...turn().events, { kind: 'notice', code: 'rate-limited', text: panel('en')('notice.rateLimited') }] }),
+    ], { locale: 'en' });
+    expect(screen.getByTestId('agent-error')).toHaveTextContent(panel('en')('error.rateLimited.title', { destination: 'Anthropic' }));
+    expect(screen.queryByTestId('agent-error-details')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('agent-error-ask-again'));
+    expect(onPrefill).toHaveBeenCalledWith(QUESTION);
   });
 
-  it('warning lines are limited to two per turn, and the chip title absorbs the notice', () => {
-    const fixture = noToolCallTurn();
-    // It remains in the data: absorption is the render's business, not erasing a fact.
-    expect(
-      fixture.events.filter((event) => event.kind === 'notice' && event.code === 'no-tool-call'),
-    ).toHaveLength(1);
+  it('a refused key opens Agents → Models, and the provider sentence waits under Details', () => {
+    const { onOpenModels } = renderTranscript([
+      turn({ status: 'failed', events: [...turn().events, { kind: 'notice', code: 'rejected', text: `${panel('en')('notice.rejected')} (invalid x-api-key)` }] }),
+    ], { locale: 'en' });
+    fireEvent.click(screen.getByTestId('agent-error-open-models'));
+    expect(onOpenModels).toHaveBeenCalled();
+    expect(screen.getByTestId('agent-error')).toHaveTextContent('invalid x-api-key');
+  });
 
-    renderTranscript(fixture);
-    const warningLines = [
-      ...screen.queryAllByTestId('agent-answer-unsupported'),
-      ...screen.queryAllByTestId('agent-notice'),
-      ...screen.queryAllByTestId('agent-retry-title'),
-    ];
-    expect(warningLines.map((node) => node.dataset.testid)).toEqual([
-      'agent-answer-unsupported',
-      'agent-retry-title',
+  it('an answer that read nothing is demoted and offers to ask again in the next-step slot, absorbing its notice', () => {
+    const { onPrefill } = renderTranscript([
+      withEvents(
+        { kind: 'assistant', paragraphs: [{ text: '제 생각에는요', citations: [] }], grounding: 'unread' },
+        { kind: 'notice', code: 'no-tool-call', text: 'stopped without reading' },
+      ),
     ]);
-  });
-
-  it('when no chip stands to absorb the notice it stays as is, so the fact does not disappear', () => {
-    // A turn with no original question (no sentence for the chip to seat). Absorption
-    // only holds when the absorbing side actually exists.
-    renderTranscript(
-      turn({
-        roundsUsed: 1,
-        events: [
-          {
-            kind: 'assistant',
-            paragraphs: [{ text: '아마 그럴 거예요.', citations: [] }],
-            grounding: 'unread',
-          },
-          { kind: 'notice', code: 'no-tool-call', text: '1/6번째에서 도구를 한 번도 안 부르고 멈췄어요.' },
-        ],
-      }),
-    );
-    expect(screen.queryByTestId('agent-retry')).not.toBeInTheDocument();
-    expect(screen.getByTestId('agent-notice')).toHaveAttribute(
-      'data-notice-code',
-      'no-tool-call',
-    );
-  });
-
-  it('the demotion verdict attaches only to the conclusion of a turn, since intermediate narration is not a claim', () => {
-    // The demotion attaches only to the turn's conclusion; remarks like "let me read first" are not
-    // claims and repeating the warning makes it wallpaper.
-    renderTranscript(
-      turn({
-        events: [
-          ...turn().events,
-          {
-            kind: 'assistant',
-            paragraphs: [{ text: '먼저 이 개념의 문서를 읽어볼게요.', citations: [] }],
-            grounding: 'unread',
-          },
-          {
-            kind: 'toolLine',
-            call: {
-              id: 'c1',
-              name: 'get_concept',
-              args: {},
-              target: 'capabilities/payment',
-              sentChars: 1020,
-              outcome: 'ok',
-              summary: '읽음: capabilities/payment',
-            },
-          },
-          {
-            kind: 'assistant',
-            paragraphs: [{ text: '제 생각에는요', citations: [] }],
-            grounding: 'unread',
-          },
-        ],
-      }),
-    );
-    const answers = screen.getAllByTestId('agent-answer');
-    expect(answers.map((node) => node.dataset.demoted)).toEqual(['false', 'true']);
-    expect(screen.getAllByTestId('agent-answer-unsupported')).toHaveLength(1);
-  });
-
-  it('a stalled turn has a way back, and pressing it puts the same words in the input', () => {
-    // Stating a reason without giving a route makes that position a dead end. It is a
-    // prefill rather than a send, so this slice's "nothing goes out before you send" holds.
-    const { onPrefill } = renderTranscript(
-      turn({
-        status: 'failed',
-        events: [
-          ...turn().events,
-          { kind: 'notice', code: 'rate-limited', text: '지금은 호출 한도예요.' },
-        ],
-      }),
-    );
-    // The reason it stopped is the most important fact in that turn, so it is not a quiet micro label.
-    expect(screen.getByTestId('agent-notice')).toHaveAttribute(
-      'data-notice-weight',
-      'blocking',
-    );
+    expect(screen.getByTestId('agent-answer')).toHaveAttribute('data-demoted', 'true');
+    expect(screen.queryByTestId('agent-notice')).not.toBeInTheDocument();
     fireEvent.click(screen.getByTestId('agent-retry-chip'));
-    expect(onPrefill).toHaveBeenCalledWith('이 개념에 빠진 연결 이어줘');
+    expect(onPrefill).toHaveBeenCalledWith(QUESTION);
   });
 
-  it('progress reports (interrupted, capped) stay quiet', () => {
-    renderTranscript(
-      turn({ events: [...turn().events, { kind: 'notice', code: 'aborted', text: '여기까지 읽었어요.' }] }),
-    );
-    expect(screen.getByTestId('agent-notice')).toHaveAttribute('data-notice-weight', 'quiet');
-    expect(screen.queryByTestId('agent-retry')).not.toBeInTheDocument();
+  it('an answer that read but did not cite is not demoted, and lists what it read as chips', () => {
+    renderTranscript([
+      withEvents({ kind: 'assistant', paragraphs: [{ text: '두 규칙이 있어요', citations: [] }], grounding: 'uncited', sources: ['capabilities/payment'] }),
+    ]);
+    expect(screen.getByTestId('agent-answer')).toHaveAttribute('data-demoted', 'false');
+    expect(within(screen.getByTestId('agent-answer-sources')).getByTestId('agent-citation-chip')).toHaveTextContent('결제 처리');
   });
 
-  it('pressing a citation chip takes the same path as selecting on the map', () => {
-    const { onFocusNode } = renderTranscript(
-      turn({
-        events: [
-          ...turn().events,
-          {
-            kind: 'assistant',
-            grounding: 'grounded',
-            paragraphs: [
-              {
-                text: '[[capabilities/payment]] 에 연결이 빠졌어요.',
-                citations: ['capabilities/payment'],
-              },
-            ],
-          },
-        ],
-      }),
-    );
-    fireEvent.click(screen.getByTestId('agent-citation-chip'));
-    expect(onFocusNode).toHaveBeenCalledWith('capabilities/payment');
-  });
-
-  it('a name that was never read does not become a chip', () => {
-    // Drawn as a chip, pressing it would take you somewhere empty.
-    renderTranscript(
-      turn({
-        events: [
-          ...turn().events,
-          {
-            kind: 'assistant',
-            grounding: 'unread',
-            paragraphs: [{ text: '[[capabilities/ghost]] 를 보세요.', citations: [] }],
-          },
-        ],
-      }),
-    );
-    expect(screen.queryByTestId('agent-citation-chip')).not.toBeInTheDocument();
-  });
-
-  it('the footer keeps its place even without an answer (dimension regularity)', () => {
-    renderTranscript(turn({ auditCount: 0, status: 'sending' }));
-    // One row is always reserved so an arriving answer does not push the content above it.
-    expect(screen.getByTestId('agent-turn-footer')).toBeInTheDocument();
-  });
-
-  it('the next step attaches as one chip, and pressing it does not send', () => {
-    // Zero extra calls — this sentence already arrived in the same turn's response. The
-    // chip is a prefill, so it does not create a second live proposal either.
-    const { onPrefill } = renderTranscript(
-      turn({
-        events: [
-          {
-            kind: 'assistant',
-            paragraphs: [{ text: '정의를 이렇게 제안해요.', citations: [] }],
-            grounding: 'unread',
-            nextStep: '「환불」과 「정산」 사이 연결을 살펴줘',
-          },
-        ],
-      }),
-    );
-    expect(screen.getByTestId('agent-next-step')).toHaveTextContent('다음 한 걸음');
+  it('the next step is one card, and pressing it fills the box without sending', () => {
+    const { onPrefill } = renderTranscript([
+      withEvents({ kind: 'assistant', paragraphs: [{ text: '끝', citations: [] }], grounding: 'grounded', nextStep: '환불을 확인해 줘' }),
+    ]);
     fireEvent.click(screen.getByTestId('agent-next-step-chip'));
-    expect(onPrefill).toHaveBeenCalledWith('「환불」과 「정산」 사이 연결을 살펴줘');
+    expect(onPrefill).toHaveBeenCalledWith('환불을 확인해 줘');
   });
+});
 
-  it('with no next step the slot does not exist at all', () => {
-    renderTranscript(
-      turn({
-        events: [
-          { kind: 'assistant', paragraphs: [{ text: '답.', citations: [] }], grounding: 'unread' },
-        ],
-      }),
+/** Every recorded stream yields, on screen, the chips its read citations call for and the unread mark of its conclusion. */
+describe('every recorded turn renders its citations and marks', () => {
+  const goldens = join(import.meta.dirname, '../../../../src-tauri/src/llm/agent_turn/goldens/event-streams.json');
+  const streams = (JSON.parse(readFileSync(goldens, 'utf8')) as { cases: { provider: string; name: string; events: AgentTurnEvent[] }[] }).cases;
+  const t = panel('en');
+  const notices: VaultAgentNotices = {
+    roundCap: t('notice.roundCap'),
+    noToolCall: ({ round, cap }) => t('notice.noToolCall', { round, cap }),
+    aborted: t('notice.aborted'),
+    networkFailed: t('notice.networkFailed'),
+    timedOut: t('notice.timedOut'),
+    rateLimited: t('notice.rateLimited'),
+    rejected: t('notice.rejected'),
+    auditBlocked: t('notice.auditBlocked'),
+    cloudModel: t('notice.cloudModel'),
+    cloudModelUnconfirmed: t('notice.cloudModelUnconfirmed'),
+    providerRefused: t('notice.providerRefused'),
+    failed: t('notice.failed'),
+  };
+
+  it.each(streams.map((stream) => [`${stream.provider} / ${stream.name}`, stream] as const))('%s', (_name, stream) => {
+    const folded = stream.events.reduce((current, event) => foldTurnEvent(current, event, notices), turn({ status: 'running', auditCount: 0 }));
+    renderTranscript([folded], { locale: 'en' });
+    const answers = folded.events.filter((event) => event.kind === 'assistant');
+    const cited = answers.flatMap((answer) =>
+      answer.paragraphs.flatMap((paragraph) =>
+        [...paragraph.text.matchAll(/\[\[([^[\]]+)\]\]/g)].filter((match) =>
+          paragraph.citations.some((slug) => slug === match[1]!.trim() || slug.endsWith(`/${match[1]!.trim()}`)),
+        ),
+      ),
     );
-    expect(screen.queryByTestId('agent-next-step')).not.toBeInTheDocument();
+    const listed = answers.at(-1)?.grounding === 'uncited' ? (answers.at(-1)?.sources ?? []).length : 0;
+    expect(screen.queryAllByTestId('agent-citation-chip')).toHaveLength(cited.length + listed);
+    expect(screen.queryAllByTestId('agent-tool-line').length).toBeLessThanOrEqual(folded.events.filter((event) => event.kind === 'toolLine').length);
+    if (answers.at(-1)?.grounding === 'unread') {
+      expect(screen.getAllByTestId('agent-answer').at(-1)).toHaveAttribute('data-demoted', 'true');
+    }
+    if (folded.status === 'failed') expect(screen.getByTestId('agent-error')).toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent('[[');
   });
 });

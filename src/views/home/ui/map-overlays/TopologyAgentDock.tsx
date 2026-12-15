@@ -150,8 +150,14 @@ export function TopologyAgentDock({
           insight={ontologyInsight}
           manifest={vault.manifest}
           screenContext={vaultAgentScreenContext}
+          subjectTitle={edgePanelModel ? null : selectedOntologyNode?.display ?? selectedOntologyNode?.title ?? null}
           onFocusNode={(slug) => handleSelect(slug)}
+          onHoverSlug={handleChatHoverSlug}
           onOpenFolder={() => void vault.open()}
+          onConnectSource={() => handleChatSuggestionAction({ kind: 'connectSource', params: {} })}
+          resizeHandle={agentDockUsesSheet ? null : (
+            <AcpChatResizeHandle width={chatWidth.width} onWidth={chatWidth.setWidth} onCommit={chatWidth.commitWidth} />
+          )}
           prefillRequest={vaultAgentPrefill ?? askPrefill}
           takesFocusOnOpen={!conversationReturnedOnItsOwn}
           putAway={conversationPutAway}

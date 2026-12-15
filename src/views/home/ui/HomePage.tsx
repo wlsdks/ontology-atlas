@@ -486,11 +486,10 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
       // The right-pinned inspector stands in by the panel's width (`app/globals.css`), so the
       // two never cover each other.
       data-agent-panel-open={agentDockOpen ? 'true' : 'false'}
-      // The coding-agent panel is sized by drag and writes nothing to `--agent-panel-width`,
-      // which the reservation reads, so the right number is filled in here. The two branches
-      // never open at once.
+      // Both docks are sized by drag to one remembered width, which the reservation reads through
+      // `--agent-panel-width`; the two branches never open at once.
       style={
-        acpDockFrameOpen || runtimeChatOpen
+        agentDockOpen || runtimeChatOpen
           ? ({ '--agent-panel-width': `${chatWidth.width}px` } as CSSProperties)
           : undefined
       }

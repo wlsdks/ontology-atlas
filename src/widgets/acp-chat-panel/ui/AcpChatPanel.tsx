@@ -40,6 +40,7 @@ import { PresentationSurface } from './chat-panel/PresentationSurface';
 import { TranscriptOffers } from './chat-panel/transcript-pane/TranscriptOffers';
 import { ChatTranscriptPane, chatTranscriptMask } from '@/shared/ui/agent-dock/chat-transcript-pane';
 import { CHAT_COMPOSER_CARD_CLASS } from '@/shared/ui/agent-dock/chat-composer-card';
+import { AgentConnectionIdentity } from '@/shared/ui/agent-dock/agent-connection-identity';
 import { TranscriptRows } from './chat-panel/transcript-pane/TranscriptRows';
 import { TurnWorkStage, type TurnWork } from './chat-panel/turn/TurnWorkStage';
 import { ConnectStoppedState, EmptyState, FolderBusyState, StartingState } from './chat-panel/transcript-pane/transcript-states';
@@ -652,6 +653,14 @@ export function AcpChatPanelBody({
         {t('openingScopeChanged')}
       </Surface>
 
+      <AgentConnectionIdentity
+        kind="program"
+        label={t('connection.label')}
+        name={runtimeLabel}
+        badge={t('connection.badge')}
+        note={t('connection.note', { runtime: runtimeLabel })}
+      />
+
       <ChatTranscriptPane
         listTestId="acp-chat-transcript"
         jumpTestId="acp-chat-jump-latest"
@@ -712,7 +721,6 @@ export function AcpChatPanelBody({
             seatedRequestWaiting={seatedRequestWaiting}
             suggestions={mapping.driving ? NO_SUGGESTIONS : nextSteps}
             canSend={canSend}
-            providerNote={t('suggest.providerNote', { runtime: runtimeLabel })}
             onChoose={(suggestion) => chooseSuggestion(suggestion, true)}
             onDone={() => setNextStepsDismissed(true)}
             onEscape={() => inputRef.current?.focus()}

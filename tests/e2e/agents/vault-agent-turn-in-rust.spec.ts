@@ -39,7 +39,7 @@ interface Scenario {
   holdBeforeSeq: number;
   /** Stop is pressed in the middle of the turn. */
   stops?: boolean;
-  /** The rows the recorded turn draws, and the panel's answer at each gate. */
+  /** How each row the recorded turn draws ends, and the panel's answer at each gate. */
   rows: string[];
   gateAnswers: GateAnswer[];
   /** What the end of the turn shows once it has settled. */
@@ -51,18 +51,19 @@ const SCENARIOS: Scenario[] = [
     name: "tool-call-and-citation",
     askBeforeEveryWrite: false,
     holdBeforeSeq: 5,
-    rows: ["get_concepts 2 slugs"],
+    rows: ["done"],
     gateAnswers: [{ kind: "read", send: true }],
     ended: async (page) => {
       await expect(page.getByTestId("agent-next-step-chip")).toBeVisible();
       await expect(page.getByTestId("agent-citation-chip").first()).toBeVisible();
+      await expect(page.getByTestId("agent-turn-receipt")).toBeVisible();
     },
   },
   {
     name: "write-held-preview",
     askBeforeEveryWrite: true,
     holdBeforeSeq: 5,
-    rows: ["connect_project_source projects/ontology-atlas"],
+    rows: ["waits"],
     gateAnswers: [{ kind: "write", apply: false, mayPreview: true }],
     ended: async (page) => {
       await expect(page.getByTestId("agent-tool-approval")).toHaveAttribute("data-approval-status", "pending");
@@ -75,7 +76,9 @@ const SCENARIOS: Scenario[] = [
     rows: [],
     gateAnswers: [],
     ended: async (page) => {
-      await expect(page.getByTestId("agent-retry-chip")).toBeVisible();
+      await expect(page.getByTestId("agent-error")).toHaveAttribute("data-error-code", "rate-limited");
+      await page.getByTestId("agent-error-ask-again").click();
+      await expect(page.getByTestId("vault-agent-input")).toHaveValue(recorded("rate-limited").question);
     },
   },
   {
@@ -83,10 +86,12 @@ const SCENARIOS: Scenario[] = [
     askBeforeEveryWrite: false,
     holdBeforeSeq: 3,
     stops: true,
-    rows: ["get_concepts 1 slugs"],
+    rows: ["done"],
     gateAnswers: [{ kind: "read", send: true }],
     ended: async (page) => {
       await expect(page.getByTestId("agent-turn")).toHaveAttribute("data-turn-status", "aborted");
+      await expect(page.getByTestId("agent-stopped")).toBeVisible();
+      await expect(page.getByTestId("vault-agent-input")).toBeFocused();
     },
   },
 ];
@@ -113,6 +118,7 @@ test.describe("the agent panel draws a recorded turn", () => {
         await installAgentTurnPlayer(page, { streams: [turn.events], holdBeforeSeq: scenario.holdBeforeSeq, askBeforeEveryWrite: scenario.askBeforeEveryWrite });
         await openConceptOnMap(page, CODE_CONCEPTS.current, locale);
         await page.getByTestId("map-detail-panel-action-ask-agent").click();
+        await expect(page.getByTestId("vault-agent-panel").getByTestId("agent-connection-identity")).toHaveAttribute("data-connection-kind", "key");
         await page.getByTestId("agent-scope-accept").click();
         await page.getByTestId("vault-agent-input").fill(turn.question);
         await page.getByTestId("vault-agent-input").press("Enter");
@@ -128,7 +134,8 @@ test.describe("the agent panel draws a recorded turn", () => {
         await scenario.ended(page);
         const rows = page.getByTestId("agent-tool-line");
         await expect(rows).toHaveCount(scenario.rows.length);
-        for (const [index, row] of scenario.rows.entries()) await expect(rows.nth(index)).toContainText(row);
+        for (const [index, outcome] of scenario.rows.entries()) await expect(rows.nth(index)).toHaveAttribute("data-tool-outcome", outcome);
+        await expect(page.getByTestId("vault-agent-panel")).not.toContainText("slugs");
         expect((await agentTurnPlayerState(page)).gateAnswers.map((gate) => gate.answer)).toEqual(scenario.gateAnswers);
         await capture(page, scenario.name, "after", locale);
       });
