@@ -113,7 +113,7 @@ mod tests {
             "10",
             "1",
         ];
-        sort_text(&mut texts);
+        sort_text_by(&mut texts, |text| text);
         assert_eq!(
             texts,
             [
