@@ -1,0 +1,137 @@
+import { mkdirSync, readFileSync } from "node:fs";
+import path from "node:path";
+
+import { expect, test, type Page } from "@playwright/test";
+
+import type { AgentTurnEvent, GateAnswer } from "../../../src/shared/lib/llm-connection/agent-turn-protocol";
+import { agentTurnPlayerState, installAgentTurnPlayer, releaseAgentTurn } from "../../helpers/agent-turn-player";
+import { CODE_CONCEPTS, installCodeReaderRuntime, openConceptOnMap } from "../code-reader-fixture";
+import { HARNESS_VAULT_ROOT } from "../harness-tab-fixture";
+import { waitForAnimationsDone } from "../settle";
+
+/*
+ * The agent panel during a recorded turn and after it, in English and Korean, dark: the pictures the
+ * move of the turn to Rust is held to. Each scenario replays the events the Rust runner emits for a
+ * turn the TypeScript loop recorded (`src-tauri/src/llm/agent_turn/goldens/event-streams.json`)
+ * through the faked app runtime, with one event held so the middle of the turn can be seen, and
+ * asserts the rows and gate answers the recording holds.
+ * `AGENT_PANEL_CAPTURES=<folder>` and `AGENT_PANEL_CAPTURE_LABEL=<label>` keep the pictures there.
+ */
+
+const GOLDENS = path.resolve(import.meta.dirname, "../../../src-tauri/src/llm/agent_turn/goldens");
+/** The folder the recorded turns bound; here it is the opened fixture vault. */
+const RECORDED_ROOT = "/Users/person/dev/oh-my-ontology";
+
+const STREAMS = (JSON.parse(readFileSync(path.join(GOLDENS, "event-streams.json"), "utf8")) as { cases: { provider: string; name: string; events: AgentTurnEvent[] }[] }).cases;
+const QUESTIONS = (JSON.parse(readFileSync(path.join(GOLDENS, "typescript/turns.json"), "utf8")) as { cases: { provider: string; name: string; question: string }[] }).cases;
+
+function recorded(name: string): { question: string; events: AgentTurnEvent[] } {
+  const stream = STREAMS.find((entry) => entry.provider === "anthropic" && entry.name === name);
+  const asked = QUESTIONS.find((entry) => entry.provider === "anthropic" && entry.name === name);
+  if (!stream || !asked) throw new Error(`no recorded anthropic turn named ${name}`);
+  return { question: asked.question, events: JSON.parse(JSON.stringify(stream.events).replaceAll(RECORDED_ROOT, HARNESS_VAULT_ROOT)) as AgentTurnEvent[] };
+}
+
+interface Scenario {
+  name: string;
+  askBeforeEveryWrite: boolean;
+  /** The event held until the middle of the turn has been seen. */
+  holdBeforeSeq: number;
+  /** Stop is pressed in the middle of the turn. */
+  stops?: boolean;
+  /** The rows the recorded turn draws, and the panel's answer at each gate. */
+  rows: string[];
+  gateAnswers: GateAnswer[];
+  /** What the end of the turn shows once it has settled. */
+  ended: (page: Page) => Promise<void>;
+}
+
+const SCENARIOS: Scenario[] = [
+  {
+    name: "tool-call-and-citation",
+    askBeforeEveryWrite: false,
+    holdBeforeSeq: 5,
+    rows: ["get_concepts 2 slugs"],
+    gateAnswers: [{ kind: "read", send: true }],
+    ended: async (page) => {
+      await expect(page.getByTestId("agent-next-step-chip")).toBeVisible();
+      await expect(page.getByTestId("agent-citation-chip").first()).toBeVisible();
+    },
+  },
+  {
+    name: "write-held-preview",
+    askBeforeEveryWrite: true,
+    holdBeforeSeq: 5,
+    rows: ["connect_project_source projects/ontology-atlas"],
+    gateAnswers: [{ kind: "write", apply: false, mayPreview: true }],
+    ended: async (page) => {
+      await expect(page.getByTestId("agent-tool-approval")).toHaveAttribute("data-approval-status", "pending");
+    },
+  },
+  {
+    name: "rate-limited",
+    askBeforeEveryWrite: false,
+    holdBeforeSeq: 1,
+    rows: [],
+    gateAnswers: [],
+    ended: async (page) => {
+      await expect(page.getByTestId("agent-retry-chip")).toBeVisible();
+    },
+  },
+  {
+    name: "stopped-during-tool",
+    askBeforeEveryWrite: false,
+    holdBeforeSeq: 3,
+    stops: true,
+    rows: ["get_concepts 1 slugs"],
+    gateAnswers: [{ kind: "read", send: true }],
+    ended: async (page) => {
+      await expect(page.getByTestId("agent-turn")).toHaveAttribute("data-turn-status", "aborted");
+    },
+  },
+];
+
+async function capture(page: Page, scenario: string, moment: "during" | "after", locale: string) {
+  const panel = page.getByTestId("vault-agent-panel");
+  await waitForAnimationsDone(panel.getByTestId("agent-turn"));
+  const folder = process.env.AGENT_PANEL_CAPTURES;
+  const label = process.env.AGENT_PANEL_CAPTURE_LABEL ?? "run";
+  const file = `${label}-${scenario}-${moment}-${locale}.png`;
+  const target = folder ? path.join(folder, file) : test.info().outputPath(file);
+  mkdirSync(path.dirname(target), { recursive: true });
+  await panel.screenshot({ path: target, animations: "disabled", caret: "hide" });
+}
+
+test.describe("the agent panel draws a recorded turn", () => {
+  test.use({ colorScheme: "dark", viewport: { width: 1280, height: 800 } });
+
+  for (const scenario of SCENARIOS) {
+    for (const locale of ["en", "ko"] as const) {
+      test(`${scenario.name}, ${locale}: the middle of the turn and its end`, async ({ page }) => {
+        const turn = recorded(scenario.name);
+        await installCodeReaderRuntime(page);
+        await installAgentTurnPlayer(page, { streams: [turn.events], holdBeforeSeq: scenario.holdBeforeSeq, askBeforeEveryWrite: scenario.askBeforeEveryWrite });
+        await openConceptOnMap(page, CODE_CONCEPTS.current, locale);
+        await page.getByTestId("map-detail-panel-action-ask-agent").click();
+        await page.getByTestId("agent-scope-accept").click();
+        await page.getByTestId("vault-agent-input").fill(turn.question);
+        await page.getByTestId("vault-agent-input").press("Enter");
+
+        await expect.poll(async () => (await agentTurnPlayerState(page)).holding).toBe(true);
+        await expect(page.getByTestId("agent-pending")).toBeVisible();
+        if (scenario.holdBeforeSeq > 3) await expect(page.getByTestId("agent-tool-line").first()).toBeVisible();
+        await capture(page, scenario.name, "during", locale);
+
+        if (scenario.stops) await page.getByTestId("vault-agent-stop").click();
+        else await releaseAgentTurn(page);
+        await expect(page.getByTestId("agent-pending")).toHaveCount(0);
+        await scenario.ended(page);
+        const rows = page.getByTestId("agent-tool-line");
+        await expect(rows).toHaveCount(scenario.rows.length);
+        for (const [index, row] of scenario.rows.entries()) await expect(rows.nth(index)).toContainText(row);
+        expect((await agentTurnPlayerState(page)).gateAnswers.map((gate) => gate.answer)).toEqual(scenario.gateAnswers);
+        await capture(page, scenario.name, "after", locale);
+      });
+    }
+  }
+});

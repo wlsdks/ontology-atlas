@@ -51,8 +51,8 @@ source code `analyze_repo_structure`, `infer_imports` and `inspect_architecture`
 read (`read_source` reads only the vault's `sources/`), and absolute paths
 from `connection_info`. Each such reply is found in the request body by the app
 and recorded in `.ontology-atlas/llm-audit.jsonl` as `toolReplies` (tool,
-characters, SHA-256; never the text), whatever the WebView declared. A browser
-has no transport for this conversation, so the web build keeps its locked state.
+characters, SHA-256; never the text). A browser has no transport for this
+conversation, so the web build keeps its locked state.
 **Build from code** sits at the top of the panel in the installed app: one press
 sends a fixed request to map the connected code (the project the vault sits in
 as `atlas/`, or a bound code folder) with these tools, ending in
@@ -63,6 +63,18 @@ forced reads. With no connected code the button is off and one line says why.
 A call naming a folder outside the opened ones waits on the card with its
 arguments and is never previewed; such a read is not sent. The MCP server does not enforce the old in-app rule against
 editing `## Competency answers`; the system prompt still asks the model not to.
+
+#### The app runs the API-key agent's turn (2026-12-15, desktop app only)
+The panel sends the question and draws what comes back; the app's runner
+(`src-tauri/src/llm/agent_turn/`) composes every request, sends it after its
+audit line, runs the tools and checks the citations, and reports each step as
+an event (`src/shared/lib/llm-connection/tauri-agent-turn.ts`). Before each
+tool call the runner asks the panel, which answers by the write rule above;
+with no answer nothing runs. A held write stays in the app, and Apply names it
+by its id, so the card's Apply sends exactly what the model asked for. Stop
+cancels the turn's ticket; a write already running finishes and its row is
+drawn. The screen is unchanged: a round's words and totals appear with the tool
+row that follows them, as before.
 
 #### Agent Panel — From What to Say First to Next Steps (2026-07-27, Desktop App Only)
 - **The map's dock is the conversation alone** (2026-12-02). The agent tile is

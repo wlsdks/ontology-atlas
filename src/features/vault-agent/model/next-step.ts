@@ -1,3 +1,5 @@
+import { NEXT_STEP_MAX_CHARS } from '@/shared/lib/llm-connection/agent-turn-protocol';
+
 /**
  * The next step comes from the same turn's last `NEXT:` line, never an extra call the user did not
  * press. It becomes one prefill chip, never a pending card.
@@ -6,8 +8,8 @@
 /** The marker the model uses for the next step. It is never shown on screen. */
 const NEXT_STEP_MARKER = 'NEXT:';
 
-/** How much fits on one chip line. Anything longer is trimmed — a chip is not a paragraph. */
-export const NEXT_STEP_MAX_CHARS = 140;
+/** How much fits on one chip line, as the app's runner trims it. A chip is not a paragraph. */
+export { NEXT_STEP_MAX_CHARS };
 
 export interface NextStepSplit {
   body: string;
