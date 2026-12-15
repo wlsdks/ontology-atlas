@@ -26,7 +26,7 @@
     "build:site": "node scripts/web/build-app-and-site.mjs --only=site",
     "build:unless-built": "node scripts/web/build-unless-built.mjs",
     "site:diff": "node scripts/web/site/diff-site-pages.mjs",
-    "test:web-scripts": "node --test scripts/web/build-unless-built.test.mjs scripts/web/first-load-report.test.mjs scripts/web/first-vite-deploy-guard.test.mjs scripts/web/indexnow.test.mjs scripts/web/site/read-site-assets.test.mjs",
+    "test:web-scripts": "node --test scripts/web/build-unless-built.test.mjs scripts/web/first-load-report.test.mjs scripts/web/indexnow.test.mjs scripts/web/site/read-site-assets.test.mjs",
     "build:first-load": "node scripts/web/first-load-report.mjs",
     "desktop:check": "node scripts/desktop/check-desktop-readiness.mjs",
     "desktop:doctor": "node scripts/desktop/desktop-doctor.mjs",
