@@ -5,7 +5,7 @@ import path from "node:path";
 import { afterEach, beforeEach, test } from "node:test";
 
 import { SITE_DATA_BUILD_COMMAND, siteDataProgramPath } from "../../packaging/build-site-data.mjs";
-import { askLayoutProgram, askLayoutProgramSync } from "./layout-program.mjs";
+import { askLayoutProgram, askLayoutProgramSync, serveLayoutProgram } from "./layout-program.mjs";
 
 /**
  * The client against a stand-in program, so this file needs no Rust build: what the real one
@@ -107,4 +107,16 @@ test("a request over the app's 8 MiB cap is refused as malformed before any prog
   assert.throws(() => askLayoutProgramSync(over, root), capped);
   assert.equal(existsSync(started()), false, "an oversized request reached the program");
   assert.equal((await askLayoutProgram(new Uint8Array(cap), root)).byteLength, cap);
+});
+
+test("the page's side refuses text longer than the cap's base64 before decoding it, and is served once", async () => {
+  const exposed = [];
+  const page = { exposeFunction: async (name, answer) => exposed.push({ name, answer }) };
+  await serveLayoutProgram(page);
+  await serveLayoutProgram(page);
+  assert.deepEqual(exposed.map(({ name }) => name), ["__askLayoutProgram"]);
+  const [{ answer }] = exposed;
+  const cap = 8 * 1024 * 1024;
+  assert.deepEqual(await answer("A".repeat(Math.ceil(cap / 3) * 4 + 4)), { error: "layout-malformed" });
+  assert.deepEqual(await answer({ length: 1 }), { error: "layout-malformed" });
 });

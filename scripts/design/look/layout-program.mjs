@@ -125,6 +125,10 @@ export function askLayoutProgramSync(request, root = ROOT) {
  * @returns {Promise<LayoutAnswer>}
  */
 async function answerLayout(body) {
+  // A page could call this with any text: one longer than the cap's base64 is refused unread.
+  if (typeof body !== "string" || body.length > Math.ceil(LAYOUT_REQUEST_BYTES_MAX / 3) * 4) {
+    return { error: "layout-malformed" };
+  }
   try {
     return { ok: Buffer.from(await askLayoutProgram(Buffer.from(body, "base64"))).toString("base64") };
   } catch (error) {
