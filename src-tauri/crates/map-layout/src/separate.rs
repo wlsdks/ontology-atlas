@@ -117,14 +117,10 @@ fn push_apart(bodies: &mut [Body], i: usize, j: usize, gap: f64) -> bool {
     true
 }
 
-/// Pairwise separation in index order; fixed bodies never move. Below `NEIGHBOUR_LIST_FROM` bodies
-/// every pair is tested, O(rounds · n²); above it a round tests a neighbour list, see `separate_near`.
-pub fn separate(bodies: &mut [Body], gap: f64, rounds: u32) {
-    separate_unless_stopped(bodies, gap, rounds, &Stop::never());
-}
-
-/// `separate`, asking `stop` before each round and, on the neighbour list, once a body inside
-/// one; a separation stopped at a round's start keeps the rounds it ran.
+/// Pairwise separation in index order, asking `stop` before each round and, on the neighbour
+/// list, once a body inside one; fixed bodies never move. A separation stopped at a round's start
+/// keeps the rounds it ran. Below `NEIGHBOUR_LIST_FROM` bodies every pair is tested,
+/// O(rounds · n²); above it a round tests a neighbour list, see `separate_near`.
 pub(crate) fn separate_unless_stopped(bodies: &mut [Body], gap: f64, rounds: u32, stop: &Stop<'_>) {
     let n = bodies.len();
     if n >= NEIGHBOUR_LIST_FROM {
@@ -274,6 +270,11 @@ mod tests {
                 )
             })
             .collect()
+    }
+
+    /// A separation nothing stops.
+    fn separate(bodies: &mut [Body], gap: f64, rounds: u32) {
+        separate_unless_stopped(bodies, gap, rounds, &Stop::never());
     }
 
     fn positions(bodies: &[Body]) -> Vec<(f64, f64)> {

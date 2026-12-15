@@ -66,11 +66,6 @@ pub fn sort_key(text: &str) -> Vec<u8> {
 /// Fewer items than this sort by comparing: building a key costs about what a few comparisons do.
 const KEYED_SORT_MIN: usize = 64;
 
-/// Sorts by [`compare_text`]; strings that compare equal keep their order.
-pub fn sort_text<S: AsRef<str>>(items: &mut [S]) {
-    sort_text_by(items, AsRef::as_ref);
-}
-
 /// Sorts by [`compare_text`] of the text `text_of` names in each item; items whose texts compare
 /// equal keep their order. A long list builds one [`sort_key`] per item.
 pub fn sort_text_by<T>(items: &mut [T], text_of: impl Fn(&T) -> &str) {

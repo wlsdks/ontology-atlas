@@ -83,21 +83,3 @@ export function sameDomeLayoutInputs(
   }
   return true;
 }
-
-export function buildDomeModel(
-  nodes: readonly DomeInputNode[],
-  options?: {
-    /** Defaults to `ownership`. */
-    arrangement?: DomeArrangement;
-    /** Omitted, the coupling arrangement matches ownership. */
-    edges?: readonly { sourceId: string; targetId: string }[];
-  },
-): DomeModel {
-  const build = beginDomeModelBuild(nodes, options);
-  if (build.step !== null) {
-    while (!build.step(Number.POSITIVE_INFINITY)) {
-      // step(∞) finishes in one call.
-    }
-  }
-  return build.model;
-}

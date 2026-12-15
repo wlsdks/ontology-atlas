@@ -1,4 +1,4 @@
-//! Planted hostile vaults, mirroring `tests/contract/security/vault-integrity-guards.contract.test.ts`
+//! Planted hostile vaults, the library side of `crates/mcp-server/tests/vault_integrity.rs`
 //! and the slug cases of the document suites: a linked slug, a link target that must not be
 //! touched, links the walk must not list, and the order and spelling a slug is listed in.
 

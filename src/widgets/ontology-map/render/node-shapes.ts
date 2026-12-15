@@ -267,7 +267,7 @@ function strokeKindOutline(ctx: CanvasRenderingContext2D, kind: NodeShapeDrawSta
     ctx.stroke();
     ctx.globalAlpha = previousAlpha;
 }
-/** Approximate perimeter (straight-edge sum of `bodyPoints`, or the circle circumference past `FULL_CIRCLE_FAR_T`); it only sizes the hover-shimmer dash pattern. */
+/** Approximate perimeter (straight-edge sum of `bodyPointsScratch`, or the circle circumference past `FULL_CIRCLE_FAR_T`); it only sizes the hover-shimmer dash pattern. */
 function outlinePerimeter(kind: NodeShapeDrawState["kind"], radius: number, farT: number): number {
     const points = bodyPointsScratch(kind, 0, 0, radius);
     if (points === null || farT > FULL_CIRCLE_FAR_T)

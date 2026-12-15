@@ -27,9 +27,8 @@ export interface AtlasGlyph {
   metaphor: string;
 }
 
-/** The grid every glyph is drawn on, and the square its ink stays inside. */
+/** The grid every glyph is drawn on. */
 export const GLYPH_GRID = 20;
-export const GLYPH_LIVE_AREA = { min: 2, max: 18 } as const;
 
 export const ATLAS_GLYPHS = {
   map: {
@@ -187,5 +186,3 @@ export const ATLAS_GLYPHS = {
 } as const satisfies Record<string, AtlasGlyph>;
 
 export type AtlasIconName = keyof typeof ATLAS_GLYPHS;
-
-export const ATLAS_ICON_NAMES = Object.keys(ATLAS_GLYPHS) as AtlasIconName[];

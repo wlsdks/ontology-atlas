@@ -15,7 +15,7 @@ import {
 } from "../../model/containment-tree";
 import { cachedGraphAttention } from "../attention";
 import type { FlatGraphLayout } from "../flat-graph-shapes";
-import { layoutFlatGraph } from "../layout";
+import { layoutFlatGraph } from "../drained-layout.fixture";
 import { admittedNames } from "../names";
 import { domainStarIds } from "../open-star";
 import { resolveFlatGraphTokens } from "../tokens";

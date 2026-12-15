@@ -4,12 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import { DESTINATION_IDS, type DestinationId } from '../../../src/shared/config/destinations';
 import { DESTINATION_ICON } from '../../../src/shared/config/destination-icon';
-import {
-  ATLAS_GLYPHS,
-  ATLAS_ICON_NAMES,
-  GLYPH_LIVE_AREA,
-  type AtlasIconName,
-} from '../../../src/shared/ui/atlas-icon/atlas-glyphs';
+import { ATLAS_GLYPHS, type AtlasIconName } from '../../../src/shared/ui/atlas-icon/atlas-glyphs';
 import { AtlasIcon } from '../../../src/shared/ui/atlas-icon/atlas-icon';
 import { readGlobalCss } from '../../../scripts/lib/design/global-css.mjs';
 
@@ -19,6 +14,9 @@ import { readGlobalCss } from '../../../scripts/lib/design/global-css.mjs';
  * designated points are filled.
  */
 
+const ATLAS_ICON_NAMES = Object.keys(ATLAS_GLYPHS) as AtlasIconName[];
+/** The square inside the 20-unit grid that a glyph's ink stays in. */
+const GLYPH_LIVE_AREA = { min: 2, max: 18 } as const;
 const PEN_WIDTH = 1.5;
 const HALF_PEN = PEN_WIDTH / 2;
 const CURVE_SAMPLES = 48;

@@ -1,6 +1,12 @@
 // The app runs programs and reaches the network in many places; `clippy.toml`'s list holds only
 // the agent turn's tree, which denies it again (`llm/agent_turn.rs`).
 #![allow(clippy::disallowed_methods)]
+// `unsafe` lives only in `system_calls/`: the system calls no safe wrapper in `std` or a linked
+// crate (`rustix`, the typed `objc2` crates) can make. Anywhere else a file, process or
+// descriptor call goes through those safe crates, so the compiler refuses a new `unsafe`
+// outside that module even when it carries a `SAFETY:` comment; `unsafe_confined.rs` refuses
+// an `allow` that would reopen it and an `unsafe` under another platform's `cfg`.
+#![deny(unsafe_code)]
 
 use std::io::Write;
 use tauri::{Manager, RunEvent};
@@ -41,6 +47,7 @@ mod project_source;
 mod rfc3339;
 mod secrets;
 mod source_text;
+#[allow(unsafe_code)]
 mod system_calls;
 #[cfg(any(target_os = "macos", test))]
 mod terminal_profiles;
@@ -48,6 +55,8 @@ mod terminal_profiles;
 mod test_folder;
 #[cfg(all(test, unix))]
 mod test_program;
+#[cfg(test)]
+mod unsafe_confined;
 mod update_install;
 mod update_offer;
 mod vault;
@@ -527,7 +536,6 @@ pub fn run() {
             git::history::vault_node_revision_content,
             git::evidence::git_paths_last_change,
             git::evidence::text::git_evidence_text_pairs,
-            git::evidence::bound::git_bound_evidence_dates,
             git::recheck::git_recheck_state,
             git::recheck::git_recheck_diffs,
             git::recheck::git_recheck_marks_hold,

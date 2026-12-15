@@ -107,7 +107,6 @@
     "inspectorDoc": "문서 {ago}",
     "inspectorCode": "코드 {ago}",
     "inspectorClose": "닫기",
-    "driftRowLabel": "{name}: 문서 {doc}, 코드 {code}",
     "driftUnknown": "알 수 없음",
     "driftGone": "파일 없어짐",
     "emptyAskAgent": "에이전트에게 지도 만들기 맡기기",

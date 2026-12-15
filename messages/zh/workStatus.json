@@ -281,7 +281,6 @@
     },
     "cpu": "CPU · {cores} 核",
     "times": "×{times}",
-    "timesTitle": "过去 1 分钟平均有 {load} 个任务需要 {cores} 个核心，是核心一次能运行的 {times} 倍。",
     "memory": "内存 · {pressure}",
     "pressure": {
       "normal": "正常",
@@ -292,21 +291,16 @@
     "top": "{name} · CPU {cores} 核 · {memory}",
     "other": "其他程序",
     "moreSessions": "另有 {count} 个会话",
-    "showRooms": "显示 {name} 的房间",
     "fits": "{running} 个工作树正在运行 · 约可承载 {fits} 个",
-    "noneRunning": "没有正在运行的工作树",
     "advice": "{running} 个工作树正在运行，这台电脑约能承载 {fits} 个。{name} 用得最多。在一些任务结束前不再启动新的，其余的会更快完成。",
-    "adviceMemory": "macOS 报告内存压力为 {pressure}。{name} 占用最多：{memory}。",
     "failed": "Atlas 刚才无法读取这台电脑的负载，将在 5 秒后重试。",
     "windows": "在 Windows 上，Atlas 还不读取这台电脑的负载，因此不做判断。工作树和会话仍会显示。",
     "about": "Atlas 把等待 CPU 的工作量（macOS 给出的过去 1 分钟平均值）与这台电脑的核心数比较，并按 macOS 自己的内存压力等级判断内存。繁忙：工作多于核心，或内存压力偏高。过载：工作量达到核心能处理的 2.5 倍，或内存压力危急。可承载数是正在运行的工作树数乘以 2.5，再除以过去 5 分钟超出核心的倍数；其他程序的工作也计算在内。没有自己工作树的子代理在其会话的程序里运行，计入该会话。",
-    "sessionNever": "Atlas 不会停止代理会话。要停止某个会话，请在它自己的窗口里按 Esc 或 Ctrl-C，在那里能看到它正在做什么。",
     "leftover": {
       "counts": "{list}",
       "button": "停止 {count} 个遗留进程（{memory}）",
       "note": "这些进程在启动它们的程序结束后仍在运行，文件夹已删除或分支已合并，且没有终端或子进程。停止会请求每个进程退出，不会动其他任何东西。",
       "done": "{count} 个进程已退出。",
-      "someLeft": "{gone} 个已退出，{left} 个仍在运行。",
       "changed": "没有停止任何进程：列表显示后这些进程发生了变化。列表已更新。"
     },
     "remove": {
@@ -319,19 +313,14 @@
     },
     "refused": "{target} 没有被更改：{reason}",
     "build": {
-      "background": "在后台运行 {name} 的构建",
-      "backgroundNote": "它会以最低优先级继续运行，磁盘和网络也会变慢，让其他工作先完成。构建仍在运行，所以负载数字不变。再按一次可恢复。",
-      "backgroundOn": "在后台运行中"
+      "background": "在后台运行 {name} 的构建"
     },
     "subagents": {
       "title": "{count} 个子代理正在运行",
       "row": "{type} · {model} · {where}",
-      "noWorktree": "无工作树",
       "quiet": "已安静 {minutes} 分钟",
-      "unknown": "子代理情况未知",
-      "unknownWhy": "Atlas 读取 Claude Code 自己的子代理文件，其格式没有公开文档。这个会话的文件没有找到，或不是 Atlas 认识的格式，所以宁可不显示也不猜测。其他内容不受影响。"
-    },
-    "adviceSubagents": "{name} 正在运行 {count} 个子代理，每个都会把自己的检查加到这份负载上。"
+      "unknown": "子代理情况未知"
+    }
   },
   "waits": {
     "oldest": "最久 <figure>{age}</figure>",
@@ -349,12 +338,10 @@
     "back": "控制塔"
   },
   "keys": {
-    "nextWait": "下一个等你回复的代理",
     "back": "返回控制塔"
   },
   "axis": {
     "agents": "代理 {running} / {limit}",
-    "hourAgo": "60 分钟前",
     "now": "现在",
     "cores": "核心",
     "memory": "GB"
@@ -385,18 +372,14 @@
     },
     "capacity": "{cores} 核",
     "gap": "工作室关闭期间",
-    "gapShort": "已关闭",
-    "pressureTrack": "内存压力"
+    "gapShort": "已关闭"
   },
   "group": {
-    "needsYou": "等你回复",
     "working": "工作中",
     "resting": "空闲"
   },
   "row": {
-    "stateUnknown": "未知",
     "commits": "{count} 个提交",
-    "noNews": "暂无动静",
     "live": {
       "ask": "要运行吗？{command}"
     },
@@ -423,48 +406,6 @@
   },
   "roster": {
     "title": "代理"
-  },
-  "agentSpace": {
-    "did": "完成的工作",
-    "toolRuns": "工具运行 {count} 次",
-    "running": "运行中",
-    "memory": "内存",
-    "cpu": "CPU 使用",
-    "subagents": "子代理",
-    "noSubagents": "过去 1 小时没有运行过子代理。",
-    "noPrograms": "这个代理下没有正在运行的程序。",
-    "ownTerminal": "这个代理在它自己的终端里运行，请在那个终端里回复。",
-    "inAtlas": "这个代理在 Atlas 的代理对话中运行，请在那个对话里回复。",
-    "openChanges": "打开变更",
-    "ended": "这个代理已结束。返回控制塔之前，过去 1 小时的记录会留在这里。"
-  },
-  "computerSpace": {
-    "processor": "处理器",
-    "loadAverage": "平均负载 1 分钟 {one} · 5 分钟 {five}",
-    "noQueue": "无排队",
-    "idleCores": "{cores} 个核心空闲",
-    "memory": "内存",
-    "memoryRule": "按 macOS 的压力判断",
-    "pressureFor": "压力 {level} · 已持续 {age}",
-    "who": "谁在使用",
-    "byMemory": "按内存从多到少",
-    "column": {
-      "programs": "程序",
-      "subagents": "子代理",
-      "models": "模型"
-    },
-    "acts": "可以做的事",
-    "nothingToReturn": "现在没有可收回的。没有遗留进程。",
-    "fitMore": "按现在的负载，大约还能让 {count} 个工作树开始工作。",
-    "models": "模型",
-    "modelsOf": "会话和子代理",
-    "ownCost": "这个页面的开销",
-    "readTime": "一次读取"
-  },
-  "worktreesSpace": {
-    "noAgent": "无代理",
-    "merged": "已合并",
-    "openAgent": "打开代理"
   },
   "act": {
     "leftover": {
