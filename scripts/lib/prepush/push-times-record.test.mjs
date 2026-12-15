@@ -108,3 +108,16 @@ test('past 1,200 lines the record keeps its last 1,000', () => {
   assert.equal(kept.split('\n').length - 1, KEPT_LINES);
   assert.ok(kept.startsWith(`push\t${MAX_LINES + 1 - KEPT_LINES}\t`));
 });
+
+test('a trim never leaves part of a push\'s lane lines at the top of the file', () => {
+  const group = (index) => `lane\ttypecheck\tpass\t${index}\nlane\tlint\tpass\t${index}\npush\t${index}\tpass\t1\t-\n`;
+  const groups = Array.from({ length: 401 }, (_, index) => group(index)).join('');
+  const kept = trimmedRecord(groups);
+  const first = kept.split('\n').slice(0, 3);
+  assert.deepEqual(first, group(68).split('\n').slice(0, 3), 'the first group holds exactly the lane lines its push wrote');
+  assert.equal(kept.split('\n').length - 1, 999);
+  assert.ok(kept.endsWith(group(400)));
+  const aligned = trimmedRecord(`${groups.slice(0, -group(400).length)}push\t400\tpass\t1\t-\n`);
+  assert.equal(aligned.split('\n').length - 1, KEPT_LINES, 'a block that starts a group keeps all 1,000 lines');
+  assert.ok(aligned.startsWith(group(67)));
+});

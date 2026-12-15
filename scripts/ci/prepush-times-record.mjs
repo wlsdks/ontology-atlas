@@ -37,8 +37,9 @@ function isDirectory(path) {
 }
 
 /**
- * Appends `text` in one write, after a line break when the file ends torn, then keeps the last
- * 1,000 lines past 1,200 through a temporary file and a rename. A link at the name is refused.
+ * Appends `text` in one write, after a line break when the file ends torn, then past 1,200 lines
+ * keeps the last 1,000 from a whole push on (`trimmedRecord`), through a temporary file and a
+ * rename. A link at the name is refused.
  */
 export function appendPushTimes(gitDir, text) {
   const path = join(gitDir, PUSH_TIMES_NAME);

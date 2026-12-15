@@ -69,10 +69,21 @@ export function parseSkipped(words) {
   });
 }
 
-/** The last 1,000 lines once the file holds more than 1,200, otherwise null. O(length). */
+const isPushLine = (line) => line.startsWith('push\t');
+
+/**
+ * Once the file holds more than 1,200 lines, its last 1,000 from the first whole push on, otherwise
+ * null. A reader gives lane lines to the next push line, so a push cut in half is dropped whole.
+ * O(length).
+ */
 export function trimmedRecord(text) {
   const lines = text.split('\n');
   if (lines.at(-1) === '') lines.pop();
   if (lines.length <= MAX_LINES) return null;
-  return `${lines.slice(-KEPT_LINES).join('\n')}\n`;
+  const start = lines.length - KEPT_LINES;
+  const kept = lines.slice(start);
+  const startsWhole = isPushLine(lines[start - 1]);
+  const firstWhole = startsWhole ? 0 : kept.findIndex(isPushLine) + 1;
+  const whole = kept.slice(firstWhole);
+  return whole.length ? `${whole.join('\n')}\n` : '';
 }
