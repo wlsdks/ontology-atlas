@@ -20,7 +20,7 @@ miniz_oxide = "0.8.9"
 # memchr, so it adds no crate. MIT.
 quick-xml = "0.41.0"
 # `NFKD` for the heading names an anchor is made of; the same pin as `vault-document`.
-icu_normalizer = { version = "=2.2.0", default-features = false, features = ["compiled_data"] }
+icu_normalizer = { version = "=2.4.0", default-features = false, features = ["compiled_data"] }
 serde = { version = "1", features = ["derive"] }
 thiserror = "2"
 
@@ -29,7 +29,7 @@ thiserror = "2"
 # Already in the lock; test builds only.
 base64 = "0.22"
 proptest = "1"
-serde_json = "1"
+serde_json = "1.0.157"
 
 [lints]
 workspace = true
