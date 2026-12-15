@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { WRITER_CASES } from "../../fixtures/frontmatter-writer-cases.mjs";
 import { parseFrontmatter as parseRenderer } from "@/shared/lib/vault-document/parse-frontmatter";
-import { parseFrontmatter as parseScripts } from "../../../scripts/lib/parse-frontmatter.mjs";
 import {
   buildMarkdown,
   parseFrontmatter as parseCodec,
@@ -39,6 +38,19 @@ const ROUND_TRIP_CASES: Array<{ name: string; frontmatter: Record<string, unknow
   { name: "a value with a backslash", frontmatter: { kind: "capability", title: "C:\\path, x" } },
   { name: "a mix of quotes and commas", frontmatter: { kind: "capability", labels: { ko: '지도, "검색"', en: "Map" } } },
   { name: "a value with a colon", frontmatter: { kind: "capability", title: "a: b" } },
+  {
+    name: "a node as the benchmark and perf scripts plant it",
+    frontmatter: {
+      uid: "01890f3e-7b5d-4c0a-8f14-123456789abc",
+      slug: "capabilities/x",
+      kind: "capability",
+      title: 'Why: "quotes", a # hash and 2026',
+      year: "2026",
+      flag: "true",
+      depends_on: ["elements/a", "needs, a comma"],
+      relation_notes: { "elements/a": "because: it calls a" },
+    },
+  },
 ];
 
 describe("round trip contract: what is written reads back the same (blocks accumulated contamination)", () => {
@@ -51,7 +63,6 @@ describe("round trip contract: what is written reads back the same (blocks accum
         current = parseCodec(markdown).frontmatter as Record<string, unknown>;
         expect(current, `round ${round}`).toEqual(c.frontmatter);
         expect(parseRenderer(markdown).frontmatter).toEqual(c.frontmatter);
-        expect(parseScripts(markdown).frontmatter).toEqual(c.frontmatter);
       }
     });
   }

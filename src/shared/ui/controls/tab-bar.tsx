@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 
 import { useSlidingIndicator } from '@/shared/motion/use-sliding-indicator';
 
@@ -57,7 +57,12 @@ export function TabBar({
    */
   idPrefix?: string;
   testId?: string;
-  placement?: 'default' | 'header';
+  /**
+   * `toolbar` sets the strip in `PageHeaderBar`'s toolbar row: underline tabs the row's full
+   * `--page-toolbar-height` tall with `body-lg` labels, so a page's views are the largest control
+   * on that row, and the indicator runs under the label, not the tab's padding.
+   */
+  placement?: 'default' | 'header' | 'toolbar';
   /**
    * Stacks the tabs as a column: Up/Down move focus, and the selected tab takes the whole
    * surface, because a selection stripe is a Don't (`docs/DESIGN-SYSTEM.md`).
@@ -78,6 +83,7 @@ export function TabBar({
   const vertical = orientation === 'vertical';
   const segmented = variant === 'segmented' && !vertical;
   const reading = size === 'reading' && vertical;
+  const toolbar = placement === 'toolbar' && !vertical && !segmented;
   const tabRefs = useRef(new Map<string, HTMLButtonElement>());
   const pendingFocusKey = useRef<string | null>(null);
   const stripRef = useRef<HTMLDivElement | null>(null);
@@ -245,6 +251,8 @@ export function TabBar({
           ? "relative flex flex-col gap-0.5"
           : segmented
             ? "relative inline-flex max-w-full gap-0.5 overflow-x-auto rounded-card border border-[color:var(--color-border-soft)] bg-[color:var(--color-overlay-1)] p-[3px]"
+            : toolbar
+            ? "relative -ml-3 flex h-full items-stretch gap-1 self-stretch overflow-x-auto overflow-y-hidden"
             : placement === 'header'
             ? "relative flex h-full items-end gap-3 overflow-x-auto overflow-y-hidden"
             : "relative -ml-3 flex gap-3 overflow-x-auto border-b border-[color:var(--color-divider)]"
@@ -276,7 +284,7 @@ export function TabBar({
             ref={(element) => {
               if (element) tabRefs.current.set(item.key, element);
               else tabRefs.current.delete(item.key);
-              itemRef(item.key)(element);
+              if (!toolbar) itemRef(item.key)(element);
             }}
             type="button"
             // eslint-disable-next-line no-restricted-syntax -- TabBar is the tab primitive and owns the arrow keys
@@ -302,7 +310,12 @@ export function TabBar({
              * classes (`app/globals.css`) are real min-heights, so tabs never share phantom targets.
              */
             className={
-              segmented
+              toolbar
+                ? "atlas-touch-floor atlas-touch-floor-wide relative inline-flex min-h-[var(--page-toolbar-height)] shrink-0 items-stretch whitespace-nowrap bg-transparent px-3 text-body-lg leading-body-lg transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)] " +
+                  (active
+                    ? "font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]"
+                    : "font-[var(--font-weight-emphasis)] text-[color:var(--color-text-secondary)] hover:text-[color:var(--color-text-primary)]")
+                : segmented
                 ? "relative inline-flex min-h-[calc(var(--control-h-md)-8px)] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-chip bg-transparent px-3.5 font-[var(--font-weight-emphasis)] transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)] " +
                   (selfPainted
                     ? "bg-[color:var(--color-elevated)] text-[color:var(--color-text-primary)]"
@@ -330,7 +343,8 @@ export function TabBar({
               * Both halves are real boxes with explicit leading, so the sans label and mono
               * count stay aligned whichever script a tab holds.
               */}
-            <span className={reading ? 'text-body-lg leading-body-lg' : 'text-body leading-body'}>{item.label}</span>
+            <TabContent toolbar={toolbar} selfPainted={selfPainted} indicatorRef={toolbar ? itemRef(item.key) : undefined}>
+            <span className={reading || toolbar ? 'text-body-lg leading-body-lg' : 'text-body leading-body'}>{item.label}</span>
             {item.count !== undefined ? (
               // The number is already in the `aria-label`; hiding it here stops a second
               // reading.
@@ -356,9 +370,40 @@ export function TabBar({
                 className="size-1.5 shrink-0 rounded-full bg-[color:var(--color-status-warning)]"
               />
             ) : null}
+            </TabContent>
           </button>
         );
       })}
     </div>
+  );
+}
+
+/**
+ * A tab's label, count and warning dot. In the toolbar row they stand in a box the tab's full height,
+ * which the sliding indicator measures, so the underline spans the label and meets the row's rule;
+ * before the indicator is placed, the selected tab paints its own underline there.
+ */
+function TabContent({
+  toolbar,
+  selfPainted,
+  indicatorRef,
+  children,
+}: {
+  toolbar: boolean;
+  selfPainted: boolean;
+  indicatorRef?: (element: HTMLElement | null) => void;
+  children: ReactNode;
+}) {
+  if (!toolbar) return <>{children}</>;
+  return (
+    <span
+      ref={indicatorRef}
+      className={
+        'inline-flex items-center gap-2 border-y-[length:var(--tabbar-underline)] border-t-transparent ' +
+        (selfPainted ? 'border-b-[color:var(--color-indigo-accent)]' : 'border-b-transparent')
+      }
+    >
+      {children}
+    </span>
   );
 }

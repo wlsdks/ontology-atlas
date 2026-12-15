@@ -16,6 +16,7 @@ mod loopback;
 mod ollama;
 mod response;
 mod transport;
+pub(crate) mod turn_wait;
 
 use crate::coded_error::coded;
 use loopback::{Endpoint, Resolve};
@@ -216,26 +217,33 @@ pub(crate) struct LocalRunner {
 /// not wait behind them.
 static BATCH_IN_FLIGHT: Mutex<()> = Mutex::new(());
 
-/// How often a batch waiting behind another looks at its stop.
-const BATCH_TURN_POLL: Duration = Duration::from_millis(20);
+/// The one batch in flight; letting it go wakes a batch waiting behind it.
+struct BatchTurn {
+    _held: std::sync::MutexGuard<'static, ()>,
+    _handed_back: turn_wait::HandBack,
+}
 
 /// The one batch in flight, or `Cancelled` once `stop` is set while waiting for it.
-fn batch_turn(stop: Option<&AtomicBool>) -> Result<std::sync::MutexGuard<'static, ()>, EmbedError> {
-    let Some(stop) = stop else {
-        return Ok(BATCH_IN_FLIGHT
+fn batch_turn(stop: Option<&AtomicBool>) -> Result<BatchTurn, EmbedError> {
+    let held = match stop {
+        None => BATCH_IN_FLIGHT
             .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner()));
+            .unwrap_or_else(|poisoned| poisoned.into_inner()),
+        Some(stop) => turn_wait::wait_until(|| {
+            if stop.load(Ordering::SeqCst) {
+                return Some(Err(EmbedError::Cancelled));
+            }
+            match BATCH_IN_FLIGHT.try_lock() {
+                Ok(guard) => Some(Ok(guard)),
+                Err(std::sync::TryLockError::Poisoned(poisoned)) => Some(Ok(poisoned.into_inner())),
+                Err(std::sync::TryLockError::WouldBlock) => None,
+            }
+        })?,
     };
-    loop {
-        if stop.load(Ordering::SeqCst) {
-            return Err(EmbedError::Cancelled);
-        }
-        match BATCH_IN_FLIGHT.try_lock() {
-            Ok(guard) => return Ok(guard),
-            Err(std::sync::TryLockError::Poisoned(poisoned)) => return Ok(poisoned.into_inner()),
-            Err(std::sync::TryLockError::WouldBlock) => std::thread::sleep(BATCH_TURN_POLL),
-        }
-    }
+    Ok(BatchTurn {
+        _held: held,
+        _handed_back: turn_wait::HandBack,
+    })
 }
 
 impl LocalRunner {
@@ -580,7 +588,8 @@ pub(crate) trait Embedder {
 pub(crate) trait EmbedSession {
     fn embed_batch(&mut self, passages: &[&str]) -> Result<Vec<Vec<f32>>, EmbedError>;
     /// `embed_batch` that returns `Cancelled` once `stop` is set; a source that cannot
-    /// stop inside a batch checks it only before starting.
+    /// stop inside a batch checks it only before starting. Set it with `turn_wait::stop`, or a
+    /// batch waiting for its turn reads it only once the turn frees.
     fn embed_batch_until(
         &mut self,
         passages: &[&str],

@@ -8,6 +8,7 @@ import type {
   HarnessImproveState,
   HarnessImproveWriteError,
 } from '@/shared/lib/harness-improve/tauri-harness-improve';
+import { InspectorLayout } from '@/widgets/harness-setup';
 import { useCopyFeedback } from '@/shared/lib/clipboard/use-copy-feedback';
 import { cn } from '@/shared/lib/cn';
 import { Button, CompactCopyButton, Disclosure } from '@/shared/ui';
@@ -174,11 +175,11 @@ function ProposalActions({
             onClick={() => void copy.copy(keepPreviewText(proposal.file, ruleText(t, proposal)))}
           />
         ) : (
-          <Button variant="primary" size="sm" disabled={busy} data-testid="harness-improve-keep" onClick={onKeep}>
+          <Button variant="primary" size="md" disabled={busy} data-testid="harness-improve-keep" onClick={onKeep}>
             {t('action.keep')}
           </Button>
         )}
-        <Button variant="ghost" size="sm" disabled={busy} aria-expanded={asking} data-testid="harness-improve-dismiss" onClick={() => setAsking((open) => !open)}>
+        <Button variant="ghost" size="md" disabled={busy} aria-expanded={asking} data-testid="harness-improve-dismiss" onClick={() => setAsking((open) => !open)}>
           {t('action.dismiss')}
           <ChevronDown size={ICON_SIZE.sm} aria-hidden />
         </Button>
@@ -243,65 +244,74 @@ export function ImproveProposalDetail({
   const now = figureNow(state, proposal.kind);
   const sessions = evidenceSessions(proposal);
   return (
-    <section data-testid="harness-improve-detail" data-kind={proposal.kind} aria-label={kindTitle(t, proposal.kind)} className="flex flex-col gap-4">
-      <div className="flex flex-col gap-1.5">
-        <p className={KICKER} data-testid="harness-improve-kicker">{t('detail.kicker', { rank, unit, share: formatShare(proposal.cost.share, locale) })}</p>
-        <h3 className={PANEL_TITLE}>{kindTitle(t, proposal.kind)}</h3>
-      </div>
-      <FactsStrip facts={facts} testId="harness-improve-problem" />
-      <KindLimit proposal={proposal} t={t} />
-      {proposal.evidence.length > 0 ? (
-        <Disclosure summary={t(sessions.total > sessions.count ? 'detail.whereSome' : 'detail.where', sessions)} summaryTestId="harness-improve-evidence-toggle">
+    <section data-testid="harness-improve-detail" data-kind={proposal.kind} aria-label={kindTitle(t, proposal.kind)} className="flex min-h-0 flex-1 flex-col">
+      <InspectorLayout
+        head={
+          <div className="flex flex-col gap-1.5">
+            <p className={KICKER} data-testid="harness-improve-kicker">{t('detail.kicker', { rank, unit, share: formatShare(proposal.cost.share, locale) })}</p>
+            <h3 className={PANEL_TITLE}>{kindTitle(t, proposal.kind)}</h3>
+          </div>
+        }
+        foot={
+          <div className="flex flex-col gap-2.5">
+            <ProposalActions proposal={proposal} managed={state.managed} repoName={repoName} busy={busy} onKeep={onKeep} onDismiss={onDismiss} t={t} />
+            {refused ? (
+              <p role="alert" data-testid="harness-improve-error" className="text-body text-[color:var(--color-status-warning)]">
+                {writeErrorText(t, refused.error, proposal.file)}
+              </p>
+            ) : null}
+            <p className={NOTE}>
+              {t('proposal.scopePersonal')}
+              {now === null ? null : <> {t('detail.measure', { figure: t(`figures.${proposal.kind}.name`), value: formatFigure(proposal.kind, now, locale) })}</>}
+            </p>
+          </div>
+        }
+      >
+        <FactsStrip facts={facts} testId="harness-improve-problem" />
+        <KindLimit proposal={proposal} t={t} />
+        {proposal.evidence.length > 0 ? (
+          <Disclosure summary={t(sessions.total > sessions.count ? 'detail.whereSome' : 'detail.where', sessions)} summaryTestId="harness-improve-evidence-toggle">
+            <div className="pt-2">
+              <EvidenceTable proposal={proposal} t={t} />
+            </div>
+          </Disclosure>
+        ) : null}
+        <div className="flex flex-col gap-2">
+          <h4 className="text-label font-[var(--font-weight-emphasis)] text-[color:var(--color-text-secondary)]">{t('detail.reads')}</h4>
+          <blockquote data-testid="harness-improve-rule" className="border-l-2 border-[color:var(--color-border-strong)] pl-3 text-body text-[color:var(--color-text-primary)]">
+            {rule.body}
+          </blockquote>
+        </div>
+        <ul className="flex flex-col gap-1 text-label" data-testid="harness-improve-files">
+          <li className="flex min-w-0 flex-wrap items-baseline gap-x-1.5">
+            <span aria-hidden className="text-[color:var(--color-success-text-a92)]">+</span>
+            <span className="min-w-0 break-all font-mono text-[color:var(--color-text-primary)]">{proposal.file}</span>
+            <span className="text-[color:var(--color-text-tertiary)]">{t('detail.newNote', { lines: preview.note.length })}</span>
+          </li>
+          <li className="flex min-w-0 flex-wrap items-baseline gap-x-1.5">
+            <span aria-hidden className="text-[color:var(--color-success-text-a92)]">+</span>
+            <span className="font-mono text-[color:var(--color-text-primary)]">{MEMORY_INDEX_FILE}</span>
+            <span className="text-[color:var(--color-text-tertiary)]">{t('detail.indexLine')}</span>
+          </li>
+          <li className="flex flex-wrap items-baseline justify-between gap-x-3 pt-1" data-testid="harness-improve-adds">
+            <span className="text-[color:var(--color-text-tertiary)]">{t('detail.perSession')}</span>
+            <span className="tabular-nums text-[color:var(--color-text-primary)]">
+              {t('detail.bytes', { bytes: formatBytes(proposal.bytesAdded, locale), from: formatBytes(bytes.from, locale), to: formatBytes(bytes.to, locale) })}
+            </span>
+          </li>
+        </ul>
+        <Disclosure summary={t('detail.raw')} summaryTestId="harness-improve-raw-toggle">
           <div className="pt-2">
-            <EvidenceTable proposal={proposal} t={t} />
+            <ImproveDiff
+              files={[
+                { name: proposal.file, lines: preview.note, testId: 'harness-improve-preview-note' },
+                { name: MEMORY_INDEX_FILE, lines: [preview.indexLine], testId: 'harness-improve-preview-index' },
+              ]}
+            />
           </div>
         </Disclosure>
-      ) : null}
-      <div className="flex flex-col gap-2">
-        <h4 className="text-label font-[var(--font-weight-emphasis)] text-[color:var(--color-text-secondary)]">{t('detail.reads')}</h4>
-        <blockquote data-testid="harness-improve-rule" className="border-l-2 border-[color:var(--color-border-strong)] pl-3 text-body text-[color:var(--color-text-primary)]">
-          {rule.body}
-        </blockquote>
-      </div>
-      <ul className="flex flex-col gap-1 text-label" data-testid="harness-improve-files">
-        <li className="flex min-w-0 flex-wrap items-baseline gap-x-1.5">
-          <span aria-hidden className="text-[color:var(--color-success-text-a92)]">+</span>
-          <span className="min-w-0 break-all font-mono text-[color:var(--color-text-primary)]">{proposal.file}</span>
-          <span className="text-[color:var(--color-text-tertiary)]">{t('detail.newNote', { lines: preview.note.length })}</span>
-        </li>
-        <li className="flex min-w-0 flex-wrap items-baseline gap-x-1.5">
-          <span aria-hidden className="text-[color:var(--color-success-text-a92)]">+</span>
-          <span className="font-mono text-[color:var(--color-text-primary)]">{MEMORY_INDEX_FILE}</span>
-          <span className="text-[color:var(--color-text-tertiary)]">{t('detail.indexLine')}</span>
-        </li>
-        <li className="flex flex-wrap items-baseline justify-between gap-x-3 pt-1" data-testid="harness-improve-adds">
-          <span className="text-[color:var(--color-text-tertiary)]">{t('detail.perSession')}</span>
-          <span className="tabular-nums text-[color:var(--color-text-primary)]">
-            {t('detail.bytes', { bytes: formatBytes(proposal.bytesAdded, locale), from: formatBytes(bytes.from, locale), to: formatBytes(bytes.to, locale) })}
-          </span>
-        </li>
-      </ul>
-      <Disclosure summary={t('detail.raw')} summaryTestId="harness-improve-raw-toggle">
-        <div className="pt-2">
-          <ImproveDiff
-            files={[
-              { name: proposal.file, lines: preview.note, testId: 'harness-improve-preview-note' },
-              { name: MEMORY_INDEX_FILE, lines: [preview.indexLine], testId: 'harness-improve-preview-index' },
-            ]}
-          />
-        </div>
-      </Disclosure>
-      <LearningLine proposal={proposal} t={t} />
-      <ProposalActions proposal={proposal} managed={state.managed} repoName={repoName} busy={busy} onKeep={onKeep} onDismiss={onDismiss} t={t} />
-      {refused ? (
-        <p role="alert" data-testid="harness-improve-error" className="text-body text-[color:var(--color-status-warning)]">
-          {writeErrorText(t, refused.error, proposal.file)}
-        </p>
-      ) : null}
-      <p className={NOTE}>
-        {t('proposal.scopePersonal')}
-        {now === null ? null : <> {t('detail.measure', { figure: t(`figures.${proposal.kind}.name`), value: formatFigure(proposal.kind, now, locale) })}</>}
-      </p>
+        <LearningLine proposal={proposal} t={t} />
+      </InspectorLayout>
     </section>
   );
 }

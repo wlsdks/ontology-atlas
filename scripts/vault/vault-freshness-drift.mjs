@@ -6,7 +6,7 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync, readdirSync, statSync, existsSync } from "node:fs";
 import { resolve, join } from "node:path";
-import { parseFrontmatter } from "../lib/parse-frontmatter.mjs";
+import { parseFrontmatter } from "../../src/shared/lib/vault-document/frontmatter-codec.mjs";
 import {
   buildFreshnessCommentMarkdown,
   computeVaultFreshnessDrift,

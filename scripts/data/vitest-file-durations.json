@@ -1219,7 +1219,6 @@
     "unit-node:src/shared/lib/preferences/footprint-preferences.test.ts": 0.048,
     "unit-node:src/shared/lib/preferences/launch-folder-preference.test.ts": 0.05,
     "unit-node:src/shared/lib/preferences/library-preferences.test.ts": 0.048,
-    "unit-node:src/shared/lib/project-source/meaning-assessment.test.ts": 0.077,
     "unit-node:src/shared/lib/project-source/project-source-receipt.test.ts": 0.067,
     "unit-node:src/shared/lib/project-source/project-source-store.test.ts": 0.072,
     "unit-node:src/shared/lib/public-pages/document-title-brand.test.ts": 0.1,

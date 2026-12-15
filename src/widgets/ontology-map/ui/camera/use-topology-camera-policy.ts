@@ -112,9 +112,12 @@ export function useTopologyCameraPolicy({
     watch.watched = present;
   }, [canvasRef, lastActiveMsRef, panelInsetsRef, view3dRef]);
 
+  // React can clean up and rerun effects on a live map (its development build does at mount); a
+  // released watch kept here would observe nothing, so the next camera moment builds a new one.
   useEffect(() => () => {
     const watch = chromeWatchRef.current;
     if (!watch) return;
+    chromeWatchRef.current = null;
     watch.observer.disconnect();
     for (const domElement of watch.watched) domElement.removeEventListener("animationend", watch.onFadeEnd);
     cancelAnimationFrame(watch.frame);

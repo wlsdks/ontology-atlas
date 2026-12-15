@@ -19,7 +19,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { buildNodeMarkdown } from "../lib/vault/node-markdown.mjs";
+import { buildMarkdown } from "../../src/shared/lib/vault-document/frontmatter-codec.mjs";
 import { openTimedToolSession } from "./lib/timed-tool-session.mjs";
 
 const SERVER_ENTRY = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "mcp", "src", "index.js");
@@ -91,7 +91,7 @@ function writeVault(docs) {
   for (const { slug, frontmatter } of docs) {
     const target = join(root, `${slug}.md`);
     mkdirSync(dirname(target), { recursive: true });
-    writeFileSync(target, buildNodeMarkdown({ frontmatter }), "utf8");
+    writeFileSync(target, buildMarkdown({ frontmatter }), "utf8");
   }
   return root;
 }

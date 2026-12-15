@@ -3,7 +3,7 @@ import { waitFor } from '@/tests/helpers/wait-for';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { AcpWorkReceipt } from '@/shared/lib/meaning-transition/acp-work-receipt';
-import { previewDocumentPatch } from '@/shared/lib/meaning-transition/document-patch.mjs';
+import { previewDocumentPatch } from '@/shared/lib/meaning-transition/document-patch';
 import { meaningTransitionV2TextDigest } from '@/shared/lib/meaning-transition/meaning-transition-v2';
 import { buildProposalBinding } from '@/entities/knowledge-graph';
 

@@ -19,7 +19,7 @@ libm = "0.2"
 # The goldens' input files. `float_roundtrip` reads every number back to the exact double the
 # TypeScript writer printed.
 serde = { version = "1", features = ["derive"] }
-serde_json = { version = "1", features = ["float_roundtrip"] }
+serde_json = { version = "1.0.157", features = ["float_roundtrip"] }
 
 [lints]
 workspace = true

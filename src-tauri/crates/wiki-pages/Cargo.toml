@@ -16,7 +16,7 @@ answer-format = { path = "../answer-format" }
 # A page's frontmatter and body, parsed as the vault parses every file.
 vault-document = { path = "../vault-document" }
 # Slugs and `describes:` entries are compared composed (NFC); the same pin as `vault-document`.
-icu_normalizer = { version = "=2.2.0", default-features = false, features = ["compiled_data"] }
+icu_normalizer = { version = "=2.4.0", default-features = false, features = ["compiled_data"] }
 regex = { version = "1", default-features = false, features = ["std", "unicode-gencat"] }
 serde = { version = "1", features = ["derive"] }
 

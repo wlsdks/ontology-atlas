@@ -54,7 +54,7 @@ raw-source-text = { path = "../raw-source-text" }
 # Answers are typed structs written as JSON. `raw_value` sends the tool list as the text the
 # generator wrote and keeps what an agent nests in its arguments unread until a handler wants it.
 serde = { version = "1", features = ["derive"] }
-serde_json = { version = "1", features = ["raw_value"] }
+serde_json = { version = "1.0.157", features = ["raw_value"] }
 # Arguments and parameters keep the order the agent sent them in. `serde` only: `serde_json`'s
 # `preserve_order`, which Cargo would switch on for the app's maps too, stays off.
 indexmap = { version = "2", features = ["serde"] }

@@ -88,10 +88,21 @@ export async function forgetVaultIndex(rootPath: string): Promise<void> {
 }
 
 /**
- * Calls `onUpdate` after each pass that changed what a search can find, so an open query asks
- * again as soon as an edit is indexed. Resolves to the unsubscribe; on the web nothing fires.
+ * What `vault-index-updated` carries. `rootPath` is the folder as this app first named it to the
+ * index; `changed` means a pass changed what a search finds, so an open query asks again.
  */
-export async function onVaultIndexUpdated(onUpdate: () => void): Promise<() => void> {
+export interface VaultIndexUpdate {
+  rootPath: string;
+  status: VaultIndexStatus;
+  changed: boolean;
+}
+
+/**
+ * Calls `onUpdate` with each update the app sends for any folder: as a pass starts, while its
+ * progress moves, after it changed rows and when it ends. Resolves to the unsubscribe; on the web
+ * nothing fires.
+ */
+export async function onVaultIndexUpdated(onUpdate: (update: VaultIndexUpdate) => void): Promise<() => void> {
   if (!nativeInvoke()) return () => undefined;
-  return listen('vault-index-updated', () => onUpdate());
+  return listen<VaultIndexUpdate>('vault-index-updated', (event) => onUpdate(event.payload));
 }
