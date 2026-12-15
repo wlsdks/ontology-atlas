@@ -31,7 +31,7 @@ impl Id {
             return None;
         }
         // The number is a safe integer, which an `i64` holds exactly; `-0` is the number 0.
-        #[allow(
+        #[expect(
             clippy::cast_possible_truncation,
             reason = "checked above to be a safe integer"
         )]

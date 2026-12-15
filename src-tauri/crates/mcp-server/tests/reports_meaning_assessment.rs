@@ -2,7 +2,7 @@
 //! say nothing about meaning for a vault that has no project: an answer carries no check it did not
 //! have a reason to make.
 
-#![allow(
+#![expect(
     clippy::disallowed_methods,
     clippy::disallowed_types,
     clippy::indexing_slicing,

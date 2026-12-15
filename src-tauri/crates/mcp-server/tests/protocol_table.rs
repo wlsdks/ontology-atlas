@@ -2,7 +2,7 @@
 //! standard input and output. Each expectation was recorded from the JavaScript server; the
 //! differential goldens (`tests/differential/goldens/shell`) hold its whole answers.
 
-#![allow(
+#![expect(
     clippy::disallowed_methods,
     clippy::disallowed_types,
     reason = "these tests start the program and read and plant the files a write leaves"

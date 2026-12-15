@@ -3,7 +3,7 @@
 //! file nobody may read. Each is asked of the server over stdio, the way an agent meets it, so the
 //! answer holds for what an agent can write, read or count, whatever modules sit underneath.
 
-#![allow(
+#![expect(
     clippy::disallowed_methods,
     clippy::disallowed_types,
     reason = "these tests start the program and plant and read the files a vault holds"

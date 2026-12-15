@@ -89,7 +89,7 @@ fn steps_about(context: &CallContext<'_>, slugs: &[String], limit: usize) -> Ste
     })
 }
 
-#[allow(
+#[expect(
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
     reason = "a count of steps the plan wrote as a whole number"
@@ -279,7 +279,7 @@ pub fn measure_coverage(
     measure_against_survey(documents, &survey, &reads, &source).coverage
 }
 
-#[allow(clippy::cast_precision_loss, reason = "counts of abilities and areas")]
+#[expect(clippy::cast_precision_loss, reason = "counts of abilities and areas")]
 fn count(value: usize) -> Setting {
     Setting::Number(value as f64)
 }

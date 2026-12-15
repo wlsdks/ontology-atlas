@@ -8,7 +8,7 @@
 //!
 //! Each test runs its own server and reads its counts through the test build's `__test_read_counts`.
 
-#![allow(
+#![expect(
     clippy::disallowed_methods,
     clippy::disallowed_types,
     clippy::indexing_slicing,

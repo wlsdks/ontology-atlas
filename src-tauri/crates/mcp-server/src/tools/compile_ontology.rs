@@ -11,7 +11,7 @@ use crate::arguments::Arguments;
 use crate::dispatch::CallContext;
 use crate::error::ToolError;
 
-#[allow(
+#[expect(
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
     reason = "each number was checked to be a whole number that is not negative"

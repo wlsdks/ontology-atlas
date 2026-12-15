@@ -5,7 +5,7 @@
 //! `__test_write` is the test build's one write tool. It writes `<slug>.md` through the same
 //! permit a real tool receives, so what these tests show holds for every write tool.
 
-#![allow(
+#![expect(
     clippy::disallowed_methods,
     clippy::disallowed_types,
     reason = "these tests start the program and read and plant the files a write leaves"

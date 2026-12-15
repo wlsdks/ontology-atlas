@@ -1,7 +1,7 @@
 //! `validate_vault` when the repository root is not on disk says so once and does not list every
 //! cited path as drift; with a root that exists, a path that is gone is still a drift row.
 
-#![allow(
+#![expect(
     clippy::disallowed_methods,
     clippy::disallowed_types,
     clippy::indexing_slicing,

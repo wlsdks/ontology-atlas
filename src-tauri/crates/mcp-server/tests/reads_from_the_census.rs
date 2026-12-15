@@ -6,7 +6,7 @@
 //! (family `safety`, cases `confined-*`).
 
 #![cfg(unix)]
-#![allow(
+#![expect(
     clippy::disallowed_methods,
     clippy::disallowed_types,
     clippy::indexing_slicing,

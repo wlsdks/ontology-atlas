@@ -1,5 +1,7 @@
 //! Running the server as an agent does: a child process on standard input and output.
 
+// `allow`, not `expect`: every integration-test binary compiles this module and leaves
+// a different part unused, and one that uses all of it would find nothing to expect.
 #![allow(
     dead_code,
     reason = "each integration test file compiles this module and uses part of it"

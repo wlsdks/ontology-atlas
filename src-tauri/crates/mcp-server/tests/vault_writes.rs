@@ -2,7 +2,7 @@
 //! bytes and answers a write leaves. The oracle comparison against the script server is the
 //! differential corpus; these tests hold what no corpus case can state without the other server.
 
-#![allow(
+#![expect(
     clippy::disallowed_methods,
     clippy::disallowed_types,
     reason = "these tests start the program and plant and read the files a write leaves"

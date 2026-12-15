@@ -201,7 +201,7 @@ mod tests {
     fn an_argument_of_the_wrong_type_is_refused_by_name() {
         #[derive(Debug, serde::Deserialize)]
         struct Wanted {
-            #[allow(dead_code, reason = "read only through its failure")]
+            #[expect(dead_code, reason = "read only through its failure")]
             limit: u32,
         }
         let arguments = arguments(r#"{"limit":"3"}"#);
@@ -240,7 +240,7 @@ mod tests {
         );
         #[derive(Debug, serde::Deserialize)]
         struct Tree {
-            #[allow(dead_code, reason = "read only through its failure")]
+            #[expect(dead_code, reason = "read only through its failure")]
             tree: serde_json::Value,
         }
         let error = arguments.read_all::<Tree>().expect_err("refused");

@@ -16,7 +16,7 @@
 //! The lock makes a write tool's read-modify-write one step: two approved calls on one concept run
 //! one after the other, so the second reads what the first wrote and neither is lost.
 
-#![allow(
+#![expect(
     clippy::disallowed_methods,
     reason = "this file is the one place a write path and a plan are made from the vault"
 )]

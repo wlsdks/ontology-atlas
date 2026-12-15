@@ -402,7 +402,7 @@ fn replaced_body_documents(
         .collect()
 }
 
-#[allow(
+#[expect(
     clippy::too_many_lines,
     reason = "one ordered flow: every refusal precedes the first write"
 )]

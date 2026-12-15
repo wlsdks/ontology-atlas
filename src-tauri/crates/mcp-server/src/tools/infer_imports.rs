@@ -32,7 +32,7 @@ const SOURCE_FOLDER_MAX_ITEMS: usize = 50;
 const IGNORE_MAX_ITEMS: usize = 200;
 const MAX_FILES_MAX: f64 = 50_000.0;
 
-#[allow(
+#[expect(
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
     reason = "each number was checked to be a whole number between one and its maximum"

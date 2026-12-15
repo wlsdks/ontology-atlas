@@ -100,7 +100,7 @@ fn unreadable_document(path: &str, format: &str, error: &UnitsError) -> ToolErro
     ))
 }
 
-#[allow(
+#[expect(
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
     reason = "the arguments were checked to be whole numbers of at least one"

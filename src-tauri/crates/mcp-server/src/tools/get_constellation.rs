@@ -60,7 +60,7 @@ struct ContextAnswer<'a> {
     context: saved_constellations::ConstellationContext<'a>,
 }
 
-#[allow(
+#[expect(
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
     reason = "the number was checked to be a whole number and is bounded by the argument's maximum"

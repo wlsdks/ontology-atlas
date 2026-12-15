@@ -5,7 +5,7 @@
 //! the differential corpus's own (`tests/differential/corpus/graph/query-plan-<case>.jsonl`); the
 //! vaults are the storefront sample and the planted ones kept beside the rows.
 
-#![allow(
+#![expect(
     clippy::disallowed_methods,
     clippy::disallowed_types,
     clippy::indexing_slicing,

@@ -237,7 +237,7 @@ fn path_text(value: &Value) -> String {
     }
 }
 
-#[allow(
+#[expect(
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
     reason = "the arguments were checked to be whole numbers from zero up to 500, or a page start"
