@@ -107,7 +107,7 @@ export function evaluateFastPath({ pr, deps, requiredContexts, allowFailing = []
     }
   }
   const lock = readLockState(deps);
-  const inputs = { checks, other, mergeClean, containsMain, prFiles, mainFiles, lock, fullPlan, mainRootInputs: mainRoots };
+  const inputs = { checks, other, mergeClean, containsMain, isDraft: pr.isDraft, prFiles, mainFiles, lock, fullPlan, mainRootInputs: mainRoots };
   let verdict = fastPathEligibility(inputs);
   if (needsSharedTests(verdict) && mainSha) {
     const key = `${mainSha}:${sha}`;
