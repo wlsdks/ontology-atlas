@@ -23,6 +23,8 @@ const WRITE_TIMEOUT: &str = "write-timeout";
 const WRITER_GONE: &str = "session-stdin-poisoned";
 /// Lines one session holds while its agent reads an earlier one.
 const QUEUED_LINES: usize = 16;
+/// The system refused the session's writer thread, so its agent can be sent nothing.
+const WRITER_NOT_STARTED: &str = "stdin-writer-failed";
 
 /// Every remaining session ends at app shutdown.
 #[derive(Default)]
@@ -44,10 +46,11 @@ struct QueuedLine {
 /// Writes a session's lines in the order they were queued; an agent that stops reading stalls
 /// only this thread. It ends once the session's handle and every send holding a sender are gone.
 fn spawn_stdin_writer<W: Write + Send + 'static>(
+    pid: u32,
     mut stdin: W,
     mut lines: mpsc::Receiver<QueuedLine>,
-) {
-    std::thread::spawn(move || {
+) -> Result<(), String> {
+    let writer = move || {
         while let Some(QueuedLine { line, written }) = lines.blocking_recv() {
             // Its sender was already told it failed; written now, the agent would still act on it.
             if written.is_closed() {
@@ -60,7 +63,12 @@ fn spawn_stdin_writer<W: Write + Send + 'static>(
                 .map_err(|err| format!("write-failed:{err}"));
             let _ = written.send(result);
         }
-    });
+    };
+    std::thread::Builder::new()
+        .name(format!("acp-stdin-{pid}"))
+        .spawn(writer)
+        .map(drop)
+        .map_err(|err| format!("{WRITER_NOT_STARTED}:{err}"))
 }
 
 impl AcpSessions {
@@ -72,7 +80,7 @@ impl AcpSessions {
         stdin: W,
     ) -> Result<(), String> {
         let (lines, queued) = mpsc::channel(QUEUED_LINES);
-        spawn_stdin_writer(stdin, queued);
+        spawn_stdin_writer(pid, stdin, queued)?;
         self.0
             .lock()
             .map_err(|_| "session-registry-poisoned".to_string())?
@@ -353,7 +361,12 @@ pub(crate) fn acp_start(
 
     // Register before the exit thread starts, or a child that dies at once is removed
     // first and its reused pid could be killed at shutdown.
-    sessions.insert(session_id.clone(), pid, root, stdin)?;
+    if let Err(err) = sessions.insert(session_id.clone(), pid, root, stdin) {
+        // Unregistered, nothing would ever end it.
+        let _ = acp::session::agent_process::terminate_tree(pid);
+        let _ = child.wait();
+        return Err(err);
+    }
 
     // The exit thread announces termination and unregisters, or sends go to a dead session.
     {
@@ -638,8 +651,9 @@ pub(crate) async fn acp_send(
     session_id: String,
     line: String,
 ) -> Result<(), String> {
-    // Connector tokens become values only here, one line before leaving the process;
-    // ordinary lines pass after one substring check, and a Keychain read may wait on a prompt.
+    // Connector tokens become values only here; the resolved line then waits in this session's
+    // queue, in memory, for at most `SEND_DEADLINE`. Ordinary lines pass after one substring
+    // check, and a Keychain read may wait on a prompt.
     let line =
         crate::blocking::run_blocking(move || connectors::secrets::resolve_secret_refs(&line))
             .await?;
@@ -817,7 +831,7 @@ mod tests {
         let blocked =
             std::thread::spawn(move || send(&blocked_sessions, "blocked", "wait", HANG_DETECTOR));
         entered_rx
-            .recv_timeout(Duration::from_secs(1))
+            .recv_timeout(HANG_DETECTOR)
             .map_err(|err| format!("blocked writer did not start: {err}"))?;
 
         let (started_tx, started_rx) = std::sync::mpsc::sync_channel(1);
@@ -828,7 +842,7 @@ mod tests {
             let _ = done_tx.send(result);
         });
         started_rx
-            .recv_timeout(Duration::from_secs(1))
+            .recv_timeout(HANG_DETECTOR)
             .map_err(|err| format!("registry action did not start: {err}"))?;
         let outcome = done_rx
             .recv_timeout(Duration::from_millis(250))
@@ -846,8 +860,10 @@ mod tests {
     }
 
     /// Kills the stand-in agent however the test ends, so a send stuck on it cannot outlive it.
+    #[cfg(unix)]
     struct StandInAgent(std::process::Child);
 
+    #[cfg(unix)]
     impl Drop for StandInAgent {
         fn drop(&mut self) {
             let _ = self.0.kill();
@@ -855,6 +871,7 @@ mod tests {
         }
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_line_the_agent_never_reads_fails_at_its_deadline_instead_of_blocking() {
         let folder = crate::test_folder::TestFolder::new("acp-send-unread");
