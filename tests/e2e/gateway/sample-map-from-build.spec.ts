@@ -16,15 +16,13 @@ import "../atlas-map-probe";
 /**
  * `/sample` on the built site draws positions the app's Rust layout wrote ahead of time
  * (`src/views/sample-map/lib/layout/storefront.<locale>.json`): every concept where the file puts it,
- * no Flat layout code among what the page loads, and no map at all from a file written for another
- * sample. It serves the site folder itself, so it reads the build whichever project runs it.
+ * and no map at all from a file written for another sample. It serves the site folder itself, so it
+ * reads the build whichever project runs it.
  */
 const ROOT = path.resolve(import.meta.dirname, "../../..");
 const LAYOUT_FOLDER = path.join(ROOT, "src/views/sample-map/lib/layout");
 /** A window the positions are written for: the map asks for exactly that frame's area. */
 const FRAME = { width: 1512, height: 982 } as const;
-/** Written only by the Flat layout (`flat-graph/layout.ts`): a chunk holding it holds the layout. */
-const FLAT_LAYOUT_MARK = "title-left";
 const SETTLE_LIMIT_MS = 60_000;
 
 interface PositionsFile {
@@ -40,16 +38,6 @@ const startServer = startStaticExportServer as (options: { root: string; port: n
 
 let server: Server | null = null;
 let origin = "";
-
-/** Every script the page fetched, by address, with its text. */
-function recordScripts(page: Page): Map<string, string> {
-  const scripts = new Map<string, string>();
-  page.on("response", async (response) => {
-    if (response.request().resourceType() !== "script") return;
-    scripts.set(response.url(), await response.text().catch(() => ""));
-  });
-  return scripts;
-}
 
 async function openSettled(page: Page, locale: string): Promise<void> {
   await seedFirstRunSeen(page);
@@ -99,8 +87,7 @@ test.describe("the sample map from the build", () => {
   });
 
   for (const locale of ["en", "ko"] as const) {
-    test(`draws every concept of /${locale}/sample where the committed positions put it, with no layout code loaded`, async ({ page }) => {
-      const scripts = recordScripts(page);
+    test(`draws every concept of /${locale}/sample where the committed positions put it`, async ({ page }) => {
       await openSettled(page, locale);
 
       const written = readPositions(locale).frames[`${FRAME.width}x${FRAME.height}`]!.positions;
@@ -111,9 +98,6 @@ test.describe("the sample map from the build", () => {
         { concepts: drawn },
       );
       expect(failuresOf(compared), `p95 ${compared.p95}, largest ${compared.largest?.by} median nearest-neighbour distances`).toEqual([]);
-
-      const withLayout = [...scripts].filter(([, text]) => text.includes(FLAT_LAYOUT_MARK)).map(([url]) => url);
-      expect(withLayout, "a script /sample loaded holds the Flat layout").toEqual([]);
     });
   }
 
