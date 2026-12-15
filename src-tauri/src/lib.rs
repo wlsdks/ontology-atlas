@@ -1,7 +1,8 @@
 // `unsafe` lives only in `system_calls/`: the system calls no safe wrapper in `std` or a linked
 // crate (`rustix`, the typed `objc2` crates) can make. Anywhere else a file, process or
 // descriptor call goes through those safe crates, so the compiler refuses a new `unsafe`
-// outside that module even when it carries a `SAFETY:` comment.
+// outside that module even when it carries a `SAFETY:` comment; `unsafe_confined.rs` refuses
+// an `allow` that would reopen it and an `unsafe` under another platform's `cfg`.
 #![deny(unsafe_code)]
 
 use std::io::Write;
@@ -49,6 +50,8 @@ mod system_calls;
 mod terminal_profiles;
 #[cfg(test)]
 mod test_folder;
+#[cfg(test)]
+mod unsafe_confined;
 mod update_install;
 mod update_offer;
 mod vault;
