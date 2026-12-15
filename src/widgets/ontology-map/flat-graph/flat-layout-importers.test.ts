@@ -15,6 +15,10 @@ describe("the TypeScript Flat layout", () => {
     expect(importersOf({ modules: TYPESCRIPT_LAYOUT, allowed: STILL_ALLOWED })).toEqual([]);
   });
 
+  it("is found where it is imported, so an empty answer above is a finding and not a blind scan", () => {
+    expect(importersOf({ modules: TYPESCRIPT_LAYOUT }).map((found) => found.importer)).toContain(`${FLAT}/layout.test.ts`);
+  });
+
   it("is told apart from another folder's layout module of the same name", () => {
     const dialLayout = importersOf({ modules: ["src/widgets/ontology-map/dial/branches/layout.ts"], folders: ["src/widgets/ontology-map/dial"] });
     expect(dialLayout.map((found) => found.importer)).toContain("src/widgets/ontology-map/dial/branches/marks.ts");
