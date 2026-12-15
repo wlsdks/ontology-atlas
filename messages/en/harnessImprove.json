@@ -269,7 +269,8 @@
     "sessions": "{count, plural, one {# session} other {# sessions}}",
     "fewSessions": "Too few sessions this week to compare yet.",
     "tickLegend": "week a change was kept",
-    "proposalTag": "Proposal {rank}"
+    "proposalTag": "Proposal {rank}",
+    "weeklyTitle": "Your session figures, week by week · lower is better"
   },
   "reason": {
     "notFound": "not found",
