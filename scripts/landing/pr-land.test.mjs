@@ -293,6 +293,82 @@ describe('the conductor runs trains', () => {
     assert.match(called(world, 'closePr')[0][2], /main moved into src\/change-5.ts/);
   });
 
+  describe('when main moved by a change every lane reads while CI ran', () => {
+    const mainAtCut = 'main'.padEnd(40, '0');
+    const mainMoved = 'moved'.padEnd(40, '0');
+    // `main` moves to another sha once the first train is open, so the delta has a real range.
+    const lockfileUnderFirstTrain = () => {
+      let world = null;
+      world = fakeWorld({
+        prs: [component(5)],
+        queued: [5],
+        mainDrift: (trainIndex) => (trainIndex === 1 ? ['pnpm-lock.yaml'] : []),
+        mainHead: () => (world && called(world, 'openPr').length > 0 ? mainMoved : mainAtCut),
+      });
+      return world;
+    };
+    const mainDelta = (world, read) => {
+      const { git } = world.deps;
+      const statusOf = git.diffNameStatus;
+      const ranges = [];
+      git.diffNameStatus = (from, to) => {
+        ranges.push([from, to]);
+        return to === git.revParse('origin/main') ? read(git.diffNames(from, to)) : statusOf(from, to);
+      };
+      return ranges;
+    };
+    const asModified = (paths) => paths.map((path) => ({ status: 'M', path }));
+
+    it('rebuilds a green train on today\'s main though main touched none of its files', () => {
+      const world = lockfileUnderFirstTrain();
+      const ranges = mainDelta(world, asModified);
+      const result = runConductor(world);
+      assert.deepEqual(ranges[0], [mainAtCut, mainMoved], 'the plan reads main\'s delta from the train base to main now');
+      assert.deepEqual(result.landed, [5]);
+      assert.equal(called(world, 'openPr').length, 2, 'the train was rebuilt once on the new main');
+      assert.match(called(world, 'closePr')[0][2], /^Green, but main moved by a change every lane reads \(root dependency or package contract changed — exhaustive lanes\) while CI ran\./);
+      assert.ok(world.out.some((line) => /main moved by a change every lane reads .* while CI ran; rebuilding train #2001 on today's main/.test(line)));
+    });
+
+    it('waits and checks again when main\'s change could not be read, never merging over it', () => {
+      const world = lockfileUnderFirstTrain();
+      let reads = 0;
+      mainDelta(world, (paths) => ((reads += 1) === 1 ? null : paths.map((path) => ({ status: 'M', path }))));
+      const result = runConductor(world);
+      assert.ok(world.out.includes('could not plan the CI lanes of what main changed since the train base; checking again next poll'));
+      assert.deepEqual(result.landed, [5]);
+      assert.equal(called(world, 'openPr').length, 2, 'once read, the full-plan change still rebuilt the train');
+    });
+
+    it('names the full-plan move when it ejects a lone pull request rebuilt too often', () => {
+      const world = fakeWorld({ prs: [component(5)], queued: [5], mainDrift: () => ['pnpm-lock.yaml'] });
+      mainDelta(world, asModified);
+      runConductor(world);
+      const ejection = world.pulls.get(5).comments.at(-1).body;
+      assert.ok(ejection.startsWith(EJECTED_MARKER));
+      assert.match(ejection, /: main moved by a change every lane reads \(root dependency or package contract changed — exhaustive lanes\) while CI ran, 3 times in a row; rebuilding did not settle/);
+    });
+  });
+
+  it('waits when main could not be fetched before a train merges, never trusting a stale origin/main', () => {
+    const world = fakeWorld({ prs: [component(5)], queued: [5] });
+    const fetch = world.deps.git.fetch;
+    let failures = 0;
+    world.deps.git.fetch = (refs) => {
+      const settling = refs.length === 1 && refs[0] === 'main' && world.locks.has(FAST_LOCK_REF);
+      if (settling && failures === 0) {
+        failures += 1;
+        return false;
+      }
+      return fetch(refs);
+    };
+    const result = runConductor(world);
+    const waited = world.out.indexOf('could not fetch main before merging train #2001; checking again next poll');
+    assert.ok(waited >= 0);
+    assert.ok(world.out.findIndex((line) => /^train #2001 is green on/.test(line)) > waited, 'nothing merged on the stale main');
+    assert.deepEqual(result.landed, [5]);
+  });
+
   /*
    * ⚠️ The conductor renews its lease before every wait. A wait that skipped the refresh would
    * age the lock past its lease under a live conductor and invite the next lander to force-take
@@ -893,6 +969,40 @@ describe('pnpm pr:land <n>, end to end against the fake', () => {
     assert.equal(called(world, 'addLabel').length, 0);
     assert.deepEqual(world.events.filter((e) => e.includes(FAST_LOCK_REF)), [`take ${FAST_LOCK_REF}`, `release ${FAST_LOCK_REF}`]);
     assert.equal(world.locks.has(LOCK_REF), false, 'the fast path never touched the train lock');
+  });
+
+  it('merges a ready, green full-plan pull request containing main directly while no train is in flight', () => {
+    const world = fakeWorld({ prs: [component(28, { isDraft: false, statusCheckRollup: green(), files: ['pnpm-lock.yaml'] })] });
+    assert.equal(land(world, ['28']), 0);
+    assert.ok(world.out.some((line) => /pass not-full-plan: CI plans the full lanes \(.+\), and its own run covers the tree that lands/.test(line)));
+    assert.equal(called(world, 'mergePr')[0][1], 28);
+    assert.equal(called(world, 'openPr').length, 0, 'no train ran the full lanes again');
+    assert.equal(called(world, 'addLabel').length, 0);
+  });
+
+  it('sends a full-plan draft to the train, one run', () => {
+    const world = fakeWorld({ prs: [component(29, { files: ['pnpm-lock.yaml'] })] });
+    assert.equal(land(world, ['29']), 0);
+    assert.ok(world.out.some((line) => /FAIL not-full-plan: .*, and it is a draft, which runs nothing until it is marked ready; the train runs them once$/.test(line)));
+    assert.equal(called(world, 'markReady').length, 0, 'it spends no run of its own');
+    assert.equal(called(world, 'openPr').length, 1);
+  });
+
+  it('waits for a ready full-plan run before `Required checks` exists, then merges it directly', () => {
+    const run = (name, status, conclusion = '') => ({ name, status, conclusion, workflowName: 'Checks', startedAt: '2026-09-26T10:01:00Z' });
+    const midRun = [run('Check impact plan', 'COMPLETED', 'SUCCESS'), run('MCP', 'IN_PROGRESS'), run('Types · Lint · Docs', 'IN_PROGRESS')];
+    const finished = [run('Check impact plan', 'COMPLETED', 'SUCCESS'), run('MCP', 'COMPLETED', 'SUCCESS'), run('Types · Lint · Docs', 'COMPLETED', 'SUCCESS'), run('Required checks', 'COMPLETED', 'SUCCESS')];
+    const world = fakeWorld({
+      prs: [component(30, { isDraft: false, statusCheckRollup: midRun, ownCiPolls: 0, files: ['pnpm-lock.yaml'] })],
+      ownCi: () => finished,
+    });
+    world.deps.gh.readRequiredContexts = () => ({ contexts: ['Required checks'], failure: null });
+    assert.equal(land(world, ['30']), 0);
+    assert.ok(world.out.some((line) => /PR #30's own CI is running on \w+; waiting for it instead of a train/.test(line)));
+    assert.equal(called(world, 'markReady').length, 0);
+    assert.equal(called(world, 'mergePr')[0][1], 30);
+    assert.equal(called(world, 'openPr').length, 0, 'no train ran the full lanes again');
+    assert.equal(called(world, 'addLabel').length, 0);
   });
 
   it('takes the train when a train in flight shares its files, and --no-wait leaves right after', () => {

@@ -763,7 +763,72 @@ describe("workflow security contract", () => {
     );
     expect(writePermissionsByJob(pages)).toEqual({ deploy: ["pages", "id-token"] });
   });
+
+  it("grants actions: write only to the cache prune job, which runs main's one script on a timer or by hand", () => {
+    const grantsActionsWrite = all
+      .filter(({ source }) => /^\s+actions: write\s*$/m.test(commentless(source)))
+      .map(({ name }) => name);
+    expect(grantsActionsWrite).toEqual(["cache-prune.yml"]);
+    const prune = all.find((w) => w.name === "cache-prune.yml")!.source;
+    expect(cachePruneProblems(prune)).toEqual([]);
+    const planted: [string, string][] = [
+      ["a pull-request trigger", prune.replace("  workflow_dispatch:\n", "  workflow_dispatch:\n  pull_request:\n")],
+      ["a workflow-wide permission", prune.replace("permissions: {}\n", "permissions:\n  contents: read\n")],
+      ["a further write", prune.replace("      contents: read\n", "      contents: write\n")],
+      ["a second command", prune.replace("--apply\n", "--apply\n      - run: pnpm install\n")],
+      ["a branch other than main", prune.replace("    if: github.ref == 'refs/heads/main'\n", "")],
+      ["a token left in git config", prune.replace("          persist-credentials: false\n", "")],
+      ["a setup-node step", prune.replace("      - name: Delete", `      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6\n        with:\n          node-version: 24\n      - name: Delete`)],
+      ["a cache restore step", prune.replace("      - name: Delete", `      - uses: actions/cache/restore@${"0".repeat(40)}\n        with:\n          key: x\n          path: x\n      - name: Delete`)],
+      ["a third-party action", prune.replace("uses: actions/checkout@", "uses: example-org/checkout@")],
+      ["a dispatch input feeding the checkout", prune.replace("  workflow_dispatch:\n", "  workflow_dispatch:\n    inputs:\n      ref:\n        default: main\n").replace("          persist-credentials: false\n", "          persist-credentials: false\n          ref: ${{ inputs.ref }}\n")],
+      ["a secret as the token", prune.replace("GH_TOKEN: ${{ github.token }}", "GH_TOKEN: ${{ secrets.X }}")],
+      ["an issues trigger", prune.replace("  workflow_dispatch:\n", "  workflow_dispatch:\n  issues:\n    types: [opened]\n")],
+      ["a release trigger", prune.replace("  workflow_dispatch:\n", "  workflow_dispatch:\n  release:\n    types: [published]\n")],
+      ["a job-level NODE_OPTIONS", prune.replace("    steps:\n", "    env:\n      NODE_OPTIONS: --require ./x.js\n    steps:\n")],
+      ["a container", prune.replace("    steps:\n", "    container: node:24\n    steps:\n")],
+      ["no sparse checkout", prune.replace("          sparse-checkout: scripts/ci\n", "")],
+      ["no concurrency", prune.replace(/^concurrency:\n(?: {2}.*\n)+/m, "")],
+      ["a second job", `${prune}\n  other:\n    runs-on: ubuntu-latest\n    timeout-minutes: 1\n    steps:\n      - run: "true"\n`],
+    ];
+    expect(planted.filter(([, source]) => source === prune).map(([label]) => label), "a plant that changed nothing").toEqual([]);
+    expect(planted.filter(([, source]) => cachePruneProblems(source).length === 0).map(([label]) => label)).toEqual([]);
+  });
 });
+
+/** The one job holding `actions: write`: what may start it, what it may hold, and the one thing it runs. */
+function cachePruneProblems(source: string): string[] {
+  const problems: string[] = [];
+  const check = (ok: boolean, problem: string) => {
+    if (!ok) problems.push(problem);
+  };
+  const same = (actual: unknown, expected: unknown) => JSON.stringify(actual) === JSON.stringify(expected);
+  const text = commentless(source);
+  check(same(keysAt(text, 0), ["name", "on", "permissions", "concurrency", "jobs"]), `workflow keys are ${keysAt(text, 0).join(", ")}`);
+  const triggerBlock = /^on:\n((?: {2,}.*\n|\s*\n)*)/m.exec(text)?.[1] ?? "";
+  const triggers = [...triggerBlock.matchAll(/^ {2}([a-z_]+):/gm)].map((match) => match[1]);
+  check(same(triggers, ["schedule", "workflow_dispatch"]), "starts on something other than a schedule or a dispatch");
+  check(!/^\s+inputs:/m.test(triggerBlock), "a dispatch takes inputs");
+  check(/^concurrency:\n  group: cache-prune\n  cancel-in-progress: false$/m.test(text), "two runs may overlap");
+  const jobsBlock = text.slice(text.indexOf("\njobs:\n") + 1);
+  check(same([...jobsBlock.matchAll(/^  ([A-Za-z0-9_-]+):\s*$/gm)].map((match) => match[1]), ["prune"]), "the workflow has a job besides prune");
+  check(/^permissions: \{\}$/m.test(source), "the workflow-wide token is not empty");
+  check(JSON.stringify(writePermissionsByJob(source)) === JSON.stringify({ prune: ["actions"] }), "a job other than prune writes, or prune writes more than caches");
+  const header = jobHeader(source, "prune");
+  check(/^    permissions:\n      actions: write\n      contents: read\n    timeout/m.test(header), "prune holds more than actions: write and contents: read");
+  check(/^    if: github\.ref == 'refs\/heads\/main'$/m.test(header), "prune runs on a branch other than main");
+  const block = jobBlock(source, "prune");
+  check(/^\s+persist-credentials: false$/m.test(block), "the checkout keeps the token in git config");
+  check(JSON.stringify(shellScripts(block)) === JSON.stringify(['node scripts/ci/prune-superseded-caches.mjs --repo="$GITHUB_REPOSITORY" --apply']), "prune runs more than the one script");
+  check(same(keysAt(commentless(block), 4), ["name", "if", "runs-on", "permissions", "timeout-minutes", "steps"]), "prune gains a job key such as env or container");
+  const steps = stepsOf(commentless(block));
+  check(same(steps.map(stepKeys), [["uses", "with"], ["name", "run", "env"]]), "prune runs other than a checkout then the one script");
+  check(same([...text.matchAll(/uses: (\S+)/g)].map((match) => match[1]), ["actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803"]), "an action other than the pinned checkout");
+  check(same([...(steps[0] ?? "").matchAll(/^ {10}(\S+):/gm)].map((match) => match[1]), ["sparse-checkout", "persist-credentials"]), "the checkout takes more than its sparse path and the credential switch");
+  check(/^ {10}sparse-checkout: scripts\/ci$/m.test(steps[0] ?? ""), "the checkout fetches more than scripts/ci");
+  check(/\n {8}env:\n {10}GH_TOKEN: \$\{\{ github\.token \}\}\n*$/.test(steps[1] ?? ""), "the script's environment is more than the job token");
+  return problems;
+}
 
 /**
  * The Linux release follows the macOS split: `build-linux` runs the third-party build code with no

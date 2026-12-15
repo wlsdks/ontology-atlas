@@ -154,6 +154,8 @@ programs:
       - vitest-on-reached-unit-files
   - command: node scripts/ci/prepush-unit-record.mjs
     checks: []
+  - command: node scripts/ci/prune-superseded-caches.mjs
+    checks: []
   - command: node scripts/ci/quarantine.mjs check-expiry
     checks:
       - ci-quarantine-check-expiry

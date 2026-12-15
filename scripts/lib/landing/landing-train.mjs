@@ -237,14 +237,17 @@ export function trainCiStep({ checks, other, inFlight = false, emptyRollupObserv
 }
 
 /**
- * Has `main` moved into this train's files since the train was cut? `strict` is off, so a train
- * merges onto whatever `main` is now: safe only if `main` changed none of its files. An overlap
- * means a stale test base, and the train is rebuilt.
+ * Has `main` moved under this train since it was cut? `strict` is off, so a train merges onto
+ * whatever `main` is now: safe only if `main` changed none of its files (`overlap`) and its delta
+ * plans no full lanes (`full-plan`, from `mainPlan`), which every lane reads. Either rebuilds it.
  */
-export function driftVerdict({ trainFiles, mainFiles }) {
+export function driftVerdict({ trainFiles, mainFiles, mainPlan }) {
   if (!Array.isArray(trainFiles) || !Array.isArray(mainFiles)) return { state: 'unknown', overlap: [] };
   const overlap = intersect(trainFiles, mainFiles);
-  return { state: overlap.length > 0 ? 'overlap' : 'clear', overlap };
+  if (overlap.length > 0) return { state: 'overlap', overlap };
+  if (mainFiles.length === 0) return { state: 'clear', overlap };
+  if (!mainPlan) return { state: 'unknown', overlap };
+  return mainPlan.full ? { state: 'full-plan', overlap, reason: mainPlan.reason } : { state: 'clear', overlap };
 }
 
 /**
@@ -316,7 +319,9 @@ function rustBlindSpot(prFiles, mainFiles) {
  * - `no-overlapping-train`: the lock is free, or its train records a file set that does not
  *   intersect this one. A lock from an older `pr:land` records no file set and disqualifies.
  * - `not-full-plan`: `classify-change` does not plan the full lanes for it, and for a head behind
- *   `main` neither side changed a root input (`ROOT_INPUTS`; `mainRootInputs` is main's side).
+ *   `main` neither side changed a root input (`ROOT_INPUTS`; `mainRootInputs` is main's side). A
+ *   full plan passes only when its own run covers the tree that lands: its head contains `main`,
+ *   it is ready (`isDraft` false) with no required context skipped, and the lock is free.
  * - `shared-tests-pass`: its head contains today's `main`, so its own CI tested the tree that
  *   lands; or, behind `main`, no `src-tauri/` change on one side meets `src-tauri/` or what
  *   Rust reaches (`RUST_REACH`) on the other, and the unit, contract and `node --test`
@@ -325,7 +330,7 @@ function rustBlindSpot(prFiles, mainFiles) {
  *   files; an empty set passing. Until every other rule passes, the run is deferred: the row
  *   fails with `deferred`.
  */
-export function fastPathEligibility({ checks, other, mergeClean, containsMain, prFiles, mainFiles, lock, fullPlan, mainRootInputs = [], sharedTests = null }) {
+export function fastPathEligibility({ checks, other, mergeClean, containsMain, isDraft, prFiles, mainFiles, lock, fullPlan, mainRootInputs = [], sharedTests = null }) {
   const rules = [];
   const add = (rule, ok, detail, extra = {}) => rules.push({ rule, ok, detail, ...extra });
 
@@ -356,22 +361,37 @@ export function fastPathEligibility({ checks, other, mergeClean, containsMain, p
 
   add('no-overlapping-train', ...trainOverlapRule(lock, prFiles));
 
-  add('not-full-plan', ...fullPlanRule({ fullPlan, behind: containsMain === false, prFiles, mainRootInputs }));
+  add('not-full-plan', ...fullPlanRule({ fullPlan, containsMain, isDraft, checks, lock, prFiles, mainRootInputs }));
 
   add('shared-tests-pass', ...sharedTestsRule({ containsMain, prFiles, mainFiles, sharedTests }));
 
   return { eligible: rules.every((row) => row.ok), rules };
 }
 
-function fullPlanRule({ fullPlan, behind, prFiles, mainRootInputs }) {
+function fullPlanRule({ fullPlan, containsMain, isDraft, checks, lock, prFiles, mainRootInputs }) {
   if (fullPlan === null || fullPlan === undefined) return [false, 'the CI impact plan could not be built'];
-  if (fullPlan.full) return [false, `CI plans the full lanes: ${fullPlan.reason}`];
-  if (!behind) return [true, 'CI plans affected lanes only'];
+  if (fullPlan.full) return fullPlanCoverage({ reason: fullPlan.reason, containsMain, isDraft, checks, lock });
+  if (containsMain !== false) return [true, 'CI plans affected lanes only'];
   if (!Array.isArray(mainRootInputs)) return [false, 'the root inputs main changed could not be read'];
   const roots = [...rootInputs(prFiles ?? []), ...mainRootInputs];
   return roots.length === 0
     ? [true, 'CI plans affected lanes only, and neither side changed a root input']
     : [false, `its head is behind main and ${roots.slice(0, 3).join(', ')} changed, which every lane reads (merge origin/main into the branch to go direct)`];
+}
+
+/** A full plan goes direct only on its own run over the tree that lands, with no train to land under. */
+function fullPlanCoverage({ reason, containsMain, isDraft, checks, lock }) {
+  const full = `CI plans the full lanes (${reason})`;
+  if (containsMain === false) return [false, `${full}, and its head is behind main`];
+  if (containsMain !== true) return [false, `${full}, and whether its head contains main could not be read`];
+  if (!checks) return [false, `${full}, and its checks could not be read`];
+  if (isDraft === true) return [false, `${full}, and it is a draft, which runs nothing until it is marked ready; the train runs them once`];
+  if (isDraft !== false) return [false, `${full}, and whether it is a draft could not be read`];
+  // A ready head's run may not report a required context yet; a skipped one declined this head.
+  if (checks.skipped.length > 0) return [false, `${full}, and its own run skipped this head; the train runs them once`];
+  if (!lock || lock.state === 'unknown' || lock.state === 'unreadable') return [false, `${full}, and the landing lock could not be read`];
+  if (lock.state !== 'free') return [false, `${full}, and a train is in flight or about to be cut`];
+  return [true, `${full}, and its own run covers the tree that lands: its head contains main and no train is in flight`];
 }
 
 function sharedTestsRule({ containsMain, prFiles, mainFiles, sharedTests }) {

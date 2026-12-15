@@ -255,7 +255,7 @@ export function conduct({ deps, args, requiredContexts, token, force = false, de
           rebuilds.set(key, count);
           if (count <= MAX_REBUILDS) headSplits = [head.numbers];
           else if (head.numbers.length > 1) headSplits = splitTrain(head.numbers);
-          else eject(deps, head.numbers[0], ejectComment({ reason: `main kept moving into its files; ${MAX_REBUILDS} rebuilds did not settle` }));
+          else eject(deps, head.numbers[0], ejectComment({ reason: `${result.reason}, ${MAX_REBUILDS + 1} times in a row; rebuilding did not settle` }));
         }
         splits = requeueAfterDiscard({ splits, headSplits, discarded });
         if (result.outcome === 'abort') return stop(result.reason);

@@ -1,0 +1,36 @@
+# Deletes the Rust caches on main that a newer entry of the same restore key (job and environment)
+# replaced, so GitHub's 10 GB limit never evicts an entry a job still wants
+# (`scripts/ci/prune-superseded-caches.mjs`).
+name: Cache prune
+
+on:
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: cache-prune
+  cancel-in-progress: false
+
+jobs:
+  prune:
+    name: Delete superseded Rust caches
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    # Deleting a cache needs `actions: write`; the job runs only main's copy of one script, which
+    # reads the cache list and deletes the superseded rows, and nothing else.
+    permissions:
+      actions: write
+      contents: read
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          sparse-checkout: scripts/ci
+          persist-credentials: false
+      - name: Delete superseded Rust caches
+        run: node scripts/ci/prune-superseded-caches.mjs --repo="$GITHUB_REPOSITORY" --apply
+        env:
+          GH_TOKEN: ${{ github.token }}

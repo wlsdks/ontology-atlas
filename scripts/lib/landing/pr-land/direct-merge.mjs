@@ -39,6 +39,15 @@ function mainRootInputs(deps, base, mainFiles) {
   return packageScriptChange(read(base), read('origin/main')) ? roots.filter((path) => path !== 'package.json') : roots;
 }
 
+/** The CI impact plan of `git diff --name-status` rows, or `null` when they could not be read. */
+export function impactPlanOf(changes) {
+  if (!Array.isArray(changes)) return null;
+  return buildImpactPlan({
+    files: changes.filter((change) => change.status !== 'D').map((change) => change.path),
+    deletedFiles: changes.filter((change) => change.status === 'D').map((change) => change.path),
+  });
+}
+
 /**
  * Run the tests the head shares with `main`, or reuse a proof. `proofs` maps `<main>:<head>` to a
  * result; after a pass on an older `main`, only what `main` changed since then can break it.
@@ -93,15 +102,12 @@ export function evaluateFastPath({ pr, deps, requiredContexts, allowFailing = []
       if (mainFiles) mainRoots = mainRootInputs(deps, base, mainFiles);
       if (changes) {
         prFiles = changes.map((change) => change.path);
-        fullPlan = buildImpactPlan({
-          files: changes.filter((change) => change.status !== 'D').map((change) => change.path),
-          deletedFiles: changes.filter((change) => change.status === 'D').map((change) => change.path),
-        });
+        fullPlan = impactPlanOf(changes);
       }
     }
   }
   const lock = readLockState(deps);
-  const inputs = { checks, other, mergeClean, containsMain, prFiles, mainFiles, lock, fullPlan, mainRootInputs: mainRoots };
+  const inputs = { checks, other, mergeClean, containsMain, isDraft: pr.isDraft, prFiles, mainFiles, lock, fullPlan, mainRootInputs: mainRoots };
   let verdict = fastPathEligibility(inputs);
   if (needsSharedTests(verdict) && mainSha) {
     const key = `${mainSha}:${sha}`;
