@@ -11,7 +11,7 @@ import type { VaultManifest, VaultOntologyDerivation } from "@/entities/docs-vau
 import { deriveOntologyFromVault } from "@/entities/docs-vault/lib/derive-ontology-from-vault";
 import { buildLocalManifest } from "@/entities/docs-vault/lib/local-manifest/build-local-manifest";
 import { isContainmentRelation } from "@/entities/knowledge-graph";
-import { decodeFlatLayoutReply, encodeFlatLayoutRequest } from "@/shared/lib/open-vault/flat-layout-wire";
+import { decodeFlatLayoutReply, encodeFlatLayoutRequest, type FlatLayoutRequest, type FlatLayoutWireModel } from "@/shared/lib/open-vault/flat-layout-wire";
 import { frozenVaultDerivation } from "@/tests/fixtures/map-vault/frozen-vault";
 import { MemoryVault } from "@/tests/helpers/memory-vault";
 
@@ -32,7 +32,7 @@ import {
   type TreeInputEdge,
   type TreeInputNode,
 } from "../model/containment-tree";
-import type { FittedLayout, FlatGraphFrame, RememberedPins } from "./flat-graph-shapes";
+import type { FittedLayout, FlatGraphFrame, FlatGraphTitle, RememberedPins } from "./flat-graph-shapes";
 import { fromFlatLayoutReply, toFlatLayoutRequest } from "./flat-layout-request";
 import { layoutFlatGraph } from "./layout";
 import { domainTitleBlocks, hubBlockReachPx } from "./names/titles";
@@ -258,6 +258,71 @@ function expectSamePicture(name: string, typescript: FittedLayout, rust: FittedL
     expect(Math.abs(footprint - c.footprint) / parity.unit, `${name}: ${c.domainId} footprint`).toBeLessThanOrEqual(TIGHT_LARGEST);
   }
 }
+
+/**
+ * Requests the `/sample` writer sent for the storefront sample at four English window sizes, with
+ * title widths as Chromium measured them. Each frame keeps its request bytes (`*.request.bin`, what
+ * Rust reads), the same request as JSON with Maps as entry arrays, and the TypeScript layout's
+ * reply in Node, which the Rust goldens (`src-tauri/crates/map-layout/tests/golden_layout.rs`,
+ * `the_sample_at_*`) compare against.
+ */
+const SAMPLE_FRAMES = ["en-1366x768", "en-1024x768", "en-1470x956", "en-768x1024"] as const;
+const SAMPLE_FRAMES_DIR = join(ROOT, "tests/fixtures/flat-layout-sample-frames");
+
+type Entries<T> = [string, T][];
+interface SampleFrameFixture {
+  request: Omit<FlatLayoutRequest, "frame" | "pins"> & {
+    frame: { areaPx: { width: number; height: number }; titles: Entries<FlatGraphTitle>; compactTitles: Entries<FlatGraphTitle>; capDiscPx: number; hubPx: number };
+    pins: null;
+  };
+  typescript: { positions: [string, number, number][] };
+}
+
+/** A dial model holding only what a layout request carries; labels are the ids. O(D + C + flows). */
+function dialModelOfRequest(model: FlatLayoutWireModel): DialModel {
+  const domainOf = new Map<string, string>();
+  const domains = model.domains.map((d) => {
+    for (const id of d.capabilityIds) domainOf.set(id, d.id);
+    return { id: d.id, label: d.id, capabilityIds: [...d.capabilityIds], directElementIds: [...d.directElementIds], elementCount: d.directElementIds.length };
+  });
+  const capabilities = model.capabilities.map((c) => ({ id: c.id, label: c.id, domainId: domainOf.get(c.id) ?? "", elementIds: [...c.elementIds], needsAcross: 0, usedAcross: 0 }));
+  const flows = model.flows.map((f) => ({ key: `${f.a}|${f.b}`, a: f.a, b: f.b, ab: f.total, ba: 0, total: f.total, relatesOnly: false }));
+  return {
+    projectId: model.projectId,
+    projectLabel: model.projectId ?? "",
+    domains,
+    domainById: new Map(domains.map((d) => [d.id, d])),
+    capabilityById: new Map(capabilities.map((c) => [c.id, c])),
+    domainOf,
+    capabilityOf: new Map(capabilities.map((c) => [c.id, c.domainId])),
+    flows,
+    flowByKey: new Map(flows.map((f) => [f.key, f])),
+    capabilityDependencies: [...model.capabilityDependencies],
+    capabilityRelates: [],
+    orphanIds: [...model.orphanIds],
+    dependents: new Map(),
+  };
+}
+
+describe("the Rust layout places the /sample frames where the TypeScript layout does", () => {
+  it.each(SAMPLE_FRAMES)("the storefront sample at %s", (name) => {
+    const bytes = new Uint8Array(readFileSync(join(SAMPLE_FRAMES_DIR, `${name}.request.bin`)));
+    const { request, typescript: stored } = JSON.parse(readFileSync(join(SAMPLE_FRAMES_DIR, `${name}.json`), "utf8")) as SampleFrameFixture;
+    const f = request.frame;
+    const frame: FlatGraphFrame = { areaPx: f.areaPx, titles: new Map(f.titles), compactTitles: new Map(f.compactTitles), capDiscPx: f.capDiscPx, hubPx: f.hubPx };
+    const encoded = encodeFlatLayoutRequest({ ...request, frame });
+    expect(encoded.bytes, `${name}: the JSON is the stored request`).toEqual(bytes);
+
+    const typescript = layoutFlatGraph(dialModelOfRequest(request.model), request.order, request.tokens, null, frame);
+    const kept = parityOf(typescript, { ...typescript, positions: new Map(stored.positions.map(([id, x, y]) => [id, { x, y }])) });
+    expect(kept.p95, `${name}: the stored TypeScript reply the Rust golden reads is today's`).toBeLessThanOrEqual(TIGHT_P95);
+    expect(kept.largest, `${name}: the stored TypeScript reply the Rust golden reads is today's`).toBeLessThanOrEqual(TIGHT_LARGEST);
+
+    const reply = decodeFlatLayoutReply(askLayoutProgramSync(bytes), encoded.ids);
+    expect(reply.outcome, "Rust answered with the seeded placement").toBe("settled");
+    expectSamePicture(name, typescript, fromFlatLayoutReply(reply));
+  });
+});
 
 describe("the Rust layout places today's inputs where the TypeScript layout does", () => {
   const repo = derivationModel(frozenVaultDerivation());
