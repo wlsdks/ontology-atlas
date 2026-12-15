@@ -13,7 +13,7 @@ import { readFile, readdir, stat } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { importTypeScriptModule } from "../lib/import-typescript-module.mjs";
-import { parseFrontmatter } from "../lib/parse-frontmatter.mjs";
+import { parseFrontmatter } from "../../src/shared/lib/vault-document/frontmatter-codec.mjs";
 import { inspectMergedUids, nodeUidIssue } from "../lib/vault/node-uid.mjs";
 /*
  * The body half is the app's own `meaningFindings`, imported rather than reimplemented: this lane

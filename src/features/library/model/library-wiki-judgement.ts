@@ -1,6 +1,6 @@
 import type { WikiNodeIndex } from "@/shared/lib/library/wiki-page-schema";
 import { wikiFolderJudgement, wikiPageProblems, type WikiPageFacts } from "@/shared/lib/library/wiki-folder";
-import { aggregateWikiFindings, type WikiReport } from "@/shared/lib/library/wiki-report.mjs";
+import { aggregateWikiFindings, type WikiReport } from "@/shared/lib/library/wiki-report";
 import { mergeWikiVerdict, type WikiProblemLike } from "./merge-wiki-verdict";
 
 export interface LibraryWikiVerdict {
