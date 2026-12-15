@@ -71,7 +71,7 @@ export function sampleLayoutModelDigest(request: FlatLayoutRequest): string {
 
 /**
  * How much a difference in height counts against one in width when picking a frame. Measured on
- * 13 windows without a frame in four locales: today's map stays nearest the frame of nearest height.
+ * 13 windows in four locales against the per-window layout: a map stays nearest the frame of nearest height.
  */
 const HEIGHT_WEIGHT = 2;
 
