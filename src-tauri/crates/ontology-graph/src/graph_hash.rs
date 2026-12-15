@@ -152,7 +152,7 @@ fn hash_list<T: Sync>(
 
 #[cfg(test)]
 mod tests {
-    #![allow(
+    #![expect(
         clippy::disallowed_methods,
         reason = "the tests plant the files of a vault, which the document cache then reads"
     )]

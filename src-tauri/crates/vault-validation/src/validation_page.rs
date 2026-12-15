@@ -342,10 +342,11 @@ fn split_repeated_remedies(problems: &[Problem]) -> (Vec<Problem>, HashMap<&'sta
     }
     let mut remedies: HashMap<&'static str, String> = HashMap::new();
     for (code, seen) in &shared {
-        if let [(guidance, count)] = seen.as_slice() {
-            if *count >= 2 && total.get(code) == Some(count) {
-                remedies.insert(code, guidance.replace(OWN_SLUG, "<slug>"));
-            }
+        if let [(guidance, count)] = seen.as_slice()
+            && *count >= 2
+            && total.get(code) == Some(count)
+        {
+            remedies.insert(code, guidance.replace(OWN_SLUG, "<slug>"));
         }
     }
     let kept = problems
@@ -784,9 +785,11 @@ mod tests {
         let brief = serde_json::to_value(brief_validation(&frame, &list)).expect("serializes");
         assert_eq!(brief["problems"].as_array().map(Vec::len), Some(3));
         assert_eq!(brief["nextCall"]["arguments"]["offset"], 3);
-        assert!(brief["summary"]["byCode"]["path-drift"]
-            .get("files")
-            .is_none());
+        assert!(
+            brief["summary"]["byCode"]["path-drift"]
+                .get("files")
+                .is_none()
+        );
         assert_eq!(brief["coverage"]["abilities"]["unplaced"], 12);
     }
 }

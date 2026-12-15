@@ -72,8 +72,8 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_cancellation_takes_effect_before_the_handler_starts_and_while_it_waits_but_not_while_it_runs(
-    ) {
+    fn a_cancellation_takes_effect_before_the_handler_starts_and_while_it_waits_but_not_while_it_runs()
+     {
         let queued = Cancellation::default();
         queued.cancel();
         assert!(queued.took_effect());

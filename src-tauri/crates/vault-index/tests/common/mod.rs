@@ -1,12 +1,19 @@
-#![allow(dead_code)]
-#![allow(clippy::unwrap_used, clippy::indexing_slicing, clippy::panic)]
+#![allow(
+    dead_code,
+    reason = "each test file that shares this module uses a different part of it"
+)]
+#![expect(
+    clippy::unwrap_used,
+    clippy::indexing_slicing,
+    reason = "a helper outside a test fails the test that called it"
+)]
 
 pub mod walk;
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
-use vault_index::{canonical_vault_root, index_dir, Searcher};
+use vault_index::{Searcher, canonical_vault_root, index_dir};
 
 /// Every test in this binary shares one index root; each vault gets its own folder under it. The
 /// root is made with the first live vault and removed with the last, so a run leaves no folder
@@ -20,7 +27,13 @@ fn index_root() -> &'static Path {
             .tempdir()
             .unwrap()
             .keep();
-        std::env::set_var(vault_index::INDEX_DIR_OVERRIDE_ENV, &root);
+        // SAFETY: tests run on several threads, so this relies on who reads the environment
+        // meanwhile. The index (and SQLite, the only C code here that reads the environment)
+        // is reached only through a `TempVault`, whose constructor waits on this `OnceLock`
+        // until the write returns. std's own reads (the temporary folder, a spawned process)
+        // take the lock `set_var` takes. The crate takes the folder from the environment, so
+        // there is no parameter to pass it through instead.
+        unsafe { std::env::set_var(vault_index::INDEX_DIR_OVERRIDE_ENV, &root) };
         root
     })
 }

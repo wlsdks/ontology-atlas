@@ -277,9 +277,8 @@ pub(crate) fn survey_findings(
 
 #[cfg(test)]
 mod tests {
-    #![allow(
+    #![expect(
         clippy::disallowed_methods,
-        clippy::indexing_slicing,
         reason = "a test plants the repository and the vault the findings read"
     )]
 
@@ -498,7 +497,9 @@ mod tests {
                 &[],
                 &[(
                     "projects/shop.md".to_string(),
-                    format!("---\nkind: project\ntitle: Shop\n---\nA shop.\n\n## Uncertainty\n\n- {summary}\n"),
+                    format!(
+                        "---\nkind: project\ntitle: Shop\n---\nA shop.\n\n## Uncertainty\n\n- {summary}\n"
+                    ),
                 )],
             )
         };

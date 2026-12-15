@@ -3,7 +3,7 @@
 //! or shallower, trailing blank lines left off.
 
 use crate::file_outline::{OutlineDeclaration, OutlineKind};
-use crate::source_lines::{indent_at, Lines};
+use crate::source_lines::{Lines, indent_at};
 
 /// Which neighbours end a declaration.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

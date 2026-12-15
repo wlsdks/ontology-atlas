@@ -4,7 +4,7 @@
 
 mod support;
 
-use ontology_graph::{compile, IdentityFault};
+use ontology_graph::{IdentityFault, compile};
 use support::{plant, uid};
 
 const TIES: usize = 60;

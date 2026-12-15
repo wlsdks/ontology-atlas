@@ -2,7 +2,7 @@
 //! (`list_concepts` `census`, `validate_vault` `summary`) so an agent is told of notes it was not
 //! given instead of reading their absence as none. Absent when the walk read every note.
 
-use confined_files::{WalkNotice, WalkPartial, VAULT_WALK_MAX_DEPTH, VAULT_WALK_MAX_ENTRIES};
+use confined_files::{VAULT_WALK_MAX_DEPTH, VAULT_WALK_MAX_ENTRIES, WalkNotice, WalkPartial};
 use serde::Serialize;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]

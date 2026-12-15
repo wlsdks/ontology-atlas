@@ -6,7 +6,7 @@ use std::collections::BTreeSet;
 use std::path::Path;
 
 use confined_files::VaultRoot;
-use organization_documents::{organization_report, read_folder, Basis, FolderRead};
+use organization_documents::{Basis, FolderRead, organization_report, read_folder};
 
 fn fixture_folder() -> FolderRead {
     let folder_path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/folder");

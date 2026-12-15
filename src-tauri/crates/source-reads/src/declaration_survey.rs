@@ -9,7 +9,7 @@
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 
-use crate::import_bindings::{language_of, segment_suffixes, stems_of, Imports, Spec};
+use crate::import_bindings::{Imports, Spec, language_of, segment_suffixes, stems_of};
 use crate::posix_path::dirname;
 use crate::product_index::{DeclarationRow, ProductIndex};
 

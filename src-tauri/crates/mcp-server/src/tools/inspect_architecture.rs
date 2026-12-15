@@ -3,10 +3,10 @@
 
 use std::path::Path;
 
-use project_source::{inspect_project_source, SourceKind};
+use project_source::{SourceKind, inspect_project_source};
 use source_scan::{
-    build_architecture_brief, find_architecture_profiles, read_git_source_state,
     ArchitectureProfile, GitSourceState, ImportScanOptions, MeasuredStamp, ProfileDocument,
+    build_architecture_brief, find_architecture_profiles, read_git_source_state,
 };
 
 use super::argument_checks::{optional_non_blank_text, optional_positive_integer};
@@ -20,7 +20,7 @@ use crate::surface::Surface;
 
 const MAX_FILES_MAX: f64 = 50_000.0;
 
-#[allow(
+#[expect(
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
     reason = "the number was checked to be a whole number between one and its maximum"

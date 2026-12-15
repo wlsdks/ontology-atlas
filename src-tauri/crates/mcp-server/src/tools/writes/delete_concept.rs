@@ -3,10 +3,10 @@
 //! it only says what it would do.
 
 use confined_files::PlanEntry;
-use vault_document::{summary_excerpt, AmbiguousReferences, Backlink, ReferrerTable, VaultNames};
+use vault_document::{AmbiguousReferences, Backlink, ReferrerTable, VaultNames, summary_excerpt};
 use vault_edit::{NodeFields, Setting, SourceDocument};
 
-use super::answer_fields::{output, Fields};
+use super::answer_fields::{Fields, output};
 use super::concept_effect::effect;
 use super::expected_mtime::require_current;
 use super::patch_document::source_refusal;
@@ -14,7 +14,7 @@ use super::referrer_rewrites::entered;
 use super::slug_refusal::slug_refusal;
 use super::vault_view::VaultView;
 use super::write_aftermath::{counts_after, post_write_maintenance};
-use super::write_gates::{require_not_reserved, PreviewState};
+use super::write_gates::{PreviewState, require_not_reserved};
 use crate::arguments::Arguments;
 use crate::audit::{ActivityContent, ShareMeasure, WriteDone, WriteRecord};
 use crate::error::ToolError;
@@ -94,7 +94,9 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
             Vec::new()
         };
         let message = if count > 0 {
-            format!("dry-run — {count} backlinks point here, so confirm:true alone is refused. Pass force:true as well to push through.")
+            format!(
+                "dry-run — {count} backlinks point here, so confirm:true alone is refused. Pass force:true as well to push through."
+            )
         } else {
             "dry-run — pass confirm:true to delete it for real.".to_string()
         };

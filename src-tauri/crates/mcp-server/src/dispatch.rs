@@ -6,7 +6,7 @@
 //! argument that holds half of a surrogate pair is refused by name before any handler sees it. A
 //! handler that panics is caught here: the call is one failed answer and the session goes on.
 
-use std::panic::{catch_unwind, AssertUnwindSafe};
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Arc;
 
 use answer_format::json::quote;
@@ -181,12 +181,12 @@ pub fn call_tool(
     };
     // A retired tool still answers, so an agent following older instructions keeps working, with
     // a note naming its replacement. A failure carries no note.
-    if let Some(replacement) = surface.retired_replacement(name) {
-        if !result.is_failure() {
-            result.push_note(format!(
+    if let Some(replacement) = surface.retired_replacement(name)
+        && !result.is_failure()
+    {
+        result.push_note(format!(
                 "{name} is retired from tools/list and will be removed; its replacement is {replacement}."
             ));
-        }
     }
     result
 }
@@ -257,7 +257,9 @@ fn record_audit(
         }
         Err(payload) => {
             let detail = panic_detail(payload.as_ref());
-            eprintln!("[ontology-atlas-mcp] audit line not written after {name}: it stopped unexpectedly: {detail}");
+            eprintln!(
+                "[ontology-atlas-mcp] audit line not written after {name}: it stopped unexpectedly: {detail}"
+            );
         }
     }
 }
@@ -384,7 +386,11 @@ mod tests {
     fn unknown_arguments_are_listed_in_the_order_sent_and_received_ones_sorted() {
         let surface = Surface::embedded();
         assert_eq!(
-            message(normalize_tool_arguments(surface, arguments(r#"{"b":1,"2":2,"1":3}"#), "list_kinds")),
+            message(normalize_tool_arguments(
+                surface,
+                arguments(r#"{"b":1,"2":2,"1":3}"#),
+                "list_kinds"
+            )),
             "Unknown arguments for list_kinds: \"b\", \"2\", \"1\". Allowed arguments: no arguments. Received arguments: 1, 2, b."
         );
     }
@@ -403,9 +409,11 @@ mod tests {
         let refused =
             normalize_tool_arguments(surface, call, "list_concepts").expect_err("refused");
         assert_eq!(refused.code(), crate::error::ErrorCode::InvalidArguments);
-        assert!(refused
-            .message()
-            .starts_with("Argument \"kind\" holds half of a surrogate pair"));
+        assert!(
+            refused
+                .message()
+                .starts_with("Argument \"kind\" holds half of a surrogate pair")
+        );
     }
 
     #[test]

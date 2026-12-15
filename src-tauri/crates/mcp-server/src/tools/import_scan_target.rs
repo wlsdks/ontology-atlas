@@ -4,10 +4,10 @@
 use std::path::Path;
 
 use confined_files::{
-    confined_source_reads_enabled, DiskSource, EntryKind, ScanRoots, SnapshotError, SnapshotSource,
-    SourceFiles, SourceRoot, SourceSnapshot,
+    DiskSource, EntryKind, ScanRoots, SnapshotError, SnapshotSource, SourceFiles, SourceRoot,
+    SourceSnapshot, confined_source_reads_enabled,
 };
-use source_scan::{scan_imports, ImportScan, ImportScanOptions, SOURCE_FILE_MAX_BYTES};
+use source_scan::{ImportScan, ImportScanOptions, SOURCE_FILE_MAX_BYTES, scan_imports};
 
 use crate::dispatch::CallContext;
 use crate::error::ToolError;

@@ -20,7 +20,7 @@ use super::graph_summary::top_hub_ids;
 use super::health::HealthCheck;
 use super::outside_checks::AttentionAction;
 use super::workspace_brief::{
-    workspace_brief_of, BriefHealth, BriefSummary, NextAction, ProjectMaps,
+    BriefHealth, BriefSummary, NextAction, ProjectMaps, workspace_brief_of,
 };
 use crate::compiled_graph::{CompiledGraph, NodeId};
 use crate::query::operation_defaults::AGENT_BRIEF_LIMIT;

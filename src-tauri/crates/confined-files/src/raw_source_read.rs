@@ -8,7 +8,7 @@
 //!
 //! The read itself is [`crate::confined_file_read`], shared with a repository's files.
 
-use crate::confined_file_read::{read_confined_file, ConfinedRefusal};
+use crate::confined_file_read::{ConfinedRefusal, read_confined_file};
 use crate::plain_parts::{PlainParts, PlainPartsRefusal};
 use crate::private_names::{is_credential_name, is_hidden_name};
 use crate::slug_rules::VAULT_SOURCES_DIR;
@@ -40,7 +40,9 @@ pub enum RawSourcePathRefusal {
     /// `plan.docx`, a second file behind the first), a NUL, or a reserved device name (`CON`, `PRN`,
     /// `AUX`, `NUL`, `COM1` to `COM9`, `LPT1` to `LPT9`, in any letter case and with any extension,
     /// which Windows opens as the device and not as a file).
-    #[error("`{path}` has a part that is not a file name on Windows (a `:`, a NUL or a device name such as CON or COM1)")]
+    #[error(
+        "`{path}` has a part that is not a file name on Windows (a `:`, a NUL or a device name such as CON or COM1)"
+    )]
     NotAFileName { path: String },
 }
 

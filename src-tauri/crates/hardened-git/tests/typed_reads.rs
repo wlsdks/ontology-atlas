@@ -4,7 +4,8 @@
 
 #![allow(
     dead_code,
-    reason = "the support module is shared with the other test file"
+    reason = "the support module is shared with other test files, and which of its parts this \
+              file leaves unused differs by platform"
 )]
 
 mod support;
@@ -14,7 +15,7 @@ use std::path::Path;
 use hardened_git::{
     BlobAt, ChangeKind, CommitId, GitReadError, GitRunError, HeadState, RepoPath, Repository,
 };
-use support::{commit_note, isolated_environment, new_repository, plain_git, TempDir};
+use support::{TempDir, commit_note, isolated_environment, new_repository, plain_git};
 
 fn repository(path: &Path) -> Repository {
     Repository::at(path).with_environment(isolated_environment())

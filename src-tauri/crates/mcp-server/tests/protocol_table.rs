@@ -2,7 +2,7 @@
 //! standard input and output. Each expectation was recorded from the JavaScript server; the
 //! differential goldens (`tests/differential/goldens/shell`) hold its whole answers.
 
-#![allow(
+#![expect(
     clippy::disallowed_methods,
     clippy::disallowed_types,
     reason = "these tests start the program and read and plant the files a write leaves"
@@ -12,7 +12,7 @@ mod support;
 
 use std::time::Duration;
 
-use support::{call, initialize, ping, request, run_to_end, Live};
+use support::{Live, call, initialize, ping, request, run_to_end};
 
 fn rust(environment: &[(&str, &str)], input: &str) -> support::Run {
     run_to_end(environment, input.as_bytes())
@@ -45,13 +45,15 @@ fn a_request_before_initialize_is_answered_as_after() {
         &format!("{}{}", request(1, "tools/list", "{}"), ping(2)),
     );
     assert_eq!(run.lines.len(), 2);
-    assert!(run
-        .lines
-        .iter()
-        .any(|line| line.starts_with("{\"result\":{\"tools\":[{\"name\":\"connection_info\"")));
-    assert!(run
-        .lines
-        .contains(&"{\"result\":{},\"jsonrpc\":\"2.0\",\"id\":2}".to_string()));
+    assert!(
+        run.lines
+            .iter()
+            .any(|line| line.starts_with("{\"result\":{\"tools\":[{\"name\":\"connection_info\""))
+    );
+    assert!(
+        run.lines
+            .contains(&"{\"result\":{},\"jsonrpc\":\"2.0\",\"id\":2}".to_string())
+    );
 }
 
 #[test]
@@ -174,7 +176,9 @@ fn an_unknown_method_is_not_found_whatever_the_spec_says_of_it() {
         let run = rust(&[], &request(2, method, "{}"));
         assert_eq!(
             run.lines,
-            ["{\"jsonrpc\":\"2.0\",\"id\":2,\"error\":{\"code\":-32601,\"message\":\"Method not found\"}}"],
+            [
+                "{\"jsonrpc\":\"2.0\",\"id\":2,\"error\":{\"code\":-32601,\"message\":\"Method not found\"}}"
+            ],
             "{method}"
         );
     }
@@ -213,7 +217,11 @@ fn initialize_and_tools_list_with_the_wrong_parameter_types_are_internal_errors_
         &[],
         &format!(
             "{}{}",
-            request(1, "initialize", "{\"protocolVersion\":5,\"capabilities\":{},\"clientInfo\":{\"name\":\"t\",\"version\":\"1\"}}"),
+            request(
+                1,
+                "initialize",
+                "{\"protocolVersion\":5,\"capabilities\":{},\"clientInfo\":{\"name\":\"t\",\"version\":\"1\"}}"
+            ),
             request(2, "tools/list", "{\"cursor\":5}")
         ),
     );
@@ -407,9 +415,10 @@ fn a_line_longer_than_the_buffer_ends_the_session_without_a_panic() {
         "x".repeat(11 * 1024 * 1024)
     );
     let run = rust(&[], &format!("{}{long}{}", ping(5), ping(6)));
-    assert!(run
-        .lines
-        .contains(&"{\"result\":{},\"jsonrpc\":\"2.0\",\"id\":5}".to_string()));
+    assert!(
+        run.lines
+            .contains(&"{\"result\":{},\"jsonrpc\":\"2.0\",\"id\":5}".to_string())
+    );
     assert!(
         !run.lines.iter().any(|line| line.ends_with("\"id\":6}")),
         "nothing is read after the cut"

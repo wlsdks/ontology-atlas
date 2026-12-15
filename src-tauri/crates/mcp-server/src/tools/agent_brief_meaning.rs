@@ -2,9 +2,9 @@
 //! that performs its next action, and the meaning assessment judged against the brief's own
 //! structural readiness. Read from the same context `health` judges a project's meaning from.
 
-use answer_format::json::{to_raw, RawJson};
+use answer_format::json::{RawJson, to_raw};
 use ontology_graph::ProjectMeaningAttachment;
-use project_meaning::{read_meaning_assessment, AssessedProject, SourceFacts};
+use project_meaning::{AssessedProject, SourceFacts, read_meaning_assessment};
 use serde::Serialize;
 
 use super::project_meaning_context::ProjectMeaningContext;

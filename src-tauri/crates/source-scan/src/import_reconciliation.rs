@@ -459,7 +459,9 @@ pub fn summarize_reconciliation(
         not_judgeable_by_imports: unjudgeable,
         unresolved_imports: unresolved_count,
         hint: if parts.is_empty() {
-            format!("code import graph and vault depends_on edges are in sync ({shared} shared, no drift).")
+            format!(
+                "code import graph and vault depends_on edges are in sync ({shared} shared, no drift)."
+            )
         } else {
             format!("{}.", parts.join("; "))
         },
@@ -553,9 +555,11 @@ mod tests {
         );
         assert_eq!(found.not_judgeable_by_imports[0].unreadable, ["native"]);
         let summary = summarize_reconciliation(&found, 0);
-        assert!(summary
-            .hint
-            .starts_with("1 import-backed candidate(s) are missing"));
+        assert!(
+            summary
+                .hint
+                .starts_with("1 import-backed candidate(s) are missing")
+        );
     }
 
     #[test]

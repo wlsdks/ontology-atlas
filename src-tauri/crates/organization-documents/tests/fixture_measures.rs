@@ -6,7 +6,7 @@ use std::collections::BTreeSet;
 use std::path::Path;
 
 use confined_files::VaultRoot;
-use organization_documents::{organization_measures, read_folder, FolderRead};
+use organization_documents::{FolderRead, organization_measures, read_folder};
 
 const TODAY: &str = "2026-12-20";
 
@@ -55,10 +55,12 @@ fn between_them_the_fixtures_goals_give_every_verdict_and_every_caution() {
         measures.iter().flat_map(|measure| path(measure)).collect()
     };
     let verdicts = kinds(&|measure| {
-        vec![measure["verdict"]["kind"]
-            .as_str()
-            .unwrap_or_default()
-            .to_string()]
+        vec![
+            measure["verdict"]["kind"]
+                .as_str()
+                .unwrap_or_default()
+                .to_string(),
+        ]
     });
     let cautions = kinds(&|measure| {
         measure["cautions"]

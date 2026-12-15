@@ -4,7 +4,7 @@
 //! parts arrive as [`PlainParts`], so none is empty, `.`, `..`, absolute or a Windows device name.
 //! The read itself is [`crate::confined_file_read`], shared with the vault's raw sources.
 
-use crate::confined_file_read::{read_confined_file, ConfinedRefusal};
+use crate::confined_file_read::{ConfinedRefusal, read_confined_file};
 use crate::plain_parts::PlainParts;
 use crate::scan_root::SourceRoot;
 use crate::stable_read::FileStamp;

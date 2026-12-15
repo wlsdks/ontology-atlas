@@ -2,7 +2,8 @@
 name = "document-absorption"
 version = "0.1.0"
 description = "The plan for absorbing a rules document into typed vault nodes: split at headings, classify, flag instruction hijacks, and write the slim pointer that replaces the source"
-edition = "2021"
+edition.workspace = true
+rust-version.workspace = true
 license = "MIT"
 publish = false
 

@@ -4,14 +4,14 @@
 //! it was seen, so a row never pairs a value with a later version of its file.
 
 use crate::lifecycle::{
-    create_index_dir, delete_locked, deletions, is_damage, lock_writer, open_store_reader,
-    open_store_writer, set_aside_file, write_meta, Store, META_LAST_USED_MS, ROWS_FILE,
+    META_LAST_USED_MS, ROWS_FILE, Store, create_index_dir, delete_locked, deletions, is_damage,
+    lock_writer, open_store_reader, open_store_writer, set_aside_file, write_meta,
 };
 use crate::stamps::{is_racy, now_ns};
-use crate::{canonical_vault_root, index_dir, stat_all, Error, Result, Stamp};
+use crate::{Error, Result, Stamp, canonical_vault_root, index_dir, stat_all};
 use miniz_oxide::deflate::compress_to_vec;
 use miniz_oxide::inflate::decompress_to_vec_with_limit;
-use rusqlite::{params, Connection};
+use rusqlite::{Connection, params};
 use std::collections::HashSet;
 use std::io;
 use std::path::Path;
@@ -273,11 +273,11 @@ fn answer<A: Answers>(
                 let read_at_ns: i64 = row.get(3)?;
                 if stored == stamp && !is_racy(stamp.mtime_ns, read_at_ns) {
                     let packed = row.get_ref(4)?.as_bytes()?;
-                    if let Ok(value) = decompress_to_vec_with_limit(packed, VALUE_MAX_BYTES) {
-                        if is_value(&value) {
-                            answers.hit(index, &value);
-                            continue;
-                        }
+                    if let Ok(value) = decompress_to_vec_with_limit(packed, VALUE_MAX_BYTES)
+                        && is_value(&value)
+                    {
+                        answers.hit(index, &value);
+                        continue;
                     }
                 }
             }
@@ -440,10 +440,9 @@ fn write(
         let keep: HashSet<&str> = retain.iter().map(String::as_str).collect();
         let listed: Vec<String> = {
             let mut statement = tx.prepare("SELECT path FROM rows WHERE namespace = ?1")?;
-            let paths = statement
+            statement
                 .query_map([namespace], |row| row.get::<_, String>(0))?
-                .collect::<rusqlite::Result<Vec<_>>>()?;
-            paths
+                .collect::<rusqlite::Result<Vec<_>>>()?
         };
         let mut delete =
             tx.prepare_cached("DELETE FROM rows WHERE namespace = ?1 AND path = ?2")?;

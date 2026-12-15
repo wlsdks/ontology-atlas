@@ -1,7 +1,7 @@
 //! `compile_ontology`: the nodes, edges and issues of the vault as one graph, a summary of it by
 //! default and its arrays when they are asked for.
 
-use ontology_graph::{compile_answer, CompileRequest, COMPILE_PAGE_MAX};
+use ontology_graph::{COMPILE_PAGE_MAX, CompileRequest, compile_answer};
 
 use super::argument_checks::{
     optional_boolean, optional_non_negative_integer, optional_positive_integer,
@@ -11,7 +11,7 @@ use crate::arguments::Arguments;
 use crate::dispatch::CallContext;
 use crate::error::ToolError;
 
-#[allow(
+#[expect(
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
     reason = "each number was checked to be a whole number that is not negative"

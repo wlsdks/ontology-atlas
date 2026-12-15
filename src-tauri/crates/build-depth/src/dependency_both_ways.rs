@@ -13,10 +13,10 @@ pub(crate) fn dependency_edges(documents: &[LoadedDocument]) -> Vec<(&str, &str)
     let mut edges = Vec::new();
     for document in documents {
         for reference in refs_of(document, &["dependencies", "depends_on"]) {
-            if let Some(provider) = resolver.resolve(reference) {
-                if provider != document.slug() {
-                    edges.push((document.slug(), provider));
-                }
+            if let Some(provider) = resolver.resolve(reference)
+                && provider != document.slug()
+            {
+                edges.push((document.slug(), provider));
             }
         }
     }

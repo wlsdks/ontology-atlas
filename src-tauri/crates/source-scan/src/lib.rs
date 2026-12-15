@@ -71,58 +71,58 @@ mod tsconfig_aliases;
 mod workspace_packages;
 
 pub use evidence_texts::{
-    read_evidence_pairs, EvidenceFiles, EvidenceReading, EvidenceRequest, MAX_EVIDENCE_PAIRS,
+    EvidenceFiles, EvidenceReading, EvidenceRequest, MAX_EVIDENCE_PAIRS, read_evidence_pairs,
 };
-pub use folder_placement::{place_folder, FolderPlacementError, PlacedFolder};
+pub use folder_placement::{FolderPlacementError, PlacedFolder, place_folder};
 pub use path_dating::{
-    date_paths, Dating, DatingCommit, WantedPath, DATING_WINDOW_COMMITS, MAX_DATED_PATHS,
+    DATING_WINDOW_COMMITS, Dating, DatingCommit, MAX_DATED_PATHS, WantedPath, date_paths,
 };
 
 pub use architecture_conformance::{
-    build_architecture_brief, evaluate_architecture_conformance, ArchitectureBrief, Conformance,
-    ConformanceStatus, MeasuredSource, MeasuredStamp, MeasuredTool,
+    ArchitectureBrief, Conformance, ConformanceStatus, MeasuredSource, MeasuredStamp, MeasuredTool,
+    build_architecture_brief, evaluate_architecture_conformance,
 };
 pub use architecture_profile::{
-    find_architecture_profiles, parse_architecture_profile, ArchitectureProfile, ProfileDocument,
+    ArchitectureProfile, ProfileDocument, find_architecture_profiles, parse_architecture_profile,
 };
-pub use bounded_parse::{parse_bounded, walk, ParseLimits, ParseRefusal, ParsedSource, Visit};
+pub use bounded_parse::{ParseLimits, ParseRefusal, ParsedSource, Visit, parse_bounded, walk};
 pub use comparable_code::comparable_code;
 pub use go_imports::GoPackageEvidence;
 pub use import_coverage::ImportCoverage;
 pub use import_delivery::{
-    choose_automatic_import_delivery, resolve_import_review_mode, CompactDelivery, Delivery,
-    DeliveryRefusal, ModeArguments, ReviewMode, AUTOMATIC_LIMIT_BYTES,
+    AUTOMATIC_LIMIT_BYTES, CompactDelivery, Delivery, DeliveryRefusal, ModeArguments, ReviewMode,
+    choose_automatic_import_delivery, resolve_import_review_mode,
 };
 pub use import_edges::{
     ExternalImport, ImportEdge, ImportKind, ImportUsage, SourceRole, UnresolvedImport,
     UnresolvedReason,
 };
 pub use import_focus::{
-    build_import_impact_focus, FocusDirection, FocusRequest, ImportImpactFocus,
-    DEFAULT_FOCUS_LIMIT, MAX_FOCUS_LIMIT,
+    DEFAULT_FOCUS_LIMIT, FocusDirection, FocusRequest, ImportImpactFocus, MAX_FOCUS_LIMIT,
+    build_import_impact_focus,
 };
 pub use import_reconciliation::{
-    reconcile_import_edges, summarize_reconciliation, Reconciliation, ReconciliationSummary,
-    VaultEdge, VaultFacts,
+    Reconciliation, ReconciliationSummary, VaultEdge, VaultFacts, reconcile_import_edges,
+    summarize_reconciliation,
 };
-pub use import_review::{build_next_relation_review, NextRelationReview};
+pub use import_review::{NextRelationReview, build_next_relation_review};
 pub use import_scan::{
-    scan_imports, ImportScan, ImportScanOptions, ModuleEdge, DEFAULT_MAX_FILES, MAX_MAX_FILES,
-    SOURCE_FILE_MAX_BYTES,
+    DEFAULT_MAX_FILES, ImportScan, ImportScanOptions, MAX_MAX_FILES, ModuleEdge,
+    SOURCE_FILE_MAX_BYTES, scan_imports,
 };
-pub use source_language::{extension_of, extension_of_file, SourceLanguage};
+pub use source_language::{SourceLanguage, extension_of, extension_of_file};
 pub use source_outline::{
-    outline_parsed, outline_signature, outline_text, Declaration, DeclarationKind, Outline,
-    OUTLINE_DECLARATION_LIMIT,
+    Declaration, DeclarationKind, OUTLINE_DECLARATION_LIMIT, Outline, outline_parsed,
+    outline_signature, outline_text,
 };
 pub use source_scan_error::{ScanErrorCode, SourceScanError};
-pub use source_stamp::{read_git_source_state, GitSourceState};
+pub use source_stamp::{GitSourceState, read_git_source_state};
 pub use source_walk::{
-    is_module_extension, list_source_files, walk_sorted, Entry, Flow, IgnoredNames, WalkLimits,
-    WalkReport, DEFAULT_IGNORE,
+    DEFAULT_IGNORE, Entry, Flow, IgnoredNames, WalkLimits, WalkReport, is_module_extension,
+    list_source_files, walk_sorted,
 };
 pub use tsconfig_aliases::is_script_config_name;
 pub use workspace_packages::{
-    declared_workspace_members, discover_declared_workspace, DeclaredMember, WorkspaceDiscovery,
-    WorkspacePackage,
+    DeclaredMember, WorkspaceDiscovery, WorkspacePackage, declared_workspace_members,
+    discover_declared_workspace,
 };

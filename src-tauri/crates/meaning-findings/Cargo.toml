@@ -2,7 +2,8 @@
 name = "meaning-findings"
 version = "0.1.0"
 description = "What a vault's nodes say that their source does not back, and the schema checks a meaning proposal is held to"
-edition = "2021"
+edition.workspace = true
+rust-version.workspace = true
 license = "MIT"
 publish = false
 

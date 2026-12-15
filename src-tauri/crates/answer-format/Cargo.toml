@@ -2,7 +2,8 @@
 name = "answer-format"
 version = "0.1.0"
 description = "Text as agents read it from the JavaScript server: UTF-16 length and cuts, whitespace and number text"
-edition = "2021"
+edition.workspace = true
+rust-version.workspace = true
 license = "MIT"
 publish = false
 

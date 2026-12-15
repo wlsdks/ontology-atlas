@@ -17,7 +17,7 @@ use super::growth_candidates::{
     capabilities_without_evidence, dangling_references, empty_domains, external_elements,
     is_starter_body, unassigned_nodes, unearned_nodes,
 };
-use super::maintenance_action::{compare_steps, Action, Step, Subject};
+use super::maintenance_action::{Action, Step, Subject, compare_steps};
 use super::proposed_action::{ActionArguments, FrontmatterPatch, ProposedAction};
 use super::relation_recommendations::recommend;
 use super::starter_examples::starter_examples;
@@ -191,7 +191,7 @@ fn read_bodies<'a>(
         .div_ceil(background_worker_count())
         .max(NODES_PER_WORKER_MIN);
     let runs: Vec<RunReading> = std::thread::scope(|scope| {
-        #[allow(
+        #[expect(
             clippy::needless_collect,
             reason = "every run is started before the first is joined, or they run one by one"
         )]

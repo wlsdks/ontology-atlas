@@ -14,11 +14,11 @@
 use std::collections::{HashMap, HashSet};
 
 use repository_survey::{AbilityKind, AbilityRow};
-use vault_document::{is_not_mapped_line, LoadedDocument};
+use vault_document::{LoadedDocument, is_not_mapped_line};
 
 use crate::name_matching::{
-    cites_evidence, code_tokens, exactly_named, flag_named, gives_reason, named_in_code, says,
-    title_names, FoldedText, RowNames,
+    FoldedText, RowNames, cites_evidence, code_tokens, exactly_named, flag_named, gives_reason,
+    named_in_code, says, title_names,
 };
 use crate::node_fields::{kind_of, node_path, project_of, section_of};
 
@@ -104,12 +104,11 @@ fn excluded_rows(documents: &[LoadedDocument], abilities: &[RowNames<'_>]) -> Ha
         } else {
             cited
         };
-        if let [only] = pointed.as_slice() {
-            if let Some(names) = abilities.get(*only) {
-                if gives_reason(line, &[names.row]) {
-                    excluded.insert(*only);
-                }
-            }
+        if let [only] = pointed.as_slice()
+            && let Some(names) = abilities.get(*only)
+            && gives_reason(line, &[names.row])
+        {
+            excluded.insert(*only);
         }
     }
     excluded
@@ -191,7 +190,7 @@ mod tests {
     use vault_document::{DocumentCache, LoadedVault};
 
     #[test]
-    #[allow(
+    #[expect(
         clippy::disallowed_methods,
         reason = "a test plants the vault the placement reads"
     )]

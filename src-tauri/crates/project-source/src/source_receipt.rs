@@ -7,7 +7,7 @@ use std::collections::HashSet;
 use serde::Serialize;
 
 use crate::source_probe::SourceProbe;
-use crate::source_witnesses::{normalized_witness_path, WitnessClaim};
+use crate::source_witnesses::{WitnessClaim, normalized_witness_path};
 
 pub const SOURCE_RECEIPT_VERSION: u8 = 1;
 

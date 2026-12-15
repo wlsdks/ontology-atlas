@@ -734,9 +734,11 @@ mod tests {
             dangling.path().join(SIDECAR_FOLDER).join("activity.jsonl"),
         )
         .expect("link");
-        assert!(sidecar(&dangling)
-            .append_line("activity.jsonl", "evil")
-            .is_err());
+        assert!(
+            sidecar(&dangling)
+                .append_line("activity.jsonl", "evil")
+                .is_err()
+        );
 
         assert_eq!(std::fs::read_to_string(&secret).expect("secret"), "keep\n");
         assert!(!outside.path().join("created-by-the-link").exists());

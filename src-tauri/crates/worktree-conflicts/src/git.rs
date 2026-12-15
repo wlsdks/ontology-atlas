@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
-use hardened_git::{run_git, GitInvocation, GitOutput, GitRunError};
+use hardened_git::{GitInvocation, GitOutput, GitRunError, run_git};
 
 /// A list of names, or the texts of the files of one pair.
 const MAX_OUTPUT: usize = 64 * 1024 * 1024;
@@ -222,12 +222,16 @@ mod tests {
             );
         }
         assert_eq!(GitVersion::parse("not git"), None);
-        assert!(!GitVersion::parse("git version 2.37.9")
-            .expect("version")
-            .is_at_least(2, 38));
-        assert!(GitVersion::parse("git version 3.0.0")
-            .expect("version")
-            .is_at_least(2, 38));
+        assert!(
+            !GitVersion::parse("git version 2.37.9")
+                .expect("version")
+                .is_at_least(2, 38)
+        );
+        assert!(
+            GitVersion::parse("git version 3.0.0")
+                .expect("version")
+                .is_at_least(2, 38)
+        );
     }
 
     #[test]

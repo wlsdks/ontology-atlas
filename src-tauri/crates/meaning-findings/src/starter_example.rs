@@ -65,7 +65,9 @@ fn message(starter: &str, kind: &str, real: &str, untouched_body: bool) -> Strin
     } else {
         String::new()
     };
-    format!("\"{starter}\" is the {kind} the starter wrote as a shape to copy, and \"{real}\" is now a real {kind} beside it{body_note}")
+    format!(
+        "\"{starter}\" is the {kind} the starter wrote as a shape to copy, and \"{real}\" is now a real {kind} beside it{body_note}"
+    )
 }
 
 struct Candidate<'a> {

@@ -2,7 +2,8 @@
 name = "ontology-graph"
 version = "0.1.0"
 description = "Compiler, engine, queries and agent brief over a vault's documents"
-edition = "2021"
+edition.workspace = true
+rust-version.workspace = true
 license = "MIT"
 publish = false
 

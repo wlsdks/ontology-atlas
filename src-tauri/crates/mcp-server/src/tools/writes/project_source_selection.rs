@@ -4,7 +4,7 @@
 
 use std::path::{Path, PathBuf};
 
-use project_source::{infer_source_folder, read_source_bindings, BindingsRead};
+use project_source::{BindingsRead, infer_source_folder, read_source_bindings};
 use vault_document::{LoadedDocument, ReferenceIndex};
 
 use super::plain_refusal::plain_refusal;
@@ -12,7 +12,7 @@ use crate::arguments::Arguments;
 use crate::dispatch::CallContext;
 use crate::error::ToolError;
 use crate::tools::argument_checks::optional_non_blank_text;
-use crate::tools::project_source_scope::{project_scope, ProjectScope};
+use crate::tools::project_source_scope::{ProjectScope, project_scope};
 
 /// Whether the call binds a folder for the first time, replaces a binding or measures it again.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -84,12 +84,12 @@ pub fn select_source_folder<'a>(
     let Some(project_name) = project_name else {
         return Err(plain_refusal("projectSlug is required."));
     };
-    if let Some(root) = named_root.as_deref() {
-        if !is_absolute_like_a_script_server(root) {
-            return Err(plain_refusal(format!(
-                "rootPath must be an absolute local path; received \"{root}\"."
-            )));
-        }
+    if let Some(root) = named_root.as_deref()
+        && !is_absolute_like_a_script_server(root)
+    {
+        return Err(plain_refusal(format!(
+            "rootPath must be an absolute local path; received \"{root}\"."
+        )));
     }
     let Some(project_slug) = existing_slug(vault, documents, &project_name)? else {
         return Err(missing_project(&project_name));

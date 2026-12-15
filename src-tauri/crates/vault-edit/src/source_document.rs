@@ -20,7 +20,9 @@ pub enum SourceRefusal {
     Missing(String),
     #[error("\"{slug}\" could not be read: {cause}")]
     Unreadable { slug: String, cause: String },
-    #[error("\"{0}\" is not valid UTF-8, so a write would replace bytes it cannot read. Fix the file's encoding first.")]
+    #[error(
+        "\"{0}\" is not valid UTF-8, so a write would replace bytes it cannot read. Fix the file's encoding first."
+    )]
     NotText(String),
 }
 
@@ -33,7 +35,7 @@ impl SourceDocument {
                 return Err(SourceRefusal::Unreadable {
                     slug: slug.to_string(),
                     cause: error.to_string(),
-                })
+                });
             }
         };
         let modified = Some(snapshot.stamp.modified_time());

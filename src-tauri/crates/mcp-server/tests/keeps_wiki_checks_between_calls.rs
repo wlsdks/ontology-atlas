@@ -7,7 +7,7 @@
 //! window, as an agent's write and check are: a kept check is reused through the cache's reread.
 //! Each test runs its own server and reads its counts through the test build's `__test_read_counts`.
 
-#![allow(
+#![expect(
     clippy::disallowed_methods,
     clippy::disallowed_types,
     clippy::indexing_slicing,
@@ -20,7 +20,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use serde_json::Value;
-use support::{call, initialize, Live};
+use support::{Live, call, initialize};
 
 const ANSWER_WAIT: Duration = Duration::from_secs(60);
 const PAGES: u64 = 3;
@@ -38,7 +38,9 @@ fn page(name: &str, source: &str, describes: &str) -> String {
 }
 
 fn checkout(frontmatter: &str) -> String {
-    format!("---\n{frontmatter}uid: 00000000-0000-4000-8000-000000000001\ntitle: Checkout\n---\nTakes payment.\n")
+    format!(
+        "---\n{frontmatter}uid: 00000000-0000-4000-8000-000000000001\ntitle: Checkout\n---\nTakes payment.\n"
+    )
 }
 
 /// A vault with one concept, two raw sources and three wiki pages, one citing a source that is

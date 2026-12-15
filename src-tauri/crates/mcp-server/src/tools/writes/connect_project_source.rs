@@ -4,14 +4,14 @@
 //! consent allows the call to stand for the confirmation only when `confirm` was not sent at all.
 
 use project_source::{
-    derive_witness_claims, inspect_project_source, mint_source_receipt, read_source_view,
-    write_source_binding, ActionRef, BindingWriteFailure, BindingsRead, GapRef, MintInput,
-    NewBinding, SourceProbe, SourceReceipt, WitnessSummary, SOURCE_STATE_RELATIVE_PATH,
+    ActionRef, BindingWriteFailure, BindingsRead, GapRef, MintInput, NewBinding,
+    SOURCE_STATE_RELATIVE_PATH, SourceProbe, SourceReceipt, WitnessSummary, derive_witness_claims,
+    inspect_project_source, mint_source_receipt, read_source_view, write_source_binding,
 };
 use serde::Serialize;
 
 use super::plain_refusal::plain_refusal;
-use super::project_source_selection::{select_source_folder, SourceSelection};
+use super::project_source_selection::{SourceSelection, select_source_folder};
 use super::vault_view::VaultView;
 use crate::answer::ToolOutput;
 use crate::arguments::Arguments;

@@ -2,8 +2,8 @@
 //! between kinds that have a typed list.
 
 use vault_edit::{
-    exists, relation_key, typed_containment, NameResolver, NodeFields, Setting,
-    WRITE_RELATION_TYPES,
+    NameResolver, NodeFields, Setting, WRITE_RELATION_TYPES, exists, relation_key,
+    typed_containment,
 };
 
 use super::object_checks::one_of;

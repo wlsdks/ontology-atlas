@@ -4,7 +4,7 @@
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
-use confined_files::{real_path, ProbeFolder};
+use confined_files::{ProbeFolder, real_path};
 use hardened_git::CommitId;
 
 use crate::git::Git;

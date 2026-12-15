@@ -56,16 +56,16 @@ mod vault_walk;
 mod write_plan;
 
 pub use absorbed_file::{
-    AbsorbRepository, AbsorbedFile, AbsorbedFileRefusal, AbsorbedPlace, ABSORBED_FILE_MAX_BYTES,
-    ABSORB_BACKUP_SUFFIX,
+    ABSORB_BACKUP_SUFFIX, ABSORBED_FILE_MAX_BYTES, AbsorbRepository, AbsorbedFile,
+    AbsorbedFileRefusal, AbsorbedPlace,
 };
 pub use atomic_write::{
-    check_current_text, check_modified_time, write_atomically, AtomicWrite, ConflictReport,
-    Expectation, VaultConflict, WriteError, WriteErrorClass,
+    AtomicWrite, ConflictReport, Expectation, VaultConflict, WriteError, WriteErrorClass,
+    check_current_text, check_modified_time, write_atomically,
 };
 pub use background_workers::background_worker_count;
-pub use confined_root::{ensure_vault_root, resolve_path, VaultRootError};
-pub use durable_write::{write_file_durably, write_file_durably_with, FolderFlush};
+pub use confined_root::{VaultRootError, ensure_vault_root, resolve_path};
+pub use durable_write::{FolderFlush, write_file_durably, write_file_durably_with};
 pub use markdown_walk::utf16_order;
 pub use modified_time::ModifiedTime;
 pub use os_error::{IoFailure, OsErrorCode};
@@ -74,49 +74,48 @@ pub use plain_parts::{PlainParts, PlainPartsRefusal};
 pub use private_names::{is_credential_name, is_hidden_name, names_hidden_or_credential_file};
 pub use probe_folder::{ProbeEntry, ProbeFacts, ProbeFolder};
 pub use raw_source_read::{
-    RawSourcePath, RawSourcePathRefusal, RawSourceReadRefusal, RAW_SOURCE_PATH_MAX_BYTES,
+    RAW_SOURCE_PATH_MAX_BYTES, RawSourcePath, RawSourcePathRefusal, RawSourceReadRefusal,
 };
 pub use real_paths::{is_within_folding_case, real_path};
 pub use repository_file_read::{RepositoryFile, RepositoryFileRefusal};
 pub use scan_root::{ScanRootRefused, ScanRoots, SourceRoot};
-pub use settle_rule::{is_settled_at, now_nanoseconds, SETTLE_NANOSECONDS};
+pub use settle_rule::{SETTLE_NANOSECONDS, is_settled_at, now_nanoseconds};
 pub use slug_rules::{
-    is_vault_source_path, raw_source_file_for_slug, unwritable_slug_reason, UnwritableReason,
-    AGENT_INSTRUCTION_FILE_STEMS, VAULT_SOURCES_DIR,
+    AGENT_INSTRUCTION_FILE_STEMS, UnwritableReason, VAULT_SOURCES_DIR, is_vault_source_path,
+    raw_source_file_for_slug, unwritable_slug_reason,
 };
 pub use source_access::{
     DirectoryEntry, DirectoryListing, EntryKind, Refusal, SourceFiles, SourceReadError,
 };
 pub use source_disk::{
-    evidence_text, DiskSource, ReadBudget, MAX_EVIDENCE_READ_BYTES, MAX_EVIDENCE_TEXT_BYTES,
+    DiskSource, MAX_EVIDENCE_READ_BYTES, MAX_EVIDENCE_TEXT_BYTES, ReadBudget, evidence_text,
 };
 pub use source_probes::{ProbedSource, SourceProbes};
 pub use source_snapshot::{
-    confined_source_reads_enabled, hex_digest, sha256_digest, sha256_hex, ListedDirectory, Lookup,
-    ReadBoundary, ReadFile, SnapshotError, SnapshotSource, SourceSnapshot, MAX_ENTRIES,
-    MAX_FILE_TEXT_BYTES, MAX_TEXT_BYTES, MAX_TRANSPORT_BYTES, SNAPSHOT_CONTRACT,
-    SNAPSHOT_DESCRIPTOR,
+    ListedDirectory, Lookup, MAX_ENTRIES, MAX_FILE_TEXT_BYTES, MAX_TEXT_BYTES, MAX_TRANSPORT_BYTES,
+    ReadBoundary, ReadFile, SNAPSHOT_CONTRACT, SNAPSHOT_DESCRIPTOR, SnapshotError, SnapshotSource,
+    SourceSnapshot, confined_source_reads_enabled, hex_digest, sha256_digest, sha256_hex,
 };
-pub use stable_read::{FileHash, FileSnapshot, FileStamp, StableReadError, MAX_ATTEMPTS};
+pub use stable_read::{FileHash, FileSnapshot, FileStamp, MAX_ATTEMPTS, StableReadError};
 pub use temporary_name::{
     atomic_temporary_name, create_temporary_name, is_atlas_temporary, next_atomic_temporary_name,
     next_create_temporary_name,
 };
 pub use vault_root::{
-    ConfinedPath, MarkdownListing, SlugError, VaultRoot, WritablePath, TOP_FILE_MAX_BYTES,
+    ConfinedPath, MarkdownListing, SlugError, TOP_FILE_MAX_BYTES, VaultRoot, WritablePath,
 };
 pub use vault_sidecar::{
-    FileNames, Revision, SidecarError, Stored, StoredTail, Unsafe, VaultSidecar,
-    SIDECAR_IGNORE_TEXT,
+    FileNames, Revision, SIDECAR_IGNORE_TEXT, SidecarError, Stored, StoredTail, Unsafe,
+    VaultSidecar,
 };
 pub use vault_walk::{
-    vault_walk_lists, vault_walk_skips_folder, vault_walk_skips_name, walk_vault, walk_vault_files,
-    walked_kind, WalkNotice, WalkOutcome, WalkPartial, WalkedFile, WalkedKind,
     VAULT_BUILD_OUTPUT_FOLDERS, VAULT_CACHE_DIR_TAG, VAULT_IMAGE_EXTENSIONS, VAULT_NOTE_MAX_BYTES,
     VAULT_SKIPPED_FOLDERS, VAULT_SKIPPED_PROBE_MAX_ENTRIES, VAULT_WALK_MAX_DEPTH,
-    VAULT_WALK_MAX_ENTRIES,
+    VAULT_WALK_MAX_ENTRIES, WalkNotice, WalkOutcome, WalkPartial, WalkedFile, WalkedKind,
+    vault_walk_lists, vault_walk_skips_folder, vault_walk_skips_name, walk_vault, walk_vault_files,
+    walked_kind,
 };
 pub use write_plan::{
-    apply_all_or_nothing, Applied, ApplyOptions, PlanEntry, PlannedOperation, Reservations,
-    ReservedForPerson,
+    Applied, ApplyOptions, PlanEntry, PlannedOperation, Reservations, ReservedForPerson,
+    apply_all_or_nothing,
 };

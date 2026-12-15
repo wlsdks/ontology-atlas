@@ -24,4 +24,4 @@ pub use payload::{
     CleanPair, ConflictCommit, ConflictFile, ConflictFileKind, ConflictHunk, ConflictPair,
     ConflictPlace, ConflictSide, Conflicts, UntriedPair, UntriedReason,
 };
-pub use read::{read, Agent, Base, Cost, Outcome, Request, TextRead};
+pub use read::{Agent, Base, Cost, Outcome, Request, TextRead, read};

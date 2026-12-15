@@ -2,7 +2,8 @@
 name = "source-scan"
 version = "0.1.0"
 description = "Files under a source root: staleness of cited paths, imports read from syntax trees, and the architecture check over them"
-edition = "2021"
+edition.workspace = true
+rust-version.workspace = true
 license = "MIT"
 publish = false
 

@@ -5,7 +5,7 @@
 use std::path::PathBuf;
 
 use analysis_archive_format::{
-    is_record_of, is_uuid_v4, record_file_name, ARCHIVE_FOLDER, MAX_RECORD_BYTES,
+    ARCHIVE_FOLDER, MAX_RECORD_BYTES, is_record_of, is_uuid_v4, record_file_name,
 };
 use confined_files::{SidecarError, Unsafe, VaultSidecar};
 use serde::Serialize;

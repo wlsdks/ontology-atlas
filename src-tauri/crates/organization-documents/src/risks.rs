@@ -9,11 +9,11 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use serde::Serialize;
 
-use crate::answer_certainty::{certainty_of, AnswerCertainty, Ground, Step};
+use crate::answer_certainty::{AnswerCertainty, Ground, Step, certainty_of};
 use crate::folder_read::FolderRead;
 use crate::folder_reading::{DocumentReference, Reading};
 use crate::organization_chart::days_between;
-use crate::shape::{DocumentType, DUE, IN, STATE};
+use crate::shape::{DUE, DocumentType, IN, STATE};
 
 /// An open promise due within this many days of today (today itself counting as zero) is
 /// blocked. The plan's first figure.

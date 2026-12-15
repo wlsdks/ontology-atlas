@@ -2,7 +2,7 @@
 //! key" in a patch and never reaches a file.
 
 use answer_format::number;
-use vault_document::frontmatter::{in_object_order, Scalar, Value};
+use vault_document::frontmatter::{Scalar, Value, in_object_order};
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Setting {

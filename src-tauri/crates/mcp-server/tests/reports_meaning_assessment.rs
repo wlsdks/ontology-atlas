@@ -2,7 +2,7 @@
 //! say nothing about meaning for a vault that has no project: an answer carries no check it did not
 //! have a reason to make.
 
-#![allow(
+#![expect(
     clippy::disallowed_methods,
     clippy::disallowed_types,
     clippy::indexing_slicing,
@@ -73,10 +73,12 @@ fn a_project_without_finalized_answers_is_named_by_health_and_leads_the_briefs_a
     let check = meaning_check(&health["checks"]).expect("a meaning check");
     assert_eq!(check["status"], "warn");
     assert_eq!(check["count"], 1);
-    assert!(check["message"]
-        .as_str()
-        .expect("message")
-        .starts_with("1 project meaning assessment(s) require review; first projects/shop: "));
+    assert!(
+        check["message"]
+            .as_str()
+            .expect("message")
+            .starts_with("1 project meaning assessment(s) require review; first projects/shop: ")
+    );
     assert_eq!(health["status"], "needs_attention");
 
     let brief = &answers[1];

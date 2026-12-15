@@ -2,7 +2,8 @@
 name = "saved-constellations"
 version = "0.1.0"
 description = "The constellations a person saved in a vault's collection file: read the file safely, judge it as the script server did, and list them"
-edition = "2021"
+edition.workspace = true
+rust-version.workspace = true
 license = "MIT"
 publish = false
 

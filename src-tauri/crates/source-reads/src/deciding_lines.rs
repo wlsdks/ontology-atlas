@@ -63,15 +63,14 @@ fn has_ternary(line: &str) -> bool {
         match characters.get(index) {
             Some(':') => colon = Some(index),
             Some('?') => {
-                if let Some(colon) = colon {
-                    if space(index.checked_sub(1))
-                        && space(Some(index + 1))
-                        && colon > index + 3
-                        && space(colon.checked_sub(1))
-                        && space(Some(colon + 1))
-                    {
-                        return true;
-                    }
+                if let Some(colon) = colon
+                    && space(index.checked_sub(1))
+                    && space(Some(index + 1))
+                    && colon > index + 3
+                    && space(colon.checked_sub(1))
+                    && space(Some(colon + 1))
+                {
+                    return true;
                 }
             }
             _ => {}

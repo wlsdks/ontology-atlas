@@ -7,11 +7,11 @@ mod constellation_context;
 mod constellation_list;
 
 pub use collections_file::{
-    read_saved_collections, CollectionsSource, SavedCollections, Status, COLLECTIONS_PATH,
+    COLLECTIONS_PATH, CollectionsSource, SavedCollections, Status, read_saved_collections,
 };
 pub use collections_validation::{Collections, Folder, Item, Target};
 pub use constellation_context::{
-    constellation_context, select_constellation, ConstellationContext, ContextFault,
-    ContextRequest, Selection,
+    ConstellationContext, ContextFault, ContextRequest, Selection, constellation_context,
+    select_constellation,
 };
-pub use constellation_list::{list_constellations, Constellation, Purpose};
+pub use constellation_list::{Constellation, Purpose, list_constellations};

@@ -15,20 +15,20 @@ mod summary_freshness;
 mod validation_page;
 
 pub use evidence_drift::{
-    evidence_concepts, evidence_drift, evidence_drift_root_missing, EvidenceConcept,
-    EvidenceCounts, EvidenceDrift, EvidenceHistory,
+    EvidenceConcept, EvidenceCounts, EvidenceDrift, EvidenceHistory, evidence_concepts,
+    evidence_drift, evidence_drift_root_missing,
 };
-pub use evidence_verdict::{judge_evidence, CitedEntry, Judgement, PathChange, Verdict};
-pub use issue_collection::{collect_issues, IssueCollection};
+pub use evidence_verdict::{CitedEntry, Judgement, PathChange, Verdict, judge_evidence};
+pub use issue_collection::{IssueCollection, collect_issues};
 pub use kept_history::KeptHistory;
 pub use node_revisions::{
-    contained_slugs, node_revisions, NodeRevisions, Revision, CONTAINMENT_KEYS,
+    CONTAINMENT_KEYS, NodeRevisions, Revision, contained_slugs, node_revisions,
 };
-pub use path_drift::{path_drift, path_drift_root_missing, path_drift_unchecked, Drift, PathDrift};
-pub use problem_list::{list_problems, CodeTally, Problem, ProblemList, ProblemSummary};
+pub use path_drift::{Drift, PathDrift, path_drift, path_drift_root_missing, path_drift_unchecked};
+pub use problem_list::{CodeTally, Problem, ProblemList, ProblemSummary, list_problems};
 pub use raw_source_kind::raw_source_kind_issues;
-pub use summary_freshness::{summary_freshness, StaleSummary, SummaryFreshness};
+pub use summary_freshness::{StaleSummary, SummaryFreshness, summary_freshness};
 pub use validation_page::{
-    brief_validation, page_validation, BriefValidation, PageRequest, ValidationFrame,
-    ValidationPage, DEFAULT_PAGE_LIMIT,
+    BriefValidation, DEFAULT_PAGE_LIMIT, PageRequest, ValidationFrame, ValidationPage,
+    brief_validation, page_validation,
 };

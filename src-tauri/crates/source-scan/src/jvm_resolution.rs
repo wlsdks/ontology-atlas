@@ -12,8 +12,8 @@ use std::path::{Path, PathBuf};
 
 use crate::import_edges::{Findings, ImportKind, ImportUsage};
 use crate::jvm_declarations::{JvmFile, JvmImport};
-use crate::path_facts::{resolve_below, PathFacts};
-use crate::source_walk::{list_sorted, IgnoredNames, JVM_EXTENSIONS};
+use crate::path_facts::{PathFacts, resolve_below};
+use crate::source_walk::{IgnoredNames, JVM_EXTENSIONS, list_sorted};
 
 /// No real package is this deep; a longer import is external without a probe.
 const MAX_IMPORT_SEGMENTS: usize = 64;
@@ -401,7 +401,7 @@ fn visible(own: Option<&SourceSet>, other: Option<&SourceSet>) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::bounded_parse::{parse_bounded, ParseLimits};
+    use crate::bounded_parse::{ParseLimits, parse_bounded};
     use crate::jvm_declarations::read_jvm_source;
     use crate::planted_tree::PlantedTree;
     use crate::source_language::SourceLanguage;
@@ -436,9 +436,18 @@ mod tests {
     #[test]
     fn imports_resolve_to_declaring_files_and_a_library_is_external() {
         let findings = scan(&[
-            ("app/src/main/java/com/acme/A.java", "package com.acme;\nimport com.acme.util.Helper;\nimport java.util.List;\nimport com.acme.util.*;\nclass A { B b; }\n"),
-            ("app/src/main/java/com/acme/B.java", "package com.acme;\nclass B {}\n"),
-            ("app/src/main/java/com/acme/util/Helper.java", "package com.acme.util;\nclass Helper {}\n"),
+            (
+                "app/src/main/java/com/acme/A.java",
+                "package com.acme;\nimport com.acme.util.Helper;\nimport java.util.List;\nimport com.acme.util.*;\nclass A { B b; }\n",
+            ),
+            (
+                "app/src/main/java/com/acme/B.java",
+                "package com.acme;\nclass B {}\n",
+            ),
+            (
+                "app/src/main/java/com/acme/util/Helper.java",
+                "package com.acme.util;\nclass Helper {}\n",
+            ),
         ]);
         let edges: Vec<_> = findings
             .edges
@@ -448,9 +457,18 @@ mod tests {
         assert_eq!(
             edges,
             [
-                ("app/src/main/java/com/acme/A.java", "app/src/main/java/com/acme/util/Helper.java"),
-                ("app/src/main/java/com/acme/A.java", "app/src/main/java/com/acme/util"),
-                ("app/src/main/java/com/acme/A.java", "app/src/main/java/com/acme/B.java"),
+                (
+                    "app/src/main/java/com/acme/A.java",
+                    "app/src/main/java/com/acme/util/Helper.java"
+                ),
+                (
+                    "app/src/main/java/com/acme/A.java",
+                    "app/src/main/java/com/acme/util"
+                ),
+                (
+                    "app/src/main/java/com/acme/A.java",
+                    "app/src/main/java/com/acme/B.java"
+                ),
             ],
             "the explicit import, the wildcard's package folder, then B by name in the same package"
         );
