@@ -182,7 +182,7 @@ describe("SearchPalette", () => {
     } as unknown as Project;
     answering.canned = {
       "ㅈㅂㄱㄴ": [{ project: 0, field: "name", source: "name", text: "장바구니" }],
-      react: [{ project: 0, field: "stack", source: "stack", text: "React" }],
+      react: [{ project: 0, field: "summary", source: "stack", text: "React" }],
     };
     render(<SearchPalette open onClose={() => {}} projects={[cart]} onSelect={() => {}} />);
     const input = screen.getByRole("textbox", { name: "Project search" });
