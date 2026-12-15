@@ -293,6 +293,39 @@ describe('the conductor runs trains', () => {
     assert.match(called(world, 'closePr')[0][2], /main moved into src\/change-5.ts/);
   });
 
+  describe('when main moved by a change every lane reads while CI ran', () => {
+    const lockfileUnderFirstTrain = () => fakeWorld({
+      prs: [component(5)],
+      queued: [5],
+      mainDrift: (trainIndex) => (trainIndex === 1 ? ['pnpm-lock.yaml'] : []),
+    });
+    const mainDelta = (world, read) => {
+      const { git } = world.deps;
+      const statusOf = git.diffNameStatus;
+      git.diffNameStatus = (from, to) => (to === git.revParse('origin/main') ? read(git.diffNames(from, to)) : statusOf(from, to));
+    };
+
+    it('rebuilds a green train on today\'s main though main touched none of its files', () => {
+      const world = lockfileUnderFirstTrain();
+      mainDelta(world, (paths) => paths.map((path) => ({ status: 'M', path })));
+      const result = runConductor(world);
+      assert.deepEqual(result.landed, [5]);
+      assert.equal(called(world, 'openPr').length, 2, 'the train was rebuilt once on the new main');
+      assert.match(called(world, 'closePr')[0][2], /^Green, but main moved by a change every lane reads \(root dependency or package contract changed — exhaustive lanes\) while CI ran\./);
+      assert.ok(world.out.some((line) => /main moved by a change every lane reads .* while CI ran; rebuilding train #2001 on today's main/.test(line)));
+    });
+
+    it('waits and checks again when main\'s change could not be read, never merging over it', () => {
+      const world = lockfileUnderFirstTrain();
+      let reads = 0;
+      mainDelta(world, (paths) => ((reads += 1) === 1 ? null : paths.map((path) => ({ status: 'M', path }))));
+      const result = runConductor(world);
+      assert.ok(world.out.includes('could not plan the CI lanes of what main changed since the train base; checking again next poll'));
+      assert.deepEqual(result.landed, [5]);
+      assert.equal(called(world, 'openPr').length, 2, 'once read, the full-plan change still rebuilt the train');
+    });
+  });
+
   /*
    * ⚠️ The conductor renews its lease before every wait. A wait that skipped the refresh would
    * age the lock past its lease under a live conductor and invite the next lander to force-take
@@ -893,6 +926,23 @@ describe('pnpm pr:land <n>, end to end against the fake', () => {
     assert.equal(called(world, 'addLabel').length, 0);
     assert.deepEqual(world.events.filter((e) => e.includes(FAST_LOCK_REF)), [`take ${FAST_LOCK_REF}`, `release ${FAST_LOCK_REF}`]);
     assert.equal(world.locks.has(LOCK_REF), false, 'the fast path never touched the train lock');
+  });
+
+  it('merges a ready, green full-plan pull request containing main directly while no train is in flight', () => {
+    const world = fakeWorld({ prs: [component(28, { isDraft: false, statusCheckRollup: green(), files: ['pnpm-lock.yaml'] })] });
+    assert.equal(land(world, ['28']), 0);
+    assert.ok(world.out.some((line) => /pass not-full-plan: CI plans the full lanes \(.+\), and its own run covers the tree that lands/.test(line)));
+    assert.equal(called(world, 'mergePr')[0][1], 28);
+    assert.equal(called(world, 'openPr').length, 0, 'no train ran the full lanes again');
+    assert.equal(called(world, 'addLabel').length, 0);
+  });
+
+  it('sends a full-plan draft whose own run never started to the train, one run', () => {
+    const world = fakeWorld({ prs: [component(29, { files: ['pnpm-lock.yaml'] })] });
+    assert.equal(land(world, ['29']), 0);
+    assert.ok(world.out.some((line) => /FAIL not-full-plan: .*its own run has not started; the train runs them once/.test(line)));
+    assert.equal(called(world, 'markReady').length, 0, 'it spends no run of its own');
+    assert.equal(called(world, 'openPr').length, 1);
   });
 
   it('takes the train when a train in flight shares its files, and --no-wait leaves right after', () => {

@@ -18,7 +18,7 @@ import {
   trainTitle,
 } from '../landing-train.mjs';
 import { otherCheckState, requiredCheckState, runInFlight, runStillGoing } from './check-state.mjs';
-import { takeFastLock } from './direct-merge.mjs';
+import { impactPlanOf, takeFastLock } from './direct-merge.mjs';
 import { FAST_LOCK_REF } from './landing-lock.mjs';
 import { mainBrowserNotes } from './main-health.mjs';
 import { readReleaseHold } from './release-hold.mjs';
@@ -290,15 +290,26 @@ export function settleHead({ train, deps, requiredContexts, token }) {
   const releaseFast = deps.onExit(() => gh.releaseLock(FAST_LOCK_REF));
   let mergedSha = null;
   try {
-    // Main may have moved while CI ran; only a move into this train's files matters. For a train
-    // that speculated, `base` is the head of the train under it, which `main` now contains, so
-    // the diff is exactly what else reached `main` since that train was cut.
+    // Main may have moved while CI ran; a move into this train's files or one every lane reads
+    // matters. For a train that speculated, `base` is the head of the train under it, which `main`
+    // now contains, so the diff is exactly what else reached `main` since that train was cut.
     git.fetch(['main']);
     const mainNow = git.revParse('origin/main');
-    const drift = driftVerdict({ trainFiles: files, mainFiles: mainNow ? git.diffNames(base, mainNow) : null });
+    const mainFiles = mainNow ? git.diffNames(base, mainNow) : null;
+    const mainPlan = mainFiles?.length > 0 ? impactPlanOf(git.diffNameStatus(base, mainNow)) : null;
+    const drift = driftVerdict({ trainFiles: files, mainFiles, mainPlan });
     if (drift.state === 'unknown') {
-      log('could not compare main with the train base; checking again next poll');
+      log(Array.isArray(mainFiles)
+        ? 'could not plan the CI lanes of what main changed since the train base; checking again next poll'
+        : 'could not compare main with the train base; checking again next poll');
       return { outcome: 'wait' };
+    }
+    if (drift.state === 'full-plan') {
+      const why = `main moved by a change every lane reads (${drift.reason}) while CI ran`;
+      log(`${why}; rebuilding train #${number} on today's main`);
+      gh.closePr(number, `Green, but ${why}. Rebuilt on the new main.`);
+      gh.deleteBranch(branch);
+      return { outcome: 'rebuild', reason: why };
     }
     if (drift.state === 'overlap') {
       log(`main moved into this train's files (${drift.overlap.slice(0, 3).join(', ')}); rebuilding it on today's main`);
