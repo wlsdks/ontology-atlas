@@ -529,7 +529,6 @@ pub fn run() {
             git::history::vault_node_revision_content,
             git::evidence::git_paths_last_change,
             git::evidence::text::git_evidence_text_pairs,
-            git::evidence::bound::git_bound_evidence_dates,
             git::recheck::git_recheck_state,
             git::recheck::git_recheck_diffs,
             git::recheck::git_recheck_marks_hold,

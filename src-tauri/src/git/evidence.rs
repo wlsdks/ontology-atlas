@@ -2,7 +2,6 @@ use hardened_git::{GitReadError, GitRunError, RepoPath};
 use serde::Serialize;
 use source_scan::{date_paths, Dating, DatingCommit, WantedPath, DATING_WINDOW_COMMITS};
 
-pub(crate) mod bound;
 pub(crate) mod text;
 
 use super::repo::{require_repo_root, vault_place};
