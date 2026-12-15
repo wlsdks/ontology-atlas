@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 import { standingApproval } from "@/features/acp-session/model/permissions/standing-approval";
-import { AGENT_FILE_RULES } from "@/entities/agent-files";
+import { AGENT_FILE_RULES } from "@/entities/agent-files/model/agent-files";
 import { CASES } from "../../fixtures/agent-files-cases.mjs";
 import golden from "../../fixtures/unwritable-slug-golden.json";
 

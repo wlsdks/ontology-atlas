@@ -19,7 +19,8 @@ import {
   type TreeInputEdge,
   type TreeInputNode,
 } from "../model/containment-tree";
-import { layoutFlatGraph, runForceAtlas2, steppedForceAtlas2 } from "./layout";
+import { runForceAtlas2, steppedForceAtlas2 } from "./layout";
+import { layoutFlatGraph } from "./drained-layout.fixture";
 import { flatGraphPins, settleFlatGraph } from "./scene";
 import { separate, type Body } from "./separate";
 import { resolveFlatGraphTokens } from "./tokens";

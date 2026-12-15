@@ -1,7 +1,7 @@
 import { circularDomainOrder } from "../dial/order";
 import type { DialPlacementState } from "../dial/placement";
 import type { DialCluster, DialItem, DialModel, DialScene, Point } from "../dial/dial-shapes";
-import { directItemId, drainSteps, fittedScalesOf, layoutFlatGraphSteps, type FittedScales, type LayoutSteps, type RememberedPins } from "./layout";
+import { directItemId, fittedScalesOf, layoutFlatGraphSteps, type FittedScales, type LayoutSteps, type RememberedPins } from "./layout";
 import { byId } from "./seed";
 import type { FlatGraphFrame, FlatGraphLayout, FlatGraphLayoutTokens, FlatGraphMemory } from "./flat-graph-shapes";
 
@@ -73,14 +73,10 @@ function rememberFlatGraph(model: DialModel, layout: FlatGraphLayout, face: stri
 }
 
 /**
- * Domains go round in the content's own circular order, never a remembered one: an order kept from
- * a partial read or an earlier session would seed the layout.
+ * The flat graph's scene, in the layout's steps. Domains go round in the content's own circular
+ * order, never a remembered one: an order kept from a partial read or an earlier session would seed
+ * the layout.
  */
-export function buildFlatGraphScene(model: DialModel, tokens: FlatGraphLayoutTokens, pins: RememberedPins | null, frame: FlatGraphFrame | null = null): DialScene {
-  return drainSteps(buildFlatGraphSceneSteps(model, tokens, pins, frame));
-}
-
-/** `buildFlatGraphScene` in the layout's steps. */
 export function* buildFlatGraphSceneSteps(model: DialModel, tokens: FlatGraphLayoutTokens, pins: RememberedPins | null, frame: FlatGraphFrame | null = null): LayoutSteps<DialScene> {
   const { order } = circularDomainOrder(model, null);
   yield;

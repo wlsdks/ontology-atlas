@@ -5,7 +5,6 @@ import {
   readOntologyMapTokens,
   refreshIndexDependentTokens,
   resolveOntologyMapTokens,
-  ONTOLOGY_MAP_TOKEN_COUNT,
   OntologyMapTokenError } from "./read-map-tokens";
 
 /**
@@ -183,7 +182,12 @@ function fixtureReader(overrides: Record<string, string> = {}) {
 
 describe("resolveOntologyMapTokens", () => {
   it("TOKEN_SPECS count contract — the fixture covers every spec exactly (Guardian 2026-07-20: the old '88 tokens' header comment had silently drifted from reality with no assert)", () => {
-    expect(Object.keys(FIXTURE_VALUES).length).toBe(ONTOLOGY_MAP_TOKEN_COUNT);
+    const asked = new Set<string>();
+    resolveOntologyMapTokens((name) => {
+      asked.add(name);
+      return FIXTURE_VALUES[name] ?? "";
+    });
+    expect([...asked].sort()).toEqual(Object.keys(FIXTURE_VALUES).sort());
   });
 
   it("resolves all §2 tokens to the exact prototype-sourced values", () => {

@@ -14,7 +14,7 @@ import {
   type TreeInputEdge, type TreeInputNode,
 } from "../../model/containment-tree";
 import { cachedGraphAttention } from "../attention";
-import { layoutFlatGraph } from "../layout";
+import { layoutFlatGraph } from "../drained-layout.fixture";
 import { admittedNames, FOCUS_CACHE_MAX } from "../names";
 import { resolveFlatGraphTokens } from "../tokens";
 import type { NameInput } from "./placed-name";

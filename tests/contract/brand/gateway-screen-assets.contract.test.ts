@@ -4,10 +4,8 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import {
-  GATEWAY_SCREEN_FILES,
   GATEWAY_SCREEN_LOCALES,
-  GATEWAY_SCREEN_PIXELS,
-  gatewayScreenSrc,
+  gatewayScreenLocale,
   STORE_PICTURES,
   storePictureSrc,
 } from '@/views/download/model/gateway-screens';
@@ -20,9 +18,14 @@ import { webpSize } from '../lib/webp-size';
  */
 
 const DIR = join(process.cwd(), 'public', 'gateway');
+/** The READMEs' pictures: whole app windows, 1336×860 CSS pixels at scale 2. */
+const GATEWAY_SCREEN_FILES = ['harness', 'library', 'projects', 'changes', 'git'] as const;
+const GATEWAY_SCREEN_PIXELS = { width: 2672, height: 1720 } as const;
+
+const gatewayScreenSrc = (file: string, locale: string) => `/gateway/${file}.${gatewayScreenLocale(locale)}.webp`;
 
 const read = (file: string, locale: string) =>
-  readFileSync(join(process.cwd(), 'public', gatewayScreenSrc(file as never, locale)));
+  readFileSync(join(process.cwd(), 'public', gatewayScreenSrc(file, locale)));
 
 describe('gateway screen captures — one set per locale', () => {
   it('there are registered screens — it does not pass empty-handed', () => {

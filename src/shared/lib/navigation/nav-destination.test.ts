@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  isGatewayRoute,
   isMapCanvasRoute,
   keepsRoute,
   resolveActiveNavDestination,
@@ -48,7 +47,6 @@ describe('stripLocalePrefix', () => {
   it('is used by the ladders it feeds', () => {
     expect(resolveActiveNavDestination('/ko/git/')).toBe('git');
     expect(resolveActiveNavDestination('/ko/planning/')).toBeNull();
-    expect(isGatewayRoute('/en/download/')).toBe(true);
   });
 });
 

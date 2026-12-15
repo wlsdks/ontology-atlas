@@ -15,7 +15,7 @@ import type { OntologyMapTokens } from "../tokens/read-map-tokens";
 import { attentionWithImpact, cachedGraphAttention, impactWalkedRelations, FLAT_LINE_BITS, inkUnder, resolveGraphAttention, type GraphAttention } from "./attention";
 import { paintFlatGraphFrame } from "./frame";
 import { FLAT_MOTION, GraphMotion, waveDelays } from "./motion";
-import { buildFlatGraphScene } from "./scene";
+import { buildFlatGraphScene } from "./drained-layout.fixture";
 import { resolveFlatGraphTokens } from "./tokens";
 
 function readCssValues(): Map<string, string> {

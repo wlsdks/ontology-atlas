@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
-  buildLocalManifest,
   buildLocalManifestWithEntries,
   rebuildLocalManifestIncremental,
   computeLocalVaultFingerprint,
 } from './build-local-manifest';
+import { buildLocalManifest } from './build-local-manifest.fixture';
 import { walkVault } from './walk-vault';
 
 interface FakeFile {

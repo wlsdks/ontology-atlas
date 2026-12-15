@@ -416,9 +416,6 @@ const TOKEN_SPECS: readonly TokenSpec[] = [
   { key: "safeInsetBottom", cssVar: "--map-safe-inset-bottom", kind: "number" }
 ];
 
-/** The token-count contract: the test pins fixture coverage to this value. */
-export const ONTOLOGY_MAP_TOKEN_COUNT = TOKEN_SPECS.length;
-
 export class OntologyMapTokenError extends Error {
   readonly missing: readonly string[];
   constructor(missing: readonly string[]) {
