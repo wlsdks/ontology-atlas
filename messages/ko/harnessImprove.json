@@ -269,7 +269,8 @@
     "sessions": "세션 {count}개",
     "fewSessions": "이번 주는 세션이 적어서 아직 비교하기 일러요.",
     "tickLegend": "적용한 주",
-    "proposalTag": "제안 {rank}"
+    "proposalTag": "제안 {rank}",
+    "weeklyTitle": "내 세션 수치, 주마다 · 낮을수록 좋아요"
   },
   "reason": {
     "notFound": "찾을 수 없음",
