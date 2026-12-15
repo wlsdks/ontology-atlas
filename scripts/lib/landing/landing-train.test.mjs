@@ -180,11 +180,23 @@ describe('train CI, one poll at a time', () => {
 });
 
 describe('main moving under a train', () => {
+  const affected = { full: false, reason: 'comparable change — affected evidence only' };
+
   it('is safe only outside the train files', () => {
-    assert.deepEqual(driftVerdict({ trainFiles: ['a.ts'], mainFiles: ['b.ts'] }), { state: 'clear', overlap: [] });
-    assert.deepEqual(driftVerdict({ trainFiles: ['a.ts', 'b.ts'], mainFiles: ['b.ts'] }), { state: 'overlap', overlap: ['b.ts'] });
+    assert.deepEqual(driftVerdict({ trainFiles: ['a.ts'], mainFiles: ['b.ts'], mainPlan: affected }), { state: 'clear', overlap: [] });
+    assert.deepEqual(driftVerdict({ trainFiles: ['a.ts', 'b.ts'], mainFiles: ['b.ts'], mainPlan: affected }), { state: 'overlap', overlap: ['b.ts'] });
     assert.equal(driftVerdict({ trainFiles: null, mainFiles: [] }).state, 'unknown');
     assert.deepEqual(intersect(['b', 'a', 'a'], ['a', 'b', 'c']), ['a', 'b']);
+  });
+
+  it('rebuilds when main moved by a change every lane reads, even outside the train files', () => {
+    const full = { full: true, reason: 'root dependency or package contract changed — exhaustive lanes' };
+    assert.deepEqual(driftVerdict({ trainFiles: ['a.ts'], mainFiles: ['pnpm-lock.yaml'], mainPlan: full }), { state: 'full-plan', overlap: [], reason: full.reason });
+  });
+
+  it('waits when the plan of what main changed could not be built, and needs none when main did not move', () => {
+    assert.equal(driftVerdict({ trainFiles: ['a.ts'], mainFiles: ['b.ts'], mainPlan: null }).state, 'unknown');
+    assert.equal(driftVerdict({ trainFiles: ['a.ts'], mainFiles: [], mainPlan: null }).state, 'clear');
   });
 });
 
@@ -214,7 +226,45 @@ describe('fast-path eligibility', () => {
     assert.deepEqual(failing(fastPathEligibility({ ...base, mergeClean: false })), ['clean-merge']);
     assert.deepEqual(failing(fastPathEligibility({ ...base, containsMain: false })), ['shared-tests-pass']);
     assert.deepEqual(failing(fastPathEligibility({ ...base, mainFiles: ['src/a.ts'] })), ['disjoint-from-main']);
-    assert.deepEqual(failing(fastPathEligibility({ ...base, fullPlan: { full: true, reason: 'CI impact authority changed' } })), ['not-full-plan']);
+    const betweenTrains = { state: 'held', holder: { pr: 1900, train: null } };
+    assert.deepEqual(failing(fastPathEligibility({ ...base, lock: betweenTrains, fullPlan: { full: true, reason: 'CI impact authority changed' } })), ['not-full-plan']);
+  });
+
+  describe('a full plan', () => {
+    const full = { ...base, fullPlan: { full: true, reason: 'CI impact authority changed' } };
+    const detail = (verdict) => verdict.rules.find((r) => r.rule === 'not-full-plan').detail;
+
+    it('passes when its own run covers the tree that lands and no train is in flight', () => {
+      const verdict = fastPathEligibility(full);
+      assert.equal(verdict.eligible, true);
+      assert.match(detail(verdict), /^CI plans the full lanes \(CI impact authority changed\), and its own run covers the tree that lands/);
+    });
+
+    it('refuses a head behind main, or one whose containment could not be read', () => {
+      const behind = fastPathEligibility({ ...full, containsMain: false, sharedTests: { state: 'empty' } });
+      assert.deepEqual(failing(behind), ['not-full-plan']);
+      assert.match(detail(behind), /, and its head is behind main$/);
+      assert.match(detail(fastPathEligibility({ ...full, containsMain: null })), /whether its head contains main could not be read/);
+    });
+
+    it('refuses a head whose own run has not started, so the train runs the lanes once', () => {
+      const draft = { state: 'waiting', pending: [], failed: [], unrun: ['MCP'], neverRan: true };
+      assert.match(detail(fastPathEligibility({ ...full, checks: draft })), /, and its own run has not started; the train runs them once$/);
+      const partly = { state: 'waiting', pending: ['Checks'], failed: [], unrun: ['MCP'], neverRan: false };
+      assert.match(detail(fastPathEligibility({ ...full, checks: partly })), /has not reported every required context/);
+      assert.match(detail(fastPathEligibility({ ...full, checks: null })), /its checks could not be read/);
+    });
+
+    it('refuses while the lock is held in any shape, even by a disjoint train or between trains', () => {
+      for (const holder of [{ pr: 1900, train: null }, { pr: 1900, train: { files: ['src/b.ts'] } }, { pr: 1900, train: null, trains: [] }, { pr: 1900 }]) {
+        for (const state of ['held', 'stale']) {
+          const verdict = fastPathEligibility({ ...full, lock: { state, holder } });
+          assert.equal(verdict.rules.find((r) => r.rule === 'not-full-plan').ok, false, JSON.stringify({ state, holder }));
+          assert.match(detail(verdict), /, and a train is in flight or about to be cut$/);
+        }
+      }
+      assert.match(detail(fastPathEligibility({ ...full, lock: { state: 'unknown' } })), /the landing lock could not be read/);
+    });
   });
 
   it('fails a rule whose input could not be read, instead of guessing a pass', () => {
@@ -380,6 +430,32 @@ describe('where pr:land sends a pull request', () => {
       assert.equal(verdict.route, 'train', JSON.stringify(patch));
       assert.ok(verdict.blockers.length > 0 && !verdict.blockers.includes('ready-green'));
     }
+  });
+
+  describe('a full plan whose head contains main', () => {
+    const fullPlan = { full: true, reason: 'CI impact authority changed' };
+    const neverRan = { ...draft, neverRan: true };
+
+    it('merges when its own run is green and the lock is free', () => {
+      assert.deepEqual(route({ fullPlan }), { route: 'merge', blockers: [] });
+    });
+
+    it('waits on its own run already going instead of starting a train', () => {
+      assert.deepEqual(route({ fullPlan, checks: { ...running, neverRan: false } }), { route: 'own-ci', blockers: [] });
+    });
+
+    it('takes the train when its own run never started', () => {
+      assert.deepEqual(route({ fullPlan, checks: neverRan }), { route: 'train', blockers: ['not-full-plan'] });
+    });
+
+    it('takes the train behind main or while the lock is held', () => {
+      assert.equal(route({ fullPlan, containsMain: false }).route, 'train');
+      for (const holder of [{ pr: 1, train: null }, { pr: 1, train: { files: ['src/b.ts'] } }, { pr: 1, trains: [] }, { pr: 1 }]) {
+        const verdict = route({ fullPlan, lock: { state: 'held', holder } });
+        assert.equal(verdict.route, 'train', JSON.stringify(holder));
+        assert.ok(verdict.blockers.includes('not-full-plan'));
+      }
+    });
   });
 
   it('hands back a red run, required or not, unless every failure is tolerated by name', () => {
