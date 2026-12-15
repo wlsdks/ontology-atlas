@@ -9,12 +9,17 @@ use icu_collator::{Collator, CollatorPreferences};
 use icu_locale_core::locale;
 
 /// The tables of the English collator, generated for it alone: see `collation_data/README.md`.
+/// They cover Unicode 18 (ICU 79.1rc); a JavaScript runtime on Unicode 17 orders the code points
+/// Unicode 18 assigned as unassigned, so the two orders differ there.
+#[expect(
+    dead_code,
+    reason = "icu4x-datagen 2.4 emits und/zh metadata aliases the English provider never reads"
+)]
 #[allow(
     clippy::all,
     clippy::pedantic,
     clippy::restriction,
     clippy::nursery,
-    dead_code,
     unused_qualifications,
     unused_unsafe,
     unsafe_code,
@@ -85,6 +90,62 @@ pub fn sort_text_by<T>(items: &mut [T], text_of: impl Fn(&T) -> &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The order these tables give today, written down so a regeneration that moves any of them
+    /// fails here. It is this collator's order, not a claim about any JavaScript runtime's.
+    #[test]
+    fn the_generated_tables_keep_todays_order() {
+        let mut texts = [
+            "\u{20000}",
+            "\u{4e17}",
+            "\u{4e16}",
+            "\u{6f22}",
+            "\u{6c49}",
+            "\u{ff76}",
+            "\u{30a2}",
+            "\u{3042}",
+            "\u{3131}",
+            "\u{d7a3}",
+            "\u{ac01}",
+            "\u{ac00}",
+            "resume",
+            "r\u{e9}sum\u{e9}",
+            "ab",
+            "a-b",
+            "A",
+            "a",
+            "2",
+            "10",
+            "1",
+        ];
+        sort_text(&mut texts);
+        assert_eq!(
+            texts,
+            [
+                "1",
+                "10",
+                "2",
+                "a",
+                "A",
+                "a-b",
+                "ab",
+                "resume",
+                "r\u{e9}sum\u{e9}",
+                "\u{3131}",
+                "\u{ac00}",
+                "\u{ac01}",
+                "\u{d7a3}",
+                "\u{3042}",
+                "\u{30a2}",
+                "\u{ff76}",
+                "\u{4e16}",
+                "\u{4e17}",
+                "\u{6c49}",
+                "\u{6f22}",
+                "\u{20000}",
+            ]
+        );
+    }
 
     #[test]
     fn latin_orders_before_hangul_and_lower_case_before_upper() {

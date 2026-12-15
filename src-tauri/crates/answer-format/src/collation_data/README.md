@@ -4,7 +4,8 @@ Generated code, not edited by hand. It is the data `icu_collator` builds the Eng
 the root collation, the normalization tables the collator uses, and no tailoring (English orders by
 the root). Source: CLDR 49.0.0 and the ICU `release-79.1rc` export, the defaults of
 `icu4x-datagen` 2.4.0. Nothing here is read at run time from a file or the network; the tables are
-in the binary.
+in the binary. The data is the Unicode 18 repertoire; a JavaScript runtime on Unicode 17 orders the
+code points Unicode 18 newly assigned as unassigned.
 
 To regenerate, in two runs into empty directories (the second replaces one file of the first), in
 bash, which splits `$common` into words where zsh would not:
