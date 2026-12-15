@@ -11,6 +11,7 @@ export const CHECK_PROGRAMS_INPUTS = Object.freeze([
   /^scripts\/lib\/ci\/(?:check-passes|check-steps|comment-only-change|focused-check-suggestions|focused-checks-proof|package-script-files|quarantine|reviewed-main-push)\.mjs$/,
   /^scripts\/lib\/(?:heavy-slots|row-producer|import-graph\/test-reach|landing\/worktree-overlap)\.mjs$/,
   /^scripts\/quality\/source-language\/source-paths\.mjs$/,
+  /^scripts\/packaging\/build-site-data\.mjs$/,
   /^scripts\/lib\/check-rules\//,
   /^\.githooks\/pre-push$/,
   /^\.github\/workflows\/[^/]+\.ya?ml$/,

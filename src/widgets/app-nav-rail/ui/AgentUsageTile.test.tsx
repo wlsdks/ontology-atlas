@@ -14,9 +14,9 @@ const CATALOGUES = { en, ko } as const;
 
 const report = (parts: Partial<UsageReport>): UsageReport => ({ sessionId: 's-1', context: null, cost: null, limits: {}, ...parts });
 
-function renderTile(locale: keyof typeof CATALOGUES = 'en') {
+function renderTile(locale: keyof typeof CATALOGUES = 'en', timeZone = 'UTC') {
   return render(
-    <IntlProvider locale={locale} messages={CATALOGUES[locale]} timeZone="UTC">
+    <IntlProvider locale={locale} messages={CATALOGUES[locale]} timeZone={timeZone}>
       <AgentUsageTile />
     </IntlProvider>,
   );
@@ -73,6 +73,15 @@ describe('the agent usage tile', () => {
     expect(rows[0]).toHaveTextContent(/5-hour limit88% usedResets 8:51 AM · as of 5:51 AM/);
     expect(rows[1]).toHaveTextContent(/Weekly limit42% usedResets Thu 7:51 AM · as of 5:51 AM/);
     expect(within(popover()).getByTestId('agent-usage-cost')).toHaveTextContent('Cost$0.42Estimate reported by Claude Agent · as of 5:51 AM');
+  });
+
+  it('names the weekday of a reset that falls on the next day in the zone it shows, whatever the machine\'s day', () => {
+    act(() => agentUsage.record({ runtimeId: 'claude-acp', name: null }, report({
+      limits: { fiveHour: { usedFraction: 0.88, resetsAtMs: READ_AT + 3 * HOUR_MS } },
+    }), READ_AT));
+    renderTile('en', 'America/Los_Angeles');
+    fireEvent.click(tile());
+    expect(within(popover()).getByTestId('agent-usage-limit')).toHaveTextContent(/Resets Tue 12:51 AM · as of 9:51 PM/);
   });
 
   it('stays in its selected look while open, and a second press or Escape closes it', () => {

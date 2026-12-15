@@ -84,6 +84,9 @@ sleeping.
 - When an interaction moves focus or inert state while it animates, also press
   the next key immediately, with normal motion, not only after the settled
   state or under reduced motion.
+- Vitest runs in UTC everywhere (`vitest.config.ts`). A time shown in another
+  zone is built with `Date.UTC` and formatted with an explicit `timeZone`; a
+  test that moves the zone itself is a forked file.
 - Prose, mechanical edits and isolated visual tweaks need no new test. Never
   write a test that duplicates the implementation or pins prose.
 - Update an e2e baseline only for an intentional rendered change.

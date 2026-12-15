@@ -4,7 +4,7 @@
 //!
 //! For the runtime: `read_session` / `read_session_gated` per file and `findings` per check;
 //! `raise::{shown, dismiss}` for the page and Dismiss; `verdict::{starting_point_for_keep,
-//! kept_row}` for Keep and the kept table; `weekly::since_delta` for `delta_bytes`.
+//! kept_row}` for Keep and the kept table.
 
 pub mod overlap;
 pub mod raise;

@@ -49,6 +49,8 @@ mod system_calls;
 mod terminal_profiles;
 #[cfg(test)]
 mod test_folder;
+#[cfg(all(test, unix))]
+mod test_program;
 mod update_install;
 mod update_offer;
 mod vault;

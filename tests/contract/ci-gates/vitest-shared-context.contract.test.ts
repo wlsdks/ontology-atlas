@@ -1,6 +1,8 @@
 import { spawnSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
+import { isMainThread } from "node:worker_threads";
 
 import { describe, expect, it } from "vitest";
 
@@ -67,13 +69,18 @@ function walk(dir: string, file: RegExp): string[] {
   });
 }
 
+const VITEST = "node_modules/vitest/vitest.mjs";
+
+/** This worker's environment for a nested Vitest, which must not read the worker's own markers. */
+function nestedEnv(extra: Record<string, string> = {}): NodeJS.ProcessEnv {
+  return { ...Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("VITEST"))), ...extra };
+}
+
 /** Every file each project runs, from Vitest's own resolution of the config. */
 function listProjects(): Map<string, string[]> {
-  // A nested Vitest started from a worker must not read the worker's own markers.
-  const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("VITEST")));
-  const listed = spawnSync(process.execPath, ["node_modules/vitest/vitest.mjs", "list", "--filesOnly", "--json"], {
+  const listed = spawnSync(process.execPath, [VITEST, "list", "--filesOnly", "--json"], {
     cwd: ROOT,
-    env,
+    env: nestedEnv(),
     encoding: "utf8",
     maxBuffer: 64 * 1024 * 1024,
   });
@@ -87,8 +94,10 @@ function listProjects(): Map<string, string[]> {
   return projects;
 }
 
-const projects = listProjects();
-const filesOf = (name: string) => projects.get(name) ?? [];
+// Listed on first use, so the nested zone probe below starts no listing of its own.
+let listedProjects: Map<string, string[]> | undefined;
+const projects = () => (listedProjects ??= listProjects());
+const filesOf = (name: string) => projects().get(name) ?? [];
 const isolatedUnitFiles = configList("isolatedUnitFiles");
 const isolatedContractFiles = configList("isolatedContractFiles");
 const forkedDomFiles = configList("forkedDomFiles");
@@ -135,7 +144,7 @@ describe("the Vitest projects that share a worker", () => {
 
 describe("the CI sweeps", () => {
   it("name every Vitest project but the measurement one", () => {
-    expect([...projects.keys()].filter((name) => name !== "perf").sort()).toEqual([...SWEPT_VITEST_PROJECTS].sort());
+    expect([...projects().keys()].filter((name) => name !== "perf").sort()).toEqual([...SWEPT_VITEST_PROJECTS].sort());
   });
 
   it("run every test file exactly once across the projects", () => {
@@ -146,5 +155,39 @@ describe("the CI sweeps", () => {
       ...walk("tests/contract", /\.test\.ts$/),
     ];
     expect([...swept].sort()).toEqual(expected.sort());
+  });
+});
+
+/*
+ * `vitest.config.ts` sets the zone in the parent before a worker starts, since a worker thread
+ * formats in its parent's zone whatever it sets. A nested Vitest started in another zone, as a
+ * contributor's machine may be, shows the pin reaches a thread and a child process alike.
+ */
+const ZONE_PROBE_TITLE = "reads the clock in UTC in whatever worker runs it";
+const CONTRIBUTOR_ZONE = "Asia/Kolkata";
+
+describe("the zone every test formats dates in", () => {
+  it(ZONE_PROBE_TITLE, () => {
+    expect(Intl.DateTimeFormat().resolvedOptions().timeZone).toBe("UTC");
+    expect(new Date(Date.UTC(2026, 11, 14, 9, 14)).getHours()).toBe(9);
+    const pool = process.env.ATLAS_ZONE_PROBE_POOL;
+    if (pool) expect(isMainThread ? "forks" : "threads").toBe(pool);
+  });
+
+  it.each(["threads", "forks"])("stays UTC in %s that Vitest starts on a machine in another zone", (pool) => {
+    const out = mkdtempSync(join(tmpdir(), "atlas-zone-probe-"));
+    try {
+      const report = join(out, "report.json");
+      const run = spawnSync(
+        process.execPath,
+        [VITEST, "run", "tests/contract/ci-gates/vitest-shared-context.contract.test.ts", "--project=contract-node-isolated",
+          `--pool=${pool}`, `--testNamePattern=${ZONE_PROBE_TITLE}`, "--reporter=json", `--outputFile.json=${report}`],
+        { cwd: ROOT, env: nestedEnv({ TZ: CONTRIBUTOR_ZONE, ATLAS_ZONE_PROBE_POOL: pool }), encoding: "utf8" },
+      );
+      const result = existsSync(report) ? (JSON.parse(readFileSync(report, "utf8")) as { numPassedTests: number; numFailedTests: number }) : null;
+      expect({ status: run.status, passed: result?.numPassedTests, failed: result?.numFailedTests }, run.stderr).toEqual({ status: 0, passed: 1, failed: 0 });
+    } finally {
+      rmSync(out, { recursive: true, force: true });
+    }
   });
 });
