@@ -404,7 +404,8 @@ fn a_question_takes_the_turn_before_a_waiting_build_batch() {
 }
 
 /// Long enough for a wait that polls to look again many times; a wait on the turn signal looks
-/// again only after a ring.
+/// again only after a ring. The signal is process-wide, so other tests' rings loosen the bound:
+/// a ratchet against polling, exact only when this test runs alone.
 const OBSERVED: Duration = Duration::from_millis(200);
 
 #[test]

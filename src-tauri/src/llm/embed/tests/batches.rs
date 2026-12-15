@@ -252,7 +252,8 @@ fn embedding_models_are_found_by_capability_then_by_name() {
 }
 
 /// Long enough for a wait that polls to look again many times; a wait on the turn signal looks
-/// again only after a ring.
+/// again only after a ring. The signal is process-wide, so other tests' rings loosen the bound:
+/// a ratchet against polling, exact only when this test runs alone.
 const OBSERVED: Duration = Duration::from_millis(200);
 
 #[test]
