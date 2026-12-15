@@ -642,7 +642,7 @@ export function OntologyMap(props: OntologyMapProps) {
             }}>
           {walkNoticeLabel}
         </div>) : null}
-      {arrangeFailure ? <ArrangeFailedNotice code={arrangeFailure.code} onArrangeAgain={arrangeFailure.arrangeAgain}/> : null}
+      {arrangeFailure ? <ArrangeFailedNotice code={arrangeFailure.code} onArrangeAgain={arrangeFailure.arrangeAgain} canvasRef={canvasRef}/> : null}
       {clusterHint ? (<span data-testid="topology-cluster-hint" style={{
                 position: "absolute",
                 width: 1,

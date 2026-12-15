@@ -9,7 +9,7 @@ import { ArrangeFailedNotice } from "./ArrangeFailedNotice";
 function renderNotice(locale: "en" | "ko", onArrangeAgain = vi.fn()) {
   render(
     <IntlProvider locale={locale} messages={locale === "en" ? en : ko} timeZone="UTC">
-      <ArrangeFailedNotice code="layout-failed" onArrangeAgain={onArrangeAgain} />
+      <ArrangeFailedNotice code="layout-failed" onArrangeAgain={onArrangeAgain} canvasRef={{ current: null }} />
     </IntlProvider>,
   );
   return onArrangeAgain;
