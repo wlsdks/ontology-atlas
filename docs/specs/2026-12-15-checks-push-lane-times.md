@@ -138,7 +138,8 @@ fields separated by one tab, each line ending in `\n`.
 - **Small.** Past 1,200 lines, the file keeps its last 1,000, through a temporary file and a rename.
   Recording never fails or slows a push: an error is ignored.
 - **Readers skip** blank lines, `#` lines, unknown kinds, malformed lines, lane lines with no push
-  line after them, and extra trailing fields. A breaking change takes a new file name.
+  line after them (a malformed push line takes the lane lines before it along), and extra trailing
+  fields. A breaking change takes a new file name.
 - **Not recorded:** commit, command, path, log.
 
 **Derived, never stored.**

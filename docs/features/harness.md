@@ -162,8 +162,8 @@ A hook appends one push's lane lines and then its push line in one write when it
 that ran no lane writes only its push line, an interrupted one writes nothing. Past 1,200 lines the
 file keeps its last 1,000 through a temporary file and a rename, and recording never fails or slows
 a push. Readers skip blank and `#` lines, unknown kinds, malformed lines, lane lines with no push
-line after them, a last line with no newline, and fields past the known ones; a breaking change
-takes a new file name. No commit, command, path or log is recorded.
+line after them (a malformed push line takes the lane lines before it along), a last line with no
+newline, and fields past the known ones; a breaking change takes a new file name. No commit, command, path or log is recorded.
 
 One table in `entities/agent-files` (`hookEventStep`) sorts hook events, for this screen and for the
 coverage the Analysis brief counts. An event it does not name is listed under Checks as Other

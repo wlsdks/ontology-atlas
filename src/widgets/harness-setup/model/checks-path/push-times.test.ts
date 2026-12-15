@@ -56,11 +56,11 @@ describe('parsePushTimes', () => {
       `lane\t${'x'.repeat(65)}\tpass\t4`,
       'lane\tunit\tmaybe\t4',
       'lane\tunit\tpass\t86401',
-      'lane\tlint\tpass\t3\textra\tfields',
       'push\tyesterday\tpass\t9\tmain',
       'push\t1797296400\tpass\t9\ta b c d e f',
       'push\t1797296400\tpass\t9\tmain\tsoon',
       'push\t1797296400\tpass\t9',
+      'lane\tlint\tpass\t3\textra\tfields',
       'push\t1797296400\tpass\t9\tmain\t90\tmore',
       'lane\tunit\tpass\t5',
       'push\t1797296500\tpass\t7\tmain',
@@ -69,6 +69,13 @@ describe('parsePushTimes', () => {
     expect(pushes).toHaveLength(1);
     expect(pushes[0]!.lanes).toEqual([{ name: 'lint', outcome: 'pass', seconds: 3, cause: null }]);
     expect(pushes[0]!.budgetSeconds).toBe(90);
+  });
+
+  it('drops the lane lines before a rejected push line, so they never join the next push', () => {
+    const text = 'lane\tstale\tpass\t40\npush\t1797296400\tmaybe\t41\tmain\nlane\tunit\tpass\t6\npush\t1797296460\tpass\t7\tmain\n';
+    const pushes = parsePushTimes(text);
+    expect(pushes).toHaveLength(1);
+    expect(pushes[0]!.lanes.map((lane) => lane.name)).toEqual(['unit']);
   });
 
   it('reads `-` as no branch and any cause other than proven or missing as none', () => {

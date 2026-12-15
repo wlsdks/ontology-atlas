@@ -114,8 +114,8 @@ function pushOf(fields: readonly string[], lanes: LaneRun[]): PushRun | null {
 
 /**
  * Format 1's pushes in file order. Skipped: blank and `#` lines, unknown kinds, malformed lines, a
- * last line with no newline (a torn end), and lane lines with no push line after them. Fields past
- * the known ones are ignored. O(length).
+ * last line with no newline (a torn end), lane lines with no push line after them, and the lane
+ * lines of a malformed push line. Fields past the known ones are ignored. O(length).
  */
 export function parsePushTimes(text: string): PushRun[] {
   const lines = text.split('\n');
@@ -130,11 +130,10 @@ export function parsePushTimes(text: string): PushRun[] {
       const run = laneOf(fields);
       if (run) lanes.push(run);
     } else if (fields[0] === 'push') {
+      // Every push line closes its lanes, kept or not: a rejected push's lanes are not the next one's.
       const run = pushOf(fields, lanes);
-      if (run) {
-        pushes.push(run);
-        lanes = [];
-      }
+      if (run) pushes.push(run);
+      lanes = [];
     }
   }
   return pushes;
