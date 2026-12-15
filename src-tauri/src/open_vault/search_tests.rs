@@ -39,7 +39,6 @@ fn snapshot(nodes: &[PlannedNode<'_>]) -> GraphSnapshot {
             ],
             vec!["Checkout guide".into()],
         ],
-        ..GraphSnapshot::default()
     }
 }
 
