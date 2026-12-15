@@ -4,13 +4,16 @@
 //! proven against the TypeScript loop's recorded goldens (`goldens/typescript/`) with fakes.
 
 pub(crate) mod citation;
+pub(crate) mod command;
 pub(crate) mod next_step;
 pub(crate) mod notice;
 pub(crate) mod ordered_json;
+mod outbound;
 pub(crate) mod protocol;
 pub(crate) mod provider;
 pub(crate) mod rounds;
 pub(crate) mod scope;
+mod server_tools;
 pub(crate) mod tool_branches;
 
 #[cfg(test)]
@@ -27,6 +30,8 @@ mod ordered_json_tests;
 mod provider_tests;
 #[cfg(test)]
 mod rounds_tests;
+#[cfg(test)]
+mod tests;
 
 /// Text as the panel's JavaScript read it: its whitespace class (`\s`, `trim`) is Unicode's
 /// space separators, line terminators and U+FEFF, not Rust's `char::is_whitespace`.

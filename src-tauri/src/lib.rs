@@ -236,8 +236,9 @@ pub fn run() {
             if payload.event() == tauri::webview::PageLoadEvent::Started {
                 library::dropped::disarm_source_drop();
                 agent_undo::end_open_turns();
-                // A reload forgets its conversations, so their tool children go with them.
-                vault_agent_tools::close_window(Some(webview.label()));
+                // A reload forgets its conversations: their agent turns end, and their tool
+                // children go with them.
+                llm::agent_turn::command::window_reloaded(webview.label());
                 webview
                     .state::<open_vault::OpenVaults>()
                     .forget_window(webview.label());
@@ -437,8 +438,7 @@ pub fn run() {
             audit_read::audit_read_finish,
             audit_read::audit_read_cancel,
             vault::write::write_vault_text_file,
-            vault_agent_tools::vault_agent_tools,
-            vault_agent_tools::vault_agent_tool_call,
+            vault_agent_tools::vault_agent_apply_held,
             vault_agent_tools::vault_agent_tools_close,
             agent_undo::agent_undo_begin_turn,
             agent_undo::agent_undo_tracks,
@@ -490,6 +490,8 @@ pub fn run() {
             llm::chat::source::source_model_capacity,
             llm::chat::source::source_briefing_chat,
             llm::chat::llm_chat,
+            llm::agent_turn::command::agent_turn,
+            llm::agent_turn::command::agent_turn_gate,
             llm::requests::llm_chat_prepare,
             llm::requests::llm_chat_cancel,
             git::status::git_status,
@@ -563,12 +565,11 @@ pub fn run() {
         .expect("error while building ontology-atlas desktop app")
         .run(|app_handle, event| {
             let unfinished = shut_down(shutdown_for(&event), || {
-                llm::requests::cancel_owner(None);
+                llm::agent_turn::command::window_closed(None);
                 audit_read::cancel_owner(None);
                 vault::vectors::stop_all_on_exit();
                 terminate_all_acp_sessions(app_handle);
                 acp::isolation::stop_sign_in();
-                vault_agent_tools::close_window(None);
                 if let Some(fetches) =
                     app_handle.try_state::<acp::install::adapter::AdapterFetches>()
                 {
@@ -642,9 +643,8 @@ fn on_run_event(app_handle: &tauri::AppHandle, event: RunEvent) {
             event: tauri::WindowEvent::Destroyed,
             ..
         } => {
-            llm::requests::cancel_owner(Some(&label));
+            llm::agent_turn::command::window_closed(Some(&label));
             audit_read::cancel_owner(Some(&label));
-            vault_agent_tools::close_window(Some(&label));
             app_handle
                 .state::<open_vault::OpenVaults>()
                 .forget_window(&label);
