@@ -149,6 +149,8 @@ programs:
       - cargo-test-manifest-path-src-tauri-cargo-toml-p-confine-e0f697c8
   - command: node scripts/ci/classify-change.mjs
     checks: []
+  - command: node scripts/ci/prepush-times-record.mjs
+    checks: []
   - command: node scripts/ci/prepush-unit-plan.mjs
     checks:
       - vitest-on-reached-unit-files
