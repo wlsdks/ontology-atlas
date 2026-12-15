@@ -93,9 +93,16 @@ fn send_logged(
     outcome: LineOutcome,
 ) -> Sent {
     let started = Instant::now();
-    let answer = transport
-        .post(&line, call, stop)
-        .map(|answer| (answer.status, answer.text()));
+    // The line names the bytes it was written for; any others are refused, and it says so.
+    let logged = std::str::from_utf8(call.body.unwrap_or_default())
+        .is_ok_and(|body| llm_audit::sha256_hex(body) == line.payload_sha256());
+    let answer = if logged {
+        transport
+            .post(&line, call, stop)
+            .map(|answer| (answer.status, answer.text()))
+    } else {
+        Err(Failure::Invalid("audit-line-mismatch".into()))
+    };
     let duration_ms = started.elapsed().as_millis() as u64;
     let (status, response_chars) = match &answer {
         Ok((status, text)) => (Some(*status), text.chars().count()),

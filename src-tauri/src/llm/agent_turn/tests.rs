@@ -1160,3 +1160,49 @@ fn stop_and_a_reload_reach_a_turn_that_has_not_started() {
         "a reload reached another window's turn"
     );
 }
+
+/// A transport that counts what it was asked to post and never reaches a network.
+struct CountingTransport(std::sync::atomic::AtomicUsize);
+
+impl super::outbound::Transport for CountingTransport {
+    fn post(
+        &self,
+        _line: &crate::llm_audit::AuditReservation,
+        _call: &crate::llm::http::Call<'_>,
+        _stop: crate::llm::http::Stop<'_>,
+    ) -> Result<crate::llm::http::Answer, crate::llm::http::Failure> {
+        self.0.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        Err(crate::llm::http::Failure::ConnectionRefused)
+    }
+}
+
+#[test]
+fn a_body_that_differs_from_its_line_is_not_sent() {
+    let folder = vault("line-bytes");
+    let url = "http://127.0.0.1:9/api/chat";
+    let logged = r#"{"model":"qwen3:8b","messages":[]}"#;
+    let rewritten = r#"{"model":"qwen3:8b","messages":[{"role":"user","content":"more"}]}"#;
+    let transport = CountingTransport(Default::default());
+    for (body, posts) in [(rewritten, 0), (logged, 1)] {
+        let line = crate::llm_audit::reserve(&folder, crate::llm::chat::verify_draft(url, logged))
+            .unwrap();
+        let call = crate::llm::http::Call::post(url, body.as_bytes());
+        let sent = super::outbound::SEND_LOGGED(
+            line,
+            &call,
+            &transport,
+            crate::llm::http::Stop::Never,
+            crate::llm::chat::verify_outcome,
+        );
+        assert!(matches!(sent, Ok(Err(_))), "{body}");
+        assert_eq!(
+            transport.0.load(std::sync::atomic::Ordering::SeqCst),
+            posts,
+            "{body}"
+        );
+    }
+    let lines = audit_lines(&folder);
+    assert_eq!(lines.len(), 2);
+    assert!(lines.iter().all(|line| line["outcome"] == "error"));
+    assert!(last_line_is_final(&folder));
+}
