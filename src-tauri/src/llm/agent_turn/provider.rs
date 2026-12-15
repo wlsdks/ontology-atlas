@@ -159,10 +159,10 @@ fn vendor_error_message(read: &Json) -> Option<String> {
     (!message.is_empty()).then_some(message)
 }
 
-/// The assistant turn as the next body carries it: as `JSON.stringify(JSON.parse(answer))`
-/// printed it.
+/// The assistant turn as the next body carries it: exactly as received, in the model's key
+/// order and number text, so `12.0` or a twenty-digit integer goes back as the model wrote it.
 pub(crate) fn resent(raw: &Json) -> Json {
-    ordered_json::js_normalized(raw)
+    raw.clone()
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

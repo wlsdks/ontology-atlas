@@ -12,6 +12,96 @@
           "value": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa…"
         }
       ]
+    },
+    {
+      "file": "responses.json",
+      "case": "anthropic / float-argument",
+      "fix": "e",
+      "reason": "The assistant turn went back re-serialized, which moved integer-like keys first and rewrote numbers (12.0 as 12, a 20-digit integer rounded); it now goes back exactly as received.",
+      "changes": [
+        {
+          "path": "resentAssistant",
+          "replace": {
+            "from": ",\"weight\":0.30000000000000004,\"tiny\":1e-7,\"big\":12345678901234567000,\"zero\":",
+            "to": ".0,\"weight\":0.30000000000000004,\"tiny\":1e-7,\"big\":12345678901234567890,\"zero\":-"
+          }
+        }
+      ]
+    },
+    {
+      "file": "responses.json",
+      "case": "anthropic / integer-like-keys",
+      "fix": "e",
+      "reason": "The assistant turn went back re-serialized, which moved integer-like keys first and rewrote numbers (12.0 as 12, a 20-digit integer rounded); it now goes back exactly as received.",
+      "changes": [
+        {
+          "path": "resentAssistant",
+          "replace": {
+            "from": "1\":\"one\",\"2\":\"two\",\"b\":1",
+            "to": "b\":1,\"2\":\"two\",\"1\":\"one\""
+          }
+        }
+      ]
+    },
+    {
+      "file": "responses.json",
+      "case": "openai / integer-like-keys",
+      "fix": "e",
+      "reason": "The assistant turn went back re-serialized, which moved integer-like keys first and rewrote numbers (12.0 as 12, a 20-digit integer rounded); it now goes back exactly as received.",
+      "changes": [
+        {
+          "path": "resentAssistant",
+          "replace": {
+            "from": "1\":\"one\",\"2\":\"two\",\"b\":1",
+            "to": "b\":1,\"2\":\"two\",\"1\":\"one\""
+          }
+        }
+      ]
+    },
+    {
+      "file": "responses.json",
+      "case": "gemini / float-argument",
+      "fix": "e",
+      "reason": "The assistant turn went back re-serialized, which moved integer-like keys first and rewrote numbers (12.0 as 12, a 20-digit integer rounded); it now goes back exactly as received.",
+      "changes": [
+        {
+          "path": "resentAssistant",
+          "replace": {
+            "from": ",\"weight\":0.30000000000000004,\"tiny\":1e-7,\"big\":12345678901234567000,\"zero\":",
+            "to": ".0,\"weight\":0.30000000000000004,\"tiny\":1e-7,\"big\":12345678901234567890,\"zero\":-"
+          }
+        }
+      ]
+    },
+    {
+      "file": "responses.json",
+      "case": "gemini / integer-like-keys",
+      "fix": "e",
+      "reason": "The assistant turn went back re-serialized, which moved integer-like keys first and rewrote numbers (12.0 as 12, a 20-digit integer rounded); it now goes back exactly as received.",
+      "changes": [
+        {
+          "path": "resentAssistant",
+          "replace": {
+            "from": "1\":\"one\",\"2\":\"two\",\"b\":1",
+            "to": "b\":1,\"2\":\"two\",\"1\":\"one\""
+          }
+        }
+      ]
+    },
+    {
+      "file": "responses.json",
+      "case": "local / integer-like-keys",
+      "fix": "e",
+      "reason": "The assistant turn went back re-serialized, which moved integer-like keys first and rewrote numbers (12.0 as 12, a 20-digit integer rounded); it now goes back exactly as received.",
+      "changes": [
+        {
+          "path": "resentAssistant",
+          "replace": {
+            "from": "1\":\"one\",\"2\":\"two\",\"b\":1",
+            "to": "b\":1,\"2\":\"two\",\"1\":\"one\""
+          }
+        }
+      ]
     }
   ]
 }
