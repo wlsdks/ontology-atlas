@@ -93,12 +93,19 @@ vi.mock("@tanstack/react-router", async (importOriginal) => {
   return { ...(await importOriginal<typeof import("@tanstack/react-router")>()), useNavigate: () => navigateRecorder({ push: (href: string) => navigation.pushed.push(href) }) };
 });
 
+/** The installed app's command channel: off unless a test stands in the app. */
+const native = vi.hoisted(() => ({ on: false }));
+vi.mock('@/shared/lib/desktop-shell/native-invoke', () => ({
+  nativeInvoke: () => (native.on ? vi.fn(async () => null) : null),
+}));
+
 import { runAgentTurn } from '@/shared/lib/llm-connection/tauri-agent-turn';
 import { VaultAgentPanel } from './VaultAgentPanel';
 
 beforeEach(() => {
   navigation.pushed.length = 0;
   detection.list = null;
+  native.on = false;
 });
 
 function renderPanel(overrides: Partial<Parameters<typeof VaultAgentPanel>[0]> = {}) {
@@ -194,6 +201,19 @@ describe('VaultAgentPanel', () => {
       '.ontology-atlas/llm-audit.jsonl',
     );
     expect(screen.queryByTestId('vault-agent-input')).not.toBeInTheDocument();
+  });
+
+  it('offers Build from code only after the scope sheet is accepted, and pressing it sends only then', async () => {
+    // Build from code sends the code's structure to the provider, so it must never stand in for Got it.
+    native.on = true;
+    vi.mocked(runAgentTurn).mockClear();
+    renderPanel({ vaultPath: '/project/atlas' });
+    expect(await screen.findByTestId('agent-scope-sheet')).toBeInTheDocument();
+    expect(screen.queryByTestId('construction-action')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId('agent-scope-accept'));
+    fireEvent.click(await screen.findByTestId('construction-action'));
+    await waitFor(() => expect(runAgentTurn).toHaveBeenCalledTimes(1));
   });
 
   it('reflow moves both columns together with a single width', () => {

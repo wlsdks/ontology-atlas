@@ -75,6 +75,8 @@ test.describe("the API-key agent works the vault through the turn the app runs",
     await installAgentTurnPlayer(page, { streams: [turnCalling("analyze_repo_structure", {}, "read")] });
     await openConceptOnMap(page, CODE_CONCEPTS.current, "en");
     await page.getByTestId("map-detail-panel-action-ask-agent").click();
+    await expect(page.getByTestId("construction-action")).toHaveCount(0);
+    await page.getByTestId("agent-scope-accept").click();
     await page.getByTestId("construction-action").click();
     await expect(page.getByTestId("vault-agent-panel").getByText(ANSWER)).toBeVisible();
     const state = await agentTurnPlayerState(page);

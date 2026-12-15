@@ -282,14 +282,12 @@ export function VaultAgentPanel({
         >
           {/* The state name is the key, so one short cross-fade runs exactly once per state change. */}
           <div key={stage.kind} className="agent-panel-stage-swap flex grow flex-col">
-          {canBuildFromCode ? (
+          {/* Build from code sends the code's structure, so it waits for Got it like any send. */}
+          {canBuildFromCode && stage.kind === 'chat' ? (
             <AgentBuildFromCode
               code={connectedCode}
               busy={agent.running || agent.approval?.status === 'applying'}
-              onBuild={() => {
-                setScopeAccepted(true);
-                void agent.buildFromCode(t('construction.request'));
-              }}
+              onBuild={() => void agent.buildFromCode(t('construction.request'))}
             />
           ) : null}
           <AgentStageBody
