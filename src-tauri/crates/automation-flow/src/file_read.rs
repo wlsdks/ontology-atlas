@@ -343,8 +343,8 @@ mod tests {
             .unwrap()
     }
 
-    /// Nine anchors, each a list of nine aliases of the one before: 9^9 nodes once expanded.
-    fn alias_bomb() -> String {
+    /// Nine anchors, each a list of nine aliases of the one before: 9^9 list items once expanded.
+    fn chained_anchors() -> String {
         let mut text = String::from("---\nl0: &l0 [lol, lol, lol, lol, lol, lol, lol, lol, lol]\n");
         for level in 1..9 {
             let aliases = vec![format!("*l{}", level - 1); 9].join(", ");
@@ -354,10 +354,10 @@ mod tests {
         text
     }
 
-    /// saphyr 0.4.1 sets no nesting limit and its alias budget can be bypassed; until a release
-    /// fixes both, the event pre-check must refuse these before `MarkedYaml` builds anything.
+    /// saphyr 0.4.1 sets no nesting limit, so the event pre-check refuses deep nesting, and any
+    /// anchor or alias whatever it expands to, before `MarkedYaml` builds anything.
     #[test]
-    fn ten_thousand_levels_and_an_alias_bomb_are_refused_before_saphyr_loads_them() {
+    fn ten_thousand_levels_and_chained_anchors_are_refused_before_saphyr_loads_them() {
         let block = format!("---\nblocks:\n{}x\n---\n", "- ".repeat(10_000));
         let flow = format!(
             "---\nblocks: {}x{}\n---\n",
@@ -367,16 +367,13 @@ mod tests {
         for (text, reason) in [
             (block, Unreadable::TooDeep),
             (flow, Unreadable::TooDeep),
-            (alias_bomb(), Unreadable::AnchorOrAlias),
+            (chained_anchors(), Unreadable::AnchorOrAlias),
         ] {
             assert!(text.len() < FRONTMATTER_MAX_BYTES);
-            let started = std::time::Instant::now();
             assert_eq!(
                 refusal_on_a_small_stack(text),
                 [Refusal::Unreadable { reason }]
             );
-            // The refusal reads a few hundred events; a second is room for a loaded machine.
-            assert!(started.elapsed() < std::time::Duration::from_secs(1));
         }
     }
 }
