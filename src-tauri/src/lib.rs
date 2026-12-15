@@ -234,9 +234,9 @@ pub fn run() {
             if payload.event() == tauri::webview::PageLoadEvent::Started {
                 library::dropped::disarm_source_drop();
                 agent_undo::end_open_turns();
-                // A reload forgets its conversations: their agent turns end, and their tool
-                // children go with them.
-                llm::agent_turn::command::window_reloaded(webview.label());
+                // A reload forgets its conversations: its requests and agent turns end, and
+                // their tool children go with them.
+                llm::agent_turn::command::end_window(Some(webview.label()));
                 webview
                     .state::<open_vault::OpenVaults>()
                     .forget_window(webview.label());
@@ -563,7 +563,7 @@ pub fn run() {
         .expect("error while building ontology-atlas desktop app")
         .run(|app_handle, event| {
             let unfinished = shut_down(shutdown_for(&event), || {
-                llm::agent_turn::command::window_closed(None);
+                llm::agent_turn::command::end_window(None);
                 audit_read::cancel_owner(None);
                 vault::vectors::stop_all_on_exit();
                 terminate_all_acp_sessions(app_handle);
@@ -641,7 +641,7 @@ fn on_run_event(app_handle: &tauri::AppHandle, event: RunEvent) {
             event: tauri::WindowEvent::Destroyed,
             ..
         } => {
-            llm::agent_turn::command::window_closed(Some(&label));
+            llm::agent_turn::command::end_window(Some(&label));
             audit_read::cancel_owner(Some(&label));
             app_handle
                 .state::<open_vault::OpenVaults>()

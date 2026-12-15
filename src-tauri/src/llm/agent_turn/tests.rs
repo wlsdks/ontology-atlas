@@ -615,7 +615,7 @@ fn a_closed_window_sends_nothing_more() {
     wait_until("the provider holds the request", || {
         provider.chats().len() == 1
     });
-    super::command::window_closed(Some("closed-window"));
+    super::command::end_window(Some("closed-window"));
     assert_eq!(run.ends_with()["kind"], "cancelled");
     assert!(last_line_is_final(&folder));
     wait_until("the provider saw the hang-up", || {
@@ -630,7 +630,7 @@ fn a_closed_window_sends_nothing_more() {
 }
 
 #[test]
-fn a_reload_cancels_only_that_windows_agent_turns() {
+fn a_reload_cancels_only_that_windows_requests() {
     let write = || {
         Reply::ok(&anthropic_tool_use(&[(
             "toolu_add",
@@ -654,7 +654,7 @@ fn a_reload_cancels_only_that_windows_agent_turns() {
         vendor_deps(provider_b.address),
         never_answer(),
     );
-    // Another request of the reloading window, as a source briefing holds one.
+    // Another request of the reloading window, as a source briefing holds one: its page is gone.
     let registry = crate::llm::requests::registry();
     let briefing = registry
         .prepare("reload-a", std::time::Instant::now())
@@ -664,13 +664,13 @@ fn a_reload_cancels_only_that_windows_agent_turns() {
         run_a.has_event("toolCall") && run_b.has_event("toolCall")
     });
 
-    super::command::window_reloaded("reload-a");
+    super::command::end_window(Some("reload-a"));
 
     assert_eq!(run_a.ends_with()["kind"], "cancelled");
     assert_eq!(
         briefing.receiver.try_recv(),
-        Err(tokio::sync::oneshot::error::TryRecvError::Empty),
-        "the reload cancelled a request that is not an agent turn"
+        Ok(()),
+        "the reload left the window's other request running"
     );
     // The other window's turn still waits on its gate and goes on when answered.
     assert!(super::command::answer_gate(
@@ -1114,5 +1114,78 @@ fn the_recorded_turn_writes_the_lines_the_webview_loop_wrote() {
         committed == written,
         "{AUDIT_LINES} differs from the lines written; rerun with {}=1",
         super::golden_tests::WRITE_ENV
+    );
+}
+
+#[test]
+fn a_reload_ends_a_turn_waiting_for_its_stopped_predecessor() {
+    let window = "reload-waiting";
+    let folder = vault(window);
+    script_server(
+        &folder,
+        json!([{"text": "{\"concepts\":[]}", "holdMs": 3000}]),
+    );
+    let provider = FakeProvider::start(vec![
+        Reply::ok(&anthropic_tool_use(&[(
+            "toolu_read",
+            "get_concepts",
+            json!({"slugs": ["elements/a"]}),
+        )])),
+        Reply::ok(&anthropic_text("The turn after the reload.")),
+    ]);
+    let mut first = start(
+        window,
+        turn(ProviderName::Anthropic, &folder, "c1", None),
+        vendor_deps(provider.address),
+        send_every_read_and_hold_every_write(),
+    );
+    wait_until("the slow tool runs", || server_calls(&folder).len() == 1);
+    first.stop();
+    let mut waiting = start(
+        window,
+        turn(ProviderName::Anthropic, &folder, "c1", None),
+        vendor_deps(provider.address),
+        never_answer(),
+    );
+    wait_until("the second turn holds its ticket", || {
+        crate::llm::requests::registry().is_claimed(window, &waiting.request_id)
+    });
+
+    super::command::end_window(Some(window));
+
+    let (result, last) = waiting.finish();
+    assert_eq!(result, Err("cancelled".to_string()));
+    assert!(
+        last.is_none(),
+        "a turn ended before it started sent an event"
+    );
+    assert_eq!(first.ends_with()["kind"], "cancelled");
+    assert_eq!(
+        provider.chats().len(),
+        1,
+        "the waiting turn reached the provider"
+    );
+    wait_until("no turn of the window is left", || {
+        super::command::live_turns(window) == 0
+    });
+}
+
+#[test]
+fn stop_and_a_reload_reach_a_turn_that_has_not_started() {
+    use super::command::{end_window, stop_turn, Starting, TurnControl};
+    let window = "not-started";
+    let stopped = std::sync::Arc::new(TurnControl::new(window, "t1", "c1"));
+    let reloaded = std::sync::Arc::new(TurnControl::new(window, "t2", "c2"));
+    let elsewhere = std::sync::Arc::new(TurnControl::new("not-started-other", "t3", "c1"));
+    let _tracked = [&stopped, &reloaded, &elsewhere].map(Starting::track);
+    assert_eq!(super::command::live_turns(window), 2);
+
+    assert!(stop_turn(window, "t1"));
+    assert!(stopped.is_halted() && !reloaded.is_halted());
+    end_window(Some(window));
+    assert!(reloaded.is_halted());
+    assert!(
+        !elsewhere.is_halted(),
+        "a reload reached another window's turn"
     );
 }
