@@ -3,6 +3,7 @@
 // organization folder, from the organization-documents crate's committed answers.
 import { existsSync, readFileSync, statSync } from "node:fs";
 
+import { askLayoutProgram } from "../../design/look/layout-program.mjs";
 import { ATLAS_REPOSITORY, MTIME, sha256 } from "./capture-context.mjs";
 import * as files from "./fake-filesystem.mjs";
 import {
@@ -161,6 +162,9 @@ export function makeBridge(overlay, unstubbed, { repository = ATLAS_REPOSITORY, 
       case "secret_status":
       case "connector_secret_status":
         return { provider: input.provider, stored: false, last4: null };
+      case "open_vault_layout":
+        // The Flat map is laid out by the app's own Rust code, here the program `site-data layout`.
+        return { binary: Buffer.from(await askLayoutProgram(Buffer.from(input.base64, "base64"))) };
       case "start_vault_watch":
       case "ensure_vault_directory":
       case "log_webview_error":
