@@ -102,10 +102,13 @@ interface Dependencies {
 const SIM_AFTER_ASSEMBLY_MS = 400;
 
 /**
- * The codes a layout that gave no picture rejects with (`flat-layout-client.ts`). A `cancelled`
- * that reaches a build the map has not cancelled itself is the layout's deadline.
+ * The codes a layout that gave no picture rejects with (`flat-layout-client.ts`); `cancelled` is
+ * the deadline of the page's newest request.
  */
 const LAYOUT_FAILURE_CODES: ReadonlySet<string> = new Set(["cancelled", "layout-malformed", "layout-failed", "no-runtime"]);
+
+/** A newer request of the page outdated this layout: nothing failed, and its answer is the newer one's. */
+const OUTDATED_CODE = "outdated";
 
 /** The code a reply with the seeded placement shows: the layout ran and failed (`wire/mod.rs`). */
 const SEEDED_CODE = "layout-failed";
@@ -478,6 +481,7 @@ export function useTopologyWorldLifecycle({
     const fail = (error: unknown) => {
       markWorldBuilding(worldRef, false);
       const code = failureCodeOf(error);
+      if (code === OUTDATED_CODE) return;
       if (code !== null && LAYOUT_FAILURE_CODES.has(code)) {
         reportFailure({ code, arrangeAgain });
         return;

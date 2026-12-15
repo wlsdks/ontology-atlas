@@ -7,6 +7,7 @@ import type { FlatRingMemoryStore } from "../../loop/topology-loop-contract";
 import type { TopologyWorld } from "../topology-world";
 import type { OntologyMapTokens } from "../../../tokens/read-map-tokens";
 import { computeOverviewCameraTarget, overviewEntryArea } from "../../camera/target/fit-targets";
+import { codedFailure } from "@/shared/lib/failures/failure-code";
 import type { FlatLayoutSource } from "@/shared/lib/open-vault/flat-layout-client";
 import type { FlatLayoutReply } from "@/shared/lib/open-vault/flat-layout-wire";
 import { useTopologyWorldLifecycle, type ArrangeFailure } from "./use-topology-world-lifecycle";
@@ -303,9 +304,21 @@ describe("useTopologyWorldLifecycle when the Flat layout gives no settled pictur
     turn();
     expect(answers).toHaveLength(2);
     answers[1]!.resolve(reply("settled"));
-    answers[0]!.reject("cancelled");
+    answers[0]!.reject(codedFailure("outdated"));
     await answerAndTurn();
     expect(worldRef.current).toBe(newer.world);
+    expect(hook.result.current).toBeNull();
+    expect(isWorldBuilding(worldRef)).toBe(false);
+    hook.unmount();
+  });
+
+  it("says nothing of a layout another request of the page outdated, and ends the build", async () => {
+    const only = laidOutWorld("outdated-elsewhere");
+    const { worldRef, hook } = mapAnswering(() => Promise.reject(codedFailure("outdated")));
+    hook.rerender({ nodes: only.nodes });
+    turn();
+    await answerAndTurn();
+    expect(worldRef.current).toBeNull();
     expect(hook.result.current).toBeNull();
     expect(isWorldBuilding(worldRef)).toBe(false);
     hook.unmount();

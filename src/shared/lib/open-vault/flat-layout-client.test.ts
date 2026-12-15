@@ -87,7 +87,7 @@ describe('askRustForFlatLayout', () => {
 
     expect(pending.map((p) => p.number)).toEqual([1, 2]);
     expect((await second).requestNumber).toBe(2);
-    expect(failureCodeOf(await first.catch((error: unknown) => error))).toBe('cancelled');
+    expect(failureCodeOf(await first.catch((error: unknown) => error))).toBe('outdated');
   });
 
   it('shares the answer of the newest request in flight for the same picture and sends it once', async () => {
@@ -111,7 +111,7 @@ describe('askRustForFlatLayout', () => {
     pending[2]!.answer();
 
     expect(pending.map((p) => p.number)).toEqual([1, 2, 3]);
-    expect(failureCodeOf(await outdated.catch((error: unknown) => error))).toBe('cancelled');
+    expect(failureCodeOf(await outdated.catch((error: unknown) => error))).toBe('outdated');
     expect((await again).requestNumber).toBe(3);
   });
 
@@ -142,6 +142,18 @@ describe('askRustForFlatLayout', () => {
     void askRustForFlatLayout(request(1)).catch(() => {});
 
     expect(pending).toHaveLength(2);
+  });
+
+  it('tells a request a newer one cancelled, outdated, from the newest one cancelled at the deadline', async () => {
+    const pending = holdInvokes();
+
+    const older = askRustForFlatLayout(request(1)).catch((error: unknown) => error);
+    const newest = askRustForFlatLayout(request(2)).catch((error: unknown) => error);
+    pending[0]!.refuse('cancelled');
+    pending[1]!.refuse('cancelled');
+
+    expect(failureCodeOf(await older)).toBe('outdated');
+    expect(failureCodeOf(await newest)).toBe('cancelled');
   });
 
   it('rejects with the code Rust refused with and keeps nothing', async () => {

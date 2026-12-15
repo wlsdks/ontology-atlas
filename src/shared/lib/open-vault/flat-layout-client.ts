@@ -1,4 +1,4 @@
-import { codedFailure } from '@/shared/lib/failures/failure-code';
+import { codedFailure, failureCodeOf } from '@/shared/lib/failures/failure-code';
 
 import {
   decodeFlatLayoutReply,
@@ -43,8 +43,20 @@ function keep(key: Uint8Array, reply: FlatLayoutReply): void {
 /** Bytes 1 to 4 of a request hold its number (`flat-layout-wire.ts`). */
 const NUMBER_AT = 1;
 
+/**
+ * The code of a request a newer one of the page outdated. Rust answers it `cancelled`, as it answers
+ * the newest one at its deadline; only the deadline is a failure to show.
+ */
+const OUTDATED = 'outdated';
+
 async function send(bytes: Uint8Array, ids: readonly string[], number: number, key: Uint8Array): Promise<FlatLayoutReply> {
-  const replyBytes = await requestOpenVaultLayout(bytes);
+  let replyBytes: Uint8Array;
+  try {
+    replyBytes = await requestOpenVaultLayout(bytes);
+  } catch (error) {
+    if (number < newestNumber && failureCodeOf(error) === 'cancelled') throw codedFailure(OUTDATED);
+    throw error;
+  }
   let reply: FlatLayoutReply;
   try {
     reply = decodeFlatLayoutReply(replyBytes, ids);
@@ -52,7 +64,7 @@ async function send(bytes: Uint8Array, ids: readonly string[], number: number, k
     throw codedFailure('layout-malformed', 'the reply is not a layout reply');
   }
   if (reply.requestNumber !== number) throw codedFailure('layout-malformed', 'the reply answers another request');
-  if (number < newestNumber) throw codedFailure('cancelled');
+  if (number < newestNumber) throw codedFailure(OUTDATED);
   if (reply.outcome === 'settled') keep(key, reply);
   return reply;
 }
@@ -61,9 +73,10 @@ async function send(bytes: Uint8Array, ids: readonly string[], number: number, k
  * The app's source: asks Rust through `open_vault_layout`. The page numbers what it sends from 1,
  * in place of the number a request carries, so a reply carries the page's number. A request for
  * the picture of the newest one in flight shares its answer, so the map and a morph's prediction
- * never cancel each other; the last settled replies answer a repeat at once; a reply older than the newest
- * number sent rejects with `cancelled`. Rejects with Rust's code, `layout-malformed` for a reply it
- * cannot read, or `no-runtime` outside the app. O(request bytes) to encode and find its picture.
+ * never cancel each other; the last settled replies answer a repeat at once; a request older than the
+ * newest number sent rejects with `outdated`, and the newest one cut off at Rust's deadline with
+ * `cancelled`. Rejects with Rust's code, `layout-malformed` for a reply it cannot read, or
+ * `no-runtime` outside the app. O(request bytes) to encode and find its picture.
  */
 export const askRustForFlatLayout: FlatLayoutSource = (request) => {
   const { bytes, ids } = encodeFlatLayoutRequest(request);
