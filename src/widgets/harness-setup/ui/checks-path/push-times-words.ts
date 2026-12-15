@@ -1,4 +1,4 @@
-import type { LastCell, PushTimesRow } from '../../model/checks-path/push-times';
+import { skippedLanes, type LastCell, type PushRun, type PushTimesRow } from '../../model/checks-path/push-times';
 import { visibleLine } from './visible-text';
 
 type Say = (key: string, values?: Record<string, string | number>) => string;
@@ -64,4 +64,13 @@ export function rangeWords(row: PushTimesRow, say: Say): { text: string; figure:
     return { text: say('checks.push.rangeOne', { place, time: timeWords(row.onePass.seconds, say) }), figure: false, track: true };
   }
   return { text: say('checks.push.rangeZero'), figure: false, track: false };
+}
+
+/** Recent pushes' note for a push: what it skipped, each with its cause, or that nothing ran. */
+export function skippedWords(push: PushRun, say: Say): string | null {
+  if (push.lanes.length === 0) return say('checks.push.recent.noLanes');
+  const skipped = skippedLanes(push);
+  if (skipped.length === 0) return null;
+  const named = skipped.map((lane) => say('checks.push.recent.lane', { lane: visibleLine(lane.name), cause: lane.cause ?? 'none' }));
+  return say('checks.push.recent.skipped', { lanes: named.join(', ') });
 }

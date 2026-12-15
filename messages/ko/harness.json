@@ -656,6 +656,7 @@
         "title": "최근 푸시",
         "open": "최근 푸시 {count}개",
         "skipped": "건너뜀: {lanes}",
+        "lane": "{cause, select, proven {{lane}(이미 통과)} missing {{lane}(도구 없음)} other {{lane}}}",
         "noLanes": "실행된 것 없음"
       },
       "source": "{hook} 훅이 이 저장소 Git 폴더에 쓰는 {file} 파일에서 읽었어요. Atlas는 읽기만 해요.",

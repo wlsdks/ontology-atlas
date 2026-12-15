@@ -8,10 +8,10 @@ import { AtlasIcon } from '@/shared/ui/atlas-icon/atlas-icon';
 import { RangeMark, rangeScaleMax } from '@/shared/ui/measure';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
-import { skippedLanes, type PushRun, type PushTimesRow, type PushTimesState, type PushTimesTable } from '../../model/checks-path/push-times';
+import type { PushRun, PushTimesRow, PushTimesState, PushTimesTable } from '../../model/checks-path/push-times';
 import { PUSH_TIMES_COLUMNS } from './checks-columns';
 import { CopyButton } from './ChecksDetail';
-import { aroundSlot, branchLine, branchWords, lastWords, rangeWords, timeWords } from './push-times-words';
+import { aroundSlot, branchLine, branchWords, lastWords, rangeWords, skippedWords, timeWords } from './push-times-words';
 import { visibleLine } from './visible-text';
 
 type Say = (key: string, values?: Record<string, string | number>) => string;
@@ -43,7 +43,7 @@ function useEndedWords(): (endedMs: number) => string {
 function PathLine({ path, say }: { path: string; say: Say }) {
   return (
     <div className="flex min-w-0 items-center justify-between gap-2">
-      <span className="min-w-0 truncate font-mono text-label text-[color:var(--color-text-quaternary)]" title={path}>
+      <span className="min-w-0 truncate font-mono text-label text-[color:var(--color-text-tertiary)]" title={path}>
         {path}
       </span>
       <CopyButton lines={[path]} label={say('loop.copyPath')} say={say} testId="checks-push-copy-path" />
@@ -141,12 +141,18 @@ function lastHeadingLine(push: PushRun, ended: (endedMs: number) => string, say:
   return branches === null ? say('checks.push.columnLastNoBranch', { when }) : say('checks.push.columnLast', { branches, when });
 }
 
+function recentTime(push: PushRun, say: Say): { text: string; tone: keyof typeof INK } {
+  const time = timeWords(push.seconds, say);
+  if (push.outcome === 'fail') return { text: say('checks.push.status.failed', { time }), tone: 'error' };
+  if (push.budgetSeconds !== null && push.seconds > push.budgetSeconds) {
+    return { text: say('checks.push.overBudget', { time, budget: timeWords(push.budgetSeconds, say) }), tone: 'warning' };
+  }
+  return { text: time, tone: 'value' };
+}
+
 function RecentPushes({ table, path, hook, close, say }: { table: PushTimesTable; path: string | null; hook: string; close: ReactNode; say: Say }) {
   const ended = useEndedWords();
-  const line = (push: PushRun) => {
-    const skipped = skippedLanes(push);
-    return push.lanes.length === 0 ? say('checks.push.recent.noLanes') : skipped.length > 0 ? say('checks.push.recent.skipped', { lanes: skipped.map(visibleLine).join(', ') }) : null;
-  };
+  const cell = 'px-2 py-1.5 text-label';
   return (
     <div data-testid="checks-recent-pushes" className="flex flex-col">
       <div className="flex items-start gap-3 border-b border-[color:var(--color-border-soft)] px-4 pt-3.5 pb-3">
@@ -159,18 +165,20 @@ function RecentPushes({ table, path, hook, close, say }: { table: PushTimesTable
       <div className="px-2">
         <table className="w-full border-collapse">
           <tbody>
-            {table.recent.map((push, index) => (
-              <tr key={index} data-recent-push className={cn(ROW, 'last:border-b-0')}>
-                <td className="px-2 py-1.5 [overflow-wrap:anywhere] font-mono text-label text-[color:var(--color-text-secondary)]">
-                  {push.branches.length > 0 ? push.branches.map(visibleLine).join(', ') : '-'}
-                </td>
-                <td className="px-2 py-1.5 text-pretty text-label text-[color:var(--color-text-tertiary)]">{line(push)}</td>
-                <td className="px-2 py-1.5 text-right text-label whitespace-nowrap text-[color:var(--color-text-tertiary)]">{ended(push.endedMs)}</td>
-                <td className={cn('px-2 py-1.5 text-right text-label tabular-nums whitespace-nowrap', push.outcome === 'fail' ? INK.error : INK.value)}>
-                  {push.outcome === 'fail' ? say('checks.push.status.failed', { time: timeWords(push.seconds, say) }) : timeWords(push.seconds, say)}
-                </td>
-              </tr>
-            ))}
+            {table.recent.map((push, index) => {
+              const time = recentTime(push, say);
+              return (
+                <tr key={index} data-recent-push className={cn(ROW, 'last:border-b-0')}>
+                  <td className={cn(cell, 'whitespace-nowrap', INK.quiet)}>{ended(push.endedMs)}</td>
+                  {/* At least a branch name's width, so the note beside it cannot squeeze it to a letter a line. */}
+                  <td className={cn(cell, 'min-w-32 font-mono [overflow-wrap:anywhere]', INK.value)}>{push.branches.length > 0 ? push.branches.map(visibleLine).join(', ') : '-'}</td>
+                  <td data-recent-time={time.tone} className={cn(cell, 'tabular-nums whitespace-nowrap', INK[time.tone])}>
+                    {time.text}
+                  </td>
+                  <td className={cn(cell, 'text-pretty', INK.quiet)}>{skippedWords(push, say)}</td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>

@@ -656,6 +656,7 @@
         "title": "最近的推送",
         "open": "最近 {count} 次推送",
         "skipped": "已跳过：{lanes}",
+        "lane": "{cause, select, proven {{lane}（已通过）} missing {{lane}（未安装工具）} other {{lane}}}",
         "noLanes": "没有运行任何内容"
       },
       "source": "读取自 {hook} 写入这个仓库 Git 文件夹的 {file}。Atlas 只读取它。",

@@ -224,9 +224,9 @@ export function pushTimesState(read: ScopePushTimes | null | undefined): PushTim
   return { state: 'read', path: read.path, table: pushTimesTable(pushes) };
 }
 
-/** Names of the lanes a push skipped, in file order. */
-export function skippedLanes(push: PushRun): string[] {
-  return push.lanes.filter((lane) => lane.outcome === 'skip').map((lane) => lane.name);
+/** The lanes a push skipped, in file order. */
+export function skippedLanes(push: PushRun): LaneRun[] {
+  return push.lanes.filter((lane) => lane.outcome === 'skip');
 }
 
 /**

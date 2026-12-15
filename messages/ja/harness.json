@@ -656,6 +656,7 @@
         "title": "最近のプッシュ",
         "open": "最近のプッシュ {count}件",
         "skipped": "スキップ：{lanes}",
+        "lane": "{cause, select, proven {{lane}（成功済み）} missing {{lane}（ツールなし）} other {{lane}}}",
         "noLanes": "何も実行されず"
       },
       "source": "{hook} がこのリポジトリの Git フォルダーに書く {file} から読みました。Atlas は読むだけです。",

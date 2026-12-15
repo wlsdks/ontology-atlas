@@ -408,7 +408,7 @@ describe('Push times', () => {
 });
 
 describe('Recent pushes', () => {
-  it('opens from the heading button with each push\'s own branches and skips, and gives focus back', async () => {
+  it('opens from the heading button with each push as when, branch, time, then what it skipped and why, and gives focus back', async () => {
     renderSection(report, 'checks', null, recorded('many-pushes.tsv'));
     const button = recentOpen();
     button.focus();
@@ -417,13 +417,27 @@ describe('Recent pushes', () => {
     expect(dialog).toHaveAccessibleName(ko.recent.title);
     const lines = [...dialog.querySelectorAll<HTMLElement>('[data-recent-push]')];
     expect(lines).toHaveLength(10);
-    expect(lines[0]).toHaveTextContent('feat/push-times');
-    expect(lines[0]).toHaveTextContent('건너뜀: unit, scripts, rust-fmt');
-    expect(lines[1]).toHaveTextContent('docs/lane-budgets');
-    expect(lines[2]).toHaveTextContent('fix/lane-order');
+    expect(cellsOf(lines[0]!)).toEqual(['1시간 전', 'feat/push-times', '24초', '건너뜀: unit(이미 통과), scripts(도구 없음), rust-fmt']);
+    expect(cellsOf(lines[1]!)[1]).toBe('docs/lane-budgets');
+    expect(cellsOf(lines[2]!)[1]).toBe('fix/lane-order');
     expect(within(dialog).getByText(RECORD_PATH)).toBeInTheDocument();
     fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
     await waitFor(() => expect(screen.queryByTestId('checks-recent-pushes-dialog')).toBeNull());
     expect(button).toHaveFocus();
+  });
+
+  it('warns on an over-budget push\'s time with the budget it passed', async () => {
+    renderSection(report, 'checks', null, recorded('over-budget.tsv'));
+    fireEvent.click(recentOpen());
+    const dialog = await screen.findByTestId('checks-recent-pushes-dialog');
+    const times = [...dialog.querySelectorAll<HTMLElement>('[data-recent-time]')];
+    expect(times.map((cell) => [cell.textContent, cell.dataset.recentTime])).toEqual([
+      ['2분 1초 · 목표 1분 30초 넘음', 'warning'],
+      ['28초', 'value'],
+      ['27초', 'value'],
+      ['26초', 'value'],
+      ['25초', 'value'],
+    ]);
+    expect(times[0]!.className).toContain('--color-status-warning');
   });
 });

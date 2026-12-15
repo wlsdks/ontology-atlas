@@ -160,7 +160,11 @@ describe('pushTimesTable (criterion 4)', () => {
     // Recent pushes: the last 10, newest first, with their own branches.
     expect(recent.map((push) => push.seconds)).toEqual(expected.slice(-10).reverse().map((push) => push.seconds));
     expect(new Set(recent.map((push) => push.branches[0]))).toEqual(new Set(['feat/push-times', 'fix/lane-order', 'docs/lane-budgets']));
-    expect(skippedLanes(recent[0]!)).toEqual(['unit', 'scripts', 'rust-fmt']);
+    expect(skippedLanes(recent[0]!).map((lane) => [lane.name, lane.cause])).toEqual([
+      ['unit', 'proven'],
+      ['scripts', 'missing'],
+      ['rust-fmt', null],
+    ]);
   });
 
   it('a failed lane and push read as failed with their own times', () => {

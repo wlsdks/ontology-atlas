@@ -656,6 +656,7 @@
         "title": "Recent pushes",
         "open": "{count, plural, one {# recent push} other {# recent pushes}}",
         "skipped": "Skipped: {lanes}",
+        "lane": "{cause, select, proven {{lane} (passed before)} missing {{lane} (not installed)} other {{lane}}}",
         "noLanes": "Nothing ran"
       },
       "source": "From {file} in this repository's Git folder, which {hook} writes. Atlas only reads it.",
