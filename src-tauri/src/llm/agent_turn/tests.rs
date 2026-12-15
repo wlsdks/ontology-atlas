@@ -1206,3 +1206,36 @@ fn a_body_that_differs_from_its_line_is_not_sent() {
     assert!(lines.iter().all(|line| line["outcome"] == "error"));
     assert!(last_line_is_final(&folder));
 }
+
+#[test]
+fn a_key_the_vendor_repeats_in_any_spelling_drops_its_sentence() {
+    let escaped: String = KEY_MARKER
+        .chars()
+        .map(|character| format!("\\u{:04x}", character as u32))
+        .collect();
+    let echoed_escaped = format!(
+        r#"{{"type":"error","error":{{"type":"authentication_error","message":"bad key {escaped}"}}}}"#
+    );
+    let marker_only = r#"{"type":"error","error":{"type":"invalid_request_error","message":"field [key removed] is not allowed"}}"#;
+    for (window, body, detail) in [
+        ("key-escaped", echoed_escaped.as_str(), Value::Null),
+        (
+            "key-marker",
+            marker_only,
+            json!("field [key removed] is not allowed"),
+        ),
+    ] {
+        let folder = vault(window);
+        let provider = FakeProvider::start(vec![Reply::ok(body)]);
+        let mut run = start(
+            window,
+            turn(ProviderName::Anthropic, &folder, "c1", None),
+            vendor_deps(provider.address),
+            never_answer(),
+        );
+        let last = run.ends_with();
+        assert_eq!(last["kind"], "error", "{window}");
+        assert_eq!(last["detail"], detail, "{window}");
+        run.assert_kept_private(&[]);
+    }
+}

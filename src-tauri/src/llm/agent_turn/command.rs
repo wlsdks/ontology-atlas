@@ -346,8 +346,8 @@ struct ChannelSink<'a> {
 }
 
 impl Sink for ChannelSink<'_> {
-    fn emit(&mut self, mut event: AgentTurnEvent) {
-        match &mut event.body {
+    fn emit(&mut self, event: AgentTurnEvent) {
+        match &event.body {
             AgentTurnEventBody::ToolCall {
                 call_id,
                 gate: Some(_),
@@ -366,14 +366,6 @@ impl Sink for ChannelSink<'_> {
                 name,
                 ordered_json::to_text(&args.0),
             ),
-            // A vendor that echoed the key had it taken out of its answer; its sentence goes too.
-            AgentTurnEventBody::Error { detail, .. }
-                if detail
-                    .as_deref()
-                    .is_some_and(|text| text.contains(super::outbound::KEY_REMOVED)) =>
-            {
-                *detail = None;
-            }
             _ => {}
         }
         {
