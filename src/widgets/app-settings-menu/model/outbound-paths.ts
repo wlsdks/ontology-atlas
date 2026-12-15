@@ -112,5 +112,3 @@ export const OUTBOUND_PATHS: readonly OutboundPath[] = [
     recordedIn: null,
   },
 ];
-
-export const OUTBOUND_HOST_EXCEPTIONS: readonly { host: string; reason: string }[] = [];

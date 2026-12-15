@@ -66,24 +66,6 @@ function mapViewOf(view: HomeSearch["view"]): HomeMapView | null {
 type RecentSpotlightWindow = "auto" | 1 | 7 | 30;
 
 /**
- * Keys whose value is a name from one vault: surviving a vault switch leaves them pointing at
- * nothing (a ghost `p` dims the map; absent `pathFrom`/`pathTo` claim no path). Enum keys stay.
- */
-export const VAULT_SCOPED_HOME_QUERY_KEYS = [
-  "p",
-  "c",
-  "hub",
-  "pathFrom",
-  "pathTo",
-  "from",
-  "to",
-  "open",
-  "realm",
-  "edit",
-  "constellation",
-] as const;
-
-/**
  * Clears vault-scoped state the moment vault identity changes, so a stale name never crosses the
  * boundary. Path mode falls back to overview, since a path without endpoints claims nothing. Never
  * called on first mount: a `?p=` there was handed over (deep link, handoff, bookmark), and a broken

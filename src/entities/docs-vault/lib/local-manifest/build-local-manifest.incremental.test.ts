@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
-  buildLocalManifest,
   buildLocalManifestWithEntries,
   rebuildLocalManifestIncremental,
 } from './build-local-manifest';
+import { buildLocalManifest } from './build-local-manifest.fixture';
 import type { VaultManifest } from '../../model/vault-manifest';
 
 /**

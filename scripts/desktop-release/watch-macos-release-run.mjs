@@ -10,6 +10,7 @@ import {
 import { judgeBrowserRuns, RUN_LIMIT } from "./check-release-browser-gate.mjs";
 import { judgeFullChecksRuns, nextStepFor as nextFullChecksStepFor } from "./check-release-full-checks.mjs";
 import { RELEASE_FACTS_FILES } from "../download/release-facts-files.mjs";
+import { ghBin } from "./release-status/command-runners.mjs";
 
 const DEFAULT_REPO = "wlsdks/ontology-atlas";
 const DEFAULT_WORKFLOW = "release-macos.yml";
@@ -156,10 +157,6 @@ function parseArgs(argv) {
     fail(`--sha must be a full 40-character Git commit SHA, got ${options.sha}.`);
   }
   return options;
-}
-
-function ghBin() {
-  return process.env.OATLAS_GH_BIN || "gh";
 }
 
 function gitBin() {

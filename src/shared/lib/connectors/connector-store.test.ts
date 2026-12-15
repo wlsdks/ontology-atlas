@@ -6,9 +6,9 @@ import {
   CONNECTORS_RELATIVE_PATH,
   CONNECTORS_VAULT_FILE,
   createConnectorStore,
-  createMemoryConnectorStore,
   createVaultFileConnectorStore,
 } from './connector-store';
+import { createMemoryConnectorStore } from './connector-store.fixture';
 import { VAULT_SIDECAR_DIR } from '../vault-folder/vault-sidecar';
 
 function record(overrides: Partial<ConnectorRecord> = {}): ConnectorRecord {

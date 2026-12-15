@@ -68,7 +68,6 @@ describe("what the app folder leaves out has no way in from the app", () => {
     const reviewed = new Set([
       // Generated route table: it names the route's address, and links nothing.
       "src/app/route-tree.gen.ts",
-      "src/shared/lib/navigation/nav-destination.ts",
       "src/views/terminal-state/ui/NotFoundScreen.tsx",
       "src/widgets/gateway-chrome/ui/GatewayNav.tsx",
     ]);

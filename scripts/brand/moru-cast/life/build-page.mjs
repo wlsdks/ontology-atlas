@@ -1,5 +1,5 @@
 // Writes life/index.html in the preview folder: one self-contained page (sheets inline, runtime inline) that opens from disk.
-import { copyFile, readFile, writeFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import { previewPath } from '../lib.mjs';
 const here = new URL('.', import.meta.url), text = async n => readFile(new URL(n, here), 'utf8'), built = async n => readFile(previewPath('life', n), 'utf8'), uri = async n => 'data:image/png;base64,' + (await readFile(previewPath('life', n))).toString('base64');
 const behaviour = (await text('behaviour.mjs')).replace(/^export /gm, '');
@@ -18,6 +18,4 @@ ${behaviour}
 ${await text('page.js')}
 </script></body></html>`;
 await writeFile(previewPath('life/index.html'), html);
-// The browser's own cost of one kind of drawing, beside the page, for `browser/cpu.mjs`.
-await copyFile(new URL('browser/floor.html', here), previewPath('life/floor.html'));
 console.log('index.html', (html.length / 1024).toFixed(0) + ' KB');

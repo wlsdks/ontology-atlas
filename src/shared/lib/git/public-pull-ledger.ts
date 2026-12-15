@@ -1,5 +1,5 @@
 import { appendPublicPullPage, emptyPublicPullSession, MAX_PUBLIC_PULL_BYTES, MAX_PUBLIC_PULL_VERSIONS, type PublicPullSession } from './public-pull-session';
-import { invalidateNativePublicPullOriginals, type PublicPullInventory, type PublicPullVersion } from './tauri-pr-inventory';
+import type { PublicPullInventory, PublicPullVersion } from './tauri-pr-inventory';
 
 const MAX_SCOPES = 32;
 const sessions = new Map<string, PublicPullSession>();
@@ -45,4 +45,4 @@ export function invalidatePublicPullCursor(scope: string): void {
   sessions.set(scope, next);
 }
 
-export function clearPublicPullLedger(): void { sessions.clear(); generation++; invalidateNativePublicPullOriginals(); }
+export function clearPublicPullLedger(): void { sessions.clear(); generation++; }

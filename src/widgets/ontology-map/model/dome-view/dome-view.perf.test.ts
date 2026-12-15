@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { buildDomeModel } from "./model-build";
+import { buildDomeModel } from "./dome-model.fixture";
 import type { DomeInputNode } from "./dome-shapes";
 import { startWorkClock } from "../../../../../tests/helpers/work-clock";
 

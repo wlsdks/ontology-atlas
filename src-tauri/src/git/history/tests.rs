@@ -127,6 +127,37 @@ fn path_grants_traversal_and_revision_syntax_are_enforced() {
 }
 
 #[test]
+fn one_request_reads_the_history_of_at_most_the_slug_cap() {
+    let repo = Repo::new();
+    let slugs: Vec<String> = (0..=MAX_FRESHNESS_SLUGS)
+        .map(|n| format!("node-{n:03}"))
+        .collect();
+    for slug in &slugs {
+        fs::write(repo.root.join(format!("{slug}.md")), slug).unwrap();
+    }
+    repo.git(&["add", "."]);
+    repo.git(&["commit", "-qm", "fixture"]);
+    let refs = list(repo.path(), &slugs, None).unwrap();
+    let read: Vec<&str> = refs.iter().map(|r| r.slug.as_str()).collect();
+    assert_eq!(read.len(), MAX_FRESHNESS_SLUGS);
+    assert_eq!(read, slugs[..MAX_FRESHNESS_SLUGS]);
+    assert_eq!(MAX_FRESHNESS_SLUGS, 64);
+}
+
+#[test]
+fn a_slug_that_climbs_out_of_a_nested_vault_lists_nothing() {
+    let repo = Repo::new();
+    repo.commit("vault/domain.md", b"inside");
+    repo.commit("domain.md", b"outside");
+    let outside = list(repo.path(), &["domain".into()], None).unwrap();
+    let vault = repo.root.join("vault");
+    let _scope = crate::vault::grants::EnforcedScope::granting(std::slice::from_ref(&vault));
+    let vault = vault.to_str().unwrap();
+    assert!(list(vault, &["../domain".into()], None).unwrap().is_empty());
+    assert!(content(vault, "../domain", &outside[0].revision).is_err());
+}
+
+#[test]
 fn bounded_reads_keep_nested_vault_scope_and_disable_repository_execution() {
     let repo = Repo::new();
     repo.commit("vault/domain.md", b"inside");

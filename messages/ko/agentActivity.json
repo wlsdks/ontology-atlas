@@ -31,7 +31,6 @@
   "toolLabel": "도구",
   "historyTitle": "최근 기록",
   "inboxFooter": "무엇이 실행됐고 무엇을 승인하거나 거절했는지는 이 폴더 안에만 기록돼요. 밖으로 나가지 않아요.",
-  "receiptTitle": "작업 결과",
   "receiptResult": {
     "pending": "실행 대기",
     "completed": "완료",

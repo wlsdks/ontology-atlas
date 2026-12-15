@@ -7,10 +7,8 @@ import {
   type ConnectorRecord,
   serializeConnectorState,
 } from '@/shared/lib/connectors/connector-record';
-import {
-  CONNECTORS_RELATIVE_PATH,
-  createMemoryConnectorStore,
-} from '@/shared/lib/connectors/connector-store';
+import { CONNECTORS_RELATIVE_PATH } from '@/shared/lib/connectors/connector-store';
+import { createMemoryConnectorStore } from '@/shared/lib/connectors/connector-store.fixture';
 
 /**
  * A connector's environment is where its API token goes, and `connectors.json` lives inside the

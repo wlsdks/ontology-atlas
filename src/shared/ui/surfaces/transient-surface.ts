@@ -19,19 +19,6 @@ const TRANSIENT_SURFACE_ATTR = "data-transient-surface" as const;
 export type TransientSurfaceKind = "anchored" | "menu" | "sheet" | "notice" | "hint";
 
 /**
- * Kinds that must not take focus: a focused notice swallows the keys meant for the surface below
- * and stalls its own dismissal.
- */
-export const FOCUSLESS_KINDS: readonly TransientSurfaceKind[] = ["notice", "hint"];
-
-export const ANCHORED_KINDS: readonly TransientSurfaceKind[] = [
-  "anchored",
-  "menu",
-  "notice",
-  "hint",
-];
-
-/**
  * Spread into JSX (`<div {...transientSurface("notice")}>`) so nobody hand-writes the string: a
  * typo would silently drop the surface from the sweep.
  */
