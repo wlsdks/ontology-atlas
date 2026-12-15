@@ -1,9 +1,12 @@
 //! A semantic change detector for one project's ontology documents: a short hash of the slug, kind,
 //! title, domain, path and relation lists of every node in the project's containment, so a receipt
 //! can say that the ontology moved since it was measured. The caller owns containment; this owns
-//! the canonical text, which the app's screens hash the same way.
+//! the canonical text, which the app's screens hash the same way
+//! (`tests/fixtures/project-graph-hash-cases.json`). Slugs and lists are in UTF-16 code-unit order:
+//! a collator would not do, since two ICU builds order Han differently and each side compares the
+//! other's hashes.
 
-use answer_format::collation::compare_text;
+use answer_format::utf16;
 use answer_format::whitespace::trim;
 use serde::Serialize;
 use vault_document::frontmatter::Frontmatter;
@@ -25,7 +28,7 @@ fn string_list(frontmatter: &Frontmatter, key: &str) -> Option<Vec<String>> {
             values.push(item.to_string());
         }
     }
-    values.sort_by(|left, right| compare_text(left, right));
+    utf16::sort(&mut values);
     (!values.is_empty()).then_some(values)
 }
 
@@ -107,7 +110,7 @@ pub fn project_graph_hash(project_slug: &str, documents: &[&LoadedDocument]) -> 
         .filter(|document| !document.slug().is_empty())
         .map(|document| canonical(document))
         .collect();
-    documents.sort_by(|left, right| compare_text(&left.slug, &right.slug));
+    documents.sort_by(|left, right| utf16::compare(&left.slug, &right.slug));
     let text = answer_format::json::to_string(&Canonical {
         version: 1,
         project_slug,
