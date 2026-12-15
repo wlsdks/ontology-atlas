@@ -4,6 +4,7 @@ import { useLocale, useTranslations } from "use-intl";
 import type { LibraryWikiPage } from "@/entities/docs-vault";
 import type { LibraryUiModel, LintFinding } from "@/features/library";
 import { useSurfaceSwap } from "@/shared/lib/render-timing/use-presence";
+import { useVisibleClock } from "@/shared/lib/render-timing/use-visible-clock";
 import { yieldToFrame } from "@/shared/lib/scheduling/yield-to-frame";
 import { useStaggerOnce } from "@/shared/motion/stagger";
 import { Button } from "@/shared/ui";
@@ -93,11 +94,7 @@ export function WikiIndex({
     };
   }, [builder, findings, model.verdicts, model.wikiPages, writeUpsBySource]);
 
-  const [nowMs, setNowMs] = useState(() => Date.now());
-  useEffect(() => {
-    const timer = window.setInterval(() => setNowMs(Date.now()), CLOCK_TICK_MS);
-    return () => window.clearInterval(timer);
-  }, []);
+  const nowMs = useVisibleClock(CLOCK_TICK_MS);
 
   // The first draw waits for the first check results, so "Needs a look" does not push the column down.
   const judged = model.verdicts.size > 0 || model.structural.unmeasured.length === 0;

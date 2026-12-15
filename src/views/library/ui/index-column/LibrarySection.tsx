@@ -18,6 +18,7 @@ import {
 import { useVaultIndexHits } from "@/shared/lib/vault-folder/vault-index/use-vault-index-hits";
 import { useRovingRows } from "@/shared/lib/list-rows/use-roving-rows";
 import { useWindowedRows } from "@/shared/lib/list-rows/use-windowed-rows";
+import { useVisibleClock } from "@/shared/lib/render-timing/use-visible-clock";
 
 import { useSourceSearch } from "../../lib/sources/use-source-search";
 import { narrowSources, pagesMatching, sourcesMatching } from "../../model/index-column/index-search";
@@ -179,11 +180,7 @@ export function LibrarySection({
   );
   const hasSources = model.sources.length > 0;
   const locale = useLocale();
-  const [nowMs, setNowMs] = useState(() => Date.now());
-  useEffect(() => {
-    const timer = window.setInterval(() => setNowMs(Date.now()), VIEW_CLOCK_TICK_MS);
-    return () => window.clearInterval(timer);
-  }, []);
+  const nowMs = useVisibleClock(VIEW_CLOCK_TICK_MS);
 
   const searchFieldWith = (trailing: ReactNode) =>
     model.sources.length + model.wikiPages.length > 0 || trailing ? (

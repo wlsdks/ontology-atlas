@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen } from "@testing-library/react";
 import { IntlProvider, useTranslations } from "use-intl";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -122,5 +122,24 @@ describe("the source list marks what waits", () => {
     expect(screen.getByTestId("library-source-list-none-note")).toHaveTextContent("None of these sources is in that state.");
     screen.getByTestId("library-source-list-none-clear").click();
     expect(onClear).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("the column's relative times in a hidden window", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it("own no minute clock while hidden, and one each for the column and its index once shown", () => {
+    let visibility: DocumentVisibilityState = "hidden";
+    vi.spyOn(document, "visibilityState", "get").mockImplementation(() => visibility);
+    const setInterval = vi.spyOn(window, "setInterval");
+    const minuteClocks = () => setInterval.mock.calls.filter(([, delay]) => delay === 60_000).length;
+    mount(BASE, "wiki");
+    expect(minuteClocks()).toBe(0);
+
+    visibility = "visible";
+    act(() => {
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    expect(minuteClocks()).toBe(2);
   });
 });

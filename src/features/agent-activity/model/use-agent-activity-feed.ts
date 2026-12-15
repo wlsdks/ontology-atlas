@@ -8,6 +8,7 @@ import {
   writeReadAt,
 } from './read-at-storage';
 import { computeVaultHealth } from '@/entities/knowledge-graph';
+import { useVisibleClock } from '@/shared/lib/render-timing/use-visible-clock';
 import {
   AGENT_TASK_VISIBLE_WINDOW_MS,
   activeSession,
@@ -100,7 +101,7 @@ export function useAgentActivityFeed(liveWork: AgentLiveWorkInput | null = null)
   const mutedKinds = useMutedAgentNotificationKinds();
 
   const vaultScope = useVaultIdentityScope();
-  const [nowMs, setNowMs] = useState(() => Date.now());
+  const nowMs = useVisibleClock(TICK_MS);
   const readReadAtForVault = useCallback(() => readReadAt(vaultScope), [vaultScope]);
   const readAt = useSyncExternalStore(
     subscribeReadAt,
@@ -110,11 +111,6 @@ export function useAgentActivityFeed(liveWork: AgentLiveWorkInput | null = null)
   // Clears the pre-scoping global key once; nobody reads it, but leaving it invites "what is this".
   useEffect(forgetLegacyUnscopedReadAt, []);
   const [liveEvents, setLiveEvents] = useState<readonly AgentNotification[]>([]);
-
-  useEffect(() => {
-    const timer = window.setInterval(() => setNowMs(Date.now()), TICK_MS);
-    return () => window.clearInterval(timer);
-  }, []);
 
   const sessions = useMemo(
     () => deriveAgentWorkSessions(agentActivityLog ?? [], nowMs),
