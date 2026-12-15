@@ -1,3 +1,7 @@
+// The app runs programs and reaches the network in many places; `clippy.toml`'s list holds only
+// the agent turn's tree, which denies it again (`llm/agent_turn.rs`).
+#![allow(clippy::disallowed_methods)]
+
 use std::io::Write;
 use tauri::{Manager, RunEvent};
 

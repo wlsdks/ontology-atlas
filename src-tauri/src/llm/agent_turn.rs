@@ -4,6 +4,8 @@
 //! the TypeScript loop's recorded goldens (`goldens/typescript/`) with fakes. The app's side of
 //! each is `command.rs` (the commands, the gate, the event channel), `outbound.rs` (the one
 //! logged send) and `server_tools.rs` (the bundled tool server).
+// No send, socket or program but `outbound.rs`'s one, which takes an audit line (`clippy.toml`).
+#![deny(clippy::disallowed_methods)]
 
 pub(crate) mod citation;
 pub(crate) mod command;

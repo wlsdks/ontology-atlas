@@ -51,6 +51,10 @@ pub(super) trait Transport: Send + Sync {
 pub(super) struct Network;
 
 impl Transport for Network {
+    #[allow(
+        clippy::disallowed_methods,
+        reason = "the tree's one send; `send_logged` hands it a reserved line"
+    )]
     fn post(
         &self,
         _line: &AuditReservation,

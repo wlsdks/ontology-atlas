@@ -926,6 +926,10 @@ fn a_held_write_is_forgotten_when_the_next_turn_starts() {
 const AUDIT_LINES: &str = "audit-lines.json";
 const AUDIT_LINES_ABOUT: &str = "The audit lines of typescript/turns.json's tool-call-and-citation, for local over a loopback model and for anthropic: the lines the WebView's loop wrote through chat_with for its recorded sends, which the Rust runner writes too (agent_turn/tests.rs). `at` and `durationMs` are dropped and the loopback model's address is <loopback>. Written with ATLAS_WRITE_AGENT_TURN_GOLDENS=1; compared without it.";
 
+#[allow(
+    clippy::disallowed_methods,
+    reason = "the WebView loop's sends, replayed to the loopback provider"
+)]
 fn post_text(url: &str, headers: &[(String, String)], body: &str) -> Result<(u16, String), String> {
     let call = crate::llm::http::Call::post(url, body.as_bytes())
         .headers(headers)

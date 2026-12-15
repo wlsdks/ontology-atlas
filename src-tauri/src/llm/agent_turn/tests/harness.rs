@@ -62,6 +62,10 @@ pub(super) fn to_loopback(url: &str, address: SocketAddr) -> String {
 pub(super) struct ToLoopback(pub SocketAddr);
 
 impl Transport for ToLoopback {
+    #[allow(
+        clippy::disallowed_methods,
+        reason = "the test's stand-in for `Network::post`, to the loopback provider"
+    )]
     fn post(
         &self,
         _line: &AuditReservation,
