@@ -9,6 +9,9 @@ pub(crate) const MAX_INSTALL_PAYLOAD_BYTES: usize = 4096;
 /// is another address.
 const INSTALL_DESTINATIONS: [&str; 2] = ["mcp", "mcp/"];
 
+/// The one query key the door reads; any other key, or this one twice, refuses the whole URL.
+const INSTALL_KEY: &str = "install";
+
 /// Every variant is logged verbatim so a link that did nothing has a reason.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum DeepLinkRefusal {
@@ -73,12 +76,12 @@ pub(crate) fn parse_install_deep_link(raw: &str) -> Result<String, DeepLinkRefus
     let mut payload: Option<&str> = None;
     for pair in query.split('&').filter(|pair| !pair.is_empty()) {
         let (key, value) = pair.split_once('=').unwrap_or((pair, ""));
-        if key != "install" {
+        if key != INSTALL_KEY {
             return Err(DeepLinkRefusal::ExtraQueryKey(key.to_string()));
         }
         // Picking one of two payloads would be guessing.
         if payload.is_some() {
-            return Err(DeepLinkRefusal::ExtraQueryKey("install".to_string()));
+            return Err(DeepLinkRefusal::ExtraQueryKey(INSTALL_KEY.to_string()));
         }
         payload = Some(value);
     }
@@ -132,6 +135,21 @@ fn build_install_route_script_for(payload: &str, locales: &[&str]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Every word written in this file. A second spelling the door accepts has to be written
+    /// here, as a constant or in a branch of its own, so trying each word finds it.
+    fn words_of_this_file() -> Vec<String> {
+        let mut words: Vec<String> = include_str!("deep_link.rs")
+            .split(|character: char| {
+                !(character.is_ascii_alphanumeric() || "_-./%".contains(character))
+            })
+            .filter(|word| !word.is_empty())
+            .map(String::from)
+            .collect();
+        words.sort();
+        words.dedup();
+        words
+    }
 
     #[test]
     fn the_mcp_install_door_hands_back_its_payload_untouched() {
@@ -194,8 +212,9 @@ mod tests {
         }
     }
 
-    /// Every short spelling near the door and every other address the product names: only
-    /// the two spellings of `mcp` open it, so a third destination fails here.
+    /// Every short spelling near the door, every other address the product names and every word
+    /// of this file: only the two spellings of `mcp` open it, so a third destination fails here,
+    /// whether it joins the constant or gets a branch of its own.
     #[test]
     fn mcp_is_the_only_destination_the_door_answers() {
         assert_eq!(INSTALL_DESTINATIONS, ["mcp", "mcp/"]);
@@ -234,22 +253,26 @@ mod tests {
             ]
             .map(String::from),
         );
+        destinations.extend(words_of_this_file());
         for destination in destinations {
             let answered =
                 parse_install_deep_link(&format!("ontology-atlas://{destination}?install=e30"))
                     .is_ok();
             assert_eq!(
                 answered,
-                destination == "mcp" || destination == "mcp/",
+                INSTALL_DESTINATIONS.contains(&destination.as_str()),
                 "destination {destination:?}"
             );
         }
     }
 
-    /// Any query key but `install`, beside a valid payload, refuses the whole URL.
+    /// Any query key but `install`, beside a valid payload, refuses the whole URL: every near
+    /// spelling and every word of this file, so a second key fails here whether it joins the
+    /// constant or gets a branch of its own.
     #[test]
     fn install_is_the_only_query_key_the_door_accepts() {
-        for key in [
+        assert_eq!(INSTALL_KEY, "install");
+        let near = [
             "config",
             "url",
             "name",
@@ -267,7 +290,13 @@ mod tests {
             "install[]",
             "_install",
             "i",
-        ] {
+        ]
+        .map(String::from);
+        let keys = near
+            .into_iter()
+            .chain(words_of_this_file())
+            .filter(|key| key != INSTALL_KEY);
+        for key in keys {
             assert_eq!(
                 parse_install_deep_link(&format!("ontology-atlas://mcp?install=e30&{key}=e30")),
                 Err(DeepLinkRefusal::ExtraQueryKey(key.to_string())),
