@@ -169,9 +169,14 @@ fn audit_candidates(exchanges: &[WireExchange]) -> Vec<String> {
     candidates
 }
 
-fn required_read_instruction(turn: &TurnAssembly<'_>, tool_name: &str) -> String {
-    if !is_structure_audit(turn.user_text) {
+/// `missed`: the round before was already told to make this read and did not, so the sentence
+/// says so; a first request only asks.
+fn required_read_instruction(turn: &TurnAssembly<'_>, tool_name: &str, missed: bool) -> String {
+    if !is_structure_audit(turn.user_text) && missed {
         return format!("The required evidence read did not happen. Call {tool_name} now. Do not answer or describe a plan.");
+    }
+    if !is_structure_audit(turn.user_text) {
+        return format!("Call {tool_name} now. Do not answer or describe a plan.");
     }
     if tool_name == LIST_TOOL {
         return "Call list_concepts now with kind \"domain\", summary true, and limit 12. A project row alone cannot support a whole-map structure audit. Do not answer.".to_string();
@@ -200,7 +205,7 @@ fn required_read_argument_issue(
         let right = field(args, "kind").and_then(Json::as_str) == Some("domain")
             && matches!(field(args, "summary"), Some(Json::Bool(true)))
             && field(args, "limit").is_some_and(|limit| limit.is_number(12.0));
-        return (!right).then(|| required_read_instruction(turn, tool_name));
+        return (!right).then(|| required_read_instruction(turn, tool_name, true));
     }
     if tool_name != DETAIL_TOOL {
         return None;
@@ -222,7 +227,7 @@ fn required_read_argument_issue(
     let right = field(args, "body").and_then(Json::as_str) == Some("full")
         && selected.len() == candidates.len()
         && includes_expected;
-    (!right).then(|| required_read_instruction(turn, tool_name))
+    (!right).then(|| required_read_instruction(turn, tool_name, true))
 }
 
 /// The census every `list_concepts` reply carries: the whole folder, whatever the filter.
@@ -456,6 +461,16 @@ fn forced_read_tool(turn: &TurnAssembly<'_>) -> Option<&'static str> {
     (completed == 1).then_some(DETAIL_TOOL)
 }
 
+/// The last round was already required to make this read, and it is still owed.
+fn read_was_missed(turn: &TurnAssembly<'_>, tool_name: &str) -> bool {
+    turn.exchanges.split_last().is_some_and(|(_, before)| {
+        forced_read_tool(&TurnAssembly {
+            exchanges: before,
+            ..*turn
+        }) == Some(tool_name)
+    })
+}
+
 fn push_message(body: &mut Json, message: Json) {
     if let Json::Object(entries) = body {
         if let Some((_, Json::Array(messages))) =
@@ -516,7 +531,11 @@ pub(super) fn build_body(turn: &TurnAssembly<'_>) -> String {
     } else if let Some(name) = forced {
         push_message(
             &mut body,
-            user_message(&required_read_instruction(turn, name)),
+            user_message(&required_read_instruction(
+                turn,
+                name,
+                read_was_missed(turn, name),
+            )),
         );
         reasoning_off(&mut body);
         set_key(
@@ -565,7 +584,7 @@ pub(super) fn review_response(turn: &TurnAssembly<'_>, response: &NormalizedResp
             .find(|call| call.name == expected);
         let issue = match expected_call {
             Some(call) => required_read_argument_issue(turn, expected, &call.args),
-            None => Some(required_read_instruction(turn, expected)),
+            None => Some(required_read_instruction(turn, expected, true)),
         };
         return match issue {
             None => Review::Accept,

@@ -102,6 +102,158 @@
           }
         }
       ]
+    },
+    {
+      "file": "bodies.json",
+      "case": "local / first-round",
+      "fix": "c",
+      "reason": "A local model's first request said the required read did not happen before any round could miss it; that sentence now follows only a round that was told to read and did not.",
+      "changes": [
+        {
+          "path": "body",
+          "replace": {
+            "from": "The required evidence read did not happen. ",
+            "to": ""
+          }
+        }
+      ]
+    },
+    {
+      "file": "bodies.json",
+      "case": "local / hangul-question",
+      "fix": "c",
+      "reason": "A local model's first request said the required read did not happen before any round could miss it; that sentence now follows only a round that was told to read and did not.",
+      "changes": [
+        {
+          "path": "body",
+          "replace": {
+            "from": "The required evidence read did not happen. ",
+            "to": ""
+          }
+        }
+      ]
+    },
+    {
+      "file": "bodies.json",
+      "case": "local / emoji-question",
+      "fix": "c",
+      "reason": "A local model's first request said the required read did not happen before any round could miss it; that sentence now follows only a round that was told to read and did not.",
+      "changes": [
+        {
+          "path": "body",
+          "replace": {
+            "from": "The required evidence read did not happen. ",
+            "to": ""
+          }
+        }
+      ]
+    },
+    {
+      "file": "turns.json",
+      "case": "local / tool-call-and-citation",
+      "fix": "c",
+      "reason": "A local model's first request said the required read did not happen before any round could miss it; that sentence now follows only a round that was told to read and did not.",
+      "changes": [
+        {
+          "path": "sends[0].body",
+          "replace": {
+            "from": "The required evidence read did not happen. ",
+            "to": ""
+          }
+        },
+        {
+          "path": "sends[0].scope.promptChars",
+          "value": 14102
+        },
+        {
+          "path": "turn.sentChars",
+          "value": 67063
+        },
+        {
+          "path": "progress[1].sentChars",
+          "value": 14102
+        },
+        {
+          "path": "progress[2].sentChars",
+          "value": 67063
+        }
+      ]
+    },
+    {
+      "file": "turns.json",
+      "case": "local / connection-refused",
+      "fix": "c",
+      "reason": "A local model's first request said the required read did not happen before any round could miss it; that sentence now follows only a round that was told to read and did not.",
+      "changes": [
+        {
+          "path": "sends[0].body",
+          "replace": {
+            "from": "The required evidence read did not happen. ",
+            "to": ""
+          }
+        },
+        {
+          "path": "sends[0].scope.promptChars",
+          "value": 14102
+        }
+      ]
+    },
+    {
+      "file": "turns.json",
+      "case": "local / cloud-model",
+      "fix": "c",
+      "reason": "A local model's first request said the required read did not happen before any round could miss it; that sentence now follows only a round that was told to read and did not.",
+      "changes": [
+        {
+          "path": "sends[0].body",
+          "replace": {
+            "from": "The required evidence read did not happen. ",
+            "to": ""
+          }
+        },
+        {
+          "path": "sends[0].scope.promptChars",
+          "value": 14102
+        }
+      ]
+    },
+    {
+      "file": "turns.json",
+      "case": "local / cloud-model-unconfirmed",
+      "fix": "c",
+      "reason": "A local model's first request said the required read did not happen before any round could miss it; that sentence now follows only a round that was told to read and did not.",
+      "changes": [
+        {
+          "path": "sends[0].body",
+          "replace": {
+            "from": "The required evidence read did not happen. ",
+            "to": ""
+          }
+        },
+        {
+          "path": "sends[0].scope.promptChars",
+          "value": 14102
+        }
+      ]
+    },
+    {
+      "file": "turns.json",
+      "case": "local / timed-out",
+      "fix": "c",
+      "reason": "A local model's first request said the required read did not happen before any round could miss it; that sentence now follows only a round that was told to read and did not.",
+      "changes": [
+        {
+          "path": "sends[0].body",
+          "replace": {
+            "from": "The required evidence read did not happen. ",
+            "to": ""
+          }
+        },
+        {
+          "path": "sends[0].scope.promptChars",
+          "value": 14102
+        }
+      ]
     }
   ]
 }
