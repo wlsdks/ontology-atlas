@@ -5,6 +5,7 @@ import type { ConflictsAnswer, HarnessConflicts } from '@/entities/harness-confl
 import type { ConflictPair, HarnessConflictsRead, UntriedPair } from '@/shared/lib/harness-conflicts/tauri-harness-conflicts';
 import { cn } from '@/shared/lib/cn';
 import { Disclosure, InfoHint, RowButton } from '@/shared/ui';
+import { HarnessInspector, HarnessListPane, HarnessPanes, InspectorLayout } from '@/widgets/harness-setup';
 import { StateDot } from '@/shared/ui/measure';
 
 import { ComparedBranches } from './ComparedBranches';
@@ -15,12 +16,6 @@ import { readTime, settledPairs, type ConflictsT } from './conflict-text';
 const READING_REVEAL_MS = 400;
 const MINUTE_MS = 60_000;
 
-/**
- * `HARNESS_COLUMNS` with the widths swapped, since here the right column holds the reading: both
- * sides' code next to each other. The named group keeps `useStickyAside` in charge of that column.
- */
-const COLUMNS =
-  'group/harness-columns grid items-start gap-x-8 gap-y-6 min-[1040px]:grid-cols-[19rem_minmax(0,1fr)] min-[1040px]:[&>:last-child]:sticky min-[1040px]:[&>:last-child]:top-[var(--harness-aside-top,0px)]';
 const PROSE = 'max-w-[var(--measure-prose)] text-pretty text-body text-[color:var(--color-text-secondary)]';
 const TITLE = 'flex items-center gap-2 text-title leading-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]';
 const ROW = 'border-b border-[color:var(--color-border-soft)]';
@@ -124,8 +119,9 @@ function QuietPair({ a, b, files, reason, t }: { a: string; b: string; files: re
 /**
  * Conflicts: the pairs of branches whose merge really stops, on the left, and the selected pair on
  * the right with both sides' lines, their reasons and the note to copy for either session. It
- * settles nothing and writes nowhere but the clipboard, on a press. The Harness tab panel around it
- * is the one scroller. A failed read keeps the last list under it, named with its time.
+ * settles nothing and writes nowhere but the clipboard, on a press. It is `HarnessPanes` with the
+ * reading on the wide side: the pairs in the narrow list pane, the selected pair's lines in the
+ * docked pane. A failed read keeps the last list under it, named with its time.
  */
 export function HarnessConflictsView({ conflicts }: { conflicts: HarnessConflicts }) {
   const t = useTranslations('harnessConflicts');
@@ -140,9 +136,13 @@ export function HarnessConflictsView({ conflicts }: { conflicts: HarnessConflict
 
   if (answer === null) {
     return (
-      <p role="status" data-testid="harness-conflicts-reading" className="text-body text-[color:var(--color-text-secondary)]">
-        {reading ? <StateDot tone="live">{t('status.reading')}</StateDot> : null}
-      </p>
+      <HarnessPanes columns="single">
+        <HarnessListPane>
+          <p role="status" data-testid="harness-conflicts-reading" className="text-body text-[color:var(--color-text-secondary)]">
+            {reading ? <StateDot tone="live">{t('status.reading')}</StateDot> : null}
+          </p>
+        </HarnessListPane>
+      </HarnessPanes>
     );
   }
 
@@ -225,39 +225,41 @@ export function HarnessConflictsView({ conflicts }: { conflicts: HarnessConflict
   ) : null;
 
   return (
-    <section data-testid="harness-conflicts" data-state={answer.state} aria-labelledby={titleId} className="flex flex-col gap-6">
-      <div className="flex flex-col gap-4">
-        {header}
-        {status}
-        {settledLines}
-      </div>
-      {selected ? (
-        <div className={COLUMNS}>
-          <div className="flex min-w-0 flex-col gap-5">
-            {words && listTitle ? <h3 className="text-body-lg font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{listTitle}</h3> : null}
-            {live.length > 0 ? <PairList pairs={live} selected={selected.id} onSelect={setChosen} labelledBy={titleId} t={t} /> : null}
-            {quiet.length > 0 ? (
-              <section data-testid="harness-conflicts-quiet" className="flex flex-col gap-2">
-                <h3 id={quietTitleId} className="text-label font-[var(--font-weight-emphasis)] text-[color:var(--color-text-tertiary)]">{t('pair.quietTitle')}</h3>
-                <PairList pairs={quiet} selected={selected.id} onSelect={setChosen} labelledBy={quietTitleId} t={t} />
-              </section>
-            ) : null}
-            {rest}
+    <section data-testid="harness-conflicts" data-state={answer.state} aria-labelledby={titleId} className="flex min-h-0 flex-1 flex-col">
+      <HarnessPanes columns={selected ? 'reading' : 'single'}>
+        <HarnessListPane className="gap-6">
+          <div className="flex flex-col gap-4">
+            {header}
+            {status}
+            {settledLines}
           </div>
-          <aside
-            aria-labelledby={detailTitleId}
-            data-testid="harness-conflicts-pane"
-            className="min-w-0 rounded-panel border border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)] px-4.5 py-4 @container/conflict"
-          >
-            <ConflictPairDetail key={selected.id} pair={selected} titleId={detailTitleId} />
-          </aside>
-        </div>
-      ) : (
-        <div className="flex flex-col gap-5 empty:hidden">
-          {compared}
-          {rest ? <div className="flex flex-col items-start gap-5 empty:hidden">{rest}</div> : null}
-        </div>
-      )}
+          {selected ? (
+            <div className="flex min-w-0 flex-col gap-5">
+              {words && listTitle ? <h3 className="text-body-lg font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{listTitle}</h3> : null}
+              {live.length > 0 ? <PairList pairs={live} selected={selected.id} onSelect={setChosen} labelledBy={titleId} t={t} /> : null}
+              {quiet.length > 0 ? (
+                <section data-testid="harness-conflicts-quiet" className="flex flex-col gap-2">
+                  <h3 id={quietTitleId} className="text-label font-[var(--font-weight-emphasis)] text-[color:var(--color-text-tertiary)]">{t('pair.quietTitle')}</h3>
+                  <PairList pairs={quiet} selected={selected.id} onSelect={setChosen} labelledBy={quietTitleId} t={t} />
+                </section>
+              ) : null}
+              {rest}
+            </div>
+          ) : (
+            <div className="flex flex-col gap-5 empty:hidden">
+              {compared}
+              {rest ? <div className="flex flex-col items-start gap-5 empty:hidden">{rest}</div> : null}
+            </div>
+          )}
+        </HarnessListPane>
+        {selected ? (
+          <HarnessInspector aria-labelledby={detailTitleId} data-testid="harness-conflicts-pane" className="@container/conflict">
+            <InspectorLayout>
+              <ConflictPairDetail key={selected.id} pair={selected} titleId={detailTitleId} />
+            </InspectorLayout>
+          </HarnessInspector>
+        ) : null}
+      </HarnessPanes>
     </section>
   );
 }

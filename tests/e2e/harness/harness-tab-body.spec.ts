@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { HARNESS_SOURCE_ROOT, installHarnessRuntime, mountHarnessVault } from "../harness-tab-fixture";
 import { waitForAnimationsDone } from "../settle";
+import { scrollListToEnd } from "./harness-pane-scroll";
 
 /**
  * **A section tab's body as the installed app shows it on a real repository.**
@@ -106,30 +107,29 @@ const scroller = (page: Page) => page.getByTestId("harness-scroll");
 test.describe("harness tab body", () => {
   test.use({ colorScheme: "dark" });
 
-  test("a detail taller than the window scrolls with the page until its bottom shows, and its title stays in view", async ({ page }) => {
+  test("a detail taller than the window scrolls in the inspector's body, its title and actions stay in view", async ({ page }) => {
     // 440px tall: the last row's detail is taller than the room, as a file preview is on a real repository.
     await page.setViewportSize({ width: 1512, height: 440 });
     await open(page, "context");
     const pane = page.getByTestId("harness-detail-pane");
-    await scroller(page).evaluate((node) => node.scrollTo({ top: node.scrollHeight }));
+    await scrollListToEnd(page);
     const last = section(page, "context").locator("[role=option]").last();
     await last.click();
     await expect(last).toHaveAttribute("aria-selected", "true");
-    await expect(pane).toHaveAttribute("data-overflows", "");
     await waitForAnimationsDone(page.locator("body"));
-    await expect(page.locator("#harness-item-detail-title")).toBeInViewport();
-    // The column's bottom sits inside the window: what the title names is in view below it.
+    await expect(page.locator("#harness-item-detail-title")).toBeInViewport({ ratio: 1 });
+    await expect(pane.locator("[data-inspector-foot]")).toBeInViewport({ ratio: 1 });
+    // The inspector runs the full height under the toolbar and ends at the window's bottom.
     const { bottom, viewport } = await pane.evaluate((node) => ({ bottom: node.getBoundingClientRect().bottom, viewport: window.innerHeight }));
-    expect(bottom).toBeLessThanOrEqual(viewport);
+    expect(bottom).toBe(viewport);
     await shot(page, "context-tall-detail-1512x440");
 
-    // A column that fits sticks at the top, so the page's last row and its whole detail show together.
+    // The list scrolls on its own: the last row shows with its detail beside it.
     await page.setViewportSize({ width: 1512, height: 948 });
-    await expect(pane).not.toHaveAttribute("data-overflows", "");
-    await scroller(page).evaluate((node) => node.scrollTo({ top: node.scrollHeight }));
+    await scrollListToEnd(page);
     await expect(last).toBeInViewport();
     await expect(page.locator("#harness-item-detail-title")).toBeInViewport({ ratio: 1 });
-    expect(await pane.evaluate((node) => getComputedStyle(node).top)).toBe("0px");
+    expect(await scroller(page).evaluate((node) => node.scrollTop), "the tab panel itself scrolled").toBe(0);
     await shot(page, "context-bottom-selected-1512");
   });
 

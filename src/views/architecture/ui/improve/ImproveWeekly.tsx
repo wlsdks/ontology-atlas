@@ -148,7 +148,7 @@ function TableNotes({ state, first, t }: { state: HarnessImproveState; first: nu
 }
 
 /**
- * The weekly figures behind the board's disclosure: one row per kind, the week before the first
+ * The weekly figures under the board: one row per kind, the week before the first
  * check, then every week since, with where a Keep fell and when this week is too early to read.
  */
 export function ImproveWeekly({ state, ranks, labelledBy, t }: { state: HarnessImproveState; ranks: ReadonlyMap<HarnessImproveKind, number>; labelledBy?: string; t: ImproveT }) {

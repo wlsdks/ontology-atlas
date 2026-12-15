@@ -29,11 +29,13 @@ const BAR_TITLE =
 
 /**
  * The one title bar of a workbench page, `--app-title-bar-height` tall: the open folder's switcher
- * and the page's name read as a breadcrumb, a fact on their baseline, an optional segmented view
- * switcher, and the page's actions on the right. In the installed app a press on anything but a
- * control moves the window (`data-tauri-drag-region="deep"`). No lede lives here; it is the first
- * line of the body. Where the meta no longer fits on the row beside the rest at their natural
- * widths, it moves to a line directly under the bar: nothing is hidden and nothing shrinks.
+ * and the page's name read as a breadcrumb, a fact on their baseline, and the page's actions on the
+ * right. A page with views adds a toolbar row under it, `--page-toolbar-height` tall: the views
+ * (`TabBar placement="toolbar"`) on the left and the actions, now the view's own, on the right. In
+ * the installed app a press on anything in the title bar but a control moves the window
+ * (`data-tauri-drag-region="deep"`). No lede lives here; it is the first line of the body. Where the
+ * meta no longer fits on the row beside the rest at their natural widths, it moves to a line
+ * directly under the bar: nothing is hidden and nothing shrinks.
  */
 export function PageHeaderBar({
   frame,
@@ -48,12 +50,12 @@ export function PageHeaderBar({
 }: {
   frame: PageHeaderFrame;
   title: string;
+  /** The page's views; they and the actions then stand in the toolbar row under the title bar. */
   tabs?: ReactNode;
   /** A live fact on the title's baseline, styled by the caller; it fades in when it arrives. */
   meta?: ReactNode;
   actions?: ReactNode;
   tabsTestId?: string;
-  /** For a page whose tabs need the whole row at a narrow width, e.g. `max-md:sr-only`. */
   titleClassName?: string;
   /** `p` where the pane below already owns the page's one h1. */
   titleAs?: 'h1' | 'p';
@@ -84,7 +86,7 @@ export function PageHeaderBar({
                 <span aria-hidden className="text-body leading-body text-[color:var(--color-text-quaternary)] max-lg:hidden">/</span>
               </>
             ) : null}
-            <Title data-page-title className={cn(BAR_TITLE, 'shrink-0 whitespace-nowrap', tabs && 'max-sm:sr-only', titleClassName)}>{title}</Title>
+            <Title data-page-title className={cn(BAR_TITLE, 'shrink-0 whitespace-nowrap', titleClassName)}>{title}</Title>
             {meta ? (
               <div
                 ref={metaRef}
@@ -102,19 +104,30 @@ export function PageHeaderBar({
               </div>
             ) : null}
           </div>
-          {tabs ? (
-            <div data-testid={tabsTestId} className="min-w-0">
-              {tabs}
-            </div>
-          ) : null}
           {/*
             Alone beside the title, the actions are bounded by the row, so a child that declares
-            `min-w-0` gives way inside it instead of past the edge. Beside tabs, the tabs give way.
+            `min-w-0` gives way inside it instead of past the edge.
           */}
-          {actions ? <div className={cn('ml-auto flex items-center gap-2', tabs ? 'shrink-0' : 'min-w-0')}>{actions}</div> : null}
+          {actions && !tabs ? <div className="ml-auto flex min-w-0 items-center gap-2">{actions}</div> : null}
         </div>
       </TitleBarFrame>
       {place.below ? <div aria-hidden data-page-header-meta-space="" className="shrink-0" style={{ height: place.height }} /> : null}
+      {tabs ? (
+        /* A row whose hosts hold nothing to press yet (Library's portals before they fill) folds away. */
+        <div
+          data-page-toolbar=""
+          className={cn(
+            'sticky top-[var(--app-title-bar-height)] z-20 flex h-[var(--page-toolbar-height)] shrink-0 items-stretch gap-4 border-b border-[color:var(--color-divider)] bg-[color:var(--color-canvas)] [&:not(:has(button,a,input,select,[role=tab]))]:hidden',
+            PAGE_HEADER_FRAMES[frame],
+          )}
+        >
+          {/* Beside the actions, the views give way: their strip scrolls under its edge fade. */}
+          <div data-testid={tabsTestId} className="flex min-w-0 items-center">
+            {tabs}
+          </div>
+          {actions ? <div className="ml-auto flex shrink-0 items-center gap-2">{actions}</div> : null}
+        </div>
+      ) : null}
     </>
   );
 }

@@ -9,7 +9,7 @@ import { RangeMark, rangeScaleMax } from '@/shared/ui/measure';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
 import type { PushRun, PushTimesRow, PushTimesState, PushTimesTable } from '../../model/checks-path/push-times';
-import { PUSH_TIMES_COLUMNS } from './checks-columns';
+import { PUSH_TIMES_TAIL, SUBGRID } from './checks-columns';
 import { CopyButton } from './ChecksDetail';
 import { aroundSlot, branchLine, branchWords, lastWords, rangeWords, skippedWords, timeWords } from './push-times-words';
 import { visibleLine } from './visible-text';
@@ -26,8 +26,8 @@ const INK = {
   warning: 'text-[color:var(--color-status-warning)]',
 } as const;
 const NOTE = 'text-pretty text-body text-[color:var(--color-text-tertiary)]';
-/** The command rows' first column, so the last-push column starts where their second does. */
-const COLUMNS = cn(PUSH_TIMES_COLUMNS, 'px-2.5');
+/** A row of the stage's grid, so the last-push column starts where the commands do. */
+const COLUMNS = cn(SUBGRID, 'items-center px-2.5');
 /** The list's other rows: a `RowButton` of size md and its 1px rule. */
 const ROW = 'h-[calc(--spacing(9)+1px)] border-b border-[color:var(--color-border-soft)]';
 const WHOLE_INK = 'text-body font-[var(--font-weight-emphasis)]';
@@ -204,34 +204,38 @@ function TimesTable({ table, path, hook, say }: { table: PushTimesTable; path: s
   const budget = lastPush.outcome === 'pass' ? lastPush.budgetSeconds : null;
   return (
     <>
-      <div role="table" aria-label={say('checks.push.title')} data-testid="checks-push-times-table">
+      <div role="table" aria-label={say('checks.push.title')} data-testid="checks-push-times-table" className={SUBGRID}>
         <div role="row" className={cn(COLUMNS, 'h-8 pt-1.5 text-label', INK.quiet)}>
           <span role="columnheader" className={cn(CELL, 'font-[var(--font-weight-signature)]')}>
             {say('checks.push.title')}
           </span>
-          <span role="columnheader" data-testid="checks-push-last-header" className={CELL} title={lastHeadingLine(lastPush, ended, say)}>
-            <LastHeading push={lastPush} say={say} />
-          </span>
-          <span role="columnheader" aria-label={rangeTitle} className="col-span-2 flex min-w-0 items-center justify-between gap-3">
-            <span className={CELL}>{rangeTitle}</span>
-            <Button
-              variant="ghost"
-              size="sm"
-              aria-haspopup="dialog"
-              data-testid="checks-push-recent-open"
-              onClick={() => setOpen(true)}
-              className={cn('-my-1 shrink-0 px-2', INK.quiet)}
-            >
-              <Clock size={ICON_SIZE.sm} aria-hidden />
-              {say('checks.push.recent.open', { count: table.recent.length })}
-            </Button>
+          <span data-push-tail="" className={PUSH_TIMES_TAIL}>
+            <span role="columnheader" data-testid="checks-push-last-header" className={CELL} title={lastHeadingLine(lastPush, ended, say)}>
+              <LastHeading push={lastPush} say={say} />
+            </span>
+            <span role="columnheader" aria-label={rangeTitle} className="col-span-2 flex min-w-0 items-center justify-between gap-3">
+              <span className={CELL}>{rangeTitle}</span>
+              <Button
+                variant="ghost"
+                size="sm"
+                aria-haspopup="dialog"
+                data-testid="checks-push-recent-open"
+                onClick={() => setOpen(true)}
+                className={cn('-my-1 shrink-0 px-2', INK.quiet)}
+              >
+                <Clock size={ICON_SIZE.sm} aria-hidden />
+                {say('checks.push.recent.open', { count: table.recent.length })}
+              </Button>
+            </span>
           </span>
         </div>
         {rows.map((row) => (
           <div key={row.lane ?? ''} role="row" data-push-row={row.lane === null ? 'whole' : 'lane'} className={cn(COLUMNS, ROW)}>
             <RowName row={row} say={say} />
-            <LastCellView row={row} budget={row.lane === null ? budget : null} say={say} />
-            <RangeCell row={row} max={max} say={say} />
+            <span data-push-tail="" className={PUSH_TIMES_TAIL}>
+              <LastCellView row={row} budget={row.lane === null ? budget : null} say={say} />
+              <RangeCell row={row} max={max} say={say} />
+            </span>
           </div>
         ))}
       </div>
@@ -274,13 +278,13 @@ export function ChecksPushTimes({
   const hook = visibleLine(hookPath ?? 'pre-push');
   if (state.state === 'read') {
     return (
-      <div data-checks-group="pushTimes" data-push-times="read" className="flex flex-col">
+      <div data-checks-group="pushTimes" data-push-times="read" className={SUBGRID}>
         <TimesTable table={state.table} path={state.path} hook={hook} say={say} />
       </div>
     );
   }
   return (
-    <div data-checks-group="pushTimes" data-push-times={state.state} className="flex flex-col">
+    <div data-checks-group="pushTimes" data-push-times={state.state} className="col-span-full flex flex-col">
       <h4 className="flex h-8 items-center gap-2 px-2.5 pt-1.5 text-label font-[var(--font-weight-signature)] text-[color:var(--color-text-tertiary)]">
         <span className="truncate">{say('checks.push.title')}</span>
       </h4>
