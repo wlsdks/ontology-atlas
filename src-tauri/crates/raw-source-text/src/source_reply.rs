@@ -157,4 +157,45 @@ mod tests {
             assert!(whole.read.units.is_empty(), "{unread}");
         }
     }
+
+    /// Each number written right before `MB`, as `100 MB` or `100MB`.
+    fn megabyte_figures(sentence: &str) -> Vec<u64> {
+        sentence
+            .match_indices("MB")
+            .filter_map(|(at, _)| {
+                let before = sentence[..at].strip_suffix(' ').unwrap_or(&sentence[..at]);
+                let digits =
+                    before.len() - before.trim_end_matches(|c: char| c.is_ascii_digit()).len();
+                before[before.len() - digits..].parse().ok()
+            })
+            .collect()
+    }
+
+    /// Read when the test runs rather than embedded, so the catalogue stays a file Git may check
+    /// out with either line end.
+    #[test]
+    #[allow(
+        clippy::disallowed_methods,
+        reason = "a test reads the repository's message catalogue with the standard library"
+    )]
+    fn every_language_names_the_size_limit_a_source_is_held_to() {
+        const MEBIBYTE: u64 = 1024 * 1024;
+        assert_eq!(SOURCE_MAX_BYTES % MEBIBYTE, 0);
+        let limit = SOURCE_MAX_BYTES / MEBIBYTE;
+        let messages_folder =
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../messages");
+        for locale in ["en", "ko", "ja", "zh"] {
+            let catalogue =
+                std::fs::read_to_string(messages_folder.join(locale).join("nativeErrors.json"))
+                    .unwrap();
+            let messages: serde_json::Value = serde_json::from_str(&catalogue).unwrap();
+            let sentence = messages[FILE_TOO_LARGE].as_str().unwrap();
+            let figures = megabyte_figures(sentence);
+            assert!(!figures.is_empty(), "{locale}: {sentence}");
+            assert!(
+                figures.iter().all(|&figure| figure == limit),
+                "{locale}: {sentence}"
+            );
+        }
+    }
 }

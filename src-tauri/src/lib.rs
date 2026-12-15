@@ -1,3 +1,9 @@
+// `unsafe` lives only in `system_calls/`: the system calls no safe wrapper in `std` or a linked
+// crate (`rustix`, the typed `objc2` crates) can make. Anywhere else a file, process or
+// descriptor call goes through those safe crates, so the compiler refuses a new `unsafe`
+// outside that module even when it carries a `SAFETY:` comment.
+#![deny(unsafe_code)]
+
 use std::io::Write;
 use tauri::{Manager, RunEvent};
 
@@ -37,6 +43,7 @@ mod project_source;
 mod rfc3339;
 mod secrets;
 mod source_text;
+#[allow(unsafe_code)]
 mod system_calls;
 #[cfg(any(target_os = "macos", test))]
 mod terminal_profiles;

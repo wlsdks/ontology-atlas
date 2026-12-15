@@ -5,6 +5,10 @@
 /// A real base64 config is a few hundred bytes; nothing interesting fits beside it.
 pub(crate) const MAX_INSTALL_PAYLOAD_BYTES: usize = 4096;
 
+/// Two spellings of one door: `mcp/` comes from clients that root a bare host; anything else
+/// is another address.
+const INSTALL_DESTINATIONS: [&str; 2] = ["mcp", "mcp/"];
+
 /// Every variant is logged verbatim so a link that did nothing has a reason.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum DeepLinkRefusal {
@@ -62,8 +66,7 @@ pub(crate) fn parse_install_deep_link(raw: &str) -> Result<String, DeepLinkRefus
         Some((destination, query)) => (destination, query),
         None => (rest, ""),
     };
-    // `mcp/` comes from clients that root a bare host; anything else is another address.
-    if !matches!(destination, "mcp" | "mcp/") {
+    if !INSTALL_DESTINATIONS.contains(&destination) {
         return Err(DeepLinkRefusal::NotTheInstallDoor);
     }
 
@@ -189,6 +192,97 @@ mod tests {
                 "{url} must not open anything"
             );
         }
+    }
+
+    /// Every short spelling near the door and every other address the product names: only
+    /// the two spellings of `mcp` open it, so a third destination fails here.
+    #[test]
+    fn mcp_is_the_only_destination_the_door_answers() {
+        assert_eq!(INSTALL_DESTINATIONS, ["mcp", "mcp/"]);
+        const ALPHABET: [char; 6] = ['m', 'c', 'p', '/', 'M', '.'];
+        let mut destinations = vec![String::new()];
+        let mut shorter = vec![String::new()];
+        for _ in 0..5 {
+            shorter = shorter
+                .iter()
+                .flat_map(|prefix| {
+                    ALPHABET
+                        .iter()
+                        .map(move |letter| format!("{prefix}{letter}"))
+                })
+                .collect();
+            destinations.extend(shorter.iter().cloned());
+        }
+        destinations.extend(
+            [
+                "concept",
+                "node",
+                "uid",
+                "topology",
+                "library",
+                "docs",
+                "install",
+                "connectors",
+                "settings",
+                "open",
+                "run",
+                "exec",
+                "write",
+                "mcp-install",
+                "mcp/install",
+                "mcp%2F",
+            ]
+            .map(String::from),
+        );
+        for destination in destinations {
+            let answered =
+                parse_install_deep_link(&format!("ontology-atlas://{destination}?install=e30"))
+                    .is_ok();
+            assert_eq!(
+                answered,
+                destination == "mcp" || destination == "mcp/",
+                "destination {destination:?}"
+            );
+        }
+    }
+
+    /// Any query key but `install`, beside a valid payload, refuses the whole URL.
+    #[test]
+    fn install_is_the_only_query_key_the_door_accepts() {
+        for key in [
+            "config",
+            "url",
+            "name",
+            "command",
+            "args",
+            "env",
+            "headers",
+            "uid",
+            "node",
+            "path",
+            "Install",
+            "INSTALL",
+            "installs",
+            "install%20",
+            "install[]",
+            "_install",
+            "i",
+        ] {
+            assert_eq!(
+                parse_install_deep_link(&format!("ontology-atlas://mcp?install=e30&{key}=e30")),
+                Err(DeepLinkRefusal::ExtraQueryKey(key.to_string())),
+                "{key} must refuse the URL"
+            );
+        }
+    }
+
+    /// The door checks characters and hands the payload on; the form decodes it once.
+    #[test]
+    fn the_payload_is_handed_on_still_encoded() {
+        assert_eq!(
+            parse_install_deep_link("ontology-atlas://mcp?install=e30%3D"),
+            Ok("e30%3D".to_string())
+        );
     }
 
     #[test]
