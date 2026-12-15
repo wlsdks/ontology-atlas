@@ -38,6 +38,8 @@ const MUST_NOT_BLOCK_THE_MAIN_THREAD: { file: string; fn: string; because: strin
   { file: 'harness_scopes/mod.rs', fn: 'read_harness_scopes', because: 'reads up to 11 settings files and runs git' },
   { file: 'project_source/mod.rs', fn: 'inspect_project_source', because: 'walks and hashes up to 4000 files / 32 MiB' },
   { file: 'llm/chat.rs', fn: 'llm_chat', because: 'waits on the network for a model round trip' },
+  { file: 'llm/agent_turn/command.rs', fn: 'agent_turn', because: 'runs a whole agent turn: model round trips, tool calls and the gates between them' },
+  { file: 'vault_agent_tools.rs', fn: 'vault_agent_apply_held', because: 'starts the tool server and waits on a write, bounded at 120s' },
   { file: 'llm/verify.rs', fn: 'secret_verify', because: 'waits on the network to test a key' },
   { file: 'git/remote.rs', fn: 'git_pull', because: 'network git' },
   { file: 'git/remote.rs', fn: 'git_fetch', because: 'network git' },

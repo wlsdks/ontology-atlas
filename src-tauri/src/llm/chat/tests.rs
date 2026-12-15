@@ -551,3 +551,29 @@ fn the_model_check_before_a_local_chat_is_recorded_as_a_verify_line() {
     assert_eq!(line["host"], "localhost:11434");
     assert_eq!(line["outcome"], "ok");
 }
+
+#[test]
+fn llm_chat_refuses_a_named_vendor() {
+    for vendor in ["anthropic", "openai", "gemini", "Anthropic", "unknown"] {
+        for base_url in [None, Some("http://localhost:11434".to_string())] {
+            let refused = compile_chat_base_url(vendor, base_url).unwrap_err();
+            assert!(refused.starts_with("endpoint-fixed-for-provider"), "{refused}");
+        }
+    }
+    assert_eq!(
+        compile_chat_base_url(LOCAL_PROVIDER, None).unwrap(),
+        LOCAL_DEFAULT_BASE_URL
+    );
+    // The refusal comes first, before a ticket, a vault or a key is read, and this module reads
+    // no key at all: the agent turn's send is the only chat that does.
+    let source = include_str!("../chat.rs");
+    let body = source
+        .split("pub async fn llm_chat(")
+        .nth(1)
+        .and_then(|rest| rest.split(") -> Result<LlmChatEcho, String> {").nth(1))
+        .unwrap();
+    assert!(body
+        .trim_start()
+        .starts_with("let base_url = compile_chat_base_url(&provider, base_url)?;"));
+    assert!(!source.contains("read_secret"));
+}

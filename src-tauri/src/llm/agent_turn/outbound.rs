@@ -1,0 +1,307 @@
+//! The runner's only way to the network. Every send first writes and syncs its audit line
+//! (`llm_audit::reserve`), and the one function that sends, `send_logged`, takes that line by
+//! value and finalizes it on every exit, so a send with no line does not compile. The scope on
+//! the line is the runner's own count, never one the WebView declared; the key is read from the
+//! key store for each send and leaves this module only inside the request's header.
+
+use std::collections::HashSet;
+use std::path::{Path, PathBuf};
+use std::sync::{Condvar, LazyLock, Mutex, MutexGuard};
+use std::time::{Duration, Instant};
+
+use super::command::TurnControl;
+use super::protocol::ProviderName;
+use super::rounds::{Echo, Outbound, OutboundSend, SendFailure};
+use crate::llm::chat::{
+    agent_draft, agent_outcome, agent_route, refuse_remote_local_model, verify_draft,
+    verify_outcome, AgentRoute, AuditScopeInput, CHAT_TIMEOUT, LOCAL_CHAT_TIMEOUT, SHOW_TIMEOUT,
+};
+use crate::llm::http::{self, Answer, Call, Failure, Stop};
+use crate::llm::local_endpoint::LOCAL_PROVIDER;
+use crate::llm::verify::Target;
+use crate::llm::AUDIT_BLOCKED_PREFIX;
+use crate::llm_audit::{self, AuditOutcome, AuditReservation, AuditToolRef};
+
+/// What stands where a vendor's answer repeated the key; an error sentence holding it is dropped.
+pub(super) const KEY_REMOVED: &str = "[key removed]";
+/// How often a send that waits for another send on its vault looks again.
+const WAIT_POLL: Duration = Duration::from_millis(20);
+
+/// The provider as the audit line, the key store and the tool server's client name spell it.
+pub(super) fn provider_word(provider: ProviderName) -> &'static str {
+    match provider {
+        ProviderName::Anthropic => "anthropic",
+        ProviderName::Openai => "openai",
+        ProviderName::Gemini => "gemini",
+        ProviderName::Local => LOCAL_PROVIDER,
+    }
+}
+
+/// Carries one call to its host. `line` is the call's audit line, already on disk: nothing can
+/// ask for a send without holding one.
+pub(super) trait Transport: Send + Sync {
+    fn post(
+        &self,
+        line: &AuditReservation,
+        call: &Call<'_>,
+        stop: Stop<'_>,
+    ) -> Result<Answer, Failure>;
+}
+
+/// The app's transport: `http::send`, which follows no redirect for a call with headers.
+pub(super) struct Network;
+
+impl Transport for Network {
+    fn post(
+        &self,
+        _line: &AuditReservation,
+        call: &Call<'_>,
+        stop: Stop<'_>,
+    ) -> Result<Answer, Failure> {
+        http::send(call, stop, None)
+    }
+}
+
+/// Where a vendor's key is read, once for each send.
+pub(super) trait Keys: Send + Sync {
+    fn key(&self, provider: &'static str) -> Result<String, String>;
+}
+
+/// The OS key store.
+pub(super) struct Keychain;
+
+impl Keys for Keychain {
+    fn key(&self, provider: &'static str) -> Result<String, String> {
+        crate::secrets::read_secret(provider)
+    }
+}
+
+/// What came back from one send: its status and text, or why there was none. The outer `Err` is
+/// a line that could not be finalized.
+type Sent = Result<Result<(u16, String), Failure>, String>;
+
+/// The outcome a finalized line records for a status, a response length and a duration.
+type LineOutcome = fn(Option<u16>, usize, u64) -> AuditOutcome;
+
+/// The one function that sends. It takes the reserved line by value, so the line exists before
+/// the first byte leaves, and it finalizes that line with what came back whatever happened.
+fn send_logged(
+    line: AuditReservation,
+    call: &Call<'_>,
+    transport: &dyn Transport,
+    stop: Stop<'_>,
+    outcome: LineOutcome,
+) -> Sent {
+    let started = Instant::now();
+    let answer = transport
+        .post(&line, call, stop)
+        .map(|answer| (answer.status, answer.text()));
+    let duration_ms = started.elapsed().as_millis() as u64;
+    let (status, response_chars) = match &answer {
+        Ok((status, text)) => (Some(*status), text.chars().count()),
+        Err(_) => (None, 0),
+    };
+    llm_audit::finalize(line, &outcome(status, response_chars, duration_ms))?;
+    Ok(answer)
+}
+
+static SENDING: LazyLock<(Mutex<HashSet<PathBuf>>, Condvar)> =
+    LazyLock::new(|| (Mutex::new(HashSet::new()), Condvar::new()));
+
+fn sending() -> MutexGuard<'static, HashSet<PathBuf>> {
+    SENDING
+        .0
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
+/// One agent send at a time on a vault: a turn started right after Stop, or one in another
+/// window, waits for the line in flight instead of finding the audit file busy.
+struct VaultSend(PathBuf);
+
+impl VaultSend {
+    fn wait(vault: &Path, control: &TurnControl) -> Option<VaultSend> {
+        let mut busy = sending();
+        loop {
+            if control.is_halted() {
+                return None;
+            }
+            if busy.insert(vault.to_path_buf()) {
+                return Some(VaultSend(vault.to_path_buf()));
+            }
+            busy = SENDING
+                .1
+                .wait_timeout(busy, WAIT_POLL)
+                .unwrap_or_else(|poisoned| poisoned.into_inner())
+                .0;
+        }
+    }
+}
+
+impl Drop for VaultSend {
+    fn drop(&mut self) {
+        sending().remove(&self.0);
+        SENDING.1.notify_all();
+    }
+}
+
+/// A vendor answer that repeats the key never reaches the turn with it.
+fn without_key(body: String, key: Option<&str>) -> String {
+    match key {
+        Some(key) if !key.is_empty() && body.contains(key) => body.replace(key, KEY_REMOVED),
+        _ => body,
+    }
+}
+
+/// The turn's sends: logged, stoppable, and only to the provider the turn names.
+pub(super) struct LoggedOutbound<'a> {
+    vault: &'a Path,
+    provider: ProviderName,
+    /// The local model's address; vendors' addresses are constants.
+    base_url: Option<&'a str>,
+    control: &'a TurnControl,
+    transport: &'a dyn Transport,
+    keys: &'a dyn Keys,
+}
+
+impl<'a> LoggedOutbound<'a> {
+    pub(super) fn new(
+        vault: &'a Path,
+        provider: ProviderName,
+        base_url: Option<&'a str>,
+        control: &'a TurnControl,
+        transport: &'a dyn Transport,
+        keys: &'a dyn Keys,
+    ) -> LoggedOutbound<'a> {
+        LoggedOutbound {
+            vault,
+            provider,
+            base_url,
+            control,
+            transport,
+            keys,
+        }
+    }
+
+    fn failed(&self, message: String) -> SendFailure {
+        if self.control.is_halted() {
+            SendFailure::Cancelled
+        } else {
+            SendFailure::Failed(message)
+        }
+    }
+
+    /// The model check of a local send, logged as a `verify` line like every request to a model
+    /// server.
+    fn check_model(&self, url: &str, body: &str) -> Result<(u16, String), String> {
+        let line = llm_audit::reserve(self.vault, verify_draft(url, body))
+            .map_err(|error| format!("{AUDIT_BLOCKED_PREFIX}{error}"))?;
+        let headers = [("content-type".to_string(), "application/json".to_string())];
+        let call = Call::post(url, body.as_bytes())
+            .headers(&headers)
+            .total(SHOW_TIMEOUT);
+        let mut stopped = self.control.arm_send();
+        send_logged(
+            line,
+            &call,
+            self.transport,
+            Stop::Signal(&mut stopped),
+            verify_outcome,
+        )?
+        .map_err(|failure| failure.coded())
+    }
+
+    fn send_local(&self, send: &OutboundSend<'_>) -> Result<Echo, SendFailure> {
+        let base_url = self.base_url.unwrap_or_default();
+        refuse_remote_local_model(base_url, send.model, |url, body| {
+            self.check_model(url, body)
+        })
+        .map_err(|message| self.failed(message))?;
+        let route = agent_route(LOCAL_PROVIDER, send.model, &Target::Address { base_url })
+            .map_err(|message| self.failed(message))?;
+        self.send_agent(LOCAL_PROVIDER, &route, send, LOCAL_CHAT_TIMEOUT, None)
+    }
+
+    fn send_vendor(
+        &self,
+        provider: &'static str,
+        send: &OutboundSend<'_>,
+    ) -> Result<Echo, SendFailure> {
+        let key = self
+            .keys
+            .key(provider)
+            .map_err(|message| self.failed(message))?;
+        let route = agent_route(provider, send.model, &Target::Vendor { secret: &key })
+            .map_err(|message| self.failed(message))?;
+        self.send_agent(provider, &route, send, CHAT_TIMEOUT, Some(&key))
+    }
+
+    fn send_agent(
+        &self,
+        provider: &str,
+        route: &AgentRoute,
+        send: &OutboundSend<'_>,
+        timeout: Duration,
+        key: Option<&str>,
+    ) -> Result<Echo, SendFailure> {
+        let scope = AuditScopeInput {
+            nodes: send.scope.nodes.clone(),
+            prompt_chars: send.scope.prompt_chars,
+            vault_chars: send.scope.vault_chars,
+            tools: send
+                .scope
+                .tools
+                .iter()
+                .map(|tool| AuditToolRef {
+                    name: tool.name.clone(),
+                    target: tool.target.clone(),
+                })
+                .collect(),
+        };
+        let draft = agent_draft(provider, route, Some(send.question), scope, send.body);
+        let line = llm_audit::reserve(self.vault, draft)
+            .map_err(|error| SendFailure::Failed(format!("{AUDIT_BLOCKED_PREFIX}{error}")))?;
+        let call = Call::post(&route.url, send.body.as_bytes())
+            .headers(&route.headers)
+            .total(timeout);
+        let mut stopped = self.control.arm_send();
+        let answer = send_logged(
+            line,
+            &call,
+            self.transport,
+            Stop::Signal(&mut stopped),
+            agent_outcome,
+        )
+        .map_err(|message| self.failed(message))?;
+        match answer {
+            Ok((status, body)) => Ok(Echo {
+                status,
+                body: without_key(body, key),
+            }),
+            Err(Failure::Cancelled) => Err(SendFailure::Cancelled),
+            Err(failure) => Err(self.failed(failure.coded())),
+        }
+    }
+}
+
+impl Outbound for LoggedOutbound<'_> {
+    fn send(&mut self, send: &OutboundSend<'_>) -> Result<Echo, SendFailure> {
+        let Some(_sending) = VaultSend::wait(self.vault, self.control) else {
+            return Err(SendFailure::Cancelled);
+        };
+        match self.provider {
+            ProviderName::Local => self.send_local(send),
+            vendor => self.send_vendor(provider_word(vendor), send),
+        }
+    }
+}
+
+/// `send_logged` is the door: it can be called only with a reserved line, by value.
+#[cfg(test)]
+pub(super) const SEND_LOGGED: fn(
+    AuditReservation,
+    &Call<'_>,
+    &dyn Transport,
+    Stop<'_>,
+    LineOutcome,
+) -> Sent = send_logged;
