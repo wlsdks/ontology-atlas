@@ -327,7 +327,12 @@ mod tests {
         fs::create_dir(git.join(PUSH_TIMES_FILE)).unwrap();
         let read = read_push_times(&SystemConfigFs, &root);
         assert_eq!(read.status, PushTimesStatus::Unreadable);
+        // Unix opens the folder and the handle is not a file; Windows refuses to open
+        // a folder as a file at all. Either way nothing is read.
+        #[cfg(unix)]
         assert_eq!(read.failure, Some(OpenFailure::NotAFile));
+        #[cfg(windows)]
+        assert_eq!(read.failure, Some(OpenFailure::PermissionDenied));
         assert_eq!(read.text, None);
     }
 
