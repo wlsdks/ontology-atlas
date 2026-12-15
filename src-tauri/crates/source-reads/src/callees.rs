@@ -264,7 +264,7 @@ pub struct CalleeContext<'a> {
 }
 
 impl CalleeContext<'_> {
-    fn same_language(from: &str) -> impl Fn(&DeclarationRow) -> bool {
+    fn same_language(from: &str) -> impl Fn(&DeclarationRow) -> bool + use<> {
         let language = language_of(from);
         move |row| language_of(&row.path) == language
     }

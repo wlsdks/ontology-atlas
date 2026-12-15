@@ -2,7 +2,8 @@
 name = "worktree-conflicts"
 version = "0.1.0"
 description = "Which branches open in a repository's worktrees collide when Git merges them, and the lines each side changed"
-edition = "2021"
+edition.workspace = true
+rust-version.workspace = true
 license = "MIT"
 publish = false
 

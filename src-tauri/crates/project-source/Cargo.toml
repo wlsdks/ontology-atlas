@@ -2,7 +2,8 @@
 name = "project-source"
 version = "0.1.0"
 description = "The code folder a project node describes: one probe and fingerprint of it, the receipt that records what was measured, and the sidecar file that keeps the binding"
-edition = "2021"
+edition.workspace = true
+rust-version.workspace = true
 license = "MIT"
 publish = false
 

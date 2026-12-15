@@ -17,7 +17,7 @@ const CITED_FILE_MAX_BYTES: u64 = 256 * 1024;
 pub fn pinned_citation_verifier(
     vault: &Path,
     project_slug: &str,
-) -> Option<impl Fn(&SourceRangeCitation) -> bool> {
+) -> Option<impl Fn(&SourceRangeCitation) -> bool + use<>> {
     let BindingsRead::Ok(bindings) = read_source_bindings(vault) else {
         return None;
     };

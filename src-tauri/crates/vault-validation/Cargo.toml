@@ -2,7 +2,8 @@
 name = "vault-validation"
 version = "0.1.0"
 description = "What validate_vault reports: the findings of a whole vault, whether its summaries and cited code are current, and the page an agent reads"
-edition = "2021"
+edition.workspace = true
+rust-version.workspace = true
 license = "MIT"
 publish = false
 

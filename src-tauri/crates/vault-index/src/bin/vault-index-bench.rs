@@ -265,7 +265,7 @@ fn footprint() -> Option<(u64, u64)> {
 /// Asks the allocator to return the pages it keeps after frees, as the app may once it drops a searcher.
 #[cfg(target_os = "macos")]
 fn relieve_allocator() {
-    extern "C" {
+    unsafe extern "C" {
         fn malloc_zone_pressure_relief(zone: *mut std::ffi::c_void, goal: usize) -> usize;
     }
     // SAFETY: a null zone asks every malloc zone; a goal of 0 means as much as possible.

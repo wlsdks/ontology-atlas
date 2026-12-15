@@ -2,7 +2,8 @@
 name = "project-meaning"
 version = "0.1.0"
 description = "What a project's five competency answers claim, whether its measured source and ontology back them, and the receipt that records the check"
-edition = "2021"
+edition.workspace = true
+rust-version.workspace = true
 license = "MIT"
 publish = false
 

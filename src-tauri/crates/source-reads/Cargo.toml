@@ -2,7 +2,8 @@
 name = "source-reads"
 version = "0.1.0"
 description = "Exact reads of a repository's source for the survey: line ranges, outlines and symbols with their callers, callees and the code that decides them"
-edition = "2021"
+edition.workspace = true
+rust-version.workspace = true
 license = "MIT"
 publish = false
 

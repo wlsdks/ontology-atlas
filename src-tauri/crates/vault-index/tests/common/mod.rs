@@ -20,7 +20,13 @@ fn index_root() -> &'static Path {
             .tempdir()
             .unwrap()
             .keep();
-        std::env::set_var(vault_index::INDEX_DIR_OVERRIDE_ENV, &root);
+        // SAFETY: tests run on several threads, so this relies on who reads the environment
+        // meanwhile. The index (and SQLite, the only C code here that reads the environment)
+        // is reached only through a `TempVault`, whose constructor waits on this `OnceLock`
+        // until the write returns. std's own reads (the temporary folder, a spawned process)
+        // take the lock `set_var` takes. The crate takes the folder from the environment, so
+        // there is no parameter to pass it through instead.
+        unsafe { std::env::set_var(vault_index::INDEX_DIR_OVERRIDE_ENV, &root) };
         root
     })
 }

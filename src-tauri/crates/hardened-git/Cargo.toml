@@ -2,7 +2,8 @@
 name = "hardened-git"
 version = "0.1.0"
 description = "The one table and runner for spawning the person's own git against an untrusted repository"
-edition = "2021"
+edition.workspace = true
+rust-version.workspace = true
 license = "MIT"
 publish = false
 
