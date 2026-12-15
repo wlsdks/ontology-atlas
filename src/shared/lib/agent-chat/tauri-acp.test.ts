@@ -32,7 +32,7 @@ vi.mock('@tauri-apps/api/event', () => ({
   },
 }));
 
-import { acpPermissionVerdict, listenToAcpSession, prepareAcpAdapter, startAcpSession, stopAcpSession } from './tauri-acp';
+import { acpPermissionVerdict, listenToAcpSession, prepareAcpAdapter, sendAcpLine, startAcpSession, stopAcpSession } from './tauri-acp';
 
 type SessionChannel = { onmessage: (event: unknown) => void };
 
@@ -310,6 +310,49 @@ describe('each agent session streams on its own channel', () => {
     mocks.invoke.mockRejectedValueOnce(new Error('termination-failed'));
 
     await expect(listenToAcpSession('acp-stop-error', {})).rejects.toThrow('acp-startup-buffer-overflow');
+  });
+});
+
+describe('lines sent to an agent session', () => {
+  /** Every `acp_send` stays in flight until the test settles it. */
+  function heldSends() {
+    mocks.isTauri.mockReturnValue(true);
+    const held: Array<{ sessionId: string; line: string; settle: (error?: Error) => void }> = [];
+    mocks.invoke.mockImplementation((command: string, args: { sessionId: string; line: string }) => {
+      if (command !== 'acp_send') throw new Error(`unexpected ${command}`);
+      return new Promise<void>((resolve, reject) => {
+        held.push({ ...args, settle: (error) => (error ? reject(error) : resolve()) });
+      });
+    });
+    return held;
+  }
+  const handed = (held: ReturnType<typeof heldSends>) => held.map(({ sessionId, line }) => `${sessionId} ${line}`);
+
+  it('hands Rust the next line of a session only once the one before settles, failed or not', async () => {
+    const held = heldSends();
+    const first = sendAcpLine('acp-order', 'first');
+    const second = sendAcpLine('acp-order', 'second');
+    const third = sendAcpLine('acp-order', 'third');
+    expect(handed(held)).toEqual(['acp-order first']);
+
+    held[0].settle(new Error('write-timeout'));
+    await expect(first).rejects.toThrow('write-timeout');
+    await vi.waitFor(() => expect(handed(held)).toEqual(['acp-order first', 'acp-order second']));
+    held[1].settle();
+    await expect(second).resolves.toBeUndefined();
+    await vi.waitFor(() => expect(handed(held)).toHaveLength(3));
+    held[2].settle();
+    await expect(third).resolves.toBeUndefined();
+    expect(handed(held)).toEqual(['acp-order first', 'acp-order second', 'acp-order third']);
+  });
+
+  it('does not hold one session\'s line behind another session\'s', async () => {
+    const held = heldSends();
+    const waiting = sendAcpLine('acp-one', 'waiting');
+    const other = sendAcpLine('acp-two', 'other');
+    expect(handed(held)).toEqual(['acp-one waiting', 'acp-two other']);
+    for (const send of held) send.settle();
+    await Promise.all([waiting, other]);
   });
 });
 

@@ -12,6 +12,17 @@ use std::process::{Command, Stdio};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Manager, State};
+use tokio::sync::{mpsc, oneshot};
+
+/// How long a line waits for its agent to read it: as long as the screen waits for an answer
+/// (`CALL_TIMEOUT_MS` in `acp-client.ts`), so its "not responding" message stays true.
+const SEND_DEADLINE: Duration = Duration::from_secs(45);
+/// `readAcpTrouble` files a code holding "timeout" under the screen's not-responding message.
+const WRITE_TIMEOUT: &str = "write-timeout";
+/// The writer thread ended before the line was written; only a panic while writing ends it early.
+const WRITER_GONE: &str = "session-stdin-poisoned";
+/// Lines one session holds while its agent reads an earlier one.
+const QUEUED_LINES: usize = 16;
 
 /// Every remaining session ends at app shutdown.
 #[derive(Default)]
@@ -21,7 +32,35 @@ struct AcpSessionHandle {
     pid: u32,
     /// Normalized by `acp_start`; the screen cannot reselect it.
     vault_root: PathBuf,
-    stdin: Mutex<Box<dyn Write + Send>>,
+    /// To the session's writer thread, the only code that touches its stdin.
+    lines: mpsc::Sender<QueuedLine>,
+}
+
+struct QueuedLine {
+    line: String,
+    written: oneshot::Sender<Result<(), String>>,
+}
+
+/// Writes a session's lines in the order they were queued; an agent that stops reading stalls
+/// only this thread. It ends once the session's handle and every send holding a sender are gone.
+fn spawn_stdin_writer<W: Write + Send + 'static>(
+    mut stdin: W,
+    mut lines: mpsc::Receiver<QueuedLine>,
+) {
+    std::thread::spawn(move || {
+        while let Some(QueuedLine { line, written }) = lines.blocking_recv() {
+            // Its sender was already told it failed; written now, the agent would still act on it.
+            if written.is_closed() {
+                continue;
+            }
+            let result = stdin
+                .write_all(line.as_bytes())
+                .and_then(|_| stdin.write_all(b"\n"))
+                .and_then(|_| stdin.flush())
+                .map_err(|err| format!("write-failed:{err}"));
+            let _ = written.send(result);
+        }
+    });
 }
 
 impl AcpSessions {
@@ -32,6 +71,8 @@ impl AcpSessions {
         vault_root: PathBuf,
         stdin: W,
     ) -> Result<(), String> {
+        let (lines, queued) = mpsc::channel(QUEUED_LINES);
+        spawn_stdin_writer(stdin, queued);
         self.0
             .lock()
             .map_err(|_| "session-registry-poisoned".to_string())?
@@ -40,7 +81,7 @@ impl AcpSessions {
                 Arc::new(AcpSessionHandle {
                     pid,
                     vault_root,
-                    stdin: Mutex::new(Box::new(stdin)),
+                    lines,
                 }),
             );
         Ok(())
@@ -56,25 +97,37 @@ impl AcpSessions {
             .ok_or_else(|| "session-not-found".to_string())
     }
 
-    fn send_line(&self, session_id: &str, line: &str) -> Result<(), String> {
-        // Never hold the registry and writer locks together, so a blocked stdin cannot stop
-        // other sessions, exit cleanup or the shutdown drain.
-        let handle = {
+    /// Queues the line behind the session's earlier ones and waits until it is written, or
+    /// answers `write-timeout` once `deadline` passes, whether the line waited or was being written.
+    async fn send_line(
+        &self,
+        session_id: &str,
+        line: String,
+        deadline: Duration,
+    ) -> Result<(), String> {
+        // The registry lock is let go before the wait, so a stalled agent cannot stop other
+        // sessions, exit cleanup or the shutdown drain.
+        let lines = {
             let map = self
                 .0
                 .lock()
                 .map_err(|_| "session-registry-poisoned".to_string())?;
-            Arc::clone(map.get(session_id).ok_or("session-not-found")?)
+            map.get(session_id)
+                .ok_or("session-not-found")?
+                .lines
+                .clone()
         };
-        let mut stdin = handle
-            .stdin
-            .lock()
-            .map_err(|_| "session-stdin-poisoned".to_string())?;
-        stdin
-            .write_all(line.as_bytes())
-            .and_then(|_| stdin.write_all(b"\n"))
-            .and_then(|_| stdin.flush())
-            .map_err(|err| format!("write-failed:{err}"))
+        let (written, outcome) = oneshot::channel();
+        let delivery = async move {
+            lines
+                .send(QueuedLine { line, written })
+                .await
+                .map_err(|_| WRITER_GONE.to_string())?;
+            outcome.await.map_err(|_| WRITER_GONE.to_string())?
+        };
+        tokio::time::timeout(deadline, delivery)
+            .await
+            .map_err(|_| WRITE_TIMEOUT.to_string())?
     }
 
     fn contains(&self, session_id: &str) -> bool {
@@ -577,17 +630,20 @@ fn verdict_wire_name(verdict: acp::session::permission_verdict::PermissionVerdic
     }
 }
 
-/// The newline is appended here, or the peer waits forever.
+/// The newline is appended here, or the peer waits forever. Off the main thread: an agent that
+/// stops reading holds this send for at most `SEND_DEADLINE`, never the window.
 #[tauri::command]
-pub(crate) fn acp_send(
+pub(crate) async fn acp_send(
     sessions: State<'_, AcpSessions>,
     session_id: String,
     line: String,
 ) -> Result<(), String> {
     // Connector tokens become values only here, one line before leaving the process;
-    // ordinary lines pass after one substring check.
-    let line = connectors::secrets::resolve_secret_refs(&line)?;
-    sessions.send_line(&session_id, &line)
+    // ordinary lines pass after one substring check, and a Keychain read may wait on a prompt.
+    let line =
+        crate::blocking::run_blocking(move || connectors::secrets::resolve_secret_refs(&line))
+            .await?;
+    sessions.send_line(&session_id, line, SEND_DEADLINE).await
 }
 
 #[tauri::command(async)]
@@ -720,6 +776,18 @@ mod tests {
         }
     }
 
+    /// Past this a send is taken never to return; no send here waits that long.
+    const HANG_DETECTOR: Duration = Duration::from_secs(30);
+
+    fn send(
+        sessions: &AcpSessions,
+        session_id: &str,
+        line: &str,
+        deadline: Duration,
+    ) -> Result<(), String> {
+        tauri::async_runtime::block_on(sessions.send_line(session_id, line.to_string(), deadline))
+    }
+
     fn while_one_session_write_is_blocked<T, F>(action: F) -> Result<T, String>
     where
         T: Send + 'static,
@@ -746,7 +814,8 @@ mod tests {
             .unwrap();
 
         let blocked_sessions = Arc::clone(&sessions);
-        let blocked = std::thread::spawn(move || blocked_sessions.send_line("blocked", "wait"));
+        let blocked =
+            std::thread::spawn(move || send(&blocked_sessions, "blocked", "wait", HANG_DETECTOR));
         entered_rx
             .recv_timeout(Duration::from_secs(1))
             .map_err(|err| format!("blocked writer did not start: {err}"))?;
@@ -776,10 +845,120 @@ mod tests {
         outcome
     }
 
+    /// Kills the stand-in agent however the test ends, so a send stuck on it cannot outlive it.
+    struct StandInAgent(std::process::Child);
+
+    impl Drop for StandInAgent {
+        fn drop(&mut self) {
+            let _ = self.0.kill();
+            let _ = self.0.wait();
+        }
+    }
+
+    #[test]
+    fn a_line_the_agent_never_reads_fails_at_its_deadline_instead_of_blocking() {
+        let folder = crate::test_folder::TestFolder::new("acp-send-unread");
+        let program = folder.join("agent");
+        crate::test_program::write_stand_in(&program, "exec sleep 600");
+        let mut agent = StandInAgent(
+            std::process::Command::new(&program)
+                .stdin(Stdio::piped())
+                .spawn()
+                .expect("the stand-in agent starts"),
+        );
+        let stdin = agent.0.stdin.take().expect("the agent's stdin");
+        let sessions = Arc::new(AcpSessions::default());
+        sessions
+            .insert(
+                "unread".to_string(),
+                agent.0.id(),
+                PathBuf::from("/vault-unread"),
+                stdin,
+            )
+            .unwrap();
+        // Past any pipe buffer (64 KiB on macOS), so only an agent that reads lets it through.
+        let line = "x".repeat(1 << 20);
+
+        let (sent_tx, sent_rx) = std::sync::mpsc::channel();
+        let sending = Arc::clone(&sessions);
+        std::thread::spawn(move || {
+            let _ = sent_tx.send(send(&sending, "unread", &line, Duration::from_millis(100)));
+        });
+        let sent = sent_rx
+            .recv_timeout(HANG_DETECTOR)
+            .expect("a send to an agent that reads nothing must return");
+        assert_eq!(sent, Err(WRITE_TIMEOUT.to_string()));
+    }
+
+    #[test]
+    fn lines_are_written_in_order_and_one_whose_send_gave_up_is_never_written() {
+        let sessions = Arc::new(AcpSessions::default());
+        let (entered_tx, entered_rx) = std::sync::mpsc::sync_channel(1);
+        let (release_tx, release_rx) = std::sync::mpsc::sync_channel(1);
+        let writer = ControlledWriter::blocked(entered_tx, release_rx);
+        let written = Arc::clone(&writer.bytes);
+        sessions
+            .insert("held".to_string(), 33, PathBuf::from("/vault-held"), writer)
+            .unwrap();
+
+        let first_sessions = Arc::clone(&sessions);
+        let first =
+            std::thread::spawn(move || send(&first_sessions, "held", "first", HANG_DETECTOR));
+        entered_rx
+            .recv_timeout(HANG_DETECTOR)
+            .expect("the writer took the first line");
+        assert_eq!(
+            send(&sessions, "held", "given-up", Duration::from_millis(1)),
+            Err(WRITE_TIMEOUT.to_string()),
+            "a line queued behind a held write waits no longer than its deadline"
+        );
+        let last_sessions = Arc::clone(&sessions);
+        let last = std::thread::spawn(move || send(&last_sessions, "held", "last", HANG_DETECTOR));
+        release_tx.send(()).unwrap();
+
+        assert_eq!(first.join().unwrap(), Ok(()));
+        assert_eq!(last.join().unwrap(), Ok(()));
+        assert_eq!(
+            String::from_utf8(written.lock().unwrap().clone()).unwrap(),
+            "first\nlast\n"
+        );
+    }
+
+    struct BrokenPipe;
+
+    impl Write for BrokenPipe {
+        fn write(&mut self, _buf: &[u8]) -> std::io::Result<usize> {
+            Err(std::io::ErrorKind::BrokenPipe.into())
+        }
+
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn a_failed_write_and_an_unknown_session_answer_with_their_codes() {
+        let sessions = AcpSessions::default();
+        sessions
+            .insert(
+                "ended".to_string(),
+                44,
+                PathBuf::from("/vault-ended"),
+                BrokenPipe,
+            )
+            .unwrap();
+        let failed = send(&sessions, "ended", "late", HANG_DETECTOR).unwrap_err();
+        assert!(failed.starts_with("write-failed:"), "{failed}");
+        assert_eq!(
+            send(&sessions, "invented", "line", HANG_DETECTOR),
+            Err("session-not-found".to_string())
+        );
+    }
+
     #[test]
     fn blocked_send_in_one_session_does_not_block_another_session() {
         let result = while_one_session_write_is_blocked(|sessions| {
-            sessions.send_line("other", "still-live")
+            send(&sessions, "other", "still-live", HANG_DETECTOR)
         })
         .expect("another session must not share the blocked stdin lock");
         assert_eq!(result, Ok(()));
