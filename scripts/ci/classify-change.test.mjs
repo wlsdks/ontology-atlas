@@ -509,7 +509,7 @@ test('knip runs before merge only when the analyzer itself changed', () => {
 });
 
 test('a contract the import graph reaches runs before merge; one it does not reach waits for main', () => {
-  const unit = buildImpactPlan({ files: ['scripts/lib/parse-frontmatter.mjs'] }).lanes.unit;
+  const unit = buildImpactPlan({ files: ['src/shared/lib/vault-document/frontmatter-codec.mjs'] }).lanes.unit;
   assert.ok(unit.contractFiles.includes('tests/contract/vault-format/parse-frontmatter.contract.test.ts'));
   const ui = buildImpactPlan({ files: ['src/views/download/ui/DownloadPage.tsx'] }).lanes.unit;
   assert.ok(!ui.contractFiles.includes('tests/contract/ci-gates/workflow-budgets.contract.test.ts'));
