@@ -2,6 +2,8 @@
 // Appends one push's lane times to `atlas-push-times.tsv` in the common Git folder (format 1,
 // `scripts/lib/prepush/push-times-record.mjs`). It never decides or fails a push: the hook discards
 // its output and exit code, and a hook interrupted mid-run (its lane folder gone) records nothing.
+// Two pushes at once can lose one push's lines when a trim's rename replaces the file between the
+// other's open and append; the record is never truncated or corrupted by it.
 import {
   closeSync, constants, fstatSync, openSync, readFileSync, readSync, renameSync, rmSync, statSync, writeFileSync, writeSync,
 } from 'node:fs';
@@ -13,6 +15,8 @@ import {
 } from '../lib/prepush/push-times-record.mjs';
 
 const NEWLINE = 0x0a;
+// A file past this is past the line cap whatever its lines, so only its end is read and kept.
+const TAIL_BYTES = 1024 * 1024;
 
 function readLaneFile(lanesDir, name, extension) {
   try {
@@ -38,15 +42,18 @@ function isDirectory(path) {
 
 /**
  * Appends `text` in one write, after a line break when the file ends torn, then past 1,200 lines
- * keeps the last 1,000 from a whole push on (`trimmedRecord`), through a temporary file and a
- * rename. A link at the name is refused.
+ * keeps the last 1,000 from a whole push on (`trimmedRecord`), reading at most the last 1 MiB,
+ * through a temporary file and a rename. A symbolic or hard link at the name is refused.
  */
 export function appendPushTimes(gitDir, text) {
   const path = join(gitDir, PUSH_TIMES_NAME);
   const fd = openSync(path, constants.O_RDWR | constants.O_APPEND | constants.O_CREAT | constants.O_NOFOLLOW, 0o644);
-  let whole;
+  let end;
+  let fromTail;
   try {
-    const { size } = fstatSync(fd);
+    const { size, nlink } = fstatSync(fd);
+    // A second name for the same file would carry this append into another file.
+    if (nlink !== 1) throw new Error(`${PUSH_TIMES_NAME} has ${nlink} links; nothing written`);
     let tornEnd = false;
     if (size > 0) {
       const last = Buffer.alloc(1);
@@ -55,12 +62,13 @@ export function appendPushTimes(gitDir, text) {
     }
     writeSync(fd, tornEnd ? `\n${text}` : text);
     const total = fstatSync(fd).size;
-    whole = Buffer.alloc(total);
-    readSync(fd, whole, 0, total, 0);
+    fromTail = total > TAIL_BYTES;
+    end = Buffer.alloc(Math.min(total, TAIL_BYTES));
+    readSync(fd, end, 0, end.length, total - end.length);
   } finally {
     closeSync(fd);
   }
-  const kept = trimmedRecord(whole.toString('utf8'));
+  const kept = trimmedRecord(end.toString('utf8'), { appendedLines: text.split('\n').length - 1, fromTail });
   if (kept === null) return;
   const temporary = `${path}.${process.pid}.tmp`;
   try {

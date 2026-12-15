@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, linkSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -58,6 +58,15 @@ test('past 1,200 lines the file keeps its last 1,000 through a rename, leaving n
   assert.deepEqual(readdirSync(gitDir), [PUSH_TIMES_NAME]);
 });
 
+test('a file past 1 MiB is trimmed from its end to whole pushes, whatever its line count', (t) => {
+  const { gitDir, record } = scratch(t);
+  const earlier = 'lane\tunit\tpass\t1\npush\t1\tpass\t1\t-\n';
+  writeFileSync(record, `${'x'.repeat(2 * 1024 * 1024)}\npush\t0\tpass\t1\t-\n${earlier}`);
+  const ours = 'lane\tlint\tfail\t2\npush\t2\tfail\t3\tmain\n';
+  appendPushTimes(gitDir, ours);
+  assert.equal(readFileSync(record, 'utf8'), `${earlier}${ours}`);
+});
+
 test('a link at the record\'s name is refused, and its target is untouched', (t) => {
   const { dir, gitDir, record } = scratch(t);
   const target = join(dir, 'elsewhere.txt');
@@ -65,6 +74,17 @@ test('a link at the record\'s name is refused, and its target is untouched', (t)
   symlinkSync(target, record);
   assert.throws(() => appendPushTimes(gitDir, 'push\t1\tpass\t1\t-\n'));
   assert.equal(readFileSync(target, 'utf8'), 'kept\n');
+});
+
+test('a hard link at the record\'s name is refused, and the file it shares is untouched', (t) => {
+  const { dir, gitDir, lanesDir, record } = scratch(t);
+  const other = join(dir, 'other.txt');
+  writeFileSync(other, 'kept\n');
+  linkSync(other, record);
+  assert.throws(() => appendPushTimes(gitDir, 'push\t1\tpass\t1\t-\n'), /links/);
+  const result = spawnSync(process.execPath, [CLI, '--outcome=pass', '--started=1', `--git-dir=${gitDir}`, `--lanes-dir=${lanesDir}`], { encoding: 'utf8' });
+  assert.deepEqual([result.status, result.stdout], [0, '']);
+  assert.equal(readFileSync(other, 'utf8'), 'kept\n');
 });
 
 test('the program prints nothing and exits 0 whether it records or fails to', (t) => {
