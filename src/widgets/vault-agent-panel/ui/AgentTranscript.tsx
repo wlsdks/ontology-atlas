@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useCallback } from 'react';
 import type { Components } from 'react-markdown';
 import { RotateCcw, Settings2 } from 'lucide-react';
 import { useTranslations } from 'use-intl';
@@ -21,7 +21,7 @@ import { CHAT_MARKDOWN } from '@/shared/ui/chat-markdown/chat-markdown-classes';
 import { CHAT_MARKDOWN_FRAMES } from '@/shared/ui/chat-markdown/chat-markdown-frames';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
-import { answerMarkdown, citedSlugOf } from '../model/citation-markdown';
+import { answerMarkdown, CITATION_HREF_PREFIX, citedSlugOf, citedSlugsOf } from '../model/citation-markdown';
 import { conceptTitle, type ConceptName } from '../model/concept-names';
 import { ERROR_COPY_KEY, errorRepair, isTurnErrorCode, providerDetailOf } from '../model/turn-error';
 import { piecesOf, readCharsOf, subjectEchoes } from '../model/transcript-view';
@@ -70,13 +70,17 @@ export function AgentTranscript({
     }),
     headerSubject,
   );
-  const markdownComponents = useMemo<Components>(
-    () => ({
+  // Per answer: a link becomes a chip only when it names a concept that answer cites.
+  const markdownComponentsFor = useCallback(
+    (cited: ReadonlySet<string>): Components => ({
       ...CHAT_MARKDOWN_FRAMES,
       a: ({ href, children }) => {
-        const slug = citedSlugOf(href);
-        if (!slug) return <a href={href} target="_blank" rel="noreferrer">{children}</a>;
-        return <CitationChip slug={slug} name={names.get(slug) ?? null} title={conceptTitle(names, slug)} onFocusNode={onFocusNode} onHoverSlug={onHoverSlug} />;
+        if (href?.startsWith(CITATION_HREF_PREFIX)) {
+          const slug = citedSlugOf(href, cited);
+          if (!slug) return <>{children}</>;
+          return <CitationChip slug={slug} name={names.get(slug) ?? null} title={conceptTitle(names, slug)} onFocusNode={onFocusNode} onHoverSlug={onHoverSlug} />;
+        }
+        return <a href={href} target="_blank" rel="noreferrer">{children}</a>;
       },
     }),
     [names, onFocusNode, onHoverSlug],
@@ -114,7 +118,7 @@ export function AgentTranscript({
                   asked={asked}
                   destination={destination}
                   names={names}
-                  markdownComponents={markdownComponents}
+                  markdownComponentsFor={markdownComponentsFor}
                   onFocusNode={onFocusNode}
                   onHoverSlug={onHoverSlug}
                   onPrefill={onPrefill}
@@ -167,7 +171,7 @@ function TranscriptEvent({
   asked,
   destination,
   names,
-  markdownComponents,
+  markdownComponentsFor,
   onFocusNode,
   onHoverSlug,
   onPrefill,
@@ -181,7 +185,7 @@ function TranscriptEvent({
   asked: string | null;
   destination: TurnDestination;
   names: ReadonlyMap<string, ConceptName>;
-  markdownComponents: Components;
+  markdownComponentsFor: (cited: ReadonlySet<string>) => Components;
   onFocusNode: (slug: string) => void;
   onHoverSlug?: (slug: string | null) => void;
   onPrefill: (text: string) => void;
@@ -226,7 +230,7 @@ function TranscriptEvent({
             </p>
           ) : null}
           <div className={CHAT_MARKDOWN}>
-            <ChatMarkdown text={answerMarkdown(event.paragraphs, names)} components={markdownComponents} />
+            <ChatMarkdown text={answerMarkdown(event.paragraphs, names)} components={markdownComponentsFor(citedSlugsOf(event.paragraphs))} />
           </div>
           {sources.length > 0 ? (
             <p data-testid="agent-answer-sources" className="text-label leading-label text-[color:var(--color-text-quaternary)]">

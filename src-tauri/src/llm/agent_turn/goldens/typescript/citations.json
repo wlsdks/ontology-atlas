@@ -105,11 +105,11 @@
       "result": {
         "paragraphs": [
           {
-            "text": "증거가 없는 기능(capability):",
+            "text": "**증거가 없는 기능(`capability`):**",
             "citations": []
           },
           {
-            "text": "capabilities/checkout 을 보세요.",
+            "text": "`capabilities/checkout` 을 보세요.",
             "citations": []
           }
         ],
@@ -231,21 +231,19 @@
       "result": {
         "paragraphs": [
           {
-            "text": "Before the fence bold and code.",
+            "text": "Before the fence **bold** and `code`.",
             "citations": []
           },
           {
             "text": "```ts\nconst x = `**kept**`; // [[capabilities/wiki-pages]]",
-            "citations": [
-              "capabilities/wiki-pages"
-            ]
+            "citations": []
           },
           {
             "text": "**still kept**\n```",
             "citations": []
           },
           {
-            "text": "After the fence bold [[capabilities/wiki-pages]].",
+            "text": "After the fence **bold** [[capabilities/wiki-pages]].",
             "citations": [
               "capabilities/wiki-pages"
             ]
@@ -326,6 +324,88 @@
             "text": "🤖 에이전트는 [[capabilities/vault-conversation-agent]]를 읽어요 ✅",
             "citations": [
               "capabilities/vault-conversation-agent"
+            ]
+          }
+        ],
+        "grounding": "grounded",
+        "droppedCitations": []
+      }
+    },
+    {
+      "name": "markdown-kept-for-the-renderer",
+      "text": "**`__init__`** and `[docs](https://x.test/?q=1)` [[capabilities/checkout]].",
+      "readSlugs": [
+        "capabilities/checkout"
+      ],
+      "result": {
+        "paragraphs": [
+          {
+            "text": "**`__init__`** and `[docs](https://x.test/?q=1)` [[capabilities/checkout]].",
+            "citations": [
+              "capabilities/checkout"
+            ]
+          }
+        ],
+        "grounding": "grounded",
+        "droppedCitations": []
+      }
+    },
+    {
+      "name": "citation-in-code-span-is-code",
+      "text": "Use `[[capabilities/checkout]]` and ``a `[[capabilities/refund]]` b`` here.",
+      "readSlugs": [
+        "capabilities/checkout"
+      ],
+      "result": {
+        "paragraphs": [
+          {
+            "text": "Use `[[capabilities/checkout]]` and ``a `[[capabilities/refund]]` b`` here.",
+            "citations": []
+          }
+        ],
+        "grounding": "uncited",
+        "droppedCitations": []
+      }
+    },
+    {
+      "name": "unclosed-backticks-are-text",
+      "text": "A ` lone tick [[capabilities/checkout]] and ``` mid-line.",
+      "readSlugs": [
+        "capabilities/checkout"
+      ],
+      "result": {
+        "paragraphs": [
+          {
+            "text": "A ` lone tick [[capabilities/checkout]] and ``` mid-line.",
+            "citations": [
+              "capabilities/checkout"
+            ]
+          }
+        ],
+        "grounding": "grounded",
+        "droppedCitations": []
+      }
+    },
+    {
+      "name": "fence-across-blank-line",
+      "text": "```\n[[capabilities/checkout]]\n\n[[capabilities/gone]]\n```\n\nAfter [[capabilities/checkout]].",
+      "readSlugs": [
+        "capabilities/checkout"
+      ],
+      "result": {
+        "paragraphs": [
+          {
+            "text": "```\n[[capabilities/checkout]]",
+            "citations": []
+          },
+          {
+            "text": "[[capabilities/gone]]\n```",
+            "citations": []
+          },
+          {
+            "text": "After [[capabilities/checkout]].",
+            "citations": [
+              "capabilities/checkout"
             ]
           }
         ],
