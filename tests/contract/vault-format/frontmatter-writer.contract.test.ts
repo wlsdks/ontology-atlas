@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { WRITER_CASES } from "../../fixtures/frontmatter-writer-cases.mjs";
 import { parseFrontmatter as parseRenderer } from "@/shared/lib/vault-document/parse-frontmatter";
-import { parseFrontmatter as parseScripts } from "../../../scripts/lib/parse-frontmatter.mjs";
 import {
   buildMarkdown,
   parseFrontmatter as parseCodec,
@@ -51,7 +50,6 @@ describe("round trip contract: what is written reads back the same (blocks accum
         current = parseCodec(markdown).frontmatter as Record<string, unknown>;
         expect(current, `round ${round}`).toEqual(c.frontmatter);
         expect(parseRenderer(markdown).frontmatter).toEqual(c.frontmatter);
-        expect(parseScripts(markdown).frontmatter).toEqual(c.frontmatter);
       }
     });
   }

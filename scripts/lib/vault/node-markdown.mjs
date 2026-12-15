@@ -1,7 +1,7 @@
 /**
  * Writes a vault node to Markdown for fixtures that plant a vault on disk. Key order is the order
  * of `frontmatter`; `null` and `undefined` values are skipped. The quoting must agree with the
- * reader in `../parse-frontmatter.mjs`, which `node-markdown.test.mjs` proves by round trip.
+ * frontmatter codec's reader, which `node-markdown.test.mjs` proves by round trip.
  */
 
 const NEEDS_QUOTE = /[:,#[\]"'{}&|*!%@`\n\t]|^\s|\s$/;

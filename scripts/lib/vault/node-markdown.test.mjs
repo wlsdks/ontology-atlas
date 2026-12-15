@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { parseFrontmatter } from '../parse-frontmatter.mjs';
+import { parseFrontmatter } from '../../../src/shared/lib/vault-document/frontmatter-codec.mjs';
 import { buildNodeMarkdown } from './node-markdown.mjs';
 
 describe('buildNodeMarkdown', () => {

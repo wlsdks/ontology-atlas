@@ -12,7 +12,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { performance } from "node:perf_hooks";
 import { randomUUID } from "node:crypto";
-import { parseFrontmatter } from "../lib/parse-frontmatter.mjs";
+import { parseFrontmatter } from "../../src/shared/lib/vault-document/frontmatter-codec.mjs";
 
 const KINDS = ['project', 'domain', 'capability', 'element', 'document'];
 const FOLDERS = ['domains', 'capabilities', 'elements', 'projects'];

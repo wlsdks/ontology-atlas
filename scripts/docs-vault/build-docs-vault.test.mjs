@@ -30,7 +30,7 @@ import { jsonOutputIssue } from './generator/freshness-check.mjs';
 import { buildLocaleOverlay, sampleOverlays, withCarriedReviews } from './generator/locale-overlay.mjs';
 import { ROOT } from './generator/output-paths.mjs';
 import { importTypeScriptModule } from '../lib/import-typescript-module.mjs';
-import { parseFrontmatter } from '../lib/parse-frontmatter.mjs';
+import { parseFrontmatter } from '../../src/shared/lib/vault-document/frontmatter-codec.mjs';
 
 describe('build-docs-vault script helpers', () => {
   it('parses check/help flags and rejects accidental writes from unknown args', () => {
@@ -439,10 +439,10 @@ describe('reviews on the storefront overlay', () => {
  *
  * The five portable meaning findings come from the app's `meaningFindings`, which this script
  * imports rather than retypes, so the static manifest and the app's own builder answer
- * with one rule. That import is optional: `prepare` copies this script alone into a bare
- * worktree, and a checkout with no `src/` must still build a manifest — recording `null`
- * (nobody asked) rather than `[]` (asked and clean), because a later reader turning the
- * second into "this file is fine" is the whole failure this field exists to prevent.
+ * with one rule. That import is optional: a checkout without the app's rules must still build a
+ * manifest — recording `null` (nobody asked) rather than `[]` (asked and clean), because a later
+ * reader turning the second into "this file is fine" is the whole failure this field exists to
+ * prevent.
  */
 test('meaning findings ride the scan: codes for a node, no key for a plain document', async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), 'docs-vault-meaning-findings-'));
@@ -481,17 +481,18 @@ test('meaning findings ride the scan: codes for a node, no key for a plain docum
   }
 });
 
-test('a checkout with no src/ records null, not an empty list, and says why', async () => {
+test('a checkout without the app\'s meaning rules records null, not an empty list, and says why', async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), 'docs-vault-no-src-'));
   try {
-    // The shape `prepare` materializes: this script, its `generator/` parts and the libraries it imports, no `src/`.
+    // This script, its `generator/` parts and the libraries it imports (the frontmatter codec is
+    // the only `src/` file), without the app's meaning rules.
     await mkdir(path.join(root, 'scripts', 'lib'), { recursive: true });
     cpSync(path.join(SOURCE_ROOT, 'scripts/docs-vault/generator'), path.join(root, 'scripts/docs-vault/generator'), {
       recursive: true,
     });
     for (const relative of [
       'scripts/docs-vault/build-docs-vault.mjs',
-      'scripts/lib/parse-frontmatter.mjs',
+      'src/shared/lib/vault-document/frontmatter-codec.mjs',
       'scripts/lib/import-typescript-module.mjs',
       'scripts/lib/records/record-ledgers.mjs',
       'scripts/lib/records/po-pilot-records.mjs',
@@ -521,7 +522,7 @@ test('a checkout with no src/ records null, not an empty list, and says why', as
     const rows = JSON.parse(run.stdout.trim().split('\n').at(-1));
     assert.deepEqual(rows, [['capabilities/pay', null]]);
     // The silence is named once, where whoever reads the build output can see it.
-    assert.match(run.stderr, /src\/shared\/lib\/vault-document is not in this checkout/);
+    assert.match(run.stderr, /src\/shared\/lib\/vault-document\/meaning-findings\.ts is not in this checkout/);
   } finally {
     await rm(root, { recursive: true, force: true });
   }
