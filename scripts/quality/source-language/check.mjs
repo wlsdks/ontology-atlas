@@ -47,6 +47,14 @@ export const SOURCE_STRING_LANGUAGE_ALLOWLIST = Object.freeze([
     allow: /\b(?:includes|startsWith|endsWith|test|some|every)\(|[=!]==/,
   }),
   Object.freeze({
+    id: 'agent-turn-runner-korean-answer',
+    path: 'scripts/lib/verify-macos/agent-turn-provider.mjs',
+    why:
+      'The scripted model\'s answer to a Korean question. The app retries an answer with no Hangul '
+      + 'to a Korean question, so an English sentence here would test the retry, not the turn.',
+    allow: /\? `MCP /,
+  }),
+  Object.freeze({
     id: 'locale-vocabulary-table',
     path: 'scripts/lib/i18n/locale-vocabulary.mjs',
     why:

@@ -35,6 +35,7 @@
     "desktop:perf": "node scripts/desktop/check-desktop-performance.mjs",
     "desktop:verify-app": "node scripts/verify-macos/verify-macos-app-launch.mjs",
     "desktop:verify-ai-settings:ko": "pnpm desktop:verify-app -- \"/Applications/Ontology Atlas.app\" --kill-existing --webview-fixture-vault=docs/ontology --hold-ms=16000 --require-window --require-owner-name=\"Ontology Atlas\" --min-window-size=1360x840 --min-webview-size=1400x860 --try-window-screenshot=.tmp/ontology-atlas-ai-settings-ko.png --require-webview-route=/ko/topology/ --webview-evidence=.tmp/ontology-atlas-ai-settings-ko.webview.json --verify-ai-settings --leave-running",
+    "desktop:verify-agent-turn": "node scripts/verify-macos/verify-agent-turn-in-app.mjs",
     "desktop:verify-dmg": "node scripts/verify-macos/verify-macos-dmg.mjs",
     "desktop:verify-install": "node scripts/verify-macos/verify-macos-install-smoke.mjs",
     "desktop:verify-release-dmg": "node scripts/verify-macos/verify-macos-dmg.mjs --require-signed --require-notarized",
