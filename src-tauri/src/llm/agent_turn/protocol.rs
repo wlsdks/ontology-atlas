@@ -40,6 +40,8 @@ pub(crate) struct AgentTurnRequest {
 
 /// `agent_turn`'s arguments besides the event channel. `request_id` is a ticket from
 /// `llm_chat_prepare`, which Stop cancels.
+// Only the bindings read it: the command takes these as its own parameters.
+#[cfg(test)]
 #[derive(Debug, Clone, Deserialize)]
 #[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -65,6 +67,8 @@ pub(crate) enum GateAnswer {
 }
 
 /// `agent_turn_gate`'s arguments; it answers `false` when no such call is waiting.
+// Only the bindings read it: the command takes these as its own parameters.
+#[cfg(test)]
 #[derive(Debug, Clone, Deserialize)]
 #[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -75,6 +79,8 @@ pub(crate) struct AgentTurnGateArgs {
 }
 
 /// `vault_agent_apply_held`'s arguments: Apply names a held write, and Rust sends what it held.
+// Only the bindings read it: the command takes these as its own parameters.
+#[cfg(test)]
 #[derive(Debug, Clone, Deserialize)]
 #[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -95,6 +101,8 @@ pub(crate) struct ApplyHeldReply {
 }
 
 /// `vault_agent_tools_close`'s arguments; closing also forgets the conversation's held writes.
+// Only the bindings read it: the command takes these as its own parameters.
+#[cfg(test)]
 #[derive(Debug, Clone, Deserialize)]
 #[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]

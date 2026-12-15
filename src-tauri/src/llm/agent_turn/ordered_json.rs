@@ -516,6 +516,7 @@ pub(crate) fn from_serde(value: &serde_json::Value) -> Json {
 
 /// The `serde_json` value the app's bridge would have read from the WebView's JSON text: each
 /// number read from its text as `serde_json` reads it, a repeated key keeping its last value.
+#[cfg(test)]
 pub(crate) fn to_serde(value: &Json) -> serde_json::Value {
     match value {
         Json::Null => serde_json::Value::Null,
