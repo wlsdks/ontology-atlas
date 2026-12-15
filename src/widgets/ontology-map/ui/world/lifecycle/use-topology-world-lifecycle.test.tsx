@@ -1,4 +1,5 @@
 import { act, renderHook } from "@testing-library/react";
+import { useState } from "react";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import type { DialMemory } from "../../../dial/dial-shapes";
 import { isTierAssembling } from "../../../morph/tier-assembly";
@@ -8,7 +9,7 @@ import type { OntologyMapTokens } from "../../../tokens/read-map-tokens";
 import { computeOverviewCameraTarget, overviewEntryArea } from "../../camera/target/fit-targets";
 import type { FlatLayoutSource } from "@/shared/lib/open-vault/flat-layout-client";
 import type { FlatLayoutReply } from "@/shared/lib/open-vault/flat-layout-wire";
-import { useFlatLayoutLink, useTopologyWorldLifecycle } from "./use-topology-world-lifecycle";
+import { useTopologyWorldLifecycle, type ArrangeFailure } from "./use-topology-world-lifecycle";
 import { isWorldBuilding } from "./world-swap";
 
 const builds = vi.hoisted(() => ({
@@ -110,6 +111,7 @@ function fixedRefs(worldRef: { current: TopologyWorld | null }) {
     homeSpringsRef: ref(new Map()), homingActiveRef: ref(false), homeTargetOverrideRef: ref(null), previousPinnedNodeIdRef: ref(null),
     assembleOnOpen: true, arrivingDocuments: 0, fittedDataSourceKeyRef: ref(null), pendingFlatCameraRef: ref(null),
     dialLabels: null, loadProgress: null, placingTierRead: false,
+    flatLayoutSource: () => Promise.resolve({ outcome: "settled" } as FlatLayoutReply), onArrangeFailureChange: () => {},
   };
 }
 
@@ -225,8 +227,8 @@ describe("useTopologyWorldLifecycle when the Flat layout gives no settled pictur
       return answered;
     };
     const hook = renderHook((live: { nodes: never[] }) => {
-      const failure = useFlatLayoutLink(fixed.containerRef, source);
-      useTopologyWorldLifecycle({ ...fixed, ...live, dataSourceKey: "lifecycle-layout-folder", flatRingMemory: storeOf(), edges } as unknown as Parameters<typeof useTopologyWorldLifecycle>[0]);
+      const [failure, setFailure] = useState<ArrangeFailure | null>(null);
+      useTopologyWorldLifecycle({ ...fixed, ...live, dataSourceKey: "lifecycle-layout-folder", flatRingMemory: storeOf(), edges, flatLayoutSource: source, onArrangeFailureChange: setFailure } as unknown as Parameters<typeof useTopologyWorldLifecycle>[0]);
       return failure;
     }, { initialProps: { nodes: [] as never[] } });
     return { worldRef, hook, asked };

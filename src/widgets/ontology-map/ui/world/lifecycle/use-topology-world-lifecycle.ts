@@ -1,12 +1,11 @@
 import type { ExpandPreference } from "@/shared/lib/preferences/expand-preferences";
 import { failureCodeOf } from "@/shared/lib/failures/failure-code";
-import { askRustForFlatLayout, type FlatLayoutSource } from "@/shared/lib/open-vault/flat-layout-client";
+import type { FlatLayoutSource } from "@/shared/lib/open-vault/flat-layout-client";
 import type { FlatLayoutReply } from "@/shared/lib/open-vault/flat-layout-wire";
 import { useLatestRef } from "@/shared/lib/use-latest-ref";
 import {
   useCallback,
   useEffect,
-  useInsertionEffect,
   useRef,
   useState,
   type RefObject
@@ -96,6 +95,8 @@ interface Dependencies {
   loadProgress: { read: number; total: number;
     } | null;
   placingTierRead: boolean;
+  flatLayoutSource: FlatLayoutSource;
+  onArrangeFailureChange: (failure: ArrangeFailure | null) => void;
 }
 
 const SIM_AFTER_ASSEMBLY_MS = 400;
@@ -113,27 +114,6 @@ const SEEDED_CODE = "layout-failed";
 export interface ArrangeFailure {
   code: string;
   arrangeAgain: () => void;
-}
-
-interface FlatLayoutLink {
-  source: FlatLayoutSource;
-  report: (failure: ArrangeFailure | null) => void;
-}
-
-/** Each map's layout source and failure listener, by the container ref its loop and its lifecycle share. */
-const flatLayoutLinks = new WeakMap<object, FlatLayoutLink>();
-
-/**
- * Gives the map whose container ref this is its Flat layout source, and returns the layout failure
- * to show over its last drawn map, `null` while there is none. Bound before any effect runs, so the
- * first world build already asks `source`.
- */
-export function useFlatLayoutLink(containerRef: object, source: FlatLayoutSource): ArrangeFailure | null {
-  const [failure, setFailure] = useState<ArrangeFailure | null>(null);
-  useInsertionEffect(() => {
-    flatLayoutLinks.set(containerRef, { source, report: setFailure });
-  });
-  return failure;
 }
 
 type GraphArea = (graph: FlatGraphTokens) => { width: number; height: number } | null;
@@ -193,6 +173,8 @@ export function useTopologyWorldLifecycle({
   flatRingMemory,
   loadProgress,
   placingTierRead,
+  flatLayoutSource,
+  onArrangeFailureChange,
 }: Dependencies) {
   const arriving = arrivingDocuments > 0;
   const arrivingRef = useRef(arriving);
@@ -356,7 +338,7 @@ export function useTopologyWorldLifecycle({
   }, [claimSource, claimUnnamedFit]);
   const [, setBuildFailure] = useState<null>(null);
   const [arrangeAttempt, setArrangeAttempt] = useState(0);
-  const latest = useLatestRef({ nodes, edges, onGraphStatsChange, onVisibleCountChange, dataSourceKey, loadProgress, applySource });
+  const latest = useLatestRef({ nodes, edges, onGraphStatsChange, onVisibleCountChange, dataSourceKey, loadProgress, applySource, flatLayoutSource, onArrangeFailureChange });
   useEffect(() => {
     const live = latest.current;
     const tokens = readOntologyMapTokensOrNull();
@@ -384,21 +366,21 @@ export function useTopologyWorldLifecycle({
       const pad = graph.paint.domainNamePx;
       return overviewEntryArea(size.width, size.height, overviewFitTokens(cameraTokens(tokens)), { padPx: { left: pad, right: pad, top: pad, bottom: pad } });
     };
-    const link = flatLayoutLinks.get(containerRef);
+    const reportFailure = (failure: ArrangeFailure | null) => latest.current.onArrangeFailureChange(failure);
     let outcome: FlatLayoutReply["outcome"] = "settled";
-    const flatLayoutSource: FlatLayoutSource = (request) => (link?.source ?? askRustForFlatLayout)(request).then((reply) => {
+    const recordingSource: FlatLayoutSource = (request) => live.flatLayoutSource(request).then((reply) => {
       outcome = reply.outcome;
       return reply;
     });
     const arrangeAgain = () => {
-      link?.report(null);
+      reportFailure(null);
       setArrangeAttempt((attempt) => attempt + 1);
     };
     let simTask: ReturnType<typeof setTimeout> | undefined;
     const swapIn = (world: TopologyWorld) => {
       markWorldBuilding(worldRef, false);
       // A seeded picture is drawn only where no map was drawn yet, so the screen is never empty.
-      link?.report(outcome === "seeded" ? { code: SEEDED_CODE, arrangeAgain } : null);
+      reportFailure(outcome === "seeded" ? { code: SEEDED_CODE, arrangeAgain } : null);
       if (outcome === "seeded" && worldRef.current !== null) return;
       const glidingFromArrival = arrivalGlideRef.current && homingActiveRef.current;
       const firstPlacement = world.dial != null && placementStateRef.current === "reading" && placed.state !== "reading";
@@ -497,14 +479,14 @@ export function useTopologyWorldLifecycle({
       markWorldBuilding(worldRef, false);
       const code = failureCodeOf(error);
       if (code !== null && LAYOUT_FAILURE_CODES.has(code)) {
-        link?.report({ code, arrangeAgain });
+        reportFailure({ code, arrangeAgain });
         return;
       }
       setBuildFailure(() => {
         throw error;
       });
     };
-    const steps = buildTopologyWorldSteps(live.nodes, live.edges, tokens, expand.structure, dialWorldInput(dialLabels, provisionalMemoryRef.current ?? stored, graphArea), placeDial, flatLayoutSource);
+    const steps = buildTopologyWorldSteps(live.nodes, live.edges, tokens, expand.structure, dialWorldInput(dialLabels, provisionalMemoryRef.current ?? stored, graphArea), placeDial, recordingSource);
     const cancel = runStepsSliced(steps, swapIn, fail);
     return () => {
       markWorldBuilding(worldRef, false);

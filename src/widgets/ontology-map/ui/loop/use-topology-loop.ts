@@ -84,6 +84,7 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
     expand = DEFAULT_EXPAND, wheelIntent = "zoom", navigationSpeed = DEFAULT_MAP_NAVIGATION_SPEED, ambientSleepDelayMs,
     onWalkDeadEnd = null, domeEvidence, neuralLabels = null, dialLabels, evidenceStates, impactLens, selectionImpact, onFlatDialChange, onHiddenDependenciesChange,
     relationCaptions, flatRingMemory = null, loadProgress = null, placingTierRead = false,
+    flatLayoutSource, onArrangeFailureChange,
   } = args;
   const {
     getRealmCaption, getClusterBarLabels, realmTransitionRef, realmDataRef, realmActiveHandedOffRef,
@@ -374,6 +375,8 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
     flatRingMemory,
     loadProgress,
     placingTierRead,
+    flatLayoutSource,
+    onArrangeFailureChange,
   });
 
   useTopologyViewportLifecycle({

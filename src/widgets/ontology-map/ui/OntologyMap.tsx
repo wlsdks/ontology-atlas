@@ -32,7 +32,7 @@ import { usePanelPresence } from "@/shared/lib/render-timing/use-presence";
 import { measureCanvasInsets } from "../interaction/free-area";
 import type { NeuralLabels } from "./frame-draw/neural/paint-neural";
 import { askRustForFlatLayout, type FlatLayoutSource } from "@/shared/lib/open-vault/flat-layout-client";
-import { useFlatLayoutLink } from "./world/lifecycle/use-topology-world-lifecycle";
+import type { ArrangeFailure } from "./world/lifecycle/use-topology-world-lifecycle";
 import { ArrangeFailedNotice } from "./ArrangeFailedNotice";
 
 /**
@@ -461,6 +461,7 @@ export function OntologyMap(props: OntologyMapProps) {
     []);
 
 
+  const [arrangeFailure, setArrangeFailure] = useState<ArrangeFailure | null>(null);
   const { canvasRef, containerRef, readLayoutMarks, handlePointerDown, handlePointerMove, handlePointerUp, handlePointerCancel, handlePointerLeave, handleContextMenu, handleKeyDown } =
     useTopologyLoop({
       nodes,
@@ -528,12 +529,12 @@ export function OntologyMap(props: OntologyMapProps) {
       flatRingMemory: props.flatRingMemory ?? null,
       loadProgress: props.loadProgress ?? null,
       placingTierRead: props.placingTierRead ?? false,
+      flatLayoutSource: props.flatLayoutSource ?? askRustForFlatLayout,
+      onArrangeFailureChange: setArrangeFailure,
       detailPanelVisible,
       footprint,
       expand,
     });
-
-  const arrangeFailure = useFlatLayoutLink(containerRef, props.flatLayoutSource ?? askRustForFlatLayout);
 
   useLayoutEffect(() => {
     const canvas = canvasRef.current;
