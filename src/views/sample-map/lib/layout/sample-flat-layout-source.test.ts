@@ -78,10 +78,13 @@ describe('nearestSampleLayoutFrame', () => {
     expect(nearestSampleLayoutFrame(FRAMES, null).name).toBe('wide');
   });
 
-  it('takes the nearest shape before the nearest size, and the nearer size between two of one shape', () => {
-    expect(nearestSampleLayoutFrame(FRAMES, { width: 1400, height: 1200 }).name).toBe('tall');
-    expect(nearestSampleLayoutFrame(FRAMES, { width: 700, height: 260 }).name).toBe('wide-small');
-    expect(nearestSampleLayoutFrame(FRAMES, { width: 1300, height: 480 }).name).toBe('wide');
+  it('weighs a difference in height twice one in width', () => {
+    expect(nearestSampleLayoutFrame(FRAMES, { width: 700, height: 450 }).name).toBe('wide');
+    expect(nearestSampleLayoutFrame(FRAMES, { width: 680, height: 260 }).name).toBe('wide-small');
+  });
+
+  it('keeps a portrait map on the portrait frame when a landscape frame is as tall', () => {
+    expect(nearestSampleLayoutFrame(FRAMES, { width: 300, height: 420 }).name).toBe('tall');
   });
 
   it('gives every measured window of every locale its own frame', () => {

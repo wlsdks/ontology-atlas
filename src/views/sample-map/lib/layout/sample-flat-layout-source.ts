@@ -69,34 +69,30 @@ export function sampleLayoutModelDigest(request: FlatLayoutRequest): string {
   return [first, second].map((lane) => (lane >>> 0).toString(16).padStart(8, '0')).join('');
 }
 
-/** How far apart two positive numbers are on a log scale; 0 when equal. */
-function logDistance(a: number, b: number): number {
-  return Math.abs(Math.log(a / b));
-}
-
-/** Two aspects this close are one shape, and size decides between them. */
-const SAME_ASPECT = 1e-9;
+/**
+ * How much a difference in height counts against one in width when picking a frame. Measured on
+ * 13 windows without a frame in four locales: today's map stays nearest the frame of nearest height.
+ */
+const HEIGHT_WEIGHT = 2;
 
 /**
- * The frame whose area is nearest the asked one in shape, then in size; the first frame when the
- * map has no area yet. O(frames).
+ * The frame whose area is nearest the asked one, by width and height ratios on a log scale with
+ * height weighted by `HEIGHT_WEIGHT`; the first frame when the map has no area yet. O(frames).
  */
 export function nearestSampleLayoutFrame(frames: readonly SampleLayoutFrame[], areaPx: SampleLayoutSize | null): SampleLayoutFrame {
   const first = frames[0];
   if (!first) throw new Error('the sample has no layout frame');
   if (!areaPx || !(areaPx.width > 0 && areaPx.height > 0)) return first;
-  const aspect = areaPx.width / areaPx.height;
-  const size = areaPx.width * areaPx.height;
   let best = first;
-  let bestAspect = Infinity;
-  let bestSize = Infinity;
+  let bestDistance = Infinity;
   for (const frame of frames) {
-    const byAspect = logDistance(aspect, frame.areaPx.width / frame.areaPx.height);
-    const bySize = logDistance(size, frame.areaPx.width * frame.areaPx.height);
-    if (byAspect < bestAspect - SAME_ASPECT || (Math.abs(byAspect - bestAspect) <= SAME_ASPECT && bySize < bestSize)) {
+    const distance = Math.hypot(
+      Math.log(areaPx.width / frame.areaPx.width),
+      HEIGHT_WEIGHT * Math.log(areaPx.height / frame.areaPx.height),
+    );
+    if (distance < bestDistance) {
       best = frame;
-      bestAspect = byAspect;
-      bestSize = bySize;
+      bestDistance = distance;
     }
   }
   return best;
