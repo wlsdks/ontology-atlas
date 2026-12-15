@@ -39,14 +39,16 @@ function isDirectory(path) {
 /**
  * Appends `text` in one write, after a line break when the file ends torn, then past 1,200 lines
  * keeps the last 1,000 from a whole push on (`trimmedRecord`), through a temporary file and a
- * rename. A link at the name is refused.
+ * rename. A symbolic or hard link at the name is refused.
  */
 export function appendPushTimes(gitDir, text) {
   const path = join(gitDir, PUSH_TIMES_NAME);
   const fd = openSync(path, constants.O_RDWR | constants.O_APPEND | constants.O_CREAT | constants.O_NOFOLLOW, 0o644);
   let whole;
   try {
-    const { size } = fstatSync(fd);
+    const { size, nlink } = fstatSync(fd);
+    // A second name for the same file would carry this append into another file.
+    if (nlink !== 1) throw new Error(`${PUSH_TIMES_NAME} has ${nlink} links; nothing written`);
     let tornEnd = false;
     if (size > 0) {
       const last = Buffer.alloc(1);
