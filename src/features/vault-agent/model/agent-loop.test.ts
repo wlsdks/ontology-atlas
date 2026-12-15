@@ -3,16 +3,16 @@ import { describe, expect, it, vi } from 'vitest';
 import type { LlmChatEcho } from '@/shared/lib/llm-connection/tauri-llm';
 
 import { runTurn, startTurn, type AgentLoopDeps, AUDIT_BLOCKED_PREFIX, CLOUD_MODEL_REFUSED, CLOUD_MODEL_UNCONFIRMED, TIMED_OUT_PREFIX } from './agent-loop';
-import { anthropicAdapter } from './providers/anthropic';
-import { localAdapter } from './providers/local';
-import { PROVIDER_ADAPTERS } from './providers';
+import { openaiAdapter } from './providers/openai';
+import type { NormalizedResponse, TurnAssembly } from './providers/provider-adapter';
 import { EMPTY_SCREEN_CONTEXT } from './screen-context.fixture';
-import { bridgeToolsFromSurface } from '@/tests/helpers/vault-agent-bridge-tools';
 import type { ToolExecution } from './agent-tools/agent-tool';
-import { agentToolsFrom } from './agent-tools/mcp-tool-executor';
 import { AGENT_ROUND_CAP, AGENT_TOOL_CALLS_PER_ROUND } from './agent-turn';
 
-const AGENT_TOOLS = agentToolsFrom(bridgeToolsFromSurface());
+/*
+ * The loop as Compile still runs it, on the OpenAI-shaped adapter its local model speaks. The
+ * panel's turn runs in Rust (`src-tauri/src/llm/agent_turn/`).
+ */
 
 const NOTICES: AgentLoopDeps['notices'] = {
   roundCap: '여기까지 하고 정리할게요',
@@ -35,37 +35,15 @@ function echo(body: unknown, status = 200): LlmChatEcho {
   return {
     status,
     body: JSON.stringify(body),
-    host: 'api.anthropic.com',
+    host: 'api.openai.com',
     durationMs: 10,
     loggedAt: '2026-07-26T00:00:00.000Z',
   };
 }
 
-const TEXT_ONLY = {
-  content: [{ type: 'text', text: '[[capabilities/payment]] 를 읽었어요.' }],
-  stop_reason: 'end_turn',
-};
-
-const TOOL_CALL = {
-  content: [
-    {
-      type: 'tool_use',
-      id: 'toolu_1',
-      name: 'get_concept',
-      input: { slug: 'capabilities/payment' },
-    },
-  ],
-  stop_reason: 'tool_use',
-};
-
-const OPENAI_TEXT_ONLY = {
-  choices: [
-    {
-      message: { role: 'assistant', content: '먼저 구조를 살펴보겠습니다.' },
-      finish_reason: 'stop',
-    },
-  ],
-};
+function openAiText(content: string) {
+  return { choices: [{ message: { role: 'assistant', content }, finish_reason: 'stop' }] };
+}
 
 function openAiTool(name: string, args: Record<string, unknown> = {}) {
   return {
@@ -88,6 +66,9 @@ function openAiTool(name: string, args: Record<string, unknown> = {}) {
   };
 }
 
+const TEXT_ONLY = openAiText('[[capabilities/payment]] 를 읽었어요.');
+const TOOL_CALL = openAiTool('get_concept', { slug: 'capabilities/payment' });
+
 function okExecution(overrides: Partial<ToolExecution> = {}): ToolExecution {
   return {
     content: '{"slug":"capabilities/payment"}',
@@ -103,7 +84,7 @@ function okExecution(overrides: Partial<ToolExecution> = {}): ToolExecution {
 
 function deps(overrides: Partial<AgentLoopDeps> = {}): AgentLoopDeps {
   return {
-    adapter: anthropicAdapter,
+    adapter: openaiAdapter,
     send: vi.fn<Send>(async () => echo(TEXT_ONLY)),
     execute: vi.fn(async () => okExecution()),
     tools: [],
@@ -126,100 +107,6 @@ describe('startTurn responds in the pressed frame', () => {
 });
 
 describe('runTurn', () => {
-  it('corrects a local model once and then fails explicitly when it skips required reads', async () => {
-    const send = vi.fn<Send>(async () => echo(OPENAI_TEXT_ONLY));
-    const d = deps({
-      adapter: localAdapter,
-      send,
-      tools: AGENT_TOOLS,
-      model: 'qwen3:8b',
-    });
-
-    const result = await runTurn(
-      d,
-      startTurn({ text: '구조를 감사해줘', screenContext: EMPTY_SCREEN_CONTEXT }),
-      { signal: new AbortController().signal },
-    );
-
-    expect(send).toHaveBeenCalledTimes(2);
-    const retryBody = JSON.parse(send.mock.calls[1]![0].body) as {
-      messages: Array<{ role: string; content?: string }>;
-    };
-    expect(retryBody.messages.at(-1)).toEqual({
-      role: 'user',
-      content:
-        'Call list_concepts now with kind "domain", summary true, and limit 12. A project row alone cannot support a whole-map structure audit. Do not answer.',
-    });
-    expect(result.turn.status).toBe('failed');
-    expect(result.turn.events.some((event) => event.kind === 'assistant')).toBe(false);
-    expect(result.turn.events.at(-1)).toMatchObject({
-      code: 'failed',
-      text: expect.stringContaining(
-        'skipped or mis-scoped the required list_concepts evidence read twice',
-      ),
-    });
-  });
-
-  it('advances to the next evidence step when a local model does the required read after correction', async () => {
-    const candidates = [
-      'domains/agent-experience',
-      'domains/graph-modeling',
-      'domains/local-vault-management',
-    ];
-    const responses = [
-      OPENAI_TEXT_ONLY,
-      openAiTool('list_concepts', { kind: 'domain', summary: true, limit: 12 }),
-      openAiTool('get_concepts', { slugs: candidates, body: 'full' }),
-      {
-        choices: [
-          {
-            message: {
-              role: 'assistant',
-              content:
-                '[[domains/agent-experience]], [[domains/graph-modeling]], [[domains/local-vault-management]]를 확인했습니다.',
-            },
-            finish_reason: 'stop',
-          },
-        ],
-      },
-    ];
-    const send = vi.fn<Send>(async () => echo(responses.shift()));
-    const execute = vi.fn(async (call) => {
-      if (call.name === 'list_concepts') {
-        return okExecution({
-          content: JSON.stringify({
-            census: { total: 112, byKind: { domain: 8, capability: 49, element: 54 }, referencedOnlyTotal: 0 },
-            nodes: candidates.map((slug) => ({ slug })),
-          }),
-          target: call.name,
-          summary: `읽음: ${call.name}`,
-          readSlugs: [],
-        });
-      }
-      return okExecution({
-        content: JSON.stringify({
-          concepts: candidates.map((slug) => ({ ok: true, slug })),
-        }),
-        target: call.name,
-        summary: `읽음: ${call.name}`,
-        readSlugs: candidates,
-      });
-    });
-
-    const result = await runTurn(
-      deps({ adapter: localAdapter, send, execute, tools: AGENT_TOOLS, model: 'qwen3:8b' }),
-      startTurn({ text: '구조를 감사해줘', screenContext: EMPTY_SCREEN_CONTEXT }),
-      { signal: new AbortController().signal },
-    );
-
-    expect(result.turn.status).toBe('done');
-    expect(send).toHaveBeenCalledTimes(4);
-    expect(execute.mock.calls.map(([call]) => call.name)).toEqual([
-      'list_concepts',
-      'get_concepts',
-    ]);
-  });
-
   it('finishes in one round trip when no tool is called', async () => {
     const d = deps();
     const result = await runTurn(d, startTurn({ text: '뭐가 이상해?', screenContext: EMPTY_SCREEN_CONTEXT }), {
@@ -261,11 +148,8 @@ describe('runTurn', () => {
       return sendCount <= AGENT_ROUND_CAP ? echo(TOOL_CALL) : echo(TEXT_ONLY);
     });
     const adapter = {
-      ...anthropicAdapter,
-      reviewResponse: (
-        _turn: Parameters<NonNullable<typeof localAdapter.reviewResponse>>[0],
-        response: Parameters<NonNullable<typeof localAdapter.reviewResponse>>[1],
-      ) =>
+      ...openaiAdapter,
+      reviewResponse: (_turn: TurnAssembly, response: NormalizedResponse) =>
         response.toolCalls.length > 0
           ? ({ action: 'accept' } as const)
           : ({
@@ -450,10 +334,16 @@ describe('runTurn', () => {
 
   it('runs at most the round limit of tool calls and answers the rest unrun', async () => {
     const many = {
-      content: Array.from({ length: AGENT_TOOL_CALLS_PER_ROUND + 2 }, (_, index) => ({
-        type: 'tool_use', id: `toolu_${index}`, name: 'get_concepts', input: { slugs: ['capabilities/payment'] },
-      })),
-      stop_reason: 'tool_use',
+      choices: [{
+        message: {
+          role: 'assistant',
+          content: '',
+          tool_calls: Array.from({ length: AGENT_TOOL_CALLS_PER_ROUND + 2 }, (_, index) => ({
+            id: `call_${index}`, type: 'function', function: { name: 'get_concepts', arguments: JSON.stringify({ slugs: ['capabilities/payment'] }) },
+          })),
+        },
+        finish_reason: 'tool_calls',
+      }],
     };
     let call = 0;
     const send = vi.fn<Send>(async () => { call += 1; return echo(call === 1 ? many : TEXT_ONLY); });
@@ -467,7 +357,7 @@ describe('runTurn', () => {
 
   it('marks an answer produced without any read as unread', async () => {
     const send = vi.fn<Send>(async () =>
-      echo({ content: [{ type: 'text', text: '그냥 제 생각인데요' }], stop_reason: 'end_turn' }),
+      echo(openAiText('그냥 제 생각인데요')),
     );
     const result = await runTurn(
       deps({ send }),
@@ -481,7 +371,7 @@ describe('runTurn', () => {
   /** An early exit must not look like a normal completion. */
   it('leaves a notice mirroring the cap notice when a turn stops without calling any tool', async () => {
     const send = vi.fn<Send>(async () =>
-      echo({ content: [{ type: 'text', text: '아마 그럴 거예요' }], stop_reason: 'end_turn' }),
+      echo(openAiText('아마 그럴 거예요')),
     );
     const result = await runTurn(
       deps({ send }),
@@ -513,8 +403,8 @@ describe('runTurn', () => {
 });
 
 describe('malformed response recovery', () => {
-  it.each(['openai', 'local', 'anthropic', 'gemini'] as const)('%s finishes a malformed round without executing tools', async (provider) => {
-    const d = deps({ adapter: PROVIDER_ADAPTERS[provider], send: vi.fn(async () => echo(null)) });
+  it('finishes a malformed round without executing tools', async () => {
+    const d = deps({ send: vi.fn(async () => echo(null)) });
     const progress: string[] = [];
     const result = await runTurn(d, startTurn({ text: 'Read the current evidence', screenContext: EMPTY_SCREEN_CONTEXT }), {
       signal: new AbortController().signal,

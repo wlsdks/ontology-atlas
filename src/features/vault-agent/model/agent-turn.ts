@@ -171,19 +171,11 @@ export interface AgentTurn {
   status: AgentTurnStatus;
 }
 
-  /** The tool round-trip cap. The structural ceiling on autonomous runaway. */
-export const AGENT_ROUND_CAP = 6;
+/** The round cap and the folder-character cap of a turn, as the app's runner holds them. */
+export { AGENT_ROUND_CAP, AGENT_TURN_VAULT_CHAR_CAP } from '@/shared/lib/llm-connection/agent-turn-protocol';
 
 /**
  * Tool calls one round may make; the rest are answered without running. With the round cap this
  * bounds one turn's replies below what the app's bridge remembers for its audit (512).
  */
 export const AGENT_TOOL_CALLS_PER_ROUND = 16;
-
-/**
- * Rounds a Build from code turn may take: a survey, the concepts, the relations, a check, the
- * binding and the finalize each need at least one. 24 × 16 calls stays below the bridge's 512.
- */
-export const CONSTRUCTION_ROUND_CAP = 24;
-
-export const AGENT_TURN_VAULT_CHAR_CAP = 40_000;
