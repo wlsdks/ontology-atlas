@@ -119,7 +119,8 @@ fn push_apart(bodies: &mut [Body], i: usize, j: usize, gap: f64) -> bool {
 
 /// Pairwise separation in index order; fixed bodies never move. Below `NEIGHBOUR_LIST_FROM` bodies
 /// every pair is tested, O(rounds · n²); above it a round tests a neighbour list, see `separate_near`.
-pub fn separate(bodies: &mut [Body], gap: f64, rounds: u32) {
+#[cfg(test)]
+fn separate(bodies: &mut [Body], gap: f64, rounds: u32) {
     separate_unless_stopped(bodies, gap, rounds, &Stop::never());
 }
 
