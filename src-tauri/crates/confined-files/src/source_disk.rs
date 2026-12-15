@@ -112,13 +112,6 @@ impl DiskSource {
         }
     }
 
-    /// Names (as `/`-separated paths below the root) a read refuses, with everything below them.
-    #[must_use]
-    pub fn excluding(mut self, excluded: Vec<String>) -> Self {
-        self.excluded = excluded;
-        self
-    }
-
     /// `path` checked by name and made absolute below the root.
     fn address(&self, path: &Path) -> Result<PathBuf, Refusal> {
         let name = address(&self.root, &self.excluded, path)?;
