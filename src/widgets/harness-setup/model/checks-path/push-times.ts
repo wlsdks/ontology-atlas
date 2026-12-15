@@ -59,6 +59,11 @@ export interface PushTimesRow {
   dotSeconds: number | null;
   /** Lowest and highest of the last `RANGE_RUNS` passing runs; null under `RANGE_FROM`. */
   range: { low: number; high: number } | null;
+  /**
+   * The only passing run, when there is exactly one; `last` when it is the last push's own run,
+   * whose time the Last cell already shows. Null with no pass, and with a range.
+   */
+  onePass: { seconds: number; last: boolean } | null;
 }
 
 export interface PushTimesTable {
@@ -142,6 +147,10 @@ function rangeOf(values: readonly number[]): { low: number; high: number } | nul
   return { low: Math.min(...last), high: Math.max(...last) };
 }
 
+function onePassOf(values: readonly number[], lastPassed: boolean): PushTimesRow['onePass'] {
+  return values.length === 1 ? { seconds: values[0]!, last: lastPassed } : null;
+}
+
 function laneLast(run: LaneRun | undefined): LastCell {
   if (!run) return { kind: 'notRun' };
   if (run.outcome === 'skip') return { kind: 'skipped', cause: run.cause };
@@ -183,14 +192,18 @@ export function pushTimesTable(pushes: readonly PushRun[]): PushTimesTable {
   }
   const named = new Set(pushes.slice(-ROW_PUSHES).flatMap((push) => push.lanes.map((lane) => lane.name)));
   const lanes = [...named].map((name): PushTimesRow => {
-    const last = laneLast(lastPush.lanes.findLast((lane) => lane.name === name));
-    return { lane: name, last, dotSeconds: lastSeconds(last), range: rangeOf(passingRuns.get(name) ?? []) };
+    const run = lastPush.lanes.findLast((lane) => lane.name === name);
+    const last = laneLast(run);
+    const passes = passingRuns.get(name) ?? [];
+    return { lane: name, last, dotSeconds: lastSeconds(last), range: rangeOf(passes), onePass: onePassOf(passes, run?.outcome === 'pass') };
   });
+  const wholePasses = pushes.filter((push) => push.outcome === 'pass').map((push) => push.seconds);
   const whole: PushTimesRow = {
     lane: null,
     last: wholeLast(lastPush),
     dotSeconds: lastPush.seconds,
-    range: rangeOf(pushes.filter((push) => push.outcome === 'pass').map((push) => push.seconds)),
+    range: rangeOf(wholePasses),
+    onePass: onePassOf(wholePasses, lastPush.outcome === 'pass'),
   };
   const rows = [whole, ...lanes.sort(compareLanes)];
   return {

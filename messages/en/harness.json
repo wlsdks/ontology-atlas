@@ -631,9 +631,9 @@
       "title": "Push times",
       "columnLast": "Last push to {branches}, {when}",
       "columnLastNoBranch": "Last push, {when}",
-      "branchMore": "{branch} +{count}",
+      "branchMore": "{branch} and {count} more",
       "columnRange": "Range of recent passes",
-      "budget": "Budget {time}",
+      "withinBudget": "{time} · budget {budget}",
       "whole": "Whole push",
       "time": {
         "seconds": "{seconds} s",
@@ -641,18 +641,20 @@
         "underOne": "under 1 s"
       },
       "range": "{low}–{high}",
-      "rangeNone": "After 2 passes",
+      "rangeOne": "{place, select, last {1 pass} other {{time} · 1 pass}}",
+      "rangeZero": "No pass yet",
       "status": {
         "failed": "Failed · {time}",
         "skipped": "{cause, select, proven {Skipped · passed before on this content} missing {Skipped · tool not installed here} other {Skipped}}",
         "notRun": "Not run"
       },
-      "overBudget": "{time} · over budget",
+      "overBudget": "{time} · over the {budget} budget",
       "none": "No push times yet. An agent can make {hook} record them in this repository's Git folder; Atlas only reads that file.",
       "askRecord": "Ask an agent to record push times",
       "unreadable": "Atlas could not read {file} in this repository's Git folder. Delete it and push again, and {hook} starts a new one.",
       "recent": {
         "title": "Recent pushes",
+        "open": "{count, plural, one {# recent push} other {# recent pushes}}",
         "skipped": "Skipped: {lanes}",
         "noLanes": "Nothing ran"
       },

@@ -633,7 +633,7 @@
       "columnLastNoBranch": "마지막 푸시, {when}",
       "branchMore": "{branch} 외 {count}개",
       "columnRange": "최근 통과 범위",
-      "budget": "목표 시간 {time}",
+      "withinBudget": "{time} · 목표 {budget}",
       "whole": "푸시 전체",
       "time": {
         "seconds": "{seconds}초",
@@ -641,18 +641,20 @@
         "underOne": "1초 미만"
       },
       "range": "{low}–{high}",
-      "rangeNone": "통과 2번부터",
+      "rangeOne": "{place, select, last {통과 1번} other {{time} · 통과 1번}}",
+      "rangeZero": "아직 통과 없음",
       "status": {
         "failed": "실패 · {time}",
         "skipped": "{cause, select, proven {건너뜀 · 같은 내용으로 이미 통과} missing {건너뜀 · 이 컴퓨터에 도구 없음} other {건너뜀}}",
         "notRun": "실행 안 함"
       },
-      "overBudget": "{time} · 목표 시간 넘음",
+      "overBudget": "{time} · 목표 {budget} 넘음",
       "none": "아직 푸시 시간이 없어요. 에이전트가 {hook} 훅이 이 저장소 Git 폴더에 기록하게 만들 수 있어요. Atlas는 그 파일을 읽기만 해요.",
       "askRecord": "푸시 시간을 기록하도록 에이전트에게 묻기",
       "unreadable": "이 저장소 Git 폴더의 {file} 파일을 읽지 못했어요. 파일을 지우고 다시 푸시하면 {hook} 훅이 새로 기록해요.",
       "recent": {
         "title": "최근 푸시",
+        "open": "최근 푸시 {count}개",
         "skipped": "건너뜀: {lanes}",
         "noLanes": "실행된 것 없음"
       },

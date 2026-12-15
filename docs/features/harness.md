@@ -133,17 +133,18 @@ from texts the scan already read: Git hooks, workflows, check scripts and
 calls checks. Atlas reads it and runs nothing.
 
 **Push times** (`docs/specs/2026-12-15-checks-push-lane-times.md`, `harness.checks.push.*`) sits
-after the `pre-push` row: a table whose first row, Whole push, gives the last push's wait and the
-range of recent passing pushes, then one row per lane named in the last 20 pushes, sorted by the
-high end of its range. Each Last cell is a time, Failed, Skipped with its cause, or Not run; each
-range is the lowest and highest of the last 20 passing runs, shown from two, beside a `RangeMark` on
-one shared scale whose dot is the last time. There is no median, a skip never counts as a pass, and
-lane times are never summed into the push. The column heading names the branch the last push went
-to and when; the heading's right names the budget the hook recorded, and a pass over it reads over
-budget. Whole push opens Recent pushes: the last 10, newest first, each with its branches, its time
-and the lanes it skipped. With no record and a `pre-push` read, one line and an Ask an agent button
-draft a request to set recording up, sending nothing; a record Atlas cannot read is named with its
-path. The figures come from one file the app reads with the agent settings (`read_harness_scopes`):
+after the `pre-push` row, on the command rows' columns: one heading row (Push times, the last push's
+branch and when, Range of recent passes, and a Recent pushes button), then Whole push, its wait and
+the budget the hook recorded (a pass over it says so in warning ink), then one static row per lane
+named in the last 20 pushes, sorted by the high end of its range. Each Last cell is a time, Failed,
+Skipped with its cause, or Not run; each range is the lowest and highest of the last 20 passing
+runs, shown from two beside a `RangeMark` on one shared scale whose dot is the last time. One pass
+reads as that pass with a bare track; a lane that never passed says so and draws no track. There is
+no median, a skip never counts as a pass, and lane times are never summed into the push. Recent
+pushes lists the last 10, newest first: when, branches, time, and the lanes skipped with why. With
+no record and a `pre-push` read, one line and an Ask an agent button draft a request to set
+recording up, sending nothing; a record Atlas cannot read is named with its path. The figures come
+from one file the app reads with the agent settings (`read_harness_scopes`):
 `atlas-push-times.tsv` in the repository's common Git folder, found as Improve finds it, by fixed
 name, regular, no link followed, its last 256 KiB; nothing else in a Git folder is read
 (`.claude/rules/surface-exceptions.md`, the second exception; record

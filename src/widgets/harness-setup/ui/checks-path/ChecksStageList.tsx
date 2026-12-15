@@ -7,6 +7,7 @@ import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
 import type { CheckProgramsSummary, PathGroup, PathRow, PathStage } from '../../model/checks-path/checks-path-types';
 import { PATH_MARKS, PATH_STAGES } from '../../model/checks-path/path-definition';
+import { PAIR_COLUMNS } from './checks-columns';
 import { HarnessMark } from './HarnessMark';
 import { drawnGroups, GROUP_ROWS_SHOWN } from './stage-rows';
 import { commandRowName } from './path-words';
@@ -15,7 +16,6 @@ type Say = (key: string, values?: Record<string, string | number>) => string;
 
 const MONO_CELL = 'min-w-0 truncate font-mono text-label text-[color:var(--color-text-tertiary)]';
 const NAME_CELL = 'min-w-0 truncate text-body';
-const PAIR_COLUMNS = 'grid grid-cols-[minmax(0,13.5rem)_minmax(0,1fr)] items-center gap-x-3';
 const END_COLUMNS = 'grid grid-cols-[minmax(0,24rem)_minmax(0,1fr)] items-center gap-x-3';
 const FILE_CELL = cn(MONO_CELL, 'text-[color:var(--color-text-quaternary)]');
 

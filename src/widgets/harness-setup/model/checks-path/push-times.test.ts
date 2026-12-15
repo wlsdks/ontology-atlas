@@ -102,6 +102,14 @@ describe('pushTimesTable (criterion 4)', () => {
       ['crates', { kind: 'skipped', cause: 'proven' }, null],
     ]);
     expect(rows.find((row) => row.lane === 'crates')!.dotSeconds).toBeNull();
+    // One pass, the last push's own run: its time already stands in the Last cell.
+    expect(rows.map((row) => row.onePass)).toEqual([
+      { seconds: 23, last: true },
+      { seconds: 21, last: true },
+      { seconds: 9, last: true },
+      { seconds: 6, last: true },
+      null,
+    ]);
   });
 
   it('many pushes: every figure equals one computed from the lines', () => {
@@ -125,6 +133,8 @@ describe('pushTimesTable (criterion 4)', () => {
     for (const row of rows.slice(1)) {
       const runs = expected.flatMap((push) => push.lanes).filter((lane) => lane[1] === row.lane && lane[2] === 'pass').map((lane) => Number(lane[3])).slice(-20);
       expect(row.range, row.lane!).toEqual(runs.length >= 2 ? { low: Math.min(...runs), high: Math.max(...runs) } : null);
+      const all = expected.flatMap((push) => push.lanes).filter((lane) => lane[1] === row.lane && lane[2] === 'pass');
+      expect(row.onePass?.seconds ?? null, row.lane!).toBe(all.length === 1 ? Number(all[0]![3]) : null);
     }
 
     // Rows: lanes named in the last 20 pushes only; the torn end's 999 s counts nowhere.
@@ -172,6 +182,15 @@ describe('pushTimesTable (criterion 4)', () => {
     const none = table(read(fixture('no-branch.tsv')));
     expect(none.lastPush.branches).toEqual([]);
     expect(none.lastPush.lanes).toEqual([]);
+  });
+
+  it('one pass names whether it is the last push\'s own run', () => {
+    const { rows } = table(read('lane\ta\tpass\t4\nlane\tb\tskip\t0\npush\t1797296400\tpass\t5\tmain\nlane\ta\tfail\t2\nlane\tb\tskip\t0\npush\t1797296460\tfail\t3\tmain\n'));
+    expect(rows.map((row) => [row.lane, row.onePass])).toEqual([
+      [null, { seconds: 5, last: false }],
+      ['a', { seconds: 4, last: false }],
+      ['b', null],
+    ]);
   });
 
   it('lanes with no range sort by last time, then by name', () => {

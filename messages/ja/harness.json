@@ -633,7 +633,7 @@
       "columnLastNoBranch": "前回のプッシュ、{when}",
       "branchMore": "{branch} ほか{count}件",
       "columnRange": "最近の成功の範囲",
-      "budget": "目標 {time}",
+      "withinBudget": "{time} · 目標 {budget}",
       "whole": "プッシュ全体",
       "time": {
         "seconds": "{seconds}秒",
@@ -641,18 +641,20 @@
         "underOne": "1秒未満"
       },
       "range": "{low}–{high}",
-      "rangeNone": "成功2回から",
+      "rangeOne": "{place, select, last {成功1回} other {{time} · 成功1回}}",
+      "rangeZero": "まだ成功なし",
       "status": {
         "failed": "失敗 · {time}",
         "skipped": "{cause, select, proven {スキップ · 同じ内容で成功済み} missing {スキップ · このコンピューターにツールなし} other {スキップ}}",
         "notRun": "未実行"
       },
-      "overBudget": "{time} · 目標超過",
+      "overBudget": "{time} · 目標 {budget} 超過",
       "none": "まだプッシュ時間がありません。エージェントに頼むと、{hook} がこのリポジトリの Git フォルダーに記録するようにできます。Atlas はそのファイルを読むだけです。",
       "askRecord": "プッシュ時間を記録するようエージェントに頼む",
       "unreadable": "このリポジトリの Git フォルダーにある {file} を読めませんでした。削除してもう一度プッシュすると、{hook} が新しく記録します。",
       "recent": {
         "title": "最近のプッシュ",
+        "open": "最近のプッシュ {count}件",
         "skipped": "スキップ：{lanes}",
         "noLanes": "何も実行されず"
       },

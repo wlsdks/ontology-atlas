@@ -1,3 +1,4 @@
+import { Clock } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { useFormatter, useNow } from 'use-intl';
 
@@ -8,8 +9,9 @@ import { RangeMark, rangeScaleMax } from '@/shared/ui/measure';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
 import { skippedLanes, type PushRun, type PushTimesRow, type PushTimesState, type PushTimesTable } from '../../model/checks-path/push-times';
+import { PUSH_TIMES_COLUMNS } from './checks-columns';
 import { CopyButton } from './ChecksDetail';
-import { branchWords, lastWords, rangeWords, timeWords } from './push-times-words';
+import { aroundSlot, branchLine, branchWords, lastWords, rangeWords, timeWords } from './push-times-words';
 import { visibleLine } from './visible-text';
 
 type Say = (key: string, values?: Record<string, string | number>) => string;
@@ -17,15 +19,19 @@ type Say = (key: string, values?: Record<string, string | number>) => string;
 const MINUTE_MS = 60_000;
 const RECORD_FILE = 'atlas-push-times.tsv';
 const RECENT_HEADING_ID = 'checks-recent-pushes-title';
-const TONE: Record<'error' | 'warning', string> = {
+const INK = {
+  value: 'text-[color:var(--color-text-secondary)]',
+  quiet: 'text-[color:var(--color-text-tertiary)]',
   error: 'text-[color:var(--color-danger-text)]',
   warning: 'text-[color:var(--color-status-warning)]',
-};
+} as const;
 const NOTE = 'text-pretty text-body text-[color:var(--color-text-tertiary)]';
-const HEADER_CELL = 'px-2.5 pb-1.5 align-bottom text-label font-normal text-[color:var(--color-text-tertiary)]';
-/** The list's other rows: a `RowButton` of size md and its 1px rule; a table row's height holds its rule. */
+/** The command rows' first column, so the last-push column starts where their second does. */
+const COLUMNS = cn(PUSH_TIMES_COLUMNS, 'px-2.5');
+/** The list's other rows: a `RowButton` of size md and its 1px rule. */
 const ROW = 'h-[calc(--spacing(9)+1px)] border-b border-[color:var(--color-border-soft)]';
-const NUMBER_CELL = 'px-2.5 text-right text-label tabular-nums whitespace-nowrap';
+const WHOLE_INK = 'text-body font-[var(--font-weight-emphasis)]';
+const CELL = 'min-w-0 truncate';
 
 /** When a push ended, against a clock that ticks once a minute; a future end reads as now. */
 function useEndedWords(): (endedMs: number) => string {
@@ -45,26 +51,94 @@ function PathLine({ path, say }: { path: string; say: Say }) {
   );
 }
 
-function RangeCell({ row, max, say }: { row: PushTimesRow; max: number; say: Say }) {
+/** Whole push's time, with its budget beside it in a quieter ink; over budget, those words warn. */
+function WholeLast({ row, budget, say }: { row: PushTimesRow; budget: number | null; say: Say }) {
+  const { last } = row;
+  if (last.kind === 'failed') return <span className={INK.error}>{say('checks.push.status.failed', { time: timeWords(last.seconds, say) })}</span>;
+  if (last.kind !== 'time' && last.kind !== 'overBudget') return null;
+  const time = <span className={INK.value}>{timeWords(last.seconds, say)}</span>;
+  if (budget === null) return time;
+  const key = last.kind === 'overBudget' ? 'checks.push.overBudget' : 'checks.push.withinBudget';
+  const [before, after] = aroundSlot(say, key, { budget: timeWords(budget, say) }, 'time');
+  const words = cn('text-label font-normal', last.kind === 'overBudget' ? INK.warning : INK.quiet);
   return (
-    <td className="px-2.5">
-      <span className="grid grid-cols-[minmax(0,7.5rem)_minmax(0,1fr)] items-center gap-3">
-        <span className={cn('truncate text-right text-label tabular-nums', row.range ? 'text-[color:var(--color-text-secondary)]' : 'text-[color:var(--color-text-quaternary)]')}>
-          {rangeWords(row.range, say)}
-        </span>
-        <RangeMark low={row.range?.low ?? null} high={row.range?.high ?? null} before={null} after={row.dotSeconds} max={max} verdict={null} />
-      </span>
-    </td>
+    <>
+      {before ? <span className={words}>{before}</span> : null}
+      {time}
+      {after ? <span className={words}>{after}</span> : null}
+    </>
   );
 }
 
-function LastCellView({ row, say }: { row: PushTimesRow; say: Say }) {
+function LastCellView({ row, budget, say }: { row: PushTimesRow; budget: number | null; say: Say }) {
+  if (row.lane === null) {
+    return (
+      <span role="cell" data-push-last={row.last.kind} className={cn(CELL, WHOLE_INK, 'tabular-nums')}>
+        <WholeLast row={row} budget={budget} say={say} />
+      </span>
+    );
+  }
   const { text, tone } = lastWords(row.last, say);
   return (
-    <td data-push-last={row.last.kind} className={cn(NUMBER_CELL, tone ? TONE[tone] : row.last.kind === 'time' ? 'text-[color:var(--color-text-secondary)]' : 'text-[color:var(--color-text-tertiary)]')}>
+    <span role="cell" data-push-last={row.last.kind} className={cn(CELL, 'text-label tabular-nums', INK[tone])} title={text}>
       {text}
-    </td>
+    </span>
   );
+}
+
+function RangeCell({ row, max, say }: { row: PushTimesRow; max: number; say: Say }) {
+  const { text, figure, track } = rangeWords(row, say);
+  const words = cn(CELL, 'text-label tabular-nums', figure ? INK.value : INK.quiet);
+  if (!track) {
+    return (
+      <span role="cell" data-push-range="none" className={cn(words, 'col-span-2')}>
+        {text}
+      </span>
+    );
+  }
+  return (
+    <span role="cell" data-push-range={figure ? 'range' : 'one'} className="col-span-2 grid min-w-0 grid-cols-subgrid items-center">
+      <span className={words} title={text}>
+        {text}
+      </span>
+      <RangeMark low={row.range?.low ?? null} high={row.range?.high ?? null} before={null} after={row.dotSeconds} max={max} verdict={null} />
+    </span>
+  );
+}
+
+function RowName({ row, say }: { row: PushTimesRow; say: Say }) {
+  if (row.lane === null) return <span role="rowheader" className={cn(CELL, WHOLE_INK, INK.value)}>{say('checks.push.whole')}</span>;
+  const name = visibleLine(row.lane);
+  return (
+    <span role="rowheader" className={cn(CELL, 'font-mono text-label', INK.value)} title={name}>
+      {name}
+    </span>
+  );
+}
+
+/** The last-push heading, its branch in the branch's own type; the whole line is its tooltip. */
+function LastHeading({ push, say }: { push: PushRun; say: Say }) {
+  const ended = useEndedWords();
+  const when = ended(push.endedMs);
+  const branches = branchWords(push.branches, say);
+  if (branches === null) return <>{say('checks.push.columnLastNoBranch', { when })}</>;
+  const [before, after] = aroundSlot(say, 'checks.push.columnLast', { when }, 'branches');
+  const [moreBefore, moreAfter] = branches.more ?? ['', ''];
+  return (
+    <>
+      {before}
+      {moreBefore}
+      <span className={cn('font-mono', INK.value)}>{branches.first}</span>
+      {moreAfter}
+      {after}
+    </>
+  );
+}
+
+function lastHeadingLine(push: PushRun, ended: (endedMs: number) => string, say: Say): string {
+  const when = ended(push.endedMs);
+  const branches = branchLine(push.branches, say);
+  return branches === null ? say('checks.push.columnLastNoBranch', { when }) : say('checks.push.columnLast', { branches, when });
 }
 
 function RecentPushes({ table, path, hook, close, say }: { table: PushTimesTable; path: string | null; hook: string; close: ReactNode; say: Say }) {
@@ -92,7 +166,7 @@ function RecentPushes({ table, path, hook, close, say }: { table: PushTimesTable
                 </td>
                 <td className="px-2 py-1.5 text-pretty text-label text-[color:var(--color-text-tertiary)]">{line(push)}</td>
                 <td className="px-2 py-1.5 text-right text-label whitespace-nowrap text-[color:var(--color-text-tertiary)]">{ended(push.endedMs)}</td>
-                <td className={cn(NUMBER_CELL, 'px-2 py-1.5', push.outcome === 'fail' ? TONE.error : 'text-[color:var(--color-text-secondary)]')}>
+                <td className={cn('px-2 py-1.5 text-right text-label tabular-nums whitespace-nowrap', push.outcome === 'fail' ? INK.error : INK.value)}>
                   {push.outcome === 'fail' ? say('checks.push.status.failed', { time: timeWords(push.seconds, say) }) : timeWords(push.seconds, say)}
                 </td>
               </tr>
@@ -113,58 +187,41 @@ function TimesTable({ table, path, hook, say }: { table: PushTimesTable; path: s
   const ended = useEndedWords();
   const { lastPush, rows } = table;
   const max = rangeScaleMax(table.scaleValues);
-  const branches = branchWords(lastPush.branches, say);
-  const when = ended(lastPush.endedMs);
-  const lastHeader = branches === null ? say('checks.push.columnLastNoBranch', { when }) : say('checks.push.columnLast', { branches, when });
+  const rangeTitle = say('checks.push.columnRange');
+  const budget = lastPush.outcome === 'pass' ? lastPush.budgetSeconds : null;
   return (
     <>
-      <table className="w-full table-fixed border-collapse" data-testid="checks-push-times-table">
-        <colgroup>
-          <col className="w-[26%]" />
-          <col className="w-[30%]" />
-          <col />
-        </colgroup>
-        <thead>
-          <tr className="border-b border-[color:var(--color-border-soft)]">
-            <td />
-            <th scope="col" className={cn(HEADER_CELL, 'text-right')}>
-              <span data-testid="checks-push-last-header" className="[overflow-wrap:anywhere]">{lastHeader}</span>
-            </th>
-            <th scope="col" className={cn(HEADER_CELL, 'text-left')}>
-              {say('checks.push.columnRange')}
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row) =>
-            row.lane === null ? (
-              <tr key="" data-push-row="whole" className={cn(ROW, 'relative hover:bg-[color:var(--color-overlay-1)]')}>
-                <th scope="row" className="px-2.5 text-left font-normal">
-                  <button
-                    type="button"
-                    aria-haspopup="dialog"
-                    data-testid="checks-push-whole"
-                    onClick={() => setOpen(true)}
-                    className="max-w-full truncate rounded-micro text-body text-[color:var(--color-text-primary)] after:absolute after:inset-0 focus-visible:outline-2 focus-visible:outline-[color:var(--color-indigo-focus-ring)]"
-                  >
-                    {say('checks.push.whole')}
-                  </button>
-                </th>
-                <LastCellView row={row} say={say} />
-                <RangeCell row={row} max={max} say={say} />
-              </tr>
-            ) : (
-              <tr key={row.lane} data-push-row="lane" className={ROW}>
-                <th scope="row" className="truncate px-2.5 text-left font-mono text-label font-normal text-[color:var(--color-text-secondary)]">
-                  {visibleLine(row.lane)}
-                </th>
-                <LastCellView row={row} say={say} />
-                <RangeCell row={row} max={max} say={say} />
-              </tr>
-            ),
-          )}
-        </tbody>
-      </table>
+      <div role="table" aria-label={say('checks.push.title')} data-testid="checks-push-times-table">
+        <div role="row" className={cn(COLUMNS, 'h-8 pt-1.5 text-label', INK.quiet)}>
+          <span role="columnheader" className={cn(CELL, 'font-[var(--font-weight-signature)]')}>
+            {say('checks.push.title')}
+          </span>
+          <span role="columnheader" data-testid="checks-push-last-header" className={CELL} title={lastHeadingLine(lastPush, ended, say)}>
+            <LastHeading push={lastPush} say={say} />
+          </span>
+          <span role="columnheader" aria-label={rangeTitle} className="col-span-2 flex min-w-0 items-center justify-between gap-3">
+            <span className={CELL}>{rangeTitle}</span>
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-haspopup="dialog"
+              data-testid="checks-push-recent-open"
+              onClick={() => setOpen(true)}
+              className={cn('-my-1 shrink-0 px-2', INK.quiet)}
+            >
+              <Clock size={ICON_SIZE.sm} aria-hidden />
+              {say('checks.push.recent.open', { count: table.recent.length })}
+            </Button>
+          </span>
+        </div>
+        {rows.map((row) => (
+          <div key={row.lane ?? ''} role="row" data-push-row={row.lane === null ? 'whole' : 'lane'} className={cn(COLUMNS, ROW)}>
+            <RowName row={row} say={say} />
+            <LastCellView row={row} budget={row.lane === null ? budget : null} say={say} />
+            <RangeCell row={row} max={max} say={say} />
+          </div>
+        ))}
+      </div>
       <Dialog
         open={open}
         onClose={() => setOpen(false)}
@@ -201,20 +258,19 @@ export function ChecksPushTimes({
 }) {
   if (state.state === 'absent' || (state.state === 'none' && hookPath === null)) return null;
   const hook = visibleLine(hookPath ?? 'pre-push');
-  const budget = state.state === 'read' ? state.table.lastPush.budgetSeconds : null;
+  if (state.state === 'read') {
+    return (
+      <div data-checks-group="pushTimes" data-push-times="read" className="flex flex-col">
+        <TimesTable table={state.table} path={state.path} hook={hook} say={say} />
+      </div>
+    );
+  }
   return (
     <div data-checks-group="pushTimes" data-push-times={state.state} className="flex flex-col">
       <h4 className="flex h-8 items-center gap-2 px-2.5 pt-1.5 text-label font-[var(--font-weight-signature)] text-[color:var(--color-text-tertiary)]">
         <span className="truncate">{say('checks.push.title')}</span>
-        {budget !== null ? (
-          <span data-testid="checks-push-budget" className="ml-auto shrink-0 font-normal tabular-nums text-[color:var(--color-text-tertiary)]">
-            {say('checks.push.budget', { time: timeWords(budget, say) })}
-          </span>
-        ) : null}
       </h4>
-      {state.state === 'read' ? (
-        <TimesTable table={state.table} path={state.path} hook={hook} say={say} />
-      ) : state.state === 'none' ? (
+      {state.state === 'none' ? (
         <div className="flex flex-col items-start gap-2.5 px-2.5 pt-1 pb-3">
           <p className={NOTE}>{say('checks.push.none', { hook })}</p>
           {onAskRecord ? (

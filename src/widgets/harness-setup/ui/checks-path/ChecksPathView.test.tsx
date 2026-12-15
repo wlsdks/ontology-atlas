@@ -262,81 +262,105 @@ const recorded = (name: string) => scopesWith({ status: 'read', path: RECORD_PAT
 const noRecord = scopesWith({ status: 'missing', path: RECORD_PATH, failure: null, text: null });
 const pushTimesGroup = () => screen.getByRole('tabpanel').querySelector<HTMLElement>('[data-checks-group="pushTimes"]');
 const ko = koMessages.harness.checks.push;
-const bodyRows = () => [...pushTimesGroup()!.querySelectorAll<HTMLElement>('tbody tr')];
+const bodyRows = () => [...pushTimesGroup()!.querySelectorAll<HTMLElement>('[role="row"][data-push-row]')];
 const cellsOf = (row: HTMLElement) => [...row.children].map((cell) => cell.textContent?.trim() ?? '');
+const countIn = (selector: string) => bodyRows().map((row) => row.querySelectorAll(selector).length);
+const recentOpen = () => screen.getByTestId('checks-push-recent-open');
 
 describe('Push times', () => {
-  it('draws the whole push, then every lane by its range, each figure from the record (criteria 4 and 6)', () => {
+  it('draws one heading row, the whole push, then every lane by its range, each figure from the record (criteria 4 and 6)', () => {
     renderSection(report, 'checks', null, recorded('many-pushes.tsv'));
     const group = pushTimesGroup()!;
     const order = [...screen.getByRole('tabpanel').querySelectorAll('[data-checks-group]')].map((node) => node.getAttribute('data-checks-group'));
     expect(order.slice(0, 2), 'Push times sits right after the pre-push row').toEqual(['hook', 'pushTimes']);
-    const table = within(group).getByRole('table');
-    expect(within(table).getAllByRole('columnheader').map((header) => header.textContent)).toEqual([
+    const table = within(group).getByRole('table', { name: ko.title });
+    expect(within(table).getAllByRole('columnheader').map((header) => header.getAttribute('aria-label') ?? header.textContent)).toEqual([
+      ko.title,
       '마지막 푸시(feat/push-times), 1시간 전',
       ko.columnRange,
     ]);
-    expect(within(group).getByTestId('checks-push-budget')).toHaveTextContent('목표 시간 1분 30초');
+    expect(within(table).getAllByRole('row')).toHaveLength(9);
     expect(bodyRows().map(cellsOf)).toEqual([
-      ['푸시 전체', '24초', '24초–59초'],
+      ['푸시 전체', '24초 · 목표 1분 30초', '24초–59초'],
       ['unit', '건너뜀 · 같은 내용으로 이미 통과', '4초–53초'],
       ['crates', '실행 안 함', '31초–36초'],
       ['typecheck', '22초', '18초–22초'],
       ['lint', '7초', '7초–10초'],
-      ['docs', '2초', '통과 2번부터'],
-      ['rust-fmt', '건너뜀', '통과 2번부터'],
-      ['scripts', '건너뜀 · 이 컴퓨터에 도구 없음', '통과 2번부터'],
+      ['docs', '2초', '통과 1번'],
+      ['rust-fmt', '건너뜀', '아직 통과 없음'],
+      ['scripts', '건너뜀 · 이 컴퓨터에 도구 없음', '아직 통과 없음'],
     ]);
     expect(group.textContent).not.toMatch(/median|중앙값|usually|보통/i);
     expect(within(table).getAllByRole('rowheader').map((header) => header.textContent)).toEqual(bodyRows().map((row) => cellsOf(row)[0]));
     // Marks carry no figure and no verdict: hidden from assistive technology, neutral ink.
     const marks = [...group.querySelectorAll<HTMLElement>('[data-range-verdict]')];
-    expect(marks).toHaveLength(8);
+    expect(marks).toHaveLength(6);
     expect(marks.every((mark) => mark.getAttribute('aria-hidden') === 'true' && mark.dataset.rangeVerdict === 'watching')).toBe(true);
     expect(group.querySelectorAll('[data-range-before]')).toHaveLength(0);
-    // A skipped or absent lane draws no dot: it took no time this push.
-    expect(bodyRows().map((row) => row.querySelectorAll('[data-range-after]').length)).toEqual([1, 0, 0, 1, 1, 1, 0, 0]);
-    // Only Whole push is a control.
-    expect(bodyRows().map((row) => row.querySelectorAll('button').length)).toEqual([1, 0, 0, 0, 0, 0, 0, 0]);
+    // A band from two passes, a bare track for one, nothing for none; a dot only where the last push ran it.
+    expect(countIn('[data-range-band]')).toEqual([1, 1, 1, 1, 1, 0, 0, 0]);
+    expect(countIn('[data-range-track]')).toEqual([1, 1, 1, 1, 1, 1, 0, 0]);
+    expect(countIn('[data-range-after]')).toEqual([1, 0, 0, 1, 1, 1, 0, 0]);
+    // Every row is static; the one control is the heading's Recent pushes.
+    expect(countIn('button')).toEqual([0, 0, 0, 0, 0, 0, 0, 0]);
+    expect(recentOpen()).toHaveAccessibleName('최근 푸시 10개');
+    expect(recentOpen().className).toContain('--color-text-tertiary');
+    expect(recentOpen().querySelector('svg[aria-hidden="true"]')).not.toBeNull();
   });
 
-  it('opens Recent pushes from the keyboard with each push\'s own branches and skips', async () => {
-    renderSection(report, 'checks', null, recorded('many-pushes.tsv'));
-    const whole = screen.getByTestId('checks-push-whole');
-    whole.focus();
-    fireEvent.click(whole);
-    const dialog = await screen.findByTestId('checks-recent-pushes-dialog');
-    expect(dialog).toHaveAccessibleName(ko.recent.title);
-    const lines = [...dialog.querySelectorAll<HTMLElement>('[data-recent-push]')];
-    expect(lines).toHaveLength(10);
-    expect(lines[0]).toHaveTextContent('feat/push-times');
-    expect(lines[0]).toHaveTextContent('건너뜀: unit, scripts, rust-fmt');
-    expect(lines[1]).toHaveTextContent('docs/lane-budgets');
-    expect(lines[2]).toHaveTextContent('fix/lane-order');
-    expect(within(dialog).getByText(RECORD_PATH)).toBeInTheDocument();
-    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
-    await waitFor(() => expect(screen.queryByTestId('checks-recent-pushes-dialog')).toBeNull());
-    expect(whole).toHaveFocus();
+  it('keeps the budget in the Whole push cell, quieter than the time, and warns only with its words when over', () => {
+    const { unmount } = renderSection(report, 'checks', null, recorded('many-pushes.tsv'));
+    const cell = pushTimesGroup()!.querySelector<HTMLElement>('[data-push-last="time"]')!;
+    const [time, budget] = [...cell.children] as HTMLElement[];
+    expect([time!.textContent, budget!.textContent]).toEqual(['24초', ' · 목표 1분 30초']);
+    expect(time!.className).toContain('--color-text-secondary');
+    expect(budget!.className).toContain('--color-text-tertiary');
+    // Whole push leads by weight, not by a brighter ink than the rows' names.
+    const name = within(pushTimesGroup()!).getAllByRole('rowheader')[0]!;
+    expect(name.className).toContain('--color-text-secondary');
+    expect(name.className).not.toContain('--color-text-primary');
+    unmount();
+    renderSection(report, 'checks', null, recorded('over-budget.tsv'));
+    const over = pushTimesGroup()!.querySelector<HTMLElement>('[data-push-last="overBudget"]')!;
+    const [overTime, words] = [...over.children] as HTMLElement[];
+    expect([overTime!.textContent, words!.textContent]).toEqual(['2분 1초', ' · 목표 1분 30초 넘음']);
+    expect(overTime!.className).not.toContain('--color-status-warning');
+    expect(words!.className).toContain('--color-status-warning');
   });
 
   it.each([
-    ['one-push.tsv', ['푸시 전체', '23초', '통과 2번부터']],
+    ['one-push.tsv', ['푸시 전체', '23초 · 목표 1분 30초', '통과 1번']],
     ['failed-lane.tsv', ['푸시 전체', '실패 · 24초', '25초–28초']],
-    ['over-budget.tsv', ['푸시 전체', '2분 1초 · 목표 시간 넘음', '25초–2분 1초']],
+    ['over-budget.tsv', ['푸시 전체', '2분 1초 · 목표 1분 30초 넘음', '25초–2분 1초']],
   ])('%s: the Whole push row says what the last push line holds', (name, whole) => {
     renderSection(report, 'checks', null, recorded(name));
     expect(cellsOf(bodyRows()[0]!)).toEqual(whole);
   });
 
-  it('inks a failure as an error and over budget as a warning, each with its word', () => {
+  it('says one pass with its time when it is not the last push\'s run, and draws no track for a lane that never passed', () => {
+    const text = 'lane\tunit\tpass\t4\nlane\tdocs\tfail\t3\npush\t1797296400\tpass\t5\tmain\nlane\tunit\tfail\t2\nlane\tdocs\tfail\t3\npush\t1797300000\tfail\t3\tmain\n';
+    renderSection(report, 'checks', null, scopesWith({ status: 'read', path: RECORD_PATH, failure: null, text }));
+    expect(bodyRows().map(cellsOf)).toEqual([
+      ['푸시 전체', '실패 · 3초', '5초 · 통과 1번'],
+      ['docs', '실패 · 3초', '아직 통과 없음'],
+      ['unit', '실패 · 2초', '4초 · 통과 1번'],
+    ]);
+    expect(countIn('[data-range-track]')).toEqual([1, 0, 1]);
+    expect(countIn('[data-range-band]')).toEqual([0, 0, 0]);
+  });
+
+  it('inks a failure as an error, each with its word', () => {
     renderSection(report, 'checks', null, recorded('failed-lane.tsv'));
     const failed = pushTimesGroup()!.querySelectorAll<HTMLElement>('[data-push-last="failed"]');
-    expect([...failed].map((cell) => cell.className.includes('--color-danger-text'))).toEqual([true, true]);
+    expect([...failed].map((cell) => (cell.querySelector('span') ?? cell).className.includes('--color-danger-text'))).toEqual([true, true]);
   });
 
   it('names the first of several branches and how many more, and no branch when there was none', () => {
     const { unmount } = renderSection(report, 'checks', null, recorded('several-branches.tsv'));
-    expect(screen.getByTestId('checks-push-last-header')).toHaveTextContent('마지막 푸시(feat/push-times 외 2개), ');
+    const header = screen.getByTestId('checks-push-last-header');
+    expect(header).toHaveTextContent('마지막 푸시(feat/push-times 외 2개), ');
+    expect(header.querySelector('.font-mono')).toHaveTextContent(/^feat\/push-times$/);
+    expect(header.title).toBe(header.textContent);
     unmount();
     renderSection(report, 'checks', null, recorded('no-branch.tsv'));
     expect(screen.getByTestId('checks-push-last-header').textContent).toMatch(/^마지막 푸시, /);
@@ -380,5 +404,26 @@ describe('Push times', () => {
     expect(within(unreadable).getByText(RECORD_PATH)).toBeInTheDocument();
     expect(within(unreadable).getByRole('button', { name: koMessages.harness.loop.copyPath })).toBeInTheDocument();
     expect(options()[0]).toHaveAttribute('data-option-key', 'hook:.githooks/pre-push');
+  });
+});
+
+describe('Recent pushes', () => {
+  it('opens from the heading button with each push\'s own branches and skips, and gives focus back', async () => {
+    renderSection(report, 'checks', null, recorded('many-pushes.tsv'));
+    const button = recentOpen();
+    button.focus();
+    fireEvent.click(button);
+    const dialog = await screen.findByTestId('checks-recent-pushes-dialog');
+    expect(dialog).toHaveAccessibleName(ko.recent.title);
+    const lines = [...dialog.querySelectorAll<HTMLElement>('[data-recent-push]')];
+    expect(lines).toHaveLength(10);
+    expect(lines[0]).toHaveTextContent('feat/push-times');
+    expect(lines[0]).toHaveTextContent('건너뜀: unit, scripts, rust-fmt');
+    expect(lines[1]).toHaveTextContent('docs/lane-budgets');
+    expect(lines[2]).toHaveTextContent('fix/lane-order');
+    expect(within(dialog).getByText(RECORD_PATH)).toBeInTheDocument();
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByTestId('checks-recent-pushes-dialog')).toBeNull());
+    expect(button).toHaveFocus();
   });
 });

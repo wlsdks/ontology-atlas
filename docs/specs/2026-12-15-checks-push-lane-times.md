@@ -11,9 +11,9 @@ decisions: [d0d0a522-bd49-4702-809f-b24ccfb407e1]
 
 **In one minute.** Push gains one group, **Push times**: a small table with the whole push first,
 then each lane its hook ran, slowest first. Each row shows its last result and the range of its
-recent passing runs. The heading names the branch the last push went to and when. The Whole push
-row opens Recent pushes, so a person whose agent pushed a minute before another agent can find
-their own branch. The figures come from one file the repository's own `pre-push` appends to, in
+recent passing runs. The heading names the branch the last push went to and when. A Recent pushes
+button in that heading opens the last 10, so a person whose agent pushed a minute before another
+agent can find their own branch. The figures come from one file the repository's own `pre-push` appends to, in
 the repository's common Git folder: one line per lane and one per push, capped at 1,000 lines.
 Atlas reads that file by its fixed name and nothing else there, runs nothing, and stores nothing.
 With no file, one line and one Ask an agent button set recording up. Parent:
@@ -168,20 +168,29 @@ any other file in the Git folder, a listing of it, or a write.
    with their cause (`proven` at `:161` and `:176`, `missing` at `:174`), the no-lane push (`:182`),
    branches and budget. `docs/features/harness.md` documents format 1. "Lane budgets" in
    `DEVELOPMENT-CHECKS.md` names the record as where measured times live.
-2. **Push times** sits after the `pre-push` row: a table with column headers. Name · `checks.push.columnLast` ·
-   `checks.push.columnRange`, with `checks.push.budget` at the heading's right when recorded.
+2. **Push times** sits after the `pre-push` row. It is a table with **one heading row**:
+   - first cell `checks.push.title`, which also heads the name column;
+   - `checks.push.columnLast` over the last-push column;
+   - `checks.push.columnRange` over the range column;
+   - the **`checks.push.recent.open`** button at the right.
+
+   The name column has the width of the command rows' first column, so the last-push column starts
+   where `.githooks/pre-push` and the commands below start. Values are left-aligned.
 3. **Rows:** Whole push first, then lanes by their range's high end, slowest first; lanes with no
-   range by last time, then by name. Cells:
+   range by last time, then by name. Every row is static. Cells:
    - Name, mono, as written.
-   - Last: a time, `status.failed`, `status.skipped` with its cause, or `status.notRun`.
-   - Range: as text, then a `RangeMark` on one shared scale. The band runs from low to high, the dot
-     sits at last, there is no tick, and the verdict is `null`, so the ink is neutral.
+   - Last: a time, `status.failed`, `status.skipped` with its cause, or `status.notRun`. On Whole
+     push of a passing push with a budget, `withinBudget` or `overBudget`.
+   - Range: with 2 or more passes, `range` and a `RangeMark` on one shared scale. The band runs from
+     low to high, the dot sits at last, there is no tick, and the verdict is `null`, so the ink is
+     neutral. With 1 pass, `rangeOne` and the dot only. With none, `rangeZero` and no track.
 
    `ShareBar` does not fit: lanes run in parallel, so a lane is not a share of the push.
-4. **Only Whole push opens a dialog: Recent pushes.** Its unique content is the branches, so it
-   earns the dialog. Each push is one line: branches · when · its time or `status.failed` ·
-   `recent.skipped` (or `recent.noLanes`). The foot carries `checks.push.source` with **Copy file
-   path** (`loop.copyPath`). Lane rows are static: everything a lane has is already in its row.
+4. **The `recent.open` button opens Recent pushes.** Its unique content is the branches, so it earns
+   the dialog. Each push is one line: when · branches · its time (`status.failed`, or
+   `overBudget` in warning ink) · `recent.skipped`, with each lane named through `recent.lane` (or
+   `recent.noLanes`), last because it may wrap. The foot carries `checks.push.source` with **Copy
+   file path** (`loop.copyPath`).
 5. **No record:** `checks.push.none` and an outline **Ask an agent to record push times** button.
    It drafts `checks.push.askRecordPrompt` (format 1 in full) through the same `onAskAgent` as
    `askPush`, and sends nothing.
@@ -194,8 +203,8 @@ any other file in the Git folder, a listing of it, or a write.
    line, with the branches the push updates.
 2. When the person opens Checks (Push selected) or presses Read files again, Push times shows the
    last push's branch, when it ran, and every lane's last result and range.
-3. When the last push was another agent's branch, the person opens Whole push and finds their branch
-   among Recent pushes, with what it skipped.
+3. When the last push was another agent's branch, the person presses the Recent pushes button and
+   finds their branch among Recent pushes, with what it skipped.
 4. When a lane was skipped and CI then fails on what it covers, or an agent says "unit passed", the
    screen still says Skipped and why. Atlas never turns a skip into a pass, and never infers a
    branch from the checkout.
@@ -212,7 +221,7 @@ any other file in the Git folder, a listing of it, or a write.
 | No record, `pre-push` read | App-only page | `checks.push.title`, `checks.push.none` and `checks.push.askRecord` |
 | No record, no `pre-push` | App-only page | no group; the parent's hollow Push |
 | Unreadable (folder or link at that name, not UTF-8, no valid push line) | App-only page | `checks.push.unreadable` with the path and Copy file path; the rest of Push stays |
-| One push | App-only page | last cells filled; range reads `checks.push.rangeNone`, with only the dot |
+| One push | App-only page | last cells filled; range reads `checks.push.rangeOne` with the dot only, or `checks.push.rangeZero` for a lane that never passed |
 | Many pushes | App-only page | every cell filled |
 | Last push updated several branches | App-only page | `checks.push.branchMore` in `columnLast`; Recent pushes lists all |
 | Last push updated no branch | App-only page | `checks.push.columnLastNoBranch` |
@@ -235,24 +244,27 @@ form. `{hook}` is the hook's path, through `visibleLine`, as `askPushPrompt` pas
 | `checks.push.title` | group heading | Push times |
 | `checks.push.columnLast` | column | Last push to {branches}, {when} |
 | `checks.push.columnLastNoBranch` | column | Last push, {when} |
-| `checks.push.branchMore` | in {branches} | {branch} +{count} |
+| `checks.push.branchMore` | in {branches} | {branch} and {count} more |
 | `checks.push.columnRange` | column | Range of recent passes |
-| `checks.push.budget` | heading, right | Budget {time} |
+| `checks.push.withinBudget` | Whole push, last cell | {time} · budget {budget} |
 | `checks.push.whole` | first row | Whole push |
 | `checks.push.time.seconds` | any time | {seconds} s |
 | `checks.push.time.minutes` | any time | {minutes} min{seconds, plural, =0 {} other { # s}} |
 | `checks.push.time.underOne` | a 0 s run | under 1 s |
 | `checks.push.range` | range cell | {low}–{high} |
-| `checks.push.rangeNone` | range cell | After 2 passes |
+| `checks.push.rangeOne` | range cell, 1 pass | {place, select, last {1 pass} other {{time} · 1 pass}} |
+| `checks.push.rangeZero` | range cell, no pass | No pass yet |
 | `checks.push.status.failed` | last cell | Failed · {time} |
 | `checks.push.status.skipped` | last cell | {cause, select, proven {Skipped · passed before on this content} missing {Skipped · tool not installed here} other {Skipped}} |
 | `checks.push.status.notRun` | last cell | Not run |
-| `checks.push.overBudget` | Whole push | {time} · over budget |
+| `checks.push.overBudget` | Whole push, last cell | {time} · over the {budget} budget |
 | `checks.push.none` | no record | No push times yet. An agent can make {hook} record them in this repository's Git folder; Atlas only reads that file. |
 | `checks.push.askRecord` | no record, button | Ask an agent to record push times |
 | `checks.push.unreadable` | unreadable | Atlas could not read {file} in this repository's Git folder. Delete it and push again, and {hook} starts a new one. |
 | `checks.push.recent.title` | dialog title | Recent pushes |
+| `checks.push.recent.open` | heading, right, button | {count, plural, one {# recent push} other {# recent pushes}} |
 | `checks.push.recent.skipped` | dialog line | Skipped: {lanes} |
+| `checks.push.recent.lane` | each of {lanes} | {cause, select, proven {{lane} (passed before)} missing {{lane} (not installed)} other {{lane}}} |
 | `checks.push.recent.noLanes` | dialog line | Nothing ran |
 | `checks.push.source` | dialog foot | From {file} in this repository's Git folder, which {hook} writes. Atlas only reads it. |
 | `checks.push.askRecordPrompt` | drafted message | below |
@@ -331,8 +343,8 @@ Reused: `loop.copyPath`, `checks.showAll`, `checks.showFewer`, `harness.reread`.
    `tests/fixtures/harness-read-scope-cases.json`, the parent's process-count probe in
    `tests/e2e/harness/harness-checks-path.spec.ts`).
 6. **States read.** Each State row renders its key. Lane rows are table rows under column headers.
-   Whole push opens Recent pushes from the keyboard. The `RangeMark` is hidden from assistive
-   technology, and its figures are text (`ChecksPathView.test.tsx`; an axe pass in the e2e spec).
+   The Recent pushes button opens its dialog from the keyboard. The `RangeMark` is hidden from
+   assistive technology, and its figures are text (`ChecksPathView.test.tsx`; an axe pass in the e2e spec).
 7. **Recovery.** Given a folder named `atlas-push-times.tsv`, Push shows `checks.push.unreadable` with
    its path, and the rest of Push stays. After it is removed and a push is made, Read files again
    shows that push (e2e spec, then an installed-app walk).
@@ -382,6 +394,18 @@ reverse the second, drop the field and reword `columnLast`, which demotes Q2.
   - The skip note became a fixed cause word.
   - Lane rows are static.
   - Strings went from 36 to 24.
+- 2026-12-15: review of the built captures.
+  - One heading row; the Recent pushes button replaces Whole push as the way in, so every row is
+    static.
+  - The last-push column starts where the command rows' second column does.
+  - The budget moved into Whole push's last cell (`withinBudget`, `overBudget`).
+  - `rangeNone` ("After 2 passes") became `rangeOne` and `rangeZero`; a lane that never passed
+    draws no track.
+  - Recent pushes names each skipped lane's cause (`recent.lane`).
+  - `branchMore` reads "and N more".
 - 2026-12-15: moved into the repository with slice 1's screen. Korean copy now lives only in the
   message files (the documentation language gate), and the drafted prompt writes its tab as a
   `{tab}` argument, because ICU reads a literal `<TAB>` as a tag.
+- 2026-12-15: built from the corrected captures. `rangeOne` takes `place`: `last` when the one
+  pass is the last push's own run, whose time already stands in the Last cell, so only the count
+  shows.

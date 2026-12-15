@@ -633,7 +633,7 @@
       "columnLastNoBranch": "上次推送，{when}",
       "branchMore": "{branch} 等 {count} 个",
       "columnRange": "最近通过的范围",
-      "budget": "目标 {time}",
+      "withinBudget": "{time} · 目标 {budget}",
       "whole": "整个推送",
       "time": {
         "seconds": "{seconds} 秒",
@@ -641,18 +641,20 @@
         "underOne": "不到 1 秒"
       },
       "range": "{low}–{high}",
-      "rangeNone": "通过 2 次后显示",
+      "rangeOne": "{place, select, last {通过 1 次} other {{time} · 通过 1 次}}",
+      "rangeZero": "尚无通过",
       "status": {
         "failed": "失败 · {time}",
         "skipped": "{cause, select, proven {已跳过 · 相同内容已通过} missing {已跳过 · 这台电脑没有该工具} other {已跳过}}",
         "notRun": "未运行"
       },
-      "overBudget": "{time} · 超出目标",
+      "overBudget": "{time} · 超出目标 {budget}",
       "none": "还没有推送耗时。智能体可以让 {hook} 把它们记录到这个仓库的 Git 文件夹中；Atlas 只读取那个文件。",
       "askRecord": "请智能体记录推送耗时",
       "unreadable": "无法读取这个仓库 Git 文件夹中的 {file}。删除它并再次推送，{hook} 会重新开始记录。",
       "recent": {
         "title": "最近的推送",
+        "open": "最近 {count} 次推送",
         "skipped": "已跳过：{lanes}",
         "noLanes": "没有运行任何内容"
       },

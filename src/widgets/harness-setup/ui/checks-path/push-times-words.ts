@@ -1,9 +1,11 @@
-import type { LastCell } from '../../model/checks-path/push-times';
+import type { LastCell, PushTimesRow } from '../../model/checks-path/push-times';
 import { visibleLine } from './visible-text';
 
 type Say = (key: string, values?: Record<string, string | number>) => string;
 
 const MINUTE_SECONDS = 60;
+/** Stands in for one value so a sentence splits around it; translated copy never holds it. */
+const SLOT = '\u2063';
 
 /**
  * A recorded time in words: under 1 s for a run under a second, whole seconds under a minute,
@@ -16,31 +18,50 @@ export function timeWords(seconds: number, say: Say): string {
   return say('checks.push.time.minutes', { minutes: Math.floor(whole / MINUTE_SECONDS), seconds: whole % MINUTE_SECONDS });
 }
 
-/** The branches a push line names, the first and how many more; null for none. */
-export function branchWords(branches: readonly string[], say: Say): string | null {
-  const [first, ...rest] = branches.map(visibleLine);
-  if (first === undefined) return null;
-  return rest.length === 0 ? first : say('checks.push.branchMore', { branch: first, count: rest.length });
+/** A sentence split around one of its values, so that value can wear its own ink. */
+export function aroundSlot(say: Say, key: string, values: Record<string, string | number>, slot: string): [string, string] {
+  const [before = '', after = ''] = say(key, { ...values, [slot]: SLOT }).split(SLOT);
+  return [before, after];
 }
 
-/** A row's Last cell; `tone` names the ink a word carries beside its text. */
-export function lastWords(cell: LastCell, say: Say): { text: string; tone: 'error' | 'warning' | null } {
+/** The branches a push line names: the first, and the words for how many more; null for none. */
+export function branchWords(branches: readonly string[], say: Say): { first: string; more: [string, string] | null } | null {
+  const [first, ...rest] = branches.map(visibleLine);
+  if (first === undefined) return null;
+  return { first, more: rest.length === 0 ? null : aroundSlot(say, 'checks.push.branchMore', { count: rest.length }, 'branch') };
+}
+
+/** The same branches as one plain line, for a tooltip or a copy. */
+export function branchLine(branches: readonly string[], say: Say): string | null {
+  const words = branchWords(branches, say);
+  if (!words) return null;
+  return words.more ? words.more[0] + words.first + words.more[1] : words.first;
+}
+
+/** A lane row's Last cell; `tone` names the ink its words carry. */
+export function lastWords(cell: LastCell, say: Say): { text: string; tone: 'value' | 'error' | 'quiet' } {
   switch (cell.kind) {
     case 'time':
-      return { text: timeWords(cell.seconds, say), tone: null };
+    case 'overBudget':
+      return { text: timeWords(cell.seconds, say), tone: 'value' };
     case 'failed':
       return { text: say('checks.push.status.failed', { time: timeWords(cell.seconds, say) }), tone: 'error' };
-    case 'overBudget':
-      return { text: say('checks.push.overBudget', { time: timeWords(cell.seconds, say) }), tone: 'warning' };
     case 'skipped':
-      return { text: say('checks.push.status.skipped', { cause: cell.cause ?? 'none' }), tone: null };
+      return { text: say('checks.push.status.skipped', { cause: cell.cause ?? 'none' }), tone: 'quiet' };
     case 'notRun':
-      return { text: say('checks.push.status.notRun'), tone: null };
+      return { text: say('checks.push.status.notRun'), tone: 'quiet' };
   }
 }
 
-/** A range cell's text: `{low}–{high}`, or the line that says how many passes make one. */
-export function rangeWords(range: { low: number; high: number } | null, say: Say): string {
-  if (!range) return say('checks.push.rangeNone');
-  return say('checks.push.range', { low: timeWords(range.low, say), high: timeWords(range.high, say) });
+/**
+ * A range cell: `{low}–{high}` over a band; one pass as its time (or the count alone when it is
+ * the last push's own run) over a bare track; no pass as words with no track at all.
+ */
+export function rangeWords(row: PushTimesRow, say: Say): { text: string; figure: boolean; track: boolean } {
+  if (row.range) return { text: say('checks.push.range', { low: timeWords(row.range.low, say), high: timeWords(row.range.high, say) }), figure: true, track: true };
+  if (row.onePass) {
+    const place = row.onePass.last ? 'last' : 'other';
+    return { text: say('checks.push.rangeOne', { place, time: timeWords(row.onePass.seconds, say) }), figure: false, track: true };
+  }
+  return { text: say('checks.push.rangeZero'), figure: false, track: false };
 }
