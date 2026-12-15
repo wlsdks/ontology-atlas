@@ -1,13 +1,14 @@
-import { useId, type KeyboardEvent, type ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 import { useFormatter, useLocale } from 'use-intl';
 
 import type { HarnessImproveProposal } from '@/shared/lib/harness-improve/tauri-harness-improve';
 import { cn } from '@/shared/lib/cn';
 import { RowButton } from '@/shared/ui';
 import { RangeMark, ShareBar, shareFraction } from '@/shared/ui/measure';
+import { moveInPane } from '@/widgets/harness-setup';
 
 import { formatCount, formatFigure, formatMinutes, formatShare, formatTokens } from '../../lib/improve-format';
-import { axisLabels, boardStep, RAISE_BAR, type Board, type BoardGroup, type BoardRow } from './improve-board';
+import { axisLabels, RAISE_BAR, type Board, type BoardGroup, type BoardRow } from './improve-board';
 import { keptScale, KeptWatching, VerdictChip } from './ImproveKeptDetail';
 import { kindTitle, shortDate, type ImproveT } from './improve-text';
 
@@ -286,19 +287,6 @@ function Rows({
   });
 }
 
-/** Arrow keys, Home and End move the selection through every option on the board, as on Context's panes. */
-function moveOnBoard(event: KeyboardEvent<HTMLElement>, onSelect: (key: BoardKey) => void) {
-  const target = event.target as HTMLElement;
-  if (target.getAttribute('role') !== 'option') return;
-  const options = [...event.currentTarget.querySelectorAll<HTMLElement>('[role="option"]')];
-  const next = boardStep(event.key, options.indexOf(target), options.length);
-  if (next === null) return;
-  event.preventDefault();
-  const option = options[next]!;
-  onSelect(option.dataset.optionKey as BoardKey);
-  option.focus();
-}
-
 /**
  * The seven-pattern board: one group per standing (to measure, proposals, kept, the rest), each
  * row a habit with its share of the week on one scale against the 2% bar. Proposals and kept
@@ -323,7 +311,7 @@ export function ImproveBoard({
     <div
       data-testid="harness-improve-board"
       className="flex flex-col"
-      onKeyDown={(event) => moveOnBoard(event, onSelect)}
+      onKeyDown={(event) => moveInPane(event, (key) => onSelect(key as BoardKey))}
     >
       {board.groups.map((group, index) => {
         const headingId = `${baseId}-${group.id}`;
