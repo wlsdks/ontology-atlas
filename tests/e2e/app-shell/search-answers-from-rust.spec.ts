@@ -440,7 +440,11 @@ test("the documents tree and the project palette hold their answer and say when 
     await expect(input).toBeVisible({ timeout: 1_000 });
   }).toPass({ timeout: 15_000 });
   await refuseNameSearches(page, "search-failed");
-  await input.fill("online");
+  // A second shortcut press can reopen the palette and clear a query typed in between.
+  await expect(async () => {
+    await input.fill("online");
+    await expect(input).toHaveValue("online", { timeout: 1_000 });
+  }).toPass({ timeout: 15_000 });
   await expect(page.getByTestId("project-search-failed")).toContainText("search-failed");
   await refuseNameSearches(page, null);
   await page.getByTestId("project-search-again").click();
