@@ -131,7 +131,7 @@ describe('one chat window: which branch owns it', () => {
       /const routeAskDockRequestRef[\s\S]{0,1800}openVaultAgent\(\);/,
     );
     expect(agentSource).toMatch(
-      /if \(agentChatUsesRuntime\)[\s\S]{0,220}setAcpDockFrameOpen\(true\)/,
+      /if \(usesRuntime\)[\s\S]{0,220}setAcpDockFrameOpen\(true\)/,
     );
     expect(frameWidthOwners(dockSource)).toEqual(['acpDockFrameOpen']);
     const missingRuntime = dockSource.replace('width: acpDockFrameOpen ?', 'width: chatMounted ?');

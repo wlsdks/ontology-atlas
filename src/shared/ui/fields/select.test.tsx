@@ -214,6 +214,67 @@ describe("Select — disabled", () => {
     fireEvent.click(screen.getByRole("combobox"));
     expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
   });
+
+  it("keeps a disabled option reachable by arrow but never picks it, by key, click or typeahead", () => {
+    const onChange = vi.fn();
+    render(
+      <Select
+        value="a"
+        onChange={onChange}
+        ariaLabel="Who answers"
+        options={[
+          { value: "a", label: "Alpha" },
+          { value: "b", label: "Beta", disabled: true },
+        ]}
+      />,
+    );
+    const trigger = screen.getByRole("combobox");
+    fireEvent.keyDown(trigger, { key: "b" });
+    expect(onChange).not.toHaveBeenCalled();
+    fireEvent.keyDown(trigger, { key: "ArrowDown" });
+    fireEvent.keyDown(trigger, { key: "ArrowDown" });
+    const beta = screen.getByRole("option", { name: /Beta/ });
+    expect(beta).toHaveAttribute("data-active", "true");
+    expect(beta).toHaveAttribute("aria-disabled", "true");
+    fireEvent.keyDown(trigger, { key: "Enter" });
+    fireEvent.click(beta);
+    expect(onChange).not.toHaveBeenCalled();
+    expect(screen.getByRole("listbox")).toBeInTheDocument();
+  });
+});
+
+describe("Select — groups", () => {
+  const GROUPED: SelectOption[] = [
+    { value: "runtime:claude", label: "Claude Code", group: "agents" },
+    { value: "direct:anthropic", label: "Anthropic", description: "API key", group: "direct" },
+    { value: "direct:local", label: "llama3", description: "Local model", group: "direct" },
+  ];
+  const GROUPS = [
+    { id: "agents", label: "Your coding agents", description: "Runs in that program" },
+    { id: "direct", label: "Direct to a model" },
+  ];
+
+  it("names each group for assistive technology and keeps every option in one keyboard order", () => {
+    const onChange = vi.fn();
+    render(<Select value="runtime:claude" onChange={onChange} options={GROUPED} groups={GROUPS} ariaLabel="Who answers" />);
+    const trigger = screen.getByRole("combobox");
+    fireEvent.keyDown(trigger, { key: "ArrowDown" });
+    const listbox = screen.getByRole("listbox");
+    const groups = within(listbox).getAllByRole("group");
+    expect(groups).toHaveLength(2);
+    expect(within(groups[0]!).getAllByRole("option")).toHaveLength(1);
+    expect(within(groups[1]!).getAllByRole("option")).toHaveLength(2);
+    expect(screen.getByRole("group", { name: "Direct to a model" })).toBe(groups[1]);
+    fireEvent.keyDown(trigger, { key: "ArrowDown" });
+    fireEvent.keyDown(trigger, { key: "Enter" });
+    expect(onChange).toHaveBeenCalledWith("direct:anthropic");
+  });
+
+  it("draws no heading when the options carry no group", () => {
+    render(<Select value="" onChange={() => {}} options={OPTIONS} ariaLabel="종류" />);
+    fireEvent.click(screen.getByRole("combobox"));
+    expect(within(screen.getByRole("listbox")).queryAllByRole("group")).toHaveLength(0);
+  });
 });
 
 /**

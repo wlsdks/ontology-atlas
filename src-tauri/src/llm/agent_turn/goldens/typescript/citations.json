@@ -1,0 +1,417 @@
+{
+  "about": "`extractCitations(text, readSlugs)`: paragraphs with the citations kept, the grounding, and the dropped names.",
+  "recordedBy": "src/features/vault-agent/model/recorded-turns.test.ts",
+  "markers": {
+    "$utf16": "A string holding a lone UTF-16 surrogate is written as {\"$utf16\": [code units]}: JSON readers outside JavaScript refuse such a string, and its exact code units are the behaviour."
+  },
+  "cases": [
+    {
+      "name": "keeps-read-slugs",
+      "text": "[[capabilities/payment]] 는 [[capabilities/refund]] 와 이어져 있어요.",
+      "readSlugs": [
+        "capabilities/payment",
+        "capabilities/refund"
+      ],
+      "result": {
+        "paragraphs": [
+          {
+            "text": "[[capabilities/payment]] 는 [[capabilities/refund]] 와 이어져 있어요.",
+            "citations": [
+              "capabilities/payment",
+              "capabilities/refund"
+            ]
+          }
+        ],
+        "grounding": "grounded",
+        "droppedCitations": []
+      }
+    },
+    {
+      "name": "never-read-is-fabricated",
+      "text": "[[capabilities/imaginary]] 를 보세요.",
+      "readSlugs": [
+        "capabilities/payment"
+      ],
+      "result": {
+        "paragraphs": [
+          {
+            "text": "[[capabilities/imaginary]] 를 보세요.",
+            "citations": []
+          }
+        ],
+        "grounding": "uncited",
+        "droppedCitations": [
+          "capabilities/imaginary"
+        ]
+      }
+    },
+    {
+      "name": "last-segment-recovers",
+      "text": "[[payment]] 를 고쳐요.",
+      "readSlugs": [
+        "capabilities/payment"
+      ],
+      "result": {
+        "paragraphs": [
+          {
+            "text": "[[payment]] 를 고쳐요.",
+            "citations": [
+              "capabilities/payment"
+            ]
+          }
+        ],
+        "grounding": "grounded",
+        "droppedCitations": []
+      }
+    },
+    {
+      "name": "read-but-unmarked-is-uncited",
+      "text": "제 생각에는 이렇습니다.",
+      "readSlugs": [
+        "capabilities/payment"
+      ],
+      "result": {
+        "paragraphs": [
+          {
+            "text": "제 생각에는 이렇습니다.",
+            "citations": []
+          }
+        ],
+        "grounding": "uncited",
+        "droppedCitations": []
+      }
+    },
+    {
+      "name": "nothing-read-is-unread",
+      "text": "제 생각에는 이렇습니다.",
+      "readSlugs": [],
+      "result": {
+        "paragraphs": [
+          {
+            "text": "제 생각에는 이렇습니다.",
+            "citations": []
+          }
+        ],
+        "grounding": "unread",
+        "droppedCitations": []
+      }
+    },
+    {
+      "name": "inline-markdown-stripped",
+      "text": "**증거가 없는 기능(`capability`):**\n\n`capabilities/checkout` 을 보세요.",
+      "readSlugs": [
+        "capabilities/checkout"
+      ],
+      "result": {
+        "paragraphs": [
+          {
+            "text": "**증거가 없는 기능(`capability`):**",
+            "citations": []
+          },
+          {
+            "text": "`capabilities/checkout` 을 보세요.",
+            "citations": []
+          }
+        ],
+        "grounding": "uncited",
+        "droppedCitations": []
+      }
+    },
+    {
+      "name": "code-fence-untouched",
+      "text": "```\nkind: capability\n```",
+      "readSlugs": [],
+      "result": {
+        "paragraphs": [
+          {
+            "text": "```\nkind: capability\n```",
+            "citations": []
+          }
+        ],
+        "grounding": "unread",
+        "droppedCitations": []
+      }
+    },
+    {
+      "name": "empty-paragraphs-dropped",
+      "text": "첫 문단.\n\n\n둘째 문단 [[a]].",
+      "readSlugs": [
+        "a"
+      ],
+      "result": {
+        "paragraphs": [
+          {
+            "text": "첫 문단.",
+            "citations": []
+          },
+          {
+            "text": "둘째 문단 [[a]].",
+            "citations": [
+              "a"
+            ]
+          }
+        ],
+        "grounding": "grounded",
+        "droppedCitations": []
+      }
+    },
+    {
+      "name": "repeat-counted-once",
+      "text": "[[a]] 와 [[a]].",
+      "readSlugs": [
+        "a"
+      ],
+      "result": {
+        "paragraphs": [
+          {
+            "text": "[[a]] 와 [[a]].",
+            "citations": [
+              "a"
+            ]
+          }
+        ],
+        "grounding": "grounded",
+        "droppedCitations": []
+      }
+    },
+    {
+      "name": "slug-tail-match",
+      "text": "The loop leans on [[llm-provider-adapter]] and [[vault-conversation-agent]].",
+      "readSlugs": [
+        "capabilities/vault-conversation-agent",
+        "elements/llm-provider-adapter"
+      ],
+      "result": {
+        "paragraphs": [
+          {
+            "text": "The loop leans on [[llm-provider-adapter]] and [[vault-conversation-agent]].",
+            "citations": [
+              "elements/llm-provider-adapter",
+              "capabilities/vault-conversation-agent"
+            ]
+          }
+        ],
+        "grounding": "grounded",
+        "droppedCitations": []
+      }
+    },
+    {
+      "name": "dropped-citation",
+      "text": "Read [[capabilities/vault-conversation-agent]].\n\nNever read [[elements/agent-undo-store]] nor [[ capabilities/vault-conversation-agent ]].",
+      "readSlugs": [
+        "capabilities/vault-conversation-agent"
+      ],
+      "result": {
+        "paragraphs": [
+          {
+            "text": "Read [[capabilities/vault-conversation-agent]].",
+            "citations": [
+              "capabilities/vault-conversation-agent"
+            ]
+          },
+          {
+            "text": "Never read [[elements/agent-undo-store]] nor [[ capabilities/vault-conversation-agent ]].",
+            "citations": [
+              "capabilities/vault-conversation-agent"
+            ]
+          }
+        ],
+        "grounding": "grounded",
+        "droppedCitations": [
+          "elements/agent-undo-store"
+        ]
+      }
+    },
+    {
+      "name": "fenced-block",
+      "text": "Before the fence **bold** and `code`.\n\n```ts\nconst x = `**kept**`; // [[capabilities/wiki-pages]]\n\n**still kept**\n```\n\nAfter the fence **bold** [[capabilities/wiki-pages]].",
+      "readSlugs": [
+        "capabilities/wiki-pages"
+      ],
+      "result": {
+        "paragraphs": [
+          {
+            "text": "Before the fence **bold** and `code`.",
+            "citations": []
+          },
+          {
+            "text": "```ts\nconst x = `**kept**`; // [[capabilities/wiki-pages]]",
+            "citations": []
+          },
+          {
+            "text": "**still kept**\n```",
+            "citations": []
+          },
+          {
+            "text": "After the fence **bold** [[capabilities/wiki-pages]].",
+            "citations": [
+              "capabilities/wiki-pages"
+            ]
+          }
+        ],
+        "grounding": "grounded",
+        "droppedCitations": []
+      }
+    },
+    {
+      "name": "tail-collision-last-wins",
+      "text": "Which one is [[payment]]?",
+      "readSlugs": [
+        "capabilities/payment",
+        "elements/payment"
+      ],
+      "result": {
+        "paragraphs": [
+          {
+            "text": "Which one is [[payment]]?",
+            "citations": [
+              "elements/payment"
+            ]
+          }
+        ],
+        "grounding": "grounded",
+        "droppedCitations": []
+      }
+    },
+    {
+      "name": "whitespace-only-read-slugs",
+      "text": "See [[a]].",
+      "readSlugs": [
+        " ",
+        " a "
+      ],
+      "result": {
+        "paragraphs": [
+          {
+            "text": "See [[a]].",
+            "citations": [
+              "a"
+            ]
+          }
+        ],
+        "grounding": "grounded",
+        "droppedCitations": []
+      }
+    },
+    {
+      "name": "windows-line-endings",
+      "text": "One [[a]].\r\n\r\nTwo.",
+      "readSlugs": [
+        "a"
+      ],
+      "result": {
+        "paragraphs": [
+          {
+            "text": "One [[a]].\r\n\r\nTwo.",
+            "citations": [
+              "a"
+            ]
+          }
+        ],
+        "grounding": "grounded",
+        "droppedCitations": []
+      }
+    },
+    {
+      "name": "emoji-and-hangul",
+      "text": "🤖 에이전트는 [[capabilities/vault-conversation-agent]]를 읽어요 ✅",
+      "readSlugs": [
+        "capabilities/vault-conversation-agent"
+      ],
+      "result": {
+        "paragraphs": [
+          {
+            "text": "🤖 에이전트는 [[capabilities/vault-conversation-agent]]를 읽어요 ✅",
+            "citations": [
+              "capabilities/vault-conversation-agent"
+            ]
+          }
+        ],
+        "grounding": "grounded",
+        "droppedCitations": []
+      }
+    },
+    {
+      "name": "markdown-kept-for-the-renderer",
+      "text": "**`__init__`** and `[docs](https://x.test/?q=1)` [[capabilities/checkout]].",
+      "readSlugs": [
+        "capabilities/checkout"
+      ],
+      "result": {
+        "paragraphs": [
+          {
+            "text": "**`__init__`** and `[docs](https://x.test/?q=1)` [[capabilities/checkout]].",
+            "citations": [
+              "capabilities/checkout"
+            ]
+          }
+        ],
+        "grounding": "grounded",
+        "droppedCitations": []
+      }
+    },
+    {
+      "name": "citation-in-code-span-is-code",
+      "text": "Use `[[capabilities/checkout]]` and ``a `[[capabilities/refund]]` b`` here.",
+      "readSlugs": [
+        "capabilities/checkout"
+      ],
+      "result": {
+        "paragraphs": [
+          {
+            "text": "Use `[[capabilities/checkout]]` and ``a `[[capabilities/refund]]` b`` here.",
+            "citations": []
+          }
+        ],
+        "grounding": "uncited",
+        "droppedCitations": []
+      }
+    },
+    {
+      "name": "unclosed-backticks-are-text",
+      "text": "A ` lone tick [[capabilities/checkout]] and ``` mid-line.",
+      "readSlugs": [
+        "capabilities/checkout"
+      ],
+      "result": {
+        "paragraphs": [
+          {
+            "text": "A ` lone tick [[capabilities/checkout]] and ``` mid-line.",
+            "citations": [
+              "capabilities/checkout"
+            ]
+          }
+        ],
+        "grounding": "grounded",
+        "droppedCitations": []
+      }
+    },
+    {
+      "name": "fence-across-blank-line",
+      "text": "```\n[[capabilities/checkout]]\n\n[[capabilities/gone]]\n```\n\nAfter [[capabilities/checkout]].",
+      "readSlugs": [
+        "capabilities/checkout"
+      ],
+      "result": {
+        "paragraphs": [
+          {
+            "text": "```\n[[capabilities/checkout]]",
+            "citations": []
+          },
+          {
+            "text": "[[capabilities/gone]]\n```",
+            "citations": []
+          },
+          {
+            "text": "After [[capabilities/checkout]].",
+            "citations": [
+              "capabilities/checkout"
+            ]
+          }
+        ],
+        "grounding": "grounded",
+        "droppedCitations": []
+      }
+    }
+  ]
+}

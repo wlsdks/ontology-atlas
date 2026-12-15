@@ -1,17 +1,7 @@
 {
   "title": "智能体",
-  "subtitle": "一起看地图，一起整理文档文件夹",
   "close": "关闭面板",
-  "you": "你：",
-  "send": "发送",
-  "stop": "停止",
-  "placeholder": "继续说…",
-  "placeholderFirst": "写下你想让它做的事",
-  "thinking": "思考中",
-  "thinkingSeconds": "思考中 · {seconds} 秒",
   "unsupported": "这个回答没有读取文件夹，请不要当作事实。",
-  "charsLabel": "{chars} 字符",
-  "footer": "{provider} · 已记录 {rounds} 轮",
   "boundary": "在这里，智能体会读取你的文档文件夹及其所属的代码仓库，只写入文件夹中的 Markdown。它不能运行命令，需要命令的工作更适合交给你自己终端里的 AI。",
   "handoffSummary": "在终端中继续",
   "handoffNote": "复制后粘贴到你自己的终端运行。由你来执行：此应用不会替你输入命令。",
@@ -20,17 +10,17 @@
   "provider": {
     "anthropic": "Anthropic",
     "openai": "OpenAI",
-    "gemini": "Gemini",
+    "gemini": "Google Gemini",
     "local": "本地运行器"
   },
   "screenContext": {
-    "lookingAt": "屏幕上：正在看 {title}",
+    "lookingAt": "屏幕上：{title}",
     "wholeMap": "屏幕上：整张地图"
   },
   "scope": {
     "title": "发送之前",
     "body": "在这段对话中，智能体使用与 Claude Code 和 Codex 相同的工具：读取你的文档文件夹及其所属的代码仓库，并写入文件夹中的 Markdown。每个工具返回的内容都会随下一次请求发送给 {provider}（{host}），包括文档内容、读到的代码，以及这台电脑上的文件夹路径。",
-    "liveRows": "每次读取都会在这里单独显示一行，并注明发出了多少字符。",
+    "liveRows": "每次读取都会在这里单独显示一行，每个回答的末尾会注明发出了多少字符。",
     "recorded": "每一次往返都记录在 {path} 中，随之发送的每个工具回复也会逐一记录。",
     "accept": "知道了",
     "cancel": "暂不",
@@ -42,7 +32,7 @@
   },
   "notice": {
     "roundCap": "我就做到这里，开始收尾。",
-    "aborted": "已在此停止。",
+    "aborted": "已停止。之后没有再发送任何内容。",
     "networkFailed": "连接失败。",
     "timedOut": "模型未在时限内回答。请缩小问题范围，或换更快的模型。",
     "rateLimited": "暂时达到了速率限制，请稍后再试。",
@@ -57,36 +47,27 @@
   "degraded": {
     "noVaultTitle": "请先打开文档文件夹",
     "noVaultBody": "智能体在你打开的文件夹中工作。选好文件夹后，会从这里接着来。",
-    "noKeyTitle": "要询问这张地图，请连接编程智能体",
-    "noKeyBody": "如果你在用 Claude Code 或 Codex，连接后它会在这里回答，不需要密钥。没有的话，请登记一次 AI 服务密钥，密钥只保存在这台电脑的钥匙串里。",
     "noVaultAction": "打开文档文件夹",
-    "noKeyConnectAction": "连接 {agent}",
-    "noKeyAction": "改用密钥"
+    "noKeyConnectAction": "连接 {agent}"
   },
   "locked": {
     "examplesTitle": "可以这样问",
     "consentPromise": "智能体的修改会立即生效，每一项都可以撤销。想在每次修改前先确认，请开启“每次写入前询问”。"
   },
-  "sessionSummary": "本次对话：{concepts} 个概念 · {relations} 条关联",
   "firstWords": {
-    "title": "想从哪里开始？",
-    "hint": "点一下，这句话会放进下方输入框，可在发送前修改",
     "missingDefinition": "还没有人写下“{title}”是什么意思。请帮我起草",
     "missingDomain": "“{title}”还没有归入任何分组。请找出它该放在哪里",
     "missingRelations": "检查“{title}”是否缺少关联",
     "codeChanged": "检查 {path} 更改后，“{title}”的说明是否仍然正确",
     "codeGone": "“{title}”所依据的 {path} 已不在原处。请找出它去了哪里",
     "mapReview": "这张地图上现在哪里最不对劲？",
-    "emptyVault": "这个文件夹还是空的。请先帮我理清这个产品是什么"
+    "emptyVault": "这个文件夹还是空的。请先帮我理清这个产品是什么",
+    "heading": "想从哪里开始？ · 点一下会放进输入框"
   },
   "nextStep": {
     "title": "下一步"
   },
-  "retry": {
-    "title": "重试"
-  },
   "uncited": "本轮读取了：",
-  "footerDetail": "本轮交换了 {chars} 个字符，其中大部分是你看不到的指令。",
   "reground": {
     "title": "在第 {round} / {cap} 次尝试时停下。让它重新读取此文件夹并再次回答"
   },
@@ -106,8 +87,81 @@
   },
   "construction": {
     "action": "从代码创建",
-    "boundary": "让智能体在这段对话中把已连接的代码整理成地图；每项修改都会列出，并且可以撤销。",
-    "noCode": "从代码创建需要一个已连接到此文件夹的代码文件夹。请把此文件夹放在项目内的 atlas/ 下，或在地图上的项目中连接代码。",
+    "boundary": "把已连接代码的结构和读取的文件发送给 {destination}，最多 {cap} 次请求。每项修改都会列出，并且可以撤销。",
     "request": "用已连接的代码构建地图。先用 analyze_repo_structure 了解代码，再用 add_concepts 和 add_relations 添加看到的概念和关系，然后运行 validate_vault、connect_project_source 和 finalize_project_meaning。"
+  },
+  "connection": {
+    "badgeKey": "API key",
+    "badgeLocal": "本地模型",
+    "badgeAddress": "按地址连接",
+    "noteKey": "读取的内容会用你的密钥发送到 {host}。每次请求都会记录在这个文件夹中。",
+    "noteLocal": "读取的内容只发送到这台电脑上的 {host}，不会更远。每次请求都会记录在这个文件夹中。",
+    "noteAddress": "读取的内容会发送到这台电脑之外的 {host}。每次请求都会记录在这个文件夹中。",
+    "log": "记录",
+    "noneName": "未连接",
+    "noneNote": "在你选择由谁回答之前，不会发送任何内容。"
+  },
+  "choose": {
+    "heading": "选择在这里由谁回答",
+    "found": "已找到",
+    "agentFound": "已在这台电脑上找到。无需密钥即可在这里回答。",
+    "agentNotFound": "使用你在终端里的账号，无需密钥即可在这里回答。",
+    "key": "添加 API key",
+    "keyLine": "Anthropic、OpenAI 或 Gemini。密钥只保存在这台电脑的钥匙串中。",
+    "local": "使用本地模型",
+    "localLine": "在这台电脑上运行的模型服务器，例如 Ollama。智能体读取的内容不会离开这里。"
+  },
+  "more": {
+    "label": "更多"
+  },
+  "toolRow": {
+    "waits": "等待你确认",
+    "more": "{names} 等另外 {count, number} 个",
+    "sentTitle": "这次回复中有 {chars, number} 个字符被发送"
+  },
+  "working": {
+    "step": "第 {round} 步，最多 {cap} 步"
+  },
+  "receipt": "{requests, number} 次请求 · 发送了读取的 {chars, number} 个字符",
+  "receiptNoReads": "{requests, number} 次请求 · 未发送文件夹内容",
+  "askAgain": "再问一次",
+  "error": {
+    "openModels": "打开“智能体 → 模型”",
+    "networkFailed": {
+      "title": "无法连接到 {host}",
+      "hint": "检查连接后再问一次。查看和编辑地图无需联网。"
+    },
+    "timedOut": {
+      "title": "{destination} 没有及时回答",
+      "hint": "缩小问题范围或选择更快的模型，然后再问一次。"
+    },
+    "rateLimited": {
+      "title": "这个密钥已达到 {destination} 的调用上限",
+      "hint": "等一分钟左右再问一次。"
+    },
+    "rejected": {
+      "title": "{destination} 不接受这个密钥",
+      "hint": "在“智能体 → 模型”中更换密钥，然后再问一次。"
+    },
+    "auditBlocked": {
+      "title": "无法写入记录，因此没有发送任何内容",
+      "hint": "Atlas 只有在写入 {path} 之后才会发送。请确认这个文件夹可以写入，然后再问一次。"
+    },
+    "cloudModel": {
+      "title": "这个模型在 Ollama 的服务器上运行，因此没有发送任何内容",
+      "hint": "请在“智能体 → 模型”中选择安装在这台电脑上的模型。"
+    },
+    "cloudModelUnconfirmed": {
+      "title": "本地服务器没有确认这个模型在哪里运行，因此没有发送任何内容",
+      "hint": "再问一次，或在“智能体 → 模型”中选择其他模型。"
+    },
+    "providerRefused": {
+      "title": "{destination} 拒绝了这个请求",
+      "hint": "换个说法，或者问别的内容。"
+    },
+    "failed": {
+      "title": "这一轮因错误而结束",
+      "hint": "再问一次。如果反复出现，请报告“详情”下的内容。"
+    }
   }
 }

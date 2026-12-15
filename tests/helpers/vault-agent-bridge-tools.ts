@@ -1,12 +1,20 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import type { McpTool } from '@/features/vault-agent/model/agent-tools/mcp-tool-executor';
+import type { AgentToolDefinition } from '@/features/vault-agent/model/agent-tools/agent-tool';
 
 /**
  * For tests: the tools the app's bridge hands the agent, read from the same two files
  * `src-tauri/src/vault_agent_tools.rs` embeds (the construction profile plus `get_constellation`).
  */
+
+export interface McpTool {
+  name: string;
+  description: string;
+  inputSchema: Record<string, unknown>;
+  readOnly: boolean;
+  previews: boolean;
+}
 const SURFACE = join(__dirname, '../../src-tauri/crates/mcp-server/surface');
 
 interface SurfaceTool {
@@ -29,4 +37,14 @@ export function bridgeToolsFromSurface(): McpTool[] {
       readOnly: tool.annotations?.readOnlyHint === true,
       previews: Boolean(tool.inputSchema.properties?.confirm),
     }));
+}
+
+/** The bridge's tools as a provider adapter is shown them. */
+export function agentToolsFrom(tools: readonly McpTool[]): AgentToolDefinition[] {
+  return tools.map((tool) => ({
+    name: tool.name,
+    description: tool.description,
+    parameters: tool.inputSchema as AgentToolDefinition['parameters'],
+    effect: tool.readOnly ? 'read' : 'write',
+  }));
 }

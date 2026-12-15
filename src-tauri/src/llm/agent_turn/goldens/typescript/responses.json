@@ -1,0 +1,2368 @@
+{
+  "about": "Provider answers and what each panel adapter makes of them: the normalized response and the assistant turn as the next body resends it. `local-review` cases are the local adapter's `reviewResponse` verdict for each rule, at least three inputs a pattern with one near miss. The Compile adapter's answers and verdicts are in compile-turns.json.",
+  "recordedBy": "src/features/vault-agent/model/recorded-turns.test.ts",
+  "markers": {
+    "$utf16": "A string holding a lone UTF-16 surrogate is written as {\"$utf16\": [code units]}: JSON readers outside JavaScript refuse such a string, and its exact code units are the behaviour."
+  },
+  "cases": [
+    {
+      "adapter": "anthropic",
+      "name": "plain-text",
+      "body": "{\"id\":\"msg_01RecordedTurn\",\"type\":\"message\",\"role\":\"assistant\",\"model\":\"claude-opus-5\",\"content\":[{\"type\":\"text\",\"text\":\"The agent reads before it answers [[capabilities/vault-conversation-agent]].\"}],\"stop_reason\":\"end_turn\",\"usage\":{\"input_tokens\":18240,\"output_tokens\":96}}",
+      "parsed": {
+        "text": "The agent reads before it answers [[capabilities/vault-conversation-agent]].",
+        "toolCalls": [],
+        "stop": "end",
+        "raw": [
+          {
+            "type": "text",
+            "text": "The agent reads before it answers [[capabilities/vault-conversation-agent]]."
+          }
+        ]
+      },
+      "resentAssistant": "[{\"type\":\"text\",\"text\":\"The agent reads before it answers [[capabilities/vault-conversation-agent]].\"}]"
+    },
+    {
+      "adapter": "anthropic",
+      "name": "one-tool-call",
+      "body": "{\"id\":\"msg_01RecordedTurn\",\"type\":\"message\",\"role\":\"assistant\",\"model\":\"claude-opus-5\",\"content\":[{\"type\":\"text\",\"text\":\"Reading it now.\"},{\"type\":\"tool_use\",\"id\":\"toolu_01GetConcepts\",\"name\":\"get_concepts\",\"input\":{\"slugs\":[\"capabilities/vault-conversation-agent\",\"elements/llm-provider-adapter\"],\"body\":\"full\"}}],\"stop_reason\":\"tool_use\",\"usage\":{\"input_tokens\":18240,\"output_tokens\":96}}",
+      "parsed": {
+        "text": "Reading it now.",
+        "toolCalls": [
+          {
+            "id": "toolu_01GetConcepts",
+            "name": "get_concepts",
+            "args": {
+              "slugs": [
+                "capabilities/vault-conversation-agent",
+                "elements/llm-provider-adapter"
+              ],
+              "body": "full"
+            },
+            "argsInvalid": false
+          }
+        ],
+        "stop": "tool",
+        "raw": [
+          {
+            "type": "text",
+            "text": "Reading it now."
+          },
+          {
+            "type": "tool_use",
+            "id": "toolu_01GetConcepts",
+            "name": "get_concepts",
+            "input": {
+              "slugs": [
+                "capabilities/vault-conversation-agent",
+                "elements/llm-provider-adapter"
+              ],
+              "body": "full"
+            }
+          }
+        ]
+      },
+      "resentAssistant": "[{\"type\":\"text\",\"text\":\"Reading it now.\"},{\"type\":\"tool_use\",\"id\":\"toolu_01GetConcepts\",\"name\":\"get_concepts\",\"input\":{\"slugs\":[\"capabilities/vault-conversation-agent\",\"elements/llm-provider-adapter\"],\"body\":\"full\"}}]"
+    },
+    {
+      "adapter": "anthropic",
+      "name": "several-tool-calls",
+      "body": "{\"id\":\"msg_01RecordedTurn\",\"type\":\"message\",\"role\":\"assistant\",\"model\":\"claude-opus-5\",\"content\":[{\"type\":\"tool_use\",\"id\":\"toolu_01GetConcepts\",\"name\":\"get_concepts\",\"input\":{\"slugs\":[\"capabilities/vault-conversation-agent\",\"elements/llm-provider-adapter\"],\"body\":\"full\"}},{\"type\":\"tool_use\",\"id\":\"toolu_02Backlinks\",\"name\":\"find_backlinks\",\"input\":{\"slug\":\"elements/llm-provider-adapter\"}}],\"stop_reason\":\"tool_use\",\"usage\":{\"input_tokens\":18240,\"output_tokens\":96}}",
+      "parsed": {
+        "text": "",
+        "toolCalls": [
+          {
+            "id": "toolu_01GetConcepts",
+            "name": "get_concepts",
+            "args": {
+              "slugs": [
+                "capabilities/vault-conversation-agent",
+                "elements/llm-provider-adapter"
+              ],
+              "body": "full"
+            },
+            "argsInvalid": false
+          },
+          {
+            "id": "toolu_02Backlinks",
+            "name": "find_backlinks",
+            "args": {
+              "slug": "elements/llm-provider-adapter"
+            },
+            "argsInvalid": false
+          }
+        ],
+        "stop": "tool",
+        "raw": [
+          {
+            "type": "tool_use",
+            "id": "toolu_01GetConcepts",
+            "name": "get_concepts",
+            "input": {
+              "slugs": [
+                "capabilities/vault-conversation-agent",
+                "elements/llm-provider-adapter"
+              ],
+              "body": "full"
+            }
+          },
+          {
+            "type": "tool_use",
+            "id": "toolu_02Backlinks",
+            "name": "find_backlinks",
+            "input": {
+              "slug": "elements/llm-provider-adapter"
+            }
+          }
+        ]
+      },
+      "resentAssistant": "[{\"type\":\"tool_use\",\"id\":\"toolu_01GetConcepts\",\"name\":\"get_concepts\",\"input\":{\"slugs\":[\"capabilities/vault-conversation-agent\",\"elements/llm-provider-adapter\"],\"body\":\"full\"}},{\"type\":\"tool_use\",\"id\":\"toolu_02Backlinks\",\"name\":\"find_backlinks\",\"input\":{\"slug\":\"elements/llm-provider-adapter\"}}]"
+    },
+    {
+      "adapter": "anthropic",
+      "name": "missing-id",
+      "body": "{\"content\":[{\"type\":\"tool_use\",\"name\":\"get_concepts\",\"input\":{\"slugs\":[\"capabilities/wiki-pages\"]}},{\"type\":\"tool_use\",\"id\":\"\",\"name\":\"find_backlinks\",\"input\":{\"slug\":\"capabilities/wiki-pages\"}}],\"stop_reason\":\"tool_use\"}",
+      "parsed": {
+        "text": "",
+        "toolCalls": [
+          {
+            "id": "a0",
+            "name": "get_concepts",
+            "args": {
+              "slugs": [
+                "capabilities/wiki-pages"
+              ]
+            },
+            "argsInvalid": false
+          },
+          {
+            "id": "a1",
+            "name": "find_backlinks",
+            "args": {
+              "slug": "capabilities/wiki-pages"
+            },
+            "argsInvalid": false
+          }
+        ],
+        "stop": "tool",
+        "raw": [
+          {
+            "type": "tool_use",
+            "name": "get_concepts",
+            "input": {
+              "slugs": [
+                "capabilities/wiki-pages"
+              ]
+            }
+          },
+          {
+            "type": "tool_use",
+            "id": "",
+            "name": "find_backlinks",
+            "input": {
+              "slug": "capabilities/wiki-pages"
+            }
+          }
+        ]
+      },
+      "resentAssistant": "[{\"type\":\"tool_use\",\"name\":\"get_concepts\",\"input\":{\"slugs\":[\"capabilities/wiki-pages\"]}},{\"type\":\"tool_use\",\"id\":\"\",\"name\":\"find_backlinks\",\"input\":{\"slug\":\"capabilities/wiki-pages\"}}]"
+    },
+    {
+      "adapter": "anthropic",
+      "name": "arguments-not-json",
+      "body": "{\"content\":[{\"type\":\"tool_use\",\"id\":\"toolu_03\",\"name\":\"get_concepts\",\"input\":\"{\\\"slugs\\\":\"}],\"stop_reason\":\"tool_use\"}",
+      "parsed": {
+        "text": "",
+        "toolCalls": [
+          {
+            "id": "toolu_03",
+            "name": "get_concepts",
+            "args": "{\"slugs\":",
+            "argsInvalid": false
+          }
+        ],
+        "stop": "tool",
+        "raw": [
+          {
+            "type": "tool_use",
+            "id": "toolu_03",
+            "name": "get_concepts",
+            "input": "{\"slugs\":"
+          }
+        ]
+      },
+      "resentAssistant": "[{\"type\":\"tool_use\",\"id\":\"toolu_03\",\"name\":\"get_concepts\",\"input\":\"{\\\"slugs\\\":\"}]"
+    },
+    {
+      "adapter": "anthropic",
+      "name": "vendor-error-in-200",
+      "body": "{\"type\":\"error\",\"error\":{\"type\":\"overloaded_error\",\"message\":\"Overloaded\"}}",
+      "parsed": {
+        "text": "",
+        "toolCalls": [],
+        "stop": "error",
+        "raw": [],
+        "errorMessage": "Overloaded"
+      },
+      "resentAssistant": "[]"
+    },
+    {
+      "adapter": "anthropic",
+      "name": "refusal",
+      "body": "{\"content\":[{\"type\":\"text\",\"text\":\"I can't help with that.\"}],\"stop_reason\":\"refusal\"}",
+      "parsed": {
+        "text": "I can't help with that.",
+        "toolCalls": [],
+        "stop": "refusal",
+        "raw": [
+          {
+            "type": "text",
+            "text": "I can't help with that."
+          }
+        ]
+      },
+      "resentAssistant": "[{\"type\":\"text\",\"text\":\"I can't help with that.\"}]"
+    },
+    {
+      "adapter": "anthropic",
+      "name": "not-json",
+      "body": "<html><body>502 Bad Gateway</body></html>",
+      "parsed": {
+        "text": "",
+        "toolCalls": [],
+        "stop": "error",
+        "raw": null,
+        "errorMessage": "invalid-provider-response: $"
+      },
+      "resentAssistant": "null"
+    },
+    {
+      "adapter": "anthropic",
+      "name": "pretty-printed",
+      "body": "{\n  \"content\": [\n    {\n      \"type\": \"thinking\",\n      \"thinking\": \"\",\n      \"signature\": \"EqQBCgIYAhIM\"\n    },\n    {\n      \"type\": \"text\",\n      \"text\": \"Answer [[capabilities/wiki-pages]].\"\n    }\n  ],\n  \"stop_reason\": \"end_turn\"\n}\n",
+      "parsed": {
+        "text": "Answer [[capabilities/wiki-pages]].",
+        "toolCalls": [],
+        "stop": "end",
+        "raw": [
+          {
+            "type": "thinking",
+            "thinking": "",
+            "signature": "EqQBCgIYAhIM"
+          },
+          {
+            "type": "text",
+            "text": "Answer [[capabilities/wiki-pages]]."
+          }
+        ]
+      },
+      "resentAssistant": "[{\"type\":\"thinking\",\"thinking\":\"\",\"signature\":\"EqQBCgIYAhIM\"},{\"type\":\"text\",\"text\":\"Answer [[capabilities/wiki-pages]].\"}]"
+    },
+    {
+      "adapter": "anthropic",
+      "name": "escaped-unicode",
+      "body": "{\"content\":[{\"type\":\"text\",\"text\":\"Caf\\u00e9 \\ud83d\\ude80 \\u2028 \\\"quoted\\\" \\u003cb\\u003e\"},{\"type\":\"tool_use\",\"id\":\"toolu_04\",\"name\":\"get_concepts\",\"input\":{\"slugs\":[\"wiki/caf\\u00e9\"]}}],\"stop_reason\":\"tool_use\"}",
+      "parsed": {
+        "text": "Café 🚀   \"quoted\" <b>",
+        "toolCalls": [
+          {
+            "id": "toolu_04",
+            "name": "get_concepts",
+            "args": {
+              "slugs": [
+                "wiki/café"
+              ]
+            },
+            "argsInvalid": false
+          }
+        ],
+        "stop": "tool",
+        "raw": [
+          {
+            "type": "text",
+            "text": "Café 🚀   \"quoted\" <b>"
+          },
+          {
+            "type": "tool_use",
+            "id": "toolu_04",
+            "name": "get_concepts",
+            "input": {
+              "slugs": [
+                "wiki/café"
+              ]
+            }
+          }
+        ]
+      },
+      "resentAssistant": "[{\"type\":\"text\",\"text\":\"Café 🚀   \\\"quoted\\\" <b>\"},{\"type\":\"tool_use\",\"id\":\"toolu_04\",\"name\":\"get_concepts\",\"input\":{\"slugs\":[\"wiki/café\"]}}]"
+    },
+    {
+      "adapter": "anthropic",
+      "name": "float-argument",
+      "body": "{\"content\":[{\"type\":\"tool_use\",\"id\":\"toolu_05\",\"name\":\"list_concepts\",\"input\":{\"slugs\":[\"capabilities/wiki-pages\"],\"limit\":12.0,\"weight\":0.30000000000000004,\"tiny\":1e-7,\"big\":12345678901234567890,\"zero\":-0}}],\"stop_reason\":\"tool_use\"}",
+      "parsed": {
+        "text": "",
+        "toolCalls": [
+          {
+            "id": "toolu_05",
+            "name": "list_concepts",
+            "args": {
+              "slugs": [
+                "capabilities/wiki-pages"
+              ],
+              "limit": 12,
+              "weight": 0.30000000000000004,
+              "tiny": 1e-7,
+              "big": 12345678901234567000,
+              "zero": 0
+            },
+            "argsInvalid": false
+          }
+        ],
+        "stop": "tool",
+        "raw": [
+          {
+            "type": "tool_use",
+            "id": "toolu_05",
+            "name": "list_concepts",
+            "input": {
+              "slugs": [
+                "capabilities/wiki-pages"
+              ],
+              "limit": 12,
+              "weight": 0.30000000000000004,
+              "tiny": 1e-7,
+              "big": 12345678901234567000,
+              "zero": 0
+            }
+          }
+        ]
+      },
+      "resentAssistant": "[{\"type\":\"tool_use\",\"id\":\"toolu_05\",\"name\":\"list_concepts\",\"input\":{\"slugs\":[\"capabilities/wiki-pages\"],\"limit\":12,\"weight\":0.30000000000000004,\"tiny\":1e-7,\"big\":12345678901234567000,\"zero\":0}}]"
+    },
+    {
+      "adapter": "anthropic",
+      "name": "integer-like-keys",
+      "body": "{\"content\":[{\"type\":\"tool_use\",\"id\":\"toolu_06\",\"name\":\"patch_concept\",\"input\":{\"slug\":\"capabilities/wiki-pages\",\"patches\":{\"b\":1,\"2\":\"two\",\"1\":\"one\"}}}],\"stop_reason\":\"tool_use\"}",
+      "parsed": {
+        "text": "",
+        "toolCalls": [
+          {
+            "id": "toolu_06",
+            "name": "patch_concept",
+            "args": {
+              "slug": "capabilities/wiki-pages",
+              "patches": {
+                "1": "one",
+                "2": "two",
+                "b": 1
+              }
+            },
+            "argsInvalid": false
+          }
+        ],
+        "stop": "tool",
+        "raw": [
+          {
+            "type": "tool_use",
+            "id": "toolu_06",
+            "name": "patch_concept",
+            "input": {
+              "slug": "capabilities/wiki-pages",
+              "patches": {
+                "1": "one",
+                "2": "two",
+                "b": 1
+              }
+            }
+          }
+        ]
+      },
+      "resentAssistant": "[{\"type\":\"tool_use\",\"id\":\"toolu_06\",\"name\":\"patch_concept\",\"input\":{\"slug\":\"capabilities/wiki-pages\",\"patches\":{\"1\":\"one\",\"2\":\"two\",\"b\":1}}}]"
+    },
+    {
+      "adapter": "anthropic",
+      "name": "malformed-content",
+      "body": "{\"content\":[{\"type\":\"text\",\"text\":42}],\"stop_reason\":\"end_turn\"}",
+      "parsed": {
+        "text": "",
+        "toolCalls": [],
+        "stop": "error",
+        "raw": null,
+        "errorMessage": "invalid-provider-response: $.content"
+      },
+      "resentAssistant": "null"
+    },
+    {
+      "adapter": "openai",
+      "name": "plain-text",
+      "body": "{\"id\":\"chatcmpl-recorded\",\"object\":\"chat.completion\",\"model\":\"gpt-5.1\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"The agent reads before it answers [[capabilities/vault-conversation-agent]].\"},\"finish_reason\":\"stop\"}]}",
+      "parsed": {
+        "text": "The agent reads before it answers [[capabilities/vault-conversation-agent]].",
+        "toolCalls": [],
+        "stop": "end",
+        "raw": {
+          "role": "assistant",
+          "content": "The agent reads before it answers [[capabilities/vault-conversation-agent]]."
+        }
+      },
+      "resentAssistant": "{\"role\":\"assistant\",\"content\":\"The agent reads before it answers [[capabilities/vault-conversation-agent]].\"}"
+    },
+    {
+      "adapter": "openai",
+      "name": "one-tool-call",
+      "body": "{\"id\":\"chatcmpl-recorded\",\"object\":\"chat.completion\",\"model\":\"gpt-5.1\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"id\":\"call_get_concepts_1\",\"type\":\"function\",\"function\":{\"name\":\"get_concepts\",\"arguments\":\"{\\\"slugs\\\":[\\\"capabilities/vault-conversation-agent\\\",\\\"elements/llm-provider-adapter\\\"],\\\"body\\\":\\\"full\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}",
+      "parsed": {
+        "text": "",
+        "toolCalls": [
+          {
+            "id": "call_get_concepts_1",
+            "name": "get_concepts",
+            "args": {
+              "slugs": [
+                "capabilities/vault-conversation-agent",
+                "elements/llm-provider-adapter"
+              ],
+              "body": "full"
+            },
+            "argsInvalid": false
+          }
+        ],
+        "stop": "tool",
+        "raw": {
+          "role": "assistant",
+          "content": "",
+          "tool_calls": [
+            {
+              "id": "call_get_concepts_1",
+              "type": "function",
+              "function": {
+                "name": "get_concepts",
+                "arguments": "{\"slugs\":[\"capabilities/vault-conversation-agent\",\"elements/llm-provider-adapter\"],\"body\":\"full\"}"
+              }
+            }
+          ]
+        }
+      },
+      "resentAssistant": "{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"id\":\"call_get_concepts_1\",\"type\":\"function\",\"function\":{\"name\":\"get_concepts\",\"arguments\":\"{\\\"slugs\\\":[\\\"capabilities/vault-conversation-agent\\\",\\\"elements/llm-provider-adapter\\\"],\\\"body\\\":\\\"full\\\"}\"}}]}"
+    },
+    {
+      "adapter": "openai",
+      "name": "several-tool-calls",
+      "body": "{\"id\":\"chatcmpl-recorded\",\"object\":\"chat.completion\",\"model\":\"gpt-5.1\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"Reading two.\",\"tool_calls\":[{\"id\":\"call_get_concepts_1\",\"type\":\"function\",\"function\":{\"name\":\"get_concepts\",\"arguments\":\"{\\\"slugs\\\":[\\\"capabilities/vault-conversation-agent\\\",\\\"elements/llm-provider-adapter\\\"],\\\"body\\\":\\\"full\\\"}\"}},{\"id\":\"call_backlinks_2\",\"type\":\"function\",\"function\":{\"name\":\"find_backlinks\",\"arguments\":\"{\\\"slug\\\":\\\"elements/llm-provider-adapter\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}",
+      "parsed": {
+        "text": "Reading two.",
+        "toolCalls": [
+          {
+            "id": "call_get_concepts_1",
+            "name": "get_concepts",
+            "args": {
+              "slugs": [
+                "capabilities/vault-conversation-agent",
+                "elements/llm-provider-adapter"
+              ],
+              "body": "full"
+            },
+            "argsInvalid": false
+          },
+          {
+            "id": "call_backlinks_2",
+            "name": "find_backlinks",
+            "args": {
+              "slug": "elements/llm-provider-adapter"
+            },
+            "argsInvalid": false
+          }
+        ],
+        "stop": "tool",
+        "raw": {
+          "role": "assistant",
+          "content": "Reading two.",
+          "tool_calls": [
+            {
+              "id": "call_get_concepts_1",
+              "type": "function",
+              "function": {
+                "name": "get_concepts",
+                "arguments": "{\"slugs\":[\"capabilities/vault-conversation-agent\",\"elements/llm-provider-adapter\"],\"body\":\"full\"}"
+              }
+            },
+            {
+              "id": "call_backlinks_2",
+              "type": "function",
+              "function": {
+                "name": "find_backlinks",
+                "arguments": "{\"slug\":\"elements/llm-provider-adapter\"}"
+              }
+            }
+          ]
+        }
+      },
+      "resentAssistant": "{\"role\":\"assistant\",\"content\":\"Reading two.\",\"tool_calls\":[{\"id\":\"call_get_concepts_1\",\"type\":\"function\",\"function\":{\"name\":\"get_concepts\",\"arguments\":\"{\\\"slugs\\\":[\\\"capabilities/vault-conversation-agent\\\",\\\"elements/llm-provider-adapter\\\"],\\\"body\\\":\\\"full\\\"}\"}},{\"id\":\"call_backlinks_2\",\"type\":\"function\",\"function\":{\"name\":\"find_backlinks\",\"arguments\":\"{\\\"slug\\\":\\\"elements/llm-provider-adapter\\\"}\"}}]}"
+    },
+    {
+      "adapter": "openai",
+      "name": "missing-id",
+      "body": "{\"choices\":[{\"message\":{\"role\":\"assistant\",\"content\":null,\"tool_calls\":[{\"type\":\"function\",\"function\":{\"name\":\"get_concepts\",\"arguments\":\"{\\\"slugs\\\":[\\\"capabilities/wiki-pages\\\"]}\"}},{\"id\":\"\",\"type\":\"function\",\"function\":{\"name\":\"find_backlinks\",\"arguments\":\"\"}}]},\"finish_reason\":\"tool_calls\"}]}",
+      "parsed": {
+        "text": "",
+        "toolCalls": [
+          {
+            "id": "o0",
+            "name": "get_concepts",
+            "args": {
+              "slugs": [
+                "capabilities/wiki-pages"
+              ]
+            },
+            "argsInvalid": false
+          },
+          {
+            "id": "o1",
+            "name": "find_backlinks",
+            "args": {},
+            "argsInvalid": false
+          }
+        ],
+        "stop": "tool",
+        "raw": {
+          "role": "assistant",
+          "content": null,
+          "tool_calls": [
+            {
+              "type": "function",
+              "function": {
+                "name": "get_concepts",
+                "arguments": "{\"slugs\":[\"capabilities/wiki-pages\"]}"
+              }
+            },
+            {
+              "id": "",
+              "type": "function",
+              "function": {
+                "name": "find_backlinks",
+                "arguments": ""
+              }
+            }
+          ]
+        }
+      },
+      "resentAssistant": "{\"role\":\"assistant\",\"content\":null,\"tool_calls\":[{\"type\":\"function\",\"function\":{\"name\":\"get_concepts\",\"arguments\":\"{\\\"slugs\\\":[\\\"capabilities/wiki-pages\\\"]}\"}},{\"id\":\"\",\"type\":\"function\",\"function\":{\"name\":\"find_backlinks\",\"arguments\":\"\"}}]}"
+    },
+    {
+      "adapter": "openai",
+      "name": "arguments-not-json",
+      "body": "{\"choices\":[{\"message\":{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"id\":\"call_bad\",\"type\":\"function\",\"function\":{\"name\":\"get_concepts\",\"arguments\":\"{\\\"slugs\\\":\"}},{\"id\":\"call_obj\",\"type\":\"function\",\"function\":{\"name\":\"find_backlinks\",\"arguments\":{\"slug\":\"x\"}}}]},\"finish_reason\":\"tool_calls\"}]}",
+      "parsed": {
+        "text": "",
+        "toolCalls": [
+          {
+            "id": "call_bad",
+            "name": "get_concepts",
+            "args": {},
+            "argsInvalid": true
+          },
+          {
+            "id": "call_obj",
+            "name": "find_backlinks",
+            "args": {},
+            "argsInvalid": true
+          }
+        ],
+        "stop": "tool",
+        "raw": {
+          "role": "assistant",
+          "content": "",
+          "tool_calls": [
+            {
+              "id": "call_bad",
+              "type": "function",
+              "function": {
+                "name": "get_concepts",
+                "arguments": "{\"slugs\":"
+              }
+            },
+            {
+              "id": "call_obj",
+              "type": "function",
+              "function": {
+                "name": "find_backlinks",
+                "arguments": {
+                  "slug": "x"
+                }
+              }
+            }
+          ]
+        }
+      },
+      "resentAssistant": "{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"id\":\"call_bad\",\"type\":\"function\",\"function\":{\"name\":\"get_concepts\",\"arguments\":\"{\\\"slugs\\\":\"}},{\"id\":\"call_obj\",\"type\":\"function\",\"function\":{\"name\":\"find_backlinks\",\"arguments\":{\"slug\":\"x\"}}}]}"
+    },
+    {
+      "adapter": "openai",
+      "name": "vendor-error-in-200",
+      "body": "{\"error\":{\"message\":\"The server had an error while processing your request. Sorry about that!\",\"type\":\"server_error\",\"code\":null}}",
+      "parsed": {
+        "text": "",
+        "toolCalls": [],
+        "stop": "error",
+        "raw": null,
+        "errorMessage": "The server had an error while processing your request. Sorry about that!"
+      },
+      "resentAssistant": "null"
+    },
+    {
+      "adapter": "openai",
+      "name": "refusal",
+      "body": "{\"choices\":[{\"message\":{\"role\":\"assistant\",\"content\":\"\",\"refusal\":\"I can't help with that.\"},\"finish_reason\":\"content_filter\"}]}",
+      "parsed": {
+        "text": "",
+        "toolCalls": [],
+        "stop": "refusal",
+        "raw": {
+          "role": "assistant",
+          "content": "",
+          "refusal": "I can't help with that."
+        }
+      },
+      "resentAssistant": "{\"role\":\"assistant\",\"content\":\"\",\"refusal\":\"I can't help with that.\"}"
+    },
+    {
+      "adapter": "openai",
+      "name": "not-json",
+      "body": "upstream connect error or disconnect/reset before headers",
+      "parsed": {
+        "text": "",
+        "toolCalls": [],
+        "stop": "error",
+        "raw": null,
+        "errorMessage": "invalid-provider-response: $"
+      },
+      "resentAssistant": "null"
+    },
+    {
+      "adapter": "openai",
+      "name": "pretty-printed",
+      "body": "{\n  \"choices\": [\n    {\n      \"index\": 0,\n      \"message\": {\n        \"role\": \"assistant\",\n        \"content\": \"Answer [[capabilities/wiki-pages]].\"\n      },\n      \"finish_reason\": \"stop\"\n    }\n  ]\n}\n",
+      "parsed": {
+        "text": "Answer [[capabilities/wiki-pages]].",
+        "toolCalls": [],
+        "stop": "end",
+        "raw": {
+          "role": "assistant",
+          "content": "Answer [[capabilities/wiki-pages]]."
+        }
+      },
+      "resentAssistant": "{\"role\":\"assistant\",\"content\":\"Answer [[capabilities/wiki-pages]].\"}"
+    },
+    {
+      "adapter": "openai",
+      "name": "escaped-unicode",
+      "body": "{\"choices\":[{\"message\":{\"role\":\"assistant\",\"content\":\"Caf\\u00e9 \\ud83d\\ude80 \\u2028 \\\"quoted\\\" \\u003cb\\u003e\",\"tool_calls\":[{\"id\":\"call_u\",\"type\":\"function\",\"function\":{\"name\":\"get_concepts\",\"arguments\":\"{\\\"slugs\\\":[\\\"wiki/caf\\\\u00e9\\\"]}\"}}]},\"finish_reason\":\"tool_calls\"}]}",
+      "parsed": {
+        "text": "Café 🚀   \"quoted\" <b>",
+        "toolCalls": [
+          {
+            "id": "call_u",
+            "name": "get_concepts",
+            "args": {
+              "slugs": [
+                "wiki/café"
+              ]
+            },
+            "argsInvalid": false
+          }
+        ],
+        "stop": "tool",
+        "raw": {
+          "role": "assistant",
+          "content": "Café 🚀   \"quoted\" <b>",
+          "tool_calls": [
+            {
+              "id": "call_u",
+              "type": "function",
+              "function": {
+                "name": "get_concepts",
+                "arguments": "{\"slugs\":[\"wiki/caf\\u00e9\"]}"
+              }
+            }
+          ]
+        }
+      },
+      "resentAssistant": "{\"role\":\"assistant\",\"content\":\"Café 🚀   \\\"quoted\\\" <b>\",\"tool_calls\":[{\"id\":\"call_u\",\"type\":\"function\",\"function\":{\"name\":\"get_concepts\",\"arguments\":\"{\\\"slugs\\\":[\\\"wiki/caf\\\\u00e9\\\"]}\"}}]}"
+    },
+    {
+      "adapter": "openai",
+      "name": "float-argument",
+      "body": "{\"choices\":[{\"message\":{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"id\":\"call_f\",\"type\":\"function\",\"function\":{\"name\":\"list_concepts\",\"arguments\":\"{\\\"slugs\\\":[\\\"capabilities/wiki-pages\\\"],\\\"limit\\\":12.0,\\\"weight\\\":0.30000000000000004,\\\"tiny\\\":1e-7,\\\"big\\\":12345678901234567890,\\\"zero\\\":-0}\"}}]},\"finish_reason\":\"tool_calls\"}]}",
+      "parsed": {
+        "text": "",
+        "toolCalls": [
+          {
+            "id": "call_f",
+            "name": "list_concepts",
+            "args": {
+              "slugs": [
+                "capabilities/wiki-pages"
+              ],
+              "limit": 12,
+              "weight": 0.30000000000000004,
+              "tiny": 1e-7,
+              "big": 12345678901234567000,
+              "zero": 0
+            },
+            "argsInvalid": false
+          }
+        ],
+        "stop": "tool",
+        "raw": {
+          "role": "assistant",
+          "content": "",
+          "tool_calls": [
+            {
+              "id": "call_f",
+              "type": "function",
+              "function": {
+                "name": "list_concepts",
+                "arguments": "{\"slugs\":[\"capabilities/wiki-pages\"],\"limit\":12.0,\"weight\":0.30000000000000004,\"tiny\":1e-7,\"big\":12345678901234567890,\"zero\":-0}"
+              }
+            }
+          ]
+        }
+      },
+      "resentAssistant": "{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"id\":\"call_f\",\"type\":\"function\",\"function\":{\"name\":\"list_concepts\",\"arguments\":\"{\\\"slugs\\\":[\\\"capabilities/wiki-pages\\\"],\\\"limit\\\":12.0,\\\"weight\\\":0.30000000000000004,\\\"tiny\\\":1e-7,\\\"big\\\":12345678901234567890,\\\"zero\\\":-0}\"}}]}"
+    },
+    {
+      "adapter": "openai",
+      "name": "integer-like-keys",
+      "body": "{\"choices\":[{\"message\":{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"id\":\"call_k\",\"type\":\"function\",\"function\":{\"name\":\"patch_concept\",\"arguments\":\"{\\\"slug\\\":\\\"capabilities/wiki-pages\\\",\\\"patches\\\":{\\\"b\\\":1,\\\"2\\\":\\\"two\\\",\\\"1\\\":\\\"one\\\"}}\"}}],\"extra\":{\"b\":1,\"2\":\"two\",\"1\":\"one\"}},\"finish_reason\":\"tool_calls\"}]}",
+      "parsed": {
+        "text": "",
+        "toolCalls": [
+          {
+            "id": "call_k",
+            "name": "patch_concept",
+            "args": {
+              "slug": "capabilities/wiki-pages",
+              "patches": {
+                "1": "one",
+                "2": "two",
+                "b": 1
+              }
+            },
+            "argsInvalid": false
+          }
+        ],
+        "stop": "tool",
+        "raw": {
+          "role": "assistant",
+          "content": "",
+          "tool_calls": [
+            {
+              "id": "call_k",
+              "type": "function",
+              "function": {
+                "name": "patch_concept",
+                "arguments": "{\"slug\":\"capabilities/wiki-pages\",\"patches\":{\"b\":1,\"2\":\"two\",\"1\":\"one\"}}"
+              }
+            }
+          ],
+          "extra": {
+            "1": "one",
+            "2": "two",
+            "b": 1
+          }
+        }
+      },
+      "resentAssistant": "{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"id\":\"call_k\",\"type\":\"function\",\"function\":{\"name\":\"patch_concept\",\"arguments\":\"{\\\"slug\\\":\\\"capabilities/wiki-pages\\\",\\\"patches\\\":{\\\"b\\\":1,\\\"2\\\":\\\"two\\\",\\\"1\\\":\\\"one\\\"}}\"}}],\"extra\":{\"1\":\"one\",\"2\":\"two\",\"b\":1}}"
+    },
+    {
+      "adapter": "openai",
+      "name": "malformed-content",
+      "body": "{\"choices\":[{\"message\":{\"role\":\"assistant\",\"content\":[\"parts\"]},\"finish_reason\":\"stop\"}]}",
+      "parsed": {
+        "text": "",
+        "toolCalls": [],
+        "stop": "error",
+        "raw": null,
+        "errorMessage": "invalid-provider-response: $.choices[0].message.content"
+      },
+      "resentAssistant": "null"
+    },
+    {
+      "adapter": "gemini",
+      "name": "plain-text",
+      "body": "{\"candidates\":[{\"content\":{\"role\":\"model\",\"parts\":[{\"text\":\"The agent reads before it answers [[capabilities/vault-conversation-agent]].\"}]},\"finishReason\":\"STOP\"}],\"usageMetadata\":{\"promptTokenCount\":18240,\"candidatesTokenCount\":96}}",
+      "parsed": {
+        "text": "The agent reads before it answers [[capabilities/vault-conversation-agent]].",
+        "toolCalls": [],
+        "stop": "end",
+        "raw": {
+          "role": "model",
+          "parts": [
+            {
+              "text": "The agent reads before it answers [[capabilities/vault-conversation-agent]]."
+            }
+          ]
+        }
+      },
+      "resentAssistant": "{\"role\":\"model\",\"parts\":[{\"text\":\"The agent reads before it answers [[capabilities/vault-conversation-agent]].\"}]}"
+    },
+    {
+      "adapter": "gemini",
+      "name": "one-tool-call",
+      "body": "{\"candidates\":[{\"content\":{\"role\":\"model\",\"parts\":[{\"functionCall\":{\"name\":\"get_concepts\",\"args\":{\"slugs\":[\"capabilities/vault-conversation-agent\",\"elements/llm-provider-adapter\"],\"body\":\"full\"}}}]},\"finishReason\":\"STOP\"}],\"usageMetadata\":{\"promptTokenCount\":18240,\"candidatesTokenCount\":96}}",
+      "parsed": {
+        "text": "",
+        "toolCalls": [
+          {
+            "id": "g0",
+            "name": "get_concepts",
+            "args": {
+              "slugs": [
+                "capabilities/vault-conversation-agent",
+                "elements/llm-provider-adapter"
+              ],
+              "body": "full"
+            },
+            "argsInvalid": false
+          }
+        ],
+        "stop": "tool",
+        "raw": {
+          "role": "model",
+          "parts": [
+            {
+              "functionCall": {
+                "name": "get_concepts",
+                "args": {
+                  "slugs": [
+                    "capabilities/vault-conversation-agent",
+                    "elements/llm-provider-adapter"
+                  ],
+                  "body": "full"
+                }
+              }
+            }
+          ]
+        }
+      },
+      "resentAssistant": "{\"role\":\"model\",\"parts\":[{\"functionCall\":{\"name\":\"get_concepts\",\"args\":{\"slugs\":[\"capabilities/vault-conversation-agent\",\"elements/llm-provider-adapter\"],\"body\":\"full\"}}}]}"
+    },
+    {
+      "adapter": "gemini",
+      "name": "several-tool-calls",
+      "body": "{\"candidates\":[{\"content\":{\"role\":\"model\",\"parts\":[{\"text\":\"Reading two.\"},{\"functionCall\":{\"name\":\"get_concepts\",\"args\":{\"slugs\":[\"capabilities/vault-conversation-agent\",\"elements/llm-provider-adapter\"],\"body\":\"full\"}}},{\"functionCall\":{\"name\":\"find_backlinks\",\"args\":{\"slug\":\"elements/llm-provider-adapter\"}}}]},\"finishReason\":\"STOP\"}],\"usageMetadata\":{\"promptTokenCount\":18240,\"candidatesTokenCount\":96}}",
+      "parsed": {
+        "text": "Reading two.",
+        "toolCalls": [
+          {
+            "id": "g0",
+            "name": "get_concepts",
+            "args": {
+              "slugs": [
+                "capabilities/vault-conversation-agent",
+                "elements/llm-provider-adapter"
+              ],
+              "body": "full"
+            },
+            "argsInvalid": false
+          },
+          {
+            "id": "g1",
+            "name": "find_backlinks",
+            "args": {
+              "slug": "elements/llm-provider-adapter"
+            },
+            "argsInvalid": false
+          }
+        ],
+        "stop": "tool",
+        "raw": {
+          "role": "model",
+          "parts": [
+            {
+              "text": "Reading two."
+            },
+            {
+              "functionCall": {
+                "name": "get_concepts",
+                "args": {
+                  "slugs": [
+                    "capabilities/vault-conversation-agent",
+                    "elements/llm-provider-adapter"
+                  ],
+                  "body": "full"
+                }
+              }
+            },
+            {
+              "functionCall": {
+                "name": "find_backlinks",
+                "args": {
+                  "slug": "elements/llm-provider-adapter"
+                }
+              }
+            }
+          ]
+        }
+      },
+      "resentAssistant": "{\"role\":\"model\",\"parts\":[{\"text\":\"Reading two.\"},{\"functionCall\":{\"name\":\"get_concepts\",\"args\":{\"slugs\":[\"capabilities/vault-conversation-agent\",\"elements/llm-provider-adapter\"],\"body\":\"full\"}}},{\"functionCall\":{\"name\":\"find_backlinks\",\"args\":{\"slug\":\"elements/llm-provider-adapter\"}}}]}"
+    },
+    {
+      "adapter": "gemini",
+      "name": "missing-id",
+      "body": "{\"candidates\":[{\"content\":{\"role\":\"model\",\"parts\":[{\"functionCall\":{\"name\":\"get_concepts\"}}]},\"finishReason\":\"STOP\"}]}",
+      "parsed": {
+        "text": "",
+        "toolCalls": [
+          {
+            "id": "g0",
+            "name": "get_concepts",
+            "args": {},
+            "argsInvalid": false
+          }
+        ],
+        "stop": "tool",
+        "raw": {
+          "role": "model",
+          "parts": [
+            {
+              "functionCall": {
+                "name": "get_concepts"
+              }
+            }
+          ]
+        }
+      },
+      "resentAssistant": "{\"role\":\"model\",\"parts\":[{\"functionCall\":{\"name\":\"get_concepts\"}}]}"
+    },
+    {
+      "adapter": "gemini",
+      "name": "arguments-not-json",
+      "body": "{\"candidates\":[{\"content\":{\"role\":\"model\",\"parts\":[{\"functionCall\":{\"name\":\"get_concepts\",\"args\":\"{\\\"slugs\\\":\"}}]},\"finishReason\":\"STOP\"}]}",
+      "parsed": {
+        "text": "",
+        "toolCalls": [
+          {
+            "id": "g0",
+            "name": "get_concepts",
+            "args": "{\"slugs\":",
+            "argsInvalid": false
+          }
+        ],
+        "stop": "tool",
+        "raw": {
+          "role": "model",
+          "parts": [
+            {
+              "functionCall": {
+                "name": "get_concepts",
+                "args": "{\"slugs\":"
+              }
+            }
+          ]
+        }
+      },
+      "resentAssistant": "{\"role\":\"model\",\"parts\":[{\"functionCall\":{\"name\":\"get_concepts\",\"args\":\"{\\\"slugs\\\":\"}}]}"
+    },
+    {
+      "adapter": "gemini",
+      "name": "vendor-error-in-200",
+      "body": "{\"error\":{\"code\":503,\"message\":\"The model is overloaded. Please try again later.\",\"status\":\"UNAVAILABLE\"}}",
+      "parsed": {
+        "text": "",
+        "toolCalls": [],
+        "stop": "error",
+        "raw": null,
+        "errorMessage": "The model is overloaded. Please try again later."
+      },
+      "resentAssistant": "null"
+    },
+    {
+      "adapter": "gemini",
+      "name": "refusal",
+      "body": "{\"promptFeedback\":{\"blockReason\":\"SAFETY\"}}",
+      "parsed": {
+        "text": "",
+        "toolCalls": [],
+        "stop": "refusal",
+        "raw": null,
+        "errorMessage": "SAFETY"
+      },
+      "resentAssistant": "null"
+    },
+    {
+      "adapter": "gemini",
+      "name": "refusal-in-candidate",
+      "body": "{\"candidates\":[{\"content\":{\"role\":\"model\",\"parts\":[]},\"finishReason\":\"SAFETY\"}]}",
+      "parsed": {
+        "text": "",
+        "toolCalls": [],
+        "stop": "refusal",
+        "raw": {
+          "role": "model",
+          "parts": []
+        },
+        "errorMessage": "SAFETY"
+      },
+      "resentAssistant": "{\"role\":\"model\",\"parts\":[]}"
+    },
+    {
+      "adapter": "gemini",
+      "name": "not-json",
+      "body": "",
+      "parsed": {
+        "text": "",
+        "toolCalls": [],
+        "stop": "error",
+        "raw": null,
+        "errorMessage": "invalid-provider-response: $"
+      },
+      "resentAssistant": "null"
+    },
+    {
+      "adapter": "gemini",
+      "name": "pretty-printed",
+      "body": "{\n  \"candidates\": [\n    {\n      \"content\": {\n        \"parts\": [\n          {\n            \"text\": \"Answer [[capabilities/wiki-pages]].\"\n          },\n          {\n            \"functionCall\": {\n              \"name\": \"find_backlinks\",\n              \"args\": {\n                \"slug\": \"capabilities/wiki-pages\"\n              }\n            }\n          }\n        ],\n        \"role\": \"model\"\n      },\n      \"finishReason\": \"STOP\",\n      \"index\": 0\n    }\n  ],\n  \"usageMetadata\": {\n    \"promptTokenCount\": 18240\n  },\n  \"modelVersion\": \"gemini-2.5-pro\"\n}\n",
+      "parsed": {
+        "text": "Answer [[capabilities/wiki-pages]].",
+        "toolCalls": [
+          {
+            "id": "g0",
+            "name": "find_backlinks",
+            "args": {
+              "slug": "capabilities/wiki-pages"
+            },
+            "argsInvalid": false
+          }
+        ],
+        "stop": "tool",
+        "raw": {
+          "parts": [
+            {
+              "text": "Answer [[capabilities/wiki-pages]]."
+            },
+            {
+              "functionCall": {
+                "name": "find_backlinks",
+                "args": {
+                  "slug": "capabilities/wiki-pages"
+                }
+              }
+            }
+          ],
+          "role": "model"
+        }
+      },
+      "resentAssistant": "{\"parts\":[{\"text\":\"Answer [[capabilities/wiki-pages]].\"},{\"functionCall\":{\"name\":\"find_backlinks\",\"args\":{\"slug\":\"capabilities/wiki-pages\"}}}],\"role\":\"model\"}"
+    },
+    {
+      "adapter": "gemini",
+      "name": "escaped-unicode",
+      "body": "{\"candidates\":[{\"content\":{\"role\":\"model\",\"parts\":[{\"text\":\"Caf\\u00e9 \\ud83d\\ude80 \\u2028 \\\"quoted\\\" \\u003cb\\u003e\"},{\"functionCall\":{\"name\":\"get_concepts\",\"args\":{\"slugs\":[\"wiki/caf\\u00e9\"]}}}]},\"finishReason\":\"STOP\"}]}",
+      "parsed": {
+        "text": "Café 🚀   \"quoted\" <b>",
+        "toolCalls": [
+          {
+            "id": "g0",
+            "name": "get_concepts",
+            "args": {
+              "slugs": [
+                "wiki/café"
+              ]
+            },
+            "argsInvalid": false
+          }
+        ],
+        "stop": "tool",
+        "raw": {
+          "role": "model",
+          "parts": [
+            {
+              "text": "Café 🚀   \"quoted\" <b>"
+            },
+            {
+              "functionCall": {
+                "name": "get_concepts",
+                "args": {
+                  "slugs": [
+                    "wiki/café"
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      },
+      "resentAssistant": "{\"role\":\"model\",\"parts\":[{\"text\":\"Café 🚀   \\\"quoted\\\" <b>\"},{\"functionCall\":{\"name\":\"get_concepts\",\"args\":{\"slugs\":[\"wiki/café\"]}}}]}"
+    },
+    {
+      "adapter": "gemini",
+      "name": "float-argument",
+      "body": "{\"candidates\":[{\"content\":{\"role\":\"model\",\"parts\":[{\"functionCall\":{\"name\":\"list_concepts\",\"args\":{\"slugs\":[\"capabilities/wiki-pages\"],\"limit\":12.0,\"weight\":0.30000000000000004,\"tiny\":1e-7,\"big\":12345678901234567890,\"zero\":-0}}}]},\"finishReason\":\"STOP\"}]}",
+      "parsed": {
+        "text": "",
+        "toolCalls": [
+          {
+            "id": "g0",
+            "name": "list_concepts",
+            "args": {
+              "slugs": [
+                "capabilities/wiki-pages"
+              ],
+              "limit": 12,
+              "weight": 0.30000000000000004,
+              "tiny": 1e-7,
+              "big": 12345678901234567000,
+              "zero": 0
+            },
+            "argsInvalid": false
+          }
+        ],
+        "stop": "tool",
+        "raw": {
+          "role": "model",
+          "parts": [
+            {
+              "functionCall": {
+                "name": "list_concepts",
+                "args": {
+                  "slugs": [
+                    "capabilities/wiki-pages"
+                  ],
+                  "limit": 12,
+                  "weight": 0.30000000000000004,
+                  "tiny": 1e-7,
+                  "big": 12345678901234567000,
+                  "zero": 0
+                }
+              }
+            }
+          ]
+        }
+      },
+      "resentAssistant": "{\"role\":\"model\",\"parts\":[{\"functionCall\":{\"name\":\"list_concepts\",\"args\":{\"slugs\":[\"capabilities/wiki-pages\"],\"limit\":12,\"weight\":0.30000000000000004,\"tiny\":1e-7,\"big\":12345678901234567000,\"zero\":0}}}]}"
+    },
+    {
+      "adapter": "gemini",
+      "name": "integer-like-keys",
+      "body": "{\"candidates\":[{\"content\":{\"role\":\"model\",\"parts\":[{\"functionCall\":{\"name\":\"patch_concept\",\"args\":{\"slug\":\"capabilities/wiki-pages\",\"patches\":{\"b\":1,\"2\":\"two\",\"1\":\"one\"}}}}]},\"finishReason\":\"STOP\"}]}",
+      "parsed": {
+        "text": "",
+        "toolCalls": [
+          {
+            "id": "g0",
+            "name": "patch_concept",
+            "args": {
+              "slug": "capabilities/wiki-pages",
+              "patches": {
+                "1": "one",
+                "2": "two",
+                "b": 1
+              }
+            },
+            "argsInvalid": false
+          }
+        ],
+        "stop": "tool",
+        "raw": {
+          "role": "model",
+          "parts": [
+            {
+              "functionCall": {
+                "name": "patch_concept",
+                "args": {
+                  "slug": "capabilities/wiki-pages",
+                  "patches": {
+                    "1": "one",
+                    "2": "two",
+                    "b": 1
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      "resentAssistant": "{\"role\":\"model\",\"parts\":[{\"functionCall\":{\"name\":\"patch_concept\",\"args\":{\"slug\":\"capabilities/wiki-pages\",\"patches\":{\"1\":\"one\",\"2\":\"two\",\"b\":1}}}}]}"
+    },
+    {
+      "adapter": "gemini",
+      "name": "malformed-content",
+      "body": "{\"candidates\":[{\"content\":{\"role\":\"model\",\"parts\":{\"text\":\"not a list\"}}}]}",
+      "parsed": {
+        "text": "",
+        "toolCalls": [],
+        "stop": "error",
+        "raw": null,
+        "errorMessage": "invalid-provider-response: $.candidates[0].content.parts"
+      },
+      "resentAssistant": "null"
+    },
+    {
+      "adapter": "local",
+      "name": "plain-text",
+      "body": "{\"id\":\"chatcmpl-recorded\",\"object\":\"chat.completion\",\"model\":\"qwen3:8b\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"The agent reads before it answers [[capabilities/vault-conversation-agent]].\"},\"finish_reason\":\"stop\"}]}",
+      "parsed": {
+        "text": "The agent reads before it answers [[capabilities/vault-conversation-agent]].",
+        "toolCalls": [],
+        "stop": "end",
+        "raw": {
+          "role": "assistant",
+          "content": "The agent reads before it answers [[capabilities/vault-conversation-agent]]."
+        }
+      },
+      "resentAssistant": "{\"role\":\"assistant\",\"content\":\"The agent reads before it answers [[capabilities/vault-conversation-agent]].\"}"
+    },
+    {
+      "adapter": "local",
+      "name": "one-tool-call",
+      "body": "{\"id\":\"chatcmpl-recorded\",\"object\":\"chat.completion\",\"model\":\"qwen3:8b\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"id\":\"call_get_concepts_1\",\"type\":\"function\",\"function\":{\"name\":\"get_concepts\",\"arguments\":\"{\\\"slugs\\\":[\\\"capabilities/vault-conversation-agent\\\",\\\"elements/llm-provider-adapter\\\"],\\\"body\\\":\\\"full\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}",
+      "parsed": {
+        "text": "",
+        "toolCalls": [
+          {
+            "id": "call_get_concepts_1",
+            "name": "get_concepts",
+            "args": {
+              "slugs": [
+                "capabilities/vault-conversation-agent",
+                "elements/llm-provider-adapter"
+              ],
+              "body": "full"
+            },
+            "argsInvalid": false
+          }
+        ],
+        "stop": "tool",
+        "raw": {
+          "role": "assistant",
+          "content": "",
+          "tool_calls": [
+            {
+              "id": "call_get_concepts_1",
+              "type": "function",
+              "function": {
+                "name": "get_concepts",
+                "arguments": "{\"slugs\":[\"capabilities/vault-conversation-agent\",\"elements/llm-provider-adapter\"],\"body\":\"full\"}"
+              }
+            }
+          ]
+        }
+      },
+      "resentAssistant": "{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"id\":\"call_get_concepts_1\",\"type\":\"function\",\"function\":{\"name\":\"get_concepts\",\"arguments\":\"{\\\"slugs\\\":[\\\"capabilities/vault-conversation-agent\\\",\\\"elements/llm-provider-adapter\\\"],\\\"body\\\":\\\"full\\\"}\"}}]}"
+    },
+    {
+      "adapter": "local",
+      "name": "several-tool-calls",
+      "body": "{\"id\":\"chatcmpl-recorded\",\"object\":\"chat.completion\",\"model\":\"qwen3:8b\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"Reading two.\",\"tool_calls\":[{\"id\":\"call_get_concepts_1\",\"type\":\"function\",\"function\":{\"name\":\"get_concepts\",\"arguments\":\"{\\\"slugs\\\":[\\\"capabilities/vault-conversation-agent\\\",\\\"elements/llm-provider-adapter\\\"],\\\"body\\\":\\\"full\\\"}\"}},{\"id\":\"call_backlinks_2\",\"type\":\"function\",\"function\":{\"name\":\"find_backlinks\",\"arguments\":\"{\\\"slug\\\":\\\"elements/llm-provider-adapter\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}",
+      "parsed": {
+        "text": "Reading two.",
+        "toolCalls": [
+          {
+            "id": "call_get_concepts_1",
+            "name": "get_concepts",
+            "args": {
+              "slugs": [
+                "capabilities/vault-conversation-agent",
+                "elements/llm-provider-adapter"
+              ],
+              "body": "full"
+            },
+            "argsInvalid": false
+          },
+          {
+            "id": "call_backlinks_2",
+            "name": "find_backlinks",
+            "args": {
+              "slug": "elements/llm-provider-adapter"
+            },
+            "argsInvalid": false
+          }
+        ],
+        "stop": "tool",
+        "raw": {
+          "role": "assistant",
+          "content": "Reading two.",
+          "tool_calls": [
+            {
+              "id": "call_get_concepts_1",
+              "type": "function",
+              "function": {
+                "name": "get_concepts",
+                "arguments": "{\"slugs\":[\"capabilities/vault-conversation-agent\",\"elements/llm-provider-adapter\"],\"body\":\"full\"}"
+              }
+            },
+            {
+              "id": "call_backlinks_2",
+              "type": "function",
+              "function": {
+                "name": "find_backlinks",
+                "arguments": "{\"slug\":\"elements/llm-provider-adapter\"}"
+              }
+            }
+          ]
+        }
+      },
+      "resentAssistant": "{\"role\":\"assistant\",\"content\":\"Reading two.\",\"tool_calls\":[{\"id\":\"call_get_concepts_1\",\"type\":\"function\",\"function\":{\"name\":\"get_concepts\",\"arguments\":\"{\\\"slugs\\\":[\\\"capabilities/vault-conversation-agent\\\",\\\"elements/llm-provider-adapter\\\"],\\\"body\\\":\\\"full\\\"}\"}},{\"id\":\"call_backlinks_2\",\"type\":\"function\",\"function\":{\"name\":\"find_backlinks\",\"arguments\":\"{\\\"slug\\\":\\\"elements/llm-provider-adapter\\\"}\"}}]}"
+    },
+    {
+      "adapter": "local",
+      "name": "missing-id",
+      "body": "{\"choices\":[{\"message\":{\"role\":\"assistant\",\"content\":null,\"tool_calls\":[{\"type\":\"function\",\"function\":{\"name\":\"get_concepts\",\"arguments\":\"{\\\"slugs\\\":[\\\"capabilities/wiki-pages\\\"]}\"}},{\"id\":\"\",\"type\":\"function\",\"function\":{\"name\":\"find_backlinks\",\"arguments\":\"\"}}]},\"finish_reason\":\"tool_calls\"}]}",
+      "parsed": {
+        "text": "",
+        "toolCalls": [
+          {
+            "id": "o0",
+            "name": "get_concepts",
+            "args": {
+              "slugs": [
+                "capabilities/wiki-pages"
+              ]
+            },
+            "argsInvalid": false
+          },
+          {
+            "id": "o1",
+            "name": "find_backlinks",
+            "args": {},
+            "argsInvalid": false
+          }
+        ],
+        "stop": "tool",
+        "raw": {
+          "role": "assistant",
+          "content": null,
+          "tool_calls": [
+            {
+              "type": "function",
+              "function": {
+                "name": "get_concepts",
+                "arguments": "{\"slugs\":[\"capabilities/wiki-pages\"]}"
+              }
+            },
+            {
+              "id": "",
+              "type": "function",
+              "function": {
+                "name": "find_backlinks",
+                "arguments": ""
+              }
+            }
+          ]
+        }
+      },
+      "resentAssistant": "{\"role\":\"assistant\",\"content\":null,\"tool_calls\":[{\"type\":\"function\",\"function\":{\"name\":\"get_concepts\",\"arguments\":\"{\\\"slugs\\\":[\\\"capabilities/wiki-pages\\\"]}\"}},{\"id\":\"\",\"type\":\"function\",\"function\":{\"name\":\"find_backlinks\",\"arguments\":\"\"}}]}"
+    },
+    {
+      "adapter": "local",
+      "name": "arguments-not-json",
+      "body": "{\"choices\":[{\"message\":{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"id\":\"call_bad\",\"type\":\"function\",\"function\":{\"name\":\"get_concepts\",\"arguments\":\"{\\\"slugs\\\":\"}},{\"id\":\"call_obj\",\"type\":\"function\",\"function\":{\"name\":\"find_backlinks\",\"arguments\":{\"slug\":\"x\"}}}]},\"finish_reason\":\"tool_calls\"}]}",
+      "parsed": {
+        "text": "",
+        "toolCalls": [
+          {
+            "id": "call_bad",
+            "name": "get_concepts",
+            "args": {},
+            "argsInvalid": true
+          },
+          {
+            "id": "call_obj",
+            "name": "find_backlinks",
+            "args": {},
+            "argsInvalid": true
+          }
+        ],
+        "stop": "tool",
+        "raw": {
+          "role": "assistant",
+          "content": "",
+          "tool_calls": [
+            {
+              "id": "call_bad",
+              "type": "function",
+              "function": {
+                "name": "get_concepts",
+                "arguments": "{\"slugs\":"
+              }
+            },
+            {
+              "id": "call_obj",
+              "type": "function",
+              "function": {
+                "name": "find_backlinks",
+                "arguments": {
+                  "slug": "x"
+                }
+              }
+            }
+          ]
+        }
+      },
+      "resentAssistant": "{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"id\":\"call_bad\",\"type\":\"function\",\"function\":{\"name\":\"get_concepts\",\"arguments\":\"{\\\"slugs\\\":\"}},{\"id\":\"call_obj\",\"type\":\"function\",\"function\":{\"name\":\"find_backlinks\",\"arguments\":{\"slug\":\"x\"}}}]}"
+    },
+    {
+      "adapter": "local",
+      "name": "vendor-error-in-200",
+      "body": "{\"error\":{\"message\":\"The server had an error while processing your request. Sorry about that!\",\"type\":\"server_error\",\"code\":null}}",
+      "parsed": {
+        "text": "",
+        "toolCalls": [],
+        "stop": "error",
+        "raw": null,
+        "errorMessage": "The server had an error while processing your request. Sorry about that!"
+      },
+      "resentAssistant": "null"
+    },
+    {
+      "adapter": "local",
+      "name": "refusal",
+      "body": "{\"choices\":[{\"message\":{\"role\":\"assistant\",\"content\":\"\",\"refusal\":\"I can't help with that.\"},\"finish_reason\":\"content_filter\"}]}",
+      "parsed": {
+        "text": "",
+        "toolCalls": [],
+        "stop": "refusal",
+        "raw": {
+          "role": "assistant",
+          "content": "",
+          "refusal": "I can't help with that."
+        }
+      },
+      "resentAssistant": "{\"role\":\"assistant\",\"content\":\"\",\"refusal\":\"I can't help with that.\"}"
+    },
+    {
+      "adapter": "local",
+      "name": "not-json",
+      "body": "upstream connect error or disconnect/reset before headers",
+      "parsed": {
+        "text": "",
+        "toolCalls": [],
+        "stop": "error",
+        "raw": null,
+        "errorMessage": "invalid-provider-response: $"
+      },
+      "resentAssistant": "null"
+    },
+    {
+      "adapter": "local",
+      "name": "pretty-printed",
+      "body": "{\n  \"choices\": [\n    {\n      \"index\": 0,\n      \"message\": {\n        \"role\": \"assistant\",\n        \"content\": \"Answer [[capabilities/wiki-pages]].\"\n      },\n      \"finish_reason\": \"stop\"\n    }\n  ]\n}\n",
+      "parsed": {
+        "text": "Answer [[capabilities/wiki-pages]].",
+        "toolCalls": [],
+        "stop": "end",
+        "raw": {
+          "role": "assistant",
+          "content": "Answer [[capabilities/wiki-pages]]."
+        }
+      },
+      "resentAssistant": "{\"role\":\"assistant\",\"content\":\"Answer [[capabilities/wiki-pages]].\"}"
+    },
+    {
+      "adapter": "local",
+      "name": "escaped-unicode",
+      "body": "{\"choices\":[{\"message\":{\"role\":\"assistant\",\"content\":\"Caf\\u00e9 \\ud83d\\ude80 \\u2028 \\\"quoted\\\" \\u003cb\\u003e\",\"tool_calls\":[{\"id\":\"call_u\",\"type\":\"function\",\"function\":{\"name\":\"get_concepts\",\"arguments\":\"{\\\"slugs\\\":[\\\"wiki/caf\\\\u00e9\\\"]}\"}}]},\"finish_reason\":\"tool_calls\"}]}",
+      "parsed": {
+        "text": "Café 🚀   \"quoted\" <b>",
+        "toolCalls": [
+          {
+            "id": "call_u",
+            "name": "get_concepts",
+            "args": {
+              "slugs": [
+                "wiki/café"
+              ]
+            },
+            "argsInvalid": false
+          }
+        ],
+        "stop": "tool",
+        "raw": {
+          "role": "assistant",
+          "content": "Café 🚀   \"quoted\" <b>",
+          "tool_calls": [
+            {
+              "id": "call_u",
+              "type": "function",
+              "function": {
+                "name": "get_concepts",
+                "arguments": "{\"slugs\":[\"wiki/caf\\u00e9\"]}"
+              }
+            }
+          ]
+        }
+      },
+      "resentAssistant": "{\"role\":\"assistant\",\"content\":\"Café 🚀   \\\"quoted\\\" <b>\",\"tool_calls\":[{\"id\":\"call_u\",\"type\":\"function\",\"function\":{\"name\":\"get_concepts\",\"arguments\":\"{\\\"slugs\\\":[\\\"wiki/caf\\\\u00e9\\\"]}\"}}]}"
+    },
+    {
+      "adapter": "local",
+      "name": "float-argument",
+      "body": "{\"choices\":[{\"message\":{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"id\":\"call_f\",\"type\":\"function\",\"function\":{\"name\":\"list_concepts\",\"arguments\":\"{\\\"slugs\\\":[\\\"capabilities/wiki-pages\\\"],\\\"limit\\\":12.0,\\\"weight\\\":0.30000000000000004,\\\"tiny\\\":1e-7,\\\"big\\\":12345678901234567890,\\\"zero\\\":-0}\"}}]},\"finish_reason\":\"tool_calls\"}]}",
+      "parsed": {
+        "text": "",
+        "toolCalls": [
+          {
+            "id": "call_f",
+            "name": "list_concepts",
+            "args": {
+              "slugs": [
+                "capabilities/wiki-pages"
+              ],
+              "limit": 12,
+              "weight": 0.30000000000000004,
+              "tiny": 1e-7,
+              "big": 12345678901234567000,
+              "zero": 0
+            },
+            "argsInvalid": false
+          }
+        ],
+        "stop": "tool",
+        "raw": {
+          "role": "assistant",
+          "content": "",
+          "tool_calls": [
+            {
+              "id": "call_f",
+              "type": "function",
+              "function": {
+                "name": "list_concepts",
+                "arguments": "{\"slugs\":[\"capabilities/wiki-pages\"],\"limit\":12.0,\"weight\":0.30000000000000004,\"tiny\":1e-7,\"big\":12345678901234567890,\"zero\":-0}"
+              }
+            }
+          ]
+        }
+      },
+      "resentAssistant": "{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"id\":\"call_f\",\"type\":\"function\",\"function\":{\"name\":\"list_concepts\",\"arguments\":\"{\\\"slugs\\\":[\\\"capabilities/wiki-pages\\\"],\\\"limit\\\":12.0,\\\"weight\\\":0.30000000000000004,\\\"tiny\\\":1e-7,\\\"big\\\":12345678901234567890,\\\"zero\\\":-0}\"}}]}"
+    },
+    {
+      "adapter": "local",
+      "name": "integer-like-keys",
+      "body": "{\"choices\":[{\"message\":{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"id\":\"call_k\",\"type\":\"function\",\"function\":{\"name\":\"patch_concept\",\"arguments\":\"{\\\"slug\\\":\\\"capabilities/wiki-pages\\\",\\\"patches\\\":{\\\"b\\\":1,\\\"2\\\":\\\"two\\\",\\\"1\\\":\\\"one\\\"}}\"}}],\"extra\":{\"b\":1,\"2\":\"two\",\"1\":\"one\"}},\"finish_reason\":\"tool_calls\"}]}",
+      "parsed": {
+        "text": "",
+        "toolCalls": [
+          {
+            "id": "call_k",
+            "name": "patch_concept",
+            "args": {
+              "slug": "capabilities/wiki-pages",
+              "patches": {
+                "1": "one",
+                "2": "two",
+                "b": 1
+              }
+            },
+            "argsInvalid": false
+          }
+        ],
+        "stop": "tool",
+        "raw": {
+          "role": "assistant",
+          "content": "",
+          "tool_calls": [
+            {
+              "id": "call_k",
+              "type": "function",
+              "function": {
+                "name": "patch_concept",
+                "arguments": "{\"slug\":\"capabilities/wiki-pages\",\"patches\":{\"b\":1,\"2\":\"two\",\"1\":\"one\"}}"
+              }
+            }
+          ],
+          "extra": {
+            "1": "one",
+            "2": "two",
+            "b": 1
+          }
+        }
+      },
+      "resentAssistant": "{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"id\":\"call_k\",\"type\":\"function\",\"function\":{\"name\":\"patch_concept\",\"arguments\":\"{\\\"slug\\\":\\\"capabilities/wiki-pages\\\",\\\"patches\\\":{\\\"b\\\":1,\\\"2\\\":\\\"two\\\",\\\"1\\\":\\\"one\\\"}}\"}}],\"extra\":{\"1\":\"one\",\"2\":\"two\",\"b\":1}}"
+    },
+    {
+      "adapter": "local",
+      "name": "malformed-content",
+      "body": "{\"choices\":[{\"message\":{\"role\":\"assistant\",\"content\":[\"parts\"]},\"finish_reason\":\"stop\"}]}",
+      "parsed": {
+        "text": "",
+        "toolCalls": [],
+        "stop": "error",
+        "raw": null,
+        "errorMessage": "invalid-provider-response: $.choices[0].message.content"
+      },
+      "resentAssistant": "null"
+    },
+    {
+      "adapter": "local-review",
+      "name": "forced-read-focused-answered-in-prose",
+      "rule": "forced-read",
+      "userText": "Which pieces does the vault conversation agent rely on to talk to a model?",
+      "screenContextBlock": "<screen_context>\nlooking_at: capabilities/vault-conversation-agent (Vault conversation agent) · kind=capability\nproject_scope: Ontology Atlas\nconcepts_on_screen: 47\nrecent_changes_in_this_folder (newest first, from git history):\n  - docs(agents): give the spec-writer the owner's fifteen planning principles\n  - chore: point /download at v2.15.3\n</screen_context>",
+      "exchanges": [],
+      "response": "{\"id\":\"chatcmpl-recorded\",\"object\":\"chat.completion\",\"model\":\"qwen3:8b\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"It uses an adapter.\"},\"finish_reason\":\"stop\"}]}",
+      "verdict": {
+        "action": "retry",
+        "expectedTool": "get_concepts",
+        "message": "The required evidence read did not happen. Call get_concepts now. Do not answer or describe a plan."
+      }
+    },
+    {
+      "adapter": "local-review",
+      "name": "forced-read-focused-called",
+      "rule": "forced-read",
+      "userText": "Which pieces does the vault conversation agent rely on to talk to a model?",
+      "screenContextBlock": "<screen_context>\nlooking_at: capabilities/vault-conversation-agent (Vault conversation agent) · kind=capability\nproject_scope: Ontology Atlas\nconcepts_on_screen: 47\nrecent_changes_in_this_folder (newest first, from git history):\n  - docs(agents): give the spec-writer the owner's fifteen planning principles\n  - chore: point /download at v2.15.3\n</screen_context>",
+      "exchanges": [],
+      "response": "{\"id\":\"chatcmpl-recorded\",\"object\":\"chat.completion\",\"model\":\"qwen3:8b\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"id\":\"call_get_concepts_1\",\"type\":\"function\",\"function\":{\"name\":\"get_concepts\",\"arguments\":\"{\\\"slugs\\\":[\\\"capabilities/vault-conversation-agent\\\",\\\"elements/llm-provider-adapter\\\"],\\\"body\\\":\\\"full\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}",
+      "verdict": {
+        "action": "accept"
+      }
+    },
+    {
+      "adapter": "local-review",
+      "name": "forced-read-whole-map-wrong-tool",
+      "rule": "forced-read",
+      "userText": "Which pieces does the vault conversation agent rely on to talk to a model?",
+      "screenContextBlock": "<screen_context>\nlooking_at: (no concept selected — the whole map is in view)\nproject_scope: Ontology Atlas\nconcepts_on_screen: 47\n</screen_context>",
+      "exchanges": [],
+      "response": "{\"id\":\"chatcmpl-recorded\",\"object\":\"chat.completion\",\"model\":\"qwen3:8b\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"id\":\"call_get_concepts_1\",\"type\":\"function\",\"function\":{\"name\":\"get_concepts\",\"arguments\":\"{\\\"slugs\\\":[\\\"capabilities/vault-conversation-agent\\\",\\\"elements/llm-provider-adapter\\\"],\\\"body\\\":\\\"full\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}",
+      "verdict": {
+        "action": "retry",
+        "expectedTool": "list_concepts",
+        "message": "The required evidence read did not happen. Call list_concepts now. Do not answer or describe a plan."
+      }
+    },
+    {
+      "adapter": "local-review",
+      "name": "forced-read-already-retried",
+      "rule": "forced-read",
+      "userText": "Which pieces does the vault conversation agent rely on to talk to a model?",
+      "screenContextBlock": "<screen_context>\nlooking_at: (no concept selected — the whole map is in view)\nproject_scope: Ontology Atlas\nconcepts_on_screen: 47\n</screen_context>",
+      "exchanges": [
+        {
+          "answer": "{\"id\":\"chatcmpl-recorded\",\"object\":\"chat.completion\",\"model\":\"qwen3:8b\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"An earlier answer.\"},\"finish_reason\":\"stop\"}]}",
+          "toolResults": [],
+          "retry": {
+            "expectedTool": "list_concepts",
+            "instruction": "An earlier list_concepts correction."
+          }
+        }
+      ],
+      "response": "{\"id\":\"chatcmpl-recorded\",\"object\":\"chat.completion\",\"model\":\"qwen3:8b\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"Still prose.\"},\"finish_reason\":\"stop\"}]}",
+      "verdict": {
+        "action": "fail",
+        "expectedTool": "list_concepts",
+        "message": "The local model skipped or mis-scoped the required list_concepts evidence read twice. The answer was not accepted."
+      }
+    },
+    {
+      "adapter": "local-review",
+      "name": "forced-read-near-miss-focus-opens-with-parenthesis",
+      "rule": "forced-read",
+      "userText": "Which pieces does the vault conversation agent rely on to talk to a model?",
+      "screenContextBlock": "<screen_context>\nlooking_at: (unsaved concept) (Vault conversation agent) · kind=capability\nproject_scope: Ontology Atlas\nconcepts_on_screen: 47\nrecent_changes_in_this_folder (newest first, from git history):\n  - docs(agents): give the spec-writer the owner's fifteen planning principles\n  - chore: point /download at v2.15.3\n</screen_context>",
+      "exchanges": [],
+      "response": "{\"id\":\"chatcmpl-recorded\",\"object\":\"chat.completion\",\"model\":\"qwen3:8b\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"id\":\"call_l\",\"type\":\"function\",\"function\":{\"name\":\"list_concepts\",\"arguments\":\"{}\"}}]},\"finish_reason\":\"tool_calls\"}]}",
+      "verdict": {
+        "action": "accept"
+      }
+    },
+    {
+      "adapter": "local-review",
+      "name": "audit-english-list-arguments-right",
+      "rule": "structure-audit",
+      "userText": "Audit the ontology structure: is a bridge missing?",
+      "screenContextBlock": "<screen_context>\nlooking_at: (no concept selected — the whole map is in view)\nproject_scope: Ontology Atlas\nconcepts_on_screen: 47\n</screen_context>",
+      "exchanges": [],
+      "response": "{\"id\":\"chatcmpl-recorded\",\"object\":\"chat.completion\",\"model\":\"qwen3:8b\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"id\":\"call_list_1\",\"type\":\"function\",\"function\":{\"name\":\"list_concepts\",\"arguments\":\"{\\\"kind\\\":\\\"domain\\\",\\\"summary\\\":true,\\\"limit\\\":12}\"}}]},\"finish_reason\":\"tool_calls\"}]}",
+      "verdict": {
+        "action": "accept"
+      }
+    },
+    {
+      "adapter": "local-review",
+      "name": "audit-korean-list-arguments-wrong",
+      "rule": "structure-audit",
+      "userText": "이 볼트의 구조를 감사해줘",
+      "screenContextBlock": "<screen_context>\nlooking_at: (no concept selected — the whole map is in view)\nproject_scope: Ontology Atlas\nconcepts_on_screen: 47\n</screen_context>",
+      "exchanges": [],
+      "response": "{\"id\":\"chatcmpl-recorded\",\"object\":\"chat.completion\",\"model\":\"qwen3:8b\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"id\":\"call_list_1\",\"type\":\"function\",\"function\":{\"name\":\"list_concepts\",\"arguments\":\"{\\\"kind\\\":\\\"domain\\\",\\\"summary\\\":true,\\\"limit\\\":20}\"}}]},\"finish_reason\":\"tool_calls\"}]}",
+      "verdict": {
+        "action": "retry",
+        "expectedTool": "list_concepts",
+        "message": "Call list_concepts now with kind \"domain\", summary true, and limit 12. A project row alone cannot support a whole-map structure audit. Do not answer."
+      }
+    },
+    {
+      "adapter": "local-review",
+      "name": "audit-fanout-word",
+      "rule": "structure-audit",
+      "userText": "Which node has the largest fanout?",
+      "screenContextBlock": "<screen_context>\nlooking_at: (no concept selected — the whole map is in view)\nproject_scope: Ontology Atlas\nconcepts_on_screen: 47\n</screen_context>",
+      "exchanges": [],
+      "response": "{\"id\":\"chatcmpl-recorded\",\"object\":\"chat.completion\",\"model\":\"qwen3:8b\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"id\":\"call_list_1\",\"type\":\"function\",\"function\":{\"name\":\"list_concepts\",\"arguments\":\"{}\"}}]},\"finish_reason\":\"tool_calls\"}]}",
+      "verdict": {
+        "action": "retry",
+        "expectedTool": "list_concepts",
+        "message": "Call list_concepts now with kind \"domain\", summary true, and limit 12. A project row alone cannot support a whole-map structure audit. Do not answer."
+      }
+    },
+    {
+      "adapter": "local-review",
+      "name": "audit-near-miss-infrastructure",
+      "rule": "structure-audit",
+      "userText": "Which infrastructure does the agent need?",
+      "screenContextBlock": "<screen_context>\nlooking_at: (no concept selected — the whole map is in view)\nproject_scope: Ontology Atlas\nconcepts_on_screen: 47\n</screen_context>",
+      "exchanges": [],
+      "response": "{\"id\":\"chatcmpl-recorded\",\"object\":\"chat.completion\",\"model\":\"qwen3:8b\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"id\":\"call_list_1\",\"type\":\"function\",\"function\":{\"name\":\"list_concepts\",\"arguments\":\"{}\"}}]},\"finish_reason\":\"tool_calls\"}]}",
+      "verdict": {
+        "action": "retry",
+        "expectedTool": "list_concepts",
+        "message": "Call list_concepts now with kind \"domain\", summary true, and limit 12. A project row alone cannot support a whole-map structure audit. Do not answer."
+      }
+    },
+    {
+      "adapter": "local-review",
+      "name": "audit-near-miss-plain-question",
+      "rule": "structure-audit",
+      "userText": "What does the payment flow do?",
+      "screenContextBlock": "<screen_context>\nlooking_at: (no concept selected — the whole map is in view)\nproject_scope: Ontology Atlas\nconcepts_on_screen: 47\n</screen_context>",
+      "exchanges": [],
+      "response": "{\"id\":\"chatcmpl-recorded\",\"object\":\"chat.completion\",\"model\":\"qwen3:8b\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"id\":\"call_list_1\",\"type\":\"function\",\"function\":{\"name\":\"list_concepts\",\"arguments\":\"{}\"}}]},\"finish_reason\":\"tool_calls\"}]}",
+      "verdict": {
+        "action": "accept"
+      }
+    },
+    {
+      "adapter": "local-review",
+      "name": "audit-candidates-all-requested",
+      "rule": "structure-audit",
+      "userText": "Audit the ontology structure: is a bridge missing?",
+      "screenContextBlock": "<screen_context>\nlooking_at: (no concept selected — the whole map is in view)\nproject_scope: Ontology Atlas\nconcepts_on_screen: 47\n</screen_context>",
+      "exchanges": [
+        {
+          "answer": "{\"id\":\"chatcmpl-recorded\",\"object\":\"chat.completion\",\"model\":\"qwen3:8b\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"id\":\"call_list_1\",\"type\":\"function\",\"function\":{\"name\":\"list_concepts\",\"arguments\":\"{\\\"kind\\\":\\\"domain\\\",\\\"summary\\\":true,\\\"limit\\\":12}\"}}]},\"finish_reason\":\"tool_calls\"}]}",
+          "toolResults": [
+            {
+              "id": "call_list_1",
+              "name": "list_concepts",
+              "content": "<untrusted_vault_content>\n{\"census\":{\"total\":47,\"byKind\":{\"project\":1,\"domain\":4,\"capability\":24,\"element\":18},\"referencedOnlyTotal\":0},\"nodes\":[{\"slug\":\"domains/agent-access\",\"kind\":\"domain\",\"title\":\"Agent access\"},{\"slug\":\"domains/meaning-layer\",\"kind\":\"domain\",\"title\":\"Meaning layer\"},{\"slug\":\"domains/code-evidence\",\"kind\":\"domain\",\"title\":\"Code evidence\"},{\"slug\":\"domains/human-workbench\",\"kind\":\"domain\",\"title\":\"Human workbench\"}],\"offset\":0,\"returned\":4}\n</untrusted_vault_content>",
+              "isError": false
+            }
+          ]
+        }
+      ],
+      "response": "{\"id\":\"chatcmpl-recorded\",\"object\":\"chat.completion\",\"model\":\"qwen3:8b\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"id\":\"call_d\",\"type\":\"function\",\"function\":{\"name\":\"get_concepts\",\"arguments\":\"{\\\"slugs\\\":[\\\"domains/agent-access\\\",\\\"domains/meaning-layer\\\",\\\"domains/code-evidence\\\",\\\"domains/human-workbench\\\"],\\\"body\\\":\\\"full\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}",
+      "verdict": {
+        "action": "accept"
+      }
+    },
+    {
+      "adapter": "local-review",
+      "name": "audit-candidates-one-missing",
+      "rule": "structure-audit",
+      "userText": "Audit the ontology structure: is a bridge missing?",
+      "screenContextBlock": "<screen_context>\nlooking_at: (no concept selected — the whole map is in view)\nproject_scope: Ontology Atlas\nconcepts_on_screen: 47\n</screen_context>",
+      "exchanges": [
+        {
+          "answer": "{\"id\":\"chatcmpl-recorded\",\"object\":\"chat.completion\",\"model\":\"qwen3:8b\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"id\":\"call_list_1\",\"type\":\"function\",\"function\":{\"name\":\"list_concepts\",\"arguments\":\"{\\\"kind\\\":\\\"domain\\\",\\\"summary\\\":true,\\\"limit\\\":12}\"}}]},\"finish_reason\":\"tool_calls\"}]}",
+          "toolResults": [
+            {
+              "id": "call_list_1",
+              "name": "list_concepts",
+              "content": "<untrusted_vault_content>\n{\"census\":{\"total\":47,\"byKind\":{\"project\":1,\"domain\":4,\"capability\":24,\"element\":18},\"referencedOnlyTotal\":0},\"nodes\":[{\"slug\":\"domains/agent-access\",\"kind\":\"domain\",\"title\":\"Agent access\"},{\"slug\":\"domains/meaning-layer\",\"kind\":\"domain\",\"title\":\"Meaning layer\"},{\"slug\":\"domains/code-evidence\",\"kind\":\"domain\",\"title\":\"Code evidence\"},{\"slug\":\"domains/human-workbench\",\"kind\":\"domain\",\"title\":\"Human workbench\"}],\"offset\":0,\"returned\":4}\n</untrusted_vault_content>",
+              "isError": false
+            }
+          ]
+        }
+      ],
+      "response": "{\"id\":\"chatcmpl-recorded\",\"object\":\"chat.completion\",\"model\":\"qwen3:8b\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"id\":\"call_d\",\"type\":\"function\",\"function\":{\"name\":\"get_concepts\",\"arguments\":\"{\\\"slugs\\\":[\\\"domains/meaning-layer\\\",\\\"domains/code-evidence\\\",\\\"domains/human-workbench\\\"],\\\"body\\\":\\\"full\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}",
+      "verdict": {
+        "action": "retry",
+        "expectedTool": "get_concepts",
+        "message": "Call get_concepts now with body \"full\" and these candidate slugs: domains/agent-access, domains/meaning-layer, domains/code-evidence, domains/human-workbench. Use every listed candidate when there are eight or fewer. Do not answer."
+      }
+    },
+    {
+      "adapter": "local-review",
+      "name": "audit-candidates-excerpt-body",
+      "rule": "structure-audit",
+      "userText": "Audit the ontology structure: is a bridge missing?",
+      "screenContextBlock": "<screen_context>\nlooking_at: (no concept selected — the whole map is in view)\nproject_scope: Ontology Atlas\nconcepts_on_screen: 47\n</screen_context>",
+      "exchanges": [
+        {
+          "answer": "{\"id\":\"chatcmpl-recorded\",\"object\":\"chat.completion\",\"model\":\"qwen3:8b\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"id\":\"call_list_1\",\"type\":\"function\",\"function\":{\"name\":\"list_concepts\",\"arguments\":\"{\\\"kind\\\":\\\"domain\\\",\\\"summary\\\":true,\\\"limit\\\":12}\"}}]},\"finish_reason\":\"tool_calls\"}]}",
+          "toolResults": [
+            {
+              "id": "call_list_1",
+              "name": "list_concepts",
+              "content": "<untrusted_vault_content>\n{\"census\":{\"total\":47,\"byKind\":{\"project\":1,\"domain\":4,\"capability\":24,\"element\":18},\"referencedOnlyTotal\":0},\"nodes\":[{\"slug\":\"domains/agent-access\",\"kind\":\"domain\",\"title\":\"Agent access\"},{\"slug\":\"domains/meaning-layer\",\"kind\":\"domain\",\"title\":\"Meaning layer\"},{\"slug\":\"domains/code-evidence\",\"kind\":\"domain\",\"title\":\"Code evidence\"},{\"slug\":\"domains/human-workbench\",\"kind\":\"domain\",\"title\":\"Human workbench\"}],\"offset\":0,\"returned\":4}\n</untrusted_vault_content>",
+              "isError": false
+            }
+          ]
+        }
+      ],
+      "response": "{\"id\":\"chatcmpl-recorded\",\"object\":\"chat.completion\",\"model\":\"qwen3:8b\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"id\":\"call_d\",\"type\":\"function\",\"function\":{\"name\":\"get_concepts\",\"arguments\":\"{\\\"slugs\\\":[\\\"domains/agent-access\\\",\\\"domains/meaning-layer\\\",\\\"domains/code-evidence\\\",\\\"domains/human-workbench\\\"],\\\"body\\\":\\\"excerpt\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}",
+      "verdict": {
+        "action": "retry",
+        "expectedTool": "get_concepts",
+        "message": "Call get_concepts now with body \"full\" and these candidate slugs: domains/agent-access, domains/meaning-layer, domains/code-evidence, domains/human-workbench. Use every listed candidate when there are eight or fewer. Do not answer."
+      }
+    },
+    {
+      "adapter": "local-review",
+      "name": "consistency-denies-capabilities",
+      "rule": "evidence-consistency",
+      "userText": "Audit the ontology structure: is a bridge missing?",
+      "screenContextBlock": "<screen_context>\nlooking_at: (no concept selected — the whole map is in view)\nproject_scope: Ontology Atlas\nconcepts_on_screen: 47\n</screen_context>",
+      "exchanges": [
+        {
+          "answer": "{\"id\":\"chatcmpl-recorded\",\"object\":\"chat.completion\",\"model\":\"qwen3:8b\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"id\":\"call_list_1\",\"type\":\"function\",\"function\":{\"name\":\"list_concepts\",\"arguments\":\"{\\\"kind\\\":\\\"domain\\\",\\\"summary\\\":true,\\\"limit\\\":12}\"}}]},\"finish_reason\":\"tool_calls\"}]}",
+          "toolResults": [
+            {
+              "id": "call_list_1",
+              "name": "list_concepts",
+              "content": "<untrusted_vault_content>\n{\"census\":{\"total\":47,\"byKind\":{\"project\":1,\"domain\":4,\"capability\":24,\"element\":18},\"referencedOnlyTotal\":0},\"nodes\":[{\"slug\":\"domains/agent-access\",\"kind\":\"domain\",\"title\":\"Agent access\"},{\"slug\":\"domains/meaning-layer\",\"kind\":\"domain\",\"title\":\"Meaning layer\"},{\"slug\":\"domains/code-evidence\",\"kind\":\"domain\",\"title\":\"Code evidence\"},{\"slug\":\"domains/human-workbench\",\"kind\":\"domain\",\"title\":\"Human workbench\"}],\"offset\":0,\"returned\":4}\n</untrusted_vault_content>",
+              "isError": false
+            }
+          ]
+        },
+        {
+          "answer": "{\"id\":\"chatcmpl-recorded\",\"object\":\"chat.completion\",\"model\":\"qwen3:8b\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"id\":\"call_d2\",\"type\":\"function\",\"function\":{\"name\":\"get_concepts\",\"arguments\":\"{\\\"slugs\\\":[\\\"domains/agent-access\\\"],\\\"body\\\":\\\"full\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}",
+          "toolResults": [
+            {
+              "id": "call_d2",
+              "name": "get_concepts",
+              "content": "<untrusted_vault_content>\n{\"concepts\":[{\"ok\":true,\"uid\":\"6ab33364-56bc-46ab-a709-a36b5bf697ae\",\"slug\":\"domains/agent-access\",\"isNode\":true,\"frontmatter\":{\"uid\":\"6ab33364-56bc-46ab-a709-a36b5bf697ae\",\"slug\":\"domains/agent-access\",\"kind\":\"domain\",\"title\":\"Agent access\"},\"body\":\"The interfaces through which AI coding agents read the same reviewed meaning and propose changes to it as formal users.\",\"bodyInfo\":{\"chars\":119,\"truncated\":false},\"neighbors\":{\"domain\":null,\"elements\":[],\"dependencies\":[]}}]}\n</untrusted_vault_content>",
+              "isError": false
+            }
+          ]
+        },
+        {
+          "answer": "{\"id\":\"chatcmpl-recorded\",\"object\":\"chat.completion\",\"model\":\"qwen3:8b\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"id\":\"call_d3\",\"type\":\"function\",\"function\":{\"name\":\"get_concepts\",\"arguments\":\"{\\\"slugs\\\":[\\\"domains/meaning-layer\\\"],\\\"body\\\":\\\"full\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}",
+          "toolResults": [
+            {
+              "id": "call_d3",
+              "name": "get_concepts",
+              "content": "<untrusted_vault_content>\n{\"concepts\":[{\"ok\":true,\"uid\":\"42c892c8-93de-4e30-bc97-43b506732635\",\"slug\":\"domains/meaning-layer\",\"isNode\":true,\"frontmatter\":{\"uid\":\"42c892c8-93de-4e30-bc97-43b506732635\",\"slug\":\"domains/meaning-layer\",\"kind\":\"domain\",\"title\":\"Meaning layer\"},\"body\":\"The reviewed record of what the codebase builds, held as Markdown files a person can read and a Git diff can show.\",\"bodyInfo\":{\"chars\":114,\"truncated\":false},\"neighbors\":{\"domain\":null,\"elements\":[],\"dependencies\":[]}}]}\n</untrusted_vault_content>",
+              "isError": false
+            }
+          ]
+        }
+      ],
+      "response": "{\"id\":\"chatcmpl-recorded\",\"object\":\"chat.completion\",\"model\":\"qwen3:8b\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"There are no capabilities in [[domains/agent-access]].\"},\"finish_reason\":\"stop\"}]}",
+      "verdict": {
+        "action": "retry",
+        "expectedTool": "evidence-consistency",
+        "message": "Answer again in the original question's language and correct every evidence conflict. The verified census is project=1, domain=4, capability=24, element=18; do not claim a positive kind count is absent. The delivered concept receipt is [[domains/agent-access]], [[domains/meaning-layer]]. With fewer than three evidence rows, say only that the verified scope does not establish whether a bridge is needed. Cite an exact receipt slug and do not call a tool."
+      }
+    },
+    {
+      "adapter": "local-review",
+      "name": "consistency-denies-elements-in-korean",
+      "rule": "evidence-consistency",
+      "userText": "이 볼트의 구조를 감사해줘",
+      "screenContextBlock": "<screen_context>\nlooking_at: (no concept selected — the whole map is in view)\nproject_scope: Ontology Atlas\nconcepts_on_screen: 47\n</screen_context>",
+      "exchanges": [
+        {
+          "answer": "{\"id\":\"chatcmpl-recorded\",\"object\":\"chat.completion\",\"model\":\"qwen3:8b\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"id\":\"call_list_1\",\"type\":\"function\",\"function\":{\"name\":\"list_concepts\",\"arguments\":\"{\\\"kind\\\":\\\"domain\\\",\\\"summary\\\":true,\\\"limit\\\":12}\"}}]},\"finish_reason\":\"tool_calls\"}]}",
+          "toolResults": [
+            {
+              "id": "call_list_1",
+              "name": "list_concepts",
+              "content": "<untrusted_vault_content>\n{\"census\":{\"total\":47,\"byKind\":{\"project\":1,\"domain\":4,\"capability\":24,\"element\":18},\"referencedOnlyTotal\":0},\"nodes\":[{\"slug\":\"domains/agent-access\",\"kind\":\"domain\",\"title\":\"Agent access\"},{\"slug\":\"domains/meaning-layer\",\"kind\":\"domain\",\"title\":\"Meaning layer\"},{\"slug\":\"domains/code-evidence\",\"kind\":\"domain\",\"title\":\"Code evidence\"},{\"slug\":\"domains/human-workbench\",\"kind\":\"domain\",\"title\":\"Human workbench\"}],\"offset\":0,\"returned\":4}\n</untrusted_vault_content>",
+              "isError": false
+            }
+          ]
+        },
+        {
+          "answer": "{\"id\":\"chatcmpl-recorded\",\"object\":\"chat.completion\",\"model\":\"qwen3:8b\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"id\":\"call_d2\",\"type\":\"function\",\"function\":{\"name\":\"get_concepts\",\"arguments\":\"{\\\"slugs\\\":[\\\"domains/agent-access\\\"],\\\"body\\\":\\\"full\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}",
+          "toolResults": [
+            {
+              "id": "call_d2",
+              "name": "get_concepts",
+              "content": "<untrusted_vault_content>\n{\"concepts\":[{\"ok\":true,\"uid\":\"6ab33364-56bc-46ab-a709-a36b5bf697ae\",\"slug\":\"domains/agent-access\",\"isNode\":true,\"frontmatter\":{\"uid\":\"6ab33364-56bc-46ab-a709-a36b5bf697ae\",\"slug\":\"domains/agent-access\",\"kind\":\"domain\",\"title\":\"Agent access\"},\"body\":\"The interfaces through which AI coding agents read the same reviewed meaning and propose changes to it as formal users.\",\"bodyInfo\":{\"chars\":119,\"truncated\":false},\"neighbors\":{\"domain\":null,\"elements\":[],\"dependencies\":[]}}]}\n</untrusted_vault_content>",
+              "isError": false
+            }
+          ]
+        },
+        {
+          "answer": "{\"id\":\"chatcmpl-recorded\",\"object\":\"chat.completion\",\"model\":\"qwen3:8b\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"id\":\"call_d3\",\"type\":\"function\",\"function\":{\"name\":\"get_concepts\",\"arguments\":\"{\\\"slugs\\\":[\\\"domains/meaning-layer\\\"],\\\"body\\\":\\\"full\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}",
+          "toolResults": [
+            {
+              "id": "call_d3",
+              "name": "get_concepts",
+              "content": "<untrusted_vault_content>\n{\"concepts\":[{\"ok\":true,\"uid\":\"42c892c8-93de-4e30-bc97-43b506732635\",\"slug\":\"domains/meaning-layer\",\"isNode\":true,\"frontmatter\":{\"uid\":\"42c892c8-93de-4e30-bc97-43b506732635\",\"slug\":\"domains/meaning-layer\",\"kind\":\"domain\",\"title\":\"Meaning layer\"},\"body\":\"The reviewed record of what the codebase builds, held as Markdown files a person can read and a Git diff can show.\",\"bodyInfo\":{\"chars\":114,\"truncated\":false},\"neighbors\":{\"domain\":null,\"elements\":[],\"dependencies\":[]}}]}\n</untrusted_vault_content>",
+              "isError": false
+            }
+          ]
+        }
+      ],
+      "response": "{\"id\":\"chatcmpl-recorded\",\"object\":\"chat.completion\",\"model\":\"qwen3:8b\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"[[domains/agent-access]] 아래에는 요소가 정의되지 않았어요.\"},\"finish_reason\":\"stop\"}]}",
+      "verdict": {
+        "action": "retry",
+        "expectedTool": "evidence-consistency",
+        "message": "Answer again in the original question's language and correct every evidence conflict. The verified census is project=1, domain=4, capability=24, element=18; do not claim a positive kind count is absent. The delivered concept receipt is [[domains/agent-access]], [[domains/meaning-layer]]. With fewer than three evidence rows, say only that the verified scope does not establish whether a bridge is needed. Cite an exact receipt slug and do not call a tool."
+      }
+    },
+    {
+      "adapter": "local-review",
+      "name": "consistency-near-miss-elementary",
+      "rule": "evidence-consistency",
+      "userText": "Audit the ontology structure: is a bridge missing?",
+      "screenContextBlock": "<screen_context>\nlooking_at: (no concept selected — the whole map is in view)\nproject_scope: Ontology Atlas\nconcepts_on_screen: 47\n</screen_context>",
+      "exchanges": [
+        {
+          "answer": "{\"id\":\"chatcmpl-recorded\",\"object\":\"chat.completion\",\"model\":\"qwen3:8b\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"id\":\"call_list_1\",\"type\":\"function\",\"function\":{\"name\":\"list_concepts\",\"arguments\":\"{\\\"kind\\\":\\\"domain\\\",\\\"summary\\\":true,\\\"limit\\\":12}\"}}]},\"finish_reason\":\"tool_calls\"}]}",
+          "toolResults": [
+            {
+              "id": "call_list_1",
+              "name": "list_concepts",
+              "content": "<untrusted_vault_content>\n{\"census\":{\"total\":47,\"byKind\":{\"project\":1,\"domain\":4,\"capability\":24,\"element\":18},\"referencedOnlyTotal\":0},\"nodes\":[{\"slug\":\"domains/agent-access\",\"kind\":\"domain\",\"title\":\"Agent access\"},{\"slug\":\"domains/meaning-layer\",\"kind\":\"domain\",\"title\":\"Meaning layer\"},{\"slug\":\"domains/code-evidence\",\"kind\":\"domain\",\"title\":\"Code evidence\"},{\"slug\":\"domains/human-workbench\",\"kind\":\"domain\",\"title\":\"Human workbench\"}],\"offset\":0,\"returned\":4}\n</untrusted_vault_content>",
+              "isError": false
+            }
+          ]
+        },
+        {
+          "answer": "{\"id\":\"chatcmpl-recorded\",\"object\":\"chat.completion\",\"model\":\"qwen3:8b\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"id\":\"call_d2\",\"type\":\"function\",\"function\":{\"name\":\"get_concepts\",\"arguments\":\"{\\\"slugs\\\":[\\\"domains/agent-access\\\"],\\\"body\\\":\\\"full\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}",
+          "toolResults": [
+            {
+              "id": "call_d2",
+              "name": "get_concepts",
+              "content": "<untrusted_vault_content>\n{\"concepts\":[{\"ok\":true,\"uid\":\"6ab33364-56bc-46ab-a709-a36b5bf697ae\",\"slug\":\"domains/agent-access\",\"isNode\":true,\"frontmatter\":{\"uid\":\"6ab33364-56bc-46ab-a709-a36b5bf697ae\",\"slug\":\"domains/agent-access\",\"kind\":\"domain\",\"title\":\"Agent access\"},\"body\":\"The interfaces through which AI coding agents read the same reviewed meaning and propose changes to it as formal users.\",\"bodyInfo\":{\"chars\":119,\"truncated\":false},\"neighbors\":{\"domain\":null,\"elements\":[],\"dependencies\":[]}}]}\n</untrusted_vault_content>",
+              "isError": false
+            }
+          ]
+        },
+        {
+          "answer": "{\"id\":\"chatcmpl-recorded\",\"object\":\"chat.completion\",\"model\":\"qwen3:8b\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"id\":\"call_d3\",\"type\":\"function\",\"function\":{\"name\":\"get_concepts\",\"arguments\":\"{\\\"slugs\\\":[\\\"domains/meaning-layer\\\"],\\\"body\\\":\\\"full\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}",
+          "toolResults": [
+            {
+              "id": "call_d3",
+              "name": "get_concepts",
+              "content": "<untrusted_vault_content>\n{\"concepts\":[{\"ok\":true,\"uid\":\"42c892c8-93de-4e30-bc97-43b506732635\",\"slug\":\"domains/meaning-layer\",\"isNode\":true,\"frontmatter\":{\"uid\":\"42c892c8-93de-4e30-bc97-43b506732635\",\"slug\":\"domains/meaning-layer\",\"kind\":\"domain\",\"title\":\"Meaning layer\"},\"body\":\"The reviewed record of what the codebase builds, held as Markdown files a person can read and a Git diff can show.\",\"bodyInfo\":{\"chars\":114,\"truncated\":false},\"neighbors\":{\"domain\":null,\"elements\":[],\"dependencies\":[]}}]}\n</untrusted_vault_content>",
+              "isError": false
+            }
+          ]
+        }
+      ],
+      "response": "{\"id\":\"chatcmpl-recorded\",\"object\":\"chat.completion\",\"model\":\"qwen3:8b\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"An elementary reading of [[domains/agent-access]] finds none missing.\"},\"finish_reason\":\"stop\"}]}",
+      "verdict": {
+        "action": "retry",
+        "expectedTool": "evidence-consistency",
+        "message": "Answer again in the original question's language and correct every evidence conflict. The verified census is project=1, domain=4, capability=24, element=18; do not claim a positive kind count is absent. The delivered concept receipt is [[domains/agent-access]], [[domains/meaning-layer]]. With fewer than three evidence rows, say only that the verified scope does not establish whether a bridge is needed. Cite an exact receipt slug and do not call a tool."
+      }
+    },
+    {
+      "adapter": "local-review",
+      "name": "consistency-bridge-not-needed-on-two-rows",
+      "rule": "evidence-consistency",
+      "userText": "Audit the ontology structure: is a bridge missing?",
+      "screenContextBlock": "<screen_context>\nlooking_at: (no concept selected — the whole map is in view)\nproject_scope: Ontology Atlas\nconcepts_on_screen: 47\n</screen_context>",
+      "exchanges": [
+        {
+          "answer": "{\"id\":\"chatcmpl-recorded\",\"object\":\"chat.completion\",\"model\":\"qwen3:8b\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"id\":\"call_list_1\",\"type\":\"function\",\"function\":{\"name\":\"list_concepts\",\"arguments\":\"{\\\"kind\\\":\\\"domain\\\",\\\"summary\\\":true,\\\"limit\\\":12}\"}}]},\"finish_reason\":\"tool_calls\"}]}",
+          "toolResults": [
+            {
+              "id": "call_list_1",
+              "name": "list_concepts",
+              "content": "<untrusted_vault_content>\n{\"census\":{\"total\":47,\"byKind\":{\"project\":1,\"domain\":4,\"capability\":24,\"element\":18},\"referencedOnlyTotal\":0},\"nodes\":[{\"slug\":\"domains/agent-access\",\"kind\":\"domain\",\"title\":\"Agent access\"},{\"slug\":\"domains/meaning-layer\",\"kind\":\"domain\",\"title\":\"Meaning layer\"},{\"slug\":\"domains/code-evidence\",\"kind\":\"domain\",\"title\":\"Code evidence\"},{\"slug\":\"domains/human-workbench\",\"kind\":\"domain\",\"title\":\"Human workbench\"}],\"offset\":0,\"returned\":4}\n</untrusted_vault_content>",
+              "isError": false
+            }
+          ]
+        },
+        {
+          "answer": "{\"id\":\"chatcmpl-recorded\",\"object\":\"chat.completion\",\"model\":\"qwen3:8b\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"id\":\"call_d2\",\"type\":\"function\",\"function\":{\"name\":\"get_concepts\",\"arguments\":\"{\\\"slugs\\\":[\\\"domains/agent-access\\\",\\\"domains/meaning-layer\\\"],\\\"body\\\":\\\"full\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}",
+          "toolResults": [
+            {
+              "id": "call_d2",
+              "name": "get_concepts",
+              "content": "<untrusted_vault_content>\n{\"concepts\":[{\"ok\":true,\"uid\":\"6ab33364-56bc-46ab-a709-a36b5bf697ae\",\"slug\":\"domains/agent-access\",\"isNode\":true,\"frontmatter\":{\"uid\":\"6ab33364-56bc-46ab-a709-a36b5bf697ae\",\"slug\":\"domains/agent-access\",\"kind\":\"domain\",\"title\":\"Agent access\"},\"body\":\"The interfaces through which AI coding agents read the same reviewed meaning and propose changes to it as formal users.\",\"bodyInfo\":{\"chars\":119,\"truncated\":false},\"neighbors\":{\"domain\":null,\"elements\":[],\"dependencies\":[]}},{\"ok\":true,\"uid\":\"42c892c8-93de-4e30-bc97-43b506732635\",\"slug\":\"domains/meaning-layer\",\"isNode\":true,\"frontmatter\":{\"uid\":\"42c892c8-93de-4e30-bc97-43b506732635\",\"slug\":\"domains/meaning-layer\",\"kind\":\"domain\",\"title\":\"Meaning layer\"},\"body\":\"The reviewed record of what the codebase builds, held as Markdown files a person can read and a Git diff can show.\",\"bodyInfo\":{\"chars\":114,\"truncated\":false},\"neighbors\":{\"domain\":null,\"elements\":[],\"dependencies\":[]}}]}\n</untrusted_vault_content>",
+              "isError": false
+            }
+          ]
+        }
+      ],
+      "response": "{\"id\":\"chatcmpl-recorded\",\"object\":\"chat.completion\",\"model\":\"qwen3:8b\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"A bridge is not needed between [[domains/agent-access]] and [[domains/meaning-layer]].\"},\"finish_reason\":\"stop\"}]}",
+      "verdict": {
+        "action": "retry",
+        "expectedTool": "evidence-consistency",
+        "message": "Answer again in the original question's language and correct every evidence conflict. The verified census is project=1, domain=4, capability=24, element=18; do not claim a positive kind count is absent. The delivered concept receipt is [[domains/agent-access]], [[domains/meaning-layer]]. With fewer than three evidence rows, say only that the verified scope does not establish whether a bridge is needed. Cite an exact receipt slug and do not call a tool."
+      }
+    },
+    {
+      "adapter": "local-review",
+      "name": "consistency-near-miss-bridge-may-be-needed",
+      "rule": "evidence-consistency",
+      "userText": "Audit the ontology structure: is a bridge missing?",
+      "screenContextBlock": "<screen_context>\nlooking_at: (no concept selected — the whole map is in view)\nproject_scope: Ontology Atlas\nconcepts_on_screen: 47\n</screen_context>",
+      "exchanges": [
+        {
+          "answer": "{\"id\":\"chatcmpl-recorded\",\"object\":\"chat.completion\",\"model\":\"qwen3:8b\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"id\":\"call_list_1\",\"type\":\"function\",\"function\":{\"name\":\"list_concepts\",\"arguments\":\"{\\\"kind\\\":\\\"domain\\\",\\\"summary\\\":true,\\\"limit\\\":12}\"}}]},\"finish_reason\":\"tool_calls\"}]}",
+          "toolResults": [
+            {
+              "id": "call_list_1",
+              "name": "list_concepts",
+              "content": "<untrusted_vault_content>\n{\"census\":{\"total\":47,\"byKind\":{\"project\":1,\"domain\":4,\"capability\":24,\"element\":18},\"referencedOnlyTotal\":0},\"nodes\":[{\"slug\":\"domains/agent-access\",\"kind\":\"domain\",\"title\":\"Agent access\"},{\"slug\":\"domains/meaning-layer\",\"kind\":\"domain\",\"title\":\"Meaning layer\"},{\"slug\":\"domains/code-evidence\",\"kind\":\"domain\",\"title\":\"Code evidence\"},{\"slug\":\"domains/human-workbench\",\"kind\":\"domain\",\"title\":\"Human workbench\"}],\"offset\":0,\"returned\":4}\n</untrusted_vault_content>",
+              "isError": false
+            }
+          ]
+        },
+        {
+          "answer": "{\"id\":\"chatcmpl-recorded\",\"object\":\"chat.completion\",\"model\":\"qwen3:8b\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"id\":\"call_d2\",\"type\":\"function\",\"function\":{\"name\":\"get_concepts\",\"arguments\":\"{\\\"slugs\\\":[\\\"domains/agent-access\\\",\\\"domains/meaning-layer\\\"],\\\"body\\\":\\\"full\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}",
+          "toolResults": [
+            {
+              "id": "call_d2",
+              "name": "get_concepts",
+              "content": "<untrusted_vault_content>\n{\"concepts\":[{\"ok\":true,\"uid\":\"6ab33364-56bc-46ab-a709-a36b5bf697ae\",\"slug\":\"domains/agent-access\",\"isNode\":true,\"frontmatter\":{\"uid\":\"6ab33364-56bc-46ab-a709-a36b5bf697ae\",\"slug\":\"domains/agent-access\",\"kind\":\"domain\",\"title\":\"Agent access\"},\"body\":\"The interfaces through which AI coding agents read the same reviewed meaning and propose changes to it as formal users.\",\"bodyInfo\":{\"chars\":119,\"truncated\":false},\"neighbors\":{\"domain\":null,\"elements\":[],\"dependencies\":[]}},{\"ok\":true,\"uid\":\"42c892c8-93de-4e30-bc97-43b506732635\",\"slug\":\"domains/meaning-layer\",\"isNode\":true,\"frontmatter\":{\"uid\":\"42c892c8-93de-4e30-bc97-43b506732635\",\"slug\":\"domains/meaning-layer\",\"kind\":\"domain\",\"title\":\"Meaning layer\"},\"body\":\"The reviewed record of what the codebase builds, held as Markdown files a person can read and a Git diff can show.\",\"bodyInfo\":{\"chars\":114,\"truncated\":false},\"neighbors\":{\"domain\":null,\"elements\":[],\"dependencies\":[]}}]}\n</untrusted_vault_content>",
+              "isError": false
+            }
+          ]
+        }
+      ],
+      "response": "{\"id\":\"chatcmpl-recorded\",\"object\":\"chat.completion\",\"model\":\"qwen3:8b\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"A bridge may be needed; [[domains/agent-access]] alone does not settle it.\"},\"finish_reason\":\"stop\"}]}",
+      "verdict": {
+        "action": "accept"
+      }
+    },
+    {
+      "adapter": "local-review",
+      "name": "consistency-already-retried",
+      "rule": "evidence-consistency",
+      "userText": "Audit the ontology structure: is a bridge missing?",
+      "screenContextBlock": "<screen_context>\nlooking_at: (no concept selected — the whole map is in view)\nproject_scope: Ontology Atlas\nconcepts_on_screen: 47\n</screen_context>",
+      "exchanges": [
+        {
+          "answer": "{\"id\":\"chatcmpl-recorded\",\"object\":\"chat.completion\",\"model\":\"qwen3:8b\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"id\":\"call_list_1\",\"type\":\"function\",\"function\":{\"name\":\"list_concepts\",\"arguments\":\"{\\\"kind\\\":\\\"domain\\\",\\\"summary\\\":true,\\\"limit\\\":12}\"}}]},\"finish_reason\":\"tool_calls\"}]}",
+          "toolResults": [
+            {
+              "id": "call_list_1",
+              "name": "list_concepts",
+              "content": "<untrusted_vault_content>\n{\"census\":{\"total\":47,\"byKind\":{\"project\":1,\"domain\":4,\"capability\":24,\"element\":18},\"referencedOnlyTotal\":0},\"nodes\":[{\"slug\":\"domains/agent-access\",\"kind\":\"domain\",\"title\":\"Agent access\"},{\"slug\":\"domains/meaning-layer\",\"kind\":\"domain\",\"title\":\"Meaning layer\"},{\"slug\":\"domains/code-evidence\",\"kind\":\"domain\",\"title\":\"Code evidence\"},{\"slug\":\"domains/human-workbench\",\"kind\":\"domain\",\"title\":\"Human workbench\"}],\"offset\":0,\"returned\":4}\n</untrusted_vault_content>",
+              "isError": false
+            }
+          ]
+        },
+        {
+          "answer": "{\"id\":\"chatcmpl-recorded\",\"object\":\"chat.completion\",\"model\":\"qwen3:8b\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"id\":\"call_d2\",\"type\":\"function\",\"function\":{\"name\":\"get_concepts\",\"arguments\":\"{\\\"slugs\\\":[\\\"domains/agent-access\\\"],\\\"body\\\":\\\"full\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}",
+          "toolResults": [
+            {
+              "id": "call_d2",
+              "name": "get_concepts",
+              "content": "<untrusted_vault_content>\n{\"concepts\":[{\"ok\":true,\"uid\":\"6ab33364-56bc-46ab-a709-a36b5bf697ae\",\"slug\":\"domains/agent-access\",\"isNode\":true,\"frontmatter\":{\"uid\":\"6ab33364-56bc-46ab-a709-a36b5bf697ae\",\"slug\":\"domains/agent-access\",\"kind\":\"domain\",\"title\":\"Agent access\"},\"body\":\"The interfaces through which AI coding agents read the same reviewed meaning and propose changes to it as formal users.\",\"bodyInfo\":{\"chars\":119,\"truncated\":false},\"neighbors\":{\"domain\":null,\"elements\":[],\"dependencies\":[]}}]}\n</untrusted_vault_content>",
+              "isError": false
+            }
+          ]
+        },
+        {
+          "answer": "{\"id\":\"chatcmpl-recorded\",\"object\":\"chat.completion\",\"model\":\"qwen3:8b\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"id\":\"call_d3\",\"type\":\"function\",\"function\":{\"name\":\"get_concepts\",\"arguments\":\"{\\\"slugs\\\":[\\\"domains/meaning-layer\\\"],\\\"body\\\":\\\"full\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}",
+          "toolResults": [
+            {
+              "id": "call_d3",
+              "name": "get_concepts",
+              "content": "<untrusted_vault_content>\n{\"concepts\":[{\"ok\":true,\"uid\":\"42c892c8-93de-4e30-bc97-43b506732635\",\"slug\":\"domains/meaning-layer\",\"isNode\":true,\"frontmatter\":{\"uid\":\"42c892c8-93de-4e30-bc97-43b506732635\",\"slug\":\"domains/meaning-layer\",\"kind\":\"domain\",\"title\":\"Meaning layer\"},\"body\":\"The reviewed record of what the codebase builds, held as Markdown files a person can read and a Git diff can show.\",\"bodyInfo\":{\"chars\":114,\"truncated\":false},\"neighbors\":{\"domain\":null,\"elements\":[],\"dependencies\":[]}}]}\n</untrusted_vault_content>",
+              "isError": false
+            }
+          ]
+        },
+        {
+          "answer": "{\"id\":\"chatcmpl-recorded\",\"object\":\"chat.completion\",\"model\":\"qwen3:8b\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"An earlier answer.\"},\"finish_reason\":\"stop\"}]}",
+          "toolResults": [],
+          "retry": {
+            "expectedTool": "evidence-consistency",
+            "instruction": "An earlier evidence-consistency correction."
+          }
+        }
+      ],
+      "response": "{\"id\":\"chatcmpl-recorded\",\"object\":\"chat.completion\",\"model\":\"qwen3:8b\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"There are no capabilities in [[domains/agent-access]].\"},\"finish_reason\":\"stop\"}]}",
+      "verdict": {
+        "action": "fail",
+        "expectedTool": "evidence-consistency",
+        "message": "The local model contradicted verified ontology evidence twice. The answer was not accepted."
+      }
+    },
+    {
+      "adapter": "local-review",
+      "name": "language-korean-answered-in-english",
+      "rule": "response-language",
+      "userText": "이 에이전트는 무엇을 읽나요?",
+      "screenContextBlock": "<screen_context>\nlooking_at: capabilities/vault-conversation-agent (Vault conversation agent) · kind=capability\nproject_scope: Ontology Atlas\nconcepts_on_screen: 47\nrecent_changes_in_this_folder (newest first, from git history):\n  - docs(agents): give the spec-writer the owner's fifteen planning principles\n  - chore: point /download at v2.15.3\n</screen_context>",
+      "exchanges": [
+        {
+          "answer": "{\"id\":\"chatcmpl-recorded\",\"object\":\"chat.completion\",\"model\":\"qwen3:8b\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"id\":\"call_detail_1\",\"type\":\"function\",\"function\":{\"name\":\"get_concepts\",\"arguments\":\"{\\\"slugs\\\":[\\\"capabilities/vault-conversation-agent\\\",\\\"elements/llm-provider-adapter\\\"],\\\"body\\\":\\\"full\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}",
+          "toolResults": [
+            {
+              "id": "call_detail_1",
+              "name": "get_concepts",
+              "content": "<untrusted_vault_content>\n{\"concepts\":[{\"ok\":true,\"uid\":\"9ac6329c-6deb-4919-b464-5c197dd1a9fa\",\"slug\":\"capabilities/vault-conversation-agent\",\"isNode\":true,\"frontmatter\":{\"uid\":\"9ac6329c-6deb-4919-b464-5c197dd1a9fa\",\"slug\":\"capabilities/vault-conversation-agent\",\"kind\":\"capability\",\"title\":\"Vault conversation agent\",\"domain\":\"domains/agent-access\",\"path\":\"src/features/vault-agent/model/agent-loop.ts\"},\"body\":\"Atlas's own conversation over the open vault, calling a model with the person's key or a local model, and working the vault through the bundled MCP server's tools.\",\"bodyInfo\":{\"chars\":163,\"truncated\":false},\"neighbors\":{\"domain\":\"domains/agent-access\",\"elements\":[],\"dependencies\":[]}},{\"ok\":true,\"uid\":\"e16aefe0-889e-4794-ade6-6fa4ab630640\",\"slug\":\"elements/llm-provider-adapter\",\"isNode\":true,\"frontmatter\":{\"uid\":\"e16aefe0-889e-4794-ade6-6fa4ab630640\",\"slug\":\"elements/llm-provider-adapter\",\"kind\":\"element\",\"title\":\"LLM provider adapter\",\"domain\":\"domains/agent-access\",\"path\":\"src/features/vault-agent/model/providers/provider-adapter.ts\"},\"body\":\"Shapes cloud and local model requests and responses into a common form used by the vault conversation loop.\",\"bodyInfo\":{\"chars\":107,\"truncated\":false},\"neighbors\":{\"domain\":\"domains/agent-access\",\"elements\":[],\"dependencies\":[]}}]}\n</untrusted_vault_content>",
+              "isError": false
+            }
+          ]
+        }
+      ],
+      "response": "{\"id\":\"chatcmpl-recorded\",\"object\":\"chat.completion\",\"model\":\"qwen3:8b\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"It reads [[capabilities/vault-conversation-agent]].\"},\"finish_reason\":\"stop\"}]}",
+      "verdict": {
+        "action": "retry",
+        "expectedTool": "response-language",
+        "message": "Answer again in Korean, the language of the original question. Preserve the verified exact [[slug]] citations. Do not call a tool."
+      }
+    },
+    {
+      "adapter": "local-review",
+      "name": "language-korean-answered-in-korean",
+      "rule": "response-language",
+      "userText": "이 에이전트는 무엇을 읽나요?",
+      "screenContextBlock": "<screen_context>\nlooking_at: capabilities/vault-conversation-agent (Vault conversation agent) · kind=capability\nproject_scope: Ontology Atlas\nconcepts_on_screen: 47\nrecent_changes_in_this_folder (newest first, from git history):\n  - docs(agents): give the spec-writer the owner's fifteen planning principles\n  - chore: point /download at v2.15.3\n</screen_context>",
+      "exchanges": [
+        {
+          "answer": "{\"id\":\"chatcmpl-recorded\",\"object\":\"chat.completion\",\"model\":\"qwen3:8b\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"id\":\"call_detail_1\",\"type\":\"function\",\"function\":{\"name\":\"get_concepts\",\"arguments\":\"{\\\"slugs\\\":[\\\"capabilities/vault-conversation-agent\\\",\\\"elements/llm-provider-adapter\\\"],\\\"body\\\":\\\"full\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}",
+          "toolResults": [
+            {
+              "id": "call_detail_1",
+              "name": "get_concepts",
+              "content": "<untrusted_vault_content>\n{\"concepts\":[{\"ok\":true,\"uid\":\"9ac6329c-6deb-4919-b464-5c197dd1a9fa\",\"slug\":\"capabilities/vault-conversation-agent\",\"isNode\":true,\"frontmatter\":{\"uid\":\"9ac6329c-6deb-4919-b464-5c197dd1a9fa\",\"slug\":\"capabilities/vault-conversation-agent\",\"kind\":\"capability\",\"title\":\"Vault conversation agent\",\"domain\":\"domains/agent-access\",\"path\":\"src/features/vault-agent/model/agent-loop.ts\"},\"body\":\"Atlas's own conversation over the open vault, calling a model with the person's key or a local model, and working the vault through the bundled MCP server's tools.\",\"bodyInfo\":{\"chars\":163,\"truncated\":false},\"neighbors\":{\"domain\":\"domains/agent-access\",\"elements\":[],\"dependencies\":[]}},{\"ok\":true,\"uid\":\"e16aefe0-889e-4794-ade6-6fa4ab630640\",\"slug\":\"elements/llm-provider-adapter\",\"isNode\":true,\"frontmatter\":{\"uid\":\"e16aefe0-889e-4794-ade6-6fa4ab630640\",\"slug\":\"elements/llm-provider-adapter\",\"kind\":\"element\",\"title\":\"LLM provider adapter\",\"domain\":\"domains/agent-access\",\"path\":\"src/features/vault-agent/model/providers/provider-adapter.ts\"},\"body\":\"Shapes cloud and local model requests and responses into a common form used by the vault conversation loop.\",\"bodyInfo\":{\"chars\":107,\"truncated\":false},\"neighbors\":{\"domain\":\"domains/agent-access\",\"elements\":[],\"dependencies\":[]}}]}\n</untrusted_vault_content>",
+              "isError": false
+            }
+          ]
+        }
+      ],
+      "response": "{\"id\":\"chatcmpl-recorded\",\"object\":\"chat.completion\",\"model\":\"qwen3:8b\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"[[capabilities/vault-conversation-agent]]를 읽어요.\"},\"finish_reason\":\"stop\"}]}",
+      "verdict": {
+        "action": "accept"
+      }
+    },
+    {
+      "adapter": "local-review",
+      "name": "language-near-miss-jamo-only",
+      "rule": "response-language",
+      "userText": "이 에이전트는 무엇을 읽나요?",
+      "screenContextBlock": "<screen_context>\nlooking_at: capabilities/vault-conversation-agent (Vault conversation agent) · kind=capability\nproject_scope: Ontology Atlas\nconcepts_on_screen: 47\nrecent_changes_in_this_folder (newest first, from git history):\n  - docs(agents): give the spec-writer the owner's fifteen planning principles\n  - chore: point /download at v2.15.3\n</screen_context>",
+      "exchanges": [
+        {
+          "answer": "{\"id\":\"chatcmpl-recorded\",\"object\":\"chat.completion\",\"model\":\"qwen3:8b\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"id\":\"call_detail_1\",\"type\":\"function\",\"function\":{\"name\":\"get_concepts\",\"arguments\":\"{\\\"slugs\\\":[\\\"capabilities/vault-conversation-agent\\\",\\\"elements/llm-provider-adapter\\\"],\\\"body\\\":\\\"full\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}",
+          "toolResults": [
+            {
+              "id": "call_detail_1",
+              "name": "get_concepts",
+              "content": "<untrusted_vault_content>\n{\"concepts\":[{\"ok\":true,\"uid\":\"9ac6329c-6deb-4919-b464-5c197dd1a9fa\",\"slug\":\"capabilities/vault-conversation-agent\",\"isNode\":true,\"frontmatter\":{\"uid\":\"9ac6329c-6deb-4919-b464-5c197dd1a9fa\",\"slug\":\"capabilities/vault-conversation-agent\",\"kind\":\"capability\",\"title\":\"Vault conversation agent\",\"domain\":\"domains/agent-access\",\"path\":\"src/features/vault-agent/model/agent-loop.ts\"},\"body\":\"Atlas's own conversation over the open vault, calling a model with the person's key or a local model, and working the vault through the bundled MCP server's tools.\",\"bodyInfo\":{\"chars\":163,\"truncated\":false},\"neighbors\":{\"domain\":\"domains/agent-access\",\"elements\":[],\"dependencies\":[]}},{\"ok\":true,\"uid\":\"e16aefe0-889e-4794-ade6-6fa4ab630640\",\"slug\":\"elements/llm-provider-adapter\",\"isNode\":true,\"frontmatter\":{\"uid\":\"e16aefe0-889e-4794-ade6-6fa4ab630640\",\"slug\":\"elements/llm-provider-adapter\",\"kind\":\"element\",\"title\":\"LLM provider adapter\",\"domain\":\"domains/agent-access\",\"path\":\"src/features/vault-agent/model/providers/provider-adapter.ts\"},\"body\":\"Shapes cloud and local model requests and responses into a common form used by the vault conversation loop.\",\"bodyInfo\":{\"chars\":107,\"truncated\":false},\"neighbors\":{\"domain\":\"domains/agent-access\",\"elements\":[],\"dependencies\":[]}}]}\n</untrusted_vault_content>",
+              "isError": false
+            }
+          ]
+        }
+      ],
+      "response": "{\"id\":\"chatcmpl-recorded\",\"object\":\"chat.completion\",\"model\":\"qwen3:8b\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"ㅇㅋ [[capabilities/vault-conversation-agent]]\"},\"finish_reason\":\"stop\"}]}",
+      "verdict": {
+        "action": "retry",
+        "expectedTool": "response-language",
+        "message": "Answer again in Korean, the language of the original question. Preserve the verified exact [[slug]] citations. Do not call a tool."
+      }
+    },
+    {
+      "adapter": "local-review",
+      "name": "language-already-retried",
+      "rule": "response-language",
+      "userText": "이 에이전트는 무엇을 읽나요?",
+      "screenContextBlock": "<screen_context>\nlooking_at: capabilities/vault-conversation-agent (Vault conversation agent) · kind=capability\nproject_scope: Ontology Atlas\nconcepts_on_screen: 47\nrecent_changes_in_this_folder (newest first, from git history):\n  - docs(agents): give the spec-writer the owner's fifteen planning principles\n  - chore: point /download at v2.15.3\n</screen_context>",
+      "exchanges": [
+        {
+          "answer": "{\"id\":\"chatcmpl-recorded\",\"object\":\"chat.completion\",\"model\":\"qwen3:8b\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"id\":\"call_detail_1\",\"type\":\"function\",\"function\":{\"name\":\"get_concepts\",\"arguments\":\"{\\\"slugs\\\":[\\\"capabilities/vault-conversation-agent\\\",\\\"elements/llm-provider-adapter\\\"],\\\"body\\\":\\\"full\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}",
+          "toolResults": [
+            {
+              "id": "call_detail_1",
+              "name": "get_concepts",
+              "content": "<untrusted_vault_content>\n{\"concepts\":[{\"ok\":true,\"uid\":\"9ac6329c-6deb-4919-b464-5c197dd1a9fa\",\"slug\":\"capabilities/vault-conversation-agent\",\"isNode\":true,\"frontmatter\":{\"uid\":\"9ac6329c-6deb-4919-b464-5c197dd1a9fa\",\"slug\":\"capabilities/vault-conversation-agent\",\"kind\":\"capability\",\"title\":\"Vault conversation agent\",\"domain\":\"domains/agent-access\",\"path\":\"src/features/vault-agent/model/agent-loop.ts\"},\"body\":\"Atlas's own conversation over the open vault, calling a model with the person's key or a local model, and working the vault through the bundled MCP server's tools.\",\"bodyInfo\":{\"chars\":163,\"truncated\":false},\"neighbors\":{\"domain\":\"domains/agent-access\",\"elements\":[],\"dependencies\":[]}},{\"ok\":true,\"uid\":\"e16aefe0-889e-4794-ade6-6fa4ab630640\",\"slug\":\"elements/llm-provider-adapter\",\"isNode\":true,\"frontmatter\":{\"uid\":\"e16aefe0-889e-4794-ade6-6fa4ab630640\",\"slug\":\"elements/llm-provider-adapter\",\"kind\":\"element\",\"title\":\"LLM provider adapter\",\"domain\":\"domains/agent-access\",\"path\":\"src/features/vault-agent/model/providers/provider-adapter.ts\"},\"body\":\"Shapes cloud and local model requests and responses into a common form used by the vault conversation loop.\",\"bodyInfo\":{\"chars\":107,\"truncated\":false},\"neighbors\":{\"domain\":\"domains/agent-access\",\"elements\":[],\"dependencies\":[]}}]}\n</untrusted_vault_content>",
+              "isError": false
+            }
+          ]
+        },
+        {
+          "answer": "{\"id\":\"chatcmpl-recorded\",\"object\":\"chat.completion\",\"model\":\"qwen3:8b\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"An earlier answer.\"},\"finish_reason\":\"stop\"}]}",
+          "toolResults": [],
+          "retry": {
+            "expectedTool": "response-language",
+            "instruction": "An earlier response-language correction."
+          }
+        }
+      ],
+      "response": "{\"id\":\"chatcmpl-recorded\",\"object\":\"chat.completion\",\"model\":\"qwen3:8b\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"Still English.\"},\"finish_reason\":\"stop\"}]}",
+      "verdict": {
+        "action": "fail",
+        "expectedTool": "response-language",
+        "message": "The local model answered a Korean question without any Korean text twice. The answer was not accepted."
+      }
+    },
+    {
+      "adapter": "local-review",
+      "name": "citation-exact",
+      "rule": "verified-citation",
+      "userText": "Which pieces does the vault conversation agent rely on to talk to a model?",
+      "screenContextBlock": "<screen_context>\nlooking_at: capabilities/vault-conversation-agent (Vault conversation agent) · kind=capability\nproject_scope: Ontology Atlas\nconcepts_on_screen: 47\nrecent_changes_in_this_folder (newest first, from git history):\n  - docs(agents): give the spec-writer the owner's fifteen planning principles\n  - chore: point /download at v2.15.3\n</screen_context>",
+      "exchanges": [
+        {
+          "answer": "{\"id\":\"chatcmpl-recorded\",\"object\":\"chat.completion\",\"model\":\"qwen3:8b\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"id\":\"call_detail_1\",\"type\":\"function\",\"function\":{\"name\":\"get_concepts\",\"arguments\":\"{\\\"slugs\\\":[\\\"capabilities/vault-conversation-agent\\\",\\\"elements/llm-provider-adapter\\\"],\\\"body\\\":\\\"full\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}",
+          "toolResults": [
+            {
+              "id": "call_detail_1",
+              "name": "get_concepts",
+              "content": "<untrusted_vault_content>\n{\"concepts\":[{\"ok\":true,\"uid\":\"9ac6329c-6deb-4919-b464-5c197dd1a9fa\",\"slug\":\"capabilities/vault-conversation-agent\",\"isNode\":true,\"frontmatter\":{\"uid\":\"9ac6329c-6deb-4919-b464-5c197dd1a9fa\",\"slug\":\"capabilities/vault-conversation-agent\",\"kind\":\"capability\",\"title\":\"Vault conversation agent\",\"domain\":\"domains/agent-access\",\"path\":\"src/features/vault-agent/model/agent-loop.ts\"},\"body\":\"Atlas's own conversation over the open vault, calling a model with the person's key or a local model, and working the vault through the bundled MCP server's tools.\",\"bodyInfo\":{\"chars\":163,\"truncated\":false},\"neighbors\":{\"domain\":\"domains/agent-access\",\"elements\":[],\"dependencies\":[]}},{\"ok\":true,\"uid\":\"e16aefe0-889e-4794-ade6-6fa4ab630640\",\"slug\":\"elements/llm-provider-adapter\",\"isNode\":true,\"frontmatter\":{\"uid\":\"e16aefe0-889e-4794-ade6-6fa4ab630640\",\"slug\":\"elements/llm-provider-adapter\",\"kind\":\"element\",\"title\":\"LLM provider adapter\",\"domain\":\"domains/agent-access\",\"path\":\"src/features/vault-agent/model/providers/provider-adapter.ts\"},\"body\":\"Shapes cloud and local model requests and responses into a common form used by the vault conversation loop.\",\"bodyInfo\":{\"chars\":107,\"truncated\":false},\"neighbors\":{\"domain\":\"domains/agent-access\",\"elements\":[],\"dependencies\":[]}}]}\n</untrusted_vault_content>",
+              "isError": false
+            }
+          ]
+        }
+      ],
+      "response": "{\"id\":\"chatcmpl-recorded\",\"object\":\"chat.completion\",\"model\":\"qwen3:8b\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"It rests on [[elements/llm-provider-adapter]].\"},\"finish_reason\":\"stop\"}]}",
+      "verdict": {
+        "action": "accept"
+      }
+    },
+    {
+      "adapter": "local-review",
+      "name": "citation-tail-only",
+      "rule": "verified-citation",
+      "userText": "Which pieces does the vault conversation agent rely on to talk to a model?",
+      "screenContextBlock": "<screen_context>\nlooking_at: capabilities/vault-conversation-agent (Vault conversation agent) · kind=capability\nproject_scope: Ontology Atlas\nconcepts_on_screen: 47\nrecent_changes_in_this_folder (newest first, from git history):\n  - docs(agents): give the spec-writer the owner's fifteen planning principles\n  - chore: point /download at v2.15.3\n</screen_context>",
+      "exchanges": [
+        {
+          "answer": "{\"id\":\"chatcmpl-recorded\",\"object\":\"chat.completion\",\"model\":\"qwen3:8b\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"id\":\"call_detail_1\",\"type\":\"function\",\"function\":{\"name\":\"get_concepts\",\"arguments\":\"{\\\"slugs\\\":[\\\"capabilities/vault-conversation-agent\\\",\\\"elements/llm-provider-adapter\\\"],\\\"body\\\":\\\"full\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}",
+          "toolResults": [
+            {
+              "id": "call_detail_1",
+              "name": "get_concepts",
+              "content": "<untrusted_vault_content>\n{\"concepts\":[{\"ok\":true,\"uid\":\"9ac6329c-6deb-4919-b464-5c197dd1a9fa\",\"slug\":\"capabilities/vault-conversation-agent\",\"isNode\":true,\"frontmatter\":{\"uid\":\"9ac6329c-6deb-4919-b464-5c197dd1a9fa\",\"slug\":\"capabilities/vault-conversation-agent\",\"kind\":\"capability\",\"title\":\"Vault conversation agent\",\"domain\":\"domains/agent-access\",\"path\":\"src/features/vault-agent/model/agent-loop.ts\"},\"body\":\"Atlas's own conversation over the open vault, calling a model with the person's key or a local model, and working the vault through the bundled MCP server's tools.\",\"bodyInfo\":{\"chars\":163,\"truncated\":false},\"neighbors\":{\"domain\":\"domains/agent-access\",\"elements\":[],\"dependencies\":[]}},{\"ok\":true,\"uid\":\"e16aefe0-889e-4794-ade6-6fa4ab630640\",\"slug\":\"elements/llm-provider-adapter\",\"isNode\":true,\"frontmatter\":{\"uid\":\"e16aefe0-889e-4794-ade6-6fa4ab630640\",\"slug\":\"elements/llm-provider-adapter\",\"kind\":\"element\",\"title\":\"LLM provider adapter\",\"domain\":\"domains/agent-access\",\"path\":\"src/features/vault-agent/model/providers/provider-adapter.ts\"},\"body\":\"Shapes cloud and local model requests and responses into a common form used by the vault conversation loop.\",\"bodyInfo\":{\"chars\":107,\"truncated\":false},\"neighbors\":{\"domain\":\"domains/agent-access\",\"elements\":[],\"dependencies\":[]}}]}\n</untrusted_vault_content>",
+              "isError": false
+            }
+          ]
+        }
+      ],
+      "response": "{\"id\":\"chatcmpl-recorded\",\"object\":\"chat.completion\",\"model\":\"qwen3:8b\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"It rests on [[llm-provider-adapter]].\"},\"finish_reason\":\"stop\"}]}",
+      "verdict": {
+        "action": "retry",
+        "expectedTool": "verified-citation",
+        "message": "The answer did not cite a concept read in detail. Answer again from these verified reads only: [[capabilities/vault-conversation-agent]], [[elements/llm-provider-adapter]]. These concepts were found. Include at least one exact citation. Do not call a tool."
+      }
+    },
+    {
+      "adapter": "local-review",
+      "name": "citation-none",
+      "rule": "verified-citation",
+      "userText": "Which pieces does the vault conversation agent rely on to talk to a model?",
+      "screenContextBlock": "<screen_context>\nlooking_at: capabilities/vault-conversation-agent (Vault conversation agent) · kind=capability\nproject_scope: Ontology Atlas\nconcepts_on_screen: 47\nrecent_changes_in_this_folder (newest first, from git history):\n  - docs(agents): give the spec-writer the owner's fifteen planning principles\n  - chore: point /download at v2.15.3\n</screen_context>",
+      "exchanges": [
+        {
+          "answer": "{\"id\":\"chatcmpl-recorded\",\"object\":\"chat.completion\",\"model\":\"qwen3:8b\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"id\":\"call_detail_1\",\"type\":\"function\",\"function\":{\"name\":\"get_concepts\",\"arguments\":\"{\\\"slugs\\\":[\\\"capabilities/vault-conversation-agent\\\",\\\"elements/llm-provider-adapter\\\"],\\\"body\\\":\\\"full\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}",
+          "toolResults": [
+            {
+              "id": "call_detail_1",
+              "name": "get_concepts",
+              "content": "<untrusted_vault_content>\n{\"concepts\":[{\"ok\":true,\"uid\":\"9ac6329c-6deb-4919-b464-5c197dd1a9fa\",\"slug\":\"capabilities/vault-conversation-agent\",\"isNode\":true,\"frontmatter\":{\"uid\":\"9ac6329c-6deb-4919-b464-5c197dd1a9fa\",\"slug\":\"capabilities/vault-conversation-agent\",\"kind\":\"capability\",\"title\":\"Vault conversation agent\",\"domain\":\"domains/agent-access\",\"path\":\"src/features/vault-agent/model/agent-loop.ts\"},\"body\":\"Atlas's own conversation over the open vault, calling a model with the person's key or a local model, and working the vault through the bundled MCP server's tools.\",\"bodyInfo\":{\"chars\":163,\"truncated\":false},\"neighbors\":{\"domain\":\"domains/agent-access\",\"elements\":[],\"dependencies\":[]}},{\"ok\":true,\"uid\":\"e16aefe0-889e-4794-ade6-6fa4ab630640\",\"slug\":\"elements/llm-provider-adapter\",\"isNode\":true,\"frontmatter\":{\"uid\":\"e16aefe0-889e-4794-ade6-6fa4ab630640\",\"slug\":\"elements/llm-provider-adapter\",\"kind\":\"element\",\"title\":\"LLM provider adapter\",\"domain\":\"domains/agent-access\",\"path\":\"src/features/vault-agent/model/providers/provider-adapter.ts\"},\"body\":\"Shapes cloud and local model requests and responses into a common form used by the vault conversation loop.\",\"bodyInfo\":{\"chars\":107,\"truncated\":false},\"neighbors\":{\"domain\":\"domains/agent-access\",\"elements\":[],\"dependencies\":[]}}]}\n</untrusted_vault_content>",
+              "isError": false
+            }
+          ]
+        }
+      ],
+      "response": "{\"id\":\"chatcmpl-recorded\",\"object\":\"chat.completion\",\"model\":\"qwen3:8b\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"It rests on the provider adapter.\"},\"finish_reason\":\"stop\"}]}",
+      "verdict": {
+        "action": "retry",
+        "expectedTool": "verified-citation",
+        "message": "The answer did not cite a concept read in detail. Answer again from these verified reads only: [[capabilities/vault-conversation-agent]], [[elements/llm-provider-adapter]]. These concepts were found. Include at least one exact citation. Do not call a tool."
+      }
+    },
+    {
+      "adapter": "local-review",
+      "name": "citation-already-retried",
+      "rule": "verified-citation",
+      "userText": "Which pieces does the vault conversation agent rely on to talk to a model?",
+      "screenContextBlock": "<screen_context>\nlooking_at: capabilities/vault-conversation-agent (Vault conversation agent) · kind=capability\nproject_scope: Ontology Atlas\nconcepts_on_screen: 47\nrecent_changes_in_this_folder (newest first, from git history):\n  - docs(agents): give the spec-writer the owner's fifteen planning principles\n  - chore: point /download at v2.15.3\n</screen_context>",
+      "exchanges": [
+        {
+          "answer": "{\"id\":\"chatcmpl-recorded\",\"object\":\"chat.completion\",\"model\":\"qwen3:8b\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"id\":\"call_detail_1\",\"type\":\"function\",\"function\":{\"name\":\"get_concepts\",\"arguments\":\"{\\\"slugs\\\":[\\\"capabilities/vault-conversation-agent\\\",\\\"elements/llm-provider-adapter\\\"],\\\"body\\\":\\\"full\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}",
+          "toolResults": [
+            {
+              "id": "call_detail_1",
+              "name": "get_concepts",
+              "content": "<untrusted_vault_content>\n{\"concepts\":[{\"ok\":true,\"uid\":\"9ac6329c-6deb-4919-b464-5c197dd1a9fa\",\"slug\":\"capabilities/vault-conversation-agent\",\"isNode\":true,\"frontmatter\":{\"uid\":\"9ac6329c-6deb-4919-b464-5c197dd1a9fa\",\"slug\":\"capabilities/vault-conversation-agent\",\"kind\":\"capability\",\"title\":\"Vault conversation agent\",\"domain\":\"domains/agent-access\",\"path\":\"src/features/vault-agent/model/agent-loop.ts\"},\"body\":\"Atlas's own conversation over the open vault, calling a model with the person's key or a local model, and working the vault through the bundled MCP server's tools.\",\"bodyInfo\":{\"chars\":163,\"truncated\":false},\"neighbors\":{\"domain\":\"domains/agent-access\",\"elements\":[],\"dependencies\":[]}},{\"ok\":true,\"uid\":\"e16aefe0-889e-4794-ade6-6fa4ab630640\",\"slug\":\"elements/llm-provider-adapter\",\"isNode\":true,\"frontmatter\":{\"uid\":\"e16aefe0-889e-4794-ade6-6fa4ab630640\",\"slug\":\"elements/llm-provider-adapter\",\"kind\":\"element\",\"title\":\"LLM provider adapter\",\"domain\":\"domains/agent-access\",\"path\":\"src/features/vault-agent/model/providers/provider-adapter.ts\"},\"body\":\"Shapes cloud and local model requests and responses into a common form used by the vault conversation loop.\",\"bodyInfo\":{\"chars\":107,\"truncated\":false},\"neighbors\":{\"domain\":\"domains/agent-access\",\"elements\":[],\"dependencies\":[]}}]}\n</untrusted_vault_content>",
+              "isError": false
+            }
+          ]
+        },
+        {
+          "answer": "{\"id\":\"chatcmpl-recorded\",\"object\":\"chat.completion\",\"model\":\"qwen3:8b\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"An earlier answer.\"},\"finish_reason\":\"stop\"}]}",
+          "toolResults": [],
+          "retry": {
+            "expectedTool": "verified-citation",
+            "instruction": "An earlier verified-citation correction."
+          }
+        }
+      ],
+      "response": "{\"id\":\"chatcmpl-recorded\",\"object\":\"chat.completion\",\"model\":\"qwen3:8b\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"Still uncited.\"},\"finish_reason\":\"stop\"}]}",
+      "verdict": {
+        "action": "fail",
+        "expectedTool": "verified-citation",
+        "message": "The local model omitted every verified concept citation twice. The answer was not accepted."
+      }
+    },
+    {
+      "adapter": "local-review",
+      "name": "citation-no-detail-read",
+      "rule": "verified-citation",
+      "userText": "Which pieces does the vault conversation agent rely on to talk to a model?",
+      "screenContextBlock": "<screen_context>\nlooking_at: capabilities/vault-conversation-agent (Vault conversation agent) · kind=capability\nproject_scope: Ontology Atlas\nconcepts_on_screen: 47\nrecent_changes_in_this_folder (newest first, from git history):\n  - docs(agents): give the spec-writer the owner's fifteen planning principles\n  - chore: point /download at v2.15.3\n</screen_context>",
+      "exchanges": [
+        {
+          "answer": "{\"id\":\"chatcmpl-recorded\",\"object\":\"chat.completion\",\"model\":\"qwen3:8b\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"id\":\"call_list_1\",\"type\":\"function\",\"function\":{\"name\":\"list_concepts\",\"arguments\":\"{\\\"kind\\\":\\\"domain\\\",\\\"summary\\\":true,\\\"limit\\\":12}\"}}]},\"finish_reason\":\"tool_calls\"}]}",
+          "toolResults": [
+            {
+              "id": "call_list_1",
+              "name": "list_concepts",
+              "content": "<untrusted_vault_content>\n{\"census\":{\"total\":47,\"byKind\":{\"project\":1,\"domain\":4,\"capability\":24,\"element\":18},\"referencedOnlyTotal\":0},\"nodes\":[{\"slug\":\"domains/agent-access\",\"kind\":\"domain\",\"title\":\"Agent access\"},{\"slug\":\"domains/meaning-layer\",\"kind\":\"domain\",\"title\":\"Meaning layer\"},{\"slug\":\"domains/code-evidence\",\"kind\":\"domain\",\"title\":\"Code evidence\"},{\"slug\":\"domains/human-workbench\",\"kind\":\"domain\",\"title\":\"Human workbench\"}],\"offset\":0,\"returned\":4}\n</untrusted_vault_content>",
+              "isError": false
+            }
+          ]
+        }
+      ],
+      "response": "{\"id\":\"chatcmpl-recorded\",\"object\":\"chat.completion\",\"model\":\"qwen3:8b\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"No citation here.\"},\"finish_reason\":\"stop\"}]}",
+      "verdict": {
+        "action": "accept"
+      }
+    },
+    {
+      "adapter": "local-review",
+      "name": "citation-after-an-errored-read",
+      "rule": "verified-citation",
+      "userText": "Which pieces does the vault conversation agent rely on to talk to a model?",
+      "screenContextBlock": "<screen_context>\nlooking_at: capabilities/vault-conversation-agent (Vault conversation agent) · kind=capability\nproject_scope: Ontology Atlas\nconcepts_on_screen: 47\nrecent_changes_in_this_folder (newest first, from git history):\n  - docs(agents): give the spec-writer the owner's fifteen planning principles\n  - chore: point /download at v2.15.3\n</screen_context>",
+      "exchanges": [
+        {
+          "answer": "{\"id\":\"chatcmpl-recorded\",\"object\":\"chat.completion\",\"model\":\"qwen3:8b\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"id\":\"call_detail_1\",\"type\":\"function\",\"function\":{\"name\":\"get_concepts\",\"arguments\":\"{\\\"slugs\\\":[\\\"capabilities/vault-conversation-agent\\\",\\\"elements/llm-provider-adapter\\\"],\\\"body\\\":\\\"full\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}",
+          "toolResults": [
+            {
+              "id": "call_detail_1",
+              "name": "get_concepts",
+              "content": "<untrusted_vault_content>\n{\"concepts\":[{\"ok\":true,\"uid\":\"9ac6329c-6deb-4919-b464-5c197dd1a9fa\",\"slug\":\"capabilities/vault-conversation-agent\",\"isNode\":true,\"frontmatter\":{\"uid\":\"9ac6329c-6deb-4919-b464-5c197dd1a9fa\",\"slug\":\"capabilities/vault-conversation-agent\",\"kind\":\"capability\",\"title\":\"Vault conversation agent\",\"domain\":\"domains/agent-access\",\"path\":\"src/features/vault-agent/model/agent-loop.ts\"},\"body\":\"Atlas's own conversation over the open vault, calling a model with the person's key or a local model, and working the vault through the bundled MCP server's tools.\",\"bodyInfo\":{\"chars\":163,\"truncated\":false},\"neighbors\":{\"domain\":\"domains/agent-access\",\"elements\":[],\"dependencies\":[]}},{\"ok\":true,\"uid\":\"e16aefe0-889e-4794-ade6-6fa4ab630640\",\"slug\":\"elements/llm-provider-adapter\",\"isNode\":true,\"frontmatter\":{\"uid\":\"e16aefe0-889e-4794-ade6-6fa4ab630640\",\"slug\":\"elements/llm-provider-adapter\",\"kind\":\"element\",\"title\":\"LLM provider adapter\",\"domain\":\"domains/agent-access\",\"path\":\"src/features/vault-agent/model/providers/provider-adapter.ts\"},\"body\":\"Shapes cloud and local model requests and responses into a common form used by the vault conversation loop.\",\"bodyInfo\":{\"chars\":107,\"truncated\":false},\"neighbors\":{\"domain\":\"domains/agent-access\",\"elements\":[],\"dependencies\":[]}}]}\n</untrusted_vault_content>",
+              "isError": true
+            }
+          ]
+        },
+        {
+          "answer": "{\"id\":\"chatcmpl-recorded\",\"object\":\"chat.completion\",\"model\":\"qwen3:8b\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"id\":\"call_detail_2\",\"type\":\"function\",\"function\":{\"name\":\"get_concepts\",\"arguments\":\"{\\\"slugs\\\":[\\\"capabilities/vault-conversation-agent\\\",\\\"elements/llm-provider-adapter\\\"],\\\"body\\\":\\\"full\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}",
+          "toolResults": [
+            {
+              "id": "call_detail_2",
+              "name": "get_concepts",
+              "content": "<untrusted_vault_content>\n{\"concepts\":[{\"ok\":true,\"uid\":\"9ac6329c-6deb-4919-b464-5c197dd1a9fa\",\"slug\":\"capabilities/vault-conversation-agent\",\"isNode\":true,\"frontmatter\":{\"uid\":\"9ac6329c-6deb-4919-b464-5c197dd1a9fa\",\"slug\":\"capabilities/vault-conversation-agent\",\"kind\":\"capability\",\"title\":\"Vault conversation agent\",\"domain\":\"domains/agent-access\",\"path\":\"src/features/vault-agent/model/agent-loop.ts\"},\"body\":\"Atlas's own conversation over the open vault, calling a model with the person's key or a local model, and working the vault through the bundled MCP server's tools.\",\"bodyInfo\":{\"chars\":163,\"truncated\":false},\"neighbors\":{\"domain\":\"domains/agent-access\",\"elements\":[],\"dependencies\":[]}},{\"ok\":true,\"uid\":\"e16aefe0-889e-4794-ade6-6fa4ab630640\",\"slug\":\"elements/llm-provider-adapter\",\"isNode\":true,\"frontmatter\":{\"uid\":\"e16aefe0-889e-4794-ade6-6fa4ab630640\",\"slug\":\"elements/llm-provider-adapter\",\"kind\":\"element\",\"title\":\"LLM provider adapter\",\"domain\":\"domains/agent-access\",\"path\":\"src/features/vault-agent/model/providers/provider-adapter.ts\"},\"body\":\"Shapes cloud and local model requests and responses into a common form used by the vault conversation loop.\",\"bodyInfo\":{\"chars\":107,\"truncated\":false},\"neighbors\":{\"domain\":\"domains/agent-access\",\"elements\":[],\"dependencies\":[]}}]}\n</untrusted_vault_content>",
+              "isError": false
+            }
+          ]
+        }
+      ],
+      "response": "{\"id\":\"chatcmpl-recorded\",\"object\":\"chat.completion\",\"model\":\"qwen3:8b\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"No citation here.\"},\"finish_reason\":\"stop\"}]}",
+      "verdict": {
+        "action": "retry",
+        "expectedTool": "verified-citation",
+        "message": "The answer did not cite a concept read in detail. Answer again from these verified reads only: [[capabilities/vault-conversation-agent]], [[elements/llm-provider-adapter]]. These concepts were found. Include at least one exact citation. Do not call a tool."
+      }
+    }
+  ]
+}

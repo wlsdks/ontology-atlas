@@ -1,6 +1,6 @@
-/** Where the three vendors take one form; Rust only handles secrets, transport and auditing. */
+/** The shape a provider adapter folds a response into; Compile's local model speaks OpenAI's. */
 
-import type { AgentJsonSchema, AgentToolDefinition } from '../agent-tools/agent-tool';
+import type { AgentToolDefinition } from '../agent-tools/agent-tool';
 
 export interface ToolResultPayload {
   id: string;
@@ -76,40 +76,4 @@ export function readVendorErrorMessage(parsed: unknown): string | undefined {
     if (typeof message === 'string' && message) return message;
   }
   return undefined;
-}
-
-/** Gemini rejects the whole request on an unknown schema key, so only these survive. */
-const GEMINI_ALLOWED_SCHEMA_KEYS = [
-  'type',
-  'description',
-  'enum',
-  'properties',
-  'required',
-  'items',
-  'maxItems',
-] as const;
-
-export function toGeminiSchema(schema: AgentJsonSchema): Record<string, unknown> {
-  const out: Record<string, unknown> = {};
-  for (const key of GEMINI_ALLOWED_SCHEMA_KEYS) {
-    const value = schema[key as keyof AgentJsonSchema];
-    if (value === undefined) continue;
-    if (key === 'properties') {
-      const props: Record<string, unknown> = {};
-      for (const [name, child] of Object.entries(value as Record<string, AgentJsonSchema>)) {
-        props[name] = toGeminiSchema(child);
-      }
-      out.properties = props;
-    } else if (key === 'items') {
-      out.items = toGeminiSchema(value as AgentJsonSchema);
-    } else {
-      out[key] = value;
-    }
-  }
-  return out;
-}
-
-/** A tool with no arguments must omit `parameters` entirely for Gemini to accept it. */
-export function hasParameters(schema: AgentJsonSchema): boolean {
-  return Object.keys(schema.properties ?? {}).length > 0;
 }

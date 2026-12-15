@@ -340,7 +340,10 @@ fn client(call: &Call<'_>, url: &reqwest::Url) -> Result<reqwest::Client, Failur
         .redirect(redirect_policy(call.redirects))
         .https_only(call.https_only)
         // One connection per call, closed with it: nothing outlives the call.
-        .pool_max_idle_per_host(0);
+        .pool_max_idle_per_host(0)
+        // Each send is one audit line: the client never sends a copy of its own accord, whatever
+        // protocol features are turned on later.
+        .retry(reqwest::retry::never());
     if call.user_agent {
         builder = builder.user_agent(USER_AGENT);
     }

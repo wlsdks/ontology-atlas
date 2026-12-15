@@ -1,6 +1,8 @@
 import type { Components } from 'react-markdown';
 
 import { cn } from '@/shared/lib/cn';
+import { CHAT_TURN_START_CLASS } from '@/shared/ui/agent-dock/chat-message';
+import { ChatToolRun } from '@/shared/ui/agent-dock/chat-tool-row';
 
 import type { groupEvents } from '../../group-events';
 import { AppliedRunNotice } from '../../transcript/AppliedRunNotice';
@@ -54,12 +56,11 @@ export function TranscriptRows({
   function itemRow(item: TranscriptRowsProps['items'][number], index: number) {
     if (item.kind === 'toolRun')
       return (
-        <div
+        <ChatToolRun
           key={item.id}
           data-acp-entry="tool-run"
           data-tool-run-count={item.count}
           data-tool-run-rows={item.rows.length}
-          className="flex flex-col gap-0.5 border-l border-[color:var(--color-divider)] pl-2"
         >
           {item.rows.map((row) => (
             <TranscriptEntry
@@ -75,7 +76,7 @@ export function TranscriptRows({
               declined={declinedToolIds.has(row.event.id)}
             />
           ))}
-        </div>
+        </ChatToolRun>
       );
     if (item.kind === 'workGroup')
       return item.id === thoughts.liveGroupId ? <LiveThought key={item.id} events={item.events} /> : null;
@@ -86,11 +87,7 @@ export function TranscriptRows({
       <div
         key={item.event.id}
         data-turn-start={turnStart ? 'true' : undefined}
-        className={cn(
-          'flex flex-col',
-          turnStart &&
-            'mt-2 border-t border-[color:var(--color-divider)] pt-3',
-        )}
+        className={cn('flex flex-col', turnStart && CHAT_TURN_START_CLASS)}
       >
         <TranscriptEntry
           event={item.event}

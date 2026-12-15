@@ -205,6 +205,13 @@
   "modeUnverified": "{name} · 未確認",
   "modeUnverifiedHint": "まだ確認していません。",
   "runtimePicker": "会話するエージェント",
+  "runtimeGroup": {
+    "codingAgents": "あなたのコーディングエージェント",
+    "codingAgentsHint": "そのプログラムの中で、そのツールとアカウントで動きます",
+    "directModel": "モデルに直接",
+    "directModelHint": "Atlasがリクエストを一つずつ送り、ログに残します",
+    "afterTurn": "{kind} · この回答のあとで"
+  },
   "tool": {
     "connect": "フォルダに接続",
     "read": "マップを読む",
@@ -368,7 +375,6 @@
     "done": "今はここまで",
     "nothingLeft": "今は確認することが残っていません。",
     "nothingCounted": "今は直す対象として数えたものはありません。",
-    "providerNote": "エージェントがここで読んだ内容は{runtime}の提供元に送られます。",
     "connectSource": {
       "label": "先にコードのフォルダを接続",
       "because": "このプロジェクトにはまだコードのフォルダが接続されていません",
@@ -530,5 +536,10 @@
     "open": "考え{count}件",
     "title": "エージェントの考え",
     "close": "閉じる"
+  },
+  "connection": {
+    "label": "この会話の接続",
+    "badge": "コーディングエージェント",
+    "note": "{runtime}がこのコンピュータで動きます。読んだ内容は{runtime}の提供元に送られ、Atlasの記録には含まれません。"
   }
 }
