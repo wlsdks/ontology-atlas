@@ -4,6 +4,7 @@
 //! write is applied by its id only. Every turn runs against a provider listening on `127.0.0.1`
 //! and the fake MCP child of `vault_agent_tools/tests.rs`.
 
+mod door_scan;
 mod fake_provider;
 mod harness;
 
@@ -353,93 +354,13 @@ fn an_answer_of_the_other_kind_applies_nothing() {
     close("wrong-kind", "c1");
 }
 
-/// What reaches the network from this tree, by name: the transport's sends and the client.
-const NETWORK_NAMES: [&str; 6] = [
-    "http::send",
-    "http::stream",
-    "send_text",
-    "reqwest",
-    "TcpStream",
-    "Transport for",
-];
-
-/// Production sources of `agent_turn/`, tests left out so a test's own transport is not counted.
-fn production_files() -> Vec<(String, String)> {
-    fn walk(dir: &std::path::Path, out: &mut Vec<(String, String)>) {
-        for entry in std::fs::read_dir(dir).unwrap() {
-            let path = entry.unwrap().path();
-            let name = path.file_name().unwrap().to_string_lossy().into_owned();
-            if path.is_dir() {
-                if name != "tests" && name != "goldens" {
-                    walk(&path, out);
-                }
-            } else if name.ends_with(".rs") && name != "tests.rs" && !name.ends_with("_tests.rs") {
-                out.push((name, std::fs::read_to_string(&path).unwrap()));
-            }
-        }
-    }
-    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/llm");
-    let mut files = vec![(
-        "agent_turn.rs".to_string(),
-        std::fs::read_to_string(root.join("agent_turn.rs")).unwrap(),
-    )];
-    walk(&root.join("agent_turn"), &mut files);
-    files
-}
-
-/// Where the tree could reach the network other than through `send_logged`.
-fn second_doors(files: &[(String, String)]) -> Vec<String> {
-    let mut problems = Vec::new();
-    for (name, source) in files {
-        for network in NETWORK_NAMES {
-            if name != "outbound.rs" && source.contains(network) {
-                problems.push(format!("{name} names {network}"));
-            }
-        }
-    }
-    let Some((_, outbound)) = files.iter().find(|(name, _)| name == "outbound.rs") else {
-        problems.push("no outbound.rs".into());
-        return problems;
-    };
-    let sends = outbound.matches("http::send(").count();
-    if sends != 1 || outbound.contains("http::stream") || outbound.contains("send_text") {
-        problems.push(format!("outbound.rs sends in {sends} places"));
-    }
-    // The one `http::send` is the app transport's `post`, which needs a reserved line.
-    let network_post = outbound
-        .split("impl Transport for Network {")
-        .nth(1)
-        .and_then(|rest| rest.split("\n}\n").next())
-        .unwrap_or_default();
-    if !network_post.contains("http::send(") || !network_post.contains("_line: &AuditReservation") {
-        problems.push("http::send is not inside the transport that takes the line".into());
-    }
-    // Only `send_logged`, which takes the line by value, asks a transport to post.
-    let posts = outbound.matches(".post(").count();
-    let door = outbound
-        .split("fn send_logged(")
-        .nth(1)
-        .and_then(|rest| rest.split("\n}\n").next())
-        .unwrap_or_default();
-    if posts != 1
-        || !door.contains(".post(&line,")
-        || !door.starts_with("\n    line: AuditReservation,")
-    {
-        problems.push("a transport is asked to post outside send_logged".into());
-    }
-    if outbound.matches("crate::secrets::read_secret(").count() != 1 {
-        problems.push("the key is read in more than one place".into());
-    }
-    problems
-}
-
 #[test]
 fn the_only_way_to_the_network_takes_a_reservation() {
     // The type: the only function that sends takes a line `llm_audit::reserve` already wrote.
     let _door = super::outbound::SEND_LOGGED;
-    let files = production_files();
-    assert!(files.iter().any(|(name, _)| name == "rounds.rs"));
-    assert_eq!(second_doors(&files), Vec::<String>::new());
+    let files = door_scan::production_files();
+    assert!(files.iter().any(|(name, _)| name == "provider/openai.rs"));
+    assert_eq!(door_scan::second_doors(&files), Vec::<String>::new());
 
     // Planted: a send from the runner, a second send in outbound.rs, and a post with no line.
     let planted = |file: &str, from: &str, to: &str| {
@@ -447,7 +368,7 @@ fn the_only_way_to_the_network_takes_a_reservation() {
         let entry = planted.iter_mut().find(|(name, _)| name == file).unwrap();
         assert!(entry.1.contains(from), "{file} has no {from}");
         entry.1 = entry.1.replacen(from, to, 1);
-        second_doors(&planted)
+        door_scan::second_doors(&planted)
     };
     assert!(!planted(
         "rounds.rs",
@@ -473,6 +394,51 @@ fn the_only_way_to_the_network_takes_a_reservation() {
         "use serde_json::Value;\nuse reqwest::Client;"
     )
     .is_empty());
+
+    // Planted: a model check with no line, the client module under another name, and a parent
+    // module that would reach both.
+    let anchor = "pub(crate) trait Outbound {";
+    for door in [
+        "fn check(url: &str) { let _ = crate::llm::chat::show_over_http(url, \"{}\"); }",
+        "use super::super::http as wire;",
+        "use crate::llm::{chat::show_audited, verify};",
+        "use crate::llm as up;",
+        "use super::super::{self as llm_tree};",
+    ] {
+        let found = planted("rounds.rs", anchor, &format!("{door}\n{anchor}"));
+        assert!(!found.is_empty(), "the scan missed {door}");
+    }
+    let nested = planted(
+        "provider/openai.rs",
+        "use super::super::ordered_json",
+        "use super::super::super::http::Call as Wire;\nuse super::super::ordered_json",
+    );
+    assert_eq!(nested, ["provider/openai.rs names crate::llm::http::Call"]);
+}
+
+#[test]
+fn the_door_scan_reads_the_paths_the_files_name() {
+    let source = "use super::rounds::{Echo, Outbound as Out};\n\
+                  use crate::llm::http::{self, Call};\n\
+                  pub(in crate::llm) fn f() { crate::secrets::read_secret(\"x\"); }\n\
+                  // use crate::llm::chat::show_over_http;\n";
+    assert_eq!(
+        door_scan::named_paths("outbound.rs", source),
+        [
+            "crate::llm::agent_turn::rounds::Echo",
+            "crate::llm::agent_turn::rounds::Outbound",
+            "crate::llm::http",
+            "crate::llm::http::Call",
+            "crate::secrets::read_secret",
+        ]
+    );
+    assert_eq!(
+        door_scan::named_paths(
+            "provider/local.rs",
+            "use super::super::tool_branches::read;"
+        ),
+        ["crate::llm::agent_turn::tool_branches::read"]
+    );
 }
 
 /// The product budget for Stop (criterion 7): the line finalized within 200 ms of the press.
@@ -982,8 +948,7 @@ fn comparable(line: &Value, provider: &FakeProvider) -> Value {
 #[test]
 fn the_recorded_turn_writes_the_lines_the_webview_loop_wrote() {
     use crate::llm::chat::{
-        chat_with_recorded, refuse_remote_local_model, show_audited, show_over_http,
-        AuditScopeInput,
+        chat_with_recorded, refuse_remote_local_model, show_recorded, AuditScopeInput,
     };
     use crate::llm::verify::Target;
 
@@ -1025,7 +990,13 @@ fn the_recorded_turn_writes_the_lines_the_webview_loop_wrote() {
             let scope: AuditScopeInput = serde_json::from_value(scope).unwrap();
             if local {
                 refuse_remote_local_model(&base_url, &model, |url, body| {
-                    show_audited(&replayed, url, body, show_over_http)
+                    show_recorded(&replayed, url, body, |url, body| {
+                        post_text(
+                            url,
+                            &[("content-type".to_string(), "application/json".to_string())],
+                            body,
+                        )
+                    })
                 })
                 .unwrap();
                 chat_with_recorded(
