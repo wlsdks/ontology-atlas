@@ -146,10 +146,6 @@ mod tests {
     /// is listed without following the links inside it.
     #[cfg(unix)]
     #[test]
-    #[allow(
-        clippy::disallowed_methods,
-        reason = "a test plants the folders and links the walk meets"
-    )]
     fn a_sources_link_is_not_walked_and_a_real_sources_folder_is_without_its_links() {
         let base = tempfile::tempdir().expect("temp dir");
         let real = std::fs::canonicalize(base.path()).expect("real");

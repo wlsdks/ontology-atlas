@@ -471,11 +471,6 @@ impl SourceFiles for ProbedSource<'_> {
 
 #[cfg(test)]
 mod tests {
-    #![allow(
-        clippy::disallowed_methods,
-        reason = "a test plants the files the probes look at"
-    )]
-
     use super::*;
     use crate::DiskSource;
 

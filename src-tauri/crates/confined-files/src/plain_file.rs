@@ -187,6 +187,8 @@ mod platform {
             .collect()
     }
 
+    // `allow`, not `expect`: `stat`'s field types differ between macOS and Linux, so which of
+    // these casts truncates, loses a sign or is a no-op depends on the target.
     #[allow(
         clippy::cast_sign_loss,
         clippy::cast_possible_truncation,
