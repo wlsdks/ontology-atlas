@@ -171,30 +171,24 @@ mod tests {
             .collect()
     }
 
+    /// Read when the test runs rather than embedded, so the catalogue stays a file Git may check
+    /// out with either line end.
     #[test]
+    #[allow(
+        clippy::disallowed_methods,
+        reason = "a test reads the repository's message catalogue with the standard library"
+    )]
     fn every_language_names_the_size_limit_a_source_is_held_to() {
         const MEBIBYTE: u64 = 1024 * 1024;
         assert_eq!(SOURCE_MAX_BYTES % MEBIBYTE, 0);
         let limit = SOURCE_MAX_BYTES / MEBIBYTE;
-        for (locale, catalogue) in [
-            (
-                "en",
-                include_str!("../../../../messages/en/nativeErrors.json"),
-            ),
-            (
-                "ko",
-                include_str!("../../../../messages/ko/nativeErrors.json"),
-            ),
-            (
-                "ja",
-                include_str!("../../../../messages/ja/nativeErrors.json"),
-            ),
-            (
-                "zh",
-                include_str!("../../../../messages/zh/nativeErrors.json"),
-            ),
-        ] {
-            let messages: serde_json::Value = serde_json::from_str(catalogue).unwrap();
+        let messages_folder =
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../messages");
+        for locale in ["en", "ko", "ja", "zh"] {
+            let catalogue =
+                std::fs::read_to_string(messages_folder.join(locale).join("nativeErrors.json"))
+                    .unwrap();
+            let messages: serde_json::Value = serde_json::from_str(&catalogue).unwrap();
             let sentence = messages[FILE_TOO_LARGE].as_str().unwrap();
             let figures = megabyte_figures(sentence);
             assert!(!figures.is_empty(), "{locale}: {sentence}");
