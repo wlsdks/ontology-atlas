@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { CameraAxes } from "@/shared/lib/map-canvas/camera/camera";
 import type { OntologyMapTokens } from "../tokens/read-map-tokens";
 import type { OntologyMapEdge, OntologyMapNode } from "../ui/OntologyMap";
-import { buildTopologyWorld } from "../ui/world/topology-world";
+import { buildTopologyWorld } from "../ui/world/drained-world.fixture";
 import type { DialLightFrame } from "../dial/dial-shapes";
 import { LIGHT_SOURCES, type LightEmitter, type LightHead, type LightSourceInput } from "./light-sources";
 

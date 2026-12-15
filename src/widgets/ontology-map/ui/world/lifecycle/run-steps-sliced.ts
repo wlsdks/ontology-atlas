@@ -11,18 +11,6 @@ export function* awaitStep<T>(answer: Promise<T>): LayoutSteps<T> {
   return (yield answer) as T;
 }
 
-/**
- * Runs every step at once and returns the result: the synchronous form of steps that wait for
- * nothing. A step that waits for an answer cannot be drained so, and throws.
- */
-export function drainSteps<T>(steps: LayoutSteps<T>): T {
-  for (;;) {
-    const step = steps.next();
-    if (step.done) return step.value;
-    if (step.value !== undefined) throw new Error("these steps wait for an answer; run them with `runStepsSliced`");
-  }
-}
-
 /** Slice length on the main thread, decision 1 of `docs/specs/2026-11-20-performance-strategy.md`. */
 export const WORLD_SLICE_MS = 8;
 

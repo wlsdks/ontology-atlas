@@ -17,7 +17,7 @@ import { resolveContainsParents } from "./assembly/contains-parents";
 import { computeRelaxScope } from "./framing/density-fold";
 import { computeFullBounds, computeSpineBounds, extentBounds } from "./framing/world-bounds";
 import { computeEdgeControlPoint } from "./geometry/world-geometry";
-import { drainSteps, type LayoutSteps } from "./lifecycle/run-steps-sliced";
+import type { LayoutSteps } from "./lifecycle/run-steps-sliced";
 
 export type WorldNodeKind = "project" | "domain" | "capability" | "element";
 
@@ -150,17 +150,6 @@ export interface TopologyWorld {
   spineBounds: Bounds;
   dial?: DialWorld | null;
   dialScaleMax?: number | null;
-}
-
-/** The arguments of a world build that waits for no layout: everything but the Flat layout source. */
-type WorldArgsWithoutLayout = Parameters<typeof buildTopologyWorldSteps> extends [...infer Head, (FlatLayoutSource | null)?] ? Head : never;
-
-/**
- * The world at once, for a world whose layout runs here: given no layout source, the dial input's
- * Flat graph tokens draw the dial instead.
- */
-export function buildTopologyWorld(...args: WorldArgsWithoutLayout): TopologyWorld {
-  return drainSteps(buildTopologyWorldSteps(...args));
 }
 
 /** Edges the world's tail turns into geometry between two steps. */
