@@ -408,6 +408,26 @@ fn the_only_way_to_the_network_takes_a_reservation() {
         let found = planted("rounds.rs", anchor, &format!("{door}\n{anchor}"));
         assert!(!found.is_empty(), "the scan missed {door}");
     }
+    for door in [
+        "fn direct(call: &Call) { let _ = Network.post(todo!(), call, Stop::Never); }",
+        "fn direct(call: &Call) { let _ = Transport::post(&Network, todo!(), call, Stop::Never); }",
+    ] {
+        let found = planted(
+            "command.rs",
+            "/// What a turn needs",
+            &format!("{door}\n/// What a turn needs"),
+        );
+        assert!(!found.is_empty(), "the scan missed {door}");
+    }
+    let found = planted(
+        "outbound.rs",
+        "/// The turn's sends",
+        "fn direct(line: &AuditReservation, call: &Call<'_>) { let _ = Transport::post(&Network, line, call, Stop::Never); }\n/// The turn's sends",
+    );
+    assert!(
+        !found.is_empty(),
+        "the scan missed a post outside send_logged"
+    );
     let nested = planted(
         "provider/openai.rs",
         "use super::super::ordered_json",
@@ -1234,25 +1254,95 @@ fn a_key_the_vendor_repeats_in_any_spelling_drops_its_sentence() {
     // No reader takes this one, so nothing was checked: it counts as repeating the key.
     let unreadable = format!("{echoed_escaped} and more");
     let marker_only = r#"{"type":"error","error":{"type":"invalid_request_error","message":"field [key removed] is not allowed"}}"#;
-    for (window, body, detail) in [
-        ("key-escaped", echoed_escaped.as_str(), Value::Null),
-        ("key-huge-number", huge_number.as_str(), Value::Null),
-        ("key-lone-surrogate", lone_surrogate.as_str(), Value::Null),
-        ("key-deeply-nested", deeply_nested.as_str(), Value::Null),
-        ("key-unreadable", unreadable.as_str(), Value::Null),
+    // A tool call's `arguments` is JSON inside a JSON string, read a second time by the adapter.
+    let tool_call = |arguments: &str| {
+        json!({"choices": [{
+            "message": {"role": "assistant", "content": null, "tool_calls": [{
+                "id": "call_1",
+                "type": "function",
+                "function": {"name": "get_concepts", "arguments": arguments}
+            }]},
+            "finish_reason": "tool_calls"
+        }]})
+        .to_string()
+    };
+    let twice = tool_call(&format!(r#"{{"slugs":["{escaped}"]}}"#));
+    let inner = serde_json::to_string(&format!(r#"{{"k":"{escaped}"}}"#)).unwrap();
+    let three_times = tool_call(&format!(r#"{{"slugs":["elements/a"],"note":{inner}}}"#));
+    // Deeper than the reader looks: still JSON at its last level, so taken as repeating the key.
+    let mut nested = format!(r#"{{"k":"{escaped}"}}"#);
+    for _ in 0..6 {
+        nested = format!(r#"{{"n":{}}}"#, serde_json::to_string(&nested).unwrap());
+    }
+    let seven_times = tool_call(&nested);
+    let openai_text = json!({"choices": [{
+        "message": {"role": "assistant", "content": "Read."},
+        "finish_reason": "stop"
+    }]})
+    .to_string();
+    for (window, provider_name, body, detail) in [
+        (
+            "key-twice-escaped",
+            ProviderName::Openai,
+            twice.as_str(),
+            Value::Null,
+        ),
+        (
+            "key-three-times",
+            ProviderName::Openai,
+            three_times.as_str(),
+            Value::Null,
+        ),
+        (
+            "key-seven-times",
+            ProviderName::Openai,
+            seven_times.as_str(),
+            Value::Null,
+        ),
+        (
+            "key-escaped",
+            ProviderName::Anthropic,
+            echoed_escaped.as_str(),
+            Value::Null,
+        ),
+        (
+            "key-huge-number",
+            ProviderName::Anthropic,
+            huge_number.as_str(),
+            Value::Null,
+        ),
+        (
+            "key-lone-surrogate",
+            ProviderName::Anthropic,
+            lone_surrogate.as_str(),
+            Value::Null,
+        ),
+        (
+            "key-deeply-nested",
+            ProviderName::Anthropic,
+            deeply_nested.as_str(),
+            Value::Null,
+        ),
+        (
+            "key-unreadable",
+            ProviderName::Anthropic,
+            unreadable.as_str(),
+            Value::Null,
+        ),
         (
             "key-marker",
+            ProviderName::Anthropic,
             marker_only,
             json!("field [key removed] is not allowed"),
         ),
     ] {
         let folder = vault(window);
-        let provider = FakeProvider::start(vec![Reply::ok(body)]);
+        let provider = FakeProvider::start(vec![Reply::ok(body), Reply::ok(&openai_text)]);
         let mut run = start(
             window,
-            turn(ProviderName::Anthropic, &folder, "c1", None),
+            turn(provider_name, &folder, "c1", None),
             vendor_deps(provider.address),
-            never_answer(),
+            send_every_read_and_hold_every_write(),
         );
         let last = run.ends_with();
         assert_eq!(last["kind"], "error", "{window}");
