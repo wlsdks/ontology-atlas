@@ -10,6 +10,7 @@ use std::sync::{Condvar, LazyLock, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
 use super::command::TurnControl;
+use super::ordered_json::{self, Json};
 use super::protocol::ProviderName;
 use super::rounds::{Echo, Outbound, OutboundSend, SendFailure};
 use crate::llm::chat::{
@@ -19,7 +20,7 @@ use crate::llm::chat::{
 use crate::llm::http::{self, Answer, Call, Failure, Stop};
 use crate::llm::local_endpoint::LOCAL_PROVIDER;
 use crate::llm::verify::Target;
-use crate::llm::AUDIT_BLOCKED_PREFIX;
+use crate::llm::{host_of, AUDIT_BLOCKED_PREFIX};
 use crate::llm_audit::{self, AuditOutcome, AuditReservation, AuditToolRef};
 
 /// How often a send that waits for another send on its vault looks again.
@@ -50,6 +51,10 @@ pub(super) trait Transport: Send + Sync {
 pub(super) struct Network;
 
 impl Transport for Network {
+    #[allow(
+        clippy::disallowed_methods,
+        reason = "the tree's one send; `send_logged` hands it a reserved line"
+    )]
     fn post(
         &self,
         _line: &AuditReservation,
@@ -91,9 +96,11 @@ fn send_logged(
     outcome: LineOutcome,
 ) -> Sent {
     let started = Instant::now();
-    // The line names the bytes it was written for; any others are refused, and it says so.
-    let logged = std::str::from_utf8(call.body.unwrap_or_default())
-        .is_ok_and(|body| llm_audit::sha256_hex(body) == line.payload_sha256());
+    // The line names the host and the bytes it was written for; any others are refused, and the
+    // line says so.
+    let logged = host_of(call.url) == line.host()
+        && std::str::from_utf8(call.body.unwrap_or_default())
+            .is_ok_and(|body| llm_audit::sha256_hex(body) == line.payload_sha256());
     let answer = if logged {
         transport
             .post(&line, call, stop)
@@ -150,24 +157,24 @@ impl Drop for VaultSend {
     }
 }
 
-/// Whether an answer repeats the key: in its bytes, or in a JSON string or name once decoded,
-/// where an escape would hide it from the bytes.
+/// Whether an answer repeats the key: in its bytes, or in a JSON string or name once decoded by
+/// the reader the adapters use, where an escape would hide it from the bytes. An answer that
+/// reader refuses is taken as repeating it: no check ran.
 fn repeats_key(body: &str, key: Option<&str>) -> bool {
-    fn holds(value: &serde_json::Value, key: &str) -> bool {
+    fn holds(value: &Json, key: &str) -> bool {
         match value {
-            serde_json::Value::String(text) => text.contains(key),
-            serde_json::Value::Array(items) => items.iter().any(|item| holds(item, key)),
-            serde_json::Value::Object(entries) => entries
+            Json::String(text) => text.contains(key),
+            Json::Array(items) => items.iter().any(|item| holds(item, key)),
+            Json::Object(entries) => entries
                 .iter()
                 .any(|(name, item)| name.contains(key) || holds(item, key)),
-            _ => false,
+            Json::Null | Json::Bool(_) | Json::Number(_) => false,
         }
     }
     let Some(key) = key.filter(|key| !key.is_empty()) else {
         return false;
     };
-    body.contains(key)
-        || serde_json::from_str::<serde_json::Value>(body).is_ok_and(|value| holds(&value, key))
+    body.contains(key) || ordered_json::parse(body).is_none_or(|value| holds(&value, key))
 }
 
 /// The turn's sends: logged, stoppable, and only to the provider the turn names.

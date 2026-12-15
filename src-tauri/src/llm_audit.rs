@@ -152,6 +152,11 @@ impl AuditReservation {
     pub fn payload_sha256(&self) -> &str {
         &self.draft.payload_sha256
     }
+
+    /// The host this line says the request goes to.
+    pub fn host(&self) -> &str {
+        &self.draft.host
+    }
 }
 
 /// `flatten` keeps declaration order, which is the human reading order.
