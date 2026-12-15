@@ -64,7 +64,7 @@ export function readFrozenDocument(relativePath, { root = process.cwd() } = {}) 
 }
 
 function parseFrontmatter(input, file) {
-  // Same normalization `scripts/lib/parse-frontmatter.mjs` already performs, and for the
+  // Same normalization the frontmatter codec (`src/shared/lib/vault-document`) performs, and for the
   // same reason: a Windows checkout hands this `---\r\n`, so every `\n` test below reads a
   // record as having no frontmatter at all. Normalizing here rather than at the two call
   // sites keeps a third reader from reintroducing it.

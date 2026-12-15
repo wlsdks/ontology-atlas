@@ -1,4 +1,4 @@
-import { compareText } from '../locale-text/compare-text.mjs';
+import { compareText } from '../locale-text/compare-text';
 
 const GRAPH_ARRAY_KEYS = Object.freeze([
   "domains",
@@ -12,20 +12,34 @@ const GRAPH_ARRAY_KEYS = Object.freeze([
   "broader",
 ]);
 
-function nonBlank(value) {
+interface ProjectSourceGraphDoc {
+  slug: string;
+  title?: string;
+  frontmatter?: Record<string, unknown>;
+}
+
+interface CanonicalDoc {
+  slug: string;
+  kind: string;
+  title: string;
+  graph: Record<string, string | string[]>;
+}
+
+function nonBlank(value: unknown): string | null {
   return typeof value === "string" && value.trim() ? value.trim() : null;
 }
 
-function stringArray(value) {
+function stringArray(value: unknown): string[] {
   if (!Array.isArray(value)) return [];
-  return [...new Set(value.map(nonBlank).filter(Boolean))].sort((a, b) => compareText(a, b));
+  const values = value.map(nonBlank).filter((entry): entry is string => entry !== null);
+  return [...new Set(values)].sort((a, b) => compareText(a, b));
 }
 
-function canonicalDoc(doc) {
-  const frontmatter = doc?.frontmatter && typeof doc.frontmatter === "object"
+function canonicalDoc(doc: ProjectSourceGraphDoc): CanonicalDoc {
+  const frontmatter: Record<string, unknown> = doc?.frontmatter && typeof doc.frontmatter === "object"
     ? doc.frontmatter
     : {};
-  const graph = {};
+  const graph: CanonicalDoc["graph"] = {};
   const domain = nonBlank(frontmatter.domain);
   if (domain) graph.domain = domain;
   const path = nonBlank(frontmatter.path);
@@ -50,7 +64,10 @@ function canonicalDoc(doc) {
  * Semantic change detector for one project's ontology documents. Callers own
  * containment; this owns the canonicalization, byte-identical to the Rust server's.
  */
-export function buildProjectSourceGraphHash(projectSlug, docs) {
+export function buildProjectSourceGraphHash(
+  projectSlug: string,
+  docs: readonly ProjectSourceGraphDoc[],
+): string {
   const canonical = [...docs]
     .filter((doc) => doc && typeof doc.slug === "string" && doc.slug.length > 0)
     .map(canonicalDoc)

@@ -13,7 +13,7 @@ import { parseWikiLog, type WikiLogEntry } from "../lib/wiki/wiki-log";
 import { wikiNodeIndexOfDocs } from "../lib/wiki/judge-page-write";
 import { isWikiFurnitureSlug } from "@/shared/lib/library/wiki-page-schema";
 import { createVaultTextReader } from "@/shared/lib/vault-folder/vault-text-reader";
-import type { WikiReport } from "@/shared/lib/library/wiki-report.mjs";
+import type { WikiReport } from "@/shared/lib/library/wiki-report";
 import { useLatestRef } from "@/shared/lib/use-latest-ref";
 import { libraryPageFacts, withAnswerHash, type LibraryPageFacts } from "./library-page-facts";
 import { judgeLibraryWiki, libraryWikiReport, type LibraryWikiVerdict } from "./library-wiki-judgement";

@@ -110,5 +110,7 @@ export const directTests = {
     ['scripts/lib/dogfood-walk/dogfood-args.test.mjs', 'scripts/lib/dogfood-walk/dogfood-args.test.mjs'],
     ['scripts/lib/pnpm-script-refs.mjs', 'scripts/lib/pnpm-script-refs.test.mjs'],
     ['scripts/lib/ci/test-name-pattern.mjs', 'scripts/lib/ci/test-name-pattern.test.mjs'],
+    // The test spawns its subject by path, so the import scan cannot find it.
+    ['scripts/benchmark/evaluate-wiki-accumulation.mjs', 'scripts/benchmark/evaluate-wiki-accumulation.test.mjs'],
   ],
 };

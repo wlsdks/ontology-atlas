@@ -684,9 +684,9 @@ waiting in a backlog.
 **What "the same data" actually guarantees.** The folder on disk is the single
 source of truth. The app opens it through an absolute path, and MCP agents read
 the same folder through the filesystem. They cannot end up reading the same
-file differently, because one contract test runs the same file through every
-parser (the screens, the document-patch codec, the scripts and the server's Rust
-reader) and the schema is written in exactly one place,
+file differently, because one fixture runs through every parser (the screens',
+the codec the document-patch preview and the scripts share, and the server's
+Rust reader) and the schema is written in exactly one place,
 `src-tauri/crates/vault-document/src/schema.rs`. Anything that has to pass
 between programs is written **inside the vault** as plain text —
 `.ontology-atlas/activity.jsonl`, `map-analysis.jsonl` (the MCP server's

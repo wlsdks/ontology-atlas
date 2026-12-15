@@ -5,7 +5,7 @@ import { readFile, writeFile, mkdir, readdir } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { importTypeScriptModule } from '../../lib/import-typescript-module.mjs';
-import { parseFrontmatter } from '../../lib/parse-frontmatter.mjs';
+import { parseFrontmatter } from '../../../src/shared/lib/vault-document/frontmatter-codec.mjs';
 import { readPoPilotSource } from '../../lib/records/po-pilot-records.mjs';
 import { readLedgerSource } from '../../lib/records/record-ledgers.mjs';
 import { groupBacklinksBySource, addFrontmatterRelationBacklinks } from './backlinks.mjs';
@@ -118,8 +118,9 @@ export function deterministicGeneratedAt(docs) {
 /**
  * The app's meaning judgements, loaded if this checkout has them: they are imported rather than
  * retyped, so the static manifest and the app's builder share one rule. The import is dynamic and
- * optional because the `prepare` hook copies the build alone into a bare worktree (no `src/`),
- * where a static import is a module-resolution crash.
+ * optional because a checkout can carry the build without the app's rules (the fixtures copy the
+ * build and the frontmatter codec it imports, nothing else of `src/`), where a static import is a
+ * module-resolution crash.
  */
 const meaningRules = await (async () => {
   try {
@@ -133,7 +134,7 @@ const meaningRules = await (async () => {
 
 if (!meaningRules) {
   console.warn(
-    '[docs-vault] src/shared/lib/vault-document is not in this checkout: meaning findings are recorded as null (not computed), not as an empty list.',
+    '[docs-vault] src/shared/lib/vault-document/meaning-findings.ts is not in this checkout: meaning findings are recorded as null (not computed), not as an empty list.',
   );
 }
 

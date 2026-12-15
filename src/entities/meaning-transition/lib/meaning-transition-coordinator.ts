@@ -1,4 +1,4 @@
-import { previewDocumentPatch } from '@/shared/lib/meaning-transition/document-patch.mjs';
+import { previewDocumentPatch } from '@/shared/lib/meaning-transition/document-patch';
 import type { AcpWorkReceipt } from '@/shared/lib/meaning-transition/acp-work-receipt';
 import {
   meaningTransitionV2DecisionArtifact,

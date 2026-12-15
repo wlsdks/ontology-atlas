@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import CASES from '../../../../tests/fixtures/document-patch-cases.json';
-import { previewDocumentPatch } from './document-patch.mjs';
+import { previewDocumentPatch } from './document-patch';
 
 /**
  * The preview is the exact bytes the writer produces, so it is held to what the script server's

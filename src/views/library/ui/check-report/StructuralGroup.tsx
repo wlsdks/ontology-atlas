@@ -2,7 +2,7 @@ import { memo, useEffect, useMemo, useRef, useState } from "react";
 import type { useTranslations } from "use-intl";
 
 import { wikiProblemMachineLine, type WikiProblemContext } from "@/features/library";
-import type { WikiReport } from "@/shared/lib/library/wiki-report.mjs";
+import type { WikiReport } from "@/shared/lib/library/wiki-report";
 import { Chip } from "@/shared/ui";
 
 import { reportRuleTitle } from "../../model/check-report/check-report-outline";

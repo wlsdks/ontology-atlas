@@ -11,7 +11,7 @@ import {
 } from '../../fixtures/wiki-report-folder.mjs';
 import { validateWikiPage as validatePageTs } from '@/shared/lib/library/wiki-page-schema';
 import { validateWikiFolder as validateFolderTs } from '@/shared/lib/library/wiki-folder';
-import { aggregateWikiFindings as aggregateBridged } from '@/shared/lib/library/wiki-report.mjs';
+import { aggregateWikiFindings as aggregateBridged } from '@/shared/lib/library/wiki-report';
 
 /**
  * One folder, one enumeration: the app's validators must give the codes, page lists, group

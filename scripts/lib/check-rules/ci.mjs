@@ -122,6 +122,8 @@ export const directTests = {
     ['scripts/landing/bundle-branches.mjs', 'scripts/landing/bundle-branches.test.mjs'],
     ['scripts/landing/bundle-branches.test.mjs', 'scripts/landing/bundle-branches.test.mjs'],
     ['scripts/lib/ci/focused-check-suggestions.mjs', 'scripts/lib/ci/focused-check-suggestions.test.mjs'],
+    // The test loads its subject through a computed URL, so the import scan cannot find it.
+    ['scripts/lib/landing/pr-land/conductor-supervisor.mjs', 'scripts/lib/landing/pr-land/conductor-supervisor.test.mjs'],
   ],
   focusedCheck: [
     ['scripts/ci/suggest-focused-checks.mjs', 'scripts/ci/suggest-focused-checks.test.mjs'],

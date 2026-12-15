@@ -250,3 +250,45 @@ fn embedding_models_are_found_by_capability_then_by_name() {
     assert!(is_embedding_only_name("BGE-M3:latest"));
     assert!(!is_embedding_only_name("bgem3"));
 }
+
+/// Long enough for a wait that polls to look again many times; a wait on the turn signal looks
+/// again only after a ring. The signal is process-wide, so other tests' rings loosen the bound:
+/// a ratchet against polling, exact only when this test runs alone.
+const OBSERVED: Duration = Duration::from_millis(200);
+
+#[test]
+fn a_batch_waiting_behind_another_looks_again_only_when_rung_and_a_stop_wakes_it() {
+    let held = batch_turn(None).unwrap();
+    let rings_before = turn_wait::rings();
+    let stop = AtomicBool::new(false);
+    let (ended_tx, ended_rx) = std::sync::mpsc::channel();
+    std::thread::scope(|scope| {
+        let stop = &stop;
+        let waiting = scope.spawn(move || {
+            let turn = batch_turn(Some(stop)).map(|_| ());
+            let _ = ended_tx.send(());
+            (turn, turn_wait::looks_on_this_thread())
+        });
+        // A batch that never waits ends its thread, and the next assertion says so.
+        while turn_wait::waiting() == 0 && !waiting.is_finished() {
+            std::thread::yield_now();
+        }
+        assert!(
+            ended_rx.recv_timeout(OBSERVED).is_err(),
+            "the batch took the turn another batch still held"
+        );
+        turn_wait::stop(stop);
+        let (turn, looks) = waiting.join().unwrap();
+        let rings = turn_wait::rings() - rings_before;
+        assert_eq!(
+            turn,
+            Err(EmbedError::Cancelled),
+            "the stop woke it while the turn was held"
+        );
+        assert!(
+            looks <= rings + 1,
+            "the waiting batch looked {looks} times for {rings} rings"
+        );
+    });
+    drop(held);
+}
