@@ -1,15 +1,28 @@
 import type { ReactNode, RefObject } from 'react';
 import { ArrowDown } from 'lucide-react';
 
-import { Surface } from '@/shared/ui';
-import { ChromeChip } from '@/shared/ui/controls/chrome-chip';
+import { ChromeChip } from '../controls/chrome-chip';
+import { Surface } from '../surfaces/surface';
 
-import type { ChatT } from '../chat-panel-props';
+/**
+ * The fade at the transcript's edges: at the top once it scrolled, at the bottom above the
+ * Jump to latest chip while it shows.
+ */
+export function chatTranscriptMask(scrolled: boolean, jumpShown: boolean): string | undefined {
+  if (!scrolled && !jumpShown) return undefined;
+  return `linear-gradient(to bottom, ${scrolled ? 'transparent 0, black var(--tabbar-edge-fade)' : 'black 0'}, ${jumpShown ? 'black calc(100% - var(--chrome-tile-size) - var(--tabbar-edge-fade)), transparent calc(100% - var(--chrome-tile-size))' : 'black 100%'})`;
+}
 
-export function TranscriptPane({
-  t,
+/**
+ * A conversation's scroll area. It starts at the top and keeps the reader's place; when something
+ * lands below a reader who scrolled up, Jump to latest appears at its foot.
+ */
+export function ChatTranscriptPane({
   listRef,
   contentRef,
+  listTestId,
+  jumpTestId,
+  jumpLabel,
   jumpShown,
   inert,
   mask,
@@ -17,9 +30,11 @@ export function TranscriptPane({
   onJumpToLatest,
   children,
 }: {
-  t: ChatT;
   listRef: RefObject<HTMLDivElement | null>;
   contentRef: RefObject<HTMLDivElement | null>;
+  listTestId: string;
+  jumpTestId: string;
+  jumpLabel: string;
   jumpShown: boolean;
   inert: boolean;
   mask: string | undefined;
@@ -31,7 +46,7 @@ export function TranscriptPane({
     <div className="relative flex min-h-0 flex-1 flex-col">
       <div
         ref={listRef}
-        data-testid="acp-chat-transcript"
+        data-testid={listTestId}
         data-jump-band={jumpShown ? 'true' : undefined}
         inert={inert ? true : undefined}
         onScroll={(event) => onScrolledChange(event.currentTarget.scrollTop > 1)}
@@ -48,12 +63,12 @@ export function TranscriptPane({
         className="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex justify-center px-2"
       >
         <ChromeChip
-          data-testid="acp-chat-jump-latest"
+          data-testid={jumpTestId}
           icon={<ArrowDown aria-hidden className="text-[color:var(--color-indigo-accent)]" />}
           onClick={onJumpToLatest}
           className="pointer-events-auto max-w-full"
         >
-          {t('jumpToLatest')}
+          {jumpLabel}
         </ChromeChip>
       </Surface>
     </div>

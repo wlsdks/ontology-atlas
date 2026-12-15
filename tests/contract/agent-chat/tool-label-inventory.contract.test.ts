@@ -6,7 +6,7 @@ import {
   LABELLED_VAULT_TOOLS,
   VAULT_TOOL_LABEL_KEYS,
   toolLabel,
-} from '../../../src/widgets/acp-chat-panel/ui/tool-label';
+} from '../../../src/features/acp-session/model/tool-calls/tool-label';
 import { advertisedToolNames } from '../server-session/tool-surface';
 
 /**

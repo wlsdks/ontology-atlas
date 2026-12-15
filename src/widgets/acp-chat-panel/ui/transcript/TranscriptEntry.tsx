@@ -13,17 +13,18 @@ import {
   VAULT_MCP_SERVER_NAME,
   type AcpEvent,
 } from '@/features/acp-session';
-import { cn } from '@/shared/lib/cn';
 import { useTypewriterReveal } from '@/shared/lib/agent-chat/use-typewriter-reveal';
 import { Chip, Disclosure } from '@/shared/ui';
 import { controlClass } from '@/shared/ui/control-class';
 
 import { splitAppRequest } from '../request-parts';
 import { SentRequest } from './SentRequest';
-import { canonicalToolTitle, commandRowWords, isVaultTool, labelWithoutRepeatedPath, toolLabel, withKindFallback } from '../tool-label';
-import { toolRowPhase, workingShimmer } from '../working-ink';
-import { ChatMarkdown } from '../chat-markdown/ChatMarkdown';
-import { CHAT_MARKDOWN, WORK_MARKDOWN } from './markdown-classes';
+import { canonicalToolTitle, commandRowWords, isVaultTool, labelWithoutRepeatedPath, toolLabel, withKindFallback } from '@/features/acp-session';
+import { toolRowPhase } from '@/shared/lib/agent-chat/working-ink';
+import { ChatUserBubble } from '@/shared/ui/agent-dock/chat-message';
+import { CHAT_TOOL_TARGET_CLASS, ChatToolRow } from '@/shared/ui/agent-dock/chat-tool-row';
+import { ChatMarkdown } from '@/shared/ui/chat-markdown/chat-markdown';
+import { CHAT_MARKDOWN, WORK_MARKDOWN } from '@/shared/ui/chat-markdown/chat-markdown-classes';
 import { TRANSCRIPT_NOTICE_CLASS } from './notice-class';
 
 export const TranscriptEntry = memo(function TranscriptEntry({
@@ -85,13 +86,9 @@ export const TranscriptEntry = memo(function TranscriptEntry({
     }
     return (
       <>
-        <p
-          data-acp-entry="user"
-          data-user-request={parts.detail ? 'app-composed' : 'typed'}
-          className="mt-1 max-w-[85%] self-end whitespace-pre-wrap break-keep rounded-card border border-[color:var(--color-indigo-a22)] bg-[color:var(--color-indigo-a12)] px-3 py-2 text-body-lg leading-body-lg text-[color:var(--color-text-primary)]"
-        >
+        <ChatUserBubble data-acp-entry="user" data-user-request={parts.detail ? 'app-composed' : 'typed'}>
           {parts.lead}
-        </p>
+        </ChatUserBubble>
 
         {parts.detail ? (
           <Disclosure
@@ -180,7 +177,7 @@ export const TranscriptEntry = memo(function TranscriptEntry({
         ? labelWithoutRepeatedPath(rawLabel, readToolPathArgument(event.rawInput))
         : rawLabel;
     return (
-      <p
+      <ChatToolRow
         data-acp-entry="tool"
         data-tool-kind={event.toolKind}
         data-tool-status={event.status}
@@ -188,81 +185,60 @@ export const TranscriptEntry = memo(function TranscriptEntry({
         data-tool-outcome={outcome.kind === 'count' ? String(outcome.count) : outcome.status}
         data-tool-repeat={repeat > 1 ? repeat : undefined}
         data-tool-phase={phase}
-
-        className={cn(
-          'flex items-center gap-1.5 text-label leading-label text-[color:var(--color-text-tertiary)]',
-          // 9px = the run's border-l plus pl-2 in TranscriptRows.tsx; change them together.
-          broke && '-ml-[9px] border-l border-[color:var(--color-danger-a50)] pl-2',
-        )}
-      >
-        {running ? (
-          <span
-            aria-hidden
-            data-tool-running
-            className="size-1.5 shrink-0 rounded-full border border-[color:var(--color-indigo-accent)]"
-          />
-        ) : null}
-
-        <span
-          data-tool-label-text
-          className={cn('min-w-0 max-w-[45%] shrink truncate', workingShimmer(phase === 'running'))}
-        >
-          {label.kind === 'known'
+        running={running}
+        working={phase === 'running'}
+        broke={broke}
+        outcomeTestId="acp-chat-tool-outcome"
+        label={
+          label.kind === 'known'
             ? t(`tool.${label.text}`)
             : label.kind === 'kind'
               ? t(`toolKind.${label.text}`)
-              : label.text}
-        </span>
-
-        {repeat > 1 ? (
-          <span
-            data-testid="acp-chat-tool-repeat"
-            aria-label={t('toolRepeat', { count: repeat })}
-            className="shrink-0 tabular-nums text-[color:var(--color-text-quaternary)]"
-          >
-            {`×${repeat}`}
-          </span>
-        ) : null}
-
-        {toolTargets.length > 0 ? (
-          <span className="min-w-0 flex-1 truncate">
-            {toolTargets.map((slug, i) => (
-              <span key={slug}>
-                {i === 0 ? ' · ' : ', '}
-                <span
-                  data-testid="acp-chat-slug"
-                  data-slug={slug}
-                  className="cursor-default underline decoration-dotted decoration-[color:var(--color-border-strong)] underline-offset-2 hover:decoration-[color:var(--color-indigo-a46)]"
-                  onPointerEnter={() => onHoverSlug?.(slug)}
-                  onPointerLeave={() => onHoverSlug?.(null)}
-                >
-                  {slug}
+              : label.text
+        }
+        repeat={
+          repeat > 1 ? (
+            <span
+              data-testid="acp-chat-tool-repeat"
+              aria-label={t('toolRepeat', { count: repeat })}
+              className="shrink-0 tabular-nums text-[color:var(--color-text-quaternary)]"
+            >
+              {`×${repeat}`}
+            </span>
+          ) : null
+        }
+        target={
+          toolTargets.length > 0 ? (
+            <span className={CHAT_TOOL_TARGET_CLASS}>
+              {toolTargets.map((slug, i) => (
+                <span key={slug}>
+                  {i === 0 ? ' · ' : ', '}
+                  <span
+                    data-testid="acp-chat-slug"
+                    data-slug={slug}
+                    className="cursor-default underline decoration-dotted decoration-[color:var(--color-border-strong)] underline-offset-2 hover:decoration-[color:var(--color-indigo-a46)]"
+                    onPointerEnter={() => onHoverSlug?.(slug)}
+                    onPointerLeave={() => onHoverSlug?.(null)}
+                  >
+                    {slug}
+                  </span>
                 </span>
-              </span>
-            ))}
-          </span>
-        ) : null}
-        {fallbackTarget ? (
-          <span
-            data-testid="acp-chat-tool-target"
-            data-tool-target={fallbackTarget.kind}
-            className="min-w-0 flex-1 truncate"
-          >
-            {command
-              ? ` · ${command.target}`
-              : ` · ${fallbackTarget.frame ? `${fallbackTarget.frame}: ` : ''}${fallbackTarget.value}`}
-          </span>
-        ) : null}
-
-        <span
-          data-testid="acp-chat-tool-outcome"
-          className={cn(
-            'ml-auto shrink-0 tabular-nums',
-            broke && 'font-[var(--font-weight-emphasis)]',
-            workingShimmer(phase === 'running'),
-          )}
-        >
-          {outcome.kind === 'count' ? (
+              ))}
+            </span>
+          ) : fallbackTarget ? (
+            <span
+              data-testid="acp-chat-tool-target"
+              data-tool-target={fallbackTarget.kind}
+              className={CHAT_TOOL_TARGET_CLASS}
+            >
+              {command
+                ? ` · ${command.target}`
+                : ` · ${fallbackTarget.frame ? `${fallbackTarget.frame}: ` : ''}${fallbackTarget.value}`}
+            </span>
+          ) : null
+        }
+        outcome={
+          outcome.kind === 'count' ? (
             outcome.count === 0 ? (
               t('toolOutcome.foundNone')
             ) : (
@@ -277,9 +253,9 @@ export const TranscriptEntry = memo(function TranscriptEntry({
             t('status.awaiting')
           ) : (
             t(`toolOutcome.${outcome.status}`)
-          )}
-        </span>
-      </p>
+          )
+        }
+      />
     );
   }
 

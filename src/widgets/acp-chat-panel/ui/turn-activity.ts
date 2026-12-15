@@ -1,7 +1,7 @@
 import { atlasCallIntent, parseAtlasToolCall, readToolCommandArgument, readToolFallbackTarget, type AcpEvent } from '@/features/acp-session';
 import { isBuildFromCodePrompt } from '@/features/first-run-starter';
 
-import { canonicalToolTitle, commandRowWords, toolLabel, withKindFallback, type ToolLabel } from './tool-label';
+import { canonicalToolTitle, commandRowWords, toolLabel, withKindFallback, type ToolLabel } from '@/features/acp-session';
 
 /**
  * What the agent is doing right now, read only from what the turn has reported. With no open

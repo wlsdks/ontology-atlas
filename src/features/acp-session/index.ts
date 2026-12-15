@@ -47,3 +47,12 @@ export { atlasToolMode } from "./model/permissions/atlas-tool-policy";
 export { organizationPathOf, problemAdvice } from "./model/permissions/organization-write-judge";
 export { segmentsBelow } from "./model/permissions/path-below";
 export { atlasReadStaysInOpenedFolders, atlasWriteAppliesWithoutCard, bindsOpenedFolder } from "./model/permissions/standing-approval";
+export {
+  canonicalToolTitle,
+  commandRowWords,
+  isVaultTool,
+  labelWithoutRepeatedPath,
+  toolLabel,
+  withKindFallback,
+  type ToolLabel,
+} from './model/tool-calls/tool-label';
