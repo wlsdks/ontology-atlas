@@ -58,8 +58,9 @@ const measure = (text: string, font: string) => text.length * (Number(/(\d+(?:\.
 const model = dogfoodModel();
 /** Laid out by the app's Rust code (`site-data layout`), as the map is. */
 const layout: FlatGraphLayout = (() => {
-  const { bytes, ids } = encodeFlatLayoutRequest(toFlatLayoutRequest(model, circularDomainOrder(model, null).order, TOKENS.layout, null, null, 1));
-  return fromFlatLayoutReply(decodeFlatLayoutReply(askLayoutProgramSync(bytes), ids));
+  const request = toFlatLayoutRequest(model, circularDomainOrder(model, null).order, TOKENS.layout, null, null, 1);
+  const { bytes, ids } = encodeFlatLayoutRequest(request);
+  return fromFlatLayoutReply(decodeFlatLayoutReply(askLayoutProgramSync(bytes), ids), request);
 })();
 /** The zoom that fits the whole graph in a 1410x840 map. */
 const FIT = Math.min(1410 / (layout.extent.maxX - layout.extent.minX), 840 / (layout.extent.maxY - layout.extent.minY));

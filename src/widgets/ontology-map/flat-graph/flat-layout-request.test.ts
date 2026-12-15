@@ -81,10 +81,11 @@ describe("toFlatLayoutRequest", () => {
 
 describe("fromFlatLayoutReply", () => {
   const reply = () => decodeFlatLayoutReply(bytesOf(framed!.reply.hex), framed!.ids);
+  const request = () => toFlatLayoutRequest(shopModel(), framed!.request.order, tokens, null, frame, framed!.request.requestNumber);
 
   it("reads positions in placement order, clusters centred on their domains and the direct item under its own id", () => {
     const wire = reply();
-    const layout = fromFlatLayoutReply(wire);
+    const layout = fromFlatLayoutReply(wire, request());
 
     expect([...layout.positions.keys()]).toEqual([...wire.positions.keys()]);
     const orders = layout.clusterByDomain.get("domain:orders")!;
@@ -104,7 +105,7 @@ describe("fromFlatLayoutReply", () => {
   it("leaves the reply as it was when the layout it gave is changed", () => {
     const wire = reply();
     const before = structuredClone(wire);
-    const layout = fromFlatLayoutReply(wire);
+    const layout = fromFlatLayoutReply(wire, request());
 
     layout.positions.get("domain:orders")!.x += 10;
     (layout.orphanIds as string[]).push("note:other");
@@ -114,12 +115,20 @@ describe("fromFlatLayoutReply", () => {
   });
 
   it("gives no fitted scales for a reply without them", () => {
-    expect(fromFlatLayoutReply({ ...reply(), fittedAt: null }).fittedAt).toBeUndefined();
+    expect(fromFlatLayoutReply({ ...reply(), fittedAt: null }, request()).fittedAt).toBeUndefined();
   });
 
   it("refuses a cluster whose domain the reply does not place, as layout-malformed", () => {
     const wire: FlatLayoutReply = { ...reply(), positions: new Map() };
 
-    expect(() => fromFlatLayoutReply(wire)).toThrow(expect.objectContaining({ code: "layout-malformed" }));
+    expect(() => fromFlatLayoutReply(wire, request())).toThrow(expect.objectContaining({ code: "layout-malformed" }));
+  });
+
+  it.each(["capability:invoice", "element:basket", "element:receipt", "note:loose", "project:shop"])("refuses a reply that places no %s it was asked for, as layout-malformed", (id) => {
+    const wire = reply();
+    const positions = new Map(wire.positions);
+    positions.delete(id);
+
+    expect(() => fromFlatLayoutReply({ ...wire, positions }, request())).toThrow(expect.objectContaining({ code: "layout-malformed" }));
   });
 });

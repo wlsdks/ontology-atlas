@@ -96,8 +96,9 @@ const TITLES = new Map([DOGFOOD, STOREFRONT].flatMap((d) => (d.nodes as Node[]).
 
 /** The layout the map draws, from the app's Rust code (`site-data layout`). */
 function placedLayout(model: DialModel, order: readonly string[], tokens: FlatGraphLayoutTokens, pins: RememberedPins | null, frame: FlatGraphFrame | null = null): FittedLayout {
-  const { bytes, ids } = encodeFlatLayoutRequest(toFlatLayoutRequest(model, order, tokens, pins, frame, 1));
-  return fromFlatLayoutReply(decodeFlatLayoutReply(askLayoutProgramSync(bytes), ids));
+  const request = toFlatLayoutRequest(model, order, tokens, pins, frame, 1);
+  const { bytes, ids } = encodeFlatLayoutRequest(request);
+  return fromFlatLayoutReply(decodeFlatLayoutReply(askLayoutProgramSync(bytes), ids), request);
 }
 
 /** The scene the map draws, its domains in the content's own circular order. */

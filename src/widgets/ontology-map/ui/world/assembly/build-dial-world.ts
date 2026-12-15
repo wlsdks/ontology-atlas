@@ -65,7 +65,7 @@ export function* buildDialWorld(
     const { order } = circularDomainOrder(model, null);
     const request = toFlatLayoutRequest(model, order, input.graph.layout, flatGraphPins(model, face), frame, UNNUMBERED);
     const reply = yield* awaitStep(flatLayoutSource(request));
-    const scene = flatGraphScene(order, input.graph.layout, fromFlatLayoutReply(reply));
+    const scene = flatGraphScene(order, input.graph.layout, fromFlatLayoutReply(reply, request));
     if (remember) rememberDialOrder(scene.order);
     const pad = paint.domainNamePx;
     return { model, scene, overviewPadPx: { left: pad, right: pad, top: pad, bottom: pad }, labels: input.labels };

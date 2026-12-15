@@ -187,10 +187,11 @@ async function synthModel(files: number): Promise<DialModel> {
 function bothLayouts(model: DialModel, frame: FlatGraphFrame | null, pins: RememberedPins | null): { typescript: FittedLayout; rust: FittedLayout } {
   const { order } = circularDomainOrder(model, null);
   const typescript = layoutFlatGraph(model, order, TOKENS.layout, pins, frame);
-  const { bytes, ids } = encodeFlatLayoutRequest(toFlatLayoutRequest(model, order, TOKENS.layout, pins, frame, 1));
+  const request = toFlatLayoutRequest(model, order, TOKENS.layout, pins, frame, 1);
+  const { bytes, ids } = encodeFlatLayoutRequest(request);
   const reply = decodeFlatLayoutReply(askLayoutProgramSync(bytes), ids);
   expect(reply.outcome, "Rust answered with the seeded placement").toBe("settled");
-  return { typescript, rust: fromFlatLayoutReply(reply) };
+  return { typescript, rust: fromFlatLayoutReply(reply, request) };
 }
 
 /** The median distance from each point to its nearest other point; a sweep over x. */

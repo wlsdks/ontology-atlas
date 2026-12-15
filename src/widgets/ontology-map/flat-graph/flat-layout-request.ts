@@ -66,14 +66,32 @@ export function toFlatLayoutRequest(
   };
 }
 
+/** Every concept a request asks the layout to place: its project, domains, capabilities, their elements and the orphans. */
+function* requestedConcepts({ projectId, domains, capabilities, orphanIds }: FlatLayoutRequest["model"]): Generator<string> {
+  if (projectId !== null) yield projectId;
+  for (const d of domains) {
+    yield d.id;
+    yield* d.directElementIds;
+  }
+  for (const c of capabilities) {
+    yield c.id;
+    yield* c.elementIds;
+  }
+  yield* orphanIds;
+}
+
 /**
- * The layout a reply describes, in the shape the scene reads: positions in placement order, each
- * cluster centred on its domain's position, direct items under `directItemId`. Points are copied:
- * one kept reply answers the map and the morph alike. O(positions + items + elements).
+ * The layout a reply to `request` describes, in the shape the scene reads: positions in placement
+ * order, each cluster centred on its domain's position, direct items under `directItemId`. Points
+ * are copied: one kept reply answers the map and the morph alike. A reply that leaves a requested
+ * concept unplaced is `layout-malformed`. O(positions + items + elements).
  */
-export function fromFlatLayoutReply(reply: FlatLayoutReply): FittedLayout {
+export function fromFlatLayoutReply(reply: FlatLayoutReply, request: FlatLayoutRequest): FittedLayout {
   const positions = new Map<string, Point>();
   for (const [id, at] of reply.positions) positions.set(id, { x: at.x, y: at.y });
+  for (const id of requestedConcepts(request.model)) {
+    if (!positions.has(id)) throw codedFailure("layout-malformed", "a requested concept has no position");
+  }
   const itemAt = new Map<string, Point>();
   const clusters: FlatGraphCluster[] = reply.clusters.map((c) => {
     const items: FlatGraphItem[] = c.items.map((it) => {

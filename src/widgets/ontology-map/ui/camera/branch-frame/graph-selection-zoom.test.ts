@@ -104,7 +104,7 @@ function vaultMap(vault: VaultOntologyDerivation, viewport: { width: number; hei
   const request = toFlatLayoutRequest(model, order, tokens.layout, null, { areaPx: area, titles: titleBlocks, capDiscPx: paint.capDiscMaxPx, hubPx: hubBlockReachPx({ model, tokens: paint }) }, 1);
   const { bytes, ids: requestIds } = encodeFlatLayoutRequest(request);
   // Laid out by the app's Rust code (`site-data layout`), as the map is.
-  const scene = flatGraphScene(order, tokens.layout, fromFlatLayoutReply(decodeFlatLayoutReply(askLayoutProgramSync(bytes), requestIds)));
+  const scene = flatGraphScene(order, tokens.layout, fromFlatLayoutReply(decodeFlatLayoutReply(askLayoutProgramSync(bytes), requestIds), request));
   const layout = scene.graph!;
   const at = (id: string) => layout.positions.get(id) ?? layout.itemAt.get(id)!;
   const ids = [...new Set([...model.capabilityOf.keys(), ...layout.positions.keys()])].filter((id) => at(id));

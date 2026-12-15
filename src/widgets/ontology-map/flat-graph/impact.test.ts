@@ -178,8 +178,9 @@ const H = 800;
 /** The scene the map draws for the model, laid out by the app's Rust code (`site-data layout`). */
 const SCENE = (() => {
   const { order } = circularDomainOrder(model, null);
-  const { bytes, ids } = encodeFlatLayoutRequest(toFlatLayoutRequest(model, order, TOKENS.layout, null, null, 1));
-  return flatGraphScene(order, TOKENS.layout, fromFlatLayoutReply(decodeFlatLayoutReply(askLayoutProgramSync(bytes), ids)));
+  const request = toFlatLayoutRequest(model, order, TOKENS.layout, null, null, 1);
+  const { bytes, ids } = encodeFlatLayoutRequest(request);
+  return flatGraphScene(order, TOKENS.layout, fromFlatLayoutReply(decodeFlatLayoutReply(askLayoutProgramSync(bytes), ids), request));
 })();
 
 function frameInput(over: Partial<DialFrameInput>, worldKey: object): DialFrameInput {

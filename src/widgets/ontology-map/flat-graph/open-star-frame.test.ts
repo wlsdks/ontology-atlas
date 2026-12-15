@@ -73,8 +73,9 @@ const TOKENS = resolveFlatGraphTokens((v) => CSS_VALUES.get(v) ?? "");
 /** The scene the map draws for `model`, laid out by the app's Rust code (`site-data layout`). */
 function placedScene(model: DialModel): DialScene {
   const { order } = circularDomainOrder(model, null);
-  const { bytes, ids } = encodeFlatLayoutRequest(toFlatLayoutRequest(model, order, TOKENS.layout, null, null, 1));
-  return flatGraphScene(order, TOKENS.layout, fromFlatLayoutReply(decodeFlatLayoutReply(askLayoutProgramSync(bytes), ids)));
+  const request = toFlatLayoutRequest(model, order, TOKENS.layout, null, null, 1);
+  const { bytes, ids } = encodeFlatLayoutRequest(request);
+  return flatGraphScene(order, TOKENS.layout, fromFlatLayoutReply(decodeFlatLayoutReply(askLayoutProgramSync(bytes), ids), request));
 }
 const LABELS: DialLabels = {
   units: (c, e) => `${c} capabilities · ${e} elements`, stale: (n) => `${n} stale`, orphans: (n) => `${n} unplaced`, more: (n) => `+${n}`,
