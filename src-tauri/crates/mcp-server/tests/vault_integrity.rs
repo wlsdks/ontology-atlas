@@ -115,6 +115,8 @@ fn read(path: &Path) -> String {
 }
 
 /// A vault folder `root` inside a temporary folder that also holds files outside the vault.
+/// Only the symlink tests use it, and those run on Unix alone.
+#[cfg(unix)]
 fn vault_with_outside() -> (tempfile::TempDir, PathBuf) {
     let base = tempfile::tempdir().expect("temp dir");
     let root = base.path().join("root");
