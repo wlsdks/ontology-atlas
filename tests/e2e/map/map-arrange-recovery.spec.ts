@@ -124,3 +124,39 @@ test("a change that arrives while the first layout is asked ends in one draw on 
   await expect.poll(() => drawnNames(page)).toEqual([...FIRST_CAPABILITIES, added].sort());
   expect(await draws(page), "one draw, of the newest graph").toBe(drawn + 1);
 });
+
+test("a first layout refused on the way back from Library hands the map its notice, not the wait, and asks no more", async ({ page }) => {
+  await openShop(page);
+  // Refused from the start, so no settled reply of this folder is kept to answer the map at once.
+  await refuseDesktopLayouts(page, "layout-failed");
+  await page.getByTestId("first-run-open").click();
+  const notice = page.getByTestId("map-arrange-failed");
+  await expect(notice, "the first open shows the notice").toBeVisible({ timeout: 60_000 });
+
+  await page.getByTestId("app-nav-rail-item-library").click();
+  await expect(notice, "Library shows no map").toHaveCount(0);
+  await page.getByTestId("app-nav-rail-item-map").click();
+
+  await expect(notice).toBeVisible({ timeout: 30_000 });
+  await expect(notice).toHaveAttribute("data-code", "layout-failed");
+  await expect(page.getByTestId("map-navigation-wait"), "the map entry is handed back").toHaveCount(0);
+  await expect(page.getByTestId("map-arrange-again")).toBeVisible();
+  await page.screenshot({ path: test.info().outputPath("arrange-failed-from-library.png") });
+
+  const asked = await layoutsAsked(page);
+  const seen: number[] = [];
+  await expect
+    .poll(async () => {
+      seen.push(await layoutsAsked(page));
+      return seen.length;
+    }, { message: "a stretch of polls while the notice stands", intervals: [100] })
+    .toBeGreaterThanOrEqual(10);
+  expect(seen, "a refused layout is not asked again on its own").toEqual(seen.map(() => asked));
+
+  // The rail's address carries no `?e2e=1`, so the map's probe is closed here; the swap's mark counts the draw.
+  const drawn = await draws(page);
+  await refuseDesktopLayouts(page, null);
+  await page.getByTestId("map-arrange-again").click();
+  await expect.poll(() => draws(page), "Arrange again draws the map").toBe(drawn + 1);
+  await expect(notice).toHaveCount(0);
+});

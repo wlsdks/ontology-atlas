@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import type { HoverAvoidRect } from "./input/topology-pointer-types";
 import type { FlatDialState, FlatRingMemoryStore } from "./loop/topology-loop-contract";
 import type { DialEvidence, DialLabels } from "../dial/dial-shapes";
@@ -163,6 +163,11 @@ export interface OntologyMapProps {
     }) => void;
   /** How many concepts the frame just painted — the bottom readout's own number. */
   onDrawnCountChange?: (drawn: number) => void;
+  /**
+   * A layout gave the map no settled picture and the arrange notice stands in place of one. A screen
+   * waiting for the map's first frame stops waiting here, since a refused first layout draws none.
+   */
+  onArrangeFailed?: () => void;
   /**
    * M-5 — semantic-zoom tier (spine → circuit → element) changed. Fires only
    * on transitions; HomePage feeds it to the corner readout so the "zoom in to
@@ -462,6 +467,10 @@ export function OntologyMap(props: OntologyMapProps) {
 
 
   const [arrangeFailure, setArrangeFailure] = useState<ArrangeFailure | null>(null);
+  const reportArrangeFailed = useEffectEvent(() => props.onArrangeFailed?.());
+  useEffect(() => {
+    if (arrangeFailure) reportArrangeFailed();
+  }, [arrangeFailure]);
   const { canvasRef, containerRef, readLayoutMarks, handlePointerDown, handlePointerMove, handlePointerUp, handlePointerCancel, handlePointerLeave, handleContextMenu, handleKeyDown } =
     useTopologyLoop({
       nodes,
