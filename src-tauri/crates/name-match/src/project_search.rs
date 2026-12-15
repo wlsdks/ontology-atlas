@@ -5,8 +5,9 @@
 use std::cmp::Ordering;
 
 use crate::node_name::{NameQuery, NodeNames};
-use crate::ontology_search::MatchField;
+use crate::ontology_search::{MatchField, NODES_PER_CANCELLATION_CHECK};
 use crate::text::{js_trim, normalize_for_match};
+use crate::Stopped;
 
 const DESCRIBING_FIELD_SCORE: u8 = 2;
 const SLUG_SCORE: u8 = 1;
@@ -139,24 +140,36 @@ fn later_first(left: f64, right: f64) -> Ordering {
 /// O(n * f) over n projects of f names and fields each, then O(m log m) to order the m matches.
 /// An empty query matches nothing.
 pub fn rank_project_matches(projects: &[SearchProject], query: &str) -> Vec<ProjectMatch> {
+    // Never stopped: nothing cancels it.
+    rank_project_matches_until(projects, query, || false).unwrap_or_default()
+}
+
+/// [`rank_project_matches`], asking `is_cancelled` before every [`NODES_PER_CANCELLATION_CHECK`]
+/// projects; [`Stopped`] once it answers true.
+pub fn rank_project_matches_until(
+    projects: &[SearchProject],
+    query: &str,
+    mut is_cancelled: impl FnMut() -> bool,
+) -> Result<Vec<ProjectMatch>, Stopped> {
     let query = NameQuery::new(query);
     if query.normalized().is_empty() {
-        return Vec::new();
+        return Ok(Vec::new());
     }
-    let mut matches: Vec<ProjectMatch> = projects
-        .iter()
-        .enumerate()
-        .filter_map(|(position, project)| {
-            let (score, field, source, text) = match_project(project, &query)?;
-            Some(ProjectMatch {
+    let mut matches = Vec::new();
+    for (position, project) in projects.iter().enumerate() {
+        if position % NODES_PER_CANCELLATION_CHECK == 0 && is_cancelled() {
+            return Err(Stopped);
+        }
+        if let Some((score, field, source, text)) = match_project(project, &query) {
+            matches.push(ProjectMatch {
                 project: position,
                 score,
                 field,
                 source,
                 text,
-            })
-        })
-        .collect();
+            });
+        }
+    }
     matches.sort_by(|left, right| {
         right.score.cmp(&left.score).then_with(|| {
             let updated = |found: &ProjectMatch| {
@@ -167,7 +180,7 @@ pub fn rank_project_matches(projects: &[SearchProject], query: &str) -> Vec<Proj
             later_first(updated(left), updated(right))
         })
     });
-    matches
+    Ok(matches)
 }
 
 #[cfg(test)]

@@ -7,6 +7,7 @@ use std::collections::{BTreeMap, HashSet};
 
 use crate::node_name::{id_search_text, NameQuery, NodeNames};
 use crate::text::{js_trim, normalize_for_match};
+use crate::Stopped;
 
 const SUMMARY_SCORE: u8 = 2;
 /// How many nodes a search reads between two questions to its caller whether it is still wanted.
@@ -284,6 +285,44 @@ impl OntologyIndex {
             total: matches.len(),
             total_by_kind,
         })
+    }
+}
+
+impl OntologyIndex {
+    /// The map INDEX rule: whether node `position` answers the query by a name or its id slug
+    /// (the whole id when the query has a colon); the summary never counts. O(k * |name| * |query|)
+    /// for the node's k names.
+    fn matches_name_or_id(node: &IndexedNode, query: &NameQuery) -> bool {
+        if node.names.find(query).is_some() {
+            return true;
+        }
+        if query.normalized().contains(':') {
+            query.is_in(&node.id_normalized)
+        } else {
+            node.id_slug
+                .as_ref()
+                .is_some_and(|(_, slug)| query.is_in(slug))
+        }
+    }
+
+    /// Per node, in input order, whether it answers `query` by the INDEX rule; an empty query
+    /// matches nothing. One pass, O(n * k * |name| * |query|), asking `is_cancelled` before every
+    /// [`NODES_PER_CANCELLATION_CHECK`] nodes; [`Stopped`] once it answers true.
+    pub fn name_or_id_matches_until(
+        &self,
+        query: &str,
+        mut is_cancelled: impl FnMut() -> bool,
+    ) -> Result<Vec<bool>, Stopped> {
+        let query = NameQuery::new(query);
+        let empty = query.normalized().is_empty();
+        let mut matches = Vec::with_capacity(self.nodes.len());
+        for (position, node) in self.nodes.iter().enumerate() {
+            if position % NODES_PER_CANCELLATION_CHECK == 0 && is_cancelled() {
+                return Err(Stopped);
+            }
+            matches.push(!empty && Self::matches_name_or_id(node, &query));
+        }
+        Ok(matches)
     }
 }
 

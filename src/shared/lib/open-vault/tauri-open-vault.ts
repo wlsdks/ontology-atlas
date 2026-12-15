@@ -3,11 +3,24 @@ import { invoke, isTauri } from '@tauri-apps/api/core';
 import { codedFailure } from '@/shared/lib/failures/failure-code';
 
 import { encodeOpenVaultSnapshot } from './encode-snapshot';
-import type { GraphSnapshot, OpenVaultIdentity, SearchReply, SearchRequest } from './open-vault-protocol';
+import {
+  SNAPSHOT_BYTES_MAX,
+  type GraphSnapshot,
+  type NameFilterRequest,
+  type OpenVaultIdentity,
+  type RankProjectsReply,
+  type RankProjectsRequest,
+  type RequestStamp,
+  type SearchReply,
+  type SearchRequest,
+  type SimilarTitleReply,
+  type SimilarTitleRequest,
+} from './open-vault-protocol';
 
 /**
  * The only caller of the `open_vault_*` commands (`src-tauri/src/open_vault/`). Outside the app a
- * snapshot send answers `null` and a layout request rejects with `no-runtime`.
+ * snapshot send answers `null`; a layout request, a name filter, a near-title check and a project
+ * ranking reject with `no-runtime`.
  */
 
 let lastSnapshotSent: Promise<unknown> = Promise.resolve();
@@ -20,6 +33,8 @@ let lastSnapshotSent: Promise<unknown> = Promise.resolve();
 export function sendOpenVaultSnapshot(openId: number, snapshot: GraphSnapshot): Promise<OpenVaultIdentity | null> {
   if (!isTauri()) return Promise.resolve(null);
   const body = encodeOpenVaultSnapshot(openId, snapshot);
+  // Rust refuses it unread; copying it across the bridge first would only cost the main thread.
+  if (body.length > SNAPSHOT_BYTES_MAX) return Promise.reject(codedFailure('snapshot-malformed'));
   const sent = lastSnapshotSent.then(() => invoke<OpenVaultIdentity>('open_vault_snapshot', body));
   lastSnapshotSent = sent.catch(() => undefined);
   return sent;
@@ -41,4 +56,62 @@ export function searchOpenVault(request: SearchRequest): Promise<SearchReply> {
 export async function requestOpenVaultLayout(body: Uint8Array): Promise<Uint8Array> {
   if (!isTauri()) throw codedFailure('no-runtime');
   return new Uint8Array(await invoke<ArrayBuffer>('open_vault_layout', body));
+}
+
+/** One name filter's answer: a flag per entry of the list, in snapshot order (`isKeptAt`). */
+export interface NameFilterReply {
+  stamp: RequestStamp;
+  count: number;
+  /** One bit per entry, lowest bit first. */
+  bits: Uint8Array;
+}
+
+/** Whether the entry at `position` of the filtered list is kept. */
+export function isKeptAt(reply: NameFilterReply, position: number): boolean {
+  if (position < 0 || position >= reply.count) return false;
+  return ((reply.bits[position >> 3] ?? 0) & (1 << (position & 7))) !== 0;
+}
+
+const NAME_FILTER_HEAD_BYTES = 16;
+
+/** Reads the reply bytes `name_match::wire::encode_name_filter_reply` writes. */
+export function decodeNameFilterReply(bytes: Uint8Array): NameFilterReply {
+  if (bytes.length < NAME_FILTER_HEAD_BYTES) throw codedFailure('search-failed');
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const count = view.getUint32(12, true);
+  if (bytes.length !== NAME_FILTER_HEAD_BYTES + Math.ceil(count / 8)) throw codedFailure('search-failed');
+  return {
+    stamp: { openId: view.getUint32(0, true), revision: view.getUint32(4, true), request: view.getUint32(8, true) },
+    count,
+    bits: bytes.subarray(NAME_FILTER_HEAD_BYTES),
+  };
+}
+
+/**
+ * One keystroke of the INDEX (`concepts`) or documents tree (`documents`) filter on the revision
+ * `request.stamp` names. Rejects with an `OpenVaultError` code, or `no-runtime` outside the app.
+ */
+export async function filterOpenVaultNames(request: NameFilterRequest): Promise<NameFilterReply> {
+  if (!isTauri()) throw codedFailure('no-runtime');
+  return decodeNameFilterReply(new Uint8Array(await invoke<ArrayBuffer>('open_vault_name_filter', { request })));
+}
+
+/**
+ * The concept of `request.kind` whose title is equal or close to the one being typed. Rejects with
+ * an `OpenVaultError` code, or `no-runtime` outside the app.
+ */
+export async function findSimilarOpenVaultTitle(request: SimilarTitleRequest): Promise<SimilarTitleReply> {
+  if (!isTauri()) throw codedFailure('no-runtime');
+  return invoke<SimilarTitleReply>('open_vault_similar_title', { request });
+}
+
+/**
+ * Ranks the cards the request carries, every match best first; filter the cards before asking and
+ * cut the rows after. Number requests with `nextRequestNumber('projects')`. Rejects with an
+ * `OpenVaultError` code, or `no-runtime` outside the app.
+ */
+export async function rankOpenVaultProjects(request: RankProjectsRequest): Promise<RankProjectsReply> {
+  if (!isTauri()) throw codedFailure('no-runtime');
+  // JSON bytes as the raw body, so Rust bounds the request's size before it parses it.
+  return invoke<RankProjectsReply>('open_vault_rank_projects', new TextEncoder().encode(JSON.stringify(request)));
 }

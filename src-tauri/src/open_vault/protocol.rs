@@ -30,13 +30,28 @@ pub(crate) struct RequestStamp {
 }
 
 /// The requests a newer one of the same kind cancels. A request of one kind never cancels
-/// another kind, so typing never restarts the layout.
+/// another kind, so typing never restarts the layout. Layouts and project rankings carry their
+/// own input and are numbered per window; the others per open.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "kebab-case")]
 pub(crate) enum RequestKind {
     Layout,
     Search,
+    NameFilter,
+    SimilarTitle,
+    Projects,
+}
+
+impl RequestKind {
+    #[cfg(test)]
+    pub(crate) const ALL: [RequestKind; 5] = [
+        RequestKind::Layout,
+        RequestKind::Search,
+        RequestKind::NameFilter,
+        RequestKind::SimilarTitle,
+        RequestKind::Projects,
+    ];
 }
 
 /// Every way an open-folder command fails. A command rejects with the code alone, which the
@@ -59,12 +74,14 @@ pub(crate) enum OpenVaultError {
     LayoutMalformed,
     LayoutFailed,
     SearchFailed,
+    /// A search request is over its size limit or does not parse.
+    SearchMalformed,
     ReadFailed,
 }
 
 impl OpenVaultError {
     #[cfg(test)]
-    pub(crate) const ALL: [OpenVaultError; 8] = [
+    pub(crate) const ALL: [OpenVaultError; 9] = [
         OpenVaultError::SnapshotMalformed,
         OpenVaultError::StaleOpen,
         OpenVaultError::StaleRevision,
@@ -72,6 +89,7 @@ impl OpenVaultError {
         OpenVaultError::LayoutMalformed,
         OpenVaultError::LayoutFailed,
         OpenVaultError::SearchFailed,
+        OpenVaultError::SearchMalformed,
         OpenVaultError::ReadFailed,
     ];
 
@@ -84,6 +102,7 @@ impl OpenVaultError {
             OpenVaultError::LayoutMalformed => "layout-malformed",
             OpenVaultError::LayoutFailed => "layout-failed",
             OpenVaultError::SearchFailed => "search-failed",
+            OpenVaultError::SearchMalformed => "search-malformed",
             OpenVaultError::ReadFailed => "read-failed",
         }
     }

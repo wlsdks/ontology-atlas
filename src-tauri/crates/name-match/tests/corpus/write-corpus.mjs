@@ -19,6 +19,7 @@ register(pathToFileURL(join(here, "resolve-app-modules.mjs")).href);
 
 const appModule = (path) => import(pathToFileURL(join(repositoryRoot, path)).href);
 const { matchOntologyNodes, matchProjects } = await appModule("src/widgets/global-search/lib/match.ts");
+const { rankProjectMatches } = await appModule("src/entities/project/lib/match-projects.ts");
 const { findHangulMatch } = await appModule("src/shared/lib/search-match/hangul-match.ts");
 const { findSimilarNodeByTitle } = await appModule("src/shared/lib/search-match/similar-node-title.ts");
 const { normalizeForMatch } = await appModule("src/shared/lib/search-match/node-name-match.ts");
@@ -597,6 +598,45 @@ function chipSets() {
   return Array.from({ length: 1 << CHIP_KINDS.length }, (_, mask) => CHIP_KINDS.filter((_, bit) => mask & (1 << bit)));
 }
 
+// The project palette filters its cards by layer before it ranks them and keeps twenty after
+// (`SearchPalette.tsx`): the hubs are newer, so unfiltered they fill the first twenty.
+const LEDGER = "원장";
+function layerProjects() {
+  const base = Date.UTC(2026, 10, 1);
+  return Array.from({ length: 60 }, (_, index) => {
+    const isHub = index < 36;
+    const billing = !isHub && index % 3 === 0;
+    return {
+      slug: `project-${index}`,
+      name: isHub ? `Ledger hub ${index}` : billing ? `Billing ${index}` : `Ledger lane ${index}`,
+      ...(index % 4 === 0 ? { nameEn: `Ledger ${index} (en)` } : {}),
+      ...(index % 5 === 0 ? { displayNames: { ko: `${LEDGER} ${index}` } } : {}),
+      description: billing ? "Posts every charge to the ledger." : "",
+      tags: index % 7 === 0 ? ["ledger"] : [],
+      stack: index % 2 === 0 ? ["Rust"] : [],
+      ...(index % 6 === 0 ? { category: "service" } : {}),
+      updatedAt: base + (isHub ? 100 + index : index % 9) * 86400000,
+      isHub,
+    };
+  });
+}
+const PROJECT_QUERIES = ["ledger", "Ledger hub", "lane", LEDGER, "ㅇㅈ", "rust", "charge", "project-4", "service", ""];
+const PROJECT_LAYERS = [["all", () => true], ["hub", (project) => project.isHub], ["non-hub", (project) => !project.isHub]];
+
+function projectLayerCases() {
+  const projects = layerProjects();
+  const appProjects = projects.map((project) => ({ ...project, updatedAt: new Date(project.updatedAt) }));
+  const cases = PROJECT_QUERIES.map((query) => ({
+    query,
+    layers: Object.fromEntries(PROJECT_LAYERS.map(([layer, keep]) => [
+      layer,
+      rankProjectMatches(appProjects.filter(keep), query).slice(0, RESULT_LIMIT)
+        .map((row) => [appProjects.indexOf(row.project), row.score, row.source, row.text]),
+    ])),
+  }));
+  return { projects, cases };
+}
+
 function writeSearchParityFixture() {
   const ontology = derivedVault("docs/ontology", SEARCH_EXTRA_FILES);
   const storefront = derivedVault("samples/storefront.ko", []);
@@ -639,8 +679,10 @@ function writeSearchParityFixture() {
       : []);
   const kindsSeen = [...new Set(concepts.map((concept) => concept.kind))].sort();
   const out = join(repositoryRoot, "src/shared/lib/open-vault/search-parity-fixture.json");
+  const projectLayers = projectLayerCases();
   writeFileSync(out, `${asciiJson({
     chipKinds: CHIP_KINDS, resultLimit: RESULT_LIMIT, concepts, documents, texts: fixtureTexts, queries, similar,
+    projects: projectLayers.projects, projectCases: projectLayers.cases,
   })}\n`);
   console.log(`${relative(repositoryRoot, out)}: ${concepts.length} concepts of kinds ${kindsSeen.join(", ")}, ${documents.length} documents, ${queries.length} queries x ${chips.length} chip sets, ${similar.length} near-title probes`);
 }
