@@ -2,15 +2,12 @@
 import { describe, expect, it } from 'vitest';
 
 import { TYPE_RAMP_STEPS } from '@/shared/lib/cn';
-import {
-  controlClass,
-  type ControlShape,
-  type ControlSize,
-  type ControlTone,
-} from '@/shared/ui/control-class';
+import { controlClass, type ControlSize, type ControlTone } from '@/shared/ui/control-class';
 import { readGlobalCss } from '../../../scripts/lib/design/global-css.mjs';
 
 /** Every value `controlClass` emits is forced onto a ramp; this file is that enforcement. */
+
+type ControlShape = NonNullable<NonNullable<Parameters<typeof controlClass>[0]>['shape']>;
 
 const SHAPES: ControlShape[] = ['chip', 'icon', 'row', 'pill', 'card', 'link', 'tile', 'segment'];
 const SIZES: ControlSize[] = ['xs', 'sm', 'md', 'lg'];

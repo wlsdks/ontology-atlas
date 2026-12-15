@@ -1,15 +1,14 @@
 import { describe, expect, it } from "vitest";
-import {
-  MAX_FRAME_DELTA_SECONDS,
-  SPRING_STABILITY_LIMIT,
-  stepSpring,
-} from "@/shared/lib/map-canvas/camera/spring";
+import { MAX_FRAME_DELTA_SECONDS, stepSpring } from "@/shared/lib/map-canvas/camera/spring";
 import { readGlobalCss } from '../../../scripts/lib/design/global-css.mjs';
 
 /**
  * Spring stability margin: semi-implicit Euler diverges as `w*dt` reaches 1.0, and a NaN camera kills
  * the canvas. The token and the dt clamp live in different files, so both are read here.
  */
+
+/** `ω·dt` at or above this diverges (measured). */
+const SPRING_STABILITY_LIMIT = 1.0;
 
 const CSS = readGlobalCss();
 

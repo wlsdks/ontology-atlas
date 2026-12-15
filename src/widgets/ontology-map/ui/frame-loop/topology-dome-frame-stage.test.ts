@@ -4,7 +4,7 @@ import type { MapArrangement } from "@/shared/lib/preferences/map-view-preferenc
 import type { CameraAxes, CameraTarget } from "@/shared/lib/map-canvas/camera/camera";
 import type { PointerMachineState } from "@/shared/lib/map-canvas/pointer/pointer-state-machine";
 import { DOME_ASSEMBLE_TOTAL_MS } from "../../model/dome-view/frame";
-import { buildDomeModel } from "../../model/dome-view/model-build";
+import { buildDomeModel } from "../../model/dome-view/dome-model.fixture";
 import type { DomeRuntime } from "../../model/dome-view/runtime";
 import type { RealmTransitionState } from "../../model/realm/realm-transition";
 import type { OntologyMapTokens } from "../../tokens/read-map-tokens";

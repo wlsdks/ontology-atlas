@@ -3,6 +3,7 @@ import { spawnSync } from "node:child_process";
 
 import { RELEASE_TAG_SHAPES, isReleaseTag } from "../lib/release-tag.mjs";
 import { requireDefaultBranchCommit, resolveTagCommit } from "./tag-commit.mjs";
+import { ghBin } from "./release-status/command-runners.mjs";
 
 const DEFAULT_REPO = "wlsdks/ontology-atlas";
 const FULL_SHA = /^[0-9a-f]{40}$/i;
@@ -65,10 +66,6 @@ function parseArgs(argv) {
     fail(`default branch contains unsupported characters: ${options.defaultBranch}.`);
   }
   return options;
-}
-
-function ghBin() {
-  return process.env.OATLAS_GH_BIN || "gh";
 }
 
 function runGh(args) {

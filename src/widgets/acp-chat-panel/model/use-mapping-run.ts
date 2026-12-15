@@ -63,7 +63,7 @@ export interface MappingRunDriver {
   observeTurnStart: (turn: AcpTurnStart) => ((completion: AcpTurnCompletion) => Promise<void>) | null;
 }
 
-export { mappingShare, widestProjectLine, type MappingProjectLine } from '@/shared/lib/vault-document/mapping-share';
+export { mappingShare, type MappingProjectLine } from '@/shared/lib/vault-document/mapping-share';
 
 /** How the folder's project notes read for a run: the widest at a press, the run's own at a request's end. */
 export interface MappingFiguresReader {

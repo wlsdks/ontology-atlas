@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { bodyPoints, bodyPointsScratch, minCornerRadius, roundedPolygonPath, squarePoints, type NodeKind } from "./silhouette";
+import { bodyPointsScratch, minCornerRadius, roundedPolygonPath, type NodeKind } from "./silhouette";
+import { bodyPoints, squarePoints } from "./silhouette-reference.fixture";
 
 const POLYGON_KINDS: NodeKind[] = ["project", "domain", "element"];
 

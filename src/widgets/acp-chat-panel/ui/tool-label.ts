@@ -60,8 +60,6 @@ export const VAULT_TOOL_LABEL_KEYS: readonly string[] = [
   ...new Set([...Object.values(VAULT_TOOL_KEYS), ...Object.values(INTENT_LABEL_KEYS)]),
 ];
 
-export const LABELLED_VAULT_TOOLS: readonly string[] = Object.keys(VAULT_TOOL_KEYS);
-
 export interface ToolLabel {
   /**
    * Words a person reads. An i18n key under `acpChat.tool` (`known`), under

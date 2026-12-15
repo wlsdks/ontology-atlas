@@ -3,7 +3,7 @@ import { parseFrontmatter } from '@/shared/lib/vault-document/parse-frontmatter'
 import type { VaultDoc } from '@/entities/docs-vault';
 import { MAX_VECTOR_PREFIX_BYTES, MAX_VECTOR_PREFIXES } from '@/shared/lib/vault-folder/vault-vectors/tauri-vault-vectors';
 import { changedPageSources, countDeskReadablePages, deskBriefEvidence, deskLeadTermRuns, deskSearchPrefixes, deskSentenceWindow, DESK_SENTENCE_LIMIT, jevClaimEligibility, jevPayloadEligibility, newestDeskQuestions, questionDeskReportFileCurrent, questionTermRuns, recentDeskPages } from './question-desk';
-import { deskMeaningLeads, deskPageClaims, deskWordLeads, findDeskClaims, fuseDeskLeads, planDeskSourceReads, questionTerms, searchDesk, type DeskClaim, type DeskMeaningLead, type DeskSourceHit } from './desk-search';
+import { deskMeaningLeads, deskPageClaims, deskWordLeads, fuseDeskLeads, planDeskSourceReads, questionTerms, searchDesk, type DeskClaim, type DeskMeaningLead, type DeskSourceHit } from './desk-search';
 import { buildQuestionDeskBrief, buildQuestionDeskReportBrief, questionDeskReportFilename, serializeQuestionDeskReport, splitQuestionDeskReportSections, QUESTION_DESK_BRIEF_MAX_CHARS } from './question-desk-brief';
 import { planQuestionDeskReportFile } from './question-desk-brief';
 import { buildAnswerPage } from './answer-page';
@@ -28,6 +28,11 @@ const doc = (slug: string, text = raw): VaultDoc => ({
 });
 const claimsOf = (texts: Iterable<readonly [string, string]>) =>
   new Map([...texts].map(([slug, text]) => [slug, deskPageClaims(text)] as const));
+/** The word list of claims alone, weighing terms among the claims of the pages read. */
+const findDeskClaims = (question: string, docs: readonly VaultDoc[], claimsBySlug: ReturnType<typeof claimsOf>) => {
+  const words = deskWordLeads({ terms: questionTerms(question), docs, claimsBySlug, sourceUnitsByPath: new Map() });
+  return { claims: words.claims, readPages: words.readPages, totalPages: words.totalPages, omitted: words.omittedClaims };
+};
 /** A text source's units as the reader gives them: one per line with text, at its own line number. */
 const lineUnits = (lines: ReadonlyArray<readonly [number, string]>) => lines.map(([line, text]) => ({ anchor: `l${line}`, text, kind: 'line' as const }));
 /** The word list of source passages alone, over the units of one file per entry. */
