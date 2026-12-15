@@ -311,6 +311,8 @@ describe('the clock, the lock and the folder', () => {
     ...overrides,
   });
   const allowHere = (record: RoundRecord) => recordApproval('round', '/vault', record.id, roundFingerprint(record));
+  /** A time on this machine's wall clock, the clock an hourly round keeps to in any zone. */
+  const onThisClock = (hours: number, minutes = 0) => new Date(2026, 8, 28, hours, minutes);
   const lines = () => parseRoundLedger((h.ledger as RoundLedger & { text(): string | null }).text());
   const advance = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 
@@ -392,6 +394,7 @@ describe('the clock, the lock and the folder', () => {
   });
 
   it('resumes a round whose time passed while paused at its next boundary, with no catch-up', async () => {
+    vi.setSystemTime(onThisClock(9, 10));
     const paused = at('p', { kind: 'consistency', onStale: 'mark', enabled: false, nextDueAt: '2026-09-21T09:00:00.000Z' });
     h.store = createMemoryRoundStore(JSON.stringify({ v: 1, rounds: [paused] }));
     allowHere(paused);
@@ -401,7 +404,7 @@ describe('the clock, the lock and the folder', () => {
     await act(async () => {
       await result.current.setEnabled('p', true);
     });
-    expect(result.current.rounds[0].nextDueAt).toBe('2026-09-28T10:00:00.000Z');
+    expect(result.current.rounds[0].nextDueAt).toBe(onThisClock(10).toISOString());
     await advance(60_000);
     expect(lines()).toEqual([]);
   });
@@ -480,7 +483,8 @@ describe('the clock, the lock and the folder', () => {
   });
 
   it('moves the schedule on when the run history cannot be written, runs the window once, and says so on the round', async () => {
-    const check = at('c', { kind: 'consistency', onStale: 'mark', nextDueAt: '2026-09-28T09:00:00.000Z' });
+    vi.setSystemTime(onThisClock(9, 10));
+    const check = at('c', { kind: 'consistency', onStale: 'mark', nextDueAt: onThisClock(9).toISOString() });
     h.store = createMemoryRoundStore(JSON.stringify({ v: 1, rounds: [check] }));
     const append = vi.fn(async () => {
       throw new Error('ledger locked by a sync client');
@@ -494,12 +498,13 @@ describe('the clock, the lock and the folder', () => {
     expect(append).toHaveBeenCalledTimes(1);
     const saved = (await store().read()).state.rounds[0];
     expect(saved.lastPassAt).toBeDefined();
-    expect(saved.nextDueAt).toBe('2026-09-28T10:00:00.000Z');
+    expect(saved.nextDueAt).toBe(onThisClock(10).toISOString());
     expect(result.current.unrecorded.get('c')).toMatchObject({ outcome: 'held', files: ['.ontology-atlas/rounds-ledger.jsonl'] });
   });
 
   it('holds the next time on this Mac when rounds.json refuses the write, so the window still runs once', async () => {
-    const check = at('c', { kind: 'consistency', onStale: 'mark', nextDueAt: '2026-09-28T09:00:00.000Z' });
+    vi.setSystemTime(onThisClock(9, 10));
+    const check = at('c', { kind: 'consistency', onStale: 'mark', nextDueAt: onThisClock(9).toISOString() });
     const text = JSON.stringify({ v: 1, rounds: [check] });
     h.store = createRoundStore({
       read: async () => text,
@@ -513,7 +518,7 @@ describe('the clock, the lock and the folder', () => {
     await flush();
     await advance(2_100 + 4 * 60_000);
     expect(lines().map((line) => [line.roundId, line.trigger])).toEqual([['c', 'catch-up']]);
-    expect(result.current.rounds[0].nextDueAt).toBe('2026-09-28T10:00:00.000Z');
+    expect(result.current.rounds[0].nextDueAt).toBe(onThisClock(10).toISOString());
     expect(result.current.unrecorded.get('c')).toMatchObject({ files: ['.ontology-atlas/rounds.json'] });
   });
 
