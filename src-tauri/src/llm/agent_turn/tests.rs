@@ -1239,3 +1239,31 @@ fn a_key_the_vendor_repeats_in_any_spelling_drops_its_sentence() {
         run.assert_kept_private(&[]);
     }
 }
+
+struct PanickingKeys;
+
+impl super::outbound::Keys for PanickingKeys {
+    fn key(&self, _provider: &'static str) -> Result<String, String> {
+        panic!("panic-marker-41c7 {KEY_MARKER}")
+    }
+}
+
+#[test]
+fn a_runner_fault_before_any_event_names_no_panic_text() {
+    let folder = vault("runner-fault");
+    let provider = FakeProvider::start(Vec::new());
+    let deps = super::command::Deps {
+        keys: std::sync::Arc::new(PanickingKeys),
+        ..vendor_deps(provider.address)
+    };
+    let mut run = start(
+        "runner-fault",
+        turn(ProviderName::Anthropic, &folder, "c1", None),
+        deps,
+        never_answer(),
+    );
+    let (result, last) = run.finish();
+    assert_eq!(result, Err("request-failed".to_string()));
+    assert!(last.is_none());
+    assert_eq!(provider.connections(), 0);
+}

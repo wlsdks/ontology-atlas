@@ -486,15 +486,16 @@ pub(super) async fn drive(
     drop(ticket);
     match finished {
         Ok(result) => result,
-        Err(fault) => {
+        Err(_) => {
             // A panic in the runner: the panel still gets a last event, and nothing more is sent.
+            // Its message stays here; it may quote anything the runner held.
             control.halt();
             let progress = lock(&progress);
             if progress.ended {
                 return Ok(());
             }
             if progress.last_seq == 0 {
-                return Err(coded("request-failed", fault));
+                return Err(coded("request-failed", ""));
             }
             let _ = events.send(AgentTurnEvent {
                 seq: progress.last_seq + 1,
