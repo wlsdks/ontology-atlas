@@ -46,6 +46,7 @@ pub(crate) fn figures(ledger: &Ledger, kind: Kind) -> Vec<(u64, f64)> {
         .collect()
 }
 
+/// The after mean averages every session since the Keep, unlike the verdict's judged set.
 fn kept_row(keep: &LedgerKeep, ledger: &Ledger, edited: &[String]) -> KeptRow {
     let after: Vec<f64> = figures(ledger, keep.kind)
         .into_iter()

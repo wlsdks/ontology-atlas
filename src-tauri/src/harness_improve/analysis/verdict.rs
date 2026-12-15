@@ -4,7 +4,7 @@
 use super::units::{mean, units, Unit};
 use super::{DAY_MS, WEEK_MS};
 use crate::harness_improve::contract::{
-    Judgment, KeptRow, Kind, LedgerKeep, Proposal, SessionRow, StartingPoint, Verdict, WAIT_RULE,
+    Judgment, Kind, LedgerKeep, Proposal, SessionRow, StartingPoint, Verdict, WAIT_RULE,
     WATCH_SESSIONS,
 };
 
@@ -158,38 +158,4 @@ pub(super) fn judge(keep: &LedgerKeep, units: &[Unit<'_>], now_ms: u64) -> Optio
         high: Some(high),
         sessions: na,
     })
-}
-
-/// A Keep as the kept table shows it: its starting point's mean, the after mean once judged, and
-/// the after count while watching. `edited` comes from the memory folder.
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "the page builds its row in `runtime::view::kept_row`, which averages every \
-                  session after the Keep; which after mean the page shows is still undecided"
-    )
-)]
-pub fn kept_row(keep: &LedgerKeep, sessions: &[SessionRow], edited: bool) -> KeptRow {
-    let rows: Vec<&SessionRow> = sessions.iter().collect();
-    let all = units(&rows, keep.kind);
-    let after = after_values(&all, keep.at_ms);
-    let judged = keep.judgment.clone();
-    KeptRow {
-        keep_id: keep.keep_id.clone(),
-        at_ms: keep.at_ms,
-        kind: keep.kind,
-        file: keep.write.note_file.clone(),
-        before: (keep.starting_point.sessions > 0).then_some(keep.starting_point.mean),
-        after: judged.as_ref().and_then(|judgment| {
-            let judged_on = usize::try_from(judgment.sessions).unwrap_or(usize::MAX);
-            mean(after.get(..judged_on.min(after.len())).unwrap_or_default())
-        }),
-        watching: judged
-            .is_none()
-            .then(|| (after.len() as u32).min(WATCH_SESSIONS)),
-        verdict: judged,
-        edited,
-        bytes_added: keep.write.bytes_added,
-    }
 }
