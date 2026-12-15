@@ -22,8 +22,9 @@ const TONE: Record<'error' | 'warning', string> = {
   warning: 'text-[color:var(--color-status-warning)]',
 };
 const NOTE = 'text-pretty text-body text-[color:var(--color-text-tertiary)]';
-const HEADER_CELL = 'px-2.5 pb-1.5 align-bottom text-label font-normal text-[color:var(--color-text-quaternary)]';
-const ROW = 'h-[var(--control-h-md)] border-b border-[color:var(--color-border-soft)]';
+const HEADER_CELL = 'px-2.5 pb-1.5 align-bottom text-label font-normal text-[color:var(--color-text-tertiary)]';
+/** The list's other rows: a `RowButton` of size md and its 1px rule; a table row's height holds its rule. */
+const ROW = 'h-[calc(--spacing(9)+1px)] border-b border-[color:var(--color-border-soft)]';
 const NUMBER_CELL = 'px-2.5 text-right text-label tabular-nums whitespace-nowrap';
 
 /** When a push ended, against a clock that ticks once a minute; a future end reads as now. */
@@ -80,23 +81,25 @@ function RecentPushes({ table, path, hook, close, say }: { table: PushTimesTable
         </h3>
         {close}
       </div>
-      <ul className="flex flex-col px-2">
-        {table.recent.map((push, index) => {
-          const note = line(push);
-          return (
-            <li key={index} data-recent-push className="grid min-h-[var(--control-h-md)] grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-3 border-b border-[color:var(--color-border-soft)] px-2 py-1.5 last:border-b-0">
-              <span className="min-w-0 [overflow-wrap:anywhere] font-mono text-label text-[color:var(--color-text-secondary)]">
-                {push.branches.length > 0 ? push.branches.map(visibleLine).join(', ') : '-'}
-              </span>
-              <span className="text-right text-label whitespace-nowrap text-[color:var(--color-text-tertiary)]">{ended(push.endedMs)}</span>
-              <span className={cn(NUMBER_CELL, 'px-0', push.outcome === 'fail' ? TONE.error : 'text-[color:var(--color-text-secondary)]')}>
-                {push.outcome === 'fail' ? say('checks.push.status.failed', { time: timeWords(push.seconds, say) }) : timeWords(push.seconds, say)}
-              </span>
-              {note ? <span className="col-span-3 text-pretty text-label text-[color:var(--color-text-tertiary)]">{note}</span> : null}
-            </li>
-          );
-        })}
-      </ul>
+      {/* A table, so each column takes its widest entry and the times line up across pushes. */}
+      <div className="px-2">
+        <table className="w-full border-collapse">
+          <tbody>
+            {table.recent.map((push, index) => (
+              <tr key={index} data-recent-push className={cn(ROW, 'last:border-b-0')}>
+                <td className="px-2 py-1.5 [overflow-wrap:anywhere] font-mono text-label text-[color:var(--color-text-secondary)]">
+                  {push.branches.length > 0 ? push.branches.map(visibleLine).join(', ') : '-'}
+                </td>
+                <td className="px-2 py-1.5 text-pretty text-label text-[color:var(--color-text-tertiary)]">{line(push)}</td>
+                <td className="px-2 py-1.5 text-right text-label whitespace-nowrap text-[color:var(--color-text-tertiary)]">{ended(push.endedMs)}</td>
+                <td className={cn(NUMBER_CELL, 'px-2 py-1.5', push.outcome === 'fail' ? TONE.error : 'text-[color:var(--color-text-secondary)]')}>
+                  {push.outcome === 'fail' ? say('checks.push.status.failed', { time: timeWords(push.seconds, say) }) : timeWords(push.seconds, say)}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
       <div className="flex flex-col gap-2 border-t border-[color:var(--color-border-soft)] px-4 pt-3 pb-4">
         <p className={cn(NOTE, 'text-label')}>{say('checks.push.source', { file: RECORD_FILE, hook })}</p>
         {path ? <PathLine path={path} say={say} /> : null}
