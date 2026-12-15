@@ -163,26 +163,29 @@ function RecentPushes({ table, path, hook, close, say }: { table: PushTimesTable
         </h3>
         {close}
       </div>
-      {/* A table, so each column takes its widest entry and the times line up across pushes. */}
-      <div className="px-2">
-        <table className="w-full border-collapse">
-          <tbody>
-            {table.recent.map((push, index) => {
-              const time = recentTime(push, say);
-              return (
-                <tr key={index} data-recent-push className={cn(ROW, 'last:border-b-0')}>
-                  <td className={cn(cell, 'whitespace-nowrap', INK.quiet)}>{ended(push.endedMs)}</td>
-                  {/* At least a branch name's width, so the note beside it cannot squeeze it to a letter a line. */}
-                  <td className={cn(cell, 'min-w-32 font-mono [overflow-wrap:anywhere]', INK.value)}>{push.branches.length > 0 ? push.branches.map(visibleLine).join(', ') : '-'}</td>
-                  <td data-recent-time={time.tone} className={cn(cell, 'tabular-nums whitespace-nowrap', INK[time.tone])}>
-                    {time.text}
-                  </td>
-                  <td className={cn(cell, 'text-pretty', INK.quiet)}>{skippedWords(push, say)}</td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+      {/*
+        One grid, so the times line up across pushes. The branch takes its own width up to 16rem
+        before it wraps; the skip note, last, takes the rest and is the cell that wraps first.
+      */}
+      <div role="table" aria-labelledby={RECENT_HEADING_ID} className="grid grid-cols-[auto_fit-content(16rem)_auto_minmax(0,1fr)] px-2">
+        {table.recent.map((push, index) => {
+          const time = recentTime(push, say);
+          return (
+            <div
+              key={index}
+              role="row"
+              data-recent-push
+              className="col-span-4 grid min-h-[calc(--spacing(9)+1px)] grid-cols-subgrid items-center border-b border-[color:var(--color-border-soft)] last:border-b-0"
+            >
+              <span role="cell" className={cn(cell, 'whitespace-nowrap', INK.quiet)}>{ended(push.endedMs)}</span>
+              <span role="cell" className={cn(cell, 'font-mono [overflow-wrap:anywhere]', INK.value)}>{push.branches.length > 0 ? push.branches.map(visibleLine).join(', ') : '-'}</span>
+              <span role="cell" data-recent-time={time.tone} className={cn(cell, 'tabular-nums whitespace-nowrap', INK[time.tone])}>
+                {time.text}
+              </span>
+              <span role="cell" className={cn(cell, 'text-pretty', INK.quiet)}>{skippedWords(push, say)}</span>
+            </div>
+          );
+        })}
       </div>
       <div className="flex flex-col gap-2 border-t border-[color:var(--color-border-soft)] px-4 pt-3 pb-4">
         <p className={cn(NOTE, 'text-label')}>{say('checks.push.source', { file: RECORD_FILE, hook })}</p>
