@@ -1216,9 +1216,26 @@ fn a_key_the_vendor_repeats_in_any_spelling_drops_its_sentence() {
     let echoed_escaped = format!(
         r#"{{"type":"error","error":{{"type":"authentication_error","message":"bad key {escaped}"}}}}"#
     );
+    // Each beside the escaped key: what one JSON reader takes and another refuses.
+    let huge_number = format!(
+        r#"{{"type":"error","error":{{"type":"authentication_error","message":"bad key {escaped}","pad":1e400}}}}"#
+    );
+    let lone_surrogate = format!(
+        r#"{{"type":"error","error":{{"type":"authentication_error","message":"bad key {escaped} \ud800"}}}}"#
+    );
+    let deep = format!("{}1{}", "[".repeat(200), "]".repeat(200));
+    let deeply_nested = format!(
+        r#"{{"type":"error","error":{{"type":"authentication_error","message":"bad key {escaped}"}},"pad":{deep}}}"#
+    );
+    // No reader takes this one, so nothing was checked: it counts as repeating the key.
+    let unreadable = format!("{echoed_escaped} and more");
     let marker_only = r#"{"type":"error","error":{"type":"invalid_request_error","message":"field [key removed] is not allowed"}}"#;
     for (window, body, detail) in [
         ("key-escaped", echoed_escaped.as_str(), Value::Null),
+        ("key-huge-number", huge_number.as_str(), Value::Null),
+        ("key-lone-surrogate", lone_surrogate.as_str(), Value::Null),
+        ("key-deeply-nested", deeply_nested.as_str(), Value::Null),
+        ("key-unreadable", unreadable.as_str(), Value::Null),
         (
             "key-marker",
             marker_only,

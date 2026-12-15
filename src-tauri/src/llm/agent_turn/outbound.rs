@@ -10,6 +10,7 @@ use std::sync::{Condvar, LazyLock, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
 use super::command::TurnControl;
+use super::ordered_json::{self, Json};
 use super::protocol::ProviderName;
 use super::rounds::{Echo, Outbound, OutboundSend, SendFailure};
 use crate::llm::chat::{
@@ -150,24 +151,24 @@ impl Drop for VaultSend {
     }
 }
 
-/// Whether an answer repeats the key: in its bytes, or in a JSON string or name once decoded,
-/// where an escape would hide it from the bytes.
+/// Whether an answer repeats the key: in its bytes, or in a JSON string or name once decoded by
+/// the reader the adapters use, where an escape would hide it from the bytes. An answer that
+/// reader refuses is taken as repeating it: no check ran.
 fn repeats_key(body: &str, key: Option<&str>) -> bool {
-    fn holds(value: &serde_json::Value, key: &str) -> bool {
+    fn holds(value: &Json, key: &str) -> bool {
         match value {
-            serde_json::Value::String(text) => text.contains(key),
-            serde_json::Value::Array(items) => items.iter().any(|item| holds(item, key)),
-            serde_json::Value::Object(entries) => entries
+            Json::String(text) => text.contains(key),
+            Json::Array(items) => items.iter().any(|item| holds(item, key)),
+            Json::Object(entries) => entries
                 .iter()
                 .any(|(name, item)| name.contains(key) || holds(item, key)),
-            _ => false,
+            Json::Null | Json::Bool(_) | Json::Number(_) => false,
         }
     }
     let Some(key) = key.filter(|key| !key.is_empty()) else {
         return false;
     };
-    body.contains(key)
-        || serde_json::from_str::<serde_json::Value>(body).is_ok_and(|value| holds(&value, key))
+    body.contains(key) || ordered_json::parse(body).is_none_or(|value| holds(&value, key))
 }
 
 /// The turn's sends: logged, stoppable, and only to the provider the turn names.
