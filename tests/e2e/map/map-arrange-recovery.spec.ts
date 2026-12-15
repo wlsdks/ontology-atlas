@@ -1,0 +1,126 @@
+import { expect, test, type Page } from "@playwright/test";
+
+import "../atlas-map-probe";
+import {
+  FLAT_LAYOUTS,
+  holdDesktopReads,
+  installDesktopRailRuntime,
+  refuseDesktopLayouts,
+  releaseDesktopReads,
+  writeDesktopFile,
+} from "../desktop-rail-arrival-harness";
+
+/**
+ * The Flat map is arranged by the app's Rust layout (`open_vault_layout`, answered here by the
+ * faked runtime with the same Rust code). A layout that gives no picture keeps the map last drawn
+ * and offers Arrange again; a layout outdated by a newer graph is never drawn.
+ */
+
+const DOMAINS = ["orders", "catalog", "billing"];
+
+function vault(): Record<string, string> {
+  const files: Record<string, string> = {};
+  const body = (title: string) => `\n# ${title}\n\n${title} keeps one part of the shop.\n`;
+  files["shop.md"] = `---\nkind: project\ntitle: Shop\nslug: shop\ndomains: [${DOMAINS.map((d) => `domains/${d}`).join(", ")}]\n---\n${body("Shop")}`;
+  for (const domain of DOMAINS) {
+    const capabilities = [1, 2].map((n) => `capabilities/${domain}-${n}`);
+    files[`domains/${domain}.md`] = `---\nkind: domain\ntitle: ${domain}\ncapabilities: [${capabilities.join(", ")}]\n---\n${body(domain)}`;
+    for (const capability of capabilities) {
+      files[`${capability}.md`] = `---\nkind: capability\ntitle: ${capability.slice("capabilities/".length)}\ndomain: domains/${domain}\n---\n${body(capability)}`;
+    }
+  }
+  return files;
+}
+
+/** A capability written into the open folder, as an editor beside the app would. */
+async function addCapability(page: Page, name: string): Promise<string> {
+  await writeDesktopFile(page, `capabilities/${name}.md`, `---\nkind: capability\ntitle: ${name}\ndomain: domains/orders\n---\n\n# ${name}\n`);
+  return name;
+}
+
+/** Counts every world the map swaps in (`world-swap.ts` marks each `layoutDrawn`). */
+async function countDraws(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const counted = window as unknown as { __layoutDraws: number };
+    counted.__layoutDraws = 0;
+    new PerformanceObserver((list) => {
+      for (const entry of list.getEntries()) if (entry.name === "layoutDrawn") counted.__layoutDraws += 1;
+    }).observe({ type: "mark" });
+  });
+}
+
+const draws = (page: Page) => page.evaluate(() => (window as unknown as { __layoutDraws: number }).__layoutDraws);
+const layoutsAsked = (page: Page) =>
+  page.evaluate(() => (window as unknown as { __nativeCalls: { command: string }[] }).__nativeCalls.filter((call) => call.command === "open_vault_layout").length);
+/** The concepts the map draws, by the end of their id. */
+const drawnNames = (page: Page) =>
+  page.evaluate(() => (window.__atlasMap?.nodes() ?? []).filter((n) => n.kind === "capability").map((n) => n.id.replace(/^.*[:/]/, "")).sort());
+
+const FIRST_CAPABILITIES = DOMAINS.flatMap((d) => [`${d}-1`, `${d}-2`]).sort();
+
+async function openShop(page: Page): Promise<void> {
+  await countDraws(page);
+  await installDesktopRailRuntime(page, vault(), undefined, { replaceFixture: true, writable: true });
+  await page.goto("/en/?guides=off&e2e=1", { waitUntil: "domcontentloaded" });
+}
+
+async function openShopAndWaitForMap(page: Page): Promise<void> {
+  await openShop(page);
+  await page.getByTestId("first-run-open").click();
+  await expect.poll(() => drawnNames(page), { timeout: 60_000 }).toEqual(FIRST_CAPABILITIES);
+}
+
+test.use({ viewport: { width: 1512, height: 982 } });
+
+test("a layout that gives no picture keeps the last map with its notice, and Arrange again draws the new one", async ({ page }) => {
+  await openShopAndWaitForMap(page);
+  const notice = page.getByTestId("map-arrange-failed");
+  await expect(notice).toHaveCount(0);
+
+  await refuseDesktopLayouts(page, "layout-failed");
+  const added = await addCapability(page, "refunds");
+  await expect(notice).toBeVisible({ timeout: 30_000 });
+  await expect(notice).toHaveAttribute("data-code", "layout-failed");
+  await expect(notice).toContainText("The map could not be arranged (layout-failed). Your files are unchanged.");
+  expect(await drawnNames(page), "the map last drawn stays").toEqual(FIRST_CAPABILITIES);
+
+  await refuseDesktopLayouts(page, null);
+  await page.getByTestId("map-arrange-again").click();
+  await expect.poll(() => drawnNames(page)).toEqual([...FIRST_CAPABILITIES, added].sort());
+  await expect(notice).toHaveCount(0);
+});
+
+test("a layout outdated by a newer graph is never drawn: the held replies end in one draw of the newest", async ({ page }) => {
+  await openShopAndWaitForMap(page);
+  await holdDesktopReads(page, [FLAT_LAYOUTS]);
+  const asked = await layoutsAsked(page);
+  const drawn = await draws(page);
+
+  const first = await addCapability(page, "refunds");
+  await expect.poll(() => layoutsAsked(page), "the first change asks its layout").toBeGreaterThan(asked);
+  const askedForFirst = await layoutsAsked(page);
+  const second = await addCapability(page, "returns");
+  await expect.poll(() => layoutsAsked(page), "the second change asks a newer one").toBeGreaterThan(askedForFirst);
+  expect(await draws(page), "nothing is drawn while the layouts are held").toBe(drawn);
+
+  await releaseDesktopReads(page);
+  await expect.poll(() => drawnNames(page)).toEqual([...FIRST_CAPABILITIES, first, second].sort());
+  expect(await draws(page), "one draw, of the newest graph").toBe(drawn + 1);
+  await expect(page.getByTestId("map-arrange-failed"), "an outdated layout says nothing").toHaveCount(0);
+});
+
+test("a change that arrives while the first layout is asked ends in one draw on the newest graph", async ({ page }) => {
+  await openShop(page);
+  await holdDesktopReads(page, [FLAT_LAYOUTS]);
+  await page.getByTestId("first-run-open").click();
+  await expect.poll(() => layoutsAsked(page), { message: "the first map asks its layout", timeout: 60_000 }).toBeGreaterThan(0);
+  const askedFirst = await layoutsAsked(page);
+  const drawn = await draws(page);
+  expect(await drawnNames(page), "no capability is drawn before its layout").toEqual([]);
+
+  const added = await addCapability(page, "refunds");
+  await expect.poll(() => layoutsAsked(page), "the change asks a newer layout").toBeGreaterThan(askedFirst);
+  await releaseDesktopReads(page);
+  await expect.poll(() => drawnNames(page)).toEqual([...FIRST_CAPABILITIES, added].sort());
+  expect(await draws(page), "one draw, of the newest graph").toBe(drawn + 1);
+});

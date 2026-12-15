@@ -1,9 +1,7 @@
-import { circularDomainOrder } from "../dial/order";
 import type { DialPlacementState } from "../dial/placement";
 import type { DialCluster, DialItem, DialModel, DialScene, Point } from "../dial/dial-shapes";
-import { directItemId, drainSteps, fittedScalesOf, layoutFlatGraphSteps, type FittedScales, type LayoutSteps, type RememberedPins } from "./layout";
-import { byId } from "./seed";
-import type { FlatGraphFrame, FlatGraphLayout, FlatGraphLayoutTokens, FlatGraphMemory } from "./flat-graph-shapes";
+import { byId } from "./id-order";
+import { directItemId, type FittedLayout, type FittedScales, type FlatGraphLayout, type FlatGraphLayoutTokens, type FlatGraphMemory, type RememberedPins } from "./flat-graph-shapes";
 
 let remembered: (FlatGraphMemory & { fittedAt: FittedScales | null; orphans: string }) | null = null;
 let rememberedFolder: string | null = null;
@@ -66,25 +64,18 @@ function rememberFlatGraph(model: DialModel, layout: FlatGraphLayout, face: stri
     face,
     positions,
     compactTitles: layout.compactTitles,
-    fittedAt: fittedScalesOf(layout),
+    fittedAt: (layout as FittedLayout).fittedAt ?? null,
     orphans: model.orphanIds.join("\n"),
     signatureByDomain: new Map(model.domains.map((d) => [d.id, domainSignature(model, d.id)])),
   };
 }
 
 /**
- * Domains go round in the content's own circular order, never a remembered one: an order kept from
- * a partial read or an earlier session would seed the layout.
+ * The scene the painter draws from a placed layout, its domains in `order`: the circular order the
+ * layout was asked with (`circularDomainOrder(model, null)`), never a remembered one, which would
+ * seed the picture. O(positions + items).
  */
-export function buildFlatGraphScene(model: DialModel, tokens: FlatGraphLayoutTokens, pins: RememberedPins | null, frame: FlatGraphFrame | null = null): DialScene {
-  return drainSteps(buildFlatGraphSceneSteps(model, tokens, pins, frame));
-}
-
-/** `buildFlatGraphScene` in the layout's steps. */
-export function* buildFlatGraphSceneSteps(model: DialModel, tokens: FlatGraphLayoutTokens, pins: RememberedPins | null, frame: FlatGraphFrame | null = null): LayoutSteps<DialScene> {
-  const { order } = circularDomainOrder(model, null);
-  yield;
-  const graph = yield* layoutFlatGraphSteps(model, order, tokens, pins, frame);
+export function flatGraphScene(order: readonly string[], tokens: FlatGraphLayoutTokens, graph: FittedLayout): DialScene {
   const itemById = new Map<string, DialItem>();
   const clusters: DialCluster[] = graph.clusters.map((c) => {
     const items = c.items.map((it) => {

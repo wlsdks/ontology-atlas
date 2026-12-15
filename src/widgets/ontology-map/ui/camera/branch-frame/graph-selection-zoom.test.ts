@@ -7,16 +7,20 @@ import type { VaultManifest, VaultOntologyDerivation } from "@/entities/docs-vau
 import { deriveOntologyFromVault } from "@/entities/docs-vault/lib/derive-ontology-from-vault";
 import { isContainmentRelation } from "@/entities/knowledge-graph";
 import type { CameraTarget } from "@/shared/lib/map-canvas/camera/camera";
+import { decodeFlatLayoutReply, encodeFlatLayoutRequest } from "@/shared/lib/open-vault/flat-layout-wire";
 import { frozenVaultDerivation } from "@/tests/fixtures/map-vault/frozen-vault";
+import { askLayoutProgramSync } from "../../../../../../scripts/design/look/layout-program.mjs";
 import { buildDialModel } from "../../../dial/dial-model";
 import type { DialLabels, DialModel, DialWorld } from "../../../dial/dial-shapes";
+import { circularDomainOrder } from "../../../dial/order";
 import { cachedGraphAttention } from "../../../flat-graph/attention";
 import { elementDotRadiusPx, graphDiscRadiusPx, zoomGrowth } from "../../../flat-graph/marks";
 import { admitNamesAt } from "../../../flat-graph/names";
 import { domainTitleBlocks, hubBlockReachPx } from "../../../flat-graph/names/titles";
 import { stepScale, zoomStep } from "../../../flat-graph/names/zoom-step";
 import { domainStarIds, domainStarRooms, openRadiusPx } from "../../../flat-graph/open-star";
-import { buildFlatGraphScene } from "../../../flat-graph/scene";
+import { fromFlatLayoutReply, toFlatLayoutRequest } from "../../../flat-graph/flat-layout-request";
+import { flatGraphScene } from "../../../flat-graph/scene";
 import { resolveFlatGraphTokens } from "../../../flat-graph/tokens";
 import {
   directRelations, readContainmentTree, rollDirectedDomainFlows, rollDomainDependencies, rollRelatesCapabilityPairs,
@@ -96,7 +100,11 @@ function vaultMap(vault: VaultOntologyDerivation, viewport: { width: number; hei
   };
   const area = overviewEntryArea(viewport.width, viewport.height, overview as never, { padPx });
   const titleBlocks = domainTitleBlocks({ model, tokens: paint, labels: LABELS, measureText, fontFamily: "sans-serif" });
-  const scene = buildFlatGraphScene(model, tokens.layout, null, { areaPx: area, titles: titleBlocks, capDiscPx: paint.capDiscMaxPx, hubPx: hubBlockReachPx({ model, tokens: paint }) });
+  const { order } = circularDomainOrder(model, null);
+  const request = toFlatLayoutRequest(model, order, tokens.layout, null, { areaPx: area, titles: titleBlocks, capDiscPx: paint.capDiscMaxPx, hubPx: hubBlockReachPx({ model, tokens: paint }) }, 1);
+  const { bytes, ids: requestIds } = encodeFlatLayoutRequest(request);
+  // Laid out by the app's Rust code (`site-data layout`), as the map is.
+  const scene = flatGraphScene(order, tokens.layout, fromFlatLayoutReply(decodeFlatLayoutReply(askLayoutProgramSync(bytes), requestIds)));
   const layout = scene.graph!;
   const at = (id: string) => layout.positions.get(id) ?? layout.itemAt.get(id)!;
   const ids = [...new Set([...model.capabilityOf.keys(), ...layout.positions.keys()])].filter((id) => at(id));

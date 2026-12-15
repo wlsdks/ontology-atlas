@@ -6,7 +6,10 @@ import type { VaultManifest, VaultOntologyDerivation } from "@/entities/docs-vau
 import { deriveOntologyFromVault } from "@/entities/docs-vault/lib/derive-ontology-from-vault";
 import { frozenVaultDerivation } from "@/tests/fixtures/map-vault/frozen-vault";
 import { isContainmentRelation } from "@/entities/knowledge-graph";
+import type { FlatLayoutSource } from "@/shared/lib/open-vault/flat-layout-client";
+import { decodeFlatLayoutReply, encodeFlatLayoutRequest } from "@/shared/lib/open-vault/flat-layout-wire";
 
+import { askLayoutProgram } from "../../../../../scripts/design/look/layout-program.mjs";
 import { computeConcentricLayout } from "../../model/layout/layout";
 import { resolveDialTokens } from "../../dial/tokens";
 import type { DialLabels, DialMemory, DialWorldInput } from "../../dial/dial-shapes";
@@ -255,7 +258,7 @@ describe("buildTopologyWorld with the Flat dial", () => {
     });
 });
 
-describe("buildTopologyWorld with the Flat graph", () => {
+describe("the world with the Flat graph laid out by Rust", () => {
     const css = new Map<string, string>();
     for (const file of ["app/styles/map-graph-tokens.css", "app/styles/tokens.css", "app/styles/base-map-tokens.css", "app/styles/map-dial-tokens.css"]) {
         for (const m of readFileSync(file, "utf8").matchAll(/(--[\w-]+):\s*([^;]+);/g)) if (!css.has(m[1]!)) css.set(m[1]!, m[2]!.trim());
@@ -289,38 +292,47 @@ describe("buildTopologyWorld with the Flat graph", () => {
     const folder = readOf(frozenVaultDerivation());
     const partOf = (every: number) => readOf(frozenVaultDerivation(), (kind, at) => (kind !== "capability" && kind !== "element") || at % every === 0);
 
+    /** The app's Rust layout, through `site-data layout`, as the faked runtime answers the map. */
+    const programSource: FlatLayoutSource = async (request) => {
+        const { bytes, ids } = encodeFlatLayoutRequest(request);
+        return decodeFlatLayoutReply(await askLayoutProgram(bytes), ids);
+    };
+
     /**
      * One page session, with fresh module memory, as the map lifecycle drives it: whatever showed
      * before the pick, then each provisional read hands its memory to the next and only the end settles.
      */
     async function open(shownBefore: Read | null, reads: readonly Read[], stored: DialMemory | null) {
         vi.resetModules();
-        const { buildTopologyWorld: build } = await import("./topology-world");
+        const { layOutTopologyWorld: layOut } = await import("./topology-world");
         const { claimDialOrderFolder } = await import("../../dial/order");
         const { claimFlatGraphFolder, settleFlatGraph } = await import("../../flat-graph/scene");
         const { labelFontFamily } = await import("../../render/labels");
-        if (shownBefore) build(shownBefore.nodes, shownBefore.edges, mapTokens, "disc", input(null));
+        if (shownBefore) await layOut(shownBefore.nodes, shownBefore.edges, mapTokens, "disc", input(null), null, programSource);
         claimDialOrderFolder("folder");
         claimFlatGraphFolder("folder");
         let provisional: DialMemory | null = null;
         let world: TopologyWorld | null = null;
-        reads.forEach((read, at) => {
-            world = build(read.nodes, read.edges, mapTokens, "disc", input(provisional ?? stored));
+        for (const [at, read] of reads.entries()) {
+            world = await layOut(read.nodes, read.edges, mapTokens, "disc", input(provisional ?? stored), null, programSource);
             const settled = at === reads.length - 1;
             settleFlatGraph(world.dial!.model, world.dial!.scene.graph!, settled ? "settled" : "provisional", labelFontFamily());
             provisional = settled ? null : world.dial!.scene.memory;
-        });
+        }
         return world!.dial!.scene;
     }
 
-    /** A fresh page's world builder, and a hand-turned browser: `turn()` resumes every slice waiting for one. */
+    /**
+     * A fresh page's world builder, and a hand-turned browser: `turn()` resumes every slice waiting
+     * for one, and every reply the source has given since.
+     */
     async function freshBuilder() {
         vi.resetModules();
         const world = await import("./topology-world");
         const { runStepsSliced } = await import("./lifecycle/run-steps-sliced");
-        const forceAtlas2 = (await import("graphology-layout-forceatlas2")).default;
         let clock = 0;
         let waiting: (() => void)[] = [];
+        const replies: Promise<unknown>[] = [];
         const options = {
             budgetMs: 8,
             now: () => (clock += 1),
@@ -330,21 +342,38 @@ describe("buildTopologyWorld with the Flat graph", () => {
             const ready = waiting;
             waiting = [];
             for (const resolve of ready) resolve();
-            await Promise.resolve();
-            await Promise.resolve();
-            return ready.length;
+            const answered = replies.splice(0);
+            await Promise.allSettled(answered);
+            for (let k = 0; k < 4; k += 1) await Promise.resolve();
+            return ready.length + answered.length;
+        };
+        let requests = 0;
+        const asked: FlatLayoutSource = (request) => {
+            requests += 1;
+            const reply = programSource(request);
+            replies.push(reply);
+            return reply;
         };
         const fail = (error: unknown) => {
             throw error;
         };
-        const sliced = (onDone: (built: TopologyWorld) => void, graph = folder) =>
-            runStepsSliced(world.buildTopologyWorldSteps(graph.nodes, graph.edges, mapTokens, "disc", input(null)), onDone, fail, options);
-        return { ...world, forceAtlas2, sliced, turn };
+        const sliced = (onDone: (built: TopologyWorld) => void, graph = folder, onError = fail) =>
+            runStepsSliced(world.buildTopologyWorldSteps(graph.nodes, graph.edges, mapTokens, "disc", input(null), null, asked), onDone, onError, options);
+        /** Hands the browser turns until the layout was asked `count` times, the replies still unanswered. */
+        const untilAsked = async (count: number) => {
+            while (requests < count) {
+                const ready = waiting;
+                waiting = [];
+                for (const resolve of ready) resolve();
+                await Promise.resolve();
+            }
+        };
+        return { ...world, sliced, turn, untilAsked };
     }
     const placesOf = (world: TopologyWorld) => world.nodes.map((n) => [n.id, n.x, n.y]);
 
-    it("builds the world in more than one slice and lands it where the synchronous build does", async () => {
-        const once = (await freshBuilder()).buildTopologyWorld(folder.nodes, folder.edges, mapTokens, "disc", input(null));
+    it("builds the world in more than one slice, waits for the layout's reply, and lands it where the unsliced build does", async () => {
+        const once = await (await freshBuilder()).layOutTopologyWorld(folder.nodes, folder.edges, mapTokens, "disc", input(null), null, programSource);
         const { sliced, turn } = await freshBuilder();
         let built: TopologyWorld | null = null;
         sliced((world) => (built = world));
@@ -354,20 +383,12 @@ describe("buildTopologyWorld with the Flat graph", () => {
         expect(placesOf(built!)).toEqual(placesOf(once));
     });
 
-    it("never swaps in a superseded build, and the build after it resumes its layout instead of repeating it", async () => {
-        const fresh = await freshBuilder();
-        const assign = vi.spyOn(fresh.forceAtlas2, "assign");
-        const once = fresh.buildTopologyWorld(folder.nodes, folder.edges, mapTokens, "disc", input(null));
-        const fullLayoutRuns = assign.mock.calls.length;
-        assign.mockRestore();
-
-        const { sliced, turn, forceAtlas2 } = await freshBuilder();
-        const counted = vi.spyOn(forceAtlas2, "assign");
+    it("never swaps in a build cancelled while its layout was asked, even once its reply comes", async () => {
+        const once = await (await freshBuilder()).layOutTopologyWorld(folder.nodes, folder.edges, mapTokens, "disc", input(null), null, programSource);
+        const { sliced, turn, untilAsked } = await freshBuilder();
         const swapped: string[] = [];
-        let superseded = 0;
-        const cancel = sliced(() => (superseded += 1));
-        for (let k = 0; k < 1000 && counted.mock.calls.length === 0; k += 1) await turn();
-        expect(counted.mock.calls.length).toBeGreaterThan(0);
+        const cancel = sliced(() => swapped.push("superseded"), partOf(2));
+        await untilAsked(1);
         cancel();
         let latest: TopologyWorld | null = null;
         sliced((world) => {
@@ -375,27 +396,31 @@ describe("buildTopologyWorld with the Flat graph", () => {
             latest = world;
         });
         while ((await turn()) > 0);
-        const runs = counted.mock.calls.length;
-        counted.mockRestore();
-        expect(superseded).toBe(0);
         expect(swapped).toEqual(["latest"]);
-        expect(runs).toBe(fullLayoutRuns);
         expect(placesOf(latest!)).toEqual(placesOf(once));
     });
 
-    it("lays out a different folder from its own start when a build of another folder was cancelled mid-layout", async () => {
-        const once = (await freshBuilder()).buildTopologyWorld(folder.nodes, folder.edges, mapTokens, "disc", input(null));
-        const { sliced, turn, forceAtlas2 } = await freshBuilder();
-        const counted = vi.spyOn(forceAtlas2, "assign");
-        const cancel = sliced(() => undefined, partOf(2));
-        for (let k = 0; k < 1000 && counted.mock.calls.length === 0; k += 1) await turn();
-        expect(counted.mock.calls.length).toBeGreaterThan(0);
-        counted.mockRestore();
-        cancel();
-        let latest: TopologyWorld | null = null;
-        sliced((world) => (latest = world));
-        while ((await turn()) > 0);
-        expect(placesOf(latest!)).toEqual(placesOf(once));
+    it("hands a rejected layout to the build's error path, and never after the build was cancelled", async () => {
+        const { runStepsSliced } = await import("./lifecycle/run-steps-sliced");
+        const refused = Promise.reject(new Error("layout-failed"));
+        const steps = function* () {
+            yield refused;
+            return "never";
+        };
+        const errors: unknown[] = [];
+        runStepsSliced(steps(), () => errors.push("done"), (error) => errors.push(error));
+        const cancelled: unknown[] = [];
+        runStepsSliced(steps(), () => cancelled.push("done"), (error) => cancelled.push(error))();
+        await refused.catch(() => undefined);
+        for (let k = 0; k < 4; k += 1) await Promise.resolve();
+        expect(errors).toEqual([new Error("layout-failed")]);
+        expect(cancelled).toEqual([]);
+    });
+
+    it("draws the dial, never waiting, for Flat graph tokens given no layout source", () => {
+        const world = buildTopologyWorld(folder.nodes, folder.edges, mapTokens, "disc", input(null));
+        expect(world.dial?.scene.graph).toBeUndefined();
+        expect(world.dial?.scene.clusters.length).toBeGreaterThan(0);
     });
 
     it("draws one folder as one picture however it was opened: after the bundled sample, streamed, or reopened", async () => {

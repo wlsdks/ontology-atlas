@@ -1,4 +1,4 @@
-import { renderHook } from "@testing-library/react";
+import { act, renderHook } from "@testing-library/react";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import type { DialMemory } from "../../../dial/dial-shapes";
 import { isTierAssembling } from "../../../morph/tier-assembly";
@@ -6,9 +6,18 @@ import type { FlatRingMemoryStore } from "../../loop/topology-loop-contract";
 import type { TopologyWorld } from "../topology-world";
 import type { OntologyMapTokens } from "../../../tokens/read-map-tokens";
 import { computeOverviewCameraTarget, overviewEntryArea } from "../../camera/target/fit-targets";
-import { useTopologyWorldLifecycle } from "./use-topology-world-lifecycle";
+import type { FlatLayoutSource } from "@/shared/lib/open-vault/flat-layout-client";
+import type { FlatLayoutReply } from "@/shared/lib/open-vault/flat-layout-wire";
+import { useFlatLayoutLink, useTopologyWorldLifecycle } from "./use-topology-world-lifecycle";
+import { isWorldBuilding } from "./world-swap";
 
-const builds = vi.hoisted(() => ({ worlds: new Map<unknown, unknown>(), pending: [] as (() => void)[], dialInputs: [] as unknown[] }));
+const builds = vi.hoisted(() => ({
+  worlds: new Map<unknown, unknown>(),
+  /** Concepts whose world waits for a Flat layout. */
+  laidOut: new Set<unknown>(),
+  pending: [] as (() => void)[],
+  dialInputs: [] as unknown[],
+}));
 const MAP_TOKENS = vi.hoisted(() => ({
   hysteresisPx: 4, cameraSpringAngFreqTransition: 1, overviewEntryRatio: 0.9,
   safeInsetLeft: 40, safeInsetRight: 60, safeInsetTop: 30, safeInsetBottom: 20,
@@ -19,22 +28,35 @@ vi.mock("../../../flat-graph/tokens", () => ({ readFlatGraphTokens: () => ({ pai
 vi.mock("../../../dial/tokens", () => ({ readDialTokens: () => ({}) }));
 vi.mock("../topology-world", async (original) => ({
   ...(await original<typeof import("../topology-world")>()),
-  buildTopologyWorldSteps: function* (nodes: unknown, _edges: unknown, _tokens: unknown, _expand: unknown, dialInput: unknown) {
+  buildTopologyWorldSteps: function* (nodes: unknown, _edges: unknown, _tokens: unknown, _expand: unknown, dialInput: unknown, _place: unknown, source: (request: unknown) => Promise<unknown>) {
     builds.dialInputs.push(dialInput);
     yield;
+    if (builds.laidOut.has(nodes)) yield source({});
     return builds.worlds.get(nodes);
   },
 }));
-// Every build spans more than one slice: it finishes only when the test hands the browser a turn.
+// Every build spans more than one slice: it finishes only when the test hands the browser a turn,
+// and a build waiting for a layout resumes on the turn after its reply.
 vi.mock("./run-steps-sliced", () => ({
-  runStepsSliced: (steps: Generator<void, unknown>, onDone: (world: unknown) => void) => {
+  runStepsSliced: (steps: Generator<unknown, unknown, unknown>, onDone: (world: unknown) => void, onError: (error: unknown) => void) => {
     let cancelled = false;
-    builds.pending.push(() => {
+    const sliceOnTurn = (resume: () => IteratorResult<unknown, unknown>) => builds.pending.push(() => {
       if (cancelled) return;
-      let step = steps.next();
-      while (!step.done) step = steps.next();
-      onDone(step.value);
+      try {
+        let step = resume();
+        while (!step.done) {
+          if (step.value instanceof Promise) {
+            step.value.then((answer) => sliceOnTurn(() => steps.next(answer)), (error: unknown) => sliceOnTurn(() => steps.throw(error)));
+            return;
+          }
+          step = steps.next();
+        }
+        onDone(step.value);
+      } catch (error) {
+        onError(error);
+      }
     });
+    sliceOnTurn(() => steps.next());
     return () => {
       cancelled = true;
     };
@@ -44,7 +66,16 @@ vi.mock("./run-steps-sliced", () => ({
 const ref = <T,>(current: T) => ({ current });
 function turn() {
   const ready = builds.pending.splice(0);
-  for (const run of ready) run();
+  act(() => {
+    for (const run of ready) run();
+  });
+}
+/** Lets every settled reply reach its build, then hands the browser the turn it resumes on. */
+async function answerAndTurn() {
+  await act(async () => {
+    for (let k = 0; k < 4; k += 1) await Promise.resolve();
+  });
+  turn();
 }
 function worldOf(memory: DialMemory) {
   const nodes = [{ id: "a", kind: "domain", x: 0, y: 0, homeX: 0, homeY: 0, parentId: null }];
@@ -175,5 +206,117 @@ describe("useTopologyWorldLifecycle when the open folder's world is rebuilt larg
       cameraTargetRef.current = framed;
     });
     expect(fixed.cameraTargetRef.current).toEqual(framed);
+  });
+});
+
+describe("useTopologyWorldLifecycle when the Flat layout gives no settled picture", () => {
+  const reply = (outcome: FlatLayoutReply["outcome"]) => ({ outcome } as FlatLayoutReply);
+
+  /** A map whose layouts the test answers one by one, as `answer` says. */
+  function mapAnswering(answer: () => Promise<FlatLayoutReply>) {
+    const worldRef = ref<TopologyWorld | null>(null);
+    const fixed = fixedRefs(worldRef);
+    const asked: Promise<FlatLayoutReply>[] = [];
+    // One array for every render: a new one is a new graph, which rebuilds the world.
+    const edges: never[] = [];
+    const source: FlatLayoutSource = () => {
+      const answered = answer();
+      asked.push(answered);
+      return answered;
+    };
+    const hook = renderHook((live: { nodes: never[] }) => {
+      const failure = useFlatLayoutLink(fixed.containerRef, source);
+      useTopologyWorldLifecycle({ ...fixed, ...live, dataSourceKey: "lifecycle-layout-folder", flatRingMemory: storeOf(), edges } as unknown as Parameters<typeof useTopologyWorldLifecycle>[0]);
+      return failure;
+    }, { initialProps: { nodes: [] as never[] } });
+    return { worldRef, hook, asked };
+  }
+  function laidOutWorld(memory: string) {
+    const nodes: never[] = [];
+    const world = worldOf({ ring: memory } as unknown as DialMemory);
+    builds.worlds.set(nodes, world);
+    builds.laidOut.add(nodes);
+    return { nodes, world };
+  }
+
+  it("keeps the last drawn world when a layout is refused, ends the build, and draws the next picture once Arrange again settles", async () => {
+    let refuse = false;
+    const first = laidOutWorld("first");
+    const next = laidOutWorld("next");
+    const { worldRef, hook } = mapAnswering(() => (refuse ? Promise.reject("layout-failed") : Promise.resolve(reply("settled"))));
+    hook.rerender({ nodes: first.nodes });
+    turn();
+    await answerAndTurn();
+    expect(worldRef.current).toBe(first.world);
+    expect(hook.result.current).toBeNull();
+
+    refuse = true;
+    hook.rerender({ nodes: next.nodes });
+    turn();
+    await answerAndTurn();
+    expect(worldRef.current).toBe(first.world);
+    expect(isWorldBuilding(worldRef)).toBe(false);
+    expect(hook.result.current?.code).toBe("layout-failed");
+
+    refuse = false;
+    act(() => hook.result.current!.arrangeAgain());
+    expect(hook.result.current).toBeNull();
+    turn();
+    await answerAndTurn();
+    expect(worldRef.current).toBe(next.world);
+    expect(hook.result.current).toBeNull();
+    hook.unmount();
+  });
+
+  it("draws a seeded picture only where nothing was drawn, and shows the failure over it", async () => {
+    const first = laidOutWorld("seeded-first");
+    const next = laidOutWorld("seeded-next");
+    const { worldRef, hook } = mapAnswering(() => Promise.resolve(reply("seeded")));
+    hook.rerender({ nodes: first.nodes });
+    turn();
+    await answerAndTurn();
+    expect(worldRef.current).toBe(first.world);
+    expect(hook.result.current?.code).toBe("layout-failed");
+
+    hook.rerender({ nodes: next.nodes });
+    turn();
+    await answerAndTurn();
+    expect(worldRef.current).toBe(first.world);
+    expect(isWorldBuilding(worldRef)).toBe(false);
+    hook.unmount();
+  });
+
+  it("says nothing of a layout its own newer build cancelled, and draws only the newer one", async () => {
+    const older = laidOutWorld("older");
+    const newer = laidOutWorld("newer");
+    const answers: PromiseWithResolvers<FlatLayoutReply>[] = [];
+    const { worldRef, hook } = mapAnswering(() => {
+      const answer = Promise.withResolvers<FlatLayoutReply>();
+      answers.push(answer);
+      return answer.promise;
+    });
+    hook.rerender({ nodes: older.nodes });
+    turn();
+    hook.rerender({ nodes: newer.nodes });
+    turn();
+    expect(answers).toHaveLength(2);
+    answers[1]!.resolve(reply("settled"));
+    answers[0]!.reject("cancelled");
+    await answerAndTurn();
+    expect(worldRef.current).toBe(newer.world);
+    expect(hook.result.current).toBeNull();
+    expect(isWorldBuilding(worldRef)).toBe(false);
+    hook.unmount();
+  });
+
+  it("names the deadline a layout still newest was cancelled by", async () => {
+    const only = laidOutWorld("deadline");
+    const { worldRef, hook } = mapAnswering(() => Promise.reject("cancelled"));
+    hook.rerender({ nodes: only.nodes });
+    turn();
+    await answerAndTurn();
+    expect(worldRef.current).toBeNull();
+    expect(hook.result.current?.code).toBe("cancelled");
+    hook.unmount();
   });
 });

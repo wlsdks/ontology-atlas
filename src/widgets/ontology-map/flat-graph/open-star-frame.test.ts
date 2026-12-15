@@ -7,13 +7,16 @@ import type { VaultManifest } from "@/entities/docs-vault";
 import storefrontManifest from "@/entities/docs-vault/data/sample-storefront.manifest.json";
 import { deriveOntologyFromVault } from "@/entities/docs-vault/lib/derive-ontology-from-vault";
 import { isContainmentRelation } from "@/entities/knowledge-graph";
+import { decodeFlatLayoutReply, encodeFlatLayoutRequest } from "@/shared/lib/open-vault/flat-layout-wire";
 
 import frozenVault from "../../../../tests/fixtures/map-vault/dogfood-graph.json";
 import witnessedVault from "../../../../tests/fixtures/map-vault/dogfood-graph-witnessed.json";
+import { askLayoutProgramSync } from "../../../../scripts/design/look/layout-program.mjs";
 
 import { buildDialModel } from "../dial/dial-model";
 import { clearDialFrame, describeLastDialFrame } from "../dial/frame/frame";
-import type { DialFrameInput, DialLabels, DialModel, Point } from "../dial/dial-shapes";
+import type { DialFrameInput, DialLabels, DialModel, DialScene, Point } from "../dial/dial-shapes";
+import { circularDomainOrder } from "../dial/order";
 import {
   directRelations, readContainmentTree, rollDirectedDomainFlows, rollDomainDependencies, rollRelatesCapabilityPairs, rollRelatesDomainPairs,
   type TreeInputEdge, type TreeInputNode,
@@ -28,7 +31,8 @@ import { FLAT_MOTION } from "./motion";
 import { segmentCrossesBox } from "./names/lit-lines";
 import { stepScale, zoomStep } from "./names/zoom-step";
 import { domainStarIds } from "./open-star";
-import { buildFlatGraphScene } from "./scene";
+import { fromFlatLayoutReply, toFlatLayoutRequest } from "./flat-layout-request";
+import { flatGraphScene } from "./scene";
 import { resolveFlatGraphTokens } from "./tokens";
 
 const KINDS = new Set(["project", "domain", "capability", "element"]);
@@ -65,6 +69,13 @@ function readCssValues(): Map<string, string> {
 
 const CSS_VALUES = readCssValues();
 const TOKENS = resolveFlatGraphTokens((v) => CSS_VALUES.get(v) ?? "");
+
+/** The scene the map draws for `model`, laid out by the app's Rust code (`site-data layout`). */
+function placedScene(model: DialModel): DialScene {
+  const { order } = circularDomainOrder(model, null);
+  const { bytes, ids } = encodeFlatLayoutRequest(toFlatLayoutRequest(model, order, TOKENS.layout, null, null, 1));
+  return flatGraphScene(order, TOKENS.layout, fromFlatLayoutReply(decodeFlatLayoutReply(askLayoutProgramSync(bytes), ids)));
+}
 const LABELS: DialLabels = {
   units: (c, e) => `${c} capabilities · ${e} elements`, stale: (n) => `${n} stale`, orphans: (n) => `${n} unplaced`, more: (n) => `+${n}`,
   ring: () => "", reading: () => "", settling: () => "", linksShown: () => "",
@@ -101,7 +112,7 @@ const SHAPES = [
   { name: "the same vault with its unwitnessed dependencies dropped", graph: witnessedVault },
 ].map(({ name, graph }) => {
   const model = vaultModel(graph);
-  const scene = buildFlatGraphScene(model, TOKENS.layout, null);
+  const scene = placedScene(model);
   return { name, model, scene, layout: scene.graph! };
 });
 /** The vault shape the tests read: the frozen copy, but while `alsoOnWitnessedShape`'s second run collects and runs. */
@@ -333,7 +344,7 @@ it.each(["domain:human-workbench", "domain:code-evidence", "domain:meaning-layer
 const NARROW_FREE = { minX: 324, minY: 112, maxX: 837, maxY: 728 };
 const denseWorld = (() => {
   const m = syntheticModel(4, 5, 9);
-  return { model: m, scene: buildFlatGraphScene(m, TOKENS.layout, null) };
+  return { model: m, scene: placedScene(m) };
 })();
 
 it.each([
@@ -796,7 +807,7 @@ it("names each far end of a selected capability inside its domain whenever a sid
   try {
     const wide = hubModel();
     const names = HUB_DOMAINS;
-    const world = { model: wide, scene: buildFlatGraphScene(wide, TOKENS.layout, null) };
+    const world = { model: wide, scene: placedScene(wide) };
     const P = TOKENS.paint;
     const unnamed: string[] = [];
     for (const [id, cap] of [...wide.capabilityById].filter(([x]) => x.endsWith("-0"))) {
@@ -1119,7 +1130,7 @@ describe("the resting overview", () => {
 
   it("lets no mark or name crowd an admitted name on a 1,800-concept map", () => {
     const big = syntheticModel(12, 20, 6);
-    const world = { model: big, scene: buildFlatGraphScene(big, TOKENS.layout, null) };
+    const world = { model: big, scene: placedScene(big) };
     for (const { zoom, texts } of restingFrames(cameraOn("domain:d3", {}, world), [2, 4])) {
       expect(texts.filter((t) => t.room !== 1).map((t) => t.text), `zoom ${zoom}`).toEqual([]);
     }
@@ -1216,7 +1227,7 @@ function handOverBreaches(domainId: string, free: { minX: number; minY: number; 
  */
 const handOverWorld = (() => {
   const m = syntheticModel(4, 13, 3);
-  return { model: m, scene: buildFlatGraphScene(m, TOKENS.layout, null) };
+  return { model: m, scene: placedScene(m) };
 })();
 
 describe("an opened star's member names while the camera pans the narrow free map", () => {
@@ -1388,7 +1399,7 @@ describe("a selection's ends and name", () => {
 
   it("ends both lines of a pair that depends both ways at an edge with room for one of their tags", () => {
     const built = vaultModel(deriveOntologyFromVault(storefrontManifest as unknown as VaultManifest) as unknown as typeof frozenVault);
-    const world = { model: built, scene: buildFlatGraphScene(built, TOKENS.layout, null) };
+    const world = { model: built, scene: placedScene(built) };
     let shared = 0;
     for (const [id, zoom, x, y] of [["domain:catalog", 2.2, 450, 660], ["domain:order", 1.5, 360, 690], ["domain:order", 2.2, 360, 690]] as const) {
       settleAt(cameraOn(id, {}, world, { minX: x - 150, maxX: x + 150, minY: y - 298, maxY: y + 298 }), zoom, { focusedNodeId: id, freeRect: SLIM, nameObstacles: SLIM_PANELS });
@@ -1481,7 +1492,7 @@ describe("a selection's ends and name", () => {
     ["the frozen vault", () => model],
   ])("names each end once at rest, by its own name or its tag in full, with a tag wherever its edge has a clear place and none on a name or an end: %s", (_, read) => {
     const built = read();
-    const world = { model: built, scene: buildFlatGraphScene(built, TOKENS.layout, null) };
+    const world = { model: built, scene: placedScene(built) };
     // The app at 1410 x 840 with the concept list, the toolbar and the detail panel open; the list ends short of the free map's foot.
     const free = { minX: 388, minY: 84, maxX: 1050, maxY: 780 };
     const nameObstacles = [{ minX: 88, minY: 24, maxX: 388, maxY: 581 }, { minX: 412, minY: 24, maxX: 920, maxY: 60 }, { minX: 1058, minY: 30, maxX: W, maxY: 503 }];
@@ -1576,7 +1587,7 @@ describe("the tag of an end off the free map, beside the selection's name", () =
       tree, dependencies, flows: rollDirectedDomainFlows(dependencies, rollRelatesDomainPairs(tree, edges)),
       elementIds: [], relates: rollRelatesCapabilityPairs(tree, edges), direct: directRelations(edges),
     });
-    return { model: built, scene: buildFlatGraphScene(built, TOKENS.layout, null) };
+    return { model: built, scene: placedScene(built) };
   })();
   /** The map an open panel leaves at the app's smallest window: about 300 px wide. */
   const NARROW = { minX: 500, minY: 100, maxX: 800, maxY: 400 };

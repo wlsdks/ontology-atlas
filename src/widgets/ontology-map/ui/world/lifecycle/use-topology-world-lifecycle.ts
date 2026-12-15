@@ -1,8 +1,12 @@
 import type { ExpandPreference } from "@/shared/lib/preferences/expand-preferences";
+import { failureCodeOf } from "@/shared/lib/failures/failure-code";
+import { askRustForFlatLayout, type FlatLayoutSource } from "@/shared/lib/open-vault/flat-layout-client";
+import type { FlatLayoutReply } from "@/shared/lib/open-vault/flat-layout-wire";
 import { useLatestRef } from "@/shared/lib/use-latest-ref";
 import {
   useCallback,
   useEffect,
+  useInsertionEffect,
   useRef,
   useState,
   type RefObject
@@ -95,6 +99,42 @@ interface Dependencies {
 }
 
 const SIM_AFTER_ASSEMBLY_MS = 400;
+
+/**
+ * The codes a layout that gave no picture rejects with (`flat-layout-client.ts`). A `cancelled`
+ * that reaches a build the map has not cancelled itself is the layout's deadline.
+ */
+const LAYOUT_FAILURE_CODES: ReadonlySet<string> = new Set(["cancelled", "layout-malformed", "layout-failed", "no-runtime"]);
+
+/** The code a reply with the seeded placement shows: the layout ran and failed (`wire/mod.rs`). */
+const SEEDED_CODE = "layout-failed";
+
+/** A layout that gave no settled picture: its code, and the request to arrange the map again. */
+export interface ArrangeFailure {
+  code: string;
+  arrangeAgain: () => void;
+}
+
+interface FlatLayoutLink {
+  source: FlatLayoutSource;
+  report: (failure: ArrangeFailure | null) => void;
+}
+
+/** Each map's layout source and failure listener, by the container ref its loop and its lifecycle share. */
+const flatLayoutLinks = new WeakMap<object, FlatLayoutLink>();
+
+/**
+ * Gives the map whose container ref this is its Flat layout source, and returns the layout failure
+ * to show over its last drawn map, `null` while there is none. Bound before any effect runs, so the
+ * first world build already asks `source`.
+ */
+export function useFlatLayoutLink(containerRef: object, source: FlatLayoutSource): ArrangeFailure | null {
+  const [failure, setFailure] = useState<ArrangeFailure | null>(null);
+  useInsertionEffect(() => {
+    flatLayoutLinks.set(containerRef, { source, report: setFailure });
+  });
+  return failure;
+}
 
 type GraphArea = (graph: FlatGraphTokens) => { width: number; height: number } | null;
 
@@ -315,6 +355,7 @@ export function useTopologyWorldLifecycle({
     claimSource(key);
   }, [claimSource, claimUnnamedFit]);
   const [, setBuildFailure] = useState<null>(null);
+  const [arrangeAttempt, setArrangeAttempt] = useState(0);
   const latest = useLatestRef({ nodes, edges, onGraphStatsChange, onVisibleCountChange, dataSourceKey, loadProgress, applySource });
   useEffect(() => {
     const live = latest.current;
@@ -343,16 +384,29 @@ export function useTopologyWorldLifecycle({
       const pad = graph.paint.domainNamePx;
       return overviewEntryArea(size.width, size.height, overviewFitTokens(cameraTokens(tokens)), { padPx: { left: pad, right: pad, top: pad, bottom: pad } });
     };
+    const link = flatLayoutLinks.get(containerRef);
+    let outcome: FlatLayoutReply["outcome"] = "settled";
+    const flatLayoutSource: FlatLayoutSource = (request) => (link?.source ?? askRustForFlatLayout)(request).then((reply) => {
+      outcome = reply.outcome;
+      return reply;
+    });
+    const arrangeAgain = () => {
+      link?.report(null);
+      setArrangeAttempt((attempt) => attempt + 1);
+    };
     let simTask: ReturnType<typeof setTimeout> | undefined;
     const swapIn = (world: TopologyWorld) => {
       markWorldBuilding(worldRef, false);
+      // A seeded picture is drawn only where no map was drawn yet, so the screen is never empty.
+      link?.report(outcome === "seeded" ? { code: SEEDED_CODE, arrangeAgain } : null);
+      if (outcome === "seeded" && worldRef.current !== null) return;
       const glidingFromArrival = arrivalGlideRef.current && homingActiveRef.current;
       const firstPlacement = world.dial != null && placementStateRef.current === "reading" && placed.state !== "reading";
       placementStateRef.current = placed.state;
       if (world.dial) {
         setDialPlacement(world.dial, { ...placed, progress: latest.current.loadProgress });
         if (placed.state === "settled") ringMemory?.write(world.dial.scene.memory);
-        if (world.dial.scene.graph) settleFlatGraph(world.dial.model, world.dial.scene.graph, placed.state, labelFontFamily());
+        if (world.dial.scene.graph && outcome === "settled") settleFlatGraph(world.dial.model, world.dial.scene.graph, placed.state, labelFontFamily());
         provisionalMemoryRef.current = placed.state === "provisional" ? world.dial.scene.memory : null;
       }
       const previousWorld = worldRef.current;
@@ -438,17 +492,27 @@ export function useTopologyWorldLifecycle({
     };
     // The previous world stays drawn until this build swaps in; a newer input cancels it first.
     markWorldBuilding(worldRef, true);
-    const fail = (error: unknown) => setBuildFailure(() => {
-      throw error;
-    });
-    const cancel = runStepsSliced(buildTopologyWorldSteps(live.nodes, live.edges, tokens, expand.structure, dialWorldInput(dialLabels, provisionalMemoryRef.current ?? stored, graphArea), placeDial), swapIn, fail);
+    // A layout that gave no picture keeps the last drawn map; only a fault of the build itself reaches the error boundary.
+    const fail = (error: unknown) => {
+      markWorldBuilding(worldRef, false);
+      const code = failureCodeOf(error);
+      if (code !== null && LAYOUT_FAILURE_CODES.has(code)) {
+        link?.report({ code, arrangeAgain });
+        return;
+      }
+      setBuildFailure(() => {
+        throw error;
+      });
+    };
+    const steps = buildTopologyWorldSteps(live.nodes, live.edges, tokens, expand.structure, dialWorldInput(dialLabels, provisionalMemoryRef.current ?? stored, graphArea), placeDial, flatLayoutSource);
+    const cancel = runStepsSliced(steps, swapIn, fail);
     return () => {
       markWorldBuilding(worldRef, false);
       cancel();
       clearTimeout(simTask);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- Only graph and placement inputs rebuild the world; commands and progress have separate effects.
-    }, [nodes, edges, expand.structure, dialLabels, arriving, placingTierRead]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- Only graph and placement inputs and Arrange again rebuild the world; commands and progress have separate effects.
+    }, [nodes, edges, expand.structure, dialLabels, arriving, placingTierRead, arrangeAttempt]);
     useEffect(() => {
         const dial = worldRef.current?.dial;
         if (!dial || placementStateRef.current === "settled")

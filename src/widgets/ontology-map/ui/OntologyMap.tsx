@@ -31,6 +31,9 @@ import { controlClass } from '@/shared/ui/control-class';
 import { usePanelPresence } from "@/shared/lib/render-timing/use-presence";
 import { measureCanvasInsets } from "../interaction/free-area";
 import type { NeuralLabels } from "./frame-draw/neural/paint-neural";
+import { askRustForFlatLayout, type FlatLayoutSource } from "@/shared/lib/open-vault/flat-layout-client";
+import { useFlatLayoutLink } from "./world/lifecycle/use-topology-world-lifecycle";
+import { ArrangeFailedNotice } from "./ArrangeFailedNotice";
 
 /**
  * How long the notice stays on screen: 1900 ms is enough to read one line and press the next direction, and it still disappears on its own.
@@ -370,6 +373,11 @@ export interface OntologyMapProps {
    * mouse resets the clock.
    */
   ambientSleepDelayMs?: number;
+  /**
+   * Where the Flat map's positions come from. The app asks its Rust layout (the default); only the
+   * website's sample passes positions written ahead of time.
+   */
+  flatLayoutSource?: FlatLayoutSource;
 }
 
 export function OntologyMap(props: OntologyMapProps) {
@@ -525,6 +533,8 @@ export function OntologyMap(props: OntologyMapProps) {
       expand,
     });
 
+  const arrangeFailure = useFlatLayoutLink(containerRef, props.flatLayoutSource ?? askRustForFlatLayout);
+
   useLayoutEffect(() => {
     const canvas = canvasRef.current;
     return () => {
@@ -631,6 +641,7 @@ export function OntologyMap(props: OntologyMapProps) {
             }}>
           {walkNoticeLabel}
         </div>) : null}
+      {arrangeFailure ? <ArrangeFailedNotice code={arrangeFailure.code} onArrangeAgain={arrangeFailure.arrangeAgain}/> : null}
       {clusterHint ? (<span data-testid="topology-cluster-hint" style={{
                 position: "absolute",
                 width: 1,
