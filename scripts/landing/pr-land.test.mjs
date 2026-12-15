@@ -294,21 +294,36 @@ describe('the conductor runs trains', () => {
   });
 
   describe('when main moved by a change every lane reads while CI ran', () => {
-    const lockfileUnderFirstTrain = () => fakeWorld({
-      prs: [component(5)],
-      queued: [5],
-      mainDrift: (trainIndex) => (trainIndex === 1 ? ['pnpm-lock.yaml'] : []),
-    });
+    const mainAtCut = 'main'.padEnd(40, '0');
+    const mainMoved = 'moved'.padEnd(40, '0');
+    // `main` moves to another sha once the first train is open, so the delta has a real range.
+    const lockfileUnderFirstTrain = () => {
+      let world = null;
+      world = fakeWorld({
+        prs: [component(5)],
+        queued: [5],
+        mainDrift: (trainIndex) => (trainIndex === 1 ? ['pnpm-lock.yaml'] : []),
+        mainHead: () => (world && called(world, 'openPr').length > 0 ? mainMoved : mainAtCut),
+      });
+      return world;
+    };
     const mainDelta = (world, read) => {
       const { git } = world.deps;
       const statusOf = git.diffNameStatus;
-      git.diffNameStatus = (from, to) => (to === git.revParse('origin/main') ? read(git.diffNames(from, to)) : statusOf(from, to));
+      const ranges = [];
+      git.diffNameStatus = (from, to) => {
+        ranges.push([from, to]);
+        return to === git.revParse('origin/main') ? read(git.diffNames(from, to)) : statusOf(from, to);
+      };
+      return ranges;
     };
+    const asModified = (paths) => paths.map((path) => ({ status: 'M', path }));
 
     it('rebuilds a green train on today\'s main though main touched none of its files', () => {
       const world = lockfileUnderFirstTrain();
-      mainDelta(world, (paths) => paths.map((path) => ({ status: 'M', path })));
+      const ranges = mainDelta(world, asModified);
       const result = runConductor(world);
+      assert.deepEqual(ranges[0], [mainAtCut, mainMoved], 'the plan reads main\'s delta from the train base to main now');
       assert.deepEqual(result.landed, [5]);
       assert.equal(called(world, 'openPr').length, 2, 'the train was rebuilt once on the new main');
       assert.match(called(world, 'closePr')[0][2], /^Green, but main moved by a change every lane reads \(root dependency or package contract changed — exhaustive lanes\) while CI ran\./);
@@ -324,6 +339,34 @@ describe('the conductor runs trains', () => {
       assert.deepEqual(result.landed, [5]);
       assert.equal(called(world, 'openPr').length, 2, 'once read, the full-plan change still rebuilt the train');
     });
+
+    it('names the full-plan move when it ejects a lone pull request rebuilt too often', () => {
+      const world = fakeWorld({ prs: [component(5)], queued: [5], mainDrift: () => ['pnpm-lock.yaml'] });
+      mainDelta(world, asModified);
+      runConductor(world);
+      const ejection = world.pulls.get(5).comments.at(-1).body;
+      assert.ok(ejection.startsWith(EJECTED_MARKER));
+      assert.match(ejection, /: main moved by a change every lane reads \(root dependency or package contract changed — exhaustive lanes\) while CI ran, 3 times in a row; rebuilding did not settle/);
+    });
+  });
+
+  it('waits when main could not be fetched before a train merges, never trusting a stale origin/main', () => {
+    const world = fakeWorld({ prs: [component(5)], queued: [5] });
+    const fetch = world.deps.git.fetch;
+    let failures = 0;
+    world.deps.git.fetch = (refs) => {
+      const settling = refs.length === 1 && refs[0] === 'main' && world.locks.has(FAST_LOCK_REF);
+      if (settling && failures === 0) {
+        failures += 1;
+        return false;
+      }
+      return fetch(refs);
+    };
+    const result = runConductor(world);
+    const waited = world.out.indexOf('could not fetch main before merging train #2001; checking again next poll');
+    assert.ok(waited >= 0);
+    assert.ok(world.out.findIndex((line) => /^train #2001 is green on/.test(line)) > waited, 'nothing merged on the stale main');
+    assert.deepEqual(result.landed, [5]);
   });
 
   /*

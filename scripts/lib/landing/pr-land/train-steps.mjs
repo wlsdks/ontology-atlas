@@ -293,7 +293,10 @@ export function settleHead({ train, deps, requiredContexts, token }) {
     // Main may have moved while CI ran; a move into this train's files or one every lane reads
     // matters. For a train that speculated, `base` is the head of the train under it, which `main`
     // now contains, so the diff is exactly what else reached `main` since that train was cut.
-    git.fetch(['main']);
+    if (!git.fetch(['main'])) {
+      log(`could not fetch main before merging train #${number}; checking again next poll`);
+      return { outcome: 'wait' };
+    }
     const mainNow = git.revParse('origin/main');
     const mainFiles = mainNow ? git.diffNames(base, mainNow) : null;
     const mainPlan = mainFiles?.length > 0 ? impactPlanOf(git.diffNameStatus(base, mainNow)) : null;
