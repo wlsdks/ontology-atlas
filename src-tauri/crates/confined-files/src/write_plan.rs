@@ -117,15 +117,15 @@ impl PlanEntry {
         if self.expected_absent {
             return literal_path(self.path()).exists();
         }
-        if let Some(text) = &self.expected_text {
-            if !file_holds_text(self.path(), text) {
-                return true;
-            }
+        if let Some(text) = &self.expected_text
+            && !file_holds_text(self.path(), text)
+        {
+            return true;
         }
-        if let Some(identity) = self.expected_identity {
-            if !identity.is_still_at(self.path()) {
-                return true;
-            }
+        if let Some(identity) = self.expected_identity
+            && !identity.is_still_at(self.path())
+        {
+            return true;
         }
         match self.expected_modified {
             None => false,
@@ -484,10 +484,10 @@ fn roll_back(done: Vec<Step>, created_folders: Vec<PathBuf>, cause: WriteError) 
         }
     }
     for folder in created_folders.into_iter().rev() {
-        if let Err(error) = std::fs::remove_dir(literal_path(&folder)) {
-            if error.kind() != io::ErrorKind::NotFound {
-                unrecovered.push(folder);
-            }
+        if let Err(error) = std::fs::remove_dir(literal_path(&folder))
+            && error.kind() != io::ErrorKind::NotFound
+        {
+            unrecovered.push(folder);
         }
     }
     let cause = Box::new(cause);

@@ -376,7 +376,7 @@ fn resolve_member<'a>(
 
 fn graph_resolver<'a>(
     graph_documents: &[&'a LoadedDocument],
-) -> impl Fn(&str) -> Option<&'a LoadedDocument> {
+) -> impl Fn(&str) -> Option<&'a LoadedDocument> + use<'a> {
     let exact: HashMap<&str, &LoadedDocument> = graph_documents
         .iter()
         .map(|document| (document.slug(), *document))

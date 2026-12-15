@@ -1249,10 +1249,10 @@ pub fn undo_hand_write<'a>(
     }
     for created in &receipt.created {
         let text = as_left(&created.path, &created.version)?;
-        if let Some(slug) = created.path.strip_suffix(".md") {
-            if let Some(linking) = linking_document(folder, slug) {
-                return Err(HandRefusal::UndoLinked(linking.to_string()));
-            }
+        if let Some(slug) = created.path.strip_suffix(".md")
+            && let Some(linking) = linking_document(folder, slug)
+        {
+            return Err(HandRefusal::UndoLinked(linking.to_string()));
         }
         files.push(FileWrite {
             path: created.path.clone(),

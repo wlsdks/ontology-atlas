@@ -357,13 +357,13 @@ impl VaultRoot {
         let confined = self.read_path(slug)?;
         // The write replaces a link at the name and never follows it, so what a new file is
         // called is the typed slug, whatever a dangling link there pointed at.
-        if std::fs::metadata(literal_path(confined.as_path())).is_err() {
-            if let Some(reason) = device_name_reason(slug) {
-                return Err(SlugError::Unwritable {
-                    slug: slug.to_string(),
-                    reason,
-                });
-            }
+        if std::fs::metadata(literal_path(confined.as_path())).is_err()
+            && let Some(reason) = device_name_reason(slug)
+        {
+            return Err(SlugError::Unwritable {
+                slug: slug.to_string(),
+                reason,
+            });
         }
         self.refuse_unwritable_through_links(slug, confined.as_path())?;
         Ok(WritablePath { path: confined })
@@ -410,10 +410,10 @@ impl VaultRoot {
     }
 
     fn raw_source_slug_for(&self, candidate: &Path) -> Option<String> {
-        if let Some(spelled) = segments_below(&self.root, candidate) {
-            if names_raw_source(&spelled) {
-                return Some(segments_to_slug(&spelled));
-            }
+        if let Some(spelled) = segments_below(&self.root, candidate)
+            && names_raw_source(&spelled)
+        {
+            return Some(segments_to_slug(&spelled));
         }
         // A case-folding disk opens `Sources/` as `sources/`, and a link can alias it.
         self.real_segments_below_root(candidate)

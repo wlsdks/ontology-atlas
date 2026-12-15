@@ -68,10 +68,11 @@ fn locale_codes_of_vault(view: &VaultView<'_>) -> BTreeSet<String> {
     for document in view.documents() {
         for (key, _) in document.frontmatter().iter() {
             let name = key.as_str();
-            if let Some(code) = name.strip_prefix("display_") {
-                if code.len() == 2 && code.bytes().all(|byte| byte.is_ascii_lowercase()) {
-                    codes.insert(code.to_string());
-                }
+            if let Some(code) = name.strip_prefix("display_")
+                && code.len() == 2
+                && code.bytes().all(|byte| byte.is_ascii_lowercase())
+            {
+                codes.insert(code.to_string());
             }
         }
     }

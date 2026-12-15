@@ -290,13 +290,13 @@ fn unit_facts(graph: &OrganizationGraph, parent: &HashMap<&str, &str>) -> HashMa
             if !seen.insert(unit) {
                 break;
             }
-            if unit != node.slug {
-                if let Some(fact) = facts.get_mut(unit) {
-                    fact.subtree.add(node.kind);
-                    fact.differs += usize::from(differs.contains(node.slug.as_str()));
-                    fact.not_known += usize::from(!node.not_known.is_empty());
-                    fact.past_due += usize::from(node.past_due);
-                }
+            if unit != node.slug
+                && let Some(fact) = facts.get_mut(unit)
+            {
+                fact.subtree.add(node.kind);
+                fact.differs += usize::from(differs.contains(node.slug.as_str()));
+                fact.not_known += usize::from(!node.not_known.is_empty());
+                fact.past_due += usize::from(node.past_due);
             }
             above = parent.get(unit).copied();
         }

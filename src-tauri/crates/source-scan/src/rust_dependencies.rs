@@ -244,10 +244,8 @@ fn include_of(
     }
     let tree = node.child_by_field_name("token_tree").or_else(|| {
         let mut cursor = node.walk();
-        let found = node
-            .children(&mut cursor)
-            .find(|child| child.kind() == "token_tree");
-        found
+        node.children(&mut cursor)
+            .find(|child| child.kind() == "token_tree")
     })?;
     let body = parsed.text_of(tree);
     if !body.starts_with('(') {

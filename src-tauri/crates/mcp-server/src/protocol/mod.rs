@@ -348,10 +348,10 @@ impl Session {
         // The JavaScript server started the next request as soon as this chunk was read unless a
         // handler was running, so a cancellation in a later chunk finds it running even before a
         // worker here picks it up.
-        if !state.in_flight.values().any(|call| call.is_running()) {
-            if let Some(job) = state.queue.front() {
-                job.cancelled.start();
-            }
+        if !state.in_flight.values().any(|call| call.is_running())
+            && let Some(job) = state.queue.front()
+        {
+            job.cancelled.start();
         }
         drop(state);
         self.wakeup.notify_all();

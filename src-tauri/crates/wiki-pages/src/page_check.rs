@@ -130,11 +130,12 @@ fn section_bullets(
                 text: line.to_string(),
                 line: offset + index,
             });
-        } else if indented && !unindented.is_empty() {
-            if let Some(last) = bullets.last_mut() {
-                last.text.push('\n');
-                last.text.push_str(line);
-            }
+        } else if indented
+            && !unindented.is_empty()
+            && let Some(last) = bullets.last_mut()
+        {
+            last.text.push('\n');
+            last.text.push_str(line);
         }
     }
     bullets

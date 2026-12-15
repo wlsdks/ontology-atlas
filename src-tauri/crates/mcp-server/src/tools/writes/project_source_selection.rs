@@ -84,12 +84,12 @@ pub fn select_source_folder<'a>(
     let Some(project_name) = project_name else {
         return Err(plain_refusal("projectSlug is required."));
     };
-    if let Some(root) = named_root.as_deref() {
-        if !is_absolute_like_a_script_server(root) {
-            return Err(plain_refusal(format!(
-                "rootPath must be an absolute local path; received \"{root}\"."
-            )));
-        }
+    if let Some(root) = named_root.as_deref()
+        && !is_absolute_like_a_script_server(root)
+    {
+        return Err(plain_refusal(format!(
+            "rootPath must be an absolute local path; received \"{root}\"."
+        )));
     }
     let Some(project_slug) = existing_slug(vault, documents, &project_name)? else {
         return Err(missing_project(&project_name));

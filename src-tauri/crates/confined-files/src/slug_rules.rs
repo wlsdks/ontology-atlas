@@ -146,12 +146,12 @@ pub fn unwritable_slug_reason(slug: &str) -> Option<UnwritableReason> {
             segment: (*segment).to_string(),
         });
     }
-    if cfg!(windows) {
-        if let Some(segment) = segments.iter().find(|segment| segment.contains(':')) {
-            return Some(UnwritableReason::ColonInSegment {
-                segment: (*segment).to_string(),
-            });
-        }
+    if cfg!(windows)
+        && let Some(segment) = segments.iter().find(|segment| segment.contains(':'))
+    {
+        return Some(UnwritableReason::ColonInSegment {
+            segment: (*segment).to_string(),
+        });
     }
     let last = segments.last().copied().unwrap_or("");
     let stem = nfkc_lowercase(last);

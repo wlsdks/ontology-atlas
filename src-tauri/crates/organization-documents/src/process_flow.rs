@@ -306,10 +306,10 @@ fn walk(nodes: usize, arrows: &[Arrow<'_>]) -> Walk {
         if let Some(flag) = pointed.get_mut(arrow.to) {
             *flag = true;
         }
-        if !arrow.conditional() {
-            if let Some(flag) = entered_always.get_mut(arrow.to) {
-                *flag = true;
-            }
+        if !arrow.conditional()
+            && let Some(flag) = entered_always.get_mut(arrow.to)
+        {
+            *flag = true;
         }
     }
     let first_index = |at: &usize| {
@@ -381,10 +381,10 @@ fn walk(nodes: usize, arrows: &[Arrow<'_>]) -> Walk {
     }
     let mut waiting = vec![0usize; nodes];
     for (at, arrow) in arrows.iter().enumerate() {
-        if returns.get(at) == Some(&false) {
-            if let Some(count) = waiting.get_mut(arrow.to) {
-                *count += 1;
-            }
+        if returns.get(at) == Some(&false)
+            && let Some(count) = waiting.get_mut(arrow.to)
+        {
+            *count += 1;
         }
     }
     let mut layers = vec![0usize; nodes];

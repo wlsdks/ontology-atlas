@@ -2,7 +2,8 @@
 name = "organization-documents"
 version = "0.1.0"
 description = "The organization folder's rules: the shape of a document, the quote check, the signals, what a deliverable's lines rest on, the write judge, ruling a claim out and the read log"
-edition = "2021"
+edition.workspace = true
+rust-version.workspace = true
 license = "MIT"
 publish = false
 

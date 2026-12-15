@@ -396,13 +396,12 @@ fn measure(
     if distinct_definitions.len() > 1 {
         cautions.push(MeasureCaution::DefinitionsDiffer);
     }
-    if let Some(first) = targets.first() {
-        if targets
+    if let Some(first) = targets.first()
+        && targets
             .iter()
             .any(|claim| !sets_the_same_target(claim, first))
-        {
-            cautions.push(MeasureCaution::TargetsDiffer);
-        }
+    {
+        cautions.push(MeasureCaution::TargetsDiffer);
     }
     for date in &definition_changes {
         cautions.push(MeasureCaution::DefinitionChanged { date: date.clone() });
@@ -410,13 +409,14 @@ fn measure(
     if readings.len() == 1 {
         cautions.push(MeasureCaution::OneReading);
     }
-    if let (Some((first, _)), Some((last, _))) = (baseline, latest) {
-        if first.claim.basis == Basis::Said && last.claim.basis != Basis::Said {
-            cautions.push(MeasureCaution::BaselineSaid {
-                role: context.role_title(first.claim.by.as_deref()),
-                latest_basis: last.claim.basis,
-            });
-        }
+    if let (Some((first, _)), Some((last, _))) = (baseline, latest)
+        && first.claim.basis == Basis::Said
+        && last.claim.basis != Basis::Said
+    {
+        cautions.push(MeasureCaution::BaselineSaid {
+            role: context.role_title(first.claim.by.as_deref()),
+            latest_basis: last.claim.basis,
+        });
     }
     let mut values_of_day: Vec<(&str, Vec<f64>)> = Vec::new();
     for (claim, value) in &readings {

@@ -37,14 +37,13 @@ pub fn read_root_package_name(facts: &PathFacts<'_>, max_bytes: usize) -> Option
         if !in_package {
             continue;
         }
-        if let Some(name) = string_assignment(trimmed, "name") {
-            if !name.is_empty()
-                && name.chars().all(|character| {
-                    character.is_ascii_alphanumeric() || matches!(character, '_' | '-')
-                })
-            {
-                return Some(name.to_string());
-            }
+        if let Some(name) = string_assignment(trimmed, "name")
+            && !name.is_empty()
+            && name.chars().all(|character| {
+                character.is_ascii_alphanumeric() || matches!(character, '_' | '-')
+            })
+        {
+            return Some(name.to_string());
         }
     }
     None

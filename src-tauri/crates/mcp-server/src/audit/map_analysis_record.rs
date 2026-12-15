@@ -185,10 +185,10 @@ impl MapAnalysisRecorder {
                     .position(|held| held.press.as_deref() == Some(id))
             })
             .map(|position| self.presses.remove(position));
-        if let Some(previous) = self.current.take() {
-            if previous.press.is_some() {
-                self.presses.push(previous);
-            }
+        if let Some(previous) = self.current.take()
+            && previous.press.is_some()
+        {
+            self.presses.push(previous);
         }
         let mut next = resumed.unwrap_or_else(|| Analysis {
             id: press.map_or_else(|| (self.inputs.new_id)(), str::to_string),

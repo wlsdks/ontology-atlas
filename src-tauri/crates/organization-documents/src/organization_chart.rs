@@ -454,10 +454,11 @@ fn order_goals(goals: Vec<Goal>, pulls: &[(usize, usize)]) -> Vec<Goal> {
     let mut neighbours: Vec<Vec<usize>> = vec![Vec::new(); goals.len()];
     for (from, to) in pulls {
         for (one, other) in [(*from, *to), (*to, *from)] {
-            if let Some(list) = neighbours.get_mut(one) {
-                if !list.contains(&other) && one != other {
-                    list.push(other);
-                }
+            if let Some(list) = neighbours.get_mut(one)
+                && !list.contains(&other)
+                && one != other
+            {
+                list.push(other);
             }
         }
     }

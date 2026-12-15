@@ -28,19 +28,19 @@ struct SheetEntry {
 fn sheets_of(workbook_xml: &str) -> (Vec<SheetEntry>, Option<ReadStop>) {
     let mut sheets = Vec::new();
     let walked = walk::<()>(workbook_xml, |node| {
-        if let Node::Open(tag) | Node::Empty(tag) = node {
-            if tag.name.is(Sheet, "sheet") {
-                let name = tag.attribute(None, "name");
-                let id = tag
-                    .attribute(Some(OfficeRelationships), "id")
-                    .filter(|id| !id.is_empty());
-                if let (Some(name), Some(relationship_id)) = (name, id) {
-                    sheets.push(SheetEntry {
-                        number: sheets.len() + 1,
-                        name,
-                        relationship_id,
-                    });
-                }
+        if let Node::Open(tag) | Node::Empty(tag) = node
+            && tag.name.is(Sheet, "sheet")
+        {
+            let name = tag.attribute(None, "name");
+            let id = tag
+                .attribute(Some(OfficeRelationships), "id")
+                .filter(|id| !id.is_empty());
+            if let (Some(name), Some(relationship_id)) = (name, id) {
+                sheets.push(SheetEntry {
+                    number: sheets.len() + 1,
+                    name,
+                    relationship_id,
+                });
             }
         }
         ControlFlow::Continue(())
@@ -52,15 +52,15 @@ fn sheets_of(workbook_xml: &str) -> (Vec<SheetEntry>, Option<ReadStop>) {
 fn targets_of(relationships_xml: &str) -> (HashMap<String, String>, Option<ReadStop>) {
     let mut targets = HashMap::new();
     let walked = walk::<()>(relationships_xml, |node| {
-        if let Node::Open(tag) | Node::Empty(tag) = node {
-            if tag.name.is(PackageRelationships, "Relationship") {
-                let id = tag.attribute(None, "Id");
-                let target = tag
-                    .attribute(None, "Target")
-                    .filter(|target| !target.is_empty());
-                if let (Some(id), Some(target)) = (id, target) {
-                    targets.insert(id, target);
-                }
+        if let Node::Open(tag) | Node::Empty(tag) = node
+            && tag.name.is(PackageRelationships, "Relationship")
+        {
+            let id = tag.attribute(None, "Id");
+            let target = tag
+                .attribute(None, "Target")
+                .filter(|target| !target.is_empty());
+            if let (Some(id), Some(target)) = (id, target) {
+                targets.insert(id, target);
             }
         }
         ControlFlow::Continue(())
@@ -291,10 +291,10 @@ pub(crate) fn offer_xlsx_units(
                     }
                 }
                 Node::Close(name) if name.is(Sheet, "c") => {
-                    if let Some(row) = row.as_mut() {
-                        if let Some(cell) = row.cell.take() {
-                            row.push(cell.text(&shared));
-                        }
+                    if let Some(row) = row.as_mut()
+                        && let Some(cell) = row.cell.take()
+                    {
+                        row.push(cell.text(&shared));
                     }
                 }
                 Node::Open(tag) => {

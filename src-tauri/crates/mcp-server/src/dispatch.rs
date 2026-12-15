@@ -181,12 +181,12 @@ pub fn call_tool(
     };
     // A retired tool still answers, so an agent following older instructions keeps working, with
     // a note naming its replacement. A failure carries no note.
-    if let Some(replacement) = surface.retired_replacement(name) {
-        if !result.is_failure() {
-            result.push_note(format!(
+    if let Some(replacement) = surface.retired_replacement(name)
+        && !result.is_failure()
+    {
+        result.push_note(format!(
                 "{name} is retired from tools/list and will be removed; its replacement is {replacement}."
             ));
-        }
     }
     result
 }

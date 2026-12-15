@@ -117,10 +117,10 @@ impl Session {
         let mut state = lock(&self.state);
         loop {
             // An answer that arrived wins over a cancellation or a close that came after it.
-            if let Some(Some(_)) = state.server_requests.get(&id) {
-                if let Some(Some(reply)) = state.server_requests.remove(&id) {
-                    return ClientAnswer::Replied(reply);
-                }
+            if let Some(Some(_)) = state.server_requests.get(&id)
+                && let Some(Some(reply)) = state.server_requests.remove(&id)
+            {
+                return ClientAnswer::Replied(reply);
             }
             let ended = if wait.cancelled.load(Ordering::SeqCst) {
                 Some(ClientAnswer::CallCancelled)

@@ -96,11 +96,11 @@ where
         }
         if self.in_import.is_some() {
             self.import_depth = self.import_depth.saturating_sub(1);
-            if self.import_depth == 0 {
-                if let Some(mut bindings) = self.in_import.take() {
-                    bindings.sort();
-                    self.imports.push(bindings.join(" "));
-                }
+            if self.import_depth == 0
+                && let Some(mut bindings) = self.in_import.take()
+            {
+                bindings.sort();
+                self.imports.push(bindings.join(" "));
             }
             return;
         }

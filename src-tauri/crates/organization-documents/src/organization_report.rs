@@ -377,16 +377,15 @@ fn measure_line(
             &reading.when,
             &reading.source,
             &reading.quote,
-        ) {
-            if !cited.iter().any(|held| std::ptr::eq(*held, claim)) {
-                cited.push(claim);
-            }
-        }
-    }
-    if let Some(target) = &measure.target {
-        if let Some(claim) = claim_of(claims, true, &target.when, &target.source, &target.quote) {
+        ) && !cited.iter().any(|held| std::ptr::eq(*held, claim))
+        {
             cited.push(claim);
         }
+    }
+    if let Some(target) = &measure.target
+        && let Some(claim) = claim_of(claims, true, &target.when, &target.source, &target.quote)
+    {
+        cited.push(claim);
     }
     let key = fact_name_key(&measure.name);
     let spoken_quotes: Vec<&str> = claims

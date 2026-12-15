@@ -374,10 +374,10 @@ pub fn dependency_witness_findings(
         }
         let mut unread: Vec<String> = Vec::new();
         for at in &reads {
-            if let Some(WitnessRead::TooLarge { path }) = opened.get(*at) {
-                if !unread.contains(path) {
-                    unread.push(path.clone());
-                }
+            if let Some(WitnessRead::TooLarge { path }) = opened.get(*at)
+                && !unread.contains(path)
+            {
+                unread.push(path.clone());
             }
         }
         let own_path = opened.first().map_or("", WitnessRead::path);

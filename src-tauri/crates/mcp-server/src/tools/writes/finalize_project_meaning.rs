@@ -628,7 +628,7 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
             project_meaning_context(call, &graph, after.documents(), &slug, Some(&stored_body));
         let source = SourceFacts::of_view(&fresh.view);
         let inventory = fresh.inventory.as_ref().ok();
-        let assessment = read_meaning_assessment(
+        read_meaning_assessment(
             vault,
             &AssessedProject {
                 project_slug: &slug,
@@ -638,8 +638,7 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
                 source: &source,
                 inventory,
             },
-        );
-        assessment
+        )
     } else {
         let source = SourceFacts::of_view(&context.view);
         read_meaning_assessment(

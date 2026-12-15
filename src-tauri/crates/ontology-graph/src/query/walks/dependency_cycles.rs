@@ -107,11 +107,11 @@ impl CycleSearch<'_> {
         let mut ahead = steps
             .get(steps.partition_point(|(to, _)| *to < start)..)
             .unwrap_or_default();
-        if let Some((&(to, closing), rest)) = ahead.split_first() {
-            if to == start {
-                self.record(closing);
-                ahead = rest;
-            }
+        if let Some((&(to, closing), rest)) = ahead.split_first()
+            && to == start
+        {
+            self.record(closing);
+            ahead = rest;
         }
         if self.path.len() < self.max_depth {
             for &(to, edge_id) in ahead {
@@ -152,10 +152,10 @@ impl CycleSearch<'_> {
                 .then_with(|| compare_text(&left.sort_key, &right.sort_key))
         });
         self.shortest.truncate(self.limit);
-        if self.shortest.len() == self.limit {
-            if let Some(last) = self.shortest.last() {
-                self.longest_kept = last.nodes.len() - 1;
-            }
+        if self.shortest.len() == self.limit
+            && let Some(last) = self.shortest.last()
+        {
+            self.longest_kept = last.nodes.len() - 1;
         }
     }
 }

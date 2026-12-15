@@ -307,7 +307,7 @@ impl<'a> Aliases<'a> {
         self.graph.aliases.is_empty()
     }
 
-    pub fn iter(&self) -> impl Iterator<Item = Alias<'a>> + 'a {
+    pub fn iter(&self) -> impl Iterator<Item = Alias<'a>> + 'a + use<'a> {
         let graph = self.graph;
         graph.aliases.iter().map(move |entry| Alias {
             alias: &entry.alias,
@@ -439,11 +439,11 @@ impl CompiledGraph {
         self.skipped_non_node_count
     }
 
-    pub fn node_ids(&self) -> impl Iterator<Item = NodeId> {
+    pub fn node_ids(&self) -> impl Iterator<Item = NodeId> + use<> {
         (0..self.nodes.len()).map(NodeId::from_index)
     }
 
-    pub fn edge_ids(&self) -> impl Iterator<Item = EdgeId> {
+    pub fn edge_ids(&self) -> impl Iterator<Item = EdgeId> + use<> {
         (0..self.edges.len()).map(EdgeId::from_index)
     }
 

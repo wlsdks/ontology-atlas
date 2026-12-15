@@ -37,10 +37,10 @@ impl<'facts, 'files> PythonResolver<'facts, 'files> {
     pub fn new(facts: &'facts PathFacts<'files>, source_folders: &[String]) -> Self {
         let mut first_segments: Vec<&str> = Vec::new();
         for folder in source_folders {
-            if let Some(first) = folder.split(['/', '\\']).find(|part| !part.is_empty()) {
-                if !first_segments.contains(&first) {
-                    first_segments.push(first);
-                }
+            if let Some(first) = folder.split(['/', '\\']).find(|part| !part.is_empty())
+                && !first_segments.contains(&first)
+            {
+                first_segments.push(first);
             }
         }
         let mut search_roots = vec![facts.root().to_path_buf()];

@@ -69,11 +69,11 @@ pub(crate) fn connected_components(
                 .get(current.index())
                 .map_or(&[][..], Vec::as_slice)
             {
-                if let Some(slot) = visited.get_mut(next.index()) {
-                    if !*slot {
-                        *slot = true;
-                        queue.push(*next);
-                    }
+                if let Some(slot) = visited.get_mut(next.index())
+                    && !*slot
+                {
+                    *slot = true;
+                    queue.push(*next);
                 }
             }
         }
@@ -182,11 +182,11 @@ fn propagate_labels(
             else {
                 continue;
             };
-            if let Some(slot) = labels.get_mut(node.index()) {
-                if *slot != best {
-                    *slot = best;
-                    changed = true;
-                }
+            if let Some(slot) = labels.get_mut(node.index())
+                && *slot != best
+            {
+                *slot = best;
+                changed = true;
             }
         }
         if !changed {

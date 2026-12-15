@@ -2,7 +2,8 @@
 name = "wiki-pages"
 version = "0.1.0"
 description = "The wiki page contract: judge one page against its template, and a folder of pages for the links and shared sources only the whole folder shows"
-edition = "2021"
+edition.workspace = true
+rust-version.workspace = true
 license = "MIT"
 publish = false
 

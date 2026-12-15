@@ -2,7 +2,8 @@
 name = "raw-source-text"
 version = "0.1.0"
 description = "The text of a raw vault source (DOCX, XLSX, CSV, text, HTML) cut into the units a wiki citation names"
-edition = "2021"
+edition.workspace = true
+rust-version.workspace = true
 license = "MIT"
 publish = false
 
