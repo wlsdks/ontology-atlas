@@ -58,7 +58,8 @@ export interface RunStepsOptions {
  * slice has run `budgetMs`. A step that yields a promise ends its slice; the next slice starts with
  * the answer, or with the rejection thrown into the steps. A throw in the first slice reaches the
  * caller, a later one `onError`.
- * Contract: `onDone` and `onError` run at most once between them, and never after the returned cancel.
+ * Contract: `onDone` and `onError` each run at most once, and neither after the returned cancel; both
+ * run only when `onDone` itself throws after the first slice, its throw reaching `onError`.
  */
 export function runStepsSliced<T>(
   steps: LayoutSteps<T>,
