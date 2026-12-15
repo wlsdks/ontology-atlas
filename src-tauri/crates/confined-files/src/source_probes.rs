@@ -165,10 +165,10 @@ mod windows_look {
         // The volume of what the path leads to, or of the entry where it leads nowhere. A link
         // lives on NTFS or ReFS, as FAT holds none, so the entry's own volume needs no look of
         // its own when it leads elsewhere.
-        if let Some(file) = followed.as_ref().or(own.as_ref()) {
-            if !keeps_folder_times(file) {
-                return Err(Unvouched);
-            }
+        if let Some(file) = followed.as_ref().or(own.as_ref())
+            && !keeps_folder_times(file)
+        {
+            return Err(Unvouched);
         }
         Ok(PathLook {
             own: own_look,
