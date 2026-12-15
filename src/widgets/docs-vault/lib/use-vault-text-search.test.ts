@@ -2,12 +2,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
 import { waitFor } from '@/tests/helpers/wait-for';
 import type { VaultDoc } from '@/entities/docs-vault';
+import type { VaultIndexStatus, VaultIndexUpdate } from '@/shared/lib/vault-folder/vault-index/tauri-vault-index';
 
 const bridge = vi.hoisted(() => ({
   handle: { rootPath: '/vault' } as { rootPath: string } | null,
   search: vi.fn(),
   status: vi.fn(),
-  updated: [] as Array<() => void>,
+  updated: [] as Array<(update: VaultIndexUpdate) => void>,
 }));
 
 vi.mock('@/entities/vault-session', () => {
@@ -22,7 +23,7 @@ vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', () => ({
   getTauriVaultRootPath: (handle: { rootPath: string }) => handle.rootPath,
 }));
 vi.mock('@/shared/lib/vault-folder/vault-index/tauri-vault-index', () => ({
-  onVaultIndexUpdated: async (onUpdate: () => void) => {
+  onVaultIndexUpdated: async (onUpdate: (update: VaultIndexUpdate) => void) => {
     bridge.updated.push(onUpdate);
     return () => undefined;
   },
@@ -46,7 +47,7 @@ function doc(slug: string): VaultDoc {
   };
 }
 
-const ready = { state: 'ready', indexed: 2, total: 2, sizeBytes: 1, allBytes: 1, vaults: 1 };
+const ready: VaultIndexStatus = { state: 'ready', indexed: 2, total: 2, sizeBytes: 1, allBytes: 1, vaults: 1 };
 
 afterEach(() => {
   bridge.handle = { rootPath: '/vault' };
@@ -80,7 +81,7 @@ describe('useVaultTextSearch', () => {
 
     bridge.search.mockResolvedValue({ hits: [{ path: 'wiki/a.md', rank: -1 }], status: ready });
     await waitFor(() => expect(bridge.updated.length).toBeGreaterThan(0));
-    act(() => bridge.updated.forEach((onUpdate) => onUpdate()));
+    act(() => bridge.updated.forEach((onUpdate) => onUpdate({ rootPath: '/vault', status: ready, changed: true })));
 
     await waitFor(() => expect(result.current.bodyIndex?.get('wiki/a')?.raw).toBe('fernbrake'));
   });

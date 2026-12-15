@@ -1,15 +1,13 @@
 import { useEffect, useState } from 'react';
 import {
-  onVaultIndexUpdated,
   searchVaultIndex,
   vaultIndexPreference,
-  vaultIndexStatus,
   type VaultIndexHit,
   type VaultIndexStatus,
 } from './tauri-vault-index';
+import { useVaultIndexStatus } from './use-vault-index-status';
 
 const QUERY_SETTLE_MS = 120;
-const BUILDING_POLL_MS = 400;
 /** While the first build runs, an open query asks again every this many newly indexed files. */
 const BUILD_STEP_FILES = 2000;
 
@@ -38,46 +36,12 @@ export function useVaultIndexHits({
 }): { hits: VaultIndexHit[] | undefined; answeredQuery: string | null; status: VaultIndexStatus | null; settling: boolean } {
   const indexSwitch = vaultIndexPreference.use();
   const active = enabled && rootPath !== null;
-  const [status, setStatus] = useState<VaultIndexStatus | null>(null);
+  const { status, changes, show: showStatus } = useVaultIndexStatus(rootPath, active);
   const [answer, setAnswer] = useState<Answer | null>(null);
   const [settledQuery, setSettledQuery] = useState<string | null>(null);
-  const [generation, setGeneration] = useState(0);
   const building = status?.state === 'building' || status?.state === 'absent';
   const buildStep = building ? Math.floor((status?.indexed ?? 0) / BUILD_STEP_FILES) : -1;
   const trimmed = query.trim();
-
-  useEffect(() => {
-    if (!active || rootPath === null) return;
-    let cancelled = false;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const poll = async () => {
-      const next = await vaultIndexStatus(rootPath).catch(() => null);
-      if (cancelled) return;
-      setStatus(next);
-      if (next?.state === 'building' || next?.state === 'absent') timer = setTimeout(() => void poll(), BUILDING_POLL_MS);
-    };
-    void poll();
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
-  }, [active, rootPath, indexSwitch, generation]);
-
-  useEffect(() => {
-    if (!active) return;
-    let cancelled = false;
-    let stop: (() => void) | undefined;
-    void onVaultIndexUpdated(() => setGeneration((value) => value + 1))
-      .then((unlisten) => {
-        if (cancelled) unlisten();
-        else stop = unlisten;
-      })
-      .catch(() => undefined);
-    return () => {
-      cancelled = true;
-      stop?.();
-    };
-  }, [active]);
 
   useEffect(() => {
     if (!active || rootPath === null || trimmed === '') return;
@@ -87,16 +51,16 @@ export function useVaultIndexHits({
       if (cancelled) return;
       setSettledQuery(trimmed);
       if (next === null) return;
-      setStatus(next.status);
+      showStatus(next.status);
       setAnswer({ query: trimmed, hits: next.hits });
     }, QUERY_SETTLE_MS);
     return () => {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [active, rootPath, trimmed, limit, buildStep, generation, indexSwitch]);
+  }, [active, rootPath, trimmed, limit, buildStep, changes, indexSwitch, showStatus]);
 
   // The previous answer stays while the next query settles, so lists do not flicker.
   const shown = active && trimmed !== '' ? answer : null;
-  return { hits: shown?.hits, answeredQuery: shown?.query ?? null, status: active ? status : null, settling: active && trimmed !== '' && settledQuery !== trimmed };
+  return { hits: shown?.hits, answeredQuery: shown?.query ?? null, status, settling: active && trimmed !== '' && settledQuery !== trimmed };
 }
