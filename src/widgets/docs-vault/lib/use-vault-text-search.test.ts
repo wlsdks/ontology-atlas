@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
 import { waitFor } from '@/tests/helpers/wait-for';
 import type { VaultDoc } from '@/entities/docs-vault';
-import type { VaultIndexUpdate } from '@/shared/lib/vault-folder/vault-index/tauri-vault-index';
+import type { VaultIndexStatus, VaultIndexUpdate } from '@/shared/lib/vault-folder/vault-index/tauri-vault-index';
 
 const bridge = vi.hoisted(() => ({
   handle: { rootPath: '/vault' } as { rootPath: string } | null,
@@ -47,7 +47,7 @@ function doc(slug: string): VaultDoc {
   };
 }
 
-const ready = { state: 'ready', indexed: 2, total: 2, sizeBytes: 1, allBytes: 1, vaults: 1 };
+const ready: VaultIndexStatus = { state: 'ready', indexed: 2, total: 2, sizeBytes: 1, allBytes: 1, vaults: 1 };
 
 afterEach(() => {
   bridge.handle = { rootPath: '/vault' };

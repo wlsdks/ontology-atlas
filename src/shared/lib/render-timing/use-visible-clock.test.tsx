@@ -19,12 +19,12 @@ describe('a clock that sleeps with its window', () => {
     ticks = 0;
     vi.spyOn(document, 'visibilityState', 'get').mockImplementation(() => (hidden ? 'hidden' : 'visible'));
     const setInterval = window.setInterval.bind(window);
-    vi.spyOn(window, 'setInterval').mockImplementation((handler: TimerHandler, delay?: number) =>
+    const counted = (handler: () => void, delay?: number) =>
       setInterval(() => {
         ticks += 1;
-        if (typeof handler === 'function') handler();
-      }, delay),
-    );
+        handler();
+      }, delay);
+    vi.spyOn(window, 'setInterval').mockImplementation(counted as typeof window.setInterval);
   });
 
   afterEach(() => {
