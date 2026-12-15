@@ -639,7 +639,7 @@ desktop-only ability. The canonical roster is the bridge table in
 | Harness source read | `src/shared/lib/project-source/tauri-harness-source.ts`, `src-tauri/src/harness_source/` | Reads the dot directories where a harness lives |
 | Harness Improve | `src/shared/lib/harness-improve/tauri-harness-improve.ts`, `src-tauri/src/harness_improve/` | Checks the connected repository's Claude Code sessions and memory in the background, keeps numbers only, and writes a note only on Keep |
 | Keychain | `src/shared/lib/llm-connection/tauri-secrets.ts` | Keeps API keys in the OS credential store |
-| LLM calls | `src/shared/lib/llm-connection/tauri-llm.ts` | Sends a call from Rust, after the audit line is written |
+| LLM calls | `src/shared/lib/llm-connection/tauri-llm.ts`, `src/shared/lib/llm-connection/tauri-agent-turn.ts` | Rust composes the request, writes the audit line, then sends; the agent's turn runs in Rust, and the WebView answers its gates and applies held writes by id |
 | In-app agent runtime (ACP) | `src/shared/lib/agent-chat/tauri-acp.ts` | Spawns the agent process |
 | Connector discovery | `src/shared/lib/connectors/tauri-connectors.ts` | Reads the person's own agent config files; adding one by hand also works |
 | Connector secrets | `src/shared/lib/connectors/tauri-connector-secrets.ts` | Keeps a connector token in the keychain |
