@@ -318,18 +318,15 @@ fn every_isolation_entry_points_at_a_real_registry_agent() {
 #[cfg(unix)]
 #[test]
 fn the_app_folder_status_check_ignores_an_inherited_environment() {
-    use std::os::unix::fs::PermissionsExt;
     let base_temp = tempfile::tempdir().expect("a temporary folder");
     let base = base_temp.path().join("atlas-acp-status-env");
     std::fs::create_dir_all(&base).expect("base");
     // Stands in for an inherited API key, which answers "logged in" for any folder.
     let cli = base.join("claude");
-    std::fs::write(
+    crate::test_program::write_stand_in(
         &cli,
-        "#!/bin/sh\nif [ -n \"$ATLAS_STATUS_PLANTED\" ]; then echo '{\"loggedIn\":true}'; else echo '{\"loggedIn\":false}'; fi\n",
-    )
-    .expect("fake cli");
-    std::fs::set_permissions(&cli, std::fs::Permissions::from_mode(0o755)).expect("executable");
+        "if [ -n \"$ATLAS_STATUS_PLANTED\" ]; then echo '{\"loggedIn\":true}'; else echo '{\"loggedIn\":false}'; fi",
+    );
     std::env::set_var("ATLAS_STATUS_PLANTED", "1");
     let logged_out = probe_isolated_logged_out(&cli, &base, "/bin");
     std::env::remove_var("ATLAS_STATUS_PLANTED");

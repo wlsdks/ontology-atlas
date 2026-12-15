@@ -23,7 +23,7 @@ const NOTE = 'text-pretty text-label text-[color:var(--color-text-tertiary)]';
 const FACT_LABEL = 'text-label leading-body text-[color:var(--color-text-quaternary)]';
 
 /** Copies `lines` one a line, each without the characters a reader cannot see. */
-function CopyButton({ lines, label, say, testId }: { lines: readonly string[]; label: string; say: Say; testId: string }) {
+export function CopyButton({ lines, label, say, testId }: { lines: readonly string[]; label: string; say: Say; testId: string }) {
   const { state, copy } = useCopyFeedback();
   return (
     <Button variant="outline" size="sm" data-testid={testId} onClick={() => void copy(copyText(lines))} className="shrink-0 text-[color:var(--color-text-tertiary)]">

@@ -1,4 +1,4 @@
-import { useId, useState, type ReactNode } from 'react';
+import { Fragment, useId, useState, type ReactNode } from 'react';
 
 import { cn } from '@/shared/lib/cn';
 import { Button, RowButton } from '@/shared/ui';
@@ -7,6 +7,7 @@ import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
 import type { CheckProgramsSummary, PathGroup, PathRow, PathStage } from '../../model/checks-path/checks-path-types';
 import { PATH_MARKS, PATH_STAGES } from '../../model/checks-path/path-definition';
+import { PAIR_COLUMNS } from './checks-columns';
 import { HarnessMark } from './HarnessMark';
 import { drawnGroups, GROUP_ROWS_SHOWN } from './stage-rows';
 import { commandRowName } from './path-words';
@@ -15,7 +16,6 @@ type Say = (key: string, values?: Record<string, string | number>) => string;
 
 const MONO_CELL = 'min-w-0 truncate font-mono text-label text-[color:var(--color-text-tertiary)]';
 const NAME_CELL = 'min-w-0 truncate text-body';
-const PAIR_COLUMNS = 'grid grid-cols-[minmax(0,13.5rem)_minmax(0,1fr)] items-center gap-x-3';
 const END_COLUMNS = 'grid grid-cols-[minmax(0,24rem)_minmax(0,1fr)] items-center gap-x-3';
 const FILE_CELL = cn(MONO_CELL, 'text-[color:var(--color-text-quaternary)]');
 
@@ -158,6 +158,7 @@ export function ChecksStageList({
   hasCi,
   programs,
   onAskPush,
+  pushTimes,
   say,
 }: {
   stage: PathStage;
@@ -169,6 +170,8 @@ export function ChecksStageList({
   programs: CheckProgramsSummary;
   /** Drafts the question about what push misses; null hides the action. */
   onAskPush: (() => void) | null;
+  /** Push's Push times group, drawn after the pre-push row; null draws none. */
+  pushTimes: ReactNode;
   say: Say;
 }) {
   const headingId = useId();
@@ -202,8 +205,12 @@ export function ChecksStageList({
         note(definition.zone === 'ci' && !hasCi ? say('checks.path.noCi') : say('checks.path.none'))
       ) : (
         <div className="flex flex-col pt-1">
+          {stage.id === 'push' && !stage.groups.some((group) => group.id === 'hook') ? pushTimes : null}
           {drawnGroups(stage).map((group) => (
-            <GroupBlock key={group.id} group={group} stage={stage} headingId={headingId} focusId={focusId} onSelect={onSelect} say={say} />
+            <Fragment key={group.id}>
+              <GroupBlock group={group} stage={stage} headingId={headingId} focusId={focusId} onSelect={onSelect} say={say} />
+              {stage.id === 'push' && group.id === 'hook' ? pushTimes : null}
+            </Fragment>
           ))}
         </div>
       )}

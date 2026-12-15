@@ -626,6 +626,42 @@
       "askPushPrompt": "{hook} runs before every push in this repository. These CI jobs run checks it does not run:\n{jobs}\nFor each one, tell me whether a check on this computer could catch the same failure before push, and how, or why only CI can run it (another system, a browser suite). Read the scripts they call; Atlas does not read scripts. Change nothing yet.",
       "askJobPrompt": "The CI job \"{job}\" in {workflow} runs these, and no hook on this computer runs them before push:\n{checks}\nIts commands as written:\n{commands}\nTell me whether a check before push could catch what this job catches, and where it would run. Read the scripts it calls; Atlas does not read scripts. Change nothing yet.",
       "verdictLead": "{mark}."
+    },
+    "push": {
+      "title": "Push times",
+      "columnLast": "Last push to {branches}, {when}",
+      "columnLastNoBranch": "Last push, {when}",
+      "branchMore": "{branch} and {count} more",
+      "columnRange": "Range of recent passes",
+      "withinBudget": "{time} · budget {budget}",
+      "whole": "Whole push",
+      "time": {
+        "seconds": "{seconds} s",
+        "minutes": "{minutes} min{seconds, plural, =0 {} other { # s}}",
+        "underOne": "under 1 s"
+      },
+      "range": "{low}–{high}",
+      "rangeOne": "{place, select, last {1 pass} other {{time} · 1 pass}}",
+      "rangeZero": "No pass yet",
+      "status": {
+        "failed": "Failed · {time}",
+        "skipped": "{cause, select, proven {Skipped · passed before on this content} missing {Skipped · tool not installed here} other {Skipped}}",
+        "notRun": "Not run"
+      },
+      "overBudget": "{time} · over the {budget} budget",
+      "none": "No push times yet. An agent can make {hook} record them in this repository's Git folder; Atlas only reads that file.",
+      "askRecord": "Ask an agent to record push times",
+      "noGitFolder": "Push times are read from the repository's top folder. Bind Harness there to see them.",
+      "unreadable": "Atlas could not read {file} in this repository's Git folder. Delete it and push again, and {hook} starts a new one.",
+      "recent": {
+        "title": "Recent pushes",
+        "open": "{count, plural, one {# recent push} other {# recent pushes}}",
+        "skipped": "Skipped: {lanes}",
+        "lane": "{cause, select, proven {{lane} (passed before)} missing {{lane} (not installed)} other {{lane}}}",
+        "noLanes": "Nothing ran"
+      },
+      "source": "From {file} in this repository's Git folder, which {hook} writes. Atlas only reads it.",
+      "askRecordPrompt": "Make {hook} in this repository record how long each push takes, so Atlas can show it under Harness › Checks › Push.\nAppend to atlas-push-times.tsv in the folder `git rev-parse --git-common-dir` prints. Format 1: one record per line, fields separated by one tab.\nlane{tab}name{tab}pass|fail|skip{tab}seconds[{tab}cause]\npush{tab}end time in Unix seconds{tab}pass|fail{tab}seconds the whole hook took{tab}branches[{tab}budget seconds]\n- Write a lane line for each check the hook ran or skipped. On a skip, cause is proven (an earlier run passed on this same content) or missing (its tool is not installed); leave it out otherwise.\n- branches are the remote branch names this push updates, without refs/heads/, separated by spaces, at most 5; write - when there are none.\n- Write a push's lane lines and then its push line in one append, when the hook finishes. A push that runs nothing writes only its push line. An interrupted push writes nothing.\n- When the file passes 1,200 lines, keep its last 1,000 through a temporary file and a rename.\n- Recording must never fail or slow a push: ignore every error.\nShow me the change before you commit it."
     }
   },
   "info": {

@@ -320,6 +320,10 @@ impl ConfigFs for GatedFs {
     fn metadata(&self, path: &Path) -> Result<ConfigMeta, Reason> {
         self.inner.metadata(path)
     }
+
+    fn canonicalize(&self, path: &Path) -> Result<PathBuf, Reason> {
+        self.inner.canonicalize(path)
+    }
 }
 
 /// How a pause ended.
