@@ -22,7 +22,7 @@ function node(id: string, title: string, kind = "capability"): KnowledgeGraphNod
 
 const nodes = [node("capability:order", "Order flow"), node("capability:shop", "Shop"), node("document:notes", "Order notes", "document")];
 const drawnNodes = nodes.slice(0, 2);
-const revision: OpenVaultRevision = { identity: { openId: 3, revision: 2 }, nodes };
+const revision: OpenVaultRevision = { identity: { openId: 3, revision: 2 }, nodes, documents: [] };
 const NO_FILTER: ReadonlySet<string> = new Set();
 
 function reply(request: SearchRequest, node: number): SearchReply {

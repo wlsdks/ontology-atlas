@@ -1,13 +1,14 @@
-//! The crate against the app's TypeScript matchers on a corpus they answered
-//! (`tests/corpus/write-corpus.mjs`): every query's order, score, matched field and text, totals
-//! per kind, project ranking, the Hangul match range, and the near-title check.
+//! The crate against the app's TypeScript matchers on a frozen corpus they answered: every query's
+//! order, score, matched field and text, totals per kind, project ranking, the Hangul match range,
+//! the near-title check, and which concepts the INDEX filter and which documents the documents
+//! tree filter keep.
 
 use std::collections::{BTreeMap, HashSet};
 
 use name_match::{
     find_hangul_match, find_similar_node_by_title, normalize_for_match, rank_project_matches,
-    MatchField, OntologyIndex, SearchFilter, SearchNode, SearchProject, SimilarNodeCandidate,
-    DEFAULT_MIN_SCORE,
+    DocumentIndex, MatchField, OntologyIndex, SearchDocument, SearchFilter, SearchNode,
+    SearchProject, SimilarNodeCandidate, DEFAULT_MIN_SCORE,
 };
 use serde::Deserialize;
 
@@ -70,13 +71,34 @@ struct SimilarProbe {
 }
 
 #[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
 struct Corpus {
     nodes: Vec<CorpusNode>,
     projects: Vec<CorpusProject>,
     kinds: Vec<String>,
     texts: Vec<String>,
     queries: Vec<CorpusQuery>,
+    /// Hangul inputs the general queries do not reach: emoji before a syllable, decomposed
+    /// names, half-width and conjoining jamo.
+    added_queries: Vec<CorpusQuery>,
     similar: Vec<SimilarProbe>,
+    documents: Vec<CorpusDocument>,
+    index_sets: Vec<FilterSet>,
+    document_sets: Vec<FilterSet>,
+}
+
+#[derive(Deserialize)]
+struct CorpusDocument {
+    slug: String,
+    path: String,
+    names: Vec<String>,
+}
+
+/// One keystroke of a tree filter and the positions TypeScript kept.
+#[derive(Deserialize)]
+struct FilterSet {
+    query: String,
+    matches: Vec<usize>,
 }
 
 fn corpus() -> Corpus {
@@ -137,98 +159,101 @@ fn text_of(texts: &[String], index: Option<usize>) -> Option<&str> {
     index.map(|index| texts.get(index).map_or("<missing text>", String::as_str))
 }
 
-#[test]
-fn every_captured_query_ranks_as_the_typescript_matcher_ranked_it() {
-    let corpus = corpus();
-    let index = OntologyIndex::new(&search_nodes(&corpus.nodes));
-    let projects = search_projects(&corpus.projects);
-    let mut differing = Vec::new();
-    for (position, case) in corpus.queries.iter().enumerate() {
-        let filter = SearchFilter {
-            kinds: case.kinds.iter().flatten().cloned().collect::<HashSet<_>>(),
-            project_ids: case.project_ids.iter().flatten().cloned().collect(),
-        };
-        let page = index.search(&case.query, RESULT_LIMIT, &filter);
-        let rows: Vec<(usize, u8, Option<u8>, Option<&str>)> = page
-            .hits
-            .iter()
-            .map(|hit| {
-                (
-                    hit.node,
-                    hit.score,
-                    hit.matched
-                        .as_ref()
-                        .map(|evidence| field_code(evidence.field)),
-                    hit.matched.as_ref().map(|evidence| evidence.text.as_str()),
-                )
-            })
-            .collect();
-        let expected_rows: Vec<(usize, u8, Option<u8>, Option<&str>)> = case
-            .rows
-            .iter()
-            .map(|&(node, score, field, text)| (node, score, field, text_of(&corpus.texts, text)))
-            .collect();
-        let expected_by_kind: BTreeMap<String, usize> = case
-            .by_kind
-            .iter()
-            .map(|&(kind, count)| (corpus.kinds[kind].clone(), count))
-            .collect();
+/// The difference between this crate's answers to one query and TypeScript's, if any.
+fn difference(
+    corpus: &Corpus,
+    index: &OntologyIndex,
+    projects: &[SearchProject],
+    case: &CorpusQuery,
+) -> Option<String> {
+    let filter = SearchFilter {
+        kinds: case.kinds.iter().flatten().cloned().collect::<HashSet<_>>(),
+        project_ids: case.project_ids.iter().flatten().cloned().collect(),
+    };
+    let page = index.search(&case.query, RESULT_LIMIT, &filter);
+    let rows: Vec<(usize, u8, Option<u8>, Option<&str>)> = page
+        .hits
+        .iter()
+        .map(|hit| {
+            (
+                hit.node,
+                hit.score,
+                hit.matched
+                    .as_ref()
+                    .map(|evidence| field_code(evidence.field)),
+                hit.matched.as_ref().map(|evidence| evidence.text.as_str()),
+            )
+        })
+        .collect();
+    let expected_rows: Vec<(usize, u8, Option<u8>, Option<&str>)> = case
+        .rows
+        .iter()
+        .map(|&(node, score, field, text)| (node, score, field, text_of(&corpus.texts, text)))
+        .collect();
+    let expected_by_kind: BTreeMap<String, usize> = case
+        .by_kind
+        .iter()
+        .map(|&(kind, count)| {
+            let kind = corpus
+                .kinds
+                .get(kind)
+                .map_or("<missing kind>", String::as_str);
+            (kind.to_string(), count)
+        })
+        .collect();
 
-        let ranked = rank_project_matches(&projects, &case.query);
-        let project_rows: Vec<(usize, u8, Option<u8>, Option<&str>)> = ranked
-            .iter()
-            .take(RESULT_LIMIT)
-            .map(|found| {
-                (
-                    found.project,
-                    found.score,
-                    Some(field_code(found.field)),
-                    Some(found.text.as_str()),
-                )
-            })
-            .collect();
-        let expected_project_rows: Vec<(usize, u8, Option<u8>, Option<&str>)> = case
-            .project_rows
-            .iter()
-            .map(|&(project, score, field, text)| {
-                (project, score, field, text_of(&corpus.texts, text))
-            })
-            .collect();
-        // An empty query lists projects by date in the app: an order, not a match.
-        let projects_agree = if normalize_for_match(&case.query).is_empty() {
-            ranked.is_empty()
-        } else {
-            project_rows == expected_project_rows && ranked.len() == case.project_total
-        };
+    let ranked = rank_project_matches(projects, &case.query);
+    let project_rows: Vec<(usize, u8, Option<u8>, Option<&str>)> = ranked
+        .iter()
+        .take(RESULT_LIMIT)
+        .map(|found| {
+            (
+                found.project,
+                found.score,
+                Some(field_code(found.field)),
+                Some(found.text.as_str()),
+            )
+        })
+        .collect();
+    let expected_project_rows: Vec<(usize, u8, Option<u8>, Option<&str>)> = case
+        .project_rows
+        .iter()
+        .map(|&(project, score, field, text)| (project, score, field, text_of(&corpus.texts, text)))
+        .collect();
+    // An empty query lists projects by date in the app: an order, not a match.
+    let projects_agree = if normalize_for_match(&case.query).is_empty() {
+        ranked.is_empty()
+    } else {
+        project_rows == expected_project_rows && ranked.len() == case.project_total
+    };
 
-        let range_agrees = match case.haystack {
-            None => true,
-            Some(haystack) => {
-                find_hangul_match(&corpus.texts[haystack], &case.query)
-                    .map(|range| (range.start, range.end))
-                    == case.range
-            }
-        };
-
-        if rows != expected_rows
-            || page.total != case.total
-            || page.total_by_kind != expected_by_kind
-            || !projects_agree
-            || !range_agrees
-        {
-            differing.push(format!(
-                "query {position} {:?}: rows {:?} expected {:?}; total {} expected {}; projects agree {projects_agree}; range agrees {range_agrees}",
-                case.query, rows, expected_rows, page.total, case.total
-            ));
+    let range_agrees = match case.haystack {
+        None => true,
+        Some(haystack) => {
+            let text = corpus.texts.get(haystack).map_or("", String::as_str);
+            find_hangul_match(text, &case.query).map(|range| (range.start, range.end)) == case.range
         }
-    }
-    let equal = corpus.queries.len() - differing.len();
-    println!("{equal} of {} queries equal", corpus.queries.len());
+    };
+
+    let agrees = rows == expected_rows
+        && page.total == case.total
+        && page.total_by_kind == expected_by_kind
+        && projects_agree
+        && range_agrees;
+    (!agrees).then(|| {
+        format!(
+            "{:?}: rows {:?} expected {:?}; total {} expected {}; projects agree {projects_agree}; range agrees {range_agrees}",
+            case.query, rows, expected_rows, page.total, case.total
+        )
+    })
+}
+
+fn assert_all_agree(section: &str, count: usize, differing: &[String]) {
+    println!("{section}: {} of {count} equal", count - differing.len());
     assert!(
         differing.is_empty(),
-        "{} of {} queries differ:\n{}",
+        "{section}: {} of {count} differ:\n{}",
         differing.len(),
-        corpus.queries.len(),
         differing
             .iter()
             .take(20)
@@ -236,6 +261,76 @@ fn every_captured_query_ranks_as_the_typescript_matcher_ranked_it() {
             .collect::<Vec<_>>()
             .join("\n")
     );
+}
+
+#[test]
+fn every_captured_query_ranks_as_the_typescript_matcher_ranked_it() {
+    let corpus = corpus();
+    let index = OntologyIndex::new(&search_nodes(&corpus.nodes));
+    let projects = search_projects(&corpus.projects);
+    for (section, cases) in [
+        ("queries", &corpus.queries),
+        ("added Hangul inputs", &corpus.added_queries),
+    ] {
+        let differing: Vec<String> = cases
+            .iter()
+            .filter_map(|case| difference(&corpus, &index, &projects, case))
+            .collect();
+        assert_all_agree(section, cases.len(), &differing);
+    }
+}
+
+fn kept(flags: &[bool]) -> Vec<usize> {
+    flags
+        .iter()
+        .enumerate()
+        .filter_map(|(position, &kept)| kept.then_some(position))
+        .collect()
+}
+
+#[test]
+fn every_index_filter_keeps_the_concepts_the_typescript_filter_kept() {
+    let corpus = corpus();
+    let index = OntologyIndex::new(&search_nodes(&corpus.nodes));
+    let differing: Vec<String> = corpus
+        .index_sets
+        .iter()
+        .filter_map(|set| {
+            let found = kept(
+                &index
+                    .name_or_id_matches_until(&set.query, || false)
+                    .unwrap(),
+            );
+            (found != set.matches)
+                .then(|| format!("{:?}: {found:?} expected {:?}", set.query, set.matches))
+        })
+        .collect();
+    assert_all_agree("INDEX sets", corpus.index_sets.len(), &differing);
+}
+
+#[test]
+fn every_documents_filter_keeps_the_documents_the_typescript_filter_kept() {
+    let corpus = corpus();
+    let documents: Vec<SearchDocument> = corpus
+        .documents
+        .iter()
+        .map(|document| SearchDocument {
+            slug: document.slug.clone(),
+            path: document.path.clone(),
+            names: document.names.clone(),
+        })
+        .collect();
+    let documents = DocumentIndex::new(&documents);
+    let differing: Vec<String> = corpus
+        .document_sets
+        .iter()
+        .filter_map(|set| {
+            let found = kept(&documents.matches_until(&set.query, || false).unwrap());
+            (found != set.matches)
+                .then(|| format!("{:?}: {found:?} expected {:?}", set.query, set.matches))
+        })
+        .collect();
+    assert_all_agree("documents sets", corpus.document_sets.len(), &differing);
 }
 
 #[test]
@@ -268,10 +363,5 @@ fn every_near_title_probe_finds_what_the_typescript_check_found() {
             ));
         }
     }
-    assert!(
-        differing.is_empty(),
-        "{} probes differ:\n{}",
-        differing.len(),
-        differing.join("\n")
-    );
+    assert_all_agree("near-title probes", corpus.similar.len(), &differing);
 }

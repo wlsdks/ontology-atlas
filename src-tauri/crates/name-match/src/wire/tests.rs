@@ -1,0 +1,176 @@
+use std::collections::HashSet;
+
+use super::*;
+use crate::SearchFilter;
+
+fn graph() -> GraphSnapshot {
+    GraphSnapshot {
+        node_ids: vec![
+            "capability:order".into(),
+            "unknown:settlement".into(),
+            "glossary:ledger".into(),
+        ],
+        node_kinds: vec![NodeKind::Capability, NodeKind::Unknown, NodeKind::Other],
+        node_names: vec![
+            vec!["Order flow".into(), "\u{c8fc}\u{bb38}".into()],
+            vec!["Settlement".into()],
+            vec!["Ledger term".into()],
+        ],
+        node_summaries: vec!["Takes the order".into(), String::new(), String::new()],
+        node_projects: vec![vec![0], Vec::new(), Vec::new()],
+        project_ids: vec!["shop".into()],
+        document_slugs: vec!["capabilities/order-flow".into(), "notes/ledger".into()],
+        document_paths: vec![
+            "capabilities/order-flow.md".into(),
+            "notes/ledger.md".into(),
+        ],
+        document_names: vec![vec!["Order flow".into()], vec!["Ledger".into()]],
+    }
+}
+
+fn ask_search(query: &str, kinds: &[&str]) -> Ask {
+    Ask::Search {
+        query: query.into(),
+        filter: SearchFilter {
+            kinds: kinds
+                .iter()
+                .map(|kind| kind.to_string())
+                .collect::<HashSet<_>>(),
+            ..SearchFilter::default()
+        },
+        limit: 20,
+    }
+}
+
+#[test]
+fn the_unknown_kind_is_its_own_filter() {
+    let prepared = PreparedSnapshot::new(&graph());
+    let Ok(Answer::Search(page)) = answer(&prepared, &ask_search("settle", &["unknown"]), || false)
+    else {
+        panic!("a search answers a page");
+    };
+    assert_eq!(page.hits.first().map(|hit| hit.node), Some(1));
+    assert_eq!(page.total_by_kind.get("unknown"), Some(&1));
+}
+
+#[test]
+fn a_name_filter_answers_one_flag_per_entry_of_its_list() {
+    let prepared = PreparedSnapshot::new(&graph());
+    let filter = |list, query: &str| {
+        answer(
+            &prepared,
+            &Ask::NameFilter {
+                list,
+                query: query.into(),
+            },
+            || false,
+        )
+    };
+    // "takes" is only in a summary, which the INDEX rule never reads.
+    assert_eq!(
+        filter(NameList::Concepts, "takes"),
+        Ok(Answer::NameFilter(vec![false, false, false]))
+    );
+    assert_eq!(
+        filter(NameList::Concepts, "order"),
+        Ok(Answer::NameFilter(vec![true, false, false]))
+    );
+    assert_eq!(
+        filter(NameList::Concepts, ""),
+        Ok(Answer::NameFilter(vec![false, false, false]))
+    );
+    assert_eq!(
+        filter(NameList::Documents, "notes/"),
+        Ok(Answer::NameFilter(vec![false, true]))
+    );
+    assert_eq!(
+        filter(NameList::Documents, ""),
+        Ok(Answer::NameFilter(vec![true, true]))
+    );
+}
+
+#[test]
+fn a_near_title_compares_concepts_of_the_kind_asked_and_other_answers_nothing() {
+    let prepared = PreparedSnapshot::new(&graph());
+    let similar = |title: &str, kind| {
+        answer(
+            &prepared,
+            &Ask::SimilarTitle {
+                title: title.into(),
+                kind,
+            },
+            || false,
+        )
+    };
+    let Ok(Answer::SimilarTitle(Some(found))) = similar(" order FLOW", NodeKind::Capability) else {
+        panic!("an equal title of the same kind is found");
+    };
+    assert_eq!((found.candidate, found.score), (0, 1.0));
+    assert_eq!(
+        similar("Order flow", NodeKind::Domain),
+        Ok(Answer::SimilarTitle(None))
+    );
+    assert_eq!(
+        similar("Ledger term", NodeKind::Other),
+        Ok(Answer::SimilarTitle(None))
+    );
+}
+
+#[test]
+fn every_question_stops_when_its_caller_no_longer_wants_it() {
+    let prepared = PreparedSnapshot::new(&graph());
+    let asks = [
+        ask_search("order", &[]),
+        Ask::NameFilter {
+            list: NameList::Concepts,
+            query: "order".into(),
+        },
+        Ask::NameFilter {
+            list: NameList::Documents,
+            query: "order".into(),
+        },
+        Ask::SimilarTitle {
+            title: "Order".into(),
+            kind: NodeKind::Capability,
+        },
+        Ask::SimilarTitle {
+            title: "Order".into(),
+            kind: NodeKind::Other,
+        },
+    ];
+    for ask in &asks {
+        assert_eq!(answer(&prepared, ask, || true), Err(Stopped), "{ask:?}");
+    }
+}
+
+#[test]
+fn a_name_filter_reply_is_the_stamp_the_count_and_a_bit_per_entry() {
+    let flags = [true, false, false, true, false, false, false, false, true];
+    let reply = encode_name_filter_reply([3, 4, 5], &flags);
+    let mut expected = Vec::new();
+    for part in [3u32, 4, 5, 9] {
+        expected.extend(part.to_le_bytes());
+    }
+    expected.extend([0b0000_1001, 0b0000_0001]);
+    assert_eq!(reply, expected);
+    assert_eq!(encode_name_filter_reply([0, 0, 0], &[]).len(), 16);
+}
+
+#[test]
+fn bytes_alone_are_answered_and_malformed_bytes_are_refused() {
+    let mut body = vec![SNAPSHOT_FORMAT_VERSION];
+    body.extend([0u8; 16]);
+    assert_eq!(
+        answer_snapshot(&body, &ask_search("x", &[]), || false),
+        Ok(Answer::Search(SearchPage {
+            hits: Vec::new(),
+            total: 0,
+            total_by_kind: Default::default(),
+        }))
+    );
+    body.push(0);
+    assert_eq!(
+        answer_snapshot(&body, &ask_search("x", &[]), || false),
+        Err(WireError::Malformed)
+    );
+}
