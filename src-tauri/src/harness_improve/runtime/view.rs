@@ -166,16 +166,6 @@ pub(crate) fn build(store: &Store, root: &Path, supported: bool) -> ImproveState
         check_load.index_bytes + check_load.instruction_bytes
     };
     let loaded_bytes = loaded(&load);
-    let change = ledger
-        .checks
-        .first()
-        .map(|first| loaded_bytes as i64 - loaded(&first.load) as i64);
-    let delta: i64 = ledger
-        .keeps
-        .iter()
-        .filter(|keep| keep.undone_at_ms.is_none())
-        .map(|keep| keep.write.bytes_added as i64)
-        .sum();
 
     let sessions: Vec<_> = ledger.sessions.iter().filter(|row| !row.subagent).collect();
     let subagents = ledger.sessions.len() - sessions.len();
@@ -226,8 +216,6 @@ pub(crate) fn build(store: &Store, root: &Path, supported: bool) -> ImproveState
         kept,
         loaded_bytes,
         load,
-        change_bytes: change.filter(|change| *change < 0),
-        delta_bytes: Some(delta).filter(|delta| *delta < 0),
         read,
         memory_folders: repo
             .as_ref()

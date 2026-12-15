@@ -122,14 +122,3 @@ pub(super) fn weekly(
         figure_rule: FIGURE_RULE,
     }
 }
-
-/// `since.delta`: the sum of the Keep rows' byte deltas, kept changes only; `Some` only when
-/// negative, so never while every Keep adds bytes.
-pub fn since_delta(keeps: &[LedgerKeep]) -> Option<i64> {
-    let sum: i64 = keeps
-        .iter()
-        .filter(|keep| keep.undone_at_ms.is_none())
-        .map(|keep| i64::try_from(keep.write.bytes_added).unwrap_or(i64::MAX))
-        .fold(0_i64, i64::saturating_add);
-    (sum < 0).then_some(sum)
-}

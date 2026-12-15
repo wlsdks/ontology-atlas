@@ -46,3 +46,11 @@ export function askJobPrompt(job: JobRow, say: Say): string {
     commands: job.commands.map((command) => `$ ${visibleLine(command.written)}`).join('\n'),
   });
 }
+
+/** Stands for a tab in the drafted format, where a real tab would not show. */
+const TAB_WORD = '<TAB>';
+
+/** The draft that asks an agent to make the repository's pre-push write format 1. O(1). */
+export function askRecordPrompt(hookPath: string | null, say: Say): string {
+  return say('checks.push.askRecordPrompt', { hook: visibleLine(hookPath ?? 'pre-push'), tab: TAB_WORD });
+}
