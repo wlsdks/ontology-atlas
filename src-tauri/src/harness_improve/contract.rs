@@ -498,10 +498,6 @@ pub struct ImproveState {
     pub kept: Vec<KeptRow>,
     pub loaded_bytes: u64,
     pub load: SessionStartLoad,
-    /// Total change since the first check; `Some` only when negative.
-    pub change_bytes: Option<i64>,
-    /// Sum of Keep rows' byte deltas; `Some` only when negative.
-    pub delta_bytes: Option<i64>,
     pub read: ReadSummary,
     pub memory_folders: Vec<MemoryFolder>,
     /// One entry per file not read.

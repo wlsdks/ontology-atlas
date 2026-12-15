@@ -325,8 +325,6 @@ fn improve_state_round_trips_with_camel_case_names() {
         kept: vec![kept_row()],
         loaded_bytes: 34_000,
         load: load(),
-        change_bytes: Some(-120),
-        delta_bytes: None,
         read: ReadSummary {
             sessions: 12,
             subagents: 4,
@@ -376,8 +374,6 @@ fn improve_state_round_trips_with_camel_case_names() {
             "kept": [kept_row_wire()],
             "loadedBytes": 34000,
             "load": load_wire(),
-            "changeBytes": -120,
-            "deltaBytes": null,
             "read": {
                 "sessions": 12, "subagents": 4, "waitingSessions": 3, "waitingSubagents": 1,
                 "fromAtMs": 100, "toAtMs": 900,
