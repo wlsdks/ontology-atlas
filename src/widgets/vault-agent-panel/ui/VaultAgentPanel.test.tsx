@@ -6,20 +6,17 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import messages from '../../../../messages/ko.json';
 
-// The installed app's tool bridge: the real tool list, and no call answered (none is made here).
-vi.mock('@/shared/lib/llm-connection/tauri-vault-agent-tools', async () => {
-  const { bridgeToolsFromSurface } = await import('@/tests/helpers/vault-agent-bridge-tools');
-  return {
-    listVaultAgentTools: async () => bridgeToolsFromSurface(),
-    callVaultAgentTool: vi.fn(async () => null),
-    closeVaultAgentTools: vi.fn(async () => undefined),
-  };
-});
+// The installed app's tool bridge: no held write is applied here.
+vi.mock('@/shared/lib/llm-connection/tauri-vault-agent-tools', () => ({
+  applyHeldWrite: vi.fn(async () => null),
+  closeVaultAgentTools: vi.fn(async () => undefined),
+}));
 const secrets = vi.hoisted(() => ({ stored: true, listeners: new Set<() => void>() }));
 
-vi.mock('@/shared/lib/llm-connection/tauri-llm', () => ({
-  llmChat: vi.fn(async () => null),
-  llmChatErrorMessage: (error: unknown) => String(error),
+// The app's turn: nothing runs unless a test plays one.
+vi.mock('@/shared/lib/llm-connection/tauri-agent-turn', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/shared/lib/llm-connection/tauri-agent-turn')>()),
+  runAgentTurn: vi.fn(async () => null),
 }));
 
 vi.mock('@/shared/lib/llm-connection/tauri-secrets', () => ({
@@ -96,7 +93,7 @@ vi.mock("@tanstack/react-router", async (importOriginal) => {
   return { ...(await importOriginal<typeof import("@tanstack/react-router")>()), useNavigate: () => navigateRecorder({ push: (href: string) => navigation.pushed.push(href) }) };
 });
 
-import { llmChat } from '@/shared/lib/llm-connection/tauri-llm';
+import { runAgentTurn } from '@/shared/lib/llm-connection/tauri-agent-turn';
 import { VaultAgentPanel } from './VaultAgentPanel';
 
 beforeEach(() => {
@@ -290,8 +287,7 @@ describe('VaultAgentPanel', () => {
     // This slice's core contract. A chip calling the model would be a transmission
     // without consent, and it spends someone else's money (BYOK charges).
     loadQueueFolder();
-    const { llmChat } = await import('@/shared/lib/llm-connection/tauri-llm');
-    vi.mocked(llmChat).mockClear();
+    vi.mocked(runAgentTurn).mockClear();
 
     renderPanel({ insight: { nodes: [payNode], edges: [] } as never });
     fireEvent.click(await screen.findByTestId('agent-scope-accept'));
@@ -301,7 +297,7 @@ describe('VaultAgentPanel', () => {
 
     const input = screen.getByTestId('vault-agent-input') as HTMLTextAreaElement;
     expect(input.value).toBe(chipText);
-    expect(llmChat).not.toHaveBeenCalled();
+    expect(runAgentTurn).not.toHaveBeenCalled();
     // A chip survives being pressed — it is a stateless control, so pressing again seats it again.
     expect(screen.getAllByTestId('agent-first-words-chip').length).toBeGreaterThan(0);
   });
@@ -347,13 +343,12 @@ describe('VaultAgentPanel', () => {
   });
 
   it('the first words handed over from outside land in the input without sending', async () => {
-    const { llmChat } = await import('@/shared/lib/llm-connection/tauri-llm');
-    vi.mocked(llmChat).mockClear();
+    vi.mocked(runAgentTurn).mockClear();
     renderPanel({ prefillRequest: { text: '「환불」의 소속을 찾아 줘', nonce: 1 } });
     fireEvent.click(await screen.findByTestId('agent-scope-accept'));
     const input = screen.getByTestId('vault-agent-input') as HTMLTextAreaElement;
     expect(input.value).toBe('「환불」의 소속을 찾아 줘');
-    expect(llmChat).not.toHaveBeenCalled();
+    expect(runAgentTurn).not.toHaveBeenCalled();
   });
 
   it('with no progress the header subtitle stays as it was, since there is only one place for it', async () => {
@@ -423,16 +418,22 @@ describe('VaultAgentPanel', () => {
   });
 
   describe('an answer being written when the panel closes', () => {
-    const receipt = { status: 200, host: 'api.anthropic.com', durationMs: 1, loggedAt: '2026-11-24T00:00:00Z' };
     const ANSWER = '결제 처리는 두 규칙을 모두 지켜요.';
 
     async function startAnswer() {
       let finish!: () => void;
       let signal: AbortSignal | undefined;
-      vi.mocked(llmChat).mockReset().mockImplementation((args) => {
+      vi.mocked(runAgentTurn).mockReset().mockImplementation((args) => {
         signal = args.signal;
         return new Promise((resolve) => {
-          finish = () => resolve({ ...receipt, body: JSON.stringify({ content: [{ type: 'text', text: ANSWER }], stop_reason: 'end_turn' }) });
+          finish = () => {
+            void (async () => {
+              await args.onEvent({ seq: 1, kind: 'sent', roundsUsed: 1, sentChars: 10, auditCount: 1 });
+              await args.onEvent({ seq: 2, kind: 'text', paragraphs: [{ text: ANSWER, citations: [] }], grounding: 'unread', sources: [], nextStep: null });
+              await args.onEvent({ seq: 3, kind: 'done' });
+              resolve('ended');
+            })();
+          };
         });
       });
       const view = renderPanel();
@@ -440,7 +441,7 @@ describe('VaultAgentPanel', () => {
       const input = screen.getByTestId('vault-agent-input');
       fireEvent.change(input, { target: { value: '결제 처리의 규칙을 확인해 줘' } });
       fireEvent.keyDown(input, { key: 'Enter', keyCode: 13 });
-      await waitFor(() => expect(llmChat).toHaveBeenCalledTimes(1));
+      await waitFor(() => expect(runAgentTurn).toHaveBeenCalledTimes(1));
       return { view, finish: () => finish(), aborted: () => signal?.aborted ?? false };
     }
 
@@ -461,8 +462,7 @@ describe('VaultAgentPanel', () => {
   });
 
   it('holds every Enter that belongs to an IME composition and sends on the next plain Enter', async () => {
-    const { llmChat } = await import('@/shared/lib/llm-connection/tauri-llm');
-    vi.mocked(llmChat).mockClear();
+    vi.mocked(runAgentTurn).mockClear();
     renderPanel();
     fireEvent.click(await screen.findByTestId('agent-scope-accept'));
     const input = screen.getByTestId('vault-agent-input') as HTMLTextAreaElement;
@@ -473,10 +473,10 @@ describe('VaultAgentPanel', () => {
     fireEvent.compositionEnd(input, { data: '줘' });
     fireEvent.keyDown(input, { key: 'Enter', keyCode: 13 });
     expect(input.value).toBe('결제 처리의 정의를 채워 줘');
-    expect(llmChat).not.toHaveBeenCalled();
+    expect(runAgentTurn).not.toHaveBeenCalled();
 
     fireEvent.keyDown(input, { key: 'Enter', keyCode: 13 });
     expect(input.value).toBe('');
-    await waitFor(() => expect(llmChat).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(runAgentTurn).toHaveBeenCalledTimes(1));
   });
 });

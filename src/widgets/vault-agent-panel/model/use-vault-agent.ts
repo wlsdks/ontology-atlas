@@ -1,46 +1,39 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
 import { useLocalVault } from '@/entities/vault-session';
-import { atlasReadStaysInOpenedFolders, atlasWriteAppliesWithoutCard, bindsOpenedFolder } from '@/features/acp-session';
 import {
-  agentToolsFrom,
   buildSystemPrompt,
-  CONSTRUCTION_ROUND_CAP,
-  createMcpToolExecutor,
-  resolveProviderAdapter,
-  runTurn,
+  formatScreenContextBlock,
   startTurn,
   type AgentToolApproval,
   type AgentTurn,
-  type McpTool,
   type ScreenContextSnapshot,
+  type WaitingToolCall,
 } from '@/features/vault-agent';
 import {
   beginUndoTurn,
   closeUndoGroup,
   endUndoTurn,
   isAgentUndoAvailable,
-  isTrackedByUndo,
-  isUndoReady,
   noteUndoToolStarted,
 } from '@/shared/lib/agent-undo';
 import { readAskBeforeEveryWrite } from '@/shared/lib/preferences/agent-write-preferences';
-import { llmChat, llmChatErrorMessage } from '@/shared/lib/llm-connection/tauri-llm';
+import type { AgentTurnEvent } from '@/shared/lib/llm-connection/agent-turn-protocol';
+import { refuseGate, runAgentTurn } from '@/shared/lib/llm-connection/tauri-agent-turn';
+import { llmChatErrorMessage } from '@/shared/lib/llm-connection/tauri-llm';
 import type { ConnectionProvider } from '@/shared/lib/llm-connection/tauri-secrets';
-import {
-  callVaultAgentTool,
-  closeVaultAgentTools,
-  listVaultAgentTools,
-} from '@/shared/lib/llm-connection/tauri-vault-agent-tools';
+import { applyHeldWrite, closeVaultAgentTools } from '@/shared/lib/llm-connection/tauri-vault-agent-tools';
 
-import { writeTouchedPaths } from './write-touched-paths';
+import { endsTurn, foldTurnEvent, redrawsAfter, type VaultAgentNotices } from './turn-events';
+import { decideGate } from './write-gate';
 
 /**
- * The API-key agent's conversation. Its tools are the bundled MCP server's, reached through the
- * installed app, so it reads and writes the vault as Claude Code and Codex do. A turn takes its
- * undo snapshot before the first round trip; a write then applies at once when the ACP chat's
- * write policy lets it, Ask before every write is off and the snapshot was taken. Any other write
- * waits on one card at the end of the turn, which shows the exact text the person decides on.
+ * The API-key agent's conversation. The app runs each turn (`runAgentTurn`): it asks the model,
+ * runs the bundled MCP server's tools and records every send; this hook draws the turn's events
+ * and answers the gate before each tool call. A turn takes its undo snapshot before the first
+ * round trip; a write then applies at once when the ACP chat's write policy lets it, Ask before
+ * every write is off and the snapshot was taken. Any other write waits on one card at the end of
+ * the turn, which shows the exact text the person decides on.
  */
 
 /**
@@ -50,21 +43,6 @@ import { writeTouchedPaths } from './write-touched-paths';
 export interface AgentSessionSummary {
   concepts: number;
   relations: number;
-}
-
-interface VaultAgentNotices {
-  roundCap: string;
-  noToolCall: (args: { round: number; cap: number }) => string;
-  aborted: string;
-  networkFailed: string;
-  timedOut: string;
-  rateLimited: string;
-  rejected: string;
-  auditBlocked: string;
-  cloudModel: string;
-  cloudModelUnconfirmed: string;
-  providerRefused: string;
-  failed: string;
 }
 
 export interface UseVaultAgentArgs {
@@ -88,6 +66,11 @@ function countWrite(name: string, args: Record<string, unknown>): AgentSessionSu
 
 let approvalSequence = 0;
 
+/** A write the runner held, as the card shows it; Apply names it by the id the app holds it under. */
+function waitingCall(event: Extract<AgentTurnEvent, { kind: 'writeHeld' }>): WaitingToolCall {
+  return { id: event.heldId, name: event.name, args: event.args as Record<string, unknown>, shown: event.shown, shownKind: event.shownKind };
+}
+
 export function useVaultAgent(args: UseVaultAgentArgs) {
   const vault = useLocalVault();
   const [turns, setTurns] = useState<AgentTurn[]>([]);
@@ -98,7 +81,6 @@ export function useVaultAgent(args: UseVaultAgentArgs) {
   const abortRef = useRef<AbortController | null>(null);
   const generationRef = useRef(0);
   const applyLockRef = useRef(false);
-  const toolsRef = useRef<Promise<McpTool[] | null> | null>(null);
   // The undo store keys its restore points by conversation, and the app its tool server; Clear starts a new one.
   const [conversationId, setConversationId] = useState(() => crypto.randomUUID());
   /** Why this conversation's writes have no undo, when the snapshot could not be taken. */
@@ -144,21 +126,13 @@ export function useVaultAgent(args: UseVaultAgentArgs) {
     void closeVaultAgentTools(conversationId);
   }, [stop, resourceKey, conversationId]);
 
-  const tools = useCallback(() => {
-    toolsRef.current ??= listVaultAgentTools().catch(() => null);
-    return toolsRef.current;
-  }, []);
-
   const sendTurn = useCallback(
     async (text: string, { construction = false }: { construction?: boolean } = {}) => {
       const provider = args.provider;
       const vaultPath = args.vaultPath;
-      // Build from code is a long run of writes: a local runner skips the read-only audit's
-      // forced reads, and every provider gets more rounds.
-      const adapter = provider ? resolveProviderAdapter(provider, { construction }) : null;
       // A restored path alone has no vault to send to; the execution path re-checks what the UI gate
       // already shows.
-      if (!provider || !vaultPath || !adapter || abortRef.current || applyLockRef.current) return;
+      if (!provider || !vaultPath || abortRef.current || applyLockRef.current) return;
       const capturedResource = resourceKey;
       const generation = generationRef.current;
 
@@ -175,15 +149,20 @@ export function useVaultAgent(args: UseVaultAgentArgs) {
       const controller = new AbortController();
       abortRef.current = controller;
       const active = () => !controller.signal.aborted && abortRef.current === controller && resourceRef.current === capturedResource && generationRef.current === generation;
+      // The turn as its events have built it so far; the screen shows it from the last redraw on.
+      let folded = turn;
+      // A turn the panel no longer shows (after Clear or a vault change) is not in the list, so this draws nothing.
+      const publish = (next: AgentTurn) => {
+        setTurns((current) => current.map((existing) => (existing.id === next.id ? next : existing)));
+      };
       const undoTaken = { value: false };
-      let executor: ReturnType<typeof createMcpToolExecutor> | null = null;
+      const held: WaitingToolCall[] = [];
+      let writesSent = 0;
       let reason: AgentToolApproval['reason'] = 'policy';
 
-      // Everything below runs in try/finally: `runTurn` reaches the network and the app's bridge,
-      // any of which can reject, and a skipped reset would leave the panel "running" forever.
+      // Everything below runs in try/finally: the turn reaches the app's bridge, which can reject,
+      // and a skipped reset would leave the panel "running" forever.
       try {
-        const catalog = await tools();
-        if (!catalog) throw new Error('desktop_bridge_unavailable');
         // The snapshot comes before the model hears the request: a write without a card needs it.
         // The MCP server writes, not the app's write commands, so a write through the app during
         // the turn stays the person's (`writesThroughApp` off, as for a coding agent).
@@ -192,89 +171,60 @@ export function useVaultAgent(args: UseVaultAgentArgs) {
           undoTaken.value = begun.ready;
           setUndoUnavailable(begun.ready ? null : begun.reason);
         }
-        if (!active()) return;
+        if (!active()) throw new DOMException('The turn was stopped.', 'AbortError');
         const askEveryWrite = readAskBeforeEveryWrite();
-        executor = createMcpToolExecutor({
-          tools: catalog,
-          async call(name, toolArgs) {
-            if (!active()) throw new Error('turn_cancelled');
-            const reply = await callVaultAgentTool({ vaultPath, conversationId, name, arguments: toolArgs, agent: provider });
-            if (!reply) throw new Error('desktop_bridge_unavailable');
-            return reply;
+        folded = { ...folded, status: 'running' };
+        publish(folded);
+        const ran = await runAgentTurn({
+          signal: controller.signal,
+          turn: {
+            conversationId,
+            vaultPath,
+            provider,
+            baseUrl: args.localEndpoint?.baseUrl ?? null,
+            // The address path has no default model — only that computer knows what is installed on it.
+            model: args.localEndpoint?.model ?? null,
+            system: systemPrompt,
+            question: text,
+            screenContextBlock: formatScreenContextBlock(args.screenContext),
+            construction,
           },
-          async appliesWithoutCard(name, toolArgs) {
-            if (askEveryWrite) { reason = 'ask-every-write'; return false; }
-            if (!isUndoReady(conversationId)) { reason = 'undo-not-ready'; return false; }
-            if (!atlasWriteAppliesWithoutCard(name, toolArgs, vaultPath)) return false;
-            // Only files the store copies apply unasked; it decides by its own walk rules.
-            const paths = writeTouchedPaths(name, toolArgs);
-            return paths !== null && await isTrackedByUndo(vaultPath, paths);
-          },
-          mayPreview: (_name, toolArgs) => bindsOpenedFolder(toolArgs, vaultPath),
-          mayRead: (_name, toolArgs) => atlasReadStaysInOpenedFolders(toolArgs, vaultPath),
-          beforeWrite() { noteUndoToolStarted(conversationId); },
-          onWriteSent(name, toolArgs, reply) {
-            closeUndoGroup(conversationId);
-            if (!reply.isError) addToSummary(countWrite(name, toolArgs));
+          async onEvent(event) {
+            folded = foldTurnEvent(folded, event, args.notices);
+            if (event.kind === 'toolResult' && event.applied) {
+              closeUndoGroup(conversationId);
+              if (event.outcome !== 'error') addToSummary(countWrite(event.name, event.args as Record<string, unknown>));
+            }
+            if (event.kind === 'writeHeld') held.push(waitingCall(event));
+            // A turn's words and totals are drawn with the tool row that follows them, as they always were.
+            if (redrawsAfter(event) && (endsTurn(event) || active())) publish(folded);
+            if (event.kind !== 'toolCall' || event.gate === null) return;
+            if (!active()) return refuseGate(event);
+            const decision = await decideGate(event, { vaultPath, conversationId, askEveryWrite });
+            if (decision.heldBecause) reason = decision.heldBecause;
+            if (decision.answer.kind === 'write' && decision.answer.apply) {
+              noteUndoToolStarted(conversationId);
+              writesSent += 1;
+            }
+            return decision.answer;
           },
         });
-        const result = await runTurn(
-          {
-            adapter,
-            tools: agentToolsFrom(catalog),
-            ...(construction ? { roundCap: CONSTRUCTION_ROUND_CAP } : {}),
-            system: systemPrompt,
-            // The address path has no default model — only that computer knows what is
-            // installed on it. The name the user chose in settings arrives here.
-            model: args.localEndpoint?.model || adapter.defaultModel,
-            notices: args.notices,
-            execute: executor.execute,
-            async send({ body, scope, question, model }) {
-              if (!active()) throw new Error('turn_cancelled');
-              const echo = await llmChat({
-                signal: controller.signal,
-                provider,
-                vaultPath,
-                model,
-                question,
-                body,
-                scope,
-                baseUrl: args.localEndpoint?.baseUrl ?? null,
-              });
-              if (!echo) throw new Error('desktop_bridge_unavailable');
-              return echo;
-            },
-          },
-          turn,
-          {
-            signal: controller.signal,
-            onProgress: (next) => {
-              if (active()) setTurns((current) => current.map((existing) => (existing.id === next.id ? next : existing)));
-            },
-          },
-        );
-        setTurns((current) => current.map((existing) => (existing.id === result.turn.id ? result.turn : existing)));
-        if (active() && executor.waiting.length > 0) {
+        if (!ran) throw new Error('desktop_bridge_unavailable');
+        if (active() && held.length > 0) {
           approvalSequence += 1;
-          setApproval({ id: `approval-${approvalSequence}`, status: 'pending', calls: [...executor.waiting], reason });
+          setApproval({ id: `approval-${approvalSequence}`, status: 'pending', calls: held, reason });
         }
       } catch (error) {
         const cancelled = controller.signal.aborted || resourceRef.current !== capturedResource || generationRef.current !== generation;
         if (!cancelled) console.error('[vault-agent] turn failed', error);
-        setTurns((current) =>
-          current.map((existing) =>
-            existing.id === turn.id
-              ? {
-                  ...existing,
-                  status: cancelled ? 'aborted' : 'failed',
-                  events: [
-                    ...existing.events,
-                    { kind: 'notice', code: cancelled ? 'aborted' : 'failed', text: cancelled ? args.notices.aborted : args.notices.failed },
-                  ],
-                }
-              : existing,
-          ),
-        );
+        publish({
+          ...folded,
+          status: cancelled ? 'aborted' : 'failed',
+          events: [
+            ...folded.events,
+            { kind: 'notice', code: cancelled ? 'aborted' : 'failed', text: cancelled ? args.notices.aborted : args.notices.failed },
+          ],
+        });
       } finally {
         if (undoTaken.value) await endUndoTurn(conversationId).catch(() => undefined);
         if (abortRef.current === controller) {
@@ -285,15 +235,15 @@ export function useVaultAgent(args: UseVaultAgentArgs) {
         }
       }
       // The folder watch follows too; this makes the map current before the next question.
-      if (executor && executor.writesSent > 0) void vault.refresh();
+      if (writesSent > 0) void vault.refresh();
     },
-    [args, systemPrompt, resourceKey, conversationId, tools, addToSummary, vault],
+    [args, systemPrompt, resourceKey, conversationId, addToSummary, vault],
   );
   const send = useCallback((text: string) => sendTurn(text), [sendTurn]);
-  /** Build from code: one fixed request, run as an ordinary turn through the bridge. */
+  /** Build from code: one fixed request, run as an ordinary turn with more rounds. */
   const buildFromCode = useCallback((request: string) => sendTurn(request, { construction: true }), [sendTurn]);
 
-  /** Sends the card's calls, in order, exactly as shown, as one undo turn of their own. */
+  /** Sends the card's writes, in order, exactly as the app held them, as one undo turn of their own. */
   const apply = useCallback(async () => {
     const vaultPath = args.vaultPath;
     const provider = args.provider;
@@ -312,7 +262,7 @@ export function useVaultAgent(args: UseVaultAgentArgs) {
       }
       for (const call of current.calls) {
         noteUndoToolStarted(conversationId);
-        const reply = await callVaultAgentTool({ vaultPath, conversationId, name: call.name, arguments: call.args, agent: provider })
+        const reply = await applyHeldWrite({ vaultPath, conversationId, heldId: call.id, agent: provider })
           .catch((error: unknown) => ({ text: llmChatErrorMessage(error), isError: true }));
         closeUndoGroup(conversationId);
         if (!reply || reply.isError) failures.push({ id: call.id, text: reply?.text ?? 'desktop_bridge_unavailable' });

@@ -1,5 +1,3 @@
-import type { WaitingToolCall } from './agent-tools/mcp-tool-executor';
-
 /**
  * The vault agent's data shapes. `ProposedFileChange.before/after` is shared by the diff card
  * and the applier, or what the person saw is not what gets written.
@@ -85,6 +83,18 @@ export interface AgentProposal {
   appliedWithoutReview?: true;
   /** Nodes read this turn; a proposal editing another file gets a warning row, narrowing injection-laundered consent. */
   readNodesThisTurn: string[];
+}
+
+/** One write that waits for the person, with the exact text the card shows. */
+export interface WaitingToolCall {
+  /** The id the app holds the write under; Apply names it. */
+  id: string;
+  name: string;
+  /** What Apply sends: for a previewed tool, `confirm: true`. */
+  args: Record<string, unknown>;
+  /** The server's preview reply, or the arguments as sent. */
+  shown: string;
+  shownKind: 'preview' | 'arguments';
 }
 
 /**
