@@ -902,7 +902,6 @@
     "aria": "위키 보기",
     "title": "위키",
     "sources": "자료",
-    "sourcesCount": "자료 파일",
     "wiki": "위키",
     "wikiCount": "위키 문서"
   },
@@ -1098,7 +1097,6 @@
       "waitingTitle": "여기서 위키 문서를 쓸 자료",
       "nextEmpty": "여기에는 더 쓸 위키 문서가 없어요.",
       "unreadable": "여기서 읽을 수 없는 자료 {count, number}개",
-      "showInList": "목록에서 {count, number}개 모두 보기",
       "clear": "전체 자료 보기"
     },
     "recent": {
@@ -1209,27 +1207,5 @@
     },
     "reading": "위키 문서를 읽는 중 · 지금까지 {count, number}개",
     "pageGone": "{title} 문서가 wiki/에 더 없어요. 목록으로 돌아왔어요."
-  },
-  "wikiLog": {
-    "title": "기록",
-    "lede": "이 위키에 일어난 일을 최근 것부터 보여 줘요. 자료로 쓴 문서, 검사, 고친 일, 저장한 답이 여기 쌓여요.",
-    "meta": "wiki/_log.md와 wiki/answers/에서 읽어요 · {count, number}건",
-    "kind": {
-      "compile": "문서 씀",
-      "lint": "검사함",
-      "fix": "고침",
-      "answer": "답 저장"
-    },
-    "compiled": "자료 {sources, number}개 읽음 · 새 문서 {created, number}개 · 고친 문서 {revised, number}개",
-    "noChange": "자료 {sources, number}개 읽음 · 바뀐 문서 없음",
-    "answer": "위키에 저장한 답: {title}",
-    "byRound": "자동 점검 「{name}」",
-    "pageGone": "{name} (wiki/에 없음)",
-    "empty": "아직 이 위키에 일어난 일이 없어요. 자료로 문서를 쓰거나, 위키를 검사하거나, 답을 저장하면 여기에 한 줄씩 남아요.",
-    "unreadable": "wiki/_log.md를 읽지 못해 저장한 답만 보여 줘요. 파일 권한을 확인하세요. 읽을 수 있게 되면 목록이 바로 바뀌어요."
-  },
-  "sourcesIndex": {
-    "add": "자료 넣기",
-    "addBody": "자료는 그대로 둬요. Atlas가 읽고, 에이전트가 자료로 위키 문서를 써요."
   }
 }

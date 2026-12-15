@@ -15,7 +15,6 @@
   "conversationChosenCaption": "新对话使用 {agent}，文件夹上次的选择仍然优先",
   "notReadyCaption": "在这台电脑上尚未就绪，期间 Atlas 使用 {fallback}",
   "notReadyNoFallbackCaption": "在这台电脑上尚未就绪，也没有其他就绪的智能体",
-  "checkingCaption": "正在检查这台电脑上的智能体",
   "modelAutomaticCaption": "由智能体选择模型，文件夹上次的选择仍然优先",
   "modelChosenCaption": "{agent} 的新对话使用 {model}，文件夹上次的选择仍然优先",
   "modelUnknownCaption": "{agent} 完成第一次对话后，模型列表会显示在这里",

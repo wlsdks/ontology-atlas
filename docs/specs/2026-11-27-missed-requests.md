@@ -415,3 +415,6 @@ None. Placement in Workshop is decided above; reversing it means a rail entry wi
   bundled check has thresholds, and the web keys are gone. The sort was rerun with five kinds.
 - 2026-11-28: merged `#4016`; the exception is the eleventh, in
   `.claude/rules/surface-exceptions.md`, with its gate and platforms.
+- 2026-12-15: the `missedRequests` catalogue entries (`messages/<locale>/missedRequests.json`) were
+  removed because nothing read them; re-add them with the screen that reads them. The English stays
+  in this spec's copy table, plural forms shortened; all four locales are in Git at `2e3d503d9a`.
