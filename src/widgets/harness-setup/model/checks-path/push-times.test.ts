@@ -78,6 +78,16 @@ describe('parsePushTimes', () => {
     expect(pushes[0]!.lanes.map((lane) => lane.name)).toEqual(['unit']);
   });
 
+  it('caps a branch at 255 characters and a lane name at 64, rejecting the line past either', () => {
+    const push = (branch: string) => `push\t1797296400\tpass\t9\t${branch}\n`;
+    expect(parsePushTimes(push(`feat/${'b'.repeat(250)}`))[0]!.branches).toEqual([`feat/${'b'.repeat(250)}`]);
+    expect(parsePushTimes(push(`feat/${'b'.repeat(251)}`))).toEqual([]);
+    expect(parsePushTimes(push(`main feat/${'b'.repeat(251)}`))).toEqual([]);
+    const lane = (name: string) => parsePushTimes(`lane\t${name}\tpass\t3\n${push('main')}`)[0]!.lanes.map((run) => run.name);
+    expect(lane('한'.repeat(64))).toEqual(['한'.repeat(64)]);
+    expect(lane('한'.repeat(65))).toEqual([]);
+  });
+
   it('reads `-` as no branch and any cause other than proven or missing as none', () => {
     const [push] = parsePushTimes('lane\tfmt\tskip\t0\tlater\nlane\tlint\tpass\t2\tproven\npush\t1797296400\tpass\t1\t-\n');
     expect(push!.branches).toEqual([]);

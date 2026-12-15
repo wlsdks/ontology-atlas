@@ -129,9 +129,9 @@ fields separated by one tab, each line ending in `\n`.
   installed here. Any other word reads as no cause.
 - `push⇥<ended>⇥<outcome>⇥<seconds>⇥<branches>[⇥<budget>]`. Ended is Unix seconds. Outcome is `pass`
   or `fail`. Seconds is the whole hook's wait. Branches are the remote branch names the push
-  updates, without `refs/heads/`, separated by spaces, at most 5; `-` when it updates none (tags
-  only, or deletions). Git ref names hold no spaces, so the list is unambiguous. Budget is
-  optional, in seconds.
+  updates, without `refs/heads/`, each at most 255 characters, separated by spaces, at most 5; `-`
+  when it updates none (tags only, or deletions). Git ref names hold no spaces, so the list is
+  unambiguous. Budget is optional, in seconds.
 - **One push, one write.** The hook appends a push's lane lines and then its push line in one write,
   when it finishes. A push that ran no lane writes only its push line. An interrupted push, or one
   that exits before choosing lanes, writes nothing.

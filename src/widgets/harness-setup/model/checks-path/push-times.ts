@@ -18,6 +18,8 @@ export const RANGE_FROM = 2;
 /** Pushes Recent pushes lists. */
 export const RECENT_PUSHES = 10;
 const NAME_MAX = 64;
+/** Longer than any branch name a host keeps; a longer field is not one, and a page cannot show it. */
+const BRANCH_MAX = 255;
 const SECONDS_MAX = 86_400;
 const BRANCHES_MAX = 5;
 
@@ -107,6 +109,7 @@ function pushOf(fields: readonly string[], lanes: LaneRun[]): PushRun | null {
   if (outcome !== 'pass' && outcome !== 'fail') return null;
   const branches = branchesField === '-' ? [] : branchesField.split(' ').filter((branch) => branch.length > 0);
   if (branchesField !== '-' && (branches.length === 0 || branches.length > BRANCHES_MAX)) return null;
+  if (branches.some((branch) => [...branch].length > BRANCH_MAX)) return null;
   const budgetSeconds = budgetField === undefined ? null : secondsOf(budgetField);
   if (budgetField !== undefined && budgetSeconds === null) return null;
   return { endedMs: Number(ended) * 1000, outcome, seconds, branches, budgetSeconds, lanes };

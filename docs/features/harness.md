@@ -156,7 +156,7 @@ separated by one tab, each line ending in a newline:
 | Line | Fields |
 |---|---|
 | `lane` | name (1 to 64 characters, no tab), `pass`, `fail` or `skip`, seconds (0 to 86,400; 0 for a skip), and on a skip only an optional cause: `proven` (an earlier run passed on this same content) or `missing` (its tool is not installed here); any other word reads as no cause |
-| `push` | end time in Unix seconds, `pass` or `fail`, the whole hook's seconds, the remote branch names the push updates without `refs/heads/`, separated by spaces, at most 5, or `-` for none, and an optional budget in seconds |
+| `push` | end time in Unix seconds, `pass` or `fail`, the whole hook's seconds, the remote branch names the push updates without `refs/heads/` (each at most 255 characters), separated by spaces, at most 5, or `-` for none, and an optional budget in seconds |
 
 A hook appends one push's lane lines and then its push line in one write when it finishes; a push
 that ran no lane writes only its push line, an interrupted one writes nothing. Past 1,200 lines the
