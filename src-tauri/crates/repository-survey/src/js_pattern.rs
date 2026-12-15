@@ -13,8 +13,7 @@
 use regex::Regex;
 
 /// ECMAScript `WhiteSpace` and `LineTerminator`, as a class body.
-const SPACE: &str =
-    "\\t\\n\\x0B\\x0C\\r \\x{A0}\\x{1680}\\x{2000}-\\x{200A}\\x{2028}\\x{2029}\\x{202F}\\x{205F}\\x{3000}\\x{FEFF}";
+const SPACE: &str = "\\t\\n\\x0B\\x0C\\r \\x{A0}\\x{1680}\\x{2000}-\\x{200A}\\x{2028}\\x{2029}\\x{202F}\\x{205F}\\x{3000}\\x{FEFF}";
 const WORD: &str = "A-Za-z0-9_";
 /// The four ECMAScript line terminators, as a class body.
 const LINE_TERMINATORS: &str = "\\n\\r\\x{2028}\\x{2029}";

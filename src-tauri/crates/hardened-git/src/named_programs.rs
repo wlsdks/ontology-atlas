@@ -3,10 +3,10 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::{Arc, Mutex, OnceLock};
 
-use crate::pre_read::{read_config, ConfigEntry, Environment, Place};
+use crate::HardeningError;
+use crate::pre_read::{ConfigEntry, Environment, Place, read_config};
 use crate::program_keys::pattern;
 use crate::repository_files::{RepositoryFiles, Watched};
-use crate::HardeningError;
 
 /// What one read of the program keys may print.
 pub(crate) const CONFIG_OUTPUT_LIMIT: u64 = 1024 * 1024;
@@ -234,19 +234,19 @@ impl ReadRepository {
     /// The same for the repository around a folder, or for a folder outside any.
     pub(crate) fn at(place: &Place, environment: &Environment) -> Result<Self, HardeningError> {
         let mut known = None;
-        if let Some(entry) = kept().lock().ok().as_ref().and_then(|all| all.get(place)) {
-            if entry.files.is_still_here() {
-                if let Some((watched, programs)) = &entry.programs {
-                    if watched.is_unchanged() {
-                        return Ok(Self {
-                            files: Some(Arc::clone(&entry.files)),
-                            programs: Arc::clone(programs),
-                            names_none: entry.names_none,
-                        });
-                    }
-                }
-                known = Some(Arc::clone(&entry.files));
+        if let Some(entry) = kept().lock().ok().as_ref().and_then(|all| all.get(place))
+            && entry.files.is_still_here()
+        {
+            if let Some((watched, programs)) = &entry.programs
+                && watched.is_unchanged()
+            {
+                return Ok(Self {
+                    files: Some(Arc::clone(&entry.files)),
+                    programs: Arc::clone(programs),
+                    names_none: entry.names_none,
+                });
             }
+            known = Some(Arc::clone(&entry.files));
         }
         let files = match known {
             Some(files) => Some(files),

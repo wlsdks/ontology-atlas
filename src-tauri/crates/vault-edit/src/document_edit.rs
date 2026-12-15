@@ -39,7 +39,9 @@ impl KeyChange {
 /// Why a file cannot be edited by its lines.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum EditRefusal {
-    #[error("the frontmatter opens with --- and never closes, so no line of it can be changed safely. Close it with a --- line, then retry.")]
+    #[error(
+        "the frontmatter opens with --- and never closes, so no line of it can be changed safely. Close it with a --- line, then retry."
+    )]
     Unclosed,
 }
 

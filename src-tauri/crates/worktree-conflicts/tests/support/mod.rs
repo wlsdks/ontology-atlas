@@ -1,10 +1,13 @@
 //! Throwaway repositories with worktrees, and one read of them.
 #![allow(
     dead_code,
+    reason = "each test file that shares this module uses a different part of it"
+)]
+#![expect(
     clippy::disallowed_methods,
     clippy::disallowed_types,
     clippy::panic,
-    reason = "each test file uses a part, and a fixture writes files and runs the plain git"
+    reason = "a fixture writes files and runs the plain git"
 )]
 
 use std::ffi::OsString;
@@ -13,7 +16,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 
 use worktree_conflicts::{
-    read, Agent, Base, ConflictPair, Conflicts, Kept, Limits, Outcome, Request, TextRead,
+    Agent, Base, ConflictPair, Conflicts, Kept, Limits, Outcome, Request, TextRead, read,
 };
 
 pub const DAY_MS: i64 = 24 * 60 * 60 * 1000;

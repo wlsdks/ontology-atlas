@@ -6,7 +6,7 @@ use std::collections::{HashMap, HashSet};
 
 use confined_files::SourceFiles;
 
-use crate::breadth_map::{build_breadth_map, Survey, SurveyRequest};
+use crate::breadth_map::{Survey, SurveyRequest, build_breadth_map};
 use crate::survey_cache::SurveyAsked;
 use crate::survey_files::SurveyFiles;
 

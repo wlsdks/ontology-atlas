@@ -28,19 +28,19 @@ mod setting;
 mod source_document;
 
 pub use backlink_rewrite::{
-    containment_key_for, expected_modified, plan_redirect, KeptEntry, Redirect, RedirectPlan,
-    ReferrerUpdate, Rewrite,
+    KeptEntry, Redirect, RedirectPlan, ReferrerUpdate, Rewrite, containment_key_for,
+    expected_modified, plan_redirect,
 };
-pub use document_edit::{edit_frontmatter, new_file, replace_body, EditRefusal, KeyChange};
+pub use document_edit::{EditRefusal, KeyChange, edit_frontmatter, new_file, replace_body};
 pub use identity::{
-    check_identity_patch, check_node_identity, fill_missing_uid, merge_identity_history,
-    IdentityRefusal, MergeHistory, NodeUids,
+    IdentityRefusal, MergeHistory, NodeUids, check_identity_patch, check_node_identity,
+    fill_missing_uid, merge_identity_history,
 };
-pub use new_node::{array_defaults, new_node_fields, NewNode, CREATABLE_KINDS};
-pub use node_fields::{normalized_references, patched, stored_setting, FieldPatch, NodeFields};
+pub use new_node::{CREATABLE_KINDS, NewNode, array_defaults, new_node_fields};
+pub use node_fields::{FieldPatch, NodeFields, normalized_references, patched, stored_setting};
 pub use relation_keys::{
-    exists, key_patch, matching_note_keys, refs_for, relation_key, typed_containment,
-    without_target, NameResolver, WRITE_RELATION_TYPES,
+    NameResolver, WRITE_RELATION_TYPES, exists, key_patch, matching_note_keys, refs_for,
+    relation_key, typed_containment, without_target,
 };
 pub use reservation::reservation_in;
 pub use serialized_frontmatter::entry_text;

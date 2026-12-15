@@ -6,7 +6,7 @@ use confined_files::SourceRoot;
 
 use crate::path_policy::ignored_names;
 use crate::read_environment::ReadEnvironment;
-use crate::read_one::{read_one, CallBudget};
+use crate::read_one::{CallBudget, read_one};
 use crate::refusal_reason::RefusalReason;
 use crate::selector::{ReadTarget, SourceReadSelector};
 use crate::source_row::{AskedFor, SourceEvidence, SourceRow};
@@ -40,13 +40,13 @@ pub fn read_source_evidence(
                 .count(),
         };
         let mut row = read_one(&environment, selector, budget);
-        if let SourceRow::Read(read) = &row {
-            if evidence.total_returned_bytes + read.returned_bytes > AGGREGATE_TEXT_BYTES {
-                row = SourceRow::Omitted {
-                    asked: AskedFor::of(selector),
-                    reason: RefusalReason::AggregateTextBudget,
-                };
-            }
+        if let SourceRow::Read(read) = &row
+            && evidence.total_returned_bytes + read.returned_bytes > AGGREGATE_TEXT_BYTES
+        {
+            row = SourceRow::Omitted {
+                asked: AskedFor::of(selector),
+                reason: RefusalReason::AggregateTextBudget,
+            };
         }
         if let SourceRow::Read(read) = &row {
             evidence.total_returned_bytes += read.returned_bytes;

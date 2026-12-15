@@ -62,17 +62,19 @@ fn decode_single_quoted(text: &str) -> String {
 pub fn unquote(text: &str) -> String {
     let trimmed = trim(text);
     let mut characters = trimmed.chars();
-    if let (Some(first), Some(last)) = (characters.next(), trimmed.chars().next_back()) {
-        if is_quote(first) && first == last && trimmed.chars().count() >= 2 {
-            let inner = trimmed
-                .get(first.len_utf8()..trimmed.len() - last.len_utf8())
-                .unwrap_or_default();
-            return if first == '"' {
-                decode_double_quoted(inner)
-            } else {
-                decode_single_quoted(inner)
-            };
-        }
+    if let (Some(first), Some(last)) = (characters.next(), trimmed.chars().next_back())
+        && is_quote(first)
+        && first == last
+        && trimmed.chars().count() >= 2
+    {
+        let inner = trimmed
+            .get(first.len_utf8()..trimmed.len() - last.len_utf8())
+            .unwrap_or_default();
+        return if first == '"' {
+            decode_double_quoted(inner)
+        } else {
+            decode_single_quoted(inner)
+        };
     }
     let without_first = text.strip_prefix(is_quote).unwrap_or(text);
     without_first
@@ -86,10 +88,12 @@ pub fn unquote(text: &str) -> String {
 pub(super) fn parse_scalar(text: &str) -> Scalar {
     let trimmed = trim(text);
     let mut characters = trimmed.chars();
-    if let (Some(first), Some(last)) = (characters.next(), trimmed.chars().next_back()) {
-        if is_quote(first) && first == last && trimmed.chars().count() >= 2 {
-            return Scalar::Text(unquote(text));
-        }
+    if let (Some(first), Some(last)) = (characters.next(), trimmed.chars().next_back())
+        && is_quote(first)
+        && first == last
+        && trimmed.chars().count() >= 2
+    {
+        return Scalar::Text(unquote(text));
     }
     let value = unquote(text);
     if value == "true" {
@@ -98,10 +102,10 @@ pub(super) fn parse_scalar(text: &str) -> Scalar {
     if value == "false" {
         return Scalar::Bool(false);
     }
-    if !value.is_empty() {
-        if let Some(number) = to_number(&value) {
-            return Scalar::Number(number);
-        }
+    if !value.is_empty()
+        && let Some(number) = to_number(&value)
+    {
+        return Scalar::Number(number);
     }
     Scalar::Text(value)
 }

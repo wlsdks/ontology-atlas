@@ -7,13 +7,13 @@
 
 use std::collections::HashSet;
 
-use confined_files::{utf16_order, ConfinedPath, VaultRoot};
+use confined_files::{ConfinedPath, VaultRoot, utf16_order};
 use serde::Serialize;
 
 use crate::document::{Document, RawShape};
-use crate::reader_threads::{read_on_reader_threads, Reading};
+use crate::reader_threads::{Reading, read_on_reader_threads};
 use crate::schema::{REVIEW_NOTE_KEY, REVIEW_STATE_HUMAN_DECIDES, REVIEW_STATE_KEY};
-use crate::uncertainty_items::{uncertainty_items, UnknownState};
+use crate::uncertainty_items::{UnknownState, uncertainty_items};
 
 /// The folder of wiki pages, whose open questions are answered from sources, not code.
 const WIKI_FOLDER: &str = "wiki/";
@@ -227,10 +227,10 @@ fn paths_named(statement: &str) -> Vec<String> {
     let mut seen: HashSet<&str> = HashSet::new();
     let mut paths: Vec<String> = Vec::new();
     for token in statement.split('`').skip(1).step_by(2).take(closed_spans) {
-        if let Some(path) = repository_path(token) {
-            if seen.insert(path) {
-                paths.push(path.to_string());
-            }
+        if let Some(path) = repository_path(token)
+            && seen.insert(path)
+        {
+            paths.push(path.to_string());
         }
     }
     paths

@@ -1,12 +1,15 @@
-#![allow(clippy::unwrap_used, clippy::indexing_slicing, clippy::panic)]
+#![expect(
+    clippy::unwrap_used,
+    reason = "a helper outside a test fails the test that called it"
+)]
 
 mod common;
 
 use common::TempVault;
 use std::path::Path;
 use vault_index::{
-    sync, sync_changed, sync_listed, Check, Error, ListedFile, Progress, Searcher, Volume,
-    VAULT_NOTE_MAX_BYTES,
+    Check, Error, ListedFile, Progress, Searcher, VAULT_NOTE_MAX_BYTES, Volume, sync, sync_changed,
+    sync_listed,
 };
 
 fn plant(root: &Path, relative: &str, text: &str) {

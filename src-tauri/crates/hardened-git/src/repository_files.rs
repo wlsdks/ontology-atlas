@@ -10,10 +10,10 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
-use crate::direct_read::{is_surely_a_repository, read_whole, records_a_repository};
-use crate::pre_read::{pre_read, printed_path, read_up_to, Environment, Place};
-use crate::program_keys::may_hold_one;
 use crate::HardeningError;
+use crate::direct_read::{is_surely_a_repository, read_whole, records_a_repository};
+use crate::pre_read::{Environment, Place, pre_read, printed_path, read_up_to};
+use crate::program_keys::may_hold_one;
 
 /// A file written this lately may be written again without its stamp moving: file systems keep
 /// times as coarse as two seconds.

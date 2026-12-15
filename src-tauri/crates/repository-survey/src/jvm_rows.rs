@@ -22,7 +22,7 @@ use std::collections::{HashMap, HashSet};
 use answer_format::collation::compare_text;
 
 use crate::ability_row::{AbilityKind, AbilityRow};
-use crate::jvm_file_facts::{annotations_by_method, JvmAnnotation, JvmClass, JvmFileFacts};
+use crate::jvm_file_facts::{JvmAnnotation, JvmClass, JvmFileFacts, annotations_by_method};
 
 const FAMILY_SIZE: usize = 3;
 /// Supertype chains are followed this many levels up.
@@ -184,10 +184,10 @@ fn resource_base<'c>(
     if class.keyword == "interface" || !class.has_body {
         return None;
     }
-    if file.imports.jax_rs {
-        if let Some(path) = find_annotation(class, "Path") {
-            return Some((path.paths.clone(), path));
-        }
+    if file.imports.jax_rs
+        && let Some(path) = find_annotation(class, "Path")
+    {
+        return Some((path.paths.clone(), path));
     }
     let controller = class
         .annotations

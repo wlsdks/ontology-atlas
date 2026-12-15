@@ -11,28 +11,28 @@ mod stored_name_shapes;
 mod structure_readiness;
 
 pub use competency_answers::{
-    render_competency_answers, with_competency_section, RenderedAnswers,
-    COMPETENCY_ROW_WITNESSES_MAX,
+    COMPETENCY_ROW_WITNESSES_MAX, RenderedAnswers, render_competency_answers,
+    with_competency_section,
 };
 pub use competency_markdown::{
-    parse_competency_markdown, render_competency_markdown, AnswerRow, AnswerStatus, MarkdownFault,
-    RelationWitness, Witnesses,
+    AnswerRow, AnswerStatus, MarkdownFault, RelationWitness, Witnesses, parse_competency_markdown,
+    render_competency_markdown,
 };
 pub use meaning_assessment::{
-    derive_meaning_assessment, unresolved_competency_rows, Assessment, AssessmentInput,
-    CompetencyBlock, QuestionRow, SourceFacts, UnresolvedRow,
+    Assessment, AssessmentInput, CompetencyBlock, QuestionRow, SourceFacts, UnresolvedRow,
+    derive_meaning_assessment, unresolved_competency_rows,
 };
 pub use meaning_inventory::{
-    build_meaning_inventory, trusted_view_receipt, Inventory, InventoryInput, InventoryRelation,
-    InventoryUnavailable,
+    Inventory, InventoryInput, InventoryRelation, InventoryUnavailable, build_meaning_inventory,
+    trusted_view_receipt,
 };
 pub use meaning_questions::{
-    question_ids, Question, WitnessKind, ASSESSMENT_CONTRACT, COMPETENCY_CONTRACT,
-    COMPETENCY_EVALUATOR, QUESTIONS, RECEIPT_VERSION, WITNESS_INVENTORY_CONTRACT,
+    ASSESSMENT_CONTRACT, COMPETENCY_CONTRACT, COMPETENCY_EVALUATOR, QUESTIONS, Question,
+    RECEIPT_VERSION, WITNESS_INVENTORY_CONTRACT, WitnessKind, question_ids,
 };
 pub use meaning_receipt::{
-    body_digest, finalize_meaning_receipt, read_meaning_assessment, AssessedProject,
-    MeaningReceipt, ReceiptSubject, ReceiptWriteFailure, MEANING_STATE_RELATIVE_PATH,
+    AssessedProject, MEANING_STATE_RELATIVE_PATH, MeaningReceipt, ReceiptSubject,
+    ReceiptWriteFailure, body_digest, finalize_meaning_receipt, read_meaning_assessment,
 };
-pub use stored_name_shapes::{safe_graph_hash, safe_vault_slug, SLUG_MAX_UNITS};
-pub use structure_readiness::{structure_readiness, ValidationCounts};
+pub use stored_name_shapes::{SLUG_MAX_UNITS, safe_graph_hash, safe_vault_slug};
+pub use structure_readiness::{ValidationCounts, structure_readiness};

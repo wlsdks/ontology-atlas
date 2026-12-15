@@ -1,9 +1,8 @@
 //! The numbers `coverage` reports for a repository and a vault: how many abilities the survey
 //! lists, and how many a node, a title or a line of the project places, excludes or leaves out.
 
-#![allow(
+#![expect(
     clippy::disallowed_methods,
-    clippy::indexing_slicing,
     reason = "a test plants the repository and the vault the measure reads"
 )]
 

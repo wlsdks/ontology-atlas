@@ -12,7 +12,7 @@ use answer_format::whitespace::trim;
 use rayon::prelude::*;
 
 use crate::loaded_document::{FileReadError, LoadedDocument};
-use crate::reader_threads::{read_on_reader_threads, Reading};
+use crate::reader_threads::{Reading, read_on_reader_threads};
 use crate::search_needle::SearchNeedle;
 use crate::search_text::{folded, words};
 

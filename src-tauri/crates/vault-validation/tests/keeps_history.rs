@@ -1,7 +1,7 @@
 //! The history the validation keeps between calls follows the repository: kept while no commit
 //! lands, read again as soon as one does.
 
-#![allow(
+#![expect(
     clippy::disallowed_methods,
     clippy::disallowed_types,
     reason = "these tests start git and plant the files a repository holds"
@@ -14,7 +14,7 @@ use std::sync::Arc;
 use confined_files::ScanRoots;
 
 use hardened_git::{RepoPath, Repository};
-use source_scan::{Dating, WantedPath, DATING_WINDOW_COMMITS};
+use source_scan::{DATING_WINDOW_COMMITS, Dating, WantedPath};
 use vault_validation::KeptHistory;
 
 const NULL_DEVICE: &str = if cfg!(windows) { "NUL" } else { "/dev/null" };

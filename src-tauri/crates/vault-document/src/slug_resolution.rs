@@ -8,7 +8,7 @@ use confined_files::VaultRoot;
 use crate::frontmatter::Value;
 use crate::loaded_document::LoadedDocument;
 use crate::read_hints::Reference;
-use crate::reference_index::{tail_of, MatchedBy, ReferenceIndex, Resolution};
+use crate::reference_index::{MatchedBy, ReferenceIndex, Resolution, tail_of};
 
 /// A name that means more than one document, in the words an agent reads.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -86,7 +86,7 @@ pub fn resolve_uid<'a>(
             return Err(AmbiguousName(format!(
                 "Ambiguous permanent uid \"{uid}\" matches: {}. Run validate_vault and repair duplicate-uid errors before reading by uid.",
                 several.join(", ")
-            )))
+            )));
         }
     }
     let merged: Vec<&str> = documents
@@ -159,11 +159,7 @@ pub fn suggest_similar_slugs(
         }
         let candidate_tail = {
             let tail = tail_of(slug);
-            if tail.is_empty() {
-                slug
-            } else {
-                tail
-            }
+            if tail.is_empty() { slug } else { tail }
         }
         .to_lowercase();
         let lower_slug = slug.to_lowercase();

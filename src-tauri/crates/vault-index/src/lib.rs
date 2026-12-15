@@ -15,24 +15,24 @@ mod stamps;
 pub mod vectors;
 
 use lifecycle::{
-    clear_meta, create_index_dir, is_damage, lock_writer, open_reader, open_writer,
-    quick_check_passes, set_aside, write_meta, META_LAST_USED_MS, META_WRITING,
+    META_LAST_USED_MS, META_WRITING, clear_meta, create_index_dir, is_damage, lock_writer,
+    open_reader, open_writer, quick_check_passes, set_aside, write_meta,
 };
-use rusqlite::{params, Connection};
+use rusqlite::{Connection, params};
 use sha2::{Digest, Sha256};
-use stamps::{is_racy, now_ns, sha256, Sha};
+use stamps::{Sha, is_racy, now_ns, sha256};
 use std::collections::{HashMap, HashSet};
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
-use std::sync::mpsc::{sync_channel, Receiver};
+use std::sync::mpsc::{Receiver, sync_channel};
 use std::time::{Duration, Instant, SystemTime};
 
 pub use confined_files::VAULT_NOTE_MAX_BYTES;
 pub use lifecycle::Repair;
 pub use location::{
-    canonical_vault_root, index_dir, index_dir_override_honoured, indexes_root, vault_key,
-    INDEX_DIR_OVERRIDE_ENV,
+    INDEX_DIR_OVERRIDE_ENV, canonical_vault_root, index_dir, index_dir_override_honoured,
+    indexes_root, vault_key,
 };
 pub use search::{Found, Hit};
 pub use stamps::{Stamp, Volume};
@@ -660,14 +660,16 @@ fn index_work(
         for _ in 0..worker_count() {
             let sender = sender.clone();
             let next = &next;
-            scope.spawn(move || loop {
-                let slot = next.fetch_add(1, Ordering::Relaxed);
-                let Some(item) = work.get(slot) else { break };
-                if progress.cancelled() {
-                    break;
-                }
-                if sender.send(prepare(root, volume, item, slot)).is_err() {
-                    break;
+            scope.spawn(move || {
+                loop {
+                    let slot = next.fetch_add(1, Ordering::Relaxed);
+                    let Some(item) = work.get(slot) else { break };
+                    if progress.cancelled() {
+                        break;
+                    }
+                    if sender.send(prepare(root, volume, item, slot)).is_err() {
+                        break;
+                    }
                 }
             });
         }

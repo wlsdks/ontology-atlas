@@ -6,20 +6,20 @@
 use std::collections::{HashMap, HashSet};
 
 use project_source::{
-    is_gap_id, is_persistable_evidence_reference, is_persistable_path_witness,
-    parse_source_range_citation, SourceView,
+    SourceView, is_gap_id, is_persistable_evidence_reference, is_persistable_path_witness,
+    parse_source_range_citation,
 };
 use serde::Serialize;
 
 use crate::competency_markdown::{AnswerRow, AnswerStatus, RelationWitness};
-use crate::meaning_inventory::{relation_key, Inventory, InventoryRelation};
+use crate::meaning_inventory::{Inventory, InventoryRelation, relation_key};
 use crate::meaning_questions::{
     ASSESSMENT_CONTRACT, COMPETENCY_CONTRACT, COMPETENCY_EVALUATOR, QUESTIONS,
     WITNESS_INVENTORY_CONTRACT,
 };
 use crate::stored_name_shapes::{
-    inventory_entry_is_safe, safe_graph_hash, safe_measured_at, safe_opaque, safe_vault_slug,
-    PROJECT_SLUG_MAX_UNITS, SLUG_MAX_UNITS,
+    PROJECT_SLUG_MAX_UNITS, SLUG_MAX_UNITS, inventory_entry_is_safe, safe_graph_hash,
+    safe_measured_at, safe_opaque, safe_vault_slug,
 };
 
 const SOURCE_STATUSES: [&str; 5] = [
@@ -667,7 +667,7 @@ fn action(id: &'static str) -> NextActionId {
 }
 
 /// A categorical assessment from versioned evidence receipts.
-#[allow(
+#[expect(
     clippy::too_many_lines,
     reason = "one ordered decision list: the first failing rule names the gap"
 )]
