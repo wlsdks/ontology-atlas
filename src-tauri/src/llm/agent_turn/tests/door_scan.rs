@@ -44,6 +44,7 @@ const ALLOWED_OUTSIDE: &[(&str, &str)] = &[
     ),
     ("notice.rs", "crate::llm::http::TIMED_OUT_PREFIX"),
     ("outbound.rs", "crate::llm::AUDIT_BLOCKED_PREFIX"),
+    ("outbound.rs", "crate::llm::host_of"),
     ("outbound.rs", "crate::llm::chat::AgentRoute"),
     ("outbound.rs", "crate::llm::chat::AuditScopeInput"),
     ("outbound.rs", "crate::llm::chat::CHAT_TIMEOUT"),

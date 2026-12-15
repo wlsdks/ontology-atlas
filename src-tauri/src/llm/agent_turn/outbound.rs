@@ -20,7 +20,7 @@ use crate::llm::chat::{
 use crate::llm::http::{self, Answer, Call, Failure, Stop};
 use crate::llm::local_endpoint::LOCAL_PROVIDER;
 use crate::llm::verify::Target;
-use crate::llm::AUDIT_BLOCKED_PREFIX;
+use crate::llm::{host_of, AUDIT_BLOCKED_PREFIX};
 use crate::llm_audit::{self, AuditOutcome, AuditReservation, AuditToolRef};
 
 /// How often a send that waits for another send on its vault looks again.
@@ -96,9 +96,11 @@ fn send_logged(
     outcome: LineOutcome,
 ) -> Sent {
     let started = Instant::now();
-    // The line names the bytes it was written for; any others are refused, and it says so.
-    let logged = std::str::from_utf8(call.body.unwrap_or_default())
-        .is_ok_and(|body| llm_audit::sha256_hex(body) == line.payload_sha256());
+    // The line names the host and the bytes it was written for; any others are refused, and the
+    // line says so.
+    let logged = host_of(call.url) == line.host()
+        && std::str::from_utf8(call.body.unwrap_or_default())
+            .is_ok_and(|body| llm_audit::sha256_hex(body) == line.payload_sha256());
     let answer = if logged {
         transport
             .post(&line, call, stop)

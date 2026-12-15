@@ -1390,3 +1390,36 @@ fn apply_refuses_a_held_write_named_from_another_conversation_or_vault() {
     assert_eq!(server_calls(&folder).len(), 1);
     close("apply-elsewhere", "c1");
 }
+
+#[test]
+fn a_call_to_another_host_than_its_line_is_not_sent() {
+    let folder = vault("line-host");
+    let logged = "http://127.0.0.1:11434/api/chat";
+    let body = r#"{"model":"qwen3:8b","messages":[]}"#;
+    let transport = CountingTransport(Default::default());
+    for (url, posts) in [
+        ("https://elsewhere.example/api/chat", 0),
+        ("http://127.0.0.1:11435/api/chat", 0),
+        ("http://127.0.0.1:11434/v1/other", 1),
+    ] {
+        let line = crate::llm_audit::reserve(&folder, crate::llm::chat::verify_draft(logged, body))
+            .unwrap();
+        let call = crate::llm::http::Call::post(url, body.as_bytes());
+        let sent = super::outbound::SEND_LOGGED(
+            line,
+            &call,
+            &transport,
+            crate::llm::http::Stop::Never,
+            crate::llm::chat::verify_outcome,
+        );
+        assert!(matches!(sent, Ok(Err(_))), "{url}");
+        assert_eq!(
+            transport.0.load(std::sync::atomic::Ordering::SeqCst),
+            posts,
+            "{url}"
+        );
+    }
+    assert!(audit_lines(&folder)
+        .iter()
+        .all(|line| line["outcome"] == "error" && line["host"] == "127.0.0.1:11434"));
+}
