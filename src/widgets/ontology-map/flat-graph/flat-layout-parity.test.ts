@@ -16,6 +16,7 @@ import { frozenVaultDerivation } from "@/tests/fixtures/map-vault/frozen-vault";
 import { MemoryVault } from "@/tests/helpers/memory-vault";
 
 import en from "../../../../messages/en.json";
+import { askLayoutProgramSync } from "../../../../scripts/design/look/layout-program.mjs";
 import { siteDataProgramPath, siteDataRefusal } from "../../../../scripts/packaging/build-site-data.mjs";
 import { generateScaleVault } from "../../../../scripts/perf/gen-scale-vault.mjs";
 import { buildDialModel } from "../dial/dial-model";
@@ -64,11 +65,6 @@ function runSiteData(args: readonly string[], input: Uint8Array): Buffer {
   if (run.error) throw run.error;
   if (run.status !== 0) throw new Error(`site-data ${args.join(" ")} exited ${run.status}: ${run.stderr.toString()}`);
   return run.stdout;
-}
-
-/** Stands in for `askLayoutProgramSync` of `scripts/design/look/layout-program.mjs` until that helper exists; replace it with the import then. */
-function askLayoutProgramSync(bytes: Uint8Array): Uint8Array {
-  return new Uint8Array(runSiteData(["layout"], bytes));
 }
 
 function cssValues(): Map<string, string> {
