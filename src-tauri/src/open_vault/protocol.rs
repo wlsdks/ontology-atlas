@@ -30,25 +30,28 @@ pub(crate) struct RequestStamp {
 }
 
 /// The requests a newer one of the same kind cancels. A request of one kind never cancels
-/// another kind, so typing never restarts the layout. Layouts and project rankings carry their
-/// own input and are numbered per window; the others per open.
+/// another kind, so typing never restarts the layout, and the INDEX filter and the documents tree
+/// filter, which can be on screen together, never cancel each other. Layouts and project rankings
+/// carry their own input and are numbered per window; the others per open.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "kebab-case")]
 pub(crate) enum RequestKind {
     Layout,
     Search,
-    NameFilter,
+    IndexFilter,
+    DocumentsFilter,
     SimilarTitle,
     Projects,
 }
 
 impl RequestKind {
     #[cfg(test)]
-    pub(crate) const ALL: [RequestKind; 5] = [
+    pub(crate) const ALL: [RequestKind; 6] = [
         RequestKind::Layout,
         RequestKind::Search,
-        RequestKind::NameFilter,
+        RequestKind::IndexFilter,
+        RequestKind::DocumentsFilter,
         RequestKind::SimilarTitle,
         RequestKind::Projects,
     ];

@@ -260,7 +260,7 @@ fn filter(
         query: query.into(),
     };
     let (snapshot, cancellation) =
-        vaults.begin_request("main", asked.stamp, RequestKind::NameFilter)?;
+        vaults.begin_request("main", asked.stamp, list.request_kind())?;
     filter_names(&snapshot, &asked, &cancellation)
 }
 
@@ -290,8 +290,10 @@ fn a_name_filter_answers_a_bit_per_concept_or_document_of_the_revision() {
     assert_eq!(flags_of(&by_path, stamp_of(identity, 3), 2), [false, true]);
 }
 
+/// The INDEX and the documents tree can be on screen together: a newer keystroke of one filter
+/// cancels its own older one, never the other filter's or a search.
 #[test]
-fn a_newer_name_filter_cancels_an_older_one_and_leaves_a_search_running() {
+fn a_newer_name_filter_cancels_an_older_one_of_its_list_only() {
     let vaults = OpenVaults::default();
     let identity = opened(&vaults, shop());
     let older = NameFilterRequest {
@@ -300,11 +302,16 @@ fn a_newer_name_filter_cancels_an_older_one_and_leaves_a_search_running() {
         query: "order".into(),
     };
     let (snapshot, older_cancellation) = vaults
-        .begin_request("main", older.stamp, RequestKind::NameFilter)
+        .begin_request("main", older.stamp, older.list.request_kind())
         .unwrap();
     let (_, search) = vaults
         .begin_request("main", stamp_of(identity, 1), RequestKind::Search)
         .unwrap();
+    filter(&vaults, identity, NameFilterList::Documents, "order", 2).unwrap();
+    assert!(
+        filter_names(&snapshot, &older, &older_cancellation).is_ok(),
+        "a documents filter cancelled the INDEX filter"
+    );
     filter(&vaults, identity, NameFilterList::Concepts, "shop", 2).unwrap();
     assert_eq!(
         filter_names(&snapshot, &older, &older_cancellation),

@@ -89,7 +89,9 @@ export function decodeNameFilterReply(bytes: Uint8Array): NameFilterReply {
 
 /**
  * One keystroke of the INDEX (`concepts`) or documents tree (`documents`) filter on the revision
- * `request.stamp` names. Rejects with an `OpenVaultError` code, or `no-runtime` outside the app.
+ * `request.stamp` names. Number it with `nextRequestNumber('index-filter')` or
+ * `nextRequestNumber('documents-filter')`: each filter cancels only its own older keystrokes.
+ * Rejects with an `OpenVaultError` code, or `no-runtime` outside the app.
  */
 export async function filterOpenVaultNames(request: NameFilterRequest): Promise<NameFilterReply> {
   if (!isTauri()) throw codedFailure('no-runtime');

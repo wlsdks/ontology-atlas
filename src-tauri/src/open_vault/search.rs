@@ -111,10 +111,21 @@ pub(crate) enum NameFilterList {
     Documents,
 }
 
+impl NameFilterList {
+    /// Each list's filter has its own kind, numbered on its own (`nextRequestNumber`).
+    pub(crate) fn request_kind(self) -> RequestKind {
+        match self {
+            NameFilterList::Concepts => RequestKind::IndexFilter,
+            NameFilterList::Documents => RequestKind::DocumentsFilter,
+        }
+    }
+}
+
 /// One keystroke of a tree filter. The reply is bytes: the stamp as three `u32` LE, a `u32`
 /// entry count, then one bit per entry of the list, lowest bit first. A concept is kept by a
 /// name or its id slug (an empty query keeps none); a document by a name, its slug or its path
-/// (an empty query keeps all).
+/// (an empty query keeps all). Numbered as an `index-filter` for the concepts and a
+/// `documents-filter` for the documents, so one filter never cancels the other.
 #[derive(Debug, Clone, Deserialize)]
 #[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
@@ -477,7 +488,7 @@ pub(crate) async fn open_vault_name_filter<R: tauri::Runtime>(
 ) -> Result<Response, String> {
     bounded(&request.query)?;
     let (snapshot, cancellation) =
-        state.begin_request(webview.label(), request.stamp, RequestKind::NameFilter)?;
+        state.begin_request(webview.label(), request.stamp, request.list.request_kind())?;
     let reply = run_on(Pool::Search, move || {
         filter_names(&snapshot, &request, &cancellation)
     })

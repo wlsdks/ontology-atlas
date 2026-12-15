@@ -11,7 +11,8 @@ use super::protocol::{OpenVaultError, RequestKind};
 pub(crate) struct RequestRegistry {
     latest_layout: AtomicU32,
     latest_search: AtomicU32,
-    latest_name_filter: AtomicU32,
+    latest_index_filter: AtomicU32,
+    latest_documents_filter: AtomicU32,
     latest_similar_title: AtomicU32,
     latest_projects: AtomicU32,
     /// Set when the window opens another folder or closes: every job of this open is outdated.
@@ -47,7 +48,8 @@ impl RequestRegistry {
         match kind {
             RequestKind::Layout => &self.latest_layout,
             RequestKind::Search => &self.latest_search,
-            RequestKind::NameFilter => &self.latest_name_filter,
+            RequestKind::IndexFilter => &self.latest_index_filter,
+            RequestKind::DocumentsFilter => &self.latest_documents_filter,
             RequestKind::SimilarTitle => &self.latest_similar_title,
             RequestKind::Projects => &self.latest_projects,
         }

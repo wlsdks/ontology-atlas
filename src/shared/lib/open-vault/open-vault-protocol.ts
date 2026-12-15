@@ -20,10 +20,11 @@ export type RequestStamp = { openId: number, revision: number, request: number, 
 
 /**
  * The requests a newer one of the same kind cancels. A request of one kind never cancels
- * another kind, so typing never restarts the layout. Layouts and project rankings carry their
- * own input and are numbered per window; the others per open.
+ * another kind, so typing never restarts the layout, and the INDEX filter and the documents tree
+ * filter, which can be on screen together, never cancel each other. Layouts and project rankings
+ * carry their own input and are numbered per window; the others per open.
  */
-export type RequestKind = "layout" | "search" | "name-filter" | "similar-title" | "projects";
+export type RequestKind = "layout" | "search" | "index-filter" | "documents-filter" | "similar-title" | "projects";
 
 /**
  * Every way an open-folder command fails. A command rejects with the code alone, which the
@@ -119,7 +120,8 @@ export type NameFilterList = "concepts" | "documents";
  * One keystroke of a tree filter. The reply is bytes: the stamp as three `u32` LE, a `u32`
  * entry count, then one bit per entry of the list, lowest bit first. A concept is kept by a
  * name or its id slug (an empty query keeps none); a document by a name, its slug or its path
- * (an empty query keeps all).
+ * (an empty query keeps all). Numbered as an `index-filter` for the concepts and a
+ * `documents-filter` for the documents, so one filter never cancels the other.
  */
 export type NameFilterRequest = { stamp: RequestStamp, list: NameFilterList,
 /**

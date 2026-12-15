@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
 use super::protocol::{OpenVaultError, OpenVaultIdentity, RequestKind, RequestStamp};
+use super::search::NameFilterList;
 use super::snapshot::{GraphSnapshot, NodeKind, SnapshotMessage};
 use super::OpenVaults;
 
@@ -122,6 +123,33 @@ fn a_newer_request_cancels_an_older_one_of_its_own_kind_only() {
             );
         }
     }
+    // The two tree filters can be on screen together, so they must never share a kind.
+    assert_ne!(
+        NameFilterList::Concepts.request_kind(),
+        NameFilterList::Documents.request_kind(),
+        "the INDEX filter and the documents filter share a kind"
+    );
+    let vaults = OpenVaults::default();
+    let open = send(&vaults, "main", 0, 1).unwrap();
+    let (_, index) = vaults
+        .begin_request(
+            "main",
+            stamp(open, 1),
+            NameFilterList::Concepts.request_kind(),
+        )
+        .unwrap();
+    let (_, documents) = vaults
+        .begin_request(
+            "main",
+            stamp(open, 2),
+            NameFilterList::Documents.request_kind(),
+        )
+        .unwrap();
+    assert!(
+        !index.is_cancelled(),
+        "a documents filter cancelled the INDEX filter"
+    );
+    assert!(!documents.is_cancelled());
 }
 
 /// Project rankings have no open: each window numbers its own, and a closed window's numbers go.
