@@ -604,6 +604,72 @@ describe('focused checks --slice', () => {
   });
 });
 
+describe('focused checks --run prepares the site-data program for browser specs', () => {
+  const BUILD = 'node scripts/packaging/build-site-data.mjs';
+  const SPEC_A = 'pnpm exec playwright test tests/e2e/a.spec.ts';
+  const SPEC_B = 'PLAYWRIGHT_STATIC=1 pnpm exec playwright test tests/e2e/b.spec.ts';
+  const NOT_BUILT = `src-tauri/target/release/site-data is not built; run \`${BUILD}\``;
+
+  function play(commands, { refusal = NOT_BUILT, failing = [], keepGoing = false } = {}) {
+    const ran = [], output = [], asked = [];
+    const code = runFocusedChecks({
+      commands: commands.map((command) => ({ command })),
+      cwd: '/checkout',
+      stdout: { write: (text) => output.push(text) },
+      spawn(command) { ran.push(command); return { status: failing.includes(command) ? 1 : 0 }; },
+      siteDataRefusal(root) { asked.push(root); return refusal; },
+      keepGoing,
+    });
+    return { code, ran, asked, output: output.join('') };
+  }
+
+  it('builds the missing program once before the first browser spec, however many run', () => {
+    const run = play([SPEC_A, 'pnpm lint', SPEC_B]);
+    assert.equal(run.code, 0);
+    assert.deepEqual(run.ran, ['pnpm lint', BUILD, SPEC_A, SPEC_B]);
+    assert.deepEqual(run.asked, ['/checkout']);
+  });
+
+  it('spends no build when the program is as new as its sources', () => {
+    const run = play([SPEC_A, 'pnpm lint'], { refusal: null });
+    assert.deepEqual(run.ran, ['pnpm lint', SPEC_A]);
+  });
+
+  it('never asks about the program for a run without browser specs, or one stopped before them', () => {
+    const none = play(['pnpm lint', 'pnpm test:design']);
+    assert.deepEqual(none.ran, ['pnpm lint', 'pnpm test:design']);
+    assert.deepEqual(none.asked, []);
+    const stopped = play(['pnpm lint', SPEC_A], { failing: ['pnpm lint'] });
+    assert.deepEqual(stopped.ran, ['pnpm lint']);
+    assert.deepEqual(stopped.asked, []);
+  });
+
+  it('runs no browser spec after a failed build and names the build command as the failure', () => {
+    for (const keepGoing of [false, true]) {
+      const run = play([SPEC_A, SPEC_B], { failing: [BUILD], keepGoing });
+      assert.equal(run.code, 1);
+      assert.deepEqual(run.ran, [BUILD], `keepGoing ${keepGoing}`);
+      assert.match(run.output, /could not build the site-data program the browser specs need/);
+      assert.match(run.output, /failed:\n {2}node scripts\/packaging\/build-site-data\.mjs\n/);
+    }
+  });
+
+  it('lists the build a copied browser spec needs only while the program is not ready', () => {
+    const listing = (refusal) => {
+      const output = [];
+      runSuggestFocusedChecks({
+        argv: ['--', 'src/shared/lib/desktop-shell/desktop-shell.ts'],
+        stdout: { write: (text) => output.push(text) },
+        spawn() { return { status: 0, stdout: '' }; },
+        siteDataRefusal: () => refusal,
+      });
+      return output.join('');
+    };
+    assert.ok(listing(NOT_BUILT).includes(`the browser specs need the site-data program first: ${NOT_BUILT}`));
+    assert.doesNotMatch(listing(null), /site-data/);
+  });
+});
+
 describe('focused checks --run resumes, batches and keeps going', () => {
   const FILES = {
     'package.json': JSON.stringify({ scripts: { knip: 'node knip.mjs' } }),

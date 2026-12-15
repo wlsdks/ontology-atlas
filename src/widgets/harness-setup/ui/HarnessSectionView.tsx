@@ -512,6 +512,7 @@ export function HarnessSectionView({
         stage={checksStage}
         onStage={setChecksStage}
         onAskAgent={onAskAgent}
+        pushTimesRead={scopes?.pushTimes}
         say={say}
       />
     );

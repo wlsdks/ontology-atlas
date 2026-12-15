@@ -52,6 +52,7 @@ const LANE_SHARED_CHECKS = Object.freeze({ unit: [REACHED_UNIT_FILES] });
 export const SCRIPT_PROGRAMS = Object.freeze([
   { command: 'node scripts/packaging/build-site-data.mjs', runs: 'nothing' },
   { command: 'node scripts/ci/classify-change.mjs', runs: 'nothing' },
+  { command: 'node scripts/ci/prepush-times-record.mjs', runs: 'nothing' },
   { command: 'node scripts/ci/prepush-unit-plan.mjs', runs: REACHED_UNIT_FILES },
   { command: 'node scripts/ci/prepush-unit-record.mjs', runs: 'nothing' },
   { command: 'node scripts/ci/prune-superseded-caches.mjs', runs: 'nothing' },
