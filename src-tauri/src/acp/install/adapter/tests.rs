@@ -317,10 +317,8 @@ fn readiness_reaches_the_screen_under_its_serialized_name() {
 
 #[cfg(unix)]
 fn fake_npx(dir: &std::path::Path, body: &str) -> PathBuf {
-    use std::os::unix::fs::PermissionsExt;
     let program = dir.join("npx");
-    std::fs::write(&program, format!("#!/bin/sh\n{body}\n")).unwrap();
-    std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).unwrap();
+    crate::test_program::write_stand_in(&program, body);
     program
 }
 

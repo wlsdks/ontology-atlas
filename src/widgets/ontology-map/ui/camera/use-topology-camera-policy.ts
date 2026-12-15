@@ -45,6 +45,8 @@ interface ChromeWatch {
   observer: ResizeObserver;
   watched: Set<Element>;
   frame: number;
+  /** Listens on each watched element for the end of its own fade. */
+  onFadeEnd: (event: Event) => void;
 }
 
 /** Camera inset, dome fitting, and tween policy shared by frame and navigation owners. */
@@ -62,7 +64,8 @@ export function useTopologyCameraPolicy({
 
   /*
    * The chrome can change size between camera moments: the detail panel grows when its content
-   * arrives, the key wraps, INDEX folds while the agent dock is open. A size change re-measures
+   * arrives, the key wraps, INDEX folds while the agent dock is open. A chrome measured mid-fade
+   * counts by the opacity it had then, and its fade ends with no size change. Either re-measures
    * once, in the next frame, and asks for that frame: the name boxes in Flat, the side insets a
    * 3D title stands between otherwise. At rest nothing runs.
    */
@@ -70,7 +73,7 @@ export function useTopologyCameraPolicy({
     if (typeof ResizeObserver === "undefined") return;
     let watch = chromeWatchRef.current;
     if (!watch) {
-      const fresh: ChromeWatch = { observer: new ResizeObserver(() => {
+      const remeasure = () => {
         if (fresh.frame !== 0) return;
         fresh.frame = requestAnimationFrame(() => {
           fresh.frame = 0;
@@ -87,19 +90,36 @@ export function useTopologyCameraPolicy({
           }
           lastActiveMsRef.current = performance.now();
         });
-      }), watched: new Set(), frame: 0 };
+      };
+      // Only the element's own opacity decides whether it counts; a fade inside it bubbles here too.
+      const onFadeEnd = (event: Event) => {
+        if (event.target === event.currentTarget) remeasure();
+      };
+      const fresh: ChromeWatch = { observer: new ResizeObserver(remeasure), watched: new Set(), frame: 0, onFadeEnd };
       watch = chromeWatchRef.current = fresh;
     }
     const present = new Set(canvasElement.ownerDocument.querySelectorAll(NAME_CHROME_SELECTOR));
-    for (const domElement of watch.watched) if (!present.has(domElement)) watch.observer.unobserve(domElement);
-    for (const domElement of present) if (!watch.watched.has(domElement)) watch.observer.observe(domElement);
+    for (const domElement of watch.watched) {
+      if (present.has(domElement)) continue;
+      watch.observer.unobserve(domElement);
+      domElement.removeEventListener("animationend", watch.onFadeEnd);
+    }
+    for (const domElement of present) {
+      if (watch.watched.has(domElement)) continue;
+      watch.observer.observe(domElement);
+      domElement.addEventListener("animationend", watch.onFadeEnd);
+    }
     watch.watched = present;
   }, [canvasRef, lastActiveMsRef, panelInsetsRef, view3dRef]);
 
+  // React can clean up and rerun effects on a live map (its development build does at mount); a
+  // released watch kept here would observe nothing, so the next camera moment builds a new one.
   useEffect(() => () => {
     const watch = chromeWatchRef.current;
     if (!watch) return;
+    chromeWatchRef.current = null;
     watch.observer.disconnect();
+    for (const domElement of watch.watched) domElement.removeEventListener("animationend", watch.onFadeEnd);
     cancelAnimationFrame(watch.frame);
   }, []);
 

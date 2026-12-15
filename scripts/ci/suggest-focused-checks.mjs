@@ -11,7 +11,9 @@ import {
 } from '../lib/ci/check-passes.mjs';
 import { batchSteps, isGeneratorStep, orderSteps, stepTier } from '../lib/ci/check-steps.mjs';
 import { heavyCommandLine, leasePlan } from '../lib/heavy-slots.mjs';
+import { readTestReach } from '../lib/import-graph/test-reach.mjs';
 import { formatWorktreeOverlaps, worktreeOverlaps } from '../lib/landing/worktree-overlap.mjs';
+import { SITE_DATA_BUILD_COMMAND, siteDataRefusal as readSiteDataRefusal } from '../packaging/build-site-data.mjs';
 import { contentTree, proofFile, proofToRecord, recordProof, treeOf } from '../lib/ci/focused-checks-proof.mjs';
 
 import {
@@ -141,6 +143,56 @@ export function untrackedPathsForAdvisor(output) {
 }
 
 const PLAYWRIGHT_PREFIX = 'pnpm exec playwright test ';
+
+/**
+ * Most browser specs install the faked app runtime, which asks the `site-data` program, and CI
+ * builds the program before every e2e run; so every Playwright run gets it, not a list of specs.
+ */
+const PLAYWRIGHT_RUN = /\bplaywright test\b/;
+
+/**
+ * The module whose `siteDataRefusal` every caller of the `site-data` program asks first, so a
+ * Vitest file runs the program exactly when its imports reach this module: one source of truth,
+ * no list of files. Contracts only name it as text, so they never count.
+ */
+const SITE_DATA_MODULE = 'scripts/packaging/build-site-data.mjs';
+const VITEST_SELECTION = /^(?:pnpm (?:exec )?)?vitest (run|related)(?:\s+(.*))?$|^pnpm test:run(?:\s+(.*))?$/;
+
+/**
+ * Whether `command` runs a Vitest file that runs the `site-data` program. `vitest run` filters
+ * match a file by substring, as Vitest does, and no filter runs every file; `vitest related` runs
+ * the files whose imports reach its paths. `readReach` is asked only for a Vitest command.
+ * O(files + import edges) per Vitest command.
+ */
+export function vitestRunsSiteData(command, readReach) {
+  const selections = String(command ?? '').split('&&').map((part) => VITEST_SELECTION.exec(part.trim())).filter(Boolean);
+  if (selections.length === 0) return false;
+  const reach = readReach();
+  const testsOf = (paths) => {
+    const reached = reach.testsReaching(paths);
+    return [...reached.unit, ...reached.perf];
+  };
+  const users = testsOf([SITE_DATA_MODULE]);
+  if (users.length === 0) return false;
+  return selections.some((match) => {
+    const related = match[1] === 'related';
+    const paths = (match[2] ?? match[3] ?? '')
+      .split(/\s+/)
+      .map((token) => token.replace(/^['"]|['"]$/g, '').replace(/^\.\//, ''))
+      .filter((token) => token && !token.startsWith('-'));
+    if (related) {
+      const selected = new Set(testsOf(paths));
+      return users.some((test) => selected.has(test));
+    }
+    return paths.length === 0 || users.some((test) => paths.some((path) => test.includes(path)));
+  });
+}
+
+/** Whether a check command runs the `site-data` program; the import graph is read at most once. */
+function siteDataRunner(cwd, testReach) {
+  let reach;
+  return (command) => PLAYWRIGHT_RUN.test(command) || vitestRunsSiteData(command, () => (reach ??= testReach(cwd)));
+}
 
 /**
  * Merges single-spec Playwright commands into one invocation at the first entry's position: same
@@ -383,6 +435,8 @@ export function runFocusedChecks({
   store = undefined,
   heavySlots = spawn === spawnSync && leasePlan().lease,
   now = () => new Date(),
+  siteDataRefusal = readSiteDataRefusal,
+  testReach = readTestReach,
 } = {}) {
   if (slice) {
     const builtSite = withoutBuiltSiteSpecs(commands);
@@ -475,7 +529,33 @@ export function runFocusedChecks({
     if (entry.kind === 'single') continue;
     stdout.write(`[focused-checks] batched ${entry.members.length} \`${entry.prefix}\` commands (${entry.files.length} files) into one run; the same files run with the same flags.\n`);
   }
+  // Asked right before the first check that runs the program, so a run that stops earlier builds no Rust.
+  let siteDataReady;
+  const runsSiteData = siteDataRunner(cwd, testReach);
+  const buildSiteData = () => {
+    const refusal = siteDataRefusal(cwd);
+    if (refusal === null) return true;
+    stdout.write(`\n[focused-checks] (before the first check that runs it) ${refusal}\n`);
+    const started = Date.now();
+    const command = heavySlots ? heavyCommandLine(SITE_DATA_BUILD_COMMAND) : SITE_DATA_BUILD_COMMAND;
+    const code = spawn(command, { cwd, shell: true, stdio: 'inherit' }).status ?? 1;
+    if (code === 0) {
+      stdout.write(`[focused-checks] PASS ${((Date.now() - started) / 1000).toFixed(1)}s\n`);
+      return true;
+    }
+    stdout.write(`[focused-checks] FAIL could not build the site-data program the browser specs and Vitest files below run (exit ${code}); no check that runs it ran. It needs the Rust toolchain \`rust-toolchain.toml\` pins (install it with rustup); run \`${SITE_DATA_BUILD_COMMAND}\` to see the error alone.\n`);
+    if (firstCode === 0) firstCode = code;
+    failures.push({ entry: null, failed: [{ command: SITE_DATA_BUILD_COMMAND }] });
+    return false;
+  };
   for (const [index, entry] of entries.entries()) {
+    if (runsSiteData(entry.command)) {
+      siteDataReady ??= buildSiteData();
+      if (!siteDataReady) {
+        if (keepGoing) continue;
+        break;
+      }
+    }
     if (!execute(entry, `(${index + 1}/${entries.length})`) && !keepGoing) break;
   }
   if (store && treeScoped.length > 0) {
@@ -534,6 +614,8 @@ export function runSuggestFocusedChecks({
   stdout = process.stdout,
   stderr = process.stderr,
   spawn = spawnSync,
+  siteDataRefusal = readSiteDataRefusal,
+  testReach = readTestReach,
 } = {}) {
   const args = stripLeadingSeparator(argv);
   if (args.includes('--help') || args.includes('-h')) {
@@ -582,11 +664,17 @@ export function runSuggestFocusedChecks({
     // can only fail.
     const listed = slice ? suggestions : { ...suggestions, commands: collapsePlaywrightCommands(suggestions.commands) };
     stdout.write(`${formatFocusedCheckSuggestions(listed)}\n`);
-    if (!run) return 0;
+    if (!run) {
+      // `--run` builds it itself, right before the first check that runs it.
+      const runsSiteData = siteDataRunner(cwd, testReach);
+      const siteDataMissing = listed.commands.some((row) => runsSiteData(row.command)) && siteDataRefusal(cwd);
+      if (siteDataMissing) stdout.write(`[focused-checks] the checks above run the site-data program; build it first: ${siteDataMissing}\n`);
+      return 0;
+    }
     const checked = !explicit && baseRev ? tryContentTree({ cwd, spawn }) : null;
     const extra = also.filter((command) => !suggestions.commands.some((row) => row.command === command));
     const commands = [...suggestions.commands, ...extra.map((command) => ({ command, reason: 'asked for with --also' }))];
-    const code = runFocusedChecks({ commands, cwd, stdout, spawn, slice, fresh, keepGoing });
+    const code = runFocusedChecks({ commands, cwd, stdout, spawn, slice, fresh, keepGoing, siteDataRefusal, testReach });
     if (code === 0 && checked) recordPassedRun({ baseRev, checked, cwd, spawn });
     return code;
   } catch (error) {
@@ -622,6 +710,9 @@ skips a step that passed on the same inputs: its command, the Node version, the
 behaviour-changing environment, the root manifests, and either its test files'
 import closure or the whole content tree. Browsers, Rust, network and
 unclassified commands always run. Records live in the Git common directory.
+Before the first browser spec, or Vitest file whose imports reach the
+site-data program's staleness check, it builds that program once when it is
+missing or older than its sources.
 
 Suggests the first focused checks for changed files so agents avoid full-suite
 verification by default. With no path arguments it

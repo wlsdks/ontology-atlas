@@ -626,6 +626,42 @@
       "askPushPrompt": "{hook}은 이 저장소에서 푸시할 때마다 실행돼요. 아래 CI 작업은 이 훅이 실행하지 않는 검사를 실행해요:\n{jobs}\n각 작업마다 이 컴퓨터의 검사가 같은 실패를 푸시 전에 잡을 수 있는지, 있다면 어떻게 잡을지, 아니면 왜 CI에서만 실행할 수 있는지(다른 운영체제, 브라우저 테스트 등) 알려 주세요. 작업이 부르는 스크립트를 직접 읽어 주세요. Atlas는 스크립트를 읽지 않아요. 아직 아무것도 바꾸지 마세요.",
       "askJobPrompt": "{workflow}의 CI 작업 \"{job}\"은 아래 검사를 실행하는데, 이 컴퓨터의 어떤 훅도 푸시 전에 실행하지 않아요:\n{checks}\n파일에 적힌 명령:\n{commands}\n이 작업이 잡는 것을 푸시 전 검사로 잡을 수 있는지, 있다면 어디서 실행하면 될지 알려 주세요. 작업이 부르는 스크립트를 직접 읽어 주세요. Atlas는 스크립트를 읽지 않아요. 아직 아무것도 바꾸지 마세요.",
       "verdictLead": "{mark}."
+    },
+    "push": {
+      "title": "푸시 시간",
+      "columnLast": "마지막 푸시({branches}), {when}",
+      "columnLastNoBranch": "마지막 푸시, {when}",
+      "branchMore": "{branch} 외 {count}개",
+      "columnRange": "최근 통과 범위",
+      "withinBudget": "{time} · 목표 {budget}",
+      "whole": "푸시 전체",
+      "time": {
+        "seconds": "{seconds}초",
+        "minutes": "{minutes}분{seconds, plural, =0 {} other { #초}}",
+        "underOne": "1초 미만"
+      },
+      "range": "{low}–{high}",
+      "rangeOne": "{place, select, last {통과 1번} other {{time} · 통과 1번}}",
+      "rangeZero": "아직 통과 없음",
+      "status": {
+        "failed": "실패 · {time}",
+        "skipped": "{cause, select, proven {건너뜀 · 같은 내용으로 이미 통과} missing {건너뜀 · 이 컴퓨터에 도구 없음} other {건너뜀}}",
+        "notRun": "실행 안 함"
+      },
+      "overBudget": "{time} · 목표 {budget} 넘음",
+      "none": "아직 푸시 시간이 없어요. 에이전트가 {hook} 훅이 이 저장소 Git 폴더에 기록하게 만들 수 있어요. Atlas는 그 파일을 읽기만 해요.",
+      "askRecord": "푸시 시간을 기록하도록 에이전트에게 묻기",
+      "noGitFolder": "푸시 시간은 저장소 맨 위 폴더에서 읽어요. 하네스를 그 폴더에 연결하면 보여요.",
+      "unreadable": "이 저장소 Git 폴더의 {file} 파일을 읽지 못했어요. 파일을 지우고 다시 푸시하면 {hook} 훅이 새로 기록해요.",
+      "recent": {
+        "title": "최근 푸시",
+        "open": "최근 푸시 {count}개",
+        "skipped": "건너뜀: {lanes}",
+        "lane": "{cause, select, proven {{lane}(이미 통과)} missing {{lane}(도구 없음)} other {{lane}}}",
+        "noLanes": "실행된 것 없음"
+      },
+      "source": "{hook} 훅이 이 저장소 Git 폴더에 쓰는 {file} 파일에서 읽었어요. Atlas는 읽기만 해요.",
+      "askRecordPrompt": "이 저장소의 {hook} 훅이 푸시마다 걸린 시간을 기록하게 해 주세요. Atlas가 Harness › 검증 › 푸시에서 보여 줄 수 있게요.\n`git rev-parse --git-common-dir`가 알려 주는 폴더의 atlas-push-times.tsv에 이어 써 주세요. 형식 1: 한 줄에 기록 하나, 필드는 탭 하나로 나눠요.\nlane{tab}이름{tab}pass|fail|skip{tab}초[{tab}이유]\npush{tab}끝난 시각(Unix 초){tab}pass|fail{tab}훅 전체가 걸린 초{tab}브랜치[{tab}목표 초]\n- 훅이 실행했거나 건너뛴 검사마다 lane 줄을 하나씩 써 주세요. 건너뛴 경우 이유는 proven(같은 내용으로 앞서 통과함)이나 missing(도구가 설치되어 있지 않음)이고, 그 밖에는 비워 두세요.\n- 브랜치는 이 푸시가 바꾸는 원격 브랜치 이름이에요. refs/heads/ 없이 공백으로 나눠 5개까지 쓰고, 없으면 -를 써 주세요.\n- 한 푸시의 lane 줄과 push 줄은 훅이 끝날 때 한 번에 이어 써 주세요. 아무것도 실행하지 않은 푸시는 push 줄만 쓰고, 중간에 멈춘 푸시는 아무것도 쓰지 않아요.\n- 파일이 1,200줄을 넘으면 임시 파일과 이름 바꾸기로 마지막 1,000줄만 남겨 주세요.\n- 기록 때문에 푸시가 실패하거나 느려지면 안 돼요. 오류는 모두 무시해 주세요.\n커밋하기 전에 바꾼 내용을 먼저 보여 주세요."
     }
   },
   "info": {

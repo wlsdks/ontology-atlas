@@ -72,7 +72,7 @@ checks:
   test-ci-gate-yield-test: node --test scripts/ci/gate-yield.test.mjs
   test-ci-impact: pnpm test:ci:impact
   test-ci-prepush-test: node --test scripts/ci/prepush.test.mjs
-  test-ci-prepush-test-lib-prepush-unit-pass-record-test: node --test scripts/ci/prepush.test.mjs scripts/lib/prepush/unit-pass-record.test.mjs
+  test-ci-prepush-test-ci-prepush-times-record-test-lib-p-51d47d7f: node --test scripts/ci/prepush.test.mjs scripts/ci/prepush-times-record.test.mjs scripts/lib/prepush/push-times-record.test.mjs scripts/lib/prepush/unit-pass-record.test.mjs
   test-ci-run-playwright-ci-test: node --test scripts/ci/run-playwright-ci.test.mjs
   test-ci-vitest-shard-sequencer-test: node --test scripts/ci/vitest-shard-sequencer.test.mjs
   test-claude-hooks: pnpm test:claude:hooks
@@ -128,6 +128,7 @@ checks:
   verify-windows-verify-windows-app-launch: node scripts/verify-windows/verify-windows-app-launch.mjs
   vitest-on-reached-unit-files: vitest run on the unit files the change reaches
   vitest-related-run-passwithnotests-exclude-tests-contra-ba0cbb1f: vitest related --run --passWithNoTests --exclude=tests/contract/** messages/en.json messages/ja.json messages/ko.json messages/zh.json
+  vitest-related-run-passwithnotests-exclude-tests-contra-c0d0a92d: vitest related --run --passWithNoTests --exclude=tests/contract/** scripts/design/look/layout-program.mjs
   vitest-run-project-contract-node-project-contract-node-aea76e99: vitest run --project=contract-node --project=contract-node-isolated --project=unit-node --project=unit-node-isolated --project=jsdom --project=jsdom-forks
   vitest-run-src-shared-lib-cn-test-ts-tests-contract-vau-351be16d: vitest run src/shared/lib/cn.test.ts tests/contract/vault-format/vault-schema.contract.test.ts
   vitest-run-tests-contract-agent-instructions-design-bui-b8db537e: vitest run tests/contract/agent-instructions/design-build-recipe.contract.test.ts
@@ -148,6 +149,8 @@ programs:
     checks:
       - cargo-test-manifest-path-src-tauri-cargo-toml-p-confine-e0f697c8
   - command: node scripts/ci/classify-change.mjs
+    checks: []
+  - command: node scripts/ci/prepush-times-record.mjs
     checks: []
   - command: node scripts/ci/prepush-unit-plan.mjs
     checks:
@@ -216,7 +219,7 @@ programs:
       - test-ci-gate-yield-test
       - test-ci-impact
       - test-ci-prepush-test
-      - test-ci-prepush-test-lib-prepush-unit-pass-record-test
+      - test-ci-prepush-test-ci-prepush-times-record-test-lib-p-51d47d7f
       - test-ci-run-playwright-ci-test
       - test-ci-vitest-shard-sequencer-test
       - test-claude-hooks
@@ -287,6 +290,7 @@ programs:
       - test-security
       - vitest-on-reached-unit-files
       - vitest-related-run-passwithnotests-exclude-tests-contra-ba0cbb1f
+      - vitest-related-run-passwithnotests-exclude-tests-contra-c0d0a92d
       - vitest-run-project-contract-node-project-contract-node-aea76e99
       - vitest-run-src-shared-lib-cn-test-ts-tests-contract-vau-351be16d
       - vitest-run-tests-contract-agent-instructions-design-bui-b8db537e

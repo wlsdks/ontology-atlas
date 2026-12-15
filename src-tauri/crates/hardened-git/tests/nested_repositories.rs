@@ -475,7 +475,7 @@ fn a_submodule_is_found_whatever_else_its_mode_says() {
 mod planted_programs {
     use super::*;
     use std::os::unix::fs::PermissionsExt;
-    use support::plain_git_lenient;
+    use support::{plain_git_lenient, write_stand_in};
 
     /// Starting a `git` for each submodule would take longer than the `git status` it guards.
     #[test]
@@ -489,14 +489,12 @@ mod planted_programs {
         let bin = base.join("bin");
         std::fs::create_dir(&bin).expect("bin");
         let log = base.join("starts.log");
-        let script = format!(
-            "#!/bin/sh\necho start >> '{}'\nexec '{}' \"$@\"\n",
+        let body = format!(
+            "echo start >> '{}'\nexec '{}' \"$@\"",
             log.display(),
             real.display()
         );
-        std::fs::write(bin.join("git"), script).expect("script");
-        std::fs::set_permissions(bin.join("git"), std::fs::Permissions::from_mode(0o755))
-            .expect("chmod");
+        write_stand_in(&bin.join("git"), &body);
         let starts = |repo: &Path, args: &[&str]| {
             let _ = std::fs::remove_file(&log);
             let mut environment = isolated_environment();

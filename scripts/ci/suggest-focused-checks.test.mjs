@@ -6,6 +6,8 @@ import { dirname, join } from 'node:path';
 import { describe, it } from 'node:test';
 
 import { createPassStore } from '../lib/ci/check-passes.mjs';
+import { LAYOUT_PROGRAM_CLIENT, LAYOUT_PROGRAM_SWEEP } from '../lib/check-rules/map-layout.mjs';
+import { readTestReach } from '../lib/import-graph/test-reach.mjs';
 
 import {
   branchRangePathsFromGit,
@@ -15,6 +17,7 @@ import {
   runFocusedChecks,
   runSuggestFocusedChecks,
   stripLeadingSeparator,
+  vitestRunsSiteData,
   suggestFocusedChecksUsage,
   untrackedPathsForAdvisor,
   commentOnlyPathsFromGit,
@@ -601,6 +604,140 @@ describe('focused checks --slice', () => {
       spawn() { return { status: 0, stdout: '' }; },
     });
     assert.doesNotMatch(output.join(''), /cargo|test:desktop:bridge/);
+  });
+});
+
+describe('focused checks --run prepares the site-data program for the checks that run it', () => {
+  const BUILD = 'node scripts/packaging/build-site-data.mjs';
+  const SPEC_A = 'pnpm exec playwright test tests/e2e/a.spec.ts';
+  const SPEC_B = 'PLAYWRIGHT_STATIC=1 pnpm exec playwright test tests/e2e/b.spec.ts';
+  const NOT_BUILT = `src-tauri/target/release/site-data is not built; run \`${BUILD}\``;
+  const LAYOUT_TEST = 'src/map/layout-parity.test.ts';
+  const LAYOUT_SWEEP = 'src/map/layout-sweep.perf.test.ts';
+  const PLAIN_TEST = 'src/map/plain.test.ts';
+  /** A test-reach stand-in: the layout tests reach the program's module through the map source. */
+  const REACH = {
+    testsReaching(paths) {
+      const reached = { contract: [], unit: [], perf: [] };
+      if (paths.includes('scripts/packaging/build-site-data.mjs') || paths.includes('src/map/flat-layout.ts')) {
+        reached.unit.push(LAYOUT_TEST);
+        reached.perf.push(LAYOUT_SWEEP);
+        reached.contract.push('tests/contract/names-the-module.contract.test.ts');
+      }
+      if (paths.includes('src/map/plain.ts')) reached.unit.push(PLAIN_TEST);
+      return reached;
+    },
+  };
+
+  function play(commands, { refusal = NOT_BUILT, failing = [], keepGoing = false, reach = REACH } = {}) {
+    const ran = [], output = [], asked = [], reachRoots = [];
+    const code = runFocusedChecks({
+      commands: commands.map((command) => ({ command })),
+      cwd: '/checkout',
+      stdout: { write: (text) => output.push(text) },
+      spawn(command) { ran.push(command); return { status: failing.includes(command) ? 1 : 0 }; },
+      siteDataRefusal(root) { asked.push(root); return refusal; },
+      testReach(root) { reachRoots.push(root); return reach; },
+      keepGoing,
+    });
+    return { code, ran, asked, reachRoots, output: output.join('') };
+  }
+
+  it('builds the missing program once before the first browser spec, however many run', () => {
+    const run = play([SPEC_A, 'pnpm lint', SPEC_B]);
+    assert.equal(run.code, 0);
+    assert.deepEqual(run.ran, ['pnpm lint', BUILD, SPEC_A, SPEC_B]);
+    assert.deepEqual(run.asked, ['/checkout']);
+  });
+
+  it('spends no build when the program is as new as its sources', () => {
+    const run = play([SPEC_A, 'pnpm lint'], { refusal: null });
+    assert.deepEqual(run.ran, ['pnpm lint', SPEC_A]);
+  });
+
+  it('never asks about the program for a run without browser specs, or one stopped before them', () => {
+    const none = play(['pnpm lint', 'pnpm test:design']);
+    assert.deepEqual(none.ran, ['pnpm lint', 'pnpm test:design']);
+    assert.deepEqual(none.asked, []);
+    const stopped = play(['pnpm lint', SPEC_A], { failing: ['pnpm lint'] });
+    assert.deepEqual(stopped.ran, ['pnpm lint']);
+    assert.deepEqual(stopped.asked, []);
+  });
+
+  it('runs no browser spec after a failed build and names the build command as the failure', () => {
+    for (const keepGoing of [false, true]) {
+      const run = play([SPEC_A, SPEC_B], { failing: [BUILD], keepGoing });
+      assert.equal(run.code, 1);
+      assert.deepEqual(run.ran, [BUILD], `keepGoing ${keepGoing}`);
+      assert.match(run.output, /could not build the site-data program the browser specs and Vitest files below run/);
+      assert.match(run.output, /failed:\n {2}node scripts\/packaging\/build-site-data\.mjs\n/);
+    }
+  });
+
+  it('builds the stale program once before the first Vitest file whose imports reach its staleness check', () => {
+    const lint = 'pnpm exec eslint --max-warnings 0 src/map/plain.ts';
+    const related = `pnpm exec vitest related --run --passWithNoTests --exclude='tests/contract/**' src/map/flat-layout.ts`;
+    const run = play([lint, `pnpm exec vitest run ${PLAIN_TEST}`, related, `pnpm exec vitest run ${LAYOUT_SWEEP}`, SPEC_A]);
+    assert.equal(run.code, 0);
+    assert.deepEqual(run.ran, [lint, `pnpm exec vitest run ${PLAIN_TEST}`, BUILD, related, `pnpm exec vitest run ${LAYOUT_SWEEP}`, SPEC_A]);
+    assert.deepEqual(run.asked, ['/checkout']);
+    assert.deepEqual(run.reachRoots, ['/checkout'], 'the import graph is read once per run');
+  });
+
+  it('builds nothing for Vitest files that never reach the program, and asks nothing when no file does', () => {
+    const plain = play([`pnpm exec vitest run ${PLAIN_TEST}`, `pnpm exec vitest related --run src/map/plain.ts`]);
+    assert.deepEqual(plain.asked, []);
+    assert.deepEqual(plain.ran, [`pnpm exec vitest run ${PLAIN_TEST}`, 'pnpm exec vitest related --run src/map/plain.ts']);
+    const contracts = play(['pnpm exec vitest run tests/contract/names-the-module.contract.test.ts']);
+    assert.deepEqual(contracts.asked, [], 'a contract only names the module as text');
+    const unused = play(['pnpm test:run'], { reach: { testsReaching: () => ({ contract: [], unit: [], perf: [] }) } });
+    assert.deepEqual(unused.asked, []);
+  });
+
+  it('spends no build when the program a Vitest file runs is as new as its sources', () => {
+    const run = play([`pnpm exec vitest run ${LAYOUT_TEST}`], { refusal: null });
+    assert.deepEqual(run.ran, [`pnpm exec vitest run ${LAYOUT_TEST}`]);
+    assert.deepEqual(run.asked, ['/checkout']);
+  });
+
+  it('runs no Vitest file that needs the program after a failed build, but still runs the rest', () => {
+    const plain = 'pnpm test:design';
+    const run = play([`pnpm exec vitest run ${LAYOUT_TEST}`, SPEC_A, plain], { failing: [BUILD], keepGoing: true });
+    assert.equal(run.code, 1);
+    assert.deepEqual(run.ran, [BUILD, plain]);
+  });
+
+  it('selects Vitest runs the way Vitest does: substring filters, no filter, related paths and chains', () => {
+    const runs = (command) => vitestRunsSiteData(command, () => REACH);
+    assert.equal(runs('pnpm exec vitest run src/map'), true, 'a folder filter matches the files below it');
+    assert.equal(runs('pnpm exec vitest run ./src/map/layout-parity.test.ts'), true);
+    assert.equal(runs('pnpm test:run'), true, 'no filter runs every file');
+    assert.equal(runs('pnpm exec vitest run src/other'), false);
+    assert.equal(runs('pnpm messages:build && pnpm exec vitest related --run src/map/flat-layout.ts'), true);
+    assert.equal(runs('pnpm exec vitest related --run src/map/plain.ts'), false);
+    let asked = 0;
+    assert.equal(vitestRunsSiteData('pnpm lint', () => { asked += 1; return REACH; }), false);
+    assert.equal(asked, 0, 'a command that is not Vitest never reads the import graph');
+  });
+
+  it('builds the program before the layout sweep whenever a file in this checkout lays the map out', () => {
+    const laysOut = readTestReach().testsReaching([LAYOUT_PROGRAM_CLIENT]).unit.length > 0;
+    assert.equal(vitestRunsSiteData(LAYOUT_PROGRAM_SWEEP, () => readTestReach()), laysOut);
+  });
+
+  it('lists the build a copied browser spec needs only while the program is not ready', () => {
+    const listing = (refusal) => {
+      const output = [];
+      runSuggestFocusedChecks({
+        argv: ['--', 'src/shared/lib/desktop-shell/desktop-shell.ts'],
+        stdout: { write: (text) => output.push(text) },
+        spawn() { return { status: 0, stdout: '' }; },
+        siteDataRefusal: () => refusal,
+      });
+      return output.join('');
+    };
+    assert.ok(listing(NOT_BUILT).includes(`the checks above run the site-data program; build it first: ${NOT_BUILT}`));
+    assert.doesNotMatch(listing(null), /site-data/);
   });
 });
 

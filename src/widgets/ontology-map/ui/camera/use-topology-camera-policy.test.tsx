@@ -1,4 +1,5 @@
 import { renderHook } from "@testing-library/react";
+import { StrictMode, useLayoutEffect } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PanelInsets } from "../../interaction/free-area";
 import { CANVAS_SPRING_PAN_MS, selectionTweenDurationMs, type CameraTween } from "../../model/camera/camera-easing";
@@ -34,7 +35,8 @@ describe("the chrome boxes map names yield to", () => {
     document.body.innerHTML = "";
   });
 
-  function setup(view3d = false) {
+  /** `strictMount` mounts under StrictMode with a camera moment in a layout effect, as the map's world makes one as it mounts. */
+  function setup(view3d = false, { strictMount = false } = {}) {
     const canvas = document.createElement("canvas");
     canvas.getBoundingClientRect = () => ({ x: 0, y: 0, left: 0, top: 0, right: 1200, bottom: 800, width: 1200, height: 800, toJSON: () => ({}) });
     const panel = document.createElement("aside");
@@ -52,7 +54,14 @@ describe("the chrome boxes map names yield to", () => {
       view3dRef: { current: view3d },
       lastActiveMsRef: { current: 0 },
     };
-    const { result } = renderHook(() => useTopologyCameraPolicy(deps));
+    const { result } = renderHook(() => {
+      const policy = useTopologyCameraPolicy(deps);
+      const { cameraTokens } = policy;
+      useLayoutEffect(() => {
+        if (strictMount) cameraTokens({ safeInsetLeft: 0, safeInsetRight: 0 });
+      }, [cameraTokens]);
+      return policy;
+    }, strictMount ? { wrapper: StrictMode } : undefined);
     return { deps, result, panel, key };
   }
 
@@ -73,6 +82,37 @@ describe("the chrome boxes map names yield to", () => {
     expect(names).toHaveBeenCalledTimes(2);
     expect(deps.panelInsetsRef.current?.nameObstacles).toEqual([{ minX: 800, maxX: 1200, minY: 0, maxY: 700 }]);
     expect(deps.lastActiveMsRef.current).toBeGreaterThan(0);
+  });
+
+  it("re-measures in the next frame when a chrome measured mid-fade ends its fade with no size change", () => {
+    const names = vi.spyOn(freeArea, "measureNameObstacles");
+    const { deps, result, key } = setup();
+    const words = document.createElement("span");
+    key.append(words);
+    result.current.cameraTokens({ safeInsetLeft: 0, safeInsetRight: 0 });
+    expect(names).toHaveBeenCalledTimes(1);
+    words.dispatchEvent(new Event("animationend", { bubbles: true }));
+    expect(frames, "a fade inside the key leaves the key's own opacity as it was").toHaveLength(0);
+    names.mockReturnValueOnce([{ minX: 0, maxX: 460, minY: 760, maxY: 800 }]);
+    key.dispatchEvent(new Event("animationend", { bubbles: true }));
+    expect(frames).toHaveLength(1);
+    frames.shift()!(0);
+    expect(names).toHaveBeenCalledTimes(2);
+    expect(deps.panelInsetsRef.current?.nameObstacles).toEqual([{ minX: 0, maxX: 460, minY: 760, maxY: 800 }]);
+    expect(deps.lastActiveMsRef.current).toBeGreaterThan(0);
+  });
+
+  it("keeps watching the chrome after React runs the map's effects again, as its development build does at mount", () => {
+    const names = vi.spyOn(freeArea, "measureNameObstacles");
+    const { deps, key } = setup(false, { strictMount: true });
+    expect(names, "the mount's camera moment, then its rerun").toHaveBeenCalledTimes(2);
+    const watch = FakeResizeObserver.last!;
+    expect([...watch.observed], "the key is watched after the rerun").toContain(key);
+    names.mockReturnValueOnce([{ minX: 0, maxX: 460, minY: 760, maxY: 800 }]);
+    key.dispatchEvent(new Event("animationend", { bubbles: true }));
+    expect(frames, "the key's fade end asks to measure again").toHaveLength(1);
+    frames.shift()!(0);
+    expect(deps.panelInsetsRef.current?.nameObstacles).toEqual([{ minX: 0, maxX: 460, minY: 760, maxY: 800 }]);
   });
 
   it("measures no name boxes in 3D, where no name reads them", () => {

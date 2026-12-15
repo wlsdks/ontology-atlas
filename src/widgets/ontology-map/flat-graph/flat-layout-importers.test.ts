@@ -7,11 +7,11 @@ const FLAT = "src/widgets/ontology-map/flat-graph";
 /** The TypeScript Flat layout, which the app no longer runs: Rust lays the Flat map out. */
 const TYPESCRIPT_LAYOUT = [`${FLAT}/layout.ts`, `${FLAT}/separate.ts`, `${FLAT}/seed.ts`];
 
-/** What may still import it until it is deleted: itself, its own test, and the parity test that compares it with Rust. */
-const STILL_ALLOWED = [...TYPESCRIPT_LAYOUT, `${FLAT}/layout.test.ts`, `${FLAT}/flat-layout-parity.test.ts`];
+/** What may still import it until it is deleted: itself, its own test, and the parity test and helper that compare it with Rust. */
+const STILL_ALLOWED = [...TYPESCRIPT_LAYOUT, `${FLAT}/layout.test.ts`, `${FLAT}/flat-layout-parity.test.ts`, "tests/helpers/flat-layout-parity.ts"];
 
 describe("the TypeScript Flat layout", () => {
-  it("is imported by no source file but itself, its own test and the parity test", () => {
+  it("is imported by no source file but itself, its own test and the parity test and helper", () => {
     expect(importersOf({ modules: TYPESCRIPT_LAYOUT, allowed: STILL_ALLOWED })).toEqual([]);
   });
 
