@@ -21,7 +21,7 @@ use ts_rs::TS;
 use super::pool::{run_on, Pool};
 use super::protocol::{OpenVaultError, RequestKind, RequestStamp};
 use super::requests::Cancellation;
-use super::snapshot::{GraphSnapshot, NodeKind};
+use super::snapshot::{GraphSnapshot, KindByName};
 use super::OpenVaults;
 
 /// The most rows one search reply carries, whatever the request asks.
@@ -134,7 +134,8 @@ pub(crate) struct SimilarTitleRequest {
     pub stamp: RequestStamp,
     /// At most [`NAME_QUERY_BYTES_MAX`] bytes.
     pub title: String,
-    pub kind: NodeKind,
+    #[cfg_attr(test, ts(type = "NodeKind"))]
+    pub kind: KindByName,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
@@ -368,7 +369,7 @@ pub(crate) fn similar_title(
 ) -> Result<SimilarTitleReply, OpenVaultError> {
     let ask = Ask::SimilarTitle {
         title: request.title.clone(),
-        kind: request.kind,
+        kind: request.kind.0,
     };
     match answer_on(snapshot, &ask, cancellation)? {
         Answer::SimilarTitle(found) => Ok(SimilarTitleReply {

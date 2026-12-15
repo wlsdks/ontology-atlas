@@ -10,7 +10,9 @@ use super::{
     PROJECT_REQUEST_BYTES_MAX, SEARCH_LIMIT_MAX,
 };
 use crate::open_vault::protocol::{OpenVaultError, OpenVaultIdentity, RequestKind, RequestStamp};
-use crate::open_vault::snapshot::{decode_snapshot, GraphSnapshot, NodeKind, SnapshotMessage};
+use crate::open_vault::snapshot::{
+    decode_snapshot, GraphSnapshot, KindByName, NodeKind, SnapshotMessage,
+};
 use crate::open_vault::OpenVaults;
 
 /// A node as id, kind, names, summary and project positions.
@@ -320,7 +322,7 @@ fn a_near_title_finds_a_concept_of_the_kind_asked() {
         let asked = SimilarTitleRequest {
             stamp: stamp_of(identity, request),
             title: title.into(),
-            kind,
+            kind: KindByName(kind),
         };
         let (snapshot, cancellation) = vaults
             .begin_request("main", asked.stamp, RequestKind::SimilarTitle)
@@ -461,7 +463,7 @@ struct ParityQuery {
 #[derive(Deserialize)]
 struct ParitySimilar {
     title: String,
-    kind: NodeKind,
+    kind: KindByName,
     found: Option<(u32, f64)>,
 }
 

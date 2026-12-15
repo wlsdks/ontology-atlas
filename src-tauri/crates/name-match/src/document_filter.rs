@@ -8,7 +8,7 @@ use crate::text::normalize_for_match;
 use crate::Stopped;
 
 /// One document as the tree filters it.
-#[derive(Debug, Clone, Default, serde::Deserialize)]
+#[derive(Debug, Clone, Default)]
 pub struct SearchDocument {
     pub slug: String,
     pub path: String,

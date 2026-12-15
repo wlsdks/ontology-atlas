@@ -10,8 +10,6 @@
 //! (title first). A string is a `u32` byte length and UTF-8. A body is at most
 //! [`SNAPSHOT_BYTES_MAX`] bytes.
 
-use serde::{Deserialize, Serialize};
-
 pub const SNAPSHOT_FORMAT_VERSION: u8 = 2;
 
 /// The largest snapshot body read. 20,000 synthetic concepts and as many documents encode to
@@ -28,9 +26,7 @@ pub const SNAPSHOT_STRINGS_MAX: usize = 1_000_000;
 /// A concept's kind; in a snapshot one byte, its position in [`NodeKind::ALL`] (TypeScript:
 /// `NODE_KINDS`). `Other` is a kind the vault format does not name; `Unknown` a concept a relation
 /// names and no file defines.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
-#[serde(rename_all = "kebab-case")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[repr(u8)]
 pub enum NodeKind {
     Project,
@@ -68,13 +64,16 @@ impl NodeKind {
             NodeKind::Unknown => "unknown",
         }
     }
+
+    /// The kind [`NodeKind::as_str`] names `name`, if any.
+    pub fn from_name(name: &str) -> Option<NodeKind> {
+        NodeKind::ALL.into_iter().find(|kind| kind.as_str() == name)
+    }
 }
 
 /// The names of one revision. Every concept array has one entry per concept, every document
 /// array one per document.
-#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
-#[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
-#[serde(rename_all = "camelCase")]
+#[derive(Debug, Clone, PartialEq, Default)]
 pub struct GraphSnapshot {
     pub node_ids: Vec<String>,
     pub node_kinds: Vec<NodeKind>,

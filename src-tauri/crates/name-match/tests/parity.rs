@@ -82,9 +82,16 @@ struct Corpus {
     /// names, half-width and conjoining jamo.
     added_queries: Vec<CorpusQuery>,
     similar: Vec<SimilarProbe>,
-    documents: Vec<SearchDocument>,
+    documents: Vec<CorpusDocument>,
     index_sets: Vec<FilterSet>,
     document_sets: Vec<FilterSet>,
+}
+
+#[derive(Deserialize)]
+struct CorpusDocument {
+    slug: String,
+    path: String,
+    names: Vec<String>,
 }
 
 /// One keystroke of a tree filter and the positions TypeScript kept.
@@ -304,7 +311,16 @@ fn every_index_filter_keeps_the_concepts_the_typescript_filter_kept() {
 #[test]
 fn every_documents_filter_keeps_the_documents_the_typescript_filter_kept() {
     let corpus = corpus();
-    let documents = DocumentIndex::new(&corpus.documents);
+    let documents: Vec<SearchDocument> = corpus
+        .documents
+        .iter()
+        .map(|document| SearchDocument {
+            slug: document.slug.clone(),
+            path: document.path.clone(),
+            names: document.names.clone(),
+        })
+        .collect();
+    let documents = DocumentIndex::new(&documents);
     let differing: Vec<String> = corpus
         .document_sets
         .iter()

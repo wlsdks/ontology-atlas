@@ -6,7 +6,101 @@ pub(crate) use name_match::wire::{GraphSnapshot, NodeKind, SnapshotMessage};
 #[cfg(test)]
 pub(crate) use name_match::wire::{SNAPSHOT_BYTES_MAX, SNAPSHOT_FORMAT_VERSION};
 
+use serde::{Deserialize, Deserializer};
+
 use super::protocol::OpenVaultError;
+
+/// A kind in a request's JSON, by the name the app gives it (`NodeKind::as_str`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct KindByName(pub NodeKind);
+
+impl<'de> Deserialize<'de> for KindByName {
+    fn deserialize<D: Deserializer<'de>>(json: D) -> Result<Self, D::Error> {
+        let name = String::deserialize(json)?;
+        NodeKind::from_name(&name)
+            .map(KindByName)
+            .ok_or_else(|| serde::de::Error::custom(format!("unknown node kind {name:?}")))
+    }
+}
+
+/// The snapshot types as TypeScript and the fixtures spell them. `name_match` stays free of
+/// serialization; these copies convert into its types field by field, so a field added there
+/// fails to compile here until it is added.
+#[cfg(test)]
+pub(crate) mod typescript {
+    use serde::Deserialize;
+    use ts_rs::TS;
+
+    use super::{GraphSnapshot, NodeKind};
+
+    /// A concept's kind; in a snapshot one byte, its position in [`NodeKind::ALL`] (TypeScript:
+    /// `NODE_KINDS`). `Other` is a kind the vault format does not name; `Unknown` a concept a relation
+    /// names and no file defines.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, TS)]
+    #[serde(rename_all = "kebab-case")]
+    #[ts(rename = "NodeKind")]
+    pub(crate) enum NodeKindName {
+        Project,
+        Domain,
+        Capability,
+        Element,
+        Document,
+        VaultReadme,
+        Other,
+        Unknown,
+    }
+
+    impl From<NodeKindName> for NodeKind {
+        fn from(kind: NodeKindName) -> Self {
+            match kind {
+                NodeKindName::Project => NodeKind::Project,
+                NodeKindName::Domain => NodeKind::Domain,
+                NodeKindName::Capability => NodeKind::Capability,
+                NodeKindName::Element => NodeKind::Element,
+                NodeKindName::Document => NodeKind::Document,
+                NodeKindName::VaultReadme => NodeKind::VaultReadme,
+                NodeKindName::Other => NodeKind::Other,
+                NodeKindName::Unknown => NodeKind::Unknown,
+            }
+        }
+    }
+
+    /// The names of one revision. Every concept array has one entry per concept, every document
+    /// array one per document.
+    #[derive(Debug, Clone, Deserialize, TS)]
+    #[serde(rename_all = "camelCase")]
+    #[ts(rename = "GraphSnapshot")]
+    pub(crate) struct GraphSnapshotJson {
+        pub node_ids: Vec<String>,
+        pub node_kinds: Vec<NodeKindName>,
+        /// Every name search matches, the title first.
+        pub node_names: Vec<Vec<String>>,
+        pub node_summaries: Vec<String>,
+        /// Positions in the project ids.
+        pub node_projects: Vec<Vec<u32>>,
+        pub project_ids: Vec<String>,
+        pub document_slugs: Vec<String>,
+        pub document_paths: Vec<String>,
+        /// The title first, then every `display_<locale>` value.
+        pub document_names: Vec<Vec<String>>,
+    }
+
+    impl From<GraphSnapshotJson> for GraphSnapshot {
+        fn from(json: GraphSnapshotJson) -> Self {
+            GraphSnapshot {
+                node_ids: json.node_ids,
+                node_kinds: json.node_kinds.into_iter().map(NodeKind::from).collect(),
+                node_names: json.node_names,
+                node_summaries: json.node_summaries,
+                node_projects: json.node_projects,
+                project_ids: json.project_ids,
+                document_slugs: json.document_slugs,
+                document_paths: json.document_paths,
+                document_names: json.document_names,
+            }
+        }
+    }
+}
 
 /// Reads a snapshot body in one pass, O(bytes), refusing a body over `SNAPSHOT_BYTES_MAX` before
 /// reading it and never reserving memory for a count the body does not carry.
@@ -16,8 +110,10 @@ pub(crate) fn decode_snapshot(body: &[u8]) -> Result<SnapshotMessage, OpenVaultE
 
 #[cfg(test)]
 mod tests {
+    use super::typescript::{GraphSnapshotJson, NodeKindName};
     use super::{
-        decode_snapshot, GraphSnapshot, NodeKind, SNAPSHOT_BYTES_MAX, SNAPSHOT_FORMAT_VERSION,
+        decode_snapshot, GraphSnapshot, KindByName, NodeKind, SNAPSHOT_BYTES_MAX,
+        SNAPSHOT_FORMAT_VERSION,
     };
     use crate::open_vault::protocol::OpenVaultError;
 
@@ -27,7 +123,7 @@ mod tests {
     #[serde(rename_all = "camelCase")]
     struct Fixture {
         open_id: u32,
-        snapshot: GraphSnapshot,
+        snapshot: GraphSnapshotJson,
         bytes_hex: String,
     }
 
@@ -45,12 +141,25 @@ mod tests {
             .collect()
     }
 
+    /// TypeScript's kind names, a request's and the snapshot's kind bytes all name one kind.
+    #[test]
+    fn every_kind_reads_by_the_name_typescript_gives_it() {
+        for kind in NodeKind::ALL {
+            let name = serde_json::Value::String(kind.as_str().into());
+            let typed: NodeKindName = serde_json::from_value(name.clone()).unwrap();
+            assert_eq!(NodeKind::from(typed), kind);
+            let asked: KindByName = serde_json::from_value(name).unwrap();
+            assert_eq!(asked, KindByName(kind));
+        }
+        assert!(serde_json::from_value::<KindByName>(serde_json::json!("concept")).is_err());
+    }
+
     #[test]
     fn reads_the_bytes_the_webview_writes() {
         let fixture = fixture();
         let message = decode_snapshot(&bytes(&fixture.bytes_hex)).unwrap();
         assert_eq!(message.open_id, fixture.open_id);
-        assert_eq!(message.snapshot, fixture.snapshot);
+        assert_eq!(message.snapshot, GraphSnapshot::from(fixture.snapshot));
         assert!(message.snapshot.node_count() > 1);
         assert!(message.snapshot.node_kinds.contains(&NodeKind::Unknown));
         assert!(message.snapshot.document_count() > 1);

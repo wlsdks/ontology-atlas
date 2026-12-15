@@ -3348,7 +3348,6 @@ dependencies = [
  "memchr",
  "serde",
  "serde_json",
- "ts-rs",
 ]
 
 [[package]]
