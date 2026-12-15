@@ -397,8 +397,12 @@ mod tests {
     }
 
     #[test]
-    fn the_connector_service_name_is_not_the_byok_one() {
-        // A shared service would let a connector reference address a provider key.
-        assert_ne!(SERVICE, "Ontology Atlas");
+    fn the_connector_keychain_is_separate_from_the_byok_one() {
+        // A shared service would let a connector reference address a provider key and pile
+        // both groups into one entry list nobody can safely clear; a renamed one orphans the
+        // tokens already stored under it.
+        assert_eq!(SERVICE, "Ontology Atlas Connectors");
+        assert_eq!(crate::secrets::SERVICE, "Ontology Atlas");
+        assert_ne!(SERVICE, crate::secrets::SERVICE);
     }
 }

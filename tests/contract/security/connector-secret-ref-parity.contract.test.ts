@@ -38,23 +38,4 @@ describe('the connector secret marker means the same on both sides', () => {
     expect(built[0]).toBe('connector');
     expect(built).toHaveLength(3);
   });
-
-  it('keeps the connector keychain separate from the BYOK provider keychain', () => {
-    // Sharing a service name would let a connector reference address a provider key, and would
-    // pile both groups into one entry list nobody can safely clear.
-    const service = /const SERVICE: &str = "([^"]+)";/.exec(rust);
-    expect(service?.[1]).toBe('Ontology Atlas Connectors');
-    const byok = readFileSync(join(process.cwd(), 'src-tauri/src/secrets.rs'), 'utf-8');
-    expect(byok).toContain('const SERVICE: &str = "Ontology Atlas";');
-  });
-
-  it('exposes no Rust command that hands a stored connector token back to the WebView', () => {
-    // The same promise `secrets.rs` makes for provider keys. Pinned from the outside as well as
-    // from inside the module, because a new command is added by somebody reading neither.
-    const body = rust.split('#[cfg(test)]')[0] ?? '';
-    const commands = body.match(/#\[tauri::command\]/g) ?? [];
-    const statusReturns = body.match(/Result<ConnectorSecretStatus, String>/g) ?? [];
-    expect(commands.length).toBeGreaterThan(0);
-    expect(statusReturns).toHaveLength(commands.length);
-  });
 });
