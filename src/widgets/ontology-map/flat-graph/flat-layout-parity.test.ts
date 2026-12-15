@@ -33,7 +33,8 @@ import { claimFlatGraphFolder, flatGraphPins, settleFlatGraph } from "./scene";
  * this repository's frozen vault, the storefront sample, a generated folder of 2,000 files, a
  * pinned rebuild and four `/sample` frames, at the goldens' tight bound
  * (`tests/helpers/flat-layout-parity.ts`); a case over it is a divergence to find, never a bound
- * to loosen. `flat-layout-parity-sweep.perf.test.ts` sweeps areas and locales on request.
+ * to loosen. `flat-layout-parity-sweep.test.ts` sweeps a coarse grid of areas and locales, and
+ * `flat-layout-parity-sweep.perf.test.ts` a dense one on request.
  */
 const ROOT = process.cwd();
 /** Map areas the size of the window the map's stills are taken at, and of a phone. */

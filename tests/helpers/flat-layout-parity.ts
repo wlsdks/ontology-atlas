@@ -245,6 +245,29 @@ export function parityOf(typescript: FittedLayout, rust: FittedLayout): Parity {
   };
 }
 
+/**
+ * Each map area of the grid where the Rust picture leaves the TypeScript one past the tight bound,
+ * one line each, for the sweeps. O(widths · heights) layouts a side.
+ */
+export function areasOverTheBound(model: DialModel, locale: ParityLocale, widthsPx: readonly number[], heightsPx: readonly number[]): string[] {
+  const titled = frameOf(model, null, locale);
+  const over: string[] = [];
+  for (const width of widthsPx) {
+    for (const height of heightsPx) {
+      const { typescript, rust } = bothLayouts(model, { ...titled, areaPx: { width, height } }, null);
+      const parity = parityOf(typescript, rust);
+      if (parity.p95 <= TIGHT_P95 && parity.largest <= TIGHT_LARGEST) continue;
+      over.push(`${width}x${height}: p95 ${parity.p95.toExponential(3)}, largest ${parity.largest.toExponential(3)} (${parity.farthest[0]!.id}); fitted at ${typescript.fittedAt?.worldPerPx} / ${typescript.fittedAt?.memberWorldPerPx}, Rust ${rust.fittedAt?.worldPerPx} / ${rust.fittedAt?.memberWorldPerPx}`);
+    }
+  }
+  return over;
+}
+
+/** `from`, then every `step` up to `to`. */
+export function stepsPx(from: number, to: number, step: number): number[] {
+  return Array.from({ length: Math.floor((to - from) / step) + 1 }, (_, k) => from + k * step);
+}
+
 function clustersOf(layout: FittedLayout) {
   return layout.clusters.map((c) => ({ domainId: c.domainId, items: c.items.map((it) => ({ id: it.id, direct: it.direct, elementIds: [...it.elementIds] })) }));
 }
