@@ -87,7 +87,8 @@ duration. Full contract, Knip and browser suites remain CI work. The hook builds
 when a lane will start it (an `mcp/` or `cli/` change, or a selected script
 test whose imports enter `mcp/`); beyond that contract a Rust change runs no
 Rust in the hook, because CI compiles, lints and tests it on every OS it ships
-on, and `pnpm checks:changed` names the changed crates' `cargo test` locally.
+on, and `pnpm checks:changed` names the changed crates' `cargo test` locally, and that of a
+crate whose Rust names a changed file by its repository path, as a shared case table.
 
 The unit lane remembers which test files passed at which tree
 (`scripts/lib/prepush/unit-pass-record.mjs`, kept in the Git directory). The
