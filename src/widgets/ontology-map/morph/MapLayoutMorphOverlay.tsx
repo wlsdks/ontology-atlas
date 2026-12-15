@@ -28,11 +28,12 @@ export interface MapLayoutMorphJob {
   parentOf: () => ReadonlyMap<string, string>;
   anchorId: string | null;
   degreeOf: () => ReadonlyMap<string, number>;
-  target: ((host: HTMLCanvasElement) => MapLayoutTarget | null) | null;
+  /** A target that waits for a layout holds the outgoing frame until it arrives; `signal` stops the wait. */
+  target: ((host: HTMLCanvasElement, signal: AbortSignal) => MapLayoutTarget | Promise<MapLayoutTarget | null> | null) | null;
   source: (() => HTMLCanvasElement | null) | null;
 }
 
-type Phase = "travel" | "hold" | "fade" | "done";
+type Phase = "wait" | "travel" | "hold" | "fade" | "done";
 
 interface MorphRecord {
   mode: "ghost" | "fade";
@@ -60,8 +61,13 @@ interface MorphRun {
   steppedAtMs: number;
   fadeStartMs: number;
   holdFrames: number;
+  /** The outgoing marks while the target is awaited: drawn over a carried backdrop and carried on. */
+  waitMarks: readonly MapLayoutMark[] | null;
+  waiting: AbortController | null;
   record: MorphRecord;
 }
+
+type Carried = { snapshot: MapLayoutSnapshot; velocity: ReadonlyMap<string, { vx: number; vy: number }>; atMs: number };
 
 const TARGET_BUDGET_MS = MOTION.fast.duration * 1000;
 const GHOST_LIFT = 0.2;
@@ -73,7 +79,7 @@ const HEX_UNIT = Array.from({ length: 6 }, (_, k) => [Math.cos((k * Math.PI) / 3
 
 const records: MorphRecord[] = [];
 let liveRun: MorphRun | null = null;
-let carried: { snapshot: MapLayoutSnapshot; velocity: ReadonlyMap<string, { vx: number; vy: number }>; atMs: number } | null = null;
+let carried: Carried | null = null;
 
 export function installMapLayoutMorphProbe(): void {
   if (typeof window === "undefined" || !new URLSearchParams(window.location.search).has("e2e")) return;
@@ -153,6 +159,20 @@ function drawGhosts(ctx: CanvasRenderingContext2D, plan: LayoutMorphPlan, frame:
   }
 }
 
+function drawMarks(ctx: CanvasRenderingContext2D, marks: readonly MapLayoutMark[]) {
+  ctx.lineWidth = 1;
+  for (const mark of marks) {
+    const path = new Path2D();
+    traceShape(path, mark.shape, mark.x, mark.y, mark.size);
+    ctx.globalAlpha = mark.alpha;
+    ctx.fillStyle = mark.fill;
+    ctx.fill(path);
+    ctx.strokeStyle = mark.stroke;
+    ctx.stroke(path);
+  }
+  ctx.globalAlpha = 1;
+}
+
 function drawBackdrop(ctx: CanvasRenderingContext2D, run: MorphRun, width: number, height: number) {
   const p = run.progress;
   const reveal = run.target ? window01(CROSSFADE_FROM, 1, p) : 0;
@@ -190,7 +210,27 @@ function bitmapAt(canvas: HTMLCanvasElement, paint: (ctx: CanvasRenderingContext
   return bitmap;
 }
 
-function beginRun(canvas: HTMLCanvasElement, job: MapLayoutMorphJob, now: number): MorphRun {
+function startTravel(run: MorphRun, canvas: HTMLCanvasElement, job: MapLayoutMorphJob, snapshot: MapLayoutSnapshot, carry: Carried | null, target: MapLayoutTarget, bitmap: HTMLCanvasElement | null, clockFrom: number | null): void {
+  run.mode = "ghost";
+  run.phase = "travel";
+  const degrees = job.degreeOf();
+  const heavyDegree = readOntologyMapTokens(canvas).massHeavyDegree;
+  run.plan = planLayoutMorph(snapshot.marks, target.marks, job.parentOf(), {
+    anchorId: job.anchorId,
+    massOf: (id) => massForDegree(degrees.get(id) ?? 0, heavyDegree),
+    carried: carry?.velocity,
+  });
+  run.target = bitmap;
+  run.progress = 0;
+  run.startMs = clockFrom;
+  run.lifted = carry !== null;
+  if (clockFrom !== null) run.record.travelStartMs = clockFrom;
+  run.record.mode = "ghost";
+  run.record.count = run.plan.ids.length;
+  run.record.plannedMs = run.plan.durationMs;
+}
+
+function beginRun(canvas: HTMLCanvasElement, job: MapLayoutMorphJob, now: number, onTarget: (target: MapLayoutTarget | null) => void): MorphRun {
   const snapshot = takeMapLayoutMorph();
   const record: MorphRecord = { mode: job.mode, count: 0, plannedMs: 0, travelStartMs: now, travelEndMs: null, fadeStartMs: null, doneMs: null, settledBy: null };
   const run: MorphRun = {
@@ -208,31 +248,38 @@ function beginRun(canvas: HTMLCanvasElement, job: MapLayoutMorphJob, now: number
     fadeStartMs: now,
     steppedAtMs: now,
     holdFrames: 0,
+    waitMarks: null,
+    waiting: null,
     record,
   };
   const carry = carried && carried.snapshot === snapshot ? carried : null;
   if (job.mode === "ghost" && job.target && snapshot) {
-    const target = job.target(canvas);
-    const bitmap = target?.paint ? bitmapAt(canvas, target.paint) : null;
-    if (target && performance.now() - now <= TARGET_BUDGET_MS) {
-      run.mode = "ghost";
-      run.phase = "travel";
-      const degrees = job.degreeOf();
-      const heavyDegree = readOntologyMapTokens(canvas).massHeavyDegree;
-      run.plan = planLayoutMorph(snapshot.marks, target.marks, job.parentOf(), {
-        anchorId: job.anchorId,
-        massOf: (id) => massForDegree(degrees.get(id) ?? 0, heavyDegree),
-        carried: carry?.velocity,
-      });
-      run.target = bitmap;
-      run.progress = 0;
-      run.startMs = carry ? carry.atMs : null;
+    const waiting = new AbortController();
+    const target = job.target(canvas, waiting.signal);
+    if (target instanceof Promise) {
+      run.phase = "wait";
+      run.waiting = waiting;
+      run.waitMarks = snapshot.marks;
       run.lifted = carry !== null;
-      if (carry) record.travelStartMs = carry.atMs;
-      record.count = run.plan.ids.length;
-      record.plannedMs = run.plan.durationMs;
-    } else if (bitmap) {
-      bitmap.width = 0;
+      // The travel starts on the first frame after the positions arrive; until then nothing moves.
+      target.then(
+        (arrived) => {
+          if (run.waiting !== waiting) return;
+          run.waiting = null;
+          const bitmap = arrived?.paint ? bitmapAt(canvas, arrived.paint) : null;
+          if (arrived) startTravel(run, canvas, job, snapshot, carry, arrived, bitmap, null);
+          onTarget(arrived);
+        },
+        () => {
+          if (run.waiting !== waiting) return;
+          run.waiting = null;
+          onTarget(null);
+        },
+      );
+    } else {
+      const bitmap = target?.paint ? bitmapAt(canvas, target.paint) : null;
+      if (target && performance.now() - now <= TARGET_BUDGET_MS) startTravel(run, canvas, job, snapshot, carry, target, bitmap, carry ? carry.atMs : null);
+      else if (bitmap) bitmap.width = 0;
     }
   }
   carried = null;
@@ -243,6 +290,8 @@ function beginRun(canvas: HTMLCanvasElement, job: MapLayoutMorphJob, now: number
 }
 
 function release(run: MorphRun): void {
+  run.waiting?.abort();
+  run.waiting = null;
   for (const bitmap of [run.source, run.target]) if (bitmap) bitmap.width = 0;
   run.source = null;
   run.target = null;
@@ -250,14 +299,20 @@ function release(run: MorphRun): void {
 
 function snapshotOf(run: MorphRun, canvas: HTMLCanvasElement): void {
   const snapshot: MapLayoutSnapshot = {
-    marks: run.plan ? sampleLayoutMorph(run.plan, run.elapsedMs) : [],
+    marks: run.plan ? sampleLayoutMorph(run.plan, run.elapsedMs) : (run.waitMarks ?? []),
     bitmap: bitmapAt(canvas, (ctx, width, height) => {
       if (run.plan) drawBackdrop(ctx, run, width, height);
+      else if (run.phase === "wait" && run.source) ctx.drawImage(run.source, 0, 0, width, height);
       else ctx.drawImage(canvas, 0, 0, width, height);
     }),
     ground: run.ground,
   };
-  carried = run.plan && run.phase === "travel" ? { snapshot, velocity: glideVelocity(run.plan.glide, run.plan, run.elapsedMs), atMs: run.steppedAtMs } : null;
+  carried =
+    run.plan && run.phase === "travel"
+      ? { snapshot, velocity: glideVelocity(run.plan.glide, run.plan, run.elapsedMs), atMs: run.steppedAtMs }
+      : run.phase === "wait"
+        ? { snapshot, velocity: new Map(), atMs: run.steppedAtMs }
+        : null;
   publishMapLayoutSnapshot(snapshot);
 }
 
@@ -278,6 +333,7 @@ export function MapLayoutMorphOverlay({
   const holdingRef = useRef(holding);
   const callbacksRef = useRef({ onTravelEnd, onDone });
   const stepRef = useRef<() => void>(() => {});
+  const arrivalRef = useRef<(target: MapLayoutTarget | null) => void>(() => {});
   useLayoutEffect(() => {
     holdingRef.current = holding;
     callbacksRef.current = { onTravelEnd, onDone };
@@ -287,7 +343,7 @@ export function MapLayoutMorphOverlay({
     const canvas = canvasRef.current;
     const ctx = canvas?.getContext("2d");
     if (!canvas || !ctx) return;
-    const run = (runRef.current ??= beginRun(canvas, job, performance.now()));
+    const run = (runRef.current ??= beginRun(canvas, job, performance.now(), (target) => arrivalRef.current(target)));
     liveRun = run;
     const mix = colorMixer(ctx);
     const paint = () => {
@@ -305,6 +361,8 @@ export function MapLayoutMorphOverlay({
       } else {
         ctx.clearRect(0, 0, box.width, box.height);
         if (run.source) ctx.drawImage(run.source, 0, 0, box.width, box.height);
+        // A carried backdrop holds no marks: the concepts stay where the turned travel left them.
+        if (run.phase === "wait" && run.lifted && run.waitMarks) drawMarks(ctx, run.waitMarks);
       }
     };
     const finish = (by: string | null, at = performance.now()) => {
@@ -324,8 +382,20 @@ export function MapLayoutMorphOverlay({
       paint();
       callbacksRef.current.onTravelEnd();
     };
+    /** No settled target: the outgoing frame holds until the incoming view draws, then fades. */
+    const fallBackToFade = (by: string | null) => {
+      run.waiting?.abort();
+      run.waiting = null;
+      run.mode = "fade";
+      run.phase = "hold";
+      run.record.mode = "fade";
+      run.record.settledBy ??= by;
+      callbacksRef.current.onTravelEnd();
+      rafRef.current ??= requestAnimationFrame(stepRef.current);
+    };
     const settle = (by: string) => {
       if (run.phase === "travel") endTravel(by);
+      else if (run.phase === "wait") fallBackToFade(by);
       else if (run.phase !== "done") finish(by);
     };
     const fadeMs = (job.reducedMotion ? OVERLAY_SPRING_REDUCED.duration : EXIT_TRANSITION.duration) * 1000;
@@ -335,7 +405,8 @@ export function MapLayoutMorphOverlay({
       const now = performance.now();
       run.steppedAtMs = now;
       if ((window.devicePixelRatio || 1) !== startDpr) settle("dpr");
-      if (run.phase === "done") return;
+      // The held outgoing frame is drawn once; the arrival of the target asks for the next frame.
+      if (run.phase === "done" || run.phase === "wait") return;
       if (run.phase === "travel") {
         if (run.startMs === null) {
           run.startMs = now;
@@ -367,9 +438,13 @@ export function MapLayoutMorphOverlay({
       rafRef.current = requestAnimationFrame(step);
     };
     stepRef.current = step;
+    arrivalRef.current = (target) => {
+      if (!target) fallBackToFade(null);
+      else rafRef.current ??= requestAnimationFrame(step);
+    };
     if (run.phase !== "done") {
       paint();
-      if (run.mode === "fade") callbacksRef.current.onTravelEnd();
+      if (run.mode === "fade" && run.phase !== "wait") callbacksRef.current.onTravelEnd();
       rafRef.current ??= requestAnimationFrame(step);
     }
 
@@ -387,6 +462,7 @@ export function MapLayoutMorphOverlay({
     window.addEventListener("resize", onResize);
     document.addEventListener("visibilitychange", onHidden);
     return () => {
+      arrivalRef.current = () => {};
       if (rafRef.current != null) cancelAnimationFrame(rafRef.current);
       rafRef.current = null;
       window.removeEventListener("pointerdown", onInput, true);
@@ -394,7 +470,7 @@ export function MapLayoutMorphOverlay({
       window.removeEventListener("keydown", onInput, true);
       window.removeEventListener("resize", onResize);
       document.removeEventListener("visibilitychange", onHidden);
-      if (isMapLayoutMorphArmed() && (run.phase === "travel" || run.phase === "hold")) snapshotOf(run, canvas);
+      if (isMapLayoutMorphArmed() && (run.phase === "wait" || run.phase === "travel" || run.phase === "hold")) snapshotOf(run, canvas);
       if (liveRun === run) liveRun = null;
     };
   }, [job]);

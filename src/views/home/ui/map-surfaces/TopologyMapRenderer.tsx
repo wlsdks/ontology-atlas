@@ -197,11 +197,12 @@ export function TopologyMapRenderer({
     parentOf: () => containmentParents(nodes, edges),
     anchorId: canvasSelectedSlug ?? null,
     degreeOf: () => conceptDegrees(edges),
-    targetFor: (to) => (host) =>
+    targetFor: (to) => (host, signal) =>
       to === "3d" ? predictTreeTarget(nodes, edges, host) : predictMapLayoutTarget(
         to,
         { nodes, edges, hexPlacement: readHexPlacement(vaultIdentity), hexRelief: readHexRelief(), expandStructure: expand.structure, overviewFit, expandedParents, dialLabels, dialMemory: flatRingMemory.current() },
         host,
+        signal,
       ),
     frameRef,
   });
