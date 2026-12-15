@@ -243,7 +243,6 @@
     "contract-node:tests/contract/vault-format/review-mark.contract.test.ts": 0.066,
     "contract-node:tests/contract/vault-format/source-discovery-cases.contract.test.ts": 0.073,
     "contract-node:tests/contract/vault-format/source-discovery-rules.contract.test.ts": 0.048,
-    "contract-node:tests/contract/vault-format/source-inventory-bound.contract.test.ts": 0.06,
     "contract-node:tests/contract/vault-format/starter-templates.contract.test.ts": 0.863,
     "contract-node:tests/contract/vault-format/validate-vault-document.contract.test.ts": 0.064,
     "contract-node:tests/contract/vault-format/vault-schema.contract.test.ts": 0.076,
