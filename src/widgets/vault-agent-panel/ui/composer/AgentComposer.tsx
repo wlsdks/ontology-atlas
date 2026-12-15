@@ -1,4 +1,4 @@
-import type { RefObject } from 'react';
+import type { ReactNode, RefObject } from 'react';
 import { ArrowUp, Square } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
@@ -40,8 +40,8 @@ export function AgentComposer({
   onHidesTopChange: (hidesTop: boolean) => void;
   /** The concept the question is about, named in the placeholder. */
   subject: string | null;
-  /** The provider's name, or a local model's. */
-  seat: string;
+  /** The provider's name or a local model's, or the picker of who answers when there is a choice. */
+  seat: ReactNode;
   status: 'thinking' | 'stopped' | null;
   elapsedSeconds: number | null;
   running: boolean;
@@ -103,9 +103,15 @@ export function AgentComposer({
         />
       </div>
       <div data-testid="vault-agent-footer" className="mt-2 flex min-w-0 items-center gap-1">
-        <span data-testid="vault-agent-seat" className="min-w-0 flex-1 truncate text-label leading-label text-[color:var(--color-text-tertiary)]">
-          {seat}
-        </span>
+        {typeof seat === 'string' ? (
+          <span data-testid="vault-agent-seat" className="min-w-0 flex-1 truncate text-label leading-label text-[color:var(--color-text-tertiary)]">
+            {seat}
+          </span>
+        ) : (
+          <span data-testid="vault-agent-seat" className="-m-0.5 flex min-w-0 flex-1 items-center overflow-hidden p-0.5">
+            {seat}
+          </span>
+        )}
         {status ? (
           <span
             data-testid="vault-agent-status"

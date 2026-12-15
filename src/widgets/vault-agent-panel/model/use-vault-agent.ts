@@ -26,6 +26,7 @@ import { applyHeldWrite, closeVaultAgentTools } from '@/shared/lib/llm-connectio
 
 import { endsTurn, foldTurnEvent, redrawsAfter, type VaultAgentNotices } from './turn-events';
 import { decideGate } from './write-gate';
+import { conversationResourceKey } from './conversation-resource';
 
 /**
  * The API-key agent's conversation. The app runs each turn (`runAgentTurn`): it asks the model,
@@ -85,7 +86,7 @@ export function useVaultAgent(args: UseVaultAgentArgs) {
   const [conversationId, setConversationId] = useState(() => crypto.randomUUID());
   /** Why this conversation's writes have no undo, when the snapshot could not be taken. */
   const [undoUnavailable, setUndoUnavailable] = useState<string | null>(null);
-  const resourceKey = JSON.stringify([args.vaultPath, args.provider, args.localEndpoint?.model, args.localEndpoint?.baseUrl]);
+  const resourceKey = conversationResourceKey(args);
   const resourceRef = useRef(resourceKey);
   useLayoutEffect(() => { resourceRef.current = resourceKey; }, [resourceKey]);
   const [sessionSummary, setSessionSummary] = useState<AgentSessionSummary>({ concepts: 0, relations: 0 });

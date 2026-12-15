@@ -12,23 +12,28 @@ import { AGENTS_MODELS_ADDRESS } from '@/shared/config/destinations';
 import { chatTranscriptMask, ChatTranscriptPane } from '@/shared/ui/agent-dock/chat-transcript-pane';
 import { ConversationHeader } from '@/shared/ui/agent-dock/conversation-header';
 import { nativeInvoke } from '@/shared/lib/desktop-shell/native-invoke';
+import type { LocalEndpointSettings } from '@/shared/lib/llm-connection/local-endpoint';
+import type { ConnectionProvider } from '@/shared/lib/llm-connection/tauri-secrets';
 import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-reduced-motion';
 import { useHeldValue } from '@/shared/lib/render-timing/use-presence';
 import { useTranscriptFollow } from '@/shared/lib/agent-chat/use-transcript-follow';
 import { useLatestRef } from '@/shared/lib/use-latest-ref';
 import { AGENT_DOCK_INSET_SURFACE_CLASS, IconButton } from '@/shared/ui';
+import type { DirectAnswerer } from '@/shared/ui/agent-dock/answerer-picker';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
 import { conceptNamesOf } from '../model/concept-names';
+import { conversationResourceKey } from '../model/conversation-resource';
 import { directConnection } from '../model/direct-connection';
 import { agentPanelStage, canSendDraft } from '../model/panel-stage';
 import { useComposerGrowth } from '../model/use-composer-growth';
 import { useConnectedCode } from '../model/use-connected-code';
-import { useConnectionProvider } from '../model/use-connection-provider';
+import { useConnectionConsent } from '../model/use-connection-consent';
 import { useDraftSeating } from '../model/use-draft-seating';
 import { usePanelDismissal } from '../model/use-panel-dismissal';
 import { useRecentChanges } from '../model/use-recent-changes';
 import { useVaultAgent } from '../model/use-vault-agent';
+import { AgentAnswererSelect } from './AgentAnswererSelect';
 import { AgentConnectionBlock } from './AgentConnectionBlock';
 import { AgentStageBody } from './AgentStageBody';
 import { AgentComposer } from './composer/AgentComposer';
@@ -45,6 +50,9 @@ export function VaultAgentPanel({
   open,
   onClose,
   vaultPath,
+  provider,
+  localEndpoint,
+  answerers = null,
   insight,
   manifest,
   screenContext,
@@ -61,6 +69,15 @@ export function VaultAgentPanel({
   open: boolean;
   onClose: () => void;
   vaultPath: string | null;
+  /** The direct connection that answers here; null while the coding agent answers or none is set up. */
+  provider: ConnectionProvider | null;
+  localEndpoint: LocalEndpointSettings | null;
+  /** Everyone who can answer here, for the picker; `onChoose` takes a picker value. */
+  answerers?: {
+    codingAgents: ReadonlyArray<{ id: string; label: string }>;
+    direct: readonly DirectAnswerer[];
+    onChoose: (value: string) => void;
+  } | null;
   insight: KnowledgeProjectInsight | null;
   manifest: VaultManifest | null;
   screenContext: ScreenContextSnapshot;
@@ -85,7 +102,6 @@ export function VaultAgentPanel({
   const tChat = useTranslations('acpChat');
   const navigate = useNavigate({ from: '/$locale' });
   const [draft, setDraft] = useState('');
-  const [scopeAccepted, setScopeAccepted] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   // The two side branches open one at a time and collapse through `useHeldValue`.
   const [meta, setMeta] = useState<AgentMetaBranch | null>(null);
@@ -99,7 +115,6 @@ export function VaultAgentPanel({
 
   const conceptFacts = useVaultConceptFacts();
   const panelRef = usePanelDismissal({ open, onClose });
-  const { provider, localEndpoint } = useConnectionProvider({ open });
   const connection = directConnection(provider, localEndpoint);
   const names = useMemo(() => conceptNamesOf(insight?.nodes ?? []), [insight]);
 
@@ -111,6 +126,9 @@ export function VaultAgentPanel({
 
   // A restored path without its manifest is not ready to send: the audit log would land in a hidden folder.
   const readableVaultPath = manifest ? vaultPath : null;
+  // Consent names a folder and a destination; another folder or connection asks again.
+  const consentKey = provider ? conversationResourceKey({ vaultPath: readableVaultPath, provider, localEndpoint }) : null;
+  const { accepted: scopeAccepted, accept: acceptScope } = useConnectionConsent(consentKey);
 
   const agent = useVaultAgent({
     provider,
@@ -200,6 +218,17 @@ export function VaultAgentPanel({
   const seat = connection.kind === 'local' ? connection.model || connection.host : destinationName;
   const lastTurn = agent.turns.at(-1);
   const status = agent.running ? 'thinking' : lastTurn?.status === 'aborted' ? 'stopped' : null;
+  // A single answerer leaves nothing to choose, so the seat keeps its plain name.
+  const answererSelect =
+    answerers && provider && answerers.codingAgents.length + answerers.direct.length > 1 ? (
+      <AgentAnswererSelect
+        provider={provider}
+        codingAgents={answerers.codingAgents}
+        direct={answerers.direct}
+        busy={agent.running || applying}
+        onChoose={answerers.onChoose}
+      />
+    ) : null;
 
   function submit() {
     if (!canSend) return;
@@ -321,7 +350,10 @@ export function VaultAgentPanel({
               onHoverSlug={onHoverSlug}
               onPrefill={prefill}
               onOpenModels={() => void navigate(AGENTS_MODELS_ADDRESS)}
-              onAcceptScope={() => setScopeAccepted(true)}
+              answererSelect={answererSelect}
+              onAcceptScope={() => {
+                if (consentKey) acceptScope(consentKey);
+              }}
               onOpenFolder={onOpenFolder}
               onClose={onClose}
             />
@@ -336,7 +368,7 @@ export function VaultAgentPanel({
               hidesTop={composerHidesTop}
               onHidesTopChange={setComposerHidesTop}
               subject={subjectTitle}
-              seat={seat}
+              seat={answererSelect ?? seat}
               status={status}
               elapsedSeconds={agent.elapsedSeconds}
               running={agent.running}

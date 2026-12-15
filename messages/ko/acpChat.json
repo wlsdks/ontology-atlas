@@ -205,6 +205,13 @@
   "modeUnverified": "{name} · 확인 안 됨",
   "modeUnverifiedHint": "이 방식은 아직 확인 안 했어요.",
   "runtimePicker": "대화할 에이전트",
+  "runtimeGroup": {
+    "codingAgents": "내 코딩 에이전트",
+    "codingAgentsHint": "그 프로그램에서, 그 도구와 계정으로 돌아가요",
+    "directModel": "모델에 직접",
+    "directModelHint": "Atlas가 요청을 하나씩 보내고 기록에 남겨요",
+    "afterTurn": "{kind} · 이 답이 끝난 뒤"
+  },
   "tool": {
     "connect": "폴더 연결",
     "read": "지도 읽기",

@@ -412,7 +412,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
     agentDockDefaultOpen, topologyVaultReadModel, topologyGraphProjection, acpRuntimeController,
     homeWorkbenchController, topologyAuthoring, topologyPreferences, topologyIndexPresentation, codeReaderRoom
   });
-  const { agentDockOpen, runtimeChatOpen, closeVaultAgent, openVaultAgent } = topologyAgentOrchestration;
+  const { agentDockOpen, runtimeChatOpen, closeVaultAgent, openVaultAgent, openCodingAgent } = topologyAgentOrchestration;
   const askAgentFromSource = useCallback((text: string) => {
     setVaultAgentPrefill({ text, nonce: Date.now() });
     openVaultAgent();
@@ -444,7 +444,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
       if(!gitVaultPath)return;
       acpRuntimeController.setInvestigationBasis({nonce:Date.now(),vaultPath:gitVaultPath,text,snapshot,projectUid,sourceRoot,label});
       acpRuntimeController.setAgentOpeningRequest({text,nonce:Date.now(),scopeKey:JSON.stringify([gitVaultPath,'meaning']),investigation});
-      openVaultAgent();
+      openCodingAgent();
     },
     onPrepare: (text,contextLabel,basis) => {
       if(basis&&gitVaultPath)acpRuntimeController.setInvestigationBasis({nonce:Date.now(),vaultPath:gitVaultPath,text,...basis,label:contextLabel});

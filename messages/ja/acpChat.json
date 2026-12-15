@@ -205,6 +205,13 @@
   "modeUnverified": "{name} · 未確認",
   "modeUnverifiedHint": "まだ確認していません。",
   "runtimePicker": "会話するエージェント",
+  "runtimeGroup": {
+    "codingAgents": "あなたのコーディングエージェント",
+    "codingAgentsHint": "そのプログラムの中で、そのツールとアカウントで動きます",
+    "directModel": "モデルに直接",
+    "directModelHint": "Atlasがリクエストを一つずつ送り、ログに残します",
+    "afterTurn": "{kind} · この回答のあとで"
+  },
   "tool": {
     "connect": "フォルダに接続",
     "read": "マップを読む",

@@ -14,14 +14,23 @@ import { consumeQueuedAgentChatIntent, subscribeAgentChatIntent, type AgentChatI
 import { RIGHT_DOCK_WIDTH_VAR } from "@/shared/lib/overlays/right-dock-reserve";
 import { getTauriVaultRootPath } from "@/shared/lib/vault-folder/native-vault/tauri-vault-runtime";
 import { useAgentDockDefaultOpen } from "@/shared/lib/llm-connection/use-agent-dock-default";
+import { CODING_AGENT_ANSWERER, dockAnswererPreference, resolveDockAnswerer } from "@/shared/lib/llm-connection/dock-answerer";
+import { hostOfBaseUrl } from "@/shared/lib/llm-connection/local-endpoint";
+import { isLoopbackAuthority } from "@/shared/lib/llm-connection/loopback";
+import { LOCAL_PROVIDER } from "@/shared/lib/llm-connection/tauri-secrets";
+import { useDirectConnections } from "@/shared/lib/llm-connection/use-direct-connections";
+import { directProviderOf, type DirectAnswerer } from "@/shared/ui/agent-dock/answerer-picker";
 import { useLatestRef } from "@/shared/lib/use-latest-ref";
-import { useCallback, useEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocale, useTranslations } from "use-intl";
 import { agentChatDoor, type VaultAgentPrefill } from "./agent-chat-door";
+import type { AnswererFocusRequest } from "./answerer-focus";
 import { heldChatDelivery, isHeldChatRequestForOpenFolder } from "./held-chat-request";
 import { planRouteAskDockSync, type RouteAskDockRequest } from "./route-ask-dock-sync";
 import { useConversationStow } from "./use-conversation-stow";
 import type { CodeReaderRoom } from "../inspector/use-code-reader-room";
+/** The coding-agent dock's picker value for a tool. */
+const RUNTIME_VALUE_PREFIX = "runtime:";
 function hashAskRequest(kind: string, ref: string): number {
   const source = `${kind}:${ref}`;
   let hash = 0;
@@ -55,6 +64,8 @@ interface Options {
   acpRuntimeController: Pick<
     ReturnType<typeof useAcpRuntimeController>,
     | "acpRuntime"
+    | "acpRuntimes"
+    | "chooseAcpRuntime"
     | "cancelAcpSessionStart"
     | "setChatMounted"
     | "setAgentOpeningRequest"
@@ -87,7 +98,7 @@ export function useTopologyAgentOrchestration({
   const vaultHandle = vault.handle;
   const vaultConceptFactsRef = useLatestRef(vaultConceptFacts);
   const {
-    acpRuntime, cancelAcpSessionStart, setChatMounted, setAgentOpeningRequest, chatWidth,
+    acpRuntime, acpRuntimes, chooseAcpRuntime, cancelAcpSessionStart, setChatMounted, setAgentOpeningRequest, chatWidth,
     requestedAcpRuntimeRef, setAcpRuntimeId, pendingAgentChatPromptRef, setPendingAgentChatRuntimeId,
     pendingAgentChatRuntimeId
   } = acpRuntimeController;
@@ -117,15 +128,23 @@ export function useTopologyAgentOrchestration({
   }, [selectedOntologyNode, spotlightOn, realmTitle, visibleNodeCount]);
 
   /**
-   * One chat panel, one door: the detected coding agent (ACP, with this folder's MCP tools), else
-   * the API-key branch; never both at once.
+   * One chat panel, one door: whoever the person chose in the dock's picker, else the detected
+   * coding agent (ACP, with this folder's MCP tools), else a key or local model; never both at once.
    */
-  const agentChatUsesRuntime = Boolean(acpRuntime && gitVaultPath);
+  const codingAgentReady = Boolean(acpRuntime && gitVaultPath);
+  const directConnections = useDirectConnections();
+  const chosenAnswerer = dockAnswererPreference.use();
+  const answerer = resolveDockAnswerer({ chosen: chosenAnswerer, codingAgentReady, directProviders: directConnections.providers });
+  const agentChatUsesRuntime = answerer === CODING_AGENT_ANSWERER;
+  const directProvider = answerer === CODING_AGENT_ANSWERER ? null : answerer;
 
-  const openVaultAgent = useCallback(() => {
+  /** Set while a dock opened by the picker; that dock's picker takes focus instead of its usual control. */
+  const [answererFocus, setAnswererFocus] = useState<AnswererFocusRequest | null>(null);
+
+  const openDockOn = useCallback((usesRuntime: boolean) => {
     const alreadyOpen = acpDockFrameOpenRef.current;
     if (!alreadyOpen) cancelAcpSessionStart();
-    if (agentChatUsesRuntime) {
+    if (usesRuntime) {
       setChatMounted(true);
       if (!alreadyOpen) setAcpChatOpen(false);
       setAcpDockFrameOpen(true);
@@ -137,7 +156,55 @@ export function useTopologyAgentOrchestration({
     }
     setOntologySearchOpen(false);
     setCreateNodeOpen(false);
-  }, [acpDockFrameOpenRef, cancelAcpSessionStart, agentChatUsesRuntime, setOntologySearchOpen, setCreateNodeOpen, setChatMounted, setAcpChatOpen, setAcpDockFrameOpen, setVaultAgentOpen]);
+  }, [acpDockFrameOpenRef, cancelAcpSessionStart, setOntologySearchOpen, setCreateNodeOpen, setChatMounted, setAcpChatOpen, setAcpDockFrameOpen, setVaultAgentOpen]);
+
+  const openVaultAgent = useCallback(() => {
+    setAnswererFocus(null);
+    openDockOn(agentChatUsesRuntime);
+  }, [openDockOn, agentChatUsesRuntime]);
+
+  /**
+   * A request only the coding agent can take (it names the agent's tools) makes it the answerer;
+   * with none ready the dock opens as it would anyway.
+   */
+  const openCodingAgent = useCallback(() => {
+    if (codingAgentReady) dockAnswererPreference.write(CODING_AGENT_ANSWERER);
+    setAnswererFocus(null);
+    openDockOn(codingAgentReady);
+  }, [codingAgentReady, openDockOn]);
+
+  /**
+   * The dock's picker: a coding agent (`runtime:<id>`) or a key or local model (`direct:<provider>`).
+   * The choice is remembered on this computer and the dock swaps at once; the newly shown dock asks
+   * for consent before a direct connection sends anything.
+   */
+  const chooseAnswerer = useCallback((value: string) => {
+    const direct = directProviderOf(value);
+    const runtimeId = value.startsWith(RUNTIME_VALUE_PREFIX) ? value.slice(RUNTIME_VALUE_PREFIX.length) : null;
+    if (direct === null && (runtimeId === null || !gitVaultPath)) return;
+    dockAnswererPreference.write(direct ?? CODING_AGENT_ANSWERER);
+    if (runtimeId !== null) chooseAcpRuntime(runtimeId);
+    const usesRuntime = direct === null;
+    setAnswererFocus({ dock: usesRuntime ? "runtime" : "key", nonce: Date.now() });
+    openDockOn(usesRuntime);
+  }, [chooseAcpRuntime, gitVaultPath, openDockOn]);
+
+  const directAnswerers = useMemo<DirectAnswerer[]>(
+    () => (directConnections.providers ?? []).map((provider) => {
+      if (provider !== LOCAL_PROVIDER) return { provider, label: tAgent(`provider.${provider}`), kind: tAgent("connection.badgeKey") };
+      const host = hostOfBaseUrl(directConnections.localEndpoint?.baseUrl ?? "");
+      return {
+        provider,
+        label: directConnections.localEndpoint?.model || host,
+        kind: tAgent(isLoopbackAuthority(host) ? "connection.badgeLocal" : "connection.badgeAddress"),
+      };
+    }),
+    [directConnections, tAgent],
+  );
+  const codingAgentAnswerers = useMemo(
+    () => (gitVaultPath ? acpRuntimes.map(({ id, label }) => ({ id, label })) : []),
+    [acpRuntimes, gitVaultPath],
+  );
 
   const firstWordsLabels = useMemo<FirstWordsLabels>(
     () => ({
@@ -323,16 +390,16 @@ export function useTopologyAgentOrchestration({
     const queued = consumeQueuedAgentChatIntent();
     if (queued) window.queueMicrotask(() => accept(queued.runtimeId, queued.prompt, queued.vaultRoot, queued.mode));
     return subscribeAgentChatIntent((runtimeId,prompt,vaultRoot,mode)=>{
-      if(runtimeId===null&&!agentChatUsesRuntime&&vaultRoot===null)return false;
+      if(runtimeId===null&&!codingAgentReady&&vaultRoot===null)return false;
       return accept(runtimeId,prompt,vaultRoot,mode);
     });
-  }, [acpRuntime?.id, agentChatUsesRuntime, pendingAgentChatPromptRef, requestedAcpRuntimeRef, setAcpRuntimeId, setPendingAgentChatRuntimeId]);
+  }, [acpRuntime?.id, codingAgentReady, pendingAgentChatPromptRef, requestedAcpRuntimeRef, setAcpRuntimeId, setPendingAgentChatRuntimeId]);
 
   useEffect(() => {
     if (
       pendingAgentChatRuntimeId === undefined ||
       (pendingAgentChatRuntimeId !== null && acpRuntime?.id !== pendingAgentChatRuntimeId) ||
-      !agentChatUsesRuntime ||
+      !codingAgentReady ||
       !isHeldChatRequestForOpenFolder(pendingAgentChatVaultRootRef.current, gitVaultPath)
     ) {
       return;
@@ -342,7 +409,7 @@ export function useTopologyAgentOrchestration({
       if (cancelled) return;
       agentDockTouchedRef.current = true;
       requestedAcpRuntimeRef.current = null;
-      openVaultAgent();
+      openCodingAgent();
       const delivery = heldChatDelivery(pendingAgentChatPromptRef.current, pendingAgentChatModeRef.current);
       pendingAgentChatPromptRef.current = null;
       pendingAgentChatVaultRootRef.current = null;
@@ -354,7 +421,7 @@ export function useTopologyAgentOrchestration({
     return () => {
       cancelled = true;
     };
-  }, [pendingAgentChatRuntimeId, acpRuntime?.id, agentChatUsesRuntime, openVaultAgent, gitVaultPath, firstMapShown, pendingAgentChatPromptRef, requestedAcpRuntimeRef, setAgentOpeningRequest, setVaultAgentPrefill, setPendingAgentChatRuntimeId, agentDockTouchedRef]);
+  }, [pendingAgentChatRuntimeId, acpRuntime?.id, codingAgentReady, openCodingAgent, gitVaultPath, firstMapShown, pendingAgentChatPromptRef, requestedAcpRuntimeRef, setAgentOpeningRequest, setVaultAgentPrefill, setPendingAgentChatRuntimeId, agentDockTouchedRef]);
 
   // Opens through the same door, since a branch picked here would make two chat panels.
   useEffect(() => {
@@ -365,6 +432,7 @@ export function useTopologyAgentOrchestration({
     closeVaultAgent, agentDockOpen, runtimeChatOpen, openVaultAgent, handleIndexTabExpandFromAgent,
     analyzePrompt, agentChatUsesRuntime, sendAnalyzeToAgent, askAgentAboutSelectedNode, keyChatOpen,
     vaultAgentScreenContext, askPrefill, businessFlowRequest,
-    conversationReturnedOnItsOwn, conversationPutAway
+    conversationReturnedOnItsOwn, conversationPutAway, openCodingAgent, chooseAnswerer, answererFocus,
+    directAnswerers, codingAgentAnswerers, directProvider, localEndpoint: directConnections.localEndpoint
   };
 }

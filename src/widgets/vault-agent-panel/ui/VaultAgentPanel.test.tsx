@@ -100,7 +100,22 @@ vi.mock('@/shared/lib/desktop-shell/native-invoke', () => ({
 }));
 
 import { runAgentTurn } from '@/shared/lib/llm-connection/tauri-agent-turn';
+import { useDirectConnections } from '@/shared/lib/llm-connection/use-direct-connections';
 import { VaultAgentPanel } from './VaultAgentPanel';
+
+type PanelProps = Parameters<typeof VaultAgentPanel>[0];
+
+/** The page's part: what this computer has set up answers, the first in default order. */
+function PanelOnThisComputer(props: Omit<PanelProps, 'provider' | 'localEndpoint'> & Partial<Pick<PanelProps, 'provider' | 'localEndpoint'>>) {
+  const direct = useDirectConnections();
+  return (
+    <VaultAgentPanel
+      {...props}
+      provider={props.provider === undefined ? (direct.providers?.[0] ?? null) : props.provider}
+      localEndpoint={props.localEndpoint === undefined ? direct.localEndpoint : props.localEndpoint}
+    />
+  );
+}
 
 beforeEach(() => {
   navigation.pushed.length = 0;
@@ -108,14 +123,14 @@ beforeEach(() => {
   native.on = false;
 });
 
-function renderPanel(overrides: Partial<Parameters<typeof VaultAgentPanel>[0]> = {}) {
+function renderPanel(overrides: Partial<PanelProps> = {}) {
   return render(panelElement(overrides));
 }
 
-function panelElement(overrides: Partial<Parameters<typeof VaultAgentPanel>[0]> = {}) {
+function panelElement(overrides: Partial<PanelProps> = {}) {
   return (
     <IntlProvider locale="ko" messages={messages}>
-      <VaultAgentPanel
+      <PanelOnThisComputer
         open
         onClose={vi.fn()}
         vaultPath="/vault"
@@ -225,26 +240,7 @@ describe('VaultAgentPanel', () => {
     expect(panel.style.transitionProperty).toBe('width');
     expect(panel.style.transitionDuration).toBe('var(--agent-panel-reflow-duration)');
 
-    rerender(
-      <IntlProvider locale="ko" messages={messages}>
-        <VaultAgentPanel
-          open={false}
-          onClose={vi.fn()}
-          vaultPath="/vault"
-          insight={null}
-          manifest={null}
-          screenContext={{
-            focusedSlug: null,
-            focusedTitle: null,
-            focusedKind: null,
-            lenses: [],
-            projectTitle: null,
-            visibleNodeCount: 0,
-          }}
-          onFocusNode={vi.fn()}
-          />
-      </IntlProvider>,
-    );
+    rerender(panelElement({ open: false, manifest: null }));
     expect(screen.getByTestId('vault-agent-panel').style.width).toBe('0px');
   });
 
@@ -440,6 +436,89 @@ describe('VaultAgentPanel', () => {
     await waitFor(() =>
       expect(screen.queryByTestId('agent-handoff-card')).not.toBeInTheDocument(),
     );
+  });
+
+  describe('choosing who answers', () => {
+    const LOCAL = { baseUrl: 'http://127.0.0.1:11434', model: 'llama3.2' };
+    const ANSWERERS = {
+      codingAgents: [{ id: 'claude-acp', label: 'Claude Code' }],
+      direct: [
+        { provider: 'anthropic' as const, label: 'Anthropic', kind: 'API 키' },
+        { provider: 'local' as const, label: 'llama3.2', kind: '로컬 모델' },
+      ],
+    };
+
+    it('asks for consent again for a newly chosen connection, and switching back carries none over', async () => {
+      vi.mocked(runAgentTurn).mockClear();
+      const view = renderPanel({ provider: 'anthropic', localEndpoint: null });
+      fireEvent.click(await screen.findByTestId('agent-scope-accept'));
+      expect(screen.getByTestId('vault-agent-input')).toBeInTheDocument();
+
+      view.rerender(panelElement({ provider: 'local', localEndpoint: LOCAL }));
+      expect(screen.getByTestId('agent-scope-sheet')).toBeInTheDocument();
+      expect(screen.queryByTestId('vault-agent-input')).not.toBeInTheDocument();
+
+      view.rerender(panelElement({ provider: 'anthropic', localEndpoint: null }));
+      expect(screen.getByTestId('agent-scope-sheet')).toBeInTheDocument();
+      expect(screen.queryByTestId('vault-agent-input')).not.toBeInTheDocument();
+      expect(runAgentTurn).not.toHaveBeenCalled();
+    });
+
+    it('asks again in another folder, so its code is never sent on the first folder\'s consent', async () => {
+      native.on = true;
+      vi.mocked(runAgentTurn).mockClear();
+      const view = renderPanel({ vaultPath: '/project-a/atlas', provider: 'anthropic', localEndpoint: null });
+      fireEvent.click(await screen.findByTestId('agent-scope-accept'));
+      expect(await screen.findByTestId('construction-action')).toBeInTheDocument();
+
+      view.rerender(panelElement({ vaultPath: '/project-b/atlas', provider: 'anthropic', localEndpoint: null }));
+      expect(screen.getByTestId('agent-scope-sheet')).toBeInTheDocument();
+      expect(screen.queryByTestId('construction-action')).not.toBeInTheDocument();
+      expect(runAgentTurn).not.toHaveBeenCalled();
+    });
+
+    it('asks again for another model or address of the local runner', async () => {
+      const view = renderPanel({ provider: 'local', localEndpoint: LOCAL });
+      fireEvent.click(await screen.findByTestId('agent-scope-accept'));
+      view.rerender(panelElement({ provider: 'local', localEndpoint: { ...LOCAL, model: 'qwen3' } }));
+      expect(screen.getByTestId('agent-scope-sheet')).toBeInTheDocument();
+    });
+
+    it('asks again after the coding agent answered in between', async () => {
+      const view = renderPanel({ provider: 'anthropic', localEndpoint: null });
+      fireEvent.click(await screen.findByTestId('agent-scope-accept'));
+      view.rerender(panelElement({ open: false, provider: null, localEndpoint: null }));
+      view.rerender(panelElement({ provider: 'anthropic', localEndpoint: null }));
+      expect(screen.getByTestId('agent-scope-sheet')).toBeInTheDocument();
+    });
+
+    it('offers every answerer from the consent sheet, so a wrong choice is undone before anything is sent', async () => {
+      const onChoose = vi.fn();
+      renderPanel({ provider: 'anthropic', localEndpoint: null, answerers: { ...ANSWERERS, onChoose } });
+      await screen.findByTestId('agent-scope-sheet');
+      const picker = screen.getByTestId('vault-agent-answerer');
+      expect(picker).toHaveTextContent('Anthropic');
+      fireEvent.keyDown(picker, { key: 'ArrowDown' });
+      expect(within(screen.getByRole('listbox')).getAllByRole('group')).toHaveLength(2);
+      fireEvent.click(screen.getByRole('option', { name: /Claude Code/ }));
+      expect(onChoose).toHaveBeenCalledWith('runtime:claude-acp');
+    });
+
+    it('keeps the answerer while a turn runs: every other choice waits for the turn to end', async () => {
+      const onChoose = vi.fn();
+      vi.mocked(runAgentTurn).mockReset().mockImplementation(() => new Promise(() => undefined));
+      renderPanel({ provider: 'anthropic', localEndpoint: null, answerers: { ...ANSWERERS, onChoose } });
+      fireEvent.click(await screen.findByTestId('agent-scope-accept'));
+      const input = screen.getByTestId('vault-agent-input');
+      fireEvent.change(input, { target: { value: '결제 처리를 설명해 줘' } });
+      fireEvent.keyDown(input, { key: 'Enter', keyCode: 13 });
+      await screen.findByTestId('vault-agent-stop');
+      fireEvent.keyDown(screen.getByTestId('vault-agent-answerer'), { key: 'ArrowDown' });
+      const local = screen.getByRole('option', { name: /llama3.2/ });
+      expect(local).toHaveAttribute('aria-disabled', 'true');
+      fireEvent.click(local);
+      expect(onChoose).not.toHaveBeenCalled();
+    });
   });
 
   it('the box names the concept on screen in its placeholder', async () => {

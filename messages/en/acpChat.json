@@ -205,6 +205,13 @@
   "modeUnverified": "{name} · Not checked",
   "modeUnverifiedHint": "Not checked yet.",
   "runtimePicker": "Agent to chat with",
+  "runtimeGroup": {
+    "codingAgents": "Your coding agents",
+    "codingAgentsHint": "Runs in that program, with its tools and its account",
+    "directModel": "Direct to a model",
+    "directModelHint": "Atlas sends each request and writes it to the log",
+    "afterTurn": "{kind} · after this turn"
+  },
   "tool": {
     "connect": "Connect to the folder",
     "read": "Read the map",
