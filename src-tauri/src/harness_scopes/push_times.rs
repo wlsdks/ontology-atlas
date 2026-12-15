@@ -39,7 +39,7 @@ pub(super) fn read_push_times(fs: &dyn ConfigFs, repository: &Path) -> PushTimes
         };
     };
     let path = Some(common.join(PUSH_TIMES_FILE).to_string_lossy().into_owned());
-    match read_tail_below(&common, &[PUSH_TIMES_FILE], PUSH_TIMES_MAX_BYTES) {
+    match read_tail_below(&common, &[PUSH_TIMES_FILE], PUSH_TIMES_MAX_BYTES).map(whole_characters) {
         Ok(bytes) => match String::from_utf8(bytes) {
             Ok(text) => PushTimes {
                 status: FileStatus::Read,
@@ -67,6 +67,18 @@ pub(super) fn read_push_times(fs: &dyn ConfigFs, repository: &Path) -> PushTimes
             text: None,
         },
     }
+}
+
+/// The bytes up to a character cut at the very end. An append caught half-written can stop inside
+/// a character; that torn last line is the page's to skip, so it must not make the whole record
+/// invalid. Bytes that are not UTF-8 before the end stay as they are, and read as invalid.
+fn whole_characters(mut bytes: Vec<u8>) -> Vec<u8> {
+    if let Err(error) = std::str::from_utf8(&bytes) {
+        if error.error_len().is_none() {
+            bytes.truncate(error.valid_up_to());
+        }
+    }
+    bytes
 }
 
 #[cfg(test)]
@@ -396,6 +408,23 @@ mod tests {
         .unwrap();
         let read = read_push_times(&SystemConfigFs, &root);
         assert_eq!(text(&read), exact.as_str());
+    }
+
+    #[test]
+    fn a_last_line_torn_inside_a_character_keeps_the_lines_before_it() {
+        let base = TestFolder::canonical("push-times-torn");
+        let root = checkout(&base);
+        // An append caught half-written: the branch `feat/한글`, cut inside its last character.
+        let torn = "push\t1765800100\tpass\t9\tfeat/한글".as_bytes();
+        let mut bytes = RECORD.as_bytes().to_vec();
+        bytes.extend_from_slice(&torn[..torn.len() - 1]);
+        fs::write(root.join(".git").join(PUSH_TIMES_FILE), &bytes).unwrap();
+        let read = read_push_times(&SystemConfigFs, &root);
+        assert_eq!(read.status, FileStatus::Read);
+        assert_eq!(
+            text(&read),
+            format!("{RECORD}push\t1765800100\tpass\t9\tfeat/한")
+        );
     }
 
     #[test]
