@@ -40,11 +40,13 @@ function useEndedWords(): (endedMs: number) => string {
   return (endedMs) => format.relativeTime(new Date(Math.min(endedMs, now.getTime())), now);
 }
 
+/** The record's path as shown: one line, without characters a reader cannot see; Copy copies it so too. */
 function PathLine({ path, say }: { path: string; say: Say }) {
+  const shown = visibleLine(path);
   return (
     <div className="flex min-w-0 items-center justify-between gap-2">
-      <span className="min-w-0 truncate font-mono text-label text-[color:var(--color-text-tertiary)]" title={path}>
-        {path}
+      <span className="min-w-0 truncate font-mono text-label text-[color:var(--color-text-tertiary)]" title={shown}>
+        {shown}
       </span>
       <CopyButton lines={[path]} label={say('loop.copyPath')} say={say} testId="checks-push-copy-path" />
     </div>
