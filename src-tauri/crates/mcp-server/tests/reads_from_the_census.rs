@@ -17,7 +17,7 @@ mod support;
 
 use std::path::{Path, PathBuf};
 
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use support::{call, run_rust_with_census};
 
 const SENTINEL: &str = "DISK_ONLY_SENTINEL";

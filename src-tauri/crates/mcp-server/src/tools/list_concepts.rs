@@ -13,8 +13,8 @@ use serde::Serialize;
 use vault_document::frontmatter::Value;
 use vault_document::schema::KNOWN_KINDS;
 use vault_document::{
-    count_vault_issues, kind_census, vault_walk, FilterError, KindCensus, LoadedDocument,
-    QueryFilter, ReferenceIndex, VaultWalk, SUMMARY_MAX_CHARS,
+    FilterError, KindCensus, LoadedDocument, QueryFilter, ReferenceIndex, SUMMARY_MAX_CHARS,
+    VaultWalk, count_vault_issues, kind_census, vault_walk,
 };
 
 use self::mentions_ranking::Found;

@@ -14,10 +14,10 @@ use serde::Serialize;
 use crate::compiled_graph::{CompiledGraph, NodeId};
 use crate::query::edge_rows::PathEdge;
 use crate::query::name_counts::{domain_counts, kind_counts};
-use crate::query::node_summary::{summaries, NodeSummary};
+use crate::query::node_summary::{NodeSummary, summaries};
 use crate::query::operation_defaults::{CLUSTER_GROUP_LIMIT, CLUSTER_NODE_LIMIT, ITERATIONS};
 use crate::query::query_error::QueryError;
-use crate::query::relation_set::{allowed, RelationSet};
+use crate::query::relation_set::{RelationSet, allowed};
 use crate::query::request::QueryRequest;
 
 /// The nodes each node shares an allowed resolved edge with, each once, in code unit order.

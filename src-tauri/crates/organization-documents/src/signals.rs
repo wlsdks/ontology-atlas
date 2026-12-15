@@ -8,8 +8,8 @@ use serde::Serialize;
 
 use crate::document_judgement::Claim;
 use crate::shape::{
-    commitment_state_rank, is_closed_state, relation, Basis, DocumentType, DUE, ENDED,
-    ENDED_WITHOUT_DATE, HELD_BY, IN, STANCES, STATE,
+    Basis, DUE, DocumentType, ENDED, ENDED_WITHOUT_DATE, HELD_BY, IN, STANCES, STATE,
+    commitment_state_rank, is_closed_state, relation,
 };
 
 /// Why a claim no longer stands.

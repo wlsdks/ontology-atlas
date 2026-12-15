@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 
 use crate::config_json::Json;
 use crate::import_edges::{Findings, UnresolvedReason};
-use crate::path_facts::{resolve_below, PathFacts};
+use crate::path_facts::{PathFacts, resolve_below};
 use crate::script_imports::ScriptImport;
 use crate::source_walk::IgnoredNames;
 use crate::tsconfig_aliases::TsconfigAliases;

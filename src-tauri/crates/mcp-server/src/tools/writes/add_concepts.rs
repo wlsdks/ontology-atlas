@@ -8,14 +8,14 @@ use answer_format::whitespace::trim;
 use confined_files::PlanEntry;
 use vault_document::schema::flat_slug_issue;
 use vault_edit::{
-    check_node_identity, new_file, new_node_fields, NewNode, NodeFields, NodeUids, Setting,
-    CREATABLE_KINDS,
+    CREATABLE_KINDS, NewNode, NodeFields, NodeUids, Setting, check_node_identity, new_file,
+    new_node_fields,
 };
 
-use super::answer_fields::{failed_row, output, Answer, Fields};
+use super::answer_fields::{Answer, Fields, failed_row, output};
 use super::concept_effect::effect;
 use super::expected_mtime::modified_ms;
-use super::node_identity::{created_by, identity_refusal, SessionUids};
+use super::node_identity::{SessionUids, created_by, identity_refusal};
 use super::object_checks::{
     allowed_keys, member, non_blank, one_of, optional_non_blank, optional_text_list, plain_object,
 };

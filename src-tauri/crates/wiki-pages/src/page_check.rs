@@ -7,15 +7,15 @@ use std::collections::HashSet;
 
 use answer_format::whitespace::trim;
 use icu_normalizer::ComposingNormalizerBorrowed;
-use vault_document::frontmatter::{Frontmatter, Value};
 use vault_document::Document;
+use vault_document::frontmatter::{Frontmatter, Value};
 
 use crate::concept_index::{ConceptIndex, Named};
 use crate::page_links::page_links;
 use crate::problem::Problem;
 use crate::wiki_template::{
-    citation_shaped, cited_sources, has_citation, is_whole_citation, REQUIRED_FIELDS,
-    SECTION_ORDER, WIKI_SOURCES_DIR,
+    REQUIRED_FIELDS, SECTION_ORDER, WIKI_SOURCES_DIR, citation_shaped, cited_sources, has_citation,
+    is_whole_citation,
 };
 
 /// What judging one page found, and the facts the folder is judged from.
@@ -163,9 +163,15 @@ fn describes_problems(frontmatter: &Frontmatter, concepts: &ConceptIndex) -> Vec
             continue;
         }
         let message = match named {
-            Named::Ambiguous => format!("`{target}` under `describes:` matches more than one document by its last part, so it names no one concept. Write the concept's full slug."),
-            Named::Missing => format!("`{target}` under `describes:` names no concept in this folder. Remove it, or name a concept that exists by its slug."),
-            _ => format!("`{target}` under `describes:` is a wiki page or the vault README, not a concept. `describes:` names `kind:` nodes only."),
+            Named::Ambiguous => format!(
+                "`{target}` under `describes:` matches more than one document by its last part, so it names no one concept. Write the concept's full slug."
+            ),
+            Named::Missing => format!(
+                "`{target}` under `describes:` names no concept in this folder. Remove it, or name a concept that exists by its slug."
+            ),
+            _ => format!(
+                "`{target}` under `describes:` is a wiki page or the vault README, not a concept. `describes:` names `kind:` nodes only."
+            ),
         };
         problems.push(Problem::new(
             "describes-target-missing",
@@ -368,12 +374,16 @@ pub fn check_page(
         seen_missing.insert(path.clone());
         let (message, key) = if absent {
             (
-                format!("`{path}` is cited but is not in this folder. A citation a reader cannot open is not a citation."),
+                format!(
+                    "`{path}` is cited but is not in this folder. A citation a reader cannot open is not a citation."
+                ),
                 "citation-target-missing-folder",
             )
         } else {
             (
-                format!("`{path}` is cited but is not listed in this page's `sources:`. Add it there with its sha256, or fix the citation."),
+                format!(
+                    "`{path}` is cited but is not listed in this page's `sources:`. Add it there with its sha256, or fix the citation."
+                ),
                 "citation-target-missing-sources",
             )
         };

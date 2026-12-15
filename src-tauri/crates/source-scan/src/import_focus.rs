@@ -189,7 +189,7 @@ pub fn build_import_impact_focus(
             None => {
                 return Err(SourceScanError::not_found(format!(
                     "afterEdgeId was not found in the current focused import evidence: {after}. Omit afterEdgeId to restart from the first current edge."
-                )))
+                )));
             }
         },
     };

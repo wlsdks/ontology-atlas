@@ -4,7 +4,7 @@
 
 use std::path::{Path, PathBuf};
 
-use project_source::{infer_source_folder, read_source_bindings, BindingsRead};
+use project_source::{BindingsRead, infer_source_folder, read_source_bindings};
 use vault_document::{LoadedDocument, ReferenceIndex};
 
 use super::plain_refusal::plain_refusal;
@@ -12,7 +12,7 @@ use crate::arguments::Arguments;
 use crate::dispatch::CallContext;
 use crate::error::ToolError;
 use crate::tools::argument_checks::optional_non_blank_text;
-use crate::tools::project_source_scope::{project_scope, ProjectScope};
+use crate::tools::project_source_scope::{ProjectScope, project_scope};
 
 /// Whether the call binds a folder for the first time, replaces a binding or measures it again.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

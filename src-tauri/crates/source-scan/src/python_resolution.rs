@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use crate::import_edges::{Findings, ImportKind, UnresolvedReason};
 use crate::path_facts::PathFacts;
 use crate::python_imports::PythonImport;
-use crate::source_walk::{list_sorted, IgnoredNames};
+use crate::source_walk::{IgnoredNames, list_sorted};
 
 /// Packages at the root of a repository that has no source folder: folders with an
 /// `__init__.py`, other than tests and anything hidden or ignored.

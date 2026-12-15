@@ -9,7 +9,7 @@ mod support;
 
 use std::path::Path;
 
-use source_scan::{place_folder, FolderPlacementError};
+use source_scan::{FolderPlacementError, place_folder};
 use support::Scratch;
 
 #[cfg(unix)]

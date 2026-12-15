@@ -9,7 +9,7 @@
 
 use tree_sitter::Node;
 
-use crate::bounded_parse::{parse_bounded, ParseLimits, ParseRefusal, ParsedSource};
+use crate::bounded_parse::{ParseLimits, ParseRefusal, ParsedSource, parse_bounded};
 use crate::one_line_per_row::one_line_per_row;
 use crate::source_language::SourceLanguage;
 

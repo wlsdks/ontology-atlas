@@ -8,9 +8,9 @@
 use std::io;
 
 use serde::Serialize;
+use serde_json::Serializer;
 use serde_json::ser::{CompactFormatter, Formatter, PrettyFormatter};
 use serde_json::value::RawValue;
-use serde_json::Serializer;
 
 /// JSON text kept as written, for an answer that embeds a part another crate wrote. The crates
 /// that only carry such a part name it here and need no JSON library of their own.

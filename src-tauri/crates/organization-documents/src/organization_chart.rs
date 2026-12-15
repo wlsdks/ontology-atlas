@@ -8,8 +8,8 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 use serde::Serialize;
 
 use crate::folder_read::FolderRead;
-use crate::folder_reading::{only_answer, DocumentReference, Reading, PROMISED_TO};
-use crate::shape::{is_date, Basis, DocumentType, ENDED, HELD_BY, IN};
+use crate::folder_reading::{DocumentReference, PROMISED_TO, Reading, only_answer};
+use crate::shape::{Basis, DocumentType, ENDED, HELD_BY, IN, is_date};
 
 const PART_OF: &str = "part_of";
 const PULLS_AGAINST: &str = "pulls_against";

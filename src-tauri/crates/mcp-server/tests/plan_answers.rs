@@ -19,7 +19,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, UNIX_EPOCH};
 
 use serde_json::Value;
-use support::{call, request, run_to_end, INITIALIZED};
+use support::{INITIALIZED, call, request, run_to_end};
 
 const CASES: [&str; 4] = ["storefront", "tangle", "containment-tangle", "empty"];
 

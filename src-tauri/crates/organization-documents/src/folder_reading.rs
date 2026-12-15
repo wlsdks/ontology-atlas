@@ -10,8 +10,8 @@ use crate::document_judgement::Claim;
 use crate::folder_read::FolderRead;
 use crate::organization_document::OpenQuestion;
 use crate::overview::folder_signals;
-use crate::shape::{DocumentType, DUE, STATE};
-use crate::signals::{commitment_closed, latest_due, past_due, Signals};
+use crate::shape::{DUE, DocumentType, STATE};
+use crate::signals::{Signals, commitment_closed, latest_due, past_due};
 
 pub(crate) const PROMISED_BY: &str = "promised_by";
 pub(crate) const PROMISED_TO: &str = "promised_to";

@@ -8,8 +8,8 @@ use answer_format::collation::compare_text;
 use vault_document::LoadedDocument;
 
 use crate::compile_issue::sort_issues;
-use crate::compiled_graph::{find_exact, CompiledGraph, Edge, Node, NodeId, Target};
-use crate::graph_compiler::{compile, edges_of, finish, malformed_issues, node_of, Parts};
+use crate::compiled_graph::{CompiledGraph, Edge, Node, NodeId, Target, find_exact};
+use crate::graph_compiler::{Parts, compile, edges_of, finish, malformed_issues, node_of};
 use crate::identity_error::IdentityError;
 
 /// Up to this many changed files, or an eighth of the vault when that is more, the graph is
@@ -274,7 +274,7 @@ mod tests {
     use vault_document::{DocumentCache, LoadedVault};
 
     use super::*;
-    use crate::compile_answer::{compile_answer, CompileRequest};
+    use crate::compile_answer::{CompileRequest, compile_answer};
 
     fn next(seed: &mut u64) -> u64 {
         *seed ^= *seed << 13;
@@ -624,7 +624,9 @@ mod tests {
         let folder = tempfile::tempdir().expect("folder");
         fs::create_dir_all(folder.path().join("elements")).expect("folder");
         let node = |body: &str| {
-            format!("---\nuid: 00000000-0000-4000-8000-000000000000\nkind: element\ntitle: T\n---\n{body}\n")
+            format!(
+                "---\nuid: 00000000-0000-4000-8000-000000000000\nkind: element\ntitle: T\n---\n{body}\n"
+            )
         };
         let path = folder.path().join("elements/caf\u{e9}.md");
         fs::write(&path, node("Body.")).expect("file");

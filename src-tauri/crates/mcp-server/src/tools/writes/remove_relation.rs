@@ -3,11 +3,11 @@
 
 use answer_format::whitespace::trim;
 use vault_edit::{
-    exists, key_patch, matching_note_keys, normalized_references, refs_for, typed_containment,
-    without_target, NodeFields, Setting, SourceDocument,
+    NodeFields, Setting, SourceDocument, exists, key_patch, matching_note_keys,
+    normalized_references, refs_for, typed_containment, without_target,
 };
 
-use super::answer_fields::{output, Fields};
+use super::answer_fields::{Fields, output};
 use super::concept_effect::effect;
 use super::expected_mtime::require_current;
 use super::object_checks::{allowed_keys, member, non_blank, plain_object};
@@ -20,7 +20,7 @@ use super::sent_setting::Sent;
 use super::slug_refusal::slug_refusal;
 use super::vault_view::VaultView;
 use super::write_aftermath::post_write_maintenance;
-use super::write_gates::{require_not_reserved, PreviewState};
+use super::write_gates::{PreviewState, require_not_reserved};
 use crate::arguments::Arguments;
 use crate::audit::{ActivityContent, ShareMeasure, WriteDone, WriteRecord};
 use crate::error::ToolError;

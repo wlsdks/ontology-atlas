@@ -14,7 +14,7 @@ use serde::Serialize;
 use super::id::Id;
 use super::message::ClientReply;
 use super::reply::write_line;
-use super::{lock, Session};
+use super::{Session, lock};
 
 /// Questions open at once. Each holds a worker thread and, in the client, a card a person must
 /// read, so an agent that sends writes faster than a person can answer is refused instead of

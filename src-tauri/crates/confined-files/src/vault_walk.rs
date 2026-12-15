@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 use serde::Serialize;
 
 use crate::literal_path::{plain_path, verbatim_path};
-use crate::slug_rules::{is_vault_source_path, VAULT_SOURCES_DIR};
+use crate::slug_rules::{VAULT_SOURCES_DIR, is_vault_source_path};
 
 /// How many folders below the root a walk enters: a file at `a/b/.../l/note.md` with twelve
 /// folders above it is listed, one a folder deeper is not. Deeper usually means someone else's

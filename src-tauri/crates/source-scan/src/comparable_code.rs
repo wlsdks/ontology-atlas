@@ -10,8 +10,8 @@ use std::fmt::Write as _;
 
 use tree_sitter::Node;
 
-use crate::bounded_parse::{parse_bounded, ParseLimits, ParsedSource, ScopedVisitor, Visit};
-use crate::source_language::{extension_of, SourceLanguage};
+use crate::bounded_parse::{ParseLimits, ParsedSource, ScopedVisitor, Visit, parse_bounded};
+use crate::source_language::{SourceLanguage, extension_of};
 
 /// The largest file read as a tree; a larger one compares by its lines.
 const MAX_COMPARED_BYTES: usize = 1024 * 1024;

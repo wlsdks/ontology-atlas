@@ -6,15 +6,15 @@
 
 use ontology_graph::CompiledGraph;
 use project_meaning::{
-    build_meaning_inventory, trusted_view_receipt, Inventory, InventoryInput, InventoryUnavailable,
+    Inventory, InventoryInput, InventoryUnavailable, build_meaning_inventory, trusted_view_receipt,
 };
 use project_source::{
-    derive_witness_claims_with_body, pinned_citation_verifier, read_source_view, SourceReceipt,
-    SourceView, WitnessClaim,
+    SourceReceipt, SourceView, WitnessClaim, derive_witness_claims_with_body,
+    pinned_citation_verifier, read_source_view,
 };
 use vault_document::LoadedDocument;
 
-use super::project_source_scope::{project_scope, scope_slugs, ProjectScope};
+use super::project_source_scope::{ProjectScope, project_scope, scope_slugs};
 use crate::dispatch::CallContext;
 
 pub struct ProjectMeaningContext<'a> {

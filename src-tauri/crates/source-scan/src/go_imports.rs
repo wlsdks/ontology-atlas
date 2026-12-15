@@ -17,15 +17,15 @@ use tree_sitter::Node;
 use answer_format::collation::compare_text;
 use confined_files::EntryKind;
 
-use crate::batch_reading::{read_in_batches, Batched};
+use crate::batch_reading::{Batched, read_in_batches};
 use crate::bounded_parse::ParsedSource;
 use crate::file_reading::FileReading;
 use crate::import_edges::{ImportKind, ImportUsage, SourceRole, UnresolvedReason};
-use crate::import_rollup::{evidence_priority, EdgeStats, EvidenceRow};
-use crate::path_facts::{resolve_below, PathFacts};
+use crate::import_rollup::{EdgeStats, EvidenceRow, evidence_priority};
+use crate::path_facts::{PathFacts, resolve_below};
 use crate::source_language::{extension_of, extension_of_file};
 use crate::source_walk::{
-    list_sorted, walk_sorted, Entry, Flow, IgnoredNames, WalkLimits, GO_EXTENSION,
+    Entry, Flow, GO_EXTENSION, IgnoredNames, WalkLimits, list_sorted, walk_sorted,
 };
 
 pub const GO_FILE_MAX_BYTES: usize = 256 * 1024;
@@ -505,7 +505,7 @@ fn collapse(imports: &[GoPackageImport]) -> Vec<GoModuleEdge> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::bounded_parse::{parse_bounded, ParseLimits};
+    use crate::bounded_parse::{ParseLimits, parse_bounded};
     use crate::planted_tree::PlantedTree;
     use crate::source_language::SourceLanguage;
 
@@ -549,12 +549,24 @@ mod tests {
     fn a_local_package_import_becomes_package_evidence_and_a_nested_module_is_not_scanned() {
         let files = [
             ("go.mod", "module example.com/app // comment\n\ngo 1.22\n"),
-            ("main.go", "package main\nimport (\n\t\"example.com/app/store\"\n\t_ \"example.com/app/store\"\n\t\"fmt\"\n)\n"),
+            (
+                "main.go",
+                "package main\nimport (\n\t\"example.com/app/store\"\n\t_ \"example.com/app/store\"\n\t\"fmt\"\n)\n",
+            ),
             ("store/store.go", "package store\n"),
-            ("store/store_test.go", "package store\nimport \"example.com/app\"\n"),
+            (
+                "store/store_test.go",
+                "package store\nimport \"example.com/app\"\n",
+            ),
             ("tools/go.mod", "module example.com/tools\n"),
-            ("tools/main.go", "package main\nimport \"example.com/app/store\"\n"),
-            ("vendor/x/x.go", "package x\nimport \"example.com/app/store\"\n"),
+            (
+                "tools/main.go",
+                "package main\nimport \"example.com/app/store\"\n",
+            ),
+            (
+                "vendor/x/x.go",
+                "package x\nimport \"example.com/app/store\"\n",
+            ),
         ];
         let evidence = scan(&files, 100);
         assert_eq!(evidence.files_scanned, 3);
@@ -593,8 +605,10 @@ mod tests {
         assert!(evidence.file_scan_limited);
         assert_eq!(evidence.files_scanned, 2);
         assert_eq!(evidence.skipped.len(), 1);
-        assert!(evidence.skipped[0]
-            .reason
-            .contains("exceeds 262144 byte limit"));
+        assert!(
+            evidence.skipped[0]
+                .reason
+                .contains("exceeds 262144 byte limit")
+        );
     }
 }

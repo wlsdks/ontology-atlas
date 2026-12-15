@@ -2,9 +2,9 @@
 //! and how the code's coverage moved. Neither is the whole vault's queue: `validate_vault` and
 //! `query_ontology` answer that, so a write answers only for what it changed.
 
-use build_depth::{measure_against_survey, Coverage};
+use build_depth::{Coverage, measure_against_survey};
 use meaning_findings::WITNESS_TEXT_MAX_BYTES;
-use ontology_graph::{run_query, Operation, QueryRequest, SelectionOperation};
+use ontology_graph::{Operation, QueryRequest, SelectionOperation, run_query};
 use vault_document::LoadedDocument;
 use vault_edit::Setting;
 

@@ -4,7 +4,7 @@
 use std::path::Path;
 
 use confined_files::VaultRoot;
-use organization_documents::{deliverables, read_folder, FolderRead};
+use organization_documents::{FolderRead, deliverables, read_folder};
 
 fn fixture_folder() -> FolderRead {
     let folder_path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/folder");
@@ -66,8 +66,10 @@ fn between_them_the_fixtures_deliverables_carry_every_mark_and_both_flags() {
     for mark in ["unsupported", "gone", "unsettled", "said", "seen", "paper"] {
         assert!(lines.iter().any(|line| line["mark"] == mark), "{mark}");
     }
-    assert!(lines
-        .iter()
-        .any(|line| !line["numbersNotFound"].as_array().unwrap().is_empty()));
+    assert!(
+        lines
+            .iter()
+            .any(|line| !line["numbersNotFound"].as_array().unwrap().is_empty())
+    );
     assert!(lines.iter().any(|line| line["carriesSpeakerWords"] == true));
 }

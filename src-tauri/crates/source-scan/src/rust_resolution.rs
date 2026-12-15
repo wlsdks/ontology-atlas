@@ -8,7 +8,7 @@
 use std::path::{Path, PathBuf};
 
 use crate::import_edges::{Findings, ImportKind, ImportUsage, UnresolvedReason};
-use crate::path_facts::{resolve_below, PathFacts};
+use crate::path_facts::{PathFacts, resolve_below};
 use crate::rust_dependencies::{RustDependencies, RustDependency, UsePath};
 use crate::source_walk::IgnoredNames;
 
@@ -416,7 +416,7 @@ fn with_suffix(path: &Path, suffix: &str) -> PathBuf {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::bounded_parse::{parse_bounded, ParseLimits};
+    use crate::bounded_parse::{ParseLimits, parse_bounded};
     use crate::planted_tree::PlantedTree;
     use crate::rust_dependencies::read_rust_dependencies;
     use crate::source_language::SourceLanguage;
@@ -455,7 +455,10 @@ mod tests {
     #[test]
     fn crate_self_super_the_package_name_and_a_sibling_module_resolve_by_file_layout() {
         let files = [
-            ("src/lib.rs", "mod a;\nuse crate::a::item;\nuse my_pkg::a;\nuse serde::Serialize;\nuse std::fs;\n"),
+            (
+                "src/lib.rs",
+                "mod a;\nuse crate::a::item;\nuse my_pkg::a;\nuse serde::Serialize;\nuse std::fs;\n",
+            ),
             ("src/a.rs", "pub mod b;\nuse super::a;\nuse self::b::x;\n"),
             ("src/a/b.rs", ""),
         ];

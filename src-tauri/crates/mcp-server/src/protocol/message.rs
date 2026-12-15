@@ -14,7 +14,7 @@ use serde_json::value::RawValue;
 
 use super::id::Id;
 use super::surrogates::{contains_lone, without_lone};
-use crate::raw_json::{string_value, Kind};
+use crate::raw_json::{Kind, string_value};
 
 /// The members of a request's `params`, in the order sent, each left as text.
 #[derive(Debug, Default)]

@@ -34,7 +34,7 @@ mod workspace_brief;
 pub(in crate::query) use match_nodes::count_matching_nodes;
 
 pub use agent_brief::{
-    project_holdings, AgentBriefAnswer, ProjectHoldings, ProjectMeaningAttachment,
+    AgentBriefAnswer, ProjectHoldings, ProjectMeaningAttachment, project_holdings,
 };
 pub use ignored_references::parse_patterns as parse_ignore_patterns;
 pub use match_nodes_from_files::{is_match_nodes, match_nodes};

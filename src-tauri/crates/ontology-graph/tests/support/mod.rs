@@ -16,7 +16,7 @@ use std::hash::{Hash, Hasher};
 use std::path::{Path, PathBuf};
 
 use confined_files::VaultRoot;
-use ontology_graph::{compile, CompiledGraph};
+use ontology_graph::{CompiledGraph, compile};
 use vault_document::{DocumentCache, LoadedDocument, LoadedVault};
 
 /// From this many files a vault is kept between runs instead of planted per test.

@@ -7,7 +7,7 @@
 //! `entities/x` an element, a support layer such as `utils/` is the file's own name).
 
 use crate::path_facts::PathFacts;
-use crate::source_walk::{is_module_extension, MODULE_EXTENSIONS, RUST_EXTENSION};
+use crate::source_walk::{MODULE_EXTENSIONS, RUST_EXTENSION, is_module_extension};
 use crate::workspace_packages::WorkspacePackage;
 use answer_format::collation::compare_text;
 

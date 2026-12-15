@@ -2,11 +2,11 @@
 //! the anchor a wiki page cites. Repository code is read through `analyze_repo_structure`.
 
 use confined_files::{
-    sha256_hex, RawSourcePath, RawSourcePathRefusal, RawSourceReadRefusal, VaultRoot,
+    RawSourcePath, RawSourcePathRefusal, RawSourceReadRefusal, VaultRoot, sha256_hex,
 };
 use raw_source_text::{
-    read_units, SourceFormat, Unit, UnitWindow, UnitsError, DEFAULT_UNIT_LIMIT, MAX_UNIT_LIMIT,
-    SOURCE_MAX_BYTES,
+    DEFAULT_UNIT_LIMIT, MAX_UNIT_LIMIT, SOURCE_MAX_BYTES, SourceFormat, Unit, UnitWindow,
+    UnitsError, read_units,
 };
 use serde::Serialize;
 

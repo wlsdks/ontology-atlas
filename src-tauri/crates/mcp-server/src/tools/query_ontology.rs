@@ -4,8 +4,8 @@
 //! refused first, by `retired_arguments`, with what replaced it.
 
 use ontology_graph::{
-    is_match_nodes, match_nodes, Direction, NodeSort, Operation, QueryError, QueryRequest,
-    SelectionArguments, RELATION_TYPE_VALUES, SEARCH_BUDGET_MAX,
+    Direction, NodeSort, Operation, QueryError, QueryRequest, RELATION_TYPE_VALUES,
+    SEARCH_BUDGET_MAX, SelectionArguments, is_match_nodes, match_nodes,
 };
 use serde_json::Value;
 

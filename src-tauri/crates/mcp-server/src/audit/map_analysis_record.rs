@@ -14,11 +14,11 @@ use answer_format::json::to_string;
 use confined_files::{Revision, VaultSidecar};
 use serde::Serialize;
 
+use super::AuditError;
 use super::agent_heartbeat::{self, PressRead};
-use super::map_analysis_lines::{fold_lines, read_analyses, COUNT_MAX};
+use super::map_analysis_lines::{COUNT_MAX, fold_lines, read_analyses};
 use super::record_shapes::runtime_agent;
 use super::write_record::{AbilityShare, AreaShare, ConceptEffect, ShareCounts, ShareMeasure};
-use super::AuditError;
 
 const RECORD_FILE: &str = "map-analysis.jsonl";
 /// A session whose next write comes later than this after its last begins a new analysis.
@@ -300,12 +300,12 @@ impl MapAnalysisRecorder {
 
 #[cfg(test)]
 mod tests {
-    use std::sync::atomic::{AtomicI64, AtomicUsize, Ordering};
     use std::sync::Arc;
+    use std::sync::atomic::{AtomicI64, AtomicUsize, Ordering};
 
     use serde_json::Value;
 
-    use super::super::map_analysis_lines::{parse_line, ReadLine};
+    use super::super::map_analysis_lines::{ReadLine, parse_line};
     use super::*;
 
     const NOW_MS: i64 = 1_790_000_000_000;

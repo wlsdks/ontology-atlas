@@ -6,11 +6,11 @@
 
 use std::path::Path;
 
-use confined_files::{sha256_hex, SidecarError, Unsafe, VaultSidecar};
+use confined_files::{SidecarError, Unsafe, VaultSidecar, sha256_hex};
 use serde::Serialize;
 use serde_json::Value;
 
-use crate::collections_validation::{validate, Collections};
+use crate::collections_validation::{Collections, validate};
 
 pub const COLLECTIONS_PATH: &str = ".ontology-atlas/library-collections.json";
 const COLLECTIONS_SCHEMA: &str = "ontology-atlas/library-collections/v1";
@@ -99,19 +99,19 @@ pub fn read_saved_collections(vault: &Path) -> SavedCollections {
                 None,
                 None,
                 None,
-            ))
+            ));
         }
         Err(SidecarError::TooLarge(..)) => {
-            return unreadable("The collection file exceeds the 1 MiB limit.")
+            return unreadable("The collection file exceeds the 1 MiB limit.");
         }
         Err(SidecarError::Unsafe(Unsafe::EntryNotPlainFile)) => {
-            return unreadable("The collection path is not a regular file.")
+            return unreadable("The collection path is not a regular file.");
         }
         Err(SidecarError::Unsafe(_)) => {
-            return unreadable("The collection file resolves outside the configured vault.")
+            return unreadable("The collection file resolves outside the configured vault.");
         }
         Err(_) => {
-            return unreadable("The collection file could not be read from the configured vault.")
+            return unreadable("The collection file could not be read from the configured vault.");
         }
     };
     let revision = Some(sha256_hex(stored.text.as_bytes()));
@@ -137,7 +137,7 @@ pub fn read_saved_collections(vault: &Path) -> SavedCollections {
             return described(
                 Status::Unsupported,
                 "The collection file uses an unsupported schema version.",
-            )
+            );
         }
     };
     match validate(document) {

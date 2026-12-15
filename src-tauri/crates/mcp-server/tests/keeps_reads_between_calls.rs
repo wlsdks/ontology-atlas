@@ -21,7 +21,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use serde_json::Value;
-use support::{call, initialize, Live};
+use support::{Live, call, initialize};
 
 const ANSWER_WAIT: Duration = Duration::from_secs(60);
 

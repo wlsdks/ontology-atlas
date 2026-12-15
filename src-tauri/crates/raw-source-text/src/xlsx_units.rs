@@ -10,13 +10,13 @@ use answer_format::whitespace::{collapse_whitespace, trim};
 
 use crate::citable_unit::{Unit, UnitKind, UnitPlace};
 use crate::office_xml::{
-    walk, Node, PartStop, ReadStop,
+    Node, PartStop, ReadStop,
     Vocabulary::{OfficeRelationships, PackageRelationships, Sheet},
-    Walked,
+    Walked, walk,
 };
 use crate::unit_sink::UnitSink;
 use crate::units_error::UnitsError;
-use crate::zip_archive::{ZipArchive, UNPACK_BUDGET_BYTES};
+use crate::zip_archive::{UNPACK_BUDGET_BYTES, ZipArchive};
 
 struct SheetEntry {
     number: usize,

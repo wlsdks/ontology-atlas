@@ -14,8 +14,8 @@ use std::path::{Path, PathBuf};
 use icu_normalizer::ComposingNormalizerBorrowed;
 
 use crate::atomic_write::{
-    file_holds_text, modified_time_of, permission_bits_of, write_atomically, AtomicWrite,
-    Expectation, WriteError,
+    AtomicWrite, Expectation, WriteError, file_holds_text, modified_time_of, permission_bits_of,
+    write_atomically,
 };
 use crate::literal_path::literal_path;
 use crate::modified_time::ModifiedTime;
@@ -450,10 +450,9 @@ fn apply_with_rollback(
                 PlannedOperation::Delete => {
                     if let Some(text) = &before {
                         if !file_holds_text(entry.path.as_path(), text) {
-                            return Err(WriteError::ChangedOnDisk(vec![entry
-                                .path
-                                .as_path()
-                                .to_path_buf()]));
+                            return Err(WriteError::ChangedOnDisk(vec![
+                                entry.path.as_path().to_path_buf(),
+                            ]));
                         }
                         std::fs::remove_file(literal_path(entry.path.as_path()))
                             .map_err(WriteError::io("unlink", entry.path.as_path()))?;

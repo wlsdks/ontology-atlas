@@ -9,7 +9,7 @@ use crate::real_paths::real_path;
 use crate::slug_rules::VAULT_SOURCES_DIR;
 use crate::source_probes::{SourceProbes, WalkNotes};
 use crate::vault_root::ConfinedPath;
-use crate::vault_walk::{walk_vault, walk_vault_files, walk_vault_sources, WalkNotice, WalkedKind};
+use crate::vault_walk::{WalkNotice, WalkedKind, walk_vault, walk_vault_files, walk_vault_sources};
 
 /// Compares as JavaScript's default `Array.prototype.sort` does: by UTF-16 code unit. It differs
 /// from the byte order of UTF-8 for characters beyond U+FFFF against those from U+E000 up.

@@ -5,12 +5,12 @@
 
 use answer_format::pagination::Pagination;
 use saved_constellations::{
-    constellation_context, list_constellations, read_saved_collections, select_constellation,
     CollectionsSource, Constellation, ContextFault, ContextRequest, SavedCollections, Status,
+    constellation_context, list_constellations, read_saved_collections, select_constellation,
 };
 use serde::Serialize;
-use vault_document::frontmatter::Value as FrontmatterValue;
 use vault_document::LoadedVault;
+use vault_document::frontmatter::Value as FrontmatterValue;
 
 use super::argument_checks::{
     argument, non_blank_text, optional_non_negative_integer, optional_positive_integer,
@@ -151,7 +151,9 @@ fn one(
     let Some(selection) = select_constellation(collections, id) else {
         return Err(ToolError::new(
             ErrorCode::NotFound,
-            format!("Saved constellation not found: {id}. Call get_constellation with no id to see the IDs in this vault."),
+            format!(
+                "Saved constellation not found: {id}. Call get_constellation with no id to see the IDs in this vault."
+            ),
         ));
     };
     let answer = constellation_context(&selection, vault.documents(), request).map_err(|fault| {

@@ -17,7 +17,7 @@ use serde_json::value::RawValue;
 use super::capabilities::ClientCapabilities;
 use super::message::Params;
 use crate::arguments::Arguments;
-use crate::raw_json::{string_value, Kind};
+use crate::raw_json::{Kind, string_value};
 
 #[derive(Debug, Serialize)]
 struct Issue {

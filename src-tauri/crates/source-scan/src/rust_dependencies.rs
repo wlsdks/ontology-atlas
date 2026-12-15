@@ -418,7 +418,7 @@ fn segments_of(parsed: &ParsedSource<'_>, node: Node<'_>) -> Option<Vec<String>>
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::bounded_parse::{parse_bounded, ParseLimits};
+    use crate::bounded_parse::{ParseLimits, parse_bounded};
     use crate::source_language::SourceLanguage;
 
     fn read(source: &str) -> Vec<RustDependency> {

@@ -10,16 +10,16 @@ use answer_format::whitespace::trim;
 use serde::Serialize;
 use vault_document::frontmatter::{Frontmatter, Value};
 use vault_document::schema::{
-    review_currentness, Currentness, REVIEWED_AT_KEY, REVIEWED_BY_KEY, REVIEW_NOTE_KEY,
-    REVIEW_STATE_CONFIRMED, REVIEW_STATE_HUMAN_DECIDES, REVIEW_STATE_KEY,
+    Currentness, REVIEW_NOTE_KEY, REVIEW_STATE_CONFIRMED, REVIEW_STATE_HUMAN_DECIDES,
+    REVIEW_STATE_KEY, REVIEWED_AT_KEY, REVIEWED_BY_KEY, review_currentness,
 };
 use vault_document::{
-    describe_body_delivery, neighbor_refs, relation_note_for, BodyMode, FileReadError,
-    LoadedDocument,
+    BodyMode, FileReadError, LoadedDocument, describe_body_delivery, neighbor_refs,
+    relation_note_for,
 };
 
 use crate::collections_validation::{Collections, Folder, Item, Target};
-use crate::constellation_list::{constellation_folders, purpose_of, Purpose};
+use crate::constellation_list::{Purpose, constellation_folders, purpose_of};
 
 const EXCERPT_CHARS: usize = 400;
 

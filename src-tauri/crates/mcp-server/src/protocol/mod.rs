@@ -27,7 +27,7 @@ mod surrogates;
 
 use std::collections::{HashMap, VecDeque};
 use std::io::{Read, Write};
-use std::panic::{catch_unwind, AssertUnwindSafe};
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 
 pub use cancellation::Cancellation;
@@ -36,9 +36,9 @@ pub use id::Id;
 pub use message::{ClientReply, Params, Request};
 pub use methods::SUPPORTED_PROTOCOL_VERSIONS;
 pub use reply::{Answer, RpcError};
-pub use server_requests::{ClientAnswer, ServerRequestWait, MAX_OPEN_REQUESTS};
+pub use server_requests::{ClientAnswer, MAX_OPEN_REQUESTS, ServerRequestWait};
 
-use message::{read_line, Inbound};
+use message::{Inbound, read_line};
 use methods::handle_request;
 use reply::write_reply;
 

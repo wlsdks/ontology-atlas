@@ -4,7 +4,7 @@
 
 use std::sync::Arc;
 
-use repository_survey::{survey_of_census, Survey, SurveyAsked, SurveyFiles};
+use repository_survey::{Survey, SurveyAsked, SurveyFiles, survey_of_census};
 
 use super::import_scan_target::ScanTarget;
 use crate::dispatch::CallContext;

@@ -9,8 +9,8 @@ use std::path::Path;
 use confined_files::{EntryKind, SourceFiles};
 
 use crate::config_json::Json;
-use crate::path_facts::{resolve_below, PathFacts};
-use crate::source_walk::{walk_sorted, Flow, IgnoredNames, WalkLimits};
+use crate::path_facts::{PathFacts, resolve_below};
+use crate::source_walk::{Flow, IgnoredNames, WalkLimits, walk_sorted};
 
 const DISCOVERY_MAX_ENTRIES: usize = 10_000;
 const PACKAGE_LIMIT: usize = 500;

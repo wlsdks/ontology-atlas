@@ -3,13 +3,13 @@
 //! repository around it, so a batch of files is read on every core and placed afterwards, in the
 //! order the files were listed.
 
-use crate::bounded_parse::{parse_bounded, ParseLimits, ParseRefusal, ParsedSource};
-use crate::go_imports::{read_go_imports, GoImport};
+use crate::bounded_parse::{ParseLimits, ParseRefusal, ParsedSource, parse_bounded};
+use crate::go_imports::{GoImport, read_go_imports};
 use crate::import_edges::{ImportKind, UnresolvedReason};
-use crate::jvm_declarations::{read_jvm_source, JvmFile};
-use crate::python_imports::{read_python_imports, PythonImport};
-use crate::rust_dependencies::{read_rust_dependencies, RustDependencies};
-use crate::script_imports::{read_script_imports, ScriptImport};
+use crate::jvm_declarations::{JvmFile, read_jvm_source};
+use crate::python_imports::{PythonImport, read_python_imports};
+use crate::rust_dependencies::{RustDependencies, read_rust_dependencies};
+use crate::script_imports::{ScriptImport, read_script_imports};
 use crate::source_language::SourceLanguage;
 
 /// The imports a file holds, in the form its language places them.
@@ -36,7 +36,7 @@ pub fn read_file(
     let parsed = match parse_bounded(language, text, ParseLimits::for_imports(max_bytes)) {
         Ok(parsed) => parsed,
         Err(ParseRefusal::TooLarge) => {
-            return FileReading::Unreadable(UnresolvedReason::FileTooLarge)
+            return FileReading::Unreadable(UnresolvedReason::FileTooLarge);
         }
         Err(_) => return FileReading::Unreadable(UnresolvedReason::SourceNotParsed),
     };

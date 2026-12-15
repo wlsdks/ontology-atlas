@@ -7,15 +7,15 @@
 //! deeper than 128 levels, and a deeper argument is refused there as an invalid argument that names
 //! it, like any other value of the wrong shape.
 
-use indexmap::map::Iter;
 use indexmap::IndexMap;
+use indexmap::map::Iter;
 use serde::de::value::{Error as ValueError, MapAccessDeserializer};
 use serde::de::{DeserializeOwned, DeserializeSeed, Error as _, IntoDeserializer, MapAccess};
 use serde::{Serialize, Serializer};
 use serde_json::value::RawValue;
 
 use crate::error::ToolError;
-use crate::raw_json::{elements, string_value, Kind};
+use crate::raw_json::{Kind, elements, string_value};
 
 /// The members of the `arguments` object, in the order the agent sent them.
 #[derive(Debug, Default)]

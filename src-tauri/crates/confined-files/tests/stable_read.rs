@@ -5,7 +5,7 @@ use std::fs::{self, File, FileTimes};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
-use confined_files::{ConfinedPath, StableReadError, VaultRoot, MAX_ATTEMPTS};
+use confined_files::{ConfinedPath, MAX_ATTEMPTS, StableReadError, VaultRoot};
 
 struct Vault {
     _directory: tempfile::TempDir,

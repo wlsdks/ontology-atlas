@@ -3,7 +3,7 @@
 //! batch, since the row before it may have added a file.
 
 use confined_files::VaultRoot;
-use vault_document::{suggest_similar_slugs, LoadedDocument, LoadedVault, ReferenceIndex};
+use vault_document::{LoadedDocument, LoadedVault, ReferenceIndex, suggest_similar_slugs};
 use vault_edit::NameResolver;
 
 use crate::error::{MissingNodeDetails, ToolError};

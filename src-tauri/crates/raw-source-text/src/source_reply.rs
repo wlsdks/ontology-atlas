@@ -5,7 +5,7 @@
 
 use serde::Serialize;
 
-use crate::source_format::{extension_of, SourceFormat};
+use crate::source_format::{SourceFormat, extension_of};
 use crate::units_error::UnitsError;
 use crate::zip_archive::ArchiveFault;
 
@@ -103,7 +103,7 @@ fn on_one_line(error: &UnitsError) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{read_source_outline, read_source_passage, read_whole_source, PassageState};
+    use crate::{PassageState, read_source_outline, read_source_passage, read_whole_source};
 
     #[test]
     fn a_text_that_is_too_large_and_a_damaged_file_carry_different_codes() {

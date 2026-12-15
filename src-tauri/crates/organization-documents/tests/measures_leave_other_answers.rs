@@ -16,8 +16,8 @@ use std::path::Path;
 
 use confined_files::VaultRoot;
 use organization_documents::{
-    deliverables, meeting_brief, organization_chart, organization_graph, organization_measures,
-    organization_report, overview, read_folder, FolderRead,
+    FolderRead, deliverables, meeting_brief, organization_chart, organization_graph,
+    organization_measures, organization_report, overview, read_folder,
 };
 
 const TODAY: &str = "2026-11-25";

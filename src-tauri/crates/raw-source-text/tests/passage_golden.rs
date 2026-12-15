@@ -9,12 +9,12 @@
 
 use std::collections::BTreeSet;
 
-use base64::prelude::{Engine, BASE64_STANDARD};
+use base64::prelude::{BASE64_STANDARD, Engine};
 use raw_source_text::{
-    read_source_outline, read_source_passage, read_units, read_whole_source, ArchiveFault, Unit,
-    UnitWindow, UnitsError, DEFAULT_UNIT_LIMIT, MAX_UNIT_LIMIT, MAX_WINDOW_CHARS,
+    ArchiveFault, DEFAULT_UNIT_LIMIT, MAX_UNIT_LIMIT, MAX_WINDOW_CHARS, Unit, UnitWindow,
+    UnitsError, read_source_outline, read_source_passage, read_units, read_whole_source,
 };
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 const MADE_UP_NAMESPACE: &str = "the input binds `w:` to the namespace `x`, which is not \
     WordprocessingML, so its elements are not Word's and it has no paragraphs; the recorded readers \
