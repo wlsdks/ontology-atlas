@@ -15,7 +15,7 @@ use confined_files::SourceFiles;
 use regex::Regex;
 use repository_survey::{AbilityFile, AreaLocator, AreaRow};
 use source_reads::ReadsUnder;
-use vault_document::{is_not_mapped_line, LoadedDocument};
+use vault_document::{LoadedDocument, is_not_mapped_line};
 
 use crate::line_cites::{line_cites, pattern};
 use crate::node_fields::{kind_of, node_path, project_of, section_of};

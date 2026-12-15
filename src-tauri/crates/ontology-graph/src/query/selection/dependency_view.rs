@@ -9,8 +9,8 @@ use crate::compiled_graph::CompiledGraph;
 use crate::query::operation_defaults::{CYCLES_MAX_HOPS, CYCLES_SEARCH_BUDGET};
 use crate::query::query_error::QueryError;
 use crate::query::relation_set::RelationSet;
-use crate::query::walks::dependency_cycles::{find_cycles, CycleRow};
-use crate::query::walks::dependency_order::{order_dependencies, BlockedRow};
+use crate::query::walks::dependency_cycles::{CycleRow, find_cycles};
+use crate::query::walks::dependency_order::{BlockedRow, order_dependencies};
 
 /// The relations the dependency walks read unless the call names others.
 pub fn default_types() -> Vec<String> {

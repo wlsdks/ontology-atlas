@@ -2,6 +2,7 @@
 //! memory pressure and load, the parts the analysis and memory modules build, the config homes,
 //! and where a changed signal and a log line go.
 
+use super::super::contract::unix_ms;
 use super::super::contract::{
     CommandKey, ConfigFs, Findings, FindingsInput, KeepWrite, Kind, MemoryFolder, Reason,
     SessionFile, SessionRow, WriteError,
@@ -9,9 +10,10 @@ use super::super::contract::{
 use super::super::memory::index::{Hold, IndexFacts};
 use super::super::memory::writes::Undone;
 use super::super::{analysis, memory};
+use crate::lower_hex::lower_hex;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime};
 
 pub(crate) trait Clock: Send + Sync {
     fn now_ms(&self) -> u64;
@@ -23,9 +25,7 @@ pub(crate) struct SystemClock;
 
 impl Clock for SystemClock {
     fn now_ms(&self) -> u64 {
-        SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .map_or(0, |elapsed| elapsed.as_millis() as u64)
+        unix_ms(SystemTime::now())
     }
 
     fn sleep_ms(&self, ms: u64) {
@@ -35,6 +35,10 @@ impl Clock for SystemClock {
 
 /// macOS's own reading of memory pressure.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(
+    all(not(target_os = "macos"), not(test)),
+    expect(dead_code, reason = "only the macOS gauge reads a pressure level")
+)]
 pub(crate) enum Pressure {
     Normal,
     Warning,
@@ -292,17 +296,6 @@ pub(crate) fn random_bytes<const N: usize>() -> [u8; N] {
     bytes
 }
 
-/// Lower-case hex.
-pub(crate) fn hex(bytes: &[u8]) -> String {
-    use std::fmt::Write;
-    bytes
-        .iter()
-        .fold(String::with_capacity(bytes.len() * 2), |mut text, byte| {
-            let _ = write!(text, "{byte:02x}");
-            text
-        })
-}
-
 /// SHA-256 of `parts` in order, lower hex.
 pub(crate) fn sha256_hex(parts: &[&[u8]]) -> String {
     use sha2::{Digest, Sha256};
@@ -310,5 +303,5 @@ pub(crate) fn sha256_hex(parts: &[&[u8]]) -> String {
     for part in parts {
         hasher.update(part);
     }
-    hex(&hasher.finalize())
+    lower_hex(&hasher.finalize())
 }

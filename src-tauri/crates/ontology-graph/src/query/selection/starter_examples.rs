@@ -63,7 +63,9 @@ fn message(
     untouched_body: bool,
 ) -> String {
     let body_note = if untouched_body {
-        format!(" Its body is still the starter's own explanation of what a {kind} is, so a reader who opens it asking what this {kind} does gets a definition of the word instead.")
+        format!(
+            " Its body is still the starter's own explanation of what a {kind} is, so a reader who opens it asking what this {kind} does gets a definition of the word instead."
+        )
     } else {
         String::new()
     };
@@ -71,7 +73,9 @@ fn message(
         Some(real) => format!("\"{real}\" is now a real {kind} beside it"),
         None => format!("this vault now holds a real {kind} beside it"),
     };
-    format!("\"{starter_slug}\" is the {kind} the starter wrote as a shape to copy, and {sibling}. The write succeeded and nothing here blocks it. While the starter was the only {kind} in the vault it was instructions; now it is a fake concept sitting on the map next to the real ones, and the only relations it has run to the other two starter examples.{body_note} Delete it: delete_concept({{slug:\"{starter_slug}\"}}) without `confirm` returns a dry-run listing its backlinks first — they are the other two starter examples, so delete all three together and the graph loses nothing. If you meant to keep this one, it is not a starter any more: patch_concept it into a real concept, then give it a real address with rename_concept({{oldSlug:\"{starter_slug}\", newSlug:\"{rename_to}\", confirm:true}}). The UID does not change, so nothing loses its identity.")
+    format!(
+        "\"{starter_slug}\" is the {kind} the starter wrote as a shape to copy, and {sibling}. The write succeeded and nothing here blocks it. While the starter was the only {kind} in the vault it was instructions; now it is a fake concept sitting on the map next to the real ones, and the only relations it has run to the other two starter examples.{body_note} Delete it: delete_concept({{slug:\"{starter_slug}\"}}) without `confirm` returns a dry-run listing its backlinks first — they are the other two starter examples, so delete all three together and the graph loses nothing. If you meant to keep this one, it is not a starter any more: patch_concept it into a real concept, then give it a real address with rename_concept({{oldSlug:\"{starter_slug}\", newSlug:\"{rename_to}\", confirm:true}}). The UID does not change, so nothing loses its identity."
+    )
 }
 
 /// One starter example the vault has outgrown.

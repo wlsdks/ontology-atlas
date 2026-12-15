@@ -12,14 +12,14 @@ use hardened_git::CommitId;
 
 use crate::branches::{branch_changes, commit_facts};
 use crate::detail::{NamedFile, Sides};
-use crate::git::{in_parallel, Git, GitVersion, Limits};
+use crate::git::{Git, GitVersion, Limits, in_parallel};
 use crate::kept::{CommitPair, Kept};
-use crate::pairs::{belongs_to_base, files_of_pair, order, shared, Branch, Other, Shared};
+use crate::pairs::{Branch, Other, Shared, belongs_to_base, files_of_pair, order, shared};
 use crate::payload::{
     CleanPair, ConflictPair, ConflictSide, Conflicts, UntriedPair, UntriedReason,
 };
-use crate::trial::{try_merge, TrialObjects, Verdict};
-use crate::worktrees::{common_folder, present_worktrees, read_folder, Worktree};
+use crate::trial::{TrialObjects, Verdict, try_merge};
+use crate::worktrees::{Worktree, common_folder, present_worktrees, read_folder};
 
 /// `merge-tree --write-tree` came with this version.
 const OLDEST_GIT: (u32, u32) = (2, 38);

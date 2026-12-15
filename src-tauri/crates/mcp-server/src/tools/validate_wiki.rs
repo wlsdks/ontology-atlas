@@ -16,8 +16,8 @@ use serde::{Serialize, Serializer};
 use serde_json::Value;
 use vault_document::LoadedDocument;
 use wiki_pages::{
-    check_page, is_advisory_code, is_wiki_furniture_slug, judge_folder, ConceptEntry, ConceptIndex,
-    Detail, FolderPage, PageCheck, Problem, Values, WIKI_DIR,
+    ConceptEntry, ConceptIndex, Detail, FolderPage, PageCheck, Problem, Values, WIKI_DIR,
+    check_page, is_advisory_code, is_wiki_furniture_slug, judge_folder,
 };
 
 use super::argument_checks::{argument, optional_non_negative_integer, optional_positive_integer};
@@ -237,7 +237,7 @@ fn path_text(value: &Value) -> String {
     }
 }
 
-#[allow(
+#[expect(
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
     reason = "the arguments were checked to be whole numbers from zero up to 500, or a page start"
@@ -253,7 +253,7 @@ pub fn call(context: &CallContext<'_>, arguments: &Arguments) -> Result<ToolOutp
         Some(_) => {
             return Err(ToolError::invalid(
                 "validate_wiki: `paths` must be an array of vault-relative page paths.",
-            ))
+            ));
         }
     };
     let offset = optional_non_negative_integer(arguments, "offset", None)?.map(count);

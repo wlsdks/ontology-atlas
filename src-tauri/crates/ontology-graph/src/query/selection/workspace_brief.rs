@@ -9,10 +9,10 @@
 use answer_format::json::RawJson;
 use serde::Serialize;
 
-use super::graph_summary::{top_hubs, DegreeRow};
+use super::graph_summary::{DegreeRow, top_hubs};
 use super::growth_candidates::DanglingReferenceRow;
-use super::growth_plan::{growth_plan_with_limit, BodiesLookedAt, GrowthPlanAnswer, GrowthSummary};
-use super::health::{health, HealthAnswer, HealthCheck, HealthQuestion};
+use super::growth_plan::{BodiesLookedAt, GrowthPlanAnswer, GrowthSummary, growth_plan_with_limit};
+use super::health::{HealthAnswer, HealthCheck, HealthQuestion, health};
 use super::outside_checks::{AttentionAction, OutsideChecks};
 use super::proposed_action::ProposedAction;
 use crate::compiled_graph::CompiledGraph;
@@ -22,7 +22,7 @@ use crate::query::operation_defaults::WORKSPACE_BRIEF_LIMIT;
 use crate::query::project_root::project_roots;
 use crate::query::query_error::QueryError;
 use crate::query::request::QueryRequest;
-use crate::query::walks::project_map::{fitted_map, DomainRow, DomainSummary, MapSummary};
+use crate::query::walks::project_map::{DomainRow, DomainSummary, MapSummary, fitted_map};
 use crate::query::walks::row_page::NodePage;
 
 /// A project's page is asked for at most this many items per list.

@@ -18,10 +18,10 @@ use std::collections::{HashMap, VecDeque};
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
-use confined_files::{sha256_digest, FileStamp, PlainParts, SourceRoot};
+use confined_files::{FileStamp, PlainParts, SourceRoot, sha256_digest};
 
 use crate::opened_file::MAX_FILE_BYTES;
-use crate::source_lines::{decode_source, SourceLines};
+use crate::source_lines::{SourceLines, decode_source};
 use crate::source_row::{ContextRole, ServedVersion, SourceEvidence, SourceRow};
 
 const FILE_LIMIT: usize = 20_000;
@@ -338,7 +338,7 @@ mod tests {
     use crate::{parse_source_reads, read_source_evidence};
     use confined_files::ScanRoots;
 
-    #[allow(
+    #[expect(
         clippy::disallowed_methods,
         reason = "a test plants the file whose read is recorded"
     )]

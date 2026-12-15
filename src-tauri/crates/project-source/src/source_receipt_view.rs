@@ -11,14 +11,14 @@ use answer_format::collation::compare_text;
 use serde::Serialize;
 use serde_json::Value;
 
-use crate::source_bindings::{read_source_bindings, BindingsRead, StoredBinding};
-use crate::source_probe::{inspect_project_source, SourceKind, SourceProbe};
+use crate::source_bindings::{BindingsRead, StoredBinding, read_source_bindings};
+use crate::source_probe::{SourceKind, SourceProbe, inspect_project_source};
 use crate::source_receipt::{
-    witness_inventory_paths, ActionRef, Diagnostics, GapRef, SourceReceipt, Witness,
-    WitnessSummary, SOURCE_RECEIPT_VERSION,
+    ActionRef, Diagnostics, GapRef, SOURCE_RECEIPT_VERSION, SourceReceipt, Witness, WitnessSummary,
+    witness_inventory_paths,
 };
 use crate::source_vocabulary::{is_action_id, is_gap_id};
-use crate::source_witnesses::{normalized_witness_path, WitnessClaim};
+use crate::source_witnesses::{WitnessClaim, normalized_witness_path};
 
 const RECEIPT_STATUSES: [&str; 3] = ["needs_evidence", "review_required", "verified_current"];
 
@@ -303,7 +303,7 @@ pub fn read_source_view(
                 Some(GapRef::of("multiple_active_sources")),
                 ActionRef::of("repair_source_binding"),
                 None,
-            )
+            );
         }
     };
     let receipt = binding

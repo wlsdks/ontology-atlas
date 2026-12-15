@@ -9,8 +9,8 @@ use std::ffi::OsString;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
-use hardened_git::{run_git, GitInvocation, GitOutput, GitRunError, HardeningError};
-use support::{isolated_environment, new_repository, plain_git, plain_git_lenient, TempDir};
+use hardened_git::{GitInvocation, GitOutput, GitRunError, HardeningError, run_git};
+use support::{TempDir, isolated_environment, new_repository, plain_git, plain_git_lenient};
 
 fn try_hardened(
     cwd: &Path,

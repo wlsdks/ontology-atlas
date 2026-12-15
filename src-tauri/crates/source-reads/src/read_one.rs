@@ -4,14 +4,14 @@
 
 use repository_survey::repo_text;
 
-use crate::declaration_span::{declaration_end, find_declaration, Ends};
+use crate::declaration_span::{Ends, declaration_end, find_declaration};
 use crate::file_outline::OutlineDeclaration;
 use crate::opened_file::OpenedFile;
 use crate::read_environment::ReadEnvironment;
 use crate::refusal_reason::RefusalReason;
-use crate::selector::{ReadTarget, SourceReadSelector, MAX_LINES};
+use crate::selector::{MAX_LINES, ReadTarget, SourceReadSelector};
 use crate::source_row::{AskedFor, NextRead, OutlineRow, ReadRow, ServedVersion, SourceRow};
-use crate::symbol_context::{symbol_context, CONTEXT_BYTES};
+use crate::symbol_context::{CONTEXT_BYTES, symbol_context};
 
 pub const RANGE_BYTES: usize = 8 * 1024;
 pub const OUTLINE_BYTES: usize = 16 * 1024;

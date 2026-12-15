@@ -2,7 +2,8 @@
 name = "repository-survey"
 version = "0.1.0"
 description = "The breadth map of a repository: its size, product units, entry points and abilities to place"
-edition = "2021"
+edition.workspace = true
+rust-version.workspace = true
 license = "MIT"
 publish = false
 

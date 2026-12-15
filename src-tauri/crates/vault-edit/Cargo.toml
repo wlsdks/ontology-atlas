@@ -2,7 +2,8 @@
 name = "vault-edit"
 version = "0.1.0"
 description = "The exact new text of the vault files a write changes: frontmatter lines, bodies, new nodes, references moved by a rename"
-edition = "2021"
+edition.workspace = true
+rust-version.workspace = true
 license = "MIT"
 publish = false
 

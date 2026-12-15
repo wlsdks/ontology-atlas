@@ -17,14 +17,14 @@ use indexmap::IndexMap;
 use regex::Regex;
 
 use crate::ability_row::{AbilityKind, AbilityRow};
-use crate::declaration_index::{declaration_index, DeclarationIndex};
+use crate::declaration_index::{DeclarationIndex, declaration_index};
 use crate::declaring_line::declaring_line;
-use crate::documented_abilities::{documented_abilities, Documents, VocabularyFile};
-use crate::entry_points::{executable_name, EntryPoint};
+use crate::documented_abilities::{Documents, VocabularyFile, documented_abilities};
+use crate::entry_points::{EntryPoint, executable_name};
 use crate::js_pattern::js_regex;
 use crate::jvm_file_facts::JvmFileFacts;
 use crate::jvm_rows::jvm_rows;
-use crate::library_exports::{library_abilities, FAMILY_SIZE};
+use crate::library_exports::{FAMILY_SIZE, library_abilities};
 use crate::name_key::name_key;
 use crate::operator_rows::OperatorRows;
 use crate::sibling_families::sibling_families;

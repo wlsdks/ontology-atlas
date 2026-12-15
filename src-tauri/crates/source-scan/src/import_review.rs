@@ -305,7 +305,7 @@ pub fn build_next_relation_review(
             None => {
                 return Err(SourceScanError::not_found(format!(
                     "afterReviewId was not found in the current import review queue: {after}. Omit afterReviewId to restart from the first current candidate."
-                )))
+                )));
             }
         },
     };
@@ -400,7 +400,7 @@ pub fn build_next_relation_review(
 mod tests {
     use super::*;
     use crate::import_edges::{ImportKind, ImportUsage, SourceRole};
-    use crate::import_reconciliation::{reconcile_import_edges, VaultFacts};
+    use crate::import_reconciliation::{VaultFacts, reconcile_import_edges};
     use crate::import_rollup::EdgeStats;
     use crate::import_scan::ModuleEdge;
     use crate::source_scan_error::ScanErrorCode;

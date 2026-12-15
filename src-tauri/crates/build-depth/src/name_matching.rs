@@ -396,7 +396,7 @@ pub(crate) fn title_names(title: &FoldedText<'_>, names: &RowNames<'_>) -> bool 
     match (&names.flag, row.kind) {
         (Some(flag), _) => return flag_named(title, flag),
         (None, AbilityKind::Flags) => {
-            return !row.name.starts_with("--") && says(title, &names.name_word)
+            return !row.name.starts_with("--") && says(title, &names.name_word);
         }
         _ => {}
     }

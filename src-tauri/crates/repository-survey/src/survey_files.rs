@@ -5,7 +5,7 @@
 
 use std::path::{Path, PathBuf};
 
-use confined_files::{names_hidden_or_credential_file, EntryKind, SourceFiles};
+use confined_files::{EntryKind, SourceFiles, names_hidden_or_credential_file};
 
 use crate::git_ignored_paths::nfc;
 
@@ -94,11 +94,11 @@ impl<'files> SurveyFiles<'files> {
         for part in normal.split('/') {
             let mut next = cursor.join(part);
             let mut kind = self.source.link_kind(&next);
-            if matches!(kind, Ok(None)) {
-                if let Some(spelled) = self.spelled_in_another_form(&cursor, part) {
-                    next = cursor.join(spelled);
-                    kind = self.source.link_kind(&next);
-                }
+            if matches!(kind, Ok(None))
+                && let Some(spelled) = self.spelled_in_another_form(&cursor, part)
+            {
+                next = cursor.join(spelled);
+                kind = self.source.link_kind(&next);
             }
             match kind {
                 Ok(Some(EntryKind::Symlink)) | Ok(None) | Err(_) => return None,

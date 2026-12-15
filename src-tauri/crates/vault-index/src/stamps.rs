@@ -113,8 +113,7 @@ fn change_time_ns(metadata: &Metadata) -> i64 {
 #[cfg(unix)]
 fn device_of(metadata: &Metadata) -> Option<u64> {
     use std::os::unix::fs::MetadataExt;
-    #[allow(clippy::unnecessary_cast)]
-    Some(metadata.dev() as u64)
+    Some(metadata.dev())
 }
 
 #[cfg(unix)]
@@ -186,7 +185,10 @@ pub(crate) fn stamps_are_trusted(root: &Path) -> bool {
 
 /// File systems named as macOS `statfs` (`f_fstypename`) and Windows `GetVolumeInformation` name
 /// them, whose change time moves on every write.
-#[cfg_attr(target_os = "linux", allow(dead_code))]
+#[cfg_attr(
+    all(target_os = "linux", not(test)),
+    expect(dead_code, reason = "Linux names its file system by number")
+)]
 pub(crate) fn trusted_by_name(name: &str) -> bool {
     ["apfs", "hfs", "ntfs", "refs"]
         .iter()
@@ -195,7 +197,10 @@ pub(crate) fn trusted_by_name(name: &str) -> bool {
 
 /// Linux `statfs` magic numbers (`f_type`) of file systems whose change time moves on every write:
 /// ext2/3/4, btrfs, xfs, and tmpfs (kept by the kernel itself).
-#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+#[cfg_attr(
+    all(not(target_os = "linux"), not(test)),
+    expect(dead_code, reason = "only Linux names its file system by number")
+)]
 pub(crate) fn trusted_by_magic(magic: i64) -> bool {
     const EXT4: i64 = 0xEF53;
     const BTRFS: i64 = 0x9123_683E;
@@ -246,8 +251,10 @@ mod volume {
         if unsafe { libc::statfs(path.as_ptr(), &mut info) } != 0 {
             return false;
         }
-        // `f_type`'s width differs between targets.
-        #[allow(clippy::unnecessary_cast)]
+        #[allow(
+            clippy::unnecessary_cast,
+            reason = "`f_type` is already `i64` on some Linux targets and narrower on others"
+        )]
         let magic = info.f_type as i64;
         super::trusted_by_magic(magic)
     }
@@ -276,9 +283,9 @@ mod windows {
     use std::os::windows::io::AsRawHandle;
     use std::path::Path;
     use windows_sys::Win32::Storage::FileSystem::{
-        FileBasicInfo, GetFileInformationByHandle, GetFileInformationByHandleEx,
-        GetVolumeInformationByHandleW, BY_HANDLE_FILE_INFORMATION, FILE_BASIC_INFO,
-        FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT, FILE_READ_ATTRIBUTES,
+        BY_HANDLE_FILE_INFORMATION, FILE_BASIC_INFO, FILE_FLAG_BACKUP_SEMANTICS,
+        FILE_FLAG_OPEN_REPARSE_POINT, FILE_READ_ATTRIBUTES, FileBasicInfo,
+        GetFileInformationByHandle, GetFileInformationByHandleEx, GetVolumeInformationByHandleW,
     };
 
     /// 100-nanosecond ticks from 1601-01-01 to 1970-01-01.

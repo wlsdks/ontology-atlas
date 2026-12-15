@@ -2,7 +2,8 @@
 name = "confined-files"
 version = "0.1.0"
 description = "The one type that opens, reads and writes files under a vault or source root"
-edition = "2021"
+edition.workspace = true
+rust-version.workspace = true
 license = "MIT"
 publish = false
 

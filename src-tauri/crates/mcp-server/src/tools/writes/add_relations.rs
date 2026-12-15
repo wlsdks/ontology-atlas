@@ -4,11 +4,11 @@
 
 use answer_format::whitespace::trim;
 use vault_edit::{
-    exists, key_patch, normalized_references, refs_for, typed_containment, NodeFields, Setting,
-    SourceDocument,
+    NodeFields, Setting, SourceDocument, exists, key_patch, normalized_references, refs_for,
+    typed_containment,
 };
 
-use super::answer_fields::{failed_row, output, Answer, Fields};
+use super::answer_fields::{Answer, Fields, failed_row, output};
 use super::concept_effect::effect;
 use super::expected_mtime::modified_ms;
 use super::object_checks::{allowed_keys, member, non_blank, plain_object};

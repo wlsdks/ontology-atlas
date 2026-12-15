@@ -9,7 +9,7 @@
 
 use tree_sitter::Node;
 
-use crate::bounded_parse::{parse_bounded, ParseLimits, ParseRefusal, ParsedSource};
+use crate::bounded_parse::{ParseLimits, ParseRefusal, ParsedSource, parse_bounded};
 use crate::one_line_per_row::one_line_per_row;
 use crate::source_language::SourceLanguage;
 
@@ -386,14 +386,14 @@ fn go<'tree>(
                 .filter(|child| matches!(child.kind(), "const_spec" | "var_spec"))
                 .collect();
             let grouped = children(node).iter().any(|child| child.kind() == "(");
-            if let (false, [spec]) = (grouped, specs.as_slice()) {
-                if let Some(name) = spec.child_by_field_name("name") {
-                    found.push((
-                        node,
-                        DeclarationKind::Const,
-                        parsed.text_of(name).to_string(),
-                    ));
-                }
+            if let (false, [spec]) = (grouped, specs.as_slice())
+                && let Some(name) = spec.child_by_field_name("name")
+            {
+                found.push((
+                    node,
+                    DeclarationKind::Const,
+                    parsed.text_of(name).to_string(),
+                ));
             }
         }
         _ => {}

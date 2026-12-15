@@ -213,10 +213,10 @@ fn closing_braces(masked: &str) -> HashMap<usize, usize> {
     for (index, byte) in masked.bytes().enumerate() {
         if byte == b'{' {
             open.push(index);
-        } else if byte == b'}' {
-            if let Some(opening) = open.pop() {
-                close_of.insert(opening, index);
-            }
+        } else if byte == b'}'
+            && let Some(opening) = open.pop()
+        {
+            close_of.insert(opening, index);
         }
     }
     close_of
@@ -714,10 +714,11 @@ fn class_at(classes: &[RawClass], offset: usize) -> Option<usize> {
     let mut current = Some(found);
     while let Some(index) = current {
         let class = classes.get(index)?;
-        if let Some((open, close)) = class.body {
-            if open < offset && offset < close {
-                return Some(index);
-            }
+        if let Some((open, close)) = class.body
+            && open < offset
+            && offset < close
+        {
+            return Some(index);
         }
         current = class.outer;
     }
@@ -991,8 +992,10 @@ pub fn read_jvm_file(path: &str, text: &str) -> JvmFileFacts {
 
 /// Java: a class member `static void main(String[] args)`. Kotlin: a top-level `fun main`, named
 /// for its file, or a `@JvmStatic fun main` in an object.
-// Each argument is a view of the one file already read; a struct would only rename them.
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "each argument is a view of the one file already read; a struct would only rename them"
+)]
 fn executables_of(
     path: &str,
     kotlin: bool,

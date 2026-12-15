@@ -3,8 +3,8 @@
 //! clear it. Without `confirm: true` it lists what it would remove.
 
 use project_source::{
-    read_source_bindings, read_source_view, remove_source_bindings, ActionRef, BindingWriteFailure,
-    BindingsRead, GapRef, Removal, SOURCE_STATE_RELATIVE_PATH,
+    ActionRef, BindingWriteFailure, BindingsRead, GapRef, Removal, SOURCE_STATE_RELATIVE_PATH,
+    read_source_bindings, read_source_view, remove_source_bindings,
 };
 use serde::Serialize;
 
@@ -103,7 +103,7 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
         BindingsRead::UnsafePath => {
             return Err(plain_refusal(format!(
                 "disconnect_project_source blocked: {SOURCE_STATE_RELATIVE_PATH} is behind an unsafe sidecar path. Replace the symlink or junction with a real vault-local directory first."
-            )))
+            )));
         }
         BindingsRead::Malformed => return Err(removal_failure(BindingWriteFailure::Malformed)),
         _ => {}

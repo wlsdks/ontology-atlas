@@ -5,11 +5,11 @@
 use confined_files::{PlanEntry, WritablePath};
 use vault_document::schema::flat_slug_issue;
 use vault_edit::{
-    edit_frontmatter, plan_redirect, replace_body, KeyChange, NodeFields, Redirect, Setting,
-    SourceDocument, CREATABLE_KINDS,
+    CREATABLE_KINDS, KeyChange, NodeFields, Redirect, Setting, SourceDocument, edit_frontmatter,
+    plan_redirect, replace_body,
 };
 
-use super::answer_fields::{output, Fields};
+use super::answer_fields::{Fields, output};
 use super::concept_effect::effect;
 use super::expected_mtime::require_current;
 use super::object_checks::one_of;
@@ -18,7 +18,7 @@ use super::referrer_rewrites::{backlink_updates, entered, rewrite_entries, warni
 use super::slug_refusal::slug_refusal;
 use super::vault_view::VaultView;
 use super::write_aftermath::{counts_after, post_write_maintenance};
-use super::write_gates::{require_not_reserved, PreviewState};
+use super::write_gates::{PreviewState, require_not_reserved};
 use crate::arguments::Arguments;
 use crate::audit::{ActivityContent, ShareMeasure, WriteDone, WriteRecord};
 use crate::error::{ConflictDetails, ToolError};

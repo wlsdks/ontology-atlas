@@ -1,9 +1,8 @@
 //! An organization folder's documents and deliverables are not concepts: the validation reports no
 //! missing `kind:` for them, and still reports it for a loose note beside them.
 
-#![allow(
+#![expect(
     clippy::disallowed_methods,
-    clippy::disallowed_types,
     reason = "this test plants the files of a temporary vault, which the read then sees"
 )]
 
@@ -16,8 +15,8 @@ use vault_validation::collect_issues;
 const ORGANIZATION_DOCUMENT: &str = "---\ntype: decision\ntitle: Approving a refund above 500\nsummary: Who signs a large refund.\nclaims:\n  - says: decided_by\n    to: organization/roles/finance-lead\n    basis: written\n    when: 2025-06-01\n    source: sources/manual.md\n    quote: \"approved by the claims team lead\"\n---\n## Summary\n\n## Open questions\n\n## My reading\n";
 
 #[test]
-fn an_organization_document_and_a_deliverable_have_no_missing_kind_finding_and_a_loose_note_keeps_its_own(
-) {
+fn an_organization_document_and_a_deliverable_have_no_missing_kind_finding_and_a_loose_note_keeps_its_own()
+ {
     let directory = tempfile::tempdir().expect("temp dir");
     let root = VaultRoot::open(directory.path()).expect("vault");
     fs::write(

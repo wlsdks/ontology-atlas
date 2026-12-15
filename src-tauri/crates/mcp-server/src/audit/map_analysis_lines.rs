@@ -26,7 +26,7 @@ const BROKEN_LINES_KEPT: usize = 200;
 
 fn count_of(value: Option<&Value>) -> Option<u64> {
     let number = value?.as_f64()?;
-    #[allow(
+    #[expect(
         clippy::cast_precision_loss,
         clippy::cast_possible_truncation,
         clippy::cast_sign_loss,
@@ -126,11 +126,7 @@ pub(super) fn read_analyses(text: &str, now_ms: i64) -> Vec<ReadAnalysis> {
         .filter_map(|((id, sessions), index)| {
             // The latest line wins; of two at one time, the one that came later in the file.
             let latest = sessions.into_values().reduce(|last, line| {
-                if line.at_ms >= last.at_ms {
-                    line
-                } else {
-                    last
-                }
+                if line.at_ms >= last.at_ms { line } else { last }
             })?;
             Some(ReadAnalysis {
                 id,
@@ -279,13 +275,17 @@ mod tests {
         ));
         let folded = fold_lines(&text, NOW_MS);
         assert_eq!(folded.len(), 200 + 2);
-        assert!(folded
-            .first()
-            .is_some_and(|first| first.contains("\"junk\":60")));
+        assert!(
+            folded
+                .first()
+                .is_some_and(|first| first.contains("\"junk\":60"))
+        );
         let position = |needle: &str| folded.iter().position(|line| line.contains(needle));
-        assert!(position("14:05:00")
-            .zip(position("\"a2\""))
-            .is_some_and(|(s1, a2)| s1 < a2));
+        assert!(
+            position("14:05:00")
+                .zip(position("\"a2\""))
+                .is_some_and(|(s1, a2)| s1 < a2)
+        );
         assert!(position("14:00:00").is_none());
     }
 }

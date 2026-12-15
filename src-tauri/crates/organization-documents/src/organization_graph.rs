@@ -9,7 +9,7 @@ use serde::Serialize;
 
 use crate::folder_read::FolderRead;
 use crate::folder_reading::PROMISED_BY;
-use crate::overview::{overview, Overview, OverviewAnswer};
+use crate::overview::{Overview, OverviewAnswer, overview};
 use crate::shape::{Basis, DocumentType, IN};
 
 /// The relations whose first standing link gives a document other than a unit or a role its home.
@@ -426,9 +426,11 @@ mod tests {
             ),
         ]);
         assert_eq!(node(&graph, DECISION).not_known, ["decided_by"]);
-        assert!(node(&graph, "organization/decisions/vendor")
-            .not_known
-            .is_empty());
+        assert!(
+            node(&graph, "organization/decisions/vendor")
+                .not_known
+                .is_empty()
+        );
         assert_eq!(node(&graph, FINANCE).not_known, ["in"]);
     }
 

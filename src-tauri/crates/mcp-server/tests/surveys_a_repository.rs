@@ -4,7 +4,7 @@
 //! refused by name. The script server's answers for the same shapes are compared by the
 //! differential harness (family `survey`).
 
-#![allow(
+#![expect(
     clippy::disallowed_methods,
     clippy::disallowed_types,
     clippy::indexing_slicing,

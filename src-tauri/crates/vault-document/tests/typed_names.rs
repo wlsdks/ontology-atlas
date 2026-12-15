@@ -1,9 +1,8 @@
 //! A name an agent types is answered with a name the file can be opened by, on a disk that tells
 //! the Unicode forms of a name apart (Linux, NTFS) as on one that does not (macOS).
 
-#![allow(
+#![expect(
     clippy::disallowed_methods,
-    clippy::disallowed_types,
     reason = "this test plants the files of a temporary vault, which the read then sees"
 )]
 

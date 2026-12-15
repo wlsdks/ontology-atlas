@@ -4,7 +4,7 @@
 use confined_files::EntryKind;
 
 use crate::path_facts::PathFacts;
-use crate::source_walk::{walk_sorted, Flow, WalkLimits, DEFAULT_IGNORE};
+use crate::source_walk::{DEFAULT_IGNORE, Flow, WalkLimits, walk_sorted};
 
 const MAX_ENTRIES: usize = 2000;
 /// Folders below the root that are looked into: a source folder and three levels under it.

@@ -8,7 +8,7 @@ use std::path::Path;
 
 use hardened_git::{CommitId, GitOutput};
 
-use crate::detail::{describe, MergeDrivers, NamedFile, Sides};
+use crate::detail::{MergeDrivers, NamedFile, Sides, describe};
 use crate::git::{Git, NoAnswer};
 
 #[derive(Debug, Clone, PartialEq, Eq)]

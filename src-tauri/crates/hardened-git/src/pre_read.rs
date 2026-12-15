@@ -9,14 +9,14 @@ use std::ffi::{OsStr, OsString};
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
+use crate::HardeningError;
 use crate::argv::BASE_HARDENING;
 use crate::environment::git_env;
 use crate::runner::hide_console;
-use crate::HardeningError;
 
 const READ_TIMEOUT: Duration = Duration::from_millis(5000);
 const READ_POLL: Duration = Duration::from_millis(5);

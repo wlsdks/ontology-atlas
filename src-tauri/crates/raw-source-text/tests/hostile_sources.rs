@@ -3,8 +3,8 @@
 
 use miniz_oxide::deflate::compress_to_vec;
 use raw_source_text::{
-    read_source_outline, read_source_passage, read_units, read_whole_source, ArchiveFault,
-    PassageState, SourceFormat, SourceRefusal, UnitWindow, UnitsError, WHOLE_READ_MAX_UNITS,
+    ArchiveFault, PassageState, SourceFormat, SourceRefusal, UnitWindow, UnitsError,
+    WHOLE_READ_MAX_UNITS, read_source_outline, read_source_passage, read_units, read_whole_source,
 };
 
 /// One ZIP entry: `declared` is the size the headers claim, `data` the inflated bytes.
@@ -165,10 +165,12 @@ fn a_document_reads_its_paragraphs_and_numbers_a_repeated_heading() {
         .map(|unit| unit.anchor.as_str())
         .collect();
     assert_eq!(anchors, ["h:plan-1", "h:plan-1", "h:plan-2", "h:plan-2"]);
-    assert!(units
-        .units
-        .iter()
-        .any(|unit| unit.text.contains("&#x110000;")));
+    assert!(
+        units
+            .units
+            .iter()
+            .any(|unit| unit.text.contains("&#x110000;"))
+    );
 }
 
 #[test]
@@ -317,7 +319,9 @@ fn a_workbook_that_prefixes_every_name_reads_its_cells() {
     let relations = format!(
         "<Relationships xmlns=\"{PACKAGE}\"><Relationship Id=\"R1\" Target=\"/xl/worksheets/data.xml\"/></Relationships>"
     );
-    let shared = format!("<x:sst xmlns:x=\"{SHEET}\"><x:si><x:t>sku</x:t></x:si><x:si/><x:si><x:t>a-1</x:t></x:si></x:sst>");
+    let shared = format!(
+        "<x:sst xmlns:x=\"{SHEET}\"><x:si><x:t>sku</x:t></x:si><x:si/><x:si><x:t>a-1</x:t></x:si></x:sst>"
+    );
     let sheet = format!(
         "<x:worksheet xmlns:x=\"{SHEET}\"><x:sheetData><x:row r=\"1\"><x:c r=\"A1\" t=\"s\"><x:v>0</x:v></x:c><x:c r=\"B1\" t=\"inlineStr\"><x:is><x:t>qty</x:t></x:is></x:c></x:row><x:row r=\"2\"><x:c r=\"A2\" t=\"s\"><x:v>2</x:v></x:c><x:c r=\"B2\" s=\"1\"/><x:c r=\"C2\"><x:f>1+2</x:f><x:v>3</x:v></x:c></x:row></x:sheetData></x:worksheet>"
     );

@@ -2,9 +2,9 @@
 //! and how the code's coverage moved. Neither is the whole vault's queue: `validate_vault` and
 //! `query_ontology` answer that, so a write answers only for what it changed.
 
-use build_depth::{measure_against_survey, Coverage};
+use build_depth::{Coverage, measure_against_survey};
 use meaning_findings::WITNESS_TEXT_MAX_BYTES;
-use ontology_graph::{run_query, Operation, QueryRequest, SelectionOperation};
+use ontology_graph::{Operation, QueryRequest, SelectionOperation, run_query};
 use vault_document::LoadedDocument;
 use vault_edit::Setting;
 
@@ -89,7 +89,7 @@ fn steps_about(context: &CallContext<'_>, slugs: &[String], limit: usize) -> Ste
     })
 }
 
-#[allow(
+#[expect(
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
     reason = "a count of steps the plan wrote as a whole number"
@@ -279,7 +279,7 @@ pub fn measure_coverage(
     measure_against_survey(documents, &survey, &reads, &source).coverage
 }
 
-#[allow(clippy::cast_precision_loss, reason = "counts of abilities and areas")]
+#[expect(clippy::cast_precision_loss, reason = "counts of abilities and areas")]
 fn count(value: usize) -> Setting {
     Setting::Number(value as f64)
 }

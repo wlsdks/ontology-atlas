@@ -1,7 +1,7 @@
 //! A document, a relation and a measure's value made by hand, against a copy of a committed fixture
 //! folder: what each rule writes, what the folder then reads, every refusal, and Undo.
 
-#![allow(
+#![expect(
     clippy::disallowed_methods,
     clippy::unwrap_used,
     reason = "the helpers plant, apply and read the files of a temporary copy of the fixture folder"
@@ -12,11 +12,11 @@ use std::path::{Path, PathBuf};
 
 use confined_files::VaultRoot;
 use organization_documents::{
-    judge_folder, new_document, new_reading, new_relation, new_target, organization_measures,
-    overview, read_folder, read_log_sources, relation, relation_choices, undo_hand_write,
     AnswerKind, DocumentType, FileNow, FileWrite, FolderRead, HandReceipt, HandRefusal, HandWrite,
-    MeasureVerdictKind, MeasureWord, OrganizationDocument, ReadingRequest, RelationRequest,
-    SourceText, TargetBound, TargetRequest, READ_LOG_PATH, RELATIONS,
+    MeasureVerdictKind, MeasureWord, OrganizationDocument, READ_LOG_PATH, RELATIONS,
+    ReadingRequest, RelationRequest, SourceText, TargetBound, TargetRequest, judge_folder,
+    new_document, new_reading, new_relation, new_target, organization_measures, overview,
+    read_folder, read_log_sources, relation, relation_choices, undo_hand_write,
 };
 
 const TODAY: &str = "2026-12-05";
@@ -361,7 +361,9 @@ fn a_relation_passes_the_judge_its_quote_is_in_its_note_and_the_note_is_read() {
     assert_eq!(without, lead_before, "only the claim was added");
     assert_eq!(
         document.written,
-        format!("  - says: reports_to\n    to: {FINANCE_LEAD}\n    basis: seen\n    when: 2026-12-04\n    source: sources/notes/2026-12-04-1.md\n    quote: \"{SENTENCE}\"\n")
+        format!(
+            "  - says: reports_to\n    to: {FINANCE_LEAD}\n    basis: seen\n    when: 2026-12-04\n    source: sources/notes/2026-12-04-1.md\n    quote: \"{SENTENCE}\"\n"
+        )
     );
 
     let after = folder.read();
@@ -617,16 +619,18 @@ fn each_refusal_has_its_code_and_writes_nothing() {
         let refused = new_relation(&read, None, &request, folder.taken()).unwrap_err();
         assert_eq!(refused.code(), code, "{request:?}");
     }
-    assert!(new_relation(
-        &read,
-        None,
-        &RelationRequest {
-            when: TODAY,
-            ..base
-        },
-        folder.taken()
-    )
-    .is_ok());
+    assert!(
+        new_relation(
+            &read,
+            None,
+            &RelationRequest {
+                when: TODAY,
+                ..base
+            },
+            folder.taken()
+        )
+        .is_ok()
+    );
     assert!(!folder.root.join("sources/notes").exists());
 }
 
@@ -925,7 +929,9 @@ fn a_reading_by_hand_writes_its_note_its_claim_and_the_log_from_one_read() {
         .unwrap();
     assert_eq!(
         document.written,
-        format!("  - says: reading\n    name: \"days to decide a claim\"\n    value: \"9.5\"\n    sample: 40\n    basis: seen\n    when: 2026-12-18\n    source: sources/notes/2026-12-18-1.md\n    quote: \"{READING_SENTENCE}\"\n")
+        format!(
+            "  - says: reading\n    name: \"days to decide a claim\"\n    value: \"9.5\"\n    sample: 40\n    basis: seen\n    when: 2026-12-18\n    source: sources/notes/2026-12-18-1.md\n    quote: \"{READING_SENTENCE}\"\n"
+        )
     );
     let mut without = folder.text(&format!("{DECISIONS_GOAL}.md")).unwrap();
     without.replace_range(document.at..document.at + document.written.len(), "");
@@ -974,7 +980,10 @@ fn a_measure_name_that_looks_like_yaml_is_written_as_one_quoted_name_in_one_clai
         .unwrap();
     assert_eq!(
         document.written,
-        format!("  - says: reading\n    name: \"days \\\"x\\\" --- says: fact: y\"\n    value: \"9.5\"\n    basis: seen\n    when: 2026-12-18\n    source: {}\n    quote: \"{READING_SENTENCE}\"\n", made.note)
+        format!(
+            "  - says: reading\n    name: \"days \\\"x\\\" --- says: fact: y\"\n    value: \"9.5\"\n    basis: seen\n    when: 2026-12-18\n    source: {}\n    quote: \"{READING_SENTENCE}\"\n",
+            made.note
+        )
     );
     let mut without = folder.text(&goal_path).unwrap();
     without.replace_range(document.at..document.at + document.written.len(), "");
@@ -1302,7 +1311,9 @@ fn a_target_by_hand_writes_its_note_its_claim_and_the_log_and_the_measure_is_jud
         .unwrap();
     assert_eq!(
         document.written,
-        format!("  - says: at_least\n    name: \"{UNTARGETED}\"\n    value: \"70\"\n    judged: 2027-01-31\n    basis: seen\n    when: 2026-12-20\n    source: sources/notes/2026-12-20-1.md\n    quote: \"{TARGET_SENTENCE}\"\n")
+        format!(
+            "  - says: at_least\n    name: \"{UNTARGETED}\"\n    value: \"70\"\n    judged: 2027-01-31\n    basis: seen\n    when: 2026-12-20\n    source: sources/notes/2026-12-20-1.md\n    quote: \"{TARGET_SENTENCE}\"\n"
+        )
     );
     let mut without = folder.text(&goal_path).unwrap();
     without.replace_range(document.at..document.at + document.written.len(), "");

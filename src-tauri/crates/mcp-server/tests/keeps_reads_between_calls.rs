@@ -8,7 +8,7 @@
 //!
 //! Each test runs its own server and reads its counts through the test build's `__test_read_counts`.
 
-#![allow(
+#![expect(
     clippy::disallowed_methods,
     clippy::disallowed_types,
     clippy::indexing_slicing,
@@ -21,7 +21,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use serde_json::Value;
-use support::{call, initialize, Live};
+use support::{Live, call, initialize};
 
 const ANSWER_WAIT: Duration = Duration::from_secs(60);
 

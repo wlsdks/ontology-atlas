@@ -3,7 +3,7 @@
 
 mod support;
 
-use ontology_graph::{run_query, Operation, QueryRequest};
+use ontology_graph::{Operation, QueryRequest, run_query};
 use serde_json::Value;
 use support::{compiled, node};
 

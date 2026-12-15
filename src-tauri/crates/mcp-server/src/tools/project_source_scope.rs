@@ -4,7 +4,7 @@
 
 use std::collections::HashSet;
 
-use ontology_graph::{project_scope_slugs, CompiledGraph};
+use ontology_graph::{CompiledGraph, project_scope_slugs};
 use project_source::project_graph_hash;
 use vault_document::LoadedDocument;
 

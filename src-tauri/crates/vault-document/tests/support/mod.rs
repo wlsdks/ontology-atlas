@@ -2,9 +2,9 @@
 
 use std::ops::RangeInclusive;
 
+use vault_document::Document;
 use vault_document::frontmatter::{Diagnostic, Value};
 use vault_document::schema::GRAPH_ARRAY_KEYS;
-use vault_document::Document;
 
 /// A key the writer can put on a line as `key: value` without quoting.
 fn is_plain_key(key: &str) -> bool {

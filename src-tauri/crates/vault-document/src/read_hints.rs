@@ -55,11 +55,7 @@ pub struct Reference {
 fn title_case_from_slug(slug: &str) -> String {
     let tail = {
         let tail = tail_of(slug);
-        if tail.is_empty() {
-            slug
-        } else {
-            tail
-        }
+        if tail.is_empty() { slug } else { tail }
     };
     let spaced: String = {
         let mut out = String::with_capacity(tail.len());
@@ -119,8 +115,12 @@ pub fn slug_not_found_hint(
 ) -> GrowthHint {
     if let Some(raw_source) = raw_source {
         return GrowthHint {
-            reason: format!("\"{slug}\" opens {raw_source} under sources/, where every file is a raw source and never a node."),
-            suggestion: "Read it as a source. To make it a node, move the file into its kind folder.".to_string(),
+            reason: format!(
+                "\"{slug}\" opens {raw_source} under sources/, where every file is a raw source and never a node."
+            ),
+            suggestion:
+                "Read it as a source. To make it a node, move the file into its kind folder."
+                    .to_string(),
             example_call: ExampleCall {
                 tool: "read_source",
                 args: ExampleArguments::ReadSource {

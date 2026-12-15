@@ -7,13 +7,13 @@
 use std::collections::{HashMap, HashSet};
 
 use map_layout::{
-    layout_by_unit, Point, TitleSide, TitleSize, UnitLayout, UnitLayoutDocument, UnitLayoutInput,
-    UnitLayoutLink, UnitPlace,
+    Point, TitleSide, TitleSize, UnitLayout, UnitLayoutDocument, UnitLayoutInput, UnitLayoutLink,
+    UnitPlace, layout_by_unit,
 };
 use name_match::{NameQuery, NodeNames};
 use serde::{Deserialize, Serialize};
 
-use crate::organization_graph::{OrganizationGraph, OrganizationLink, HOME_RELATIONS};
+use crate::organization_graph::{HOME_RELATIONS, OrganizationGraph, OrganizationLink};
 use crate::shape::{DocumentType, PART_OF};
 
 /// The most rows Find lists.
@@ -290,13 +290,13 @@ fn unit_facts(graph: &OrganizationGraph, parent: &HashMap<&str, &str>) -> HashMa
             if !seen.insert(unit) {
                 break;
             }
-            if unit != node.slug {
-                if let Some(fact) = facts.get_mut(unit) {
-                    fact.subtree.add(node.kind);
-                    fact.differs += usize::from(differs.contains(node.slug.as_str()));
-                    fact.not_known += usize::from(!node.not_known.is_empty());
-                    fact.past_due += usize::from(node.past_due);
-                }
+            if unit != node.slug
+                && let Some(fact) = facts.get_mut(unit)
+            {
+                fact.subtree.add(node.kind);
+                fact.differs += usize::from(differs.contains(node.slug.as_str()));
+                fact.not_known += usize::from(!node.not_known.is_empty());
+                fact.past_due += usize::from(node.past_due);
             }
             above = parent.get(unit).copied();
         }
@@ -757,9 +757,11 @@ mod tests {
             .iter()
             .map(|document| (document.slug.as_str(), document.title_side))
             .collect();
-        assert!(sides
-            .iter()
-            .all(|(slug, side)| { slug.contains("/units/") == (*side == MapTitleSide::Below) }));
+        assert!(
+            sides
+                .iter()
+                .all(|(slug, side)| { slug.contains("/units/") == (*side == MapTitleSide::Below) })
+        );
         let json = serde_json::to_value(&map).expect("serialised");
         assert!(json["documents"][1].get("unit").is_none());
         assert_eq!(json["documents"][0]["unit"]["notKnown"], 1);

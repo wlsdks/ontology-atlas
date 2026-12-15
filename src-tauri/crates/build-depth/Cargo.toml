@@ -2,7 +2,8 @@
 name = "build-depth"
 version = "0.1.0"
 description = "What a first map still lacks against the code it describes: rules without read lines, dependencies both ways, and the cites a node makes"
-edition = "2021"
+edition.workspace = true
+rust-version.workspace = true
 license = "MIT"
 publish = false
 

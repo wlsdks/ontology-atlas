@@ -6,12 +6,11 @@ use serde::Serialize;
 
 use crate::frontmatter::{Frontmatter, Value};
 use crate::schema::{
-    review_currentness, Currentness, REVIEWED_AT_KEY, REVIEWED_BY_KEY, REVIEW_NOTE_KEY,
-    REVIEW_STATE_HUMAN_DECIDES, REVIEW_STATE_KEY,
+    Currentness, REVIEW_NOTE_KEY, REVIEW_STATE_HUMAN_DECIDES, REVIEW_STATE_KEY, REVIEWED_AT_KEY,
+    REVIEWED_BY_KEY, review_currentness,
 };
 
-const RESERVED_GUIDANCE: &str =
-    "A person reserved this node. Do not write it — report it and let them decide. Atlas write tools refuse it.";
+const RESERVED_GUIDANCE: &str = "A person reserved this node. Do not write it — report it and let them decide. Atlas write tools refuse it.";
 const CHANGED_GUIDANCE: &str = "This node changed after a person confirmed it, so the approval no longer describes what is here. Treat the meaning as unreviewed and say so.";
 
 /// A node's review as an agent reads it.

@@ -9,7 +9,7 @@ use crate::real_paths::real_path;
 use crate::slug_rules::VAULT_SOURCES_DIR;
 use crate::source_probes::{SourceProbes, WalkNotes};
 use crate::vault_root::ConfinedPath;
-use crate::vault_walk::{walk_vault, walk_vault_files, walk_vault_sources, WalkNotice, WalkedKind};
+use crate::vault_walk::{WalkNotice, WalkedKind, walk_vault, walk_vault_files, walk_vault_sources};
 
 /// Compares as JavaScript's default `Array.prototype.sort` does: by UTF-16 code unit. It differs
 /// from the byte order of UTF-8 for characters beyond U+FFFF against those from U+E000 up.
@@ -146,10 +146,6 @@ mod tests {
     /// is listed without following the links inside it.
     #[cfg(unix)]
     #[test]
-    #[allow(
-        clippy::disallowed_methods,
-        reason = "a test plants the folders and links the walk meets"
-    )]
     fn a_sources_link_is_not_walked_and_a_real_sources_folder_is_without_its_links() {
         let base = tempfile::tempdir().expect("temp dir");
         let real = std::fs::canonicalize(base.path()).expect("real");

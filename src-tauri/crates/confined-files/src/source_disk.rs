@@ -19,8 +19,8 @@ use crate::real_paths::{is_within, real_path, segments_below};
 use crate::resolved_places::{NearestPlace, Resolution, ResolvedPlaces};
 use crate::scan_root::SourceRoot;
 use crate::source_access::{
-    absolute, address, address_seeing_hidden, is_never_shown, DirectoryEntry, DirectoryListing,
-    EntryKind, Refusal, SourceFiles, SourceReadError,
+    DirectoryEntry, DirectoryListing, EntryKind, Refusal, SourceFiles, SourceReadError, absolute,
+    address, address_seeing_hidden, is_never_shown,
 };
 
 /// A file larger than this is never re-read as evidence: it stays moved.
@@ -574,8 +574,8 @@ mod tests {
     }
 
     #[test]
-    fn a_listing_leaves_out_hidden_and_credential_names_counts_the_credential_files_and_is_in_byte_order(
-    ) {
+    fn a_listing_leaves_out_hidden_and_credential_names_counts_the_credential_files_and_is_in_byte_order()
+     {
         let tree = tree();
         std::fs::write(tree.root.join(".env"), "x").expect("env");
         std::fs::write(tree.root.join(".secrets.ts"), "x").expect("hidden credential");

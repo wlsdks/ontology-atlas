@@ -19,7 +19,7 @@ use answer_format::collation::compare_text;
 use confined_files::{is_credential_name, is_hidden_name};
 
 use crate::config_json::Json;
-use crate::path_facts::{relative_slash, resolve_below, PathFacts};
+use crate::path_facts::{PathFacts, relative_slash, resolve_below};
 use crate::path_pattern::PathPattern;
 use crate::script_resolution::is_absolute_specifier;
 

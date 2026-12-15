@@ -11,8 +11,8 @@ use serde::{Serialize, Serializer};
 use crate::document_judgement::{Claim, MeasureClaim};
 use crate::folder_read::FolderRead;
 use crate::folder_reading::{DocumentReference, Reading};
-use crate::shape::{fact_name_key, Basis, DocumentType, MeasureWord};
-use crate::signals::{speakers_with_one_holder, standing_of, SignalDocument};
+use crate::shape::{Basis, DocumentType, MeasureWord, fact_name_key};
+use crate::signals::{SignalDocument, speakers_with_one_holder, standing_of};
 
 /// The goal relation a balancing measure is read from.
 const PULLS_AGAINST: &str = "pulls_against";
@@ -396,13 +396,12 @@ fn measure(
     if distinct_definitions.len() > 1 {
         cautions.push(MeasureCaution::DefinitionsDiffer);
     }
-    if let Some(first) = targets.first() {
-        if targets
+    if let Some(first) = targets.first()
+        && targets
             .iter()
             .any(|claim| !sets_the_same_target(claim, first))
-        {
-            cautions.push(MeasureCaution::TargetsDiffer);
-        }
+    {
+        cautions.push(MeasureCaution::TargetsDiffer);
     }
     for date in &definition_changes {
         cautions.push(MeasureCaution::DefinitionChanged { date: date.clone() });
@@ -410,13 +409,14 @@ fn measure(
     if readings.len() == 1 {
         cautions.push(MeasureCaution::OneReading);
     }
-    if let (Some((first, _)), Some((last, _))) = (baseline, latest) {
-        if first.claim.basis == Basis::Said && last.claim.basis != Basis::Said {
-            cautions.push(MeasureCaution::BaselineSaid {
-                role: context.role_title(first.claim.by.as_deref()),
-                latest_basis: last.claim.basis,
-            });
-        }
+    if let (Some((first, _)), Some((last, _))) = (baseline, latest)
+        && first.claim.basis == Basis::Said
+        && last.claim.basis != Basis::Said
+    {
+        cautions.push(MeasureCaution::BaselineSaid {
+            role: context.role_title(first.claim.by.as_deref()),
+            latest_basis: last.claim.basis,
+        });
     }
     let mut values_of_day: Vec<(&str, Vec<f64>)> = Vec::new();
     for (claim, value) in &readings {
@@ -689,7 +689,9 @@ mod tests {
     }
 
     fn held_by(person: &str) -> String {
-        format!("  - says: held_by\n    value: {person}\n    basis: written\n    when: 2025-06-01\n    source: sources/notes.md\n    quote: \"{person} leads\"\n")
+        format!(
+            "  - says: held_by\n    value: {person}\n    basis: written\n    when: 2025-06-01\n    source: sources/notes.md\n    quote: \"{person} leads\"\n"
+        )
     }
 
     /// A folder of two roles, the goal holding `claims` and `more` documents, judged without a
@@ -1208,7 +1210,9 @@ mod tests {
     }
 
     fn pulls_against(to: &str) -> String {
-        format!("  - says: pulls_against\n    to: {to}\n    basis: written\n    when: 2026-10-01\n    source: sources/notes.md\n    quote: \"the two goals pull apart\"\n")
+        format!(
+            "  - says: pulls_against\n    to: {to}\n    basis: written\n    when: 2026-10-01\n    source: sources/notes.md\n    quote: \"the two goals pull apart\"\n"
+        )
     }
 
     #[test]

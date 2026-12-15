@@ -6,7 +6,7 @@ use ontology_graph::{StaleSummary, VaultValidationFacts};
 use vault_validation::{brief_validation, summary_freshness};
 
 use super::read_vault::ReadVault;
-use super::vault_repository::{locate, Located};
+use super::vault_repository::{Located, locate};
 use super::vault_validation_report::build_report;
 use crate::dispatch::CallContext;
 use crate::error::ToolError;

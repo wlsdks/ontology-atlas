@@ -7,12 +7,12 @@
 use answer_format::whitespace::{is_line_terminator, is_whitespace, trim};
 use indexmap::IndexMap;
 
-use super::block_scalar::{read_block_scalar, BlockIndicator};
+use super::block_scalar::{BlockIndicator, read_block_scalar};
 use super::diagnostic::Diagnostic;
-use super::entry_line::{read_entry, EntryLine};
+use super::entry_line::{EntryLine, read_entry};
 use super::inline::split_top_level;
 use super::line::Line;
-use super::quoting::{parse_scalar, quote_fault, suggested_value, unquote, QuoteFault};
+use super::quoting::{QuoteFault, parse_scalar, quote_fault, suggested_value, unquote};
 use super::value::{Scalar, Value};
 use crate::schema::GRAPH_ARRAY_KEYS;
 

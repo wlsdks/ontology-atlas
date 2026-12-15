@@ -4,7 +4,7 @@
 use std::fs;
 use std::path::PathBuf;
 
-use confined_files::{VaultRoot, TOP_FILE_MAX_BYTES};
+use confined_files::{TOP_FILE_MAX_BYTES, VaultRoot};
 
 const NAME: &str = ".ontology-atlasignore";
 

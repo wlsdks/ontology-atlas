@@ -50,7 +50,7 @@ impl SourceLines {
     }
 }
 
-#[allow(
+#[expect(
     clippy::cast_possible_truncation,
     reason = "every offset is clamped below u32::MAX first"
 )]
@@ -214,7 +214,7 @@ mod counted_allocations {
 
     struct Counting;
 
-    #[allow(
+    #[expect(
         unsafe_code,
         reason = "a test allocator that forwards to the system's and counts"
     )]

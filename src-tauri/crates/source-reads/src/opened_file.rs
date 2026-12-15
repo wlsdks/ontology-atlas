@@ -5,10 +5,10 @@ use std::cell::{OnceCell, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
-use confined_files::{hex_digest, sha256_digest, FileStamp, PlainParts, SourceRoot};
+use confined_files::{FileStamp, PlainParts, SourceRoot, hex_digest, sha256_digest};
 
-use crate::file_outline::{outline_file, FileOutline, OutlineDeclaration};
-use crate::import_bindings::{read_imports, Imports};
+use crate::file_outline::{FileOutline, OutlineDeclaration, outline_file};
+use crate::import_bindings::{Imports, read_imports};
 use crate::path_policy::path_refusal;
 use crate::refusal_reason::RefusalReason;
 use crate::source_lines::{Lines, SourceLines};

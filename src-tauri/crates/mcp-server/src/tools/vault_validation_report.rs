@@ -7,7 +7,7 @@
 
 use std::sync::Arc;
 
-use build_depth::{finalize_gate, measure_build_depth, measure_with_gate, BuildDepthInput};
+use build_depth::{BuildDepthInput, finalize_gate, measure_build_depth, measure_with_gate};
 use confined_files::{DiskSource, ProbedSource, SourceFiles, SourceProbes, VaultRoot};
 use hardened_git::RepoPath;
 use meaning_findings::WITNESS_TEXT_MAX_BYTES;
@@ -16,15 +16,15 @@ use source_reads::ReadsUnder;
 use source_scan::place_folder;
 use vault_document::{Issue, LoadedDocument, ReferenceIndex};
 use vault_validation::{
-    collect_issues, evidence_drift, evidence_drift_root_missing, list_problems, path_drift,
+    EvidenceDrift, EvidenceHistory, ProblemList, SummaryFreshness, ValidationFrame, collect_issues,
+    evidence_drift, evidence_drift_root_missing, list_problems, path_drift,
     path_drift_root_missing, path_drift_unchecked, raw_source_kind_issues, summary_freshness,
-    EvidenceDrift, EvidenceHistory, ProblemList, SummaryFreshness, ValidationFrame,
 };
 
 use super::import_scan_target::ScanTarget;
 use super::kept_checks::{Checks, ChecksAsked};
 use super::kept_survey::{kept_survey, survey_from_disk};
-use super::vault_repository::{locate, locate_from, Located};
+use super::vault_repository::{Located, locate, locate_from};
 use crate::dispatch::CallContext;
 use crate::error::ToolError;
 

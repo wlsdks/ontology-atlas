@@ -12,7 +12,7 @@ use confined_files::{
     DiskSource, EntryKind, Refusal, ScanRoots, SnapshotError, SourceFiles, SourceReadError,
     SourceSnapshot,
 };
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 /// The census the app would hand over: a walk of `root` that lists links as links and carries
 /// every file's text, hidden names left out.
@@ -173,9 +173,11 @@ fn the_scan_reads_the_captured_bytes_even_if_the_files_are_replaced_after_captur
     );
     assert_eq!(source.kind(&tree.root.join("src/private.ts")), Ok(None));
     let boundary = source.finish().expect("boundary");
-    assert!(!serde_json::to_string(&boundary)
-        .expect("json")
-        .contains("sentinel"));
+    assert!(
+        !serde_json::to_string(&boundary)
+            .expect("json")
+            .contains("sentinel")
+    );
 
     // The disk reader, asked the same question now, refuses: the tree is a link.
     let roots = ScanRoots::new(tree.root.clone(), tree.root.clone()).expect("roots");

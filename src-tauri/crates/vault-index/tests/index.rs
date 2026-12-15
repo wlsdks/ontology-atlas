@@ -1,13 +1,17 @@
-#![allow(clippy::unwrap_used, clippy::indexing_slicing, clippy::panic)]
+#![expect(
+    clippy::unwrap_used,
+    clippy::indexing_slicing,
+    reason = "a helper outside a test fails the test that called it"
+)]
 
 mod common;
 
-use common::{assert_consistent, found, truth, write_corpus, Lcg, TempVault, PROBE_QUERIES};
+use common::{Lcg, PROBE_QUERIES, TempVault, assert_consistent, found, truth, write_corpus};
 use std::collections::BTreeSet;
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Instant;
-use vault_index::{delete, index_dir, stored_bytes, sync, Check, Progress, Searcher};
+use vault_index::{Check, Progress, Searcher, delete, index_dir, stored_bytes, sync};
 
 /// Names a way to damage an index file, and does it.
 type Damage = fn(&std::path::Path);
@@ -410,7 +414,10 @@ fn only_markdown_inside_the_vault_is_indexed_whatever_the_listing_says() {
     std::fs::write(vault.root.join(".hidden/note.md"), "quillwort hidden").unwrap();
     std::fs::write(vault.root.join(".dot.md"), "quillwort dot").unwrap();
     std::fs::write(vault.root.join("notes.txt"), "quillwort text").unwrap();
-    #[cfg_attr(not(unix), allow(unused_mut))]
+    #[cfg_attr(
+        not(unix),
+        expect(unused_mut, reason = "only Unix adds the linked paths")
+    )]
     let mut listed = vec![
         "inside.md".to_string(),
         "../outside/secret.md".to_string(),

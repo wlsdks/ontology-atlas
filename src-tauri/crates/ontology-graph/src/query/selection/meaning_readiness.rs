@@ -174,9 +174,11 @@ mod tests {
             },
         });
         let found = MeaningReadiness::of(&[project]).expect("a check");
-        assert!(found
-            .check
-            .message()
-            .ends_with(" 2 of 5 recorded witness paths no longer resolve at abc123def456."));
+        assert!(
+            found
+                .check
+                .message()
+                .ends_with(" 2 of 5 recorded witness paths no longer resolve at abc123def456.")
+        );
     }
 }

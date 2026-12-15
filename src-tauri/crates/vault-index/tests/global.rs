@@ -1,13 +1,16 @@
 //! Sweep and delete-all act on every index under the root, so these run in their own process,
 //! one at a time, where no other test's index can be caught by them.
 
-#![allow(clippy::unwrap_used, clippy::indexing_slicing, clippy::panic)]
+#![expect(
+    clippy::unwrap_used,
+    reason = "a helper outside a test fails the test that called it"
+)]
 
 mod common;
 
-use common::{write_corpus, TempVault};
+use common::{TempVault, write_corpus};
 use std::sync::Mutex;
-use vault_index::{delete, index_dir, sync, Check, Progress};
+use vault_index::{Check, Progress, delete, index_dir, sync};
 
 static ALONE: Mutex<()> = Mutex::new(());
 

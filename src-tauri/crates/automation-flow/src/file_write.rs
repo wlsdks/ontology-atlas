@@ -10,8 +10,8 @@
 //! blank lines at the ends of a section, and CRLF line ends.
 
 use crate::blocks::{
-    choice_word, BranchTest, Connect, MakeWhat, ReadWhat, Schedule, StartWhen, Step,
-    BRANCH_CHOICES, CONNECT_CHOICES, MAKE_CHOICES, READ_CHOICES, START_CHOICES,
+    BRANCH_CHOICES, BranchTest, CONNECT_CHOICES, Connect, MAKE_CHOICES, MakeWhat, READ_CHOICES,
+    ReadWhat, START_CHOICES, Schedule, StartWhen, Step, choice_word,
 };
 use crate::file_read::{BLOCKS_KEY, LINES_KEY, TITLE_KEY};
 use crate::judge::Automation;

@@ -8,15 +8,15 @@ use std::collections::HashSet;
 use answer_format::collation::compare_text;
 use ontology_graph::CompiledGraph;
 use project_source::{
-    competency_evidence_citations, competency_evidence_paths, parse_source_range_citation,
-    SourceRangeCitation, SourceReceipt, SourceView,
+    SourceRangeCitation, SourceReceipt, SourceView, competency_evidence_citations,
+    competency_evidence_paths, parse_source_range_citation,
 };
 use vault_document::LoadedDocument;
 
 use crate::meaning_questions::WITNESS_INVENTORY_CONTRACT;
 use crate::stored_name_shapes::{
-    non_blank, safe_graph_hash, safe_opaque, safe_relative_path, safe_vault_slug,
-    PROJECT_SLUG_MAX_UNITS, SLUG_MAX_UNITS,
+    PROJECT_SLUG_MAX_UNITS, SLUG_MAX_UNITS, non_blank, safe_graph_hash, safe_opaque,
+    safe_relative_path, safe_vault_slug,
 };
 
 const MAX_SCOPE_NODES: usize = 500;
