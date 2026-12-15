@@ -97,7 +97,6 @@
     "contract-node:tests/contract/design-tokens/undeclared-token-ref.contract.test.ts": 3.018,
     "contract-node:tests/contract/design/workshop-text-ink.contract.test.ts": 0.045,
     "contract-node:tests/contract/desktop/acp-install-progress-event.contract.test.ts": 0.049,
-    "contract-node:tests/contract/desktop/app-unsafe-confined.contract.test.ts": 0.076,
     "contract-node:tests/contract/desktop/capability-covers-frontend.contract.test.ts": 0.394,
     "contract-node:tests/contract/desktop/command-main-thread.contract.test.ts": 0.081,
     "contract-node:tests/contract/desktop/desktop-frontend-paths.contract.test.ts": 0.839,
