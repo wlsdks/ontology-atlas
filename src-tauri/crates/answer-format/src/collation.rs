@@ -14,6 +14,7 @@ use icu_locale_core::locale;
     clippy::pedantic,
     clippy::restriction,
     clippy::nursery,
+    dead_code,
     unused_qualifications,
     unused_unsafe,
     unsafe_code,

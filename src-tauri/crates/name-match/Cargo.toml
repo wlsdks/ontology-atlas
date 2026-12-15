@@ -14,10 +14,10 @@ domain = "vault"
 # What JavaScript calls whitespace, for `trim` and `\s` in the rules this crate copies.
 answer-format = { path = "../answer-format" }
 # NFC, as `String.prototype.normalize("NFC")`; the same pin as the other crates of the workspace.
-icu_normalizer = { version = "=2.2.0", default-features = false, features = ["compiled_data"] }
+icu_normalizer = { version = "=2.4.0", default-features = false, features = ["compiled_data"] }
 # The general category behind `\p{L}` and `\p{N}` in the near-title words; already in the lockfile
 # through `icu_normalizer`, Unicode-3.0 like it.
-icu_properties = { version = "=2.2.0", default-features = false, features = ["compiled_data"] }
+icu_properties = { version = "=2.4.0", default-features = false, features = ["compiled_data"] }
 # One substring searcher per keystroke, run over every name and summary; Unlicense OR MIT, already
 # in the lockfile.
 memchr = "2"
