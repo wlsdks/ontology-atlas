@@ -15,11 +15,16 @@ import { AGENT_DOCK_INSET_SURFACE_CLASS, agentDockReflowStyle, Surface, WidgetEr
 import { ErrorBoundary } from "@/shared/ui/fallbacks/error-boundary";
 import { AcpChatPanel, AcpChatResizeHandle, DOCK_SETTLE_FALLBACK_MS } from "@/widgets/acp-chat-panel";
 import { AnalysisWorkbench } from "@/widgets/analysis-workbench";
-import { useEffect, useMemo, useRef, useState, lazy } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, lazy } from "react";
 import { SilentSuspense } from "@/shared/ui/fallbacks/silent-suspense";
 import { useTranslations } from 'use-intl';
 import { subjectSuggestions } from "@/features/acp-session";
 import { createChatDraftStore, reportChatDraftPresence, type ChatDraftPresence } from "../../model/agent/chat-draft-store";
+import { focusAnswererPicker } from "../../model/agent/answerer-focus";
+import { directAnswererValue } from "@/shared/ui/agent-dock/answerer-picker";
+
+/** About two thirds of a second at 60 Hz: a dock still mounting is drawn well within it. */
+const ANSWERER_FOCUS_MAX_FRAMES = 40;
 const VaultAgentPanel = lazy(() => import("@/widgets/vault-agent-panel").then((m) => ({ default: m.VaultAgentPanel })));
 
 interface TopologyAgentDockProps {
@@ -68,6 +73,12 @@ interface TopologyAgentDockProps {
     | "businessFlowRequest"
     | "conversationReturnedOnItsOwn"
     | "conversationPutAway"
+    | "chooseAnswerer"
+    | "answererFocus"
+    | "directAnswerers"
+    | "codingAgentAnswerers"
+    | "directProvider"
+    | "localEndpoint"
   >;
   topologyPreferences: Pick<ReturnType<typeof useTopologyPreferences>, "t" | "tWorkbench">;
   topologyVaultReadModel: Pick<
@@ -91,8 +102,19 @@ export function TopologyAgentDock({
   const { t, tWorkbench } = topologyPreferences;
   const {
     keyChatOpen, closeVaultAgent, vaultAgentScreenContext, askPrefill, runtimeChatOpen,
-    businessFlowRequest, conversationReturnedOnItsOwn, conversationPutAway
+    businessFlowRequest, conversationReturnedOnItsOwn, conversationPutAway, chooseAnswerer, answererFocus,
+    directAnswerers, codingAgentAnswerers, directProvider, localEndpoint
   } = topologyAgentOrchestration;
+  // A dock opened by the picker gives focus to its picker, not to its usual first control.
+  const takesFocusOnOpen = !conversationReturnedOnItsOwn && answererFocus === null;
+  useLayoutEffect(() => {
+    if (!answererFocus) return undefined;
+    return focusAnswererPicker(answererFocus.dock, ANSWERER_FOCUS_MAX_FRAMES);
+  }, [answererFocus]);
+  const answerers = useMemo(
+    () => ({ codingAgents: codingAgentAnswerers, direct: directAnswerers, onChoose: chooseAnswerer }),
+    [codingAgentAnswerers, directAnswerers, chooseAnswerer],
+  );
   const { handleSelect, handleChatSuggestionAction, handleAcpMapIntent } = topologyNavigationActions;
   const { acpDockFrameOpen, agentDockUsesSheet, acpChatOpen } = homeWorkbenchController;
   const {
@@ -147,6 +169,9 @@ export function TopologyAgentDock({
           open={keyChatOpen}
           onClose={closeVaultAgent}
           vaultPath={gitVaultPath}
+          provider={directProvider}
+          localEndpoint={localEndpoint}
+          answerers={answerers}
           insight={ontologyInsight}
           manifest={vault.manifest}
           screenContext={vaultAgentScreenContext}
@@ -159,7 +184,7 @@ export function TopologyAgentDock({
             <AcpChatResizeHandle width={chatWidth.width} onWidth={chatWidth.setWidth} onCommit={chatWidth.commitWidth} />
           )}
           prefillRequest={vaultAgentPrefill ?? askPrefill}
-          takesFocusOnOpen={!conversationReturnedOnItsOwn}
+          takesFocusOnOpen={takesFocusOnOpen}
           putAway={conversationPutAway}
         />
       </SilentSuspense>
@@ -218,7 +243,7 @@ export function TopologyAgentDock({
               )}
             >
               <AnalysisWorkbench
-                takesFocusOnOpen={!conversationReturnedOnItsOwn}
+                takesFocusOnOpen={takesFocusOnOpen}
                 returnFocusSelector={'[data-testid="topology-vault-agent-toggle"]'}
                 context={meaningAnalysisContext}
                 capture={analysisCapture}
@@ -237,6 +262,8 @@ export function TopologyAgentDock({
                   runtimeLabel={acpRuntime.label}
                   runtimes={acpRuntimes}
                   onRuntimeChange={chooseAcpRuntime}
+                  directAnswerers={directAnswerers}
+                  onChooseDirect={(provider) => chooseAnswerer(directAnswererValue(provider))}
                   vaultRoot={gitVaultPath}
                   mcpServers={acpMcpServers}
                   sessionEnabled={acpChatOpen}

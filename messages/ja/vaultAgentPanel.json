@@ -116,7 +116,7 @@
   },
   "toolRow": {
     "waits": "確認待ち",
-    "more": "{names} ほか{count, number}件",
+    "more": "{names}ほか{count, number}件",
     "sentTitle": "この応答のうち{chars, number}文字を送りました"
   },
   "working": {

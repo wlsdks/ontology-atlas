@@ -26,6 +26,7 @@ import {
   type MappingRunDriver,
 } from '../model/use-mapping-run';
 import { useTranscriptFollow } from '@/shared/lib/agent-chat/use-transcript-follow';
+import { answererPicker, directProviderOf } from '@/shared/ui/agent-dock/answerer-picker';
 import { turnRequestOf } from '../model/turn-request';
 import { splitAppRequest } from './request-parts';
 import { turnActivity, type TurnActivity } from './turn-activity';
@@ -115,6 +116,8 @@ export function AcpChatPanelBody({
   putAway = false,
   runtimes = [],
   onRuntimeChange,
+  directAnswerers = [],
+  onChooseDirect,
   prefillRequest,
   openingRequest,
   requestScopeKey,
@@ -420,11 +423,24 @@ export function AcpChatPanelBody({
     sendAsPerson(plan.text);
   }, [connecting, draft, runtimeId, seatedDetail, sendAsPerson, setHeldRequest, setNextStepsDismissed, setSeatedDetail, status, vaultRoot]);
 
-  const toolPicker = toolPickerOptions({ runtimes, runtimeId, runtimeLabel, models: choices.models });
-  const toolIsPicker = canChooseAnotherTool || toolPicker.length > 1;
   const busy = status === 'thinking';
-  const sessionButtonStandDown = busy || connecting ? 'hidden @min-[296px]/composer:inline-flex' : undefined;
   const toolPickerValue = toolPickerValueOf({ runtimeId, models: choices.models, currentModelId: choices.currentModelId });
+  const toolPicker = answererPicker({
+    value: toolPickerValue,
+    codingAgents: toolPickerOptions({ runtimes, runtimeId, runtimeLabel, models: choices.models }),
+    direct: onChooseDirect ? directAnswerers : [],
+    // A running turn keeps this dock; another tool keeps its own conversation, as before.
+    blocked: { codingAgents: false, direct: busy },
+    labels: {
+      codingAgents: t('runtimeGroup.codingAgents'),
+      codingAgentsHint: t('runtimeGroup.codingAgentsHint'),
+      direct: t('runtimeGroup.directModel'),
+      directHint: t('runtimeGroup.directModelHint'),
+      afterTurn: (kind) => t('runtimeGroup.afterTurn', { kind }),
+    },
+  });
+  const toolIsPicker = canChooseAnotherTool || toolPicker.options.length > 1;
+  const sessionButtonStandDown = busy || connecting ? 'hidden @min-[296px]/composer:inline-flex' : undefined;
   const choicesRow = (
     <ChoicesRow
       t={t}
@@ -867,11 +883,14 @@ export function AcpChatPanelBody({
           runtimeId={runtimeId}
           runtimeLabel={runtimeLabel}
           contextLabel={contextLabel}
-          toolPicker={toolPicker}
+          toolPicker={toolPicker.options}
+          toolPickerGroups={toolPicker.groups}
           toolIsPicker={toolIsPicker}
           toolPickerValue={toolPickerValue}
           onPickTool={(value) => {
-            if (value.startsWith('model:')) void chooseModel(value.slice('model:'.length));
+            const direct = directProviderOf(value);
+            if (direct) onChooseDirect?.(direct);
+            else if (value.startsWith('model:')) void chooseModel(value.slice('model:'.length));
             else onRuntimeChange?.(value.slice('runtime:'.length));
           }}
           choicesRow={choicesRow}

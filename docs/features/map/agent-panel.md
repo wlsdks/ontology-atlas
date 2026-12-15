@@ -99,6 +99,24 @@ the header holds the instructions the agent receives and Continue in your
 terminal. With nothing connected the dock shows examples and three rows in
 order (the coding agent, Add an API key, Use a local model) and no box.
 
+#### Choosing who answers (2026-12-15)
+One picker in the composer's seat lists everyone who can answer in either
+dock: **Your coding agents** (each ready tool, or the tool's models), then
+**Direct to a model** (each vendor with a stored key, and a local model once its
+address and model are verified), each named as its identity block names it with
+its kind beneath. A dock with only one kind keeps a plain list. Choosing swaps
+the dock, its identity block and its note at once, even while a coding agent is
+ready, and focus moves to the new dock's picker. The choice is remembered on
+this computer (`ontology-atlas:dock-answerer`, `src/shared/lib/llm-connection/dock-answerer.ts`);
+a remembered answerer that is no longer set up falls back to the usual rule:
+the ready coding agent, else the first direct connection. Requests only a
+coding agent can take, such as an investigation or a chat opened from
+Settings, make it the answerer. The consent sheet also carries the picker, and
+it asks again for every other folder or connection, including one accepted
+before: nothing reaches a provider or folder the sheet did not name. While a
+turn runs the other answerers stay listed with "after this turn" and cannot be
+picked; on the coding-agent dock its own tools and models stay as before.
+
 #### Agent Panel — From What to Say First to Next Steps (2026-07-27, Desktop App Only)
 - **The map's dock is the conversation alone** (2026-12-02). The agent tile is
   the map toolbar's one door to it, and a selected concept's panel carries

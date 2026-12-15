@@ -230,6 +230,7 @@ const isolatedUnitFiles = [
   'src/features/library/lib/sources/source-copy-job.test.ts',
   'src/features/library/lib/wiki/write-wiki-file.test.ts',
   'src/features/mcp-connectors/model/connector-secrets.test.ts',
+  'src/features/vault-agent/model/compile/recorded-compile-turns.test.ts',
   'src/features/vault-vectors/model/use-vector-search.test.ts',
   'src/features/work-run/model/meaning-run-store.test.ts',
   'src/shared/lib/agent-chat/tauri-acp.test.ts',
@@ -242,6 +243,7 @@ const isolatedUnitFiles = [
   'src/shared/lib/git/tauri-git.test.ts',
   'src/shared/lib/harness-improve/tauri-harness-improve.test.ts',
   'src/shared/lib/llm-connection/llm-audit-summary.test.ts',
+  'src/shared/lib/llm-connection/tauri-agent-turn.test.ts',
   'src/shared/lib/llm-connection/tauri-llm-cancellation.test.ts',
   'src/shared/lib/llm-connection/tauri-llm.test.ts',
   'src/shared/lib/locale-text/calendar-days.test.ts',
@@ -291,6 +293,7 @@ const isolatedUnitFiles = [
   'src/widgets/ontology-map/ui/world/topology-world.test.ts',
   'src/widgets/organization-map/ui/paint-organization-map.test.ts',
   'src/widgets/shortcut-sheet/lib/shortcut-scope.test.ts',
+  'src/widgets/vault-agent-panel/model/write-gate.test.ts',
 ];
 /*
  * `jsdom` runs in worker threads, which keep each file's fresh module graph but cannot move the
