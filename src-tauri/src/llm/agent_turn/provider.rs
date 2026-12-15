@@ -101,6 +101,8 @@ pub(crate) enum NormalizedStop {
 }
 
 impl NormalizedStop {
+    // The goldens' spelling of a stop.
+    #[cfg(test)]
     pub(crate) fn name(self) -> &'static str {
         match self {
             NormalizedStop::End => "end",

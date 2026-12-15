@@ -44,6 +44,8 @@ pub(crate) struct OutboundSend<'a> {
 pub(crate) struct Echo {
     pub status: u16,
     pub body: String,
+    /// The answer repeats the key, as written or inside a decoded string: none of it is read.
+    pub key_echoed: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -238,6 +240,12 @@ fn send_round<O: Outbound, K: Sink>(
     if !(200..300).contains(&echo.status) {
         return Err(RoundEnd::Failed {
             code: error_code_for(Some(echo.status), &echo.body),
+            detail: None,
+        });
+    }
+    if echo.key_echoed {
+        return Err(RoundEnd::Failed {
+            code: TurnErrorCode::Failed,
             detail: None,
         });
     }

@@ -161,7 +161,7 @@ pub(in crate::llm) fn verify_outcome(
 
 /// The model check, recorded like every request Atlas makes to a model server: a `verify` line
 /// carrying only the model name is reserved before it is sent and finalized with its answer.
-pub(in crate::llm) fn show_audited<S>(
+fn show_audited<S>(
     vault_dir: &Path,
     url: &str,
     body: &str,
@@ -189,7 +189,7 @@ where
     answer
 }
 
-pub(in crate::llm) fn show_over_http(url: &str, body: &str) -> Result<(u16, String), String> {
+fn show_over_http(url: &str, body: &str) -> Result<(u16, String), String> {
     let headers = [("content-type".to_string(), "application/json".to_string())];
     let call = Call::post(url, body.as_bytes())
         .headers(&headers)
@@ -376,6 +376,21 @@ pub async fn llm_chat(
     })
     .await
     .map_err(|error| coded("request-failed", error))?
+}
+
+/// `show_audited` as the WebView's loop drove it for one recorded model check, with the test's
+/// own send, for the agent turn's proof that its lines equal the ones this wrote.
+#[cfg(test)]
+pub(in crate::llm) fn show_recorded<S>(
+    vault_dir: &Path,
+    url: &str,
+    body: &str,
+    send: S,
+) -> Result<(u16, String), String>
+where
+    S: FnOnce(&str, &str) -> Result<(u16, String), String>,
+{
+    show_audited(vault_dir, url, body, send)
 }
 
 /// `chat_with` as the WebView's loop drove it for one recorded send, for the agent turn's proof

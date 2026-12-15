@@ -100,6 +100,14 @@ impl Registry {
         }
         true
     }
+    /// Whether a request holds this ticket now.
+    #[cfg(test)]
+    pub(crate) fn is_claimed(&self, owner: &str, id: &str) -> bool {
+        self.entries()
+            .requests
+            .get(id)
+            .is_some_and(|entry| entry.owner == owner && entry.receiver.is_none())
+    }
     fn cancel_owner(&self, owner: Option<&str>) {
         let mut entries = self.entries();
         entries.requests.retain(|_, entry| {

@@ -580,3 +580,68 @@ fn llm_chat_refuses_a_named_vendor() {
         .starts_with("let base_url = compile_chat_base_url(&provider, base_url)?;"));
     assert!(!source.contains("read_secret"));
 }
+
+/// The functions of `source` (name, signature line, body), by top-level `fn` items.
+fn functions(source: &str) -> Vec<(String, String, String)> {
+    let mut found = Vec::new();
+    for (start, _) in source
+        .match_indices("\nfn ")
+        .chain(source.match_indices("\npub"))
+    {
+        let item = &source[start + 1..];
+        let signature = item.lines().next().unwrap_or_default();
+        let Some(name_at) = signature.find("fn ") else {
+            continue;
+        };
+        let name: String = signature[name_at + 3..]
+            .chars()
+            .take_while(|character| character.is_alphanumeric() || *character == '_')
+            .collect();
+        let body = item.split("\n}\n").next().unwrap_or_default();
+        found.push((name, signature.to_string(), body.to_string()));
+    }
+    found
+}
+
+#[test]
+fn nothing_here_that_sends_is_reachable_from_another_module() {
+    let source = include_str!("../chat.rs");
+    let functions = functions(source);
+    let mut sending: Vec<&str> = Vec::new();
+    // A function sends when it calls the client, or a function here that does; a fixed point.
+    loop {
+        let before = sending.len();
+        for (name, _, body) in &functions {
+            let calls_out = body.contains("send_text(") || body.contains("http::send(");
+            let calls_sender = sending.iter().any(|sender| {
+                *sender != name
+                    && ["(", ")", ","]
+                        .iter()
+                        .any(|next| body.contains(&format!("{sender}{next}")))
+            });
+            if (calls_out || calls_sender) && !sending.contains(&name.as_str()) {
+                sending.push(name);
+            }
+        }
+        if sending.len() == before {
+            break;
+        }
+    }
+    assert!(
+        sending.contains(&"llm_chat"),
+        "the scan found no sender: {sending:?}"
+    );
+    let reachable: Vec<&str> = functions
+        .iter()
+        .filter(|(name, signature, _)| {
+            sending.contains(&name.as_str()) && signature.starts_with("pub") && name != "llm_chat"
+        })
+        .map(|(name, _, _)| name.as_str())
+        .collect();
+    // Another module that sends goes through the agent turn's `send_logged`, which takes a line.
+    assert_eq!(
+        reachable,
+        Vec::<&str>::new(),
+        "senders other modules can call"
+    );
+}

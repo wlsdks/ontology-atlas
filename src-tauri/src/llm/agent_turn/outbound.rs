@@ -22,8 +22,6 @@ use crate::llm::verify::Target;
 use crate::llm::AUDIT_BLOCKED_PREFIX;
 use crate::llm_audit::{self, AuditOutcome, AuditReservation, AuditToolRef};
 
-/// What stands where a vendor's answer repeated the key; an error sentence holding it is dropped.
-pub(super) const KEY_REMOVED: &str = "[key removed]";
 /// How often a send that waits for another send on its vault looks again.
 const WAIT_POLL: Duration = Duration::from_millis(20);
 
@@ -93,9 +91,16 @@ fn send_logged(
     outcome: LineOutcome,
 ) -> Sent {
     let started = Instant::now();
-    let answer = transport
-        .post(&line, call, stop)
-        .map(|answer| (answer.status, answer.text()));
+    // The line names the bytes it was written for; any others are refused, and it says so.
+    let logged = std::str::from_utf8(call.body.unwrap_or_default())
+        .is_ok_and(|body| llm_audit::sha256_hex(body) == line.payload_sha256());
+    let answer = if logged {
+        transport
+            .post(&line, call, stop)
+            .map(|answer| (answer.status, answer.text()))
+    } else {
+        Err(Failure::Invalid("audit-line-mismatch".into()))
+    };
     let duration_ms = started.elapsed().as_millis() as u64;
     let (status, response_chars) = match &answer {
         Ok((status, text)) => (Some(*status), text.chars().count()),
@@ -145,12 +150,24 @@ impl Drop for VaultSend {
     }
 }
 
-/// A vendor answer that repeats the key never reaches the turn with it.
-fn without_key(body: String, key: Option<&str>) -> String {
-    match key {
-        Some(key) if !key.is_empty() && body.contains(key) => body.replace(key, KEY_REMOVED),
-        _ => body,
+/// Whether an answer repeats the key: in its bytes, or in a JSON string or name once decoded,
+/// where an escape would hide it from the bytes.
+fn repeats_key(body: &str, key: Option<&str>) -> bool {
+    fn holds(value: &serde_json::Value, key: &str) -> bool {
+        match value {
+            serde_json::Value::String(text) => text.contains(key),
+            serde_json::Value::Array(items) => items.iter().any(|item| holds(item, key)),
+            serde_json::Value::Object(entries) => entries
+                .iter()
+                .any(|(name, item)| name.contains(key) || holds(item, key)),
+            _ => false,
+        }
     }
+    let Some(key) = key.filter(|key| !key.is_empty()) else {
+        return false;
+    };
+    body.contains(key)
+        || serde_json::from_str::<serde_json::Value>(body).is_ok_and(|value| holds(&value, key))
 }
 
 /// The turn's sends: logged, stoppable, and only to the provider the turn names.
@@ -276,7 +293,8 @@ impl<'a> LoggedOutbound<'a> {
         match answer {
             Ok((status, body)) => Ok(Echo {
                 status,
-                body: without_key(body, key),
+                key_echoed: repeats_key(&body, key),
+                body,
             }),
             Err(Failure::Cancelled) => Err(SendFailure::Cancelled),
             Err(failure) => Err(self.failed(failure.coded())),

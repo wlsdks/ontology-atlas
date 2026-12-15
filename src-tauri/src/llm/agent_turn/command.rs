@@ -2,15 +2,14 @@
 //! events over a channel; `agent_turn_gate` answers the question a gated tool call waits on.
 //!
 //! A turn belongs to the window that started it. Its ticket is one `llm_chat_prepare` made, so
-//! Stop (`llm_chat_cancel`), a closed window and quitting reach it the way they reach every other
-//! model request; a reload reaches only the window's agent turns (`window_reloaded`). Stopped,
-//! a turn sends nothing more: a send in flight is dropped and its line finalized, a waiting gate
-//! answers nothing, and a tool call in flight finishes and its reply goes nowhere.
+//! Stop (`llm_chat_cancel`), a reloaded or closed window and quitting reach it the way they reach
+//! every other model request (`end_window`). Stopped, a turn sends nothing more: a send in flight
+//! is dropped and its line finalized, a waiting gate answers nothing, and a tool call in flight
+//! finishes and its reply goes nowhere.
 
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, LazyLock, Mutex, MutexGuard};
-use std::time::Duration;
 
 use futures_util::future::{select, Either};
 use tauri::ipc::Channel;
@@ -34,8 +33,6 @@ use crate::vault_agent_tools::{self, Conversations, Program};
 const MAX_REQUEST_BYTES: usize = 256 * 1024;
 /// A conversation id and a vault path are keys and paths, never prose.
 const MAX_NAME_BYTES: usize = 4 * 1024;
-/// How often a start that waits for a stopped turn of its conversation looks again.
-const START_POLL: Duration = Duration::from_millis(20);
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     // Nothing guarded here can be left half-written by a panic.
@@ -79,15 +76,18 @@ impl TurnControl {
         }
     }
 
-    /// Stop, a reload or a closed window: the send in flight ends, a waiting gate gives up.
+    /// Stop, a reload or a closed window: the send in flight ends, a waiting gate gives up, and
+    /// a turn waiting to start gives up too.
     pub(super) fn halt(&self) {
         self.halted.store(true, Ordering::SeqCst);
         self.stop.request();
         if let Some(sender) = lock(&self.send_stop).take() {
             let _ = sender.send(());
         }
-        let _slot = lock(&self.gate);
+        drop(lock(&self.gate));
         self.gate_changed.notify_all();
+        drop(lock(&TURNS.lists));
+        TURNS.ended.notify_all();
     }
 
     pub(super) fn is_halted(&self) -> bool {
@@ -147,21 +147,54 @@ impl TurnControl {
     }
 }
 
+/// Every turn from its claimed ticket on: waiting to start, then running.
+#[derive(Default)]
+struct Lists {
+    starting: Vec<Arc<TurnControl>>,
+    running: Vec<Arc<TurnControl>>,
+}
+
+impl Lists {
+    fn all(&self) -> impl Iterator<Item = &Arc<TurnControl>> {
+        self.starting.iter().chain(&self.running)
+    }
+}
+
 #[derive(Default)]
 struct Turns {
-    running: Mutex<Vec<Arc<TurnControl>>>,
+    lists: Mutex<Lists>,
+    /// A turn left the running list, or one was halted.
     ended: Condvar,
 }
 
 static TURNS: LazyLock<Turns> = LazyLock::new(Turns::default);
+
+fn forget(list: &mut Vec<Arc<TurnControl>>, control: &Arc<TurnControl>) {
+    list.retain(|turn| !Arc::ptr_eq(turn, control));
+}
+
+/// A turn's place in the starting list, so Stop and a reload reach it before it runs.
+pub(super) struct Starting(Arc<TurnControl>);
+
+impl Starting {
+    pub(super) fn track(control: &Arc<TurnControl>) -> Starting {
+        lock(&TURNS.lists).starting.push(Arc::clone(control));
+        Starting(Arc::clone(control))
+    }
+}
+
+impl Drop for Starting {
+    fn drop(&mut self) {
+        forget(&mut lock(&TURNS.lists).starting, &self.0);
+    }
+}
 
 /// A turn's place in the running list, given back on every exit.
 struct Running(Arc<TurnControl>);
 
 impl Drop for Running {
     fn drop(&mut self) {
-        let mut running = lock(&TURNS.running);
-        running.retain(|turn| !Arc::ptr_eq(turn, &self.0));
+        forget(&mut lock(&TURNS.lists).running, &self.0);
         TURNS.ended.notify_all();
     }
 }
@@ -169,28 +202,35 @@ impl Drop for Running {
 /// One turn per conversation. A turn that was stopped is waited for, so Stop then Send never
 /// meets the stopped turn's line; one still running refuses the second.
 fn begin(control: &Arc<TurnControl>) -> Result<Running, String> {
-    let mut running = lock(&TURNS.running);
+    let mut lists = lock(&TURNS.lists);
     loop {
         if control.is_halted() {
             return Err(coded("cancelled", ""));
         }
-        let same = running.iter().find(|turn| {
+        let same = lists.running.iter().find(|turn| {
             turn.window == control.window && turn.conversation == control.conversation
         });
         match same {
             None => break,
             Some(turn) if turn.is_halted() => {
-                running = TURNS
+                lists = TURNS
                     .ended
-                    .wait_timeout(running, START_POLL)
-                    .unwrap_or_else(|poisoned| poisoned.into_inner())
-                    .0;
+                    .wait(lists)
+                    .unwrap_or_else(|poisoned| poisoned.into_inner());
             }
             Some(_) => return Err(coded("agent-turn-running", "")),
         }
     }
-    running.push(Arc::clone(control));
+    forget(&mut lists.starting, control);
+    lists.running.push(Arc::clone(control));
     Ok(Running(Arc::clone(control)))
+}
+
+fn find_turn(window: &str, request_id: &str) -> Option<Arc<TurnControl>> {
+    lock(&TURNS.lists)
+        .all()
+        .find(|turn| turn.window == window && turn.request_id == request_id)
+        .cloned()
 }
 
 /// The answer to a gated call of this window's turn; `false` when no such call waits.
@@ -200,46 +240,38 @@ pub(super) fn answer_gate(
     call_id: &str,
     answer: GateAnswer,
 ) -> bool {
-    let turn = lock(&TURNS.running)
-        .iter()
-        .find(|turn| turn.window == window && turn.request_id == request_id)
-        .cloned();
-    turn.is_some_and(|turn| turn.answer(call_id, answer))
+    find_turn(window, request_id).is_some_and(|turn| turn.answer(call_id, answer))
 }
 
-/// Halts the turn of this window that holds this ticket; `false` when there is none.
+/// Halts the turn of this window that holds this ticket, started or not; `false` when there is
+/// none.
 pub(crate) fn stop_turn(window: &str, request_id: &str) -> bool {
-    let turn = lock(&TURNS.running)
-        .iter()
-        .find(|turn| turn.window == window && turn.request_id == request_id)
-        .cloned();
-    turn.inspect(|turn| turn.halt()).is_some()
+    find_turn(window, request_id)
+        .inspect(|turn| turn.halt())
+        .is_some()
 }
 
-/// Halts every agent turn of a window, or of every window.
-fn end_window_turns(window: Option<&str>) {
-    let turns: Vec<Arc<TurnControl>> = lock(&TURNS.running)
-        .iter()
+/// How many turns of this window the app still tracks, started or waiting to start.
+#[cfg(test)]
+pub(super) fn live_turns(window: &str) -> usize {
+    lock(&TURNS.lists)
+        .all()
+        .filter(|turn| turn.window == window)
+        .count()
+}
+
+/// A reloaded or closed window, or every window when the app quits: the page that asked is gone,
+/// so its requests are cancelled, its agent turns end, started or not, and its tool children go.
+pub(crate) fn end_window(window: Option<&str>) {
+    requests::cancel_owner(window);
+    let turns: Vec<Arc<TurnControl>> = lock(&TURNS.lists)
+        .all()
         .filter(|turn| window.is_none_or(|label| turn.window == label))
         .cloned()
         .collect();
     for turn in turns {
         turn.halt();
     }
-}
-
-/// A page that loads again forgets its conversations: the window's agent turns end and their
-/// tool children go. Other requests of the window keep running, as they did before.
-pub(crate) fn window_reloaded(window: &str) {
-    end_window_turns(Some(window));
-    vault_agent_tools::close_window(Some(window));
-}
-
-/// A closed window, or every window when the app quits: its requests are cancelled, its agent
-/// turns end and its tool children are killed.
-pub(crate) fn window_closed(window: Option<&str>) {
-    requests::cancel_owner(window);
-    end_window_turns(window);
     vault_agent_tools::close_window(window);
 }
 
@@ -314,8 +346,8 @@ struct ChannelSink<'a> {
 }
 
 impl Sink for ChannelSink<'_> {
-    fn emit(&mut self, mut event: AgentTurnEvent) {
-        match &mut event.body {
+    fn emit(&mut self, event: AgentTurnEvent) {
+        match &event.body {
             AgentTurnEventBody::ToolCall {
                 call_id,
                 gate: Some(_),
@@ -334,14 +366,6 @@ impl Sink for ChannelSink<'_> {
                 name,
                 ordered_json::to_text(&args.0),
             ),
-            // A vendor that echoed the key had it taken out of its answer; its sentence goes too.
-            AgentTurnEventBody::Error { detail, .. }
-                if detail
-                    .as_deref()
-                    .is_some_and(|text| text.contains(super::outbound::KEY_REMOVED)) =>
-            {
-                *detail = None;
-            }
             _ => {}
         }
         {
@@ -435,6 +459,7 @@ pub(super) async fn drive(
         &request_id,
         &turn.conversation_id,
     ));
+    let _starting = Starting::track(&control);
     let progress = Arc::new(Mutex::new(Progress::default()));
     let work = tauri::async_runtime::spawn_blocking({
         let control = Arc::clone(&control);
@@ -461,15 +486,16 @@ pub(super) async fn drive(
     drop(ticket);
     match finished {
         Ok(result) => result,
-        Err(fault) => {
+        Err(_) => {
             // A panic in the runner: the panel still gets a last event, and nothing more is sent.
+            // Its message stays here; it may quote anything the runner held.
             control.halt();
             let progress = lock(&progress);
             if progress.ended {
                 return Ok(());
             }
             if progress.last_seq == 0 {
-                return Err(coded("request-failed", fault));
+                return Err(coded("request-failed", ""));
             }
             let _ = events.send(AgentTurnEvent {
                 seq: progress.last_seq + 1,

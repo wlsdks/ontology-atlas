@@ -143,6 +143,7 @@ impl Outbound for Fakes<'_, '_> {
         Ok(Echo {
             status: count_at(Some(step), "status").unwrap_or(200) as u16,
             body: text(step, "body"),
+            key_echoed: false,
         })
     }
 }

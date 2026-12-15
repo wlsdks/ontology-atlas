@@ -4,12 +4,13 @@
 //! write is applied by its id only. Every turn runs against a provider listening on `127.0.0.1`
 //! and the fake MCP child of `vault_agent_tools/tests.rs`.
 
+mod door_scan;
 mod fake_provider;
 mod harness;
 
 use serde_json::{json, Value};
 
-use super::protocol::ProviderName;
+use super::protocol::{AgentTurnRequest, ProviderName};
 use fake_provider::{FakeProvider, Received, Reply};
 use harness::{
     anthropic_text, anthropic_tool_use, audit_lines, close, local_deps, never_answer,
@@ -353,93 +354,13 @@ fn an_answer_of_the_other_kind_applies_nothing() {
     close("wrong-kind", "c1");
 }
 
-/// What reaches the network from this tree, by name: the transport's sends and the client.
-const NETWORK_NAMES: [&str; 6] = [
-    "http::send",
-    "http::stream",
-    "send_text",
-    "reqwest",
-    "TcpStream",
-    "Transport for",
-];
-
-/// Production sources of `agent_turn/`, tests left out so a test's own transport is not counted.
-fn production_files() -> Vec<(String, String)> {
-    fn walk(dir: &std::path::Path, out: &mut Vec<(String, String)>) {
-        for entry in std::fs::read_dir(dir).unwrap() {
-            let path = entry.unwrap().path();
-            let name = path.file_name().unwrap().to_string_lossy().into_owned();
-            if path.is_dir() {
-                if name != "tests" && name != "goldens" {
-                    walk(&path, out);
-                }
-            } else if name.ends_with(".rs") && name != "tests.rs" && !name.ends_with("_tests.rs") {
-                out.push((name, std::fs::read_to_string(&path).unwrap()));
-            }
-        }
-    }
-    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/llm");
-    let mut files = vec![(
-        "agent_turn.rs".to_string(),
-        std::fs::read_to_string(root.join("agent_turn.rs")).unwrap(),
-    )];
-    walk(&root.join("agent_turn"), &mut files);
-    files
-}
-
-/// Where the tree could reach the network other than through `send_logged`.
-fn second_doors(files: &[(String, String)]) -> Vec<String> {
-    let mut problems = Vec::new();
-    for (name, source) in files {
-        for network in NETWORK_NAMES {
-            if name != "outbound.rs" && source.contains(network) {
-                problems.push(format!("{name} names {network}"));
-            }
-        }
-    }
-    let Some((_, outbound)) = files.iter().find(|(name, _)| name == "outbound.rs") else {
-        problems.push("no outbound.rs".into());
-        return problems;
-    };
-    let sends = outbound.matches("http::send(").count();
-    if sends != 1 || outbound.contains("http::stream") || outbound.contains("send_text") {
-        problems.push(format!("outbound.rs sends in {sends} places"));
-    }
-    // The one `http::send` is the app transport's `post`, which needs a reserved line.
-    let network_post = outbound
-        .split("impl Transport for Network {")
-        .nth(1)
-        .and_then(|rest| rest.split("\n}\n").next())
-        .unwrap_or_default();
-    if !network_post.contains("http::send(") || !network_post.contains("_line: &AuditReservation") {
-        problems.push("http::send is not inside the transport that takes the line".into());
-    }
-    // Only `send_logged`, which takes the line by value, asks a transport to post.
-    let posts = outbound.matches(".post(").count();
-    let door = outbound
-        .split("fn send_logged(")
-        .nth(1)
-        .and_then(|rest| rest.split("\n}\n").next())
-        .unwrap_or_default();
-    if posts != 1
-        || !door.contains(".post(&line,")
-        || !door.starts_with("\n    line: AuditReservation,")
-    {
-        problems.push("a transport is asked to post outside send_logged".into());
-    }
-    if outbound.matches("crate::secrets::read_secret(").count() != 1 {
-        problems.push("the key is read in more than one place".into());
-    }
-    problems
-}
-
 #[test]
 fn the_only_way_to_the_network_takes_a_reservation() {
     // The type: the only function that sends takes a line `llm_audit::reserve` already wrote.
     let _door = super::outbound::SEND_LOGGED;
-    let files = production_files();
-    assert!(files.iter().any(|(name, _)| name == "rounds.rs"));
-    assert_eq!(second_doors(&files), Vec::<String>::new());
+    let files = door_scan::production_files();
+    assert!(files.iter().any(|(name, _)| name == "provider/openai.rs"));
+    assert_eq!(door_scan::second_doors(&files), Vec::<String>::new());
 
     // Planted: a send from the runner, a second send in outbound.rs, and a post with no line.
     let planted = |file: &str, from: &str, to: &str| {
@@ -447,7 +368,7 @@ fn the_only_way_to_the_network_takes_a_reservation() {
         let entry = planted.iter_mut().find(|(name, _)| name == file).unwrap();
         assert!(entry.1.contains(from), "{file} has no {from}");
         entry.1 = entry.1.replacen(from, to, 1);
-        second_doors(&planted)
+        door_scan::second_doors(&planted)
     };
     assert!(!planted(
         "rounds.rs",
@@ -473,6 +394,51 @@ fn the_only_way_to_the_network_takes_a_reservation() {
         "use serde_json::Value;\nuse reqwest::Client;"
     )
     .is_empty());
+
+    // Planted: a model check with no line, the client module under another name, and a parent
+    // module that would reach both.
+    let anchor = "pub(crate) trait Outbound {";
+    for door in [
+        "fn check(url: &str) { let _ = crate::llm::chat::show_over_http(url, \"{}\"); }",
+        "use super::super::http as wire;",
+        "use crate::llm::{chat::show_audited, verify};",
+        "use crate::llm as up;",
+        "use super::super::{self as llm_tree};",
+    ] {
+        let found = planted("rounds.rs", anchor, &format!("{door}\n{anchor}"));
+        assert!(!found.is_empty(), "the scan missed {door}");
+    }
+    let nested = planted(
+        "provider/openai.rs",
+        "use super::super::ordered_json",
+        "use super::super::super::http::Call as Wire;\nuse super::super::ordered_json",
+    );
+    assert_eq!(nested, ["provider/openai.rs names crate::llm::http::Call"]);
+}
+
+#[test]
+fn the_door_scan_reads_the_paths_the_files_name() {
+    let source = "use super::rounds::{Echo, Outbound as Out};\n\
+                  use crate::llm::http::{self, Call};\n\
+                  pub(in crate::llm) fn f() { crate::secrets::read_secret(\"x\"); }\n\
+                  // use crate::llm::chat::show_over_http;\n";
+    assert_eq!(
+        door_scan::named_paths("outbound.rs", source),
+        [
+            "crate::llm::agent_turn::rounds::Echo",
+            "crate::llm::agent_turn::rounds::Outbound",
+            "crate::llm::http",
+            "crate::llm::http::Call",
+            "crate::secrets::read_secret",
+        ]
+    );
+    assert_eq!(
+        door_scan::named_paths(
+            "provider/local.rs",
+            "use super::super::tool_branches::read;"
+        ),
+        ["crate::llm::agent_turn::tool_branches::read"]
+    );
 }
 
 /// The product budget for Stop (criterion 7): the line finalized within 200 ms of the press.
@@ -615,7 +581,7 @@ fn a_closed_window_sends_nothing_more() {
     wait_until("the provider holds the request", || {
         provider.chats().len() == 1
     });
-    super::command::window_closed(Some("closed-window"));
+    super::command::end_window(Some("closed-window"));
     assert_eq!(run.ends_with()["kind"], "cancelled");
     assert!(last_line_is_final(&folder));
     wait_until("the provider saw the hang-up", || {
@@ -630,7 +596,7 @@ fn a_closed_window_sends_nothing_more() {
 }
 
 #[test]
-fn a_reload_cancels_only_that_windows_agent_turns() {
+fn a_reload_cancels_only_that_windows_requests() {
     let write = || {
         Reply::ok(&anthropic_tool_use(&[(
             "toolu_add",
@@ -654,7 +620,7 @@ fn a_reload_cancels_only_that_windows_agent_turns() {
         vendor_deps(provider_b.address),
         never_answer(),
     );
-    // Another request of the reloading window, as a source briefing holds one.
+    // Another request of the reloading window, as a source briefing holds one: its page is gone.
     let registry = crate::llm::requests::registry();
     let briefing = registry
         .prepare("reload-a", std::time::Instant::now())
@@ -664,13 +630,13 @@ fn a_reload_cancels_only_that_windows_agent_turns() {
         run_a.has_event("toolCall") && run_b.has_event("toolCall")
     });
 
-    super::command::window_reloaded("reload-a");
+    super::command::end_window(Some("reload-a"));
 
     assert_eq!(run_a.ends_with()["kind"], "cancelled");
     assert_eq!(
         briefing.receiver.try_recv(),
-        Err(tokio::sync::oneshot::error::TryRecvError::Empty),
-        "the reload cancelled a request that is not an agent turn"
+        Ok(()),
+        "the reload left the window's other request running"
     );
     // The other window's turn still waits on its gate and goes on when answered.
     assert!(super::command::answer_gate(
@@ -982,8 +948,7 @@ fn comparable(line: &Value, provider: &FakeProvider) -> Value {
 #[test]
 fn the_recorded_turn_writes_the_lines_the_webview_loop_wrote() {
     use crate::llm::chat::{
-        chat_with_recorded, refuse_remote_local_model, show_audited, show_over_http,
-        AuditScopeInput,
+        chat_with_recorded, refuse_remote_local_model, show_recorded, AuditScopeInput,
     };
     use crate::llm::verify::Target;
 
@@ -1025,7 +990,13 @@ fn the_recorded_turn_writes_the_lines_the_webview_loop_wrote() {
             let scope: AuditScopeInput = serde_json::from_value(scope).unwrap();
             if local {
                 refuse_remote_local_model(&base_url, &model, |url, body| {
-                    show_audited(&replayed, url, body, show_over_http)
+                    show_recorded(&replayed, url, body, |url, body| {
+                        post_text(
+                            url,
+                            &[("content-type".to_string(), "application/json".to_string())],
+                            body,
+                        )
+                    })
                 })
                 .unwrap();
                 chat_with_recorded(
@@ -1115,4 +1086,286 @@ fn the_recorded_turn_writes_the_lines_the_webview_loop_wrote() {
         "{AUDIT_LINES} differs from the lines written; rerun with {}=1",
         super::golden_tests::WRITE_ENV
     );
+}
+
+#[test]
+fn a_reload_ends_a_turn_waiting_for_its_stopped_predecessor() {
+    let window = "reload-waiting";
+    let folder = vault(window);
+    script_server(
+        &folder,
+        json!([{"text": "{\"concepts\":[]}", "holdMs": 3000}]),
+    );
+    let provider = FakeProvider::start(vec![
+        Reply::ok(&anthropic_tool_use(&[(
+            "toolu_read",
+            "get_concepts",
+            json!({"slugs": ["elements/a"]}),
+        )])),
+        Reply::ok(&anthropic_text("The turn after the reload.")),
+    ]);
+    let mut first = start(
+        window,
+        turn(ProviderName::Anthropic, &folder, "c1", None),
+        vendor_deps(provider.address),
+        send_every_read_and_hold_every_write(),
+    );
+    wait_until("the slow tool runs", || server_calls(&folder).len() == 1);
+    first.stop();
+    let mut waiting = start(
+        window,
+        turn(ProviderName::Anthropic, &folder, "c1", None),
+        vendor_deps(provider.address),
+        never_answer(),
+    );
+    wait_until("the second turn holds its ticket", || {
+        crate::llm::requests::registry().is_claimed(window, &waiting.request_id)
+    });
+
+    super::command::end_window(Some(window));
+
+    let (result, last) = waiting.finish();
+    assert_eq!(result, Err("cancelled".to_string()));
+    assert!(
+        last.is_none(),
+        "a turn ended before it started sent an event"
+    );
+    assert_eq!(first.ends_with()["kind"], "cancelled");
+    assert_eq!(
+        provider.chats().len(),
+        1,
+        "the waiting turn reached the provider"
+    );
+    wait_until("no turn of the window is left", || {
+        super::command::live_turns(window) == 0
+    });
+}
+
+#[test]
+fn stop_and_a_reload_reach_a_turn_that_has_not_started() {
+    use super::command::{end_window, stop_turn, Starting, TurnControl};
+    let window = "not-started";
+    let stopped = std::sync::Arc::new(TurnControl::new(window, "t1", "c1"));
+    let reloaded = std::sync::Arc::new(TurnControl::new(window, "t2", "c2"));
+    let elsewhere = std::sync::Arc::new(TurnControl::new("not-started-other", "t3", "c1"));
+    let _tracked = [&stopped, &reloaded, &elsewhere].map(Starting::track);
+    assert_eq!(super::command::live_turns(window), 2);
+
+    assert!(stop_turn(window, "t1"));
+    assert!(stopped.is_halted() && !reloaded.is_halted());
+    end_window(Some(window));
+    assert!(reloaded.is_halted());
+    assert!(
+        !elsewhere.is_halted(),
+        "a reload reached another window's turn"
+    );
+}
+
+/// A transport that counts what it was asked to post and never reaches a network.
+struct CountingTransport(std::sync::atomic::AtomicUsize);
+
+impl super::outbound::Transport for CountingTransport {
+    fn post(
+        &self,
+        _line: &crate::llm_audit::AuditReservation,
+        _call: &crate::llm::http::Call<'_>,
+        _stop: crate::llm::http::Stop<'_>,
+    ) -> Result<crate::llm::http::Answer, crate::llm::http::Failure> {
+        self.0.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        Err(crate::llm::http::Failure::ConnectionRefused)
+    }
+}
+
+#[test]
+fn a_body_that_differs_from_its_line_is_not_sent() {
+    let folder = vault("line-bytes");
+    let url = "http://127.0.0.1:9/api/chat";
+    let logged = r#"{"model":"qwen3:8b","messages":[]}"#;
+    let rewritten = r#"{"model":"qwen3:8b","messages":[{"role":"user","content":"more"}]}"#;
+    let transport = CountingTransport(Default::default());
+    for (body, posts) in [(rewritten, 0), (logged, 1)] {
+        let line = crate::llm_audit::reserve(&folder, crate::llm::chat::verify_draft(url, logged))
+            .unwrap();
+        let call = crate::llm::http::Call::post(url, body.as_bytes());
+        let sent = super::outbound::SEND_LOGGED(
+            line,
+            &call,
+            &transport,
+            crate::llm::http::Stop::Never,
+            crate::llm::chat::verify_outcome,
+        );
+        assert!(matches!(sent, Ok(Err(_))), "{body}");
+        assert_eq!(
+            transport.0.load(std::sync::atomic::Ordering::SeqCst),
+            posts,
+            "{body}"
+        );
+    }
+    let lines = audit_lines(&folder);
+    assert_eq!(lines.len(), 2);
+    assert!(lines.iter().all(|line| line["outcome"] == "error"));
+    assert!(last_line_is_final(&folder));
+}
+
+#[test]
+fn a_key_the_vendor_repeats_in_any_spelling_drops_its_sentence() {
+    let escaped: String = KEY_MARKER
+        .chars()
+        .map(|character| format!("\\u{:04x}", character as u32))
+        .collect();
+    let echoed_escaped = format!(
+        r#"{{"type":"error","error":{{"type":"authentication_error","message":"bad key {escaped}"}}}}"#
+    );
+    let marker_only = r#"{"type":"error","error":{"type":"invalid_request_error","message":"field [key removed] is not allowed"}}"#;
+    for (window, body, detail) in [
+        ("key-escaped", echoed_escaped.as_str(), Value::Null),
+        (
+            "key-marker",
+            marker_only,
+            json!("field [key removed] is not allowed"),
+        ),
+    ] {
+        let folder = vault(window);
+        let provider = FakeProvider::start(vec![Reply::ok(body)]);
+        let mut run = start(
+            window,
+            turn(ProviderName::Anthropic, &folder, "c1", None),
+            vendor_deps(provider.address),
+            never_answer(),
+        );
+        let last = run.ends_with();
+        assert_eq!(last["kind"], "error", "{window}");
+        assert_eq!(last["detail"], detail, "{window}");
+        run.assert_kept_private(&[]);
+    }
+}
+
+struct PanickingKeys;
+
+impl super::outbound::Keys for PanickingKeys {
+    fn key(&self, _provider: &'static str) -> Result<String, String> {
+        panic!("panic-marker-41c7 {KEY_MARKER}")
+    }
+}
+
+#[test]
+fn a_runner_fault_before_any_event_names_no_panic_text() {
+    let folder = vault("runner-fault");
+    let provider = FakeProvider::start(Vec::new());
+    let deps = super::command::Deps {
+        keys: std::sync::Arc::new(PanickingKeys),
+        ..vendor_deps(provider.address)
+    };
+    let mut run = start(
+        "runner-fault",
+        turn(ProviderName::Anthropic, &folder, "c1", None),
+        deps,
+        never_answer(),
+    );
+    let (result, last) = run.finish();
+    assert_eq!(result, Err("request-failed".to_string()));
+    assert!(last.is_none());
+    assert_eq!(provider.connections(), 0);
+}
+
+#[test]
+fn a_request_out_of_bounds_is_refused_before_anything_is_read() {
+    let folder = vault("bounds");
+    let provider = FakeProvider::start(Vec::new());
+    let base = || turn(ProviderName::Anthropic, &folder, "c1", None);
+    let too_long = "x".repeat(256 * 1024);
+    let cases: Vec<(&str, AgentTurnRequest, &str)> = vec![
+        (
+            "a long system prompt",
+            AgentTurnRequest {
+                system: too_long.clone(),
+                ..base()
+            },
+            "request-too-large: 262144",
+        ),
+        (
+            "a long question with the rest",
+            AgentTurnRequest {
+                question: too_long[..200 * 1024].to_string(),
+                screen_context_block: too_long[..60 * 1024].to_string(),
+                ..base()
+            },
+            "request-too-large: 262144",
+        ),
+        (
+            "an empty conversation",
+            AgentTurnRequest {
+                conversation_id: " ".into(),
+                ..base()
+            },
+            "request-invalid",
+        ),
+        (
+            "an oversized model name",
+            AgentTurnRequest {
+                model: Some("m".repeat(4 * 1024 + 1)),
+                ..base()
+            },
+            "request-invalid",
+        ),
+        (
+            "an oversized conversation id",
+            AgentTurnRequest {
+                conversation_id: "c".repeat(4 * 1024 + 1),
+                ..base()
+            },
+            "request-invalid",
+        ),
+        (
+            "a vendor named with an address",
+            AgentTurnRequest {
+                base_url: Some(format!("http://{}", provider.address)),
+                ..base()
+            },
+            "endpoint-fixed-for-provider",
+        ),
+    ];
+    for (what, request, refusal) in cases {
+        let mut run = start(
+            "bounds",
+            request,
+            vendor_deps(provider.address),
+            never_answer(),
+        );
+        let (result, last) = run.finish();
+        let error = result.expect_err(what);
+        assert!(error.starts_with(refusal), "{what}: {error}");
+        assert!(last.is_none(), "{what}: an event was sent");
+    }
+    assert_eq!(provider.connections(), 0);
+    assert!(audit_lines(&folder).is_empty());
+}
+
+#[test]
+fn apply_refuses_a_held_write_named_from_another_conversation_or_vault() {
+    let folder = vault("apply-elsewhere");
+    let other_vault = vault("apply-elsewhere-other");
+    let input =
+        json!({"concepts": [{"slug": "elements/held", "kind": "element", "title": "Held"}]});
+    let run = held_write_turn("apply-elsewhere", &folder, &input);
+    let held = run.held_ids();
+    assert_eq!(held.len(), 1);
+    let conversations = crate::vault_agent_tools::conversations();
+    let apply = |conversation: &str, vault: &std::path::Path| {
+        conversations.apply_held(
+            crate::vault_agent_tools::tests::fake_program,
+            "apply-elsewhere",
+            conversation,
+            &vault.to_string_lossy(),
+            &held[0],
+        )
+    };
+    assert_eq!(apply("c2", &folder).unwrap_err(), "held-write-unknown");
+    assert_eq!(apply("c1", &other_vault).unwrap_err(), "held-write-unknown");
+    assert!(server_calls(&folder).is_empty());
+    assert!(server_calls(&other_vault).is_empty());
+    // Still held for its own conversation and vault.
+    assert!(apply("c1", &folder).is_ok());
+    assert_eq!(server_calls(&folder).len(), 1);
+    close("apply-elsewhere", "c1");
 }
