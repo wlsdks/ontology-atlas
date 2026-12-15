@@ -224,6 +224,7 @@ any other file in the Git folder, a listing of it, or a write.
 | Not connected, reading, nothing found | App-only page | the parent spec's states |
 | No record, `pre-push` read | App-only page | `checks.push.title`, `checks.push.none` and `checks.push.askRecord` |
 | No record, no `pre-push` | App-only page | no group; the parent's hollow Push |
+| Bound to a folder with no `.git` of its own (a repository's subfolder), `pre-push` read | App-only page | `checks.push.title` and `checks.push.noGitFolder`; no `none`, no Ask, nothing read above the folder |
 | Unreadable (folder or link at that name, not UTF-8, no valid push line) | App-only page | `checks.push.unreadable` with the path and Copy file path; the rest of Push stays |
 | One push | App-only page | last cells filled; range reads `checks.push.rangeOne` with the dot only, or `checks.push.rangeZero` for a lane that never passed |
 | Many pushes | App-only page | every cell filled |
@@ -264,6 +265,7 @@ form. `{hook}` is the hook's path, through `visibleLine`, as `askPushPrompt` pas
 | `checks.push.overBudget` | Whole push, last cell | {time} · over the {budget} budget |
 | `checks.push.none` | no record | No push times yet. An agent can make {hook} record them in this repository's Git folder; Atlas only reads that file. |
 | `checks.push.askRecord` | no record, button | Ask an agent to record push times |
+| `checks.push.noGitFolder` | no `.git` at the bound folder | Push times are read from the repository's top folder. Bind Harness there to see them. |
 | `checks.push.unreadable` | unreadable | Atlas could not read {file} in this repository's Git folder. Delete it and push again, and {hook} starts a new one. |
 | `checks.push.recent.title` | dialog title | Recent pushes |
 | `checks.push.recent.open` | heading, right, button | {count, plural, one {# recent push} other {# recent pushes}} |
@@ -413,3 +415,7 @@ reverse the second, drop the field and reword `columnLast`, which demotes Q2.
 - 2026-12-15: built from the corrected captures. `rangeOne` takes `place`: `last` when the one
   pass is the last push's own run, whose time already stands in the Last cell, so only the count
   shows.
+- 2026-12-15: a binding with no `.git` of its own (a subfolder of a repository) gets its own state,
+  `noGitFolder`, and one line saying where push times are read. "No push times yet" and its Ask
+  were false there when the top folder's hook was recording. Atlas still reads nothing above the
+  bound folder.

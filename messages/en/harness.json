@@ -651,6 +651,7 @@
       "overBudget": "{time} · over the {budget} budget",
       "none": "No push times yet. An agent can make {hook} record them in this repository's Git folder; Atlas only reads that file.",
       "askRecord": "Ask an agent to record push times",
+      "noGitFolder": "Push times are read from the repository's top folder. Bind Harness there to see them.",
       "unreadable": "Atlas could not read {file} in this repository's Git folder. Delete it and push again, and {hook} starts a new one.",
       "recent": {
         "title": "Recent pushes",

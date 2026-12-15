@@ -79,11 +79,13 @@ export interface ScopeInlineHooks {
 }
 
 /**
- * `atlas-push-times.tsv` in the repository's common Git folder. `missing` with no path: Atlas found
- * no Git folder. `invalid`: not UTF-8. `text` holds whole lines, at most the file's last 256 KiB.
+ * `atlas-push-times.tsv` in the repository's common Git folder. `no-git-folder`: the bound folder
+ * has no `.git` of its own (a subfolder of a repository), so nothing was looked for. `missing` with
+ * no path: its `.git` leads to no Git folder Atlas can use. `invalid`: not UTF-8. `text` holds
+ * whole lines, at most the file's last 256 KiB.
  */
 export interface ScopePushTimes {
-  status: ScopeFileStatus;
+  status: ScopeFileStatus | 'no-git-folder';
   path: string | null;
   failure: ScopeOpenFailure | null;
   text: string | null;

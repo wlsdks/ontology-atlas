@@ -100,6 +100,8 @@ describe('pushTimesState', () => {
   it('tells no record, an unreadable one and one with no valid push line apart', () => {
     expect(pushTimesState(undefined)).toEqual({ state: 'absent' });
     expect(pushTimesState({ status: 'missing', path: null, failure: null, text: null })).toEqual({ state: 'none' });
+    // A folder with no `.git` of its own is not a repository with no record yet.
+    expect(pushTimesState({ status: 'no-git-folder', path: null, failure: null, text: null })).toEqual({ state: 'noGitFolder' });
     expect(pushTimesState({ status: 'unreadable', path: '/g/atlas-push-times.tsv', failure: 'link', text: null })).toEqual({ state: 'unreadable', path: '/g/atlas-push-times.tsv' });
     expect(pushTimesState({ status: 'invalid', path: '/g/atlas-push-times.tsv', failure: null, text: null }).state).toBe('unreadable');
     expect(read(fixture('no-valid-push.tsv')).state).toBe('unreadable');

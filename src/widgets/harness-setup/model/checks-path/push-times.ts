@@ -81,6 +81,8 @@ export interface PushTimesTable {
 export type PushTimesState =
   | { state: 'absent' }
   | { state: 'none' }
+  /** Bound to a folder with no `.git` of its own: the record lives above it, and is not read. */
+  | { state: 'noGitFolder' }
   | { state: 'unreadable'; path: string | null }
   | { state: 'read'; path: string | null; table: PushTimesTable };
 
@@ -219,6 +221,7 @@ export function pushTimesTable(pushes: readonly PushRun[]): PushTimesTable {
 /** What Checks › Push draws from the read. A record with no valid push line is unreadable. */
 export function pushTimesState(read: ScopePushTimes | null | undefined): PushTimesState {
   if (!read) return { state: 'absent' };
+  if (read.status === 'no-git-folder') return { state: 'noGitFolder' };
   if (read.status === 'missing') return { state: 'none' };
   if (read.status !== 'read' || read.text === null) return { state: 'unreadable', path: read.path };
   const pushes = parsePushTimes(read.text);

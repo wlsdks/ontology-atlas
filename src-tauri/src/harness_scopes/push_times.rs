@@ -6,8 +6,7 @@
 //! (`src/widgets/harness-setup/model/checks-path/push-times.ts`).
 
 use super::open::{read_tail_below, OpenFailure};
-use super::FileStatus;
-use crate::harness_improve::contract::ConfigFs;
+use crate::harness_improve::contract::{ConfigFs, Reason};
 use crate::harness_improve::runtime::roots::common_dir;
 use serde::Serialize;
 use std::path::Path;
@@ -16,12 +15,25 @@ pub(super) const PUSH_TIMES_FILE: &str = "atlas-push-times.tsv";
 /// The hook keeps the file at about 1,000 lines of well under 256 bytes each.
 pub(super) const PUSH_TIMES_MAX_BYTES: u64 = 256 * 1024;
 
+/// Where the read ended. `no-git-folder`: the bound folder has no `.git` of its own (a subfolder of
+/// a repository, or no repository), so Atlas looks for no record and reads nothing above the folder.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub(crate) enum PushTimesStatus {
+    Read,
+    Missing,
+    /// Not UTF-8 before its last character.
+    Invalid,
+    Unreadable,
+    NoGitFolder,
+}
+
 /// What the page gets: the record's text, or why there is none. `missing` with no path means the
-/// repository has no Git folder Atlas can find; `invalid` means the bytes are not UTF-8.
+/// bound folder's `.git` leads to no Git folder Atlas can use.
 #[derive(Debug, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct PushTimes {
-    status: FileStatus,
+    status: PushTimesStatus,
     /// The record's path in the common Git folder, shown with Copy file path.
     path: Option<String>,
     failure: Option<OpenFailure>,
@@ -30,9 +42,19 @@ pub(crate) struct PushTimes {
 }
 
 pub(super) fn read_push_times(fs: &dyn ConfigFs, repository: &Path) -> PushTimes {
+    // Only the bound folder's own `.git` is looked at: never a parent's, so a subfolder binding
+    // reads nothing above itself and says so rather than "no record yet".
+    if matches!(fs.metadata(&repository.join(".git")), Err(Reason::NotFound)) {
+        return PushTimes {
+            status: PushTimesStatus::NoGitFolder,
+            path: None,
+            failure: None,
+            text: None,
+        };
+    }
     let Some((common, _linked)) = common_dir(fs, repository) else {
         return PushTimes {
-            status: FileStatus::Missing,
+            status: PushTimesStatus::Missing,
             path: None,
             failure: None,
             text: None,
@@ -42,26 +64,26 @@ pub(super) fn read_push_times(fs: &dyn ConfigFs, repository: &Path) -> PushTimes
     match read_tail_below(&common, &[PUSH_TIMES_FILE], PUSH_TIMES_MAX_BYTES).map(whole_characters) {
         Ok(bytes) => match String::from_utf8(bytes) {
             Ok(text) => PushTimes {
-                status: FileStatus::Read,
+                status: PushTimesStatus::Read,
                 path,
                 failure: None,
                 text: Some(text),
             },
             Err(_) => PushTimes {
-                status: FileStatus::Invalid,
+                status: PushTimesStatus::Invalid,
                 path,
                 failure: None,
                 text: None,
             },
         },
         Err(OpenFailure::Missing) => PushTimes {
-            status: FileStatus::Missing,
+            status: PushTimesStatus::Missing,
             path,
             failure: None,
             text: None,
         },
         Err(failure) => PushTimes {
-            status: FileStatus::Unreadable,
+            status: PushTimesStatus::Unreadable,
             path,
             failure: Some(failure),
             text: None,
@@ -218,7 +240,9 @@ mod tests {
         for (from, in_git) in [
             (
                 root.clone(),
+                // Whether the bound folder has a `.git` at all, then the resolver's own look.
                 expected(&[
+                    (FsOp::Metadata, git.clone()),
                     (FsOp::Metadata, git.clone()),
                     (FsOp::Canonicalize, git.clone()),
                 ]),
@@ -239,7 +263,7 @@ mod tests {
             opened_by_the_reader();
             let fs = RecordingConfigFs::new();
             let read = read_push_times(&fs, &from);
-            assert_eq!(read.status, FileStatus::Read);
+            assert_eq!(read.status, PushTimesStatus::Read);
             assert_eq!(text(&read), RECORD);
             assert_eq!(
                 read.path.as_deref(),
@@ -274,7 +298,7 @@ mod tests {
         fs::remove_file(git.join(PUSH_TIMES_FILE)).unwrap();
         std::os::unix::fs::symlink(git.join("config"), git.join(PUSH_TIMES_FILE)).unwrap();
         let read = read_push_times(&SystemConfigFs, &root);
-        assert_eq!(read.status, FileStatus::Unreadable);
+        assert_eq!(read.status, PushTimesStatus::Unreadable);
         assert_eq!(read.failure, Some(OpenFailure::Link));
         assert_eq!(read.text, None);
     }
@@ -288,7 +312,7 @@ mod tests {
         fs::remove_file(git.join(PUSH_TIMES_FILE)).unwrap();
         fs::hard_link(git.join("config"), git.join(PUSH_TIMES_FILE)).unwrap();
         let read = read_push_times(&SystemConfigFs, &root);
-        assert_eq!(read.status, FileStatus::Unreadable);
+        assert_eq!(read.status, PushTimesStatus::Unreadable);
         assert_eq!(read.failure, Some(OpenFailure::Link));
         assert_eq!(read.text, None);
         assert!(!serde_json::to_string(&read).unwrap().contains(SECRET));
@@ -302,7 +326,7 @@ mod tests {
         fs::remove_file(git.join(PUSH_TIMES_FILE)).unwrap();
         fs::create_dir(git.join(PUSH_TIMES_FILE)).unwrap();
         let read = read_push_times(&SystemConfigFs, &root);
-        assert_eq!(read.status, FileStatus::Unreadable);
+        assert_eq!(read.status, PushTimesStatus::Unreadable);
         assert_eq!(read.failure, Some(OpenFailure::NotAFile));
         assert_eq!(read.text, None);
     }
@@ -322,7 +346,7 @@ mod tests {
         .unwrap();
         opened_by_the_reader();
         let read = read_push_times(&SystemConfigFs, &worktree);
-        assert_eq!(read.status, FileStatus::Missing);
+        assert_eq!(read.status, PushTimesStatus::Missing);
         assert_eq!(read.path, None);
         assert_eq!(opened_by_the_reader(), Vec::<PathBuf>::new());
     }
@@ -340,7 +364,7 @@ mod tests {
         fs::write(sub.join(".git"), "gitdir: ../.git/modules/sub\n").unwrap();
         opened_by_the_reader();
         let read = read_push_times(&SystemConfigFs, &sub);
-        assert_eq!(read.status, FileStatus::Read);
+        assert_eq!(read.status, PushTimesStatus::Read);
         assert_eq!(text(&read), RECORD);
         assert_eq!(
             read.path.as_deref(),
@@ -362,23 +386,44 @@ mod tests {
         .unwrap();
         opened_by_the_reader();
         let read = read_push_times(&SystemConfigFs, &root);
-        assert_eq!((read.status, read.path), (FileStatus::Missing, None));
+        assert_eq!((read.status, read.path), (PushTimesStatus::Missing, None));
         assert_eq!(opened_by_the_reader(), Vec::<PathBuf>::new());
     }
 
     #[test]
-    fn no_record_and_no_git_folder_are_both_missing() {
+    fn no_record_is_missing_with_its_place_known() {
         let base = TestFolder::canonical("push-times-missing");
         let root = checkout(&base);
         fs::remove_file(root.join(".git").join(PUSH_TIMES_FILE)).unwrap();
         let read = read_push_times(&SystemConfigFs, &root);
-        assert_eq!(read.status, FileStatus::Missing);
+        assert_eq!(read.status, PushTimesStatus::Missing);
         assert!(read.path.is_some(), "the record's place is known");
+    }
 
-        let plain = base.join("plain");
-        fs::create_dir_all(&plain).unwrap();
-        let read = read_push_times(&SystemConfigFs, &plain);
-        assert_eq!((read.status, read.path), (FileStatus::Missing, None));
+    #[test]
+    fn a_subfolder_binding_has_no_git_folder_and_reads_nothing_above_itself() {
+        let base = TestFolder::canonical("push-times-subfolder");
+        let root = checkout(&base);
+        let sub = root.join("packages/app");
+        fs::create_dir_all(&sub).unwrap();
+        opened_by_the_reader();
+        let recording = RecordingConfigFs::new();
+        let read = read_push_times(&recording, &sub);
+        assert_eq!(read.status, PushTimesStatus::NoGitFolder);
+        assert_eq!((read.path, read.text), (None, None));
+        assert_eq!(
+            recording.calls(),
+            vec![FsCall {
+                op: FsOp::Metadata,
+                path: sub.join(".git"),
+            }],
+            "one look at the bound folder's own .git, nothing above it"
+        );
+        assert_eq!(opened_by_the_reader(), Vec::<PathBuf>::new());
+        assert_eq!(
+            serde_json::to_value(PushTimesStatus::NoGitFolder).unwrap(),
+            "no-git-folder"
+        );
     }
 
     #[test]
@@ -420,7 +465,7 @@ mod tests {
         bytes.extend_from_slice(&torn[..torn.len() - 1]);
         fs::write(root.join(".git").join(PUSH_TIMES_FILE), &bytes).unwrap();
         let read = read_push_times(&SystemConfigFs, &root);
-        assert_eq!(read.status, FileStatus::Read);
+        assert_eq!(read.status, PushTimesStatus::Read);
         assert_eq!(
             text(&read),
             format!("{RECORD}push\t1765800100\tpass\t9\tfeat/한")
@@ -433,7 +478,7 @@ mod tests {
         let root = checkout(&base);
         fs::write(root.join(".git").join(PUSH_TIMES_FILE), b"push\t\xff\xfe\n").unwrap();
         let read = read_push_times(&SystemConfigFs, &root);
-        assert_eq!(read.status, FileStatus::Invalid);
+        assert_eq!(read.status, PushTimesStatus::Invalid);
         assert_eq!(read.text, None);
     }
 }

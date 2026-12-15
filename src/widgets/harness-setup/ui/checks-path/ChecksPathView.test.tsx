@@ -406,6 +406,19 @@ describe('Push times', () => {
     expect(options()[0]).toHaveAttribute('data-option-key', 'hook:.githooks/pre-push');
   });
 
+  it('bound below the repository\'s top, says where push times are read and never offers to set recording up', () => {
+    renderSection(report, 'checks', null, scopesWith({ status: 'no-git-folder', path: null, failure: null, text: null }));
+    const group = pushTimesGroup()!;
+    const line = within(group).getByTestId('checks-push-no-git-folder');
+    expect(line).toHaveTextContent(ko.noGitFolder);
+    expect(line.className).toContain('--color-text-tertiary');
+    expect(group.textContent).not.toContain(ko.none.split('.')[0]!);
+    expect(within(group).queryByTestId('checks-push-ask-record')).toBeNull();
+    expect(within(group).queryByRole('button')).toBeNull();
+    expect(group.querySelector('[data-push-row]')).toBeNull();
+    expect(options()[0]).toHaveAttribute('data-option-key', 'hook:.githooks/pre-push');
+  });
+
   it('shows the record\'s path without characters a reader cannot see', () => {
     // A folder name can hold a right-to-left override, a zero-width space or a line break.
     const path = '/Users/probe/\u202Egpj.\u200Bstore\nfront/.git/atlas-push-times.tsv';

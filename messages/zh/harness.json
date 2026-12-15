@@ -651,6 +651,7 @@
       "overBudget": "{time} · 超出目标 {budget}",
       "none": "还没有推送耗时。智能体可以让 {hook} 把它们记录到这个仓库的 Git 文件夹中；Atlas 只读取那个文件。",
       "askRecord": "请智能体记录推送耗时",
+      "noGitFolder": "推送耗时从仓库的顶层文件夹读取。把 Harness 连接到那个文件夹即可看到。",
       "unreadable": "无法读取这个仓库 Git 文件夹中的 {file}。删除它并再次推送，{hook} 会重新开始记录。",
       "recent": {
         "title": "最近的推送",

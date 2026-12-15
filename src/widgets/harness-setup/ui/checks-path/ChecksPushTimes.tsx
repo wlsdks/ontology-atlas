@@ -254,7 +254,8 @@ function TimesTable({ table, path, hook, say }: { table: PushTimesTable; path: s
 /**
  * Checks › Push's Push times: the whole push, then each lane the hook ran, from the record the
  * repository's own pre-push writes. With no record, one line and the Ask that drafts the writer;
- * an unreadable one names the file. Absent when there is nothing to say.
+ * bound below the repository's top folder, one line that says where the times are read; an
+ * unreadable one names the file. Absent when there is nothing to say.
  */
 export function ChecksPushTimes({
   state,
@@ -269,7 +270,7 @@ export function ChecksPushTimes({
   onAskRecord: (() => void) | null;
   say: Say;
 }) {
-  if (state.state === 'absent' || (state.state === 'none' && hookPath === null)) return null;
+  if (state.state === 'absent' || ((state.state === 'none' || state.state === 'noGitFolder') && hookPath === null)) return null;
   const hook = visibleLine(hookPath ?? 'pre-push');
   if (state.state === 'read') {
     return (
@@ -283,7 +284,12 @@ export function ChecksPushTimes({
       <h4 className="flex h-8 items-center gap-2 px-2.5 pt-1.5 text-label font-[var(--font-weight-signature)] text-[color:var(--color-text-tertiary)]">
         <span className="truncate">{say('checks.push.title')}</span>
       </h4>
-      {state.state === 'none' ? (
+      {state.state === 'noGitFolder' ? (
+        // Not "no record yet": the record may well exist at the repository's top, which this binding does not read.
+        <p className={cn(NOTE, 'px-2.5 pt-1 pb-3')} data-testid="checks-push-no-git-folder">
+          {say('checks.push.noGitFolder')}
+        </p>
+      ) : state.state === 'none' ? (
         <div className="flex flex-col items-start gap-2.5 px-2.5 pt-1 pb-3">
           <p className={NOTE}>{say('checks.push.none', { hook })}</p>
           {onAskRecord ? (
