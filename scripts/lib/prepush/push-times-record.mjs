@@ -73,17 +73,19 @@ const isPushLine = (line) => line.startsWith('push\t');
 
 /**
  * Once the file holds more than 1,200 lines, its last 1,000 from the first whole push on, otherwise
- * null. A reader gives lane lines to the next push line, so a push cut in half is dropped whole.
- * O(length).
+ * null. A reader gives lane lines to the next push line, so a push cut in half is dropped whole;
+ * the last `appendedLines` are this push's own and always kept. `fromTail`: the text is the file's
+ * end read from inside it, so its first line may be cut and it is trimmed at any count. O(length).
  */
-export function trimmedRecord(text) {
+export function trimmedRecord(text, { appendedLines = 0, fromTail = false } = {}) {
   const lines = text.split('\n');
   if (lines.at(-1) === '') lines.pop();
-  if (lines.length <= MAX_LINES) return null;
-  const start = lines.length - KEPT_LINES;
+  if (fromTail) lines.shift();
+  else if (lines.length <= MAX_LINES) return null;
+  const start = Math.max(lines.length - KEPT_LINES, 0);
   const kept = lines.slice(start);
-  const startsWhole = isPushLine(lines[start - 1]);
-  const firstWhole = startsWhole ? 0 : kept.findIndex(isPushLine) + 1;
-  const whole = kept.slice(firstWhole);
+  const startsWhole = start > 0 && isPushLine(lines[start - 1]);
+  const firstWhole = startsWhole ? 0 : Math.min(kept.findIndex(isPushLine) + 1, kept.length - appendedLines);
+  const whole = kept.slice(Math.max(firstWhole, 0));
   return whole.length ? `${whole.join('\n')}\n` : '';
 }

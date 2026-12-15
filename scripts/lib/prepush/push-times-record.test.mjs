@@ -121,3 +121,17 @@ test('a trim never leaves part of a push\'s lane lines at the top of the file', 
   assert.equal(aligned.split('\n').length - 1, KEPT_LINES, 'a block that starts a group keeps all 1,000 lines');
   assert.ok(aligned.startsWith(group(67)));
 });
+
+test('a trim keeps the push just appended even when no whole push precedes it', () => {
+  const ours = 'lane\tunit\tpass\t3\npush\t9\tpass\t4\tmain\n';
+  const orphans = 'lane\tlint\tpass\t1\n'.repeat(MAX_LINES);
+  assert.equal(trimmedRecord(`${orphans}${ours}`, { appendedLines: 2 }), ours);
+});
+
+test('a file\'s end read from inside it drops its cut first line and trims at any count', () => {
+  const ours = 'lane\tunit\tpass\t3\npush\t9\tpass\t4\tmain\n';
+  const tail = `t\t2\tpass\t1\t-\npush\t3\tpass\t1\t-\nlane\tlint\tpass\t1\npush\t4\tpass\t1\t-\n${ours}`;
+  assert.equal(trimmedRecord(tail, { appendedLines: 2, fromTail: true }), `lane\tlint\tpass\t1\npush\t4\tpass\t1\t-\n${ours}`);
+  const cutLaneNamedPush = `push\tpass\t1\nlane\tb\tpass\t1\npush\t5\tpass\t1\t-\n${ours}`;
+  assert.equal(trimmedRecord(cutLaneNamedPush, { appendedLines: 2, fromTail: true }), ours, 'a cut line that reads as a push line ends no push');
+});

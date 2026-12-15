@@ -58,6 +58,15 @@ test('past 1,200 lines the file keeps its last 1,000 through a rename, leaving n
   assert.deepEqual(readdirSync(gitDir), [PUSH_TIMES_NAME]);
 });
 
+test('a file past 1 MiB is trimmed from its end to whole pushes, whatever its line count', (t) => {
+  const { gitDir, record } = scratch(t);
+  const earlier = 'lane\tunit\tpass\t1\npush\t1\tpass\t1\t-\n';
+  writeFileSync(record, `${'x'.repeat(2 * 1024 * 1024)}\npush\t0\tpass\t1\t-\n${earlier}`);
+  const ours = 'lane\tlint\tfail\t2\npush\t2\tfail\t3\tmain\n';
+  appendPushTimes(gitDir, ours);
+  assert.equal(readFileSync(record, 'utf8'), `${earlier}${ours}`);
+});
+
 test('a link at the record\'s name is refused, and its target is untouched', (t) => {
   const { dir, gitDir, record } = scratch(t);
   const target = join(dir, 'elsewhere.txt');
