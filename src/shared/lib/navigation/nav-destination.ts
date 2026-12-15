@@ -57,23 +57,6 @@ export function isMapCanvasRoute(pathname: string): boolean {
   return resolveActiveNavDestination(pathname) === "map" && !stripLocalePrefix(pathname || "/").startsWith("/docs");
 }
 
-/**
- * Routes that are website pages by path alone. `/` is absent because the installed app opens its
- * work entry there. A new website page needs a line here, or that screen wears
- * the workbench rail.
- */
-const GATEWAY_ROUTE_PREFIXES = ["/overview", "/download", "/guide", "/changelog", "/sample"] as const;
-
-/**
- * A gateway route does not wear the workbench chrome (the left rail): workbench destinations in
- * front of a visitor who opened nothing are doors they cannot walk through. The shell decides this,
- * not each page, so the next gateway surface cannot forget it.
- */
-export function isGatewayRoute(pathname: string): boolean {
-  const path = stripLocalePrefix(pathname || "/");
-  return GATEWAY_ROUTE_PREFIXES.some((prefix) => path.startsWith(prefix));
-}
-
 /** `/ko/foo` → `/foo`, so route matching never trips over a locale prefix. */
 export function stripLocalePrefix(
   pathname: string,

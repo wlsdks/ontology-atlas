@@ -7,7 +7,6 @@ export {
   buildAgentFilesUiModel,
   manifestIncludesRepoRoot,
   selectAgentFileDocs,
-  AGENT_FILE_RULES,
   AGENT_TOOL_LABELS,
   WEB_SCAN_ANALYZE_OPTIONS,
   type AgentFileEntry,

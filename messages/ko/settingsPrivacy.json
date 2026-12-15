@@ -38,7 +38,6 @@
     "connectors": "MCP 서버",
     "git-remote": "Git Push·Pull·원격 확인",
     "coding-tools": "코딩 에이전트",
-    "website-files": "웹사이트 파일",
     "git-pr-descriptions": "GitHub PR 설명 조회",
     "vector-model": "의미 검색 모델 다운로드"
   },

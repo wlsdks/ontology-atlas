@@ -578,8 +578,6 @@ export function conflictComment({ ahead = [] }) {
     '# resolve, commit, push; then:',
     'pnpm pr:land <number>',
     '```',
-    '',
-    'Generated docs-vault JSON, the changelog and the ledger are never resolved by hand: `pnpm docs-vault:resolve-conflicts -- --dry-run`, then the write command.',
   ].join('\n');
 }
 

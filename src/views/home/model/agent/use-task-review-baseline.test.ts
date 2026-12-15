@@ -1,9 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { KnowledgeGraphNode } from '@/entities/knowledge-graph';
-import type { TaskBaselineCaptureRequest, TaskBaselineCaptureResult } from '@/features/acp-session';
+import type { captureTaskBaseline, TaskBaselineCaptureResult } from '@/features/acp-session';
 import type { ProjectSourceBinding } from '@/shared/lib/project-source/project-source-receipt';
 import type { ProjectSourceStore } from '@/shared/lib/project-source/project-source-store';
 import { captureTaskReviewBaseline } from './use-task-review-baseline';
+
+type TaskBaselineCaptureRequest = Parameters<typeof captureTaskBaseline>[0];
 
 const file = {} as FileSystemFileHandle;
 const vault = { name: 'vault' } as FileSystemDirectoryHandle;

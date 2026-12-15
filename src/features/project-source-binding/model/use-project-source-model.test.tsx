@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { VaultDoc } from "@/entities/docs-vault";
 import type { KnowledgeGraphNode } from "@/entities/knowledge-graph";
 import { buildProjectSourceReceipt, serializeProjectSourceState } from "@/shared/lib/project-source/project-source-receipt";
-import { createMemoryProjectSourceStore } from "@/shared/lib/project-source/project-source-store";
+import { createMemoryProjectSourceStore } from "@/shared/lib/project-source/project-source-store.fixture";
 import type { ProjectSourceInspection } from "@/shared/lib/vault-folder/native-vault/tauri-project-source";
 import {
   readProjectSourceSnapshot,

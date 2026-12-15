@@ -9,7 +9,7 @@ use crate::blocking::run_blocking;
 use crate::coded_error::coded;
 
 /// Users find the entry under this name in Keychain Access.
-const SERVICE: &str = "Ontology Atlas";
+pub(crate) const SERVICE: &str = "Ontology Atlas";
 
 /// An allowlist, because the value becomes the keychain account name and a typo
 /// would create a ghost entry. A fourth named vendor needs its own non-Bearer

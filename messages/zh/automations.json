@@ -231,21 +231,7 @@
     "commitHeldGit": "智能体完成时 Git 无法在此仓库中提交（{detail}），所以 Atlas 没有更改任何文档。请在 Git 中完成该操作后再运行。",
     "commitRewritten": "Git 钩子在提交时更改了 {files}，所以该提交包含 Atlas 没有写入的内容。提交保持原样：请检查，如果不是你想要的，就撤销这次运行。",
     "offHere": "这项重新检查随文件夹而来，从未在这台电脑上获得允许，所以不会在这里运行。要在这里重新检查，请删除它并自行安排。",
-    "sent": "已把 {size} 的文档和代码改动发送给智能体。",
-    "edits": {
-      "factsWrites": "本体检查什么也不改。重新检查只修改代码已变化的概念的文档并提交，所有更改都列在运行历史里，在那里按一次即可撤销。",
-      "sheetDescription": "到了选定时间，智能体会逐个重读文档写成后代码有改动的概念。仍然正确的文档由 Atlas 记为已检查，只修改不再正确的句子，然后提交这些文档，方便你撤销整次运行。",
-      "mayWrite": "修改这些文档正文中的句子，并把检查时的提交记录到 evidence_checked。",
-      "mayNever": "不更改标题、类型、代码位置、关系、其他概念，也不更改此文件夹之外的文件。",
-      "summary": "重读了 {checked} 个概念：仍然正确 {accurate, number} 个，已修改 {updated, number} 个，已过时 {outdated, number} 个，无法判断 {left, number} 个。",
-      "updated": "已修改",
-      "updatedLine": "智能体读了 {files} 中的改动后，修改了 {count} 处。",
-      "diffLabel": "{document} 中的改动",
-      "noMatch": "智能体指定的句子不在文档正文中，或出现了不止一次。",
-      "heading": "智能体想修改小节标题。重新检查不更改小节标题。",
-      "tooMuch": "智能体要求的更改超过 {count, number} 处，或替换内容超过 {length, number} 个字符。重写文档请通过与智能体对话完成，而不是重新检查。",
-      "notApplied": "应用智能体的更改会改动重新检查不该更改的部分，所以 Atlas 一处也没有应用。"
-    }
+    "sent": "已把 {size} 的文档和代码改动发送给智能体。"
   },
   "builder": {
     "new": "新建自动化",

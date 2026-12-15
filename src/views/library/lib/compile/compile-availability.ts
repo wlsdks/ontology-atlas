@@ -61,26 +61,6 @@ export function libraryCompileBlockedReason(
 }
 
 /**
- * Which brain would answer, named. A coding agent finishes Compile itself; a
- * connect-by-address runner is named because somebody who set one up should see it here
- * rather than wonder whether the setting took.
- */
-export function libraryBrainLabel(
-  {
-    route,
-    agentLabel,
-    localModel,
-  }: { route: CompileAvailability["route"]; agentLabel: string | null; localModel: LibraryLocalModel | null },
-  t: ReturnType<typeof useTranslations<"library">>,
-): string {
-  if (route === "agent" && agentLabel) return t("stage.brainAgent", { name: agentLabel });
-  if (localModel) {
-    return t("stage.brainLocal", { model: localModel.model, host: localModel.host });
-  }
-  return t("stage.brainNone");
-}
-
-/**
  * What leaves this computer when Compile runs, in one sentence. The caller decides which surface
  * prints it, and exactly one does: the shelf's step two while drawn, otherwise the index beside its
  * chip. The agent route's sentence is `libraryProviderDisclosure`.

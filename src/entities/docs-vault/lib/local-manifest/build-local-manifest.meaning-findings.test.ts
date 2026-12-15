@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildLocalManifest } from './build-local-manifest';
+import { buildLocalManifest } from './build-local-manifest.fixture';
 
 /** The local builder records the same meaning findings `validate_vault` reports for each body. */
 

@@ -21,11 +21,7 @@ export {
   resolveOntologyBuilderNodeSlugFromGraphId,
 } from "./lib/ontology-node-address";
 export type { MeaningEditRelation } from "./lib/ontology-node-address";
-export {
-  buildOntologyHealthActionTarget,
-  PROMOTION_MIN_FAN_IN,
-  type OntologyHealthActionTarget,
-} from "./lib/ontology-health-signals";
+export { PROMOTION_MIN_FAN_IN } from "./lib/ontology-health-signals";
 export { classifyRelationQuality } from "./lib/relation-quality";
 export { translateOntologyDeeplinkToTopologyParam } from "./lib/translate-ontology-deeplink";
 export {

@@ -15,7 +15,6 @@
   "conversationChosenCaption": "New conversations start on {agent}; a folder's last choice still wins",
   "notReadyCaption": "Not ready on this computer; Atlas uses {fallback} meanwhile",
   "notReadyNoFallbackCaption": "Not ready on this computer, and no other agent is ready yet",
-  "checkingCaption": "Checking the agents on this computer",
   "modelAutomaticCaption": "The agent picks its own model; a folder's last choice still wins",
   "modelChosenCaption": "New conversations on {agent} ask for {model}; a folder's last choice still wins",
   "modelUnknownCaption": "{agent} lists its models here after its first conversation",

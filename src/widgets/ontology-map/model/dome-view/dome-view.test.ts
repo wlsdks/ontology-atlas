@@ -40,7 +40,8 @@ import {
   DOME_STRATA_RING_ALPHA,
   domeRingAlphaFor,
 } from "./ink";
-import { buildDomeModel, beginDomeModelBuild } from "./model-build";
+import { beginDomeModelBuild } from "./model-build";
+import { buildDomeModel } from "./dome-model.fixture";
 import {
   clampDomePitch,
   decayOrbitVelocity,

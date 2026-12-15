@@ -415,27 +415,6 @@ function dependencyCycleCount(graph: CompiledGraph): { count: number; partial: b
   return { count, partial };
 }
 
-/** Capabilities with neither a `path:` nor a resolved `elements:` ref (MCP `capability_without_evidence`). */
-export function capabilitiesWithoutImplementationEvidence(
-  docs: readonly VaultHealthDoc[],
-): string[] {
-  const graph = compileHealthGraph(docs);
-  const withResolvedElement = new Set(
-    graph.edges
-      .filter((edge) => edge.via === 'elements' && edge.resolved)
-      .map((edge) => edge.from),
-  );
-
-  return graph.nodes
-    .filter((node) => node.kind === 'capability')
-    .filter((node) => {
-      const hasPath = typeof node.path === 'string' && node.path.trim().length > 0;
-      return !hasPath && !withResolvedElement.has(node.slug);
-    })
-    .map((node) => node.slug)
-    .sort();
-}
-
 /** The six status-flipping checks of MCP `health()`, from raw frontmatter. */
 export function computeVaultHealth(docs: readonly VaultHealthDoc[]): VaultHealthResult {
   const graph = compileHealthGraph(docs);

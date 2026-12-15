@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import { glyphStyleDescriptor } from "./node-shapes";
-import { domainPinTicks, hexPoints, interpolateCornerRadius, projectPinTicks, squarePoints } from "./node-shapes/silhouette";
+import { domainPinTicks, interpolateCornerRadius, projectPinTicks } from "./node-shapes/silhouette";
+import { hexPoints, squarePoints } from "./node-shapes/silhouette-reference.fixture";
 
 describe("glyphStyleDescriptor (#21 canvas gateway — render style only, silhouette invariant)", () => {
   it("defaults (undefined) to the fill set: no line-only, full-weight stroke", () => {
