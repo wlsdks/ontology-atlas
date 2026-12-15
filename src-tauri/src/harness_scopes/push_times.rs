@@ -73,7 +73,7 @@ pub(super) fn read_push_times(fs: &dyn ConfigFs, repository: &Path) -> PushTimes
 mod tests {
     use super::super::open::OPENED;
     use super::*;
-    use crate::harness_improve::contract::{FsOp, RecordingConfigFs, SystemConfigFs};
+    use crate::harness_improve::contract::{FsCall, FsOp, RecordingConfigFs, SystemConfigFs};
     use crate::test_folder::TestFolder;
     use std::fs;
     use std::path::PathBuf;
@@ -126,18 +126,102 @@ mod tests {
         read.text.as_deref().expect("the record's text")
     }
 
+    /// Text after `fn <name>(` up to its closing brace.
+    fn function_body<'a>(source: &'a str, name: &str) -> &'a str {
+        let start = source
+            .find(&format!("fn {name}("))
+            .unwrap_or_else(|| panic!("fn {name} is in the source"));
+        let open = start + source[start..].find('{').expect("a body");
+        let mut depth = 0;
+        for (offset, character) in source[open..].char_indices() {
+            match character {
+                '{' => depth += 1,
+                '}' => {
+                    depth -= 1;
+                    if depth == 0 {
+                        return &source[open..=open + offset];
+                    }
+                }
+                _ => {}
+            }
+        }
+        panic!("fn {name} closes");
+    }
+
+    /// Every disk touch of this read goes through `ConfigFs` or `read_tail_below`, where the gate
+    /// can see it: a direct `std::fs` read or listing would bypass the recording below.
+    fn assert_no_direct_disk_access() {
+        const FORBIDDEN: [&str; 8] = [
+            "std::fs",
+            "fs::",
+            "File::",
+            "OpenOptions",
+            "read_dir",
+            "Command",
+            "process::",
+            "libc::",
+        ];
+        let own = include_str!("push_times.rs");
+        let own = &own[..own.find("#[cfg(test)]").expect("a test module")];
+        let roots = include_str!("../harness_improve/runtime/roots.rs");
+        let mut sources = vec![("push_times.rs".to_string(), own)];
+        for name in [
+            "common_dir",
+            "record",
+            "gitdir_line",
+            "is_checkout_git",
+            "listed_worktree",
+        ] {
+            sources.push((format!("roots.rs fn {name}"), function_body(roots, name)));
+        }
+        for (place, source) in sources {
+            for word in FORBIDDEN {
+                assert!(
+                    !source.contains(word),
+                    "{place} names `{word}`: route it through ConfigFs or read_tail_below"
+                );
+            }
+        }
+    }
+
     #[test]
     fn only_the_push_times_file_is_read_in_the_git_folder() {
+        assert_no_direct_disk_access();
         let base = TestFolder::canonical("push-times-only");
         let root = checkout(&base);
         let worktree = linked(&base, &root, "wt");
         let git = root.join(".git");
         let admin = git.join("worktrees/wt");
-        for (from, resolver_records) in [
-            (root.clone(), vec![]),
+        // Inside the Git folder: the folder's own kind and real path; from a linked worktree, the
+        // admin folder's real path, its two records and the common folder they name. Nothing else
+        // is opened, resolved or listed there, and the record itself is opened by the reader.
+        let expected = |call: &[(FsOp, PathBuf)]| -> Vec<FsCall> {
+            call.iter()
+                .map(|(op, path)| FsCall {
+                    op: *op,
+                    path: path.clone(),
+                })
+                .collect()
+        };
+        for (from, in_git) in [
+            (
+                root.clone(),
+                expected(&[
+                    (FsOp::Metadata, git.clone()),
+                    (FsOp::Canonicalize, git.clone()),
+                ]),
+            ),
             (
                 worktree,
-                vec![admin.join("commondir"), admin.join("gitdir")],
+                expected(&[
+                    (FsOp::Canonicalize, admin.clone()),
+                    (FsOp::OpenRead, admin.join("commondir")),
+                    (FsOp::Canonicalize, admin.join("../..")),
+                    (FsOp::OpenRead, admin.join("gitdir")),
+                    // The worktree's `gitdir:` line, then the admin folder, compared.
+                    (FsOp::Canonicalize, admin.clone()),
+                    (FsOp::Canonicalize, admin.clone()),
+                ]),
             ),
         ] {
             opened_by_the_reader();
@@ -160,13 +244,11 @@ mod tests {
                 calls.iter().all(|call| call.op != FsOp::ReadDir),
                 "no folder is listed: {calls:?}"
             );
-            // Inside the Git folder: the folder's own kind, the resolver's two records of a
-            // linked worktree, and the record. Nothing else is opened.
-            for call in calls.iter().filter(|call| call.path.starts_with(&git)) {
-                let allowed = (call.op == FsOp::Metadata && call.path == git)
-                    || (call.op == FsOp::OpenRead && resolver_records.contains(&call.path));
-                assert!(allowed, "{call:?} reaches into the Git folder");
-            }
+            let reached: Vec<FsCall> = calls
+                .into_iter()
+                .filter(|call| call.path.starts_with(&git))
+                .collect();
+            assert_eq!(reached, in_git, "what reaches into the Git folder");
             assert_eq!(opened_by_the_reader(), vec![git.join(PUSH_TIMES_FILE)]);
         }
     }
