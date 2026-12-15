@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import type { AgentEvent, ToolCallRecord } from '@/features/vault-agent';
+import type { AgentEvent } from '@/features/vault-agent';
+
+type ToolCallRecord = Extract<AgentEvent, { kind: 'toolLine' }>['call'];
 
 import { piecesOf, subjectEchoes, toolRowsOf } from './transcript-view';
 

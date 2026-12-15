@@ -6,7 +6,7 @@
  * sentences; an absent value is a problem, never a pass.
  */
 
-export const AGENT_TURN_VERIFY_PREFIX = "[ontology-atlas-agent-turn-verify] ";
+const AGENT_TURN_VERIFY_PREFIX = "[ontology-atlas-agent-turn-verify] ";
 
 /**
  * Stop during a send drops the connection and finalizes the reserved line within 200 ms

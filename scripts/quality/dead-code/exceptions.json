@@ -320,6 +320,30 @@
       "witness": "osascript"
     },
     {
+      "key": "frontend:runtime:binaries:scripts/verify-macos/verify-agent-turn-in-app.mjs:lsappinfo",
+      "reason": "The built-app agent-turn proof finds the verification app's pid by bundle id through the macOS Launch Services tool.",
+      "consumer": "scripts/verify-macos/verify-agent-turn-in-app.mjs",
+      "witness": "lsappinfo"
+    },
+    {
+      "key": "frontend:verification:binaries:scripts/verify-macos/verify-agent-turn-in-app.mjs:lsappinfo",
+      "reason": "The built-app agent-turn proof finds the verification app's pid by bundle id through the macOS Launch Services tool.",
+      "consumer": "scripts/verify-macos/verify-agent-turn-in-app.mjs",
+      "witness": "lsappinfo"
+    },
+    {
+      "key": "scripts:runtime:binaries:scripts/verify-macos/verify-agent-turn-in-app.mjs:lsappinfo",
+      "reason": "The built-app agent-turn proof finds the verification app's pid by bundle id through the macOS Launch Services tool.",
+      "consumer": "scripts/verify-macos/verify-agent-turn-in-app.mjs",
+      "witness": "lsappinfo"
+    },
+    {
+      "key": "scripts:verification:binaries:scripts/verify-macos/verify-agent-turn-in-app.mjs:lsappinfo",
+      "reason": "The built-app agent-turn proof finds the verification app's pid by bundle id through the macOS Launch Services tool.",
+      "consumer": "scripts/verify-macos/verify-agent-turn-in-app.mjs",
+      "witness": "lsappinfo"
+    },
+    {
       "key": "scripts:runtime:binaries:scripts/lib/verify-macos/window-accessibility.mjs:swift",
       "reason": "macOS accessibility verification compiles its native helper through Swift.",
       "consumer": "scripts/lib/verify-macos/window-accessibility.mjs",

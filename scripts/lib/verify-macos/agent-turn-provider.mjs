@@ -21,12 +21,12 @@ export const AUDIT_FILE = ".ontology-atlas/llm-audit.jsonl";
 
 const HANGUL_SYLLABLE = /[가-힣]/;
 
-export function sha256Hex(bytes) {
+function sha256Hex(bytes) {
   return createHash("sha256").update(bytes).digest("hex");
 }
 
 /** The last line of the audit file as it stood when a request arrived, parsed, or null. */
-export function lastAuditLine(vaultPath) {
+function lastAuditLine(vaultPath) {
   let raw = "";
   try {
     raw = fs.readFileSync(path.join(vaultPath, AUDIT_FILE), "utf8");
@@ -43,7 +43,7 @@ export function lastAuditLine(vaultPath) {
 }
 
 /** What the person typed: the first user message of a chat body. */
-export function firstUserText(body) {
+function firstUserText(body) {
   const message = (body?.messages ?? []).find((entry) => entry?.role === "user");
   return typeof message?.content === "string" ? message.content : "";
 }
@@ -63,7 +63,7 @@ function completion({ marker, message, finishReason }) {
 }
 
 /** The tool call a pinned read asks for, with the arguments the local branch accepts. */
-export function pinnedReadCall(toolName, slug) {
+function pinnedReadCall(toolName, slug) {
   const args = toolName === "get_concepts" ? { slugs: [slug], body: "full" } : {};
   return { id: `call_${toolName}`, type: "function", function: { name: toolName, arguments: JSON.stringify(args) } };
 }
