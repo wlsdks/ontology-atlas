@@ -18,16 +18,16 @@ use regex::Regex;
 use repository_survey::js_regex;
 
 use crate::call_sites::call_sites_of;
-use crate::callees::{callees_of, CalleeContext};
+use crate::callees::{CalleeContext, callees_of};
 use crate::deciding_lines::{
     called_in_conditions, callee_bonus, constants_of, decides_line, deciding_count,
 };
-use crate::declaration_span::{declaration_end, enclosing_class, Ends};
+use crate::declaration_span::{Ends, declaration_end, enclosing_class};
 use crate::file_outline::{OutlineDeclaration, OutlineKind};
 use crate::name_scans::returns_named;
 use crate::opened_file::OpenedFile;
 use crate::read_environment::ReadEnvironment;
-use crate::source_lines::{indent_at, Lines};
+use crate::source_lines::{Lines, indent_at};
 use crate::source_row::{
     Callee, CallerSite, ContextPart, ContextRole, NextRead, OmittedPart, ServedVersion,
 };

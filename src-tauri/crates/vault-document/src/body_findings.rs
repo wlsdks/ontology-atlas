@@ -14,11 +14,11 @@ use crate::search_text::is_letter_or_digit;
 use answer_format::whitespace::{collapse_whitespace, is_line_terminator, is_whitespace, trim};
 
 use crate::meaning_wording::{
-    boundary_missing, definition_missing, epistemic_exclusion, uncertainty_missing, BoundarySide,
-    DEFINITION_HEADINGS, EXCLUDES_HEADINGS, INCLUDES_HEADINGS, UNCERTAINTY_HEADINGS,
+    BoundarySide, DEFINITION_HEADINGS, EXCLUDES_HEADINGS, INCLUDES_HEADINGS, UNCERTAINTY_HEADINGS,
+    boundary_missing, definition_missing, epistemic_exclusion, uncertainty_missing,
 };
 use crate::schema::KNOWN_KINDS;
-use crate::starter_body::{starter_body, META_MODEL_REFERENCE};
+use crate::starter_body::{META_MODEL_REFERENCE, starter_body};
 
 /// Words of prose a definition needs: about the shortest English sentence that carries both halves
 /// of a definition. Lower passes a restated title; higher accuses a terse real one.
@@ -590,11 +590,40 @@ mod tests {
     fn a_definition_is_judged_as_counting_every_word_judged_it() {
         let titles = ["Ledger", "", "ledger sync", "ΣΟΦΙΑ", "a\nb"];
         let pieces = [
-            "Ledger", "ledger", "sync", "the", "a", "of", "keeps", "every", "entry", "balanced",
-            "across", "books", "ΣΟΦΙΑΣ", "ΑΣ'Α", "σοφιας", "Σ", "word", "word", "x1", "1", "—", "`code`",
-            "**bold**", "\n", "\n\n", "\n## Definition\n", "\n## Summary\n- ", "\n## Includes\n",
-            "\n- <one thing this capability can do>\n", "Describe the observable, implementation-independent ability, its boundary, and the evidence or scenario that proves the product or system can perform it.",
-            " ", "\t", "\u{a0}", "#",
+            "Ledger",
+            "ledger",
+            "sync",
+            "the",
+            "a",
+            "of",
+            "keeps",
+            "every",
+            "entry",
+            "balanced",
+            "across",
+            "books",
+            "ΣΟΦΙΑΣ",
+            "ΑΣ'Α",
+            "σοφιας",
+            "Σ",
+            "word",
+            "word",
+            "x1",
+            "1",
+            "—",
+            "`code`",
+            "**bold**",
+            "\n",
+            "\n\n",
+            "\n## Definition\n",
+            "\n## Summary\n- ",
+            "\n## Includes\n",
+            "\n- <one thing this capability can do>\n",
+            "Describe the observable, implementation-independent ability, its boundary, and the evidence or scenario that proves the product or system can perform it.",
+            " ",
+            "\t",
+            "\u{a0}",
+            "#",
         ];
         let mut seed = 0x2545_F491_4F6C_DD1Du64;
         for _ in 0..5_000 {
@@ -635,9 +664,11 @@ mod tests {
                 .into_iter()
                 .map(|finding| (finding.code, finding.message))
                 .collect();
-        assert!(!codes
-            .iter()
-            .any(|(code, message)| *code == "boundary-missing" && message.contains("Includes")));
+        assert!(
+            !codes
+                .iter()
+                .any(|(code, message)| *code == "boundary-missing" && message.contains("Includes"))
+        );
     }
 
     #[test]

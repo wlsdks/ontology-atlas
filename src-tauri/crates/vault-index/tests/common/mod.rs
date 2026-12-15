@@ -6,7 +6,7 @@ pub mod walk;
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
-use vault_index::{canonical_vault_root, index_dir, Searcher};
+use vault_index::{Searcher, canonical_vault_root, index_dir};
 
 /// Every test in this binary shares one index root; each vault gets its own folder under it. The
 /// root is made with the first live vault and removed with the last, so a run leaves no folder

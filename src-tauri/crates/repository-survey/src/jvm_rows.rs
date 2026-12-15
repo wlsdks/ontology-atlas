@@ -22,7 +22,7 @@ use std::collections::{HashMap, HashSet};
 use answer_format::collation::compare_text;
 
 use crate::ability_row::{AbilityKind, AbilityRow};
-use crate::jvm_file_facts::{annotations_by_method, JvmAnnotation, JvmClass, JvmFileFacts};
+use crate::jvm_file_facts::{JvmAnnotation, JvmClass, JvmFileFacts, annotations_by_method};
 
 const FAMILY_SIZE: usize = 3;
 /// Supertype chains are followed this many levels up.

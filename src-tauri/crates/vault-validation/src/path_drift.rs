@@ -8,7 +8,7 @@ use std::path::Path;
 use answer_format::collation::compare_text;
 use confined_files::SourceFiles;
 use serde::Serialize;
-use source_scan::{is_module_extension, list_source_files, IgnoredNames};
+use source_scan::{IgnoredNames, is_module_extension, list_source_files};
 use vault_document::LoadedDocument;
 
 const ONTOLOGY_SLUG_PREFIXES: [&str; 4] = ["capabilities/", "domains/", "elements/", "documents/"];
@@ -157,11 +157,15 @@ pub fn path_drift(
         .count();
     let hint = if found > 0 {
         let moved = if suggested > 0 {
-            format!(" {suggested} have a same-named file elsewhere in the repo (see suggestedPath \u{2014} likely a move).")
+            format!(
+                " {suggested} have a same-named file elsewhere in the repo (see suggestedPath \u{2014} likely a move)."
+            )
         } else {
             String::new()
         };
-        format!("{found} frontmatter path(s) point at files missing under repoRoot \u{2014} fix the .md (patch_concept) or remove the stale entry.{moved} If repoRoot is wrong, re-run validate_vault with the correct repoRoot.")
+        format!(
+            "{found} frontmatter path(s) point at files missing under repoRoot \u{2014} fix the .md (patch_concept) or remove the stale entry.{moved} If repoRoot is wrong, re-run validate_vault with the correct repoRoot."
+        )
     } else if paths_checked > 0 {
         format!(
             "all {paths_checked} frontmatter source path(s) exist under repoRoot (no code drift)."

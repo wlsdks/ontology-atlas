@@ -7,12 +7,12 @@
 //! a second write in the clock's grain would change no stamp. Texts are held within [`TEXT_CHARACTERS`] and the
 //! least recently used leaves first. No lock is held while a file is read or scanned.
 
-use confined_files::{now_nanoseconds, DiskSource, FileStamp, SourceFiles, SourceRoot};
+use confined_files::{DiskSource, FileStamp, SourceFiles, SourceRoot, now_nanoseconds};
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::{Arc, LazyLock, Mutex};
 
-use crate::file_outline::{outline_file, OutlineDeclaration};
+use crate::file_outline::{OutlineDeclaration, outline_file};
 use crate::opened_file::MAX_FILE_BYTES;
 
 /// Whole file texts kept, in characters; past it the least recently used are read again.

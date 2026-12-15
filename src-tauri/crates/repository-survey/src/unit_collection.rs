@@ -17,18 +17,18 @@ use std::path::{Path, PathBuf};
 use confined_files::{EntryKind, Refusal, SourceFiles, SourceReadError};
 use rayon::prelude::*;
 use source_scan::{
-    declared_workspace_members, extension_of, outline_text, walk_sorted, Declaration,
-    DeclaredMember, Entry, Flow, SourceLanguage, WalkLimits, DEFAULT_IGNORE,
+    DEFAULT_IGNORE, Declaration, DeclaredMember, Entry, Flow, SourceLanguage, WalkLimits,
+    declared_workspace_members, extension_of, outline_text, walk_sorted,
 };
 
 use crate::ability_row::AbilityRow;
 use crate::dispatched_operations::dispatched_operations;
-use crate::entry_signals::{read_entry_signals, EntrySignals};
-use crate::folder_tree::{FolderTree, TreeFile, ROOT};
+use crate::entry_signals::{EntrySignals, read_entry_signals};
+use crate::folder_tree::{FolderTree, ROOT, TreeFile};
 use crate::git_ignored_paths::nfc;
-use crate::jvm_file_facts::{read_jvm_file, JvmFileFacts};
-use crate::operator_rows::{operator_rows, OperatorRows};
-use crate::source_class::{class_of, SourceClass};
+use crate::jvm_file_facts::{JvmFileFacts, read_jvm_file};
+use crate::operator_rows::{OperatorRows, operator_rows};
+use crate::source_class::{SourceClass, class_of};
 use crate::survey_files::SurveyFiles;
 use crate::tooling_path::is_tooling;
 

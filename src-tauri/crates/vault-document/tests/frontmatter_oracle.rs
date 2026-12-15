@@ -6,8 +6,8 @@
 
 use proptest::prelude::*;
 use saphyr::{LoadableYamlNode, ScalarOwned, YamlOwned};
-use vault_document::frontmatter::Value;
 use vault_document::Document;
+use vault_document::frontmatter::Value;
 
 mod support;
 

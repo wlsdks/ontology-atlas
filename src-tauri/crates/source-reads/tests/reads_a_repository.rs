@@ -8,8 +8,8 @@
 
 use confined_files::{ScanRoots, SourceRoot};
 use source_reads::{
-    parse_source_reads, read_source_evidence, RefusalReason, SessionReads, SourceEvidence,
-    SourceRow,
+    RefusalReason, SessionReads, SourceEvidence, SourceRow, parse_source_reads,
+    read_source_evidence,
 };
 
 fn repository(files: &[(&str, &str)]) -> (tempfile::TempDir, SourceRoot) {

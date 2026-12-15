@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 
 use worktree_conflicts::{
-    read, Agent, Base, ConflictPair, Conflicts, Kept, Limits, Outcome, Request, TextRead,
+    Agent, Base, ConflictPair, Conflicts, Kept, Limits, Outcome, Request, TextRead, read,
 };
 
 pub const DAY_MS: i64 = 24 * 60 * 60 * 1000;

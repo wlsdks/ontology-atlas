@@ -2,8 +2,8 @@
 
 use crate::confine;
 use crate::segment::match_expression;
-use crate::stamps::{is_racy, sha256, Sha, Stamp, Volume};
-use rusqlite::{params, Connection};
+use crate::stamps::{Sha, Stamp, Volume, is_racy, sha256};
+use rusqlite::{Connection, params};
 use sha2::{Digest, Sha256};
 use std::io::Read;
 use std::path::Path;

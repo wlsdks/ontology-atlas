@@ -9,7 +9,7 @@ use confined_files::SourceFiles;
 use source_reads::ReadsUnder;
 use vault_document::LoadedDocument;
 
-use crate::line_cites::{cited_symbol, line_cites, served_lines, CitedText};
+use crate::line_cites::{CitedText, cited_symbol, line_cites, served_lines};
 use crate::node_fields::{kind_of, node_path};
 use crate::rule_without_read_lines::{cited_lines_decide, pre_section_paragraphs, states_rule};
 
@@ -158,5 +158,7 @@ pub(crate) fn cite_repair(rows: &[&CapabilityRow]) -> String {
     } else {
         format!("{}, then ", read_call(&readable))
     };
-    format!("{read}patch_concept each rule with the cite of the returned lines that hold its condition, as `path:L12-L30`")
+    format!(
+        "{read}patch_concept each rule with the cite of the returned lines that hold its condition, as `path:L12-L30`"
+    )
 }

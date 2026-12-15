@@ -11,11 +11,11 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
+use crate::HardeningError;
 use crate::direct_read::is_repository_mode;
 use crate::named_programs::{NamedPrograms, ReadRepository};
-use crate::pre_read::{pre_read, printed_path, Environment, Place};
-use crate::repository_files::{rev_parse_path, RepositoryFiles, Watched};
-use crate::HardeningError;
+use crate::pre_read::{Environment, Place, pre_read, printed_path};
+use crate::repository_files::{RepositoryFiles, Watched, rev_parse_path};
 
 /// Past these a run is refused, so that a folder made for it cannot hold the app for good. A
 /// submodule costs a few small reads, and `git status` itself starts a `git` in each, so a

@@ -10,7 +10,7 @@ use indexmap::IndexMap;
 use regex::Regex;
 
 use crate::ability_row::{AbilityKind, AbilityRow};
-use crate::enclosing_declarations::{enclosing_declarations, Enclosures};
+use crate::enclosing_declarations::{Enclosures, enclosing_declarations};
 use crate::js_pattern::js_regex;
 use crate::name_key::words_of;
 use crate::operator_language::OperatorLanguage;

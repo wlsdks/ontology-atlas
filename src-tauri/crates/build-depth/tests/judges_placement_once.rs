@@ -12,12 +12,12 @@
 use std::path::Path;
 
 use build_depth::{
-    finalize_gate, measure_against_survey, measure_build_depth, measure_with_gate, BuildDepthInput,
+    BuildDepthInput, finalize_gate, measure_against_survey, measure_build_depth, measure_with_gate,
 };
 use confined_files::{DiskSource, ScanRoots, SourceFiles, VaultRoot};
 use repository_survey::{SurveyAsked, SurveyCache, SurveyFiles};
 use source_reads::ReadsUnder;
-use vault_document::{body_reads, DocumentCache, LoadedVault};
+use vault_document::{DocumentCache, LoadedVault, body_reads};
 
 fn write(root: &Path, name: &str, text: &str) {
     let file = root.join(name);

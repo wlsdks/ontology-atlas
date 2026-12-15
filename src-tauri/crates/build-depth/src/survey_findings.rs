@@ -498,7 +498,9 @@ mod tests {
                 &[],
                 &[(
                     "projects/shop.md".to_string(),
-                    format!("---\nkind: project\ntitle: Shop\n---\nA shop.\n\n## Uncertainty\n\n- {summary}\n"),
+                    format!(
+                        "---\nkind: project\ntitle: Shop\n---\nA shop.\n\n## Uncertainty\n\n- {summary}\n"
+                    ),
                 )],
             )
         };

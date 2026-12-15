@@ -14,7 +14,7 @@ use std::sync::Arc;
 use confined_files::ScanRoots;
 
 use hardened_git::{RepoPath, Repository};
-use source_scan::{Dating, WantedPath, DATING_WINDOW_COMMITS};
+use source_scan::{DATING_WINDOW_COMMITS, Dating, WantedPath};
 use vault_validation::KeptHistory;
 
 const NULL_DEVICE: &str = if cfg!(windows) { "NUL" } else { "/dev/null" };

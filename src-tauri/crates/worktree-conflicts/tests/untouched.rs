@@ -14,7 +14,7 @@ mod support;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use support::{git, plain, Repository, COMMITTED_S};
+use support::{COMMITTED_S, Repository, git, plain};
 
 struct Planted {
     repository: Repository,

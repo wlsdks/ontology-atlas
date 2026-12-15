@@ -5,7 +5,7 @@
 
 use std::path::{Path, PathBuf};
 
-use confined_files::{names_hidden_or_credential_file, EntryKind, SourceFiles};
+use confined_files::{EntryKind, SourceFiles, names_hidden_or_credential_file};
 
 use crate::git_ignored_paths::nfc;
 

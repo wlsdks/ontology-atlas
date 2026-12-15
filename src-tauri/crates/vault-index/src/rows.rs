@@ -4,14 +4,14 @@
 //! it was seen, so a row never pairs a value with a later version of its file.
 
 use crate::lifecycle::{
-    create_index_dir, delete_locked, deletions, is_damage, lock_writer, open_store_reader,
-    open_store_writer, set_aside_file, write_meta, Store, META_LAST_USED_MS, ROWS_FILE,
+    META_LAST_USED_MS, ROWS_FILE, Store, create_index_dir, delete_locked, deletions, is_damage,
+    lock_writer, open_store_reader, open_store_writer, set_aside_file, write_meta,
 };
 use crate::stamps::{is_racy, now_ns};
-use crate::{canonical_vault_root, index_dir, stat_all, Error, Result, Stamp};
+use crate::{Error, Result, Stamp, canonical_vault_root, index_dir, stat_all};
 use miniz_oxide::deflate::compress_to_vec;
 use miniz_oxide::inflate::decompress_to_vec_with_limit;
-use rusqlite::{params, Connection};
+use rusqlite::{Connection, params};
 use std::collections::HashSet;
 use std::io;
 use std::path::Path;

@@ -4,13 +4,13 @@ use super::plan::read_passages;
 use super::quantize::check_vector;
 use super::words::Words;
 use super::{
-    deletion_count, dir_for, invalid_input, meta_number, reader, set_aside_if_damaged,
-    stored_model, Model, META_HELD_CHANGES, META_STORE_ID,
+    META_HELD_CHANGES, META_STORE_ID, Model, deletion_count, dir_for, invalid_input, meta_number,
+    reader, set_aside_if_damaged, stored_model,
 };
-use crate::lifecycle::{read_meta, VECTORS_FILE};
+use crate::Result;
+use crate::lifecycle::{VECTORS_FILE, read_meta};
 use crate::passage::Passage;
 use crate::stamps::Sha;
-use crate::Result;
 use rusqlite::{Connection, OptionalExtension};
 use std::collections::{BinaryHeap, HashMap};
 use std::path::{Path, PathBuf};

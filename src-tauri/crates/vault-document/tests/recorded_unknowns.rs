@@ -11,7 +11,7 @@ use std::fs;
 use std::path::Path;
 
 use confined_files::VaultRoot;
-use vault_document::{recorded_unknown_counts, recorded_unknowns, UnknownState};
+use vault_document::{UnknownState, recorded_unknown_counts, recorded_unknowns};
 
 const SECTION: &str = "## Uncertainty\n- Open.\n";
 

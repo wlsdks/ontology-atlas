@@ -5,14 +5,14 @@
 
 mod common;
 
-use common::{write_corpus, TempVault};
+use common::{TempVault, write_corpus};
 use std::fs::File;
 use std::path::Path;
 use std::process::{Command, Stdio};
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
 use vault_index::{
-    delete, index_dir, stored_bytes, sweep_orphans, sync, Check, Progress, Searcher,
+    Check, Progress, Searcher, delete, index_dir, stored_bytes, sweep_orphans, sync,
 };
 
 static ALONE: Mutex<()> = Mutex::new(());

@@ -167,8 +167,13 @@ pub(crate) fn line_gap(body: &str, coverage: &AreaCoverage<'_>) -> Option<String
         return None;
     }
     Some(match line {
-        None => format!("keeps no Not mapped yet summary line under ## Uncertainty, where the measure gives \"{expected}\""),
-        Some(line) => format!("keeps \"{}\" as its first summary line under ## Uncertainty, where the measure gives \"{expected}\"", repo_text(&line, 160)),
+        None => format!(
+            "keeps no Not mapped yet summary line under ## Uncertainty, where the measure gives \"{expected}\""
+        ),
+        Some(line) => format!(
+            "keeps \"{}\" as its first summary line under ## Uncertainty, where the measure gives \"{expected}\"",
+            repo_text(&line, 160)
+        ),
     })
 }
 

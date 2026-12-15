@@ -2,12 +2,12 @@
 
 mod common;
 
-use common::{assert_consistent, found, truth, write_corpus, Lcg, TempVault, PROBE_QUERIES};
+use common::{Lcg, PROBE_QUERIES, TempVault, assert_consistent, found, truth, write_corpus};
 use std::collections::BTreeSet;
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Instant;
-use vault_index::{delete, index_dir, stored_bytes, sync, Check, Progress, Searcher};
+use vault_index::{Check, Progress, Searcher, delete, index_dir, stored_bytes, sync};
 
 /// Names a way to damage an index file, and does it.
 type Damage = fn(&std::path::Path);

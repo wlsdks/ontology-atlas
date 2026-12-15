@@ -10,14 +10,14 @@
 use std::collections::{BTreeSet, HashMap, HashSet};
 
 use answer_format::collation::compare_text;
-use repository_survey::{repo_text, AbilityKind, AbilityRow};
+use repository_survey::{AbilityKind, AbilityRow, repo_text};
 use source_reads::{ContextRole, ReadsUnder};
 use vault_document::LoadedDocument;
 
 use crate::line_cites::cited_symbol;
 use crate::name_matching::{
-    code_tokens, exactly_named, gives_reason, is_generic, named_in_code, says, spoken_forms,
-    FoldedText, FoldedWord, RowNames,
+    FoldedText, FoldedWord, RowNames, code_tokens, exactly_named, gives_reason, is_generic,
+    named_in_code, says, spoken_forms,
 };
 use crate::node_fields::{kind_of, node_path, project_of, section_of};
 use crate::session_cites::session_cites;

@@ -12,7 +12,7 @@ use confined_files::SourceFiles;
 use regex::Regex;
 use vault_document::{Issue, LoadedDocument};
 
-use crate::line_cites::{cited_symbol, line_cites, pattern, Cite, CitedText};
+use crate::line_cites::{Cite, CitedText, cited_symbol, line_cites, pattern};
 use crate::node_fields::{kind_of, node_path};
 
 const DECIDE_CHARS: usize = 2000;

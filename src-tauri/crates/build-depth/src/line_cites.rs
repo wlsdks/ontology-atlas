@@ -262,8 +262,9 @@ mod tests {
         };
         let mut texts = CitedText::default();
         for _ in 0..5 {
-            assert!(texts.with_text(&source, &cite.path, |text| text
-                .is_some_and(|text| text.contains("throw"))));
+            assert!(texts.with_text(&source, &cite.path, |text| {
+                text.is_some_and(|text| text.contains("throw"))
+            }));
         }
         assert_eq!(source.opened.get(), 1);
     }

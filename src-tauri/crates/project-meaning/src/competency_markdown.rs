@@ -23,13 +23,13 @@ use std::sync::LazyLock;
 
 use answer_format::whitespace::{is_line_terminator, trim};
 use project_source::{
-    competency_heading_starts, competency_section_end, is_persistable_evidence_reference,
-    is_persistable_path_witness, COMPETENCY_HEADING,
+    COMPETENCY_HEADING, competency_heading_starts, competency_section_end,
+    is_persistable_evidence_reference, is_persistable_path_witness,
 };
 use regex::Regex;
 
 use crate::meaning_questions::QUESTIONS;
-use crate::stored_name_shapes::{pattern, safe_opaque, safe_vault_slug, SLUG_MAX_UNITS};
+use crate::stored_name_shapes::{SLUG_MAX_UNITS, pattern, safe_opaque, safe_vault_slug};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AnswerStatus {

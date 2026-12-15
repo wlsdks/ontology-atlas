@@ -8,12 +8,12 @@
 
 use std::path::Path;
 
+use crate::HardeningError;
 use crate::argv::subcommand_of;
 use crate::late_config::setting_read_late;
-use crate::named_programs::{NamedPrograms, PersonsPrograms, ReadRepository, CONFIG_OUTPUT_LIMIT};
-use crate::nested_repositories::{programs_in_reach, reach_of, Reach, NESTED_LIMIT};
+use crate::named_programs::{CONFIG_OUTPUT_LIMIT, NamedPrograms, PersonsPrograms, ReadRepository};
+use crate::nested_repositories::{NESTED_LIMIT, Reach, programs_in_reach, reach_of};
 use crate::pre_read::{Environment, Place};
-use crate::HardeningError;
 
 /// The `-c` pairs that turn a repository's programs off.
 #[derive(Debug, Default, PartialEq, Eq)]

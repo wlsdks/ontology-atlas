@@ -10,7 +10,7 @@
 use std::path::Path;
 use std::process::Command;
 
-use project_source::{inspect_project_source, SourceKind};
+use project_source::{SourceKind, inspect_project_source};
 
 fn git(folder: &Path, arguments: &[&str]) {
     let status = Command::new("git")
@@ -75,10 +75,12 @@ fn a_vault_folder_inside_the_source_leaves_the_fingerprint_alone() {
     std::fs::write(vault.join("node.md"), "---\nkind: domain\n---\n").expect("note");
     let after = inspect_project_source(folder.path(), Some(&vault)).expect("probe");
     assert_eq!(after.fingerprint, before.fingerprint);
-    assert!(!after
-        .files
-        .iter()
-        .any(|file| file.starts_with("docs/ontology/")));
+    assert!(
+        !after
+            .files
+            .iter()
+            .any(|file| file.starts_with("docs/ontology/"))
+    );
 }
 
 #[test]

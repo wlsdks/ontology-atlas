@@ -10,7 +10,7 @@
 use std::fs;
 
 use confined_files::VaultRoot;
-use vault_document::{search_evidence, DocumentCache, EvidenceQuery, LoadedVault, MatchedIn};
+use vault_document::{DocumentCache, EvidenceQuery, LoadedVault, MatchedIn, search_evidence};
 
 struct Vault {
     _directory: tempfile::TempDir,

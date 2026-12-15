@@ -15,8 +15,8 @@ use crate::document::{Document, RawShape};
 use crate::frontmatter::{DiagnosticCode, Frontmatter, Scalar, Value};
 use crate::meaning_wording::slug_outside_kind_folder;
 use crate::schema::{
-    folder_for_kind, inspect_merged_uids, missing_expected_fields, node_uid_issue, MergedUids,
-    KNOWN_KINDS,
+    KNOWN_KINDS, MergedUids, folder_for_kind, inspect_merged_uids, missing_expected_fields,
+    node_uid_issue,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]

@@ -3,9 +3,9 @@
 
 use std::path::{Path, PathBuf};
 
-use confined_files::{sha256_hex, PlainParts, ScanRoots};
+use confined_files::{PlainParts, ScanRoots, sha256_hex};
 
-use crate::source_bindings::{read_source_bindings, BindingsRead};
+use crate::source_bindings::{BindingsRead, read_source_bindings};
 use crate::source_range_citation::SourceRangeCitation;
 
 /// The largest file a citation is checked against; a larger file is never one a read served.

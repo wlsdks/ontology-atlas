@@ -347,7 +347,7 @@ impl Reader {
             _ => {
                 return Err(FilterError::unreadable(format!(
                     "expected = or != after key {key}"
-                )))
+                )));
             }
         };
         let operator = if equals { "=" } else { "!=" };

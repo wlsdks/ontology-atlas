@@ -12,9 +12,9 @@ use std::convert::Infallible;
 use std::process::{Command, Stdio};
 use vault_index::pause::{self, Point};
 use vault_index::vectors::{
-    self, Model, Plan, PrepareError, PrepareProgress, Prepared, Refusal, Searcher, MAX_HITS,
+    self, MAX_HITS, Model, Plan, PrepareError, PrepareProgress, Prepared, Refusal, Searcher,
 };
-use vault_index::{sync, Check, Progress};
+use vault_index::{Check, Progress, sync};
 
 const BENCH: &str = env!("CARGO_BIN_EXE_vault-index-bench");
 const DIMS: usize = 64;
@@ -279,10 +279,12 @@ fn a_build_aborted_twenty_times_after_stored_batches_equals_a_build_from_scratch
     let _ = std::fs::remove_file(&scratch_log);
     let _ = std::fs::remove_file(&kill_log);
 
-    assert!(bench(&vault, &scratch_log, None)
-        .status()
-        .unwrap()
-        .success());
+    assert!(
+        bench(&vault, &scratch_log, None)
+            .status()
+            .unwrap()
+            .success()
+    );
     let from_scratch = snapshot(&vault);
     let passages = from_scratch.0.len();
     assert_eq!(asked_lines(&scratch_log).len(), passages);
@@ -354,10 +356,12 @@ fn an_edit_a_rename_and_a_delete_send_only_changed_passages() {
     write(&vault, "a.md", &format!("{one}\n\n{a_new}\n\n{three}\n"));
     let before_update = nearest(&vault, &a_old);
     assert_eq!(before_update.stale, 1, "the edited passage is dropped");
-    assert!(before_update
-        .hits
-        .iter()
-        .all(|hit| hit.sha256 != sha(&a_old)));
+    assert!(
+        before_update
+            .hits
+            .iter()
+            .all(|hit| hit.sha256 != sha(&a_old))
+    );
     let kept = nearest(&vault, &one);
     assert_eq!(kept.hits[0].path, "a.md");
     assert_eq!((kept.hits[0].line_start, kept.hits[0].line_end), (1, 2));
@@ -398,10 +402,12 @@ fn an_edit_a_rename_and_a_delete_send_only_changed_passages() {
         (8, 8),
         "unheld vectors wait out their grace period"
     );
-    assert!(nearest(&vault, &c_only)
-        .hits
-        .iter()
-        .all(|hit| hit.path != "c.md"));
+    assert!(
+        nearest(&vault, &c_only)
+            .hits
+            .iter()
+            .all(|hit| hit.path != "c.md")
+    );
 }
 
 /// Moves every unheld vector's grace period `ms` further into the past.
@@ -605,11 +611,13 @@ fn prefixes_choose_the_candidates_so_nearer_passages_elsewhere_never_crowd_them_
         .nearest_within(&question, 64, &["desk/".to_string(), "desktop".to_string()])
         .unwrap();
     assert_eq!(both.hits.len(), 11);
-    assert!(searcher
-        .nearest_within(&question, 8, &["nowhere/".to_string()])
-        .unwrap()
-        .hits
-        .is_empty());
+    assert!(
+        searcher
+            .nearest_within(&question, 8, &["nowhere/".to_string()])
+            .unwrap()
+            .hits
+            .is_empty()
+    );
 }
 
 #[test]
@@ -1177,9 +1185,11 @@ fn damage_that_only_the_pending_list_reaches_is_set_aside_and_rebuilt() {
         planned.as_ref().is_err_and(vault_index::Error::is_damage),
         "{planned:?}"
     );
-    assert!(vectors_file(&vault)
-        .with_extension("sqlite.damaged")
-        .exists());
+    assert!(
+        vectors_file(&vault)
+            .with_extension("sqlite.damaged")
+            .exists()
+    );
     assert_eq!(
         plan(&vault).remaining().passages,
         80,
@@ -1203,9 +1213,11 @@ fn damage_that_only_prepares_first_write_reaches_is_set_aside_and_rebuilt() {
         "{outcome:?}"
     );
     assert_eq!(asked, 0);
-    assert!(vectors_file(&vault)
-        .with_extension("sqlite.damaged")
-        .exists());
+    assert!(
+        vectors_file(&vault)
+            .with_extension("sqlite.damaged")
+            .exists()
+    );
     assert_eq!(
         plan(&vault).remaining().passages,
         80,

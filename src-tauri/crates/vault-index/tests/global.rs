@@ -5,9 +5,9 @@
 
 mod common;
 
-use common::{write_corpus, TempVault};
+use common::{TempVault, write_corpus};
 use std::sync::Mutex;
-use vault_index::{delete, index_dir, sync, Check, Progress};
+use vault_index::{Check, Progress, delete, index_dir, sync};
 
 static ALONE: Mutex<()> = Mutex::new(());
 

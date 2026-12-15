@@ -9,14 +9,14 @@
 use std::borrow::Cow;
 use std::sync::LazyLock;
 
-use confined_files::{unwritable_slug_reason, ModifiedTime};
+use confined_files::{ModifiedTime, unwritable_slug_reason};
 use icu_normalizer::ComposingNormalizerBorrowed;
 use regex::{Captures, Regex};
 use vault_document::schema::GRAPH_ARRAY_KEYS;
 use vault_document::{Document, LoadedDocument};
 
-use crate::document_edit::{edit_frontmatter, KeyChange};
-use crate::node_fields::{normalized_references, NodeFields};
+use crate::document_edit::{KeyChange, edit_frontmatter};
+use crate::node_fields::{NodeFields, normalized_references};
 use crate::setting::Setting;
 use crate::source_document::{SourceDocument, SourceRefusal};
 
@@ -534,7 +534,9 @@ mod tests {
             "[[a/old]] [[old#h|alias]] [x](a/old.md#top) [y](../a/old.md) a/old in prose [[other]]";
         assert_eq!(
             moved_links(body, &moved).as_deref(),
-            Some("[[a/new]] [[new#h|alias]] [x](a/new.md#top) [y](../a/new.md) a/old in prose [[other]]")
+            Some(
+                "[[a/new]] [[new#h|alias]] [x](a/new.md#top) [y](../a/new.md) a/old in prose [[other]]"
+            )
         );
         assert_eq!(moved_links("nothing [[else]]", &moved), None);
     }

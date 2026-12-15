@@ -53,11 +53,7 @@ pub fn for_git(path: &Path) -> String {
 
 /// The null device, for settings that must name no file.
 pub fn null_device() -> &'static str {
-    if cfg!(windows) {
-        "NUL"
-    } else {
-        "/dev/null"
-    }
+    if cfg!(windows) { "NUL" } else { "/dev/null" }
 }
 
 /// This process's environment with the person's own `git` config and editor left out, so a test

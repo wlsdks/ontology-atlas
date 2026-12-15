@@ -16,9 +16,9 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use confined_files::{EntryKind, FileStamp, SourceFiles, SourceRoot};
 use hardened_git::{RepoPath, Repository, StatusRow};
-use source_scan::{place_folder, walk_sorted, Entry, Flow, WalkLimits, DEFAULT_IGNORE};
+use source_scan::{DEFAULT_IGNORE, Entry, Flow, WalkLimits, place_folder, walk_sorted};
 
-use crate::breadth_map::{build_breadth_map, Survey, SurveyRequest};
+use crate::breadth_map::{Survey, SurveyRequest, build_breadth_map};
 use crate::git_ignored_paths::{ignored_paths_listing, nfc};
 use crate::survey_files::SurveyFiles;
 use crate::unit_collection::SurveyedFile;

@@ -9,13 +9,13 @@ use std::io::Read;
 use std::path::Path;
 
 use confined_files::{
-    is_settled_at, now_nanoseconds, vault_walk_lists, walk_vault_files, WalkPartial, WalkedKind,
-    VAULT_NOTE_MAX_BYTES,
+    VAULT_NOTE_MAX_BYTES, WalkPartial, WalkedKind, is_settled_at, now_nanoseconds,
+    vault_walk_lists, walk_vault_files,
 };
 use serde::{Deserialize, Serialize};
 use vault_index::{Stamp, Volume};
 
-use crate::content_store::{content_hash, ContentStore};
+use crate::content_store::{ContentStore, content_hash};
 use crate::undo_error::UndoError;
 
 /// The files outside the Markdown that bind a project to its code folder and record its meaning

@@ -13,7 +13,7 @@ use serde_json::Value;
 
 use crate::ordered_json::OrderedJson;
 use crate::source_probe::SourceKind;
-use crate::source_receipt::{SourceReceipt, SOURCE_RECEIPT_VERSION};
+use crate::source_receipt::{SOURCE_RECEIPT_VERSION, SourceReceipt};
 
 pub const SOURCE_STATE_RELATIVE_PATH: &str = ".ontology-atlas/project-sources.json";
 const SOURCE_STATE_FILENAME: &str = "project-sources.json";
@@ -133,13 +133,13 @@ fn snapshot(vault: &Path) -> Snapshot {
             return Snapshot {
                 read: BindingsRead::UnsafePath,
                 revision: None,
-            }
+            };
         }
         Err(_) => {
             return Snapshot {
                 read: BindingsRead::Malformed,
                 revision: None,
-            }
+            };
         }
     };
     let Some(stored) = stored else {

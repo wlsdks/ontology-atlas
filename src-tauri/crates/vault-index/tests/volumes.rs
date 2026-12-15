@@ -6,12 +6,12 @@
 
 mod common;
 
-use common::{write_corpus, TempVault};
+use common::{TempVault, write_corpus};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{Duration, SystemTime};
 use vault_index::rows::{self, Found, NewRow};
-use vault_index::{sync, Check, Progress, Searcher, Stamp};
+use vault_index::{Check, Progress, Searcher, Stamp, sync};
 
 const NS: &str = "test-entry/1";
 

@@ -27,10 +27,10 @@ use answer_format::utf16;
 use regex::Regex;
 use repository_survey::js_regex;
 
-use crate::declaration_span::{declaration_end, declares, enclosing_class, Ends};
+use crate::declaration_span::{Ends, declaration_end, declares, enclosing_class};
 use crate::declaration_survey::DeclarationSurvey;
 use crate::file_outline::{OutlineDeclaration, OutlineKind};
-use crate::import_bindings::{child_spec, language_of, Spec};
+use crate::import_bindings::{Spec, child_spec, language_of};
 use crate::opened_file::{FileOpener, OpenedFile};
 use crate::posix_path::dirname;
 use crate::product_index::DeclarationRow;

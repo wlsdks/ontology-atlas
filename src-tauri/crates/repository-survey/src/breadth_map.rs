@@ -10,23 +10,23 @@ use std::path::Path;
 use confined_files::SourceFiles;
 use indexmap::IndexMap;
 
-use crate::ability_row::{ability_row_text, AbilityRow, MEMBERS_SHOWN};
-use crate::ability_rows::{abilities_of, fair_shares, ABILITY_LIMIT};
-use crate::doc_pages::{doc_pages, DocPage};
+use crate::ability_row::{AbilityRow, MEMBERS_SHOWN, ability_row_text};
+use crate::ability_rows::{ABILITY_LIMIT, abilities_of, fair_shares};
+use crate::doc_pages::{DocPage, doc_pages};
 use crate::documented_abilities::Documents;
-use crate::entry_points::{entry_points_of, EntryPoint};
+use crate::entry_points::{EntryPoint, entry_points_of};
 use crate::folder_tree::TreeFile;
 use crate::main_files::main_files_of;
-use crate::readme_purpose::{readme_purpose, ReadmePurpose};
+use crate::readme_purpose::{ReadmePurpose, readme_purpose};
 use crate::source_class::SourceClass;
-use crate::survey_areas::{abilities_by_area, survey_areas, Area, AreaLocator};
+use crate::survey_areas::{Area, AreaLocator, abilities_by_area, survey_areas};
 use crate::survey_files::SurveyFiles;
 use crate::survey_text::{format_count, repo_text};
 use crate::unit_collection::{
-    collect_source_units, CollectOptions, Collection, SurveyedFile, UnitScope,
+    CollectOptions, Collection, SurveyedFile, UnitScope, collect_source_units,
 };
-use crate::unit_exports::{exports_of_text, EXPORTS_PER_UNIT};
-use crate::unit_imports::{unit_imports, IMPORTS_PER_UNIT};
+use crate::unit_exports::{EXPORTS_PER_UNIT, exports_of_text};
+use crate::unit_imports::{IMPORTS_PER_UNIT, unit_imports};
 
 const SCAN_UNITS: usize = 256 * 1024;
 /// The flat map's ceiling without its abilities: a few hundred files fit whole; a larger
@@ -833,7 +833,9 @@ mod tests {
     fn an_empty_repository_says_where_to_look_next() {
         let map = empty_map();
         assert!(flat_next(&map, 0).starts_with("No product source file was found here"));
-        assert!(render_breadth_map(&map)
-            .starts_with("Breadth map of /r: 0 product units, 0 lines in 0 files."));
+        assert!(
+            render_breadth_map(&map)
+                .starts_with("Breadth map of /r: 0 product units, 0 lines in 0 files.")
+        );
     }
 }

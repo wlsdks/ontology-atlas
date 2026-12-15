@@ -14,7 +14,7 @@
 
 use std::path::{Path, PathBuf};
 
-use automation_flow::{judge, write_automation, Answer, FolderKind};
+use automation_flow::{Answer, FolderKind, judge, write_automation};
 
 const ORGANIZATION: [&str; 6] = [
     "after-a-meeting",

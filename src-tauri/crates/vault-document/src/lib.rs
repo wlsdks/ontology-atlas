@@ -53,40 +53,40 @@ mod walk_notice;
 
 pub use backlinks::{AmbiguousReferences, Backlink, ReferrerTable};
 pub use body_delivery::{
-    describe_body_delivery, summary_excerpt, BodyDelivery, BodyInfo, BodyMode, EXCERPT_MAX_CHARS,
-    FULL_BODY_MAX_CHARS, FULL_BODY_MAX_DOCUMENTS, SUMMARY_MAX_CHARS,
+    BodyDelivery, BodyInfo, BodyMode, EXCERPT_MAX_CHARS, FULL_BODY_MAX_CHARS,
+    FULL_BODY_MAX_DOCUMENTS, SUMMARY_MAX_CHARS, describe_body_delivery, summary_excerpt,
 };
-pub use body_findings::{body_findings, BodyFinding};
+pub use body_findings::{BodyFinding, body_findings};
 /// For the graph crate, which reads bodies on these threads and reaches `confined-files` only
 /// through this crate.
 pub use confined_files::background_worker_count;
 pub use document::{Document, RawShape};
 pub use document_cache::{CacheCounts, DocumentCache};
-pub use evidence_search::{search_evidence, EvidenceHit, EvidenceQuery, MatchedIn};
-pub use kind_census::{kind_census, KindCensus, KindCounts};
-pub use loaded_document::{body_reads, DisplayTitle, FileReadError, LoadedDocument};
+pub use evidence_search::{EvidenceHit, EvidenceQuery, MatchedIn, search_evidence};
+pub use kind_census::{KindCensus, KindCounts, kind_census};
+pub use loaded_document::{DisplayTitle, FileReadError, LoadedDocument, body_reads};
 pub use loaded_vault::{LoadedVault, NamedReadError};
-pub use matched_nodes::{match_nodes_from_files, MatchFilter, MatchedNode};
-pub use near_titles::{near_titles, NearTitle};
+pub use matched_nodes::{MatchFilter, MatchedNode, match_nodes_from_files};
+pub use near_titles::{NearTitle, near_titles};
 pub use query_filter::{FilterError, QueryFilter};
 pub use read_hints::{
-    evidence_zero_hits_hint, query_zero_rows_hint, slug_not_found_hint, GrowthHint, Reference,
+    GrowthHint, Reference, evidence_zero_hits_hint, query_zero_rows_hint, slug_not_found_hint,
 };
 pub use recorded_unknowns::{
-    recorded_unknown_counts, recorded_unknowns, RecordedUnknownCounts, RecordedUnknowns, UnknownRow,
+    RecordedUnknownCounts, RecordedUnknowns, UnknownRow, recorded_unknown_counts, recorded_unknowns,
 };
 pub use reference_index::{MatchedBy, Names, ReferenceIndex, Resolution};
 pub use relations::{
-    dependency_refs, neighbor_refs, normalized_refs, relation_note_for, NeighborRef,
+    NeighborRef, dependency_refs, neighbor_refs, normalized_refs, relation_note_for,
 };
-pub use review::{describe_review, Review};
+pub use review::{Review, describe_review};
 pub use search_text::title_terms;
 pub use slug_list::SlugList;
 pub use slug_resolution::{
-    find_graph_references, resolve_uid, suggest_similar_slugs, AmbiguousName,
+    AmbiguousName, find_graph_references, resolve_uid, suggest_similar_slugs,
 };
-pub use uncertainty_items::{is_not_mapped_line, uncertainty_items, UncertaintyItem, UnknownState};
-pub use validation::{validate_document, Issue, Severity};
-pub use vault_issues::{count_vault_issues, DuplicateClaims, VaultIssues};
+pub use uncertainty_items::{UncertaintyItem, UnknownState, is_not_mapped_line, uncertainty_items};
+pub use validation::{Issue, Severity, validate_document};
+pub use vault_issues::{DuplicateClaims, VaultIssues, count_vault_issues};
 pub use vault_names::VaultNames;
-pub use walk_notice::{vault_walk, VaultWalk};
+pub use walk_notice::{VaultWalk, vault_walk};

@@ -12,10 +12,10 @@ mod support;
 use std::time::Duration;
 
 use serde_json::json;
-use support::{as_git_prints, git, ids, numbered, plain, Repository, COMMITTED_S, DAY_MS};
+use support::{COMMITTED_S, DAY_MS, Repository, as_git_prints, git, ids, numbered, plain};
 use worktree_conflicts::{
-    Agent, Base, ConflictFileKind, Conflicts, Limits, UntriedReason, LINES_PER_TEXT,
-    PLACES_PER_FILE,
+    Agent, Base, ConflictFileKind, Conflicts, LINES_PER_TEXT, Limits, PLACES_PER_FILE,
+    UntriedReason,
 };
 
 const FILE: &str = "f.txt";

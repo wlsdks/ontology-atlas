@@ -6,15 +6,15 @@
 
 mod common;
 
-use common::{write_corpus, Lcg, TempVault};
-use rusqlite::{params, Connection, OpenFlags};
+use common::{Lcg, TempVault, write_corpus};
+use rusqlite::{Connection, OpenFlags, params};
 use std::collections::BTreeMap;
 use std::io::Write;
 use std::path::Path;
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant, SystemTime};
 use vault_index::rows::{self, Found, NewRow};
-use vault_index::{index_dir, Stamp};
+use vault_index::{Stamp, index_dir};
 
 const BRIDGE: &str = env!("CARGO_BIN_EXE_vault-rows-bridge");
 const NS: &str = "test-entry/1";

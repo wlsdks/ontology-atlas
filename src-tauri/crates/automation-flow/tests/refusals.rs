@@ -9,8 +9,8 @@
 )]
 
 use automation_flow::{
-    judge, read_automations, Answer, BlockId, Exit, Field, FolderKind, Refusal, Unreadable,
-    AUTOMATION_FILE_MAX_BYTES, MOST_AUTOMATIONS_LISTED, MOST_REFUSALS_PER_FILE,
+    AUTOMATION_FILE_MAX_BYTES, Answer, BlockId, Exit, Field, FolderKind, MOST_AUTOMATIONS_LISTED,
+    MOST_REFUSALS_PER_FILE, Refusal, Unreadable, judge, read_automations,
 };
 use confined_files::VaultRoot;
 
@@ -484,12 +484,28 @@ fn a_send_or_fetch_names_its_place_and_never_holds_an_address() {
         []
     );
     for (fields, field) in [
-        ("    action: send\n    service: chat\n    to: https://chat.example.com/channel\n    text: Hi\n", Field::To),
-        ("    action: send\n    service: www.example.com\n    to: general\n    text: Hi\n", Field::Service),
-        ("    action: send\n    service: chat\n    to: hooks.example.com/services/T0/B0/x\n    text: Hi\n", Field::To),
-        ("    action: send\n    service: mail\n    to: \"mailto:team@example.com\"\n    text: Hi\n", Field::To),
+        (
+            "    action: send\n    service: chat\n    to: https://chat.example.com/channel\n    text: Hi\n",
+            Field::To,
+        ),
+        (
+            "    action: send\n    service: www.example.com\n    to: general\n    text: Hi\n",
+            Field::Service,
+        ),
+        (
+            "    action: send\n    service: chat\n    to: hooks.example.com/services/T0/B0/x\n    text: Hi\n",
+            Field::To,
+        ),
+        (
+            "    action: send\n    service: mail\n    to: \"mailto:team@example.com\"\n    text: Hi\n",
+            Field::To,
+        ),
     ] {
-        assert_eq!(refusals_of(&connect(fields)), [address_in(field)], "{fields}");
+        assert_eq!(
+            refusals_of(&connect(fields)),
+            [address_in(field)],
+            "{fields}"
+        );
     }
     let fetch = |from: &str| {
         connect(&format!(
@@ -518,7 +534,9 @@ fn a_send_or_fetch_names_its_place_and_never_holds_an_address() {
         );
     }
     assert_eq!(
-        refusals_of(&connect("    action: send-to-address\n    address: https://hooks.example.com/x\n    connection: team hook\n    text: Hi\n")),
+        refusals_of(&connect(
+            "    action: send-to-address\n    address: https://hooks.example.com/x\n    connection: team hook\n    text: Hi\n"
+        )),
         [Refusal::UnknownField {
             block: id("post"),
             field: "address".into()

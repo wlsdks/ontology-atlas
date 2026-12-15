@@ -3,10 +3,10 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::{Arc, Mutex, OnceLock};
 
-use crate::pre_read::{read_config, ConfigEntry, Environment, Place};
+use crate::HardeningError;
+use crate::pre_read::{ConfigEntry, Environment, Place, read_config};
 use crate::program_keys::pattern;
 use crate::repository_files::{RepositoryFiles, Watched};
-use crate::HardeningError;
 
 /// What one read of the program keys may print.
 pub(crate) const CONFIG_OUTPUT_LIMIT: u64 = 1024 * 1024;

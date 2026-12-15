@@ -10,7 +10,7 @@ use std::fs;
 
 use confined_files::VaultRoot;
 use vault_document::{
-    count_vault_issues, DocumentCache, DuplicateClaims, LoadedVault, ReferenceIndex, VaultIssues,
+    DocumentCache, DuplicateClaims, LoadedVault, ReferenceIndex, VaultIssues, count_vault_issues,
 };
 
 const FIRST_UID: &str = "11111111-1111-4111-8111-111111111111";

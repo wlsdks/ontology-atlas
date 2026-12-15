@@ -14,11 +14,11 @@ use sha2::{Digest, Sha256};
 
 use crate::body_links::BodyLinks;
 use crate::body_signature::BodySignature;
-use crate::document::{body_of_bytes, Document, RawShape};
+use crate::document::{Document, RawShape, body_of_bytes};
 use crate::frontmatter::{Diagnostic, Frontmatter, Value};
 use crate::search_needle::SearchNeedle;
 use crate::search_text::folded;
-use crate::validation::{validate_document, Issue};
+use crate::validation::{Issue, validate_document};
 
 /// Why a file could not be read.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]

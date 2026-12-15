@@ -12,7 +12,7 @@ use std::fs;
 
 use confined_files::VaultRoot;
 use vault_document::{
-    match_nodes_from_files, DocumentCache, LoadedVault, MatchFilter, ReferenceIndex,
+    DocumentCache, LoadedVault, MatchFilter, ReferenceIndex, match_nodes_from_files,
 };
 
 /// Slug, in-degree and out-degree of every match, by slug.

@@ -7,17 +7,17 @@ use std::sync::LazyLock;
 
 use answer_format::whitespace::trim;
 use project_source::{
-    competency_heading_starts, competency_section_end, is_persistable_evidence_reference,
-    is_persistable_path_witness, parse_source_range_citation, OrderedJson, COMPETENCY_HEADING,
+    COMPETENCY_HEADING, OrderedJson, competency_heading_starts, competency_section_end,
+    is_persistable_evidence_reference, is_persistable_path_witness, parse_source_range_citation,
 };
 use regex::Regex;
 
 use crate::competency_markdown::{
-    is_relation_type, render_competency_markdown, AnswerRow, AnswerStatus, RelationWitness,
-    Witnesses,
+    AnswerRow, AnswerStatus, RelationWitness, Witnesses, is_relation_type,
+    render_competency_markdown,
 };
 use crate::meaning_questions::question_ids;
-use crate::stored_name_shapes::{pattern, safe_vault_slug, SLUG_MAX_UNITS};
+use crate::stored_name_shapes::{SLUG_MAX_UNITS, pattern, safe_vault_slug};
 
 const ROW_FIELDS: [&str; 8] = [
     "id",
@@ -453,7 +453,9 @@ mod tests {
             "- answers[1] is \"partial\", so `gap` must say in one line what is missing."
         ));
         assert!(refused.contains("- answers holds more than one row for scope."));
-        assert!(refused.ends_with("- answers has no row for domains, abilities, evidence, impact."));
+        assert!(
+            refused.ends_with("- answers has no row for domains, abilities, evidence, impact.")
+        );
     }
 
     #[test]
@@ -469,7 +471,9 @@ mod tests {
         .expect("refused");
         assert_eq!(
             refused.lines().nth(1),
-            Some("- answers[0].evidence[0]: `src/a.ts:L1-L9` is a line cite; name the file `src/a.ts` (cite lines in the answer).")
+            Some(
+                "- answers[0].evidence[0]: `src/a.ts:L1-L9` is a line cite; name the file `src/a.ts` (cite lines in the answer)."
+            )
         );
     }
 

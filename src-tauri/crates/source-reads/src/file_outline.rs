@@ -12,7 +12,7 @@ use repository_survey::{is_js_space, js_regex};
 use crate::posix_path::extname;
 use crate::source_lines::SourceLines;
 use source_scan::{
-    outline_signature, outline_text, DeclarationKind, SourceLanguage, OUTLINE_DECLARATION_LIMIT,
+    DeclarationKind, OUTLINE_DECLARATION_LIMIT, SourceLanguage, outline_signature, outline_text,
 };
 
 const LINE_CHARACTERS: usize = 1000;

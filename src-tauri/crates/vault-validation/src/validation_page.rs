@@ -784,9 +784,11 @@ mod tests {
         let brief = serde_json::to_value(brief_validation(&frame, &list)).expect("serializes");
         assert_eq!(brief["problems"].as_array().map(Vec::len), Some(3));
         assert_eq!(brief["nextCall"]["arguments"]["offset"], 3);
-        assert!(brief["summary"]["byCode"]["path-drift"]
-            .get("files")
-            .is_none());
+        assert!(
+            brief["summary"]["byCode"]["path-drift"]
+                .get("files")
+                .is_none()
+        );
         assert_eq!(brief["coverage"]["abilities"]["unplaced"], 12);
     }
 }

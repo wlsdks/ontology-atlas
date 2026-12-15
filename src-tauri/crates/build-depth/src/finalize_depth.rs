@@ -6,21 +6,21 @@
 use std::collections::HashMap;
 
 use confined_files::SourceFiles;
-use repository_survey::{repo_text, AbilityKind, AbilityRow, Survey};
+use repository_survey::{AbilityKind, AbilityRow, Survey, repo_text};
 use serde::Serialize;
 use source_reads::ReadsUnder;
 use vault_document::LoadedDocument;
 
-use crate::ability_placement::{place_abilities, Placement};
-use crate::area_coverage::{measure_areas, AreaCoverage};
-use crate::capability_links::{capability_links, CapabilityLinks};
+use crate::ability_placement::{Placement, place_abilities};
+use crate::area_coverage::{AreaCoverage, measure_areas};
+use crate::capability_links::{CapabilityLinks, capability_links};
 use crate::dependency_both_ways::dependency_edges;
 use crate::node_fields::{kind_of, project_of};
 use crate::not_mapped_lines::{line_gap, lines_to_keep};
 use crate::read_depth::{
-    cite_repair, measure_reads, measure_rules, read_call, CapabilityRow, ReadDepth, RuleDepth,
+    CapabilityRow, ReadDepth, RuleDepth, cite_repair, measure_reads, measure_rules, read_call,
 };
-use crate::role_placement::{measure_roles, RoleDepth, ROLE_REPAIR};
+use crate::role_placement::{ROLE_REPAIR, RoleDepth, measure_roles};
 
 const LISTED: usize = 12;
 const EDGES_PER_CAPABILITY: usize = 2;
@@ -183,8 +183,12 @@ pub fn not_mapped_lines_refusal(
         );
     }
     let mut lines = vec![
-        format!("finalize_project_meaning blocked: {project_slug} {gap}, and the app shows how much of the code is on the map from that line. Nothing was written."),
-        format!("Next call: patch_concept({{\"slug\":\"{project_slug}\", \"body\": ...}}) so the body's ## Uncertainty holds exactly these lines, replacing any earlier Not mapped yet lines, then finalize_project_meaning again:"),
+        format!(
+            "finalize_project_meaning blocked: {project_slug} {gap}, and the app shows how much of the code is on the map from that line. Nothing was written."
+        ),
+        format!(
+            "Next call: patch_concept({{\"slug\":\"{project_slug}\", \"body\": ...}}) so the body's ## Uncertainty holds exactly these lines, replacing any earlier Not mapped yet lines, then finalize_project_meaning again:"
+        ),
     ];
     lines.extend(lines_to_keep(areas));
     Some(lines.join("\n"))
