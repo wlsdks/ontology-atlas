@@ -75,6 +75,24 @@ describe("the chrome boxes map names yield to", () => {
     expect(deps.lastActiveMsRef.current).toBeGreaterThan(0);
   });
 
+  it("re-measures in the next frame when a chrome measured mid-fade ends its fade with no size change", () => {
+    const names = vi.spyOn(freeArea, "measureNameObstacles");
+    const { deps, result, key } = setup();
+    const words = document.createElement("span");
+    key.append(words);
+    result.current.cameraTokens({ safeInsetLeft: 0, safeInsetRight: 0 });
+    expect(names).toHaveBeenCalledTimes(1);
+    words.dispatchEvent(new Event("animationend", { bubbles: true }));
+    expect(frames, "a fade inside the key leaves the key's own opacity as it was").toHaveLength(0);
+    names.mockReturnValueOnce([{ minX: 0, maxX: 460, minY: 760, maxY: 800 }]);
+    key.dispatchEvent(new Event("animationend", { bubbles: true }));
+    expect(frames).toHaveLength(1);
+    frames.shift()!(0);
+    expect(names).toHaveBeenCalledTimes(2);
+    expect(deps.panelInsetsRef.current?.nameObstacles).toEqual([{ minX: 0, maxX: 460, minY: 760, maxY: 800 }]);
+    expect(deps.lastActiveMsRef.current).toBeGreaterThan(0);
+  });
+
   it("measures no name boxes in 3D, where no name reads them", () => {
     const names = vi.spyOn(freeArea, "measureNameObstacles");
     const { deps, result } = setup(true);
