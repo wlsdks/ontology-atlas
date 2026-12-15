@@ -20,7 +20,7 @@ mod golden_input;
 use golden_input::{read_case, Case, CASES};
 
 /// The commit whose unchanged `flat-graph/{layout,separate,seed}.ts` wrote every golden.
-const WRITTEN_AT: &str = "ee98425595a230255d100bbefaa14f01c6969f2e";
+const WRITTEN_AT: &str = "442c642e720c803d0dec56f99e7b04b4de8d83ae";
 
 /// Criterion 3: displacement in median nearest-neighbour distances.
 const MAX_P95: f64 = 0.5;
