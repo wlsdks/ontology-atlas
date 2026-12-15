@@ -810,7 +810,7 @@ test('exhaustive architecture coverage is owned once across the three lanes', ()
  */
 test('the perf lane starts only for code a measurement could import, and on every full plan', () => {
   const mode = (options) => buildImpactPlan(options).lanes.perf.mode;
-  assert.equal(mode({ files: ['src/shared/lib/search-match/node-name-match.ts'] }), 'affected');
+  assert.equal(mode({ files: ['src/shared/lib/vault-document/validate-vault-document.ts'] }), 'affected');
   assert.equal(mode({ files: ['src/shared/lib/library/wiki-page-schema.perf.test.ts'] }), 'affected');
   // The import graph decides, wherever the imported code lives.
   assert.equal(mode({ files: ['tests/helpers/work-clock.ts'] }), 'affected');
@@ -826,7 +826,7 @@ test('the perf lane starts only for code a measurement could import, and on ever
   assert.equal(mode({ files: ['vitest.config.ts'] }), 'full');
   assert.equal(mode({ files: [], forceFull: true }), 'full');
   // The plan survives the encode/validate round trip the workflow performs.
-  const plan = buildImpactPlan({ files: ['src/shared/lib/search-match/node-name-match.ts'] });
+  const plan = buildImpactPlan({ files: ['src/shared/lib/vault-document/validate-vault-document.ts'] });
   assert.equal(decodePlan(encodePlan(plan)).lanes.perf.mode, 'affected');
   assert.throws(
     () => decodePlan(encodePlan({ ...plan, lanes: { ...plan.lanes, perf: { mode: 'sometimes' } } })),
