@@ -12,11 +12,11 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
 use hardened_git::{
-    read_nested_repositories_with_limit, repository_network_program, run_git, GitInvocation,
-    GitOutput, GitRunError, HardeningError,
+    GitInvocation, GitOutput, GitRunError, HardeningError, read_nested_repositories_with_limit,
+    repository_network_program, run_git,
 };
 use support::{
-    commit_note, for_git, isolated_environment, new_repository, plain_git, seed_identity, TempDir,
+    TempDir, commit_note, for_git, isolated_environment, new_repository, plain_git, seed_identity,
 };
 
 const STATUS: [&str; 2] = ["status", "--porcelain"];

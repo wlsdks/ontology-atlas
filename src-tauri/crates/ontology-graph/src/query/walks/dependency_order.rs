@@ -7,7 +7,7 @@ use serde::Serialize;
 
 use crate::compiled_graph::{CompiledGraph, EdgeId, NodeId};
 use crate::query::node_summary::NodeSummary;
-use crate::query::relation_set::{allowed, RelationSet};
+use crate::query::relation_set::{RelationSet, allowed};
 
 /// A node that waits on a cycle: prerequisites of it are still unordered when the layers end.
 pub struct Blocked {

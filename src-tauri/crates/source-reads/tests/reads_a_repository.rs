@@ -1,15 +1,15 @@
 //! The reads a call makes against a real folder: what is served, what is refused by name, and what a
 //! session remembers of the lines it served.
 
-#![allow(
+#![expect(
     clippy::disallowed_methods,
     reason = "a test plants the files a read opens, which the crate otherwise never writes"
 )]
 
 use confined_files::{ScanRoots, SourceRoot};
 use source_reads::{
-    parse_source_reads, read_source_evidence, RefusalReason, SessionReads, SourceEvidence,
-    SourceRow,
+    RefusalReason, SessionReads, SourceEvidence, SourceRow, parse_source_reads,
+    read_source_evidence,
 };
 
 fn repository(files: &[(&str, &str)]) -> (tempfile::TempDir, SourceRoot) {

@@ -9,8 +9,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use confined_files::{
-    apply_all_or_nothing, write_atomically, ApplyOptions, AtomicWrite, PlanEntry, Reservations,
-    ScanRoots, SlugError, VaultRoot, VAULT_SOURCES_DIR,
+    ApplyOptions, AtomicWrite, PlanEntry, Reservations, ScanRoots, SlugError, VAULT_SOURCES_DIR,
+    VaultRoot, apply_all_or_nothing, write_atomically,
 };
 use proptest::prelude::*;
 

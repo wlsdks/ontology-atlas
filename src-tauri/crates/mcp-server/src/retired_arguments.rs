@@ -67,7 +67,10 @@ const RETIRED_ARGUMENTS: [(&str, &[(&str, &str)]); 2] = [
             ),
             ("fromKind", FROM_KIND),
             ("toKind", TO_KIND),
-            ("relation", "relation is retired: send the relation as type."),
+            (
+                "relation",
+                "relation is retired: send the relation as type.",
+            ),
             (
                 "includeIsolated",
                 "includeIsolated is retired with topological_order: health returns dependencyOrder, and unconnected nodes have no order.",

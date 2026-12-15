@@ -128,14 +128,14 @@ mod windows_look {
     use std::path::Path;
 
     use windows_sys::Win32::Storage::FileSystem::{
+        FILE_ATTRIBUTE_DIRECTORY, FILE_ATTRIBUTE_REPARSE_POINT, FILE_BASIC_INFO,
+        FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT, FILE_FLAGS_AND_ATTRIBUTES,
+        FILE_ID_INFO, FILE_INFO_BY_HANDLE_CLASS, FILE_READ_ATTRIBUTES, FILE_STANDARD_INFO,
         FileBasicInfo, FileIdInfo, FileStandardInfo, GetFileInformationByHandleEx,
-        GetVolumeInformationByHandleW, FILE_ATTRIBUTE_DIRECTORY, FILE_ATTRIBUTE_REPARSE_POINT,
-        FILE_BASIC_INFO, FILE_FLAGS_AND_ATTRIBUTES, FILE_FLAG_BACKUP_SEMANTICS,
-        FILE_FLAG_OPEN_REPARSE_POINT, FILE_ID_INFO, FILE_INFO_BY_HANDLE_CLASS,
-        FILE_READ_ATTRIBUTES, FILE_STANDARD_INFO,
+        GetVolumeInformationByHandleW,
     };
 
-    use super::{names_nothing, EntryLook, PathLook, Unvouched};
+    use super::{EntryLook, PathLook, Unvouched, names_nothing};
     use crate::literal_path::literal_path;
 
     /// 100-nanosecond ticks from 1601-01-01 to 1970-01-01.
@@ -471,11 +471,6 @@ impl SourceFiles for ProbedSource<'_> {
 
 #[cfg(test)]
 mod tests {
-    #![allow(
-        clippy::disallowed_methods,
-        reason = "a test plants the files the probes look at"
-    )]
-
     use super::*;
     use crate::DiskSource;
 
@@ -503,8 +498,8 @@ mod tests {
     }
 
     #[test]
-    fn probes_hold_until_a_read_file_changes_a_listed_folder_gains_loses_or_renames_a_name_or_a_missing_path_appears(
-    ) {
+    fn probes_hold_until_a_read_file_changes_a_listed_folder_gains_loses_or_renames_a_name_or_a_missing_path_appears()
+     {
         let (_base, root) = settled_tree();
         let fresh = DiskSource::new(&crate::SourceRoot::new(root.clone()), 1 << 20);
         let noted_fresh = ProbedSource::new(&fresh);

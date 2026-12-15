@@ -5,7 +5,7 @@
 use answer_format::collation::compare_text;
 use ontology_graph::{CompiledGraph, ProjectMeaningFacts, SourceNow, WitnessesNow};
 use project_meaning::{
-    parse_competency_markdown, read_meaning_assessment, AssessedProject, SourceFacts,
+    AssessedProject, SourceFacts, parse_competency_markdown, read_meaning_assessment,
 };
 use project_source::LiveWitnessCheck;
 use vault_document::LoadedDocument;

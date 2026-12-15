@@ -2,7 +2,8 @@
 name = "mcp-server"
 version = "0.1.0"
 description = "The ontology-atlas-mcp program: stdio protocol loop, tool registry, answer envelope and tool handlers"
-edition = "2021"
+edition.workspace = true
+rust-version.workspace = true
 license = "MIT"
 publish = false
 

@@ -7,15 +7,15 @@
 //! deeper than 128 levels, and a deeper argument is refused there as an invalid argument that names
 //! it, like any other value of the wrong shape.
 
-use indexmap::map::Iter;
 use indexmap::IndexMap;
+use indexmap::map::Iter;
 use serde::de::value::{Error as ValueError, MapAccessDeserializer};
 use serde::de::{DeserializeOwned, DeserializeSeed, Error as _, IntoDeserializer, MapAccess};
 use serde::{Serialize, Serializer};
 use serde_json::value::RawValue;
 
 use crate::error::ToolError;
-use crate::raw_json::{elements, string_value, Kind};
+use crate::raw_json::{Kind, elements, string_value};
 
 /// The members of the `arguments` object, in the order the agent sent them.
 #[derive(Debug, Default)]
@@ -201,7 +201,7 @@ mod tests {
     fn an_argument_of_the_wrong_type_is_refused_by_name() {
         #[derive(Debug, serde::Deserialize)]
         struct Wanted {
-            #[allow(dead_code, reason = "read only through its failure")]
+            #[expect(dead_code, reason = "read only through its failure")]
             limit: u32,
         }
         let arguments = arguments(r#"{"limit":"3"}"#);
@@ -240,7 +240,7 @@ mod tests {
         );
         #[derive(Debug, serde::Deserialize)]
         struct Tree {
-            #[allow(dead_code, reason = "read only through its failure")]
+            #[expect(dead_code, reason = "read only through its failure")]
             tree: serde_json::Value,
         }
         let error = arguments.read_all::<Tree>().expect_err("refused");

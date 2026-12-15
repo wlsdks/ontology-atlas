@@ -309,7 +309,7 @@ pub fn parse_architecture_profile(
             _ => {
                 return Err(SourceScanError::invalid(
                     "dependency_policy must be explicit or lower-only.".to_string(),
-                ))
+                ));
             }
         },
     };
@@ -497,8 +497,10 @@ mod tests {
         };
         assert_eq!(documents(&first, &mirror).expect("one record").len(), 1);
         let conflict = documents(&first, &other).expect_err("conflict");
-        assert!(conflict
-            .to_string()
-            .starts_with("Duplicate architecture profile slug: layers. a and b both declare it"));
+        assert!(
+            conflict.to_string().starts_with(
+                "Duplicate architecture profile slug: layers. a and b both declare it"
+            )
+        );
     }
 }

@@ -8,12 +8,12 @@ use std::collections::HashSet;
 use serde::Serialize;
 
 use super::graph_walk::traversal_steps;
-use super::hop::{path_edges, Hop};
+use super::hop::{Hop, path_edges};
 use super::row_page::RowPage;
 use crate::compiled_graph::{CompiledGraph, EdgeId, NodeId};
 use crate::query::edge_rows::PathEdge;
 use crate::query::node_resolution::resolve;
-use crate::query::node_summary::{summaries, NodeSummary};
+use crate::query::node_summary::{NodeSummary, summaries};
 use crate::query::operation_defaults::PATTERN_WALK_LIMIT;
 use crate::query::query_error::QueryError;
 use crate::query::relation_set::RelationSet;

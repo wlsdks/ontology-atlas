@@ -128,8 +128,10 @@ mod tests {
         );
         let pointer = slim_pointer(&plan);
         assert!(pointer.starts_with("# T\n\n> **Absorbed into the ontology-atlas vault.**"));
-        assert!(pointer
-            .contains("- **Git rules** \u{2192} `t-git-rules` (document \u{b7} role: policy)"));
+        assert!(
+            pointer
+                .contains("- **Git rules** \u{2192} `t-git-rules` (document \u{b7} role: policy)")
+        );
         assert!(pointer.contains("---\n\n## Notes\n\nplain\n\nmore\n"));
         assert!(
             !pointer.contains("Be kind."),

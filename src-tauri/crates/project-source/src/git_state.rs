@@ -8,7 +8,7 @@
 use std::path::Path;
 
 use confined_files::{EntryKind, ProbeFolder};
-use hardened_git::{run_git, GitInvocation};
+use hardened_git::{GitInvocation, run_git};
 use sha2::{Digest, Sha256};
 
 use crate::composed_name::composed;
@@ -315,15 +315,21 @@ mod tests {
         let entries = status_entries(status);
         let paths: Vec<&str> = entries.iter().map(|entry| entry.path.as_str()).collect();
         assert_eq!(paths, ["new.go", "gone.go", "fresh.go", "kept.go"]);
-        assert!(entries
-            .get(1)
-            .is_some_and(|entry| entry.lost && !entry.changed_in_work_tree));
-        assert!(entries
-            .get(2)
-            .is_some_and(|entry| entry.untracked && entry.changed_in_work_tree));
-        assert!(entries
-            .first()
-            .is_some_and(|entry| !entry.changed_in_work_tree));
+        assert!(
+            entries
+                .get(1)
+                .is_some_and(|entry| entry.lost && !entry.changed_in_work_tree)
+        );
+        assert!(
+            entries
+                .get(2)
+                .is_some_and(|entry| entry.untracked && entry.changed_in_work_tree)
+        );
+        assert!(
+            entries
+                .first()
+                .is_some_and(|entry| !entry.changed_in_work_tree)
+        );
     }
 
     #[test]

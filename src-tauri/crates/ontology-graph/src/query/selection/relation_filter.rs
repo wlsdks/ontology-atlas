@@ -3,7 +3,7 @@
 use serde::Serialize;
 
 use crate::compiled_graph::{Edge, Target};
-use crate::query::relation_set::{allowed, public_relation_type, RelationSet};
+use crate::query::relation_set::{RelationSet, allowed, public_relation_type};
 
 /// Whether a call's filters let `edge` through: its relation is in the set, and an edge to code
 /// or to a missing name is kept only when the call asked for those.

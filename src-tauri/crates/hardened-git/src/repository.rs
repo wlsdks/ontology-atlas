@@ -9,9 +9,9 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use crate::repo_path::RepoPath;
-use crate::runner::{run_git, GitInvocation, GitOutput, GitRunError};
-use crate::touch_history::{parse_touch_history, TouchedCommit};
-use crate::working_tree::{parse_working_tree, WorkingTree};
+use crate::runner::{GitInvocation, GitOutput, GitRunError, run_git};
+use crate::touch_history::{TouchedCommit, parse_touch_history};
+use crate::working_tree::{WorkingTree, parse_working_tree};
 
 /// One read's bound per stream.
 const MAX_READ_OUTPUT: usize = 4 * 1024 * 1024;

@@ -17,10 +17,10 @@ pub const fn index_dir_override_honoured() -> bool {
 }
 
 pub fn indexes_root() -> io::Result<PathBuf> {
-    if index_dir_override_honoured() {
-        if let Some(dir) = std::env::var_os(INDEX_DIR_OVERRIDE_ENV).filter(|dir| !dir.is_empty()) {
-            return Ok(PathBuf::from(dir));
-        }
+    if index_dir_override_honoured()
+        && let Some(dir) = std::env::var_os(INDEX_DIR_OVERRIDE_ENV).filter(|dir| !dir.is_empty())
+    {
+        return Ok(PathBuf::from(dir));
     }
     Ok(os_cache_dir()?.join(APP_IDENTIFIER).join(INDEXES_FOLDER))
 }

@@ -74,7 +74,7 @@ pub struct Collections {
     pub items: Vec<Item>,
 }
 
-#[allow(
+#[expect(
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
     reason = "the number was checked to be a whole number between zero and the largest safe integer"

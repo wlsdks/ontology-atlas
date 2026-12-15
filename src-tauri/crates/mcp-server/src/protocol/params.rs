@@ -17,7 +17,7 @@ use serde_json::value::RawValue;
 use super::capabilities::ClientCapabilities;
 use super::message::Params;
 use crate::arguments::Arguments;
-use crate::raw_json::{string_value, Kind};
+use crate::raw_json::{Kind, string_value};
 
 #[derive(Debug, Serialize)]
 struct Issue {
@@ -135,14 +135,14 @@ pub fn initialize(params: Option<&Params>) -> Result<Initialize, Issues> {
             let path = ["params", "clientInfo"];
             expect_string(&info, "name", &path, true, &mut issues);
             expect_string(&info, "title", &path, false, &mut issues);
-            if let Some(icons) = info.get("icons").copied() {
-                if Kind::of(icons) != Kind::Array {
-                    issues.push(
-                        "array",
-                        &["params", "clientInfo", "icons"],
-                        received(Some(icons)),
-                    );
-                }
+            if let Some(icons) = info.get("icons").copied()
+                && Kind::of(icons) != Kind::Array
+            {
+                issues.push(
+                    "array",
+                    &["params", "clientInfo", "icons"],
+                    received(Some(icons)),
+                );
             }
             expect_string(&info, "version", &path, true, &mut issues);
             expect_string(&info, "websiteUrl", &path, false, &mut issues);
@@ -201,10 +201,10 @@ pub fn tools_call(params: Option<&Params>) -> Result<ToolCall, Issues> {
     if let Some(task) = members.get("task").copied() {
         match members_of_object(Some(task)) {
             Some(task) => {
-                if let Some(ttl) = task.get("ttl").copied() {
-                    if Kind::of(ttl) != Kind::Number {
-                        issues.push("number", &["params", "task", "ttl"], received(Some(ttl)));
-                    }
+                if let Some(ttl) = task.get("ttl").copied()
+                    && Kind::of(ttl) != Kind::Number
+                {
+                    issues.push("number", &["params", "task", "ttl"], received(Some(ttl)));
                 }
             }
             None => issues.push("object", &["params", "task"], received(Some(task))),
@@ -212,10 +212,10 @@ pub fn tools_call(params: Option<&Params>) -> Result<ToolCall, Issues> {
     }
     expect_string(&members, "name", &["params"], true, &mut issues);
     let arguments = members.get("arguments").copied();
-    if let Some(raw) = arguments {
-        if Kind::of(raw) != Kind::Object {
-            issues.push("record", &["params", "arguments"], received(Some(raw)));
-        }
+    if let Some(raw) = arguments
+        && Kind::of(raw) != Kind::Object
+    {
+        issues.push("record", &["params", "arguments"], received(Some(raw)));
     }
     issues.into_result(|| ToolCall {
         name: members

@@ -4,7 +4,7 @@
 
 mod support;
 
-use ontology_graph::{compile, run_query, CompiledGraph, Operation, QueryRequest};
+use ontology_graph::{CompiledGraph, Operation, QueryRequest, compile, run_query};
 use support::{node, plant};
 
 const LONG: usize = 10_000;

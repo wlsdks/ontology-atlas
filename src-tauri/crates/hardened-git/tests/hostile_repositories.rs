@@ -8,8 +8,8 @@ mod support;
 use std::path::Path;
 use std::time::Duration;
 
-use hardened_git::{run_git, GitInvocation, GitOutput, GitRunError};
-use support::{commit_note, isolated_environment, new_repository, plain_git_lenient, TempDir};
+use hardened_git::{GitInvocation, GitOutput, GitRunError, run_git};
+use support::{TempDir, commit_note, isolated_environment, new_repository, plain_git_lenient};
 
 fn hardened(cwd: &Path, args: &[&str]) -> GitOutput {
     let owned: Vec<String> = args.iter().map(ToString::to_string).collect();
@@ -510,8 +510,8 @@ fn standard_input_reaches_git_and_is_then_closed() {
 /// plants a config the read cannot hold; it needs no shell and runs on every platform.
 #[test]
 fn a_config_read_that_reaches_its_limit_is_refused_not_trusted() {
-    use hardened_git::discover_config_overrides_with_limit;
     use hardened_git::HardeningError;
+    use hardened_git::discover_config_overrides_with_limit;
 
     let base = TempDir::new("config-limit");
     let repo = new_repository(&base, "repo");

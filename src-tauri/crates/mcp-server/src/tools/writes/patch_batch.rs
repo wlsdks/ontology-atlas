@@ -6,7 +6,7 @@
 use confined_files::ConfinedPath;
 use vault_edit::Setting;
 
-use super::answer_fields::{output, Fields};
+use super::answer_fields::{Fields, output};
 use super::concept_effect::effect;
 use super::expected_mtime::modified_ms;
 use super::object_checks::{allowed_keys, has_key, member, non_blank, plain_object};
@@ -60,7 +60,7 @@ fn check_patch(members: &[(String, Setting)], label: &str) -> Result<Patch, Tool
             return Err(ToolError::invalid(format!(
                 "{} must be a non-negative finite number.",
                 at("expected_mtime")
-            )))
+            )));
         }
     };
     if !has_key(members, "frontmatter") && !has_key(members, "body") {
@@ -82,7 +82,7 @@ fn check_patch(members: &[(String, Setting)], label: &str) -> Result<Patch, Tool
             return Err(ToolError::invalid(format!(
                 "{} must be a string.",
                 at("body")
-            )))
+            )));
         }
     };
     check_title(&keys)?;

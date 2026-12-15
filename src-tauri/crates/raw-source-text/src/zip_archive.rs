@@ -9,7 +9,7 @@
 
 use std::collections::HashMap;
 
-use miniz_oxide::inflate::{decompress_to_vec_with_limit, TINFLStatus};
+use miniz_oxide::inflate::{TINFLStatus, decompress_to_vec_with_limit};
 
 use crate::read_units::Checksums;
 
@@ -41,7 +41,9 @@ pub enum ArchiveFault {
     UnsupportedMethod { name: String, method: u16 },
     #[error("the entry `{name}` is stored in ZIP64 form, which is not supported")]
     Zip64 { name: String },
-    #[error("the entry `{name}` would take this read past the file's {file_bytes} bytes: its data overlaps an entry already read")]
+    #[error(
+        "the entry `{name}` would take this read past the file's {file_bytes} bytes: its data overlaps an entry already read"
+    )]
     Overlap { name: String, file_bytes: usize },
     #[error("the entry `{name}` inflates past the {declared} bytes it declares")]
     InflatesPastDeclared { name: String, declared: usize },
@@ -55,7 +57,9 @@ pub enum ArchiveFault {
     WrongChecksum { name: String },
     #[error("the entry `{name}` cannot be inflated")]
     NotDeflate { name: String },
-    #[error("the entry `{name}` would take this read past {UNPACK_BUDGET_BYTES} unpacked bytes, the most one read unpacks")]
+    #[error(
+        "the entry `{name}` would take this read past {UNPACK_BUDGET_BYTES} unpacked bytes, the most one read unpacks"
+    )]
     PastUnpackBudget { name: String },
 }
 
@@ -69,7 +73,7 @@ struct EntryRecord {
 }
 
 /// The CRC-32 of each byte alone, for [`crc32`].
-#[allow(
+#[expect(
     clippy::indexing_slicing,
     reason = "run by the compiler, where an index outside the table does not build"
 )]
@@ -218,7 +222,7 @@ impl<'a> ZipArchive<'a> {
                 return Err(ArchiveFault::UnsupportedMethod {
                     name: name.to_string(),
                     method,
-                })
+                });
             }
         };
         if unpacked.len() > self.unpack_left {

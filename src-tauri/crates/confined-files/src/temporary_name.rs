@@ -192,15 +192,17 @@ mod tests {
                 assert_eq!(is_atlas_temporary(name), expected, "{name}");
             }
         }
-        assert!(cases["temporary"]
-            .as_array()
-            .unwrap()
-            .contains(&serde_json::json!(atomic_temporary_name(
-                ".mcp.json",
-                1,
-                1,
-                1
-            ))));
+        assert!(
+            cases["temporary"]
+                .as_array()
+                .unwrap()
+                .contains(&serde_json::json!(atomic_temporary_name(
+                    ".mcp.json",
+                    1,
+                    1,
+                    1
+                )))
+        );
     }
 
     /// A person may name a file after the marker; only the writers' exact shapes are Atlas's.

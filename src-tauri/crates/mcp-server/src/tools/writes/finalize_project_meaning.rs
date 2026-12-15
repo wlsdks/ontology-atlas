@@ -11,20 +11,20 @@ use std::collections::HashMap;
 use std::sync::LazyLock;
 
 use build_depth::{
-    competency_depth_refusals, measure_build_depth, not_mapped_lines_refusal, BuildDepthInput,
+    BuildDepthInput, competency_depth_refusals, measure_build_depth, not_mapped_lines_refusal,
 };
 use confined_files::{ModifiedTime, SourceFiles};
 use meaning_findings::WITNESS_TEXT_MAX_BYTES;
 use project_meaning::{
-    finalize_meaning_receipt, parse_competency_markdown, read_meaning_assessment,
-    render_competency_answers, structure_readiness, unresolved_competency_rows,
-    with_competency_section, AnswerRow, AnswerStatus, AssessedProject, Assessment, CompetencyBlock,
-    Inventory, QuestionRow, ReceiptSubject, SourceFacts, UnresolvedRow, ValidationCounts,
-    COMPETENCY_CONTRACT, COMPETENCY_EVALUATOR, QUESTIONS,
+    AnswerRow, AnswerStatus, AssessedProject, Assessment, COMPETENCY_CONTRACT,
+    COMPETENCY_EVALUATOR, CompetencyBlock, Inventory, QUESTIONS, QuestionRow, ReceiptSubject,
+    SourceFacts, UnresolvedRow, ValidationCounts, finalize_meaning_receipt,
+    parse_competency_markdown, read_meaning_assessment, render_competency_answers,
+    structure_readiness, unresolved_competency_rows, with_competency_section,
 };
 use project_source::{
-    read_source_bindings, write_source_binding, BindingsRead, OrderedJson, SourceReceipt,
-    WitnessClaim,
+    BindingsRead, OrderedJson, SourceReceipt, WitnessClaim, read_source_bindings,
+    write_source_binding,
 };
 use regex::Regex;
 use repository_survey::Survey;
@@ -33,7 +33,7 @@ use source_reads::ReadsUnder;
 use vault_document::LoadedDocument;
 
 use super::concept_effect::effect;
-use super::connect_project_source::{binding_failure, measure_source, Measured};
+use super::connect_project_source::{Measured, binding_failure, measure_source};
 use super::expected_mtime::{modified_ms, require_current};
 use super::patch_document::patch_document;
 use super::plain_refusal::plain_refusal;
@@ -402,7 +402,7 @@ fn replaced_body_documents(
         .collect()
 }
 
-#[allow(
+#[expect(
     clippy::too_many_lines,
     reason = "one ordered flow: every refusal precedes the first write"
 )]
@@ -479,12 +479,12 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
             return Err(plain_refusal(format!(
                 "{TOOL} blocked: current project witness inventory is unavailable ({}).",
                 unavailable.reason()
-            )))
+            )));
         }
         (None, Ok(_)) => {
             return Err(plain_refusal(format!(
                 "{TOOL} blocked: current project witness inventory is unavailable (invalid_graph_hash)."
-            )))
+            )));
         }
     };
     let Some(graph_hash) = context.graph_hash.clone() else {
@@ -529,7 +529,7 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
                     return Err(plain_refusal(format!(
                         "{TOOL} blocked: the measured witness inventory is unavailable ({}).",
                         unavailable.reason()
-                    )))
+                    )));
                 }
             }
         }
@@ -628,7 +628,7 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
             project_meaning_context(call, &graph, after.documents(), &slug, Some(&stored_body));
         let source = SourceFacts::of_view(&fresh.view);
         let inventory = fresh.inventory.as_ref().ok();
-        let assessment = read_meaning_assessment(
+        read_meaning_assessment(
             vault,
             &AssessedProject {
                 project_slug: &slug,
@@ -638,8 +638,7 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
                 source: &source,
                 inventory,
             },
-        );
-        assessment
+        )
     } else {
         let source = SourceFacts::of_view(&context.view);
         read_meaning_assessment(

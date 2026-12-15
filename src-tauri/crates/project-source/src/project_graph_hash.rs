@@ -9,8 +9,8 @@
 use answer_format::utf16;
 use answer_format::whitespace::trim;
 use serde::Serialize;
-use vault_document::frontmatter::Frontmatter;
 use vault_document::LoadedDocument;
+use vault_document::frontmatter::Frontmatter;
 
 fn non_blank(frontmatter: &Frontmatter, key: &str) -> Option<String> {
     frontmatter

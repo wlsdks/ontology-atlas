@@ -9,8 +9,8 @@ use std::path::Path;
 use confined_files::{EntryKind, SourceFiles};
 
 use crate::config_json::Json;
-use crate::path_facts::{resolve_below, PathFacts};
-use crate::source_walk::{walk_sorted, Flow, IgnoredNames, WalkLimits};
+use crate::path_facts::{PathFacts, resolve_below};
+use crate::source_walk::{Flow, IgnoredNames, WalkLimits, walk_sorted};
 
 const DISCOVERY_MAX_ENTRIES: usize = 10_000;
 const PACKAGE_LIMIT: usize = 500;
@@ -102,13 +102,12 @@ pub fn discover_workspace_packages(
         patterns.iter().partition(|pattern| !pattern.exclude);
     let mut candidates = package_directories(facts, ignore);
     for declaration in &included {
-        if let Some(literal) = declared_literal_package(facts, ignore, &declaration.text) {
-            if !candidates
+        if let Some(literal) = declared_literal_package(facts, ignore, &declaration.text)
+            && !candidates
                 .iter()
                 .any(|candidate| candidate.path == literal.path)
-            {
-                candidates.push(literal);
-            }
+        {
+            candidates.push(literal);
         }
     }
     let mut budget = MatchBudget::of(PATTERN_MATCH_STATE_LIMIT);
@@ -206,12 +205,12 @@ fn read_declarations(facts: &PathFacts<'_>) -> (bool, Vec<Pattern>, Vec<(String,
         }
     }
     let package = facts.root().join("package.json");
-    if facts.kind(&package).is_some() {
-        if let Some(patterns) = read_node_patterns(facts.files(), &package, &mut skipped) {
-            has_declaration = true;
-            for pattern in patterns {
-                raw.push((pattern, "package.json#workspaces"));
-            }
+    if facts.kind(&package).is_some()
+        && let Some(patterns) = read_node_patterns(facts.files(), &package, &mut skipped)
+    {
+        has_declaration = true;
+        for pattern in patterns {
+            raw.push((pattern, "package.json#workspaces"));
         }
     }
     if raw.len() > PATTERN_LIMIT {

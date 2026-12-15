@@ -3,20 +3,20 @@
 use super::prepare::{PrepareProgress, PreparingGuard};
 use super::writer::{StoreWriter, WriteError};
 use super::{
-    count_held_changes, deletion_count, now_ms, open_model_writer, set_aside_if_damaged, Model,
-    META_RULE_CHANGED, VECTORS,
+    META_RULE_CHANGED, Model, VECTORS, count_held_changes, deletion_count, now_ms,
+    open_model_writer, set_aside_if_damaged,
 };
 use crate::lifecycle::{
-    clear_meta, delete_locked, holds_index, is_index_folder, open_store_reader, read_meta,
-    retire_file, write_meta, WriterLock, META_LAST_USED_MS,
+    META_LAST_USED_MS, WriterLock, clear_meta, delete_locked, holds_index, is_index_folder,
+    open_store_reader, read_meta, retire_file, write_meta,
 };
 use crate::passage::{self, Passage};
-use crate::stamps::{now_ns, sha256, Sha, Volume};
+use crate::stamps::{Sha, Volume, now_ns, sha256};
 use crate::{
-    canonical_vault_root, confine, index_dir, lock_index_dir, read_hashing, stamp_pass,
-    worker_count, Error, Result, Stamp, Work, TEXT_CAP_BYTES,
+    Error, Result, Stamp, TEXT_CAP_BYTES, Work, canonical_vault_root, confine, index_dir,
+    lock_index_dir, read_hashing, stamp_pass, worker_count,
 };
-use rusqlite::{params, Connection, OptionalExtension};
+use rusqlite::{Connection, OptionalExtension, params};
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeSet, HashSet};
 use std::path::{Path, PathBuf};

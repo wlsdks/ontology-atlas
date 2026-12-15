@@ -1,7 +1,7 @@
 //! What a call keeps of the files it read, and what makes it read them again. Each case plants a
 //! vault, calls `LoadedVault::load` and changes the disk between calls.
 
-#![allow(
+#![expect(
     clippy::disallowed_methods,
     clippy::disallowed_types,
     reason = "these tests plant and change the files of a temporary vault, which the reads then see"

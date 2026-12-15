@@ -79,6 +79,7 @@ pub fn note_text(kind: Kind, locale: &str) -> Option<NoteText> {
 }
 
 /// A YAML scalar that reads back as `value`: plain when it can be, else double-quoted.
+#[cfg(target_os = "macos")]
 fn yaml_scalar(value: &str) -> String {
     let plain = !value.is_empty()
         && !value.contains(": ")
@@ -95,6 +96,7 @@ fn yaml_scalar(value: &str) -> String {
 
 /// The note's bytes: frontmatter with `name`, `description` and `metadata.type: feedback`, a blank
 /// line, the body.
+#[cfg(target_os = "macos")]
 pub fn note_contents(text: &NoteText) -> String {
     format!(
         "---\nname: {}\ndescription: {}\nmetadata:\n  type: feedback\n---\n\n{}\n",
@@ -115,6 +117,7 @@ pub fn index_line(kind: Kind, text: &NoteText) -> String {
 }
 
 /// What appending `line` to `index` adds: a line ending first when the index lacks its last one.
+#[cfg(target_os = "macos")]
 pub fn appended(index: &[u8], line: &str) -> Vec<u8> {
     let mut out = Vec::with_capacity(line.len() + 2);
     if !index.is_empty() && !index.ends_with(b"\n") {

@@ -329,7 +329,7 @@ fn four_kinds_rank_by_net_share_and_three_show() {
     assert_eq!(long_call.problem.minutes, Some(3.0 + 6.0));
     let wide = &found.proposals[2];
     assert_eq!(wide.problem.calls, Some(95));
-    let (showing_now, more) = shown(&found, &[]);
+    let (showing_now, more) = shown(&found.proposals, &[]);
     assert_eq!(showing_now.len(), 3);
     assert_eq!(more, 1);
 }
@@ -403,11 +403,18 @@ fn not_now_returns_at_half_again_a_second_doubles_the_bar_and_never_stops() {
     let net = found.proposals[0].net_share;
     let not_now = dismiss(Kind::LongSession, DismissMode::NotNow, NOW, net, &[]);
     assert_eq!(not_now.bar, Some(1.5 * net));
-    assert!(shown(&found, std::slice::from_ref(&not_now)).0.is_empty());
+    assert!(shown(&found.proposals, std::slice::from_ref(&not_now))
+        .0
+        .is_empty());
 
     let mut grown = found.clone();
     grown.proposals[0].net_share = 1.5 * net;
-    assert_eq!(shown(&grown, std::slice::from_ref(&not_now)).0.len(), 1);
+    assert_eq!(
+        shown(&grown.proposals, std::slice::from_ref(&not_now))
+            .0
+            .len(),
+        1
+    );
 
     let second = dismiss(
         Kind::LongSession,
@@ -422,8 +429,12 @@ fn not_now_returns_at_half_again_a_second_doubles_the_bar_and_never_stops() {
     assert_eq!(never.bar, None);
     let mut huge = found.clone();
     huge.proposals[0].net_share = 1.0;
-    assert!(shown(&huge, &[never]).0.is_empty());
-    assert_eq!(shown(&huge, &[]).0.len(), 1, "Restore removes the entry");
+    assert!(shown(&huge.proposals, &[never]).0.is_empty());
+    assert_eq!(
+        shown(&huge.proposals, &[]).0.len(),
+        1,
+        "Restore removes the entry"
+    );
 }
 
 #[test]

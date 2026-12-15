@@ -18,11 +18,11 @@ use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use serde::Serialize;
 
-use crate::content_store::{content_hash, ContentStore};
-use crate::conversation_record::{changed_files, ConversationRecord, GroupFile, WriteGroup};
+use crate::content_store::{ContentStore, content_hash};
+use crate::conversation_record::{ConversationRecord, GroupFile, WriteGroup, changed_files};
 use crate::durable_write::{sweep_partials, write_durably};
 use crate::undo_error::UndoError;
-use crate::vault_scan::{current_hash, current_version, scan, tracks, ScanCost, VaultScan};
+use crate::vault_scan::{ScanCost, VaultScan, current_hash, current_version, scan, tracks};
 use crate::vault_writer::VaultWriter;
 
 /// How long a conversation's record is kept after its last change. A count would not do: a mapping
@@ -916,11 +916,13 @@ impl UndoStore {
             .read_record(conversation_id)?
             .ok_or(UndoError::UnknownConversation)?;
         let targets: Vec<usize> = match group_id {
-            Some(id) => vec![record
-                .groups
-                .iter()
-                .position(|group| group.id == id)
-                .ok_or(UndoError::UnknownGroup)?],
+            Some(id) => vec![
+                record
+                    .groups
+                    .iter()
+                    .position(|group| group.id == id)
+                    .ok_or(UndoError::UnknownGroup)?,
+            ],
             None => (0..record.groups.len()).rev().collect(),
         };
         self.load_scan(&mut state);

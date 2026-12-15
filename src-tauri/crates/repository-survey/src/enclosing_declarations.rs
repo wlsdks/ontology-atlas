@@ -289,7 +289,9 @@ mod tests {
     #[test]
     fn a_rust_line_sits_in_the_last_function_head_and_a_test_attribute_is_remembered() {
         let found = enclosing_declarations(
-            &lines("impl Pump {\n    #[test]\n    fn drains() {\n        body();\n    }\n}\nfn free() {}"),
+            &lines(
+                "impl Pump {\n    #[test]\n    fn drains() {\n        body();\n    }\n}\nfn free() {}",
+            ),
             OperatorLanguage::Rust,
         );
         assert_eq!(name_at(&found, 0), None);
@@ -316,7 +318,9 @@ mod tests {
     #[test]
     fn a_script_helper_closed_above_a_line_is_not_that_lines_function() {
         let found = enclosing_declarations(
-            &lines("function helper() {\n  a();\n}\nsetInterval(tick, 5);\nclass Svc {\n  start() {\n    go();\n  }\n}"),
+            &lines(
+                "function helper() {\n  a();\n}\nsetInterval(tick, 5);\nclass Svc {\n  start() {\n    go();\n  }\n}",
+            ),
             OperatorLanguage::Script,
         );
         assert_eq!(name_at(&found, 1).as_deref(), Some("helper"));

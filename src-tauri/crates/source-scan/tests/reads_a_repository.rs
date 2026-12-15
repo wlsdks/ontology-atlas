@@ -1,21 +1,15 @@
 //! The staleness reads against a real repository: how many paths one walk dates, and how much one
 //! call reads. The rules over a parsed history are unit tests in `src/path_dating.rs`.
 
-#![allow(
-    clippy::disallowed_methods,
-    clippy::indexing_slicing,
-    reason = "these tests plant the files a repository holds and read results by position"
-)]
-
 mod support;
 
 use confined_files::ReadBudget;
 use hardened_git::{RepoPath, Repository};
 use source_scan::{
-    date_paths, read_evidence_pairs, Dating, EvidenceFiles, EvidenceRequest, WantedPath,
-    DATING_WINDOW_COMMITS, MAX_DATED_PATHS,
+    DATING_WINDOW_COMMITS, Dating, EvidenceFiles, EvidenceRequest, MAX_DATED_PATHS, WantedPath,
+    date_paths, read_evidence_pairs,
 };
-use support::{commit_all, write, Scratch};
+use support::{Scratch, commit_all, write};
 
 /// Stands in for a working tree with nothing in it, so only the committed side is measured.
 struct NothingOnDisk;
@@ -127,8 +121,8 @@ impl EvidenceFiles for NamesWhatItIsAsked {
 }
 
 #[test]
-fn a_package_below_the_top_reads_its_committed_file_by_the_full_name_and_its_working_file_by_the_short_one(
-) {
+fn a_package_below_the_top_reads_its_committed_file_by_the_full_name_and_its_working_file_by_the_short_one()
+ {
     let scratch = Scratch::new("package-below-the-top");
     let repo = scratch.repository("repo");
     write(&repo, "pkg/a.ts", "export const a = 1;\n");

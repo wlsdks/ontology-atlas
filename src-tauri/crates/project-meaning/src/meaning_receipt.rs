@@ -8,20 +8,20 @@
 use std::path::Path;
 
 use answer_format::collation::compare_text;
-use confined_files::{sha256_hex, Revision, SidecarError, VaultSidecar};
+use confined_files::{Revision, SidecarError, VaultSidecar, sha256_hex};
 use serde::Serialize;
 use serde_json::Value;
 
 use crate::competency_markdown::parse_competency_markdown;
 use crate::meaning_assessment::{
-    derive_meaning_assessment, Assessment, AssessmentInput, CompetencyBlock, QuestionRow,
-    SourceFacts,
+    Assessment, AssessmentInput, CompetencyBlock, QuestionRow, SourceFacts,
+    derive_meaning_assessment,
 };
 use crate::meaning_inventory::Inventory;
 use crate::meaning_questions::{COMPETENCY_CONTRACT, COMPETENCY_EVALUATOR, RECEIPT_VERSION};
 use crate::stored_name_shapes::{
-    pattern, safe_graph_hash, safe_measured_at, safe_opaque, safe_vault_slug,
-    PROJECT_SLUG_MAX_UNITS,
+    PROJECT_SLUG_MAX_UNITS, pattern, safe_graph_hash, safe_measured_at, safe_opaque,
+    safe_vault_slug,
 };
 
 pub const MEANING_STATE_RELATIVE_PATH: &str = ".ontology-atlas/project-meaning.json";
@@ -147,13 +147,13 @@ fn snapshot(vault: &Path) -> Snapshot {
             return Snapshot {
                 read: StateRead::UnsafePath(unsafe_path.to_string()),
                 revision: None,
-            }
+            };
         }
         Err(_) => {
             return Snapshot {
                 read: StateRead::Malformed,
                 revision: None,
-            }
+            };
         }
     };
     let Some(stored) = stored else {
@@ -210,7 +210,7 @@ pub fn finalize_meaning_receipt(
     let retained = match existing.read {
         StateRead::UnsafePath(message) => return Err(ReceiptWriteFailure(message)),
         StateRead::Malformed => {
-            return Err(failure("Existing project meaning receipt is malformed"))
+            return Err(failure("Existing project meaning receipt is malformed"));
         }
         StateRead::Missing => Vec::new(),
         StateRead::Current(receipts) => receipts,
@@ -285,7 +285,7 @@ pub fn read_meaning_assessment(vault: &Path, project: &AssessedProject<'_>) -> A
     };
     let receipts = match snapshot(vault).read {
         StateRead::UnsafePath(_) | StateRead::Malformed => {
-            return judge(Some(&broken_competency(project)))
+            return judge(Some(&broken_competency(project)));
         }
         StateRead::Missing => Vec::new(),
         StateRead::Current(receipts) => receipts,
@@ -323,7 +323,7 @@ pub fn read_meaning_assessment(vault: &Path, project: &AssessedProject<'_>) -> A
 }
 
 #[cfg(test)]
-#[allow(
+#[expect(
     clippy::disallowed_methods,
     reason = "a test builds its folders with the standard library"
 )]

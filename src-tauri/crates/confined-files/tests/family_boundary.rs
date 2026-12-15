@@ -24,7 +24,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 /// Crates that may name the standard library's disk and process items: the two this rule
 /// protects, the app's index crate, which carries its own confinement
@@ -560,7 +560,10 @@ const PLANTED: [(&str, &str); 11] = [
         "pub fn f() { let _ = std::process::Command::new(\"git\").status(); }\n",
     ),
     // The file is `elsewhere/io.rs`, included by a `#[path]` module in `lib.rs`.
-    ("path_module", "#[path = \"elsewhere/io.rs\"]\npub mod io_elsewhere;\n"),
+    (
+        "path_module",
+        "#[path = \"elsewhere/io.rs\"]\npub mod io_elsewhere;\n",
+    ),
     (
         "xml_reader_file",
         "pub fn f(p: &str) -> bool { quick_xml::Reader::from_file(p).is_ok() }\n",

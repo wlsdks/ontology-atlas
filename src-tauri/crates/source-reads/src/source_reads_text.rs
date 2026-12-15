@@ -4,7 +4,7 @@
 //! under its own cite, then the family, deciding, cut and next lines. Names and paths are escaped
 //! (`repo_text`); code sits inside a fence no line of it can close.
 
-use repository_survey::{repo_text, SURVEY_RESPONSE_CHARS};
+use repository_survey::{SURVEY_RESPONSE_CHARS, repo_text};
 
 use crate::read_one::outline_line;
 use crate::refusal_reason::RefusalReason;

@@ -31,12 +31,12 @@ impl<'de> Visitor<'de> for SettingVisitor {
         Ok(Setting::Bool(value))
     }
 
-    #[allow(clippy::cast_precision_loss, reason = "JavaScript numbers are doubles")]
+    #[expect(clippy::cast_precision_loss, reason = "JavaScript numbers are doubles")]
     fn visit_i64<E: de::Error>(self, value: i64) -> Result<Setting, E> {
         Ok(Setting::Number(value as f64))
     }
 
-    #[allow(clippy::cast_precision_loss, reason = "JavaScript numbers are doubles")]
+    #[expect(clippy::cast_precision_loss, reason = "JavaScript numbers are doubles")]
     fn visit_u64<E: de::Error>(self, value: u64) -> Result<Setting, E> {
         Ok(Setting::Number(value as f64))
     }

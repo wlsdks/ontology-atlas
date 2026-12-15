@@ -41,10 +41,10 @@ fn declared_slug(document: &LoadedDocument) -> Option<&str> {
 fn identities(document: &LoadedDocument) -> Vec<&str> {
     let frontmatter = document.frontmatter();
     let mut identities: Vec<&str> = Vec::new();
-    if let Some(uid) = frontmatter.get("uid") {
-        if node_uid_issue(Some(uid)).is_none() {
-            identities.extend(uid.as_text());
-        }
+    if let Some(uid) = frontmatter.get("uid")
+        && node_uid_issue(Some(uid)).is_none()
+    {
+        identities.extend(uid.as_text());
     }
     for merged in frontmatter.list("merged_uids").unwrap_or_default() {
         if node_uid_issue(Some(&crate::frontmatter::Value::Text(merged.clone()))).is_none() {

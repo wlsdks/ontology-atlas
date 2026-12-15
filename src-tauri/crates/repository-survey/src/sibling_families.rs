@@ -8,7 +8,7 @@ use std::collections::HashMap;
 use indexmap::IndexMap;
 
 use crate::ability_row::{AbilityKind, AbilityRow};
-use crate::declaration_index::{is_operation, DeclarationIndex};
+use crate::declaration_index::{DeclarationIndex, is_operation};
 use crate::name_key::name_key;
 
 /// Package and barrel files hold no operation of their own.

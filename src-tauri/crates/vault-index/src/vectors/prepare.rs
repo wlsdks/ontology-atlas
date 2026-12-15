@@ -1,19 +1,19 @@
 //! Sending planned passages to the embedding function and storing what comes back, one batch at
 //! a time.
 
-use super::plan::{read_passages, Plan};
-use super::quantize::{check_vectors, Quantized, Refusal};
+use super::plan::{Plan, read_passages};
+use super::quantize::{Quantized, Refusal, check_vectors};
 use super::writer::WriteError;
-use super::{now_ms, set_aside_if_damaged, META_COMPLETED};
-use crate::lifecycle::{clear_meta, write_meta, META_WRITING};
-use crate::stamps::Sha;
+use super::{META_COMPLETED, now_ms, set_aside_if_damaged};
 use crate::Error;
+use crate::lifecycle::{META_WRITING, clear_meta, write_meta};
+use crate::stamps::Sha;
 use rusqlite::params;
 use std::collections::VecDeque;
 use std::io;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
 /// The embedding client's limits for one request.
 pub const MAX_BATCH_PASSAGES: usize = 32;

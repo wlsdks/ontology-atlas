@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use crate::import_edges::{Findings, ImportKind, UnresolvedReason};
 use crate::path_facts::PathFacts;
 use crate::python_imports::PythonImport;
-use crate::source_walk::{list_sorted, IgnoredNames};
+use crate::source_walk::{IgnoredNames, list_sorted};
 
 /// Packages at the root of a repository that has no source folder: folders with an
 /// `__init__.py`, other than tests and anything hidden or ignored.
@@ -37,10 +37,10 @@ impl<'facts, 'files> PythonResolver<'facts, 'files> {
     pub fn new(facts: &'facts PathFacts<'files>, source_folders: &[String]) -> Self {
         let mut first_segments: Vec<&str> = Vec::new();
         for folder in source_folders {
-            if let Some(first) = folder.split(['/', '\\']).find(|part| !part.is_empty()) {
-                if !first_segments.contains(&first) {
-                    first_segments.push(first);
-                }
+            if let Some(first) = folder.split(['/', '\\']).find(|part| !part.is_empty())
+                && !first_segments.contains(&first)
+            {
+                first_segments.push(first);
             }
         }
         let mut search_roots = vec![facts.root().to_path_buf()];
