@@ -6,11 +6,11 @@ import { modeCopyKey } from '@/features/acp-session';
 import { badgeClass } from '@/shared/ui/badge-class';
 import { cn } from '@/shared/lib/cn';
 import { Chip, IconButton, Select } from '@/shared/ui';
-import { controlClass } from '@/shared/ui/control-class';
+import { CHAT_SEND_BUTTON_CLASS } from '@/shared/ui/agent-dock/chat-composer-card';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { Tooltip, TooltipProvider } from '@/shared/ui/hints/tooltip';
 
-import { composerStatusLive, workingShimmer } from '../../working-ink';
+import { composerStatusLive, workingShimmer } from '@/shared/lib/agent-chat/working-ink';
 import { PICKER_MAX_WIDTH_CLASS, PICKER_MIN_WIDTH_CLASS } from '../chat-panel-class-names';
 import type { ChatT, FooterStatus, SessionState } from '../chat-panel-props';
 
@@ -280,13 +280,7 @@ export function ComposerFooter({
             data-testid="acp-chat-send"
             disabled={sendDisabled}
             onClick={onSend}
-            className={controlClass({
-
-              shape: 'pill',
-              size: 'md',
-              tone: 'onAccent',
-              className: 'w-8 justify-center px-0',
-            })}
+            className={CHAT_SEND_BUTTON_CLASS}
           >
             <ArrowUp size={ICON_SIZE.md} aria-hidden />
           </button>

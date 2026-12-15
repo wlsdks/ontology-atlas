@@ -1,17 +1,7 @@
 {
   "title": "Agent",
-  "subtitle": "Look at the map together and fix your document folder",
   "close": "Close panel",
-  "you": "You:",
-  "send": "Send",
-  "stop": "Stop",
-  "placeholder": "Keep going…",
-  "placeholderFirst": "Write what you want done",
-  "thinking": "Thinking",
-  "thinkingSeconds": "Thinking · {seconds}s",
   "unsupported": "This answer was made without reading the folder. Do not take it as fact.",
-  "charsLabel": "{chars, plural, one {# char} other {# chars}}",
-  "footer": "{provider} · {rounds} recorded",
   "boundary": "Here the agent reads your document folder and the code repository it belongs to, and writes only the folder's Markdown. It cannot run commands; work that needs them is better done by the AI in your own terminal.",
   "handoffSummary": "Continue in your terminal",
   "handoffNote": "Copy this and paste it into your own terminal. You run it: this app never types commands for you.",
@@ -20,17 +10,17 @@
   "provider": {
     "anthropic": "Anthropic",
     "openai": "OpenAI",
-    "gemini": "Gemini",
+    "gemini": "Google Gemini",
     "local": "Local runner"
   },
   "screenContext": {
-    "lookingAt": "On screen: looking at {title}",
+    "lookingAt": "On screen: {title}",
     "wholeMap": "On screen: the whole map"
   },
   "scope": {
     "title": "Before anything is sent",
     "body": "In this conversation the agent uses the tools Claude Code and Codex use: it reads your document folder and the code repository it belongs to, and writes the folder's Markdown. What each tool returns goes to {provider} ({host}) with the next request: document text, the code it reads, and folder paths on this computer.",
-    "liveRows": "Every read shows up as its own line here, with how many characters went out.",
+    "liveRows": "Every read shows up as its own line here, and each answer ends with how many characters went out.",
     "recorded": "Every round trip is recorded in {path}, with each tool reply it carried.",
     "accept": "Got it",
     "cancel": "Not now",
@@ -42,7 +32,7 @@
   },
   "notice": {
     "roundCap": "That is as far as I will go: wrapping up.",
-    "aborted": "Stopped here.",
+    "aborted": "Stopped. Nothing more was sent.",
     "networkFailed": "The connection failed.",
     "timedOut": "The model did not answer within the time limit. Narrow the question or try a faster model.",
     "rateLimited": "You have hit the rate limit for now. Try again shortly.",
@@ -57,36 +47,27 @@
   "degraded": {
     "noVaultTitle": "Open a document folder first",
     "noVaultBody": "The agent works in the folder you have open. Pick a folder and this picks up right here.",
-    "noKeyTitle": "Connect a coding agent to ask about this map",
-    "noKeyBody": "If you use Claude Code or Codex, connect it and it answers here with no key. Without one, add an AI service key once; it stays in this computer's keychain.",
     "noVaultAction": "Open a document folder",
-    "noKeyConnectAction": "Connect {agent}",
-    "noKeyAction": "Add a key instead"
+    "noKeyConnectAction": "Connect {agent}"
   },
   "locked": {
     "examplesTitle": "What you can ask for",
     "consentPromise": "Edits apply as the agent makes them, and you can undo each one. Turn on Ask before every write to approve each edit first."
   },
-  "sessionSummary": "This conversation: {concepts, plural, one {# concept} other {# concepts}} · {relations, plural, one {# link} other {# links}}",
   "firstWords": {
-    "title": "Where would you like to start?",
-    "hint": "Tap one and the sentence lands in the box below. Edit it before sending",
     "missingDefinition": "Nobody has written down what \"{title}\" means. Draft it for me",
     "missingDomain": "\"{title}\" is not filed under any group yet. Find where it belongs",
     "missingRelations": "Check whether \"{title}\" is missing any links",
     "codeChanged": "Check whether \"{title}\" is still right after {path} changed",
     "codeGone": "The file \"{title}\" rests on, {path}, is no longer there. Find where it went",
     "mapReview": "What looks most wrong on this map right now?",
-    "emptyVault": "This folder is still empty. Help me work out what this product is first"
+    "emptyVault": "This folder is still empty. Help me work out what this product is first",
+    "heading": "Where would you like to start? · a press puts it in the box"
   },
   "nextStep": {
     "title": "One next step"
   },
-  "retry": {
-    "title": "Try again"
-  },
   "uncited": "Read this turn:",
-  "footerDetail": "{chars, plural, one {# character was} other {# characters were}} exchanged this turn. Most of it is instructions you never see.",
   "reground": {
     "title": "Stopped at attempt {round} of {cap}. Have it re-read this folder and answer again"
   },
@@ -106,8 +87,81 @@
   },
   "construction": {
     "action": "Build from code",
-    "boundary": "Asks the agent to map the connected code in this conversation; each change is listed and can be undone.",
-    "noCode": "Build from code needs a code folder connected to this folder. Keep this folder inside your project as atlas/, or connect the code from the project on the map.",
+    "boundary": "Sends the connected code's structure and the files it reads to {destination}, in up to {cap} requests. Each change is listed and can be undone.",
     "request": "Build the map from the connected code. Survey it with analyze_repo_structure, add the concepts and relations it shows with add_concepts and add_relations, then run validate_vault, connect_project_source and finalize_project_meaning."
+  },
+  "connection": {
+    "badgeKey": "API key",
+    "badgeLocal": "Local model",
+    "badgeAddress": "By address",
+    "noteKey": "What it reads goes to {host} with your key. Each request is logged in this folder.",
+    "noteLocal": "What it reads goes to {host} on this computer and no further. Each request is logged in this folder.",
+    "noteAddress": "What it reads goes to {host}, off this computer. Each request is logged in this folder.",
+    "log": "Log",
+    "noneName": "Not connected",
+    "noneNote": "Nothing is sent until you choose who answers."
+  },
+  "choose": {
+    "heading": "Choose who answers here",
+    "found": "Found",
+    "agentFound": "Found on this computer. Answers here with no key.",
+    "agentNotFound": "Answers here with no key, on the account you use in your terminal.",
+    "key": "Add an API key",
+    "keyLine": "Anthropic, OpenAI or Gemini. The key stays in this computer's keychain.",
+    "local": "Use a local model",
+    "localLine": "A model server on this computer, such as Ollama. What the agent reads stays here."
+  },
+  "more": {
+    "label": "More"
+  },
+  "toolRow": {
+    "waits": "waits for you",
+    "more": "{names} and {count, number} more",
+    "sentTitle": "{chars, plural, one {# character} other {# characters}} of this reply went out"
+  },
+  "working": {
+    "step": "Step {round} of at most {cap}"
+  },
+  "receipt": "{requests, plural, one {# request} other {# requests}} · {chars, plural, one {# character} other {# characters}} it read went out",
+  "receiptNoReads": "{requests, plural, one {# request} other {# requests}} · no folder text went out",
+  "askAgain": "Ask again",
+  "error": {
+    "openModels": "Open Agents → Models",
+    "networkFailed": {
+      "title": "Could not reach {host}",
+      "hint": "Check the connection, then ask again. Reading and editing the map works offline."
+    },
+    "timedOut": {
+      "title": "{destination} did not answer in time",
+      "hint": "Narrow the question or pick a faster model, then ask again."
+    },
+    "rateLimited": {
+      "title": "{destination}'s rate limit for this key is reached",
+      "hint": "Wait a minute, then ask again."
+    },
+    "rejected": {
+      "title": "{destination} did not accept this key",
+      "hint": "Replace the key in Agents → Models, then ask again."
+    },
+    "auditBlocked": {
+      "title": "Nothing was sent: the log could not be written",
+      "hint": "Atlas sends only after writing {path}. Check that this folder can be written to, then ask again."
+    },
+    "cloudModel": {
+      "title": "Nothing was sent: this model runs on Ollama's servers",
+      "hint": "Choose a model installed on this computer in Agents → Models."
+    },
+    "cloudModelUnconfirmed": {
+      "title": "Nothing was sent: the local server did not confirm where this model runs",
+      "hint": "Ask again, or choose another model in Agents → Models."
+    },
+    "providerRefused": {
+      "title": "{destination} declined this request",
+      "hint": "Reword it, or ask about something else."
+    },
+    "failed": {
+      "title": "The turn ended on an error",
+      "hint": "Ask again. If it repeats, the text under Details is what to report."
+    }
   }
 }

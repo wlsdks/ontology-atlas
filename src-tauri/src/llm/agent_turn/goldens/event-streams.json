@@ -57,7 +57,7 @@
           "kind": "text",
           "paragraphs": [
             {
-              "text": "The vault conversation agent runs each turn in agent-loop.ts, reads the vault through the bundled server's tools, and leaves every vendor detail to one adapter [[capabilities/vault-conversation-agent]].",
+              "text": "The vault conversation agent runs each turn in `agent-loop.ts`, reads the vault through the bundled server's tools, and leaves every vendor detail to one adapter [[capabilities/vault-conversation-agent]].",
               "citations": [
                 "capabilities/vault-conversation-agent"
               ]
@@ -151,7 +151,7 @@
           "kind": "text",
           "paragraphs": [
             {
-              "text": "The vault conversation agent runs each turn in agent-loop.ts, reads the vault through the bundled server's tools, and leaves every vendor detail to one adapter [[capabilities/vault-conversation-agent]].",
+              "text": "The vault conversation agent runs each turn in `agent-loop.ts`, reads the vault through the bundled server's tools, and leaves every vendor detail to one adapter [[capabilities/vault-conversation-agent]].",
               "citations": [
                 "capabilities/vault-conversation-agent"
               ]
@@ -522,7 +522,7 @@
           "kind": "text",
           "paragraphs": [
             {
-              "text": "Binding would write projects/ontology-atlas.md and nothing else.",
+              "text": "Binding would write `projects/ontology-atlas.md` and nothing else.",
               "citations": []
             }
           ],

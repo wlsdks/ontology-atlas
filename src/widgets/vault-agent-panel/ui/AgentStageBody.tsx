@@ -1,59 +1,87 @@
 import { useTranslations } from 'use-intl';
 
+import { ChangedThisConversation, UndoUnavailableNotice } from '@/features/agent-undo';
 import type { FirstWordsChip } from '@/features/vault-agent';
 import { LLM_AUDIT_LOG_RELATIVE_PATH } from '@/shared/lib/llm-connection/llm-audit-log';
+import { Button } from '@/shared/ui';
 
+import type { ConceptName } from '../model/concept-names';
 import type { AgentPanelStage } from '../model/panel-stage';
+import type { ConnectedCode } from '../model/use-connected-code';
 import type { useVaultAgent } from '../model/use-vault-agent';
-import { AgentChatThread } from './AgentChatThread';
-import { AgentLockedState } from './AgentLockedState';
+import { AgentChooseConnection } from './AgentChooseConnection';
+import { AgentEmptyStage } from './AgentEmptyStage';
 import { AgentScopeSheet } from './AgentScopeSheet';
+import { AgentToolApprovalCard } from './AgentToolApprovalCard';
+import { AgentTranscript, type TurnDestination } from './AgentTranscript';
 
 /**
- * What fills the panel body in each stage: a locked state that names what is missing, the consent
- * sheet before the first message, or the conversation.
+ * What fills the dock under the identity block in each stage: no folder, nothing connected, the
+ * consent sheet before anything is sent, or the conversation.
  */
 export function AgentStageBody({
   stage,
   agent,
   vaultPath,
-  providerHost,
+  destination,
+  names,
+  headerSubject,
   firstWordsChips,
+  build,
+  open,
   onFocusNode,
+  onHoverSlug,
   onPrefill,
+  onOpenModels,
   onAcceptScope,
+  onOpenFolder,
   onClose,
 }: {
   stage: AgentPanelStage;
   agent: ReturnType<typeof useVaultAgent>;
   vaultPath: string | null;
-  providerHost: string;
+  destination: TurnDestination;
+  names: ReadonlyMap<string, ConceptName>;
+  headerSubject: string | null;
   firstWordsChips: readonly FirstWordsChip[];
+  build: {
+    code: ConnectedCode;
+    destination: string;
+    busy: boolean;
+    onBuild: () => void;
+    onConnectSource?: () => void;
+  } | null;
+  open: boolean;
   onFocusNode: (slug: string) => void;
+  onHoverSlug?: (slug: string | null) => void;
   onPrefill: (text: string) => void;
+  onOpenModels: () => void;
   onAcceptScope: () => void;
+  onOpenFolder?: () => void;
   onClose: () => void;
 }) {
   const t = useTranslations('vaultAgentPanel');
-  const locked = {
-    consent: t('locked.consentPromise'),
-    examplesTitle: t('locked.examplesTitle'),
-    chips: firstWordsChips,
-  };
-
   switch (stage.kind) {
     case 'no-folder':
-      return <AgentLockedState title={t('degraded.noVaultTitle')} body={t('degraded.noVaultBody')} {...locked} />;
+      return (
+        <div data-testid="vault-agent-notice" className="flex flex-col items-start gap-2">
+          <p className="break-keep text-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{t('degraded.noVaultTitle')}</p>
+          <p className="break-keep text-body leading-body text-[color:var(--color-text-secondary)]">{t('degraded.noVaultBody')}</p>
+          <Button data-testid="vault-agent-open-folder" onClick={onOpenFolder}>
+            {t('degraded.noVaultAction')}
+          </Button>
+        </div>
+      );
     case 'no-key':
-      return <AgentLockedState title={t('degraded.noKeyTitle')} body={t('degraded.noKeyBody')} {...locked} />;
+      return <AgentChooseConnection open={open} chips={firstWordsChips} />;
     case 'scope':
       return (
         <>
-          {/* The consent card stands at the floor where [Send] will stand, so the next control reads as "this opened". */}
+          {/* The consent card stands at the floor where Send will stand, so the next control reads as "this opened". */}
           <div aria-hidden="true" className="min-h-0 shrink grow" />
           <AgentScopeSheet
-            provider={t(`provider.${stage.provider}`)}
-            host={providerHost}
+            provider={stage.provider === 'local' ? t('provider.local') : destination.name}
+            host={destination.host}
             auditPath={LLM_AUDIT_LOG_RELATIVE_PATH}
             labels={{
               title: t('scope.title'),
@@ -71,14 +99,55 @@ export function AgentStageBody({
       );
     case 'chat':
       return (
-        <AgentChatThread
-          agent={agent}
-          provider={stage.provider}
-          vaultPath={vaultPath}
-          firstWordsChips={firstWordsChips}
-          onFocusNode={onFocusNode}
-          onPrefill={onPrefill}
-        />
+        <>
+          {agent.turns.length === 0 ? (
+            <AgentEmptyStage chips={firstWordsChips} build={build} onPrefill={onPrefill} />
+          ) : (
+            <AgentTranscript
+              turns={agent.turns}
+              names={names}
+              headerSubject={headerSubject}
+              destination={destination}
+              onFocusNode={onFocusNode}
+              onHoverSlug={onHoverSlug}
+              onPrefill={onPrefill}
+              onOpenModels={onOpenModels}
+            />
+          )}
+          {agent.approval ? (
+            <AgentToolApprovalCard
+              approval={agent.approval}
+              onApply={() => void agent.apply()}
+              onCancel={agent.cancelApproval}
+              labels={{
+                title: (count) => t('approval.title', { count }),
+                reason: {
+                  'ask-every-write': t('approval.reasonAskEveryWrite'),
+                  'undo-not-ready': t('approval.reasonUndoNotReady'),
+                  policy: t('approval.reasonPolicy'),
+                },
+                shownPreview: t('approval.shownPreview'),
+                shownArguments: t('approval.shownArguments'),
+                apply: (count) => t('approval.apply', { count }),
+                applying: t('approval.applying'),
+                cancel: t('approval.cancel'),
+                applied: t('approval.applied'),
+                cancelled: t('approval.cancelled'),
+                failed: (count) => t('approval.failed', { count }),
+              }}
+            />
+          ) : null}
+          {agent.undoUnavailable ? (
+            <p data-testid="agent-undo-unavailable" className="break-keep text-label tracking-label text-[color:var(--color-text-tertiary)]">
+              <UndoUnavailableNotice reason={agent.undoUnavailable} applied />
+            </p>
+          ) : null}
+          <ChangedThisConversation
+            rootPath={vaultPath}
+            conversationId={agent.conversationId}
+            turnRunning={agent.running || agent.approval?.status === 'applying'}
+          />
+        </>
       );
   }
 }

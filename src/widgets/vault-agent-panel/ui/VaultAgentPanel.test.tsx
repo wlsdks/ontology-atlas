@@ -1,5 +1,5 @@
 // What the panel holds: closing = stopping · the scope sheet comes first · the reflow contract.
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { waitFor } from '@/tests/helpers/wait-for';
 import { IntlProvider } from 'use-intl';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -93,12 +93,27 @@ vi.mock("@tanstack/react-router", async (importOriginal) => {
   return { ...(await importOriginal<typeof import("@tanstack/react-router")>()), useNavigate: () => navigateRecorder({ push: (href: string) => navigation.pushed.push(href) }) };
 });
 
+/** The installed app's command channel: off unless a test stands in the app. */
+const native = vi.hoisted(() => ({ on: false }));
+vi.mock('@/shared/lib/desktop-shell/native-invoke', () => ({
+  nativeInvoke: () => (native.on ? vi.fn(async () => null) : null),
+}));
+
+/** Whether the folder's audit log exists yet; a fresh folder has none. */
+const logFile = vi.hoisted(() => ({ exists: true }));
+vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-files', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/shared/lib/vault-folder/native-vault/tauri-vault-files')>()),
+  tauriVaultFileExists: async () => logFile.exists,
+}));
+
 import { runAgentTurn } from '@/shared/lib/llm-connection/tauri-agent-turn';
 import { VaultAgentPanel } from './VaultAgentPanel';
 
 beforeEach(() => {
   navigation.pushed.length = 0;
   detection.list = null;
+  native.on = false;
+  logFile.exists = true;
 });
 
 function renderPanel(overrides: Partial<Parameters<typeof VaultAgentPanel>[0]> = {}) {
@@ -196,6 +211,19 @@ describe('VaultAgentPanel', () => {
     expect(screen.queryByTestId('vault-agent-input')).not.toBeInTheDocument();
   });
 
+  it('offers Build from code only after the scope sheet is accepted, and pressing it sends only then', async () => {
+    // Build from code sends the code's structure to the provider, so it must never stand in for Got it.
+    native.on = true;
+    vi.mocked(runAgentTurn).mockClear();
+    renderPanel({ vaultPath: '/project/atlas' });
+    expect(await screen.findByTestId('agent-scope-sheet')).toBeInTheDocument();
+    expect(screen.queryByTestId('construction-action')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId('agent-scope-accept'));
+    fireEvent.click(await screen.findByTestId('construction-action'));
+    await waitFor(() => expect(runAgentTurn).toHaveBeenCalledTimes(1));
+  });
+
   it('reflow moves both columns together with a single width', () => {
     const { rerender } = renderPanel();
     const panel = screen.getByTestId('vault-agent-panel');
@@ -239,10 +267,38 @@ describe('VaultAgentPanel', () => {
     expect(navigation.pushed).toEqual(['/agents/?tab=agents']);
 
     const key = screen.getByTestId('vault-agent-open-settings');
-    expect(key).toHaveAccessibleName(messages.vaultAgentPanel.degraded.noKeyAction);
+    expect(key).toHaveAccessibleName(messages.vaultAgentPanel.choose.key);
     fireEvent.click(key);
     expect(navigation.pushed).toEqual(['/agents/?tab=agents', '/agents/?tab=models']);
     secrets.stored = true;
+  });
+
+  it('with nothing connected the block says so and the three ways in stand in order, with no box', async () => {
+    secrets.stored = false;
+    renderPanel();
+    const rows = within(await screen.findByTestId('agent-choose-connection')).getAllByRole('button');
+    expect(rows.map((row) => row.dataset.testid)).toEqual(['vault-agent-connect-agent', 'vault-agent-open-settings', 'vault-agent-use-local']);
+    expect(screen.getByTestId('agent-connection-identity')).toHaveAttribute('data-connection-kind', 'none');
+    expect(rows[0]).toHaveAttribute('data-agent-found', 'false');
+    expect(screen.queryByTestId('vault-agent-input')).not.toBeInTheDocument();
+    secrets.stored = true;
+  });
+
+  it('with a key the block names the provider without a model and keeps its log one press away', async () => {
+    renderPanel();
+    const block = await screen.findByTestId('agent-connection-identity');
+    await waitFor(() => expect(block).toHaveAttribute('data-connection-kind', 'key'));
+    expect(within(block).getByTestId('agent-connection-name')).toHaveTextContent(messages.vaultAgentPanel.provider.anthropic);
+    expect(within(block).queryByTestId('agent-connection-model')).not.toBeInTheDocument();
+    expect(await within(block).findByTestId('agent-connection-log')).toBeInTheDocument();
+  });
+
+  it('offers no Log while the folder has no audit log yet', async () => {
+    logFile.exists = false;
+    renderPanel();
+    const block = await screen.findByTestId('agent-connection-identity');
+    await waitFor(() => expect(block).toHaveAttribute('data-connection-kind', 'key'));
+    expect(within(block).queryByTestId('agent-connection-log')).not.toBeInTheDocument();
   });
 
   it('names Codex when it is on this computer and Claude Code is not', async () => {
@@ -253,6 +309,7 @@ describe('VaultAgentPanel', () => {
     ];
     renderPanel();
     await waitFor(() => expect(screen.getByTestId('vault-agent-connect-agent')).toHaveAccessibleName('Codex 연결'));
+    expect(screen.getByTestId('vault-agent-connect-agent')).toHaveAttribute('data-agent-found', 'true');
     secrets.stored = true;
   });
 
@@ -351,18 +408,19 @@ describe('VaultAgentPanel', () => {
     expect(runAgentTurn).not.toHaveBeenCalled();
   });
 
-  it('with no progress the header subtitle stays as it was, since there is only one place for it', async () => {
-    renderPanel();
-    const slot = screen.getByTestId('vault-agent-panel-subtitle');
-    // What a screen reader reads there: the subtitle, and no session summary before there is progress.
-    const announced = [...slot.children].filter((sentence) => sentence.getAttribute('aria-hidden') !== 'true');
-    expect(announced.map((sentence) => sentence.textContent)).toEqual([messages.vaultAgentPanel.subtitle]);
+  it('titles the dock with the concept on screen, or the whole ontology', () => {
+    const { unmount } = renderPanel({ subjectTitle: '결제 처리' });
+    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('결제 처리');
+    unmount();
+    renderPanel({ subjectTitle: null });
+    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent(messages.analysisWorkbench.wholeProject);
   });
 
   it('expanding resume shows the boundary together with the absolute folder path and the request sentence', async () => {
     renderPanel();
     fireEvent.click(await screen.findByTestId('agent-scope-accept'));
 
+    fireEvent.click(screen.getByTestId('vault-agent-more'));
     fireEvent.click(screen.getByTestId('agent-meta-handoff'));
     const packet = await screen.findByTestId('agent-handoff-packet');
     expect(packet).toHaveTextContent('cd /vault');
@@ -379,6 +437,7 @@ describe('VaultAgentPanel', () => {
     renderPanel();
     fireEvent.click(await screen.findByTestId('agent-scope-accept'));
 
+    fireEvent.click(screen.getByTestId('vault-agent-more'));
     fireEvent.click(screen.getByTestId('agent-meta-prompt'));
     expect(screen.getByTestId('agent-prompt-disclosure')).toBeInTheDocument();
     expect(screen.queryByTestId('agent-handoff-card')).not.toBeInTheDocument();
@@ -399,21 +458,12 @@ describe('VaultAgentPanel', () => {
     );
   });
 
-  it('someone who has said nothing yet has nothing to resume, so the placeholder differs', async () => {
-    // The locked strip and the real composer use **the same copy**: even after a key
-    // arrives, the same text stays in the same place, so it reads as "this opened".
-    secrets.stored = false;
-    renderPanel();
-    expect(await screen.findByTestId('vault-agent-connect-agent')).toHaveTextContent(
-      messages.vaultAgentPanel.placeholderFirst,
-    );
-
-    secrets.stored = true;
-    emitSecretChange();
+  it('the box names the concept on screen in its placeholder', async () => {
+    renderPanel({ subjectTitle: '결제 처리' });
     fireEvent.click(await screen.findByTestId('agent-scope-accept'));
     expect(screen.getByTestId('vault-agent-input')).toHaveAttribute(
       'placeholder',
-      messages.vaultAgentPanel.placeholderFirst,
+      messages.acpChat.composerPlaceholderSubject.replace('{subject}', '결제 처리'),
     );
   });
 
@@ -426,6 +476,13 @@ describe('VaultAgentPanel', () => {
       vi.mocked(runAgentTurn).mockReset().mockImplementation((args) => {
         signal = args.signal;
         return new Promise((resolve) => {
+          // The runner answers a stop with its cancelled event, as the app's does.
+          args.signal?.addEventListener('abort', () => {
+            void (async () => {
+              await args.onEvent({ seq: 1, kind: 'cancelled' });
+              resolve('ended');
+            })();
+          });
           finish = () => {
             void (async () => {
               await args.onEvent({ seq: 1, kind: 'sent', roundsUsed: 1, sentChars: 10, auditCount: 1 });
@@ -452,6 +509,17 @@ describe('VaultAgentPanel', () => {
       view.rerender(panelElement({ open: true }));
       expect(await screen.findByText(ANSWER)).toBeInTheDocument();
       expect(aborted()).toBe(false);
+    });
+
+    it('Stop ends it, leaves the stopped line with Ask again, and returns focus to the box', async () => {
+      await startAnswer();
+      fireEvent.click(screen.getByTestId('vault-agent-stop'));
+      expect(await screen.findByTestId('agent-stopped')).toHaveTextContent(messages.vaultAgentPanel.notice.aborted);
+      const input = screen.getByTestId('vault-agent-input') as HTMLTextAreaElement;
+      await waitFor(() => expect(input).toHaveFocus());
+      fireEvent.click(screen.getByTestId('agent-ask-again'));
+      expect(input.value).toBe('결제 처리의 규칙을 확인해 줘');
+      expect(runAgentTurn).toHaveBeenCalledTimes(1);
     });
 
     it('stops it when the person closes the panel', async () => {

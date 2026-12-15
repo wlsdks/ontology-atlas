@@ -8,12 +8,12 @@ const found = (id: string, state: AcpRuntimeStatus['state']) => ({ id, state }) 
 
 describe('firstCodingAgentOf', () => {
   it('prefers Claude Code, then Codex, among the agents on this computer', () => {
-    expect(firstCodingAgentOf([found('codex-acp', 'ready'), found('claude-acp', 'node-missing')])).toBe('Claude Code');
-    expect(firstCodingAgentOf([found('claude-acp', 'cli-missing'), found('codex-acp', 'login-unknown')])).toBe('Codex');
+    expect(firstCodingAgentOf([found('codex-acp', 'ready'), found('claude-acp', 'node-missing')])).toEqual({ name: 'Claude Code', found: true });
+    expect(firstCodingAgentOf([found('claude-acp', 'cli-missing'), found('codex-acp', 'login-unknown')])).toEqual({ name: 'Codex', found: true });
   });
 
   it('names Claude Code when neither is installed, or before detection answers', () => {
-    expect(firstCodingAgentOf([found('cursor', 'ready'), found('codex-acp', 'binary-missing')])).toBe('Claude Code');
-    expect(firstCodingAgentOf(null)).toBe('Claude Code');
+    expect(firstCodingAgentOf([found('cursor', 'ready'), found('codex-acp', 'binary-missing')])).toEqual({ name: 'Claude Code', found: false });
+    expect(firstCodingAgentOf(null)).toEqual({ name: 'Claude Code', found: false });
   });
 });

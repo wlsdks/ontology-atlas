@@ -46,13 +46,16 @@ const NOTICES: VaultAgentNotices = {
   failed: '<notice:failed>',
 };
 
-/** The recorded case as Rust means it: each `turn.*` change of its departure applied. */
+/** The recorded case as Rust means it: each `turn.*` change of each of its departures applied. */
 function expectedTurn(entry: RecordedCase): AgentTurn {
   const turn = structuredClone(entry.turn) as unknown as Record<string, unknown>;
-  const departure = departures.find((candidate) => candidate.case === `${entry.provider} / ${entry.name}`);
-  for (const change of departure?.changes ?? []) {
+  const changes = departures
+    .filter((candidate) => candidate.case === `${entry.provider} / ${entry.name}`)
+    .flatMap((departure) => departure.changes);
+  for (const change of changes) {
     if (!change.path.startsWith('turn.')) continue;
-    const keys = change.path.slice('turn.'.length).split('.');
+    // `events[2].paragraphs[0].text` as keys and indexes, as golden_tests.rs reads a path.
+    const keys = change.path.slice('turn.'.length).split(/[.[\]]+/).filter(Boolean);
     const last = keys.pop()!;
     const holder = keys.reduce<Record<string, unknown>>((node, key) => node[key] as Record<string, unknown>, turn);
     holder[last] = 'value' in change ? change.value : String(holder[last]).replace(change.replace.from, change.replace.to);
@@ -86,12 +89,28 @@ describe('a runner event stream folds to the turn the TypeScript loop recorded',
   }
 });
 
-describe('the transcript redraws where it always has', () => {
-  it('redraws when a tool row lands and when the turn ends, and not on a send or words alone', () => {
+describe('the transcript redraws as a turn moves', () => {
+  it('redraws when a call starts, when its row lands and when the turn ends, and not on a send or words alone', () => {
     const redrawn = streams
       .find((stream) => stream.provider === 'anthropic' && stream.name === 'tool-call-and-citation')!
       .events.filter(redrawsAfter)
       .map((event) => event.kind);
-    expect(redrawn).toEqual(['toolResult', 'done']);
+    expect(redrawn).toEqual(['toolCall', 'toolResult', 'done']);
+  });
+});
+
+describe('a tool row stands from the moment its call starts', () => {
+  it('reads running after the call and takes the result in its place', () => {
+    const stream = streams.find((entry) => entry.provider === 'anthropic' && entry.name === 'tool-call-and-citation')!;
+    const entry = recorded.find((candidate) => candidate.provider === 'anthropic' && candidate.name === 'tool-call-and-citation')!;
+    const call = stream.events.findIndex((event) => event.kind === 'toolCall');
+    const calling = stream.events.slice(0, call + 1).reduce((turn, event) => foldTurnEvent(turn, event, NOTICES), started(entry));
+    const rows = calling.events.filter((event) => event.kind === 'toolLine');
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ running: true });
+    const landed = foldTurnEvent(calling, stream.events[call + 1]!, NOTICES);
+    const landedRows = landed.events.filter((event) => event.kind === 'toolLine');
+    expect(landedRows).toHaveLength(1);
+    expect(landedRows[0]).not.toHaveProperty('running');
   });
 });

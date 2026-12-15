@@ -25,7 +25,7 @@ import {
   type MappingFiguresReader,
   type MappingRunDriver,
 } from '../model/use-mapping-run';
-import { useTranscriptFollow } from '../model/use-transcript-follow';
+import { useTranscriptFollow } from '@/shared/lib/agent-chat/use-transcript-follow';
 import { turnRequestOf } from '../model/turn-request';
 import { splitAppRequest } from './request-parts';
 import { turnActivity, type TurnActivity } from './turn-activity';
@@ -38,7 +38,9 @@ import { HistoryPopover } from './chat-panel/HistoryPopover';
 import { PermissionSlot } from './chat-panel/permission/PermissionSlot';
 import { PresentationSurface } from './chat-panel/PresentationSurface';
 import { TranscriptOffers } from './chat-panel/transcript-pane/TranscriptOffers';
-import { TranscriptPane } from './chat-panel/transcript-pane/TranscriptPane';
+import { ChatTranscriptPane, chatTranscriptMask } from '@/shared/ui/agent-dock/chat-transcript-pane';
+import { CHAT_COMPOSER_CARD_CLASS } from '@/shared/ui/agent-dock/chat-composer-card';
+import { AgentConnectionIdentity } from '@/shared/ui/agent-dock/agent-connection-identity';
 import { TranscriptRows } from './chat-panel/transcript-pane/TranscriptRows';
 import { TurnWorkStage, type TurnWork } from './chat-panel/turn/TurnWorkStage';
 import { ConnectStoppedState, EmptyState, FolderBusyState, StartingState } from './chat-panel/transcript-pane/transcript-states';
@@ -619,9 +621,7 @@ export function AcpChatPanelBody({
           ? `linear-gradient(to bottom, transparent 0, black ${historyFade})`
           : undefined;
   const jumpShown = transcriptFollow.jumpVisible && !presentationVisible;
-  const transcriptMask = transcriptScrolled || jumpShown
-    ? `linear-gradient(to bottom, ${transcriptScrolled ? 'transparent 0, black var(--tabbar-edge-fade)' : 'black 0'}, ${jumpShown ? 'black calc(100% - var(--chrome-tile-size) - var(--tabbar-edge-fade)), transparent calc(100% - var(--chrome-tile-size))' : 'black 100%'})`
-    : undefined;
+  const transcriptMask = chatTranscriptMask(transcriptScrolled, jumpShown);
 
   const { transcriptItems, markdownComponents, foldedAnswerIds, thoughts, liveToolIds } =
     useTranscriptModel({ events, error, status, lastUserEventIndex, knownSlugs, onHoverSlug, answerFold });
@@ -653,8 +653,18 @@ export function AcpChatPanelBody({
         {t('openingScopeChanged')}
       </Surface>
 
-      <TranscriptPane
-        t={t}
+      <AgentConnectionIdentity
+        kind="program"
+        label={t('connection.label')}
+        name={runtimeLabel}
+        badge={t('connection.badge')}
+        note={t('connection.note', { runtime: runtimeLabel })}
+      />
+
+      <ChatTranscriptPane
+        listTestId="acp-chat-transcript"
+        jumpTestId="acp-chat-jump-latest"
+        jumpLabel={t('jumpToLatest')}
         listRef={listRef}
         contentRef={transcriptContentRef}
         jumpShown={jumpShown}
@@ -711,7 +721,6 @@ export function AcpChatPanelBody({
             seatedRequestWaiting={seatedRequestWaiting}
             suggestions={mapping.driving ? NO_SUGGESTIONS : nextSteps}
             canSend={canSend}
-            providerNote={t('suggest.providerNote', { runtime: runtimeLabel })}
             onChoose={(suggestion) => chooseSuggestion(suggestion, true)}
             onDone={() => setNextStepsDismissed(true)}
             onEscape={() => inputRef.current?.focus()}
@@ -743,7 +752,7 @@ export function AcpChatPanelBody({
           onDoneWithSuggestions={() => setNextStepsDismissed(true)}
           onEscapeSuggestions={() => inputRef.current?.focus()}
         />
-      </TranscriptPane>
+      </ChatTranscriptPane>
 
       <TurnWorkStage t={t} work={turnWork} folder={organizationFolder ? 'organization' : 'codebase'} />
 
@@ -802,7 +811,7 @@ export function AcpChatPanelBody({
       <div
         data-testid="acp-chat-composer"
         inert={presentationVisible || folderBusy ? true : undefined}
-        className="@container/composer relative shrink-0 rounded-card border border-[color:var(--color-border-soft)] bg-[color:var(--color-overlay-1)] p-[var(--card-pad)] transition-colors focus-within:border-[color:var(--color-indigo-focus-ring)]"
+        className={CHAT_COMPOSER_CARD_CLASS}
       >
         {composerFocused && draft.length === 0 ? (
           <span

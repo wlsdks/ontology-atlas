@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import en from '../../../messages/en.json';
 import ko from '../../../messages/ko.json';
-import { VAULT_TOOL_LABEL_KEYS, toolLabel } from '../../../src/widgets/acp-chat-panel/ui/tool-label';
+import { VAULT_TOOL_LABEL_KEYS, toolLabel } from '../../../src/features/acp-session/model/tool-calls/tool-label';
 import { advertisedToolNames } from '../server-session/tool-surface';
 
 /**

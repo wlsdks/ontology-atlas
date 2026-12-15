@@ -158,7 +158,7 @@
       "witness": "RELEASE_VERSION"
     },
     {
-      "key": "frontend:runtime:exports:src/widgets/acp-chat-panel/ui/tool-label.ts:VAULT_TOOL_LABEL_KEYS",
+      "key": "frontend:runtime:exports:src/features/acp-session/model/tool-calls/tool-label.ts:VAULT_TOOL_LABEL_KEYS",
       "reason": "The tool label inventory contract binds every message key to a label the table uses, intent labels included, which only call arguments reach through toolLabel; test files are not runtime entries, so the lane cannot see this consumer.",
       "consumer": "tests/contract/agent-chat/tool-label-inventory.contract.test.ts",
       "witness": "VAULT_TOOL_LABEL_KEYS"

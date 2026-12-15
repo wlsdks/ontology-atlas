@@ -185,15 +185,13 @@ export function FolderBusyState({ t, onStop }: { t: ChatT; onStop: () => void })
   );
 }
 
-export function EmptyState({ t, seatedRequestWaiting, suggestions, canSend, providerNote, nextStep, onChoose, onDone, onEscape }: {
+export function EmptyState({ t, seatedRequestWaiting, suggestions, canSend, nextStep, onChoose, onDone, onEscape }: {
   t: ChatT;
   /** The one thing to do next in this folder, set on the stage instead of above the composer. */
   nextStep?: ReactNode;
   seatedRequestWaiting: boolean;
   suggestions: readonly ChatSuggestion[];
   canSend: boolean;
-  /** Said before a first send: what the agent reads leaves this computer. */
-  providerNote: string;
   onChoose: (suggestion: ChatSuggestion) => void;
   onDone: () => void;
   onEscape: () => void;
@@ -223,12 +221,6 @@ export function EmptyState({ t, seatedRequestWaiting, suggestions, canSend, prov
           onEscape={onEscape}
         />
       ) : null}
-      <p
-        data-testid="acp-chat-provider-note"
-        className="break-keep text-center text-label leading-label text-[color:var(--color-text-tertiary)]"
-      >
-        {providerNote}
-      </p>
     </div>
   );
 }

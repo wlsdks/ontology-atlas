@@ -1,6 +1,7 @@
 //! Which `[[slug]]` citations an answer keeps: only slugs read this turn count, a unique last
-//! segment resolves to its slug, and the model's inline bold and code marks are dropped outside
-//! code fences, since the panel does not render them. One pass over the text, linear in its length.
+//! segment resolves to its slug, and a `[[name]]` inside code (a ``` fence or a backtick span) is
+//! code, not a citation. The text keeps the model's Markdown, which the panel renders.
+//! `src/features/vault-agent/model/citation.ts` holds the same rule; `citations.json` holds both.
 
 use super::js_text::{split_blank_line_runs, trim, trim_start};
 use super::protocol::{CitedParagraph, Grounding};
@@ -55,14 +56,16 @@ pub(crate) fn extract_citations(text: &str, read_slugs: &[String]) -> CitationRe
 
     let mut dropped: Vec<String> = Vec::new();
     let mut paragraphs = Vec::new();
-    let stripped = strip_inline_markup(text);
-    for block in split_blank_line_runs(&stripped) {
+    let mut in_fence = false;
+    for block in split_blank_line_runs(text) {
+        let (links, fence_after) = wiki_links_outside_code(block, in_fence);
+        in_fence = fence_after;
         let trimmed = trim(block);
         if trimmed.is_empty() {
             continue;
         }
         let mut citations: Vec<String> = Vec::new();
-        for raw in wiki_links(trimmed).into_iter().map(trim) {
+        for raw in links.into_iter().map(trim) {
             let resolved = if allowed.contains(&raw) {
                 Some(raw)
             } else {
@@ -108,49 +111,68 @@ pub(crate) fn extract_citations(text: &str, read_slugs: &[String]) -> CitationRe
     }
 }
 
-/// Drops `**bold**` and `` `code` `` marks on lines outside a ``` fence.
-fn strip_inline_markup(text: &str) -> String {
-    let mut in_fence = false;
-    let lines: Vec<String> = text
-        .split('\n')
-        .map(|line| {
-            if trim_start(line).starts_with("```") {
-                in_fence = !in_fence;
-                return line.to_string();
-            }
-            if in_fence {
-                return line.to_string();
-            }
-            unwrap_marks(&unwrap_marks(line, "**", '*'), "`", '`')
-        })
-        .collect();
-    lines.join("\n")
-}
-
-/// Replaces each `<mark>inner<mark>` with `inner`, where `inner` is one or more characters that
-/// are neither `stop` nor a line break, scanning left to right as a global regex replace does.
-fn unwrap_marks(line: &str, mark: &str, stop: char) -> String {
-    let mut out = String::with_capacity(line.len());
-    let mut at = 0;
-    while at < line.len() {
-        let rest = line.get(at..).unwrap_or_default();
-        if let Some(inner) = rest.strip_prefix(mark) {
-            let length = inner.find([stop, '\n']).unwrap_or(inner.len());
-            if length > 0
-                && inner
-                    .get(length..)
-                    .is_some_and(|after| after.starts_with(mark))
-            {
-                out.push_str(inner.get(..length).unwrap_or_default());
-                at += mark.len() * 2 + length;
-                continue;
+/// Every `[[name]]` outside code in one paragraph, in order, and whether a fence is open after
+/// it. A line starting with ``` opens or closes a fence; a run of n backticks opens a span the
+/// next run of exactly n backticks on that line closes. O(length + backtick runs² per line).
+pub(crate) fn wiki_links_outside_code(paragraph: &str, in_fence: bool) -> (Vec<&str>, bool) {
+    let mut links = Vec::new();
+    let mut fence = in_fence;
+    for line in paragraph.split('\n') {
+        if trim_start(line).starts_with("```") {
+            fence = !fence;
+        } else if !fence {
+            for (from, to) in segments_outside_spans(line) {
+                links.extend(wiki_links(line.get(from..to).unwrap_or_default()));
             }
         }
-        let Some(character) = rest.chars().next() else {
-            break;
-        };
-        out.push(character);
-        at += character.len_utf8();
     }
-    out
+    (links, fence)
+}
+
+fn backtick_run_at(bytes: &[u8], at: usize) -> usize {
+    bytes
+        .get(at..)
+        .unwrap_or_default()
+        .iter()
+        .take_while(|byte| **byte == b'`')
+        .count()
+}
+
+/// The byte ranges of one line that lie outside backtick code spans.
+fn segments_outside_spans(line: &str) -> Vec<(usize, usize)> {
+    let bytes = line.as_bytes();
+    let mut segments = Vec::new();
+    let mut segment_start = 0;
+    let mut at = 0;
+    while at < bytes.len() {
+        if bytes.get(at) != Some(&b'`') {
+            at += 1;
+            continue;
+        }
+        let run = backtick_run_at(bytes, at);
+        let mut close = at + run;
+        let mut closed = None;
+        while close < bytes.len() {
+            if bytes.get(close) != Some(&b'`') {
+                close += 1;
+                continue;
+            }
+            let close_run = backtick_run_at(bytes, close);
+            if close_run == run {
+                closed = Some(close + close_run);
+                break;
+            }
+            close += close_run;
+        }
+        match closed {
+            Some(end) => {
+                segments.push((segment_start, at));
+                segment_start = end;
+                at = end;
+            }
+            None => at += run,
+        }
+    }
+    segments.push((segment_start, bytes.len()));
+    segments
 }

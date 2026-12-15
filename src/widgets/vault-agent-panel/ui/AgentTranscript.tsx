@@ -1,299 +1,249 @@
-import { Fragment } from 'react';
+import { useCallback } from 'react';
+import type { Components } from 'react-markdown';
+import { RotateCcw, Settings2 } from 'lucide-react';
+import { useTranslations } from 'use-intl';
 
-import { AGENT_ROUND_CAP } from '@/features/vault-agent';
-import type { AgentEvent, AgentTurn, CitedParagraph } from '@/features/vault-agent';
+import { AGENT_ROUND_CAP, CONSTRUCTION_ROUND_CAP } from '@/features/vault-agent';
+import type { AgentEvent, AgentTurn } from '@/features/vault-agent';
+import { LLM_AUDIT_LOG_RELATIVE_PATH } from '@/shared/lib/llm-connection/llm-audit-log';
+import { workingShimmer } from '@/shared/lib/agent-chat/working-ink';
+import { cn } from '@/shared/lib/cn';
+import { Chip, controlClass, OntologyMapKindGlyph } from '@/shared/ui';
+import { CHAT_TURN_START_CLASS, ChatUserBubble } from '@/shared/ui/agent-dock/chat-message';
+import {
+  CHAT_ERROR_ACTIONS_CLASS,
+  CHAT_ERROR_RAW_CLASS,
+  ChatErrorCard,
+  ChatErrorDetails,
+} from '@/shared/ui/agent-dock/chat-error-card';
+import { ChatMarkdown } from '@/shared/ui/chat-markdown/chat-markdown';
+import { CHAT_MARKDOWN } from '@/shared/ui/chat-markdown/chat-markdown-classes';
+import { CHAT_MARKDOWN_FRAMES } from '@/shared/ui/chat-markdown/chat-markdown-frames';
+import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
-import { AgentToolLine } from './AgentToolLine';
-import { controlClass } from '@/shared/ui';
+import { answerMarkdown, CITATION_HREF_PREFIX, citedSlugOf, citedSlugsOf } from '../model/citation-markdown';
+import { conceptTitle, type ConceptName } from '../model/concept-names';
+import { ERROR_COPY_KEY, errorRepair, isTurnErrorCode, providerDetailOf } from '../model/turn-error';
+import { piecesOf, readCharsOf, subjectEchoes } from '../model/transcript-view';
+import { AgentToolRows } from './AgentToolRows';
 
-export interface AgentTranscriptLabels {
-  you: string;
-  lookingAt: (title: string) => string;
-  wholeMap: string;
-  unsupported: string;
-  uncited: string;
-  charsLabel: (chars: number) => string;
-  thinking: string;
-  thinkingSeconds: (seconds: number) => string;
-  footer: (args: { provider: string; rounds: number }) => string;
-  footerDetail: (args: { chars: number }) => string;
-  nextStepTitle: string;
-  retryTitle: string;
-  /**
-   * The way back from the `unread` branch, same slot, different copy. It carries the stop reason
-   * (the round) itself: a separate notice row would make three warnings in one turn.
-   */
-  regroundTitle: (args: { round: number; cap: number }) => string;
+/** Where a failed turn was going, for the error card's sentences. */
+export interface TurnDestination {
+  /** The provider as Agents → Models names it, or a local model's host. */
+  name: string;
+  host: string;
 }
 
 /**
- * Notices where a person has to act and the conversation stops; the rest (aborted, cap reached) are
- * progress reports and may stay quiet.
- */
-/**
- * Notice codes the recovery chip absorbs into its title. They stay in the data and fold only on
- * screen, so the same fact is not stated in two rows.
- */
-const ABSORBED_BY_RECOVERY: ReadonlySet<string> = new Set(['no-tool-call']);
-const EMPTY_CODES: ReadonlySet<string> = new Set();
-
-const BLOCKING_NOTICES: ReadonlySet<string> = new Set([
-  'network-failed',
-  'rate-limited',
-  'rejected',
-  'audit-blocked',
-  'cloud-model',
-  'cloud-model-unconfirmed',
-  'provider-refused',
-  'failed',
-]);
-
-/**
- * The conversation body; it grows downward only. Citation chips move the map only through
- * `onFocusNode`, the map's own selection path, so a chip and a map click share one motion.
+ * The conversation: each question as a bubble, the turn's tool rows as one group, the answer in
+ * Markdown with its citations as title chips, and one quiet receipt at the end. A citation and a
+ * map click share one path (`onFocusNode`).
  */
 export function AgentTranscript({
   turns,
-  labels,
-  providerLabel,
+  names,
+  headerSubject,
+  destination,
   onFocusNode,
+  onHoverSlug,
   onPrefill,
-  renderProposal,
-  elapsedSeconds,
+  onOpenModels,
+  renderProposal = () => null,
 }: {
   turns: readonly AgentTurn[];
-  labels: AgentTranscriptLabels;
-  providerLabel: string;
+  names: ReadonlyMap<string, ConceptName>;
+  /** The concept the header names; a question about it needs no subject line. */
+  headerSubject: string | null;
+  destination: TurnDestination;
   onFocusNode: (slug: string) => void;
+  onHoverSlug?: (slug: string | null) => void;
+  /** Seats words in the box and focuses it; never sends. */
   onPrefill: (text: string) => void;
-  renderProposal: (event: Extract<AgentEvent, { kind: 'proposal' }>) => React.ReactNode;
-  elapsedSeconds: number | null;
+  onOpenModels: () => void;
+  renderProposal?: (event: Extract<AgentEvent, { kind: 'proposal' }>) => React.ReactNode;
 }) {
+  const t = useTranslations('vaultAgentPanel');
+  const echoes = subjectEchoes(
+    turns.map((turn) => {
+      const asked = turn.events.find((event) => event.kind === 'user');
+      return asked?.kind === 'user' ? asked.screenContext.focusedSlug : null;
+    }),
+    headerSubject,
+  );
+  // Per answer: a link becomes a chip only when it names a concept that answer cites.
+  const markdownComponentsFor = useCallback(
+    (cited: ReadonlySet<string>): Components => ({
+      ...CHAT_MARKDOWN_FRAMES,
+      a: ({ href, children }) => {
+        if (href?.startsWith(CITATION_HREF_PREFIX)) {
+          const slug = citedSlugOf(href, cited);
+          if (!slug) return <>{children}</>;
+          return <CitationChip slug={slug} name={names.get(slug) ?? null} title={conceptTitle(names, slug)} onFocusNode={onFocusNode} onHoverSlug={onHoverSlug} />;
+        }
+        return <a href={href} target="_blank" rel="noreferrer">{children}</a>;
+      },
+    }),
+    [names, onFocusNode, onHoverSlug],
+  );
+
   return (
-    <div className="flex flex-col gap-4">
-      {turns.map((turn) => {
-        /**
-         * The single position for the turn's conclusion; the uncited-answer demotion attaches only here, not
-         * to intermediate remarks that make no claim about the vault.
-         */
-        const lastAssistant = turn.events.reduce(
-          (found, event, index) => (event.kind === 'assistant' ? index : found),
-          -1,
-        );
+    <div className="flex flex-col">
+      {turns.map((turn, turnIndex) => {
+        const lastAssistant = turn.events.reduce((found, event, index) => (event.kind === 'assistant' ? index : found), -1);
         const askedEvent = turn.events.find((event) => event.kind === 'user');
         const asked = askedEvent?.kind === 'user' ? askedEvent.text : null;
-        /**
-         * An answer produced without reading anything. Only then is a way back offered: "read but did not
-         * cite" is an accurate self-description, not a problem to fix.
-         */
         const conclusion = lastAssistant >= 0 ? turn.events[lastAssistant] : null;
-        const unread =
-          conclusion?.kind === 'assistant' && conclusion.grounding === 'unread';
-        const recoveryTitle =
-          turn.status === 'failed'
-            ? labels.retryTitle
-            : unread
-              ? labels.regroundTitle({ round: turn.roundsUsed, cap: AGENT_ROUND_CAP })
-              : null;
-        const showsRecovery = Boolean(recoveryTitle && asked);
-        /**
-         * The chip absorbs the notice row: `no-tool-call` stays in the data layer and folds into the chip's
-         * title only on screen. Where no chip stands (a turn that lost its question) the notice remains.
-         */
-        const absorbedCodes: ReadonlySet<string> = showsRecovery
-          ? ABSORBED_BY_RECOVERY
-          : EMPTY_CODES;
+        const unread = conclusion?.kind === 'assistant' && conclusion.grounding === 'unread';
+        // An answer that read nothing offers to ask again in the next-step slot; its notice folds into that title.
+        const showsReground = unread && Boolean(asked) && turn.status === 'done';
+        const ended = turn.status === 'done' || turn.status === 'aborted' || turn.status === 'failed';
+        const readChars = readCharsOf(turn);
         return (
-        <section key={turn.id} data-testid="agent-turn" data-turn-status={turn.status}>
-          {turn.events.map((event, index) => (
-            <Fragment key={`${turn.id}-${index}`}>
-              {renderEvent(
-                event,
-                labels,
-                onFocusNode,
-                onPrefill,
-                renderProposal,
-                index === lastAssistant,
-                absorbedCodes,
-              )}
-            </Fragment>
-          ))}
-
-          {turn.status === 'running' || turn.status === 'sending' ? (
-            <p
-              data-testid="agent-pending"
-              className="mt-2 flex items-center gap-2 text-label tracking-label text-[color:var(--color-text-quaternary)]"
-            >
-              <span
-                aria-hidden="true"
-                data-testid="agent-pending-dot"
-                className="agent-pending-dot size-1 rounded-full bg-[color:var(--color-text-quaternary)]"
-              />
-              {elapsedSeconds !== null && elapsedSeconds >= 5
-                ? labels.thinkingSeconds(elapsedSeconds)
-                : labels.thinking}
-            </p>
-          ) : null}
-
-          {/* A stopped turn gets a way back in the same grammar as "The next step": pressing it only seats
-              words in the composer, and sending is always [Send]. A turn that never read the vault uses the same chip. */}
-          {showsRecovery && asked ? (
-            <div data-testid="agent-retry" className="mt-2 flex flex-col gap-1.5">
-              <p
-                data-testid="agent-retry-title"
-                className="text-label tracking-label text-[color:var(--color-text-quaternary)]"
-              >
-                {recoveryTitle}
-              </p>
-              <button
-                type="button"
-                data-testid="agent-retry-chip"
-                onClick={() => onPrefill(asked)}
-                className={controlClass({
-                  shape: 'card',
-                  size: 'sm',
-                  tone: 'secondary',
-                  /* `min-h-11` is the WCAG 2.5.8 touch target — the value layer still
-                     has that axis only on `link`, so it is carried per site here. */
-                  className:
-                    'w-full min-h-11 text-left border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)] hover:border-[color:var(--color-indigo-accent)] hover:text-[color:var(--color-text-primary)] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[color:var(--color-indigo-accent)]',
-                })}
-              >
-                <span className="line-clamp-2 [word-break:keep-all]">{asked}</span>
-              </button>
-            </div>
-          ) : null}
-
-          {/* The footer always reserves one row so an arriving answer does not push content above it. The
-             character count is hover-only: it is dominated by fixed tool schemas, not the user's data. */}
-          <p
-            data-testid="agent-turn-footer"
-            title={
-              turn.auditCount > 0 ? labels.footerDetail({ chars: turn.sentChars }) : undefined
-            }
-            className="mt-2 h-5 truncate text-label tracking-label text-[color:var(--color-text-quaternary)]"
+          <section
+            key={turn.id}
+            data-testid="agent-turn"
+            data-turn-status={turn.status}
+            className={cn('flex flex-col gap-3', turnIndex > 0 && CHAT_TURN_START_CLASS)}
           >
-            {turn.auditCount > 0
-              ? labels.footer({ provider: providerLabel, rounds: turn.auditCount })
-              : ''}
-          </p>
-        </section>
+            {piecesOf(turn.events).map((piece) =>
+              piece.kind === 'tools' ? (
+                <AgentToolRows key={piece.index} lines={piece.lines} names={names} turnRunning={!ended} onHoverSlug={onHoverSlug} />
+              ) : (
+                <TranscriptEvent
+                  key={piece.index}
+                  event={piece.event}
+                  echoesSubject={echoes[turnIndex] ?? false}
+                  isConclusion={piece.index === lastAssistant}
+                  absorbsNoToolCall={showsReground}
+                  asked={asked}
+                  destination={destination}
+                  names={names}
+                  markdownComponentsFor={markdownComponentsFor}
+                  onFocusNode={onFocusNode}
+                  onHoverSlug={onHoverSlug}
+                  onPrefill={onPrefill}
+                  onOpenModels={onOpenModels}
+                  renderProposal={renderProposal}
+                />
+              ),
+            )}
+
+            {turn.status === 'running' || turn.status === 'sending' ? (
+              <p
+                data-testid="agent-pending"
+                className={cn('text-label leading-label text-[color:var(--color-text-tertiary)]', workingShimmer(true))}
+              >
+                {t('working.step', {
+                  round: Math.max(1, turn.roundsUsed),
+                  cap: turn.construction ? CONSTRUCTION_ROUND_CAP : AGENT_ROUND_CAP,
+                })}
+              </p>
+            ) : null}
+
+            {showsReground && asked ? (
+              <div data-testid="agent-retry" className="flex flex-col gap-1.5">
+                <p data-testid="agent-retry-title" className="text-label tracking-label text-[color:var(--color-text-quaternary)]">
+                  {t('reground.title', { round: turn.roundsUsed, cap: AGENT_ROUND_CAP })}
+                </p>
+                <PrefillCard testId="agent-retry-chip" text={asked} onPrefill={onPrefill} />
+              </div>
+            ) : null}
+
+            {ended && turn.auditCount > 0 ? (
+              <p data-testid="agent-turn-receipt" className="text-label leading-label tabular-nums text-[color:var(--color-text-quaternary)]">
+                {readChars > 0
+                  ? t('receipt', { requests: turn.auditCount, chars: readChars })
+                  : t('receiptNoReads', { requests: turn.auditCount })}
+              </p>
+            ) : null}
+          </section>
         );
       })}
     </div>
   );
 }
 
-function renderEvent(
-  event: AgentEvent,
-  labels: AgentTranscriptLabels,
-  onFocusNode: (slug: string) => void,
-  onPrefill: (text: string) => void,
-  renderProposal: (event: Extract<AgentEvent, { kind: 'proposal' }>) => React.ReactNode,
-  isConclusion: boolean,
-  absorbedCodes: ReadonlySet<string>,
-) {
+function TranscriptEvent({
+  event,
+  echoesSubject,
+  isConclusion,
+  absorbsNoToolCall,
+  asked,
+  destination,
+  names,
+  markdownComponentsFor,
+  onFocusNode,
+  onHoverSlug,
+  onPrefill,
+  onOpenModels,
+  renderProposal,
+}: {
+  event: Exclude<AgentEvent, { kind: 'toolLine' }>;
+  echoesSubject: boolean;
+  isConclusion: boolean;
+  absorbsNoToolCall: boolean;
+  asked: string | null;
+  destination: TurnDestination;
+  names: ReadonlyMap<string, ConceptName>;
+  markdownComponentsFor: (cited: ReadonlySet<string>) => Components;
+  onFocusNode: (slug: string) => void;
+  onHoverSlug?: (slug: string | null) => void;
+  onPrefill: (text: string) => void;
+  onOpenModels: () => void;
+  renderProposal: (event: Extract<AgentEvent, { kind: 'proposal' }>) => React.ReactNode;
+}) {
+  const t = useTranslations('vaultAgentPanel');
+  const tChat = useTranslations('acpChat');
   switch (event.kind) {
-    case 'user':
+    case 'user': {
+      const { focusedSlug, focusedTitle } = event.screenContext;
       return (
-        <div data-testid="agent-user-turn" className="mb-3">
-          <p className="text-body leading-body text-[color:var(--color-text-primary)] [word-break:keep-all]">
-            <span className="mr-1.5 text-[color:var(--color-text-quaternary)]">
-              {labels.you}
-            </span>
-            {event.text}
-          </p>
-          {/* The screen-context echo: what the agent saw stays on screen, so moving to another node after
-              sending makes the mismatch visible. */}
-          <p
-            data-testid="agent-screen-context-echo"
-            className="mt-1 text-label tracking-label text-[color:var(--color-text-quaternary)]"
-          >
-            {event.screenContext.focusedSlug
-              ? labels.lookingAt(
-                  event.screenContext.focusedTitle ?? event.screenContext.focusedSlug,
-                )
-              : labels.wholeMap}
-          </p>
+        <div data-testid="agent-user-turn" className="flex flex-col items-end gap-1">
+          <ChatUserBubble>{event.text}</ChatUserBubble>
+          {/* What the agent saw, shown only where it differs from the header's subject. */}
+          {echoesSubject ? (
+            <p data-testid="agent-screen-context-echo" className="text-label leading-label text-[color:var(--color-text-quaternary)]">
+              {focusedSlug
+                ? t('screenContext.lookingAt', { title: names.get(focusedSlug)?.title ?? focusedTitle ?? focusedSlug })
+                : t('screenContext.wholeMap')}
+            </p>
+          ) : null}
         </div>
       );
-
-    case 'toolLine':
-      return (
-        <ul className="mb-1 list-none">
-          <AgentToolLine call={event.call} charsLabel={labels.charsLabel} />
-        </ul>
-      );
+    }
 
     case 'assistant': {
-      // The judgement applies **only to the conclusion**. An intermediate remark makes no claim about the vault.
+      // The judgement applies only to the conclusion; an intermediate remark makes no claim about the folder.
       const grounding = isConclusion ? event.grounding : 'grounded';
       const unread = grounding === 'unread';
-      /**
-       * An answer that read but did not cite is not demoted: the grounding exists, and the chips below
-       * correct the citation. A dashed border would contradict the "Read" row just drawn.
-       */
       const sources = grounding === 'uncited' ? (event.sources ?? []) : [];
       return (
         <div
           data-testid="agent-answer"
           data-grounding={grounding}
           data-demoted={unread ? 'true' : 'false'}
-          className={[
-            'mb-2 flex flex-col gap-2',
-            unread
-              ? 'border-l border-dashed border-[color:var(--color-border-strong)] pl-3'
-              : '',
-          ].join(' ')}
+          className={cn('flex flex-col gap-2', unread && 'border-l border-dashed border-[color:var(--color-border-strong)] pl-3')}
         >
           {unread ? (
-            <p
-              data-testid="agent-answer-unsupported"
-              className="text-label tracking-label text-[color:var(--color-text-quaternary)]"
-            >
-              {labels.unsupported}
+            <p data-testid="agent-answer-unsupported" className="text-label tracking-label text-[color:var(--color-text-quaternary)]">
+              {t('unsupported')}
             </p>
           ) : null}
-          {event.paragraphs.map((paragraph, index) => (
-            <CitedText key={index} paragraph={paragraph} onFocusNode={onFocusNode} />
-          ))}
-          {/* Citation missing, grounding present: the read list as chips, the same component as a citation chip. */}
+          <div className={CHAT_MARKDOWN}>
+            <ChatMarkdown text={answerMarkdown(event.paragraphs, names)} components={markdownComponentsFor(citedSlugsOf(event.paragraphs))} />
+          </div>
           {sources.length > 0 ? (
-            <p
-              data-testid="agent-answer-sources"
-              className="flex flex-wrap items-center gap-1 text-label tracking-label text-[color:var(--color-text-quaternary)]"
-            >
-              <span className="mr-0.5">{labels.uncited}</span>
+            <p data-testid="agent-answer-sources" className="text-label leading-label text-[color:var(--color-text-quaternary)]">
+              <span className="mr-1">{t('uncited')}</span>
               {sources.map((slug) => (
-                <ConceptChip key={slug} slug={slug} onFocusNode={onFocusNode} />
+                <CitationChip key={slug} slug={slug} name={names.get(slug) ?? null} title={conceptTitle(names, slug)} onFocusNode={onFocusNode} onHoverSlug={onHoverSlug} />
               ))}
             </p>
           ) : null}
-          {/* The next step comes after what landed; its entry is one short fade. */}
           {event.nextStep ? (
-            <div
-              data-testid="agent-next-step"
-              className="agent-next-step-in mt-1 flex flex-col gap-1.5"
-            >
-              <p className="text-label tracking-label text-[color:var(--color-text-quaternary)]">
-                {labels.nextStepTitle}
-              </p>
-              <button
-                type="button"
-                data-testid="agent-next-step-chip"
-                onClick={() => onPrefill(event.nextStep ?? '')}
-                className={controlClass({
-                  shape: 'card',
-                  size: 'sm',
-                  tone: 'secondary',
-                  /* `min-h-11` is the WCAG 2.5.8 touch target — the value layer still
-                     has that axis only on `link`, so it is carried per site here. */
-                  className:
-                    'w-full min-h-11 text-left border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)] hover:border-[color:var(--color-indigo-accent)] hover:text-[color:var(--color-text-primary)] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[color:var(--color-indigo-accent)]',
-                })}
-              >
-                <span className="line-clamp-2 [word-break:keep-all]">{event.nextStep}</span>
-              </button>
+            <div data-testid="agent-next-step" className="agent-next-step-in mt-1 flex flex-col gap-1.5">
+              <p className="text-label tracking-label text-[color:var(--color-text-quaternary)]">{t('nextStep.title')}</p>
+              <PrefillCard testId="agent-next-step-chip" text={event.nextStep} onPrefill={onPrefill} />
             </div>
           ) : null}
         </div>
@@ -304,20 +254,62 @@ function renderEvent(
       return renderProposal(event);
 
     case 'notice': {
-      if (absorbedCodes.has(event.code)) return null;
-      // The reason it stopped is drawn at body weight; progress reports (aborted, cap) stay quiet.
-      const blocking = BLOCKING_NOTICES.has(event.code);
+      if (event.code === 'aborted') {
+        return (
+          <p data-testid="agent-stopped" className="break-keep text-body leading-body text-[color:var(--color-text-tertiary)]">
+            {event.text}
+            {asked ? (
+              <>
+                {' '}
+                <button
+                  type="button"
+                  data-testid="agent-ask-again"
+                  onClick={() => onPrefill(asked)}
+                  className={controlClass({ shape: 'link', size: 'sm', tone: 'accent', hoverInk: 'strong', className: 'inline' })}
+                >
+                  {t('askAgain')}
+                </button>
+              </>
+            ) : null}
+          </p>
+        );
+      }
+      if (isTurnErrorCode(event.code)) {
+        const key = ERROR_COPY_KEY[event.code];
+        const values = { destination: destination.name, host: destination.host, path: LLM_AUDIT_LOG_RELATIVE_PATH };
+        const detail = providerDetailOf(event.text, t(`notice.${key}`));
+        const repair = errorRepair(event.code);
+        return (
+          <ChatErrorCard
+            testId="agent-error"
+            data-error-code={event.code}
+            title={t(`error.${key}.title`, values)}
+            hint={t(`error.${key}.hint`, values)}
+          >
+            <div className={CHAT_ERROR_ACTIONS_CLASS}>
+              {repair === 'openModels' ? (
+                <Chip size="lg" tone="accent" data-testid="agent-error-open-models" onClick={onOpenModels}>
+                  <Settings2 size={ICON_SIZE.md} aria-hidden />
+                  {t('error.openModels')}
+                </Chip>
+              ) : asked ? (
+                <Chip size="lg" tone="accent" data-testid="agent-error-ask-again" onClick={() => onPrefill(asked)}>
+                  <RotateCcw size={ICON_SIZE.md} aria-hidden />
+                  {t('askAgain')}
+                </Chip>
+              ) : null}
+            </div>
+            {detail ? (
+              <ChatErrorDetails summary={tChat('trouble.details')} summaryTestId="agent-error-details">
+                <p className={CHAT_ERROR_RAW_CLASS}>{detail}</p>
+              </ChatErrorDetails>
+            ) : null}
+          </ChatErrorCard>
+        );
+      }
+      if (event.code === 'no-tool-call' && absorbsNoToolCall) return null;
       return (
-        <p
-          data-testid="agent-notice"
-          data-notice-code={event.code}
-          data-notice-weight={blocking ? 'blocking' : 'quiet'}
-          className={
-            blocking
-              ? 'mb-2 text-body leading-body text-[color:var(--color-text-secondary)] [word-break:keep-all]'
-              : 'mb-2 text-label tracking-label text-[color:var(--color-text-tertiary)]'
-          }
-        >
+        <p data-testid="agent-notice" data-notice-code={event.code} className="break-keep text-label leading-label text-[color:var(--color-text-tertiary)]">
           {event.text}
         </p>
       );
@@ -328,20 +320,43 @@ function renderEvent(
   }
 }
 
-const CITATION_PATTERN = /\[\[([^[\]]+)\]\]/g;
+/** A sentence that lands in the box when pressed; it never sends. */
+function PrefillCard({ testId, text, onPrefill }: { testId: string; text: string; onPrefill: (text: string) => void }) {
+  return (
+    <button
+      type="button"
+      data-testid={testId}
+      onClick={() => onPrefill(text)}
+      className={controlClass({
+        shape: 'card',
+        size: 'sm',
+        tone: 'secondary',
+        // `min-h-11` is the WCAG 2.5.8 touch target, carried per site as the value layer has it only on `link`.
+        className:
+          'w-full min-h-11 text-left border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)] hover:border-[color:var(--color-indigo-accent)] hover:text-[color:var(--color-text-primary)] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[color:var(--color-indigo-accent)]',
+      })}
+    >
+      <span className="line-clamp-2 break-keep">{text}</span>
+    </button>
+  );
+}
 
 /**
- * A chip leading to one concept. A `[[slug]]` citation and the "Sources consulted" correction use the
- * same control, so the same action never looks different.
+ * A cited concept inline in the sentence, by its title and kind glyph. Hover lights it on the map,
+ * a press selects it; it keeps the answer's line height.
  */
-function ConceptChip({
+function CitationChip({
   slug,
-  label,
+  name,
+  title,
   onFocusNode,
+  onHoverSlug,
 }: {
   slug: string;
-  label?: string;
+  name: ConceptName | null;
+  title: string;
   onFocusNode: (slug: string) => void;
+  onHoverSlug?: (slug: string | null) => void;
 }) {
   return (
     <button
@@ -349,49 +364,14 @@ function ConceptChip({
       data-testid="agent-citation-chip"
       data-citation-slug={slug}
       onClick={() => onFocusNode(slug)}
-      className={controlClass({ shape: "chip", size: "sm", tone: "secondary", className: "mx-0.5 max-w-full border-[color:var(--color-border-soft)] bg-[color:var(--color-overlay-1)] px-1.5 py-px align-baseline tracking-label hover:border-[color:var(--color-indigo-accent)] hover:text-[color:var(--color-text-primary)] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[color:var(--color-indigo-accent)]" })}
+      onPointerEnter={() => onHoverSlug?.(slug)}
+      onPointerLeave={() => onHoverSlug?.(null)}
+      onFocus={() => onHoverSlug?.(slug)}
+      onBlur={() => onHoverSlug?.(null)}
+      className="inline rounded-micro border border-[color:var(--color-border-soft)] bg-[color:var(--color-overlay-2)] px-1.5 pt-px pb-0.5 text-body text-[color:var(--color-text-primary)] [box-decoration-break:clone] transition-colors hover:border-[color:var(--color-indigo-accent)] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[color:var(--color-indigo-accent)]"
     >
-      <span className="truncate">{label ?? tailOfSlug(slug)}</span>
+      {name ? <OntologyMapKindGlyph kind={name.kind} size={ICON_SIZE.sm} className="mr-1 inline align-[-1px]" /> : null}
+      {title}
     </button>
-  );
-}
-
-function tailOfSlug(slug: string): string {
-  const index = slug.lastIndexOf('/');
-  return index >= 0 ? slug.slice(index + 1) : slug;
-}
-
-function CitedText({
-  paragraph,
-  onFocusNode,
-}: {
-  paragraph: CitedParagraph;
-  onFocusNode: (slug: string) => void;
-}) {
-  const parts: React.ReactNode[] = [];
-  let cursor = 0;
-  let key = 0;
-  for (const match of paragraph.text.matchAll(CITATION_PATTERN)) {
-    const start = match.index ?? 0;
-    if (start > cursor) parts.push(paragraph.text.slice(cursor, start));
-    const raw = match[1].trim();
-    const resolved =
-      paragraph.citations.find((slug) => slug === raw || slug.endsWith(`/${raw}`)) ?? null;
-    if (resolved) {
-      parts.push(
-        <ConceptChip key={`chip-${key++}`} slug={resolved} label={raw} onFocusNode={onFocusNode} />,
-      );
-    } else {
-      // A name that was never read is not a chip — pressing it would take you nowhere.
-      parts.push(raw);
-    }
-    cursor = start + match[0].length;
-  }
-  if (cursor < paragraph.text.length) parts.push(paragraph.text.slice(cursor));
-
-  return (
-    <p className="text-body leading-body text-[color:var(--color-text-secondary)] [word-break:keep-all]">
-      {parts}
-    </p>
   );
 }

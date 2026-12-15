@@ -1,17 +1,7 @@
 {
   "title": "エージェント",
-  "subtitle": "マップを一緒に見て、文書フォルダを直します",
   "close": "パネルを閉じる",
-  "you": "あなた：",
-  "send": "送信",
-  "stop": "停止",
-  "placeholder": "続けてください…",
-  "placeholderFirst": "やりたいことを書いてください",
-  "thinking": "考え中",
-  "thinkingSeconds": "考え中・{seconds}秒",
   "unsupported": "この回答はフォルダを読まずに作られました。事実として受け取らないでください。",
-  "charsLabel": "{chars}文字",
-  "footer": "{provider}・記録{rounds}件",
   "boundary": "ここでのエージェントは、文書フォルダとそのフォルダが属するコードリポジトリを読み、フォルダのMarkdownだけを書きます。コマンドは実行できないため、コマンドが必要な作業はお使いのターミナルのAIに任せるほうが向いています。",
   "handoffSummary": "ターミナルで続ける",
   "handoffNote": "これをコピーして、お使いのターミナルに貼り付けてください。実行するのはご自身です。このアプリがコマンドを入力することはありません。",
@@ -20,17 +10,17 @@
   "provider": {
     "anthropic": "Anthropic",
     "openai": "OpenAI",
-    "gemini": "Gemini",
+    "gemini": "Google Gemini",
     "local": "ローカルランナー"
   },
   "screenContext": {
-    "lookingAt": "画面：{title}を表示中",
+    "lookingAt": "画面：{title}",
     "wholeMap": "画面：マップ全体"
   },
   "scope": {
     "title": "送信される前に",
     "body": "この会話では、エージェントはClaude CodeやCodexと同じツールを使います。文書フォルダとそのフォルダが属するコードリポジトリを読み、フォルダのMarkdownを書きます。ツールが返した内容は、次のリクエストと一緒に{provider}（{host}）へ送られます。文書の内容、読んだコード、このコンピュータ上のフォルダのパスが含まれます。",
-    "liveRows": "読み取りは1回ごとにここに1行表示され、送信した文字数も分かります。",
+    "liveRows": "読み取りは1回ごとにここに1行表示され、回答の最後に送信した文字数が表示されます。",
     "recorded": "やり取りはすべて「{path}」に記録され、そのとき一緒に送ったツールの応答もひとつずつ記録されます。",
     "accept": "わかりました",
     "cancel": "あとで",
@@ -42,7 +32,7 @@
   },
   "notice": {
     "roundCap": "ここまでにして、まとめに入ります。",
-    "aborted": "ここで止めました。",
+    "aborted": "止めました。その後は何も送っていません。",
     "networkFailed": "接続に失敗しました。",
     "timedOut": "制限時間内にモデルから応答がありませんでした。質問を絞るか、より速いモデルでお試しください。",
     "rateLimited": "いまは利用回数の上限に達しています。少し待ってからもう一度お試しください。",
@@ -57,36 +47,27 @@
   "degraded": {
     "noVaultTitle": "先に文書フォルダを開いてください",
     "noVaultBody": "エージェントは開いているフォルダで作業します。フォルダを選ぶと、ここからそのまま続けられます。",
-    "noKeyTitle": "このマップに質問するには、コーディングエージェントを接続してください",
-    "noKeyBody": "Claude CodeやCodexを使っているなら、接続するだけでキーなしでここに答えます。使っていなければ、AIサービスのキーを一度登録してください。キーはこのコンピュータのキーチェーンにだけ保存されます。",
     "noVaultAction": "文書フォルダを開く",
-    "noKeyConnectAction": "{agent}を接続",
-    "noKeyAction": "キーで登録する"
+    "noKeyConnectAction": "{agent}を接続"
   },
   "locked": {
     "examplesTitle": "頼める内容の例",
     "consentPromise": "エージェントの編集はその場で反映され、ひとつずつ元に戻せます。編集のたびに先に承認したい場合は「書き込みのたびに確認」をオンにしてください。"
   },
-  "sessionSummary": "この会話：概念{concepts}件・つながり{relations}件",
   "firstWords": {
-    "title": "どこから始めますか？",
-    "hint": "どれかを押すと、その文が下の入力欄に入ります。送信前に編集できます",
     "missingDefinition": "「{title}」が何を指すのか、まだ誰も書いていません。下書きを作ってください",
     "missingDomain": "「{title}」はまだどのグループにも入っていません。入れる場所を探してください",
     "missingRelations": "「{title}」に足りないつながりがないか確認してください",
     "codeChanged": "{path}が変わったあとも「{title}」の説明が正しいか確認してください",
     "codeGone": "「{title}」の根拠である{path}がその場所にありません。どこへ移ったか探してください",
     "mapReview": "いまこのマップで一番おかしいところはどこですか？",
-    "emptyVault": "このフォルダはまだ空です。まず、このプロダクトが何なのかを整理するのを手伝ってください"
+    "emptyVault": "このフォルダはまだ空です。まず、このプロダクトが何なのかを整理するのを手伝ってください",
+    "heading": "どこから始めますか？ · 押すと入力欄に入ります"
   },
   "nextStep": {
     "title": "次の一手"
   },
-  "retry": {
-    "title": "もう一度試す"
-  },
   "uncited": "今回読んだもの：",
-  "footerDetail": "今回のやり取りは{chars}文字でした。大半は、表示されない指示文です。",
   "reground": {
     "title": "{cap}回中{round}回目で止まりました。このフォルダを読み直して、もう一度答えさせます"
   },
@@ -106,8 +87,81 @@
   },
   "construction": {
     "action": "コードから作成",
-    "boundary": "接続されたコードをこの会話で地図にするよう、エージェントに任せます。変更はひとつずつ表示され、元に戻せます。",
-    "noCode": "コードから作成するには、このフォルダに接続されたコードフォルダが必要です。このフォルダをプロジェクト内のatlas/に置くか、地図のプロジェクトからコードを接続してください。",
+    "boundary": "接続したコードの構造と読んだファイルを、最大{cap}回のリクエストで{destination}に送ります。変更はひとつずつ表示され、元に戻せます。",
     "request": "接続されたコードから地図を作ってください。analyze_repo_structureで調べ、見つかった概念と関係をadd_conceptsとadd_relationsで追加し、validate_vault、connect_project_source、finalize_project_meaningを実行してください。"
+  },
+  "connection": {
+    "badgeKey": "API key",
+    "badgeLocal": "ローカルモデル",
+    "badgeAddress": "アドレスで接続",
+    "noteKey": "読んだ内容はあなたのキーで{host}に送られます。リクエストごとにこのフォルダに記録されます。",
+    "noteLocal": "読んだ内容はこのコンピュータの{host}までしか送られません。リクエストごとにこのフォルダに記録されます。",
+    "noteAddress": "読んだ内容はこのコンピュータの外の{host}に送られます。リクエストごとにこのフォルダに記録されます。",
+    "log": "記録",
+    "noneName": "未接続",
+    "noneNote": "誰が答えるかを選ぶまで、何も送りません。"
+  },
+  "choose": {
+    "heading": "ここで誰が答えるかを選んでください",
+    "found": "検出",
+    "agentFound": "このコンピュータで見つかりました。キーなしでここで答えます。",
+    "agentNotFound": "ターミナルで使っているアカウントで、キーなしでここで答えます。",
+    "key": "API keyを追加",
+    "keyLine": "Anthropic、OpenAI、Gemini。キーはこのコンピュータのキーチェーンにだけ保存されます。",
+    "local": "ローカルモデルを使う",
+    "localLine": "Ollamaのような、このコンピュータで動くモデルサーバーです。エージェントが読んだ内容は外に出ません。"
+  },
+  "more": {
+    "label": "その他"
+  },
+  "toolRow": {
+    "waits": "確認待ち",
+    "more": "{names} ほか{count, number}件",
+    "sentTitle": "この応答のうち{chars, number}文字を送りました"
+  },
+  "working": {
+    "step": "最大{cap}ステップ中{round}ステップ目"
+  },
+  "receipt": "リクエスト{requests, number}件 · 読んだ内容{chars, number}文字を送りました",
+  "receiptNoReads": "リクエスト{requests, number}件 · フォルダの内容は送っていません",
+  "askAgain": "もう一度聞く",
+  "error": {
+    "openModels": "エージェント → モデルを開く",
+    "networkFailed": {
+      "title": "{host}に接続できませんでした",
+      "hint": "接続を確認してから、もう一度聞いてください。マップを見る・直す作業はオフラインでもできます。"
+    },
+    "timedOut": {
+      "title": "{destination}から時間内に返事がありませんでした",
+      "hint": "質問を絞るか、より速いモデルを選んでから、もう一度聞いてください。"
+    },
+    "rateLimited": {
+      "title": "このキーの{destination}の利用上限に達しました",
+      "hint": "1分ほど待ってから、もう一度聞いてください。"
+    },
+    "rejected": {
+      "title": "{destination}がこのキーを受け付けませんでした",
+      "hint": "エージェント → モデルでキーを差し替えてから、もう一度聞いてください。"
+    },
+    "auditBlocked": {
+      "title": "記録を書けなかったため、何も送っていません",
+      "hint": "Atlasは{path}に記録してから送ります。このフォルダに書き込めるか確認してから、もう一度聞いてください。"
+    },
+    "cloudModel": {
+      "title": "このモデルはOllamaのサーバーで動くため、何も送っていません",
+      "hint": "エージェント → モデルで、このコンピュータにインストールされたモデルを選んでください。"
+    },
+    "cloudModelUnconfirmed": {
+      "title": "このモデルがどこで動くかローカルサーバーが確認しなかったため、何も送っていません",
+      "hint": "もう一度聞くか、エージェント → モデルで別のモデルを選んでください。"
+    },
+    "providerRefused": {
+      "title": "{destination}がこのリクエストを断りました",
+      "hint": "言い方を変えるか、別のことを聞いてください。"
+    },
+    "failed": {
+      "title": "エラーでこのターンが終わりました",
+      "hint": "もう一度聞いてください。繰り返す場合は「詳細」の内容を報告してください。"
+    }
   }
 }

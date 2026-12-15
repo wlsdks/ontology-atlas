@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react';
+import { useId, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
 import {
   BookOpen,
   FileCode,
@@ -16,7 +16,7 @@ import {
 import { isPressableSuggestion, type ChatSuggestion } from '@/features/acp-session';
 import { cn } from '@/shared/lib/cn';
 import { controlClass } from '@/shared/ui';
-import { CONTROL_DISABLED_CLASS, CONTROL_PRESS_TRAVEL } from '@/shared/ui/control-class';
+import { CHAT_CHOICE_CLASS, ChatChoiceFace, followChoicePointer } from '@/shared/ui/agent-dock/chat-choice-card';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
 import type { ChatT } from '../chat-panel-props';
@@ -35,41 +35,6 @@ const KIND_GLYPH: Record<ChatSuggestion['kind'], LucideIcon> = {
   explainSubject: BookOpen,
   subjectImpact: Waypoints,
 };
-
-/** The hit box: it never moves on hover, and travels one pixel while pressed, like `Button`. */
-// Tailwind reads these class names from the source text, so each variant is written out in full.
-const CHOICE_CLASS = cn(
-  CONTROL_DISABLED_CLASS,
-  CONTROL_PRESS_TRAVEL,
-  'group/choice relative block w-full rounded-card text-left transition-[translate] focus-visible:outline-hidden',
-);
-
-const CARD_CLASS = cn(
-  'relative isolate flex h-full min-h-10 items-center gap-3 overflow-hidden rounded-card border border-[color:var(--color-border-strong)] bg-[color:var(--color-elevated)] px-3.5 py-2 shadow-[inset_0_1px_0_var(--color-overlay-3)] transition-[translate,border-color,box-shadow]',
-  'group-[:enabled:hover]/choice:-translate-y-px group-[:enabled:hover]/choice:border-[color:var(--color-indigo-accent-a50)] group-[:enabled:hover]/choice:ring-1 group-[:enabled:hover]/choice:ring-[color:var(--color-indigo-accent-a32)]',
-  'group-[:focus-visible]/choice:-translate-y-px group-[:focus-visible]/choice:border-[color:var(--color-indigo-accent-a50)] group-[:focus-visible]/choice:ring-2 group-[:focus-visible]/choice:ring-[color:var(--color-indigo-focus-ring)]',
-  'group-active/choice:translate-y-0',
-);
-
-const LIFT_LAYER_CLASS = cn(
-  'pointer-events-none absolute inset-0 -z-10 bg-[color:var(--color-overlay-2)] opacity-0 transition-[opacity,background-color]',
-  'group-[:enabled:hover]/choice:opacity-100 group-[:focus-visible]/choice:opacity-100 group-[:enabled:active]/choice:bg-[color:var(--color-indigo-accent-a12)]',
-);
-
-const SPOTLIGHT_CLASS = cn(
-  'pointer-events-none absolute inset-0 -z-10 opacity-0 transition-opacity',
-  'bg-[radial-gradient(circle_at_var(--spot-x,50%)_var(--spot-y,50%),var(--color-indigo-accent-a12),transparent_60%)]',
-  'group-[:enabled:hover]/choice:opacity-100 group-[:focus-visible]/choice:opacity-100',
-);
-
-const GLYPH_CLASS =
-  'flex size-8 shrink-0 items-center justify-center rounded-chip border border-[color:var(--color-indigo-accent-a32)] bg-[color:var(--color-indigo-accent-a12)] text-[color:var(--color-indigo-accent)]';
-
-function followPointer(event: PointerEvent<HTMLButtonElement>) {
-  const box = event.currentTarget.getBoundingClientRect();
-  event.currentTarget.style.setProperty('--spot-x', `${event.clientX - box.left}px`);
-  event.currentTarget.style.setProperty('--spot-y', `${event.clientY - box.top}px`);
-}
 
 const KEY_STEP: Record<string, number> = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 };
 
@@ -174,28 +139,14 @@ export function SuggestionRows({
                 disabled={!enabled(suggestion)}
                 title={`${label}\n${because}`}
                 data-testid={`acp-chat-suggestion-${suggestion.kind}`}
-                className={cn(CHOICE_CLASS, 'motion-stagger-in')}
+                className={cn(CHAT_CHOICE_CLASS, 'motion-stagger-in')}
                 style={{ '--motion-stagger-index': index * 2 } as CSSProperties}
-                onPointerMove={followPointer}
+                onPointerMove={followChoicePointer}
                 onFocus={() => setActiveIndex(index)}
                 onClick={() => onSelect(suggestion)}
               >
-                <span className={CARD_CLASS}>
-                <span aria-hidden className={LIFT_LAYER_CLASS} />
-                <span aria-hidden className={SPOTLIGHT_CLASS} />
-                <span className={GLYPH_CLASS}>
-                  <Glyph size={ICON_SIZE.md} aria-hidden />
-                </span>
-                <span className="grid min-w-0 flex-1 gap-0.5">
-                  <span className="truncate text-body leading-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">
-                    {label}
-                  </span>
-                  <span className="truncate text-label leading-label text-[color:var(--color-text-tertiary)]">
-                    {because}
-                  </span>
-                </span>
-              </span>
-            </button>
+                <ChatChoiceFace glyph={<Glyph size={ICON_SIZE.md} aria-hidden />} label={label} detail={because} />
+              </button>
             );
           })}
         </div>

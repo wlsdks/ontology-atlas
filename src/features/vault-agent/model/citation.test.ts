@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
 import { describe, expect, it } from 'vitest';
 
 import { extractCitations } from './citation';
@@ -42,13 +45,17 @@ describe('citation enforcement', () => {
     expect(result.grounding).toBe('unread');
   });
 
-  it('does not leave inline markdown markers from the model as visible text', () => {
+  it('keeps the model\'s Markdown for the renderer and counts no citation inside code', () => {
     const result = extractCitations(
-      '**증거가 없는 기능(`capability`):**\n\n`capabilities/checkout` 을 보세요.',
+      '**`__init__`** reads `[[capabilities/checkout]]`, not [[capabilities/checkout]].\n\n```\n[[capabilities/checkout]]\n\n[[capabilities/gone]]\n```',
       ['capabilities/checkout'],
     );
-    expect(result.paragraphs[0].text).toBe('증거가 없는 기능(capability):');
-    expect(result.paragraphs[1].text).toBe('capabilities/checkout 을 보세요.');
+    expect(result.paragraphs[0]).toEqual({
+      text: '**`__init__`** reads `[[capabilities/checkout]]`, not [[capabilities/checkout]].',
+      citations: ['capabilities/checkout'],
+    });
+    expect(result.paragraphs.slice(1).flatMap((paragraph) => paragraph.citations)).toEqual([]);
+    expect(result.droppedCitations).toEqual([]);
   });
 
   it('leaves backticks inside a code fence untouched', () => {
@@ -65,5 +72,16 @@ describe('citation enforcement', () => {
   it('counts a repeated citation once', () => {
     const result = extractCitations('[[a]] 와 [[a]].', ['a']);
     expect(result.paragraphs[0].citations).toEqual(['a']);
+  });
+});
+
+describe('extractCitations against the table the app runner shares', () => {
+  type Case = { name: string; text: string; readSlugs: string[]; result: unknown };
+  const table = JSON.parse(
+    readFileSync(join(process.cwd(), 'src-tauri/src/llm/agent_turn/goldens/typescript/citations.json'), 'utf8'),
+  ) as { cases: Case[] };
+
+  it.each(table.cases.map((entry) => [entry.name, entry] as const))('%s', (_name, entry) => {
+    expect(extractCitations(entry.text, entry.readSlugs)).toEqual(entry.result);
   });
 });

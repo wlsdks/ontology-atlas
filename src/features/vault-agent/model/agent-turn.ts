@@ -143,7 +143,12 @@ type NoticeCode =
 
 export type AgentEvent =
   | { kind: 'user'; text: string; screenContext: ScreenContextSnapshot }
-  | { kind: 'toolLine'; call: ToolCallRecord }
+  | {
+      kind: 'toolLine';
+      call: ToolCallRecord;
+      /** Drawn when the call starts; cleared when its result lands. */
+      running?: true;
+    }
   | {
       kind: 'assistant';
       paragraphs: CitedParagraph[];
@@ -169,10 +174,15 @@ export interface AgentTurn {
   sentChars: number;
   auditCount: number;
   status: AgentTurnStatus;
+  /** Build from code: the runner allows it `CONSTRUCTION_ROUND_CAP` rounds. */
+  construction?: true;
 }
 
 /** The round cap and the folder-character cap of a turn, as the app's runner holds them. */
 export { AGENT_ROUND_CAP, AGENT_TURN_VAULT_CHAR_CAP } from '@/shared/lib/llm-connection/agent-turn-protocol';
+
+/** Rounds a Build from code turn may take; the runner's `CONSTRUCTION_ROUND_CAP` in `rounds.rs`. */
+export const CONSTRUCTION_ROUND_CAP = 24;
 
 /**
  * Tool calls one round may make; the rest are answered without running. With the round cap this

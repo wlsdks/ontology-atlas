@@ -22,7 +22,8 @@ export { opensLocally, selectLocalCompileTargets, useLocalCompile } from './mode
 export type { LocalCompileSession } from './model/compile/use-local-compile';
 export type { CompileCardRow } from './model/compile/compile-consent-card';
 export { PARSER_SOURCE_FORMATS } from './model/compile/source-text';
-export { AGENT_ROUND_CAP } from './model/agent-turn';
+export { AGENT_ROUND_CAP, CONSTRUCTION_ROUND_CAP } from './model/agent-turn';
+export { wikiLinksOutsideCode, type WikiLink } from './model/citation';
 export type {
   AgentEvent,
   AgentToolApproval,

@@ -50,6 +50,9 @@ async function sendAndWaitForCard(page: Page, harness: Awaited<ReturnType<typeof
 test('Escape in the map composer keeps the dock and the draft; an empty composer closes it', async ({ page }) => {
   await openMapDock(page);
   const chip = page.getByTestId('topology-vault-agent-toggle');
+  // The coding agent's dock names who answers, as the direct dock does.
+  await expect(page.getByTestId('acp-chat-panel').getByTestId('agent-connection-identity')).toHaveAttribute('data-connection-kind', 'program');
+  await expect(page.getByTestId('acp-chat-panel').getByTestId('agent-connection-log')).toHaveCount(0);
 
   await composer(page).fill('초안 문장');
   await composer(page).press('Escape');

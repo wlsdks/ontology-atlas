@@ -4,7 +4,7 @@ import remarkGfm from 'remark-gfm';
 
 import { detachedCopy } from '@/shared/lib/detached-copy';
 
-import { splitMarkdownBlocks } from '../../model/markdown-blocks';
+import { splitMarkdownBlocks } from '@/shared/lib/agent-chat/markdown-blocks';
 
 const REMARK_PLUGINS = [remarkGfm];
 

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import { canonicalToolTitle, commandRowWords, isVaultTool, labelWithoutRepeatedPath, toolLabel, withKindFallback, type ToolLabel } from './tool-label';
-import en from '../../../../messages/en.json';
-import ko from '../../../../messages/ko.json';
+import en from '../../../../../messages/en.json';
+import ko from '../../../../../messages/ko.json';
 
 /**
  * A tool line records **what happened, not a function name.**

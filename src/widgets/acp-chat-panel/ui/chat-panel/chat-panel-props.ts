@@ -18,7 +18,7 @@ import type {
 } from '@/features/acp-session';
 import type { AcpWorkReceipt } from '@/shared/lib/meaning-transition/acp-work-receipt';
 
-import type { ToolLabel } from '../tool-label';
+import type { ToolLabel } from '@/features/acp-session';
 import type { TurnActivityKind } from '../turn-activity';
 
 export type ChatT = ReturnType<typeof useTranslations<'acpChat'>>;

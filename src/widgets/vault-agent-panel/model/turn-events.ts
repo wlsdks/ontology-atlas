@@ -51,8 +51,14 @@ export function foldTurnEvent(turn: AgentTurn, event: AgentTurnEvent, notices: V
         sources: event.sources,
         nextStep: event.nextStep,
       });
-    case 'toolResult':
+    case 'toolCall':
       return withEvent({
+        kind: 'toolLine',
+        call: { id: event.callId, name: event.name, args: event.args, target: '', sentChars: 0, outcome: 'ok', summary: '' },
+        running: true,
+      });
+    case 'toolResult': {
+      const landed: AgentEvent = {
         kind: 'toolLine',
         call: {
           id: event.callId,
@@ -63,7 +69,13 @@ export function foldTurnEvent(turn: AgentTurn, event: AgentTurnEvent, notices: V
           outcome: event.outcome,
           summary: event.summary,
         },
-      });
+      };
+      const started = turn.events.some((line) => line.kind === 'toolLine' && line.running && line.call.id === event.callId);
+      // The result takes the started row's place; a call refused before it ran arrives as a result alone.
+      return started
+        ? mapToolLine(turn, event.callId, () => landed)
+        : withEvent(landed);
+    }
     case 'notice':
       return withEvent(event.code === 'round-cap'
         ? { kind: 'notice', code: 'round-cap', text: notices.roundCap }
@@ -76,10 +88,22 @@ export function foldTurnEvent(turn: AgentTurn, event: AgentTurnEvent, notices: V
       const sentence = notices[ERROR_NOTICE[event.code]];
       return withEvent({ kind: 'notice', code: event.code, text: event.detail ? `${sentence} (${event.detail})` : sentence }, 'failed');
     }
-    case 'toolCall':
     case 'writeHeld':
       return turn;
   }
+}
+
+type ToolLineEvent = Extract<AgentEvent, { kind: 'toolLine' }>;
+
+/** The turn with the open row of one call replaced; a row that already landed keeps its result. */
+function mapToolLine(turn: AgentTurn, callId: string, change: (line: ToolLineEvent) => AgentEvent): AgentTurn {
+  let changed = false;
+  const events = turn.events.map((line) => {
+    if (changed || line.kind !== 'toolLine' || line.call.id !== callId || !line.running) return line;
+    changed = true;
+    return change(line);
+  });
+  return changed ? { ...turn, events } : turn;
 }
 
 /** The last event of every turn. */
@@ -88,10 +112,10 @@ export function endsTurn(event: AgentTurnEvent): boolean {
 }
 
 /**
- * Whether the screen is redrawn after this event. The panel redraws when a tool row lands and when
- * the turn ends, as it always has: a round's words and its totals appear with the row that follows
- * them, so a turn reads the same whether its steps arrive quickly or slowly.
+ * Whether the screen is redrawn after this event: when a call starts, so its row reads "running",
+ * when its result lands, and when the turn ends. A round's words and its totals appear with the row
+ * that follows them, so a turn reads the same whether its steps arrive quickly or slowly.
  */
 export function redrawsAfter(event: AgentTurnEvent): boolean {
-  return event.kind === 'toolResult' || endsTurn(event);
+  return event.kind === 'toolCall' || event.kind === 'toolResult' || endsTurn(event);
 }

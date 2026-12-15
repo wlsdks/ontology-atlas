@@ -3,7 +3,7 @@
  * meaning; other servers' tools show as is with only the prefix stripped, since a guess would lie.
  */
 
-import { atlasCallIntent } from '@/features/acp-session';
+import { atlasCallIntent } from './atlas-tool-call';
 
 /**
  * Every advertised tool must be listed: the inventory contract test reads `TOOLS_FOR_LIST`.

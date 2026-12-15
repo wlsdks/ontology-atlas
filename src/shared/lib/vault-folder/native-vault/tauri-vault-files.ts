@@ -24,6 +24,17 @@ export async function tauriVaultPathExists(
   });
 }
 
+/** Whether a file inside the vault exists; false outside the installed app or when the app cannot say. */
+export async function tauriVaultFileExists(rootPath: string, relativePath: string): Promise<boolean> {
+  const invoke = getTauriInvoke();
+  if (!invoke) return false;
+  try {
+    return (await invoke<boolean>('vault_path_exists', { rootPath, relativePath, kind: 'file' })) === true;
+  } catch {
+    return false;
+  }
+}
+
 /** Complete native publication that never replaces an existing destination. */
 export async function createTauriVaultTextFile(rootPath: string, relativePath: string, content: string): Promise<boolean> {
   const invoke = getTauriInvoke();
