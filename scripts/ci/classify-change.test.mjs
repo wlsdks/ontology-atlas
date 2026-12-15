@@ -28,8 +28,6 @@ import {
   PROGRAM_SIZE_COMMAND,
   unitUsesAllShards,
   isRelatedSweep,
-  LAYOUT_PROGRAM_CLIENT,
-  LAYOUT_PROGRAM_SWEEP,
   layoutProgramUse,
   needsMcpProgram,
   programSizePlanned,
@@ -42,6 +40,7 @@ import {
   fullBrowserAfterMerge,
   validatePlan,
 } from './classify-change.mjs';
+import { LAYOUT_PROGRAM_CLIENT, LAYOUT_PROGRAM_SWEEP } from '../lib/check-rules/map-layout.mjs';
 
 test('only a proven main push reuses every lane while retaining changed-path evidence', () => {
   const base = 'a'.repeat(40); const head = 'b'.repeat(40);
