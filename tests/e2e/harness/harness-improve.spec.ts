@@ -10,6 +10,7 @@ import {
   installUnboundHarnessRuntime,
   mountHarnessVault,
 } from "../harness-tab-fixture";
+import { waitForAnimationsDone } from "../settle";
 import en from "../../../messages/en/harnessImprove.json" with { type: "json" };
 import ko from "../../../messages/ko/harnessImprove.json" with { type: "json" };
 
@@ -485,7 +486,7 @@ test.describe("harness improve", () => {
     await expect(page.getByTestId("harness-improve-last-facts")).toContainText("1.8%");
   });
 
-  test("a kept change shows its range, verdict and before and after on its row and in the detail", async ({ page }) => {
+  test("a kept change shows its range, verdict and before and after on its row and in the detail", async ({ page }, testInfo) => {
     await installHarnessRuntime(page);
     await openImprove(page, { state: APPLIED });
     const kept = page.locator('[data-group="kept"] [data-testid="harness-improve-kept-row"]');
@@ -497,6 +498,9 @@ test.describe("harness improve", () => {
     const detail = page.getByTestId("harness-improve-kept-detail");
     await expect(detail.getByTestId("harness-improve-before-after")).toContainText("96");
     await expect(detail.getByTestId("harness-improve-before-after")).toContainText("+154바이트");
+    // The range mark's ink is shared with Checks › Push times; this still is what a change to it is judged on.
+    await waitForAnimationsDone(page.locator("body"));
+    await page.screenshot({ path: testInfo.outputPath("kept-detail.png") });
   });
 
   for (const width of [1440, 1040]) {

@@ -265,7 +265,10 @@ ends the wait.
 Every lane costs someone's afternoon, so every lane says what it costs. The
 **Measured** column is a 2026-09-12 snapshot (locally on a 12-core
 Apple-silicon machine, in CI over the last 20 runs) and goes stale; re-measure
-before relying on it.
+before relying on it. Measured pre-push times live in the record the hook
+appends to, `atlas-push-times.tsv` in the repository's common Git folder
+(format 1, `docs/features/harness.md`, "Push times"); Harness › Checks › Push
+shows each lane's last time and the range of its recent passes from it.
 
 | Lane | Budget | Measured | What it guards |
 |---|---|---|---|

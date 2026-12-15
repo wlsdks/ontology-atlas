@@ -1,0 +1,139 @@
+# atlas-push-times format 1
+
+lane	e2e-smoke	pass	40
+lane	typecheck	pass	18
+lane	lint	pass	7
+lane	unit	pass	4
+lane	crates	skip	0	proven
+push	1797296400	pass	24	feat/push-times	90
+lane	e2e-smoke	pass	41
+lane	typecheck	pass	19
+lane	lint	pass	8
+lane	unit	pass	50
+lane	crates	pass	32
+push	1797298200	pass	55	fix/lane-order	90
+lane	e2e-smoke	pass	42
+lane	typecheck	pass	20
+lane	lint	pass	9
+lane	unit	pass	6
+lane	crates	pass	33
+push	1797300000	pass	26	docs/lane-budgets	90
+lane	e2e-smoke	pass	43
+lane	typecheck	pass	21
+lane	lint	pass	10
+lane	unit	pass	52
+lane	crates	pass	34
+lane	unit	pass	slow
+push	1797301800	pass	57	feat/push-times	90
+lane	e2e-smoke	pass	44
+lane	typecheck	pass	22
+lane	lint	pass	7
+lane	unit	pass	5
+lane	crates	skip	0	proven
+push	1797303600	pass	28	fix/lane-order	90
+lane	typecheck	pass	18
+lane	lint	pass	8
+lane	unit	pass	49
+lane	crates	pass	36
+push	1797305400	pass	59	docs/lane-budgets	90
+lane	typecheck	pass	19
+lane	lint	pass	9
+lane	unit	pass	4
+lane	crates	pass	31
+push	1797307200	pass	24	feat/push-times	90
+lane	typecheck	pass	20
+lane	lint	pass	10
+lane	unit	pass	51
+lane	crates	pass	32
+lane	lint	pass	8	extra	fields
+push	1797309000	pass	55	fix/lane-order	90
+lane	typecheck	pass	21
+lane	lint	pass	7
+lane	unit	pass	6
+lane	crates	skip	0	proven
+push	1797310800	pass	26	docs/lane-budgets	90
+lane	typecheck	pass	22
+lane	lint	pass	8
+lane	unit	pass	53
+lane	crates	pass	34
+note	this kind is unknown
+push	1797312600	pass	57	feat/push-times	90
+lane	typecheck	pass	18
+lane	lint	pass	9
+lane	unit	pass	5
+lane	crates	pass	35
+push	1797314400	pass	28	fix/lane-order	90
+lane	typecheck	pass	19
+lane	lint	pass	10
+lane	unit	pass	50
+lane	crates	pass	36
+push	1797316200	pass	59	docs/lane-budgets	90
+lane	typecheck	pass	20
+lane	lint	pass	7
+lane	unit	pass	4
+lane	crates	skip	0	proven
+push	1797318000	pass	24	feat/push-times	90
+lane	typecheck	pass	21
+lane	lint	pass	8
+lane	unit	pass	52
+lane	crates	pass	32
+push	1797319800	pass	55	fix/lane-order	90
+lane	typecheck	pass	22
+lane	lint	pass	9
+lane	unit	pass	6
+lane	crates	pass	33
+push	1797321600	pass	26	docs/lane-budgets	90
+lane	typecheck	pass	18
+lane	lint	pass	10
+lane	unit	pass	49
+lane	crates	pass	34
+push	1797323400	pass	57	feat/push-times	90
+lane	typecheck	pass	19
+lane	lint	pass	7
+lane	unit	pass	5
+lane	crates	skip	0	proven
+push	1797325200	pass	28	fix/lane-order	90
+lane	typecheck	pass	20
+lane	lint	pass	8
+lane	unit	pass	51
+lane	crates	pass	36
+push	1797327000	pass	59	docs/lane-budgets	90
+lane	typecheck	pass	21
+lane	lint	pass	9
+lane	unit	pass	4
+lane	crates	pass	31
+push	1797328800	pass	24	feat/push-times	90
+lane	typecheck	pass	22
+lane	lint	pass	10
+lane	unit	pass	53
+lane	crates	pass	32
+push	1797330600	pass	55	fix/lane-order	90
+lane	typecheck	pass	18
+lane	lint	pass	7
+lane	unit	pass	6
+lane	crates	skip	0	proven
+push	1797332400	pass	26	docs/lane-budgets	90
+lane	typecheck	pass	19
+lane	lint	pass	8
+lane	unit	pass	50
+lane	crates	pass	34
+push	1797334200	pass	57	feat/push-times	90
+lane	typecheck	pass	20
+lane	lint	pass	9
+lane	unit	pass	5
+lane	crates	pass	35
+push	1797336000	pass	28	fix/lane-order	90
+lane	typecheck	pass	21
+lane	lint	pass	10
+lane	unit	pass	52
+lane	crates	pass	36
+push	1797337800	pass	59	docs/lane-budgets	90
+lane	typecheck	pass	22
+lane	lint	pass	7
+lane	unit	skip	0	proven
+lane	scripts	skip	0	missing
+lane	docs	pass	2
+lane	rust-fmt	skip	0	later
+push	1797339600	pass	24	feat/push-times	90
+lane	unit	pass	999
+push	1797343200	pass	9

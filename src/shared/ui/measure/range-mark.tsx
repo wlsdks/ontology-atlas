@@ -3,14 +3,14 @@ import { cn } from '@/shared/lib/cn';
 /** How a kept change was judged; `null` while it is still watched. */
 export type RangeVerdict = 'helped' | 'same' | 'worse' | 'noSpread' | 'notEnough' | null;
 
-/** The after dot's ink: success only for a real success, amber for worse, quiet otherwise. */
+/** The after dot's ink: success only for a real success, amber for worse, neutral ink otherwise. */
 const DOT: Readonly<Record<Exclude<RangeVerdict, null> | 'watching', string>> = {
   helped: 'bg-[color:var(--color-status-success)]',
   worse: 'bg-[color:var(--color-amber-source-a90)]',
-  same: 'bg-[color:var(--color-text-tertiary)]',
-  noSpread: 'bg-[color:var(--color-text-tertiary)]',
-  notEnough: 'bg-[color:var(--color-text-tertiary)]',
-  watching: 'bg-[color:var(--color-text-tertiary)]',
+  same: 'bg-[color:var(--color-text-secondary)]',
+  noSpread: 'bg-[color:var(--color-text-secondary)]',
+  notEnough: 'bg-[color:var(--color-text-secondary)]',
+  watching: 'bg-[color:var(--color-text-secondary)]',
 };
 
 /** A value's place on a scale from 0 to `max`, from 0 to 1; null when there is no value. O(1). */
@@ -26,10 +26,10 @@ export function rangeScaleMax(values: readonly (number | null)[]): number {
 }
 
 /**
- * A kept change on its figure's own scale: the usual range before it as a band from `low` to
- * `high`, the average before as a thin tick, and the average after as a dot whose ink says the
- * verdict. A missing value draws nothing for that mark. It carries no figure; the figures stand
- * beside it as text.
+ * A value on its own scale, over a hairline axis: the usual range as a band from `low` to `high`,
+ * the average before as a thin tick, and the value after as a dot whose ink says the verdict
+ * (`null`: neutral). A missing value draws nothing for that mark. It carries no figure; the
+ * figures stand beside it as text.
  */
 export function RangeMark({
   low,
@@ -54,16 +54,17 @@ export function RangeMark({
   const dot = rangeFraction(after, max);
   return (
     <span aria-hidden data-range-verdict={verdict ?? 'watching'} className={cn('relative block h-3 w-full', className)}>
-      <span className="absolute inset-x-0 top-1/2 h-1.5 -translate-y-1/2 rounded-micro bg-[color:var(--color-overlay-2)]" />
+      <span data-range-track className="absolute inset-x-0 top-1/2 h-px -translate-y-1/2 bg-[color:var(--color-border-strong)]" />
       {from !== null && to !== null && to > from ? (
         <span
           data-range-band
-          className="absolute top-1/2 h-1.5 -translate-y-1/2 bg-[color:var(--color-overlay-3)]"
+          className="absolute top-1/2 h-1.5 -translate-y-1/2 rounded-micro bg-[color:var(--color-text-quaternary)]"
           style={{ left: `${from * 100}%`, width: `${(to - from) * 100}%` }}
         />
       ) : null}
       {tick !== null ? (
-        <span data-range-before className="absolute inset-y-0 w-0.5 -translate-x-1/2 rounded-micro bg-[color:var(--color-text-tertiary)]" style={{ left: `${tick * 100}%` }} />
+        // Secondary ink, so the tick still stands out where it falls inside the band.
+        <span data-range-before className="absolute inset-y-0 w-0.5 -translate-x-1/2 rounded-micro bg-[color:var(--color-text-secondary)]" style={{ left: `${tick * 100}%` }} />
       ) : null}
       {dot !== null ? (
         <span

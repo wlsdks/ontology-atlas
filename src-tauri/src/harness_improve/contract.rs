@@ -778,6 +778,8 @@ pub trait ConfigFs: Send + Sync {
     fn open_read(&self, path: &Path) -> Result<Box<dyn Read + Send>, Reason>;
     fn read_dir(&self, path: &Path) -> Result<Vec<ConfigEntry>, Reason>;
     fn metadata(&self, path: &Path) -> Result<ConfigMeta, Reason>;
+    /// The path with every link resolved; it opens and lists nothing.
+    fn canonicalize(&self, path: &Path) -> Result<PathBuf, Reason>;
 }
 
 fn entry_kind(file_type: fs::FileType) -> EntryKind {
@@ -852,13 +854,14 @@ impl ConfigFs for SystemConfigFs {
             modified_at_ms: modified_ms(&metadata),
         })
     }
+
+    fn canonicalize(&self, path: &Path) -> Result<PathBuf, Reason> {
+        fs::canonicalize(path).map_err(|error| Reason::from_io(&error))
+    }
 }
 
-/// Read only by the tests that drive the real Keep and Undo, which run on macOS.
-#[cfg(all(test, target_os = "macos"))]
-pub use recording::FsCall;
 #[cfg(test)]
-pub use recording::{FsOp, RecordingConfigFs};
+pub use recording::{FsCall, FsOp, RecordingConfigFs};
 
 #[cfg(test)]
 mod recording {
@@ -872,6 +875,7 @@ mod recording {
         OpenRead,
         ReadDir,
         Metadata,
+        Canonicalize,
     }
 
     #[derive(Debug, Clone, PartialEq, Eq)]
@@ -938,6 +942,11 @@ mod recording {
         fn metadata(&self, path: &Path) -> Result<ConfigMeta, Reason> {
             self.record(FsOp::Metadata, path);
             self.inner.metadata(path)
+        }
+
+        fn canonicalize(&self, path: &Path) -> Result<PathBuf, Reason> {
+            self.record(FsOp::Canonicalize, path);
+            self.inner.canonicalize(path)
         }
     }
 }
