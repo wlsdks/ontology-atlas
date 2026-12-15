@@ -17,7 +17,9 @@ export const SCOPE_CONFIGS = Object.freeze({
       ['app/styles/*.css', 'vitest.config.ts', 'vitest.setup.ts', 'playwright.config.ts', 'src/app/old-folder-cleanup.ts', 'src/app/app-route-tree.gen.ts', 'scripts/web/site/*.{ts,tsx}'],
       ['app/**/*.css', 'src/**/*.{ts,tsx}', 'scripts/web/site/*.{ts,tsx}', '!**/*.{test,spec}.{ts,tsx}', '!**/*.fixture.ts', '!src/entities/docs-vault/data/**'],
       ALL_ISSUES,
-      { vitest: false, playwright: false, ignoreExportsUsedInFile: true },
+      // The Node.js plugin would make every `*.test.ts` and `test-*.ts` an entry, so an export only tests
+      // call would count as used; product code here must be reached from a product entry.
+      { node: false, vitest: false, playwright: false, ignoreExportsUsedInFile: true },
     ),
     // A `*.fixture.ts` beside its tests is test data: only tests may import it, so it is checked with them.
     verification: source(['src/**/*.{test,spec}.{ts,tsx}', 'tests/**/*.{test,spec}.{ts,tsx}', 'app/globals.css', 'app/styles/*.css'], ['src/**/*.{test,spec}.{ts,tsx}', 'src/**/*.fixture.ts', 'tests/**/*.{test,spec}.{ts,tsx}', 'app/**/*.css'], WITHOUT_MANIFEST),
