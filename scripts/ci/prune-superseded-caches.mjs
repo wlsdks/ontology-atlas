@@ -8,8 +8,9 @@
  *   node scripts/ci/prune-superseded-caches.mjs [--repo=owner/name] [--apply]
  *
  * Without `--apply` it prints what it would delete and the space that would free, and deletes
- * nothing. With `--apply` it deletes each superseded cache by id and exits non-zero when the list
- * cannot be read or a deletion fails (after trying the rest). `.github/workflows/cache-prune.yml`
+ * nothing. With `--apply` it deletes each superseded cache by id, counts one already deleted (HTTP
+ * 404) as gone, and exits non-zero when the list cannot be read or another deletion fails (after
+ * trying the rest). A generation whose environment hash went stale is left to GitHub's 7-day expiry. `.github/workflows/cache-prune.yml`
  * runs it on a schedule.
  */
 import { spawnSync } from "node:child_process";
@@ -19,15 +20,16 @@ const DEFAULT_REPO = "wlsdks/ontology-atlas";
 export const MAIN_REF = "refs/heads/main";
 
 /**
- * A Rust cache key: `v0-rust-<name>-<hash8>-<hash8>`. The first capture is the family, the key
- * without its two trailing 8-hex hashes; every other key shape is never touched.
+ * A Rust cache key: `v0-rust-<name>-<environment hash8>-<lockfile hash8>`. The family, the first
+ * capture, is rust-cache's own restore key, which holds the environment hash: only a newer row of
+ * the same environment can serve the job. Every other key shape is never touched.
  */
-export const RUST_CACHE_KEY = /^(v0-rust-.+)-[0-9a-f]{8}-[0-9a-f]{8}$/;
+export const RUST_CACHE_KEY = /^(v0-rust-.+-[0-9a-f]{8})-[0-9a-f]{8}$/;
 
 /**
- * The rows on `main` whose Rust family holds a newer row. In each family the newest row by
- * `createdAt` stays; a row tied with the newest, or whose date does not parse, also stays.
- * One pass groups rows into families, then each family is scanned once for its newest time: O(n).
+ * The rows on `main` whose Rust family holds a newer row on `main`, each id once. In each family the
+ * newest row by `createdAt` stays; a row tied with the newest, or whose date does not parse, also
+ * stays. One pass groups rows into families, then each family is scanned once for its newest time: O(n).
  *
  * @param {Array<{ id: number, ref: string, key: string, createdAt: string, sizeInBytes: number }>} caches
  * @returns {typeof caches}
@@ -44,11 +46,14 @@ export function supersededCaches(caches) {
     if (Number.isNaN(time)) continue;
     newestByFamily.set(family, Math.max(newestByFamily.get(family) ?? -Infinity, time));
   }
+  const seenIds = new Set();
   return caches.filter((row) => {
     const family = familyOf.get(row);
-    if (family === undefined) return false;
+    if (family === undefined || seenIds.has(row.id)) return false;
     const time = Date.parse(row.createdAt);
-    return !Number.isNaN(time) && time < newestByFamily.get(family);
+    if (Number.isNaN(time) || time >= newestByFamily.get(family)) return false;
+    seenIds.add(row.id);
+    return true;
   });
 }
 
@@ -100,18 +105,26 @@ function main() {
     return;
   }
   let freed = 0;
+  let deleted = 0;
   let failed = 0;
   for (const row of superseded) {
     try {
       gh(["api", "-X", "DELETE", `repos/${options.repo}/actions/caches/${row.id}`]);
       freed += row.sizeInBytes;
+      deleted += 1;
       console.log(`deleted ${describe(row)}`);
     } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      // gh prints `(HTTP 404)` for a cache already deleted by another run or by GitHub's eviction.
+      if (/\(HTTP 404\)/.test(message)) {
+        console.log(`already gone ${row.key} (id ${row.id})`);
+        continue;
+      }
       failed += 1;
-      console.error(`[prune-superseded-caches] could not delete ${row.key} (id ${row.id}): ${error instanceof Error ? error.message : String(error)}`);
+      console.error(`[prune-superseded-caches] could not delete ${row.key} (id ${row.id}): ${message}`);
     }
   }
-  console.log(`freed ${mib(freed)} (${freed} bytes) across ${superseded.length - failed} caches`);
+  console.log(`freed ${mib(freed)} (${freed} bytes) across ${deleted} caches`);
   if (failed > 0) {
     console.error(`[prune-superseded-caches] ${failed} of ${superseded.length} deletions failed`);
     process.exitCode = 1;
