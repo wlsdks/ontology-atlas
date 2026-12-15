@@ -10,7 +10,7 @@ mod harness;
 
 use serde_json::{json, Value};
 
-use super::protocol::ProviderName;
+use super::protocol::{AgentTurnRequest, ProviderName};
 use fake_provider::{FakeProvider, Received, Reply};
 use harness::{
     anthropic_text, anthropic_tool_use, audit_lines, close, local_deps, never_answer,
@@ -1266,4 +1266,106 @@ fn a_runner_fault_before_any_event_names_no_panic_text() {
     assert_eq!(result, Err("request-failed".to_string()));
     assert!(last.is_none());
     assert_eq!(provider.connections(), 0);
+}
+
+#[test]
+fn a_request_out_of_bounds_is_refused_before_anything_is_read() {
+    let folder = vault("bounds");
+    let provider = FakeProvider::start(Vec::new());
+    let base = || turn(ProviderName::Anthropic, &folder, "c1", None);
+    let too_long = "x".repeat(256 * 1024);
+    let cases: Vec<(&str, AgentTurnRequest, &str)> = vec![
+        (
+            "a long system prompt",
+            AgentTurnRequest {
+                system: too_long.clone(),
+                ..base()
+            },
+            "request-too-large: 262144",
+        ),
+        (
+            "a long question with the rest",
+            AgentTurnRequest {
+                question: too_long[..200 * 1024].to_string(),
+                screen_context_block: too_long[..60 * 1024].to_string(),
+                ..base()
+            },
+            "request-too-large: 262144",
+        ),
+        (
+            "an empty conversation",
+            AgentTurnRequest {
+                conversation_id: " ".into(),
+                ..base()
+            },
+            "request-invalid",
+        ),
+        (
+            "an oversized model name",
+            AgentTurnRequest {
+                model: Some("m".repeat(4 * 1024 + 1)),
+                ..base()
+            },
+            "request-invalid",
+        ),
+        (
+            "an oversized conversation id",
+            AgentTurnRequest {
+                conversation_id: "c".repeat(4 * 1024 + 1),
+                ..base()
+            },
+            "request-invalid",
+        ),
+        (
+            "a vendor named with an address",
+            AgentTurnRequest {
+                base_url: Some(format!("http://{}", provider.address)),
+                ..base()
+            },
+            "endpoint-fixed-for-provider",
+        ),
+    ];
+    for (what, request, refusal) in cases {
+        let mut run = start(
+            "bounds",
+            request,
+            vendor_deps(provider.address),
+            never_answer(),
+        );
+        let (result, last) = run.finish();
+        let error = result.expect_err(what);
+        assert!(error.starts_with(refusal), "{what}: {error}");
+        assert!(last.is_none(), "{what}: an event was sent");
+    }
+    assert_eq!(provider.connections(), 0);
+    assert!(audit_lines(&folder).is_empty());
+}
+
+#[test]
+fn apply_refuses_a_held_write_named_from_another_conversation_or_vault() {
+    let folder = vault("apply-elsewhere");
+    let other_vault = vault("apply-elsewhere-other");
+    let input =
+        json!({"concepts": [{"slug": "elements/held", "kind": "element", "title": "Held"}]});
+    let run = held_write_turn("apply-elsewhere", &folder, &input);
+    let held = run.held_ids();
+    assert_eq!(held.len(), 1);
+    let conversations = crate::vault_agent_tools::conversations();
+    let apply = |conversation: &str, vault: &std::path::Path| {
+        conversations.apply_held(
+            crate::vault_agent_tools::tests::fake_program,
+            "apply-elsewhere",
+            conversation,
+            &vault.to_string_lossy(),
+            &held[0],
+        )
+    };
+    assert_eq!(apply("c2", &folder).unwrap_err(), "held-write-unknown");
+    assert_eq!(apply("c1", &other_vault).unwrap_err(), "held-write-unknown");
+    assert!(server_calls(&folder).is_empty());
+    assert!(server_calls(&other_vault).is_empty());
+    // Still held for its own conversation and vault.
+    assert!(apply("c1", &folder).is_ok());
+    assert_eq!(server_calls(&folder).len(), 1);
+    close("apply-elsewhere", "c1");
 }
