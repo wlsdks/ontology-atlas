@@ -23,6 +23,9 @@ each. Apply every one, in this order, before writing the brief.
    Codex, which the spec-writer also fits first; move it only on evidence.
 2. **Product, price, channel and promotion fit together.** Promotion alone
    does not work, and what the promotion says must be what the product does.
+   Promotion is mostly help, not "buy this": steadily add pieces that each
+   answer one question the core person actually asks, and point to the
+   download only after helping, and only for those who need it.
 3. **Positioning.** Lead with one sentence: "the place [who] thinks of in
    [which situation] for [which help]". The real experience must match it.
 4. **Target.** Speaking to everyone reaches no one. Write when, in which
@@ -30,9 +33,14 @@ each. Apply every one, in this order, before writing the brief.
 5. **Persona.** One representative customer built from confirmed traits: their
    day, their worries, their concerns before choosing. Mark anything not
    confirmed as "assumption".
-6. **Customer journey.** Notice, explore, choose, try, return and recommend.
-   Each stage needs different help; state conditions before the person meets
-   them.
+6. **Customer journey.** Notice, explore, download and install, try, return
+   and recommend. Each stage needs its own help, so never look only at the
+   download moment; state conditions before the person meets them. Speak
+   again to someone who showed interest by where they stopped (only read the
+   page, downloaded, installed but never used it), easing that stop's reason;
+   limit how often, and stop once they use it. Know where they stopped only
+   from what they chose to share or what stays on their computer: nothing is
+   tracked or collected silently (`forbidden.md`, trust promise 2).
 7. **Brand.** Not a logo: memories, and the promise to keep the same standard,
    piling up over time.
 8. **Brand message.** One sentence holding three things only: the core
@@ -49,8 +57,14 @@ each. Apply every one, in this order, before writing the brief.
    about), then let the feature stand behind it as the reason to believe.
    A feature alone makes the reader translate "so what does this do for
    me?"; a benefit with no feature behind it, or a change the person cannot
-   actually feel, loses trust. For every line ask: thanks to this feature,
+   actually feel, loses trust. For every feature line ask: thanks to this,
    what can the person do more easily, more comfortably or with less worry?
+   Put that first, keep the feature behind it as proof, and promise no change
+   the person cannot feel.
+10. **The person is the hero.** Tell the story with the person, the developer
+    who hands changes to an agent, as the hero and Atlas as the helper, in
+    three scenes: before, the choice, after. Stay inside what people have
+    actually experienced and facts anyone can check.
 
 ## Judge before writing
 
