@@ -114,9 +114,11 @@ not a claim about a Sigma-era `NodeDetailPanel` API:
 `ontology-map` is a canvas-2D renderer, not Sigma/WebGL. Its current layers
 are explicit and measured before a renderer change:
 
-1. **Force/layout** — Graphology-backed ForceAtlas2 starts from deterministic
-   seeds, has a bounded synchronous warm/release budget, and restricts drag
-   work to the relevant local subgraph.
+1. **Force/layout** — the Flat map's positions come from the Rust
+   `map-layout` crate (ForceAtlas2 from deterministic seeds, then separation),
+   asked once per picture off the WebView's main thread; Graphology-backed
+   ForceAtlas2 moves only a dragged concept, with a bounded synchronous
+   warm/release budget restricted to the relevant local subgraph.
 2. **Camera** — spring, momentum, zoom clamps, and visible-tier pan bounds keep
    navigation inside the drawable world.
 3. **Focus and visibility** — ego focus, semantic-zoom tiers, density gates,
@@ -171,7 +173,8 @@ Current implementation:
 
 - `src/widgets/ontology-map/` — custom canvas-2D renderer, camera, focus,
   attention layers, pointer handling, and DOM overlay coordination.
-- Graphology + ForceAtlas2 — graph data and layout inputs only.
+- `src-tauri/crates/map-layout` — the Flat map's layout; Graphology + ForceAtlas2 —
+  the drag's relaxation only.
 - The Sigma.js note from the initial spec is historical; Sigma has no current
   dependency or runtime consumer. Its public documentation remains a principle
   source only, not an API contract for this renderer.

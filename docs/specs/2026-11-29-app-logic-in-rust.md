@@ -601,3 +601,37 @@ composed, not declared by the WebView; reverse by keeping slice 5 out of the mer
   quote dialog ask `read_source_units`, `read_source_passage` or `read_source_outline`. The six
   TypeScript readers (43 KB, `source-units.ts` above among them), the parity contract and its
   fixture script are gone; the recorded answers stay as the crate's own test.
+- 2026-12-15: round 2 lands. The Flat map lays out in Rust: the world build makes the model, its
+  measured title blocks and its pins in TypeScript, then awaits `open_vault_layout` through one
+  client per window (`flat-layout-client.ts`), and the previous map stays drawn until a fully
+  placed picture replaces it. A failed or timed-out arrangement keeps the last map and offers
+  Arrange again (`mapEntry.arrangeFailed`, `mapEntry.arrangeAgain`); the route error boundary no
+  longer receives layout failures. The TypeScript layout (`layout.ts`, `separate.ts`, `seed.ts`:
+  959 lines) is deleted with its tests; before it went, a parity test and a sweep of map areas
+  and locales held Rust to it at the goldens' tight bound on today's inputs (this repository's
+  vault, the storefront sample in four locales, 2,000 generated files, a pinned rebuild), and the
+  four `/sample` frames it wrote stay as Rust goldens. Departures from the plan above:
+  (1) cancellation stays per window: a newer build (new graph, area, labels or pins) cancels the
+  older, as before; "a changed batch never cancels a running layout" waits for slice 3's
+  revisions; (2) `/sample`'s positions are not computed by `pnpm build:site` but written ahead of
+  time by `pnpm sample:layout` (the `site-data` program, Pretendard widths) into one committed
+  file per locale for a fixed list of window frames; a digest of their inputs fails a contract
+  test when stale, and Rust's output is byte-identical on every system, so a committed answer
+  equals a build-time one while the Pages deploy, the e2e build and `pnpm dev` need no Rust
+  toolchain; reverse by running the same script from `build:site`; (3) unit tests, the faked app
+  runtime and `pnpm ui:look` lay out through one helper
+  (`scripts/design/look/layout-program.mjs`) that refuses a missing or stale program and names its
+  build command; CI's unit lane takes a Linux `site-data` artifact as it takes the MCP program,
+  and the e2e `surfaces` job needs it; committed recorded replies were rejected, since a request
+  at synthetic scale is 0.4 MB and every test edit would need a rerun; (4) `moved-modules.json`:
+  the three layout modules are marked deleted, `flat-graph/scene.ts` is re-filed `stays` (it holds
+  the session's drawn positions as pins and turns the reply into the painted scene; no rule an
+  agent shares), the layout's input modules (`dial-model`, `order`, `links`, `containment-tree`,
+  `sample-map-graph`, `read-sample-census`) move to slice 3 because they stay until Rust's graph
+  is the input, and the realm and concentric layouts (`dial/layout.ts`, `model/layout/layout.ts`)
+  move to slice 6 with the other layouts, so slice 1 has no live `move` row; (5) the drag is kept
+  for the later round: graphology's ForceAtlas2 still moves the dragged concept
+  (`model/layout/force-layout.ts`), since the relaxation this spec's 2026-12-10 revision expected
+  was removed unwired and a drag change needs its own motion proof; graphology therefore stays in
+  `package.json` until slice 6, and item (4) of the 2026-12-10 revision is superseded. Gap G1
+  (CPU at 20,000 over 1.5 s) stays open.

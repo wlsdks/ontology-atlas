@@ -38,7 +38,14 @@ The layout is deterministic: the domain order and positions come from
 the folder's content and the free map's size alone, so a folder draws the same
 picture however fast or in whatever batches its files were read, whichever map
 showed before it, and whether the product font arrived before or after the
-read. ForceAtlas2 places domains around the hub, each
+read. The app's Rust layout (the `map-layout` crate) places them; while it
+works the map drawn before stays on screen, and only a fully placed picture
+replaces it. When an arrangement fails or runs out of time, the map keeps what it
+drew and a notice in the free map offers Arrange again; when the layout gave
+only its seeded placement and nothing was drawn yet, that placement is drawn
+under the notice.
+`/sample` draws positions the same layout wrote ahead of time. ForceAtlas2
+places domains around the hub, each
 sized by the footprint its capabilities and elements need. A second pass places
 each domain's capabilities with partner domains as weak far anchors, so a
 capability leans toward the domains it depends on yet stays nearer its own
