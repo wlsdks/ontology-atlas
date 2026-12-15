@@ -1,6 +1,8 @@
+import { useEffect, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { LLM_AUDIT_LOG_RELATIVE_PATH } from '@/shared/lib/llm-connection/llm-audit-log';
+import { tauriVaultFileExists } from '@/shared/lib/vault-folder/native-vault/tauri-vault-files';
 import { revealTauriVaultFile } from '@/shared/lib/vault-folder/native-vault/tauri-vault-location';
 import { AgentConnectionIdentity } from '@/shared/ui/agent-dock/agent-connection-identity';
 
@@ -8,19 +10,27 @@ import type { DirectConnection } from '../model/direct-connection';
 
 /**
  * Who answers in the direct dock, and where what it reads goes. "Log" shows the audit file in
- * Finder, so the conversation stays on screen.
+ * Finder, so the conversation stays on screen; it appears only once the file exists, since a
+ * fresh folder has none to show.
  */
 export function AgentConnectionBlock({
   connection,
   vaultPath,
+  auditCount,
 }: {
   connection: DirectConnection;
   vaultPath: string | null;
+  /** Lines this conversation has logged; a change asks again whether the log exists. */
+  auditCount: number;
 }) {
   const t = useTranslations('vaultAgentPanel');
   const tChat = useTranslations('acpChat');
-  const log = vaultPath
-    ? { label: t('connection.log'), onOpen: () => void revealTauriVaultFile(vaultPath, LLM_AUDIT_LOG_RELATIVE_PATH) }
+  const logExists = useLogExists(vaultPath, auditCount);
+  const log = vaultPath && logExists
+    ? {
+        label: t('connection.log'),
+        onOpen: () => void revealTauriVaultFile(vaultPath, LLM_AUDIT_LOG_RELATIVE_PATH).catch(() => undefined),
+      }
     : null;
   switch (connection.kind) {
     case 'none':
@@ -51,3 +61,18 @@ export function AgentConnectionBlock({
   }
 }
 
+
+function useLogExists(vaultPath: string | null, auditCount: number): boolean {
+  const [found, setFound] = useState<{ vaultPath: string; exists: boolean } | null>(null);
+  useEffect(() => {
+    if (!vaultPath) return undefined;
+    let current = true;
+    void tauriVaultFileExists(vaultPath, LLM_AUDIT_LOG_RELATIVE_PATH).then((exists) => {
+      if (current) setFound({ vaultPath, exists });
+    });
+    return () => {
+      current = false;
+    };
+  }, [vaultPath, auditCount]);
+  return found?.vaultPath === vaultPath && found.exists;
+}

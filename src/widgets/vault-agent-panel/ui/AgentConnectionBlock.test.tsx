@@ -1,6 +1,15 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { createTranslator, IntlProvider } from 'use-intl';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const log = vi.hoisted(() => ({ exists: false, reveals: 0 }));
+vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-files', () => ({ tauriVaultFileExists: async () => log.exists }));
+vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-location', () => ({
+  revealTauriVaultFile: async () => {
+    log.reveals += 1;
+    throw new Error('not found');
+  },
+}));
 
 import en from '../../../../messages/en.json';
 import { directConnection } from '../model/direct-connection';
@@ -11,7 +20,7 @@ const t = createTranslator({ locale: 'en', messages: en, namespace: 'vaultAgentP
 function renderFor(connection: ReturnType<typeof directConnection>) {
   render(
     <IntlProvider locale="en" messages={en}>
-      <AgentConnectionBlock connection={connection} vaultPath="/vault" />
+      <AgentConnectionBlock connection={connection} vaultPath="/vault" auditCount={0} />
     </IntlProvider>,
   );
   return {
@@ -20,6 +29,11 @@ function renderFor(connection: ReturnType<typeof directConnection>) {
     badge: screen.queryByTestId('agent-connection-badge')?.textContent ?? null,
   };
 }
+
+beforeEach(() => {
+  log.exists = false;
+  log.reveals = 0;
+});
 
 describe('AgentConnectionBlock says where what the agent reads goes', () => {
   it('a vendor key: to its host, with the key', () => {
@@ -51,5 +65,18 @@ describe('AgentConnectionBlock says where what the agent reads goes', () => {
   it('nothing connected: nothing is sent', () => {
     expect(renderFor(directConnection(null, null))).toEqual({ kind: 'none', note: t('connection.noneNote'), badge: null });
     expect(screen.queryByTestId('agent-connection-log')).not.toBeInTheDocument();
+  });
+
+  it('offers no Log before the folder has a log', async () => {
+    renderFor(directConnection('anthropic', null));
+    expect(screen.queryByTestId('agent-connection-log')).not.toBeInTheDocument();
+  });
+
+  it('a Log press the app refuses is caught', async () => {
+    log.exists = true;
+    renderFor(directConnection('anthropic', null));
+    fireEvent.click(await screen.findByTestId('agent-connection-log'));
+    await vi.waitFor(() => expect(log.reveals).toBe(1));
+    expect(screen.getByTestId('agent-connection-identity')).toBeInTheDocument();
   });
 });
