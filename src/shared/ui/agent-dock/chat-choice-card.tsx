@@ -62,7 +62,7 @@ export function ChatChoiceFace({
   detail?: ReactNode;
   badge?: ReactNode;
   tone?: keyof typeof GLYPH_CLASS;
-  /** Whole sentences wrap to two lines; short labels truncate. */
+  /** Whole sentences wrap: the label to two lines, the detail in full; short labels truncate. */
   wraps?: boolean;
 }) {
   return (
@@ -93,7 +93,7 @@ export function ChatChoiceFace({
           <span
             className={cn(
               'text-label leading-label text-[color:var(--color-text-tertiary)]',
-              wraps ? 'line-clamp-2 break-keep' : 'truncate',
+              wraps ? 'break-keep' : 'truncate',
             )}
           >
             {detail}
