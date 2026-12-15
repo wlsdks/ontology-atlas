@@ -109,6 +109,21 @@ async function axeViolations(page: Page, selectors: string[]): Promise<string[]>
   }, selectors);
 }
 
+/** The gap a stage grid keeps between a row's cells (`CELL_GAP`, `gap-x-6`). */
+const CELL_GAP_PX = 24;
+
+/** This repository's Git hooks, workflows, check programs and scripts, as Checks reads them. */
+function repositoryFiles(): Record<string, string> {
+  const files: Record<string, string> = {};
+  for (const name of readdirSync(path.join(ROOT, ".githooks"))) files[`.githooks/${name}`] = readFileSync(path.join(ROOT, ".githooks", name), "utf8");
+  for (const name of readdirSync(path.join(ROOT, ".github/workflows")).filter((file) => /\.ya?ml$/.test(file))) {
+    files[`.github/workflows/${name}`] = readFileSync(path.join(ROOT, ".github/workflows", name), "utf8");
+  }
+  files[".github/check-programs.yml"] = readFileSync(path.join(ROOT, ".github/check-programs.yml"), "utf8");
+  files["package.json"] = readFileSync(path.join(ROOT, "package.json"), "utf8");
+  return files;
+}
+
 async function openChecks(page: Page, sourceOverrides: Record<string, string>) {
   await installHarnessRuntime(page, { sourceOverrides });
   return sourceOverrides;
@@ -297,16 +312,38 @@ test.describe("harness checks path", () => {
     await expect(page.getByTestId("checks-push-last-header")).toContainText("feat/push-times");
   });
 
+  test("a row's name and what it runs keep a gap, and the band clips nothing, on every stage of this repository in both languages at 1200 and 1440", async ({ page }) => {
+    await openChecks(page, repositoryFiles());
+    await mountHarnessVault(page);
+    for (const locale of ["ko", "en"]) {
+      for (const [width, height] of [[1200, 760], [1440, 900]] as const) {
+        await page.setViewportSize({ width, height });
+        await page.goto(`/${locale}/architecture/?view=checks`);
+        await expect(section(page)).toBeVisible({ timeout: 30_000 });
+        for (const id of ["edit", "commit", "push", "pullRequest", "merged"]) {
+          await stage(page, id).click();
+          await expect(section(page).locator(`[data-checks-stage="${id}"][aria-selected="true"]`)).toHaveCount(1);
+          const touching = await section(page).locator("[role=tabpanel] [data-option-key]").evaluateAll((rows, minGap) =>
+            rows.flatMap((row) => {
+              const cells = [...row.children].filter((cell) => cell.getBoundingClientRect().width > 0);
+              return cells.slice(1).flatMap((cell, index) => {
+                const before = cells[index]!.getBoundingClientRect();
+                const gap = cell.getBoundingClientRect().left - before.right;
+                return gap < minGap ? [`${row.getAttribute("data-option-key")}: ${Math.round(gap)}px`] : [];
+              });
+            }), CELL_GAP_PX);
+          expect(touching, `${locale} ${width} ${id}: cells closer than ${CELL_GAP_PX}px`).toEqual([]);
+          // The list pane scrolls; a child of it that clips its content must not shrink to the pane's height.
+          const clipped = await page.getByTestId("checks-path-band").evaluate((band) => band.scrollHeight - band.clientHeight);
+          expect(clipped, `${locale} ${width} ${id}: the band cuts its stages`).toBeLessThanOrEqual(0);
+        }
+      }
+    }
+  });
+
   test("captures every stage over this repository", async ({ page }) => {
     test.skip(!SHOTS, "captures only when CHECKS_PATH_SHOTS names a folder");
-    const files: Record<string, string> = {};
-    for (const name of readdirSync(path.join(ROOT, ".githooks"))) files[`.githooks/${name}`] = readFileSync(path.join(ROOT, ".githooks", name), "utf8");
-    for (const name of readdirSync(path.join(ROOT, ".github/workflows")).filter((file) => /\.ya?ml$/.test(file))) {
-      files[`.github/workflows/${name}`] = readFileSync(path.join(ROOT, ".github/workflows", name), "utf8");
-    }
-    files[".github/check-programs.yml"] = readFileSync(path.join(ROOT, ".github/check-programs.yml"), "utf8");
-    files["package.json"] = readFileSync(path.join(ROOT, "package.json"), "utf8");
-    await openChecks(page, files);
+    await openChecks(page, repositoryFiles());
     await mountHarnessVault(page);
     for (const locale of ["ko", "en"]) {
       for (const [width, height] of [[1440, 900], [1040, 720]] as const) {

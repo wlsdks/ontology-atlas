@@ -2,12 +2,18 @@
 // starts at one x in every row of the stage, whatever group the row is in.
 
 /**
+ * The space between a row's cells. A row button's own `gap` would override the subgrid's, so the
+ * rows set this one too; at 24px a mono name never reads as the start of the command beside it.
+ */
+export const CELL_GAP = 'gap-x-6' as const;
+
+/**
  * Edit, Commit and Push: a name as wide as the widest up to 15rem, what it runs, and whether a pull
  * request's CI runs it too.
  */
-export const PAIR_GRID = 'grid grid-cols-[fit-content(15rem)_minmax(0,1fr)_6rem] gap-x-3';
+export const PAIR_GRID = `grid grid-cols-[fit-content(15rem)_minmax(0,1fr)_6rem] ${CELL_GAP}`;
 /** Pull request and After merge: a job or workflow, then its file. */
-export const END_GRID = 'grid grid-cols-[minmax(0,24rem)_minmax(0,1fr)] gap-x-3';
+export const END_GRID = `grid grid-cols-[minmax(0,24rem)_minmax(0,1fr)] ${CELL_GAP}`;
 /** A group, list or row inside the stage's grid. */
 export const SUBGRID = 'col-span-full grid grid-cols-subgrid';
 /** Push times after its name, across the command and CI tracks: last push, range in words, range as a mark. */

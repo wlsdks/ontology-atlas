@@ -23,8 +23,10 @@ const COLUMNS = {
  * The list pane's own inset once it scrolls at the window's edge: the left is the title bar's gutter
  * (`HARNESS_GUTTER_X` at `md`), so the body's first line starts under the folder name.
  */
+/* Its children keep their height (`shrink-0`): in a column that scrolls, a clipped child would
+   otherwise shrink to fit the pane instead of scrolling with it. */
 const LIST_PANE =
-  'flex min-w-0 flex-col gap-5 min-[1040px]:min-h-0 min-[1040px]:overflow-y-auto min-[1040px]:pt-6 min-[1040px]:pr-8 min-[1040px]:pb-[var(--page-bottom-breath)] min-[1040px]:pl-[max(2.5rem,calc((100cqw_-_var(--page-max))/2_+_2.5rem))]' as const;
+  'flex min-w-0 flex-col gap-5 *:shrink-0 min-[1040px]:min-h-0 min-[1040px]:overflow-y-auto min-[1040px]:pt-6 min-[1040px]:pr-8 min-[1040px]:pb-[var(--page-bottom-breath)] min-[1040px]:pl-[max(2.5rem,calc((100cqw_-_var(--page-max))/2_+_2.5rem))]' as const;
 
 /** Under 1040 a card after the list; from 1040 a pane docked edge to edge, ruled off from the list. */
 const INSPECTOR =

@@ -178,14 +178,15 @@ export function ChecksPathBand({ stages, selected, onSelect, say }: { stages: re
                 >
                   {say(definition.nameKey)}
                 </span>
-                <span className="flex min-w-0 items-center gap-x-2 text-label">
+                {/* Only in CI follows the count while both fit, else takes its own line; neither is cut. */}
+                <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-label">
                   <span className={cn('shrink-0 truncate', active ? 'text-[color:var(--color-text-secondary)]' : 'text-[color:var(--color-text-tertiary)]')}>
                     {say(definition.countKey, { count: stage.count })}
                   </span>
                   {stage.onlyCiCount !== null && stage.onlyCiCount > 0 ? (
-                    <span data-checks-only-ci className="flex min-w-0 items-center gap-1.5 whitespace-nowrap text-[color:var(--color-text-secondary)]">
+                    <span data-checks-only-ci className="flex items-center gap-1.5 whitespace-nowrap text-[color:var(--color-text-secondary)]">
                       <HarnessMark shape={CI_ONLY_SHAPE} />
-                      <span className="truncate">{say('checks.path.onlyCi', { count: stage.onlyCiCount })}</span>
+                      <span>{say('checks.path.onlyCi', { count: stage.onlyCiCount })}</span>
                     </span>
                   ) : null}
                 </span>

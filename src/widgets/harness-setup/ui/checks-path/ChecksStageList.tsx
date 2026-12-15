@@ -8,7 +8,7 @@ import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import type { CheckProgramsSummary, PathGroup, PathRow, PathStage } from '../../model/checks-path/checks-path-types';
 import { PATH_MARKS, PATH_STAGES } from '../../model/checks-path/path-definition';
 import type { AlsoInCi } from '../../model/checks-path/also-in-ci';
-import { END_GRID, PAIR_GRID, SUBGRID } from './checks-columns';
+import { CELL_GAP, END_GRID, PAIR_GRID, SUBGRID } from './checks-columns';
 import { HarnessMark } from './HarnessMark';
 import { drawnGroups, GROUP_ROWS_SHOWN } from './stage-rows';
 import { commandRowName } from './path-words';
@@ -26,37 +26,41 @@ function rowCells(row: PathRow, say: Say): ReactNode {
     case 'hook':
       return (
         <>
-          <span className={cn(NAME_CELL, 'font-mono text-label', ink)}>{row.name}</span>
-          <span className={MONO_CELL}>{row.path}</span>
+          <span className={cn(NAME_CELL, 'font-mono text-label', ink)} title={row.name}>{row.name}</span>
+          <span className={MONO_CELL} title={row.path}>{row.path}</span>
         </>
       );
     case 'command':
       return (
         <>
           {row.command.tool ? (
-            <span className={cn(NAME_CELL, ink)}>
+            <span className={cn(NAME_CELL, ink)} title={`${say(`checks.path.tool.${row.command.tool}`)} · ${commandRowName(row.command)}`}>
               {say(`checks.path.tool.${row.command.tool}`)}
               <span className="font-mono text-label text-[color:var(--color-text-tertiary)]"> · {commandRowName(row.command)}</span>
             </span>
           ) : (
-            <span className={cn(NAME_CELL, 'font-mono text-label', ink)}>{commandRowName(row.command)}</span>
+            <span className={cn(NAME_CELL, 'font-mono text-label', ink)} title={commandRowName(row.command)}>{commandRowName(row.command)}</span>
           )}
           {/* A row whose name already is the whole command leaves the second column empty. */}
-          <span className={MONO_CELL}>{commandRowName(row.command) === row.command.written ? null : row.command.written}</span>
+          {commandRowName(row.command) === row.command.written ? (
+            <span className={MONO_CELL} />
+          ) : (
+            <span className={MONO_CELL} title={row.command.written}>{row.command.written}</span>
+          )}
         </>
       );
     case 'job':
       return (
         <>
-          <span className={cn(NAME_CELL, ink)}>{row.name}</span>
-          <span className={FILE_CELL}>{row.workflowFile}</span>
+          <span className={cn(NAME_CELL, ink)} title={row.name}>{row.name}</span>
+          <span className={FILE_CELL} title={row.workflowFile}>{row.workflowFile}</span>
         </>
       );
     case 'workflow':
       return row.readable ? (
         <>
-          <span className={cn(NAME_CELL, ink)}>{row.name}</span>
-          <span className={FILE_CELL}>{row.file}</span>
+          <span className={cn(NAME_CELL, ink)} title={row.name}>{row.name}</span>
+          <span className={FILE_CELL} title={row.file}>{row.file}</span>
         </>
       ) : (
         <>
@@ -155,7 +159,7 @@ function GroupBlock({
                 hoverSurface="lift"
                 size="md"
                 onClick={() => onSelect(row.id)}
-                className={cn(SUBGRID, 'w-full items-center')}
+                className={cn(SUBGRID, 'w-full items-center gap-y-0', CELL_GAP)}
               >
                 {rowCells(row, say)}
                 {mark ? <CiMark answer={mark} say={say} /> : null}
