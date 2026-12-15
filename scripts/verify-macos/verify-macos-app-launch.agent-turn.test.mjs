@@ -15,7 +15,7 @@ import {
   validateStoppedTurn,
 } from "../lib/verify-macos/agent-turn-contract.mjs";
 import { CAPTURED_SIGNAL, HOLDING_SIGNAL, citedAnswer, scriptedChatReply, startAgentTurnProvider } from "../lib/verify-macos/agent-turn-provider.mjs";
-import { parseArgs, withPlantedLine } from "./verify-agent-turn-in-app.mjs";
+import { parseArgs, parseLsappinfoPid, sameIdentifierPids, withPlantedLine } from "./verify-agent-turn-in-app.mjs";
 
 const SLUG = "capabilities/mcp-tool-server";
 const PROBE = fs.readFileSync(new URL("../../src-tauri/src/webview_verify/agent_turn_verify.js", import.meta.url), "utf8");
@@ -160,4 +160,15 @@ test("the driver takes a locale and an app path, and the probe uses the driver's
   assert.throws(() => parseArgs(["--locale=ja"]), /en or ko/);
   assert.throws(() => parseArgs(["--kill-existing"]), /unknown option/);
   for (const file of [HOLDING_SIGNAL, CAPTURED_SIGNAL]) assert.ok(PROBE.includes(`"${file}"`), file);
+});
+
+test("only an app under the bundle's own identifier blocks the launch", () => {
+  assert.equal(parseLsappinfoPid('"pid"=97974'), 97974);
+  assert.equal(parseLsappinfoPid(""), null);
+  const lists = { "dev.example.app": [10], "dev.example.app.verify": [] };
+  const probe = (bundleIdentifier, byPath = []) =>
+    sameIdentifierPids({ bundleIdentifier, executablePath: "/x" }, { byIdentifier: (id) => lists[id] ?? [], byExecutable: () => byPath });
+  assert.deepEqual(probe("dev.example.app.verify"), []);
+  assert.deepEqual(probe("dev.example.app"), [10]);
+  assert.deepEqual(probe("dev.example.app.verify", [20]), [20]);
 });

@@ -10,7 +10,7 @@
  *
  * Without `--locale` it runs English, then Korean.
  */
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
@@ -32,7 +32,7 @@ import {
 } from "../lib/verify-macos/agent-turn-contract.mjs";
 import { AUDIT_FILE, CAPTURED_SIGNAL, PROOF_MODEL, startAgentTurnProvider } from "../lib/verify-macos/agent-turn-provider.mjs";
 import { appBundleName, names, root } from "../lib/verify-macos/context.mjs";
-import { createVerifyLock, existingProcessIds, staleInstanceFailure, verifyLockPath } from "../lib/verify-macos/process-lock.mjs";
+import { createVerifyLock, processIds, readBundleIdentifier, verifyLockPath } from "../lib/verify-macos/process-lock.mjs";
 import { captureWindow } from "../lib/verify-macos/visual-evidence.mjs";
 import { webviewVerifyEnvPatch } from "../lib/verify-macos/webview-env.mjs";
 import { parseOnscreenWindows, readOnscreenWindows, windowCaptureTargets } from "../lib/verify-macos/window-accessibility.mjs";
@@ -116,6 +116,33 @@ async function waitForPayload(readStdout, isReady, timeoutMs) {
   }
 }
 
+/** The pid in `lsappinfo info -only pid` output (`"pid"=123`), or null. */
+export function parseLsappinfoPid(text) {
+  const match = /"pid"\s*=\s*(\d+)/.exec(text ?? "");
+  return match ? Number(match[1]) : null;
+}
+
+function pidsLaunchServicesLists(bundleIdentifier) {
+  const found = spawnSync("lsappinfo", ["find", `bundleid=${bundleIdentifier}`], { encoding: "utf8" });
+  return (found.stdout ?? "")
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((asn) => parseLsappinfoPid(spawnSync("lsappinfo", ["info", "-only", "pid", asn], { encoding: "utf8" }).stdout))
+    .filter((pid) => Number.isInteger(pid) && pid > 0);
+}
+
+/**
+ * What the single-instance lock, keyed by the bundle identifier, would hand this launch to: this
+ * bundle's own process, or any app listed under the same identifier. An app under another
+ * identifier, the installed one included, runs beside it and is never counted.
+ */
+export function sameIdentifierPids(
+  { bundleIdentifier, executablePath },
+  { byIdentifier = pidsLaunchServicesLists, byExecutable = processIds } = {},
+) {
+  return [...new Set([...byIdentifier(bundleIdentifier), ...byExecutable(executablePath)])].sort((a, b) => a - b);
+}
+
 /** A window picture without bringing the app forward or touching the mouse. */
 function photograph(child, outPath) {
   const windows = parseOnscreenWindows(readOnscreenWindows(), [child.pid]);
@@ -153,8 +180,14 @@ async function main() {
 async function runOnce(options) {
   const executablePath = resolveMacosExecutable(options.appPath, names);
   if (!fs.existsSync(executablePath)) throw new Error(`no app at ${options.appPath}; build it first`);
-  const running = staleInstanceFailure({ appBundleName, pids: existingProcessIds({ appPath: options.appPath, executablePath }) });
-  if (running) throw new Error(`${running} This check never quits it.`);
+  const bundleIdentifier = readBundleIdentifier(options.appPath);
+  if (!bundleIdentifier) throw new Error(`no bundle identifier in ${options.appPath}`);
+  const running = sameIdentifierPids({ bundleIdentifier, executablePath });
+  if (running.length > 0) {
+    throw new Error(
+      `an app with the identifier ${bundleIdentifier} is running (pid ${running.join(", ")}); the single-instance lock would hand this launch to it. This check never quits it.`,
+    );
+  }
   const lock = createVerifyLock(verifyLockPath(options.appPath), { appPath: options.appPath });
   if (!lock.ok) throw new Error(lock.message);
 
