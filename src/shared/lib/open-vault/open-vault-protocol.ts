@@ -129,8 +129,6 @@ export type NameFilterRequest = { stamp: RequestStamp, list: NameFilterList,
  */
 query: string, };
 
-export const NAME_QUERY_BYTES_MAX = 4096;
-
 /**
  * The title being typed for a new concept of `kind`, compared with the snapshot's concepts of
  * that kind; kind `other` answers nothing.
@@ -197,7 +195,3 @@ text: string, };
  * rows after. An empty query answers no rows, since recency order is the screen's.
  */
 export type RankProjectsReply = { request: number, rows: Array<ProjectRow>, total: number, };
-
-export const PROJECT_CARDS_MAX = 2000;
-
-export const PROJECT_REQUEST_BYTES_MAX = 1048576;

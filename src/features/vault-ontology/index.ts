@@ -17,7 +17,6 @@ export { useRecheckedConcepts } from './model/use-rechecked-concepts';
 export { OntologyLiveBaselineInit } from './ui/OntologyLiveBaselineInit';
 export { OpenVaultRevisionSender } from './ui/OpenVaultRevisionSender';
 export {
-  useOpenVaultRevision,
   useOpenVaultRevisionState,
   type OpenVaultRevision,
   type OpenVaultRevisionState,
