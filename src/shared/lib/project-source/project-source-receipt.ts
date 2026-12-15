@@ -123,7 +123,6 @@ interface ProjectGraphHashInput {
   }>;
   docs: ReadonlyArray<{
     slug: string;
-    title?: string;
     frontmatter?: Record<string, unknown>;
   }>;
 }

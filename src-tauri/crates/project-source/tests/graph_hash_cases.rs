@@ -36,7 +36,7 @@ fn cases() -> Vec<Case> {
     let text = std::fs::read_to_string(&path).expect("the shared fixture is in the repository");
     let cases: Vec<Case> = serde_json::from_str(&text).expect("the fixture is a list of cases");
     assert!(
-        cases.len() >= 7,
+        cases.len() >= 9,
         "the fixture has its cases: {}",
         cases.len()
     );

@@ -45,7 +45,6 @@ function canonicalDoc(doc) {
     title:
       nonBlank(frontmatter.title)
       ?? nonBlank(frontmatter.name)
-      ?? nonBlank(doc.title)
       ?? String(doc.slug),
     graph,
   };

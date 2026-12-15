@@ -118,5 +118,37 @@
       }
     ],
     "hash": "project-graph-v1:665c03da"
+  },
+  {
+    "name": "names a node with no title or name by its slug, not by its first heading",
+    "why": "The app's documents carry a title read from the first heading or the file name; the server's carry none, so the hash names such a node by its slug on both sides.",
+    "projectSlug": "p",
+    "documents": [
+      {
+        "slug": "p",
+        "text": "---\nkind: project\ntitle: P\nelements: [elements/engine]\n---\n"
+      },
+      {
+        "slug": "elements/engine",
+        "text": "---\nkind: element\n---\n# Engine\n\nTurns the wheels.\n"
+      }
+    ],
+    "hash": "project-graph-v1:3e79187d"
+  },
+  {
+    "name": "names a node whose title is a number by its slug",
+    "why": "A number is not a title to either side, and the app's document title would be the file name.",
+    "projectSlug": "p",
+    "documents": [
+      {
+        "slug": "p",
+        "text": "---\nkind: project\ntitle: P\nelements: [elements/release]\n---\n"
+      },
+      {
+        "slug": "elements/release",
+        "text": "---\nkind: element\ntitle: 2024\n---\nShips the build.\n"
+      }
+    ],
+    "hash": "project-graph-v1:16128e72"
   }
 ]
