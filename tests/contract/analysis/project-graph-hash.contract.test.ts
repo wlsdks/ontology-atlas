@@ -14,12 +14,16 @@ import { buildMdEntry } from "@/entities/docs-vault/lib/local-manifest/md-entry"
 import { buildProjectSourceGraphHash } from "@/shared/lib/project-source/project-source-graph-hash.mjs";
 
 function documentsOf(testCase: (typeof CASES)[number]) {
-  return testCase.documents.map((document) => buildMdEntry(
-    { relativePath: `${document.slug}.md`, kind: "md", handle: {} as FileSystemFileHandle },
-    document.text,
-    0,
-    (value) => value,
-  ).doc);
+  return testCase.documents.map((document) => {
+    const { doc } = buildMdEntry(
+      { relativePath: `${document.slug}.md`, kind: "md", handle: {} as FileSystemFileHandle },
+      document.text,
+      0,
+      (value) => value,
+    );
+    if (!doc) throw new Error(`${testCase.name}: no document was built for ${document.slug}`);
+    return doc;
+  });
 }
 
 describe("project graph hash contract: the app hashes a project as the server does", () => {
