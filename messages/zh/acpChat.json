@@ -205,6 +205,13 @@
   "modeUnverified": "{name} · 未检查",
   "modeUnverifiedHint": "尚未检查。",
   "runtimePicker": "选择对话的智能体",
+  "runtimeGroup": {
+    "codingAgents": "你的编程智能体",
+    "codingAgentsHint": "在该程序中运行，使用它的工具和账户",
+    "directModel": "直接连接模型",
+    "directModelHint": "Atlas 逐个发送请求并写入日志",
+    "afterTurn": "{kind} · 本次回答结束后"
+  },
   "tool": {
     "connect": "连接文件夹",
     "read": "读取地图",
@@ -368,7 +375,6 @@
     "done": "先到这里",
     "nothingLeft": "目前没有需要检查的内容。",
     "nothingCounted": "目前没有计入需要修复的内容。",
-    "providerNote": "智能体在这里读取的内容会发送给 {runtime} 的提供方。",
     "connectSource": {
       "label": "先连接代码文件夹",
       "because": "此项目还没有连接代码文件夹",
@@ -530,5 +536,10 @@
     "open": "思考 {count} 条",
     "title": "智能体的思考",
     "close": "关闭"
+  },
+  "connection": {
+    "label": "这段对话的连接",
+    "badge": "编程智能体",
+    "note": "在这台电脑上的 {runtime} 中运行。读取的内容会发送给 {runtime} 的提供方，Atlas 的记录不包括这些。"
   }
 }

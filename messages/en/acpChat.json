@@ -205,6 +205,13 @@
   "modeUnverified": "{name} · Not checked",
   "modeUnverifiedHint": "Not checked yet.",
   "runtimePicker": "Agent to chat with",
+  "runtimeGroup": {
+    "codingAgents": "Your coding agents",
+    "codingAgentsHint": "Runs in that program, with its tools and its account",
+    "directModel": "Direct to a model",
+    "directModelHint": "Atlas sends each request and writes it to the log",
+    "afterTurn": "{kind} · after this turn"
+  },
   "tool": {
     "connect": "Connect to the folder",
     "read": "Read the map",
@@ -368,7 +375,6 @@
     "done": "Done for now",
     "nothingLeft": "Nothing left to check right now.",
     "nothingCounted": "Nothing counted to fix right now.",
-    "providerNote": "What the agent reads here goes to {runtime}’s provider.",
     "connectSource": {
       "label": "Connect the code folder first",
       "because": "No code folder is connected to this project yet",
@@ -530,5 +536,10 @@
     "open": "{count, plural, one {# thought} other {# thoughts}}",
     "title": "What the agent thought",
     "close": "Close"
+  },
+  "connection": {
+    "label": "Connection of this conversation",
+    "badge": "Coding agent",
+    "note": "Runs in {runtime} on this computer. What it reads goes to {runtime}'s provider; Atlas's log does not cover it."
   }
 }

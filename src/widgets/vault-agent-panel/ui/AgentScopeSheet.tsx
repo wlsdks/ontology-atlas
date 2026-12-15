@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { controlClass } from '@/shared/ui';
 
 /**
@@ -11,6 +11,7 @@ export function AgentScopeSheet({
   host,
   auditPath,
   labels,
+  answererSelect = null,
   onAccept,
   onCancel,
 }: {
@@ -30,16 +31,22 @@ export function AgentScopeSheet({
     accept: string;
     cancel: string;
   };
+  /** Who answers, changeable here before anything is sent to them. */
+  answererSelect?: ReactNode;
   onAccept: () => void;
   onCancel: () => void;
 }) {
+  const sheetRef = useRef<HTMLDivElement>(null);
   const acceptRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
+    // A person who just chose who answers stays on that picker: one more Enter must not accept.
+    if (sheetRef.current?.contains(document.activeElement) && document.activeElement?.getAttribute('role') === 'combobox') return;
     acceptRef.current?.focus();
   }, []);
 
   return (
     <div
+      ref={sheetRef}
       data-testid="agent-scope-sheet"
       role="group"
       aria-label={labels.title}
@@ -57,6 +64,7 @@ export function AgentScopeSheet({
         <li data-testid="agent-scope-audit-path">{labels.recorded(auditPath)}</li>
       </ul>
       <div className="flex items-center justify-end gap-2">
+        {answererSelect ? <div className="mr-auto flex min-w-0 items-center">{answererSelect}</div> : null}
         <button
           type="button"
           data-testid="agent-scope-cancel"

@@ -1,0 +1,151 @@
+{
+  "about": "The audit lines of typescript/turns.json's tool-call-and-citation, for local over a loopback model and for anthropic: the lines the WebView's loop wrote through chat_with for its recorded sends, which the Rust runner writes too (agent_turn/tests.rs). `at` and `durationMs` are dropped and the loopback model's address is <loopback>. Written with ATLAS_WRITE_AGENT_TURN_GOLDENS=1; compared without it.",
+  "cases": [
+    {
+      "lines": [
+        {
+          "host": "<loopback>",
+          "httpStatus": 200,
+          "model": null,
+          "outcome": "ok",
+          "payloadSha256": "43ab2b0753d67e4cfed701d18a6005910163f0b98c9afcb977200c72e578ec47",
+          "provider": "local",
+          "purpose": "verify",
+          "question": null,
+          "responseChars": 76,
+          "scope": {
+            "nodes": [],
+            "promptChars": 20,
+            "vaultChars": 0
+          },
+          "v": 1
+        },
+        {
+          "host": "<loopback>",
+          "httpStatus": 200,
+          "model": "qwen3:8b",
+          "outcome": "ok",
+          "payloadSha256": "2b7b6bb9802c44979d189635dab2fee8cabe59a13b9c1367bbcf39ad11721c79",
+          "provider": "local",
+          "purpose": "agent",
+          "question": "Which pieces does the vault conversation agent rely on to talk to a model?",
+          "responseChars": 388,
+          "scope": {
+            "nodes": [],
+            "promptChars": 14102,
+            "vaultChars": 0
+          },
+          "tools": [],
+          "v": 1
+        },
+        {
+          "host": "<loopback>",
+          "httpStatus": 200,
+          "model": null,
+          "outcome": "ok",
+          "payloadSha256": "43ab2b0753d67e4cfed701d18a6005910163f0b98c9afcb977200c72e578ec47",
+          "provider": "local",
+          "purpose": "verify",
+          "question": null,
+          "responseChars": 76,
+          "scope": {
+            "nodes": [],
+            "promptChars": 20,
+            "vaultChars": 0
+          },
+          "v": 1
+        },
+        {
+          "host": "<loopback>",
+          "httpStatus": 200,
+          "model": "qwen3:8b",
+          "outcome": "ok",
+          "payloadSha256": "0bc357da005922310ef90df52c0667e3a7abb59a2eb8b14a2adac6cb03fa9cf0",
+          "provider": "local",
+          "purpose": "agent",
+          "question": "Which pieces does the vault conversation agent rely on to talk to a model?",
+          "responseChars": 627,
+          "scope": {
+            "nodes": [
+              "capabilities/vault-conversation-agent",
+              "elements/llm-provider-adapter"
+            ],
+            "promptChars": 52961,
+            "vaultChars": 1326
+          },
+          "toolReplies": [
+            {
+              "chars": 1273,
+              "sha256": "35a94885764ad0a4dc5c6d2768738d2650ac68b80b0d1cda90427794be4fac23",
+              "tool": "get_concepts"
+            }
+          ],
+          "tools": [
+            {
+              "name": "get_concepts",
+              "target": "2 slugs"
+            }
+          ],
+          "v": 1
+        }
+      ],
+      "provider": "local"
+    },
+    {
+      "lines": [
+        {
+          "host": "api.anthropic.com",
+          "httpStatus": 200,
+          "model": "claude-opus-5",
+          "outcome": "ok",
+          "payloadSha256": "081555dc6c6aac50a716dac56b6419a25e192c34cdc55592e3621396a1a135c2",
+          "provider": "anthropic",
+          "purpose": "agent",
+          "question": "Which pieces does the vault conversation agent rely on to talk to a model?",
+          "responseChars": 437,
+          "scope": {
+            "nodes": [],
+            "promptChars": 50710,
+            "vaultChars": 0
+          },
+          "tools": [],
+          "v": 1
+        },
+        {
+          "host": "api.anthropic.com",
+          "httpStatus": 200,
+          "model": "claude-opus-5",
+          "outcome": "ok",
+          "payloadSha256": "5449da390ca0f1aff8015b308f7b2e7fc0332e1f31ce8ac5d1fe045a451f79f9",
+          "provider": "anthropic",
+          "purpose": "agent",
+          "question": "Which pieces does the vault conversation agent rely on to talk to a model?",
+          "responseChars": 664,
+          "scope": {
+            "nodes": [
+              "capabilities/vault-conversation-agent",
+              "elements/llm-provider-adapter"
+            ],
+            "promptChars": 52552,
+            "vaultChars": 1326
+          },
+          "toolReplies": [
+            {
+              "chars": 1273,
+              "sha256": "35a94885764ad0a4dc5c6d2768738d2650ac68b80b0d1cda90427794be4fac23",
+              "tool": "get_concepts"
+            }
+          ],
+          "tools": [
+            {
+              "name": "get_concepts",
+              "target": "2 slugs"
+            }
+          ],
+          "v": 1
+        }
+      ],
+      "provider": "anthropic"
+    }
+  ]
+}

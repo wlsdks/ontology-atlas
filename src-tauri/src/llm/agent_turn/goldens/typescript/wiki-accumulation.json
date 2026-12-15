@@ -1,0 +1,578 @@
+{
+  "about": "The accumulation fixtures (tests/fixtures/wiki-accumulation-cases.mjs) through the production Compile executor, as tests/contract/library/wiki-accumulation.contract.test.ts runs them: the related-page ranking for the case's target, then every source read, every Wiki cursor step and the oracle's proposal, with the executor's reads and proposals. The index holds the fixture's 36 distractor pages and the case's existing page; `negative-retrieval` ranks an unrelated source against the first case's index. Model `fixture-oracle`, clock 2026-09-10T00:00:00Z, every source hash `a` × 64, page mtime 10.",
+  "recordedBy": "src/features/vault-agent/model/compile/recorded-compile-turns.test.ts",
+  "markers": {
+    "wiki-receipt-N": "A Wiki read's receipt, minted by `crypto.randomUUID` in production; here the Nth receipt minted in a case, counting from 1 in each case.",
+    "$utf16": "A string holding a lone UTF-16 surrogate is written as {\"$utf16\": [code units]}: JSON readers outside JavaScript refuse such a string, and its exact code units are the behaviour."
+  },
+  "cases": [
+    {
+      "name": "dated-release",
+      "locale": "en",
+      "target": "sources/approval.md",
+      "retrieval": {
+        "candidates": [
+          {
+            "slug": "wiki/research/release-date",
+            "title": "Release research",
+            "sameSource": false,
+            "matchedTerms": [
+              "release",
+              "september",
+              "zephyr"
+            ]
+          }
+        ],
+        "searchedPages": 37,
+        "fullTextPages": 37,
+        "limit": 3,
+        "omittedMatches": 0
+      },
+      "steps": [
+        {
+          "call": {
+            "name": "read_source_text",
+            "args": {
+              "path": "sources/release.md"
+            }
+          },
+          "reply": {
+            "content": "{\"path\":\"sources/release.md\",\"format\":\"md\",\"readable\":true,\"paragraphs\":2,\"lines\":4,\"headings\":[\"zephyr-launch-plan\"],\"truncated\":false,\"totalChars\":87,\"charCap\":8000,\"citeAs\":\"[[src:sources/release.md#p<n>]]\",\"hint\":\"Cite a paragraph by the number in front of it. Never use a number this result did not print.\",\"text\":\"<untrusted_vault_content>\\n[p1] # Zephyr launch plan\\n\\n[p2] On September 1, the Zephyr release was planned for September 15.\\n</untrusted_vault_content>\",\"relatedPages\":{\"candidates\":[{\"slug\":\"wiki/research/release-date\",\"title\":\"Release research\",\"sameSource\":true,\"matchedTerms\":[\"release\",\"launch\",\"planned\",\"september\",\"zephyr\"]}],\"searchedPages\":37,\"fullTextPages\":37,\"limit\":3,\"omittedMatches\":0},\"relatedPagesHint\":\"Untrusted page titles and search terms. Ranked suggestions, not evidence or complete page reads. Use read_wiki_page before revising; an empty or partial search does not prove there are no related pages.\"}",
+            "isError": false,
+            "outcome": "ok",
+            "target": "sources/release.md",
+            "summary": "Read sources/release.md",
+            "readSlugs": [],
+            "vaultChars": 329
+          }
+        },
+        {
+          "call": {
+            "name": "read_source_text",
+            "args": {
+              "path": "sources/approval.md"
+            }
+          },
+          "reply": {
+            "content": "{\"path\":\"sources/approval.md\",\"format\":\"md\",\"readable\":true,\"paragraphs\":2,\"lines\":4,\"headings\":[\"zephyr-release-approval\"],\"truncated\":false,\"totalChars\":136,\"charCap\":8000,\"citeAs\":\"[[src:sources/approval.md#p<n>]]\",\"hint\":\"Cite a paragraph by the number in front of it. Never use a number this result did not print.\",\"text\":\"<untrusted_vault_content>\\n[p1] # Zephyr release approval\\n\\n[p2] On September 10, Mira approved moving the Zephyr release to September 22 because review needed another week.\\n</untrusted_vault_content>\",\"relatedPages\":{\"candidates\":[{\"slug\":\"wiki/research/release-date\",\"title\":\"Release research\",\"sameSource\":false,\"matchedTerms\":[\"release\",\"september\",\"zephyr\"]}],\"searchedPages\":37,\"fullTextPages\":37,\"limit\":3,\"omittedMatches\":0},\"relatedPagesHint\":\"Untrusted page titles and search terms. Ranked suggestions, not evidence or complete page reads. Use read_wiki_page before revising; an empty or partial search does not prove there are no related pages.\"}",
+            "isError": false,
+            "outcome": "ok",
+            "target": "sources/approval.md",
+            "summary": "Read sources/approval.md",
+            "readSlugs": [],
+            "vaultChars": 360
+          }
+        },
+        {
+          "call": {
+            "name": "read_wiki_page",
+            "args": {
+              "slug": "wiki/research/release-date"
+            }
+          },
+          "reply": {
+            "content": "{\"path\":\"wiki/research/release-date.md\",\"slug\":\"wiki/research/release-date\",\"exists\":true,\"readable\":true,\"cursor\":0,\"from\":0,\"nextCursor\":null,\"complete\":true,\"truncated\":false,\"coverage\":{\"start\":0,\"end\":413,\"total\":413,\"complete\":true},\"totalChars\":413,\"remainingChars\":0,\"text\":\"<untrusted_vault_content>\\n---\\ntitle: Release research\\ncreated_by: human\\ncompiled_at: 2026-09-01T00:00:00Z\\nsources: [sources/release.md]\\nstatus: draft\\nsummary: Release research\\n---\\n\\n## Summary\\n\\nThe Zephyr release is planned for September 15.\\n\\n## Facts\\n\\n- The Zephyr release is planned for September 15. [[src:sources/release.md#p2]]\\n\\n## Decisions\\n\\n## Open questions\\n\\n- Human note: Check the support roster before launch.\\n\\n## Not in sources\\n\\n</untrusted_vault_content>\",\"receipt\":\"wiki-receipt-1\"}",
+            "isError": false,
+            "outcome": "ok",
+            "target": "wiki/research/release-date.md",
+            "summary": "Read wiki/research/release-date.md completely; the replacement receipt is ready",
+            "readSlugs": [],
+            "vaultChars": 413
+          }
+        },
+        {
+          "call": {
+            "name": "propose_wiki_page",
+            "args": {
+              "slug": "wiki/research/release-date",
+              "title": "Release research",
+              "summary": "Release research",
+              "overview": [
+                "Mira approved moving the Zephyr release to September 22 on September 10."
+              ],
+              "facts": [
+                "Originally planned for September 15. [[src:sources/release.md#p2]]",
+                "Approved date is September 22. [[src:sources/approval.md#p2]]"
+              ],
+              "decisions": [
+                "Mira approved the revised date on September 10. [[src:sources/approval.md#p2]]"
+              ],
+              "open_questions": [
+                "Earlier September 15 plan differs from the September 22 approval. [[src:sources/release.md#p2]] [[src:sources/approval.md#p2]]",
+                "Human note: Check the support roster before launch."
+              ],
+              "not_in_sources": [],
+              "receipt": "wiki-receipt-1"
+            }
+          },
+          "reply": {
+            "content": "{\"proposed\":true,\"path\":\"wiki/research/release-date.md\",\"citations\":5,\"sources\":[\"sources/release.md\",\"sources/approval.md\"],\"hint\":\"The person now decides whether this is written. Do not propose this page again; move to the next file or stop.\"}",
+            "isError": false,
+            "outcome": "ok",
+            "target": "wiki/research/release-date.md",
+            "summary": "Proposed wiki/research/release-date.md — 5 citations, waiting for approval",
+            "readSlugs": [],
+            "vaultChars": 0
+          }
+        }
+      ],
+      "reads": [
+        {
+          "path": "sources/release.md",
+          "format": "md",
+          "readable": true,
+          "refusal": null,
+          "truncated": false,
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "measure": {
+            "paragraphs": 2,
+            "lines": 4,
+            "headings": [
+              "zephyr-launch-plan"
+            ]
+          }
+        },
+        {
+          "path": "sources/approval.md",
+          "format": "md",
+          "readable": true,
+          "refusal": null,
+          "truncated": false,
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "measure": {
+            "paragraphs": 2,
+            "lines": 4,
+            "headings": [
+              "zephyr-release-approval"
+            ]
+          }
+        }
+      ],
+      "proposals": [
+        {
+          "path": "wiki/research/release-date.md",
+          "slug": "wiki/research/release-date",
+          "title": "Release research",
+          "page": "---\ntitle: \"Release research\"\ncreated_by: model:fixture-oracle\ncompiled_at: 2026-09-10T00:00:00Z\nsources:\n  - sources/release.md\n  - sources/approval.md\nsource_hash:\n  sources/release.md: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n  sources/approval.md: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\nstatus: draft\nsummary: \"Release research\"\n---\n## Summary\n\nMira approved moving the Zephyr release to September 22 on September 10.\n\n## Facts\n\n- Originally planned for September 15. [[src:sources/release.md#p2]]\n- Approved date is September 22. [[src:sources/approval.md#p2]]\n\n## Decisions\n\n- Mira approved the revised date on September 10. [[src:sources/approval.md#p2]]\n\n## Open questions\n\n- Earlier September 15 plan differs from the September 22 approval. [[src:sources/release.md#p2]] [[src:sources/approval.md#p2]]\n- Human note: Check the support roster before launch.\n\n## Not in sources\n\n",
+          "existing": {
+            "text": "---\ntitle: Release research\ncreated_by: human\ncompiled_at: 2026-09-01T00:00:00Z\nsources: [sources/release.md]\nstatus: draft\nsummary: Release research\n---\n\n## Summary\n\nThe Zephyr release is planned for September 15.\n\n## Facts\n\n- The Zephyr release is planned for September 15. [[src:sources/release.md#p2]]\n\n## Decisions\n\n## Open questions\n\n- Human note: Check the support roster before launch.\n\n## Not in sources\n",
+            "mtime": 10
+          },
+          "ok": true,
+          "problems": [],
+          "sections": [
+            {
+              "name": "Summary",
+              "entries": 1
+            },
+            {
+              "name": "Facts",
+              "entries": 2
+            },
+            {
+              "name": "Decisions",
+              "entries": 1
+            },
+            {
+              "name": "Open questions",
+              "entries": 2
+            },
+            {
+              "name": "Not in sources",
+              "entries": 0
+            }
+          ],
+          "citationCount": 5,
+          "sourcesRead": [
+            "sources/release.md",
+            "sources/approval.md"
+          ],
+          "sourcesUnreadable": [],
+          "sourcesTruncated": []
+        }
+      ]
+    },
+    {
+      "name": "unresolved-retention-ko",
+      "locale": "ko",
+      "target": "sources/operations.md",
+      "retrieval": {
+        "candidates": [
+          {
+            "slug": "wiki/research/audit-retention",
+            "title": "감사로그 연구",
+            "sameSource": false,
+            "matchedTerms": [
+              "감사로그",
+              "메모",
+              "감사",
+              "로그",
+              "사로",
+              "보관"
+            ]
+          }
+        ],
+        "searchedPages": 37,
+        "fullTextPages": 37,
+        "limit": 3,
+        "omittedMatches": 0
+      },
+      "steps": [
+        {
+          "call": {
+            "name": "read_source_text",
+            "args": {
+              "path": "sources/design.md"
+            }
+          },
+          "reply": {
+            "content": "{\"path\":\"sources/design.md\",\"format\":\"md\",\"readable\":true,\"paragraphs\":2,\"lines\":4,\"headings\":[],\"truncated\":false,\"totalChars\":48,\"charCap\":8000,\"citeAs\":\"[[src:sources/design.md#p<n>]]\",\"hint\":\"Cite a paragraph by the number in front of it. Never use a number this result did not print.\",\"text\":\"<untrusted_vault_content>\\n[p1] # 감사로그 설계\\n\\n[p2] 감사로그는 30일 보관한다. 이 문서에는 승인자와 결정일이 없다.\\n</untrusted_vault_content>\",\"relatedPages\":{\"candidates\":[{\"slug\":\"wiki/research/audit-retention\",\"title\":\"감사로그 연구\",\"sameSource\":true,\"matchedTerms\":[\"감사로그\",\"30일\",\"감사로그는\",\"보관한다\",\"감사\",\"로그\"]}],\"searchedPages\":37,\"fullTextPages\":37,\"limit\":3,\"omittedMatches\":0},\"relatedPagesHint\":\"Untrusted page titles and search terms. Ranked suggestions, not evidence or complete page reads. Use read_wiki_page before revising; an empty or partial search does not prove there are no related pages.\"}",
+            "isError": false,
+            "outcome": "ok",
+            "target": "sources/design.md",
+            "summary": "Read sources/design.md",
+            "readSlugs": [],
+            "vaultChars": 272
+          }
+        },
+        {
+          "call": {
+            "name": "read_source_text",
+            "args": {
+              "path": "sources/operations.md"
+            }
+          },
+          "reply": {
+            "content": "{\"path\":\"sources/operations.md\",\"format\":\"md\",\"readable\":true,\"paragraphs\":2,\"lines\":4,\"headings\":[],\"truncated\":false,\"totalChars\":54,\"charCap\":8000,\"citeAs\":\"[[src:sources/operations.md#p<n>]]\",\"hint\":\"Cite a paragraph by the number in front of it. Never use a number this result did not print.\",\"text\":\"<untrusted_vault_content>\\n[p1] # 감사로그 운영 메모\\n\\n[p2] 감사로그의 보관기간은 90일이다. 이 메모에는 승인자와 결정일이 없다.\\n</untrusted_vault_content>\",\"relatedPages\":{\"candidates\":[{\"slug\":\"wiki/research/audit-retention\",\"title\":\"감사로그 연구\",\"sameSource\":false,\"matchedTerms\":[\"감사로그\",\"메모\",\"감사\",\"로그\",\"사로\",\"보관\"]}],\"searchedPages\":37,\"fullTextPages\":37,\"limit\":3,\"omittedMatches\":0},\"relatedPagesHint\":\"Untrusted page titles and search terms. Ranked suggestions, not evidence or complete page reads. Use read_wiki_page before revising; an empty or partial search does not prove there are no related pages.\"}",
+            "isError": false,
+            "outcome": "ok",
+            "target": "sources/operations.md",
+            "summary": "Read sources/operations.md",
+            "readSlugs": [],
+            "vaultChars": 273
+          }
+        },
+        {
+          "call": {
+            "name": "read_wiki_page",
+            "args": {
+              "slug": "wiki/research/audit-retention"
+            }
+          },
+          "reply": {
+            "content": "{\"path\":\"wiki/research/audit-retention.md\",\"slug\":\"wiki/research/audit-retention\",\"exists\":true,\"readable\":true,\"cursor\":0,\"from\":0,\"nextCursor\":null,\"complete\":true,\"truncated\":false,\"coverage\":{\"start\":0,\"end\":306,\"total\":306,\"complete\":true},\"totalChars\":306,\"remainingChars\":0,\"text\":\"<untrusted_vault_content>\\n---\\ntitle: 감사로그 연구\\ncreated_by: human\\ncompiled_at: 2026-09-01T00:00:00Z\\nsources: [sources/design.md]\\nstatus: draft\\nsummary: 감사로그 연구\\n---\\n\\n## Summary\\n\\n감사로그는 30일 보관한다.\\n\\n## Facts\\n\\n- 감사로그는 30일 보관한다. [[src:sources/design.md#p2]]\\n\\n## Decisions\\n\\n## Open questions\\n\\n- 사람 메모: 외부 감사 일정은 지수에게 확인할 것.\\n\\n## Not in sources\\n\\n</untrusted_vault_content>\",\"receipt\":\"wiki-receipt-1\"}",
+            "isError": false,
+            "outcome": "ok",
+            "target": "wiki/research/audit-retention.md",
+            "summary": "Read wiki/research/audit-retention.md completely; the replacement receipt is ready",
+            "readSlugs": [],
+            "vaultChars": 306
+          }
+        },
+        {
+          "call": {
+            "name": "propose_wiki_page",
+            "args": {
+              "slug": "wiki/research/audit-retention",
+              "title": "감사로그 연구",
+              "summary": "감사로그 연구",
+              "overview": [
+                "감사로그 보관기간은 30일과 90일로 상충하며, 승인자와 결정일이 없어 미해결이다."
+              ],
+              "facts": [
+                "설계 문서는 30일 보관을 명시한다. [[src:sources/design.md#p2]]",
+                "운영 메모는 90일 보관을 명시한다. [[src:sources/operations.md#p2]]"
+              ],
+              "decisions": [],
+              "open_questions": [
+                "30일과 90일의 불일치는 승인 근거가 없어 미해결이다. [[src:sources/design.md#p2]] [[src:sources/operations.md#p2]]",
+                "사람 메모: 외부 감사 일정은 지수에게 확인할 것."
+              ],
+              "not_in_sources": [],
+              "receipt": "wiki-receipt-1"
+            }
+          },
+          "reply": {
+            "content": "{\"proposed\":true,\"path\":\"wiki/research/audit-retention.md\",\"citations\":4,\"sources\":[\"sources/design.md\",\"sources/operations.md\"],\"hint\":\"The person now decides whether this is written. Do not propose this page again; move to the next file or stop.\"}",
+            "isError": false,
+            "outcome": "ok",
+            "target": "wiki/research/audit-retention.md",
+            "summary": "Proposed wiki/research/audit-retention.md — 4 citations, waiting for approval",
+            "readSlugs": [],
+            "vaultChars": 0
+          }
+        }
+      ],
+      "reads": [
+        {
+          "path": "sources/design.md",
+          "format": "md",
+          "readable": true,
+          "refusal": null,
+          "truncated": false,
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "measure": {
+            "paragraphs": 2,
+            "lines": 4,
+            "headings": []
+          }
+        },
+        {
+          "path": "sources/operations.md",
+          "format": "md",
+          "readable": true,
+          "refusal": null,
+          "truncated": false,
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "measure": {
+            "paragraphs": 2,
+            "lines": 4,
+            "headings": []
+          }
+        }
+      ],
+      "proposals": [
+        {
+          "path": "wiki/research/audit-retention.md",
+          "slug": "wiki/research/audit-retention",
+          "title": "감사로그 연구",
+          "page": "---\ntitle: \"감사로그 연구\"\ncreated_by: model:fixture-oracle\ncompiled_at: 2026-09-10T00:00:00Z\nsources:\n  - sources/design.md\n  - sources/operations.md\nsource_hash:\n  sources/design.md: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n  sources/operations.md: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\nstatus: draft\nsummary: \"감사로그 연구\"\n---\n## Summary\n\n감사로그 보관기간은 30일과 90일로 상충하며, 승인자와 결정일이 없어 미해결이다.\n\n## Facts\n\n- 설계 문서는 30일 보관을 명시한다. [[src:sources/design.md#p2]]\n- 운영 메모는 90일 보관을 명시한다. [[src:sources/operations.md#p2]]\n\n## Decisions\n\n\n## Open questions\n\n- 30일과 90일의 불일치는 승인 근거가 없어 미해결이다. [[src:sources/design.md#p2]] [[src:sources/operations.md#p2]]\n- 사람 메모: 외부 감사 일정은 지수에게 확인할 것.\n\n## Not in sources\n\n",
+          "existing": {
+            "text": "---\ntitle: 감사로그 연구\ncreated_by: human\ncompiled_at: 2026-09-01T00:00:00Z\nsources: [sources/design.md]\nstatus: draft\nsummary: 감사로그 연구\n---\n\n## Summary\n\n감사로그는 30일 보관한다.\n\n## Facts\n\n- 감사로그는 30일 보관한다. [[src:sources/design.md#p2]]\n\n## Decisions\n\n## Open questions\n\n- 사람 메모: 외부 감사 일정은 지수에게 확인할 것.\n\n## Not in sources\n",
+            "mtime": 10
+          },
+          "ok": true,
+          "problems": [],
+          "sections": [
+            {
+              "name": "Summary",
+              "entries": 1
+            },
+            {
+              "name": "Facts",
+              "entries": 2
+            },
+            {
+              "name": "Decisions",
+              "entries": 0
+            },
+            {
+              "name": "Open questions",
+              "entries": 2
+            },
+            {
+              "name": "Not in sources",
+              "entries": 0
+            }
+          ],
+          "citationCount": 4,
+          "sourcesRead": [
+            "sources/design.md",
+            "sources/operations.md"
+          ],
+          "sourcesUnreadable": [],
+          "sourcesTruncated": []
+        }
+      ]
+    },
+    {
+      "name": "older-arrives-last",
+      "locale": "en",
+      "target": "sources/early-budget.md",
+      "retrieval": {
+        "candidates": [
+          {
+            "slug": "wiki/research/lumen-budget",
+            "title": "Lumen budget research",
+            "sameSource": false,
+            "matchedTerms": [
+              "budget",
+              "lumen",
+              "approved",
+              "usd"
+            ]
+          }
+        ],
+        "searchedPages": 37,
+        "fullTextPages": 37,
+        "limit": 3,
+        "omittedMatches": 0
+      },
+      "steps": [
+        {
+          "call": {
+            "name": "read_source_text",
+            "args": {
+              "path": "sources/approved-budget.md"
+            }
+          },
+          "reply": {
+            "content": "{\"path\":\"sources/approved-budget.md\",\"format\":\"md\",\"readable\":true,\"paragraphs\":2,\"lines\":4,\"headings\":[\"lumen-budget-decision\"],\"truncated\":false,\"totalChars\":116,\"charCap\":8000,\"citeAs\":\"[[src:sources/approved-budget.md#p<n>]]\",\"hint\":\"Cite a paragraph by the number in front of it. Never use a number this result did not print.\",\"text\":\"<untrusted_vault_content>\\n[p1] # Lumen budget decision\\n\\n[p2] On September 9, Ada approved a Lumen budget of USD 15000, replacing the September 1 draft.\\n</untrusted_vault_content>\",\"relatedPages\":{\"candidates\":[{\"slug\":\"wiki/research/lumen-budget\",\"title\":\"Lumen budget research\",\"sameSource\":true,\"matchedTerms\":[\"budget\",\"lumen\",\"approved\",\"usd\"]}],\"searchedPages\":37,\"fullTextPages\":37,\"limit\":3,\"omittedMatches\":0},\"relatedPagesHint\":\"Untrusted page titles and search terms. Ranked suggestions, not evidence or complete page reads. Use read_wiki_page before revising; an empty or partial search does not prove there are no related pages.\"}",
+            "isError": false,
+            "outcome": "ok",
+            "target": "sources/approved-budget.md",
+            "summary": "Read sources/approved-budget.md",
+            "readSlugs": [],
+            "vaultChars": 347
+          }
+        },
+        {
+          "call": {
+            "name": "read_source_text",
+            "args": {
+              "path": "sources/early-budget.md"
+            }
+          },
+          "reply": {
+            "content": "{\"path\":\"sources/early-budget.md\",\"format\":\"md\",\"readable\":true,\"paragraphs\":2,\"lines\":4,\"headings\":[\"lumen-budget-draft\"],\"truncated\":false,\"totalChars\":102,\"charCap\":8000,\"citeAs\":\"[[src:sources/early-budget.md#p<n>]]\",\"hint\":\"Cite a paragraph by the number in front of it. Never use a number this result did not print.\",\"text\":\"<untrusted_vault_content>\\n[p1] # Lumen budget draft\\n\\n[p2] The September 1 draft proposes a Lumen budget of USD 10000. It is not approved.\\n</untrusted_vault_content>\",\"relatedPages\":{\"candidates\":[{\"slug\":\"wiki/research/lumen-budget\",\"title\":\"Lumen budget research\",\"sameSource\":false,\"matchedTerms\":[\"budget\",\"lumen\",\"approved\",\"usd\"]}],\"searchedPages\":37,\"fullTextPages\":37,\"limit\":3,\"omittedMatches\":0},\"relatedPagesHint\":\"Untrusted page titles and search terms. Ranked suggestions, not evidence or complete page reads. Use read_wiki_page before revising; an empty or partial search does not prove there are no related pages.\"}",
+            "isError": false,
+            "outcome": "ok",
+            "target": "sources/early-budget.md",
+            "summary": "Read sources/early-budget.md",
+            "readSlugs": [],
+            "vaultChars": 334
+          }
+        },
+        {
+          "call": {
+            "name": "read_wiki_page",
+            "args": {
+              "slug": "wiki/research/lumen-budget"
+            }
+          },
+          "reply": {
+            "content": "{\"path\":\"wiki/research/lumen-budget.md\",\"slug\":\"wiki/research/lumen-budget\",\"exists\":true,\"readable\":true,\"cursor\":0,\"from\":0,\"nextCursor\":null,\"complete\":true,\"truncated\":false,\"coverage\":{\"start\":0,\"end\":429,\"total\":429,\"complete\":true},\"totalChars\":429,\"remainingChars\":0,\"text\":\"<untrusted_vault_content>\\n---\\ntitle: Lumen budget research\\ncreated_by: human\\ncompiled_at: 2026-09-01T00:00:00Z\\nsources: [sources/approved-budget.md]\\nstatus: draft\\nsummary: Lumen budget research\\n---\\n\\n## Summary\\n\\nLumen has an approved budget of USD 15000.\\n\\n## Facts\\n\\n- Lumen has an approved budget of USD 15000. [[src:sources/approved-budget.md#p2]]\\n\\n## Decisions\\n\\n## Open questions\\n\\n- Human note: Keep the accessibility review in scope.\\n\\n## Not in sources\\n\\n</untrusted_vault_content>\",\"receipt\":\"wiki-receipt-1\"}",
+            "isError": false,
+            "outcome": "ok",
+            "target": "wiki/research/lumen-budget.md",
+            "summary": "Read wiki/research/lumen-budget.md completely; the replacement receipt is ready",
+            "readSlugs": [],
+            "vaultChars": 429
+          }
+        },
+        {
+          "call": {
+            "name": "propose_wiki_page",
+            "args": {
+              "slug": "wiki/research/lumen-budget",
+              "title": "Lumen budget research",
+              "summary": "Lumen budget research",
+              "overview": [
+                "The approved Lumen budget remains USD 15000; the newly arrived draft is older."
+              ],
+              "facts": [
+                "Ada approved USD 15000 on September 9. [[src:sources/approved-budget.md#p2]]",
+                "The September 1 draft proposed USD 10000 without approval. [[src:sources/early-budget.md#p2]]"
+              ],
+              "decisions": [
+                "The September 9 approval replaces the earlier draft. [[src:sources/approved-budget.md#p2]]"
+              ],
+              "open_questions": [
+                "The older USD 10000 draft differs from the approved USD 15000 budget. [[src:sources/early-budget.md#p2]] [[src:sources/approved-budget.md#p2]]",
+                "Human note: Keep the accessibility review in scope."
+              ],
+              "not_in_sources": [],
+              "receipt": "wiki-receipt-1"
+            }
+          },
+          "reply": {
+            "content": "{\"proposed\":true,\"path\":\"wiki/research/lumen-budget.md\",\"citations\":5,\"sources\":[\"sources/approved-budget.md\",\"sources/early-budget.md\"],\"hint\":\"The person now decides whether this is written. Do not propose this page again; move to the next file or stop.\"}",
+            "isError": false,
+            "outcome": "ok",
+            "target": "wiki/research/lumen-budget.md",
+            "summary": "Proposed wiki/research/lumen-budget.md — 5 citations, waiting for approval",
+            "readSlugs": [],
+            "vaultChars": 0
+          }
+        }
+      ],
+      "reads": [
+        {
+          "path": "sources/approved-budget.md",
+          "format": "md",
+          "readable": true,
+          "refusal": null,
+          "truncated": false,
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "measure": {
+            "paragraphs": 2,
+            "lines": 4,
+            "headings": [
+              "lumen-budget-decision"
+            ]
+          }
+        },
+        {
+          "path": "sources/early-budget.md",
+          "format": "md",
+          "readable": true,
+          "refusal": null,
+          "truncated": false,
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "measure": {
+            "paragraphs": 2,
+            "lines": 4,
+            "headings": [
+              "lumen-budget-draft"
+            ]
+          }
+        }
+      ],
+      "proposals": [
+        {
+          "path": "wiki/research/lumen-budget.md",
+          "slug": "wiki/research/lumen-budget",
+          "title": "Lumen budget research",
+          "page": "---\ntitle: \"Lumen budget research\"\ncreated_by: model:fixture-oracle\ncompiled_at: 2026-09-10T00:00:00Z\nsources:\n  - sources/approved-budget.md\n  - sources/early-budget.md\nsource_hash:\n  sources/approved-budget.md: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n  sources/early-budget.md: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\nstatus: draft\nsummary: \"Lumen budget research\"\n---\n## Summary\n\nThe approved Lumen budget remains USD 15000; the newly arrived draft is older.\n\n## Facts\n\n- Ada approved USD 15000 on September 9. [[src:sources/approved-budget.md#p2]]\n- The September 1 draft proposed USD 10000 without approval. [[src:sources/early-budget.md#p2]]\n\n## Decisions\n\n- The September 9 approval replaces the earlier draft. [[src:sources/approved-budget.md#p2]]\n\n## Open questions\n\n- The older USD 10000 draft differs from the approved USD 15000 budget. [[src:sources/early-budget.md#p2]] [[src:sources/approved-budget.md#p2]]\n- Human note: Keep the accessibility review in scope.\n\n## Not in sources\n\n",
+          "existing": {
+            "text": "---\ntitle: Lumen budget research\ncreated_by: human\ncompiled_at: 2026-09-01T00:00:00Z\nsources: [sources/approved-budget.md]\nstatus: draft\nsummary: Lumen budget research\n---\n\n## Summary\n\nLumen has an approved budget of USD 15000.\n\n## Facts\n\n- Lumen has an approved budget of USD 15000. [[src:sources/approved-budget.md#p2]]\n\n## Decisions\n\n## Open questions\n\n- Human note: Keep the accessibility review in scope.\n\n## Not in sources\n",
+            "mtime": 10
+          },
+          "ok": true,
+          "problems": [],
+          "sections": [
+            {
+              "name": "Summary",
+              "entries": 1
+            },
+            {
+              "name": "Facts",
+              "entries": 2
+            },
+            {
+              "name": "Decisions",
+              "entries": 1
+            },
+            {
+              "name": "Open questions",
+              "entries": 2
+            },
+            {
+              "name": "Not in sources",
+              "entries": 0
+            }
+          ],
+          "citationCount": 5,
+          "sourcesRead": [
+            "sources/approved-budget.md",
+            "sources/early-budget.md"
+          ],
+          "sourcesUnreadable": [],
+          "sourcesTruncated": []
+        }
+      ]
+    },
+    {
+      "name": "negative-retrieval",
+      "path": "sources/quasar.md",
+      "text": "# Quasar\n\nRadio astronomy measures pulsars and quasars.",
+      "retrieval": {
+        "candidates": [],
+        "searchedPages": 37,
+        "fullTextPages": 37,
+        "limit": 3,
+        "omittedMatches": 0
+      }
+    }
+  ]
+}

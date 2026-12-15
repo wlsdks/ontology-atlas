@@ -1,0 +1,256 @@
+{
+  "about": "`splitNextStep(text)`: the body without the last `NEXT:` line and the chip it becomes.",
+  "recordedBy": "src/features/vault-agent/model/recorded-turns.test.ts",
+  "markers": {
+    "$utf16": "A string holding a lone UTF-16 surrogate is written as {\"$utf16\": [code units]}: JSON readers outside JavaScript refuse such a string, and its exact code units are the behaviour."
+  },
+  "cases": [
+    {
+      "name": "splits-last-next-line",
+      "text": "「결제 처리」 정의를 이렇게 제안해요.\n\nNEXT: 「환불」과 「정산」 사이 연결을 살펴줘",
+      "result": {
+        "body": "「결제 처리」 정의를 이렇게 제안해요.",
+        "nextStep": "「환불」과 「정산」 사이 연결을 살펴줘"
+      }
+    },
+    {
+      "name": "no-marker",
+      "text": "그냥 답이에요.",
+      "result": {
+        "body": "그냥 답이에요.",
+        "nextStep": null
+      }
+    },
+    {
+      "name": "next-mid-body-ignored",
+      "text": "NEXT: 라고 적힌 문서를 찾았어요.\n\n그 문서는 낡았어요.",
+      "result": {
+        "body": "NEXT: 라고 적힌 문서를 찾았어요.\n\n그 문서는 낡았어요.",
+        "nextStep": null
+      }
+    },
+    {
+      "name": "citation-reduced-to-name",
+      "text": "답이에요.\nNEXT: [[capabilities/refund]] 의 소속을 정해줘",
+      "result": {
+        "body": "답이에요.",
+        "nextStep": "refund 의 소속을 정해줘"
+      }
+    },
+    {
+      "name": "overlong-hangul",
+      "text": "답.\nNEXT: 가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가",
+      "result": {
+        "body": "답.",
+        "nextStep": "가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가…"
+      }
+    },
+    {
+      "name": "empty-next",
+      "text": "답.\nNEXT:   ",
+      "result": {
+        "body": "답.",
+        "nextStep": null
+      }
+    },
+    {
+      "name": "next-mid-body-with-a-later-line",
+      "text": "Answer.\nNEXT: open the map\nOne more sentence after it.",
+      "result": {
+        "body": "Answer.\nNEXT: open the map\nOne more sentence after it.",
+        "nextStep": null
+      }
+    },
+    {
+      "name": "past-140-characters",
+      "text": "Answer.\nNEXT: Check the adapter. Check the adapter. Check the adapter. Check the adapter. Check the adapter. Check the adapter. Check the adapter. Check the adapter. Check the adapter. Check the adapter. ",
+      "result": {
+        "body": "Answer.",
+        "nextStep": "Check the adapter. Check the adapter. Check the adapter. Check the adapter. Check the adapter. Check the adapter. Check the adapter. Check…"
+      }
+    },
+    {
+      "name": "past-140-cut-inside-an-emoji",
+      "text": "Answer.\nNEXT: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa🤖 and more after the robot",
+      "result": {
+        "body": "Answer.",
+        "nextStep": {
+          "$utf16": [
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            97,
+            55358,
+            8230
+          ]
+        }
+      }
+    },
+    {
+      "name": "holds-a-nested-slug",
+      "text": "Answer.\n\nNEXT: Open [[a/b]] and then [[elements/llm-provider-adapter]].",
+      "result": {
+        "body": "Answer.",
+        "nextStep": "Open b and then llm-provider-adapter."
+      }
+    },
+    {
+      "name": "trailing-blank-lines",
+      "text": "Answer.\nNEXT:  Check   the\tadapter  \n\n  \n",
+      "result": {
+        "body": "Answer.",
+        "nextStep": "Check the adapter"
+      }
+    },
+    {
+      "name": "lowercase-marker",
+      "text": "Answer.\nnext: not a marker",
+      "result": {
+        "body": "Answer.\nnext: not a marker",
+        "nextStep": null
+      }
+    },
+    {
+      "name": "windows-line-endings",
+      "text": "Answer.\r\nNEXT: Check it\r\n",
+      "result": {
+        "body": "Answer.",
+        "nextStep": "Check it"
+      }
+    }
+  ]
+}

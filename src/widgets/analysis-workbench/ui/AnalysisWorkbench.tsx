@@ -6,9 +6,8 @@ import { analysisArchiveWritable, appendAnalysisRecord, serializeAnalysisRecord 
 import type { AnalysisCaptureContext, AnalysisSaveState } from '@/features/acp-session';
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
 import { useLatestRef } from '@/shared/lib/use-latest-ref';
-import { Chip, CloseButton, Disclosure, OntologyMapKindGlyph, useToast } from '@/shared/ui';
-
-const KNOWN_KINDS = ['project', 'domain', 'capability', 'element', 'document', 'vault-readme'];
+import { Chip, Disclosure, useToast } from '@/shared/ui';
+import { ConversationHeader, subjectKindMessageKey } from '@/shared/ui/agent-dock/conversation-header';
 
 /**
  * Module-level on purpose: the workbench unmounts when its dock closes, and a saved record must not
@@ -39,7 +38,7 @@ export function AnalysisWorkbench({ context, contextLabel, conversationLabel = n
   takesFocusOnOpen?: boolean;
 }) {
   const t = useTranslations('analysisWorkbench');
-  const kindLabel = useTranslations('kinds');
+  const tKinds = useTranslations('kinds');
   const panelRef = useRef<HTMLElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const takesFocusOnOpenRef = useLatestRef(takesFocusOnOpen);
@@ -102,17 +101,16 @@ export function AnalysisWorkbench({ context, contextLabel, conversationLabel = n
   return <section ref={panelRef} data-testid="analysis-workbench" onKeyDown={(event) => {
     if (event.key === 'Escape' && !event.defaultPrevented && !isImeComposing(event)) { event.stopPropagation(); onClose(); }
   }} className="flex min-h-0 flex-1 flex-col gap-3 break-keep text-body text-[color:var(--color-text-primary)] [&_summary]:content-center [@media(pointer:coarse)]:[&_summary]:min-h-[var(--touch-target-min)]">
-    <header className="relative flex shrink-0 flex-wrap items-end justify-between gap-x-4 gap-y-2 pr-8">
-      <div className="min-w-0 flex-1 basis-36">
-        <p data-testid="analysis-workbench-eyebrow" className="flex min-w-0 flex-wrap items-center gap-x-1.5 text-label leading-label text-[color:var(--color-text-secondary)]">
-          {subjectKind
-            ? <span className="inline-flex items-center gap-1 text-[color:var(--color-text-tertiary)]"><OntologyMapKindGlyph kind={subjectKind} size={11} />{kindLabel(KNOWN_KINDS.includes(subjectKind) ? subjectKind : 'unknown')}</span>
-            : <span>{t('conversationTitle')}</span>}
-        </p>
-        <h2 className="break-words text-title font-[var(--font-weight-strong)]">{conversationLabel ?? contextLabel}</h2>
-      </div>
-      <CloseButton ref={closeRef} data-testid="analysis-workbench-close" className="absolute right-0 top-1" label={t('closeConversation')} onClick={onClose} />
-    </header>
+    <ConversationHeader
+      caption={t('conversationTitle')}
+      title={conversationLabel ?? contextLabel}
+      subject={subjectKind ? { kind: subjectKind, label: tKinds(subjectKindMessageKey(subjectKind)) } : null}
+      closeLabel={t('closeConversation')}
+      onClose={onClose}
+      closeRef={closeRef}
+      closeTestId="analysis-workbench-close"
+      eyebrowTestId="analysis-workbench-eyebrow"
+    />
     {error ? <div data-testid="analysis-workbench-error" className="flex flex-col gap-1">
       <InlineAlert>{error.sentence}</InlineAlert>
       {error.detail ? <FailureDetail summary={t('errorDetails')} detail={error.detail} /> : null}

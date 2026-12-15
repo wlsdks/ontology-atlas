@@ -40,6 +40,8 @@ const MUST_NOT_BLOCK_THE_MAIN_THREAD: { file: string; fn: string; because: strin
   { file: 'harness_scopes/mod.rs', fn: 'read_harness_scopes', because: 'reads up to 11 settings files and runs git' },
   { file: 'project_source/mod.rs', fn: 'inspect_project_source', because: 'walks and hashes up to 4000 files / 32 MiB' },
   { file: 'llm/chat.rs', fn: 'llm_chat', because: 'waits on the network for a model round trip' },
+  { file: 'llm/agent_turn/command.rs', fn: 'agent_turn', because: 'runs a whole agent turn: model round trips, tool calls and the gates between them' },
+  { file: 'vault_agent_tools.rs', fn: 'vault_agent_apply_held', because: 'starts the tool server and waits on a write, bounded at 120s' },
   { file: 'llm/verify.rs', fn: 'secret_verify', because: 'waits on the network to test a key' },
   { file: 'git/remote.rs', fn: 'git_pull', because: 'network git' },
   { file: 'git/remote.rs', fn: 'git_fetch', because: 'network git' },
@@ -159,13 +161,13 @@ const NEVER_WAIT_ON_THE_MAIN_THREAD: { file: string; fn: string; because: string
   { file: 'agent_attention.rs', fn: 'attention_window_focused', because: 'reads the window focus, which the main thread serves' },
   { file: 'library/dropped.rs', fn: 'arm_source_drop', because: 'sets one flag' },
   { file: 'library/running_imports.rs', fn: 'stop_source_import', because: 'sets the stop flag of a running import' },
+  { file: 'llm/agent_turn/command.rs', fn: 'agent_turn_gate', because: 'stores the answer of the tool call a turn waits on and wakes it' },
   { file: 'llm/requests.rs', fn: 'llm_chat_prepare', because: 'registers a request id in memory' },
   { file: 'llm/requests.rs', fn: 'llm_chat_cancel', because: 'signals a request in memory to stop' },
   { file: 'organization/hand.rs', fn: 'organization_relation_choices', because: 'reads a fixed table' },
   { file: 'organization/map.rs', fn: 'organization_map_find', because: 'matches titles the page sent and reads no file' },
   { file: 'update_install.rs', fn: 'update_install_target', because: 'reads the bundle kind the build and its environment name' },
   { file: 'update_offer.rs', fn: 'update_required_system_version', because: 'compares the feed the page sent with the running macOS version' },
-  { file: 'vault_agent_tools.rs', fn: 'vault_agent_tools', because: 'returns a fixed list' },
   { file: 'vault_agent_tools.rs', fn: 'vault_agent_tools_close', because: 'sends a kill signal without waiting for the call in flight' },
 ];
 

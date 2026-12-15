@@ -1,103 +1,135 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { useLatestRef } from '@/shared/lib/use-latest-ref';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useNavigate } from '@tanstack/react-router';
+import { Ellipsis } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
 import type { VaultManifest } from '@/entities/docs-vault';
 import type { KnowledgeProjectInsight } from '@/entities/knowledge-graph';
 import { buildFirstWords, type ScreenContextSnapshot } from '@/features/vault-agent';
 import { useVaultConceptFacts } from '@/features/vault-ontology';
-import { useHeldValue } from '@/shared/lib/render-timing/use-presence';
-import { cn } from '@/shared/lib/cn';
-import { AGENT_DOCK_INSET_SURFACE_CLASS, CloseButton } from '@/shared/ui';
 import { VAULT_AGENT_PANEL_ID } from '@/shared/config/agent/agent-panel';
+import { AGENTS_MODELS_ADDRESS } from '@/shared/config/destinations';
+import { chatTranscriptMask, ChatTranscriptPane } from '@/shared/ui/agent-dock/chat-transcript-pane';
+import { ConversationHeader, subjectKindMessageKey } from '@/shared/ui/agent-dock/conversation-header';
+import { nativeInvoke } from '@/shared/lib/desktop-shell/native-invoke';
+import type { LocalEndpointSettings } from '@/shared/lib/llm-connection/local-endpoint';
+import type { ConnectionProvider } from '@/shared/lib/llm-connection/tauri-secrets';
+import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-reduced-motion';
+import { useHeldValue } from '@/shared/lib/render-timing/use-presence';
+import { useTranscriptFollow } from '@/shared/lib/agent-chat/use-transcript-follow';
+import { useLatestRef } from '@/shared/lib/use-latest-ref';
+import { AGENT_DOCK_INSET_SURFACE_CLASS, IconButton } from '@/shared/ui';
+import type { DirectAnswerer } from '@/shared/ui/agent-dock/answerer-picker';
+import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
-import { connectionHost } from '../model/connection-host';
+import { conceptNamesOf } from '../model/concept-names';
+import { conversationResourceKey } from '../model/conversation-resource';
+import { directConnection } from '../model/direct-connection';
 import { agentPanelStage, canSendDraft } from '../model/panel-stage';
 import { useComposerGrowth } from '../model/use-composer-growth';
-import { useConnectionProvider } from '../model/use-connection-provider';
+import { useConnectedCode } from '../model/use-connected-code';
+import { useConnectionConsent } from '../model/use-connection-consent';
 import { useDraftSeating } from '../model/use-draft-seating';
 import { usePanelDismissal } from '../model/use-panel-dismissal';
 import { useRecentChanges } from '../model/use-recent-changes';
-import { useConnectedCode } from '../model/use-connected-code';
 import { useVaultAgent } from '../model/use-vault-agent';
-import { nativeInvoke } from '@/shared/lib/desktop-shell/native-invoke';
-import { AgentBuildFromCode } from './AgentBuildFromCode';
+import { AgentAnswererSelect } from './AgentAnswererSelect';
+import { AgentConnectionBlock } from './AgentConnectionBlock';
 import { AgentStageBody } from './AgentStageBody';
-import { AgentStageFloor } from './AgentStageFloor';
 import { AgentComposer } from './composer/AgentComposer';
 import { AgentMetaDisclosure, type AgentMetaBranch } from './composer/AgentMetaDisclosure';
 
 /**
- * The agent panel: a dock the map yields space to on the right. It animates width only inside
- * `<main>`'s flex row, so the map's shrink and the panel's entry share one start and one curve.
- * Closing the panel cuts any in-flight call, unless it is only put away to make room for another
- * surface: then the answer keeps being written and is there when the panel opens again.
+ * The conversation beside the map with an API key or a local model: the coding-agent dock's header,
+ * width and parts, an identity block naming who answers and where what it reads goes, then the
+ * conversation. It animates width only inside `<main>`'s flex row, so the map's shrink and the
+ * panel's entry share one start and one curve. Closing cuts any call in flight, unless the panel is
+ * only put away for another surface.
  */
 export function VaultAgentPanel({
   open,
   onClose,
   vaultPath,
+  provider,
+  localEndpoint,
+  answerers = null,
   insight,
   manifest,
   screenContext,
+  subjectTitle = null,
   onFocusNode,
+  onHoverSlug,
   onOpenFolder,
+  onConnectSource,
   prefillRequest,
+  resizeHandle = null,
   takesFocusOnOpen = true,
   putAway = false,
 }: {
   open: boolean;
   onClose: () => void;
   vaultPath: string | null;
+  /** The direct connection that answers here; null while the coding agent answers or none is set up. */
+  provider: ConnectionProvider | null;
+  localEndpoint: LocalEndpointSettings | null;
+  /** Everyone who can answer here, for the picker; `onChoose` takes a picker value. */
+  answerers?: {
+    codingAgents: ReadonlyArray<{ id: string; label: string }>;
+    direct: readonly DirectAnswerer[];
+    onChoose: (value: string) => void;
+  } | null;
   insight: KnowledgeProjectInsight | null;
   manifest: VaultManifest | null;
   screenContext: ScreenContextSnapshot;
+  /** The concept on screen in the screen's language, the header's title; null for the whole ontology. */
+  subjectTitle?: string | null;
   onFocusNode: (slug: string) => void;
+  onHoverSlug?: (slug: string | null) => void;
   onOpenFolder?: () => void;
-  /**
-   * A first message handed over from outside, such as "Ask the agent" on a queue row: a prefill, not
-   * a send. `nonce` lets the same sentence be seated again.
-   */
+  /** Opens the project's data sheet, where the code folder is connected. */
+  onConnectSource?: () => void;
+  /** A first message handed over from outside: a prefill, not a send. `nonce` seats the same sentence again. */
   prefillRequest?: { text: string; nonce: number } | null;
+  /** The coding-agent dock's resize handle, from the page that remembers the width. */
+  resizeHandle?: ReactNode;
   /** False when the panel comes back on its own, so focus stays where the person is. */
   takesFocusOnOpen?: boolean;
   /** Closed only to make room for another surface; the answer being written keeps running. */
   putAway?: boolean;
 }) {
   const t = useTranslations('vaultAgentPanel');
+  const tWorkbench = useTranslations('analysisWorkbench');
+  const tChat = useTranslations('acpChat');
+  const tKinds = useTranslations('kinds');
+  const navigate = useNavigate({ from: '/$locale' });
   const [draft, setDraft] = useState('');
-  const [scopeAccepted, setScopeAccepted] = useState(false);
-  /**
-   * The two side branches below the composer open one at a time. A side branch collapses through
-   * `useHeldValue` instead of vanishing. `meta` is a primitive, so no key is needed (a keyless object
-   * changes identity every render and produces React #301).
-   */
+  const [moreOpen, setMoreOpen] = useState(false);
+  // The two side branches open one at a time and collapse through `useHeldValue`.
   const [meta, setMeta] = useState<AgentMetaBranch | null>(null);
   const heldMeta = useHeldValue(meta);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const mirrorRef = useRef<HTMLTextAreaElement>(null);
-  const scrollRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
+  const [transcriptScrolled, setTranscriptScrolled] = useState(false);
+  const focusAfterStopRef = useRef(false);
 
   const conceptFacts = useVaultConceptFacts();
-
   const panelRef = usePanelDismissal({ open, onClose });
-  const { provider, localEndpoint } = useConnectionProvider({ open });
+  const connection = directConnection(provider, localEndpoint);
+  const names = useMemo(() => conceptNamesOf(insight?.nodes ?? []), [insight]);
 
   const [recentChanges, setRecentChanges] = useState<readonly string[]>([]);
-
   const screenContextWithHistory = useMemo<ScreenContextSnapshot>(
     () => ({ ...screenContext, recentChanges }),
     [screenContext, recentChanges],
   );
 
-  const providerHost = connectionHost(provider, localEndpoint);
-
-  /**
-   * An absolute path alone is not ready to send: a desktop restore can return the handle and path
-   * before the manifest, and the audit log would land in a
-   * hidden folder. With no manifest it falls back to the no-folder state.
-   */
+  // A restored path without its manifest is not ready to send: the audit log would land in a hidden folder.
   const readableVaultPath = manifest ? vaultPath : null;
+  // Consent names a folder and a destination; another folder or connection asks again.
+  const consentKey = provider ? conversationResourceKey({ vaultPath: readableVaultPath, provider, localEndpoint }) : null;
+  const { accepted: scopeAccepted, accept: acceptScope } = useConnectionConsent(consentKey);
 
   const agent = useVaultAgent({
     provider,
@@ -136,6 +168,13 @@ export function VaultAgentPanel({
     if (open && takesFocusOnOpenRef.current) inputRef.current?.focus();
   }, [open, takesFocusOnOpenRef]);
 
+  // Stop returns the person to an empty box once the turn has let go of it.
+  useEffect(() => {
+    if (!focusAfterStopRef.current || agent.running) return;
+    focusAfterStopRef.current = false;
+    inputRef.current?.focus();
+  }, [agent.running]);
+
   const appliedTally = agent.sessionSummary.concepts + agent.sessionSummary.relations;
   useRecentChanges({ open, vaultPath: readableVaultPath, appliedTally, setRecentChanges });
 
@@ -150,42 +189,18 @@ export function VaultAgentPanel({
     provider,
   });
 
-  // New content grows downward only — the scroll anchor is pinned to the bottom.
-  useEffect(() => {
-    const node = scrollRef.current;
-  // jsdom has no scrollTo — a missing API is not called and it simply moves on.
-    if (!node || typeof node.scrollTo !== 'function') return;
-    node.scrollTo({ top: node.scrollHeight });
-  }, [agent.turns, agent.approval]);
+  const reducedMotion = usePrefersReducedMotion();
+  const transcriptFollow = useTranscriptFollow({ scrollerRef: listRef, contentRef, reducedMotion });
 
   const applying = agent.approval?.status === 'applying';
-  /**
-   * The same box is becoming a different state, so the cross-fade runs once, only when the stage
-   * changes.
-   */
-  const stage = agentPanelStage({
-    vaultPath: readableVaultPath,
-    provider,
-    scopeAccepted,
-  });
-  const canSend = canSendDraft({
-    stage,
-    running: agent.running,
-    applying,
-    draft,
-  });
-  /**
-   * The first words are computed locally; no model is called. They use the same judgement as the To-do
-   * queue, so only running them is opt-in.
-   */
+  const stage = agentPanelStage({ vaultPath: readableVaultPath, provider, scopeAccepted });
+  const canSend = canSendDraft({ stage, running: agent.running, applying, draft });
+
+  // Computed locally, with the To-do queue's judgement; no model is called.
   const firstWordsChips = useMemo(
     () =>
       buildFirstWords(
-        {
-          nodes: insight?.nodes ?? [],
-          docFacts: conceptFacts,
-          focusedRef: screenContext.focusedSlug,
-        },
+        { nodes: insight?.nodes ?? [], docFacts: conceptFacts, focusedRef: screenContext.focusedSlug },
         {
           missingDefinition: (title) => t('firstWords.missingDefinition', { title }),
           missingDomain: (title) => t('firstWords.missingDomain', { title }),
@@ -199,16 +214,34 @@ export function VaultAgentPanel({
     [insight, conceptFacts, screenContext.focusedSlug, t],
   );
 
+  const destinationName =
+    connection.kind === 'key' ? t(`provider.${connection.provider}`) : connection.kind === 'local' ? connection.host : '';
+  const seat = connection.kind === 'local' ? connection.model || connection.host : destinationName;
+  const lastTurn = agent.turns.at(-1);
+  const auditTotal = agent.turns.reduce((sum, turn) => sum + turn.auditCount, 0);
+  const status = agent.running ? 'thinking' : lastTurn?.status === 'aborted' ? 'stopped' : null;
+  // A single answerer leaves nothing to choose, so the seat keeps its plain name.
+  const answererSelect =
+    answerers && provider && answerers.codingAgents.length + answerers.direct.length > 1 ? (
+      <AgentAnswererSelect
+        provider={provider}
+        codingAgents={answerers.codingAgents}
+        direct={answerers.direct}
+        busy={agent.running || applying}
+        onChoose={answerers.onChoose}
+      />
+    ) : null;
+
   function submit() {
     if (!canSend) return;
     const text = draft.trim();
-    // The composer empties and the bubble sits down in the frame it was pressed — it
-    // does not wait for the network. `send` continues asynchronously after a
-    // synchronous state transition.
+    // The bubble sits down in the frame Send was pressed; the network is not waited on.
     setDraft('');
+    transcriptFollow.follow();
     void agent.send(text);
   }
 
+  const jumpShown = transcriptFollow.jumpVisible;
   return (
     <aside
       ref={panelRef}
@@ -220,8 +253,7 @@ export function VaultAgentPanel({
       data-agent-panel-reflow-token="--agent-panel-reflow-duration"
       aria-label={t('title')}
       aria-hidden={!open}
-      // One width moves both columns together — the map's shrink and the panel's entry
-      // share a curve and a start. `--agent-panel-reflow-duration` is that one value.
+      // One width moves both columns together: the map's shrink and the panel's entry share a curve and a start.
       style={{
         width: open ? 'var(--agent-panel-width)' : '0px',
         transitionProperty: 'width',
@@ -233,102 +265,42 @@ export function VaultAgentPanel({
       <div
         data-agent-dock-surface="inset"
         style={{ width: 'calc(var(--agent-panel-width) - var(--chrome-inset))' }}
-        className={`${AGENT_DOCK_INSET_SURFACE_CLASS} flex flex-col`}
-        // Map manipulation is not blocked while open — it is not a blocking surface.
+        className={`${AGENT_DOCK_INSET_SURFACE_CLASS} flex flex-col gap-3 p-4`}
+        // Not a blocking surface: the map stays usable while it is open.
         inert={!open ? true : undefined}
       >
-        <header className="flex shrink-0 items-center gap-2 border-b border-[color:var(--color-border-soft)] px-3 py-2">
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">
-              {t('title')}
-            </p>
-            {/*
-              One subtitle slot as tall as the longer of its two sentences: both share one cell and
-              the one not shown stays invisible, so progress replacing the subtitle never moves the
-              conversation below. At the panel's 320px floor a sentence wraps rather than being cut.
-            */}
-            <p
-              data-testid="vault-agent-panel-subtitle"
-              className="grid text-balance text-label tracking-label text-[color:var(--color-text-quaternary)]"
-            >
-              <span
-                aria-hidden={appliedTally > 0 || undefined}
-                className={cn('col-start-1 row-start-1', appliedTally > 0 && 'invisible')}
+        {open ? resizeHandle : null}
+        <ConversationHeader
+          caption={tWorkbench('conversationTitle')}
+          title={subjectTitle ?? tWorkbench('wholeProject')}
+          subject={subjectTitle && screenContext.focusedKind
+            ? { kind: screenContext.focusedKind, label: tKinds(subjectKindMessageKey(screenContext.focusedKind)) }
+            : null}
+          closeLabel={t('close')}
+          onClose={onClose}
+          closeTestId="vault-agent-panel-close"
+          eyebrowTestId="vault-agent-panel-eyebrow"
+          actions={
+            stage.kind === 'chat' ? (
+              <IconButton
+                size="lg"
+                label={t('more.label')}
+                data-testid="vault-agent-more"
+                aria-expanded={moreOpen}
+                active={moreOpen}
+                onClick={() => {
+                  setMoreOpen((current) => !current);
+                  setMeta(null);
+                }}
               >
-                {t('subtitle')}
-              </span>
-              <span
-                aria-hidden={appliedTally === 0 || undefined}
-                className={cn('col-start-1 row-start-1', appliedTally === 0 && 'invisible')}
-              >
-                {t('sessionSummary', {
-                  concepts: agent.sessionSummary.concepts,
-                  relations: agent.sessionSummary.relations,
-                })}
-              </span>
-            </p>
-          </div>
-          <CloseButton data-testid="vault-agent-panel-close" onClick={onClose} label={t('close')} />
-        </header>
-
-        <div
-          ref={scrollRef}
-          data-agent-panel-stage={stage.kind}
-          // This scroller is itself a vertical flex — for the locked state's composer
-          // position to stand in **the same place** as the real composer (the panel
-          // floor), the wrapper below has to receive the remaining height, and
-          // `min-h-full` is not reliable inside a scroll container.
-          className="flex min-h-0 flex-1 flex-col overflow-y-auto px-3 py-3"
-        >
-          {/* The state name is the key, so one short cross-fade runs exactly once per state change. */}
-          <div key={stage.kind} className="agent-panel-stage-swap flex grow flex-col">
-          {canBuildFromCode ? (
-            <AgentBuildFromCode
-              code={connectedCode}
-              busy={agent.running || agent.approval?.status === 'applying'}
-              onBuild={() => {
-                setScopeAccepted(true);
-                void agent.buildFromCode(t('construction.request'));
-              }}
-            />
-          ) : null}
-          <AgentStageBody
-            stage={stage}
-            agent={agent}
-            vaultPath={readableVaultPath}
-            providerHost={providerHost}
-            firstWordsChips={firstWordsChips}
-            onFocusNode={onFocusNode}
-            onPrefill={prefill}
-            onAcceptScope={() => setScopeAccepted(true)}
-            onClose={onClose}
-          />
-          </div>
-        </div>
-
-        {/* The locked state's composer position stands on the same strip as the real composer. */}
-        <AgentStageFloor stage={stage} open={open} onOpenFolder={onOpenFolder} />
-
-        {stage.kind === 'chat' ? (
-          // The stage and this strip arrive on one curve, with no new duration, or the same input would read
-          // as two events.
-          <footer
-            key={stage.kind}
-            className="agent-panel-stage-swap shrink-0 border-t border-[color:var(--color-border-soft)] p-2.5"
-          >
-            <AgentComposer
-              inputRef={inputRef}
-              mirrorRef={mirrorRef}
-              draft={draft}
-              onDraftChange={setDraft}
-              hidesTop={composerHidesTop}
-              onHidesTopChange={setComposerHidesTop}
-              hasTurns={agent.turns.length > 0}
-              running={agent.running}
-              canSend={canSend}
-              onSubmit={submit}
-              onStop={agent.stop}
-            />
+                <Ellipsis size={ICON_SIZE.md} aria-hidden />
+              </IconButton>
+            ) : null
+          }
+        />
+        <AgentConnectionBlock connection={connection} vaultPath={readableVaultPath} auditCount={auditTotal} />
+        {moreOpen && stage.kind === 'chat' ? (
+          <div data-testid="vault-agent-more-panel" className="shrink-0 agent-panel-stage-swap">
             <AgentMetaDisclosure
               meta={meta}
               heldMeta={heldMeta}
@@ -337,8 +309,82 @@ export function VaultAgentPanel({
               focusedSlug={screenContext.focusedSlug}
               systemPrompt={agent.systemPrompt}
             />
-          </footer>
+          </div>
         ) : null}
+
+        {/* One scroller for every stage, so following starts with the panel; the stage's content is keyed on its name. */}
+        <div data-agent-panel-stage={stage.kind} className="flex min-h-0 flex-1 flex-col gap-3">
+          <ChatTranscriptPane
+            listTestId="vault-agent-transcript"
+            jumpTestId="vault-agent-jump-latest"
+            jumpLabel={tChat('jumpToLatest')}
+            listRef={listRef}
+            contentRef={contentRef}
+            jumpShown={jumpShown}
+            inert={false}
+            mask={chatTranscriptMask(transcriptScrolled, jumpShown)}
+            onScrolledChange={(scrolled) => setTranscriptScrolled((previous) => (previous === scrolled ? previous : scrolled))}
+            onJumpToLatest={() => {
+              transcriptFollow.follow();
+              inputRef.current?.focus();
+            }}
+          >
+            <div key={stage.kind} className="agent-panel-stage-swap flex grow flex-col gap-3">
+            <AgentStageBody
+              stage={stage}
+              agent={agent}
+              vaultPath={readableVaultPath}
+              destination={{ name: destinationName, host: connection.kind === 'none' ? '' : connection.host }}
+              names={names}
+              headerSubject={screenContext.focusedSlug}
+              firstWordsChips={firstWordsChips}
+              build={
+                canBuildFromCode
+                  ? {
+                      code: connectedCode,
+                      destination: destinationName,
+                      busy: agent.running || applying,
+                      onBuild: () => void agent.buildFromCode(t('construction.request')),
+                      onConnectSource,
+                    }
+                  : null
+              }
+              open={open}
+              onFocusNode={onFocusNode}
+              onHoverSlug={onHoverSlug}
+              onPrefill={prefill}
+              onOpenModels={() => void navigate(AGENTS_MODELS_ADDRESS)}
+              answererSelect={answererSelect}
+              onAcceptScope={() => {
+                if (consentKey) acceptScope(consentKey);
+              }}
+              onOpenFolder={onOpenFolder}
+              onClose={onClose}
+            />
+            </div>
+          </ChatTranscriptPane>
+          {stage.kind === 'chat' ? (
+            <AgentComposer
+              inputRef={inputRef}
+              mirrorRef={mirrorRef}
+              draft={draft}
+              onDraftChange={setDraft}
+              hidesTop={composerHidesTop}
+              onHidesTopChange={setComposerHidesTop}
+              subject={subjectTitle}
+              seat={answererSelect ?? seat}
+              status={status}
+              elapsedSeconds={agent.elapsedSeconds}
+              running={agent.running}
+              canSend={canSend}
+              onSubmit={submit}
+              onStop={() => {
+                focusAfterStopRef.current = true;
+                agent.stop();
+              }}
+            />
+          ) : null}
+        </div>
       </div>
     </aside>
   );

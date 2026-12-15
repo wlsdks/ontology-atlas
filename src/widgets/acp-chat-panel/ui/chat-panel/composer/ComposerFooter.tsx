@@ -6,11 +6,12 @@ import { modeCopyKey } from '@/features/acp-session';
 import { badgeClass } from '@/shared/ui/badge-class';
 import { cn } from '@/shared/lib/cn';
 import { Chip, IconButton, Select } from '@/shared/ui';
-import { controlClass } from '@/shared/ui/control-class';
+import type { SelectGroup, SelectOption } from '@/shared/ui/fields/select';
+import { CHAT_SEND_BUTTON_CLASS } from '@/shared/ui/agent-dock/chat-composer-card';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { Tooltip, TooltipProvider } from '@/shared/ui/hints/tooltip';
 
-import { composerStatusLive, workingShimmer } from '../../working-ink';
+import { composerStatusLive, workingShimmer } from '@/shared/lib/agent-chat/working-ink';
 import { PICKER_MAX_WIDTH_CLASS, PICKER_MIN_WIDTH_CLASS } from '../chat-panel-class-names';
 import type { ChatT, FooterStatus, SessionState } from '../chat-panel-props';
 
@@ -107,7 +108,8 @@ interface ComposerFooterProps {
   runtimeId: string;
   runtimeLabel: string;
   contextLabel: string | null;
-  toolPicker: Array<{ value: string; label: string }>;
+  toolPicker: SelectOption[];
+  toolPickerGroups: readonly SelectGroup[];
   toolIsPicker: boolean;
   toolPickerValue: string;
   onPickTool: (value: string) => void;
@@ -136,6 +138,7 @@ export function ComposerFooter({
   runtimeLabel,
   contextLabel,
   toolPicker,
+  toolPickerGroups,
   toolIsPicker,
   toolPickerValue,
   onPickTool,
@@ -174,6 +177,7 @@ export function ComposerFooter({
             placeholder={runtimeLabel}
             onChange={onPickTool}
             options={toolPicker}
+            groups={toolPickerGroups}
             data-testid="acp-chat-runtime"
             quiet
             className={cn(
@@ -280,13 +284,7 @@ export function ComposerFooter({
             data-testid="acp-chat-send"
             disabled={sendDisabled}
             onClick={onSend}
-            className={controlClass({
-
-              shape: 'pill',
-              size: 'md',
-              tone: 'onAccent',
-              className: 'w-8 justify-center px-0',
-            })}
+            className={CHAT_SEND_BUTTON_CLASS}
           >
             <ArrowUp size={ICON_SIZE.md} aria-hidden />
           </button>

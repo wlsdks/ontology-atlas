@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
+import { agentTurnPlayerState, installAgentTurnPlayer, releaseAgentTurn } from "../helpers/agent-turn-player";
 import { CODE_CONCEPTS, REFUSED_CONCEPTS, installCodeReaderRuntime, openConceptOnMap } from "./code-reader-fixture";
 import { waitForAnimationsDone, waitForBoxStill, waitForMapStill } from "./settle";
 
@@ -12,45 +13,25 @@ import { waitForAnimationsDone, waitForBoxStill, waitForMapStill } from "./settl
 const MAP_MIN_WIDTH_PX = 480;
 
 const MODEL_ANSWER = "Every invoice line rounds before the total.";
-type PendingAnswerWindow = Window & { __pendingModelAnswer: { asked: number; cancelled: number; finish(): void } };
 
 /**
- * A model connection whose answer waits until the spec finishes it, as a slow provider does; a
- * cancel before then is counted, since that is what stopping the answer sends.
+ * A turn whose answer waits until the spec lets it go, as a slow provider does; a Stop before then
+ * is counted, since that is what stopping the answer sends.
  */
 async function installPendingModelAnswer(page: Page): Promise<void> {
-  await page.addInitScript((answer) => {
-    const internals = (window as unknown as { __TAURI_INTERNALS__: { invoke(command: string, args?: Record<string, unknown>): Promise<unknown> } }).__TAURI_INTERNALS__;
-    const inner = internals.invoke.bind(internals);
-    let release: (() => void) | null = null;
-    const state = { asked: 0, cancelled: 0, finish: () => release?.() };
-    (window as unknown as PendingAnswerWindow).__pendingModelAnswer = state;
-    internals.invoke = (command, args = {}) => {
-      if (command === "secret_status") return Promise.resolve({ provider: args.provider, stored: args.provider === "anthropic", last4: "abcd" });
-      if (command === "llm_chat_prepare") return Promise.resolve("request-1");
-      if (command === "llm_chat_cancel") {
-        if (release !== null) state.cancelled += 1;
-        return Promise.resolve(null);
-      }
-      if (command === "llm_chat") {
-        state.asked += 1;
-        return new Promise((resolve) => {
-          release = () => {
-            release = null;
-            resolve({ status: 200, host: "api.anthropic.com", durationMs: 1, loggedAt: "2026-11-24T00:00:00Z", body: JSON.stringify({ content: [{ type: "text", text: answer }], stop_reason: "end_turn" }) });
-          };
-        });
-      }
-      return inner(command, args);
-    };
-  }, MODEL_ANSWER);
+  await installAgentTurnPlayer(page, {
+    streams: [[
+      { seq: 1, kind: "sent", roundsUsed: 1, sentChars: 1200, auditCount: 1 },
+      { seq: 2, kind: "text", paragraphs: [{ text: MODEL_ANSWER, citations: [] }], grounding: "unread", sources: [], nextStep: null },
+      { seq: 3, kind: "done" },
+    ]],
+    holdBeforeSeq: 1,
+  });
 }
 
 async function modelAnswer(page: Page): Promise<{ asked: number; cancelled: number }> {
-  return page.evaluate(() => {
-    const { asked, cancelled } = (window as unknown as PendingAnswerWindow).__pendingModelAnswer;
-    return { asked, cancelled };
-  });
+  const { requests, cancelled } = await agentTurnPlayerState(page);
+  return { asked: requests.length, cancelled };
 }
 
 async function openReader(page: Page) {
@@ -266,7 +247,7 @@ test.describe("Code reader", () => {
     await expect(main).toHaveAttribute("data-agent-panel-open", "false");
     await readerSettled(page);
     expect(await modelAnswer(page)).toEqual({ asked: 1, cancelled: 0 });
-    await page.evaluate(() => (window as unknown as PendingAnswerWindow).__pendingModelAnswer.finish());
+    await releaseAgentTurn(page);
 
     await reader.getByTestId("code-reader-back").click();
     await expect(main).toHaveAttribute("data-agent-panel-open", "true");

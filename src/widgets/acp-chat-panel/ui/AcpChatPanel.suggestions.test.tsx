@@ -84,7 +84,10 @@ describe('suggestions for an empty conversation: draws only what concerns this f
 
   it('says before a first send where what the agent reads goes', async () => {
     await bootSession({ suggestions: [{ kind: 'check', params: { count: 80 } }] });
-    expect(screen.getByTestId('acp-chat-provider-note')).toHaveTextContent('suggest.providerNote:{"runtime":"Claude Code"}');
+    // The identity block above the transcript says it, so the empty stage no longer repeats it.
+    expect(screen.getByTestId('agent-connection-identity')).toHaveAttribute('data-connection-kind', 'program');
+    expect(screen.getByTestId('agent-connection-note')).toHaveTextContent('connection.note:{"runtime":"Claude Code"}');
+    expect(screen.queryByTestId('acp-chat-provider-note')).not.toBeInTheDocument();
   });
 
   it('the group is one tab stop and arrow keys move between choices', async () => {
