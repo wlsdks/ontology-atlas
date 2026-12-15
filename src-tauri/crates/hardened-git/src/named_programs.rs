@@ -234,19 +234,19 @@ impl ReadRepository {
     /// The same for the repository around a folder, or for a folder outside any.
     pub(crate) fn at(place: &Place, environment: &Environment) -> Result<Self, HardeningError> {
         let mut known = None;
-        if let Some(entry) = kept().lock().ok().as_ref().and_then(|all| all.get(place)) {
-            if entry.files.is_still_here() {
-                if let Some((watched, programs)) = &entry.programs {
-                    if watched.is_unchanged() {
-                        return Ok(Self {
-                            files: Some(Arc::clone(&entry.files)),
-                            programs: Arc::clone(programs),
-                            names_none: entry.names_none,
-                        });
-                    }
-                }
-                known = Some(Arc::clone(&entry.files));
+        if let Some(entry) = kept().lock().ok().as_ref().and_then(|all| all.get(place))
+            && entry.files.is_still_here()
+        {
+            if let Some((watched, programs)) = &entry.programs
+                && watched.is_unchanged()
+            {
+                return Ok(Self {
+                    files: Some(Arc::clone(&entry.files)),
+                    programs: Arc::clone(programs),
+                    names_none: entry.names_none,
+                });
             }
+            known = Some(Arc::clone(&entry.files));
         }
         let files = match known {
             Some(files) => Some(files),

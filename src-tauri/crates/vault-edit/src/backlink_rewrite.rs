@@ -320,18 +320,17 @@ fn move_between_lists(
         edited.set(key, normalized_references(&next_source));
         edited.set(destination, normalized_references(&next_target));
     }
-    if target_kind != "domain" {
-        if let Some(parent) = original
+    if target_kind != "domain"
+        && let Some(parent) = original
             .text("domain")
             .filter(|parent| names_target(parent))
-        {
-            kept.push(KeptEntry {
-                slug: slug.to_string(),
-                key: "domain".to_string(),
-                reference: names.moved(parent).unwrap_or_else(|| parent.to_string()),
-                holder_kind: holder_kind.to_string(),
-            });
-        }
+    {
+        kept.push(KeptEntry {
+            slug: slug.to_string(),
+            key: "domain".to_string(),
+            reference: names.moved(parent).unwrap_or_else(|| parent.to_string()),
+            holder_kind: holder_kind.to_string(),
+        });
     }
 }
 

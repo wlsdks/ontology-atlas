@@ -70,11 +70,11 @@ pub fn kept_text(root: &SourceRoot, path: &str) -> Arc<str> {
         let mut kept = locked();
         kept.clock += 1;
         let clock = kept.clock;
-        if let Some(held) = kept.texts.get_mut(&absolute) {
-            if held.stamp == stamp {
-                held.last_used = clock;
-                return held.text.clone();
-            }
+        if let Some(held) = kept.texts.get_mut(&absolute)
+            && held.stamp == stamp
+        {
+            held.last_used = clock;
+            return held.text.clone();
         }
     }
     let text: Arc<str> = DiskSource::new(root, MAX_FILE_BYTES as usize)
@@ -173,15 +173,14 @@ pub fn kept_line_scanned_declarations(
                 last_used,
             },
         );
-        if kept.scanned.len() > SCANNED_FILES {
-            if let Some(oldest) = kept
+        if kept.scanned.len() > SCANNED_FILES
+            && let Some(oldest) = kept
                 .scanned
                 .iter()
                 .min_by_key(|(_, held)| held.last_used)
                 .map(|(path, _)| path.clone())
-            {
-                kept.scanned.remove(&oldest);
-            }
+        {
+            kept.scanned.remove(&oldest);
         }
     }
     declarations

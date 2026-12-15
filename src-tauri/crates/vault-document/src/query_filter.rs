@@ -135,12 +135,12 @@ fn tokenize(input: &str) -> Result<Vec<Token>, FilterError> {
                     if next == quote {
                         break;
                     }
-                    if next == '\\' {
-                        if let Some(&escaped) = characters.get(end + 1) {
-                            text.push(escaped);
-                            end += 2;
-                            continue;
-                        }
+                    if next == '\\'
+                        && let Some(&escaped) = characters.get(end + 1)
+                    {
+                        text.push(escaped);
+                        end += 2;
+                        continue;
                     }
                     text.push(next);
                     end += 1;

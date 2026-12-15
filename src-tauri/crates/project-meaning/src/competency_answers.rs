@@ -79,13 +79,13 @@ fn keys_in_script_order(members: &indexmap::IndexMap<String, OrderedJson>) -> Ve
 
 fn evidence_problem(value: &OrderedJson) -> Option<String> {
     if let Some(text) = text_of(value) {
-        if !text.starts_with("source:") {
-            if let Some(cited) = LINE_CITE_SUFFIX.captures(text) {
-                return Some(format!(
-                    "`{text}` is a line cite; name the file `{}` (cite lines in the answer)",
-                    &cited[1]
-                ));
-            }
+        if !text.starts_with("source:")
+            && let Some(cited) = LINE_CITE_SUFFIX.captures(text)
+        {
+            return Some(format!(
+                "`{text}` is a line cite; name the file `{}` (cite lines in the answer)",
+                &cited[1]
+            ));
         }
         if is_persistable_evidence_reference(text) {
             return None;
@@ -269,10 +269,10 @@ fn texts_once(members: &indexmap::IndexMap<String, OrderedJson>, field: &str) ->
     let mut kept: Vec<String> = Vec::new();
     if let Some(OrderedJson::List(values)) = members.get(field) {
         for value in values {
-            if let Some(text) = text_of(value) {
-                if !kept.iter().any(|held| held == text) {
-                    kept.push(text.to_string());
-                }
+            if let Some(text) = text_of(value)
+                && !kept.iter().any(|held| held == text)
+            {
+                kept.push(text.to_string());
             }
         }
     }

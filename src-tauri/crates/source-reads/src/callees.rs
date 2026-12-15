@@ -471,11 +471,11 @@ pub fn callees_of(
                 }
                 continue;
             }
-            if let Some(owner) = &owner {
-                if let Some((path, line)) = context.inherited_member(file, owner, &name) {
-                    push(&mut callees, plain(&name, &path, line));
-                    continue;
-                }
+            if let Some(owner) = &owner
+                && let Some((path, line)) = context.inherited_member(file, owner, &name)
+            {
+                push(&mut callees, plain(&name, &path, line));
+                continue;
             }
         }
         if via == Via::Field {

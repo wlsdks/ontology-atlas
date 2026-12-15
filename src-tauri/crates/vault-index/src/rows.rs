@@ -273,11 +273,11 @@ fn answer<A: Answers>(
                 let read_at_ns: i64 = row.get(3)?;
                 if stored == stamp && !is_racy(stamp.mtime_ns, read_at_ns) {
                     let packed = row.get_ref(4)?.as_bytes()?;
-                    if let Ok(value) = decompress_to_vec_with_limit(packed, VALUE_MAX_BYTES) {
-                        if is_value(&value) {
-                            answers.hit(index, &value);
-                            continue;
-                        }
+                    if let Ok(value) = decompress_to_vec_with_limit(packed, VALUE_MAX_BYTES)
+                        && is_value(&value)
+                    {
+                        answers.hit(index, &value);
+                        continue;
                     }
                 }
             }
@@ -440,10 +440,9 @@ fn write(
         let keep: HashSet<&str> = retain.iter().map(String::as_str).collect();
         let listed: Vec<String> = {
             let mut statement = tx.prepare("SELECT path FROM rows WHERE namespace = ?1")?;
-            let paths = statement
+            statement
                 .query_map([namespace], |row| row.get::<_, String>(0))?
-                .collect::<rusqlite::Result<Vec<_>>>()?;
-            paths
+                .collect::<rusqlite::Result<Vec<_>>>()?
         };
         let mut delete =
             tx.prepare_cached("DELETE FROM rows WHERE namespace = ?1 AND path = ?2")?;

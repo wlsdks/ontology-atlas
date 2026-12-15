@@ -60,10 +60,10 @@ fn cite_path(token: &str, source: Option<&dyn SourceFiles>) -> String {
         let next = strip(rest);
         candidates.push(next);
     }
-    if let Some(source) = source {
-        if let Some(found) = candidates.iter().find(|path| exists_as_file(source, path)) {
-            return found.clone();
-        }
+    if let Some(source) = source
+        && let Some(found) = candidates.iter().find(|path| exists_as_file(source, path))
+    {
+        return found.clone();
     }
     candidates.pop().unwrap_or_default()
 }

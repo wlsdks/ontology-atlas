@@ -227,10 +227,10 @@ fn paths_named(statement: &str) -> Vec<String> {
     let mut seen: HashSet<&str> = HashSet::new();
     let mut paths: Vec<String> = Vec::new();
     for token in statement.split('`').skip(1).step_by(2).take(closed_spans) {
-        if let Some(path) = repository_path(token) {
-            if seen.insert(path) {
-                paths.push(path.to_string());
-            }
+        if let Some(path) = repository_path(token)
+            && seen.insert(path)
+        {
+            paths.push(path.to_string());
         }
     }
     paths

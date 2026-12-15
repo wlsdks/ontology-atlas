@@ -263,14 +263,14 @@ fn map_next(coverage: &AreaCoverage<'_>) -> Vec<MapNext> {
             files: taken,
         });
     }
-    if batch.is_empty() {
-        if let Some(first) = coverage.not_mapped.first() {
-            batch.push(MapNext {
-                area: first.area.path.clone(),
-                uncovered: first.uncovered,
-                files: Vec::new(),
-            });
-        }
+    if batch.is_empty()
+        && let Some(first) = coverage.not_mapped.first()
+    {
+        batch.push(MapNext {
+            area: first.area.path.clone(),
+            uncovered: first.uncovered,
+            files: Vec::new(),
+        });
     }
     batch
 }

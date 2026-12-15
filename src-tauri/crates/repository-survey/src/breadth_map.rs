@@ -127,10 +127,10 @@ pub struct Survey {
 }
 
 fn file_within<'a>(unit_path: &str, path: &'a str) -> &'a str {
-    if unit_path != "." {
-        if let Some(rest) = path.strip_prefix(&format!("{unit_path}/")) {
-            return rest;
-        }
+    if unit_path != "."
+        && let Some(rest) = path.strip_prefix(&format!("{unit_path}/"))
+    {
+        return rest;
     }
     path
 }

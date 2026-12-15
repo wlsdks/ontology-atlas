@@ -104,12 +104,11 @@ fn excluded_rows(documents: &[LoadedDocument], abilities: &[RowNames<'_>]) -> Ha
         } else {
             cited
         };
-        if let [only] = pointed.as_slice() {
-            if let Some(names) = abilities.get(*only) {
-                if gives_reason(line, &[names.row]) {
-                    excluded.insert(*only);
-                }
-            }
+        if let [only] = pointed.as_slice()
+            && let Some(names) = abilities.get(*only)
+            && gives_reason(line, &[names.row])
+        {
+            excluded.insert(*only);
         }
     }
     excluded

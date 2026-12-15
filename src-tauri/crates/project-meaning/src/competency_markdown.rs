@@ -160,10 +160,10 @@ fn check_row(row: &AnswerRow) -> Result<(), MarkdownFault> {
     }) {
         return fail(format!("{id} relation witnesses are malformed"));
     }
-    if let Some(gap) = &row.gap {
-        if trim(gap).is_empty() || trim(gap) != gap || !gap_is_one_clean_line(gap) {
-            return fail(format!("{id} gap is malformed"));
-        }
+    if let Some(gap) = &row.gap
+        && (trim(gap).is_empty() || trim(gap) != gap || !gap_is_one_clean_line(gap))
+    {
+        return fail(format!("{id} gap is malformed"));
     }
     if row.status == AnswerStatus::Answered && row.gap.is_some() {
         return fail(format!("{id} answered row cannot declare a gap"));
@@ -403,10 +403,10 @@ fn parse_row(
             }
         }
     }
-    if let Some(gap) = &gap {
-        if witness_lines.last().copied() != Some(format!("- Gap: {gap}").as_str()) {
-            return fail(format!("{id} Gap must be the final row"));
-        }
+    if let Some(gap) = &gap
+        && witness_lines.last().copied() != Some(format!("- Gap: {gap}").as_str())
+    {
+        return fail(format!("{id} Gap must be the final row"));
     }
     if status == AnswerStatus::Answered && gap.is_some() {
         return fail(format!("{id} answered row cannot declare a gap"));

@@ -294,11 +294,11 @@ pub fn abilities_by_area(
             if picked.len() == limit {
                 break;
             }
-            if !shown_areas.contains(&key) {
-                if let Some(index) = lane.first() {
-                    picked.push(*index);
-                    shown_areas.insert(key);
-                }
+            if !shown_areas.contains(&key)
+                && let Some(index) = lane.first()
+            {
+                picked.push(*index);
+                shown_areas.insert(key);
             }
         }
     }

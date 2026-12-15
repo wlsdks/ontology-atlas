@@ -315,10 +315,10 @@ impl SurveyCache {
                 .and_then(|prefix| git_state(source, root, &prefix, exclusion))
                 .or_else(|| folder_state(source, root)),
         };
-        if let (Some((before, survey)), Some(now)) = (&kept, &now) {
-            if before == now {
-                return Arc::clone(survey);
-            }
+        if let (Some((before, survey)), Some(now)) = (&kept, &now)
+            && before == now
+        {
+            return Arc::clone(survey);
         }
         let reuse = match (&kept, &now) {
             (Some((before, survey)), Some(now)) => {

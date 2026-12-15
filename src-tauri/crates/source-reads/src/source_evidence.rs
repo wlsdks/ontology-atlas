@@ -40,13 +40,13 @@ pub fn read_source_evidence(
                 .count(),
         };
         let mut row = read_one(&environment, selector, budget);
-        if let SourceRow::Read(read) = &row {
-            if evidence.total_returned_bytes + read.returned_bytes > AGGREGATE_TEXT_BYTES {
-                row = SourceRow::Omitted {
-                    asked: AskedFor::of(selector),
-                    reason: RefusalReason::AggregateTextBudget,
-                };
-            }
+        if let SourceRow::Read(read) = &row
+            && evidence.total_returned_bytes + read.returned_bytes > AGGREGATE_TEXT_BYTES
+        {
+            row = SourceRow::Omitted {
+                asked: AskedFor::of(selector),
+                reason: RefusalReason::AggregateTextBudget,
+            };
         }
         if let SourceRow::Read(read) = &row {
             evidence.total_returned_bytes += read.returned_bytes;

@@ -461,19 +461,19 @@ pub fn body_findings(kind: &str, slug: &str, title: &str, body: &str) -> Vec<Bod
             });
         }
     }
-    if is_epistemic_kind(kind) {
-        if let Some(section) = boundary_section(&view.parsed.sections, BoundarySide::Excludes) {
-            let offending: Vec<String> = content_lines(Some(section), &view.starter.placeholders)
-                .map(strip_marker)
-                .filter(|text| !text.is_empty() && states_an_evidence_limit(text))
-                .map(str::to_string)
-                .collect();
-            if !offending.is_empty() {
-                findings.push(BodyFinding {
-                    code: "epistemic-exclusion",
-                    message: epistemic_exclusion(slug, &offending, REFERENCE_SAMPLE_LIMIT),
-                });
-            }
+    if is_epistemic_kind(kind)
+        && let Some(section) = boundary_section(&view.parsed.sections, BoundarySide::Excludes)
+    {
+        let offending: Vec<String> = content_lines(Some(section), &view.starter.placeholders)
+            .map(strip_marker)
+            .filter(|text| !text.is_empty() && states_an_evidence_limit(text))
+            .map(str::to_string)
+            .collect();
+        if !offending.is_empty() {
+            findings.push(BodyFinding {
+                code: "epistemic-exclusion",
+                message: epistemic_exclusion(slug, &offending, REFERENCE_SAMPLE_LIMIT),
+            });
         }
     }
     findings

@@ -217,10 +217,9 @@ fn suggest_moves(drifts: &mut [Drift], source: &dyn SourceFiles) {
         if let Some([only]) = by_base
             .get(base_name(&drift.missing_path))
             .map(Vec::as_slice)
+            && *only != drift.missing_path
         {
-            if *only != drift.missing_path {
-                drift.suggested_path = Some(only.clone());
-            }
+            drift.suggested_path = Some(only.clone());
         }
     }
 }

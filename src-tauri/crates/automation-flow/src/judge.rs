@@ -993,13 +993,11 @@ fn judge_bodies(graph: &Graph, entries: &[Entry], refusals: &mut Vec<Refusal>) {
                 let through_body_exit = edge.from == for_each && edge.exit == Exit::Body;
                 !through_body_exit && !body.get(edge.from).copied().unwrap_or(false)
             });
-            if entered_from_outside {
-                if let Some(block) = entries.get(at) {
-                    refusals.push(Refusal::EntersForEachBody {
-                        block: block.id.clone(),
-                        for_each: entry.id.clone(),
-                    });
-                }
+            if entered_from_outside && let Some(block) = entries.get(at) {
+                refusals.push(Refusal::EntersForEachBody {
+                    block: block.id.clone(),
+                    for_each: entry.id.clone(),
+                });
             }
         }
     }
@@ -1032,13 +1030,11 @@ fn judge_ends(graph: &Graph, entries: &[Entry], refusals: &mut Vec<Refusal>) {
             } else {
                 true
             };
-            if !allowed {
-                if let Some(next) = entries.get(edge.to) {
-                    refusals.push(Refusal::NotAnEnd {
-                        block: entry.id.clone(),
-                        next: next.id.clone(),
-                    });
-                }
+            if !allowed && let Some(next) = entries.get(edge.to) {
+                refusals.push(Refusal::NotAnEnd {
+                    block: entry.id.clone(),
+                    next: next.id.clone(),
+                });
             }
         }
     }

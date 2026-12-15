@@ -184,10 +184,10 @@ fn resource_base<'c>(
     if class.keyword == "interface" || !class.has_body {
         return None;
     }
-    if file.imports.jax_rs {
-        if let Some(path) = find_annotation(class, "Path") {
-            return Some((path.paths.clone(), path));
-        }
+    if file.imports.jax_rs
+        && let Some(path) = find_annotation(class, "Path")
+    {
+        return Some((path.paths.clone(), path));
     }
     let controller = class
         .annotations

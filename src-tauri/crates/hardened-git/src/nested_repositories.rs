@@ -299,10 +299,10 @@ fn recorded_in(
     let stamps = repository
         .lasting_files()
         .map(RepositoryFiles::config_and_index_stamps);
-    if let (Some(now), Ok(all)) = (&stamps, kept().lock()) {
-        if let Some((_, folders)) = all.get(place).filter(|(then, _)| then == now) {
-            return Ok(Arc::clone(folders));
-        }
+    if let (Some(now), Ok(all)) = (&stamps, kept().lock())
+        && let Some((_, folders)) = all.get(place).filter(|(then, _)| then == now)
+    {
+        return Ok(Arc::clone(folders));
     }
     let records_none = repository.names_none
         && repository
@@ -314,10 +314,10 @@ fn recorded_in(
     } else {
         read_recorded(place, environment)?
     });
-    if let (Some(stamps), Ok(mut all)) = (stamps, kept().lock()) {
-        if stamps.is_settled() {
-            all.insert(place.clone(), (stamps, Arc::clone(&folders)));
-        }
+    if let (Some(stamps), Ok(mut all)) = (stamps, kept().lock())
+        && stamps.is_settled()
+    {
+        all.insert(place.clone(), (stamps, Arc::clone(&folders)));
     }
     Ok(folders)
 }

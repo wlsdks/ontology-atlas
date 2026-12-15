@@ -216,14 +216,13 @@ fn push_swallowed_note_issues(frontmatter: &Frontmatter, issues: &mut Vec<Issue>
         if key == "relation_notes" {
             continue;
         }
-        if key == "domain" {
-            if let Some(domain) = value
+        if key == "domain"
+            && let Some(domain) = value
                 .as_text()
                 .map(trim)
                 .filter(|domain| !domain.is_empty())
-            {
-                declared.insert(domain);
-            }
+        {
+            declared.insert(domain);
         }
         for item in value.as_list().unwrap_or_default() {
             let item = trim(item);

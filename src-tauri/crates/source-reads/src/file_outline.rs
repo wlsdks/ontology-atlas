@@ -249,10 +249,10 @@ fn markdown_sections(lines: &[&str], out: &mut Collector) {
         if fenced {
             continue;
         }
-        if let Some(found) = MARKDOWN_HEADING.captures(trimmed) {
-            if let Some(title) = found.get(2) {
-                out.add(index, OutlineKind::Section, title.as_str(), line);
-            }
+        if let Some(found) = MARKDOWN_HEADING.captures(trimmed)
+            && let Some(title) = found.get(2)
+        {
+            out.add(index, OutlineKind::Section, title.as_str(), line);
         }
     }
 }
@@ -431,10 +431,10 @@ fn curly_brace_declarations(lines: &[&str], out: &mut Collector) {
             out.add(index, kind, name.as_str(), line);
             continue;
         }
-        if let Some(member) = csharp_member_name(trimmed) {
-            if !NOT_A_DECLARATION.contains(&member.as_str()) {
-                out.add(index, OutlineKind::Method, &member, line);
-            }
+        if let Some(member) = csharp_member_name(trimmed)
+            && !NOT_A_DECLARATION.contains(&member.as_str())
+        {
+            out.add(index, OutlineKind::Method, &member, line);
         }
     }
 }

@@ -126,14 +126,14 @@ fn go_flag(lines: &[String], index: usize, line: &str) -> Option<Found> {
             });
         }
     }
-    if let Some(standard) = GO_FLAG.captures(line) {
-        if let (Some(kind), Some(name)) = (standard.get(1), standard.get(2)) {
-            found = Some(Found {
-                name: name.as_str().to_string(),
-                boolean: kind.as_str() == "Bool",
-                group: None,
-            });
-        }
+    if let Some(standard) = GO_FLAG.captures(line)
+        && let (Some(kind), Some(name)) = (standard.get(1), standard.get(2))
+    {
+        found = Some(Found {
+            name: name.as_str().to_string(),
+            boolean: kind.as_str() == "Bool",
+            group: None,
+        });
     }
     found
 }
@@ -145,24 +145,22 @@ fn python_flag(
     groups: &mut HashMap<String, String>,
 ) -> Option<Found> {
     let mut found = None;
-    if line.contains("add_argument_group(") {
-        if let Some(group) = ARGUMENT_GROUP.captures(line) {
-            if let (Some(variable), Some(title)) = (group.get(1), group.get(2)) {
-                groups.insert(variable.as_str().to_string(), title.as_str().to_string());
-            }
-        }
+    if line.contains("add_argument_group(")
+        && let Some(group) = ARGUMENT_GROUP.captures(line)
+        && let (Some(variable), Some(title)) = (group.get(1), group.get(2))
+    {
+        groups.insert(variable.as_str().to_string(), title.as_str().to_string());
     }
-    if line.contains(".add_argument(") {
-        if let Some(argument) = ARGUMENT.captures(line) {
-            if let (Some(variable), Some(name)) = (argument.get(1), argument.get(2)) {
-                let block = within(lines, index, 4);
-                found = Some(Found {
-                    name: name.as_str().to_string(),
-                    boolean: STORE_TRUE.is_match(&block),
-                    group: groups.get(variable.as_str()).cloned(),
-                });
-            }
-        }
+    if line.contains(".add_argument(")
+        && let Some(argument) = ARGUMENT.captures(line)
+        && let (Some(variable), Some(name)) = (argument.get(1), argument.get(2))
+    {
+        let block = within(lines, index, 4);
+        found = Some(Found {
+            name: name.as_str().to_string(),
+            boolean: STORE_TRUE.is_match(&block),
+            group: groups.get(variable.as_str()).cloned(),
+        });
     }
     let option = CLICK_OPTION
         .captures(line)
@@ -178,15 +176,15 @@ fn python_flag(
 }
 
 fn script_flag(lines: &[String], index: usize, line: &str) -> Option<Found> {
-    if let Some(commander) = COMMANDER_OPTION.captures(line) {
-        if let Some(name) = commander.get(1) {
-            let tail = commander.get(2).map_or("", |tail| tail.as_str());
-            return Some(Found {
-                name: name.as_str().to_string(),
-                boolean: !tail.contains(['<', '[']),
-                group: None,
-            });
-        }
+    if let Some(commander) = COMMANDER_OPTION.captures(line)
+        && let Some(name) = commander.get(1)
+    {
+        let tail = commander.get(2).map_or("", |tail| tail.as_str());
+        return Some(Found {
+            name: name.as_str().to_string(),
+            boolean: !tail.contains(['<', '[']),
+            group: None,
+        });
     }
     let described = DESCRIBED_ALONE
         .captures(line)

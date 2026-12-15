@@ -202,11 +202,11 @@ impl Searcher {
         prefixes: &[String],
     ) -> Result<Found> {
         let found = self.search(query, limit.min(MAX_HITS), prefixes);
-        if let Err(error) = &found {
-            if error.is_damage() {
-                self.release()?;
-                set_aside_if_damaged(&self.dir, error, false);
-            }
+        if let Err(error) = &found
+            && error.is_damage()
+        {
+            self.release()?;
+            set_aside_if_damaged(&self.dir, error, false);
         }
         found
     }
