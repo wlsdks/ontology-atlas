@@ -274,7 +274,11 @@ fn agent_turn_verify_finished(result: &str) -> bool {
     let inner = serde_json::from_str::<String>(result).unwrap_or_else(|_| result.to_string());
     serde_json::from_str::<serde_json::Value>(&inner)
         .ok()
-        .and_then(|state| state.get("state").and_then(|value| value.as_str().map(str::to_owned)))
+        .and_then(|state| {
+            state
+                .get("state")
+                .and_then(|value| value.as_str().map(str::to_owned))
+        })
         .is_some_and(|state| state == "done" || state == "failed")
 }
 
@@ -489,7 +493,9 @@ pub(crate) fn spawn_webview_verify(window: &tauri::WebviewWindow) {
                 }
             }
         }
-        if let (Some(slug), Some(raw_vault)) = (verify_agent_turn.as_deref(), verify_vault_raw.as_deref()) {
+        if let (Some(slug), Some(raw_vault)) =
+            (verify_agent_turn.as_deref(), verify_vault_raw.as_deref())
+        {
             if let Some(root) = verify_vault_roots(raw_vault).first() {
                 let _ = verify_window.eval(build_webview_verify_agent_turn_script(slug, root));
                 report_agent_turn_verify(&verify_window).await;
@@ -607,7 +613,11 @@ mod tests {
 
     #[test]
     fn agent_turn_verify_slug_guard_passes_only_slug_characters() {
-        for slug in ["capabilities/mcp-tool-server", "domains/agent-access", "a.b_c-d"] {
+        for slug in [
+            "capabilities/mcp-tool-server",
+            "domains/agent-access",
+            "a.b_c-d",
+        ] {
             assert!(is_safe_verify_slug(slug), "{slug}");
         }
         for slug in [
