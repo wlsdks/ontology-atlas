@@ -9,6 +9,8 @@ use icu_collator::{Collator, CollatorPreferences};
 use icu_locale_core::locale;
 
 /// The tables of the English collator, generated for it alone: see `collation_data/README.md`.
+// `allow`, not `expect`: which of these the generated tables trip changes with each regeneration,
+// and code no one writes by hand should not fail the build when a lint stops firing.
 #[allow(
     clippy::all,
     clippy::pedantic,
@@ -39,7 +41,7 @@ fn english() -> &'static Collator {
     })
 }
 
-#[allow(
+#[expect(
     clippy::panic,
     reason = "the English tables are compiled in, so building the collator cannot fail"
 )]

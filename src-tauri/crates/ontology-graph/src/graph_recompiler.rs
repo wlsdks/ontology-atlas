@@ -260,9 +260,8 @@ fn patch(
 
 #[cfg(test)]
 mod tests {
-    #![allow(
+    #![expect(
         clippy::disallowed_methods,
-        clippy::disallowed_types,
         reason = "these tests write a vault's files and read them back through the document cache"
     )]
 

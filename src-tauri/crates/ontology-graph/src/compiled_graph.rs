@@ -448,7 +448,7 @@ impl CompiledGraph {
     }
 
     /// The node `id` names. Ids come only from this graph, so one is always in range.
-    #[allow(
+    #[expect(
         clippy::indexing_slicing,
         reason = "ids are made by this graph from its own lists"
     )]
@@ -456,7 +456,7 @@ impl CompiledGraph {
         &self.nodes[id.index()]
     }
 
-    #[allow(
+    #[expect(
         clippy::indexing_slicing,
         reason = "ids are made by this graph from its own lists"
     )]

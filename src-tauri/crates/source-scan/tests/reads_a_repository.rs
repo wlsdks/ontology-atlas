@@ -1,12 +1,6 @@
 //! The staleness reads against a real repository: how many paths one walk dates, and how much one
 //! call reads. The rules over a parsed history are unit tests in `src/path_dating.rs`.
 
-#![allow(
-    clippy::disallowed_methods,
-    clippy::indexing_slicing,
-    reason = "these tests plant the files a repository holds and read results by position"
-)]
-
 mod support;
 
 use confined_files::ReadBudget;

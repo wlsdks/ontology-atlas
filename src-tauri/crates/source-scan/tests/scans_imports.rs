@@ -2,7 +2,7 @@
 //! and a repository of every supported language comes out as edges, modules and package
 //! evidence.
 
-#![allow(
+#![expect(
     clippy::disallowed_methods,
     reason = "these tests plant the repositories a scan reads"
 )]

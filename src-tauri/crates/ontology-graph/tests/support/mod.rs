@@ -1,10 +1,12 @@
 //! What the graph tests share: a vault planted in a folder, read as the server reads it.
 
-#![allow(
+#![expect(
     clippy::disallowed_methods,
     clippy::disallowed_types,
     reason = "these tests plant the files of a vault, which the document cache then reads"
 )]
+// `allow`, not `expect`: every integration-test binary compiles this module and leaves
+// a different part unused, and one that uses all of it would find nothing to expect.
 #![allow(
     dead_code,
     reason = "each test file uses the part of this module it needs"

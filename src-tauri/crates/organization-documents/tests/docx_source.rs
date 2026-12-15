@@ -1,7 +1,7 @@
 //! A quote from a DOCX or XLSX source is looked for in the text of its units, read through
 //! `raw-source-text`: one inside the document passes, one that is not there is refused.
 
-#![allow(
+#![expect(
     clippy::disallowed_methods,
     reason = "this test plants the files of a temporary folder, which the reader then walks"
 )]

@@ -150,7 +150,7 @@ pub fn read_saved_collections(vault: &Path) -> SavedCollections {
 }
 
 #[cfg(test)]
-#[allow(
+#[expect(
     clippy::disallowed_methods,
     reason = "these tests plant the collection file a vault holds"
 )]

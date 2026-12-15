@@ -6,7 +6,7 @@
 //! counts; and the privacy rule reads every claim's raw words: a said or seen measure claim citing
 //! a file hides that file's name in the report.
 
-#![allow(
+#![expect(
     clippy::disallowed_methods,
     reason = "this test copies the fixture folder into a temporary one and edits a goal there"
 )]

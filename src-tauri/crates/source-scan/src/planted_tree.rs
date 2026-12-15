@@ -1,7 +1,7 @@
 //! A throwaway source tree for unit tests: files planted in a temporary folder and read back
 //! through the same confined source a scan uses.
 
-#![allow(
+#![expect(
     clippy::disallowed_methods,
     reason = "a test plants the files a scan reads, which the crate otherwise never writes"
 )]

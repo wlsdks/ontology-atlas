@@ -2,7 +2,7 @@
 //! (`tests/fixtures/source-passage-golden.json`): an address a wiki page cites must keep naming the
 //! same text.
 
-#![allow(
+#![expect(
     clippy::indexing_slicing,
     reason = "a golden that lacks a field fails its test"
 )]

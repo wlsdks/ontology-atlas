@@ -73,7 +73,7 @@ struct EntryRecord {
 }
 
 /// The CRC-32 of each byte alone, for [`crc32`].
-#[allow(
+#[expect(
     clippy::indexing_slicing,
     reason = "run by the compiler, where an index outside the table does not build"
 )]

@@ -718,10 +718,8 @@ pub fn constellation_context<'a>(
 
 #[cfg(test)]
 mod tests {
-    #![allow(
+    #![expect(
         clippy::disallowed_methods,
-        clippy::indexing_slicing,
-        clippy::panic,
         reason = "a test plants the vault whose nodes the constellation names"
     )]
 

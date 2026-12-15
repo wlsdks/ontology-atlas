@@ -472,7 +472,7 @@ mod tests {
         );
     }
 
-    #[allow(
+    #[expect(
         clippy::disallowed_methods,
         reason = "the test plants a small workspace in a temporary folder, which the reads then see"
     )]

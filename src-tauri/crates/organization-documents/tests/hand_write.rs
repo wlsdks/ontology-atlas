@@ -1,7 +1,7 @@
 //! A document, a relation and a measure's value made by hand, against a copy of a committed fixture
 //! folder: what each rule writes, what the folder then reads, every refusal, and Undo.
 
-#![allow(
+#![expect(
     clippy::disallowed_methods,
     clippy::unwrap_used,
     reason = "the helpers plant, apply and read the files of a temporary copy of the fixture folder"

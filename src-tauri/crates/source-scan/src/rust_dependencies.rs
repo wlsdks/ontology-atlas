@@ -334,7 +334,7 @@ fn use_paths(parsed: &ParsedSource<'_>, argument: Node<'_>) -> Result<Vec<UsePat
         match node.kind() {
             "use_list" => {
                 let mut cursor = node.walk();
-                #[allow(
+                #[expect(
                     clippy::needless_collect,
                     reason = "the children iterator cannot run backwards, and asking for each \
                               child by index costs its index"

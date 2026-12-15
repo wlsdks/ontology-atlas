@@ -191,7 +191,7 @@ fn read_bodies<'a>(
         .div_ceil(background_worker_count())
         .max(NODES_PER_WORKER_MIN);
     let runs: Vec<RunReading> = std::thread::scope(|scope| {
-        #[allow(
+        #[expect(
             clippy::needless_collect,
             reason = "every run is started before the first is joined, or they run one by one"
         )]

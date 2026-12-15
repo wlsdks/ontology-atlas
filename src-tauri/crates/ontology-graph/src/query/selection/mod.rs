@@ -90,10 +90,6 @@ impl SelectionOperation {
     }
 }
 
-#[allow(
-    clippy::large_enum_variant,
-    reason = "an answer is built once, written out and dropped; boxing each would only add steps"
-)]
 #[derive(Serialize)]
 #[serde(untagged)]
 pub enum SelectionAnswer<'a> {
