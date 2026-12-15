@@ -937,12 +937,29 @@ describe('pnpm pr:land <n>, end to end against the fake', () => {
     assert.equal(called(world, 'addLabel').length, 0);
   });
 
-  it('sends a full-plan draft whose own run never started to the train, one run', () => {
+  it('sends a full-plan draft to the train, one run', () => {
     const world = fakeWorld({ prs: [component(29, { files: ['pnpm-lock.yaml'] })] });
     assert.equal(land(world, ['29']), 0);
-    assert.ok(world.out.some((line) => /FAIL not-full-plan: .*its own run has not started; the train runs them once/.test(line)));
+    assert.ok(world.out.some((line) => /FAIL not-full-plan: .*, and it is a draft, which runs nothing until it is marked ready; the train runs them once$/.test(line)));
     assert.equal(called(world, 'markReady').length, 0, 'it spends no run of its own');
     assert.equal(called(world, 'openPr').length, 1);
+  });
+
+  it('waits for a ready full-plan run before `Required checks` exists, then merges it directly', () => {
+    const run = (name, status, conclusion = '') => ({ name, status, conclusion, workflowName: 'Checks', startedAt: '2026-09-26T10:01:00Z' });
+    const midRun = [run('Check impact plan', 'COMPLETED', 'SUCCESS'), run('MCP', 'IN_PROGRESS'), run('Types · Lint · Docs', 'IN_PROGRESS')];
+    const finished = [run('Check impact plan', 'COMPLETED', 'SUCCESS'), run('MCP', 'COMPLETED', 'SUCCESS'), run('Types · Lint · Docs', 'COMPLETED', 'SUCCESS'), run('Required checks', 'COMPLETED', 'SUCCESS')];
+    const world = fakeWorld({
+      prs: [component(30, { isDraft: false, statusCheckRollup: midRun, ownCiPolls: 0, files: ['pnpm-lock.yaml'] })],
+      ownCi: () => finished,
+    });
+    world.deps.gh.readRequiredContexts = () => ({ contexts: ['Required checks'], failure: null });
+    assert.equal(land(world, ['30']), 0);
+    assert.ok(world.out.some((line) => /PR #30's own CI is running on \w+; waiting for it instead of a train/.test(line)));
+    assert.equal(called(world, 'markReady').length, 0);
+    assert.equal(called(world, 'mergePr')[0][1], 30);
+    assert.equal(called(world, 'openPr').length, 0, 'no train ran the full lanes again');
+    assert.equal(called(world, 'addLabel').length, 0);
   });
 
   it('takes the train when a train in flight shares its files, and --no-wait leaves right after', () => {
