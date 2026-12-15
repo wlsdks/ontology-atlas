@@ -147,10 +147,28 @@ export async function startAcpSession(
   return sessionId;
 }
 
+/**
+ * Per session, the last send handed to Rust, settled either way. `acp_send` runs off the main
+ * thread, where two sends in flight may start in either order, so each waits for the one before.
+ */
+const sendQueues = new Map<string, Promise<void>>();
+
 export async function sendAcpLine(sessionId: string, line: string): Promise<void> {
   const invoke = nativeInvoke();
   if (!invoke) return;
-  await invoke<void>('acp_send', { sessionId, line });
+  const previous = sendQueues.get(sessionId);
+  const sent = previous
+    ? previous.then(() => invoke<void>('acp_send', { sessionId, line }))
+    : invoke<void>('acp_send', { sessionId, line });
+  const settled = sent.then(
+    () => undefined,
+    () => undefined,
+  );
+  sendQueues.set(sessionId, settled);
+  void settled.then(() => {
+    if (sendQueues.get(sessionId) === settled) sendQueues.delete(sessionId);
+  });
+  await sent;
 }
 
 export async function stopAcpSession(sessionId: string): Promise<void> {

@@ -145,7 +145,7 @@ pub async fn connector_secret_delete(secret_ref: String) -> Result<ConnectorSecr
 
 /// Resolves only at `params.mcpServers[*].env[*]` and `.headers[*]`; anywhere
 /// else, a prompt or tool result could name a reference and read the keychain.
-/// The substring check runs first because `acp_send` is on the main thread.
+/// The substring check runs first because `acp_send` passes every line through here.
 pub(crate) fn resolve_secret_refs(line: &str) -> Result<String, String> {
     resolve_secret_refs_with(line, &|reference| {
         entry(reference).ok()?.get_password().ok()

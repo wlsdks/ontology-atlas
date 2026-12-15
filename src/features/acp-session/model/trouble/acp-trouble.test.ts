@@ -22,6 +22,8 @@ describe('translating errors: translates only what is known and folds the origin
 
   it('a limit we set was hit', () => {
     expect(readAcpTrouble('acp-timeout: initialize').kind).toBe('timeout');
+    // Rust's `acp_send` answers this when the agent leaves a line unread past the same 45 seconds.
+    expect(readAcpTrouble('acp-send-failed: session/prompt: write-timeout').kind).toBe('timeout');
   });
 
   it('could not even be launched', () => {

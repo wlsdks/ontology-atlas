@@ -99,10 +99,10 @@ export function ChecksPathBand({ stages, selected, onSelect, say }: { stages: re
         ref={containerRef}
         role="tablist"
         aria-label={say('checks.path.aria')}
-        className="relative grid grid-cols-[repeat(3,minmax(0,1fr))_1.75rem_repeat(2,minmax(0,1fr))] grid-rows-[2rem_2.25rem_auto] pb-3"
+        className="relative grid grid-cols-[repeat(3,minmax(0,1fr))_1.75rem_repeat(2,minmax(0,1fr))] grid-rows-[1.75rem_1.25rem_auto] pb-2"
       >
-        <div aria-hidden className="col-start-4 col-end-7 row-start-1 row-end-4 -mb-3 bg-[linear-gradient(to_right,transparent_0.875rem,var(--color-overlay-recessed)_0.875rem)]" />
-        <div aria-hidden className="col-start-4 row-start-1 row-end-4 -mb-3 mx-auto w-0 border-l border-dashed border-[color:var(--color-border-strong)]" />
+        <div aria-hidden className="col-start-4 col-end-7 row-start-1 row-end-4 -mb-2 bg-[linear-gradient(to_right,transparent_0.875rem,var(--color-overlay-recessed)_0.875rem)]" />
+        <div aria-hidden className="col-start-4 row-start-1 row-end-4 -mb-2 mx-auto w-0 border-l border-dashed border-[color:var(--color-border-strong)]" />
         <div className="col-start-1 col-end-4 row-start-1 flex items-center gap-2 px-4 text-label font-[var(--font-weight-signature)] text-[color:var(--color-text-tertiary)]">
           <Laptop size={ICON_SIZE.md} aria-hidden className="shrink-0" />
           <span className="truncate">{say('checks.path.local')}</span>
@@ -146,7 +146,7 @@ export function ChecksPathBand({ stages, selected, onSelect, say }: { stages: re
               style={{ gridColumnStart: columnOf(index) }}
               className="relative row-start-2 row-end-4 flex min-w-0 flex-col rounded-card text-left focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)]"
             >
-              <span className="flex h-9 shrink-0 items-center" style={{ paddingLeft: DOT_INSET_PX }}>
+              <span className="flex h-5 shrink-0 items-center" style={{ paddingLeft: DOT_INSET_PX }}>
                 <span
                   aria-hidden
                   data-checks-dot
@@ -166,7 +166,7 @@ export function ChecksPathBand({ stages, selected, onSelect, say }: { stages: re
                 ref={itemRef(stage.id)}
                 data-checks-stage-label
                 className={cn(
-                  'mx-1 flex min-w-0 flex-1 flex-col gap-1 rounded-card px-3 py-2',
+                  'mx-1 flex min-w-0 flex-1 flex-col gap-0.5 rounded-card px-3 py-1.5',
                   !placed && active && 'bg-[color:var(--chrome-active-surface)] shadow-[inset_0_0_0_1px_var(--chrome-active-border)]',
                 )}
               >
@@ -178,15 +178,18 @@ export function ChecksPathBand({ stages, selected, onSelect, say }: { stages: re
                 >
                   {say(definition.nameKey)}
                 </span>
-                <span className={cn('truncate text-label', active ? 'text-[color:var(--color-text-secondary)]' : 'text-[color:var(--color-text-tertiary)]')}>
-                  {say(definition.countKey, { count: stage.count })}
-                </span>
-                {stage.onlyCiCount !== null && stage.onlyCiCount > 0 ? (
-                  <span data-checks-only-ci className="flex min-w-0 items-center gap-1.5 whitespace-nowrap text-label text-[color:var(--color-text-secondary)]">
-                    <HarnessMark shape={CI_ONLY_SHAPE} />
-                    <span className="truncate">{say('checks.path.onlyCi', { count: stage.onlyCiCount })}</span>
+                {/* Only in CI follows the count while both fit, else takes its own line; neither is cut. */}
+                <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-label">
+                  <span className={cn('shrink-0 truncate', active ? 'text-[color:var(--color-text-secondary)]' : 'text-[color:var(--color-text-tertiary)]')}>
+                    {say(definition.countKey, { count: stage.count })}
                   </span>
-                ) : null}
+                  {stage.onlyCiCount !== null && stage.onlyCiCount > 0 ? (
+                    <span data-checks-only-ci className="flex items-center gap-1.5 whitespace-nowrap text-[color:var(--color-text-secondary)]">
+                      <HarnessMark shape={CI_ONLY_SHAPE} />
+                      <span>{say('checks.path.onlyCi', { count: stage.onlyCiCount })}</span>
+                    </span>
+                  ) : null}
+                </span>
               </span>
             </button>
           );

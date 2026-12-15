@@ -386,7 +386,11 @@ open folder's index, or every folder's when none is open.
 The folder watcher, the slow poll and vault open each start a stamp pass on a
 background thread. A schema version that differs in either direction
 discards the index and rebuilds it; a damaged file is set aside and
-rebuilt while the session continues from the vault files. The file uses WAL,
+rebuilt while the session continues from the vault files. A pass sends the
+folder's status on `vault-index-updated` as it starts, at most every 400 ms
+while its progress moves, after it changed rows (`changed`, so an open query
+asks again) and when it ends, each only when something moved; a screen reads
+`vault_index_status` once and takes the rest from there. The file uses WAL,
 so the app and another process can read at the same time. Settings › Privacy ·
 data shows the size, deletes the index and can turn it off.
 
@@ -680,9 +684,9 @@ waiting in a backlog.
 **What "the same data" actually guarantees.** The folder on disk is the single
 source of truth. The app opens it through an absolute path, and MCP agents read
 the same folder through the filesystem. They cannot end up reading the same
-file differently, because one contract test runs the same file through every
-parser (the screens, the document-patch codec, the scripts and the server's Rust
-reader) and the schema is written in exactly one place,
+file differently, because one fixture runs through every parser (the screens',
+the codec the document-patch preview and the scripts share, and the server's
+Rust reader) and the schema is written in exactly one place,
 `src-tauri/crates/vault-document/src/schema.rs`. Anything that has to pass
 between programs is written **inside the vault** as plain text —
 `.ontology-atlas/activity.jsonl`, `map-analysis.jsonl` (the MCP server's

@@ -86,6 +86,15 @@ function checkItems(fact: CommandFact, checkNames: ReadonlyMap<string, string>):
   return [{ identity: `program:${words.join(' ')}`, label: fact.name, tool: null, unread: true, sameName: `program:${fact.name}`, matchable: true }];
 }
 
+/**
+ * What one local command checks, as identities, and whether any of it is a script or program Atlas
+ * does not read. A build checks nothing: no identities.
+ */
+export function commandChecks(fact: CommandFact, checkNames: ReadonlyMap<string, string>): { identities: string[]; unread: boolean } {
+  const items = checkItems(fact, checkNames);
+  return { identities: items.map((item) => item.identity), unread: items.some((item) => item.unread) };
+}
+
 /** Every check the local stages run, keyed by identity; the first stage to run one names it. */
 export function localChecks(
   sources: readonly { where: string; commands: readonly CommandFact[] }[],

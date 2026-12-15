@@ -20,7 +20,7 @@ source-scan = { path = "../source-scan" }
 # The patterns the readers match lines with; the engine runs in linear time, so a hostile line
 # cannot make one run long.
 regex = { version = "1", default-features = false, features = ["std", "perf", "unicode-gencat", "unicode-perl"] }
-serde_json = "1"
+serde_json = "1.0.157"
 thiserror = "2"
 
 [dev-dependencies]

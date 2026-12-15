@@ -90,9 +90,9 @@ export function AgentsPage({ search }: { search: AgentsSearch }) {
         frame="page"
         title={t('title')}
         tabs={
-          <nav data-testid="agents-tabs">
+          <nav data-testid="agents-tabs" className="flex self-stretch">
             <TabBar
-              variant="segmented"
+              placement="toolbar"
               idPrefix="agents"
               ariaLabel={t('workspace.aria')}
               activeKey={tab}

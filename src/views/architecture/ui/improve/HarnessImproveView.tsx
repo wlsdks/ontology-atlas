@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from 'react';
+import { useId, useRef, useState, type ReactNode } from 'react';
 import { useFormatter, useLocale, useNow, useTranslations } from 'use-intl';
 
 import type { HarnessImprove } from '@/entities/harness-improve';
@@ -14,9 +14,9 @@ import {
 } from '@/shared/lib/harness-improve/tauri-harness-improve';
 import { cn } from '@/shared/lib/cn';
 import { Button, Disclosure } from '@/shared/ui';
+import { HarnessInspector, HarnessListPane, HarnessPanes, InspectorLayout } from '@/widgets/harness-setup';
 import { StateDot, type StateTone } from '@/shared/ui/measure';
 
-import { HARNESS_COLUMNS } from '../harness-frame';
 import { checkedAgoMs, formatBytes, formatMilliseconds, formatShare, nextCheckHours, repositoryName } from '../../lib/improve-format';
 import { improveBoard, type Board } from './improve-board';
 import { ImproveBoard, rowKey, type BoardKey } from './ImproveBoard';
@@ -32,7 +32,6 @@ import { writeErrorText, type ImproveT } from './improve-text';
 import { useFocusAfterWrite } from './use-focus-after-write';
 
 const PROSE = 'max-w-[var(--measure-prose)] text-body text-[color:var(--color-text-secondary)]';
-const PANEL = 'rounded-panel border border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)] px-4.5 py-4';
 const MINUTE_MS = 60_000;
 
 /** A check at work reads as live; every other state is a settled fact with a filled, quiet dot. */
@@ -82,9 +81,15 @@ function Title({ children, t }: { children: ReactNode; t: ImproveT }) {
  * The status strip: a dot and the facts of the check, `·`-separated. A finished check names when
  * it ended against a clock that ticks once a minute (anything under a minute, or past that clock,
  * reads as just now); the sessions still running and when the next check can start follow in
- * tertiary ink. A running check adds its progress bar.
+ * tertiary ink. A running check adds its progress bar. After the first check it is the title bar's
+ * fact (`inBar`), in tertiary ink; before it, the first line under the tab's title.
  */
-function StatusStrip({ state, t }: { state: HarnessImproveState; t: ImproveT }) {
+export function ImproveStatusStrip({ state, inBar = false }: { state: HarnessImproveState; inBar?: boolean }) {
+  const t = useTranslations('harnessImprove');
+  return <StatusStrip state={state} inBar={inBar} t={t} />;
+}
+
+function StatusStrip({ state, inBar = false, t }: { state: HarnessImproveState; inBar?: boolean; t: ImproveT }) {
   const format = useFormatter();
   const now = useNow({ updateInterval: MINUTE_MS });
   const { kind, done, total, checkedAtMs } = state.status;
@@ -108,7 +113,12 @@ function StatusStrip({ state, t }: { state: HarnessImproveState; t: ImproveT }) 
     : [];
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1" data-testid="harness-improve-status-row">
-      <p role="status" data-testid="harness-improve-status" data-status={kind} className="min-w-0 text-body tabular-nums text-[color:var(--color-text-secondary)]">
+      <p
+        role="status"
+        data-testid="harness-improve-status"
+        data-status={kind}
+        className={cn('min-w-0 text-body tabular-nums', inBar ? 'text-[color:var(--color-text-tertiary)]' : 'text-[color:var(--color-text-secondary)]')}
+      >
         <StateDot tone={STATUS_TONE[kind]}>
           <span>{words}</span>
         </StateDot>
@@ -154,6 +164,7 @@ function ImproveBody({
   const [undone, setUndone] = useState<{ file: string; noteEdited: boolean } | null>(null);
 
   const column = useRef<HTMLDivElement>(null);
+  const weeklyId = useId();
   const holdFocus = useFocusAfterWrite({ column, state, busy });
 
   const run = async (action: () => Promise<void>) => {
@@ -203,10 +214,12 @@ function ImproveBody({
 
   if (state.status.kind === 'unsupported') {
     return (
-      <div className="flex flex-col gap-4">
-        <Title t={t}>{t('stage.title')}</Title>
-        <StatusStrip state={state} t={t} />
-      </div>
+      <HarnessPanes columns="single">
+        <HarnessListPane className="gap-4">
+          <Title t={t}>{t('stage.title')}</Title>
+          <StatusStrip state={state} t={t} />
+        </HarnessListPane>
+      </HarnessPanes>
     );
   }
 
@@ -216,8 +229,8 @@ function ImproveBody({
   if (state.status.checkedAtMs === null) {
     const running = state.status.kind === 'checking' || state.status.kind === 'paused';
     return (
-      <>
-        <div className="flex min-w-0 flex-col gap-5">
+      <HarnessPanes>
+        <HarnessListPane>
           <div className="flex flex-col gap-1">
             <Title t={t}>{running ? t('stage.checking') : t('before.title')}</Title>
             <p className={PROSE}>{running ? t('lead.checking') : t('lead.before')}</p>
@@ -228,11 +241,13 @@ function ImproveBody({
             <span aria-hidden className="h-3 w-px bg-[color:var(--color-indigo-line-a40)]" />
             {t('board.legend.bar')}
           </p>
-        </div>
-        <aside className={PANEL}>
-          <FirstCheckPanel state={state} onNoticeRendered={onNoticeRendered} onCheckNow={checkNow} t={t} />
-        </aside>
-      </>
+        </HarnessListPane>
+        <HarnessInspector>
+          <InspectorLayout>
+            <FirstCheckPanel state={state} onNoticeRendered={onNoticeRendered} onCheckNow={checkNow} t={t} />
+          </InspectorLayout>
+        </HarnessInspector>
+      </HarnessPanes>
     );
   }
 
@@ -282,17 +297,18 @@ function ImproveBody({
         t={t}
       />
     ) : (
-      <LastCheckPanel state={state} t={t} />
+      <InspectorLayout>
+        <LastCheckPanel state={state} t={t} />
+      </InspectorLayout>
     );
 
   return (
-    <>
-      <div ref={column} className="flex min-w-0 flex-col gap-5">
+    <HarnessPanes columns={empty ? 'single' : 'inspector'}>
+      <HarnessListPane ref={column}>
         <div className="flex flex-col gap-1">
           <Title t={t}>{title}</Title>
           {lead ? <p className={PROSE}>{lead}</p> : null}
         </div>
-        <StatusStrip state={state} t={t} />
         {undone ? (
           <div role="status" data-testid="harness-improve-undone-line" className="flex flex-col gap-1 text-body text-[color:var(--color-text-secondary)]">
             <p>{t('kept.undone', { file: undone.file })}</p>
@@ -318,14 +334,15 @@ function ImproveBody({
           </div>
         )}
 
+        {state.weekly.rows.length > 0 && !empty ? (
+          <section aria-labelledby={weeklyId} className="flex flex-col gap-2 pt-2">
+            <h3 id={weeklyId} className="border-b border-[color:var(--color-border-strong)] px-2.5 pb-2 text-body-lg font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">
+              {t('since.weeklyTitle')}
+            </h3>
+            <ImproveWeekly state={state} ranks={ranks} labelledBy={weeklyId} t={t} />
+          </section>
+        ) : null}
         <div className="flex flex-col items-start gap-2 pt-2">
-          {state.weekly.rows.length > 0 && !empty ? (
-            <Disclosure summary={t('board.weekly')} summaryTestId="harness-improve-weekly-toggle" className="w-full">
-              <div className="pt-2 pl-6">
-                <ImproveWeekly state={state} ranks={ranks} t={t} />
-              </div>
-            </Disclosure>
-          ) : null}
           {state.notices.length > 0 ? (
             <Disclosure summary={t('noticed.title')} summaryTestId="harness-improve-notices">
               <ul className="flex flex-col gap-1 pl-7 pt-2 text-body text-[color:var(--color-text-secondary)]">
@@ -337,17 +354,17 @@ function ImproveBody({
           ) : null}
           <ImproveRead state={state} busy={busy} onRestore={restore} onChooseFolder={chooseFolder} />
         </div>
-      </div>
-      {empty ? null : <aside className={cn(PANEL, 'min-w-0')}>{detail}</aside>}
-    </>
+      </HarnessListPane>
+      {empty ? null : <HarnessInspector>{detail}</HarnessInspector>}
+    </HarnessPanes>
   );
 }
 
 /**
  * Improve: the seven habits a background check measures in this repository's Claude Code sessions
- * on one board against the 2% bar, and on the right the selected proposal, the selected kept change,
- * or what the first or last check did. It draws no page header (Auto check and Check now are
- * `ImproveHeaderActions` in the header's slot) and no scroller of its own. A check's end re-reads
+ * on one board against the 2% bar, and in the docked inspector the selected proposal, the selected
+ * kept change, or what the first or last check did. It draws no page header (Auto check and Check
+ * now are `ImproveHeaderActions` in the toolbar, the status in the title bar's fact). A check's end re-reads
  * this view and nothing else. `onNoticeRendered` is called once the first-check panel has painted
  * its four facts, which lets the first check start.
  */
@@ -363,12 +380,14 @@ export function HarnessImproveView({
   const th = useTranslations('harness');
   const { load, actions } = improve;
   return (
-    <div data-testid="harness-improve" data-load={load.status} className={HARNESS_COLUMNS}>
+    <div data-testid="harness-improve" data-load={load.status} className="flex min-h-0 flex-1 flex-col">
       {load.status === 'failed' ? (
-        <div className="flex flex-col items-start gap-3" data-testid="harness-improve-failed">
-          <p className={PROSE}>{th('failedBody', { path: repoRoot })}</p>
-          <Button variant="outline" size="sm" onClick={actions.reload}>{th('retry')}</Button>
-        </div>
+        <HarnessPanes columns="single">
+          <HarnessListPane className="items-start gap-3" data-testid="harness-improve-failed">
+            <p className={PROSE}>{th('failedBody', { path: repoRoot })}</p>
+            <Button variant="outline" size="sm" onClick={actions.reload}>{th('retry')}</Button>
+          </HarnessListPane>
+        </HarnessPanes>
       ) : load.status === 'ready' ? (
         <ImproveBody repoRoot={repoRoot} state={load.state} improve={improve} onNoticeRendered={onNoticeRendered} />
       ) : null}

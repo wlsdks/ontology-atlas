@@ -87,7 +87,8 @@ duration. Full contract, Knip and browser suites remain CI work. The hook builds
 when a lane will start it (an `mcp/` or `cli/` change, or a selected script
 test whose imports enter `mcp/`); beyond that contract a Rust change runs no
 Rust in the hook, because CI compiles, lints and tests it on every OS it ships
-on, and `pnpm checks:changed` names the changed crates' `cargo test` locally.
+on, and `pnpm checks:changed` names the changed crates' `cargo test` locally, and that of a
+crate whose Rust names a changed file by its repository path, as a shared case table.
 
 The unit lane remembers which test files passed at which tree
 (`scripts/lib/prepush/unit-pass-record.mjs`, kept in the Git directory). The
@@ -338,7 +339,7 @@ What each contributor command answers, sorted by command.
 | `node scripts/packaging/build-site-data.mjs` · `--inputs-digest` | Builds the `site-data` program to `src-tauri/target/release/site-data`: it answers a Flat layout request and measures title widths for the site build, and reads a source's text for the faked app of the browser specs and `pnpm ui:look`. A spec that opens a source fails with this command when the program is missing or older than a file it is built from; `pnpm checks:changed -- --run` runs it first in that case. `--inputs-digest` builds nothing and prints one digest of those files, the key `e2e.yml` caches the program under |
 | `pnpm agents:check` | Each harness's instruction files are valid; Codex and Claude files need not match |
 | `pnpm brand:cast` | Redraw the Work status rows for each Moru cast character (body palette and head piece) into `public/brand/mascot-<row>-row-128-<character>.png`; run after `pnpm brand:sprites` |
-| `pnpm brand:cast-preview` | Regenerate the whole Moru cast preview from `scripts/brand/moru-cast/` (every clip as strips and GIFs, measurements, contact sheets, the life prototype page and the farm page) into git-ignored `output/moru-cast/`; nothing it writes ships. Plan: `docs/specs/2026-11-22-moru-cast.md` |
+| `pnpm brand:cast-preview` | Regenerate the whole Moru cast preview from `scripts/brand/moru-cast/` (every clip as strips and GIFs, measurements, contact sheets and the life prototype page) into git-ignored `output/moru-cast/`; nothing it writes ships. Plan: `docs/specs/2026-11-22-moru-cast.md` |
 | `pnpm brand:room-clips` | Redraw the cast clips beyond the room rows (tools, emotions, the pair's talks) as one grey strip each into `public/brand/moru-room-<clip>.png` and `public/brand/moru-room-clips.json`; no surface reads them today, since Work status draws no Moru. Fails if a strip does not open and close on the neutral pose |
 | `pnpm brand:sprites` | Rebuild Moru sprites, 85 animation exports, 16 poses and compass sizes from retained project sources; inspect `assets/brand/moru/preview.html` |
 | `pnpm brand:work-clips` | Redraw the eleven code-drawn Work status clips from `scripts/brand/moru-work-clips.mjs` into `assets/brand/moru/source/motion-v10/` and their `moru-source.json` entries; run `pnpm brand:sprites` after it |

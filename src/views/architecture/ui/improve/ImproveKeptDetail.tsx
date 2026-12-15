@@ -3,6 +3,7 @@ import { useFormatter, useLocale } from 'use-intl';
 import type { HarnessImproveKeptRow, HarnessImproveWriteError } from '@/shared/lib/harness-improve/tauri-harness-improve';
 import { cn } from '@/shared/lib/cn';
 import { Button } from '@/shared/ui';
+import { InspectorLayout } from '@/widgets/harness-setup';
 import { badgeClass } from '@/shared/ui/badge-class';
 import { CountPips, RangeMark, rangeFraction, rangeScaleMax } from '@/shared/ui/measure';
 
@@ -82,15 +83,34 @@ export function ImproveKeptDetail({
   const bandTo = rangeFraction(high, max);
   const helped = row.verdict?.kind === 'helped';
   return (
-    <section data-testid="harness-improve-kept-detail" data-kind={row.kind} aria-label={kindTitle(t, row.kind)} className="flex flex-col gap-4">
-      <div className="flex flex-col gap-1.5">
-        <p className="flex flex-wrap items-center gap-2 text-label text-[color:var(--color-text-tertiary)]">
-          <VerdictChip row={row} t={t} />
-          <span>{t('kept.date', { date: shortDate(format, row.atMs) })}</span>
-          {row.edited ? <span data-testid="harness-improve-edited">· {t('since.edited')}</span> : null}
-        </p>
-        <h3 className="text-body-lg font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{kindTitle(t, row.kind)}</h3>
-      </div>
+    <section data-testid="harness-improve-kept-detail" data-kind={row.kind} aria-label={kindTitle(t, row.kind)} className="flex min-h-0 flex-1 flex-col">
+      <InspectorLayout
+        head={
+          <div className="flex flex-col gap-1.5">
+            <p className="flex flex-wrap items-center gap-2 text-label text-[color:var(--color-text-tertiary)]">
+              <VerdictChip row={row} t={t} />
+              <span>{t('kept.date', { date: shortDate(format, row.atMs) })}</span>
+              {row.edited ? <span data-testid="harness-improve-edited">· {t('since.edited')}</span> : null}
+            </p>
+            <h3 className="text-body-lg font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{kindTitle(t, row.kind)}</h3>
+          </div>
+        }
+        foot={
+          <div className="flex flex-col gap-2">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+              <Button variant="outline" size="md" disabled={busy} data-testid="harness-improve-kept-undo" onClick={onUndo}>
+                {t('action.undo')}
+              </Button>
+              <span className="text-label text-[color:var(--color-text-tertiary)]">{t('kept.undoHint')}</span>
+            </div>
+            {undoError ? (
+              <p role="alert" data-testid="harness-improve-error" className="text-body text-[color:var(--color-status-warning)]">
+                {writeErrorText(t, undoError.error, row.file)}
+              </p>
+            ) : null}
+          </div>
+        }
+      >
       <p className="text-label text-[color:var(--color-text-secondary)]">{t('kept.lowerBetter', { figure: t(`figures.${row.kind}.name`) })}</p>
       <div className="flex flex-col gap-1 py-1" data-testid="harness-improve-range">
         <div className="relative h-4 text-caption tabular-nums text-[color:var(--color-text-tertiary)]">
@@ -125,18 +145,8 @@ export function ImproveKeptDetail({
           ...(row.bytesAdded > 0 ? [{ key: 'bytes', value: `+${formatBytes(row.bytesAdded, locale)}`, label: t('kept.exact') }] : []),
         ]}
       />
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <Button variant="outline" size="sm" disabled={busy} data-testid="harness-improve-kept-undo" onClick={onUndo}>
-          {t('action.undo')}
-        </Button>
-        <span className="text-label text-[color:var(--color-text-tertiary)]">{t('kept.undoHint')}</span>
-      </div>
-      {undoError ? (
-        <p role="alert" data-testid="harness-improve-error" className="text-body text-[color:var(--color-status-warning)]">
-          {writeErrorText(t, undoError.error, row.file)}
-        </p>
-      ) : null}
       <p className="text-label text-[color:var(--color-text-tertiary)]">{t('since.honesty')}</p>
+      </InspectorLayout>
     </section>
   );
 }

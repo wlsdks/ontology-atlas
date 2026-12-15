@@ -16,7 +16,7 @@ vi.mock('@/shared/lib/harness-improve/tauri-harness-improve', async (importOrigi
   setHarnessImproveInterval: bridge.setInterval,
 }));
 
-const { HarnessImproveView } = await import('./HarnessImproveView');
+const { HarnessImproveView, ImproveStatusStrip } = await import('./HarnessImproveView');
 
 const REPO = '/Users/probe/storefront';
 
@@ -269,21 +269,28 @@ describe('states', () => {
 
 describe('the status strip', () => {
   const checkedAtMs = improveStateFixture().status.checkedAtMs!;
+  /* After the first check the strip is the title bar's fact, which the page draws. */
+  const mountStatus = (state: HarnessImproveState, { now, locale = 'en' }: { now: number; locale?: 'en' | 'ko' }) =>
+    render(
+      <IntlProvider locale={locale} messages={locale === 'ko' ? ko : en} timeZone="UTC" now={new Date(now)}>
+        <ImproveStatusStrip state={state} inBar />
+      </IntlProvider>,
+    );
 
   it('reads a check that ended after the component clock last ticked as just now, in either language', () => {
-    mount(improveStateFixture(), { now: checkedAtMs - 20_000 });
+    mountStatus(improveStateFixture(), { now: checkedAtMs - 20_000 });
     expect(screen.getByTestId('harness-improve-status').textContent).toBe('Checked just now · read 42 sessions');
   });
 
   it('puts the sessions still being written after what it read, in tertiary ink', () => {
     const fixture = improveStateFixture();
-    mount({ ...fixture, read: { ...fixture.read, sessions: 2, waitingSessions: 3 } }, { now: checkedAtMs - 20_000, locale: 'ko' });
+    mountStatus({ ...fixture, read: { ...fixture.read, sessions: 2, waitingSessions: 3 } }, { now: checkedAtMs - 20_000, locale: 'ko' });
     expect(screen.getByTestId('harness-improve-status').textContent).toBe('방금 점검 · 세션 2개 읽음');
     expect(screen.getByTestId('harness-improve-waiting').textContent).toBe('아직 진행 중인 세션 3개는 끝나고 30분 뒤에 읽어요');
   });
 
   it('names minutes ago once a minute has passed', () => {
-    mount(improveStateFixture(), { now: checkedAtMs + 5 * 60_000, locale: 'ko' });
+    mountStatus(improveStateFixture(), { now: checkedAtMs + 5 * 60_000, locale: 'ko' });
     expect(screen.getByTestId('harness-improve-status')).toHaveTextContent('5분 전 점검');
   });
 });

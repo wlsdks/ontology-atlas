@@ -4,6 +4,7 @@ import { posix } from 'node:path';
 import { isSupportedSourcePath } from '../../quality/source-language/source-paths.mjs';
 import { readTestReach } from '../import-graph/test-reach.mjs';
 import { RUST_LINT_COMMAND, rustCrateTestRow } from '../check-rules/desktop.mjs';
+import { rustReadersOf } from './rust-named-paths.mjs';
 
 /**
  * The changed-path focused-check advisor: which checks a set of changed paths
@@ -250,7 +251,7 @@ function directVitestTestSuggestions(paths, deletedPaths, { allContractsRun }) {
  */
 function directRustCrateTestSuggestions(paths, staticCommands) {
   if (staticCommands.some((item) => item.command === 'pnpm test:desktop:bridge')) return [];
-  const row = rustCrateTestRow(paths);
+  const row = rustCrateTestRow(paths, { readersOf: rustReadersOf });
   return row ? [row] : [];
 }
 
