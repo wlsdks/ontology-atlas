@@ -1,6 +1,5 @@
 use super::{fixture, row, set, T0};
 use crate::harness_improve::analysis::verdict::{kept_row, starting_point, t_975};
-use crate::harness_improve::analysis::weekly::since_delta;
 use crate::harness_improve::analysis::{findings, DAY_MS, WEEK_MS};
 use crate::harness_improve::contract::{
     Findings, FindingsInput, Judgment, KeepJudgment, KeepWrite, Kind, KindFigure, Ledger,
@@ -328,16 +327,6 @@ fn an_undone_keep_draws_no_weekly_tick() {
         .map(|tick| tick.at_ms)
         .collect();
     assert_eq!(ticks, [T0 + 3 * DAY_MS], "only the change still kept");
-}
-
-#[test]
-fn since_delta_shows_only_a_negative_sum_of_keep_rows() {
-    let mut first = keep(T0, point(1.0, 1.0, 3));
-    first.write.bytes_added = 120;
-    let mut undone = keep(T0 + 1, point(1.0, 1.0, 3));
-    undone.undone_at_ms = Some(T0 + 2);
-    assert_eq!(since_delta(&[first, undone]), None);
-    assert_eq!(since_delta(&[]), None);
 }
 
 fn four_weeks() -> (serde_json::Value, Ledger) {

@@ -12,6 +12,7 @@ import {
 import { batchSteps, isGeneratorStep, orderSteps, stepTier } from '../lib/ci/check-steps.mjs';
 import { heavyCommandLine, leasePlan } from '../lib/heavy-slots.mjs';
 import { formatWorktreeOverlaps, worktreeOverlaps } from '../lib/landing/worktree-overlap.mjs';
+import { SITE_DATA_BUILD_COMMAND, siteDataRefusal as readSiteDataRefusal } from '../packaging/build-site-data.mjs';
 import { contentTree, proofFile, proofToRecord, recordProof, treeOf } from '../lib/ci/focused-checks-proof.mjs';
 
 import {
@@ -141,6 +142,12 @@ export function untrackedPathsForAdvisor(output) {
 }
 
 const PLAYWRIGHT_PREFIX = 'pnpm exec playwright test ';
+
+/**
+ * Most browser specs install the faked app runtime, which asks the `site-data` program, and CI
+ * builds the program before every e2e run; so every Playwright run gets it, not a list of specs.
+ */
+const PLAYWRIGHT_RUN = /\bplaywright test\b/;
 
 /**
  * Merges single-spec Playwright commands into one invocation at the first entry's position: same
@@ -383,6 +390,7 @@ export function runFocusedChecks({
   store = undefined,
   heavySlots = spawn === spawnSync && leasePlan().lease,
   now = () => new Date(),
+  siteDataRefusal = readSiteDataRefusal,
 } = {}) {
   if (slice) {
     const builtSite = withoutBuiltSiteSpecs(commands);
@@ -475,7 +483,32 @@ export function runFocusedChecks({
     if (entry.kind === 'single') continue;
     stdout.write(`[focused-checks] batched ${entry.members.length} \`${entry.prefix}\` commands (${entry.files.length} files) into one run; the same files run with the same flags.\n`);
   }
+  // Asked right before the first browser spec, so a run that stops earlier builds no Rust.
+  let siteDataReady;
+  const buildSiteData = () => {
+    const refusal = siteDataRefusal(cwd);
+    if (refusal === null) return true;
+    stdout.write(`\n[focused-checks] (before the browser specs) ${refusal}\n`);
+    const started = Date.now();
+    const command = heavySlots ? heavyCommandLine(SITE_DATA_BUILD_COMMAND) : SITE_DATA_BUILD_COMMAND;
+    const code = spawn(command, { cwd, shell: true, stdio: 'inherit' }).status ?? 1;
+    if (code === 0) {
+      stdout.write(`[focused-checks] PASS ${((Date.now() - started) / 1000).toFixed(1)}s\n`);
+      return true;
+    }
+    stdout.write(`[focused-checks] FAIL could not build the site-data program the browser specs need (exit ${code}); no browser spec ran. It needs the Rust toolchain \`rust-toolchain.toml\` pins (install it with rustup); run \`${SITE_DATA_BUILD_COMMAND}\` to see the error alone.\n`);
+    if (firstCode === 0) firstCode = code;
+    failures.push({ entry: null, failed: [{ command: SITE_DATA_BUILD_COMMAND }] });
+    return false;
+  };
   for (const [index, entry] of entries.entries()) {
+    if (PLAYWRIGHT_RUN.test(entry.command)) {
+      siteDataReady ??= buildSiteData();
+      if (!siteDataReady) {
+        if (keepGoing) continue;
+        break;
+      }
+    }
     if (!execute(entry, `(${index + 1}/${entries.length})`) && !keepGoing) break;
   }
   if (store && treeScoped.length > 0) {
@@ -534,6 +567,7 @@ export function runSuggestFocusedChecks({
   stdout = process.stdout,
   stderr = process.stderr,
   spawn = spawnSync,
+  siteDataRefusal = readSiteDataRefusal,
 } = {}) {
   const args = stripLeadingSeparator(argv);
   if (args.includes('--help') || args.includes('-h')) {
@@ -582,11 +616,16 @@ export function runSuggestFocusedChecks({
     // can only fail.
     const listed = slice ? suggestions : { ...suggestions, commands: collapsePlaywrightCommands(suggestions.commands) };
     stdout.write(`${formatFocusedCheckSuggestions(listed)}\n`);
-    if (!run) return 0;
+    if (!run) {
+      // `--run` builds it itself, right before the first browser spec.
+      const siteDataMissing = listed.commands.some((row) => PLAYWRIGHT_RUN.test(row.command)) && siteDataRefusal(cwd);
+      if (siteDataMissing) stdout.write(`[focused-checks] the browser specs need the site-data program first: ${siteDataMissing}\n`);
+      return 0;
+    }
     const checked = !explicit && baseRev ? tryContentTree({ cwd, spawn }) : null;
     const extra = also.filter((command) => !suggestions.commands.some((row) => row.command === command));
     const commands = [...suggestions.commands, ...extra.map((command) => ({ command, reason: 'asked for with --also' }))];
-    const code = runFocusedChecks({ commands, cwd, stdout, spawn, slice, fresh, keepGoing });
+    const code = runFocusedChecks({ commands, cwd, stdout, spawn, slice, fresh, keepGoing, siteDataRefusal });
     if (code === 0 && checked) recordPassedRun({ baseRev, checked, cwd, spawn });
     return code;
   } catch (error) {
@@ -622,6 +661,8 @@ skips a step that passed on the same inputs: its command, the Node version, the
 behaviour-changing environment, the root manifests, and either its test files'
 import closure or the whole content tree. Browsers, Rust, network and
 unclassified commands always run. Records live in the Git common directory.
+Before the first browser spec it builds the site-data program the faked app
+runtime asks, once, when the program is missing or older than its sources.
 
 Suggests the first focused checks for changed files so agents avoid full-suite
 verification by default. With no path arguments it
