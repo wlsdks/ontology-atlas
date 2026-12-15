@@ -9,6 +9,7 @@ use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::mpsc::{self, Receiver};
+use std::sync::Once;
 use std::time::Duration;
 
 use serde::Deserialize;
@@ -190,8 +191,22 @@ pub struct Live {
     answers: Receiver<String>,
 }
 
+/// Runs the server once with nothing to read. macOS checks a newly built program before its first
+/// run, and on a busy machine that check alone outlasts the wait for a live session's first answer.
+fn run_once_before_any_wait() {
+    static FIRST_RUN: Once = Once::new();
+    FIRST_RUN.call_once(|| {
+        let first_run = command(&[])
+            .stdin(Stdio::null())
+            .output()
+            .expect("the server runs");
+        assert!(first_run.status.success(), "the server's first run failed");
+    });
+}
+
 impl Live {
     pub fn start(environment: &[(&str, &str)]) -> Self {
+        run_once_before_any_wait();
         let mut child = command(environment).spawn().expect("spawn the server");
         let stdin = child.stdin.take();
         let stdout = child.stdout.take().expect("stdout");
