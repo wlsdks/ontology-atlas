@@ -1,7 +1,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { waitFor } from '@/tests/helpers/wait-for';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { LocalVaultBuild, BuiltVaultEntry } from '@/entities/docs-vault';
+import type { buildLocalManifestWithEntries } from '@/entities/docs-vault';
 import type { LocalFsHandleRecord } from '@/entities/local-fs-handle';
 
 /**
@@ -19,6 +19,9 @@ import type { LocalFsHandleRecord } from '@/entities/local-fs-handle';
  *  F. auto-refresh on tab focus — the path where a poll detects and merges a disk change
  *  G. createDoc / renameDoc — the guard against silently overwriting an existing file
  */
+
+type VaultBuildResult = Awaited<ReturnType<typeof buildLocalManifestWithEntries>>;
+type LocalVaultBuild = VaultBuildResult['build'];
 
 const entitiesMocks = vi.hoisted(() => ({
   buildLocalManifestWithEntries: vi.fn(),
@@ -102,7 +105,7 @@ function manifestWithDoc(slug: string, frontmatter: Record<string, unknown>): Lo
 
 function makeBuildResult(
   overrides: Partial<LocalVaultBuild> = {},
-): { build: LocalVaultBuild; entries: BuiltVaultEntry[] } {
+): VaultBuildResult {
   const build = {
     manifest: emptyManifest(),
     fileHandles: new Map<string, FileSystemFileHandle>(),

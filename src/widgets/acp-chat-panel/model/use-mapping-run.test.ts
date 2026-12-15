@@ -11,10 +11,10 @@ import {
   MAPPING_SWITCH_AFTER_MS,
   mayOpenRunRequest,
   useMappingRun,
-  widestProjectLine,
   type MappingRunDriver,
   type MappingSessionPort,
 } from './use-mapping-run';
+import { widestProjectLine } from '@/shared/lib/vault-document/mapping-share';
 
 const FOLDER = '/Users/probe/launch';
 const OTHER = '/Users/probe/atlas';

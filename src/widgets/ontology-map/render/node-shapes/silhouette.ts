@@ -18,23 +18,6 @@ export const DOMAIN_HALF_EXTENT_RATIO = 0.86;
 const DOMAIN_PIN_TICK_RATIO = 0.34;
 const DOMAIN_PIN_OFFSET_FACTORS = [-0.45, 0.45] as const;
 
-/** Six points of a regular hexagon, rotated -90°. */
-export function hexPoints(cx: number, cy: number, r: number): Point[] {
-    const points: Point[] = [];
-    for (let i = 0; i < 6; i += 1) {
-        const a = ((i * 60 - 90) * Math.PI) / 180;
-        points.push({ x: cx + r * Math.cos(a), y: cy + r * Math.sin(a) });
-    }
-    return points;
-}
-export function squarePoints(cx: number, cy: number, s: number): Point[] {
-    return [
-        { x: cx - s, y: cy - s },
-        { x: cx + s, y: cy - s },
-        { x: cx + s, y: cy + s },
-        { x: cx - s, y: cy + s }
-    ];
-}
 /** `lerp(minRadius, fullRadius, farT)`; at farT=1 the polygon degenerates into a circle, which `draw()` special-cases at `farT > 0.985` to avoid polygon/circle seams. */
 export function interpolateCornerRadius(minRadius: number, fullRadius: number, farT: number): number {
     return minRadius + (fullRadius - minRadius) * farT;
@@ -102,22 +85,10 @@ export function roundedPolygonPath(ctx: PathSink, points: readonly Point[], rad:
     ctx.closePath();
 }
 
-/**
- * This kind's polygon points at draw radius `r`, null for capability (a plain circle). Exported so
- * `node-kind-shape-parity.contract.test.ts` can check the kind→silhouette mapping against the DOM gateway's.
- */
-export function bodyPoints(kind: NodeKind, x: number, y: number, r: number): readonly Point[] | null {
-    if (kind === "project")
-        return hexPoints(x, y, r);
-    if (kind === "domain")
-        return squarePoints(x, y, r * DOMAIN_HALF_EXTENT_RATIO);
-    if (kind === "element")
-        return squarePoints(x, y, r * 0.92);
-    return null;
-}
 /*
- * Scratch version of `bodyPoints` that avoids per-node allocation; same formulas, consumed at once
- * by `roundedPolygonPath`, so no state is shared across frames. The exported `bodyPoints` allocates.
+ * A kind's polygon points at draw radius `r` (null for capability, a plain circle), written into
+ * scratch arrays to avoid per-node allocation and consumed at once by `roundedPolygonPath`, so no
+ * state is shared across frames.
  */
 const HEX_SCRATCH: Point[] = Array.from({ length: 6 }, () => ({ x: 0, y: 0 }));
 const SQUARE_SCRATCH: Point[] = Array.from({ length: 4 }, () => ({ x: 0, y: 0 }));

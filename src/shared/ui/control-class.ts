@@ -243,7 +243,6 @@ const control = cva(`${DISABLED} ${FOCUS}`, {
   },
 });
 
-export type ControlShape = NonNullable<VariantProps<typeof control>['shape']>;
 export type ControlSize = NonNullable<VariantProps<typeof control>['size']>;
 export type ControlTone = NonNullable<VariantProps<typeof control>['tone']>;
 /**

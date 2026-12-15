@@ -210,10 +210,6 @@ export interface ReferrerRewritePlan {
   kept: ReferrerListKept[];
 }
 
-export function rewriteRenamedDocRefs(raw: string, args: ReferrerRewriteArgs): string {
-  return planReferrerRewrite(raw, args).text;
-}
-
 /** Also reports what a kind change did to its lists, the fact the confirmation names ("Human workbench now lists it among its elements"). */
 export function planReferrerRewrite(raw: string, args: ReferrerRewriteArgs): ReferrerRewritePlan {
   const { oldSlug, newSlug, referrerSlug, canRewriteTail, newKind } = args;

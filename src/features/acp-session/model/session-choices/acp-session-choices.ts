@@ -11,10 +11,6 @@ export interface AcpChoice {
   meta?: Record<string, unknown> | null;
 }
 
-export function keepGateSafeModes(modes: AcpChoice[]): AcpChoice[] {
-  return partitionModes(modes).offered;
-}
-
 interface ParsedChoices {
   choices: AcpChoice[];
   dropped: number;

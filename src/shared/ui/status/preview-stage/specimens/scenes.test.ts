@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import { BEAT, PREVIEW_SPRING } from '../preview-clock';
-import { HARNESS_FILES, HARNESS_LANES, HARNESS_SCENE, GLYPH_CLEARANCE_PX, ROW_BAR_BOX, ROW_INK_BOX, TEXT_CLEARANCE_PX, crosses, harnessBarsAt, harnessTextsAt } from './harness-specimen';
+import { HARNESS_FILES, HARNESS_LANES, HARNESS_SCENE, GLYPH_CLEARANCE_PX, ROW_BAR_BOX, ROW_INK_BOX, crosses } from './harness-specimen';
+import { TEXT_CLEARANCE_PX, harnessBarsAt, harnessTextsAt } from './harness-specimen.fixture';
 import { MERGES, MERGE_CONCEPTS, MERGE_SCENE, conceptXs, dayFraction } from './merge-specimen';
 import { WORKSHOP_SCENE, WORKTREES } from './workshop-specimen';
 

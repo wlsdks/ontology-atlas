@@ -1017,8 +1017,8 @@ compiler requires UID validity and uniqueness,
 includes UID and merge-owned `merged_uids` in the semantic hash, and exposes
 `uidToSlug`, `slugToUid`, and `mergedUidToSlug`. Compiled nodes and agent-facing
 node summaries carry both values. Relations, adjacency maps, edge endpoints,
-URLs, and canvas IDs remain slug-based; exact MCP identity lookup and interop
-exports use UID. JSON-LD/GraphML serialize identity as `urn:uuid:<uid>`.
+URLs, and canvas IDs remain slug-based; exact MCP identity lookup uses UID, and
+an ontology block names a node as `urn:uuid:<uid>`.
 Rename/reclassify preserve UID; merge preserves the survivor and absorbs source
 identity history. Invalid identity aborts compilation rather than producing a
 partial artifact.

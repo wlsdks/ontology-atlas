@@ -80,6 +80,120 @@
       "witness": "resetStaggerSessionForTests"
     },
     {
+      "key": "frontend:runtime:exports:src/entities/docs-vault/lib/bundled-vault/load-static-vault-source.ts:resetStaticVaultSourcesForTests",
+      "reason": "Tests forget the module's loaded, in-flight and failed samples between cases, state only this module holds; test files are not runtime entries, so the lane cannot see this consumer.",
+      "consumer": "src/entities/docs-vault/lib/bundled-vault/load-static-vault-source.test.ts",
+      "witness": "resetStaticVaultSourcesForTests"
+    },
+    {
+      "key": "frontend:runtime:exports:src/entities/docs-vault/lib/local-manifest/vault-entry-rows.ts:vaultRowWritesSettled",
+      "reason": "Tests wait for the module's queued row writes before reading the rows back; the queue is module state; test files are not runtime entries, so the lane cannot see this consumer.",
+      "consumer": "src/entities/docs-vault/lib/local-manifest/build-local-manifest.rows.test.ts",
+      "witness": "vaultRowWritesSettled"
+    },
+    {
+      "key": "frontend:runtime:exports:src/entities/library-round/model/round-ledger.ts:createMemoryRoundLedger",
+      "reason": "The rounds tests run the ledger over memory; it needs the module-private createRoundLedger, and the rounds runner's tests import it through the slice index; test files are not runtime entries, so the lane cannot see this consumer.",
+      "consumer": "src/entities/library-round/model/round-ledger.test.ts",
+      "witness": "createMemoryRoundLedger"
+    },
+    {
+      "key": "frontend:runtime:exports:src/entities/library-round/model/round-store.ts:createMemoryRoundStore",
+      "reason": "The rounds tests run the store over memory, and the rounds runner's tests import it through the slice index, so it stays beside the ledger's twin; test files are not runtime entries, so the lane cannot see this consumer.",
+      "consumer": "src/entities/library-round/model/round-store.test.ts",
+      "witness": "createMemoryRoundStore"
+    },
+    {
+      "key": "frontend:runtime:exports:src/features/vault-ontology/model/use-map-evidence-states.ts:resetSharedEvidenceWalk",
+      "reason": "Tests forget the shared evidence answers, walks in flight and pair verdicts between cases, state only this module holds; test files are not runtime entries, so the lane cannot see this consumer.",
+      "consumer": "src/features/vault-ontology/model/use-map-evidence-states.test.ts",
+      "witness": "resetSharedEvidenceWalk"
+    },
+    {
+      "key": "frontend:runtime:exports:src/shared/lib/navigation/route-view-transition.ts:hasPendingRouteViewTransition",
+      "reason": "Tests read whether a transition still holds the old snapshot, a module-private settle handle no rendered state shows; test files are not runtime entries, so the lane cannot see this consumer.",
+      "consumer": "src/shared/lib/navigation/route-view-transition.test.ts",
+      "witness": "hasPendingRouteViewTransition"
+    },
+    {
+      "key": "frontend:runtime:exports:src/shared/lib/navigation/route-view-transition.ts:hasPendingRouteViewTransitionBound",
+      "reason": "Tests read whether the crossfade budget is armed, a module-private timer no rendered state shows; test files are not runtime entries, so the lane cannot see this consumer.",
+      "consumer": "src/shared/lib/navigation/route-view-transition.test.ts",
+      "witness": "hasPendingRouteViewTransitionBound"
+    },
+    {
+      "key": "frontend:runtime:exports:src/widgets/ontology-map/tokens/read-map-tokens.ts:clearOntologyMapTokensCache",
+      "reason": "Tests drop the module's cached token read between cases; test files are not runtime entries, so the lane cannot see this consumer.",
+      "consumer": "src/widgets/ontology-map/tokens/read-map-tokens.test.ts",
+      "witness": "clearOntologyMapTokensCache"
+    },
+    {
+      "key": "frontend:runtime:exports:src/entities/agent-files/model/harness-read-scope.ts:harnessListClass",
+      "reason": "The TypeScript half of the harness read-scope parity: it classifies tests/fixtures/harness-read-scope-cases.json, the table Rust's the_shared_read_scope_table_holds reads too; test files are not runtime entries, so the lane cannot see this consumer.",
+      "consumer": "tests/contract/desktop/harness-read-scope.contract.test.ts",
+      "witness": "harnessListClass"
+    },
+    {
+      "key": "frontend:runtime:exports:src/shared/lib/library/wiki-folder.ts:validateWikiFolder",
+      "reason": "The TypeScript mirror of the wiki-pages crate's folder judgement, which docs/ONTOLOGY-ATLAS-SPEC.md names; the wiki report contract runs both against one folder; test files are not runtime entries, so the lane cannot see this consumer.",
+      "consumer": "tests/contract/library/wiki-report.contract.test.ts",
+      "witness": "validateFolderTs"
+    },
+    {
+      "key": "frontend:runtime:exports:src/shared/lib/llm-connection/llm-audit-log.ts:parseLlmAuditLog",
+      "reason": "The reader half of the audit log parity: Rust's writer_matches_the_shared_reader_fixture and this contract read one fixture, so the writer and the screen's reader cannot drift; test files are not runtime entries, so the lane cannot see this consumer.",
+      "consumer": "tests/contract/security/llm-audit-log.contract.test.ts",
+      "witness": "parseLlmAuditLog"
+    },
+    {
+      "key": "frontend:runtime:exports:src/shared/lib/vault-document/validate-vault-document.ts:validateVaultDocument",
+      "reason": "docs/ONTOLOGY-ATLAS-SPEC.md names this the validator's reference implementation and runs its fixture matrix through it and the MCP server; test files are not runtime entries, so the lane cannot see this consumer.",
+      "consumer": "tests/contract/vault-format/validate-vault-document.contract.test.ts",
+      "witness": "validateVaultDocument"
+    },
+    {
+      "key": "frontend:runtime:exports:src/views/download/lib/release/release-facts.ts:RELEASE_VERSION",
+      "reason": "The release tag check reads this declaration as text to prove the version still derives from package.json; tests read the value.",
+      "consumer": "scripts/desktop-release/check-macos-release-tag.mjs",
+      "witness": "RELEASE_VERSION"
+    },
+    {
+      "key": "frontend:runtime:exports:src/widgets/acp-chat-panel/ui/tool-label.ts:VAULT_TOOL_LABEL_KEYS",
+      "reason": "The tool label inventory contract binds every message key to a label the table uses, intent labels included, which only call arguments reach through toolLabel; test files are not runtime entries, so the lane cannot see this consumer.",
+      "consumer": "tests/contract/agent-chat/tool-label-inventory.contract.test.ts",
+      "witness": "VAULT_TOOL_LABEL_KEYS"
+    },
+    {
+      "key": "frontend:runtime:exports:src/shared/lib/open-vault/tauri-open-vault.ts:requestOpenVaultLayout",
+      "reason": "The Flat layout bridge waits on a decision about the Rust map layout; until then only its tests call it.",
+      "consumer": "src/shared/lib/open-vault/tauri-open-vault.test.ts",
+      "witness": "requestOpenVaultLayout"
+    },
+    {
+      "key": "frontend:runtime:files:src/shared/lib/open-vault/flat-layout-wire.ts:src/shared/lib/open-vault/flat-layout-wire.ts",
+      "reason": "The TypeScript codec of the Flat layout wire waits on a decision about the Rust map layout; the Rust codec and the shared case table name it.",
+      "consumer": "src-tauri/crates/map-layout/src/wire/mod.rs",
+      "witness": "src/shared/lib/open-vault/flat-layout-wire.ts"
+    },
+    {
+      "key": "frontend:runtime:exports:src/widgets/harness-setup/lib/file-marks.ts:fileMarks",
+      "reason": "Harness setup is another slice's work in progress; only its tests call this yet.",
+      "consumer": "src/widgets/harness-setup/lib/file-marks.test.ts",
+      "witness": "fileMarks"
+    },
+    {
+      "key": "frontend:runtime:exports:src/widgets/harness-setup/lib/file-marks.ts:markCounts",
+      "reason": "Harness setup is another slice's work in progress; only its tests call this yet.",
+      "consumer": "src/widgets/harness-setup/lib/file-marks.test.ts",
+      "witness": "markCounts"
+    },
+    {
+      "key": "frontend:runtime:exports:src/widgets/harness-setup/model/checks-path/workflow-facts.ts:pathLabel",
+      "reason": "Harness setup is another slice's work in progress; only its tests call this yet.",
+      "consumer": "src/widgets/harness-setup/model/checks-path/workflow-facts.test.ts",
+      "witness": "pathLabel"
+    },
+    {
       "key": "frontend:runtime:duplicates:src/shared/motion/tokens.ts:OVERLAY_SPRING_REDUCED|SCRIM_FADE_REDUCED",
       "reason": "The two reduced-motion tokens are named separately on purpose: each surface keeps its own reduced-motion equivalent even while their values coincide.",
       "consumer": "src/shared/motion/tokens.ts",
