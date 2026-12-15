@@ -2,6 +2,9 @@
 // process except to the host it is for (`http.rs`), an audit line is reserved before every send,
 // and nothing runs without a user click.
 
+// Nothing outside tests runs the turn until the app's commands call it.
+#[cfg_attr(not(test), allow(dead_code))]
+pub(crate) mod agent_turn;
 pub(crate) mod chat;
 mod cloud_model;
 pub(crate) mod embed;
