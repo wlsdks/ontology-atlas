@@ -200,7 +200,6 @@
     "contract-node:tests/contract/security/updater-feed.contract.test.ts": 0.083,
     "contract-node:tests/contract/security/url-scheme-one-door.contract.test.ts": 0.126,
     "contract-node:tests/contract/security/vault-freshness-workflow-security.contract.test.ts": 0.044,
-    "contract-node:tests/contract/security/vault-integrity-guards.contract.test.ts": 1.194,
     "contract-node:tests/contract/security/web-csp-parity.contract.test.ts": 0.072,
     "contract-node:tests/contract/security/wikilink-url-scheme.contract.test.ts": 0.231,
     "contract-node:tests/contract/security/workflow-security.contract.test.ts": 0.191,
