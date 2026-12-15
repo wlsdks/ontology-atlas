@@ -115,9 +115,12 @@ export function askLayoutProgramSync(request, root = ROOT) {
 }
 
 /**
- * The faked runtime's side of one layout request: its bytes as base64 in, the reply as base64 or
- * the code the command refuses it with out.
+ * A reply as base64, or the code the app's command refuses the request with.
  * @typedef {{ ok: string } | { error: "layout-malformed" | "layout-failed" }} LayoutAnswer
+ */
+
+/**
+ * The faked runtime's side of one layout request: its bytes as base64 in, a `LayoutAnswer` out.
  * @param {string} body
  * @returns {Promise<LayoutAnswer>}
  */
