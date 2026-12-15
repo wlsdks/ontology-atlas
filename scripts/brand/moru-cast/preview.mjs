@@ -1,8 +1,8 @@
 /**
  * Regenerates the whole Moru cast preview into a git-ignored folder (`output/moru-cast/`, or `MORU_CAST_OUT`):
  * every clip as a 128px strip, a 64px strip and two GIFs, the measurements, the contact sheets, the cast line-up,
- * the bubble and prop sheet, the life prototype page and the farm page. Nothing here is shipped; the plan and
- * the open items are in `docs/specs/2026-11-22-moru-cast.md`.
+ * the bubble and prop sheet and the life prototype page. Nothing here is shipped; the plan and the open items
+ * are in `docs/specs/2026-11-22-moru-cast.md`.
  *
  *   pnpm brand:cast-preview
  *
@@ -32,5 +32,4 @@ await import('./contact-sheets.mjs');
 await (await import('./life/export-atlas.mjs')).exportLifeAtlas();
 await import('./life/wardrobe-check.mjs');
 await import('./life/build-page.mjs');
-await import('./farm/build-farm-page.mjs');
 console.log('Moru cast preview written to', OUT);
