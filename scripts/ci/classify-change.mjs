@@ -17,6 +17,7 @@ import { verifyReviewedMainPush } from './reviewed-main-push.mjs';
 import { importClosure, readTestReach } from '../lib/import-graph/test-reach.mjs';
 import { filesNamedBy, packageScriptFiles } from '../lib/ci/package-script-files.mjs';
 import { RUST_LINT_COMMAND, isRustCrateTestCommand } from '../lib/check-rules/desktop.mjs';
+import { LAYOUT_CRATES, LAYOUT_PROGRAM_CLIENT, LAYOUT_PROGRAM_SWEEP } from '../lib/check-rules/map-layout.mjs';
 
 import {
   CI_PLANNER_SURFACE_PATTERNS,
@@ -414,16 +415,6 @@ function withMessageComposites(list) {
  */
 const KNIP_SELF_INPUTS = [/^scripts\/quality\/dead-code\//];
 
-/**
- * The client tests lay the Flat map out through (`site-data layout`), and the crates whose change
- * changes its answers: a Vitest file reaching the client needs the program, which the unit lane
- * takes from the `Layout program` job, and a change to either crate reruns every such file, since
- * no import edge leads from a crate to a test.
- */
-export const LAYOUT_PROGRAM_CLIENT = 'scripts/design/look/layout-program.mjs';
-const LAYOUT_CRATES = [/^src-tauri\/crates\/(?:map-layout|site-data)\//];
-export const LAYOUT_PROGRAM_SWEEP = `pnpm exec vitest related --run --passWithNoTests --exclude='tests/contract/**' ${LAYOUT_PROGRAM_CLIENT}`;
-
 const CONTRACT_FILE = /^tests\/contract\/(?:vault-format|design-tokens|agent-chat|security|desktop|control-adoption|layout|routes|controls|harness|agent-instructions|mcp|analysis|architecture|brand|vault-data|map|typography|messages|ci-gates|cli|library|copy|motion|settings|release\/)?.+\.test\.ts$/;
 
 function unitPlan({ paths, existingPaths, deletedPaths, suggestions, full }) {
@@ -467,6 +458,12 @@ function unitPlan({ paths, existingPaths, deletedPaths, suggestions, full }) {
     paths.some((path) => !isGenerated(path) && matchesAny(path, ROOT_VITEST_INPUTS)) ||
     (graphPaths.length > 0 && reach.testsReaching(graphPaths).unit.length > 0);
   const changed = new Set(paths);
+  // A superset of what the lane runs: every unit file a changed file reaches, generated or not.
+  const layout = layoutProgramUse({
+    paths,
+    reached: reach.testsReaching(existingPaths).unit,
+    layoutTests: testsReachingLayoutProgram(reach),
+  });
   const extraCommands = unique(
     rows
       .map((row) => row.command)
@@ -475,18 +472,13 @@ function unitPlan({ paths, existingPaths, deletedPaths, suggestions, full }) {
           command !== 'pnpm knip' &&
           command !== 'pnpm test:contracts' &&
           exactContractFiles(command).length === 0 &&
+          // The layout rule's sweep (`check-rules/map-layout.mjs`) runs once a file lays the map out.
+          (command !== LAYOUT_PROGRAM_SWEEP || layout.rerun) &&
           // The sharded `vitest run --changed` already selects every suite importing a changed
           // file; a row naming only changed files would repeat it unsharded on shard 1.
           !(affected && coversOnly(vitestFileArguments(command), changed)),
       ),
   );
-  // A superset of what the lane runs: every unit file a changed file reaches, generated or not.
-  const layout = layoutProgramUse({
-    paths,
-    reached: reach.testsReaching(existingPaths).unit,
-    layoutTests: testsReachingLayoutProgram(reach),
-  });
-  if (layout.rerun) extraCommands.push(LAYOUT_PROGRAM_SWEEP);
   const contract = contractFiles.length > 0 ? 'focused' : 'skip';
   const mode =
     affected ? 'affected' : contract !== 'skip' || knip || extraCommands.length > 0 ? 'focused' : 'skip';
