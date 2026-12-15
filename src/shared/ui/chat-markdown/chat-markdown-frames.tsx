@@ -1,11 +1,14 @@
 import type { Components } from 'react-markdown';
 
-import { ChatCodeBlock } from './chat-code-block';
+import { ChatCodeBlock, type ChatCodeLabels } from './chat-code-block';
 import { ChatTableFrame } from './chat-table-frame';
 
-/** The frames a chat answer draws its code blocks and tables in: scrollable, with a copy action. */
-export const CHAT_MARKDOWN_FRAMES: Components = {
-  pre: ({ node: _node, ...props }) => <ChatCodeBlock {...props} />,
+/**
+ * The frames a chat answer draws its code blocks and tables in: scrollable, with a copy action.
+ * Callers memoize the result: a new renderer per render remounts every block.
+ */
+export const chatMarkdownFrames = (codeLabels: ChatCodeLabels): Components => ({
+  pre: ({ node: _node, ...props }) => <ChatCodeBlock labels={codeLabels} {...props} />,
   table: ({ node: _node, ...props }) => (
     <ChatTableFrame>
       <table
@@ -14,4 +17,4 @@ export const CHAT_MARKDOWN_FRAMES: Components = {
       />
     </ChatTableFrame>
   ),
-};
+});

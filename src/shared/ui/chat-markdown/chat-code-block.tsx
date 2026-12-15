@@ -1,13 +1,17 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { useTranslations } from 'use-intl';
 
 import { Chip } from '@/shared/ui';
 import { copyText } from '@/shared/lib/clipboard/copy-text';
 
 import { useHorizontalOverflowEdges } from './use-horizontal-overflow-edges';
 
-export function ChatCodeBlock({ children, ...rest }: { node?: unknown; children?: ReactNode }) {
-  const t = useTranslations('acpChat');
+/** The copy action's words, before and after a copy. */
+export interface ChatCodeLabels {
+  copy: string;
+  copied: string;
+}
+
+export function ChatCodeBlock({ labels, children, ...rest }: { labels: ChatCodeLabels; node?: unknown; children?: ReactNode }) {
   const [copied, setCopied] = useState(false);
   const edges = useHorizontalOverflowEdges<HTMLPreElement>();
   useEffect(() => {
@@ -30,7 +34,7 @@ export function ChatCodeBlock({ children, ...rest }: { node?: unknown; children?
           void copyText(edges.ref.current?.textContent ?? '').then((ok) => setCopied(ok));
         }}
       >
-        {t(copied ? 'codeCopied' : 'codeCopy')}
+        {copied ? labels.copied : labels.copy}
       </Chip>
     </div>
   );

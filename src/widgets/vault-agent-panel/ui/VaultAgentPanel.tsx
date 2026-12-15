@@ -10,7 +10,7 @@ import { useVaultConceptFacts } from '@/features/vault-ontology';
 import { VAULT_AGENT_PANEL_ID } from '@/shared/config/agent/agent-panel';
 import { AGENTS_MODELS_ADDRESS } from '@/shared/config/destinations';
 import { chatTranscriptMask, ChatTranscriptPane } from '@/shared/ui/agent-dock/chat-transcript-pane';
-import { ConversationHeader } from '@/shared/ui/agent-dock/conversation-header';
+import { ConversationHeader, subjectKindMessageKey } from '@/shared/ui/agent-dock/conversation-header';
 import { nativeInvoke } from '@/shared/lib/desktop-shell/native-invoke';
 import type { LocalEndpointSettings } from '@/shared/lib/llm-connection/local-endpoint';
 import type { ConnectionProvider } from '@/shared/lib/llm-connection/tauri-secrets';
@@ -100,6 +100,7 @@ export function VaultAgentPanel({
   const t = useTranslations('vaultAgentPanel');
   const tWorkbench = useTranslations('analysisWorkbench');
   const tChat = useTranslations('acpChat');
+  const tKinds = useTranslations('kinds');
   const navigate = useNavigate({ from: '/$locale' });
   const [draft, setDraft] = useState('');
   const [moreOpen, setMoreOpen] = useState(false);
@@ -272,7 +273,9 @@ export function VaultAgentPanel({
         <ConversationHeader
           caption={tWorkbench('conversationTitle')}
           title={subjectTitle ?? tWorkbench('wholeProject')}
-          subjectKind={subjectTitle ? screenContext.focusedKind : null}
+          subject={subjectTitle && screenContext.focusedKind
+            ? { kind: screenContext.focusedKind, label: tKinds(subjectKindMessageKey(screenContext.focusedKind)) }
+            : null}
           closeLabel={t('close')}
           onClose={onClose}
           closeTestId="vault-agent-panel-close"

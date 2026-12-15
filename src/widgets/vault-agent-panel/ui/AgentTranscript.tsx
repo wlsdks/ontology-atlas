@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useMemo } from 'react';
 import type { Components } from 'react-markdown';
 import { RotateCcw, Settings2 } from 'lucide-react';
 import { useTranslations } from 'use-intl';
@@ -18,7 +18,7 @@ import {
 } from '@/shared/ui/agent-dock/chat-error-card';
 import { ChatMarkdown } from '@/shared/ui/chat-markdown/chat-markdown';
 import { CHAT_MARKDOWN } from '@/shared/ui/chat-markdown/chat-markdown-classes';
-import { CHAT_MARKDOWN_FRAMES } from '@/shared/ui/chat-markdown/chat-markdown-frames';
+import { chatMarkdownFrames } from '@/shared/ui/chat-markdown/chat-markdown-frames';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
 import { answerMarkdown, CITATION_HREF_PREFIX, citedSlugOf, citedSlugsOf } from '../model/citation-markdown';
@@ -63,6 +63,10 @@ export function AgentTranscript({
   renderProposal?: (event: Extract<AgentEvent, { kind: 'proposal' }>) => React.ReactNode;
 }) {
   const t = useTranslations('vaultAgentPanel');
+  const tChat = useTranslations('acpChat');
+  const copyLabel = tChat('codeCopy');
+  const copiedLabel = tChat('codeCopied');
+  const frames = useMemo(() => chatMarkdownFrames({ copy: copyLabel, copied: copiedLabel }), [copyLabel, copiedLabel]);
   const echoes = subjectEchoes(
     turns.map((turn) => {
       const asked = turn.events.find((event) => event.kind === 'user');
@@ -73,7 +77,7 @@ export function AgentTranscript({
   // Per answer: a link becomes a chip only when it names a concept that answer cites.
   const markdownComponentsFor = useCallback(
     (cited: ReadonlySet<string>): Components => ({
-      ...CHAT_MARKDOWN_FRAMES,
+      ...frames,
       a: ({ href, children }) => {
         if (href?.startsWith(CITATION_HREF_PREFIX)) {
           const slug = citedSlugOf(href, cited);
@@ -83,7 +87,7 @@ export function AgentTranscript({
         return <a href={href} target="_blank" rel="noreferrer">{children}</a>;
       },
     }),
-    [names, onFocusNode, onHoverSlug],
+    [frames, names, onFocusNode, onHoverSlug],
   );
 
   return (

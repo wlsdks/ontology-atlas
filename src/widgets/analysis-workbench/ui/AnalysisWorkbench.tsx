@@ -7,7 +7,7 @@ import type { AnalysisCaptureContext, AnalysisSaveState } from '@/features/acp-s
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
 import { useLatestRef } from '@/shared/lib/use-latest-ref';
 import { Chip, Disclosure, useToast } from '@/shared/ui';
-import { ConversationHeader } from '@/shared/ui/agent-dock/conversation-header';
+import { ConversationHeader, subjectKindMessageKey } from '@/shared/ui/agent-dock/conversation-header';
 
 /**
  * Module-level on purpose: the workbench unmounts when its dock closes, and a saved record must not
@@ -38,6 +38,7 @@ export function AnalysisWorkbench({ context, contextLabel, conversationLabel = n
   takesFocusOnOpen?: boolean;
 }) {
   const t = useTranslations('analysisWorkbench');
+  const tKinds = useTranslations('kinds');
   const panelRef = useRef<HTMLElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const takesFocusOnOpenRef = useLatestRef(takesFocusOnOpen);
@@ -103,7 +104,7 @@ export function AnalysisWorkbench({ context, contextLabel, conversationLabel = n
     <ConversationHeader
       caption={t('conversationTitle')}
       title={conversationLabel ?? contextLabel}
-      subjectKind={subjectKind}
+      subject={subjectKind ? { kind: subjectKind, label: tKinds(subjectKindMessageKey(subjectKind)) } : null}
       closeLabel={t('closeConversation')}
       onClose={onClose}
       closeRef={closeRef}
