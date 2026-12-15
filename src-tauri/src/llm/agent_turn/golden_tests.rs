@@ -68,26 +68,11 @@ pub(super) fn strings(values: &[String]) -> Json {
     Json::Array(values.iter().map(|value| Json::str(value)).collect())
 }
 
-/// A string as the recorder wrote it: plain, or `{"$utf16": [...]}` when it holds a lone surrogate.
-pub(super) fn utf16_text(units: &[u16]) -> Json {
-    match String::from_utf16(units) {
-        Ok(text) => Json::String(text),
-        Err(_) => Json::object(vec![(
-            "$utf16",
-            Json::Array(
-                units
-                    .iter()
-                    .map(|unit| number(usize::from(*unit)))
-                    .collect(),
-            ),
-        )]),
-    }
-}
-
 #[derive(Debug, Clone)]
 pub(super) struct Departure {
     pub file: String,
     pub case: String,
+    pub reason: String,
     pub changes: Vec<Json>,
 }
 
@@ -99,6 +84,11 @@ pub(super) fn parse_departures(file: &Json) -> Vec<Departure> {
         .map(|entry| Departure {
             file: text(entry, "file"),
             case: text(entry, "case"),
+            reason: entry
+                .get("reason")
+                .and_then(Json::as_str)
+                .unwrap_or_default()
+                .to_string(),
             changes: entry
                 .get("changes")
                 .and_then(Json::as_array)
@@ -216,6 +206,9 @@ pub(super) fn check_departures(all: &[Departure], goldens: &dyn Fn(&str) -> Json
             continue;
         }
         let golden = goldens(&departure.file);
+        if departure.reason.trim().is_empty() {
+            problems.push(format!("{} {}: no reason", departure.file, departure.case));
+        }
         let Some(case) = cases(&golden)
             .into_iter()
             .find(|case| case_key(case) == departure.case)
@@ -329,17 +322,19 @@ fn every_departure_names_a_recorded_case_and_changes_it() {
 fn a_departure_naming_no_recorded_case_is_refused() {
     let planted = ordered_json::parse(
         r#"{"departures":[
-            {"file":"next-steps.json","case":"no-such-case","changes":[{"path":"result.body","value":"x"}]},
-            {"file":"next-steps.json","case":"no-marker","changes":[{"path":"result.nowhere","value":"x"}]},
-            {"file":"next-steps.json","case":"no-marker","changes":[{"path":"result.body","value":"그냥 답이에요."}]},
-            {"file":"missing.json","case":"no-marker","changes":[]}
+            {"file":"next-steps.json","case":"no-such-case","reason":"r","changes":[{"path":"result.body","value":"x"}]},
+            {"file":"next-steps.json","case":"no-marker","reason":"r","changes":[{"path":"result.nowhere","value":"x"}]},
+            {"file":"next-steps.json","case":"no-marker","reason":"r","changes":[{"path":"result.body","value":"그냥 답이에요."}]},
+            {"file":"missing.json","case":"no-marker","reason":"r","changes":[]},
+            {"file":"next-steps.json","case":"no-marker","changes":[{"path":"result.body","value":"x"}]}
         ]}"#,
     )
     .unwrap();
     let problems = check_departures(&parse_departures(&planted), &golden);
-    assert_eq!(problems.len(), 4, "{problems:#?}");
+    assert_eq!(problems.len(), 5, "{problems:#?}");
     assert!(problems[0].contains("has no case no-such-case"));
     assert!(problems[1].contains("no key nowhere"));
     assert!(problems[2].contains("changes nothing"));
     assert!(problems[3].contains("no such golden file"));
+    assert!(problems[4].contains("no reason"));
 }

@@ -220,9 +220,7 @@ pub(crate) fn run_turn<O: Outbound, S: Server, G: Gate, K: Sink>(
             paragraphs: cited.paragraphs,
             grounding: cited.grounding,
             sources: count.read_slugs().to_vec(),
-            next_step: split
-                .next_step
-                .map(|units| String::from_utf16_lossy(&units)),
+            next_step: split.next_step,
         }
     };
 

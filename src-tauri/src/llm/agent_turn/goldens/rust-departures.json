@@ -1,0 +1,17 @@
+{
+  "about": "Cases where the Rust runner departs on purpose from the goldens the TypeScript loop recorded (typescript/). Each entry names a golden file and case key, the fix it comes from, why, and the changes that turn the recorded case into the Rust one: `value` replaces the value at `path`; `replace` swaps the one place `from` occurs in the string at `path`. golden_tests.rs holds a listed case to its departure and refuses an entry naming no recorded case.",
+  "departures": [
+    {
+      "file": "next-steps.json",
+      "case": "past-140-cut-inside-an-emoji",
+      "fix": "d",
+      "reason": "The cut kept half of an emoji (a lone surrogate); it now cuts on a character boundary and leaves the emoji out.",
+      "changes": [
+        {
+          "path": "result.nextStep",
+          "value": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa…"
+        }
+      ]
+    }
+  ]
+}

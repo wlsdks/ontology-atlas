@@ -1,6 +1,6 @@
 //! `next-steps.json`: every recorded next-step split, equal.
 
-use super::golden_tests::{assert_all, assert_case, cases, departures, golden, text, utf16_text};
+use super::golden_tests::{assert_all, assert_case, cases, departures, golden, text};
 use super::next_step::split_next_step;
 use super::ordered_json::Json;
 
@@ -16,7 +16,7 @@ fn every_recorded_next_step_split_is_equal() {
                 ("body", Json::str(&split.body)),
                 (
                     "nextStep",
-                    split.next_step.as_deref().map_or(Json::Null, utf16_text),
+                    split.next_step.as_deref().map_or(Json::Null, Json::str),
                 ),
             ]);
             assert_case(&all, "next-steps.json", case, vec![("result", computed)])

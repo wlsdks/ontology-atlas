@@ -7,8 +7,8 @@ use super::js_text::{collapse_space, is_space, trim};
 /// The marker the model writes before the next step; it is never shown.
 const NEXT_STEP_MARKER: &str = "NEXT:";
 
-/// `…`, which ends a cut chip.
-const ELLIPSIS: u16 = 0x2026;
+/// Ends a cut chip.
+const ELLIPSIS: char = '…';
 
 /// How much fits on one chip, in UTF-16 code units as the panel counts them.
 pub(crate) const NEXT_STEP_MAX_CHARS: usize = 140;
@@ -16,8 +16,7 @@ pub(crate) const NEXT_STEP_MAX_CHARS: usize = 140;
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct NextStepSplit {
     pub body: String,
-    /// UTF-16 code units: the cut below may split a surrogate pair, as the panel's did.
-    pub next_step: Option<Vec<u16>>,
+    pub next_step: Option<String>,
 }
 
 /// Splits off a `NEXT:` line only when it is the last line that is not blank.
@@ -44,8 +43,9 @@ pub(crate) fn split_next_step(text: &str) -> NextStepSplit {
     }
 }
 
-/// `[[slug]]` becomes its last segment, since the input box shows no citation chips.
-fn normalize_next_step(raw: &str) -> Vec<u16> {
+/// `[[slug]]` becomes its last segment, since the input box shows no citation chips. A long
+/// sentence is cut on a character boundary, so an emoji is kept whole or left out.
+fn normalize_next_step(raw: &str) -> String {
     let mut plain = String::with_capacity(raw.len());
     let mut rest = raw;
     for link in wiki_links(raw) {
@@ -59,27 +59,19 @@ fn normalize_next_step(raw: &str) -> Vec<u16> {
     }
     plain.push_str(rest);
     let plain = collapse_space(&plain);
-    let units: Vec<u16> = trim(&plain).encode_utf16().collect();
-    if units.len() <= NEXT_STEP_MAX_CHARS {
-        return units;
+    let sentence = trim(&plain);
+    if sentence.encode_utf16().count() <= NEXT_STEP_MAX_CHARS {
+        return sentence.to_string();
     }
-    let kept = units.get(..NEXT_STEP_MAX_CHARS - 1).unwrap_or_default();
-    let mut cut = trim_end_units(kept);
-    cut.push(ELLIPSIS);
-    cut
-}
-
-/// Trailing JavaScript whitespace removed; every such character is one UTF-16 unit.
-fn trim_end_units(units: &[u16]) -> Vec<u16> {
-    let mut end = units.len();
-    while let Some(unit) = end.checked_sub(1).and_then(|last| units.get(last)) {
-        if char::from_u32(u32::from(*unit)).is_some_and(is_space) {
-            end -= 1;
-        } else {
-            break;
-        }
-    }
-    units.get(..end).unwrap_or_default().to_vec()
+    let mut kept_units = 0;
+    let kept: String = sentence
+        .chars()
+        .take_while(|character| {
+            kept_units += character.len_utf16();
+            kept_units < NEXT_STEP_MAX_CHARS
+        })
+        .collect();
+    format!("{}{ELLIPSIS}", kept.trim_end_matches(is_space))
 }
 
 fn tail_of(slug: &str) -> &str {
