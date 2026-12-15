@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { spawnSync } from "node:child_process";
+import { ghBin } from "./release-status/command-runners.mjs";
 
 const DEFAULT_REPO = "wlsdks/ontology-atlas";
 const SIGNING_ENVIRONMENT = "release-signing";
@@ -110,10 +111,6 @@ function parseArgs(argv) {
     fail(`--tag must be v-prefixed, got ${options.tag}.`);
   }
   return options;
-}
-
-function ghBin() {
-  return process.env.OATLAS_GH_BIN || "gh";
 }
 
 function gitBin() {

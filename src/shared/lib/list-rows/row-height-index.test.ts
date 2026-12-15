@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { RowHeightIndex } from "./row-height-index";
-import { rowTop, windowRows } from "./use-windowed-rows";
+import { windowRows } from "./row-window.fixture";
+import { rowTop } from "./use-windowed-rows";
 
 describe("indexed row heights", () => {
   it("matches viewport boundaries, pads and jumps before and after height corrections", () => {

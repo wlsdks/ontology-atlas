@@ -51,9 +51,8 @@ tree. It does not push: the branch is pushed once, in step 3. On a conflict it s
 progress. Resolve each by intent, never with a blanket `--ours` or `--theirs`:
 a hunk one side only reworded takes the other side's code and re-applies the
 wording; a hunk where both sides changed behaviour goes back to an author.
-Keep both sides' keys in `messages/<locale>/<Namespace>.json`, resolve
-generated docs-vault JSON with `pnpm docs-vault:resolve-conflicts -- --dry-run`
-and then its write command, and recount a ratchet on the merged tree. Then
+Keep both sides' keys in `messages/<locale>/<Namespace>.json` and recount a
+ratchet on the merged tree. Then
 `git add`, run `pnpm conflicts:resolve -- --check`, which names any line either
 side wrote that the result lacks, `git commit --no-edit`, and run `pnpm integration:add <slice branch>`
 again: it continues with the checks. After a fix commit for a red check, run

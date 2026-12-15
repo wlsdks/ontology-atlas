@@ -1,7 +1,7 @@
 import v8 from 'node:v8';
 import { runInNewContext } from 'node:vm';
 import { describe, expect, it } from 'vitest';
-import { buildLocalManifest } from './local-manifest/build-local-manifest';
+import { buildLocalManifest } from './local-manifest/build-local-manifest.fixture';
 import { deriveArrivedOntology, deriveOntologyFromVault } from './derive-ontology-from-vault';
 import type { VaultDoc, VaultManifest } from '../model/vault-manifest';
 

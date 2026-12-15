@@ -5,7 +5,7 @@ vi.mock("../../tokens/topology-read-tokens", () => ({
   readOntologyMapTokensOrNull: vi.fn(() => ({ hysteresisPx: 4 }) as unknown),
 }));
 
-import { buildDomeModel } from "../../model/dome-view/model-build";
+import { buildDomeModel } from "../../model/dome-view/dome-model.fixture";
 import { createDomeRuntime } from "../../model/dome-view/runtime";
 import type { DomeInputNode } from "../../model/dome-view/dome-shapes";
 import { createTopologyPointerHandlers } from "./topology-pointer-handlers";

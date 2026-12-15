@@ -2,7 +2,6 @@ import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { KnowledgeGraphEdge, KnowledgeGraphNode } from "../../../model";
 import {
-  clearChangeBaseline,
   getChangeBaseline,
   markChangeBaseline,
   restorePersistedBaseline,
@@ -34,7 +33,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.restoreAllMocks();
-  clearChangeBaseline();
+  forgetBaselineInMemory();
   try {
     window.localStorage.clear();
   } catch {
@@ -47,23 +46,19 @@ describe("change-baseline-store", () => {
     expect(getChangeBaseline()).toBeNull();
   });
 
-  it("stores a snapshot on mark and clears it on clear", () => {
+  it("stores a snapshot on mark", () => {
     markChangeBaseline(nodes, edges, 123);
     const b = getChangeBaseline();
     expect(b).not.toBeNull();
     expect(b?.takenAt).toBe(123);
     expect(b?.nodeSigs.size).toBe(2);
-    clearChangeBaseline();
-    expect(getChangeBaseline()).toBeNull();
   });
 
-  it("rerenders useChangeBaseline on mark and clear", () => {
+  it("rerenders useChangeBaseline on mark", () => {
     const { result } = renderHook(() => useChangeBaseline());
     expect(result.current).toBeNull();
     act(() => markChangeBaseline(nodes, edges, 5));
     expect(result.current?.takenAt).toBe(5);
-    act(() => clearChangeBaseline());
-    expect(result.current).toBeNull();
   });
 
   it("shares one baseline across subscribers", () => {
@@ -81,12 +76,6 @@ describe("change-baseline-store persistence", () => {
   it("persists to a vault-scoped localStorage key on mark", () => {
     markChangeBaseline(nodes, edges, 77);
     expect(storedKeys()).toEqual([keyFor(VAULT_A)]);
-  });
-
-  it("removes the persisted baseline on clear", () => {
-    markChangeBaseline(nodes, edges, 1);
-    clearChangeBaseline();
-    expect(storedKeys()).toEqual([]);
   });
 
   it("reports a baseline storage refuses and keeps it for the session", () => {
@@ -118,7 +107,7 @@ describe("change-baseline-store persistence", () => {
 
   it("restores a persisted baseline for an overlapping vault", () => {
     markChangeBaseline(nodes, edges, 42); // a,b persisted.
-    clearChangeBaseline_inMemoryOnly();
+    reopenVaultA();
     expect(getChangeBaseline()).toBeNull();
     const ok = restorePersistedBaseline(more); // a,b exist: full overlap.
     expect(ok).toBe(true);
@@ -127,7 +116,7 @@ describe("change-baseline-store persistence", () => {
 
   it("does not restore for a different vault", () => {
     markChangeBaseline(nodes, edges, 42); // a,b
-    clearChangeBaseline_inMemoryOnly();
+    reopenVaultA();
     const ok = restorePersistedBaseline([node("x"), node("y")]); // No overlap.
     expect(ok).toBe(false);
     expect(getChangeBaseline()).toBeNull();
@@ -143,12 +132,14 @@ describe("change-baseline-store persistence", () => {
   });
 });
 
-// Clears memory but keeps localStorage, simulating a reload; `clearChangeBaseline` wipes both.
-function clearChangeBaseline_inMemoryOnly() {
-  // No in-memory-only reset exists, so back up, clear and restore the stored value.
-  const saved = window.localStorage.getItem(keyFor(VAULT_A));
-  clearChangeBaseline();
-  if (saved !== null) window.localStorage.setItem(keyFor(VAULT_A), saved);
+/** Drops the in-memory baseline and keeps localStorage, as a reload would: a scope change forgets it. */
+function forgetBaselineInMemory() {
+  setChangeBaselineScope("local:elsewhere");
+}
+
+function reopenVaultA() {
+  forgetBaselineInMemory();
+  setChangeBaselineScope(VAULT_A);
 }
 
 /** A vault switch must drop the previous baseline; the overlap guard runs only on restore. */
@@ -210,7 +201,6 @@ describe("change-baseline-store carry-over from the first stored form", () => {
     fresh.setChangeBaselineScope(VAULT_B);
     expect(fresh.restorePersistedBaseline(nodes)).toBe(true);
     expect(fresh.getChangeBaseline()?.takenAt).toBe(8);
-    fresh.clearChangeBaseline();
   });
 });
 

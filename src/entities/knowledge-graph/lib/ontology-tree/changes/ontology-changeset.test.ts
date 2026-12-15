@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { KnowledgeGraphEdge, KnowledgeGraphNode } from "../../../model";
 import {
-  acknowledgeNodeChange,
   computeOntologyChangeset,
   hashNodeSignature,
   joinEdgeKey,
@@ -122,79 +121,6 @@ describe("ontology-changeset", () => {
     const baseline = snapshotOntology([node("x", "a", "b")], [], 1);
     const cs = computeOntologyChangeset(baseline, [node("x", "ab", "")], []);
     expect(cs.changedNodes).toContain("x");
-  });
-});
-
-// Acknowledging advances the baseline for one node in memory; a later edit flags it again.
-describe("acknowledgeNodeChange", () => {
-  it("drops an approved changed node and keeps other changes", () => {
-    const snap = snapshotOntology(baseNodes, baseEdges, 1);
-    const current = [node("a", "domain", "A renamed"), node("b", "capability", "B renamed"), node("c", "element")];
-    // Both `a` and `b` are changed.
-    expect(computeOntologyChangeset(snap, current, baseEdges).changedNodes.sort()).toEqual(["a", "b"]);
-    const acked = acknowledgeNodeChange(snap, "a", current, baseEdges);
-    const cs = computeOntologyChangeset(acked, current, baseEdges);
-    expect(cs.changedNodes).toEqual(["b"]); // a is reviewed and omitted; b remains.
-  });
-
-  it("flags a node again when it is edited after approval", () => {
-    const snap = snapshotOntology(baseNodes, baseEdges, 1);
-    const v1 = [node("a", "domain", "A v1"), node("b", "capability"), node("c", "element")];
-    const acked = acknowledgeNodeChange(snap, "a", v1, baseEdges);
-    expect(computeOntologyChangeset(acked, v1, baseEdges).changedNodes).toEqual([]); // Clean immediately after approval
-    const v2 = [node("a", "domain", "A v2 edited again"), node("b", "capability"), node("c", "element")];
-    expect(computeOntologyChangeset(acked, v2, baseEdges).changedNodes).toEqual(["a"]); // Re-edit → re-flag
-  });
-
-  it("stops reporting an approved added node", () => {
-    const snap = snapshotOntology(baseNodes, baseEdges, 1);
-    const current = [...baseNodes, node("d", "element")];
-    expect(computeOntologyChangeset(snap, current, baseEdges).addedNodes).toEqual(["d"]);
-    const acked = acknowledgeNodeChange(snap, "d", current, baseEdges);
-    expect(computeOntologyChangeset(acked, current, baseEdges).addedNodes).toEqual([]);
-  });
-
-  it("stops reporting an approved removed node", () => {
-    const snap = snapshotOntology(baseNodes, baseEdges, 1);
-    const current = [node("a", "domain"), node("b", "capability")]; // c deleted
-    expect(computeOntologyChangeset(snap, current, baseEdges).removedNodes).toEqual(["c"]);
-    const acked = acknowledgeNodeChange(snap, "c", current, baseEdges);
-    expect(computeOntologyChangeset(acked, current, baseEdges).removedNodes).toEqual([]);
-  });
-
-  it("syncs an approved node's outgoing edges", () => {
-    const snap = snapshotOntology(baseNodes, baseEdges, 1);
-    // The a→c edge changes `a`'s outgoing set.
-    const newEdges = [edge("a", "b"), edge("b", "c"), edge("a", "c")];
-    const before = computeOntologyChangeset(snap, baseNodes, newEdges);
-    expect(before.addedEdges.length).toBe(1);
-    const acked = acknowledgeNodeChange(snap, "a", baseNodes, newEdges);
-    const cs = computeOntologyChangeset(acked, baseNodes, newEdges);
-    expect(cs.addedEdges).toEqual([]); // a's new outgoing edge is in the baseline.
-    expect(cs.changedNodes).toEqual([]);
-  });
-
-  it("returns a new snapshot and leaves the original unchanged", () => {
-    const snap = snapshotOntology(baseNodes, baseEdges, 1);
-    const current = [node("a", "domain", "A renamed"), node("b", "capability"), node("c", "element")];
-    const acked = acknowledgeNodeChange(snap, "a", current, baseEdges);
-    expect(acked).not.toBe(snap);
-    expect(acked?.nodeSigs).not.toBe(snap.nodeSigs);
-    // The original snapshot is not mutated.
-    expect(snap.nodeSigs.get("a")).toBe(snapshotOntology(baseNodes, baseEdges, 1).nodeSigs.get("a"));
-  });
-
-  it("baseline null → null no-op", () => {
-    expect(acknowledgeNodeChange(null, "a", baseNodes, baseEdges)).toBeNull();
-  });
-
-  it("does not touch 'ab' edges when approving 'a'", () => {
-    const nodes = [node("a", "domain"), node("ab", "domain"), node("c", "element")];
-    const snap = snapshotOntology(nodes, [edge("a", "c"), edge("ab", "c")], 1);
-    const acked = acknowledgeNodeChange(snap, "a", nodes, [edge("a", "c"), edge("ab", "c")]);
-    // Acknowledging `a` must not touch the ab→c edge.
-    const cs = computeOntologyChangeset(acked, nodes, [edge("a", "c"), edge("ab", "c")]);
-    expect(cs.removedEdges).toEqual([]);
   });
 });
 

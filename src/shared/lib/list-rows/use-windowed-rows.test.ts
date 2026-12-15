@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { windowRows } from "./use-windowed-rows";
+import { RowHeightIndex } from "./row-height-index";
 
-describe("windowRows", () => {
+const windowRows = (heights: number[], gap: number, viewportTop: number, viewportHeight: number, overscan: number) =>
+  new RowHeightIndex(heights).window(gap, viewportTop, viewportHeight, overscan);
+
+describe("the row window", () => {
   const heights = Array.from({ length: 1000 }, () => 36);
 
   it("renders nothing for an empty list", () => {

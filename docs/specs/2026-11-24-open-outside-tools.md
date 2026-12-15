@@ -274,3 +274,6 @@ Later 1. It spends no money, publishes nothing, and sends nothing from Atlas.
   opener steps of its walk, unchanged in content. New here: the alternatives table, the capture
   of criterion 1, the record's title, prior, falsifier and reviewer, and the states for reading
   the installed list.
+- 2026-12-15: the `openIn` catalogue entries (`messages/<locale>/openIn.json`) were removed because
+  nothing read them; re-add them with the screen that reads them. The English stays in this spec's
+  copy table; Korean, Japanese and Chinese are in Git at `2e3d503d9a`.

@@ -44,7 +44,6 @@
   },
   "branch": {
     "basis": "{branch}にある{path}を表示しています。",
-    "changedLines": "{branch}で変更",
     "removed": "ここで{count}行が削除されました"
   },
   "copyPath": "パスをコピー",

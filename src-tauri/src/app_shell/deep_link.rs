@@ -5,6 +5,13 @@
 /// A real base64 config is a few hundred bytes; nothing interesting fits beside it.
 pub(crate) const MAX_INSTALL_PAYLOAD_BYTES: usize = 4096;
 
+/// Two spellings of one door: `mcp/` comes from clients that root a bare host; anything else
+/// is another address.
+const INSTALL_DESTINATIONS: [&str; 2] = ["mcp", "mcp/"];
+
+/// The one query key the door reads; any other key, or this one twice, refuses the whole URL.
+const INSTALL_KEY: &str = "install";
+
 /// Every variant is logged verbatim so a link that did nothing has a reason.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum DeepLinkRefusal {
@@ -62,20 +69,19 @@ pub(crate) fn parse_install_deep_link(raw: &str) -> Result<String, DeepLinkRefus
         Some((destination, query)) => (destination, query),
         None => (rest, ""),
     };
-    // `mcp/` comes from clients that root a bare host; anything else is another address.
-    if !matches!(destination, "mcp" | "mcp/") {
+    if !INSTALL_DESTINATIONS.contains(&destination) {
         return Err(DeepLinkRefusal::NotTheInstallDoor);
     }
 
     let mut payload: Option<&str> = None;
     for pair in query.split('&').filter(|pair| !pair.is_empty()) {
         let (key, value) = pair.split_once('=').unwrap_or((pair, ""));
-        if key != "install" {
+        if key != INSTALL_KEY {
             return Err(DeepLinkRefusal::ExtraQueryKey(key.to_string()));
         }
         // Picking one of two payloads would be guessing.
         if payload.is_some() {
-            return Err(DeepLinkRefusal::ExtraQueryKey("install".to_string()));
+            return Err(DeepLinkRefusal::ExtraQueryKey(INSTALL_KEY.to_string()));
         }
         payload = Some(value);
     }
@@ -129,6 +135,21 @@ fn build_install_route_script_for(payload: &str, locales: &[&str]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Every word written in this file. A second spelling the door accepts has to be written
+    /// here, as a constant or in a branch of its own, so trying each word finds it.
+    fn words_of_this_file() -> Vec<String> {
+        let mut words: Vec<String> = include_str!("deep_link.rs")
+            .split(|character: char| {
+                !(character.is_ascii_alphanumeric() || "_-./%".contains(character))
+            })
+            .filter(|word| !word.is_empty())
+            .map(String::from)
+            .collect();
+        words.sort();
+        words.dedup();
+        words
+    }
 
     #[test]
     fn the_mcp_install_door_hands_back_its_payload_untouched() {
@@ -189,6 +210,108 @@ mod tests {
                 "{url} must not open anything"
             );
         }
+    }
+
+    /// Every short spelling near the door, every other address the product names and every word
+    /// of this file: only the two spellings of `mcp` open it, so a third destination fails here,
+    /// whether it joins the constant or gets a branch of its own.
+    #[test]
+    fn mcp_is_the_only_destination_the_door_answers() {
+        assert_eq!(INSTALL_DESTINATIONS, ["mcp", "mcp/"]);
+        const ALPHABET: [char; 6] = ['m', 'c', 'p', '/', 'M', '.'];
+        let mut destinations = vec![String::new()];
+        let mut shorter = vec![String::new()];
+        for _ in 0..5 {
+            shorter = shorter
+                .iter()
+                .flat_map(|prefix| {
+                    ALPHABET
+                        .iter()
+                        .map(move |letter| format!("{prefix}{letter}"))
+                })
+                .collect();
+            destinations.extend(shorter.iter().cloned());
+        }
+        destinations.extend(
+            [
+                "concept",
+                "node",
+                "uid",
+                "topology",
+                "library",
+                "docs",
+                "install",
+                "connectors",
+                "settings",
+                "open",
+                "run",
+                "exec",
+                "write",
+                "mcp-install",
+                "mcp/install",
+                "mcp%2F",
+            ]
+            .map(String::from),
+        );
+        destinations.extend(words_of_this_file());
+        for destination in destinations {
+            let answered =
+                parse_install_deep_link(&format!("ontology-atlas://{destination}?install=e30"))
+                    .is_ok();
+            assert_eq!(
+                answered,
+                INSTALL_DESTINATIONS.contains(&destination.as_str()),
+                "destination {destination:?}"
+            );
+        }
+    }
+
+    /// Any query key but `install`, beside a valid payload, refuses the whole URL: every near
+    /// spelling and every word of this file, so a second key fails here whether it joins the
+    /// constant or gets a branch of its own.
+    #[test]
+    fn install_is_the_only_query_key_the_door_accepts() {
+        assert_eq!(INSTALL_KEY, "install");
+        let near = [
+            "config",
+            "url",
+            "name",
+            "command",
+            "args",
+            "env",
+            "headers",
+            "uid",
+            "node",
+            "path",
+            "Install",
+            "INSTALL",
+            "installs",
+            "install%20",
+            "install[]",
+            "_install",
+            "i",
+        ]
+        .map(String::from);
+        let keys = near
+            .into_iter()
+            .chain(words_of_this_file())
+            .filter(|key| key != INSTALL_KEY);
+        for key in keys {
+            assert_eq!(
+                parse_install_deep_link(&format!("ontology-atlas://mcp?install=e30&{key}=e30")),
+                Err(DeepLinkRefusal::ExtraQueryKey(key.to_string())),
+                "{key} must refuse the URL"
+            );
+        }
+    }
+
+    /// The door checks characters and hands the payload on; the form decodes it once.
+    #[test]
+    fn the_payload_is_handed_on_still_encoded() {
+        assert_eq!(
+            parse_install_deep_link("ontology-atlas://mcp?install=e30%3D"),
+            Ok("e30%3D".to_string())
+        );
     }
 
     #[test]

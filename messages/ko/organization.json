@@ -438,8 +438,6 @@
     "emptyBody": "에이전트가 자료를 읽고, 업무마다 단계와 순서를 인용과 함께 적어요.",
     "noWorkBody": "먼저 조직에서 업무를 추가하면, 그 단계를 자료에서 찾을 수 있어요.",
     "onlyWritten": "문서에만 있음",
-    "keyStep": "단계",
-    "keyGate": "가는 길의 결정",
     "stepName": "{position}, {title}, 하는 곳 {doers}",
     "stepNameNoDoer": "{position}, {title}, 하는 곳은 아직 모름",
     "stepNameProcessDoer": "{position}, {title}, 하는 곳 {doer}, 업무 전체의 담당, 이 단계에는 적혀 있지 않음",

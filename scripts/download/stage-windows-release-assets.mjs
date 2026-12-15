@@ -5,8 +5,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-export const DEFAULT_WINDOWS_BUNDLE_DIR = 'src-tauri/target/release/bundle';
-export const WINDOWS_STAGING_DIR = 'release-upload';
+const DEFAULT_WINDOWS_BUNDLE_DIR = 'src-tauri/target/release/bundle';
+const WINDOWS_STAGING_DIR = 'release-upload';
 
 export function windowsInstallerName(version) {
   return `ontology-atlas_${version}_windows_x64-setup.exe`;
