@@ -1,6 +1,6 @@
 import type { DialModel } from "../../dial/dial-shapes";
 import type { OpenedElements } from "../open";
-import { byId } from "../seed";
+import { byId } from "../id-order";
 import { fannedNames, sideNames } from "./sides";
 import type { NameInput, PlacedName } from "./placed-name";
 
