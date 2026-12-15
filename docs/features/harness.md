@@ -132,6 +132,38 @@ from texts the scan already read: Git hooks, workflows, check scripts and
 `.github/check-programs.yml`, a declarative file that says what each script a hook or workflow
 calls checks. Atlas reads it and runs nothing.
 
+**Push times** (`docs/specs/2026-12-15-checks-push-lane-times.md`, `harness.checks.push.*`) sits
+after the `pre-push` row: a table whose first row, Whole push, gives the last push's wait and the
+range of recent passing pushes, then one row per lane named in the last 20 pushes, sorted by the
+high end of its range. Each Last cell is a time, Failed, Skipped with its cause, or Not run; each
+range is the lowest and highest of the last 20 passing runs, shown from two, beside a `RangeMark` on
+one shared scale whose dot is the last time. There is no median, a skip never counts as a pass, and
+lane times are never summed into the push. The column heading names the branch the last push went
+to and when; the heading's right names the budget the hook recorded, and a pass over it reads over
+budget. Whole push opens Recent pushes: the last 10, newest first, each with its branches, its time
+and the lanes it skipped. With no record and a `pre-push` read, one line and an Ask an agent button
+draft a request to set recording up, sending nothing; a record Atlas cannot read is named with its
+path. The figures come from one file the app reads with the agent settings (`read_harness_scopes`):
+`atlas-push-times.tsv` in the repository's common Git folder, found as Improve finds it, by fixed
+name, regular, no link followed, its last 256 KiB; nothing else in a Git folder is read
+(`.claude/rules/surface-exceptions.md`, the second exception; record
+`docs/records/decisions/2026-12-15-harness-reads-push-times-d0d0a522-bd49-4702-809f-b24ccfb407e1.md`).
+
+**Format 1** is open to any repository's hook. One UTF-8 file, one record per line, fields
+separated by one tab, each line ending in a newline:
+
+| Line | Fields |
+|---|---|
+| `lane` | name (1 to 64 characters, no tab), `pass`, `fail` or `skip`, seconds (0 to 86,400; 0 for a skip), and on a skip only an optional cause: `proven` (an earlier run passed on this same content) or `missing` (its tool is not installed here); any other word reads as no cause |
+| `push` | end time in Unix seconds, `pass` or `fail`, the whole hook's seconds, the remote branch names the push updates without `refs/heads/`, separated by spaces, at most 5, or `-` for none, and an optional budget in seconds |
+
+A hook appends one push's lane lines and then its push line in one write when it finishes; a push
+that ran no lane writes only its push line, an interrupted one writes nothing. Past 1,200 lines the
+file keeps its last 1,000 through a temporary file and a rename, and recording never fails or slows
+a push. Readers skip blank and `#` lines, unknown kinds, malformed lines, lane lines with no push
+line after them, a last line with no newline, and fields past the known ones; a breaking change
+takes a new file name. No commit, command, path or log is recorded.
+
 One table in `entities/agent-files` (`hookEventStep`) sorts hook events, for this screen and for the
 coverage the Analysis brief counts. An event it does not name is listed under Checks as Other
 events, and a hook script on disk no config names as Unwired hooks with `harness.hookUnwired`; neither

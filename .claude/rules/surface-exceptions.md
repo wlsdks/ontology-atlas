@@ -45,13 +45,13 @@ The second, for Harness only:
 
 | | |
 |---|---|
-| Files | root guides (`AGENTS.md`, `CLAUDE.md`, the Gemini, Cursor and GitHub Copilot guide files, the agent ignore files, `.gitignore`), one-level `<dir>/AGENTS.md`, files under `.claude/{rules,hooks,skills,agents}`, `.agents/{skills,agents}`, `.cursor/rules`, `.codex/hooks`, one-level `.githooks/*`, `.github/workflows/*.y(a)ml`, `.github/check-programs.yml` |
-| Returned | those files' text; from `.mcp.json`, `.claude/settings.json`, `.codex/hooks.json`, `.codex/config.toml` and the root `package.json` only server names, hook commands, permission counts, MCP headers and scripts; every other file's name, never its text |
-| Never returned | any other file's text, an env or header value, settings beyond hook commands and permission counts, any secret-named path |
+| Files | root guides (`AGENTS.md`, `CLAUDE.md`, the Gemini, Cursor and GitHub Copilot guide files, the agent ignore files, `.gitignore`), one-level `<dir>/AGENTS.md`, files under `.claude/{rules,hooks,skills,agents}`, `.agents/{skills,agents}`, `.cursor/rules`, `.codex/hooks`, one-level `.githooks/*`, `.github/workflows/*.y(a)ml`, `.github/check-programs.yml`; and `atlas-push-times.tsv` in the repository's common Git folder, found as the sixteenth finds it (a `.git` folder, or a `.git` file's `gitdir:` admin folder inside its `commondir`'s `worktrees/` that names the root back), by fixed name, regular, no link followed, at most its last 256 KiB |
+| Returned | those files' text; from `.mcp.json`, `.claude/settings.json`, `.codex/hooks.json`, `.codex/config.toml` and the root `package.json` only server names, hook commands, permission counts, MCP headers and scripts; every other file's name, never its text; from `atlas-push-times.tsv` its whole lines (lane names, outcomes, seconds, end times, budgets and the branch names the record holds) and its path |
+| Never returned | any other file's text, an env or header value, settings beyond hook commands and permission counts, any secret-named path; any other file in a Git folder, or a listing of one |
 | Root | the opened vault's one recorded binding, inside the existing source grant; never a path the page sends |
 | Direction | read only |
-| Gate | `the_shared_read_scope_table_holds` and the `harness_source` tests over `tests/fixtures/harness-read-scope-cases.json` |
-| Record | `e35a25fe`; `.github/check-programs.yml`: `d37b8e2e` |
+| Gate | `the_shared_read_scope_table_holds` and the `harness_source` tests over `tests/fixtures/harness-read-scope-cases.json`; `only_the_push_times_file_is_read_in_the_git_folder` |
+| Record | `e35a25fe`; `.github/check-programs.yml`: `d37b8e2e`; push times: `d0d0a522` |
 
 A new path, or any value, needs a record.
 
