@@ -981,7 +981,7 @@ test('one job builds the MCP program, and only when a lane starts it', () => {
 });
 
 test('a change reaching a test that lays the map out through the program asks for it; a layout crate change reruns them all', () => {
-  const layoutTests = new Set(['src/widgets/ontology-map/flat-graph/flat-layout-parity.test.ts']);
+  const layoutTests = new Set(['src/widgets/ontology-map/flat-graph/flat-graph.test.ts']);
   const crate = ['src-tauri/crates/map-layout/src/fit.rs'];
   assert.deepEqual(layoutProgramUse({ paths: crate, reached: [], layoutTests }), { rerun: true, needed: true });
   assert.deepEqual(layoutProgramUse({ paths: ['src-tauri/crates/site-data/src/layout.rs'], reached: [], layoutTests }), { rerun: true, needed: true });
