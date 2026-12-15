@@ -41,8 +41,7 @@
   "mobileTagline": "Concept map.",
   "workspace": {
     "subtitle": "<b>{concepts}</b> concepts · <b>{relations}</b> relations{growth}",
-    "eyebrow": "{concepts, plural, one {# concept} other {# concepts}}",
-    "expandHint": "Expand map"
+    "eyebrow": "{concepts, plural, one {# concept} other {# concepts}}"
   },
   "nodeDatasheet": {
     "noConnections": "no relations recorded yet",
@@ -205,7 +204,6 @@
     "spotlightTooltip": "Recent changes: concepts changed in {days, plural, one {the last day} other {the last # days}} stay bright, the rest fade",
     "spotlightEmptyTooltip": "Nothing changed recently. Edit a document and it shows here",
     "spotlightNeedsFolderTooltip": "Open your ontology folder to see which concepts changed recently",
-    "spotlightAriaLabel": "Turn recent-change highlighting on or off",
     "spotlightLabel": "Recent",
     "switchToMyDataLabel": "Open ontology folder",
     "switchToMyDataAriaLabel": "Open your ontology folder and show its concepts on the map (⌘O)",
@@ -256,7 +254,6 @@
     "searchPlaceholder": "Find concepts in the list",
     "searchMatches": "Matching concepts",
     "censusConcepts": "concepts",
-    "sourceDocuments": "documents",
     "sourceDocumentsReading": "reading {read} of {total, plural, one {# document} other {# documents}}",
     "censusRelations": "relations",
     "censusDomains": "domains",
@@ -315,7 +312,6 @@
   "cluster": {
     "hint": "Large groups are folded into +N buttons: click one to expand the group, click again to collapse.",
     "expandAria": "Expand {count, plural, one {# hidden concept} other {# hidden concepts}}",
-    "collapseAria": "Collapse this group",
     "barExpand": "Expand",
     "barExpandCount": "Expand {count}",
     "barCollapse": "Collapse",

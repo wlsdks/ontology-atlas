@@ -5,11 +5,10 @@ import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { webContentSecurityPolicy } from '@/shared/config/site/web-content-security-policy';
-import {
-  OUTBOUND_DESTINATION_PLACEHOLDERS,
-  OUTBOUND_HOST_EXCEPTIONS,
-  OUTBOUND_PATHS,
-} from '@/widgets/app-settings-menu/model/outbound-paths';
+import { OUTBOUND_DESTINATION_PLACEHOLDERS, OUTBOUND_PATHS } from '@/widgets/app-settings-menu/model/outbound-paths';
+
+/** A host the code names that no outbound row lists, each with its reason. */
+const OUTBOUND_HOST_EXCEPTIONS: readonly { host: string; reason: string }[] = [];
 
 const ROOT = process.cwd();
 const RUST_ROOT = join(ROOT, 'src-tauri/src');

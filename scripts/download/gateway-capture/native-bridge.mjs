@@ -128,13 +128,6 @@ export function makeBridge(overlay, unstubbed, { repository = ATLAS_REPOSITORY, 
         };
       case "read_vault_text_tail":
         return readText(vaultRootOf(input), input.relativePath).split("\n").slice(-input.maxLines).join("\n");
-      case "git_bound_evidence_dates":
-        return {
-          status: "measured",
-          vaultChanges: lastChange([], input.vaultPaths, { sourcesAsOf, repository }).map((row) => ({ ...row, dirty: false })),
-          sourceChanges: lastChange(input.sourcePaths, [], { sourcesAsOf, repository }).map((row) => ({ ...row, dirty: false })),
-          omittedVaultPaths: [], omittedSourcePaths: [],
-        };
       case "git_change_briefing":
         return changeBriefing(input.startEpoch, input.endEpoch, repository);
       case "git_briefing_repositories":

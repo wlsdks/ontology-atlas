@@ -17,8 +17,8 @@ vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-fingerprint', () => 
   nativeVaultFingerprint: (rootPath: string) => nativeVaultFingerprint(rootPath),
 }));
 
-const { buildLocalManifest, buildLocalManifestWithEntries, rebuildLocalManifestIncremental } =
-  await import('./build-local-manifest');
+const { buildLocalManifestWithEntries, rebuildLocalManifestIncremental } = await import('./build-local-manifest');
+const { buildLocalManifest } = await import('./build-local-manifest.fixture');
 
 interface FakeFile {
   text: string;

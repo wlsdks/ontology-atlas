@@ -34,7 +34,6 @@ function quoteYamlScalar(v: string): string {
  * `human` and `agent:<name>`; absence is unknown and never filled in as a person.
  */
 const VAULT_CREATED_BY_KEY = "created_by";
-export const VAULT_CREATED_BY_HUMAN = "human";
 
 export function buildVaultMarkdown(args: {
   /** Set only by tests and explicit restores; creation mints a fresh UUIDv4. */

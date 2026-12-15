@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildDomeModel } from '../model-build';
+import { buildDomeModel } from '../dome-model.fixture';
 import { DOME_PITCH_DEFAULT, DOME_YAW_DEFAULT } from './orbit';
 import { domeWorldBounds, projectDomeCoord } from './projection';
 import { domeFitFocusLeash } from '../runtime';

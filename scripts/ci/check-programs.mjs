@@ -90,7 +90,7 @@ export const SCRIPT_PROGRAMS = Object.freeze([
   { command: 'node scripts/verify-linux/check-glibc-floor.mjs', runs: 'itself' },
   { command: 'node scripts/verify-linux/verify-linux-app-launch.mjs', runs: 'itself' },
   { command: 'node scripts/verify-windows/verify-windows-app-launch.mjs', runs: 'itself' },
-  { command: 'node scripts/web/first-vite-deploy-guard.mjs', runs: 'itself' },
+  { command: 'node scripts/web/indexnow.mjs changed', runs: 'nothing' },
   { command: 'node scripts/web/indexnow.mjs submit', runs: 'nothing' },
 ]);
 

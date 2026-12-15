@@ -866,13 +866,6 @@ impl Searcher {
         Ok(search::search(&self.conn, &self.root, query, limit)?)
     }
 
-    pub fn indexed_files(&self) -> Result<u64> {
-        let count: i64 = self
-            .conn
-            .query_row("SELECT count(*) FROM files", [], |row| row.get(0))?;
-        Ok(u64::try_from(count).unwrap_or(0))
-    }
-
     /// The files indexed and their bytes as the last pass saw them, read from the index alone:
     /// nothing in the vault is opened or listed.
     pub fn indexed_text(&self) -> Result<(u64, u64)> {

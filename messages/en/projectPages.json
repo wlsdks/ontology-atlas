@@ -107,7 +107,6 @@
     "inspectorDoc": "doc {ago}",
     "inspectorCode": "code {ago}",
     "inspectorClose": "Close",
-    "driftRowLabel": "{name}: document {doc}, code {code}",
     "driftUnknown": "unknown",
     "driftGone": "file gone",
     "emptyAskAgent": "Ask an agent to build the map",

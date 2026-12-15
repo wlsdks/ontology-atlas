@@ -902,7 +902,6 @@
     "aria": "Wiki view",
     "title": "Wiki",
     "sources": "Sources",
-    "sourcesCount": "Source files",
     "wiki": "Wiki",
     "wikiCount": "Wiki pages"
   },
@@ -1098,7 +1097,6 @@
       "waitingTitle": "Pages to write here",
       "nextEmpty": "No wiki page left to write here.",
       "unreadable": "{count, plural, one {# source here can't be read} other {# sources here can't be read}}",
-      "showInList": "Show all {count, number} in the list",
       "clear": "Show all sources"
     },
     "recent": {
@@ -1209,27 +1207,5 @@
     },
     "reading": "Reading wiki pages · {count, number} so far",
     "pageGone": "{title} is no longer in wiki/. Showing the index."
-  },
-  "wikiLog": {
-    "title": "Log",
-    "lede": "What happened to this wiki, newest first: pages written from sources, checks, fixes and saved answers.",
-    "meta": "Read from wiki/_log.md and wiki/answers/ · {count, plural, one {# entry} other {# entries}}",
-    "kind": {
-      "compile": "Wrote pages",
-      "lint": "Checked",
-      "fix": "Fixed",
-      "answer": "Saved an answer"
-    },
-    "compiled": "{sources, plural, one {# source} other {# sources}} read · {created, number} new · {revised, number} revised",
-    "noChange": "{sources, plural, one {# source} other {# sources}} read · no page changed",
-    "answer": "Saved to the wiki: {title}",
-    "byRound": "Scheduled check “{name}”",
-    "pageGone": "{name} (no longer in wiki/)",
-    "empty": "Nothing has happened in this wiki yet. Writing pages from sources, checking the wiki and saving an answer each add a line here.",
-    "unreadable": "wiki/_log.md could not be read, so only saved answers are listed. Check the file's permissions; this list updates when it can be read."
-  },
-  "sourcesIndex": {
-    "add": "Add sources",
-    "addBody": "Sources stay as they are. Atlas reads them, and the agent writes wiki pages from them."
   }
 }

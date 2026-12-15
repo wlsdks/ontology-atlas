@@ -56,7 +56,7 @@ if [[ -n "$VERDICT" ]]; then
   "hookSpecificOutput": {
     "hookEventName": "PreToolUse",
     "permissionDecision": "deny",
-    "permissionDecisionReason": "Generated-output guard: \`${VERDICT}\` is written by \`pnpm docs-vault:build\`, so it is never hand-edited.\n\nEdit the input instead (\`docs/**/*.md\` for content, \`scripts/docs-vault/build-docs-vault.mjs\` for how it is generated), then run \`pnpm docs-vault:build\`.\n\nThe output is untracked, so a merge does not conflict on it. A branch from before that change runs \`pnpm docs-vault:resolve-conflicts -- --dry-run\`, then its write mode (docs/records/README.md, \"Worktrees and old branches\")."
+    "permissionDecisionReason": "Generated-output guard: \`${VERDICT}\` is written by \`pnpm docs-vault:build\`, so it is never hand-edited.\n\nEdit the input instead (\`docs/**/*.md\` for content, \`scripts/docs-vault/build-docs-vault.mjs\` for how it is generated), then run \`pnpm docs-vault:build\`.\n\nThe output is untracked, so a merge does not conflict on it."
   }
 }
 JSON
