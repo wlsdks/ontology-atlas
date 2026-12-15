@@ -364,15 +364,6 @@ export function useTopologyAuthoring({ setRouteState, meaningEditorIntent, meani
       ),
     [activeLocale, createNode],
   );
-  const createNodeExistingConcepts = useMemo(
-    () =>
-      (ontologyInsight?.nodes ?? []).map((node) => ({
-        slug: node.id,
-        title: node.display ?? node.title,
-        kind: node.kind,
-      })),
-    [ontologyInsight],
-  );
   const createSelection = useMemo<CreateSelection | null>(() => {
     if (!selectedOntologyNode) return null;
     const domain = nodeEditTarget?.frontmatter.domain;
@@ -524,7 +515,7 @@ export function useTopologyAuthoring({ setRouteState, meaningEditorIntent, meani
     agentFocusNodeId, agentServer, acpTurnActivityFrame, setAcpTurnActivityFrame, nodeBody,
     saveNodeExplanation, meaningEditorState, meaningEditorSource, edgePanelOpen, setHoverEdge,
     setMeaningEditorState, setSelectedEdge, closeCreateNode, selectedEdge,
-    createNode, createNodeDomainOptions, createNodeExistingConcepts, createSelection,
+    createNode, createNodeDomainOptions, createSelection,
     runManualWrite, undoLastManualWrite, addConceptInGroup, renameConcept, saveConceptDescription, deleteReferrers, deleteConcept,
     agentAttributedRecentNodeId, agentConnect, handleHoverEdge, mapRelationPreview,
     handleHoverCluster, openMeaningEditor, heldMeaningEditorState, meaningEditorCandidates, setMeaningPreview,
