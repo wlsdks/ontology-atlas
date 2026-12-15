@@ -626,6 +626,38 @@
       "askPushPrompt": "{hook} 在这个仓库中每次推送前运行。下面这些 CI 作业运行了它不运行的检查：\n{jobs}\n请逐一说明：这台电脑上的检查能否在推送前捕获同样的失败，如果能，怎么做；如果不能，为什么只能在 CI 中运行（其他系统、浏览器测试等）。请阅读它们调用的脚本；Atlas 不读取脚本。暂时不要修改任何内容。",
       "askJobPrompt": "{workflow} 中的 CI 作业“{job}”运行了以下内容，而这台电脑上没有任何钩子在推送前运行它们：\n{checks}\n文件中写的命令：\n{commands}\n请说明推送前的检查能否捕获这个作业捕获的问题，如果能，应在哪里运行。请阅读它调用的脚本；Atlas 不读取脚本。暂时不要修改任何内容。",
       "verdictLead": "{mark}。"
+    },
+    "push": {
+      "title": "推送耗时",
+      "columnLast": "上次推送到 {branches}，{when}",
+      "columnLastNoBranch": "上次推送，{when}",
+      "branchMore": "{branch} 等 {count} 个",
+      "columnRange": "最近通过的范围",
+      "budget": "目标 {time}",
+      "whole": "整个推送",
+      "time": {
+        "seconds": "{seconds} 秒",
+        "minutes": "{minutes} 分{seconds, plural, =0 {} other { # 秒}}",
+        "underOne": "不到 1 秒"
+      },
+      "range": "{low}–{high}",
+      "rangeNone": "通过 2 次后显示",
+      "status": {
+        "failed": "失败 · {time}",
+        "skipped": "{cause, select, proven {已跳过 · 相同内容已通过} missing {已跳过 · 这台电脑没有该工具} other {已跳过}}",
+        "notRun": "未运行"
+      },
+      "overBudget": "{time} · 超出目标",
+      "none": "还没有推送耗时。智能体可以让 {hook} 把它们记录到这个仓库的 Git 文件夹中；Atlas 只读取那个文件。",
+      "askRecord": "请智能体记录推送耗时",
+      "unreadable": "无法读取这个仓库 Git 文件夹中的 {file}。删除它并再次推送，{hook} 会重新开始记录。",
+      "recent": {
+        "title": "最近的推送",
+        "skipped": "已跳过：{lanes}",
+        "noLanes": "没有运行任何内容"
+      },
+      "source": "读取自 {hook} 写入这个仓库 Git 文件夹的 {file}。Atlas 只读取它。",
+      "askRecordPrompt": "请让这个仓库的 {hook} 记录每次推送的耗时，这样 Atlas 就能在 Harness › 检查 › 推送中显示它。\n追加写入 `git rev-parse --git-common-dir` 给出的文件夹中的 atlas-push-times.tsv。格式 1：每行一条记录，字段之间用一个制表符分隔。\nlane{tab}名称{tab}pass|fail|skip{tab}秒数[{tab}原因]\npush{tab}结束时间（Unix 秒）{tab}pass|fail{tab}整个钩子耗时的秒数{tab}分支[{tab}目标秒数]\n- 钩子运行或跳过的每项检查各写一行 lane。跳过时，原因是 proven（之前在相同内容上已通过）或 missing（没有安装它的工具）；其他情况省略。\n- 分支是这次推送更新的远程分支名，不带 refs/heads/，用空格分隔，最多 5 个；没有时写 -。\n- 钩子结束时，把一次推送的 lane 行和随后的 push 行一次性追加写入。没有运行任何内容的推送只写 push 行。被中断的推送什么也不写。\n- 文件超过 1,200 行时，通过临时文件和重命名只保留最后 1,000 行。\n- 记录绝不能让推送失败或变慢：忽略所有错误。\n提交之前，先把改动给我看。"
     }
   },
   "info": {

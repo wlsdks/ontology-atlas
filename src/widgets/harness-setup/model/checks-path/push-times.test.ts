@@ -3,7 +3,7 @@ import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { parsePushTimes, pushTimesState, pushTimesTable, skippedLanes, type PushTimesState } from './push-times';
+import { parsePushTimes, pushTimesState, skippedLanes, type PushTimesState } from './push-times';
 
 const FIXTURES = join(__dirname, '../../../../../tests/fixtures/harness-push-times');
 const fixture = (name: string) => readFileSync(join(FIXTURES, name), 'utf8');

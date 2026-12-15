@@ -7,12 +7,17 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import koMessages from '../../../../../messages/ko.json';
 import { scanHarness, type HarnessReport, type HarnessScanPort } from '@/entities/agent-files';
+import type { HarnessScopes, ScopePushTimes } from '@/shared/lib/harness-scopes/tauri-harness-scopes';
 
 import * as builder from '../../model/checks-path/build-checks-path';
 import { HarnessSectionView } from '../HarnessSectionView';
 import { useHarnessSetupModel, type HarnessSectionTab } from '../use-harness-setup-model';
 
 const FIXTURES = join(__dirname, '../../../../../tests/fixtures/harness-checks-path');
+const PUSH_FIXTURES = join(__dirname, '../../../../../tests/fixtures/harness-push-times');
+/** An hour after the fixtures' last push. */
+const NOW = new Date('2026-12-15T14:00:00Z');
+const RECORD_PATH = '/repo/.git/atlas-push-times.tsv';
 const WORKFLOWS = Object.fromEntries(
   readdirSync(join(FIXTURES, 'workflows')).map((file) => [`.github/workflows/${file}`, readFileSync(join(FIXTURES, 'workflows', file), 'utf8')]),
 );
@@ -45,17 +50,27 @@ function port(files: Record<string, string>): HarnessScanPort {
   };
 }
 
-function Section({ tab, report, onAskAgent = null }: { tab: HarnessSectionTab; report: HarnessReport; onAskAgent?: ((prompt: string) => void) | null }) {
+function Section({
+  tab,
+  report,
+  onAskAgent = null,
+  scopes = null,
+}: {
+  tab: HarnessSectionTab;
+  report: HarnessReport;
+  onAskAgent?: ((prompt: string) => void) | null;
+  scopes?: HarnessScopes | null;
+}) {
   const model = useHarnessSetupModel(report, null, null);
   return (
-    <HarnessSectionView tab={tab} model={model} report={report} filter={null} columnsClassName="grid" onResetFilter={() => undefined} onAskAgent={onAskAgent} />
+    <HarnessSectionView tab={tab} model={model} report={report} filter={null} columnsClassName="grid" scopes={scopes} onResetFilter={() => undefined} onAskAgent={onAskAgent} />
   );
 }
 
-function renderSection(report: HarnessReport, tab: HarnessSectionTab = 'checks', onAskAgent: ((prompt: string) => void) | null = null) {
+function renderSection(report: HarnessReport, tab: HarnessSectionTab = 'checks', onAskAgent: ((prompt: string) => void) | null = null, scopes: HarnessScopes | null = null) {
   return render(
-    <IntlProvider locale="ko" messages={koMessages}>
-      <Section tab={tab} report={report} onAskAgent={onAskAgent} />
+    <IntlProvider locale="ko" messages={koMessages} now={NOW}>
+      <Section tab={tab} report={report} onAskAgent={onAskAgent} scopes={scopes} />
     </IntlProvider>,
   );
 }
@@ -237,5 +252,133 @@ describe('ChecksPathView', () => {
     rerender(view('checks'));
     expect(build).toHaveBeenCalledTimes(1);
     build.mockRestore();
+  });
+});
+
+function scopesWith(pushTimes: ScopePushTimes): HarnessScopes {
+  return { platform: 'macos', repository: '/repo', files: [], inlineHooks: [], worktree: { linked: false, unusedLocalFile: null }, localFileGit: null, pushTimes };
+}
+const recorded = (name: string) => scopesWith({ status: 'read', path: RECORD_PATH, failure: null, text: readFileSync(join(PUSH_FIXTURES, name), 'utf8') });
+const noRecord = scopesWith({ status: 'missing', path: RECORD_PATH, failure: null, text: null });
+const pushTimesGroup = () => screen.getByRole('tabpanel').querySelector<HTMLElement>('[data-checks-group="pushTimes"]');
+const ko = koMessages.harness.checks.push;
+const bodyRows = () => [...pushTimesGroup()!.querySelectorAll<HTMLElement>('tbody tr')];
+const cellsOf = (row: HTMLElement) => [...row.children].map((cell) => cell.textContent?.trim() ?? '');
+
+describe('Push times', () => {
+  it('draws the whole push, then every lane by its range, each figure from the record (criteria 4 and 6)', () => {
+    renderSection(report, 'checks', null, recorded('many-pushes.tsv'));
+    const group = pushTimesGroup()!;
+    const order = [...screen.getByRole('tabpanel').querySelectorAll('[data-checks-group]')].map((node) => node.getAttribute('data-checks-group'));
+    expect(order.slice(0, 2), 'Push times sits right after the pre-push row').toEqual(['hook', 'pushTimes']);
+    const table = within(group).getByRole('table');
+    expect(within(table).getAllByRole('columnheader').map((header) => header.textContent)).toEqual([
+      '마지막 푸시(feat/push-times), 1시간 전',
+      ko.columnRange,
+    ]);
+    expect(within(group).getByTestId('checks-push-budget')).toHaveTextContent('목표 시간 1분 30초');
+    expect(bodyRows().map(cellsOf)).toEqual([
+      ['푸시 전체', '24초', '24초–59초'],
+      ['unit', '건너뜀 · 같은 내용으로 이미 통과', '4초–53초'],
+      ['crates', '실행 안 함', '31초–36초'],
+      ['typecheck', '22초', '18초–22초'],
+      ['lint', '7초', '7초–10초'],
+      ['docs', '2초', '통과 2번부터'],
+      ['rust-fmt', '건너뜀', '통과 2번부터'],
+      ['scripts', '건너뜀 · 이 컴퓨터에 도구 없음', '통과 2번부터'],
+    ]);
+    expect(group.textContent).not.toMatch(/median|중앙값|usually|보통/i);
+    expect(within(table).getAllByRole('rowheader').map((header) => header.textContent)).toEqual(bodyRows().map((row) => cellsOf(row)[0]));
+    // Marks carry no figure and no verdict: hidden from assistive technology, neutral ink.
+    const marks = [...group.querySelectorAll<HTMLElement>('[data-range-verdict]')];
+    expect(marks).toHaveLength(8);
+    expect(marks.every((mark) => mark.getAttribute('aria-hidden') === 'true' && mark.dataset.rangeVerdict === 'watching')).toBe(true);
+    expect(group.querySelectorAll('[data-range-before]')).toHaveLength(0);
+    // A skipped or absent lane draws no dot: it took no time this push.
+    expect(bodyRows().map((row) => row.querySelectorAll('[data-range-after]').length)).toEqual([1, 0, 0, 1, 1, 1, 0, 0]);
+    // Only Whole push is a control.
+    expect(bodyRows().map((row) => row.querySelectorAll('button').length)).toEqual([1, 0, 0, 0, 0, 0, 0, 0]);
+  });
+
+  it('opens Recent pushes from the keyboard with each push\'s own branches and skips', async () => {
+    renderSection(report, 'checks', null, recorded('many-pushes.tsv'));
+    const whole = screen.getByTestId('checks-push-whole');
+    whole.focus();
+    fireEvent.click(whole);
+    const dialog = await screen.findByTestId('checks-recent-pushes-dialog');
+    expect(dialog).toHaveAccessibleName(ko.recent.title);
+    const lines = [...dialog.querySelectorAll<HTMLElement>('[data-recent-push]')];
+    expect(lines).toHaveLength(10);
+    expect(lines[0]).toHaveTextContent('feat/push-times');
+    expect(lines[0]).toHaveTextContent('건너뜀: unit, scripts, rust-fmt');
+    expect(lines[1]).toHaveTextContent('docs/lane-budgets');
+    expect(lines[2]).toHaveTextContent('fix/lane-order');
+    expect(within(dialog).getByText(RECORD_PATH)).toBeInTheDocument();
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByTestId('checks-recent-pushes-dialog')).toBeNull());
+    expect(whole).toHaveFocus();
+  });
+
+  it.each([
+    ['one-push.tsv', ['푸시 전체', '23초', '통과 2번부터']],
+    ['failed-lane.tsv', ['푸시 전체', '실패 · 24초', '25초–28초']],
+    ['over-budget.tsv', ['푸시 전체', '2분 1초 · 목표 시간 넘음', '25초–2분 1초']],
+  ])('%s: the Whole push row says what the last push line holds', (name, whole) => {
+    renderSection(report, 'checks', null, recorded(name));
+    expect(cellsOf(bodyRows()[0]!)).toEqual(whole);
+  });
+
+  it('inks a failure as an error and over budget as a warning, each with its word', () => {
+    renderSection(report, 'checks', null, recorded('failed-lane.tsv'));
+    const failed = pushTimesGroup()!.querySelectorAll<HTMLElement>('[data-push-last="failed"]');
+    expect([...failed].map((cell) => cell.className.includes('--color-danger-text'))).toEqual([true, true]);
+  });
+
+  it('names the first of several branches and how many more, and no branch when there was none', () => {
+    const { unmount } = renderSection(report, 'checks', null, recorded('several-branches.tsv'));
+    expect(screen.getByTestId('checks-push-last-header')).toHaveTextContent('마지막 푸시(feat/push-times 외 2개), ');
+    unmount();
+    renderSection(report, 'checks', null, recorded('no-branch.tsv'));
+    expect(screen.getByTestId('checks-push-last-header').textContent).toMatch(/^마지막 푸시, /);
+  });
+
+  it('with no record, says so beside pre-push and drafts the writer without sending (criterion 8)', () => {
+    const onAskAgent = vi.fn();
+    renderSection(report, 'checks', onAskAgent, noRecord);
+    const group = pushTimesGroup()!;
+    expect(group).toHaveTextContent('아직 푸시 시간이 없어요. 에이전트가 .githooks/pre-push 훅이');
+    fireEvent.click(within(group).getByRole('button', { name: ko.askRecord }));
+    expect(onAskAgent).toHaveBeenCalledTimes(1);
+    const prompt = onAskAgent.mock.calls[0]![0] as string;
+    expect(prompt).toContain('이 저장소의 .githooks/pre-push 훅이');
+    expect(prompt).toContain('lane<TAB>이름<TAB>pass|fail|skip<TAB>초[<TAB>이유]');
+    expect(prompt).toContain('atlas-push-times.tsv');
+  });
+
+  it('draws no group with no record and no pre-push, and keeps Push hollow', async () => {
+    renderSection(await scanHarness(port({ '.githooks/pre-commit': 'pnpm lint\n' })), 'checks', null, noRecord);
+    fireEvent.click(stageTab('푸시'));
+    expect(pushTimesGroup()).toBeNull();
+    expect(stageTab('푸시')).toHaveAttribute('data-empty');
+  });
+
+  it('draws a record a hook Atlas does not read wrote, and Push is not hollow', async () => {
+    renderSection(await scanHarness(port({ '.githooks/pre-commit': 'pnpm lint\n' })), 'checks', null, recorded('one-push.tsv'));
+    expect(stageTab('푸시')).toHaveAttribute('aria-selected', 'true');
+    expect(stageTab('푸시')).not.toHaveAttribute('data-empty');
+    expect(bodyRows()).toHaveLength(5);
+  });
+
+  it.each([
+    ['a folder at its name', { status: 'unreadable', path: RECORD_PATH, failure: 'not-a-file', text: null }],
+    ['bytes that are not UTF-8', { status: 'invalid', path: RECORD_PATH, failure: null, text: null }],
+    ['no valid push line', { status: 'read', path: RECORD_PATH, failure: null, text: 'lane\tunit\tpass\t6\n' }],
+  ] as const)('names the record it could not read (%s) and keeps the rest of Push (criterion 7)', (_, pushTimes) => {
+    renderSection(report, 'checks', null, scopesWith(pushTimes));
+    const unreadable = screen.getByTestId('checks-push-unreadable');
+    expect(unreadable).toHaveTextContent('이 저장소 Git 폴더의 atlas-push-times.tsv 파일을 읽지 못했어요.');
+    expect(within(unreadable).getByText(RECORD_PATH)).toBeInTheDocument();
+    expect(within(unreadable).getByRole('button', { name: koMessages.harness.loop.copyPath })).toBeInTheDocument();
+    expect(options()[0]).toHaveAttribute('data-option-key', 'hook:.githooks/pre-push');
   });
 });

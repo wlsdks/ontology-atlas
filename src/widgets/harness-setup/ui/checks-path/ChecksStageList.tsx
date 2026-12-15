@@ -1,4 +1,4 @@
-import { useId, useState, type ReactNode } from 'react';
+import { Fragment, useId, useState, type ReactNode } from 'react';
 
 import { cn } from '@/shared/lib/cn';
 import { Button, RowButton } from '@/shared/ui';
@@ -158,6 +158,7 @@ export function ChecksStageList({
   hasCi,
   programs,
   onAskPush,
+  pushTimes,
   say,
 }: {
   stage: PathStage;
@@ -169,6 +170,8 @@ export function ChecksStageList({
   programs: CheckProgramsSummary;
   /** Drafts the question about what push misses; null hides the action. */
   onAskPush: (() => void) | null;
+  /** Push's Push times group, drawn after the pre-push row; null draws none. */
+  pushTimes: ReactNode;
   say: Say;
 }) {
   const headingId = useId();
@@ -202,8 +205,12 @@ export function ChecksStageList({
         note(definition.zone === 'ci' && !hasCi ? say('checks.path.noCi') : say('checks.path.none'))
       ) : (
         <div className="flex flex-col pt-1">
+          {stage.id === 'push' && !stage.groups.some((group) => group.id === 'hook') ? pushTimes : null}
           {drawnGroups(stage).map((group) => (
-            <GroupBlock key={group.id} group={group} stage={stage} headingId={headingId} focusId={focusId} onSelect={onSelect} say={say} />
+            <Fragment key={group.id}>
+              <GroupBlock group={group} stage={stage} headingId={headingId} focusId={focusId} onSelect={onSelect} say={say} />
+              {stage.id === 'push' && group.id === 'hook' ? pushTimes : null}
+            </Fragment>
           ))}
         </div>
       )}

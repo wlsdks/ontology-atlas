@@ -1,5 +1,8 @@
 import type { ScopePushTimes } from '@/shared/lib/harness-scopes/tauri-harness-scopes';
 
+import type { ChecksPath } from './checks-path-types';
+import { initialStageId } from './path-definition';
+
 /**
  * Push times from `atlas-push-times.tsv`, format 1 (`docs/features/harness.md`, "Push times"):
  * parsed by the spec's reader rules, then derived into the rows Checks › Push draws. Every figure
@@ -211,4 +214,14 @@ export function pushTimesState(read: ScopePushTimes | null | undefined): PushTim
 /** Names of the lanes a push skipped, in file order. */
 export function skippedLanes(push: PushRun): string[] {
   return push.lanes.filter((lane) => lane.outcome === 'skip').map((lane) => lane.name);
+}
+
+/**
+ * The path with Push drawn as a stage that has something once a record exists, so a hook Atlas
+ * does not read (`.husky/pre-push`) still leaves Push solid and first. O(stages).
+ */
+export function withPushRecord(path: ChecksPath, recorded: boolean): ChecksPath {
+  if (!recorded) return path;
+  const stages = path.stages.map((stage) => (stage.id === 'push' && stage.empty ? { ...stage, empty: false } : stage));
+  return { ...path, stages, initialStage: initialStageId(stages) };
 }
