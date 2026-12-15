@@ -323,7 +323,6 @@
       "kept": "Usual range before · Average before · Average after",
       "notProposed": "A pattern becomes a proposal once it shows in 2 or more sessions, and only a few show at a time."
     },
-    "weekly": "Show the weekly figures",
     "read": "What the last check read · {sessions, plural, one {# session} other {# sessions}}, {subagents, plural, one {# subagent run} other {# subagent runs}}, {notes, plural, one {# note} other {# notes}}"
   },
   "lead": {

@@ -10,13 +10,16 @@
  * requires a full-set run on the commit. The Linux lane checks the whole app crate on every run.
  * While a counted run is still going the gate waits for it, up to `--wait-minutes`.
  */
-import { spawnSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
 
-const DEFAULT_REPO = "wlsdks/ontology-atlas";
-const FULL_SHA = /^[0-9a-f]{40}$/i;
-export const RUN_LIMIT = 30;
-const POLL_SECONDS = 60;
+import {
+  failUnder,
+  listWorkflowRuns,
+  newestCountedRuns,
+  parseGateArgs,
+  readUntilSettled,
+  rerunOrWaitStep,
+} from "../desktop-release/release-run-gate.mjs";
 
 /** Each workflow whose verdict a release needs, and the events whose runs speak for the whole workflow. */
 export const RELEASE_CI_WORKFLOWS = Object.freeze([
@@ -36,21 +39,13 @@ export const RELEASE_CI_WORKFLOWS = Object.freeze([
   }),
 ]);
 
-/** Cancelled and skipped runs carry no verdict, so they never hide an older one. */
-const VERDICTS = new Set(["success", "failure", "timed_out", "startup_failure", "neutral", "stale"]);
-
 /**
  * @param {{ runs: Array<{ databaseId: number, status: string, conclusion: string, createdAt: string, url?: string, event: string }>, workflow: { label: string, events: Set<string> } }} input
  * @returns {{ ok: boolean, state: 'success' | 'running' | 'red' | 'absent', run: object | null, message: string }}
  */
 export function judgeWorkflowRuns({ runs, workflow }) {
-  const counted = (Array.isArray(runs) ? runs : []).filter((run) => workflow.events.has(run?.event));
-  const newestFirst = [...counted].sort(
-    (a, b) => Date.parse(b?.createdAt ?? "") - Date.parse(a?.createdAt ?? ""),
-  );
-  const finished = newestFirst.find((run) => run?.status === "completed" && VERDICTS.has(run?.conclusion));
+  const { finished, running } = newestCountedRuns(runs, (run) => workflow.events.has(run?.event));
   if (!finished) {
-    const running = newestFirst.find((run) => run?.status && run.status !== "completed");
     if (running) {
       return {
         ok: false,
@@ -80,82 +75,43 @@ export function judgeWorkflowRuns({ runs, workflow }) {
  * @param {{ workflow: { file: string, events: Set<string> }, verdict: { state: string, run: { databaseId?: number, url?: string } | null }, repo: string, ref: string }} input
  */
 export function nextStepFor({ workflow, verdict, repo, ref }) {
-  if (verdict.state === "red" && verdict.run?.databaseId) {
-    return `Rerun its failed jobs with: gh run rerun ${verdict.run.databaseId} --failed --repo ${repo}`;
-  }
-  if (verdict.state === "running") return `Wait for ${verdict.run?.url ?? "that run"} to finish.`;
+  const step = rerunOrWaitStep({ verdict, repo });
+  if (step) return step;
   if (workflow.events.has("workflow_dispatch")) {
     return `Start a run with: gh workflow run ${workflow.file} --repo ${repo} --ref ${ref}`;
   }
   return "Wait for the push run on this commit; a manual run of this workflow does not count.";
 }
 
-function fail(message) {
-  console.error(`[release-ci-runs] ${message}`);
-  process.exit(1);
-}
-
-function parseArgs(argv) {
-  const options = { repo: DEFAULT_REPO, sha: "", tag: "", waitMinutes: 0 };
-  for (const arg of argv) {
-    if (arg === "--") continue;
-    if (arg.startsWith("--repo=")) options.repo = arg.slice("--repo=".length).trim();
-    else if (arg.startsWith("--sha=")) options.sha = arg.slice("--sha=".length).trim().toLowerCase();
-    else if (arg.startsWith("--tag=")) options.tag = arg.slice("--tag=".length).trim();
-    else if (arg.startsWith("--wait-minutes=")) options.waitMinutes = Number(arg.slice("--wait-minutes=".length));
-    else fail(`unknown argument: ${arg}`);
-  }
-  if (!/^[^/\s]+\/[^/\s]+$/.test(options.repo)) fail("--repo must use owner/name format.");
-  if (!FULL_SHA.test(options.sha)) fail(`--sha must be a full 40-character commit SHA, got ${options.sha || "(empty)"}.`);
-  if (options.tag && !/^v[0-9A-Za-z.-]+$/.test(options.tag)) fail(`--tag must be a v-prefixed tag, got ${options.tag}.`);
-  if (!Number.isFinite(options.waitMinutes) || options.waitMinutes < 0) fail("--wait-minutes must be a number of minutes.");
-  return options;
-}
-
-function listRuns(repo, file, sha) {
-  const result = spawnSync(
-    process.env.OATLAS_GH_BIN || "gh",
-    ["run", "list", "--repo", repo, "--workflow", file, "--commit", sha, "--limit", String(RUN_LIMIT),
-      "--json", "databaseId,status,conclusion,createdAt,url,event"],
-    { encoding: "utf8", maxBuffer: 16 * 1024 * 1024 },
-  );
-  if (result.error) fail(`failed to run gh: ${result.error.message}`);
-  if (result.status !== 0) fail(`gh run list --workflow ${file} failed: ${(result.stderr || result.stdout).trim()}`);
-  try {
-    return JSON.parse(result.stdout);
-  } catch (error) {
-    fail(`gh run list returned invalid JSON: ${error instanceof Error ? error.message : String(error)}`);
-  }
-}
+const fail = failUnder("release-ci-runs");
 
 async function main() {
-  const options = parseArgs(process.argv.slice(2));
-  const deadline = Date.now() + options.waitMinutes * 60_000;
-  for (;;) {
-    const verdicts = RELEASE_CI_WORKFLOWS.map((workflow) => ({
+  const options = parseGateArgs(process.argv.slice(2), fail);
+  const fields = "databaseId,status,conclusion,createdAt,url,event";
+  const verdicts = await readUntilSettled({
+    read: () => RELEASE_CI_WORKFLOWS.map((workflow) => ({
       workflow,
-      verdict: judgeWorkflowRuns({ runs: listRuns(options.repo, workflow.file, options.sha), workflow }),
-    }));
-    const waiting = verdicts.filter(({ verdict }) => verdict.state === "running");
-    if (waiting.length > 0 && Date.now() < deadline) {
-      for (const { verdict } of waiting) console.log(`[release-ci-runs] waiting: ${verdict.message}`);
-      await new Promise((resolve) => setTimeout(resolve, POLL_SECONDS * 1000));
-      continue;
-    }
-    const refused = verdicts.filter(({ verdict }) => !verdict.ok);
-    for (const { verdict } of verdicts.filter(({ verdict }) => verdict.ok)) {
-      console.log(`[release-ci-runs] ${options.sha}: ${verdict.message}`);
-    }
-    if (refused.length === 0) return;
-    const ref = options.tag || "<the release tag at this commit>";
-    fail(
-      refused
-        .map(({ workflow, verdict }) =>
-          `${options.sha}: ${verdict.message}\n  ${nextStepFor({ workflow, verdict, repo: options.repo, ref })}`,
-        )
-        .join("\n") + "\nA release ships only from a commit whose CI passed; rerun this job once the runs are green.",
-    );
+      verdict: judgeWorkflowRuns({
+        runs: listWorkflowRuns({ repo: options.repo, workflow: workflow.file, sha: options.sha, fields, fail }),
+        workflow,
+      }),
+    })),
+    waitMinutes: options.waitMinutes,
+    prefix: "release-ci-runs",
+  });
+  const refused = verdicts.filter(({ verdict }) => !verdict.ok);
+  for (const { verdict } of verdicts.filter(({ verdict }) => verdict.ok)) {
+    console.log(`[release-ci-runs] ${options.sha}: ${verdict.message}`);
   }
+  if (refused.length === 0) return;
+  const ref = options.tag || "<the release tag at this commit>";
+  fail(
+    refused
+      .map(({ workflow, verdict }) =>
+        `${options.sha}: ${verdict.message}\n  ${nextStepFor({ workflow, verdict, repo: options.repo, ref })}`,
+      )
+      .join("\n") + "\nA release ships only from a commit whose CI passed; rerun this job once the runs are green.",
+  );
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {

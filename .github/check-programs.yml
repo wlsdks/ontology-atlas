@@ -80,6 +80,7 @@ checks:
   test-decisions: pnpm test:decisions
   test-design-tokens: pnpm test:design:tokens
   test-desktop-check: pnpm test:desktop:check
+  test-desktop-check-release-ci-runs-test-desktop-release-10ca44f4: node --test scripts/desktop/check-release-ci-runs.test.mjs scripts/desktop-release/check-release-full-checks.test.mjs
   test-desktop-runtime: pnpm test:desktop:runtime
   test-dev-checks: pnpm test:dev-checks
   test-docs-checks: pnpm test:docs:checks
@@ -224,6 +225,7 @@ programs:
       - test-decisions
       - test-design-tokens
       - test-desktop-check
+      - test-desktop-check-release-ci-runs-test-desktop-release-10ca44f4
       - test-desktop-runtime
       - test-dev-checks
       - test-docs-checks

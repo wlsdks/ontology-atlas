@@ -178,6 +178,12 @@ export const rules = [
       /^vite\.config\.ts$/,
     ],
   },
+  {
+    order: 315,
+    command: 'node --test scripts/desktop/check-release-ci-runs.test.mjs scripts/desktop-release/check-release-full-checks.test.mjs',
+    reason: 'the arguments, run reading or waiting both release CI-verdict gates share changed',
+    matches: [/^scripts\/desktop-release\/release-run-gate\.mjs$/],
+  },
 ];
 
 export const directTests = {

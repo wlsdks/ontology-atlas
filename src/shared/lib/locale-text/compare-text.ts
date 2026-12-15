@@ -6,6 +6,6 @@ const ENGLISH_COLLATOR = new Intl.Collator('en');
  * before Latin and an English one after, so a list or a stored hash built from
  * the sorted values changed with the language the program was launched in.
  */
-export function compareText(left, right) {
+export function compareText(left: string, right: string): number {
   return ENGLISH_COLLATOR.compare(left, right);
 }

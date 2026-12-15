@@ -625,7 +625,14 @@
       "copyCommand": "复制命令",
       "askPushPrompt": "{hook} 在这个仓库中每次推送前运行。下面这些 CI 作业运行了它不运行的检查：\n{jobs}\n请逐一说明：这台电脑上的检查能否在推送前捕获同样的失败，如果能，怎么做；如果不能，为什么只能在 CI 中运行（其他系统、浏览器测试等）。请阅读它们调用的脚本；Atlas 不读取脚本。暂时不要修改任何内容。",
       "askJobPrompt": "{workflow} 中的 CI 作业“{job}”运行了以下内容，而这台电脑上没有任何钩子在推送前运行它们：\n{checks}\n文件中写的命令：\n{commands}\n请说明推送前的检查能否捕获这个作业捕获的问题，如果能，应在哪里运行。请阅读它调用的脚本；Atlas 不读取脚本。暂时不要修改任何内容。",
-      "verdictLead": "{mark}。"
+      "verdictLead": "{mark}。",
+      "columnCheck": "检查",
+      "columnCommand": "运行的命令",
+      "alsoInCi": "CI 也运行",
+      "alsoInCiYes": "CI 也会运行",
+      "alsoInCiNo": "只在这台电脑上运行",
+      "alsoInCiUnknown": "这是 Atlas 不读取的脚本，无法判断",
+      "alsoInCiJobs": "{jobs} 作业运行同样的检查。"
     },
     "push": {
       "title": "推送耗时",

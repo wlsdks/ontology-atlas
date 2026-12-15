@@ -31,7 +31,9 @@ export const rules = [
     matches: [
       /^scripts\/(?:docs-vault\/(?:build-docs-vault|generator\/[^/]+)|i18n\/build-messages|prepare-worktree|records\/new-record|worktree-materialization)\.(?:mjs|test\.mjs)$/,
       /^\.githooks\/post-(?:checkout|merge)$/,
-      /^scripts\/lib\/(?:records\/)?(?:record-ledgers|po-pilot-records|parse-frontmatter)\.(?:mjs|test\.mjs)$/,
+      /^scripts\/lib\/records\/(?:record-ledgers|po-pilot-records)\.(?:mjs|test\.mjs)$/,
+      // The frontmatter reader the build and the materialization fixtures copy.
+      /^src\/shared\/lib\/vault-document\/frontmatter-codec\.mjs$/,
     ],
   },
   {

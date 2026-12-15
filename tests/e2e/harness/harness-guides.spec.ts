@@ -5,6 +5,7 @@ import {
   installHarnessRuntime,
   mountHarnessVault,
 } from "../harness-tab-fixture";
+import { innerScrollers, scrollListToEnd } from "./harness-pane-scroll";
 
 /*
  * How each hook, script and copy is filed and judged (a command with no script, a Codex hook's
@@ -26,27 +27,12 @@ async function openSection(page: Page, view: string, { source, locale = "ko", vi
 const section = (page: Page, id: string) => page.locator(`[data-testid="harness-section"][data-harness-section="${id}"]`);
 const rows = (page: Page, id: string) => section(page, id).locator("[role=option]");
 
-/** Every element under the page scroller that scrolls on its own. */
-async function innerScrollers(page: Page): Promise<string[]> {
-  return page.getByTestId("harness-scroll").evaluate((root) =>
-    [...root.querySelectorAll<HTMLElement>("*")]
-      .filter((node) => {
-        const style = getComputedStyle(node);
-        return (
-          (/auto|scroll/.test(style.overflowY) && node.scrollHeight > node.clientHeight + 1) ||
-          (/auto|scroll/.test(style.overflowX) && node.scrollWidth > node.clientWidth + 1)
-        );
-      })
-      .map((node) => `${node.tagName.toLowerCase()}.${node.className.toString().slice(0, 80)}`),
-  );
-}
-
 test.describe("harness section tabs: files and statuses", () => {
-  test("a crowded repository scrolls as one page under a header that stays", async ({ page }) => {
+  test("a crowded repository scrolls its list pane under a header that stays", async ({ page }) => {
     await openSection(page, "guardrails", { source: CROWDED_SOURCE });
     await expect.poll(() => rows(page, "guardrails").count()).toBeGreaterThanOrEqual(21);
     expect(await innerScrollers(page)).toEqual([]);
-    await page.getByTestId("harness-scroll").evaluate((node) => node.scrollTo({ top: node.scrollHeight }));
+    await scrollListToEnd(page);
     await expect(rows(page, "guardrails").last()).toBeInViewport();
     await expect(page.getByTestId("harness-views")).toBeInViewport();
     expect(await page.evaluate(() => document.documentElement.scrollHeight), "the document itself scrolled").toBe(900);

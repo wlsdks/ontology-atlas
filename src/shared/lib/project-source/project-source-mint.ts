@@ -1,21 +1,27 @@
 /**
- * Minting a project source receipt, the pure half. No node imports, so the
- * browser workbench (`src/shared/lib/project-source/project-source-receipt.ts`) mints
- * byte-identical output to the Rust server's.
+ * Minting a project source receipt, the pure half that
+ * `project-source-receipt.ts` exposes: byte-identical output to the Rust
+ * server's (`src-tauri/crates/project-source/src/source_receipt.rs`).
  */
 
-export const PROJECT_SOURCE_RECEIPT_VERSION = 1;
+import type {
+  ProjectSourceProbe,
+  ProjectSourceReceipt,
+  ProjectSourceWitnessInput,
+} from './project-source-receipt';
 
-function normalizedRelativePath(value) {
+export const PROJECT_SOURCE_RECEIPT_VERSION = 1 as const;
+
+function normalizedRelativePath(value: unknown): string {
   return String(value ?? '').replaceAll('\\', '/').replace(/^\.\//, '').replace(/^\/+/, '');
 }
 
 /**
  * Every path a probe inventory supports: each file plus every ancestor folder,
- * so `path: src/features/x` counts when any file beneath exists. Minting and the
- * live re-check share it so they agree on "supported".
+ * so `path: src/features/x` counts when any file beneath exists. The Rust
+ * mint and live re-check use the same rule (`witness_inventory_paths`).
  */
-export function witnessInventoryPaths(probe) {
+function witnessInventoryPaths(probe: ProjectSourceProbe): Set<string> {
   const files = new Set(['.']);
   for (const sourcePath of probe?.files ?? []) {
     const normalized = normalizedRelativePath(sourcePath);
@@ -33,7 +39,13 @@ export function witnessInventoryPaths(probe) {
  * claims. `tests/contract/analysis/project-source-connect.contract.test.ts` pins the output to
  * the receipts the script server minted when its cases were recorded.
  */
-export function buildProjectSourceReceipt(input) {
+export function buildProjectSourceReceipt(input: {
+  projectSlug: string;
+  graphHash: string;
+  probe: ProjectSourceProbe;
+  witnesses: readonly ProjectSourceWitnessInput[];
+  measuredAt?: string;
+}): ProjectSourceReceipt {
   const files = witnessInventoryPaths(input.probe);
   const witnesses = (input.witnesses ?? []).map((candidate) => {
     const path = normalizedRelativePath(candidate.path);
@@ -41,9 +53,9 @@ export function buildProjectSourceReceipt(input) {
   });
   const missing = witnesses.filter((candidate) => !candidate.supported);
 
-  let status = 'verified_current';
-  let topGap = null;
-  let nextAction = { id: 'use_current_evidence' };
+  let status: ProjectSourceReceipt['status'] = 'verified_current';
+  let topGap: ProjectSourceReceipt['topGap'] = null;
+  let nextAction: ProjectSourceReceipt['nextAction'] = { id: 'use_current_evidence' };
   if (witnesses.length === 0) {
     status = 'needs_evidence';
     topGap = { id: 'source_role_evidence_missing' };

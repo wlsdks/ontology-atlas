@@ -16,6 +16,8 @@ const FIXTURE_ENV = Object.fromEntries(
   Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_")),
 ) as NodeJS.ProcessEnv;
 const HOOK = join(ROOT, ".githooks", "pre-commit");
+// The one `src/` file the docs-vault generator imports.
+const CODEC = join("src", "shared", "lib", "vault-document", "frontmatter-codec.mjs");
 const REFRESH_HOOKS = ["post-checkout", "post-merge"] as const;
 
 describe("pre-commit hook wiring", () => {
@@ -79,6 +81,7 @@ describe("pre-commit hook wiring", () => {
       cpSync(join(ROOT, "scripts", "docs-vault", "build-docs-vault.mjs"), join(repo, "scripts", "docs-vault", "build-docs-vault.mjs"));
       cpSync(join(ROOT, "scripts", "docs-vault", "generator"), join(repo, "scripts", "docs-vault", "generator"), { recursive: true });
       cpSync(join(ROOT, "scripts", "lib"), join(repo, "scripts", "lib"), { recursive: true });
+      cpSync(join(ROOT, CODEC), join(repo, CODEC));
       execFileSync("git", ["init", "-q"], { cwd: repo, env: FIXTURE_ENV });
       execFileSync("git", ["config", "maintenance.auto", "false"], { cwd: repo, env: FIXTURE_ENV });
       execFileSync("git", ["config", "user.name", "Atlas Test"], { cwd: repo, env: FIXTURE_ENV });

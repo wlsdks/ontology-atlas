@@ -1,5 +1,5 @@
 /**
- * The app (`src/shared/lib/project-source/project-source-graph-hash.mjs`) and the MCP server
+ * The app (`src/shared/lib/project-source/project-source-graph-hash.ts`) and the MCP server
  * (`src-tauri/crates/project-source/src/project_graph_hash.rs`) each hash a project and compare the
  * hash with receipts the other wrote, so one unequal hash reads as a changed ontology forever. Both
  * run `tests/fixtures/project-graph-hash-cases.json`; the Rust side in
@@ -11,7 +11,7 @@ import { describe, expect, it } from "vitest";
 
 import CASES from "../../fixtures/project-graph-hash-cases.json";
 import { buildMdEntry } from "@/entities/docs-vault/lib/local-manifest/md-entry";
-import { buildProjectSourceGraphHash } from "@/shared/lib/project-source/project-source-graph-hash.mjs";
+import { buildProjectSourceGraphHash } from "@/shared/lib/project-source/project-source-graph-hash";
 
 function documentsOf(testCase: (typeof CASES)[number]) {
   return testCase.documents.map((document) => {

@@ -6,6 +6,7 @@ use super::super::client::{
 use super::super::protocol::{encode_reply, encode_vectors, Reply, MAX_ANSWER_BYTES};
 use super::fake_worker::{vector_of, Log, ScriptedLaunch, ThreadLaunch, DIMENSIONS};
 use super::*;
+use crate::llm::embed::turn_wait;
 
 fn plan(passages: usize, chars: usize) -> BuildPlan {
     BuildPlan {
@@ -399,6 +400,49 @@ fn a_question_takes_the_turn_before_a_waiting_build_batch() {
     });
     // The question, then the second build's start and its batch.
     assert_eq!(*model.turns.lock().unwrap(), [true, false, false]);
+    fs::remove_dir_all(&vault).ok();
+}
+
+/// Long enough for a wait that polls to look again many times; a wait on the turn signal looks
+/// again only after a ring. The signal is process-wide, so other tests' rings loosen the bound:
+/// a ratchet against polling, exact only when this test runs alone.
+const OBSERVED: Duration = Duration::from_millis(200);
+
+#[test]
+fn a_question_waiting_behind_a_batch_looks_again_only_when_a_turn_changes() {
+    let (model, log, gate) = fake();
+    let vault = temp_dir("question-looks-vault");
+    std::thread::scope(|scope| {
+        let holding = scope.spawn(|| {
+            let mut session = Embedder::start_build(&model, &vault, plan(1, 10)).unwrap();
+            session.embed_batch(&["gate"]).map(|_| ())
+        });
+        wait_until("the batch in the worker", || {
+            !log.texts.lock().unwrap().is_empty()
+        });
+        let rings_before = turn_wait::rings();
+        let (answered_tx, answered_rx) = std::sync::mpsc::channel();
+        let (model, vault) = (&model, &vault);
+        let question = scope.spawn(move || {
+            let answer = Embedder::embed_query(model, vault, "의미").map(|_| ());
+            let _ = answered_tx.send(());
+            (answer, turn_wait::looks_on_this_thread())
+        });
+        wait_until("the question waiting", || model.questions_waiting() == 1);
+        assert!(
+            answered_rx.recv_timeout(OBSERVED).is_err(),
+            "the question took the turn the batch still held"
+        );
+        gate.open();
+        holding.join().unwrap().unwrap();
+        let (answer, looks) = question.join().unwrap();
+        let rings = turn_wait::rings() - rings_before;
+        assert_eq!(answer, Ok(()));
+        assert!(
+            looks <= rings + 1,
+            "the question looked {looks} times for {rings} rings while it waited"
+        );
+    });
     fs::remove_dir_all(&vault).ok();
 }
 
