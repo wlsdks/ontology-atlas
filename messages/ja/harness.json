@@ -626,6 +626,42 @@
       "askPushPrompt": "{hook}はこのリポジトリでプッシュのたびに実行されます。次のCIジョブは、このフックが実行しない検査を実行します：\n{jobs}\nそれぞれについて、このコンピューターの検査が同じ失敗をプッシュ前に捕まえられるか、できるならその方法を、できないならなぜCIでしか実行できないのか（別のOS、ブラウザーテストなど）を教えてください。ジョブが呼び出すスクリプトを読んでください。Atlasはスクリプトを読みません。まだ何も変更しないでください。",
       "askJobPrompt": "{workflow}のCIジョブ「{job}」は次を実行しますが、このコンピューターのどのフックもプッシュ前には実行しません：\n{checks}\nファイルに書かれたコマンド：\n{commands}\nこのジョブが捕まえるものをプッシュ前の検査で捕まえられるか、できるならどこで実行するかを教えてください。ジョブが呼び出すスクリプトを読んでください。Atlasはスクリプトを読みません。まだ何も変更しないでください。",
       "verdictLead": "{mark}。"
+    },
+    "push": {
+      "title": "プッシュ時間",
+      "columnLast": "前回のプッシュ（{branches}）、{when}",
+      "columnLastNoBranch": "前回のプッシュ、{when}",
+      "branchMore": "{branch}ほか{count}件",
+      "columnRange": "最近の成功の範囲",
+      "withinBudget": "{time} · 目標{budget}",
+      "whole": "プッシュ全体",
+      "time": {
+        "seconds": "{seconds}秒",
+        "minutes": "{minutes}分{seconds, plural, =0 {} other {#秒}}",
+        "underOne": "1秒未満"
+      },
+      "range": "{low}–{high}",
+      "rangeOne": "{place, select, last {成功1回} other {{time} · 成功1回}}",
+      "rangeZero": "まだ成功なし",
+      "status": {
+        "failed": "失敗 · {time}",
+        "skipped": "{cause, select, proven {スキップ · 同じ内容で成功済み} missing {スキップ · このコンピューターにツールなし} other {スキップ}}",
+        "notRun": "未実行"
+      },
+      "overBudget": "{time} · 目標{budget}超過",
+      "none": "まだプッシュ時間がありません。エージェントに頼むと、{hook}がこのリポジトリのGitフォルダーに記録するようにできます。Atlasはそのファイルを読むだけです。",
+      "askRecord": "プッシュ時間を記録するようエージェントに頼む",
+      "noGitFolder": "プッシュ時間はリポジトリの一番上のフォルダーから読みます。そのフォルダーにハーネスを接続すると表示されます。",
+      "unreadable": "このリポジトリのGitフォルダーにある{file}を読めませんでした。削除してもう一度プッシュすると、{hook}が新しく記録します。",
+      "recent": {
+        "title": "最近のプッシュ",
+        "open": "最近のプッシュ{count}件",
+        "skipped": "スキップ：{lanes}",
+        "lane": "{cause, select, proven {{lane}（成功済み）} missing {{lane}（ツールなし）} other {{lane}}}",
+        "noLanes": "何も実行されず"
+      },
+      "source": "{hook}がこのリポジトリのGitフォルダーに書く{file}から読みました。Atlasは読むだけです。",
+      "askRecordPrompt": "このリポジトリの{hook}が、プッシュごとにかかった時間を記録するようにしてください。AtlasがHarness › 検証 › プッシュで表示できるようにするためです。\n`git rev-parse --git-common-dir` が示すフォルダーのatlas-push-times.tsvに追記してください。形式1：1行に1件、フィールドはタブ1つで区切ります。\nlane{tab}名前{tab}pass|fail|skip{tab}秒[{tab}理由]\npush{tab}終了時刻（Unix秒）{tab}pass|fail{tab}フック全体にかかった秒{tab}ブランチ[{tab}目標秒]\n- フックが実行またはスキップした検査ごとにlane行を1つ書いてください。スキップした場合、理由はproven（同じ内容で以前に成功）かmissing（ツールがインストールされていない）で、それ以外は省いてください。\n- ブランチは、このプッシュが更新するリモートブランチ名です。refs/heads/ を付けず、スペースで区切って5つまで書き、ない場合は - と書いてください。\n- 1回のプッシュのlane行とpush行は、フックの終了時に1回でまとめて追記してください。何も実行しなかったプッシュはpush行だけを書き、中断されたプッシュは何も書きません。\n- ファイルが1,200行を超えたら、一時ファイルと名前の変更で最後の1,000行だけを残してください。\n- 記録のせいでプッシュが失敗したり遅くなったりしてはいけません。エラーはすべて無視してください。\nコミットする前に、変更内容を見せてください。"
     }
   },
   "info": {

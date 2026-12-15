@@ -45,6 +45,12 @@ const TITLE_CLEAR_SEPARATIONS = 6;
  * still ends inside the room is taken, so a spread never enlarges its cluster's footprint.
  */
 const STAR_ROOM_SHARES = [1, 0.9, 0.8, 0.7, 0.6, 0.5, 0.4];
+/**
+ * How far past its room, as a share of it, a star scaled to that room still ends inside it. The
+ * scaled star ends a rounding error either side of the room, and the side follows the last bit of a
+ * cosine, which JavaScript engines and Rust's `libm` round differently.
+ */
+const ROOM_ROUNDING = 1e-9;
 
 /** The angle step, in radians, at which a fan looks for the first bearing clear of a title. */
 const FAN_STEP = Math.PI / 90;
@@ -297,7 +303,8 @@ function layoutCluster(
       scaleStarTo(movable, reach, room * share);
       for (const m of movable) m.r = Math.max(m.r, memberClearance);
       clearTitle();
-      taken = starReach(movable, reach) <= room;
+      // The star was just scaled to end at `room`: without the slack, rounding decides this.
+      taken = starReach(movable, reach) <= room * (1 + ROOM_ROUNDING);
       if (taken) break;
     }
     if (!taken) restore(settled);

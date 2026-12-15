@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import "../../atlas-map-probe";
 import { installDesktopRailRuntime } from "../../desktop-rail-arrival-harness";
-import { waitForMapStill } from "../../settle";
+import { waitForAnimationsDone, waitForMapStill } from "../../settle";
 import { elementsByContainer } from "./domain-star";
 import type { Box, DialProbe } from "../../../../src/widgets/ontology-map/dial/dial-shapes";
 
@@ -318,6 +318,8 @@ test("no map name is drawn under the key, the explorer, the detail panel, the ga
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.setViewportSize({ width: 1512, height: 949 });
   await openVault(page);
+  // Names yield to the key from the frame after its fade-in ends at the latest.
+  await waitForAnimationsDone(page.getByTestId("map-legend"));
   const box = (await page.getByTestId("ontology-map-canvas").boundingBox())!;
   const { key, explorer, tools } = await chromeBoxes(page);
   expect(key, "the key shows below the map").not.toBeNull();

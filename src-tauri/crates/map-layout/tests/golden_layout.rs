@@ -20,7 +20,7 @@ mod golden_input;
 use golden_input::{read_case, Case, CASES};
 
 /// The commit whose unchanged `flat-graph/{layout,separate,seed}.ts` wrote every golden.
-const WRITTEN_AT: &str = "ee98425595a230255d100bbefaa14f01c6969f2e";
+const WRITTEN_AT: &str = "442c642e720c803d0dec56f99e7b04b4de8d83ae";
 
 /// Criterion 3: displacement in median nearest-neighbour distances.
 const MAX_P95: f64 = 0.5;
@@ -707,4 +707,123 @@ fn the_same_input_gives_the_same_bytes_every_run_and_on_one_or_six_threads() {
             .collect();
         assert_eq!(footprints, again, "{name}: cluster footprints");
     }
+}
+
+/// The storefront sample at four `/sample` window sizes: the request bytes the sample writer sent
+/// and the TypeScript layout's reply in Node (`tests/fixtures/flat-layout-sample-frames/`), which
+/// the parity test (`flat-layout-parity.test.ts`) keeps equal to today's TypeScript layout.
+macro_rules! sample_frame {
+    ($name:literal) => {
+        (
+            $name,
+            include_bytes!(concat!(
+                "../../../../tests/fixtures/flat-layout-sample-frames/",
+                $name,
+                ".request.bin"
+            ))
+            .as_slice(),
+            include_str!(concat!(
+                "../../../../tests/fixtures/flat-layout-sample-frames/",
+                $name,
+                ".json"
+            )),
+        )
+    };
+}
+
+#[derive(serde::Deserialize)]
+struct SampleFrame {
+    typescript: SampleReply,
+}
+
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct SampleReply {
+    compact_titles: bool,
+    fitted_at: SampleFitted,
+    positions: Vec<(String, f64, f64)>,
+}
+
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct SampleFitted {
+    world_per_px: f64,
+    member_world_per_px: f64,
+}
+
+/// One sample frame through the wire's decoder and the layout, against the TypeScript reply at
+/// the tight bound, in median nearest-neighbour distances of the TypeScript picture.
+fn check_sample_frame((name, request_bytes, reply): (&str, &[u8], &str)) {
+    let (request, _) = map_layout::wire::decode_request(request_bytes).unwrap();
+    let layout = layout_flat_graph(
+        &request.model,
+        &request.order,
+        &request.tokens,
+        request.pins.as_ref(),
+        request.frame.as_ref(),
+        POOL_THREADS,
+    );
+    let typescript: SampleFrame = serde_json::from_str(reply).unwrap();
+    let typescript = typescript.typescript;
+    let ids: Vec<&str> = layout.positions.iter().map(|(id, _)| id.as_str()).collect();
+    let expected: Vec<&str> = typescript
+        .positions
+        .iter()
+        .map(|(id, _, _)| id.as_str())
+        .collect();
+    assert_eq!(ids, expected, "{name}: other concepts, or another order");
+    let golden: Vec<Point> = typescript
+        .positions
+        .iter()
+        .map(|&(_, x, y)| Point { x, y })
+        .collect();
+    let rust: Vec<Point> = layout.positions.iter().map(|&(_, p)| p).collect();
+    let unit = median_nearest_neighbour(&golden);
+    let moved = displacement(&golden, &rust, unit);
+    let fitted = layout.fitted_at.unwrap();
+    println!(
+        "{name}: {} concepts, fitted at {} / {} (TypeScript {} / {}), compact titles {}; displacement p95 {:.3e}, largest {:.3e}",
+        rust.len(),
+        fitted.world_per_px,
+        fitted.member_world_per_px,
+        typescript.fitted_at.world_per_px,
+        typescript.fitted_at.member_world_per_px,
+        layout.compact_titles,
+        moved.p95,
+        moved.largest
+    );
+    assert_eq!(
+        layout.compact_titles, typescript.compact_titles,
+        "{name}: the fit chose other titles"
+    );
+    assert!(
+        moved.p95 <= TIGHT_P95,
+        "{name}: p95 displacement {} over {TIGHT_P95}",
+        moved.p95
+    );
+    assert!(
+        moved.largest <= TIGHT_LARGEST,
+        "{name}: largest displacement {} over {TIGHT_LARGEST}",
+        moved.largest
+    );
+}
+
+#[test]
+fn the_sample_at_1366x768_settles_as_the_typescript_layout_did() {
+    check_sample_frame(sample_frame!("en-1366x768"));
+}
+
+#[test]
+fn the_sample_at_1024x768_settles_as_the_typescript_layout_did() {
+    check_sample_frame(sample_frame!("en-1024x768"));
+}
+
+#[test]
+fn the_sample_at_1470x956_settles_as_the_typescript_layout_did() {
+    check_sample_frame(sample_frame!("en-1470x956"));
+}
+
+#[test]
+fn the_sample_at_768x1024_settles_as_the_typescript_layout_did() {
+    check_sample_frame(sample_frame!("en-768x1024"));
 }

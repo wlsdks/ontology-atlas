@@ -1,15 +1,18 @@
 //! Agent settings files from every scope: User, Project, Local, Managed and System, plus files the
 //! person picked. Fixed names only, never a folder listing and never a path the page sends; each
-//! file is reduced to the fields `parse.rs` names before anything is returned.
+//! file is reduced to the fields `parse.rs` names before anything is returned. The same read carries
+//! the repository's push-times record (`push_times.rs`).
 
 mod git;
 mod open;
 mod parse;
 mod paths;
 mod picked;
+mod push_times;
 #[cfg(test)]
 mod tests;
 
+use crate::harness_improve::contract::SystemConfigFs;
 use crate::harness_source::authorized_source_root;
 use open::{read_settings_below, OpenFailure};
 use parse::{
@@ -86,6 +89,8 @@ pub(crate) struct HarnessScopes {
     worktree: WorktreeFacts,
     /// Git's view of the Local file Claude Code reads; `None` outside a work tree.
     local_file_git: Option<git::LocalFileGit>,
+    /// `atlas-push-times.tsv` in the repository's common Git folder, for Checks › Push.
+    push_times: push_times::PushTimes,
 }
 
 /// The machine the app runs on; tests point the system folders at a scratch folder.
@@ -310,6 +315,7 @@ pub(super) fn read_scopes(host: &Host, repository: &Path, picked: &[PickedFile])
             unused_local_file,
         },
         local_file_git: git::local_file_git(local_base),
+        push_times: push_times::read_push_times(&SystemConfigFs, repository),
     }
 }
 

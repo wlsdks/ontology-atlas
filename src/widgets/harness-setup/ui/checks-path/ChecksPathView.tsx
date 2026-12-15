@@ -1,6 +1,7 @@
 import { useMemo, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
 
 import type { HarnessReport } from '@/entities/agent-files';
+import type { ScopePushTimes } from '@/shared/lib/harness-scopes/tauri-harness-scopes';
 import { hostPlatform } from '@/shared/lib/desktop-shell/shared-keyring';
 import { useSwapHeight } from '@/shared/lib/render-timing/use-presence';
 import { CloseButton, Dialog, DialogBody, EmptyState } from '@/shared/ui';
@@ -8,9 +9,11 @@ import { CloseButton, Dialog, DialogBody, EmptyState } from '@/shared/ui';
 import { buildChecksPath } from '../../model/checks-path/build-checks-path';
 import { checksPathInput } from '../../model/checks-path/checks-path-input';
 import type { JobRow, PathStageId } from '../../model/checks-path/checks-path-types';
+import { pushTimesState, withPushRecord } from '../../model/checks-path/push-times';
 import { moveInPane } from '../HarnessItemList';
-import { askJobPrompt, askPushPrompt } from './checks-ask-prompt';
+import { askJobPrompt, askPushPrompt, askRecordPrompt } from './checks-ask-prompt';
 import { ChecksDetail } from './ChecksDetail';
+import { ChecksPushTimes } from './ChecksPushTimes';
 import { ChecksPathBand, STAGE_PANEL_ID, stageTabId } from './ChecksPathBand';
 import { ChecksStageList } from './ChecksStageList';
 import { drawnRows } from './stage-rows';
@@ -72,6 +75,7 @@ export function ChecksPathView({
   stage,
   onStage,
   onAskAgent,
+  pushTimesRead,
   say,
 }: {
   report: HarnessReport;
@@ -85,10 +89,14 @@ export function ChecksPathView({
   stage: PathStageId | null;
   onStage: (id: PathStageId) => void;
   onAskAgent: ((prompt: string) => void) | null;
+  /** The push-times record the settings read carried; absent draws no Push times. */
+  pushTimesRead?: ScopePushTimes | null;
   say: Say;
 }) {
   const input = useMemo(() => checksPathInput(report, { editCount: edit.count, platform: hostPlatform() }), [report, edit.count]);
-  const path = useMemo(() => buildChecksPath(input), [input]);
+  const pushTimes = useMemo(() => pushTimesState(pushTimesRead), [pushTimesRead]);
+  const recorded = pushTimes.state === 'read' || pushTimes.state === 'unreadable';
+  const path = useMemo(() => withPushRecord(buildChecksPath(input), recorded), [input, recorded]);
   const { host } = input;
   const names = path.checkNames;
   const selected = stage ?? path.initialStage;
@@ -110,6 +118,9 @@ export function ChecksPathView({
   const askPrompt = row?.kind === 'job' ? askJobPrompt(row as JobRow, say) : null;
   const pushPrompt = selected === 'push' ? askPushPrompt(path, say) : null;
   const pushAsk = pushPrompt !== null && onAskAgent !== null ? () => onAskAgent(pushPrompt) : null;
+  const hookRow = path.stages.find((entry) => entry.id === 'push')?.groups.find((group) => group.id === 'hook')?.rows[0];
+  const hookPath = hookRow?.kind === 'hook' ? hookRow.path : null;
+  const askRecord = onAskAgent !== null ? () => onAskAgent(askRecordPrompt(hookPath, say)) : null;
   /*
    * A row's own click picks it (the stage list's or the shared hook list's select callback); this
    * opens its detail. Focus moves to the row first, so the dialog returns it there on close.
@@ -186,6 +197,7 @@ export function ChecksPathView({
                 hasCi={path.hasCi}
                 programs={path.programs}
                 onAskPush={pushAsk}
+                pushTimes={selected === 'push' ? <ChecksPushTimes state={pushTimes} hookPath={hookPath} onAskRecord={askRecord} say={say} /> : null}
                 say={say}
               />
             </div>

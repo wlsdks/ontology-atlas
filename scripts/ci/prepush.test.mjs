@@ -1,19 +1,20 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { existsSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync, copyFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync, copyFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 
 import { contentTree, proofFile, recordProof, treeOf } from '../lib/ci/focused-checks-proof.mjs';
 import { rules as DOCS_RULES } from '../lib/check-rules/docs.mjs';
 import { createTestReach } from '../lib/import-graph/test-reach.mjs';
 import { fastCheckPlan, selectNodeTestFiles } from '../lib/prepush/fast-checks.mjs';
+import { PUSH_TIMES_NAME } from '../lib/prepush/push-times-record.mjs';
 import { prepushUnitCommand } from './prepush-unit-plan.mjs';
 
 const BASE = 'a'.repeat(40);
 
-function writeNodeShim(bin, { unitCommand = null, proof = true } = {}) {
+function writeNodeShim(bin, { unitCommand = null, proof = true, record = true } = {}) {
   writeFileSync(join(bin, '../.git/info/exclude'), '/scripts/quality/source-language/source-paths.mjs\n/scripts/lib/ci/focused-checks-proof.mjs\n');
   const root = new URL('../..', import.meta.url).pathname;
   const quote = (value) => `'${value.replaceAll("'", `'"'"'`)}'`;
@@ -22,7 +23,8 @@ function writeNodeShim(bin, { unitCommand = null, proof = true } = {}) {
     ? `shift; exec ${realNode} ${quote(`${root}scripts/ci/prepush-unit-plan.mjs`)} "$@"`
     : `printf '%s\\n' ${quote(unitCommand)}`;
   const proofRun = proof ? `shift; exec ${realNode} ${quote(`${root}scripts/lib/ci/focused-checks-proof.mjs`)} "$@"` : 'exit 1';
-  writeFileSync(join(bin, 'node'), `#!/bin/sh\ncase "$1" in\n  --input-type=module) exec ${realNode} "$@" ;;\n  scripts/lib/prepush/fast-checks.mjs) shift; exec ${realNode} ${quote(`${root}scripts/lib/prepush/fast-checks.mjs`)} "$@" ;;\n  scripts/ci/prepush-unit-plan.mjs) ${unit} ;;\n  scripts/lib/ci/focused-checks-proof.mjs) ${proofRun} ;;\nesac\nexit 0\n`, { mode: 0o755 });
+  const recordRun = record ? `shift; exec ${realNode} ${quote(`${root}scripts/ci/prepush-times-record.mjs`)} "$@"` : 'exit 0';
+  writeFileSync(join(bin, 'node'), `#!/bin/sh\ncase "$1" in\n  --input-type=module) exec ${realNode} "$@" ;;\n  scripts/lib/prepush/fast-checks.mjs) shift; exec ${realNode} ${quote(`${root}scripts/lib/prepush/fast-checks.mjs`)} "$@" ;;\n  scripts/ci/prepush-unit-plan.mjs) ${unit} ;;\n  scripts/lib/ci/focused-checks-proof.mjs) ${proofRun} ;;\n  scripts/ci/prepush-times-record.mjs) ${recordRun} ;;\nesac\nexit 0\n`, { mode: 0o755 });
 }
 
 function hookFixture(t, changes) {
@@ -42,7 +44,7 @@ function hookFixture(t, changes) {
   const head = git('rev-parse', 'HEAD');
   const bin = join(cwd, 'bin'); mkdirSync(bin);
   const log = join(cwd, 'commands.jsonl');
-  writeFileSync(join(bin, 'pnpm'), `#!${process.execPath}\nconst fs = require('node:fs');\nconst args = process.argv.slice(2);\nfs.appendFileSync(${JSON.stringify(log)}, JSON.stringify(args) + '\\n');\nprocess.exit(args.includes(process.env.FAIL_ARGUMENT) ? 7 : 0);\n`, { mode: 0o755 });
+  writeFileSync(join(bin, 'pnpm'), `#!${process.execPath}\nconst fs = require('node:fs');\nconst args = process.argv.slice(2);\nfs.appendFileSync(${JSON.stringify(log)}, JSON.stringify(args) + '\\n');\nconst hold = process.env.HOLD_LANE;\nif (hold) { fs.writeFileSync(hold + '.held', ''); const cell = new Int32Array(new SharedArrayBuffer(4)); while (!fs.existsSync(hold + '.release')) Atomics.wait(cell, 0, 0, 20); }\nprocess.exit(args.includes(process.env.FAIL_ARGUMENT) ? 7 : 0);\n`, { mode: 0o755 });
   writeNodeShim(bin);
   put('scripts/quality/source-language/source-paths.mjs', readFileSync(new URL('../quality/source-language/source-paths.mjs', import.meta.url), 'utf8'));
   const run = ({ input = `refs/heads/test ${head} refs/heads/test ${base}\n`, env = {} } = {}) =>
@@ -50,7 +52,24 @@ function hookFixture(t, changes) {
       cwd, encoding: 'utf8', input, env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, ...env },
     });
   const commands = () => existsSync(log) ? readFileSync(log, 'utf8').trim().split('\n').map(JSON.parse) : [];
-  return { cwd, base, head, git, put, run, commands };
+  const record = () => {
+    const path = join(cwd, '.git', PUSH_TIMES_NAME);
+    return existsSync(path) ? readFileSync(path, 'utf8') : '';
+  };
+  return { cwd, base, head, bin, git, put, run, commands, record };
+}
+
+/** The record's lines as fields, with each measured time (a push's end, any seconds) as `N`. */
+function recordedLines(text) {
+  return text.split('\n').filter(Boolean).map((line) => {
+    const fields = line.split('\t');
+    const measured = fields[0] === 'push' ? [1, 3] : [3];
+    for (const index of measured) {
+      assert.match(fields[index], /^\d+$/, line);
+      fields[index] = 'N';
+    }
+    return fields;
+  });
 }
 
 test('the hook refuses a different pushed commit and accepts a tag for HEAD', (t) => {
@@ -76,6 +95,7 @@ test('tracked edits block new hook evidence while deletion-only pushes do nothin
   const deletion = fixture.run({ input: `refs/heads/test ${'0'.repeat(40)} refs/heads/test ${fixture.head}\n` });
   assert.equal(deletion.status, 0, deletion.stdout + deletion.stderr);
   assert.deepEqual(fixture.commands(), []);
+  assert.equal(fixture.record(), '', 'a refused or deletion-only push records nothing');
 });
 
 test('untracked source cannot mask a missing committed import, while ignored output stays local', (t) => {
@@ -352,3 +372,123 @@ test('planner CLI exits nonzero when the exact Git scope cannot be read', () => 
     assert.match(withProof.stdout,/unit: every change since the merge base passed/); assert.doesNotMatch(withProof.stdout,/Running .*\bunit\b/);
   } finally {rmSync(cwd,{recursive:true,force:true});}
  });
+
+const SCRIPT_TEST = { 'scripts/probe.test.mjs': "import test from 'node:test'; test('probe', () => {});\n" };
+
+test('a passing push records each lane, then a push line naming its branch and budget; a failed lane fails both', (t) => {
+  const fixture = hookFixture(t, SCRIPT_TEST);
+  const green = fixture.run();
+  assert.equal(green.status, 0, green.stdout + green.stderr);
+  const lanes = [['lane', 'typecheck', 'pass', 'N'], ['lane', 'lint', 'pass', 'N'], ['lane', 'scripts', 'pass', 'N']];
+  assert.deepEqual(recordedLines(fixture.record()), [...lanes, ['push', 'N', 'pass', 'N', 'test', '90']]);
+  const red = fixture.run({ env: { FAIL_ARGUMENT: 'eslint' } });
+  assert.equal(red.status, 1, red.stdout + red.stderr);
+  assert.deepEqual(recordedLines(fixture.record()).slice(4), [
+    lanes[0], ['lane', 'lint', 'fail', 'N'], lanes[2], ['push', 'N', 'fail', 'N', 'test', '90'],
+  ]);
+});
+
+test('a push that selects no lane records only its push line, with the branches it updates', (t) => {
+  const fixture = hookFixture(t, { 'README.md': 'changed\n' });
+  fixture.git('tag', 'probe-tag');
+  const zero = '0'.repeat(40);
+  const refs = [
+    `HEAD ${fixture.head} refs/heads/detached ${fixture.base}`,
+    `refs/heads/test ${fixture.head} refs/heads/test ${fixture.base}`,
+    `refs/tags/probe-tag ${fixture.head} refs/tags/probe-tag ${zero}`,
+    `(delete) ${zero} refs/heads/old ${fixture.base}`,
+  ];
+  const many = Array.from({ length: 7 }, (_, index) => `refs/heads/b${index} ${fixture.head} refs/heads/b${index} ${zero}`);
+  for (const input of [refs, refs.slice(2), many]) {
+    const result = fixture.run({ input: `${input.join('\n')}\n` });
+    assert.equal(result.status, 0, result.stdout + result.stderr);
+    assert.match(result.stdout, /No type, lint, unit, script or crate lane matches/);
+  }
+  assert.deepEqual(recordedLines(fixture.record()), [
+    ['push', 'N', 'pass', 'N', 'detached test', '90'],
+    ['push', 'N', 'pass', 'N', '-', '90'],
+    ['push', 'N', 'pass', 'N', 'b0 b1 b2 b3 b4', '90'],
+  ]);
+});
+
+const CRATE_MANIFEST = { 'src-tauri/crates/probe/Cargo.toml': '[package]\nname = "probe"\n' };
+
+test('a crate-boundary skip for want of cargo records its cause', (t) => {
+  const fixture = hookFixture(t, CRATE_MANIFEST);
+  const path = [fixture.bin, ...process.env.PATH.split(':').filter((dir) => dir && !existsSync(join(dir, 'cargo')))].join(':');
+  const result = fixture.run({ env: { PATH: path } });
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  assert.match(result.stdout, /crates: cargo is not installed here/);
+  assert.deepEqual(recordedLines(fixture.record()), [['lane', 'crates', 'skip', 'N', 'missing'], ['push', 'N', 'pass', 'N', 'test', '90']]);
+});
+
+test('the unit and crate-boundary lanes a proof covers record a proven skip', (t) => {
+  const cwd = mkdtempSync(join(tmpdir(), 'atlas-hook-proven-'));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  const git = (...args) => execFileSync('git', args, { cwd, stdio: 'pipe', encoding: 'utf8' }).trim();
+  git('init'); git('config', 'user.email', 'test@example.com'); git('config', 'user.name', 'Test');
+  mkdirSync(join(cwd, 'src')); writeFileSync(join(cwd, 'src/a.ts'), 'export const a = 1;\n'); git('add', '.'); git('commit', '-m', 'base');
+  git('update-ref', 'refs/remotes/origin/main', 'HEAD');
+  const base = treeOf('HEAD', { cwd });
+  writeFileSync(join(cwd, 'src/a.ts'), 'export const a = 2;\n');
+  mkdirSync(join(cwd, 'src-tauri/crates/probe'), { recursive: true });
+  writeFileSync(join(cwd, 'src-tauri/crates/probe/Cargo.toml'), CRATE_MANIFEST['src-tauri/crates/probe/Cargo.toml']);
+  const content = contentTree({ cwd });
+  git('add', '.'); git('commit', '-m', 'change');
+  const bin = join(cwd, 'bin'); mkdirSync(bin);
+  writeFileSync(join(bin, 'pnpm'), '#!/bin/sh\nexit 0\n', { mode: 0o755 });
+  writeFileSync(join(bin, 'cargo'), '#!/bin/sh\nexit 0\n', { mode: 0o755 });
+  mkdirSync(join(cwd, 'scripts/lib/ci'), { recursive: true });
+  copyFileSync(new URL('../lib/ci/focused-checks-proof.mjs', import.meta.url), join(cwd, 'scripts/lib/ci/focused-checks-proof.mjs'));
+  writeNodeShim(bin, { unitCommand: 'pnpm exec vitest run src/a.test.ts' });
+  recordProof({ from: base, to: content, file: proofFile({ cwd }) });
+  const hook = new URL('../../.githooks/pre-push', import.meta.url).pathname;
+  const result = spawnSync('sh', [hook], { cwd, encoding: 'utf8', input: `refs/heads/test ${git('rev-parse', 'HEAD')} refs/heads/test ${BASE}\n`, env: { ...process.env, PATH: `${bin}:${process.env.PATH}` } });
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  assert.deepEqual(recordedLines(readFileSync(join(cwd, '.git', PUSH_TIMES_NAME), 'utf8')), [
+    ['lane', 'typecheck', 'pass', 'N'],
+    ['lane', 'lint', 'pass', 'N'],
+    ['lane', 'unit', 'skip', 'N', 'proven'],
+    ['lane', 'crates', 'skip', 'N', 'proven'],
+    ['push', 'N', 'pass', 'N', 'test', '90'],
+  ]);
+});
+
+/** The hook's output with each printed duration and the slowest lane masked, so two runs compare. */
+const sameRun = (result) => [result.status, result.stdout.replace(/\d+s\b/g, 'Ns').replace(/slowest '[^']*'/, 'slowest'), result.stderr];
+
+test('a record that cannot be written leaves the hook\'s exit code and output unchanged', (t) => {
+  for (const [changes, env] of [[SCRIPT_TEST, {}], [SCRIPT_TEST, { FAIL_ARGUMENT: 'eslint' }], [{ 'README.md': 'changed\n' }, {}]]) {
+    const fixture = hookFixture(t, changes);
+    writeNodeShim(fixture.bin, { record: false });
+    const unrecorded = sameRun(fixture.run({ env }));
+    writeNodeShim(fixture.bin);
+    const gitDir = join(fixture.cwd, '.git');
+    mkdirSync(join(gitDir, PUSH_TIMES_NAME));
+    assert.deepEqual(sameRun(fixture.run({ env })), unrecorded, 'a folder at the record\'s name');
+    rmSync(join(gitDir, PUSH_TIMES_NAME), { recursive: true });
+    chmodSync(gitDir, 0o555);
+    try {
+      assert.deepEqual(sameRun(fixture.run({ env })), unrecorded, 'a read-only Git folder');
+    } finally { chmodSync(gitDir, 0o755); }
+  }
+});
+
+test('an interrupted push records nothing', async (t) => {
+  const fixture = hookFixture(t, SCRIPT_TEST);
+  const hold = join(fixture.cwd, 'lane');
+  const hook = spawn('sh', [new URL('../../.githooks/pre-push', import.meta.url).pathname], {
+    cwd: fixture.cwd, env: { ...process.env, PATH: `${fixture.bin}:${process.env.PATH}`, HOLD_LANE: hold },
+  });
+  const closed = new Promise((resolve) => hook.on('close', resolve));
+  hook.stdin.end(`refs/heads/test ${fixture.head} refs/heads/test ${fixture.base}\n`);
+  let stdout = '';
+  await new Promise((resolve) => hook.stdout.on('data', (chunk) => {
+    stdout += chunk;
+    if (/Running \d+ lanes/.test(stdout)) resolve();
+  }));
+  hook.kill('SIGINT');
+  writeFileSync(`${hold}.release`, '');
+  await closed;
+  assert.equal(fixture.record(), '');
+});

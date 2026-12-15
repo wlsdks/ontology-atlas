@@ -1,13 +1,14 @@
-import { useId, type KeyboardEvent, type ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 import { useFormatter, useLocale } from 'use-intl';
 
 import type { HarnessImproveProposal } from '@/shared/lib/harness-improve/tauri-harness-improve';
 import { cn } from '@/shared/lib/cn';
 import { RowButton } from '@/shared/ui';
 import { RangeMark, ShareBar, shareFraction } from '@/shared/ui/measure';
+import { moveInPane } from '@/widgets/harness-setup';
 
 import { formatCount, formatFigure, formatMinutes, formatShare, formatTokens } from '../../lib/improve-format';
-import { axisLabels, boardStep, RAISE_BAR, type Board, type BoardGroup, type BoardRow } from './improve-board';
+import { axisLabels, RAISE_BAR, type Board, type BoardGroup, type BoardRow } from './improve-board';
 import { keptScale, KeptWatching, VerdictChip } from './ImproveKeptDetail';
 import { kindTitle, shortDate, type ImproveT } from './improve-text';
 
@@ -148,9 +149,9 @@ function KeptLegend({ t }: { t: ImproveT }) {
   const [range, before, after] = t('board.legend.kept').split(' · ');
   return (
     <p data-testid="harness-improve-kept-legend" className="flex flex-wrap items-center gap-x-4 gap-y-1 px-2.5 pt-2 pb-1 text-label text-[color:var(--color-text-tertiary)]">
-      <span className="inline-flex items-center gap-1.5"><span aria-hidden className="h-1.5 w-3 rounded-micro bg-[color:var(--color-overlay-3)]" />{range}</span>
-      <span className="inline-flex items-center gap-1.5"><span aria-hidden className="h-3 w-0.5 rounded-micro bg-[color:var(--color-text-tertiary)]" />{before}</span>
-      <span className="inline-flex items-center gap-1.5"><span aria-hidden className="size-2 rounded-full bg-[color:var(--color-text-tertiary)]" />{after}</span>
+      <span className="inline-flex items-center gap-1.5"><span aria-hidden className="h-1.5 w-3 rounded-micro bg-[color:var(--color-text-quaternary)]" />{range}</span>
+      <span className="inline-flex items-center gap-1.5"><span aria-hidden className="h-3 w-0.5 rounded-micro bg-[color:var(--color-text-secondary)]" />{before}</span>
+      <span className="inline-flex items-center gap-1.5"><span aria-hidden className="size-2 rounded-full bg-[color:var(--color-text-secondary)]" />{after}</span>
     </p>
   );
 }
@@ -286,19 +287,6 @@ function Rows({
   });
 }
 
-/** Arrow keys, Home and End move the selection through every option on the board, as on Context's panes. */
-function moveOnBoard(event: KeyboardEvent<HTMLElement>, onSelect: (key: BoardKey) => void) {
-  const target = event.target as HTMLElement;
-  if (target.getAttribute('role') !== 'option') return;
-  const options = [...event.currentTarget.querySelectorAll<HTMLElement>('[role="option"]')];
-  const next = boardStep(event.key, options.indexOf(target), options.length);
-  if (next === null) return;
-  event.preventDefault();
-  const option = options[next]!;
-  onSelect(option.dataset.optionKey as BoardKey);
-  option.focus();
-}
-
 /**
  * The seven-pattern board: one group per standing (to measure, proposals, kept, the rest), each
  * row a habit with its share of the week on one scale against the 2% bar. Proposals and kept
@@ -323,7 +311,7 @@ export function ImproveBoard({
     <div
       data-testid="harness-improve-board"
       className="flex flex-col"
-      onKeyDown={(event) => moveOnBoard(event, onSelect)}
+      onKeyDown={(event) => moveInPane(event, (key) => onSelect(key as BoardKey))}
     >
       {board.groups.map((group, index) => {
         const headingId = `${baseId}-${group.id}`;

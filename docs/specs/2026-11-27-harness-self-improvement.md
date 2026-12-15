@@ -264,9 +264,9 @@ Replaces the earlier trend and "healthy" text. From the first check, in this ord
 - **Kept changes** (`since.tableTitle`, `since.col*`): date, change, figure, `since.beforeAfter`
   (after `—` until judged), and `since.watching` or a `verdict.*` with `StateDot`.
 - An (i) beside the kept table opens how a change is judged (below).
-- One small figure: `since.loaded` with today's bytes. `since.change` (the total change since the
-  first check, from any cause) and `since.delta` (the sum of Keep rows' byte deltas) show only when
-  negative, so never in slice 1, whose Keeps add bytes.
+- One small figure: `since.loaded` with today's bytes. *Cut on 2026-12-15, because nothing read
+  them:* `since.change` (the total change since the first check, from any cause) and `since.delta`
+  (the sum of Keep rows' byte deltas), which were to show only when negative.
 
 Above them, three tallies of the kept table: kept, helped, watching (`since.tally.*`). Nothing
 else is summed; no score, points or streak.
@@ -298,7 +298,7 @@ The rail item opens Harness's arrival tab, which is Improve while it is drawn
    history never proposes removal.
 2. **Memory lanes** of the 2026-11-27 text (moved paths, index repair, unlisted and stale notes),
    ranked after session proposals by bytes cost; `since.exact` rows; exact bytes not loaded since a
-   removal, the first negative `since.delta`.
+   removal (the first negative `since.delta` was cut on 2026-12-15).
 3. **The first Helped glows once** (a token from the success ramp, one bloom on
    `--motion-expressive`; reduced motion shows "Helped" still).
 4. **A harness tree** of kept changes, verdicts and real unlocks: a personal rule reading Helped
@@ -494,8 +494,8 @@ run's keys.
    Verdict fixtures: a trigger week that spikes, then ordinary weeks, reads No change, not Helped;
    2 starting-point sessions read Not enough history for good; *s* = 0 reads `noSpread`; *nb* = 3
    uses *t* with 2 degrees of freedom, not 2; 15 results in one after-session do not judge; one
-   judgment per change. `since.delta` sums Keep rows only; neither delta shows while positive
-   (Rust and unit tests, e2e).
+   judgment per change (Rust and unit tests, e2e). *Cut on 2026-12-15 with both deltas, its Rust
+   test deleted:* `since.delta` sums Keep rows only; neither delta shows while positive.
 8. **Quiet, recoverable, app-only.** A check's end raises no toast, card or notification. Deleting
    `harness-improve/` and checking again rebuilds the same proposals from existing files.
    `/en/architecture/?view=improve` in a browser shows the app-only page
@@ -581,3 +581,6 @@ None. Decided on the owner's words: on once a repository is connected, after a s
 - 2026-12-12: a pattern counts sessions, not subagent runs, matching `windows.looksForNote`; the
   evidence table takes each session's largest row before a second row of one session; each weekly
   column names its session count and this week under 3 sessions is too early to read.
+- 2026-12-15: `since.change` and `since.delta` are cut, because nothing read them; criterion 7
+  loses its delta clause, whose Rust test was deleted with them, and Later's memory lanes no longer
+  name the first negative `since.delta`.

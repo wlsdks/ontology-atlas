@@ -235,10 +235,6 @@ export interface HarnessImproveState {
   kept: HarnessImproveKeptRow[];
   loadedBytes: number;
   load: HarnessImproveSessionStartLoad;
-  /** Non-null only when negative. */
-  changeBytes: number | null;
-  /** Non-null only when negative. */
-  deltaBytes: number | null;
   read: HarnessImproveReadSummary;
   memoryFolders: HarnessImproveMemoryFolder[];
   partial: HarnessImproveReason[];

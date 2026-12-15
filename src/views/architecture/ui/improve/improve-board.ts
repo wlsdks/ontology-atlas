@@ -185,14 +185,3 @@ export function evidenceSessions({ kind, evidence, problem }: HarnessImproveProp
   const found = kind === 'longSession' ? problem.count : problem.sessions;
   return { count, total: Math.max(count, found ?? 0) };
 }
-
-/** The option index an arrow, Home or End key moves to among `count` options, or null for any other key. */
-export function boardStep(key: string, index: number, count: number): number | null {
-  const last = count - 1;
-  if (index < 0 || count === 0) return null;
-  if (key === 'ArrowDown' || key === 'ArrowRight') return Math.min(index + 1, last);
-  if (key === 'ArrowUp' || key === 'ArrowLeft') return Math.max(index - 1, 0);
-  if (key === 'Home') return 0;
-  if (key === 'End') return last;
-  return null;
-}
