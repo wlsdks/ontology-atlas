@@ -22,6 +22,7 @@ BUDGET_SECONDS=90
 
 # git feeds `<local ref> <local sha> <remote ref> <remote sha>` on stdin.
 have_push=0
+pushed_refs=""
 while read -r _local_ref local_sha _remote_ref _remote_sha; do
   [ -n "$local_sha" ] || continue
   case "$local_sha" in "$ZERO") continue ;; esac
@@ -40,6 +41,7 @@ while read -r _local_ref local_sha _remote_ref _remote_sha; do
     echo '[pre-push] The pushed commit differs from HEAD; run the push from its checkout.' >&2
     exit 1
   fi
+  pushed_refs="$pushed_refs $_remote_ref"
   have_push=1
 done
 # Nothing being pushed (branch deletion, or invoked by hand with no stdin).
@@ -99,6 +101,17 @@ fi
 
 lane_names=""
 lane_count=0
+skipped_lanes=""
+
+# `record_push_times pass|fail` appends this push's lane times to `atlas-push-times.tsv` in the
+# common Git folder for Harness › Checks (`scripts/ci/prepush-times-record.mjs`). It prints
+# nothing and never changes the push's outcome.
+record_push_times() {
+  node scripts/ci/prepush-times-record.mjs "--outcome=$1" "--started=$started_all" \
+    "--budget=$BUDGET_SECONDS" "--git-dir=$(git rev-parse --git-common-dir 2>/dev/null)" \
+    "--lanes-dir=$TMP" "--ran=$lane_names" "--skipped=$skipped_lanes" "--refs=$pushed_refs" \
+    >/dev/null 2>&1 || true
+}
 
 # `lane <name> <command>` — record and start one lane in the background.
 lane() {
@@ -159,6 +172,7 @@ proven() {
 if [ -n "$UNIT_COMMAND" ] && [ "$UNIT_COMMAND" != ':' ]; then
   if ! touched '^messages/' && proven; then
     echo '[pre-push] unit: every change since the merge base passed checks:changed --run on this exact content; skipped (CI reruns it)'
+    skipped_lanes="$skipped_lanes unit:proven"
   else
     lane unit "$UNIT_COMMAND"
   fi
@@ -172,14 +186,17 @@ FAMILY_BOUNDARY_INPUTS='^docs/ARCHITECTURE\.md$|^src-tauri/Cargo\.toml$|^src-tau
 if touched "$FAMILY_BOUNDARY_INPUTS"; then
   if ! command -v cargo >/dev/null 2>&1; then
     echo '[pre-push] crates: cargo is not installed here; CI runs the crate-boundary contract.'
+    skipped_lanes="$skipped_lanes crates:missing"
   elif proven; then
     echo '[pre-push] crates: every change since the merge base passed checks:changed --run on this exact content; skipped (CI reruns it)'
+    skipped_lanes="$skipped_lanes crates:proven"
   else
     lane crates 'cargo test --manifest-path src-tauri/Cargo.toml -p confined-files --test family_boundary'
   fi
 fi
 if [ "$lane_count" -eq 0 ]; then
   echo '[pre-push] No type, lint, unit, script or crate lane matches this change; CI runs the rest.'
+  record_push_times pass
   exit 0
 fi
 
@@ -220,6 +237,7 @@ if [ -n "$failed" ]; then
   echo "[pre-push] Local CI mirrors failed:$failed"
   echo "[pre-push] Fix them and push again; this is cheaper than spending eight CI minutes."
   echo ""
+  record_push_times fail
   exit 1
 fi
 
@@ -235,3 +253,4 @@ else
   echo "[pre-push] All local lanes passed in ${total}s (budget ${BUDGET_SECONDS}s, slowest '$slowest_name' at ${slowest_secs}s)."
 fi
 echo "[pre-push] CI owns the repo-wide lint pass and every other gate."
+record_push_times pass

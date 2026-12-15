@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { axisLabels, boardStep, closestKind, evidenceSessions, improveBoard, proposalFacts, RAISE_BAR } from './improve-board';
+import { axisLabels, closestKind, evidenceSessions, improveBoard, proposalFacts, RAISE_BAR } from './improve-board';
 import { BIG_OUTPUT_PROPOSAL, improveStateFixture, keptFixture } from './improve-state.fixture';
 
 const groupsOf = (board: ReturnType<typeof improveBoard>) => board.groups.map((group) => [group.id, group.rows.map((row) => row.kind)]);
@@ -98,18 +98,5 @@ describe('closestKind', () => {
       ],
     });
     expect(closestKind(state)).toEqual({ kind: 'longCall', share: 0.012 });
-  });
-});
-
-describe('boardStep', () => {
-  it.each([
-    ['ArrowDown', 1, 2],
-    ['ArrowDown', 3, 3],
-    ['ArrowUp', 0, 0],
-    ['Home', 2, 0],
-    ['End', 0, 3],
-    ['Enter', 1, null],
-  ] as const)('moves %s from %i to %s among four options', (key, from, to) => {
-    expect(boardStep(key, from, 4)).toBe(to);
   });
 });

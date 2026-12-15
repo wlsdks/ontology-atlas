@@ -322,6 +322,13 @@ const cliExcludes = parseCLI(['vitest', ...process.argv.slice(2)], { allowUnknow
 /** Measurement files, owned by the `perf` project below and kept out of every sharded sweep. */
 const PERF_FILES = ['src/**/*.perf.test.{ts,tsx}'];
 
+/*
+ * Every run formats dates in UTC, CI's zone, set before any worker starts (a thread cannot move it);
+ * a test about another zone sets its own in a forked file. Why:
+ * `docs/records/decisions/2026-12-15-tests-run-in-utc-cb23eb46-4e72-4a07-9640-b5d34b43ca7e.md`.
+ */
+process.env.TZ = 'UTC';
+
 // The Vite config supplies the transform, the path aliases and the build's variables, so a test reads the code as the build does.
 export default defineConfig((env) => mergeConfig(viteConfig(env), {
   // Only a build names the code that made the derived index's rows; the unit tests assert on that name.
