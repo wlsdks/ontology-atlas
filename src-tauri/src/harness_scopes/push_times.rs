@@ -267,6 +267,21 @@ mod tests {
         assert_eq!(read.text, None);
     }
 
+    #[cfg(unix)]
+    #[test]
+    fn a_hard_link_at_the_name_is_refused() {
+        let base = TestFolder::canonical("push-times-hard-link");
+        let root = checkout(&base);
+        let git = root.join(".git");
+        fs::remove_file(git.join(PUSH_TIMES_FILE)).unwrap();
+        fs::hard_link(git.join("config"), git.join(PUSH_TIMES_FILE)).unwrap();
+        let read = read_push_times(&SystemConfigFs, &root);
+        assert_eq!(read.status, FileStatus::Unreadable);
+        assert_eq!(read.failure, Some(OpenFailure::Link));
+        assert_eq!(read.text, None);
+        assert!(!serde_json::to_string(&read).unwrap().contains(SECRET));
+    }
+
     #[test]
     fn a_folder_at_the_name_is_refused() {
         let base = TestFolder::canonical("push-times-folder");

@@ -58,8 +58,9 @@ pub(super) fn read_settings_below(
 }
 
 /// At most the last `max_bytes` of one regular file below `base`, opened as `read_settings_below`
-/// opens one. A read that starts past the file's start drops the partial line it begins in, so
-/// what is returned starts at a line. O(`max_bytes`).
+/// opens one and, on Unix, refused when it has another name (a hard link). A read that starts past
+/// the file's start drops the partial line it begins in, so what is returned starts at a line.
+/// O(`max_bytes`).
 pub(super) fn read_tail_below(
     base: &Path,
     relative: &[&str],
@@ -76,6 +77,16 @@ pub(super) fn read_tail_below(
     let metadata = file.metadata().map_err(|error| io_failure(&error))?;
     if !metadata.is_file() {
         return Err(OpenFailure::NotAFile);
+    }
+    // A second name for the same file is a hard link: it could be another file Git keeps beside
+    // this one (`config`), so a file with more than one name is refused as a link is. Only this
+    // tail read checks it; settings files keep their own rules (`read_settings_below`).
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        if metadata.nlink() != 1 {
+            return Err(OpenFailure::Link);
+        }
     }
     let start = metadata.len().saturating_sub(max_bytes);
     // One byte before the cut says whether the cut falls at a line's start.
