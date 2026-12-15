@@ -277,6 +277,9 @@ export function View3dMenu({
       data-testid="topology-view-3d-menu"
       data-map-layout-pick=""
       data-state={presence.exiting ? 'closed' : 'open'}
+      // A row's command (auto-arrange, a set, a view) frames the map as the fade starts; framed
+      // beside a menu that is leaving, the map would rest in the space left of it.
+      data-topology-camera-obstacle={presence.exiting ? 'none' : undefined}
       className={cn(
         reducedMotion ? 'overlay-fade-only' : 'overlay-spring-surface',
         presence.exiting && 'pointer-events-none',
