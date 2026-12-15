@@ -15,7 +15,7 @@ import { decodeFlatLayoutReply, encodeFlatLayoutRequest } from "@/shared/lib/ope
 import { buildDialModel } from "@/widgets/ontology-map/dial/dial-model";
 import type { DialLabels, DialModel, Point } from "@/widgets/ontology-map/dial/dial-shapes";
 import { circularDomainOrder } from "@/widgets/ontology-map/dial/order";
-import type { FittedLayout, FlatGraphFrame, RememberedPins } from "@/widgets/ontology-map/flat-graph/flat-graph-shapes";
+import type { FittedLayout, FittedScales, FlatGraphFrame, RememberedPins } from "@/widgets/ontology-map/flat-graph/flat-graph-shapes";
 import { fromFlatLayoutReply, toFlatLayoutRequest } from "@/widgets/ontology-map/flat-graph/flat-layout-request";
 import { layoutFlatGraph } from "@/widgets/ontology-map/flat-graph/layout";
 import { domainTitleBlocks, hubBlockReachPx } from "@/widgets/ontology-map/flat-graph/names/titles";
@@ -49,6 +49,12 @@ import { generateScaleVault } from "../../scripts/perf/gen-scale-vault.mjs";
  */
 export const TIGHT_P95 = 0.001;
 export const TIGHT_LARGEST = 0.01;
+/**
+ * How far apart, relative to the TypeScript value, the two fitted scales may be: rounding, never a
+ * visible change. Each is the picture's extent over the area, and the runtimes' sines and cosines
+ * round the extents differently.
+ */
+const FITTED_SCALE_RELATIVE = 1e-12;
 
 const ROOT = process.cwd();
 export const FACE = "Pretendard Variable";
@@ -243,12 +249,25 @@ function clustersOf(layout: FittedLayout) {
   return layout.clusters.map((c) => ({ domainId: c.domainId, items: c.items.map((it) => ({ id: it.id, direct: it.direct, elementIds: [...it.elementIds] })) }));
 }
 
+/** The fitted scales, the area exactly and each scale within `FITTED_SCALE_RELATIVE` of TypeScript's. */
+function expectSameScales(name: string, typescript: FittedScales | undefined, rust: FittedScales | undefined): void {
+  if (typescript === undefined || rust === undefined) {
+    expect(rust, `${name}: fitted at other scales`).toEqual(typescript);
+    return;
+  }
+  expect({ width: rust.areaWidthPx, height: rust.areaHeightPx }, `${name}: fitted to another area`).toEqual({ width: typescript.areaWidthPx, height: typescript.areaHeightPx });
+  for (const scale of ["worldPerPx", "memberWorldPerPx"] as const) {
+    const apart = Math.abs(rust[scale] - typescript[scale]) / typescript[scale];
+    expect(apart, `${name}: ${scale} ${rust[scale]}, TypeScript's ${typescript[scale]}`).toBeLessThanOrEqual(FITTED_SCALE_RELATIVE);
+  }
+}
+
 export function expectSamePicture(name: string, typescript: FittedLayout, rust: FittedLayout): void {
   expect([...rust.positions.keys()], `${name}: other concepts, or another order`).toEqual([...typescript.positions.keys()]);
   expect(clustersOf(rust), `${name}: other clusters`).toEqual(clustersOf(typescript));
   expect(rust.orphanIds, `${name}: other orphans`).toEqual(typescript.orphanIds);
   expect(rust.compactTitles, `${name}: the fit chose other titles`).toBe(typescript.compactTitles);
-  expect(rust.fittedAt, `${name}: fitted at other scales`).toEqual(typescript.fittedAt);
+  expectSameScales(name, typescript.fittedAt, rust.fittedAt);
   const parity = parityOf(typescript, rust);
   console.log(`${name}: ${parity.nodes} concepts, compact titles ${typescript.compactTitles}, fitted at ${typescript.fittedAt?.worldPerPx}, unit ${parity.unit.toFixed(3)}, p95 ${parity.p95.toExponential(3)}, largest ${parity.largest.toExponential(3)}; farthest ${parity.farthest.map((f) => `${f.id} ${f.moved.toExponential(2)}`).join(", ")}`);
   expect(parity.p95, `${name}: p95 displacement`).toBeLessThanOrEqual(TIGHT_P95);
