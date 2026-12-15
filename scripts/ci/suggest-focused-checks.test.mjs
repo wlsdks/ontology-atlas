@@ -15,6 +15,7 @@ import {
   runFocusedChecks,
   runSuggestFocusedChecks,
   stripLeadingSeparator,
+  vitestRunsSiteData,
   suggestFocusedChecksUsage,
   untrackedPathsForAdvisor,
   commentOnlyPathsFromGit,
@@ -604,23 +605,40 @@ describe('focused checks --slice', () => {
   });
 });
 
-describe('focused checks --run prepares the site-data program for browser specs', () => {
+describe('focused checks --run prepares the site-data program for the checks that run it', () => {
   const BUILD = 'node scripts/packaging/build-site-data.mjs';
   const SPEC_A = 'pnpm exec playwright test tests/e2e/a.spec.ts';
   const SPEC_B = 'PLAYWRIGHT_STATIC=1 pnpm exec playwright test tests/e2e/b.spec.ts';
   const NOT_BUILT = `src-tauri/target/release/site-data is not built; run \`${BUILD}\``;
+  const LAYOUT_TEST = 'src/map/layout-parity.test.ts';
+  const LAYOUT_SWEEP = 'src/map/layout-sweep.perf.test.ts';
+  const PLAIN_TEST = 'src/map/plain.test.ts';
+  /** A test-reach stand-in: the layout tests reach the program's module through the map source. */
+  const REACH = {
+    testsReaching(paths) {
+      const reached = { contract: [], unit: [], perf: [] };
+      if (paths.includes('scripts/packaging/build-site-data.mjs') || paths.includes('src/map/flat-layout.ts')) {
+        reached.unit.push(LAYOUT_TEST);
+        reached.perf.push(LAYOUT_SWEEP);
+        reached.contract.push('tests/contract/names-the-module.contract.test.ts');
+      }
+      if (paths.includes('src/map/plain.ts')) reached.unit.push(PLAIN_TEST);
+      return reached;
+    },
+  };
 
-  function play(commands, { refusal = NOT_BUILT, failing = [], keepGoing = false } = {}) {
-    const ran = [], output = [], asked = [];
+  function play(commands, { refusal = NOT_BUILT, failing = [], keepGoing = false, reach = REACH } = {}) {
+    const ran = [], output = [], asked = [], reachRoots = [];
     const code = runFocusedChecks({
       commands: commands.map((command) => ({ command })),
       cwd: '/checkout',
       stdout: { write: (text) => output.push(text) },
       spawn(command) { ran.push(command); return { status: failing.includes(command) ? 1 : 0 }; },
       siteDataRefusal(root) { asked.push(root); return refusal; },
+      testReach(root) { reachRoots.push(root); return reach; },
       keepGoing,
     });
-    return { code, ran, asked, output: output.join('') };
+    return { code, ran, asked, reachRoots, output: output.join('') };
   }
 
   it('builds the missing program once before the first browser spec, however many run', () => {
@@ -649,9 +667,55 @@ describe('focused checks --run prepares the site-data program for browser specs'
       const run = play([SPEC_A, SPEC_B], { failing: [BUILD], keepGoing });
       assert.equal(run.code, 1);
       assert.deepEqual(run.ran, [BUILD], `keepGoing ${keepGoing}`);
-      assert.match(run.output, /could not build the site-data program the browser specs need/);
+      assert.match(run.output, /could not build the site-data program the browser specs and Vitest files below run/);
       assert.match(run.output, /failed:\n {2}node scripts\/packaging\/build-site-data\.mjs\n/);
     }
+  });
+
+  it('builds the stale program once before the first Vitest file whose imports reach its staleness check', () => {
+    const lint = 'pnpm exec eslint --max-warnings 0 src/map/plain.ts';
+    const related = `pnpm exec vitest related --run --passWithNoTests --exclude='tests/contract/**' src/map/flat-layout.ts`;
+    const run = play([lint, `pnpm exec vitest run ${PLAIN_TEST}`, related, `pnpm exec vitest run ${LAYOUT_SWEEP}`, SPEC_A]);
+    assert.equal(run.code, 0);
+    assert.deepEqual(run.ran, [lint, `pnpm exec vitest run ${PLAIN_TEST}`, BUILD, related, `pnpm exec vitest run ${LAYOUT_SWEEP}`, SPEC_A]);
+    assert.deepEqual(run.asked, ['/checkout']);
+    assert.deepEqual(run.reachRoots, ['/checkout'], 'the import graph is read once per run');
+  });
+
+  it('builds nothing for Vitest files that never reach the program, and asks nothing when no file does', () => {
+    const plain = play([`pnpm exec vitest run ${PLAIN_TEST}`, `pnpm exec vitest related --run src/map/plain.ts`]);
+    assert.deepEqual(plain.asked, []);
+    assert.deepEqual(plain.ran, [`pnpm exec vitest run ${PLAIN_TEST}`, 'pnpm exec vitest related --run src/map/plain.ts']);
+    const contracts = play(['pnpm exec vitest run tests/contract/names-the-module.contract.test.ts']);
+    assert.deepEqual(contracts.asked, [], 'a contract only names the module as text');
+    const unused = play(['pnpm test:run'], { reach: { testsReaching: () => ({ contract: [], unit: [], perf: [] }) } });
+    assert.deepEqual(unused.asked, []);
+  });
+
+  it('spends no build when the program a Vitest file runs is as new as its sources', () => {
+    const run = play([`pnpm exec vitest run ${LAYOUT_TEST}`], { refusal: null });
+    assert.deepEqual(run.ran, [`pnpm exec vitest run ${LAYOUT_TEST}`]);
+    assert.deepEqual(run.asked, ['/checkout']);
+  });
+
+  it('runs no Vitest file that needs the program after a failed build, but still runs the rest', () => {
+    const plain = 'pnpm test:design';
+    const run = play([`pnpm exec vitest run ${LAYOUT_TEST}`, SPEC_A, plain], { failing: [BUILD], keepGoing: true });
+    assert.equal(run.code, 1);
+    assert.deepEqual(run.ran, [BUILD, plain]);
+  });
+
+  it('selects Vitest runs the way Vitest does: substring filters, no filter, related paths and chains', () => {
+    const runs = (command) => vitestRunsSiteData(command, () => REACH);
+    assert.equal(runs('pnpm exec vitest run src/map'), true, 'a folder filter matches the files below it');
+    assert.equal(runs('pnpm exec vitest run ./src/map/layout-parity.test.ts'), true);
+    assert.equal(runs('pnpm test:run'), true, 'no filter runs every file');
+    assert.equal(runs('pnpm exec vitest run src/other'), false);
+    assert.equal(runs('pnpm messages:build && pnpm exec vitest related --run src/map/flat-layout.ts'), true);
+    assert.equal(runs('pnpm exec vitest related --run src/map/plain.ts'), false);
+    let asked = 0;
+    assert.equal(vitestRunsSiteData('pnpm lint', () => { asked += 1; return REACH; }), false);
+    assert.equal(asked, 0, 'a command that is not Vitest never reads the import graph');
   });
 
   it('lists the build a copied browser spec needs only while the program is not ready', () => {
@@ -665,7 +729,7 @@ describe('focused checks --run prepares the site-data program for browser specs'
       });
       return output.join('');
     };
-    assert.ok(listing(NOT_BUILT).includes(`the browser specs need the site-data program first: ${NOT_BUILT}`));
+    assert.ok(listing(NOT_BUILT).includes(`the checks above run the site-data program; build it first: ${NOT_BUILT}`));
     assert.doesNotMatch(listing(null), /site-data/);
   });
 });
