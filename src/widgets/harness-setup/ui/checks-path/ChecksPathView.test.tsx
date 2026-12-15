@@ -3,7 +3,7 @@ import { join } from 'node:path';
 
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { IntlProvider } from 'use-intl';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import koMessages from '../../../../../messages/ko.json';
 import { scanHarness, type HarnessReport, type HarnessScanPort } from '@/entities/agent-files';
@@ -63,7 +63,7 @@ function Section({
 }) {
   const model = useHarnessSetupModel(report, null, null);
   return (
-    <HarnessSectionView tab={tab} model={model} report={report} filter={null} columnsClassName="grid" scopes={scopes} onResetFilter={() => undefined} onAskAgent={onAskAgent} />
+    <HarnessSectionView tab={tab} model={model} report={report} filter={null} scopes={scopes} onResetFilter={() => undefined} onAskAgent={onAskAgent} />
   );
 }
 
@@ -90,6 +90,8 @@ beforeEach(async () => {
   vi.spyOn(navigator, 'platform', 'get').mockReturnValue('MacIntel');
   report = await scanHarness(port(REPOSITORY));
 });
+
+afterEach(() => vi.restoreAllMocks());
 
 describe('ChecksPathView', () => {
   it('arrives on Push with no row selected, the first row reachable by Tab, and no detail open', () => {
@@ -148,6 +150,25 @@ describe('ChecksPathView', () => {
     expect(second).toHaveFocus();
     expect(options().filter((row) => row.tabIndex === 0)).toEqual([second]);
     expect(screen.queryByTestId('checks-detail-dialog')).toBeNull();
+  });
+
+  it('from 1040 shows the selected row in the docked inspector, follows the arrow keys, and answers whether CI runs a Push command', () => {
+    vi.spyOn(window, 'matchMedia').mockImplementation(
+      (query) => ({ matches: query === '(min-width: 1040px)', media: query, addEventListener: () => undefined, removeEventListener: () => undefined }) as unknown as MediaQueryList,
+    );
+    renderSection(report);
+    const inspector = screen.getByTestId('checks-inspector');
+    expect(within(inspector).getByTestId('checks-detail')).toHaveAttribute('data-checks-row-id', options()[0]!.dataset.optionKey);
+    expect(options()[0]).not.toHaveAttribute('aria-haspopup');
+    expect(options()[0]).toHaveAttribute('aria-current', 'true');
+    fireEvent.keyDown(options()[0]!, { key: 'ArrowDown' });
+    expect(within(inspector).getByTestId('checks-detail')).toHaveAttribute('data-checks-row-id', options()[1]!.dataset.optionKey);
+    expect(screen.queryByTestId('checks-detail-dialog')).toBeNull();
+    const marks = [...screen.getByRole('tabpanel').querySelectorAll<HTMLElement>('[data-checks-ci]')].map((mark) => mark.dataset.checksCi);
+    expect(marks.length).toBeGreaterThan(0);
+    expect(new Set(marks).has('ci')).toBe(true);
+    fireEvent.click(rowNamed(/tsc/));
+    expect(within(inspector).getByTestId('checks-detail')).toHaveTextContent('CI에서도');
   });
 
   it('groups Pull request jobs by mark and draws no group without jobs', async () => {
@@ -263,7 +284,9 @@ const noRecord = scopesWith({ status: 'missing', path: RECORD_PATH, failure: nul
 const pushTimesGroup = () => screen.getByRole('tabpanel').querySelector<HTMLElement>('[data-checks-group="pushTimes"]');
 const ko = koMessages.harness.checks.push;
 const bodyRows = () => [...pushTimesGroup()!.querySelectorAll<HTMLElement>('[role="row"][data-push-row]')];
-const cellsOf = (row: HTMLElement) => [...row.children].map((cell) => cell.textContent?.trim() ?? '');
+/** A row's cells; the last push and the range sit in one track wrapper that is not a cell. */
+const cellsOf = (row: HTMLElement) =>
+  [...row.children].flatMap((cell) => (cell.hasAttribute('data-push-tail') ? [...cell.children] : [cell])).map((cell) => cell.textContent?.trim() ?? '');
 const countIn = (selector: string) => bodyRows().map((row) => row.querySelectorAll(selector).length);
 const recentOpen = () => screen.getByTestId('checks-push-recent-open');
 

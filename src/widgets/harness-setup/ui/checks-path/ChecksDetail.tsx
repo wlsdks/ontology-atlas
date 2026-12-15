@@ -8,6 +8,8 @@ import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
 import type { CommandFact, HostSystem, JobRow, PathRow, PathStage, WorkflowRow } from '../../model/checks-path/checks-path-types';
 import { detailFor, PATH_MARKS, type DetailSectionId } from '../../model/checks-path/path-definition';
+import type { AlsoInCi } from '../../model/checks-path/also-in-ci';
+import { InspectorLayout } from '../harness-panes';
 import { HarnessMark } from './HarnessMark';
 import { copyText } from './visible-text';
 import { checkName, commandRowName, listShown, readyOnly, runsOnLabel, verdictText, whenLines, type VerdictList, type VerdictSentence } from './path-words';
@@ -18,7 +20,7 @@ type Say = (key: string, values?: Record<string, string | number>) => string;
 /** Stands in for a list inside a sentence, so the list can be drawn with its "and N more" button. */
 const SLOT = '⁣';
 
-const SECTION = 'border-b border-[color:var(--color-border-soft)] px-4 py-3 last:border-b-0';
+const SECTION = 'border-b border-[color:var(--color-border-soft)] px-6 py-3.5 last:border-b-0';
 const NOTE = 'text-pretty text-label text-[color:var(--color-text-tertiary)]';
 const FACT_LABEL = 'text-label leading-body text-[color:var(--color-text-quaternary)]';
 
@@ -212,7 +214,9 @@ export function ChecksDetail({
   headingId,
   askPrompt,
   onAskAgent,
-  close,
+  close = null,
+  ciAnswer = null,
+  stageAction = null,
   say,
 }: {
   row: PathRow;
@@ -223,8 +227,12 @@ export function ChecksDetail({
   /** The question Ask an agent drafts for this row; null hides the action. */
   askPrompt: string | null;
   onAskAgent: ((prompt: string) => void) | null;
-  /** The dialog's close control, drawn beside the title. */
-  close: ReactNode;
+  /** The dialog's close control, drawn beside the title; none in the docked inspector. */
+  close?: ReactNode;
+  /** Whether a pull request's CI runs this Push command too. */
+  ciAnswer?: AlsoInCi | null;
+  /** The stage's own action (Push's Ask), pinned in the foot beside the row's. */
+  stageAction?: ReactNode;
   say: Say;
 }) {
   const { sections, actions } = detailFor(row);
@@ -249,6 +257,7 @@ export function ChecksDetail({
       );
     }
     if (has('cantTellWhy')) body.push(<p key="why" className={NOTE}>{say('checks.path.cantTellWhy')}</p>);
+    if (ciAnswer) body.push(<Facts key="ci" rows={[{ label: say('checks.path.alsoInCi'), value: ciWords(ciAnswer, say) }]} />);
   }
   if (row.kind === 'workflow') {
     if (has('unreadable')) body.push(<p key="unreadable" className="text-pretty text-body text-[color:var(--color-text-secondary)]">{say('checks.path.unreadable')}</p>);
@@ -295,42 +304,60 @@ export function ChecksDetail({
 
   const asks = askPrompt !== null && onAskAgent !== null && actions.includes('askJob');
   return (
-    <div data-testid="checks-detail" data-checks-detail={row.kind} data-checks-row-id={row.id} className="flex flex-col">
-      <div className="border-b border-[color:var(--color-border-soft)] px-4 pt-3.5 pb-3">
-        <div className="flex items-start gap-3">
-          <div className="min-w-0 flex-1">
-            {eyebrow ? <p className="truncate text-label text-[color:var(--color-text-tertiary)]">{eyebrow}</p> : null}
-            <h3 id={headingId} className={`mt-1 [overflow-wrap:anywhere] text-title leading-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)] ${mono ? 'font-mono' : ''}`}>
-              {title}
-            </h3>
+    <InspectorLayout
+      data-testid="checks-detail"
+      data-checks-detail={row.kind}
+      data-checks-row-id={row.id}
+      bodyClassName="p-0"
+      head={
+        <>
+          <div className="flex items-start gap-3">
+            <div className="min-w-0 flex-1">
+              {eyebrow ? <p className="truncate text-label text-[color:var(--color-text-tertiary)]">{eyebrow}</p> : null}
+              <h3 id={headingId} className={`mt-1 [overflow-wrap:anywhere] text-title leading-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)] ${mono ? 'font-mono' : ''}`}>
+                {title}
+              </h3>
+            </div>
+            {close}
           </div>
-          {close}
-        </div>
-        {path ? (
-          <div className="mt-1 flex items-center justify-between gap-2">
-            <span className="min-w-0 truncate font-mono text-label text-[color:var(--color-text-quaternary)]">{path}</span>
-            {actions.includes('copyPath') ? <CopyButton lines={[path]} label={say('loop.copyPath')} say={say} testId="checks-copy-path" /> : null}
+          {path ? (
+            <div className="mt-1 flex items-center justify-between gap-2">
+              <span className="min-w-0 truncate font-mono text-label text-[color:var(--color-text-quaternary)]">{path}</span>
+              {actions.includes('copyPath') ? <CopyButton lines={[path]} label={say('loop.copyPath')} say={say} testId="checks-copy-path" /> : null}
+            </div>
+          ) : null}
+        </>
+      }
+      foot={
+        asks || stageAction ? (
+          <div className="flex flex-wrap items-center gap-2">
+            {asks ? (
+              <Button
+                variant="outline"
+                size="md"
+                data-testid="checks-ask-agent"
+                onClick={() => onAskAgent!(askPrompt!)}
+                className="h-auto min-h-[var(--control-h-md)] max-w-full justify-center py-1.5 text-center whitespace-normal text-[color:var(--color-text-primary)]"
+              >
+                <AtlasIcon name="agents" size={ICON_SIZE.lg} />
+                {say('checks.path.askJob')}
+              </Button>
+            ) : null}
+            {stageAction}
           </div>
-        ) : null}
-      </div>
+        ) : null
+      }
+    >
       {body.length > 0 ? <div className={`${SECTION} flex flex-col gap-3`}>{body}</div> : null}
       {jobSections}
-      {asks ? (
-        <div className="px-4 pt-3.5 pb-4">
-          <Button
-            variant="outline"
-            size="md"
-            data-testid="checks-ask-agent"
-            onClick={() => onAskAgent!(askPrompt!)}
-            className="h-auto min-h-[var(--control-h-md)] w-full justify-center py-1.5 text-center whitespace-normal text-[color:var(--color-text-primary)]"
-          >
-            <AtlasIcon name="agents" size={ICON_SIZE.lg} />
-            {say('checks.path.askJob')}
-          </Button>
-        </div>
-      ) : null}
-    </div>
+    </InspectorLayout>
   );
+}
+
+/** What the files say about CI running a Push command too, as a sentence. */
+function ciWords(answer: AlsoInCi, say: Say): string {
+  if (answer.state === 'ci') return say('checks.path.alsoInCiJobs', { jobs: answer.jobs.map((job) => `${job.workflowFile} · ${job.name}`).join(', ') });
+  return say(answer.state === 'local' ? 'checks.path.alsoInCiNo' : 'checks.path.alsoInCiUnknown');
 }
 
 function WorkflowJobs({ row, say }: { row: WorkflowRow; say: Say }) {

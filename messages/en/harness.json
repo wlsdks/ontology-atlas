@@ -625,7 +625,14 @@
       "copyCommand": "Copy command",
       "askPushPrompt": "{hook} runs before every push in this repository. These CI jobs run checks it does not run:\n{jobs}\nFor each one, tell me whether a check on this computer could catch the same failure before push, and how, or why only CI can run it (another system, a browser suite). Read the scripts they call; Atlas does not read scripts. Change nothing yet.",
       "askJobPrompt": "The CI job \"{job}\" in {workflow} runs these, and no hook on this computer runs them before push:\n{checks}\nIts commands as written:\n{commands}\nTell me whether a check before push could catch what this job catches, and where it would run. Read the scripts it calls; Atlas does not read scripts. Change nothing yet.",
-      "verdictLead": "{mark}."
+      "verdictLead": "{mark}.",
+      "columnCheck": "Check",
+      "columnCommand": "Runs",
+      "alsoInCi": "Also in CI",
+      "alsoInCiYes": "CI runs it too",
+      "alsoInCiNo": "Only this computer runs it",
+      "alsoInCiUnknown": "A script Atlas does not read, so it cannot tell",
+      "alsoInCiJobs": "The {jobs} job runs the same check."
     },
     "push": {
       "title": "Push times",

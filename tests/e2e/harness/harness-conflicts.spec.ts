@@ -9,6 +9,7 @@ import type {
 } from "../../../src/shared/lib/harness-conflicts/tauri-harness-conflicts";
 import { HARNESS_SOURCE_ROOT, installHarnessRuntime, mountHarnessVault } from "../harness-tab-fixture";
 import { waitForAnimationsDone } from "../settle";
+import { innerScrollers, listScroller } from "./harness-pane-scroll";
 import { main, row } from "../work-status-bridge";
 import en from "../../../messages/en/harnessConflicts.json" with { type: "json" };
 import ko from "../../../messages/ko/harnessConflicts.json" with { type: "json" };
@@ -199,26 +200,15 @@ async function shot(page: Page, name: string, { end = false } = {}) {
   await waitForAnimationsDone(page.locator("body"));
   await page.screenshot({ path: `${path}.png` });
   if (!end) return;
-  const scroller = page.getByTestId("harness-scroll");
+  const scroller = await listScroller(page);
   await scroller.evaluate((node) => node.scrollTo(0, node.scrollHeight));
   await page.screenshot({ path: `${path}-end.png` });
   await scroller.evaluate((node) => node.scrollTo(0, 0));
 }
 
-/** The page body is the only scroller, and nothing runs past the window's right edge. */
+/** Only the panes scroll, and nothing runs past the window's right edge. */
 async function expectOneScroller(page: Page) {
-  const inner = await page.getByTestId("harness-scroll").evaluate((root) =>
-    [...root.querySelectorAll<HTMLElement>("*")]
-      .filter((node) => {
-        const style = getComputedStyle(node);
-        return (
-          (/auto|scroll/.test(style.overflowY) && node.scrollHeight > node.clientHeight + 1) ||
-          (/auto|scroll/.test(style.overflowX) && node.scrollWidth > node.clientWidth + 1)
-        );
-      })
-      .map((node) => node.className.toString().slice(0, 80)),
-  );
-  expect(inner).toEqual([]);
+  expect(await innerScrollers(page)).toEqual([]);
   const overflow = await page.getByTestId("harness-scroll").evaluate((root) => root.scrollWidth - root.clientWidth);
   expect(overflow, "nothing runs past the right edge").toBeLessThanOrEqual(1);
 }

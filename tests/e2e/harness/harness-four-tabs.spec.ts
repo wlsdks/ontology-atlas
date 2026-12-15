@@ -3,6 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import type { HarnessImproveState } from "../../../src/shared/lib/harness-improve/tauri-harness-improve";
 import { installHarnessRuntime, mountHarnessVault } from "../harness-tab-fixture";
 import { waitForAnimationsDone } from "../settle";
+import { innerScrollers, scrollListToEnd } from "./harness-pane-scroll";
 
 /**
  * **Harness in four tabs: Improve, Context, Guardrails, Checks, on one page scroll.**
@@ -92,20 +93,6 @@ async function open(page: Page, state: HarnessImproveState, address = "/ko/archi
 const tab = (page: Page, id: string) => page.locator(`#harness-tab-${id}`);
 const section = (page: Page, id: string) => page.locator(`[data-testid="harness-section"][data-harness-section="${id}"]`);
 
-/** Every element under the page scroller that scrolls on its own: overflow auto or scroll, and content past its box. */
-async function innerScrollers(page: Page): Promise<string[]> {
-  return page.getByTestId("harness-scroll").evaluate((root) =>
-    [...root.querySelectorAll<HTMLElement>("*")]
-      .filter((node) => {
-        const style = getComputedStyle(node);
-        const scrollsY = /auto|scroll/.test(style.overflowY) && node.scrollHeight > node.clientHeight + 1;
-        const scrollsX = /auto|scroll/.test(style.overflowX) && node.scrollWidth > node.clientWidth + 1;
-        return scrollsY || scrollsX;
-      })
-      .map((node) => `${node.tagName.toLowerCase()}.${node.className.toString().slice(0, 80)}`),
-  );
-}
-
 async function shot(page: Page, name: string) {
   if (!SHOTS) return;
   await waitForAnimationsDone(page.locator("body"));
@@ -119,7 +106,7 @@ test.describe("harness four tabs", () => {
     await page.setViewportSize({ width: 1512, height: 948 });
   });
 
-  test("arrives on Improve and scrolls each section tab as one page at 1512 and 1040", async ({ page }) => {
+  test("arrives on Improve and scrolls each section tab's list pane, and nothing else, at 1512 and 1040", async ({ page }) => {
     await open(page, improveState({ badgeCount: 2 }));
     await expect(tab(page, "improve")).toHaveAttribute("aria-selected", "true");
     // Arrival names no view: only a pressed tab writes one.
@@ -133,9 +120,8 @@ test.describe("harness four tabs", () => {
         expect(new URL(page.url()).searchParams.get("view")).toBe(id);
         await shot(page, `${id}-${width}`);
         expect(await innerScrollers(page), `${id} at ${width}`).toEqual([]);
-        const scroller = page.getByTestId("harness-scroll");
-        await scroller.evaluate((node) => node.scrollTo({ top: node.scrollHeight }));
-        // Checks' stage rows open a dialog, so they are buttons, not options; every row carries its key.
+        await scrollListToEnd(page);
+        // Checks' stage rows are buttons that select into the inspector, not options; every row carries its key.
         await expect(section(page, id).locator(id === "checks" ? "[data-option-key]" : "[role=option]").last()).toBeInViewport();
       }
     }
