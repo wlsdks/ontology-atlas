@@ -119,12 +119,6 @@ export function markChangeBaseline(
   emit();
 }
 
-export function clearChangeBaseline(): void {
-  baseline = null;
-  persistBaseline(null);
-  emit();
-}
-
 /** Restores only a baseline that overlaps the graph and never overwrites one; true skips auto-mark. */
 export function restorePersistedBaseline(
   nodes: readonly KnowledgeGraphNode[],
