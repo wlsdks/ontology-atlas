@@ -102,10 +102,6 @@
       "title": "A note missing from the index",
       "problem": "{note}, last changed {date}, is not in the index, so Claude Code does not see it at session start. Read it below before you keep this."
     },
-    "staleNote": {
-      "title": "A note about files that are gone",
-      "problem": "Every file {note} cites is gone: {paths}."
-    },
     "waitTurns": {
       "title": "Wait for one notice, not by checking again",
       "problem": "In {sessions, plural, one {# session} other {# sessions}} the agent spent {turns, plural, one {# turn} other {# turns}} only waiting for something to finish or checking whether it had, {largest} in the largest. Each of those turns re-read the whole conversation: {tokens} in all.",
@@ -265,7 +261,6 @@
     "watching": "Watching · {count} of 15 sessions",
     "edited": "edited by you",
     "honesty": "Before and after compare your own sessions, not a controlled test: other changes in your work also move these figures. Only bytes at session start are exact.",
-    "weeklyTitle": "Your session figures, week by week · lower is better",
     "startingPoint": "Before the first check",
     "week": "Week of {date}",
     "beforeAfter": "{before} → {after}",

@@ -6,7 +6,6 @@ import type { LintFinding } from "@/features/library";
 import {
   WIKI_INDEX_FULL_LIMIT,
   WikiIndexBuilder,
-  parseWrittenAt,
   wikiIndexDay,
   wikiIndexItems,
   type WikiIndexFacts,
@@ -222,9 +221,11 @@ describe("a row's date", () => {
   });
 
   it("treats a bare date as that local day and a future, broken or non-ISO one as undated", () => {
-    expect(wikiIndexDay(parseWrittenAt("2026-11-21", NOW), NOW)).toEqual({ kind: "today" });
-    expect(parseWrittenAt("2026-12-30", NOW)).toBeNaN();
-    expect(parseWrittenAt("someday", NOW)).toBeNaN();
-    expect(parseWrittenAt("build 12", NOW)).toBeNaN();
+    const writtenAt = (compiledAt: string) =>
+      build([{ ...page("wiki/p", 1, null), compiledAt }]).groups().flatMap((group) => group.entries)[0]!.writtenAtMs;
+    expect(wikiIndexDay(writtenAt("2026-11-21"), NOW)).toEqual({ kind: "today" });
+    expect(writtenAt("2026-12-30")).toBeNaN();
+    expect(writtenAt("someday")).toBeNaN();
+    expect(writtenAt("build 12")).toBeNaN();
   });
 });

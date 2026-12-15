@@ -107,7 +107,6 @@
     "inspectorDoc": "文書は{ago}",
     "inspectorCode": "コードは{ago}",
     "inspectorClose": "閉じる",
-    "driftRowLabel": "{name}：文書は{doc}、コードは{code}",
     "driftUnknown": "不明",
     "driftGone": "ファイルなし",
     "emptyAskAgent": "エージェントにマップ作成を任せる",

@@ -86,7 +86,7 @@ const SWEEP_MS = 420;
 const CHROME_SETTLE_MS = 450;
 const MIRROR_REST_MS = 120;
 const ROUTE_BUDGET_MS = 4;
-/** Canals avoid each other's lanes harder than focus routes do, as `layCanals` lays them. */
+/** Canals avoid each other's lanes harder than focus routes do, as the canal routes are laid. */
 const CANAL_OTHER_PENALTY = 1.8;
 
 const arrivedKeys = new Set<string>();

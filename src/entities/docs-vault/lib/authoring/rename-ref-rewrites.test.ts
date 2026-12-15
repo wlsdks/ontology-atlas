@@ -9,7 +9,6 @@ import {
   planKindChangeReferrers,
   planReferrerRewrite,
   rewriteMovedDocSelf,
-  rewriteRenamedDocRefs,
 } from './rename-ref-rewrites';
 
 const ALL_SLUGS = [
@@ -28,7 +27,7 @@ describe('computeRenameRefContext', () => {
   });
 });
 
-describe('rewriteRenamedDocRefs — frontmatter graph refs', () => {
+describe('planReferrerRewrite — frontmatter graph refs', () => {
   const args = {
     oldSlug: 'capabilities/auth',
     newSlug: 'capabilities/authn',
@@ -39,20 +38,20 @@ describe('rewriteRenamedDocRefs — frontmatter graph refs', () => {
   it('rewrites exact refs in the relation key family', () => {
     const raw =
       '---\nkind: document\ndependencies: [capabilities/auth, elements/token]\n---\n\nBody\n';
-    const next = rewriteRenamedDocRefs(raw, args);
+    const next = planReferrerRewrite(raw, args).text;
     expect(next).toContain('dependencies: [capabilities/authn, elements/token]');
   });
 
   it('rewrites a unique bare tail and the domain scalar', () => {
     const raw = '---\nkind: capability\ndomain: auth\ncapabilities: [auth]\n---\n';
-    const next = rewriteRenamedDocRefs(raw, args);
+    const next = planReferrerRewrite(raw, args).text;
     expect(next).toContain('domain: authn');
     expect(next).toContain('capabilities: [authn]');
   });
 
   it('leaves an ambiguous tail untouched', () => {
     const raw = '---\nkind: document\ncapabilities: [auth]\n---\n';
-    const next = rewriteRenamedDocRefs(raw, { ...args, canRewriteTail: false });
+    const next = planReferrerRewrite(raw, { ...args, canRewriteTail: false }).text;
     expect(next).toBe(raw);
   });
 
@@ -60,7 +59,7 @@ describe('rewriteRenamedDocRefs — frontmatter graph refs', () => {
     const raw =
       '---\nkind: document\nrelates: [capabilities/auth]\n' +
       'relation_notes: { capabilities/auth: old reason, capabilities/authn: kept reason }\n---\n';
-    const next = rewriteRenamedDocRefs(raw, args);
+    const next = planReferrerRewrite(raw, args).text;
     expect(next).toContain('relates: [capabilities/authn]');
     expect(next).toContain('capabilities/authn: kept reason');
     expect(next).not.toContain('old reason');
@@ -69,12 +68,12 @@ describe('rewriteRenamedDocRefs — frontmatter graph refs', () => {
   it('never appends a duplicate when the new ref already exists', () => {
     const raw =
       '---\nkind: document\ndependencies: [capabilities/auth, capabilities/authn]\n---\n';
-    const next = rewriteRenamedDocRefs(raw, args);
+    const next = planReferrerRewrite(raw, args).text;
     expect(next).toContain('dependencies: [capabilities/authn]');
   });
 });
 
-describe('rewriteRenamedDocRefs — body links', () => {
+describe('planReferrerRewrite — body links', () => {
   const args = {
     oldSlug: 'capabilities/auth',
     newSlug: 'capabilities/authn',
@@ -84,7 +83,7 @@ describe('rewriteRenamedDocRefs — body links', () => {
 
   it('rewrites full-slug wikilinks in every form', () => {
     const raw = '---\nkind: document\n---\n\n[[capabilities/auth]] [[capabilities/auth|Auth]] [[capabilities/auth#h]]\n';
-    const next = rewriteRenamedDocRefs(raw, args);
+    const next = planReferrerRewrite(raw, args).text;
     expect(next).toContain('[[capabilities/authn]]');
     expect(next).toContain('[[capabilities/authn|Auth]]');
     expect(next).toContain('[[capabilities/authn#h]]');
@@ -93,39 +92,39 @@ describe('rewriteRenamedDocRefs — body links', () => {
   it('rewrites a same-directory relative markdown link', () => {
     // A same-directory relative link must be rewritten, not left dangling.
     const raw = '---\nkind: capability\n---\n\nSee [auth](auth.md) and [auth](./auth.md#h).\n';
-    const next = rewriteRenamedDocRefs(raw, args);
+    const next = planReferrerRewrite(raw, args).text;
     expect(next).toContain('[auth](authn.md)');
     expect(next).toContain('[auth](authn.md#h)');
   });
 
   it('rewrites a parent-relative markdown link from another directory', () => {
     const raw = '---\nkind: element\n---\n\n[auth](../capabilities/auth.md)\n';
-    const next = rewriteRenamedDocRefs(raw, { ...args, referrerSlug: 'elements/token' });
+    const next = planReferrerRewrite(raw, { ...args, referrerSlug: 'elements/token' }).text;
     expect(next).toContain('[auth](../capabilities/authn.md)');
   });
 
   it('does not touch links resolving to other documents', () => {
     const raw = '---\nkind: document\n---\n\n[other](other-auth.md) [[capabilities/auth-extra]]\n';
-    const next = rewriteRenamedDocRefs(raw, args);
+    const next = planReferrerRewrite(raw, args).text;
     expect(next).toBe(raw);
   });
 
   it('returns the input unchanged when nothing references the renamed doc', () => {
     const raw = '---\nkind: document\nrelates: [elements/token]\n---\n\nPlain body.\n';
-    expect(rewriteRenamedDocRefs(raw, args)).toBe(raw);
+    expect(planReferrerRewrite(raw, args).text).toBe(raw);
   });
 });
 
-describe('rewriteRenamedDocRefs — 2026-09-01 review regressions', () => {
+describe('planReferrerRewrite — 2026-09-01 review regressions', () => {
   it('rewrites broader and depends_on refs like the rest of the key family', () => {
     const raw =
       '---\nkind: capability\nbroader: [capabilities/auth]\ndepends_on: [capabilities/auth]\n---\n';
-    const next = rewriteRenamedDocRefs(raw, {
+    const next = planReferrerRewrite(raw, {
       oldSlug: 'capabilities/auth',
       newSlug: 'capabilities/authn',
       referrerSlug: 'capabilities/leaf',
       canRewriteTail: true,
-    });
+    }).text;
     expect(next).toContain('broader: [capabilities/authn]');
     expect(next).toContain('depends_on: [capabilities/authn]');
   });
@@ -134,21 +133,21 @@ describe('rewriteRenamedDocRefs — 2026-09-01 review regressions', () => {
     // In the nested ontology/ vault `[[capabilities/y]]` means ontology/capabilities/y: rewrite it
     // for the nested doc and leave it for a same-named root-level doc.
     const nestedBody = '---\nkind: document\n---\n\nsee [[capabilities/y]] and [[capabilities/y|the y]].\n';
-    const nestedRename = rewriteRenamedDocRefs(nestedBody, {
+    const nestedRename = planReferrerRewrite(nestedBody, {
       oldSlug: 'ontology/capabilities/y',
       newSlug: 'ontology/capabilities/z',
       referrerSlug: 'ontology/elements/a',
       canRewriteTail: false,
-    });
+    }).text;
     expect(nestedRename).toContain('[[capabilities/z]]');
     expect(nestedRename).toContain('[[capabilities/z|the y]]');
 
-    const rootRename = rewriteRenamedDocRefs(nestedBody, {
+    const rootRename = planReferrerRewrite(nestedBody, {
       oldSlug: 'capabilities/y',
       newSlug: 'capabilities/z',
       referrerSlug: 'ontology/elements/a',
       canRewriteTail: false,
-    });
+    }).text;
     expect(rootRename, 'a nested link to a different node must not be redirected').toBe(nestedBody);
   });
 });
@@ -207,7 +206,7 @@ describe('planReferrerRewrite — a kind change moves the entry to the new kind 
     const raw =
       '---\nkind: domain\ncapabilities: [capabilities/agent-work-visibility, capabilities/companion-memories]\n' +
       'elements: [elements/map-camera]\n---\n';
-    const next = rewriteRenamedDocRefs(raw, reclassify);
+    const next = planReferrerRewrite(raw, reclassify).text;
     expect(next).toContain('capabilities: [capabilities/agent-work-visibility]\n');
     expect(next).toContain('elements: [elements/map-camera, elements/companion-memories]\n');
   });
@@ -232,8 +231,6 @@ describe('planReferrerRewrite — a kind change moves the entry to the new kind 
       { ref: 'elements/companion-memories', from: 'capabilities', to: 'elements' },
     ]);
     expect(plan.kept).toEqual([]);
-    // The compatibility wrapper writes the same bytes.
-    expect(rewriteRenamedDocRefs(raw, reclassify)).toBe(plan.text);
   });
 
   it('creates the new kind list when the referrer had none, and never lists the entry twice', () => {
@@ -414,12 +411,12 @@ describe('a rename made in the app leaves no wiki page link broken', () => {
       expect(validateWikiPage(raw, { nodes: nodesBefore }).problems).toEqual([]);
       // Unrewritten, the page would break: the check is not vacuous.
       expect(validateWikiPage(raw, { nodes: nodesAfter }).problems.map((p) => p.code)).toContain('describes-target-missing');
-      const next = rewriteRenamedDocRefs(raw, {
+      const next = planReferrerRewrite(raw, {
         oldSlug: 'capabilities/login',
         newSlug: 'capabilities/log-in',
         referrerSlug: slug,
         canRewriteTail,
-      });
+      }).text;
       broken += validateWikiPage(next, { nodes: nodesAfter }).problems.filter((p) => p.code === 'describes-target-missing').length;
       const { frontmatter } = parseFrontmatter(next);
       for (const key of Object.keys(frontmatter.relation_notes as Record<string, string>)) {

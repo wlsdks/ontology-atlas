@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { bodyPoints } from "@/widgets/ontology-map/render/node-shapes/silhouette";
+import { bodyPointsScratch } from "@/widgets/ontology-map/render/node-shapes/silhouette";
 import { OntologyMapKindGlyph } from "@/shared/ui/ontology-node/map-kind-glyph";
 
 /**
@@ -15,9 +15,9 @@ type ShapeFamily = "hex6" | "rect4" | "circle";
 
 const KINDS = ["project", "domain", "capability", "element"] as const;
 
-/** Canvas facade — classify the silhouette by the return shape of `bodyPoints`. */
+/** Canvas facade — classify the silhouette by the points the canvas draws. */
 function canvasShapeFamily(kind: (typeof KINDS)[number]): ShapeFamily {
-  const points = bodyPoints(kind, 0, 0, 10);
+  const points = bodyPointsScratch(kind, 0, 0, 10);
   if (points === null) return "circle";
   if (points.length === 6) return "hex6";
   if (points.length === 4) return "rect4";

@@ -15,7 +15,6 @@
   "conversationChosenCaption": "新しい会話は{agent}で始まり、フォルダで最後に選んだものが優先されます",
   "notReadyCaption": "このコンピュータではまだ準備できていないため、その間Atlasは{fallback}を使います",
   "notReadyNoFallbackCaption": "このコンピュータではまだ準備できておらず、ほかに準備できたエージェントもありません",
-  "checkingCaption": "このコンピュータのエージェントを確認しています",
   "modelAutomaticCaption": "エージェントがモデルを選び、フォルダで最後に選んだものが優先されます",
   "modelChosenCaption": "{agent}の新しい会話は{model}を使い、フォルダで最後に選んだものが優先されます",
   "modelUnknownCaption": "{agent}の最初の会話のあと、ここにモデルの一覧が出ます",

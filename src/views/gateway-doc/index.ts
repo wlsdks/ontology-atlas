@@ -5,7 +5,6 @@ export { guideStructuredData } from './lib/guide-structured-data';
 export {
   GUIDE_PAGES,
   GUIDE_ENTRY_PAGE,
-  GUIDE_TRANSLATIONS_DIR,
   guideCanonicalPath,
   guideSourcePath,
   resolveGuidePage,

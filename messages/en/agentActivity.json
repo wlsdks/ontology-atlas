@@ -31,7 +31,6 @@
   "toolLabel": "Tool",
   "historyTitle": "Recent history",
   "inboxFooter": "What ran, and what you allowed or rejected, is recorded inside this folder only. Nothing leaves it.",
-  "receiptTitle": "Work results",
   "receiptResult": {
     "pending": "Waiting to run",
     "completed": "Completed",
