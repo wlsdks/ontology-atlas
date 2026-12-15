@@ -12,6 +12,8 @@ pub(crate) mod env;
 pub(crate) mod roots;
 pub(crate) mod schedule;
 pub(crate) mod store;
+#[cfg(test)]
+mod tests;
 pub(crate) mod view;
 
 use check::{run_check, CheckEnd};

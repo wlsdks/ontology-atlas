@@ -952,3 +952,6 @@ mod recording {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;
