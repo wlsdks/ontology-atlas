@@ -1,4 +1,9 @@
-import { compareText } from '../locale-text/compare-text';
+/**
+ * UTF-16 code-unit order, the order the server's `answer_format::utf16::compare` gives. A
+ * collator would not do: two ICU builds order Han differently, and each side compares the other's
+ * hashes (`tests/fixtures/project-graph-hash-cases.json`).
+ */
+const compareCodeUnits = (left: string, right: string): number => (left < right ? -1 : left > right ? 1 : 0);
 
 const GRAPH_ARRAY_KEYS = Object.freeze([
   "domains",
@@ -14,7 +19,6 @@ const GRAPH_ARRAY_KEYS = Object.freeze([
 
 interface ProjectSourceGraphDoc {
   slug: string;
-  title?: string;
   frontmatter?: Record<string, unknown>;
 }
 
@@ -32,7 +36,7 @@ function nonBlank(value: unknown): string | null {
 function stringArray(value: unknown): string[] {
   if (!Array.isArray(value)) return [];
   const values = value.map(nonBlank).filter((entry): entry is string => entry !== null);
-  return [...new Set(values)].sort((a, b) => compareText(a, b));
+  return [...new Set(values)].sort(compareCodeUnits);
 }
 
 function canonicalDoc(doc: ProjectSourceGraphDoc): CanonicalDoc {
@@ -54,7 +58,6 @@ function canonicalDoc(doc: ProjectSourceGraphDoc): CanonicalDoc {
     title:
       nonBlank(frontmatter.title)
       ?? nonBlank(frontmatter.name)
-      ?? nonBlank(doc.title)
       ?? String(doc.slug),
     graph,
   };
@@ -62,7 +65,8 @@ function canonicalDoc(doc: ProjectSourceGraphDoc): CanonicalDoc {
 
 /**
  * Semantic change detector for one project's ontology documents. Callers own
- * containment; this owns the canonicalization, byte-identical to the Rust server's.
+ * containment; this owns the canonicalization, byte-identical to the Rust server's:
+ * slugs and relation lists in UTF-16 code-unit order, so no locale or ICU version moves it.
  */
 export function buildProjectSourceGraphHash(
   projectSlug: string,
@@ -71,7 +75,7 @@ export function buildProjectSourceGraphHash(
   const canonical = [...docs]
     .filter((doc) => doc && typeof doc.slug === "string" && doc.slug.length > 0)
     .map(canonicalDoc)
-    .sort((a, b) => compareText(a.slug, b.slug));
+    .sort((a, b) => compareCodeUnits(a.slug, b.slug));
   const value = JSON.stringify({ version: 1, projectSlug, docs: canonical });
   let hash = 0x811c9dc5;
   for (let index = 0; index < value.length; index += 1) {

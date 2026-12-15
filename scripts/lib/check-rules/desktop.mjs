@@ -19,35 +19,42 @@ const APP_FILE = /^src-tauri\/(?:src\/.+\.rs|build\.rs)$/;
 const PACKAGE_NAME = /^\[package\]\s*$[\s\S]*?^\s*name\s*=\s*"([^"]+)"/m;
 
 /**
- * The `cargo test` row for the workspace packages whose files changed: each file under
+ * The `cargo test` row for the workspace packages a change reaches: each file under
  * `src-tauri/crates/<folder>/` (prose and the lint file aside) selects the package its manifest
- * names, and a Rust file of the app selects the app, whose build needs the MCP sidecar first.
+ * names, a Rust file of the app selects the app, whose build needs the MCP sidecar first, and any
+ * other file selects the packages `readersOf` gives for it (`rust-named-paths.mjs`: the packages
+ * whose Rust names it, such as a shared case table).
  * Null when no package is selected. Crates that depend on a selected one are left to
  * `windows-beta-check.yml`, which tests them with the change on every OS; clippy above compiles
  * them here either way.
  */
-export function rustCrateTestRow(paths, { readManifest = (path) => readFileSync(path, 'utf8') } = {}) {
+export function rustCrateTestRow(
+  paths,
+  { readManifest = (path) => readFileSync(path, 'utf8'), readersOf = () => [] } = {},
+) {
   const packages = new Set();
   const selecting = [];
   for (const path of paths) {
     const folder = CRATE_FILE.exec(path)?.[1];
-    let name = null;
+    let names = [];
     if (folder) {
       try {
-        name = PACKAGE_NAME.exec(readManifest(`src-tauri/crates/${folder}/Cargo.toml`))?.[1] ?? null;
+        const name = PACKAGE_NAME.exec(readManifest(`src-tauri/crates/${folder}/Cargo.toml`))?.[1];
+        names = name ? [name] : [];
       } catch {
-        name = null;
+        names = [];
       }
-    } else if (APP_FILE.test(path)) name = APP_PACKAGE;
-    if (!name) continue;
-    packages.add(name);
+    } else if (APP_FILE.test(path)) names = [APP_PACKAGE];
+    else names = readersOf(path);
+    if (names.length === 0) continue;
+    for (const name of names) packages.add(name);
     selecting.push(path);
   }
   if (packages.size === 0) return null;
   const selection = [...packages].sort().map((name) => `-p ${name}`).join(' ');
   return {
     command: `${packages.has(APP_PACKAGE) ? 'pnpm mcp:build-binary && ' : ''}${RUST_TEST} ${selection}`,
-    reason: 'Rust crate changed — run the tests of each changed workspace package',
+    reason: 'Rust crate or a file its Rust names changed — run the tests of each workspace package it reaches',
     paths: selecting,
   };
 }
