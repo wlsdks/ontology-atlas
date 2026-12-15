@@ -29,6 +29,7 @@ import type { OntologyMapProps } from "../OntologyMap";
 import type { NodeDragState } from "../input/topology-pointer-types";
 import { readOntologyMapTokensOrNull } from "../../tokens/topology-read-tokens";
 import { type TopologyWorld } from "../world/topology-world";
+import { isWorldBuilding } from "../world/lifecycle/world-swap";
 import { isNeuralSignalTravelling } from "../frame-draw/neural/neural-spread";
 
 export const IDLE_GRACE_MS = 1200;
@@ -221,6 +222,9 @@ export function createFrameGate({
 
     const { width, height, dpr } = viewportRef.current;
 
+    // With no world and no build in flight (a refused first layout) nothing comes to draw; the next
+    // build's swap records activity, which wakes the loop.
+    if (tokens && !world && !isWorldBuilding(worldRef)) return FRAME_ASLEEP;
     if (!tokens || !world) return FRAME_NOT_READY;
     // A resize wakes the loop (`measure` in the viewport lifecycle).
     if (width <= 0 || height <= 0) return FRAME_ASLEEP;

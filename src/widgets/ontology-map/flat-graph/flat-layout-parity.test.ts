@@ -92,7 +92,8 @@ describe("the Rust layout places the /sample frames where the TypeScript layout 
     const { request, typescript: stored } = JSON.parse(readFileSync(join(SAMPLE_FRAMES_DIR, `${name}.json`), "utf8")) as SampleFrameFixture;
     const f = request.frame;
     const frame: FlatGraphFrame = { areaPx: f.areaPx, titles: new Map(f.titles), compactTitles: new Map(f.compactTitles), capDiscPx: f.capDiscPx, hubPx: f.hubPx };
-    const encoded = encodeFlatLayoutRequest({ ...request, frame });
+    const framed = { ...request, frame };
+    const encoded = encodeFlatLayoutRequest(framed);
     expect(encoded.bytes, `${name}: the JSON is the stored request`).toEqual(bytes);
 
     const typescript = layoutFlatGraph(dialModelOfRequest(request.model), request.order, request.tokens, null, frame);
@@ -102,7 +103,7 @@ describe("the Rust layout places the /sample frames where the TypeScript layout 
 
     const reply = decodeFlatLayoutReply(askLayoutProgramSync(bytes), encoded.ids);
     expect(reply.outcome, "Rust answered with the seeded placement").toBe("settled");
-    expectSamePicture(name, typescript, fromFlatLayoutReply(reply));
+    expectSamePicture(name, typescript, fromFlatLayoutReply(reply, framed));
   });
 });
 

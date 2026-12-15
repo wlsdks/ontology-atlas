@@ -1,15 +1,16 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import forceAtlas2 from "graphology-layout-forceatlas2";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import storefrontManifest from "@/entities/docs-vault/data/sample-storefront.manifest.json";
 import type { VaultManifest, VaultOntologyDerivation } from "@/entities/docs-vault";
 import { deriveOntologyFromVault } from "@/entities/docs-vault/lib/derive-ontology-from-vault";
 import { buildConnections, groupConnectionsByRole, isContainmentRelation } from "@/entities/knowledge-graph";
+import { decodeFlatLayoutReply, encodeFlatLayoutRequest } from "@/shared/lib/open-vault/flat-layout-wire";
 import { frozenVaultDerivation } from "@/tests/fixtures/map-vault/frozen-vault";
 
+import { askLayoutProgramSync } from "../../../../scripts/design/look/layout-program.mjs";
 import {
   readContainmentTree,
   directRelations,
@@ -23,9 +24,9 @@ import {
 import { readDomainUsage } from "../model/domain-usage";
 import { buildDialModel } from "../dial/dial-model";
 import { circularDomainOrder } from "../dial/order";
-import type { DialLabels, DialModel } from "../dial/dial-shapes";
+import type { DialLabels, DialModel, DialScene } from "../dial/dial-shapes";
 import { cachedGraphAttention, inkUnder, resolveGraphAttention } from "./attention";
-import { layoutFlatGraph } from "./layout";
+import { fromFlatLayoutReply, toFlatLayoutRequest } from "./flat-layout-request";
 import { arcPathInto, capabilityDiscRadiusPx, crowdShare, emptyArcPath, graphDiscRadiusPx, litLineTrimsInto, ORPHAN_ROOM, zoomGrowth } from "./marks";
 import { capabilityLinePaths, lineClearancePx, openedElements } from "./open";
 import { admittedNames, nameBlockClear, nameBlockDraws, nameBlockEnd, selectedDiscRadius } from "./names";
@@ -34,9 +35,9 @@ import { type PlacedName } from "./names/placed-name";
 import { chooseSide } from "./names/sides";
 import { domainTitleBlocks, hubBlockReachPx, reachText } from "./names/titles";
 import { stepScale, zoomStep } from "./names/zoom-step";
-import { buildFlatGraphScene, claimFlatGraphFolder, flatGraphPins, settleFlatGraph } from "./scene";
+import { claimFlatGraphFolder, flatGraphPins, flatGraphScene, settleFlatGraph } from "./scene";
 import { resolveFlatGraphTokens } from "./tokens";
-import type { FlatGraphFrame, FlatGraphLayout } from "./flat-graph-shapes";
+import type { FittedLayout, FlatGraphFrame, FlatGraphLayout, FlatGraphLayoutTokens, RememberedPins } from "./flat-graph-shapes";
 import { computeEffectiveCameraScaleMin } from "../ui/camera/target/zoom-range";
 
 const KINDS = new Set(["project", "domain", "capability", "element"]);
@@ -93,8 +94,21 @@ const VAULTS = [
 /** Each vault's concept titles, as the map names them. */
 const TITLES = new Map([DOGFOOD, STOREFRONT].flatMap((d) => (d.nodes as Node[]).flatMap((n) => (n.title ? [[n.id, n.title] as const] : []))));
 
+/** The layout the map draws, from the app's Rust code (`site-data layout`). */
+function placedLayout(model: DialModel, order: readonly string[], tokens: FlatGraphLayoutTokens, pins: RememberedPins | null, frame: FlatGraphFrame | null = null): FittedLayout {
+  const request = toFlatLayoutRequest(model, order, tokens, pins, frame, 1);
+  const { bytes, ids } = encodeFlatLayoutRequest(request);
+  return fromFlatLayoutReply(decodeFlatLayoutReply(askLayoutProgramSync(bytes), ids), request);
+}
+
+/** The scene the map draws, its domains in the content's own circular order. */
+function placedScene(model: DialModel, tokens: FlatGraphLayoutTokens, pins: RememberedPins | null, frame: FlatGraphFrame | null = null): DialScene {
+  const { order } = circularDomainOrder(model, null);
+  return flatGraphScene(order, tokens, placedLayout(model, order, tokens, pins, frame));
+}
+
 function layoutOf(model: DialModel): FlatGraphLayout {
-  return layoutFlatGraph(model, circularDomainOrder(model, null).order, TOKENS.layout, null);
+  return placedLayout(model, circularDomainOrder(model, null).order, TOKENS.layout, null);
 }
 
 const LABELS: DialLabels = {
@@ -155,41 +169,8 @@ describe("flat graph tokens", () => {
   });
 });
 
-describe.each(VAULTS)("flat graph layout: %s", (_, model) => {
+describe.each(VAULTS)("names and captions on the laid out map: %s", (_, model) => {
   const layout = layoutOf(model);
-
-  it.each([[1700, 900], [1100, 860], [760, 820]])("keeps every capability disc off every domain title in a %ix%i fit", (width, height) => {
-    const titles = new Map(model.domains.map((d) => [d.id, { halfWidthPx: 70 + (d.label.length % 5) * 12, topPx: 18, bottomPx: 64 }]));
-    const fitted = layoutFlatGraph(model, circularDomainOrder(model, null).order, TOKENS.layout, null, { areaPx: { width, height }, titles, capDiscPx: TOKENS.paint.capDiscMaxPx, hubPx: 0 });
-    const e = fitted.extent;
-    const scale = Math.min(1, width / (e.maxX - e.minX), height / (e.maxY - e.minY));
-    const discPx = TOKENS.paint.capDiscMaxPx / scale;
-    const hits: string[] = [];
-    for (const c of fitted.clusters) {
-      const t = titles.get(c.domainId)!;
-      const box = { minX: c.centre.x - t.halfWidthPx / scale, maxX: c.centre.x + t.halfWidthPx / scale, minY: c.centre.y + t.topPx / scale, maxY: c.centre.y + t.bottomPx / scale };
-      for (const [id, at] of fitted.itemAt) {
-        const nx = Math.min(box.maxX, Math.max(box.minX, at.x));
-        const ny = Math.min(box.maxY, Math.max(box.minY, at.y));
-        if (Math.hypot(at.x - nx, at.y - ny) < discPx) hits.push(`${id} on ${c.domainId}`);
-      }
-    }
-    expect(hits).toEqual([]);
-  });
-
-  it("leaves no member in the strip between a domain and its title, where the domain's own mark would cover it", () => {
-    const title = { halfWidthPx: 90, topPx: 18, bottomPx: 64 };
-    const area = { width: 820, height: 560 };
-    const titles = new Map(model.domains.map((d) => [d.id, title]));
-    const fitted = layoutFlatGraph(model, circularDomainOrder(model, null).order, TOKENS.layout, null, { areaPx: area, titles, capDiscPx: TOKENS.paint.capDiscMaxPx, hubPx: 0 });
-    const scale = Math.min(1, area.width / (fitted.extent.maxX - fitted.extent.minX), area.height / (fitted.extent.maxY - fitted.extent.minY));
-    for (const c of fitted.clusters) {
-      for (const item of c.items) {
-        const at = fitted.itemAt.get(item.id)!;
-        expect(Math.hypot(at.x - c.centre.x, at.y - c.centre.y) * scale, `${item.id} stands clear of ${c.domainId}`).toBeGreaterThan(title.topPx);
-      }
-    }
-  });
 
   it("rests every caption but the focused domain's when the name rows alone show a larger picture, and keeps that choice through a pinned rebuild", () => {
     const order = circularDomainOrder(model, null).order;
@@ -198,14 +179,14 @@ describe.each(VAULTS)("flat graph layout: %s", (_, model) => {
       areaPx: area, titles: domainTitleBlocks(input), compactTitles: domainTitleBlocks(input, "name"), capDiscPx: TOKENS.paint.capDiscMaxPx, hubPx: 0,
     });
     const captions = (l: FlatGraphLayout, scale: number, focusId: string | null) => namesAt(model, l, scale, focusId).names.filter((n) => n.role === "units").map((n) => n.id);
-    const roomy = layoutFlatGraph(model, order, TOKENS.layout, null, frame({ width: 6000, height: 4000 }));
+    const roomy = placedLayout(model, order, TOKENS.layout, null, frame({ width: 6000, height: 4000 }));
     expect(roomy.compactTitles).toBe(false);
     expect(captions(roomy, 1, null).length).toBe(model.domains.length);
 
     const widthOf = (l: FlatGraphLayout) => l.extent.maxX - l.extent.minX;
     const fits = [{ width: 1100, height: 650 }, { width: 900, height: 540 }, { width: 760, height: 460 }].map((area) => {
       const tight = frame(area);
-      return { tight, compact: layoutFlatGraph(model, order, TOKENS.layout, null, tight), full: layoutFlatGraph(model, order, TOKENS.layout, null, { ...tight, compactTitles: undefined }) };
+      return { tight, compact: placedLayout(model, order, TOKENS.layout, null, tight), full: placedLayout(model, order, TOKENS.layout, null, { ...tight, compactTitles: undefined }) };
     });
     const won = fits.find((f) => f.compact.compactTitles && widthOf(f.compact) < widthOf(f.full));
     expect(won, "some laptop-sized area rests the captions for a larger picture").toBeDefined();
@@ -219,78 +200,10 @@ describe.each(VAULTS)("flat graph layout: %s", (_, model) => {
 
     claimFlatGraphFolder("captions-rest");
     settleFlatGraph(model, compact, "settled", "sans-serif");
-    const rebuilt = layoutFlatGraph(model, order, TOKENS.layout, flatGraphPins(model, "sans-serif"), tight);
+    const rebuilt = placedLayout(model, order, TOKENS.layout, flatGraphPins(model, "sans-serif"), tight);
     claimFlatGraphFolder("captions-rest-done");
     expect(rebuilt.compactTitles, "a pinned rebuild keeps the captions resting").toBe(true);
     expect(captions(rebuilt, scale, null)).toEqual([]);
-  });
-
-  it("spreads each member star into the room a wide title reserves, and never past it", () => {
-    const wide = { halfWidthPx: 420, topPx: 18, bottomPx: 300 };
-    const roomPx = Math.hypot(wide.halfWidthPx, wide.bottomPx);
-    const titles = new Map(model.domains.map((d) => [d.id, wide]));
-    const area = { width: 4000, height: 2400 };
-    const fitted = layoutFlatGraph(model, circularDomainOrder(model, null).order, TOKENS.layout, null, { areaPx: area, titles, capDiscPx: TOKENS.paint.capDiscMaxPx, hubPx: 0 });
-    const e = fitted.extent;
-    const scale = Math.min(1, area.width / (e.maxX - e.minX), area.height / (e.maxY - e.minY));
-    const stars = fitted.clusters.filter((c) => c.items.length >= 4);
-    expect(stars.length).toBeGreaterThan(0);
-    for (const c of stars) {
-      const reachPx = Math.max(...c.items.map((it) => Math.hypot(fitted.itemAt.get(it.id)!.x - c.centre.x, fitted.itemAt.get(it.id)!.y - c.centre.y))) * scale;
-      expect(reachPx / roomPx, `${c.domainId} reaches into its room`).toBeGreaterThan(0.5);
-      expect(c.footprint * scale, `${c.domainId} stays inside its room`).toBeLessThanOrEqual(roomPx * 1.1);
-    }
-  });
-
-  it("is deterministic", () => {
-    const again = layoutOf(model);
-    expect([...again.positions]).toEqual([...layout.positions]);
-  });
-
-  it("places every concept and keeps it inside the extent", () => {
-    const ids = [
-      ...(model.projectId ? [model.projectId] : []),
-      ...model.domains.map((d) => d.id),
-      ...model.capabilityById.keys(),
-      ...[...model.capabilityById.values()].flatMap((c) => c.elementIds),
-      ...model.domains.flatMap((d) => d.directElementIds),
-      ...model.orphanIds,
-    ];
-    for (const id of ids) {
-      const at = layout.positions.get(id);
-      expect(at, id).toBeDefined();
-      expect(at!.x).toBeGreaterThanOrEqual(layout.extent.minX);
-      expect(at!.x).toBeLessThanOrEqual(layout.extent.maxX);
-      expect(at!.y).toBeGreaterThanOrEqual(layout.extent.minY);
-      expect(at!.y).toBeLessThanOrEqual(layout.extent.maxY);
-    }
-  });
-
-  it("keeps each capability nearer its own domain than any other", () => {
-    for (const cluster of layout.clusters) {
-      for (const item of cluster.items.filter((it) => !it.direct)) {
-        const at = layout.positions.get(item.id)!;
-        const own = Math.hypot(at.x - cluster.centre.x, at.y - cluster.centre.y);
-        for (const other of layout.clusters) {
-          if (other === cluster) continue;
-          expect(Math.hypot(at.x - other.centre.x, at.y - other.centre.y), `${item.id} near ${other.domainId}`).toBeGreaterThan(own);
-        }
-      }
-    }
-  });
-
-  it("holds a pinned domain and its capabilities in place", () => {
-    const domain = layout.clusters[0]!;
-    const cap = domain.items.find((it) => !it.direct)!;
-    const pinnedAt = { x: domain.centre.x + 40, y: domain.centre.y - 30 };
-    const capAt = { x: pinnedAt.x + 70, y: pinnedAt.y + 10 };
-    const pinned = layoutFlatGraph(model, layout.clusters.map((c) => c.domainId), TOKENS.layout, {
-      positions: new Map([[domain.domainId, pinnedAt], [cap.id, capAt]]),
-      seeds: new Map(),
-      compactTitles: false,
-    });
-    expect(pinned.positions.get(domain.domainId)).toEqual(pinnedAt);
-    expect(pinned.positions.get(cap.id)).toEqual(capAt);
   });
 
   it("admits names without overlap at rest and under a focus", () => {
@@ -348,7 +261,7 @@ describe.each(VAULTS)("flat graph layout: %s", (_, model) => {
     const input = { model, tokens: t, labels: LABELS, measureText: measureWide, fontFamily: `sans-serif ${wide}` };
     const over: string[] = [];
     for (const area of [{ width: 1216, height: 760 }, { width: 1856, height: 1040 }]) {
-      const fitted = layoutFlatGraph(model, circularDomainOrder(model, null).order, TOKENS.layout, null, {
+      const fitted = placedLayout(model, circularDomainOrder(model, null).order, TOKENS.layout, null, {
         areaPx: area, titles: domainTitleBlocks(input), compactTitles: domainTitleBlocks(input, "name"), capDiscPx: t.capDiscMaxPx, hubPx: hubBlockReachPx({ model, tokens: t }),
       });
       const e = fitted.extent;
@@ -544,7 +457,7 @@ describe("attention and discs", () => {
       [...domains.map((d) => ({ from: "p", to: d, type: "contains" })), ...capabilities.map((id) => ({ from: id.split("-")[0]!, to: id, type: "contains" }))],
     );
     const input = { model: dense, tokens: TOKENS.paint, labels: LABELS, measureText: measure, fontFamily: "sans-serif" };
-    const layout = layoutFlatGraph(dense, circularDomainOrder(dense, null).order, TOKENS.layout, null, {
+    const layout = placedLayout(dense, circularDomainOrder(dense, null).order, TOKENS.layout, null, {
       areaPx: { width: 1000, height: 640 }, titles: domainTitleBlocks(input), compactTitles: domainTitleBlocks(input, "name"), capDiscPx: TOKENS.paint.capDiscMaxPx, hubPx: 0,
     });
     const perOctave = TOKENS.paint.zoomStepsPerOctave;
@@ -706,10 +619,10 @@ describe("session memory", () => {
       hubPx: 0,
     });
     claimFlatGraphFolder("face-fresh");
-    const fresh = buildFlatGraphScene(full, TOKENS.layout, flatGraphPins(full, "product"), frameAt(7)).graph!;
+    const fresh = placedScene(full, TOKENS.layout, flatGraphPins(full, "product"), frameAt(7)).graph!;
     claimFlatGraphFolder("face-late");
-    settleFlatGraph(full, buildFlatGraphScene(full, TOKENS.layout, flatGraphPins(full, "fallback"), frameAt(5)).graph!, "settled", "fallback");
-    const late = buildFlatGraphScene(full, TOKENS.layout, flatGraphPins(full, "product"), frameAt(7)).graph!;
+    settleFlatGraph(full, placedScene(full, TOKENS.layout, flatGraphPins(full, "fallback"), frameAt(5)).graph!, "settled", "fallback");
+    const late = placedScene(full, TOKENS.layout, flatGraphPins(full, "product"), frameAt(7)).graph!;
     expect([...late.positions]).toEqual([...fresh.positions]);
   });
 
@@ -1236,35 +1149,6 @@ describe("names under the map's chrome", () => {
   });
 });
 
-describe("cluster iteration budget", () => {
-  it("runs a small cluster at the full iterations and holds a crowded one to that pair work", () => {
-    const sizes = [40, 170, 500];
-    const nodes: Node[] = [{ id: "project:p", kind: "project" }];
-    const edges: Edge[] = [];
-    sizes.forEach((size, d) => {
-      nodes.push({ id: `domain:${d}`, kind: "domain" });
-      edges.push({ from: "project:p", to: `domain:${d}`, type: "contains" });
-      for (let c = 0; c < size; c += 1) {
-        nodes.push({ id: `capability:${d}-${c}`, kind: "capability" });
-        edges.push({ from: `domain:${d}`, to: `capability:${d}-${c}`, type: "contains" });
-      }
-    });
-    const model = modelOf(nodes, edges);
-    const assign = vi.spyOn(forceAtlas2, "assign");
-    layoutFlatGraph(model, circularDomainOrder(model, null).order, TOKENS.layout, null);
-    const runs = assign.mock.calls.map(([graph, options]) => ({ bodies: graph.order, iterations: (options as { iterations: number }).iterations }));
-    assign.mockRestore();
-    const full = TOKENS.layout.capabilityIterations;
-    const small = runs.find((run) => run.bodies >= 40 && run.bodies < 64);
-    expect(small?.iterations, "the 40-member cluster").toBe(full);
-    const crowded = runs.filter((run) => run.bodies >= 170);
-    expect(crowded.length).toBe(2);
-    const ceiling = full * 64 ** 2;
-    for (const run of crowded) expect(run.iterations * run.bodies ** 2, `${run.bodies} bodies`).toBeLessThanOrEqual(ceiling * 1.15);
-    for (const run of crowded) expect(run.iterations).toBeGreaterThan(0);
-  });
-});
-
 describe("flat graph layout reuse", () => {
   it("draws a capability's new title after a retitle that moves no concept", () => {
     const derived = frozenVaultDerivation();
@@ -1309,7 +1193,7 @@ describe("resting capability names in a small window", () => {
     const unnamed: string[] = [];
     for (let width = 560; width <= 1500; width += 40) {
       const area = { width, height: Math.round(width * 0.62) };
-      const fitted = layoutFlatGraph(store, circularDomainOrder(store, null).order, TOKENS.layout, null, {
+      const fitted = placedLayout(store, circularDomainOrder(store, null).order, TOKENS.layout, null, {
         areaPx: area, titles: domainTitleBlocks(input), compactTitles: domainTitleBlocks(input, "name"), capDiscPx: t.capDiscMaxPx, hubPx: hubBlockReachPx({ model: store, tokens: t }),
       });
       const e = fitted.extent;

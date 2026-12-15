@@ -3,7 +3,11 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
+import { decodeFlatLayoutReply, encodeFlatLayoutRequest } from "@/shared/lib/open-vault/flat-layout-wire";
+
+import { askLayoutProgramSync } from "../../../../scripts/design/look/layout-program.mjs";
 import { buildDialModel } from "../dial/dial-model";
+import { circularDomainOrder } from "../dial/order";
 import { dialFrameSummary, describeLastDialFrame } from "../dial/frame/frame";
 import type { DialFrameInput, DialLabels, Point } from "../dial/dial-shapes";
 import {
@@ -15,7 +19,8 @@ import type { OntologyMapTokens } from "../tokens/read-map-tokens";
 import { attentionWithImpact, cachedGraphAttention, impactWalkedRelations, FLAT_LINE_BITS, inkUnder, resolveGraphAttention, type GraphAttention } from "./attention";
 import { paintFlatGraphFrame } from "./frame";
 import { FLAT_MOTION, GraphMotion, waveDelays } from "./motion";
-import { buildFlatGraphScene } from "./scene";
+import { fromFlatLayoutReply, toFlatLayoutRequest } from "./flat-layout-request";
+import { flatGraphScene } from "./scene";
 import { resolveFlatGraphTokens } from "./tokens";
 
 function readCssValues(): Map<string, string> {
@@ -170,8 +175,16 @@ describe("a selection's impact in Flat", () => {
 const W = 1200;
 const H = 800;
 
+/** The scene the map draws for the model, laid out by the app's Rust code (`site-data layout`). */
+const SCENE = (() => {
+  const { order } = circularDomainOrder(model, null);
+  const request = toFlatLayoutRequest(model, order, TOKENS.layout, null, null, 1);
+  const { bytes, ids } = encodeFlatLayoutRequest(request);
+  return flatGraphScene(order, TOKENS.layout, fromFlatLayoutReply(decodeFlatLayoutReply(askLayoutProgramSync(bytes), ids), request));
+})();
+
 function frameInput(over: Partial<DialFrameInput>, worldKey: object): DialFrameInput {
-  const scene = buildFlatGraphScene(model, TOKENS.layout, null);
+  const scene = SCENE;
   const graph = scene.graph!;
   const e = graph.extent;
   const scale = Math.min(W / (e.maxX - e.minX), H / (e.maxY - e.minY));

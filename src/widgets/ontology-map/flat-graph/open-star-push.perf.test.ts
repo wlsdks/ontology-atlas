@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import { buildDialModel } from "../dial/dial-model";
 import { clearDialFrame } from "../dial/frame/frame";
 import type { DialFrameInput, DialLabels, DialModel, Point } from "../dial/dial-shapes";
+import { circularDomainOrder } from "../dial/order";
 import {
   directRelations, readContainmentTree, rollDirectedDomainFlows, rollDomainDependencies, rollRelatesCapabilityPairs, rollRelatesDomainPairs,
   type TreeInputEdge, type TreeInputNode,
@@ -13,7 +14,8 @@ import {
 import type { OntologyMapTokens } from "../tokens/read-map-tokens";
 import { paintFlatGraphFrame } from "./frame";
 import { domainStarIds } from "./open-star";
-import { buildFlatGraphScene } from "./scene";
+import { directItemId, type FittedLayout, type FlatGraphCluster, type FlatGraphItem } from "./flat-graph-shapes";
+import { flatGraphScene } from "./scene";
 import { resolveFlatGraphTokens } from "./tokens";
 import { startWorkClock } from "../../../../tests/helpers/work-clock";
 
@@ -39,6 +41,59 @@ const LABELS: DialLabels = {
   units: (c, e) => `${c} capabilities · ${e} elements`, stale: (n) => `${n} stale`, orphans: (n) => `${n} unplaced`, more: (n) => `+${n}`,
   ring: () => "", reading: () => "", settling: () => "", linksShown: () => "",
 };
+
+/**
+ * A placed picture written here rather than laid out, so this measurement needs no layout program:
+ * the project at the origin, the domains round it, each domain's items on a sunflower about it and
+ * each item's elements on a sunflower about the item. It is not the map's picture, but the paint
+ * and name work timed over it is the work the map does. O(concepts).
+ */
+function handPlacedLayout(model: DialModel): FittedLayout {
+  const golden = Math.PI * (3 - Math.sqrt(5));
+  const { capSpacing, elementPitch, hubClearance, orphanPitch } = TOKENS.layout;
+  const sunflower = (centre: Point, pitch: number, k: number, turn: number): Point => {
+    const r = pitch * Math.sqrt(k + 0.5);
+    return { x: centre.x + Math.cos(turn + k * golden) * r, y: centre.y + Math.sin(turn + k * golden) * r };
+  };
+  const itemsOf = (domainId: string): FlatGraphItem[] => {
+    const d = model.domainById.get(domainId)!;
+    const items = d.capabilityIds.map((id) => ({ id, domainId, direct: false, elementIds: model.capabilityById.get(id)?.elementIds ?? [] }));
+    return d.directElementIds.length > 0 ? [...items, { id: directItemId(domainId), domainId, direct: true, elementIds: d.directElementIds }] : items;
+  };
+  const footprintOf = (items: readonly FlatGraphItem[]) => capSpacing * Math.sqrt(items.length + 1) + elementPitch * Math.sqrt(Math.max(1, ...items.map((it) => it.elementIds.length)) + 1);
+  const domains = model.domains.map((d) => ({ id: d.id, items: itemsOf(d.id) }));
+  const widest = Math.max(1, ...domains.map((d) => footprintOf(d.items)));
+  const ring = Math.max(hubClearance + widest, (domains.length * widest) / Math.PI);
+  const positions = new Map<string, Point>();
+  const itemAt = new Map<string, Point>();
+  const extent = { minX: 0, minY: 0, maxX: 0, maxY: 0 };
+  const grow = (at: Point, reach: number) => {
+    extent.minX = Math.min(extent.minX, at.x - reach);
+    extent.minY = Math.min(extent.minY, at.y - reach);
+    extent.maxX = Math.max(extent.maxX, at.x + reach);
+    extent.maxY = Math.max(extent.maxY, at.y + reach);
+  };
+  if (model.projectId !== null) positions.set(model.projectId, { x: 0, y: 0 });
+  const clusters: FlatGraphCluster[] = domains.map(({ id, items }, d) => {
+    const angle = (2 * Math.PI * d) / Math.max(1, domains.length);
+    const centre = { x: Math.cos(angle) * ring, y: Math.sin(angle) * ring };
+    positions.set(id, centre);
+    items.forEach((it, k) => {
+      const at = sunflower(centre, capSpacing, k + 1, angle);
+      itemAt.set(it.id, at);
+      if (!it.direct) positions.set(it.id, at);
+      it.elementIds.forEach((elementId, j) => positions.set(elementId, sunflower(at, elementPitch, j + 1, k)));
+    });
+    const footprint = footprintOf(items);
+    grow(centre, footprint);
+    return { domainId: id, centre, footprint, items };
+  });
+  const orphanIds = model.orphanIds.filter((id) => !positions.has(id));
+  const orphanCentre = { x: 0, y: extent.maxY + orphanPitch * Math.sqrt(orphanIds.length + 1) };
+  orphanIds.forEach((id, k) => positions.set(id, sunflower(orphanCentre, orphanPitch, k, 0)));
+  if (orphanIds.length > 0) grow(orphanCentre, orphanPitch * Math.sqrt(orphanIds.length + 1));
+  return { positions, itemAt, clusters, clusterByDomain: new Map(clusters.map((c) => [c.domainId, c])), orphanIds, extent, compactTitles: false };
+}
 
 function silentContext(): CanvasRenderingContext2D {
   const state: Record<string, unknown> = { globalCompositeOperation: "source-over", globalAlpha: 1, font: "10px sans-serif", lineWidth: 1 };
@@ -92,7 +147,7 @@ function syntheticModel(domains: number, capsPer: number, elsPer: number): DialM
 
 /** A camera on `centreId` in the free map `free`, at a zoom ratio of the scale that fits the map there, panned by `pan` px. */
 function cameraOn(model: DialModel, centreId: string, free: Free) {
-  const scene = buildFlatGraphScene(model, TOKENS.layout, null);
+  const scene = flatGraphScene(circularDomainOrder(model, null).order, TOKENS.layout, handPlacedLayout(model));
   const graph = scene.graph!;
   const e = graph.extent;
   const fit = Math.min((free.maxX - free.minX) / (e.maxX - e.minX), (free.maxY - free.minY) / (e.maxY - e.minY));

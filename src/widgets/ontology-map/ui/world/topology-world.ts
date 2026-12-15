@@ -7,7 +7,7 @@
 import { DEFAULT_EXPAND } from "@/shared/lib/preferences/expand-preferences";
 import type { ExpandStructure } from "@/shared/lib/preferences/expand-preferences";
 import type { DialModel, DialWorld, DialWorldInput } from "../../dial/dial-shapes";
-import { drainSteps, type LayoutSteps } from "../../flat-graph/layout";
+import type { FlatLayoutSource } from "@/shared/lib/open-vault/flat-layout-client";
 import { computeConcentricLayout, type LayoutGraphNode, type LayoutRings } from "../../model/layout/layout";
 import { fireflySeed } from "../../render/edge-fireflies";
 import type { OntologyMapTokens } from "../../tokens/read-map-tokens";
@@ -17,6 +17,7 @@ import { resolveContainsParents } from "./assembly/contains-parents";
 import { computeRelaxScope } from "./framing/density-fold";
 import { computeFullBounds, computeSpineBounds, extentBounds } from "./framing/world-bounds";
 import { computeEdgeControlPoint } from "./geometry/world-geometry";
+import { drainSteps, drainStepsAsync, type LayoutSteps } from "./lifecycle/run-steps-sliced";
 
 export type WorldNodeKind = "project" | "domain" | "capability" | "element";
 
@@ -151,17 +152,28 @@ export interface TopologyWorld {
   dialScaleMax?: number | null;
 }
 
-export function buildTopologyWorld(...args: Parameters<typeof buildTopologyWorldSteps>): TopologyWorld {
+/** The arguments of a world build that waits for no layout: everything but the Flat layout source. */
+type WorldArgsWithoutLayout = Parameters<typeof buildTopologyWorldSteps> extends [...infer Head, (FlatLayoutSource | null)?] ? Head : never;
+
+/**
+ * The world at once, for a world whose layout runs here: given no layout source, the dial input's
+ * Flat graph tokens draw the dial instead.
+ */
+export function buildTopologyWorld(...args: WorldArgsWithoutLayout): TopologyWorld {
   return drainSteps(buildTopologyWorldSteps(...args));
+}
+
+/** The world with its Flat graph laid out by `flatLayoutSource`, every step run as soon as the answer it waits for comes. */
+export function layOutTopologyWorld(...args: Parameters<typeof buildTopologyWorldSteps>): Promise<TopologyWorld> {
+  return drainStepsAsync(buildTopologyWorldSteps(...args));
 }
 
 /** Edges the world's tail turns into geometry between two steps. */
 const TAIL_EDGES_PER_STEP = 4000;
 
 /**
- * `buildTopologyWorld` in steps: one per flat-graph cluster in each pass and per domain ForceAtlas2 iteration,
- * one per tail pass and `TAIL_EDGES_PER_STEP` edges. Domain ordering, spreading the domains and
- * reading the containment tree each remain one step.
+ * The world in steps: one per pass of the dial model, the title blocks and the tail, and one per
+ * `TAIL_EDGES_PER_STEP` edges; with a Flat layout source, one step waits for its reply.
  */
 export function* buildTopologyWorldSteps(
   nodes: readonly OntologyMapNode[],
@@ -173,7 +185,8 @@ export function* buildTopologyWorldSteps(
    */
   expandStructure: ExpandStructure = DEFAULT_EXPAND.structure,
   dialInput: DialWorldInput | null = null,
-  placeDial: ((model: DialModel) => DialModel) | null = null): LayoutSteps<TopologyWorld> {
+  placeDial: ((model: DialModel) => DialModel) | null = null,
+  flatLayoutSource: FlatLayoutSource | null = null): LayoutSteps<TopologyWorld> {
   const containsParentById = resolveContainsParents(nodes, edges);
 
   const layoutInput: LayoutGraphNode[] = nodes.map((n) => ({
@@ -187,7 +200,7 @@ export function* buildTopologyWorldSteps(
     element: tokens.layoutRingElement,
   };
   yield;
-  const dial = dialInput ? yield* buildDialWorld(nodes, edges, dialInput, placeDial) : null;
+  const dial = dialInput ? yield* buildDialWorld(nodes, edges, dialInput, placeDial, flatLayoutSource) : null;
   yield;
   const pointById = new Map<string, { x: number; y: number;
     }>();
