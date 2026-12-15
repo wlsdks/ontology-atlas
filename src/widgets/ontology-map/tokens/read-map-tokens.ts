@@ -416,9 +416,6 @@ const TOKEN_SPECS: readonly TokenSpec[] = [
   { key: "safeInsetBottom", cssVar: "--map-safe-inset-bottom", kind: "number" }
 ];
 
-/** The token-count contract: the test pins fixture coverage to this value. */
-export const ONTOLOGY_MAP_TOKEN_COUNT = TOKEN_SPECS.length;
-
 export class OntologyMapTokenError extends Error {
   readonly missing: readonly string[];
   constructor(missing: readonly string[]) {
@@ -463,9 +460,8 @@ function readFromElement(element: Element): OntologyMapTokens {
 }
 let cached: OntologyMapTokens | null = null;
 /**
- * Cached token reads — `getComputedStyle` is called once at mount and the cache is
- * returned thereafter. Call `clearOntologyMapTokensCache()` first at any point where
- * the token values can change, such as a dark/light theme switch.
+ * Cached token reads: `getComputedStyle` is called once and the cache is returned thereafter.
+ * `refreshIndexDependentTokens` re-reads the tokens INDEX changes; nothing else invalidates it.
  */
 export function readOntologyMapTokens(element?: Element): OntologyMapTokens {
     if (cached)

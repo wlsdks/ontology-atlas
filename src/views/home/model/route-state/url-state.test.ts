@@ -16,8 +16,8 @@ import {
   MAX_EXPANDED_PARENTS,
   clearVaultScopedRouteState,
   isDeeplinkRouteState,
-  VAULT_SCOPED_HOME_QUERY_KEYS,
 } from "./url-state";
+import { VAULT_SCOPED_HOME_QUERY_KEYS } from "./vault-scoped-keys.fixture";
 import { HOME_QUERY_KEYS, homeSearch } from "@/shared/lib/navigation/screen-searches";
 import { ONTOLOGY_DEEPLINK_ASK_KEY } from "@/entities/knowledge-graph";
 import { parseSearch, stringifySearch } from "@/shared/lib/navigation/atlas-search";

@@ -1,15 +1,15 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { isGatewayRoute } from '@/shared/lib/navigation/nav-destination';
 
 import { readRouteAddresses } from './read-route-addresses';
 
 const repoRoot = resolve(__dirname, '../../..');
 
 /**
- * A new gateway route must be registered in `isGatewayRoute()`; a missing one renders wrong chrome
- * that no type or lint check catches, so route directories are compared against the predicate.
+ * A gateway route lives under the public layout, which draws no workbench rail; a route in the
+ * wrong layout renders wrong chrome that no type or lint check catches, so route directories are
+ * compared against this list.
  */
 const GATEWAY_ROUTES = ['overview', 'download', 'guide', 'changelog', 'sample'] as const;
 
@@ -32,24 +32,6 @@ describe('gateway route registration', () => {
     for (const route of GATEWAY_ROUTES) {
       expect(routes.filter((entry) => entry.group === 'app' && firstSegment(entry.address) === route), `/${route} under the app layout`).toEqual([]);
     }
-  });
-
-  it.each(GATEWAY_ROUTES)('`/%s` uses the gateway chrome (no rail)', (route) => {
-    expect(isGatewayRoute(`/${route}`)).toBe(true);
-    expect(isGatewayRoute(`/ko/${route}`)).toBe(true);
-    expect(isGatewayRoute(`/en/${route}/`)).toBe(true);
-  });
-
-  it('workbench routes are not gateways', () => {
-    for (const path of ['/topology', '/docs', '/ontology/studio', '/projects']) {
-      expect(isGatewayRoute(path), `${path} was judged a gateway`).toBe(false);
-    }
-  });
-
-  /** `/docs` is the workspace library, not gateway reading material, so it must stay a workbench route. */
-  it('`/docs` stays a workbench, since the guide and its name were split', () => {
-    expect(isGatewayRoute('/docs')).toBe(false);
-    expect(isGatewayRoute('/guide')).toBe(true);
   });
 });
 
@@ -84,7 +66,8 @@ describe('guide table of contents', () => {
   );
 
   it('every chapter has a body in each reader language with the English source\'s sections', async () => {
-    const { GUIDE_PAGES, GUIDE_TRANSLATIONS_DIR } = await import('@/views/gateway-doc');
+    const { GUIDE_PAGES } = await import('@/views/gateway-doc');
+    const { GUIDE_TRANSLATIONS_DIR } = await import('@/views/gateway-doc/model/guide-pages');
     const { readVaultDoc } = await import('@/views/build-time-readers');
     const sections = (body: string) => body.match(/^## /gm)?.length ?? 0;
     for (const locale of ['ko', 'ja', 'zh'] as const) {

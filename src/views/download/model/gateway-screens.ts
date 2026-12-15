@@ -10,18 +10,6 @@ import storeKo from './store-example/ko.json';
  */
 export const GATEWAY_SCREEN_LOCALES = ['ko', 'en'] as const;
 
-/** Whole app windows, 1336×860 CSS pixels at scale 2. */
-export const GATEWAY_SCREEN_FILES = [
-  'harness',
-  'library',
-  'projects',
-  'changes',
-  'git',
-] as const;
-export type GatewayScreenFile = (typeof GATEWAY_SCREEN_FILES)[number];
-
-export const GATEWAY_SCREEN_PIXELS = { width: 2672, height: 1720 } as const;
-
 function shotLocale(locale: string, shot: readonly string[]): string {
   return shot.includes(locale) ? locale : 'en';
 }
@@ -31,10 +19,6 @@ export type GatewayScreenLocale = (typeof GATEWAY_SCREEN_LOCALES)[number];
 /** The locale whose captures a page in `locale` shows. */
 export function gatewayScreenLocale(locale: string): GatewayScreenLocale {
   return shotLocale(locale, GATEWAY_SCREEN_LOCALES) as GatewayScreenLocale;
-}
-
-export function gatewayScreenSrc(file: GatewayScreenFile, locale: string): string {
-  return `/gateway/${file}.${gatewayScreenLocale(locale)}.webp`;
 }
 
 /**

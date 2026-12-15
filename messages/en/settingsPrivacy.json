@@ -38,7 +38,6 @@
     "connectors": "MCP servers",
     "git-remote": "Git push, pull and fetch",
     "coding-tools": "Coding agents",
-    "website-files": "Website files",
     "git-pr-descriptions": "GitHub PR descriptions",
     "vector-model": "Search-by-meaning model download"
   },

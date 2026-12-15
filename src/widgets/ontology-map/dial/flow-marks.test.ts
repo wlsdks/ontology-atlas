@@ -12,7 +12,9 @@ import {
 import type { OntologyMapTokens } from "../tokens/read-map-tokens";
 import { buildDialModel, resolveDialAttention } from "./dial-model";
 import { stubText } from "./far-counts";
-import { buildFlowMarks, fanAngles, flowHeadSize, focusFlowWidth, rampedFocusWidth, rampedRestWidth, restFlowWidth, type FlowMarksInput } from "./flow-marks";
+import { buildFlowMarks, focusFlowWidth, rampedFocusWidth, rampedRestWidth, restFlowWidth, type FlowMarksInput } from "./flow-marks";
+import { flowHeadSize } from "./flow/arrow-size";
+import { fanAngles } from "./flow/stubs";
 import { crossfadeInk, mixOver, resolveDialInks } from "./ink";
 import { countCrossings, namesCrossed, sampleStrips } from "./frame/frame";
 import { resolveDialTokens } from "./tokens";

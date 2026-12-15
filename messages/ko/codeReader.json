@@ -44,7 +44,6 @@
   },
   "branch": {
     "basis": "{branch} 브랜치에 있는 {path} 파일을 보여 줘요.",
-    "changedLines": "{branch} 브랜치에서 바뀜",
     "removed": "여기서 {count}줄이 지워졌어요"
   },
   "copyPath": "경로 복사",

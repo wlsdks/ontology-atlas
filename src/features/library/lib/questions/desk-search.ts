@@ -239,14 +239,6 @@ export function deskWordLeads({ terms, docs, claimsBySlug, sourceUnitsByPath }: 
   };
 }
 
-/** The word list of claims alone, weighing terms among the claims of the pages read. */
-export function findDeskClaims(question: string, docs: readonly VaultDoc[], claimsBySlug: ReadonlyMap<string, DeskPageClaims>): {
-  claims: DeskClaim[]; readPages: number; totalPages: number; omitted: number;
-} {
-  const words = deskWordLeads({ terms: questionTerms(question), docs, claimsBySlug, sourceUnitsByPath: new Map() });
-  return { claims: words.claims, readPages: words.readPages, totalPages: words.totalPages, omitted: words.omittedClaims };
-}
-
 /** Which searches held a lead: the word lists, the meaning list, or both. */
 export type DeskLeadReason = 'words' | 'meaning' | 'both';
 

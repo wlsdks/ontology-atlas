@@ -1,4 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+// The binary only hands over to the library; `unsafe` belongs in its `system_calls` module.
+#![forbid(unsafe_code)]
 
 fn main() {
     // The model worker branches before Tauri, a window, single-instance or the log

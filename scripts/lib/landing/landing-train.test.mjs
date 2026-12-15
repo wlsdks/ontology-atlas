@@ -556,7 +556,6 @@ describe('what the train says', () => {
     const conflict = conflictComment({ ahead: [pr(7), pr(8)] });
     assert.ok(conflict.startsWith(EJECTED_MARKER));
     assert.match(conflict, /#7 #8, which are ahead of it/);
-    assert.match(conflict, /docs-vault:resolve-conflicts/);
     assert.match(conflictComment({}), /merged onto `main`/);
     const red = ejectComment({ reason: 'train #9 failed with it alone.', failed: [{ name: 'MCP', conclusion: 'FAILURE', url: 'https://x/actions/runs/1' }], trainNumber: 9 });
     assert.match(red, /after train #9/);

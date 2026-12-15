@@ -1359,3 +1359,6 @@ the name. The exception rows these need are the owner's to write, drafted under 
 - 2026-12-10: Workshop's exceptions moved to `.claude/rules/surface-exceptions-workshop.md`: the
   third and fifth exceptions this spec cites in 1.2 and its exception rows, and the
   `hosted-agent-terminal` marker, now live there.
+- 2026-12-15: the `hostedSessions` catalogue entries (`messages/<locale>/hostedSessions.json`) were
+  removed because nothing read them; re-add them with the screen that reads them. The English stays
+  in this spec's copy tables; Korean, Japanese and Chinese are in Git at `2e3d503d9a`.

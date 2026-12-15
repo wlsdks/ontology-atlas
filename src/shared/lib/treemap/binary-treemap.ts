@@ -27,18 +27,13 @@ export function compareTreemapItems(a: TreemapItem<unknown>, b: TreemapItem<unkn
 }
 
 /**
- * A binary-partition treemap: items sorted by value (largest first, ties by key), the list cut where
- * its running sum lands nearest half, the longer side of the box cut in that proportion, both halves
- * laid out the same way. Every rect's area is its share of the box. It bounds no aspect ratio: one
- * value that dwarfs another still gets a sliver, so a reader-facing map fits with `fitTreemap`.
- * O(n log n): the sort, then one binary search per cut over prefix sums.
+ * The binary partition of `ordered` as given, without sorting, so a fold item stays last: the list
+ * cut where its running sum lands nearest half, the longer side of the box cut in that proportion,
+ * both halves laid out the same way. Every rect's area is its share of the box. It bounds no aspect
+ * ratio: one value that dwarfs another still gets a sliver, so a reader-facing map fits with
+ * `fitTreemap`. O(n log n): one binary search per cut over prefix sums.
  */
-export function binaryTreemap<T>(items: readonly TreemapItem<T>[], box: Box): TreemapRect<T>[] {
-  return partitionInOrder([...items].sort(compareTreemapItems), box);
-}
-
-/** The binary partition of `ordered` as given, without sorting: a fold item stays last. O(n log n). */
-function partitionInOrder<T>(ordered: readonly TreemapItem<T>[], box: Box): TreemapRect<T>[] {
+export function partitionInOrder<T>(ordered: readonly TreemapItem<T>[], box: Box): TreemapRect<T>[] {
   if (ordered.length === 0) return [];
   const allZero = ordered.every((item) => weightOf(item) === 0);
   const prefix = [0];

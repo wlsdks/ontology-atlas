@@ -43,7 +43,7 @@ out when there is none. Markers: `data-testid="preview-stage"`,
 
 ## Timing
 
-Three beats inside `PREVIEW_BUDGET_MS` (2.5 s): arrive, assemble, rest. Every
+Three beats inside 2.5 s (`preview-clock.test.ts` holds the budget): arrive, assemble, rest. Every
 delay is a sum of `--motion-*` steps and `STAGGER`; every curve is
 `--motion-ease`, `--motion-ease-exit` for a leave, or a `SPRING` through
 `springEasing()`. The arrival waits out the pane's `--motion-base` crossfade.

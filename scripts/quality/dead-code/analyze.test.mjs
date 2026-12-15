@@ -6,7 +6,7 @@ import test from 'node:test';
 import { analyzeDeadCode, matchedEntries } from './analyze.mjs';
 import { evaluateDeadCode, runDeadCodeCheck, writeBaselineAtomically } from './check.mjs';
 import { collectReport, stableIssueKey } from './knip-reporter.mjs';
-import { parseArguments } from './scope-configs.mjs';
+import { SCOPE_CONFIGS, parseArguments } from './scope-configs.mjs';
 
 const empty = () => ({ version: 1, knipVersion: '6.29.0', findings: [] });
 const lane = (scope = 'frontend', laneName = 'runtime', findings = [], entries = 1, processed = 1) => ({ scope, lane: laneName, findings, entries, processed });
@@ -16,6 +16,11 @@ const finding = (type, key) => ({ type, key, scope: 'frontend', lane: 'runtime',
 test('parses scopes and refuses a scoped baseline update', () => {
   assert.deepEqual(parseArguments(['--scope=mcp', '--json']), { scope: 'mcp', json: true, updateBaseline: false });
   assert.throws(() => parseArguments(['--scope', 'mcp', '--update-baseline']), /requires --scope all/);
+});
+
+test('the frontend runtime lane counts no test file as an entry', () => {
+  const { node, vitest, playwright } = SCOPE_CONFIGS.frontend.runtime;
+  assert.deepEqual({ node, vitest, playwright }, { node: false, vitest: false, playwright: false });
 });
 
 test('a package entry leaves an orphan module detectable in project', () => {

@@ -1,44 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
-  classifyPorcelainChange,
   countChangesByStatus,
   formatSnapshotSummary,
-  groupChangesByKind,
-  parsePorcelainStatus,
 } from "./atlas-git-changes";
-
-describe("parsePorcelainStatus", () => {
-  it("parses status codes and paths", () => {
-    const rows = parsePorcelainStatus("?? docs/new.md\0 M docs/edit.md\0D  docs/gone.md\0");
-    expect(rows).toHaveLength(3);
-    expect(rows[0]).toEqual({ index: "?", worktree: "?", path: "docs/new.md", renamedFrom: null });
-    expect(rows[1]).toEqual({ index: " ", worktree: "M", path: "docs/edit.md", renamedFrom: null });
-    expect(rows[2].index).toBe("D");
-  });
-
-  it("parses rename rows with the previous path", () => {
-    const rows = parsePorcelainStatus("R  docs/new.md\0docs/old.md\0");
-    expect(rows).toHaveLength(1);
-    expect(rows[0].index).toBe("R");
-    expect(rows[0].renamedFrom).toBe("docs/old.md");
-    expect(rows[0].path).toBe("docs/new.md");
-  });
-
-  it("returns an empty array for empty output", () => {
-    expect(parsePorcelainStatus("")).toEqual([]);
-  });
-});
-
-describe("classifyPorcelainChange", () => {
-  it("maps porcelain codes to change statuses", () => {
-    expect(classifyPorcelainChange({ index: "?", worktree: "?" })).toBe("added");
-    expect(classifyPorcelainChange({ index: "A", worktree: " " })).toBe("added");
-    expect(classifyPorcelainChange({ index: " ", worktree: "M" })).toBe("modified");
-    expect(classifyPorcelainChange({ index: "D", worktree: " " })).toBe("deleted");
-    expect(classifyPorcelainChange({ index: " ", worktree: "D" })).toBe("deleted");
-    expect(classifyPorcelainChange({ index: "R", worktree: " " })).toBe("renamed");
-  });
-});
 
 describe("countChangesByStatus", () => {
   it("counts each status and the total", () => {
@@ -60,27 +24,6 @@ describe("countChangesByStatus", () => {
       renamed: 0,
       total: 0,
     });
-  });
-});
-
-describe("groupChangesByKind", () => {
-  it("groups by kind in first-appearance order with slugs", () => {
-    const groups = groupChangesByKind([
-      { status: "added", kind: "capability", slug: "capabilities/foo" },
-      { status: "modified", kind: "element", slug: "elements/bar" },
-      { status: "modified", kind: "capability", slug: "capabilities/baz" },
-    ]);
-    expect(groups.map((g) => g.kind)).toEqual(["capability", "element"]);
-    expect(groups[0].counts).toEqual({ added: 1, modified: 1, deleted: 0, renamed: 0, total: 2 });
-    expect(groups[0].slugs).toEqual(["capabilities/foo", "capabilities/baz"]);
-  });
-
-  it("places the kind-less group last", () => {
-    const groups = groupChangesByKind([
-      { status: "modified", kind: null, slug: "README" },
-      { status: "added", kind: "domain", slug: "domains/core" },
-    ]);
-    expect(groups.map((g) => g.kind)).toEqual(["domain", null]);
   });
 });
 

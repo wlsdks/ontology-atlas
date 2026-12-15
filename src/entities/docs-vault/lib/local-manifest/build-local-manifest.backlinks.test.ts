@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildLocalManifest } from './build-local-manifest';
+import { buildLocalManifest } from './build-local-manifest.fixture';
 
 /** Frontmatter relation refs count as backlinks, as `find_backlinks` counts them. */
 

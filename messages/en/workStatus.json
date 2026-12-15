@@ -281,7 +281,6 @@
     },
     "cpu": "CPU · {cores} cores",
     "times": "×{times}",
-    "timesTitle": "{load} tasks on average over the last minute wanted {cores} cores: {times} times what the cores can run at once.",
     "memory": "Memory · {pressure}",
     "pressure": {
       "normal": "normal",
@@ -292,21 +291,16 @@
     "top": "{name} · CPU {cores} cores · {memory}",
     "other": "Other programs",
     "moreSessions": "{count, plural, one {# more session} other {# more sessions}}",
-    "showRooms": "Show {name}'s rooms",
     "fits": "{running, plural, one {# worktree} other {# worktrees}} running work · fits about {fits}",
-    "noneRunning": "No worktree is running work",
     "advice": "{running, plural, one {# worktree is} other {# worktrees are}} running work and this computer keeps up with about {fits}. {name} uses the most. Starting no more until some finish lets the rest finish sooner.",
-    "adviceMemory": "macOS reports memory pressure as {pressure}. {name} holds the most: {memory}.",
     "failed": "Atlas could not read this computer's load just now and tries again in 5 seconds.",
     "windows": "On Windows, Atlas does not read this computer's load yet, so it does not judge it. Worktrees and sessions still show.",
     "about": "Atlas compares the work waiting for the CPU, macOS's average over the last minute, with this computer's cores, and judges memory by macOS's own pressure level. Busy: more work than cores, or memory pressure high. Overloaded: 2.5 times the work the cores can run, or memory pressure critical. The fit is the worktrees running work times 2.5, divided by how many times over the cores the last 5 minutes ran; other programs' work counts against them too. A subagent with no worktree of its own runs inside its session's program and is counted there.",
-    "sessionNever": "Atlas does not stop agent sessions. To stop one, press Esc or Ctrl-C in its own window, where you can see what it was doing.",
     "leftover": {
       "counts": "{list}",
       "button": "Stop {count, plural, one {# leftover process} other {# leftover processes}} ({memory})",
       "note": "Each one kept running after whatever started it ended, its folder was removed or its branch merged, and it has no terminal or child process. Stopping asks each to quit; nothing else is touched.",
       "done": "{count, plural, one {# process quit.} other {# processes quit.}}",
-      "someLeft": "{gone} quit; {left} still running.",
       "changed": "Nothing was stopped: these processes changed after the list was drawn. The list is updated."
     },
     "remove": {
@@ -319,19 +313,14 @@
     },
     "refused": "{target} was not changed: {reason}",
     "build": {
-      "background": "Run {name}'s build in the background",
-      "backgroundNote": "It keeps running at the lowest priority, with slower disk and network, so other work finishes first. The load stays the same, since the build still runs. Press again to set it back.",
-      "backgroundOn": "In the background"
+      "background": "Run {name}'s build in the background"
     },
     "subagents": {
       "title": "{count, plural, one {# subagent running} other {# subagents running}}",
       "row": "{type} · {model} · {where}",
-      "noWorktree": "no worktree",
       "quiet": "quiet for {minutes} min",
-      "unknown": "Subagents unknown",
-      "unknownWhy": "Atlas reads Claude Code's own subagent files, whose form is not documented. For this session they were not found or not in a form Atlas knows, so it shows none rather than guess. Nothing else is affected."
-    },
-    "adviceSubagents": "{name} is running {count, plural, one {# subagent} other {# subagents}}, and each adds its checks to this load."
+      "unknown": "Subagents unknown"
+    }
   },
   "waits": {
     "oldest": "longest <figure>{age}</figure>",
@@ -349,12 +338,10 @@
     "back": "Tower"
   },
   "keys": {
-    "nextWait": "Next agent waiting for you",
     "back": "Back to the tower"
   },
   "axis": {
     "agents": "Agents {running} / {limit}",
-    "hourAgo": "60 min ago",
     "now": "now",
     "cores": "Cores",
     "memory": "GB"
@@ -385,18 +372,14 @@
     },
     "capacity": "{cores} cores",
     "gap": "While Workshop was closed",
-    "gapShort": "Closed",
-    "pressureTrack": "Memory pressure"
+    "gapShort": "Closed"
   },
   "group": {
-    "needsYou": "Waiting for you",
     "working": "Working",
     "resting": "Resting"
   },
   "row": {
-    "stateUnknown": "Unknown",
     "commits": "{count, plural, one {# commit} other {# commits}}",
-    "noNews": "Nothing yet",
     "live": {
       "ask": "Run it? {command}"
     },
@@ -423,48 +406,6 @@
   },
   "roster": {
     "title": "Agents"
-  },
-  "agentSpace": {
-    "did": "Work done",
-    "toolRuns": "{count, plural, one {# tool run} other {# tool runs}}",
-    "running": "Running",
-    "memory": "Memory",
-    "cpu": "CPU",
-    "subagents": "Subagents",
-    "noSubagents": "No subagent ran in the last hour.",
-    "noPrograms": "No program is running under this agent.",
-    "ownTerminal": "This agent runs in its own terminal. Answer it there.",
-    "inAtlas": "This agent runs in Atlas's agent conversation. Answer it there.",
-    "openChanges": "Open in Changes",
-    "ended": "This agent has ended. Its last hour stays here until you go back to the tower."
-  },
-  "computerSpace": {
-    "processor": "Processor",
-    "loadAverage": "Load average 1 min {one} · 5 min {five}",
-    "noQueue": "Nothing queued",
-    "idleCores": "{cores} cores idle",
-    "memory": "Memory",
-    "memoryRule": "judged by macOS's pressure",
-    "pressureFor": "Pressure {level} for {age}",
-    "who": "Who uses it",
-    "byMemory": "most memory first",
-    "column": {
-      "programs": "Programs",
-      "subagents": "Subagents",
-      "models": "Models"
-    },
-    "acts": "What you can do",
-    "nothingToReturn": "Nothing to return now: no leftover process.",
-    "fitMore": "{count, plural, one {At this load, about # more worktree can start work.} other {At this load, about # more worktrees can start work.}}",
-    "models": "Models",
-    "modelsOf": "sessions and subagents",
-    "ownCost": "What this screen uses",
-    "readTime": "One read"
-  },
-  "worktreesSpace": {
-    "noAgent": "No agent",
-    "merged": "Merged",
-    "openAgent": "Open agent"
   },
   "act": {
     "leftover": {
