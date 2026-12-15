@@ -414,7 +414,7 @@ mod tests {
     fn a_last_line_torn_inside_a_character_keeps_the_lines_before_it() {
         let base = TestFolder::canonical("push-times-torn");
         let root = checkout(&base);
-        // An append caught half-written: the branch `feat/한글`, cut inside its last character.
+        // An append caught half-written: a branch named in Hangul, cut inside its last character.
         let torn = "push\t1765800100\tpass\t9\tfeat/한글".as_bytes();
         let mut bytes = RECORD.as_bytes().to_vec();
         bytes.extend_from_slice(&torn[..torn.len() - 1]);
