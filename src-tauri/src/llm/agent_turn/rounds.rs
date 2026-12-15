@@ -181,7 +181,25 @@ struct Sender<'a, O> {
     question: &'a str,
 }
 
-/// Sends one round and reads its answer; `Err` is the event that ends the turn. A round counts
+/// How a round's send ended the turn.
+enum RoundEnd {
+    Cancelled,
+    Failed {
+        code: TurnErrorCode,
+        detail: Option<String>,
+    },
+}
+
+impl RoundEnd {
+    fn event(self) -> AgentTurnEventBody {
+        match self {
+            RoundEnd::Cancelled => AgentTurnEventBody::Cancelled,
+            RoundEnd::Failed { code, detail } => AgentTurnEventBody::Error { code, detail },
+        }
+    }
+}
+
+/// Sends one round and reads its answer; `Err` is how the turn ends. A round counts
 /// once its answer arrived, whatever the answer says.
 fn send_round<O: Outbound, K: Sink>(
     sender: &mut Sender<'_, O>,
@@ -190,7 +208,7 @@ fn send_round<O: Outbound, K: Sink>(
     totals: &mut Totals,
     events: &mut Events<'_, K>,
     stop: &StopFlag,
-) -> Result<NormalizedResponse, AgentTurnEventBody> {
+) -> Result<NormalizedResponse, RoundEnd> {
     let body = sender.adapter.build_body(assembly);
     let scope = count.for_body(&body);
     let echo = sender.outbound.send(&OutboundSend {
@@ -201,10 +219,10 @@ fn send_round<O: Outbound, K: Sink>(
     });
     let echo = match echo {
         Ok(echo) => echo,
-        Err(_) if stop.is_requested() => return Err(AgentTurnEventBody::Cancelled),
-        Err(SendFailure::Cancelled) => return Err(AgentTurnEventBody::Cancelled),
+        Err(_) if stop.is_requested() => return Err(RoundEnd::Cancelled),
+        Err(SendFailure::Cancelled) => return Err(RoundEnd::Cancelled),
         Err(SendFailure::Failed(message)) => {
-            return Err(AgentTurnEventBody::Error {
+            return Err(RoundEnd::Failed {
                 code: error_code_for(None, &message),
                 detail: None,
             })
@@ -215,21 +233,21 @@ fn send_round<O: Outbound, K: Sink>(
     totals.audit_count += 1;
     events.emit(totals.sent_event());
     if stop.is_requested() {
-        return Err(AgentTurnEventBody::Cancelled);
+        return Err(RoundEnd::Cancelled);
     }
     if !(200..300).contains(&echo.status) {
-        return Err(AgentTurnEventBody::Error {
+        return Err(RoundEnd::Failed {
             code: error_code_for(Some(echo.status), &echo.body),
             detail: None,
         });
     }
     let parsed = sender.adapter.parse_response(&echo.body);
     match parsed.stop {
-        NormalizedStop::Refusal => Err(AgentTurnEventBody::Error {
+        NormalizedStop::Refusal => Err(RoundEnd::Failed {
             code: TurnErrorCode::ProviderRefused,
             detail: parsed.error_message.filter(|message| !message.is_empty()),
         }),
-        NormalizedStop::Error => Err(AgentTurnEventBody::Error {
+        NormalizedStop::Error => Err(RoundEnd::Failed {
             code: TurnErrorCode::Failed,
             detail: parsed.error_message.filter(|message| !message.is_empty()),
         }),
@@ -315,7 +333,7 @@ pub(crate) fn run_turn<O: Outbound, S: Server, G: Gate, K: Sink>(
             stop,
         ) {
             Ok(parsed) => parsed,
-            Err(end) => finish!(end),
+            Err(end) => finish!(end.event()),
         };
         match adapter.review(&assembly, &parsed) {
             Review::Accept => {}
@@ -440,7 +458,7 @@ pub(crate) fn run_turn<O: Outbound, S: Server, G: Gate, K: Sink>(
             stop,
         ) {
             Ok(parsed) => parsed,
-            Err(end) => finish!(end),
+            Err(end) => finish!(end.event()),
         };
         match adapter.review(&assembly, &parsed) {
             Review::Accept => {}
