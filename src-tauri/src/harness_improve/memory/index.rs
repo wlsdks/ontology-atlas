@@ -44,6 +44,7 @@ pub(crate) fn sha256_hex(bytes: &[u8]) -> String {
 }
 
 /// Lines as Claude Code counts them: each line ending, plus a last line without one.
+#[cfg(target_os = "macos")]
 pub(crate) fn line_count(bytes: &[u8]) -> u32 {
     let endings = bytes.iter().filter(|byte| **byte == b'\n').count();
     let tail = usize::from(!bytes.is_empty() && !bytes.ends_with(b"\n"));
@@ -101,6 +102,7 @@ pub(crate) fn names_note(name: &OsStr, kind: Kind) -> bool {
 }
 
 /// Whether `line` is `wanted` once both are composed and a trailing `\r` is dropped.
+#[cfg(target_os = "macos")]
 pub(crate) fn same_line(line: &[u8], wanted: &str) -> bool {
     let line = line.strip_suffix(b"\r").unwrap_or(line);
     std::str::from_utf8(line)

@@ -428,14 +428,6 @@ pub struct Undone {
     pub index_left: Option<Option<String>>,
 }
 
-pub(crate) fn undo_with(
-    write: &KeepWrite,
-    versions: &Path,
-    pause: &mut dyn Pause,
-) -> Result<(), WriteError> {
-    undo_reporting_with(write, versions, pause).result
-}
-
 pub(crate) fn undo_reporting_with(
     write: &KeepWrite,
     versions: &Path,

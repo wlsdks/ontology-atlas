@@ -176,10 +176,6 @@ impl Store {
         }
     }
 
-    pub(crate) fn root(&self) -> &Path {
-        &self.root
-    }
-
     pub(crate) fn repo_dir(&self, key: &str) -> PathBuf {
         self.root.join(key)
     }

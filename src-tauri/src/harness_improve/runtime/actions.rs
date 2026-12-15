@@ -2,10 +2,11 @@
 //! the memory module, dismiss and restore a kind, choose a memory folder, and the Settings row.
 //! Each takes a repository's real path the caller already checked is granted.
 
+use super::super::analysis::raise;
 use super::super::analysis::verdict::starting_point_for_keep;
 use super::super::contract::{
-    CheckInterval, DismissMode, Dismissed, ImproveSettings, Judgment, KeepWrite, KeptRow, Kind,
-    LedgerKeep, Reason, Retention, Status, Verdict, WriteError, WAIT_RULE,
+    CheckInterval, DismissMode, ImproveSettings, Judgment, KeepWrite, KeptRow, Kind, LedgerKeep,
+    Reason, Retention, Status, Verdict, WriteError, WAIT_RULE,
 };
 use super::super::memory::folders::folder_path;
 use super::super::memory::writes::Undone;
@@ -18,10 +19,6 @@ use super::{clear_progress, progress, Runtime};
 use std::io;
 use std::path::Path;
 
-/// A second Not now on one kind holds it until its net share reaches this at least.
-const SECOND_NOT_NOW_BAR: f64 = 0.04;
-/// Not now shows a kind again once its net share grows by half.
-const NOT_NOW_GROWTH: f64 = 1.5;
 /// Fewer starting-point sessions than this read Not enough history for good.
 const MIN_STARTING_SESSIONS: u32 = 3;
 
@@ -353,21 +350,9 @@ pub(crate) fn dismiss(
         })
         .unwrap_or(0.0);
     let mut dismissed = store.dismissed(&key);
-    let again = dismissed
-        .iter()
-        .any(|entry| entry.kind == kind && entry.mode == DismissMode::NotNow);
+    let dismissal = raise::dismiss(kind, mode, runtime.env.clock.now_ms(), share, &dismissed);
     dismissed.retain(|entry| entry.kind != kind);
-    let bar = match mode {
-        DismissMode::Never => None,
-        DismissMode::NotNow if again => Some((share * NOT_NOW_GROWTH).max(SECOND_NOT_NOW_BAR)),
-        DismissMode::NotNow => Some(share * NOT_NOW_GROWTH),
-    };
-    dismissed.push(Dismissed {
-        kind,
-        mode,
-        at_ms: runtime.env.clock.now_ms(),
-        bar,
-    });
+    dismissed.push(dismissal);
     store.save_dismissed(&key, dismissed)?;
     (runtime.env.changed)(&key);
     Ok(())

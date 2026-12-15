@@ -162,6 +162,14 @@ pub(super) fn judge(keep: &LedgerKeep, units: &[Unit<'_>], now_ms: u64) -> Optio
 
 /// A Keep as the kept table shows it: its starting point's mean, the after mean once judged, and
 /// the after count while watching. `edited` comes from the memory folder.
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "the page builds its row in `runtime::view::kept_row`, which averages every \
+                  session after the Keep; which after mean the page shows is still undecided"
+    )
+)]
 pub fn kept_row(keep: &LedgerKeep, sessions: &[SessionRow], edited: bool) -> KeptRow {
     let rows: Vec<&SessionRow> = sessions.iter().collect();
     let all = units(&rows, keep.kind);

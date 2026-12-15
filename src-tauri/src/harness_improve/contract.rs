@@ -146,6 +146,7 @@ pub enum CheckInterval {
 }
 
 impl CheckInterval {
+    #[cfg(test)]
     pub const ALL: [CheckInterval; 6] = [
         CheckInterval::H1,
         CheckInterval::H3,
@@ -913,6 +914,7 @@ mod recording {
         }
 
         /// Whether any call touched `root` or a path below it.
+        #[cfg(target_os = "macos")]
         pub fn touched_below(&self, root: &Path) -> bool {
             self.calls().iter().any(|call| call.path.starts_with(root))
         }

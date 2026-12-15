@@ -19,16 +19,11 @@ use env::Env;
 use schedule::{Trigger, LOOK_MS};
 use store::Store;
 
-use super::contract::{ImproveState, Status};
+use super::contract::Status;
 use std::collections::{HashMap, VecDeque};
 use std::path::Path;
 use std::sync::{Arc, Condvar, LazyLock, Mutex};
 use std::time::Duration;
-
-/// Improve's state for `repo_root` from the store under `app_data`; never reads a config home.
-pub fn state(app_data: &Path, repo_root: &Path) -> ImproveState {
-    view::build(&Store::new(app_data), repo_root, cfg!(target_os = "macos"))
-}
 
 /// Where a check of a repository stands while it runs, or that one waits on a busy Mac.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -212,7 +207,7 @@ impl Runtime {
     }
 
     /// Runs every queued Check now on the calling thread, as the thread would.
-    #[cfg(test)]
+    #[cfg(all(test, target_os = "macos"))]
     pub(crate) fn run_pending(&self) -> Vec<(String, CheckEnd)> {
         let mut ended = Vec::new();
         while let Some(key) = self.queue().pop_front() {

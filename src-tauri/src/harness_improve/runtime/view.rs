@@ -1,26 +1,15 @@
 //! Improve's state for one repository, built from the store and the check's progress alone: it
 //! never reads a config home, so the page can ask as often as it likes.
 
-use super::super::analysis::raise::one_per_cause;
+use super::super::analysis::raise::shown;
 use super::super::contract::{
-    CheckStatus, DismissMode, Dismissed, ImproveState, KeptRow, Kind, Ledger, LedgerKeep, Proposal,
-    ReadSummary, Status, MAX_PROPOSALS, WATCH_SESSIONS,
+    CheckStatus, Dismissed, ImproveState, KeptRow, Kind, Ledger, LedgerKeep, Proposal, ReadSummary,
+    Status, WATCH_SESSIONS,
 };
 use super::check::kept_kinds;
 use super::progress;
 use super::store::{repo_key, Store};
 use std::path::Path;
-
-/// A dismissed kind stays hidden: Never for good, Not now until its net share reaches the bar.
-fn hidden(proposal: &Proposal, dismissed: &[Dismissed]) -> bool {
-    dismissed
-        .iter()
-        .filter(|entry| entry.kind == proposal.kind)
-        .any(|entry| match entry.mode {
-            DismissMode::Never => true,
-            DismissMode::NotNow => entry.bar.is_none_or(|bar| proposal.net_share < bar),
-        })
-}
 
 /// The proposals that show, by net share as the findings ranked them, and how many wait after.
 pub(crate) fn shown_proposals(
@@ -30,19 +19,11 @@ pub(crate) fn shown_proposals(
     held: &[Kind],
 ) -> (Vec<Proposal>, u32) {
     let kept = kept_kinds(ledger);
-    let mut open: Vec<&Proposal> = proposals
-        .iter()
-        .filter(|proposal| {
-            !kept.contains(&proposal.kind)
-                && !held.contains(&proposal.kind)
-                && !hidden(proposal, dismissed)
-        })
-        .collect();
-    one_per_cause(&mut open);
-    let more = open.len().saturating_sub(MAX_PROPOSALS);
-    (
-        open.into_iter().take(MAX_PROPOSALS).cloned().collect(),
-        u32::try_from(more).unwrap_or(u32::MAX),
+    shown(
+        proposals
+            .iter()
+            .filter(|proposal| !kept.contains(&proposal.kind) && !held.contains(&proposal.kind)),
+        dismissed,
     )
 }
 
@@ -229,7 +210,7 @@ pub(crate) fn build(store: &Store, root: &Path, supported: bool) -> ImproveState
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::harness_improve::contract::{Cost, ProblemArgs};
+    use crate::harness_improve::contract::{Cost, DismissMode, ProblemArgs};
 
     fn proposal(kind: Kind, net_share: f64) -> Proposal {
         Proposal {

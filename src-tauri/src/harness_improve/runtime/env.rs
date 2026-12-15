@@ -35,6 +35,10 @@ impl Clock for SystemClock {
 
 /// macOS's own reading of memory pressure.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(
+    all(not(target_os = "macos"), not(test)),
+    expect(dead_code, reason = "only the macOS gauge reads a pressure level")
+)]
 pub(crate) enum Pressure {
     Normal,
     Warning,
