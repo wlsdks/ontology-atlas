@@ -1,0 +1,3461 @@
+{
+  "about": "The events the Rust runner emits for every scenario of typescript/turns.json, in the order and form the panel receives them, run over in-memory fakes (rounds_tests.rs). Written with ATLAS_WRITE_AGENT_TURN_GOLDENS=1; compared without it.",
+  "cases": [
+    {
+      "provider": "local",
+      "name": "tool-call-and-citation",
+      "events": [
+        {
+          "seq": 1,
+          "kind": "sent",
+          "roundsUsed": 1,
+          "sentChars": 14102,
+          "auditCount": 1
+        },
+        {
+          "seq": 2,
+          "kind": "toolCall",
+          "callId": "call_get_concepts_1",
+          "name": "get_concepts",
+          "args": {
+            "slugs": [
+              "capabilities/vault-conversation-agent",
+              "elements/llm-provider-adapter"
+            ],
+            "body": "full"
+          },
+          "gate": "read",
+          "previews": false
+        },
+        {
+          "seq": 3,
+          "kind": "toolResult",
+          "callId": "call_get_concepts_1",
+          "name": "get_concepts",
+          "args": {
+            "slugs": [
+              "capabilities/vault-conversation-agent",
+              "elements/llm-provider-adapter"
+            ],
+            "body": "full"
+          },
+          "target": "2 slugs",
+          "sentChars": 1326,
+          "outcome": "ok",
+          "summary": "get_concepts 2 slugs",
+          "applied": false
+        },
+        {
+          "seq": 4,
+          "kind": "sent",
+          "roundsUsed": 2,
+          "sentChars": 67063,
+          "auditCount": 2
+        },
+        {
+          "seq": 5,
+          "kind": "text",
+          "paragraphs": [
+            {
+              "text": "The vault conversation agent runs each turn in agent-loop.ts, reads the vault through the bundled server's tools, and leaves every vendor detail to one adapter [[capabilities/vault-conversation-agent]].",
+              "citations": [
+                "capabilities/vault-conversation-agent"
+              ]
+            },
+            {
+              "text": "That adapter shapes cloud and local requests and answers into one form; the key, the transport and the audit line stay in the native layer [[elements/llm-provider-adapter]].",
+              "citations": [
+                "elements/llm-provider-adapter"
+              ]
+            }
+          ],
+          "grounding": "grounded",
+          "sources": [
+            "capabilities/vault-conversation-agent",
+            "elements/llm-provider-adapter"
+          ],
+          "nextStep": "Open llm-provider-adapter and check which vendors it covers."
+        },
+        {
+          "seq": 6,
+          "kind": "done"
+        }
+      ]
+    },
+    {
+      "provider": "anthropic",
+      "name": "tool-call-and-citation",
+      "events": [
+        {
+          "seq": 1,
+          "kind": "sent",
+          "roundsUsed": 1,
+          "sentChars": 50710,
+          "auditCount": 1
+        },
+        {
+          "seq": 2,
+          "kind": "text",
+          "paragraphs": [
+            {
+              "text": "I'll read the concept you're looking at and its adapter first.",
+              "citations": []
+            }
+          ],
+          "grounding": "unread",
+          "sources": [],
+          "nextStep": null
+        },
+        {
+          "seq": 3,
+          "kind": "toolCall",
+          "callId": "toolu_01GetConcepts",
+          "name": "get_concepts",
+          "args": {
+            "slugs": [
+              "capabilities/vault-conversation-agent",
+              "elements/llm-provider-adapter"
+            ],
+            "body": "full"
+          },
+          "gate": "read",
+          "previews": false
+        },
+        {
+          "seq": 4,
+          "kind": "toolResult",
+          "callId": "toolu_01GetConcepts",
+          "name": "get_concepts",
+          "args": {
+            "slugs": [
+              "capabilities/vault-conversation-agent",
+              "elements/llm-provider-adapter"
+            ],
+            "body": "full"
+          },
+          "target": "2 slugs",
+          "sentChars": 1326,
+          "outcome": "ok",
+          "summary": "get_concepts 2 slugs",
+          "applied": false
+        },
+        {
+          "seq": 5,
+          "kind": "sent",
+          "roundsUsed": 2,
+          "sentChars": 103262,
+          "auditCount": 2
+        },
+        {
+          "seq": 6,
+          "kind": "text",
+          "paragraphs": [
+            {
+              "text": "The vault conversation agent runs each turn in agent-loop.ts, reads the vault through the bundled server's tools, and leaves every vendor detail to one adapter [[capabilities/vault-conversation-agent]].",
+              "citations": [
+                "capabilities/vault-conversation-agent"
+              ]
+            },
+            {
+              "text": "That adapter shapes cloud and local requests and answers into one form; the key, the transport and the audit line stay in the native layer [[elements/llm-provider-adapter]].",
+              "citations": [
+                "elements/llm-provider-adapter"
+              ]
+            }
+          ],
+          "grounding": "grounded",
+          "sources": [
+            "capabilities/vault-conversation-agent",
+            "elements/llm-provider-adapter"
+          ],
+          "nextStep": "Open llm-provider-adapter and check which vendors it covers."
+        },
+        {
+          "seq": 7,
+          "kind": "done"
+        }
+      ]
+    },
+    {
+      "provider": "anthropic",
+      "name": "write-applied",
+      "events": [
+        {
+          "seq": 1,
+          "kind": "sent",
+          "roundsUsed": 1,
+          "sentChars": 50701,
+          "auditCount": 1
+        },
+        {
+          "seq": 2,
+          "kind": "toolCall",
+          "callId": "toolu_01Add",
+          "name": "add_concepts",
+          "args": {
+            "concepts": [
+              {
+                "slug": "elements/agent-turn-runner",
+                "kind": "element",
+                "title": "Agent turn runner",
+                "domain": "domains/agent-access",
+                "path": "src-tauri/src/llm/agent_turn.rs",
+                "body": "Runs one API-key agent turn in the native layer: composes each body, sends it after its audit line, and runs the tools."
+              }
+            ]
+          },
+          "gate": "write",
+          "previews": false
+        },
+        {
+          "seq": 3,
+          "kind": "toolResult",
+          "callId": "toolu_01Add",
+          "name": "add_concepts",
+          "args": {
+            "concepts": [
+              {
+                "slug": "elements/agent-turn-runner",
+                "kind": "element",
+                "title": "Agent turn runner",
+                "domain": "domains/agent-access",
+                "path": "src-tauri/src/llm/agent_turn.rs",
+                "body": "Runs one API-key agent turn in the native layer: composes each body, sends it after its audit line, and runs the tools."
+              }
+            ]
+          },
+          "target": "1 concepts",
+          "sentChars": 168,
+          "outcome": "ok",
+          "summary": "add_concepts 1 concepts",
+          "applied": true
+        },
+        {
+          "seq": 4,
+          "kind": "sent",
+          "roundsUsed": 2,
+          "sentChars": 102080,
+          "auditCount": 2
+        },
+        {
+          "seq": 5,
+          "kind": "text",
+          "paragraphs": [
+            {
+              "text": "Added [[elements/agent-turn-runner]] under agent access.",
+              "citations": [
+                "elements/agent-turn-runner"
+              ]
+            }
+          ],
+          "grounding": "grounded",
+          "sources": [
+            "elements/agent-turn-runner"
+          ],
+          "nextStep": null
+        },
+        {
+          "seq": 6,
+          "kind": "done"
+        }
+      ]
+    },
+    {
+      "provider": "anthropic",
+      "name": "write-held-preview",
+      "events": [
+        {
+          "seq": 1,
+          "kind": "sent",
+          "roundsUsed": 1,
+          "sentChars": 50469,
+          "auditCount": 1
+        },
+        {
+          "seq": 2,
+          "kind": "toolCall",
+          "callId": "toolu_01Connect",
+          "name": "connect_project_source",
+          "args": {
+            "projectSlug": "projects/ontology-atlas",
+            "rootPath": "/Users/person/dev/oh-my-ontology"
+          },
+          "gate": "write",
+          "previews": true
+        },
+        {
+          "seq": 3,
+          "kind": "writeHeld",
+          "heldId": "toolu_01Connect-1",
+          "callId": "toolu_01Connect",
+          "name": "connect_project_source",
+          "args": {
+            "projectSlug": "projects/ontology-atlas",
+            "rootPath": "/Users/person/dev/oh-my-ontology",
+            "confirm": true
+          },
+          "shown": "{\"ok\":true,\"preview\":true,\"projectSlug\":\"projects/ontology-atlas\",\"wouldWrite\":{\"file\":\"projects/ontology-atlas.md\",\"source\":{\"rootPath\":\"/Users/person/dev/oh-my-ontology\",\"kind\":\"git\"}},\"message\":\"Nothing was written. Send confirm: true to bind this folder.\"}",
+          "shownKind": "preview"
+        },
+        {
+          "seq": 4,
+          "kind": "toolResult",
+          "callId": "toolu_01Connect",
+          "name": "connect_project_source",
+          "args": {
+            "projectSlug": "projects/ontology-atlas",
+            "rootPath": "/Users/person/dev/oh-my-ontology"
+          },
+          "target": "projects/ontology-atlas",
+          "sentChars": 166,
+          "outcome": "blocked-write",
+          "summary": "connect_project_source projects/ontology-atlas",
+          "applied": false
+        },
+        {
+          "seq": 5,
+          "kind": "sent",
+          "roundsUsed": 2,
+          "sentChars": 101412,
+          "auditCount": 2
+        },
+        {
+          "seq": 6,
+          "kind": "text",
+          "paragraphs": [
+            {
+              "text": "The binding waits on your card.",
+              "citations": []
+            }
+          ],
+          "grounding": "unread",
+          "sources": [],
+          "nextStep": null
+        },
+        {
+          "seq": 7,
+          "kind": "done"
+        }
+      ]
+    },
+    {
+      "provider": "anthropic",
+      "name": "write-held-arguments",
+      "events": [
+        {
+          "seq": 1,
+          "kind": "sent",
+          "roundsUsed": 1,
+          "sentChars": 50692,
+          "auditCount": 1
+        },
+        {
+          "seq": 2,
+          "kind": "toolCall",
+          "callId": "toolu_01Patch",
+          "name": "patch_concept",
+          "args": {
+            "slug": "capabilities/vault-conversation-agent",
+            "frontmatter": {
+              "dependencies": [
+                "elements/agent-turn-runner"
+              ]
+            },
+            "expected_mtime": 1765756800000
+          },
+          "gate": "write",
+          "previews": false
+        },
+        {
+          "seq": 3,
+          "kind": "writeHeld",
+          "heldId": "toolu_01Patch-1",
+          "callId": "toolu_01Patch",
+          "name": "patch_concept",
+          "args": {
+            "slug": "capabilities/vault-conversation-agent",
+            "frontmatter": {
+              "dependencies": [
+                "elements/agent-turn-runner"
+              ]
+            },
+            "expected_mtime": 1765756800000
+          },
+          "shown": "{\n  \"slug\": \"capabilities/vault-conversation-agent\",\n  \"frontmatter\": {\n    \"dependencies\": [\n      \"elements/agent-turn-runner\"\n    ]\n  },\n  \"expected_mtime\": 1765756800000\n}",
+          "shownKind": "arguments"
+        },
+        {
+          "seq": 4,
+          "kind": "toolResult",
+          "callId": "toolu_01Patch",
+          "name": "patch_concept",
+          "args": {
+            "slug": "capabilities/vault-conversation-agent",
+            "frontmatter": {
+              "dependencies": [
+                "elements/agent-turn-runner"
+              ]
+            },
+            "expected_mtime": 1765756800000
+          },
+          "target": "capabilities/vault-conversation-agent",
+          "sentChars": 166,
+          "outcome": "blocked-write",
+          "summary": "patch_concept capabilities/vault-conversation-agent",
+          "applied": false
+        },
+        {
+          "seq": 5,
+          "kind": "toolCall",
+          "callId": "toolu_02Connect",
+          "name": "connect_project_source",
+          "args": {
+            "projectSlug": "projects/ontology-atlas",
+            "rootPath": "/Users/person/elsewhere"
+          },
+          "gate": "write",
+          "previews": true
+        },
+        {
+          "seq": 6,
+          "kind": "writeHeld",
+          "heldId": "toolu_02Connect-2",
+          "callId": "toolu_02Connect",
+          "name": "connect_project_source",
+          "args": {
+            "projectSlug": "projects/ontology-atlas",
+            "rootPath": "/Users/person/elsewhere"
+          },
+          "shown": "{\n  \"projectSlug\": \"projects/ontology-atlas\",\n  \"rootPath\": \"/Users/person/elsewhere\"\n}",
+          "shownKind": "arguments"
+        },
+        {
+          "seq": 7,
+          "kind": "toolResult",
+          "callId": "toolu_02Connect",
+          "name": "connect_project_source",
+          "args": {
+            "projectSlug": "projects/ontology-atlas",
+            "rootPath": "/Users/person/elsewhere"
+          },
+          "target": "projects/ontology-atlas",
+          "sentChars": 166,
+          "outcome": "blocked-write",
+          "summary": "connect_project_source projects/ontology-atlas",
+          "applied": false
+        },
+        {
+          "seq": 8,
+          "kind": "sent",
+          "roundsUsed": 2,
+          "sentChars": 102303,
+          "auditCount": 2
+        },
+        {
+          "seq": 9,
+          "kind": "text",
+          "paragraphs": [
+            {
+              "text": "Both changes wait on your card.",
+              "citations": []
+            }
+          ],
+          "grounding": "unread",
+          "sources": [],
+          "nextStep": null
+        },
+        {
+          "seq": 10,
+          "kind": "done"
+        }
+      ]
+    },
+    {
+      "provider": "anthropic",
+      "name": "preview-asked-by-model",
+      "events": [
+        {
+          "seq": 1,
+          "kind": "sent",
+          "roundsUsed": 1,
+          "sentChars": 50460,
+          "auditCount": 1
+        },
+        {
+          "seq": 2,
+          "kind": "toolCall",
+          "callId": "toolu_01Preview",
+          "name": "connect_project_source",
+          "args": {
+            "projectSlug": "projects/ontology-atlas",
+            "rootPath": "/Users/person/dev/oh-my-ontology",
+            "confirm": false
+          },
+          "gate": "write",
+          "previews": true
+        },
+        {
+          "seq": 3,
+          "kind": "toolResult",
+          "callId": "toolu_01Preview",
+          "name": "connect_project_source",
+          "args": {
+            "projectSlug": "projects/ontology-atlas",
+            "rootPath": "/Users/person/dev/oh-my-ontology",
+            "confirm": false
+          },
+          "target": "projects/ontology-atlas",
+          "sentChars": 313,
+          "outcome": "ok",
+          "summary": "connect_project_source projects/ontology-atlas",
+          "applied": false
+        },
+        {
+          "seq": 4,
+          "kind": "sent",
+          "roundsUsed": 2,
+          "sentChars": 101579,
+          "auditCount": 2
+        },
+        {
+          "seq": 5,
+          "kind": "text",
+          "paragraphs": [
+            {
+              "text": "Binding would write projects/ontology-atlas.md and nothing else.",
+              "citations": []
+            }
+          ],
+          "grounding": "unread",
+          "sources": [],
+          "nextStep": null
+        },
+        {
+          "seq": 6,
+          "kind": "done"
+        }
+      ]
+    },
+    {
+      "provider": "anthropic",
+      "name": "write-preview-error",
+      "events": [
+        {
+          "seq": 1,
+          "kind": "sent",
+          "roundsUsed": 1,
+          "sentChars": 50469,
+          "auditCount": 1
+        },
+        {
+          "seq": 2,
+          "kind": "toolCall",
+          "callId": "toolu_01Connect",
+          "name": "connect_project_source",
+          "args": {
+            "projectSlug": "projects/missing",
+            "rootPath": "/Users/person/dev/oh-my-ontology"
+          },
+          "gate": "write",
+          "previews": true
+        },
+        {
+          "seq": 3,
+          "kind": "toolResult",
+          "callId": "toolu_01Connect",
+          "name": "connect_project_source",
+          "args": {
+            "projectSlug": "projects/missing",
+            "rootPath": "/Users/person/dev/oh-my-ontology"
+          },
+          "target": "projects/missing",
+          "sentChars": 84,
+          "outcome": "error",
+          "summary": "connect_project_source projects/missing",
+          "applied": false
+        },
+        {
+          "seq": 4,
+          "kind": "sent",
+          "roundsUsed": 2,
+          "sentChars": 101333,
+          "auditCount": 2
+        },
+        {
+          "seq": 5,
+          "kind": "text",
+          "paragraphs": [
+            {
+              "text": "That project does not exist yet.",
+              "citations": []
+            }
+          ],
+          "grounding": "unread",
+          "sources": [],
+          "nextStep": null
+        },
+        {
+          "seq": 6,
+          "kind": "done"
+        }
+      ]
+    },
+    {
+      "provider": "anthropic",
+      "name": "read-refused",
+      "events": [
+        {
+          "seq": 1,
+          "kind": "sent",
+          "roundsUsed": 1,
+          "sentChars": 50437,
+          "auditCount": 1
+        },
+        {
+          "seq": 2,
+          "kind": "toolCall",
+          "callId": "toolu_01Read",
+          "name": "read_source",
+          "args": {
+            "path": "/etc/hosts"
+          },
+          "gate": "read",
+          "previews": false
+        },
+        {
+          "seq": 3,
+          "kind": "toolResult",
+          "callId": "toolu_01Read",
+          "name": "read_source",
+          "args": {
+            "path": "/etc/hosts"
+          },
+          "target": "/etc/hosts",
+          "sentChars": 39,
+          "outcome": "error",
+          "summary": "read_source /etc/hosts",
+          "applied": false
+        },
+        {
+          "seq": 4,
+          "kind": "sent",
+          "roundsUsed": 2,
+          "sentChars": 101150,
+          "auditCount": 2
+        },
+        {
+          "seq": 5,
+          "kind": "text",
+          "paragraphs": [
+            {
+              "text": "That file is outside the opened folder.",
+              "citations": []
+            }
+          ],
+          "grounding": "unread",
+          "sources": [],
+          "nextStep": null
+        },
+        {
+          "seq": 6,
+          "kind": "done"
+        }
+      ]
+    },
+    {
+      "provider": "anthropic",
+      "name": "unknown-tool",
+      "events": [
+        {
+          "seq": 1,
+          "kind": "sent",
+          "roundsUsed": 1,
+          "sentChars": 50669,
+          "auditCount": 1
+        },
+        {
+          "seq": 2,
+          "kind": "toolResult",
+          "callId": "toolu_01Delete",
+          "name": "delete_concept",
+          "args": {
+            "slug": "capabilities/wiki-pages"
+          },
+          "target": "",
+          "sentChars": 327,
+          "outcome": "unknown-tool",
+          "summary": "delete_concept",
+          "applied": false
+        },
+        {
+          "seq": 3,
+          "kind": "sent",
+          "roundsUsed": 2,
+          "sentChars": 101956,
+          "auditCount": 2
+        },
+        {
+          "seq": 4,
+          "kind": "text",
+          "paragraphs": [
+            {
+              "text": "I cannot delete concepts here.",
+              "citations": []
+            }
+          ],
+          "grounding": "unread",
+          "sources": [],
+          "nextStep": null
+        },
+        {
+          "seq": 5,
+          "kind": "done"
+        }
+      ]
+    },
+    {
+      "provider": "openai",
+      "name": "invalid-arguments",
+      "events": [
+        {
+          "seq": 1,
+          "kind": "sent",
+          "roundsUsed": 1,
+          "sentChars": 51169,
+          "auditCount": 1
+        },
+        {
+          "seq": 2,
+          "kind": "toolResult",
+          "callId": "call_bad",
+          "name": "get_concepts",
+          "args": {},
+          "target": "",
+          "sentChars": 29,
+          "outcome": "args-invalid",
+          "summary": "get_concepts",
+          "applied": false
+        },
+        {
+          "seq": 3,
+          "kind": "toolResult",
+          "callId": "call_list",
+          "name": "find_backlinks",
+          "args": [
+            "elements/llm-provider-adapter"
+          ],
+          "target": "",
+          "sentChars": 29,
+          "outcome": "args-invalid",
+          "summary": "find_backlinks",
+          "applied": false
+        },
+        {
+          "seq": 4,
+          "kind": "sent",
+          "roundsUsed": 2,
+          "sentChars": 102801,
+          "auditCount": 2
+        },
+        {
+          "seq": 5,
+          "kind": "text",
+          "paragraphs": [
+            {
+              "text": "My arguments were malformed; I will stop here.",
+              "citations": []
+            }
+          ],
+          "grounding": "unread",
+          "sources": [],
+          "nextStep": null
+        },
+        {
+          "seq": 6,
+          "kind": "done"
+        }
+      ]
+    },
+    {
+      "provider": "anthropic",
+      "name": "seventeen-calls-in-a-round",
+      "events": [
+        {
+          "seq": 1,
+          "kind": "sent",
+          "roundsUsed": 1,
+          "sentChars": 50447,
+          "auditCount": 1
+        },
+        {
+          "seq": 2,
+          "kind": "toolCall",
+          "callId": "toolu_01",
+          "name": "get_concepts",
+          "args": {
+            "slugs": [
+              "capabilities/vault-conversation-agent"
+            ],
+            "body": "full"
+          },
+          "gate": "read",
+          "previews": false
+        },
+        {
+          "seq": 3,
+          "kind": "toolResult",
+          "callId": "toolu_01",
+          "name": "get_concepts",
+          "args": {
+            "slugs": [
+              "capabilities/vault-conversation-agent"
+            ],
+            "body": "full"
+          },
+          "target": "1 slugs",
+          "sentChars": 728,
+          "outcome": "ok",
+          "summary": "get_concepts 1 slugs",
+          "applied": false
+        },
+        {
+          "seq": 4,
+          "kind": "toolCall",
+          "callId": "toolu_02",
+          "name": "get_concepts",
+          "args": {
+            "slugs": [
+              "elements/llm-provider-adapter"
+            ],
+            "body": "full"
+          },
+          "gate": "read",
+          "previews": false
+        },
+        {
+          "seq": 5,
+          "kind": "toolResult",
+          "callId": "toolu_02",
+          "name": "get_concepts",
+          "args": {
+            "slugs": [
+              "elements/llm-provider-adapter"
+            ],
+            "body": "full"
+          },
+          "target": "1 slugs",
+          "sentChars": 665,
+          "outcome": "ok",
+          "summary": "get_concepts 1 slugs",
+          "applied": false
+        },
+        {
+          "seq": 6,
+          "kind": "toolCall",
+          "callId": "toolu_03",
+          "name": "get_concepts",
+          "args": {
+            "slugs": [
+              "elements/agent-tool-catalog"
+            ],
+            "body": "full"
+          },
+          "gate": "read",
+          "previews": false
+        },
+        {
+          "seq": 7,
+          "kind": "toolResult",
+          "callId": "toolu_03",
+          "name": "get_concepts",
+          "args": {
+            "slugs": [
+              "elements/agent-tool-catalog"
+            ],
+            "body": "full"
+          },
+          "target": "1 slugs",
+          "sentChars": 737,
+          "outcome": "ok",
+          "summary": "get_concepts 1 slugs",
+          "applied": false
+        },
+        {
+          "seq": 8,
+          "kind": "toolCall",
+          "callId": "toolu_04",
+          "name": "get_concepts",
+          "args": {
+            "slugs": [
+              "elements/agent-system-prompt"
+            ],
+            "body": "full"
+          },
+          "gate": "read",
+          "previews": false
+        },
+        {
+          "seq": 9,
+          "kind": "toolResult",
+          "callId": "toolu_04",
+          "name": "get_concepts",
+          "args": {
+            "slugs": [
+              "elements/agent-system-prompt"
+            ],
+            "body": "full"
+          },
+          "target": "1 slugs",
+          "sentChars": 726,
+          "outcome": "ok",
+          "summary": "get_concepts 1 slugs",
+          "applied": false
+        },
+        {
+          "seq": 10,
+          "kind": "toolCall",
+          "callId": "toolu_05",
+          "name": "get_concepts",
+          "args": {
+            "slugs": [
+              "capabilities/mcp-tool-server"
+            ],
+            "body": "full"
+          },
+          "gate": "read",
+          "previews": false
+        },
+        {
+          "seq": 11,
+          "kind": "toolResult",
+          "callId": "toolu_05",
+          "name": "get_concepts",
+          "args": {
+            "slugs": [
+              "capabilities/mcp-tool-server"
+            ],
+            "body": "full"
+          },
+          "target": "1 slugs",
+          "sentChars": 650,
+          "outcome": "ok",
+          "summary": "get_concepts 1 slugs",
+          "applied": false
+        },
+        {
+          "seq": 12,
+          "kind": "toolCall",
+          "callId": "toolu_06",
+          "name": "get_concepts",
+          "args": {
+            "slugs": [
+              "capabilities/wiki-pages"
+            ],
+            "body": "full"
+          },
+          "gate": "read",
+          "previews": false
+        },
+        {
+          "seq": 13,
+          "kind": "toolResult",
+          "callId": "toolu_06",
+          "name": "get_concepts",
+          "args": {
+            "slugs": [
+              "capabilities/wiki-pages"
+            ],
+            "body": "full"
+          },
+          "target": "1 slugs",
+          "sentChars": 644,
+          "outcome": "ok",
+          "summary": "get_concepts 1 slugs",
+          "applied": false
+        },
+        {
+          "seq": 14,
+          "kind": "toolCall",
+          "callId": "toolu_07",
+          "name": "get_concepts",
+          "args": {
+            "slugs": [
+              "domains/agent-access"
+            ],
+            "body": "full"
+          },
+          "gate": "read",
+          "previews": false
+        },
+        {
+          "seq": 15,
+          "kind": "toolResult",
+          "callId": "toolu_07",
+          "name": "get_concepts",
+          "args": {
+            "slugs": [
+              "domains/agent-access"
+            ],
+            "body": "full"
+          },
+          "target": "1 slugs",
+          "sentChars": 530,
+          "outcome": "ok",
+          "summary": "get_concepts 1 slugs",
+          "applied": false
+        },
+        {
+          "seq": 16,
+          "kind": "toolCall",
+          "callId": "toolu_08",
+          "name": "get_concepts",
+          "args": {
+            "slugs": [
+              "domains/meaning-layer"
+            ],
+            "body": "full"
+          },
+          "gate": "read",
+          "previews": false
+        },
+        {
+          "seq": 17,
+          "kind": "toolResult",
+          "callId": "toolu_08",
+          "name": "get_concepts",
+          "args": {
+            "slugs": [
+              "domains/meaning-layer"
+            ],
+            "body": "full"
+          },
+          "target": "1 slugs",
+          "sentChars": 528,
+          "outcome": "ok",
+          "summary": "get_concepts 1 slugs",
+          "applied": false
+        },
+        {
+          "seq": 18,
+          "kind": "toolCall",
+          "callId": "toolu_09",
+          "name": "get_concepts",
+          "args": {
+            "slugs": [
+              "domains/code-evidence"
+            ],
+            "body": "full"
+          },
+          "gate": "read",
+          "previews": false
+        },
+        {
+          "seq": 19,
+          "kind": "toolResult",
+          "callId": "toolu_09",
+          "name": "get_concepts",
+          "args": {
+            "slugs": [
+              "domains/code-evidence"
+            ],
+            "body": "full"
+          },
+          "target": "1 slugs",
+          "sentChars": 514,
+          "outcome": "ok",
+          "summary": "get_concepts 1 slugs",
+          "applied": false
+        },
+        {
+          "seq": 20,
+          "kind": "toolCall",
+          "callId": "toolu_10",
+          "name": "get_concepts",
+          "args": {
+            "slugs": [
+              "domains/human-workbench"
+            ],
+            "body": "full"
+          },
+          "gate": "read",
+          "previews": false
+        },
+        {
+          "seq": 21,
+          "kind": "toolResult",
+          "callId": "toolu_10",
+          "name": "get_concepts",
+          "args": {
+            "slugs": [
+              "domains/human-workbench"
+            ],
+            "body": "full"
+          },
+          "target": "1 slugs",
+          "sentChars": 518,
+          "outcome": "ok",
+          "summary": "get_concepts 1 slugs",
+          "applied": false
+        },
+        {
+          "seq": 22,
+          "kind": "toolCall",
+          "callId": "toolu_11",
+          "name": "get_concepts",
+          "args": {
+            "slugs": [
+              "capabilities/vault-conversation-agent"
+            ],
+            "body": "full"
+          },
+          "gate": "read",
+          "previews": false
+        },
+        {
+          "seq": 23,
+          "kind": "toolResult",
+          "callId": "toolu_11",
+          "name": "get_concepts",
+          "args": {
+            "slugs": [
+              "capabilities/vault-conversation-agent"
+            ],
+            "body": "full"
+          },
+          "target": "1 slugs",
+          "sentChars": 728,
+          "outcome": "ok",
+          "summary": "get_concepts 1 slugs",
+          "applied": false
+        },
+        {
+          "seq": 24,
+          "kind": "toolCall",
+          "callId": "toolu_12",
+          "name": "get_concepts",
+          "args": {
+            "slugs": [
+              "elements/llm-provider-adapter"
+            ],
+            "body": "full"
+          },
+          "gate": "read",
+          "previews": false
+        },
+        {
+          "seq": 25,
+          "kind": "toolResult",
+          "callId": "toolu_12",
+          "name": "get_concepts",
+          "args": {
+            "slugs": [
+              "elements/llm-provider-adapter"
+            ],
+            "body": "full"
+          },
+          "target": "1 slugs",
+          "sentChars": 665,
+          "outcome": "ok",
+          "summary": "get_concepts 1 slugs",
+          "applied": false
+        },
+        {
+          "seq": 26,
+          "kind": "toolCall",
+          "callId": "toolu_13",
+          "name": "get_concepts",
+          "args": {
+            "slugs": [
+              "elements/agent-tool-catalog"
+            ],
+            "body": "full"
+          },
+          "gate": "read",
+          "previews": false
+        },
+        {
+          "seq": 27,
+          "kind": "toolResult",
+          "callId": "toolu_13",
+          "name": "get_concepts",
+          "args": {
+            "slugs": [
+              "elements/agent-tool-catalog"
+            ],
+            "body": "full"
+          },
+          "target": "1 slugs",
+          "sentChars": 737,
+          "outcome": "ok",
+          "summary": "get_concepts 1 slugs",
+          "applied": false
+        },
+        {
+          "seq": 28,
+          "kind": "toolCall",
+          "callId": "toolu_14",
+          "name": "get_concepts",
+          "args": {
+            "slugs": [
+              "elements/agent-system-prompt"
+            ],
+            "body": "full"
+          },
+          "gate": "read",
+          "previews": false
+        },
+        {
+          "seq": 29,
+          "kind": "toolResult",
+          "callId": "toolu_14",
+          "name": "get_concepts",
+          "args": {
+            "slugs": [
+              "elements/agent-system-prompt"
+            ],
+            "body": "full"
+          },
+          "target": "1 slugs",
+          "sentChars": 726,
+          "outcome": "ok",
+          "summary": "get_concepts 1 slugs",
+          "applied": false
+        },
+        {
+          "seq": 30,
+          "kind": "toolCall",
+          "callId": "toolu_15",
+          "name": "get_concepts",
+          "args": {
+            "slugs": [
+              "capabilities/mcp-tool-server"
+            ],
+            "body": "full"
+          },
+          "gate": "read",
+          "previews": false
+        },
+        {
+          "seq": 31,
+          "kind": "toolResult",
+          "callId": "toolu_15",
+          "name": "get_concepts",
+          "args": {
+            "slugs": [
+              "capabilities/mcp-tool-server"
+            ],
+            "body": "full"
+          },
+          "target": "1 slugs",
+          "sentChars": 650,
+          "outcome": "ok",
+          "summary": "get_concepts 1 slugs",
+          "applied": false
+        },
+        {
+          "seq": 32,
+          "kind": "toolCall",
+          "callId": "toolu_16",
+          "name": "get_concepts",
+          "args": {
+            "slugs": [
+              "capabilities/wiki-pages"
+            ],
+            "body": "full"
+          },
+          "gate": "read",
+          "previews": false
+        },
+        {
+          "seq": 33,
+          "kind": "toolResult",
+          "callId": "toolu_16",
+          "name": "get_concepts",
+          "args": {
+            "slugs": [
+              "capabilities/wiki-pages"
+            ],
+            "body": "full"
+          },
+          "target": "1 slugs",
+          "sentChars": 644,
+          "outcome": "ok",
+          "summary": "get_concepts 1 slugs",
+          "applied": false
+        },
+        {
+          "seq": 34,
+          "kind": "toolResult",
+          "callId": "toolu_17",
+          "name": "get_concepts",
+          "args": {
+            "slugs": [
+              "domains/agent-access"
+            ],
+            "body": "full"
+          },
+          "target": "",
+          "sentChars": 42,
+          "outcome": "error",
+          "summary": "get_concepts",
+          "applied": false
+        },
+        {
+          "seq": 35,
+          "kind": "sent",
+          "roundsUsed": 2,
+          "sentChars": 115460,
+          "auditCount": 2
+        },
+        {
+          "seq": 36,
+          "kind": "text",
+          "paragraphs": [
+            {
+              "text": "I read sixteen; the seventeenth was refused [[domains/agent-access]].",
+              "citations": [
+                "domains/agent-access"
+              ]
+            }
+          ],
+          "grounding": "grounded",
+          "sources": [
+            "capabilities/vault-conversation-agent",
+            "elements/llm-provider-adapter",
+            "elements/agent-tool-catalog",
+            "elements/agent-system-prompt",
+            "capabilities/mcp-tool-server",
+            "capabilities/wiki-pages",
+            "domains/agent-access",
+            "domains/meaning-layer",
+            "domains/code-evidence",
+            "domains/human-workbench"
+          ],
+          "nextStep": null
+        },
+        {
+          "seq": 37,
+          "kind": "done"
+        }
+      ]
+    },
+    {
+      "provider": "anthropic",
+      "name": "round-cap-and-wrap-up",
+      "events": [
+        {
+          "seq": 1,
+          "kind": "sent",
+          "roundsUsed": 1,
+          "sentChars": 50451,
+          "auditCount": 1
+        },
+        {
+          "seq": 2,
+          "kind": "toolCall",
+          "callId": "toolu_list_1",
+          "name": "list_concepts",
+          "args": {
+            "offset": 0,
+            "limit": 2
+          },
+          "gate": "read",
+          "previews": false
+        },
+        {
+          "seq": 3,
+          "kind": "toolResult",
+          "callId": "toolu_list_1",
+          "name": "list_concepts",
+          "args": {
+            "offset": 0,
+            "limit": 2
+          },
+          "target": "",
+          "sentChars": 390,
+          "outcome": "ok",
+          "summary": "list_concepts",
+          "applied": false
+        },
+        {
+          "seq": 4,
+          "kind": "sent",
+          "roundsUsed": 2,
+          "sentChars": 101560,
+          "auditCount": 2
+        },
+        {
+          "seq": 5,
+          "kind": "toolCall",
+          "callId": "toolu_list_2",
+          "name": "list_concepts",
+          "args": {
+            "offset": 2,
+            "limit": 2
+          },
+          "gate": "read",
+          "previews": false
+        },
+        {
+          "seq": 6,
+          "kind": "toolResult",
+          "callId": "toolu_list_2",
+          "name": "list_concepts",
+          "args": {
+            "offset": 2,
+            "limit": 2
+          },
+          "target": "",
+          "sentChars": 381,
+          "outcome": "ok",
+          "summary": "list_concepts",
+          "applied": false
+        },
+        {
+          "seq": 7,
+          "kind": "sent",
+          "roundsUsed": 3,
+          "sentChars": 153318,
+          "auditCount": 3
+        },
+        {
+          "seq": 8,
+          "kind": "toolCall",
+          "callId": "toolu_list_3",
+          "name": "list_concepts",
+          "args": {
+            "offset": 4,
+            "limit": 2
+          },
+          "gate": "read",
+          "previews": false
+        },
+        {
+          "seq": 9,
+          "kind": "toolResult",
+          "callId": "toolu_list_3",
+          "name": "list_concepts",
+          "args": {
+            "offset": 4,
+            "limit": 2
+          },
+          "target": "",
+          "sentChars": 359,
+          "outcome": "ok",
+          "summary": "list_concepts",
+          "applied": false
+        },
+        {
+          "seq": 10,
+          "kind": "sent",
+          "roundsUsed": 4,
+          "sentChars": 205703,
+          "auditCount": 4
+        },
+        {
+          "seq": 11,
+          "kind": "toolCall",
+          "callId": "toolu_list_4",
+          "name": "list_concepts",
+          "args": {
+            "offset": 6,
+            "limit": 2
+          },
+          "gate": "read",
+          "previews": false
+        },
+        {
+          "seq": 12,
+          "kind": "toolResult",
+          "callId": "toolu_list_4",
+          "name": "list_concepts",
+          "args": {
+            "offset": 6,
+            "limit": 2
+          },
+          "target": "",
+          "sentChars": 341,
+          "outcome": "ok",
+          "summary": "list_concepts",
+          "applied": false
+        },
+        {
+          "seq": 13,
+          "kind": "sent",
+          "roundsUsed": 5,
+          "sentChars": 258697,
+          "auditCount": 5
+        },
+        {
+          "seq": 14,
+          "kind": "toolCall",
+          "callId": "toolu_list_5",
+          "name": "list_concepts",
+          "args": {
+            "offset": 8,
+            "limit": 2
+          },
+          "gate": "read",
+          "previews": false
+        },
+        {
+          "seq": 15,
+          "kind": "toolResult",
+          "callId": "toolu_list_5",
+          "name": "list_concepts",
+          "args": {
+            "offset": 8,
+            "limit": 2
+          },
+          "target": "",
+          "sentChars": 347,
+          "outcome": "ok",
+          "summary": "list_concepts",
+          "applied": false
+        },
+        {
+          "seq": 16,
+          "kind": "sent",
+          "roundsUsed": 6,
+          "sentChars": 312306,
+          "auditCount": 6
+        },
+        {
+          "seq": 17,
+          "kind": "toolCall",
+          "callId": "toolu_list_6",
+          "name": "list_concepts",
+          "args": {
+            "offset": 10,
+            "limit": 2
+          },
+          "gate": "read",
+          "previews": false
+        },
+        {
+          "seq": 18,
+          "kind": "toolResult",
+          "callId": "toolu_list_6",
+          "name": "list_concepts",
+          "args": {
+            "offset": 10,
+            "limit": 2
+          },
+          "target": "",
+          "sentChars": 391,
+          "outcome": "ok",
+          "summary": "list_concepts",
+          "applied": false
+        },
+        {
+          "seq": 19,
+          "kind": "sent",
+          "roundsUsed": 7,
+          "sentChars": 328391,
+          "auditCount": 7
+        },
+        {
+          "seq": 20,
+          "kind": "text",
+          "paragraphs": [
+            {
+              "text": "I listed twelve concepts before the cap [[domains/agent-access]].",
+              "citations": [
+                "domains/agent-access"
+              ]
+            }
+          ],
+          "grounding": "grounded",
+          "sources": [
+            "capabilities/vault-conversation-agent",
+            "elements/llm-provider-adapter",
+            "elements/agent-tool-catalog",
+            "elements/agent-system-prompt",
+            "capabilities/mcp-tool-server",
+            "capabilities/wiki-pages",
+            "domains/agent-access",
+            "domains/meaning-layer",
+            "domains/code-evidence",
+            "domains/human-workbench"
+          ],
+          "nextStep": "Ask for the next page."
+        },
+        {
+          "seq": 21,
+          "kind": "notice",
+          "code": "round-cap",
+          "round": 7,
+          "cap": 6
+        },
+        {
+          "seq": 22,
+          "kind": "done"
+        }
+      ]
+    },
+    {
+      "provider": "anthropic",
+      "name": "vault-character-cap",
+      "events": [
+        {
+          "seq": 1,
+          "kind": "sent",
+          "roundsUsed": 1,
+          "sentChars": 50457,
+          "auditCount": 1
+        },
+        {
+          "seq": 2,
+          "kind": "toolCall",
+          "callId": "toolu_big_1",
+          "name": "get_concepts",
+          "args": {
+            "slugs": [
+              "capabilities/vault-conversation-agent"
+            ],
+            "body": "full"
+          },
+          "gate": "read",
+          "previews": false
+        },
+        {
+          "seq": 3,
+          "kind": "toolResult",
+          "callId": "toolu_big_1",
+          "name": "get_concepts",
+          "args": {
+            "slugs": [
+              "capabilities/vault-conversation-agent"
+            ],
+            "body": "full"
+          },
+          "target": "1 slugs",
+          "sentChars": 4501,
+          "outcome": "ok",
+          "summary": "get_concepts 1 slugs",
+          "applied": false
+        },
+        {
+          "seq": 4,
+          "kind": "toolCall",
+          "callId": "toolu_big_2",
+          "name": "get_concepts",
+          "args": {
+            "slugs": [
+              "elements/llm-provider-adapter"
+            ],
+            "body": "full"
+          },
+          "gate": "read",
+          "previews": false
+        },
+        {
+          "seq": 5,
+          "kind": "toolResult",
+          "callId": "toolu_big_2",
+          "name": "get_concepts",
+          "args": {
+            "slugs": [
+              "elements/llm-provider-adapter"
+            ],
+            "body": "full"
+          },
+          "target": "1 slugs",
+          "sentChars": 3150,
+          "outcome": "ok",
+          "summary": "get_concepts 1 slugs",
+          "applied": false
+        },
+        {
+          "seq": 6,
+          "kind": "toolCall",
+          "callId": "toolu_big_3",
+          "name": "get_concepts",
+          "args": {
+            "slugs": [
+              "elements/agent-tool-catalog"
+            ],
+            "body": "full"
+          },
+          "gate": "read",
+          "previews": false
+        },
+        {
+          "seq": 7,
+          "kind": "toolResult",
+          "callId": "toolu_big_3",
+          "name": "get_concepts",
+          "args": {
+            "slugs": [
+              "elements/agent-tool-catalog"
+            ],
+            "body": "full"
+          },
+          "target": "1 slugs",
+          "sentChars": 4970,
+          "outcome": "ok",
+          "summary": "get_concepts 1 slugs",
+          "applied": false
+        },
+        {
+          "seq": 8,
+          "kind": "toolCall",
+          "callId": "toolu_big_4",
+          "name": "get_concepts",
+          "args": {
+            "slugs": [
+              "elements/agent-system-prompt"
+            ],
+            "body": "full"
+          },
+          "gate": "read",
+          "previews": false
+        },
+        {
+          "seq": 9,
+          "kind": "toolResult",
+          "callId": "toolu_big_4",
+          "name": "get_concepts",
+          "args": {
+            "slugs": [
+              "elements/agent-system-prompt"
+            ],
+            "body": "full"
+          },
+          "target": "1 slugs",
+          "sentChars": 4844,
+          "outcome": "ok",
+          "summary": "get_concepts 1 slugs",
+          "applied": false
+        },
+        {
+          "seq": 10,
+          "kind": "toolCall",
+          "callId": "toolu_big_5",
+          "name": "get_concepts",
+          "args": {
+            "slugs": [
+              "capabilities/mcp-tool-server"
+            ],
+            "body": "full"
+          },
+          "gate": "read",
+          "previews": false
+        },
+        {
+          "seq": 11,
+          "kind": "toolResult",
+          "callId": "toolu_big_5",
+          "name": "get_concepts",
+          "args": {
+            "slugs": [
+              "capabilities/mcp-tool-server"
+            ],
+            "body": "full"
+          },
+          "target": "1 slugs",
+          "sentChars": 3296,
+          "outcome": "ok",
+          "summary": "get_concepts 1 slugs",
+          "applied": false
+        },
+        {
+          "seq": 12,
+          "kind": "toolCall",
+          "callId": "toolu_big_6",
+          "name": "get_concepts",
+          "args": {
+            "slugs": [
+              "capabilities/wiki-pages"
+            ],
+            "body": "full"
+          },
+          "gate": "read",
+          "previews": false
+        },
+        {
+          "seq": 13,
+          "kind": "toolResult",
+          "callId": "toolu_big_6",
+          "name": "get_concepts",
+          "args": {
+            "slugs": [
+              "capabilities/wiki-pages"
+            ],
+            "body": "full"
+          },
+          "target": "1 slugs",
+          "sentChars": 3382,
+          "outcome": "ok",
+          "summary": "get_concepts 1 slugs",
+          "applied": false
+        },
+        {
+          "seq": 14,
+          "kind": "toolCall",
+          "callId": "toolu_big_7",
+          "name": "get_concepts",
+          "args": {
+            "slugs": [
+              "domains/agent-access"
+            ],
+            "body": "full"
+          },
+          "gate": "read",
+          "previews": false
+        },
+        {
+          "seq": 15,
+          "kind": "toolResult",
+          "callId": "toolu_big_7",
+          "name": "get_concepts",
+          "args": {
+            "slugs": [
+              "domains/agent-access"
+            ],
+            "body": "full"
+          },
+          "target": "1 slugs",
+          "sentChars": 3291,
+          "outcome": "ok",
+          "summary": "get_concepts 1 slugs",
+          "applied": false
+        },
+        {
+          "seq": 16,
+          "kind": "toolCall",
+          "callId": "toolu_big_8",
+          "name": "get_concepts",
+          "args": {
+            "slugs": [
+              "domains/meaning-layer"
+            ],
+            "body": "full"
+          },
+          "gate": "read",
+          "previews": false
+        },
+        {
+          "seq": 17,
+          "kind": "toolResult",
+          "callId": "toolu_big_8",
+          "name": "get_concepts",
+          "args": {
+            "slugs": [
+              "domains/meaning-layer"
+            ],
+            "body": "full"
+          },
+          "target": "1 slugs",
+          "sentChars": 3174,
+          "outcome": "ok",
+          "summary": "get_concepts 1 slugs",
+          "applied": false
+        },
+        {
+          "seq": 18,
+          "kind": "toolCall",
+          "callId": "toolu_big_9",
+          "name": "get_concepts",
+          "args": {
+            "slugs": [
+              "domains/code-evidence"
+            ],
+            "body": "full"
+          },
+          "gate": "read",
+          "previews": false
+        },
+        {
+          "seq": 19,
+          "kind": "toolResult",
+          "callId": "toolu_big_9",
+          "name": "get_concepts",
+          "args": {
+            "slugs": [
+              "domains/code-evidence"
+            ],
+            "body": "full"
+          },
+          "target": "1 slugs",
+          "sentChars": 2838,
+          "outcome": "ok",
+          "summary": "get_concepts 1 slugs",
+          "applied": false
+        },
+        {
+          "seq": 20,
+          "kind": "toolCall",
+          "callId": "toolu_big_10",
+          "name": "get_concepts",
+          "args": {
+            "slugs": [
+              "domains/human-workbench"
+            ],
+            "body": "full"
+          },
+          "gate": "read",
+          "previews": false
+        },
+        {
+          "seq": 21,
+          "kind": "toolResult",
+          "callId": "toolu_big_10",
+          "name": "get_concepts",
+          "args": {
+            "slugs": [
+              "domains/human-workbench"
+            ],
+            "body": "full"
+          },
+          "target": "1 slugs",
+          "sentChars": 2820,
+          "outcome": "ok",
+          "summary": "get_concepts 1 slugs",
+          "applied": false
+        },
+        {
+          "seq": 22,
+          "kind": "toolCall",
+          "callId": "toolu_big_11",
+          "name": "get_concepts",
+          "args": {
+            "slugs": [
+              "capabilities/vault-conversation-agent"
+            ],
+            "body": "full"
+          },
+          "gate": "read",
+          "previews": false
+        },
+        {
+          "seq": 23,
+          "kind": "toolResult",
+          "callId": "toolu_big_11",
+          "name": "get_concepts",
+          "args": {
+            "slugs": [
+              "capabilities/vault-conversation-agent"
+            ],
+            "body": "full"
+          },
+          "target": "1 slugs",
+          "sentChars": 4501,
+          "outcome": "ok",
+          "summary": "get_concepts 1 slugs",
+          "applied": false
+        },
+        {
+          "seq": 24,
+          "kind": "toolCall",
+          "callId": "toolu_big_12",
+          "name": "get_concepts",
+          "args": {
+            "slugs": [
+              "elements/llm-provider-adapter"
+            ],
+            "body": "full"
+          },
+          "gate": "read",
+          "previews": false
+        },
+        {
+          "seq": 25,
+          "kind": "toolResult",
+          "callId": "toolu_big_12",
+          "name": "get_concepts",
+          "args": {
+            "slugs": [
+              "elements/llm-provider-adapter"
+            ],
+            "body": "full"
+          },
+          "target": "1 slugs",
+          "sentChars": 3150,
+          "outcome": "ok",
+          "summary": "get_concepts 1 slugs",
+          "applied": false
+        },
+        {
+          "seq": 26,
+          "kind": "toolCall",
+          "callId": "toolu_big_13",
+          "name": "get_concepts",
+          "args": {
+            "slugs": [
+              "elements/agent-tool-catalog"
+            ],
+            "body": "full"
+          },
+          "gate": "read",
+          "previews": false
+        },
+        {
+          "seq": 27,
+          "kind": "toolResult",
+          "callId": "toolu_big_13",
+          "name": "get_concepts",
+          "args": {
+            "slugs": [
+              "elements/agent-tool-catalog"
+            ],
+            "body": "full"
+          },
+          "target": "1 slugs",
+          "sentChars": 4970,
+          "outcome": "ok",
+          "summary": "get_concepts 1 slugs",
+          "applied": false
+        },
+        {
+          "seq": 28,
+          "kind": "toolCall",
+          "callId": "toolu_big_14",
+          "name": "get_concepts",
+          "args": {
+            "slugs": [
+              "elements/agent-system-prompt"
+            ],
+            "body": "full"
+          },
+          "gate": "read",
+          "previews": false
+        },
+        {
+          "seq": 29,
+          "kind": "toolResult",
+          "callId": "toolu_big_14",
+          "name": "get_concepts",
+          "args": {
+            "slugs": [
+              "elements/agent-system-prompt"
+            ],
+            "body": "full"
+          },
+          "target": "1 slugs",
+          "sentChars": 4844,
+          "outcome": "ok",
+          "summary": "get_concepts 1 slugs",
+          "applied": false
+        },
+        {
+          "seq": 30,
+          "kind": "notice",
+          "code": "round-cap",
+          "round": 1,
+          "cap": 6
+        },
+        {
+          "seq": 31,
+          "kind": "done"
+        }
+      ]
+    },
+    {
+      "provider": "local",
+      "name": "construction-cap",
+      "events": [
+        {
+          "seq": 1,
+          "kind": "sent",
+          "roundsUsed": 1,
+          "sentChars": 50957,
+          "auditCount": 1
+        },
+        {
+          "seq": 2,
+          "kind": "toolCall",
+          "callId": "call_read_1",
+          "name": "read_source",
+          "args": {
+            "path": "src/features/vault-agent/model/step-1.ts",
+            "limit": 20
+          },
+          "gate": "read",
+          "previews": false
+        },
+        {
+          "seq": 3,
+          "kind": "toolResult",
+          "callId": "call_read_1",
+          "name": "read_source",
+          "args": {
+            "path": "src/features/vault-agent/model/step-1.ts",
+            "limit": 20
+          },
+          "target": "src/features/vault-agent/model/step-1.ts",
+          "sentChars": 148,
+          "outcome": "ok",
+          "summary": "read_source src/features/vault-agent/model/step-1.ts",
+          "applied": false
+        },
+        {
+          "seq": 4,
+          "kind": "sent",
+          "roundsUsed": 2,
+          "sentChars": 102337,
+          "auditCount": 2
+        },
+        {
+          "seq": 5,
+          "kind": "toolCall",
+          "callId": "call_read_2",
+          "name": "read_source",
+          "args": {
+            "path": "src/features/vault-agent/model/step-2.ts",
+            "limit": 20
+          },
+          "gate": "read",
+          "previews": false
+        },
+        {
+          "seq": 6,
+          "kind": "toolResult",
+          "callId": "call_read_2",
+          "name": "read_source",
+          "args": {
+            "path": "src/features/vault-agent/model/step-2.ts",
+            "limit": 20
+          },
+          "target": "src/features/vault-agent/model/step-2.ts",
+          "sentChars": 148,
+          "outcome": "ok",
+          "summary": "read_source src/features/vault-agent/model/step-2.ts",
+          "applied": false
+        },
+        {
+          "seq": 7,
+          "kind": "sent",
+          "roundsUsed": 3,
+          "sentChars": 154140,
+          "auditCount": 3
+        },
+        {
+          "seq": 8,
+          "kind": "toolCall",
+          "callId": "call_read_3",
+          "name": "read_source",
+          "args": {
+            "path": "src/features/vault-agent/model/step-3.ts",
+            "limit": 20
+          },
+          "gate": "read",
+          "previews": false
+        },
+        {
+          "seq": 9,
+          "kind": "toolResult",
+          "callId": "call_read_3",
+          "name": "read_source",
+          "args": {
+            "path": "src/features/vault-agent/model/step-3.ts",
+            "limit": 20
+          },
+          "target": "src/features/vault-agent/model/step-3.ts",
+          "sentChars": 148,
+          "outcome": "ok",
+          "summary": "read_source src/features/vault-agent/model/step-3.ts",
+          "applied": false
+        },
+        {
+          "seq": 10,
+          "kind": "sent",
+          "roundsUsed": 4,
+          "sentChars": 206366,
+          "auditCount": 4
+        },
+        {
+          "seq": 11,
+          "kind": "toolCall",
+          "callId": "call_read_4",
+          "name": "read_source",
+          "args": {
+            "path": "src/features/vault-agent/model/step-4.ts",
+            "limit": 20
+          },
+          "gate": "read",
+          "previews": false
+        },
+        {
+          "seq": 12,
+          "kind": "toolResult",
+          "callId": "call_read_4",
+          "name": "read_source",
+          "args": {
+            "path": "src/features/vault-agent/model/step-4.ts",
+            "limit": 20
+          },
+          "target": "src/features/vault-agent/model/step-4.ts",
+          "sentChars": 148,
+          "outcome": "ok",
+          "summary": "read_source src/features/vault-agent/model/step-4.ts",
+          "applied": false
+        },
+        {
+          "seq": 13,
+          "kind": "sent",
+          "roundsUsed": 5,
+          "sentChars": 259015,
+          "auditCount": 5
+        },
+        {
+          "seq": 14,
+          "kind": "toolCall",
+          "callId": "call_read_5",
+          "name": "read_source",
+          "args": {
+            "path": "src/features/vault-agent/model/step-5.ts",
+            "limit": 20
+          },
+          "gate": "read",
+          "previews": false
+        },
+        {
+          "seq": 15,
+          "kind": "toolResult",
+          "callId": "call_read_5",
+          "name": "read_source",
+          "args": {
+            "path": "src/features/vault-agent/model/step-5.ts",
+            "limit": 20
+          },
+          "target": "src/features/vault-agent/model/step-5.ts",
+          "sentChars": 148,
+          "outcome": "ok",
+          "summary": "read_source src/features/vault-agent/model/step-5.ts",
+          "applied": false
+        },
+        {
+          "seq": 16,
+          "kind": "sent",
+          "roundsUsed": 6,
+          "sentChars": 312087,
+          "auditCount": 6
+        },
+        {
+          "seq": 17,
+          "kind": "toolCall",
+          "callId": "call_read_6",
+          "name": "read_source",
+          "args": {
+            "path": "src/features/vault-agent/model/step-6.ts",
+            "limit": 20
+          },
+          "gate": "read",
+          "previews": false
+        },
+        {
+          "seq": 18,
+          "kind": "toolResult",
+          "callId": "call_read_6",
+          "name": "read_source",
+          "args": {
+            "path": "src/features/vault-agent/model/step-6.ts",
+            "limit": 20
+          },
+          "target": "src/features/vault-agent/model/step-6.ts",
+          "sentChars": 148,
+          "outcome": "ok",
+          "summary": "read_source src/features/vault-agent/model/step-6.ts",
+          "applied": false
+        },
+        {
+          "seq": 19,
+          "kind": "sent",
+          "roundsUsed": 7,
+          "sentChars": 365582,
+          "auditCount": 7
+        },
+        {
+          "seq": 20,
+          "kind": "toolCall",
+          "callId": "call_read_7",
+          "name": "read_source",
+          "args": {
+            "path": "src/features/vault-agent/model/step-7.ts",
+            "limit": 20
+          },
+          "gate": "read",
+          "previews": false
+        },
+        {
+          "seq": 21,
+          "kind": "toolResult",
+          "callId": "call_read_7",
+          "name": "read_source",
+          "args": {
+            "path": "src/features/vault-agent/model/step-7.ts",
+            "limit": 20
+          },
+          "target": "src/features/vault-agent/model/step-7.ts",
+          "sentChars": 148,
+          "outcome": "ok",
+          "summary": "read_source src/features/vault-agent/model/step-7.ts",
+          "applied": false
+        },
+        {
+          "seq": 22,
+          "kind": "sent",
+          "roundsUsed": 8,
+          "sentChars": 419500,
+          "auditCount": 8
+        },
+        {
+          "seq": 23,
+          "kind": "toolCall",
+          "callId": "call_read_8",
+          "name": "read_source",
+          "args": {
+            "path": "src/features/vault-agent/model/step-8.ts",
+            "limit": 20
+          },
+          "gate": "read",
+          "previews": false
+        },
+        {
+          "seq": 24,
+          "kind": "toolResult",
+          "callId": "call_read_8",
+          "name": "read_source",
+          "args": {
+            "path": "src/features/vault-agent/model/step-8.ts",
+            "limit": 20
+          },
+          "target": "src/features/vault-agent/model/step-8.ts",
+          "sentChars": 148,
+          "outcome": "ok",
+          "summary": "read_source src/features/vault-agent/model/step-8.ts",
+          "applied": false
+        },
+        {
+          "seq": 25,
+          "kind": "sent",
+          "roundsUsed": 9,
+          "sentChars": 473841,
+          "auditCount": 9
+        },
+        {
+          "seq": 26,
+          "kind": "toolCall",
+          "callId": "call_read_9",
+          "name": "read_source",
+          "args": {
+            "path": "src/features/vault-agent/model/step-9.ts",
+            "limit": 20
+          },
+          "gate": "read",
+          "previews": false
+        },
+        {
+          "seq": 27,
+          "kind": "toolResult",
+          "callId": "call_read_9",
+          "name": "read_source",
+          "args": {
+            "path": "src/features/vault-agent/model/step-9.ts",
+            "limit": 20
+          },
+          "target": "src/features/vault-agent/model/step-9.ts",
+          "sentChars": 148,
+          "outcome": "ok",
+          "summary": "read_source src/features/vault-agent/model/step-9.ts",
+          "applied": false
+        },
+        {
+          "seq": 28,
+          "kind": "sent",
+          "roundsUsed": 10,
+          "sentChars": 528605,
+          "auditCount": 10
+        },
+        {
+          "seq": 29,
+          "kind": "toolCall",
+          "callId": "call_read_10",
+          "name": "read_source",
+          "args": {
+            "path": "src/features/vault-agent/model/step-10.ts",
+            "limit": 20
+          },
+          "gate": "read",
+          "previews": false
+        },
+        {
+          "seq": 30,
+          "kind": "toolResult",
+          "callId": "call_read_10",
+          "name": "read_source",
+          "args": {
+            "path": "src/features/vault-agent/model/step-10.ts",
+            "limit": 20
+          },
+          "target": "src/features/vault-agent/model/step-10.ts",
+          "sentChars": 150,
+          "outcome": "ok",
+          "summary": "read_source src/features/vault-agent/model/step-10.ts",
+          "applied": false
+        },
+        {
+          "seq": 31,
+          "kind": "sent",
+          "roundsUsed": 11,
+          "sentChars": 583797,
+          "auditCount": 11
+        },
+        {
+          "seq": 32,
+          "kind": "toolCall",
+          "callId": "call_read_11",
+          "name": "read_source",
+          "args": {
+            "path": "src/features/vault-agent/model/step-11.ts",
+            "limit": 20
+          },
+          "gate": "read",
+          "previews": false
+        },
+        {
+          "seq": 33,
+          "kind": "toolResult",
+          "callId": "call_read_11",
+          "name": "read_source",
+          "args": {
+            "path": "src/features/vault-agent/model/step-11.ts",
+            "limit": 20
+          },
+          "target": "src/features/vault-agent/model/step-11.ts",
+          "sentChars": 150,
+          "outcome": "ok",
+          "summary": "read_source src/features/vault-agent/model/step-11.ts",
+          "applied": false
+        },
+        {
+          "seq": 34,
+          "kind": "sent",
+          "roundsUsed": 12,
+          "sentChars": 639417,
+          "auditCount": 12
+        },
+        {
+          "seq": 35,
+          "kind": "toolCall",
+          "callId": "call_read_12",
+          "name": "read_source",
+          "args": {
+            "path": "src/features/vault-agent/model/step-12.ts",
+            "limit": 20
+          },
+          "gate": "read",
+          "previews": false
+        },
+        {
+          "seq": 36,
+          "kind": "toolResult",
+          "callId": "call_read_12",
+          "name": "read_source",
+          "args": {
+            "path": "src/features/vault-agent/model/step-12.ts",
+            "limit": 20
+          },
+          "target": "src/features/vault-agent/model/step-12.ts",
+          "sentChars": 150,
+          "outcome": "ok",
+          "summary": "read_source src/features/vault-agent/model/step-12.ts",
+          "applied": false
+        },
+        {
+          "seq": 37,
+          "kind": "sent",
+          "roundsUsed": 13,
+          "sentChars": 695465,
+          "auditCount": 13
+        },
+        {
+          "seq": 38,
+          "kind": "toolCall",
+          "callId": "call_read_13",
+          "name": "read_source",
+          "args": {
+            "path": "src/features/vault-agent/model/step-13.ts",
+            "limit": 20
+          },
+          "gate": "read",
+          "previews": false
+        },
+        {
+          "seq": 39,
+          "kind": "toolResult",
+          "callId": "call_read_13",
+          "name": "read_source",
+          "args": {
+            "path": "src/features/vault-agent/model/step-13.ts",
+            "limit": 20
+          },
+          "target": "src/features/vault-agent/model/step-13.ts",
+          "sentChars": 150,
+          "outcome": "ok",
+          "summary": "read_source src/features/vault-agent/model/step-13.ts",
+          "applied": false
+        },
+        {
+          "seq": 40,
+          "kind": "sent",
+          "roundsUsed": 14,
+          "sentChars": 751941,
+          "auditCount": 14
+        },
+        {
+          "seq": 41,
+          "kind": "toolCall",
+          "callId": "call_read_14",
+          "name": "read_source",
+          "args": {
+            "path": "src/features/vault-agent/model/step-14.ts",
+            "limit": 20
+          },
+          "gate": "read",
+          "previews": false
+        },
+        {
+          "seq": 42,
+          "kind": "toolResult",
+          "callId": "call_read_14",
+          "name": "read_source",
+          "args": {
+            "path": "src/features/vault-agent/model/step-14.ts",
+            "limit": 20
+          },
+          "target": "src/features/vault-agent/model/step-14.ts",
+          "sentChars": 150,
+          "outcome": "ok",
+          "summary": "read_source src/features/vault-agent/model/step-14.ts",
+          "applied": false
+        },
+        {
+          "seq": 43,
+          "kind": "sent",
+          "roundsUsed": 15,
+          "sentChars": 808845,
+          "auditCount": 15
+        },
+        {
+          "seq": 44,
+          "kind": "toolCall",
+          "callId": "call_read_15",
+          "name": "read_source",
+          "args": {
+            "path": "src/features/vault-agent/model/step-15.ts",
+            "limit": 20
+          },
+          "gate": "read",
+          "previews": false
+        },
+        {
+          "seq": 45,
+          "kind": "toolResult",
+          "callId": "call_read_15",
+          "name": "read_source",
+          "args": {
+            "path": "src/features/vault-agent/model/step-15.ts",
+            "limit": 20
+          },
+          "target": "src/features/vault-agent/model/step-15.ts",
+          "sentChars": 150,
+          "outcome": "ok",
+          "summary": "read_source src/features/vault-agent/model/step-15.ts",
+          "applied": false
+        },
+        {
+          "seq": 46,
+          "kind": "sent",
+          "roundsUsed": 16,
+          "sentChars": 866177,
+          "auditCount": 16
+        },
+        {
+          "seq": 47,
+          "kind": "toolCall",
+          "callId": "call_read_16",
+          "name": "read_source",
+          "args": {
+            "path": "src/features/vault-agent/model/step-16.ts",
+            "limit": 20
+          },
+          "gate": "read",
+          "previews": false
+        },
+        {
+          "seq": 48,
+          "kind": "toolResult",
+          "callId": "call_read_16",
+          "name": "read_source",
+          "args": {
+            "path": "src/features/vault-agent/model/step-16.ts",
+            "limit": 20
+          },
+          "target": "src/features/vault-agent/model/step-16.ts",
+          "sentChars": 150,
+          "outcome": "ok",
+          "summary": "read_source src/features/vault-agent/model/step-16.ts",
+          "applied": false
+        },
+        {
+          "seq": 49,
+          "kind": "sent",
+          "roundsUsed": 17,
+          "sentChars": 923937,
+          "auditCount": 17
+        },
+        {
+          "seq": 50,
+          "kind": "toolCall",
+          "callId": "call_read_17",
+          "name": "read_source",
+          "args": {
+            "path": "src/features/vault-agent/model/step-17.ts",
+            "limit": 20
+          },
+          "gate": "read",
+          "previews": false
+        },
+        {
+          "seq": 51,
+          "kind": "toolResult",
+          "callId": "call_read_17",
+          "name": "read_source",
+          "args": {
+            "path": "src/features/vault-agent/model/step-17.ts",
+            "limit": 20
+          },
+          "target": "src/features/vault-agent/model/step-17.ts",
+          "sentChars": 150,
+          "outcome": "ok",
+          "summary": "read_source src/features/vault-agent/model/step-17.ts",
+          "applied": false
+        },
+        {
+          "seq": 52,
+          "kind": "sent",
+          "roundsUsed": 18,
+          "sentChars": 982125,
+          "auditCount": 18
+        },
+        {
+          "seq": 53,
+          "kind": "toolCall",
+          "callId": "call_read_18",
+          "name": "read_source",
+          "args": {
+            "path": "src/features/vault-agent/model/step-18.ts",
+            "limit": 20
+          },
+          "gate": "read",
+          "previews": false
+        },
+        {
+          "seq": 54,
+          "kind": "toolResult",
+          "callId": "call_read_18",
+          "name": "read_source",
+          "args": {
+            "path": "src/features/vault-agent/model/step-18.ts",
+            "limit": 20
+          },
+          "target": "src/features/vault-agent/model/step-18.ts",
+          "sentChars": 150,
+          "outcome": "ok",
+          "summary": "read_source src/features/vault-agent/model/step-18.ts",
+          "applied": false
+        },
+        {
+          "seq": 55,
+          "kind": "sent",
+          "roundsUsed": 19,
+          "sentChars": 1040741,
+          "auditCount": 19
+        },
+        {
+          "seq": 56,
+          "kind": "toolCall",
+          "callId": "call_read_19",
+          "name": "read_source",
+          "args": {
+            "path": "src/features/vault-agent/model/step-19.ts",
+            "limit": 20
+          },
+          "gate": "read",
+          "previews": false
+        },
+        {
+          "seq": 57,
+          "kind": "toolResult",
+          "callId": "call_read_19",
+          "name": "read_source",
+          "args": {
+            "path": "src/features/vault-agent/model/step-19.ts",
+            "limit": 20
+          },
+          "target": "src/features/vault-agent/model/step-19.ts",
+          "sentChars": 150,
+          "outcome": "ok",
+          "summary": "read_source src/features/vault-agent/model/step-19.ts",
+          "applied": false
+        },
+        {
+          "seq": 58,
+          "kind": "sent",
+          "roundsUsed": 20,
+          "sentChars": 1099785,
+          "auditCount": 20
+        },
+        {
+          "seq": 59,
+          "kind": "toolCall",
+          "callId": "call_read_20",
+          "name": "read_source",
+          "args": {
+            "path": "src/features/vault-agent/model/step-20.ts",
+            "limit": 20
+          },
+          "gate": "read",
+          "previews": false
+        },
+        {
+          "seq": 60,
+          "kind": "toolResult",
+          "callId": "call_read_20",
+          "name": "read_source",
+          "args": {
+            "path": "src/features/vault-agent/model/step-20.ts",
+            "limit": 20
+          },
+          "target": "src/features/vault-agent/model/step-20.ts",
+          "sentChars": 150,
+          "outcome": "ok",
+          "summary": "read_source src/features/vault-agent/model/step-20.ts",
+          "applied": false
+        },
+        {
+          "seq": 61,
+          "kind": "sent",
+          "roundsUsed": 21,
+          "sentChars": 1159257,
+          "auditCount": 21
+        },
+        {
+          "seq": 62,
+          "kind": "toolCall",
+          "callId": "call_read_21",
+          "name": "read_source",
+          "args": {
+            "path": "src/features/vault-agent/model/step-21.ts",
+            "limit": 20
+          },
+          "gate": "read",
+          "previews": false
+        },
+        {
+          "seq": 63,
+          "kind": "toolResult",
+          "callId": "call_read_21",
+          "name": "read_source",
+          "args": {
+            "path": "src/features/vault-agent/model/step-21.ts",
+            "limit": 20
+          },
+          "target": "src/features/vault-agent/model/step-21.ts",
+          "sentChars": 150,
+          "outcome": "ok",
+          "summary": "read_source src/features/vault-agent/model/step-21.ts",
+          "applied": false
+        },
+        {
+          "seq": 64,
+          "kind": "sent",
+          "roundsUsed": 22,
+          "sentChars": 1219157,
+          "auditCount": 22
+        },
+        {
+          "seq": 65,
+          "kind": "toolCall",
+          "callId": "call_read_22",
+          "name": "read_source",
+          "args": {
+            "path": "src/features/vault-agent/model/step-22.ts",
+            "limit": 20
+          },
+          "gate": "read",
+          "previews": false
+        },
+        {
+          "seq": 66,
+          "kind": "toolResult",
+          "callId": "call_read_22",
+          "name": "read_source",
+          "args": {
+            "path": "src/features/vault-agent/model/step-22.ts",
+            "limit": 20
+          },
+          "target": "src/features/vault-agent/model/step-22.ts",
+          "sentChars": 150,
+          "outcome": "ok",
+          "summary": "read_source src/features/vault-agent/model/step-22.ts",
+          "applied": false
+        },
+        {
+          "seq": 67,
+          "kind": "sent",
+          "roundsUsed": 23,
+          "sentChars": 1279485,
+          "auditCount": 23
+        },
+        {
+          "seq": 68,
+          "kind": "toolCall",
+          "callId": "call_read_23",
+          "name": "read_source",
+          "args": {
+            "path": "src/features/vault-agent/model/step-23.ts",
+            "limit": 20
+          },
+          "gate": "read",
+          "previews": false
+        },
+        {
+          "seq": 69,
+          "kind": "toolResult",
+          "callId": "call_read_23",
+          "name": "read_source",
+          "args": {
+            "path": "src/features/vault-agent/model/step-23.ts",
+            "limit": 20
+          },
+          "target": "src/features/vault-agent/model/step-23.ts",
+          "sentChars": 150,
+          "outcome": "ok",
+          "summary": "read_source src/features/vault-agent/model/step-23.ts",
+          "applied": false
+        },
+        {
+          "seq": 70,
+          "kind": "sent",
+          "roundsUsed": 24,
+          "sentChars": 1340241,
+          "auditCount": 24
+        },
+        {
+          "seq": 71,
+          "kind": "toolCall",
+          "callId": "call_read_24",
+          "name": "read_source",
+          "args": {
+            "path": "src/features/vault-agent/model/step-24.ts",
+            "limit": 20
+          },
+          "gate": "read",
+          "previews": false
+        },
+        {
+          "seq": 72,
+          "kind": "toolResult",
+          "callId": "call_read_24",
+          "name": "read_source",
+          "args": {
+            "path": "src/features/vault-agent/model/step-24.ts",
+            "limit": 20
+          },
+          "target": "src/features/vault-agent/model/step-24.ts",
+          "sentChars": 150,
+          "outcome": "ok",
+          "summary": "read_source src/features/vault-agent/model/step-24.ts",
+          "applied": false
+        },
+        {
+          "seq": 73,
+          "kind": "sent",
+          "roundsUsed": 25,
+          "sentChars": 1362777,
+          "auditCount": 25
+        },
+        {
+          "seq": 74,
+          "kind": "text",
+          "paragraphs": [
+            {
+              "text": "I read twenty-four files and wrote nothing yet.",
+              "citations": []
+            }
+          ],
+          "grounding": "unread",
+          "sources": [],
+          "nextStep": null
+        },
+        {
+          "seq": 75,
+          "kind": "notice",
+          "code": "round-cap",
+          "round": 25,
+          "cap": 24
+        },
+        {
+          "seq": 76,
+          "kind": "done"
+        }
+      ]
+    },
+    {
+      "provider": "anthropic",
+      "name": "rate-limited",
+      "events": [
+        {
+          "seq": 1,
+          "kind": "sent",
+          "roundsUsed": 1,
+          "sentChars": 50710,
+          "auditCount": 1
+        },
+        {
+          "seq": 2,
+          "kind": "error",
+          "code": "rate-limited",
+          "detail": null
+        }
+      ]
+    },
+    {
+      "provider": "openai",
+      "name": "key-rejected",
+      "events": [
+        {
+          "seq": 1,
+          "kind": "sent",
+          "roundsUsed": 1,
+          "sentChars": 51169,
+          "auditCount": 1
+        },
+        {
+          "seq": 2,
+          "kind": "error",
+          "code": "rejected",
+          "detail": null
+        }
+      ]
+    },
+    {
+      "provider": "gemini",
+      "name": "server-error",
+      "events": [
+        {
+          "seq": 1,
+          "kind": "sent",
+          "roundsUsed": 1,
+          "sentChars": 47611,
+          "auditCount": 1
+        },
+        {
+          "seq": 2,
+          "kind": "error",
+          "code": "network-failed",
+          "detail": null
+        }
+      ]
+    },
+    {
+      "provider": "local",
+      "name": "connection-refused",
+      "events": [
+        {
+          "seq": 1,
+          "kind": "error",
+          "code": "network-failed",
+          "detail": null
+        }
+      ]
+    },
+    {
+      "provider": "anthropic",
+      "name": "audit-blocked",
+      "events": [
+        {
+          "seq": 1,
+          "kind": "error",
+          "code": "audit-blocked",
+          "detail": null
+        }
+      ]
+    },
+    {
+      "provider": "local",
+      "name": "cloud-model",
+      "events": [
+        {
+          "seq": 1,
+          "kind": "error",
+          "code": "cloud-model",
+          "detail": null
+        }
+      ]
+    },
+    {
+      "provider": "local",
+      "name": "cloud-model-unconfirmed",
+      "events": [
+        {
+          "seq": 1,
+          "kind": "error",
+          "code": "cloud-model-unconfirmed",
+          "detail": null
+        }
+      ]
+    },
+    {
+      "provider": "local",
+      "name": "timed-out",
+      "events": [
+        {
+          "seq": 1,
+          "kind": "error",
+          "code": "timed-out",
+          "detail": null
+        }
+      ]
+    },
+    {
+      "provider": "gemini",
+      "name": "provider-refused",
+      "events": [
+        {
+          "seq": 1,
+          "kind": "sent",
+          "roundsUsed": 1,
+          "sentChars": 47611,
+          "auditCount": 1
+        },
+        {
+          "seq": 2,
+          "kind": "error",
+          "code": "provider-refused",
+          "detail": "SAFETY"
+        }
+      ]
+    },
+    {
+      "provider": "anthropic",
+      "name": "provider-refused",
+      "events": [
+        {
+          "seq": 1,
+          "kind": "sent",
+          "roundsUsed": 1,
+          "sentChars": 50710,
+          "auditCount": 1
+        },
+        {
+          "seq": 2,
+          "kind": "error",
+          "code": "provider-refused",
+          "detail": null
+        }
+      ]
+    },
+    {
+      "provider": "openai",
+      "name": "vendor-error-in-200",
+      "events": [
+        {
+          "seq": 1,
+          "kind": "sent",
+          "roundsUsed": 1,
+          "sentChars": 51169,
+          "auditCount": 1
+        },
+        {
+          "seq": 2,
+          "kind": "error",
+          "code": "failed",
+          "detail": "The server had an error while processing your request. Sorry about that!"
+        }
+      ]
+    },
+    {
+      "provider": "anthropic",
+      "name": "no-tool-call",
+      "events": [
+        {
+          "seq": 1,
+          "kind": "sent",
+          "roundsUsed": 1,
+          "sentChars": 50710,
+          "auditCount": 1
+        },
+        {
+          "seq": 2,
+          "kind": "text",
+          "paragraphs": [
+            {
+              "text": "It relies on a provider adapter [[elements/llm-provider-adapter]].",
+              "citations": []
+            }
+          ],
+          "grounding": "unread",
+          "sources": [],
+          "nextStep": null
+        },
+        {
+          "seq": 3,
+          "kind": "notice",
+          "code": "no-tool-call",
+          "round": 1,
+          "cap": 6
+        },
+        {
+          "seq": 4,
+          "kind": "done"
+        }
+      ]
+    },
+    {
+      "provider": "local",
+      "name": "local-forced-read-retry",
+      "events": [
+        {
+          "seq": 1,
+          "kind": "sent",
+          "roundsUsed": 1,
+          "sentChars": 15050,
+          "auditCount": 1
+        },
+        {
+          "seq": 2,
+          "kind": "sent",
+          "roundsUsed": 2,
+          "sentChars": 30329,
+          "auditCount": 2
+        },
+        {
+          "seq": 3,
+          "kind": "toolCall",
+          "callId": "call_list_1",
+          "name": "list_concepts",
+          "args": {
+            "kind": "domain",
+            "summary": true,
+            "limit": 12
+          },
+          "gate": "read",
+          "previews": false
+        },
+        {
+          "seq": 4,
+          "kind": "toolResult",
+          "callId": "call_list_1",
+          "name": "list_concepts",
+          "args": {
+            "kind": "domain",
+            "summary": true,
+            "limit": 12
+          },
+          "target": "",
+          "sentChars": 491,
+          "outcome": "ok",
+          "summary": "list_concepts",
+          "applied": false
+        },
+        {
+          "seq": 5,
+          "kind": "sent",
+          "roundsUsed": 3,
+          "sentChars": 45370,
+          "auditCount": 3
+        },
+        {
+          "seq": 6,
+          "kind": "toolCall",
+          "callId": "call_get_1",
+          "name": "get_concepts",
+          "args": {
+            "slugs": [
+              "domains/agent-access",
+              "domains/meaning-layer",
+              "domains/code-evidence",
+              "domains/human-workbench"
+            ],
+            "body": "full"
+          },
+          "gate": "read",
+          "previews": false
+        },
+        {
+          "seq": 7,
+          "kind": "toolResult",
+          "callId": "call_get_1",
+          "name": "get_concepts",
+          "args": {
+            "slugs": [
+              "domains/agent-access",
+              "domains/meaning-layer",
+              "domains/code-evidence",
+              "domains/human-workbench"
+            ],
+            "body": "full"
+          },
+          "target": "4 slugs",
+          "sentChars": 1889,
+          "outcome": "ok",
+          "summary": "get_concepts 4 slugs",
+          "applied": false
+        },
+        {
+          "seq": 8,
+          "kind": "sent",
+          "roundsUsed": 4,
+          "sentChars": 99743,
+          "auditCount": 4
+        },
+        {
+          "seq": 9,
+          "kind": "text",
+          "paragraphs": [
+            {
+              "text": "[[domains/agent-access]], [[domains/meaning-layer]], [[domains/code-evidence]], [[domains/human-workbench]] 네 도메인을 확인했어요. 확인한 범위에서는 브릿지가 필요한지 정할 수 없어요.",
+              "citations": [
+                "domains/agent-access",
+                "domains/meaning-layer",
+                "domains/code-evidence",
+                "domains/human-workbench"
+              ]
+            }
+          ],
+          "grounding": "grounded",
+          "sources": [
+            "domains/agent-access",
+            "domains/meaning-layer",
+            "domains/code-evidence",
+            "domains/human-workbench"
+          ],
+          "nextStep": "agent-access 아래 역량을 살펴줘"
+        },
+        {
+          "seq": 10,
+          "kind": "done"
+        }
+      ]
+    },
+    {
+      "provider": "anthropic",
+      "name": "stopped-before-send",
+      "events": [
+        {
+          "seq": 1,
+          "kind": "cancelled"
+        }
+      ]
+    },
+    {
+      "provider": "anthropic",
+      "name": "stopped-during-tool",
+      "events": [
+        {
+          "seq": 1,
+          "kind": "sent",
+          "roundsUsed": 1,
+          "sentChars": 50710,
+          "auditCount": 1
+        },
+        {
+          "seq": 2,
+          "kind": "toolCall",
+          "callId": "toolu_01A",
+          "name": "get_concepts",
+          "args": {
+            "slugs": [
+              "capabilities/vault-conversation-agent"
+            ],
+            "body": "full"
+          },
+          "gate": "read",
+          "previews": false
+        },
+        {
+          "seq": 3,
+          "kind": "toolResult",
+          "callId": "toolu_01A",
+          "name": "get_concepts",
+          "args": {
+            "slugs": [
+              "capabilities/vault-conversation-agent"
+            ],
+            "body": "full"
+          },
+          "target": "1 slugs",
+          "sentChars": 728,
+          "outcome": "ok",
+          "summary": "get_concepts 1 slugs",
+          "applied": false
+        },
+        {
+          "seq": 4,
+          "kind": "cancelled"
+        }
+      ]
+    },
+    {
+      "provider": "anthropic",
+      "name": "stopped-after-send",
+      "events": [
+        {
+          "seq": 1,
+          "kind": "sent",
+          "roundsUsed": 1,
+          "sentChars": 50710,
+          "auditCount": 1
+        },
+        {
+          "seq": 2,
+          "kind": "cancelled"
+        }
+      ]
+    },
+    {
+      "provider": "anthropic",
+      "name": "tool-bridge-unavailable",
+      "events": [
+        {
+          "seq": 1,
+          "kind": "sent",
+          "roundsUsed": 1,
+          "sentChars": 50710,
+          "auditCount": 1
+        },
+        {
+          "seq": 2,
+          "kind": "toolCall",
+          "callId": "toolu_01GetConcepts",
+          "name": "get_concepts",
+          "args": {
+            "slugs": [
+              "capabilities/vault-conversation-agent",
+              "elements/llm-provider-adapter"
+            ],
+            "body": "full"
+          },
+          "gate": "read",
+          "previews": false
+        },
+        {
+          "seq": 3,
+          "kind": "toolResult",
+          "callId": "toolu_01GetConcepts",
+          "name": "get_concepts",
+          "args": {
+            "slugs": [
+              "capabilities/vault-conversation-agent",
+              "elements/llm-provider-adapter"
+            ],
+            "body": "full"
+          },
+          "target": "",
+          "sentChars": 38,
+          "outcome": "error",
+          "summary": "get_concepts",
+          "applied": false
+        },
+        {
+          "seq": 4,
+          "kind": "sent",
+          "roundsUsed": 2,
+          "sentChars": 101786,
+          "auditCount": 2
+        },
+        {
+          "seq": 5,
+          "kind": "text",
+          "paragraphs": [
+            {
+              "text": "I could not reach the vault this turn.",
+              "citations": []
+            }
+          ],
+          "grounding": "unread",
+          "sources": [],
+          "nextStep": null
+        },
+        {
+          "seq": 6,
+          "kind": "done"
+        }
+      ]
+    },
+    {
+      "provider": "anthropic",
+      "name": "tool-call-threw",
+      "events": [
+        {
+          "seq": 1,
+          "kind": "sent",
+          "roundsUsed": 1,
+          "sentChars": 50710,
+          "auditCount": 1
+        },
+        {
+          "seq": 2,
+          "kind": "toolCall",
+          "callId": "toolu_01GetConcepts",
+          "name": "get_concepts",
+          "args": {
+            "slugs": [
+              "capabilities/vault-conversation-agent",
+              "elements/llm-provider-adapter"
+            ],
+            "body": "full"
+          },
+          "gate": "read",
+          "previews": false
+        },
+        {
+          "seq": 3,
+          "kind": "toolResult",
+          "callId": "toolu_01GetConcepts",
+          "name": "get_concepts",
+          "args": {
+            "slugs": [
+              "capabilities/vault-conversation-agent",
+              "elements/llm-provider-adapter"
+            ],
+            "body": "full"
+          },
+          "target": "",
+          "sentChars": 26,
+          "outcome": "error",
+          "summary": "get_concepts",
+          "applied": false
+        },
+        {
+          "seq": 4,
+          "kind": "sent",
+          "roundsUsed": 2,
+          "sentChars": 101774,
+          "auditCount": 2
+        },
+        {
+          "seq": 5,
+          "kind": "text",
+          "paragraphs": [
+            {
+              "text": "The read timed out.",
+              "citations": []
+            }
+          ],
+          "grounding": "unread",
+          "sources": [],
+          "nextStep": null
+        },
+        {
+          "seq": 6,
+          "kind": "done"
+        }
+      ]
+    }
+  ]
+}
