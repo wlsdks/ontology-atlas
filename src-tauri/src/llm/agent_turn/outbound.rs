@@ -50,6 +50,8 @@ pub(super) trait Transport: Send + Sync {
 /// The app's transport: `http::send`, which follows no redirect for a call with headers.
 pub(super) struct Network;
 
+// Called directly, `post` would skip the host and body checks; only `send_logged` calls a
+// transport (`tests/door_scan.rs`).
 impl Transport for Network {
     #[allow(
         clippy::disallowed_methods,
@@ -157,24 +159,37 @@ impl Drop for VaultSend {
     }
 }
 
+/// How many times JSON inside a JSON string is read again looking for the key: a tool call's
+/// `arguments` is one such level. Text that still reads as JSON below the last is taken as
+/// repeating the key, since no check ran on it.
+const KEY_DECODE_LEVELS: usize = 4;
+
 /// Whether an answer repeats the key: in its bytes, or in a JSON string or name once decoded by
-/// the reader the adapters use, where an escape would hide it from the bytes. An answer that
-/// reader refuses is taken as repeating it: no check ran.
+/// the reader the adapters use, where an escape would hide it from the bytes, and again in any
+/// such string that is JSON itself. An answer that reader refuses is taken as repeating it: no
+/// check ran. Linear in the body for each of the `KEY_DECODE_LEVELS`.
 fn repeats_key(body: &str, key: Option<&str>) -> bool {
-    fn holds(value: &Json, key: &str) -> bool {
+    fn holds(value: &Json, key: &str, level: usize) -> bool {
         match value {
-            Json::String(text) => text.contains(key),
-            Json::Array(items) => items.iter().any(|item| holds(item, key)),
-            Json::Object(entries) => entries
-                .iter()
-                .any(|(name, item)| name.contains(key) || holds(item, key)),
+            Json::String(text) => text.contains(key) || text_holds(text, key, level),
+            Json::Array(items) => items.iter().any(|item| holds(item, key, level)),
+            Json::Object(entries) => entries.iter().any(|(name, item)| {
+                name.contains(key) || text_holds(name, key, level) || holds(item, key, level)
+            }),
             Json::Null | Json::Bool(_) | Json::Number(_) => false,
+        }
+    }
+    fn text_holds(text: &str, key: &str, level: usize) -> bool {
+        match ordered_json::parse(text) {
+            None | Some(Json::Null | Json::Bool(_) | Json::Number(_)) => false,
+            Some(_) if level == KEY_DECODE_LEVELS => true,
+            Some(inner) => holds(&inner, key, level + 1),
         }
     }
     let Some(key) = key.filter(|key| !key.is_empty()) else {
         return false;
     };
-    body.contains(key) || ordered_json::parse(body).is_none_or(|value| holds(&value, key))
+    body.contains(key) || ordered_json::parse(body).is_none_or(|value| holds(&value, key, 0))
 }
 
 /// The turn's sends: logged, stoppable, and only to the provider the turn names.

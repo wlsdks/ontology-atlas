@@ -242,6 +242,12 @@ pub(super) fn named_paths(file: &str, source: &str) -> Vec<String> {
     paths
 }
 
+/// Calls of a transport's `post`, by method or by path; `Call::post` builds a request.
+fn transport_posts(source: &str) -> usize {
+    source.matches(".post(").count() + source.matches("::post(").count()
+        - source.matches("Call::post(").count()
+}
+
 /// Where the tree could reach the network, or a key, other than through `send_logged`.
 pub(super) fn second_doors(files: &[Source]) -> Vec<String> {
     let mut problems = Vec::new();
@@ -250,6 +256,10 @@ pub(super) fn second_doors(files: &[Source]) -> Vec<String> {
             if file != "outbound.rs" && source.contains(network) {
                 problems.push(format!("{file} names {network}"));
             }
+        }
+        // A transport asked to post anywhere else skips the line's host and body checks.
+        if file != "outbound.rs" && transport_posts(source) > 0 {
+            problems.push(format!("{file} asks a transport to post"));
         }
         for path in named_paths(file, source) {
             let inside =
@@ -277,7 +287,7 @@ pub(super) fn second_doors(files: &[Source]) -> Vec<String> {
         problems.push("http::send is not inside the transport that takes the line".into());
     }
     // Only `send_logged`, which takes the line by value, asks a transport to post.
-    let posts = outbound.matches(".post(").count();
+    let posts = transport_posts(outbound);
     let door = outbound
         .split("fn send_logged(")
         .nth(1)
