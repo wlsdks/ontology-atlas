@@ -1,9 +1,10 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { waitFor } from '@/tests/helpers/wait-for';
 import { IntlProvider } from 'use-intl';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import en from '../../../../../messages/en.json';
+import type { VaultIndexUpdate } from '@/shared/lib/vault-folder/vault-index/tauri-vault-index';
 import { StoredHereSettings } from './StoredHereSettings';
 
 const bridge = vi.hoisted(() => ({
@@ -12,6 +13,7 @@ const bridge = vi.hoisted(() => ({
   clear: vi.fn(),
   status: vi.fn(),
   sync: vi.fn(async () => null),
+  listener: null as null | ((update: VaultIndexUpdate) => void),
 }));
 
 const vectors = vi.hoisted(() => ({
@@ -39,6 +41,10 @@ vi.mock('@/shared/lib/vault-folder/vault-index/tauri-vault-index', () => ({
   clearVaultIndex: bridge.clear,
   syncVaultIndex: bridge.sync,
   vaultIndexStatus: bridge.status,
+  onVaultIndexUpdated: async (listener: (update: VaultIndexUpdate) => void) => {
+    bridge.listener = listener;
+    return () => undefined;
+  },
   vaultIndexPreference: { use: () => bridge.indexSwitch, write: vi.fn() },
 }));
 vi.mock('@/shared/lib/vault-folder/vault-vectors/tauri-vault-vectors', () => ({ probeVectors: vectors.probe }));
@@ -198,5 +204,21 @@ describe('StoredHereSettings', () => {
     confirm('app-settings-vector-model-delete');
     await waitFor(() => expect(model).toHaveTextContent('Deleted the model.'));
     expect(vectors.removeModel).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('the index size while a build runs', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it('reads the status once and grows with each update the build sends, asking nothing in between', async () => {
+    vi.useFakeTimers();
+    bridge.status.mockResolvedValue({ ...status(0, 0, 0), state: 'building', indexed: 10, total: 900 });
+    renderSettings();
+    await act(() => vi.advanceTimersByTimeAsync(10 * 60_000));
+    expect(bridge.status).toHaveBeenCalledTimes(1);
+
+    act(() => bridge.listener?.({ rootPath: '/vaults/atlas', status: { ...status(3 * 1024 * 1024, 3 * 1024 * 1024, 1), state: 'building', indexed: 400, total: 900 }, changed: true }));
+    expect(screen.getByTestId('app-settings-vault-index-size')).toHaveTextContent('3 MB for this folder');
+    expect(bridge.status).toHaveBeenCalledTimes(1);
   });
 });

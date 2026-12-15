@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
+import { useEffect, useState } from "react";
 import { IntlProvider } from "use-intl";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
@@ -92,6 +93,36 @@ describe("View3dMenu words", () => {
   it("keeps the shape's checked row as the one focused on open", () => {
     mount();
     expect(screen.getByTestId("topology-view-3d-choice-flat")).toHaveFocus();
+  });
+});
+
+describe("View3dMenu leaving the map's frame", () => {
+  /**
+   * A row's command reframes the map in the effect after the press, the same commit the menu
+   * starts its exit fade in: the camera's obstacle measure must already pass over the menu.
+   */
+  function MenuRunningRelayout({ onFrame }: { onFrame: (menu: Element | null) => void }) {
+    const [open, setOpen] = useState(true);
+    const [relayouts, setRelayouts] = useState(0);
+    useEffect(() => {
+      if (relayouts > 0) onFrame(document.querySelector('[data-testid="topology-view-3d-menu"]'));
+    }, [onFrame, relayouts]);
+    return (
+      <IntlProvider locale="ko" messages={ko}>
+        <View3dMenu open={open} onClose={() => setOpen(false)} actions={{ onRelayout: () => setRelayouts((n) => n + 1) }} />
+      </IntlProvider>
+    );
+  }
+
+  it("frames auto-arrange without the closing menu, which an open menu still counts in", () => {
+    let framed: Element | null = null;
+    render(<MenuRunningRelayout onFrame={(menu) => { framed = menu; }} />);
+    const camerasSkip = (menu: Element) => menu.closest('[data-topology-camera-obstacle="none"]') !== null;
+    expect(camerasSkip(screen.getByTestId("topology-view-3d-menu"))).toBe(false);
+    fireEvent.click(screen.getByTestId("topology-auto-arrange"));
+    expect(framed, "the menu is still fading out when the fit measures").not.toBeNull();
+    expect(framed!).toHaveAttribute("data-state", "closed");
+    expect(camerasSkip(framed!)).toBe(true);
   });
 });
 

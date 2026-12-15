@@ -386,7 +386,11 @@ open folder's index, or every folder's when none is open.
 The folder watcher, the slow poll and vault open each start a stamp pass on a
 background thread. A schema version that differs in either direction
 discards the index and rebuilds it; a damaged file is set aside and
-rebuilt while the session continues from the vault files. The file uses WAL,
+rebuilt while the session continues from the vault files. A pass sends the
+folder's status on `vault-index-updated` as it starts, at most every 400 ms
+while its progress moves, after it changed rows (`changed`, so an open query
+asks again) and when it ends, each only when something moved; a screen reads
+`vault_index_status` once and takes the rest from there. The file uses WAL,
 so the app and another process can read at the same time. Settings › Privacy ·
 data shows the size, deletes the index and can turn it off.
 
