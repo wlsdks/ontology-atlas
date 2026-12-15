@@ -59,14 +59,9 @@
       "copyConfigName": "复制配置（{agent}）：粘贴到 {path}"
     },
     "line": {
-      "chatHere": "可直接在应用内对话",
-      "mcpOnly": "仅通过 MCP 连接",
-      "signInFirst": "登录后可在应用内对话",
       "found": "已在这台电脑上找到",
       "notFound": "这台电脑上没有找到",
-      "cantRun": "这台电脑上暂时无法运行",
-      "detecting": "正在这台电脑上查找",
-      "terminalOnly": "在它自己的终端里使用"
+      "detecting": "正在这台电脑上查找"
     },
     "server": {
       "title": "这个文件夹的 MCP 服务器",

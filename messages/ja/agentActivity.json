@@ -31,7 +31,6 @@
   "toolLabel": "ツール",
   "historyTitle": "最近の履歴",
   "inboxFooter": "実行した内容と、あなたが許可または拒否した内容は、このフォルダの中にだけ記録されます。外には何も送られません。",
-  "receiptTitle": "作業結果",
   "receiptResult": {
     "pending": "実行待ち",
     "completed": "完了",
