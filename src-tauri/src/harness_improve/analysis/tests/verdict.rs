@@ -1,5 +1,5 @@
 use super::{fixture, row, set, T0};
-use crate::harness_improve::analysis::verdict::{kept_row, starting_point, t_975};
+use crate::harness_improve::analysis::verdict::{starting_point, t_975};
 use crate::harness_improve::analysis::{findings, DAY_MS, WEEK_MS};
 use crate::harness_improve::contract::{
     Findings, FindingsInput, Judgment, KeepJudgment, KeepWrite, Kind, KindFigure, Ledger,
@@ -198,12 +198,7 @@ fn three_starting_sessions_use_t_with_2_degrees_of_freedom() {
 fn fifteen_results_in_one_after_session_do_not_judge() {
     let keep_at = T0;
     let kept = keep(keep_at, point(10.0, 2.0, 5));
-    let sessions = after(keep_at, 1, 15.0);
-    assert!(judge(sessions.clone(), kept.clone(), keep_at + 2 * DAY_MS).is_empty());
-    let row = kept_row(&kept, &sessions, false);
-    assert_eq!(row.watching, Some(1));
-    assert_eq!(row.before, Some(10.0));
-    assert_eq!(row.after, None);
+    assert!(judge(after(keep_at, 1, 15.0), kept, keep_at + 2 * DAY_MS).is_empty());
 }
 
 #[test]
@@ -241,17 +236,8 @@ fn a_change_is_judged_once() {
         "an earlier judgment is carried, not redone"
     );
     kept.judgment = Some(first.judgments[0].judgment.clone());
-    let frozen = judge(
-        after(keep_at, 15, 30.0),
-        kept.clone(),
-        keep_at + 11 * DAY_MS,
-    );
+    let frozen = judge(after(keep_at, 15, 30.0), kept, keep_at + 11 * DAY_MS);
     assert!(frozen.is_empty(), "a frozen judgment is the ledger's");
-    let row = kept_row(&kept, &after(keep_at, 15, 1.0), true);
-    assert_eq!(
-        (row.watching, row.after, row.edited),
-        (None, Some(1.0), true)
-    );
 }
 
 #[test]

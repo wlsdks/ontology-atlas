@@ -291,7 +291,7 @@ fn reuse_and_wait_over_the_bar_show_only_the_higher() {
         }
     }
     let showing = |found: &Findings, dismissed: &[Dismissed]| -> Vec<Kind> {
-        shown(found, dismissed)
+        shown(&found.proposals, dismissed)
             .0
             .iter()
             .map(|proposal| proposal.kind)

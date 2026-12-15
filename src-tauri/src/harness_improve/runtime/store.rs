@@ -9,7 +9,8 @@ use super::super::contract::{
     SCHEMA,
 };
 use super::check::FolderIndex;
-use super::env::{hex, random_bytes, sha256_hex};
+use super::env::{random_bytes, sha256_hex};
+use crate::lower_hex::lower_hex;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use std::fs;
@@ -45,7 +46,7 @@ impl Settings {
             enabled: true,
             retention: Retention::default(),
             interval: CheckInterval::default(),
-            salt: hex(&random_bytes::<32>()),
+            salt: lower_hex(&random_bytes::<32>()),
         }
     }
 }
@@ -176,10 +177,6 @@ impl Store {
         }
     }
 
-    pub(crate) fn root(&self) -> &Path {
-        &self.root
-    }
-
     pub(crate) fn repo_dir(&self, key: &str) -> PathBuf {
         self.root.join(key)
     }
@@ -200,7 +197,7 @@ impl Store {
             }
         }
         let settings = Settings {
-            salt: hex(&random_bytes::<32>()),
+            salt: lower_hex(&random_bytes::<32>()),
             ..self.settings()
         };
         self.save_settings(&settings)?;
@@ -382,7 +379,7 @@ pub(crate) fn read_json<T: DeserializeOwned>(path: &Path) -> Option<T> {
 /// Writes `name` in `dir` whole or not at all: a 0600 temporary file, synced, then renamed.
 pub(crate) fn write_json<T: Serialize>(dir: &Path, name: &str, value: &T) -> io::Result<()> {
     let bytes = serde_json::to_vec(value).map_err(io::Error::other)?;
-    let temporary = dir.join(format!(".{name}.{}.tmp", hex(&random_bytes::<6>())));
+    let temporary = dir.join(format!(".{name}.{}.tmp", lower_hex(&random_bytes::<6>())));
     let mut options = fs::OpenOptions::new();
     options.write(true).create_new(true);
     #[cfg(unix)]

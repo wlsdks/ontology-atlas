@@ -8,7 +8,7 @@ use super::super::contract::{
     Ledger, MemoryFolder, Notice, Reason, Retention, SessionFile, SessionRow, SessionStartLoad,
     Status, WAIT_RULE,
 };
-use super::super::memory::folders::folder_path;
+use super::super::memory::folders::{folder_name, folder_path};
 use super::super::memory::index::{Hold, INDEX_BYTE_LIMIT, INDEX_LINE_LIMIT};
 use super::env::{random_bytes, sha256_hex, Env};
 use super::roots::repo_roots;
@@ -34,20 +34,6 @@ pub(crate) enum CheckEnd {
     Off,
     /// The repository has no notice, is no longer granted, or its store could not be written.
     Skipped,
-}
-
-/// The folder name Claude Code gives a working folder: every UTF-16 unit outside `a-z`, `A-Z` and
-/// `0-9` becomes `-` (Work status's rule, `agent_sessions/session_files/homes.rs`).
-pub(crate) fn folder_name(path: &str) -> String {
-    let mut name = String::with_capacity(path.len());
-    for c in path.chars() {
-        if c.is_ascii_alphanumeric() {
-            name.push(c);
-        } else {
-            name.extend(std::iter::repeat_n('-', c.len_utf16()));
-        }
-    }
-    name
 }
 
 /// A working folder's own project folder, a cut name's folders, and its agent worktrees under
