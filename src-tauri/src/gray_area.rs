@@ -419,10 +419,10 @@ pub fn preview_gray_area_scope(
     {
         return Err(json!("binding_changed"));
     }
-    if let Some(selected) = selected_source_path {
-        if std::fs::canonicalize(selected).ok().as_ref() != Some(&binding.root) {
-            return Err(json!("source_selection_mismatch"));
-        }
+    if let Some(selected) = selected_source_path
+        && std::fs::canonicalize(selected).ok().as_ref() != Some(&binding.root)
+    {
+        return Err(json!("source_selection_mismatch"));
     }
     if let Err(error) = crate::canonical_source_root(&binding.root.to_string_lossy()) {
         return Err(if error == "source-root-not-granted" {
@@ -439,11 +439,19 @@ pub fn preview_gray_area_scope(
 
 #[cfg(all(test, unix))]
 #[path = "gray_area/tests.rs"]
-#[allow(clippy::unwrap_used, clippy::indexing_slicing, clippy::panic)]
+#[expect(
+    clippy::unwrap_used,
+    reason = "test helpers unwrap, and Clippy does not read a `cfg(all(test, unix))` module as tests"
+)]
 mod unix_tests;
 
 #[cfg(all(test, not(unix)))]
-#[allow(clippy::unwrap_used, clippy::indexing_slicing, clippy::panic)]
+#[allow(
+    clippy::unwrap_used,
+    clippy::indexing_slicing,
+    clippy::panic,
+    reason = "built only off Unix, where Clippy may not read this module as tests"
+)]
 mod unsupported_platform_tests {
     use super::*;
     use std::fs;

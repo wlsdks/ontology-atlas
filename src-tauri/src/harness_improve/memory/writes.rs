@@ -370,21 +370,20 @@ pub(crate) fn settle_with(
     };
     let index_name = c_name(MEMORY_INDEX)?;
     let note_name = c_name(kind.note_file())?;
-    if let Some((bytes, _)) = read_entry(&folder, &index_name).map_err(failed)? {
-        if bytes
+    if let Some((bytes, _)) = read_entry(&folder, &index_name).map_err(failed)?
+        && bytes
             .split(|byte| *byte == b'\n')
             .any(|current| index::same_line(current, &line))
-        {
-            return Ok(Some(KeepWrite {
-                memory_folder: memory_folder.to_path_buf(),
-                note_file: kind.note_file().to_owned(),
-                note_sha256,
-                bytes_added: note::appended(&[], &line).len() as u64,
-                index_line: line,
-                index_version: String::new(),
-                index_sha256: index::sha256_hex(&bytes),
-            }));
-        }
+    {
+        return Ok(Some(KeepWrite {
+            memory_folder: memory_folder.to_path_buf(),
+            note_file: kind.note_file().to_owned(),
+            note_sha256,
+            bytes_added: note::appended(&[], &line).len() as u64,
+            index_line: line,
+            index_version: String::new(),
+            index_sha256: index::sha256_hex(&bytes),
+        }));
     }
     let versions_folder = open_versions(versions)?;
     match retire(&folder, &note_name, &note_sha256, &versions_folder, pause) {

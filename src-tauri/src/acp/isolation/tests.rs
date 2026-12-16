@@ -321,15 +321,21 @@ fn the_app_folder_status_check_ignores_an_inherited_environment() {
     let base_temp = tempfile::tempdir().expect("a temporary folder");
     let base = base_temp.path().join("atlas-acp-status-env");
     std::fs::create_dir_all(&base).expect("base");
-    // Stands in for an inherited API key, which answers "logged in" for any folder.
+    // Each inherited variable the session drops stands in for an API key, which answers
+    // "logged in" for any folder.
+    let dropped = crate::acp::launch::runtime_environment::inherited_names_dropped_for(
+        "claude-acp",
+        &["CLAUDE_CONFIG_DIR"],
+    );
+    let any_passed_on = crate::acp::launch::runtime_environment::any_passed_on_in_shell(&dropped);
     let cli = base.join("claude");
     crate::test_program::write_stand_in(
         &cli,
-        "if [ -n \"$ATLAS_STATUS_PLANTED\" ]; then echo '{\"loggedIn\":true}'; else echo '{\"loggedIn\":false}'; fi",
+        &format!(
+            "if {any_passed_on}; then echo '{{\"loggedIn\":true}}'; else echo '{{\"loggedIn\":false}}'; fi"
+        ),
     );
-    std::env::set_var("ATLAS_STATUS_PLANTED", "1");
     let logged_out = probe_isolated_logged_out(&cli, &base, "/bin");
-    std::env::remove_var("ATLAS_STATUS_PLANTED");
     assert_eq!(logged_out, Some(true));
 }
 

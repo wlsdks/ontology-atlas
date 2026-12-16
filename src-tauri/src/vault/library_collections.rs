@@ -139,8 +139,7 @@ mod library_collections_write_tests {
     };
 
     fn vault(label: &str) -> crate::test_folder::TestFolder {
-        let path = crate::test_folder::TestFolder::new(&format!("library-collections-{label}"));
-        path
+        crate::test_folder::TestFolder::new(&format!("library-collections-{label}"))
     }
 
     /// A vault without saved constellations is empty, not an error.

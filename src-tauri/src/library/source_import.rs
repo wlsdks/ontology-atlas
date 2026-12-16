@@ -107,10 +107,10 @@ pub(crate) fn import_sources(
     // Every offer is spent before any refusal, so a refused pick never stays importable.
     let mut resolved: HashMap<String, SourceOffer> = HashMap::new();
     for source_path in &source_paths {
-        if !resolved.contains_key(source_path) {
-            if let Some(offer) = take_source_offer(source_path) {
-                resolved.insert(source_path.clone(), offer);
-            }
+        if !resolved.contains_key(source_path)
+            && let Some(offer) = take_source_offer(source_path)
+        {
+            resolved.insert(source_path.clone(), offer);
         }
     }
     let root = canonical_root(root_path)?;

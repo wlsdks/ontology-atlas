@@ -6,8 +6,13 @@ use serde_json::{json, Value};
 const PLANTED: &str = "sk-test-PLANTED";
 
 struct Fixture {
-    // Holds the folder for the test; only the Unix link tests read it.
-    #[cfg_attr(not(unix), allow(dead_code))]
+    #[cfg_attr(
+        not(unix),
+        allow(
+            dead_code,
+            reason = "holds the folder for the test; only the Unix link tests read it"
+        )
+    )]
     base: crate::test_folder::TestFolder,
     repo: PathBuf,
     vault: PathBuf,

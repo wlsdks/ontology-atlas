@@ -315,10 +315,8 @@ fn observe_with_exclusions(
         hash.update(serde_json::to_vec(entry).map_err(|_| "source_unavailable")?);
         hash.update([0]);
     }
-    if include_git_revision {
-        if let Some(repo) = crate::git::find_repo_root(root)? {
-            hash.update(crate::run_source_git(&repo, &["rev-parse", "HEAD"])?);
-        }
+    if include_git_revision && let Some(repo) = crate::git::find_repo_root(root)? {
+        hash.update(crate::run_source_git(&repo, &["rev-parse", "HEAD"])?);
     }
     hash.update(serde_json::to_vec(&result.excluded).map_err(|_| "source_unavailable")?);
     hash.update([u8::from(result.limited)]);

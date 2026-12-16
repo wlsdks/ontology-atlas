@@ -186,10 +186,10 @@ pub(crate) fn row_id(salt: &str, found: &FoundFile) -> String {
 
 /// A path as the person writes it, `~` for the home folder.
 pub(crate) fn tilde(path: &Path) -> String {
-    if let Some(home) = std::env::var_os("HOME").map(PathBuf::from) {
-        if let Ok(rest) = path.strip_prefix(&home) {
-            return Path::new("~").join(rest).to_string_lossy().into_owned();
-        }
+    if let Some(home) = std::env::var_os("HOME").map(PathBuf::from)
+        && let Ok(rest) = path.strip_prefix(&home)
+    {
+        return Path::new("~").join(rest).to_string_lossy().into_owned();
     }
     path.to_string_lossy().into_owned()
 }
@@ -595,10 +595,10 @@ fn read(
             if runtime.generation(key) != generation {
                 return Err(CheckEnd::Skipped);
             }
-            if !gate.holds() {
-                if let Some(end) = stopped(pause(runtime, key, &gate, generation, done, total)) {
-                    return Err(end);
-                }
+            if !gate.holds()
+                && let Some(end) = stopped(pause(runtime, key, &gate, generation, done, total))
+            {
+                return Err(end);
             }
             let result = env
                 .parts
@@ -764,10 +764,9 @@ fn commit(runtime: &Runtime, key: &str, generation: u64, read: CheckRead) -> Che
             .keeps
             .iter_mut()
             .find(|keep| keep.keep_id == judged.keep_id && keep.undone_at_ms.is_none())
+            && keep.judgment.is_none()
         {
-            if keep.judgment.is_none() {
-                keep.judgment = Some(judged.judgment.clone());
-            }
+            keep.judgment = Some(judged.judgment.clone());
         }
     }
     ledger.checks.push(CheckRow {

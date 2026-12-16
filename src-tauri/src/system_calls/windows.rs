@@ -187,7 +187,7 @@ pub(crate) fn process_creation(pid: u32) -> ProcessCreation {
 /// system refused.
 pub(crate) fn lower_current_thread_priority() -> bool {
     #[link(name = "kernel32")]
-    extern "system" {
+    unsafe extern "system" {
         fn GetCurrentThread() -> *mut std::ffi::c_void;
         fn SetThreadPriority(thread: *mut std::ffi::c_void, priority: i32) -> i32;
     }

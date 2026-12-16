@@ -268,12 +268,11 @@ pub fn git_restore_file(
     let rows = get_porcelain_status(&repo_root, &repo_rel)?;
     let row = rows.iter().find(|r| r.path == repo_rel);
     let previous_status = row.map(|r| classify_change(r).to_string());
-    if src == "HEAD" {
-        if let Some(r) = row {
-            if (r.index == '?' && r.worktree == '?') || r.index == 'A' {
-                return Err(coded("restore-untracked", ""));
-            }
-        }
+    if src == "HEAD"
+        && let Some(r) = row
+        && ((r.index == '?' && r.worktree == '?') || r.index == 'A')
+    {
+        return Err(coded("restore-untracked", ""));
     }
 
     let show = run_git(&repo_root, &["show", &format!("{src}:{repo_rel}")])?;

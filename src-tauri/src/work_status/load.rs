@@ -4,8 +4,13 @@
 //! every tree), and four reads for the Mac. Only the previous sample is kept, in memory; arguments, environment and open files are
 //! never read, and no path reaches the page; a session's figure goes only to a pid the page sent.
 
-// Only macOS samples, so the sampler's half is unused elsewhere.
-#![cfg_attr(not(target_os = "macos"), allow(dead_code))]
+#![cfg_attr(
+    not(target_os = "macos"),
+    allow(
+        dead_code,
+        reason = "only macOS samples, so the sampler's half is unused elsewhere"
+    )
+)]
 
 mod attribute;
 mod source;
@@ -289,10 +294,10 @@ impl Sampler {
             return None;
         }
         let session_pids = session_pids.get(..MAX_SESSION_PIDS).unwrap_or(session_pids);
-        if let Some((at, read)) = &self.last {
-            if now.saturating_duration_since(*at) < SAMPLE_GAP {
-                return Some(for_sessions(read.clone(), session_pids));
-            }
+        if let Some((at, read)) = &self.last
+            && now.saturating_duration_since(*at) < SAMPLE_GAP
+        {
+            return Some(for_sessions(read.clone(), session_pids));
         }
         let read = match sample(
             source,

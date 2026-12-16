@@ -59,10 +59,10 @@ impl EvidenceReader {
                 if result.is_err() || line.is_empty() || line.len() as u64 > MAX_RPC_LINE {
                     break;
                 }
-                if let Ok(value) = serde_json::from_slice(&line) {
-                    if send.send(value).is_err() {
-                        break;
-                    }
+                if let Ok(value) = serde_json::from_slice(&line)
+                    && send.send(value).is_err()
+                {
+                    break;
                 }
             }
         });

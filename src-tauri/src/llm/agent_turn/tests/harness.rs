@@ -62,7 +62,7 @@ pub(super) fn to_loopback(url: &str, address: SocketAddr) -> String {
 pub(super) struct ToLoopback(pub SocketAddr);
 
 impl Transport for ToLoopback {
-    #[allow(
+    #[expect(
         clippy::disallowed_methods,
         reason = "the test's stand-in for `Network::post`, to the loopback provider"
     )]
@@ -146,11 +146,12 @@ pub(super) fn start(window: &str, turn: AgentTurnRequest, deps: Deps, answer: An
             bytes.lock().unwrap().extend_from_slice(&raw);
             let event: Value = serde_json::from_slice(&raw).unwrap();
             events.lock().unwrap().push(event.clone());
-            if event["kind"] == "toolCall" && !event["gate"].is_null() {
-                if let Some(reply) = answer(&event) {
-                    let call_id = event["callId"].as_str().unwrap();
-                    assert!(answer_gate(&window, &request_id, call_id, reply));
-                }
+            if event["kind"] == "toolCall"
+                && !event["gate"].is_null()
+                && let Some(reply) = answer(&event)
+            {
+                let call_id = event["callId"].as_str().unwrap();
+                assert!(answer_gate(&window, &request_id, call_id, reply));
             }
             Ok(())
         }

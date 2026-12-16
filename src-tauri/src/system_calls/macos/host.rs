@@ -11,7 +11,7 @@ struct Timebase {
 }
 
 // Declared here because `libc` marks its copies as moved to another crate.
-extern "C" {
+unsafe extern "C" {
     fn mach_host_self() -> libc::mach_port_t;
     fn mach_timebase_info(info: *mut Timebase) -> libc::kern_return_t;
 }

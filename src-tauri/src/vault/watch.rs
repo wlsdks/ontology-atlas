@@ -167,8 +167,10 @@ type VaultDebouncer = Debouncer<RecommendedWatcher, NoCache>;
 /// FSEvents stream.
 struct VaultWatch {
     root: PathBuf,
-    // Holding it is the behaviour: dropping the debouncer stops the watcher.
-    #[allow(dead_code)]
+    #[expect(
+        dead_code,
+        reason = "holding it is the behaviour: dropping the debouncer stops the watcher"
+    )]
     debouncer: VaultDebouncer,
 }
 

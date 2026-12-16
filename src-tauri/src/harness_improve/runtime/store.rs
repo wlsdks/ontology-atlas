@@ -191,10 +191,10 @@ impl Store {
 
     /// The settings, created with a fresh salt when there are none.
     pub(crate) fn settings_or_create(&self) -> io::Result<Settings> {
-        if let Some(settings) = read_json::<Settings>(&self.root.join(SETTINGS)) {
-            if !settings.salt.is_empty() {
-                return Ok(settings);
-            }
+        if let Some(settings) = read_json::<Settings>(&self.root.join(SETTINGS))
+            && !settings.salt.is_empty()
+        {
+            return Ok(settings);
         }
         let settings = Settings {
             salt: lower_hex(&random_bytes::<32>()),

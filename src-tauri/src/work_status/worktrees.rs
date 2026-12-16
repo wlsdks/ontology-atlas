@@ -495,10 +495,10 @@ fn normalized_paths(rows: &[WorktreeRow]) -> Vec<PathBuf> {
 fn attach_acp_sessions(rows: &mut [WorktreeRow], acp_roots: &[(u32, PathBuf)]) {
     let paths = normalized_paths(rows);
     for (pid, folder) in acp_roots {
-        if let Some(row) = deepest_row(&paths, folder).and_then(|index| rows.get_mut(index)) {
-            if !row.missing {
-                row.acp_pid = Some(*pid);
-            }
+        if let Some(row) = deepest_row(&paths, folder).and_then(|index| rows.get_mut(index))
+            && !row.missing
+        {
+            row.acp_pid = Some(*pid);
         }
     }
 }

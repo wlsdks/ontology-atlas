@@ -272,10 +272,10 @@ pub(crate) fn repair(ctx: &DoctorContext<'_>, check_id: &str) -> Result<(), Stri
         // One preparation path fixes all three, so a separate fix cannot drift from it; a stale
         // mirror is removed first, or the preparation finds it already matching and keeps it.
         "config-dir" | "credentials-link" | "shadow-keychain" => {
-            if check_id == "shadow-keychain" {
-                if let Some(dir) = isolated_dir(ctx) {
-                    acp::isolation::remove_shadow_credentials(&dir);
-                }
+            if check_id == "shadow-keychain"
+                && let Some(dir) = isolated_dir(ctx)
+            {
+                acp::isolation::remove_shadow_credentials(&dir);
             }
             acp::isolation::prepare_isolated_config(
                 ctx.runtime_id,

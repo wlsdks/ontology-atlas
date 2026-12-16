@@ -225,3 +225,25 @@ fn unsafe_code_is_written_only_under_system_calls() {
     assert!(!inside.is_empty(), "the confined folder is read");
     assert!(outside.is_empty(), "{outside:?}");
 }
+
+/// A write to the environment is sound only where nothing else reads it at that moment, which
+/// its callers' place shows: startup in `lib.rs`, the test index folder's `OnceLock`.
+#[test]
+fn each_environment_write_is_called_only_from_its_one_place() {
+    let sources = crate_sources();
+    for (writer, place) in [
+        ("set_before_any_thread", "lib.rs"),
+        ("set_test_index_folder", "test_folder.rs"),
+    ] {
+        let callers: Vec<String> = sites(&sources, writer)
+            .into_iter()
+            .filter(|site| !site.starts_with(CONFINED_FOLDER))
+            .map(|site| site.split(':').next().unwrap().to_string())
+            .collect();
+        assert!(!callers.is_empty(), "{writer} is called");
+        assert!(
+            callers.iter().all(|file| file == place),
+            "{writer}: {callers:?}"
+        );
+    }
+}

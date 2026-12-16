@@ -103,12 +103,12 @@ fn normalized_call(index: usize, call: &Json) -> NormalizedToolCall {
     let raw_args = function.and_then(|function| function.get("arguments"));
     let mut args = Json::Object(Vec::new());
     let mut args_invalid = !is_absent(raw_args) && !matches!(raw_args, Some(Json::String(_)));
-    if let Some(Json::String(text)) = raw_args {
-        if !trim(text).is_empty() {
-            match ordered_json::parse(text) {
-                Some(parsed) => args = ordered_json::js_normalized(&parsed),
-                None => args_invalid = true,
-            }
+    if let Some(Json::String(text)) = raw_args
+        && !trim(text).is_empty()
+    {
+        match ordered_json::parse(text) {
+            Some(parsed) => args = ordered_json::js_normalized(&parsed),
+            None => args_invalid = true,
         }
     }
     NormalizedToolCall {

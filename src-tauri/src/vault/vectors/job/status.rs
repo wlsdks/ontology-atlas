@@ -130,10 +130,10 @@ impl Vectors {
 
     fn summary(&self, entry: &Entry, model: &Model) -> Option<Summary> {
         let mut cached = lock(&entry.summary);
-        if let Some((of, summary)) = cached.as_ref() {
-            if of == model {
-                return *summary;
-            }
+        if let Some((of, summary)) = cached.as_ref()
+            && of == model
+        {
+            return *summary;
         }
         let summary = vault_index::vectors::status(&entry.root, model)
             .ok()

@@ -25,10 +25,10 @@ pub(crate) fn resolve_launch(
         .to_string_lossy()
         .to_string();
 
-    if let Some(cli) = agent.cli.as_deref() {
-        if resolve_command(cli, &dirs, probe).is_none() {
-            return Err(format!("cli-missing:{cli}"));
-        }
+    if let Some(cli) = agent.cli.as_deref()
+        && resolve_command(cli, &dirs, probe).is_none()
+    {
+        return Err(format!("cli-missing:{cli}"));
     }
 
     match &agent.launch {

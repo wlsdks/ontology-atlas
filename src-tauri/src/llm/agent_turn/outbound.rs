@@ -53,7 +53,7 @@ pub(super) struct Network;
 // Called directly, `post` would skip the host and body checks; only `send_logged` calls a
 // transport (`tests/door_scan.rs`).
 impl Transport for Network {
-    #[allow(
+    #[expect(
         clippy::disallowed_methods,
         reason = "the tree's one send; `send_logged` hands it a reserved line"
     )]

@@ -172,10 +172,10 @@ fn collect_slugs(value: &Value, slugs: &mut Vec<String>) {
     match value {
         Value::Object(entries) => {
             // `serde_json` sorts keys, so read `slug` first to keep the reply's own order.
-            if let Some(Value::String(slug)) = entries.get("slug") {
-                if !slugs.contains(slug) {
-                    slugs.push(slug.clone());
-                }
+            if let Some(Value::String(slug)) = entries.get("slug")
+                && !slugs.contains(slug)
+            {
+                slugs.push(slug.clone());
             }
             for (key, item) in entries {
                 if key != "slug" {
@@ -946,7 +946,7 @@ fn a_held_write_is_forgotten_when_the_next_turn_starts() {
 const AUDIT_LINES: &str = "audit-lines.json";
 const AUDIT_LINES_ABOUT: &str = "The audit lines of typescript/turns.json's tool-call-and-citation, for local over a loopback model and for anthropic: the lines the WebView's loop wrote through chat_with for its recorded sends, which the Rust runner writes too (agent_turn/tests.rs). `at` and `durationMs` are dropped and the loopback model's address is <loopback>. Written with ATLAS_WRITE_AGENT_TURN_GOLDENS=1; compared without it.";
 
-#[allow(
+#[expect(
     clippy::disallowed_methods,
     reason = "the WebView loop's sends, replayed to the loopback provider"
 )]

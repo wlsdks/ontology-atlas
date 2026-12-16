@@ -242,10 +242,10 @@ impl ToolChild {
                     break;
                 }
                 // A line that is not JSON is not an answer; the server writes none.
-                if let Ok(value) = serde_json::from_slice::<Value>(&line) {
-                    if send.send(value).is_err() {
-                        break;
-                    }
+                if let Ok(value) = serde_json::from_slice::<Value>(&line)
+                    && send.send(value).is_err()
+                {
+                    break;
                 }
             }
         });

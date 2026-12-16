@@ -72,10 +72,10 @@ impl Emit for Events {
         lock(&self.list).push((root_path.to_string(), status.clone()));
         self.added.notify_all();
         let hook = lock(&self.hook).take();
-        if let Some(mut act) = hook {
-            if !act(status) {
-                *lock(&self.hook) = Some(act);
-            }
+        if let Some(mut act) = hook
+            && !act(status)
+        {
+            *lock(&self.hook) = Some(act);
         }
     }
 }

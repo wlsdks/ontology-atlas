@@ -26,7 +26,7 @@ const UTILIZATION_KEY: &CStr = c"Device Utilization %";
 const MAX_ACCELERATORS: usize = 16;
 
 #[link(name = "IOKit", kind = "framework")]
-extern "C" {
+unsafe extern "C" {
     fn IOServiceMatching(name: *const c_char) -> CFDictionaryRef;
     fn IOServiceGetMatchingServices(
         main_port: libc::mach_port_t,
@@ -44,7 +44,7 @@ extern "C" {
 }
 
 #[link(name = "CoreFoundation", kind = "framework")]
-extern "C" {
+unsafe extern "C" {
     fn CFStringCreateWithCString(
         allocator: CFAllocatorRef,
         text: *const c_char,

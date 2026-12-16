@@ -491,12 +491,11 @@ fn spawn_acp_line_pump<R: std::io::Read + Send + 'static>(
             ) {
                 Ok(Some(bytes)) => {
                     let line = acp_line_text(bytes);
-                    if let Some(sink) = early_lines.as_ref() {
-                        if let Ok(mut held) = sink.lock() {
-                            if held.len() < DEAD_SESSION_LOG_LINES {
-                                held.push(clip_for_log(&line));
-                            }
-                        }
+                    if let Some(sink) = early_lines.as_ref()
+                        && let Ok(mut held) = sink.lock()
+                        && held.len() < DEAD_SESSION_LOG_LINES
+                    {
+                        held.push(clip_for_log(&line));
                     }
                     let _ = on_event.send(event(line));
                 }

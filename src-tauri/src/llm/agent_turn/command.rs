@@ -99,10 +99,10 @@ impl TurnControl {
         let (sender, receiver) = oneshot::channel();
         *lock(&self.send_stop) = Some(sender);
         // `halt` sets the flag before it takes the sender, so one of the two fires it.
-        if self.is_halted() {
-            if let Some(sender) = lock(&self.send_stop).take() {
-                let _ = sender.send(());
-            }
+        if self.is_halted()
+            && let Some(sender) = lock(&self.send_stop).take()
+        {
+            let _ = sender.send(());
         }
         receiver
     }
@@ -133,11 +133,11 @@ impl TurnControl {
                 *slot = GateSlot::default();
                 return None;
             }
-            if slot.waiting.as_deref() == Some(call_id) {
-                if let Some(answer) = slot.answer.take() {
-                    slot.waiting = None;
-                    return Some(answer);
-                }
+            if slot.waiting.as_deref() == Some(call_id)
+                && let Some(answer) = slot.answer.take()
+            {
+                slot.waiting = None;
+                return Some(answer);
             }
             slot = self
                 .gate_changed

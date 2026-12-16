@@ -344,7 +344,10 @@ fn prepare_add_relation(
 /// States that `from` `says` `to`, as `basis` (`said` by the role `by`, or `seen`) on `when`, in
 /// one `sentence`, on `today`: a note under `sources/notes/`, the claim on `from` quoting it, and
 /// the read log naming it, written together.
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "each argument is a named field of the command the WebView sends"
+)]
 #[tauri::command]
 pub(crate) async fn organization_add_relation(
     root_path: String,
@@ -438,7 +441,10 @@ fn prepare_add_reading(
 /// `by`, or `seen`), over `sample` cases when given, in one `sentence`, on `today`: a note under
 /// `sources/notes/`, the `reading` on the goal quoting it, and the read log naming it, written
 /// together.
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "each argument is a named field of the command the WebView sends"
+)]
 #[tauri::command]
 pub(crate) async fn organization_add_reading(
     root_path: String,
@@ -528,7 +534,10 @@ fn prepare_set_target(
 /// `value`, judged on `judged` when given, as heard (`said` by the role `by`) or `seen` today, in
 /// one `sentence`: a note under `sources/notes/`, the target on the goal quoting it, and the read
 /// log naming it, written together. Answers as a value does: the note, the name, the receipt.
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "each argument is a named field of the command the WebView sends"
+)]
 #[tauri::command]
 pub(crate) async fn organization_set_target(
     root_path: String,
@@ -624,8 +633,13 @@ mod tests {
     /// A granted copy of the crate's fixture folder and a read log, every file dated long ago so a
     /// write made during the test always moves its modification time. Removed when dropped.
     struct Folder {
-        // Holds the folder for the test; only the Unix link tests read it.
-        #[cfg_attr(not(unix), allow(dead_code))]
+        #[cfg_attr(
+            not(unix),
+            allow(
+                dead_code,
+                reason = "holds the folder for the test; only the Unix link tests read it"
+            )
+        )]
         base: crate::test_folder::TestFolder,
         vault: PathBuf,
         _scope: EnforcedScope,

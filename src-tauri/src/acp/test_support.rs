@@ -48,6 +48,5 @@ pub(super) fn test_path_env() -> OsString {
 }
 
 pub(super) fn scratch(tag: &str) -> crate::test_folder::TestFolder {
-    let dir = crate::test_folder::TestFolder::new(&format!("acp-npx-{tag}"));
-    dir
+    crate::test_folder::TestFolder::new(&format!("acp-npx-{tag}"))
 }

@@ -280,7 +280,10 @@ pub(in crate::llm) fn agent_outcome(
 }
 
 /// Order is the contract: reserve, send only on success, finalize.
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the command's fields, the audit scope and the send, each used once"
+)]
 fn chat_with<S>(
     provider: &str,
     vault_dir: &Path,
@@ -340,8 +343,10 @@ fn compile_chat_base_url(provider: &str, base_url: Option<String>) -> Result<Str
 
 /// Only within a turn where the user pressed [Send]; no vault path, no send. The local model only:
 /// the API-key agent's turn runs in `agent_turn`.
-// Each argument is a named field of the command the WebView sends, so they cannot be bundled.
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "each argument is a named field of the command the WebView sends"
+)]
 #[tauri::command(async)]
 pub async fn llm_chat(
     window: tauri::WebviewWindow,
@@ -396,7 +401,10 @@ where
 /// `chat_with` as the WebView's loop drove it for one recorded send, for the agent turn's proof
 /// that its lines equal the ones this wrote (`agent_turn/tests.rs`).
 #[cfg(test)]
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the arguments of `chat_with`, which it drives"
+)]
 pub(in crate::llm) fn chat_with_recorded<S>(
     provider: &str,
     vault_dir: &Path,

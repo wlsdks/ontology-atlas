@@ -307,14 +307,12 @@ pub(crate) fn make_fifo(path: &Path) {
 }
 
 #[cfg(test)]
-#[allow(clippy::unwrap_used, clippy::panic)]
 mod tests {
     use super::*;
     use std::os::unix::fs::symlink;
 
     fn scratch(label: &str) -> crate::test_folder::TestFolder {
-        let base = crate::test_folder::TestFolder::canonical(&format!("directory-handles-{label}"));
-        base
+        crate::test_folder::TestFolder::canonical(&format!("directory-handles-{label}"))
     }
 
     #[test]

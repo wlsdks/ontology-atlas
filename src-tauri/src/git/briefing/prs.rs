@@ -141,10 +141,11 @@ fn candidates(message: &str) -> Vec<u64> {
             .take_while(char::is_ascii_digit)
             .take(10)
             .collect();
-        if let Ok(number) = digits.parse::<u64>() {
-            if number > 0 && !numbers.contains(&number) {
-                numbers.push(number);
-            }
+        if let Ok(number) = digits.parse::<u64>()
+            && number > 0
+            && !numbers.contains(&number)
+        {
+            numbers.push(number);
         }
         if numbers.len() == PR_LIMIT {
             break;
@@ -369,8 +370,10 @@ pub(super) fn collect(
     }
     result
 }
-// Each argument is a named field of the command the WebView sends, so they cannot be bundled.
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "each argument is a named field of the command the WebView sends"
+)]
 #[tauri::command]
 pub async fn git_briefing_pull_descriptions(
     window: tauri::WebviewWindow,

@@ -405,10 +405,10 @@ pub(crate) fn prepare_runtime_isolation(
 }
 
 fn link_credentials(source: &Path, link: &Path) -> Result<(), String> {
-    if let Ok(existing) = std::fs::read_link(link) {
-        if existing == source {
-            return Ok(());
-        }
+    if let Ok(existing) = std::fs::read_link(link)
+        && existing == source
+    {
+        return Ok(());
     }
     // A broken link leaves login broken with settings that look fine.
     let _ = std::fs::remove_file(link);

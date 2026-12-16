@@ -52,10 +52,10 @@ fn verified_detail_slugs(exchanges: &[WireExchange]) -> Vec<String> {
             if refused("ok") || refused("found") {
                 continue;
             }
-            if let Some(slug) = field(row, "slug").and_then(Json::as_str) {
-                if !slugs.iter().any(|kept| kept == slug) {
-                    slugs.push(slug.to_string());
-                }
+            if let Some(slug) = field(row, "slug").and_then(Json::as_str)
+                && !slugs.iter().any(|kept| kept == slug)
+            {
+                slugs.push(slug.to_string());
             }
         }
     }
@@ -472,12 +472,11 @@ fn read_was_missed(turn: &TurnAssembly<'_>, tool_name: &str) -> bool {
 }
 
 fn push_message(body: &mut Json, message: Json) {
-    if let Json::Object(entries) = body {
-        if let Some((_, Json::Array(messages))) =
+    if let Json::Object(entries) = body
+        && let Some((_, Json::Array(messages))) =
             entries.iter_mut().find(|(key, _)| key == "messages")
-        {
-            messages.push(message);
-        }
+    {
+        messages.push(message);
     }
 }
 

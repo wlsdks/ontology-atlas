@@ -41,7 +41,10 @@ pub(crate) enum LockState {
 
 #[cfg_attr(
     not(any(target_os = "macos", windows, target_os = "linux")),
-    allow(dead_code)
+    allow(
+        dead_code,
+        reason = "only these systems tell when a lock holder started"
+    )
 )]
 #[derive(Hash)]
 pub(crate) enum ProcessStart {

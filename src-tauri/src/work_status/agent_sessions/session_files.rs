@@ -293,10 +293,10 @@ impl SessionFile {
     }
 
     fn take(&mut self, record: Record, now_ms: i64) {
-        if let Some(model) = record.model.as_deref() {
-            if model != SYNTHETIC_MODEL {
-                self.model = PlainText::model(model);
-            }
+        if let Some(model) = record.model.as_deref()
+            && model != SYNTHETIC_MODEL
+        {
+            self.model = PlainText::model(model);
         }
         if let Some(at_ms) = record.at_ms {
             for _ in 0..record.tool_uses {

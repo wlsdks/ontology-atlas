@@ -117,10 +117,10 @@ fn keys_of(unit: u16) -> Keys {
     let jung = (index / JONG_COUNT) % JUNG_COUNT;
     keys.push(cho_of(unit));
     keys.push_split(JUNG_FIRST + jung);
-    if jong > 0 {
-        if let Some(&final_jamo) = JONG.get(jong) {
-            keys.push_split(final_jamo);
-        }
+    if jong > 0
+        && let Some(&final_jamo) = JONG.get(jong)
+    {
+        keys.push_split(final_jamo);
     }
     keys
 }

@@ -1,6 +1,8 @@
-// The app runs programs and reaches the network in many places; `clippy.toml`'s list holds only
-// the agent turn's tree, which denies it again (`llm/agent_turn.rs`).
-#![allow(clippy::disallowed_methods)]
+#![expect(
+    clippy::disallowed_methods,
+    reason = "the app runs programs and reaches the network in many places; `clippy.toml`'s \
+              list holds only the agent turn's tree, which denies it again (`llm/agent_turn.rs`)"
+)]
 // `unsafe` lives only in `system_calls/`: the system calls no safe wrapper in `std` or a linked
 // crate (`rustix`, the typed `objc2` crates) can make. Anywhere else a file, process or
 // descriptor call goes through those safe crates, so the compiler refuses a new `unsafe`
@@ -150,7 +152,7 @@ pub fn run() {
     raise_open_file_limit();
     install_panic_logger();
     if let Some(path) = std::env::var_os("PATH") {
-        std::env::set_var(
+        system_calls::environment::set_before_any_thread(
             "PATH",
             acp::detection::search_path::sanitized_process_path(&path),
         );
@@ -161,7 +163,7 @@ pub fn run() {
         std::path::Path::new(NVIDIA_DRIVER_PROBE),
         std::env::var_os(WEBKIT_DMABUF_ENV).as_deref(),
     ) {
-        std::env::set_var(WEBKIT_DMABUF_ENV, "1");
+        system_calls::environment::set_before_any_thread(WEBKIT_DMABUF_ENV, "1");
     }
     let verify_webview = std::env::var_os(WEBVIEW_VERIFY_ENV).is_some();
     let mut context = tauri::generate_context!();
@@ -339,10 +341,10 @@ pub fn run() {
                 }
             }
 
-            if let Some(window) = app.get_webview_window(MAIN_WINDOW_LABEL) {
-                if std::env::var_os(WEBVIEW_VERIFY_ENV).is_some() {
-                    webview_verify::spawn_webview_verify(&window);
-                }
+            if let Some(window) = app.get_webview_window(MAIN_WINDOW_LABEL)
+                && std::env::var_os(WEBVIEW_VERIFY_ENV).is_some()
+            {
+                webview_verify::spawn_webview_verify(&window);
             }
 
             Ok(())

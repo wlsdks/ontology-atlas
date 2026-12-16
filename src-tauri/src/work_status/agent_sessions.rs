@@ -6,8 +6,13 @@
 //! off; a session's id never leaves Rust, and its name is held only while the person leaves names
 //! on.
 
-// Only macOS runs the call, so its parse and half the statuses are unused elsewhere.
-#![cfg_attr(not(target_os = "macos"), allow(dead_code))]
+#![cfg_attr(
+    not(target_os = "macos"),
+    allow(
+        dead_code,
+        reason = "only macOS runs the call, so its parse and half the statuses are unused elsewhere"
+    )
+)]
 
 #[cfg(target_os = "macos")]
 mod call;
