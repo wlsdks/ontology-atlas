@@ -1330,8 +1330,8 @@ describe("resting capability names on the sample's overview", () => {
           const at = layout.positions.get(slid.id)!;
           const placed = admitted.names.filter((n) => n.id === slid.id);
           for (const larger of ranked.slice(0, rank).filter((c) => !admitted.ids.has(c.id))) {
-            const star = model.domainOf.get(larger.id);
-            const sameFoldedStar = star !== undefined && star === model.domainOf.get(slid.id) && crowdShare(layout, star, t, scales[0]!, input.growth) < 1;
+            const star = model.domainOf.get(larger.id) ?? null;
+            const sameFoldedStar = star !== null && star === model.domainOf.get(slid.id) && crowdShare(layout, star, t, scales[0]!, input.growth) < 1;
             const onItsRow = larger.tries().slice(0, ROW_SIDES).some((group) => group.some((row) => placed.some((n) => scales.some((s) => {
               const a = worldBox(at, n.box, s);
               const b = worldBox(layout.positions.get(larger.id)!, row.box, s);
