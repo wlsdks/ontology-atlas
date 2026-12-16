@@ -1301,6 +1301,18 @@ describe("resting capability names on the sample's overview", () => {
     expect(admitted.sides.get("capability:membership-tier")).toBeLessThan(ROW_SIDES);
   });
 
+  it("keeps a resting name's other row sides ahead of the sides half a row off, the order the frame tries when a panel covers its own", () => {
+    const { admitted } = restingNamesAt("1512x982");
+    const offRow = (n: PlacedName) => n.align !== "center" && n.dy !== 0;
+    const named = [...admitted.ids].filter((id) => id.startsWith("capability:"));
+    expect(named.some((id) => admitted.sides.get(id)! >= ROW_SIDES)).toBe(true);
+    for (const id of named) {
+      const rowLeft = admitted.sides.get(id)! < ROW_SIDES ? ROW_SIDES - 1 : ROW_SIDES;
+      const expected = Array.from({ length: 2 * ROW_SIDES - 1 }, (_, i) => i >= rowLeft);
+      expect(admitted.fallbacks.get(id)?.map(offRow), id).toEqual(expected);
+    }
+  });
+
   it("zooming in, never holds a slid name where a larger capability left unnamed has a row side, nor past a larger one of its folded star", () => {
     const t = TOKENS.paint;
     const perOctave = t.zoomStepsPerOctave;
