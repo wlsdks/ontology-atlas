@@ -218,8 +218,10 @@ mod tests {
             .and_then(|rest| rest.split("])").next())
             .expect("Tauri invoke handler");
         assert!(handler.contains("reveal_app_log_dir,"));
-        assert!(include_str!("app_log.rs")
-            .contains("fn reveal_app_log_dir(app: AppHandle) -> Result<(), String>"));
+        assert!(
+            include_str!("app_log.rs")
+                .contains("fn reveal_app_log_dir(app: AppHandle) -> Result<(), String>")
+        );
     }
 }
 
@@ -257,7 +259,7 @@ mod webview_error_report_tests {
 mod panic_report_tests {
     use std::sync::{Arc, Mutex};
 
-    use super::{format_panic_report, panic_logger, PanicSink};
+    use super::{PanicSink, format_panic_report, panic_logger};
 
     /// The process has one panic hook, so the tests that set it take turns.
     static PLANTING: Mutex<()> = Mutex::new(());

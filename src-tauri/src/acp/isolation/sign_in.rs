@@ -42,11 +42,11 @@ pub(crate) fn sign_in_isolated(
 /// Ends an attempt still waiting on the browser; called on app exit.
 pub(crate) fn stop_sign_in() {
     let running = RUNNING.lock().ok().and_then(|mut slot| slot.take());
-    if let Some(child) = running {
-        if let Ok(mut child) = child.lock() {
-            let _ = child.kill();
-            let _ = child.wait();
-        }
+    if let Some(child) = running
+        && let Ok(mut child) = child.lock()
+    {
+        let _ = child.kill();
+        let _ = child.wait();
     }
 }
 

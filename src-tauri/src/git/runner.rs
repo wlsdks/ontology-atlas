@@ -3,7 +3,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use crate::acp::detection::command_lookup::{candidate_bin_dirs, FsProbe};
+use crate::acp::detection::command_lookup::{FsProbe, candidate_bin_dirs};
 use crate::acp::detection::search_path::path_without_relative_or_node_modules_bin;
 use crate::coded_error::coded;
 

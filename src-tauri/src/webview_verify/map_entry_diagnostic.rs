@@ -1,4 +1,4 @@
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 use tauri::plugin::{Builder, TauriPlugin};
@@ -388,8 +388,10 @@ mod tests {
         };
         assert!(deadline_line(&after_entry).contains("collector_timeout_after_entry"));
 
-        assert!(terminal_line(false, &CollectorState::default())
-            .contains("untrusted_or_missing_local_origin"));
+        assert!(
+            terminal_line(false, &CollectorState::default())
+                .contains("untrusted_or_missing_local_origin")
+        );
         assert!(terminal_line(true, &absent).contains("observer_absent"));
         assert!(terminal_line(true, &callbacks).contains("callback_failure"));
     }

@@ -1,8 +1,8 @@
-use super::super::download::part_path;
 #[cfg(unix)]
 use super::super::download::OPEN_RUN;
+use super::super::download::part_path;
 use super::super::pins::{self, PinnedFile};
-use super::super::reference::{check_conversion, References};
+use super::super::reference::{References, check_conversion};
 use super::fake::*;
 use super::tiny::{self, Tiny};
 use super::*;
@@ -548,10 +548,11 @@ fn the_pins_name_one_commit_and_full_hashes() {
     assert_eq!(pins::REVISION.len(), 40);
     for file in pins::DOWNLOADS {
         assert_eq!(file.sha256.len(), 64);
-        assert!(file
-            .sha256
-            .chars()
-            .all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase()));
+        assert!(
+            file.sha256
+                .chars()
+                .all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase())
+        );
         let url = pins::resolve_url(&file);
         assert!(url.starts_with("https://huggingface.co/BAAI/bge-m3/resolve/5617a9f61b02"));
         assert!(super::super::download::checked_url(&url, None).is_ok());

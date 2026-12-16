@@ -959,15 +959,31 @@ mod tests {
         let release = format!("{RELEASE_DOWNLOADS}v2.11.0/{FILE_NAME}");
         assert!(release_download(&release).is_ok());
         for refused in [
-            format!("http://github.com/wlsdks/ontology-atlas/releases/download/v2.11.0/{FILE_NAME}"),
-            format!("https://github.com/other/ontology-atlas/releases/download/v2.11.0/{FILE_NAME}"),
-            format!("https://github.com/wlsdks/ontology-atlas/releases/download/../../../other/{FILE_NAME}"),
-            format!("https://user@github.com/wlsdks/ontology-atlas/releases/download/v2.11.0/{FILE_NAME}"),
-            format!("https://github.com:8443/wlsdks/ontology-atlas/releases/download/v2.11.0/{FILE_NAME}"),
-            format!("https://github.com.example/wlsdks/ontology-atlas/releases/download/v2.11.0/{FILE_NAME}"),
+            format!(
+                "http://github.com/wlsdks/ontology-atlas/releases/download/v2.11.0/{FILE_NAME}"
+            ),
+            format!(
+                "https://github.com/other/ontology-atlas/releases/download/v2.11.0/{FILE_NAME}"
+            ),
+            format!(
+                "https://github.com/wlsdks/ontology-atlas/releases/download/../../../other/{FILE_NAME}"
+            ),
+            format!(
+                "https://user@github.com/wlsdks/ontology-atlas/releases/download/v2.11.0/{FILE_NAME}"
+            ),
+            format!(
+                "https://github.com:8443/wlsdks/ontology-atlas/releases/download/v2.11.0/{FILE_NAME}"
+            ),
+            format!(
+                "https://github.com.example/wlsdks/ontology-atlas/releases/download/v2.11.0/{FILE_NAME}"
+            ),
             format!("https://release-assets.githubusercontent.com/{FILE_NAME}"),
-            format!("https://127.0.0.1/wlsdks/ontology-atlas/releases/download/v2.11.0/{FILE_NAME}"),
-            format!("https://localhost/wlsdks/ontology-atlas/releases/download/v2.11.0/{FILE_NAME}"),
+            format!(
+                "https://127.0.0.1/wlsdks/ontology-atlas/releases/download/v2.11.0/{FILE_NAME}"
+            ),
+            format!(
+                "https://localhost/wlsdks/ontology-atlas/releases/download/v2.11.0/{FILE_NAME}"
+            ),
         ] {
             assert!(release_download(&refused).is_err(), "{refused}");
         }

@@ -403,8 +403,8 @@ mod tests {
 #[cfg(test)]
 mod vault_text_batch_tests {
     use super::{
-        encode_text_reads, VaultTextRead, FRAME_ERROR, FRAME_TEXT, VAULT_TEXT_BATCH_FILE_MAX_BYTES,
-        VAULT_TEXT_BATCH_MAX,
+        FRAME_ERROR, FRAME_TEXT, VAULT_TEXT_BATCH_FILE_MAX_BYTES, VAULT_TEXT_BATCH_MAX,
+        VaultTextRead, encode_text_reads,
     };
     use tauri::ipc::{InvokeResponseBody, IpcResponse};
 
@@ -586,9 +586,10 @@ mod vault_text_batch_tests {
         assert_eq!(paths, ["domains/order.md", "project.md"]);
         assert_eq!(read[0].text.as_deref(), Some("# order"));
         assert_eq!(read[1].text.as_deref(), Some("# project"));
-        assert!(read
-            .iter()
-            .all(|file| file.error.is_none() && file.last_modified.is_some()));
+        assert!(
+            read.iter()
+                .all(|file| file.error.is_none() && file.last_modified.is_some())
+        );
         let _ = std::fs::remove_dir_all(&base);
     }
 
@@ -682,9 +683,11 @@ mod vault_text_batch_tests {
         let root = base.join("vault").to_string_lossy().to_string();
         let too_many = vec!["project.md".to_string(); VAULT_TEXT_BATCH_MAX + 1];
         assert!(read_vault_text_files(root.clone(), too_many).is_err());
-        assert!(read_vault_text_files(root.clone(), Vec::new())
-            .unwrap()
-            .is_empty());
+        assert!(
+            read_vault_text_files(root.clone(), Vec::new())
+                .unwrap()
+                .is_empty()
+        );
 
         let granted = std::fs::canonicalize(base.join("vault/domains")).unwrap();
         let scope = crate::vault::grants::EnforcedScope::granting(&[granted]);

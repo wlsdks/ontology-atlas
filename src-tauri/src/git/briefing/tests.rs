@@ -172,11 +172,13 @@ fn keeps_first_parent_order_and_out_of_order_date_membership() {
     assert_eq!(result.commits.len(), 2);
     assert_eq!(result.tip, Some(tip));
     assert_eq!(result.base, Some(base));
-    assert!(result
-        .net_paths
-        .as_ref()
-        .unwrap()
-        .contains(&"outside.ts".into()));
+    assert!(
+        result
+            .net_paths
+            .as_ref()
+            .unwrap()
+            .contains(&"outside.ts".into())
+    );
     let patch = f.patch(&result, "outside.ts");
     assert_eq!(patch.status, "measured");
     assert!(patch.patch.contains("+outside"));
@@ -468,11 +470,13 @@ fn path_record_limit_retains_only_reported_paths_and_marks_partial_coverage() {
     assert_eq!(commits.len(), 1);
     assert_eq!(commits[0].commit.paths.len(), 20_000);
     assert_eq!(commits[0].commit.paths.last().unwrap(), "src/file-19999.ts");
-    assert!(!commits[0]
-        .commit
-        .paths
-        .iter()
-        .any(|path| path == "src/file-20000.ts"));
+    assert!(
+        !commits[0]
+            .commit
+            .paths
+            .iter()
+            .any(|path| path == "src/file-20000.ts")
+    );
     assert!(reasons.contains(&"path-limit".into()));
 }
 
@@ -535,9 +539,11 @@ fn picked_repository_reads_full_messages_without_a_vault_or_write_grant() {
     let result = git_source_briefing(f.source.to_string_lossy().into(), START, START + 10).unwrap();
     assert_eq!(result.status, "measured");
     assert_eq!(result.commits[0].subject, "fix: retain original intent");
-    assert!(result.commits[0]
-        .message
-        .contains("Why: 사용자가 돌아가기 어렵다."));
+    assert!(
+        result.commits[0]
+            .message
+            .contains("Why: 사용자가 돌아가기 어렵다.")
+    );
     assert!(result.commits[0].message.contains("still unresolved"));
     assert!(validate_vault_dir(f.source.to_str().unwrap()).is_err());
     let patch = git_source_briefing_patch(
@@ -632,9 +638,11 @@ fn pr_descriptions_require_same_repository_and_new_integration_membership() {
     assert_eq!(result.unlinked, 2);
     assert!(result.descriptions[0].body.contains("53/57 ms"));
     assert!(requests.iter().all(|path| path.starts_with("owner/repo")));
-    assert!(!requests
-        .iter()
-        .any(|path| path.contains("Author description")));
+    assert!(
+        !requests
+            .iter()
+            .any(|path| path.contains("Author description"))
+    );
     assert!(
         super::verify_source_snapshot(f.source.to_str().unwrap(), &data.head, &data.snapshot)
             .is_ok()
@@ -712,12 +720,14 @@ fn public_repository_discovery_works_for_empty_period_but_rejects_a_stale_snapsh
         .unwrap(),
         vec!["owner/repo"]
     );
-    assert!(prs::inventory::git_briefing_public_repositories(
-        path.clone(),
-        data.head.clone(),
-        "forged".into()
-    )
-    .is_err());
+    assert!(
+        prs::inventory::git_briefing_public_repositories(
+            path.clone(),
+            data.head.clone(),
+            "forged".into()
+        )
+        .is_err()
+    );
     f.commit(START + 1, "new HEAD");
     assert!(
         prs::inventory::git_briefing_public_repositories(path, data.head, data.snapshot).is_err()

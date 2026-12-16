@@ -2,7 +2,7 @@
 //! its working folder, its executable and its resource usage. Each answer is copied out of a
 //! buffer exactly the size the call is told, so nothing here reads past what the kernel wrote.
 
-use std::mem::{size_of, MaybeUninit};
+use std::mem::{MaybeUninit, size_of};
 
 /// Every pid the kernel lists now, `None` when it refuses the listing.
 pub(crate) fn all_process_ids() -> Option<Vec<libc::pid_t>> {

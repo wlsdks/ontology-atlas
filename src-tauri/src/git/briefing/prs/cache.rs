@@ -352,5 +352,8 @@ pub fn git_briefing_clear_saved_pulls(app: tauri::AppHandle) -> Result<(), Strin
 }
 
 #[cfg(all(test, unix))]
-#[allow(clippy::unwrap_used, clippy::indexing_slicing, clippy::panic)]
+#[expect(
+    clippy::unwrap_used,
+    reason = "test helpers unwrap, and Clippy does not read a `cfg(all(test, unix))` module as tests"
+)]
 mod tests;

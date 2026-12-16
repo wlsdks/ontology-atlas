@@ -600,9 +600,11 @@ fn an_index_changed_between_the_note_and_the_line_ends_with_both_files_as_before
         format!("{INDEX}- [Claude](claude.md) — written meanwhile\n")
     );
     assert_eq!(file_names(&folder), vec!["MEMORY.md"]);
-    assert!(versions_list(&versions)
-        .iter()
-        .any(|name| name.ends_with("-atlas-wide-subagent.md")));
+    assert!(
+        versions_list(&versions)
+            .iter()
+            .any(|name| name.ends_with("-atlas-wide-subagent.md"))
+    );
 }
 
 struct EditNoteAndIndex(PathBuf);
@@ -967,9 +969,11 @@ fn a_note_edited_between_its_hash_and_its_move_is_sent_back_and_reported() {
         fs::read_to_string(folder.join(MEMORY_INDEX)).unwrap(),
         INDEX
     );
-    assert!(!versions_list(&versions)
-        .iter()
-        .any(|name| name.ends_with("-atlas-big-output.md")));
+    assert!(
+        !versions_list(&versions)
+            .iter()
+            .any(|name| name.ends_with("-atlas-big-output.md"))
+    );
 }
 
 struct ChangeIndexAndLockVersions(PathBuf, PathBuf);

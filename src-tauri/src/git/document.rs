@@ -96,7 +96,9 @@ pub fn git_document_diff(
         .any(|r| r.path == repo_rel && r.index == '?' && r.worktree == '?');
     if untracked {
         let raw = fs::read_to_string(repo_root.join(&repo_rel)).unwrap_or_default();
-        let mut diff = format!("diff --git a/{repo_rel} b/{repo_rel}\n--- /dev/null\n+++ b/{repo_rel}\n@@ -0,0 +1 @@\n");
+        let mut diff = format!(
+            "diff --git a/{repo_rel} b/{repo_rel}\n--- /dev/null\n+++ b/{repo_rel}\n@@ -0,0 +1 @@\n"
+        );
         for line in raw.lines() {
             diff.push('+');
             diff.push_str(line);
@@ -268,12 +270,11 @@ pub fn git_restore_file(
     let rows = get_porcelain_status(&repo_root, &repo_rel)?;
     let row = rows.iter().find(|r| r.path == repo_rel);
     let previous_status = row.map(|r| classify_change(r).to_string());
-    if src == "HEAD" {
-        if let Some(r) = row {
-            if (r.index == '?' && r.worktree == '?') || r.index == 'A' {
-                return Err(coded("restore-untracked", ""));
-            }
-        }
+    if src == "HEAD"
+        && let Some(r) = row
+        && ((r.index == '?' && r.worktree == '?') || r.index == 'A')
+    {
+        return Err(coded("restore-untracked", ""));
     }
 
     let show = run_git(&repo_root, &["show", &format!("{src}:{repo_rel}")])?;

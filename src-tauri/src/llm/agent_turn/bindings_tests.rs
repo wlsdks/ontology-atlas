@@ -130,8 +130,10 @@ fn command_arguments_read_the_panel_s_fields_and_refuse_unknown_ones() {
     assert_eq!(close.conversation_id, "c1");
 
     assert!(serde_json::from_str::<ToolsCloseArgs>(r#"{"conversationId":"c1","x":1}"#).is_err());
-    assert!(serde_json::from_str::<AgentTurnGateArgs>(
-        r#"{"requestId":"r1","callId":"c","answer":{"kind":"apply","apply":true}}"#
-    )
-    .is_err());
+    assert!(
+        serde_json::from_str::<AgentTurnGateArgs>(
+            r#"{"requestId":"r1","callId":"c","answer":{"kind":"apply","apply":true}}"#
+        )
+        .is_err()
+    );
 }

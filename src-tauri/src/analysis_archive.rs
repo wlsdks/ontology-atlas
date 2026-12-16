@@ -2,7 +2,7 @@
 //! replace a prior run, or use this command to write an ontology concept.
 
 use analysis_archive_format::{
-    is_record_file_name, is_uuid_v4, ARCHIVE_DIRECTORY, MAX_RECORD_BYTES,
+    ARCHIVE_DIRECTORY, MAX_RECORD_BYTES, is_record_file_name, is_uuid_v4,
 };
 use serde::Serialize;
 use std::fs;
@@ -459,18 +459,22 @@ mod tests {
     #[test]
     fn generated_name_and_envelope_are_required_before_any_write() {
         let (root, name, body) = fixture();
-        assert!(append_analysis_record(
-            root.to_string_lossy().to_string(),
-            format!("../{name}"),
-            body.clone()
-        )
-        .is_err());
-        assert!(append_analysis_record(
-            root.to_string_lossy().to_string(),
-            name,
-            body.replace("atlas-analysis/v1", "unknown")
-        )
-        .is_err());
+        assert!(
+            append_analysis_record(
+                root.to_string_lossy().to_string(),
+                format!("../{name}"),
+                body.clone()
+            )
+            .is_err()
+        );
+        assert!(
+            append_analysis_record(
+                root.to_string_lossy().to_string(),
+                name,
+                body.replace("atlas-analysis/v1", "unknown")
+            )
+            .is_err()
+        );
         assert!(!root.join(ARCHIVE_DIRECTORY).exists());
         fs::remove_dir_all(root).unwrap();
     }
@@ -484,12 +488,14 @@ mod tests {
         fs::create_dir_all(&outside).unwrap();
         fs::create_dir_all(root.join(".ontology-atlas")).unwrap();
         symlink(&outside, root.join(ARCHIVE_DIRECTORY)).unwrap();
-        assert!(append_analysis_record(
-            root.to_string_lossy().to_string(),
-            name.clone(),
-            body.clone()
-        )
-        .is_err());
+        assert!(
+            append_analysis_record(
+                root.to_string_lossy().to_string(),
+                name.clone(),
+                body.clone()
+            )
+            .is_err()
+        );
         fs::remove_file(root.join(ARCHIVE_DIRECTORY)).unwrap();
         fs::create_dir(root.join(ARCHIVE_DIRECTORY)).unwrap();
         let moved = root.join("original-analyses");

@@ -69,10 +69,12 @@ fn search_finds_prepared_passages_and_reports_coverage() {
     let stale = harness
         .vectors
         .search(&entry, &VectorSource::Builtin, text, 3, &[]);
-    assert!(stale
-        .hits
-        .iter()
-        .all(|hit| hit.path != "sources/note-001.md"));
+    assert!(
+        stale
+            .hits
+            .iter()
+            .all(|hit| hit.path != "sources/note-001.md")
+    );
     assert_eq!(stale.stale_dropped, 1);
     assert!(entry.wait_idle(WITHIN));
     cleanup(&root);

@@ -3,8 +3,8 @@
 
 use super::super::ordered_json::{self, Json};
 use super::{
-    invalid_response, read_answer, resent, vendor_error_message, NormalizedResponse,
-    NormalizedStop, NormalizedToolCall, TurnAssembly,
+    NormalizedResponse, NormalizedStop, NormalizedToolCall, TurnAssembly, invalid_response,
+    read_answer, resent, vendor_error_message,
 };
 use crate::llm::agent_turn::js_text::trim;
 

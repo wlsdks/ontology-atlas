@@ -4,8 +4,8 @@
 use super::golden_tests::{assert_all, assert_case, cases, departures, golden, text};
 use super::ordered_json::{self, Json};
 use super::provider::{
-    resent, Adapter, AgentTool, NormalizedResponse, Retry, Review, ToolResultPayload, TurnAssembly,
-    WireExchange,
+    Adapter, AgentTool, NormalizedResponse, Retry, Review, ToolResultPayload, TurnAssembly,
+    WireExchange, resent,
 };
 
 pub(super) fn catalog() -> Vec<AgentTool> {

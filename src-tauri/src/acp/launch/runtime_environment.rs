@@ -65,6 +65,52 @@ fn sanitized_runtime_environment(
     )
 }
 
+/// The test process's own variables that `runtime_id`'s cleared environment drops, those whose
+/// names are plain words: what an inherited API key would be, without writing to the
+/// environment. Left out: `PATH`, which is replaced, `set_by_the_command`, and what a shell
+/// sets itself.
+#[cfg(all(test, unix))]
+pub(crate) fn inherited_names_dropped_for(
+    runtime_id: &str,
+    set_by_the_command: &[&str],
+) -> Vec<String> {
+    const SET_BY_THE_SHELL: &[&str] = &["PWD", "OLDPWD", "SHLVL", "_"];
+    let names: Vec<String> = std::env::vars_os()
+        .filter(|(key, _)| {
+            key != "PATH"
+                && !set_by_the_command.iter().any(|name| key == *name)
+                && !SET_BY_THE_SHELL.iter().any(|name| key == *name)
+                && !runtime_environment_key_allowed(runtime_id, key)
+        })
+        .filter_map(|(key, _)| key.into_string().ok())
+        .filter(|key| {
+            key.chars()
+                .next()
+                .is_some_and(|first| !first.is_ascii_digit())
+                && key
+                    .chars()
+                    .all(|character| character.is_ascii_alphanumeric() || character == '_')
+        })
+        .collect();
+    assert!(
+        !names.is_empty(),
+        "the test process has a variable the session drops (cargo sets CARGO_*)"
+    );
+    names
+}
+
+/// A shell command that succeeds when any of `names` reached it in its environment. It reads
+/// the environment, not shell variables, which a shell may set itself under the same name.
+/// It first finds `PATH`, which every session has, and ends the script with status 3 when it
+/// cannot, so a missing `env` or `grep` fails the test instead of reading as "none passed".
+#[cfg(all(test, unix))]
+pub(crate) fn any_passed_on_in_shell(names: &[String]) -> String {
+    format!(
+        "{{ /usr/bin/env | /usr/bin/grep -q '^PATH=' || exit 3; /usr/bin/env | /usr/bin/grep -qE '^({})='; }}",
+        names.join("|")
+    )
+}
+
 /// Measured: both adapters start through npx under the snapshot's cutoff.
 const NPM_HARDENED_RUNTIMES: &[&str] = &["claude-acp", "codex-acp"];
 

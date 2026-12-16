@@ -53,10 +53,10 @@ pub(super) fn existing_file_hashes(
             };
             if file_type.is_dir() {
                 stack.push((entry.path(), relative));
-            } else if file_type.is_file() {
-                if let Ok(hash) = hash_path(&entry.path()) {
-                    existing.push((hash, relative));
-                }
+            } else if file_type.is_file()
+                && let Ok(hash) = hash_path(&entry.path())
+            {
+                existing.push((hash, relative));
             }
         }
     }

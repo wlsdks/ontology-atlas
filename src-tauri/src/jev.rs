@@ -3,9 +3,9 @@
 
 use crate::blocking::run_blocking;
 use crate::coded_error::coded;
-use crate::llm::http::{send_text, Call, Stop};
+use crate::llm::http::{Call, Stop, send_text};
 use crate::llm_audit::{self, AuditDraft, AuditOutcome, AuditScope};
-use crate::secrets::{is_cleared, keyring_failure, Step, CLEAR_FAILED};
+use crate::secrets::{CLEAR_FAILED, Step, is_cleared, keyring_failure};
 use keyring::Entry;
 use serde::Serialize;
 use serde_json::Value;
@@ -355,10 +355,12 @@ mod tests {
 
     #[test]
     fn rejects_unexpected_transfer_shapes() {
-        assert!(validate_payload(
-            r#"{"model":"jev-latest","state":{"claim":"a","evidence":"b"},"questions":{}}"#
-        )
-        .is_err());
+        assert!(
+            validate_payload(
+                r#"{"model":"jev-latest","state":{"claim":"a","evidence":"b"},"questions":{}}"#
+            )
+            .is_err()
+        );
         assert!(validate_payload(r#"{"model":"jev-latest","state":{"claim":"a","evidence":"b"},"questions":{},"url":"https://elsewhere"}"#).is_err());
         let other_model = SAMPLE_REQUEST.replace("jev-latest", "jev-other");
         assert!(validate_payload(other_model.trim()).is_err());
@@ -400,11 +402,13 @@ mod tests {
         let judgment = parse_answer(OK_ANSWER, "2026-09-25T00:00:00.000Z".into()).unwrap();
         assert_eq!(judgment.choice, "contradicted");
         assert_eq!(judgment.response_model, "jev-1.13.0");
-        assert!(parse_answer(
-            &OK_ANSWER.replace("\"choice\":\"contradicted\"", "\"choice\":\"maybe\""),
-            String::new()
-        )
-        .is_err());
+        assert!(
+            parse_answer(
+                &OK_ANSWER.replace("\"choice\":\"contradicted\"", "\"choice\":\"maybe\""),
+                String::new()
+            )
+            .is_err()
+        );
         assert!(parse_answer(&OK_ANSWER.replace("0.04", "0.40"), String::new()).is_err());
         assert!(parse_answer(r#"{"answers":{}}"#, String::new()).is_err());
     }
@@ -421,9 +425,10 @@ mod tests {
             assert!(reserved.contains("\"provider\":\"jev\""));
             assert!(!reserved.contains("\"outcome\""));
             assert_eq!(call.url, URL);
-            assert!(call
-                .headers
-                .contains(&("authorization".into(), "Bearer sample-secret".into())));
+            assert!(
+                call.headers
+                    .contains(&("authorization".into(), "Bearer sample-secret".into()))
+            );
             sent.set(true);
             Ok((200, OK_ANSWER.into()))
         })

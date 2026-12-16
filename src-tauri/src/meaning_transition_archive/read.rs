@@ -1,7 +1,7 @@
 use super::confined::read_confined;
 use super::envelope::{artifact_file_name, digest_hex, validate_digest, validate_record_file_name};
 use super::{
-    MeaningTransitionRootIdentity, ARTIFACT_DIRECTORY, ARTIFACT_LIMIT, DIRECTORY, RECORD_LIMIT,
+    ARTIFACT_DIRECTORY, ARTIFACT_LIMIT, DIRECTORY, MeaningTransitionRootIdentity, RECORD_LIMIT,
 };
 
 #[tauri::command(async)]
@@ -40,5 +40,4 @@ pub(crate) fn read_meaning_transition_artifact_text(
 }
 
 #[cfg(all(test, unix))]
-#[allow(clippy::unwrap_used, clippy::indexing_slicing, clippy::panic)]
 mod tests;

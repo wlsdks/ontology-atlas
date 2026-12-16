@@ -11,16 +11,16 @@ use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, LazyLock, Mutex, MutexGuard};
 
-use futures_util::future::{select, Either};
+use futures_util::future::{Either, select};
 use tauri::ipc::Channel;
 use tokio::sync::oneshot;
 
 use super::ordered_json;
-use super::outbound::{provider_word, Keychain, Keys, LoggedOutbound, Network, Transport};
+use super::outbound::{Keychain, Keys, LoggedOutbound, Network, Transport, provider_word};
 use super::protocol::{
     AgentTurnEvent, AgentTurnEventBody, AgentTurnRequest, GateAnswer, ProviderName, TurnErrorCode,
 };
-use super::rounds::{run_turn, Gate, Ports, Sink, StopFlag};
+use super::rounds::{Gate, Ports, Sink, StopFlag, run_turn};
 use super::server_tools::BridgeServer;
 use super::tool_branches::GateQuestion;
 use crate::coded_error::coded;
@@ -99,10 +99,10 @@ impl TurnControl {
         let (sender, receiver) = oneshot::channel();
         *lock(&self.send_stop) = Some(sender);
         // `halt` sets the flag before it takes the sender, so one of the two fires it.
-        if self.is_halted() {
-            if let Some(sender) = lock(&self.send_stop).take() {
-                let _ = sender.send(());
-            }
+        if self.is_halted()
+            && let Some(sender) = lock(&self.send_stop).take()
+        {
+            let _ = sender.send(());
         }
         receiver
     }
@@ -133,11 +133,11 @@ impl TurnControl {
                 *slot = GateSlot::default();
                 return None;
             }
-            if slot.waiting.as_deref() == Some(call_id) {
-                if let Some(answer) = slot.answer.take() {
-                    slot.waiting = None;
-                    return Some(answer);
-                }
+            if slot.waiting.as_deref() == Some(call_id)
+                && let Some(answer) = slot.answer.take()
+            {
+                slot.waiting = None;
+                return Some(answer);
             }
             slot = self
                 .gate_changed

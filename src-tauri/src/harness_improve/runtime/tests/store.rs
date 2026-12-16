@@ -237,9 +237,11 @@ fn a_row_from_before_the_two_kinds_is_read_once_more() {
     // Its first line once to place it in this repository, then the whole file.
     assert_eq!(opened(&world, before), 2, "the old row is read again");
     assert_eq!(figure_of(&world, 1, Kind::WaitTurns), Some(11.0));
-    assert!(world.store().ledger(&world.key()).sessions[0]
-        .long_commands
-        .is_some());
+    assert!(
+        world.store().ledger(&world.key()).sessions[0]
+            .long_commands
+            .is_some()
+    );
 
     let before = world.fs.opened().len();
     world.clock.advance(MINUTE_MS);

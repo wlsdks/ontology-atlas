@@ -14,7 +14,7 @@ use super::super::parse::is_id;
 use super::super::plain_text::PlainText;
 use super::records::read_record;
 use super::steps::{ToolUseStep, ToolUseSteps};
-use super::tail::{read_small, read_within, Appended, Cursor};
+use super::tail::{Appended, Cursor, read_small, read_within};
 use super::worktree_of;
 
 const META_MAX_BYTES: u64 = 64 * 1024;

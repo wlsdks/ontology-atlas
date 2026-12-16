@@ -6,16 +6,16 @@ use super::super::analysis::raise;
 use super::super::analysis::verdict::starting_point_for_keep;
 use super::super::contract::{
     CheckInterval, DismissMode, ImproveSettings, Judgment, KeepWrite, KeptRow, Kind, LedgerKeep,
-    Reason, Retention, Status, Verdict, WriteError, WAIT_RULE,
+    Reason, Retention, Status, Verdict, WAIT_RULE, WriteError,
 };
 use super::super::memory::folders::folder_path;
 use super::super::memory::writes::Undone;
-use super::check::{chosen_folder, prune, run_check, CheckEnd, FolderIndex};
+use super::check::{CheckEnd, FolderIndex, chosen_folder, prune, run_check};
 use super::env::random_bytes;
 use super::schedule::Trigger;
-use super::store::{repo_key, PendingKeep, RepoState};
+use super::store::{PendingKeep, RepoState, repo_key};
 use super::view::{row_for, shown_proposals};
-use super::{clear_progress, progress, Runtime};
+use super::{Runtime, clear_progress, progress};
 use crate::lower_hex::lower_hex;
 use std::io;
 use std::path::Path;

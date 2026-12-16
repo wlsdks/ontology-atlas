@@ -17,8 +17,7 @@ fn fake_sleeper() {
 }
 
 fn temp_dir(label: &str) -> crate::test_folder::TestFolder {
-    let dir = crate::test_folder::TestFolder::canonical(&format!("agent-tools-{label}"));
-    dir
+    crate::test_folder::TestFolder::canonical(&format!("agent-tools-{label}"))
 }
 
 /// In a vault, the replies the fake server gives its calls in order, instead of its echo:
@@ -120,7 +119,7 @@ fn fake_mcp_server() {
                 }
                 if request.pointer("/params/arguments/sleeper") == Some(&json!(true)) {
                     // Left running on purpose: it must outlive this server, and ends by itself.
-                    #[allow(clippy::zombie_processes)]
+                    #[expect(clippy::zombie_processes, reason = "it must outlive this server")]
                     std::process::Command::new(std::env::current_exe().unwrap())
                         .args([SLEEPER_TEST, "--exact", "--nocapture", "--test-threads=1"])
                         .env("ATLAS_FAKE_SLEEPER", "1")
@@ -375,9 +374,11 @@ fn a_long_reply_is_cut_and_the_cut_is_said() {
             json!({"padding": 9000}),
         )
         .unwrap();
-    assert!(reply
-        .text
-        .contains(&format!("cut this reply at {REPLY_CHAR_CAP}")));
+    assert!(
+        reply
+            .text
+            .contains(&format!("cut this reply at {REPLY_CHAR_CAP}"))
+    );
     assert!(reply.text.chars().count() < REPLY_CHAR_CAP + 200);
     conversations.close("main", "c1");
 }

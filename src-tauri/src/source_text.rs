@@ -3,9 +3,9 @@
 //! through the same granted-root and containment checks as `vault::read`.
 
 use raw_source_text::{
+    SourceFile, SourceFormat, SourceOutline, SourcePassage, SourceReply, UnitsError, WholeSource,
     read_source_outline as outline_of, read_source_passage as passage_of,
-    read_whole_source as units_of, refuse_past_limit, reply_for, SourceFile, SourceFormat,
-    SourceOutline, SourcePassage, SourceReply, UnitsError, WholeSource,
+    read_whole_source as units_of, refuse_past_limit, reply_for,
 };
 
 use crate::blocking::run_blocking;
@@ -109,7 +109,7 @@ fn read_version(root_path: &str, relative_path: &str) -> Result<SourceVersion, S
 
 #[cfg(test)]
 mod tests {
-    use serde_json::{json, Value};
+    use serde_json::{Value, json};
 
     use raw_source_text::SOURCE_MAX_BYTES;
 

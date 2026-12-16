@@ -1,16 +1,16 @@
 //! One pass: take the turn, make the model ready, list the folder, plan, and prepare batch by
 //! batch, while a ticker reports progress.
 
-use super::super::failure::{failure_detail, During, ModelFailedDetail, ModelStep};
-use super::super::models::{builtin_model, model_name, readable_model, Builtin, SourceModel};
+use super::super::failure::{During, ModelFailedDetail, ModelStep, failure_detail};
+use super::super::models::{Builtin, SourceModel, builtin_model, model_name, readable_model};
 use super::super::types::{VectorFailure, VectorSource};
-use super::super::{lock, Vectors};
+use super::super::{Vectors, lock};
 use super::{Ended, Entry, Pass, Run, Stage};
 use crate::llm::embed::builtin::{Progress, Stage as ModelStage};
 use crate::llm::embed::{BuildPlan, EmbedError, RunEnd};
 use std::cell::Cell;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 use vault_index::vectors::{Model, PrepareError};
 
@@ -130,7 +130,7 @@ impl Vectors {
                             return Err(Ended::Failed(
                                 VectorFailure::ModelMissing,
                                 "vectors-dimensions-unknown".into(),
-                            ))
+                            ));
                         }
                         Err(error) => return Err(failed(&error, during)),
                     },

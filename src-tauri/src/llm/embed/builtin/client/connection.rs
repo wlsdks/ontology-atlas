@@ -1,17 +1,17 @@
 // One worker and the thread reading its answers, and the one-shot workers that
 // convert and check a download.
 
-use super::process::{reap, Launch, Process};
 use super::Limits;
+use super::process::{Launch, Process, reap};
+use crate::llm::embed::EmbedError;
 use crate::llm::embed::builtin::protocol::{
-    decode_answer, encode_request, read_frame, write_frame, Answer, FrameError, Reply, Request,
-    MAX_ANSWER_BYTES, PROTOCOL,
+    Answer, FrameError, MAX_ANSWER_BYTES, PROTOCOL, Reply, Request, decode_answer, encode_request,
+    read_frame, write_frame,
 };
 use crate::llm::embed::response::check_vectors;
-use crate::llm::embed::EmbedError;
 use std::io::Write;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{mpsc, Arc, Mutex};
+use std::sync::{Arc, Mutex, mpsc};
 use std::time::{Duration, Instant};
 
 const POLL: Duration = Duration::from_millis(20);

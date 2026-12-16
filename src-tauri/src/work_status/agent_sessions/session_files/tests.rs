@@ -3,16 +3,16 @@ use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
-use super::super::parse::{parse_sessions, ListedSession};
-use super::super::plain_text::{PlainText, MODEL_MAX_CHARS};
-use super::super::{joined, rows, targets, SessionRow};
+use super::super::parse::{ListedSession, parse_sessions};
+use super::super::plain_text::{MODEL_MAX_CHARS, PlainText};
+use super::super::{SessionRow, joined, rows, targets};
+use super::Follower;
 use super::homes::folder_name;
 use super::records::read_record;
-use super::steps::{ToolUseSteps, STEP_COUNT_CAP, STEP_MS};
-use super::tail::{opened, read_appended, read_within, Cursor, READ_CAP_BYTES};
-use super::Follower;
+use super::steps::{STEP_COUNT_CAP, STEP_MS, ToolUseSteps};
+use super::tail::{Cursor, READ_CAP_BYTES, opened, read_appended, read_within};
 
 const PLANTED: &str = "ATLAS_PLANTED_7f3c";
 const SESSION_ID: &str = "5e551d0f-0b7a-4c1e-9e6d-sessionid";
@@ -94,7 +94,9 @@ fn quoted_end(cwd: &Path, at_ms: i64, id: &str) -> String {
 }
 
 fn notification(id: &str, status: &str) -> String {
-    format!("<task-notification>\n<task-id>{id}</task-id>\n<status>{status}</status>\n<summary>{PLANTED}</summary>\n</task-notification>")
+    format!(
+        "<task-notification>\n<task-id>{id}</task-id>\n<status>{status}</status>\n<summary>{PLANTED}</summary>\n</task-notification>"
+    )
 }
 
 struct Scratch(crate::test_folder::TestFolder);
@@ -355,9 +357,11 @@ fn the_planted_cases_read_as_measured() {
     // G's home holds a session file of the same name: it is read for its `cwd` and refused, and
     // nothing of its subagents is opened.
     let (paths, _) = opened::take();
-    assert!(paths
-        .iter()
-        .all(|path| !path.starts_with(&plants.other_subagents)));
+    assert!(
+        paths
+            .iter()
+            .all(|path| !path.starts_with(&plants.other_subagents))
+    );
 }
 
 #[test]
@@ -701,7 +705,7 @@ fn a_meta_that_is_a_link_is_not_followed() {
 /// worktree, so its session joins no row and none of its files is opened.
 #[test]
 fn a_session_under_atlas_own_acp_agent_has_no_file_opened() {
-    use crate::work_status::agent_processes::{credit_to_agents, AgentTool, ProcessFacts};
+    use crate::work_status::agent_processes::{AgentTool, ProcessFacts, credit_to_agents};
     let plants = plant("hosted");
     let fact = |pid, parent, tool| ProcessFacts {
         pid,

@@ -2,11 +2,11 @@
 //! criteria 2, 3 and 5): session files built line by line, read by the real reader, and rows
 //! compared across files by the overlap sweep.
 
-use super::{figure, key, row, SALT, T0};
+use super::{SALT, T0, figure, key, row};
 use crate::harness_improve::analysis::overlap::apply;
 use crate::harness_improve::analysis::raise::{dismiss, shown};
 use crate::harness_improve::analysis::reader::read_from;
-use crate::harness_improve::analysis::{findings, DAY_MS, MAX_LONG_COMMANDS};
+use crate::harness_improve::analysis::{DAY_MS, MAX_LONG_COMMANDS, findings};
 use crate::harness_improve::contract::{
     DismissMode, Dismissed, Findings, FindingsInput, Kind, KindFigure, SessionFile, SessionRow,
 };
@@ -546,10 +546,12 @@ fn overlap_raises_from_two_minutes_in_two_sessions_with_peak_and_evidence() {
     assert_eq!(proposal.problem.peak, Some(3));
     assert_eq!(proposal.problem.minutes, Some(6.0));
     assert_eq!(proposal.cost.minutes, Some(6.0));
-    assert!(proposal
-        .evidence
-        .iter()
-        .all(|row| row.at_once == Some(3) && row.figure == 3.0));
+    assert!(
+        proposal
+            .evidence
+            .iter()
+            .all(|row| row.at_once == Some(3) && row.figure == 3.0)
+    );
 
     assert!(
         check_swept(rows[..1].to_vec(), NOW).proposals.is_empty(),

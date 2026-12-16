@@ -236,9 +236,11 @@ fn stop_and_delete_answer_what_the_person_did_while_a_batch_is_in_flight() {
     assert!(entry.wait_idle(WITHIN));
     let after = &harness.events.all()[from..];
     assert!(!after.is_empty());
-    assert!(after
-        .iter()
-        .all(|(_, status)| *status == VectorStatus::of_phase(VectorPhase::NotSetUp)));
+    assert!(
+        after
+            .iter()
+            .all(|(_, status)| *status == VectorStatus::of_phase(VectorPhase::NotSetUp))
+    );
     assert_eq!(vault_index::vectors::store_model(&root).unwrap(), None);
     cleanup(&root);
 }
@@ -254,9 +256,11 @@ fn deleting_the_model_stops_a_folder_waiting_to_start_before_it_touches_the_mode
     harness
         .vectors
         .prepare(&queued, VectorSource::Builtin, true);
-    assert!(harness
-        .events
-        .wait_for(|status| status.phase == VectorPhase::WaitingTurn));
+    assert!(
+        harness
+            .events
+            .wait_for(|status| status.phase == VectorPhase::WaitingTurn)
+    );
 
     harness.vectors.delete_model().unwrap();
     assert!(busy.wait_idle(WITHIN) && queued.wait_idle(WITHIN));
@@ -413,9 +417,11 @@ fn events_keep_the_spelling_a_folder_was_first_opened_with() {
     prepare_and_wait(&harness, &again, VectorSource::Builtin);
     let events = harness.events.all();
     assert!(!events.is_empty());
-    assert!(events
-        .iter()
-        .all(|(root_path, _)| root_path == "first-spelling"));
+    assert!(
+        events
+            .iter()
+            .all(|(root_path, _)| root_path == "first-spelling")
+    );
     cleanup(&root);
 }
 

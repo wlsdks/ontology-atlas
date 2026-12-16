@@ -4,16 +4,16 @@
 
 use super::infer::{Encoder, Runtime};
 use super::protocol::{
-    decode_request, encode_reply, encode_vectors, read_frame, write_frame, Reply, Request,
-    MAX_REQUEST_BYTES, PROTOCOL,
+    MAX_REQUEST_BYTES, PROTOCOL, Reply, Request, decode_request, encode_reply, encode_vectors,
+    read_frame, write_frame,
 };
 use super::reference::check_conversion;
-use super::{load_from_store, pins, ModelStore};
-use crate::llm::embed::{check_passages, EmbedError, MAX_BATCH_BYTES, MAX_BATCH_PASSAGES};
+use super::{ModelStore, load_from_store, pins};
+use crate::llm::embed::{EmbedError, MAX_BATCH_BYTES, MAX_BATCH_PASSAGES, check_passages};
 use std::cell::Cell;
 use std::io::{Read, Write};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{mpsc, Arc, Mutex};
+use std::sync::{Arc, Mutex, mpsc};
 use std::time::Duration;
 
 pub(crate) const WORKER_FLAG: &str = "--embed-worker";

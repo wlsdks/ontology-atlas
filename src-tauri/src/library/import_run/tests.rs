@@ -5,9 +5,9 @@ use crate::library::fixture_folder::{
 use crate::library::import_destination::SOURCES_DIR;
 use crate::library::source_import::import_source_files;
 #[cfg(unix)]
-use crate::library::source_import::{import_sources, ImportControl};
+use crate::library::source_import::{ImportControl, import_sources};
 #[cfg(unix)]
-use crate::library::source_offer::{remember_source_offer, SourceOffer};
+use crate::library::source_offer::{SourceOffer, remember_source_offer};
 use std::fs;
 use std::path::PathBuf;
 

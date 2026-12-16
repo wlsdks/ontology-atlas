@@ -40,9 +40,11 @@ fn a_folder_quit_mid_job_continues_by_itself_after_the_quiet_wait() {
     assert_eq!(status(&harness, &entry).phase, VectorPhase::Ready);
     let events = harness.events.all();
     assert!(events.iter().all(|(_, status)| !status.updating));
-    assert!(events
-        .iter()
-        .any(|(_, status)| { status.phase == VectorPhase::Preparing && status.files_total == 70 }));
+    assert!(
+        events.iter().any(|(_, status)| {
+            status.phase == VectorPhase::Preparing && status.files_total == 70
+        })
+    );
     cleanup(&root);
 }
 

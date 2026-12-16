@@ -14,13 +14,13 @@ mod tests;
 
 use crate::harness_improve::contract::SystemConfigFs;
 use crate::harness_source::authorized_source_root;
-use open::{read_settings_below, OpenFailure};
+use open::{OpenFailure, read_settings_below};
 use parse::{
-    inline_hook_events, parse_claude_settings, parse_codex_hooks, PermissionCounts, ScopeHook,
+    PermissionCounts, ScopeHook, inline_hook_events, parse_claude_settings, parse_codex_hooks,
 };
-use paths::{display_path, local_checkout, scope_locations, system_base, Base, Format, Location};
+use paths::{Base, Format, Location, display_path, local_checkout, scope_locations, system_base};
 use paths::{Platform, Scope, Tool};
-use picked::{held_files, hold_picked, picked_id, PickOutcome, PickedFile};
+use picked::{PickOutcome, PickedFile, held_files, hold_picked, picked_id};
 use serde::Serialize;
 use std::path::{Path, PathBuf};
 

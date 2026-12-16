@@ -8,7 +8,7 @@ use ts_rs::{Config, TS};
 
 use super::protocol::{OpenVaultError, OpenVaultIdentity, RequestKind, RequestStamp};
 use super::search::{
-    SearchEvidence, SearchField, SearchReply, SearchRequest, SearchRow, SEARCH_LIMIT_MAX,
+    SEARCH_LIMIT_MAX, SearchEvidence, SearchField, SearchReply, SearchRequest, SearchRow,
 };
 use super::snapshot::{GraphSnapshot, NodeKind, RelationKind, SNAPSHOT_FORMAT_VERSION};
 

@@ -113,10 +113,10 @@ pub(super) fn hold_picked(
     let Ok(canonical) = fs::canonicalize(picked) else {
         return refused(PickRefusal::Unreadable, picked, None);
     };
-    if let Some(repository) = enclosing_work_tree(&canonical) {
-        if !is_own_settings_file(repository, &canonical) {
-            return refused(PickRefusal::InRepository, &canonical, Some(repository));
-        }
+    if let Some(repository) = enclosing_work_tree(&canonical)
+        && !is_own_settings_file(repository, &canonical)
+    {
+        return refused(PickRefusal::InRepository, &canonical, Some(repository));
     }
     let path = canonical.to_string_lossy().into_owned();
     if listed.contains(&canonical) || held.iter().any(|file| file.path == canonical) {
