@@ -49,6 +49,32 @@ fn note(slug: &str, kind: &str, body: &str, children: &[&str]) -> String {
     format!("---\nslug: {slug}\nkind: {kind}{list}\n---\n{body}\n")
 }
 
+/// A step of the table as its file: [`note`], with the children as a block list when `list` is
+/// `block`, CRLF line endings when `lineEnd` is `crlf`, and a byte-order mark when `bom` is true.
+fn step_text(slug: &str, kind: &str, step: &Value) -> String {
+    let children = strings(&step["children"]);
+    let body = step["body"].as_str().unwrap();
+    let mut text = if step["list"] == "block" && !children.is_empty() {
+        let items: Vec<String> = children
+            .iter()
+            .map(|child| format!("  - {child}"))
+            .collect();
+        format!(
+            "---\nslug: {slug}\nkind: {kind}\ncapabilities:\n{}\n---\n{body}\n",
+            items.join("\n")
+        )
+    } else {
+        note(slug, kind, body, &children)
+    };
+    if step["lineEnd"] == "crlf" {
+        text = text.replace('\n', "\r\n");
+    }
+    if step["bom"] == true {
+        text.insert(0, '\u{feff}');
+    }
+    text
+}
+
 fn strings(value: &Value) -> Vec<&str> {
     value
         .as_array()
@@ -76,13 +102,7 @@ fn replayed(label: &str, slug: &str, kind: &str, timeline: &[Value]) -> TestFold
     std::fs::create_dir_all(root.join(&file).parent().unwrap()).unwrap();
     for step in timeline {
         let day = step["day"].as_i64().unwrap();
-        let text = note(
-            slug,
-            kind,
-            step["body"].as_str().unwrap(),
-            &strings(&step["children"]),
-        );
-        std::fs::write(root.join(&file), text).unwrap();
+        std::fs::write(root.join(&file), step_text(slug, kind, step)).unwrap();
         git(&root, day, &["add", "--", &file]);
         git(
             &root,
@@ -98,45 +118,54 @@ fn asked(root: &TestFolder, slug: &str) -> SummaryFreshnessAnswer {
     summary_freshness(root.to_string_lossy().to_string(), vec![slug.to_string()]).unwrap()
 }
 
+/// How the command's answer for one case differs from the verdict the table records, if it does.
+fn difference_from_record(case: &Value, answer: &SummaryFreshnessAnswer) -> Option<String> {
+    if !answer.checked || !answer.unavailable.is_empty() {
+        return Some(format!("not judged: {answer:?}"));
+    }
+    let recorded = &case["verdict"];
+    if recorded.is_null() {
+        return (!answer.verdicts.is_empty())
+            .then(|| format!("no verdict, got {:?}", answer.verdicts));
+    }
+    let [verdict] = answer.verdicts.as_slice() else {
+        return Some(format!("one verdict, got {:?}", answer.verdicts));
+    };
+    let timeline = case["timeline"].as_array().unwrap();
+    let mut members = strings(&timeline.last().unwrap()["children"]);
+    members.dedup();
+    let expected = (
+        recorded["slug"].as_str().unwrap(),
+        recorded["behindByMs"].as_i64().unwrap(),
+        days_behind(verdict.behind_by_ms),
+        members.len(),
+    );
+    let got = (
+        verdict.slug.as_str(),
+        verdict.behind_by_ms,
+        verdict.days_behind,
+        verdict.child_count,
+    );
+    (got != expected).then(|| format!("expected {expected:?}, got {got:?}"))
+}
+
 #[test]
 fn every_recorded_summary_freshness_case_is_judged_as_recorded() {
     let table = table();
     let slug = table["slug"].as_str().unwrap();
+    let mut differences = Vec::new();
     for (index, case) in table["cases"].as_array().unwrap().iter().enumerate() {
-        let name = case["name"].as_str().unwrap();
-        let timeline = case["timeline"].as_array().unwrap();
         let root = replayed(
             &format!("summary-freshness-case-{index}"),
             slug,
             case["kind"].as_str().unwrap(),
-            timeline,
+            case["timeline"].as_array().unwrap(),
         );
-        let answer = asked(&root, slug);
-        assert!(answer.checked, "{name}: checked");
-        assert!(answer.unavailable.is_empty(), "{name}: read");
-        let recorded = &case["verdict"];
-        if recorded.is_null() {
-            assert!(answer.verdicts.is_empty(), "{name}: {:?}", answer.verdicts);
-            continue;
+        if let Some(difference) = difference_from_record(case, &asked(&root, slug)) {
+            differences.push(format!("{}: {difference}", case["name"].as_str().unwrap()));
         }
-        let [verdict] = answer.verdicts.as_slice() else {
-            panic!("{name}: one verdict, got {:?}", answer.verdicts);
-        };
-        assert_eq!(verdict.slug, recorded["slug"].as_str().unwrap(), "{name}");
-        assert_eq!(
-            verdict.behind_by_ms,
-            recorded["behindByMs"].as_i64().unwrap(),
-            "{name}"
-        );
-        assert_eq!(
-            verdict.days_behind,
-            days_behind(verdict.behind_by_ms),
-            "{name}"
-        );
-        let mut members = strings(&timeline.last().unwrap()["children"]);
-        members.dedup();
-        assert_eq!(verdict.child_count, members.len(), "{name}");
     }
+    assert!(differences.is_empty(), "{differences:#?}");
 }
 
 /// The page judged a summary by its newest commit alone; this rule reads the kind and members

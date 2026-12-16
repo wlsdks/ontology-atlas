@@ -3,12 +3,16 @@
 //! Only those two things are kept, each as a SHA-256, so two clocks can be told apart: the day the
 //! description was last written and the day its membership last changed.
 
+use std::borrow::Cow;
 use std::cmp::Ordering;
 use std::collections::HashMap;
 
 use hardened_git::{BlobAt, RepoPath, Repository};
 use sha2::{Digest, Sha256};
 use vault_document::frontmatter::Frontmatter;
+use vault_document::{Document, RawShape};
+
+const BYTE_ORDER_MARK: char = '\u{feff}';
 
 /// The keys through which a parent holds what is below it.
 pub const CONTAINMENT_KEYS: [&str; 4] = ["contains", "capabilities", "elements", "domains"];
@@ -75,37 +79,21 @@ pub(crate) fn membership_hash(members: &[String]) -> [u8; 32] {
     hash.finalize().into()
 }
 
-/// A past revision split by lines and without a YAML parser: an old revision may predate the
-/// schema, and a strict parse would take the whole advisory down. The frontmatter is what lies
-/// between the opening `---` line and the next line that starts with `---`.
+/// A past revision split by lines, for a file in which the vault reader finds no frontmatter: an
+/// old revision may predate the schema. The frontmatter is what lies between the opening `---`
+/// line and the next line that starts with `---`; `text` has LF line endings.
 fn split_revision(text: &str) -> (&str, &str) {
-    let Some(rest) = text
-        .strip_prefix("---\r\n")
-        .or_else(|| text.strip_prefix("---\n"))
-    else {
+    let Some(rest) = text.strip_prefix("---\n") else {
         return ("", text);
     };
-    let mut at = 0;
-    while at < rest.len() {
-        let here = rest.get(at..).unwrap_or_default();
-        let closing_width = if here.starts_with("\r\n---") {
-            Some("\r\n---".len())
-        } else if here.starts_with("\n---") {
-            Some("\n---".len())
-        } else {
-            None
-        };
-        if let Some(width) = closing_width {
-            let after = here.get(width..).unwrap_or_default();
-            let body = after
-                .strip_prefix("\r\n")
-                .or_else(|| after.strip_prefix('\n'))
-                .unwrap_or(after);
-            return (rest.get(..at).unwrap_or_default(), body);
-        }
-        at += here.chars().next().map_or(1, char::len_utf8);
-    }
-    ("", text)
+    let Some(closing) = rest.find("\n---") else {
+        return ("", text);
+    };
+    let after = rest.get(closing + "\n---".len()..).unwrap_or_default();
+    (
+        rest.get(..closing).unwrap_or_default(),
+        after.strip_prefix('\n').unwrap_or(after),
+    )
 }
 
 fn is_line_break(character: char) -> bool {
@@ -140,12 +128,29 @@ fn inline_members(frontmatter: &str, key: &str) -> Vec<String> {
 }
 
 /// The revision `text` is, or `None` when it lists more than [`MAX_REVISION_MEMBERS`] members.
+/// It is read as the vault reads the note on disk, without its byte-order mark and with LF line
+/// endings, so a block list or a change of line endings alone reads as it does there. A key the
+/// reader does not take as a list, and a file in which it finds no frontmatter, are read by the
+/// inline scan, so an old revision the reader would refuse still gives its members.
 fn revision_of(changed_at: String, text: &str) -> Option<Revision> {
-    let (frontmatter, body) = split_revision(text);
+    let text = text
+        .strip_prefix(BYTE_ORDER_MARK)
+        .unwrap_or(text)
+        .replace("\r\n", "\n");
+    let document = Document::from_text(&text);
+    let (scanned_frontmatter, scanned_body) = split_revision(&text);
     let mut members: Vec<String> = Vec::new();
     for key in CONTAINMENT_KEYS {
-        for member in inline_members(frontmatter, key) {
-            let member = answer_format::whitespace::trim(&member);
+        let scanned;
+        let listed = match document.frontmatter().list(key) {
+            Some(listed) => listed,
+            None => {
+                scanned = inline_members(scanned_frontmatter, key);
+                scanned.as_slice()
+            }
+        };
+        for member in listed {
+            let member = answer_format::whitespace::trim(member);
             if !member.is_empty() {
                 members.push(member.to_string());
             }
@@ -154,6 +159,11 @@ fn revision_of(changed_at: String, text: &str) -> Option<Revision> {
             return None;
         }
     }
+    let body = if document.shape() == RawShape::Framed {
+        document.body()
+    } else {
+        Cow::Borrowed(scanned_body)
+    };
     Some(Revision {
         changed_at,
         body: Sha256::digest(body.as_bytes()).into(),
@@ -350,9 +360,23 @@ mod tests {
     }
 
     #[test]
-    fn a_block_list_is_not_read_as_members_and_a_file_without_frontmatter_is_all_body() {
-        let block = revision("---\ncapabilities:\n  - a\n---\nBody\n");
-        assert_eq!(block.membership, members_hash(&[]));
+    fn a_block_list_a_byte_order_mark_and_crlf_read_as_the_vault_reads_them() {
+        let inline = revision("---\nkind: domain\ncapabilities: [a, b]\n---\nBody\n");
+        let block = revision("---\nkind: domain\ncapabilities:\n  - b\n  - a\n---\nBody\n");
+        let marked = revision("\u{feff}---\nkind: domain\ncapabilities: [a, b]\n---\nBody\n");
+        let crlf = revision("---\r\nkind: domain\r\ncapabilities: [a, b]\r\n---\r\nBody\r\n");
+        assert_eq!(block, inline, "the same members written as a block list");
+        assert_eq!(marked, inline, "a byte-order mark hides no frontmatter");
+        assert_eq!(crlf, inline, "line endings alone change no clock");
+    }
+
+    #[test]
+    fn what_the_reader_does_not_take_as_a_list_is_read_inline_and_a_file_without_frontmatter_is_all_body()
+     {
+        let commented = revision("---\ncapabilities: [a, b] # two\n---\nBody\n");
+        assert_eq!(commented.membership, members_hash(&["a", "b"]));
+        let unfenced = revision("---\ncapabilities: [a, b]\n----\nBody\n");
+        assert_eq!(unfenced.membership, members_hash(&["a", "b"]));
         let plain = revision("Just text\n");
         assert_eq!(
             plain.body.as_slice(),
