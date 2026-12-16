@@ -255,6 +255,40 @@ describe('tauri vault handle', () => {
     expect(disk.text).toBe("# The agent's second edit");
   });
 
+  it('checks a save against the version it started from, not a read another view made since', async () => {
+    const disk = { text: '# Note', lastModified: 1000 };
+    installInvoke(({ command, args }) => {
+      if (command === 'vault_path_exists') return true;
+      if (command === 'read_vault_text_file') return { ...disk };
+      if (command === 'write_vault_text_file') {
+        if (args?.expectedText !== disk.text) {
+          throw `Vault conflict: "note.md" was modified externally (changed on disk) between read and write. expectedMtime=null currentMtime=${disk.lastModified}.`;
+        }
+        disk.text = String(args?.content);
+        return undefined;
+      }
+      throw new Error(`unexpected command: ${command}`);
+    });
+    const file = await createTauriVaultHandle('/vault').getFileHandle('note.md');
+    await file.getFile();
+
+    const save = await file.createWritable();
+    disk.text = "# The agent's edit";
+    // Another view reads the shared handle while the save is being written.
+    await file.getFile();
+    await save.write('# Mine');
+    await expect(save.close()).rejects.toBeInstanceOf(ChangedOnDiskError);
+    expect(disk.text).toBe("# The agent's edit");
+
+    const first = await file.createWritable();
+    const second = await file.createWritable();
+    await first.write('# First');
+    await second.write('# Second');
+    await first.close();
+    await expect(second.close()).rejects.toBeInstanceOf(ChangedOnDiskError);
+    expect(disk.text).toBe('# First');
+  });
+
   it('checks a save after a byte read by the exact text, or by the time when the bytes are not UTF-8', async () => {
     const stamped = (bytes: number[], lastModified: number) => {
       const buffer = new Uint8Array([0, 0, 0, 0, 0, 0, 0, 0, ...bytes]);

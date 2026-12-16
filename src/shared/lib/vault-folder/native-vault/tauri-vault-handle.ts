@@ -65,12 +65,15 @@ class TauriWritableFileStream {
   private readonly relativePath: string;
   private readonly invoke: TauriInvoke;
   private readonly file: TauriFileHandle;
+  /** The version this save was started from, fixed before any other view's read can change it. */
+  private readonly base: KnownVersion | null;
 
   constructor(rootPath: string, relativePath: string, invoke: TauriInvoke, file: TauriFileHandle) {
     this.rootPath = rootPath;
     this.relativePath = relativePath;
     this.invoke = invoke;
     this.file = file;
+    this.base = file.knownVersion();
   }
 
   async write(chunk: WritableChunk): Promise<void> {
@@ -78,12 +81,13 @@ class TauriWritableFileStream {
   }
 
   /**
-   * The save carries the text of this handle's latest read or save, whichever came last, and Rust
+   * The save carries the text of the handle's latest read or save when this save started, and Rust
    * refuses it when the file's bytes at the moment of the rename are not that text's: a writer's
    * own check before it writes cannot see a write that lands in between, a second save without a
    * read between would otherwise erase an edit made after the first, and an edit inside the
-   * clock's grain keeps the file's time. A refusal throws `ChangedOnDiskError` and keeps the
-   * version, so only a new read lets the save through.
+   * clock's grain keeps the file's time. A read another view makes of the shared handle meanwhile
+   * is not this save's base, nor is a concurrent save's text. A refusal throws
+   * `ChangedOnDiskError` and keeps the version, so only a new read lets the next save through.
    */
   async close(): Promise<void> {
     try {
@@ -91,7 +95,7 @@ class TauriWritableFileStream {
         rootPath: this.rootPath,
         relativePath: this.relativePath,
         content: this.content,
-        ...expectationOf(this.file.knownVersion()),
+        ...expectationOf(this.base),
       });
     } catch (error) {
       throw changedOnDiskErrorOf(error, this.relativePath) ?? error;
