@@ -1,0 +1,338 @@
+//! Commit dates of paths, kept while the history they were read from stands.
+//!
+//! Dating is one `git log` per 512 paths, over as many as 3,000 commits. It reads committed history
+//! only, so a date holds until [`HistoryState`] changes: the MCP server's rule
+//! (`crates/vault-validation/src/kept_history.rs`). Dates are kept per path and not per request,
+//! because the page asks for new paths alone. Nothing read while history moved is kept.
+
+use std::collections::HashMap;
+use std::hash::{BuildHasher, RandomState};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+
+use confined_files::FileStamp;
+use hardened_git::{CommitId, GitReadError, GitRunError, HistoryState, RepoPath, Repository};
+use source_scan::{Dating, DatingCommit, MAX_DATED_PATHS, WantedPath};
+
+#[cfg(test)]
+mod tests;
+
+/// Paths kept in all repositories together.
+pub(super) const MAX_KEPT_PATHS: usize = 100_000;
+/// What the kept paths and commits hold together: a page may send names of any length.
+const MAX_KEPT_BYTES: usize = 32 * 1024 * 1024;
+/// Repositories kept, the last few asked: a session opens one or two.
+const MAX_KEPT_REPOSITORIES: usize = 4;
+/// `git log` runs at once, so a first read of a large folder leaves cores for the screen.
+const WALK_THREADS: usize = 4;
+
+/// One walk over history for at most [`MAX_DATED_PATHS`] paths, as `source_scan::date_paths` does it.
+pub(super) type Walk<'a> = &'a (
+        dyn Fn(&Repository, &[WantedPath]) -> Result<Vec<Option<DatingCommit>>, GitReadError> + Sync
+    );
+
+/// `None` is an answer: nothing in the window touched the path.
+type KeptDate = Option<Arc<DatingCommit>>;
+
+struct KeptRepository {
+    root: PathBuf,
+    state: HistoryState,
+    id: u64,
+    documents: HashMap<RepoPath, KeptDate>,
+    code: HashMap<RepoPath, KeptDate>,
+    /// Each commit once, however many paths it dates.
+    commits: HashMap<CommitId, Arc<DatingCommit>>,
+    bytes: usize,
+}
+
+impl KeptRepository {
+    fn new(root: &Path, state: HistoryState, id: u64) -> Self {
+        Self {
+            root: root.to_path_buf(),
+            state,
+            id,
+            documents: HashMap::new(),
+            code: HashMap::new(),
+            commits: HashMap::new(),
+            bytes: 0,
+        }
+    }
+
+    fn dates(&self, dating: Dating) -> &HashMap<RepoPath, KeptDate> {
+        match dating {
+            Dating::FirstCommitWithPresentBytes => &self.documents,
+            Dating::NewestCommit => &self.code,
+        }
+    }
+
+    fn paths(&self) -> usize {
+        self.documents.len() + self.code.len()
+    }
+
+    fn insert(&mut self, path: &WantedPath, date: Option<DatingCommit>) {
+        let shared = date.map(|date| {
+            Arc::clone(self.commits.entry(date.commit.clone()).or_insert_with(|| {
+                self.bytes += bytes_of_commit(&date);
+                Arc::new(date)
+            }))
+        });
+        self.bytes += bytes_of_path(path);
+        match path.dating {
+            Dating::FirstCommitWithPresentBytes => &mut self.documents,
+            Dating::NewestCommit => &mut self.code,
+        }
+        .insert(path.resolved.clone(), shared);
+    }
+}
+
+fn bytes_of_path(path: &WantedPath) -> usize {
+    size_of::<(RepoPath, KeptDate)>() + path.resolved.as_str().len()
+}
+
+fn bytes_of_commit(date: &DatingCommit) -> usize {
+    size_of::<(CommitId, Arc<DatingCommit>)>()
+        + size_of::<DatingCommit>()
+        + 2 * date.commit.as_str().len()
+        + date.committed_at.len()
+}
+
+/// The dates of the wanted paths, in order, under one history.
+pub(super) struct DatesUnder {
+    /// What to send with the next ask; `None` when these dates may not be kept (no commit yet, or a
+    /// read that did not finish).
+    pub(super) history: Option<String>,
+    pub(super) dates: Vec<KeptDate>,
+}
+
+/// The kept dates of this run of the app, and the key its opaque stamps are made with.
+pub struct KeptDates {
+    repositories: Mutex<Vec<KeptRepository>>,
+    last_id: AtomicU64,
+    keys: RandomState,
+    max_paths: usize,
+    max_bytes: usize,
+}
+
+impl Default for KeptDates {
+    fn default() -> Self {
+        Self::holding(MAX_KEPT_PATHS, MAX_KEPT_BYTES)
+    }
+}
+
+impl KeptDates {
+    fn holding(max_paths: usize, max_bytes: usize) -> Self {
+        Self {
+            repositories: Mutex::default(),
+            last_id: AtomicU64::new(0),
+            keys: RandomState::new(),
+            max_paths,
+            max_bytes,
+        }
+    }
+
+    /// Two equal answers mean the same version of the file; the page learns no time or size from it.
+    pub(super) fn opaque_stamp(&self, stamp: FileStamp) -> String {
+        format!("{:016x}", self.keys.hash_one(stamp))
+    }
+
+    /// Names this run too, so an id another run gave out is never taken for one of this run's.
+    fn name_of(&self, id: u64) -> String {
+        format!("{:016x}-{id}", self.keys.hash_one("history"))
+    }
+
+    /// Dates `wanted` under the history as it is now, walking only for paths not dated under it.
+    /// `None` when that is not the history `known` names, or when it moved during the walk: the
+    /// caller then asks again for everything. `Err` only when `git` cannot start.
+    pub(super) fn dates_under(
+        &self,
+        repository: &Repository,
+        known: Option<&str>,
+        wanted: &[WantedPath],
+        walk: Walk<'_>,
+    ) -> Result<Option<DatesUnder>, GitReadError> {
+        let state = match repository.history_state() {
+            Ok(state) => state,
+            Err(GitReadError::Run(GitRunError::Spawn(cause))) => {
+                return Err(GitReadError::Run(GitRunError::Spawn(cause)));
+            }
+            Err(_) if known.is_some() => return Ok(None),
+            Err(_) => return without_history(repository, wanted, walk).map(Some),
+        };
+        let found = self.kept_under(repository.folder(), &state, wanted);
+        if let Some(known) = known
+            && found.history.as_deref() != Some(known)
+        {
+            return Ok(None);
+        }
+        let missing: Vec<WantedPath> = wanted
+            .iter()
+            .zip(&found.dates)
+            .filter(|(_, date)| date.is_none())
+            .map(|(path, _)| path.clone())
+            .collect();
+        let walked = walk_in_chunks(repository, &missing, walk)?;
+        if !missing.is_empty() && repository.history_state().ok().as_ref() != Some(&state) {
+            return Ok(None);
+        }
+        let finished = walked.iter().all(Option::is_some);
+        let id = self.keep(repository.folder(), &state, &missing, &walked);
+        let mut fresh = walked.into_iter();
+        let dates = found
+            .dates
+            .into_iter()
+            .map(|kept| match kept {
+                Some(date) => date,
+                None => fresh.next().flatten().flatten().map(Arc::new),
+            })
+            .collect();
+        Ok(Some(DatesUnder {
+            history: finished.then(|| self.name_of(id)),
+            dates,
+        }))
+    }
+
+    fn locked(&self) -> MutexGuard<'_, Vec<KeptRepository>> {
+        self.repositories
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn kept_under(&self, root: &Path, state: &HistoryState, wanted: &[WantedPath]) -> Found {
+        let repositories = self.locked();
+        let kept = repositories
+            .iter()
+            .find(|kept| kept.root == root && kept.state == *state);
+        Found {
+            history: kept.map(|kept| self.name_of(kept.id)),
+            dates: wanted
+                .iter()
+                .map(|path| kept?.dates(path.dating).get(&path.resolved).cloned())
+                .collect(),
+        }
+    }
+
+    /// Keeps what was read under `state` and drops what the same repository kept under another
+    /// history. The least recently asked repository makes room; a path past the bounds is left out
+    /// and dated again when asked.
+    fn keep(
+        &self,
+        root: &Path,
+        state: &HistoryState,
+        paths: &[WantedPath],
+        walked: &[Option<Option<DatingCommit>>],
+    ) -> u64 {
+        let mut repositories = self.locked();
+        let same = repositories
+            .iter()
+            .position(|kept| kept.root == root && kept.state == *state);
+        let mut current = match same {
+            Some(at) => repositories.remove(at),
+            None => {
+                repositories.retain(|kept| kept.root != root);
+                let id = self.last_id.fetch_add(1, Ordering::Relaxed) + 1;
+                KeptRepository::new(root, state.clone(), id)
+            }
+        };
+        if repositories.len() >= MAX_KEPT_REPOSITORIES {
+            repositories.remove(0);
+        }
+        for (path, date) in paths.iter().zip(walked) {
+            let Some(date) = date else { continue };
+            let added = bytes_of_path(path) + date.as_ref().map_or(0, bytes_of_commit);
+            let fits = |others: &[KeptRepository]| {
+                let paths: usize = others.iter().map(KeptRepository::paths).sum();
+                let bytes: usize = others.iter().map(|kept| kept.bytes).sum();
+                paths + current.paths() < self.max_paths
+                    && bytes + current.bytes + added <= self.max_bytes
+            };
+            while !repositories.is_empty() && !fits(&repositories) {
+                repositories.remove(0);
+            }
+            if !fits(&repositories) {
+                break;
+            }
+            // Two asks may have walked for one path at once.
+            if !current.dates(path.dating).contains_key(&path.resolved) {
+                current.insert(path, date.clone());
+            }
+        }
+        let id = current.id;
+        repositories.push(current);
+        id
+    }
+}
+
+/// What is kept for a repository under its present history; `None` in `dates` was never read.
+struct Found {
+    history: Option<String>,
+    dates: Vec<Option<KeptDate>>,
+}
+
+/// A branch with no commit dates nothing without a walk. Any other history whose state could not be
+/// read is dated, and the answer is not kept.
+fn without_history(
+    repository: &Repository,
+    wanted: &[WantedPath],
+    walk: Walk<'_>,
+) -> Result<DatesUnder, GitReadError> {
+    let dates = if matches!(repository.head(), Ok(Some(_))) {
+        walk_in_chunks(repository, wanted, walk)?
+            .into_iter()
+            .map(|date| date.flatten().map(Arc::new))
+            .collect()
+    } else {
+        vec![None; wanted.len()]
+    };
+    Ok(DatesUnder {
+        history: None,
+        dates,
+    })
+}
+
+/// Walks for `wanted` 512 at a time on at most [`WALK_THREADS`] threads. A path whose walk did not
+/// finish is `None`; `Err` only when `git` cannot start.
+fn walk_in_chunks(
+    repository: &Repository,
+    wanted: &[WantedPath],
+    walk: Walk<'_>,
+) -> Result<Vec<Option<Option<DatingCommit>>>, GitReadError> {
+    type Walked = Result<Vec<Option<DatingCommit>>, GitReadError>;
+    let chunks: Vec<&[WantedPath]> = wanted.chunks(MAX_DATED_PATHS).collect();
+    let next = AtomicUsize::new(0);
+    let walk_some = || {
+        let mut done: Vec<(usize, Walked)> = Vec::new();
+        loop {
+            let at = next.fetch_add(1, Ordering::Relaxed);
+            let Some(chunk) = chunks.get(at) else {
+                return done;
+            };
+            done.push((at, walk(repository, chunk)));
+        }
+    };
+    let mut answers: Vec<(usize, Walked)> = std::thread::scope(|scope| {
+        let walkers: Vec<_> = (0..WALK_THREADS.min(chunks.len()))
+            .map(|_| scope.spawn(walk_some))
+            .collect();
+        walkers
+            .into_iter()
+            .flat_map(|walker| {
+                walker
+                    .join()
+                    .unwrap_or_else(|panic| std::panic::resume_unwind(panic))
+            })
+            .collect()
+    });
+    answers.sort_unstable_by_key(|(at, _)| *at);
+    let mut dates = Vec::with_capacity(wanted.len());
+    for ((_, answer), chunk) in answers.into_iter().zip(&chunks) {
+        match answer {
+            Ok(chunk_dates) => dates.extend(chunk_dates.into_iter().map(Some)),
+            Err(GitReadError::Run(GitRunError::Spawn(cause))) => {
+                return Err(GitReadError::Run(GitRunError::Spawn(cause)));
+            }
+            Err(_) => dates.extend(chunk.iter().map(|_| None)),
+        }
+    }
+    Ok(dates)
+}

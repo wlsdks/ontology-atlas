@@ -117,7 +117,7 @@ export function installEditProbe({ dayMs, startedAt }) {
   const answers = {
     open_vault_snapshot: () => ({ openId: 1, revision: (revision += 1) }),
     git_paths_last_change: datedAll,
-    git_dates_since: (args) => ({ history: 'measured', reset: false, rows: datedAll(args).map((row) => ({ ...row, stamp: 'measured' })) }),
+    git_dates_since: (args) => ({ history: 'measured', reset: false, rows: datedAll(args).map((row) => ({ ...row, document: row.path.endsWith('.md'), stamp: 'measured' })) }),
     git_evidence_text_pairs: (args) =>
       args.pairs.map(({ path, commit }) => ({ path, commit, before: `export const one = 1; // ${path}`, after: `export const two = 2; // ${path}` })),
     git_diff: () => ({

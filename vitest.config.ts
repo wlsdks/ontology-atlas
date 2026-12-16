@@ -42,6 +42,7 @@ const domUnitFiles = [
   'src/features/library/model/use-stamped-cache.test.ts',
   'src/features/mcp-connectors/model/use-vault-connectors.test.ts',
   'src/features/project-data-source/model/use-project-mutations.test.ts',
+  'src/features/vault-ontology/model/kept-git-dates.test.ts',
   'src/features/vault-ontology/model/use-map-evidence-states.test.ts',
   'src/features/vault-ontology/model/use-vault-doc-dates.test.ts',
   'src/features/vault-vectors/lib/use-byte-rate.test.ts',

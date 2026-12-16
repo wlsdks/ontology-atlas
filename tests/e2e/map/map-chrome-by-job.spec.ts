@@ -236,7 +236,7 @@ async function holdEvidenceAndSampleLegend(page: Page): Promise<void> {
     const internals = w.__TAURI_INTERNALS__;
     if (internals) {
       const invoke = internals.invoke.bind(internals);
-      internals.invoke = (cmd, args, options) => (cmd === "git_paths_last_change" ? released.then(() => invoke(cmd, args, options)) : invoke(cmd, args, options));
+      internals.invoke = (cmd, args, options) => (cmd === "git_dates_since" ? released.then(() => invoke(cmd, args, options)) : invoke(cmd, args, options));
     }
     const samples: LegendSample[] = [];
     w.__legendSamples = samples;
