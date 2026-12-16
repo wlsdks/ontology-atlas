@@ -107,7 +107,7 @@ Windows. Each job tests only the crates `node scripts/ci/rust-impact.mjs`
 selects (changed crates and their dependents; version fields alone select none;
 manual runs select every crate). Clippy runs per OS, because it lints only the `cfg` branches its host
 compiles: macOS lints the whole workspace, Windows lints
-the platform crates. Rustfmt is the same on every OS, so `Check Rust formatting`
+the platform crates; `pnpm rust:lint:windows` runs the Windows one locally. Rustfmt is the same on every OS, so `Check Rust formatting`
 runs it once on Linux beside the plan, and a formatting slip fails the run
 within a minute while the other jobs go on. The test jobs run `cargo nextest run --profile ci`
 (`src-tauri/.config/nextest.toml`): each test in a process of its own and the
@@ -404,6 +404,7 @@ What each contributor command answers, sorted by command.
 | `pnpm pr:land --plan <n...>` | Dry-run a merge |
 | `pnpm pr:land <n>` | Merge a pull request on its own CI run. A head behind `main` also merges directly when it shares no file with `main` and the tests reaching both sides pass on the trial merge; otherwise it takes the train. While `main`'s newest whole browser run is red it names the failing specs and still merges |
 | `pnpm review:facts -- --base=<ref>` | The mechanical facts a reviewer would otherwise count by hand: line growth, 800-line files, export and dependency changes, untouched sibling tests, security paths |
+| `pnpm rust:lint:windows [-- <cargo args>]` | CI's "Lint Rust on Windows" clippy from macOS or Linux: the platform crates for `x86_64-pc-windows-msvc` with `-D warnings`, so code only Windows compiles (`cfg(windows)`, `cfg(not(unix))`, a test calling a Unix-only helper) is linted before a push. The C build scripts get `scripts/ci/windows-c-stand-in.mjs`, which writes empty objects a check never links, so nothing beyond the Rust target is installed; it exits 1 naming `rustup target add --toolchain <pinned> x86_64-pc-windows-msvc` when that target or rustup is missing. About 50 s and 1 GB the first time, seconds after. `pnpm checks:changed` names it for every Rust change |
 | `pnpm seo:check` | After `pnpm build:site`: every sitemap URL in `out/` canonicalizes to itself, every other indexable page consolidates into a sitemap URL, `/` and each locale root point at `/{locale}/download/`, and titles and descriptions are unique per locale |
 | `pnpm site:diff -- --next=<next out folder> --vite=out` | Page-by-page parity of the site folder with a Next export kept as an artifact: whole heads (minus each side's own scripts, stylesheets and preloads), `<html lang>`, `<a href>` and `<img>` attribute sets in document order, visible text, HTML bytes not larger, the policy meta before any script, and byte-identical `robots.txt`, `sitemap.xml`, `llms.txt` and `llms-full.txt`. `--list-allowed` prints each allowed difference with its reason. Build both from the same commit, since the sitemap's `lastmod` comes from Git |
 | `pnpm typecheck` | Types across every file, the generated route tree included |
