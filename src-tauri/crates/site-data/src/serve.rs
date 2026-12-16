@@ -68,7 +68,7 @@ enum Request {
     #[serde(rename = "read_map_analysis_record")]
     MapAnalysisRecord { bytes: String },
     #[serde(rename = "open_vault_snapshot")]
-    Snapshot { bytes: String },
+    Snapshot { bytes: String, base: Option<u32> },
     #[serde(rename = "open_vault_search")]
     Search {
         snapshot: u32,
@@ -129,8 +129,8 @@ fn answer_line(line: &[u8], snapshots: &mut HeldSnapshots) -> serde_json::Result
         Ok(Request::Outline(file)) => answer_read(&file, read_source_outline),
         Ok(Request::SourceSearch { file, needle }) => answer_search(&file, &needle),
         Ok(Request::MapAnalysisRecord { bytes }) => answer_map_analysis_record(&bytes),
-        Ok(Request::Snapshot { bytes }) => match STANDARD.decode(bytes) {
-            Ok(body) => answered(snapshots.hold(&body)),
+        Ok(Request::Snapshot { bytes, base }) => match STANDARD.decode(bytes) {
+            Ok(body) => answered(snapshots.hold(&body, base)),
             Err(error) => malformed(&error),
         },
         Ok(Request::Search { snapshot, request }) => answered(snapshots.search(snapshot, request)),

@@ -1,9 +1,11 @@
 //! The open folder's name commands for `serve`, answered by the code the app's commands call
 //! (`name_match::wire`). A snapshot's bytes come in once and are
-//! prepared; every later question names the one it asks by the number this program gave it.
+//! prepared; every later question names the one it asks by the number this program gave it, and a
+//! change names by `base` the one it changes, which stays.
 //!
 //! ```text
 //! {"command":"open_vault_snapshot","bytes":<base64>}          -> {"ok":{"snapshot":1,"openId":0}}
+//! {"command":"open_vault_snapshot","bytes":<base64>,"base":1} -> {"ok":{"snapshot":2,"openId":1}}
 //! {"command":"open_vault_search","snapshot":1,"request":…}    -> {"ok":<SearchReply>}
 //! {"command":"open_vault_name_filter","snapshot":1,"request":…} -> {"ok":"<base64 reply bytes>"}
 //! {"command":"open_vault_similar_title","snapshot":1,"request":…} -> {"ok":<SimilarTitleReply>}
@@ -17,8 +19,8 @@
 use std::collections::{BTreeMap, VecDeque};
 
 use name_match::wire::{
-    answer, decode_snapshot, encode_name_filter_reply, Answer, Ask, NameList, NodeKind,
-    PreparedSnapshot,
+    answer, change_head, decode_snapshot, encode_name_filter_reply, Answer, Ask, NameList,
+    NodeKind, PreparedSnapshot,
 };
 use name_match::{MatchEvidence, MatchField, SearchFilter, SearchPage};
 use serde::{Deserialize, Serialize};
@@ -159,29 +161,48 @@ pub(crate) struct RankProjectsReply {
 }
 
 impl HeldSnapshots {
-    /// Prepares a snapshot body and holds it, letting the oldest go. O(the body's bytes).
-    pub(crate) fn hold(&mut self, body: &[u8]) -> Result<HeldSnapshot, &'static str> {
-        let message = decode_snapshot(body).map_err(|_| SNAPSHOT_MALFORMED)?;
+    /// Prepares a snapshot body, whole or a change of the one `base` numbers, and holds it, letting
+    /// the oldest go. O(the body's bytes), and O(rows) pointers for a change.
+    pub(crate) fn hold(
+        &mut self,
+        body: &[u8],
+        base: Option<u32>,
+    ) -> Result<HeldSnapshot, &'static str> {
+        let (open_id, prepared) = match change_head(body).map_err(|_| SNAPSHOT_MALFORMED)? {
+            Some(head) => {
+                let base = self.held_as(base.ok_or(SNAPSHOT_MALFORMED)?)?;
+                (
+                    head.open_id,
+                    base.changed(body).map_err(|_| SNAPSHOT_MALFORMED)?,
+                )
+            }
+            None => {
+                let message = decode_snapshot(body).map_err(|_| SNAPSHOT_MALFORMED)?;
+                (message.open_id, PreparedSnapshot::new(&message.snapshot))
+            }
+        };
         self.last = self.last.wrapping_add(1);
-        self.held
-            .push_back((self.last, PreparedSnapshot::new(&message.snapshot)));
+        self.held.push_back((self.last, prepared));
         if self.held.len() > SNAPSHOTS_HELD {
             self.held.pop_front();
         }
         Ok(HeldSnapshot {
             snapshot: self.last,
-            open_id: message.open_id,
+            open_id,
         })
+    }
+
+    fn held_as(&self, snapshot: u32) -> Result<&PreparedSnapshot, &'static str> {
+        self.held
+            .iter()
+            .find(|(number, _)| *number == snapshot)
+            .map(|(_, prepared)| prepared)
+            .ok_or(NOT_HELD)
     }
 
     /// Nothing here outdates a question, so it is never stopped: the caller drops a late answer.
     fn ask(&self, snapshot: u32, ask: &Ask) -> Result<Answer, &'static str> {
-        let (_, prepared) = self
-            .held
-            .iter()
-            .find(|(number, _)| *number == snapshot)
-            .ok_or(NOT_HELD)?;
-        answer(prepared, ask, || false).map_err(|_| SEARCH_FAILED)
+        answer(self.held_as(snapshot)?, ask, || false).map_err(|_| SEARCH_FAILED)
     }
 
     pub(crate) fn search(
