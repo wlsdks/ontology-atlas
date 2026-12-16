@@ -39,10 +39,8 @@ struct PlaceRun {
     kind: UnitKind,
 }
 
-/// One source's units, folded for a search. The folded text is the copy that is searched; the
-/// original is not kept beside it, because it differs by capital letters alone in almost every unit:
-/// a bit for each byte says which were `A` to `Z`, and a unit whose lower case differs in any other
-/// way keeps its own text.
+/// One source's units, folded for a search. Only the folded text is kept: a bit says which bytes were
+/// `A` to `Z`, and a unit whose lower case differs in any other way keeps its own text.
 #[derive(Debug, Default)]
 pub struct SearchableUnits {
     folded: Vec<u8>,

@@ -28,9 +28,8 @@ const MAX_FILES: usize = 200;
 /// The most bytes of files one search reads, in the order asked. The screen plans by the sizes of
 /// its listing; this counts the files as they are now.
 const MAX_BYTES: u64 = 20 * 1024 * 1024;
-/// The most memory the kept text of one window takes. [`MAX_BYTES`] of UTF-8 lines of twelve bytes
-/// or more fit; text past it (a DOCX or XLSX unpacks to many times its size) is searched as it is
-/// read and not kept, so its file is read again at the next keystroke.
+/// The most memory the kept text of one window takes. Ordinary text within [`MAX_BYTES`] fits; a
+/// DOCX or XLSX can unpack past it, and is then searched but read again at the next keystroke.
 const KEPT_MAX_BYTES: usize = 64 * 1024 * 1024;
 /// Files read at once.
 const READERS: usize = 4;
@@ -113,7 +112,7 @@ pub(crate) async fn search_source_units(
         paths,
     };
     run_blocking(move || {
-        search(&turn, &request, &|landed| {
+        search(&turn, &request, now_nanoseconds(), &|landed| {
             // A page that has gone has no use for the answer.
             let _ = progress.send(landed);
         })
@@ -274,10 +273,10 @@ impl KeptSources {
         Arc::clone(lock(&self.files).entry(path.to_string()).or_default())
     }
 
-    /// Drops the text of every file this search no longer asks about.
-    fn retain(&self, paths: &[String]) {
-        let asked: HashSet<&str> = paths.iter().map(String::as_str).collect();
-        lock(&self.files).retain(|path, _| asked.contains(path.as_str()));
+    /// Drops the text of every file this search does not look in: no longer listed, gone, or past
+    /// the limit.
+    fn retain(&self, searched: &HashSet<&str>) {
+        lock(&self.files).retain(|path, _| searched.contains(path.as_str()));
     }
 
     /// The answer from kept text, or `None` when this version of the file is not kept yet.
@@ -339,9 +338,11 @@ impl KeptSources {
     }
 }
 
+/// `asked_at_ns` is the time now; a file younger than its stamp can prove is read and not kept.
 fn search(
     turn: &SearchTurn,
     request: &SourceSearchRequest,
+    asked_at_ns: i128,
     progress: &dyn Fn(SourceSearchProgress),
 ) -> Result<SourceSearchReply, String> {
     if request.paths.len() > MAX_FILES {
@@ -349,12 +350,11 @@ fn search(
     }
     let folder = SourceFolder::open(&request.root_path)?;
     let kept = turn.kept_of(folder.path())?;
-    kept.retain(&request.paths);
     let needle = UnitNeedle::new(&request.needle);
-    let asked_at_ns = now_nanoseconds();
 
     let mut answered = SourceSearchProgress::default();
     let mut unread = Vec::new();
+    let mut searched = HashSet::new();
     let mut capped = false;
     let mut bytes = 0_u64;
     for (file, path) in request.paths.iter().enumerate() {
@@ -369,6 +369,7 @@ fn search(
             capped = true;
             break;
         }
+        searched.insert(path.as_str());
         let planned = PlannedFile { file, path, stamp };
         match kept.find(&planned, &needle) {
             Some(found) => answered.add(file, found),
@@ -376,6 +377,7 @@ fn search(
         }
     }
 
+    kept.retain(&searched);
     if !unread.is_empty() && !answered.read.is_empty() {
         progress(answered.clone());
     }

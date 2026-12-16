@@ -1,4 +1,4 @@
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::fs::{self, File};
 use std::sync::mpsc::channel;
 
@@ -17,6 +17,8 @@ struct Library {
     folder: TestFolder,
     searches: SourceSearches,
     number: AtomicU64,
+    /// How long after the files were written the searches ask.
+    later_ns: Cell<i128>,
     _scope: EnforcedScope,
 }
 
@@ -31,6 +33,7 @@ impl Library {
             folder,
             searches: SourceSearches::default(),
             number: AtomicU64::new(0),
+            later_ns: Cell::new(0),
         };
         for (name, text) in sources {
             library.write(name, text.as_bytes());
@@ -64,7 +67,16 @@ impl Library {
 
     fn ask(&self, request: &SourceSearchRequest) -> Result<SourceSearchReply, String> {
         let turn = self.searches.begin(MAIN, self.next_number())?;
-        search(&turn, request, &|_| {})
+        search(&turn, request, self.now(), &|_| {})
+    }
+
+    fn now(&self) -> i128 {
+        now_nanoseconds() + self.later_ns.get()
+    }
+
+    /// Asks from now on as if the files had been written long enough ago for their text to be kept.
+    fn settle(&self) {
+        self.later_ns.set(SETTLE_NANOSECONDS);
     }
 
     /// Each file that answered, with its first passage's address and how many hold the needle.
@@ -91,13 +103,6 @@ impl Library {
             .collect();
         paths.sort();
         paths
-    }
-
-    /// Waits until a file written now is settled, so its text is kept.
-    fn settle(&self) {
-        std::thread::sleep(Duration::from_nanos(
-            u64::try_from(SETTLE_NANOSECONDS).unwrap() + 20_000_000,
-        ));
     }
 }
 
@@ -367,6 +372,7 @@ fn source_search_keeps_a_settled_file_and_never_answers_from_a_version_that_chan
     // A file that is gone, and one the screen no longer lists.
     fs::remove_file(library.path("sources/a.txt")).unwrap();
     assert_eq!(library.hits("fee", &paths), [hit("sources/b.txt", "l1", 1)]);
+    assert_eq!(library.kept_paths(), ["sources/b.txt"]);
     library.hits("fee", &["sources/a.txt"]);
     assert!(library.kept_paths().is_empty());
     assert_eq!(kept.bytes.load(Ordering::SeqCst), 0);
@@ -443,7 +449,7 @@ fn source_search_ends_when_a_newer_one_asks_and_the_newer_one_waits_for_the_read
     let older_turn = library.searches.begin(MAIN, 1).unwrap();
     let newer_turn = library.searches.begin(MAIN, 2).unwrap();
     assert_eq!(
-        search(&older_turn, &older, &|_| {}).unwrap_err(),
+        search(&older_turn, &older, library.now(), &|_| {}).unwrap_err(),
         "cancelled"
     );
     // One that arrives late is refused before it starts.
@@ -460,7 +466,7 @@ fn source_search_ends_when_a_newer_one_asks_and_the_newer_one_waits_for_the_read
     let place = kept.place("sources/a.txt");
     let reading = RefCell::new(Some(lock(&place)));
     let (tell, told) = channel();
-    let reply = search(&newer_turn, &newer, &|landed| {
+    let reply = search(&newer_turn, &newer, library.now(), &|landed| {
         reading.borrow_mut().take();
         tell.send(landed.read).unwrap();
     })
@@ -499,7 +505,7 @@ fn source_search_measured_over_a_folder() {
             let progress = AtomicUsize::new(0);
             let started = Instant::now();
             let turn = searches.begin(MAIN, number).unwrap();
-            let reply = search(&turn, &request, &|landed| {
+            let reply = search(&turn, &request, now_nanoseconds(), &|landed| {
                 progress.fetch_add(serde_json::to_vec(&landed).unwrap().len(), Ordering::SeqCst);
             })
             .unwrap();
