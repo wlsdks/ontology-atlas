@@ -2029,9 +2029,9 @@ add('safety', 'write-edits-a-windows-device-named-file', { vault: 'storefront' }
   call('get_concepts', { slugs: ['elements/port'], body: 'full' }),
 ]);
 add('safety', 'write-with-consent-card-names-what-the-handler-writes', { vault: 'storefront', env: { OATLAS_WRITE_CONSENT: 'true' }, capabilities: { elicitation: { form: {} } }, elicit: 'decline' }, [
-  call('rename_concept', { oldSlug: 'capabilities/faq', newKind: 'domain', domain: 'domains/order', confirm: true }),
-  call('rename_concept', { oldSlug: 'capabilities/faq', newKind: 'domain', confirm: true }),
-  call('rename_concept', { oldSlug: 'capabilities/faq', newKind: 'element', domain: 'domains/order', confirm: true }),
+  call('rename_concept', { oldSlug: 'capabilities/faq', newKind: 'domain', domain: 'domains/order', confirm: true, expected_revision: revisionOf('capabilities/faq.md') }),
+  call('rename_concept', { oldSlug: 'capabilities/faq', newKind: 'domain', confirm: true, expected_revision: revisionOf('capabilities/faq.md') }),
+  call('rename_concept', { oldSlug: 'capabilities/faq', newKind: 'element', domain: 'domains/order', confirm: true, expected_revision: revisionOf('capabilities/faq.md') }),
   call('rename_concept', { oldSlug: 'capabilities/faq', newSlug: 'capabilities/cart', overwrite: true, confirm: true, expected_target_revision: revisionOf('capabilities/cart.md') }),
 ]);
 add('safety', 'rename-over-an-existing-file-keeps-the-more-private-mode', { vault: 'storefront' }, [
@@ -2476,7 +2476,7 @@ add('safety', 'write-with-consent-replaced-relation', { vault: 'storefront', env
   call('list_concepts', { limit: 1 }),
 ]);
 add('safety', 'write-with-consent-kind-change', { vault: 'storefront', env: { OATLAS_WRITE_CONSENT: 'true' }, capabilities: { elicitation: { form: {} } }, elicit: 'accept' }, [
-  call('rename_concept', { oldSlug: 'capabilities/faq', newKind: 'element', domain: 'domains/order', confirm: true }),
+  call('rename_concept', { oldSlug: 'capabilities/faq', newKind: 'element', domain: 'domains/order', confirm: true, expected_revision: revisionOf('capabilities/faq.md') }),
   call('rename_concept', { oldSlug: 'capabilities/cart', newKind: 'element', newSlug: 'elements/cart', domain: 'domains/order', body: 'Replaced.', confirm: true, expected_revision: revisionOf('capabilities/cart.md') }),
   call('list_concepts', { limit: 1 }),
 ]);
