@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { type MapCheckRun, mapCheckLedgerLine, parseMapCheckRun } from './map-check-run';
 import {
   ROUNDS_LEDGER_CAP,
   type RoundPassEntry,
@@ -36,10 +37,28 @@ describe('round ledger', () => {
     const ledger = createMemoryRoundLedger();
     await ledger.append(pass({ id: 'p1' }));
     await ledger.append(pass({ id: 'p2', outcome: 'stale', stale: ['payments-api'] }));
-    const entries = await ledger.read();
+    const { passes: entries } = await ledger.read();
     expect(entries.map((entry) => entry.id)).toEqual(['p1', 'p2']);
     expect(entries[1].stale).toEqual(['payments-api']);
     expect(ledger.text()?.endsWith('\n')).toBe(true);
+  });
+
+  it('reads a map check apart from the passes, and an older build reads past it', async () => {
+    const run: MapCheckRun = {
+      v: 1, id: 'm1', roundId: 'nightly', roundName: 'Check the map', kind: 'mapCheck', trigger: 'clock',
+      startedAt: '2026-12-17T03:00:00.000Z', endedAt: '2026-12-17T03:00:02.000Z', outcome: 'checked', end: 'checked',
+      counts: { concepts: 87, compared: 84, notDated: 3, hasCode: true, totalFindings: 59, newFindings: 2, foundConcepts: 55, newConcepts: 2, tooMany: false, newKnown: true },
+      branch: 'main', otherBranch: null, detail: null, wallMs: 2_000, cpuMs: 6_600,
+    };
+    const failed: MapCheckRun = { ...run, id: 'm2', outcome: 'notChecked', end: 'failedGit', counts: null, detail: 'fatal: bad object' };
+    const ledger = createMemoryRoundLedger();
+    await ledger.append(mapCheckLedgerLine(run, [['capabilities/pay', 'codeChanged', 'src/pay.ts']]));
+    await ledger.append(pass({ id: 'p1' }));
+    await ledger.append(mapCheckLedgerLine(failed, []));
+    expect(await ledger.read()).toEqual({ passes: [pass({ id: 'p1' })], mapChecks: [run, failed] });
+    expect(parseRoundLedger(ledger.text()).map((entry) => entry.id)).toEqual(['p1']);
+    expect(parseMapCheckRun(JSON.stringify({ ...run, counts: 'all' }))).toBeNull();
+    expect(parseMapCheckRun(JSON.stringify({ ...run, end: 'perfect' }))).toBeNull();
   });
 
   it('keeps the newest entries when the cap is reached', () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { roundFingerprint, type RoundRecord } from "@/entities/library-round";
+import { parseMapCheckState, roundFingerprint, type MapCheckSchedule, type RoundRecord } from "@/entities/library-round";
 
 import { unallowedRoundIds } from "./round-allowance";
 
@@ -26,6 +26,23 @@ describe("unallowedRoundIds", () => {
     const { notAllowedHere, changedSinceAllowed } = unallowedRoundIds([fresh, edited, allowedAsIs], approvals, "/vault");
     expect([...notAllowedHere]).toEqual(["fresh", "edited"]);
     expect([...changedSinceAllowed]).toEqual(["edited"]);
+  });
+
+  it("keeps a map check that arrived with the folder off until this computer allows it as it now reads", () => {
+    const arrived: MapCheckSchedule = {
+      id: "nightly", name: "Check the map every night", kind: "mapCheck", cadence: { daily: "03:00", weekdaysOnly: false },
+      enabled: true, createdAt: "2026-12-16T00:00:00.000Z", nextDueAt: "2026-12-17T03:00:00.000Z",
+    };
+    const [schedule] = parseMapCheckState(JSON.stringify({ v: 1, rounds: [arrived] })).state.rounds;
+    expect([...unallowedRoundIds([schedule!], approvalsFor({}), "/vault").notAllowedHere]).toEqual(["nightly"]);
+    const allowed = approvalsFor({ nightly: roundFingerprint(arrived) });
+    expect(unallowedRoundIds([schedule!], allowed, "/vault").notAllowedHere.size).toBe(0);
+    for (const change of [{ cadence: { everyMinutes: 5 } }, { limit: 3 }, { query: "other" }, { places: [{ kind: "vault" as const, paths: ["x"] }] }]) {
+      expect([...unallowedRoundIds([{ ...schedule!, ...change }], allowed, "/vault").changedSinceAllowed]).toEqual(["nightly"]);
+    }
+    // Nor does an allowance for another kind under the same id carry over.
+    const other = approvalsFor({ nightly: roundFingerprint({ ...arrived, kind: "ontology" }) });
+    expect([...unallowedRoundIds([schedule!], other, "/vault").notAllowedHere]).toEqual(["nightly"]);
   });
 
   it("returns one shared empty set while every round is allowed", () => {
