@@ -91,8 +91,6 @@ const MUST_NOT_BLOCK_THE_MAIN_THREAD: { file: string; fn: string; because: strin
   { file: 'git/commits.rs', fn: 'git_history', because: 'runs git log over up to 1,500 commits' },
   { file: 'git/commits.rs', fn: 'git_diff', because: 'runs git status and git diff' },
   { file: 'git/commits.rs', fn: 'git_commit_diff', because: 'runs git show' },
-  { file: 'git/history.rs', fn: 'vault_node_revisions', because: 'runs git' },
-  { file: 'git/history.rs', fn: 'vault_node_revision_content', because: 'reads a bounded historical Git body' },
   { file: 'git/summary_freshness.rs', fn: 'summary_freshness', because: 'runs git log for up to 64 notes' },
   { file: 'git/evidence.rs', fn: 'git_paths_last_change', because: 'runs git' },
   { file: 'git/evidence/text.rs', fn: 'git_evidence_text_pairs', because: 'runs git and reads up to 256 files of 1 MiB' },

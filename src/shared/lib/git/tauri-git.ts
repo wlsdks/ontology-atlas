@@ -11,17 +11,6 @@ import { type NativeErrorLookup, nativeErrorMessage } from '../desktop-shell/nat
 
 type GitChangeStatus = 'added' | 'modified' | 'deleted' | 'renamed';
 
-export interface GitNodeRevisionRef {
-  slug: string;
-  isoTime: string;
-  revision: string;
-}
-
-export async function gitNodeRevisions(vaultPath: string, slug: string): Promise<GitNodeRevisionRef[] | null> {
-  const invoke = nativeInvoke();
-  return invoke ? invoke<GitNodeRevisionRef[]>('vault_node_revisions', { vaultPath, slugs: [slug] }) : null;
-}
-
 /** Rust `SummaryVerdict`: a summary note whose membership moved after its description. */
 export interface GitSummaryVerdict {
   slug: string;
@@ -46,13 +35,6 @@ export interface GitSummaryFreshness {
 export async function gitSummaryFreshness(vaultPath: string, slugs: string[]): Promise<GitSummaryFreshness | null> {
   const invoke = nativeInvoke();
   return invoke ? invoke<GitSummaryFreshness>('summary_freshness', { vaultPath, slugs }) : null;
-}
-
-export async function gitNodeRevisionContent(vaultPath: string, reference: GitNodeRevisionRef): Promise<string | null> {
-  const invoke = nativeInvoke();
-  return invoke ? invoke<string | null>('vault_node_revision_content', {
-    vaultPath, slug: reference.slug, revision: reference.revision,
-  }) : null;
 }
 
 /** Rust `ChangeEntry` (serde camelCase). */
@@ -205,10 +187,10 @@ export interface GitDiffResult {
   files: GitChangeEntry[];
   diff: string;
   tooLarge: boolean;
-  /** The snapshot subject Rust predicts for `files`; absent on a bridge that does not send it yet. */
-  summary?: string;
-  /** `files` by status, from the same reply; absent on a bridge that does not send it yet. */
-  counts?: GitChangeCounts;
+  /** The snapshot subject Rust predicts for `files`. */
+  summary: string;
+  /** `files` by status, from the same reply. */
+  counts: GitChangeCounts;
 }
 
 /** Rust `GitPullResult`. */
