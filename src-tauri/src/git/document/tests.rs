@@ -132,6 +132,44 @@ fn a_uid_written_again_as_a_list_is_no_identity_and_stops_the_restore() {
     assert_eq!(fs::read_to_string(&file).unwrap(), now);
 }
 
+/// A line that only looks like a fence closes nothing, and a fence with spaces after it closes the
+/// frontmatter, for the Rust and the TypeScript readers alike: each source below reads uid B, so
+/// restoring it over a file that reads uid A is refused.
+#[test]
+fn a_source_whose_fence_lines_make_its_uid_another_is_refused() {
+    let now = "---\nuid: A\n---\nbody\n";
+    let sources = [
+        (
+            "a fence with spaces",
+            "---\nuid: B\n--- \nuid: A\n---\nbody\n",
+        ),
+        (
+            "a fence and a carriage return",
+            "---\nuid: A\n---\r\r\nuid: B\n---\nbody\n",
+        ),
+        ("four dashes", "---\nuid: A\n----\nuid: B\n---\nbody\n"),
+    ];
+    let scratch = crate::git::test_support::Scratch::new("restore-fence-lines");
+    for (index, (name, source)) in sources.into_iter().enumerate() {
+        assert_eq!(
+            identity_difference(&read_identity(now), &read_identity(source)).as_deref(),
+            Some("uid A -> B"),
+            "{name}"
+        );
+        let document = format!("note-{index}.md");
+        scratch.commit(&document, source);
+        let commit = scratch.git(&["rev-parse", "HEAD"]);
+        let file = scratch.work.join(&document);
+        fs::write(&file, now).unwrap();
+        let err = git_restore_file(scratch.vault(), document, commit).unwrap_err();
+        assert!(
+            err.starts_with("restore-identity-mismatch"),
+            "{name}: {err}"
+        );
+        assert_eq!(fs::read_to_string(&file).unwrap(), now, "{name}");
+    }
+}
+
 /// Every frontmatter of up to three lines from a set of pieces, framed plainly and with a
 /// byte-order mark and CRLF: the guard's identity is what the vault reader holds, a scalar as its
 /// text and a list, a map or empty text as none.
