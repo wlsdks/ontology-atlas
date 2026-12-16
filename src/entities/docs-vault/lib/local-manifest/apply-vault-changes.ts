@@ -125,14 +125,15 @@ async function readUpserts(
       markdown.push(upsert);
       continue;
     }
-    const { lastModified, size } = upsert;
+    const { lastModified, size, fileId } = upsert;
     if (lastModified === undefined || (upsert.kind === 'source' && size === undefined)) throw new NeedsRescan();
     out.push({
       relativePath: upsert.path,
       lastModified,
+      size,
+      fileId,
       handle: await handleOf(upsert.path),
       kind: upsert.kind,
-      ...(upsert.kind === 'source' ? { bytes: size } : {}),
     });
   }
   const readMarkdown = createMarkdownReader(nativeRootPath(root));
@@ -143,7 +144,11 @@ async function readUpserts(
       batch.map(async (upsert) => ({ relativePath: upsert.path, kind: 'md' as const, handle: await handleOf(upsert.path) })),
     );
     const texts = await readMarkdown(walked);
-    return walked.map((entry, at) => buildMdEntry(entry, texts[at].text, texts[at].lastModified, internMetadata));
+    return walked.map((entry, at) => ({
+      ...buildMdEntry(entry, texts[at].text, texts[at].lastModified, internMetadata),
+      size: batch[at].size,
+      fileId: batch[at].fileId,
+    }));
   });
   for (const batch of built) out.push(...batch);
   return out;
@@ -219,8 +224,8 @@ export async function applyVaultChanges(
   for (const entry of read) indexEntry(state, entry, 1);
   const newLinks = contributions([...newDocs.values(), ...rereferenced.values()], resolverOf(state));
 
-  for (const entry of before.values()) addStamp(fingerprint, entry.relativePath, entry.lastModified, -1);
-  for (const entry of read) addStamp(fingerprint, entry.relativePath, entry.lastModified, 1);
+  for (const entry of before.values()) addStamp(fingerprint, entry.relativePath, entry, -1);
+  for (const entry of read) addStamp(fingerprint, entry.relativePath, entry, 1);
 
   // Backlinks: per target, the referring documents that appeared or went away.
   const linkEdits = new Map<string, { remove: Set<string>; add: string[] }>();

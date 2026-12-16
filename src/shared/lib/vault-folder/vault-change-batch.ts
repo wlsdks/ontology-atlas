@@ -10,6 +10,8 @@ export interface VaultPathChange {
   /** Files only: milliseconds since the epoch and bytes, as `vault_fingerprint` reports them. */
   lastModified?: number;
   size?: number;
+  /** The system's number for the file, which moves with it on a rename; absent on Windows. */
+  fileId?: number;
 }
 
 /**
@@ -34,13 +36,14 @@ export function parseVaultChangeBatch(payload: unknown): VaultChangeBatch {
   if (rescan !== false || !Array.isArray(changes)) return { root, changes: [], rescan: true };
   const parsed: VaultPathChange[] = [];
   for (const change of changes) {
-    const { path, kind, lastModified, size } = (change ?? {}) as Record<string, unknown>;
+    const { path, kind, lastModified, size, fileId } = (change ?? {}) as Record<string, unknown>;
     if (typeof path !== 'string' || typeof kind !== 'string' || !PATH_KINDS.has(kind)) return { root, changes: [], rescan: true };
     parsed.push({
       path,
       kind: kind as VaultPathChange['kind'],
       ...(typeof lastModified === 'number' ? { lastModified } : {}),
       ...(typeof size === 'number' ? { size } : {}),
+      ...(typeof fileId === 'number' ? { fileId } : {}),
     });
   }
   return { root, changes: parsed, rescan: false };

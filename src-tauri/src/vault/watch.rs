@@ -1,5 +1,5 @@
 use super::scope::canonical_root;
-use super::walk::vault_change_is_visible;
+use super::walk::{file_id, vault_change_is_visible};
 use notify_debouncer_full::notify::{RecommendedWatcher, RecursiveMode};
 use notify_debouncer_full::{
     Config, DebounceEventResult, DebouncedEvent, Debouncer, NoCache, new_debouncer_opt,
@@ -11,6 +11,7 @@ use std::path::{Component, Path, PathBuf};
 use std::sync::Mutex;
 use std::time::{Duration, UNIX_EPOCH};
 use tauri::{AppHandle, Emitter, State};
+use vault_index::Volume;
 
 /// Past this many paths in one debounced batch, re-reading the folder is the cheaper answer.
 const VAULT_CHANGE_MAX_PATHS: usize = 10_000;
@@ -34,11 +35,13 @@ pub(crate) struct VaultPathChange {
     /// Relative to the canonical vault root, `/`-separated on every platform, valid UTF-8.
     pub(crate) path: String,
     pub(crate) kind: VaultPathKind,
-    /// Files only: milliseconds since the Unix epoch and bytes, as `vault_fingerprint` reports.
+    /// Files only: milliseconds since the Unix epoch, bytes and `file_id`, as `vault_fingerprint` reports.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) last_modified: Option<u64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) size: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) file_id: Option<u64>,
 }
 
 /// The payload of `vault-changed` and the one shape a vault change takes in this app; a second
@@ -80,12 +83,13 @@ fn millis(time: std::io::Result<std::time::SystemTime>) -> Option<u64> {
 
 /// One `lstat` per path segment: a linked folder on the way makes the path `Other`, as the walk
 /// never enters one.
-fn stamp_change(root: &Path, relative: &str) -> VaultPathChange {
+fn stamp_change(root: &Path, volume: &Volume, relative: &str) -> VaultPathChange {
     let change = |kind| VaultPathChange {
         path: relative.to_string(),
         kind,
         last_modified: None,
         size: None,
+        file_id: None,
     };
     let mut current = root.to_path_buf();
     let mut parts = relative.split('/').peekable();
@@ -113,6 +117,7 @@ fn stamp_change(root: &Path, relative: &str) -> VaultPathChange {
         return VaultPathChange {
             last_modified: millis(metadata.modified()),
             size: Some(metadata.len()),
+            file_id: file_id(volume, &metadata),
             ..change(VaultPathKind::File)
         };
     }
@@ -164,11 +169,12 @@ impl VaultChangeBatch {
         if paths.is_empty() {
             return None;
         }
+        let volume = Volume::of(root);
         Some(Self {
             root: root.to_string_lossy().into_owned(),
             changes: paths
                 .iter()
-                .map(|relative| stamp_change(root, relative))
+                .map(|relative| stamp_change(root, &volume, relative))
                 .collect(),
             rescan: false,
         })
@@ -350,12 +356,14 @@ mod tests {
                     kind: VaultPathKind::File,
                     last_modified: Some(1_700_000_000_000),
                     size: Some(12),
+                    file_id: Some(7),
                 },
                 VaultPathChange {
                     path: "old".into(),
                     kind: VaultPathKind::Missing,
                     last_modified: None,
                     size: None,
+                    file_id: None,
                 },
             ],
             rescan: false,
@@ -365,7 +373,7 @@ mod tests {
             serde_json::json!({
                 "root": "/Users/dana/vault",
                 "changes": [
-                    { "path": "notes/a.md", "kind": "file", "lastModified": 1_700_000_000_000u64, "size": 12 },
+                    { "path": "notes/a.md", "kind": "file", "lastModified": 1_700_000_000_000u64, "size": 12, "fileId": 7 },
                     { "path": "old", "kind": "missing" }
                 ],
                 "rescan": false
@@ -424,6 +432,59 @@ mod tests {
             );
         }
         assert_eq!(VaultChangeBatch::from_result(&root, &Ok(Vec::new())), None);
+    }
+
+    /// Two files unpacked from one archive share their time, and may share their length.
+    #[cfg(unix)]
+    #[test]
+    fn two_files_that_swap_names_are_told_apart_by_every_stamp_the_page_compares() {
+        let root = vault("swap");
+        let packed = UNIX_EPOCH + Duration::from_secs(1_700_000_000);
+        for (name, text) in [("a.md", "# A"), ("b.md", "# B")] {
+            fs::write(root.join(name), text).unwrap();
+            let file = fs::File::options().write(true).open(root.join(name));
+            file.unwrap().set_modified(packed).unwrap();
+        }
+        let root_path = root.to_string_lossy().into_owned();
+        // As the event, the walk and a folder listing each answer `a.md` and `b.md`.
+        let stamps = || {
+            let without_name = |mut entry: serde_json::Value| {
+                for key in ["path", "relativePath", "name", "kind"] {
+                    entry.as_object_mut().unwrap().remove(key);
+                }
+                entry
+            };
+            let event = serde_json::to_value(batch(&root, &["a.md", "b.md"])).unwrap();
+            let walk = super::super::walk::vault_fingerprint(root_path.clone()).unwrap();
+            let mut walk = serde_json::to_value(walk).unwrap()["entries"].take();
+            walk.as_array_mut()
+                .unwrap()
+                .sort_by_key(|entry| entry["relativePath"].to_string());
+            let listing = super::super::walk::list_vault_directory(
+                root_path.clone(),
+                String::new(),
+                None,
+                Some(true),
+            );
+            let listing = serde_json::to_value(listing.unwrap()).unwrap();
+            [event["changes"].clone(), walk, listing].map(|entries| {
+                let entries = entries.as_array().unwrap().clone();
+                entries.into_iter().map(without_name).collect::<Vec<_>>()
+            })
+        };
+        let [event, walk, listing] = stamps();
+        assert_eq!((&event, &event), (&walk, &listing), "one file, one stamp");
+        assert_ne!(event[0], event[1]);
+
+        fs::rename(root.join("a.md"), root.join("held.md")).unwrap();
+        fs::rename(root.join("b.md"), root.join("a.md")).unwrap();
+        fs::rename(root.join("held.md"), root.join("b.md")).unwrap();
+
+        let swapped = [event[1].clone(), event[0].clone()];
+        assert_eq!(
+            stamps(),
+            [swapped.to_vec(), swapped.to_vec(), swapped.to_vec()]
+        );
     }
 
     #[test]

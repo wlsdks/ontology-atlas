@@ -57,12 +57,13 @@ export async function listTauriVaultEntries(
   return invoke<TauriVaultEntry[]>('list_vault_directory', { rootPath, relativePath });
 }
 
-/** One child of a listed folder; a file carries its directory-entry mtime (ms) and length. */
+/** One child of a listed folder; a file carries its stamp, as `NativeVaultStamp` does. */
 export interface StampedVaultEntry {
   name: string;
   kind: 'file' | 'directory';
   lastModified?: number;
   size?: number;
+  fileId?: number;
 }
 
 /**

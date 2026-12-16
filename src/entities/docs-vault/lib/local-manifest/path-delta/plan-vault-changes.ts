@@ -2,7 +2,7 @@ import { isAtlasTemporaryName } from '@/shared/lib/vault-folder/atlas-temporary-
 import type { StampedVaultEntry } from '@/shared/lib/vault-folder/native-vault/tauri-vault-files';
 import type { VaultPathChange } from '@/shared/lib/vault-folder/vault-change-batch';
 import type { VaultManifest } from '../../../model/vault-manifest';
-import type { BuiltVaultEntry } from '../md-entry';
+import { sameStamp, type FileStamp } from '../vault-fingerprint';
 import {
   BUILD_OUTPUT_DIRS,
   CACHE_DIR_TAG,
@@ -15,21 +15,17 @@ import {
 import type { DeltaState } from './vault-delta-state';
 import { isConfinedRelativePath, nameOf, withinAny } from '../vault-paths';
 
-export interface Upsert {
+export interface Upsert extends Partial<FileStamp> {
   path: string;
   kind: WalkEntry['kind'];
-  lastModified?: number;
-  size?: number;
 }
 
 export type ListDir = (dir: string) => Promise<StampedVaultEntry[]>;
 
 export class NeedsRescan extends Error {}
 
-interface Listed {
+interface Listed extends FileStamp {
   kind: WalkEntry['kind'];
-  lastModified: number;
-  size: number;
 }
 
 /**
@@ -55,14 +51,10 @@ async function listSubtree(list: ListDir, dir: string, out: Map<string, Listed>,
     const kind = walkedKind(path, child.name);
     if (kind === 'code') throw new NeedsRescan();
     if (!kind) continue;
-    if (child.lastModified === undefined || child.size === undefined) throw new NeedsRescan();
-    out.set(path, { kind, lastModified: child.lastModified, size: child.size });
+    const { lastModified, size, fileId } = child;
+    if (lastModified === undefined || size === undefined) throw new NeedsRescan();
+    out.set(path, { kind, lastModified, size, fileId });
   }
-}
-
-/** Whether the stamp is the one the last build read: an echo, or a file a listing found unchanged. */
-export function sameStamp(known: BuiltVaultEntry, lastModified: number | undefined, size: number | undefined): boolean {
-  return lastModified !== undefined && known.lastModified === lastModified && (known.kind !== 'source' || known.bytes === size);
 }
 
 /** Past this many changed files the walk is cheaper: a fifth of the vault, never below 1,000. At 50,000 files removals cross over near a quarter (10,000: 231 vs 294 ms; 17,945: 320 vs 251 ms), so a fifth keeps margin. */
@@ -136,8 +128,8 @@ export async function planVaultChanges(
     if (change.kind === 'file') {
       const kind = walkedKind(path, nameOf(path));
       if (kind === 'code') return null;
-      if (kind && !(known && sameStamp(known, change.lastModified, change.size))) {
-        upserts.set(path, { path, kind, lastModified: change.lastModified, size: change.size });
+      if (kind && !(known && sameStamp(known, change))) {
+        upserts.set(path, { path, kind, lastModified: change.lastModified, size: change.size, fileId: change.fileId });
       }
       continue;
     }
@@ -178,11 +170,11 @@ export async function planVaultChanges(
     }
     for (const [path, found] of listed) {
       const known = state.byPath.get(path);
-      if (known && sameStamp(known, found.lastModified, found.size)) {
+      if (known && sameStamp(known, found)) {
         upserts.delete(path);
         removals.delete(path);
       } else {
-        upserts.set(path, { path, kind: found.kind, lastModified: found.lastModified, size: found.size });
+        upserts.set(path, { path, ...found });
       }
     }
   }

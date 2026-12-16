@@ -434,6 +434,25 @@ describe('applyVaultChanges', () => {
     expect((await applyVaultChanges(vault.root(), withNotes, [vault.change('notes')])).kind).toBe('unchanged');
   });
 
+  it.each([
+    ['of one length, by their file ids', '# B', true],
+    ['of two lengths, where the system gives no file id', '# B, longer', false],
+  ])('reads two files with one modified time after they swapped names: %s', async (_what, second, reportsFileIds) => {
+    const vault = new MemoryVault();
+    vault.reportsFileIds = reportsFileIds;
+    vault.write('a.md', '# A', 1);
+    vault.write('b.md', second, 1);
+    const paths = ['a.md', 'b.md'];
+    const opened = await buildLocalManifestWithEntries(vault.root());
+    const known = (await applyVaultChanges(vault.root(), opened, paths.map((path) => vault.change(path))));
+    const snapshot = known.kind === 'applied' ? known.snapshot : opened;
+    vault.rename('a.md', 'held.md');
+    vault.rename('b.md', 'a.md');
+    vault.rename('held.md', 'b.md');
+    const next = await applied(await applyVaultChanges(vault.root(), snapshot, paths.map((path) => vault.change(path))));
+    expect(next.build.manifest.docs.map((doc) => doc.title)).toEqual([second.slice(2), 'A']);
+  });
+
   it('treats an Atlas writer\'s temporary file as nothing, even in a folder that holds source code', async () => {
     const vault = new MemoryVault({ 'notes/a.md': '# A', 'tools/run.ts': 'x' });
     const snapshot = await buildLocalManifestWithEntries(vault.root());
