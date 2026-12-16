@@ -1,4 +1,4 @@
-import { NODE_KINDS, SNAPSHOT_FORMAT_VERSION, type GraphSnapshot, type NodeKind } from './open-vault-protocol';
+import { NODE_KINDS, SNAPSHOT_FORMAT_VERSION, type GraphSnapshot, type NodeKind, type ProjectCard } from './open-vault-protocol';
 
 /**
  * Writes one revision's names as the bytes `name_match::wire` reads
@@ -18,7 +18,7 @@ export function encodeOpenVaultSnapshot(openId: number, snapshot: GraphSnapshot)
   };
   const texts = (values: readonly string[]) => values.reduce((length, value) => length + text(value), 4);
 
-  let length = 1 + 4 * 4 + nodeCount;
+  let length = 1 + 5 * 4 + nodeCount + documentCount;
   for (const project of snapshot.projectIds) length += text(project);
   for (let node = 0; node < nodeCount; node += 1) {
     length += text(snapshot.nodeIds[node] ?? '');
@@ -30,6 +30,11 @@ export function encodeOpenVaultSnapshot(openId: number, snapshot: GraphSnapshot)
     length += text(snapshot.documentSlugs[document] ?? '');
     length += text(snapshot.documentPaths[document] ?? '');
     length += texts(snapshot.documentNames[document] ?? []);
+  }
+  for (const project of snapshot.projects) {
+    for (const value of projectTexts(project)) length += text(value);
+    for (const values of projectLists(project)) length += texts(values);
+    length += 8 + 1;
   }
 
   const bytes = new Uint8Array(length);
@@ -61,7 +66,9 @@ export function encodeOpenVaultSnapshot(openId: number, snapshot: GraphSnapshot)
   u32(nodeCount);
   u32(snapshot.projectIds.length);
   u32(documentCount);
+  u32(snapshot.projects.length);
   for (const kind of snapshot.nodeKinds) u8(kindByte(kind));
+  for (let document = 0; document < documentCount; document += 1) u8(kindByte(snapshot.documentKinds[document] ?? 'other'));
   for (let project = 0; project < snapshot.projectIds.length; project += 1) string();
   for (let node = 0; node < nodeCount; node += 1) {
     string();
@@ -76,7 +83,24 @@ export function encodeOpenVaultSnapshot(openId: number, snapshot: GraphSnapshot)
     string();
     stringList(snapshot.documentNames[document]?.length ?? 0);
   }
+  for (const project of snapshot.projects) {
+    projectTexts(project).forEach(string);
+    for (const values of projectLists(project)) stringList(values.length);
+    view.setFloat64(at, project.updatedAtMs ?? Number.NaN, true);
+    at += 8;
+    u8(project.isHub ? 1 : 0);
+  }
   return bytes;
+}
+
+/** A project's single texts in the order the format lists them, an absent one empty. */
+function projectTexts(project: ProjectCard): string[] {
+  return [project.slug, project.name, project.nameEn ?? '', project.description ?? '', project.category ?? ''];
+}
+
+/** A project's lists in the order the format lists them. */
+function projectLists(project: ProjectCard): string[][] {
+  return [project.displayNames, project.tags, project.stack];
 }
 
 const NODE_KIND_BYTES = new Map<NodeKind, number>(NODE_KINDS.map((kind, byte) => [kind, byte]));

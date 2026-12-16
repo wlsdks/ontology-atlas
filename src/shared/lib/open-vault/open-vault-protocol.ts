@@ -21,8 +21,8 @@ export type RequestStamp = { openId: number, revision: number, request: number, 
 /**
  * The requests a newer one of the same kind cancels. A request of one kind never cancels
  * another kind, so typing never restarts the layout, and the INDEX filter and the documents tree
- * filter, which can be on screen together, never cancel each other. Layouts and project rankings
- * carry their own input and are numbered per window; the others per open.
+ * filter, which can be on screen together, never cancel each other. Layouts carry their own input
+ * and are numbered per window; the others per open.
  */
 export type RequestKind = "layout" | "search" | "index-filter" | "documents-filter" | "similar-title" | "projects";
 
@@ -40,8 +40,22 @@ export type OpenVaultError = "snapshot-malformed" | "stale-open" | "stale-revisi
 export type NodeKind = "project" | "domain" | "capability" | "element" | "document" | "vault-readme" | "other" | "unknown";
 
 /**
+ * One project as the ranking reads it.
+ */
+export type ProjectCard = { slug: string, name: string, nameEn?: string,
+/**
+ * Every `display_<locale>` value.
+ */
+displayNames: Array<string>, description?: string, tags: Array<string>, stack: Array<string>, category?: string,
+/**
+ * Milliseconds since the epoch; ties go to the later one. Absent for a date that is not
+ * one, which counts as the oldest.
+ */
+updatedAtMs?: number, isHub: boolean, };
+
+/**
  * The names of one revision. Every concept array has one entry per concept, every document
- * array one per document.
+ * array one per document, `projects` one per project the palettes list.
  */
 export type GraphSnapshot = { nodeIds: Array<string>, nodeKinds: Array<NodeKind>,
 /**
@@ -51,13 +65,13 @@ nodeNames: Array<Array<string>>, nodeSummaries: Array<string>,
 /**
  * Positions in the project ids.
  */
-nodeProjects: Array<Array<number>>, projectIds: Array<string>, documentSlugs: Array<string>, documentPaths: Array<string>,
+nodeProjects: Array<Array<number>>, projectIds: Array<string>, documentKinds: Array<NodeKind>, documentSlugs: Array<string>, documentPaths: Array<string>,
 /**
  * The title first, then every `display_<locale>` value.
  */
-documentNames: Array<Array<string>>, };
+documentNames: Array<Array<string>>, projects: Array<ProjectCard>, };
 
-export const SNAPSHOT_FORMAT_VERSION = 2;
+export const SNAPSHOT_FORMAT_VERSION = 3;
 
 export const SNAPSHOT_BYTES_MAX = 33554432;
 
@@ -112,7 +126,8 @@ totalByKind: Partial<Record<NodeKind, number>>, };
 export const SEARCH_LIMIT_MAX = 200;
 
 /**
- * Which list a tree filter reads: the concepts of the snapshot or its documents.
+ * Which list a tree filter or a near-title check reads: the concepts of the snapshot or its
+ * documents.
  */
 export type NameFilterList = "concepts" | "documents";
 
@@ -130,10 +145,11 @@ export type NameFilterRequest = { stamp: RequestStamp, list: NameFilterList,
 query: string, };
 
 /**
- * The title being typed for a new concept of `kind`, compared with the snapshot's concepts of
- * that kind; kind `other` answers nothing.
+ * The title being typed for a new concept of `kind`, compared with the snapshot's entries of that
+ * kind: its concepts, or its documents where the answer is a document to open, so a closer concept
+ * that no document defines never hides one. Kind `other` answers nothing.
  */
-export type SimilarTitleRequest = { stamp: RequestStamp,
+export type SimilarTitleRequest = { stamp: RequestStamp, list: NameFilterList,
 /**
  * At most [`NAME_QUERY_BYTES_MAX`] bytes.
  */
@@ -141,9 +157,9 @@ title: string, kind: NodeKind, };
 
 export type SimilarTitleFound = {
 /**
- * The concept's position in the snapshot.
+ * The entry's position in the list asked.
  */
-node: number,
+position: number,
 /**
  * 1 for an equal title after normalisation, otherwise the share of words in common.
  */
@@ -152,24 +168,17 @@ score: number, };
 export type SimilarTitleReply = { stamp: RequestStamp, found?: SimilarTitleFound, };
 
 /**
- * One project as the ranking reads it.
+ * One keystroke of a project search over the projects of the snapshot.
  */
-export type ProjectCard = { slug: string, name: string, nameEn?: string,
+export type RankProjectsRequest = { stamp: RequestStamp, query: string,
 /**
- * Every `display_<locale>` value.
+ * Only the hubs or only the others; absent lets every project through.
  */
-displayNames: Array<string>, description?: string, tags: Array<string>, stack: Array<string>, category?: string,
+isHub?: boolean,
 /**
- * Milliseconds since the epoch; ties go to the later one. Absent for a date that is not one.
+ * At most [`SEARCH_LIMIT_MAX`].
  */
-updatedAtMs?: number, };
-
-/**
- * One keystroke of a project search, with every card it ranks; a newer number of the same window
- * outdates it. At most [`PROJECT_CARDS_MAX`] cards in a body of at most
- * [`PROJECT_REQUEST_BYTES_MAX`] bytes, sent as UTF-8 JSON bytes.
- */
-export type RankProjectsRequest = { request: number, query: string, projects: Array<ProjectCard>, };
+limit: number, };
 
 /**
  * Which of a project's fields matched.
@@ -178,7 +187,7 @@ export type ProjectSource = "name" | "nameEn" | "description" | "tags" | "stack"
 
 export type ProjectRow = {
 /**
- * The card's position in the request.
+ * The project's position in the snapshot's projects.
  */
 project: number,
 /**
@@ -191,7 +200,11 @@ score: number, field: SearchField, source: ProjectSource,
 text: string, };
 
 /**
- * Every matching card, best first: the screen filters the cards before it asks and cuts the
- * rows after. An empty query answers no rows, since recency order is the screen's.
+ * The best matching projects, best first. An empty query answers no rows, since recency order is
+ * the screen's.
  */
-export type RankProjectsReply = { request: number, rows: Array<ProjectRow>, total: number, };
+export type RankProjectsReply = { stamp: RequestStamp, rows: Array<ProjectRow>,
+/**
+ * Every match, not only the rows returned.
+ */
+total: number, };

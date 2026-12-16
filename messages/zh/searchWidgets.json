@@ -40,6 +40,7 @@
     },
     "searching": "正在搜索…",
     "searchFailed": "无法搜索（{code}）。你的文件没有改动。",
+    "projectsFailed": "无法搜索项目（{code}）。你的文件没有改动。",
     "searchAgain": "重新搜索"
   },
   "projectSearch": {

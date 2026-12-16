@@ -3,7 +3,7 @@
 /// The parts of `input` between `separator`s outside quotes. A separator inside quotes is data:
 /// `{ ko: "map, search" }` is one member. For `mapping` text a `:` ends the key, and inside a
 /// single-quoted key a backslash is a plain character and `''` is one quote.
-pub(super) fn split_top_level(input: &str, separator: char, mapping: bool) -> Vec<&str> {
+pub fn split_top_level(input: &str, separator: char, mapping: bool) -> Vec<&str> {
     let mut parts = Vec::new();
     let mut part_start = 0;
     let mut quote: Option<char> = None;

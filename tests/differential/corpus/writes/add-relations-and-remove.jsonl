@@ -14,4 +14,6 @@
 {"id":12,"method":"tools/call","params":{"name":"remove_relation","arguments":{"from":"capabilities/cart","to":"capabilities/checkout","type":"relates","confirm":true,"expected_mtime":5}}}
 {"id":13,"method":"tools/call","params":{"name":"get_concepts","arguments":{"slugs":["capabilities/cart"],"body":"excerpt"}}}
 {"id":14,"method":"tools/call","params":{"name":"remove_relation","arguments":{"from":"capabilities/cart","to":"capabilities/checkout","type":"relates","confirm":true,"expected_mtime":"$ANSWER(13, result.structuredContent.concepts[0].mtime)"}}}
-{"id":15,"method":"tools/call","params":{"name":"get_concepts","arguments":{"slugs":["capabilities/cart"],"body":"excerpt"}}}
+{"id":15,"method":"tools/call","params":{"name":"add_relations","arguments":{"relations":[{"from":"capabilities/cart","to":"capabilities/checkout","type":"relates","expected_revision":"$REVISION(capabilities/cart.md)"},{"from":"capabilities/cart","to":"capabilities/faq","type":"relates","expected_revision":"0123456789abcdef"}]}}}
+{"id":16,"method":"tools/call","params":{"name":"remove_relation","arguments":{"from":"capabilities/cart","to":"capabilities/checkout","type":"relates","confirm":true,"expected_revision":"$REVISION(capabilities/cart.md)"}}}
+{"id":17,"method":"tools/call","params":{"name":"get_concepts","arguments":{"slugs":["capabilities/cart"],"body":"excerpt"}}}

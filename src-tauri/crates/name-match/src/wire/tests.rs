@@ -1,7 +1,7 @@
 use std::collections::HashSet;
 
 use super::*;
-use crate::SearchFilter;
+use crate::{SearchFilter, SearchProject};
 
 fn graph() -> GraphSnapshot {
     GraphSnapshot {
@@ -19,12 +19,27 @@ fn graph() -> GraphSnapshot {
         node_summaries: vec!["Takes the order".into(), String::new(), String::new()],
         node_projects: vec![vec![0], Vec::new(), Vec::new()],
         project_ids: vec!["shop".into()],
+        document_kinds: vec![NodeKind::Capability, NodeKind::Document],
         document_slugs: vec!["capabilities/order-flow".into(), "notes/ledger".into()],
         document_paths: vec![
             "capabilities/order-flow.md".into(),
             "notes/ledger.md".into(),
         ],
         document_names: vec![vec!["Order flow".into()], vec!["Ledger".into()]],
+        projects: vec![
+            SearchProject {
+                slug: "shop".into(),
+                name: "Shop".into(),
+                tags: vec!["order".into()],
+                ..SearchProject::default()
+            },
+            SearchProject {
+                slug: "order".into(),
+                name: "Orders".into(),
+                is_hub: true,
+                ..SearchProject::default()
+            },
+        ],
     }
 }
 
@@ -96,6 +111,7 @@ fn a_near_title_compares_concepts_of_the_kind_asked_and_other_answers_nothing() 
         answer(
             &prepared,
             &Ask::SimilarTitle {
+                list: NameList::Concepts,
                 title: title.into(),
                 kind,
             },
@@ -116,6 +132,95 @@ fn a_near_title_compares_concepts_of_the_kind_asked_and_other_answers_nothing() 
     );
 }
 
+/// Two concepts share the typed title's words and only the farther one has a document: the check
+/// before a create reads the documents, so the concept without one never hides it.
+#[test]
+fn a_near_title_among_documents_passes_over_a_concept_without_one() {
+    let mut graph = graph();
+    graph.node_ids.push("capability:order-flow-check".into());
+    graph.node_kinds.push(NodeKind::Capability);
+    graph.node_names.push(vec!["Order flow check".into()]);
+    graph.node_summaries.push(String::new());
+    graph.node_projects.push(Vec::new());
+    let prepared = PreparedSnapshot::new(&graph);
+    let nearest = |list| {
+        let ask = Ask::SimilarTitle {
+            list,
+            title: "Order flow check".into(),
+            kind: NodeKind::Capability,
+        };
+        match answer(&prepared, &ask, || false) {
+            Ok(Answer::SimilarTitle(Some(found))) => (found.candidate, found.score),
+            other => panic!("nothing close was found: {other:?}"),
+        }
+    };
+    assert_eq!(nearest(NameList::Concepts), (3, 1.0));
+    assert_eq!(nearest(NameList::Documents), (0, 2.0 / 3.0));
+}
+
+#[test]
+fn a_near_title_among_concepts_reads_every_name_a_person_may_see() {
+    let mut graph = graph();
+    let names = [
+        "Refund handling",
+        "\u{d658}\u{bd88} \u{cc98}\u{b9ac}",
+        "\u{8fd4}\u{91d1}",
+    ];
+    graph.node_ids.push("capability:refund".into());
+    graph.node_kinds.push(NodeKind::Capability);
+    graph
+        .node_names
+        .push(names.iter().map(|name| (*name).to_string()).collect());
+    graph.node_summaries.push(String::new());
+    graph.node_projects.push(Vec::new());
+    let prepared = PreparedSnapshot::new(&graph);
+    let nearest = |title: &str, kind| {
+        let ask = Ask::SimilarTitle {
+            list: NameList::Concepts,
+            title: title.into(),
+            kind,
+        };
+        match answer(&prepared, &ask, || false) {
+            Ok(Answer::SimilarTitle(found)) => found.map(|found| (found.candidate, found.score)),
+            other => panic!("the check was not answered: {other:?}"),
+        }
+    };
+    for name in names {
+        assert_eq!(
+            nearest(name, NodeKind::Capability),
+            Some((3, 1.0)),
+            "{name}"
+        );
+    }
+    // Two of the three words typed are the Korean name's.
+    let close = format!("{} \u{c815}\u{cc45}", names[1]);
+    assert_eq!(nearest(&close, NodeKind::Capability), Some((3, 2.0 / 3.0)));
+    assert_eq!(nearest(names[1], NodeKind::Domain), None);
+}
+
+#[test]
+fn projects_are_ranked_from_the_snapshot() {
+    let prepared = PreparedSnapshot::new(&graph());
+    let ranked = |query: &str, is_hub, limit| {
+        let ask = Ask::Projects {
+            query: query.into(),
+            is_hub,
+            limit,
+        };
+        match answer(&prepared, &ask, || false) {
+            Ok(Answer::Projects(page)) => (
+                page.hits.iter().map(|hit| hit.project).collect::<Vec<_>>(),
+                page.total,
+            ),
+            other => panic!("not a project page: {other:?}"),
+        }
+    };
+    assert_eq!(ranked("order", None, 20), (vec![1, 0], 2));
+    assert_eq!(ranked("order", None, 1), (vec![1], 2));
+    assert_eq!(ranked("order", Some(false), 20), (vec![0], 1));
+    assert_eq!(ranked(" ", None, 20), (vec![], 0));
+}
+
 #[test]
 fn every_question_stops_when_its_caller_no_longer_wants_it() {
     let prepared = PreparedSnapshot::new(&graph());
@@ -130,12 +235,24 @@ fn every_question_stops_when_its_caller_no_longer_wants_it() {
             query: "order".into(),
         },
         Ask::SimilarTitle {
+            list: NameList::Concepts,
             title: "Order".into(),
             kind: NodeKind::Capability,
         },
         Ask::SimilarTitle {
+            list: NameList::Concepts,
             title: "Order".into(),
             kind: NodeKind::Other,
+        },
+        Ask::Projects {
+            query: "order".into(),
+            is_hub: None,
+            limit: 20,
+        },
+        Ask::Projects {
+            query: String::new(),
+            is_hub: None,
+            limit: 20,
         },
     ];
     for ask in &asks {
@@ -159,7 +276,7 @@ fn a_name_filter_reply_is_the_stamp_the_count_and_a_bit_per_entry() {
 #[test]
 fn bytes_alone_are_answered_and_malformed_bytes_are_refused() {
     let mut body = vec![SNAPSHOT_FORMAT_VERSION];
-    body.extend([0u8; 16]);
+    body.extend([0u8; 20]);
     assert_eq!(
         answer_snapshot(&body, &ask_search("x", &[]), || false),
         Ok(Answer::Search(SearchPage {

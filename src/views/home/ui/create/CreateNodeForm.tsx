@@ -5,6 +5,7 @@ import { useVaultSessionIdentityScope } from "@/entities/vault-session";
 import { useOntologyInsight, useOpenVaultRevisionState } from "@/features/vault-ontology";
 import { codedFailure } from "@/shared/lib/failures/failure-code";
 import { isImeComposing } from "@/shared/lib/keyboard/ime-composition";
+import { askOnSnapshot } from "@/shared/lib/open-vault/ask-on-snapshot";
 import { replyIsCurrent } from "@/shared/lib/open-vault/reply-is-current";
 import { nextRequestNumber } from "@/shared/lib/open-vault/request-number";
 import { findSimilarOpenVaultTitle } from "@/shared/lib/open-vault/tauri-open-vault";
@@ -58,15 +59,13 @@ function useSimilarConcept(title: string, kind: CreateNodeKind): KnowledgeGraphN
       revision === null || trimmed === ""
         ? null
         : async (): Promise<KnowledgeGraphNode | null> => {
-            const { identity, nodes } = revision;
-            const request = nextRequestNumber("similar-title");
-            const reply = await findSimilarOpenVaultTitle({
-              stamp: { openId: identity.openId, revision: identity.revision, request },
-              title: trimmed,
-              kind,
+            const reply = await askOnSnapshot(revision, async (identity) => {
+              const request = nextRequestNumber("similar-title");
+              const answered = await findSimilarOpenVaultTitle({ stamp: { ...identity, request }, list: "concepts", title: trimmed, kind });
+              if (!replyIsCurrent(identity, request, answered.stamp)) throw codedFailure("cancelled");
+              return answered;
             });
-            if (!replyIsCurrent(identity, request, reply.stamp)) throw codedFailure("cancelled");
-            return reply.found ? (nodes[reply.found.node] ?? null) : null;
+            return reply.found ? (revision.nodes[reply.found.position] ?? null) : null;
           },
     [revision, trimmed, kind],
   );

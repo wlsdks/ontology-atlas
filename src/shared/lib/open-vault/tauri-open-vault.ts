@@ -100,7 +100,7 @@ export async function filterOpenVaultNames(request: NameFilterRequest): Promise<
 }
 
 /**
- * The concept of `request.kind` whose title is equal or close to the one being typed. Rejects with
+ * The concept or document (`request.list`) of `request.kind` whose title is equal or close to the one being typed. Rejects with
  * an `OpenVaultError` code, or `no-runtime` outside the app.
  */
 export async function findSimilarOpenVaultTitle(request: SimilarTitleRequest): Promise<SimilarTitleReply> {
@@ -109,12 +109,11 @@ export async function findSimilarOpenVaultTitle(request: SimilarTitleRequest): P
 }
 
 /**
- * Ranks the cards the request carries, every match best first; filter the cards before asking and
- * cut the rows after. Number requests with `nextRequestNumber('projects')`. Rejects with an
- * `OpenVaultError` code, or `no-runtime` outside the app.
+ * Ranks the projects of the revision `request.stamp` names. Number requests with
+ * `nextRequestNumber('projects')`. Rejects with an `OpenVaultError` code, or `no-runtime` outside
+ * the app.
  */
 export async function rankOpenVaultProjects(request: RankProjectsRequest): Promise<RankProjectsReply> {
   if (!isTauri()) throw codedFailure('no-runtime');
-  // JSON bytes as the raw body, so Rust bounds the request's size before it parses it.
-  return invoke<RankProjectsReply>('open_vault_rank_projects', new TextEncoder().encode(JSON.stringify(request)));
+  return invoke<RankProjectsReply>('open_vault_rank_projects', { request });
 }

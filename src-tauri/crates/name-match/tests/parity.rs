@@ -6,9 +6,9 @@
 use std::collections::{BTreeMap, HashSet};
 
 use name_match::{
-    DEFAULT_MIN_SCORE, DocumentIndex, MatchField, OntologyIndex, SearchDocument, SearchFilter,
-    SearchNode, SearchProject, SimilarNodeCandidate, find_hangul_match, find_similar_node_by_title,
-    normalize_for_match, rank_project_matches,
+    DEFAULT_MIN_SCORE, DocumentIndex, MatchField, OntologyIndex, ProjectIndex, SearchDocument,
+    SearchFilter, SearchNode, SearchProject, SimilarNodeCandidate, find_hangul_match,
+    find_similar_node_by_title, normalize_for_match,
 };
 use serde::Deserialize;
 
@@ -128,7 +128,11 @@ fn search_nodes(nodes: &[CorpusNode]) -> Vec<SearchNode> {
                 .map(|(_, value)| value.clone())
                 .collect(),
             summary: node.summary.clone(),
-            project_ids: node.project_ids.clone(),
+            project_ids: node
+                .project_ids
+                .iter()
+                .map(|id| id.as_str().into())
+                .collect(),
         })
         .collect()
 }
@@ -149,7 +153,8 @@ fn search_projects(projects: &[CorpusProject]) -> Vec<SearchProject> {
             tags: project.tags.clone(),
             stack: project.stack.clone(),
             category: project.category.clone(),
-            updated_at_ms: project.updated_at,
+            updated_at_ms: Some(project.updated_at),
+            is_hub: false,
         })
         .collect()
 }
@@ -163,7 +168,7 @@ fn text_of(texts: &[String], index: Option<usize>) -> Option<&str> {
 fn difference(
     corpus: &Corpus,
     index: &OntologyIndex,
-    projects: &[SearchProject],
+    projects: &ProjectIndex,
     case: &CorpusQuery,
 ) -> Option<String> {
     let filter = SearchFilter {
@@ -202,10 +207,12 @@ fn difference(
         })
         .collect();
 
-    let ranked = rank_project_matches(projects, &case.query);
+    let ranked = projects
+        .rank_until(&case.query, None, RESULT_LIMIT, || false)
+        .expect("nothing stops the ranking");
     let project_rows: Vec<(usize, u8, Option<u8>, Option<&str>)> = ranked
+        .hits
         .iter()
-        .take(RESULT_LIMIT)
         .map(|found| {
             (
                 found.project,
@@ -222,9 +229,9 @@ fn difference(
         .collect();
     // An empty query lists projects by date in the app: an order, not a match.
     let projects_agree = if normalize_for_match(&case.query).is_empty() {
-        ranked.is_empty()
+        ranked.total == 0
     } else {
-        project_rows == expected_project_rows && ranked.len() == case.project_total
+        project_rows == expected_project_rows && ranked.total == case.project_total
     };
 
     let range_agrees = match case.haystack {
@@ -266,8 +273,8 @@ fn assert_all_agree(section: &str, count: usize, differing: &[String]) {
 #[test]
 fn every_captured_query_ranks_as_the_typescript_matcher_ranked_it() {
     let corpus = corpus();
-    let index = OntologyIndex::new(&search_nodes(&corpus.nodes));
-    let projects = search_projects(&corpus.projects);
+    let index = OntologyIndex::new(search_nodes(&corpus.nodes));
+    let projects = ProjectIndex::new(search_projects(&corpus.projects));
     for (section, cases) in [
         ("queries", &corpus.queries),
         ("added Hangul inputs", &corpus.added_queries),
@@ -291,7 +298,7 @@ fn kept(flags: &[bool]) -> Vec<usize> {
 #[test]
 fn every_index_filter_keeps_the_concepts_the_typescript_filter_kept() {
     let corpus = corpus();
-    let index = OntologyIndex::new(&search_nodes(&corpus.nodes));
+    let index = OntologyIndex::new(search_nodes(&corpus.nodes));
     let differing: Vec<String> = corpus
         .index_sets
         .iter()
@@ -320,7 +327,7 @@ fn every_documents_filter_keeps_the_documents_the_typescript_filter_kept() {
             names: document.names.clone(),
         })
         .collect();
-    let documents = DocumentIndex::new(&documents);
+    let documents = DocumentIndex::new(documents);
     let differing: Vec<String> = corpus
         .document_sets
         .iter()

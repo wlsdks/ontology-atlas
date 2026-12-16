@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useState } from 'react';
-import type { VaultDoc } from '@/entities/docs-vault';
+import { useCallback, useEffect, useSyncExternalStore } from 'react';
+import { deriveProjectsFromVault, type VaultDoc } from '@/entities/docs-vault';
 import type { KnowledgeGraphNode, KnowledgeProjectInsight } from '@/entities/knowledge-graph';
+import type { Project } from '@/entities/project';
 import { useLocalVaultState, useVaultIdentityScope } from '@/entities/vault-session';
 import { failureCodeOf } from '@/shared/lib/failures/failure-code';
 import { readDisplayLocales } from '@/shared/lib/locale-text/locale-display-name';
@@ -10,17 +11,17 @@ import {
   type NodeKind,
   type OpenVaultIdentity,
 } from '@/shared/lib/open-vault/open-vault-protocol';
+import type { HeldSnapshot } from '@/shared/lib/open-vault/ask-on-snapshot';
 import { sendOpenVaultSnapshot } from '@/shared/lib/open-vault/tauri-open-vault';
+import { projectCardOf } from '@/shared/lib/search-match/project-card';
 
-/**
- * One revision Rust holds of the open folder: the concepts and the documents its replies index by
- * position.
- */
-export interface OpenVaultRevision {
-  identity: OpenVaultIdentity;
+/** One revision Rust holds of the open folder: the lists its replies index by position. */
+export interface OpenVaultRevision extends HeldSnapshot {
   nodes: readonly KnowledgeGraphNode[];
   /** The manifest's documents the snapshot was made from, which a documents filter answers about. */
   documents: readonly VaultDoc[];
+  /** The projects those documents describe, as `useProjects` lists them. */
+  projects: readonly Project[];
 }
 
 /**
@@ -49,8 +50,16 @@ function documentNamesOf(doc: VaultDoc): string[] {
   return [doc.title, ...Object.values(readDisplayLocales(doc.frontmatter) ?? {})];
 }
 
-/** The insight's concepts and the documents as positions and kind bytes, O(nodes + documents). */
-export function graphSnapshotOf(insight: KnowledgeProjectInsight, documents: readonly VaultDoc[]): GraphSnapshot {
+function nodeKindOf(kind: unknown): NodeKind {
+  return typeof kind === 'string' && KNOWN_NODE_KINDS.has(kind) ? (kind as NodeKind) : 'other';
+}
+
+/** The insight's concepts, the documents and the projects, O(nodes + documents + projects). */
+export function graphSnapshotOf(
+  insight: KnowledgeProjectInsight,
+  documents: readonly VaultDoc[],
+  projects: readonly Project[],
+): GraphSnapshot {
   const projectIds: string[] = [];
   const projectPosition = new Map<string, number>();
   const positionOfProject = (id: string) => {
@@ -64,54 +73,122 @@ export function graphSnapshotOf(insight: KnowledgeProjectInsight, documents: rea
   };
   return {
     nodeIds: insight.nodes.map((node) => node.id),
-    nodeKinds: insight.nodes.map((node) => (KNOWN_NODE_KINDS.has(node.kind) ? node.kind as NodeKind : 'other')),
+    nodeKinds: insight.nodes.map((node) => nodeKindOf(node.kind)),
     nodeNames: insight.nodes.map(namesOf),
     nodeSummaries: insight.nodes.map((node) => node.summary ?? ''),
     nodeProjects: insight.nodes.map((node) => node.projectIds.map(positionOfProject)),
     projectIds,
+    documentKinds: documents.map((doc) => nodeKindOf(doc.frontmatter?.kind)),
     documentSlugs: documents.map((doc) => doc.slug),
     documentPaths: documents.map((doc) => doc.path),
     documentNames: documents.map(documentNamesOf),
+    projects: projects.map(projectCardOf),
   };
 }
 
-const sentByInsight = new WeakMap<KnowledgeProjectInsight, Promise<SendOutcome>>();
+/** What one snapshot is made of. */
+interface SnapshotSource {
+  insight: KnowledgeProjectInsight;
+  documents: readonly VaultDoc[];
+  folderScope: string;
+}
+
+type Send = SnapshotSource & {
+  sent: Promise<SendOutcome>;
+  /** `null` until Rust answers. */
+  outcome: SendOutcome | null;
+};
+
+/**
+ * This window's newest send. Rust holds only the newest snapshot, so an older send answers nothing
+ * any more, and an insight the page comes back to is sent again.
+ */
+let newest: Send | null = null;
+const listeners = new Set<() => void>();
 /** The folder this window has open and Rust's name for that open; 0 asks for a new one. */
 let windowOpen = { folderScope: '', openId: 0 };
 
-function send(
-  insight: KnowledgeProjectInsight,
-  documents: readonly VaultDoc[],
-  folderScope: string,
-): Promise<SendOutcome> {
+function setNewest(send: Send): void {
+  newest = send;
+  for (const listener of listeners) listener();
+}
+
+/** The newest send, when it is the one of `source`. */
+function newestOf({ insight, documents, folderScope }: SnapshotSource): Send | null {
+  const isSame = newest?.insight === insight && newest.documents === documents && newest.folderScope === folderScope;
+  return isSame ? newest : null;
+}
+
+/** Hands Rust one snapshot as the next revision of this window's open: its identity, or the refusal's code. */
+async function deliver(source: SnapshotSource, projects: readonly Project[]): Promise<OpenVaultIdentity | string> {
+  const { insight, documents, folderScope } = source;
   const openId = windowOpen.folderScope === folderScope ? windowOpen.openId : 0;
-  const sent = sendOpenVaultSnapshot(openId, graphSnapshotOf(insight, documents)).then(
-    (identity): SendOutcome => {
-      if (!identity) return { status: 'refused', code: 'no-runtime' };
-      windowOpen = { folderScope, openId: identity.openId };
-      return { status: 'acknowledged', revision: { identity, nodes: insight.nodes, documents } };
+  try {
+    const identity = await sendOpenVaultSnapshot(openId, graphSnapshotOf(insight, documents, projects));
+    if (!identity) return 'no-runtime';
+    windowOpen = { folderScope, openId: identity.openId };
+    return identity;
+  } catch (error) {
+    const code = failureCodeOf(error) ?? 'snapshot-malformed';
+    // Rust no longer knows this open: the next send asks for a new one.
+    if (code === 'stale-open' && windowOpen.folderScope === folderScope) windowOpen = { folderScope, openId: 0 };
+    return code;
+  }
+}
+
+/** The revision Rust answered `identity` for; a renewal sends the same snapshot again under its next identity. */
+function revisionOf(source: SnapshotSource, projects: readonly Project[], identity: OpenVaultIdentity): OpenVaultRevision {
+  let renewing: Promise<boolean> | null = null;
+  const revision: OpenVaultRevision = {
+    identity,
+    nodes: source.insight.nodes,
+    documents: source.documents,
+    projects,
+    renew() {
+      const isHeld = () => newest?.outcome?.status === 'acknowledged' && newest.outcome.revision === revision;
+      if (!isHeld()) return Promise.resolve(false);
+      renewing ??= deliver(source, projects).then((answered) => {
+        renewing = null;
+        if (typeof answered !== 'string') {
+          revision.identity = answered;
+          return true;
+        }
+        if (newest && isHeld()) setNewest({ ...newest, outcome: { status: 'refused', code: answered } });
+        return false;
+      });
+      return renewing;
     },
-    (error: unknown): SendOutcome => {
-      const code = failureCodeOf(error) ?? 'snapshot-malformed';
-      // Rust no longer knows this open: the next send asks for a new one.
-      if (code === 'stale-open' && windowOpen.folderScope === folderScope) windowOpen = { folderScope, openId: 0 };
-      return { status: 'refused', code };
-    },
+  };
+  return revision;
+}
+
+function send(source: SnapshotSource): Promise<SendOutcome> {
+  const projects = deriveProjectsFromVault({ docs: source.documents });
+  const sent = deliver(source, projects).then(
+    (answered): SendOutcome =>
+      typeof answered === 'string'
+        ? { status: 'refused', code: answered }
+        : { status: 'acknowledged', revision: revisionOf(source, projects, answered) },
   );
-  sentByInsight.set(insight, sent);
+  setNewest({ ...source, sent, outcome: null });
+  void sent.then((outcome) => {
+    if (newest?.sent === sent) setNewest({ ...newest, outcome });
+  });
   return sent;
 }
 
 /**
- * Sends each insight to Rust once, as the next revision of this window's open of `folderScope`
- * (a new open when the folder changed), and resolves with how Rust answered.
+ * Sends what the page now holds to Rust, as the next revision of this window's open of
+ * `folderScope` (a new open when the folder changed), and resolves with how Rust answered. While
+ * that stays the newest send, every caller shares it.
  */
 export function openVaultRevisionOf(
   insight: KnowledgeProjectInsight,
   documents: readonly VaultDoc[],
   folderScope: string,
 ): Promise<SendOutcome> {
-  return sentByInsight.get(insight) ?? send(insight, documents, folderScope);
+  const source = { insight, documents, folderScope };
+  return newestOf(source)?.sent ?? send(source);
 }
 
 /**
@@ -124,10 +201,18 @@ export function resendOpenVaultSnapshot(
   folderScope: string,
   refused: Promise<SendOutcome>,
 ): Promise<SendOutcome> {
-  const current = sentByInsight.get(insight);
-  if (current && current !== refused) return current;
-  return send(insight, documents, folderScope);
+  const source = { insight, documents, folderScope };
+  const current = newestOf(source);
+  return current && current.sent !== refused ? current.sent : send(source);
 }
+
+function subscribe(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+const newestSend = () => newest;
+const noSend = () => null;
 
 const NO_DOCUMENTS: readonly VaultDoc[] = [];
 
@@ -142,35 +227,22 @@ function useInsightDocuments(): readonly VaultDoc[] {
 export function useOpenVaultRevisionState(insight: KnowledgeProjectInsight | null): OpenVaultRevisionState {
   const folderScope = useVaultIdentityScope();
   const documents = useInsightDocuments();
-  const [settled, setSettled] = useState<{
-    insight: KnowledgeProjectInsight;
-    sent: Promise<SendOutcome>;
-    outcome: SendOutcome;
-  } | null>(null);
-  const [resent, setResent] = useState<{ insight: KnowledgeProjectInsight; sent: Promise<SendOutcome> } | null>(null);
-  const resending = resent && resent.insight === insight ? resent.sent : null;
+  const held = useSyncExternalStore(subscribe, newestSend, noSend);
 
   useEffect(() => {
-    if (!insight) return;
-    let current = true;
-    const asked = resending ?? openVaultRevisionOf(insight, documents, folderScope);
-    void asked.then((outcome) => {
-      if (current) setSettled({ insight, sent: asked, outcome });
-    });
-    return () => {
-      current = false;
-    };
-  }, [insight, documents, folderScope, resending]);
+    if (insight) void openVaultRevisionOf(insight, documents, folderScope);
+  }, [insight, documents, folderScope]);
 
-  const answered = settled && settled.insight === insight && (!resending || settled.sent === resending) ? settled : null;
+  const current =
+    held && held.insight === insight && held.documents === documents && held.folderScope === folderScope ? held : null;
+  const refused = current?.outcome?.status === 'refused' ? current.sent : null;
   const resendSnapshot = useCallback(() => {
-    if (!insight || !answered) return;
-    setResent({ insight, sent: resendOpenVaultSnapshot(insight, documents, folderScope, answered.sent) });
-  }, [insight, documents, folderScope, answered]);
+    if (insight && refused) void resendOpenVaultSnapshot(insight, documents, folderScope, refused);
+  }, [insight, documents, folderScope, refused]);
 
-  if (!answered) return PENDING;
-  if (answered.outcome.status === 'acknowledged') return answered.outcome;
-  return { status: 'refused', code: answered.outcome.code, resendSnapshot };
+  if (!current?.outcome) return PENDING;
+  if (current.outcome.status === 'acknowledged') return current.outcome;
+  return { status: 'refused', code: current.outcome.code, resendSnapshot };
 }
 
 const PENDING: OpenVaultRevisionState = { status: 'pending' };

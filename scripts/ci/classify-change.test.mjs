@@ -1096,6 +1096,8 @@ test('every lane that lays the map out takes the layout program from one job by 
       .map((name) => lane.indexOf(`      - name: ${name}`));
     assert.ok(order.every((at) => at >= 0), key);
     assert.deepEqual(order, [...order].sort((a, b) => a - b), `${key}: the program is dated before the checkout writes its sources`);
+    const cache = lane.indexOf('      - name: Cache Rust build\n');
+    assert.ok(cache < order[2], `${key}: restoring the Rust cache after the download takes the program away`);
   }
   assert.equal(program, siteDataProgramPath('.', 'linux').replaceAll('\\', '/'), 'the client looks for the program elsewhere');
 

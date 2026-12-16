@@ -48,6 +48,19 @@ describe("dogfood walk targets and steps", () => {
     );
   });
 
+  it("takes the second capability from another domain where there is one", () => {
+    const second = (slugAndDomain) => {
+      const capabilities = [["capabilities/read", "domains/vault"], ["capabilities/write", "domains/vault"], ...slugAndDomain];
+      return selectTargets({
+        projects: page([{ kind: "project", slug: "project/atlas" }]),
+        domains: page([{ kind: "domain", slug: "domains/vault" }]),
+        capabilities: page(capabilities.map(([slug, domain]) => ({ kind: "capability", slug, domain }))),
+      }).otherCapabilitySlug;
+    };
+    assert.equal(second([["capabilities/ask", "domains/agents"]]), "capabilities/ask");
+    assert.equal(second([]), "capabilities/write");
+  });
+
   it("asks every query operation the engine answers, so a new operation cannot go unwalked", () => {
     const walked = new Set([...walkOperationNames(TARGETS), ...OPERATIONS_NOT_WALKED]);
     assert.deepEqual([...QUERY_ONTOLOGY_OPERATIONS].filter((operation) => !walked.has(operation)), []);

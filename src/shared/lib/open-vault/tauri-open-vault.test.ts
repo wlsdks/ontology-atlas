@@ -99,15 +99,13 @@ describe('filterOpenVaultNames', () => {
 });
 
 describe('rankOpenVaultProjects', () => {
-  it('sends the request as UTF-8 JSON bytes in the raw body', async () => {
-    const request = { request: 1, query: '원장', projects: [] };
-    const calls = installInvoke(() => ({ request: 1, rows: [], total: 0 }));
+  it('asks by query alone: the projects stay in the snapshot Rust holds', async () => {
+    const request = { stamp, query: '원장', isHub: true, limit: 20 };
+    const calls = installInvoke(() => ({ stamp, rows: [], total: 0 }));
 
     await rankOpenVaultProjects(request);
 
-    const body = calls[0]?.args as unknown as Uint8Array;
-    expect(calls[0]?.command).toBe('open_vault_rank_projects');
-    expect(JSON.parse(new TextDecoder().decode(body))).toEqual(request);
+    expect(calls).toEqual([{ command: 'open_vault_rank_projects', args: { request } }]);
   });
 });
 
@@ -115,8 +113,8 @@ describe('outside the app', () => {
   it('rejects every search with no-runtime and sends nothing', async () => {
     const refusals = await Promise.all([
       filterOpenVaultNames({ stamp, list: 'concepts', query: 'x' }).catch((error: unknown) => error),
-      findSimilarOpenVaultTitle({ stamp, title: 'x', kind: 'domain' }).catch((error: unknown) => error),
-      rankOpenVaultProjects({ request: 1, query: 'x', projects: [] }).catch((error: unknown) => error),
+      findSimilarOpenVaultTitle({ stamp, list: 'concepts', title: 'x', kind: 'domain' }).catch((error: unknown) => error),
+      rankOpenVaultProjects({ stamp, query: 'x', limit: 20 }).catch((error: unknown) => error),
     ]);
 
     expect(refusals.map(failureCodeOf)).toEqual(['no-runtime', 'no-runtime', 'no-runtime']);
@@ -134,9 +132,11 @@ describe('sendOpenVaultSnapshot', () => {
       nodeSummaries: ['a'.repeat(SNAPSHOT_BYTES_MAX)],
       nodeProjects: [[]],
       projectIds: [],
+      documentKinds: [],
       documentSlugs: [],
       documentPaths: [],
       documentNames: [],
+      projects: [],
     };
 
     const refusal = await sendOpenVaultSnapshot(0, oversized).catch((error: unknown) => error);

@@ -46,6 +46,26 @@ describe('useTaskMeaningReview', () => {
     expect(result.current.proposal?.rawInput.expected_mtime).toBe(100.875);
   });
 
+  it('verifies a guard by revision exactly, whatever time comes with it', async () => {
+    for (const time of [undefined, 5]) {
+      const request = pending({ expected_mtime: time, expected_revision: 'a'.repeat(16) });
+      const { result } = renderHook(() => useTaskMeaningReview({ pending: request, runtimeId: 'codex', vaultRoot: '/vault', captureTaskBaseline: stableCapture, events }));
+      await waitFor(() => expect(result.current.status).toBe('ready'));
+      expect(result.current.guardStatus).toBe('verified');
+    }
+  });
+
+  it.each([
+    { name: 'a revision of another text, though the time matches', guard: { expected_revision: 'b'.repeat(16) } },
+    { name: 'a revision that is no text', guard: { expected_revision: 7 } },
+    { name: 'no guard at all', guard: { expected_mtime: undefined } },
+  ])('refuses $name', async ({ guard }) => {
+    const request = pending(guard);
+    const { result } = renderHook(() => useTaskMeaningReview({ pending: request, runtimeId: 'codex', vaultRoot: '/vault', captureTaskBaseline: stableCapture, events }));
+    await waitFor(() => expect(result.current.status).toBe('unavailable'));
+    expect(result.current.reasons).toEqual(['guard_mismatch']);
+  });
+
   it('is explicitly unavailable without historical source evidence', async () => {
     const request = pending(); request.origin!.taskBaseline = baseline({ source: false });
     const { result } = renderHook(() => useTaskMeaningReview({ pending: request, runtimeId: 'codex', vaultRoot: '/vault', captureTaskBaseline: stableCapture, events }));

@@ -30,9 +30,11 @@ pub struct DocumentIndex {
 }
 
 impl DocumentIndex {
-    pub fn new(documents: &[SearchDocument]) -> Self {
+    /// Reads the documents one at a time, so a caller that makes them as it goes never holds two
+    /// copies.
+    pub fn new(documents: impl IntoIterator<Item = SearchDocument>) -> Self {
         let documents = documents
-            .iter()
+            .into_iter()
             .map(|document| {
                 let (title, others) = document
                     .names
@@ -97,7 +99,7 @@ mod tests {
     #[test]
     fn a_document_answers_by_a_name_its_slug_or_its_path() {
         // "jumun" (order) is the Korean display name of the first document.
-        let index = DocumentIndex::new(&[
+        let index = DocumentIndex::new([
             document(
                 "capabilities/order-flow",
                 &["Order flow", "\u{c8fc}\u{bb38}"],
@@ -118,7 +120,7 @@ mod tests {
         let documents: Vec<SearchDocument> = (0..2050)
             .map(|position| document(&format!("d/{position}"), &["Order"]))
             .collect();
-        let index = DocumentIndex::new(&documents);
+        let index = DocumentIndex::new(documents);
         let mut asked = 0;
         assert!(
             index

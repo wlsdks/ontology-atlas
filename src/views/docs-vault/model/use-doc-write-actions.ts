@@ -11,8 +11,8 @@ import {
   deriveDocumentDetail,
   planKindChangeReferrers,
   type FrontmatterUpdateValue,
+  type VaultDoc,
 } from '@/entities/docs-vault';
-import { resolveNodeDocument } from '@/entities/knowledge-graph';
 import {
   useOntologyInsight,
   useOpenVaultRevisionState,
@@ -20,6 +20,7 @@ import {
 } from '@/features/vault-ontology';
 import { codedFailure } from '@/shared/lib/failures/failure-code';
 import { resolveLocaleDisplayName } from '@/shared/lib/locale-text/locale-display-name';
+import { askOnSnapshot } from '@/shared/lib/open-vault/ask-on-snapshot';
 import { replyIsCurrent } from '@/shared/lib/open-vault/reply-is-current';
 import { nextRequestNumber } from '@/shared/lib/open-vault/request-number';
 import { findSimilarOpenVaultTitle } from '@/shared/lib/open-vault/tauri-open-vault';
@@ -76,27 +77,22 @@ export interface SimilarDocMatch {
  * The concept of `kind` Rust finds equal or close to `title`, if it answers within `waitMs`. The
  * hint is advisory: a failure, a refused snapshot or a late reply is no match, and creating proceeds.
  */
-function similarConceptWithin(
+function similarDocumentWithin(
   revision: OpenVaultRevision | null,
   title: string,
   kind: NewDocKind,
   waitMs: number,
-): Promise<OpenVaultRevision['nodes'][number] | null> {
+): Promise<VaultDoc | null> {
   if (!revision) return Promise.resolve(null);
-  const { identity, nodes } = revision;
-  const request = nextRequestNumber('similar-title');
   let timer: ReturnType<typeof setTimeout> | undefined;
   const late = new Promise<null>((resolve) => {
     timer = setTimeout(() => resolve(null), waitMs);
   });
-  const asked = findSimilarOpenVaultTitle({
-    stamp: { openId: identity.openId, revision: identity.revision, request },
-    title,
-    kind,
-  }).then(
-    (reply) => (replyIsCurrent(identity, request, reply.stamp) && reply.found ? (nodes[reply.found.node] ?? null) : null),
-    () => null,
-  );
+  const asked = askOnSnapshot(revision, async (identity) => {
+    const request = nextRequestNumber('similar-title');
+    const reply = await findSimilarOpenVaultTitle({ stamp: { ...identity, request }, list: 'documents', title, kind });
+    return replyIsCurrent(identity, request, reply.stamp) && reply.found ? (revision.documents[reply.found.position] ?? null) : null;
+  }).catch(() => null);
   return Promise.race([asked, late]).finally(() => clearTimeout(timer));
 }
 
@@ -323,10 +319,9 @@ export function useDocWriteActions({
       if (manifest.docs.some((d) => d.slug === slug)) {
         return t('dialog.renameAlreadyExists', { slug });
       }
-      const similar = await similarConceptWithin(searchRevision, title, kind, NEAR_TITLE_WAIT_MS);
-      const similarSlug = resolveNodeDocument(similar).ownSlug;
-      const similarDoc = similarSlug ? manifest.docs.find((d) => d.slug === similarSlug) : undefined;
-      if (similar && similarDoc) {
+      const similar = await similarDocumentWithin(searchRevision, title, kind, NEAR_TITLE_WAIT_MS);
+      const similarDoc = similar ? manifest.docs.find((d) => d.slug === similar.slug) : undefined;
+      if (similarDoc) {
         setPendingSimilarDoc({ slug, markdown, match: { slug: similarDoc.slug, title: similarDoc.title } });
         return;
       }

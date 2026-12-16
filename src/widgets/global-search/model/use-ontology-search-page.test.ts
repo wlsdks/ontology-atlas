@@ -15,6 +15,7 @@ import { codedFailure } from "@/shared/lib/failures/failure-code";
 
 const searches: Array<{ request: SearchRequest; answer: (reply: SearchReply) => void; refuse: (error: unknown) => void }> = [];
 const rankings: RankProjectsRequest[] = [];
+const rankingRefusal = { code: null as string | null };
 
 vi.mock("@/shared/lib/open-vault/tauri-open-vault", () => ({
   searchOpenVault: (request: SearchRequest) =>
@@ -23,7 +24,8 @@ vi.mock("@/shared/lib/open-vault/tauri-open-vault", () => ({
     }),
   rankOpenVaultProjects: async (request: RankProjectsRequest): Promise<RankProjectsReply> => {
     rankings.push(request);
-    return { request: request.request, rows: [{ project: 1, score: 7, field: "name", source: "name", text: "Shop" }], total: 1 };
+    if (rankingRefusal.code) throw codedFailure(rankingRefusal.code);
+    return { stamp: request.stamp, rows: [{ project: 1, score: 7, field: "name", source: "name", text: "Shop" }], total: 1 };
   },
 }));
 
@@ -50,7 +52,7 @@ function project(slug: string, name: string, updatedAt: number): Project {
 
 const nodes = [node("capability:order", "Order flow"), node("capability:shop", "Shop")];
 const projects = [project("order", "Order", 1), project("shop", "Shop", 2)];
-const revision: OpenVaultRevision = { identity: { openId: 3, revision: 2 }, nodes, documents: [] };
+const revision: OpenVaultRevision = { identity: { openId: 3, revision: 2 }, nodes, documents: [], projects, renew: async () => false };
 const acknowledged: OpenVaultRevisionState = { status: "acknowledged", revision };
 const NO_FILTER: ReadonlySet<string> = new Set();
 
@@ -85,6 +87,33 @@ describe("useOntologySearchPage", () => {
   beforeEach(() => {
     searches.length = 0;
     rankings.length = 0;
+    rankingRefusal.code = null;
+  });
+
+  it("answers with the concepts alone when only the project ranking fails", async () => {
+    rankingRefusal.code = "search-failed";
+    const { result } = render("sho");
+    await act(async () => searches[0]?.answer(reply(searches[0].request, 1)));
+    const held = result.current.held;
+    if (held?.status !== "answered") throw new Error("the concepts were not answered");
+    expect(held.value.concepts.results.map((row) => row.node.id)).toEqual(["capability:shop"]);
+    expect(held.value.projectsFailure).toBe("search-failed");
+  });
+
+  it("sends a snapshot refused as stale once more and repeats each request once", async () => {
+    const renewed: OpenVaultRevision = {
+      ...revision,
+      renew: vi.fn(async () => {
+        renewed.identity = { openId: 3, revision: 5 };
+        return true;
+      }),
+    };
+    const { result } = render("sho", { status: "acknowledged", revision: renewed });
+    await act(async () => searches[0]?.refuse(codedFailure("stale-revision")));
+    expect(renewed.renew).toHaveBeenCalledTimes(1);
+    expect(searches.map((search) => search.request.stamp.revision)).toEqual([2, 5]);
+    await act(async () => searches[1]?.answer(reply(searches[1].request, 1)));
+    expect(result.current.held?.status).toBe("answered");
   });
 
   it("asks Rust for the drawn kinds of the snapshot and swaps concepts and projects in together", async () => {
@@ -98,7 +127,9 @@ describe("useOntologySearchPage", () => {
     if (held?.status !== "answered") throw new Error("no answer");
     expect(held.value.concepts.results.map((row) => row.node.id)).toEqual(["capability:shop"]);
     expect(held.value.projects.results.map((row) => row.project.slug)).toEqual(["shop"]);
-    expect(rankings[0]?.projects.map((card) => card.slug)).toEqual(["order", "shop"]);
+    expect(held.value.projectsFailure).toBeNull();
+    // The projects stay in the snapshot: a keystroke carries none of them.
+    expect(rankings).toEqual([{ stamp: { openId: 3, revision: 2, request: rankings[0]?.stamp.request }, query: "sho", limit: 20 }]);
   });
 
   it("keeps the last answer while a newer input is out, and never draws the older reply after it", async () => {

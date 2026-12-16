@@ -15,6 +15,11 @@ export const NO_ANSWER_CODE = 'no-answer';
 /** Rejections a newer request answers instead of; never a failure on screen. */
 const OUTDATED_CODES: ReadonlySet<string> = new Set(['cancelled', 'stale-revision', 'stale-open']);
 
+/** Whether a request failed only because a newer one answers instead. */
+export function isOutdatedCode(code: string): boolean {
+  return OUTDATED_CODES.has(code);
+}
+
 /** One answer as a screen holds it: for which input, from which ask, rows or a failure code. */
 export type HeldAnswer<Value> =
   | { status: 'answered'; input: string; value: Value }
@@ -89,7 +94,7 @@ export function useHeldAnswer<Value>({
       },
       (error: unknown) => {
         const code = failureCodeOf(error) ?? 'search-failed';
-        if (OUTDATED_CODES.has(code)) return;
+        if (isOutdatedCode(code)) return;
         clearTimeout(giveUp);
         settle({ status: 'failed', input, code });
       },

@@ -18,7 +18,7 @@ const refund: KnowledgeGraphNode = {
   lastApprovedBy: "test",
 };
 const revisionState: { current: OpenVaultRevisionState } = {
-  current: { status: "acknowledged", revision: { identity: { openId: 1, revision: 1 }, nodes: [refund], documents: [] } },
+  current: { status: "acknowledged", revision: { identity: { openId: 1, revision: 1 }, nodes: [refund], documents: [], projects: [], renew: async () => false } },
 };
 const asked: Array<{ request: SimilarTitleRequest; answer: (reply: SimilarTitleReply) => void; refuse: (code: string) => void }> = [];
 
@@ -134,7 +134,7 @@ describe("CreateNodeForm", () => {
     const props = renderCard();
     fireEvent.change(screen.getByTestId("create-node-title"), { target: { value: "환불 처리" } });
     expect(asked[0]?.request).toMatchObject({ title: "환불 처리", kind: "capability" });
-    await act(async () => asked[0]?.answer({ stamp: asked[0].request.stamp, found: { node: 0, score: 1 } }));
+    await act(async () => asked[0]?.answer({ stamp: asked[0].request.stamp, found: { position: 0, score: 1 } }));
     fireEvent.click(screen.getByText(COPY.openSimilar));
     expect(props.onOpenExisting).toHaveBeenCalledWith("capability:refund");
   });
@@ -143,7 +143,7 @@ describe("CreateNodeForm", () => {
     renderCard();
     const field = screen.getByTestId("create-node-title");
     fireEvent.change(field, { target: { value: "환불 처리" } });
-    await act(async () => asked[0]?.answer({ stamp: asked[0].request.stamp, found: { node: 0, score: 1 } }));
+    await act(async () => asked[0]?.answer({ stamp: asked[0].request.stamp, found: { position: 0, score: 1 } }));
     fireEvent.change(field, { target: { value: "환불 처리하기" } });
     expect(screen.getByText(COPY.openSimilar)).toBeInTheDocument();
     fireEvent.change(field, { target: { value: "" } });

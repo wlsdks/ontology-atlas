@@ -1,13 +1,13 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
+use name_match::SearchProject;
 use serde::Deserialize;
 
 use super::{
-    NAME_QUERY_BYTES_MAX, NameFilterList, NameFilterRequest, PROJECT_CARDS_MAX,
-    PROJECT_REQUEST_BYTES_MAX, ProjectSource, RankProjectsReply, SEARCH_LIMIT_MAX, SearchField,
-    SearchRequest, SimilarTitleRequest, answer_rank_projects, filter_names, prepared_of,
-    read_project_request, search_snapshot, similar_title,
+    NAME_QUERY_BYTES_MAX, NameFilterList, NameFilterRequest, ProjectSource, RankProjectsReply,
+    RankProjectsRequest, SEARCH_LIMIT_MAX, SearchField, SearchRequest, SimilarTitleRequest,
+    filter_names, prepared_of, rank_projects, search_snapshot, similar_title,
 };
 use crate::open_vault::OpenVaults;
 use crate::open_vault::protocol::{OpenVaultError, OpenVaultIdentity, RequestKind, RequestStamp};
@@ -29,6 +29,7 @@ fn snapshot(nodes: &[PlannedNode<'_>]) -> GraphSnapshot {
         node_summaries: nodes.iter().map(|node| node.3.to_string()).collect(),
         node_projects: nodes.iter().map(|node| node.4.to_vec()).collect(),
         project_ids: vec!["shop".into(), "ledger".into()],
+        document_kinds: vec![NodeKind::Other; 2],
         document_slugs: vec!["notes/order".into(), "guides/checkout".into()],
         document_paths: vec!["notes/order.md".into(), "guides/checkout.md".into()],
         // "jumun meomo" (order notes) is the Korean display name of the first document.
@@ -39,6 +40,7 @@ fn snapshot(nodes: &[PlannedNode<'_>]) -> GraphSnapshot {
             ],
             vec!["Checkout guide".into()],
         ],
+        projects: Vec::new(),
     }
 }
 
@@ -327,6 +329,7 @@ fn a_near_title_finds_a_concept_of_the_kind_asked() {
     let ask = |title: &str, kind, request| {
         let asked = SimilarTitleRequest {
             stamp: stamp_of(identity, request),
+            list: NameFilterList::Concepts,
             title: title.into(),
             kind: KindByName(kind),
         };
@@ -338,97 +341,108 @@ fn a_near_title_finds_a_concept_of_the_kind_asked() {
     let found = ask("ORDER  flow", NodeKind::Capability, 1);
     assert_eq!(found.stamp, stamp_of(identity, 1));
     assert_eq!(
-        found.found.map(|found| (found.node, found.score)),
+        found.found.map(|found| (found.position, found.score)),
         Some((1, 1.0))
     );
     assert_eq!(ask("Order flow", NodeKind::Element, 2).found, None);
     assert_eq!(ask("Order flow", NodeKind::Other, 3).found, None);
 }
 
-fn project_body(cards: usize, query: &str, request: u32) -> Vec<u8> {
-    let projects: Vec<serde_json::Value> = (0..cards)
-        .map(|position| {
-            serde_json::json!({
-                "slug": format!("p-{position}"),
-                "name": format!("Ledger {position}"),
-                "displayNames": [],
-                "tags": [],
-                "stack": [],
-                "updatedAtMs": position,
+/// A folder of `count` projects named "Ledger", the later ones updated later and the first ten of
+/// every hundred hubs.
+fn ledgers(count: u32) -> GraphSnapshot {
+    GraphSnapshot {
+        projects: (0..count)
+            .map(|position| SearchProject {
+                slug: format!("p-{position}"),
+                name: format!("Ledger {position}"),
+                updated_at_ms: Some(f64::from(position)),
+                is_hub: position % 100 < 10,
+                ..SearchProject::default()
             })
-        })
-        .collect();
-    serde_json::to_vec(
-        &serde_json::json!({ "request": request, "query": query, "projects": projects }),
-    )
-    .unwrap()
+            .collect(),
+        ..GraphSnapshot::default()
+    }
 }
 
 fn rank(
     vaults: &OpenVaults,
-    window: &str,
-    body: &[u8],
+    stamp: RequestStamp,
+    query: &str,
+    is_hub: Option<bool>,
+    limit: u32,
 ) -> Result<RankProjectsReply, OpenVaultError> {
-    tauri::async_runtime::block_on(answer_rank_projects(vaults, window, body))
+    let asked = RankProjectsRequest {
+        stamp,
+        query: query.into(),
+        is_hub,
+        limit,
+    };
+    let (snapshot, cancellation) =
+        vaults.begin_request("main", asked.stamp, RequestKind::Projects)?;
+    rank_projects(&snapshot, &asked, &cancellation)
 }
 
 #[test]
-fn a_project_ranking_lists_every_match_newest_first_on_a_tie() {
+fn a_project_ranking_lists_the_newest_first_on_a_tie_and_counts_every_match() {
     let vaults = OpenVaults::default();
-    let reply = rank(&vaults, "main", &project_body(30, "ledger", 1)).unwrap();
-    assert_eq!(reply.request, 1);
-    assert_eq!((reply.rows.len(), reply.total), (30, 30));
-    assert_eq!(reply.rows.first().map(|row| row.project), Some(29));
+    let identity = opened(&vaults, ledgers(300));
+    let reply = rank(&vaults, stamp_of(identity, 1), "ledger", None, 5000).unwrap();
+    assert_eq!(reply.stamp, stamp_of(identity, 1));
+    assert_eq!(
+        (reply.rows.len(), reply.total),
+        (SEARCH_LIMIT_MAX as usize, 300)
+    );
+    assert_eq!(reply.rows.first().map(|row| row.project), Some(299));
     assert_eq!(
         reply.rows.first().map(|row| (row.field, row.source)),
         Some((SearchField::Name, ProjectSource::Name))
     );
-    let empty = rank(&vaults, "main", &project_body(30, "  ", 2)).unwrap();
+    let hubs = rank(&vaults, stamp_of(identity, 2), "ledger", Some(true), 2).unwrap();
+    assert_eq!(
+        hubs.rows.iter().map(|row| row.project).collect::<Vec<_>>(),
+        [209, 208]
+    );
+    assert_eq!(hubs.total, 30);
+    let empty = rank(&vaults, stamp_of(identity, 3), "  ", None, 20).unwrap();
     assert_eq!((empty.rows.len(), empty.total), (0, 0));
 }
 
-/// Each bound refuses one past it and accepts the bound itself.
+/// The projects are in the snapshot, so no folder has too many of them to be asked about.
 #[test]
-fn an_oversized_or_malformed_project_request_is_refused_before_it_is_ranked() {
-    assert!(read_project_request(&project_body(PROJECT_CARDS_MAX as usize, "x", 1)).is_ok());
+fn twenty_thousand_projects_are_ranked_as_one_list() {
+    let vaults = OpenVaults::default();
+    let identity = opened(&vaults, ledgers(20_000));
+    let reply = rank(&vaults, stamp_of(identity, 1), "ledger", None, 3).unwrap();
+    assert_eq!(reply.total, 20_000);
     assert_eq!(
-        read_project_request(&project_body(PROJECT_CARDS_MAX as usize + 1, "x", 1)).err(),
-        Some(OpenVaultError::SearchMalformed)
+        reply.rows.iter().map(|row| row.project).collect::<Vec<_>>(),
+        [19_999, 19_998, 19_997]
     );
-    let limit = PROJECT_REQUEST_BYTES_MAX as usize;
-    let padded = |length: usize| {
-        let mut body = project_body(1, "x", 1);
-        body.resize(length, b' ');
-        body
-    };
-    assert!(read_project_request(&padded(limit)).is_ok());
-    assert_eq!(
-        read_project_request(&padded(limit + 1)).err(),
-        Some(OpenVaultError::SearchMalformed)
-    );
-    for malformed in [
-        &b"not json"[..],
-        br#"{"request":1}"#,
-        br#"{"request":-1,"query":"","projects":[]}"#,
-    ] {
-        assert_eq!(
-            read_project_request(malformed).err(),
-            Some(OpenVaultError::SearchMalformed)
-        );
-    }
 }
 
 #[test]
-fn project_numbers_are_per_window_and_a_late_one_is_cancelled() {
+fn a_project_ranking_asked_late_or_on_an_older_revision_is_refused() {
     let vaults = OpenVaults::default();
-    rank(&vaults, "main", &project_body(2, "ledger", 5)).unwrap();
-    assert!(rank(&vaults, "other", &project_body(2, "ledger", 1)).is_ok());
+    let identity = opened(&vaults, ledgers(2));
+    rank(&vaults, stamp_of(identity, 5), "ledger", None, 20).unwrap();
     assert_eq!(
-        rank(&vaults, "main", &project_body(2, "ledger", 5)).err(),
+        rank(&vaults, stamp_of(identity, 5), "ledger", None, 20).err(),
         Some(OpenVaultError::Cancelled)
     );
-    vaults.forget_window("main");
-    assert!(rank(&vaults, "main", &project_body(2, "ledger", 1)).is_ok());
+    vaults
+        .accept_snapshot(
+            "main",
+            SnapshotMessage {
+                open_id: identity.open_id,
+                snapshot: ledgers(2),
+            },
+        )
+        .unwrap();
+    assert_eq!(
+        rank(&vaults, stamp_of(identity, 6), "ledger", None, 20).err(),
+        Some(OpenVaultError::StaleRevision)
+    );
 }
 
 /// What `src/shared/lib/open-vault/search-parity-fixture.json` holds: the app's own concepts and
@@ -443,7 +457,6 @@ struct ParityFixture {
     texts: Vec<String>,
     queries: Vec<ParityQuery>,
     similar: Vec<ParitySimilar>,
-    projects: Vec<serde_json::Value>,
     project_cases: Vec<ProjectCase>,
     bytes_hex: String,
 }
@@ -625,6 +638,7 @@ fn every_captured_question_is_answered_through_the_snapshot_as_typescript_answer
     for probe in &fixture.similar {
         let asked = SimilarTitleRequest {
             stamp: stamp_of(identity, next()),
+            list: NameFilterList::Concepts,
             title: probe.title.clone(),
             kind: probe.kind,
         };
@@ -634,7 +648,7 @@ fn every_captured_question_is_answered_through_the_snapshot_as_typescript_answer
         let found = similar_title(&snapshot, &asked, &cancellation)
             .unwrap()
             .found
-            .map(|found| (found.node, found.score));
+            .map(|found| (found.position, found.score));
         if found != probe.found {
             differing.push(format!(
                 "near {:?}: {found:?} expected {:?}",
@@ -655,38 +669,45 @@ fn every_captured_question_is_answered_through_the_snapshot_as_typescript_answer
     assert!(differing.is_empty(), "{}", differing.join("\n"));
 }
 
-/// The project palette sends only the cards of its layer and keeps the first twenty rows; the
-/// reply is never cut, so that is the twenty TypeScript listed even where the layer's matches rank
-/// below twenty of another layer's.
+/// A project page's palette names its layer, and the cut to twenty comes after that filter, so a
+/// layer lists its own twenty even where they rank below twenty of another layer's.
 #[test]
 fn every_captured_project_search_ranks_each_layer_as_typescript_ranked_it() {
     let fixture = parity_fixture();
+    let projects = decode_snapshot(&bytes_of(&fixture.bytes_hex))
+        .unwrap()
+        .snapshot
+        .projects;
     let vaults = OpenVaults::default();
+    let identity = opened(
+        &vaults,
+        GraphSnapshot {
+            projects: projects.clone(),
+            ..GraphSnapshot::default()
+        },
+    );
     let mut number = 0;
     let mut differing = Vec::new();
     for case in &fixture.project_cases {
-        let all = rank_layer(
-            &vaults,
-            &fixture.projects,
-            &case.query,
-            |_| true,
-            &mut number,
-        );
         for (layer, expected) in &case.layers {
-            let keep = |card: &serde_json::Value| match layer.as_str() {
-                "hub" => card["isHub"] == serde_json::Value::Bool(true),
-                "non-hub" => card["isHub"] != serde_json::Value::Bool(true),
-                _ => true,
+            let is_hub = match layer.as_str() {
+                "hub" => Some(true),
+                "non-hub" => Some(false),
+                _ => None,
             };
-            let mut ranked = rank_layer(&vaults, &fixture.projects, &case.query, keep, &mut number);
-            ranked.truncate(20);
-            let cut_after: Vec<_> = all
-                .iter()
-                .filter(|row| keep(&fixture.projects[row.0 as usize]))
-                .take(20)
-                .cloned()
-                .collect();
-            if &ranked != expected || &cut_after != expected {
+            number += 1;
+            let ranked: Vec<(u32, u8, String, String)> =
+                rank(&vaults, stamp_of(identity, number), &case.query, is_hub, 20)
+                    .unwrap()
+                    .rows
+                    .into_iter()
+                    .map(|row| {
+                        let source = serde_json::to_value(row.source).unwrap();
+                        let source = source.as_str().unwrap().to_string();
+                        (row.project, row.score, source, row.text)
+                    })
+                    .collect();
+            if &ranked != expected {
                 differing.push(format!(
                     "{:?} {layer}: {ranked:?} expected {expected:?}",
                     case.query
@@ -697,10 +718,10 @@ fn every_captured_project_search_ranks_each_layer_as_typescript_ranked_it() {
     // A case where the first twenty of every card are all hubs, and the non-hub layer still lists
     // twenty of its own: a cut before the layer filter would have listed none of them.
     let crowded = fixture.project_cases.iter().any(|case| {
-        let is_hub =
-            |card: u32| fixture.projects[card as usize]["isHub"] == serde_json::Value::Bool(true);
         case.layers["all"].len() == 20
-            && case.layers["all"].iter().all(|row| is_hub(row.0))
+            && case.layers["all"]
+                .iter()
+                .all(|row| projects[row.0 as usize].is_hub)
             && case.layers["non-hub"].len() == 20
     });
     assert!(
@@ -710,59 +731,12 @@ fn every_captured_project_search_ranks_each_layer_as_typescript_ranked_it() {
     assert!(differing.is_empty(), "{}", differing.join("\n"));
 }
 
-/// Every row for the cards `keep` lets through, as positions in the whole list.
-fn rank_layer(
-    vaults: &OpenVaults,
-    projects: &[serde_json::Value],
-    query: &str,
-    keep: impl Fn(&serde_json::Value) -> bool,
-    number: &mut u32,
-) -> Vec<(u32, u8, String, String)> {
-    let kept: Vec<usize> = (0..projects.len())
-        .filter(|&at| keep(&projects[at]))
-        .collect();
-    let cards: Vec<serde_json::Value> = kept
-        .iter()
-        .map(|&at| {
-            let project = &projects[at];
-            let display: Vec<serde_json::Value> = project["displayNames"]
-                .as_object()
-                .map(|names| names.values().cloned().collect())
-                .unwrap_or_default();
-            let mut card = project.clone();
-            card["displayNames"] = serde_json::Value::Array(display);
-            card["updatedAtMs"] = project["updatedAt"].clone();
-            card
-        })
-        .collect();
-    *number += 1;
-    let body = serde_json::to_vec(
-        &serde_json::json!({ "request": *number, "query": query, "projects": cards }),
-    )
-    .unwrap();
-    let reply = rank(vaults, "main", &body).unwrap();
-    reply
-        .rows
-        .iter()
-        .map(|row| {
-            let source = serde_json::to_value(row.source).unwrap();
-            (
-                kept[row.project as usize] as u32,
-                row.score,
-                source.as_str().unwrap().to_string(),
-                row.text.clone(),
-            )
-        })
-        .collect()
-}
-
 fn mock_window() -> tauri::WebviewWindow<tauri::test::MockRuntime> {
     let app = tauri::test::mock_builder()
         .manage(OpenVaults::default())
         .invoke_handler(tauri::generate_handler![
             super::open_vault_name_filter,
-            super::open_vault_similar_title,
-            super::open_vault_rank_projects
+            super::open_vault_similar_title
         ])
         .build(tauri::test::mock_context(tauri::test::noop_assets()))
         .unwrap();
@@ -823,8 +797,7 @@ fn a_query_or_title_past_the_bound_is_refused_before_it_is_read() {
             )),
             code
         );
-        let similar =
-            serde_json::json!({ "request": { "stamp": stamp, "title": text, "kind": "domain" } });
+        let similar = serde_json::json!({ "request": { "stamp": stamp, "list": "concepts", "title": text, "kind": "domain" } });
         assert_eq!(
             refusal_of(invoke(
                 &window,
@@ -834,29 +807,4 @@ fn a_query_or_title_past_the_bound_is_refused_before_it_is_read() {
             code
         );
     }
-}
-
-/// Through Tauri's own IPC: the ranking reads only a raw body, so a JSON argument is refused.
-#[test]
-fn a_project_ranking_takes_its_request_as_raw_bytes() {
-    let window = mock_window();
-    let answered = invoke(
-        &window,
-        "open_vault_rank_projects",
-        tauri::ipc::InvokeBody::Raw(project_body(3, "ledger", 1)),
-    );
-    let Ok(tauri::ipc::InvokeResponseBody::Json(reply)) = answered else {
-        panic!("no reply: {:?}", answered.err());
-    };
-    let reply: serde_json::Value = serde_json::from_str(&reply).unwrap();
-    assert_eq!(reply["total"], 3);
-    let as_json = serde_json::json!({ "request": 2, "query": "ledger", "projects": [] });
-    assert_eq!(
-        refusal_of(invoke(
-            &window,
-            "open_vault_rank_projects",
-            tauri::ipc::InvokeBody::Json(as_json)
-        )),
-        "search-malformed"
-    );
 }

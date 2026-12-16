@@ -51,7 +51,7 @@ mod vault_issues;
 mod vault_names;
 mod walk_notice;
 
-pub use backlinks::{AmbiguousReferences, Backlink, ReferrerTable};
+pub use backlinks::{AmbiguousReferences, Backlink, ReferrerTable, names_a_document};
 pub use body_delivery::{
     BodyDelivery, BodyInfo, BodyMode, EXCERPT_MAX_CHARS, FULL_BODY_MAX_CHARS,
     FULL_BODY_MAX_DOCUMENTS, SUMMARY_MAX_CHARS, describe_body_delivery, summary_excerpt,

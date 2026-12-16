@@ -31,6 +31,8 @@ pub(crate) mod typescript {
     use serde::Deserialize;
     use ts_rs::TS;
 
+    use name_match::SearchProject;
+
     use super::{GraphSnapshot, NodeKind};
 
     /// A concept's kind; in a snapshot one byte, its position in [`NodeKind::ALL`] (TypeScript:
@@ -65,8 +67,48 @@ pub(crate) mod typescript {
         }
     }
 
+    /// One project as the ranking reads it.
+    #[derive(Debug, Clone, Deserialize, TS)]
+    #[serde(rename_all = "camelCase")]
+    pub(crate) struct ProjectCard {
+        pub slug: String,
+        pub name: String,
+        #[ts(optional)]
+        pub name_en: Option<String>,
+        /// Every `display_<locale>` value.
+        pub display_names: Vec<String>,
+        #[ts(optional)]
+        pub description: Option<String>,
+        pub tags: Vec<String>,
+        pub stack: Vec<String>,
+        #[ts(optional)]
+        pub category: Option<String>,
+        /// Milliseconds since the epoch; ties go to the later one. Absent for a date that is not
+        /// one, which counts as the oldest.
+        #[ts(optional)]
+        pub updated_at_ms: Option<f64>,
+        pub is_hub: bool,
+    }
+
+    impl From<ProjectCard> for SearchProject {
+        fn from(card: ProjectCard) -> Self {
+            SearchProject {
+                slug: card.slug,
+                name: card.name,
+                name_en: card.name_en,
+                display_names: card.display_names,
+                description: card.description,
+                tags: card.tags,
+                stack: card.stack,
+                category: card.category,
+                updated_at_ms: card.updated_at_ms,
+                is_hub: card.is_hub,
+            }
+        }
+    }
+
     /// The names of one revision. Every concept array has one entry per concept, every document
-    /// array one per document.
+    /// array one per document, `projects` one per project the palettes list.
     #[derive(Debug, Clone, Deserialize, TS)]
     #[serde(rename_all = "camelCase")]
     #[ts(rename = "GraphSnapshot")]
@@ -79,10 +121,12 @@ pub(crate) mod typescript {
         /// Positions in the project ids.
         pub node_projects: Vec<Vec<u32>>,
         pub project_ids: Vec<String>,
+        pub document_kinds: Vec<NodeKindName>,
         pub document_slugs: Vec<String>,
         pub document_paths: Vec<String>,
         /// The title first, then every `display_<locale>` value.
         pub document_names: Vec<Vec<String>>,
+        pub projects: Vec<ProjectCard>,
     }
 
     impl From<GraphSnapshotJson> for GraphSnapshot {
@@ -94,9 +138,15 @@ pub(crate) mod typescript {
                 node_summaries: json.node_summaries,
                 node_projects: json.node_projects,
                 project_ids: json.project_ids,
+                document_kinds: json
+                    .document_kinds
+                    .into_iter()
+                    .map(NodeKind::from)
+                    .collect(),
                 document_slugs: json.document_slugs,
                 document_paths: json.document_paths,
                 document_names: json.document_names,
+                projects: json.projects.into_iter().map(SearchProject::from).collect(),
             }
         }
     }
@@ -163,6 +213,20 @@ mod tests {
         assert!(message.snapshot.node_count() > 1);
         assert!(message.snapshot.node_kinds.contains(&NodeKind::Unknown));
         assert!(message.snapshot.document_count() > 1);
+        assert!(
+            message
+                .snapshot
+                .projects
+                .iter()
+                .any(|project| project.is_hub)
+        );
+        assert!(
+            message
+                .snapshot
+                .projects
+                .iter()
+                .any(|project| project.updated_at_ms.is_none())
+        );
     }
 
     #[test]
@@ -185,6 +249,7 @@ mod tests {
         forged.extend(0u32.to_le_bytes());
         forged.extend(0u32.to_le_bytes());
         forged.extend(u32::MAX.to_le_bytes());
+        forged.extend(0u32.to_le_bytes());
         assert_eq!(
             decode_snapshot(&forged).err(),
             Some(OpenVaultError::SnapshotMalformed)

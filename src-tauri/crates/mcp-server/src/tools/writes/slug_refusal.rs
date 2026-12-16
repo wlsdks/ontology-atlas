@@ -43,12 +43,12 @@ fn reason_sentence(slug: &str, reason: &UnwritableReason) -> String {
 pub fn slug_refusal(error: &SlugError) -> ToolError {
     match error {
         SlugError::RawSource { raw_source } => ToolError::invalid(raw_source_issue(raw_source)),
-        SlugError::Unwritable { slug, reason } => ToolError::failed(reason_sentence(slug, reason)),
+        SlugError::Unwritable { slug, reason } => ToolError::invalid(reason_sentence(slug, reason)),
         SlugError::UnwritableThroughLink {
             slug,
             resolved,
             reason,
-        } => ToolError::failed(format!(
+        } => ToolError::invalid(format!(
             "slug \"{slug}\" resolves through a link to \"{resolved}\". {}",
             reason_sentence(resolved, reason)
         )),

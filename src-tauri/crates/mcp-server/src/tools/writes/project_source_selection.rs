@@ -7,10 +7,9 @@ use std::path::{Path, PathBuf};
 use project_source::{BindingsRead, infer_source_folder, read_source_bindings};
 use vault_document::{LoadedDocument, ReferenceIndex};
 
-use super::plain_refusal::plain_refusal;
 use crate::arguments::Arguments;
 use crate::dispatch::CallContext;
-use crate::error::ToolError;
+use crate::error::{ErrorCode, ToolError};
 use crate::tools::argument_checks::optional_non_blank_text;
 use crate::tools::project_source_scope::{ProjectScope, project_scope};
 
@@ -53,7 +52,7 @@ pub fn existing_slug(
 ) -> Result<Option<String>, ToolError> {
     ReferenceIndex::new(documents)
         .resolve_typed(root, name)
-        .map_err(|ambiguous| plain_refusal(ambiguous.to_string()))
+        .map_err(|ambiguous| ToolError::invalid(ambiguous.to_string()))
 }
 
 /// The folder a connect call would bind, for the consent card; `None` when the call names no
@@ -66,9 +65,12 @@ pub fn connect_consent_root(context: &CallContext<'_>, arguments: &Arguments) ->
 }
 
 pub fn missing_project(name: &str) -> ToolError {
-    plain_refusal(format!(
-        "Project slug does not exist in vault: \"{name}\". Use list_concepts({{kind:\"project\"}}) to choose an exact project slug."
-    ))
+    ToolError::new(
+        ErrorCode::NotFound,
+        format!(
+            "Project slug does not exist in vault: \"{name}\". Use list_concepts({{kind:\"project\"}}) to choose an exact project slug."
+        ),
+    )
 }
 
 /// Reads `projectSlug` and `rootPath`, finds the project and its whole scope, and chooses the
@@ -82,12 +84,12 @@ pub fn select_source_folder<'a>(
     let project_name = optional_non_blank_text(arguments, "projectSlug")?;
     let named_root = optional_non_blank_text(arguments, "rootPath")?;
     let Some(project_name) = project_name else {
-        return Err(plain_refusal("projectSlug is required."));
+        return Err(ToolError::invalid("projectSlug is required."));
     };
     if let Some(root) = named_root.as_deref()
         && !is_absolute_like_a_script_server(root)
     {
-        return Err(plain_refusal(format!(
+        return Err(ToolError::invalid(format!(
             "rootPath must be an absolute local path; received \"{root}\"."
         )));
     }
@@ -99,14 +101,14 @@ pub fn select_source_folder<'a>(
         .find(|document| document.slug() == project_slug)
         .is_some_and(|document| document.frontmatter().text("kind") == Some("project"));
     if !is_project {
-        return Err(plain_refusal(format!(
+        return Err(ToolError::failed(format!(
             "connect_project_source requires a kind: project node; received \"{project_slug}\"."
         )));
     }
     let graph = context.compiled_graph().read(context).ok();
     let scope = project_scope(graph.as_deref(), documents, &project_slug);
     if scope.graph_hash.is_none() {
-        return Err(plain_refusal(format!(
+        return Err(ToolError::failed(format!(
             "connect_project_source blocked: the project scope for \"{project_slug}\" is incomplete, so no receipt could detect later ontology drift. Repair the project containment first (query_ontology({{operation:\"project_scope\", project:\"{project_slug}\"}}))."
         )));
     }
@@ -125,7 +127,7 @@ pub fn select_source_folder<'a>(
         (None, [only]) => (PathBuf::from(&only.root_path), BindMode::Remeasure, None),
         (None, held) => {
             let Some(found) = infer_source_folder(&context.config().vault_root) else {
-                return Err(plain_refusal(
+                return Err(ToolError::failed(
                     "connect_project_source found no enclosing code folder for this vault (no git repository and no project manifest above it). Pass rootPath with the absolute folder that holds the code this ontology describes.",
                 ));
             };

@@ -41,7 +41,7 @@ vi.mock("@/features/vault-ontology", () => ({
     if (known) return known;
     const state = {
       status: "acknowledged",
-      revision: { identity: { openId: 1, revision: 1 }, nodes: [], documents: answering.documents },
+      revision: { identity: { openId: 1, revision: 1 }, nodes: [], documents: answering.documents, projects: [], renew: async () => false },
     };
     revisionStates.set(answering.documents, state);
     return state;

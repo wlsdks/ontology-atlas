@@ -40,6 +40,7 @@ import {
 import { useOntologyInsight, useOpenVaultRevisionState } from "@/features/vault-ontology";
 import { useVaultSessionIdentityScope } from "@/entities/vault-session";
 import { codedFailure } from "@/shared/lib/failures/failure-code";
+import { askOnSnapshot } from "@/shared/lib/open-vault/ask-on-snapshot";
 import { replyIsCurrent } from "@/shared/lib/open-vault/reply-is-current";
 import { nextRequestNumber } from "@/shared/lib/open-vault/request-number";
 import { filterOpenVaultNames, isKeptAt } from "@/shared/lib/open-vault/tauri-open-vault";
@@ -65,14 +66,13 @@ function useDocumentNameFilter(query: string): HeldAnswerState<DocsTreeSearch> {
       revision === null || trimmed === ""
         ? null
         : async (): Promise<DocsTreeSearch> => {
-            const { identity, documents } = revision;
-            const request = nextRequestNumber("documents-filter");
-            const reply = await filterOpenVaultNames({
-              stamp: { openId: identity.openId, revision: identity.revision, request },
-              list: "documents",
-              query: trimmed,
+            const { documents } = revision;
+            const reply = await askOnSnapshot(revision, async (identity) => {
+              const request = nextRequestNumber("documents-filter");
+              const answered = await filterOpenVaultNames({ stamp: { ...identity, request }, list: "documents", query: trimmed });
+              if (!replyIsCurrent(identity, request, answered.stamp)) throw codedFailure("cancelled");
+              return answered;
             });
-            if (!replyIsCurrent(identity, request, reply.stamp)) throw codedFailure("cancelled");
             const keptSlugs = new Set<string>();
             documents.forEach((doc, position) => {
               if (isKeptAt(reply, position)) keptSlugs.add(doc.slug);

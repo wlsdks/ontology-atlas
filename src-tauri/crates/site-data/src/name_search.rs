@@ -1,5 +1,5 @@
 //! The open folder's name commands for `serve`, answered by the code the app's commands call
-//! (`name_match::wire` and the project ranking beside it). A snapshot's bytes come in once and are
+//! (`name_match::wire`). A snapshot's bytes come in once and are
 //! prepared; every later question names the one it asks by the number this program gave it.
 //!
 //! ```text
@@ -7,7 +7,7 @@
 //! {"command":"open_vault_search","snapshot":1,"request":…}    -> {"ok":<SearchReply>}
 //! {"command":"open_vault_name_filter","snapshot":1,"request":…} -> {"ok":"<base64 reply bytes>"}
 //! {"command":"open_vault_similar_title","snapshot":1,"request":…} -> {"ok":<SimilarTitleReply>}
-//! {"command":"open_vault_rank_projects","request":…}          -> {"ok":<RankProjectsReply>}
+//! {"command":"open_vault_rank_projects","snapshot":1,"request":…} -> {"ok":<RankProjectsReply>}
 //! ```
 //!
 //! A request and a reply are the ones `src/shared/lib/open-vault/open-vault-protocol.ts` types, and
@@ -20,9 +20,7 @@ use name_match::wire::{
     answer, decode_snapshot, encode_name_filter_reply, Answer, Ask, NameList, NodeKind,
     PreparedSnapshot,
 };
-use name_match::{
-    rank_project_matches, MatchEvidence, MatchField, SearchFilter, SearchPage, SearchProject,
-};
+use name_match::{MatchEvidence, MatchField, SearchFilter, SearchPage};
 use serde::{Deserialize, Serialize};
 
 /// The snapshots held at once: more than the folders one test's pages have open together.
@@ -68,11 +66,20 @@ pub(crate) struct SearchRequest {
     limit: usize,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Clone, Copy, Deserialize)]
 #[serde(rename_all = "lowercase")]
 enum List {
     Concepts,
     Documents,
+}
+
+impl From<List> for NameList {
+    fn from(list: List) -> Self {
+        match list {
+            List::Concepts => NameList::Concepts,
+            List::Documents => NameList::Documents,
+        }
+    }
 }
 
 #[derive(Debug, Deserialize)]
@@ -85,29 +92,18 @@ pub(crate) struct NameFilterRequest {
 #[derive(Debug, Deserialize)]
 pub(crate) struct SimilarTitleRequest {
     stamp: Stamp,
+    list: List,
     title: String,
     kind: String,
 }
 
 #[derive(Debug, Deserialize)]
-struct RankProjectsRequest {
-    request: u32,
-    query: String,
-    projects: Vec<ProjectCard>,
-}
-
-#[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct ProjectCard {
-    slug: String,
-    name: String,
-    name_en: Option<String>,
-    display_names: Vec<String>,
-    description: Option<String>,
-    tags: Vec<String>,
-    stack: Vec<String>,
-    category: Option<String>,
-    updated_at_ms: Option<f64>,
+pub(crate) struct RankProjectsRequest {
+    stamp: Stamp,
+    query: String,
+    is_hub: Option<bool>,
+    limit: usize,
 }
 
 #[derive(Debug, Serialize)]
@@ -135,7 +131,7 @@ pub(crate) struct SearchReply {
 
 #[derive(Debug, Serialize)]
 struct SimilarTitleFound {
-    node: usize,
+    position: usize,
     score: f64,
 }
 
@@ -157,7 +153,7 @@ struct ProjectRow {
 
 #[derive(Debug, Serialize)]
 pub(crate) struct RankProjectsReply {
-    request: u32,
+    stamp: Stamp,
     rows: Vec<ProjectRow>,
     total: usize,
 }
@@ -219,10 +215,7 @@ impl HeldSnapshots {
             request: number,
         } = request.stamp;
         let ask = Ask::NameFilter {
-            list: match request.list {
-                List::Concepts => NameList::Concepts,
-                List::Documents => NameList::Documents,
-            },
+            list: request.list.into(),
             query: request.query,
         };
         match self.ask(snapshot, &ask)? {
@@ -239,6 +232,7 @@ impl HeldSnapshots {
         request: SimilarTitleRequest,
     ) -> Result<SimilarTitleReply, &'static str> {
         let ask = Ask::SimilarTitle {
+            list: request.list.into(),
             title: request.title,
             kind: NodeKind::from_name(&request.kind).ok_or(SEARCH_MALFORMED)?,
         };
@@ -246,49 +240,43 @@ impl HeldSnapshots {
             Answer::SimilarTitle(found) => Ok(SimilarTitleReply {
                 stamp: request.stamp,
                 found: found.map(|found| SimilarTitleFound {
-                    node: found.candidate,
+                    position: found.candidate,
                     score: found.score,
                 }),
             }),
             _ => Err(SEARCH_FAILED),
         }
     }
-}
 
-/// Ranks the cards a request carries; they travel with the question, so no snapshot is asked.
-pub(crate) fn rank_projects(request: serde_json::Value) -> Result<RankProjectsReply, &'static str> {
-    let request: RankProjectsRequest =
-        serde_json::from_value(request).map_err(|_| SEARCH_MALFORMED)?;
-    let projects: Vec<SearchProject> = request
-        .projects
-        .into_iter()
-        .map(|card| SearchProject {
-            slug: card.slug,
-            name: card.name,
-            name_en: card.name_en,
-            display_names: card.display_names,
-            description: card.description,
-            tags: card.tags,
-            stack: card.stack,
-            category: card.category,
-            updated_at_ms: card.updated_at_ms.unwrap_or(f64::NAN),
-        })
-        .collect();
-    let rows: Vec<ProjectRow> = rank_project_matches(&projects, &request.query)
-        .into_iter()
-        .map(|found| ProjectRow {
-            project: found.project,
-            score: found.score,
-            field: field_name(found.field),
-            source: found.source.as_str(),
-            text: found.text,
-        })
-        .collect();
-    Ok(RankProjectsReply {
-        request: request.request,
-        total: rows.len(),
-        rows,
-    })
+    pub(crate) fn rank_projects(
+        &self,
+        snapshot: u32,
+        request: RankProjectsRequest,
+    ) -> Result<RankProjectsReply, &'static str> {
+        let ask = Ask::Projects {
+            query: request.query,
+            is_hub: request.is_hub,
+            limit: request.limit,
+        };
+        match self.ask(snapshot, &ask)? {
+            Answer::Projects(page) => Ok(RankProjectsReply {
+                stamp: request.stamp,
+                total: page.total,
+                rows: page
+                    .hits
+                    .into_iter()
+                    .map(|found| ProjectRow {
+                        project: found.project,
+                        score: found.score,
+                        field: field_name(found.field),
+                        source: found.source.as_str(),
+                        text: found.text,
+                    })
+                    .collect(),
+            }),
+            _ => Err(SEARCH_FAILED),
+        }
+    }
 }
 
 fn search_reply(stamp: Stamp, page: SearchPage) -> SearchReply {

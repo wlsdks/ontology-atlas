@@ -251,6 +251,72 @@ test("the documents tree and the project palette hold their answer and say when 
   await expect(page.getByTestId("project-search-list")).toHaveAttribute("data-answered-query", "online");
 });
 
+/** Picks another language in the settings panel and waits for its map. */
+async function switchLanguage(page: Page, locale: Locale): Promise<void> {
+  const popover = page.getByTestId("app-settings-popover");
+  await page.locator('[data-testid="app-settings-trigger"]:visible').click();
+  await expect(popover).toBeVisible();
+  const option = page.getByRole("radio", { name: new RegExp(`^${locale}`, "i") });
+  if (!(await option.isVisible())) await popover.locator('[data-settings-section="screen"]').first().click();
+  await option.click();
+  await page.waitForURL(`**/${locale}/**`);
+  await expect(async () => {
+    if (await popover.isVisible()) await page.keyboard.press("Escape");
+    await expect(popover).toBeHidden({ timeout: 1_000 });
+  }).toPass({ timeout: 10_000 });
+}
+
+test("the palette and INDEX still answer after the language is switched and switched back", async ({ page }) => {
+  test.setTimeout(120_000);
+  await openMap(page, "en");
+  const answers: { palette: number; index: number }[] = [];
+  for (const locale of ["en", "ko", "en"] as const) {
+    if (answers.length > 0) await switchLanguage(page, locale);
+    const { field, list } = await openPalette(page);
+    await field.fill("invoice");
+    await expect(list).toHaveAttribute("data-answered-query", "invoice");
+    const palette = await list.locator('[role="option"]').count();
+    await page.keyboard.press("Escape");
+    await expect(field).toBeHidden();
+
+    const tree = page.getByTestId("topology-index-tree");
+    await page.getByTestId("topology-index-search").fill("invoice");
+    await expect(tree).toHaveAttribute("data-answered-query", "invoice");
+    answers.push({ palette, index: await tree.locator("[data-index-row]").count() });
+    await page.getByTestId("topology-index-search").fill("");
+  }
+  expect(answers[0]!.palette).toBeGreaterThan(0);
+  expect(answers[2]).toEqual(answers[0]);
+});
+
+test.describe("a folder with more project notes than one request once carried", () => {
+  const note = (title: string, body: string) => `---\ntitle: ${title}\n---\n\n# ${title}\n\n${body}\n`;
+  const korean = "주문을 받은 뒤 결제를 확인하고 배송을 준비하는 과정을 정리한 문서입니다. ".repeat(9);
+  for (const [label, count, body] of [
+    ["2,001 short notes", 2001, "One line."],
+    ["1,600 Korean notes with long openings", 1600, korean],
+  ] as const) {
+    test(`${label} are searched with the concepts`, async ({ page }) => {
+      test.setTimeout(150_000);
+      const files: Record<string, string> = {
+        "capabilities/invoice.md": "---\nkind: capability\ntitle: Invoice\n---\n\n# Invoice\n\nSends an invoice.\n",
+      };
+      for (let at = 0; at < count; at += 1) files[`projects/note-${at}.md`] = note(`Note ${at}`, body);
+      await installDesktopRailRuntime(page, files, undefined, { replaceFixture: true });
+      await mountDesktopVault(page, "en");
+      await expect(page.getByTestId("topology-index-search")).toBeVisible({ timeout: 60_000 });
+      const { field, list } = await openPalette(page);
+      await field.fill("invoice");
+      await expect(list).toHaveAttribute("data-answered-query", "invoice");
+      await expect(list.locator('[role="option"]').first()).toContainText("Invoice");
+      await field.fill(`note ${count - 1}`);
+      await expect(list).toHaveAttribute("data-answered-query", `note ${count - 1}`);
+      await expect(list.locator(`[data-value="project:note-${count - 1}"]`)).toBeVisible();
+      await expect(page.getByTestId("global-search-projects-failed")).toHaveCount(0);
+    });
+  }
+});
+
 test.describe("a Hangul syllable in progress and initials", () => {
   test("every surface answers a half-typed syllable and initials as Rust does", async ({ page }) => {
     await openMap(page, "ko");

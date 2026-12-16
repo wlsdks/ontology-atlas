@@ -40,7 +40,7 @@ use raw_source_text::{
 use serde::{Deserialize, Serialize};
 
 use crate::name_search::{
-    rank_projects, HeldSnapshots, NameFilterRequest, SearchRequest, SimilarTitleRequest,
+    HeldSnapshots, NameFilterRequest, RankProjectsRequest, SearchRequest, SimilarTitleRequest,
 };
 
 /// The line is not JSON, names no command here, or lacks an argument.
@@ -84,9 +84,11 @@ enum Request {
         snapshot: u32,
         request: SimilarTitleRequest,
     },
-    /// Read after the line, so cards the app would refuse get the app's code.
     #[serde(rename = "open_vault_rank_projects")]
-    RankProjects { request: serde_json::Value },
+    RankProjects {
+        snapshot: u32,
+        request: RankProjectsRequest,
+    },
 }
 
 #[derive(Debug, Deserialize)]
@@ -140,7 +142,9 @@ fn answer_line(line: &[u8], snapshots: &mut HeldSnapshots) -> serde_json::Result
         Ok(Request::SimilarTitle { snapshot, request }) => {
             answered(snapshots.similar_title(snapshot, request))
         }
-        Ok(Request::RankProjects { request }) => answered(rank_projects(request)),
+        Ok(Request::RankProjects { snapshot, request }) => {
+            answered(snapshots.rank_projects(snapshot, request))
+        }
         Err(error) => malformed(&error),
     }
 }

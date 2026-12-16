@@ -40,6 +40,7 @@
     },
     "searching": "검색하는 중…",
     "searchFailed": "검색하지 못했어요 ({code}). 파일은 그대로예요.",
+    "projectsFailed": "프로젝트는 검색하지 못했어요 ({code}). 파일은 그대로예요.",
     "searchAgain": "다시 검색"
   },
   "projectSearch": {

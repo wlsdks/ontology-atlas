@@ -1,8 +1,7 @@
 //! What the open folder's name commands answer, written once for the app and every program that
 //! stands in for it: a snapshot's bytes in ([`snapshot`]), a question asked of it, the answer
 //! out. The app keeps one [`PreparedSnapshot`] per revision and calls [`answer`]; a caller that
-//! holds only the bytes calls [`answer_snapshot`], which prepares them first. Project ranking
-//! needs no snapshot: its cards travel with the question ([`crate::rank_project_matches_until`]).
+//! holds only the bytes calls [`answer_snapshot`], which prepares them first.
 
 mod snapshot;
 
@@ -11,23 +10,29 @@ pub use snapshot::{
     SNAPSHOT_STRINGS_MAX, SnapshotMalformed, SnapshotMessage, decode_snapshot,
 };
 
+use std::sync::Arc;
+
 use crate::Stopped;
 use crate::document_filter::{DocumentIndex, SearchDocument};
 use crate::ontology_search::{OntologyIndex, SearchFilter, SearchNode, SearchPage};
+use crate::project_search::{ProjectIndex, ProjectPage};
 use crate::similar_title::{
-    DEFAULT_MIN_SCORE, SimilarNodeCandidate, SimilarNodeMatch, find_similar_node_by_title_until,
+    DEFAULT_MIN_SCORE, SimilarNodeCandidate, SimilarNodeMatch, closest_name_until,
+    find_similar_node_by_title_until,
 };
 
-/// One revision's names, every name normalised once: O(total name bytes) to build.
+/// One revision's names, every name normalised once: O(total name bytes) to build, in memory
+/// within a fixed multiple of the body (`tests/prepared_memory.rs`).
 #[derive(Debug, Clone)]
 pub struct PreparedSnapshot {
     concepts: OntologyIndex,
-    /// Title and kind per concept, what the near-title check compares.
-    titles: Vec<SimilarNodeCandidate>,
     documents: DocumentIndex,
+    /// Title and kind per document, compared before a document is created.
+    document_titles: Vec<SimilarNodeCandidate>,
+    projects: ProjectIndex,
 }
 
-/// Which list a name filter reads.
+/// Which list a name filter or near-title check reads.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum NameList {
     Concepts,
@@ -47,9 +52,21 @@ pub enum Ask {
     /// empty query keeps none); documents by a name, the slug or the path (an empty query keeps
     /// all).
     NameFilter { list: NameList, query: String },
-    /// The one concept of `kind` whose title is equal or close to `title`; kind `Other` holds
-    /// kinds the snapshot cannot tell apart, so it answers nothing.
-    SimilarTitle { title: String, kind: NodeKind },
+    /// The one entry of `kind` with a name equal or close to `title`: a concept by its title or any
+    /// display name, or a document by its title, which leaves out a concept no document defines. Kind `Other` holds kinds the snapshot cannot
+    /// tell apart, so it answers nothing.
+    SimilarTitle {
+        list: NameList,
+        title: String,
+        kind: NodeKind,
+    },
+    /// The projects' ranked rows: at most `limit`, of the hubs or the others alone when `is_hub`
+    /// says so, with the total of every match. An empty query answers no rows.
+    Projects {
+        query: String,
+        is_hub: Option<bool>,
+        limit: usize,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -57,38 +74,35 @@ pub enum Answer {
     Search(SearchPage),
     /// One flag per entry of the list, in snapshot order.
     NameFilter(Vec<bool>),
-    /// `candidate` is the concept's position.
+    /// `candidate` is the entry's position in the list asked.
     SimilarTitle(Option<SimilarNodeMatch>),
+    /// `project` is the project's position in the snapshot's projects.
+    Projects(ProjectPage),
 }
 
 impl PreparedSnapshot {
     pub fn new(snapshot: &GraphSnapshot) -> Self {
-        let concepts: Vec<SearchNode> = (0..snapshot.node_count())
-            .map(|position| concept(snapshot, position))
-            .collect();
-        let titles = concepts
+        let project_ids: Vec<Arc<str>> = snapshot
+            .project_ids
             .iter()
-            .map(|concept| SimilarNodeCandidate {
-                slug: String::new(),
-                title: concept.title.clone(),
-                kind: concept.kind.clone(),
-            })
+            .map(|id| Arc::from(id.as_str()))
             .collect();
-        let documents: Vec<SearchDocument> = (0..snapshot.document_count())
-            .map(|position| SearchDocument {
-                slug: text_at(&snapshot.document_slugs, position),
-                path: text_at(&snapshot.document_paths, position),
-                names: snapshot
-                    .document_names
-                    .get(position)
-                    .cloned()
-                    .unwrap_or_default(),
-            })
-            .collect();
+        let concepts =
+            (0..snapshot.node_count()).map(|position| concept(snapshot, &project_ids, position));
+        let documents = (0..snapshot.document_count()).map(|position| SearchDocument {
+            slug: text_at(&snapshot.document_slugs, position),
+            path: text_at(&snapshot.document_paths, position),
+            names: snapshot
+                .document_names
+                .get(position)
+                .cloned()
+                .unwrap_or_default(),
+        });
         Self {
-            concepts: OntologyIndex::new(&concepts),
-            titles,
-            documents: DocumentIndex::new(&documents),
+            concepts: OntologyIndex::new(concepts),
+            documents: DocumentIndex::new(documents),
+            document_titles: titles_of(&snapshot.document_kinds, &snapshot.document_names),
+            projects: ProjectIndex::new(snapshot.projects.iter().cloned()),
         }
     }
 
@@ -101,13 +115,26 @@ impl PreparedSnapshot {
     }
 }
 
+/// Each document's kind and title, which is its first name.
+fn titles_of(kinds: &[NodeKind], names: &[Vec<String>]) -> Vec<SimilarNodeCandidate> {
+    kinds
+        .iter()
+        .zip(names)
+        .map(|(kind, names)| SimilarNodeCandidate {
+            slug: String::new(),
+            title: names.first().cloned().unwrap_or_default(),
+            kind: kind.as_str().to_string(),
+        })
+        .collect()
+}
+
 fn text_at(texts: &[String], position: usize) -> String {
     texts.get(position).cloned().unwrap_or_default()
 }
 
 /// A concept as the search reads it: the first name is the title, the others its display names
 /// in the order the WebView listed them.
-fn concept(snapshot: &GraphSnapshot, position: usize) -> SearchNode {
+fn concept(snapshot: &GraphSnapshot, project_ids: &[Arc<str>], position: usize) -> SearchNode {
     let names = snapshot
         .node_names
         .get(position)
@@ -117,12 +144,12 @@ fn concept(snapshot: &GraphSnapshot, position: usize) -> SearchNode {
         Some((title, others)) => (title.clone(), others.to_vec()),
         None => (String::new(), Vec::new()),
     };
-    let project_ids = snapshot
+    let member_of = snapshot
         .node_projects
         .get(position)
         .into_iter()
         .flatten()
-        .filter_map(|&project| snapshot.project_ids.get(project as usize).cloned())
+        .filter_map(|&project| project_ids.get(project as usize).cloned())
         .collect();
     SearchNode {
         id: text_at(&snapshot.node_ids, position),
@@ -140,14 +167,14 @@ fn concept(snapshot: &GraphSnapshot, position: usize) -> SearchNode {
             .get(position)
             .filter(|summary| !summary.is_empty())
             .cloned(),
-        project_ids,
+        project_ids: member_of,
     }
 }
 
 /// Answers `ask` from a prepared revision, asking `is_cancelled` before every
 /// [`crate::NODES_PER_CANCELLATION_CHECK`] entries. Search: O(n * k * |name| * |query|), then
-/// O(m log m) over m matches; name filter: one pass of the same cost per entry, no sort; near
-/// title: O(n * w) over n concepts of w words.
+/// O(m log m) over m matches, concepts and projects alike; name filter: one pass of the same cost
+/// per entry, no sort; near title: O(n * w) over n entries of w words.
 pub fn answer(
     prepared: &PreparedSnapshot,
     ask: &Ask,
@@ -170,7 +197,7 @@ pub fn answer(
             NameList::Documents => prepared.documents.matches_until(query, is_cancelled),
         }
         .map(Answer::NameFilter),
-        Ask::SimilarTitle { title, kind } => {
+        Ask::SimilarTitle { list, title, kind } => {
             if *kind == NodeKind::Other {
                 return if is_cancelled() {
                     Err(Stopped)
@@ -178,16 +205,33 @@ pub fn answer(
                     Ok(Answer::SimilarTitle(None))
                 };
             }
-            find_similar_node_by_title_until(
-                title,
-                kind.as_str(),
-                &prepared.titles,
-                None,
-                DEFAULT_MIN_SCORE,
-                is_cancelled,
-            )
+            match list {
+                NameList::Concepts => closest_name_until(
+                    title,
+                    kind.as_str(),
+                    prepared.concepts.kinds_and_names(),
+                    DEFAULT_MIN_SCORE,
+                    is_cancelled,
+                ),
+                NameList::Documents => find_similar_node_by_title_until(
+                    title,
+                    kind.as_str(),
+                    &prepared.document_titles,
+                    None,
+                    DEFAULT_MIN_SCORE,
+                    is_cancelled,
+                ),
+            }
             .map(Answer::SimilarTitle)
         }
+        Ask::Projects {
+            query,
+            is_hub,
+            limit,
+        } => prepared
+            .projects
+            .rank_until(query, *is_hub, *limit, is_cancelled)
+            .map(Answer::Projects),
     }
 }
 

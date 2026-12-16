@@ -1,6 +1,6 @@
 //! The near-title warning while a person types a new node's title: the one existing node of the
-//! same kind whose title is equal after normalisation (score 1) or shares enough words (the Jaccard
-//! index of the two sets of words). Same-named nodes of different kinds are legitimate.
+//! same kind whose title, or another name it is shown by, is equal after normalisation (score 1) or
+//! shares enough words (the Jaccard index of the two sets of words). Same-named nodes of different kinds are legitimate.
 //!
 //! This is the editor's rule, not `vault_document::near_titles`, which also counts typos, floors
 //! at 0.3 and lists three; the two answer different questions.
@@ -96,26 +96,42 @@ pub fn find_similar_node_by_title_until(
     candidates: &[SimilarNodeCandidate],
     exclude_slug: Option<&str>,
     min_score: f64,
-    mut is_cancelled: impl FnMut() -> bool,
+    is_cancelled: impl FnMut() -> bool,
 ) -> Result<Option<SimilarNodeMatch>, Stopped> {
+    let excluded = exclude_slug.filter(|slug| !slug.is_empty());
+    let named = candidates.iter().map(|candidate| {
+        let title = (excluded != Some(candidate.slug.as_str())).then_some(candidate.title.as_str());
+        (candidate.kind.as_str(), title)
+    });
+    closest_name_until(title, kind, named, min_score, is_cancelled)
+}
+
+/// The rule itself, over each candidate's kind and names: a candidate scores as its closest name.
+pub(crate) fn closest_name_until<'a, Names>(
+    title: &str,
+    kind: &str,
+    candidates: impl Iterator<Item = (&'a str, Names)>,
+    min_score: f64,
+    mut is_cancelled: impl FnMut() -> bool,
+) -> Result<Option<SimilarNodeMatch>, Stopped>
+where
+    Names: IntoIterator<Item = &'a str>,
+{
     if normalize_title(title).is_empty() || kind.is_empty() {
         return Ok(None);
     }
     let mut best: Option<SimilarNodeMatch> = None;
-    for (position, candidate) in candidates.iter().enumerate() {
+    for (position, (candidate_kind, names)) in candidates.enumerate() {
         if position % NODES_PER_CANCELLATION_CHECK == 0 && is_cancelled() {
             return Err(Stopped);
         }
-        if candidate.kind != kind {
+        if candidate_kind != kind {
             continue;
         }
-        if exclude_slug.is_some_and(|slug| !slug.is_empty() && candidate.slug == slug) {
-            continue;
-        }
-        if normalize_title(&candidate.title).is_empty() {
-            continue;
-        }
-        let score = title_similarity(title, &candidate.title);
+        let score = names
+            .into_iter()
+            .map(|name| title_similarity(title, name))
+            .fold(0.0, f64::max);
         if score == 0.0 || (score < 1.0 && score < min_score) {
             continue;
         }

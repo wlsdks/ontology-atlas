@@ -42,6 +42,11 @@ impl<'a> BlockIndicator<'a> {
     }
 }
 
+/// Whether `value` opens a block scalar, so the text is in the lines under its key.
+pub fn is_block_indicator(value: &str) -> bool {
+    BlockIndicator::of(value).is_some()
+}
+
 /// The text of a block scalar and the index of the first line after it.
 pub(super) struct BlockScalar {
     pub text: String,
