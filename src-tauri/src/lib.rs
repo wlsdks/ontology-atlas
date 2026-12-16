@@ -535,8 +535,6 @@ pub fn run() {
             git::briefing::prs::git_briefing_pull_descriptions,
             git::briefing::prs::cache::git_briefing_saved_pull_descriptions,
             git::briefing::prs::cache::git_briefing_clear_saved_pulls,
-            git::history::vault_node_revisions,
-            git::history::vault_node_revision_content,
             git::summary_freshness::summary_freshness,
             git::evidence::git_paths_last_change,
             git::evidence::text::git_evidence_text_pairs,
