@@ -110,6 +110,96 @@ fn the_identity_guard_reads_the_keys_at_the_frontmatter_margin_only() {
     );
 }
 
+/// The vault reader keeps a key's last value, and a list is no `uid`; the guard must refuse a
+/// restore that leaves the document without the identity it has now.
+#[test]
+fn a_uid_written_again_as_a_list_is_no_identity_and_stops_the_restore() {
+    let now = "---\nuid: A1\n---\n# Orders\n";
+    let planted = "---\nuid: A1\nuid:\n  - B2\n---\n# Orders\n";
+    assert_eq!(read_identity(planted), DocumentIdentity::default());
+    assert_eq!(
+        identity_difference(&read_identity(now), &read_identity(planted)).as_deref(),
+        Some("uid A1 -> (none)")
+    );
+
+    let scratch = crate::git::test_support::Scratch::new("restore-planted-uid");
+    scratch.commit("orders.md", planted);
+    let source = scratch.git(&["rev-parse", "HEAD"]);
+    let file = scratch.work.join("orders.md");
+    fs::write(&file, now).unwrap();
+    let err = git_restore_file(scratch.vault(), "orders.md".into(), source).unwrap_err();
+    assert!(err.starts_with("restore-identity-mismatch"), "{err}");
+    assert_eq!(fs::read_to_string(&file).unwrap(), now);
+}
+
+/// Every frontmatter of up to three lines from a set of pieces, framed plainly and with a
+/// byte-order mark and CRLF: the guard's identity is what the vault reader holds, a scalar as its
+/// text and a list, a map or empty text as none.
+#[test]
+fn the_identity_guard_reads_what_the_vault_reader_reads_on_every_short_frontmatter() {
+    use vault_document::Document;
+    use vault_document::frontmatter::Value;
+
+    const PIECES: [&str; 18] = [
+        "uid: A1",
+        "uid: \"A2\"",
+        "uid: 7",
+        "uid:",
+        "uid: [B3]",
+        "  - B4",
+        "\"uid\": C5",
+        "  uid: D6",
+        "# uid: E7",
+        "slug: s/one",
+        "'slug': s/two",
+        "slug: {a: 1}",
+        "  key: v",
+        "merged_uids: [m1]",
+        "merged_uids:",
+        "notes: |",
+        "uid: ",
+        "plain words",
+    ];
+    let reader_identity = |text: &str| {
+        let document = Document::from_text(text);
+        let frontmatter = document.frontmatter();
+        let scalar = |key: &str| match frontmatter.get(key)? {
+            Value::Text(text) if text.is_empty() => None,
+            Value::List(_) | Value::Map(_) => None,
+            value => Some(value.display_text()),
+        };
+        DocumentIdentity {
+            uid: scalar("uid"),
+            slug: scalar("slug"),
+            merged_uids: frontmatter
+                .list("merged_uids")
+                .is_some_and(|uids| !uids.is_empty()),
+        }
+    };
+    let mut bodies: Vec<Vec<&str>> = vec![Vec::new()];
+    let mut shorter: Vec<Vec<&str>> = vec![Vec::new()];
+    for _ in 0..3 {
+        shorter = shorter
+            .iter()
+            .flat_map(|lines| {
+                PIECES.iter().map(move |piece| {
+                    let mut longer = lines.clone();
+                    longer.push(*piece);
+                    longer
+                })
+            })
+            .collect();
+        bodies.extend(shorter.iter().cloned());
+    }
+    for lines in bodies {
+        let plain = format!("---\n{}\n---\nbody\n", lines.join("\n"));
+        let windows = format!("\u{feff}---\r\n{}\r\n---\r\nbody\r\n", lines.join("\r\n"));
+        for text in [plain, windows] {
+            assert_eq!(read_identity(&text), reader_identity(&text), "{text:?}");
+        }
+    }
+}
+
 #[test]
 fn a_document_that_cannot_be_read_stops_the_restore() {
     // A read failing for any reason but absence means the guard never ran.
