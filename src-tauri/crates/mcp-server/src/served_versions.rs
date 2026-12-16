@@ -2,6 +2,8 @@
 //! time and a SHA-256 of the bytes. A write that names that time as `expected_mtime` is checked
 //! against those bytes, since an edit inside the clock's grain (about 16 ms on Windows, one tick
 //! elsewhere) keeps a file's time. A time this session never gave is judged by the time alone.
+//! A later read at the same time becomes the baseline in its place, so a write made from the
+//! earlier read is checked against the later bytes: by the time alone, as before this check.
 
 use std::collections::HashMap;
 use std::sync::{Mutex, PoisonError};
