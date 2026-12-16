@@ -273,7 +273,7 @@ describe("the index search reads the sources", () => {
     expect(screen.queryByTestId("library-source-hit-sources/fee-schedule.csv")).toBeNull();
   });
 
-  it("says how many files it read when the cap binds, instead of truncating in silence", async () => {
+  it("says that sources were left out when the cap binds, instead of truncating in silence", async () => {
     /*
      * 201 files, all readable. The cap is decided from the listing's sizes before a byte
      * is read, so the line can name it on the first keystroke.
@@ -294,8 +294,8 @@ describe("the index search reads the sources", () => {
       expect(screen.getByTestId("library-search-matches")).toHaveAttribute("data-phase", "ready");
     });
     /* Its own line, so it cannot wrap the counting line on one folder and not the next. */
-    expect(screen.getByTestId("library-search-capped")).toHaveTextContent("read the first 200 only");
-    expect(screen.getByTestId("library-search-matches")).not.toHaveTextContent("read the first 200 only");
+    expect(screen.getByTestId("library-search-capped")).toHaveTextContent("some sources were left out");
+    expect(screen.getByTestId("library-search-matches")).not.toHaveTextContent("some sources were left out");
   });
   it("keeps a row nobody has read yet, so the column does not empty while reading", async () => {
     /*
