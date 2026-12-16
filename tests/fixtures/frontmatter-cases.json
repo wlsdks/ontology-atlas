@@ -931,5 +931,112 @@
         }
       ]
     }
+  },
+  {
+    "name": "opens and closes at fence lines with trailing spaces",
+    "input": "--- \ntitle: a\n---  \nbody\n",
+    "expected": {
+      "frontmatter": {
+        "title": "a"
+      },
+      "body": "body\n"
+    }
+  },
+  {
+    "name": "closes at a fence line with a trailing tab",
+    "input": "---\ntitle: a\n---\t\nbody\n",
+    "expected": {
+      "frontmatter": {
+        "title": "a"
+      },
+      "body": "body\n"
+    }
+  },
+  {
+    "name": "a fence line with a carriage return left after its line ending closes nothing",
+    "input": "---\ntitle: a\n---\r\r\nkind: c\n---\nbody\n",
+    "expected": {
+      "frontmatter": {
+        "kind": "c",
+        "title": "a"
+      },
+      "body": "body\n",
+      "diagnostics": [
+        {
+          "code": "malformed-frontmatter-line",
+          "line": 3,
+          "message": "Frontmatter line 3 must use key: value syntax."
+        }
+      ]
+    }
+  },
+  {
+    "name": "four dashes inside the frontmatter close nothing",
+    "input": "---\ntitle: a\n----\nkind: c\n---\nbody\n",
+    "expected": {
+      "frontmatter": {
+        "kind": "c",
+        "title": "a"
+      },
+      "body": "body\n",
+      "diagnostics": [
+        {
+          "code": "malformed-frontmatter-line",
+          "line": 3,
+          "message": "Frontmatter line 3 must use key: value syntax."
+        }
+      ]
+    }
+  },
+  {
+    "name": "four dashes on the first line open no frontmatter",
+    "input": "----\ntitle: a\n---\nbody\n",
+    "expected": {
+      "frontmatter": {},
+      "body": "----\ntitle: a\n---\nbody\n"
+    }
+  },
+  {
+    "name": "three dashes followed by text close nothing",
+    "input": "---\ntitle: a\n---x\nkind: c\n---\nbody\n",
+    "expected": {
+      "frontmatter": {
+        "kind": "c",
+        "title": "a"
+      },
+      "body": "body\n",
+      "diagnostics": [
+        {
+          "code": "malformed-frontmatter-line",
+          "line": 3,
+          "message": "Frontmatter line 3 must use key: value syntax."
+        }
+      ]
+    }
+  },
+  {
+    "name": "a closing fence ending in a carriage return at the end of the file closes the frontmatter",
+    "input": "---\ntitle: a\n---\r",
+    "expected": {
+      "frontmatter": {
+        "title": "a"
+      },
+      "body": ""
+    }
+  },
+  {
+    "name": "after a byte-order mark an opening fence with a tab numbers lines from the fence",
+    "input": "﻿---\t\nbad line\n---\nbody\n",
+    "expected": {
+      "frontmatter": {},
+      "body": "body\n",
+      "diagnostics": [
+        {
+          "code": "malformed-frontmatter-line",
+          "line": 2,
+          "message": "Frontmatter line 2 must use key: value syntax."
+        }
+      ]
+    }
   }
 ]

@@ -102,9 +102,34 @@ function frontmatterMargin() {
   };
 }
 
+/** A fence line at the sticky index: `---`, then spaces or tabs, then a line break or a final `\r`. */
+const FENCE_LINE = /---[ \t]*(?:\n|\r?$)/y;
+
+/** The index after the fence line starting at `at`, or -1. */
+function fenceLineEnd(raw, at) {
+  FENCE_LINE.lastIndex = at;
+  return FENCE_LINE.test(raw) ? FENCE_LINE.lastIndex : -1;
+}
+
+/**
+ * The fences of `raw` (BOM and CRLF already gone), the rule of `frontmatterFences` in
+ * `parse-frontmatter.ts`: `start` is the frontmatter's first line, `end` the line break before its
+ * closing fence, `bodyStart` the first character after that fence; `null` when no pair opens the text.
+ * @returns {{ start: number, end: number, bodyStart: number } | null}
+ */
+function frontmatterFences(raw) {
+  const start = fenceLineEnd(raw, 0);
+  if (start === -1) return null;
+  for (let newline = raw.indexOf('\n---', start - 1); newline !== -1; newline = raw.indexOf('\n---', newline + 1)) {
+    const bodyStart = fenceLineEnd(raw, newline + 1);
+    if (bodyStart !== -1) return { start, end: newline, bodyStart };
+  }
+  return null;
+}
+
 /** The lines between the fences, numbered as in the file, without the blank lines at the end. */
-function frontmatterBlockLines(raw, end) {
-  const lines = raw.slice(4, end).split('\n');
+function frontmatterBlockLines(raw, fences) {
+  const lines = raw.slice(fences.start, fences.end).split('\n');
   while (lines.length > 0 && lines[lines.length - 1].trim() === '') lines.pop();
   return lines;
 }
@@ -193,21 +218,17 @@ function peekIndentedKind(lines, start, indent) {
 export function parseFrontmatter(input) {
   // Normalized on the read path only. CRLF: splitting on `\n` leaves a `\r` the
   // block-list regex cannot match (`.` does not consume `\r`), so lists parse
-  // empty and relations vanish. BOM: `\uFEFF---` misses the frontmatter and the
+  // empty and relations vanish. BOM: `\uFEFF---` hides the opening fence and the
   // node vanishes. Windows editors produce both (`.claude/rules/surfaces.md`).
   const raw = input.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n');
-  if (!raw.startsWith('---')) return { frontmatter: {}, body: raw };
-  const end = raw.indexOf('\n---', 3);
-  if (end === -1) return { frontmatter: {}, body: raw };
-  // The `^\r?\n` strip by index: a slice stays a view of the file text, where
-  // `.replace` copied every body (half the text a cached 50,000-file vault holds).
-  let bodyStart = end + 4;
-  if (raw.startsWith('\r\n', bodyStart)) bodyStart += 2;
-  else if (raw.startsWith('\n', bodyStart)) bodyStart += 1;
-  const body = raw.slice(bodyStart);
+  const fences = frontmatterFences(raw);
+  if (!fences) return { frontmatter: {}, body: raw };
+  // A slice stays a view of the file text, where `.replace` copied every body (half the text a
+  // cached 50,000-file vault holds).
+  const body = raw.slice(fences.bodyStart);
   const frontmatter = {};
   const diagnostics = [];
-  const lines = frontmatterBlockLines(raw, end);
+  const lines = frontmatterBlockLines(raw, fences);
   // A top-level line owns every line indented under it (`frontmatterMargin`); the loop visits the next.
   let i = 0;
   while (i < lines.length) {
@@ -517,7 +538,8 @@ function assertFrontmatterRewrite(source, repairedKeys) {
   const repair = new Set(repairedKeys);
   const rejectedLines = new Set(diagnostics.map(({ line }) => line));
   const raw = source.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n');
-  const lines = frontmatterBlockLines(raw, raw.indexOf('\n---', 3));
+  const fences = frontmatterFences(raw);
+  const lines = fences ? frontmatterBlockLines(raw, fences) : [];
   const topLevel = frontmatterMargin();
   let owner = null;
   let ownsBlock = false;
