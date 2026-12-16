@@ -5,6 +5,7 @@ import {
   isContainmentRelation,
   isMapConcept,
 } from "@/entities/knowledge-graph";
+import { keepEqualItems } from "@/shared/lib/identity/keep-if-equal";
 import type { OntologyMapEdge, OntologyMapNode } from "@/widgets/ontology-map";
 import { computeSubtreeWeights } from "./subtree-weights";
 import { classifyTopologyRelationQuality } from "../topology-analysis";
@@ -17,8 +18,19 @@ export interface BuildOntologyMapGraphOptions {
 }
 
 export interface OntologyMapGraph {
-  nodes: OntologyMapNode[];
-  edges: OntologyMapEdge[];
+  nodes: readonly OntologyMapNode[];
+  edges: readonly OntologyMapEdge[];
+}
+
+/**
+ * `next` in the objects of `previous` wherever they draw the same: the same lists when a save
+ * changed nothing drawn, so no map world is built, else the same object for every unchanged
+ * concept and relation, so the map finds what changed by pointer. O(concepts + relations).
+ */
+export function keepOntologyMapGraph(previous: OntologyMapGraph, next: OntologyMapGraph): OntologyMapGraph {
+  const nodes = keepEqualItems(previous.nodes, next.nodes, (node) => node.id);
+  const edges = keepEqualItems(previous.edges, next.edges, (edge) => edge.id);
+  return nodes === previous.nodes && edges === previous.edges ? previous : { nodes, edges };
 }
 
 /**
