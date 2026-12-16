@@ -25,7 +25,12 @@
     "scheduleCheck": "매일 밤 점검 예약하기",
     "checkFailed": "지난 점검 결과를 읽을 수 없어요. 자동화를 열고 지금 실행을 눌러 주세요.",
     "checkFrom": "{date} 점검 결과",
-    "checkPartial": "그 점검에서 개념 {count, number}개는 날짜를 알 수 없어서 여기서 비교하지 않았어요."
+    "checkPartial": "그 점검에서 개념 {count, number}개는 날짜를 알 수 없어서 여기서 비교하지 않았어요.",
+    "namesGonePlain": "본문에 {path} 파일이 나오는데, 지금은 없어요",
+    "namesGoneMore": "없어진 파일 {count, number}개 더",
+    "areaBehindPlain": "설명을 마지막으로 쓴 뒤에 그 안의 개념 목록이 바뀌었어요",
+    "checkTooMany": "그 점검에서 찾은 것이 너무 많아서 앞부분만 여기에 나오고, 새로 생긴 것은 표시하지 않았어요.",
+    "openAutomations": "자동화 열기"
   },
   "intro": "main에 머지된 코드 변경을 날짜·릴리스별로 모으고, 지도의 어느 역량에 닿았는지 보여줘요.",
   "project": "프로젝트",

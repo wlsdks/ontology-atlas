@@ -41,8 +41,8 @@ and returns keyboard focus to the header action in both lanes.
 
 **New automation** and Edit open one builder in place of the list, in the same column: three
 blocks joined left to right, **When → Do → Then**. When is On a schedule; Do is Check sources
-against the wiki, Import from a connected service, Recheck concepts whose code changed or
-Propose one ontology improvement; Then is Leave it for review, Write wiki drafts or Mark concepts
+against the wiki, Import from a connected service, Recheck concepts whose code changed,
+Propose one ontology improvement or Check the map by fixed rules; Then is Leave it for review, Write wiki drafts or Mark concepts
 still accurate. Pressing a block shows, at the column's right inset, its settings (cadence,
 folders, service with scope and query and the folders an import writes into, concepts per run,
 focus) with **Change block**, or the slot's blocks to pick from; a Then block shows its slot's
@@ -52,7 +52,7 @@ default chain: Ontology starts on Propose one ontology improvement → Leave it 
 six hours; Documents on Check sources → Leave it for review, every hour. Under the chain one
 sentence, **What will happen**, says the cadence, what a run reads and writes and what it never
 writes, with the agent-run cost under it; for a new source check it adds that saving starts a
-run at once, or at its next due time while another run holds the turn. Only five chains save,
+run at once, or at its next due time while another run holds the turn. Only six chains save,
 the ones the runner executes; a Then that cannot follow its Do breaks the connector between them,
 names both blocks and disables saving, keeping every other pick. A recheck outside a Git
 repository says so on the same line and cannot save. An edit that changes the Do block says it
@@ -189,6 +189,31 @@ definition in words and one press that allows it; Run now waits until then. A re
 exception above: a folder cannot hand this Mac a schedule that commits. Saving,
 editing or resuming a schedule here allows it, pausing keeps the allowance, and removing
 forgets it.
+
+The nightly map check is the chain Check the map by fixed rules → Leave it for review
+(`src/views/automations/ui/map-check/`). The tool that decides it is Rust's `run_map_check`: fixed
+rules over the concepts, their files and Git, with no agent, no AI and no document write. Picking the
+block on a new automation sets every day at 03:00 unless the cadence was already changed, and
+`?start=map-check`, the address To recheck's **Schedule the nightly check** opens, shows the builder
+on this chain. It saves outside a Git repository too; its row then says nothing could be compared.
+
+Its row reads the outcome in one word with the time, and a full-width strip always open under the row
+says the whole result, so a state changes the words and never the row's height or place: not run yet,
+waiting for a busy computer, checking, how many concepts were compared with what is new and what this
+check found in all, then one sentence for each thing left out (concepts Git could not date, a folder
+with no code, more than 5,000 findings, another branch). A run that was stopped, ran over five
+minutes, had no Git, or could not read the folder, ask Git or save its result says which, and never
+that nothing is due. When the result before it cannot be compared with, the sentence says Atlas
+cannot say which findings are new. The numbers are the check's own, named as "this check": To recheck
+also counts what a person raised and what changed since. **Open Changes** shows once a check found
+something. Stop is on the run card above the list and on the rail's card, as for every run. The runs join the lane's run history, and
+the rail's card and count appear only for a check that found something new.
+
+The schedule is `.ontology-atlas/map-check-schedule.json`, kept apart from `rounds.json` so an older
+app never meets a kind it cannot read; a file Atlas cannot read is named in one line above the list
+and the other schedules go on. The last finished check is `.ontology-atlas/map-check-result.json`,
+replaced whole, and each run adds a line to `rounds-ledger.jsonl`. It follows the same allowance as
+every schedule above.
 
 ### `/automations` in an organization folder — block automations, read only
 

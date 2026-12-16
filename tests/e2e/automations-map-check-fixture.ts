@@ -1,0 +1,173 @@
+import { readFileSync } from "node:fs";
+import { expect, type Page } from "@playwright/test";
+import { createTranslator } from "use-intl";
+
+import type { FinishedMapCheck, KeptMapCheckFinding } from "../../src/entities/library-round/model/map-check-result";
+import { roundFingerprint, type MapCheckSchedule } from "../../src/entities/library-round/model/round-record";
+import type { MapCheckFinding, MapCheckResult } from "../../src/shared/lib/automations/tauri-map-check";
+import { MACHINE_APPROVALS_STORAGE_KEY, serializeApprovals } from "../../src/shared/lib/connectors/machine-approvals-format";
+import { seedFirstRunSeen } from "./first-run-seed";
+import { installDesktopBridge } from "./rounds-desktop-bridge";
+
+/** The Rust side of a map check and of To recheck's own Git walk, answered in the page. */
+
+export const VAULT_ROOT = "/Users/probe/Ontology Atlas/launch";
+const DOCUMENT_COMMIT = "d".repeat(40);
+
+export const NIGHTLY: MapCheckSchedule = {
+  id: "nightly", name: "Nightly", kind: "mapCheck", cadence: { daily: "03:00", weekdaysOnly: false }, enabled: true,
+  createdAt: "2026-12-01T00:00:00.000Z", nextDueAt: "2099-01-01T00:00:00.000Z",
+};
+export const FROM_CLONE: MapCheckSchedule = { ...NIGHTLY, id: "from-clone", name: "From the clone" };
+
+/** `Pay an invoice` is the one whose code changed after its document; the other two only a check can find. */
+export const PAY: MapCheckFinding = { conceptId: "capabilities/pay", rule: "codeChanged", path: "src/pay.ts", date: "2026-12-10T09:00:00.000Z", daysBehind: null };
+export const REFUND: MapCheckFinding = { conceptId: "capabilities/refund", rule: "namesGoneFile", path: "src/refund-legacy.ts", date: "2026-11-02T12:00:00.000Z", daysBehind: null };
+export const BILLING: MapCheckFinding = { conceptId: "domains/billing", rule: "descriptionBehind", path: "", date: "2026-11-20T09:00:00.000Z", daysBehind: 19 };
+
+export function checkResult(findings: MapCheckFinding[], change: Partial<MapCheckResult> = {}): MapCheckResult {
+  return { outcome: "checked", branch: "main", concepts: 84, compared: 84, notDated: 0, hasCode: true, findings, totalFindings: findings.length, wallMs: 2_000, cpuMs: 6_000, ...change };
+}
+
+export function finishedCheck(findings: MapCheckFinding[], newPaths: readonly string[] = [], change: Partial<FinishedMapCheck> = {}): FinishedMapCheck {
+  const kept: KeptMapCheckFinding[] = findings.map((finding) => ({ ...finding, isNew: newPaths.includes(finding.path) }));
+  return { v: 1, id: "seeded", endedAt: "2026-12-16T18:00:02.000Z", branch: "main", otherBranch: null, concepts: 84, compared: 84, notDated: 0, hasCode: true,
+    totalFindings: kept.length, tooMany: false, newKnown: true, findings: kept, ...change };
+}
+
+const concept = (kind: string, title: string, extra: string[] = []) => ["---", `kind: ${kind}`, `title: ${title}`, ...extra, "---", "", `${title}.`, ""].join("\n");
+
+const DOCS: Record<string, string> = {
+  "domains/billing.md": concept("domain", "Billing"),
+  "capabilities/pay.md": concept("capability", "Pay an invoice", ["domain: domains/billing", "path: src/pay.ts"]),
+  "capabilities/refund.md": concept("capability", "Refund a payment", ["domain: domains/billing"]),
+};
+
+export function manyConcepts(count: number): { docs: Record<string, string>; findings: MapCheckFinding[] } {
+  const docs: Record<string, string> = {};
+  const findings = Array.from({ length: count }, (_, index): MapCheckFinding => {
+    const slug = `capabilities/c${index}`;
+    docs[`${slug}.md`] = concept("capability", `Concept ${String(index).padStart(4, "0")}`, ["domain: domains/billing"]);
+    return { conceptId: slug, rule: "namesGoneFile", path: `src/gone-${index}.ts`, date: "2026-11-02T12:00:00.000Z", daysBehind: null };
+  });
+  return { docs, findings };
+}
+
+export interface MapCheckFixture {
+  schedules?: MapCheckSchedule[];
+  /** `map-check-result.json` as text, so a spec can hand over a damaged one. */
+  result?: string;
+  inGit?: boolean;
+  computerFree?: boolean;
+  docs?: Record<string, string>;
+}
+
+type Stub = {
+  __roundsStubFiles: Record<string, string>;
+  __TAURI_INTERNALS__: { invoke: (command: string, args?: Record<string, unknown>) => Promise<unknown> };
+  __mapCheck: { answer: unknown; failure: string | null; hold: boolean; inGit: boolean; refuseResult: boolean; holdResult: boolean; release: () => void };
+};
+
+export async function installMapCheckBridge(page: Page, { schedules = [], result, inGit = true, computerFree = true, docs = {} }: MapCheckFixture = {}) {
+  const files: Record<string, string> = { ...DOCS, ...docs };
+  if (schedules.length > 0) files[".ontology-atlas/map-check-schedule.json"] = `${JSON.stringify({ v: 1, rounds: schedules }, null, 2)}\n`;
+  if (result !== undefined) files[".ontology-atlas/map-check-result.json"] = result;
+  await seedFirstRunSeen(page);
+  await installDesktopBridge(page, { seedRounds: false, allowedHere: false });
+  await page.addInitScript(({ files, approvals, inGit, computerFree, commit, stalePath }) => {
+    const stub = window as unknown as Stub;
+    Object.assign(stub.__roundsStubFiles, files);
+    if (window.localStorage.getItem(approvals.key) === null) window.localStorage.setItem(approvals.key, approvals.value);
+    const waiting: (() => void)[] = [];
+    const state: Stub["__mapCheck"] = { answer: null, failure: null, hold: false, inGit, refuseResult: false, holdResult: false, release: () => waiting.splice(0).forEach((resolve) => resolve()) };
+    stub.__mapCheck = state;
+    const held = () => new Promise<void>((resolve) => waiting.push(resolve));
+    const dated = (path: string, document: boolean) => ({
+      path, document, exists: true, isDir: false, lastCommit: commit, stamp: document ? null : "1",
+      lastChangedAt: path === stalePath ? "2026-12-10T09:00:00.000Z" : "2026-11-01T09:00:00.000Z",
+    });
+    const base = stub.__TAURI_INTERNALS__.invoke;
+    stub.__TAURI_INTERNALS__.invoke = async (command, args = {}) => {
+      switch (command) {
+        case "git_recheck_state":
+          return { repository: state.inGit, head: state.inGit ? commit : null, branch: "main", remoteDefault: "main", hold: null };
+        case "git_recheck_recover":
+          return null;
+        case "git_dates_since":
+          if (!state.inGit) throw new Error("not a repository");
+          return { history: "h1", reset: false, rows: args.history === "h1" ? [] : [...(args.vaultPaths as string[]).map((path) => dated(path, true)), ...(args.repoPaths as string[]).map((path) => dated(path, false))] };
+        case "map_check_may_start":
+          return computerFree;
+        case "stop_map_check":
+          state.answer = { ...(state.answer as object), outcome: "stopped", findings: [], totalFindings: 0 };
+          state.release();
+          return null;
+        case "run_map_check":
+          if (state.hold) await held();
+          if (state.failure) throw state.failure;
+          return state.answer;
+        case "read_vault_text_file":
+        case "read_vault_binary_file":
+          if (state.holdResult && args.relativePath === ".ontology-atlas/map-check-result.json") await held();
+          return base(command, args);
+        case "write_vault_text_file":
+          if (state.refuseResult && args.relativePath === ".ontology-atlas/map-check-result.json") throw new Error("denied");
+          return base(command, args);
+        default:
+          return base(command, args);
+      }
+    };
+  }, {
+    files,
+    approvals: {
+      key: MACHINE_APPROVALS_STORAGE_KEY,
+      value: serializeApprovals(schedules.filter((schedule) => schedule.id !== FROM_CLONE.id).map((schedule) => ["round", VAULT_ROOT, schedule.id, roundFingerprint(schedule)])),
+    },
+    inGit, computerFree, commit: DOCUMENT_COMMIT, stalePath: PAY.path,
+  });
+}
+
+/** What the next `run_map_check` does: answer, refuse by name, or wait until it is stopped. */
+export async function nextCheck(page: Page, next: Partial<Omit<Stub["__mapCheck"], "release">>) {
+  await page.evaluate((change) => Object.assign((window as unknown as Stub).__mapCheck, { failure: null, hold: false, refuseResult: false, holdResult: false }, change), next);
+}
+
+export async function releaseHeld(page: Page) {
+  await page.evaluate(() => (window as unknown as Stub).__mapCheck.release());
+}
+
+export async function folderFile(page: Page, name: string): Promise<string | undefined> {
+  return page.evaluate((path) => (window as unknown as Stub).__roundsStubFiles[path], `.ontology-atlas/${name}`);
+}
+
+/** The shipped sentence for a key, in one language, so a spec names what it expects and not a copy of it. */
+export function words(locale: string, namespace: string): (key: string, values?: Record<string, string | number | Date>) => string {
+  const messages = JSON.parse(readFileSync(`messages/${locale}.json`, "utf8")) as Record<string, never>;
+  return createTranslator<Record<string, unknown>>({ locale, messages, namespace: namespace as never }) as never;
+}
+
+const WIDTHS = [1440, 1040] as const;
+
+/** Nothing runs past the window, and no word is cut or drawn over its own box, at both widths. */
+export async function expectToFit(page: Page, scope: string, state: string) {
+  for (const width of WIDTHS) {
+    await page.setViewportSize({ width, height: 900 });
+    const spilling = await page.locator(scope).first().evaluate((root) => {
+      const page = document.documentElement;
+      const wide = [root, ...root.querySelectorAll("*")].filter((element) => {
+        const box = element.getBoundingClientRect();
+        if (box.width < 2 || element.closest("svg, .sr-only")) return false;
+        const holdsText = [...element.childNodes].some((node) => node.nodeType === Node.TEXT_NODE && node.textContent!.trim() !== "");
+        const style = getComputedStyle(element);
+        const cutsText = style.textOverflow === "ellipsis" || (holdsText && style.display !== "inline");
+        // Part of a pixel is enough for an ellipsis, and `scrollWidth` rounds it away.
+        const words = document.createRange();
+        words.selectNodeContents(element);
+        const isCut = element.scrollWidth > element.clientWidth + 1 || (style.textOverflow === "ellipsis" && words.getBoundingClientRect().width > box.width);
+        return box.right > page.clientWidth + 1 || (cutsText && isCut);
+      });
+      return { page: page.scrollWidth - page.clientWidth, wide: wide.map((element) => `${element.tagName} ${element.getAttribute("data-testid") ?? ""} ${element.textContent?.slice(0, 60)}`) };
+    });
+    expect(spilling, `${state} at ${width}`).toEqual({ page: 0, wide: [] });
+  }
+}

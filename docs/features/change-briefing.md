@@ -43,20 +43,33 @@ repository results. Cancelling the picker restores focus to the action.
 
 To recheck lists, by concept, what a person should look at again
 (`src/views/change-briefing/ui/recheck/RecheckSection.tsx`, `model/recheck.ts`). It reads the same
-review queue the Documents view reads and the same Git walk the map's evidence uses, so it makes no
-other request. The rows fall into groups, each with its count:
+review queue the Documents view reads, the same Git walk the map's evidence uses, and the last
+finished map check's file ([`automations.md`](automations.md)), so it makes no other request. The rows fall into groups, each with its count:
 
 - **Needs a decision**: a document whose `review_state` is `human_decides`, with the agent's note.
 - **Changed after review**: a document someone confirmed whose content changed afterwards.
 - **Code changed after its document**: a capability whose cited source file changed, or is gone,
   after its document's last commit.
 - **Could not be checked**: a cited file that could not be read.
+- **Names a file that is gone**: a concept whose text names a file Git no longer has, with the date it
+  was deleted when Git says; three files per concept are named and the rest counted.
+- **Description is behind what it holds**: an area whose list of concepts changed after its
+  description was last written, with the days between.
+
+The last two come only from the map check, so they stand under the time it finished and what it
+could not date or keep, and they stay as it left them until the next one. A finding that check had
+and the one before did not carries **New since the last check**, on the code-changed rows too, and
+leads its group. A concept removed since the check has no row. Before any check finished, the section
+says those two lists are missing and offers **Schedule the nightly check**, or opens the schedule that
+exists; a result it cannot read says so and never that nothing is due. Outside Git, where a check
+compares nothing, it offers none. Each group draws 40 rows and adds 40 at a press, which moves focus to
+the first one added; the section's total counts each concept once across all groups.
 
 Each row names the concept and offers **Open document** (the Documents view) and **Show on map**
 (the map focused on that concept with its compact panel). With nothing due the section says so;
 while no code was compared (no cited paths, or Git unreadable) it says code is not compared yet.
-The map's top chrome counts the same rows in one line that opens this page
-([`map/canvas.md`](map/canvas.md)), and the Overview's To check and the
+The map's top chrome counts the first four groups in one line that opens this page
+([`map/canvas.md`](map/canvas.md)); it does not read the map check's file, and the Overview's To check and the
 Documents review queue each became one counted row that opens it. The section stays above the
 repository stage when no repository is chosen. In the bundled example it lists the sample's rows,
 and the digest's place says the example has no Git history.

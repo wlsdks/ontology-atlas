@@ -4,6 +4,7 @@ import {
   type RoundPlace,
   type RoundPlaceService,
   type RoundRecord,
+  type ScheduleRecord,
   cadenceMinutes,
   nextDueAt,
   roundPlaces,
@@ -32,7 +33,7 @@ export function firstServiceDraft(connectors: readonly { id: string; name: strin
 }
 
 /** What the sheet opens with: the round being edited, or the defaults of a new one (every hour). */
-export function initialRoundDraft(round: RoundRecord | null) {
+export function initialRoundDraft(round: ScheduleRecord | null) {
   const placesNow = round ? roundPlaces(round) : [];
   const everyMinutes = round ? cadenceMinutes(round.cadence) : 60;
   return {
@@ -67,7 +68,7 @@ export function placesOfDraft(vaultPaths: readonly string[], ownDocumentsOnly: b
 
 /** The record the sheet saves; an edit keeps the round's id, creation time, enabled state and last pass. */
 export function roundRecordOf({ round, name, kind, cadence, places, onStale, services, limit, now }: {
-  round: RoundRecord | null;
+  round: ScheduleRecord | null;
   name: string;
   kind: RoundRecord["kind"];
   cadence: RoundCadence;

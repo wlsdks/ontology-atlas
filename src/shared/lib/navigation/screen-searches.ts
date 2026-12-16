@@ -126,9 +126,10 @@ const automationsFields = {
   kind: oneOf(["ontology", "documents"]),
   round: anyText,
   run: anyText,
+  start: oneOf(["map-check"]),
 };
 
-/** The lane (`kind`), the round open in it and the run that just landed. */
+/** The lane (`kind`), the round open in it, the run that just landed and the automation whose blocks to open (`start`). */
 export type AutomationsSearch = ScreenSearch<typeof automationsFields>;
 
 export const automationsSearch = screenSearch(automationsFields);
