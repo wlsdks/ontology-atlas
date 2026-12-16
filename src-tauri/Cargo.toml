@@ -23,6 +23,7 @@ members = [
   "crates/hardened-git",
   "crates/vault-document",
   "crates/ontology-graph",
+  "crates/open-folder",
   "crates/source-scan",
   "crates/repository-survey",
   "crates/source-reads",
@@ -85,6 +86,8 @@ confined-files = { path = "crates/confined-files", features = ["test-hooks"] }
 # Writes the TypeScript copy of the open-folder messages from their Rust types
 # (`open_vault/bindings_tests.rs`); MIT. A test dependency only, so the app ships without it.
 ts-rs = "12.0.1"
+# The rows and messages of an open folder, with their TypeScript declarations.
+open-folder = { path = "crates/open-folder", features = ["typescript"] }
 # `float_roundtrip` reads every number of `map-layout`'s goldens back to the exact double the
 # TypeScript writer printed (`open_vault/layout_tests.rs`); test builds only, no new crate.
 serde_json = { version = "1.0.157", features = ["float_roundtrip"] }
@@ -190,6 +193,8 @@ vault-validation = { path = "crates/vault-validation" }
 # The graph's reading of `merged_uids`, which the restore guard keeps (`src/git/document.rs`), so a
 # restore never drops a uid the graph resolves; a workspace crate whose dependencies are linked.
 ontology-graph = { path = "crates/ontology-graph" }
+# The rows of each open folder and the messages that carry them (`open_vault/session.rs`).
+open-folder = { path = "crates/open-folder" }
 # The map analysis record's place and reader (`src/vault/map_analysis_record.rs`), the one the MCP
 # server numbers analyses with.
 map-analysis-record = { path = "crates/map-analysis-record" }
