@@ -1164,6 +1164,155 @@ async function recordCompileTurn(spec: CompileTurnSpec): Promise<GoldenCase> {
   };
 }
 
+// ── How a Compile turn ends ─────────────────────────────────────────────────────────────────────
+
+/**
+ * What the runner does with one request. `fails` is the error text of a request with no answer;
+ * `stopped` answers (or fails) after the person pressed Stop, as a late reply does.
+ */
+type RunnerStep = { status?: number; body: string; stopped?: true } | { fails: string; stopped?: true };
+
+interface EndingSpec {
+  name: string;
+  userText?: string;
+  existingPage?: { text: string; mtime: number };
+  files?: Record<string, SourceFile>;
+  /** Stop is pressed before the turn's first request. */
+  stoppedBeforeStart?: true;
+  /** Stop is pressed while this tool call (counted from 1 over the turn) runs. */
+  stoppedInCall?: number;
+  script: RunnerStep[];
+  /** Answers every request past the script. */
+  then?: RunnerStep;
+}
+
+function endingSpecs(): EndingSpec[] {
+  const answer = (body: string): RunnerStep => ({ body });
+  const readPlan = { id: 'c1', name: 'read_source_text', args: { path: 'sources/quarter-plan.md' } };
+  const propose = { id: 'c2', name: 'propose_wiki_page', args: GOOD_PAGE };
+  const read = answer(toolCallBody([readPlan]));
+  const proposed = [read, answer(toolCallBody([propose]))];
+  const calls = (entries: string) =>
+    `{"choices":[{"finish_reason":"tool_calls","message":{"role":"assistant","content":"","tool_calls":[${entries}]}}]}`;
+  const rawCall = (id: string, name: string, args: string) =>
+    `{"id":"${id}","type":"function","function":{"name":"${name}","arguments":${JSON.stringify(args)}}}`;
+  const eight = { text: 's'.repeat(SOURCE_TEXT_CHAR_CAP) };
+  return [
+    { name: 'finish-without-any-tool', script: [answer(textBody('There is nothing to write up.'))] },
+    { name: 'finish-with-a-next-step-line', script: [...proposed, answer(textBody('One page proposed.\n\nNext: check the PDF by hand.'))] },
+    { name: 'refusal', script: [answer('{"choices":[{"finish_reason":"content_filter","message":{"role":"assistant","content":""}}]}')] },
+    { name: 'refusal-after-a-proposal', script: [...proposed, answer('{"choices":[{"finish_reason":"content_filter","message":{"role":"assistant","content":""}}]}')] },
+    { name: 'arguments-that-are-not-json', script: [answer(calls(rawCall('c1', 'propose_wiki_page', '{"slug":"quarter-plan","facts":['))), answer(textBody('I could not call it.'))] },
+    { name: 'arguments-of-the-wrong-shape', script: [read, answer(calls([rawCall('c2', 'propose_wiki_page', '"just text"'), rawCall('c3', 'read_wiki_page', '[1,2]'), rawCall('c4', 'read_source_text', 'null'), rawCall('c5', 'propose_wiki_page', '{"slug":7,"title":null,"facts":"one","summary":{}}')].join(','))), answer(textBody('Done.'))] },
+    { name: 'a-tool-that-does-not-exist', script: [answer(calls(rawCall('c1', 'write_file', '{"path":"wiki/x.md","text":"x"}'))), answer(textBody('Done.'))] },
+    { name: 'a-call-without-a-name', script: [answer(calls('{"id":"c1","type":"function","function":{"arguments":"{}"}}'))] },
+    { name: 'calls-that-are-not-a-list', script: [answer('{"choices":[{"finish_reason":"tool_calls","message":{"role":"assistant","content":"","tool_calls":{"id":"c1"}}}]}')] },
+    { name: 'paths-outside-the-folder', script: [answer(toolCallBody(['../../etc/passwd', '/etc/passwd', 'sources/../.env.local', 'sources/not-listed.md'].map((path, index) => ({ id: `c${index + 1}`, name: 'read_source_text', args: { path } })))), answer(toolCallBody([{ id: 'c5', name: 'propose_wiki_page', args: { ...GOOD_PAGE, slug: '../../outside' } }])), answer(textBody('Done.'))] },
+    { name: 'more-calls-than-a-round-allows', script: [answer(toolCallBody(Array.from({ length: 18 }, (_, index) => ({ ...readPlan, id: `c${index + 1}` })))), answer(textBody('Done.'))] },
+    { name: 'round-cap-then-a-closing-answer', script: Array.from({ length: COMPILE_ROUND_CAP }, () => read), then: answer(textBody('I stopped here.')) },
+    { name: 'round-cap-then-a-closing-answer-that-is-blank', script: Array.from({ length: COMPILE_ROUND_CAP }, () => read), then: answer(textBody('  \n ')) },
+    { name: 'round-cap-keeps-the-proposal', script: [...proposed, ...Array.from({ length: COMPILE_ROUND_CAP - 2 }, () => read)], then: answer(textBody('One page is ready.')) },
+    { name: 'round-cap-then-no-closing-answer', script: [...proposed, ...Array.from({ length: COMPILE_ROUND_CAP - 2 }, () => read)], then: { fails: 'timed-out: the runner did not answer' } },
+    { name: 'round-cap-then-a-closing-error-status', script: Array.from({ length: COMPILE_ROUND_CAP }, () => read), then: { status: 500, body: '{"error":"out of memory"}' } },
+    { name: 'round-cap-then-a-closing-page-that-is-not-json', script: Array.from({ length: COMPILE_ROUND_CAP }, () => read), then: answer('<html>busy</html>') },
+    { name: 'round-cap-then-another-tool-call', script: Array.from({ length: COMPILE_ROUND_CAP }, () => read), then: read },
+    { name: 'stopped-in-the-closing-request', script: Array.from({ length: COMPILE_ROUND_CAP }, () => read), then: { body: textBody('Late.'), stopped: true } },
+    { name: 'nudges-run-out', script: [read, answer(textBody('I will write it up.')), answer(textBody('Writing it up now.')), answer(textBody('It is written.'))] },
+    { name: 'the-turn-reads-its-whole-text-budget', files: { 'sources/one.md': eight, 'sources/two.md': eight, 'sources/three.md': eight, 'sources/four.md': eight, 'sources/five.md': eight, 'sources/six.md': eight }, script: ['one', 'two', 'three', 'four', 'five', 'six'].map((name, index) => answer(toolCallBody([{ id: `c${index + 1}`, name: 'read_source_text', args: { path: `sources/${name}.md` } }]))) },
+    { name: 'stopped-before-the-first-request', stoppedBeforeStart: true, script: [] },
+    { name: 'stopped-while-a-request-waits', script: [read, { fails: 'cancelled', stopped: true }] },
+    { name: 'stopped-as-a-reply-arrives', script: [read, { body: toolCallBody([propose]), stopped: true }] },
+    { name: 'stopped-between-two-calls-of-one-round', stoppedInCall: 1, script: [answer(toolCallBody([readPlan, propose]))] },
+    { name: 'stopped-after-a-proposal', stoppedInCall: 2, script: [...proposed] },
+    { name: 'request-timed-out', script: [read, { fails: 'timed-out: http://127.0.0.1:11434 did not answer within 60 seconds' }] },
+    { name: 'request-timed-out-in-the-client-words', script: [{ fails: 'the operation timed out' }] },
+    { name: 'runner-not-reachable', script: [{ fails: 'request-failed: connection refused' }] },
+    { name: 'audit-log-not-writable', script: [{ fails: 'audit-blocked: Read-only file system' }] },
+    { name: 'cloud-model-refused', script: [{ fails: 'cloud-model-refused' }] },
+    { name: 'cloud-model-not-confirmed', script: [{ fails: 'cloud-model-unconfirmed: 500' }] },
+    ...[401, 403, 404, 429, 500].map((status) => ({ name: `status-${status}`, script: [read, { status, body: '{"error":{"message":"no"}}' }] })),
+    { name: 'error-in-a-200', script: [answer('{"error":"model \\"qwen3:8b\\" not found, try pulling it first"}')] },
+    { name: 'a-200-that-is-not-json', script: [answer('Ollama is running')] },
+    { name: 'a-200-without-choices', script: [answer('{"object":"chat.completion"}')] },
+    { name: 'a-reply-cut-at-the-token-limit', script: [...proposed, answer('{"choices":[{"finish_reason":"length","message":{"role":"assistant","content":"One page pro"}}]}')] },
+  ];
+}
+
+async function recordEnding(spec: EndingSpec): Promise<GoldenCase> {
+  freshReceipts();
+  const files = spec.files ?? { 'sources/quarter-plan.md': { text: PLAN }, 'sources/finance.pdf': { text: '%PDF-1.4', format: 'pdf' } };
+  const executor = createCompileExecutor({
+    sourcePort: sourcePort(files, PLAN_HASH),
+    model: MODEL,
+    now: () => new Date(NOW),
+    readExistingPage: async () => spec.existingPage ?? null,
+    pageCap: COMPILE_SOURCES_PER_TURN,
+  });
+  const userText = spec.userText ?? BRIEF;
+  const stop = new AbortController();
+  if (spec.stoppedBeforeStart) stop.abort();
+  const sends: Array<{ scope: LlmChatScope; bodyChars: number }> = [];
+  const progress: Array<{ status: string; roundsUsed: number; events: string[] }> = [];
+  const script: RunnerStep[] = [];
+  let ran = 0;
+  const result = await runTurn(
+    {
+      adapter: compileAdapter,
+      tools: COMPILE_TOOLS,
+      roundCap: COMPILE_ROUND_CAP,
+      system: SYSTEM,
+      model: MODEL,
+      notices: NOTICES,
+      execute: async (toolCall) => {
+        ran += 1;
+        const execution = await executor.execute(toolCall);
+        if (ran === spec.stoppedInCall) stop.abort();
+        return execution;
+      },
+      async send({ body, scope }): Promise<LlmChatEcho> {
+        sends.push({ scope: JSON.parse(JSON.stringify(scope)) as LlmChatScope, bodyChars: body.length });
+        const step = spec.script[sends.length - 1] ?? spec.then ?? { body: textBody('Done.') };
+        script.push(step);
+        if (step.stopped) stop.abort();
+        if ('fails' in step) throw step.fails;
+        return { status: step.status ?? 200, body: step.body, host: '127.0.0.1:11434', durationMs: 1, loggedAt: '<logged-at>' };
+      },
+    },
+    startTurn({ text: userText, screenContext: SCREEN }),
+    {
+      signal: stop.signal,
+      onProgress: (next) => progress.push({ status: next.status, roundsUsed: next.roundsUsed, events: next.events.map((event) => event.kind) }),
+    },
+  );
+  return {
+    name: spec.name,
+    question: userText,
+    existingPage: spec.existingPage ?? null,
+    files,
+    stoppedBeforeStart: spec.stoppedBeforeStart ?? false,
+    stoppedInCall: spec.stoppedInCall ?? null,
+    script,
+    sends,
+    turn: { ...result.turn, id: '<turn-id>' },
+    readSlugs: result.readSlugs,
+    progress,
+    proposals: executor.proposals(),
+  };
+}
+
+async function recordCompileEndings(): Promise<GoldenFile> {
+  const cases: GoldenCase[] = [];
+  for (const spec of endingSpecs()) cases.push(await recordEnding(spec));
+  return {
+    about:
+      'How a Compile turn ends, one case per ending: `script` is what the runner did with each request in order (`fails` is a request with no answer, `stopped` one the person stopped while it ran), `sends` the declared scope and length of each body. The exact bodies are in compile-turns.json.',
+    recordedBy: RECORDED_BY,
+    markers: MARKERS,
+    inputs: { model: MODEL, system: SYSTEM, sourceHash: PLAN_HASH, roundCap: COMPILE_ROUND_CAP, screenContext: SCREEN },
+    cases,
+  };
+}
+
 async function recordCompileTurns(): Promise<GoldenFile> {
   const cases: GoldenCase[] = [...(await bodyCases()), ...responseCases(), ...reviewCases()];
   for (const spec of compileTurnSpecs()) cases.push(await recordCompileTurn(spec));
@@ -1281,6 +1430,10 @@ describe('the Compile goldens the Rust port is held to', () => {
 
   it("records the Compile adapter's bodies, parses and verdicts, and whole Compile turns", async () => {
     settle('compile-turns.json', await recordCompileTurns());
+  });
+
+  it('records how a Compile turn ends: finished, refused, capped, stopped, timed out or failed', async () => {
+    settle('compile-endings.json', await recordCompileEndings());
   });
 
   it('records the wiki accumulation cases through the production executor', async () => {
