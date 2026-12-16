@@ -75,6 +75,12 @@ fn fake_mcp_server() {
                     .unwrap_or(Value::Null);
                 json!({"protocolVersion":"2024-11-05","capabilities":{"tools":{}}})
             }
+            // Ends without an answer, as a server that crashed mid-call does.
+            Some("tools/call")
+                if request.pointer("/params/arguments/exit") == Some(&json!(true)) =>
+            {
+                std::process::exit(0);
+            }
             Some("tools/call")
                 if request.pointer("/params/arguments/refuse") == Some(&json!(true)) =>
             {
@@ -531,6 +537,24 @@ fn a_json_rpc_error_keeps_the_child_and_a_close_does_not_wait_on_a_program_it_st
         "close waited {:?}",
         started.elapsed()
     );
+}
+
+#[test]
+fn a_server_that_ends_mid_call_is_said_to_be_gone_not_to_be_slow() {
+    let vault = temp_dir("ends");
+    let conversations = Conversations::default();
+    let gone = conversations
+        .call(
+            fake_program,
+            "main",
+            "c1",
+            &vault.to_string_lossy(),
+            "list_concepts",
+            json!({"exit": true}),
+        )
+        .unwrap_err();
+    assert!(gone.starts_with("tools-unavailable"), "{gone}");
+    assert!(conversations.child_of("main", "c1").is_none());
 }
 
 #[test]

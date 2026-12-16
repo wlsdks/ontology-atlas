@@ -20,7 +20,7 @@ use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, Command, Stdio};
-use std::sync::mpsc::{self, Receiver};
+use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
 use std::sync::{Arc, LazyLock, Mutex, MutexGuard};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -291,7 +291,13 @@ impl ToolChild {
             let row = self
                 .replies
                 .recv_timeout(left)
-                .map_err(|_| coded("tools-timed-out", method))?;
+                .map_err(|error| match error {
+                    RecvTimeoutError::Timeout => coded("tools-timed-out", method),
+                    // The reading thread ended: the server closed its output, so no answer comes.
+                    RecvTimeoutError::Disconnected => {
+                        coded("tools-unavailable", "the server ended")
+                    }
+                })?;
             if row.get("id").and_then(Value::as_u64) != Some(id) {
                 continue;
             }

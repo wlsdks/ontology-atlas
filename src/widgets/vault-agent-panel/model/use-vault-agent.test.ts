@@ -306,7 +306,9 @@ describe('useVaultAgent: the turn the app runs', () => {
     let sending!: Promise<void>;
     act(() => { sending = hook.result.current.send('question'); });
     await waitFor(() => expect(runner.started).toHaveLength(1));
-    expect(hook.result.current.turns.at(-1)).toMatchObject({ status: 'running', auditCount: 0 });
+    // The turn says it runs before the app is asked, but the render can land after the ask:
+    // wait for the screen's state, then check that the round's words are still held back.
+    await waitFor(() => expect(hook.result.current.turns.at(-1)).toMatchObject({ status: 'running', auditCount: 0 }));
     expect(hook.result.current.turns.at(-1)?.events.map((event) => event.kind)).toEqual(['user']);
     act(() => { next(); });
     await waitFor(() => expect(hook.result.current.turns.at(-1)?.events.map((event) => event.kind)).toEqual(['user', 'assistant', 'toolLine']));
