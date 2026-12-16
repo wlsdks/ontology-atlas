@@ -43,12 +43,12 @@ fn published_stamp(file: &fs::File) -> Result<i128, String> {
         .map_err(|error| format!("the file was saved but its time could not be read: {error}"))
 }
 
-/// The answer a save gets when the file is no longer the version the WebView read: the crate's
+/// The answer a save gets when the file is no longer the version it was made from: the crate's
 /// `VaultConflict`, the words the WebView turns into its conflict error.
-fn changed_on_disk(relative_path: &str, expected: f64, current: Option<i128>) -> String {
+fn changed_on_disk(relative_path: &str, expected: Option<f64>, current: Option<i128>) -> String {
     ::confined_files::VaultConflict {
         slug: relative_path.to_string(),
-        expected_modified: Some(::confined_files::ModifiedTime::from_milliseconds(expected)),
+        expected_modified: expected.map(::confined_files::ModifiedTime::from_milliseconds),
         current_modified: current.map(|milliseconds| {
             ::confined_files::ModifiedTime::from_milliseconds(milliseconds as f64)
         }),
@@ -97,6 +97,35 @@ mod unix_checks {
             Err(error) => Err(error.into()),
         }
     }
+
+    /// Whether the entry is a plain file holding exactly `expected`, opened without following a
+    /// link; nothing there, a link or a folder holds nothing.
+    pub(super) fn holds_bytes(
+        parent: &std::fs::File,
+        name: &CStr,
+        expected: &[u8],
+    ) -> io::Result<bool> {
+        use crate::directory_handles::{open_file_at, Refusal};
+        match open_file_at(parent, name) {
+            Ok(file) => super::file_holds_bytes(file, expected),
+            Err((Refusal::Missing | Refusal::Link | Refusal::NotAFolder, _)) => Ok(false),
+            Err((_, error)) => Err(error),
+        }
+    }
+}
+
+/// Whether the open `file` is a plain file holding exactly `expected`. Reads one byte past it at
+/// most, so a longer file is told apart without reading it whole.
+#[cfg(any(unix, windows))]
+fn file_holds_bytes(file: fs::File, expected: &[u8]) -> std::io::Result<bool> {
+    use std::io::Read;
+    if !file.metadata()?.is_file() {
+        return Ok(false);
+    }
+    let mut held = Vec::with_capacity(expected.len() + 1);
+    file.take(expected.len() as u64 + 1)
+        .read_to_end(&mut held)?;
+    Ok(held == expected)
 }
 
 #[cfg(windows)]
@@ -126,6 +155,19 @@ mod windows_checks {
             Err(error) => Err(error),
         }
     }
+
+    /// Whether `path` is a plain file holding exactly `expected`; nothing there, a link or a
+    /// folder holds nothing.
+    pub(super) fn holds_bytes(path: &Path, expected: &[u8]) -> io::Result<bool> {
+        match std::fs::symlink_metadata(path) {
+            Ok(metadata) if metadata.is_file() => {
+                super::file_holds_bytes(std::fs::File::open(path)?, expected)
+            }
+            Ok(_) => Ok(false),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(false),
+            Err(error) => Err(error),
+        }
+    }
 }
 
 /// A person's save. While an agent turn is open the undo store notes it, so undoing the turn never
@@ -151,14 +193,41 @@ pub(crate) async fn write_vault_text_file(
                 relative_path.clone(),
                 content.as_bytes(),
                 WriteChecks {
-                    mode: None,
                     expected_last_modified,
+                    ..WriteChecks::default()
                 },
                 || {},
             )
         })
     })
     .await
+}
+
+/// A person's save of a write made from `expected_text`, refused unless the file holds exactly
+/// that text at the moment of the rename. A caller that kept the text it read asks this rather
+/// than give a time: an edit inside the clock's grain keeps the file's time but never its bytes.
+pub(crate) async fn write_vault_text_file_over(
+    root_path: String,
+    relative_path: String,
+    content: String,
+    expected_text: String,
+) -> Result<(), String> {
+    run_blocking(move || {
+        crate::agent_undo::person_write(&root_path, &relative_path, || {
+            write_vault_bytes_after_validation(
+                root_path.clone(),
+                relative_path.clone(),
+                content.as_bytes(),
+                WriteChecks {
+                    expected_bytes: Some(expected_text.as_bytes()),
+                    ..WriteChecks::default()
+                },
+                || {},
+            )
+        })
+    })
+    .await
+    .map(|_| ())
 }
 
 pub(crate) fn write_vault_text_file_blocking(
@@ -190,7 +259,7 @@ pub(crate) fn write_vault_bytes_blocking(
         bytes,
         WriteChecks {
             mode,
-            expected_last_modified: None,
+            ..WriteChecks::default()
         },
         || {},
     )
@@ -199,11 +268,19 @@ pub(crate) fn write_vault_bytes_blocking(
 
 /// What a write is told beside the bytes.
 #[derive(Debug, Default, Clone, Copy)]
-struct WriteChecks {
+struct WriteChecks<'a> {
     /// Unix permission bits for the new file; without, a replaced file keeps its own.
     mode: Option<u32>,
     /// The `lastModified` the file must still have when the new one is renamed over it.
     expected_last_modified: Option<f64>,
+    /// The bytes the file must still hold when the new one is renamed over it.
+    expected_bytes: Option<&'a [u8]>,
+}
+
+impl WriteChecks<'_> {
+    fn checks_the_file(&self) -> bool {
+        self.expected_last_modified.is_some() || self.expected_bytes.is_some()
+    }
 }
 
 // The race tests park a change after the path checks.
@@ -220,8 +297,8 @@ fn write_vault_text_file_after_validation(
         relative_path,
         content.as_bytes(),
         WriteChecks {
-            mode: None,
             expected_last_modified,
+            ..WriteChecks::default()
         },
         after_validation,
     )
@@ -237,17 +314,25 @@ fn write_vault_bytes_after_validation(
     // Set by the check right before the rename, so the answer is the conflict and not the
     // writer's generic "could not replace".
     let conflict = std::cell::Cell::new(None);
-    let still_the_version_read = |current: Option<i128>| -> std::io::Result<()> {
-        match checks.expected_last_modified {
-            Some(expected) if !is_the_version_read(expected, current) => {
-                conflict.set(Some(changed_on_disk(&relative_path, expected, current)));
-                Err(std::io::Error::other(
-                    "the file changed on disk since it was read",
-                ))
+    // `current` is the file's time now; `holds_expected` whether it holds the expected bytes,
+    // true when no bytes are expected.
+    let still_the_version_read =
+        |current: Option<i128>, holds_expected: bool| -> std::io::Result<()> {
+            let same_time = checks
+                .expected_last_modified
+                .is_none_or(|expected| is_the_version_read(expected, current));
+            if same_time && holds_expected {
+                return Ok(());
             }
-            _ => Ok(()),
-        }
-    };
+            conflict.set(Some(changed_on_disk(
+                &relative_path,
+                checks.expected_last_modified,
+                current,
+            )));
+            Err(std::io::Error::other(
+                "the file changed on disk since it was read",
+            ))
+        };
 
     #[cfg(unix)]
     let written = {
@@ -287,12 +372,17 @@ fn write_vault_bytes_after_validation(
                 file.try_clone()
             },
             || {
-                if checks.expected_last_modified.is_none() {
+                if !checks.checks_the_file() {
                     return Ok(());
                 }
-                still_the_version_read(unix_checks::modified_whole_milliseconds(
-                    &parent, &file_name,
-                )?)
+                let holds_expected = match checks.expected_bytes {
+                    Some(expected) => unix_checks::holds_bytes(&parent, &file_name, expected)?,
+                    None => true,
+                };
+                still_the_version_read(
+                    unix_checks::modified_whole_milliseconds(&parent, &file_name)?,
+                    holds_expected,
+                )
             },
         )
         .and_then(|published| published_stamp(&published))
@@ -316,14 +406,20 @@ fn write_vault_bytes_after_validation(
                 Ok(())
             },
             || {
-                if checks.expected_last_modified.is_none() {
+                if !checks.checks_the_file() {
                     return Ok(());
                 }
                 #[cfg(windows)]
-                let current = windows_checks::modified_whole_milliseconds(&path)?;
+                let (current, holds_expected) = (
+                    windows_checks::modified_whole_milliseconds(&path)?,
+                    match checks.expected_bytes {
+                        Some(expected) => windows_checks::holds_bytes(&path, expected)?,
+                        None => true,
+                    },
+                );
                 #[cfg(not(windows))]
-                let current = None;
-                still_the_version_read(current)
+                let (current, holds_expected) = (None, checks.expected_bytes.is_none());
+                still_the_version_read(current, holds_expected)
             },
         )
         .map(|flush| log_failed_folder_flush(&path, flush))
@@ -899,6 +995,51 @@ mod atomic_write_tests {
         assert!(gone.contains("currentMtime=null."), "{gone}");
         assert!(!note.exists(), "a deleted file was written back");
         std::fs::remove_dir_all(&vault).ok();
+    }
+
+    /// A save made from a text it kept is checked by that text right before the rename. Each
+    /// change here keeps the file's time and its length, as an edit inside the clock's grain can,
+    /// so only the bytes tell it apart.
+    #[test]
+    fn a_save_from_a_kept_text_is_refused_when_the_file_holds_another_at_the_rename() {
+        use super::{write_vault_bytes_after_validation, WriteChecks};
+        use crate::test_folder::rewrite_keeping_its_time;
+        let vault = scratch("kept-text");
+        std::fs::create_dir_all(&vault).unwrap();
+        let note = vault.join("note.md");
+        std::fs::write(&note, "as read").unwrap();
+        let save = |after_validation: &dyn Fn()| {
+            write_vault_bytes_after_validation(
+                vault.to_string_lossy().into_owned(),
+                "note.md".into(),
+                b"my save",
+                WriteChecks {
+                    expected_bytes: Some(b"as read"),
+                    ..WriteChecks::default()
+                },
+                after_validation,
+            )
+        };
+
+        let refused = save(&|| rewrite_keeping_its_time(&note, b"as reaD")).unwrap_err();
+        assert!(refused.starts_with("Vault conflict:"), "{refused}");
+        assert_eq!(std::fs::read_to_string(&note).unwrap(), "as reaD");
+        assert_eq!(names_in(&vault), ["note.md"], "a temporary was left");
+
+        let refused = save(&|| rewrite_keeping_its_time(&note, b"as read, then more")).unwrap_err();
+        assert!(refused.starts_with("Vault conflict:"), "{refused}");
+        assert_eq!(
+            std::fs::read_to_string(&note).unwrap(),
+            "as read, then more"
+        );
+
+        let refused = save(&|| std::fs::remove_file(&note).unwrap()).unwrap_err();
+        assert!(refused.starts_with("Vault conflict:"), "{refused}");
+        assert!(!note.exists(), "a deleted file was written back");
+
+        std::fs::write(&note, "as read").unwrap();
+        save(&|| {}).unwrap();
+        assert_eq!(std::fs::read_to_string(&note).unwrap(), "my save");
     }
 
     /// People save one note many times without reading it between saves. Each save answers with
