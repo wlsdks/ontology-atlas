@@ -190,7 +190,7 @@ export function useSourceSearch({
           question,
           read: new Set([...(before?.read ?? []), ...read.map((file) => file.stamp)]),
           hits: new Map([...(before?.hits ?? []), ...landed]),
-          capped: reply?.capped ?? false,
+          capped: reply?.capped ?? before?.capped ?? false,
         };
       });
     };

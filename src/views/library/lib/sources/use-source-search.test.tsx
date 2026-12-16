@@ -155,6 +155,9 @@ it("says the search was capped when the files had grown since they were listed",
   expect(result.current.capped).toBe(false);
   await asked[0]!.reply([], true);
   expect(result.current).toMatchObject({ phase: "ready", capped: true });
+  // Progress overtaken by the reply does not take the notice away.
+  await asked[0]!.progress({ read: [0], hits: [] });
+  expect(result.current).toMatchObject({ phase: "ready", capped: true });
 });
 
 /** Recorded from the hook when it still matched here; `src-tauri/src/source_search_tests.rs` holds the matcher to it. */
