@@ -18,7 +18,8 @@ const STAMP = join(ROOT, 'src-tauri', 'target', 'perf-app.json');
 const PROBE_FILE = '__perf-probe.js';
 
 function probeSource(reportDir) {
-  const source = readFileSync(new URL('./page-probe.js', import.meta.url), 'utf8');
+  // The search part first: the frame loop of `page-probe.js` hands it every gap from the first frame.
+  const source = ['./search-walk.js', './page-probe.js'].map((part) => readFileSync(new URL(part, import.meta.url), 'utf8')).join('\n');
   const injected = source.replace("'__PERF_PROBE_COLLECTOR__'", JSON.stringify(reportDir));
   if (injected === source) throw new Error('page-probe.js lost its report-folder placeholder');
   return injected;

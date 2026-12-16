@@ -2,7 +2,7 @@
 // Opens a generated vault, or a copy of a named folder, in a local build of the macOS app and prints every budget row of
 // docs/specs/2026-11-20-performance-strategy.md against scripts/perf/budgets.json.
 // Usage: pnpm perf:app-open -- --files=2000 --files=20000 --shape=key [--vault=<dir>] [--walk=map]
-//          [--walk=library] [--vmmap] [--shots] [--check] [--build] [--cap=<s>] [--settle=<s>]
+//          [--walk=library] [--walk=search] [--vmmap] [--shots] [--check] [--build] [--cap=<s>] [--settle=<s>]
 //          [--idle=<s>] [--clean]
 // `--vault=<dir>` also opens a copy of an existing folder (this repository's `docs/ontology`); alone,
 // it is the only folder opened.
@@ -19,6 +19,8 @@
 // 20 s. CPU time of each process is read ten times a second; the map's `layoutRequested` and
 // `layoutDrawn` marks (world-swap.ts) bound the layout's time and CPU, and after `settled` the probe
 // holds an idle window (60 s, `--idle`) in which it runs nothing itself. A missing mark exits 1.
+// `--walk=search` types names into the map's palette key by key (lib/keystroke-script.mjs) and times
+// each keystroke to the rows drawn for it (lib/search-walk.js); a keystroke never answered exits 1.
 // Run one at a time.
 import { spawn, spawnSync } from 'node:child_process';
 import { mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
@@ -29,13 +31,14 @@ import { childrenOf, footprintCategories, footprints, MACOS_TOOL, processName, v
 import { ensurePerfApp, PERF_APP_IDENTIFIER, unregisterPerfApp } from './lib/perf-app.mjs';
 import { captureWindow } from '../lib/verify-macos/visual-evidence.mjs';
 import { parseOnscreenWindows, readOnscreenWindows } from '../lib/verify-macos/window-accessibility.mjs';
-import { capSeconds, cleanVaults, parseOpenArgs, PERF_WORK, prepareFolderVault, prepareVault } from './lib/vaults.mjs';
+import { searchFigures, snapshotFigures, typedQueries } from './lib/search-figures.mjs';
+import { capSeconds, cleanVaults, listVaultFiles, parseOpenArgs, PERF_WORK, prepareFolderVault, prepareVault } from './lib/vaults.mjs';
 
 if (process.platform !== 'darwin') {
   console.error('perf:app-open measures the macOS app (footprint and vmmap are macOS tools)');
   process.exit(2);
 }
-const options = parseOpenArgs(process.argv.slice(2), { walks: ['map', 'library'] });
+const options = parseOpenArgs(process.argv.slice(2), { walks: ['map', 'library', 'search'] });
 const HOME = join(PERF_WORK, 'app-home');
 const REPORTS = join(PERF_WORK, 'app-reports');
 const GRANTS = join(HOME, 'Library', 'Application Support', PERF_APP_IDENTIFIER, 'granted-vault-roots.json');
@@ -114,6 +117,10 @@ function cpuSeconds(pids) {
   return found;
 }
 
+function typedQueriesOf(directory) {
+  return typedQueries(directory, listVaultFiles(directory).filter((file) => file.endsWith('.md')));
+}
+
 /** One launch: samples until the probe says its walks are done, the cap passes, or the app exits. */
 async function launch(vault, { walks, idleS, capMs, label, composition }) {
   reports.clear();
@@ -122,7 +129,7 @@ async function launch(vault, { walks, idleS, capMs, label, composition }) {
   // the app then shows its chooser instead of reopening the folder.
   mkdirSync(join(GRANTS, '..'), { recursive: true });
   writeFileSync(GRANTS, JSON.stringify([realpathSync(vault.dir), realpathSync(REPORTS)]));
-  const config = { walks, settleMs: options.settleS * 1000, idleMs: idleS * 1000, capMs, expectConcepts: vault.census, library: { capMs: 180000, settleMs: 10000 } };
+  const config = { walks, settleMs: options.settleS * 1000, idleMs: idleS * 1000, capMs, expectConcepts: vault.census, library: { capMs: 180000, settleMs: 10000 }, search: { queries: walks.includes('search') ? typedQueriesOf(vault.dir) : [] } };
   writeFileSync(join(REPORTS, 'config.json'), JSON.stringify(config));
   const before = new Set(webkitHelpers().keys());
   mkdirSync(HOME, { recursive: true });
@@ -308,6 +315,12 @@ async function measure(vault) {
   if (!first.page?.layouts) missingMarks.push(`${where}: the probe saw no layout marks (no PerformanceObserver for marks)`);
   else if (!layout) missingMarks.push(`${where}: no layoutRequested followed by layoutDrawn before settled`);
   if (IDLE_S > 0 && (idleStart === null || idleEnd === null)) missingMarks.push(`${where}: no idle window (idleStart/idleEnd)`);
+  const typed = searchFigures(first.page?.search?.samples);
+  if (options.walks.includes('search')) {
+    if (!typed) missingMarks.push(`${where}: the search walk typed nothing`);
+    else if (typed.unanswered > 0) missingMarks.push(`${where}: ${typed.unanswered} of ${typed.keystrokes} keystrokes were never answered`);
+  }
+  const searchNote = typed?.unanswered ? `${typed.unanswered} of ${typed.keystrokes} keystrokes never answered` : null;
   const webContentDied = wc.length > 1 ? `${wc.length} WebContent processes in one launch (a WebView crash restarts it)` : null;
 
   const report = { shape, files, concepts: vault.nodes, vaultDir: vault.dir, first, reopen, load: loadavg() };
@@ -330,6 +343,8 @@ async function measure(vault) {
       'longest-task': first.page?.longestGap?.ms ?? null,
       'frame-p95': nav.length ? Math.max(...nav.map((s) => s.intervalP95 ?? 0)) : null,
       'row-pick-first-frame': first.page?.rowPick?.firstFrameMs ?? null,
+      'name-search-p95': { value: typed?.rows.p95 ?? null, note: searchNote },
+      'name-search-max': { value: typed?.rows.max ?? null, note: searchNote },
       'flat-layout-settled': layout ? layout.ms / 1000 : null,
       'flat-layout-cpu': { value: layoutCpuS, note: layoutCpu ? `window ${layoutCpu.windowMs} ms of CPU samples around it` : null },
       'idle-cpu': Number.isFinite(idleBusiest) ? idleBusiest : null,
@@ -342,6 +357,8 @@ async function measure(vault) {
       'loaded-first-open': crashed(first) ?? 'not loaded within the cap',
       'frame-p95': options.walks.includes('map') ? 'the map walk did not finish' : 'add --walk=map',
       'row-pick-first-frame': options.walks.includes('library') ? (first.page?.log ?? []).slice(-1)[0] ?? 'no row picked' : 'add --walk=library',
+      'name-search-p95': options.walks.includes('search') ? (crashed(first) ?? 'the search walk typed nothing') : 'add --walk=search',
+      'name-search-max': options.walks.includes('search') ? (crashed(first) ?? 'the search walk typed nothing') : 'add --walk=search',
       'flat-layout-settled': crashed(first) ?? 'missing mark: no layoutRequested then layoutDrawn',
       'flat-layout-cpu': crashed(first) ?? 'missing mark: no layoutRequested then layoutDrawn',
       'idle-cpu': IDLE_S > 0 ? (crashed(first) ?? 'missing mark: the idle window did not run') : 'the idle window is off (--idle=0)',
@@ -368,6 +385,14 @@ async function measure(vault) {
     console.log(`- walk ${name}: ${s.frames} frames, interval p95 ${fmt(s.intervalP95, 'ms')} max ${fmt(s.intervalMax, 'ms')}, rAF work p95 ${fmt(s.workP95, 'ms')} max ${fmt(s.workMax, 'ms')}${s.error ? `, error ${s.error}` : ''}`);
   }
   if (firstPage?.rowPick) console.log(`- row pick ${firstPage.rowPick.label}: first frame ${fmt(firstPage.rowPick.firstFrameMs, 'ms')}, press handled in ${fmt(firstPage.rowPick.pressMs, 'ms')}`);
+  if (typed) {
+    const spread = ({ p50, p95, max }) => `p50 ${fmt(p50, 'ms')}, p95 ${fmt(p95, 'ms')}, largest ${fmt(max, 'ms')}`;
+    console.log(`- name search, ${typed.keystrokes} keystrokes: to the rows ${spread(typed.rows)}; the bridge round trip alone ${spread(typed.invoke)}; ${typed.unchanged} answer(s) left the list as it was, ${typed.unanswered} never came (WebKit's clock rounds to 1 ms)`);
+  }
+  for (const [name, run] of [['first open', first], ['reopen', reopen]]) {
+    const sent = snapshotFigures(run.page?.search?.snapshots);
+    if (sent) console.log(`- ${name}: ${sent.sends} folder snapshot(s) sent to Rust, the largest ${(sent.bytes / 1048576).toFixed(2)} MB, answered within ${sent.ms} ms; the longest frame gap across a send ${sent.longestGapMs} ms`);
+  }
   if (at(first, 'libraryNav') !== null) console.log(`- WebView peak before the Library walk ${fmt(peakMb(first, wc, at(first, 'libraryNav')), 'MB')}, by the end of it ${fmt(peakMb(first, wc), 'MB')}`);
   if (libraryMb !== null) console.log(`- WebView with the Library open ${libraryMb.toFixed(0)} MB`);
   console.log(`- processes: app ${mainPid} (peak ${fmt(mainPid ? peakMb(first, [mainPid]) : null, 'MB')}); WebKit ${Object.entries(first.helpers).map(([pid, helper]) => `${helper.kind} ${pid} (peak ${fmt(peakMb(first, [Number(pid)]), 'MB')})`).join(', ')}; children of the app: ${kids.length ? kids.map((pid) => `${first.childNames[pid] || '?'} ${pid} (peak ${fmt(peakMb(first, [pid]), 'MB')})`).join(', ') : 'none'}`);
