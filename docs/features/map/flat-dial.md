@@ -248,7 +248,9 @@ beside the line when there are several, each arrow the way its own relation
 runs, off every disc, dot, name, exit tag and the project's hub. Where the
 middle is taken, the caption of a line drawn whole slides along it to the clear
 place nearest the middle, at most one row beside it; a line with no clear place
-shows none. A concept's
+shows none. Every caption that fits at its middle is placed before any slides,
+and at most 24 captions are drawn and 24 look along their lines in one frame, so
+on a hub with hundreds of lines some lines that have room go without. A concept's
 line stands for its relations toward the far concept and the symmetric ones
 back, so a dependency, an `is_a` and a `related_to` on one pair all show; a
 domain's line stands for the domain's own `depends_on` relations on the far

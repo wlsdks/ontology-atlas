@@ -1,6 +1,36 @@
 import { describe, expect, it } from 'vitest';
 import { underCollation } from '../../../../tests/helpers/under-collation';
-import { captionNormal, captionWithinFlatBudget, placeRelationCaptions, relationCaptionText } from './relation-captions';
+import { captionNormal, captionWithinFlatBudget, placeRelationCaptions, relationCaptionText, SLIDES_PER_FRAME, type RelationCaption } from './relation-captions';
+
+interface Box { minX: number; minY: number; maxX: number; maxY: number }
+const meets = (a: Box, b: Box) => a.minX < b.maxX && a.maxX > b.minX && a.minY < b.maxY && a.maxY > b.minY;
+
+function randomFrom(seed: number): () => number {
+  let state = seed;
+  return () => {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+    return state / 2 ** 32;
+  };
+}
+
+/** A focus with `lines` bent lines to named discs, among `count` marks in all. */
+function randomScene(random: () => number, lines: number, count: number) {
+  const width = 1512;
+  const height = 900;
+  const box = (x: number, y: number, w: number, h: number): Box => ({ minX: x - w / 2, maxX: x + w / 2, minY: y - h / 2, maxY: y + h / 2 });
+  const focus = { x: width * (0.3 + random() * 0.4), y: height * (0.3 + random() * 0.4) };
+  const marks = [box(focus.x, focus.y, 52, 52)];
+  const captions: RelationCaption[] = [];
+  for (let i = 0; i < lines; i += 1) {
+    const far = { x: random() * width, y: random() * height };
+    const c = { x: (focus.x + far.x) / 2 + (random() - 0.5) * 80, y: (focus.y + far.y) / 2 + (random() - 0.5) * 80 };
+    const [a, b] = random() < 0.5 ? [focus, far] : [far, focus];
+    captions.push({ edgeId: `edge ${Math.floor(random() * 1e9)}`, text: ['Depends on', 'Is a', 'Related to'][i % 3]!, x: (a.x + 2 * c.x + b.x) / 4, y: (a.y + 2 * c.y + b.y) / 4, priority: 4, normal: captionNormal(a, b), line: { a, c, b } });
+    marks.push(box(far.x, far.y, 22, 22), box(far.x, far.y + 20, 40 + random() * 90, 16));
+  }
+  while (marks.length < count) marks.push(random() < 0.35 ? box(random() * width, random() * height, 40 + random() * 90, 16) : box(random() * width, random() * height, 10, 10));
+  return { captions, marks, safe: { left: 60, right: width - 380, top: 90, bottom: height - 40 } };
+}
 
 describe('map relation meaning captions', () => {
   it('preserves subject-to-target direction without inventing direction for association', () => {
@@ -46,6 +76,36 @@ describe('map relation meaning captions', () => {
     const [middle] = placeRelationCaptions([{ ...caption, line }], [{ ...name, minY: 40, maxY: 85 }], safe, measure, 20);
     expect(middle).toMatchObject({ x: 200, y: 100 });
     expect(placeRelationCaptions([{ ...caption, line }], [{ minX: 0, maxX: 400, minY: 40, maxY: 160 }], safe, measure, 20)).toEqual([]);
+  });
+  it('slides without moving or dropping a caption that fits at its middle, in 2,000 random scenes', () => {
+    const random = randomFrom(12345);
+    const seen = { fitting: 0, slid: 0 };
+    for (let scene = 0; scene < 2000; scene += 1) {
+      const { captions, marks, safe } = randomScene(random, 3 + Math.floor(random() * 14), 30 + Math.floor(random() * 170));
+      const place = (slides: boolean) => placeRelationCaptions(captions.map(({ line, ...caption }) => (slides ? { ...caption, line } : caption)), marks, safe, (text) => text.length * 6.2, 20);
+      const fitting = place(false);
+      const placed = place(true);
+      for (const caption of fitting) expect(placed.find((item) => item.edgeId === caption.edgeId), `scene ${scene}`).toEqual(caption);
+      for (const [i, caption] of placed.entries()) {
+        expect([...marks, ...placed.slice(i + 1)].some((box) => meets(caption, box)), `scene ${scene}: ${caption.edgeId} stands clear`).toBe(false);
+      }
+      seen.fitting += fitting.length;
+      seen.slid += placed.length - fitting.length;
+    }
+    expect(seen.fitting).toBeGreaterThan(10_000);
+    expect(seen.slid).toBeGreaterThan(1000);
+  });
+  it('lets a set number of captions look along their lines in one frame, first come by rank', () => {
+    const safe = { left: 0, right: 400, top: 0, bottom: 4000 };
+    // One line per 100 px of height: all but the last are covered whole, the last only at its middle.
+    const drawnBehind = (covered: number) => {
+      const lines = Array.from({ length: covered + 1 }, (_, i) => ({ a: { x: 50, y: 50 + i * 100 }, c: { x: 200, y: 50 + i * 100 }, b: { x: 350, y: 50 + i * 100 } }));
+      const captions = lines.map((line, i) => ({ edgeId: `line ${String(i).padStart(3, '0')}`, text: 'depends on', ...line.c, priority: 4, normal: captionNormal(line.a, line.b), line }));
+      const marks = lines.map((line, i) => ({ minX: i < covered ? 0 : 160, maxX: i < covered ? 400 : 240, minY: line.a.y - 49, maxY: line.a.y + 49 }));
+      return placeRelationCaptions(captions, marks, safe, (text) => text.length * 6, 20).length;
+    };
+    expect(drawnBehind(SLIDES_PER_FRAME - 1)).toBe(1);
+    expect(drawnBehind(SLIDES_PER_FRAME)).toBe(0);
   });
   it('under the path lens covers only what the lens sank, never a path member or another caption', () => {
     const safe = { left: 16, right: 284, top: 16, bottom: 180 };
