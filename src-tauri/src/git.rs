@@ -18,6 +18,7 @@ mod runner;
 pub(crate) mod setup;
 pub(crate) mod snapshot;
 pub(crate) mod status;
+pub(crate) mod summary_freshness;
 #[cfg(test)]
 mod test_support;
 

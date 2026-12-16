@@ -1,4 +1,4 @@
-import type { MapAnalysis, MapAnalysisRecordState } from '@/shared/lib/vault-document/map-analysis-record';
+import type { MapAnalysis, MapAnalysisRecordState } from '@/shared/lib/vault-folder/native-vault/tauri-map-analysis-record';
 import { calendarDaysBetween } from '@/shared/lib/locale-text/calendar-days';
 import { mappingShare, type MappingShareFigures } from '@/shared/lib/vault-document/mapping-share';
 

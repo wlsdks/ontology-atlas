@@ -5,9 +5,8 @@
 
 mod activity_log;
 mod agent_heartbeat;
-mod map_analysis_lines;
+mod map_analysis_fold;
 mod map_analysis_record;
-mod record_shapes;
 mod write_record;
 
 use std::path::PathBuf;

@@ -17,7 +17,7 @@ import { classifyVaultAccessError } from '../vault-opening/classify-vault-access
 import { toErrorMessage } from '@/shared/lib/failures/error-message';
 import { codedFailure } from '@/shared/lib/failures/failure-code';
 import { AGENT_ACTIVITY_STALE_AFTER_MS, emptyAgentActivityStatus } from '../agent-activity-status';
-import { ABSENT_MAP_ANALYSIS_RECORD } from '@/shared/lib/vault-document/map-analysis-record';
+import { ABSENT_MAP_ANALYSIS_RECORD } from '@/shared/lib/vault-folder/native-vault/tauri-map-analysis-record';
 import { createAdaptivePoller, type PollCadenceConfig } from './poll-cadence';
 import { createVaultLoadProgressStore } from '../vault-opening/vault-load-progress';
 import { createVaultArrivalStore } from '../vault-opening/vault-arrival';

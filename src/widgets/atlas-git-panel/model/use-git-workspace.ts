@@ -9,6 +9,7 @@ import type { NativeErrorLookup } from "@/shared/lib/desktop-shell/native-error"
 import { describeRemoteState } from "../lib/remote-state";
 import {
   HISTORY_PAGE,
+  NO_CHANGE_COUNTS,
   readGitHistoryPage,
   readGitWorkspace,
   type GitWorkspaceMemory,
@@ -48,6 +49,9 @@ export function useGitWorkspace({
   );
   const currentBranch = status?.branch ?? "";
   const changes = workspace?.read.changes ?? NO_CHANGES;
+  /* The predicted subject and the counts arrive in the list's own reply: empty until it answers. */
+  const predictedSubject = workspace?.read.summary ?? "";
+  const statusCounts = workspace?.read.counts ?? NO_CHANGE_COUNTS;
   const diffText = workspace?.read.diffText ?? "";
   const diffTooLarge = workspace?.read.diffTooLarge ?? false;
   const history = workspace?.read.history ?? NO_HISTORY;
@@ -175,6 +179,8 @@ export function useGitWorkspace({
     setOriginJustSaved,
     currentBranch,
     changes,
+    predictedSubject,
+    statusCounts,
     diffText,
     diffTooLarge,
     history,

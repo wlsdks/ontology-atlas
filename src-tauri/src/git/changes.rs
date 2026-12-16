@@ -199,12 +199,39 @@ pub(super) fn path_based_slug(vault_dir: &Path, abs_path: &Path) -> String {
     rel.strip_suffix(".md").unwrap_or(&rel).to_string()
 }
 
+/// The changes by status, from the same entries the list and the summary read.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SnapshotCounts {
+    pub(super) added: usize,
+    pub(super) modified: usize,
+    pub(super) deleted: usize,
+    pub(super) renamed: usize,
+    pub(super) total: usize,
+}
+
+/// Every entry falls in one of the four statuses: `classify_change` and the history reader
+/// return no other, so `total` is their sum.
+pub(super) fn count_by_status(changes: &[ChangeEntry]) -> SnapshotCounts {
+    let of = |status: &str| changes.iter().filter(|c| c.status == status).count();
+    SnapshotCounts {
+        added: of("added"),
+        modified: of("modified"),
+        deleted: of("deleted"),
+        renamed: of("renamed"),
+        total: changes.len(),
+    }
+}
+
 /// Kind counts plus up to three representative slugs.
 pub(super) fn format_snapshot_summary(changes: &[ChangeEntry]) -> String {
-    let added = changes.iter().filter(|c| c.status == "added").count();
-    let modified = changes.iter().filter(|c| c.status == "modified").count();
-    let removed = changes.iter().filter(|c| c.status == "deleted").count();
-    let renamed = changes.iter().filter(|c| c.status == "renamed").count();
+    let SnapshotCounts {
+        added,
+        modified,
+        deleted: removed,
+        renamed,
+        ..
+    } = count_by_status(changes);
 
     let mut parts: Vec<String> = Vec::new();
     if added > 0 {

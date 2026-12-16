@@ -1142,12 +1142,25 @@ describe('structurallyEqualStatus: the polling guard actually works', () => {
 
   it('judges two reads of the same map analysis lines as equal, and a new line as a change', async () => {
     const { comparableMapAnalysisRecord, structurallyEqualStatus } = await import('./vault-sidecars');
-    const { mapAnalysisRecordFromText } = await import('@/shared/lib/vault-document/map-analysis-record');
-    const line = (added: number) => JSON.stringify({ v: 1, analysis: 'a1', number: 1, session: 's1', origin: 'session', at: '2026-11-24T08:00:00.000Z', concepts: { added, changed: 0, removed: 0 } });
+    const analysis = (added: number) => ({
+      id: 'a1',
+      number: 1,
+      origin: 'session' as const,
+      startedAt: '2026-11-24T08:00:00.000Z',
+      at: '2026-11-24T08:00:00.000Z',
+      agent: null,
+      sourceCommit: null,
+      sourceDirty: null,
+      abilities: null,
+      areas: null,
+      concepts: { added, changed: 0, removed: 0 },
+      sessions: 1,
+    });
     const now = Date.parse('2026-11-24T09:00:00.000Z');
-    const first = mapAnalysisRecordFromText(`${line(1)}\n`, now);
-    const again = mapAnalysisRecordFromText(`${line(1)}\n`, now + 5_000);
-    const moved = mapAnalysisRecordFromText(`${line(1)}\n${line(2)}\n`, now + 5_000);
+    const read = (added: number, readAtMs: number) => ({ kind: 'read' as const, analyses: [analysis(added)], readAtMs });
+    const first = read(1, now);
+    const again = read(1, now + 5_000);
+    const moved = read(2, now + 5_000);
     expect(structurallyEqualStatus(comparableMapAnalysisRecord(first), comparableMapAnalysisRecord(again))).toBe(true);
     expect(structurallyEqualStatus(comparableMapAnalysisRecord(first), comparableMapAnalysisRecord(moved))).toBe(false);
   });

@@ -2,6 +2,7 @@ import {
   gitDiff,
   gitHistory,
   gitStatus,
+  type GitChangeCounts,
   type GitChangeEntry,
   type GitCommitInfo,
   type GitStatusResult,
@@ -10,6 +11,10 @@ import {
 export type GitWorkspaceRead = {
   status: GitStatusResult;
   changes: GitChangeEntry[];
+  /** The subject Rust predicts for `changes`, from the same `git_diff` reply. */
+  summary: string;
+  /** `changes` by status, from the same reply, so the counts never disagree with the list. */
+  counts: GitChangeCounts;
   diffText: string;
   diffTooLarge: boolean;
   history: GitCommitInfo[];
@@ -24,6 +29,15 @@ export type GitWorkspaceMemory = {
   read: GitWorkspaceRead;
   referenceMs: number;
 };
+
+/** The counts of no changes: what the panel shows before `git_diff` answers. */
+export const NO_CHANGE_COUNTS: GitChangeCounts = Object.freeze({
+  added: 0,
+  modified: 0,
+  deleted: 0,
+  renamed: 0,
+  total: 0,
+});
 
 /** Steps read per page, about what one column holds at a 14-inch height. */
 export const HISTORY_PAGE = 10;
@@ -57,12 +71,23 @@ export async function readGitWorkspace(
   const status = await gitStatus(vaultPath);
   if (!status) return null;
   if (!status.initialized) {
-    return { status, changes: [], diffText: "", diffTooLarge: false, history: [], historyHasMore: false };
+    return {
+      status,
+      changes: [],
+      summary: "",
+      counts: NO_CHANGE_COUNTS,
+      diffText: "",
+      diffTooLarge: false,
+      history: [],
+      historyHasMore: false,
+    };
   }
   const [diff, page] = await Promise.all([diffRead, early ?? readGitHistoryPage(vaultPath, historyLimit)]);
   return {
     status,
     changes: diff?.files ?? [],
+    summary: diff?.summary ?? "",
+    counts: diff?.counts ?? NO_CHANGE_COUNTS,
     diffText: diff?.diff ?? "",
     diffTooLarge: diff?.tooLarge ?? false,
     ...page,

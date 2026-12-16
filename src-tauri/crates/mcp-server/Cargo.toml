@@ -25,6 +25,8 @@ path = "src/main.rs"
 
 [dependencies]
 analysis-archive-format = { path = "../analysis-archive-format" }
+# The map analysis record's place and the reader that numbers the next analysis.
+map-analysis-record = { path = "../map-analysis-record" }
 answer-format = { path = "../answer-format" }
 # What a first map still lacks against its survey: the coverage and the findings that need it.
 build-depth = { path = "../build-depth" }

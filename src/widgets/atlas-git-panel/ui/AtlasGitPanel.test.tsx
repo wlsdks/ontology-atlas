@@ -83,6 +83,9 @@ const DIFF_WITH_CHANGES = {
     },
   ],
   diff: "diff --git a/docs/elements/bar.md b/docs/elements/bar.md\n+new line\n",
+  // What Rust's `git_diff` answers beside these files, written out rather than computed here.
+  summary: "ontology snapshot: +1 concept, ~1 updated (capabilities/foo, elements/bar)",
+  counts: { added: 1, modified: 1, deleted: 0, renamed: 0, total: 2 },
 };
 
 const HISTORY = [
@@ -164,7 +167,7 @@ function installDesktopGit({
   tauriApiMock.runtimeAvailable = true;
   tauriApiMock.invoke.mockImplementation(async (command: string, args?: Record<string, unknown>) => {
     if (command === "git_status") return typeof status === "function" ? status() : status;
-    if (command === "git_diff") return diff;
+    if (command === "git_diff") return typeof diff === "function" ? diff() : diff;
     if (command === "git_commit_diff") return { count: 0, files: [], diff: COMMIT_PATCH };
     if (command === "git_history")
       return typeof history === "function"
@@ -828,6 +831,26 @@ describe("AtlasGitPanel remote actions Fetch, Pull and Push", () => {
     await screen.findByTestId("atlas-git-remote-pull");
     if (caption) expect(screen.getByTestId("atlas-git-remote-pull-caption")).toHaveTextContent(caption);
     else expect(screen.queryByTestId("atlas-git-remote-pull-caption")).toBeNull();
+  });
+
+  it("predicts the commit title from the summary git_diff answers with the list", async () => {
+    installDesktopGit({ diff: { ...DIFF_WITH_CHANGES, summary: "ontology snapshot: as Rust words it" } });
+    renderPanel(<AtlasGitPanel vaultPath="/repo/vault" />);
+    fireEvent.click(await screen.findByTestId("atlas-git-snapshot-button"));
+    const input = await screen.findByTestId("atlas-git-message-input");
+    expect(input).toHaveAttribute("placeholder", "ontology snapshot: as Rust words it");
+  });
+
+  it("draws no commit control before git_diff answers", async () => {
+    let answerDiff: (reply: unknown) => void = () => undefined;
+    installDesktopGit({ diff: () => new Promise((resolve) => (answerDiff = resolve)) });
+    renderPanel(<AtlasGitPanel vaultPath="/repo/vault" />);
+    await waitFor(() =>
+      expect(tauriApiMock.invoke.mock.calls.some(([command]) => command === "git_status")).toBe(true),
+    );
+    expect(screen.queryByTestId("atlas-git-snapshot-button")).toBeNull();
+    await act(async () => answerDiff(DIFF_WITH_CHANGES));
+    expect(await screen.findByTestId("atlas-git-snapshot-button")).toBeInTheDocument();
   });
 
   it("sends a typed commit title to git unchanged", async () => {
@@ -1909,6 +1932,8 @@ describe("AtlasGitPanel omits unusable controls", () => {
           { path: "docs/elements/baz.md", status: "renamed", kind: "element", slug: "elements/baz", renamedFrom: "docs/elements/bar.md" },
         ],
         diff: "",
+        summary: "ontology snapshot: \u21921 renamed (elements/baz)",
+        counts: { added: 0, modified: 0, deleted: 0, renamed: 1, total: 1 },
       },
       status: { ...STATUS_WITH_CHANGES, changedCount: 1 },
     });
@@ -2036,6 +2061,8 @@ describe("AtlasGitPanel reader states what it renders", () => {
           },
         ],
         diff: "",
+        summary: "ontology snapshot: \u21921 renamed (elements/baz)",
+        counts: { added: 0, modified: 0, deleted: 0, renamed: 1, total: 1 },
       },
       documentDiff: (args: Record<string, unknown>) => ({
         path: args.relativePath,
@@ -2066,6 +2093,8 @@ describe("AtlasGitPanel non-concept files", () => {
           { path: ".ontology-atlasignore", status: "modified", kind: null, slug: ".ontology-atlasignore", renamedFrom: null },
         ],
         diff: "",
+        summary: "ontology snapshot: ~1 updated (.ontology-atlasignore)",
+        counts: { added: 0, modified: 1, deleted: 0, renamed: 0, total: 1 },
       },
       documentDiff: () => ({
         path: ".ontology-atlasignore",

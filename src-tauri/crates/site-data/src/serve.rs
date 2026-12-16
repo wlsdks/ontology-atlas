@@ -1,5 +1,6 @@
-//! `serve`: the app's three source-text commands answered from bytes the caller holds, so the faked
-//! app runtime of the browser tests gives a screen what the app gives it.
+//! `serve`: the app's three source-text commands and its map analysis record read answered from
+//! bytes the caller holds, so the faked app runtime of the browser tests gives a screen what the app
+//! gives it.
 //!
 //! One request per line, named as the app's command and its arguments are, with the file's bytes in
 //! base64 and its modification time instead of a root on disk:
@@ -8,7 +9,12 @@
 //! {"command":"read_source_units","relativePath":"sources/notes.md","mtimeMs":978307200123,"bytes":"IyBGZWVzCg=="}
 //! {"command":"read_source_passage","relativePath":…,"mtimeMs":…,"bytes":…,"anchor":"l3"}
 //! {"command":"read_source_outline","relativePath":…,"mtimeMs":…,"bytes":…}
+//! {"command":"read_map_analysis_record","bytes":…}
 //! ```
+//!
+//! The record's request carries no path: the app reads one fixed file, and a faked folder without it
+//! is answered `absent` by the caller. Its bytes are the whole file, read at this program's clock;
+//! the faked runtime's records stay under the app's tail bound.
 //!
 //! One answer per line, in order: `{"ok":<reply>}` with the reply the command gives a screen, or
 //! `{"error":"<code>: <detail>"}` with the text the command fails with. A line that is no request is
@@ -19,6 +25,7 @@ use std::io::{self, BufRead, Write};
 use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
 use confined_files::sha256_hex;
+use map_analysis_record::MapAnalysisRecordState;
 use raw_source_text::{
     read_source_outline, read_source_passage, read_whole_source, reply_for, SourceFile,
     SourceReply, UnitsError,
@@ -41,6 +48,8 @@ enum Request {
     },
     #[serde(rename = "read_source_outline")]
     Outline(SentFile),
+    #[serde(rename = "read_map_analysis_record")]
+    MapAnalysisRecord { bytes: String },
 }
 
 #[derive(Debug, Deserialize)]
@@ -78,6 +87,7 @@ fn answer_line(line: &[u8]) -> serde_json::Result<Vec<u8>> {
             read_source_passage(bytes, extension, &anchor)
         }),
         Ok(Request::Outline(file)) => answer_read(&file, read_source_outline),
+        Ok(Request::MapAnalysisRecord { bytes }) => answer_map_analysis_record(&bytes),
         Err(error) => malformed(&error),
     }
 }
@@ -101,6 +111,23 @@ fn answer_read<T: Serialize>(
         Ok(reply) => Answer::Ok(reply),
         Err(refusal) => Answer::<SourceReply<T>>::Error(refusal.to_string()),
     })
+}
+
+/// The record's state as the app's `read_map_analysis_record` gives it for a file of these bytes.
+fn answer_map_analysis_record(bytes: &str) -> serde_json::Result<Vec<u8>> {
+    let bytes = match STANDARD.decode(bytes) {
+        Ok(bytes) => bytes,
+        Err(error) => return malformed(&error),
+    };
+    let now_ms = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |elapsed| {
+            i64::try_from(elapsed.as_millis()).unwrap_or(i64::MAX)
+        });
+    let text = String::from_utf8_lossy(&bytes);
+    serde_json::to_vec(&Answer::<MapAnalysisRecordState>::Ok(
+        MapAnalysisRecordState::from_text(Some(&text), now_ms),
+    ))
 }
 
 fn malformed(error: &dyn std::fmt::Display) -> serde_json::Result<Vec<u8>> {

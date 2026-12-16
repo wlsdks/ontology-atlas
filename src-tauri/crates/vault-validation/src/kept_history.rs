@@ -25,9 +25,9 @@ use crate::node_revisions::{NodeRevisions, node_revisions};
 
 /// Answers kept per kind, the last few asked: a session asks about one or two repositories.
 const SLOTS: usize = 4;
-/// Revisions one kept answer may hold; a vault with more is read again each call, so memory is
-/// bounded by this and never by the vault.
-const MAX_KEPT_REVISIONS: usize = 100_000;
+/// Bytes the kept revision answers hold together, about 140,000 revisions; the oldest answer goes
+/// first to make room, and one larger alone is read again each call.
+const MAX_KEPT_REVISION_BYTES: usize = 16 * 1024 * 1024;
 /// Verdicts kept on whether a moved file changed only cosmetically.
 const MAX_KEPT_VERDICTS: usize = 8192;
 
@@ -47,6 +47,8 @@ struct RevisionSlot {
     scope: RepoPath,
     slugs: Vec<String>,
     revisions: Revisions,
+    /// What the slot holds, [`NodeRevisions::held_bytes`] and the slugs asked.
+    bytes: usize,
 }
 
 /// Where a moved file is compared: the folder the working files are rooted at, the commit that
@@ -65,10 +67,19 @@ struct Kept {
     verdicts: HashMap<VerdictKey, (FileStamp, bool)>,
 }
 
+/// One read handed back as it is: see [`KeptHistory::answering`].
+struct Pinned {
+    folder: PathBuf,
+    scope: RepoPath,
+    slugs: Vec<String>,
+    revisions: Revisions,
+}
+
 /// The kept answers of one session.
 #[derive(Default)]
 pub struct KeptHistory {
     kept: Mutex<Kept>,
+    pinned: Option<Pinned>,
 }
 
 fn locked(kept: &Mutex<Kept>) -> MutexGuard<'_, Kept> {
@@ -82,7 +93,42 @@ fn push_slot<T>(slots: &mut Vec<T>, slot: T) {
     slots.push(slot);
 }
 
+/// [`push_slot`] that also drops the oldest until the slots, `slot` among them, hold at most
+/// `max_bytes`; a slot over it alone is not kept.
+fn push_slot_within<T>(slots: &mut Vec<T>, slot: T, bytes: fn(&T) -> usize, max_bytes: usize) {
+    let added = bytes(&slot);
+    if added > max_bytes {
+        return;
+    }
+    while slots.len() >= SLOTS || slots.iter().map(bytes).sum::<usize>() + added > max_bytes {
+        slots.remove(0);
+    }
+    slots.push(slot);
+}
+
 impl KeptHistory {
+    /// A history that answers [`Self::node_revisions`] for exactly `slugs` in `scope` of
+    /// `repository` with `revisions`, a read the caller already made, whatever state the history
+    /// is in by then; any other ask is read as usual and kept for this value only. A rule asked
+    /// after the read then judges the very read whose gaps the caller names, and Git is not run
+    /// again, even when the read has a gap and so was not kept.
+    pub fn answering(
+        repository: &Repository,
+        scope: &RepoPath,
+        slugs: &[&str],
+        revisions: Revisions,
+    ) -> Self {
+        Self {
+            kept: Mutex::default(),
+            pinned: Some(Pinned {
+                folder: repository.folder().to_path_buf(),
+                scope: scope.clone(),
+                slugs: slugs.iter().map(ToString::to_string).collect(),
+                revisions,
+            }),
+        }
+    }
+
     /// [`date_paths`], kept under the history state. Asked again, with the same repository, paths
     /// and window, it is answered without running `git log`.
     pub fn dating(
@@ -128,13 +174,26 @@ impl KeptHistory {
     }
 
     /// [`node_revisions`], kept under the history state when every node was read: a run that
-    /// failed once may succeed the next time, so an answer with a gap is never the one kept.
+    /// failed or stopped once may finish the next time, so an answer with a gap is never the one
+    /// kept.
     pub fn node_revisions(
         &self,
         repository: &Repository,
         scope: &RepoPath,
         slugs: &[&str],
+        stop: &dyn Fn() -> bool,
     ) -> Revisions {
+        if let Some(pinned) = self.pinned.as_ref().filter(|pinned| {
+            pinned.folder == repository.folder()
+                && pinned.scope == *scope
+                && pinned
+                    .slugs
+                    .iter()
+                    .map(String::as_str)
+                    .eq(slugs.iter().copied())
+        }) {
+            return Arc::clone(&pinned.revisions);
+        }
         let state = repository.history_state().ok();
         if let Some(state) = &state {
             let kept = locked(&self.kept);
@@ -151,23 +210,29 @@ impl KeptHistory {
                 return Arc::clone(&slot.revisions);
             }
         }
-        let revisions = Arc::new(node_revisions(repository, scope, slugs));
-        let held: usize = revisions.by_slug.values().map(Vec::len).sum();
+        let revisions = Arc::new(node_revisions(repository, scope, slugs, stop));
         if let Some(state) = state.filter(|state| {
-            revisions.is_complete()
-                && held <= MAX_KEPT_REVISIONS
-                && repository.history_state().ok().as_ref() == Some(state)
+            revisions.is_complete() && repository.history_state().ok().as_ref() == Some(state)
         }) {
+            let slugs: Vec<String> = slugs.iter().map(ToString::to_string).collect();
+            let bytes = revisions.held_bytes()
+                + slugs
+                    .iter()
+                    .map(|slug| size_of::<String>() + slug.len())
+                    .sum::<usize>();
             let mut kept = locked(&self.kept);
-            push_slot(
+            push_slot_within(
                 &mut kept.revisions,
                 RevisionSlot {
                     folder: repository.folder().to_path_buf(),
                     state,
                     scope: scope.clone(),
-                    slugs: slugs.iter().map(ToString::to_string).collect(),
+                    slugs,
                     revisions: Arc::clone(&revisions),
+                    bytes,
                 },
+                |slot| slot.bytes,
+                MAX_KEPT_REVISION_BYTES,
             );
         }
         revisions
@@ -213,5 +278,55 @@ impl KeptHistory {
             kept.verdicts.clear();
         }
         kept.verdicts.insert(key, (stamp, unchanged));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn kept_answers_hold_at_most_the_byte_bound_and_one_past_it_alone_is_not_kept() {
+        let bytes = |slot: &usize| *slot;
+        let mut slots: Vec<usize> = Vec::new();
+        for slot in [40, 30, 20] {
+            push_slot_within(&mut slots, slot, bytes, 100);
+        }
+        assert_eq!(slots, [40, 30, 20]);
+        push_slot_within(&mut slots, 60, bytes, 100);
+        assert_eq!(slots, [20, 60], "the oldest go first until it fits");
+        push_slot_within(&mut slots, 101, bytes, 100);
+        assert_eq!(
+            slots,
+            [20, 60],
+            "an answer past the bound alone is read again"
+        );
+        for slot in [1, 1, 1, 1] {
+            push_slot_within(&mut slots, slot, bytes, 100);
+        }
+        assert_eq!(slots.len(), SLOTS);
+    }
+
+    #[test]
+    fn a_pinned_read_answers_its_own_ask_and_nothing_else() {
+        let missing = std::env::temp_dir().join("kept-history-pinned-no-repository");
+        let repository = Repository::at(&missing);
+        let scope = RepoPath::root();
+        let read = Arc::new(NodeRevisions {
+            unread: 1,
+            unread_slugs: vec!["domains/b".to_string()],
+            ..NodeRevisions::default()
+        });
+        let kept = KeptHistory::answering(
+            &repository,
+            &scope,
+            &["domains/a", "domains/b"],
+            Arc::clone(&read),
+        );
+        let same = kept.node_revisions(&repository, &scope, &["domains/a", "domains/b"], &|| false);
+        assert!(Arc::ptr_eq(&same, &read), "the pinned read, not Git again");
+        let other = kept.node_revisions(&repository, &scope, &["domains/a"], &|| false);
+        assert!(!Arc::ptr_eq(&other, &read), "another ask is read");
+        assert_eq!(other.unread_slugs, ["domains/a"]);
     }
 }
