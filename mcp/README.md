@@ -83,7 +83,8 @@ MCP design contracts this package treats as release-critical:
   `readOnlyHint` and `idempotentHint`; a write that can replace or remove what
   is already in a file or binding is `destructiveHint` (`patch_concept`,
   `remove_relation`, `rename_concept`, `merge_concepts`, `delete_concept`,
-  `absorb_document`, `finalize_project_meaning`, `disconnect_project_source`);
+  `absorb_document`, `finalize_project_meaning`, `connect_project_source`,
+  `disconnect_project_source`);
   `add_relations` and `remove_relation` are also `idempotentHint`, since a
   repeated row changes nothing.
 - Tool results must include `structuredContent`; when text JSON is also present,
