@@ -11,7 +11,7 @@ import { SEARCH_LIMIT_MAX, SNAPSHOT_BYTES_MAX, SNAPSHOT_CHANGE_VERSION, type Ope
  * revision, the newest number of each request kind, and the size limits. A reload forgets them.
  *
  * Another command that asks the same snapshot needs three lines: its name here, its request kind in
- * `kindOf`, and its arm in `src-tauri/crates/site-data/src/serve.rs`.
+ * `kindOf`, and its arm in `src-tauri/crates/site-data/src/serve/mod.rs`.
  */
 export const NAME_SEARCH_COMMANDS = [
   "open_vault_search",

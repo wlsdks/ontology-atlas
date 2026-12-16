@@ -31,17 +31,15 @@ use std::io::{self, BufRead, Write};
 
 use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
-use confined_files::sha256_hex;
-use map_analysis_record::MapAnalysisRecordState;
-use raw_source_text::{
-    read_source_outline, read_source_passage, read_whole_source, reply_for, SearchableUnits,
-    SourceFile, SourceReply, Unit, UnitNeedle, UnitsError,
-};
+use raw_source_text::{read_source_outline, read_source_passage, read_whole_source};
 use serde::{Deserialize, Serialize};
 
+use self::source_text::{answer_map_analysis_record, answer_read, answer_search, SentFile};
 use crate::name_search::{
     HeldSnapshots, NameFilterRequest, RankProjectsRequest, SearchRequest, SimilarTitleRequest,
 };
+
+mod source_text;
 
 /// The line is not JSON, names no command here, or lacks an argument.
 const MALFORMED: &str = "request-malformed";
@@ -89,14 +87,6 @@ enum Request {
         snapshot: u32,
         request: RankProjectsRequest,
     },
-}
-
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct SentFile {
-    relative_path: String,
-    mtime_ms: i64,
-    bytes: String,
 }
 
 #[derive(Debug, Serialize)]
@@ -155,68 +145,6 @@ fn answered<T: Serialize, E: ToString>(reply: Result<T, E>) -> serde_json::Resul
         Ok(reply) => Answer::Ok(reply),
         Err(error) => Answer::Error(error.to_string()),
     })
-}
-
-fn answer_read<T: Serialize>(
-    file: &SentFile,
-    read: impl FnOnce(&[u8], &str) -> Result<T, UnitsError>,
-) -> serde_json::Result<Vec<u8>> {
-    let bytes = match STANDARD.decode(&file.bytes) {
-        Ok(bytes) => bytes,
-        Err(error) => return malformed(&error),
-    };
-    let sent = SourceFile {
-        relative_path: &file.relative_path,
-        bytes: &bytes,
-        byte_length: bytes.len() as u64,
-        sha256: sha256_hex(&bytes),
-        mtime_ms: i128::from(file.mtime_ms),
-    };
-    serde_json::to_vec(&match reply_for(sent, read) {
-        Ok(reply) => Answer::Ok(reply),
-        Err(refusal) => Answer::<SourceReply<T>>::Error(refusal.to_string()),
-    })
-}
-
-/// What the app's search finds in one file.
-#[derive(Debug, Serialize)]
-struct FoundInFile {
-    matches: usize,
-    unit: Unit,
-}
-
-fn answer_search(file: &SentFile, needle: &str) -> serde_json::Result<Vec<u8>> {
-    let bytes = match STANDARD.decode(&file.bytes) {
-        Ok(bytes) => bytes,
-        Err(error) => return malformed(&error),
-    };
-    answered(
-        SearchableUnits::read(&file.relative_path, &bytes).map(|units| {
-            units
-                .find(&UnitNeedle::new(needle))
-                .map(|found| FoundInFile {
-                    matches: found.count,
-                    unit: found.first,
-                })
-        }),
-    )
-}
-
-/// The record's state as the app's `read_map_analysis_record` gives it for a file of these bytes.
-fn answer_map_analysis_record(bytes: &str) -> serde_json::Result<Vec<u8>> {
-    let bytes = match STANDARD.decode(bytes) {
-        Ok(bytes) => bytes,
-        Err(error) => return malformed(&error),
-    };
-    let now_ms = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |elapsed| {
-            i64::try_from(elapsed.as_millis()).unwrap_or(i64::MAX)
-        });
-    let text = String::from_utf8_lossy(&bytes);
-    serde_json::to_vec(&Answer::<MapAnalysisRecordState>::Ok(
-        MapAnalysisRecordState::from_text(Some(&text), now_ms),
-    ))
 }
 
 fn malformed(error: &dyn std::fmt::Display) -> serde_json::Result<Vec<u8>> {
