@@ -1068,6 +1068,12 @@ A delete and a merge answer the removed body in `captured` and `capturedFrom`, c
 at 40,000 characters. A rename answers no body: its `notice` names the replaced
 file and says that the body is then only in Git history, as last committed.
 
+`remove_relation`, with or without `replaceWith`, leaves a comment under the note it
+removes in the file, unless the note is a `|` text or the one then above the comment
+is, of which it would become a line. That comment goes too, and the preview and the
+confirmed answer give it back in `notice` with its line. A merge or a rename that
+removes a note gives such a comment back in `warnings`.
+
 `expected_mtime` and, for a merge's survivor, `expected_into_mtime` are the
 older guards by file time. They still satisfy a required guard, except
 `expected_target_revision`, which has no older form, and the answer

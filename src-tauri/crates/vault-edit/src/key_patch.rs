@@ -30,7 +30,7 @@ use crate::value_edit::{
 };
 use crate::work::each;
 
-/// A file after a patch of its keys.
+/// A file after a patch of its keys, or of its notes.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PatchedFrontmatter {
     pub text: String,

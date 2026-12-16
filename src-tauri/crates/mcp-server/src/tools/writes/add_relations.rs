@@ -285,7 +285,9 @@ fn add_relation(
             removed_note = place
                 .filter(|note| note.text != *why)
                 .and_then(|note| texts_of(std::slice::from_ref(note)));
-            text = edit_notes(&text, &|_: &str| Kept::Same, Some((name, why))).map_err(refused)?;
+            text = edit_notes(&text, &|_: &str| Kept::Same, Some((name, why)))
+                .map_err(refused)?
+                .text;
         }
         (text, notice)
     };

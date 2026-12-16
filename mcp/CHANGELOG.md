@@ -92,6 +92,10 @@ What else changes:
   together), is over 40,000 characters, the call answers `too_large` and changes no file.
 - `rename_concept` with `overwrite: true` says in `notice`, in the preview too, that its
   answer does not carry the body of the replaced file, which is then only in Git history.
+- `remove_relation`, with or without `replaceWith`, no longer leaves the comment under a
+  removed note as a line of the `|` note above it. The comment goes with the note and is
+  given back in `notice`, with its line, in the preview too. A comment that goes with a
+  note in a merge or a rename is in `warnings`.
 - A refused row of `add_concepts` or `add_relations` says that this row was not written,
   since other rows may have been.
 - A guard in `patches` or `relations` is compared with the file as the call found it, so

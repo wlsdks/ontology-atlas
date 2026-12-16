@@ -394,3 +394,84 @@ fn a_stale_guard_answers_before_the_cap() {
         }
     }
 }
+
+/// A comment under a note that goes would become text of the block note above it.
+const UNDER_A_NOTE: &str =
+    "relates: [b, d]\nrelation_notes:\n  b: |\n    Long reason\n  d: short\n    # ana: ask\n";
+const WITHOUT_THE_NOTE: &str = "relates: [b]\nrelation_notes:\n  b: |\n    Long reason\n";
+
+#[test]
+fn a_removed_relation_gives_back_the_comment_under_its_note() {
+    let mut sent = json!({"from": "a", "to": "d", "type": "relates"});
+    let mut replacing = sent.clone();
+    if let Some(arguments) = replacing.as_object_mut() {
+        arguments.insert(
+            "replaceWith".to_owned(),
+            json!({"to": "c", "type": "relates", "why": "new"}),
+        );
+    }
+    let replaced = "relates: [b, c]\nrelation_notes:\n  b: |\n    Long reason\n  c: new\n";
+    for (arguments, after) in [(&mut sent, WITHOUT_THE_NOTE), (&mut replacing, replaced)] {
+        let mut vault = vault_with(UNDER_A_NOTE);
+        for confirm in [false, true] {
+            let guard = revision(&mut vault, "a");
+            if let Some(arguments) = arguments.as_object_mut() {
+                arguments.insert("confirm".to_owned(), json!(confirm));
+                arguments.insert("expected_revision".to_owned(), guard);
+            }
+            let answer = vault.call("remove_relation", arguments);
+            let said = notice(&answer.body);
+            assert!(
+                !answer.is_error
+                    && said.contains("a.md")
+                    && said.ends_with("\nline 11: # ana: ask"),
+                "{answer:?}"
+            );
+            assert_eq!(answer.body["removedRationale"], "short");
+        }
+        assert_holds(&vault, after);
+    }
+
+    // Under a note of one line the comment stays, and nothing is said.
+    let mut vault = vault_with(&UNDER_A_NOTE.replace("|\n    Long reason", "long"));
+    let guard = revision(&mut vault, "a");
+    let answer = vault.call(
+        "remove_relation",
+        &json!({"from": "a", "to": "d", "type": "relates", "confirm": true, "expected_revision": guard}),
+    );
+    assert_eq!(answer.body.get("notice"), None, "{answer:?}");
+    assert_holds(
+        &vault,
+        "relates: [b]\nrelation_notes:\n  b: long\n    # ana: ask\n",
+    );
+}
+
+/// The line of a removed list is above the comment: the line named is that of the file as read.
+#[test]
+fn a_comment_is_given_back_under_the_line_it_had_before_the_removal() {
+    let mut vault = vault_with(&UNDER_A_NOTE.replace("[b, d]", "\n  - b\n  - d"));
+    let guard = revision(&mut vault, "a");
+    let answer = vault.call(
+        "remove_relation",
+        &json!({"from": "a", "to": "d", "type": "relates", "confirm": true, "expected_revision": guard}),
+    );
+    assert!(
+        notice(&answer.body).ends_with("\nline 13: # ana: ask"),
+        "{answer:?}"
+    );
+}
+
+/// The survivor's note about the absorbed node goes too, with what stands under it.
+#[test]
+fn a_merge_gives_back_the_comment_under_a_note_of_the_survivor() {
+    let mut vault = vault_with(UNDER_A_NOTE);
+    let arguments = json!({"fromSlug": "d", "intoSlug": "a", "confirm": true, "expected_revision": revision(&mut vault, "d")});
+    let answer = vault.call("merge_concepts", &arguments);
+    let warnings = answer.body["warnings"].to_string();
+    assert!(
+        warnings.contains("short") && warnings.contains("# ana: ask"),
+        "{answer:?}"
+    );
+    let text = vault.file("vault/a.md").expect("the survivor");
+    assert!(text.contains(WITHOUT_THE_NOTE), "{text}");
+}
