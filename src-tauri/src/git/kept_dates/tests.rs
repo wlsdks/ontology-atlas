@@ -28,6 +28,7 @@ fn dated_by(number: usize) -> Option<DatingCommit> {
 
 fn one_commit_dates_all(
     _: &Repository,
+    _: &CommitId,
     wanted: &[WantedPath],
 ) -> Result<Vec<Option<DatingCommit>>, GitReadError> {
     Ok(wanted.iter().map(|_| dated_by(1)).collect())
@@ -115,7 +116,7 @@ fn a_large_ask_is_walked_512_at_a_time_on_at_most_four_threads_and_answered_in_o
             &Repository::at(&scratch.work),
             None,
             &wanted,
-            &|_, chunk| {
+            &|_, _, chunk| {
                 assert!(chunk.len() <= MAX_DATED_PATHS);
                 walks.fetch_add(1, Ordering::SeqCst);
                 most.fetch_max(running.fetch_add(1, Ordering::SeqCst) + 1, Ordering::SeqCst);
@@ -145,7 +146,7 @@ fn a_walk_that_fails_leaves_its_paths_undated_and_the_answer_unkept() {
     let repository = Repository::at(&scratch.work);
     let kept = KeptDates::default();
     let failed = kept
-        .dates_under(&repository, None, &many("src", 2), &|_, _| {
+        .dates_under(&repository, None, &many("src", 2), &|_, _, _| {
             Err(GitReadError::Failed {
                 subcommand: "log".to_string(),
                 message: "stopped".to_string(),

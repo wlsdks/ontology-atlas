@@ -109,7 +109,7 @@ fn every_read_answers_what_git_says_about_a_repository() {
     assert_eq!(reader.history(&path("."), 1).expect("limited").len(), 1);
 
     let commits = reader
-        .file_commits(&path("note.md"), 5)
+        .file_commits(None, &path("note.md"), 5)
         .expect("file commits");
     assert_eq!(
         commits
@@ -223,7 +223,7 @@ fn a_repository_before_its_first_commit_names_its_branch_and_has_no_commit() {
         reader.history(&path("."), 5).is_err(),
         "no commit is an error the caller turns into an empty list, not a silent empty history"
     );
-    assert!(reader.touch_history(&[path("draft.md")], 5).is_err());
+    assert!(reader.touch_history(None, &[path("draft.md")], 5).is_err());
     assert!(reader.facts().expect("facts").is_some());
     assert!(
         reader.history_state().is_err(),
@@ -297,7 +297,7 @@ fn a_rename_is_two_rows_and_odd_names_are_read_whole() {
         "the new name has its own history, not the old name's"
     );
     let dated = reader
-        .touch_history(&[path("new name.md"), path("old name.md")], 5)
+        .touch_history(None, &[path("new name.md"), path("old name.md")], 5)
         .expect("touch history");
     let first_commit: Vec<&str> = dated
         .first()
@@ -316,13 +316,13 @@ fn a_rename_is_two_rows_and_odd_names_are_read_whole() {
     );
     assert_eq!(
         reader
-            .file_commits(&path("new name.md"), 5)
+            .file_commits(None, &path("new name.md"), 5)
             .expect("file commits")
             .len(),
         1
     );
     let touches = reader
-        .touch_history(&[path("한글 파일.md")], 5)
+        .touch_history(None, &[path("한글 파일.md")], 5)
         .expect("touch history");
     assert_eq!(
         touches
@@ -472,10 +472,10 @@ mod hostile_config {
         reader.working_tree(&[path("docs")]).expect("status");
         reader.history(&path("."), 5).expect("log");
         reader
-            .touch_history(&[path("note.md")], 5)
+            .touch_history(None, &[path("note.md")], 5)
             .expect("touch history");
         reader
-            .file_commits(&path("note.md"), 5)
+            .file_commits(None, &path("note.md"), 5)
             .expect("file commits");
         reader.show_blob(&blob).expect("show");
         reader.blobs(std::slice::from_ref(&blob)).expect("blobs");

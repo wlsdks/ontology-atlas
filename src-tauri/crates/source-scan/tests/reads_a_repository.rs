@@ -46,7 +46,8 @@ fn one_walk_dates_the_most_paths_it_will_ask_about_however_long_their_names_are(
             dating: Dating::NewestCommit,
         })
         .collect();
-    let dated = date_paths(&Repository::at(&repo), &wanted, DATING_WINDOW_COMMITS).expect("dated");
+    let dated =
+        date_paths(&Repository::at(&repo), None, &wanted, DATING_WINDOW_COMMITS).expect("dated");
 
     assert_eq!(dated.len(), MAX_DATED_PATHS + 1);
     assert!(

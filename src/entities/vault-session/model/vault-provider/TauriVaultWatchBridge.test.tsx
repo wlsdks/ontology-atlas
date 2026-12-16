@@ -172,4 +172,36 @@ describe('TauriVaultWatchBridge', () => {
     await waitFor(() => expect(tauriMocks.invoke).toHaveBeenCalledTimes(1));
     expect(tauriMocks.listen).not.toHaveBeenCalled();
   });
+
+  it('asks for the watcher again every minute and on focus while visible, with one subscription, until the folder is left', async () => {
+    vi.useFakeTimers();
+    try {
+      tauriFsMocks.getTauriVaultRootPath.mockReturnValue('/Users/me/vault');
+      // The first start fails, as on a folder that is not mounted yet.
+      tauriMocks.invoke.mockRejectedValueOnce(new Error('not mounted')).mockResolvedValue('/Users/me/vault');
+      tauriMocks.listen.mockResolvedValue(vi.fn());
+      localVaultMocks.useLocalVault.mockReturnValue({ status: 'loaded', handle: fakeHandle(), applyVaultChangeBatch: vi.fn() });
+      const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
+
+      const { unmount } = render(<TauriVaultWatchBridge />);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(tauriMocks.listen).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(60_000);
+      window.dispatchEvent(new Event('focus'));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(tauriMocks.invoke).toHaveBeenCalledTimes(3);
+      expect(tauriMocks.listen).toHaveBeenCalledTimes(1);
+
+      visibility.mockReturnValue('hidden');
+      await vi.advanceTimersByTimeAsync(60_000);
+      visibility.mockReturnValue('visible');
+      unmount();
+      window.dispatchEvent(new Event('focus'));
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(tauriMocks.invoke).toHaveBeenCalledTimes(3);
+      visibility.mockRestore();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

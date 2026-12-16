@@ -1,5 +1,6 @@
 use std::collections::HashSet;
-use std::path::{Path, PathBuf};
+use std::fs;
+use std::path::{Component, Path, PathBuf};
 
 use confined_files::{ScanRoots, SourceRoot, now_nanoseconds};
 use hardened_git::{GitReadError, GitRunError, RepoPath};
@@ -34,6 +35,44 @@ pub struct PathLastChange {
 
 /// One walk over the history dates every wanted path, not one process per concept.
 pub(crate) const MAX_EVIDENCE_PATHS: usize = source_scan::MAX_DATED_PATHS;
+
+/// What a path below the repository is, learned without following a link.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum RepoEntry {
+    /// Anything that is neither a folder nor a link.
+    File,
+    Folder,
+    Gone,
+    /// A link, or a path through one. Where it leads may be outside the repository, so it is not
+    /// looked at and not called gone, as the MCP server's `change_of` answers.
+    Link,
+    /// The system refused, or a part is no plain name (a drive, on Windows).
+    Unread,
+}
+
+/// One `lstat` a part, as `stamp_change` in `vault/watch.rs` looks at a changed path.
+fn entry_at(repo_root: &Path, path: &RepoPath) -> RepoEntry {
+    let mut current = repo_root.to_path_buf();
+    let mut found = RepoEntry::Folder;
+    for part in path.as_str().split('/').map(Path::new) {
+        if found != RepoEntry::Folder {
+            return RepoEntry::Gone;
+        }
+        let plain = |part| matches!(part, Component::Normal(_) | Component::CurDir);
+        if !part.components().all(plain) {
+            return RepoEntry::Unread;
+        }
+        current.push(part);
+        found = match fs::symlink_metadata(&current).map(|facts| facts.file_type()) {
+            Ok(kind) if kind.is_symlink() => return RepoEntry::Link,
+            Ok(kind) if kind.is_dir() => RepoEntry::Folder,
+            Ok(_) => RepoEntry::File,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return RepoEntry::Gone,
+            Err(_) => return RepoEntry::Unread,
+        };
+    }
+    found
+}
 
 /// Where the paths of a page stand: the repository, and the vault's place in it.
 struct EvidencePlaces {
@@ -73,11 +112,11 @@ impl EvidencePlaces {
     }
 
     fn last_change(&self, path: &WantedPath, dated: Option<&DatingCommit>) -> PathLastChange {
-        let on_disk = self.repo_root.join(path.resolved.as_str());
+        let entry = entry_at(&self.repo_root, &path.resolved);
         PathLastChange {
             path: path.key.clone(),
-            exists: on_disk.exists(),
-            is_dir: on_disk.is_dir(),
+            exists: matches!(entry, RepoEntry::File | RepoEntry::Folder | RepoEntry::Link),
+            is_dir: entry == RepoEntry::Folder,
             last_changed_at: dated.map(|commit| commit.committed_at.clone()),
             last_commit: dated.map(|commit| commit.commit.as_str().to_string()),
         }
@@ -173,8 +212,8 @@ pub fn git_dates_since(
         repo_paths,
         seen_repo_paths,
     };
-    dates_since(&kept, &asked, &|repository, wanted| {
-        date_paths(repository, wanted, DATING_WINDOW_COMMITS)
+    dates_since(&kept, &asked, &|repository, from, wanted| {
+        date_paths(repository, Some(from), wanted, DATING_WINDOW_COMMITS)
     })
 }
 
@@ -269,23 +308,25 @@ impl<'a> WorkingFiles<'a> {
         }
     }
 
-    /// `gone` and `folder` are whole answers; a file's stamp is opaque, and `None` until the file is
+    /// `gone`, `folder` and `link` are whole answers; a file's stamp is opaque, and `None` until the file is
     /// two seconds old, because an equal stamp would prove nothing before that.
     fn stamp(&self, path: &RepoPath) -> Option<String> {
         self.stamp_at(path, now_nanoseconds())
     }
 
     fn stamp_at(&self, path: &RepoPath, taken_at: i128) -> Option<String> {
-        let parts: Vec<&str> = path.as_str().split('/').collect();
-        if let Some(stamp) = self.files.as_ref()?.repository_file_stamp(&parts) {
-            return stamp
-                .is_settled_at(taken_at)
-                .then(|| self.kept.opaque_stamp(stamp));
-        }
-        match std::fs::metadata(self.repo_root.join(path.as_str())) {
-            Ok(facts) if facts.is_dir() => Some("folder".to_string()),
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Some("gone".to_string()),
-            _ => None,
+        match entry_at(self.repo_root, path) {
+            RepoEntry::File => {
+                let parts: Vec<&str> = path.as_str().split('/').collect();
+                let stamp = self.files.as_ref()?.repository_file_stamp(&parts)?;
+                stamp
+                    .is_settled_at(taken_at)
+                    .then(|| self.kept.opaque_stamp(stamp))
+            }
+            RepoEntry::Folder => Some("folder".to_string()),
+            RepoEntry::Gone => Some("gone".to_string()),
+            RepoEntry::Link => Some("link".to_string()),
+            RepoEntry::Unread => None,
         }
     }
 }
@@ -299,12 +340,12 @@ fn last_changes(
 ) -> Result<Vec<Option<DatingCommit>>, String> {
     let repository = hardened_repository(repo_root);
     let undated = || vec![None; wanted.len()];
-    match repository.head() {
-        Ok(Some(_)) => {}
+    let head = match repository.head() {
+        Ok(Some(head)) => head,
         Ok(None) => return Ok(undated()),
         Err(error) => return unreadable(error, undated),
-    }
-    match date_paths(&repository, wanted, DATING_WINDOW_COMMITS) {
+    };
+    match date_paths(&repository, Some(&head), wanted, DATING_WINDOW_COMMITS) {
         Ok(dated) => Ok(dated),
         Err(error) => unreadable(error, undated),
     }

@@ -27,6 +27,13 @@ fn file_or_none(path: &Path) -> Result<Option<Vec<u8>>, GitReadError> {
     }
 }
 
+impl HistoryState {
+    /// The commit `HEAD` named, where a walk whose answer is kept under this state starts.
+    pub fn head(&self) -> &CommitId {
+        &self.head
+    }
+}
+
 impl Repository {
     /// The state of the history this repository can read, from two runs and two small files.
     /// Before the first commit `HEAD` names nothing and the answer is an error: no history was

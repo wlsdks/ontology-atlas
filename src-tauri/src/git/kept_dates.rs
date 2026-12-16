@@ -3,7 +3,8 @@
 //! Dating is one `git log` per 512 paths, over as many as 3,000 commits. It reads committed history
 //! only, so a date holds until [`HistoryState`] changes: the MCP server's rule
 //! (`crates/vault-validation/src/kept_history.rs`). Dates are kept per path and not per request,
-//! because the page asks for new paths alone. Nothing read while history moved is kept.
+//! because the page asks for new paths alone. A walk starts at the commit its state names and not at
+//! `HEAD`, which may move and come back; nothing read while any other part moved is kept.
 
 use std::collections::HashMap;
 use std::hash::{BuildHasher, RandomState};
@@ -29,7 +30,12 @@ const WALK_THREADS: usize = 4;
 
 /// One walk over history for at most [`MAX_DATED_PATHS`] paths, as `source_scan::date_paths` does it.
 pub(super) type Walk<'a> = &'a (
-        dyn Fn(&Repository, &[WantedPath]) -> Result<Vec<Option<DatingCommit>>, GitReadError> + Sync
+        dyn Fn(
+    &Repository,
+    &CommitId,
+    &[WantedPath],
+) -> Result<Vec<Option<DatingCommit>>, GitReadError>
+            + Sync
     );
 
 /// `None` is an answer: nothing in the window touched the path.
@@ -171,7 +177,7 @@ impl KeptDates {
             .filter(|(_, date)| date.is_none())
             .map(|(path, _)| path.clone())
             .collect();
-        let walked = walk_in_chunks(repository, &missing, walk)?;
+        let walked = walk_in_chunks(repository, state.head(), &missing, walk)?;
         if !missing.is_empty() && repository.history_state().ok().as_ref() != Some(&state) {
             return Ok(None);
         }
@@ -276,8 +282,8 @@ fn without_history(
     wanted: &[WantedPath],
     walk: Walk<'_>,
 ) -> Result<DatesUnder, GitReadError> {
-    let dates = if matches!(repository.head(), Ok(Some(_))) {
-        walk_in_chunks(repository, wanted, walk)?
+    let dates = if let Ok(Some(head)) = repository.head() {
+        walk_in_chunks(repository, &head, wanted, walk)?
             .into_iter()
             .map(|date| date.flatten().map(Arc::new))
             .collect()
@@ -294,6 +300,7 @@ fn without_history(
 /// finish is `None`; `Err` only when `git` cannot start.
 fn walk_in_chunks(
     repository: &Repository,
+    from: &CommitId,
     wanted: &[WantedPath],
     walk: Walk<'_>,
 ) -> Result<Vec<Option<Option<DatingCommit>>>, GitReadError> {
@@ -307,7 +314,7 @@ fn walk_in_chunks(
             let Some(chunk) = chunks.get(at) else {
                 return done;
             };
-            done.push((at, walk(repository, chunk)));
+            done.push((at, walk(repository, from, chunk)));
         }
     };
     let mut answers: Vec<(usize, Walked)> = std::thread::scope(|scope| {

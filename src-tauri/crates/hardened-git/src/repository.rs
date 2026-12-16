@@ -333,8 +333,12 @@ impl Repository {
     /// line, so their number and length cannot reach the command-line limit of a platform (32,767
     /// characters on Windows). Before the first commit git refuses, and the answer is a
     /// [`GitReadError::Failed`]; a caller asks only when `HEAD` names a commit.
+    ///
+    /// The walk starts at `from`. `None` is whatever `HEAD` names while `git` runs, so a caller that
+    /// keeps the answer under a [`crate::HistoryState`] passes that state's commit.
     pub fn touch_history(
         &self,
+        from: Option<&CommitId>,
         paths: &[RepoPath],
         max_commits: usize,
     ) -> Result<Vec<TouchedCommit>, GitReadError> {
@@ -351,7 +355,8 @@ impl Repository {
         .map(|arg| (*arg).to_string())
         .chain(std::iter::once(format!("--max-count={max_commits}")))
         .collect();
-        let mut input = String::from("--\n");
+        let mut input = from.map_or_else(String::new, |from| format!("{}\n", from.as_str()));
+        input.push_str("--\n");
         for path in paths {
             input.push_str(path.as_str());
             input.push('\n');
@@ -373,19 +378,21 @@ impl Repository {
 
     /// The newest `limit` commits that touched `path`, as commit and author time, newest first.
     /// Git refusing (no commit yet, a damaged repository) is an error, never an empty history.
+    /// `from` is where the walk starts, as in [`Self::touch_history`].
     pub fn file_commits(
         &self,
+        from: Option<&CommitId>,
         path: &RepoPath,
         limit: usize,
     ) -> Result<Vec<(CommitId, String)>, GitReadError> {
-        let args = [
+        let mut args = vec![
             "log".to_string(),
             format!("--max-count={limit}"),
             "--format=%H%x1f%aI".to_string(),
             "--no-renames".to_string(),
-            "--".to_string(),
-            path.as_str().to_string(),
         ];
+        args.extend(from.map(|from| from.as_str().to_string()));
+        args.extend(["--".to_string(), path.as_str().to_string()]);
         let output = self.succeeded(&args)?;
         Ok(output
             .stdout_text()

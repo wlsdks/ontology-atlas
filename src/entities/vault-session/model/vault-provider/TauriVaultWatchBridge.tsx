@@ -5,6 +5,9 @@ import { getTauriVaultRootPath } from "@/shared/lib/vault-folder/native-vault/ta
 import { parseVaultChangeBatch } from "@/shared/lib/vault-folder/vault-change-batch";
 import { useLocalVaultActions, useLocalVaultState } from "./local-vault-context";
 
+/** How often the watcher is asked for again; Rust answers with the one it has unless that one failed. */
+const RESTART_CHECK_MS = 60_000;
+
 /** Under Tauri, starts the Rust file watcher and hands each `vault-changed` batch to `applyVaultChangeBatch`, so the screen follows an agent's writes at the cost of the files that changed. The callback goes through a ref so a reload does not resubscribe; a batch for another root (a late event from the folder just left) is dropped. */
 export function TauriVaultWatchBridge() {
   const { status, handle } = useLocalVaultState("status", "handle");
@@ -20,10 +23,14 @@ export function TauriVaultWatchBridge() {
   useEffect(() => {
     if (status !== "loaded" || !rootPath) return;
     let cancelled = false;
+    let watched: string | null = null;
+    let listening = false;
     let unlisten: (() => void) | undefined;
-    void (async () => {
+    const start = async () => {
       try {
-        const watched = await invoke<string>("start_vault_watch", { rootPath });
+        watched = await invoke<string>("start_vault_watch", { rootPath });
+        if (cancelled || listening) return;
+        listening = true;
         const un = await listen<unknown>("vault-changed", (event) => {
           const batch = parseVaultChangeBatch(event.payload);
           const forThisFolder = batch.root === watched || (batch.rescan && batch.root === null);
@@ -34,9 +41,17 @@ export function TauriVaultWatchBridge() {
       } catch {
         /* The slow poll and focus checks still keep the folder current. */
       }
-    })();
+    };
+    const startAgain = () => {
+      if (document.visibilityState === "visible") void start();
+    };
+    void start();
+    window.addEventListener("focus", startAgain);
+    const timer = setInterval(startAgain, RESTART_CHECK_MS);
     return () => {
       cancelled = true;
+      window.removeEventListener("focus", startAgain);
+      clearInterval(timer);
       unlisten?.();
     };
   }, [status, rootPath]);
