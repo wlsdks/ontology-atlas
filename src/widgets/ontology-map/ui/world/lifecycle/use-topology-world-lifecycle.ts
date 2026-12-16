@@ -44,7 +44,7 @@ import { claimFlatGraphFolder, settleFlatGraph } from "../../../flat-graph/scene
 import { readFlatGraphTokens } from "../../../flat-graph/tokens";
 import { labelFontFamily } from "../../../render/labels";
 import type { FlatGraphTokens } from "../../../flat-graph/flat-graph-shapes";
-import { createDialPlacement, dialPlacementOf, setDialPlacement, type DialPlacementState } from "../../../dial/placement";
+import { createDialPlacement, dialPlacementLine, dialPlacementOf, setDialPlacement, type DialPlacementState } from "../../../dial/placement";
 import type { DialLabels, DialMemory, DialWorldInput } from "../../../dial/dial-shapes";
 
 interface Dependencies {
@@ -503,9 +503,12 @@ export function useTopologyWorldLifecycle({
         const dial = worldRef.current?.dial;
         if (!dial || placementStateRef.current === "settled")
             return;
-        setDialPlacement(dial, { ...dialPlacementOf(dial), progress: loadProgress });
-        lastActiveMsRef.current = performance.now();
-    }, [loadProgress, worldRef, lastActiveMsRef]);
+        const shown = dialPlacementOf(dial);
+        setDialPlacement(dial, { ...shown, progress: loadProgress });
+        // Only the reading line shows the count: a provisional map would repaint unchanged all read long.
+        if (dialPlacementLine(shown.state, shown.progress, dialLabels) !== dialPlacementLine(shown.state, loadProgress, dialLabels))
+            lastActiveMsRef.current = performance.now();
+    }, [loadProgress, worldRef, lastActiveMsRef, dialLabels]);
     useEffect(() => {
         if (!isWorldBuilding(worldRef)) applySource(dataSourceKey);
     }, [applySource, dataSourceKey, worldRef]);

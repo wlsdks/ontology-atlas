@@ -1,7 +1,7 @@
 import { act, renderHook } from "@testing-library/react";
 import { useState } from "react";
 import { beforeAll, describe, expect, it, vi } from "vitest";
-import type { DialMemory } from "../../../dial/dial-shapes";
+import type { DialLabels, DialMemory } from "../../../dial/dial-shapes";
 import { isTierAssembling } from "../../../morph/tier-assembly";
 import type { FlatRingMemoryStore } from "../../loop/topology-loop-contract";
 import type { TopologyWorld } from "../topology-world";
@@ -19,6 +19,8 @@ const builds = vi.hoisted(() => ({
   laidOut: new Set<unknown>(),
   pending: [] as (() => void)[],
   dialInputs: [] as unknown[],
+  /** The dial model each build places, when a test reads a folder through the placement. */
+  dialModel: null as unknown,
 }));
 const MAP_TOKENS = vi.hoisted(() => ({
   hysteresisPx: 4, cameraSpringAngFreqTransition: 1, overviewEntryRatio: 0.9,
@@ -30,8 +32,9 @@ vi.mock("../../../flat-graph/tokens", () => ({ readFlatGraphTokens: () => ({ pai
 vi.mock("../../../dial/tokens", () => ({ readDialTokens: () => ({}) }));
 vi.mock("../topology-world", async (original) => ({
   ...(await original<typeof import("../topology-world")>()),
-  buildTopologyWorldSteps: function* (nodes: unknown, _edges: unknown, _tokens: unknown, _expand: unknown, dialInput: unknown, _place: unknown, source: (request: unknown) => Promise<unknown>) {
+  buildTopologyWorldSteps: function* (nodes: unknown, _edges: unknown, _tokens: unknown, _expand: unknown, dialInput: unknown, place: (model: unknown) => unknown, source: (request: unknown) => Promise<unknown>) {
     builds.dialInputs.push(dialInput);
+    if (builds.dialModel !== null) place(builds.dialModel);
     yield;
     if (builds.laidOut.has(nodes)) yield source({});
     return builds.worlds.get(nodes);
@@ -333,5 +336,42 @@ describe("useTopologyWorldLifecycle when the Flat layout gives no settled pictur
     expect(worldRef.current).toBeNull();
     expect(hook.result.current?.code).toBe("cancelled");
     hook.unmount();
+  });
+});
+
+describe("useTopologyWorldLifecycle while a large folder is still read", () => {
+  const TOTAL = 50_000;
+  const BATCHES = 9;
+  const LABELS = { reading: (read: number, total: number) => `${read} of ${total}`, settling: () => "settling" } as unknown as DialLabels;
+
+  /** Draws the folder's first part, then reports `BATCHES` progress counts; returns how many woke the map. */
+  function wakesWhileReading(placingTierRead: boolean) {
+    const nodes: never[] = [];
+    builds.worlds.set(nodes, worldOf({ ring: "reading" } as unknown as DialMemory));
+    builds.dialModel = { domains: [], dependents: new Map() };
+    const worldRef = ref<TopologyWorld | null>(null);
+    const fixed = fixedRefs(worldRef);
+    const hook = renderHook((live: { loadProgress: { read: number; total: number } }) => {
+      useTopologyWorldLifecycle({ ...fixed, ...live, nodes, edges: [], dataSourceKey: "lifecycle-reading-folder", flatRingMemory: storeOf(), arrivingDocuments: TOTAL, placingTierRead, dialLabels: LABELS } as unknown as Parameters<typeof useTopologyWorldLifecycle>[0]);
+    }, { initialProps: { loadProgress: { read: 0, total: TOTAL } } });
+    turn();
+    builds.dialModel = null;
+    expect(worldRef.current?.dial).toBeTruthy();
+    let wakes = 0;
+    for (let batch = 1; batch <= BATCHES; batch += 1) {
+      fixed.lastActiveMsRef.current = -1;
+      hook.rerender({ loadProgress: { read: (batch * TOTAL) / (BATCHES + 1), total: TOTAL } });
+      if (fixed.lastActiveMsRef.current !== -1) wakes += 1;
+    }
+    hook.unmount();
+    return wakes;
+  }
+
+  it("draws no frame for a read count the provisional map does not show", () => {
+    expect(wakesWhileReading(true)).toBe(0);
+  });
+
+  it("redraws the reading line for every count it shows", () => {
+    expect(wakesWhileReading(false)).toBe(BATCHES);
   });
 });
