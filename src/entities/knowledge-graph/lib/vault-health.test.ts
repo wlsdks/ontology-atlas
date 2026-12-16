@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { watchDocumentReads } from '../../../../tests/helpers/watch-document-reads';
 import { computeVaultHealth, type VaultHealthDoc } from './vault-health';
 
 function mutuallyDependent(size: number): VaultHealthDoc[] {
@@ -69,5 +70,49 @@ describe('computeVaultHealth domain containment', () => {
     expect(missingContainment).toEqual([]);
     expect(summary.relationRecommendations).toBe(0);
     expect(summary.nodes).toBe(10_001);
+  });
+});
+
+describe('computeVaultHealth after an edit', () => {
+  const concept = (at: number, over: Record<string, unknown> = {}): VaultHealthDoc => ({
+    slug: `capabilities/c${at}`,
+    frontmatter: { kind: 'capability', title: `C${at}`, depends_on: [`capabilities/c${at + 1}`], ...over },
+  });
+  const folderOf = (count: number) => Array.from({ length: count }, (_, at) => concept(at));
+  const AT = 10;
+
+  it.each([200, 2000])('reads one document after one edit of a folder of %i files', (count) => {
+    const { watched, documentsRead } = watchDocumentReads();
+    const docs = folderOf(count).map(watched);
+    computeVaultHealth(docs);
+    expect(documentsRead()).toBe(count);
+
+    const next = docs.with(AT, watched(concept(AT, { depends_on: ['capabilities/c0'] })));
+    const health = computeVaultHealth(next);
+    expect(documentsRead()).toBe(1);
+    expect(health).toEqual(computeVaultHealth(structuredClone(folderOf(count).with(AT, concept(AT, { depends_on: ['capabilities/c0'] })))));
+  });
+
+  it('gives the last answer back when an edit changed nothing health reads', () => {
+    const docs = folderOf(30);
+    const before = computeVaultHealth(docs);
+    expect(computeVaultHealth(docs.with(AT, concept(AT, { title: 'Renamed', summary: 'New' })))).toBe(before);
+  });
+
+  const recommended = (over: Record<string, unknown> = {}) => concept(AT, { domain: 'capabilities/c3', ...over });
+  it.each<[string, VaultHealthDoc]>([
+    ['a relation', recommended({ depends_on: ['capabilities/gone'] })],
+    ['the kind', recommended({ kind: 'domain' })],
+    ['the kind line, now blank', recommended({ kind: '' })],
+    ['the slug line', recommended({ slug: 'c11' })],
+    ['the domain', recommended({ domain: 'capabilities/c4' })],
+    ['the file name', { ...recommended(), slug: 'capabilities/renamed' }],
+    ['an unreadable line', { ...recommended(), diagnostics: [{ code: 'malformed-frontmatter-line' }] }],
+  ])('computes again when an edit changed %s', (_what, edited) => {
+    const docs = folderOf(30).with(AT, recommended());
+    const before = computeVaultHealth(docs);
+    const after = computeVaultHealth(docs.with(AT, edited));
+    expect(after).not.toEqual(before);
+    expect(after).toEqual(computeVaultHealth(structuredClone(docs.with(AT, edited))));
   });
 });

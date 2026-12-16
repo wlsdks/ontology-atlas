@@ -464,40 +464,54 @@ export interface VaultValidationSummary {
   issuesBySlug: Array<{ slug: string; issues: VaultDocumentIssue[] }>;
 }
 
-export function summarizeVaultValidation(
-  items: ReadonlyArray<{
-    slug: string;
-    frontmatter: Record<string, unknown>;
-    /** What the parser could not read in this document, straight from the manifest it built. */
-    diagnostics?: ReadonlyArray<{ code: string; message: string }>;
-  }>,
+export interface VaultValidationItem {
+  slug: string;
+  frontmatter: Record<string, unknown>;
+  /** What the parser could not read in this document, straight from the manifest it built. */
+  diagnostics?: ReadonlyArray<{ code: string; message: string }>;
+}
+
+/** What one document says by itself, without the rest of the folder. */
+export interface VaultDocumentJudgement {
+  issues: VaultDocumentIssue[];
+  /** The valid identities it claims, its own and the merged ones, each once. */
+  identities: readonly string[];
+}
+
+export function judgeVaultDocument(item: VaultValidationItem): VaultDocumentJudgement {
+  const uid = item.frontmatter.uid;
+  const merged = item.frontmatter.merged_uids;
+  const claimed = [uid, ...(Array.isArray(merged) ? merged : [])];
+  return {
+    issues: validateVaultDocFrontmatter(item.frontmatter, item.diagnostics).issues,
+    identities: [...new Set(claimed.filter((value): value is string => typeof value === "string" && NODE_UID_RE.test(value)))],
+  };
+}
+
+/**
+ * O(documents + issues) beside the judgements, which `judge` may remember: they are read, never
+ * changed. Only an identity two documents claim is looked for across the folder.
+ */
+export function summarizeVaultValidation<Item extends VaultValidationItem>(
+  items: readonly Item[],
+  judge: (item: Item) => VaultDocumentJudgement = judgeVaultDocument,
 ): VaultValidationSummary {
   let errorCount = 0;
   let warningCount = 0;
   const issuesBySlug: VaultValidationSummary["issuesBySlug"] = [];
-  for (const item of items) {
-    const report = validateVaultDocFrontmatter(item.frontmatter, item.diagnostics);
-    if (report.issues.length === 0) continue;
-    issuesBySlug.push({ slug: item.slug, issues: report.issues });
-    for (const issue of report.issues) {
-      if (issue.severity === "error") errorCount += 1;
-      else warningCount += 1;
-    }
-  }
   const claims = new Map<string, string[]>();
   for (const item of items) {
-    const uid = item.frontmatter.uid;
-    const merged = item.frontmatter.merged_uids;
-    const values = [
-      ...(typeof uid === "string" && NODE_UID_RE.test(uid) ? [uid] : []),
-      ...(Array.isArray(merged)
-        ? merged.filter((value): value is string => typeof value === "string" && NODE_UID_RE.test(value))
-        : []),
-    ];
-    for (const value of new Set(values)) {
-      const owners = claims.get(value) ?? [];
-      owners.push(item.slug);
-      claims.set(value, owners);
+    const { issues, identities } = judge(item);
+    for (const identity of identities) {
+      const owners = claims.get(identity);
+      if (owners) owners.push(item.slug);
+      else claims.set(identity, [item.slug]);
+    }
+    if (issues.length === 0) continue;
+    issuesBySlug.push({ slug: item.slug, issues });
+    for (const issue of issues) {
+      if (issue.severity === "error") errorCount += 1;
+      else warningCount += 1;
     }
   }
   let firstIssueBySlug: Map<string, (typeof issuesBySlug)[number]> | null = null;
@@ -516,7 +530,7 @@ export function summarizeVaultValidation(
         message: `UID ${uid}를 다른 노드도 정체성으로 주장합니다 (${owners.filter((owner) => owner !== slug).join(", ")}).`,
       };
       const existing = firstIssueBySlug.get(slug);
-      if (existing) existing.issues.push(issue);
+      if (existing) existing.issues = [...existing.issues, issue];
       else {
         const row = { slug, issues: [issue] };
         issuesBySlug.push(row);

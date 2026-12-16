@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { expect, it } from 'vitest';
-import { deriveOntologyFromVault, type VaultManifest, type VaultOntologyDerivation } from '@/entities/docs-vault';
+import { deriveOntologyFromVault, vaultValidationSummary, type VaultManifest, type VaultOntologyDerivation } from '@/entities/docs-vault';
 import { applyVaultChanges } from '@/entities/docs-vault/lib/local-manifest/apply-vault-changes';
 import { buildLocalManifestWithEntries } from '@/entities/docs-vault/lib/local-manifest/build-local-manifest';
 import { computeAdaptiveRecentChanges, computeVaultHealth, type KnowledgeProjectInsight } from '@/entities/knowledge-graph';
@@ -9,7 +9,6 @@ import { derivationToInsight } from '@/features/vault-ontology/model/use-ontolog
 import { manifestToConceptFacts } from '@/features/vault-ontology/model/use-vault-concept-facts';
 import { manifestToFreshnessIndex } from '@/features/vault-ontology/model/use-vault-doc-freshness';
 import { encodeOpenVaultSnapshot } from '@/shared/lib/open-vault/encode-snapshot';
-import { summarizeVaultValidation } from '@/shared/lib/vault-document/validate-vault-document';
 import { vaultValidationCounts } from '@/widgets/app-settings-menu/model/vault-validation-counts';
 import { editOf, EDIT_KINDS, summaryOf } from '../../../../scripts/perf/lib/edit-walk.mjs';
 import { scaleVaultFiles } from '../../../../scripts/perf/lib/vaults.mjs';
@@ -48,7 +47,7 @@ function followSave(manifest: VaultManifest, nowMs: number, took: Took): Screens
   };
   const graph = timed('4 relation graph', () => deriveOntologyFromVault(manifest));
   const insight = timed('5 graph for the screens', () => derivationToInsight(graph, 'en'));
-  timed('8 validation, map row', () => summarizeVaultValidation(manifest.docs));
+  timed('8 validation, map row', () => vaultValidationSummary(manifest));
   timed('8 validation, Settings count', () => vaultValidationCounts(manifest));
   timed('9 health', () => computeVaultHealth(manifest.docs));
   const dates = timed('10 file dates', () => manifestToFreshnessIndex(manifest));
