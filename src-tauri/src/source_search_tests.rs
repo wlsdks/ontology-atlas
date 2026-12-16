@@ -389,6 +389,9 @@ fn source_search_keeps_a_settled_file_and_never_answers_from_a_version_that_chan
     drop(reading);
     drop(held);
 
+    // `settle` only moves the test's clock, so the file is still younger than one tick of the
+    // Windows clock, in which a rewrite keeps the change time the stamp compares.
+    std::thread::sleep(std::time::Duration::from_millis(50));
     // The same length, and its old modification time put back.
     let file = File::options()
         .write(true)

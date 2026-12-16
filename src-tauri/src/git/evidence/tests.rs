@@ -441,7 +441,8 @@ mod since {
         page.assert_equals_a_cold_read("a graft file");
         std::fs::remove_file(scratch.work.join(".git/info/grafts")).unwrap();
 
-        let folder = TestFolder::canonical("since-shallow");
+        // Not `canonical`: Git for Windows creates no folder under a `\\?\` path.
+        let folder = TestFolder::new("since-shallow");
         let origin = format!("file://{}", scratch.work.to_string_lossy());
         let clone = folder.join("clone");
         scratch.git(&[
