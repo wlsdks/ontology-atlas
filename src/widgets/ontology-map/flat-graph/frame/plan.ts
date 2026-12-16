@@ -40,6 +40,11 @@ function measureTextOf(model: DialModel): MeasureText {
   return measure;
 }
 
+/** Drops a model's measured widths: its names changed, or a face arrived that they were not measured in. */
+export function forgetMeasuredNames(model: DialModel): void {
+  measureByModel.delete(model);
+}
+
 const selectionRing: Ring = { x: 0, y: 0, r: 0, alpha: 0, ink: "" };
 const agentRing: Ring = { x: 0, y: 0, r: 0, alpha: 1, ink: "" };
 

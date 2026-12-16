@@ -359,6 +359,8 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
     lastActiveMsRef,
     simRef,
     nodeDragRef,
+    pointerMachineRef,
+    realmDataRef,
     heatRef,
     dragAffectedSetRef,
     dragStartPosRef,

@@ -30,6 +30,9 @@ import {
   overviewFitTokens
 } from "../../camera/topology-overview-fit";
 import type { NodeDragState } from "../../input/topology-pointer-types";
+import type { PointerMachineState } from "@/shared/lib/map-canvas/pointer/pointer-state-machine";
+import { applyWorldPatch, carryNames, forgetDrawnNames, planWorldPatch } from "../assembly/patch-world";
+import type { RealmRuntimeData } from "../realm/topology-realm-runtime";
 import { readOntologyMapTokensOrNull } from "../../../tokens/topology-read-tokens";
 import { buildTopologyWorldSteps, type TopologyWorld } from "../topology-world";
 import { dialOverviewFit } from "../framing/dial-world-framing";
@@ -75,6 +78,8 @@ interface Dependencies {
   lastActiveMsRef: RefObject<number>;
   simRef: RefObject<ForceSimulation | null>;
   nodeDragRef: RefObject<NodeDragState | null>;
+  pointerMachineRef: RefObject<PointerMachineState>;
+  realmDataRef: RefObject<RealmRuntimeData | null>;
   heatRef: RefObject<number>;
   dragAffectedSetRef: RefObject<{ draggedId: string; oneHop: ReadonlySet<string>; twoHop: ReadonlySet<string>; } | null>;
   dragStartPosRef: RefObject<{ x: number; y: number; } | null>;
@@ -100,6 +105,9 @@ interface Dependencies {
 }
 
 const SIM_AFTER_ASSEMBLY_MS = 400;
+
+/** World units a concept may stand off its place and still rest there, as `dialReleaseHoming` reads a release. */
+const RESTS_HOME_WITHIN = 0.5;
 
 /**
  * The codes a layout that gave no picture rejects with (`flat-layout-client.ts`); `cancelled` is
@@ -131,6 +139,8 @@ interface DrawnWorld {
   arrangeAttempt: number;
   held: number;
   outcome: FlatLayoutReply["outcome"];
+  /** Names were written into it that its layout kept no room for, so only a whole build may follow. */
+  unfitted: boolean;
 }
 
 function dialWorldInput(labels: DialLabels | null, memory: DialMemory | null, areaOf: GraphArea): DialWorldInput | null {
@@ -169,6 +179,8 @@ export function useTopologyWorldLifecycle({
   lastActiveMsRef,
   simRef,
   nodeDragRef,
+  pointerMachineRef,
+  realmDataRef,
   heatRef,
   dragAffectedSetRef,
   dragStartPosRef,
@@ -211,6 +223,8 @@ export function useTopologyWorldLifecycle({
   }, [simRef, worldRef]);
   const provisionalMemoryRef = useRef<DialMemory | null>(null);
   const drawnRef = useRef<DrawnWorld | null>(null);
+  /** Names were written into the drawn world and no face has finished loading since. */
+  const namesAwaitFaceRef = useRef(false);
 
   const rescueCameraIfEverythingOffscreen = useCallback((tokens: OntologyMapTokens) => {
     const world = worldRef.current;
@@ -301,6 +315,25 @@ export function useTopologyWorldLifecycle({
     const { width, height } = viewportRef.current;
     if (userDrivenCameraRef.current || width <= 0 || height <= 0) return false;
     return sameCameraTarget(cameraTargetRef.current, overviewFitOf(world, tokens, width, height).target);
+  };
+
+  /**
+   * Springs every concept the hand left away from its place from there to its place in `world`, as a
+   * release without a new map does, one already springing at its own speed; the others stand where the new map puts them.
+   */
+  const easeFromHand = (previousWorld: TopologyWorld, world: TopologyWorld, tokens: OntologyMapTokens, inFlight: ReadonlyMap<string, HomeSpringState>) => {
+    const springs = new Map<string, HomeSpringState>();
+    for (const node of world.nodes) {
+      const before = previousWorld.nodeById.get(node.id);
+      if (!before || Math.hypot(before.x - before.homeX, before.y - before.homeY) <= RESTS_HOME_WITHIN) continue;
+      springs.set(node.id, inFlight.get(node.id) ?? createHomeSpring(before.x, before.y));
+      node.x = before.x;
+      node.y = before.y;
+    }
+    if (springs.size === 0) return;
+    recomputeWorldGeometry(world, tokens);
+    homeSpringsRef.current = springs;
+    homingActiveRef.current = true;
   };
 
   /** Concepts replaced the fitted ones while no source was named; the source named next is theirs and owes them the opening fit. */
@@ -413,16 +446,41 @@ export function useTopologyWorldLifecycle({
       simTask = setTimeout(buildPendingSim, SIM_AFTER_ASSEMBLY_MS);
       return () => clearTimeout(simTask);
     }
-    const swapIn = (world: TopologyWorld) => {
+    // The same concepts joined the same way: the drawn world takes the new names and flags where it
+    // stands, so nothing glides, the camera rests and a node in the hand stays in it. Whatever this
+    // cannot prove, another folder, an open branch's names or a map not settled yet, is built whole.
+    if (!arriving && !arrivingRef.current && drawn && drawn.world === worldRef.current && placementStateRef.current === "settled"
+      && drawn.held === 0 && drawn.outcome === "settled" && !drawn.unfitted && drawn.structure === expand.structure
+      && drawn.labels === dialLabels && drawn.arrangeAttempt === arrangeAttempt && appliedKeyRef.current === dataSourceKey) {
+      const patch = planWorldPatch(drawn.world, drawn, { nodes, edges });
+      if (patch && !(patch.renamed && realmDataRef.current !== null)) {
+        applyWorldPatch(drawn.world, { nodes, edges }, patch);
+        if (patch.renamed) namesAwaitFaceRef.current = true;
+        drawnRef.current = { ...drawn, nodes, edges };
+        reportFailure(null);
+        lastActiveMsRef.current = performance.now();
+        simTask = setTimeout(buildPendingSim, SIM_AFTER_ASSEMBLY_MS);
+        return () => clearTimeout(simTask);
+      }
+    }
+    /** The world on screen stays for now: its concepts still take their new names. */
+    const nameDrawnWorld = () => {
+      const shown = drawnRef.current;
+      if (!shown || shown.world !== worldRef.current) return;
+      const named = carryNames(shown.world, realmDataRef.current?.dial, shown.nodes, nodes);
+      if (!named) return;
+      drawnRef.current = { ...shown, nodes: named, unfitted: true };
+      namesAwaitFaceRef.current = true;
+      lastActiveMsRef.current = performance.now();
+    };
+    const swapIn = (world: TopologyWorld, fromHand: boolean) => {
       markWorldBuilding(worldRef, false);
-      // A seeded picture is drawn only where no map was drawn yet, so the screen is never empty.
-      reportFailure(outcome === "seeded" ? { code: SEEDED_CODE, arrangeAgain } : null);
-      if (outcome === "seeded" && worldRef.current !== null) return;
       const glidingFromArrival = arrivalGlideRef.current && homingActiveRef.current;
+      const leftByHand = fromHand || homingActiveRef.current;
       const firstPlacement = world.dial != null && placementStateRef.current === "reading" && placed.state !== "reading";
       placementStateRef.current = placed.state;
       if (world.dial) applyPlacement(world.dial);
-      drawnRef.current = { world, nodes, edges, structure: expand.structure, labels: dialLabels, arrangeAttempt, held: placed.held, outcome };
+      drawnRef.current = { world, nodes, edges, structure: expand.structure, labels: dialLabels, arrangeAttempt, held: placed.held, outcome, unfitted: false };
       const previousWorld = worldRef.current;
       // The open folder's world is rebuilt as its files change, an agent's writes among them; a camera
       // still on the old overview follows to the new one, or a grown map spills past the free map.
@@ -464,7 +522,8 @@ export function useTopologyWorldLifecycle({
       dragAffectedSetRef.current = null;
       dragStartPosRef.current = null;
       dragTugOffsetsRef.current.clear();
-      homeSpringsRef.current.clear();
+      const inFlight = homeSpringsRef.current;
+      homeSpringsRef.current = new Map();
       homingActiveRef.current = false;
       homeTargetOverrideRef.current = null;
       previousPinnedNodeIdRef.current = null;
@@ -498,11 +557,44 @@ export function useTopologyWorldLifecycle({
         aimOverview(world, tokens, false);
         cameraAngularFreqRef.current = tokens.cameraSpringAngFreqTransition;
       }
+      if (leftByHand && !grew && !armAssembly && previousWorld && realmDataRef.current === null) easeFromHand(previousWorld, world, tokens, inFlight);
       trySnapInitialCamera(tokens);
       lastActiveMsRef.current = performance.now();
       const namedSince = latest.current.dataSourceKey;
       if (namedSince !== appliedKeyRef.current) latest.current.applySource(namedSince);
       announceWorldSwap(worldRef);
+    };
+    const inHand = () => nodeDragRef.current !== null || pointerMachineRef.current.pressedNodeId !== null;
+    let releaseWatch = 0;
+    /**
+     * Swaps the finished world in, once the person lets go of the node they hold. Until then it waits,
+     * still counted as building; a newer graph replaces it, since this effect's cleanup drops it.
+     */
+    const land = (world: TopologyWorld) => {
+      // A seeded picture is drawn only where no map was drawn yet, so the screen is never empty.
+      reportFailure(outcome === "seeded" ? { code: SEEDED_CODE, arrangeAgain } : null);
+      if (outcome === "seeded" && worldRef.current !== null) {
+        markWorldBuilding(worldRef, false);
+        nameDrawnWorld();
+        return;
+      }
+      if (!inHand()) {
+        swapIn(world, false);
+        return;
+      }
+      nameDrawnWorld();
+      const look = () => {
+        if (inHand()) {
+          releaseWatch = requestAnimationFrame(look);
+          return;
+        }
+        try {
+          swapIn(world, true);
+        } catch (error) {
+          fail(error);
+        }
+      };
+      releaseWatch = requestAnimationFrame(look);
     };
     // The previous world stays drawn until this build swaps in; a newer input cancels it first.
     markWorldBuilding(worldRef, true);
@@ -513,6 +605,7 @@ export function useTopologyWorldLifecycle({
       if (code === OUTDATED_CODE) return;
       if (code !== null && LAYOUT_FAILURE_CODES.has(code)) {
         reportFailure({ code, arrangeAgain });
+        nameDrawnWorld();
         return;
       }
       setBuildFailure(() => {
@@ -520,10 +613,11 @@ export function useTopologyWorldLifecycle({
       });
     };
     const steps = buildTopologyWorldSteps(live.nodes, live.edges, tokens, expand.structure, dialWorldInput(dialLabels, provisionalMemoryRef.current ?? stored, graphArea), placeDial, recordingSource);
-    const cancel = runStepsSliced(steps, swapIn, fail);
+    const cancel = runStepsSliced(steps, land, fail);
     return () => {
       markWorldBuilding(worldRef, false);
       cancel();
+      cancelAnimationFrame(releaseWatch);
       clearTimeout(simTask);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- Only graph and placement inputs and Arrange again rebuild the world; commands and progress have separate effects.
@@ -560,5 +654,18 @@ export function useTopologyWorldLifecycle({
             window.removeEventListener("keydown", settle, { capture: true });
         };
     }, [buildPendingSim, containerRef, worldRef]);
+    useEffect(() => {
+        const faces = document.fonts;
+        if (!faces?.addEventListener) return;
+        // A new name can bring characters whose face loads after it was measured.
+        const measureAgain = () => {
+            if (!namesAwaitFaceRef.current || !worldRef.current) return;
+            namesAwaitFaceRef.current = false;
+            forgetDrawnNames(worldRef.current);
+            lastActiveMsRef.current = performance.now();
+        };
+        faces.addEventListener("loadingdone", measureAgain);
+        return () => faces.removeEventListener("loadingdone", measureAgain);
+    }, [lastActiveMsRef, worldRef]);
     return { rescueCameraIfEverythingOffscreen, trySnapInitialCamera };
 }
