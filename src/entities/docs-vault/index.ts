@@ -84,5 +84,6 @@ export type {
   ReferrerListKept,
   ReferrerListMove,
 } from './lib/authoring/rename-ref-rewrites';
+export { vaultValidationSummary } from './lib/vault-validation-summary';
 export { buildReviewQueue, reviewCurrentness, reviewDigest } from './lib/review';
 export type { ReviewQueueRow } from './lib/review';

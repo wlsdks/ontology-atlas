@@ -1,12 +1,11 @@
 import { isDeepStrictEqual } from 'node:util';
 import { describe, expect, it } from 'vitest';
-import { deriveOntologyFromVault, deriveProjectsFromVault, type VaultManifest } from '@/entities/docs-vault';
+import { deriveOntologyFromVault, deriveProjectsFromVault, vaultValidationSummary, type VaultManifest } from '@/entities/docs-vault';
 import { computeAdaptiveRecentChanges, computeOntologyChangeset, computeVaultHealth } from '@/entities/knowledge-graph';
 import { snapshotOntology, type OntologySnapshot } from '@/entities/knowledge-graph/lib/ontology-tree/changes/ontology-changeset';
 import { derivationToInsight } from '@/features/vault-ontology/model/use-ontology-insight';
 import { manifestToConceptFacts } from '@/features/vault-ontology/model/use-vault-concept-facts';
 import { manifestToFreshnessIndex } from '@/features/vault-ontology/model/use-vault-doc-freshness';
-import { summarizeVaultValidation } from '@/shared/lib/vault-document/validate-vault-document';
 import { vaultValidationCounts } from '@/widgets/app-settings-menu/model/vault-validation-counts';
 import { followVaultEdits, VAULT_EDIT_OPERATIONS } from '../../../../tests/helpers/vault-edit-sequence';
 import { buildOntologyMapGraph } from '../lib/map-canvas/map-adapter';
@@ -34,7 +33,7 @@ function derivedFrom(manifest: VaultManifest, baseline: Baseline, nowMs: number)
     graph,
     screenGraph,
     projects: deriveProjectsFromVault(manifest),
-    validation: summarizeVaultValidation(manifest.docs),
+    validation: vaultValidationSummary(manifest),
     validationCounts: vaultValidationCounts(manifest),
     health: computeVaultHealth(manifest.docs),
     conceptFacts: manifestToConceptFacts(manifest),
