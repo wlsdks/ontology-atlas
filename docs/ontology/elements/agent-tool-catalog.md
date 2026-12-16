@@ -15,7 +15,7 @@ The tools the app hands its own API-key agent: the bundled MCP server's construc
 A tool off that list, or a folder that is not a granted vault, is refused before any server process starts (`src-tauri/src/vault_agent_tools.rs:L418-L446`).
 
 ## Includes
-- The app's allowlist and its one server per conversation, with a cleared environment and replies cut at 6,000 characters.
+- The app's allowlist and its one server per conversation, with a cleared environment and replies cut at 6,000 characters, or at 55,152 when one carries a `revision`; a reply still cut loses its revisions.
 - The app's turn, which lists these tools to the model and calls them for it (`src-tauri/src/llm/agent_turn/server_tools.rs`); the page only answers each gate and applies a held write by its id.
 - The remembered replies the sent log names.
 

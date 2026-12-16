@@ -251,7 +251,10 @@ others verify.
 
 - Merge takes `expected_into_revision` and answers `fromRevision`, and `intoRevision` only when
   `expected_into_revision` matched.
-- Rename takes `expected_target_revision` and answers `targetRevision`.
+- Rename takes `expected_target_revision` and answers `targetRevision`. With `overwrite` the file
+  then holds the source's text, so `targetRevision` is answered only when the source's
+  `expected_revision` was also sent and matched: a token never certifies text its caller did not
+  read.
 
 **Who hands out a revision.** Only answers that show the text it certifies:
 
@@ -653,3 +656,6 @@ None. The version follows the 2.x precedent, and each choice above says how to r
   - Dry-run tokens follow the token rule: merge beside `capturedFrom`, delete beside a `captured`
     R2 adds, rename none; `intoRevision` only after a matched into guard.
   - The `error.rs` contract change is decision 13cd18ec.
+- 2026-12-16: `targetRevision` after an overwrite needs the source's matched guard too. The target's
+  guard says nothing about the text that replaces it, and a token answered for it would let the next
+  write erase an edit to the source that nobody read.
