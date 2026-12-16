@@ -813,4 +813,23 @@ fn a_why_longer_than_three_hundred_characters_is_refused() {
         Some(&Value::Bool(true)),
         "{kept}"
     );
+    vault.plant(
+        "capabilities/c.md",
+        &capability(
+            "99999999-9999-4999-8999-999999999999",
+            "capabilities/c",
+            "c\n",
+        ),
+    );
+    let related = vault.file("capabilities/a.md");
+    let replacement = |why: &str| {
+        format!(
+            r#"{{"from":"capabilities/a","to":"capabilities/b","type":"relates","confirm":true,"replaceWith":{{"to":"capabilities/c","type":"relates","why":"{why}"}}}}"#
+        )
+    };
+    let refused = vault.call("remove_relation", &replacement(&"é".repeat(301)));
+    assert_eq!(refused["errorCode"], "invalid_arguments", "{refused}");
+    assert_eq!(vault.file("capabilities/a.md"), related);
+    let replaced = vault.call("remove_relation", &replacement(&"é".repeat(300)));
+    assert_eq!(replaced["changed"], true, "{replaced}");
 }
