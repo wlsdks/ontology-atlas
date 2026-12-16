@@ -53,7 +53,7 @@
     "briefAskCopyError": "コピーに失敗しました：もう一度お試しください",
     "briefAskOpen": "エージェントに任せる",
     "briefAskAgent": "ここでエージェントを開き、マップを読んで概要を4つのセクションに書き直します。ファイルに書き込む前に確認があり、結果はWikiで確認できます。",
-    "briefPrompt": "{slug}の概要を整理してください。まずget_concepts(slugs: [\"{slug}\"], body: \"full\")とquery_ontology('{'operation: \"project_map\", project: \"{slug}\"'}')でマップを読み、ドメイン・ケイパビリティ・要素の文書で根拠を確認してください。そのうえで、{doc}の本文を4つの## 見出しで書き直してください。1) 何をするか（2〜3文）、2) 作業の流れ（番号付きリスト。各ステップに関わるドメインを[[domains/…]]のWikiリンクで示す）、3) 偏っているところ（箇条書き：ケイパビリティが要素より多い箇所とその逆）、4) 次に見る場所（箇条書き。それぞれ根拠となる文書へのWikiリンクを付ける）。マップが裏づけていないことは書かないでください。書き込む前に、get_conceptsのmtimeをexpected_mtimeとして渡し、patch_conceptで本文だけを変更してください。結果はWikiで確認します。",
+    "briefPrompt": "{slug}の概要を整理してください。まずget_concepts(slugs: [\"{slug}\"], body: \"full\")とquery_ontology('{'operation: \"project_map\", project: \"{slug}\"'}')でマップを読み、ドメイン・ケイパビリティ・要素の文書で根拠を確認してください。そのうえで、{doc}の本文を4つの## 見出しで書き直してください。1) 何をするか（2〜3文）、2) 作業の流れ（番号付きリスト。各ステップに関わるドメインを[[domains/…]]のWikiリンクで示す）、3) 偏っているところ（箇条書き：ケイパビリティが要素より多い箇所とその逆）、4) 次に見る場所（箇条書き。それぞれ根拠となる文書へのWikiリンクを付ける）。マップが裏づけていないことは書かないでください。書き込むときは、get_conceptsで受け取ったrevisionをexpected_revisionに指定し、patch_conceptで本文だけを変更してください。結果はWikiで確認します。",
     "connectedTitle": "つながるプロジェクト",
     "handoffTitle": "AIで続ける",
     "handoffDesc": "コピーしたテキストをClaudeやCursorなどのAIツールに貼り付けると、このプロジェクトのマップを引き継いで、ここから続けられます。",
