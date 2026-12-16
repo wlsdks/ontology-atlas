@@ -27,7 +27,9 @@
  *
  * On a push or a manual run, an earlier run of the same tree that passed every job this plan
  * would run (`scripts/desktop/find-passing-run-of-tree.mjs`) is reused and nothing runs.
- * Prints `key=value` lines and appends them to `$GITHUB_OUTPUT` when that is set.
+ * Prints `key=value` lines and appends them to `$GITHUB_OUTPUT` when that is set. Inside Actions
+ * it also names the jobs left with nothing to check in a notice (`IDLE_JOBS_TITLE`), the one place
+ * a reader of the finished run can learn the plan.
  */
 import { execFileSync, spawnSync } from 'node:child_process';
 import { appendFileSync, existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
@@ -54,6 +56,11 @@ export const JOB_OF_OUTPUT = Object.freeze({
 });
 /** Jobs a reused run need not have passed: the installer runs on a manual run only. */
 export const ALWAYS_EXEMPT_JOBS = Object.freeze(['Verify unsigned Windows x64 beta']);
+/** The workflow job that runs this script, by its `name:`. */
+export const PLAN_JOB = 'Plan Rust checks';
+/** The title of the plan job's notice listing the jobs it leaves idle, joined by `IDLE_JOBS_SEPARATOR`. */
+export const IDLE_JOBS_TITLE = 'Rust jobs with nothing to check';
+const IDLE_JOBS_SEPARATOR = '; ';
 
 const EVERY_CRATE = [
   /^rust-toolchain\.toml$/,
@@ -442,14 +449,27 @@ export function planOutputs(plan, sets) {
   };
 }
 
+/** The jobs this plan gives nothing to check; on a push each still starts to refresh main's Rust cache. */
+export function jobsLeftIdle(outputs) {
+  return Object.entries(JOB_OF_OUTPUT)
+    .filter(([output]) => !outputs[output])
+    .map(([, job]) => job);
+}
+
 /** The job names a reused run need not have passed: the ones this plan leaves idle. */
 export function idleJobs(outputs) {
-  return [
-    ...ALWAYS_EXEMPT_JOBS,
-    ...Object.entries(JOB_OF_OUTPUT)
-      .filter(([output]) => !outputs[output])
-      .map(([, job]) => job),
-  ];
+  return [...ALWAYS_EXEMPT_JOBS, ...jobsLeftIdle(outputs)];
+}
+
+/** The workflow command that records `jobsLeftIdle` as a notice on the plan job, or null when none is idle. */
+export function idleJobsNotice(outputs) {
+  const idle = jobsLeftIdle(outputs);
+  return idle.length === 0 ? null : `::notice title=${IDLE_JOBS_TITLE}::${idle.join(IDLE_JOBS_SEPARATOR)}`;
+}
+
+/** The job names in the message of an `idleJobsNotice`. */
+export function jobsOfIdleNotice(message) {
+  return String(message ?? '').split(IDLE_JOBS_SEPARATOR).filter(Boolean);
 }
 
 /** Every job idle: what a reused verdict, or a plan with nothing to run, starts. */
@@ -554,6 +574,8 @@ function main() {
   const lines = Object.entries(outputs).map(([key, value]) => `${key}=${value}`);
   console.log(lines.join('\n'));
   if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `${lines.join('\n')}\n`);
+  const notice = idleJobsNotice(outputs);
+  if (process.env.GITHUB_ACTIONS === 'true' && notice) console.log(notice);
   if (process.env.GITHUB_STEP_SUMMARY) {
     appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### Rust impact: ${outputs.mode}\n\n${outputs.reason}\n\nCrates: ${outputs.crates || '(none)'}\n`);
   }
