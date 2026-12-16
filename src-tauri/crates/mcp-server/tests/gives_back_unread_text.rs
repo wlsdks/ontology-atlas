@@ -245,7 +245,7 @@ fn assert_gives_back_unread_text(removal: Removal) {
     let mut vault = vault_with("status: draft # shown\nrelates: [b]\n");
     for answer in remove(&mut vault, removal) {
         assert!(!answer.is_error, "{answer:?}");
-        assert_eq!(answer.body.get("notice"), None);
+        assert!(!notice(&answer.body).contains("frontmatter"), "{answer:?}");
     }
 }
 
@@ -262,6 +262,41 @@ fn a_merge_gives_back_the_unread_text_of_the_absorbed_file() {
 #[test]
 fn a_rename_over_a_file_gives_back_the_unread_text_of_that_file() {
     assert_gives_back_unread_text(OVERWRITE);
+}
+
+/// A delete and a merge answer the removed body in `captured`. A rename answers no body, so it says
+/// where the replaced one is left, and says nothing when there was none.
+#[test]
+fn a_rename_over_a_file_says_that_its_body_is_only_in_git_history() {
+    let text = node('1', "a", "");
+    let (frontmatter, _) = text.split_once("\n\n").expect("a body");
+    let long = format!("{frontmatter}\n\n{}\n", "long ".repeat(9_000));
+    for (text, length) in [(text.as_str(), "10"), (long.as_str(), "44,999")] {
+        let mut vault = Vault::start(&[("a.md", text), ("c.md", &node('3', "c", ""))], &[]);
+        for answer in remove(&mut vault, OVERWRITE) {
+            let said = notice(&answer.body);
+            assert!(
+                !answer.is_error
+                    && said.contains(&format!("the body of a.md ({length}"))
+                    && said.contains("only in the file's version history (git)"),
+                "{answer:?}"
+            );
+        }
+        assert_ne!(vault.file("vault/a.md").as_deref(), Some(text));
+    }
+
+    let bare = format!("{frontmatter}\n");
+    let mut vault = Vault::start(&[("a.md", &bare), ("c.md", &node('3', "c", ""))], &[]);
+    for answer in remove(&mut vault, OVERWRITE) {
+        assert!(!answer.is_error, "{answer:?}");
+        assert_eq!(answer.body.get("notice"), None);
+    }
+    for removal in [DELETE, MERGE] {
+        let mut vault = vault_with("");
+        for answer in remove(&mut vault, removal) {
+            assert_eq!(answer.body.get("notice"), None, "{answer:?}");
+        }
+    }
 }
 
 /// Text that no answer has room for is not taken, and the person is not asked about it.

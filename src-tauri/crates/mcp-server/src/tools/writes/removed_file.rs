@@ -1,7 +1,7 @@
 //! What an answer gives back of a file that a write removes or replaces whole: the text of its
 //! frontmatter that no read shows, and so neither the caller nor `captured` has.
 
-use answer_format::utf16;
+use answer_format::{utf16, whitespace};
 use vault_document::FULL_BODY_MAX_CHARS;
 use vault_edit::{SourceDocument, TakenText, unread_text};
 
@@ -45,4 +45,16 @@ pub fn unread_notice(slug: &str, source: &SourceDocument) -> Result<Option<Strin
             numbered(&texts)
         )
     }))
+}
+
+/// What a rename says, in its preview too, of the body of the file it replaces, which its answer
+/// does not carry; `None` when that file has no body.
+pub fn replaced_body_notice(slug: &str, source: &SourceDocument) -> Option<String> {
+    let length = utf16::len(whitespace::trim(&source.body()));
+    (length > 0).then(|| {
+        format!(
+            "This answer does not carry the body of {slug}.md ({} characters), which the rename replaces: after it, that body is only in the file's version history (git), as last committed.",
+            grouped(length)
+        )
+    })
 }

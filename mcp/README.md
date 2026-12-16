@@ -1062,6 +1062,9 @@ such as `relates: b, c`, is replaced as any other.
 preview and the confirmed answer both give it back in `notice`, line by line.
 Where what a write takes out is over 40,000 characters, no answer could carry it:
 the call answers `too_large`, names the file, and changes nothing.
+A delete and a merge answer the removed body in `captured` and `capturedFrom`, cut
+at 40,000 characters. A rename answers no body: its `notice` names the replaced
+file and says that the body is then only in Git history, as last committed.
 
 `expected_mtime` and, for a merge's survivor, `expected_into_mtime` are the
 older guards by file time. They still satisfy a required guard, except

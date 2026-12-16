@@ -14,7 +14,7 @@ use super::concept_effect::effect;
 use super::object_checks::one_of;
 use super::patch_document::{edit_refusal, entry_refusal, source_refusal};
 use super::referrer_rewrites::{backlink_updates, entered, rewrite_entries, warnings};
-use super::removed_file::unread_notice;
+use super::removed_file::{replaced_body_notice, unread_notice};
 use super::size_caps::{Refused, require_body_fits};
 use super::slug_refusal::slug_refusal;
 use super::vault_view::VaultView;
@@ -224,7 +224,10 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
         Some(target) => unread_notice(&new_slug, target)?,
         None => None,
     };
-    let notice = joined([guard.notice(), unread]);
+    let replaced_body = target
+        .as_ref()
+        .and_then(|target| replaced_body_notice(&new_slug, target));
+    let notice = joined([guard.notice(), replaced_body, unread]);
     let replaced: Vec<String> = if overwrite {
         vec![new_slug.clone()]
     } else {

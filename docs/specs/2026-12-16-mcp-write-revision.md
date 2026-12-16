@@ -323,6 +323,8 @@ so a key is never written again from what the reader gave.
 - A delete, a merge and a rename over a file give back, in the `notice` of the preview and of the
   answer, the frontmatter text of the removed file that no read shows. They refuse nothing for it,
   unless it is over 40,000 characters: then they answer `too_large`, and so does a patch.
+- A rename over a file answers no body, so its `notice` also names the replaced file and says that
+  its body is then only in Git history. It refuses nothing for it.
 
 **Order of checks.** Arguments come first, then `write_path` and `SourceDocument::read`. Only then
 can a write tell whether a guard is required, because that depends on the values on disk.
@@ -703,3 +705,4 @@ None. The version follows the 2.x precedent, and each choice above says how to r
   replaceable: the patch is how an agent repairs it.
 - 2026-12-16: `delete_concept`, `merge_concepts` and an overwriting `rename_concept` dropped the same
   text with the file they remove. They now give it back in `notice`, in the preview too.
+  The rename also says there that the replaced body is only in Git history.
