@@ -3,7 +3,7 @@
 
 use confined_files::{ConfinedPath, PlanEntry};
 use vault_edit::{
-    FieldPatch, KeyChange, NodeFields, Setting, SourceDocument, SourceRefusal,
+    EditRefusal, FieldPatch, KeyChange, NodeFields, Setting, SourceDocument, SourceRefusal,
     check_identity_patch, check_node_identity, edit_frontmatter, fill_missing_uid, patched,
     replace_body, stored_setting,
 };
@@ -27,6 +27,15 @@ pub fn source_refusal(view: &VaultView<'_>, slug: &str, refusal: SourceRefusal) 
     match refusal {
         SourceRefusal::Missing(_) => view.not_found("Doc not found", slug, false),
         other => ToolError::failed(other.to_string()),
+    }
+}
+
+/// A line edit refused: an indented key the vault reads as top-level is the caller's to move,
+/// an unclosed frontmatter the file's fault.
+pub fn edit_refusal(refusal: EditRefusal) -> ToolError {
+    match refusal {
+        EditRefusal::IndentedKey { .. } => ToolError::invalid(refusal.to_string()),
+        EditRefusal::Unclosed => ToolError::failed(refusal.to_string()),
     }
 }
 
@@ -83,10 +92,9 @@ pub fn plan_patch(
     check_node_identity(view.documents(), slug, &next)
         .map_err(|refusal| identity_refusal(&refusal))?;
     let mut text = edit_frontmatter(&source.raw, &key_changes(patch, minted_uid.as_deref()))
-        .map_err(|refusal| ToolError::failed(refusal.to_string()))?;
+        .map_err(edit_refusal)?;
     if let Some(body) = body {
-        text =
-            replace_body(&text, body).map_err(|refusal| ToolError::failed(refusal.to_string()))?;
+        text = replace_body(&text, body).map_err(edit_refusal)?;
     }
     let file = writable.as_confined().clone();
     let unchanged = text == source.raw;
