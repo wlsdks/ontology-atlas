@@ -20,16 +20,20 @@ fn reopening_preserves_whole_originals_and_clear_fences_pending_saves() {
     let reopened = Store::open(&fixture.root).unwrap().read().unwrap();
     assert_eq!(reopened.entries[0].description.body, value.body);
     Store::open(&fixture.root).unwrap().clear().unwrap();
-    assert!(Store::open(&fixture.root)
-        .unwrap()
-        .save(&generation, &scope, "owner/repo", &[value], &[])
-        .is_err());
-    assert!(Store::open(&fixture.root)
-        .unwrap()
-        .read()
-        .unwrap()
-        .entries
-        .is_empty());
+    assert!(
+        Store::open(&fixture.root)
+            .unwrap()
+            .save(&generation, &scope, "owner/repo", &[value], &[])
+            .is_err()
+    );
+    assert!(
+        Store::open(&fixture.root)
+            .unwrap()
+            .read()
+            .unwrap()
+            .entries
+            .is_empty()
+    );
 }
 
 struct Fixture {
@@ -94,10 +98,12 @@ fn successful_empty_reconciles_only_checked_integrations_and_other_scopes_surviv
     }
     let value = Store::open(&f.root).unwrap().read().unwrap();
     assert_eq!(value.entries.len(), 2);
-    assert!(!value
-        .entries
-        .iter()
-        .any(|e| e.scope == key && e.description.number == 1));
+    assert!(
+        !value
+            .entries
+            .iter()
+            .any(|e| e.scope == key && e.description.number == 1)
+    );
     assert!(value.entries.iter().any(|e| e.description.number == 2));
     assert!(value.entries.iter().any(|e| e.scope == "d".repeat(64)));
 }
@@ -173,14 +179,16 @@ fn byte_budget_and_entry_boundary_are_exact_without_truncation() {
     let bytes = fs::read(f.file()).unwrap();
     assert!(bytes.len() <= STORE_BYTES);
     let value: Envelope = serde_json::from_slice(&bytes).unwrap();
-    assert!(value
-        .entries
-        .iter()
-        .all(|e| e.description.body.len() == 500_000));
+    assert!(
+        value
+            .entries
+            .iter()
+            .all(|e| e.description.body.len() == 500_000)
+    );
 }
 #[test]
 fn links_special_files_corruption_and_nonprivate_files_fail_closed() {
-    use std::os::unix::fs::{symlink, PermissionsExt};
+    use std::os::unix::fs::{PermissionsExt, symlink};
     for kind in [
         "symlink",
         "fifo",
@@ -243,15 +251,16 @@ fn clear_generation_survives_reopen_and_serializes_an_independent_process() {
     Store::open(&f.root).unwrap().clear().unwrap();
     let next = Store::open(&f.root).unwrap();
     assert_ne!(next.generation().unwrap(), token);
-    assert!(next
-        .save(
+    assert!(
+        next.save(
             &token,
             &"a".repeat(64),
             "owner/repo",
             &[original(2, "late")],
             &[]
         )
-        .is_err());
+        .is_err()
+    );
     assert_eq!(
         fs::metadata(f.file()).unwrap().permissions().mode() & 0o777,
         0o600
@@ -349,16 +358,18 @@ fn restore_rechecks_current_local_introduction_and_does_not_key_on_head() {
         restore(corrupt, &identity, "owner/repo", &commits).ignored,
         1
     );
-    assert!(restore(s.read().unwrap(), &identity, "owner/repo", &[])
-        .pulls
-        .unwrap()
-        .descriptions
-        .is_empty());
+    assert!(
+        restore(s.read().unwrap(), &identity, "owner/repo", &[])
+            .pulls
+            .unwrap()
+            .descriptions
+            .is_empty()
+    );
 }
 
 #[test]
 fn interrupted_replacement_preserves_last_complete_copy_and_reclaims_owned_temporary_only() {
-    use std::os::unix::fs::{symlink, PermissionsExt};
+    use std::os::unix::fs::{PermissionsExt, symlink};
     let f = Fixture::new();
     store(&f, &[original(1, "last complete")]);
     let directory =
@@ -487,10 +498,12 @@ fn later_refresh_fences_older_versions_and_prevents_resurrection_after_measured_
         .unwrap()
         .save(&b, &key, "owner/repo", &[original(1, "newer")], &[])
         .unwrap();
-    assert!(Store::open(&f.root)
-        .unwrap()
-        .save(&a, &key, "owner/repo", &[original(1, "older")], &[])
-        .is_err());
+    assert!(
+        Store::open(&f.root)
+            .unwrap()
+            .save(&a, &key, "owner/repo", &[original(1, "older")], &[])
+            .is_err()
+    );
     assert_eq!(
         Store::open(&f.root).unwrap().read().unwrap().entries[0]
             .description
@@ -502,16 +515,20 @@ fn later_refresh_fences_older_versions_and_prevents_resurrection_after_measured_
         .unwrap()
         .save(&c, &key, "owner/repo", &[], &["b".repeat(40)])
         .unwrap();
-    assert!(Store::open(&f.root)
-        .unwrap()
-        .save(&b, &key, "owner/repo", &[original(1, "late positive")], &[])
-        .is_err());
-    assert!(Store::open(&f.root)
-        .unwrap()
-        .read()
-        .unwrap()
-        .entries
-        .is_empty());
+    assert!(
+        Store::open(&f.root)
+            .unwrap()
+            .save(&b, &key, "owner/repo", &[original(1, "late positive")], &[])
+            .is_err()
+    );
+    assert!(
+        Store::open(&f.root)
+            .unwrap()
+            .read()
+            .unwrap()
+            .entries
+            .is_empty()
+    );
 }
 #[test]
 fn cancellation_during_lock_wait_and_at_atomic_publication_keeps_prior_originals() {

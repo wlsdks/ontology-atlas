@@ -9,7 +9,7 @@ mod tests;
 
 use crate::gray_area::scope::resolve_binding_metadata;
 use crate::vault::scope::normalize_relative_path;
-use scope::{is_denied_name, list_class, read_class, ListClass, ReadClass};
+use scope::{ListClass, ReadClass, is_denied_name, list_class, read_class};
 use serde::Serialize;
 use std::fs;
 use std::path::{Component, Path, PathBuf};

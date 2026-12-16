@@ -4,9 +4,9 @@
 use super::super::models::{Builtin, Runner, Sources};
 use super::super::report::Clock;
 use super::super::types::VectorStatus;
-use super::super::{lock, Emit, Vectors};
+use super::super::{Emit, Vectors, lock};
 use crate::llm::embed::builtin::infer::Runtime;
-use crate::llm::embed::builtin::{pins, Progress, Stage};
+use crate::llm::embed::builtin::{Progress, Stage, pins};
 use crate::llm::embed::{BuildPlan, EmbedError, EmbedSession, Embedder, RunEnd};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
@@ -72,10 +72,10 @@ impl Emit for Events {
         lock(&self.list).push((root_path.to_string(), status.clone()));
         self.added.notify_all();
         let hook = lock(&self.hook).take();
-        if let Some(mut act) = hook {
-            if !act(status) {
-                *lock(&self.hook) = Some(act);
-            }
+        if let Some(mut act) = hook
+            && !act(status)
+        {
+            *lock(&self.hook) = Some(act);
         }
     }
 }

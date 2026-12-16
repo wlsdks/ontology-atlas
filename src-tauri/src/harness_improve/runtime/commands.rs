@@ -2,11 +2,11 @@
 //! path, resolves the real path and refuses one the person has not granted.
 
 use super::super::contract::{
-    ChangedEvent, CheckInterval, ConfigFs, DismissMode, ImproveSettings, ImproveState, KeptRow,
-    Kind, Reason, Retention, SystemConfigFs, WriteError, CHANGED_EVENT,
+    CHANGED_EVENT, ChangedEvent, CheckInterval, ConfigFs, DismissMode, ImproveSettings,
+    ImproveState, KeptRow, Kind, Reason, Retention, SystemConfigFs, WriteError,
 };
 use super::env::{Clock, ContractParts, Env, Gauge, SystemClock};
-use super::{actions, installed, start, view, Runtime};
+use super::{Runtime, actions, installed, start, view};
 use std::path::PathBuf;
 use std::sync::Arc;
 use tauri::{AppHandle, Emitter};

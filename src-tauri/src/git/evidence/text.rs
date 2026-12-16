@@ -7,10 +7,10 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use confined_files::{DiskSource, ReadBudget, ScanRoots, MAX_EVIDENCE_TEXT_BYTES};
+use confined_files::{DiskSource, MAX_EVIDENCE_TEXT_BYTES, ReadBudget, ScanRoots};
 use hardened_git::RepoPath;
 use serde::{Deserialize, Serialize};
-use source_scan::{read_evidence_pairs, EvidenceFiles, EvidenceRequest};
+use source_scan::{EvidenceFiles, EvidenceRequest, read_evidence_pairs};
 
 use super::super::repo::require_repo_root;
 use super::super::runner::{hardened_repository, validate_vault_dir};

@@ -28,7 +28,7 @@ struct Stamp {
 #[cfg(windows)]
 mod windows;
 #[cfg(windows)]
-use windows::{entry_at, entry_of, Entry};
+use windows::{Entry, entry_at, entry_of};
 
 #[cfg(not(windows))]
 type Entry = fs::Metadata;
@@ -154,7 +154,7 @@ impl Session {
         let root = super::canonical_root(root)?;
         #[cfg(unix)]
         {
-            use crate::directory_handles::{open_file_at, open_folder_at, FolderOpening, Refusal};
+            use crate::directory_handles::{FolderOpening, Refusal, open_file_at, open_folder_at};
             let root_fd = crate::confined_files::open_absolute_directory_no_follow(&root)?;
             let root_id = identity(&entry_of(&root_fd).map_err(|_| FAILED)?);
             let side = match open_folder_at(&root_fd, c".ontology-atlas", FolderOpening::Listable) {
@@ -343,11 +343,7 @@ impl Registry {
             if slot.expired(now) {
                 slot.cancelled = true;
             }
-            if slot.busy {
-                true
-            } else {
-                !slot.cancelled
-            }
+            if slot.busy { true } else { !slot.cancelled }
         });
     }
     #[cfg(any(unix, windows, test))]

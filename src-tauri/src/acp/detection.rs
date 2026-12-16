@@ -7,8 +7,8 @@ use std::path::{Path, PathBuf};
 
 use super::isolation::isolation_for;
 use super::launch::adapter_bin_name;
-use super::registry::{registry, RegistryLaunch};
-use command_lookup::{candidate_bin_dirs, resolve_command, FsProbe};
+use super::registry::{RegistryLaunch, registry};
+use command_lookup::{FsProbe, candidate_bin_dirs, resolve_command};
 use login_probe::login_probe_args;
 
 #[derive(Debug, Clone, serde::Serialize, PartialEq, Eq)]

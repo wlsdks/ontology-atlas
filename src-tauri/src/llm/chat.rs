@@ -7,20 +7,20 @@ mod request;
 pub(crate) mod source;
 
 use super::cloud_model::{
-    has_remote_marker, ollama_api_url, refuse_cloud_name, refuse_shown_remote, show_request_body,
-    CLOUD_MODEL_REFUSED,
+    CLOUD_MODEL_REFUSED, has_remote_marker, ollama_api_url, refuse_cloud_name, refuse_shown_remote,
+    show_request_body,
 };
-use super::http::{self, send_text, Call, Stop};
+use super::http::{self, Call, Stop, send_text};
 use super::local_endpoint::{
-    is_loopback_authority, is_loopback_url, normalize_base_url, LOCAL_DEFAULT_BASE_URL,
-    LOCAL_PROVIDER,
+    LOCAL_DEFAULT_BASE_URL, LOCAL_PROVIDER, is_loopback_authority, is_loopback_url,
+    normalize_base_url,
 };
 use super::requests;
-use super::verify::{wrong_target, Target, AUTH_DENIED_STATUSES};
-use super::{host_of, AUDIT_BLOCKED_PREFIX};
+use super::verify::{AUTH_DENIED_STATUSES, Target, wrong_target};
+use super::{AUDIT_BLOCKED_PREFIX, host_of};
 use crate::coded_error::coded;
 use crate::llm_audit::{self, AuditDraft, AuditOutcome, AuditScope, AuditToolRef};
-use request::{chat_request, model_placement, validate_model_id, ChatRequest};
+use request::{ChatRequest, chat_request, model_placement, validate_model_id};
 use serde::{Deserialize, Serialize};
 use std::path::Path;
 use std::time::{Duration, Instant};
@@ -280,7 +280,10 @@ pub(in crate::llm) fn agent_outcome(
 }
 
 /// Order is the contract: reserve, send only on success, finalize.
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the command's fields, the audit scope and the send, each used once"
+)]
 fn chat_with<S>(
     provider: &str,
     vault_dir: &Path,
@@ -340,8 +343,10 @@ fn compile_chat_base_url(provider: &str, base_url: Option<String>) -> Result<Str
 
 /// Only within a turn where the user pressed [Send]; no vault path, no send. The local model only:
 /// the API-key agent's turn runs in `agent_turn`.
-// Each argument is a named field of the command the WebView sends, so they cannot be bundled.
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "each argument is a named field of the command the WebView sends"
+)]
 #[tauri::command(async)]
 pub async fn llm_chat(
     window: tauri::WebviewWindow,
@@ -396,7 +401,10 @@ where
 /// `chat_with` as the WebView's loop drove it for one recorded send, for the agent turn's proof
 /// that its lines equal the ones this wrote (`agent_turn/tests.rs`).
 #[cfg(test)]
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the arguments of `chat_with`, which it drives"
+)]
 pub(in crate::llm) fn chat_with_recorded<S>(
     provider: &str,
     vault_dir: &Path,

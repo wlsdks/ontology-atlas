@@ -12,6 +12,7 @@ import { ChangedOnDiskError } from '@/shared/lib/vault-folder/native-vault/chang
 import {
   VaultConflictError,
   assertExpectedMtime,
+  assertExpectedText,
   assertIdentityPatch,
   assertIdentityTransition,
   assertNodeIdentityContent,
@@ -120,22 +121,24 @@ export function useVaultDocWrites(
    * toaster drops only that same notice (`consumeReportedConflicts`); a newer edit still reports.
    */
   const reportedConflictsRef = useRef<Map<string, number>>(new Map());
-  const guardExpectedMtime = useCallback(
-    (slug: string, expectedMtime: number | undefined, currentMtime: number) => {
-      try {
-        assertExpectedMtime(slug, expectedMtime, currentMtime);
-      } catch (error) {
-        if (error instanceof VaultConflictError) {
-          reportedConflictsRef.current.set(error.slug, error.currentMtime);
-        }
-        throw error;
+  const reportingConflict = useCallback((check: () => void) => {
+    try {
+      check();
+    } catch (error) {
+      if (error instanceof VaultConflictError) {
+        reportedConflictsRef.current.set(error.slug, error.currentMtime);
       }
-    },
-    [],
+      throw error;
+    }
+  }, []);
+  const guardExpectedMtime = useCallback(
+    (slug: string, expectedMtime: number | undefined, currentMtime: number) =>
+      reportingConflict(() => assertExpectedMtime(slug, expectedMtime, currentMtime)),
+    [reportingConflict],
   );
   /**
-   * Closes a save made from a read. The native writer checks the read's time again at its rename,
-   * so a write that landed after `guardExpectedMtime` passed is the same conflict, reported the
+   * Closes a save made from a read. The native writer checks the read's text again at its rename,
+   * so a write that landed after the save's own check passed is the same conflict, reported the
    * same way.
    */
   const closeSave = useCallback(async (slug: string, writable: FileSystemWritableFileStream) => {
@@ -163,14 +166,16 @@ export function useVaultDocWrites(
 
   /**
    * Rewrites one slug's markdown file, requesting readwrite permission first, then rescans.
-   * `options.expectedMtime` is checked against `file.lastModified` before the write and throws
-   * `VaultConflictError` on an outside change; omitted, the check is skipped.
+   * `options.expectedText` is the text `content` was made from: a file that no longer holds exactly
+   * it throws `VaultConflictError` and nothing is written. `options.expectedMtime` is for a caller
+   * whose person saw a version it holds no text of (the manifest's); it cannot see an edit inside
+   * the clock's grain. Each check is skipped when omitted.
    */
   const saveDoc = useCallback(
     async (
       slug: string,
       content: string,
-      options: { expectedMtime?: number } = {},
+      options: { expectedText?: string; expectedMtime?: number } = {},
     ) => {
       const live = openState();
       const fh = live.fileHandles.get(slug);
@@ -178,7 +183,11 @@ export function useVaultDocWrites(
       await requireWritePermission(fh);
       const file = await fh.getFile();
       guardExpectedMtime(slug, options.expectedMtime, file.lastModified);
-      assertIdentityTransition(await readStrictUtf8Text(file, `${slug}.md`), content);
+      const raw = await readStrictUtf8Text(file, `${slug}.md`);
+      reportingConflict(() =>
+        assertExpectedText(slug, options.expectedText, { text: raw, mtime: file.lastModified }),
+      );
+      assertIdentityTransition(raw, content);
       assertNodeIdentityContent(slug, content, live.manifest?.docs ?? []);
       const writable = await fh.createWritable();
       await writable.write(content);
@@ -186,7 +195,7 @@ export function useVaultDocWrites(
       markSelfWrite(slug);
       await reloadIfOpen(live.handle);
     },
-    [openState, reloadIfOpen, requireWritePermission, markSelfWrite, guardExpectedMtime, closeSave],
+    [openState, reloadIfOpen, requireWritePermission, markSelfWrite, guardExpectedMtime, reportingConflict, closeSave],
   );
 
   const createDoc = useCallback(

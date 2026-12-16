@@ -433,9 +433,7 @@ export function useTopologyAuthoring({ setRouteState, meaningEditorIntent, meani
       if (!nodeEditTarget || !nodeBody || nodeBody.slug !== nodeEditTarget.vaultSlug) return;
       try {
         const content = replaceVaultBody(nodeBody.raw, next);
-        await vault.saveDoc(nodeEditTarget.vaultSlug, content, {
-          expectedMtime: nodeEditTarget.mtime,
-        });
+        await vault.saveDoc(nodeEditTarget.vaultSlug, content, { expectedText: nodeBody.raw });
         toast.show(t("explanationEdit.saved"), "success");
       } catch (error) {
         // A conflict says the file changed elsewhere and what the next save does, unlike a broken
@@ -456,10 +454,13 @@ export function useTopologyAuthoring({ setRouteState, meaningEditorIntent, meani
     const raw = handle ? await (await handle.getFile()).text() : nodeBody?.slug === nodeEditTarget.vaultSlug ? nodeBody.raw : null;
     return raw === null ? null : { target: nodeEditTarget, node: selectedOntologyNode, raw };
   }, [nodeBody, nodeEditTarget, selectedOntologyNode, vault.fileHandles]);
+  // The person saw the manifest's version (`target.mtime`); `raw` is what `content` was made from.
   const saveInPlace = useCallback(
-    async (slug: string, mtime: number | undefined, content: string, message: string) => {
+    async (edit: { target: { vaultSlug: string; mtime?: number }; raw: string }, content: string, message: string) => {
+      const slug = edit.target.vaultSlug;
+      const expected = { expectedMtime: edit.target.mtime, expectedText: edit.raw };
       try {
-        await runManualWrite({ slug, write: () => vault.saveDoc(slug, content, { expectedMtime: mtime }), written: content, message });
+        await runManualWrite({ slug, write: () => vault.saveDoc(slug, content, expected), written: content, message });
       } catch (error) {
         toast.show(t(error instanceof VaultConflictError ? "explanationEdit.conflict" : "explanationEdit.error"), "error");
         throw error;
@@ -479,7 +480,7 @@ export function useTopologyAuthoring({ setRouteState, meaningEditorIntent, meani
       if (previous === name) return;
       const updates = { [key]: name, ...(key !== "title" && frontmatter.title === previous ? { title: name } : {}) };
       const content = renameTitleHeading(applyFrontmatterUpdates(edit.raw, updates), previous, name);
-      await saveInPlace(edit.target.vaultSlug, edit.target.mtime, content, t("conceptEdit.renamed", { from: previous, to: name }));
+      await saveInPlace(edit, content, t("conceptEdit.renamed", { from: previous, to: name }));
     },
     [activeLocale, readEditTarget, saveInPlace, t],
   );
@@ -489,7 +490,7 @@ export function useTopologyAuthoring({ setRouteState, meaningEditorIntent, meani
       if (!edit) return;
       const content = replaceDescription(edit.raw, next);
       if (content === edit.raw) return;
-      await saveInPlace(edit.target.vaultSlug, edit.target.mtime, content, t("conceptEdit.described", { name: edit.node.display ?? edit.node.title }));
+      await saveInPlace(edit, content, t("conceptEdit.described", { name: edit.node.display ?? edit.node.title }));
     },
     [readEditTarget, saveInPlace, t],
   );

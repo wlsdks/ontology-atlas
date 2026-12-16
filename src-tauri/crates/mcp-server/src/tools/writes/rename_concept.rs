@@ -140,7 +140,13 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
     ) {
         return Err(ToolError::failed(issue));
     }
-    require_current(&disk_old, expected, source.modified)?;
+    require_current(
+        permit,
+        &disk_old,
+        expected,
+        source_path.as_confined(),
+        &source,
+    )?;
     let replaced: Vec<String> = if overwrite {
         vec![new_slug.clone()]
     } else {
@@ -340,7 +346,13 @@ fn change_kind(
     }
     let source = SourceDocument::read(source_path.as_confined(), &canonical_old)
         .map_err(|refusal| source_refusal(&view, &canonical_old, refusal))?;
-    require_current(&canonical_old, expected, source.modified)?;
+    require_current(
+        permit,
+        &canonical_old,
+        expected,
+        source_path.as_confined(),
+        &source,
+    )?;
     let fields = NodeFields::from_frontmatter(source.document.frontmatter());
     let old_kind = fields.text("kind").map(str::to_string);
     if let Some(issue) = flat_slug_issue(&new_kind, &canonical_new) {

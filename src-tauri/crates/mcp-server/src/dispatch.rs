@@ -111,6 +111,11 @@ impl<'a> CallContext<'a> {
         self.session.source_reads()
     }
 
+    /// The version of each file this session last gave a time for or wrote.
+    pub fn served(&self) -> &crate::served_versions::ServedVersions {
+        self.session.served()
+    }
+
     /// What the history of the repository said of the cited code, kept until the history changes.
     pub fn kept_history(&self) -> &vault_validation::KeptHistory {
         self.session.kept_history()

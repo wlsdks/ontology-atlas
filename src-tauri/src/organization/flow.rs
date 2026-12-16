@@ -1,11 +1,11 @@
 //! The Flow tab's one read (`docs/specs/2026-12-05-organization-flow.md`): every process's steps in
 //! order, its arrows, gates and what hangs on it on `today`, from `organization_documents`.
 
-use organization_documents::{read_folder, OrganizationFlow};
+use organization_documents::{OrganizationFlow, read_folder};
 
 use super::measures::checked_today;
 use super::open;
-use crate::open_vault::pool::{run_on, Pool};
+use crate::open_vault::pool::{Pool, run_on};
 
 /// The flows of the granted folder at `root_path` on `today` (`YYYY-MM-DD`). A document that cannot
 /// be read is left out; only a `today` that is not a date or a folder that is not granted or cannot

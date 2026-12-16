@@ -203,6 +203,11 @@ impl LoadedDocument {
         digest_of(bytes) == self.record.digest
     }
 
+    /// The SHA-256 of the bytes this document was read from.
+    pub fn digest(&self) -> [u8; 32] {
+        self.record.digest
+    }
+
     pub fn slug(&self) -> &str {
         &self.record.slug
     }

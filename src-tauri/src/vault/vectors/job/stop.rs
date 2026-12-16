@@ -1,6 +1,6 @@
 //! Ending jobs: a stop, a quit, a Delete of a folder's vectors, and a Delete of the model.
 
-use super::super::{lock, Vectors};
+use super::super::{Vectors, lock};
 use super::Entry;
 use std::path::Path;
 use std::sync::Arc;

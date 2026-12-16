@@ -28,10 +28,10 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use tauri::ipc::{InvokeBody, Request};
 
-use pool::{run_on, Pool};
+use pool::{Pool, run_on};
 use protocol::{OpenVaultError, OpenVaultIdentity, RequestKind, RequestStamp};
 use requests::{Cancellation, RequestRegistry};
-use snapshot::{decode_snapshot, GraphSnapshot, SnapshotMessage};
+use snapshot::{GraphSnapshot, SnapshotMessage, decode_snapshot};
 
 /// One window's open folder at its newest revision.
 struct OpenFolder {

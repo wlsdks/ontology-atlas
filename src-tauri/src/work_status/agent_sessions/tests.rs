@@ -2,9 +2,9 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use super::claude_sessions;
-use super::pace::{Pace, CHANGE_GAP, STEADY_GAP};
-use super::parse::{parse_sessions, session_state, SessionState};
-use super::plain_text::{SessionName, CODE_POINTS_PER_CHAR, NAME_MAX_CHARS};
+use super::pace::{CHANGE_GAP, Pace, STEADY_GAP};
+use super::parse::{SessionState, parse_sessions, session_state};
+use super::plain_text::{CODE_POINTS_PER_CHAR, NAME_MAX_CHARS, SessionName};
 use crate::work_status::agent_processes::{AgentProcess, AgentTool};
 
 const PLANTED: &str = "ATLAS_PLANTED_7f3c";
@@ -224,9 +224,11 @@ fn a_steady_hour_reads_at_most_once_in_ten_seconds() {
     let start = Instant::now();
     let reads = reads_in_an_hour(&mut Pace::default(), start, |_| vec![(41, Some(1))]);
     assert_eq!(reads.len(), 360);
-    assert!(reads
-        .windows(2)
-        .all(|pair| pair[1] - pair[0] >= STEADY_GAP.as_secs()));
+    assert!(
+        reads
+            .windows(2)
+            .all(|pair| pair[1] - pair[0] >= STEADY_GAP.as_secs())
+    );
 }
 
 #[test]
@@ -323,11 +325,11 @@ mod with_posix_paths {
 
     use serde_json::json;
 
-    use super::super::parse::{parse_sessions, ListedSession, SessionState};
+    use super::super::parse::{ListedSession, SessionState, parse_sessions};
     use super::super::session_files::Follower;
-    use super::super::{forget_names, joined, rows, worktree_folders, ReadStatus, Reader};
+    use super::super::{ReadStatus, Reader, forget_names, joined, rows, worktree_folders};
     use super::super::{SeenSession, SessionRow};
-    use super::{entry, PLANTED};
+    use super::{PLANTED, entry};
 
     fn join(
         listed: &[ListedSession],
@@ -432,10 +434,12 @@ mod with_posix_paths {
             serde_json::to_value(&same).expect("an answer serializes"),
             json!({"status": "read", "readSerial": held})
         );
-        assert!(reader
-            .answer(&sessions, &worktrees, Some(held - 1))
-            .rows
-            .is_some());
+        assert!(
+            reader
+                .answer(&sessions, &worktrees, Some(held - 1))
+                .rows
+                .is_some()
+        );
         assert!(reader.answer(&sessions, &worktrees, None).rows.is_some());
 
         reader.take(ReadStatus::Read, waiting());
@@ -507,7 +511,7 @@ mod the_call {
     use std::time::{Duration, Instant};
 
     use super::super::call::{
-        installed_program, list_command, run_capped, CallFailure, OUTPUT_CAP_BYTES, TIME_LIMIT,
+        CallFailure, OUTPUT_CAP_BYTES, TIME_LIMIT, installed_program, list_command, run_capped,
     };
     use super::super::parse::parse_sessions;
 
@@ -530,7 +534,7 @@ mod the_call {
 
     #[test]
     fn each_way_a_read_goes_has_its_own_status() {
-        use super::super::{listed_from, ReadStatus};
+        use super::super::{ReadStatus, listed_from};
         let list = br#"[{"pid":41,"cwd":"/repo","kind":"interactive","startedAt":1700000005000,"status":"busy"}]"#;
         assert_eq!(
             listed_from(Ok(list.to_vec()), true).map(|listed| listed.len()),

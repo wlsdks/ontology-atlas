@@ -92,7 +92,13 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
         .map_err(|error| slug_refusal(&error))?;
     let source = SourceDocument::read(writable.as_confined(), &canonical_from)
         .map_err(|refusal| source_refusal(&view, &canonical_from, refusal))?;
-    require_current(&canonical_from, expected, source.modified)?;
+    require_current(
+        permit,
+        &canonical_from,
+        expected,
+        writable.as_confined(),
+        &source,
+    )?;
     let fields = NodeFields::from_frontmatter(source.document.frontmatter());
     let resolver = view.references();
     let to_kind = kind_of(&view, Some(&canonical_to));
@@ -228,7 +234,13 @@ fn replace_relation(
         .map_err(|error| slug_refusal(&error))?;
     let source = SourceDocument::read(writable.as_confined(), &canonical_from)
         .map_err(|refusal| source_refusal(&view, &canonical_from, refusal))?;
-    require_current(&canonical_from, expected, source.modified)?;
+    require_current(
+        permit,
+        &canonical_from,
+        expected,
+        writable.as_confined(),
+        &source,
+    )?;
     let fields = NodeFields::from_frontmatter(source.document.frontmatter());
     let resolver = view.references();
     let from_kind = fields.text("kind").map(str::to_string);

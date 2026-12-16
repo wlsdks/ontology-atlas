@@ -403,6 +403,9 @@ pub fn call(context: &CallContext<'_>, arguments: &Arguments) -> Result<ToolOutp
         .into_iter()
         .map(|resolved| resolved.and_then(|resolved| request.read(&resolved, &vault_issues)))
         .collect();
+    for found in results.iter().flatten() {
+        context.served().note_document(&found.document);
+    }
     let concepts = results
         .iter()
         .zip(&selected)

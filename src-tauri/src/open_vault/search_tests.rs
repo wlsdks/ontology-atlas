@@ -1,9 +1,9 @@
 use std::sync::Arc;
 
-use super::{name_index_of, search_snapshot, SearchField, SearchRequest, SEARCH_LIMIT_MAX};
+use super::{SEARCH_LIMIT_MAX, SearchField, SearchRequest, name_index_of, search_snapshot};
+use crate::open_vault::OpenVaults;
 use crate::open_vault::protocol::{OpenVaultError, OpenVaultIdentity, RequestKind, RequestStamp};
 use crate::open_vault::snapshot::{GraphSnapshot, NodeKind, SnapshotMessage};
-use crate::open_vault::OpenVaults;
 
 /// A node as id, kind, names, summary and project positions.
 type PlannedNode<'a> = (&'a str, NodeKind, &'a [&'a str], &'a str, &'a [u32]);

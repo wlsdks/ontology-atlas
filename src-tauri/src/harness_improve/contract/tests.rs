@@ -4,8 +4,8 @@
 
 use super::*;
 use crate::harness_improve::test_support::scratch;
-use serde::de::DeserializeOwned;
 use serde::Serialize;
+use serde::de::DeserializeOwned;
 use serde_json::json;
 use std::fmt::Debug;
 use std::io::Read;

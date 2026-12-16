@@ -136,7 +136,7 @@ fn read_bounded(file: fs::File) -> Result<SettingsBytes, OpenFailure> {
 #[cfg(unix)]
 fn open_below(base: &Path, relative: &[&str]) -> Result<fs::File, OpenFailure> {
     use crate::directory_handles::{
-        open_file_at, open_folder_no_follow, FolderOpening, Refusal, WalkError,
+        FolderOpening, Refusal, WalkError, open_file_at, open_folder_no_follow,
     };
 
     let Some((file_name, folders)) = relative.split_last() else {

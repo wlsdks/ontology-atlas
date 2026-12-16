@@ -108,15 +108,15 @@ fn match_project(
         project.category.as_deref(),
     )));
     for (source, text) in describing {
-        if let Some(text) = text.filter(|text| !text.is_empty()) {
-            if normalize_for_match(text).contains(normalized) {
-                return Some((
-                    DESCRIBING_FIELD_SCORE,
-                    MatchField::Summary,
-                    source,
-                    text.to_string(),
-                ));
-            }
+        if let Some(text) = text.filter(|text| !text.is_empty())
+            && normalize_for_match(text).contains(normalized)
+        {
+            return Some((
+                DESCRIBING_FIELD_SCORE,
+                MatchField::Summary,
+                source,
+                text.to_string(),
+            ));
         }
     }
     normalize_for_match(&project.slug)

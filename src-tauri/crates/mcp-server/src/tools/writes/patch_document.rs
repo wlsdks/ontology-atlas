@@ -84,7 +84,13 @@ pub fn plan_patch(
         .map_err(|error| slug_refusal(&error))?;
     let source = SourceDocument::read(writable.as_confined(), slug)
         .map_err(|refusal| source_refusal(view, slug, refusal))?;
-    require_current(slug, expected_mtime, source.modified)?;
+    require_current(
+        permit,
+        slug,
+        expected_mtime,
+        writable.as_confined(),
+        &source,
+    )?;
     let previous = NodeFields::from_frontmatter(source.document.frontmatter());
     check_identity_patch(&previous, patch).map_err(|refusal| identity_refusal(&refusal))?;
     let mut next = patched(&previous, patch);

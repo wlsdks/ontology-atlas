@@ -8,7 +8,7 @@ use serde_json::Value;
 
 use crate::blocking::run_blocking;
 use crate::coded_error::coded;
-use crate::secrets::{is_cleared, keyring_failure, Step, CLEAR_FAILED};
+use crate::secrets::{CLEAR_FAILED, Step, is_cleared, keyring_failure};
 
 /// Distinct from the provider service so this group can be deleted alone.
 const SERVICE: &str = "Ontology Atlas Connectors";

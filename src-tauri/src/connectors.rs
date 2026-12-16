@@ -526,10 +526,12 @@ url = "https://example.test/mcp"
     fn a_missing_file_is_a_state_not_an_error() {
         let found = discover(&[], None);
         assert!(found.connectors.is_empty());
-        assert!(found
-            .sources
-            .iter()
-            .all(|source| source.status == "missing"));
+        assert!(
+            found
+                .sources
+                .iter()
+                .all(|source| source.status == "missing")
+        );
         let ids: Vec<&str> = found.sources.iter().map(|s| s.id.as_str()).collect();
         assert!(ids.contains(&"claude-user"));
         assert!(ids.contains(&"codex-user"));

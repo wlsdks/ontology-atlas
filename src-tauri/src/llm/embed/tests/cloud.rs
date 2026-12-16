@@ -20,14 +20,16 @@ fn a_cloud_model_name_is_refused_before_any_request() {
         );
         assert!(matches!(runner, Err(EmbedError::ModelRemote)), "{name}");
     }
-    assert!(LocalRunner::connect_with(
-        "http://127.0.0.1:11434",
-        "cloudberry-embed",
-        &loopback_resolver,
-        fake.clone(),
-        FAST
-    )
-    .is_ok());
+    assert!(
+        LocalRunner::connect_with(
+            "http://127.0.0.1:11434",
+            "cloudberry-embed",
+            &loopback_resolver,
+            fake.clone(),
+            FAST
+        )
+        .is_ok()
+    );
     assert_eq!(fake.calls(), 0);
 }
 

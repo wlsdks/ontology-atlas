@@ -105,9 +105,11 @@ fn missing_versions_and_invalid_utf8_have_distinct_outcomes() {
     );
     repo.commit("domain.md", &[0xff]);
     let refs = list(repo.path(), &["domain".into()], None).unwrap();
-    assert!(content(repo.path(), "domain", &refs[0].revision)
-        .unwrap_err()
-        .starts_with("git-history-unavailable"));
+    assert!(
+        content(repo.path(), "domain", &refs[0].revision)
+            .unwrap_err()
+            .starts_with("git-history-unavailable")
+    );
 }
 
 #[test]
@@ -118,12 +120,16 @@ fn path_grants_traversal_and_revision_syntax_are_enforced() {
     assert!(content(repo.path(), "../domain", &refs[0].revision).is_err());
     assert!(content(repo.path(), "domain", "HEAD:domain.md").is_err());
     let _deny = crate::vault::grants::EnforcedScope::granting(&[]);
-    assert!(list(repo.path(), &["domain".into()], None)
-        .unwrap_err()
-        .starts_with("vault-root-not-granted"));
-    assert!(content(repo.path(), "domain", &refs[0].revision)
-        .unwrap_err()
-        .starts_with("vault-root-not-granted"));
+    assert!(
+        list(repo.path(), &["domain".into()], None)
+            .unwrap_err()
+            .starts_with("vault-root-not-granted")
+    );
+    assert!(
+        content(repo.path(), "domain", &refs[0].revision)
+            .unwrap_err()
+            .starts_with("vault-root-not-granted")
+    );
 }
 
 #[test]
@@ -273,7 +279,10 @@ fn signed_history_does_not_execute_repository_programs() {
         .unwrap();
     assert!(out.status.success());
     let tree = String::from_utf8(out.stdout).unwrap();
-    let object = format!("tree {}\nauthor Fixture <fixture@example.invalid> 1700000000 +0000\ncommitter Fixture <fixture@example.invalid> 1700000000 +0000\ngpgsig -----BEGIN PGP SIGNATURE-----\n fixture\n -----END PGP SIGNATURE-----\n\nFixture\n", tree.trim());
+    let object = format!(
+        "tree {}\nauthor Fixture <fixture@example.invalid> 1700000000 +0000\ncommitter Fixture <fixture@example.invalid> 1700000000 +0000\ngpgsig -----BEGIN PGP SIGNATURE-----\n fixture\n -----END PGP SIGNATURE-----\n\nFixture\n",
+        tree.trim()
+    );
     let mut hash = Command::new("git")
         .args(["hash-object", "-t", "commit", "-w", "--stdin"])
         .current_dir(&repo.root)

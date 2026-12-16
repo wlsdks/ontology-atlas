@@ -1,10 +1,10 @@
 use super::cloud_model::drop_cloud_models;
-use super::http::{send_text, Call, Stop};
+use super::http::{Call, Stop, send_text};
 use super::local_endpoint::{
-    is_loopback_url, local_endpoint, normalize_base_url, LOCAL_DEFAULT_BASE_URL, LOCAL_MODELS_PATH,
-    LOCAL_PROVIDER,
+    LOCAL_DEFAULT_BASE_URL, LOCAL_MODELS_PATH, LOCAL_PROVIDER, is_loopback_url, local_endpoint,
+    normalize_base_url,
 };
-use super::{host_of, AUDIT_BLOCKED_PREFIX};
+use super::{AUDIT_BLOCKED_PREFIX, host_of};
 use crate::coded_error::coded;
 use crate::llm_audit::{self, AuditDraft, AuditOutcome, AuditScope};
 use crate::secrets;

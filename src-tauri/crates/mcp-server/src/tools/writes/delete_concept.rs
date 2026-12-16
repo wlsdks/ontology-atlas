@@ -136,7 +136,7 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
             names.join(", ")
         )));
     }
-    require_current(&slug, expected, source.modified)?;
+    require_current(permit, &slug, expected, path.as_confined(), &source)?;
     // Built before the delete: once the file is gone, a failure here would lose the body it gives
     // back.
     let captured = captured_document(&fields, &source.body())?;

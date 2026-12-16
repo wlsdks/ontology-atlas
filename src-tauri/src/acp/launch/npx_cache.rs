@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use super::{adapter_bin_name, AcpLaunch};
+use super::{AcpLaunch, adapter_bin_name};
 
 // An interrupted first npx download leaves a half-made `~/.npm/_npx/<hash>/` that
 // npx never repairs, so the entry is checked and deleted before launch. The hash is

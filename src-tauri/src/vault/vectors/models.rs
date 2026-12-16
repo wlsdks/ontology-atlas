@@ -6,7 +6,7 @@ use super::lock;
 use super::types::VectorSource;
 use crate::llm::embed::builtin::client::BuiltinModel;
 use crate::llm::embed::builtin::infer::Runtime;
-use crate::llm::embed::builtin::{pins, worker, Progress};
+use crate::llm::embed::builtin::{Progress, pins, worker};
 use crate::llm::embed::{EmbedError, Embedder, LocalRunner};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;

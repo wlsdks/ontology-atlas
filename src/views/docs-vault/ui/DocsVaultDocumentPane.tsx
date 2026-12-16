@@ -231,11 +231,11 @@ export function DocsVaultDocumentPane({
                 vaultScope={vaultScope}
                 doc={selectedDoc}
                 getDocContent={editResolver}
-                onSave={(slug, content, expectedMtime) =>
+                onSave={(slug, content, expectedText) =>
                   // Rethrow so the editor stays dirty and the next poll cannot clobber the buffer.
                   persistEditorSave(
                     saveDoc,
-                    { slug, content, expectedMtime },
+                    { slug, content, expectedText },
                     () => toast.show(t('dialog.vaultConflict'), 'error'),
                   )
                 }

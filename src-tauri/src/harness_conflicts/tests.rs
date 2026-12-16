@@ -1,19 +1,19 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::sync::{mpsc, Mutex};
+use std::sync::{Mutex, mpsc};
 use std::time::{Duration, Instant, SystemTime};
 
 use serde_json::json;
 use tauri::Manager;
 use worktree_conflicts::{ConflictFileKind, Conflicts};
 
-use super::agents::{agents_of, worktrees_in, AgentsAtWork, Seen, WorktreeAtWork};
+use super::agents::{AgentsAtWork, Seen, WorktreeAtWork, agents_of, worktrees_in};
 use super::answer::Answer;
 use super::trial_folder::TrialFolder;
-use super::{holds_secrets, locked, Opened, Remembered};
+use super::{Opened, Remembered, holds_secrets, locked};
 use crate::acp::session::AcpSessions;
 use crate::test_folder::TestFolder;
-use crate::vault::grants::{grant_source_root, EnforcedScope};
+use crate::vault::grants::{EnforcedScope, grant_source_root};
 
 const SECRET: &str = "TOKEN=planted";
 

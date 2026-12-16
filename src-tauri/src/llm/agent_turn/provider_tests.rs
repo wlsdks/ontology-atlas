@@ -2,12 +2,12 @@
 //! catalog (`vault_agent_tools::allowed_tools`) with each description departure given back.
 
 use super::golden_tests::{
-    as_recorded, assert_all, assert_case, cases, departures, golden, text, Departures,
+    Departures, as_recorded, assert_all, assert_case, cases, departures, golden, text,
 };
 use super::ordered_json::{self, Json};
 use super::provider::{
-    resent, Adapter, AgentTool, NormalizedResponse, Retry, Review, ToolResultPayload, TurnAssembly,
-    WireExchange,
+    Adapter, AgentTool, NormalizedResponse, Retry, Review, ToolResultPayload, TurnAssembly,
+    WireExchange, resent,
 };
 
 pub(super) fn catalog() -> Vec<AgentTool> {

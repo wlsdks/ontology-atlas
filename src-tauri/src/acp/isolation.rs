@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 
 #[cfg(target_os = "macos")]
 use super::bounded_command::KEYCHAIN_PROBE_TIMEOUT;
-use super::bounded_command::{bounded_output, LOGIN_PROBE_TIMEOUT};
+use super::bounded_command::{LOGIN_PROBE_TIMEOUT, bounded_output};
 use super::registry::chat_eligible;
 #[cfg(target_os = "macos")]
 use credential_mirror::claude_credentials_service;
@@ -405,10 +405,10 @@ pub(crate) fn prepare_runtime_isolation(
 }
 
 fn link_credentials(source: &Path, link: &Path) -> Result<(), String> {
-    if let Ok(existing) = std::fs::read_link(link) {
-        if existing == source {
-            return Ok(());
-        }
+    if let Ok(existing) = std::fs::read_link(link)
+        && existing == source
+    {
+        return Ok(());
     }
     // A broken link leaves login broken with settings that look fine.
     let _ = std::fs::remove_file(link);

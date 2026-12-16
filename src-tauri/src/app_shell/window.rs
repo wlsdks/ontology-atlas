@@ -1,5 +1,5 @@
 use crate::webview_verify::apply_verify_window_size;
-use crate::{write_verify_line, MAIN_WINDOW_LABEL};
+use crate::{MAIN_WINDOW_LABEL, write_verify_line};
 use std::fs;
 use std::time::Duration;
 use tauri::{AppHandle, Manager};
@@ -486,11 +486,11 @@ pub(crate) fn disable_webview_frame_rate_cap(window: &tauri::WebviewWindow) {
 #[cfg(test)]
 mod window_geometry_tests {
     use super::{
-        fill_visible_frame, is_unchosen_old_default, locate_saved_monitor, measured_title_bar,
-        sanitize_window_geometry, should_fill, Display, MonitorRect, PhysicalMonitor, SavedSize,
-        WindowGeometry, GEOMETRY_SOURCE_DEFAULT, GEOMETRY_SOURCE_HARNESS, GEOMETRY_SOURCE_RESTORED,
+        Display, GEOMETRY_SOURCE_DEFAULT, GEOMETRY_SOURCE_HARNESS, GEOMETRY_SOURCE_RESTORED,
         MACOS_MENU_BAR_MIN_PT, MACOS_MENU_BAR_RESERVE_PT, MACOS_TITLE_BAR_PT,
-        MAIN_WINDOW_MIN_LOGICAL,
+        MAIN_WINDOW_MIN_LOGICAL, MonitorRect, PhysicalMonitor, SavedSize, WindowGeometry,
+        fill_visible_frame, is_unchosen_old_default, locate_saved_monitor, measured_title_bar,
+        sanitize_window_geometry, should_fill,
     };
 
     /// The shipped `Overlay` title bar draws inside the content: no chrome outside it.

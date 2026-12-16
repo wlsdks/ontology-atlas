@@ -11,8 +11,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
-use crate::acp::launch::npx_cache::{self, NpxCachePreflight};
 use crate::acp::launch::AcpLaunch;
+use crate::acp::launch::npx_cache::{self, NpxCachePreflight};
 use crate::acp::session::agent_process::{read_bounded_line, terminate_tree};
 
 /// What a request found; the screen needs only whether to go on to the session start.

@@ -9,7 +9,7 @@ use super::provider::AgentTool;
 use super::rounds::Server;
 use super::tool_branches::ServerReply;
 use crate::coded_error::coded;
-use crate::vault_agent_tools::{allowed_tools, Conversations, Program};
+use crate::vault_agent_tools::{Conversations, Program, allowed_tools};
 
 pub(super) struct BridgeServer<'a> {
     conversations: &'a Conversations,

@@ -78,8 +78,20 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
     let into_fields = NodeFields::from_frontmatter(into.document.frontmatter());
     let history = merge_identity_history(&from_fields, &into_fields)
         .map_err(|refusal| identity_refusal(&refusal))?;
-    require_current(&from_slug, expected_from, from.modified)?;
-    require_current(&into_slug, expected_into, into.modified)?;
+    require_current(
+        permit,
+        &from_slug,
+        expected_from,
+        from_path.as_confined(),
+        &from,
+    )?;
+    require_current(
+        permit,
+        &into_slug,
+        expected_into,
+        into_path.as_confined(),
+        &into,
+    )?;
 
     let from_kind = kind_text(&from_fields);
     let into_kind = kind_text(&into_fields);

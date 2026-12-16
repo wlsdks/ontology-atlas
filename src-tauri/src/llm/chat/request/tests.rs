@@ -14,13 +14,17 @@ fn a_chat_key_rides_in_a_header_and_the_vault_excerpt_only_in_the_body() {
     )
     .unwrap();
     assert!(!request.url.contains("sk-ant") && !request.url.contains("결제"));
-    assert!(request
-        .headers
-        .contains(&("x-api-key".to_string(), "sk-ant-secret-value".to_string())));
-    assert!(request
-        .headers
-        .iter()
-        .all(|(_, value)| !value.contains("결제")));
+    assert!(
+        request
+            .headers
+            .contains(&("x-api-key".to_string(), "sk-ant-secret-value".to_string()))
+    );
+    assert!(
+        request
+            .headers
+            .iter()
+            .all(|(_, value)| !value.contains("결제"))
+    );
     assert!(request.body.contains("결제 처리 노드"));
 }
 
@@ -104,15 +108,17 @@ fn a_named_vendor_key_can_never_travel_to_an_address_the_user_typed() {
             .is_err(),
             "{provider} accepted an arbitrary URL"
         );
-        assert!(chat_request(
-            provider,
-            "m",
-            &Target::Address {
-                base_url: "http://localhost:11434",
-            },
-            "{}",
-        )
-        .is_err());
+        assert!(
+            chat_request(
+                provider,
+                "m",
+                &Target::Address {
+                    base_url: "http://localhost:11434",
+                },
+                "{}",
+            )
+            .is_err()
+        );
     }
     assert!(verify_request(LOCAL_PROVIDER, &Target::Vendor { secret: "sk" }).is_err());
     assert!(chat_request(LOCAL_PROVIDER, "m", &Target::Vendor { secret: "sk" }, "{}").is_err());

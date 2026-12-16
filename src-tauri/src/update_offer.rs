@@ -150,9 +150,9 @@ pub(crate) fn update_required_system_version(release: Value) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{offers_update_for_build, required_system_version, SystemVersion};
+    use super::{SystemVersion, offers_update_for_build, required_system_version};
     use semver::Version;
-    use serde_json::{json, Value};
+    use serde_json::{Value, json};
 
     const BUILT: &str = "0123456789abcdef0123456789abcdef01234567";
 
