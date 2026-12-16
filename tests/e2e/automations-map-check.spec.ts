@@ -167,6 +167,12 @@ for (const locale of FIT_LOCALES) {
     await expect(page.getByTestId("automation-allow-here-line")).toContainText(t("allowHere.wholeFolder"));
     await expectToFit(page, "main", `waiting and off in ${locale}`);
     await shoot(page, locale, "waiting-and-off");
+    await row(page).getByTestId("automations-row-menu").click();
+    await page.getByRole("menuitem", { name: t("pause") }).click();
+    await expect(row(page)).toContainText(t("state.paused"));
+    await expect(status(page)).toHaveText(t("noRuns"));
+    await expectToFit(page, "main", `paused in ${locale}`);
+    await shoot(page, locale, "paused");
   });
 }
 
