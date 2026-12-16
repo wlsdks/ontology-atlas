@@ -114,11 +114,6 @@ fn the_diff_reply_carries_the_summary_and_counts_of_its_own_files() {
             total: 2,
         }
     );
-
-    // `git_commit_diff` answers through the same constructor, with no files.
-    let empty = diff_result(Vec::new(), String::new());
-    assert_eq!(empty.summary, "ontology snapshot: no concept changes");
-    assert_eq!(empty.counts, count_by_status(&[]));
 }
 
 #[test]
@@ -153,6 +148,13 @@ fn a_merge_lists_and_diffs_what_it_brought_in() {
 
     let diff = git_commit_diff(vault, merge.hash.clone()).unwrap();
     assert!(diff.diff.contains("+two"), "{}", diff.diff);
+    let reply = serde_json::to_value(&diff).unwrap();
+    let fields: Vec<&String> = reply.as_object().unwrap().keys().collect();
+    assert_eq!(
+        fields,
+        ["diff", "tooLarge"],
+        "only what the commit's patch says, no counts of an empty list"
+    );
 }
 
 /// Reading merges against their first parent must not change which commits are listed: in the

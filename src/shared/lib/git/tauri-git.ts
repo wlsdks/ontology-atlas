@@ -395,14 +395,20 @@ export async function gitDiff(
   return invoke<GitDiffResult>('git_diff', { vaultPath, includePatch: options?.includePatch ?? true });
 }
 
+/** Rust `GitCommitDiffResult`: the patch alone, as the commit's files come with its `gitHistory` row. */
+export interface GitCommitDiffResult {
+  diff: string;
+  tooLarge: boolean;
+}
+
 /** The vault-scoped patch one commit wrote; `gitDiff` is the uncommitted working tree. */
 export async function gitCommitDiff(
   vaultPath: string,
   hash: string,
-): Promise<GitDiffResult | null> {
+): Promise<GitCommitDiffResult | null> {
   const invoke = nativeInvoke();
   if (!invoke) return null;
-  return invoke<GitDiffResult>('git_commit_diff', { vaultPath, hash });
+  return invoke<GitCommitDiffResult>('git_commit_diff', { vaultPath, hash });
 }
 
 /** Pull from upstream — opt-in network use, **only after an explicit click**. */
