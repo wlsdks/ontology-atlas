@@ -58,12 +58,15 @@ export function restsBeside(input: Pick<NameShape, "model" | "openStarId" | "nam
   return !(input.selected && id === input.focusId) && !input.named.has(id) && !isStarMember(input, id);
 }
 
+/** Where a name stands on its disc's row, in the order it tries them. */
+const ROW_PLACES = ["right", "left", "below", "above"] as const;
+
 /**
- * How many of a resting capability's sides stand on its disc's row: beside, under and over it. Its
- * sides past them slide its name half a row up or down beside the disc, which admission tries only
- * once every name has had its row (`admit`).
+ * How many of a resting capability's sides stand on its disc's row. Its sides past them slide its
+ * name half a row up or down beside the disc, which admission tries only once every name has had its
+ * row (`admit`).
  */
-export const ROW_SIDES = 4;
+export const ROW_SIDES = ROW_PLACES.length;
 
 export function sideNames(input: NameShape, id: string, role: "capability" | "element", text: string): PlacedName[][] {
   const { tokens: t, measureText, fontFamily } = input;
@@ -81,7 +84,8 @@ export function sideNames(input: NameShape, id: string, role: "capability" | "el
   ];
   const below = x + px / 2;
   const centred = (dy: number): PlacedName[] => [{ id, role, text, font: f, dx: 0, dy, align: "center", box: { minX: -w / 2 - t.namePadPx, maxX: w / 2 + t.namePadPx, minY: dy - half, maxY: dy + half } }];
-  const onRow = [...sides, centred(below), centred(-below)];
+  const rowSide = { right: sides[0]!, left: sides[1]!, below: centred(below), above: centred(-below) };
+  const onRow = ROW_PLACES.map((place) => rowSide[place]);
   const rise = px + t.namePadPx * 2;
   const diagonal = (side: 1 | -1, dy: number, leader = true): PlacedName[] => [{
     id, role, text, font: f, dx: side * x, dy, align: side === 1 ? "left" : "right",

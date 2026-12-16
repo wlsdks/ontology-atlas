@@ -31,10 +31,12 @@ import { arcPathInto, capabilityDiscRadiusPx, crowdShare, emptyArcPath, graphDis
 import { capabilityLinePaths, lineClearancePx, openedElements } from "./open";
 import { admittedNames, nameBlockClear, nameBlockDraws, nameBlockEnd, selectedDiscRadius } from "./names";
 import { leaderSegment, linePolylines, segmentCrossesBox } from "./names/lit-lines";
-import { type PlacedName } from "./names/placed-name";
+import { admit } from "./names/admit";
+import { candidates, degreeOf } from "./names/candidates";
+import { type NameInput, type PlacedName } from "./names/placed-name";
 import { chooseSide, ROW_SIDES } from "./names/sides";
 import { domainTitleBlocks, hubBlockReachPx, reachText } from "./names/titles";
-import { stepScale, zoomStep } from "./names/zoom-step";
+import { stepScale, worldBox, zoomStep } from "./names/zoom-step";
 import { claimFlatGraphFolder, flatGraphPins, flatGraphScene, settleFlatGraph } from "./scene";
 import { resolveFlatGraphTokens } from "./tokens";
 import type { FittedLayout, FlatGraphFrame, FlatGraphLayout, FlatGraphLayoutTokens, RememberedPins } from "./flat-graph-shapes";
@@ -484,6 +486,36 @@ describe("attention and discs", () => {
     expect(openNames, "an open star names more than the folded budget").toBeGreaterThan(2);
     // Measured: of 180 names one, west-5, loses both sides to a title that crosses its anchor at step -11.
     expect(lost.length, `names lost on zooming in: ${lost.join(", ")}`).toBeLessThanOrEqual(1);
+  });
+
+  it("slides no capability of a folded star past a larger one left unnamed, which a step in would keep off its freed row", () => {
+    // Low's row is shut: two pins beside and under it, the map's edge right of and above it; half a row
+    // down on its left is clear. Big, larger, has no side inside the map. Pin C stands close enough to fold the star.
+    const wide = "a name far wider than the whole map ".repeat(4);
+    const caps = [["big", wide], ["low", "Low"], ["pin-a", wide], ["pin-b", wide], ["pin-c", wide]] as const;
+    const star = modelOf(
+      [{ id: "p", kind: "project" }, { id: "d", kind: "domain" }, ...caps.map(([id, title]) => ({ id, kind: "capability", title }))],
+      [{ from: "p", to: "d", type: "contains" }, ...caps.map(([id]) => ({ from: "d", to: id, type: "contains" }))],
+    );
+    const layoutWith = (pinC: { x: number; y: number }): FlatGraphLayout => {
+      const positions = new Map([["p", { x: -250, y: 280 }], ["d", { x: -250, y: 150 }], ["big", { x: -150, y: 250 }], ["low", { x: 0, y: 0 }], ["pin-a", { x: -20, y: -6 }], ["pin-b", { x: 6, y: 20 }], ["pin-c", pinC]]);
+      const cluster = { domainId: "d", centre: positions.get("d")!, footprint: 100, items: caps.map(([id]) => ({ id, domainId: "d", direct: false, elementIds: [] })) };
+      return { positions, itemAt: positions, clusters: [cluster], clusterByDomain: new Map([["d", cluster]]), orphanIds: [], extent: { minX: -300, maxX: 0, minY: 0, maxY: 300 }, compactTitles: false };
+    };
+    const radius: Record<string, number> = { big: 6, low: 4 };
+    const admitAt = (layout: FlatGraphLayout) => admit({
+      model: star, layout, tokens: TOKENS.paint, labels: LABELS, measureText: measure, fontFamily: "sans-serif", scale: 1, growth: 1,
+      elementLabel: () => null, staleByDomain: null, lit: null, focusId: null, attentionKey: "rest", agentFocusId: null, selected: false,
+      named: new Set(), reach: null, lines: [], discRadius: (id) => radius[id] ?? 2, elementSpacingPx: 0, hubCaption: null,
+    }, 0, null, null);
+    const lowest = 2 ** (-0.5 / TOKENS.paint.zoomStepsPerOctave);
+    const open = layoutWith({ x: 60, y: 60 });
+    expect(crowdShare(open, "d", TOKENS.paint, lowest, 1)).toBe(1);
+    expect(admitAt(open).ids.has("big")).toBe(false);
+    expect(admitAt(open).sides.get("low")).toBe(ROW_SIDES + 3);
+    const folded = layoutWith({ x: 8, y: 20 });
+    expect(crowdShare(folded, "d", TOKENS.paint, lowest, 1)).toBeLessThan(1);
+    expect(admitAt(folded).ids.has("low")).toBe(false);
   });
 
   it.each(VAULTS)("shrinks the %s capability discs of a crowded domain until no two overlap, and leaves an open star at full size", (_name, model) => {
@@ -1221,35 +1253,95 @@ describe("resting capability names on the sample's overview", () => {
   const model = vaultModel(STOREFRONT);
   const request = toFlatLayoutRequest(model, circularDomainOrder(model, null).order, TOKENS.layout, null, null, 1);
 
-  /** The names admitted at rest where the overview's camera fits a window's answer, its zoom floor standing there. */
-  function restingNamesAt(window: string) {
+  /**
+   * A window's answer as the overview's camera fits it, and the resting admission input at a zoom, its
+   * floor at the fit. One layout per call, so its steps share one admission cache as the map's do.
+   */
+  function overviewOf(window: string) {
     const answer = frames[window]!;
-    const fitted = fromFlatLayoutReply({ ...answer, requestNumber: 1, outcome: "settled", durationUs: 0, positions: new Map(answer.positions.map(([id, x, y]) => [id, { x, y }])) }, request);
+    const layout = fromFlatLayoutReply({ ...answer, requestNumber: 1, outcome: "settled", durationUs: 0, positions: new Map(answer.positions.map(([id, x, y]) => [id, { x, y }])) }, request);
     const t = TOKENS.paint;
-    const e = fitted.extent;
+    const e = layout.extent;
     const { areaWidthPx, areaHeightPx } = answer.fittedAt!;
-    const scale = Math.min(areaWidthPx! / (e.maxX - e.minX), areaHeightPx! / (e.maxY - e.minY));
-    const growth = zoomGrowth(stepScale(zoomStep(scale, t.zoomStepsPerOctave), t.zoomStepsPerOctave) / scale, t);
-    const radius = (id: string) => (id === model.projectId ? graphDiscRadiusPx("project", 0, t, growth) : model.domainById.has(id) ? graphDiscRadiusPx("domain", 0, t, growth)
-      : capabilityDiscRadiusPx(fitted, model.domainOf.get(id) ?? ORPHAN_ROOM, model.capabilityById.get(id)?.elementIds.length ?? 0, t, scale, growth));
-    const admitted = admittedNames({
-      model, layout: fitted, tokens: t, labels: LABELS, measureText: measure, fontFamily: "sans-serif", scale, growth,
-      elementLabel: () => null, staleByDomain: null, lit: null, focusId: null, attentionKey: "rest", agentFocusId: null, selected: false,
-      named: new Set(), reach: null, lines: [], discRadius: radius, elementSpacingPx: 0, hubCaption: null, zoomFloorScale: scale,
-    });
-    return { admitted, overlaps: overlapping(admitted.names, fitted, scale) };
+    const fit = Math.min(areaWidthPx! / (e.maxX - e.minX), areaHeightPx! / (e.maxY - e.minY));
+    const inputAt = (scale: number): NameInput => {
+      const growth = zoomGrowth(stepScale(zoomStep(scale, t.zoomStepsPerOctave), t.zoomStepsPerOctave) / fit, t);
+      const radius = (id: string) => (id === model.projectId ? graphDiscRadiusPx("project", 0, t, growth) : model.domainById.has(id) ? graphDiscRadiusPx("domain", 0, t, growth)
+        : capabilityDiscRadiusPx(layout, model.domainOf.get(id) ?? ORPHAN_ROOM, model.capabilityById.get(id)?.elementIds.length ?? 0, t, scale, growth));
+      return {
+        model, layout, tokens: t, labels: LABELS, measureText: measure, fontFamily: "sans-serif", scale, growth,
+        elementLabel: () => null, staleByDomain: null, lit: null, focusId: null, attentionKey: "rest", agentFocusId: null, selected: false,
+        named: new Set(), reach: null, lines: [], discRadius: radius, elementSpacingPx: 0, hubCaption: null, zoomFloorScale: fit,
+      };
+    };
+    return { layout, fit, inputAt };
+  }
+
+  /** The names admitted at rest where the overview's camera fits a window's answer. */
+  function restingNamesAt(window: string) {
+    const { layout, fit, inputAt } = overviewOf(window);
+    const admitted = admittedNames(inputAt(fit));
+    return { admitted, overlaps: overlapping(admitted.names, layout, fit) };
   }
 
   it("names a capability whose row sides are all taken half a row up or down beside its disc, over no other name", () => {
     // Sign-up stands beside both: one's name would run over its disc or its name, the other's over a neighbour's disc or out of the map.
     const { admitted, overlaps } = restingNamesAt("1512x982");
-    expect(["capability:membership-tier", "capability:account-closure"].filter((id) => !admitted.ids.has(id))).toEqual([]);
+    const ids = ["capability:membership-tier", "capability:account-closure"];
+    expect(ids.filter((id) => !admitted.ids.has(id))).toEqual([]);
+    // Slid, not on their row: a layout that frees a row side leaves this test nothing to prove.
+    expect(ids.filter((id) => admitted.sides.get(id)! < ROW_SIDES)).toEqual([]);
     expect(overlaps).toEqual([]);
   });
 
   it("slides a name only once every name has had its row, so a slid name takes no row another name needed", () => {
     // Address Book ranks first and has no row side clear; slid up beside its disc it would cover Membership Tier's one row side.
     const { admitted } = restingNamesAt("1280x800");
+    expect(admitted.ids.has("capability:membership-tier")).toBe(true);
     expect(admitted.sides.get("capability:membership-tier")).toBeLessThan(ROW_SIDES);
+  });
+
+  it("keeps a resting name's other row sides ahead of the sides half a row off, the order the frame tries when a panel covers its own", () => {
+    const { admitted } = restingNamesAt("1512x982");
+    const offRow = (n: PlacedName) => n.align !== "center" && n.dy !== 0;
+    const named = [...admitted.ids].filter((id) => id.startsWith("capability:"));
+    expect(named.some((id) => admitted.sides.get(id)! >= ROW_SIDES)).toBe(true);
+    for (const id of named) {
+      const rowLeft = admitted.sides.get(id)! < ROW_SIDES ? ROW_SIDES - 1 : ROW_SIDES;
+      const expected = Array.from({ length: 2 * ROW_SIDES - 1 }, (_, i) => i >= rowLeft);
+      expect(admitted.fallbacks.get(id)?.map(offRow), id).toEqual(expected);
+    }
+  });
+
+  it("zooming in, never holds a slid name where a larger capability left unnamed has a row side, nor past a larger one of its folded star", () => {
+    const t = TOKENS.paint;
+    const perOctave = t.zoomStepsPerOctave;
+    const blocked: string[] = [];
+    for (const window of Object.keys(frames)) {
+      const { layout, fit, inputAt } = overviewOf(window);
+      for (let k = 0; k <= 12; k += 1) {
+        const scale = k === 0 ? fit : stepScale(zoomStep(fit, perOctave) + k, perOctave);
+        const input = inputAt(scale);
+        const admitted = admittedNames(input);
+        const scales = [Math.max(fit, stepScale(admitted.step - 0.5, perOctave)), Math.max(fit, stepScale(admitted.step, perOctave)), stepScale(admitted.step + 0.5, perOctave)];
+        const ranked = candidates(input, degreeOf(model), scale, null).filter((c) => c.rowSides === ROW_SIDES);
+        ranked.forEach((slid, rank) => {
+          if (!admitted.ids.has(slid.id) || admitted.sides.get(slid.id)! < ROW_SIDES) return;
+          const at = layout.positions.get(slid.id)!;
+          const placed = admitted.names.filter((n) => n.id === slid.id);
+          for (const larger of ranked.slice(0, rank).filter((c) => !admitted.ids.has(c.id))) {
+            const star = model.domainOf.get(larger.id) ?? null;
+            const sameFoldedStar = star !== null && star === model.domainOf.get(slid.id) && crowdShare(layout, star, t, scales[0]!, input.growth) < 1;
+            const onItsRow = larger.tries().slice(0, ROW_SIDES).some((group) => group.some((row) => placed.some((n) => scales.some((s) => {
+              const a = worldBox(at, n.box, s);
+              const b = worldBox(layout.positions.get(larger.id)!, row.box, s);
+              return a.minX < b.maxX && a.maxX > b.minX && a.minY < b.maxY && a.maxY > b.minY;
+            }))));
+            if (sameFoldedStar || onItsRow) blocked.push(`${window} step ${admitted.step}: ${slid.id} ${sameFoldedStar ? "past" : "on a row of"} ${larger.id}`);
+          }
+        });
+      }
+    }
+    expect(blocked).toEqual([]);
   });
 });
