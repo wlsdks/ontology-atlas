@@ -357,9 +357,9 @@ const KNOWN: &[Known] = &[
     },
     Known {
         op: "edit",
-        name: "nested key: vault-edit replaces an indented key of the same name inside a block list",
-        ts: "title: Renamed note\nblocks:\n  - id: due\n    kind: start\n    when: promise-nears-due\n    days: 2\n  - id: record\n    kind: read\n    what: record-around\n  - id: reminder\n    kind: ai-step\n    title: 짧은 알림 쓰기",
-        rust: "title: 약속 기한 챙기기\nblocks:\n  - id: due\n    kind: start\n    when: promise-nears-due\n    days: 2\n  - id: record\n    kind: read\n    what: record-around\n  - id: reminder\n    kind: ai-step\ntitle: Renamed note",
+        name: "nested key: vault-edit refuses a key the vault reads from an indented line, the editor writes a margin key",
+        ts: "---\ntitle: Renamed note\nblocks:\n  - id: due\n    kind: start\n    when: promise-nears-due\n    days: 2\n  - id: record\n    kind: read\n    what: record-around\n  - id: reminder\n    kind: ai-step\n    title: 짧은 알림 쓰기",
+        rust: "<refused: line 13 of the frontmatter writes `title` indented, and the vault reads that line as the top-level `title`, so this change would not be what a read shows. Move that line to the left margin, or rename the nested key, then retry.>",
     },
     Known {
         op: "edit",
