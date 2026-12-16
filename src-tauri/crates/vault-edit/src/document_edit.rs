@@ -37,12 +37,39 @@ impl KeyChange {
 }
 
 /// Why a file cannot be edited by its lines.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum EditRefusal {
     #[error(
         "the frontmatter opens with --- and never closes, so no line of it can be changed safely. Close it with a --- line, then retry."
     )]
     Unclosed,
+    /// The vault reads `key` from an indented line, which an edit never changes.
+    #[error(
+        "line {line} of the frontmatter writes `{key}` indented, and the vault reads that line as the top-level `{key}`, so this change would not be what a read shows. Move that line to the left margin, or rename the nested key, then retry."
+    )]
+    IndentedKey { key: String, line: usize },
+}
+
+/// Refuses a change the reader would not see: setting a key whose read value sits on an indented
+/// line, or removing a key that an indented line would still give a value to.
+fn check_read_line(document: &Document, change: &KeyChange) -> Result<(), EditRefusal> {
+    let (key, removes) = match change {
+        KeyChange::Set { key, value } => (key, matches!(value, Setting::Null)),
+        KeyChange::Remove { key } => (key, true),
+    };
+    let lines = document.key_lines(key);
+    let indented = if removes {
+        lines.iter().find(|line| !line.at_margin)
+    } else {
+        lines.last().filter(|line| !line.at_margin)
+    };
+    match indented {
+        Some(line) => Err(EditRefusal::IndentedKey {
+            key: key.clone(),
+            line: line.number,
+        }),
+        None => Ok(()),
+    }
 }
 
 /// The file with a frontmatter block, so the changes below have lines to land in: a file with none
@@ -60,8 +87,9 @@ fn framed(raw: &str) -> Result<String, EditRefusal> {
     }
 }
 
-fn apply(text: &str, change: &KeyChange) -> String {
+fn apply(text: &str, change: &KeyChange) -> Result<String, EditRefusal> {
     let document = Document::from_text(text);
+    check_read_line(&document, change)?;
     let ending = document.line_ending();
     let (key, setting) = match change {
         KeyChange::Set { key, value } => (key.as_str(), Some(value)),
@@ -76,7 +104,7 @@ fn apply(text: &str, change: &KeyChange) -> String {
             };
             current = next;
         }
-        return current;
+        return Ok(current);
     };
     let replacement = format!("{lines}{ending}");
     let edited = match document.entry_range(key) {
@@ -85,14 +113,14 @@ fn apply(text: &str, change: &KeyChange) -> String {
             .insertion_point()
             .and_then(|at| document.with_range_replaced(at..at, &replacement)),
     };
-    edited.unwrap_or_else(|| text.to_string())
+    Ok(edited.unwrap_or_else(|| text.to_string()))
 }
 
 /// `raw` with `changes` applied in order.
 pub fn edit_frontmatter(raw: &str, changes: &[KeyChange]) -> Result<String, EditRefusal> {
     let mut text = framed(raw)?;
     for change in changes {
-        text = apply(&text, change);
+        text = apply(&text, change)?;
     }
     Ok(text)
 }
@@ -183,6 +211,46 @@ mod tests {
         assert_eq!(
             edit_frontmatter("---\nkind: domain\n", &[KeyChange::remove("kind")]),
             Err(EditRefusal::Unclosed)
+        );
+    }
+
+    #[test]
+    fn a_change_the_reader_would_not_see_on_an_indented_line_is_refused_with_that_line() {
+        let nested_last = "---\ntitle: Top\nsteps:\n  - id: a\n    title: Nested\n---\n";
+        let nested_first = "---\nsteps:\n  - id: a\n    title: Nested\ntitle: Top\n---\n";
+        let indented = |line| {
+            Err(EditRefusal::IndentedKey {
+                key: "title".to_string(),
+                line,
+            })
+        };
+        for change in [
+            KeyChange::set("title", Setting::text("New")),
+            KeyChange::remove("title"),
+            KeyChange::set("title", Setting::Null),
+        ] {
+            assert_eq!(
+                edit_frontmatter(nested_last, std::slice::from_ref(&change)),
+                indented(5)
+            );
+            assert_eq!(
+                edit_frontmatter(
+                    "---\n  title: Indented\n---\n",
+                    std::slice::from_ref(&change)
+                ),
+                indented(2)
+            );
+        }
+        assert_eq!(
+            edit_frontmatter(nested_first, &[KeyChange::remove("title")]),
+            indented(4)
+        );
+        assert_eq!(
+            edit_frontmatter(
+                nested_first,
+                &[KeyChange::set("title", Setting::text("New"))]
+            ),
+            Ok(nested_first.replace("title: Top", "title: New"))
         );
     }
 

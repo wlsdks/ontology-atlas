@@ -60,7 +60,7 @@ pub use body_findings::{BodyFinding, body_findings};
 /// For the graph crate, which reads bodies on these threads and reaches `confined-files` only
 /// through this crate.
 pub use confined_files::background_worker_count;
-pub use document::{Document, RawShape};
+pub use document::{Document, KeyLine, RawShape};
 pub use document_cache::{CacheCounts, DocumentCache};
 pub use evidence_search::{EvidenceHit, EvidenceQuery, MatchedIn, search_evidence};
 pub use kind_census::{KindCensus, KindCounts, kind_census};

@@ -30,21 +30,36 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 const SERVER = join(ROOT, "mcp", "src", "index.js");
 const VAULT = join(ROOT, "docs", "ontology");
 
-/** Sends the requests, closes stdin, and returns every answer by id once the server exits. */
-function exchange(requests, timeoutMs) {
+function startServer() {
+  return spawn(process.execPath, [SERVER], {
+    env: { ...process.env, OATLAS_VAULT: VAULT },
+    stdio: ["pipe", "pipe", "pipe"],
+  });
+}
+
+/**
+ * Sends the requests, closes stdin, and returns every answer by id once the server exits. The wait
+ * restarts with each answer, so it stops a server that hangs, never a walk that is long: the walk
+ * grows with its steps and with fewer cores, and took 5 to 7.5 s on a Linux runner.
+ */
+export function exchange(requests, answerWaitMs, server = startServer()) {
   return new Promise((resolveExchange) => {
-    const server = spawn(process.execPath, [SERVER], {
-      env: { ...process.env, OATLAS_VAULT: VAULT },
-      stdio: ["pipe", "pipe", "pipe"],
-    });
     let stdout = "";
     let stderr = "";
     let timedOut = false;
-    const timer = setTimeout(() => {
-      timedOut = true;
-      server.kill();
-    }, timeoutMs);
-    server.stdout.setEncoding("utf8").on("data", (chunk) => { stdout += chunk; });
+    let timer;
+    const waitForNextAnswer = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        timedOut = true;
+        server.kill();
+      }, answerWaitMs);
+    };
+    waitForNextAnswer();
+    server.stdout.setEncoding("utf8").on("data", (chunk) => {
+      stdout += chunk;
+      if (chunk.includes("\n")) waitForNextAnswer();
+    });
     server.stderr.setEncoding("utf8").on("data", (chunk) => { stderr += chunk; });
     server.on("close", () => {
       clearTimeout(timer);
@@ -119,17 +134,18 @@ export async function runDogfoodWalk() {
     console.error(`${args.error}\n\n${dogfoodUsage()}`);
     return 2;
   }
-  const timeoutRaw = process.env.OATLAS_DOGFOOD_TIMEOUT_MS;
-  const timeoutMs = parseDogfoodTimeoutMs(timeoutRaw);
-  if (timeoutMs === false) {
-    console.error(dogfoodTimeoutErrorMessage(timeoutRaw));
+  const answerWaitRaw = process.env.OATLAS_DOGFOOD_TIMEOUT_MS;
+  const answerWaitMs = parseDogfoodTimeoutMs(answerWaitRaw);
+  if (answerWaitMs === false) {
+    console.error(dogfoodTimeoutErrorMessage(answerWaitRaw));
     return 1;
   }
+  const silence = `the server sent no answer for ${answerWaitMs}ms; raise OATLAS_DOGFOOD_TIMEOUT_MS`;
 
   console.log(`${COLORS.bold}Dogfood walk${COLORS.reset} ${COLORS.dim}(vault=${VAULT})${COLORS.reset}`);
-  const discovery = await exchange(discoveryRequests(), timeoutMs);
+  const discovery = await exchange(discoveryRequests(), answerWaitMs);
   if (discovery.timedOut) {
-    console.error(`target discovery timed out after ${timeoutMs}ms; raise OATLAS_DOGFOOD_TIMEOUT_MS`);
+    console.error(`target discovery stopped: ${silence}`);
     return 1;
   }
   let targets;
@@ -147,14 +163,14 @@ export async function runDogfoodWalk() {
   console.log(`${COLORS.dim}targets: ${targets.projectSlug} -> ${targets.domainSlug} -> ${targets.capabilitySlug}${COLORS.reset}`);
 
   const steps = walkSteps(targets, { repositoryRoot: ROOT });
-  const walk = await exchange(walkRequests(steps), timeoutMs);
+  const walk = await exchange(walkRequests(steps), answerWaitMs);
   const failures = [];
   const record = (label, failure) => {
     console.log(failure ? `  ${COLORS.red}x${COLORS.reset} ${label}: ${failure}` : `  ${COLORS.green}ok${COLORS.reset} ${label}`);
     if (failure) failures.push(`${label}: ${failure}`);
   };
   if (walk.timedOut) {
-    failures.push(`timed out after ${timeoutMs}ms; raise OATLAS_DOGFOOD_TIMEOUT_MS`);
+    failures.push(silence);
     console.error(failures.at(-1));
   }
   for (const failure of surfaceFailures(walk.answers.get(1), walk.answers.get(5))) record("initialize and tools/list", failure);
