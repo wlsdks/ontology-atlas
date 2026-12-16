@@ -1,9 +1,16 @@
 //! The map analysis record of a vault, `.ontology-atlas/map-analysis.jsonl`
-//! (`docs/specs/2026-11-24-map-analysis-record.md`): the one fixed place it is kept and the state
-//! the map reads it as. Only the MCP server writes it; the app and the site-data program read it.
-//! It opens no file.
+//! (`docs/specs/2026-11-24-map-analysis-record.md`): the one fixed place it is kept, how its lines
+//! are read, and the state the map reads it as. Only the MCP server writes it, numbering each
+//! analysis from this reader; the app and the site-data program read it. It opens no file.
+
+mod analyses;
+mod line;
+pub mod shapes;
 
 use serde::Serialize;
+
+pub use analyses::{RecordRead, read_analyses};
+pub use line::{COUNT_MAX, ReadLine, parse_line};
 
 /// The folder of the vault the record is kept in.
 pub const RECORD_FOLDER: &str = ".ontology-atlas";
@@ -11,6 +18,9 @@ pub const RECORD_FOLDER: &str = ".ontology-atlas";
 pub const RECORD_FILE: &str = "map-analysis.jsonl";
 /// The record's path from the vault's root; a reader opens this name and no other.
 pub const RECORD_PATH: &str = ".ontology-atlas/map-analysis.jsonl";
+/// The most of the file one read takes, from its end and from a whole line: more than the 2,000
+/// sessions a fold keeps.
+pub const READ_MAX_BYTES: u64 = 1024 * 1024;
 
 /// The record as the map reads it: no file, a file no line of which parses, or its analyses.
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -52,7 +62,7 @@ pub struct MapAnalysisAreas {
 }
 
 /// The concepts an analysis added, changed and removed, summed over its sessions.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
 pub struct MapAnalysisConcepts {
     pub added: u64,
     pub changed: u64,

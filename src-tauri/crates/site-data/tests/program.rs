@@ -207,6 +207,45 @@ fn serve_answers_each_command_with_the_reply_a_screen_gets() {
 }
 
 #[test]
+fn serve_answers_the_map_analysis_record_with_the_state_the_app_reads() {
+    let line = r#"{"v":1,"analysis":"a1","number":2,"session":"s1","origin":"press","startedAt":"2024-01-01T00:00:00.000Z","at":"2024-01-01T00:10:00.000Z","agent":"claude-code","abilities":{"total":40,"offMap":15},"concepts":{"added":3,"changed":1,"removed":0}}"#;
+    let record = |bytes: &[u8]| json!({ "command": "read_map_analysis_record", "relativePath": ".ontology-atlas/map-analysis.jsonl", "mtimeMs": 1, "bytes": STANDARD.encode(bytes) });
+    let input = format!(
+        "{}\n{}\n",
+        record(format!("{line}\n").as_bytes()),
+        record(b"{\"v\":1,\n")
+    );
+    let output = run(&["serve"], input.as_bytes());
+    assert_eq!(output.status.code(), Some(0));
+    let answers: Vec<Value> = output
+        .stdout
+        .lines()
+        .map(|line| serde_json::from_str(&line.unwrap()).unwrap())
+        .collect();
+    assert_eq!(answers.len(), 2);
+    assert_eq!(answers[0]["ok"]["kind"], "read");
+    assert!(answers[0]["ok"]["readAtMs"].as_i64().unwrap() > 0);
+    assert_eq!(
+        answers[0]["ok"]["analyses"],
+        json!([{
+            "id": "a1",
+            "number": 2,
+            "origin": "press",
+            "startedAt": "2024-01-01T00:00:00.000Z",
+            "at": "2024-01-01T00:10:00.000Z",
+            "agent": "claude-code",
+            "sourceCommit": null,
+            "sourceDirty": null,
+            "abilities": { "total": 40, "offMap": 15 },
+            "areas": null,
+            "concepts": { "added": 3, "changed": 1, "removed": 0 },
+            "sessions": 1
+        }])
+    );
+    assert_eq!(answers[1], json!({ "ok": { "kind": "unreadable" } }));
+}
+
+#[test]
 fn serve_answers_a_refused_or_malformed_line_before_the_next_is_sent_and_stays() {
     let mut child = Command::new(env!("CARGO_BIN_EXE_site-data"))
         .arg("serve")
