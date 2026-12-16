@@ -14,7 +14,7 @@ export function vaultSourceFile(entry: BuiltVaultEntry): VaultSourceFile {
     path: entry.relativePath,
     name: nameOf(entry.relativePath),
     format: vaultSourceFormat(entry.relativePath),
-    bytes: entry.bytes ?? 0,
+    bytes: entry.size ?? 0,
     mtime: entry.lastModified,
   };
 }

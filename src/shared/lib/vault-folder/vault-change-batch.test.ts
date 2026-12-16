@@ -5,10 +5,10 @@ const root = '/Users/dana/vault';
 
 describe('parseVaultChangeBatch', () => {
   it('reads the documented payload and turns anything else into a rescan', () => {
-    expect(parseVaultChangeBatch({ root, rescan: false, changes: [{ path: 'a.md', kind: 'file', lastModified: 5, size: 2 }] })).toEqual({
+    expect(parseVaultChangeBatch({ root, rescan: false, changes: [{ path: 'a.md', kind: 'file', lastModified: 5, size: 2, fileId: 9 }] })).toEqual({
       root,
       rescan: false,
-      changes: [{ path: 'a.md', kind: 'file', lastModified: 5, size: 2 }],
+      changes: [{ path: 'a.md', kind: 'file', lastModified: 5, size: 2, fileId: 9 }],
     });
     expect(parseVaultChangeBatch({ root, rescan: true, changes: [] })).toEqual({ root, rescan: true, changes: [] });
     for (const payload of [null, undefined, 'x', { rescan: false, changes: [] }, { root: 1, rescan: false, changes: [] }]) {

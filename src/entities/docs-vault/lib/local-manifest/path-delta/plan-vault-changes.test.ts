@@ -3,17 +3,14 @@ import type { StampedVaultEntry } from '@/shared/lib/vault-folder/native-vault/t
 import type { VaultPathChange } from '@/shared/lib/vault-folder/vault-change-batch';
 import type { VaultDoc, VaultManifest } from '../../../model/vault-manifest';
 import type { BuiltVaultEntry } from '../md-entry';
-import { deltaCeiling, planVaultChanges, sameStamp, type ListDir } from './plan-vault-changes';
+import { deltaCeiling, planVaultChanges, type ListDir } from './plan-vault-changes';
 import { takeState } from './vault-delta-state';
 
 const handle = {} as FileSystemFileHandle;
 
+/** Ten bytes last saved at `lastModified`, as `file` reports an unchanged one. */
 function note(path: string, lastModified = 1): BuiltVaultEntry {
-  return { relativePath: path, lastModified, handle, kind: 'md', doc: { slug: path.replace(/\.md$/, '') } as VaultDoc };
-}
-
-function source(path: string, lastModified: number, bytes: number): BuiltVaultEntry {
-  return { relativePath: path, lastModified, handle, kind: 'source', bytes };
+  return { relativePath: path, lastModified, size: 10, handle, kind: 'md', doc: { slug: path.replace(/\.md$/, '') } as VaultDoc };
 }
 
 const emptyManifest = {} as VaultManifest;
@@ -36,19 +33,6 @@ function plan(
 
 const file = (path: string, lastModified = 2, size = 10): VaultPathChange => ({ path, kind: 'file', lastModified, size });
 
-describe('sameStamp', () => {
-  it('is true only when the reported mtime is the one the last build read', () => {
-    expect(sameStamp(note('a.md', 5), 5, 1)).toBe(true);
-    expect(sameStamp(note('a.md', 5), 6, 1)).toBe(false);
-    expect(sameStamp(note('a.md', 5), undefined, undefined)).toBe(false);
-  });
-
-  it('also needs the same size for a raw source', () => {
-    expect(sameStamp(source('sources/a.pdf', 5, 100), 5, 100)).toBe(true);
-    expect(sameStamp(source('sources/a.pdf', 5, 100), 5, 101)).toBe(false);
-  });
-});
-
 describe('deltaCeiling', () => {
   it('is a fifth of the known files and never below 1,000', () => {
     expect(deltaCeiling(0)).toBe(1_000);
@@ -66,14 +50,14 @@ describe('planVaultChanges: which reported paths are acted on', () => {
 
   it('notes a changed sidecar or hidden path and plans no read for it', async () => {
     const result = await plan([], [file('.ontology-atlas/log.jsonl'), file('notes/.hidden.md')]);
-    expect(result).toMatchObject({ sidecarsTouched: true });
+    expect(result).toMatchObject({ dotPaths: ['.ontology-atlas/log.jsonl', 'notes/.hidden.md'] });
     expect(result!.upserts.size).toBe(0);
     expect(result!.removals.size).toBe(0);
   });
 
   it('ignores a writer temporary and anything under a pruned folder', async () => {
     const result = await plan([], [file('notes/.a.md.oatlas-tmp-123-ab-cd'), file('node_modules/pkg/readme.md')]);
-    expect(result).toMatchObject({ sidecarsTouched: false });
+    expect(result).toMatchObject({ dotPaths: [] });
     expect(result!.upserts.size).toBe(0);
   });
 
@@ -102,7 +86,7 @@ describe('planVaultChanges: which reported paths are acted on', () => {
 describe('planVaultChanges: reads and removals', () => {
   it('reads a Markdown file whose stamp moved and not one whose stamp is the known one', async () => {
     const entries = [note('a.md', 1), note('b.md', 1)];
-    const result = await plan(entries, [file('a.md', 2, 7), file('b.md', 1, 7), file('c.md', 3, 9)]);
+    const result = await plan(entries, [file('a.md', 2, 7), file('b.md', 1), file('c.md', 3, 9)]);
     expect([...result!.upserts.values()]).toEqual([
       { path: 'a.md', kind: 'md', lastModified: 2, size: 7 },
       { path: 'c.md', kind: 'md', lastModified: 3, size: 9 },
@@ -133,7 +117,7 @@ describe('planVaultChanges: a reported folder is listed again whole', () => {
   it('removes the known files the listing no longer has and reads the ones it newly has', async () => {
     const result = await plan(entries, [{ path: 'a', kind: 'directory' }], {
       list: listing([
-        { name: 'keep.md', kind: 'file', lastModified: 1, size: 3 },
+        { name: 'keep.md', kind: 'file', lastModified: 1, size: 10 },
         { name: 'fresh.md', kind: 'file', lastModified: 9, size: 4 },
       ]),
     });

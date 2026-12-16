@@ -24,7 +24,7 @@ describe('vaultSourceFile', () => {
     const entry: BuiltVaultEntry = {
       relativePath: 'sources/deep/Plan.PDF',
       lastModified: 1_700_000_000_000,
-      bytes: 2048,
+      size: 2048,
       handle,
       kind: 'source',
     };

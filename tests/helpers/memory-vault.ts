@@ -8,6 +8,8 @@
 export interface MemoryFile {
   text: string;
   lastModified: number;
+  /** The system's number for the file: a save writes a new file, a rename keeps its number. */
+  fileId: number;
 }
 
 export interface MemoryPathChange {
@@ -15,6 +17,7 @@ export interface MemoryPathChange {
   kind: 'file' | 'directory' | 'missing' | 'other';
   lastModified?: number;
   size?: number;
+  fileId?: number;
 }
 
 interface DirIndex {
@@ -38,6 +41,9 @@ function notFound(path: string): DOMException {
 export class MemoryVault {
   private readonly dirs = new Map<string, DirIndex>([['', { files: new Map(), dirs: new Set() }]]);
   private clock = 1_700_000_000_000;
+  private lastFileId = 0;
+  /** Whether stamps carry file ids, as on macOS and Linux; off, they read as on Windows. */
+  reportsFileIds = false;
   /** `getFile()` calls per path, to prove a change reads only what changed. */
   readonly opens = new Map<string, number>();
   /** Body reads (`text()`) per path: an image or a raw source must never appear here. */
@@ -86,10 +92,10 @@ export class MemoryVault {
     this.dirs.get(parentOf(path))!.dirs.add(nameOf(path));
   }
 
-  write(path: string, text: string, lastModified = this.tick()): void {
+  write(path: string, text: string, lastModified = this.tick(), fileId = (this.lastFileId += 1)): void {
     const dir = parentOf(path);
     this.mkdir(dir);
-    this.dirs.get(dir)!.files.set(nameOf(path), { text, lastModified });
+    this.dirs.get(dir)!.files.set(nameOf(path), { text, lastModified, fileId });
   }
 
   remove(path: string): void {
@@ -101,7 +107,7 @@ export class MemoryVault {
     const file = this.read(from);
     if (!file) throw notFound(from);
     this.remove(from);
-    this.write(to, file.text, file.lastModified);
+    this.write(to, file.text, file.lastModified, file.fileId);
   }
 
   removeDir(path: string): void {
@@ -120,15 +126,22 @@ export class MemoryVault {
     }
     this.removeDir(from);
     this.mkdir(to);
-    for (const [path, file] of moved) this.write(path, file.text, file.lastModified);
+    for (const [path, file] of moved) this.write(path, file.text, file.lastModified, file.fileId);
+  }
+
+  private stamp({ text, lastModified, fileId }: MemoryFile) {
+    return { lastModified, size: new TextEncoder().encode(text).length, ...(this.reportsFileIds ? { fileId } : {}) };
+  }
+
+  /** What the app's `vault_fingerprint` answers: every file's stamp, with no file read. */
+  stamps(): Map<string, { relativePath: string; lastModified: number; size: number; fileId?: number }> {
+    return new Map(this.paths().map((path) => [path, { relativePath: path, ...this.stamp(this.read(path)!) }]));
   }
 
   /** What `vault::watch` reports for one path after the edit. */
   change(path: string): MemoryPathChange {
     const file = this.read(path);
-    if (file) {
-      return { path, kind: 'file', lastModified: file.lastModified, size: new TextEncoder().encode(file.text).length };
-    }
+    if (file) return { path, kind: 'file', ...this.stamp(file) };
     return { path, kind: this.dirs.has(path) ? 'directory' : 'missing' };
   }
 
@@ -137,16 +150,11 @@ export class MemoryVault {
   }
 
   /** What the app's `list_vault_directory` with stamps answers for one folder; reads no file. */
-  stampedListing(dir: string): Array<{ name: string; kind: 'file' | 'directory'; lastModified?: number; size?: number }> {
+  stampedListing(dir: string): Array<{ name: string; kind: 'file' | 'directory'; lastModified?: number; size?: number; fileId?: number }> {
     const index = this.dirs.get(dir);
     if (!index) throw notFound(dir);
     return [
-      ...[...index.files].map(([name, file]) => ({
-        name,
-        kind: 'file' as const,
-        lastModified: file.lastModified,
-        size: new TextEncoder().encode(file.text).length,
-      })),
+      ...[...index.files].map(([name, file]) => ({ name, kind: 'file' as const, ...this.stamp(file) })),
       ...[...index.dirs].map((name) => ({ name, kind: 'directory' as const })),
     ];
   }

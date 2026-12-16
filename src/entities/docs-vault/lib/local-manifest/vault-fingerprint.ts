@@ -1,4 +1,25 @@
-/** The multiset hash of `path@mtime` stamps that tells whether a vault changed, kept without sorting. */
+/** The multiset hash of file stamps that tells whether a vault changed, kept without sorting. */
+
+/**
+ * What tells one version of a file from another without reading it. The time alone cannot: two files
+ * unpacked from one archive share it and may swap names. `fileId` is the system's number for the
+ * file, which moves with it; Windows gives none, so there an equal time and size read as unchanged.
+ */
+export interface FileStamp {
+  lastModified: number;
+  size?: number;
+  fileId?: number;
+}
+
+/** A stamp missing a part the other has proves nothing, so the file is read. */
+export function sameStamp(known: FileStamp, found: Partial<FileStamp>): boolean {
+  return (
+    found.lastModified !== undefined &&
+    known.lastModified === found.lastModified &&
+    known.size === found.size &&
+    known.fileId === found.fileId
+  );
+}
 
 export interface FingerprintSum {
   count: number;
@@ -15,9 +36,9 @@ function fmix32(h: number): number {
   return (h ^ (h >>> 16)) >>> 0;
 }
 
-export function addStamp(sum: FingerprintSum, relativePath: string, lastModified: number, sign: 1 | -1): void {
+export function addStamp(sum: FingerprintSum, relativePath: string, { lastModified, size, fileId }: FileStamp, sign: 1 | -1): void {
   // NFC here too, or native NFD names would report a change on every focus.
-  const stamp = `${relativePath.normalize('NFC')}@${lastModified}`;
+  const stamp = `${relativePath.normalize('NFC')}@${lastModified}:${size ?? ''}:${fileId ?? ''}`;
   let a = 0x811c9dc5;
   let b = 0x9747b28c;
   for (let at = 0; at < stamp.length; at += 1) {
@@ -48,9 +69,9 @@ export function parseFingerprint(text: string): FingerprintSum | null {
  * and the next change or focus check repairs a collision.
  */
 export function fingerprintFromEntries(
-  entries: ReadonlyArray<{ relativePath: string; lastModified: number }>,
+  entries: ReadonlyArray<{ relativePath: string } & FileStamp>,
 ): string {
   const sum: FingerprintSum = { count: 0, a: 0, b: 0 };
-  for (const entry of entries) addStamp(sum, entry.relativePath, entry.lastModified, 1);
+  for (const entry of entries) addStamp(sum, entry.relativePath, entry, 1);
   return fingerprintText(sum);
 }
