@@ -167,14 +167,14 @@ describe('local Compile reads and applies the same current Wiki snapshot', () =>
     expect(mocks.createDoc).not.toHaveBeenCalled();
   });
 
-  it('applies the consented bytes with the fresh timestamp despite an older manifest', async () => {
+  it('applies the consented bytes over the fresh read despite an older manifest', async () => {
     setPage('old human note');
     mocks.docs = [{ slug: 'wiki/records', mtime: 1000, title: 'Records', frontmatter: {}, excerpt: '', description: '', tags: [] }];
     replacementCard();
     const { result } = await start();
     await act(async () => { mocks.resolveRun?.({ turn: { id: 'turn-1' } }); });
     await act(async () => { await result.current.allow(); });
-    expect(mocks.saveDoc).toHaveBeenCalledWith('wiki/records', 'revised human note', { expectedMtime: 4242 });
+    expect(mocks.saveDoc).toHaveBeenCalledWith('wiki/records', 'revised human note', { expectedText: 'old human note' });
     expect(result.current.status).toBe('written');
   });
 

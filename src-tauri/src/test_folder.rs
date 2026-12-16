@@ -77,6 +77,22 @@ impl PartialEq<TestFolder> for PathBuf {
     }
 }
 
+/// Writes `bytes` over the file at `path` and sets its modification time back to the one it had:
+/// an edit inside the grain of the clock that stamps files, which no comparison of times sees.
+pub(crate) fn rewrite_keeping_its_time(path: &Path, bytes: &[u8]) {
+    let modified = std::fs::metadata(path)
+        .and_then(|metadata| metadata.modified())
+        .expect("the file's time");
+    std::fs::write(path, bytes).expect("the rewrite");
+    std::fs::File::options()
+        .write(true)
+        .open(path)
+        .and_then(|file| file.set_modified(modified))
+        .expect("the file's time set back");
+    let now = std::fs::metadata(path).and_then(|metadata| metadata.modified());
+    assert_eq!(now.ok(), Some(modified), "the time did not stay");
+}
+
 /// Where the search index of the app's tests lives: one folder per test process, named once and
 /// set in `vault_index::INDEX_DIR_OVERRIDE_ENV` before any test reads it. The folder is made with
 /// the first holder and removed with the last, so a run leaves none behind whether each test has

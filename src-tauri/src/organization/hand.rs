@@ -1,8 +1,8 @@
 //! What a person makes by hand in an organization folder: on the map a new document and a relation
 //! resting on one typed sentence, on the Measures tab a measure's value resting on one the same
 //! way, and a target for a measure that has none, and the Undo of any of them. The rules are `organization_documents::hand_write`;
-//! every file of one call is prepared from one read and checked against that read when it is
-//! written, and when a later file of the call fails the earlier ones are taken back, so a
+//! every file of one call is prepared from one read and checked against that read's text when it
+//! is written, and when a later file of the call fails the earlier ones are taken back, so a
 //! relation is never half written.
 
 use std::collections::HashMap;
@@ -15,13 +15,13 @@ use organization_documents::{
 };
 use serde::Serialize;
 
-use super::{FILE_CHANGED, NOT_UTF8, ReadText, open, read_text};
+use super::{FILE_CHANGED, NOT_UTF8, open, read_text};
 use crate::blocking::run_blocking;
 use crate::coded_error::coded;
 use crate::open_vault::pool::{Pool, run_on};
 use crate::vault::create::create_vault_text_file;
 use crate::vault::scope::{canonical_root, normalize_relative_path};
-use crate::vault::write::{ensure_vault_directory, remove_vault_entry, write_vault_text_file};
+use crate::vault::write::{ensure_vault_directory, remove_vault_entry, write_vault_text_file_over};
 
 /// A later file of a call failed and an earlier one could not be taken back: the paths left as the
 /// call wrote them.
@@ -38,10 +38,10 @@ fn hand_error(refusal: HandRefusal) -> String {
 /// The largest note read back: a note this app wrote is a heading and one quote, far below it.
 const NOTE_MAX_BYTES: u64 = 64 * 1024;
 
-/// The text and version of the folder file `path`, `None` when nothing is there. A note under
-/// `sources/` is read by the vault's confined raw-source reader, which the slug reader is not:
-/// it refuses a path that runs through a link and a file over [`NOTE_MAX_BYTES`].
-fn read_file(vault: &VaultRoot, root_path: &str, path: &str) -> Result<Option<ReadText>, String> {
+/// The text of the folder file `path`, `None` when nothing is there. A note under `sources/` is
+/// read by the vault's confined raw-source reader, which the slug reader is not: it refuses a
+/// path that runs through a link and a file over [`NOTE_MAX_BYTES`].
+fn read_file(vault: &VaultRoot, path: &str) -> Result<Option<String>, String> {
     if !path.starts_with("sources/") {
         let slug = path.strip_suffix(".md").unwrap_or(path);
         return read_text(vault, slug);
@@ -55,17 +55,9 @@ fn read_file(vault: &VaultRoot, root_path: &str, path: &str) -> Result<Option<Re
         }
         Err(refusal) => return Err(refusal.to_string()),
     };
-    // Only after the confined read found a plain file at the path: its time is the version a
-    // write is checked against, and a change between the two is caught by the text compared.
-    let file = canonical_root(root_path)?.join(normalize_relative_path(path)?);
-    let modified = std::fs::symlink_metadata(&file)
-        .and_then(|metadata| metadata.modified())
-        .map_err(|error| error.to_string())?;
-    let text = String::from_utf8(bytes).map_err(|_| coded(NOT_UTF8, path))?;
-    Ok(Some(ReadText {
-        text,
-        last_modified: crate::vault::read::whole_milliseconds_since_epoch(modified) as f64,
-    }))
+    String::from_utf8(bytes)
+        .map(Some)
+        .map_err(|_| coded(NOT_UTF8, path))
 }
 
 /// Whether anything is at the folder path `path`; a path that cannot be looked at counts as
@@ -83,32 +75,17 @@ fn taken(root_path: &str, path: &str) -> bool {
     }
 }
 
-/// One file of a write and the version of it the read saw (`None` for a file that was not there).
-#[derive(Debug)]
-struct PreparedFile {
-    write: FileWrite,
-    read_version: Option<f64>,
-}
-
-/// Each file of `write` with its version, read again now: a file that is no longer the text the
-/// write was made from is refused as changed.
-fn prepare_files(
-    vault: &VaultRoot,
-    root_path: &str,
-    write: HandWrite,
-) -> Result<Vec<PreparedFile>, String> {
+/// Each file of `write`, read again now: a file that is no longer the text the write was made
+/// from is refused as changed.
+fn prepare_files(vault: &VaultRoot, write: HandWrite) -> Result<Vec<FileWrite>, String> {
     write
         .files
         .into_iter()
         .map(|file| {
-            let read = read_file(vault, root_path, &file.path)?;
-            if read.as_ref().map(|read| read.text.as_str()) != file.before.as_deref() {
+            if read_file(vault, &file.path)? != file.before {
                 return Err(coded(FILE_CHANGED, &file.path));
             }
-            Ok(PreparedFile {
-                read_version: read.map(|read| read.last_modified),
-                write: file,
-            })
+            Ok(file)
         })
         .collect()
 }
@@ -117,89 +94,66 @@ fn parent_of(path: &str) -> Option<&str> {
     path.rsplit_once('/').map(|(parent, _)| parent)
 }
 
-/// Writes one file as `file` says, refused when it is no longer the version read. Answers the
-/// version it left for a changed file.
-async fn write_one(root_path: &str, file: &PreparedFile) -> Result<Option<f64>, String> {
-    let path = file.write.path.clone();
+/// Writes one file as `file` says, refused when it no longer holds the text `file.before` names.
+async fn write_one(root_path: &str, file: &FileWrite) -> Result<(), String> {
+    let path = file.path.clone();
     let changed = || coded(FILE_CHANGED, &path);
-    match (&file.write.before, &file.write.after) {
+    match (&file.before, &file.after) {
         (None, Some(text)) => {
             if let Some(parent) = parent_of(&path) {
                 ensure_vault_directory(root_path.to_string(), parent.to_string()).await?;
             }
             let created =
                 create_vault_text_file(root_path.to_string(), path.clone(), text.clone()).await?;
-            if created { Ok(None) } else { Err(changed()) }
+            if created { Ok(()) } else { Err(changed()) }
         }
-        (Some(_), Some(text)) => {
-            let left = write_vault_text_file(
-                root_path.to_string(),
-                path.clone(),
-                text.clone(),
-                file.read_version,
-            )
-            .await
-            .map_err(|error| {
-                if error.starts_with("Vault conflict") {
-                    changed()
-                } else {
-                    error
-                }
-            })?;
-            Ok(Some(left as f64))
-        }
+        (Some(before), Some(text)) => write_vault_text_file_over(
+            root_path.to_string(),
+            path.clone(),
+            text.clone(),
+            before.clone(),
+        )
+        .await
+        .map_err(|error| {
+            if error.starts_with("Vault conflict") {
+                changed()
+            } else {
+                error
+            }
+        }),
         (Some(before), None) => {
             let root = root_path.to_string();
             let looked_at = path.clone();
             let now = run_blocking(move || {
                 let vault = open(&root)?;
-                read_file(&vault, &root, &looked_at)
+                read_file(&vault, &looked_at)
             })
             .await?;
-            let same = now.is_some_and(|now| {
-                now.text == *before && Some(now.last_modified) == file.read_version
-            });
-            if !same {
+            if now.as_ref() != Some(before) {
                 return Err(changed());
             }
-            remove_vault_entry(root_path.to_string(), path.clone(), None).await?;
-            Ok(None)
+            remove_vault_entry(root_path.to_string(), path.clone(), None).await
         }
-        (None, None) => Ok(None),
+        (None, None) => Ok(()),
     }
 }
 
 /// Takes back, last first, the files of a call already written. Stops at the first it cannot,
 /// since a later file can rest on an earlier one (the document's new claim cites the note), and
 /// answers the paths left as the call wrote them: that one and every one before it.
-async fn take_back(root_path: &str, done: Vec<(FileWrite, Option<f64>)>) -> Vec<String> {
+async fn take_back(root_path: &str, done: Vec<FileWrite>) -> Vec<String> {
     let mut failed = Vec::new();
     let mut last_first = done.into_iter().rev();
-    while let Some((write, left)) = last_first.next() {
-        let mut inverse = PreparedFile {
-            read_version: left,
-            write: FileWrite {
-                path: write.path,
-                before: write.after,
-                after: write.before,
-            },
+    while let Some(write) = last_first.next() {
+        // Taken back only while the file still holds exactly what the call wrote.
+        let inverse = FileWrite {
+            path: write.path,
+            before: write.after,
+            after: write.before,
         };
-        if inverse.write.after.is_none() {
-            // A file this call created: it must still be exactly what the call wrote.
-            let root = root_path.to_string();
-            let path = inverse.write.path.clone();
-            inverse.read_version = run_blocking(move || {
-                let vault = open(&root)?;
-                read_file(&vault, &root, &path)
-            })
-            .await
-            .ok()
-            .flatten()
-            .map(|read| read.last_modified);
-        }
         if write_one(root_path, &inverse).await.is_err() {
-            failed.push(inverse.write.path);
-            failed.extend(last_first.map(|(write, _)| write.path));
+            failed.push(inverse.path);
+            failed.extend(last_first.map(|write| write.path));
             break;
         }
     }
@@ -207,11 +161,11 @@ async fn take_back(root_path: &str, done: Vec<(FileWrite, Option<f64>)>) -> Vec<
 }
 
 /// Writes every file in order; when one fails, the ones before it are taken back.
-async fn write_all(root_path: &str, files: Vec<PreparedFile>) -> Result<(), String> {
+async fn write_all(root_path: &str, files: Vec<FileWrite>) -> Result<(), String> {
     let mut done = Vec::with_capacity(files.len());
     for file in files {
         match write_one(root_path, &file).await {
-            Ok(left) => done.push((file.write, left)),
+            Ok(()) => done.push(file),
             Err(error) => {
                 let failed = take_back(root_path, done).await;
                 return Err(if failed.is_empty() {
@@ -247,16 +201,12 @@ fn prepare_add_document(
     kind: &str,
     title: &str,
     today: &str,
-) -> Result<(String, HandReceipt, Vec<PreparedFile>), String> {
+) -> Result<(String, HandReceipt, Vec<FileWrite>), String> {
     let folder = read_folder(vault);
     let made = new_document(&folder, kind, title, today, |path| taken(root_path, path))
         .map_err(hand_error)?;
     let receipt = made.write.receipt();
-    Ok((
-        made.slug,
-        receipt,
-        prepare_files(vault, root_path, made.write)?,
-    ))
+    Ok((made.slug, receipt, prepare_files(vault, made.write)?))
 }
 
 /// Adds a document of `type` titled `title` on `today`, with no claims.
@@ -309,7 +259,7 @@ fn prepare_add_relation(
     vault: &VaultRoot,
     root_path: &str,
     form: &RelationForm,
-) -> Result<(String, HandReceipt, Vec<PreparedFile>), String> {
+) -> Result<(String, HandReceipt, Vec<FileWrite>), String> {
     let folder = read_folder(vault);
     let log = read_text(vault, READ_LOG_SLUG)?;
     let request = RelationRequest {
@@ -322,19 +272,12 @@ fn prepare_add_relation(
         sentence: &form.sentence,
         today: &form.today,
     };
-    let made = new_relation(
-        &folder,
-        log.as_ref().map(|log| log.text.as_str()),
-        &request,
-        |path| taken(root_path, path),
-    )
+    let made = new_relation(&folder, log.as_deref(), &request, |path| {
+        taken(root_path, path)
+    })
     .map_err(hand_error)?;
     let receipt = made.write.receipt();
-    Ok((
-        made.note,
-        receipt,
-        prepare_files(vault, root_path, made.write)?,
-    ))
+    Ok((made.note, receipt, prepare_files(vault, made.write)?))
 }
 
 /// States that `from` `says` `to`, as `basis` (`said` by the role `by`, or `seen`) on `when`, in
@@ -403,7 +346,7 @@ fn prepare_add_reading(
     vault: &VaultRoot,
     root_path: &str,
     form: &ReadingForm,
-) -> Result<(String, String, HandReceipt, Vec<PreparedFile>), String> {
+) -> Result<(String, String, HandReceipt, Vec<FileWrite>), String> {
     let folder = read_folder(vault);
     let log = read_text(vault, READ_LOG_SLUG)?;
     let request = ReadingRequest {
@@ -417,19 +360,16 @@ fn prepare_add_reading(
         sentence: &form.sentence,
         today: &form.today,
     };
-    let made = new_reading(
-        &folder,
-        log.as_ref().map(|log| log.text.as_str()),
-        &request,
-        |path| taken(root_path, path),
-    )
+    let made = new_reading(&folder, log.as_deref(), &request, |path| {
+        taken(root_path, path)
+    })
     .map_err(hand_error)?;
     let receipt = made.write.receipt();
     Ok((
         made.note,
         made.name,
         receipt,
-        prepare_files(vault, root_path, made.write)?,
+        prepare_files(vault, made.write)?,
     ))
 }
 
@@ -496,7 +436,7 @@ fn prepare_set_target(
     vault: &VaultRoot,
     root_path: &str,
     form: &TargetForm,
-) -> Result<(String, String, HandReceipt, Vec<PreparedFile>), String> {
+) -> Result<(String, String, HandReceipt, Vec<FileWrite>), String> {
     let folder = read_folder(vault);
     let log = read_text(vault, READ_LOG_SLUG)?;
     let request = TargetRequest {
@@ -510,19 +450,16 @@ fn prepare_set_target(
         sentence: &form.sentence,
         today: &form.today,
     };
-    let made = new_target(
-        &folder,
-        log.as_ref().map(|log| log.text.as_str()),
-        &request,
-        |path| taken(root_path, path),
-    )
+    let made = new_target(&folder, log.as_deref(), &request, |path| {
+        taken(root_path, path)
+    })
     .map_err(hand_error)?;
     let receipt = made.write.receipt();
     Ok((
         made.note,
         made.name,
         receipt,
-        prepare_files(vault, root_path, made.write)?,
+        prepare_files(vault, made.write)?,
     ))
 }
 
@@ -572,42 +509,34 @@ pub(crate) async fn organization_set_target(
     })
 }
 
-fn prepare_undo(
-    vault: &VaultRoot,
-    root_path: &str,
-    receipt: &HandReceipt,
-) -> Result<Vec<PreparedFile>, String> {
+fn prepare_undo(vault: &VaultRoot, receipt: &HandReceipt) -> Result<Vec<FileWrite>, String> {
     let paths = receipt
         .created
         .iter()
         .map(|file| &file.path)
         .chain(receipt.changed.iter().map(|file| &file.path));
-    let now: HashMap<String, Result<Option<ReadText>, String>> = paths
-        .map(|path| (path.clone(), read_file(vault, root_path, path)))
+    let now: HashMap<String, Result<Option<String>, String>> = paths
+        .map(|path| (path.clone(), read_file(vault, path)))
         .collect();
     let folder = read_folder(vault);
     let undo = undo_hand_write(receipt, &folder, |path| match now.get(path) {
-        Some(Ok(Some(read))) => FileNow::Text(&read.text),
+        Some(Ok(Some(text))) => FileNow::Text(text),
         Some(Ok(None)) | None => FileNow::Absent,
         Some(Err(_)) => FileNow::Unreadable,
     })
     .map_err(hand_error)?;
-    prepare_files(vault, root_path, undo)
+    prepare_files(vault, undo)
 }
 
-/// Undoes the hand write `receipt` describes, only while every file it names is still the
-/// version that write left; otherwise nothing changes and the answer names the changed file.
+/// Undoes the hand write `receipt` describes, only while every file it names still holds the
+/// text that write left; otherwise nothing changes and the answer names the changed file.
 #[tauri::command]
 pub(crate) async fn organization_undo_hand_write(
     root_path: String,
     receipt: HandReceipt,
 ) -> Result<(), String> {
     let vault = open(&root_path)?;
-    let root = root_path.clone();
-    let files = run_on(Pool::Read, move || {
-        Ok(prepare_undo(&vault, &root, &receipt))
-    })
-    .await??;
+    let files = run_on(Pool::Read, move || Ok(prepare_undo(&vault, &receipt))).await??;
     write_all(&root_path, files).await
 }
 
@@ -617,6 +546,7 @@ mod tests {
     use std::time::{Duration, UNIX_EPOCH};
 
     use super::*;
+    use crate::test_folder::rewrite_keeping_its_time;
     use crate::vault::grants::EnforcedScope;
     use organization_documents::{READ_LOG_PATH, overview};
     use tauri::async_runtime::block_on;
@@ -772,14 +702,15 @@ mod tests {
         let vault = open(&folder.root()).unwrap();
         let files = [NOTE, VENDOR_FILE, READ_LOG_PATH];
 
-        // The document changes after the read: the note written first is removed again.
+        // The document changes after the read, keeping its time: the note written first is
+        // removed again.
         let (_, _, prepared) =
             prepare_add_relation(&vault, &folder.root(), &form("The vendor is my call.")).unwrap();
         let by_an_agent = folder
             .text(VENDOR_FILE)
             .unwrap()
             .replace("Vendor choice", "Vendor");
-        std::fs::write(folder.vault.join(VENDOR_FILE), &by_an_agent).unwrap();
+        rewrite_keeping_its_time(&folder.vault.join(VENDOR_FILE), by_an_agent.as_bytes());
         let before = folder.texts(&files);
         assert_eq!(
             block_on(write_all(&folder.root(), prepared)),
@@ -787,11 +718,12 @@ mod tests {
         );
         assert_eq!(folder.texts(&files), before);
 
-        // The log changes after the read: the document and the note are both taken back.
+        // The log changes after the read, keeping its time: the document and the note are both
+        // taken back.
         dated_long_ago(&folder.vault.join(VENDOR_FILE), by_an_agent.as_bytes());
         let (_, _, prepared) =
             prepare_add_relation(&vault, &folder.root(), &form("The vendor is my call.")).unwrap();
-        std::fs::write(folder.vault.join(READ_LOG_PATH), "# Read log\n\n").unwrap();
+        rewrite_keeping_its_time(&folder.vault.join(READ_LOG_PATH), b"# Read log\n\n");
         let before = folder.texts(&files);
         assert_eq!(
             block_on(write_all(&folder.root(), prepared)),
@@ -809,13 +741,13 @@ mod tests {
             prepare_add_relation(&vault, &folder.root(), &form("The vendor is my call.")).unwrap();
         let mut done = Vec::new();
         for file in prepared.into_iter().take(2) {
-            let left = block_on(write_one(&folder.root(), &file)).unwrap();
-            done.push((file.write, left));
+            block_on(write_one(&folder.root(), &file)).unwrap();
+            done.push(file);
         }
-        // Someone edits the document between its write and the take-back: it cannot be taken
-        // back, so the note its new claim cites must stay.
+        // Someone edits the document between its write and the take-back, inside the time the
+        // write left: it cannot be taken back, so the note its new claim cites must stay.
         let edited = format!("{}\nMine.\n", folder.text(VENDOR_FILE).unwrap());
-        std::fs::write(folder.vault.join(VENDOR_FILE), &edited).unwrap();
+        rewrite_keeping_its_time(&folder.vault.join(VENDOR_FILE), edited.as_bytes());
         let left = block_on(take_back(&folder.root(), done));
         assert_eq!(left, vec![VENDOR_FILE.to_string(), NOTE.to_string()]);
         assert!(folder.text(NOTE).is_some());

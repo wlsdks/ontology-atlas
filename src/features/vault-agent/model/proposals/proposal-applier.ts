@@ -11,7 +11,7 @@ import {
 
 export interface VaultWritePort {
   createDoc(slug: string, content: string): Promise<void>;
-  saveDoc(slug: string, content: string, options?: { expectedMtime?: number }): Promise<void>;
+  saveDoc(slug: string, content: string, options?: { expectedText?: string }): Promise<void>;
   /** The current mtime on disk. Undefined when unknown. */
   currentMtime(slug: string): number | undefined;
   refresh(): Promise<void>;
@@ -115,7 +115,7 @@ export async function applyProposal(
       if (write.kind === 'create') {
         await port.createDoc(slug, write.after);
       } else {
-        await port.saveDoc(slug, write.after, { expectedMtime: write.expectedMtime });
+        await port.saveDoc(slug, write.after, write.before === null ? {} : { expectedText: write.before });
       }
       written.push(write.path);
     }

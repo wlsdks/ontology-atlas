@@ -18,9 +18,9 @@ describe("persistEditorSave", () => {
     const saveDoc = vi.fn().mockResolvedValue(undefined);
     const onConflict = vi.fn();
     await expect(
-      persistEditorSave(saveDoc, { slug: "a", content: "x", expectedMtime: 10 }, onConflict),
+      persistEditorSave(saveDoc, { slug: "a", content: "x", expectedText: "x0" }, onConflict),
     ).resolves.toBeUndefined();
-    expect(saveDoc).toHaveBeenCalledWith("a", "x", { expectedMtime: 10 });
+    expect(saveDoc).toHaveBeenCalledWith("a", "x", { expectedText: "x0" });
     expect(onConflict).not.toHaveBeenCalled();
   });
 
@@ -29,7 +29,7 @@ describe("persistEditorSave", () => {
     const saveDoc = vi.fn().mockRejectedValue(conflict);
     const onConflict = vi.fn();
     await expect(
-      persistEditorSave(saveDoc, { slug: "a", content: "x", expectedMtime: 10 }, onConflict),
+      persistEditorSave(saveDoc, { slug: "a", content: "x", expectedText: "x0" }, onConflict),
     ).rejects.toBe(conflict);
     expect(onConflict).toHaveBeenCalledWith(conflict);
   });
@@ -48,7 +48,7 @@ describe("persistEditorSave", () => {
     const conflict = new VaultConflictError("a", 10, 20);
     const saveDoc = vi.fn().mockRejectedValue(conflict);
     await expect(
-      persistEditorSave(saveDoc, { slug: "a", content: "x", expectedMtime: 10 }),
+      persistEditorSave(saveDoc, { slug: "a", content: "x", expectedText: "x0" }),
     ).rejects.toBe(conflict);
   });
 });

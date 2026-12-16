@@ -211,6 +211,8 @@ pub(crate) struct EntryFacts {
     pub(crate) inode: u64,
     pub(crate) size: u64,
     pub(crate) modified_seconds: i64,
+    /// The part of a second past `modified_seconds`.
+    pub(crate) modified_nanoseconds: i64,
 }
 
 /// The facts of `name` inside `parent`, of a link itself rather than what it points at.
@@ -220,6 +222,11 @@ pub(crate) fn entry_facts_at<P: rustix::path::Arg>(
 ) -> io::Result<EntryFacts> {
     let stat = rustix::fs::statat(parent, name, AtFlags::SYMLINK_NOFOLLOW)?;
     Ok(facts_of(&stat))
+}
+
+/// The same facts of an open file, so a caller can tell whether a name still holds it.
+pub(crate) fn open_file_facts(file: &impl AsFd) -> io::Result<EntryFacts> {
+    Ok(facts_of(&rustix::fs::fstat(file)?))
 }
 
 #[allow(
@@ -234,6 +241,7 @@ fn facts_of(stat: &rustix::fs::Stat) -> EntryFacts {
         inode: stat.st_ino as u64,
         size: stat.st_size.max(0) as u64,
         modified_seconds: stat.st_mtime as i64,
+        modified_nanoseconds: stat.st_mtime_nsec as i64,
     }
 }
 
