@@ -36,7 +36,8 @@ fn root_and_prefix(vault_path: &str) -> Result<(PathBuf, String), String> {
     Ok((root, prefix))
 }
 
-fn valid_slug(slug: &str) -> bool {
+/// A slug the page sent that names a note under the vault: no parent step, root, backslash or NUL.
+pub(super) fn valid_slug(slug: &str) -> bool {
     !slug.is_empty()
         && !slug.contains("..")
         && !slug.starts_with('/')
@@ -152,7 +153,7 @@ fn content(vault_path: &str, slug: &str, revision: &str) -> Result<Option<String
 }
 
 /// Bounds `git show` processes per paint.
-const MAX_FRESHNESS_SLUGS: usize = 64;
+pub(super) const MAX_FRESHNESS_SLUGS: usize = 64;
 
 /// A historical version address; bodies are read separately when needed.
 #[derive(Debug, Serialize)]
