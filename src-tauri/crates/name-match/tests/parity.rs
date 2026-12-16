@@ -209,7 +209,7 @@ fn difference(
 
     let ranked = projects
         .rank_until(&case.query, None, RESULT_LIMIT, || false)
-        .unwrap();
+        .expect("nothing stops the ranking");
     let project_rows: Vec<(usize, u8, Option<u8>, Option<&str>)> = ranked
         .hits
         .iter()
