@@ -12,7 +12,7 @@ created_by: "agent:claude-code"
 
 The tools the app hands its own API-key agent: the bundled MCP server's construction profile plus `get_constellation`, so the agent and the server cannot describe different abilities.
 
-A tool off that list, or a folder that is not a granted vault, is refused before any server process starts (`src-tauri/src/vault_agent_tools.rs:L418-L446`).
+A tool off that list, or a folder that is not a granted vault, is refused before any server process starts (`src-tauri/src/vault_agent_tools.rs:L460-L489`).
 
 ## Includes
 - The app's allowlist and its one server per conversation, with a cleared environment and replies cut at 6,000 characters, or at 55,152 when one carries a `revision`; a reply still cut loses its revisions.
