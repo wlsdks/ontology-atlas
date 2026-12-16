@@ -4,11 +4,14 @@ import { fileURLToPath } from "node:url";
 
 import { loadDesktopHarness, openFolderInApp, waitForAppScreen } from "../../lib/desktop-app/open-folder-in-app.mjs";
 import { nativeStubScripts } from "./native-stubs.mjs";
+import { runSteps } from "./steps.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 const SKIPPED_DIRECTORIES = new Set(["node_modules"]);
 
 export const VAULT_DIR_ENV = "UI_LOOK_VAULT_DIR";
+/** The `--do` steps as JSON, run on every route once its screen is ready. */
+export const STEPS_ENV = "UI_LOOK_STEPS";
 
 /** Every Markdown file under `dir`, keyed by its vault-relative path; dotfiles and dot-directories are skipped. */
 export function readVaultFiles(directory) {
@@ -30,7 +33,7 @@ export function routeLocale(route) {
   return first && existsSync(path.join(ROOT, "messages", `${first}.json`)) ? first : "en";
 }
 
-/** `ui:audit --setup` hook: opens a vault in the faked app runtime, then the route. */
+/** `ui:audit --setup` hook: opens a vault in the faked app runtime, then the route, then runs the steps. */
 export default async function openVault(page, { url, route }) {
   const vaultDir = process.env[VAULT_DIR_ENV];
   const files = vaultDir ? readVaultFiles(vaultDir) : (await loadDesktopHarness()).storefrontFiles();
@@ -40,4 +43,5 @@ export default async function openVault(page, { url, route }) {
   await page.goto(`${url}${route}`, { waitUntil: "networkidle" });
   // The folder is read again on this load; the screen is ready once that folder is open.
   await waitForAppScreen(page);
+  await runSteps(page, JSON.parse(process.env[STEPS_ENV] || "[]"));
 }
