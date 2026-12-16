@@ -102,6 +102,8 @@ pub struct Session {
     vault_counts: crate::tools::KeptForReads<crate::tools::VaultCounts>,
     /// The source lines served through `sourceReads` so far; the process is the session.
     source_reads: source_reads::SessionReads,
+    /// The version of each file this session last gave a time for or wrote, for `expected_mtime`.
+    served: crate::served_versions::ServedVersions,
     /// The surveys of the repositories asked about, kept until a repository changes.
     survey: repository_survey::SurveyCache,
     /// What the Git history said of the cited code and the summaries, kept until it changes.
@@ -130,6 +132,7 @@ impl Session {
             vault_names: crate::tools::KeptForReads::default(),
             vault_counts: crate::tools::KeptForReads::default(),
             source_reads: source_reads::SessionReads::new(),
+            served: crate::served_versions::ServedVersions::default(),
             survey: repository_survey::SurveyCache::default(),
             history: vault_validation::KeptHistory::default(),
             write_lock: Mutex::new(()),
@@ -218,6 +221,10 @@ impl Session {
 
     pub fn source_reads(&self) -> &source_reads::SessionReads {
         &self.source_reads
+    }
+
+    pub fn served(&self) -> &crate::served_versions::ServedVersions {
+        &self.served
     }
 
     pub fn kept_history(&self) -> &vault_validation::KeptHistory {

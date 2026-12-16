@@ -80,6 +80,31 @@ impl Vault {
     fn file(&self, relative: &str) -> Option<String> {
         std::fs::read_to_string(self.on_disk(relative)).ok()
     }
+
+    /// Writes `text` and sets the file's time back: an edit inside the grain of the clock that
+    /// stamps files (about 16 ms on Windows, one tick elsewhere), which keeps the time a reader saw.
+    fn rewrite_keeping_its_time(&self, relative: &str, text: &str) {
+        let path = self.on_disk(relative);
+        let modified = std::fs::metadata(&path)
+            .and_then(|metadata| metadata.modified())
+            .expect("the file's time");
+        std::fs::write(&path, text).expect("the rewrite");
+        std::fs::File::options()
+            .write(true)
+            .open(&path)
+            .and_then(|file| file.set_modified(modified))
+            .expect("the file's time set back");
+        let now = std::fs::metadata(&path).and_then(|metadata| metadata.modified());
+        assert_eq!(now.ok(), Some(modified), "the time did not stay");
+    }
+
+    /// The `mtime` an answer gave for `slug` at `pointer`, as the number to send back.
+    fn served_mtime(answer: &Value, pointer: &str) -> f64 {
+        answer
+            .pointer(pointer)
+            .and_then(Value::as_f64)
+            .expect("an mtime")
+    }
 }
 
 #[test]
@@ -327,6 +352,97 @@ fn a_stale_expected_mtime_refuses_the_write_and_says_how_to_recover() {
         "Re-read the doc with get_concepts to get the current expected_mtime, then retry the write."
     )));
     assert_eq!(vault.file("notes.md").as_deref(), Some(NOTES));
+}
+
+/// The time a read gave cannot tell an edit made inside the same tick: the bytes it gave them with
+/// can, so a body replacement made from that read never erases the edit.
+#[test]
+fn a_patch_from_a_read_is_refused_when_the_file_was_rewritten_keeping_its_time() {
+    let mut vault = Vault::start();
+    let read = vault.call("get_concepts", r#"{"slugs":["notes"]}"#);
+    let mtime = Vault::served_mtime(&read, "/concepts/0/mtime");
+    let edited = NOTES.replace("Body of the notes.", "A person's edit.");
+    vault.rewrite_keeping_its_time("notes.md", &edited);
+
+    let answer = vault.call(
+        "patch_concept",
+        &format!(r#"{{"slug":"notes","body":"The agent's body.","expected_mtime":{mtime}}}"#),
+    );
+    assert_eq!(answer["errorCode"], "vault_conflict");
+    assert_eq!(vault.file("notes.md").as_deref(), Some(edited.as_str()));
+
+    let listed = vault.call("list_concepts", r#"{}"#);
+    let row = listed["nodes"]
+        .as_array()
+        .and_then(|rows| rows.iter().find(|row| row["slug"] == "other"))
+        .expect("the other node listed");
+    let mtime = Vault::served_mtime(row, "/mtime");
+    let edited_other = OTHER.replace("Links to", "A person links to");
+    vault.rewrite_keeping_its_time("other.md", &edited_other);
+    let answer = vault.call(
+        "delete_concept",
+        &format!(r#"{{"slug":"other","confirm":true,"force":true,"expected_mtime":{mtime}}}"#),
+    );
+    assert_eq!(answer["errorCode"], "vault_conflict");
+    assert_eq!(
+        vault.file("other.md").as_deref(),
+        Some(edited_other.as_str())
+    );
+}
+
+/// A write's answer gives a time too, so the bytes it wrote are what a later write is checked against.
+#[test]
+fn a_patch_after_a_write_is_refused_when_the_file_was_rewritten_keeping_its_time() {
+    let mut vault = Vault::start();
+    let first = vault.call(
+        "patch_concept",
+        r#"{"slug":"notes","body":"The agent's first body."}"#,
+    );
+    assert_eq!(first["ok"], true, "{first}");
+    let mtime = Vault::served_mtime(&first, "/mtime");
+    let edited = vault
+        .file("notes.md")
+        .expect("the written file")
+        .replace("The agent's first body.", "A person's edit.");
+    vault.rewrite_keeping_its_time("notes.md", &edited);
+
+    let answer = vault.call(
+        "patch_concept",
+        &format!(
+            r#"{{"slug":"notes","body":"The agent's second body.","expected_mtime":{mtime}}}"#
+        ),
+    );
+    assert_eq!(answer["errorCode"], "vault_conflict");
+    assert_eq!(vault.file("notes.md").as_deref(), Some(edited.as_str()));
+}
+
+/// The rule refuses only another version: the bytes a read gave, written again at the same time,
+/// and a write's own answer both let the next write through.
+#[test]
+fn a_patch_from_the_version_it_was_given_goes_through() {
+    let mut vault = Vault::start();
+    let read = vault.call("get_concepts", r#"{"slugs":["notes"]}"#);
+    let mtime = Vault::served_mtime(&read, "/concepts/0/mtime");
+    vault.rewrite_keeping_its_time("notes.md", NOTES);
+
+    let first = vault.call(
+        "patch_concept",
+        &format!(r#"{{"slug":"notes","body":"First.","expected_mtime":{mtime}}}"#),
+    );
+    assert_eq!(first["ok"], true, "{first}");
+    let mtime = Vault::served_mtime(&first, "/mtime");
+    let second = vault.call(
+        "patch_concept",
+        &format!(
+            r#"{{"slug":"notes","frontmatter":{{"description":"Kept."}},"expected_mtime":{mtime}}}"#
+        ),
+    );
+    assert_eq!(second["ok"], true, "{second}");
+    assert!(
+        vault
+            .file("notes.md")
+            .is_some_and(|text| text.contains("First.") && text.contains("description: Kept."))
+    );
 }
 
 #[test]
