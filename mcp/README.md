@@ -647,19 +647,25 @@ assessment fails closed as `review_required`; the gap is
 
 ### Retired tools
 
-These seven are left out of `tools/list` because another tool does their whole
-job. A call to one still answers as before, with one more text block naming
-the replacement; they will be removed.
+These six are left out of `tools/list` because another tool does their whole
+job, and they will be removed. A call to one is checked against its own
+arguments, then runs the call in the right column with those arguments and
+answers with that call's result, plus one last text block:
+`<name> is retired from tools/list and will be removed; its replacement is
+<call>.` A failure carries no such block. The answer has the replacement's
+shape, not the retired tool's old one.
 
-| Retired | Call instead |
+| Retired | Runs |
 |---|---|
-| `get_concept` | `get_concepts({ slugs: [slug] })` or `get_concepts({ uids: [uid] })` |
-| `add_concept` | `add_concepts({ concepts: [row] })` |
-| `add_relation` | `add_relations({ relations: [row] })` |
-| `find_path` | `query_ontology({ operation: 'path', from, to })` |
-| `find_neighbors` | `query_ontology({ operation: 'neighbors', slug })` |
-| `list_kinds` | `list_concepts({ limit: 1 })`, then read its `census` |
-| `index_project` | `analyze_repo_structure`, then `infer_imports` and `validate_vault` |
+| `get_concept` | `get_concepts`: `slug` becomes `slugs: [slug]`, `uid` becomes `uids: [uid]`, `body` as sent |
+| `add_concept` | its own one-row write, as `add_concepts({ concepts: [row] })` would |
+| `add_relation` | its own one-row write, as `add_relations({ relations: [row] })` would |
+| `find_path` | `query_ontology({ operation: 'path', from, to, maxHops })` |
+| `find_neighbors` | `query_ontology({ operation: 'neighbors', slug, includeUnresolved: true, direction, types, limit })`; `includeNodes` is dropped, since `neighbors` always lists the nodes |
+| `list_kinds` | `list_concepts({ limit: 1 })`; read its `census` |
+
+Every other retired name, `index_project` included, runs nothing and answers
+`tool_retired`, as the error contract below describes.
 
 All six destructive tools (relation remove or replace, rename or reclassify,
 merge, delete, absorb, and disconnecting a project source) return the same preview contract. A
@@ -803,15 +809,17 @@ so an agent can repair a misspelled `tools/call.params.name` without an extra
 `tools/list` round trip. The same repair data is present in
 `structuredContent` as `receivedTool`, `suggestion`, and `allowedTools`, so MCP
 clients do not need to parse the human-readable error text.
-A name the server used to advertise and has retired fails with its own code,
-`tool_retired`, and says what to do instead: `git_status`, `git_history` and
+A name the server used to advertise and no longer runs fails with its own code,
+`tool_retired`, before its arguments are read, and says what to do instead:
+`git_status`, `git_history` and
 `git_snapshot` name the agent's own `git` command (for `git_snapshot`: `git -C <vaultRoot> add -- .
 && git -C <vaultRoot> commit -m "<why>" -- .`, not during a merge or rebase, and never
-push), and the six folded names
+push), and `index_project` and the six folded names
 (`list_constellations`, `find_evidence`, `find_orphans`, `query_concepts`,
 `replace_relation`, `reclassify_concept`) name the
 call that replaced them. The structured repair fields are `retiredTool` and
-`replacement`. The same code is never returned for a name that was never a tool.
+`replacement`. The same code is never returned for a name that was never a tool,
+and never for the six hidden names under "Retired tools", which still run.
 Unknown argument errors likewise include `toolName`, `receivedArgument`,
 `unknownArguments`, `receivedArguments`, `suggestion`, and `allowedArguments`
 when those fields apply, so single-argument and multi-argument typos can share
