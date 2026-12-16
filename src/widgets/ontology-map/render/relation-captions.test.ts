@@ -33,6 +33,20 @@ describe('map relation meaning captions', () => {
     expect(far).toMatchObject({ x: 150, y: 40 });
     expect(placeRelationCaptions([{ ...under, normal }], [label, { minX: 0, maxX: 300, minY: 20, maxY: 72 }, { minX: 0, maxX: 300, minY: 88, maxY: 140 }], safe, (text) => text.length * 6, 20)).toEqual([]);
   });
+  it('slides a caption along its own line to the clear place nearest the middle when every place there is taken', () => {
+    const safe = { left: 0, right: 400, top: 0, bottom: 200 };
+    const measure = (text: string) => text.length * 6;
+    const line = { a: { x: 50, y: 100 }, c: { x: 200, y: 100 }, b: { x: 350, y: 100 } };
+    const caption = { edgeId: 'depends', text: 'depends on', x: 200, y: 100, priority: 4, normal: captionNormal(line.a, line.b) };
+    const name = { minX: 160, maxX: 240, minY: 40, maxY: 160 };
+    expect(placeRelationCaptions([caption], [name], safe, measure, 20)).toEqual([]);
+    const [slid] = placeRelationCaptions([{ ...caption, line }], [name], safe, measure, 20);
+    expect(slid).toMatchObject({ edgeId: 'depends', x: 125, y: 100, minX: 91, maxX: 159 });
+    expect(slid).not.toHaveProperty('line');
+    const [middle] = placeRelationCaptions([{ ...caption, line }], [{ ...name, minY: 40, maxY: 85 }], safe, measure, 20);
+    expect(middle).toMatchObject({ x: 200, y: 100 });
+    expect(placeRelationCaptions([{ ...caption, line }], [{ minX: 0, maxX: 400, minY: 40, maxY: 160 }], safe, measure, 20)).toEqual([]);
+  });
   it('under the path lens covers only what the lens sank, never a path member or another caption', () => {
     const safe = { left: 16, right: 284, top: 16, bottom: 180 };
     const measure = (text: string) => text.length * 6;

@@ -29,6 +29,8 @@ const indexes = new WeakMap<ReadonlyMap<string, string>, CaptionIndex>();
 const NO_EDGES: readonly WorldEdge[] = [];
 /** A caption stands at its line's middle, so it shows once the line is drawn that far. */
 const CAPTION_REACH = 0.5;
+/** A caption slides along its line only once that line is drawn whole, so none stands past a growing end. */
+const SLIDE_REACH = 1;
 /** A line touching the focus, as the classic captions rank one. */
 const FOCUS_PRIORITY = 4;
 /** The relation a domain line counts. */
@@ -91,9 +93,10 @@ const claims = new Map<string, Claim>();
 let stamp = 0;
 
 /**
- * One caption per captioned relation touching `focusId` on the drawn focus lines, at its line's middle,
- * its arrow the way its own edge runs. An edge two lines stand for, as while a selection moves, is
- * captioned once, on the line drawn furthest. O(lines + their relations).
+ * One caption per captioned relation touching `focusId` on the drawn focus lines, for its line's middle
+ * or, where that is taken, a clear place along the line, its arrow the way its own edge runs. An edge two
+ * lines stand for, as while a selection moves, is captioned once, on the line drawn furthest.
+ * O(lines + their relations).
  */
 export function focusLineCaptions(lines: readonly DrawnFocusLine[], focusId: string, relationsOf: (lineKey: string) => readonly LineRelation[]): RelationCaption[] {
   stamp += 1;
@@ -113,6 +116,7 @@ export function focusLineCaptions(lines: readonly DrawnFocusLine[], focusId: str
       const caption: RelationCaption = {
         edgeId: edge.id!, text: relationCaptionText(relation.label, source, target, relation.directional),
         x: (a.x + 2 * c.x + b.x) / 4, y: (a.y + 2 * c.y + b.y) / 4, priority: FOCUS_PRIORITY, normal: captionNormal(source, target),
+        line: line.reach >= SLIDE_REACH ? line.path : undefined,
       };
       if (claim.stamp === stamp) out[claim.index] = caption;
       else {

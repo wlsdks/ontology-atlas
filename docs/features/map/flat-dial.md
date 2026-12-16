@@ -245,7 +245,10 @@ Direction is the taper and kind the stroke pattern, so no reading rests on hue
 alone. While the agent dock is open, each of the selection's own lines carries
 a caption at its middle for every recorded relation it stands for, stacked
 beside the line when there are several, each arrow the way its own relation
-runs, off every disc, dot, name, exit tag and the project's hub. A concept's
+runs, off every disc, dot, name, exit tag and the project's hub. Where the
+middle is taken, the caption of a line drawn whole slides along it to the clear
+place nearest the middle, at most one row beside it; a line with no clear place
+shows none. A concept's
 line stands for its relations toward the far concept and the symmetric ones
 back, so a dependency, an `is_a` and a `related_to` on one pair all show; a
 domain's line stands for the domain's own `depends_on` relations on the far
