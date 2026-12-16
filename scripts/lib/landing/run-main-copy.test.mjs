@@ -26,7 +26,7 @@ test('staleFiles names every file whose content differs, a missing local file in
   assert.deepEqual(staleFiles(['a', 'b', 'c'], (f) => main[f], (f) => local[f] ?? null), ['b', 'c']);
 });
 
-test('a checkout with an older script runs main\'s copy; an opt-out runs its own', () => {
+test('a checkout with an older script runs main\'s copy, which still reads the repository\'s other files; an opt-out runs its own', () => {
   const root = realpathSync(mkdtempSync(join(tmpdir(), 'atlas-main-copy-test-')));
   const git = (cwd, ...args) => execFileSync('git', args, { cwd, env: cleanEnv, stdio: 'pipe' }).toString().trim();
   try {
@@ -40,8 +40,17 @@ test('a checkout with an older script runs main\'s copy; an opt-out runs its own
     git(seed, 'config', 'user.email', 'fixture@example.invalid');
     const write = (directory, body) => {
       writeFileSync(join(directory, 'scripts/entry.mjs'), `import { word } from './lib/word.mjs';\nconsole.log(word, process.argv.slice(2).join(' '));\n`);
-      writeFileSync(join(directory, 'scripts/lib/word.mjs'), `export const word = '${body}';\n`);
+      // Main's module also reads files outside its import graph, beside it and at the repository root.
+      writeFileSync(join(directory, 'scripts/lib/word.mjs'), body === 'old' ? `export const word = 'old';\n` : [
+        `import { readFileSync } from 'node:fs';`,
+        `const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8').trim();`,
+        `export const word = ['${body}', read('../data/near.txt'), read('../../crates/far.txt')].join(' ');`,
+      ].join('\n'));
     };
+    mkdirSync(join(seed, 'scripts/data'), { recursive: true });
+    mkdirSync(join(seed, 'crates'), { recursive: true });
+    writeFileSync(join(seed, 'scripts/data/near.txt'), 'near\n');
+    writeFileSync(join(seed, 'crates/far.txt'), 'far\n');
     write(seed, 'old');
     git(seed, 'add', '.');
     git(seed, 'commit', '-q', '-m', 'old');
@@ -66,7 +75,7 @@ test('a checkout with an older script runs main\'s copy; an opt-out runs its own
 
     const stale = run();
     assert.equal(stale.status, 0, stale.stderr);
-    assert.match(stale.stdout, /^new --flag$/m, 'the clone still has "old"; main\'s copy must be what ran');
+    assert.match(stale.stdout, /^new near far --flag$/m, 'the clone still has "old"; main\'s copy must be what ran, reading the repository\'s other files');
     assert.match(stale.stderr, /scripts\/lib\/word\.mjs/, 'names the file that differs');
 
     const optOut = run({ ATLAS_PR_LAND_LOCAL: '1' });
