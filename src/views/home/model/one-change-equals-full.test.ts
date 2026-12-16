@@ -7,13 +7,18 @@ import { derivationToInsight } from '@/features/vault-ontology/model/use-ontolog
 import { manifestToConceptFacts } from '@/features/vault-ontology/model/use-vault-concept-facts';
 import { manifestToFreshnessIndex } from '@/features/vault-ontology/model/use-vault-doc-freshness';
 import { vaultValidationCounts } from '@/widgets/app-settings-menu/model/vault-validation-counts';
-import { followVaultEdits, VAULT_EDIT_OPERATIONS } from '../../../../tests/helpers/vault-edit-sequence';
+import { followVaultEdits, VAULT_EDIT_OPERATIONS, type VaultEditStep } from '../../../../tests/helpers/vault-edit-sequence';
 import { buildOntologyMapGraph } from '../lib/map-canvas/map-adapter';
 import { deriveDustySlugs } from '../lib/map-canvas/topology-dusty';
 
 const FILES = 60;
 const STEPS = 200;
 const SEEDS = Array.from({ length: 20 }, (_, at) => at + 1);
+/** Small folders share names more: here a document falls back to an id another document holds. */
+const CROWDED = [
+  { seed: 9002, files: 25, steps: 360 },
+  { seed: 30004, files: 12, steps: 470 },
+];
 const LOCALE = 'en';
 
 /** The changed set is measured against the folder as it was first opened. */
@@ -59,16 +64,18 @@ function expectEqualResults(followed: Derived, full: Derived): void {
   }
 }
 
+async function openedAs(step: VaultEditStep): Promise<OntologySnapshot> {
+  const opened = derivationToInsight(deriveOntologyFromVault(await step.fullManifest()), LOCALE);
+  return snapshotOntology(opened.nodes, opened.edges, step.nowMs);
+}
+
 describe('one change equals a full recompute', () => {
   it.each(SEEDS)('after every step of random edit sequence %i', async (seed) => {
     let baseline: Baseline = null;
     const drawn = new Set<string>();
     const seen = { applied: 0, dusty: 0, changed: 0, conflicts: 0 };
     await followVaultEdits({ seed, files: FILES, steps: STEPS }, async (step) => {
-      if (baseline === null) {
-        const opened = derivationToInsight(deriveOntologyFromVault(await step.fullManifest()), LOCALE);
-        baseline = snapshotOntology(opened.nodes, opened.edges, step.nowMs);
-      }
+      baseline ??= await openedAs(step);
       const followed = derivedFrom(step.manifest, baseline, step.nowMs);
       expectEqualResults(followed, derivedFrom(await step.fullManifest(), baseline, step.nowMs));
       for (const operation of step.operations) drawn.add(operation);
@@ -81,5 +88,14 @@ describe('one change equals a full recompute', () => {
     expect([...drawn].sort()).toEqual([...VAULT_EDIT_OPERATIONS].sort());
     expect(seen.applied).toBeGreaterThan(STEPS * 0.9);
     expect(Math.min(seen.dusty, seen.changed, seen.conflicts)).toBeGreaterThan(0);
+  });
+
+  it.each(CROWDED)('where a fallback id is taken: $files files, sequence $seed', async ({ seed, files, steps }) => {
+    let baseline: Baseline = null;
+    await followVaultEdits({ seed, files, steps }, async (step) => {
+      baseline ??= await openedAs(step);
+      const full = await step.fullManifest();
+      expectEqualResults(derivedFrom(step.manifest, baseline, step.nowMs), derivedFrom(full, baseline, step.nowMs));
+    });
   });
 });

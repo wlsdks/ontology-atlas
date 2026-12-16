@@ -662,3 +662,21 @@ describe('deriveOntologyFromVault while a folder arrives', () => {
     expect(arriving.deref(), 'the arriving list is still held by the documents it shares').toBeUndefined();
   });
 });
+
+describe('deriveOntologyFromVault after one note is saved', () => {
+  const pay = (slug: string, title: string) => makeDoc({ slug, title, frontmatter: { kind: 'capability', title } });
+  const nested = pay('capabilities/pay', 'Pay');
+  const atTheTop = pay('pay', 'Pay at the top');
+  const later = pay('refund', 'Refund');
+
+  it.each([
+    { place: 'before another note', docs: [nested, atTheTop, later] },
+    { place: 'as the last note', docs: [nested, atTheTop] },
+  ])('renames only that note when its full-path id is already taken, $place', ({ docs }) => {
+    deriveOntologyFromVault(makeManifest(docs));
+    const saved = docs.map((doc) => (doc === atTheTop ? pay('pay', 'Pay renamed') : doc));
+    const followed = deriveOntologyFromVault(makeManifest(saved));
+    expect(followed).toEqual(deriveOntologyFromVault(makeManifest(saved.map((doc) => structuredClone(doc)))));
+    expect(followed.nodes.map((node) => node.title)).toEqual(['Pay renamed', 'Refund'].slice(0, docs.length - 1));
+  });
+});
