@@ -20,16 +20,17 @@ import { fileURLToPath } from 'node:url';
 import { startSourceTextProgram } from '../design/look/source-text-program.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
+const WORDS = JSON.parse(readFileSync(join(ROOT, 'tests/fixtures/source-search-benchmark-words.json'), 'utf8'));
 const FILES = 200;
 const TOTAL_BYTES = 20 * 1024 * 1024;
 /** The first query reads the files; the others are the keystrokes measured. */
-const NEEDLES = ['s', 'settlement', '정산', '수수료', 't', 'no such words'];
+const NEEDLES = WORDS.needles;
 const KEYSTROKES = 9;
 /** A file younger than this is read again at the next keystroke (`confined-files`, `SETTLE_NANOSECONDS`). */
 const SETTLE_MS = 2_100;
 
-const ENGLISH = 'The Settlement policy states that Card payments settle on T+2 business days while Bank transfers clear the same day when the KST cutoff holds Finance reviews every Exception and Records the Decision'.split(' ');
-const KOREAN = '정산 정책은 카드 결제를 영업일 기준 이틀 안에 처리하고 계좌 이체는 마감 시간 전이면 당일 완료한다 재무 담당자가 예외를 검토하고 결정을 기록한다 API 수수료'.split(' ');
+const ENGLISH = WORDS.english.split(' ');
+const KOREAN = WORDS.korean.split(' ');
 
 /** The same files every run: a third English lines, a third Korean lines, a third CSV records. */
 function writeFolder(folder) {

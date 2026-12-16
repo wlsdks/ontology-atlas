@@ -1,0 +1,12 @@
+{
+  "needles": [
+    "s",
+    "settlement",
+    "정산",
+    "수수료",
+    "t",
+    "no such words"
+  ],
+  "english": "The Settlement policy states that Card payments settle on T+2 business days while Bank transfers clear the same day when the KST cutoff holds Finance reviews every Exception and Records the Decision",
+  "korean": "정산 정책은 카드 결제를 영업일 기준 이틀 안에 처리하고 계좌 이체는 마감 시간 전이면 당일 완료한다 재무 담당자가 예외를 검토하고 결정을 기록한다 API 수수료"
+}
