@@ -4,10 +4,10 @@ use super::memory::{RELEASE_AFTER, SEARCHER_IDLE};
 use super::models::{builtin_model, readable_model};
 use super::types::{FoundState, VectorFailure, VectorPhase, VectorSource, VectorStatus};
 use crate::llm::embed::{EmbedError, RunEnd};
-use fakes::{cleanup, vault, Harness, WITHIN};
+use fakes::{Harness, WITHIN, cleanup, vault};
 use std::path::Path;
-use std::sync::atomic::Ordering;
 use std::sync::Arc;
+use std::sync::atomic::Ordering;
 use std::time::Duration;
 
 mod fakes;

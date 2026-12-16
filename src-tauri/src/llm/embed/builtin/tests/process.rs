@@ -2,9 +2,9 @@
 //! only `fake_worker_child` selected, which serves the fake model on its stdin and
 //! stdout. The harness prints one banner line first; `AfterHarnessBanner` skips it.
 
-use super::super::client::{spawn_piped, BuiltinModel, Launch, Limits, Spawned, WorkerState};
+use super::super::client::{BuiltinModel, Launch, Limits, Spawned, WorkerState, spawn_piped};
 use super::super::worker::serve;
-use super::fake_worker::{vector_of, AfterHarnessBanner, Death, FakeModels, Gate, Log, DIMENSIONS};
+use super::fake_worker::{AfterHarnessBanner, DIMENSIONS, Death, FakeModels, Gate, Log, vector_of};
 use super::*;
 use std::process::Command;
 

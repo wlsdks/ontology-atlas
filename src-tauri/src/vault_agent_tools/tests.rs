@@ -374,9 +374,11 @@ fn a_long_reply_is_cut_and_the_cut_is_said() {
             json!({"padding": 9000}),
         )
         .unwrap();
-    assert!(reply
-        .text
-        .contains(&format!("cut this reply at {REPLY_CHAR_CAP}")));
+    assert!(
+        reply
+            .text
+            .contains(&format!("cut this reply at {REPLY_CHAR_CAP}"))
+    );
     assert!(reply.text.chars().count() < REPLY_CHAR_CAP + 200);
     conversations.close("main", "c1");
 }

@@ -5,7 +5,7 @@
 //! opened or listed, nothing is written and nothing is run. Format 1 is parsed by the page
 //! (`src/widgets/harness-setup/model/checks-path/push-times.ts`).
 
-use super::open::{read_tail_below, OpenFailure};
+use super::open::{OpenFailure, read_tail_below};
 use crate::harness_improve::contract::{ConfigFs, Reason};
 use crate::harness_improve::runtime::roots::common_dir;
 use serde::Serialize;

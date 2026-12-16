@@ -4,8 +4,8 @@ pub(crate) mod runtime_environment;
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 
-use super::detection::command_lookup::{candidate_bin_dirs, resolve_command, FsProbe};
-use super::registry::{registry_agent, RegistryLaunch};
+use super::detection::command_lookup::{FsProbe, candidate_bin_dirs, resolve_command};
+use super::registry::{RegistryLaunch, registry_agent};
 use runtime_environment::npx_hardening_flags;
 
 /// Returns a reason code when it cannot launch.

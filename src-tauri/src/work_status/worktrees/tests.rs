@@ -3,15 +3,15 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use super::lock::{
-    judge_lock, parse_lock_reason, process_start, LockState, LockTool, ProcessStart,
+    LockState, LockTool, ProcessStart, judge_lock, parse_lock_reason, process_start,
 };
 use super::remote::host_and_slug;
 use super::{
-    parse_porcelain, read_repository, standing_of, Standing, WorktreeRow, ZeroAheadEvidence,
+    Standing, WorktreeRow, ZeroAheadEvidence, parse_porcelain, read_repository, standing_of,
 };
 use crate::work_status::agent_processes::{
-    credit_to_agents, remember, tool_for_executable, under_agents, AgentProcess, AgentTool,
-    ProcessFacts,
+    AgentProcess, AgentTool, ProcessFacts, credit_to_agents, remember, tool_for_executable,
+    under_agents,
 };
 
 /// Git cannot take a Windows verbatim path (`\\?\C:\...`) as an argument, and the canonical
@@ -344,20 +344,22 @@ fn a_record_outside_the_chosen_folder_needs_its_worktree_to_point_back() {
         &repo.main,
         &["worktree", "add", "-q", "-b", "feat/outside", &target],
     );
-    assert!(repo
-        .rows()
-        .iter()
-        .any(|row| row.branch.as_deref() == Some("feat/outside")));
+    assert!(
+        repo.rows()
+            .iter()
+            .any(|row| row.branch.as_deref() == Some("feat/outside"))
+    );
 
     fs::write(
         outside.join(".git"),
         "gitdir: /elsewhere/.git/worktrees/other\n",
     )
     .unwrap();
-    assert!(repo
-        .rows()
-        .iter()
-        .all(|row| row.branch.as_deref() != Some("feat/outside")));
+    assert!(
+        repo.rows()
+            .iter()
+            .all(|row| row.branch.as_deref() != Some("feat/outside"))
+    );
 }
 
 #[test]
@@ -494,9 +496,11 @@ fn a_command_is_credited_to_the_agent_session_above_it() {
             (60, "/repo/wt/f")
         ]
     );
-    assert!(credited[..3]
-        .iter()
-        .all(|p| p.tool == AgentTool::Codex && p.started_at == Some(10)));
+    assert!(
+        credited[..3]
+            .iter()
+            .all(|p| p.tool == AgentTool::Codex && p.started_at == Some(10))
+    );
 }
 
 #[test]

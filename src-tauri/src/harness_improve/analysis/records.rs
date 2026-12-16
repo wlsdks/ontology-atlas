@@ -4,8 +4,8 @@
 //! is outside `[A-Za-z0-9_.:-]{1,128}`. Only a Bash command and the session id outlive their
 //! visitor, as owned strings the reader hashes and drops at once.
 
-use serde::de::{Deserializer, IgnoredAny, MapAccess, SeqAccess, Visitor};
 use serde::Deserialize;
+use serde::de::{Deserializer, IgnoredAny, MapAccess, SeqAccess, Visitor};
 use std::fmt;
 
 /// What a tool, hook or subagent name becomes when it is not a plain identifier.

@@ -64,7 +64,9 @@ fn verified_detail_slugs(exchanges: &[WireExchange]) -> Vec<String> {
 
 fn synthesis_instruction(exchanges: &[WireExchange]) -> String {
     if has_verified_empty_census(exchanges) {
-        return format!("{SYNTHESIS_INSTRUCTION} The successful census contains zero documented or referenced concepts. A local model does not build a first map in this conversation. Explain that limit and suggest a coding-agent session or a key for a named model service. Do not claim you inspected code or constructed nodes.");
+        return format!(
+            "{SYNTHESIS_INSTRUCTION} The successful census contains zero documented or referenced concepts. A local model does not build a first map in this conversation. Explain that limit and suggest a coding-agent session or a key for a named model service. Do not claim you inspected code or constructed nodes."
+        );
     }
     let slugs = verified_detail_slugs(exchanges);
     if slugs.is_empty() {
@@ -173,7 +175,9 @@ fn audit_candidates(exchanges: &[WireExchange]) -> Vec<String> {
 /// says so; a first request only asks.
 fn required_read_instruction(turn: &TurnAssembly<'_>, tool_name: &str, missed: bool) -> String {
     if !is_structure_audit(turn.user_text) && missed {
-        return format!("The required evidence read did not happen. Call {tool_name} now. Do not answer or describe a plan.");
+        return format!(
+            "The required evidence read did not happen. Call {tool_name} now. Do not answer or describe a plan."
+        );
     }
     if !is_structure_audit(turn.user_text) {
         return format!("Call {tool_name} now. Do not answer or describe a plan.");
@@ -188,7 +192,9 @@ fn required_read_instruction(turn: &TurnAssembly<'_>, tool_name: &str, missed: b
         } else {
             candidates.join(", ")
         };
-        return format!("Call get_concepts now with body \"full\" and these candidate slugs: {exact}. Use every listed candidate when there are eight or fewer. Do not answer.");
+        return format!(
+            "Call get_concepts now with body \"full\" and these candidate slugs: {exact}. Use every listed candidate when there are eight or fewer. Do not answer."
+        );
     }
     format!("Call {tool_name} now. Do not answer or describe a plan.")
 }
@@ -391,8 +397,16 @@ fn evidence_consistency_issue(
     };
     Some(format!(
         "Answer again in the original question's language and correct every evidence conflict. The verified census is {}; do not claim a positive kind count is absent. The delivered concept receipt is {}. {narrow} Cite an exact receipt slug and do not call a tool.",
-        if counts.is_empty() { "unavailable" } else { &counts },
-        if receipt.is_empty() { "empty" } else { &receipt },
+        if counts.is_empty() {
+            "unavailable"
+        } else {
+            &counts
+        },
+        if receipt.is_empty() {
+            "empty"
+        } else {
+            &receipt
+        },
     ))
 }
 
@@ -591,7 +605,9 @@ pub(super) fn review_response(turn: &TurnAssembly<'_>, response: &NormalizedResp
                 turn,
                 expected,
                 message,
-                format!("The local model skipped or mis-scoped the required {expected} evidence read twice. The answer was not accepted."),
+                format!(
+                    "The local model skipped or mis-scoped the required {expected} evidence read twice. The answer was not accepted."
+                ),
             ),
         };
     }

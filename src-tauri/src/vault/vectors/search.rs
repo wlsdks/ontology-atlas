@@ -2,16 +2,16 @@
 //! in-memory copy, each still held by its file. A failure is a state, never an error.
 //! The ten seconds are the sources' own (`client::QUESTION_LIMIT`, `TIMEOUTS.query`); no thread outlives a search.
 
-use super::failure::{failure_of, During};
+use super::failure::{During, failure_of};
 use super::job::Entry;
 use super::memory::SEARCHER_IDLE;
-use super::models::{readable_model, SourceModel};
+use super::models::{SourceModel, readable_model};
 use super::types::{FoundState, PassageHit, VectorFailure, VectorFound, VectorSource};
-use super::{lock, Vectors};
+use super::{Vectors, lock};
 use crate::llm::embed::{EmbedError, MAX_PASSAGE_CHARS};
 use std::sync::Arc;
 use std::time::Duration;
-use vault_index::vectors::{Model, Searcher, MAX_HITS};
+use vault_index::vectors::{MAX_HITS, Model, Searcher};
 
 /// A folder's search copy and when it last answered.
 pub(super) struct OpenSearcher {

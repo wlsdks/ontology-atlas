@@ -3,11 +3,11 @@
 //! (not calendar weeks, and not cut at midnight), and a tick per Keep not undone. Only a row's
 //! `day_at_ms` uses a day boundary, UTC midnight.
 
+use super::WEEK_MS;
 use super::units::{mean, units};
 use super::verdict::MIN_SESSIONS;
-use super::WEEK_MS;
 use crate::harness_improve::contract::{
-    Findings, Kind, LedgerKeep, SessionRow, Tick, WeekCell, Weekly, WeeklyRow, FIGURE_RULE,
+    FIGURE_RULE, Findings, Kind, LedgerKeep, SessionRow, Tick, WeekCell, Weekly, WeeklyRow,
 };
 use std::collections::{BTreeMap, BTreeSet};
 

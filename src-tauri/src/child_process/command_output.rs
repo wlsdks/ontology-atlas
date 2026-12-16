@@ -118,7 +118,9 @@ mod tests {
     #[test]
     fn an_inherited_stdout_pipe_does_not_escape_the_deadline() {
         // Windows workers need detachment to survive parent exit; their finite lifetime detects hangs.
-        let command = node("const child = require('node:child_process').spawn(process.execPath, ['-e', 'setTimeout(() => {}, 2000)'], {detached: process.platform === 'win32', stdio:['ignore', process.stdout, 'ignore']}); child.unref(); process.stdout.write('parent done');");
+        let command = node(
+            "const child = require('node:child_process').spawn(process.execPath, ['-e', 'setTimeout(() => {}, 2000)'], {detached: process.platform === 'win32', stdio:['ignore', process.stdout, 'ignore']}); child.unref(); process.stdout.write('parent done');",
+        );
         let result = run(command, Duration::from_millis(300));
         assert_eq!(result, Err(CaptureError::TimedOut));
     }

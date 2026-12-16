@@ -6,8 +6,8 @@ use super::envelope::{
     validate_record_envelope,
 };
 use super::{
-    checked_root, MeaningTransitionRootIdentity, ARTIFACT_DIRECTORY, ARTIFACT_LIMIT, DIRECTORY,
-    RECORD_LIMIT,
+    ARTIFACT_DIRECTORY, ARTIFACT_LIMIT, DIRECTORY, MeaningTransitionRootIdentity, RECORD_LIMIT,
+    checked_root,
 };
 use serde::{Deserialize, Serialize};
 

@@ -1,6 +1,6 @@
 //! The Mac's own counters: Mach's timebase and host statistics, and `sysctlbyname` numbers.
 
-use std::mem::{size_of, MaybeUninit};
+use std::mem::{MaybeUninit, size_of};
 use std::sync::OnceLock;
 
 /// `mach_timebase_info_data_t` in `<mach/mach_time.h>`.

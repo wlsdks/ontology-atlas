@@ -11,16 +11,16 @@ use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, LazyLock, Mutex, MutexGuard};
 
-use futures_util::future::{select, Either};
+use futures_util::future::{Either, select};
 use tauri::ipc::Channel;
 use tokio::sync::oneshot;
 
 use super::ordered_json;
-use super::outbound::{provider_word, Keychain, Keys, LoggedOutbound, Network, Transport};
+use super::outbound::{Keychain, Keys, LoggedOutbound, Network, Transport, provider_word};
 use super::protocol::{
     AgentTurnEvent, AgentTurnEventBody, AgentTurnRequest, GateAnswer, ProviderName, TurnErrorCode,
 };
-use super::rounds::{run_turn, Gate, Ports, Sink, StopFlag};
+use super::rounds::{Gate, Ports, Sink, StopFlag, run_turn};
 use super::server_tools::BridgeServer;
 use super::tool_branches::GateQuestion;
 use crate::coded_error::coded;

@@ -20,10 +20,10 @@ use serde::Serialize;
 use super::parse::SessionKey;
 use super::plain_text::PlainText;
 use super::worktree_of;
-use records::{read_record, Record};
+use records::{Record, read_record};
 use steps::ToolUseSteps;
-use subagents::{in_order, listed_ids, MetaSays, Subagent, SubagentRun};
-use tail::{read_within, Cursor};
+use subagents::{MetaSays, Subagent, SubagentRun, in_order, listed_ids};
+use tail::{Cursor, read_within};
 
 pub(crate) use homes::config_homes;
 use steps::ToolUseStep;

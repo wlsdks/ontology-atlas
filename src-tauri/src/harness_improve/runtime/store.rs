@@ -309,7 +309,7 @@ impl Store {
             }
             match fs::remove_dir_all(dir.join(VERSIONS)) {
                 Err(error) if error.kind() != io::ErrorKind::NotFound => {
-                    return Err(Reason::from_io(&error))
+                    return Err(Reason::from_io(&error));
                 }
                 _ => {}
             }

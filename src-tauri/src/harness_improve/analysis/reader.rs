@@ -2,11 +2,11 @@
 //! (`turn_duration`, `compact_boundary`) and `attachment` (`hook_*`) records count; every other
 //! record type is parsed past and ignored. Lines over `MAX_LINE_BYTES` are skipped and counted.
 
-use super::records::{plain_name, Block, Content, Line, Message, Number, OTHER};
+use super::records::{Block, Content, Line, Message, Number, OTHER, plain_name};
 use super::waits::waits;
 use super::{
-    Stop, BIG_RESULT_CHARS, CONTEXT_BAR, LONG_CALL_MS, LONG_COMMAND_MS, MAX_LONG_COMMANDS,
-    REPEAT_RUN, SUBAGENT_CALLS, TYPED_MESSAGES,
+    BIG_RESULT_CHARS, CONTEXT_BAR, LONG_CALL_MS, LONG_COMMAND_MS, MAX_LONG_COMMANDS, REPEAT_RUN,
+    SUBAGENT_CALLS, Stop, TYPED_MESSAGES,
 };
 use crate::harness_improve::contract::{
     CommandKey, HookTiming, Instance, Kind, KindFigure, Reason, SessionFile, SessionRow, WAIT_RULE,

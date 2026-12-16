@@ -526,7 +526,7 @@ fn permission_verdict_for_session(
     file_path: Option<&str>,
 ) -> acp::session::permission_verdict::PermissionVerdict {
     use acp::session::permission_verdict::{
-        inside_code_folder, permission_verdict, PermissionVerdict,
+        PermissionVerdict, inside_code_folder, permission_verdict,
     };
     let Ok(vault_root) = sessions.vault_root(session_id) else {
         return PermissionVerdict::Ask;
@@ -1061,7 +1061,7 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn the_code_folder_is_the_one_granted_binding_and_nothing_else() {
-        use crate::vault::grants::{grant_source_root, EnforcedScope};
+        use crate::vault::grants::{EnforcedScope, grant_source_root};
         let base_temp = tempfile::tempdir().expect("a temporary folder");
         let base = base_temp.path().join("atlas-acp-code-binding");
         std::fs::create_dir_all(base.join("vault/.ontology-atlas")).unwrap();
@@ -1115,7 +1115,7 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn before_any_binding_the_granted_project_above_an_atlas_vault_is_the_code_folder() {
-        use crate::vault::grants::{grant_source_root, EnforcedScope};
+        use crate::vault::grants::{EnforcedScope, grant_source_root};
         let base_temp = tempfile::tempdir().expect("a temporary folder");
         let base = base_temp.path().join("atlas-acp-code-project");
         std::fs::create_dir_all(base.join("product/atlas")).unwrap();

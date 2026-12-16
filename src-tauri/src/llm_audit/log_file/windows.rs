@@ -6,7 +6,7 @@
 
 use super::{AUDIT_LOCK_RETRIES, AUDIT_LOCK_RETRY_PAUSE};
 use crate::coded_error::coded;
-use crate::llm_audit::{audit_log_path, SIDECAR_DIR};
+use crate::llm_audit::{SIDECAR_DIR, audit_log_path};
 use crate::system_calls::windows::{file_information, final_path_name, try_lock_byte};
 use std::fs::{self, File, OpenOptions};
 use std::io::{Seek, SeekFrom};

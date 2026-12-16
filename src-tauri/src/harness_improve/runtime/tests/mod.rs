@@ -16,11 +16,11 @@ use crate::harness_improve::memory::index::{Hold, IndexFacts};
 use crate::harness_improve::memory::writes::Undone;
 use crate::harness_improve::runtime::check::CheckEnd;
 use crate::harness_improve::runtime::env::{
-    sha256_hex, Clock, ContractParts, Env, Gauge, Parts, Pressure,
+    Clock, ContractParts, Env, Gauge, Parts, Pressure, sha256_hex,
 };
 use crate::harness_improve::runtime::schedule::{HOUR_MS, MINUTE_MS, SESSION_IDLE_MS};
-use crate::harness_improve::runtime::store::{repo_key, RepoState, Store, FOLDER};
-use crate::harness_improve::runtime::{actions, progress, view, Runtime};
+use crate::harness_improve::runtime::store::{FOLDER, RepoState, Store, repo_key};
+use crate::harness_improve::runtime::{Runtime, actions, progress, view};
 use crate::harness_improve::test_support::scratch;
 use std::collections::{BTreeMap, HashSet};
 use std::io::Read;

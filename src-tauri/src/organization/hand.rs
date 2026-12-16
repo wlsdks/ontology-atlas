@@ -9,16 +9,16 @@ use std::collections::HashMap;
 
 use confined_files::{RawSourcePath, RawSourceReadRefusal, VaultRoot};
 use organization_documents::{
-    new_document, new_reading, new_relation, new_target, read_folder, relation_choices,
-    undo_hand_write, DocumentType, FileNow, FileWrite, HandReceipt, HandRefusal, HandWrite,
-    ReadingRequest, RelationRequest, TargetRequest, READ_LOG_SLUG,
+    DocumentType, FileNow, FileWrite, HandReceipt, HandRefusal, HandWrite, READ_LOG_SLUG,
+    ReadingRequest, RelationRequest, TargetRequest, new_document, new_reading, new_relation,
+    new_target, read_folder, relation_choices, undo_hand_write,
 };
 use serde::Serialize;
 
-use super::{open, read_text, ReadText, FILE_CHANGED, NOT_UTF8};
+use super::{FILE_CHANGED, NOT_UTF8, ReadText, open, read_text};
 use crate::blocking::run_blocking;
 use crate::coded_error::coded;
-use crate::open_vault::pool::{run_on, Pool};
+use crate::open_vault::pool::{Pool, run_on};
 use crate::vault::create::create_vault_text_file;
 use crate::vault::scope::{canonical_root, normalize_relative_path};
 use crate::vault::write::{ensure_vault_directory, remove_vault_entry, write_vault_text_file};
@@ -51,7 +51,7 @@ fn read_file(vault: &VaultRoot, root_path: &str, path: &str) -> Result<Option<Re
         Ok(bytes) => bytes,
         Err(RawSourceReadRefusal::NotFound) => return Ok(None),
         Err(RawSourceReadRefusal::NotRegular | RawSourceReadRefusal::Changed) => {
-            return Err(coded(FILE_CHANGED, path))
+            return Err(coded(FILE_CHANGED, path));
         }
         Err(refusal) => return Err(refusal.to_string()),
     };
@@ -129,11 +129,7 @@ async fn write_one(root_path: &str, file: &PreparedFile) -> Result<Option<f64>, 
             }
             let created =
                 create_vault_text_file(root_path.to_string(), path.clone(), text.clone()).await?;
-            if created {
-                Ok(None)
-            } else {
-                Err(changed())
-            }
+            if created { Ok(None) } else { Err(changed()) }
         }
         (Some(_), Some(text)) => {
             let left = write_vault_text_file(
@@ -622,7 +618,7 @@ mod tests {
 
     use super::*;
     use crate::vault::grants::EnforcedScope;
-    use organization_documents::{overview, READ_LOG_PATH};
+    use organization_documents::{READ_LOG_PATH, overview};
     use tauri::async_runtime::block_on;
 
     const LEAD: &str = "organization/roles/claims-team-lead";
@@ -947,10 +943,12 @@ mod tests {
         .unwrap();
         assert_eq!(added.slug, "organization/systems/payment-gateway");
         let path = format!("{}.md", added.slug);
-        assert!(folder
-            .text(&path)
-            .unwrap()
-            .starts_with("---\ntype: system\n"));
+        assert!(
+            folder
+                .text(&path)
+                .unwrap()
+                .starts_with("---\ntype: system\n")
+        );
         let taken = block_on(organization_add_document(
             folder.root(),
             "system".into(),
@@ -977,10 +975,12 @@ mod tests {
             "organization/roles/\u{ACB0}\u{C81C}-\u{B2F4}\u{B2F9}"
         );
         let named_path = format!("{}.md", named.slug);
-        assert!(folder
-            .text(&named_path)
-            .unwrap()
-            .starts_with("---\ntype: role\n"));
+        assert!(
+            folder
+                .text(&named_path)
+                .unwrap()
+                .starts_with("---\ntype: role\n")
+        );
         block_on(organization_undo_hand_write(folder.root(), named.receipt)).unwrap();
         assert!(folder.text(&named_path).is_none());
 

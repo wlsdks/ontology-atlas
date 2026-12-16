@@ -8,10 +8,10 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Mutex, OnceLock};
 
 use super::discovery_rules::{
-    discovery_accepts_directory, discovery_skip_reason, SkipReason, DISCOVERY_MAX_DEPTH,
-    DISCOVERY_MIN_FILE_BYTES,
+    DISCOVERY_MAX_DEPTH, DISCOVERY_MIN_FILE_BYTES, SkipReason, discovery_accepts_directory,
+    discovery_skip_reason,
 };
-use super::source_offer::{forget_source_offers, remember_source_offer, SourceOffer};
+use super::source_offer::{SourceOffer, forget_source_offers, remember_source_offer};
 
 /// The page listens on this name; the Library stage is the only listener.
 pub(crate) const SOURCE_DROP_EVENT: &str = "source-drop";

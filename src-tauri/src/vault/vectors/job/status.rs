@@ -3,10 +3,10 @@
 
 use super::super::models::{is_builtin_model, readable_model};
 use super::super::types::{ModelBytes, VectorFailure, VectorPhase, VectorSource, VectorStatus};
-use super::super::{lock, Vectors};
+use super::super::{Vectors, lock};
 use super::{Entry, Pass, Run, Stage};
-use crate::llm::embed::builtin::ModelStore;
 use crate::llm::embed::EmbedError;
+use crate::llm::embed::builtin::ModelStore;
 use std::sync::atomic::Ordering;
 use vault_index::vectors::{Model, Status as Summary};
 

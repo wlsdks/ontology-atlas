@@ -2,7 +2,7 @@ use std::collections::HashSet;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
-use super::registry::{registry_agent, RegistryLaunch};
+use super::registry::{RegistryLaunch, registry_agent};
 
 pub(super) fn npx_package(runtime_id: &str) -> &'static str {
     match &registry_agent(runtime_id)

@@ -8,7 +8,7 @@ use super::scope::resolve_existing_inside;
 use super::walk::listed_metadata;
 use super::watch::{VaultChangeBatch, VaultPathKind};
 use crate::blocking::run_blocking;
-use confined_files::{vault_walk_lists, WalkedKind};
+use confined_files::{WalkedKind, vault_walk_lists};
 use serde::Serialize;
 use std::collections::{BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
@@ -929,9 +929,11 @@ mod tests {
             shown,
             [(IndexState::Building, false), (IndexState::Ready, true)]
         );
-        assert!(lock(&sent)
-            .iter()
-            .all(|update| update.root_path == "/as/the/webview/spells/it"));
+        assert!(
+            lock(&sent)
+                .iter()
+                .all(|update| update.root_path == "/as/the/webview/spells/it")
+        );
 
         lock(&sent).clear();
         assert!(!run_reported_pass(&root, &entry, &send, never));

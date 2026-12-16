@@ -4,13 +4,13 @@
 //! folder starts from, and adding one of them to the folder by its name.
 
 use automation_flow::{
-    read_automations, ready_made, ready_made_text, AutomationListing, FolderKind, ListedAutomation,
-    ReadyMadeLanguage, AUTOMATIONS_DIR,
+    AUTOMATIONS_DIR, AutomationListing, FolderKind, ListedAutomation, ReadyMadeLanguage,
+    read_automations, ready_made, ready_made_text,
 };
 use confined_files::VaultRoot;
 
 use crate::coded_error::coded;
-use crate::open_vault::pool::{run_on, Pool};
+use crate::open_vault::pool::{Pool, run_on};
 use crate::vault::create::create_vault_text_file;
 use crate::vault::scope::canonical_root;
 use crate::vault::write::ensure_vault_directory;

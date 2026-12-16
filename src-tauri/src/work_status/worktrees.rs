@@ -14,8 +14,8 @@ use std::time::UNIX_EPOCH;
 use serde::Serialize;
 
 use super::agent_processes::{AgentProcess, AgentTool};
-use super::git_read::{git_read, read_admin_file, read_first_line, GitFailure};
-use lock::{judge_lock, parse_lock_reason, process_start, LockState, LockTool};
+use super::git_read::{GitFailure, git_read, read_admin_file, read_first_line};
+use lock::{LockState, LockTool, judge_lock, parse_lock_reason, process_start};
 
 const AUTHOR_MAX_CHARS: usize = 200;
 /// Each row runs two `git` processes; this bounds how many run at once on a busy Mac.

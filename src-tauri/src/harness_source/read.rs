@@ -19,7 +19,7 @@ fn io_failure(relative: &Path, error: &std::io::Error) -> String {
 // fails here rather than being followed.
 #[cfg(unix)]
 pub(crate) fn open_no_follow(root: &Path, relative: &Path) -> Result<fs::File, String> {
-    use crate::directory_handles::{open_file_at, Refusal};
+    use crate::directory_handles::{Refusal, open_file_at};
 
     let changed = || "harness-path-changed".to_string();
     let root_fd =

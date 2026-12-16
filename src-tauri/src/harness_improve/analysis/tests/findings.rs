@@ -1,7 +1,7 @@
-use super::{hook, row, set, showing, T0};
+use super::{T0, hook, row, set, showing};
 use crate::harness_improve::analysis::raise::{bytes_added, dismiss, shown};
 use crate::harness_improve::analysis::verdict::starting_point_for_keep;
-use crate::harness_improve::analysis::{findings, DAY_MS, SETTLE_MS};
+use crate::harness_improve::analysis::{DAY_MS, SETTLE_MS, findings};
 use crate::harness_improve::contract::{
     DismissMode, Findings, FindingsInput, Kind, Learning, MeasureUnit, Notice, SessionRow,
     SessionStartLoad,
@@ -378,12 +378,14 @@ fn a_hook_averaging_over_200_ms_over_5_runs_is_noticed() {
         hook("Stop", 10, 1_000),
     ];
     let found = check(sessions, NOW, None);
-    let [Notice::SlowHook {
-        hook,
-        average_ms,
-        runs,
-        share,
-    }] = found.notices.as_slice()
+    let [
+        Notice::SlowHook {
+            hook,
+            average_ms,
+            runs,
+            share,
+        },
+    ] = found.notices.as_slice()
     else {
         panic!("one slow hook, got {:?}", found.notices);
     };
@@ -403,9 +405,11 @@ fn not_now_returns_at_half_again_a_second_doubles_the_bar_and_never_stops() {
     let net = found.proposals[0].net_share;
     let not_now = dismiss(Kind::LongSession, DismissMode::NotNow, NOW, net, &[]);
     assert_eq!(not_now.bar, Some(1.5 * net));
-    assert!(shown(&found.proposals, std::slice::from_ref(&not_now))
-        .0
-        .is_empty());
+    assert!(
+        shown(&found.proposals, std::slice::from_ref(&not_now))
+            .0
+            .is_empty()
+    );
 
     let mut grown = found.clone();
     grown.proposals[0].net_share = 1.5 * net;

@@ -4,7 +4,7 @@ use std::time::{Duration, Instant};
 
 use super::attribute::ToolGroup;
 use super::source::{CpuTicks, LoadAverages, LoadSource, MacMemory, Pressure, Usage};
-use super::{sample, LoadRead, LoadStatus, Sample, Sampler, MAX_SESSION_PIDS, SAMPLE_GAP};
+use super::{LoadRead, LoadStatus, MAX_SESSION_PIDS, SAMPLE_GAP, Sample, Sampler, sample};
 use crate::work_status::agent_processes::{AgentTool, ProcessFacts};
 
 const PLANTED: &str = "ATLAS_PLANTED_7f3c";
@@ -532,16 +532,18 @@ fn no_gpu_figure_leaves_the_rest_and_a_failed_read_fails_the_sample_only() {
             "memory" => mac.refuse_memory = true,
             _ => mac.cpu_ticks = None,
         }
-        assert!(sample(
-            &mut mac,
-            &worktrees(),
-            &[],
-            &[],
-            None,
-            Instant::now(),
-            EPOCH_SECONDS
-        )
-        .is_err());
+        assert!(
+            sample(
+                &mut mac,
+                &worktrees(),
+                &[],
+                &[],
+                None,
+                Instant::now(),
+                EPOCH_SECONDS
+            )
+            .is_err()
+        );
     }
     let failed = serde_json::to_value(LoadRead::failed()).expect("serializes");
     assert_eq!(

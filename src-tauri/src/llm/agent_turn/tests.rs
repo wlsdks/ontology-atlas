@@ -8,14 +8,14 @@ mod door_scan;
 mod fake_provider;
 mod harness;
 
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 use super::protocol::{AgentTurnRequest, ProviderName};
 use fake_provider::{FakeProvider, Received, Reply};
 use harness::{
-    anthropic_text, anthropic_tool_use, audit_lines, close, local_deps, never_answer,
-    script_server, send_every_read_and_hold_every_write, server_calls, start, turn, vault,
-    vendor_deps, wait_until, Recorded, KEY_MARKER,
+    KEY_MARKER, Recorded, anthropic_text, anthropic_tool_use, audit_lines, close, local_deps,
+    never_answer, script_server, send_every_read_and_hold_every_write, server_calls, start, turn,
+    vault, vendor_deps, wait_until,
 };
 
 /// The audit line a request found as the last line on disk when it arrived.
@@ -388,12 +388,14 @@ fn the_only_way_to_the_network_takes_a_reservation() {
         "        let _ = self.transport.post(todo!(), &call, Stop::Never);\n        let mut stopped = self.control.arm_send();\n        let answer = send_logged("
     )
     .is_empty());
-    assert!(!planted(
-        "server_tools.rs",
-        "use serde_json::Value;",
-        "use serde_json::Value;\nuse reqwest::Client;"
-    )
-    .is_empty());
+    assert!(
+        !planted(
+            "server_tools.rs",
+            "use serde_json::Value;",
+            "use serde_json::Value;\nuse reqwest::Client;"
+        )
+        .is_empty()
+    );
 
     // Planted: a model check with no line, the client module under another name, and a parent
     // module that would reach both.
@@ -575,10 +577,12 @@ fn stop_during_a_tool_call_does_not_send_its_reply() {
         "the finished call still shows its row: {kinds:?}"
     );
     assert_eq!(provider.chats().len(), 1, "the reply was not sent on");
-    assert!(provider
-        .received()
-        .iter()
-        .all(|request| !request.body.contains(REPLY_MARKER)));
+    assert!(
+        provider
+            .received()
+            .iter()
+            .all(|request| !request.body.contains(REPLY_MARKER))
+    );
     run.assert_kept_private(&[REPLY_MARKER]);
     close("stop-tool", "c1");
 }
@@ -792,10 +796,11 @@ fn no_event_carries_a_tool_reply_or_the_key() {
     assert_eq!(previews[0]["kind"], "writeHeld");
     assert_eq!(previews[0]["shownKind"], "preview");
     // The slug read crosses as a source; the reply it came in does not.
-    assert!(run
-        .events()
-        .iter()
-        .any(|event| event["kind"] == "text" && event["sources"] == json!(["elements/a"])));
+    assert!(
+        run.events()
+            .iter()
+            .any(|event| event["kind"] == "text" && event["sources"] == json!(["elements/a"]))
+    );
     let audit = std::fs::read_to_string(crate::llm_audit::audit_log_path(&folder)).unwrap();
     assert!(
         !audit.contains(KEY_MARKER),
@@ -972,7 +977,7 @@ fn comparable(line: &Value, provider: &FakeProvider) -> Value {
 #[test]
 fn the_recorded_turn_writes_the_lines_the_webview_loop_wrote() {
     use crate::llm::chat::{
-        chat_with_recorded, refuse_remote_local_model, show_recorded, AuditScopeInput,
+        AuditScopeInput, chat_with_recorded, refuse_remote_local_model, show_recorded,
     };
     use crate::llm::verify::Target;
 
@@ -1167,7 +1172,7 @@ fn a_reload_ends_a_turn_waiting_for_its_stopped_predecessor() {
 
 #[test]
 fn stop_and_a_reload_reach_a_turn_that_has_not_started() {
-    use super::command::{end_window, stop_turn, Starting, TurnControl};
+    use super::command::{Starting, TurnControl, end_window, stop_turn};
     let window = "not-started";
     let stopped = std::sync::Arc::new(TurnControl::new(window, "t1", "c1"));
     let reloaded = std::sync::Arc::new(TurnControl::new(window, "t2", "c2"));
@@ -1509,7 +1514,9 @@ fn a_call_to_another_host_than_its_line_is_not_sent() {
             "{url}"
         );
     }
-    assert!(audit_lines(&folder)
-        .iter()
-        .all(|line| line["outcome"] == "error" && line["host"] == "127.0.0.1:11434"));
+    assert!(
+        audit_lines(&folder)
+            .iter()
+            .all(|line| line["outcome"] == "error" && line["host"] == "127.0.0.1:11434")
+    );
 }

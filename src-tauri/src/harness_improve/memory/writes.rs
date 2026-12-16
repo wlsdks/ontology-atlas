@@ -4,12 +4,12 @@
 //! `RENAME_SWAP`, and swaps back when the file it took out is not the one it read. A note is moved
 //! into the versions folder only while its bytes are still Atlas's; an edited note is never moved.
 
-use super::super::contract::{unix_ms, KeepWrite, Kind, WriteError};
+use super::super::contract::{KeepWrite, Kind, WriteError, unix_ms};
 use super::index::{self, MEMORY_INDEX};
 use super::note;
 use crate::confined_files::{create_entry_atomically, create_first_free_entry_with};
 use crate::directory_handles::{
-    create_new_file_at, entry_names, open_file_at, remove_file_at, Refusal,
+    Refusal, create_new_file_at, entry_names, open_file_at, remove_file_at,
 };
 use rustix::fs::RenameFlags;
 use std::ffi::{CStr, CString};

@@ -10,11 +10,11 @@ use super::super::contract::{
 };
 use super::super::memory::folders::{folder_name, folder_path};
 use super::super::memory::index::{Hold, INDEX_BYTE_LIMIT, INDEX_LINE_LIMIT};
-use super::env::{random_bytes, sha256_hex, Env};
+use super::env::{Env, random_bytes, sha256_hex};
 use super::roots::repo_roots;
-use super::schedule::{running_holds, Trigger, PROBE_MS, SESSION_IDLE_MS};
-use super::store::{RepoState, Store, Waiting, DAY_MS};
-use super::{set_progress, Runtime};
+use super::schedule::{PROBE_MS, SESSION_IDLE_MS, Trigger, running_holds};
+use super::store::{DAY_MS, RepoState, Store, Waiting};
+use super::{Runtime, set_progress};
 use std::collections::HashSet;
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};

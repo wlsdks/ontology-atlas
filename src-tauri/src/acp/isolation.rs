@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 
 #[cfg(target_os = "macos")]
 use super::bounded_command::KEYCHAIN_PROBE_TIMEOUT;
-use super::bounded_command::{bounded_output, LOGIN_PROBE_TIMEOUT};
+use super::bounded_command::{LOGIN_PROBE_TIMEOUT, bounded_output};
 use super::registry::chat_eligible;
 #[cfg(target_os = "macos")]
 use credential_mirror::claude_credentials_service;

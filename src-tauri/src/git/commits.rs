@@ -4,8 +4,8 @@ use std::path::Path;
 
 use super::briefing::valid_hash;
 use super::changes::{
-    build_change_summary, get_porcelain_status, path_based_slug, read_kind_slug, ChangeEntry,
-    KindSlug,
+    ChangeEntry, KindSlug, build_change_summary, get_porcelain_status, path_based_slug,
+    read_kind_slug,
 };
 use super::document::vault_document_path;
 use super::repo::{require_repo_root, vault_pathspec};

@@ -157,10 +157,12 @@ fn a_keep_the_app_ended_before_its_ledger_row_can_still_be_undone() {
     let ledger = world.store().ledger(&world.key());
     assert_eq!(ledger.keeps.len(), 1, "the next check completes the row");
     assert_eq!(ledger.keeps[0].kind, Kind::BigOutput);
-    assert!(world
-        .store()
-        .state(&world.key())
-        .is_some_and(|state| state.pending_keep.is_none()));
+    assert!(
+        world
+            .store()
+            .state(&world.key())
+            .is_some_and(|state| state.pending_keep.is_none())
+    );
     actions::undo(&runtime, &world.repo, &ledger.keeps[0].keep_id).expect("undo");
     assert!(!note.exists());
     assert_eq!(

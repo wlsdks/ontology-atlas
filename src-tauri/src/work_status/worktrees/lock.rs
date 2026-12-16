@@ -133,7 +133,7 @@ pub(crate) fn process_start(pid: u32) -> ProcessStart {
 /// `GetProcessTimes` on a handle that may only query: the creation time, nothing else.
 #[cfg(windows)]
 pub(crate) fn process_start(pid: u32) -> ProcessStart {
-    use crate::system_calls::windows::{process_creation, ProcessCreation};
+    use crate::system_calls::windows::{ProcessCreation, process_creation};
     /// Seconds from 1601-01-01, where FILETIME counts from, to 1970-01-01.
     const FILETIME_TO_UNIX_SECS: i64 = 11_644_473_600;
     const FILETIME_TICKS_PER_SEC: u64 = 10_000_000;

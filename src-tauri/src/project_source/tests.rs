@@ -119,10 +119,12 @@ fn inspect_project_source_promotes_a_selected_subfolder_to_its_git_worktree() {
         inspection.files,
         ["README.md", "packages/app/index.ts", "packages/app/new.ts"]
     );
-    assert!(!inspection
-        .files
-        .iter()
-        .any(|path| path.starts_with(".git/")));
+    assert!(
+        !inspection
+            .files
+            .iter()
+            .any(|path| path.starts_with(".git/"))
+    );
     assert!(!inspection.source_id.contains("example.invalid"));
     assert!(!inspection.fingerprint.contains("example.invalid"));
 }
@@ -222,12 +224,10 @@ fn meaning_transition_continuity_rejects_traversal_and_symlink_targets() {
     .unwrap();
     let source = root.to_string_lossy().to_string();
     let vault_text = vault.to_string_lossy().to_string();
-    assert!(inspect_project_source_continuity(
-        source.clone(),
-        vault_text.clone(),
-        "../outside".into()
-    )
-    .is_err());
+    assert!(
+        inspect_project_source_continuity(source.clone(), vault_text.clone(), "../outside".into())
+            .is_err()
+    );
     assert!(
         inspect_project_source_continuity(source, vault_text, "capabilities/refund".into())
             .is_err()
@@ -275,10 +275,12 @@ fn inspect_project_source_uses_git_visible_files_instead_of_ignored_inventory_no
 
     assert!(!inspection.truncated);
     assert_eq!(inspection.files, [".gitignore", "src/index.ts"]);
-    assert!(!inspection
-        .files
-        .iter()
-        .any(|path| path.starts_with("generated/")));
+    assert!(
+        !inspection
+            .files
+            .iter()
+            .any(|path| path.starts_with("generated/"))
+    );
 }
 
 #[test]

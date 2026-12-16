@@ -4,7 +4,7 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use super::counts::{
-    is_skipped, Pulse, Verdict, VerdictBatch, GIT_CALL_GAP, STEP_COUNT_CAP, STEP_MS,
+    GIT_CALL_GAP, Pulse, STEP_COUNT_CAP, STEP_MS, Verdict, VerdictBatch, is_skipped,
 };
 use super::{affordable_roots, is_counted_kind, watch_cost};
 
@@ -339,10 +339,10 @@ fn a_shelf_worktree_and_a_folder_git_does_not_list_are_not_counted() {
 
 #[test]
 fn only_a_file_made_written_renamed_or_removed_counts() {
+    use notify_debouncer_full::notify::EventKind;
     use notify_debouncer_full::notify::event::{
         AccessKind, CreateKind, DataChange, MetadataKind, ModifyKind, RemoveKind, RenameMode,
     };
-    use notify_debouncer_full::notify::EventKind;
     for kind in [
         EventKind::Create(CreateKind::File),
         EventKind::Create(CreateKind::Any),
@@ -411,8 +411,8 @@ mod with_the_watcher {
     use notify_debouncer_full::notify::{Event, EventKind};
 
     use super::super::{
-        git_check, pulse_read, set_ask_lapse, set_watching, state, stop_watching, take_notice,
-        waiting_paths, watcher_is_alive, PulseRead,
+        PulseRead, git_check, pulse_read, set_ask_lapse, set_watching, state, stop_watching,
+        take_notice, waiting_paths, watcher_is_alive,
     };
     use super::PLANTED;
     use crate::app_shell::open_file_limit::soft_open_file_limit;

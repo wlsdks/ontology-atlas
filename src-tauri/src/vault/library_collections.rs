@@ -198,9 +198,11 @@ mod library_collections_write_tests {
         )
         .unwrap();
         let root_path = root.to_string_lossy().to_string();
-        assert!(read_library_collections(root_path.clone())
-            .unwrap_err()
-            .contains("1 MiB"));
+        assert!(
+            read_library_collections(root_path.clone())
+                .unwrap_err()
+                .contains("1 MiB")
+        );
         let write_error =
             match write_library_collections(root_path, None, "x".repeat(1024 * 1024 + 1)) {
                 Err(error) => error,

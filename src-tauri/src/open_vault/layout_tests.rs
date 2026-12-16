@@ -1,19 +1,19 @@
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::mpsc::{channel, Receiver, Sender};
+use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use map_layout::wire::{decode_reply, decode_request, encode_request, Outcome, Request};
+use map_layout::wire::{Outcome, Request, decode_reply, decode_request, encode_request};
 
 use super::{
-    answer_layout, lay_out, request_number, stop_when, withholds_message, LAYOUT_DEADLINE,
-    LAYOUT_REQUEST_BYTES_MAX,
+    LAYOUT_DEADLINE, LAYOUT_REQUEST_BYTES_MAX, answer_layout, lay_out, request_number, stop_when,
+    withholds_message,
 };
-use crate::open_vault::pool::{run_on, Pool};
-use crate::open_vault::protocol::{OpenVaultError, OpenVaultIdentity, RequestStamp};
-use crate::open_vault::search::{search_snapshot, SearchRequest};
-use crate::open_vault::snapshot::{GraphSnapshot, NodeKind, SnapshotMessage};
 use crate::open_vault::OpenVaults;
+use crate::open_vault::pool::{Pool, run_on};
+use crate::open_vault::protocol::{OpenVaultError, OpenVaultIdentity, RequestStamp};
+use crate::open_vault::search::{SearchRequest, search_snapshot};
+use crate::open_vault::snapshot::{GraphSnapshot, NodeKind, SnapshotMessage};
 
 /// The goldens `map-layout` keeps, with the digests of their positions' bits stored beside them,
 /// so this lane holds the bytes the crate's own lane holds.
@@ -246,13 +246,15 @@ fn a_request_that_arrived_a_deadline_ago_answers_cancelled() {
         )),
         Err(OpenVaultError::Cancelled)
     );
-    assert!(block_on(answer_layout(
-        &vaults,
-        "main",
-        &request_bytes("repo-vault", 2),
-        Instant::now()
-    ))
-    .is_ok());
+    assert!(
+        block_on(answer_layout(
+            &vaults,
+            "main",
+            &request_bytes("repo-vault", 2),
+            Instant::now()
+        ))
+        .is_ok()
+    );
 }
 
 #[test]

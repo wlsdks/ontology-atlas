@@ -12,15 +12,15 @@ mod similar_title;
 mod text;
 
 pub use hangul::{
-    chosung_key, contains_hangul, find_hangul_match, is_chosung_query, to_chosung, HangulMatchRange,
+    HangulMatchRange, chosung_key, contains_hangul, find_hangul_match, is_chosung_query, to_chosung,
 };
-pub use node_name::{id_search_text, NameMatch, NameQuery, NameTier, NodeNames};
+pub use node_name::{NameMatch, NameQuery, NameTier, NodeNames, id_search_text};
 pub use ontology_search::{
-    is_path_like_title, MatchEvidence, MatchField, OntologyIndex, SearchFilter, SearchHit,
-    SearchNode, SearchPage, NODES_PER_CANCELLATION_CHECK,
+    MatchEvidence, MatchField, NODES_PER_CANCELLATION_CHECK, OntologyIndex, SearchFilter,
+    SearchHit, SearchNode, SearchPage, is_path_like_title,
 };
-pub use project_search::{rank_project_matches, ProjectMatch, ProjectMatchSource, SearchProject};
+pub use project_search::{ProjectMatch, ProjectMatchSource, SearchProject, rank_project_matches};
 pub use similar_title::{
-    find_similar_node_by_title, SimilarNodeCandidate, SimilarNodeMatch, DEFAULT_MIN_SCORE,
+    DEFAULT_MIN_SCORE, SimilarNodeCandidate, SimilarNodeMatch, find_similar_node_by_title,
 };
 pub use text::normalize_for_match;

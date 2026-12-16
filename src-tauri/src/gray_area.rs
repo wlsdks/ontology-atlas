@@ -7,7 +7,7 @@ use scope::{
     safe_source_path, source_witness, vault_digest, verify_identity,
 };
 use serde::{Deserialize, Serialize};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
 

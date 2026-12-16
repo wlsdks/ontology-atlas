@@ -2,9 +2,9 @@
 //! would freeze: it runs on the blocking pool, and a panic fails that one command rather than the app.
 //! The exit handler calls [`drain`]: new work is refused and running work gets a bounded time to finish its rename.
 
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 #[cfg(not(test))]
 use std::sync::OnceLock;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Condvar, Mutex};
 use std::time::{Duration, Instant};
 
@@ -114,7 +114,7 @@ fn drain_state(state: &InFlight, limit: Duration) -> usize {
 
 #[cfg(test)]
 mod tests {
-    use super::{drain_state, new_state, run_blocking, InFlight, Ticket, CLOSING};
+    use super::{CLOSING, InFlight, Ticket, drain_state, new_state, run_blocking};
     use std::sync::atomic::Ordering;
     use std::sync::mpsc;
     use std::time::Duration;

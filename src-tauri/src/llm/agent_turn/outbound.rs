@@ -14,13 +14,13 @@ use super::ordered_json::{self, Json};
 use super::protocol::ProviderName;
 use super::rounds::{Echo, Outbound, OutboundSend, SendFailure};
 use crate::llm::chat::{
-    agent_draft, agent_outcome, agent_route, refuse_remote_local_model, verify_draft,
-    verify_outcome, AgentRoute, AuditScopeInput, CHAT_TIMEOUT, LOCAL_CHAT_TIMEOUT, SHOW_TIMEOUT,
+    AgentRoute, AuditScopeInput, CHAT_TIMEOUT, LOCAL_CHAT_TIMEOUT, SHOW_TIMEOUT, agent_draft,
+    agent_outcome, agent_route, refuse_remote_local_model, verify_draft, verify_outcome,
 };
 use crate::llm::http::{self, Answer, Call, Failure, Stop};
 use crate::llm::local_endpoint::LOCAL_PROVIDER;
 use crate::llm::verify::Target;
-use crate::llm::{host_of, AUDIT_BLOCKED_PREFIX};
+use crate::llm::{AUDIT_BLOCKED_PREFIX, host_of};
 use crate::llm_audit::{self, AuditOutcome, AuditReservation, AuditToolRef};
 
 /// How often a send that waits for another send on its vault looks again.

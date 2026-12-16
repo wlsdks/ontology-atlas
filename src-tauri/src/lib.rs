@@ -66,10 +66,10 @@ mod webview_verify;
 mod work_status;
 
 use acp::runtime::AcpInstallProgressState;
-use acp::session::{terminate_all_acp_sessions, AcpSessions};
+use acp::session::{AcpSessions, terminate_all_acp_sessions};
 #[cfg(desktop)]
 use app_shell::answer_deep_link;
-use app_shell::app_log::{install_panic_logger, QuietStderr};
+use app_shell::app_log::{QuietStderr, install_panic_logger};
 #[cfg(target_os = "macos")]
 use app_shell::open_file_limit::raise_open_file_limit;
 use app_shell::title_bar::place_main_window_buttons;
@@ -78,8 +78,9 @@ use app_shell::tray::install_native_tray;
 #[cfg(target_os = "macos")]
 use app_shell::window::disable_webview_frame_rate_cap;
 use app_shell::window::{
+    GEOMETRY_SOURCE_DEFAULT, GEOMETRY_SOURCE_HARNESS, GEOMETRY_SOURCE_RESTORED,
     fit_main_window_to_display, read_saved_window_state, schedule_show_main_window,
-    show_main_window, GEOMETRY_SOURCE_DEFAULT, GEOMETRY_SOURCE_HARNESS, GEOMETRY_SOURCE_RESTORED,
+    show_main_window,
 };
 pub(crate) use project_source::{run_source_git, source_digest};
 use vault::location::default_vault_parent_dir;
@@ -92,8 +93,8 @@ pub(crate) use vault::scope::{
 };
 use vault::watch::VaultWatcherState;
 use webview_verify::{
-    apply_verify_window_size, isolate_verify_webview_storage, map_entry_diagnostic,
-    WEBVIEW_VERIFY_ENV,
+    WEBVIEW_VERIFY_ENV, apply_verify_window_size, isolate_verify_webview_storage,
+    map_entry_diagnostic,
 };
 pub(crate) use webview_verify::{js_string_literal, write_verify_line};
 
@@ -692,7 +693,7 @@ mod log_tests {
 
 #[cfg(test)]
 mod shutdown_tests {
-    use super::{shut_down, shutdown_for, Shutdown};
+    use super::{Shutdown, shut_down, shutdown_for};
     use tauri::RunEvent;
 
     #[test]

@@ -8,9 +8,11 @@ fn batches_stay_within_thirty_two_passages_and_sixty_four_kib() {
     assert_eq!(plan_batches(&shorts), vec![0..32, 32..64, 64..70]);
     let longs: Vec<&str> = vec![long.as_str(); 30];
     let batches = plan_batches(&longs);
-    assert!(batches
-        .iter()
-        .all(|b| b.len() * long.len() <= MAX_BATCH_BYTES));
+    assert!(
+        batches
+            .iter()
+            .all(|b| b.len() * long.len() <= MAX_BATCH_BYTES)
+    );
     assert_eq!(batches.iter().map(|b| b.len()).sum::<usize>(), 30);
     assert!(plan_batches(&[]).is_empty());
 }
@@ -35,9 +37,11 @@ fn pull_progress_is_summed_over_layers_and_never_goes_back() {
     assert_eq!(percents, vec![0, 50, 50, 50, 100, 100, 100]);
     assert!(tracker.succeeded);
     let mut failing = PullTracker::default();
-    assert!(failing
-        .read(r#"{"error":"pull model manifest: file does not exist"}"#)
-        .is_none());
+    assert!(
+        failing
+            .read(r#"{"error":"pull model manifest: file does not exist"}"#)
+            .is_none()
+    );
     assert_eq!(
         failing.error.as_deref(),
         Some("pull model manifest: file does not exist")

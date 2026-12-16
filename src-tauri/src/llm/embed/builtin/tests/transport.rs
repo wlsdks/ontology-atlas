@@ -1,6 +1,6 @@
 //! The download transport against a server on 127.0.0.1.
 
-use super::super::fetch::{self, head_of, ContentRange, Fetch, Head, HttpFetch, Rate, Sink};
+use super::super::fetch::{self, ContentRange, Fetch, Head, HttpFetch, Rate, Sink, head_of};
 use super::fake::bytes;
 use super::*;
 use reqwest::header::{HeaderMap, HeaderValue};

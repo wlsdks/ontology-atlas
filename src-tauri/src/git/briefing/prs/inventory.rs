@@ -4,7 +4,7 @@ use std::sync::atomic::AtomicU64;
 use std::time::Instant;
 
 mod transport;
-use transport::{fetch, identity_until, next_page, page_path, repositories_until, Page, PageError};
+use transport::{Page, PageError, fetch, identity_until, next_page, page_path, repositories_until};
 #[cfg(test)]
 use transport::{parse_response, public_call};
 

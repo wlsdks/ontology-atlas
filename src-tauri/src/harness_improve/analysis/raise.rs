@@ -1,12 +1,12 @@
 //! Raising, ranking and dismissing: a kind is raised when its pattern shows in two sessions of the
 //! last 7 days and its net share reaches 2%; at most three show; Not now and Never hold a kind.
 
-use super::units::{units, Unit};
-use super::verdict::{starting_units, MIN_SESSIONS};
+use super::units::{Unit, units};
+use super::verdict::{MIN_SESSIONS, starting_units};
 use super::{RAISE_BAR, WEEK_MS};
 use crate::harness_improve::contract::{
-    Cost, DismissMode, Dismissed, Evidence, Findings, Kind, Learning, MeasureUnit, Measured,
-    Notice, ProblemArgs, Proposal, SessionRow, SessionStartLoad, MAX_PROPOSALS,
+    Cost, DismissMode, Dismissed, Evidence, Findings, Kind, Learning, MAX_PROPOSALS, MeasureUnit,
+    Measured, Notice, ProblemArgs, Proposal, SessionRow, SessionStartLoad,
 };
 use serde::Deserialize;
 use std::collections::{BTreeMap, BTreeSet, HashMap};

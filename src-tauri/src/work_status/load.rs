@@ -24,10 +24,10 @@ use std::time::{Duration, Instant};
 
 use serde::Serialize;
 
-use attribute::{attribute, by_session, LoadGroup, Measured, SessionLoad, WorktreeLoad};
+use attribute::{LoadGroup, Measured, SessionLoad, WorktreeLoad, attribute, by_session};
 use source::{CpuTicks, LoadSource, Pressure};
 
-use super::agent_processes::{under_agents, ProcessFacts};
+use super::agent_processes::{ProcessFacts, under_agents};
 
 /// The page asks every 5 s; an ask sooner than this answers from the last sample.
 const SAMPLE_GAP: Duration = Duration::from_secs(4);

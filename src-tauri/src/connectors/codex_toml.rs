@@ -3,7 +3,7 @@
 
 use std::collections::BTreeSet;
 
-use super::{DiscoveredConnector, Found, CODEX_USER};
+use super::{CODEX_USER, DiscoveredConnector, Found};
 
 /// A narrow scanner, not a TOML parser: header then `key = value` lines, plus
 /// nested env keys; any unclassified table counts into `unreadable`.

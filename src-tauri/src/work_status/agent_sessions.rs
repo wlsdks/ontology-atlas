@@ -37,7 +37,7 @@ use pace::{Pace, SeenSession};
 use parse::{ListedSession, SessionState};
 use plain_text::SessionName;
 #[cfg(target_os = "macos")]
-use session_files::{config_homes, Follower, SessionFacts, Target};
+use session_files::{Follower, SessionFacts, Target, config_homes};
 
 /// A list's start is cut to the second its process start is told in, and a clock can step.
 const START_SLACK_SECONDS: i64 = 2;

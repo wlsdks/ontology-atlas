@@ -96,7 +96,9 @@ pub fn git_document_diff(
         .any(|r| r.path == repo_rel && r.index == '?' && r.worktree == '?');
     if untracked {
         let raw = fs::read_to_string(repo_root.join(&repo_rel)).unwrap_or_default();
-        let mut diff = format!("diff --git a/{repo_rel} b/{repo_rel}\n--- /dev/null\n+++ b/{repo_rel}\n@@ -0,0 +1 @@\n");
+        let mut diff = format!(
+            "diff --git a/{repo_rel} b/{repo_rel}\n--- /dev/null\n+++ b/{repo_rel}\n@@ -0,0 +1 @@\n"
+        );
         for line in raw.lines() {
             diff.push('+');
             diff.push_str(line);

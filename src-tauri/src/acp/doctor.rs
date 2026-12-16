@@ -525,13 +525,17 @@ mod tests {
         let base_temp = tempfile::tempdir().expect("a temporary folder");
         let base = base_temp.path().join("atlas-doctor-a");
         let c = ctx(&base, None);
-        assert!(repair(&c, "login")
-            .unwrap_err()
-            .starts_with("repair-failed:no-sign-in"));
+        assert!(
+            repair(&c, "login")
+                .unwrap_err()
+                .starts_with("repair-failed:no-sign-in")
+        );
         assert!(repair(&c, "cli").unwrap_err().starts_with("not-repairable"));
-        assert!(repair(&c, "made-up")
-            .unwrap_err()
-            .starts_with("not-repairable"));
+        assert!(
+            repair(&c, "made-up")
+                .unwrap_err()
+                .starts_with("not-repairable")
+        );
     }
 
     #[test]

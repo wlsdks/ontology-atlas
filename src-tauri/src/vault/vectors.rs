@@ -132,11 +132,13 @@ impl Vectors {
         let vectors = Arc::downgrade(self);
         let spawned = std::thread::Builder::new()
             .name("vault-vectors-housekeeping".into())
-            .spawn(move || loop {
-                std::thread::park_timeout(std::time::Duration::from_secs(5));
-                match vectors.upgrade() {
-                    Some(vectors) => vectors.tick(),
-                    None => return,
+            .spawn(move || {
+                loop {
+                    std::thread::park_timeout(std::time::Duration::from_secs(5));
+                    match vectors.upgrade() {
+                        Some(vectors) => vectors.tick(),
+                        None => return,
+                    }
                 }
             });
         if let Err(error) = spawned {

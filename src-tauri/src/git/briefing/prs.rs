@@ -1,8 +1,8 @@
 use super::*;
 use serde_json::Value;
 use std::collections::hash_map::Entry;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 pub(crate) mod cache;
 pub(crate) mod inventory;

@@ -466,7 +466,7 @@ fn capture_directory(
             continue;
         }
         if kind == "directory" || kind == "file" {
-            use crate::directory_handles::{open_file_at, open_folder_at, FolderOpening};
+            use crate::directory_handles::{FolderOpening, open_file_at, open_folder_at};
             let file = if kind == "directory" {
                 open_folder_at(handle, name_c.as_c_str(), FolderOpening::Listable)
             } else {
@@ -701,11 +701,13 @@ mod tests {
     #[test]
     fn duplicate_bindings_are_refused_before_a_root_is_used() {
         let binding = json!({"projectSlug":"project"});
-        assert!(binding_from_value(
-            &json!({"contractVersion":1,"bindings":[binding.clone(),binding]}),
-            "project"
-        )
-        .is_err());
+        assert!(
+            binding_from_value(
+                &json!({"contractVersion":1,"bindings":[binding.clone(),binding]}),
+                "project"
+            )
+            .is_err()
+        );
     }
     #[test]
     fn full_body_digest_changes_even_when_graph_shape_and_text_length_do_not() {

@@ -3,7 +3,7 @@
 //! IOKit and CoreFoundation, declared here; no program is spawned and no root is needed. macOS
 //! names no program that uses the GPU without administrator rights, so none is read.
 
-use std::ffi::{c_char, c_void, CStr};
+use std::ffi::{CStr, c_char, c_void};
 
 type CFTypeRef = *const c_void;
 type CFStringRef = *const c_void;
