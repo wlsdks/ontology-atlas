@@ -226,47 +226,33 @@ fn a_source_whose_fence_lines_make_its_uid_another_is_refused() {
     }
 }
 
-/// Every frontmatter of up to three lines from a set of pieces, framed plainly and with a
-/// byte-order mark and CRLF: the guard's identity is what the vault reader holds, a scalar as its
-/// text and a list, a map or empty text as none.
+/// Every frontmatter of up to three lines from a set of pieces, fence lines among them, framed
+/// plainly and with a byte-order mark and CRLF, restored over every other: whenever the graph would
+/// know the document by another uid, or no longer resolve a merged uid to it, the guard refuses.
 #[test]
-fn the_identity_guard_reads_what_the_vault_reader_reads_on_every_short_frontmatter() {
+fn the_guard_refuses_whenever_the_graph_would_know_the_document_otherwise() {
     use vault_document::Document;
-    use vault_document::frontmatter::Value;
 
     const PIECES: [&str; 18] = [
-        "uid: A1",
-        "uid: \"A2\"",
+        "uid: 01890f3e-7b5d-4c0a-8f14-123456789abc",
+        "uid: \"5b2c9a1d-3e4f-4a6b-9c8d-7e6f5a4b3c2d\"",
+        "'uid': 5b2c9a1d-3e4f-4a6b-9c8d-7e6f5a4b3c2d",
+        "uid: 01890F3E-7B5D-4C0A-8F14-123456789ABC",
         "uid: 7",
         "uid:",
-        "uid: [B3]",
-        "  - B4",
-        "\"uid\": C5",
-        "  uid: D6",
-        "# uid: E7",
-        "slug: s/one",
-        "'slug': s/two",
-        "slug: {a: 1}",
-        "  key: v",
-        "merged_uids: [m1]",
+        "  - 01890f3e-7b5d-4c0a-8f14-123456789abc",
+        "  uid: 5b2c9a1d-3e4f-4a6b-9c8d-7e6f5a4b3c2d",
+        "# uid: 5b2c9a1d-3e4f-4a6b-9c8d-7e6f5a4b3c2d",
+        "merged_uids: [m1, m2]",
+        "merged_uids: [\" m1 \"]",
         "merged_uids:",
+        "---",
+        "--- \t",
+        "---\r\r",
+        "----",
+        "---x",
         "notes: |",
-        "uid: ",
-        "plain words",
     ];
-    let reader_identity = |text: &str| {
-        let document = Document::from_text(text);
-        let frontmatter = document.frontmatter();
-        let scalar = |key: &str| match frontmatter.get(key)? {
-            Value::Text(text) if !text.is_empty() => Some(text.clone()),
-            _ => None,
-        };
-        DocumentIdentity {
-            uid: scalar("uid"),
-            slug: scalar("slug"),
-            merged_uids: ontology_graph::merged_uids(frontmatter),
-        }
-    };
     let mut bodies: Vec<Vec<&str>> = vec![Vec::new()];
     let mut shorter: Vec<Vec<&str>> = vec![Vec::new()];
     for _ in 0..3 {
@@ -282,11 +268,34 @@ fn the_identity_guard_reads_what_the_vault_reader_reads_on_every_short_frontmatt
             .collect();
         bodies.extend(shorter.iter().cloned());
     }
+    // A pair's verdict depends only on both identities, so each one seen is kept once.
+    let mut seen: Vec<(DocumentIdentity, Option<String>, Vec<String>, String)> = Vec::new();
     for lines in bodies {
         let plain = format!("---\n{}\n---\nbody\n", lines.join("\n"));
         let windows = format!("\u{feff}---\r\n{}\r\n---\r\nbody\r\n", lines.join("\r\n"));
         for text in [plain, windows] {
-            assert_eq!(read_identity(&text), reader_identity(&text), "{text:?}");
+            let document = Document::from_text(&text);
+            let frontmatter = document.frontmatter();
+            let uid = ontology_graph::valid_uid(frontmatter).map(str::to_string);
+            let merged = ontology_graph::merged_uids(frontmatter);
+            let guard = read_identity(&text);
+            if !seen.iter().any(|(held, held_uid, held_merged, _)| {
+                *held == guard && *held_uid == uid && *held_merged == merged
+            }) {
+                seen.push((guard, uid, merged, text));
+            }
+        }
+    }
+    for (current, current_uid, current_merged, current_text) in &seen {
+        for (source, source_uid, source_merged, source_text) in &seen {
+            let graph_differs = current_uid != source_uid
+                || current_merged
+                    .iter()
+                    .any(|uid| !source_merged.contains(uid));
+            assert!(
+                !graph_differs || identity_difference(current, source).is_some(),
+                "restoring {source_text:?} over {current_text:?}"
+            );
         }
     }
 }

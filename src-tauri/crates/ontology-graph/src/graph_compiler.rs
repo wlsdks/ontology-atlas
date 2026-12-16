@@ -53,8 +53,8 @@ fn node_documents(documents: &[LoadedDocument]) -> Vec<&LoadedDocument> {
 }
 
 /// A node's `uid:`, when it has the one shape a uid may have.
-fn valid_uid(document: &LoadedDocument) -> Option<&str> {
-    match document.frontmatter().get("uid") {
+pub fn valid_uid(frontmatter: &Frontmatter) -> Option<&str> {
+    match frontmatter.get("uid") {
         Some(Value::Text(text)) if is_node_uid(text) => Some(text),
         _ => None,
     }
@@ -75,7 +75,7 @@ fn identity_faults(nodes: &[&LoadedDocument]) -> Vec<IdentityFault> {
             Some(Value::Text(text)) if text.is_empty() => faults.push(IdentityFault::MissingUid {
                 slug: slug.to_string(),
             }),
-            Some(_) => match valid_uid(document) {
+            Some(_) => match valid_uid(document.frontmatter()) {
                 None => faults.push(IdentityFault::InvalidUid {
                     slug: slug.to_string(),
                 }),
