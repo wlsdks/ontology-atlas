@@ -1,6 +1,6 @@
 use serde::Serialize;
 use std::fs;
-use vault_document::frontmatter::{Margin, unquote};
+use vault_document::Document;
 
 use super::changes::{classify_change, get_porcelain_status};
 use super::classify::first_nonempty_line;
@@ -158,40 +158,27 @@ pub struct GitRestoreResult {
 struct DocumentIdentity {
     uid: Option<String>,
     slug: Option<String>,
-    merged_uids: bool,
+    /// The uids `merged_uids` lists as the graph resolves them to this document.
+    merged_uids: Vec<String>,
 }
 
-/// Best-effort: no frontmatter means no identity, and two such files compare equal.
+/// Read by the vault's own reader, so the guard sees what the vault reads: a key written twice
+/// holds its last value, and only text declares a name (a number, a boolean, a list, a map or empty
+/// text is none). No frontmatter means no identity, and two such files compare equal.
 fn read_identity(raw: &str) -> DocumentIdentity {
-    let mut identity = DocumentIdentity::default();
-    let mut lines = raw.lines();
-    if lines.next().map(|l| l.trim_end()) != Some("---") {
-        return identity;
+    let document = Document::from_text(raw);
+    let frontmatter = document.frontmatter();
+    let declared = |key: &str| {
+        frontmatter
+            .text(key)
+            .filter(|text| !text.is_empty())
+            .map(str::to_string)
+    };
+    DocumentIdentity {
+        uid: declared("uid"),
+        slug: declared("slug"),
+        merged_uids: ontology_graph::merged_uids(frontmatter),
     }
-    let mut margin = Margin::default();
-    for line in lines {
-        let trimmed = line.trim_end();
-        if trimmed == "---" {
-            break;
-        }
-        let Some(line) = margin.top_level(line) else {
-            continue;
-        };
-        if let Some(rest) = line.strip_prefix("uid:") {
-            let value = unquote(rest.trim());
-            if !value.is_empty() {
-                identity.uid = Some(value);
-            }
-        } else if let Some(rest) = line.strip_prefix("slug:") {
-            let value = unquote(rest.trim());
-            if !value.is_empty() {
-                identity.slug = Some(value);
-            }
-        } else if line.starts_with("merged_uids:") {
-            identity.merged_uids = true;
-        }
-    }
-    identity
 }
 
 fn identity_difference(current: &DocumentIdentity, source: &DocumentIdentity) -> Option<String> {
@@ -209,8 +196,14 @@ fn identity_difference(current: &DocumentIdentity, source: &DocumentIdentity) ->
             source.slug.as_deref().unwrap_or("(none)")
         ));
     }
-    if current.merged_uids && !source.merged_uids {
-        return Some("merged_uids would be dropped".into());
+    let dropped: Vec<&str> = current
+        .merged_uids
+        .iter()
+        .filter(|uid| !source.merged_uids.contains(uid))
+        .map(String::as_str)
+        .collect();
+    if !dropped.is_empty() {
+        return Some(format!("merged_uids would drop {}", dropped.join(", ")));
     }
     None
 }

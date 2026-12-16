@@ -66,30 +66,86 @@ fn restore_source_is_head_or_a_hash() {
 
 #[test]
 fn identity_guard_names_the_field_that_would_change() {
-    let now = "---\nuid: 11111111\nslug: domains/orders\nmerged_uids: [22222222]\n---\n# Orders\n";
-    let same = "---\nuid: \"11111111\"\nslug: 'domains/orders'\nmerged_uids: [22222222]\n---\nolder body\n";
+    let now = "---\nuid: u-1111\nslug: domains/orders\nmerged_uids: [u-2222]\n---\n# Orders\n";
+    let same =
+        "---\nuid: \"u-1111\"\nslug: 'domains/orders'\nmerged_uids: [u-2222]\n---\nolder body\n";
     assert_eq!(
         identity_difference(&read_identity(now), &read_identity(same)),
         None
     );
 
-    let other_uid = "---\nuid: 99999999\nslug: domains/orders\nmerged_uids: [22222222]\n---\n";
+    let other_uid = "---\nuid: u-9999\nslug: domains/orders\nmerged_uids: [u-2222]\n---\n";
     assert_eq!(
         identity_difference(&read_identity(now), &read_identity(other_uid)).as_deref(),
-        Some("uid 11111111 -> 99999999")
+        Some("uid u-1111 -> u-9999")
     );
-    let renamed = "---\nuid: 11111111\nslug: domains/order\nmerged_uids: [22222222]\n---\n";
+    let renamed = "---\nuid: u-1111\nslug: domains/order\nmerged_uids: [u-2222]\n---\n";
     assert_eq!(
         identity_difference(&read_identity(now), &read_identity(renamed)).as_deref(),
         Some("slug domains/orders -> domains/order")
     );
-    let pre_merge = "---\nuid: 11111111\nslug: domains/orders\n---\n";
+    let pre_merge = "---\nuid: u-1111\nslug: domains/orders\n---\n";
     assert_eq!(
         identity_difference(&read_identity(now), &read_identity(pre_merge)).as_deref(),
-        Some("merged_uids would be dropped")
+        Some("merged_uids would drop u-2222")
     );
     assert_eq!(
         identity_difference(&read_identity("# a"), &read_identity("# b")),
+        None
+    );
+}
+
+/// The vault reads a `uid:` or `slug:` written as a number or a boolean as no declared name, so a
+/// source that writes one that way drops it.
+#[test]
+fn a_uid_or_slug_written_as_a_number_or_a_boolean_is_no_declared_identity() {
+    let now = "---\nuid: u-1\nslug: \"2024\"\n---\n";
+    let numbered = "---\nuid: u-1\nslug: 2024\n---\n";
+    assert_eq!(
+        identity_difference(&read_identity(now), &read_identity(numbered)).as_deref(),
+        Some("slug 2024 -> (none)")
+    );
+    let quoted = "---\nuid: \"true\"\n---\n";
+    assert_eq!(
+        identity_difference(
+            &read_identity(quoted),
+            &read_identity("---\nuid: true\n---\n")
+        )
+        .as_deref(),
+        Some("uid true -> (none)")
+    );
+    assert_eq!(
+        read_identity("---\nuid: 7\nslug: false\n---\n"),
+        DocumentIdentity::default()
+    );
+}
+
+/// The graph resolves every uid `merged_uids` lists, trimmed, to this document, so a restore may
+/// add merged uids but must keep each one the file lists now.
+#[test]
+fn a_restore_that_drops_any_merged_uid_is_refused() {
+    let now = "---\nuid: u-1\nmerged_uids: [m1, m2]\n---\n";
+    let swapped = "---\nuid: u-1\nmerged_uids: [zz]\n---\n";
+    assert_eq!(
+        identity_difference(&read_identity(now), &read_identity(swapped)).as_deref(),
+        Some("merged_uids would drop m1, m2")
+    );
+    let one_left = "---\nuid: u-1\nmerged_uids:\n  - \" m2 \"\n---\n";
+    assert_eq!(
+        identity_difference(&read_identity(now), &read_identity(one_left)).as_deref(),
+        Some("merged_uids would drop m1")
+    );
+    let more = "---\nuid: u-1\nmerged_uids: [m2, m3, \" m1 \"]\n---\n";
+    assert_eq!(
+        identity_difference(&read_identity(now), &read_identity(more)),
+        None
+    );
+    let blank = "---\nuid: u-1\nmerged_uids: [\" \"]\n---\n";
+    assert_eq!(
+        identity_difference(
+            &read_identity(blank),
+            &read_identity("---\nuid: u-1\n---\n")
+        ),
         None
     );
 }
@@ -108,6 +164,140 @@ fn the_identity_guard_reads_the_keys_at_the_frontmatter_margin_only() {
         identity_difference(&read_identity(now), &read_identity(indented)).as_deref(),
         Some("slug domains/orders -> domains/order")
     );
+}
+
+/// The vault reader keeps a key's last value, and a list is no `uid`; the guard must refuse a
+/// restore that leaves the document without the identity it has now.
+#[test]
+fn a_uid_written_again_as_a_list_is_no_identity_and_stops_the_restore() {
+    let now = "---\nuid: A1\n---\n# Orders\n";
+    let planted = "---\nuid: A1\nuid:\n  - B2\n---\n# Orders\n";
+    assert_eq!(read_identity(planted), DocumentIdentity::default());
+    assert_eq!(
+        identity_difference(&read_identity(now), &read_identity(planted)).as_deref(),
+        Some("uid A1 -> (none)")
+    );
+
+    let scratch = crate::git::test_support::Scratch::new("restore-planted-uid");
+    scratch.commit("orders.md", planted);
+    let source = scratch.git(&["rev-parse", "HEAD"]);
+    let file = scratch.work.join("orders.md");
+    fs::write(&file, now).unwrap();
+    let err = git_restore_file(scratch.vault(), "orders.md".into(), source).unwrap_err();
+    assert!(err.starts_with("restore-identity-mismatch"), "{err}");
+    assert_eq!(fs::read_to_string(&file).unwrap(), now);
+}
+
+/// A line that only looks like a fence closes nothing, and a fence with spaces after it closes the
+/// frontmatter, for the Rust and the TypeScript readers alike: each source below reads uid B, so
+/// restoring it over a file that reads uid A is refused.
+#[test]
+fn a_source_whose_fence_lines_make_its_uid_another_is_refused() {
+    let now = "---\nuid: A\n---\nbody\n";
+    let sources = [
+        (
+            "a fence with spaces",
+            "---\nuid: B\n--- \nuid: A\n---\nbody\n",
+        ),
+        (
+            "a fence and a carriage return",
+            "---\nuid: A\n---\r\r\nuid: B\n---\nbody\n",
+        ),
+        ("four dashes", "---\nuid: A\n----\nuid: B\n---\nbody\n"),
+    ];
+    let scratch = crate::git::test_support::Scratch::new("restore-fence-lines");
+    for (index, (name, source)) in sources.into_iter().enumerate() {
+        assert_eq!(
+            identity_difference(&read_identity(now), &read_identity(source)).as_deref(),
+            Some("uid A -> B"),
+            "{name}"
+        );
+        let document = format!("note-{index}.md");
+        scratch.commit(&document, source);
+        let commit = scratch.git(&["rev-parse", "HEAD"]);
+        let file = scratch.work.join(&document);
+        fs::write(&file, now).unwrap();
+        let err = git_restore_file(scratch.vault(), document, commit).unwrap_err();
+        assert!(
+            err.starts_with("restore-identity-mismatch"),
+            "{name}: {err}"
+        );
+        assert_eq!(fs::read_to_string(&file).unwrap(), now, "{name}");
+    }
+}
+
+/// Every frontmatter of up to three lines from a set of pieces, fence lines among them, framed
+/// plainly and with a byte-order mark and CRLF, restored over every other: whenever the graph would
+/// know the document by another uid, or no longer resolve a merged uid to it, the guard refuses.
+#[test]
+fn the_guard_refuses_whenever_the_graph_would_know_the_document_otherwise() {
+    use vault_document::Document;
+
+    const PIECES: [&str; 18] = [
+        "uid: 01890f3e-7b5d-4c0a-8f14-123456789abc",
+        "uid: \"5b2c9a1d-3e4f-4a6b-9c8d-7e6f5a4b3c2d\"",
+        "'uid': 5b2c9a1d-3e4f-4a6b-9c8d-7e6f5a4b3c2d",
+        "uid: 01890F3E-7B5D-4C0A-8F14-123456789ABC",
+        "uid: 7",
+        "uid:",
+        "  - 01890f3e-7b5d-4c0a-8f14-123456789abc",
+        "  uid: 5b2c9a1d-3e4f-4a6b-9c8d-7e6f5a4b3c2d",
+        "# uid: 5b2c9a1d-3e4f-4a6b-9c8d-7e6f5a4b3c2d",
+        "merged_uids: [m1, m2]",
+        "merged_uids: [\" m1 \"]",
+        "merged_uids:",
+        "---",
+        "--- \t",
+        "---\r\r",
+        "----",
+        "---x",
+        "notes: |",
+    ];
+    let mut bodies: Vec<Vec<&str>> = vec![Vec::new()];
+    let mut shorter: Vec<Vec<&str>> = vec![Vec::new()];
+    for _ in 0..3 {
+        shorter = shorter
+            .iter()
+            .flat_map(|lines| {
+                PIECES.iter().map(move |piece| {
+                    let mut longer = lines.clone();
+                    longer.push(*piece);
+                    longer
+                })
+            })
+            .collect();
+        bodies.extend(shorter.iter().cloned());
+    }
+    // A pair's verdict depends only on both identities, so each one seen is kept once.
+    let mut seen: Vec<(DocumentIdentity, Option<String>, Vec<String>, String)> = Vec::new();
+    for lines in bodies {
+        let plain = format!("---\n{}\n---\nbody\n", lines.join("\n"));
+        let windows = format!("\u{feff}---\r\n{}\r\n---\r\nbody\r\n", lines.join("\r\n"));
+        for text in [plain, windows] {
+            let document = Document::from_text(&text);
+            let frontmatter = document.frontmatter();
+            let uid = ontology_graph::valid_uid(frontmatter).map(str::to_string);
+            let merged = ontology_graph::merged_uids(frontmatter);
+            let guard = read_identity(&text);
+            if !seen.iter().any(|(held, held_uid, held_merged, _)| {
+                *held == guard && *held_uid == uid && *held_merged == merged
+            }) {
+                seen.push((guard, uid, merged, text));
+            }
+        }
+    }
+    for (current, current_uid, current_merged, current_text) in &seen {
+        for (source, source_uid, source_merged, source_text) in &seen {
+            let graph_differs = current_uid != source_uid
+                || current_merged
+                    .iter()
+                    .any(|uid| !source_merged.contains(uid));
+            assert!(
+                !graph_differs || identity_difference(current, source).is_some(),
+                "restoring {source_text:?} over {current_text:?}"
+            );
+        }
+    }
 }
 
 #[test]

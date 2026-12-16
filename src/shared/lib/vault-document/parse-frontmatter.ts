@@ -130,9 +130,44 @@ export function frontmatterMargin(): (line: string) => string | null {
   };
 }
 
+/**
+ * Where the frontmatter sits in a text whose BOM and CRLF are gone: `start` is its first line, `end`
+ * the line break before its closing fence, `bodyStart` the first character after that fence.
+ */
+export interface FrontmatterFences {
+  start: number;
+  end: number;
+  bodyStart: number;
+}
+
+/** A fence line at the sticky index: `---`, then spaces or tabs, then a line break or a final `\r`. */
+const FENCE_LINE = /---[ \t]*(?:\n|\r?$)/y;
+
+/** The index after the fence line starting at `at`, or -1. */
+function fenceLineEnd(raw: string, at: number): number {
+  FENCE_LINE.lastIndex = at;
+  return FENCE_LINE.test(raw) ? FENCE_LINE.lastIndex : -1;
+}
+
+/**
+ * The fences of `raw` (BOM and CRLF already gone) by the rule of `document.rs` in the
+ * vault-document crate: the first line and the next line that hold `---` and nothing but spaces or
+ * tabs, a `\r` at the end of the file read as a line ending. `null` when no such pair opens the text.
+ * One pass over the text, no copy of it.
+ */
+export function frontmatterFences(raw: string): FrontmatterFences | null {
+  const start = fenceLineEnd(raw, 0);
+  if (start === -1) return null;
+  for (let newline = raw.indexOf('\n---', start - 1); newline !== -1; newline = raw.indexOf('\n---', newline + 1)) {
+    const bodyStart = fenceLineEnd(raw, newline + 1);
+    if (bodyStart !== -1) return { start, end: newline, bodyStart };
+  }
+  return null;
+}
+
 /** The lines between the fences, numbered as in the file, without the blank lines at the end. */
-function frontmatterBlockLines(raw: string, end: number): string[] {
-  const lines = raw.slice(4, end).split('\n');
+function frontmatterBlockLines(raw: string, fences: FrontmatterFences): string[] {
+  const lines = raw.slice(fences.start, fences.end).split('\n');
   while (lines.length > 0 && lines[lines.length - 1].trim() === '') lines.pop();
   return lines;
 }
@@ -229,15 +264,14 @@ function peekIndentedKind(lines: string[], start: number, indent: number): 'list
 
 export function parseFrontmatter(input: string): ParsedFrontmatter {
   // Normalise BOM and CRLF on the read path only. CRLF leaves `\r` that breaks the block-list match
-  // and empties lists; a BOM defeats `startsWith('---')` so `kind:` vanishes.
+  // and empties lists; a BOM hides the opening fence so `kind:` vanishes.
   const raw = input.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n');
-  if (!raw.startsWith('---')) return { frontmatter: {}, body: raw };
-  const end = raw.indexOf('\n---', 3);
-  if (end === -1) return { frontmatter: {}, body: raw };
-  const body = raw.slice(end + 4).replace(/^\r?\n/, '');
+  const fences = frontmatterFences(raw);
+  if (!fences) return { frontmatter: {}, body: raw };
+  const body = raw.slice(fences.bodyStart);
   const frontmatter: Record<string, unknown> = {};
   const diagnostics: FrontmatterDiagnostic[] = [];
-  const lines = frontmatterBlockLines(raw, end);
+  const lines = frontmatterBlockLines(raw, fences);
   // A top-level line owns every line indented under it (`frontmatterMargin`); the loop visits the next.
   let i = 0;
   while (i < lines.length) {

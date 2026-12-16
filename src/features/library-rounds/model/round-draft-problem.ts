@@ -1,5 +1,5 @@
 import type { RoundUndone } from '@/entities/library-round';
-import { parseFrontmatter } from '@/shared/lib/vault-document/parse-frontmatter';
+import { frontmatterFences, parseFrontmatter, readFrontmatterEntry } from '@/shared/lib/vault-document/parse-frontmatter';
 
 export type RoundDraftProblem = Pick<RoundUndone, 'reason' | 'key'>;
 
@@ -12,15 +12,23 @@ const LINK_KEYS = ['describes', 'relation_notes'] as const;
 
 const normalized = (text: string) => text.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n');
 
-function frontmatterKeys(text: string): { key: string; line: string }[] | null {
+/** A line's key as a reader may take it: a quoted key unquoted as the readers do, else up to the first colon. */
+function spelledKey(line: string): string {
+  const quoted = /^\s*["']/.test(line) ? readFrontmatterEntry(line) : null;
+  if (quoted) return quoted.key;
+  const at = line.indexOf(':');
+  return at < 0 ? '' : line.slice(0, at);
+}
+
+/** Every key a reader may take from the frontmatter's lines, a superset of each reader's. */
+export function frontmatterKeys(text: string): { key: string; line: string }[] | null {
   const raw = normalized(text);
-  const end = raw.startsWith('---') ? raw.indexOf('\n---', 3) : -1;
-  if (end === -1) return null;
+  const fences = frontmatterFences(raw);
+  if (!fences) return null;
   const keys: { key: string; line: string }[] = [];
-  for (const line of raw.slice(4, end).split('\n')) {
+  for (const line of raw.slice(fences.start, fences.end).split('\n')) {
     if (/^\s*(-(\s|$)|#)/.test(line)) continue;
-    const at = line.indexOf(':');
-    const key = at < 0 ? '' : line.slice(0, at).trim().normalize('NFC').toLowerCase();
+    const key = spelledKey(line).trim().normalize('NFC').toLowerCase();
     if (key) keys.push({ key, line });
   }
   return keys;

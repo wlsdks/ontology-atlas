@@ -31,7 +31,7 @@ pub use compiled_graph::{
     Alias, Aliases, AmbiguousAlias, CanonicalizationAction, CompiledGraph, Edge, EdgeCounts,
     EdgeId, EdgeView, Node, NodeId, Target,
 };
-pub use graph_compiler::compile;
+pub use graph_compiler::{compile, merged_uids, valid_uid};
 pub use graph_recompiler::recompile;
 pub use identity_error::{IdentityError, IdentityFault};
 pub use query::{
