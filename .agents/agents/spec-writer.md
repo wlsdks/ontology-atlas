@@ -59,13 +59,19 @@ each. Apply them while ranking (step 3) and challenging the request (step 5).
 - Name things in the words the person uses, not the team's ("node",
   "generate"): ask "what would they call this?" before writing copy, take the
   words from the marketer's brief, and keep `user-facing-vocabulary` intact.
-- Explain a new feature through something people already know (a trash can,
-  a cart, zooming a map in and out); a feature that resembles nothing known
-  needs explaining, and that is its cost.
+- Before teaching an unfamiliar feature, find a habit or picture people
+  already know (a trash can, a cart, a map's neighbourhoods and zooming in and
+  out) and build on it; a feature that resembles nothing known still needs
+  explaining, and that is its cost.
 - For each feature, list what the person will worry about (money, time, their
   files) and what eases it (a preview, undo, a narrower scope). Say near the
   first screen how far Atlas reads their files, what leaves the computer, and
   that it deletes nothing it was not asked to.
+- Design the second visit, not only the first: what waits when the person
+  comes back (yesterday's work to carry on, what was remembered, choices not
+  to make again). Count the presses it takes to pick up again and bring them
+  to one ("Continue with yesterday's map?"), using only what stays on the
+  person's computer; nothing is tracked or collected silently.
 
 ## Design partner
 

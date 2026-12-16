@@ -12,6 +12,21 @@ import { readFileSync } from 'node:fs';
 export const RUST_LINT_COMMAND =
   'pnpm mcp:build-binary && cargo clippy --manifest-path src-tauri/Cargo.toml --workspace --all-targets -- -D warnings && cargo fmt --manifest-path src-tauri/Cargo.toml --all --check';
 
+/**
+ * The Windows half of that lint, from this computer: clippy for `x86_64-pc-windows-msvc` over the
+ * crates `windows-beta-check.yml` lints on Windows. It runs on every Rust change, as CI's does: a
+ * file with no OS branch can still leave code that only `cfg(unix)` callers use dead on Windows.
+ */
+export const WINDOWS_RUST_LINT_COMMAND = 'pnpm rust:lint:windows';
+
+const RUST_LINT_INPUTS = [
+  /^src-tauri\/(?:src|crates)\/.+\.rs$/,
+  /^src-tauri\/build\.rs$/,
+  /^src-tauri\/(?:Cargo\.(?:toml|lock)|clippy\.toml)$/,
+  /^rust-toolchain\.toml$/,
+  /^src-tauri\/crates\/[^/]+\/(?:Cargo\.toml|tests\/.+\.rs)$/,
+];
+
 const RUST_TEST = 'cargo test --manifest-path src-tauri/Cargo.toml';
 const APP_PACKAGE = 'ontology-atlas';
 const CRATE_FILE = /^src-tauri\/crates\/([^/]+)\/(?!.*\.md$)(?!clippy\.toml$).+$/;
@@ -141,13 +156,13 @@ export const rules = [
     order: 375,
     command: RUST_LINT_COMMAND,
     reason: 'Rust source or Cargo manifest changed — a panic in a Tauri command aborts the app',
-    matches: [
-      /^src-tauri\/(?:src|crates)\/.+\.rs$/,
-      /^src-tauri\/build\.rs$/,
-      /^src-tauri\/(?:Cargo\.(?:toml|lock)|clippy\.toml)$/,
-      /^rust-toolchain\.toml$/,
-      /^src-tauri\/crates\/[^/]+\/(?:Cargo\.toml|tests\/.+\.rs)$/,
-    ],
+    matches: RUST_LINT_INPUTS,
+  },
+  {
+    order: 376,
+    command: WINDOWS_RUST_LINT_COMMAND,
+    reason: 'Rust changed — lint the code only the Windows target compiles, as CI\'s Windows lint does',
+    matches: [...RUST_LINT_INPUTS, /^scripts\/ci\/(?:lint-rust-windows|windows-c-stand-in|rust-test-crates)\.mjs$/],
   },
   {
     order: 380,
@@ -192,6 +207,9 @@ export const directTests = {
     ['scripts/brand/build-brand-raster.mjs', 'scripts/brand/build-brand-raster.test.mjs'],
     ['scripts/brand/brand-raster-page.html', 'scripts/brand/build-brand-raster.test.mjs'],
     ['scripts/brand/build-traveler-sprites.mjs', 'scripts/brand/build-brand-raster.test.mjs'],
+    ['scripts/ci/lint-rust-windows.mjs', 'scripts/ci/lint-rust-windows.test.mjs'],
+    ['scripts/ci/lint-rust-windows.test.mjs', 'scripts/ci/lint-rust-windows.test.mjs'],
+    ['scripts/ci/windows-c-stand-in.mjs', 'scripts/ci/lint-rust-windows.test.mjs'],
     ['scripts/desktop/check-desktop-readiness.mjs', 'scripts/desktop/check-desktop-readiness.test.mjs'],
     ['scripts/desktop/check-desktop-readiness.test.mjs', 'scripts/desktop/check-desktop-readiness.test.mjs'],
     ['scripts/desktop/desktop-doctor.mjs', 'scripts/desktop/desktop-doctor.test.mjs'],
