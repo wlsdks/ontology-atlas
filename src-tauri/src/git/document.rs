@@ -1,7 +1,6 @@
 use serde::Serialize;
 use std::fs;
 use vault_document::Document;
-use vault_document::frontmatter::Value;
 
 use super::changes::{classify_change, get_porcelain_status};
 use super::classify::first_nonempty_line;
@@ -164,26 +163,23 @@ struct DocumentIdentity {
 }
 
 /// Read by the vault's own reader, so the guard sees what the vault reads: a key written twice
-/// holds its last value, and a list, a map or empty text is no identity. No frontmatter means no
-/// identity, and two such files compare equal.
+/// holds its last value, and only text declares a name (a number, a boolean, a list, a map or empty
+/// text is none). No frontmatter means no identity, and two such files compare equal.
 fn read_identity(raw: &str) -> DocumentIdentity {
     let document = Document::from_text(raw);
     let frontmatter = document.frontmatter();
+    let declared = |key: &str| {
+        frontmatter
+            .text(key)
+            .filter(|text| !text.is_empty())
+            .map(str::to_string)
+    };
     DocumentIdentity {
-        uid: scalar_text(frontmatter.get("uid")),
-        slug: scalar_text(frontmatter.get("slug")),
+        uid: declared("uid"),
+        slug: declared("slug"),
         merged_uids: frontmatter
             .list("merged_uids")
             .is_some_and(|uids| !uids.is_empty()),
-    }
-}
-
-/// A scalar as the text a reader shows; `None` for a list, a map, empty text or no key.
-fn scalar_text(value: Option<&Value>) -> Option<String> {
-    match value? {
-        Value::Text(text) if text.is_empty() => None,
-        Value::List(_) | Value::Map(_) => None,
-        scalar => Some(scalar.display_text()),
     }
 }
 

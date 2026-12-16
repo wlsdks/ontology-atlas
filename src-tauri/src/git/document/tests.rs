@@ -66,24 +66,25 @@ fn restore_source_is_head_or_a_hash() {
 
 #[test]
 fn identity_guard_names_the_field_that_would_change() {
-    let now = "---\nuid: 11111111\nslug: domains/orders\nmerged_uids: [22222222]\n---\n# Orders\n";
-    let same = "---\nuid: \"11111111\"\nslug: 'domains/orders'\nmerged_uids: [22222222]\n---\nolder body\n";
+    let now = "---\nuid: u-1111\nslug: domains/orders\nmerged_uids: [u-2222]\n---\n# Orders\n";
+    let same =
+        "---\nuid: \"u-1111\"\nslug: 'domains/orders'\nmerged_uids: [u-2222]\n---\nolder body\n";
     assert_eq!(
         identity_difference(&read_identity(now), &read_identity(same)),
         None
     );
 
-    let other_uid = "---\nuid: 99999999\nslug: domains/orders\nmerged_uids: [22222222]\n---\n";
+    let other_uid = "---\nuid: u-9999\nslug: domains/orders\nmerged_uids: [u-2222]\n---\n";
     assert_eq!(
         identity_difference(&read_identity(now), &read_identity(other_uid)).as_deref(),
-        Some("uid 11111111 -> 99999999")
+        Some("uid u-1111 -> u-9999")
     );
-    let renamed = "---\nuid: 11111111\nslug: domains/order\nmerged_uids: [22222222]\n---\n";
+    let renamed = "---\nuid: u-1111\nslug: domains/order\nmerged_uids: [u-2222]\n---\n";
     assert_eq!(
         identity_difference(&read_identity(now), &read_identity(renamed)).as_deref(),
         Some("slug domains/orders -> domains/order")
     );
-    let pre_merge = "---\nuid: 11111111\nslug: domains/orders\n---\n";
+    let pre_merge = "---\nuid: u-1111\nslug: domains/orders\n---\n";
     assert_eq!(
         identity_difference(&read_identity(now), &read_identity(pre_merge)).as_deref(),
         Some("merged_uids would be dropped")
@@ -91,6 +92,31 @@ fn identity_guard_names_the_field_that_would_change() {
     assert_eq!(
         identity_difference(&read_identity("# a"), &read_identity("# b")),
         None
+    );
+}
+
+/// The vault reads a `uid:` or `slug:` written as a number or a boolean as no declared name, so a
+/// source that writes one that way drops it.
+#[test]
+fn a_uid_or_slug_written_as_a_number_or_a_boolean_is_no_declared_identity() {
+    let now = "---\nuid: u-1\nslug: \"2024\"\n---\n";
+    let numbered = "---\nuid: u-1\nslug: 2024\n---\n";
+    assert_eq!(
+        identity_difference(&read_identity(now), &read_identity(numbered)).as_deref(),
+        Some("slug 2024 -> (none)")
+    );
+    let quoted = "---\nuid: \"true\"\n---\n";
+    assert_eq!(
+        identity_difference(
+            &read_identity(quoted),
+            &read_identity("---\nuid: true\n---\n")
+        )
+        .as_deref(),
+        Some("uid true -> (none)")
+    );
+    assert_eq!(
+        read_identity("---\nuid: 7\nslug: false\n---\n"),
+        DocumentIdentity::default()
     );
 }
 
@@ -202,9 +228,8 @@ fn the_identity_guard_reads_what_the_vault_reader_reads_on_every_short_frontmatt
         let document = Document::from_text(text);
         let frontmatter = document.frontmatter();
         let scalar = |key: &str| match frontmatter.get(key)? {
-            Value::Text(text) if text.is_empty() => None,
-            Value::List(_) | Value::Map(_) => None,
-            value => Some(value.display_text()),
+            Value::Text(text) if !text.is_empty() => Some(text.clone()),
+            _ => None,
         };
         DocumentIdentity {
             uid: scalar("uid"),
