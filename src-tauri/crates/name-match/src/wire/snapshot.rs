@@ -12,8 +12,9 @@
 //! description and category (each empty for none), its display names, tags and stack (each a `u32`
 //! count and that many strings), its date in milliseconds as an `f64` (NaN for none) and a byte, 1
 //! for a hub. A string is a `u32` byte length and UTF-8. A body is at most [`SNAPSHOT_BYTES_MAX`]
-//! bytes.
+//! bytes. A later revision may come as a change of the one before it instead (`change.rs`).
 
+use crate::document_filter::SearchDocument;
 use crate::project_search::SearchProject;
 
 pub const SNAPSHOT_FORMAT_VERSION: u8 = 3;
@@ -163,26 +164,20 @@ pub fn decode_snapshot(body: &[u8]) -> Result<SnapshotMessage, SnapshotMalformed
         ..GraphSnapshot::default()
     };
     for _ in 0..node_count {
-        snapshot.node_ids.push(reader.string()?);
-        snapshot.node_names.push(reader.strings()?);
-        snapshot.node_summaries.push(reader.string()?);
-        let membership = reader.count()?;
-        if membership > project_count {
-            return Err(SnapshotMalformed);
-        }
-        let mut projects = reader.vec(membership, 4);
-        for _ in 0..membership {
-            projects.push(reader.position(project_count)?);
-        }
-        snapshot.node_projects.push(projects);
+        let row = reader.concept(project_count)?;
+        snapshot.node_ids.push(row.id);
+        snapshot.node_names.push(row.names);
+        snapshot.node_summaries.push(row.summary);
+        snapshot.node_projects.push(row.projects);
     }
     snapshot.document_slugs = reader.vec(document_count, 12);
     snapshot.document_paths = reader.vec(document_count, 12);
     snapshot.document_names = reader.vec(document_count, 12);
     for _ in 0..document_count {
-        snapshot.document_slugs.push(reader.string()?);
-        snapshot.document_paths.push(reader.string()?);
-        snapshot.document_names.push(reader.strings()?);
+        let row = reader.document()?;
+        snapshot.document_slugs.push(row.slug);
+        snapshot.document_paths.push(row.path);
+        snapshot.document_names.push(row.names);
     }
     snapshot.projects = reader.vec(listed_count, PROJECT_BYTES_MIN);
     for _ in 0..listed_count {
@@ -195,11 +190,24 @@ pub fn decode_snapshot(body: &[u8]) -> Result<SnapshotMessage, SnapshotMalformed
 }
 
 /// Five empty strings, three empty lists, the date and the hub byte.
-const PROJECT_BYTES_MIN: usize = 5 * 4 + 3 * 4 + 8 + 1;
+pub(super) const PROJECT_BYTES_MIN: usize = 5 * 4 + 3 * 4 + 8 + 1;
+/// The version, the open id and the four counts.
+pub(super) const SNAPSHOT_HEAD_BYTES: usize = 1 + 5 * 4;
 
-struct Reader<'a> {
-    rest: &'a [u8],
-    strings_left: usize,
+/// One concept's row, but for its kind byte.
+pub(super) struct ConceptRow {
+    pub id: String,
+    pub names: Vec<String>,
+    pub summary: String,
+    /// Positions in the project ids.
+    pub projects: Vec<u32>,
+}
+
+/// Reads a body front to back, never past its end.
+pub(super) struct Reader<'a> {
+    pub rest: &'a [u8],
+    /// The strings the body may still hold.
+    pub strings_left: usize,
 }
 
 impl<'a> Reader<'a> {
@@ -212,11 +220,11 @@ impl<'a> Reader<'a> {
         Ok(taken)
     }
 
-    fn u8(&mut self) -> Result<u8, SnapshotMalformed> {
+    pub(super) fn u8(&mut self) -> Result<u8, SnapshotMalformed> {
         Ok(u8::from_le_bytes(self.array()?))
     }
 
-    fn u32(&mut self) -> Result<u32, SnapshotMalformed> {
+    pub(super) fn u32(&mut self) -> Result<u32, SnapshotMalformed> {
         Ok(u32::from_le_bytes(self.array()?))
     }
 
@@ -224,7 +232,7 @@ impl<'a> Reader<'a> {
         self.take(N)?.try_into().map_err(|_| SnapshotMalformed)
     }
 
-    fn count(&mut self) -> Result<usize, SnapshotMalformed> {
+    pub(super) fn count(&mut self) -> Result<usize, SnapshotMalformed> {
         usize::try_from(self.u32()?).map_err(|_| SnapshotMalformed)
     }
 
@@ -237,7 +245,7 @@ impl<'a> Reader<'a> {
         }
     }
 
-    fn string(&mut self) -> Result<String, SnapshotMalformed> {
+    pub(super) fn string(&mut self) -> Result<String, SnapshotMalformed> {
         self.strings_left = self.strings_left.checked_sub(1).ok_or(SnapshotMalformed)?;
         let length = self.count()?;
         let bytes = self.take(length)?;
@@ -259,7 +267,40 @@ impl<'a> Reader<'a> {
         Ok(Some(self.string()?).filter(|text| !text.is_empty()))
     }
 
-    fn project(&mut self) -> Result<SearchProject, SnapshotMalformed> {
+    /// A concept in some of `project_count` projects, after its kind.
+    pub(super) fn concept(
+        &mut self,
+        project_count: usize,
+    ) -> Result<ConceptRow, SnapshotMalformed> {
+        let id = self.string()?;
+        let names = self.strings()?;
+        let summary = self.string()?;
+        let membership = self.count()?;
+        if membership > project_count {
+            return Err(SnapshotMalformed);
+        }
+        let mut projects = self.vec(membership, 4);
+        for _ in 0..membership {
+            projects.push(self.position(project_count)?);
+        }
+        Ok(ConceptRow {
+            id,
+            names,
+            summary,
+            projects,
+        })
+    }
+
+    /// A document after its kind.
+    pub(super) fn document(&mut self) -> Result<SearchDocument, SnapshotMalformed> {
+        Ok(SearchDocument {
+            slug: self.string()?,
+            path: self.string()?,
+            names: self.strings()?,
+        })
+    }
+
+    pub(super) fn project(&mut self) -> Result<SearchProject, SnapshotMalformed> {
         let slug = self.string()?;
         let name = self.string()?;
         let name_en = self.text()?;
@@ -289,21 +330,24 @@ impl<'a> Reader<'a> {
     }
 
     fn kinds(&mut self, count: usize) -> Result<Vec<NodeKind>, SnapshotMalformed> {
-        self.take(count)?
-            .iter()
-            .map(|byte| {
-                NodeKind::ALL
-                    .get(usize::from(*byte))
-                    .copied()
-                    .ok_or(SnapshotMalformed)
-            })
-            .collect()
+        self.take(count)?.iter().copied().map(kind_of).collect()
+    }
+
+    pub(super) fn kind(&mut self) -> Result<NodeKind, SnapshotMalformed> {
+        kind_of(self.u8()?)
     }
 
     /// Room for `count` items of at least `item_bytes` each, capped by what the body still holds.
-    fn vec<T>(&self, count: usize, item_bytes: usize) -> Vec<T> {
+    pub(super) fn vec<T>(&self, count: usize, item_bytes: usize) -> Vec<T> {
         Vec::with_capacity(count.min(self.rest.len() / item_bytes.max(1)))
     }
+}
+
+fn kind_of(byte: u8) -> Result<NodeKind, SnapshotMalformed> {
+    NodeKind::ALL
+        .get(usize::from(byte))
+        .copied()
+        .ok_or(SnapshotMalformed)
 }
 
 #[cfg(test)]

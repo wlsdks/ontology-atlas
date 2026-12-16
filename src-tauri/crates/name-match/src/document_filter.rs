@@ -2,9 +2,12 @@
 //! rule, Hangul keyboard states included), its slug or its path. Names, slug and path are
 //! prepared once per revision, so a keystroke prepares only the query.
 
+use std::sync::Arc;
+
 use crate::Stopped;
 use crate::node_name::{NameQuery, NodeNames};
 use crate::ontology_search::NODES_PER_CANCELLATION_CHECK;
+use crate::splice::{Splice, spliced};
 use crate::text::normalize_for_match;
 
 /// One document as the tree filters it.
@@ -26,28 +29,42 @@ struct IndexedDocument {
 /// The documents with every name, slug and path normalised once.
 #[derive(Debug, Clone, Default)]
 pub struct DocumentIndex {
-    documents: Vec<IndexedDocument>,
+    documents: Vec<Arc<IndexedDocument>>,
+}
+
+fn prepared(document: SearchDocument) -> Arc<IndexedDocument> {
+    let (title, others) = document
+        .names
+        .split_first()
+        .map_or(("", &[][..]), |(title, others)| (title.as_str(), others));
+    Arc::new(IndexedDocument {
+        names: NodeNames::new(title, None, others.iter().map(String::as_str)),
+        slug: normalize_for_match(&document.slug),
+        path: normalize_for_match(&document.path),
+    })
 }
 
 impl DocumentIndex {
     /// Reads the documents one at a time, so a caller that makes them as it goes never holds two
     /// copies.
     pub fn new(documents: impl IntoIterator<Item = SearchDocument>) -> Self {
-        let documents = documents
-            .into_iter()
-            .map(|document| {
-                let (title, others) = document
-                    .names
-                    .split_first()
-                    .map_or(("", &[][..]), |(title, others)| (title.as_str(), others));
-                IndexedDocument {
-                    names: NodeNames::new(title, None, others.iter().map(String::as_str)),
-                    slug: normalize_for_match(&document.slug),
-                    path: normalize_for_match(&document.path),
-                }
-            })
-            .collect();
-        Self { documents }
+        Self {
+            documents: documents.into_iter().map(prepared).collect(),
+        }
+    }
+
+    /// This index with the runs of `splices` replaced by `added`: only those are prepared, every
+    /// other document is shared with this one.
+    pub(crate) fn spliced(&self, splices: &[Splice], added: Vec<SearchDocument>) -> Self {
+        let added = added.into_iter().map(prepared).collect();
+        Self {
+            documents: spliced(&self.documents, splices, added),
+        }
+    }
+
+    /// Each document's title as written, trimmed; `None` for one without.
+    pub(crate) fn titles(&self) -> impl Iterator<Item = Option<&str>> {
+        self.documents.iter().map(|document| document.names.title())
     }
 
     pub fn len(&self) -> usize {
