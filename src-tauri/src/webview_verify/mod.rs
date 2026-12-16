@@ -13,6 +13,9 @@ const WEBVIEW_VERIFY_VAULT_ENV: &str = "ONTOLOGY_ATLAS_VERIFY_VAULT";
 const WEBVIEW_VERIFY_AI_SETTINGS_ENV: &str = "ONTOLOGY_ATLAS_VERIFY_AI_SETTINGS";
 const WEBVIEW_VERIFY_AI_BASE_URL_ENV: &str = "ONTOLOGY_ATLAS_VERIFY_AI_BASE_URL";
 const WEBVIEW_VERIFY_WINDOW_SIZE_ENV: &str = "ONTOLOGY_ATLAS_VERIFY_WINDOW_SIZE";
+/// Set by `pnpm perf:app-open`: the app runs with no visible window, Dock icon or menu bar icon and
+/// never takes the focus, so it can be measured while a person works.
+const WEBVIEW_VERIFY_OUT_OF_SIGHT_ENV: &str = "ONTOLOGY_ATLAS_VERIFY_OUT_OF_SIGHT";
 /// Updater checks can only be measured from the installed app (`.claude/rules/testing.md`).
 const WEBVIEW_VERIFY_APP_UPDATE_ENV: &str = "ONTOLOGY_ATLAS_VERIFY_APP_UPDATE";
 /// Unit tests mock `listenInstallProgress`, so only the app shows whether `app.emit`
@@ -33,6 +36,14 @@ const WEBVIEW_VERIFY_FIXTURE_SETTLE_MS: u64 = 1200;
 // Measured: a software-rendered map first drew in the 12th of 12 snapshots on a loaded Fedora 45 container.
 const WEBVIEW_VERIFY_MARKER_ATTEMPTS: usize = 60;
 const WEBVIEW_VERIFY_MARKER_INTERVAL_MS: u64 = 500;
+
+/// Whether this run stays out of sight: macOS only, and only under the verifier, so no setting a
+/// person could leave behind hides the app they opened.
+pub(crate) fn stays_out_of_sight() -> bool {
+    cfg!(target_os = "macos")
+        && std::env::var_os(WEBVIEW_VERIFY_ENV).is_some()
+        && std::env::var_os(WEBVIEW_VERIFY_OUT_OF_SIGHT_ENV).is_some()
+}
 
 pub(crate) fn js_string_literal(value: &str) -> String {
     let escaped = value
@@ -395,7 +406,11 @@ pub(crate) fn apply_verify_window_size(app: &AppHandle) {
         let _ = window.set_fullscreen(false);
         let _ = window.unmaximize();
         let resize_result = window.set_size(tauri::LogicalSize::new(width, height));
-        let _ = window.center();
+        // Out of sight the window keeps the display `unseen_window` gave it; centring would move it
+        // to whichever display the person is working on.
+        if !stays_out_of_sight() {
+            let _ = window.center();
+        }
         let inner_size = window
             .inner_size()
             .map(|size| format!("{}x{}", size.width, size.height))

@@ -2,7 +2,7 @@
 // Opens a generated vault, or a copy of a named folder, in a local build of the macOS app and prints every budget row of
 // docs/specs/2026-11-20-performance-strategy.md against scripts/perf/budgets.json.
 // Usage: pnpm perf:app-open -- --files=2000 --files=20000 --shape=key [--vault=<dir>] [--walk=map]
-//          [--walk=library] [--walk=search] [--vmmap] [--shots] [--check] [--build] [--cap=<s>] [--settle=<s>]
+//          [--walk=library] [--walk=search] [--vmmap] [--visible [--shots]] [--check] [--build] [--cap=<s>] [--settle=<s>]
 //          [--idle=<s>] [--clean]
 // `--vault=<dir>` also opens a copy of an existing folder (this repository's `docs/ontology`); alone,
 // it is the only folder opened.
@@ -14,8 +14,10 @@
 // probe (lib/page-probe.js) writes its report through the app's own file commands into a scratch
 // folder the harness grants; `footprint` samples the app, its WebContent process and any child
 // twice a second. WebKit has no long-task entries, so the longest task is the longest gap between
-// animation frames. The perf window floats above others without taking keyboard focus, because
-// WebKit runs no frames and suspends timers in an occluded window. `--shots` captures it every
+// animation frames. The app runs out of sight, so a person can keep working: its window is fully
+// transparent and passes clicks through, and it has no Dock or menu bar icon and never takes the
+// focus. macOS still counts the window as visible, so WebKit draws at the display's rate, which the
+// probe counts and the run prints. `--visible` shows it; only then may `--shots` capture it every
 // 20 s. CPU time of each process is read ten times a second; the map's `layoutRequested` and
 // `layoutDrawn` marks (world-swap.ts) bound the layout's time and CPU, and after `settled` the probe
 // holds an idle window (60 s, `--idle`) in which it runs nothing itself. A missing mark exits 1.
@@ -28,7 +30,7 @@ import { cpus, loadavg } from 'node:os';
 import { join } from 'node:path';
 import { printBudgetTable } from './lib/budgets.mjs';
 import { childrenOf, footprintCategories, footprints, MACOS_TOOL, processName, vmmapRegions, webkitHelpers } from './lib/macos-memory.mjs';
-import { ensurePerfApp, PERF_APP_IDENTIFIER, unregisterPerfApp } from './lib/perf-app.mjs';
+import { ensurePerfApp, OUT_OF_SIGHT_ENV, PERF_APP_IDENTIFIER, runsOutOfSight, unregisterPerfApp } from './lib/perf-app.mjs';
 import { captureWindow } from '../lib/verify-macos/visual-evidence.mjs';
 import { parseOnscreenWindows, readOnscreenWindows } from '../lib/verify-macos/window-accessibility.mjs';
 import { searchFigures, snapshotFigures, typedQueries } from './lib/search-figures.mjs';
@@ -39,6 +41,9 @@ if (process.platform !== 'darwin') {
   process.exit(2);
 }
 const options = parseOpenArgs(process.argv.slice(2), { walks: ['map', 'library', 'search'] });
+const VISIBLE = Boolean(options.extra.visible);
+if (options.extra.shots && !VISIBLE) throw new Error('--shots needs --visible: there is nothing to capture of a transparent window');
+if (!VISIBLE && !runsOutOfSight()) throw new Error('this checkout\'s app cannot run out of sight and would open a window in front of the person; apply that change first, or pass --visible');
 const HOME = join(PERF_WORK, 'app-home');
 const REPORTS = join(PERF_WORK, 'app-reports');
 const GRANTS = join(HOME, 'Library', 'Application Support', PERF_APP_IDENTIFIER, 'granted-vault-roots.json');
@@ -76,10 +81,13 @@ const quit = async () => {
   for (let i = 0; i < 50 && child.exitCode === null; i += 1) await sleep(100);
   if (child.exitCode === null) child.kill('SIGKILL');
 };
-process.on('SIGINT', async () => {
-  await quit();
-  process.exit(130);
-});
+// Out of sight, an app left running would never be noticed, so every way to stop the run ends it.
+for (const [signal, code] of [['SIGINT', 130], ['SIGTERM', 143], ['SIGHUP', 129]]) {
+  process.on(signal, async () => {
+    await quit();
+    process.exit(code);
+  });
+}
 
 let broken = 0;
 const missingMarks = [];
@@ -142,6 +150,7 @@ async function launch(vault, { walks, idleS, capMs, label, composition }) {
       ONTOLOGY_ATLAS_VERIFY_WEBVIEW: '1',
       ONTOLOGY_ATLAS_VERIFY_VAULT: vault.dir,
       ONTOLOGY_ATLAS_VERIFY_WINDOW_SIZE: '1512x900',
+      ...(VISIBLE ? {} : { [OUT_OF_SIGHT_ENV]: '1' }),
     },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
@@ -373,6 +382,8 @@ async function measure(vault) {
   }
   console.log(`- first open: first concepts ${fmt(seconds(first, 'firstConcepts'), 's')}, loaded ${fmt(seconds(first, 'loaded'), 's')} from the page's start; the page started ${firstPage ? ((firstPage.timeOrigin - first.launchedAt) / 1000).toFixed(1) : 'n/a'} s after launch (the verifier seeds the folder and reloads)`);
   console.log(`- reopen: first concepts ${fmt(seconds(reopen, 'firstConcepts'), 's')}, loaded ${fmt(seconds(reopen, 'loaded'), 's')}; WebView steady ${fmt(steadyMb(reopen, reopen.webContent, (at(reopen, 'settled') ?? 0) - 10000, at(reopen, 'settled') ?? 0), 'MB')}, peak ${fmt(peakMb(reopen, reopen.webContent), 'MB')}`);
+  const rate = firstPage?.frameRate;
+  console.log(`- animation frames on the settled map: ${rate ? `${(rate.frames / (rate.ms / 1000)).toFixed(0)} a second over ${(rate.ms / 1000).toFixed(1)} s` : 'n/a'}${VISIBLE ? '' : ', the window out of sight'}`);
   console.log(`- frame gaps over 50 ms after first paint (first open): ${firstPage?.gapsOver50 ?? 'n/a'}; the longest ${firstPage?.longestGap ? `${firstPage.longestGap.ms} ms at ${(firstPage.longestGap.at / 1000).toFixed(1)} s${firstPage.longestGap.segment ? ` in ${firstPage.longestGap.segment}` : ''}` : 'n/a'}`);
   for (const gap of (firstPage?.gaps ?? []).slice(0, 6)) console.log(`  - ${gap.ms} ms at ${(gap.at / 1000).toFixed(1)} s${gap.segment ? ` (${gap.segment})` : ''}`);
   const layouts = first.page?.layouts;

@@ -184,6 +184,13 @@
     return { pairs: pairs.slice(-100), cancelled, pending: requested === null ? null : tenth(requested) };
   }
 
+  /** Frames a second over `ms` of the settled map: a throttled WebView would make every frame figure a lie. */
+  async function frameRate(ms) {
+    const from = { frames: state.frames, at: now() };
+    await wait(ms);
+    state.frameRate = { frames: state.frames - from.frames, ms: Math.round(now() - from.at) };
+  }
+
   /** Runs nothing of the probe's own for `ms`: no frames, no screen reads, no reports. */
   async function idle(ms) {
     state.idling = true;
@@ -447,6 +454,7 @@
       loafs: state.loafs,
       segments: state.segments,
       rowPick: state.rowPick ?? null,
+      frameRate: state.frameRate ?? null,
       search: window.__perfSearch?.read() ?? null,
       layouts: state.layoutMarks === null ? null : layoutPairs(),
       jsHeapMb: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : null,
@@ -492,6 +500,7 @@
     await wait(config.settleMs ?? 15000);
     mark('settled');
     post();
+    if (!hidden()) await frameRate(3000);
     if (config.idleMs) {
       if (hidden()) note('idle window in a hidden page: WebKit throttles it, so its CPU is not the visible map at rest');
       await idle(config.idleMs);

@@ -11,6 +11,8 @@ import { MACOS_TOOL } from './macos-memory.mjs';
 
 const ROOT = fileURLToPath(new URL('../../..', import.meta.url));
 export const PERF_APP_IDENTIFIER = 'dev.jinan.ontology-atlas.perf';
+/** Runs the app with a fully transparent window, no Dock or menu bar icon and no focus (`src-tauri/src/webview_verify/mod.rs`). */
+export const OUT_OF_SIGHT_ENV = 'ONTOLOGY_ATLAS_VERIFY_OUT_OF_SIGHT';
 const PERF_APP_NAME = 'Ontology Atlas Perf';
 const FRONTEND = join(ROOT, 'src-tauri', 'target', 'perf-frontend');
 const BUNDLE = join(ROOT, 'src-tauri', 'target', 'release', 'bundle', 'macos', `${PERF_APP_NAME}.app`);
@@ -49,9 +51,10 @@ function injectProbe(probe) {
 
 function tauriConfig() {
   const appConfig = JSON.parse(readFileSync(join(ROOT, 'src-tauri', 'tauri.conf.json'), 'utf8')).app;
-  // An occluded or locked-screen WebView is hidden and WebKit suspends it. Floating without focus
-  // keeps it visible beside other apps; no throttling keeps timers alive while the screen is locked.
-  const windows = appConfig.windows.map((window) => ({ ...window, alwaysOnTop: true, focus: false, visibleOnAllWorkspaces: true, backgroundThrottling: 'disabled' }));
+  // An occluded or locked-screen WebView is hidden and WebKit suspends it. Floating keeps it
+  // uncovered beside other apps; no throttling keeps timers alive while the screen is locked. It is
+  // created hidden, so it never flashes before the app makes it transparent (OUT_OF_SIGHT_ENV).
+  const windows = appConfig.windows.map((window) => ({ ...window, alwaysOnTop: true, focus: false, visible: false, visibleOnAllWorkspaces: true, backgroundThrottling: 'disabled' }));
   return {
     identifier: PERF_APP_IDENTIFIER,
     productName: PERF_APP_NAME,
@@ -60,6 +63,11 @@ function tauriConfig() {
     app: { windows },
     plugins: { 'deep-link': { desktop: { schemes: ['ontology-atlas-perf'] } } },
   };
+}
+
+/** Whether this checkout's app can run out of sight; one that cannot would open a window and take the focus. */
+export function runsOutOfSight() {
+  return readFileSync(join(ROOT, 'src-tauri', 'src', 'webview_verify', 'mod.rs'), 'utf8').includes(`"${OUT_OF_SIGHT_ENV}"`);
 }
 
 /** The built bundle and its executable, built when missing, stale, or `rebuild`. */
@@ -77,6 +85,8 @@ export function ensurePerfApp({ reportDir, rebuild = false }) {
     rmSync(BUNDLE, { recursive: true, force: true });
     const build = spawnSync('pnpm', ['tauri', 'build', '--bundles', 'app', '--config', JSON.stringify(tauriConfig())], { cwd: ROOT, stdio: 'inherit' });
     if (build.status !== 0) throw new Error('tauri build of the perf app failed');
+    // No Dock icon from the first instant; a visible run asks for one itself once it is up.
+    execFileSync(MACOS_TOOL.plistBuddy, ['-c', 'Add :LSUIElement bool true', join(BUNDLE, 'Contents', 'Info.plist')]);
     writeFileSync(STAMP, JSON.stringify({ ...want, builtAt: new Date().toISOString() }));
   }
   const executable = execFileSync(MACOS_TOOL.plistBuddy, ['-c', 'Print :CFBundleExecutable', join(BUNDLE, 'Contents', 'Info.plist')], { encoding: 'utf8' }).trim();
