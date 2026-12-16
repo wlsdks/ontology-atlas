@@ -21,7 +21,7 @@ use super::write_aftermath::{counts_after, post_write_maintenance};
 use super::write_gates::{PreviewState, require_not_reserved};
 use crate::arguments::Arguments;
 use crate::audit::{ActivityContent, ShareMeasure, WriteDone, WriteRecord};
-use crate::error::{ConflictDetails, ToolError};
+use crate::error::{NameClashDetails, ToolError};
 use crate::tools::argument_checks::{
     argument, optional_boolean, optional_non_blank_text, optional_non_negative_number,
     required_non_blank_text,
@@ -71,13 +71,10 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
     let overwrite = optional_boolean(arguments, "overwrite")?.unwrap_or(false);
     let expected = optional_non_negative_number(arguments, "expected_mtime")?;
     if old_slug == new_slug {
-        return Err(ToolError::new(
-            crate::error::ErrorCode::Conflict,
-            "oldSlug and newSlug are identical.",
-        ));
+        return Err(ToolError::invalid("oldSlug and newSlug are identical."));
     }
     if old_slug.to_lowercase() == new_slug.to_lowercase() {
-        return Err(ToolError::failed(format!(
+        return Err(ToolError::invalid(format!(
             "oldSlug and newSlug differ only in letter case (\"{old_slug}\" → \"{new_slug}\"). On macOS and Windows those are the same file, so this rename would delete the document instead of renaming it. Rename through a different name first (for example \"{new_slug}-tmp\"), then to \"{new_slug}\"."
         )));
     }
@@ -98,22 +95,25 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
         .disk_slug(&new_slug)
         .filter(|target| *target != new_slug)
     {
-        return Err(ToolError::failed(format!(
-            "Target slug \"{new_slug}\" collides with existing \"{target}\" — the names differ only in letter case, which is the same file on macOS and Windows. Choose a different name or rename that document out of the way first."
-        )));
+        return Err(ToolError::new(
+            crate::error::ErrorCode::AlreadyExists,
+            format!(
+                "Target slug \"{new_slug}\" collides with existing \"{target}\" — the names differ only in letter case, which is the same file on macOS and Windows. Choose a different name or rename that document out of the way first."
+            ),
+        ));
     }
     let target_exists = view.root().slug_exists(&new_slug);
     if !overwrite && target_exists {
-        return Err(ToolError::conflict_with(
+        return Err(ToolError::name_taken(
             format!(
                 "Target slug already exists: \"{new_slug}\". Pass overwrite: true to replace it."
             ),
-            ConflictDetails {
+            NameClashDetails {
                 subject: "Target slug already exists",
                 slug: new_slug.clone(),
                 recovery_tools: vec!["rename_concept"],
                 overwrite_option: Some("overwrite"),
-                ..ConflictDetails::default()
+                ..NameClashDetails::default()
             },
         ));
     }
@@ -340,7 +340,7 @@ fn change_kind(
         .map_err(|error| slug_refusal(&error))?;
     if canonical_new != canonical_old && view.root().slug_exists(&canonical_new) {
         return Err(ToolError::new(
-            crate::error::ErrorCode::Conflict,
+            crate::error::ErrorCode::AlreadyExists,
             format!("Target slug already exists: \"{canonical_new}\"."),
         ));
     }

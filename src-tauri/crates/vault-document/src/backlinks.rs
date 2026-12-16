@@ -83,6 +83,16 @@ fn target_place(
         .position(|document| document.slug() == resolved_target)
 }
 
+/// Whether `target_slug` names exactly one document, as [`ReferrerTable::find_backlinks`] reads it.
+/// Links to a deleted node still match its slug, so a list of referrers does not say it exists.
+pub fn names_a_document(
+    documents: &[LoadedDocument],
+    names: &VaultNames,
+    target_slug: &str,
+) -> bool {
+    target_place(names.index(documents), documents, target_slug).is_some()
+}
+
 impl ReferrerTable {
     /// The referrals naming every document, to be kept for many questions.
     pub fn new(

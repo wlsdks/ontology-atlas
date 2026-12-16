@@ -48,5 +48,6 @@ Rules this crate keeps:
 - An audit line that cannot be written, or a panic while writing it, goes to standard error and
   never changes a write's answer. The sidecar files are appended with one `write` on an
   append-mode handle; the write lock, not a file lock, keeps this server's own writes apart.
-- The `errorCode` set is stable; a new code may be added, none is renamed. A change of an answer
+- Each `errorCode` has one meaning. A code may be added; a situation moves to another code only in a
+  minor release whose `mcp/CHANGELOG.md` entry lists the move. A change of an answer
   changes its golden (`tests/differential/goldens/`), recorded again from this server.

@@ -45,14 +45,14 @@ impl VaultConflict {
     pub const CODE: &'static str = "VAULT_CONFLICT";
 }
 
-/// Which public `errorCode` a failed write answers with. The set is stable: agents branch on it,
-/// so an existing code keeps its meaning and a new one may be added.
+/// Which public `errorCode` a failed write answers with, one per meaning. A code may be added; a
+/// situation moves to another code only in a minor release whose `mcp/CHANGELOG.md` entry lists it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum WriteErrorClass {
     /// The file changed since it was read (a stale expectation): `vault_conflict`.
     VaultConflict,
-    /// A name was taken (`EEXIST`): `conflict`.
-    Conflict,
+    /// A name this write would create is taken: `already_exists`.
+    AlreadyExists,
     /// Anything else: `tool_error`.
     ToolError,
 }
@@ -62,7 +62,7 @@ impl WriteErrorClass {
     pub fn public_code(self) -> &'static str {
         match self {
             Self::VaultConflict => "vault_conflict",
-            Self::Conflict => "conflict",
+            Self::AlreadyExists => "already_exists",
             Self::ToolError => "tool_error",
         }
     }
@@ -85,6 +85,16 @@ The vault is unchanged. Re-read those documents and run this again.",
         listed(.0)
     )]
     ChangedOnDisk(Vec<PathBuf>),
+    /// These files were to be created and something has their name since the plan was made;
+    /// nothing was written.
+    #[error(
+        "Refused before writing anything: {} file(s) to be created already exist, made since this \
+operation was planned:\n  {}\n\
+The vault is unchanged. Read what is there now, then change it or choose another name.",
+        .0.len(),
+        listed(.0)
+    )]
+    Appeared(Vec<PathBuf>),
     /// These plan items lack the snapshot revision a plan must carry; nothing was written.
     #[error(
         "Refused before writing anything: {} plan item(s) are missing snapshot revision data:\n  {}\n\
@@ -151,9 +161,10 @@ impl WriteError {
     /// [`WriteErrorClass::public_code`] is the `errorCode` an agent sees.
     pub fn class(&self) -> WriteErrorClass {
         match self {
-            Self::Conflict(_) => WriteErrorClass::VaultConflict,
+            Self::Conflict(_) | Self::ChangedOnDisk(_) => WriteErrorClass::VaultConflict,
+            Self::Appeared(_) => WriteErrorClass::AlreadyExists,
             Self::Io(failure) if failure.code() == OsErrorCode::AlreadyExists => {
-                WriteErrorClass::Conflict
+                WriteErrorClass::AlreadyExists
             }
             // Rolling back changes nothing about why the write failed: a stale write that was
             // rolled back is still a `vault_conflict`.
@@ -337,6 +348,9 @@ pub fn write_atomically(
                 expected_modified: report.expected_modified,
                 current_modified: modified_time_of(path),
             }),
+            None if matches!(options.expectation, Expectation::Absent) => {
+                WriteError::Appeared(vec![path.to_path_buf()])
+            }
             None => WriteError::ChangedOnDisk(vec![path.to_path_buf()]),
         });
     }

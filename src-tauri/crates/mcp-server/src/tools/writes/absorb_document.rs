@@ -150,7 +150,9 @@ fn head<'a>(
 fn refusal(error: AbsorbedFileRefusal) -> ToolError {
     match error {
         AbsorbedFileRefusal::NotFound(_) => ToolError::new(ErrorCode::NotFound, error.to_string()),
-        AbsorbedFileRefusal::Moved(_) => ToolError::new(ErrorCode::Conflict, error.to_string()),
+        AbsorbedFileRefusal::Moved(_) => {
+            ToolError::new(ErrorCode::VaultConflict, error.to_string())
+        }
         AbsorbedFileRefusal::Io(_) => ToolError::failed(error.to_string()),
         _ => ToolError::invalid(error.to_string()),
     }
@@ -242,7 +244,7 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
     }
     if backup_exists {
         return Err(ToolError::new(
-            ErrorCode::Conflict,
+            ErrorCode::AlreadyExists,
             format!(
                 "backup already exists, refusing to overwrite: {backup_path} \u{2014} remove or rename it first."
             ),
@@ -261,9 +263,12 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
             .write_path(slug)
             .map_err(|error| slug_refusal(&error))?;
         if target.as_confined().exists() {
-            return Err(ToolError::failed(format!(
-                "absorb_document refused before writing anything: \"{slug}\" already exists (created since the dry-run). The vault is unchanged \u{2014} run the dry-run again and re-confirm."
-            )));
+            return Err(ToolError::new(
+                ErrorCode::AlreadyExists,
+                format!(
+                    "absorb_document refused before writing anything: \"{slug}\" already exists (created since the dry-run). The vault is unchanged \u{2014} run the dry-run again and re-confirm."
+                ),
+            ));
         }
         let node = NewNode {
             slug: slug.to_string(),

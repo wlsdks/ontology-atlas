@@ -28,7 +28,7 @@ use super::write_aftermath::{
 use super::write_gates::refuse_recheck_mark;
 use crate::arguments::Arguments;
 use crate::audit::{ActivityContent, ShareMeasure, WriteDone, WriteRecord};
-use crate::error::{ConflictDetails, ToolError};
+use crate::error::{NameClashDetails, ToolError};
 use crate::write_checkpoint::Permit;
 
 const BATCH_ROWS_MAX: usize = 50;
@@ -251,17 +251,17 @@ fn add_one(
         .write_path(&node.slug)
         .map_err(|error| slug_refusal(&error))?;
     if writable.as_confined().exists() {
-        return Err(ToolError::conflict_with(
+        return Err(ToolError::name_taken(
             format!(
                 "Doc already exists at \"{}\". To update fields, use patch_concept(slug, frontmatter, body, expected_mtime). To rename, use rename_concept(oldSlug, newSlug). Never delete-then-add: that loses backlinks.",
                 node.slug
             ),
-            ConflictDetails {
+            NameClashDetails {
                 subject: "Doc already exists",
                 slug: node.slug.clone(),
                 recovery_tools: vec!["patch_concept", "rename_concept"],
                 avoid_tools: vec!["delete_concept"],
-                ..ConflictDetails::default()
+                ..NameClashDetails::default()
             },
         ));
     }
@@ -308,14 +308,14 @@ fn add_one(
 
 fn duplicate_in_batch(index: usize, slug: &str, first: usize) -> ToolError {
     let first_seen = format!("concepts[{first}]");
-    ToolError::conflict_with(
+    ToolError::name_repeated(
         format!("concepts[{index}] duplicate slug in input batch; first seen at {first_seen}"),
-        ConflictDetails {
+        NameClashDetails {
             row_name: Some(format!("concepts[{index}]")),
             subject: "Duplicate slug in input batch",
             slug: slug.to_string(),
             first_seen_at: Some(first_seen),
-            ..ConflictDetails::default()
+            ..NameClashDetails::default()
         },
     )
 }

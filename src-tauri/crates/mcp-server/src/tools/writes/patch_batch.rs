@@ -19,7 +19,7 @@ use super::write_aftermath::{findings_on_written, measure_coverage, share_counts
 use super::write_gates::{require_not_reserved, require_valid_frontmatter_patch};
 use crate::arguments::Arguments;
 use crate::audit::{ActivityContent, NodeWrite, ShareMeasure, WriteDone, WriteRecord};
-use crate::error::{ErrorCode, ToolError};
+use crate::error::ToolError;
 use crate::write_checkpoint::Permit;
 
 const PATCH_BATCH_MAX: usize = 20;
@@ -28,16 +28,12 @@ const NOTHING_CHANGED: &str =
     " No node was changed: the files this call touched were put back as they were.";
 
 /// A failure of the batch as an agent reads it: words that name the patch and say what state the call
-/// left, under the code of the failure itself. A stale file is a plain `conflict` here, and the
-/// fields that repair a single call (similar slugs, the current time) are left out, because they
-/// belong to one node and this answer speaks for several.
+/// left, under the code of the failure itself. The fields that repair a single call (similar slugs,
+/// the current time) are left out, because they belong to one node and this answer speaks for
+/// several.
 fn failed_in_batch(failure: ToolError, before: &str) -> ToolError {
-    let code = match failure.code() {
-        ErrorCode::VaultConflict => ErrorCode::Conflict,
-        other => other,
-    };
     ToolError::new(
-        code,
+        failure.code(),
         format!("{before}{}{NOTHING_CHANGED}", failure.message()),
     )
 }
@@ -98,13 +94,13 @@ fn check_patch(members: &[(String, Setting)], label: &str) -> Result<Patch, Tool
 /// The patches of the call, each checked, with no node named twice and none reserved for a person.
 fn checked_patches(arguments: &Arguments, view: &VaultView<'_>) -> Result<Vec<Patch>, ToolError> {
     if let Some(extra) = PATCH_KEYS.iter().find(|key| arguments.get(key).is_some()) {
-        return Err(ToolError::failed(format!(
+        return Err(ToolError::invalid(format!(
             "Send either `patches` or `{extra}` on its own, not both."
         )));
     }
     let sent = arguments.read::<Sent>("patches")?.map(|Sent(sent)| sent);
     let wrong_size =
-        || ToolError::failed(format!("patches must hold 1 to {PATCH_BATCH_MAX} patches."));
+        || ToolError::invalid(format!("patches must hold 1 to {PATCH_BATCH_MAX} patches."));
     let Some(Setting::List(items)) = sent else {
         return Err(wrong_size());
     };
@@ -123,7 +119,7 @@ fn checked_patches(arguments: &Arguments, view: &VaultView<'_>) -> Result<Vec<Pa
             .resolve(&patch.slug)?
             .unwrap_or_else(|| patch.slug.clone());
         if named.contains(&node) {
-            return Err(ToolError::failed(format!(
+            return Err(ToolError::invalid(format!(
                 "{label}.slug repeats \"{node}\": send one patch per node."
             )));
         }

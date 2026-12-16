@@ -22,6 +22,8 @@ pub mod dispatch;
 pub mod error;
 #[cfg(feature = "differential-inputs")]
 mod pinned_inputs;
+#[cfg(feature = "test-hooks")]
+mod planted_edits;
 pub mod protocol;
 mod raw_json;
 mod retired_arguments;
