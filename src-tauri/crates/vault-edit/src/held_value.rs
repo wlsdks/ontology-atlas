@@ -7,8 +7,8 @@ use std::ops::Range;
 
 use vault_document::Document;
 use vault_document::frontmatter::{
-    Line, entry_parts, indentation, is_block_indicator, is_structural, list_item, split_top_level,
-    unquote,
+    Line, entry_parts, indentation, is_block_indicator, is_list_line, is_structural, list_item,
+    split_top_level, unquote,
 };
 
 /// The key that holds why each relation is there: a map from the other node to a note.
@@ -67,15 +67,18 @@ impl HeldValue {
     /// The last time `key` is written in `document`, which is the one read.
     pub fn of(document: &Document, key: &str) -> Option<Self> {
         let range = document.entry_range(key)?;
+        Self::at(document, range, document.times_written(key) > 1)
+    }
+
+    /// The key whose lines are `range`, as [`Document::entry_range`] gives them.
+    pub fn at(document: &Document, range: Range<usize>, repeated: bool) -> Option<Self> {
         let lines = Line::all_from(document.raw().get(range.clone())?, range.start);
         let (first, under) = lines.split_first()?;
         let (_, value) = entry_parts(first.text)?;
         let written = if value.is_empty() {
             match under.iter().find(|line| is_structural(line.text)) {
                 None => Written::Blank,
-                Some(line) if list_item(line.text).is_some() => {
-                    Written::BlockList(list_entries(under))
-                }
+                Some(line) if is_list_line(line.text) => Written::BlockList(list_entries(under)),
                 Some(line) => Written::BlockMap(map_entries(under, indentation(line.text))),
             }
         } else if value.len() >= 2 && value.starts_with('[') && value.ends_with(']') {
@@ -99,9 +102,32 @@ impl HeldValue {
             lines: range,
             indentation: whitespace_before(first.text),
             has_text_under: under.iter().any(|line| is_structural(line.text)),
-            repeated: document.times_written(key) > 1,
+            repeated,
         })
     }
+
+    /// The line of the first entry in `text`, or the empty bullet under a key that has none: where the
+    /// entries start and how they are indented.
+    pub fn first_entry_line(&self, text: &str) -> Range<usize> {
+        if let Written::BlockList(entries) | Written::BlockMap(entries) = &self.written
+            && let Some(entry) = entries.first()
+        {
+            return entry.line.clone();
+        }
+        let under = text
+            .get(self.key_line.end..self.lines.end)
+            .unwrap_or_default();
+        Line::each_from(under, self.key_line.end)
+            .find(|line| is_structural(line.text))
+            .map_or(self.key_line.end..self.key_line.end, |line| {
+                line.start..line.end
+            })
+    }
+}
+
+/// Whether a line is a bullet with nothing after it: no item, and no text to lose.
+pub fn is_empty_bullet(line: &str) -> bool {
+    answer_format::whitespace::trim(line) == "-"
 }
 
 /// The items of a block list as the reader finds them: a line indented past the first item, and a
@@ -110,10 +136,12 @@ fn list_entries(under: &[Line<'_>]) -> Vec<BlockEntry> {
     let mut entries: Vec<BlockEntry> = Vec::new();
     let mut first_indent = None;
     let mut continuing = false;
+    // Whether a line that is no item came since the last one: a comment under it is not the item's.
+    let mut is_cut = false;
     for line in under {
         let deeper = first_indent.is_some_and(|first| indentation(line.text) > first);
         if !is_structural(line.text) {
-            extend_over_comment(&mut entries, line, deeper);
+            extend_over_comment(&mut entries, line, deeper && !is_cut);
             continue;
         }
         match list_item(line.text).filter(|_| !(continuing && deeper)) {
@@ -126,12 +154,13 @@ fn list_entries(under: &[Line<'_>]) -> Vec<BlockEntry> {
                     end: line.end,
                     has_lines_under: false,
                 });
-                continuing = false;
+                (continuing, is_cut) = (false, false);
             }
             None => {
+                is_cut |= !deeper;
                 if deeper && let Some(last) = entries.last_mut() {
                     last.end = line.end;
-                    last.has_lines_under = true;
+                    last.has_lines_under |= !is_empty_bullet(line.text);
                 }
                 continuing = true;
             }
@@ -144,16 +173,21 @@ fn list_entries(under: &[Line<'_>]) -> Vec<BlockEntry> {
 /// deeper `key: value` line for a member too; as written it belongs to the member above.
 fn map_entries(under: &[Line<'_>], first: usize) -> Vec<BlockEntry> {
     let mut entries: Vec<BlockEntry> = Vec::new();
+    let mut level = first;
+    // As in `list_entries`.
+    let mut is_cut = false;
     for line in under {
-        let deeper = indentation(line.text) > first;
+        let depth = indentation(line.text);
+        let deeper = depth > level;
         if !is_structural(line.text) {
-            extend_over_comment(&mut entries, line, deeper);
+            extend_over_comment(&mut entries, line, deeper && !is_cut);
         } else if deeper {
             if let Some(last) = entries.last_mut() {
                 last.end = line.end;
                 last.has_lines_under = true;
             }
         } else if let Some((name, value)) = entry_parts(line.text) {
+            (level, is_cut) = (depth, false);
             entries.push(BlockEntry {
                 name,
                 value: value.to_string(),
@@ -161,6 +195,8 @@ fn map_entries(under: &[Line<'_>], first: usize) -> Vec<BlockEntry> {
                 end: line.end,
                 has_lines_under: false,
             });
+        } else {
+            is_cut = true;
         }
     }
     entries
@@ -230,6 +266,15 @@ impl HeldNote {
             text: unquote(value),
             lines: NoteLines::One,
         })
+    }
+}
+
+/// Whether the value of a block map's member is a text in the lines under its name, of which a read
+/// shows the indicator alone.
+pub fn has_text_under_its_name(document: &Document, entry: &BlockEntry) -> bool {
+    is_block_indicator(&entry.value) && {
+        let note = HeldNote::of_entry(document, entry);
+        note.lines != NoteLines::Block || !note.text.is_empty()
     }
 }
 

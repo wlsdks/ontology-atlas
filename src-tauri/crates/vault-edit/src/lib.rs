@@ -10,6 +10,9 @@
 //! | How are lines of a file changed, a body replaced, a new file made? | `document_edit.rs` |
 //! | Which lines hold one entry of a list or a map? | `held_value.rs` |
 //! | How is one entry of a list, or one note, changed by its line? | `value_edit.rs` |
+//! | How is a whole key set or removed, and what does that take out of the file? | `key_patch.rs` |
+//! | Which comments did a change take out? | `comments.rs` |
+//! | What in a whole frontmatter does no read show? | `unread_text.rs` |
 //! | What are a node's keys while a patch is judged? | `node_fields.rs` |
 //! | What does a new node start with? | `new_node.rs` |
 //! | Who is a node: mint, check, merge? | `identity.rs` |
@@ -17,11 +20,14 @@
 //! | What moves when a node is renamed, merged or changes kind? | `backlink_rewrite.rs` |
 //! | Is a file reserved for a person? | `reservation.rs` |
 //! | A file read for editing | `source_document.rs` |
+//! | How is the work of a change counted? | `work.rs` |
 
 mod backlink_rewrite;
+mod comments;
 mod document_edit;
 mod held_value;
 mod identity;
+mod key_patch;
 mod new_node;
 mod node_fields;
 mod relation_keys;
@@ -29,18 +35,22 @@ mod reservation;
 mod serialized_frontmatter;
 mod setting;
 mod source_document;
+mod unread_text;
 mod value_edit;
+mod work;
 
 pub use backlink_rewrite::{
     KeptEntry, Redirect, RedirectPlan, RedirectRefusal, ReferrerUpdate, RemovedNote, Rewrite,
     containment_key_for, expected_modified, plan_redirect,
 };
+pub use comments::TakenText;
 pub use document_edit::{EditRefusal, KeyChange, edit_frontmatter, new_file, replace_body};
 pub use held_value::{HeldNote, NoteLines};
 pub use identity::{
     IdentityRefusal, MergeHistory, NodeUids, check_identity_patch, check_node_identity,
     fill_missing_uid, merge_identity_history,
 };
+pub use key_patch::{PatchedFrontmatter, patch_frontmatter};
 pub use new_node::{CREATABLE_KINDS, NewNode, array_defaults, new_node_fields};
 pub use node_fields::{FieldPatch, NodeFields, normalized_references, patched, stored_setting};
 pub use relation_keys::{
@@ -51,4 +61,5 @@ pub use reservation::reservation_in;
 pub use serialized_frontmatter::entry_text;
 pub use setting::Setting;
 pub use source_document::{SourceDocument, SourceRefusal};
+pub use unread_text::unread_text;
 pub use value_edit::{Emptied, Kept, edit_list, edit_notes, edit_text};

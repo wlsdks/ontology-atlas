@@ -236,6 +236,19 @@ impl SentGuard {
         }
     }
 
+    /// The refusal of a guard that names another version than `source`, by its revision or its time
+    /// alone: what can be told before the write has its permit.
+    pub fn stale_as_read(&self, slug: &str, source: &SourceDocument) -> Option<ToolError> {
+        let is_stale = match (self.revision, self.time) {
+            (Some(revision), _) => revision != revision_of(source),
+            (None, Some(time)) => source
+                .modified
+                .is_none_or(|now| ModifiedTime::from_milliseconds(time).differs_from(now)),
+            (None, None) => false,
+        };
+        is_stale.then(|| self.stale(slug, source))
+    }
+
     /// Refuses a write that replaces text with no guard, and one whose guard names another version.
     pub fn check(
         &self,

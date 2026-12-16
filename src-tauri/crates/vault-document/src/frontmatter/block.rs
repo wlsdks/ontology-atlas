@@ -72,6 +72,11 @@ fn is_indented_list_item(text: &str) -> bool {
     starts_with_whitespace(text) && list_marker_rest(text).is_some()
 }
 
+/// Whether a line opens a block list: `- ` with an item after it or with none.
+pub fn is_list_line(text: &str) -> bool {
+    list_marker_rest(text).is_some()
+}
+
 /// What follows `-` and at least one whitespace character after optional leading whitespace.
 fn list_marker_rest(text: &str) -> Option<&str> {
     let rest = text.trim_start_matches(is_whitespace).strip_prefix('-')?;
@@ -150,7 +155,7 @@ fn nested_kind(lines: &[Line<'_>], start: usize, indent: usize) -> Option<Nested
     let first = (start..lines.len()).find(|&at| is_structural(text_at(lines, at)))?;
     let text = text_at(lines, first);
     let depth = indentation(text);
-    if list_marker_rest(text).is_some() && depth >= indent {
+    if is_list_line(text) && depth >= indent {
         return Some(Nested::List);
     }
     (depth > indent).then_some(Nested::Mapping)

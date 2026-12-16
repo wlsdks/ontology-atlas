@@ -147,7 +147,7 @@ fn notes(
     keep: &dyn Fn(&str) -> Kept,
     set: Option<(&str, &str)>,
 ) -> Result<String, EditRefusal> {
-    edit_notes(&framed(lines), keep, set)
+    edit_notes(&framed(lines), keep, set).map(|after| after.text)
 }
 
 #[test]
@@ -180,6 +180,36 @@ fn a_note_is_changed_on_its_own_line_and_a_block_text_stays_whole() {
         notes(held, &same, Some(("b", "Two lines\nof reasons."))),
         Ok(framed(held)),
         "the same words change nothing"
+    );
+}
+
+#[test]
+fn a_note_that_goes_gives_back_the_comment_that_cannot_stay() {
+    let after = |lines: &str, name: &str| {
+        let after = edit_notes(&framed(lines), &without(name), None).expect(lines);
+        let taken: Vec<(usize, String)> = after
+            .taken
+            .into_iter()
+            .map(|taken| (taken.line, taken.text))
+            .collect();
+        (after.text, taken)
+    };
+    let held =
+        "relation_notes:\n  b: |\n      words\n      # text\n    # bo\n  c: short\n    # ana\n";
+    assert_eq!(
+        after(held, "c"),
+        (
+            framed(&held.replace("  c: short\n    # ana\n", "")),
+            vec![(9, "# ana".to_string())]
+        )
+    );
+    // A block text takes the comment under it along, and no line of its own is a comment.
+    assert_eq!(
+        after(held, "b"),
+        (
+            framed("relation_notes:\n  c: short\n    # ana\n"),
+            vec![(7, "# bo".to_string())]
+        )
     );
 }
 
@@ -251,7 +281,8 @@ fn a_one_line_value_goes_without_the_comments_under_it() {
 }
 
 /// Every order of these lines under a key, edited every way: each line that is not the entry's own
-/// is in the file afterwards, and no other key reads differently.
+/// is in the file afterwards, or is a comment given back under its line, and no other key reads
+/// differently.
 #[test]
 fn no_line_of_another_entry_is_ever_lost() {
     const LINES: [&str; 9] = [
@@ -283,27 +314,37 @@ fn no_line_of_another_entry_is_ever_lost() {
             let outcomes = if is_list {
                 let add = ["bb".to_string()];
                 [
-                    edit_list(&raw, key, &same, &add, Emptied::NoKey),
-                    edit_list(&raw, key, &moving("b", "x"), &[], Emptied::NoKey),
-                    edit_list(&raw, key, &without("b"), &[], Emptied::NoKey),
+                    edit_list(&raw, key, &same, &add, Emptied::NoKey)
+                        .map(|after| (after, Vec::new())),
+                    edit_list(&raw, key, &moving("b", "x"), &[], Emptied::NoKey)
+                        .map(|after| (after, Vec::new())),
+                    edit_list(&raw, key, &without("b"), &[], Emptied::NoKey)
+                        .map(|after| (after, Vec::new())),
                 ]
             } else {
                 [
-                    edit_notes(&raw, &same, Some(("bb", "why"))),
-                    edit_notes(&raw, &moving("b", "x"), None),
-                    edit_notes(&raw, &without("b"), None),
+                    edit_notes(&raw, &same, Some(("bb", "why")))
+                        .map(|after| (after.text, after.taken)),
+                    edit_notes(&raw, &moving("b", "x"), None)
+                        .map(|after| (after.text, after.taken)),
+                    edit_notes(&raw, &without("b"), None).map(|after| (after.text, after.taken)),
                 ]
             };
             for (way, outcome) in outcomes.into_iter().enumerate() {
-                let Ok(after) = outcome else { continue };
+                let Ok((after, taken)) = outcome else {
+                    continue;
+                };
                 edited += 1;
                 for line in picked.iter().filter(|line| {
                     // The entry itself goes, or takes another name.
                     !(way > 0 && ["- b", "b: one line"].contains(&line.trim()))
                 }) {
                     let count = |text: &str| text.lines().filter(|held| held == line).count();
+                    let given_back = taken.iter().filter(|held| {
+                        raw.lines().nth(held.line - 1) == Some(*line) && held.text == line.trim()
+                    });
                     assert_eq!(
-                        count(&after),
+                        count(&after) + given_back.count(),
                         count(&raw),
                         "{line:?} of\n{raw}\nafter edit {way}:\n{after}"
                     );
