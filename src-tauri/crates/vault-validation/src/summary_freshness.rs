@@ -20,8 +20,9 @@ use crate::kept_history::KeptHistory;
 use crate::node_revisions::{Revision, budget_spent, contained_slugs};
 
 /// The kinds whose body summarises their membership; an element's prose describes one role.
-const SUMMARY_KINDS: [&str; 2] = ["project", "domain"];
+pub(crate) const SUMMARY_KINDS: [&str; 2] = ["project", "domain"];
 const DAY_MS: f64 = 86_400_000.0;
+const DAY_WHOLE_MS: i64 = 86_400_000;
 
 /// What a summary node's history says went out of step.
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -138,17 +139,18 @@ fn score_of(behind_ms: i64) -> f64 {
     (lag / (30.0 * DAY_MS)).min(1.0)
 }
 
+/// A lag in whole days, rounded half up and never below one, so a real lag never reads as zero.
+pub(crate) fn days_behind(behind_by_ms: i64) -> i64 {
+    ((behind_by_ms + DAY_WHOLE_MS / 2).div_euclid(DAY_WHOLE_MS)).max(1)
+}
+
 fn description_of(slug: &str, child_count: usize, behind_ms: Option<i64>) -> String {
     match behind_ms {
         None => format!(
             "\"{slug}\" summarises {child_count} node(s), but its history does not go back far enough to tell whether its description or its membership moved last. Read it against its children by hand."
         ),
         Some(behind) => {
-            #[expect(
-                clippy::cast_precision_loss,
-                reason = "a lag in milliseconds is far below 2^53"
-            )]
-            let days = ((behind as f64) / DAY_MS).round().max(1.0);
+            let days = days_behind(behind);
             format!(
                 "\"{slug}\" declares {child_count} node(s) it contains, and that list changed {days} day(s) after its description was last written. The description may no longer cover what the domain now holds. Read it against its members and re-judge it; nothing is blocked and no rewrite is proposed."
             )

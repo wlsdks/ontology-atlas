@@ -17,10 +17,12 @@ use source_scan::{
 };
 use vault_document::LoadedDocument;
 
-use crate::evidence_verdict::{CitedEntry, EvidencePair, PathChange, Verdict, judge_evidence};
+use crate::evidence_verdict::{
+    CitedEntry, EvidencePair, Judgement, PathChange, Verdict, judge_evidence,
+};
 use crate::kept_history::KeptHistory;
 
-const CONCEPT_KINDS: [&str; 3] = ["domain", "capability", "element"];
+pub(crate) const CONCEPT_KINDS: [&str; 3] = ["domain", "capability", "element"];
 const ONTOLOGY_SLUG_PREFIXES: [&str; 4] = ["capabilities/", "domains/", "elements/", "documents/"];
 const ROW_LIMIT: usize = 50;
 
@@ -33,7 +35,7 @@ pub struct EvidenceConcept {
     pub evidence_paths: Vec<String>,
 }
 
-fn named(value: Option<&str>) -> Option<&str> {
+pub(crate) fn named(value: Option<&str>) -> Option<&str> {
     value
         .map(answer_format::whitespace::trim)
         .filter(|text| !text.is_empty())
@@ -62,8 +64,9 @@ pub fn evidence_concepts(documents: &[LoadedDocument]) -> Vec<EvidenceConcept> {
         }
         let slug = slug_of(document);
         let mut paths: Vec<String> = Vec::new();
+        let mut cited: HashSet<String> = HashSet::new();
         let mut add = |path: &str| {
-            if !paths.iter().any(|known| known == path) {
+            if cited.insert(path.to_string()) {
                 paths.push(path.to_string());
             }
         };
@@ -185,7 +188,7 @@ fn unmeasured(reason: &str, hint: &str) -> EvidenceDrift {
     }
 }
 
-fn change_of(
+pub(crate) fn change_of(
     history: &EvidenceHistory<'_>,
     path: &str,
     is_document: bool,
@@ -265,39 +268,56 @@ fn walk_changes(
         .collect()
 }
 
+/// What the history said of each concept document and of each cited path. One name can be both,
+/// with two dates.
+#[derive(Clone, Copy)]
+pub(crate) struct Changes<'a> {
+    pub documents: &'a HashMap<String, PathChange>,
+    pub cited: &'a HashMap<String, PathChange>,
+}
+
+/// One concept judged by [`judge_evidence`] from what the history said.
+pub(crate) fn judge_concept(
+    concept: &EvidenceConcept,
+    changes: Changes<'_>,
+    unchanged: Option<&HashSet<EvidencePair>>,
+) -> Judgement {
+    let document = changes.documents.get(&concept.doc_path);
+    let entries: Vec<CitedEntry<'_>> = concept
+        .evidence_paths
+        .iter()
+        .map(|path| CitedEntry {
+            path,
+            change: changes.cited.get(path),
+        })
+        .collect();
+    judge_evidence(
+        document.and_then(|change| change.last_changed_at.as_deref()),
+        document.and_then(|change| change.last_commit.as_deref()),
+        unchanged,
+        &entries,
+    )
+}
+
 /// The moved files with the commit that dates their document, hidden and credential names left
 /// out, each pair once, by path and then by commit.
-fn moved_pairs(
-    concepts: &[EvidenceConcept],
-    changes: &HashMap<String, PathChange>,
-) -> Vec<EvidencePair> {
-    let mut pairs: Vec<EvidencePair> = Vec::new();
+fn moved_pairs(concepts: &[EvidenceConcept], changes: Changes<'_>) -> Vec<EvidencePair> {
+    let mut pairs: HashSet<EvidencePair> = HashSet::new();
     for concept in concepts {
-        let Some(document) = changes.get(&concept.doc_path) else {
+        let Some(document) = changes.documents.get(&concept.doc_path) else {
             continue;
         };
         let Some(commit) = document.last_commit.as_deref() else {
             continue;
         };
-        let entries: Vec<CitedEntry<'_>> = concept
-            .evidence_paths
-            .iter()
-            .map(|path| CitedEntry {
-                path,
-                change: changes.get(path),
-            })
-            .collect();
-        let judged = judge_evidence(document.last_changed_at.as_deref(), None, None, &entries);
-        for moved in judged.moved {
+        for moved in judge_concept(concept, changes, None).moved {
             if names_hidden_or_credential_file(&moved.path) {
                 continue;
             }
-            let pair = (commit.to_string(), moved.path);
-            if !pairs.contains(&pair) {
-                pairs.push(pair);
-            }
+            pairs.insert((commit.to_string(), moved.path));
         }
     }
+    let mut pairs: Vec<EvidencePair> = pairs.into_iter().collect();
     pairs.sort_by(|left, right| {
         compare_text(&left.1, &right.1).then_with(|| compare_text(&left.0, &right.0))
     });
@@ -306,10 +326,10 @@ fn moved_pairs(
 
 /// The moved files whose only change since their concept's document is in comments, imports or
 /// layout, read chunk by chunk until every pair is judged.
-fn cosmetic_pairs(
+pub(crate) fn cosmetic_pairs(
     history: &EvidenceHistory<'_>,
     concepts: &[EvidenceConcept],
-    changes: &HashMap<String, PathChange>,
+    changes: Changes<'_>,
 ) -> Option<HashSet<EvidencePair>> {
     let pairs = moved_pairs(concepts, changes);
     if pairs.is_empty() {
@@ -333,6 +353,9 @@ fn cosmetic_pairs(
         }
     }
     for chunk in to_judge.chunks(MAX_EVIDENCE_PAIRS) {
+        if history.repository.is_stopped() {
+            break;
+        }
         let requests: Vec<EvidenceRequest<'_>> = chunk
             .iter()
             .map(|((commit, path), _)| EvidenceRequest { path, commit })
@@ -427,27 +450,19 @@ pub fn evidence_drift(
             );
         }
     };
-    let changes = walk_changes(&history, &concepts, &repo_paths);
-    let unchanged = cosmetic_pairs(&history, &concepts, &changes);
+    let walked = walk_changes(&history, &concepts, &repo_paths);
+    let changes = Changes {
+        documents: &walked,
+        cited: &walked,
+    };
+    let unchanged = cosmetic_pairs(&history, &concepts, changes);
     let (mut current, mut unknown) = (0, 0);
     let (mut stale, mut missing, mut folder_only) = (Vec::new(), Vec::new(), Vec::new());
     for concept in &concepts {
-        let document = changes.get(&concept.doc_path);
-        let entries: Vec<CitedEntry<'_>> = concept
-            .evidence_paths
-            .iter()
-            .map(|path| CitedEntry {
-                path,
-                change: changes.get(path),
-            })
-            .collect();
-        let judged = judge_evidence(
-            document.and_then(|change| change.last_changed_at.as_deref()),
-            document.and_then(|change| change.last_commit.as_deref()),
-            unchanged.as_ref(),
-            &entries,
-        );
-        let doc_changed_at = document.and_then(|change| change.last_changed_at.clone());
+        let judged = judge_concept(concept, changes, unchanged.as_ref());
+        let doc_changed_at = walked
+            .get(&concept.doc_path)
+            .and_then(|change| change.last_changed_at.clone());
         let moved_files = |rows: Vec<crate::evidence_verdict::MovedPath>| -> Vec<MovedFile> {
             rows.into_iter()
                 .map(|row| MovedFile {

@@ -1,0 +1,88 @@
+//! A text that names a deleted file is a finding; a text that names anything else is not, and a
+//! hidden or credential name never reaches the answer.
+
+mod support;
+
+use support::Mapped;
+use vault_validation::{MapCheckFinding, MapCheckRule};
+
+#[test]
+fn only_a_file_git_says_was_deleted_is_a_finding_and_no_credential_name_is_repeated() {
+    let mapped = Mapped::new();
+    mapped.write("src/deleted.ts", "export const a = 1;\n");
+    mapped.write("src/kept.ts", "export const b = 1;\n");
+    mapped.write("src/returned.ts", "export const c = 1;\n");
+    mapped.write("src/hidden/lib/inner.ts", "export const d = 1;\n");
+    mapped.write("secrets/.env", "TOKEN=planted\n");
+    mapped.write("deploy/server.pem", "planted\n");
+    mapped.commit("2026-01-10");
+    for path in [
+        "src/deleted.ts",
+        "src/returned.ts",
+        "secrets/.env",
+        "deploy/server.pem",
+    ] {
+        mapped.remove(path);
+    }
+    mapped.commit("2026-01-20");
+    let long = format!("src/{}.ts", "a".repeat(293));
+    assert_eq!(long.len(), 300);
+    for (name, text) in [
+        ("names-it", "Read `src/deleted.ts` first."),
+        ("names-its-lines", "The rule is in src/deleted.ts:L12-L30."),
+        ("relative-to-a-module", "See `lib/inner.ts`."),
+        ("never-in-git", "See `src/imagined.ts`."),
+        ("there-now", "See `src/kept.ts`."),
+        ("deleted-and-back", "See `src/returned.ts`."),
+        (
+            "private-names",
+            "See `secrets/.env` and `deploy/server.pem`.",
+        ),
+        ("climbs", "See `src/../src/deleted.ts`."),
+        ("absolute", "See `/src/deleted.ts`."),
+        ("long", &format!("See `{long}`.")),
+    ] {
+        mapped.write(
+            &format!("map/capabilities/{name}.md"),
+            &format!("---\nkind: capability\ntitle: {name}\n---\n{text}\n"),
+        );
+    }
+    mapped.commit("2026-01-30");
+    // Back on disk and not committed: Git still says deleted, and the disk decides.
+    mapped.write("src/returned.ts", "export const c = 1;\n");
+
+    let check = mapped.check();
+
+    let finding = |concept: &str| MapCheckFinding {
+        rule: MapCheckRule::NamesGoneFile,
+        concept_id: format!("capabilities/{concept}"),
+        path: "src/deleted.ts".to_string(),
+        date: Some("2026-01-20T09:00:00.000Z".to_string()),
+        days_behind: None,
+    };
+    assert_eq!(
+        check.findings,
+        [finding("names-it"), finding("names-its-lines")]
+    );
+    assert_eq!((check.concepts, check.compared), (10, 10));
+    assert!(!check.has_code);
+    let said = format!("{check:?}");
+    assert!(!said.contains(".env") && !said.contains(".pem"), "{said}");
+}
+
+/// The newest commit that touched the path decides: one whose deletion was never committed, or
+/// that a later commit only changed, was not deleted as far as Git knows.
+#[test]
+fn a_file_missing_from_the_folder_whose_newest_commit_did_not_delete_it_is_no_finding() {
+    let mapped = Mapped::new();
+    mapped.write("src/a.ts", "export const a = 1;\n");
+    mapped.write(
+        "map/elements/a.md",
+        "---\nkind: element\ntitle: A\n---\nSee `src/a.ts`.\n",
+    );
+    mapped.commit("2026-01-10");
+    mapped.remove("src/a.ts");
+    assert_eq!(mapped.check().findings, []);
+    mapped.commit("2026-01-11");
+    assert_eq!(mapped.check().findings.len(), 1);
+}
