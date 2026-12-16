@@ -551,7 +551,7 @@ export function admit(
   }
   // Only then may a resting capability its row left unnamed slide half a row up or down beside its
   // disc, in rank order, off every row side of a capability ranked above it left unnamed: a slid name
-  // keeps its place as the zoom grows, where a step in could free that larger name's row.
+  // keeps its place as the zoom grows; only the step it slides in is checked against larger rows.
   const rowsWanted = new Occupancy<Box & { at: Point; name: PlacedName }>(CELL_PX / lowest);
   const wantsRow = (cand: Candidate) => {
     const at = anchor(cand.id);
@@ -559,7 +559,7 @@ export function admit(
   };
   const onWantedRow = (at: Point, group: readonly PlacedName[]) => group.some((n) => rowsWanted.some(span(at, n.box), (o) => takesSide(at, [n], o.at, [o.name])));
   // A folded star's budget goes to its largest capabilities: its slides stop at the first one left unnamed.
-  // O(unnamed capabilities × sides × cells touched).
+  // O(unnamed capabilities × sides × (cells touched + wanted rows filed there)).
   const stalled = new Set<string>();
   for (const cand of pending) {
     if (ids.has(cand.id) || cand.rowSides === Infinity) continue;

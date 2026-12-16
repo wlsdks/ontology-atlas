@@ -93,7 +93,7 @@ block, then capabilities by dependency degree, then element names once
 elements are far enough apart. A resting capability's name tries beside its
 disc, then under and over it; with none clear it slides half a row up or down
 beside the disc, but only once every name has had its own row, and off every row
-side a larger capability still unnamed could take as the zoom grows. A folded
+side a larger capability still unnamed could take in the step it slides in. A folded
 star slides none of its names past a larger one of its own left unnamed. A
 smaller name whose only row side a slid name covers may wait for a later step.
 Zooming in keeps a resting name on the side the
