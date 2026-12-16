@@ -13,14 +13,15 @@ use serde::Serialize;
 use thiserror::Error;
 
 pub use details::{
-    AllowedValueDetails, CompactUnavailableDetails, ConflictDetails, LargeResponseDetails,
-    MissingNodeDetails, ProfileMissingDetails, ProfileNotFoundDetails, ProfileRequiredDetails,
+    AllowedValueDetails, CompactUnavailableDetails, LargeResponseDetails, MissingNodeDetails,
+    NameClashDetails, ProfileMissingDetails, ProfileNotFoundDetails, ProfileRequiredDetails,
     ReceivedValue, RetiredToolDetails, UnknownArgumentDetails, UnknownField, UnknownFieldDetails,
     UnknownToolDetails,
 };
 
-/// The `errorCode` values an agent branches on. The set is shared with the JavaScript server and
-/// with saved prompts: a code may be added, and an existing one keeps its meaning.
+/// The `errorCode` values an agent reads, one per meaning of a failure. A code may be added; a
+/// situation moves to another code only in a minor release whose `mcp/CHANGELOG.md` entry lists the
+/// move.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ErrorCode {
@@ -30,8 +31,14 @@ pub enum ErrorCode {
     /// A name the server used to run and now answers with the call that replaces it.
     ToolRetired,
     NotFound,
-    Conflict,
+    /// The name a write would create is taken.
+    AlreadyExists,
+    /// The file is not what the caller or the call itself read.
     VaultConflict,
+    /// A title, a body or a `why` over its cap.
+    TooLarge,
+    /// The server runs read-only, whatever the write carries.
+    ReadOnly,
     ArchitectureProfileNotFound,
     ArchitectureProfileMissing,
     ArchitectureProfileRequired,
@@ -55,7 +62,7 @@ enum Details {
     ProfileRequired(ProfileRequiredDetails),
     LargeResponse(LargeResponseDetails),
     CompactUnavailable(CompactUnavailableDetails),
-    Conflict(ConflictDetails),
+    NameClash(NameClashDetails),
     UnknownFields(UnknownFieldDetails),
 }
 
@@ -198,8 +205,10 @@ mod tests {
             ErrorCode::UnknownTool,
             ErrorCode::ToolRetired,
             ErrorCode::NotFound,
-            ErrorCode::Conflict,
+            ErrorCode::AlreadyExists,
             ErrorCode::VaultConflict,
+            ErrorCode::TooLarge,
+            ErrorCode::ReadOnly,
             ErrorCode::ArchitectureProfileNotFound,
             ErrorCode::ArchitectureProfileMissing,
             ErrorCode::ArchitectureProfileRequired,
@@ -216,8 +225,10 @@ mod tests {
                 "\"unknown_tool\"",
                 "\"tool_retired\"",
                 "\"not_found\"",
-                "\"conflict\"",
+                "\"already_exists\"",
                 "\"vault_conflict\"",
+                "\"too_large\"",
+                "\"read_only\"",
                 "\"architecture_profile_not_found\"",
                 "\"architecture_profile_missing\"",
                 "\"architecture_profile_required\"",

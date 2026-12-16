@@ -9,7 +9,6 @@ use project_source::{
 use serde::Serialize;
 
 use super::connect_project_source::sent_flag;
-use super::plain_refusal::plain_refusal;
 use super::project_source_selection::existing_slug;
 use super::vault_view::VaultView;
 use crate::answer::ToolOutput;
@@ -77,7 +76,7 @@ struct Disconnected<'a> {
 }
 
 fn removal_failure(failure: BindingWriteFailure) -> ToolError {
-    plain_refusal(match failure {
+    ToolError::failed(match failure {
         BindingWriteFailure::UnsafePath => format!(
             "disconnect_project_source blocked: {SOURCE_STATE_RELATIVE_PATH} is behind an unsafe sidecar path."
         ),
@@ -92,7 +91,7 @@ fn removal_failure(failure: BindingWriteFailure) -> ToolError {
 
 pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, ToolError> {
     let Some(name) = optional_non_blank_text(arguments, "projectSlug")? else {
-        return Err(plain_refusal("projectSlug is required."));
+        return Err(ToolError::invalid("projectSlug is required."));
     };
     let context = permit.context();
     let view = VaultView::read(permit)?;
@@ -101,7 +100,7 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
     let bindings = read_source_bindings(vault);
     match bindings {
         BindingsRead::UnsafePath => {
-            return Err(plain_refusal(format!(
+            return Err(ToolError::failed(format!(
                 "disconnect_project_source blocked: {SOURCE_STATE_RELATIVE_PATH} is behind an unsafe sidecar path. Replace the symlink or junction with a real vault-local directory first."
             )));
         }

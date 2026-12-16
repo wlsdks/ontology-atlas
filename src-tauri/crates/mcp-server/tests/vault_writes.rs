@@ -940,7 +940,7 @@ fn a_why_longer_than_three_hundred_characters_is_refused() {
     let refused = vault.call("add_relations", &row(&"é".repeat(301)));
     assert_eq!(
         refused.pointer("/relations/0/errorCode"),
-        Some(&Value::from("invalid_arguments")),
+        Some(&Value::from("too_large")),
         "{refused}"
     );
     assert_eq!(vault.file("capabilities/a.md"), planted);
@@ -965,7 +965,7 @@ fn a_why_longer_than_three_hundred_characters_is_refused() {
         )
     };
     let refused = vault.call("remove_relation", &replacement(&"é".repeat(301)));
-    assert_eq!(refused["errorCode"], "invalid_arguments", "{refused}");
+    assert_eq!(refused["errorCode"], "too_large", "{refused}");
     assert_eq!(vault.file("capabilities/a.md"), related);
     let replaced = vault.call("remove_relation", &replacement(&"é".repeat(300)));
     assert_eq!(replaced["changed"], true, "{replaced}");

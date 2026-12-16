@@ -16,6 +16,7 @@ use super::patch_document::{patch_document, source_refusal};
 use super::relation_notes::{notes_of, notes_value, set_note};
 use super::relation_types::{containment_notice, key_of, kind_of, relation_type};
 use super::sent_setting::setting_of;
+use super::size_caps::require_why_fits;
 use super::vault_view::VaultView;
 use super::write_aftermath::findings_on_written;
 use super::write_gates::{require_graph_node, require_not_reserved};
@@ -26,21 +27,6 @@ use crate::write_checkpoint::Permit;
 
 const BATCH_ROWS_MAX: usize = 50;
 const ROW_KEYS: [&str; 5] = ["from", "to", "type", "why", "expected_mtime"];
-/// The schema's `maxLength` for `why`, counted in characters as JSON Schema counts them.
-const WHY_MAX_CHARS: usize = 300;
-
-/// Refuses a `why` longer than the schema allows; `name` is the argument as the call wrote it.
-pub fn check_why_length(why: Option<&Setting>, name: &str) -> Result<(), ToolError> {
-    if why
-        .and_then(Setting::as_text)
-        .is_some_and(|why| why.chars().count() > WHY_MAX_CHARS)
-    {
-        return Err(ToolError::invalid(format!(
-            "{name} must be at most {WHY_MAX_CHARS} characters: one sentence saying why the relation holds."
-        )));
-    }
-    Ok(())
-}
 
 pub fn expected_mtime_of(value: Option<&Setting>) -> Result<Option<f64>, ToolError> {
     match value {
@@ -80,10 +66,11 @@ pub struct RelationRow {
     pub why: Option<String>,
 }
 
+/// `batch_row` names the row of a batch (`relations[2]`); the retired `add_relation` has none.
 fn add_relation(
     permit: &Permit<'_>,
     members: &[(String, Setting)],
-    batch_row: bool,
+    batch_row: Option<&str>,
 ) -> Result<RelationRow, ToolError> {
     let context = permit.context();
     let from = non_blank(member(members, "from"), "from")?;
@@ -91,7 +78,8 @@ fn add_relation(
     let requested = relation_type(member(members, "type"), "type")
         .or_else(|refusal| non_blank(member(members, "type"), "type").and(Err(refusal)))?;
     let expected = expected_mtime_of(member(members, "expected_mtime"))?;
-    check_why_length(member(members, "why"), "why")?;
+    let why_name = batch_row.map_or_else(|| "why".to_string(), |row| format!("{row}.why"));
+    require_why_fits(member(members, "why"), &why_name)?;
     let view = VaultView::read(permit)?;
     let canonical_from = view.resolve(from)?;
     let canonical_to = view.resolve(to)?;
@@ -201,7 +189,7 @@ fn add_relation(
         (patch, notice)
     };
     let patched = patch_document(permit, &view, &canonical_from, &patch, None, expected)?;
-    let findings = if batch_row {
+    let findings = if batch_row.is_some() {
         Vec::new()
     } else {
         findings_on_written(context, std::slice::from_ref(&canonical_from))
@@ -277,7 +265,7 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
         let parsed = setting_of(raw)?;
         let outcome = plain_object(&parsed, &label).and_then(|members| {
             allowed_keys(members, &label, &ROW_KEYS)?;
-            add_relation(permit, members, true)
+            add_relation(permit, members, Some(&label))
         });
         match outcome {
             Ok(row) => {
@@ -371,7 +359,7 @@ pub fn call_one(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone,
             members.push((key.to_string(), setting_of(raw)?));
         }
     }
-    let row = add_relation(permit, &members, false)?;
+    let row = add_relation(permit, &members, None)?;
     let relation_type = member(&members, "type")
         .and_then(Setting::as_text)
         .unwrap_or_default();

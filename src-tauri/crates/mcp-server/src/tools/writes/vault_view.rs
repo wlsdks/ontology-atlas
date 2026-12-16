@@ -46,7 +46,7 @@ impl<'p> VaultView<'p> {
     pub fn resolve(&self, name: &str) -> Result<Option<String>, ToolError> {
         ReferenceIndex::new(self.documents())
             .resolve_typed(self.root, name)
-            .map_err(|ambiguous| ToolError::failed(ambiguous.to_string()))
+            .map_err(|ambiguous| ToolError::invalid(ambiguous.to_string()))
     }
 
     /// A resolver for the references a node already holds: it never refuses, so a reference that

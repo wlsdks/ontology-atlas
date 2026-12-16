@@ -21,7 +21,7 @@ use super::write_aftermath::{counts_after, post_write_maintenance};
 use super::write_gates::{PreviewState, require_not_reserved};
 use crate::arguments::Arguments;
 use crate::audit::{ActivityContent, ShareMeasure, WriteDone, WriteRecord};
-use crate::error::{ErrorCode, ToolError};
+use crate::error::ToolError;
 use crate::tools::argument_checks::{
     optional_boolean, optional_non_negative_number, required_non_blank_text,
 };
@@ -41,10 +41,7 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
     let expected_from = optional_non_negative_number(arguments, "expected_mtime")?;
     let expected_into = optional_non_negative_number(arguments, "expected_into_mtime")?;
     if from_name == into_name {
-        return Err(ToolError::new(
-            ErrorCode::Conflict,
-            "fromSlug and intoSlug are identical.",
-        ));
+        return Err(ToolError::invalid("fromSlug and intoSlug are identical."));
     }
     let view = VaultView::read(permit)?;
     let Some(from_slug) = view.disk_slug(&from_name) else {
@@ -60,7 +57,7 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
         return Err(view.not_found("intoSlug does not exist in vault", &into_name, false));
     };
     if from_slug == into_slug {
-        return Err(ToolError::failed(format!(
+        return Err(ToolError::invalid(format!(
             "fromSlug and intoSlug name the same document on disk (\"{from_slug}\") — the spellings differ only in letter case."
         )));
     }
