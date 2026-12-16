@@ -18,8 +18,8 @@ export function dogfoodUsage() {
     "  -h, --help                 Print this help without starting the MCP server.",
     "",
     "Environment:",
-    "  OATLAS_DOGFOOD_TIMEOUT_MS   Positive integer wait window in milliseconds.",
-    "                              Example: OATLAS_DOGFOOD_TIMEOUT_MS=12000 pnpm dogfood:walk",
+    `  OATLAS_DOGFOOD_TIMEOUT_MS   How long to wait for each answer, in milliseconds (default ${DEFAULT_ANSWER_WAIT_MS}).`,
+    "                              Example: OATLAS_DOGFOOD_TIMEOUT_MS=90000 pnpm dogfood:walk",
     "",
     "Lighter dogfood gates:",
     "  pnpm dogfood:compile       Fast compile_ontology summary over docs/ontology.",
@@ -66,7 +66,11 @@ function formatUnsupportedDogfoodArgs(args) {
   ].join("\n");
 }
 
-export function parseDogfoodTimeoutMs(value, fallback = 5000) {
+// A hang detector, not a budget: the slowest answer, validate_vault's first read, took up to 5 s on
+// a 4-vCPU Linux runner and 1.3 s on an 18-core Mac (2026-12-16).
+const DEFAULT_ANSWER_WAIT_MS = 30_000;
+
+export function parseDogfoodTimeoutMs(value, fallback = DEFAULT_ANSWER_WAIT_MS) {
   if (value == null || value === "") return fallback;
   if (!/^[1-9]\d*$/.test(String(value))) return false;
   const parsed = Number.parseInt(value, 10);
@@ -76,8 +80,8 @@ export function parseDogfoodTimeoutMs(value, fallback = 5000) {
 export function dogfoodTimeoutErrorMessage(value) {
   const received = value == null ? "undefined" : JSON.stringify(String(value));
   return [
-    "OATLAS_DOGFOOD_TIMEOUT_MS must be a positive integer wait window in milliseconds.",
+    "OATLAS_DOGFOOD_TIMEOUT_MS must be a positive integer: how long to wait for each answer, in milliseconds.",
     `Received: ${received}.`,
-    "Example: OATLAS_DOGFOOD_TIMEOUT_MS=12000 pnpm dogfood:walk",
+    "Example: OATLAS_DOGFOOD_TIMEOUT_MS=90000 pnpm dogfood:walk",
   ].join("\n");
 }
