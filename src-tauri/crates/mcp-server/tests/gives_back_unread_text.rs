@@ -327,3 +327,70 @@ fn unread_text_past_the_cap_of_an_answer_keeps_the_file() {
     assert_eq!(answer.body["errorCode"], "too_large", "{answer:?}");
     assert_holds(&vault, &long);
 }
+
+/// The cap is of the answer, so the rows of one call share it.
+#[test]
+fn the_rows_of_patches_give_back_no_more_than_one_answer_carries() {
+    let held = format!("relates:\n  # {}\n  - b\n", "long ".repeat(4_100));
+    let files = [
+        ("a.md", node('1', "a", &held)),
+        ("c.md", node('3', "c", &held)),
+        ("d.md", node('4', "d", "")),
+    ];
+    let files: Vec<(&str, &str)> = files
+        .iter()
+        .map(|(path, text)| (*path, text.as_str()))
+        .collect();
+    let mut vault = Vault::start(&files, &[]);
+    let mut row = |slug: &str, frontmatter: Value| {
+        let guard = revision(&mut vault, slug);
+        json!({"slug": slug, "frontmatter": frontmatter, "expected_revision": guard})
+    };
+    let one = row("a", json!({"relates": null}));
+    let rows = [
+        row("d", json!({"status": "x"})),
+        one.clone(),
+        row("c", json!({"relates": null})),
+    ];
+    let answer = vault.call("patch_concept", &json!({ "patches": rows }));
+    assert_eq!(answer.body["errorCode"], "too_large", "{answer:?}");
+    let error = answer.body["error"].as_str().unwrap_or_default();
+    assert!(
+        error.starts_with("patches[1] (a), patches[2] (c) would lose 41,"),
+        "{error}"
+    );
+    for (path, text) in &files {
+        assert_eq!(vault.file(&format!("vault/{path}")).as_deref(), Some(*text));
+    }
+    let answer = vault.call("patch_concept", &json!({ "patches": [one] }));
+    assert!(!answer.is_error, "{answer:?}");
+}
+
+/// Where a person is asked before a write, a guard of another version answers first: what the file
+/// would lose is of the text the caller has not seen.
+#[test]
+fn a_stale_guard_answers_before_the_cap() {
+    let held = format!("# {}\n", "long ".repeat(9_000));
+    for (tool, arguments, guard) in [DELETE, MERGE, OVERWRITE] {
+        let files = [
+            ("a.md", node('1', "a", &held)),
+            ("c.md", node('3', "c", "")),
+        ];
+        let files: Vec<(&str, &str)> = files
+            .iter()
+            .map(|(path, text)| (*path, text.as_str()))
+            .collect();
+        let consent = [("OATLAS_WRITE_CONSENT", "1")];
+        let mut vault = Vault::start_with(&files, &consent, r#"{"elicitation":{}}"#);
+        let mut sent: Map<String, Value> = serde_json::from_str(arguments).expect("arguments");
+        sent.insert("confirm".to_owned(), json!(true));
+        for (revision, code) in [
+            (json!("0000000000000000"), "vault_conflict"),
+            (revision(&mut vault, "a"), "too_large"),
+        ] {
+            sent.insert(guard.to_owned(), revision);
+            let answer = vault.call(tool, &Value::Object(sent.clone()));
+            assert_eq!(answer.body["errorCode"], code, "{tool}: {answer:?}");
+        }
+    }
+}

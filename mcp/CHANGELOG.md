@@ -88,8 +88,8 @@ What else changes:
 - `delete_concept`, `merge_concepts` and `rename_concept` with `overwrite: true` give back,
   in `notice`, the text in the removed frontmatter that a read does not show, each line
   under its number: comments, map members of several lines, words under a list item. The
-  preview says it too. Where that text, or what a patch takes out, is over 40,000
-  characters, the call answers `too_large` and changes no file.
+  preview says it too. Where that text, or what a patch takes out (all rows of `patches`
+  together), is over 40,000 characters, the call answers `too_large` and changes no file.
 - `rename_concept` with `overwrite: true` says in `notice`, in the preview too, that its
   answer does not carry the body of the replaced file, which is then only in Git history.
 - A refused row of `add_concepts` or `add_relations` says that this row was not written,

@@ -14,7 +14,7 @@ use super::delete_concept::captured_document;
 use super::node_identity::identity_refusal;
 use super::patch_document::{entry_refusal, source_refusal};
 use super::referrer_rewrites::{backlink_updates, entered, rewrite_entries, warnings};
-use super::removed_file::unread_notice;
+use super::removed_file::{too_much_before_asking, unread_notice};
 use super::slug_refusal::slug_refusal;
 use super::vault_view::VaultView;
 use super::write_aftermath::{counts_after, post_write_maintenance};
@@ -65,7 +65,7 @@ pub fn missing_guard(vault: &UnaskedVault<'_>, arguments: &Arguments) -> Option<
         .filter(|_| from_slug != into_slug)?;
     call.from_guard
         .missing(&from_slug, Some(&Replaced::File), &from)
-        .or_else(|| unread_notice(&from_slug, &from).err())
+        .or_else(|| too_much_before_asking(&call.from_guard, &from_slug, &from))
 }
 
 pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, ToolError> {

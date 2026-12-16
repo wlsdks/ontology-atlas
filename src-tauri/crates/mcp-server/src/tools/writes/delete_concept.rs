@@ -13,7 +13,7 @@ use super::answer_fields::{Fields, output};
 use super::concept_effect::effect;
 use super::patch_document::source_refusal;
 use super::referrer_rewrites::entered;
-use super::removed_file::unread_notice;
+use super::removed_file::{too_much_before_asking, unread_notice};
 use super::sent_setting;
 use super::slug_refusal::slug_refusal;
 use super::vault_view::VaultView;
@@ -87,7 +87,7 @@ pub fn missing_guard(vault: &UnaskedVault<'_>, arguments: &Arguments) -> Option<
     let source = vault.source(&slug)?;
     call.guard
         .missing(&slug, Some(&Replaced::File), &source)
-        .or_else(|| unread_notice(&slug, &source).err())
+        .or_else(|| too_much_before_asking(&call.guard, &slug, &source))
 }
 
 pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, ToolError> {

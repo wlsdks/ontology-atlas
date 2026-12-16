@@ -14,7 +14,7 @@ use super::concept_effect::effect;
 use super::object_checks::one_of;
 use super::patch_document::{edit_refusal, entry_refusal, source_refusal};
 use super::referrer_rewrites::{backlink_updates, entered, rewrite_entries, warnings};
-use super::removed_file::{replaced_body_notice, unread_notice};
+use super::removed_file::{replaced_body_notice, too_much_before_asking, unread_notice};
 use super::size_caps::{Refused, require_body_fits};
 use super::slug_refusal::slug_refusal;
 use super::vault_view::VaultView;
@@ -128,7 +128,7 @@ pub fn missing_guard(vault: &UnaskedVault<'_>, arguments: &Arguments) -> Option<
     let replaced = vault.source(&target)?;
     call.target_guard
         .missing(&target, Some(&Replaced::File), &replaced)
-        .or_else(|| unread_notice(&target, &replaced).err())
+        .or_else(|| too_much_before_asking(&call.target_guard, &target, &replaced))
 }
 
 pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, ToolError> {

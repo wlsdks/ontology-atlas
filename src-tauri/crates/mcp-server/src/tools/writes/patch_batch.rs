@@ -17,6 +17,7 @@ use super::expected_mtime::modified_ms;
 use super::object_checks::{allowed_keys, has_key, member, non_blank, plain_object};
 use super::patch_concept::check_title;
 use super::patch_document::{OpenedNode, apply_patches, plan_patch, taken_notice};
+use super::removed_file::length_given_back;
 use super::sent_setting::Sent;
 use super::size_caps::{Refused, grouped, require_replacement_fits, require_title_fits};
 use super::vault_view::VaultView;
@@ -162,6 +163,29 @@ fn guards_stale(
         ErrorCode::VaultConflict,
         format!(
             "{rows} changed after the {version} {sent}. Nothing was changed. Read the changed nodes with {read}, merge your changes into them, and send the patches again with the revisions it returns."
+        ),
+    ))
+}
+
+/// The refusal of a batch whose patches together take out more text that no read shows than the one
+/// answer they share gives back.
+fn too_much_taken(patches: &[Patch], touched: &[Touched]) -> Option<ToolError> {
+    let length: usize = touched
+        .iter()
+        .map(|row| length_given_back(&row.taken))
+        .sum();
+    if length <= FULL_BODY_MAX_CHARS {
+        return None;
+    }
+    let Concerned { rows, .. } = Concerned::among(patches, |index, _| {
+        touched.get(index).is_some_and(|row| !row.taken.is_empty())
+    })?;
+    Some(ToolError::new(
+        ErrorCode::TooLarge,
+        format!(
+            "{rows} would lose {} characters of comments that a read does not show as comments, and an answer gives back at most {}. Nothing was changed. Send these patches in more than one call.",
+            grouped(length),
+            grouped(FULL_BODY_MAX_CHARS)
         ),
     ))
 }
@@ -361,6 +385,9 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
             changed,
             revision,
         });
+    }
+    if let Some(refusal) = too_much_taken(&patches, &touched) {
+        return Err(refusal);
     }
     if !entries.is_empty() {
         apply_patches(permit, entries).map_err(|failed| failed_in_batch(&failed, ""))?;

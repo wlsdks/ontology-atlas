@@ -318,11 +318,13 @@ so a key is never written again from what the reader gave.
 - A patch skips a key that has the value already. The order of a list is part of its value.
 - A patch of a key that holds comments changes it by its entries. A comment that goes with a
   replaced value or a removed key is given back in `notice`, with its line. A patch is refused, with
-  the file and line named, where it would drop a map member of several lines, words under an item, or
-  the lines under a list that is read as one line of text.
+  the file and line named, where it would drop a map member of several lines, words under an item,
+  the lines under a list that is read as one line of text, or a member whose name comes again below
+  it, since a read gives the last one.
 - A delete, a merge and a rename over a file give back, in the `notice` of the preview and of the
   answer, the frontmatter text of the removed file that no read shows. They refuse nothing for it,
-  unless it is over 40,000 characters: then they answer `too_large`, and so does a patch.
+  unless it is over 40,000 characters: then they answer `too_large`, and so does a patch, whose rows
+  share the cap as they share the answer. A stale guard answers before that cap.
 - A rename over a file answers no body, so its `notice` also names the replaced file and says that
   its body is then only in Git history. It refuses nothing for it.
 

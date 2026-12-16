@@ -1054,14 +1054,16 @@ stood after a value the patch replaced or its key was removed, is given back in
 `notice` with the file and its line: tell the person, or keep what still matters in
 the body. Text that a read cannot show refuses the patch and names the line: a map
 member of several lines (read as `"|"`; send it as read to keep it), words under a
-list item, and a list that is read as one line of text. A value a read shows whole,
-such as `relates: b, c`, is replaced as any other.
+list item, a list that is read as one line of text, and a member whose name comes
+again below it, also in a nested map. A value a read shows whole, such as
+`relates: b, c`, is replaced as any other.
 
 `delete_concept`, `merge_concepts` (the absorbed file) and `rename_concept` with
 `overwrite: true` (the replaced file) remove that text with the file, so the
 preview and the confirmed answer both give it back in `notice`, line by line.
 Where what a write takes out is over 40,000 characters, no answer could carry it:
-the call answers `too_large`, names the file, and changes nothing.
+the call answers `too_large`, names the file, and changes nothing. The rows of
+`patches` share one answer, so they share that cap.
 A delete and a merge answer the removed body in `captured` and `capturedFrom`, cut
 at 40,000 characters. A rename answers no body: its `notice` names the replaced
 file and says that the body is then only in Git history, as last committed.

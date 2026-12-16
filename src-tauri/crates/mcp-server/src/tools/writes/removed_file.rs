@@ -6,6 +6,7 @@ use vault_document::FULL_BODY_MAX_CHARS;
 use vault_edit::{SourceDocument, TakenText, unread_text};
 
 use super::size_caps::grouped;
+use super::write_guard::SentGuard;
 use crate::error::{ErrorCode, ToolError};
 
 /// Each text on a line of its own, under the number of its line in the file.
@@ -19,7 +20,7 @@ pub fn numbered(texts: &[TakenText]) -> String {
 
 /// The refusal of a write that takes more unread text out of `slug` than one answer gives back.
 pub fn too_much_to_give_back(slug: &str, texts: &[TakenText]) -> Option<ToolError> {
-    let length = utf16::len(&numbered(texts));
+    let length = length_given_back(texts);
     (length > FULL_BODY_MAX_CHARS).then(|| {
         ToolError::new(
             ErrorCode::TooLarge,
@@ -30,6 +31,23 @@ pub fn too_much_to_give_back(slug: &str, texts: &[TakenText]) -> Option<ToolErro
             ),
         )
     })
+}
+
+/// How much of an answer `texts` take.
+pub fn length_given_back(texts: &[TakenText]) -> usize {
+    utf16::len(&numbered(texts))
+}
+
+/// The refusal of a write that removes the file of `slug` whole and cannot give back its unread text,
+/// made before anyone is asked. A guard that names another version answers first: the caller has not
+/// seen the text this is about.
+pub fn too_much_before_asking(
+    guard: &SentGuard,
+    slug: &str,
+    source: &SourceDocument,
+) -> Option<ToolError> {
+    let too_large = unread_notice(slug, source).err()?;
+    Some(guard.stale_as_read(slug, source).unwrap_or(too_large))
 }
 
 /// What the answer says, in a preview too, of the unread text in the frontmatter of `slug`, which
