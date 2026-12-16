@@ -198,9 +198,9 @@ export interface DesktopRuntimeOptions {
    */
   gitStatus?: Record<string, unknown>;
   /**
-   * The `summary` and `counts` `git_diff` and `git_commit_diff` answer beside their files, as
-   * Rust's reply carries them. Without it they describe the one default pending change; a spec
-   * whose `gitStatus.changes` differ and that reads the subject or the counts sets this too.
+   * The `summary` and `counts` `git_diff` answers beside its files, as Rust's reply carries them.
+   * Without it they describe the one default pending change; a spec whose `gitStatus.changes`
+   * differ and that reads the subject or the counts sets this too.
    */
   gitDiffSummary?: { summary: string; counts: Record<"added" | "modified" | "deleted" | "renamed" | "total", number> };
   /**
@@ -795,13 +795,7 @@ export async function installDesktopRailRuntime(
               tooLarge: false,
             });
           case "git_commit_diff":
-            return slow({
-              count: 1,
-              files: commits[0] ? (commits[0] as { files: unknown[] }).files : [],
-              diff,
-              truncated: false,
-              ...input.gitDiffSummary,
-            });
+            return slow({ diff, tooLarge: false });
           // A browser has no Git to ask, as a folder outside a repository answers.
           case "summary_freshness":
             return slow({ checked: false, verdicts: [], unavailable: [] });

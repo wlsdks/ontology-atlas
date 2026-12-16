@@ -43,17 +43,32 @@ pub struct GitDiffResult {
     counts: SnapshotCounts,
 }
 
+/// One commit's vault-scope patch. The commit's files come with its `git_history` row, so this
+/// carries no list, subject or counts of its own.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GitCommitDiffResult {
+    diff: String,
+    too_large: bool,
+}
+
 /// The largest of this repository's 1,500 vault commits is 565 KB.
 const MAX_TREE_DIFF_BYTES: usize = 2 * 1024 * 1024;
 
-fn diff_result(files: Vec<ChangeEntry>, diff: String) -> GitDiffResult {
+/// `diff`, or nothing when it is past [`MAX_TREE_DIFF_BYTES`], and whether it was.
+fn capped_diff(diff: String) -> (String, bool) {
     let too_large = diff.len() > MAX_TREE_DIFF_BYTES;
+    (if too_large { String::new() } else { diff }, too_large)
+}
+
+fn diff_result(files: Vec<ChangeEntry>, diff: String) -> GitDiffResult {
+    let (diff, too_large) = capped_diff(diff);
     GitDiffResult {
         count: files.len(),
         summary: format_snapshot_summary(&files),
         counts: count_by_status(&files),
         files,
-        diff: if too_large { String::new() } else { diff },
+        diff,
         too_large,
     }
 }
@@ -298,7 +313,7 @@ pub fn git_diff(vault_path: String, include_patch: Option<bool>) -> Result<GitDi
 /// One commit's vault-scope patch; separate from `git_diff`, which reads the
 /// uncommitted tree, so each signature says what it asks.
 #[tauri::command(async)]
-pub fn git_commit_diff(vault_path: String, hash: String) -> Result<GitDiffResult, String> {
+pub fn git_commit_diff(vault_path: String, hash: String) -> Result<GitCommitDiffResult, String> {
     let vault_dir = validate_vault_dir(&vault_path)?;
     let repo_root = require_repo_root(&vault_dir)?;
     let pathspec = vault_pathspec(&repo_root, &vault_dir);
@@ -323,11 +338,10 @@ pub fn git_commit_diff(vault_path: String, hash: String) -> Result<GitDiffResult
             &pathspec,
         ],
     )?;
-    let diff = if out.success {
+    let (diff, too_large) = capped_diff(if out.success {
         out.stdout
     } else {
         String::new()
-    };
-
-    Ok(diff_result(Vec::new(), diff))
+    });
+    Ok(GitCommitDiffResult { diff, too_large })
 }

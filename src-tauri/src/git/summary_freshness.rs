@@ -6,17 +6,25 @@
 //! The rule reads each named note from the disk (its kind and members) and the history of its
 //! file from Git (when its body and its members last changed). One call reads what the page used
 //! to read in one call per note and one more per revision.
+//!
+//! A read stops before its next note once `vault_validation::HISTORY_READ_BUDGET` has passed,
+//! and the notes not reached are unavailable. Each call carries a request number; one that a
+//! newer number for the same folder replaced stops there too and answers `cancelled`.
 
-use std::sync::{Arc, LazyLock};
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, LazyLock, Mutex, PoisonError};
 
 use confined_files::VaultRoot;
 use serde::Serialize;
+use source_scan::place_folder;
 use vault_document::{LoadedDocument, LoadedVault};
-use vault_validation::{KeptHistory, StaleSummary};
+use vault_validation::{KeptHistory, StaleSummary, budget_spent};
 
 use super::history::{MAX_FRESHNESS_SLUGS, valid_slug};
-use super::repo::{find_repo_root, vault_place};
+use super::repo::find_repo_root;
 use super::runner::{hardened_repository, validate_vault_dir};
+use crate::coded_error::coded;
 
 #[cfg(test)]
 mod tests;
@@ -28,9 +36,35 @@ const SUMMARY_KINDS: [&str; 2] = ["project", "domain"];
 const DAY_MS: i64 = 86_400_000;
 
 /// What Git said about the summaries' histories, kept for the app's life while the history is
-/// unchanged: at most four answers across every folder, each of at most `MAX_FRESHNESS_SLUGS`
-/// notes and their newest 40 revisions, the oldest dropped first.
+/// unchanged: at most four answers across every folder and 16 MiB together, the oldest dropped
+/// first.
 static KEPT: LazyLock<KeptHistory> = LazyLock::new(KeptHistory::default);
+
+/// The newest request number each vault folder was asked with: one number per folder the app
+/// asked about in its life.
+static NEWEST_REQUESTS: LazyLock<NewestRequests> = LazyLock::new(NewestRequests::default);
+
+#[derive(Default)]
+struct NewestRequests(Mutex<HashMap<PathBuf, u64>>);
+
+impl NewestRequests {
+    /// Takes `request` as the newest for `vault`, unless a newer one came first; whether it did.
+    fn begin(&self, vault: &Path, request: u64) -> bool {
+        let mut newest = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let held = newest.entry(vault.to_path_buf()).or_insert(request);
+        if request < *held {
+            return false;
+        }
+        *held = request;
+        true
+    }
+
+    /// Whether no newer request came for `vault` since `request` began.
+    fn is_newest(&self, vault: &Path, request: u64) -> bool {
+        let newest = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        newest.get(vault) == Some(&request)
+    }
+}
 
 /// The answer: whether Git could be asked at all, a verdict for each named summary whose
 /// description is behind its membership, and the slugs whose history could not be read.
@@ -101,13 +135,22 @@ fn is_summary(document: &LoadedDocument) -> bool {
         .is_some_and(|kind| SUMMARY_KINDS.contains(&kind))
 }
 
-fn judge(vault_path: &str, slugs: &[String]) -> Result<SummaryFreshnessAnswer, String> {
-    let vault_dir = validate_vault_dir(vault_path)?;
+/// The answer for `slugs` in the granted vault `vault_dir`, or `cancelled` once `superseded` says
+/// a newer request replaced this one.
+fn judge(
+    vault_dir: &Path,
+    slugs: &[String],
+    superseded: &dyn Fn() -> bool,
+) -> Result<SummaryFreshnessAnswer, String> {
     let requested = requested_slugs(slugs);
-    let Some(repo_root) = find_repo_root(&vault_dir)? else {
+    let Some(repo_root) = find_repo_root(vault_dir)? else {
         return Ok(SummaryFreshnessAnswer::default());
     };
-    let root = VaultRoot::open(&vault_dir).map_err(|error| error.to_string())?;
+    // A folder Git cannot name is not checked: the repository's top would be another place.
+    let Ok(placed) = place_folder(&repo_root, vault_dir) else {
+        return Ok(SummaryFreshnessAnswer::default());
+    };
+    let root = VaultRoot::open(vault_dir).map_err(|error| error.to_string())?;
     let mut unavailable = Vec::new();
     let mut documents = Vec::new();
     for slug in requested {
@@ -125,9 +168,14 @@ fn judge(vault_path: &str, slugs: &[String]) -> Result<SummaryFreshnessAnswer, S
         });
     }
     let repository = hardened_repository(&repo_root);
-    let scope = vault_place(&repo_root, &vault_dir);
+    let scope = placed.path;
     let summaries: Vec<&str> = documents.iter().map(LoadedDocument::slug).collect();
-    let revisions = KEPT.node_revisions(&repository, &scope, &summaries);
+    let spent = budget_spent();
+    let stop = || superseded() || spent();
+    let revisions = KEPT.node_revisions(&repository, &scope, &summaries, &stop);
+    if superseded() {
+        return Err(coded("cancelled", ""));
+    }
     unavailable.extend(revisions.unread_slugs.iter().cloned());
     let this_read = KeptHistory::answering(&repository, &scope, &summaries, Arc::clone(&revisions));
     let freshness =
@@ -140,11 +188,21 @@ fn judge(vault_path: &str, slugs: &[String]) -> Result<SummaryFreshnessAnswer, S
 }
 
 /// Freshness verdicts for the summary notes `slugs` names in the granted vault at `vault_path`.
-/// An ungranted folder fails the call; a vault outside Git answers `checked: false`.
+/// An ungranted folder fails the call; a vault outside Git, or one Git cannot name (a line break or
+/// a name that is not text), answers `checked: false`; a call whose
+/// `request` is older than the newest for its folder, then or before its next note, fails with
+/// `cancelled`.
 #[tauri::command(async)]
 pub(crate) fn summary_freshness(
     vault_path: String,
     slugs: Vec<String>,
+    request: u64,
 ) -> Result<SummaryFreshnessAnswer, String> {
-    judge(&vault_path, &slugs)
+    let vault_dir = validate_vault_dir(&vault_path)?;
+    if !NEWEST_REQUESTS.begin(&vault_dir, request) {
+        return Err(coded("cancelled", ""));
+    }
+    judge(&vault_dir, &slugs, &|| {
+        !NEWEST_REQUESTS.is_newest(&vault_dir, request)
+    })
 }

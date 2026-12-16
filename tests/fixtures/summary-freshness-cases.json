@@ -1,5 +1,5 @@
 {
-  "about": "Summary-freshness timelines and the verdict the script server (git/stale-parent.mjs) gave each on 2026-11-28. Each timeline lists the revisions of one note oldest first; day counts from base. src-tauri/src/git/summary_freshness/tests.rs commits each into a fresh repository and asks the app command.",
+  "about": "Summary-freshness timelines and the verdict each is judged with. Each timeline lists the revisions of one note oldest first; day counts from base. A step writes its children as an inline list unless `list` is `block`, opens with a byte-order mark when `bom` is true, and ends its lines with CRLF when `lineEnd` is `crlf`. The first eleven verdicts are the script server's (git/stale-parent.mjs) of 2026-11-28; the four after them are what the page's rule gave on 2026-12-16 (createSummaryStalenessScan, read through parseFrontmatter, as it stood at 4a664c4d33^). src-tauri/src/git/summary_freshness/tests.rs commits each into a fresh repository and asks the app command.",
   "base": "2026-08-01T00:00:00Z",
   "slug": "domains/sample",
   "cases": [
@@ -244,6 +244,126 @@
           "body": "text",
           "children": [
             "capabilities/alpha"
+          ]
+        }
+      ],
+      "verdict": null
+    },
+    {
+      "name": "a block list is read as members",
+      "kind": "domain",
+      "timeline": [
+        {
+          "day": 0,
+          "body": "covers alpha",
+          "list": "block",
+          "children": [
+            "capabilities/alpha"
+          ]
+        },
+        {
+          "day": 10,
+          "body": "covers alpha",
+          "list": "block",
+          "children": [
+            "capabilities/alpha",
+            "capabilities/beta"
+          ]
+        }
+      ],
+      "verdict": {
+        "slug": "domains/sample",
+        "behindByMs": 864000000
+      }
+    },
+    {
+      "name": "a byte-order mark does not hide the frontmatter",
+      "kind": "domain",
+      "timeline": [
+        {
+          "day": 0,
+          "body": "covers alpha",
+          "bom": true,
+          "children": [
+            "capabilities/alpha"
+          ]
+        },
+        {
+          "day": 10,
+          "body": "covers alpha",
+          "bom": true,
+          "children": [
+            "capabilities/alpha",
+            "capabilities/beta"
+          ]
+        }
+      ],
+      "verdict": {
+        "slug": "domains/sample",
+        "behindByMs": 864000000
+      }
+    },
+    {
+      "name": "line endings changed alone are not a rewrite",
+      "kind": "domain",
+      "timeline": [
+        {
+          "day": 0,
+          "body": "covers alpha",
+          "children": [
+            "capabilities/alpha"
+          ]
+        },
+        {
+          "day": 5,
+          "body": "covers alpha",
+          "children": [
+            "capabilities/alpha",
+            "capabilities/beta"
+          ]
+        },
+        {
+          "day": 9,
+          "body": "covers alpha",
+          "lineEnd": "crlf",
+          "children": [
+            "capabilities/alpha",
+            "capabilities/beta"
+          ]
+        }
+      ],
+      "verdict": {
+        "slug": "domains/sample",
+        "behindByMs": 432000000
+      }
+    },
+    {
+      "name": "an inline list rewritten as a block list is not a membership change",
+      "kind": "domain",
+      "timeline": [
+        {
+          "day": 0,
+          "body": "covers alpha and beta",
+          "children": [
+            "capabilities/alpha",
+            "capabilities/beta"
+          ]
+        },
+        {
+          "day": 4,
+          "body": "covers both",
+          "children": [
+            "capabilities/alpha",
+            "capabilities/beta"
+          ]
+        },
+        {
+          "day": 12,
+          "body": "covers both",
+          "list": "block",
+          "children": [
+            "capabilities/alpha",
+            "capabilities/beta"
           ]
         }
       ],
