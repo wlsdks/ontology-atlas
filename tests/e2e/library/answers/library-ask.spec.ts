@@ -195,6 +195,8 @@ test.describe("Select a passage, ask the agent", () => {
     // Select a sentence of the page body the way a drag would leave it, then release.
     const pane = page.getByTestId("library-reading-pane");
     const paragraph = pane.locator("p").filter({ hasText: /./ }).last();
+    // A drag can only select a line that is on screen.
+    await paragraph.scrollIntoViewIfNeeded();
     await paragraph.evaluate((el) => {
       const range = document.createRange();
       range.selectNodeContents(el);
