@@ -21,3 +21,7 @@ export {
 } from './model/recheck-selection';
 export type { RecheckCandidate } from './model/recheck-selection';
 export { finishMapCheck, mapCheckCounts, newMapCheckIdentities } from './model/map-check-delta';
+export { selectMapCheckOutcome, selectMapCheckRow } from './model/map-check-row';
+export type { MapCheckFigures, MapCheckNotes, MapCheckOutcomeFacts, MapCheckRow } from './model/map-check-row';
+export type { AreaBehindRow, MapCheckRecheck, NamesGoneRow } from './model/map-check-recheck';
+export { useMapCheckRecheck } from './model/use-map-check-recheck';
