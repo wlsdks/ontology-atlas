@@ -20,6 +20,15 @@ export interface AgentToolApprovalLabels {
   failed: (count: number) => string;
 }
 
+/**
+ * A refused write answers its message, then on one line the whole file it must be made from, for the
+ * agent. The person reads the message; the file would bury it and be read aloud whole.
+ */
+function messageOf(failureText: string): string {
+  const [message = ''] = failureText.split('\n{"currentRevision":');
+  return message;
+}
+
 export function AgentToolApprovalCard({
   approval,
   labels,
@@ -75,8 +84,8 @@ export function AgentToolApprovalCard({
                 {call.shown}
               </pre>
               {failure ? (
-                <p role="alert" className="mt-1 whitespace-pre-wrap break-words text-caption text-[color:var(--color-text-secondary)]">
-                  {failure.text}
+                <p role="alert" className="mt-1 max-h-40 overflow-auto whitespace-pre-wrap break-words text-caption text-[color:var(--color-text-secondary)]">
+                  {messageOf(failure.text)}
                 </p>
               ) : null}
             </li>

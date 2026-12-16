@@ -68,4 +68,18 @@ describe('AgentToolApprovalCard', () => {
     expect(screen.getByTestId('agent-tool-approval-outcome')).toHaveTextContent('1 failed');
     expect(screen.getByRole('alert')).toHaveTextContent('concept-not-found');
   });
+
+  it('shows why a write was refused without the file the refusal carries for the agent', () => {
+    const message = 'Error: x needs expected_revision: this call replaces its body.\nRead it first.';
+    const current = JSON.stringify({ currentRevision: '0123456789abcdef', current: { body: 'Words of the file.' } });
+    render(
+      <AgentToolApprovalCard
+        approval={approval({ status: 'failed', failures: [{ id: 'c2', text: `${message}\n${current}` }] })}
+        labels={LABELS}
+        onApply={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole('alert').textContent).toBe(message);
+  });
 });
