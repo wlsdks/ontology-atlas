@@ -301,22 +301,24 @@ pub(crate) fn body_of_bytes(bytes: Vec<u8>) -> String {
 }
 
 /// The file's lines as far as the closing fence, and that fence's index among them, when the first
-/// line opens one; else the first line alone. The body's lines are never split here.
+/// line opens one; else the first line alone. The closing fence is found before any line is held,
+/// so a file that never closes holds one line however long it is, and the body is never split.
 fn frontmatter_lines(text: &str, offset: usize) -> (Vec<Line<'_>>, Option<usize>) {
     let mut each_line = Line::each_from(text, offset);
-    let mut lines: Vec<Line> = each_line.next().into_iter().collect();
-    if !lines.first().is_some_and(|first| is_fence(first.text)) {
-        return (lines, None);
+    let first: Vec<Line> = each_line.next().into_iter().collect();
+    if !first.first().is_some_and(|line| is_fence(line.text)) {
+        return (first, None);
     }
-    for line in each_line {
-        let is_closing = is_fence(line.text);
-        lines.push(line);
-        if is_closing {
-            let closing = lines.len() - 1;
-            return (lines, Some(closing));
-        }
-    }
-    (lines, None)
+    let Some(closing) = each_line
+        .position(|line| is_fence(line.text))
+        .map(|at| at + 1)
+    else {
+        return (first, None);
+    };
+    (
+        Line::each_from(text, offset).take(closing + 1).collect(),
+        Some(closing),
+    )
 }
 
 /// Where [`Document::body_range`] starts: after the closing fence line when the first line opens
@@ -359,6 +361,21 @@ fn entry_span(entry: &ReadEntry, lines: &[Line<'_>]) -> Option<EntrySpan> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A file that opens a fence and never closes it holds only its first line, however many lines
+    /// follow: a line held for each would cost a large file a record per line.
+    #[test]
+    fn an_unclosed_frontmatter_holds_its_first_line_alone() {
+        let text = format!("---\n{}", "\n".repeat(100_000));
+        let (lines, closing) = frontmatter_lines(&text, 0);
+        assert_eq!(closing, None);
+        assert_eq!((lines.len(), lines.capacity()), (1, 1));
+        let closed = format!("---\n{}---\nbody\n", "a: 1\n".repeat(3));
+        let (lines, closing) = frontmatter_lines(&closed, 0);
+        assert_eq!(closing, Some(4));
+        assert_eq!(lines.len(), 5);
+        assert_eq!(Document::from_text(&text).shape(), RawShape::Unclosed);
+    }
 
     #[test]
     fn a_key_owns_every_line_indented_under_it_and_no_nested_key_is_an_entry() {
