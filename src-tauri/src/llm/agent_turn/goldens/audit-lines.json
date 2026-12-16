@@ -25,14 +25,14 @@
           "httpStatus": 200,
           "model": "qwen3:8b",
           "outcome": "ok",
-          "payloadSha256": "d30af2ae6b117b7d70b227d9bdede8cf158c359b5fe03563bfe1e76362b1e0d0",
+          "payloadSha256": "412dd9be0c61ce0a93a5732dd8b6c3a852345a5546b5ee25ecddd9d801814ae7",
           "provider": "local",
           "purpose": "agent",
           "question": "Which pieces does the vault conversation agent rely on to talk to a model?",
           "responseChars": 388,
           "scope": {
             "nodes": [],
-            "promptChars": 14171,
+            "promptChars": 14244,
             "vaultChars": 0
           },
           "tools": [],
@@ -60,7 +60,7 @@
           "httpStatus": 200,
           "model": "qwen3:8b",
           "outcome": "ok",
-          "payloadSha256": "7603f64a015eaa467f6aced291408e45ed4b22167d96c02f3fe3a15e97c62abe",
+          "payloadSha256": "ac0ea2741dabf08f6f7218cec8173448c9469fb8d57f6348e36f52381d3f6e39",
           "provider": "local",
           "purpose": "agent",
           "question": "Which pieces does the vault conversation agent rely on to talk to a model?",
@@ -70,7 +70,7 @@
               "capabilities/vault-conversation-agent",
               "elements/llm-provider-adapter"
             ],
-            "promptChars": 53278,
+            "promptChars": 53913,
             "vaultChars": 1326
           },
           "toolReplies": [
@@ -98,14 +98,14 @@
           "httpStatus": 200,
           "model": "claude-opus-5",
           "outcome": "ok",
-          "payloadSha256": "2d9304785850d1bcd35b0a6d70a41d4abd6b444a242e07c2efa74f30d4f4b3ee",
+          "payloadSha256": "c8f78015fd711153b61dedc8f266bf81ade3b486bdfe7af2f1956f3cf13c0657",
           "provider": "anthropic",
           "purpose": "agent",
           "question": "Which pieces does the vault conversation agent rely on to talk to a model?",
           "responseChars": 437,
           "scope": {
             "nodes": [],
-            "promptChars": 51027,
+            "promptChars": 51662,
             "vaultChars": 0
           },
           "tools": [],
@@ -116,7 +116,7 @@
           "httpStatus": 200,
           "model": "claude-opus-5",
           "outcome": "ok",
-          "payloadSha256": "4bfb3893af1b4665aeabcb38f4a0e09b4445aadddbe4442551b20cfbfcbdde10",
+          "payloadSha256": "c17059e3f140c93c795d76fb69b8befe004f201337cb297ac57f52c86d538408",
           "provider": "anthropic",
           "purpose": "agent",
           "question": "Which pieces does the vault conversation agent rely on to talk to a model?",
@@ -126,7 +126,7 @@
               "capabilities/vault-conversation-agent",
               "elements/llm-provider-adapter"
             ],
-            "promptChars": 52869,
+            "promptChars": 53504,
             "vaultChars": 1326
           },
           "toolReplies": [

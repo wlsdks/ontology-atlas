@@ -1,5 +1,6 @@
-//! The one gate every write tool passes, in the order the checks must run: read-only mode, then the
-//! person's consent, then the session's write lock, then the write itself with its reservation rule.
+//! The one gate every write tool passes, in the order the checks must run: read-only mode, then a
+//! guard that is missing (a person is not asked about a call that cannot run), then the person's
+//! consent, then the session's write lock, then the write itself with its reservation rule.
 //!
 //! A write handler is a function of a [`Permit`], and the only way to one is [`Permit::pass`], which
 //! `dispatch` calls for every [`WriteTool`]. A permit asked first (unless the call says
@@ -29,11 +30,14 @@ use confined_files::{
     apply_all_or_nothing,
 };
 
+use vault_edit::{SourceDocument, reservation_in};
+
 use crate::arguments::Arguments;
 use crate::consent;
 use crate::dispatch::CallContext;
 use crate::error::{ErrorCode, ToolError};
 use crate::served_versions::{BytesDigest, digest_of};
+use crate::tools;
 use crate::write_tool::WriteTool;
 
 /// The refusal a write gets in read-only mode, whatever it carries.
@@ -57,6 +61,28 @@ fn open_vault(context: &CallContext<'_>) -> Result<VaultRoot, ToolError> {
         .map_err(|error| ToolError::failed(error.to_string()))
 }
 
+/// The vault as a write may look at it before a person is asked: enough to tell that the call will be
+/// refused whatever the answer, and no way to change a file.
+pub struct UnaskedVault(VaultRoot);
+
+impl UnaskedVault {
+    /// The disk's spelling of an existing slug.
+    pub fn disk_slug(&self, name: &str) -> Option<String> {
+        self.0.canonical_disk_slug(name)
+    }
+
+    /// The file of `slug` as the write would read it. `None` for a file the write may not change,
+    /// cannot read, or finds reserved for a person: the handler says which, and the answer never
+    /// shows a file outside the vault.
+    pub fn source(&self, slug: &str) -> Option<SourceDocument> {
+        let path = self.0.write_path(slug).ok()?;
+        let source = SourceDocument::read(path.as_confined(), slug).ok()?;
+        reservation_in(path.as_path(), &source.raw)
+            .is_none()
+            .then_some(source)
+    }
+}
+
 /// Proof that a write passed read-only mode and consent for this call, and the right to be the one
 /// write in progress.
 pub struct Permit<'a> {
@@ -77,6 +103,12 @@ impl<'a> Permit<'a> {
         arguments: &Arguments,
     ) -> Result<Self, ToolError> {
         refuse_in_read_only_mode(context, tool.name())?;
+        if consent::asks_for(context, arguments)
+            && let Ok(vault) = open_vault(context)
+            && let Some(refusal) = tools::missing_guard(tool, &UnaskedVault(vault), arguments)
+        {
+            return Err(refusal);
+        }
         let approval = consent::ask_before_writing(context, tool, arguments)?;
         // After the question, which can take minutes: nothing else waits behind a person's answer.
         let write_lock = context.lock_writes();
@@ -177,9 +209,12 @@ impl<'a> Permit<'a> {
         #[cfg(feature = "test-hooks")]
         let options = ApplyOptions {
             before_entry: Some(&crate::planted_edits::before_entry),
+            after_check: Some(&crate::planted_edits::after_check),
             ..options
         };
         let applied = apply_all_or_nothing(plan, &options).map_err(failure_answer)?;
+        #[cfg(feature = "test-hooks")]
+        crate::planted_edits::after_commit();
         let served = self.context.served();
         for (file, digest) in outcomes {
             let Some(slug) = self.vault.slug_of(&file) else {

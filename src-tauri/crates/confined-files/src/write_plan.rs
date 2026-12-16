@@ -170,6 +170,9 @@ pub struct ApplyOptions<'a> {
     /// Runs before each entry, with its index; a test parks a racing edit here.
     #[cfg(feature = "test-hooks")]
     pub before_entry: Option<&'a dyn Fn(usize)>,
+    /// Runs after each entry's file was found as the plan expects it and before it is replaced.
+    #[cfg(feature = "test-hooks")]
+    pub after_check: Option<&'a dyn Fn(usize)>,
 }
 
 impl<'a> ApplyOptions<'a> {
@@ -179,6 +182,8 @@ impl<'a> ApplyOptions<'a> {
             require_revisions: false,
             #[cfg(feature = "test-hooks")]
             before_entry: None,
+            #[cfg(feature = "test-hooks")]
+            after_check: None,
         }
     }
 
@@ -419,7 +424,7 @@ fn apply_with_rollback(
     let mut done: Vec<Step> = Vec::new();
     let mut created_folders: Vec<PathBuf> = Vec::new();
     let outcome = (|| -> Result<(), WriteError> {
-        for (index, entry) in plan.into_iter().enumerate() {
+        for (index, mut entry) in plan.into_iter().enumerate() {
             #[cfg(feature = "test-hooks")]
             if let Some(before_entry) = options.before_entry {
                 before_entry(index);
@@ -429,12 +434,22 @@ fn apply_with_rollback(
             if entry.changed_on_disk() {
                 return Err(not_as_planned(&[&entry]));
             }
-            let existed = literal_path(entry.path()).exists();
-            let before = if existed {
+            #[cfg(feature = "test-hooks")]
+            if let Some(after_check) = options.after_check {
+                after_check(index);
+            }
+            // What the plan was made from is what the file must hold when it is replaced. Read again
+            // here, an edit that landed since the check above would become what is expected.
+            let before = if entry.expected_absent {
+                None
+            } else if let Some(text) = entry.expected_text.take() {
+                Some(text)
+            } else if literal_path(entry.path()).exists() {
                 Some(read_text_lossy(entry.path())?)
             } else {
                 None
             };
+            let existed = before.is_some();
             let bits_before = permission_bits_of(entry.path());
             match entry.operation {
                 PlannedOperation::Write { content } => {

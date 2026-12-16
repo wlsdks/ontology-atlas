@@ -193,8 +193,13 @@ fn a_patched_private_document_stays_private() {
     let target = vault.path().join("private.md");
     plant(&target, "---\nkind: domain\ntitle: Private\n---\nbefore\n");
     std::fs::set_permissions(&target, std::fs::Permissions::from_mode(0o600)).expect("chmod");
-    let answer =
-        Session::over(vault.path()).call("patch_concept", r#"{"slug":"private","body":"after\n"}"#);
+    let mut session = Session::over(vault.path());
+    let read_first = session.call("get_concepts", r#"{"slugs":["private"],"body":"full"}"#);
+    let revision = &read_first.value["concepts"][0]["revision"];
+    let answer = session.call(
+        "patch_concept",
+        &format!(r#"{{"slug":"private","body":"after\n","expected_revision":{revision}}}"#),
+    );
     assert!(!answer.is_error, "{}", answer.value);
     assert!(read(&target).contains("after"));
     let mode = std::fs::metadata(&target)

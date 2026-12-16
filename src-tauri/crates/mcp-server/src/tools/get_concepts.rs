@@ -20,6 +20,7 @@ use crate::answer::ToolOutput;
 use crate::arguments::Arguments;
 use crate::dispatch::CallContext;
 use crate::error::{MissingNodeDetails, RowFailure, ToolError};
+use crate::revision::Revision;
 
 const MAXIMUM_SELECTORS: usize = 50;
 const NOT_A_NODE: &str = "This doc is not a graph node — it has no `kind:`, so it has no relations, no UID, and never appears on the map. Ordinary markdown (meeting notes, memos, drafts) lives in the same folder by design. Cite it as a note, not as graph evidence. To promote it, add a `kind:` or use absorb_document.";
@@ -133,6 +134,11 @@ impl Serialize for Found {
         if let Some(mtime) = self.document.modified_ms() {
             map.serialize_entry("mtime", &mtime)?;
         }
+        // Only beside the text it names: an excerpt that gave it would let a body read earlier be
+        // replaced as if it had been read again.
+        if self.mode == BodyMode::Full {
+            map.serialize_entry("revision", &Revision::from(self.document.digest()))?;
+        }
         if !self.warnings.is_empty() {
             map.serialize_entry("warnings", &self.warnings)?;
         }
@@ -212,6 +218,13 @@ fn uid_not_found(uid: &str) -> ToolError {
             recovery_tools: vec!["list_concepts"],
             ..MissingNodeDetails::default()
         },
+    )
+}
+
+/// What a body cut at the cap says of the rest.
+pub(super) fn full_body_hint() -> String {
+    format!(
+        "Body exceeds the {FULL_BODY_MAX_CHARS}-char single-call cap — read the file directly for the remainder."
     )
 }
 
@@ -305,9 +318,7 @@ impl Request<'_> {
             })
             .collect();
         let hint = match self.mode {
-            BodyMode::Full => format!(
-                "Body exceeds the {FULL_BODY_MAX_CHARS}-char single-call cap — read the file directly for the remainder."
-            ),
+            BodyMode::Full => full_body_hint(),
             BodyMode::Excerpt => format!(
                 "Only the first prose paragraph was returned. Call get_concepts({{ slugs: [\"{slug}\"], body: \"full\" }}) for the whole body (definition / evidence / confidence / in-scope-out-of-scope sections live there)."
             ),

@@ -329,6 +329,35 @@ fn plant_two_tails(vault: &Vault) {
     }
 }
 
+fn missing_guards() -> Vec<Situation> {
+    vec![
+        refused(
+            "a body replaced without a guard",
+            "patch_concept",
+            |_| json!({"slug": "notes", "body": "x"}),
+            "guard_required",
+        ),
+        refused(
+            "a body replaced without a guard in a row of patches",
+            "patch_concept",
+            |_| json!({"patches": [{"slug": "notes", "body": "x"}]}),
+            "guard_required",
+        ),
+        refused(
+            "a delete without a guard",
+            "delete_concept",
+            |_| json!({"slug": "third", "confirm": true}),
+            "guard_required",
+        ),
+        refused(
+            "a merge without a guard",
+            "merge_concepts",
+            |_| json!({"fromSlug": "third", "intoSlug": "notes", "confirm": true}),
+            "guard_required",
+        ),
+    ]
+}
+
 fn caps_and_modes() -> Vec<Situation> {
     const READ_ONLY: &[(&str, &str)] = &[("OATLAS_READ_ONLY", "1")];
     vec![
@@ -462,13 +491,13 @@ fn judge(situation: &Situation, answer: &Answer) -> Vec<String> {
     wrong
 }
 
-/// Every row but two of the table. A required guard that is missing answers `guard_required`, which
-/// `write_revision` plants with the guard itself. An `EEXIST` from the system cannot be planted
-/// through a call, and `write_checkpoint`'s unit test holds its code.
+/// Every row but one of the table: an `EEXIST` from the system cannot be planted through a call, and
+/// `write_checkpoint`'s unit test holds its code.
 #[test]
 fn each_situation_answers_its_one_code() {
     let rows: Vec<Situation> = [
         changed_files(),
+        missing_guards(),
         taken_names(),
         argument_mistakes(),
         caps_and_modes(),

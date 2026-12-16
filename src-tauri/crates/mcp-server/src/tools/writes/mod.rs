@@ -30,6 +30,7 @@ mod slug_refusal;
 mod vault_view;
 mod write_aftermath;
 mod write_gates;
+mod write_guard;
 
 pub use absorb_document::call as absorb_document;
 pub use add_concepts::{call as add_concepts, call_one as add_concept};
@@ -43,3 +44,35 @@ pub use patch_concept::call as patch_concept;
 pub use project_source_selection::connect_consent_root;
 pub use remove_relation::call as remove_relation;
 pub use rename_concept::call as rename_concept;
+
+use crate::arguments::Arguments;
+use crate::error::ToolError;
+use crate::write_checkpoint::UnaskedVault;
+use crate::write_tool::WriteTool;
+
+/// The refusal of a write that replaces text on disk and names no version it read, made before the
+/// consent card so that no person approves a call that cannot run. The handler makes the same check
+/// on the file it finds after the answer.
+pub fn missing_guard(
+    tool: WriteTool,
+    vault: &UnaskedVault,
+    arguments: &Arguments,
+) -> Option<ToolError> {
+    match tool {
+        WriteTool::PatchConcept => patch_concept::missing_guard(vault, arguments),
+        WriteTool::DeleteConcept => delete_concept::missing_guard(vault, arguments),
+        WriteTool::MergeConcepts => merge_concepts::missing_guard(vault, arguments),
+        WriteTool::AddConcept
+        | WriteTool::AddConcepts
+        | WriteTool::AddRelation
+        | WriteTool::AddRelations
+        | WriteTool::RemoveRelation
+        | WriteTool::RenameConcept
+        | WriteTool::AbsorbDocument
+        | WriteTool::ConnectProjectSource
+        | WriteTool::DisconnectProjectSource
+        | WriteTool::FinalizeProjectMeaning => None,
+        #[cfg(feature = "test-hooks")]
+        WriteTool::TestWrite => None,
+    }
+}

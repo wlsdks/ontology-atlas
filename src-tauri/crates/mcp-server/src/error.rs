@@ -13,10 +13,10 @@ use serde::Serialize;
 use thiserror::Error;
 
 pub use details::{
-    AllowedValueDetails, CompactUnavailableDetails, LargeResponseDetails, MissingNodeDetails,
-    NameClashDetails, ProfileMissingDetails, ProfileNotFoundDetails, ProfileRequiredDetails,
-    ReceivedValue, RetiredToolDetails, UnknownArgumentDetails, UnknownField, UnknownFieldDetails,
-    UnknownToolDetails,
+    AllowedValueDetails, CompactUnavailableDetails, CurrentDetails, CurrentText,
+    LargeResponseDetails, MissingNodeDetails, NameClashDetails, ProfileMissingDetails,
+    ProfileNotFoundDetails, ProfileRequiredDetails, ReceivedValue, RetiredToolDetails,
+    UnknownArgumentDetails, UnknownField, UnknownFieldDetails, UnknownToolDetails,
 };
 
 /// The `errorCode` values an agent reads, one per meaning of a failure. A code may be added; a
@@ -35,6 +35,8 @@ pub enum ErrorCode {
     AlreadyExists,
     /// The file is not what the caller or the call itself read.
     VaultConflict,
+    /// A write that replaces text on disk named no version it had read.
+    GuardRequired,
     /// A title, a body or a `why` over its cap.
     TooLarge,
     /// The server runs read-only, whatever the write carries.
@@ -63,6 +65,7 @@ enum Details {
     LargeResponse(LargeResponseDetails),
     CompactUnavailable(CompactUnavailableDetails),
     NameClash(NameClashDetails),
+    Current(CurrentDetails),
     UnknownFields(UnknownFieldDetails),
 }
 
@@ -118,6 +121,16 @@ impl ToolError {
             error: &self.message,
             error_code: self.code,
             details: self.details.as_deref(),
+        }
+    }
+
+    /// What the text of a failed call says after the message: the file a refused write must be made
+    /// from. A host that shows an agent only the text of a failure would otherwise hide it and leave
+    /// a message that hands out a revision with nothing read.
+    pub fn shown_beside_message(&self) -> Option<String> {
+        match self.details.as_deref() {
+            Some(Details::Current(current)) => answer_format::json::to_string(current).ok(),
+            _ => None,
         }
     }
 
@@ -207,6 +220,7 @@ mod tests {
             ErrorCode::NotFound,
             ErrorCode::AlreadyExists,
             ErrorCode::VaultConflict,
+            ErrorCode::GuardRequired,
             ErrorCode::TooLarge,
             ErrorCode::ReadOnly,
             ErrorCode::ArchitectureProfileNotFound,
@@ -227,6 +241,7 @@ mod tests {
                 "\"not_found\"",
                 "\"already_exists\"",
                 "\"vault_conflict\"",
+                "\"guard_required\"",
                 "\"too_large\"",
                 "\"read_only\"",
                 "\"architecture_profile_not_found\"",

@@ -4,5 +4,5 @@
 {"$":"write-file","path":"elements/con.md","text":"---\nuid: 5c0a0000-0000-4000-8000-000000000002\nslug: elements/con\nkind: element\ntitle: Con\ndomain: domains/order\n---\n\nAnother one.\n"}
 {"id":1,"method":"tools/call","params":{"name":"rename_concept","arguments":{"oldSlug":"capabilities/cart","newSlug":"capabilities/basket","confirm":true}}}
 {"id":2,"method":"tools/call","params":{"name":"rename_concept","arguments":{"oldSlug":"elements/aux","newSlug":"elements/port","confirm":true}}}
-{"id":3,"method":"tools/call","params":{"name":"delete_concept","arguments":{"slug":"elements/con","confirm":true}}}
+{"id":3,"method":"tools/call","params":{"name":"delete_concept","arguments":{"slug":"elements/con","confirm":true,"expected_revision":"$REVISION(elements/con.md)"}}}
 {"id":4,"method":"tools/call","params":{"name":"get_concepts","arguments":{"slugs":["elements/port"],"body":"full"}}}

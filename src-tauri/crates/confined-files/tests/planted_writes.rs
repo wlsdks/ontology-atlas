@@ -488,6 +488,60 @@ fn each_entry_is_rechecked_right_before_it_applies_and_earlier_writes_roll_back(
     );
 }
 
+/// The last moment a person can save before the file is replaced: the entry was just found to hold
+/// what the plan was made from. The edit is kept for a write, a delete and a create alike.
+#[test]
+fn an_edit_after_the_entrys_check_is_compared_with_what_the_plan_was_made_from() {
+    let (_directory, root) = vault();
+    let path = root.path().join("a.md");
+    let edit = |_: usize| fs::write(&path, "a person's edit").expect("edit");
+    let apply = |entry: PlanEntry| {
+        apply_all_or_nothing(
+            vec![entry],
+            &ApplyOptions {
+                after_check: Some(&edit),
+                ..options()
+            },
+        )
+    };
+    let entries = [
+        (
+            Some("read"),
+            PlanEntry::write(target(&root, "a"), "planned".to_string())
+                .expecting_text("read".to_string()),
+        ),
+        (
+            Some("read"),
+            PlanEntry::delete(target(&root, "a")).expecting_text("read".to_string()),
+        ),
+        (
+            None,
+            PlanEntry::write(target(&root, "a"), "planned".to_string()).expecting_absent(),
+        ),
+    ];
+    for (held, entry) in entries {
+        match held {
+            Some(text) => fs::write(&path, text).expect("seed"),
+            None => fs::remove_file(&path).expect("absent"),
+        }
+        let operation = entry.operation.clone();
+        let error = apply(entry).expect_err("the edit landed first");
+        let WriteError::RolledBack { cause } = &error else {
+            panic!("{operation:?}: {error}");
+        };
+        let named = match held {
+            Some(_) => matches!(**cause, WriteError::ChangedOnDisk(_)),
+            None => matches!(**cause, WriteError::Appeared(_)),
+        };
+        assert!(named, "{operation:?}: {cause:?}");
+        assert_eq!(
+            fs::read_to_string(&path).expect("kept"),
+            "a person's edit",
+            "{operation:?}"
+        );
+    }
+}
+
 /// There is no journal: a process killed in the middle of a batch leaves the files written so far.
 /// While the process lives, an I/O error at step 10 is undone, and when one of the undone files was
 /// edited by someone since, the answer says the vault is inconsistent and names that file, not

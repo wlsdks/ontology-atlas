@@ -12,9 +12,10 @@ a request, then `src/dispatch.rs` for the checks every call passes.
 | `src/protocol/` | One session: the reader thread, the worker that answers in order, cancellation, the `initialize` / `ping` / `tools/list` / `tools/call` methods, request ids, and the lines written back |
 | `src/dispatch.rs` | `tools/call`: read-only refusal, unknown and malformed arguments, the handler, a handler that panics, `CallContext` (what a handler may ask of its call, including a question to the client) |
 | `src/tools.rs`, `src/tools/` | One file per read tool, and the shared parts of the reads. `call` names every read tool; `write_handler` names every `WriteTool` with no catch-all |
-| `src/tools/writes/` | One file per write tool, and what they share: the vault as a write reads it (`vault_view`), the refusals every writer makes (`write_gates`, `slug_refusal`, `object_checks`, `size_caps`), the one patch path (`patch_document`), the answer parts (`write_aftermath`, `answer_fields`, `referrer_rewrites`) |
+| `src/tools/writes/` | One file per write tool, and what they share: the vault as a write reads it (`vault_view`), the refusals every writer makes (`write_gates`, `slug_refusal`, `object_checks`, `size_caps`), the guard a write that replaces text must send and its refusals (`write_guard`), the one patch path (`patch_document`), the answer parts (`write_aftermath`, `answer_fields`, `referrer_rewrites`) |
 | `src/write_tool.rs` | `WriteTool`, the closed list of tools that change a vault; a unit test holds it equal to the generated surface |
 | `src/write_checkpoint.rs` | `Permit`: read-only mode, then (unless a preview) consent and the session's write lock, then the vault and the all-or-nothing apply. A write handler is a function of a permit, and `clippy.toml` refuses a write made around it |
+| `src/revision.rs` | `Revision`, the first 16 hexadecimal digits of the SHA-256 of a file's bytes: what `expected_revision` is compared with |
 | `src/served_versions.rs` | The version (time and SHA-256) of each file the session last gave a time for or wrote, so an `expected_mtime` it gave is checked against those bytes: an edit inside the clock's grain keeps the time |
 | `src/consent/` | The question a person is asked before a write (`elicitation/create`): its text per tool, the answer read, and every refusal in words |
 | `src/audit/` | What a finished write adds to `.ontology-atlas/activity.jsonl` and `map-analysis.jsonl`, through `confined-files`' `VaultSidecar` |
@@ -23,7 +24,7 @@ a request, then `src/dispatch.rs` for the checks every call passes.
 | `src/error.rs` | `ToolError` and `ErrorCode`: the code is chosen where the failure is made, never read from its message |
 | `src/surface.rs` + `surface/` | The generated tool list, registry, instructions and guides the program embeds and sends as written |
 | `src/suggestions.rs` | The nearest allowed name for "did you mean" |
-| `tests/` | Each file runs the built program over standard input and output: `protocol_table.rs` (the protocol), `vault_writes.rs` and `write_checkpoint.rs` (writes, consent, audit), `reads_from_the_census.rs`, `surveys_a_repository.rs`, `inspects_architecture.rs`, `validates_without_a_repository_root.rs` (the scanning reads), `reports_meaning_assessment.rs` (the `meaning_assessment` check of `health` and `workspace_brief`), `plan_answers.rs` (every `query_plan` answer, one `.tsv` per case) |
+| `tests/` | Each file runs the built program over standard input and output: `protocol_table.rs` (the protocol), `vault_writes.rs` and `write_checkpoint.rs` (writes, consent, audit), `write_revision.rs` (the guard of a write that replaces text), `reads_from_the_census.rs`, `surveys_a_repository.rs`, `inspects_architecture.rs`, `validates_without_a_repository_root.rs` (the scanning reads), `reports_meaning_assessment.rs` (the `meaning_assessment` check of `health` and `workspace_brief`), `plan_answers.rs` (every `query_plan` answer, one `.tsv` per case) |
 
 The answers of every tool over the corpus are held by the goldens and the declared changes in
 `tests/differential/`; `scripts/mcp/differential/README.md` says how to run and extend them.
