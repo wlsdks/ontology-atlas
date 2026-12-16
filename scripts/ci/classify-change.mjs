@@ -985,6 +985,23 @@ export function gatesUseCargo(commands) {
   return compilesRust(own) || own.some((command) => CARGO_METADATA_GATES.includes(command));
 }
 
+/** Gates whose Node tests lay the Flat map out through the layout program. */
+export const LAYOUT_PROGRAM_GATES = Object.freeze(['pnpm test:desktop:check']);
+
+/**
+ * The lanes that start the layout program, which one job builds for the whole run. A planned
+ * measurement counts as soon as any measurement lays the map out: `--changed` picks its files later.
+ */
+export function lanesNeedingLayoutProgram(plan) {
+  const { gates, unit, perf } = plan.lanes;
+  const gateCommands = plan.full ? FULL_LANE_COMMANDS.gates : gates.commands;
+  return {
+    gates: gates.run && gateCommands.some((command) => LAYOUT_PROGRAM_GATES.includes(command)),
+    unit: unit.needsLayoutProgram,
+    perf: perf.mode !== 'skip' && readTestReach().testsReaching([LAYOUT_PROGRAM_CLIENT]).perf.length > 0,
+  };
+}
+
 export function needsMcpProgram(plan) {
   const { gates, unit, mcp } = plan.lanes;
   return (gates.run && gates.needsMcp) || (unit.mode !== 'skip' && unit.needsMcp) || mcp.mode !== 'skip';
@@ -1002,6 +1019,7 @@ function emit(plan, base = null) {
   }
   const output = process.env.GITHUB_OUTPUT;
   if (!output) return;
+  const layout = lanesNeedingLayoutProgram(plan);
   const values = {
     plan: encodeLanePlan(plan),
     // Whether any lane starts the MCP program, which one job builds for the whole run.
@@ -1014,8 +1032,11 @@ function emit(plan, base = null) {
     program_size: programSizePlanned(plan),
     unit: unit.mode,
     unit_needs_mcp: unit.needsMcp,
-    // Whether the unit lane lays the Flat map out, so the `Layout program` job builds it.
-    unit_needs_layout_program: unit.needsLayoutProgram,
+    // Whether any lane lays the Flat map out, so the `Layout program` job builds it, and which.
+    layout_program: layout.gates || layout.unit || layout.perf,
+    gates_needs_layout_program: layout.gates,
+    unit_needs_layout_program: layout.unit,
+    perf_needs_layout_program: layout.perf,
     unit_sharded: unitUsesAllShards(unit),
     // The exact commit every lane compares with, so a lane never re-reads a moved branch.
     base: base && /^[a-f0-9]{40}$/.test(base) ? base : '',
