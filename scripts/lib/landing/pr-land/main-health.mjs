@@ -1,5 +1,8 @@
 /** What main's own runs say about its health: its post-merge checks and whole browser runs, never a landing gate. */
 
+import { PLAN_JOB } from '../../../ci/rust-impact.mjs';
+import { neverAcquiredRunner } from './workflow-runs.mjs';
+
 export const MAIN_RUN_CHECKS = [
   {
     workflow: 'e2e.yml',
@@ -33,6 +36,8 @@ export const MAIN_RUN_CHECKS = [
     workflow: 'windows-beta-check.yml',
     events: ['push'],
     name: 'post-merge Windows x64 Beta Check',
+    // On a push every Rust job starts; one its plan leaves idle only refreshes main's Rust cache.
+    planJob: PLAN_JOB,
     red: 'the Rust tests or lint on Windows or macOS are red on main, and a release of that commit is refused until they pass',
     idle: null,
   },
@@ -42,13 +47,32 @@ const MAIN_RUN_STALE_HOURS = 48;
 /** A reader verdict: main's latest browser runs finished, but none of them ran the whole suite. */
 export const NO_FULL_RUN = 'no-full-run';
 
+/**
+ * The jobs of a red run that never ran because no runner took them, when those are all of its red:
+ * the names of the ones with something to check, so `[]` when its plan (`idleJobs`) left each of
+ * them idle. Null when a job that ran failed, or when no job explains the red.
+ *
+ * @param {{ jobs: Array<{ name: string, status: string, conclusion: string | null, runner_name?: string | null, steps?: number }>, idleJobs?: string[] }} input
+ */
+export function unrunJobs({ jobs, idleJobs = [] }) {
+  const red = jobs.filter((job) => job.conclusion !== 'success' && job.conclusion !== 'skipped');
+  if (red.length === 0 || !red.every(neverAcquiredRunner)) return null;
+  const idle = new Set(idleJobs);
+  return red.map((job) => job.name).filter((name) => !idle.has(name));
+}
+
 export function describeMainRun(check, run, nowMs = Date.now()) {
   if (!run) return null;
   const day = String(run.createdAt ?? '').slice(0, 10);
   if (run.conclusion === NO_FULL_RUN) {
     return `main's latest ${run.examined} browser suite runs did not run the whole suite (newest: ${run.url}), so a red spec would not show here`;
   }
-  if (run.conclusion === 'failure') {
+  if (run.conclusion === 'failure' && run.unrunJobs?.length > 0) {
+    const them = run.unrunJobs.length === 1 ? 'it' : 'them';
+    return `the ${check.name} on main did not run ${run.unrunJobs.join(', ')} on ${day} (${run.url}): no runner took ${them}, so nothing there passed or failed; rerun ${them} with \`gh run rerun ${run.databaseId} --failed\``;
+  }
+  // `unrunJobs` empty: every job no runner took was idle, so each check its plan asked for passed.
+  if (run.conclusion === 'failure' && !Array.isArray(run.unrunJobs)) {
     const specs = Array.isArray(run.failingSpecs) && run.failingSpecs.length > 0
       ? `: ${run.failingSpecs.length > 6 ? `${run.failingSpecs.slice(0, 6).join(', ')} and ${run.failingSpecs.length - 6} more` : run.failingSpecs.join(', ')}`
       : check.wholeBrowserRun ? ', with no failing spec annotated (open the run)' : '';
@@ -85,7 +109,7 @@ export function mainHealthWarnings(deps) {
 
 /** One reader for every check on main, limited to the events whose runs speak for it. */
 function readCheckRun(deps, check) {
-  return deps.gh.readMainRun?.(check.workflow, check.events, { fullBrowser: Boolean(check.wholeBrowserRun) }) ?? null;
+  return deps.gh.readMainRun?.(check.workflow, check.events, { fullBrowser: Boolean(check.wholeBrowserRun), planJob: check.planJob }) ?? null;
 }
 
 /** The red whole browser run on main, for the body of the train being cut. */
