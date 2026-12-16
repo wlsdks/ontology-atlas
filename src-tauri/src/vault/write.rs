@@ -157,13 +157,20 @@ mod windows_checks {
     }
 
     /// Whether `path` is a plain file holding exactly `expected`; nothing there, a link or a
-    /// folder holds nothing.
+    /// folder holds nothing. The entry is opened as itself (`FILE_FLAG_OPEN_REPARSE_POINT`), so a
+    /// link swapped in is never followed and its handle's facts refuse it; a folder opens
+    /// (`FILE_FLAG_BACKUP_SEMANTICS`) and is refused the same way.
     pub(super) fn holds_bytes(path: &Path, expected: &[u8]) -> io::Result<bool> {
-        match std::fs::symlink_metadata(path) {
-            Ok(metadata) if metadata.is_file() => {
-                super::file_holds_bytes(std::fs::File::open(path)?, expected)
-            }
-            Ok(_) => Ok(false),
+        use std::os::windows::fs::OpenOptionsExt;
+        use windows_sys::Win32::Storage::FileSystem::{
+            FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT,
+        };
+        let opened = std::fs::OpenOptions::new()
+            .read(true)
+            .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT | FILE_FLAG_BACKUP_SEMANTICS)
+            .open(path);
+        match opened {
+            Ok(file) => super::file_holds_bytes(file, expected),
             Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(false),
             Err(error) => Err(error),
         }
