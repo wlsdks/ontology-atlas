@@ -1,9 +1,16 @@
 import type { ReviewQueueRow } from '@/entities/docs-vault';
 import type { KnowledgeGraphNode } from '@/entities/knowledge-graph';
+import type { AreaBehindRow, MapCheckRecheck, NamesGoneRow } from '@/features/library-rounds';
 
-/** A person's open decision first, then drift a person confirmed, then code drift, then approvals that could not be read. */
-export const RECHECK_REASONS = ['raised', 'changed-since-review', 'stale', 'unverifiable'] as const;
+/**
+ * A person's open decision first, then drift a person confirmed, then code drift, then approvals that
+ * could not be read, then the two groups only the nightly map check finds.
+ */
+export const RECHECK_REASONS = ['raised', 'changed-since-review', 'stale', 'unverifiable', 'names-gone', 'area-behind'] as const;
 export type RecheckReason = (typeof RECHECK_REASONS)[number];
+
+/** The reasons only the last finished map check lists. */
+export const MAP_CHECK_REASONS: ReadonlySet<RecheckReason> = new Set(['names-gone', 'area-behind']);
 
 export interface RecheckRow {
   reason: RecheckReason;
@@ -17,6 +24,12 @@ export interface RecheckRow {
   /** The cited file whose change made the concept stale. */
   path?: string;
   pathGone?: boolean;
+  /** Files its text names that are gone. */
+  goneFiles?: NamesGoneRow['files'];
+  /** How long after its description its list of concepts changed; `null` when Git does not say. */
+  daysBehind?: AreaBehindRow['daysBehind'];
+  /** The last map check found this and the one before it did not. */
+  isNew?: boolean;
 }
 
 export interface RecheckGroup {
@@ -36,17 +49,21 @@ export interface RecheckInput {
   reviewRows: readonly ReviewQueueRow[];
   /** Only a measured Git walk passes stale paths; any other availability passes an empty map. */
   stalePaths: ReadonlyMap<string, { path: string; gone: boolean }>;
+  /** What the last finished map check found; null where no check belongs, as in the example folder. */
+  mapCheck?: MapCheckRecheck | null;
 }
 
+const newFirst = (a: { isNew?: boolean }, b: { isNew?: boolean }) => Number(b.isNew ?? false) - Number(a.isNew ?? false);
 const nameOf = (node: KnowledgeGraphNode) => node.display ?? node.title;
 
-/** The folder's whole recheck list, O(nodes + rows); each group sorted by name. */
+/** The folder's whole recheck list, O(n log n) over nodes, rows and findings; each group new ones first, then by name. */
 export function buildRecheck(input: RecheckInput): Recheck {
   const nodeBySlug = new Map<string, KnowledgeGraphNode>();
   for (const node of input.nodes) {
     const slug = node.evidenceIds[0];
     if (slug && node.hasOwnDocument !== false && !nodeBySlug.has(slug)) nodeBySlug.set(slug, node);
   }
+  const check = input.mapCheck?.state === 'ready' ? input.mapCheck : null;
   const byReason = new Map<RecheckReason, RecheckRow[]>(RECHECK_REASONS.map((reason) => [reason, []]));
   for (const review of input.reviewRows) {
     const node = nodeBySlug.get(review.slug);
@@ -62,19 +79,28 @@ export function buildRecheck(input: RecheckInput): Recheck {
   for (const node of input.nodes) {
     const stale = input.stalePaths.get(node.id);
     if (!stale) continue;
+    const docSlug = node.hasOwnDocument === false ? null : (node.evidenceIds[0] ?? null);
     byReason.get('stale')!.push({
       reason: 'stale',
       nodeId: node.id,
-      docSlug: node.hasOwnDocument === false ? null : (node.evidenceIds[0] ?? null),
+      docSlug,
       name: nameOf(node),
       path: stale.path,
       pathGone: stale.gone,
+      ...(docSlug !== null && check?.newlyStale.has(docSlug) ? { isNew: true } : {}),
     });
   }
+  /** A concept removed since the check has no document left to recheck, so its finding draws no row. */
+  const addFound = (reason: RecheckReason, conceptId: string, found: Pick<RecheckRow, 'goneFiles' | 'daysBehind' | 'isNew'>) => {
+    const node = nodeBySlug.get(conceptId);
+    if (node) byReason.get(reason)!.push({ reason, nodeId: node.id, docSlug: conceptId, name: nameOf(node), ...found });
+  };
+  for (const row of check?.namesGone ?? []) addFound('names-gone', row.conceptId, { goneFiles: [...row.files].sort(newFirst), isNew: row.isNew });
+  for (const row of check?.areaBehind ?? []) addFound('area-behind', row.conceptId, { daysBehind: row.daysBehind, isNew: row.isNew });
   const groups: RecheckGroup[] = [];
   const seen = new Set<string>();
   for (const reason of RECHECK_REASONS) {
-    const rows = byReason.get(reason)!.sort((a, b) => a.name.localeCompare(b.name));
+    const rows = byReason.get(reason)!.sort((a, b) => newFirst(a, b) || a.name.localeCompare(b.name));
     for (const row of rows) seen.add(row.nodeId ?? `doc:${row.docSlug}`);
     if (rows.length > 0) groups.push({ reason, rows });
   }

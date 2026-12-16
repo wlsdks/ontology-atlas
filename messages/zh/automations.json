@@ -172,8 +172,8 @@
   "recheck": {
     "defaultName": "重新检查代码已变化的概念",
     "facts": {
-      "runs": "编码智能体读取本体及其关联的代码。本体检查会提出一项小的改进；重新检查会逐个重读文档写成后代码有改动的概念。",
-      "writes": "本体检查什么也不改。重新检查会在仍然正确的概念的文档里记下检查时的提交。它提交这些文档并把它们列在运行历史里，在那里按一次即可撤销。"
+      "runs": "编码智能体读取本体及其关联的代码。本体检查会提出一项小的改进；重新检查会逐个重读文档写成后代码有改动的概念。地图检查不使用智能体和 AI，按固定规则把每个概念与你的文件和 Git 对照。",
+      "writes": "本体检查什么也不改。重新检查会在仍然正确的概念的文档里记下检查时的提交。它提交这些文档并把它们列在运行历史里，在那里按一次即可撤销。地图检查不更改任何文档。"
     },
     "sheet": {
       "limit": "每次运行检查的概念数",
@@ -305,9 +305,9 @@
   "mapCheck": {
     "defaultName": "每晚检查地图",
     "outcome": "已检查",
-    "summary": "已对照 {checked, number} 个概念：需要复查 {listed, number} 项，其中新出现 {fresh, number} 项。",
-    "nothingNew": "已对照 {checked, number} 个概念。上次检查之后没有新出现的内容，仍有 {listed, number} 项需要复查。",
-    "nothingFound": "已对照 {checked, number} 个概念。没有需要复查的内容。",
+    "summary": "已对照 {checked, number} 个概念：新出现 {fresh, number} 项需要复查，这次检查共发现 {listed, number} 项。",
+    "nothingNew": "已对照 {checked, number} 个概念。上次检查之后没有新出现的内容，这次检查发现仍有 {listed, number} 项需要复查。",
+    "nothingFound": "已对照 {checked, number} 个概念。这次检查没有发现需要复查的内容。",
     "notDated": "有 {count, number} 个概念无法确定日期，所以没有对照。",
     "noCode": "这个文件夹没有连接代码，所以 Atlas 只对照了每个领域的说明和它的概念列表。",
     "noGit": "这个文件夹不在 Git 仓库里，所以什么都无法对照。",
@@ -320,9 +320,15 @@
     "overTime": "过了 {minutes, number} 分钟仍未完成，已停止，这次检查不计入。没有文档被更改。要重试请按“立即运行”。",
     "failed": {
       "folder": "无法读取文件夹，所以什么都没有检查。请确认文件夹仍在 Atlas 打开它的位置，然后按“立即运行”。",
-      "git": "Git 没有响应（{detail}），所以什么都没有对照，这次检查不计入。请打开 Git 查看它报告的情况，然后按“立即运行”。",
+      "git": "Git 没有响应{hasDetail, select, yes {（{detail}）} other {}}，所以什么都没有对照，这次检查不计入。请打开 Git 查看它报告的情况，然后按“立即运行”。",
       "record": "无法把结果保存到 {file}，所以这次检查不计入。请确认文件夹可以写入，然后按“立即运行”。"
-    }
+    },
+    "newUnknown": "已对照 {checked, number} 个概念，这次检查发现 {listed, number} 项需要复查。上次的结果无法使用，所以 Atlas 无法判断哪些是新出现的。",
+    "manyFound": "已对照 {checked, number} 个概念，这次检查发现 {listed, number} 项需要复查。",
+    "nothingCompared": "没有一个概念能在 Git 中确定日期，所以什么都没有对照。",
+    "outcomeStopped": "已停止",
+    "outcomeNotCompared": "未对照",
+    "unread": "Atlas 无法读取 {file}，所以地图检查的计划不会显示，也不会运行。其他计划不受影响。"
   },
   "organization": {
     "purpose": "自动化替你完成这个文件夹里的一项工作：有事情触发它，它读取记录，并留下一份草稿或一条消息供你确认。",

@@ -4,9 +4,9 @@ import type { AutomationsSearch } from "@/shared/lib/navigation/screen-searches"
 import { useEffect, useMemo, useRef, useState, useTransition, type CSSProperties } from "react";
 
 import { OpenVaultCta } from "@/features/docs-vault-local";
-import { isOntologyRoundKind, type RoundPassEntry, type RoundRecord } from "@/entities/library-round";
+import { isOntologyRoundKind, type MapCheckRun, type MapCheckSchedule, type RoundPassEntry, type RoundRecord, type ScheduleRecord } from "@/entities/library-round";
 import { useLocalVaultState } from "@/entities/vault-session";
-import type { RoundsRunnerValue } from "@/features/library-rounds";
+import type { SchedulesRunnerValue } from "@/features/library-rounds";
 import { isScheduledActive, useAutomationsStage, useScheduledRuns } from "@/features/work-run";
 import { useNavigate } from '@tanstack/react-router';
 import { useHydrated } from "@/shared/lib/render-timing/use-hydrated";
@@ -23,7 +23,7 @@ import { BrandPortrait } from "@/shared/ui/marks/moru/brand-portrait";
 import { PAGE_FRAME_FORM, PAGE_LEDE, PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from "@/shared/ui/tokens/page-frame";
 import { AutomationScheduleRow } from "./AutomationScheduleRow";
 import { AutomationLaneFacts, AutomationListPanel } from "./automation-list-layout";
-import { AutomationHistoryHeading, AutomationRunHistory, AutomationUnrecorded } from "./AutomationRunHistory";
+import { AutomationHistoryHeading, AutomationRunHistory, AutomationUnrecorded, WARNING_INK } from "./AutomationRunHistory";
 import { AUTOMATIONS_RUNNING_ID } from "./AutomationScheduleActions";
 import { AutomationScheduleArtwork } from "./AutomationScheduleArtwork";
 import { ScheduledRunStage } from "./ScheduledRunStage";
@@ -31,20 +31,23 @@ import listStyles from "./automation-list-frame.module.css";
 
 import { AutomationBuilder } from "./AutomationBuilder";
 import { docsVaultAddress } from "@/entities/docs-vault";
-import type { AutomationLane } from "../model/automation-chain";
+import { MAP_CHECK_CHAIN, type AutomationLane } from "../model/automation-chain";
 import { runsNewestFirst } from "../model/run-order";
 import { useVaultFolders } from "../model/use-vault-folders";
 
 const EMPTY_RUNNER_ROUNDS: RoundRecord[] = [];
+const EMPTY_MAP_CHECKS: readonly MapCheckSchedule[] = [];
 const EMPTY_LEDGER: RoundPassEntry[] = [];
+const NO_MAP_CHECK_RUNS: readonly MapCheckRun[] = [];
+const MAP_CHECK_SCHEDULE_PATH = ".ontology-atlas/map-check-schedule.json";
 
 const ARRIVAL_MS = Math.max(springSettleMs(SPRING.surface), MOTION.settle.duration * 1000);
 
-function laneOfRound(round: RoundRecord): AutomationLane {
+function laneOfRound(round: ScheduleRecord): AutomationLane {
   return isOntologyRoundKind(round.kind) ? "ontology" : "documents";
 }
 
-export function AutomationsPage({ runner, search }: { search: AutomationsSearch; runner: RoundsRunnerValue | null }) {
+export function AutomationsPage({ runner, search }: { search: AutomationsSearch; runner: SchedulesRunnerValue | null }) {
   const t = useTranslations("automations");
   const tRounds = useTranslations("library.rounds");
   const locale = useLocale();
@@ -56,14 +59,17 @@ export function AutomationsPage({ runner, search }: { search: AutomationsSearch;
   const lane: AutomationLane = search.kind ?? "ontology";
   const [selectedId, setSelectedId] = useState<string | null | undefined>(undefined);
   /** The builder replaces the list while it is open; `key` starts each opening fresh. */
-  const [builder, setBuilder] = useState<{ round: RoundRecord | null; key: number } | null>(null);
+  const [builder, setBuilder] = useState<{ round: ScheduleRecord | null; key: number; startsOn?: typeof MAP_CHECK_CHAIN } | null>(
+    () => (search.start === "map-check" ? { round: null, key: 1, startsOn: MAP_CHECK_CHAIN } : null));
   const focusNewOnReturn = useRef(false);
   /** A saved automation of the other lane: the page moves to that lane and the row arrives there. */
   const [arrivingOnLane, setArrivingOnLane] = useState<{ lane: AutomationLane; id: string } | null>(null);
   const [lanePending, startLaneTransition] = useTransition();
 
   const allRounds = runner?.rounds ?? EMPTY_RUNNER_ROUNDS;
-  const rounds = useMemo(() => allRounds.filter((round) => laneOfRound(round) === lane), [allRounds, lane]);
+  const mapChecks = runner?.mapCheck.schedules ?? EMPTY_MAP_CHECKS;
+  const allSchedules = useMemo((): readonly ScheduleRecord[] => [...allRounds, ...mapChecks], [allRounds, mapChecks]);
+  const rounds = useMemo(() => allSchedules.filter((round) => laneOfRound(round) === lane), [allSchedules, lane]);
   const requestedRound = search.round;
   const selected = rounds.find((round) => round.id === (selectedId === undefined ? requestedRound : selectedId)) ?? null;
   const history = useLaneHistory(runner, lane, rounds, selected);
@@ -74,24 +80,30 @@ export function AutomationsPage({ runner, search }: { search: AutomationsSearch;
   const landedRunId = search.run;
 
   const selectLane = (nextLane: AutomationLane) => {
-    const { round: _round, ...rest } = search;
+    const { round: _round, start: _start, ...rest } = search;
     startLaneTransition(() => void navigate({ to: "/$locale/automations/", search: { ...rest, kind: nextLane }, resetScroll: false }));
     setSelectedId(undefined);
     setBuilder(null);
   };
 
-  const openBuilder = (round: RoundRecord | null) => setBuilder((current) => ({ round, key: (current?.key ?? 0) + 1 }));
+  const openBuilder = (round: ScheduleRecord | null) => setBuilder((current) => ({ round, key: (current?.key ?? 0) + 1 }));
   const closeBuilder = () => {
     focusNewOnReturn.current = true;
     setBuilder(null);
   };
+  // The address asked for the blocks once: a reload after this shows the schedules.
+  useEffect(() => {
+    if (!search.start) return;
+    const { start: _start, ...rest } = search;
+    void navigate({ to: "/$locale/automations/", search: rest, replace: true, resetScroll: false });
+  }, [navigate, search]);
   useEffect(() => {
     if (builder || !focusNewOnReturn.current) return;
     focusNewOnReturn.current = false;
     newButtonRef.current?.focus({ preventScroll: true });
   }, [builder]);
 
-  const saveFromBuilder = async (round: RoundRecord) => {
+  const saveFromBuilder = async (round: ScheduleRecord) => {
     if (!runner) return false;
     const editing = builder?.round ?? null;
     const ok = editing ? await runner.update(round) : (await runner.save(round)).ok;
@@ -140,6 +152,8 @@ export function AutomationsPage({ runner, search }: { search: AutomationsSearch;
 
   const loading = state === "loading";
   const staged = !loading && empty;
+  const mapCheckUnread = lane === "ontology" && (runner?.mapCheck.storeStatus === "malformed" || runner?.mapCheck.storeStatus === "unavailable")
+    ? t("mapCheck.unread", { file: MAP_CHECK_SCHEDULE_PATH }) : null;
   const broken = state === "malformed" || state === "unavailable";
   const stageCopy = state === "no-vault"
     ? { body: t("openFolderDescription"),
@@ -162,17 +176,17 @@ export function AutomationsPage({ runner, search }: { search: AutomationsSearch;
           data-testid="automations-new" className="atlas-touch-floor atlas-touch-floor-wide">
           <Plus size={ICON_SIZE.sm} aria-hidden />{t("builder.new")}
         </Button> : null} />
-      <div className={cn(PAGE_FRAME_FORM, "relative", (staged || loading) && !building ? PAGE_STAGE_FILL : "flex flex-1 flex-col pt-8 md:pt-10 max-lg:pb-[calc(var(--topology-mobile-bottom-tab-reserve)+var(--page-bottom-breath))]")}>
+      <div className={cn(PAGE_FRAME_FORM, "relative", (staged || loading) && !building ? PAGE_STAGE_FILL : "flex flex-1 flex-col pt-8 md:pt-10 max-lg:pb-[calc(var(--topology-mobile-bottom-tab-reserve)+var(--page-bottom-breath))] lg:pb-[var(--page-bottom-breath)]")}>
         {building && runner ? (
           <section id={`automations-tabpanel-${lane}`} role="tabpanel" aria-labelledby={`automations-tab-${lane}`} className="motion-swap-in flex min-w-0 flex-1 flex-col">
-            <AutomationBuilder key={builder.key} lane={lane} round={builder.round}
+            <AutomationBuilder key={builder.key} lane={lane} round={builder.round} startsOn={builder.startsOn}
               allowedHere={builder.round ? !runner.notAllowedHere.has(builder.round.id) : true}
               agentReady={runner.agentReady} inRepository={runner.inRepository}
               connectors={runner.connectors.filter((connector) => connector.enabled)} folders={folders}
-              existingNames={allRounds.filter((round) => round.id !== builder.round?.id).map((round) => round.name)}
+              existingNames={allSchedules.filter((round) => round.id !== builder.round?.id).map((round) => round.name)}
               running={builder.round !== null && runner.running?.roundId === builder.round.id}
               anyRunning={runner.running !== null}
-              lastFailed={builder.round !== null && lastRunFailed(runner.ledger, builder.round.id)}
+              lastFailed={builder.round !== null && lastRunFailed(runner, builder.round.id)}
               onSave={saveFromBuilder} onClose={closeBuilder}
               onShowHistory={() => {
                 setSelectedId(builder.round?.id ?? null);
@@ -197,7 +211,7 @@ export function AutomationsPage({ runner, search }: { search: AutomationsSearch;
                   title={t("stageTitle")}
                   body={stageCopy.body}
                   action={stageCopy.action}
-                  note={state === "ready" || stage.exiting ? (lane === "ontology" ? t("stageNote") : t(`${lane}.facts.writes.body`)) : undefined} />
+                  note={state === "ready" || stage.exiting ? (mapCheckUnread ? mapCheckUnread : lane === "ontology" ? t("stageNote") : t(`${lane}.facts.writes.body`)) : undefined} />
               </section>
             ) : null}
             {staged && broken ? (
@@ -212,6 +226,7 @@ export function AutomationsPage({ runner, search }: { search: AutomationsSearch;
             {!staged && runner ? (
               <div className={cn("flex min-w-0 flex-1 flex-col gap-6", seen.arrived && "motion-swap-in")}>
                 <p className={`max-w-prose ${PAGE_LEDE}`}>{t("lede")}</p>
+                {mapCheckUnread ? <p role="status" data-testid="map-check-unread" className={cn("break-words text-body", WARNING_INK)}>{mapCheckUnread}</p> : null}
                 {stagedRun ? <ScheduledRunStage key={stagedRun.id} run={stagedRun} /> : null}
                 <section id={`automations-tabpanel-${lane}`} role="tabpanel" aria-labelledby={`automations-tab-${lane}`} className="grid min-w-0 gap-8">
                   <AutomationListPanel title={t(`${lane}.preview.title`)} count={rounds.length}
@@ -228,7 +243,7 @@ export function AutomationsPage({ runner, search }: { search: AutomationsSearch;
                     {lane === "documents" && history.ran ? (
                       <>
                         <AutomationUnrecorded unrecorded={history.unrecorded} />
-                        <RoundsLedger entries={history.entries} locale={locale} titleFor={history.titleFor}
+                        <RoundsLedger entries={history.passes} locale={locale} titleFor={history.titleFor}
                           onOpenPage={(slug) => void navigate(docsVaultAddress({ slug: slug.replace(/\.md$/, "") }))}
                           running={runner.running && (selected ? runner.running.roundId === selected.id : rounds.some((round) => round.id === runner.running?.roundId)) ? runner.running : null}
                           landedRunId={landedRunId}
@@ -240,7 +255,7 @@ export function AutomationsPage({ runner, search }: { search: AutomationsSearch;
                         {selected && "query" in selected && selected.query ? <p className="break-words text-body text-[color:var(--color-text-secondary)]">
                           <span className="text-[color:var(--color-text-tertiary)]">{t("scopeLabel")} · </span>{selected.query}</p> : null}
                         <AutomationUnrecorded unrecorded={history.unrecorded} />
-                        {history.ran || history.unrecorded.length === 0 ? <AutomationRunHistory key={selected?.id ?? ""} entries={history.entries} named={!selected} landedRunId={landedRunId}
+                        {history.ran || history.unrecorded.length === 0 ? <AutomationRunHistory key={selected?.id ?? ""} entries={history.runs} named={!selected} landedRunId={landedRunId}
                           ledger={runner.ledger} onUndoRecheck={runner.undoRecheck} /> : null}
                       </>
                     )}
@@ -260,27 +275,33 @@ export function AutomationsPage({ runner, search }: { search: AutomationsSearch;
   );
 }
 
-function lastRunFailed(ledger: readonly RoundPassEntry[], roundId: string): boolean {
+function lastRunFailed({ ledger, mapCheck }: SchedulesRunnerValue, roundId: string): boolean {
+  const lastCheck = runsNewestFirst(mapCheck.runs.filter((run) => run.roundId === roundId))[0];
+  if (lastCheck) return lastCheck.end.startsWith("failed");
   return runsNewestFirst(ledger.filter((entry) => entry.roundId === roundId && !entry.recheck?.undoOf))[0]?.outcome === "failed";
 }
 
-function useLaneHistory(runner: RoundsRunnerValue | null, lane: AutomationLane, rounds: readonly RoundRecord[], selected: RoundRecord | null) {
+function useLaneHistory(runner: SchedulesRunnerValue | null, lane: AutomationLane, rounds: readonly ScheduleRecord[], selected: ScheduleRecord | null) {
   const vault = useLocalVaultState("manifest");
   const ledger = runner?.ledger ?? EMPTY_LEDGER;
   // An undo line belongs to the run it undid, which shows it; it is not a run of its own.
   const laneEntries = useMemo(() => ledger.filter((entry) => (lane === "ontology") === isOntologyRoundKind(entry.kind) && !entry.recheck?.undoOf), [ledger, lane]);
-  const entries = useMemo(() => selected ? laneEntries.filter((entry) => entry.roundId === selected.id || entry.outcome === "asleep") : laneEntries,
+  const checks = lane === "ontology" ? runner?.mapCheck.runs ?? NO_MAP_CHECK_RUNS : NO_MAP_CHECK_RUNS;
+  const passes = useMemo(() => selected ? laneEntries.filter((entry) => entry.roundId === selected.id || entry.outcome === "asleep") : laneEntries,
     [laneEntries, selected]);
+  const runs = useMemo(() => [...passes, ...(selected ? checks.filter((run) => run.roundId === selected.id) : checks)], [checks, passes, selected]);
   const pageTitles = useMemo(() => new Map((vault.manifest?.docs ?? []).map((doc) => [doc.slug, doc.title])), [vault.manifest]);
   const laneUnrecorded = rounds.flatMap((round) => {
-    const unrecorded = runner?.unrecorded.get(round.id);
+    const heldCheck = runner?.mapCheck.unrecorded.get(round.id);
+    const unrecorded = heldCheck ? { endedAt: heldCheck.run.endedAt, files: heldCheck.files } : runner?.unrecorded.get(round.id);
     return unrecorded ? [{ roundId: round.id, unrecorded }] : [];
   });
-  if (!laneEntries.some((entry) => entry.outcome !== "asleep") && laneUnrecorded.length === 0) return null;
+  if (!laneEntries.some((entry) => entry.outcome !== "asleep") && checks.length === 0 && laneUnrecorded.length === 0) return null;
   const titleFor = (slug: string) => pageTitles.get(slug.replace(/\.md$/, "")) || slug.replace(/^wiki\//, "").replace(/\.md$/, "");
   return {
-    entries,
-    ran: entries.some((entry) => entry.outcome !== "asleep"),
+    passes,
+    runs,
+    ran: runs.some((entry) => entry.outcome !== "asleep"),
     unrecorded: laneUnrecorded.filter((item) => !selected || item.roundId === selected.id).map((item) => item.unrecorded),
     titleFor,
   };

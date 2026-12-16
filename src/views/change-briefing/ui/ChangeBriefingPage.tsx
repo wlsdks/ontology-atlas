@@ -3,6 +3,7 @@ import { useLocale, useTranslations } from 'use-intl';
 import { ArrowLeft, CalendarDays, ChevronLeft, ChevronRight, FolderGit2, RefreshCw, Settings2 } from 'lucide-react';
 import type { VaultDoc } from '@/entities/docs-vault';
 import { useLocalVaultState, useVaultSessionIdentityScope } from '@/entities/vault-session';
+import type { SchedulesRunnerValue } from '@/features/library-rounds';
 import { topologyReturnAddress } from '@/entities/knowledge-graph';
 import { Link } from '@/shared/ui/routing/link';
 import { useHydrated } from '@/shared/lib/render-timing/use-hydrated';
@@ -54,7 +55,7 @@ const PERIODS: BriefingPeriod[] = ['day', 'week', 'month', 'year', 'custom'];
 type BriefingSection = 'prs' | 'commits' | 'files' | 'mixed';
 type Grouping = 'date' | 'release';
 
-export function ChangeBriefingPage() {
+export function ChangeBriefingPage({ runner }: { runner: SchedulesRunnerValue | null }) {
   const t = useTranslations('changeBriefing');
   const git = useTranslations('gitBriefing');
   const review = useTranslations('prBriefing');
@@ -108,7 +109,7 @@ export function ChangeBriefingPage() {
   const fileLimits = useRef(readArrivalMemory<Map<string, number>>('source-briefing:file-limits') ?? new Map<string, number>());
   const [showNarrowFiles, setShowNarrowFiles] = useState(false);
   const docs = useMemo(() => vault.manifest?.docs ?? [], [vault.manifest]);
-  const recheck = useRecheck();
+  const recheck = useRecheck(runner);
   /* With rows to recheck, they own the page and a missing repository follows them as a section. */
   const recheckListed = vault.handle !== null && !recheck.reading && recheck.recheck.total > 0;
   const projects = docs.filter(doc => doc.frontmatter.kind === 'project');

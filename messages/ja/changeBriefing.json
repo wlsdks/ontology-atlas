@@ -25,7 +25,12 @@
     "scheduleCheck": "毎晩の点検を予約",
     "checkFailed": "前回の点検結果を読めませんでした。「自動化」を開いて「今すぐ実行」を押してください。",
     "checkFrom": "{date}の点検結果",
-    "checkPartial": "その点検では概念{count, number}個の日付がわからなかったため、ここでは比べていません。"
+    "checkPartial": "その点検では概念{count, number}個の日付がわからなかったため、ここでは比べていません。",
+    "namesGonePlain": "本文に{path}が出てきますが、このファイルはもうありません",
+    "namesGoneMore": "なくなったファイルがほかに{count, number}件",
+    "areaBehindPlain": "説明を最後に書いたあとに、中の概念の一覧が変わりました",
+    "checkTooMany": "その点検で見つかったものが多すぎるため、ここには最初の分だけを並べ、新しいものの印は付けていません。",
+    "openAutomations": "「自動化」を開く"
   },
   "intro": "mainにマージされたコードの変更を日付・リリースごとにまとめ、マップのどの能力に触れたかを示します。",
   "project": "プロジェクト",

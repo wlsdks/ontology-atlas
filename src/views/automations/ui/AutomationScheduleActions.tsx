@@ -1,7 +1,7 @@
 import { forwardRef, useEffect, useRef, useState } from 'react';
 import { Pause, Pencil, Play, Trash2 } from 'lucide-react';
 import { useTranslations } from 'use-intl';
-import type { RoundRecord } from '@/entities/library-round';
+import type { ScheduleRecord } from '@/entities/library-round';
 import type { RoundsRunnerValue } from '@/features/library-rounds';
 import { Button } from '@/shared/ui';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
@@ -29,7 +29,7 @@ export type ScheduleChange = ReturnType<typeof useScheduleChange>;
 export const AUTOMATIONS_RUNNING_ID = 'automations-running';
 
 export const AutomationScheduleActions = forwardRef<HTMLButtonElement, {
-  round: RoundRecord;
+  round: ScheduleRecord;
   runner: RoundsRunnerValue;
   change: ScheduleChange;
   notAllowedSentenceId: string | null;
@@ -61,7 +61,7 @@ export const AutomationScheduleActions = forwardRef<HTMLButtonElement, {
 });
 
 export function AutomationRemoveConfirm({ round, runner, change, onClose }: {
-  round: RoundRecord;
+  round: ScheduleRecord;
   runner: RoundsRunnerValue;
   change: ScheduleChange;
   onClose: () => void;

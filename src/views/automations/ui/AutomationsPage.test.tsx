@@ -5,8 +5,8 @@ import { IntlProvider } from 'use-intl';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import en from '../../../../messages/en.json';
-import type { RoundPassEntry, RoundRecord } from '@/entities/library-round';
-import type { RoundsRunnerValue } from '@/features/library-rounds';
+import type { RoundPassEntry, RoundRecord, ScheduleRecord } from '@/entities/library-round';
+import type { SchedulesRunnerValue } from '@/features/library-rounds';
 
 import { AutomationsPage } from './AutomationsPage';
 
@@ -25,7 +25,7 @@ vi.mock("@tanstack/react-router", async (importOriginal) => {
   return { ...(await importOriginal<typeof import("@tanstack/react-router")>()), useNavigate: () => navigateRecorder({ push: mocks.push }) };
 });
 
-function runner(overrides: Partial<RoundsRunnerValue> = {}): RoundsRunnerValue {
+function runner(overrides: Partial<SchedulesRunnerValue> = {}): SchedulesRunnerValue {
   return {
     storeStatus: 'ok',
     state: { v: 1, rounds: [] },
@@ -48,6 +48,7 @@ function runner(overrides: Partial<RoundsRunnerValue> = {}): RoundsRunnerValue {
     undoRecheck: vi.fn(async () => null),
     inRepository: true,
     refresh: vi.fn(async () => undefined),
+    mapCheck: { storeStatus: 'missing', schedules: [], runs: [], waiting: new Set(), unrecorded: new Map(), finishedId: null, readFinished: async () => ({ status: 'none' }) },
     ...overrides,
   };
 }
@@ -58,7 +59,7 @@ function pass(overrides: Partial<RoundPassEntry> = {}): RoundPassEntry {
     written: [], refused: [], called: [], agentTurns: 0, summary: '', trigger: 'clock', ...overrides };
 }
 
-function renderPage(value: RoundsRunnerValue | null = runner()) {
+function renderPage(value: SchedulesRunnerValue | null = runner()) {
   return render(
     <IntlProvider locale="en" messages={en}>
       <AutomationsPage search={parseSearch(search)} runner={value} />
@@ -235,7 +236,7 @@ describe('Automations manager', () => {
       cadence: { every: 'hour' }, createdAt: '2026-09-20T08:00:00Z', nextDueAt: '2026-09-21T09:00:00Z', places: [{ kind: 'vault', paths: [] }] };
     let rounds: RoundRecord[] = [review, existing];
     const value = runner({ rounds, state: { v: 1, rounds },
-      save: vi.fn(async (round: RoundRecord) => { rounds = [...rounds, round]; return { ok: true, startedNow: true }; }) });
+      save: vi.fn(async (round: ScheduleRecord) => { rounds = [...rounds, round as RoundRecord]; return { ok: true, startedNow: true }; }) });
     const view = renderPage(value);
 
     fireEvent.click(screen.getByTestId('automations-new'));
