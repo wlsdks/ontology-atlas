@@ -574,7 +574,7 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
     let vault = &call.config().vault_root;
     let mut stored_body = project_body.clone();
     if answers_given && project_body != disk_body {
-        patch_document(
+        let patched = patch_document(
             permit,
             &view,
             &slug,
@@ -588,8 +588,11 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
             .map(body_of)
             .transpose()?
             .unwrap_or_else(|| project_body.clone());
-        // The body is on disk whatever the receipt write does, so it is logged here.
-        leave_audit_line(permit, &slug)?;
+        // The body is on disk whatever the receipt write does, so it is logged here; a body that
+        // writes back as the same bytes was not written and earns no line.
+        if patched.changed {
+            leave_audit_line(permit, &slug)?;
+        }
     }
     if let Some(measured) = &remeasured {
         #[expect(

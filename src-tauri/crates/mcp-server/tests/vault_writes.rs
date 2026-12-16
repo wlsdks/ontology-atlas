@@ -732,6 +732,47 @@ fn a_patch_that_changes_nothing_writes_nothing_and_says_so() {
     }
 }
 
+/// In a `patches` batch a patch that leaves every byte is not written: its row says
+/// `changed: false` with the file's own time, and only the nodes that changed leave a line.
+#[test]
+fn a_batch_writes_and_records_only_the_patches_that_change_something() {
+    let mut vault = Vault::start();
+    let first = vault.call(
+        "patch_concept",
+        r#"{"slug":"notes","frontmatter":{"description":"Held."}}"#,
+    );
+    assert_eq!(first["changed"], true, "{first}");
+    let lines_before = vault_activity(&vault).len();
+    let before = snapshot(vault.folder.path());
+    std::thread::sleep(Duration::from_millis(20));
+    let unchanged = r#"{"patches":[{"slug":"notes","frontmatter":{"description":"Held."}}]}"#;
+    let answer = vault.call("patch_concept", unchanged);
+    assert_eq!(answer["patches"][0]["changed"], false, "{answer}");
+    assert_eq!(answer["patches"][0]["mtime"], first["mtime"], "{answer}");
+    assert_eq!(snapshot(vault.folder.path()), before);
+    let mixed = r#"{"patches":[{"slug":"notes","frontmatter":{"description":"Held."}},{"slug":"other","frontmatter":{"description":"New."}}]}"#;
+    let answer = vault.call("patch_concept", mixed);
+    assert_eq!(answer["patches"][0]["changed"], false, "{answer}");
+    assert_eq!(answer["patches"][0]["mtime"], first["mtime"], "{answer}");
+    assert_eq!(answer["patches"][1]["changed"], true, "{answer}");
+    let added: Vec<String> = vault_activity(&vault)
+        .into_iter()
+        .skip(lines_before)
+        .collect();
+    assert_eq!(added.len(), 1, "{added:?}");
+    assert!(added[0].contains(r#""target":"other""#), "{added:?}");
+}
+
+/// The lines of the vault's activity log.
+fn vault_activity(vault: &Vault) -> Vec<String> {
+    vault
+        .file(".ontology-atlas/activity.jsonl")
+        .unwrap_or_default()
+        .lines()
+        .map(str::to_string)
+        .collect()
+}
+
 /// `why` is one sentence: the schema caps it at 300 characters, and a longer one is refused on its
 /// row before the source file is touched.
 #[test]
