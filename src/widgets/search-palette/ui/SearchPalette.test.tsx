@@ -221,14 +221,22 @@ describe("SearchPalette", () => {
     await waitFor(() => expect(within(row()).getByText("Stack")).toBeInTheDocument());
   });
 
-  it("marks the part of the name that Korean initials matched", async () => {
+  it("marks the part of the name that Korean initials matched, in the answer's rows only", async () => {
+    answering.hold = true;
     answering.canned = { "ㅈㅂㄱㄴ": [{ project: 0, field: "name", source: "name", text: "장바구니 담기" }] };
     const cart = { slug: "cart", name: "장바구니 담기", description: "", tags: [], stack: [], updatedAt: new Date() };
     render(<SearchPalette open onClose={() => {}} projects={[cart as unknown as Project]} onSelect={() => {}} />);
     fireEvent.change(screen.getByRole("textbox", { name: "Project search" }), { target: { value: "ㅈㅂㄱㄴ" } });
 
-    const option = await screen.findByRole("option", { name: /장바구니/ });
-    expect(within(option).getByText("장바구니").tagName).toBe("MARK");
+    // The recent list it was typed over stays until the answer, the same project among it: a row that
+    // answers nothing yet, so it carries no mark.
+    const option = () => screen.getByRole("option", { name: /장바구니/ });
+    expect(option().querySelector("mark")).toBeNull();
+    expect(screen.getByTestId("project-search-list")).not.toHaveAttribute("data-answered-query");
+
+    await act(async () => answering.asked.at(-1)?.answer());
+    expect(screen.getByTestId("project-search-list")).toHaveAttribute("data-answered-query", "ㅈㅂㄱㄴ");
+    expect(within(option()).getByText("장바구니").tagName).toBe("MARK");
   });
 });
 
