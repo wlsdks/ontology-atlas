@@ -874,8 +874,20 @@ mod atomic_write_tests {
         let second = "B".repeat(512 * 1024);
         for _ in 0..8 {
             let (a, b) = tauri::async_runtime::block_on(futures_util::future::join(
-                super::write_vault_text_file(root.clone(), "note.md".into(), first.clone(), None, None),
-                super::write_vault_text_file(root.clone(), "note.md".into(), second.clone(), None, None),
+                super::write_vault_text_file(
+                    root.clone(),
+                    "note.md".into(),
+                    first.clone(),
+                    None,
+                    None,
+                ),
+                super::write_vault_text_file(
+                    root.clone(),
+                    "note.md".into(),
+                    second.clone(),
+                    None,
+                    None,
+                ),
             ));
             a.unwrap();
             b.unwrap();
