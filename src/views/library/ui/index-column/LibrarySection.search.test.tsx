@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { waitFor } from "@/tests/helpers/wait-for";
 import { IntlProvider, useTranslations } from "use-intl";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import enMessages from "../../../../../messages/en.json";
 import { writeLibraryIndexQuery } from "@/shared/lib/preferences/library-preferences";
@@ -19,23 +19,16 @@ vi.mock("@/shared/lib/vault-folder/vault-index/use-vault-index-hits", () => ({
  * opened, captioning with an address that is not the unit's own, and truncating a folder silently.
  */
 
-const reads = vi.hoisted(() => ({ units: vi.fn() }));
-vi.mock("@/shared/lib/library/source-text-client", () => ({ readSourceUnits: reads.units }));
+const client = vi.hoisted(() => ({ search: vi.fn() }));
+vi.mock("@/shared/lib/library/source-text-client", () => ({ searchSourceUnits: client.search, closeSourceSearch: async () => {} }));
 
-const SETTLEMENT: SourceUnit[] = [
-  { anchor: "l1", kind: "line", text: "# Settlement Policy" },
-  { anchor: "l3", kind: "line", text: "## Settlement cycle" },
-  { anchor: "l5", kind: "line", text: "Card payments settle on T+2 business days. Bank transfers settle same day when" },
-  { anchor: "l6", kind: "line", text: "the transfer clears before 15:00 KST, and on the next business day otherwise." },
-];
+/** What the app answers for `NEEDLE` in each fixture file: its first passage, and how many hold it. */
+const NEEDLE = "t+2";
+type Found = { matches: number; unit: SourceUnit };
+const SETTLEMENT: Found = { matches: 1, unit: { anchor: "l5", kind: "line", text: "Card payments settle on T+2 business days. Bank transfers settle same day when" } };
+const FEES: Found = { matches: 1, unit: { anchor: "r2", kind: "row", text: "card_domestic,KR,T+2" } };
 
-const FEES: SourceUnit[] = [
-  { anchor: "r1", kind: "row", text: "method,region,note" },
-  { anchor: "r2", kind: "row", text: "card_domestic,KR,T+2" },
-  { anchor: "r3", kind: "row", text: "bank_transfer,KR,same day" },
-];
-
-type Files = ReadonlyMap<string, SourceUnit[] | Promise<never>>;
+type Files = ReadonlyMap<string, Found | "never read">;
 
 const SOURCES = [
   { path: "sources/fee-schedule.csv", name: "fee-schedule.csv", format: "csv", bytes: 63, mtime: 1, state: "not-compiled", citedBy: [] },
@@ -99,12 +92,18 @@ function Harness({
   );
 }
 
-/** `files` is the folder on disk: a file outside it cannot be read, and a pending one never lands. */
+/** `files` is the folder on disk: a file outside it holds nothing, and one that is never read leaves the search reading. */
 function renderWith({ files, ...props }: Parameters<typeof Harness>[0] & { files: Files }) {
-  reads.units.mockImplementation(async (_root: string, path: string) => {
-    const units = files.get(path);
-    if (!units) throw new Error("No such file or directory (os error 2)");
-    return { units: await units };
+  client.search.mockImplementation(async (
+    { needle, paths }: { needle: string; paths: string[] },
+    onProgress: (landed: { read: number[]; hits: unknown[] }) => void,
+  ) => {
+    const answers = paths.map((path, file) => ({ file, found: files.get(path) }));
+    const read = answers.filter(({ found }) => found !== "never read");
+    const hits = needle === NEEDLE ? read.flatMap(({ file, found }) => (typeof found === "object" ? [{ file, ...found }] : [])) : [];
+    if (read.length === paths.length) return { hits, capped: false };
+    onProgress({ read: read.map(({ file }) => file), hits });
+    return new Promise(() => {});
   });
   return render(
     <IntlProvider locale="en" messages={enMessages} timeZone="UTC">
@@ -118,24 +117,17 @@ const BOTH: Files = new Map([
   ["sources/settlement-policy.txt", SETTLEMENT],
 ]);
 
-let land: Array<() => void> = [];
 /** One file whose read does not land while the case runs, so the reading phase can be held open. */
-const pending = (): Files => new Map<string, SourceUnit[] | Promise<never>>([
+const pending = (): Files => new Map<string, Found | "never read">([
   ["sources/settlement-policy.txt", SETTLEMENT],
-  ["sources/fee-schedule.csv", new Promise<never>((_resolve, reject) => { land.push(() => reject(new Error("released"))); })],
+  ["sources/fee-schedule.csv", "never read"],
 ]);
-
-// Every search on the page shares the same few reads, so a case gives back the one it held.
-afterEach(() => {
-  for (const release of land) release();
-  land = [];
-});
 
 beforeEach(() => {
   // Module memory, so one case's query would otherwise reach the next case's mount.
   writeLibraryIndexQuery("", "");
   index.hits = undefined;
-  reads.units.mockReset();
+  client.search.mockReset();
 });
 
 describe("the wiki list searches inside pages through the app's index", () => {
@@ -158,7 +150,7 @@ describe("the wiki list searches inside pages through the app's index", () => {
     renderWith({ files: new Map([["sources/notes.md", SETTLEMENT]]), sources, segment: "sources" });
     fireEvent.change(screen.getByTestId("library-search"), { target: { value: "quillwort" } });
     await waitFor(() => expect(screen.getByTestId("library-source-sources/notes.md")).toBeInTheDocument());
-    expect(reads.units).not.toHaveBeenCalled();
+    expect(client.search).not.toHaveBeenCalled();
   });
 
   it("matches titles, summaries and tags when there is no index, as on the web", async () => {

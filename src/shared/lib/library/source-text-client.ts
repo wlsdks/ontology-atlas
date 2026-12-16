@@ -1,11 +1,11 @@
-import { invoke, isTauri } from '@tauri-apps/api/core';
+import { Channel, invoke, isTauri } from '@tauri-apps/api/core';
 
 import { codedFailure } from '@/shared/lib/failures/failure-code';
 
 /**
- * The only caller of the `read_source_*` commands (`src-tauri/src/source_text.rs`). Each takes the
- * opened folder's path and the file's path inside it, as the folder walk lists it. A call rejects
- * with a code (`useSourceFailureReason` says it in words), or with `no-runtime` outside the app.
+ * The only caller of the `read_source_*` commands (`src-tauri/src/source_text.rs`) and of the
+ * source search (`src-tauri/src/source_search.rs`). Each takes the opened folder's path and the
+ * path inside it of each file, as the folder walk lists it. A call rejects with a code (`useSourceFailureReason` says it in words), or with `no-runtime` outside the app.
  */
 
 export interface SourceUnit {
@@ -64,7 +64,7 @@ export interface SourceOutline extends SourceRead {
   unreadable: boolean;
 }
 
-async function ask<T>(command: string, args: Record<string, string>): Promise<T> {
+async function ask<T>(command: string, args: Record<string, unknown>): Promise<T> {
   if (!isTauri()) throw codedFailure('no-runtime');
   return invoke<T>(command, args);
 }
@@ -82,4 +82,56 @@ export function readSourcePassage(rootPath: string, relativePath: string, anchor
 /** The file's headings and sheets, without its contents. */
 export function readSourceOutline(rootPath: string, relativePath: string): Promise<SourceOutline> {
   return ask('read_source_outline', { rootPath, relativePath });
+}
+
+/** One searched file that holds the needle. */
+export interface FoundSource {
+  /** The file's place in the paths asked about. */
+  file: number;
+  /** How many of its units hold the needle. */
+  matches: number;
+  /** The first of them, verbatim and whole. */
+  unit: SourceUnit;
+}
+
+/** Files answered while others are still being read; one without a hit holds nothing, or cannot be read. */
+export interface SourceSearchProgress {
+  read: number[];
+  hits: FoundSource[];
+}
+
+/** The whole answer, whatever progress said before it. */
+export interface SourceSearchReply {
+  hits: FoundSource[];
+  /** The files had grown past what one search reads, and the last ones were left out. */
+  capped: boolean;
+}
+
+/**
+ * Higher for each request of this page and of every page this window loaded before it, so a request
+ * an older page sent last never outranks the first of this one.
+ */
+let lastNumber = Date.now();
+const nextNumber = () => {
+  lastNumber += 1;
+  return lastNumber;
+};
+
+/**
+ * Searches the files for a needle already in lower case. The app keeps their text until
+ * `closeSourceSearch`, so a later needle reads only a file that changed; it ends the search before
+ * it, which rejects with `cancelled`.
+ */
+export function searchSourceUnits(
+  { rootPath, needle, paths }: { rootPath: string; needle: string; paths: readonly string[] },
+  onProgress: (landed: SourceSearchProgress) => void,
+): Promise<SourceSearchReply> {
+  // Outside the app there is no bridge to make a channel with; `ask` says so.
+  const progress = isTauri() ? new Channel<SourceSearchProgress>(onProgress) : null;
+  return ask('search_source_units', { rootPath, number: nextNumber(), needle, paths, progress });
+}
+
+/** Drops the text the app kept for this window's search. A search asked for later is not touched. */
+export function closeSourceSearch(): Promise<void> {
+  return ask('close_source_search', { number: nextNumber() });
 }

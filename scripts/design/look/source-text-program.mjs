@@ -1,5 +1,5 @@
-// Answers the app's source-text commands and its map analysis record read in a faked app runtime
-// from the code the app runs: one `site-data serve` process per Node process (a Playwright worker,
+// Answers the app's source-text commands, its source search and its map analysis record read in a
+// faked app runtime from the code the app runs: one `site-data serve` process per Node process (a Playwright worker,
 // a `pnpm ui:look` audit), started on the first question and ended when this process ends. No
 // reader is written here.
 import { spawn } from "node:child_process";
@@ -11,8 +11,9 @@ import { siteDataProgramPath, siteDataRefusal } from "../../packaging/build-site
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 
 /**
- * A native command and its arguments, with the file itself instead of the folder it is in.
- * @typedef {{ command: string, relativePath: string, anchor?: string, mtimeMs: number, content: string | number[] }} SourceTextRequest
+ * A native command and its arguments, with the file itself instead of the folder it is in; the source
+ * search is asked one file at a time.
+ * @typedef {{ command: string, relativePath: string, anchor?: string, needle?: string, mtimeMs: number, content: string | number[] }} SourceTextRequest
  * `ok` is the command's reply and `error` the string it fails with.
  * @typedef {{ ok: unknown } | { error: string }} SourceTextAnswer
  */

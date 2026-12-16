@@ -702,3 +702,12 @@ composed, not declared by the WebView; reverse by keeping slice 5 out of the mer
   validator, has no production caller and is kept as the public spec's reference; (5) seven slice
   4 modules import slice 3's `parse-frontmatter.ts` and three run inside its reader `md-entry.ts`,
   so the frontmatter parser's deletion is the last step of slice 4, not of slice 3.
+- 2026-12-16: slice 2's Library source search moved to Rust. `search_source_units` reads, folds and
+  matches the sources and answers each file's first passage and its count; `use-source-search.ts`
+  keeps the plan, phases and progress and is re-filed `stays`. Over 200 generated files of 20 MiB the
+  first keystroke sent the WebView 38,265,865 bytes of text and now sends 16,194, and no later
+  keystroke matches on the WebView's thread. Held to 44 queries recorded from the hook before it
+  changed (`tests/fixtures/source-search-golden.json`). Rust and V8 lower-case all 1,112,064 Unicode
+  scalar values alike, alone and beside a Greek sigma. WebKit on macOS 26.6 writes a sigma
+  differently only beside 40 private-use characters Apple reserves (U+F870 to U+F8B8), so a search
+  for such a word can now differ there.

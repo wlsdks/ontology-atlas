@@ -4554,6 +4554,7 @@ dependencies = [
  "answer-format",
  "base64 0.22.1",
  "icu_normalizer",
+ "memchr",
  "miniz_oxide",
  "proptest",
  "quick-xml",

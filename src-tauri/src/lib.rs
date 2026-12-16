@@ -47,6 +47,7 @@ mod organization;
 mod project_source;
 mod rfc3339;
 mod secrets;
+mod source_search;
 mod source_text;
 #[allow(unsafe_code)]
 mod system_calls;
@@ -246,6 +247,7 @@ pub fn run() {
         .manage(acp::install::adapter::AdapterFetches::default())
         .manage(AcpSessions::default())
         .manage(open_vault::OpenVaults::default())
+        .manage(source_search::SourceSearches::default())
         // A reload never runs the stage's cleanup, so arming would outlive the drop area.
         .on_page_load(|webview, payload| {
             if payload.event() == tauri::webview::PageLoadEvent::Started {
@@ -256,6 +258,9 @@ pub fn run() {
                 llm::agent_turn::command::end_window(Some(webview.label()));
                 webview
                     .state::<open_vault::OpenVaults>()
+                    .forget_window(webview.label());
+                webview
+                    .state::<source_search::SourceSearches>()
                     .forget_window(webview.label());
             }
         })
@@ -417,6 +422,8 @@ pub fn run() {
             vault::read::read_vault_text_files,
             vault::read::read_vault_text_tail,
             vault::read::read_vault_binary_file,
+            source_search::search_source_units,
+            source_search::close_source_search,
             source_text::read_source_units,
             source_text::read_source_passage,
             source_text::read_source_outline,
@@ -661,6 +668,9 @@ fn on_run_event(app_handle: &tauri::AppHandle, event: RunEvent) {
             audit_read::cancel_owner(Some(&label));
             app_handle
                 .state::<open_vault::OpenVaults>()
+                .forget_window(&label);
+            app_handle
+                .state::<source_search::SourceSearches>()
                 .forget_window(&label);
         }
         RunEvent::WindowEvent {

@@ -80,6 +80,8 @@ const MUST_NOT_BLOCK_THE_MAIN_THREAD: { file: string; fn: string; because: strin
   { file: 'organization/hand.rs', fn: 'organization_add_reading', because: 'reads the organization folder and the sources it cites, then writes three files' },
   { file: 'organization/hand.rs', fn: 'organization_set_target', because: 'reads the organization folder and the sources it cites, then writes three files' },
   { file: 'organization/hand.rs', fn: 'organization_undo_hand_write', because: 'reads and rewrites or removes the files of a hand write' },
+  { file: 'source_search.rs', fn: 'search_source_units', because: 'reads and folds up to 200 sources of 20 MiB in all' },
+  { file: 'source_search.rs', fn: 'close_source_search', because: 'frees up to 64 MiB of kept text' },
   { file: 'source_text.rs', fn: 'read_source_units', because: 'reads and unpacks a source up to 100 MiB' },
   { file: 'source_text.rs', fn: 'read_source_passage', because: 'reads and unpacks a source up to 100 MiB' },
   { file: 'source_text.rs', fn: 'read_source_outline', because: 'reads and unpacks a source up to 100 MiB' },

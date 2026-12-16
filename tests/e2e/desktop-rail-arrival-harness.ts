@@ -16,6 +16,7 @@ import { seedFirstRunSeen } from "./first-run-seed";
 import { dogfoodVaultFiles } from "./map/dogfood-vault-files";
 import { serveSourceText, type SourceTextAnswer, type SourceTextRequest } from "../../scripts/design/look/source-text-program.mjs";
 import { serveFakeLayoutCommand, type FakeLayoutWindow } from "./fake-layout-command";
+import { serveFakeSourceSearch, type FakeSourceSearchWindow } from "./fake-source-search";
 
 /**
  * The faked app runtime: the installed app's native bridge (`window.__TAURI_INTERNALS__`) answered
@@ -73,7 +74,8 @@ import { serveFakeLayoutCommand, type FakeLayoutWindow } from "./fake-layout-com
  *
  * The text of a source: `read_source_units`, `read_source_passage` and `read_source_outline` are
  * answered by the app's own Rust code, through the `site-data serve` program the first such call
- * starts (`scripts/design/look/source-text-program.mjs`). Nothing here reads a source. The map
+ * starts (`scripts/design/look/source-text-program.mjs`), and so is each file a source search
+ * (`search_source_units`, `fake-source-search.ts`) looks in. Nothing here reads a source. The map
  * analysis record (`read_map_analysis_record`) is read by the same program: only a folder without
  * the file is answered here, as `absent`. Without the
  * program, or with one older than its sources, the test fails with the command that builds it.
@@ -309,6 +311,7 @@ export async function installDesktopRailRuntime(
 ): Promise<void> {
   await seedFirstRunSeen(page);
   await serveSourceText(page);
+  await serveFakeSourceSearch(page);
   await serveFakeLayoutCommand(page);
   const served = options.replaceFixture ? { ...extraFiles } : { ...FIXTURE_VAULT, ...extraFiles };
   const proposed = options.proposeSources ? documentsTheWalkProposes(served) : [];
@@ -976,6 +979,19 @@ export async function installDesktopRailRuntime(
               return "ok" in answered ? slow(answered.ok) : Promise.reject(answered.error);
             });
           }
+          case "search_source_units": {
+            if (!target) return gone();
+            return (window as unknown as FakeSourceSearchWindow).__fakeSourceSearch.search(args, (asked) => {
+              const path = relative(asked);
+              return afterHeldReads([path], async () => {
+                if (!hasEntry(target, path)) return Promise.reject("No such file or directory (os error 2)");
+                return slow({ mtimeMs: lastModifiedOf(target, path), content: path in target.files ? target.files[path] : target.binaries[path] });
+              });
+            });
+          }
+          case "close_source_search":
+            (window as unknown as FakeSourceSearchWindow).__fakeSourceSearch.close(args);
+            return slow(null);
           case "open_vault_layout":
             return layOut(args);
           case "read_map_analysis_record": {

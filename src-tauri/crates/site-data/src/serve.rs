@@ -1,5 +1,5 @@
-//! `serve`: the app's three source-text commands and its map analysis record read answered from
-//! bytes the caller holds, so the faked app runtime of the browser tests gives a screen what the app
+//! `serve`: the app's three source-text commands, its source search and its map analysis record read
+//! answered from bytes the caller holds, so the faked app runtime of the browser tests gives a screen what the app
 //! gives it.
 //!
 //! One request per line, named as the app's command and its arguments are, with the file's bytes in
@@ -9,8 +9,12 @@
 //! {"command":"read_source_units","relativePath":"sources/notes.md","mtimeMs":978307200123,"bytes":"IyBGZWVzCg=="}
 //! {"command":"read_source_passage","relativePath":…,"mtimeMs":…,"bytes":…,"anchor":"l3"}
 //! {"command":"read_source_outline","relativePath":…,"mtimeMs":…,"bytes":…}
+//! {"command":"search_source_units","relativePath":…,"mtimeMs":…,"bytes":…,"needle":"fees"}
 //! {"command":"read_map_analysis_record","bytes":…}
 //! ```
+//!
+//! The app searches many files a request; here it is one file a line, answered with its part of the
+//! app's reply (`matches` and `unit`) or `null` when nothing in it matches.
 //!
 //! The record's request carries no path: the app reads one fixed file, and a faked folder without it
 //! is answered `absent` by the caller. Its bytes are the whole file, read at this program's clock;
@@ -27,8 +31,8 @@ use base64::Engine;
 use confined_files::sha256_hex;
 use map_analysis_record::MapAnalysisRecordState;
 use raw_source_text::{
-    read_source_outline, read_source_passage, read_whole_source, reply_for, SourceFile,
-    SourceReply, UnitsError,
+    read_source_outline, read_source_passage, read_whole_source, reply_for, SearchableUnits,
+    SourceFile, SourceReply, Unit, UnitNeedle, UnitsError,
 };
 use serde::{Deserialize, Serialize};
 
@@ -48,6 +52,12 @@ enum Request {
     },
     #[serde(rename = "read_source_outline")]
     Outline(SentFile),
+    #[serde(rename = "search_source_units")]
+    Search {
+        #[serde(flatten)]
+        file: SentFile,
+        needle: String,
+    },
     #[serde(rename = "read_map_analysis_record")]
     MapAnalysisRecord { bytes: String },
 }
@@ -87,6 +97,7 @@ fn answer_line(line: &[u8]) -> serde_json::Result<Vec<u8>> {
             read_source_passage(bytes, extension, &anchor)
         }),
         Ok(Request::Outline(file)) => answer_read(&file, read_source_outline),
+        Ok(Request::Search { file, needle }) => answer_search(&file, &needle),
         Ok(Request::MapAnalysisRecord { bytes }) => answer_map_analysis_record(&bytes),
         Err(error) => malformed(&error),
     }
@@ -110,6 +121,31 @@ fn answer_read<T: Serialize>(
     serde_json::to_vec(&match reply_for(sent, read) {
         Ok(reply) => Answer::Ok(reply),
         Err(refusal) => Answer::<SourceReply<T>>::Error(refusal.to_string()),
+    })
+}
+
+/// What the app's search finds in one file.
+#[derive(Debug, Serialize)]
+struct FoundInFile {
+    matches: usize,
+    unit: Unit,
+}
+
+fn answer_search(file: &SentFile, needle: &str) -> serde_json::Result<Vec<u8>> {
+    let bytes = match STANDARD.decode(&file.bytes) {
+        Ok(bytes) => bytes,
+        Err(error) => return malformed(&error),
+    };
+    serde_json::to_vec(&match SearchableUnits::read(&file.relative_path, &bytes) {
+        Ok(units) => Answer::Ok(
+            units
+                .find(&UnitNeedle::new(needle))
+                .map(|found| FoundInFile {
+                    matches: found.count,
+                    unit: found.first,
+                }),
+        ),
+        Err(error) => Answer::Error(error.to_string()),
     })
 }
 

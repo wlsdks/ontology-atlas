@@ -13,6 +13,7 @@ unit for a screen.
 | `src/whole_source.rs` | `read_whole_source`: every unit at once, refused past 2,097,152 units or 192 MiB of text rather than cut short |
 | `src/source_passage.rs` | `read_source_passage`: the units an anchor names, two either side, and the numbered anchors of headings that repeat when the bare one names none |
 | `src/source_outline.rs` | `read_source_outline`: DOCX headings, Markdown headings by line (frontmatter and fenced code left out), and sheets with their rows |
+| `src/searchable_units.rs` | `SearchableUnits`: one source's units kept for the app's source search, lower-cased once in one buffer with a bit for each capital, so a unit is given back as the file wrote it; `find` answers the first unit that holds a needle and how many do |
 | `src/source_reply.rs` | `SOURCE_MAX_BYTES`, the 100 MiB limit every reader of a source shares; a PDF or another format with no reader is answered at any size. `reply_for`: the reply a screen gets, with the file's hash, time and size, or the coded refusal (`source-file-too-large`, `source-text-too-large`, `source-damaged`); the app's commands and `site-data serve` both answer with it |
 | `src/source_format.rs` | `SourceFormat`: which reader an extension asks for, and whether there is one |
 | `src/unit_window.rs` | `UnitWindow` and the collector that counts every unit and keeps the window, so a hundred-megabyte log costs a pass and not a list |
