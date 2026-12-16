@@ -5,12 +5,13 @@ use confined_files::{ConfinedPath, PlanEntry, WritablePath};
 use vault_document::Document;
 use vault_edit::{
     EditRefusal, FieldPatch, KeyChange, NodeFields, Setting, SourceDocument, SourceRefusal,
-    check_identity_patch, check_node_identity, edit_frontmatter, fill_missing_uid, patched,
-    replace_body, stored_setting,
+    TakenText, check_identity_patch, check_node_identity, fill_missing_uid, patch_frontmatter,
+    patched, replace_body, stored_setting,
 };
 
 use super::expected_mtime::modified_ms;
 use super::node_identity::{SessionUids, identity_refusal};
+use super::removed_file::{numbered, too_much_to_give_back};
 use super::slug_refusal::slug_refusal;
 use super::vault_view::VaultView;
 use crate::error::ToolError;
@@ -19,6 +20,7 @@ use crate::write_checkpoint::Permit;
 
 pub struct Patched {
     pub minted_uid: Option<String>,
+    pub taken: Vec<TakenText>,
     /// Whether the file's bytes changed: a patch that leaves every byte is not written.
     pub changed: bool,
     /// The time the file has now.
@@ -86,6 +88,8 @@ pub struct PlannedPatch {
     entry: PlanEntry,
     file: ConfinedPath,
     pub minted_uid: Option<String>,
+    /// The comments that went with the values the patch replaced.
+    pub taken: Vec<TakenText>,
     /// The patched text is the file's text as read.
     pub unchanged: bool,
     /// The revision of the patched text.
@@ -111,15 +115,25 @@ pub fn plan_patch(
     check_identity_patch(&previous, patch).map_err(|refusal| identity_refusal(&refusal))?;
     let mut next = patched(&previous, patch);
     let minted_uid = mint_identity(view, slug, &previous, &mut next)?;
-    let mut text = edit_frontmatter(
+    let edited = patch_frontmatter(
         &opened.source.raw,
         &key_changes(patch, minted_uid.as_deref()),
     )
-    .map_err(edit_refusal)?;
+    .map_err(|refusal| match refusal {
+        EditRefusal::Unclosed => edit_refusal(refusal),
+        refusal => entry_refusal(slug, &refusal),
+    })?;
+    if let Some(refusal) = too_much_to_give_back(slug, &edited.taken) {
+        return Err(refusal);
+    }
+    let mut text = edited.text;
     if let Some(body) = body {
         text = replace_body(&text, body).map_err(edit_refusal)?;
     }
-    Ok(planned(opened, text, minted_uid))
+    Ok(PlannedPatch {
+        taken: edited.taken,
+        ..planned(opened, text, minted_uid)
+    })
 }
 
 /// The change from `opened` to `text`, the same file with some entries of its keys edited.
@@ -132,9 +146,21 @@ pub fn plan_text(
     let previous = NodeFields::from_frontmatter(opened.source.document.frontmatter());
     let mut next = NodeFields::from_frontmatter(Document::from_text(&text).frontmatter());
     let minted_uid = mint_identity(view, slug, &previous, &mut next)?;
-    let text = edit_frontmatter(&text, &key_changes(&Vec::new(), minted_uid.as_deref()))
-        .map_err(edit_refusal)?;
+    let text = patch_frontmatter(&text, &key_changes(&Vec::new(), minted_uid.as_deref()))
+        .map_err(edit_refusal)?
+        .text;
     Ok(planned(opened, text, minted_uid))
+}
+
+/// What an answer gives back of the comments a patch took out of the file of `slug`: no read shows a
+/// comment as one, so without this nobody would learn that it went.
+pub fn taken_notice(slug: &str, taken: &[TakenText]) -> Option<String> {
+    (!taken.is_empty()).then(|| {
+        format!(
+            "This write took the text below out of {slug}.md with the values it replaced, and the file holds it no more. Tell the human, or keep what still matters in the body.\n{}",
+            numbered(taken)
+        )
+    })
 }
 
 /// Gives a node without a `uid:` one, and refuses one whose identity another file claims.
@@ -162,6 +188,7 @@ fn planned(opened: OpenedNode, text: String, minted_uid: Option<String>) -> Plan
         entry,
         file,
         minted_uid,
+        taken: Vec::new(),
         unchanged,
         revision,
     }
@@ -183,6 +210,7 @@ pub fn apply_patches(permit: &Permit<'_>, planned: Vec<PlanEntry>) -> Result<(),
 pub fn write_patch(permit: &Permit<'_>, planned: PlannedPatch) -> Result<Patched, ToolError> {
     let revision = planned.revision;
     let minted_uid = planned.minted_uid.clone();
+    let taken = planned.taken.clone();
     let changed = !planned.unchanged;
     let (entry, file) = planned.into_parts();
     if changed {
@@ -190,6 +218,7 @@ pub fn write_patch(permit: &Permit<'_>, planned: PlannedPatch) -> Result<Patched
     }
     Ok(Patched {
         minted_uid,
+        taken,
         changed,
         modified_ms: modified_ms(&file),
         revision,

@@ -77,7 +77,8 @@ pub struct RedirectPlan {
     /// Referrers a write tool never edits (agent instruction files, hidden paths): left as they were.
     pub unwritable_referrers: Vec<String>,
     pub rewrites: Vec<Rewrite>,
-    /// The notes about the target in the file it becomes, which go with the references they explain.
+    /// The notes about the target in the file it becomes, which go with the references they explain,
+    /// and the comments that go with a note.
     pub removed_notes: Vec<RemovedNote>,
 }
 
@@ -284,7 +285,14 @@ fn redirect_references(
                         .map(|note| note.text)
                         .collect();
                 }
-                edited.change(key, |text| edit_notes(text, &keep, None))?;
+                let mut taken = Vec::new();
+                edited.change(key, |text| {
+                    let after = edit_notes(text, &keep, None)?;
+                    taken = after.taken;
+                    Ok(after.text)
+                })?;
+                let comments = taken.into_iter().map(|comment| comment.text);
+                edited.removed_notes.extend(comments);
             }
             _ => {}
         }

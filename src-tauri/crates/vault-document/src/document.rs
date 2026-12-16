@@ -218,6 +218,19 @@ impl Document {
             .map(|entry| entry.range.start..entry.value_end)
     }
 
+    /// Every top-level key a reader keeps, as often as it is written, and its
+    /// [`Self::entry_range`]: one pass for a caller that wants them all.
+    pub fn written_entries(&self) -> impl Iterator<Item = (&str, Range<usize>)> {
+        let entries = match &self.layout {
+            Layout::Framed(framed) => framed.entries.as_slice(),
+            _ => &[],
+        };
+        entries
+            .iter()
+            .filter(|entry| entry.kept)
+            .map(|entry| (entry.key.as_str(), entry.range.clone()))
+    }
+
     /// How many times the top-level `key` is written: a reader sees the last one only.
     pub fn times_written(&self, key: &str) -> usize {
         match &self.layout {

@@ -23,6 +23,7 @@ mod referrer_rewrites;
 mod relation_notes;
 mod relation_types;
 mod remove_relation;
+mod removed_file;
 mod rename_concept;
 mod sent_setting;
 mod size_caps;

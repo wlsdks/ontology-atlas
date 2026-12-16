@@ -3,15 +3,16 @@
 
 use answer_format::whitespace::trim;
 use vault_edit::{
-    EditRefusal, HeldNote, Kept, NameResolver, NodeFields, RelationEdit, Setting, SourceDocument,
-    edit_notes, edit_relation, edit_text, exists, notes_about, typed_containment,
+    EditRefusal, HeldNote, Kept, NameResolver, NodeFields, PatchedFrontmatter, RelationEdit,
+    Setting, SourceDocument, edit_notes, edit_relation, edit_text, exists, notes_about,
+    typed_containment,
 };
 
 use super::answer_fields::{Fields, output};
 use super::concept_effect::effect;
 use super::object_checks::{allowed_keys, member, non_blank, plain_object};
 use super::patch_document::{OpenedNode, entry_refusal, plan_text, write_patch};
-use super::relation_notes::{note_to_set, texts_of};
+use super::relation_notes::{comments_notice, note_to_set, texts_of};
 use super::relation_types::{
     containment_notice, key_of, kind_of, relation_type, stored_containment_type,
 };
@@ -26,6 +27,18 @@ use crate::audit::{ActivityContent, ShareMeasure, WriteDone, WriteRecord};
 use crate::error::ToolError;
 use crate::tools::argument_checks::{optional_boolean, required_non_blank_text};
 use crate::write_checkpoint::{Permit, UnaskedVault};
+
+/// The notes of `text` edited, where `text` is `raw` with its relation lists edited. Each comment that
+/// goes is given back with the line it is on in `raw`, the file that was read.
+fn notes_edited_last(
+    raw: &str,
+    text: &str,
+    edit: impl Fn(&str) -> Result<PatchedFrontmatter, EditRefusal>,
+) -> Result<PatchedFrontmatter, EditRefusal> {
+    let text = edit(text)?.text;
+    let taken = edit(raw)?.taken;
+    Ok(PatchedFrontmatter { text, taken })
+}
 
 fn preview_fields(state: PreviewState) -> Fields {
     Fields::new()
@@ -104,11 +117,34 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
         to_kind.as_deref(),
     );
     let present = exists(&fields, key, &canonical_to, &resolver);
-    let rationale = texts_of(&notes_about(
-        &opened.source.document,
-        &canonical_to,
-        &resolver,
-    ));
+    let gone = notes_about(&opened.source.document, &canonical_to, &resolver);
+    let rationale = texts_of(&gone);
+    let raw = &opened.source.raw;
+    let edited = || -> Result<PatchedFrontmatter, EditRefusal> {
+        let keep = |name: &str| {
+            if gone.iter().any(|note| note.name == name) {
+                Kept::Gone
+            } else {
+                Kept::Same
+            }
+        };
+        let text = if key == "domain" {
+            edit_text(raw, "domain", None)
+        } else {
+            let edit = RelationEdit {
+                remove: Some(&canonical_to),
+                add: None,
+            };
+            edit_relation(raw, key, &edit, &resolver)
+        }?;
+        notes_edited_last(raw, &text, |text| edit_notes(text, &keep, None))
+    };
+    let edited = present.then(edited);
+    let taken = match &edited {
+        Some(Ok(edited)) => edited.taken.as_slice(),
+        _ => &[],
+    };
+    let comments = comments_notice(&canonical_from, taken)?;
     let dry_run = !confirm;
     let state = PreviewState::of(
         dry_run,
@@ -138,12 +174,15 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
             .with_text("type", &relation)
             .with_text("key", key)
             .with_some("revision", left)
-            .with_some("notice", joined([notice.clone(), guard.notice()]))
+            .with_some(
+                "notice",
+                joined([notice.clone(), guard.notice(), comments.clone()]),
+            )
             .with_some("removedRationale", rationale.as_deref().map(Setting::text))
             .with_some("postWriteMaintenance", after)
             .prefixed(ok, dry, changed)
     };
-    if !present || !confirm {
+    let Some(edited) = edited.filter(|_| confirm) else {
         // A confirmed removal of an edge that is not there has what it asked for.
         let left = guard
             .answered(revision_of(&opened.source))
@@ -157,28 +196,10 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
                 summary_of(false)
             },
         });
-    }
-    let refused = |refusal: EditRefusal| entry_refusal(&canonical_from, &refusal);
-    let raw = &opened.source.raw;
-    let text = if key == "domain" {
-        edit_text(raw, "domain", None)
-    } else {
-        let edit = RelationEdit {
-            remove: Some(&canonical_to),
-            add: None,
-        };
-        edit_relation(raw, key, &edit, &resolver)
-    }
-    .map_err(refused)?;
-    let gone = notes_about(&opened.source.document, &canonical_to, &resolver);
-    let keep = |name: &str| {
-        if gone.iter().any(|note| note.name == name) {
-            Kept::Gone
-        } else {
-            Kept::Same
-        }
     };
-    let text = edit_notes(&text, &keep, None).map_err(refused)?;
+    let text = edited
+        .map_err(|refusal| entry_refusal(&canonical_from, &refusal))?
+        .text;
     let patched = write_patch(permit, plan_text(&view, &canonical_from, opened, text)?)?;
     let after = post_write_maintenance(permit.context(), std::slice::from_ref(&canonical_from));
     let answer = build(
@@ -361,7 +382,7 @@ impl Edges {
         raw: &str,
         sent_why: Option<&str>,
         resolver: &dyn NameResolver,
-    ) -> Result<String, EditRefusal> {
+    ) -> Result<PatchedFrontmatter, EditRefusal> {
         let (old_key, new_key) = (key_of(&self.old_type), key_of(&self.new_type));
         let new = Some(self.new.as_str());
         let mut text = raw.to_string();
@@ -384,6 +405,15 @@ impl Edges {
                 _ => edit_relation(&text, new_key, &adding, resolver)?,
             };
         }
+        notes_edited_last(raw, &text, |text| self.with_notes_moved(text, sent_why))
+    }
+
+    /// `raw` with the reason of the old edge gone or moved to the new one, or the one sent in its place.
+    fn with_notes_moved(
+        &self,
+        raw: &str,
+        sent_why: Option<&str>,
+    ) -> Result<PatchedFrontmatter, EditRefusal> {
         let name = self
             .place
             .as_ref()
@@ -402,7 +432,7 @@ impl Edges {
                 Kept::Same
             }
         };
-        edit_notes(&text, &keep, sent_why.map(|why| (name, why)))
+        edit_notes(raw, &keep, sent_why.map(|why| (name, why)))
     }
 }
 
@@ -477,6 +507,9 @@ fn replace_relation(
             "why is required and must be nonblank when converting a relation to depends_on ({canonical_from} --{old_type}--> {old} carries no relation note to inherit). One sentence: why does the source depend on the target?"
         )));
     }
+    let edited = edges.written(&opened.source.raw, call.why.as_deref(), &view.references());
+    let taken = edited.as_ref().map_or(&[][..], |edited| &edited.taken);
+    let comments = comments_notice(&canonical_from, taken)?;
     let relation_row = |to: &str, relation: &str| {
         Fields::new()
             .with_text("to", to)
@@ -491,7 +524,10 @@ fn replace_relation(
                 .with("oldRelation", relation_row(old, old_type))
                 .with("newRelation", relation_row(new, new_type))
                 .with_some("revision", left)
-                .with_some("notice", joined([edges.notice.clone(), guard.notice()]))
+                .with_some(
+                    "notice",
+                    joined([edges.notice.clone(), guard.notice(), comments.clone()]),
+                )
                 .with_some(
                     "removedRationale",
                     texts_of(&edges.gone_notes).map(Setting::Text),
@@ -505,9 +541,9 @@ fn replace_relation(
             record: WriteRecord::Nothing,
         });
     }
-    let text = edges
-        .written(&opened.source.raw, call.why.as_deref(), &view.references())
-        .map_err(|refusal| entry_refusal(&canonical_from, &refusal))?;
+    let text = edited
+        .map_err(|refusal| entry_refusal(&canonical_from, &refusal))?
+        .text;
     let patched = write_patch(permit, plan_text(&view, &canonical_from, opened, text)?)?;
     let left = guard.answered(patched.revision);
     let after = post_write_maintenance(permit.context(), std::slice::from_ref(&canonical_from));

@@ -6,7 +6,7 @@ use super::answer_fields::{Fields, output};
 use super::concept_effect::effect;
 use super::object_checks::{member, plain_object};
 use super::patch_batch;
-use super::patch_document::{OpenedNode, plan_patch, write_patch};
+use super::patch_document::{OpenedNode, plan_patch, taken_notice, write_patch};
 use super::sent_setting::Sent;
 use super::size_caps::{Refused, require_replacement_fits, require_title_fits};
 use super::vault_view::VaultView;
@@ -129,7 +129,10 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
             "mintedUid",
             patched.minted_uid.as_deref().map(Setting::text),
         )
-        .with_some("notice", joined([notice, guard.notice()]))
+        .with_some(
+            "notice",
+            joined([notice, guard.notice(), taken_notice(&slug, &patched.taken)]),
+        )
         .with_texts_if_any("findings", findings);
     if !patched.changed {
         return Ok(WriteDone {

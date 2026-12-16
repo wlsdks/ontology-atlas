@@ -15,8 +15,8 @@ mod quoting;
 mod value;
 
 pub use answer_format::key_order::in_object_order;
-pub use block::{ReadBlock, ReadEntry, list_item, read_block};
-pub use block_scalar::is_block_indicator;
+pub use block::{ReadBlock, ReadEntry, is_list_line, list_item, read_block};
+pub use block_scalar::{block_text_end, is_block_indicator};
 pub use diagnostic::{Diagnostic, DiagnosticCode};
 pub use entry_line::entry_parts;
 pub use inline::split_top_level;

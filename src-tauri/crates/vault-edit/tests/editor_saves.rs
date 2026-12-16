@@ -11,7 +11,7 @@
 )]
 
 use vault_edit::{
-    KeyChange, NewNode, Setting, edit_frontmatter, new_file, new_node_fields, replace_body,
+    KeyChange, NewNode, Setting, new_file, new_node_fields, patch_frontmatter, replace_body,
     stored_setting,
 };
 
@@ -272,7 +272,7 @@ fn replayed(case: &Json, inputs: &Json) -> String {
     match case.text("op").expect("a case has an op") {
         "frontmatter" | "relation" => {
             let changes = key_changes(case.get("updates").expect("updates"));
-            edit_frontmatter(input(), &changes).unwrap_or_else(refused)
+            patch_frontmatter(input(), &changes).map_or_else(refused, |patched| patched.text)
         }
         "body" => replace_body(input(), case.text("body").expect("a body")).unwrap_or_else(refused),
         "newNode" => {

@@ -69,6 +69,15 @@ pub enum EditRefusal {
         "{key}: is written twice, and a removal would bring back the value above. Keep one {key}: line, then retry."
     )]
     Repeated { key: String },
+    #[error(
+        "line {line}: {what}, so this patch would erase text that was never read. {instead}, or change {key}: in the file."
+    )]
+    Unread {
+        key: String,
+        line: usize,
+        what: String,
+        instead: String,
+    },
     #[error("the lines of {key}: cannot be changed without another line reading differently.")]
     OtherLinesChange { key: String },
 }

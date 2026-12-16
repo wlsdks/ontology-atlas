@@ -77,6 +77,25 @@ What else changes:
   text, the call is refused, names the file and changes no file.
 - A patch skips a key that has the value already, so the comments in its lines stay. A
   list in another order is another value and needs the guard.
+- `patch_concept` no longer drops the text inside a key that a read does not show. A list
+  or map that holds comments is changed entry by entry: what stays keeps its lines, and
+  what goes takes its own line alone. A comment that still goes (it stood after a replaced
+  value, or its key was removed) is given back whole in `notice`, with the file and the
+  line. A patch that would replace or remove a map member of several lines (a read shows
+  `"|"`), words under a list item, or a list that a read shows as one line of text is
+  refused, names the file and the line, and changes no file. A key without such text is
+  written as before.
+- `delete_concept`, `merge_concepts` and `rename_concept` with `overwrite: true` give back,
+  in `notice`, the text in the removed frontmatter that a read does not show, each line
+  under its number: comments, map members of several lines, words under a list item. The
+  preview says it too. Where that text, or what a patch takes out (all rows of `patches`
+  together), is over 40,000 characters, the call answers `too_large` and changes no file.
+- `rename_concept` with `overwrite: true` says in `notice`, in the preview too, that its
+  answer does not carry the body of the replaced file, which is then only in Git history.
+- `remove_relation`, with or without `replaceWith`, no longer leaves the comment under a
+  removed note as a line of the `|` note above it. The comment goes with the note and is
+  given back in `notice`, with its line, in the preview too. A comment that goes with a
+  note in a merge or a rename is in `warnings`.
 - A refused row of `add_concepts` or `add_relations` says that this row was not written,
   since other rows may have been.
 - A guard in `patches` or `relations` is compared with the file as the call found it, so

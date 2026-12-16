@@ -9,14 +9,15 @@
 
 use confined_files::ConfinedPath;
 use vault_document::FULL_BODY_MAX_CHARS;
-use vault_edit::{Setting, SourceDocument};
+use vault_edit::{Setting, SourceDocument, TakenText};
 
 use super::answer_fields::{Fields, output};
 use super::concept_effect::effect;
 use super::expected_mtime::modified_ms;
 use super::object_checks::{allowed_keys, has_key, member, non_blank, plain_object};
 use super::patch_concept::check_title;
-use super::patch_document::{OpenedNode, apply_patches, plan_patch};
+use super::patch_document::{OpenedNode, apply_patches, plan_patch, taken_notice};
+use super::removed_file::length_given_back;
 use super::sent_setting::Sent;
 use super::size_caps::{Refused, grouped, require_replacement_fits, require_title_fits};
 use super::vault_view::VaultView;
@@ -166,6 +167,29 @@ fn guards_stale(
     ))
 }
 
+/// The refusal of a batch whose patches together take out more text that no read shows than the one
+/// answer they share gives back.
+fn too_much_taken(patches: &[Patch], touched: &[Touched]) -> Option<ToolError> {
+    let length: usize = touched
+        .iter()
+        .map(|row| length_given_back(&row.taken))
+        .sum();
+    if length <= FULL_BODY_MAX_CHARS {
+        return None;
+    }
+    let Concerned { rows, .. } = Concerned::among(patches, |index, _| {
+        touched.get(index).is_some_and(|row| !row.taken.is_empty())
+    })?;
+    Some(ToolError::new(
+        ErrorCode::TooLarge,
+        format!(
+            "{rows} would lose {} characters of comments that a read does not show as comments, and an answer gives back at most {}. Nothing was changed. Send these patches in more than one call.",
+            grouped(length),
+            grouped(FULL_BODY_MAX_CHARS)
+        ),
+    ))
+}
+
 /// The refusals `bodies_unseen` and `guards_missing` make, before anyone is asked. `None` when every patch that needs a
 /// guard has one, or the call is refused for another reason after the question.
 pub(super) fn missing_guard(vault: &UnaskedVault<'_>, arguments: &Arguments) -> Option<ToolError> {
@@ -278,6 +302,7 @@ fn checked_patches(arguments: &Arguments, view: &VaultView<'_>) -> Result<Vec<Pa
 struct Touched {
     file: ConfinedPath,
     minted_uid: Option<String>,
+    taken: Vec<TakenText>,
     changed: bool,
     revision: Revision,
 }
@@ -301,7 +326,14 @@ fn row(patch: &Patch, touched: &Touched) -> Setting {
         )
         .with_some("revision", patch.guard.answered(touched.revision))
         .with_some("mintedUid", minted_uid.map(Setting::text))
-        .with_some("notice", joined([notice, patch.guard.notice()]))
+        .with_some(
+            "notice",
+            joined([
+                notice,
+                patch.guard.notice(),
+                taken_notice(&patch.slug, &touched.taken),
+            ]),
+        )
         .into_setting()
 }
 
@@ -340,6 +372,7 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
             .map_err(|refused| failed_in_batch(&refused, &at(index, patch)))?;
         let revision = plan.revision;
         let minted_uid = plan.minted_uid.clone();
+        let taken = plan.taken.clone();
         let changed = !plan.unchanged;
         let (entry, file) = plan.into_parts();
         if changed {
@@ -348,9 +381,13 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
         touched.push(Touched {
             file,
             minted_uid,
+            taken,
             changed,
             revision,
         });
+    }
+    if let Some(refusal) = too_much_taken(&patches, &touched) {
+        return Err(refusal);
     }
     if !entries.is_empty() {
         apply_patches(permit, entries).map_err(|failed| failed_in_batch(&failed, ""))?;
