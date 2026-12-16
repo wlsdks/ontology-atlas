@@ -36,8 +36,11 @@ export const EXPECTED_DESTRUCTIVE_TOOLS = [
   'rename_concept',
   'remove_relation',
   'absorb_document',
+  'patch_concept',
+  'finalize_project_meaning',
 ];
 export const EXPECTED_IDEMPOTENT_TOOLS = [
+  ...EXPECTED_READ_TOOLS,
   'add_relations',
   'remove_relation',
 ];
