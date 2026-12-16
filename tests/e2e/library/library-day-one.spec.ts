@@ -1,4 +1,5 @@
 import { answerSourceText } from "../answer-source-text";
+import { answerFlatLayouts } from "../fake-layout-command";
 import { expect, test, type Page } from "@playwright/test";
 
 import { seedFirstRunSeen } from "../first-run-seed";
@@ -135,6 +136,7 @@ async function installDesktopBridge(page: Page) {
     { text: { ...DAY_ONE_TEXT }, binary: { ...DAY_ONE_BINARY_BASE64 }, rootPath: VAULT_ROOT, runtimes: NO_RUNTIMES },
   );
   await answerSourceText(page);
+  await answerFlatLayouts(page);
 }
 
 /**

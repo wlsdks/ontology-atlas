@@ -7,14 +7,13 @@ import { isContainmentRelation } from "@/entities/knowledge-graph";
 import { frozenVaultDerivation } from "@/tests/fixtures/map-vault/frozen-vault";
 
 import { buildDialModel } from "../../dial/dial-model";
-import { circularDomainOrder } from "../../dial/order";
-import type { DialLabels, DialModel } from "../../dial/dial-shapes";
+import type { DialLabels, DialModel, Point } from "../../dial/dial-shapes";
 import {
   directRelations, readContainmentTree, rollDirectedDomainFlows, rollDomainDependencies, rollRelatesCapabilityPairs, rollRelatesDomainPairs,
   type TreeInputEdge, type TreeInputNode,
 } from "../../model/containment-tree";
 import { cachedGraphAttention } from "../attention";
-import { layoutFlatGraph } from "../drained-layout.fixture";
+import { directItemId, type FittedLayout, type FlatGraphCluster, type FlatGraphItem } from "../flat-graph-shapes";
 import { admittedNames, FOCUS_CACHE_MAX } from "../names";
 import { resolveFlatGraphTokens } from "../tokens";
 import type { NameInput } from "./placed-name";
@@ -43,6 +42,59 @@ function dogfoodModel(): DialModel {
   });
 }
 
+/**
+ * A placed picture written here rather than laid out, so this measurement needs no layout program:
+ * the project at the origin, the domains round it, each domain's items on a sunflower about it and
+ * each item's elements on a sunflower about the item. It is not the map's picture, but the paint
+ * and name work timed over it is the work the map does. O(concepts).
+ */
+function handPlacedLayout(model: DialModel): FittedLayout {
+  const golden = Math.PI * (3 - Math.sqrt(5));
+  const { capSpacing, elementPitch, hubClearance, orphanPitch } = TOKENS.layout;
+  const sunflower = (centre: Point, pitch: number, k: number, turn: number): Point => {
+    const r = pitch * Math.sqrt(k + 0.5);
+    return { x: centre.x + Math.cos(turn + k * golden) * r, y: centre.y + Math.sin(turn + k * golden) * r };
+  };
+  const itemsOf = (domainId: string): FlatGraphItem[] => {
+    const d = model.domainById.get(domainId)!;
+    const items = d.capabilityIds.map((id) => ({ id, domainId, direct: false, elementIds: model.capabilityById.get(id)?.elementIds ?? [] }));
+    return d.directElementIds.length > 0 ? [...items, { id: directItemId(domainId), domainId, direct: true, elementIds: d.directElementIds }] : items;
+  };
+  const footprintOf = (items: readonly FlatGraphItem[]) => capSpacing * Math.sqrt(items.length + 1) + elementPitch * Math.sqrt(Math.max(1, ...items.map((it) => it.elementIds.length)) + 1);
+  const domains = model.domains.map((d) => ({ id: d.id, items: itemsOf(d.id) }));
+  const widest = Math.max(1, ...domains.map((d) => footprintOf(d.items)));
+  const ring = Math.max(hubClearance + widest, (domains.length * widest) / Math.PI);
+  const positions = new Map<string, Point>();
+  const itemAt = new Map<string, Point>();
+  const extent = { minX: 0, minY: 0, maxX: 0, maxY: 0 };
+  const grow = (at: Point, reach: number) => {
+    extent.minX = Math.min(extent.minX, at.x - reach);
+    extent.minY = Math.min(extent.minY, at.y - reach);
+    extent.maxX = Math.max(extent.maxX, at.x + reach);
+    extent.maxY = Math.max(extent.maxY, at.y + reach);
+  };
+  if (model.projectId !== null) positions.set(model.projectId, { x: 0, y: 0 });
+  const clusters: FlatGraphCluster[] = domains.map(({ id, items }, d) => {
+    const angle = (2 * Math.PI * d) / Math.max(1, domains.length);
+    const centre = { x: Math.cos(angle) * ring, y: Math.sin(angle) * ring };
+    positions.set(id, centre);
+    items.forEach((it, k) => {
+      const at = sunflower(centre, capSpacing, k + 1, angle);
+      itemAt.set(it.id, at);
+      if (!it.direct) positions.set(it.id, at);
+      it.elementIds.forEach((elementId, j) => positions.set(elementId, sunflower(at, elementPitch, j + 1, k)));
+    });
+    const footprint = footprintOf(items);
+    grow(centre, footprint);
+    return { domainId: id, centre, footprint, items };
+  });
+  const orphanIds = model.orphanIds.filter((id) => !positions.has(id));
+  const orphanCentre = { x: 0, y: extent.maxY + orphanPitch * Math.sqrt(orphanIds.length + 1) };
+  orphanIds.forEach((id, k) => positions.set(id, sunflower(orphanCentre, orphanPitch, k, 0)));
+  if (orphanIds.length > 0) grow(orphanCentre, orphanPitch * Math.sqrt(orphanIds.length + 1));
+  return { positions, itemAt, clusters, clusterByDomain: new Map(clusters.map((c) => [c.domainId, c])), orphanIds, extent, compactTitles: false };
+}
+
 function cssValues(): Map<string, string> {
   const values = new Map<string, string>();
   for (const file of ["app/styles/map-graph-tokens.css", "app/styles/tokens.css", "app/styles/base-map-tokens.css"]) {
@@ -59,7 +111,7 @@ const LABELS: DialLabels = {
 };
 const measure = (text: string, font: string) => text.length * (Number(/(\d+(?:\.\d+)?)px/.exec(font)?.[1]) || 12) * 0.6;
 const model = dogfoodModel();
-const layout = layoutFlatGraph(model, circularDomainOrder(model, null).order, TOKENS.layout, null);
+const layout = handPlacedLayout(model);
 const FIT = Math.min(1410 / (layout.extent.maxX - layout.extent.minX), 840 / (layout.extent.maxY - layout.extent.minY));
 /** Element names show from twice the fit. */
 const PITCH = TOKENS.paint.elementNameSpacingPx / (2 * FIT);
@@ -96,7 +148,7 @@ it("admits again when the font changes, and keeps at most the focus cap of atten
     elementLabel: (id: string) => id, staleByDomain: null, agentFocusId: null, discRadius: () => 4, elementSpacingPx: PITCH * scale, hubCaption: null,
     lit: null, focusId: null, selected: false, named: new Set<string>(), reach: null, lines: [],
   };
-  const fresh = layoutFlatGraph(model, circularDomainOrder(model, null).order, TOKENS.layout, null);
+  const fresh = handPlacedLayout(model);
   admissions.count = 0;
   admittedNames({ ...base, layout: fresh, fontFamily: "sans-serif", attentionKey: "rest", openStarId: null });
   admittedNames({ ...base, layout: fresh, fontFamily: "sans-serif", attentionKey: "rest", openStarId: null });

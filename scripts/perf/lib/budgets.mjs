@@ -15,6 +15,7 @@ function format(value, unit) {
   if (value === null || value === undefined || Number.isNaN(value)) return null;
   if (unit === 's') return value.toFixed(2);
   if (unit === 'ms') return value.toFixed(1);
+  if (unit === '%') return value.toFixed(2);
   return value.toFixed(0);
 }
 

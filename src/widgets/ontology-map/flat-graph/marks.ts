@@ -1,6 +1,6 @@
 import { mixOver } from "../dial/ink";
 import type { DialModel, Point } from "../dial/dial-shapes";
-import { byId } from "./seed";
+import { byId } from "./id-order";
 import type { GraphLine } from "./attention";
 import type { FlatGraphLayout, FlatGraphPaintTokens } from "./flat-graph-shapes";
 

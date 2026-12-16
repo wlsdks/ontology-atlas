@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { answerFlatLayouts } from "./fake-layout-command";
 
 import { harnessListClass, harnessReadClass } from "../../src/entities/agent-files/model/harness-read-scope";
 
@@ -534,6 +535,7 @@ export async function installHarnessRuntime(
       projectSlug: HARNESS_PROJECT_SLUG,
     },
   );
+  await answerFlatLayouts(page);
 }
 
 /** Opens the installed-app entry point and mounts the fixture vault through the native picker. */

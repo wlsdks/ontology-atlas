@@ -5,7 +5,7 @@ import type { OntologyMapTokens } from "../../tokens/read-map-tokens";
 import type { OntologyMapEdge, OntologyMapNode } from "../OntologyMap";
 import { clusterBatchShownCount, createClusterFrameStage } from "./topology-cluster-frame-stage";
 import type { RealmRuntimeData } from "../world/realm/topology-realm-runtime";
-import { buildTopologyWorld } from "../world/topology-world";
+import { buildTopologyWorld } from "../world/drained-world.fixture";
 
 describe("clusterBatchShownCount", () => {
   it("lets expand-all reveal every ranked child instead of leaving a remainder chip", () => {

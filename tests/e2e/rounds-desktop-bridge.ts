@@ -1,4 +1,5 @@
 import { answerSourceText } from "./answer-source-text";
+import { answerFlatLayouts } from "./fake-layout-command";
 import type { Page } from "@playwright/test";
 
 import { roundFingerprint, type RoundRecord } from "../../src/entities/library-round/model/round-record";
@@ -266,6 +267,7 @@ export async function installDesktopBridge(
     },
   );
   await answerSourceText(page);
+  await answerFlatLayouts(page);
 }
 
 export async function openDocumentAutomations(page: Page) {

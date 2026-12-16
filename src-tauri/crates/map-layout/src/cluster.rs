@@ -24,6 +24,10 @@ const TITLE_CLEAR_SEPARATIONS: u32 = 6;
 /// Shares of its title's room a member star is spread to, widest first; the first whose settled
 /// star still ends inside the room is taken, so a spread never enlarges its cluster's footprint.
 const STAR_ROOM_SHARES: [f64; 7] = [1.0, 0.9, 0.8, 0.7, 0.6, 0.5, 0.4];
+/// How far past its room, as a share of it, a star scaled to that room still ends inside it. The
+/// scaled star ends a rounding error either side of the room, and the side follows the last bit of
+/// a cosine, which JavaScript engines and `libm` round differently.
+const ROOM_ROUNDING: f64 = 1e-9;
 /// The angle step, in radians, at which a fan looks for the first bearing clear of a title.
 const FAN_STEP: f64 = PI / 90.0;
 
@@ -314,7 +318,8 @@ pub(crate) fn layout_cluster(input: &ClusterInput<'_>, tokens: &LayoutTokens) ->
                 b.r = b.r.max(member_clearance);
             }
             clear_title(&mut relaxed);
-            taken = star_reach(&relaxed, &reach_of) <= room;
+            // The star was just scaled to end at `room`: without the slack, rounding decides this.
+            taken = star_reach(&relaxed, &reach_of) <= room * (1.0 + ROOM_ROUNDING);
             if taken {
                 break;
             }

@@ -8,6 +8,7 @@ import type { FootprintPreference } from "@/shared/lib/preferences/footprint-pre
 import type { MapNavigationSpeed } from "@/shared/lib/preferences/map-navigation-speed-preferences";
 import type { MapArrangement } from "@/shared/lib/preferences/map-view-preferences";
 import type { RefObject } from "react";
+import type { FlatLayoutSource } from "@/shared/lib/open-vault/flat-layout-client";
 import type { DialFrameSummary } from "../../dial/frame/frame";
 import type { DialEvidence, DialLabels, DialMemory } from "../../dial/dial-shapes";
 import type { TopologyMapLensKind } from "../../model/visibility/path-lens";
@@ -17,6 +18,7 @@ import { type TierNameAnchor } from "../../model/dome-view/strata/tier-names";
 import { type TierRevealConfig, type ZoomTier } from "../../model/visibility/tier-visibility";
 import type { ClusterBarLabels } from "../../render/cluster-chips/control-placement";
 import type { HoverAvoidRect } from "../input/topology-pointer-types";
+import type { ArrangeFailure } from "../world/lifecycle/use-topology-world-lifecycle";
 
 import type { OntologyMapProps } from "../OntologyMap";
 
@@ -243,6 +245,10 @@ export interface UseTopologyLoopArgs {
   loadProgress?: { read: number; total: number;
     } | null;
   placingTierRead?: boolean;
+  /** Where the Flat map's positions come from: the app's Rust layout (`askRustForFlatLayout`). */
+  flatLayoutSource: FlatLayoutSource;
+  /** A layout that gave no settled picture, and `null` once one did. */
+  onArrangeFailureChange: (failure: ArrangeFailure | null) => void;
 }
 
 export interface FlatDialState {

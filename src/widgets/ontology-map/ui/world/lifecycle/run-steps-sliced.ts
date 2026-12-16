@@ -1,5 +1,15 @@
 import { yieldToFrame } from "@/shared/lib/scheduling/yield-to-frame";
-import type { LayoutSteps } from "../../../flat-graph/layout";
+
+/**
+ * A computation cut into steps: each bare `yield` is a point where a driver may give the browser a
+ * turn, and a yielded promise is an answer the computation waits for, handed back by the driver.
+ */
+export type LayoutSteps<T> = Generator<void | Promise<unknown>, T, unknown>;
+
+/** Waits for `answer` inside steps: `const reply = yield* awaitStep(source(request))`. */
+export function* awaitStep<T>(answer: Promise<T>): LayoutSteps<T> {
+  return (yield answer) as T;
+}
 
 /** Slice length on the main thread, decision 1 of `docs/specs/2026-11-20-performance-strategy.md`. */
 export const WORLD_SLICE_MS = 8;
@@ -13,8 +23,11 @@ export interface RunStepsOptions {
 
 /**
  * Steps `steps` on the calling thread, the first slice at once, giving the browser a turn whenever a
- * slice has run `budgetMs`. A throw in the first slice reaches the caller, a later one `onError`.
- * Contract: `onDone` runs at most once, and never after the returned cancel.
+ * slice has run `budgetMs`. A step that yields a promise ends its slice; the next slice starts with
+ * the answer, or with the rejection thrown into the steps. A throw in the first slice reaches the
+ * caller, a later one `onError`.
+ * Contract: `onDone` and `onError` each run at most once, and neither after the returned cancel; both
+ * run only when `onDone` itself throws after the first slice, its throw reaching `onError`.
  */
 export function runStepsSliced<T>(
   steps: LayoutSteps<T>,
@@ -23,22 +36,41 @@ export function runStepsSliced<T>(
   { budgetMs = WORLD_SLICE_MS, now = () => performance.now(), yieldNow = yieldToFrame }: RunStepsOptions = {},
 ): () => void {
   let cancelled = false;
-  const slice = (): void => {
+  const fail = (error: unknown): void => {
+    if (!cancelled) onError(error);
+  };
+  const slice = (resume: () => IteratorResult<void | Promise<unknown>, T>): void => {
     if (cancelled) return;
     const start = now();
+    let step = resume();
     for (;;) {
-      const step = steps.next();
       if (step.done) {
         onDone(step.value);
         return;
       }
-      if (now() - start >= budgetMs) {
-        void yieldNow().then(slice).catch(onError);
+      if (step.value !== undefined) {
+        step.value.then(
+          (answer) => sliceLater(() => steps.next(answer)),
+          (error: unknown) => sliceLater(() => steps.throw(error)),
+        );
         return;
       }
+      if (now() - start >= budgetMs) {
+        void yieldNow().then(() => slice(() => steps.next())).catch(fail);
+        return;
+      }
+      step = steps.next();
     }
   };
-  slice();
+  // A slice resumed by an answer runs outside the caller's stack, so its throw goes to `onError`.
+  const sliceLater = (resume: () => IteratorResult<void | Promise<unknown>, T>): void => {
+    try {
+      slice(resume);
+    } catch (error) {
+      fail(error);
+    }
+  };
+  slice(() => steps.next());
   return () => {
     cancelled = true;
   };

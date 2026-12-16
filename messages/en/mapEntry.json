@@ -4,5 +4,7 @@
   "headline": "Understand what your codebase builds, why it is structured that way, and what a change will affect.",
   "lede": "Keep domains, capabilities, code evidence, dependencies and impact in Markdown beside the code, maintained by people and coding agents together.",
   "mapComing": "Loading the map…",
-  "loadingDetail": "Arranging concepts and relations for the map."
+  "loadingDetail": "Arranging concepts and relations for the map.",
+  "arrangeFailed": "The map could not be arranged ({code}). Your files are unchanged.",
+  "arrangeAgain": "Arrange again"
 }

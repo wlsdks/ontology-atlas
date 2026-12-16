@@ -158,6 +158,8 @@ export async function openWorkStatus(page: Page, rows: Row[], activity: Activity
         if (command === "work_status_read") {
           return answer({ status: "ready", root: "/Users/probe/repo", repository: "repo", host: "github.com", baseBranch: "main", worktrees: structuredClone(state.rows) });
         }
+        // This page draws no map; a layout is refused as outside the app, with the client's code.
+        if (command === "open_vault_layout") return Promise.reject("no-runtime");
         return Promise.reject(new Error(`unstubbed native command: ${command}`));
       },
     };

@@ -1264,11 +1264,11 @@ describe("landing: draft, ready_for_review, and the merge group", () => {
       "contents: read",
       "pull-requests: read",
     ]);
-    // Besides the plan, only a lane that waits for the MCP program's artifact reads the run, and only that.
+    // Besides the plan, only a lane that waits for a program another job builds reads the run, and only that.
     const widened = [...checks.matchAll(/^  ([A-Za-z0-9_-]+):\n(?:    .*\n)*?    permissions:\n/gm)].map((match) => match[1]);
-    expect(widened.sort(), "a job other than the plan and the waiting lanes widens the token").toEqual(["gates", "mcp", "plan", "unit"]);
+    expect(widened.sort(), "a job other than the plan and the waiting lanes widens the token").toEqual(["gates", "mcp", "perf", "plan", "unit"]);
     expect(checks.match(/^    permissions:/gm), "a job widens the token where this scan cannot see it").toHaveLength(widened.length);
-    for (const lane of ["gates", "unit", "mcp"]) {
+    for (const lane of ["gates", "unit", "mcp", "perf"]) {
       const lanePermissions = /^    permissions:\n((?:      .*\n?)*)/m.exec(jobHeader(checks, lane))?.[1] ?? "";
       expect(lanePermissions.trim().split("\n").map((line) => line.trim()).sort(), `${lane} reads more than the run`).toEqual(["actions: read", "contents: read"]);
       expect(jobBlock(checks, lane), `${lane} reads the run for nothing`).toContain("node scripts/ci/wait-for-run-artifact.mjs");

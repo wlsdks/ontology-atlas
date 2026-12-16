@@ -4,8 +4,10 @@ import { join } from "node:path";
 import { expect, it } from "vitest";
 
 import { isContainmentRelation } from "@/entities/knowledge-graph";
+import { decodeFlatLayoutReply, encodeFlatLayoutRequest } from "@/shared/lib/open-vault/flat-layout-wire";
 import { frozenVaultDerivation } from "@/tests/fixtures/map-vault/frozen-vault";
 
+import { askLayoutProgramSync } from "../../../../../scripts/design/look/layout-program.mjs";
 import { buildDialModel } from "../../dial/dial-model";
 import { circularDomainOrder } from "../../dial/order";
 import type { DialLabels, DialModel } from "../../dial/dial-shapes";
@@ -15,7 +17,7 @@ import {
 } from "../../model/containment-tree";
 import { cachedGraphAttention } from "../attention";
 import type { FlatGraphLayout } from "../flat-graph-shapes";
-import { layoutFlatGraph } from "../drained-layout.fixture";
+import { fromFlatLayoutReply, toFlatLayoutRequest } from "../flat-layout-request";
 import { admittedNames } from "../names";
 import { domainStarIds } from "../open-star";
 import { resolveFlatGraphTokens } from "../tokens";
@@ -54,7 +56,12 @@ const LABELS: DialLabels = {
 };
 const measure = (text: string, font: string) => text.length * (Number(/(\d+(?:\.\d+)?)px/.exec(font)?.[1]) || 12) * 0.6;
 const model = dogfoodModel();
-const layout = layoutFlatGraph(model, circularDomainOrder(model, null).order, TOKENS.layout, null);
+/** Laid out by the app's Rust code (`site-data layout`), as the map is. */
+const layout: FlatGraphLayout = (() => {
+  const request = toFlatLayoutRequest(model, circularDomainOrder(model, null).order, TOKENS.layout, null, null, 1);
+  const { bytes, ids } = encodeFlatLayoutRequest(request);
+  return fromFlatLayoutReply(decodeFlatLayoutReply(askLayoutProgramSync(bytes), ids), request);
+})();
 /** The zoom that fits the whole graph in a 1410x840 map. */
 const FIT = Math.min(1410 / (layout.extent.maxX - layout.extent.minX), 840 / (layout.extent.maxY - layout.extent.minY));
 /** Element names show from twice the fit: the median element pitch that puts the threshold there. */
