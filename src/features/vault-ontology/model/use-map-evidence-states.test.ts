@@ -227,6 +227,33 @@ describe("useMapEvidenceStates", () => {
     expect(pathsAskedToDate(repository)).toEqual([]);
   });
 
+  it("follows a commit, a checkout back and a code edit made outside Atlas while no vault file changes", async () => {
+    const seen = async (state: string) => {
+      act(() => void window.dispatchEvent(new Event("focus")));
+      await waitFor(() => expect(map.result.current.states.get("capability:list")).toBe(state));
+    };
+    const map = renderHook(() => useMapEvidenceStates({ nodes: NODES, enabled: true }));
+    await waitFor(() => expect(map.result.current.states.get("capability:list")).toBe("current"));
+
+    commit(WALK.map((row) => (row.path === "src/list.ts" ? { ...row, lastChangedAt: "2026-11-20T00:00:00Z" } : row)));
+    await seen("stale");
+    commit(WALK);
+    await seen("current");
+
+    // The code is newer than its document, and only its comments differ until someone edits it.
+    const code = { ...WALK[5]!, lastChangedAt: "2026-11-20T00:00:00Z" };
+    const text = (after: string) => [{ path: "src/list.ts", commit: PAY_COMMIT, before: "export const list = 1;\n", after }];
+    git.texts.mockResolvedValue(text("// why\nexport const list = 1;\n"));
+    commit([{ ...WALK[2]!, lastCommit: PAY_COMMIT }, code, ...WALK.filter((_, at) => at !== 2 && at !== 5)]);
+    act(() => void window.dispatchEvent(new Event("focus")));
+    await waitFor(() => expect(git.texts).toHaveBeenCalledTimes(1));
+    await seen("current");
+
+    repository.stamps.set("src/list.ts", "v2");
+    git.texts.mockResolvedValue(text("export const list = 2;\n"));
+    await seen("stale");
+  });
+
   it("asks once more after a walk for the saves made while it ran", async () => {
     const held: (() => void)[] = [];
     git.since.mockImplementation((root, ask) => new Promise((resolve) => held.push(() => resolve(repository.since(root, ask)))));

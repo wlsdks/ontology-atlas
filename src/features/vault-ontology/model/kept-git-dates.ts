@@ -125,13 +125,15 @@ async function readDates(root: string, folder: FolderDates, ask: PendingAsk): Pr
 function noteOutcome(folder: FolderDates, outcome: string): void {
   const moved = folder.outcome !== undefined && folder.outcome !== outcome;
   folder.outcome = outcome;
-  if (!moved) return;
+  if (moved) announceMove(folder);
+}
+
+function announceMove(folder: FolderDates): void {
   folder.moves += 1;
   for (const listener of moveListeners) listener();
 }
 
 function withRows(held: GitDates, history: string | null, rows: readonly GitDatedRow[]): GitDates {
-  if (rows.length === 0 && history === held.history) return held;
   const stamps = new Map(held.stamps);
   const documents: GitPathLastChange[] = [];
   const code: GitPathLastChange[] = [];
@@ -139,7 +141,13 @@ function withRows(held: GitDates, history: string | null, rows: readonly GitDate
     (document ? documents : code).push(change);
     if (!document) stamps.set(change.path, stamp);
   }
-  return { history, documents: withChanges(held.documents, documents), code: withChanges(held.code, code), stamps };
+  const next = { history, documents: withChanges(held.documents, documents), code: withChanges(held.code, code), stamps };
+  const isHeld =
+    history === held.history &&
+    next.documents === held.documents &&
+    next.code === held.code &&
+    rows.every(({ document, path, stamp }) => document || held.stamps.get(path) === stamp);
+  return isHeld ? held : next;
 }
 
 function withChanges(held: PathDates, changes: readonly GitPathLastChange[]): PathDates {
@@ -165,10 +173,21 @@ function sameChange(held: GitPathLastChange | undefined, change: GitPathLastChan
 /** Screens that show dates of `root`, and what ends the check they share. */
 const checks = new Map<string, { screens: number; stop: () => void }>();
 
+/**
+ * Compares the history and the cited files on disk with what is held, at three short Git runs and no
+ * walk. A cited file lies outside the vault, so the folder watcher never reports it.
+ */
+async function checkAgain(root: string): Promise<void> {
+  const held = folders.get(root)?.kept ?? NO_DATES;
+  const now = await askGitDates(root, [], held.code.keys()).catch(() => null);
+  const folder = folders.get(root);
+  // Another history has announced itself (`noteOutcome`).
+  if (folder && now && now !== held && now.history !== null && now.history === held.history) announceMove(folder);
+}
+
 function startHistoryCheck(root: string): () => void {
   const check = () => {
-    // An ask for no path still compares the history, at three short Git runs and no walk.
-    if (document.visibilityState === 'visible') void askGitDates(root, [], []).catch(() => null);
+    if (document.visibilityState === 'visible') void checkAgain(root);
   };
   window.addEventListener('focus', check);
   document.addEventListener('visibilitychange', check);
@@ -197,8 +216,8 @@ function watchHistory(root: string, listener: () => void): () => void {
 const noFolder = () => () => {};
 
 /**
- * A number that changes when the folder's history moved since its dates were last read: a commit, a
- * checkout, a rebase, also one made outside Atlas. A screen that shows dates asks for them again then.
+ * A number that changes when the folder's history moved or a cited file was written since the dates
+ * were last read: a commit, a checkout, a rebase, an edit in another program. A screen that shows dates asks for them again then.
  */
 export function useGitHistoryMoves(root: string | null): number {
   const subscribe = useCallback((listener: () => void) => (root ? watchHistory(root, listener) : noFolder()), [root]);
