@@ -17,11 +17,12 @@ use std::sync::{Arc, LazyLock, Mutex, PoisonError};
 
 use confined_files::VaultRoot;
 use serde::Serialize;
+use source_scan::place_folder;
 use vault_document::{LoadedDocument, LoadedVault};
 use vault_validation::{KeptHistory, StaleSummary, budget_spent};
 
 use super::history::{MAX_FRESHNESS_SLUGS, valid_slug};
-use super::repo::{find_repo_root, vault_place};
+use super::repo::find_repo_root;
 use super::runner::{hardened_repository, validate_vault_dir};
 use crate::coded_error::coded;
 
@@ -145,6 +146,10 @@ fn judge(
     let Some(repo_root) = find_repo_root(vault_dir)? else {
         return Ok(SummaryFreshnessAnswer::default());
     };
+    // A folder Git cannot name is not checked: the repository's top would be another place.
+    let Ok(placed) = place_folder(&repo_root, vault_dir) else {
+        return Ok(SummaryFreshnessAnswer::default());
+    };
     let root = VaultRoot::open(vault_dir).map_err(|error| error.to_string())?;
     let mut unavailable = Vec::new();
     let mut documents = Vec::new();
@@ -163,7 +168,7 @@ fn judge(
         });
     }
     let repository = hardened_repository(&repo_root);
-    let scope = vault_place(&repo_root, vault_dir);
+    let scope = placed.path;
     let summaries: Vec<&str> = documents.iter().map(LoadedDocument::slug).collect();
     let spent = budget_spent();
     let stop = || superseded() || spent();
@@ -183,7 +188,8 @@ fn judge(
 }
 
 /// Freshness verdicts for the summary notes `slugs` names in the granted vault at `vault_path`.
-/// An ungranted folder fails the call; a vault outside Git answers `checked: false`; a call whose
+/// An ungranted folder fails the call; a vault outside Git, or one Git cannot name (a line break or
+/// a name that is not text), answers `checked: false`; a call whose
 /// `request` is older than the newest for its folder, then or before its next note, fails with
 /// `cancelled`.
 #[tauri::command(async)]

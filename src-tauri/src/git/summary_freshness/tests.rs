@@ -245,6 +245,36 @@ fn a_folder_outside_git_is_not_checked_and_a_note_without_history_is_unavailable
     assert_eq!(answer.unavailable, ["domains/shop"]);
 }
 
+/// A vault folder Git cannot name (here a line break in its name) is not checked: the history
+/// of the note at the repository's top, which a stale note of the same name holds, is not its own.
+#[cfg(unix)]
+#[test]
+fn a_vault_git_cannot_name_is_not_checked_rather_than_judged_by_the_repository_top() {
+    let slug = "domains/sample";
+    let timeline: Vec<Value> = serde_json::from_str(
+        r#"[
+            { "day": 0, "body": "covers alpha", "children": ["capabilities/alpha"] },
+            { "day": 10, "body": "covers alpha", "children": ["capabilities/alpha", "capabilities/beta"] }
+        ]"#,
+    )
+    .unwrap();
+    let root = replayed("summary-freshness-unnameable", slug, "domain", &timeline);
+    let vault = root.join("odd\nname");
+    std::fs::create_dir_all(vault.join("domains")).unwrap();
+    std::fs::write(
+        vault.join(format!("{slug}.md")),
+        note(slug, "domain", "covers alpha", &["capabilities/alpha"]),
+    )
+    .unwrap();
+    let _scope = EnforcedScope::granting(std::slice::from_ref(&vault));
+    let answer = summary_freshness(
+        vault.to_string_lossy().to_string(),
+        vec![slug.to_string()],
+        1,
+    );
+    assert_eq!(answer, Ok(SummaryFreshnessAnswer::default()));
+}
+
 #[test]
 fn a_request_older_than_the_newest_for_its_folder_is_cancelled_and_a_newer_one_supersedes() {
     let newest = NewestRequests::default();
