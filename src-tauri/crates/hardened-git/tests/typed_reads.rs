@@ -492,3 +492,48 @@ mod hostile_config {
         );
     }
 }
+
+/// A `git` whose `log` never ends: it says its own process id and then waits.
+#[cfg(unix)]
+#[test]
+fn a_stopped_read_ends_at_once_kills_its_git_and_starts_no_other() {
+    let base = TempDir::new("typed-stop");
+    let repo = new_repository(&base, "repo");
+    commit_note(&repo);
+    let real = std::env::split_paths(&std::env::var_os("PATH").expect("PATH"))
+        .map(|folder| folder.join("git"))
+        .find(|git| git.is_file())
+        .expect("git");
+    let bin = base.join("bin");
+    std::fs::create_dir(&bin).expect("bin");
+    let started = base.join("started");
+    support::write_stand_in(
+        &bin.join("git"),
+        &format!(
+            "case \" $* \" in *' log '*) echo $$ > '{0}.part'; mv '{0}.part' '{0}'; exec sleep 600;; esac\nexec '{1}' \"$@\"",
+            started.display(),
+            real.display()
+        ),
+    );
+    let search_path = format!("{}:/usr/bin:/bin", bin.display());
+    let log_runs = started.clone();
+    let reader = repository(&repo)
+        .with_search_path(search_path.into())
+        .stopping_when(move || log_runs.exists());
+
+    assert!(!reader.is_stopped());
+    let walk = reader.touch_history(None, &[path("note.md")], 5);
+    assert!(matches!(walk, Err(GitReadError::Run(GitRunError::Stopped))));
+    let process = std::fs::read_to_string(&started).expect("git said its process id");
+    let alive = std::process::Command::new("kill")
+        .args(["-0", process.trim()])
+        .output()
+        .expect("kill runs");
+    assert!(!alive.status.success(), "the git a stop ended is gone");
+
+    assert!(reader.is_stopped());
+    assert!(matches!(
+        reader.head(),
+        Err(GitReadError::Run(GitRunError::Stopped))
+    ));
+}

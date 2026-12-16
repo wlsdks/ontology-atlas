@@ -5,7 +5,9 @@
 //! checked when it was built and goes after `--` or as one argument, never as an option.
 
 use std::ffi::OsString;
+use std::fmt;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::time::Duration;
 
 use crate::repo_path::RepoPath;
@@ -109,11 +111,22 @@ pub struct RepositoryFacts {
     pub shallow: bool,
 }
 
+/// See [`Repository::stopping_when`].
+#[derive(Clone)]
+struct StopCheck(Arc<dyn Fn() -> bool + Send + Sync>);
+
+impl fmt::Debug for StopCheck {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str("StopCheck")
+    }
+}
+
 /// A repository, read through the hardened runner.
 #[derive(Debug, Clone)]
 pub struct Repository {
     folder: PathBuf,
     environment: Option<Vec<(OsString, OsString)>>,
+    stop: Option<StopCheck>,
 }
 
 impl Repository {
@@ -122,7 +135,21 @@ impl Repository {
         Self {
             folder: folder.into(),
             environment: None,
+            stop: None,
         }
+    }
+
+    /// Ends every read once `stop` says yes: a running `git` is killed, no other is started, and
+    /// the read answers [`GitRunError::Stopped`]. `stop` is asked every few milliseconds.
+    #[must_use]
+    pub fn stopping_when(mut self, stop: impl Fn() -> bool + Send + Sync + 'static) -> Self {
+        self.stop = Some(StopCheck(Arc::new(stop)));
+        self
+    }
+
+    /// Whether [`Self::stopping_when`] says to stop, for a caller with work between its reads.
+    pub fn is_stopped(&self) -> bool {
+        self.stop.as_ref().is_some_and(|stop| (stop.0)())
     }
 
     /// Starts every run from this environment instead of the process's own, for a test that must
@@ -166,6 +193,8 @@ impl Repository {
         invocation.max_output = max_output;
         invocation.timeout = Some(timeout);
         invocation.environment = self.environment.clone();
+        let stop = || self.is_stopped();
+        invocation.stop = Some(&stop);
         Ok(run_git(invocation)?)
     }
 
@@ -366,6 +395,8 @@ impl Repository {
         invocation.timeout = Some(READ_TIMEOUT);
         invocation.stdin = Some(input.as_bytes());
         invocation.environment = self.environment.clone();
+        let stop = || self.is_stopped();
+        invocation.stop = Some(&stop);
         let output = run_git(invocation)?;
         if !output.success() {
             return Err(GitReadError::Failed {
@@ -536,6 +567,8 @@ impl Repository {
         invocation.timeout = Some(READ_TIMEOUT);
         invocation.stdin = Some(input.as_bytes());
         invocation.environment = self.environment.clone();
+        let stop = || self.is_stopped();
+        invocation.stop = Some(&stop);
         let output = run_git(invocation)?;
         if output.success() {
             Ok(output.stdout)
