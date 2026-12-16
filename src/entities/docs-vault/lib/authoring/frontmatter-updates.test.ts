@@ -72,6 +72,7 @@ describe('keys at the frontmatter margin', () => {
     '---\ndescription: |\n  Some text.\nlabels:\n  en: Map\n  # ko: later\nkind: k\n---\n\nBody',
     '---\ndescription: |\n  Some text.\nlabels:\n  # later\nkind: k\n---\n\nBody',
     '---\ndescription: This capability does X and\n  continues on the next line.\ntitle: T\n---\n\nBody',
+    '---\ntitle: T\nlabels:\n  en: Map\n- x: y\n---\n\nBody',
   ];
   const changes: Array<[string, string | string[] | null]> = [
     ['title', 'New'],

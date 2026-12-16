@@ -244,6 +244,7 @@ mod tests {
             "---\ndescription: |\n  Some text.\nlabels:\n  en: Map\n  # ko: later\nkind: k\n---\n",
             "---\ndescription: |\n  Some text.\nlabels:\n  # later\nkind: k\n---\n",
             "---\ndescription: This capability does X and\n  continues on the next line.\ntitle: T\n---\n",
+            "---\ntitle: T\nlabels:\n  en: Map\n- x: y\n---\n",
         ];
         let changes = [
             ("title", Setting::text("New")),

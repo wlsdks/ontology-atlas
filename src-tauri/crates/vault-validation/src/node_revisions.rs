@@ -97,16 +97,16 @@ fn split_revision(text: &str) -> (&str, &str) {
     )
 }
 
-fn is_line_break(character: char) -> bool {
-    matches!(character, '\n' | '\r' | '\u{2028}' | '\u{2029}')
-}
-
 /// The members of the first top-level line that reads `key: [a, b]`, with one quote taken off
 /// either end of each. A list written one entry to a line is not read.
 fn inline_members(frontmatter: &str, key: &str) -> Vec<String> {
     let marker = format!("{key}:");
     let mut margin = Margin::default();
-    for line in frontmatter.split(is_line_break) {
+    // Lines end where the vault reader ends them: at `\n`, a `\r` before it not part of the line.
+    for line in frontmatter
+        .split('\n')
+        .map(|line| line.strip_suffix('\r').unwrap_or(line))
+    {
         let Some(rest) = margin
             .top_level(line)
             .and_then(|line| line.strip_prefix(marker.as_str()))
@@ -327,6 +327,16 @@ mod tests {
     fn members_hash(members: &[&str]) -> [u8; 32] {
         let members: Vec<String> = members.iter().map(ToString::to_string).collect();
         membership_hash(&members)
+    }
+
+    #[test]
+    fn the_inline_scan_splits_lines_where_the_reader_does() {
+        for joiner in ["\r", "\u{2028}", "\u{2029}"] {
+            let joined = revision(&format!(
+                "---\ncapabilities: [a]{joiner}contains: [b]\n----\nBody\n"
+            ));
+            assert_eq!(joined.membership, members_hash(&["a"]), "{joiner:?}");
+        }
     }
 
     #[test]

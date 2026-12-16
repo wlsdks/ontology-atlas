@@ -39,9 +39,9 @@ export function applyFrontmatterUpdates(
   // value, dropped with it when it is removed or replaced by a value of its own.
   const topLevel = frontmatterMargin();
   let swallowedIndent: string | null = null;
-  // A key with an empty value also owns the list items written at its own column.
+  // A key whose block is a list also owns the list items written at its own column.
   let swallowsItems = false;
-  for (const line of fmLines) {
+  for (const [index, line] of fmLines.entries()) {
     const indent = /^\s*/.exec(line)?.[0] ?? '';
     const top = topLevel(line);
     const ownItem = swallowsItems && swallowedIndent === indent && top !== null && /^-(\s|$)/.test(top);
@@ -67,7 +67,7 @@ export function applyFrontmatterUpdates(
     const value = updates[key];
     const opensBlock = entry.value === '' || /^[|>](?:[1-9][-+]?|[-+][1-9]?)?$/.test(entry.value);
     if (value === null || opensBlock) swallowedIndent = indent;
-    swallowsItems = swallowedIndent !== null && entry.value === '';
+    swallowsItems = swallowedIndent !== null && entry.value === '' && opensList(fmLines, index + 1, indent.length);
     if (value === null) continue;
     nextLines.push(`${indent}${serializeKey(key)}: ${serializeFrontmatterValue(value)}`);
   }
@@ -84,6 +84,12 @@ export function applyFrontmatterUpdates(
     `---\n${nextLines.join('\n')}\n---\n\n${body}`,
     shape,
   );
+}
+
+/** Whether the first line under a key indented `indent` deep, blank lines and comments aside, is a list item. */
+function opensList(lines: string[], start: number, indent: number): boolean {
+  const first = lines.slice(start).find((line) => line.trim() !== '' && !line.trim().startsWith('#'));
+  return first !== undefined && /^\s*-(\s|$)/.test(first) && first.length - first.trimStart().length >= indent;
 }
 
 function serializeKey(key: string): string {
