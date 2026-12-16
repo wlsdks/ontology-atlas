@@ -277,6 +277,10 @@
       "markAccurate": {
         "name": "Mark concepts still accurate",
         "hint": "Records evidence_checked in each concept the agent called accurate and commits those documents."
+      },
+      "checkMap": {
+        "name": "Check the map by fixed rules",
+        "hint": "No agent and no AI. Atlas compares each concept with your files and Git."
       }
     },
     "invalid": {
@@ -289,13 +293,32 @@
       "checkSourcesDraft": "{cadence}, while Atlas is open, Atlas compares each wiki page with the sources it cites. When a source changed, the agent runs once and writes an updated page as a draft. It never changes the ontology.",
       "importDraft": "{cadence}, while Atlas is open, the agent reads {service} and copies new or changed documents into sources/, at most {limit, plural, one {# document} other {# documents}} per run, then writes wiki pages from them as drafts. It never changes the ontology.",
       "reviewOntology": "{cadence}, while Atlas is open, the agent reads the ontology and its code and proposes one small improvement under Run history. No file changes; you apply a proposal on the map yourself.",
-      "recheckMark": "{cadence}, while Atlas is open, the agent rereads up to {limit, plural, one {# concept} other {# concepts}} whose code changed after their documents. Atlas records evidence_checked in each one still accurate and commits those documents on the checked-out branch, never pushing. One press under Run history undoes the run."
+      "recheckMark": "{cadence}, while Atlas is open, the agent rereads up to {limit, plural, one {# concept} other {# concepts}} whose code changed after their documents. Atlas records evidence_checked in each one still accurate and commits those documents on the checked-out branch, never pushing. One press under Run history undoes the run.",
+      "checkMapReview": "{cadence}, while Atlas is open, Atlas checks every concept against your files and Git by fixed rules and lists what is new under Changes, To recheck. No agent and no AI run, and nothing leaves this computer. No file changes."
     },
     "noAgent": "No coding agent is ready on this computer. You can save this automation; its runs stop until you sign an agent in under Agents.",
     "running": "Running now. Changes you save apply from the next run.",
     "lastFailed": "The last run failed. Run history says why.",
     "kindChanges": "This changes what the automation does. Saving allows it on this computer.",
     "otherServices": "Also reads"
+  },
+  "mapCheck": {
+    "defaultName": "Check the map every night",
+    "outcome": "Checked",
+    "summary": "{checked, plural, one {# concept checked} other {# concepts checked}}: {fresh, plural, one {# new thing} other {# new things}} to recheck, {listed, number} in all.",
+    "nothingNew": "{checked, plural, one {# concept checked} other {# concepts checked}}. Nothing new since the last check; {listed, number} still to recheck.",
+    "nothingFound": "{checked, plural, one {# concept checked} other {# concepts checked}}. Nothing to recheck.",
+    "noCode": "This folder is not connected to code, so Atlas checked only what the concepts say about each other.",
+    "noGit": "This folder is not in a Git repository, so Atlas could not compare any concept with the history of its code.",
+    "openChanges": "Open Changes",
+    "working": "Checking {done, number} of {total, number} concepts. This usually ends within a minute. You can keep working.",
+    "paused": "Paused at {done, number} of {total, number}: this computer is busy. Atlas goes on when it is free again.",
+    "stopped": "Stopped at {done, number} of {total, number}. No file was changed, and the last finished check still stands.",
+    "failed": {
+      "folder": "The folder could not be read, so nothing was checked. Check that the folder is where Atlas opened it, then press Run now.",
+      "git": "Git did not answer ({detail}), so Atlas checked only what the concepts say about each other. Open Git to see what it reports, then press Run now.",
+      "record": "The result could not be saved to {file}, so this check does not count. Check that the folder can be written, then press Run now."
+    }
   },
   "organization": {
     "purpose": "An automation does one piece of this folder's work for you: something starts it, it reads the record, and it leaves a draft or a message for you to check.",

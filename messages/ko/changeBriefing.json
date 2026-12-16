@@ -14,7 +14,13 @@
     "changedBy": "{name} 님이 확인했고, 그 뒤에 바뀌었어요",
     "changedPlain": "확인했었고, 그 뒤에 바뀌었어요",
     "unverifiablePlain": "파일을 읽지 못해 바뀌었는지 알 수 없어요",
-    "fileGone": "파일 없음"
+    "fileGone": "파일 없음",
+    "namesGoneHeader": "없어진 파일을 언급함 · {count}",
+    "namesGone": "본문에 {path} 파일이 나오는데, {date}에 지워졌어요",
+    "areaBehindHeader": "설명이 담고 있는 것보다 뒤처짐 · {count}",
+    "areaBehind": "설명을 마지막으로 쓴 지 {days, number}일 뒤에 그 안의 개념이 바뀌었어요",
+    "movedTo": "파일 없음. Git을 보면 {date}에 {to} 위치로 옮겨졌어요",
+    "newSinceCheck": "지난 점검 뒤 새로 생김"
   },
   "intro": "main에 머지된 코드 변경을 날짜·릴리스별로 모으고, 지도의 어느 역량에 닿았는지 보여줘요.",
   "project": "프로젝트",

@@ -14,7 +14,13 @@
     "changedBy": "{name} confirmed it, and it changed afterwards",
     "changedPlain": "Confirmed once, and it changed afterwards",
     "unverifiablePlain": "This file could not be read, so whether it changed is unknown",
-    "fileGone": "File gone"
+    "fileGone": "File gone",
+    "namesGoneHeader": "Names a file that is gone · {count}",
+    "namesGone": "Its text names {path}, deleted on {date}",
+    "areaBehindHeader": "Description is behind what it holds · {count}",
+    "areaBehind": "Its concepts changed {days, plural, one {# day} other {# days}} after its description was last written",
+    "movedTo": "File gone. Git shows it moved to {to} on {date}",
+    "newSinceCheck": "New since the last check"
   },
   "intro": "Code changes merged into main, by day or release, and the capabilities on the map they touched.",
   "project": "Project",

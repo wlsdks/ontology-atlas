@@ -14,7 +14,13 @@
     "changedBy": "{name} 确认过，之后又有改动",
     "changedPlain": "确认过一次，之后又有改动",
     "unverifiablePlain": "无法读取此文件，不知道它是否有改动",
-    "fileGone": "文件不在"
+    "fileGone": "文件不在",
+    "namesGoneHeader": "提到了已不存在的文件 · {count}",
+    "namesGone": "正文提到 {path}，该文件已于 {date} 删除",
+    "areaBehindHeader": "说明落后于它包含的内容 · {count}",
+    "areaBehind": "说明最后一次写成 {days, number} 天后，其中的概念发生了变化",
+    "movedTo": "文件不在。Git 显示它在 {date} 移到了 {to}",
+    "newSinceCheck": "上次检查后新出现"
   },
   "intro": "按日期或版本汇总合并到 main 的代码变更，并显示它们涉及地图上的哪些能力。",
   "project": "项目",
