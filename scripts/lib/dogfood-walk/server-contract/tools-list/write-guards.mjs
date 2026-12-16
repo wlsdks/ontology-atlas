@@ -111,6 +111,11 @@ export function writeGuardsSchemaFailure(tools) {
     ['delete_concept', ['properties', 'expected_revision']],
     ['merge_concepts', ['properties', 'expected_revision']],
     ['merge_concepts', ['properties', 'expected_into_revision']],
+    ['rename_concept', ['properties', 'expected_revision']],
+    ['rename_concept', ['properties', 'expected_target_revision']],
+    ['finalize_project_meaning', ['properties', 'expected_revision']],
+    ['remove_relation', ['properties', 'expected_revision']],
+    ['add_relations', ['properties', 'relations', 'items', 'properties', 'expected_revision']],
   ];
   for (const [toolName, argumentPath] of REVISION_GUARDS) {
     const guard = propertyAt(tools.find((candidate) => candidate?.name === toolName), argumentPath);

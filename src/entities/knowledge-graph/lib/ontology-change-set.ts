@@ -61,6 +61,7 @@ const OMITTED_ARGUMENTS = new Set([
   'confirm',
   'expected_revision',
   'expected_into_revision',
+  'expected_target_revision',
   'expected_mtime',
   'expected_into_mtime',
 ]);

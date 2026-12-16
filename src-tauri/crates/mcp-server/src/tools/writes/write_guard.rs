@@ -19,31 +19,44 @@ use crate::tools::argument_checks::{argument, optional_non_negative_number};
 use crate::tools::get_concepts::full_body_hint;
 use crate::write_checkpoint::Permit;
 
-/// The two arguments that guard one file of a call.
+/// The arguments that guard one file of a call.
 #[derive(Debug, Clone, Copy)]
 pub struct GuardNames {
-    pub revision: &'static str,
-    pub time: &'static str,
+    revision: &'static str,
+    /// The older guard by time, where the tool ever had one.
+    time: Option<&'static str>,
 }
+
+/// The fields of a batch row that guard the node it names.
+pub const REVISION: &str = "expected_revision";
+pub const TIME: &str = "expected_mtime";
 
 /// The guards of the node a call names.
 pub const NODE: GuardNames = GuardNames {
-    revision: "expected_revision",
-    time: "expected_mtime",
+    revision: REVISION,
+    time: Some(TIME),
 };
 
 /// The guards of the node a merge keeps.
 pub const SURVIVOR: GuardNames = GuardNames {
     revision: "expected_into_revision",
-    time: "expected_into_mtime",
+    time: Some("expected_into_mtime"),
 };
 
-/// What a write without a guard would replace, as its refusal names it.
+/// The guard of the file a rename replaces.
+pub const OVERWRITTEN: GuardNames = GuardNames {
+    revision: "expected_target_revision",
+    time: None,
+};
+
+/// What of a file a write needs its guard for, as the refusal names it: the text it replaces, or for
+/// a finalize the body its receipt vouches for.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Replaced {
     Body,
     Keys(Vec<String>),
     File,
+    CertifiedBody,
 }
 
 impl Replaced {
@@ -77,9 +90,10 @@ impl Replaced {
 
     fn words(&self) -> String {
         match self {
-            Self::Body => "its body".to_string(),
-            Self::Keys(keys) => format!("{} on disk", keys.join(", ")),
-            Self::File => "the file".to_string(),
+            Self::Body => "replaces its body".to_string(),
+            Self::Keys(keys) => format!("replaces {} on disk", keys.join(", ")),
+            Self::File => "replaces the file".to_string(),
+            Self::CertifiedBody => "certifies its body".to_string(),
         }
     }
 }
@@ -100,7 +114,10 @@ fn not_a_revision(name: &str) -> ToolError {
 
 impl SentGuard {
     pub fn of(arguments: &Arguments, names: GuardNames) -> Result<Self, ToolError> {
-        let time = optional_non_negative_number(arguments, names.time)?;
+        let time = match names.time {
+            Some(name) => optional_non_negative_number(arguments, name)?,
+            None => None,
+        };
         let revision = argument(arguments, names.revision)?
             .map(|sent| {
                 sent.as_str()
@@ -115,24 +132,23 @@ impl SentGuard {
         })
     }
 
-    /// The guard of one row of a batch, which `label` names.
-    pub fn of_row(members: &[(String, Setting)], label: &str) -> Result<Self, ToolError> {
+    /// The guard of one row of a batch; `at` leads the name of its fields in a refusal (`patches[2].`).
+    pub fn of_row(members: &[(String, Setting)], at: &str) -> Result<Self, ToolError> {
         let names = NODE;
-        let time = match member(members, names.time) {
+        let time = match member(members, TIME) {
             None => None,
             Some(Setting::Number(number)) if number.is_finite() && *number >= 0.0 => Some(*number),
             Some(_) => {
                 return Err(ToolError::invalid(format!(
-                    "{label}.{} must be a non-negative finite number.",
-                    names.time
+                    "{at}{TIME} must be a non-negative finite number."
                 )));
             }
         };
-        let revision = member(members, names.revision)
+        let revision = member(members, REVISION)
             .map(|sent| {
                 sent.as_text()
                     .and_then(Revision::parse)
-                    .ok_or_else(|| not_a_revision(&format!("{label}.{}", names.revision)))
+                    .ok_or_else(|| not_a_revision(&format!("{at}{REVISION}")))
             })
             .transpose()?;
         Ok(Self {
@@ -198,10 +214,58 @@ impl SentGuard {
         Some(ToolError::with_current(
             ErrorCode::GuardRequired,
             format!(
-                "{slug} needs {name}: this call replaces {}. It is at revision {now} now, and its whole text is in current. If your change still fits that text, send the same call with {name}: \"{now}\".",
+                "{slug} needs {name}: this call {}. It is at revision {now} now, and its whole text is in current. If your change still fits that text, send the same call with {name}: \"{now}\".",
                 replaced.words()
             ),
             current_text(source),
+        ))
+    }
+
+    /// The refusal of a guard that names a file which is not there any more.
+    pub fn gone(&self, slug: &str) -> Option<ToolError> {
+        let sent = self.revision?;
+        let name = self.names.revision;
+        Some(ToolError::new(
+            ErrorCode::VaultConflict,
+            format!(
+                "{slug} was at revision {sent} and is not there now. Nothing was changed. Send the call again without {name}."
+            ),
+        ))
+    }
+
+    /// The refusal of one row of a batch whose guard names another version. Like the refusal of
+    /// `patches`, it names the read to make and carries no text: fifty rows may be refused at once.
+    pub fn stale_row(&self, label: &str, slug: &str) -> ToolError {
+        let version = if self.compares_bytes() {
+            "revision"
+        } else {
+            "version"
+        };
+        ToolError::new(
+            ErrorCode::VaultConflict,
+            format!(
+                "{label} ({slug}) changed after the {version} it sent. Nothing was changed. Read the node with get_concepts({{slugs:[{}], body:\"full\"}}), merge your change into it, and send the row again with the revision it returns.",
+                answer_format::json::quote(slug)
+            ),
+        )
+    }
+
+    /// The revision a write answers for the text it left: only when its guard compared the bytes. One
+    /// made without a guard, or on a file's time, may have left text the caller never read.
+    pub fn answered(&self, revision: Revision) -> Option<Setting> {
+        self.compares_bytes()
+            .then(|| Setting::text(revision.to_string()))
+    }
+
+    /// What finalize says of a guard sent beside `answers`.
+    pub fn not_compared_beside_answers(&self) -> Option<String> {
+        let name = if self.revision.is_some() {
+            self.names.revision
+        } else {
+            self.time.and(self.names.time)?
+        };
+        Some(format!(
+            "{name} was not compared: with answers, only the ## Competency answers section is replaced, so edits elsewhere in the file are kept."
         ))
     }
 
@@ -212,7 +276,7 @@ impl SentGuard {
             (Some(revision), _) => format!("revision {revision}"),
             (None, time) => format!(
                 "the time {} names ({})",
-                self.names.time,
+                self.names.time.unwrap_or_default(),
                 ModifiedTime::from_milliseconds(time.unwrap_or_default()).javascript_text()
             ),
         };
@@ -229,6 +293,7 @@ impl SentGuard {
     pub fn notice(&self) -> Option<String> {
         self.time?;
         let GuardNames { revision, time } = self.names;
+        let time = time?;
         Some(if self.revision.is_some() {
             format!("{time} was not compared: {revision} decides when both are sent.")
         } else {

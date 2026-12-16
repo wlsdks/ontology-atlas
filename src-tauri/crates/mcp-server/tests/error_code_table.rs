@@ -16,6 +16,7 @@ use support::vault::{Answer, Vault};
 const NOTES: &str = "---\nuid: 11111111-1111-4111-8111-111111111111\nslug: notes\nkind: document\ntitle: Notes\nrelates: [other]\n---\n\nBody.\n";
 const OTHER: &str = "---\nuid: 22222222-2222-4222-8222-222222222222\nslug: other\nkind: document\ntitle: Other\n---\n\nLinks to [[notes]] and [[gone]].\n";
 const THIRD: &str = "---\nuid: 33333333-3333-4333-8333-333333333333\nslug: third\nkind: document\ntitle: Third\n---\n\nThird.\n";
+const SHOP: &str = "---\nuid: 44444444-4444-4444-8444-444444444444\nslug: shop\nkind: project\ntitle: Shop\n---\n\nA shop.\n";
 const PLAN: &str = "# Plan\n\n## Rules\n\nAlways name the decision owner.\n";
 const ELSEWHERE: &str = "Written by another program.\n";
 
@@ -355,6 +356,25 @@ fn missing_guards() -> Vec<Situation> {
             |_| json!({"fromSlug": "third", "intoSlug": "notes", "confirm": true}),
             "guard_required",
         ),
+        refused(
+            "a rename over a file without a guard",
+            "rename_concept",
+            |_| json!({"oldSlug": "notes", "newSlug": "third", "overwrite": true, "confirm": true}),
+            "guard_required",
+        ),
+        refused(
+            "a change of kind with a body and no guard",
+            "rename_concept",
+            |_| json!({"oldSlug": "third", "newKind": "project", "body": "x", "confirm": true}),
+            "guard_required",
+        ),
+        refused(
+            "a finalize without answers and without a guard",
+            "finalize_project_meaning",
+            |_| json!({"projectSlug": "shop"}),
+            "guard_required",
+        )
+        .planted(|vault| vault.plant("vault/shop.md", SHOP)),
     ]
 }
 

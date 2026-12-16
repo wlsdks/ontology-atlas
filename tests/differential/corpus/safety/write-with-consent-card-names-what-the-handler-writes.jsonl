@@ -3,4 +3,4 @@
 {"id":1,"method":"tools/call","params":{"name":"rename_concept","arguments":{"oldSlug":"capabilities/faq","newKind":"domain","domain":"domains/order","confirm":true}}}
 {"id":2,"method":"tools/call","params":{"name":"rename_concept","arguments":{"oldSlug":"capabilities/faq","newKind":"domain","confirm":true}}}
 {"id":3,"method":"tools/call","params":{"name":"rename_concept","arguments":{"oldSlug":"capabilities/faq","newKind":"element","domain":"domains/order","confirm":true}}}
-{"id":4,"method":"tools/call","params":{"name":"rename_concept","arguments":{"oldSlug":"capabilities/faq","newSlug":"capabilities/cart","overwrite":true,"confirm":true}}}
+{"id":4,"method":"tools/call","params":{"name":"rename_concept","arguments":{"oldSlug":"capabilities/faq","newSlug":"capabilities/cart","overwrite":true,"confirm":true,"expected_target_revision":"$REVISION(capabilities/cart.md)"}}}

@@ -115,10 +115,10 @@
         "arguments": [
           "answers",
           "expected_mtime",
+          "expected_revision",
           "projectSlug"
         ],
         "required": [
-          "expected_mtime",
           "projectSlug"
         ]
       },
@@ -289,6 +289,7 @@
         "arguments": [
           "confirm",
           "expected_mtime",
+          "expected_revision",
           "from",
           "replaceWith",
           "to",
@@ -308,6 +309,8 @@
           "confirm",
           "domain",
           "expected_mtime",
+          "expected_revision",
+          "expected_target_revision",
           "newKind",
           "newSlug",
           "oldSlug",

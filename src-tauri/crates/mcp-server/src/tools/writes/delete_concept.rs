@@ -18,7 +18,7 @@ use super::slug_refusal::slug_refusal;
 use super::vault_view::VaultView;
 use super::write_aftermath::{counts_after, post_write_maintenance};
 use super::write_gates::{PreviewState, require_not_reserved};
-use super::write_guard::{NODE, Replaced, SentGuard, joined};
+use super::write_guard::{NODE, Replaced, SentGuard, joined, revision_of};
 use crate::arguments::Arguments;
 use crate::audit::{ActivityContent, ShareMeasure, WriteDone, WriteRecord};
 use crate::error::ToolError;
@@ -27,7 +27,7 @@ use crate::write_checkpoint::{Permit, UnaskedVault};
 
 const EXCERPT_CHARS: usize = 200;
 
-/// What a delete or a merge removed, for `add_concepts` to recreate: the frontmatter and the body,
+/// What a delete or a merge removes, for `add_concepts` to recreate: the frontmatter and the body,
 /// whole up to the cap `get_concepts` uses for one body, with `bodyInfo` saying what was left out.
 pub(super) fn captured_document(fields: &NodeFields, body: &str) -> Result<Setting, ToolError> {
     let hint = format!(
@@ -80,7 +80,7 @@ fn read_call(arguments: &Arguments) -> Result<Call, ToolError> {
 
 /// The refusal of a delete that names no version it read, made before anyone is asked. `None` for a
 /// preview, and for a call that is refused for another reason after the question.
-pub fn missing_guard(vault: &UnaskedVault, arguments: &Arguments) -> Option<ToolError> {
+pub fn missing_guard(vault: &UnaskedVault<'_>, arguments: &Arguments) -> Option<ToolError> {
     let call = read_call(arguments).ok().filter(|call| call.confirm)?;
     let slug = vault.disk_slug(&call.name)?;
     let source = vault.source(&slug)?;
@@ -158,6 +158,8 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
         };
         let answer = head(false, true, &PreviewState::of(true, true, blocked))
             .with("backlinks", rows)
+            .with("captured", captured_document(&fields, &source.body())?)
+            .with_text("revision", &revision_of(&source).to_string())
             .with_text("message", &message);
         return Ok(WriteDone {
             output: output(answer)?,

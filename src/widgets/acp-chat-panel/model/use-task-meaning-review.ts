@@ -197,6 +197,27 @@ type Prepared = {
 };
 type Preparation = Prepared | { status: 'unavailable'; reasons: TaskMeaningReviewReason[]; executionBlocked?: boolean; actualReportedRoot?: string | null };
 
+const DIGEST_PREFIX = 'sha256:';
+const REVISION_LENGTH = 16;
+
+/**
+ * Whether the guard the agent sent names the file as it is now, or null when it does not. The server
+ * lets the revision decide when a time comes with it, so the review does too.
+ */
+function guardStatusOf(
+  rawInput: Record<string, unknown>,
+  target: { mtime: number; contentDigest: string },
+): 'verified' | 'compatible-coarse' | null {
+  if (rawInput.expected_revision !== undefined) {
+    const digest = target.contentDigest.slice(DIGEST_PREFIX.length);
+    return rawInput.expected_revision === digest.slice(0, REVISION_LENGTH) ? 'verified' : null;
+  }
+  const time = rawInput.expected_mtime;
+  // File.lastModified is whole milliseconds and the server's time is finer, so an equal time here is
+  // compatible, never exact.
+  return typeof time === 'number' && Math.floor(time) === target.mtime ? 'compatible-coarse' : null;
+}
+
 async function prepare(input: Input): Promise<Preparation> {
   const pending = input.pending;
   const turn = turnOf(input);
@@ -228,13 +249,8 @@ async function prepare(input: Input): Promise<Preparation> {
   const currentTarget = current.documents.find((document) => document.slug === raw.slug);
   if (!currentTarget) return { status: 'unavailable', reasons: ['target_before_unavailable'] };
   if (currentTarget.mtime !== before.mtime || currentTarget.contentDigest !== before.contentDigest) return { status: 'unavailable', reasons: ['intervening_change'] };
-  const expectedMtime = raw.expected_mtime;
-  if (typeof expectedMtime !== 'number' || !Number.isFinite(expectedMtime) || Math.floor(expectedMtime) !== currentTarget.mtime) {
-    return { status: 'unavailable', reasons: ['guard_mismatch'] };
-  }
-  // File.lastModified is integer milliseconds in both browser and Tauri. Node's writer guard may
-  // retain sub-millisecond precision, so equality here is compatible, never exact verification.
-  const guardStatus = 'compatible-coarse' as const;
+  const guardStatus = guardStatusOf(raw, currentTarget);
+  if (!guardStatus) return { status: 'unavailable', reasons: ['guard_mismatch'] };
   if (!fieldsOf(currentTarget.raw)) return { status: 'unavailable', reasons: ['parse_failed'] };
   const connection = currentConnection(input, turn);
   if (connection.status === 'mismatch') return { status: 'unavailable', reasons: ['connection_root_mismatch'], executionBlocked: true, actualReportedRoot: connection.actualRoot };

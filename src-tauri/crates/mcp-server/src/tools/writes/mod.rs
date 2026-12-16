@@ -55,23 +55,25 @@ use crate::write_tool::WriteTool;
 /// on the file it finds after the answer.
 pub fn missing_guard(
     tool: WriteTool,
-    vault: &UnaskedVault,
+    vault: &UnaskedVault<'_>,
     arguments: &Arguments,
 ) -> Option<ToolError> {
     match tool {
         WriteTool::PatchConcept => patch_concept::missing_guard(vault, arguments),
         WriteTool::DeleteConcept => delete_concept::missing_guard(vault, arguments),
         WriteTool::MergeConcepts => merge_concepts::missing_guard(vault, arguments),
+        WriteTool::RenameConcept => rename_concept::missing_guard(vault, arguments),
+        WriteTool::FinalizeProjectMeaning => {
+            finalize_project_meaning::missing_guard(vault, arguments)
+        }
         WriteTool::AddConcept
         | WriteTool::AddConcepts
         | WriteTool::AddRelation
         | WriteTool::AddRelations
         | WriteTool::RemoveRelation
-        | WriteTool::RenameConcept
         | WriteTool::AbsorbDocument
         | WriteTool::ConnectProjectSource
-        | WriteTool::DisconnectProjectSource
-        | WriteTool::FinalizeProjectMeaning => None,
+        | WriteTool::DisconnectProjectSource => None,
         #[cfg(feature = "test-hooks")]
         WriteTool::TestWrite => None,
     }

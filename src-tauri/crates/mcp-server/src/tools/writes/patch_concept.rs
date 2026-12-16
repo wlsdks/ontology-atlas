@@ -16,7 +16,6 @@ use super::write_guard::{NODE, Replaced, SentGuard, joined};
 use crate::arguments::Arguments;
 use crate::audit::{ActivityContent, ShareMeasure, WriteDone, WriteRecord};
 use crate::error::ToolError;
-use crate::revision::Revision;
 use crate::tools::argument_checks::{argument, required_non_blank_text};
 use crate::write_checkpoint::{Permit, UnaskedVault};
 
@@ -31,14 +30,6 @@ pub(super) fn check_title(patch: &[(String, Setting)]) -> Result<(), ToolError> 
         Some(Setting::Text(title)) if !answer_format::whitespace::trim(title).is_empty() => Ok(()),
         Some(_) => Err(ToolError::invalid("title must be a non-empty string.")),
     }
-}
-
-/// The revision a patch answers: only when its guard compared the bytes. One made without a guard,
-/// or on a file's time, may have left text the caller never read.
-pub(super) fn answered_revision(guard: &SentGuard, revision: Revision) -> Option<Setting> {
-    guard
-        .compares_bytes()
-        .then(|| Setting::text(revision.to_string()))
 }
 
 /// What a call without `patches` asks for, each argument checked.
@@ -83,7 +74,7 @@ fn read_call(arguments: &Arguments) -> Result<Call, ToolError> {
 
 /// The refusal of a patch that replaces text and sent no guard, made before anyone is asked. `None`
 /// for a call that has one, needs none, or is refused for another reason after the question.
-pub fn missing_guard(vault: &UnaskedVault, arguments: &Arguments) -> Option<ToolError> {
+pub fn missing_guard(vault: &UnaskedVault<'_>, arguments: &Arguments) -> Option<ToolError> {
     if arguments.get("patches").is_some() {
         return patch_batch::missing_guard(vault, arguments);
     }
@@ -133,7 +124,7 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
         .with_text("slug", &slug)
         .with_bool("changed", patched.changed)
         .with_number("mtime", patched.modified_ms.filter(|_| guard.is_sent()))
-        .with_some("revision", answered_revision(&guard, patched.revision))
+        .with_some("revision", guard.answered(patched.revision))
         .with_some(
             "mintedUid",
             patched.minted_uid.as_deref().map(Setting::text),

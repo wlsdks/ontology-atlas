@@ -3,8 +3,8 @@
 //! measurement they were judged against, and return the categorical assessment.
 //!
 //! Given `answers`, the server renders the section itself and replaces only that section of the
-//! body as it is now; without them it checks the body as it stands and refuses a stale
-//! `expected_mtime`. Every refusal is made before anything is written, except one that cannot be:
+//! body as it is now; without them it certifies the body as it stands, so the call names the revision
+//! of the text it judged. Every refusal is made before anything is written, except one that cannot be:
 //! once the body is on disk the audit line is left, whatever the receipt write then does.
 
 use std::collections::HashMap;
@@ -34,22 +34,23 @@ use vault_document::LoadedDocument;
 
 use super::concept_effect::effect;
 use super::connect_project_source::{Measured, binding_failure, measure_source};
-use super::expected_mtime::{modified_ms, require_current_document};
-use super::patch_document::patch_document;
+use super::patch_document::{OpenedNode, plan_patch, write_patch};
 use super::project_source_selection::{existing_slug, missing_project};
 use super::vault_view::VaultView;
 use super::write_aftermath::{measure_coverage, share_counts, source_state};
 use super::write_gates::require_not_reserved;
+use super::write_guard::{NODE, Replaced, SentGuard, revision_of};
 use crate::answer::ToolOutput;
 use crate::arguments::Arguments;
 use crate::audit::{ActivityContent, ShareMeasure, WriteDone, WriteRecord};
 use crate::error::ToolError;
-use crate::tools::argument_checks::{optional_non_blank_text, optional_non_negative_number};
+use crate::revision::Revision;
+use crate::tools::argument_checks::optional_non_blank_text;
 use crate::tools::import_scan_target::ScanTarget;
 use crate::tools::kept_survey::kept_survey;
 use crate::tools::project_meaning_context::{meaning_inventory, project_meaning_context};
 use crate::tools::vault_validation_report::build_report;
-use crate::write_checkpoint::Permit;
+use crate::write_checkpoint::{Permit, UnaskedVault};
 use crate::write_tool::WriteTool;
 
 const RECEIPT_CONTRACT: &str = "projectMeaningReceipt:v1";
@@ -88,7 +89,7 @@ const ANSWER_ROW_GUIDE: &str = "A row is `{id, status, answer, concepts?, relati
 
 Finalize measures each named file inside the folder `connect_project_source` bound; it never binds one. An answered `abilities`, `evidence` or `impact` row is held to the coverage each write reports: while it names work, do it or mark the row `partial`.
 
-Example: `{\"projectSlug\":\"billing\",\"expected_mtime\":1795104500785.9,\"answers\":[{\"id\":\"scope\",\"status\":\"answered\",\"answer\":\"Billing lets an operator invoice a customer.\",\"concepts\":[\"billing\"],\"evidence\":[\"README.md\"]}, ...one row for each id above]}`";
+Example: `{\"projectSlug\":\"billing\",\"answers\":[{\"id\":\"scope\",\"status\":\"answered\",\"answer\":\"Billing lets an operator invoice a customer.\",\"concepts\":[\"billing\"],\"evidence\":[\"README.md\"]}, ...one row for each id above]}`";
 
 #[derive(Serialize)]
 struct Finalized<'a> {
@@ -107,6 +108,11 @@ struct Finalized<'a> {
     measured_at: &'a str,
     #[serde(rename = "meaningAssessment")]
     meaning_assessment: &'a Assessment,
+    /// The revision of the body this call certified, which the caller named.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    revision: Option<Revision>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    notice: Option<String>,
 }
 
 /// Whether the receipt measured, for the ontology as it is now, every path an answer cites.
@@ -397,26 +403,69 @@ fn replaced_body_documents(
         .collect()
 }
 
+/// What the call asks for, each argument checked.
+struct Call {
+    project_name: String,
+    guard: SentGuard,
+    answers: Option<SentAnswers>,
+}
+
+struct SentAnswers {
+    rows: OrderedJson,
+    /// The `## Competency answers` section the rows are written as.
+    section: String,
+}
+
+fn read_call(arguments: &Arguments) -> Result<Call, ToolError> {
+    let project_name = optional_non_blank_text(arguments, "projectSlug")?;
+    let guard = SentGuard::of(arguments, NODE)?;
+    let Some(project_name) = project_name else {
+        return Err(ToolError::invalid("projectSlug is required."));
+    };
+    let answers = match arguments.read::<OrderedJson>("answers")? {
+        Some(rows) => {
+            let section = render_competency_answers(&rows)
+                .map_err(ToolError::invalid)?
+                .section;
+            Some(SentAnswers { rows, section })
+        }
+        None => None,
+    };
+    Ok(Call {
+        project_name,
+        guard,
+        answers,
+    })
+}
+
+/// The refusal of a finalize without `answers` that names no version of the body it would certify,
+/// made before anyone is asked. `None` for a call that is refused for another reason after the
+/// question.
+pub fn missing_guard(vault: &UnaskedVault<'_>, arguments: &Arguments) -> Option<ToolError> {
+    let call = read_call(arguments)
+        .ok()
+        .filter(|call| call.answers.is_none())?;
+    let slug = vault.meant_slug(&call.project_name)?;
+    let source = vault.source(&slug)?;
+    if source.document.frontmatter().text("kind") != Some("project") {
+        return None;
+    }
+    call.guard
+        .missing(&slug, Some(&Replaced::CertifiedBody), &source)
+}
+
 #[expect(
     clippy::too_many_lines,
     reason = "one ordered flow: every refusal precedes the first write"
 )]
 pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, ToolError> {
     let call = permit.context();
-    let project_name = optional_non_blank_text(arguments, "projectSlug")?;
-    let expected_mtime = optional_non_negative_number(arguments, "expected_mtime")?;
-    let Some(project_name) = project_name else {
-        return Err(ToolError::invalid("projectSlug is required."));
-    };
-    let Some(expected_mtime) = expected_mtime else {
-        return Err(ToolError::failed("expected_mtime is required."));
-    };
-    let answers: Option<OrderedJson> = arguments.read("answers")?;
-    let rendered = match &answers {
-        Some(answers) => Some(render_competency_answers(answers).map_err(ToolError::invalid)?),
-        None => None,
-    };
-    let answers_given = rendered.is_some();
+    let Call {
+        project_name,
+        guard,
+        answers,
+    } = read_call(arguments)?;
+    let answers_given = answers.is_some();
 
     let view = VaultView::read(permit)?;
     let Some(slug) = existing_slug(view.root(), view.documents(), &project_name)? else {
@@ -430,14 +479,27 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
             "{TOOL} requires a kind: project node; received \"{slug}\"."
         )));
     };
-    // With `answers` the server replaces only its own section in the body as it is now, so the
-    // caller's view of the file cannot overwrite an edit; a relation write just before this call
-    // moves the project's mtime and is no conflict.
-    if !answers_given {
-        require_current_document(permit, &slug, expected_mtime, project_document)?;
-    } else {
+    if answers_given {
         require_not_reserved(Some(project_document), TOOL)?;
     }
+    let opened = OpenedNode::open(permit, &view, &slug)?;
+    // With `answers` the server replaces only its own section in the body as it is now, so the
+    // caller's view of the file cannot overwrite an edit. Without them the receipt certifies the
+    // body, so the caller names the one it judged.
+    let notice = if answers_given {
+        guard.not_compared_beside_answers()
+    } else {
+        guard.check(
+            permit,
+            &slug,
+            Some(&Replaced::CertifiedBody),
+            opened.file(),
+            &opened.source,
+        )?;
+        guard.notice()
+    };
+    let judged_revision =
+        (!answers_given && guard.compares_bytes()).then(|| revision_of(&opened.source));
 
     let report = build_report(call, view.root(), view.documents(), None)?;
     if report.list.summary.error_files > 0 {
@@ -447,15 +509,15 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
         )));
     }
 
-    let disk_body = body_of(project_document)?;
-    let project_body = match &rendered {
-        Some(rendered) => with_competency_section(&disk_body, &rendered.section),
+    let disk_body = opened.source.body();
+    let project_body = match &answers {
+        Some(answers) => with_competency_section(&disk_body, &answers.section),
         None => disk_body.clone(),
     };
-    let documents = if answers_given {
-        replaced_body_documents(view.documents(), &slug, &project_body)
-    } else {
+    let documents = if project_body == body_of(project_document)? {
         view.documents().to_vec()
+    } else {
+        replaced_body_documents(view.documents(), &slug, &project_body)
     };
     let graph = call
         .compiled_graph()
@@ -532,18 +594,19 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
     };
     let judged_inventory = rebuilt.as_ref().unwrap_or(inventory);
 
-    let answer_indexes: Option<HashMap<String, usize>> = match &answers {
-        Some(OrderedJson::List(rows)) => Some(
-            rows.iter()
-                .enumerate()
-                .filter_map(|(index, row)| match row.get("id") {
-                    Some(OrderedJson::Text(id)) => Some((id.clone(), index)),
-                    _ => None,
-                })
-                .collect(),
-        ),
-        _ => None,
-    };
+    let answer_indexes: Option<HashMap<String, usize>> =
+        match answers.as_ref().map(|sent| &sent.rows) {
+            Some(OrderedJson::List(rows)) => Some(
+                rows.iter()
+                    .enumerate()
+                    .filter_map(|(index, row)| match row.get("id") {
+                        Some(OrderedJson::Text(id)) => Some((id.clone(), index)),
+                        _ => None,
+                    })
+                    .collect(),
+            ),
+            _ => None,
+        };
     let unresolved =
         unresolved_competency_rows(&competency_of(&competency, &graph_hash, judged_inventory));
     if !unresolved.is_empty() {
@@ -575,13 +638,11 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
     let vault = &call.config().vault_root;
     let mut stored_body = project_body.clone();
     if answers_given && project_body != disk_body {
-        let patched = patch_document(
+        // Planned from the text the answers were judged with, so an edit made since is refused at
+        // the commit and not written over.
+        let patched = write_patch(
             permit,
-            &view,
-            &slug,
-            &Vec::new(),
-            Some(&project_body),
-            modified_ms(project_document.file()),
+            plan_patch(&view, &slug, opened, &Vec::new(), Some(&project_body))?,
         )?;
         let after = VaultView::read(permit)?;
         stored_body = after
@@ -667,6 +728,8 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
         source_fingerprint: &receipt.source_fingerprint,
         measured_at: &receipt.measured_at,
         meaning_assessment: &assessment,
+        revision: judged_revision,
+        notice,
     };
     Ok(WriteDone {
         output: ToolOutput::json(&answer)?,

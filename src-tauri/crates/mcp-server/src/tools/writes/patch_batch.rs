@@ -14,14 +14,14 @@ use super::answer_fields::{Fields, output};
 use super::concept_effect::effect;
 use super::expected_mtime::modified_ms;
 use super::object_checks::{allowed_keys, has_key, member, non_blank, plain_object};
-use super::patch_concept::{answered_revision, check_title};
+use super::patch_concept::check_title;
 use super::patch_document::{OpenedNode, apply_patches, plan_patch};
 use super::sent_setting::Sent;
 use super::size_caps::{require_replacement_fits, require_title_fits};
 use super::vault_view::VaultView;
 use super::write_aftermath::{findings_on_written, measure_coverage, share_counts, source_state};
 use super::write_gates::{require_not_reserved, require_valid_frontmatter_patch};
-use super::write_guard::{NODE, Replaced, SentGuard, joined};
+use super::write_guard::{REVISION, Replaced, SentGuard, TIME, joined};
 use crate::arguments::Arguments;
 use crate::audit::{ActivityContent, NodeWrite, ShareMeasure, WriteDone, WriteRecord};
 use crate::error::{ErrorCode, ToolError};
@@ -29,7 +29,7 @@ use crate::revision::Revision;
 use crate::write_checkpoint::{Permit, UnaskedVault};
 
 const PATCH_BATCH_MAX: usize = 20;
-const PATCH_KEYS: [&str; 5] = ["slug", "frontmatter", "body", NODE.revision, NODE.time];
+const PATCH_KEYS: [&str; 5] = ["slug", "frontmatter", "body", REVISION, TIME];
 const NOTHING_CHANGED: &str =
     " No node was changed: the files this call touched were put back as they were.";
 
@@ -96,15 +96,14 @@ fn guards_missing(patches: &[Patch], sources: &[&SourceDocument]) -> Option<Tool
             .get(index)
             .is_some_and(|source| patch.lacks_guard(source))
     })?;
-    let name = NODE.revision;
     let (need, them) = if count == 1 {
         (
-            format!("1 patch replaces text on disk and needs {name}"),
+            format!("1 patch replaces text on disk and needs {REVISION}"),
             "it",
         )
     } else {
         (
-            format!("{count} patches replace text on disk and need {name}"),
+            format!("{count} patches replace text on disk and need {REVISION}"),
             "them",
         )
     };
@@ -149,7 +148,7 @@ fn guards_stale(
 
 /// The refusal `guards_missing` makes, before anyone is asked. `None` when every patch that needs a
 /// guard has one, or the call is refused for another reason after the question.
-pub(super) fn missing_guard(vault: &UnaskedVault, arguments: &Arguments) -> Option<ToolError> {
+pub(super) fn missing_guard(vault: &UnaskedVault<'_>, arguments: &Arguments) -> Option<ToolError> {
     let patches: Vec<Patch> = sent_patches(arguments)
         .ok()?
         .iter()
@@ -168,7 +167,7 @@ pub(super) fn missing_guard(vault: &UnaskedVault, arguments: &Arguments) -> Opti
 fn check_patch(members: &[(String, Setting)], label: &str) -> Result<Patch, ToolError> {
     let at = |name: &str| format!("{label}.{name}");
     let slug = non_blank(member(members, "slug"), &at("slug"))?.to_string();
-    let guard = SentGuard::of_row(members, label)?;
+    let guard = SentGuard::of_row(members, &at(""))?;
     if !has_key(members, "frontmatter") && !has_key(members, "body") {
         return Err(ToolError::invalid(format!(
             "At least one of `{}` or `{}` is required.",
@@ -275,10 +274,7 @@ fn row(patch: &Patch, touched: &Touched) -> Setting {
             "mtime",
             modified_ms(&touched.file).filter(|_| patch.guard.is_sent()),
         )
-        .with_some(
-            "revision",
-            answered_revision(&patch.guard, touched.revision),
-        )
+        .with_some("revision", patch.guard.answered(touched.revision))
         .with_some("mintedUid", minted_uid.map(Setting::text))
         .with_some("notice", joined([notice, patch.guard.notice()]))
         .into_setting()
