@@ -686,3 +686,45 @@ fn a_patch_that_changes_nothing_writes_nothing_and_says_so() {
         assert_eq!(snapshot(vault.folder.path()), before, "{arguments}");
     }
 }
+
+/// `why` is one sentence: the schema caps it at 300 characters, and a longer one is refused on its
+/// row before the source file is touched.
+#[test]
+fn a_why_longer_than_three_hundred_characters_is_refused() {
+    let mut vault = Vault::start();
+    vault.plant(
+        "capabilities/a.md",
+        &capability(
+            "77777777-7777-4777-8777-777777777777",
+            "capabilities/a",
+            "a\n",
+        ),
+    );
+    vault.plant(
+        "capabilities/b.md",
+        &capability(
+            "88888888-8888-4888-8888-888888888888",
+            "capabilities/b",
+            "b\n",
+        ),
+    );
+    let planted = vault.file("capabilities/a.md");
+    let row = |why: &str| {
+        format!(
+            r#"{{"relations":[{{"from":"capabilities/a","to":"capabilities/b","type":"relates","why":"{why}"}}]}}"#
+        )
+    };
+    let refused = vault.call("add_relations", &row(&"é".repeat(301)));
+    assert_eq!(
+        refused.pointer("/relations/0/errorCode"),
+        Some(&Value::from("invalid_arguments")),
+        "{refused}"
+    );
+    assert_eq!(vault.file("capabilities/a.md"), planted);
+    let kept = vault.call("add_relations", &row(&"é".repeat(300)));
+    assert_eq!(
+        kept.pointer("/relations/0/changed"),
+        Some(&Value::Bool(true)),
+        "{kept}"
+    );
+}
