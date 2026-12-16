@@ -3159,6 +3159,14 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "fc04a4c58212d57930a24bf47d3fa87485264a3a054e9c10e042eb373573ad3c"
 
 [[package]]
+name = "map-analysis-record"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "map-layout"
 version = "0.1.0"
 dependencies = [
@@ -3189,6 +3197,7 @@ dependencies = [
  "document-absorption",
  "hardened-git",
  "indexmap 2.14.0",
+ "map-analysis-record",
  "mcp-server",
  "meaning-findings",
  "ontology-graph",
@@ -3850,6 +3859,7 @@ dependencies = [
  "keyring",
  "libc",
  "log",
+ "map-analysis-record",
  "map-layout",
  "minisign-verify",
  "name-match",
@@ -3891,6 +3901,7 @@ dependencies = [
  "uuid",
  "vault-document",
  "vault-index",
+ "vault-validation",
  "windows-sys 0.61.2",
  "worktree-conflicts",
  "zip",
@@ -5387,6 +5398,7 @@ version = "0.1.0"
 dependencies = [
  "base64 0.22.1",
  "confined-files",
+ "map-analysis-record",
  "map-layout",
  "raw-source-text",
  "serde",

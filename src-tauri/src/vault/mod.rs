@@ -3,6 +3,7 @@ pub(crate) mod grants;
 pub(crate) mod index;
 pub(crate) mod library_collections;
 pub(crate) mod location;
+pub(crate) mod map_analysis_record;
 pub(crate) mod read;
 pub(crate) mod recorded_unknowns;
 mod remove_entry;

@@ -72,7 +72,9 @@ import { serveSourceText, type SourceTextAnswer, type SourceTextRequest } from "
  *
  * The text of a source: `read_source_units`, `read_source_passage` and `read_source_outline` are
  * answered by the app's own Rust code, through the `site-data serve` program the first such call
- * starts (`scripts/design/look/source-text-program.mjs`). Nothing here reads a source. Without the
+ * starts (`scripts/design/look/source-text-program.mjs`). Nothing here reads a source. The map
+ * analysis record (`read_map_analysis_record`) is read by the same program: only a folder without
+ * the file is answered here, as `absent`. Without the
  * program, or with one older than its sources, the test fails with the command that builds it.
  *
  * Documents reaching `sources/`: `options.proposeSources` makes `discover_source_candidates`
@@ -86,7 +88,8 @@ import { serveSourceText, type SourceTextAnswer, type SourceTextRequest } from "
  * It sends those through `emitNativeEvent(page, "source-drop", payload)`, which delivers any
  * native event (`source-drop`, `vault-changed`) to the handlers the app registered with `listen`.
  *
- * What it does not do: it has no Git beyond the canned `commits`, no agent beyond
+ * What it does not do: it has no Git beyond the canned `commits` and `gitDiffSummary`, so
+ * `summary_freshness` answers unchecked, as a folder outside a repository does; no agent beyond
  * `runtimeResponses`; `library-work-harness.ts` is the fake for the agent protocol, the Library's
  * wiki writes and search by meaning, with its own small file store.
  */
@@ -133,6 +136,15 @@ const COMMITS = [
 const PENDING = [
   { path: "domains/order.md", status: "modified", kind: "domain", slug: "domains/order", renamedFrom: null },
 ];
+
+/**
+ * What Rust's `git_diff` answers for `PENDING` beside its files: the predicted subject and the
+ * counts by status, written out rather than computed here.
+ */
+const PENDING_SUMMARY = {
+  summary: "ontology snapshot: ~1 updated (domains/order)",
+  counts: { added: 0, modified: 1, deleted: 0, renamed: 0, total: 1 },
+};
 
 const DIFF = `diff --git a/domains/order.md b/domains/order.md
 index 1111111..2222222 100644
@@ -185,6 +197,12 @@ export interface DesktopRuntimeOptions {
    * keeps the tracked `origin/main` it always had.
    */
   gitStatus?: Record<string, unknown>;
+  /**
+   * The `summary` and `counts` `git_diff` and `git_commit_diff` answer beside their files, as
+   * Rust's reply carries them. Without it they describe the one default pending change; a spec
+   * whose `gitStatus.changes` differ and that reads the subject or the counts sets this too.
+   */
+  gitDiffSummary?: { summary: string; counts: Record<"added" | "modified" | "deleted" | "renamed" | "total", number> };
   /**
    * The models tab's native answers: Keychain state, local runners, the Jev bridge and the sent log.
    * Each stubbed transfer appends a line to `.ontology-atlas/llm-audit.jsonl` in the served vault.
@@ -293,6 +311,7 @@ export async function installDesktopRailRuntime(
       documentDiffs?: Record<string, string>;
       scopeHistoryByPath?: boolean;
       gitStatus?: Record<string, unknown>;
+      gitDiffSummary: { summary: string; counts: Record<string, number> };
       runtimeResponses?: { fast: unknown[]; probed: unknown[] };
       gitPathChanges?: Record<string, { exists: boolean; isDir: boolean; lastChangedAt: string | null }>;
       models?: {
@@ -767,7 +786,7 @@ export async function installDesktopRailRuntime(
             );
           }
           case "git_diff":
-            return slow({ count: status.changedCount, files: status.changes, diff, truncated: false });
+            return slow({ count: status.changedCount, files: status.changes, diff, truncated: false, ...input.gitDiffSummary });
           case "git_document_diff":
             return slow({
               path: args.relativePath,
@@ -776,7 +795,16 @@ export async function installDesktopRailRuntime(
               tooLarge: false,
             });
           case "git_commit_diff":
-            return slow({ count: 1, files: commits[0] ? (commits[0] as { files: unknown[] }).files : [], diff, truncated: false });
+            return slow({
+              count: 1,
+              files: commits[0] ? (commits[0] as { files: unknown[] }).files : [],
+              diff,
+              truncated: false,
+              ...input.gitDiffSummary,
+            });
+          // A browser has no Git to ask, as a folder outside a repository answers.
+          case "summary_freshness":
+            return slow({ checked: false, verdicts: [], unavailable: [] });
           case "git_paths_last_change": {
             if (!input.gitPathChanges) return null;
             const changes = input.gitPathChanges;
@@ -922,6 +950,21 @@ export async function installDesktopRailRuntime(
                 command,
                 relativePath: String(args.relativePath),
                 anchor: args.anchor as string | undefined,
+                mtimeMs: lastModifiedOf(target, path),
+                content: path in target.files ? target.files[path] : target.binaries[path],
+              });
+              return "ok" in answered ? slow(answered.ok) : Promise.reject(answered.error);
+            });
+          }
+          case "read_map_analysis_record": {
+            if (!target) return gone();
+            // The one fixed file Rust reads (`map_analysis_record::RECORD_PATH`); the page names no path.
+            const path = ".ontology-atlas/map-analysis.jsonl";
+            return afterHeldReads([path], async () => {
+              if (!hasEntry(target, path)) return slow({ kind: "absent" });
+              const answered = await (window as unknown as { __readSourceText: ReadSourceText }).__readSourceText({
+                command,
+                relativePath: path,
                 mtimeMs: lastModifiedOf(target, path),
                 content: path in target.files ? target.files[path] : target.binaries[path],
               });
@@ -1186,6 +1229,7 @@ export async function installDesktopRailRuntime(
       documentDiffs: options.documentDiffs,
       scopeHistoryByPath: options.scopeHistoryByPath,
       gitStatus: options.gitStatus,
+      gitDiffSummary: options.gitDiffSummary ?? PENDING_SUMMARY,
       runtimeResponses,
       gitPathChanges: options.gitPathChanges,
       models: options.models,
