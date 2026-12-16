@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { useLocale } from "use-intl";
 import { cn } from "@/shared/lib/cn";
-import type { countChangesByStatus } from "@/shared/lib/git/atlas-git-changes";
 import type { AtlasGitDiffFile } from "@/shared/lib/git/atlas-git-record";
 import type {
+  GitChangeCounts,
   GitChangeEntry,
   GitCommitInfo,
   GitSnapshotResult,
@@ -74,7 +74,7 @@ export interface GitWorkbenchProps {
   status: GitStatusResult | null;
   documents: ChangedDocument[];
   otherChanges: GitChangeEntry[];
-  statusCounts: ReturnType<typeof countChangesByStatus>;
+  statusCounts: GitChangeCounts;
   changeCount: number;
   predictedSubject: string;
   hasChanges: boolean;

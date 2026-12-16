@@ -1,36 +1,41 @@
 import { renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { mapAnalysisRecordFromText } from "@/shared/lib/vault-document/map-analysis-record";
+import type { MapAnalysisRecordState } from "@/shared/lib/vault-folder/native-vault/tauri-map-analysis-record";
 import { useMapAnalysisChip } from "./use-map-analysis-chip";
 
 const START_MS = Date.parse("2026-11-24T09:00:00.000Z");
 
-const line = (atMs: number, added: number) =>
-  JSON.stringify({
-    v: 1,
-    analysis: "terminal-session",
-    number: 2,
-    session: "s1",
-    origin: "session",
-    startedAt: new Date(atMs - 60_000).toISOString(),
-    at: new Date(atMs).toISOString(),
-    agent: "claude-code",
-    sourceCommit: null,
-    sourceDirty: null,
-    abilities: { total: 100, offMap: 38 },
-    areas: { total: 9, notMapped: 3 },
-    concepts: { added, changed: 0, removed: 0 },
-  });
+/** The record as Rust reads it once one session's latest line, dated `atMs`, is written: read at the clock of that moment. */
+const readAfterLine = (atMs: number, added: number): MapAnalysisRecordState => ({
+  kind: "read",
+  analyses: [
+    {
+      id: "terminal-session",
+      number: 2,
+      origin: "session",
+      startedAt: new Date(atMs - 60_000).toISOString(),
+      at: new Date(atMs).toISOString(),
+      agent: "claude-code",
+      sourceCommit: null,
+      sourceDirty: null,
+      abilities: { total: 100, offMap: 38 },
+      areas: { total: 9, notMapped: 3 },
+      concepts: { added, changed: 0, removed: 0 },
+      sessions: 1,
+    },
+  ],
+  readAtMs: Date.now(),
+});
 
 const idleAgent = { heartbeat: null, valid: false, stale: false };
 const workingAgent = { heartbeat: { state: "editing" }, valid: true, stale: false };
 
-/** The folder as the vault hook hands it over after a reread: the record read at the clock of that moment. */
-const vaultWith = (text: string, agentActivityStatus: object = idleAgent) => ({
+/** The folder as the vault hook hands it over after a reread. */
+const vaultWith = (mapAnalysisRecord: MapAnalysisRecordState, agentActivityStatus: object = idleAgent) => ({
   status: "loaded" as const,
   manifest: { docs: [{ slug: "storefront", frontmatter: { kind: "project" }, notMappedAreas: null }] },
-  mapAnalysisRecord: mapAnalysisRecordFromText(text),
+  mapAnalysisRecord,
   agentActivityStatus,
 });
 type Vault = Parameters<typeof useMapAnalysisChip>[0];
@@ -46,19 +51,17 @@ describe("the map analysis chip as an agent's lines arrive", () => {
 
   it("renders each arriving line against the time it was read, never a frame as settled", () => {
     const painted: string[] = [];
-    let text = `${line(START_MS - 1_000, 1)}\n`;
     const { rerender } = renderHook(
       ({ vault }) => {
         const model = useMapAnalysisChip(vault as unknown as Vault, null);
         painted.push(model?.pill.kind ?? "none");
         return model;
       },
-      { initialProps: { vault: vaultWith(text) } },
+      { initialProps: { vault: vaultWith(readAfterLine(START_MS - 1_000, 1)) } },
     );
     for (let write = 2; write <= 4; write += 1) {
       vi.setSystemTime(Date.now() + 120);
-      text += `${line(Date.now(), write)}\n`;
-      rerender({ vault: vaultWith(text) });
+      rerender({ vault: vaultWith(readAfterLine(Date.now(), write)) });
     }
     expect(painted.every((kind) => kind === "running"), `painted ${painted.join(", ")}`).toBe(true);
   });
@@ -66,7 +69,7 @@ describe("the map analysis chip as an agent's lines arrive", () => {
 
 describe("the map analysis chip before the first concept", () => {
   const emptyFolder = (agentActivityStatus: object) => ({
-    ...vaultWith("", agentActivityStatus),
+    ...vaultWith({ kind: "unreadable" }, agentActivityStatus),
     manifest: { docs: [] },
   });
 
@@ -97,14 +100,14 @@ describe("the map analysis chip when an in-app turn ends", () => {
   });
 
   it("settles as soon as the turn that wrote the last line is gone, since the app clears its heartbeat", () => {
-    const text = `${line(START_MS - 30_000, 5)}\n`;
+    const record = readAfterLine(START_MS - 30_000, 5);
     const { result, rerender } = renderHook(
       ({ vault }) => useMapAnalysisChip(vault as unknown as Vault, null),
-      { initialProps: { vault: vaultWith(text, workingAgent) } },
+      { initialProps: { vault: vaultWith(record, workingAgent) } },
     );
     expect(result.current?.pill.kind).toBe("starting");
     vi.setSystemTime(START_MS + 5_000);
-    rerender({ vault: vaultWith(text, idleAgent) });
+    rerender({ vault: vaultWith(record, idleAgent) });
     expect(result.current?.pill.kind, "read as analysing for ten minutes after the turn ended").toBe("full");
   });
 });

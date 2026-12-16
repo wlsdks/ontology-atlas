@@ -1,85 +1,64 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { gitNodeRevisionContent, gitNodeRevisions, type GitNodeRevisionRef } from '@/shared/lib/git/tauri-git';
+import { gitSummaryFreshness, type GitSummaryVerdict } from '@/shared/lib/git/tauri-git';
 import { readSummaryFreshness } from './use-summary-freshness';
 
-vi.mock('@/shared/lib/git/tauri-git', () => ({ gitNodeRevisions: vi.fn(), gitNodeRevisionContent: vi.fn() }));
+vi.mock('@/shared/lib/git/tauri-git', () => ({ gitSummaryFreshness: vi.fn() }));
 
-const references: GitNodeRevisionRef[] = [3, 2, 1, 0].map((day) => ({
-  slug: 'domains/probe', revision: String(day).padStart(40, '0'), isoTime: `2026-09-0${day + 1}T00:00:00Z`,
-}));
-const text = (body: string, children = 'a') => `---\nkind: domain\ncontains: [${children}]\n---\n${body}`;
-const bodies = [text('new', 'a, b'), text('new'), text('old'), text('older')];
+const verdict: GitSummaryVerdict = {
+  slug: 'domains/probe',
+  bodyChangedAt: '2026-09-03T00:00:00.000Z',
+  membershipChangedAt: '2026-09-04T00:00:00.000Z',
+  behindByMs: 86_400_000,
+  daysBehind: 1,
+  childCount: 2,
+};
 
-beforeEach(() => {
-  vi.resetAllMocks();
-  vi.mocked(gitNodeRevisions).mockResolvedValue(references);
-  vi.mocked(gitNodeRevisionContent).mockImplementation(async (_path, ref) => bodies[references.indexOf(ref)]);
-});
-afterEach(() => vi.restoreAllMocks());
+beforeEach(() => vi.resetAllMocks());
 
-describe('incremental summary history', () => {
-  it('stops requesting history when the traversal budget expires', async () => {
-    const now = vi.spyOn(performance, 'now').mockReturnValue(0);
-    vi.mocked(gitNodeRevisionContent).mockImplementationOnce(async () => { now.mockReturnValue(30_000); return bodies[0]; });
-    const result = await readSummaryFreshness('/vault', ['domains/probe', 'domains/other'], () => true);
+describe('summary freshness from one native call', () => {
+  it('keys the verdicts by slug and keeps the slugs Git could not read', async () => {
+    vi.mocked(gitSummaryFreshness).mockResolvedValue({ checked: true, verdicts: [verdict], unavailable: ['domains/failed'] });
+    const result = await readSummaryFreshness('/vault', ['domains/failed', 'domains/probe']);
+    expect(result?.verdicts.get('domains/probe')).toEqual(verdict);
+    expect([...(result?.unavailable ?? [])]).toEqual(['domains/failed']);
+    expect(gitSummaryFreshness).toHaveBeenCalledOnce();
+    expect(gitSummaryFreshness).toHaveBeenCalledWith('/vault', ['domains/failed', 'domains/probe'], expect.any(Number));
+  });
+
+  it('numbers each read above the last, so Rust can stop the one a newer read replaced', async () => {
+    vi.mocked(gitSummaryFreshness).mockResolvedValue({ checked: true, verdicts: [], unavailable: [] });
+    await readSummaryFreshness('/vault', ['domains/a']);
+    await readSummaryFreshness('/vault', ['domains/a']);
+    const [first, second] = vi.mocked(gitSummaryFreshness).mock.calls.map((call) => call[2]);
+    expect(second).toBeGreaterThan(first);
+  });
+
+  it('shows nothing from a read Rust cancelled, rather than calling its summaries unjudged', async () => {
+    vi.mocked(gitSummaryFreshness).mockRejectedValue('cancelled');
+    expect(await readSummaryFreshness('/vault', ['domains/a'])).toBeNull();
+  });
+
+  it('asks about at most 64 summaries in one request', async () => {
+    vi.mocked(gitSummaryFreshness).mockResolvedValue({ checked: true, verdicts: [], unavailable: [] });
+    const slugs = Array.from({ length: 70 }, (_, index) => `domains/d${index}`);
+    await readSummaryFreshness('/vault', slugs);
+    expect(vi.mocked(gitSummaryFreshness).mock.calls[0][1]).toEqual(slugs.slice(0, 64));
+  });
+
+  it('shows nothing for a folder outside Git or without the app runtime', async () => {
+    vi.mocked(gitSummaryFreshness).mockResolvedValueOnce({ checked: false, verdicts: [], unavailable: [] });
+    const outside = await readSummaryFreshness('/vault', ['domains/probe']);
+    expect([outside?.verdicts.size, outside?.unavailable.size]).toEqual([0, 0]);
+    vi.mocked(gitSummaryFreshness).mockResolvedValueOnce(null);
+    const browser = await readSummaryFreshness('/vault', ['domains/probe']);
+    expect([browser?.verdicts.size, browser?.unavailable.size]).toEqual([0, 0]);
+  });
+
+  it('leaves every asked summary unjudged when the call fails', async () => {
+    vi.mocked(gitSummaryFreshness).mockRejectedValue('vault-root-not-granted');
+    const result = await readSummaryFreshness('/vault', ['domains/a', 'domains/b']);
     expect(result?.verdicts.size).toBe(0);
-    expect([...result!.unavailable]).toEqual(['domains/probe', 'domains/other']);
-    expect(gitNodeRevisions).toHaveBeenCalledTimes(1);
-    expect(gitNodeRevisionContent).toHaveBeenCalledTimes(1);
-  });
-  it('stops body reads once both latest change dates are established', async () => {
-    const result = await readSummaryFreshness('/vault', ['domains/probe'], () => true);
-    expect(result?.verdicts.get('domains/probe')).toMatchObject({
-      bodyChangedAt: '2026-09-03T00:00:00.000Z', membershipChangedAt: '2026-09-04T00:00:00.000Z', behindByMs: 86_400_000,
-    });
-    expect(gitNodeRevisionContent).toHaveBeenCalledTimes(3);
-    expect(gitNodeRevisionContent).toHaveBeenNthCalledWith(3, '/vault', references[2]);
-  });
-
-  it('uses the oldest completed revision when one clock never moved', async () => {
-    vi.mocked(gitNodeRevisionContent).mockImplementation(async (_path, ref) => text('same', ref === references[0] ? 'a, b' : 'a'));
-    const result = await readSummaryFreshness('/vault', ['domains/probe'], () => true);
-    expect(gitNodeRevisionContent).toHaveBeenCalledTimes(4);
-    expect(result?.verdicts.get('domains/probe')?.behindByMs).toBe(3 * 86_400_000);
-  });
-
-  it('does not turn an incomplete comparison into an oldest-date verdict', async () => {
-    vi.mocked(gitNodeRevisionContent).mockResolvedValueOnce(bodies[0]).mockResolvedValueOnce(bodies[1]).mockRejectedValueOnce('git-history-too-large');
-    const result = await readSummaryFreshness('/vault', ['domains/probe'], () => true);
-    expect(result?.verdicts.size).toBe(0);
-    expect(result?.unavailable.has('domains/probe')).toBe(true);
-  });
-
-  it('drops a superseded scan and makes no subsequent body request', async () => {
-    let current = true;
-    vi.mocked(gitNodeRevisionContent).mockImplementationOnce(async () => { current = false; return bodies[0]; });
-    expect(await readSummaryFreshness('/vault', ['domains/probe'], () => current)).toBeNull();
-    expect(gitNodeRevisionContent).toHaveBeenCalledTimes(1);
-  });
-
-  it('does not load bodies for insufficient or superseded reference lists', async () => {
-    vi.mocked(gitNodeRevisions).mockResolvedValueOnce(references.slice(0, 1));
-    expect((await readSummaryFreshness('/vault', ['domains/probe'], () => true))?.verdicts.size).toBe(0);
-    let current = true;
-    vi.mocked(gitNodeRevisions).mockImplementationOnce(async () => { current = false; return references; });
-    expect(await readSummaryFreshness('/vault', ['domains/probe'], () => current)).toBeNull();
-    expect(gitNodeRevisionContent).not.toHaveBeenCalled();
-  });
-
-  it('keeps independently completed nodes when another history is unavailable', async () => {
-    vi.mocked(gitNodeRevisions).mockRejectedValueOnce('git-history-timeout').mockResolvedValueOnce(references);
-    const result = await readSummaryFreshness('/vault', ['domains/failed', 'domains/probe'], () => true);
-    expect([...result!.unavailable]).toEqual(['domains/failed']);
-    expect([...result!.verdicts.keys()]).toEqual(['domains/probe']);
-  });
-
-  it('preserves missing-file revisions without treating an absent repository as stale', async () => {
-    vi.mocked(gitNodeRevisionContent).mockResolvedValueOnce(null).mockResolvedValueOnce(bodies[0]).mockResolvedValueOnce(bodies[1]).mockResolvedValueOnce(bodies[2]);
-    expect((await readSummaryFreshness('/vault', ['domains/probe'], () => true))?.verdicts.size).toBe(1);
-    vi.mocked(gitNodeRevisions).mockRejectedValueOnce('git-repo-missing');
-    const result = await readSummaryFreshness('/vault', ['domains/probe'], () => true);
-    expect(result?.unavailable.size).toBe(0);
-    expect(result?.verdicts.size).toBe(0);
+    expect([...(result?.unavailable ?? [])]).toEqual(['domains/a', 'domains/b']);
   });
 });

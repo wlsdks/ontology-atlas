@@ -276,6 +276,34 @@ The layout comes first because it is the longest wait and its proof (goldens) is
 4. **Korean order** comes from `icu_collator` with `ko` tables; any title pair it orders
    differently from WebKit's `Intl.Collator('ko')` (criterion 6) is listed here by name.
 
+5. **Summary freshness reads the kind and the members from the note on disk.** Whether a note
+   is a summary (its kind), whether it holds at least one member and how many it holds are read
+   from the file on disk, where TypeScript read all three from its newest commit; the two clocks
+   still come from committed history. An uncommitted change of kind, or an uncommitted removal of
+   every member, therefore changes the verdict: the note becomes a summary, or stops being one,
+   before the change is committed. Any other uncommitted membership edit changes only the member
+   count; the verdict and its dates are unchanged.
+6. **History dates are author times.** Rust dates a revision by its author time where TypeScript
+   used the committer time; the two differ after a rebase.
+7. **A map-analysis line dated in a form other than ISO 8601** that `Date.parse` accepted no
+   longer counts for the map's analysis chip, as the server already read it.
+8. **`unavailable` names an unreadable note.** Summary freshness lists a named note whose file
+   cannot be read with the notes whose history Git could not read.
+9. **A summary history past a bound is not judged.** A note with a revision listing more than
+   10,000 members is listed as `unavailable`, where TypeScript judged it however long that took;
+   a revision over 2 MiB was `unavailable` in both. The 30 s budget is checked before each note,
+   where TypeScript also checked it before each revision, so a note being read when the budget
+   runs out is read to its end.
+10. **A vault folder Git cannot name is not checked.** When a folder name on the vault's path
+    holds a line break or a carriage return, or is not text, summary freshness answers unchecked
+    and shows nothing, where TypeScript asked Git with the folder's literal spelling.
+11. **The agent's summary freshness reads as the map's.** `validate_vault` and
+    `maintenance_plan` read each past revision with the vault reader, where the server read only
+    inline lists: a summary written with a block list or opening with a byte-order mark gets a
+    verdict, and a change of line endings alone or of list style alone moves no clock. The same
+    bounds apply (10,000 members, 2 MiB, 30 s), and a note not read is counted in the hint as not
+    judged.
+
 Any other difference slice 3 or 4 finds is added here, by name, before its TypeScript copy goes.
 
 ## Flow
@@ -617,3 +645,26 @@ composed, not declared by the WebView; reverse by keeping slice 5 out of the mer
   decide, the server's `confirm: false` preview on a held write and the error text of a failed
   Apply. The `chat.rs` lines cited under Today are stale; the facts now sit at `chat.rs:52-63`,
   `:207-215` (the declared scope) and `:221-226` (reserve, then send).
+- 2026-12-16: round 4, Tier B: three modules moved to Rust. The Git panel's predicted subject and
+  counts come in `git_diff`'s own reply (`atlas-git-changes.ts` deleted); summary freshness is one
+  `summary_freshness` command judged by `vault_validation`'s rule (`summary-freshness.ts`, and the
+  per-revision commands `vault_node_revisions` and `vault_node_revision_content`, deleted); the map
+  analysis record is read by the `map-analysis-record` crate the server writes it with, through
+  `read_map_analysis_record` (`map-analysis-record.ts` deleted). Their tables are JSON that Rust
+  tests read. Declared changes 5 to 8 come from this round, and 9 to 11 from its review, which
+  bounded the history read by members, bytes, time and a newer request and read each past
+  revision with the vault reader. Measured: invokes per folder open for summary freshness 49 to 1
+  on this repository's vault; the app binary grew by 380,256 bytes (1.36%) for linking
+  `vault-validation` and what it pulls; one read of a 1 MiB map-analysis record crosses the
+  boundary in 931,408 bytes at worst, where its text took 1,182,780, and in 444 bytes at best.
+  What the round's plan found first: (1) the editors' saved bytes and
+  `vault-edit`'s differ on their face (trimmed body and final newline, no frontmatter block, folded
+  multi-line values), so each difference is a decision on which writer wins before Tier C's
+  editors move; (2) `slugify.ts` has no Rust twin: it keeps every Unicode letter and digit, while
+  both Rust slug rules keep only `a-z`, `0-9` and Hangul syllables, so its ledger row is not a
+  duplicate; (3) shared tables were run by TypeScript alone: the validator table now also asks
+  the MCP server, and the map-analysis line table is read by a Rust test, but most remaining
+  modules are still compared with recorded answers; (4) `validateVaultDocument`, the raw-text
+  validator, has no production caller and is kept as the public spec's reference; (5) seven slice
+  4 modules import slice 3's `parse-frontmatter.ts` and three run inside its reader `md-entry.ts`,
+  so the frontmatter parser's deletion is the last step of slice 4, not of slice 3.

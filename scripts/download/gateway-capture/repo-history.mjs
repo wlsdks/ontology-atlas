@@ -35,31 +35,6 @@ export function relativeTime(iso) {
   return weeks === 1 ? "1 week ago" : `${weeks} weeks ago`;
 }
 
-const NODE_SLUG = /^[a-z0-9][a-z0-9/-]*$/;
-const REVISION = /^[0-9a-f]{40}$/;
-
-/** A concept's commits newest first, as the desktop app's `vault_node_revisions` lists them. */
-export function nodeRevisions(slug, maxRevisions, repository = ATLAS_REPOSITORY) {
-  if (!NODE_SLUG.test(slug)) return [];
-  const count = Number.isInteger(maxRevisions) && maxRevisions > 0 ? maxRevisions : 8;
-  return git(repository, "log", `-n${count}`, "--pretty=format:%H %cI", "--no-renames", "--", `docs/ontology/${slug}.md`)
-    .split("\n")
-    .filter((line) => line.trim())
-    .map((line) => {
-      const [revision, isoTime] = line.trim().split(" ");
-      return { slug, isoTime, revision };
-    });
-}
-
-export function nodeRevisionContent(slug, revision, repository = ATLAS_REPOSITORY) {
-  if (!NODE_SLUG.test(slug) || !REVISION.test(revision)) return null;
-  try {
-    return git(repository, "show", `${revision}:docs/ontology/${slug}.md`);
-  } catch {
-    return null;
-  }
-}
-
 export function gitHistory(limit, onlyPath, repository = ATLAS_REPOSITORY) {
   const pathspec = onlyPath ? `docs/ontology/${onlyPath}` : "docs/ontology";
   const raw = git(

@@ -24,7 +24,7 @@ import { isPickerAbort } from '@/shared/lib/failures/picker-abort';
 import { forgetVaultIndex } from '@/shared/lib/vault-folder/vault-index/tauri-vault-index';
 import { vaultVectorSource } from '@/shared/lib/vault-folder/vault-vectors/vault-vector-source';
 import { emptyAgentActivityStatus } from '../agent-activity-status';
-import { ABSENT_MAP_ANALYSIS_RECORD } from '@/shared/lib/vault-document/map-analysis-record';
+import { ABSENT_MAP_ANALYSIS_RECORD } from '@/shared/lib/vault-folder/native-vault/tauri-map-analysis-record';
 import {
   resolveVaultHandle,
   tauriVaultRecordResolves,

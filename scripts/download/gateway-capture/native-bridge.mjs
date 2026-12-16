@@ -11,8 +11,6 @@ import {
   evidenceTextPairs,
   gitHistory,
   lastChange,
-  nodeRevisionContent,
-  nodeRevisions,
 } from "./repo-history.mjs";
 
 const BUNDLED_MCP_SERVER = "/Applications/Ontology Atlas.app/Contents/MacOS/ontology-atlas-mcp";
@@ -85,12 +83,19 @@ export function makeBridge(overlay, unstubbed, { repository = ATLAS_REPOSITORY, 
         };
       case "git_history":
         return gitHistory(input.limit, input.path, repository);
-      case "vault_node_revisions":
-        return input.slugs.flatMap((slug) => nodeRevisions(slug, input.maxRevisions, repository));
-      case "vault_node_revision_content":
-        return nodeRevisionContent(input.slug, input.revision, repository);
+      case "summary_freshness":
+        return { checked: false, verdicts: [], unavailable: [] };
+      case "read_map_analysis_record":
+        return { kind: "absent" };
       case "git_diff":
-        return { count: 0, files: [], diff: "", truncated: false };
+        return {
+          count: 0,
+          files: [],
+          diff: "",
+          tooLarge: false,
+          summary: "ontology snapshot: no concept changes",
+          counts: { added: 0, modified: 0, deleted: 0, renamed: 0, total: 0 },
+        };
       case "git_commit_diff":
         return commitDiff(input.hash, repository);
       case "git_document_diff":
