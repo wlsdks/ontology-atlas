@@ -4,28 +4,27 @@
 
 use confined_files::PlanEntry;
 use vault_edit::{
-    KeyChange, NodeFields, Redirect, Setting, SourceDocument, edit_frontmatter,
+    Emptied, Kept, NodeFields, Redirect, Setting, SourceDocument, edit_list,
     merge_identity_history, plan_redirect,
 };
 
 use super::answer_fields::{Fields, output};
 use super::concept_effect::effect;
 use super::delete_concept::captured_document;
-use super::expected_mtime::require_current;
 use super::node_identity::identity_refusal;
-use super::patch_document::{edit_refusal, source_refusal};
+use super::patch_document::{entry_refusal, source_refusal};
 use super::referrer_rewrites::{backlink_updates, entered, rewrite_entries, warnings};
 use super::slug_refusal::slug_refusal;
 use super::vault_view::VaultView;
 use super::write_aftermath::{counts_after, post_write_maintenance};
 use super::write_gates::{PreviewState, require_not_reserved};
+use super::write_guard::{NODE, Replaced, SURVIVOR, SentGuard, joined, revision_of};
 use crate::arguments::Arguments;
 use crate::audit::{ActivityContent, ShareMeasure, WriteDone, WriteRecord};
-use crate::error::{ErrorCode, ToolError};
-use crate::tools::argument_checks::{
-    optional_boolean, optional_non_negative_number, required_non_blank_text,
-};
-use crate::write_checkpoint::Permit;
+use crate::error::ToolError;
+use crate::revision::Revision;
+use crate::tools::argument_checks::{optional_boolean, required_non_blank_text};
+use crate::write_checkpoint::{Permit, UnaskedVault};
 
 fn kind_text(fields: &NodeFields) -> String {
     fields
@@ -34,17 +33,49 @@ fn kind_text(fields: &NodeFields) -> String {
         .unwrap_or_default()
 }
 
+/// What the call asks for, each argument checked.
+struct Call {
+    from_name: String,
+    into_name: String,
+    confirm: bool,
+    from_guard: SentGuard,
+    into_guard: SentGuard,
+}
+
+fn read_call(arguments: &Arguments) -> Result<Call, ToolError> {
+    Ok(Call {
+        from_name: required_non_blank_text(arguments, "fromSlug")?,
+        into_name: required_non_blank_text(arguments, "intoSlug")?,
+        confirm: optional_boolean(arguments, "confirm")?.unwrap_or(false),
+        from_guard: SentGuard::of(arguments, NODE)?,
+        into_guard: SentGuard::of(arguments, SURVIVOR)?,
+    })
+}
+
+/// The refusal of a merge that names no version of the node it deletes, made before anyone is asked.
+/// `None` for a preview, and for a call that is refused for another reason after the question.
+pub fn missing_guard(vault: &UnaskedVault<'_>, arguments: &Arguments) -> Option<ToolError> {
+    let call = read_call(arguments).ok().filter(|call| call.confirm)?;
+    let from_slug = vault.disk_slug(&call.from_name)?;
+    let into_slug = vault.disk_slug(&call.into_name)?;
+    let from = vault.source(&from_slug)?;
+    vault
+        .source(&into_slug)
+        .filter(|_| from_slug != into_slug)?;
+    call.from_guard
+        .missing(&from_slug, Some(&Replaced::File), &from)
+}
+
 pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, ToolError> {
-    let from_name = required_non_blank_text(arguments, "fromSlug")?;
-    let into_name = required_non_blank_text(arguments, "intoSlug")?;
-    let confirm = optional_boolean(arguments, "confirm")?.unwrap_or(false);
-    let expected_from = optional_non_negative_number(arguments, "expected_mtime")?;
-    let expected_into = optional_non_negative_number(arguments, "expected_into_mtime")?;
+    let Call {
+        from_name,
+        into_name,
+        confirm,
+        from_guard,
+        into_guard,
+    } = read_call(arguments)?;
     if from_name == into_name {
-        return Err(ToolError::new(
-            ErrorCode::Conflict,
-            "fromSlug and intoSlug are identical.",
-        ));
+        return Err(ToolError::invalid("fromSlug and intoSlug are identical."));
     }
     let view = VaultView::read(permit)?;
     let Some(from_slug) = view.disk_slug(&from_name) else {
@@ -60,7 +91,7 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
         return Err(view.not_found("intoSlug does not exist in vault", &into_name, false));
     };
     if from_slug == into_slug {
-        return Err(ToolError::failed(format!(
+        return Err(ToolError::invalid(format!(
             "fromSlug and intoSlug name the same document on disk (\"{from_slug}\") — the spellings differ only in letter case."
         )));
     }
@@ -74,24 +105,19 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
         .map_err(|refusal| source_refusal(&view, &from_slug, refusal))?;
     let into = SourceDocument::read(into_path.as_confined(), &into_slug)
         .map_err(|refusal| source_refusal(&view, &into_slug, refusal))?;
+    from_guard.check(
+        permit,
+        &from_slug,
+        confirm.then_some(&Replaced::File),
+        from_path.as_confined(),
+        &from,
+    )?;
+    into_guard.check(permit, &into_slug, None, into_path.as_confined(), &into)?;
+    let notice = joined([from_guard.notice(), into_guard.notice()]);
     let from_fields = NodeFields::from_frontmatter(from.document.frontmatter());
     let into_fields = NodeFields::from_frontmatter(into.document.frontmatter());
     let history = merge_identity_history(&from_fields, &into_fields)
         .map_err(|refusal| identity_refusal(&refusal))?;
-    require_current(
-        permit,
-        &from_slug,
-        expected_from,
-        from_path.as_confined(),
-        &from,
-    )?;
-    require_current(
-        permit,
-        &into_slug,
-        expected_into,
-        into_path.as_confined(),
-        &into,
-    )?;
 
     let from_kind = kind_text(&from_fields);
     let into_kind = kind_text(&into_fields);
@@ -137,6 +163,8 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
         let total = plan.updates.len();
         let answer = head(false, true, false)
             .with("capturedFrom", captured)
+            .with_text("fromRevision", &revision_of(&from).to_string())
+            .with_some("notice", notice)
             .with_text(
                 "message",
                 &format!("dry-run — pass confirm:true to redirect {total} backlinks and then permanently delete {from_slug}.md."),
@@ -147,11 +175,6 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
         });
     }
 
-    let merged_uids = Setting::List(history.merged_uids.iter().map(Setting::text).collect());
-    let identity_changes = [
-        KeyChange::set("uid", Setting::text(&history.survivor_uid)),
-        KeyChange::set("merged_uids", merged_uids),
-    ];
     let mut entries: Vec<PlanEntry> = Vec::new();
     entries.extend(rewrite_entries(
         permit,
@@ -164,7 +187,16 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
         .iter()
         .find(|rewrite| rewrite.source.slug == into_slug)
         .map_or_else(|| into.raw.clone(), |rewrite| rewrite.text.clone());
-    let identity_text = edit_frontmatter(&surviving, &identity_changes).map_err(edit_refusal)?;
+    let identity_text = edit_list(
+        &surviving,
+        "merged_uids",
+        &|_: &str| Kept::Same,
+        &history.merged_uids,
+        Emptied::EmptyValue,
+    )
+    .map_err(|refusal| entry_refusal(&into_slug, &refusal))?;
+    // The survivor's revision is worth something only to a caller that had read the survivor.
+    let into_revision = into_guard.answered(Revision::of(identity_text.as_bytes()));
     entries.push(entered(
         PlanEntry::write(into_path.clone(), identity_text),
         &into.raw,
@@ -184,6 +216,8 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
     let answer = head(true, false, true)
         .with_bool("changed", true)
         .with("capturedFrom", captured)
+        .with_some("intoRevision", into_revision)
+        .with_some("notice", notice)
         .with("postWriteMaintenance", after);
     Ok(WriteDone {
         output: output(answer)?,

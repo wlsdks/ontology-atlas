@@ -13,6 +13,16 @@ pub(super) struct EntryLine {
 /// The key and value of a line, or `None` when the line is no entry: no colon, a comment, a quoted
 /// key that does not close before its colon, or an empty key.
 pub(super) fn read_entry(line: &str) -> Option<EntryLine> {
+    let (key, value) = entry_parts(line)?;
+    Some(EntryLine {
+        key,
+        value: value.to_string(),
+    })
+}
+
+/// The key of a line as read, and its value as written: quotes, escapes and all. `None` when the
+/// line is no entry.
+pub fn entry_parts(line: &str) -> Option<(String, &str)> {
     let text = trim(line);
     let (key, rest) = match text.chars().next()? {
         '"' => {
@@ -32,10 +42,7 @@ pub(super) fn read_entry(line: &str) -> Option<EntryLine> {
     if key.is_empty() {
         return None;
     }
-    Some(EntryLine {
-        key,
-        value: trim(rest).to_string(),
-    })
+    Some((key, trim(rest)))
 }
 
 /// `"key" :` at the start of `text`: the text between the quotes (escapes undecoded) and what

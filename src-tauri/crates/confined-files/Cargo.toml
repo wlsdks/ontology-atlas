@@ -40,7 +40,8 @@ rustix = { version = "1", default-features = false, features = ["std", "fs"] }
 windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_Storage_FileSystem", "Win32_System_IO"] }
 
 [features]
-# Pause points a test parks a racing edit at (`before_commit`, `before_entry`). The released
+# Pause points a test parks a racing edit at (`before_commit`, `before_entry`,
+# `after_check`). The released
 # program never enables it; the crate's own tests do, through the dev-dependency below.
 test-hooks = []
 

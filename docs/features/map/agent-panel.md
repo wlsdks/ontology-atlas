@@ -36,7 +36,9 @@ The app starts one server per conversation (`src-tauri/src/vault_agent_tools.rs`
 with only the vault and the profile in its environment, refuses a tool off that
 list or a folder that is not a granted vault before a server starts, and stops
 it when the conversation names another vault, Clear starts over, or the window
-closes. A reply is cut at 6,000 characters, and the cut is said in the reply.
+closes. A reply is cut at 6,000 characters, or at 55,152 when it carries a
+`revision`, so the model sees the whole text it may replace. The cut is said in
+the reply, and a reply that is still cut loses its revisions.
 
 A write applies at once under the ACP chat's rule
 (`atlasWriteAppliesWithoutCard`): in-vault Markdown, once the turn's undo copy

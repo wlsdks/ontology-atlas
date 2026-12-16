@@ -3,7 +3,8 @@
 //
 // A step is a JSON-RPC request (`req`, `call`), a notification, a raw line or a `$` directive.
 // Strings may hold `$VAULT` (the vault folder), `$PARENT` (its parent) and, as a whole value,
-// `$MTIME(<path inside the vault>)`, the file's modification time when the step is sent, or
+// `$MTIME(<path inside the vault>)`, the file's modification time when the step is sent,
+// `$REVISION(<path inside the vault>)`, the revision of its bytes then, or
 // `$ANSWER(<request id>, <path>)`, a value out of the answer already received. A step labelled with
 // `{ as: 'name' }` is named in `answerOf('name', path)`; the label becomes its request id here.
 // Use `$MTIME` for a file the server has not written (its time is planted) and `answerOf` for one it
@@ -21,6 +22,7 @@ const LATE_CLOCK_FAMILIES = new Set(['vault-read', 'writes']);
 const req = (method, params, extra = {}) => ({ id: AUTO, method, ...(params === undefined ? {} : { params }), ...extra });
 const call = (tool, args = {}, extra = {}) => req('tools/call', { name: tool, arguments: args }, extra);
 const mtimeOf = (relative) => `$MTIME(${relative})`;
+const revisionOf = (relative) => `$REVISION(${relative})`;
 const answerOf = (label, pathInAnswer) => `$ANSWER(@${label}, ${pathInAnswer})`;
 
 const PROTOCOL_VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05', '2024-10-07'];
@@ -1962,6 +1964,8 @@ add('writes', 'add-relations-and-remove', { vault: 'storefront' }, [
   call('remove_relation', { from: 'capabilities/cart', to: 'capabilities/checkout', type: 'relates', confirm: true, expected_mtime: 5 }),
   call('get_concepts', { slugs: ['capabilities/cart'], body: 'excerpt' }, { as: 'cart-read-again' }),
   call('remove_relation', { from: 'capabilities/cart', to: 'capabilities/checkout', type: 'relates', confirm: true, expected_mtime: answerOf('cart-read-again', 'result.structuredContent.concepts[0].mtime') }),
+  call('add_relations', { relations: [{ from: 'capabilities/cart', to: 'capabilities/checkout', type: 'relates', expected_revision: revisionOf('capabilities/cart.md') }, { from: 'capabilities/cart', to: 'capabilities/faq', type: 'relates', expected_revision: '0123456789abcdef' }] }),
+  call('remove_relation', { from: 'capabilities/cart', to: 'capabilities/checkout', type: 'relates', confirm: true, expected_revision: revisionOf('capabilities/cart.md') }),
   call('get_concepts', { slugs: ['capabilities/cart'], body: 'excerpt' }),
 ]);
 add('writes', 'replace-relation', { vault: 'storefront' }, [
@@ -1980,6 +1984,7 @@ add('writes', 'patch-concept-frontmatter-and-body', { vault: 'storefront' }, [
   call('patch_concept', { slug: 'capabilities/cart', frontmatter: { review_note: 'looked at it', domain: 'domains/payment' }, expected_mtime: answerOf('first-patch', 'result.structuredContent.mtime') }, { as: 'second-patch' }),
   call('patch_concept', { slug: 'capabilities/cart', frontmatter: { review_note: null, newkey: 'v', another: 2, list: ['a', 'b'] }, expected_mtime: answerOf('second-patch', 'result.structuredContent.mtime') }),
   call('patch_concept', { slug: 'capabilities/cart', frontmatter: { title: 'Cart, Renamed: "quoted" # x' } }),
+  call('patch_concept', { slug: 'capabilities/cart', frontmatter: { title: 'Cart, Renamed: "quoted" # x' }, expected_revision: revisionOf('capabilities/cart.md') }),
   call('patch_concept', { slug: 'capabilities/cart', frontmatter: { uid: '00000000-0000-4000-8000-000000000000' } }),
   call('patch_concept', { slug: 'capabilities/cart', frontmatter: { slug: 'capabilities/other' } }),
   call('patch_concept', { slug: 'capabilities/cart', frontmatter: { kind: 'element' } }),
@@ -1994,7 +1999,9 @@ add('writes', 'patch-concept-batch', { vault: 'storefront' }, [
   call('patch_concept', { patches: [{ slug: 'capabilities/cart', body: 'Batch body.', expected_mtime: mtimeOf('capabilities/cart.md') }, { slug: 'capabilities/checkout', frontmatter: { review_note: 'batched' } }] }),
   call('get_concepts', { slugs: ['capabilities/cart', 'capabilities/checkout'], body: 'full' }),
   call('patch_concept', { patches: [{ slug: 'capabilities/cart', body: 'Never written.' }, { slug: 'capabilities/checkout', body: 'Stale.', expected_mtime: 5 }] }),
-  call('patch_concept', { patches: [{ slug: 'capabilities/cart', body: 'Never written.' }, { slug: 'capabilities/nonexistent', body: 'x' }] }),
+  call('patch_concept', { patches: [{ slug: 'capabilities/cart', body: 'Never written.', expected_revision: revisionOf('capabilities/cart.md') }, { slug: 'capabilities/checkout', body: 'Stale.', expected_mtime: 5 }] }),
+  call('patch_concept', { patches: [{ slug: 'capabilities/cart', body: 'Never written.', expected_revision: revisionOf('capabilities/cart.md') }, { slug: 'capabilities/nonexistent', body: 'x' }] }),
+  call('patch_concept', { patches: [{ slug: 'capabilities/cart', body: 'By revision.', expected_revision: revisionOf('capabilities/cart.md') }, { slug: 'capabilities/checkout', frontmatter: { review_note: null }, expected_revision: revisionOf('capabilities/checkout.md') }] }),
   call('patch_concept', { patches: [{ slug: 'capabilities/cart', body: 'a' }, { slug: 'capabilities/cart', body: 'b' }] }),
   call('patch_concept', { patches: [{ slug: 'capabilities/cart' }] }),
   call('patch_concept', { patches: [{ slug: 'capabilities/cart', body: 'x', extra: 1 }] }),
@@ -2005,7 +2012,7 @@ add('writes', 'patch-concept-batch', { vault: 'storefront' }, [
 ]);
 add('safety', 'audit-lines-for-a-loose-name', { vault: 'loose-names' }, [
   call('remove_relation', { from: 'a', to: 'b', type: 'depends_on', confirm: true }),
-  call('delete_concept', { slug: 'Domains/C', confirm: true }),
+  call('delete_concept', { slug: 'Domains/C', confirm: true, expected_revision: revisionOf('domains/c.md') }),
 ]);
 add('safety', 'audit-lines-for-a-loose-name-in-every-writer', { vault: 'loose-names' }, [
   call('remove_relation', { from: 'a', to: 'b', type: 'depends_on', replaceWith: { to: 'c', type: 'depends_on', why: 'swapped' }, confirm: true }),
@@ -2018,20 +2025,20 @@ add('safety', 'write-edits-a-windows-device-named-file', { vault: 'storefront' }
   { $: 'write-file', path: 'elements/con.md', text: '---\nuid: 5c0a0000-0000-4000-8000-000000000002\nslug: elements/con\nkind: element\ntitle: Con\ndomain: domains/order\n---\n\nAnother one.\n' },
   call('rename_concept', { oldSlug: 'capabilities/cart', newSlug: 'capabilities/basket', confirm: true }),
   call('rename_concept', { oldSlug: 'elements/aux', newSlug: 'elements/port', confirm: true }),
-  call('delete_concept', { slug: 'elements/con', confirm: true }),
+  call('delete_concept', { slug: 'elements/con', confirm: true, expected_revision: revisionOf('elements/con.md') }),
   call('get_concepts', { slugs: ['elements/port'], body: 'full' }),
 ]);
 add('safety', 'write-with-consent-card-names-what-the-handler-writes', { vault: 'storefront', env: { OATLAS_WRITE_CONSENT: 'true' }, capabilities: { elicitation: { form: {} } }, elicit: 'decline' }, [
-  call('rename_concept', { oldSlug: 'capabilities/faq', newKind: 'domain', domain: 'domains/order', confirm: true }),
-  call('rename_concept', { oldSlug: 'capabilities/faq', newKind: 'domain', confirm: true }),
-  call('rename_concept', { oldSlug: 'capabilities/faq', newKind: 'element', domain: 'domains/order', confirm: true }),
-  call('rename_concept', { oldSlug: 'capabilities/faq', newSlug: 'capabilities/cart', overwrite: true, confirm: true }),
+  call('rename_concept', { oldSlug: 'capabilities/faq', newKind: 'domain', domain: 'domains/order', confirm: true, expected_revision: revisionOf('capabilities/faq.md') }),
+  call('rename_concept', { oldSlug: 'capabilities/faq', newKind: 'domain', confirm: true, expected_revision: revisionOf('capabilities/faq.md') }),
+  call('rename_concept', { oldSlug: 'capabilities/faq', newKind: 'element', domain: 'domains/order', confirm: true, expected_revision: revisionOf('capabilities/faq.md') }),
+  call('rename_concept', { oldSlug: 'capabilities/faq', newSlug: 'capabilities/cart', overwrite: true, confirm: true, expected_target_revision: revisionOf('capabilities/cart.md') }),
 ]);
 add('safety', 'rename-over-an-existing-file-keeps-the-more-private-mode', { vault: 'storefront' }, [
   { $: 'write-file', path: 'capabilities/checkout.md', text: '---\nuid: 5c0a0000-0000-4000-8000-000000000003\nslug: capabilities/checkout\nkind: capability\ntitle: Checkout\ndomain: domains/order\n---\n\nOpen.\n' },
   { $: 'chmod', path: 'capabilities/checkout.md', mode: 0o644 },
   { $: 'chmod', path: 'capabilities/cart.md', mode: 0o600 },
-  call('rename_concept', { oldSlug: 'capabilities/cart', newSlug: 'capabilities/checkout', confirm: true, overwrite: true }),
+  call('rename_concept', { oldSlug: 'capabilities/cart', newSlug: 'capabilities/checkout', confirm: true, overwrite: true, expected_revision: revisionOf('capabilities/cart.md'), expected_target_revision: revisionOf('capabilities/checkout.md') }),
 ]);
 add('library', 'absorb-document-below-a-guessed-root', { vault: 'library' }, [
   { $: 'write-file', path: '../.claude/CLAUDE.md', text: '# Rules\n\nSome prose about annotating.\n' },
@@ -2040,7 +2047,7 @@ add('library', 'absorb-document-below-a-guessed-root', { vault: 'library' }, [
 ]);
 add('safety', 'write-refused-by-a-reserved-referrer', { vault: 'reserved-referrer' }, [
   call('rename_concept', { oldSlug: 'capabilities/target', newSlug: 'capabilities/goal', confirm: true }),
-  call('merge_concepts', { fromSlug: 'capabilities/target', intoSlug: 'capabilities/other', confirm: true }),
+  call('merge_concepts', { fromSlug: 'capabilities/target', intoSlug: 'capabilities/other', confirm: true, expected_revision: revisionOf('capabilities/target.md') }),
   call('get_concepts', { slugs: ['capabilities/target'] }),
 ]);
 add('writes', 'patch-concept-batch-names-one-node-twice', { vault: 'storefront' }, [
@@ -2056,6 +2063,7 @@ add('writes', 'patch-concept-preserves-bytes-of-odd-files', { vault: 'edge-bytes
   call('patch_concept', { slug: 'capabilities/unicode-separators', frontmatter: { note: 'x' }, expected_mtime: mtimeOf('capabilities/unicode-separators.md') }),
   call('patch_concept', { slug: 'invalid-utf8', body: 'x' }),
   call('patch_concept', { slug: 'duplicate-keys', frontmatter: { title: 'Third' } }),
+  call('patch_concept', { slug: 'duplicate-keys', frontmatter: { title: 'Third' }, expected_revision: revisionOf('duplicate-keys.md') }),
   call('patch_concept', { slug: 'empty-file', body: 'x' }),
   call('patch_concept', { slug: 'capabilities/nul-byte', body: 'x' }),
 ]);
@@ -2065,6 +2073,7 @@ add('writes', 'rename-concept', { vault: 'storefront' }, [
   call('rename_concept', { oldSlug: 'capabilities/cart', newSlug: 'capabilities/basket', confirm: true, expected_mtime: mtimeOf('capabilities/cart.md') }),
   call('rename_concept', { oldSlug: 'capabilities/basket', newSlug: 'capabilities/checkout', confirm: true }),
   call('rename_concept', { oldSlug: 'capabilities/basket', newSlug: 'capabilities/checkout', confirm: true, overwrite: true }),
+  call('rename_concept', { oldSlug: 'capabilities/basket', newSlug: 'capabilities/checkout', confirm: true, overwrite: true, expected_target_revision: revisionOf('capabilities/checkout.md') }),
   call('rename_concept', { oldSlug: 'capabilities/nonexistent', newSlug: 'capabilities/x', confirm: true }),
   call('rename_concept', { oldSlug: 'capabilities/order-cancel', newSlug: '../escape', confirm: true }),
   call('rename_concept', { oldSlug: 'capabilities/order-cancel', newSlug: 'capabilities/\uc8fc\ubb38-\ucde8\uc18c', confirm: true }),
@@ -2085,6 +2094,11 @@ add('writes', 'reclassify-concept', { vault: 'storefront' }, [
   call('rename_concept', { oldSlug: 'elements/cart', newKind: 'capability', newSlug: 'capabilities/cart-again', domain: 'domains/order', confirm: true }),
   call('rename_concept', { oldSlug: 'capabilities/checkout', newKind: 'nonsense', confirm: true }),
   call('rename_concept', { oldSlug: 'capabilities/checkout', newKind: 'domain', domain: null, body: 'now a domain', confirm: true }),
+  call('rename_concept', { oldSlug: 'capabilities/checkout', newKind: 'domain', domain: null, body: 'now a domain', confirm: true, expected_revision: revisionOf('capabilities/checkout.md') }),
+  // A body that is still a starter is written again for the new kind.
+  call('add_concepts', { concepts: [{ slug: 'elements/starter', kind: 'element', title: 'Starter' }] }),
+  call('rename_concept', { oldSlug: 'elements/starter', newKind: 'document', confirm: true }),
+  call('rename_concept', { oldSlug: 'elements/starter', newKind: 'document', confirm: true, expected_revision: revisionOf('elements/starter.md') }),
   call('rename_concept', { oldSlug: 'capabilities/nonexistent', newKind: 'element', confirm: true }),
   call('validate_vault', { limit: 3 }),
 ]);
@@ -2093,6 +2107,8 @@ add('writes', 'merge-concepts', { vault: 'storefront' }, [
   call('merge_concepts', { fromSlug: 'capabilities/order-cancel', intoSlug: 'capabilities/order-partial-cancel', confirm: true, expected_mtime: 5 }),
   call('merge_concepts', { fromSlug: 'capabilities/order-cancel', intoSlug: 'capabilities/order-partial-cancel', confirm: true, expected_mtime: mtimeOf('capabilities/order-cancel.md'), expected_into_mtime: 5 }),
   call('merge_concepts', { fromSlug: 'capabilities/order-cancel', intoSlug: 'capabilities/order-partial-cancel', confirm: true, expected_mtime: mtimeOf('capabilities/order-cancel.md'), expected_into_mtime: mtimeOf('capabilities/order-partial-cancel.md') }),
+  call('merge_concepts', { fromSlug: 'capabilities/faq', intoSlug: 'capabilities/inquiry', confirm: true, expected_revision: revisionOf('capabilities/faq.md'), expected_into_revision: '0123456789abcdef' }),
+  call('merge_concepts', { fromSlug: 'capabilities/faq', intoSlug: 'capabilities/inquiry', confirm: true, expected_revision: revisionOf('capabilities/faq.md') }),
   call('merge_concepts', { fromSlug: 'capabilities/cart', intoSlug: 'capabilities/cart', confirm: true }),
   call('merge_concepts', { fromSlug: 'capabilities/nonexistent', intoSlug: 'capabilities/cart', confirm: true }),
   call('find_backlinks', { slug: 'capabilities/order-partial-cancel' }),
@@ -2101,8 +2117,9 @@ add('writes', 'delete-concept', { vault: 'storefront' }, [
   call('delete_concept', { slug: 'capabilities/faq' }),
   call('delete_concept', { slug: 'capabilities/faq', confirm: true, expected_mtime: 5 }),
   call('delete_concept', { slug: 'capabilities/faq', confirm: true, expected_mtime: mtimeOf('capabilities/faq.md') }),
-  call('delete_concept', { slug: 'capabilities/cart', confirm: true }),
+  call('delete_concept', { slug: 'capabilities/cart', confirm: true, expected_revision: revisionOf('capabilities/cart.md') }),
   call('delete_concept', { slug: 'capabilities/cart', confirm: true, force: true }),
+  call('delete_concept', { slug: 'capabilities/cart', confirm: true, force: true, expected_revision: revisionOf('capabilities/cart.md') }),
   call('delete_concept', { slug: 'capabilities/nonexistent', confirm: true }),
   call('delete_concept', { slug: '../outside', confirm: true, force: true }),
   call('validate_vault', { limit: 3 }),
@@ -2127,7 +2144,7 @@ add('writes', 'writes-on-miniature-repo-evidence-nodes', { vault: 'miniature-rep
 add('writes', 'write-then-compile-reports-activity-side-files', { vault: 'storefront' }, [
   call('add_concepts', { concepts: [{ slug: 'elements/side-file-probe', kind: 'element', title: 'Side File Probe' }] }),
   call('add_concepts', { concepts: [{ slug: 'elements/side-file-probe-2', kind: 'element', title: 'Side File Probe Two' }] }),
-  call('patch_concept', { slug: 'elements/side-file-probe', body: 'x' }),
+  call('patch_concept', { slug: 'elements/side-file-probe', body: 'x', expected_revision: revisionOf('elements/side-file-probe.md') }),
   call('query_ontology', { operation: 'overview' }),
 ]);
 
@@ -2222,6 +2239,8 @@ add('library', 'project-source-connect-hostile-roots', { vault: 'edge-hostile', 
 add('library', 'finalize-project-meaning', { vault: 'miniature-repo' }, [
   call('finalize_project_meaning', { projectSlug: 'miniature-shop', expected_mtime: mtimeOf('miniature-shop.md') }),
   call('finalize_project_meaning', { projectSlug: 'miniature-shop', expected_mtime: 5 }),
+  call('finalize_project_meaning', { projectSlug: 'miniature-shop' }),
+  call('finalize_project_meaning', { projectSlug: 'miniature-shop', expected_revision: revisionOf('miniature-shop.md') }),
   call('finalize_project_meaning', {
     projectSlug: 'miniature-shop',
     expected_mtime: mtimeOf('miniature-shop.md'),
@@ -2265,6 +2284,11 @@ add('library', 'finalize-project-meaning-with-source', { vault: 'miniature-repo'
     expected_mtime: answerOf('shop-after', 'result.structuredContent.concepts[0].mtime'),
     answers: SHOP_ANSWERS.map((row) => ({ id: row.id, status: 'visible-gap', gap: `still open: ${row.id}` })),
   }),
+  call('finalize_project_meaning', { projectSlug: 'miniature-shop', expected_revision: answerOf('shop-after', 'result.structuredContent.concepts[0].revision'), answers: SHOP_ANSWERS }),
+  // Without answers the body itself is certified: not from an older text, and then from this one.
+  call('finalize_project_meaning', { projectSlug: 'miniature-shop' }),
+  call('finalize_project_meaning', { projectSlug: 'miniature-shop', expected_revision: '0123456789abcdef' }),
+  call('finalize_project_meaning', { projectSlug: 'miniature-shop', expected_revision: revisionOf('miniature-shop.md') }),
 ]);
 add('library', 'finalize-project-meaning-after-reads', { vault: 'miniature-repo' }, [
   call('connect_project_source', { projectSlug: 'miniature-shop', rootPath: '$PARENT', confirm: true }),
@@ -2296,12 +2320,12 @@ add('safety', 'hostile-slugs-on-reads', { vault: 'edge-hostile' }, HOSTILE_SLUGS
 ]));
 add('safety', 'hostile-slugs-on-writes', { vault: 'edge-hostile' }, [
   ...HOSTILE_SLUGS.map((slug) => call('add_concepts', { concepts: [{ slug, kind: 'element', title: 'Hostile' }] })),
-  ...HOSTILE_SLUGS.map((slug) => call('patch_concept', { slug, body: 'x' })),
-  ...HOSTILE_SLUGS.map((slug) => call('delete_concept', { slug, confirm: true, force: true })),
+  ...HOSTILE_SLUGS.map((slug) => call('patch_concept', { slug, body: 'x', expected_revision: revisionOf(`${slug}.md`) })),
+  ...HOSTILE_SLUGS.map((slug) => call('delete_concept', { slug, confirm: true, force: true, expected_revision: revisionOf(`${slug}.md`) })),
   ...HOSTILE_SLUGS.map((slug) => call('rename_concept', { oldSlug: 'capabilities/normal', newSlug: slug, confirm: true })),
   ...HOSTILE_SLUGS.map((slug) => call('rename_concept', { oldSlug: slug, newSlug: 'capabilities/renamed', confirm: true })),
   ...HOSTILE_SLUGS.slice(0, 12).map((slug) => call('rename_concept', { oldSlug: slug, newKind: 'element', confirm: true })),
-  ...HOSTILE_SLUGS.slice(0, 12).map((slug) => call('merge_concepts', { fromSlug: slug, intoSlug: 'capabilities/normal', confirm: true })),
+  ...HOSTILE_SLUGS.slice(0, 12).map((slug) => call('merge_concepts', { fromSlug: slug, intoSlug: 'capabilities/normal', confirm: true, expected_revision: revisionOf(`${slug}.md`) })),
   ...HOSTILE_SLUGS.slice(0, 12).map((slug) => call('add_relations', { relations: [{ from: slug, to: 'capabilities/normal', type: 'relates', why: 'x' }] })),
   call('list_concepts', { summary: true }),
 ]);
@@ -2315,6 +2339,7 @@ add('safety', 'write-names-a-windows-device', { vault: 'storefront' }, [
 add('safety', 'writes-through-symlinks', { vault: 'edge-hostile' }, [
   call('patch_concept', { slug: 'escape-file', body: 'overwritten through a link' }),
   call('patch_concept', { slug: 'inside-link', body: 'overwritten through an inside link' }),
+  call('patch_concept', { slug: 'inside-link', body: 'overwritten through an inside link', expected_revision: revisionOf('inside-link.md') }),
   call('delete_concept', { slug: 'escape-file', confirm: true, force: true }),
   call('rename_concept', { oldSlug: 'escape-file', newSlug: 'capabilities/moved', confirm: true }),
   call('add_concepts', { concepts: [{ slug: 'escape-dir/created', kind: 'element', title: 'Created Through A Link' }] }),
@@ -2428,7 +2453,8 @@ add('safety', 'write-under-read-only-mode', { vault: 'storefront', env: { OATLAS
 add('safety', 'write-with-consent-on-and-no-way-to-ask', { vault: 'storefront', env: { OATLAS_WRITE_CONSENT: '1' } }, [
   call('add_concepts', { concepts: [{ slug: 'elements/asked', kind: 'element', title: 'Asked' }] }),
   call('patch_concept', { slug: 'capabilities/cart', body: 'asked' }),
-  call('delete_concept', { slug: 'capabilities/faq', confirm: true }),
+  call('patch_concept', { slug: 'capabilities/cart', body: 'asked', expected_revision: revisionOf('capabilities/cart.md') }),
+  call('delete_concept', { slug: 'capabilities/faq', confirm: true, expected_revision: revisionOf('capabilities/faq.md') }),
   call('delete_concept', { slug: 'capabilities/faq' }),
   call('rename_concept', { oldSlug: 'capabilities/cart', newSlug: 'capabilities/x' }),
   call('add_concepts', { concepts: [{ slug: 'elements/asked', kind: 'element', title: 'Asked' }], dryRun: true }),
@@ -2440,6 +2466,7 @@ for (const [label, answer] of [['accepted', 'accept'], ['declined', 'decline'], 
     call('add_concepts', { concepts: [{ slug: 'elements/asked', kind: 'element', title: 'Asked' }] }),
     call('patch_concept', { slug: 'capabilities/cart', body: 'asked', expected_mtime: mtimeOf('capabilities/cart.md') }),
     call('delete_concept', { slug: 'capabilities/faq', confirm: true }),
+    call('delete_concept', { slug: 'capabilities/faq', confirm: true, expected_revision: revisionOf('capabilities/faq.md') }),
     call('add_concepts', { concepts: [{ slug: 'elements/asked', kind: 'element', title: 'Asked' }], dryRun: true }),
     call('list_concepts', { limit: 1 }),
   ]);
@@ -2449,8 +2476,8 @@ add('safety', 'write-with-consent-replaced-relation', { vault: 'storefront', env
   call('list_concepts', { limit: 1 }),
 ]);
 add('safety', 'write-with-consent-kind-change', { vault: 'storefront', env: { OATLAS_WRITE_CONSENT: 'true' }, capabilities: { elicitation: { form: {} } }, elicit: 'accept' }, [
-  call('rename_concept', { oldSlug: 'capabilities/faq', newKind: 'element', domain: 'domains/order', confirm: true }),
-  call('rename_concept', { oldSlug: 'capabilities/cart', newKind: 'element', newSlug: 'elements/cart', domain: 'domains/order', body: 'Replaced.', confirm: true }),
+  call('rename_concept', { oldSlug: 'capabilities/faq', newKind: 'element', domain: 'domains/order', confirm: true, expected_revision: revisionOf('capabilities/faq.md') }),
+  call('rename_concept', { oldSlug: 'capabilities/cart', newKind: 'element', newSlug: 'elements/cart', domain: 'domains/order', body: 'Replaced.', confirm: true, expected_revision: revisionOf('capabilities/cart.md') }),
   call('list_concepts', { limit: 1 }),
 ]);
 add('safety', 'write-with-consent-absorb-outside-the-repository', { vault: 'library', env: { OATLAS_WRITE_CONSENT: 'true', OATLAS_REPO_ROOT: '$VAULT' }, capabilities: { elicitation: { form: {} } }, elicit: 'decline' }, [
@@ -2466,7 +2493,7 @@ add('safety', 'consent-question-open-while-a-read-arrives', { vault: 'storefront
   { $: 'await', id: 1 },
 ]);
 add('safety', 'standard-input-closes-while-a-consent-question-is-open', { vault: 'storefront', env: { OATLAS_WRITE_CONSENT: '1' }, capabilities: { elicitation: { form: {} } }, elicit: 'none' }, [
-  call('patch_concept', { slug: 'capabilities/cart', body: 'asked' }, { noWait: true, settleMs: 300 }),
+  call('patch_concept', { slug: 'capabilities/cart', body: 'asked', expected_revision: revisionOf('capabilities/cart.md') }, { noWait: true, settleMs: 300 }),
   { $: 'close-stdin' },
   { $: 'await', id: 1 },
 ]);
@@ -2486,6 +2513,35 @@ add('safety', 'stale-and-raced-writes', { vault: 'storefront' }, [
   call('rename_concept', { oldSlug: 'capabilities/cart', newKind: 'element', confirm: true, expected_mtime: 1 }),
   call('remove_relation', { from: 'capabilities/cart', to: 'capabilities/checkout', type: 'depends_on', confirm: true, expected_mtime: 1 }),
 ]);
+const EDITED_BY_A_PERSON = '---\nuid: 5c0a0000-0000-4000-8000-000000000004\nslug: elements/shared\nkind: element\ntitle: Shared\ndomain: domains/order\n---\n\nWritten by the agent.\nA line a person added.\n';
+const SAME_INSTANT_MS = 1_700_000_500_000;
+add('safety', 'same-instant-edit', { vault: 'storefront' }, [
+  { $: 'write-file', path: 'elements/shared.md', text: EDITED_BY_A_PERSON.replace('A line a person added.\n', '') },
+  { $: 'touch', path: 'elements/shared.md', mtimeMs: SAME_INSTANT_MS },
+  call('get_concepts', { slugs: ['elements/shared'], body: 'full' }, { as: 'before-the-edit' }),
+  { $: 'write-file', path: 'elements/shared.md', text: EDITED_BY_A_PERSON },
+  { $: 'touch', path: 'elements/shared.md', mtimeMs: SAME_INSTANT_MS },
+  // A list read makes the edited bytes the ones this session served at that time.
+  call('list_concepts', { kind: 'element', limit: 3 }),
+  call('patch_concept', { slug: 'elements/shared', body: 'From the old text.', expected_revision: answerOf('before-the-edit', 'result.structuredContent.concepts[0].revision') }),
+  call('patch_concept', { slug: 'elements/shared', frontmatter: { title: 'Renamed' }, expected_revision: answerOf('before-the-edit', 'result.structuredContent.concepts[0].revision') }),
+  call('patch_concept', { patches: [{ slug: 'elements/shared', body: 'From the old text.', expected_revision: answerOf('before-the-edit', 'result.structuredContent.concepts[0].revision') }] }),
+  call('merge_concepts', { fromSlug: 'elements/shared', intoSlug: 'capabilities/cart', confirm: true, expected_revision: answerOf('before-the-edit', 'result.structuredContent.concepts[0].revision') }),
+  call('delete_concept', { slug: 'elements/shared', confirm: true, expected_revision: answerOf('before-the-edit', 'result.structuredContent.concepts[0].revision') }, { as: 'refused-delete' }),
+  call('get_concepts', { slugs: ['elements/shared'], body: 'full' }),
+  // Over the edited file, and a new kind with a body.
+  call('rename_concept', { oldSlug: 'capabilities/cart', newSlug: 'elements/shared', overwrite: true, confirm: true, expected_target_revision: answerOf('before-the-edit', 'result.structuredContent.concepts[0].revision') }),
+  call('rename_concept', { oldSlug: 'elements/shared', newKind: 'document', body: 'From the old text.', confirm: true, expected_revision: answerOf('before-the-edit', 'result.structuredContent.concepts[0].revision') }),
+  call('patch_concept', { slug: 'elements/shared', body: 'Written by the agent.\nA line a person added.\nMerged.', expected_revision: answerOf('refused-delete', 'result.structuredContent.currentRevision') }, { as: 'merged-patch' }),
+  call('delete_concept', { slug: 'elements/shared', confirm: true, expected_revision: answerOf('merged-patch', 'result.structuredContent.revision') }),
+]);
+for (const [label, value] of [['negative', -1], ['number', 5], ['uppercase', 'ABCDEF0123456789'], ['short', '0123'], ['empty', ''], ['null', null]]) {
+  add('safety', `expected-revision-${label}`, { vault: 'storefront' }, [
+    call('patch_concept', { slug: 'capabilities/cart', body: 'x', expected_revision: value }),
+    call('patch_concept', { patches: [{ slug: 'capabilities/cart', body: 'x', expected_revision: value }] }),
+    call('delete_concept', { slug: 'capabilities/faq', confirm: true, expected_revision: value }),
+  ]);
+}
 for (const [label, value] of [['negative', -1], ['string', '5'], ['nan-like', 'NaN'], ['huge', 1e308], ['fractional-tiny', 0.0001], ['zero', 0], ['null', null], ['boolean', true]]) {
   add('safety', `expected-mtime-${label}`, { vault: 'storefront' }, [call('patch_concept', { slug: 'capabilities/cart', body: 'x', expected_mtime: value }), call('delete_concept', { slug: 'capabilities/faq', confirm: true, expected_mtime: value })]);
 }
@@ -2498,6 +2554,7 @@ add('safety', 'write-guards-on-every-writer', { vault: 'storefront' }, [
   call('delete_concept', { slug: 'capabilities/faq' }),
   call('delete_concept', { slug: 'capabilities/faq', confirm: 1 }),
   call('delete_concept', { slug: 'capabilities/cart', confirm: true }),
+  call('merge_concepts', { fromSlug: 'capabilities/faq', intoSlug: 'capabilities/inquiry', confirm: true }),
   call('merge_concepts', { fromSlug: 'capabilities/faq', intoSlug: 'capabilities/inquiry' }),
   call('rename_concept', { oldSlug: 'capabilities/faq', newKind: 'element' }),
   call('remove_relation', { from: 'capabilities/checkout', to: 'capabilities/cart', type: 'depends_on' }),
@@ -2508,11 +2565,11 @@ add('safety', 'write-guards-on-every-writer', { vault: 'storefront' }, [
 add('safety', 'audit-lines-for-each-writer', { vault: 'storefront' }, [
   call('add_concepts', { concepts: [{ slug: 'elements/audit', kind: 'element', title: 'Audit' }] }),
   call('add_relations', { relations: [{ from: 'elements/audit', to: 'capabilities/cart', type: 'relates', why: 'audit' }] }),
-  call('patch_concept', { slug: 'elements/audit', body: 'audited' }),
+  call('patch_concept', { slug: 'elements/audit', body: 'audited', expected_revision: revisionOf('elements/audit.md') }),
   call('rename_concept', { oldSlug: 'elements/audit', newSlug: 'elements/audited', confirm: true }),
   call('rename_concept', { oldSlug: 'elements/audited', newKind: 'capability', domain: 'domains/order', confirm: true }),
-  call('merge_concepts', { fromSlug: 'capabilities/audited', intoSlug: 'capabilities/cart', confirm: true }),
-  call('delete_concept', { slug: 'capabilities/faq', confirm: true }),
+  call('merge_concepts', { fromSlug: 'capabilities/audited', intoSlug: 'capabilities/cart', confirm: true, expected_revision: revisionOf('capabilities/audited.md'), expected_into_revision: revisionOf('capabilities/cart.md') }),
+  call('delete_concept', { slug: 'capabilities/faq', confirm: true, expected_revision: revisionOf('capabilities/faq.md') }),
   call('remove_relation', { from: 'capabilities/checkout', to: 'capabilities/cart', type: 'depends_on', confirm: true }),
   call('add_concepts', { concepts: [{ slug: 'elements/failing', kind: 'nonsense', title: 'Fails' }] }),
 ]);
@@ -2529,9 +2586,9 @@ add('safety', 'side-files-already-present-and-corrupt', { vault: 'storefront' },
   call('add_concepts', { concepts: [{ slug: 'elements/after-corrupt', kind: 'element', title: 'After Corrupt' }] }),
 ]);
 add('safety', 'oversized-and-odd-files-in-writes', { vault: 'edge-hostile' }, [
-  call('patch_concept', { slug: 'oversized', body: 'shrunk' }),
+  call('patch_concept', { slug: 'oversized', body: 'shrunk', expected_revision: revisionOf('oversized.md') }),
   call('get_concepts', { slugs: ['oversized'], body: 'summary' }),
-  call('delete_concept', { slug: 'oversized', confirm: true, force: true }),
+  call('delete_concept', { slug: 'oversized', confirm: true, force: true, expected_revision: revisionOf('oversized.md') }),
   call('rename_concept', { oldSlug: 'oversized', newSlug: 'big', confirm: true }),
   call('add_concepts', { concepts: [{ slug: 'elements/huge', kind: 'element', title: 'Huge', body: 'x'.repeat(2_000_000) }] }),
 ]);

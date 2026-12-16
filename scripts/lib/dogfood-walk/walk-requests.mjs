@@ -33,13 +33,18 @@ function rowsOfKind(page, kind) {
   return rows.filter((node) => node?.kind === kind && typeof node.slug === "string" && node.slug !== "");
 }
 
-/** A project, and a capability whose domain exists, with a second capability to compare it with. */
+/**
+ * A project, and a capability whose domain exists, with a second capability to compare it with. The
+ * second comes from another domain where there is one: a domain that says why it holds each of the
+ * two in a note of its own refuses their merge, because one of the notes would go.
+ */
 export function selectTargets({ projects, domains, capabilities }) {
   const project = rowsOfKind(projects, "project")[0];
   const domainSlugs = new Set(rowsOfKind(domains, "domain").map((node) => node.slug));
   const capabilityRows = rowsOfKind(capabilities, "capability");
   const capability = capabilityRows.find((node) => domainSlugs.has(node.domain));
-  const other = capabilityRows.find((node) => node.slug !== capability?.slug);
+  const others = capabilityRows.filter((node) => node.slug !== capability?.slug);
+  const other = others.find((node) => node.domain !== capability?.domain) ?? others[0];
   if (!project || !capability || !other) {
     throw new Error("the walk needs a project, a capability with a domain that exists, and a second capability");
   }

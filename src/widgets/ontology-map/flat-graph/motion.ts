@@ -24,6 +24,14 @@ export const FLAT_MOTION = {
   exitMs: EXIT_TRANSITION.duration * 1000,
 } as const;
 
+/** The step ink that starts to arrive takes in its first frame: one 60 Hz frame. */
+export const ARRIVAL_STEP_MS = 1000 / 60;
+
+/** Ink at `from`, `stepMs` nearer `target`: full ink per `riseMs` arriving and per `exitMs` leaving. O(1). */
+export function inkToward(from: number, target: number, stepMs: number): number {
+  return target > from ? Math.min(target, from + stepMs / FLAT_MOTION.riseMs) : Math.max(target, from - stepMs / FLAT_MOTION.exitMs);
+}
+
 /** The speed `dampedStep` left its value with, read right after the call so a frame of marks allocates nothing. */
 export const DAMPED = { perMs: 0 };
 

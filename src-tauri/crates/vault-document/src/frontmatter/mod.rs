@@ -15,12 +15,15 @@ mod quoting;
 mod value;
 
 pub use answer_format::key_order::in_object_order;
-pub use block::{ReadBlock, ReadEntry, read_block};
+pub use block::{ReadBlock, ReadEntry, list_item, read_block};
+pub use block_scalar::is_block_indicator;
 pub use diagnostic::{Diagnostic, DiagnosticCode};
+pub use entry_line::entry_parts;
+pub use inline::split_top_level;
 pub use javascript_number::to_number as javascript_number;
 pub use key::Key;
 pub use line::Line;
-pub use margin::Margin;
+pub use margin::{Margin, indentation, is_structural};
 pub use quoting::unquote;
 pub use value::{Scalar, Value};
 

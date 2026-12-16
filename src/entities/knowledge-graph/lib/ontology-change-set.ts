@@ -57,7 +57,14 @@ function shortToolName(toolName: string): string {
   return separator >= 0 ? toolName.slice(separator + 2) : toolName;
 }
 
-const OMITTED_ARGUMENTS = new Set(['confirm', 'expected_mtime', 'expected_into_mtime']);
+const OMITTED_ARGUMENTS = new Set([
+  'confirm',
+  'expected_revision',
+  'expected_into_revision',
+  'expected_target_revision',
+  'expected_mtime',
+  'expected_into_mtime',
+]);
 
 function fieldsFrom(input: Record<string, unknown>, omitted: ReadonlySet<string>): OntologyChangeField[] {
   return Object.entries(input)

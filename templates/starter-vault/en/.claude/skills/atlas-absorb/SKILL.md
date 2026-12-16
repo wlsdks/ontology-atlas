@@ -24,8 +24,8 @@ For every candidate name, make one call.
 - `list_concepts({ mentions: '<name>' })` — is it already here, under this name or another
 
 If it exists, **do not create a new node.** Do one of two things: fill the
-existing node with `patch_concept` (pass `expected_mtime`), or add only the
-missing relation.
+existing node with `patch_concept` (pass the `revision` of a full `get_concepts`
+read as `expected_revision`), or add only the missing relation.
 
 3. **Do not create what the text does not claim**
 

@@ -4,7 +4,7 @@
 //! blank lines, quoting, the order of the other keys, the byte-order mark and the file's own line
 //! ending. So no other line changes how it is read: a top-level line stays top-level.
 //!
-//! The file is read again after each change, so a later change sees the lines an earlier one made.
+//! A key set to the value it holds keeps its lines. The file is read again after each change, so a later change sees the lines an earlier one made.
 
 use answer_format::whitespace::is_whitespace;
 use vault_document::{Document, RawShape};
@@ -38,18 +38,44 @@ impl KeyChange {
     }
 }
 
-/// Why a file cannot be edited by its lines.
+/// Why a file cannot be edited by its lines: the edit would lose or change text it does not name.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum EditRefusal {
     #[error(
         "the frontmatter opens with --- and never closes, so no line of it can be changed safely. Close it with a --- line, then retry."
     )]
     Unclosed,
+    #[error(
+        "{key}: holds {holds}, so an entry cannot be added without replacing what is written there. Write {key}: as {wanted} in the file, then retry."
+    )]
+    AnotherShape {
+        key: String,
+        holds: &'static str,
+        wanted: &'static str,
+    },
+    #[error(
+        "{name} in {key}: has lines under it that no reader gives back, and they would go with it. Move that text to the body, then retry."
+    )]
+    LinesUnder { key: String, name: String },
+    #[error(
+        "the note about {name} in relation_notes: takes several lines, and a one-line note would replace all of them. Change that note in the file."
+    )]
+    NoteOfSeveralLines { name: String },
+    #[error(
+        "relation_notes: holds one note about {first} and another about {second}, which would become one name. Give both the same note, then retry."
+    )]
+    NotesMeet { first: String, second: String },
+    #[error(
+        "{key}: is written twice, and a removal would bring back the value above. Keep one {key}: line, then retry."
+    )]
+    Repeated { key: String },
+    #[error("the lines of {key}: cannot be changed without another line reading differently.")]
+    OtherLinesChange { key: String },
 }
 
 /// The file with a frontmatter block, so the changes below have lines to land in: a file with none
 /// gets an empty block above its text.
-fn framed(raw: &str) -> Result<String, EditRefusal> {
+pub(crate) fn framed(raw: &str) -> Result<String, EditRefusal> {
     let document = Document::from_text(raw);
     match document.shape() {
         RawShape::Framed => Ok(raw.to_string()),
@@ -62,8 +88,23 @@ fn framed(raw: &str) -> Result<String, EditRefusal> {
     }
 }
 
-fn apply(text: &str, change: &KeyChange) -> String {
+/// Whether `document` reads `value` under `key` already.
+fn holds(document: &Document, key: &str, value: &Setting) -> bool {
+    document
+        .frontmatter()
+        .get(key)
+        .is_some_and(|held| Setting::from(held) == *value)
+}
+
+pub(crate) fn apply(text: &str, change: &KeyChange) -> String {
     let document = Document::from_text(text);
+    // Writing the value a key has again would only lose what the reader does not carry, such as a
+    // comment in its list.
+    if let KeyChange::Set { key, value } = change
+        && holds(&document, key, value)
+    {
+        return text.to_string();
+    }
     let ending = document.line_ending();
     let (key, setting) = match change {
         KeyChange::Set { key, value } => (key.as_str(), Some(value)),

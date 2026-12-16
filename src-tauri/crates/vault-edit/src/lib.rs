@@ -8,6 +8,8 @@
 //! | What can a key be set to? | `setting.rs` |
 //! | How is one entry spelled in the file? | `serialized_frontmatter.rs` |
 //! | How are lines of a file changed, a body replaced, a new file made? | `document_edit.rs` |
+//! | Which lines hold one entry of a list or a map? | `held_value.rs` |
+//! | How is one entry of a list, or one note, changed by its line? | `value_edit.rs` |
 //! | What are a node's keys while a patch is judged? | `node_fields.rs` |
 //! | What does a new node start with? | `new_node.rs` |
 //! | Who is a node: mint, check, merge? | `identity.rs` |
@@ -18,6 +20,7 @@
 
 mod backlink_rewrite;
 mod document_edit;
+mod held_value;
 mod identity;
 mod new_node;
 mod node_fields;
@@ -26,12 +29,14 @@ mod reservation;
 mod serialized_frontmatter;
 mod setting;
 mod source_document;
+mod value_edit;
 
 pub use backlink_rewrite::{
-    KeptEntry, Redirect, RedirectPlan, ReferrerUpdate, Rewrite, containment_key_for,
-    expected_modified, plan_redirect,
+    KeptEntry, Redirect, RedirectPlan, RedirectRefusal, ReferrerUpdate, RemovedNote, Rewrite,
+    containment_key_for, expected_modified, plan_redirect,
 };
 pub use document_edit::{EditRefusal, KeyChange, edit_frontmatter, new_file, replace_body};
+pub use held_value::{HeldNote, NoteLines};
 pub use identity::{
     IdentityRefusal, MergeHistory, NodeUids, check_identity_patch, check_node_identity,
     fill_missing_uid, merge_identity_history,
@@ -39,10 +44,11 @@ pub use identity::{
 pub use new_node::{CREATABLE_KINDS, NewNode, array_defaults, new_node_fields};
 pub use node_fields::{FieldPatch, NodeFields, normalized_references, patched, stored_setting};
 pub use relation_keys::{
-    NameResolver, WRITE_RELATION_TYPES, exists, key_patch, matching_note_keys, refs_for,
-    relation_key, typed_containment, without_target,
+    NameResolver, RelationEdit, WRITE_RELATION_TYPES, edit_relation, exists, notes_about,
+    relation_key, typed_containment,
 };
 pub use reservation::reservation_in;
 pub use serialized_frontmatter::entry_text;
 pub use setting::Setting;
 pub use source_document::{SourceDocument, SourceRefusal};
+pub use value_edit::{Emptied, Kept, edit_list, edit_notes, edit_text};

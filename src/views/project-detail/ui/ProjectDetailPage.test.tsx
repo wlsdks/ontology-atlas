@@ -474,7 +474,7 @@ describe("ProjectDetailPage", () => {
     const preview = dialog.querySelector("pre")?.textContent ?? "";
     expect(preview).toContain(`get_concepts(slugs: ["${SLUG}"]`);
     expect(preview).toContain("docs/ontology/project.md");
-    expect(preview).toContain("expected_mtime");
+    expect(preview).toContain("expected_revision");
     expect(preview).toContain("patch_concept");
   });
 });

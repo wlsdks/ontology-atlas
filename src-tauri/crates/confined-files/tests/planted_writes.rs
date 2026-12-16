@@ -106,7 +106,7 @@ fn an_edit_made_right_before_the_rename_is_kept_and_the_write_stops_with_a_confl
 }
 
 #[test]
-fn a_create_over_a_file_that_appeared_meanwhile_is_a_conflict_not_an_overwrite() {
+fn a_create_over_a_file_that_appeared_meanwhile_is_a_taken_name_not_an_overwrite() {
     let (_directory, root) = vault();
     let path = target(&root, "fresh");
     let appears = || fs::write(path.as_path(), "someone else's").expect("race");
@@ -119,8 +119,9 @@ fn a_create_over_a_file_that_appeared_meanwhile_is_a_conflict_not_an_overwrite()
             ..AtomicWrite::default()
         },
     )
-    .expect_err("changed");
-    assert!(matches!(error, WriteError::ChangedOnDisk(_)), "{error}");
+    .expect_err("appeared");
+    assert!(matches!(error, WriteError::Appeared(_)), "{error}");
+    assert_eq!(error.class(), WriteErrorClass::AlreadyExists);
     assert_eq!(
         fs::read_to_string(path.as_path()).expect("read"),
         "someone else's"
@@ -432,6 +433,7 @@ fn an_expected_modified_time_that_moved_or_a_target_that_was_deleted_stops_the_p
     )
     .expect_err("moved");
     assert!(matches!(moved, WriteError::ChangedOnDisk(_)));
+    assert_eq!(moved.class(), WriteErrorClass::VaultConflict);
     // A deleted target must not be revived with stale content.
     let revived = apply_all_or_nothing(
         vec![
@@ -484,6 +486,60 @@ fn each_entry_is_rechecked_right_before_it_applies_and_earlier_writes_roll_back(
         "a late edit",
         "the person's edit is never overwritten"
     );
+}
+
+/// The last moment a person can save before the file is replaced: the entry was just found to hold
+/// what the plan was made from. The edit is kept for a write, a delete and a create alike.
+#[test]
+fn an_edit_after_the_entrys_check_is_compared_with_what_the_plan_was_made_from() {
+    let (_directory, root) = vault();
+    let path = root.path().join("a.md");
+    let edit = |_: usize| fs::write(&path, "a person's edit").expect("edit");
+    let apply = |entry: PlanEntry| {
+        apply_all_or_nothing(
+            vec![entry],
+            &ApplyOptions {
+                after_check: Some(&edit),
+                ..options()
+            },
+        )
+    };
+    let entries = [
+        (
+            Some("read"),
+            PlanEntry::write(target(&root, "a"), "planned".to_string())
+                .expecting_text("read".to_string()),
+        ),
+        (
+            Some("read"),
+            PlanEntry::delete(target(&root, "a")).expecting_text("read".to_string()),
+        ),
+        (
+            None,
+            PlanEntry::write(target(&root, "a"), "planned".to_string()).expecting_absent(),
+        ),
+    ];
+    for (held, entry) in entries {
+        match held {
+            Some(text) => fs::write(&path, text).expect("seed"),
+            None => fs::remove_file(&path).expect("absent"),
+        }
+        let operation = entry.operation.clone();
+        let error = apply(entry).expect_err("the edit landed first");
+        let WriteError::RolledBack { cause } = &error else {
+            panic!("{operation:?}: {error}");
+        };
+        let named = match held {
+            Some(_) => matches!(**cause, WriteError::ChangedOnDisk(_)),
+            None => matches!(**cause, WriteError::Appeared(_)),
+        };
+        assert!(named, "{operation:?}: {cause:?}");
+        assert_eq!(
+            fs::read_to_string(&path).expect("kept"),
+            "a person's edit",
+            "{operation:?}"
+        );
+    }
 }
 
 /// There is no journal: a process killed in the middle of a batch leaves the files written so far.
@@ -796,13 +852,13 @@ fn a_plan_that_would_rewrite_a_file_reserved_for_a_person_writes_nothing() {
 }
 
 #[test]
-fn a_taken_name_classifies_as_a_conflict_by_its_code_not_by_its_wording() {
+fn a_taken_name_classifies_as_already_exists_by_its_code_not_by_its_wording() {
     let taken = WriteError::Io(IoFailure::new(
         "mkdir",
         "/vault/a",
         std::io::Error::from(std::io::ErrorKind::AlreadyExists),
     ));
-    assert_eq!(taken.class(), WriteErrorClass::Conflict);
+    assert_eq!(taken.class(), WriteErrorClass::AlreadyExists);
     let missing = WriteError::Io(IoFailure::new(
         "open",
         "/vault/a",
@@ -812,7 +868,7 @@ fn a_taken_name_classifies_as_a_conflict_by_its_code_not_by_its_wording() {
     let rolled_back = WriteError::RolledBack {
         cause: Box::new(taken),
     };
-    assert_eq!(rolled_back.class(), WriteErrorClass::Conflict);
+    assert_eq!(rolled_back.class(), WriteErrorClass::AlreadyExists);
     let rolled_back_conflict = WriteError::RolledBack {
         cause: Box::new(WriteError::Conflict(confined_files::VaultConflict {
             slug: "a".to_string(),
@@ -841,18 +897,22 @@ fn a_taken_name_classifies_as_a_conflict_by_its_code_not_by_its_wording() {
             "/vault/a",
             std::io::Error::from_raw_os_error(17),
         ));
-        assert_eq!(raw.class(), WriteErrorClass::Conflict, "EEXIST is 17");
+        assert_eq!(raw.class(), WriteErrorClass::AlreadyExists, "EEXIST is 17");
     }
 }
 
-/// The public `errorCode` strings agents branch on are pinned: an existing code keeps its meaning.
+/// The public `errorCode` strings are pinned, and a file changed since it was read is the same
+/// conflict whether its time or its text showed it.
 #[test]
 fn the_public_error_codes_are_pinned() {
     assert_eq!(
         WriteErrorClass::VaultConflict.public_code(),
         "vault_conflict"
     );
-    assert_eq!(WriteErrorClass::Conflict.public_code(), "conflict");
+    assert_eq!(
+        WriteErrorClass::AlreadyExists.public_code(),
+        "already_exists"
+    );
     assert_eq!(WriteErrorClass::ToolError.public_code(), "tool_error");
     let stale = WriteError::Conflict(confined_files::VaultConflict {
         slug: "a".to_string(),
@@ -865,12 +925,12 @@ fn the_public_error_codes_are_pinned() {
         std::io::Error::from(std::io::ErrorKind::AlreadyExists),
     ));
     assert_eq!(stale.class().public_code(), "vault_conflict");
-    assert_eq!(taken.class().public_code(), "conflict");
+    assert_eq!(taken.class().public_code(), "already_exists");
     let rolled_back = |cause| WriteError::RolledBack {
         cause: Box::new(cause),
     };
     assert_eq!(rolled_back(stale).class().public_code(), "vault_conflict");
-    assert_eq!(rolled_back(taken).class().public_code(), "conflict");
+    assert_eq!(rolled_back(taken).class().public_code(), "already_exists");
 }
 
 #[test]

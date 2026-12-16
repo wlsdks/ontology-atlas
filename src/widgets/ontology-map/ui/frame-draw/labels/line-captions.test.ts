@@ -60,6 +60,14 @@ describe("captions on the Flat focus lines", () => {
     expect(captioned(edges, captionsOf(edges), lines, "capability:a")).toEqual(["in: ← Depends on"]);
   });
 
+  it("lets a caption leave its line's middle only once the line is drawn whole", () => {
+    const edges = [edge("dep", "capability:a", "capability:b", "depends_on")];
+    const slides = (reach: number) =>
+      focusLineCaptions([line("needs:capability:a>capability:b", RIGHT.a, RIGHT.b, reach)], "capability:a", (key) => lineRelations(key, edges, captionsOf(edges), null)).map((caption) => caption.slides);
+    expect(slides(0.8)).toEqual([false]);
+    expect(slides(1)).toEqual([true]);
+  });
+
   it("captions a domain's line with the domain's own dependencies on the far domain and its concepts", () => {
     const domainOf = new Map<string, string | null>([["domain:d", "domain:d"], ["domain:e", "domain:e"], ["capability:x", "domain:e"], ["capability:m", "domain:d"]]);
     const edges = [

@@ -703,8 +703,9 @@ contract sets: *anything shared between programs lives in the vault folder.*
 The derived index is not shared state: it is a cache each program validates
 against the files for itself, and deleting it changes no answer. If
 two people (or an agent and a person) edit at once,
-`patch_concept(expected_mtime)` stops the second write from silently erasing the
-first.
+`patch_concept(expected_revision)` stops the second write from silently erasing the
+first: it names the bytes the agent read, and the write is refused when the file
+holds others or when none was sent.
 
 Three things are deliberately **not** shared. The "last opened vault" record:
 the app keeps it in its own IndexedDB (carrying the folder's absolute path, the counts from its

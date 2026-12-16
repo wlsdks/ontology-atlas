@@ -2,7 +2,7 @@
 
 use answer_format::collation::compare_text;
 use serde::Serialize;
-use vault_document::{AmbiguousReferences, Backlink, ReferrerTable};
+use vault_document::{AmbiguousReferences, Backlink, ReferrerTable, names_a_document};
 
 use super::argument_checks::required_non_blank_text;
 use super::read_vault::read_vault;
@@ -14,6 +14,10 @@ use crate::error::ToolError;
 #[derive(Serialize)]
 struct Backlinks<'a> {
     target: &'a str,
+    /// `false` when no document has the slug, so an empty list is not read as "safe to delete";
+    /// absent otherwise.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    exists: Option<bool>,
     total: usize,
     matches: Vec<Backlink<'a>>,
 }
@@ -36,6 +40,7 @@ pub fn call(context: &CallContext<'_>, arguments: &Arguments) -> Result<ToolOutp
     matches.sort_by(|left, right| compare_text(left.slug, right.slug));
     ToolOutput::json(&Backlinks {
         target: &slug,
+        exists: (!names_a_document(documents, &names, &slug)).then_some(false),
         total: matches.len(),
         matches,
     })

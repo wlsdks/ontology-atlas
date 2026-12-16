@@ -60,6 +60,27 @@ impl Vault {
             .expect("a structured answer")
     }
 
+    /// The revision a full read of `slug` answers: what a write that replaces text sends back.
+    fn revision(&mut self, slug: &str) -> String {
+        let read = self.call(
+            "get_concepts",
+            &format!(r#"{{"slugs":["{slug}"],"body":"full"}}"#),
+        );
+        read.pointer("/concepts/0/revision")
+            .and_then(Value::as_str)
+            .expect("a full read answers a revision")
+            .to_string()
+    }
+
+    /// Calls `tool` with `arguments` (an object's members) and the revision of `slug`.
+    fn call_guarded(&mut self, tool: &str, slug: &str, arguments: &str) -> Value {
+        let revision = self.revision(slug);
+        self.call(
+            tool,
+            &format!(r#"{{{arguments},"expected_revision":"{revision}"}}"#),
+        )
+    }
+
     /// Where `relative` lies. On Windows the path is spelled `\\?\`, as the server spells a name
     /// Win32 would open as a device, so `aux.md` is planted and read as a file, not as AUX.
     fn on_disk(&self, relative: &str) -> std::path::PathBuf {
@@ -133,7 +154,11 @@ fn a_write_in_a_vault_outside_any_repository_records_nothing_of_the_one_the_serv
         connection["repoResolution"], "git.rev-parse",
         "the server is started inside a repository: {connection}"
     );
-    let answer = vault.call("patch_concept", r#"{"slug":"notes","body":"Changed."}"#);
+    let answer = vault.call_guarded(
+        "patch_concept",
+        "notes",
+        r#""slug":"notes","body":"Changed.""#,
+    );
     assert_eq!(answer["ok"], true);
     let record = vault
         .file(".ontology-atlas/map-analysis.jsonl")
@@ -228,9 +253,10 @@ fn a_file_that_already_has_a_device_name_is_still_a_referrer_and_can_be_renamed_
     );
     assert!(vault.file("port.md").is_some() && vault.file("aux.md").is_none());
     assert_eq!(
-        vault.call(
+        vault.call_guarded(
             "delete_concept",
-            r#"{"slug":"con","confirm":true,"force":true}"#
+            "con",
+            r#""slug":"con","confirm":true,"force":true"#
         )["ok"],
         true
     );
@@ -348,9 +374,15 @@ fn a_stale_expected_mtime_refuses_the_write_and_says_how_to_recover() {
         r#"{"slug":"notes","body":"new","expected_mtime":5}"#,
     );
     assert_eq!(answer["errorCode"], "vault_conflict");
-    assert!(answer["error"].as_str().is_some_and(|text| text.ends_with(
-        "Re-read the doc with get_concepts to get the current expected_mtime, then retry the write."
-    )));
+    let now = answer["currentRevision"].as_str().expect("a revision");
+    assert!(
+        answer["error"].as_str().is_some_and(|text| {
+            text.ends_with(&format!(
+        "merge your change into it, then send the call again with expected_revision: \"{now}\"."
+    ))
+        }),
+        "{answer}"
+    );
     assert_eq!(vault.file("notes.md").as_deref(), Some(NOTES));
 }
 
@@ -394,9 +426,10 @@ fn a_patch_from_a_read_is_refused_when_the_file_was_rewritten_keeping_its_time()
 #[test]
 fn a_patch_after_a_write_is_refused_when_the_file_was_rewritten_keeping_its_time() {
     let mut vault = Vault::start();
-    let first = vault.call(
+    let first = vault.call_guarded(
         "patch_concept",
-        r#"{"slug":"notes","body":"The agent's first body."}"#,
+        "notes",
+        r#""slug":"notes","body":"The agent's first body.""#,
     );
     assert_eq!(first["ok"], true, "{first}");
     let mtime = Vault::served_mtime(&first, "/mtime");
@@ -473,9 +506,10 @@ fn a_delete_is_refused_while_a_reference_could_mean_the_node() {
         "other.md",
         "---\nuid: 55555555-5555-4555-8555-555555555555\nslug: other\nkind: document\ntitle: Other\nrelates: [x]\n---\n\nx\n",
     );
-    let answer = vault.call(
+    let answer = vault.call_guarded(
         "delete_concept",
-        r#"{"slug":"capabilities/x","confirm":true}"#,
+        "capabilities/x",
+        r#""slug":"capabilities/x","confirm":true"#,
     );
     assert_eq!(answer["ok"], false);
     assert!(
@@ -592,9 +626,10 @@ fn no_write_tool_creates_changes_renames_or_deletes_an_organization_document_or_
         }
     }
     assert_eq!(not_refused, Vec::<String>::new());
-    let concept = vault.call(
+    let concept = vault.call_guarded(
         "patch_concept",
-        r#"{"slug":"notes","body":"Still written."}"#,
+        "notes",
+        r#""slug":"notes","body":"Still written.""#,
     );
     assert_eq!(concept["ok"], true, "{concept}");
 }
@@ -710,9 +745,10 @@ fn a_patch_reads_back_as_made_when_nested_lines_repeat_its_key() {
                 .unwrap_or_else(|| panic!("{slug} reads: {answer}"))
         };
         let mut before = read(&mut vault);
-        let answer = vault.call(
+        let answer = vault.call_guarded(
             "patch_concept",
-            &format!(r#"{{"slug":"{slug}","frontmatter":{frontmatter}}}"#),
+            slug,
+            &format!(r#""slug":"{slug}","frontmatter":{frontmatter}"#),
         );
         assert_eq!(answer["ok"], true, "{frontmatter}: {answer}");
         let mut after = read(&mut vault);
@@ -777,9 +813,10 @@ fn a_delete_and_a_merge_give_back_the_whole_body_they_removed() {
             "c\n",
         ),
     );
-    let deleted = vault.call(
+    let deleted = vault.call_guarded(
         "delete_concept",
-        r#"{"slug":"capabilities/a","confirm":true}"#,
+        "capabilities/a",
+        r#""slug":"capabilities/a","confirm":true"#,
     );
     assert_eq!(deleted["ok"], true, "{deleted}");
     // The body as `get_concepts` gives it: the text after the closing fence.
@@ -788,10 +825,11 @@ fn a_delete_and_a_merge_give_back_the_whole_body_they_removed() {
     assert_eq!(deleted["captured"]["bodyExcerpt"], "First paragraph.");
     assert_eq!(deleted["captured"]["bodyInfo"]["truncated"], false);
     for confirm in [false, true] {
-        let merged = vault.call(
+        let merged = vault.call_guarded(
             "merge_concepts",
+            "capabilities/b",
             &format!(
-                r#"{{"fromSlug":"capabilities/b","intoSlug":"capabilities/c","confirm":{confirm}}}"#
+                r#""fromSlug":"capabilities/b","intoSlug":"capabilities/c","confirm":{confirm}"#
             ),
         );
         assert_eq!(
@@ -811,9 +849,10 @@ fn a_delete_and_a_merge_give_back_the_whole_body_they_removed() {
             &huge,
         ),
     );
-    let deleted = vault.call(
+    let deleted = vault.call_guarded(
         "delete_concept",
-        r#"{"slug":"capabilities/huge","confirm":true}"#,
+        "capabilities/huge",
+        r#""slug":"capabilities/huge","confirm":true"#,
     );
     let captured = &deleted["captured"];
     assert_eq!(captured["body"].as_str().map(str::len), Some(40_000));
@@ -858,19 +897,20 @@ fn a_patch_that_changes_nothing_writes_nothing_and_says_so() {
     let before = snapshot(vault.folder.path());
     std::thread::sleep(Duration::from_millis(20));
     for arguments in [
-        r#"{"slug":"notes","frontmatter":{"description":"Held."}}"#,
-        r#"{"slug":"notes","frontmatter":{"relates":["other"]},"body":"Body of the notes.\r\n"}"#,
+        r#""slug":"notes","frontmatter":{"description":"Held."}"#,
+        r#""slug":"notes","frontmatter":{"relates":["other"]},"body":"Body of the notes.\r\n""#,
     ] {
-        let again = vault.call("patch_concept", arguments);
+        let revision = vault.revision("notes");
+        let again = vault.call_guarded("patch_concept", "notes", arguments);
         assert_eq!(again["ok"], true, "{again}");
         assert_eq!(again["changed"], false, "{arguments}: {again}");
-        assert_eq!(again["mtime"], first["mtime"], "{again}");
+        assert_eq!(again["revision"], revision.as_str(), "{again}");
         assert_eq!(snapshot(vault.folder.path()), before, "{arguments}");
     }
 }
 
 /// In a `patches` batch a patch that leaves every byte is not written: its row says
-/// `changed: false` with the file's own time, and only the nodes that changed leave a line.
+/// `changed: false` with no version, as no guard was sent, and only the nodes that changed leave a line.
 #[test]
 fn a_batch_writes_and_records_only_the_patches_that_change_something() {
     let mut vault = Vault::start();
@@ -885,12 +925,12 @@ fn a_batch_writes_and_records_only_the_patches_that_change_something() {
     let unchanged = r#"{"patches":[{"slug":"notes","frontmatter":{"description":"Held."}}]}"#;
     let answer = vault.call("patch_concept", unchanged);
     assert_eq!(answer["patches"][0]["changed"], false, "{answer}");
-    assert_eq!(answer["patches"][0]["mtime"], first["mtime"], "{answer}");
+    assert_eq!(answer["patches"][0].get("mtime"), None, "{answer}");
     assert_eq!(snapshot(vault.folder.path()), before);
     let mixed = r#"{"patches":[{"slug":"notes","frontmatter":{"description":"Held."}},{"slug":"other","frontmatter":{"description":"New."}}]}"#;
     let answer = vault.call("patch_concept", mixed);
     assert_eq!(answer["patches"][0]["changed"], false, "{answer}");
-    assert_eq!(answer["patches"][0]["mtime"], first["mtime"], "{answer}");
+    assert_eq!(answer["patches"][0].get("mtime"), None, "{answer}");
     assert_eq!(answer["patches"][1]["changed"], true, "{answer}");
     let added: Vec<String> = vault_activity(&vault)
         .into_iter()
@@ -940,7 +980,7 @@ fn a_why_longer_than_three_hundred_characters_is_refused() {
     let refused = vault.call("add_relations", &row(&"é".repeat(301)));
     assert_eq!(
         refused.pointer("/relations/0/errorCode"),
-        Some(&Value::from("invalid_arguments")),
+        Some(&Value::from("too_large")),
         "{refused}"
     );
     assert_eq!(vault.file("capabilities/a.md"), planted);
@@ -965,7 +1005,7 @@ fn a_why_longer_than_three_hundred_characters_is_refused() {
         )
     };
     let refused = vault.call("remove_relation", &replacement(&"é".repeat(301)));
-    assert_eq!(refused["errorCode"], "invalid_arguments", "{refused}");
+    assert_eq!(refused["errorCode"], "too_large", "{refused}");
     assert_eq!(vault.file("capabilities/a.md"), related);
     let replaced = vault.call("remove_relation", &replacement(&"é".repeat(300)));
     assert_eq!(replaced["changed"], true, "{replaced}");
