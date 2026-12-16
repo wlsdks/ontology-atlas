@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
     fileHandles: new Map<string, unknown>(),
     createDoc: vi.fn(),
     updateFrontmatter: vi.fn(),
+    saveDoc: vi.fn(),
     deleteDoc: vi.fn(),
   },
 }));
@@ -83,6 +84,7 @@ describe("useProjectMutations path-agnostic project source", () => {
     mocks.vault.fileHandles = new Map([["project", {}]]);
     mocks.vault.createDoc.mockReset();
     mocks.vault.updateFrontmatter.mockReset();
+    mocks.vault.saveDoc.mockReset();
     mocks.vault.deleteDoc.mockReset();
   });
 
@@ -219,6 +221,20 @@ describe("useProjectMutations path-agnostic project source", () => {
 
     await act(() => result.current.patchProject("project", { description: "Written by a person." }));
     expect(mocks.vault.updateFrontmatter.mock.calls.at(-1)![1]).toEqual({ description: "Written by a person." });
+  });
+
+  it("saves a description edit over the exact text read, checked by the time the person saw", async () => {
+    const raw = "---\nkind: project\nslug: project\ntitle: My project\ndescription: Old words.\n---\n\n# My project\n";
+    mocks.vault.fileHandles = new Map([["project", { getFile: async () => new File([raw], "project.md") }]]);
+    const { result } = renderHook(() => useProjectMutations());
+
+    await act(() => result.current.describeProject("project", "New words."));
+
+    expect(mocks.vault.saveDoc).toHaveBeenCalledTimes(1);
+    const [slug, content, options] = mocks.vault.saveDoc.mock.calls[0]!;
+    expect(slug).toBe("project");
+    expect(content).toContain("description: New words.");
+    expect(options).toEqual({ expectedMtime: 123, expectedText: raw });
   });
 
   it("deletes the root project by its source VaultDoc slug", async () => {
