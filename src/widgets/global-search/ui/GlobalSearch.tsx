@@ -173,6 +173,7 @@ export function GlobalSearch({
   const ontologyPage = answer?.concepts ?? EMPTY_CONCEPT_PAGE;
   const projectPage = answer?.projects ?? EMPTY_PROJECT_PAGE;
   const projectResults = projectPage.results;
+  const projectsFailure = answer?.projectsFailure ?? null;
   // A project node and its card are one entity; when the card is listed, the node row would repeat it.
   const ontologyResults = useMemo(() => {
     if (!onSelectProject || projectResults.length === 0) return ontologyPage.results;
@@ -193,7 +194,7 @@ export function GlobalSearch({
   const listsNames = ontologyResults.length > 0 || listsProjects;
   // While the next query settles, the last "nothing matches" stays, as the lists do: taken away and
   // put back on every letter, the sentence blinks.
-  const listsNothing = answer !== null && answeredQuery.trim() !== "" && !listsNames && textResults.length === 0;
+  const listsNothing = answer !== null && answeredQuery.trim() !== "" && projectsFailure === null && !listsNames && textResults.length === 0;
   const [unmatchedQuery, setUnmatchedQuery] = useState<string | null>(null);
   const nextUnmatchedQuery = !listsNothing ? null : textSettling ? unmatchedQuery : answeredQuery;
   if (nextUnmatchedQuery !== unmatchedQuery) setUnmatchedQuery(nextUnmatchedQuery);
@@ -378,6 +379,23 @@ export function GlobalSearch({
       </Command.Item>
     );
   };
+
+  const failureNote = (testId: string, sentence: string) => (
+    <div data-testid={testId} className="flex flex-col items-center gap-3 px-3 py-6 text-center" onKeyDown={keepEnterOnTheFocusedControl}>
+      <p className="text-body-lg text-[color:var(--color-text-secondary)]">{sentence}</p>
+      <button
+        type="button"
+        data-testid="global-search-again"
+        onClick={() => {
+          search.askAgain();
+          inputRef.current?.focus({ preventScroll: true });
+        }}
+        className={controlClass({ shape: "pill", size: "md", tone: "secondary" })}
+      >
+        {t("searchAgain")}
+      </button>
+    </div>
+  );
 
   // cmdk's Command.Dialog has no Title or Description, so Radix Dialog is used directly with
   // visually hidden ones.
@@ -610,25 +628,8 @@ export function GlobalSearch({
           className="flex-1 overflow-y-auto overscroll-y-contain px-2 py-2 md:max-h-[52vh] md:flex-none"
         >
           {failure ? (
-            <div
-              data-testid="global-search-failed"
-              className="flex flex-col items-center gap-3 px-3 py-6 text-center"
-              onKeyDown={keepEnterOnTheFocusedControl}
-            >
-              <p className="text-body-lg text-[color:var(--color-text-secondary)]">{t("searchFailed", { code: failure.code })}</p>
-              <button
-                type="button"
-                data-testid="global-search-again"
-                onClick={() => {
-                  search.askAgain();
-                  inputRef.current?.focus({ preventScroll: true });
-                }}
-                className={controlClass({ shape: "pill", size: "md", tone: "secondary" })}
-              >
-                {t("searchAgain")}
-              </button>
-            </div>
-          ) : (
+            failureNote("global-search-failed", t("searchFailed", { code: failure.code }))
+          ) : projectsFailure !== null ? null : (
             <Command.Empty className="px-3 py-6 text-center text-body-lg text-[color:var(--color-text-tertiary)]">
               {totalCorpus === 0 ? (
                 t(placed("emptyNoCorpus"))
@@ -715,6 +716,11 @@ export function GlobalSearch({
             </Command.Group>
           ) : null}
 
+          {/* The concept rows stand: only the projects are missing, and the list says so. */}
+          {projectsFailure !== null
+            ? failureNote("global-search-projects-failed", t("projectsFailed", { code: projectsFailure }))
+            : null}
+
           {textResults.length > 0 ? (
             <Command.Group
               data-testid="global-search-text-group"
@@ -767,7 +773,9 @@ export function GlobalSearch({
                 ? t("searching")
                 : search.behind || answer === null
                   ? ""
-                  : listsNames || textResults.length > 0
+                  : projectsFailure !== null
+                    ? `${t("matches", { count: totalMatches })}. ${t("projectsFailed", { code: projectsFailure })}`
+                    : listsNames || textResults.length > 0
                     ? isEmptyQuery
                       ? t("indexed", { count: totalCorpus })
                       : t("matches", { count: totalMatches })

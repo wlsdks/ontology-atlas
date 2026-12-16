@@ -40,6 +40,7 @@
     },
     "searching": "検索中…",
     "searchFailed": "検索できませんでした ({code})。ファイルは変更されていません。",
+    "projectsFailed": "プロジェクトは検索できませんでした ({code})。ファイルは変更されていません。",
     "searchAgain": "もう一度検索"
   },
   "projectSearch": {

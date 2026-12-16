@@ -25,6 +25,9 @@ const answering = vi.hoisted(() => ({
   failWith: null as string | null,
   searches: [] as Array<{ request: SearchRequest; answer: () => void; refuse: (code: string) => void }>,
   snapshots: new Map<number, readonly { id: string; title: string; kind: string; projectIds: string[] }[]>(),
+  projectsBySnapshot: new Map<number, readonly { name: string }[]>(),
+  /** The code the project rankings alone are refused with. */
+  projectsFailWith: null as string | null,
   projectRankings: 0,
 }));
 
@@ -64,12 +67,13 @@ vi.mock("@/shared/lib/open-vault/tauri-open-vault", () => ({
   rankOpenVaultProjects: async (request: RankProjectsRequest): Promise<RankProjectsReply> => {
     answering.projectRankings += 1;
     const query = request.query.trim().toLowerCase();
-    const rows = request.projects.flatMap((card, project) =>
+    if (answering.projectsFailWith) throw codedFailure(answering.projectsFailWith);
+    const rows = (answering.projectsBySnapshot.get(request.stamp.openId) ?? []).flatMap((card, project) =>
       card.name.toLowerCase().includes(query)
         ? [{ project, score: 7, field: "name" as const, source: "name" as const, text: card.name }]
         : [],
     );
-    return { request: request.request, rows, total: rows.length };
+    return { stamp: request.stamp, rows: rows.slice(0, request.limit), total: rows.length };
   },
 }));
 
@@ -78,25 +82,27 @@ const { GlobalSearch } = await import("./GlobalSearch");
 beforeEach(() => {
   answering.hold = false;
   answering.failWith = null;
+  answering.projectsFailWith = null;
   answering.searches.length = 0;
   answering.projectRankings = 0;
 });
 
 // One snapshot per node list, as the real revision changes only with the insight.
 const revisionStates = new WeakMap<readonly KnowledgeGraphNode[], OpenVaultRevisionState>();
-function revisionStateOf(nodes: readonly KnowledgeGraphNode[]): OpenVaultRevisionState {
+function revisionStateOf(nodes: readonly KnowledgeGraphNode[], projects: readonly Project[] = []): OpenVaultRevisionState {
   const known = revisionStates.get(nodes);
   if (known) return known;
   const openId = answering.snapshots.size + 1;
   answering.snapshots.set(openId, nodes);
-  const state: OpenVaultRevisionState = { status: "acknowledged", revision: { identity: { openId, revision: 1 }, nodes, documents: [] } };
+  answering.projectsBySnapshot.set(openId, projects);
+  const state: OpenVaultRevisionState = { status: "acknowledged", revision: { identity: { openId, revision: 1 }, nodes, documents: [], projects, renew: async () => false } };
   revisionStates.set(nodes, state);
   return state;
 }
 
 /** The palette as the app mounts it: Rust holds a snapshot of `nodes` unless a state is given. */
 function Search(props: ComponentProps<typeof GlobalSearch>) {
-  return <GlobalSearch revisionState={revisionStateOf(props.nodes)} folderScope="folder" {...props} />;
+  return <GlobalSearch revisionState={revisionStateOf(props.nodes, props.projects)} folderScope="folder" {...props} />;
 }
 
 const searchField = () => screen.getByRole("combobox", { name: COMMAND_LABEL });
@@ -1044,6 +1050,31 @@ describe("GlobalSearch while Rust answers", () => {
       await typeAndSettle("check");
       expect(onSelectNode).not.toHaveBeenCalled();
     });
+  });
+
+  it("keeps the concept rows when only the projects fail, says so, and asks both again", async () => {
+    answering.projectsFailWith = "search-failed";
+    const copy = enMessages.searchWidgets.globalSearch;
+    const sentence = copy.projectsFailed.replace("{code}", "search-failed");
+    const storefront = [project({ slug: "storefront", name: "Online Store" })];
+    const concepts = [node({ id: "capability:store", title: "Store orders", kind: "capability" })];
+    render(<Search open onOpenChange={() => {}} nodes={concepts} onSelectNode={() => {}} projects={storefront} onSelectProject={() => {}} />);
+
+    await typeAndSettle("store");
+    expect(findOntologyOption("capability:store")).not.toBeNull();
+    expect(screen.queryByTestId("global-search-failed")).toBeNull();
+    expect(screen.getByTestId("global-search-projects-failed")).toHaveTextContent(sentence);
+    expect(screen.getByTestId("global-search-status")).toHaveTextContent(sentence);
+
+    // With no concept row either, the list never claims that nothing matches.
+    await typeAndSettle("online");
+    expect(screen.getByTestId("global-search-projects-failed")).toBeInTheDocument();
+    expect(screen.queryByText(/No matches/)).toBeNull();
+
+    answering.projectsFailWith = null;
+    fireEvent.click(screen.getByTestId("global-search-again"));
+    await waitFor(() => expect(document.querySelector('[cmdk-item][data-value="project:storefront"]')).not.toBeNull());
+    expect(screen.queryByTestId("global-search-projects-failed")).toBeNull();
   });
 
   it("holds a failure with its code until the next answer, keeps document rows, and asks once per input", async () => {

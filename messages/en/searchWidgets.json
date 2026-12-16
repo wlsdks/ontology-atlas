@@ -40,6 +40,7 @@
     },
     "searching": "Searching…",
     "searchFailed": "Search could not run ({code}). Your files are unchanged.",
+    "projectsFailed": "Projects could not be searched ({code}). Your files are unchanged.",
     "searchAgain": "Search again"
   },
   "projectSearch": {
