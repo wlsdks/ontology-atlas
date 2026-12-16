@@ -61,6 +61,11 @@ interface NameCache {
 export const FOCUS_CACHE_MAX = 32;
 const caches = new WeakMap<FlatGraphLayout, NameCache>();
 
+/** Drops a layout's admitted names: a name written into the drawn map is admitted again at its own width. */
+export function forgetAdmittedNames(layout: FlatGraphLayout): void {
+  caches.delete(layout);
+}
+
 function nearest(map: ReadonlyMap<number, NameAdmission>, step: number, below: boolean): NameAdmission | null {
   let best: NameAdmission | null = null;
   for (const [s, a] of map) {
