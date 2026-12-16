@@ -18,7 +18,7 @@ use vault_document::schema::GRAPH_ARRAY_KEYS;
 
 use crate::comments::{self, TakenText};
 use crate::document_edit::{EditRefusal, KeyChange, apply, framed};
-use crate::held_value::{BlockEntry, HeldNote, HeldValue, NoteLines, Written};
+use crate::held_value::{BlockEntry, HeldNote, HeldValue, Written, has_text_under_its_name};
 use crate::serialized_frontmatter::{entry_text, flow_value, key_text};
 use crate::setting::Setting;
 use crate::value_edit::{
@@ -293,9 +293,7 @@ impl KeyPatch<'_> {
     }
 
     fn block_text(&self, document: &Document, entry: &BlockEntry) -> Option<Unread> {
-        let has_text = is_block_indicator(&entry.value)
-            && HeldNote::of_entry(document, entry) != one_line_note(entry);
-        has_text.then(|| {
+        has_text_under_its_name(document, entry).then(|| {
             let shown = answer_format::json::quote(&entry.value);
             let mut beside = self.names_under(entry);
             beside.dedup();
@@ -646,15 +644,6 @@ fn member_line(name: &str, value: &Setting) -> String {
 
 fn is_one_line(setting: &Setting) -> bool {
     entry_text("key", setting, "\n").is_some_and(|text| !text.contains('\n'))
-}
-
-/// The note a block with no text under it would be.
-fn one_line_note(entry: &BlockEntry) -> HeldNote {
-    HeldNote {
-        name: entry.name.clone(),
-        text: String::new(),
-        lines: NoteLines::Block,
-    }
 }
 
 /// Whether the value a read gives for the name of `entry` is the one on its line: the reader refuses

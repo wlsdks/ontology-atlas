@@ -11,6 +11,7 @@ use vault_edit::{
 
 use super::expected_mtime::modified_ms;
 use super::node_identity::{SessionUids, identity_refusal};
+use super::removed_file::{numbered, too_much_to_give_back};
 use super::slug_refusal::slug_refusal;
 use super::vault_view::VaultView;
 use crate::error::ToolError;
@@ -122,6 +123,9 @@ pub fn plan_patch(
         EditRefusal::Unclosed => edit_refusal(refusal),
         refusal => entry_refusal(slug, &refusal),
     })?;
+    if let Some(refusal) = too_much_to_give_back(slug, &edited.taken) {
+        return Err(refusal);
+    }
     let mut text = edited.text;
     if let Some(body) = body {
         text = replace_body(&text, body).map_err(edit_refusal)?;
@@ -151,14 +155,10 @@ pub fn plan_text(
 /// What an answer gives back of the comments a patch took out of the file of `slug`: no read shows a
 /// comment as one, so without this nobody would learn that it went.
 pub fn taken_notice(slug: &str, taken: &[TakenText]) -> Option<String> {
-    let lines: Vec<String> = taken
-        .iter()
-        .map(|TakenText { line, text }| format!("line {line}: {text}"))
-        .collect();
-    (!lines.is_empty()).then(|| {
+    (!taken.is_empty()).then(|| {
         format!(
             "This write took the text below out of {slug}.md with the values it replaced, and the file holds it no more. Tell the human, or keep what still matters in the body.\n{}",
-            lines.join("\n")
+            numbered(taken)
         )
     })
 }

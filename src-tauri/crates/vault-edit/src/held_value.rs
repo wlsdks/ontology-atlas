@@ -236,6 +236,15 @@ impl HeldNote {
     }
 }
 
+/// Whether the value of a block map's member is a text in the lines under its name, of which a read
+/// shows the indicator alone.
+pub fn has_text_under_its_name(document: &Document, entry: &BlockEntry) -> bool {
+    is_block_indicator(&entry.value) && {
+        let note = HeldNote::of_entry(document, entry);
+        note.lines != NoteLines::Block || !note.text.is_empty()
+    }
+}
+
 /// The notes of `relation_notes`, in the order they are written; none when it holds no map.
 pub fn held_notes(document: &Document) -> Vec<HeldNote> {
     match HeldValue::of(document, NOTES_KEY).map(|held| held.written) {

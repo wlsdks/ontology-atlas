@@ -320,6 +320,9 @@ so a key is never written again from what the reader gave.
   replaced value or a removed key is given back in `notice`, with its line. A patch is refused, with
   the file and line named, where it would drop a map member of several lines, words under an item, or
   the lines under a list that is read as one line of text.
+- A delete, a merge and a rename over a file give back, in the `notice` of the preview and of the
+  answer, the frontmatter text of the removed file that no read shows. They refuse nothing for it,
+  unless it is over 40,000 characters: then they answer `too_large`, and so does a patch.
 
 **Order of checks.** Arguments come first, then `write_path` and `SourceDocument::read`. Only then
 can a write tell whether a guard is required, because that depends on the values on disk.
@@ -698,3 +701,5 @@ None. The version follows the 2.x precedent, and each choice above says how to r
   notes inside it, which no read shows. It now keeps them, gives them back or is refused, as "What an
   anchored edit may touch" says. A text where a list belongs that a read shows whole stays
   replaceable: the patch is how an agent repairs it.
+- 2026-12-16: `delete_concept`, `merge_concepts` and an overwriting `rename_concept` dropped the same
+  text with the file they remove. They now give it back in `notice`, in the preview too.

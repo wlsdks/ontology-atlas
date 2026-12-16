@@ -12,6 +12,7 @@
 //! | How is one entry of a list, or one note, changed by its line? | `value_edit.rs` |
 //! | How is a whole key set or removed, and what does that take out of the file? | `key_patch.rs` |
 //! | Which comments did a change take out? | `comments.rs` |
+//! | What in a whole frontmatter does no read show? | `unread_text.rs` |
 //! | What are a node's keys while a patch is judged? | `node_fields.rs` |
 //! | What does a new node start with? | `new_node.rs` |
 //! | Who is a node: mint, check, merge? | `identity.rs` |
@@ -33,6 +34,7 @@ mod reservation;
 mod serialized_frontmatter;
 mod setting;
 mod source_document;
+mod unread_text;
 mod value_edit;
 
 pub use backlink_rewrite::{
@@ -57,4 +59,5 @@ pub use reservation::reservation_in;
 pub use serialized_frontmatter::entry_text;
 pub use setting::Setting;
 pub use source_document::{SourceDocument, SourceRefusal};
+pub use unread_text::unread_text;
 pub use value_edit::{Emptied, Kept, edit_list, edit_notes, edit_text};

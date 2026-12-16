@@ -1,6 +1,7 @@
 //! `patch_concept` sets whole keys. What a person wrote in them that a read does not show (a comment,
 //! a note of several lines, words under an item) stays in the file, or is given back in the answer, or
-//! the patch is refused and no file changes.
+//! the patch is refused and no file changes. A write that removes a whole file gives such text back in
+//! its preview and in its answer.
 
 #![expect(
     clippy::disallowed_methods,
@@ -197,4 +198,94 @@ fn each_row_of_patches_gives_back_its_own_comment_and_one_refused_row_stops_all(
     );
     assert_holds(&vault, "relates:\n  - b\n    why: ana's words\n");
     assert_eq!(vault.file("vault/b.md"), Some(other));
+}
+
+/// Text in three forms that no read shows, and one that a read shows as part of a value.
+const UNREAD: &str = "status: draft # shown\n# ana: ask legal\nrelates:\n  # keep me\n  - b\nrelation_notes:\n  b: |\n    A long reason\n    in two lines\n";
+const GIVEN_BACK: &str = "\nline 7: # ana: ask legal\nline 9: # keep me\nline 12:   b: |\nline 13:     A long reason\nline 14:     in two lines";
+
+/// A call that removes the file of `a` whole: the tool, its arguments and the guard for `a`.
+type Removal = (&'static str, &'static str, &'static str);
+
+const DELETE: Removal = ("delete_concept", r#"{"slug": "a"}"#, "expected_revision");
+const MERGE: Removal = (
+    "merge_concepts",
+    r#"{"fromSlug": "a", "intoSlug": "c"}"#,
+    "expected_revision",
+);
+const OVERWRITE: Removal = (
+    "rename_concept",
+    r#"{"oldSlug": "c", "newSlug": "a", "overwrite": true}"#,
+    "expected_target_revision",
+);
+
+/// The preview and the confirmed call of one removal.
+fn remove(vault: &mut Vault, (tool, arguments, guard): Removal) -> [Answer; 2] {
+    let mut arguments: Value = serde_json::from_str(arguments).expect("arguments");
+    let preview = vault.call(tool, &arguments);
+    arguments["confirm"] = json!(true);
+    arguments[guard] = revision(vault, "a");
+    [preview, vault.call(tool, &arguments)]
+}
+
+fn assert_gives_back_unread_text(removal: Removal) {
+    let mut vault = vault_with(UNREAD);
+    for answer in remove(&mut vault, removal) {
+        let said = notice(&answer.body);
+        assert!(
+            !answer.is_error && said.contains("a.md") && said.ends_with(GIVEN_BACK),
+            "{answer:?}"
+        );
+    }
+    assert_ne!(vault.file("vault/a.md"), Some(node('1', "a", UNREAD)));
+
+    let mut vault = vault_with("status: draft # shown\nrelates: [b]\n");
+    for answer in remove(&mut vault, removal) {
+        assert!(!answer.is_error, "{answer:?}");
+        assert_eq!(answer.body.get("notice"), None);
+    }
+}
+
+#[test]
+fn a_delete_gives_back_the_unread_text_of_the_file() {
+    assert_gives_back_unread_text(DELETE);
+}
+
+#[test]
+fn a_merge_gives_back_the_unread_text_of_the_absorbed_file() {
+    assert_gives_back_unread_text(MERGE);
+}
+
+#[test]
+fn a_rename_over_a_file_gives_back_the_unread_text_of_that_file() {
+    assert_gives_back_unread_text(OVERWRITE);
+}
+
+/// Text that no answer has room for is not taken, and the person is not asked about it.
+#[test]
+fn unread_text_past_the_cap_of_an_answer_keeps_the_file() {
+    let held = format!("# {}\n", "long ".repeat(9_000));
+    for removal in [DELETE, MERGE, OVERWRITE] {
+        let files = [("vault/a.md", '1', "a"), ("vault/c.md", '3', "c")];
+        let mut vault = vault_with(&held);
+        for answer in remove(&mut vault, removal) {
+            assert_eq!(answer.body["errorCode"], "too_large", "{removal:?}");
+            let error = answer.body["error"].as_str().unwrap_or_default();
+            assert!(error.starts_with("a.md would lose 45,"), "{error}");
+        }
+        for (path, uid, slug) in files {
+            let lines = if slug == "a" { held.as_str() } else { "" };
+            assert_eq!(
+                vault.file(path),
+                Some(node(uid, slug, lines)),
+                "{removal:?}"
+            );
+        }
+    }
+
+    let long = format!("relates:\n{held}  - b\n");
+    let mut vault = vault_with(&long);
+    let answer = patch(&mut vault, &json!({"relates": null}));
+    assert_eq!(answer.body["errorCode"], "too_large", "{answer:?}");
+    assert_holds(&vault, &long);
 }

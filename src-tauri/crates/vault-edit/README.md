@@ -15,6 +15,7 @@ decides whether a write may happen at all.
 | How does one entry of it change, with the lines beside it kept? | `src/value_edit.rs` |
 | How is a whole key set or removed, and what does that take out of the file? | `src/key_patch.rs` |
 | Which comments did a change take out? | `src/comments.rs` |
+| What in a whole frontmatter does no read show? | `src/unread_text.rs` |
 | What are a node's keys while a patch is judged? | `src/node_fields.rs` |
 | What does a new node start with? | `src/new_node.rs` |
 | Who is a node: mint, check, merge? | `src/identity.rs` |

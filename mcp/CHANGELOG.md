@@ -85,6 +85,11 @@ What else changes:
   `"|"`), words under a list item, or a list that a read shows as one line of text is
   refused, names the file and the line, and changes no file. A key without such text is
   written as before.
+- `delete_concept`, `merge_concepts` and `rename_concept` with `overwrite: true` give back,
+  in `notice`, the text in the removed frontmatter that a read does not show, each line
+  under its number: comments, map members of several lines, words under a list item. The
+  preview says it too. Where that text, or what a patch takes out, is over 40,000
+  characters, the call answers `too_large` and changes no file.
 - A refused row of `add_concepts` or `add_relations` says that this row was not written,
   since other rows may have been.
 - A guard in `patches` or `relations` is compared with the file as the call found it, so

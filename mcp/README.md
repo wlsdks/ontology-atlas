@@ -1057,6 +1057,12 @@ member of several lines (read as `"|"`; send it as read to keep it), words under
 list item, and a list that is read as one line of text. A value a read shows whole,
 such as `relates: b, c`, is replaced as any other.
 
+`delete_concept`, `merge_concepts` (the absorbed file) and `rename_concept` with
+`overwrite: true` (the replaced file) remove that text with the file, so the
+preview and the confirmed answer both give it back in `notice`, line by line.
+Where what a write takes out is over 40,000 characters, no answer could carry it:
+the call answers `too_large`, names the file, and changes nothing.
+
 `expected_mtime` and, for a merge's survivor, `expected_into_mtime` are the
 older guards by file time. They still satisfy a required guard, except
 `expected_target_revision`, which has no older form, and the answer
@@ -1085,7 +1091,7 @@ Each `errorCode` has one meaning, so the code names the repair.
 | `vault_conflict` | The file is not the one that was read: a stale guard, or an edit while the call was writing | Merge into the text on disk, then send the call again |
 | `already_exists` | A slug, rename target or backup name is taken | Patch that node, or choose another name |
 | `invalid_arguments` | The call itself is wrong: a type, two identical slugs, a repeated row, `slug` beside `patches`, an ambiguous or unsafe slug | Fix the call |
-| `too_large` | A title, `why` or body is over its cap, or the body to replace is longer than a full read shows | Shorten it, or split it into linked nodes; patch keys of the longer body |
+| `too_large` | A title, `why` or body is over its cap, the body to replace is longer than a full read shows, or the unread frontmatter text a write takes out is longer than an answer carries | Shorten it, or split it into linked nodes; patch keys of the longer body; leave the unread text to the person |
 | `read_only` | The server runs with `OATLAS_READ_ONLY` | Stop; no write runs in this session |
 | `not_found` | No file has that slug | Look the slug up |
 | `tool_error` | Anything else, such as a file that cannot be read | Follow the message |

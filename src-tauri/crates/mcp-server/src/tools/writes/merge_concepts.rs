@@ -14,6 +14,7 @@ use super::delete_concept::captured_document;
 use super::node_identity::identity_refusal;
 use super::patch_document::{entry_refusal, source_refusal};
 use super::referrer_rewrites::{backlink_updates, entered, rewrite_entries, warnings};
+use super::removed_file::unread_notice;
 use super::slug_refusal::slug_refusal;
 use super::vault_view::VaultView;
 use super::write_aftermath::{counts_after, post_write_maintenance};
@@ -64,6 +65,7 @@ pub fn missing_guard(vault: &UnaskedVault<'_>, arguments: &Arguments) -> Option<
         .filter(|_| from_slug != into_slug)?;
     call.from_guard
         .missing(&from_slug, Some(&Replaced::File), &from)
+        .or_else(|| unread_notice(&from_slug, &from).err())
 }
 
 pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, ToolError> {
@@ -113,7 +115,11 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
         &from,
     )?;
     into_guard.check(permit, &into_slug, None, into_path.as_confined(), &into)?;
-    let notice = joined([from_guard.notice(), into_guard.notice()]);
+    let notice = joined([
+        from_guard.notice(),
+        into_guard.notice(),
+        unread_notice(&from_slug, &from)?,
+    ]);
     let from_fields = NodeFields::from_frontmatter(from.document.frontmatter());
     let into_fields = NodeFields::from_frontmatter(into.document.frontmatter());
     let history = merge_identity_history(&from_fields, &into_fields)

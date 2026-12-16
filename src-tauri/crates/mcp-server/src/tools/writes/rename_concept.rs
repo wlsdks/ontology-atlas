@@ -14,6 +14,7 @@ use super::concept_effect::effect;
 use super::object_checks::one_of;
 use super::patch_document::{edit_refusal, entry_refusal, source_refusal};
 use super::referrer_rewrites::{backlink_updates, entered, rewrite_entries, warnings};
+use super::removed_file::unread_notice;
 use super::size_caps::{Refused, require_body_fits};
 use super::slug_refusal::slug_refusal;
 use super::vault_view::VaultView;
@@ -124,8 +125,10 @@ pub fn missing_guard(vault: &UnaskedVault<'_>, arguments: &Arguments) -> Option<
     let target = vault
         .disk_slug(&call.new_slug)
         .filter(|target| *target == call.new_slug)?;
+    let replaced = vault.source(&target)?;
     call.target_guard
-        .missing(&target, Some(&Replaced::File), &vault.source(&target)?)
+        .missing(&target, Some(&Replaced::File), &replaced)
+        .or_else(|| unread_notice(&target, &replaced).err())
 }
 
 pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, ToolError> {
@@ -217,6 +220,11 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
         }
     }
     guard.check(permit, &disk_old, None, source_path.as_confined(), &source)?;
+    let unread = match &target {
+        Some(target) => unread_notice(&new_slug, target)?,
+        None => None,
+    };
+    let notice = joined([guard.notice(), unread]);
     let replaced: Vec<String> = if overwrite {
         vec![new_slug.clone()]
     } else {
@@ -258,7 +266,7 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
             .with_bool("moved", false)
             .with("backlinkUpdates", updates)
             .with_texts_if_any("warnings", notes)
-            .with_some("notice", joined([guard.notice()]))
+            .with_some("notice", notice)
             .with_text(
                 "message",
                 &format!("dry-run — pass confirm:true to actually move the file and redirect {total} backlinks."),
@@ -318,7 +326,7 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
         .with_texts_if_any("warnings", notes)
         .with_bool("changed", true)
         .with_some("targetRevision", left)
-        .with_some("notice", joined([guard.notice()]))
+        .with_some("notice", notice)
         .with("postWriteMaintenance", after);
     Ok(WriteDone {
         output: output(answer)?,

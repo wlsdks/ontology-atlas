@@ -3,7 +3,9 @@
 
 use proptest::prelude::*;
 use vault_document::Document;
-use vault_edit::{EditRefusal, KeyChange, Setting, edit_frontmatter, patch_frontmatter};
+use vault_edit::{
+    EditRefusal, KeyChange, Setting, TakenText, edit_frontmatter, patch_frontmatter, unread_text,
+};
 
 const TOP: &str = "---\nkind: domain\n";
 
@@ -563,5 +565,109 @@ proptest! {
                 "{word} of\n{raw}\nset to {sent:?}:\n{}", patched.text
             );
         }
+    }
+}
+
+#[test]
+fn a_removed_file_gives_back_each_text_no_read_shows_under_its_line() {
+    let held = "note: old\n# ask first\nrelates:\n  # why b\n  - b # shown\n    why: words\nnote: new # shown\nrelation_notes:\n  b: |\n    Reason: long\n\n    in lines\n  c: short\ndescription: |\n  # shown\n  text\nstatus: x\n  more\nstray words\n";
+    let texts: Vec<(usize, String)> = unread_text(&Document::from_text(&framed(held)))
+        .into_iter()
+        .map(|TakenText { line, text }| (line, text))
+        .collect();
+    assert_eq!(
+        texts,
+        [
+            (3, "note: old"),
+            (4, "# ask first"),
+            (6, "# why b"),
+            (8, "    why: words"),
+            (11, "  b: |"),
+            (12, "    Reason: long"),
+            (14, "    in lines"),
+            (20, "  more"),
+            (21, "stray words"),
+        ]
+        .map(|(line, text)| (line, text.to_string()))
+    );
+}
+
+proptest! {
+    /// A whole frontmatter, with keys written twice and lines that belong to none: a read or the text
+    /// given back holds every word of it, and a file that a read shows whole gives nothing back.
+    #[test]
+    fn a_removed_file_holds_no_word_that_is_neither_read_nor_given_back(
+        keys in proptest::collection::vec(
+            (
+                proptest::sample::select(&["relates", "tags", "labels", "__proto__", "# W", "W", ": W", "- W"][..]),
+                proptest::sample::select(&["", "W", "\"W\" # W2", "[W, W2]", "{ W: x }", "{ W: x, W2 }", "|", "|2-", "> # W", "# W", "[W,"][..]),
+                proptest::collection::vec(proptest::sample::select(&FORMS[..]), 0..5),
+            ),
+            0..5,
+        ),
+        ending in proptest::sample::select(&["\n", "\r\n"][..]),
+    ) {
+        let mut words = 0;
+        let mut word = |form: &str| {
+            words += 1;
+            form.replace("W2", &format!("w{words}b")).replace('W', &format!("w{words}a"))
+        };
+        let mut lines = String::new();
+        for (key, value, under) in &keys {
+            let is_key = !key.contains('W');
+            let line = if is_key { format!("{key}: {value}") } else { (*key).to_string() };
+            lines.push_str(&format!("{}\n", word(&line)));
+            for form in under {
+                lines.push_str(&format!("{}\n", word(form)));
+            }
+        }
+        let raw = framed(&lines).replace('\n', ending);
+        let document = Document::from_text(&raw);
+        let shown = format!("{:?}", document.frontmatter());
+        let texts = unread_text(&document);
+        for number in 1..=words {
+            for word in [format!("w{number}a"), format!("w{number}b")] {
+                prop_assert!(
+                    !raw.contains(&word) || shown.contains(&word) || texts.iter().any(|held| held.text.contains(&word)),
+                    "{word} of\n{raw}\n{texts:?}"
+                );
+            }
+        }
+        for held in &texts {
+            prop_assert!(raw.lines().nth(held.line - 1).unwrap_or_default().contains(&held.text));
+        }
+        // The other way: other words on a line given back change no read. A block text is given back
+        // whole, and so is the line of a map that holds more than its members, with what is read of them.
+        let is_partly_read = texts.iter().any(|held| held.text.contains(['|', '>', '{']));
+        if !is_partly_read {
+            let other: String = raw
+                .split_inclusive('\n')
+                .enumerate()
+                .map(|(index, line)| {
+                    if texts.iter().any(|held| held.line == index + 1) {
+                        line.replace('w', "v")
+                    } else {
+                        line.to_string()
+                    }
+                })
+                .collect();
+            let other = Document::from_text(&other);
+            prop_assert_eq!(other.frontmatter(), document.frontmatter(), "{}", raw);
+        }
+    }
+
+    #[test]
+    fn a_file_a_read_shows_whole_gives_nothing_back(
+        values in proptest::collection::vec(
+            proptest::sample::select(&[
+                "a: text # with more\n", "a: [x, \"y # z\"]\n", "a: { x: 1, y: z }\n", "a:\n  - x\n  - y # z\n",
+                "a:\n\n  x: 1\n  y: z # w\n", "a: |\n  one\n\n  # two\n", "a: >-\n    one\n    two\n", "a:\n", "a: \n- x\n", "a:\n  x: |\n",
+            ][..]),
+            0..6,
+        ),
+    ) {
+        let lines: String = values.iter().enumerate().map(|(index, value)| value.replacen('a', &format!("k{index}"), 1)).collect();
+        prop_assert_eq!(unread_text(&Document::from_text(&framed(&lines))), [], "{}", lines);
+        prop_assert_eq!(unread_text(&Document::from_text("# Plain\n\n# text\n")), []);
     }
 }
