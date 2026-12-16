@@ -1,7 +1,9 @@
 //! `bodies.json` byte for byte and `responses.json` value for value, over the app's real tool
-//! catalog (`vault_agent_tools::allowed_tools`).
+//! catalog (`vault_agent_tools::allowed_tools`) with each description departure given back.
 
-use super::golden_tests::{assert_all, assert_case, cases, departures, golden, text};
+use super::golden_tests::{
+    as_recorded, assert_all, assert_case, cases, departures, golden, text, Departures,
+};
 use super::ordered_json::{self, Json};
 use super::provider::{
     resent, Adapter, AgentTool, NormalizedResponse, Retry, Review, ToolResultPayload, TurnAssembly,
@@ -9,9 +11,13 @@ use super::provider::{
 };
 
 pub(super) fn catalog() -> Vec<AgentTool> {
+    let described = departures().descriptions;
     crate::vault_agent_tools::allowed_tools()
         .iter()
-        .map(AgentTool::from_catalog)
+        .map(|tool| {
+            as_recorded(AgentTool::from_catalog(tool), &described)
+                .unwrap_or_else(|error| panic!("{error}"))
+        })
         .collect()
 }
 
@@ -114,6 +120,35 @@ fn the_app_serializes_tool_schemas_with_sorted_keys() {
     );
 }
 
+/// The body `tools` give for one recorded case, held to the golden.
+fn body_matches(
+    all: &Departures,
+    file: &Json,
+    case: &Json,
+    tools: &[AgentTool],
+) -> Result<(), String> {
+    let adapter = adapter_named(&text(case, "adapter"));
+    let exchanges = exchanges(adapter, case);
+    let system = system(file, case);
+    let model = text(case, "model");
+    let user_text = text(case, "userText");
+    let block = text(case, "screenContextBlock");
+    let turn = TurnAssembly {
+        model: &model,
+        system: &system,
+        user_text: &user_text,
+        screen_context_block: &block,
+        exchanges: &exchanges,
+        tools: if text(case, "tools") == "all" {
+            tools
+        } else {
+            &[]
+        },
+    };
+    let body = adapter.build_body(&turn);
+    assert_case(all, "bodies.json", case, vec![("body", Json::String(body))])
+}
+
 #[test]
 fn every_recorded_body_is_equal_byte_for_byte() {
     let all = departures();
@@ -122,36 +157,34 @@ fn every_recorded_body_is_equal_byte_for_byte() {
     let cases = cases(&file);
     let results: Vec<_> = cases
         .iter()
-        .map(|case| {
-            let adapter = adapter_named(&text(case, "adapter"));
-            let exchanges = exchanges(adapter, case);
-            let system = system(&file, case);
-            let model = text(case, "model");
-            let user_text = text(case, "userText");
-            let block = text(case, "screenContextBlock");
-            let turn = TurnAssembly {
-                model: &model,
-                system: &system,
-                user_text: &user_text,
-                screen_context_block: &block,
-                exchanges: &exchanges,
-                tools: if text(case, "tools") == "all" {
-                    &tools
-                } else {
-                    &[]
-                },
-            };
-            let body = adapter.build_body(&turn);
-            assert_case(
-                &all,
-                "bodies.json",
-                case,
-                vec![("body", Json::String(body))],
-            )
-        })
+        .map(|case| body_matches(&all, &file, case, &tools))
         .collect();
     assert_eq!(cases.len(), 39);
     assert_all(results, cases.len());
+}
+
+/// A description departure gives back only the text it states: the surface's own text, or one
+/// byte more beside it, still differs from the recording.
+#[test]
+fn a_body_differing_beyond_a_description_departure_still_differs() {
+    let all = departures();
+    let file = golden("bodies.json");
+    let case = cases(&file)
+        .into_iter()
+        .find(|case| text(case, "tools") == "all")
+        .unwrap();
+    let given_back = catalog();
+    assert_eq!(body_matches(&all, &file, &case, &given_back), Ok(()));
+    let surface: Vec<AgentTool> = crate::vault_agent_tools::allowed_tools()
+        .iter()
+        .map(AgentTool::from_catalog)
+        .collect();
+    if !all.descriptions.is_empty() {
+        assert!(body_matches(&all, &file, &case, &surface).is_err());
+    }
+    let mut one_byte_more = given_back;
+    one_byte_more[0].description.push('.');
+    assert!(body_matches(&all, &file, &case, &one_byte_more).is_err());
 }
 
 fn parsed_value(parsed: &NormalizedResponse) -> Json {
