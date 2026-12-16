@@ -8,7 +8,7 @@ use vault_edit::{
     replace_body, stored_setting,
 };
 
-use super::expected_mtime::{modified_ms, require_current};
+use super::expected_mtime::modified_ms;
 use super::node_identity::{SessionUids, identity_refusal};
 use super::slug_refusal::slug_refusal;
 use super::vault_view::VaultView;
@@ -138,21 +138,6 @@ pub fn apply_patches(permit: &Permit<'_>, planned: Vec<PlanEntry>) -> Result<(),
             }),
         )
         .map(|_| ())
-}
-
-/// A patch whose only guard is a time: the relation tools and `finalize_project_meaning`, which change
-/// the items or the section they name and keep the rest of the file.
-pub fn patch_document(
-    permit: &Permit<'_>,
-    view: &VaultView<'_>,
-    slug: &str,
-    patch: &FieldPatch,
-    body: Option<&str>,
-    expected_mtime: Option<f64>,
-) -> Result<Patched, ToolError> {
-    let opened = OpenedNode::open(permit, view, slug)?;
-    require_current(permit, slug, expected_mtime, opened.file(), &opened.source)?;
-    write_patch(permit, plan_patch(view, slug, opened, patch, body)?)
 }
 
 /// Applies one planned patch, unless it leaves every byte as it was.

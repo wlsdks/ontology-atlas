@@ -30,6 +30,7 @@ use confined_files::{
     apply_all_or_nothing,
 };
 
+use vault_document::{LoadedVault, ReferenceIndex};
 use vault_edit::{SourceDocument, reservation_in};
 
 use crate::arguments::Arguments;
@@ -63,19 +64,31 @@ fn open_vault(context: &CallContext<'_>) -> Result<VaultRoot, ToolError> {
 
 /// The vault as a write may look at it before a person is asked: enough to tell that the call will be
 /// refused whatever the answer, and no way to change a file.
-pub struct UnaskedVault(VaultRoot);
+pub struct UnaskedVault<'a> {
+    root: VaultRoot,
+    context: &'a CallContext<'a>,
+}
 
-impl UnaskedVault {
+impl UnaskedVault<'_> {
     /// The disk's spelling of an existing slug.
     pub fn disk_slug(&self, name: &str) -> Option<String> {
-        self.0.canonical_disk_slug(name)
+        self.root.canonical_disk_slug(name)
+    }
+
+    /// The slug `name` means by the rule every reference follows; `None` when it means no node or two.
+    pub fn meant_slug(&self, name: &str) -> Option<String> {
+        let loaded = LoadedVault::load(&self.root, self.context.documents()).ok()?;
+        ReferenceIndex::new(loaded.documents())
+            .resolve_typed(&self.root, name)
+            .ok()
+            .flatten()
     }
 
     /// The file of `slug` as the write would read it. `None` for a file the write may not change,
     /// cannot read, or finds reserved for a person: the handler says which, and the answer never
     /// shows a file outside the vault.
     pub fn source(&self, slug: &str) -> Option<SourceDocument> {
-        let path = self.0.write_path(slug).ok()?;
+        let path = self.root.write_path(slug).ok()?;
         let source = SourceDocument::read(path.as_confined(), slug).ok()?;
         reservation_in(path.as_path(), &source.raw)
             .is_none()
@@ -104,8 +117,9 @@ impl<'a> Permit<'a> {
     ) -> Result<Self, ToolError> {
         refuse_in_read_only_mode(context, tool.name())?;
         if consent::asks_for(context, arguments)
-            && let Ok(vault) = open_vault(context)
-            && let Some(refusal) = tools::missing_guard(tool, &UnaskedVault(vault), arguments)
+            && let Ok(root) = open_vault(context)
+            && let Some(refusal) =
+                tools::missing_guard(tool, &UnaskedVault { root, context }, arguments)
         {
             return Err(refusal);
         }
@@ -242,24 +256,14 @@ impl Permit<'_> {
 }
 
 /// A failed write as the agent reads it: the public code of its class and the words of the error.
-pub fn failure_answer(error: WriteError) -> ToolError {
+fn failure_answer(error: WriteError) -> ToolError {
     let code = match error.class() {
         WriteErrorClass::VaultConflict => ErrorCode::VaultConflict,
         WriteErrorClass::AlreadyExists => ErrorCode::AlreadyExists,
         WriteErrorClass::ToolError => ErrorCode::ToolError,
     };
-    let mut message = error.to_string();
-    // A plan whose files changed says itself to read them again; a file it names may be no node.
-    if matches!(error, WriteError::Conflict(_)) {
-        message.push_str(RECOVERY_AFTER_CONFLICT);
-    }
-    ToolError::new(code, message)
+    ToolError::new(code, error.to_string())
 }
-
-/// Names only a recovery that works: most write tools do not accept `force`, and a delete's `force`
-/// means "despite backlinks", not "ignore the file's time".
-const RECOVERY_AFTER_CONFLICT: &str =
-    " Re-read the doc with get_concepts to get the current expected_mtime, then retry the write.";
 
 #[cfg(test)]
 mod tests {

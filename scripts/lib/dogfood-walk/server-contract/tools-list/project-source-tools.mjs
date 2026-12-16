@@ -77,7 +77,7 @@ function meaningAssessmentOutputSchemaFailure(schema) {
 export function finalizeProjectMeaningSchemaFailure(tool) {
   if (
     tool?.inputSchema?.type !== 'object' ||
-    !sameArray(tool.inputSchema.required, ['projectSlug', 'expected_mtime']) ||
+    !sameArray(tool.inputSchema.required, ['projectSlug']) ||
     topLevelInputStringSchemaFailure(tool.inputSchema.properties?.projectSlug) ||
     tool.inputSchema.properties?.expected_mtime?.type !== 'number' ||
     tool.inputSchema.properties?.expected_mtime?.minimum !== 0
@@ -100,7 +100,7 @@ export function finalizeProjectMeaningSchemaFailure(tool) {
   if (
     output?.type !== 'object' ||
     !sameArray(output.required, required) ||
-    !sameArray(Object.keys(output.properties ?? {}), required) ||
+    !sameArray(Object.keys(output.properties ?? {}), [...required, 'revision', 'notice']) ||
     output.additionalProperties !== false ||
     output.properties?.ok?.type !== 'boolean' ||
     output.properties?.changed?.type !== 'boolean' ||

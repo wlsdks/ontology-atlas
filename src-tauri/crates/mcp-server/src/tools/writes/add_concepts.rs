@@ -259,7 +259,7 @@ fn add_one(
     if writable.as_confined().exists() {
         return Err(ToolError::name_taken(
             format!(
-                "Doc already exists at \"{}\". To update fields, use patch_concept(slug, frontmatter, body, expected_mtime). To rename, use rename_concept(oldSlug, newSlug). Never delete-then-add: that loses backlinks.",
+                "Doc already exists at \"{}\". To change it, read it with get_concepts(body:\"full\") and send that revision to patch_concept as expected_revision. To rename, use rename_concept(oldSlug, newSlug). Never delete-then-add: that loses backlinks.",
                 node.slug
             ),
             NameClashDetails {

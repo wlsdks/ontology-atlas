@@ -18,7 +18,7 @@ use super::slug_refusal::slug_refusal;
 use super::vault_view::VaultView;
 use super::write_aftermath::{counts_after, post_write_maintenance};
 use super::write_gates::{PreviewState, require_not_reserved};
-use super::write_guard::{NODE, Replaced, SURVIVOR, SentGuard, joined};
+use super::write_guard::{NODE, Replaced, SURVIVOR, SentGuard, joined, revision_of};
 use crate::arguments::Arguments;
 use crate::audit::{ActivityContent, ShareMeasure, WriteDone, WriteRecord};
 use crate::error::ToolError;
@@ -54,7 +54,7 @@ fn read_call(arguments: &Arguments) -> Result<Call, ToolError> {
 
 /// The refusal of a merge that names no version of the node it deletes, made before anyone is asked.
 /// `None` for a preview, and for a call that is refused for another reason after the question.
-pub fn missing_guard(vault: &UnaskedVault, arguments: &Arguments) -> Option<ToolError> {
+pub fn missing_guard(vault: &UnaskedVault<'_>, arguments: &Arguments) -> Option<ToolError> {
     let call = read_call(arguments).ok().filter(|call| call.confirm)?;
     let from_slug = vault.disk_slug(&call.from_name)?;
     let into_slug = vault.disk_slug(&call.into_name)?;
@@ -163,6 +163,7 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
         let total = plan.updates.len();
         let answer = head(false, true, false)
             .with("capturedFrom", captured)
+            .with_text("fromRevision", &revision_of(&from).to_string())
             .with_some("notice", notice)
             .with_text(
                 "message",
@@ -193,9 +194,7 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
         .map_or_else(|| into.raw.clone(), |rewrite| rewrite.text.clone());
     let identity_text = edit_frontmatter(&surviving, &identity_changes).map_err(edit_refusal)?;
     // The survivor's revision is worth something only to a caller that had read the survivor.
-    let into_revision = into_guard
-        .compares_bytes()
-        .then(|| Revision::of(identity_text.as_bytes()));
+    let into_revision = into_guard.answered(Revision::of(identity_text.as_bytes()));
     entries.push(entered(
         PlanEntry::write(into_path.clone(), identity_text),
         &into.raw,
@@ -215,10 +214,7 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
     let answer = head(true, false, true)
         .with_bool("changed", true)
         .with("capturedFrom", captured)
-        .with_some(
-            "intoRevision",
-            into_revision.map(|revision| Setting::text(revision.to_string())),
-        )
+        .with_some("intoRevision", into_revision)
         .with_some("notice", notice)
         .with("postWriteMaintenance", after);
     Ok(WriteDone {

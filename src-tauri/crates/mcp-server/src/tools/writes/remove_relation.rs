@@ -3,31 +3,28 @@
 
 use answer_format::whitespace::trim;
 use vault_edit::{
-    NodeFields, Setting, SourceDocument, exists, key_patch, matching_note_keys,
-    normalized_references, refs_for, typed_containment, without_target,
+    NodeFields, Setting, exists, key_patch, matching_note_keys, normalized_references, refs_for,
+    typed_containment, without_target,
 };
 
 use super::answer_fields::{Fields, output};
 use super::concept_effect::effect;
-use super::expected_mtime::require_current;
 use super::object_checks::{allowed_keys, member, non_blank, plain_object};
-use super::patch_document::{patch_document, source_refusal};
+use super::patch_document::{OpenedNode, plan_patch, write_patch};
 use super::relation_notes::{notes_of, notes_value, set_note};
 use super::relation_types::{
     containment_notice, key_of, kind_of, relation_type, stored_containment_type,
 };
 use super::sent_setting::Sent;
 use super::size_caps::require_why_fits;
-use super::slug_refusal::slug_refusal;
 use super::vault_view::VaultView;
 use super::write_aftermath::post_write_maintenance;
 use super::write_gates::{PreviewState, require_not_reserved};
+use super::write_guard::{NODE, SentGuard, joined, revision_of};
 use crate::arguments::Arguments;
 use crate::audit::{ActivityContent, ShareMeasure, WriteDone, WriteRecord};
 use crate::error::ToolError;
-use crate::tools::argument_checks::{
-    optional_boolean, optional_non_negative_number, required_non_blank_text,
-};
+use crate::tools::argument_checks::{optional_boolean, required_non_blank_text};
 use crate::write_checkpoint::Permit;
 
 fn preview_fields(state: PreviewState) -> Fields {
@@ -72,7 +69,7 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
     let to = required_non_blank_text(arguments, "to")?;
     let requested_text = required_non_blank_text(arguments, "type")?;
     let confirm = optional_boolean(arguments, "confirm")?.unwrap_or(false);
-    let expected = optional_non_negative_number(arguments, "expected_mtime")?;
+    let guard = SentGuard::of(arguments, NODE)?;
     let requested = relation_type(Some(&Setting::text(&requested_text)), "type")?;
     let view = VaultView::read(permit)?;
     let canonical_from = view.resolve(&from)?;
@@ -87,19 +84,9 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
     let Some(canonical_to) = canonical_to else {
         return Err(view.not_found("Target slug does not exist in vault", &to, false));
     };
-    let writable = permit
-        .write_path(&canonical_from)
-        .map_err(|error| slug_refusal(&error))?;
-    let source = SourceDocument::read(writable.as_confined(), &canonical_from)
-        .map_err(|refusal| source_refusal(&view, &canonical_from, refusal))?;
-    require_current(
-        permit,
-        &canonical_from,
-        expected,
-        writable.as_confined(),
-        &source,
-    )?;
-    let fields = NodeFields::from_frontmatter(source.document.frontmatter());
+    let opened = OpenedNode::open(permit, &view, &canonical_from)?;
+    guard.check(permit, &canonical_from, None, opened.file(), &opened.source)?;
+    let fields = NodeFields::from_frontmatter(opened.source.document.frontmatter());
     let resolver = view.references();
     let to_kind = kind_of(&view, Some(&canonical_to));
     let relation = stored_containment_type(
@@ -140,26 +127,34 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
     );
     let summary = format!("remove {canonical_from} --{requested_text}--> {canonical_to}");
     let summary_of = |changed| record(&canonical_from, summary.clone(), None, changed, None);
-    let build =
-        |ok: bool, dry: bool, changed: bool, state: PreviewState, after: Option<Setting>| {
-            preview_fields(state)
-                .with_bool("exists", present)
-                .with_some(
-                    "alreadyAbsent",
-                    (!present && !dry).then_some(Setting::Bool(true)),
-                )
-                .with_text("from", &canonical_from)
-                .with_text("to", &canonical_to)
-                .with_text("type", &relation)
-                .with_text("key", key)
-                .with_some("notice", notice.as_deref().map(Setting::text))
-                .with_some("removedRationale", rationale.as_deref().map(Setting::text))
-                .with_some("postWriteMaintenance", after)
-                .prefixed(ok, dry, changed)
-        };
+    let build = |ok: bool,
+                 dry: bool,
+                 changed: bool,
+                 state: PreviewState,
+                 left: Option<Setting>,
+                 after: Option<Setting>| {
+        preview_fields(state)
+            .with_bool("exists", present)
+            .with_some(
+                "alreadyAbsent",
+                (!present && !dry).then_some(Setting::Bool(true)),
+            )
+            .with_text("from", &canonical_from)
+            .with_text("to", &canonical_to)
+            .with_text("type", &relation)
+            .with_text("key", key)
+            .with_some("revision", left)
+            .with_some("notice", joined([notice.clone(), guard.notice()]))
+            .with_some("removedRationale", rationale.as_deref().map(Setting::text))
+            .with_some("postWriteMaintenance", after)
+            .prefixed(ok, dry, changed)
+    };
     if !present || !confirm {
         // A confirmed removal of an edge that is not there has what it asked for.
-        let answer = build(present || confirm, dry_run, false, state, None);
+        let left = guard
+            .answered(revision_of(&opened.source))
+            .filter(|_| confirm);
+        let answer = build(present || confirm, dry_run, false, state, left, None);
         return Ok(WriteDone {
             output: output(answer)?,
             record: if dry_run {
@@ -178,13 +173,17 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
     let mut patch = patch_key;
     notes.retain(|(held, _)| !note_keys.contains(held));
     patch.push(("relation_notes".to_string(), notes_value(notes)));
-    patch_document(permit, &view, &canonical_from, &patch, None, expected)?;
+    let patched = write_patch(
+        permit,
+        plan_patch(&view, &canonical_from, opened, &patch, None)?,
+    )?;
     let after = post_write_maintenance(permit.context(), std::slice::from_ref(&canonical_from));
     let answer = build(
         true,
         false,
         true,
         PreviewState::of(false, false, Vec::new()),
+        guard.answered(patched.revision),
         Some(after),
     );
     Ok(WriteDone {
@@ -210,7 +209,7 @@ fn replace_relation(
     }
     require_why_fits(member(members, "why"), "replaceWith.why")?;
     let confirm = optional_boolean(arguments, "confirm")?.unwrap_or(false);
-    let expected = optional_non_negative_number(arguments, "expected_mtime")?;
+    let guard = SentGuard::of(arguments, NODE)?;
     let old_requested = relation_type(Some(&Setting::text(&old_type_text)), "type")?;
     let new_requested = relation_type(member(members, "type"), "replaceWith.type")?;
     let view = VaultView::read(permit)?;
@@ -234,19 +233,9 @@ fn replace_relation(
             false,
         ));
     };
-    let writable = permit
-        .write_path(&canonical_from)
-        .map_err(|error| slug_refusal(&error))?;
-    let source = SourceDocument::read(writable.as_confined(), &canonical_from)
-        .map_err(|refusal| source_refusal(&view, &canonical_from, refusal))?;
-    require_current(
-        permit,
-        &canonical_from,
-        expected,
-        writable.as_confined(),
-        &source,
-    )?;
-    let fields = NodeFields::from_frontmatter(source.document.frontmatter());
+    let opened = OpenedNode::open(permit, &view, &canonical_from)?;
+    guard.check(permit, &canonical_from, None, opened.file(), &opened.source)?;
+    let fields = NodeFields::from_frontmatter(opened.source.document.frontmatter());
     let resolver = view.references();
     let from_kind = fields.text("kind").map(str::to_string);
     let new_kind = kind_of(&view, Some(&canonical_new));
@@ -309,21 +298,23 @@ fn replace_relation(
     let activity_summary = format!(
         "replace {canonical_from} --{old_type_text}--> {canonical_old} with --{new_type_text}--> {canonical_new}"
     );
-    let build = |ok: bool, dry: bool, changed: bool, after: Option<Setting>| {
-        preview_fields(PreviewState::of(dry, true, Vec::new()))
-            .with_text("from", &canonical_from)
-            .with(
-                "oldRelation",
-                relation_row(&canonical_old, &old_type, old_key),
-            )
-            .with(
-                "newRelation",
-                relation_row(&canonical_new, &new_type, new_key),
-            )
-            .with_some("notice", notice.as_deref().map(Setting::text))
-            .with_some("postWriteMaintenance", after)
-            .prefixed(ok, dry, changed)
-    };
+    let build =
+        |ok: bool, dry: bool, changed: bool, left: Option<Setting>, after: Option<Setting>| {
+            preview_fields(PreviewState::of(dry, true, Vec::new()))
+                .with_text("from", &canonical_from)
+                .with(
+                    "oldRelation",
+                    relation_row(&canonical_old, &old_type, old_key),
+                )
+                .with(
+                    "newRelation",
+                    relation_row(&canonical_new, &new_type, new_key),
+                )
+                .with_some("revision", left)
+                .with_some("notice", joined([notice.clone(), guard.notice()]))
+                .with_some("postWriteMaintenance", after)
+                .prefixed(ok, dry, changed)
+        };
     let kept = || {
         record(
             &canonical_from,
@@ -335,7 +326,7 @@ fn replace_relation(
     };
     if !confirm {
         return Ok(WriteDone {
-            output: output(build(false, true, false, None))?,
+            output: output(build(false, true, false, None, None))?,
             record: WriteRecord::Nothing,
         });
     }
@@ -375,10 +366,14 @@ fn replace_relation(
         set_note(&mut notes, &canonical_new, why);
     }
     patch.push(("relation_notes".to_string(), notes_value(notes)));
-    patch_document(permit, &view, &canonical_from, &patch, None, expected)?;
+    let patched = write_patch(
+        permit,
+        plan_patch(&view, &canonical_from, opened, &patch, None)?,
+    )?;
+    let left = guard.answered(patched.revision);
     let after = post_write_maintenance(permit.context(), std::slice::from_ref(&canonical_from));
     Ok(WriteDone {
-        output: output(build(true, false, true, Some(after)))?,
+        output: output(build(true, false, true, left, Some(after)))?,
         record: kept(),
     })
 }

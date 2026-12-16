@@ -32,6 +32,15 @@ fn node(uid: char, slug: &str, extra: &str) -> String {
     )
 }
 
+/// The node the guarded writes replace text of. Its body is still a starter, so a change of kind that
+/// sends no body writes another over it.
+fn other() -> String {
+    node('2', "other", "").replace(
+        "Body of other.",
+        "Body of other: state what this narrative or reference artifact explains.",
+    )
+}
+
 struct Vault {
     live: Live,
     folder: tempfile::TempDir,
@@ -63,7 +72,7 @@ impl Vault {
         let folder = tempfile::tempdir().expect("vault");
         let files = [
             ("notes", node('1', "notes", "")),
-            ("other", node('2', "other", "")),
+            ("other", other()),
             ("third", node('3', "third", "relates: [other]\n")),
         ];
         for (slug, text) in files {
@@ -169,14 +178,19 @@ impl Vault {
         json!(first_sixteen_hex(&bytes))
     }
 
-    /// A person's edit of `slug` whose file time is the old one plus `later`.
+    /// A person's line at the end of `slug`, with the file's old time plus `later`.
     fn edit(&self, slug: &str, later: Duration) {
+        self.edit_as(slug, later, |text| format!("{text}\n{PLANTED}\n"));
+    }
+
+    /// A person's edit of `slug` whose file time is the old one plus `later`.
+    fn edit_as(&self, slug: &str, later: Duration, edited: impl Fn(&str) -> String) {
         let path = self.path(slug);
         let time = std::fs::metadata(&path)
             .and_then(|metadata| metadata.modified())
             .expect("the file's time");
         let text = std::fs::read_to_string(&path).expect("the file");
-        std::fs::write(&path, format!("{text}\n{PLANTED}\n")).expect("the edit");
+        std::fs::write(&path, edited(&text)).expect("the edit");
         set_time(&path, time + later);
     }
 
@@ -218,17 +232,37 @@ struct GuardedWrite {
     name: &'static str,
     tool: &'static str,
     arguments: fn(Value) -> Value,
+    /// The argument that names the revision of `other`.
+    guard: &'static str,
     /// Whether the refusal speaks for one file, and so carries its text.
     one_file: bool,
+    left: Left,
+}
+
+impl GuardedWrite {
+    fn arguments_with(&self, revision: &Value) -> Value {
+        (self.arguments)(json!({self.guard: revision}))
+    }
+}
+
+/// What a write that went through leaves of `other`.
+enum Left {
+    /// The file, and its revision in this place of the answer.
+    Revision(&'static str),
+    /// The text of another node, which the guard on `other` says nothing of: no revision is answered.
+    AnotherNodesText,
+    Nothing,
 }
 
 /// Every one of them replaces text of `other`.
-const GUARDED: [GuardedWrite; 7] = [
+const GUARDED: [GuardedWrite; 10] = [
     GuardedWrite {
         name: "a body",
         tool: "patch_concept",
         arguments: |guard| with(json!({"slug": "other", "body": "The agent's body."}), guard),
+        guard: "expected_revision",
         one_file: true,
+        left: Left::Revision("/revision"),
     },
     GuardedWrite {
         name: "an existing key",
@@ -239,7 +273,9 @@ const GUARDED: [GuardedWrite; 7] = [
                 guard,
             )
         },
+        guard: "expected_revision",
         one_file: true,
+        left: Left::Revision("/revision"),
     },
     GuardedWrite {
         name: "a removed key",
@@ -250,7 +286,9 @@ const GUARDED: [GuardedWrite; 7] = [
                 guard,
             )
         },
+        guard: "expected_revision",
         one_file: true,
+        left: Left::Revision("/revision"),
     },
     GuardedWrite {
         name: "a body in patches",
@@ -261,13 +299,17 @@ const GUARDED: [GuardedWrite; 7] = [
                 with(json!({"slug": "other", "body": "The agent's body."}), guard),
             ]})
         },
+        guard: "expected_revision",
         one_file: false,
+        left: Left::Revision("/patches/1/revision"),
     },
     GuardedWrite {
         name: "an existing key in patches",
         tool: "patch_concept",
         arguments: |guard| json!({"patches": [with(json!({"slug": "other", "frontmatter": {"status": "final"}}), guard)]}),
+        guard: "expected_revision",
         one_file: false,
+        left: Left::Revision("/patches/0/revision"),
     },
     GuardedWrite {
         name: "a delete",
@@ -278,7 +320,9 @@ const GUARDED: [GuardedWrite; 7] = [
                 guard,
             )
         },
+        guard: "expected_revision",
         one_file: true,
+        left: Left::Nothing,
     },
     GuardedWrite {
         name: "a merge",
@@ -289,7 +333,48 @@ const GUARDED: [GuardedWrite; 7] = [
                 guard,
             )
         },
+        guard: "expected_revision",
         one_file: true,
+        left: Left::Nothing,
+    },
+    GuardedWrite {
+        name: "a rename over a file",
+        tool: "rename_concept",
+        arguments: |guard| {
+            with(
+                json!({"oldSlug": "notes", "newSlug": "other", "overwrite": true, "confirm": true}),
+                guard,
+            )
+        },
+        guard: "expected_target_revision",
+        one_file: true,
+        left: Left::AnotherNodesText,
+    },
+    GuardedWrite {
+        name: "a change of kind with a body",
+        tool: "rename_concept",
+        arguments: |guard| {
+            with(
+                json!({"oldSlug": "other", "newKind": "project", "body": "The agent's body.", "confirm": true}),
+                guard,
+            )
+        },
+        guard: "expected_revision",
+        one_file: true,
+        left: Left::Revision("/targetRevision"),
+    },
+    GuardedWrite {
+        name: "a change of kind that regenerates a starter",
+        tool: "rename_concept",
+        arguments: |guard| {
+            with(
+                json!({"oldSlug": "other", "newKind": "project", "confirm": true}),
+                guard,
+            )
+        },
+        guard: "expected_revision",
+        one_file: true,
+        left: Left::Revision("/targetRevision"),
     },
 ];
 
@@ -316,11 +401,7 @@ fn an_edit_in_the_same_instant_as_the_read_survives_every_write_that_replaces_te
             let revision = vault.revision("other");
             vault.edit("other", later);
             let before = bytes_of(&vault);
-            let outcome = vault.run(
-                write.tool,
-                &(write.arguments)(json!({"expected_revision": revision})),
-                |_| {},
-            );
+            let outcome = vault.run(write.tool, &write.arguments_with(&revision), |_| {});
             let answer = outcome.structured();
             assert_eq!(outcome.result["isError"], true, "{name}: {answer}");
             assert_eq!(answer["errorCode"], "vault_conflict", "{name}: {answer}");
@@ -333,7 +414,8 @@ fn an_edit_in_the_same_instant_as_the_read_survives_every_write_that_replaces_te
                 assert_eq!(
                     error,
                     format!(
-                        "other changed after revision {sent}; it is at {now} now. Nothing was changed. Its whole text is in current: merge your change into it, then send the call again with expected_revision: \"{now}\"."
+                        "other changed after revision {sent}; it is at {now} now. Nothing was changed. Its whole text is in current: merge your change into it, then send the call again with {}: \"{now}\".",
+                        write.guard
                     ),
                     "{name}"
                 );
@@ -396,13 +478,11 @@ fn a_write_that_sends_no_guard_is_refused_before_anyone_is_asked_and_one_retry_s
         assert_eq!(refused.questions, 0, "{name}: no card was shown");
         assert_eq!(bytes_of(&vault), before, "{name}");
         let revision = if write.one_file {
-            assert_eq!(
-                answer["current"]["body"], "\nBody of other.\n",
-                "{name}: {answer}"
-            );
+            let body = answer["current"]["body"].as_str().unwrap_or_default();
+            assert!(body.contains("Body of other"), "{name}: {answer}");
             assert_eq!(answer["current"]["frontmatter"]["title"], "other", "{name}");
             // A host that shows an agent only the text of a failure shows it the file too.
-            assert!(refused.text().contains("Body of other."), "{name}");
+            assert!(refused.text().contains("Body of other"), "{name}");
             answer["currentRevision"].clone()
         } else {
             assert_eq!(answer.get("current"), None, "{name}");
@@ -415,22 +495,20 @@ fn a_write_that_sends_no_guard_is_refused_before_anyone_is_asked_and_one_retry_s
             vault.revision("other")
         };
         assert_eq!(revision, vault.hash_on_disk("other"), "{name}");
-        let written = vault.run(
-            write.tool,
-            &(write.arguments)(json!({"expected_revision": revision})),
-            |_| {},
-        );
+        let written = vault.run(write.tool, &write.arguments_with(&revision), |_| {});
         let answer = written.structured();
         assert_eq!(answer["ok"], true, "{name}: {answer}");
         assert_eq!(written.questions, 1, "{name}: the retry is asked about");
-        let row = match write.tool {
-            "patch_concept" if write.one_file => Some(answer),
-            "patch_concept" => answer["patches"].as_array().and_then(|rows| rows.last()),
-            _ => None,
-        };
-        match row {
-            Some(row) => assert_eq!(row["revision"], vault.hash_on_disk("other"), "{name}"),
-            None => assert_eq!(vault.file("other"), None, "{name}: the file is gone"),
+        match write.left {
+            Left::Revision(place) => {
+                let answered = answer.pointer(place);
+                assert_eq!(answered, Some(&vault.hash_on_disk("other")), "{name}");
+            }
+            Left::AnotherNodesText => {
+                assert_eq!(member_named(answer, "targetRevision"), None, "{name}");
+                assert_eq!(member_named(answer, "revision"), None, "{name}");
+            }
+            Left::Nothing => assert_eq!(vault.file("other"), None, "{name}: the file is gone"),
         }
         assert!(vault.silent(), "{name}: nothing else was asked or said");
     }
@@ -450,7 +528,7 @@ fn an_edit_between_the_commit_and_the_answer_does_not_change_the_revision_answer
     assert_eq!(undisturbed["revision"], quiet.hash_on_disk("other"));
 
     let mut vault = Vault::start();
-    let edited = format!("{}{PLANTED}\n", node('2', "other", ""));
+    let edited = format!("{}{PLANTED}\n", other());
     vault.plant("other", "after-commit", &edited);
     let answer = vault.call(
         "patch_concept",
@@ -472,17 +550,14 @@ fn an_edit_between_the_commit_and_the_answer_does_not_change_the_revision_answer
 /// the file is replaced, so an edit that lands inside the call is kept too.
 #[test]
 fn an_edit_inside_the_call_is_kept() {
-    let edited = format!("{}{PLANTED}\n", node('2', "other", ""));
+    let edited = format!("{}{PLANTED}\n", other());
     for moment in ["before-entry-0", "after-check-0"] {
         for write in &GUARDED {
             let name = format!("{} with an edit at {moment}", write.name);
             let mut vault = Vault::start();
             let revision = vault.revision("other");
             vault.plant("other", moment, &edited);
-            let answer = vault.call(
-                write.tool,
-                &(write.arguments)(json!({"expected_revision": revision})),
-            );
+            let answer = vault.call(write.tool, &write.arguments_with(&revision));
             assert!(vault.plants_made(), "{name}");
             assert_eq!(answer["errorCode"], "vault_conflict", "{name}: {answer}");
             assert_eq!(
@@ -529,11 +604,11 @@ fn a_revision_is_handed_out_only_beside_the_text_it_names() {
         ),
         ("list_concepts", json!({})),
         ("find_backlinks", json!({"slug": "other"})),
+        // A preview that shows no body.
         (
-            "merge_concepts",
-            json!({"fromSlug": "other", "intoSlug": "notes"}),
+            "rename_concept",
+            json!({"oldSlug": "other", "newSlug": "elsewhere"}),
         ),
-        ("delete_concept", json!({"slug": "other"})),
         (
             "patch_concept",
             json!({"slug": "other", "frontmatter": {"added": "v"}}),
@@ -555,14 +630,16 @@ fn a_revision_is_handed_out_only_beside_the_text_it_names() {
             "remove_relation",
             json!({"from": "other", "to": "notes", "type": "relates", "confirm": true}),
         ),
+        (
+            "rename_concept",
+            json!({"oldSlug": "other", "newSlug": "elsewhere", "confirm": true}),
+        ),
+        (
+            "rename_concept",
+            json!({"oldSlug": "elsewhere", "newSlug": "other", "confirm": true}),
+        ),
     ];
-    let reads = [
-        "get_concepts",
-        "list_concepts",
-        "find_backlinks",
-        "merge_concepts",
-        "delete_concept",
-    ];
+    let reads = ["get_concepts", "list_concepts", "find_backlinks"];
     for (tool, arguments) in &unguarded {
         let outcome = vault.run(tool, arguments, |_| {});
         assert!(
@@ -570,11 +647,9 @@ fn a_revision_is_handed_out_only_beside_the_text_it_names() {
             "{tool}: {}",
             outcome.text()
         );
-        assert_eq!(
-            member_named(outcome.structured(), "revision"),
-            None,
-            "{tool}"
-        );
+        for name in ["revision", "revisions", "targetRevision"] {
+            assert_eq!(member_named(outcome.structured(), name), None, "{tool}");
+        }
         if !reads.contains(tool) {
             assert_eq!(member_named(outcome.structured(), "mtime"), None, "{tool}");
         }
@@ -938,4 +1013,379 @@ fn a_refused_file_is_refused_for_its_own_reason_and_its_text_stays_unshown() {
             assert!(!outcome.text().contains("Body of"), "{}", outcome.text());
         }
     }
+}
+
+const QUESTION_IDS: [&str; 5] = ["scope", "domains", "abilities", "evidence", "impact"];
+
+/// A vault whose project `shop` is bound to a code folder and has its answers section, so that
+/// `finalize_project_meaning` can judge the body as it stands. The folder goes with the vault.
+fn finalizable(asking: bool) -> (Vault, tempfile::TempDir) {
+    let folder = tempfile::tempdir().expect("vault");
+    let code = tempfile::tempdir().expect("code");
+    std::fs::write(code.path().join("README.md"), "# Shop\n").expect("plant");
+    let shop = node('1', "shop", "domains: [domains/sales]\n").replace("document", "project");
+    let sales = node('2', "domains/sales", "").replace("document", "domain");
+    std::fs::create_dir(folder.path().join("domains")).expect("folder");
+    std::fs::write(folder.path().join("shop.md"), shop).expect("plant");
+    std::fs::write(folder.path().join("domains/sales.md"), sales).expect("plant");
+    let mut vault = if asking {
+        Vault::over(
+            folder,
+            &[("OATLAS_WRITE_CONSENT", "1")],
+            r#"{"elicitation":{}}"#,
+        )
+    } else {
+        Vault::over(folder, &[], "{}")
+    };
+    let bound = vault.call(
+        "connect_project_source",
+        &json!({"projectSlug": "shop", "rootPath": code.path().to_string_lossy(), "confirm": true}),
+    );
+    assert_eq!(bound["ok"], true, "{bound}");
+    let written = vault.call(
+        "finalize_project_meaning",
+        &json!({"projectSlug": "shop", "expected_mtime": 5, "answers": open_answers("not read")}),
+    );
+    assert_eq!(written["ok"], true, "{written}");
+    (vault, code)
+}
+
+/// A person's line in the project's definition, above the answers section a finalize reads.
+fn edit_the_definition(vault: &Vault, later: Duration) {
+    vault.edit_as("shop", later, |text| {
+        text.replace("Body of shop.", &format!("Body of shop. {PLANTED}"))
+    });
+}
+
+fn open_answers(gap: &str) -> Value {
+    QUESTION_IDS
+        .map(|id| json!({"id": id, "status": "visible-gap", "answer": "Not answered yet.", "gap": gap}))
+        .into()
+}
+
+/// A finalize without `answers` certifies the body as it stands, so it must be the body the caller
+/// judged.
+#[test]
+fn a_finalize_without_answers_certifies_only_the_body_its_caller_read() {
+    for later in [Duration::ZERO, Duration::from_micros(400)] {
+        let (mut vault, _code) = finalizable(false);
+        let revision = vault.revision("shop");
+        edit_the_definition(&vault, later);
+        let receipt = vault
+            .folder
+            .path()
+            .join(".ontology-atlas/project-meaning.json");
+        let receipt_before = std::fs::read(&receipt).expect("the receipt of the answers");
+        let answer = vault.call(
+            "finalize_project_meaning",
+            &json!({"projectSlug": "shop", "expected_revision": revision}),
+        );
+        assert_eq!(answer["errorCode"], "vault_conflict", "{answer}");
+        assert_eq!(answer["currentRevision"], vault.hash_on_disk("shop"));
+        let body = answer["current"]["body"].as_str().unwrap_or_default();
+        assert!(body.contains(PLANTED), "{answer}");
+        let receipt_now = std::fs::read(&receipt).expect("the receipt");
+        assert_eq!(receipt_now, receipt_before, "no new receipt was written");
+    }
+}
+
+#[test]
+fn a_finalize_without_a_guard_is_refused_before_anyone_is_asked_and_one_retry_succeeds() {
+    let (mut vault, _code) = finalizable(true);
+    let refused = vault.run(
+        "finalize_project_meaning",
+        &json!({"projectSlug": "shop"}),
+        |_| {},
+    );
+    let answer = refused.structured();
+    assert_eq!(answer["errorCode"], "guard_required", "{answer}");
+    assert_eq!(refused.questions, 0, "no card was shown");
+    let revision = &answer["currentRevision"];
+    assert_eq!(revision, &vault.hash_on_disk("shop"));
+    let now = revision.as_str().unwrap_or_default();
+    assert_eq!(
+        answer["error"],
+        format!(
+            "shop needs expected_revision: this call certifies its body. It is at revision {now} now, and its whole text is in current. If your change still fits that text, send the same call with expected_revision: \"{now}\"."
+        )
+    );
+    let written = vault.run(
+        "finalize_project_meaning",
+        &json!({"projectSlug": "shop", "expected_revision": revision}),
+        |_| {},
+    );
+    let answer = written.structured();
+    assert_eq!(answer["ok"], true, "{answer}");
+    assert_eq!(written.questions, 1, "the retry is asked about");
+    assert_eq!(answer["revision"], vault.hash_on_disk("shop"), "{answer}");
+    assert_eq!(answer.get("notice"), None, "{answer}");
+}
+
+/// With `answers` only the server's own section is replaced, so an old guard refuses nothing, and the
+/// answer says it was not compared.
+#[test]
+fn a_finalize_with_answers_keeps_an_edit_and_says_the_guard_was_not_compared() {
+    for guard in ["expected_revision", "expected_mtime"] {
+        let (mut vault, _code) = finalizable(false);
+        let read = vault.full_read("shop");
+        edit_the_definition(&vault, Duration::from_secs(2));
+        let sent = match guard {
+            "expected_revision" => &read["revision"],
+            _ => &read["mtime"],
+        };
+        let answer = vault.call(
+            "finalize_project_meaning",
+            &json!({"projectSlug": "shop", "answers": open_answers("still not read"), guard: sent}),
+        );
+        assert_eq!(answer["ok"], true, "{answer}");
+        assert_eq!(
+            answer["notice"],
+            format!(
+                "{guard} was not compared: with answers, only the ## Competency answers section is replaced, so edits elsewhere in the file are kept."
+            )
+        );
+        assert_eq!(answer.get("revision"), None, "{answer}");
+        let text = vault.file("shop").expect("the project");
+        assert!(text.contains(PLANTED) && text.contains("still not read"));
+    }
+}
+
+/// What a guarded rename leaves is text its caller read: the moved file, and the file that replaced
+/// another once the caller names the version of both.
+#[test]
+fn a_rename_answers_the_revision_of_text_its_caller_read() {
+    let mut vault = Vault::start();
+    let revision = vault.revision("other");
+    let moved = vault.call(
+        "rename_concept",
+        &json!({"oldSlug": "other", "newSlug": "moved", "confirm": true, "expected_revision": revision}),
+    );
+    assert_eq!(
+        moved["targetRevision"],
+        vault.hash_on_disk("moved"),
+        "{moved}"
+    );
+    let replaced = vault.revision("notes");
+    let over = vault.call(
+        "rename_concept",
+        &json!({"oldSlug": "moved", "newSlug": "notes", "overwrite": true, "confirm": true,
+            "expected_revision": moved["targetRevision"], "expected_target_revision": replaced}),
+    );
+    assert_eq!(over["ok"], true, "{over}");
+    assert_eq!(
+        over["targetRevision"],
+        vault.hash_on_disk("notes"),
+        "{over}"
+    );
+}
+
+#[test]
+fn a_rename_compares_the_moved_file_when_asked_and_its_time_never_guards_the_replaced_one() {
+    let mut vault = Vault::start();
+    let notes = vault.full_read("notes");
+    let other = vault.revision("other");
+    let before = bytes_of(&vault);
+    let by_time = vault.call(
+        "rename_concept",
+        &json!({"oldSlug": "notes", "newSlug": "other", "overwrite": true, "confirm": true, "expected_mtime": notes["mtime"]}),
+    );
+    assert_eq!(by_time["errorCode"], "guard_required", "{by_time}");
+    let unused = vault.call(
+        "rename_concept",
+        &json!({"oldSlug": "notes", "newSlug": "free", "confirm": true, "expected_target_revision": other}),
+    );
+    assert_eq!(unused["errorCode"], "invalid_arguments", "{unused}");
+    let gone = vault.call(
+        "rename_concept",
+        &json!({"oldSlug": "notes", "newSlug": "free", "overwrite": true, "confirm": true, "expected_target_revision": other}),
+    );
+    assert_eq!(gone["errorCode"], "vault_conflict", "{gone}");
+    assert_eq!(bytes_of(&vault), before);
+
+    vault.edit("notes", Duration::ZERO);
+    let stale = vault.call(
+        "rename_concept",
+        &json!({"oldSlug": "notes", "newSlug": "free", "confirm": true, "expected_revision": notes["revision"]}),
+    );
+    assert_eq!(stale["errorCode"], "vault_conflict", "{stale}");
+    assert_eq!(stale["currentRevision"], vault.hash_on_disk("notes"));
+    let preview = vault.call(
+        "rename_concept",
+        &json!({"oldSlug": "notes", "newSlug": "other", "overwrite": true}),
+    );
+    assert_eq!(
+        preview["dryRun"], true,
+        "a preview needs no guard: {preview}"
+    );
+}
+
+/// A preview that shows the whole text it would remove gives the revision of that text, and the same
+/// call with it goes through with no read between.
+#[test]
+fn a_preview_answers_the_revision_of_the_text_it_shows() {
+    let previews = [
+        (
+            "delete_concept",
+            json!({"slug": "other", "force": true}),
+            "captured",
+            "revision",
+        ),
+        (
+            "merge_concepts",
+            json!({"fromSlug": "other", "intoSlug": "notes"}),
+            "capturedFrom",
+            "fromRevision",
+        ),
+    ];
+    for (tool, arguments, text, token) in previews {
+        for edited in [false, true] {
+            let mut vault = Vault::start();
+            let preview = vault.call(tool, &arguments);
+            assert_eq!(preview["dryRun"], true, "{preview}");
+            let body = preview[text]["body"].as_str().unwrap_or_default();
+            assert!(body.contains("Body of other"), "{tool}: {preview}");
+            assert_eq!(preview[token], vault.hash_on_disk("other"), "{tool}");
+            if edited {
+                vault.edit("other", Duration::ZERO);
+            }
+            let confirmed = vault.call(
+                tool,
+                &with(
+                    arguments.clone(),
+                    json!({"confirm": true, "expected_revision": preview[token]}),
+                ),
+            );
+            let survived = vault
+                .file("other")
+                .is_some_and(|kept| kept.contains(PLANTED));
+            assert_eq!(confirmed["ok"] == true, !edited, "{tool}: {confirmed}");
+            assert_eq!(survived, edited, "{tool}");
+        }
+    }
+}
+
+/// The rows of one call are compared with each source as the call found it, so the first row's own
+/// write refuses no later one, and one guarded read serves the whole batch.
+#[test]
+fn a_relation_row_is_compared_with_its_source_as_the_call_found_it() {
+    let mut vault = Vault::start();
+    let other = vault.revision("other");
+    let third = vault.revision("third");
+    vault.edit("third", Duration::ZERO);
+    let third_before = vault.file("third");
+    let answer = vault.call(
+        "add_relations",
+        &json!({"relations": [
+            {"from": "other", "to": "notes", "type": "relates", "expected_revision": other},
+            {"from": "third", "to": "notes", "type": "relates", "expected_revision": third},
+            {"from": "other", "to": "third", "type": "relates", "expected_revision": other},
+            {"from": "notes", "to": "third", "type": "relates"}
+        ]}),
+    );
+    let rows = &answer["relations"];
+    assert_eq!(rows[0]["ok"], true, "{answer}");
+    assert_eq!(rows[2]["ok"], true, "{answer}");
+    assert_eq!(rows[2]["revision"], vault.hash_on_disk("other"));
+    assert_eq!(rows[1]["errorCode"], "vault_conflict", "{answer}");
+    let error = rows[1]["error"].as_str().unwrap_or_default();
+    assert!(
+        error.contains(r#"relations[1] (third) changed after the revision it sent"#)
+            && error.contains(r#"get_concepts({slugs:["third"], body:"full"})"#),
+        "{error}"
+    );
+    assert_eq!(member_named(&answer, "current"), None);
+    assert_eq!(member_named(&answer, "currentRevision"), None);
+    assert_eq!(vault.file("third"), third_before);
+    assert_eq!(
+        rows[3]["revision"],
+        Value::Null,
+        "an unguarded row: {answer}"
+    );
+    assert_eq!(
+        answer["revisions"],
+        json!({"other": vault.hash_on_disk("other")})
+    );
+}
+
+/// Another program's edit between two rows is kept, and the batch then answers no token that would
+/// let the caller write over text nobody has read.
+#[test]
+fn an_edit_between_two_relation_rows_takes_the_batchs_revision_away() {
+    let mut vault = Vault::start();
+    let other = vault.revision("other");
+    let edited = format!("{}{PLANTED}\n", self::other());
+    vault.plant("other", "after-commit", &edited);
+    let answer = vault.call(
+        "add_relations",
+        &json!({"relations": [
+            {"from": "other", "to": "notes", "type": "relates", "expected_revision": other},
+            {"from": "other", "to": "third", "type": "relates", "expected_revision": other}
+        ]}),
+    );
+    assert!(vault.plants_made());
+    assert_eq!(answer["relations"][1]["ok"], true, "{answer}");
+    assert!(
+        vault
+            .file("other")
+            .is_some_and(|text| text.contains(PLANTED))
+    );
+    assert_eq!(answer["relations"][1].get("revision"), None, "{answer}");
+    assert_eq!(answer.get("revisions"), None, "{answer}");
+    assert_eq!(answer.get("mtimes"), None, "{answer}");
+}
+
+#[test]
+fn a_removed_relation_is_compared_when_asked_and_answers_the_next_revision() {
+    let mut vault = Vault::start();
+    let arguments = json!({"from": "third", "to": "other", "type": "relates", "confirm": true});
+    let replacing = with(
+        arguments.clone(),
+        json!({"replaceWith": {"to": "notes", "type": "relates"}}),
+    );
+    let stale = vault.revision("third");
+    vault.edit("third", Duration::ZERO);
+    let before = vault.file("third");
+    for call in [&arguments, &replacing] {
+        let refused = vault.call(
+            "remove_relation",
+            &with(call.clone(), json!({"expected_revision": stale})),
+        );
+        assert_eq!(refused["errorCode"], "vault_conflict", "{refused}");
+        assert_eq!(refused["currentRevision"], vault.hash_on_disk("third"));
+    }
+    assert_eq!(vault.file("third"), before);
+    let revision = vault.revision("third");
+    let replaced = vault.call(
+        "remove_relation",
+        &with(replacing, json!({"expected_revision": revision})),
+    );
+    assert_eq!(replaced["revision"], vault.hash_on_disk("third"));
+    let removed = vault.call(
+        "remove_relation",
+        &json!({"from": "third", "to": "notes", "type": "relates", "confirm": true,
+            "expected_revision": replaced["revision"]}),
+    );
+    assert_eq!(removed["ok"], true, "{removed}");
+    assert_eq!(removed["revision"], vault.hash_on_disk("third"));
+}
+
+/// `maintenance_plan` and `compile_ontology` show no text, so the patch they propose names the file's
+/// time and not a revision. The patch still goes through as proposed.
+#[test]
+fn a_proposed_patch_carries_no_revision_and_is_taken_as_proposed() {
+    let mut vault = Vault::start();
+    let third = node('3', "third", "relates: [other, notes]\n");
+    std::fs::write(vault.path("third"), third).expect("plant");
+    let plan = vault.call("query_ontology", &json!({"operation": "maintenance_plan"}));
+    assert_eq!(member_named(&plan, "expected_revision"), None, "{plan}");
+    let compiled = vault.call("compile_ontology", &json!({"full": true}));
+    assert!(
+        compiled.to_string().contains(r#""expected_mtime":"#),
+        "{compiled}"
+    );
+    assert_eq!(member_named(&compiled, "expected_revision"), None);
+    let proposed = member_named(&plan, "proposedAction").expect("a proposed action");
+    assert_eq!(proposed["tool"], "patch_concept", "{plan}");
+    let answer = vault.call("patch_concept", &proposed["args"]);
+    assert_eq!(answer["ok"], true, "{answer}");
 }

@@ -12,5 +12,7 @@
 {"id":6,"method":"tools/call","params":{"name":"merge_concepts","arguments":{"fromSlug":"elements/shared","intoSlug":"capabilities/cart","confirm":true,"expected_revision":"$ANSWER(1, result.structuredContent.concepts[0].revision)"}}}
 {"id":7,"method":"tools/call","params":{"name":"delete_concept","arguments":{"slug":"elements/shared","confirm":true,"expected_revision":"$ANSWER(1, result.structuredContent.concepts[0].revision)"}}}
 {"id":8,"method":"tools/call","params":{"name":"get_concepts","arguments":{"slugs":["elements/shared"],"body":"full"}}}
-{"id":9,"method":"tools/call","params":{"name":"patch_concept","arguments":{"slug":"elements/shared","body":"Written by the agent.\nA line a person added.\nMerged.","expected_revision":"$ANSWER(7, result.structuredContent.currentRevision)"}}}
-{"id":10,"method":"tools/call","params":{"name":"delete_concept","arguments":{"slug":"elements/shared","confirm":true,"expected_revision":"$ANSWER(9, result.structuredContent.revision)"}}}
+{"id":9,"method":"tools/call","params":{"name":"rename_concept","arguments":{"oldSlug":"capabilities/cart","newSlug":"elements/shared","overwrite":true,"confirm":true,"expected_target_revision":"$ANSWER(1, result.structuredContent.concepts[0].revision)"}}}
+{"id":10,"method":"tools/call","params":{"name":"rename_concept","arguments":{"oldSlug":"elements/shared","newKind":"document","body":"From the old text.","confirm":true,"expected_revision":"$ANSWER(1, result.structuredContent.concepts[0].revision)"}}}
+{"id":11,"method":"tools/call","params":{"name":"patch_concept","arguments":{"slug":"elements/shared","body":"Written by the agent.\nA line a person added.\nMerged.","expected_revision":"$ANSWER(7, result.structuredContent.currentRevision)"}}}
+{"id":12,"method":"tools/call","params":{"name":"delete_concept","arguments":{"slug":"elements/shared","confirm":true,"expected_revision":"$ANSWER(11, result.structuredContent.revision)"}}}

@@ -65,6 +65,7 @@ describe('buildOntologyChangeSet', () => {
       confirm: true,
       expected_revision: '0123456789abcdef',
       expected_into_revision: 'fedcba9876543210',
+      expected_target_revision: '00000000000000ff',
       expected_mtime: 5,
       expected_into_mtime: 7,
     });

@@ -362,12 +362,6 @@
       "to": "Topic for `guideText`: `meta_model` (kinds, is_a boundary), `construction` (naming, body, depends_on and element rules), `write_safety` (dry-run/confirm, expected_mtime), `workflows` (handoff for a known coding task), `query` (each query_ontology operation's arguments and rules)."
     },
     {
-      "tool": "add_relations",
-      "reason": "The conflict guard names the wire code `vault_conflict`, not a class name agents never see.",
-      "from": "Conflict guard: the source node's mtime from get_concepts or the last write; a changed file throws VaultConflictError.",
-      "to": "Conflict guard: the source node's mtime from get_concepts or the last write; a changed file is refused with errorCode `vault_conflict`."
-    },
-    {
       "tool": "patch_concept",
       "reason": "A patch that replaces text on disk needs `expected_revision` and a title or body over its cap is refused; the refusals carry the wire codes `guard_required` and `vault_conflict`, not a class name agents never see.",
       "from": "Update the frontmatter and/or body of an existing node, to revise or deepen it; in a filled vault prefer it over adding. Frontmatter patches are key by key: null deletes a key, omission keeps it. A given body replaces the whole body. Pass `expected_mtime` from the last read or write: a changed file throws VaultConflictError. Send one node as `slug` with its fields, or up to 20 as `patches`: one consent, every patch checked before any file is touched, and all-or-nothing, so a patch that fails puts the earlier files back. Returns `slug`, `mtime` (the next `expected_mtime`) and `findings`: one line per maintenance finding on the nodes written, with the call that settles it; `patches` returns one `{slug, ok, changed, mtime}` row per node. A sentence about a family (plugins, transforms, brokers, handlers) says how many members were read against the count found (\"2 of at least 16 read\") or speaks only for the member read: never \"every\", \"each\", \"all\" or \"they\" unless every member was read. Count the members from the `mode:\"outline\"` read of the declaring file in `analyze_repo_structure.sourceReads`; the count is a floor, since a member the outline does not list is not in it. What the unread members do is an `## Uncertainty` line, not part of the definition.",
@@ -402,6 +396,18 @@
       "reason": "`expected_mtime` is the older guard, for a call that sends no `expected_revision`.",
       "from": "Conflict guard for this node.",
       "to": "Older guard by file time."
+    },
+    {
+      "tool": "add_relations",
+      "reason": "A row's `expected_revision` is compared with its source as the call found it, and the answer gives each guarded source's revision.",
+      "from": "Add one or more typed relations between existing nodes, up to 50 per call, each written to its source node's matching frontmatter key. `contains` between kinds a typed key fits is written as that key, said in the row's `notice`. Replaces add_relation. Give every new `depends_on` a nonblank `why`; an edge from imports alone, such as `infer_imports.moduleEdges`, needs exact-evidence review and the user's acceptance first. Rows are independent, idempotent and not rolled back: an existing edge returns `alreadyExists: true`; a bad row (missing slug, unknown type, unknown field) returns `{ok: false, error}` labelled `relations[n]` with a closest-value hint and repair fields, in input order. `mtimes` maps each source whose first changed row passed `expected_mtime` to its new mtime; when rows share one `from`, guard only its first row. Invalid-only batches return no row-level `changed` / `alreadyExists` write metadata and no top-level `findings`; otherwise the response includes `findings`: one line per maintenance finding on the nodes written, with the call that settles it.",
+      "to": "Add one or more typed relations between existing nodes, up to 50 per call, each written to its source node's matching frontmatter key. `contains` between kinds a typed key fits is written as that key, said in the row's `notice`. Replaces add_relation. Give every new `depends_on` a nonblank `why`; an edge from imports alone, such as `infer_imports.moduleEdges`, needs exact-evidence review and the user's acceptance first. Rows are independent, idempotent and not rolled back: an existing edge returns `alreadyExists: true`; a bad row (missing slug, unknown type, unknown field) returns `{ok: false, error}` labelled `relations[n]` with a closest-value hint and repair fields, in input order. A row's optional `expected_revision` (or older `expected_mtime`) guards its source as the call found it: a changed one is refused with `vault_conflict`. `revisions` and `mtimes` give each guarded source's values after the last row. Invalid-only batches return no row-level `changed` / `alreadyExists` write metadata and no top-level `findings`; otherwise `findings` holds one line per maintenance finding on the nodes written, with the call that settles it."
+    },
+    {
+      "tool": "finalize_project_meaning",
+      "reason": "Without `answers` the call certifies the body as it stands, so it needs the revision of the body its caller read.",
+      "from": "Finalize the project's competency answers, the last construction step after concept/relation writes, `validate_vault` and `connect_project_source`. With `answers` the server writes the body's `## Competency answers` section and finalizes in one call; without, it finalizes the section already there. Evidence an answer names inside the connected folder is measured; a project with no connected folder is refused, and a refusal names each row and the argument to change and writes nothing. Writes a provenance receipt to `.ontology-atlas/project-meaning.json` with no answer text or absolute root. `ok: true` means the receipt was written, not that source currentness is verified; read `meaningAssessment`.",
+      "to": "Finalize the project's competency answers, the last construction step after concept/relation writes, `validate_vault` and `connect_project_source`. With `answers` the server writes the body's `## Competency answers` section and finalizes in one call; without, it finalizes the section already there, which needs `expected_revision`. Evidence an answer names in the connected folder is measured; a project with none is refused, and a refusal writes nothing and names each row and argument to change. Writes a provenance receipt to `.ontology-atlas/project-meaning.json` with no answer text or absolute root. `ok: true` means only that the receipt was written; read `meaningAssessment` for source currentness."
     }
   ],
   "toolSchemas": [
@@ -422,6 +428,24 @@
       "reason": "A write that replaces text on disk sends the revision it read as `expected_revision`.",
       "from": "\"frontmatter\":{\"additionalProperties\":true,\"description\":\"Key/value patches; null",
       "to": "\"expected_revision\":{\"description\":\"The `revision` you last read of this node.\",\"pattern\":\"^[0-9a-f]{16}$\",\"type\":\"string\"},\"frontmatter\":{\"additionalProperties\":true,\"description\":\"Key/value patches; null"
+    },
+    {
+      "tool": "add_relations",
+      "reason": "A row sends the revision it read as `expected_revision`; `expected_mtime` is the older guard.",
+      "from": "\"expected_mtime\":{\"description\":\"Conflict guard: the source node's mtime from get_concepts or the last write; a changed file throws VaultConflictError.\",\"minimum\":0,\"type\":\"number\"}",
+      "to": "\"expected_mtime\":{\"minimum\":0,\"type\":\"number\"},\"expected_revision\":{\"pattern\":\"^[0-9a-f]{16}$\",\"type\":\"string\"}"
+    },
+    {
+      "tool": "finalize_project_meaning",
+      "reason": "The project's guard is the revision its caller read; `expected_mtime` is the older one.",
+      "from": "\"expected_mtime\":{\"description\":\"Project mtime from its last read or write. Without `answers` any edit since blocks; with `answers` an older value is accepted.\",\"minimum\":0,\"type\":\"number\"}",
+      "to": "\"expected_mtime\":{\"minimum\":0,\"type\":\"number\"},\"expected_revision\":{\"description\":\"The project's `revision` from a full read; required without `answers`, not compared with them.\",\"pattern\":\"^[0-9a-f]{16}$\",\"type\":\"string\"}"
+    },
+    {
+      "tool": "finalize_project_meaning",
+      "reason": "With `answers` no guard is needed, so the schema requires only the project.",
+      "from": "\"required\":[\"projectSlug\",\"expected_mtime\"]",
+      "to": "\"required\":[\"projectSlug\"]"
     }
   ]
 }

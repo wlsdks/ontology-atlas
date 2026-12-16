@@ -17,10 +17,11 @@ What an existing caller must change first:
 - **Where the revision comes from:** `get_concepts` with `body: "full"` answers
   `revision`, the first 16 hex characters of the SHA-256 of the file's bytes. Excerpt
   and list rows carry none. `add_concepts` rows and every write whose
-  `expected_revision` matched answer the next one, and so do the `delete_concept` and
+  `expected_revision` matched answer the next one (`rename_concept` as
+  `targetRevision`, `add_relations` as `revisions` by slug), and so do the `delete_concept` and
   `merge_concepts` (`fromRevision`) previews, beside the text they would remove.
 - **`expected_mtime` still works** wherever a guard is needed, as `expected_into_mtime`
-  does, and the answer adds a `notice`: a time can miss an edit that keeps the file's
+  does (only `expected_target_revision` has no form by time), and the answer adds a `notice`: a time can miss an edit that keeps the file's
   time. When both are sent the revision decides. The `patch_concept` calls that
   `maintenance_plan` and `compile_ontology` propose still carry `expected_mtime`.
 - **`conflict` is no longer sent.** A caller that branches on codes reads these instead:
@@ -52,12 +53,15 @@ What else changes:
 
 - A refusal on one file carries `currentRevision` and `current`, the frontmatter and
   body as a full read gives them, so one retry succeeds without another read. A
-  `patches` refusal names the rows and one `get_concepts` call instead.
+  `patches` refusal names the rows and one `get_concepts` call instead, and a stale
+  `add_relations` row names its own.
 - `guard_required` comes before the consent card, so nobody approves a call that will
   be refused.
 - The guard is optional on `add_relations` and `remove_relation`, on a rename that only
   moves the file, and for the survivor of a merge (`expected_into_revision`); one that
-  is sent is compared. `finalize_project_meaning` with `answers` compares none and says
+  is sent is compared. A rename over a file answers `targetRevision` only when
+  `expected_revision` named the moved text too. `finalize_project_meaning` with
+  `answers` compares none and says
   so in its `notice`.
 - A guard in `patches` or `relations` is compared with the file as the call found it, so
   the call's own earlier rows never make a later row stale.

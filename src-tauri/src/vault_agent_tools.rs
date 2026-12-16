@@ -11,12 +11,13 @@
 //! card's Apply names the held write's id and this module sends what it held, nothing the WebView
 //! sends back.
 //!
-//! Every reply leaves this module cut to `REPLY_CHAR_CAP` characters and is remembered with its
+//! Every reply leaves this module cut to a cap, and a reply cut short carries no revision, so a write
+//! cannot name the version of a text the model saw only in part. It is remembered with its
 //! conversation, so the audit line records every reply a request body carries. A child is killed,
 //! and its held writes forgotten, when its conversation ends, when the same conversation names
 //! another vault, when its window reloads or closes, and when the app quits.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, Command, Stdio};
@@ -41,6 +42,10 @@ const TOOLS_JSON: &str = include_str!("../crates/mcp-server/surface/tools.json")
 const EXTRA_TOOL: &str = "get_constellation";
 /// The characters of one reply that reach the provider; the rest is cut and the cut is said.
 pub(crate) const REPLY_CHAR_CAP: usize = 6_000;
+/// The same for a reply that carries a revision, which must show the whole text it names: the
+/// longest body a write may leave (24,576 bytes), twice over for what JSON escapes, and the rest.
+pub(crate) const REVISION_REPLY_CHAR_CAP: usize = 2 * 24_576 + REPLY_CHAR_CAP;
+const REVISION_LENGTH: usize = 16;
 /// A protocol line longer than this ends the child, as `gray_area/rpc.rs` does.
 const MAX_RPC_LINE: u64 = 8 * 1024 * 1024;
 /// The first start can be slow while macOS checks the program's signature.
@@ -397,17 +402,46 @@ fn reply_text(result: &Value) -> String {
         .unwrap_or_default()
 }
 
+/// Every revision the reply's JSON gives under a key such as `revision` or `currentRevision`. A quote
+/// inside a body is escaped there, so text that only looks like a revision is not one.
+fn revisions_in(text: &str) -> HashSet<&str> {
+    text.split("evision\":\"")
+        .skip(1)
+        .filter_map(|rest| rest.split_once('"'))
+        .map(|(value, _)| value)
+        .filter(|value| {
+            value.len() == REVISION_LENGTH && value.bytes().all(|byte| byte.is_ascii_hexdigit())
+        })
+        .collect()
+}
+
 /// Cuts on a character boundary and says where, so the model knows it holds part of an answer.
 pub(crate) fn cut_reply(text: &str) -> (String, bool) {
+    let revisions = revisions_in(text);
+    let cap = if revisions.is_empty() {
+        REPLY_CHAR_CAP
+    } else {
+        REVISION_REPLY_CHAR_CAP
+    };
     let total = text.chars().count();
-    if total <= REPLY_CHAR_CAP {
+    if total <= cap {
         return (text.to_string(), false);
     }
-    let kept: String = text.chars().take(REPLY_CHAR_CAP).collect();
+    let advice = if revisions.is_empty() {
+        "Ask for less, for example with a smaller limit."
+    } else {
+        "Its revisions were left out, because a revision stands for text you have seen in full. Ask for less, for example one node at a time."
+    };
+    let kept: String = revisions
+        .iter()
+        .fold(text.to_string(), |held, revision| {
+            held.replace(revision, "left out")
+        })
+        .chars()
+        .take(cap)
+        .collect();
     (
-        format!(
-            "{kept}\n[Atlas cut this reply at {REPLY_CHAR_CAP} of {total} characters. Ask for less, for example with a smaller limit.]"
-        ),
+        format!("{kept}\n[Atlas cut this reply at {cap} of {total} characters. {advice}]"),
         true,
     )
 }
