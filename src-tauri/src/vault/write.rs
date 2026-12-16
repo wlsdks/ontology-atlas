@@ -114,8 +114,8 @@ mod unix_checks {
     }
 }
 
-/// Whether the open `file` is a plain file holding exactly `expected`. Reads one byte past it at
-/// most, so a longer file is told apart without reading it whole.
+/// Whether the open `file` is a plain file holding exactly the bytes `expected`, compared byte for
+/// byte. Reads one byte past it at most, so a longer file is told apart without reading it whole.
 #[cfg(any(unix, windows))]
 fn file_holds_bytes(file: fs::File, expected: &[u8]) -> std::io::Result<bool> {
     use std::io::Read;
@@ -210,9 +210,10 @@ pub(crate) async fn write_vault_text_file(
     .await
 }
 
-/// A person's save of a write made from `expected_text`, refused unless the file holds exactly
-/// that text at the moment of the rename. A caller that kept the text it read asks this rather
-/// than give a time: an edit inside the clock's grain keeps the file's time but never its bytes.
+/// A person's save of a write made from `expected_text`, refused unless the file's bytes are
+/// exactly that text's at the moment of the rename: exact bytes, not `confined_files`' lossy UTF-8
+/// comparison. A caller that kept the text it read asks this rather than give a time: an edit
+/// inside the clock's grain keeps the file's time but never its bytes.
 pub(crate) async fn write_vault_text_file_over(
     root_path: String,
     relative_path: String,
@@ -280,7 +281,8 @@ struct WriteChecks<'a> {
     mode: Option<u32>,
     /// The `lastModified` the file must still have when the new one is renamed over it.
     expected_last_modified: Option<f64>,
-    /// The bytes the file must still hold when the new one is renamed over it.
+    /// The exact bytes the file must still hold when the new one is renamed over it, compared
+    /// byte for byte, never decoded.
     expected_bytes: Option<&'a [u8]>,
 }
 
@@ -1004,9 +1006,9 @@ mod atomic_write_tests {
         std::fs::remove_dir_all(&vault).ok();
     }
 
-    /// A save made from a text it kept is checked by that text right before the rename. Each
-    /// change here keeps the file's time and its length, as an edit inside the clock's grain can,
-    /// so only the bytes tell it apart.
+    /// A save made from a text it kept is checked by those exact bytes right before the rename.
+    /// The first change keeps the file's time and its length, as an edit inside the clock's grain
+    /// can, so only the bytes tell it apart; a longer text and a deleted file are refused too.
     #[test]
     fn a_save_from_a_kept_text_is_refused_when_the_file_holds_another_at_the_rename() {
         use super::{write_vault_bytes_after_validation, WriteChecks};
