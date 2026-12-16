@@ -4,9 +4,9 @@
 use answer_format::whitespace::trim;
 use serde_json::Value;
 
-use super::record_shapes::is_id;
 use answer_format::iso_time::parse_iso;
 use confined_files::VaultSidecar;
+use map_analysis_record::shapes::is_id;
 
 const HEARTBEAT_FILE: &str = "agent-activity.json";
 /// A heartbeat is a few hundred bytes; a larger file is not the app's and is not read.

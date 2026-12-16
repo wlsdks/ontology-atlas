@@ -14,9 +14,11 @@ domain = "record"
 [dependencies]
 # The record state is sent to the page as JSON in today's field names.
 serde = { version = "1", features = ["derive"] }
-
-[dev-dependencies]
+# Each line of the record is a JSON object.
 serde_json = "1.0.157"
+# A line's times as `Date.parse` reads and `toISOString` writes them, and JavaScript's whitespace;
+# the server, the app and site-data already link it.
+answer-format = { path = "../answer-format" }
 
 [lints]
 workspace = true

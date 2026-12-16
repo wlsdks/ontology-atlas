@@ -327,7 +327,10 @@ const FAMILY: [(&str, &[&str]); 24] = [
         ],
     ),
     ("map-layout", &["libm"]),
-    ("map-analysis-record", &["serde", "serde_json"]),
+    (
+        "map-analysis-record",
+        &["answer-format", "serde", "serde_json"],
+    ),
     (
         "worktree-conflicts",
         &["confined-files", "hardened-git", "serde"],
