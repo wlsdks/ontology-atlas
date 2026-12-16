@@ -475,6 +475,40 @@ fn source_search_ends_when_a_newer_one_asks_and_the_newer_one_waits_for_the_read
     assert_eq!(reply.hits.len(), 2);
 }
 
+#[test]
+fn source_search_outdated_while_it_waits_for_a_file_does_not_read_it() {
+    let library = Library::new(&[("sources/a.txt", "Fees\n")]);
+    library.settle();
+    let path = "sources/a.txt";
+    let turn = library.searches.begin(MAIN, 1).unwrap();
+    let root = library.root();
+    let folder = SourceFolder::open(&root).unwrap();
+    let stamp = folder.stamp(path).unwrap();
+    let kept = turn.kept_of(folder.path()).unwrap();
+    let now = library.now();
+    let place = kept.place(path);
+    let reading = lock(&place);
+    let unawaited = Arc::strong_count(&place);
+    std::thread::scope(|scope| {
+        let waiting = scope.spawn(|| {
+            let planned = PlannedFile {
+                file: 0,
+                path,
+                stamp,
+            };
+            kept.read(&turn, &folder, &planned, &UnitNeedle::new("fee"), now)
+        });
+        // It holds the file's place once it is about to wait for it.
+        while Arc::strong_count(&place) == unawaited {
+            std::thread::yield_now();
+        }
+        library.searches.begin(MAIN, 2).unwrap();
+        drop(reading);
+        assert_eq!(waiting.join().unwrap(), None, "it read the file");
+    });
+    assert!(library.kept_paths().is_empty());
+}
+
 /// What one keystroke costs, for `pnpm benchmark:source-search`: searches the folder in
 /// `ATLAS_SOURCE_SEARCH_FOLDER` and prints one JSON line a query. `reply` and `progress` are the
 /// bytes a screen is sent.

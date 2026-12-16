@@ -296,20 +296,25 @@ impl KeptSources {
         Some(kept.find(needle))
     }
 
-    /// The answer from the file itself, whose text is then kept when it fits. A file changed in the
-    /// last moments before `asked_at_ns` is not: its stamp cannot yet tell the next change.
+    /// The answer from the file itself, whose text is then kept when it fits, or `None` once `turn` is
+    /// outdated. A file changed in the last moments before `asked_at_ns` is not kept: its stamp cannot
+    /// yet tell the next change.
     fn read(
         &self,
+        turn: &SearchTurn,
         folder: &SourceFolder<'_>,
         planned: &PlannedFile<'_>,
         needle: &UnitNeedle<'_>,
         asked_at_ns: i128,
-    ) -> Option<UnitMatches> {
+    ) -> Option<Option<UnitMatches>> {
         let place = self.place(planned.path);
         let mut kept = lock(&place);
         if let Some(kept) = kept.as_ref().filter(|kept| kept.stamp == planned.stamp) {
-            return kept.find(needle);
+            return Some(kept.find(needle));
         }
+        // Asked again after the wait for the file: each keystroke meanwhile outdated the one before,
+        // and only the newest reads it.
+        turn.check().ok()?;
         // The old version's room is free before the new one asks for its own.
         *kept = None;
         let (stamp, units) = if !SourceFormat::of_file(planned.path).has_reader() {
@@ -334,7 +339,7 @@ impl KeptSources {
                 units,
                 _room: room,
             });
-        found
+        Some(found)
     }
 }
 
@@ -392,7 +397,9 @@ fn search(
                     if turn.check().is_err() {
                         break;
                     }
-                    let found = kept.read(folder, planned, needle, asked_at_ns);
+                    let Some(found) = kept.read(turn, folder, planned, needle, asked_at_ns) else {
+                        break;
+                    };
                     if landed.send((planned.file, found)).is_err() {
                         break;
                     }
