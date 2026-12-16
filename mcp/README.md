@@ -1048,6 +1048,15 @@ gives back (lines under a list item, text where a list belongs, two different
 notes that a merge would make one), the write is refused, names the file, and
 changes no file.
 
+`patch_concept` sets whole keys and loses no more. In a list or map that holds
+comments, each entry that stays keeps its lines. A comment that goes, because it
+stood after a value the patch replaced or its key was removed, is given back in
+`notice` with the file and its line: tell the person, or keep what still matters in
+the body. Text that a read cannot show refuses the patch and names the line: a map
+member of several lines (read as `"|"`; send it as read to keep it), words under a
+list item, and a list that is read as one line of text. A value a read shows whole,
+such as `relates: b, c`, is replaced as any other.
+
 `expected_mtime` and, for a merge's survivor, `expected_into_mtime` are the
 older guards by file time. They still satisfy a required guard, except
 `expected_target_revision`, which has no older form, and the answer

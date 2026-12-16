@@ -316,6 +316,10 @@ so a key is never written again from what the reader gave.
   place of a list, or text in the place of the notes; the removal of an item with lines under it; a
   new `why` over a note of several lines; two different notes that a merge or rename would make one.
 - A patch skips a key that has the value already. The order of a list is part of its value.
+- A patch of a key that holds comments changes it by its entries. A comment that goes with a
+  replaced value or a removed key is given back in `notice`, with its line. A patch is refused, with
+  the file and line named, where it would drop a map member of several lines, words under an item, or
+  the lines under a list that is read as one line of text.
 
 **Order of checks.** Arguments come first, then `write_path` and `SourceDocument::read`. Only then
 can a write tell whether a guard is required, because that depends on the values on disk.
@@ -690,3 +694,7 @@ None. The version follows the 2.x precedent, and each choice above says how to r
   - Relation edits, renames and merges change the lines of their own edge, or are refused, where they
     wrote the key again from parsed values.
   - A patch skips keys that have the value already.
+- 2026-12-16: a guarded `patch_concept` that set a whole list or map dropped the comments and block
+  notes inside it, which no read shows. It now keeps them, gives them back or is refused, as "What an
+  anchored edit may touch" says. A text where a list belongs that a read shows whole stays
+  replaceable: the patch is how an agent repairs it.

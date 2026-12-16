@@ -144,8 +144,10 @@ fn list_entries(under: &[Line<'_>]) -> Vec<BlockEntry> {
 /// deeper `key: value` line for a member too; as written it belongs to the member above.
 fn map_entries(under: &[Line<'_>], first: usize) -> Vec<BlockEntry> {
     let mut entries: Vec<BlockEntry> = Vec::new();
+    let mut level = first;
     for line in under {
-        let deeper = indentation(line.text) > first;
+        let depth = indentation(line.text);
+        let deeper = depth > level;
         if !is_structural(line.text) {
             extend_over_comment(&mut entries, line, deeper);
         } else if deeper {
@@ -154,6 +156,7 @@ fn map_entries(under: &[Line<'_>], first: usize) -> Vec<BlockEntry> {
                 last.has_lines_under = true;
             }
         } else if let Some((name, value)) = entry_parts(line.text) {
+            level = depth;
             entries.push(BlockEntry {
                 name,
                 value: value.to_string(),

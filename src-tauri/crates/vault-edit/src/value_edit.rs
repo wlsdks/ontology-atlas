@@ -32,13 +32,13 @@ pub enum Emptied {
 }
 
 /// Bytes of the file and what replaces them.
-struct LineEdit {
-    range: std::ops::Range<usize>,
-    text: String,
+pub(crate) struct LineEdit {
+    pub range: std::ops::Range<usize>,
+    pub text: String,
 }
 
 /// `text` with `edits` made; they do not overlap, and those at one place keep their order.
-fn with_edits(text: &str, mut edits: Vec<LineEdit>) -> String {
+pub(crate) fn with_edits(text: &str, mut edits: Vec<LineEdit>) -> String {
     edits.sort_by_key(|edit| edit.range.start);
     let mut edited = String::with_capacity(text.len());
     let mut cursor = 0;
@@ -52,7 +52,7 @@ fn with_edits(text: &str, mut edits: Vec<LineEdit>) -> String {
 }
 
 /// `text` with the line of the key rewritten as `key: value` and every line under it kept.
-fn with_key_line(text: &str, held: &HeldValue, key: &str, value: &str) -> String {
+pub(crate) fn with_key_line(text: &str, held: &HeldValue, key: &str, value: &str) -> String {
     let ending = Document::from_text(text).line_ending();
     with_edits(
         text,
@@ -64,7 +64,7 @@ fn with_key_line(text: &str, held: &HeldValue, key: &str, value: &str) -> String
 }
 
 /// `text`, in which `key` has no entry left, without the key or with the empty `value` on its line.
-fn emptied(text: &str, key: &str, value: &str, when: Emptied) -> String {
+pub(crate) fn emptied(text: &str, key: &str, value: &str, when: Emptied) -> String {
     let document = Document::from_text(text);
     let Some(held) = HeldValue::of(&document, key) else {
         return text.to_string();
@@ -82,7 +82,7 @@ fn emptied(text: &str, key: &str, value: &str, when: Emptied) -> String {
 }
 
 /// `after` when it differs from `before` in what it reads under `key` alone.
-fn only_changing(before: &str, after: String, key: &str) -> Result<String, EditRefusal> {
+pub(crate) fn only_changing(before: &str, after: String, key: &str) -> Result<String, EditRefusal> {
     let (old, new) = (Document::from_text(before), Document::from_text(&after));
     let others = |document: &Document| -> Vec<(String, Setting)> {
         document

@@ -77,6 +77,14 @@ What else changes:
   text, the call is refused, names the file and changes no file.
 - A patch skips a key that has the value already, so the comments in its lines stay. A
   list in another order is another value and needs the guard.
+- `patch_concept` no longer drops the text inside a key that a read does not show. A list
+  or map that holds comments is changed entry by entry: what stays keeps its lines, and
+  what goes takes its own line alone. A comment that still goes (it stood after a replaced
+  value, or its key was removed) is given back whole in `notice`, with the file and the
+  line. A patch that would replace or remove a map member of several lines (a read shows
+  `"|"`), words under a list item, or a list that a read shows as one line of text is
+  refused, names the file and the line, and changes no file. A key without such text is
+  written as before.
 - A refused row of `add_concepts` or `add_relations` says that this row was not written,
   since other rows may have been.
 - A guard in `patches` or `relations` is compared with the file as the call found it, so

@@ -47,6 +47,18 @@ pub fn is_block_indicator(value: &str) -> bool {
     BlockIndicator::of(value).is_some()
 }
 
+/// The index of the first of `lines` after the block text that starts at `start`, under a key
+/// indented `key_indent` deep whose value is `indicator`; `None` when that opens no block.
+pub fn block_text_end(
+    lines: &[Line<'_>],
+    start: usize,
+    key_indent: usize,
+    indicator: &str,
+) -> Option<usize> {
+    let indicator = BlockIndicator::of(indicator)?;
+    Some(read_block_scalar(lines, start, key_indent, &indicator).next)
+}
+
 /// The text of a block scalar and the index of the first line after it.
 pub(super) struct BlockScalar {
     pub text: String,

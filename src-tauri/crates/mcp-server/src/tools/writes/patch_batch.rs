@@ -9,14 +9,14 @@
 
 use confined_files::ConfinedPath;
 use vault_document::FULL_BODY_MAX_CHARS;
-use vault_edit::{Setting, SourceDocument};
+use vault_edit::{Setting, SourceDocument, TakenText};
 
 use super::answer_fields::{Fields, output};
 use super::concept_effect::effect;
 use super::expected_mtime::modified_ms;
 use super::object_checks::{allowed_keys, has_key, member, non_blank, plain_object};
 use super::patch_concept::check_title;
-use super::patch_document::{OpenedNode, apply_patches, plan_patch};
+use super::patch_document::{OpenedNode, apply_patches, plan_patch, taken_notice};
 use super::sent_setting::Sent;
 use super::size_caps::{Refused, grouped, require_replacement_fits, require_title_fits};
 use super::vault_view::VaultView;
@@ -278,6 +278,7 @@ fn checked_patches(arguments: &Arguments, view: &VaultView<'_>) -> Result<Vec<Pa
 struct Touched {
     file: ConfinedPath,
     minted_uid: Option<String>,
+    taken: Vec<TakenText>,
     changed: bool,
     revision: Revision,
 }
@@ -301,7 +302,14 @@ fn row(patch: &Patch, touched: &Touched) -> Setting {
         )
         .with_some("revision", patch.guard.answered(touched.revision))
         .with_some("mintedUid", minted_uid.map(Setting::text))
-        .with_some("notice", joined([notice, patch.guard.notice()]))
+        .with_some(
+            "notice",
+            joined([
+                notice,
+                patch.guard.notice(),
+                taken_notice(&patch.slug, &touched.taken),
+            ]),
+        )
         .into_setting()
 }
 
@@ -340,6 +348,7 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
             .map_err(|refused| failed_in_batch(&refused, &at(index, patch)))?;
         let revision = plan.revision;
         let minted_uid = plan.minted_uid.clone();
+        let taken = plan.taken.clone();
         let changed = !plan.unchanged;
         let (entry, file) = plan.into_parts();
         if changed {
@@ -348,6 +357,7 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
         touched.push(Touched {
             file,
             minted_uid,
+            taken,
             changed,
             revision,
         });
