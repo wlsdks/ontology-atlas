@@ -11,7 +11,7 @@
 
 mod support;
 
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 use support::vault::{Answer, Vault};
 
 fn node(uid: char, slug: &str, extra: &str) -> String {
@@ -221,11 +221,14 @@ const OVERWRITE: Removal = (
 
 /// The preview and the confirmed call of one removal.
 fn remove(vault: &mut Vault, (tool, arguments, guard): Removal) -> [Answer; 2] {
-    let mut arguments: Value = serde_json::from_str(arguments).expect("arguments");
-    let preview = vault.call(tool, &arguments);
-    arguments["confirm"] = json!(true);
-    arguments[guard] = revision(vault, "a");
-    [preview, vault.call(tool, &arguments)]
+    let preview = serde_json::from_str(arguments).expect("arguments");
+    let mut confirmed: Map<String, Value> = serde_json::from_str(arguments).expect("arguments");
+    confirmed.insert("confirm".to_owned(), json!(true));
+    confirmed.insert(guard.to_owned(), revision(vault, "a"));
+    [
+        vault.call(tool, &preview),
+        vault.call(tool, &Value::Object(confirmed)),
+    ]
 }
 
 fn assert_gives_back_unread_text(removal: Removal) {
