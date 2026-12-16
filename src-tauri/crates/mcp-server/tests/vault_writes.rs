@@ -482,3 +482,41 @@ fn no_write_tool_creates_changes_renames_or_deletes_an_organization_document_or_
     );
     assert_eq!(concept["ok"], true, "{concept}");
 }
+
+/// The vault format holds a list of texts and a map of scalars, nothing deeper, and a `null` is the
+/// absence of a key: a value it cannot read back as sent is refused before any byte is written.
+#[test]
+fn a_frontmatter_value_the_vault_format_cannot_read_back_is_refused_and_nothing_is_written() {
+    let mut vault = Vault::start();
+    for frontmatter in [
+        r#"{"weird":{"a":{"b":[1,{"c":null}]}}}"#,
+        r#"{"weird":[1,{"c":2}]}"#,
+        r#"{"weird":[["a"]]}"#,
+        r#"{"weird":{"a":["b"]}}"#,
+        r#"{"weird":{"a":null}}"#,
+        r#"{"weird":["a",null]}"#,
+    ] {
+        for arguments in [
+            format!(r#"{{"slug":"notes","frontmatter":{frontmatter}}}"#),
+            format!(r#"{{"patches":[{{"slug":"notes","frontmatter":{frontmatter}}}]}}"#),
+        ] {
+            let answer = vault.call("patch_concept", &arguments);
+            assert_eq!(
+                answer["errorCode"], "invalid_arguments",
+                "{arguments}: {answer}"
+            );
+            assert!(
+                answer["error"]
+                    .as_str()
+                    .is_some_and(|text| text.starts_with("frontmatter.weird")),
+                "{arguments}: {answer}"
+            );
+        }
+    }
+    assert_eq!(vault.file("notes.md").as_deref(), Some(NOTES));
+    let flat = vault.call(
+        "patch_concept",
+        r#"{"slug":"notes","frontmatter":{"weird":{"a":"b","n":2},"tags":["x","y"]}}"#,
+    );
+    assert_eq!(flat["ok"], true, "{flat}");
+}
