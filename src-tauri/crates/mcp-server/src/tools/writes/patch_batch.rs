@@ -17,6 +17,7 @@ use super::object_checks::{allowed_keys, has_key, member, non_blank, plain_objec
 use super::patch_concept::{answered_revision, check_title};
 use super::patch_document::{OpenedNode, apply_patches, plan_patch};
 use super::sent_setting::Sent;
+use super::size_caps::{require_replacement_fits, require_title_fits};
 use super::vault_view::VaultView;
 use super::write_aftermath::{findings_on_written, measure_coverage, share_counts, source_state};
 use super::write_gates::{require_not_reserved, require_valid_frontmatter_patch};
@@ -191,6 +192,7 @@ fn check_patch(members: &[(String, Setting)], label: &str) -> Result<Patch, Tool
         }
     };
     check_title(&keys)?;
+    require_title_fits(member(&keys, "title"), &at("frontmatter.title"))?;
     Ok(Patch {
         slug,
         keys,
@@ -202,13 +204,13 @@ fn check_patch(members: &[(String, Setting)], label: &str) -> Result<Patch, Tool
 /// The items of `patches`, none read yet.
 fn sent_patches(arguments: &Arguments) -> Result<Vec<Setting>, ToolError> {
     if let Some(extra) = PATCH_KEYS.iter().find(|key| arguments.get(key).is_some()) {
-        return Err(ToolError::failed(format!(
+        return Err(ToolError::invalid(format!(
             "Send either `patches` or `{extra}` on its own, not both."
         )));
     }
     let sent = arguments.read::<Sent>("patches")?.map(|Sent(sent)| sent);
     let wrong_size =
-        || ToolError::failed(format!("patches must hold 1 to {PATCH_BATCH_MAX} patches."));
+        || ToolError::invalid(format!("patches must hold 1 to {PATCH_BATCH_MAX} patches."));
     let Some(Setting::List(items)) = sent else {
         return Err(wrong_size());
     };
@@ -237,7 +239,7 @@ fn checked_patches(arguments: &Arguments, view: &VaultView<'_>) -> Result<Vec<Pa
             .resolve(&patch.slug)?
             .unwrap_or_else(|| patch.slug.clone());
         if named.contains(&node) {
-            return Err(ToolError::failed(format!(
+            return Err(ToolError::invalid(format!(
                 "patches[{index}].slug repeats \"{node}\": send one patch per node."
             )));
         }
@@ -306,6 +308,12 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
     let mut entries = Vec::with_capacity(patches.len());
     let mut touched: Vec<Touched> = Vec::with_capacity(patches.len());
     for (index, (patch, node)) in patches.iter().zip(opened).enumerate() {
+        require_replacement_fits(
+            &view,
+            &patch.slug,
+            patch.body.as_deref(),
+            &format!("patches[{index}].body"),
+        )?;
         let plan = plan_patch(&view, &patch.slug, node, &patch.keys, patch.body.as_deref())
             .map_err(|refused| failed_in_batch(&refused, &at(index, patch)))?;
         let revision = plan.revision;

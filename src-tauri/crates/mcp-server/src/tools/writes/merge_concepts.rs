@@ -21,7 +21,7 @@ use super::write_gates::{PreviewState, require_not_reserved};
 use super::write_guard::{NODE, Replaced, SURVIVOR, SentGuard, joined};
 use crate::arguments::Arguments;
 use crate::audit::{ActivityContent, ShareMeasure, WriteDone, WriteRecord};
-use crate::error::{ErrorCode, ToolError};
+use crate::error::ToolError;
 use crate::revision::Revision;
 use crate::tools::argument_checks::{optional_boolean, required_non_blank_text};
 use crate::write_checkpoint::{Permit, UnaskedVault};
@@ -75,10 +75,7 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
         into_guard,
     } = read_call(arguments)?;
     if from_name == into_name {
-        return Err(ToolError::new(
-            ErrorCode::Conflict,
-            "fromSlug and intoSlug are identical.",
-        ));
+        return Err(ToolError::invalid("fromSlug and intoSlug are identical."));
     }
     let view = VaultView::read(permit)?;
     let Some(from_slug) = view.disk_slug(&from_name) else {
@@ -94,7 +91,7 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
         return Err(view.not_found("intoSlug does not exist in vault", &into_name, false));
     };
     if from_slug == into_slug {
-        return Err(ToolError::failed(format!(
+        return Err(ToolError::invalid(format!(
             "fromSlug and intoSlug name the same document on disk (\"{from_slug}\") — the spellings differ only in letter case."
         )));
     }

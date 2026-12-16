@@ -263,7 +263,7 @@ impl Request<'_> {
             Selector::Slug => self
                 .names
                 .resolve_typed(self.root, self.documents, &text)
-                .map_err(|ambiguous| ToolError::failed(ambiguous.to_string()))?,
+                .map_err(|ambiguous| ToolError::invalid(ambiguous.to_string()))?,
             Selector::Uid => {
                 if let Some(issue) = node_uid_issue(Some(&Value::Text(text.clone()))) {
                     return Err(ToolError::invalid(issue));

@@ -35,6 +35,8 @@ fn node(uid: char, slug: &str, extra: &str) -> String {
 struct Vault {
     live: Live,
     folder: tempfile::TempDir,
+    /// The edits planted for a moment inside a write (`planted_edits`).
+    orders: tempfile::TempDir,
     next_id: u32,
 }
 
@@ -72,7 +74,12 @@ impl Vault {
 
     fn over(folder: tempfile::TempDir, variables: &[(&str, &str)], capabilities: &str) -> Self {
         let path = folder.path().to_string_lossy().into_owned();
-        let mut environment = vec![("OATLAS_VAULT", path.as_str())];
+        let orders = tempfile::tempdir().expect("orders");
+        let orders_path = orders.path().to_string_lossy().into_owned();
+        let mut environment = vec![
+            ("OATLAS_VAULT", path.as_str()),
+            ("ATLAS_TEST_PLANTED_EDITS", orders_path.as_str()),
+        ];
         environment.extend_from_slice(variables);
         let mut live = Live::start(&environment);
         live.send(&request(
@@ -87,6 +94,7 @@ impl Vault {
         Self {
             live,
             folder,
+            orders,
             next_id: 2,
         }
     }
@@ -172,13 +180,15 @@ impl Vault {
         set_time(&path, time + later);
     }
 
-    /// Plants `text` in the file of `slug` at `moment` of the next write.
-    fn plant(&mut self, slug: &str, moment: &str, text: &str) {
-        let planted = self.call(
-            "__test_plant",
-            &json!({"path": format!("{slug}.md"), "text": text, "moment": moment}),
-        );
-        assert_eq!(planted["waits"], true, "{planted}");
+    /// Has another program write `text` to the file of `slug` at `moment` of the next write.
+    fn plant(&self, slug: &str, moment: &str, text: &str) {
+        let order = format!("{}\n{text}", self.path(slug).display());
+        std::fs::write(self.orders.path().join(moment), order).expect("the order");
+    }
+
+    /// Whether every planted edit was made, so a test cannot pass because none was.
+    fn plants_made(&self) -> bool {
+        std::fs::read_dir(self.orders.path()).is_ok_and(|mut waiting| waiting.next().is_none())
     }
 
     fn silent(&mut self) -> bool {
@@ -441,12 +451,13 @@ fn an_edit_between_the_commit_and_the_answer_does_not_change_the_revision_answer
 
     let mut vault = Vault::start();
     let edited = format!("{}{PLANTED}\n", node('2', "other", ""));
-    vault.plant("other", "after_commit", &edited);
+    vault.plant("other", "after-commit", &edited);
     let answer = vault.call(
         "patch_concept",
         &with(body.clone(), json!({"expected_revision": revision})),
     );
     assert_eq!(answer["ok"], true, "{answer}");
+    assert!(vault.plants_made());
     assert_eq!(answer["revision"], undisturbed["revision"], "{answer}");
     assert_eq!(vault.file("other").as_deref(), Some(edited.as_str()));
     let next = vault.call(
@@ -462,7 +473,7 @@ fn an_edit_between_the_commit_and_the_answer_does_not_change_the_revision_answer
 #[test]
 fn an_edit_inside_the_call_is_kept() {
     let edited = format!("{}{PLANTED}\n", node('2', "other", ""));
-    for moment in ["before_entry", "after_check"] {
+    for moment in ["before-entry-0", "after-check-0"] {
         for write in &GUARDED {
             let name = format!("{} with an edit at {moment}", write.name);
             let mut vault = Vault::start();
@@ -472,7 +483,8 @@ fn an_edit_inside_the_call_is_kept() {
                 write.tool,
                 &(write.arguments)(json!({"expected_revision": revision})),
             );
-            assert_eq!(answer["ok"], false, "{name}: {answer}");
+            assert!(vault.plants_made(), "{name}");
+            assert_eq!(answer["errorCode"], "vault_conflict", "{name}: {answer}");
             assert_eq!(
                 vault.file("other").as_deref(),
                 Some(edited.as_str()),

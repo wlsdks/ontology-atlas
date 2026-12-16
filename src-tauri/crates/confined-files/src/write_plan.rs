@@ -245,16 +245,29 @@ pub fn apply_all_or_nothing(
         }
     }
     // If someone edited a target since the planner's snapshot, write nothing.
-    let conflicts: Vec<PathBuf> = plan
+    let conflicts: Vec<&PlanEntry> = plan
         .iter()
         .filter(|entry| entry.changed_on_disk())
-        .map(|entry| entry.path().to_path_buf())
         .collect();
     if !conflicts.is_empty() {
-        return Err(WriteError::ChangedOnDisk(conflicts));
+        return Err(not_as_planned(&conflicts));
     }
     refuse_unwritable(&plan)?;
     apply_with_rollback(plan, options)
+}
+
+/// The failure of entries whose files are not what the plan read. An edited file among them decides:
+/// reading again is what recovers every one of them.
+fn not_as_planned(entries: &[&PlanEntry]) -> WriteError {
+    let paths = entries
+        .iter()
+        .map(|entry| entry.path().to_path_buf())
+        .collect();
+    if entries.iter().all(|entry| entry.expected_absent) {
+        WriteError::Appeared(paths)
+    } else {
+        WriteError::ChangedOnDisk(paths)
+    }
 }
 
 /// A plan that writes then deletes one file drops the delete: a case-only rename (write
@@ -419,7 +432,7 @@ fn apply_with_rollback(
             #[cfg(not(feature = "test-hooks"))]
             let _ = (index, options);
             if entry.changed_on_disk() {
-                return Err(WriteError::ChangedOnDisk(vec![entry.path().to_path_buf()]));
+                return Err(not_as_planned(&[&entry]));
             }
             #[cfg(feature = "test-hooks")]
             if let Some(after_check) = options.after_check {

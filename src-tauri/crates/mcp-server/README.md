@@ -12,7 +12,7 @@ a request, then `src/dispatch.rs` for the checks every call passes.
 | `src/protocol/` | One session: the reader thread, the worker that answers in order, cancellation, the `initialize` / `ping` / `tools/list` / `tools/call` methods, request ids, and the lines written back |
 | `src/dispatch.rs` | `tools/call`: read-only refusal, unknown and malformed arguments, the handler, a handler that panics, `CallContext` (what a handler may ask of its call, including a question to the client) |
 | `src/tools.rs`, `src/tools/` | One file per read tool, and the shared parts of the reads. `call` names every read tool; `write_handler` names every `WriteTool` with no catch-all |
-| `src/tools/writes/` | One file per write tool, and what they share: the vault as a write reads it (`vault_view`), the refusals every writer makes (`write_gates`, `slug_refusal`, `object_checks`), the guard a write that replaces text must send and its refusals (`write_guard`), the one patch path (`patch_document`), the answer parts (`write_aftermath`, `answer_fields`, `referrer_rewrites`) |
+| `src/tools/writes/` | One file per write tool, and what they share: the vault as a write reads it (`vault_view`), the refusals every writer makes (`write_gates`, `slug_refusal`, `object_checks`, `size_caps`), the guard a write that replaces text must send and its refusals (`write_guard`), the one patch path (`patch_document`), the answer parts (`write_aftermath`, `answer_fields`, `referrer_rewrites`) |
 | `src/write_tool.rs` | `WriteTool`, the closed list of tools that change a vault; a unit test holds it equal to the generated surface |
 | `src/write_checkpoint.rs` | `Permit`: read-only mode, then (unless a preview) consent and the session's write lock, then the vault and the all-or-nothing apply. A write handler is a function of a permit, and `clippy.toml` refuses a write made around it |
 | `src/revision.rs` | `Revision`, the first 16 hexadecimal digits of the SHA-256 of a file's bytes: what `expected_revision` is compared with |
@@ -49,5 +49,6 @@ Rules this crate keeps:
 - An audit line that cannot be written, or a panic while writing it, goes to standard error and
   never changes a write's answer. The sidecar files are appended with one `write` on an
   append-mode handle; the write lock, not a file lock, keeps this server's own writes apart.
-- The `errorCode` set is stable; a new code may be added, none is renamed. A change of an answer
+- Each `errorCode` has one meaning. A code may be added; a situation moves to another code only in a
+  minor release whose `mcp/CHANGELOG.md` entry lists the move. A change of an answer
   changes its golden (`tests/differential/goldens/`), recorded again from this server.

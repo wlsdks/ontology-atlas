@@ -571,9 +571,9 @@ mod tests {
     }
 }
 
-/// A name that is already taken, and how to go on from there.
+/// A name that is taken, in the vault or by an earlier row of the call, and how to go on from there.
 #[derive(Debug, Default, Serialize)]
-pub struct ConflictDetails {
+pub struct NameClashDetails {
     #[serde(rename = "rowName", skip_serializing_if = "Option::is_none")]
     pub row_name: Option<String>,
     #[serde(rename = "conflictSubject")]
@@ -591,10 +591,19 @@ pub struct ConflictDetails {
 }
 
 impl ToolError {
-    pub fn conflict_with(message: impl Into<String>, details: ConflictDetails) -> Self {
+    /// A name a file in the vault has already.
+    pub fn name_taken(message: impl Into<String>, details: NameClashDetails) -> Self {
         Self {
-            details: Some(Box::new(Details::Conflict(details))),
-            ..Self::new(ErrorCode::Conflict, message)
+            details: Some(Box::new(Details::NameClash(details))),
+            ..Self::new(ErrorCode::AlreadyExists, message)
+        }
+    }
+
+    /// A name an earlier row of the same call has already.
+    pub fn name_repeated(message: impl Into<String>, details: NameClashDetails) -> Self {
+        Self {
+            details: Some(Box::new(Details::NameClash(details))),
+            ..Self::invalid(message)
         }
     }
 }

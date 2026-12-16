@@ -36,7 +36,6 @@ use super::concept_effect::effect;
 use super::connect_project_source::{Measured, binding_failure, measure_source};
 use super::expected_mtime::{modified_ms, require_current_document};
 use super::patch_document::patch_document;
-use super::plain_refusal::plain_refusal;
 use super::project_source_selection::{existing_slug, missing_project};
 use super::vault_view::VaultView;
 use super::write_aftermath::{measure_coverage, share_counts, source_state};
@@ -407,14 +406,14 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
     let project_name = optional_non_blank_text(arguments, "projectSlug")?;
     let expected_mtime = optional_non_negative_number(arguments, "expected_mtime")?;
     let Some(project_name) = project_name else {
-        return Err(plain_refusal("projectSlug is required."));
+        return Err(ToolError::invalid("projectSlug is required."));
     };
     let Some(expected_mtime) = expected_mtime else {
-        return Err(plain_refusal("expected_mtime is required."));
+        return Err(ToolError::failed("expected_mtime is required."));
     };
     let answers: Option<OrderedJson> = arguments.read("answers")?;
     let rendered = match &answers {
-        Some(answers) => Some(render_competency_answers(answers).map_err(plain_refusal)?),
+        Some(answers) => Some(render_competency_answers(answers).map_err(ToolError::invalid)?),
         None => None,
     };
     let answers_given = rendered.is_some();
@@ -427,7 +426,7 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
         .document(&slug)
         .filter(|document| document.frontmatter().text("kind") == Some("project"))
     else {
-        return Err(plain_refusal(format!(
+        return Err(ToolError::failed(format!(
             "{TOOL} requires a kind: project node; received \"{slug}\"."
         )));
     };
@@ -442,7 +441,7 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
 
     let report = build_report(call, view.root(), view.documents(), None)?;
     if report.list.summary.error_files > 0 {
-        return Err(plain_refusal(format!(
+        return Err(ToolError::failed(format!(
             "{TOOL} blocked: validate_vault found {} file(s) with errors. Repair them before finalizing.",
             report.list.summary.error_files
         )));
@@ -472,32 +471,32 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
     let inventory = match (&context.graph_hash, &context.inventory) {
         (Some(_), Ok(inventory)) => inventory,
         (_, Err(unavailable)) => {
-            return Err(plain_refusal(format!(
+            return Err(ToolError::failed(format!(
                 "{TOOL} blocked: current project witness inventory is unavailable ({}).",
                 unavailable.reason()
             )));
         }
         (None, Ok(_)) => {
-            return Err(plain_refusal(format!(
+            return Err(ToolError::failed(format!(
                 "{TOOL} blocked: current project witness inventory is unavailable (invalid_graph_hash)."
             )));
         }
     };
     let Some(graph_hash) = context.graph_hash.clone() else {
-        return Err(plain_refusal(format!(
+        return Err(ToolError::failed(format!(
             "{TOOL} blocked: current project witness inventory is unavailable (invalid_graph_hash)."
         )));
     };
     let Some(stored_receipt) = context.view.receipt.as_ref() else {
-        return Err(plain_refusal(format!(
+        return Err(ToolError::failed(format!(
             "{TOOL} blocked: a valid project source receipt is required first. Call connect_project_source({{projectSlug:\"{slug}\", confirm:true}})."
         )));
     };
     let competency = parse_competency_markdown(&project_body).map_err(|fault| {
         if answers_given {
-            plain_refusal(format!("{TOOL} could not render `answers`: {}", fault.0))
+            ToolError::invalid(format!("{TOOL} could not render `answers`: {}", fault.0))
         } else {
-            plain_refusal(format!("{}. {}", fault.0, answers_hint()))
+            ToolError::failed(format!("{}. {}", fault.0, answers_hint()))
         }
     })?;
 
@@ -522,7 +521,7 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
             match built {
                 Ok(inventory) => Some(inventory),
                 Err(unavailable) => {
-                    return Err(plain_refusal(format!(
+                    return Err(ToolError::failed(format!(
                         "{TOOL} blocked: the measured witness inventory is unavailable ({}).",
                         unavailable.reason()
                     )));
@@ -548,11 +547,17 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
     let unresolved =
         unresolved_competency_rows(&competency_of(&competency, &graph_hash, judged_inventory));
     if !unresolved.is_empty() {
-        return Err(plain_refusal(competency_refusal(
+        let message = competency_refusal(
             &unresolved,
             answer_indexes.as_ref(),
             measurement_failure.as_deref(),
-        )));
+        );
+        // The rows to change are the call's own `answers`, or lines of the body on disk.
+        return Err(if answers_given {
+            ToolError::invalid(message)
+        } else {
+            ToolError::failed(message)
+        });
     }
     // An `answered` the map contradicts: most entry files never read this session, units or entry
     // points no node places, or almost no dependency recorded.
@@ -564,7 +569,7 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
         &answered_ids(&competency),
         answers_given,
     )? {
-        return Err(plain_refusal(message));
+        return Err(ToolError::failed(message));
     }
 
     let vault = &call.config().vault_root;
@@ -619,7 +624,7 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
             measured_at: &measured_at,
         },
     )
-    .map_err(|failure| plain_refusal(failure.0))?;
+    .map_err(|failure| ToolError::failed(failure.0))?;
 
     let assessment = if remeasured.is_some() {
         let after = VaultView::read(permit)?;

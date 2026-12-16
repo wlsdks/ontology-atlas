@@ -8,6 +8,7 @@ use super::object_checks::{member, plain_object};
 use super::patch_batch;
 use super::patch_document::{OpenedNode, plan_patch, write_patch};
 use super::sent_setting::Sent;
+use super::size_caps::{require_replacement_fits, require_title_fits};
 use super::vault_view::VaultView;
 use super::write_aftermath::{findings_on_written, measure_coverage, share_counts, source_state};
 use super::write_gates::{require_not_reserved, require_valid_frontmatter_patch};
@@ -71,6 +72,7 @@ fn read_call(arguments: &Arguments) -> Result<Call, ToolError> {
         Some(_) => return Err(ToolError::invalid("body must be a string.")),
     };
     check_title(&patch)?;
+    require_title_fits(member(&patch, "title"), "title")?;
     Ok(Call {
         slug,
         guard,
@@ -114,6 +116,7 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
         opened.file(),
         &opened.source,
     )?;
+    require_replacement_fits(&view, &slug, body.as_deref(), "body")?;
     let patched = write_patch(
         permit,
         plan_patch(&view, &slug, opened, &patch, body.as_deref())?,

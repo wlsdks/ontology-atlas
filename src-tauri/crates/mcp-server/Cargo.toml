@@ -74,7 +74,8 @@ regex = { version = "1", default-features = false, features = ["std", "unicode-g
 [features]
 # Pause points and answers only a test build has: `__test_*` tools exercise cancellation, panics
 # and a call that waits off the queue. The release build never enables it; the crate's own tests
-# do, through the dev-dependency below.
+# do, through the dev-dependency below. The `confined-files` hook lets a test plant an edit between
+# two steps of a write (`planted_edits`).
 test-hooks = ["confined-files/test-hooks"]
 # The clock and the random ids a differential run pins (`ATLAS_DIFF_CLOCK_MS`, `ATLAS_DIFF_UID_SEED`),
 # so Rust and the JavaScript server write the same bytes. The release build never enables it.

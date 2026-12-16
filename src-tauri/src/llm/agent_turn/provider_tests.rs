@@ -1,5 +1,5 @@
 //! `bodies.json` byte for byte and `responses.json` value for value, over the app's real tool
-//! catalog (`vault_agent_tools::allowed_tools`) with each description departure given back.
+//! catalog (`vault_agent_tools::allowed_tools`) with each surface departure given back.
 
 use super::golden_tests::{
     Departures, as_recorded, assert_all, assert_case, cases, departures, golden, text,
@@ -11,11 +11,11 @@ use super::provider::{
 };
 
 pub(super) fn catalog() -> Vec<AgentTool> {
-    let departures = departures();
+    let surface_departures = departures().surface;
     crate::vault_agent_tools::allowed_tools()
         .iter()
         .map(|tool| {
-            as_recorded(AgentTool::from_catalog(tool), &departures)
+            as_recorded(AgentTool::from_catalog(tool), &surface_departures)
                 .unwrap_or_else(|error| panic!("{error}"))
         })
         .collect()
@@ -163,10 +163,10 @@ fn every_recorded_body_is_equal_byte_for_byte() {
     assert_all(results, cases.len());
 }
 
-/// A description departure gives back only the text it states: the surface's own text, or one
+/// A surface departure gives back only the text it states: the surface's own text, or one
 /// byte more beside it, still differs from the recording.
 #[test]
-fn a_body_differing_beyond_a_description_departure_still_differs() {
+fn a_body_differing_beyond_a_surface_departure_still_differs() {
     let all = departures();
     let file = golden("bodies.json");
     let case = cases(&file)
@@ -179,7 +179,7 @@ fn a_body_differing_beyond_a_description_departure_still_differs() {
         .iter()
         .map(AgentTool::from_catalog)
         .collect();
-    if !all.descriptions.is_empty() {
+    if !all.surface.is_empty() {
         assert!(body_matches(&all, &file, &case, &surface).is_err());
     }
     let mut one_byte_more = given_back;

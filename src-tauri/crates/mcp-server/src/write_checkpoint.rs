@@ -46,9 +46,12 @@ pub(crate) fn refuse_in_read_only_mode(
     tool_name: &str,
 ) -> Result<(), ToolError> {
     if context.config().modes.read_only {
-        return Err(ToolError::failed(format!(
-            "Tool \"{tool_name}\" is unavailable: server is in read-only mode (OATLAS_READ_ONLY). Only read tools are exposed."
-        )));
+        return Err(ToolError::new(
+            ErrorCode::ReadOnly,
+            format!(
+                "{tool_name} changes files, and this server runs read-only (OATLAS_READ_ONLY). Nothing was written. Read tools still answer."
+            ),
+        ));
     }
     Ok(())
 }
@@ -149,7 +152,7 @@ impl<'a> Permit<'a> {
             return Ok(());
         }
         Err(ToolError::new(
-            ErrorCode::Conflict,
+            ErrorCode::VaultConflict,
             "The file this path leads to is not the one the question named, so nothing was \
              rewritten. Run absorb_document again to be asked about the file it leads to now.",
         ))
@@ -204,18 +207,14 @@ impl<'a> Permit<'a> {
             })
             .collect();
         #[cfg(feature = "test-hooks")]
-        let plant = |moment| tools::test_hooks::plant(&self.context.config().vault_root, moment);
-        #[cfg(feature = "test-hooks")]
-        let (before_entry, after_check) = (|_| plant("before_entry"), |_| plant("after_check"));
-        #[cfg(feature = "test-hooks")]
         let options = ApplyOptions {
-            before_entry: Some(&before_entry),
-            after_check: Some(&after_check),
+            before_entry: Some(&crate::planted_edits::before_entry),
+            after_check: Some(&crate::planted_edits::after_check),
             ..options
         };
         let applied = apply_all_or_nothing(plan, &options).map_err(failure_answer)?;
         #[cfg(feature = "test-hooks")]
-        plant("after_commit");
+        crate::planted_edits::after_commit();
         let served = self.context.served();
         for (file, digest) in outcomes {
             let Some(slug) = self.vault.slug_of(&file) else {
@@ -246,11 +245,12 @@ impl Permit<'_> {
 pub fn failure_answer(error: WriteError) -> ToolError {
     let code = match error.class() {
         WriteErrorClass::VaultConflict => ErrorCode::VaultConflict,
-        WriteErrorClass::Conflict => ErrorCode::Conflict,
+        WriteErrorClass::AlreadyExists => ErrorCode::AlreadyExists,
         WriteErrorClass::ToolError => ErrorCode::ToolError,
     };
     let mut message = error.to_string();
-    if code == ErrorCode::VaultConflict {
+    // A plan whose files changed says itself to read them again; a file it names may be no node.
+    if matches!(error, WriteError::Conflict(_)) {
         message.push_str(RECOVERY_AFTER_CONFLICT);
     }
     ToolError::new(code, message)
@@ -290,7 +290,7 @@ mod tests {
             cause: Box::new(cause),
         };
         assert_eq!(failure_answer(stale()).code(), ErrorCode::VaultConflict);
-        assert_eq!(failure_answer(taken()).code(), ErrorCode::Conflict);
+        assert_eq!(failure_answer(taken()).code(), ErrorCode::AlreadyExists);
         assert_eq!(
             failure_answer(rolled_back(stale())).code(),
             ErrorCode::VaultConflict
@@ -302,7 +302,14 @@ mod tests {
         assert_eq!(failure_answer(reserved).code(), ErrorCode::ToolError);
         assert_eq!(
             failure_answer(WriteError::ChangedOnDisk(vec![PathBuf::from("a.md")])).code(),
-            ErrorCode::ToolError
+            ErrorCode::VaultConflict
+        );
+        assert_eq!(
+            failure_answer(rolled_back(WriteError::Appeared(vec![PathBuf::from(
+                "a.md"
+            )])))
+            .code(),
+            ErrorCode::AlreadyExists
         );
     }
 }

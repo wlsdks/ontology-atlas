@@ -7,7 +7,6 @@ use vault_edit::{
     normalized_references, refs_for, typed_containment, without_target,
 };
 
-use super::add_relations::check_why_length;
 use super::answer_fields::{Fields, output};
 use super::concept_effect::effect;
 use super::expected_mtime::require_current;
@@ -18,6 +17,7 @@ use super::relation_types::{
     containment_notice, key_of, kind_of, relation_type, stored_containment_type,
 };
 use super::sent_setting::Sent;
+use super::size_caps::require_why_fits;
 use super::slug_refusal::slug_refusal;
 use super::vault_view::VaultView;
 use super::write_aftermath::post_write_maintenance;
@@ -132,7 +132,7 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
     let state = PreviewState::of(
         dry_run,
         present,
-        if present {
+        if present || confirm {
             Vec::new()
         } else {
             vec!["relation does not exist; confirmation would be a no-op".to_string()]
@@ -144,6 +144,10 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
         |ok: bool, dry: bool, changed: bool, state: PreviewState, after: Option<Setting>| {
             preview_fields(state)
                 .with_bool("exists", present)
+                .with_some(
+                    "alreadyAbsent",
+                    (!present && !dry).then_some(Setting::Bool(true)),
+                )
                 .with_text("from", &canonical_from)
                 .with_text("to", &canonical_to)
                 .with_text("type", &relation)
@@ -154,7 +158,8 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
                 .prefixed(ok, dry, changed)
         };
     if !present || !confirm {
-        let answer = build(present, dry_run, false, state, None);
+        // A confirmed removal of an edge that is not there has what it asked for.
+        let answer = build(present || confirm, dry_run, false, state, None);
         return Ok(WriteDone {
             output: output(answer)?,
             record: if dry_run {
@@ -203,7 +208,7 @@ fn replace_relation(
     if member(members, "why").is_some_and(|why| why.as_text().is_none()) {
         return Err(ToolError::invalid("replaceWith.why must be a string."));
     }
-    check_why_length(member(members, "why"), "replaceWith.why")?;
+    require_why_fits(member(members, "why"), "replaceWith.why")?;
     let confirm = optional_boolean(arguments, "confirm")?.unwrap_or(false);
     let expected = optional_non_negative_number(arguments, "expected_mtime")?;
     let old_requested = relation_type(Some(&Setting::text(&old_type_text)), "type")?;

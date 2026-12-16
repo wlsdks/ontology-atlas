@@ -116,7 +116,7 @@ fn read_only_mode_refuses_a_write_before_its_arguments_are_read_and_before_anyth
     assert!(failed(&answer));
     assert_eq!(
         text_of(&answer),
-        "Tool \"__test_write\" is unavailable: server is in read-only mode (OATLAS_READ_ONLY). Only read tools are exposed."
+        "__test_write changes files, and this server runs read-only (OATLAS_READ_ONLY). Nothing was written. Read tools still answer."
     );
     assert!(client.silent(), "no question was put to the person");
     assert_eq!(client.file("a.md"), None);
