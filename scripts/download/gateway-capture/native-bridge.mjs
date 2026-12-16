@@ -101,6 +101,12 @@ export function makeBridge(overlay, unstubbed, { repository = ATLAS_REPOSITORY, 
         return commitDiff(input.hash, repository);
       case "git_document_diff":
         return { path: input.relativePath, diff: "", untracked: false, tooLarge: false };
+      case "git_dates_since": {
+        const dated = (repoPaths, vaultPaths) => lastChange(repoPaths, vaultPaths, { sourcesAsOf, repository });
+        const documents = dated([], input.vaultPaths).map((row) => ({ ...row, document: true, stamp: null }));
+        const code = dated(input.repoPaths, []).map((row) => ({ ...row, document: false, stamp: "capture" }));
+        return { history: "capture", reset: false, rows: [...documents, ...code] };
+      }
       case "git_paths_last_change":
         return lastChange(input.repoPaths, input.vaultPaths, { sourcesAsOf, repository });
       case "git_evidence_text_pairs":

@@ -3,6 +3,7 @@ import { invoke, isTauri } from '@tauri-apps/api/core';
 import { codedFailure } from '@/shared/lib/failures/failure-code';
 
 import { encodeOpenVaultSnapshot } from './encode-snapshot';
+import { encodeOpenVaultChange, type GraphSnapshotChange } from './encode-snapshot-change';
 import {
   SNAPSHOT_BYTES_MAX,
   type GraphSnapshot,
@@ -25,19 +26,38 @@ import {
 
 let lastSnapshotSent: Promise<unknown> = Promise.resolve();
 
+/** A revision Rust took, and how much was sent for it. */
+export interface SentSnapshot {
+  identity: OpenVaultIdentity;
+  bytes: number;
+}
+
 /**
- * Hands one revision's graph to Rust and resolves with the identity it is now known by. Sends
+ * Hands one revision's graph to Rust whole and resolves with the identity it is now known by. Sends
  * queue behind each other, so Rust numbers revisions in the order the WebView made them. `openId`
  * is the identity's `openId` for the same folder and 0 for a newly opened one.
  */
-export function sendOpenVaultSnapshot(openId: number, snapshot: GraphSnapshot): Promise<OpenVaultIdentity | null> {
+export function sendOpenVaultSnapshot(openId: number, snapshot: GraphSnapshot): Promise<SentSnapshot | null> {
   if (!isTauri()) return Promise.resolve(null);
-  const body = encodeOpenVaultSnapshot(openId, snapshot);
+  return sendBody(encodeOpenVaultSnapshot(openId, snapshot));
+}
+
+/**
+ * Hands Rust the revision after `base` as what differs from it, in the same queue. Refused as
+ * `stale-open` or `stale-revision` when Rust holds another, and as `snapshot-malformed` when the
+ * result would be more than one snapshot may hold; `base` then still answers.
+ */
+export function sendOpenVaultChange(base: OpenVaultIdentity, change: GraphSnapshotChange): Promise<SentSnapshot | null> {
+  if (!isTauri()) return Promise.resolve(null);
+  return sendBody(encodeOpenVaultChange(base, change));
+}
+
+function sendBody(body: Uint8Array): Promise<SentSnapshot> {
   // Rust refuses it unread; copying it across the bridge first would only cost the main thread.
   if (body.length > SNAPSHOT_BYTES_MAX) return Promise.reject(codedFailure('snapshot-malformed'));
   const sent = lastSnapshotSent.then(() => invoke<OpenVaultIdentity>('open_vault_snapshot', body));
   lastSnapshotSent = sent.catch(() => undefined);
-  return sent;
+  return sent.then((identity) => ({ identity, bytes: body.length }));
 }
 
 /**

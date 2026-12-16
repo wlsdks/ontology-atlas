@@ -853,6 +853,7 @@ export async function installDesktopRailRuntime(
           // A browser has no Git to ask, as a folder outside a repository answers.
           case "summary_freshness":
             return slow({ checked: false, verdicts: [], unavailable: [] });
+          case "git_dates_since": return input.gitPathChanges ? slow({ history: "fixture", reset: false, rows: ([["vaultPaths", true], ["repoPaths", false]] as const).flatMap(([paths, document]) => ((args[paths] as string[]) ?? []).map((path) => ({ path, ...(input.gitPathChanges?.[path] ?? { exists: false, isDir: false, lastChangedAt: null }), document, stamp: document ? null : "fixture" }))) }) : null;
           case "git_paths_last_change": {
             if (!input.gitPathChanges) return null;
             const changes = input.gitPathChanges;

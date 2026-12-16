@@ -427,7 +427,7 @@ snapshot to Rust's own; 4 follows 3; 5 waits for PR #4056 on `main`; 6 follows 1
    `open_vault/mod.rs`, the request registry, command registration, every `Cargo.toml` and
    `Cargo.lock` change, `src/shared/lib/open-vault/`, the `ts-rs` binding test and one snapshot
    type: the graph as indexes and kind bytes. Until slice 3 the WebView fills that snapshot with
-   one `open_vault_snapshot` bytes message per revision. Writes the `moved-modules` contract test.
+   one `open_vault_snapshot` bytes message per revision, whole or what changed. Writes the `moved-modules` contract test.
 1. **The map settles in Rust.** New `src-tauri/crates/map-layout/` and `open_vault/layout.rs`;
    the world build asks for positions from the snapshot. The site build writes both bundled maps
    with a `site-data` binary beside the crate, run by `pnpm build:site`; `deploy-pages.yml`
@@ -741,3 +741,20 @@ composed, not declared by the WebView; reverse by keeping slice 5 out of the mer
   while it is the window's newest; a request refused `stale-revision` for a snapshot the page still
   holds sends it once more and is repeated once (`ask-on-snapshot.ts`). Preparing a snapshot takes a
   bounded multiple of its size (`name-match/tests/prepared_memory.rs`).
+- 2026-12-16: a save sends `open_vault_snapshot` what it changed, not the folder. The body has two
+  forms, told apart by its first byte: 3 is a whole snapshot, as before, and 131 (3 with the top bit
+  set) a change of the revision it names. After that byte a change carries the open id, the revision
+  it changes and how many project ids it adds; then, for the concepts, the documents and the
+  projects, the runs that give way (position, rows removed, rows added); then the added project ids
+  and the arriving rows. Only arriving rows are prepared; the new revision shares every other row
+  with the old one, which running requests keep reading. A change of another open is refused as
+  `stale-open`, of another revision as `stale-revision`, and one that is cut short, overlong or out
+  of order as `snapshot-malformed`, each before memory is taken for what it only claims to hold. The
+  caps on bytes, rows and strings hold for the revision a change makes, so many small changes end
+  where one snapshot would. After any refusal the old revision still answers, and the page sends the
+  folder whole, once. It also sends it whole when more than one eighth of the rows changed, and once
+  the changes since the last whole snapshot cost more bytes than that snapshot did; equal content
+  sends nothing. Two hundred random saves answer as a whole snapshot of each would, in Rust
+  (`name-match/src/wire/change/tests.rs`) and from the page's own bytes
+  (`open-vault-revision.test.ts`). `cargo run --release -p name-match --example change_timing` times
+  both forms.

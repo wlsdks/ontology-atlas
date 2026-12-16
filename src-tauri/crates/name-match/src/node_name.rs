@@ -59,6 +59,8 @@ pub struct NodeNames {
     /// empty for a name without Hangul, which a Hangul query cannot match: Hangul has no case, so
     /// every Hangul unit of the query must meet a Hangul unit of the name.
     typed: Vec<Vec<u16>>,
+    /// Whether the first name is the title: an empty title is dropped like any empty name.
+    has_title: bool,
 }
 
 impl NodeNames {
@@ -71,7 +73,8 @@ impl NodeNames {
         let mut raw = Vec::new();
         let mut seen = HashSet::new();
         let candidates = std::iter::once(title).chain(display).chain(display_locales);
-        for value in candidates {
+        let mut has_title = false;
+        for (position, value) in candidates.enumerate() {
             if value.is_empty() {
                 continue;
             }
@@ -81,6 +84,7 @@ impl NodeNames {
             }
             names.push(key);
             raw.push(js_trim(value).to_string());
+            has_title |= position == 0;
         }
         let chosung = names.iter().map(|name| chosung_key(name)).collect();
         let typed = names
@@ -99,6 +103,7 @@ impl NodeNames {
             raw,
             chosung,
             typed,
+            has_title,
         }
     }
 
@@ -110,6 +115,14 @@ impl NodeNames {
     /// The name as written at `slot`, as `NameMatch::slot` gives it.
     pub fn raw(&self, slot: usize) -> &str {
         self.raw.get(slot).map(String::as_str).unwrap_or("")
+    }
+
+    /// The title as written, trimmed, if the node has one.
+    pub(crate) fn title(&self) -> Option<&str> {
+        self.raw
+            .first()
+            .filter(|_| self.has_title)
+            .map(String::as_str)
     }
 
     /// Every name as written, the title first.

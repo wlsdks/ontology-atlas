@@ -4,7 +4,8 @@
 //! few thousand commits), and dating the summaries is one `git log` per node. Both read committed
 //! history only, so their answers hold while the history is what it was: the cache asks Git for
 //! [`HistoryState`] (two cheap runs) and keeps an answer under it. Nothing about the working tree
-//! is part of the key, because history never reads it.
+//! is part of the key, because history never reads it. A read starts at the commit of that state, not
+//! at `HEAD`, which can name another commit and the first one again before the read ends.
 //!
 //! The one thing that does read the working tree is whether a moved file differs only in comments,
 //! imports or layout. That verdict is kept under the file's stamp, and a file written within two
@@ -153,7 +154,12 @@ impl KeptHistory {
                 return Ok(Arc::clone(&slot.dated));
             }
         }
-        let dated = Arc::new(date_paths(repository, wanted, max_commits)?);
+        let dated = Arc::new(date_paths(
+            repository,
+            state.as_ref().map(HistoryState::head),
+            wanted,
+            max_commits,
+        )?);
         // History that moved while it was read is not what the state names: keep nothing.
         if let Some(state) =
             state.filter(|state| repository.history_state().ok().as_ref() == Some(state))
@@ -210,7 +216,13 @@ impl KeptHistory {
                 return Arc::clone(&slot.revisions);
             }
         }
-        let revisions = Arc::new(node_revisions(repository, scope, slugs, stop));
+        let revisions = Arc::new(node_revisions(
+            repository,
+            state.as_ref().map(HistoryState::head),
+            scope,
+            slugs,
+            stop,
+        ));
         if let Some(state) = state.filter(|state| {
             revisions.is_complete() && repository.history_state().ok().as_ref() == Some(state)
         }) {

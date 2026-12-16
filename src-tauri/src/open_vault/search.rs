@@ -1,14 +1,12 @@
 //! Name search over the open folder: the palettes' concept and project rankings, the INDEX and
 //! documents tree filters and the near-title check, each over the snapshot of the revision a
 //! request names. Every answer comes from `name_match::wire`, which
-//! programs standing in for the app call too. Each revision's names are prepared once, on the
-//! search pool, as its snapshot arrives; a job reads them and asks its cancellation every 1,024
-//! names. No command reads a file.
+//! programs standing in for the app call too. Each revision's names are prepared once, as its
+//! snapshot arrives; a job reads them and asks its cancellation every 1,024 names. No command reads a file.
 
 use std::collections::BTreeMap;
-use std::sync::{Arc, Mutex, PoisonError, Weak};
 
-use name_match::wire::{self, Answer, Ask, NameList, PreparedSnapshot};
+use name_match::wire::{self, Answer, Ask, NameList};
 use name_match::{MatchField, ProjectMatchSource, ProjectPage, SearchFilter, SearchPage, Stopped};
 use serde::{Deserialize, Serialize};
 use tauri::ipc::Response;
@@ -19,7 +17,7 @@ use super::OpenVaults;
 use super::pool::{Pool, run_on};
 use super::protocol::{OpenVaultError, RequestKind, RequestStamp};
 use super::requests::Cancellation;
-use super::snapshot::{GraphSnapshot, KindByName};
+use super::snapshot::{KindByName, PreparedSnapshot};
 
 /// The most rows one search reply carries, whatever the request asks.
 pub(crate) const SEARCH_LIMIT_MAX: u32 = 200;
@@ -238,26 +236,6 @@ pub(crate) struct RankProjectsReply {
     pub total: u32,
 }
 
-/// The prepared names of each snapshot still held, keyed by the snapshot itself: a revision's
-/// names live exactly as long as some open or job holds its snapshot.
-type PreparedEntry = (Weak<GraphSnapshot>, Arc<PreparedSnapshot>);
-static PREPARED: Mutex<Vec<PreparedEntry>> = Mutex::new(Vec::new());
-
-/// The snapshot's prepared names, built on first use: O(names) once per revision.
-pub(crate) fn prepared_of(snapshot: &Arc<GraphSnapshot>) -> Arc<PreparedSnapshot> {
-    let mut held = PREPARED.lock().unwrap_or_else(PoisonError::into_inner);
-    held.retain(|(snapshot, _)| snapshot.strong_count() > 0);
-    if let Some((_, prepared)) = held
-        .iter()
-        .find(|(held, _)| std::ptr::eq(held.as_ptr(), Arc::as_ptr(snapshot)))
-    {
-        return Arc::clone(prepared);
-    }
-    let prepared = Arc::new(PreparedSnapshot::new(snapshot));
-    held.push((Arc::downgrade(snapshot), Arc::clone(&prepared)));
-    prepared
-}
-
 fn as_count(count: usize) -> u32 {
     u32::try_from(count).unwrap_or(u32::MAX)
 }
@@ -289,19 +267,18 @@ fn reply_of(stamp: RequestStamp, page: SearchPage) -> SearchReply {
 /// Asks `ask` of the revision, refused as `cancelled` once a newer request of its kind, another
 /// open or a closed window outdates it.
 fn answer_on(
-    snapshot: &Arc<GraphSnapshot>,
+    names: &PreparedSnapshot,
     ask: &Ask,
     cancellation: &Cancellation,
 ) -> Result<Answer, OpenVaultError> {
-    let prepared = prepared_of(snapshot);
     cancellation.check()?;
-    wire::answer(&prepared, ask, || cancellation.is_cancelled())
+    wire::answer(names, ask, || cancellation.is_cancelled())
         .map_err(|Stopped| OpenVaultError::Cancelled)
 }
 
 /// The search job: O(names * |query|) over the revision's prepared names.
 pub(crate) fn search_snapshot(
-    snapshot: &Arc<GraphSnapshot>,
+    names: &PreparedSnapshot,
     request: &SearchRequest,
     cancellation: &Cancellation,
 ) -> Result<SearchReply, OpenVaultError> {
@@ -313,7 +290,7 @@ pub(crate) fn search_snapshot(
         },
         limit: request.limit.min(SEARCH_LIMIT_MAX) as usize,
     };
-    match answer_on(snapshot, &ask, cancellation)? {
+    match answer_on(names, &ask, cancellation)? {
         Answer::Search(page) => Ok(reply_of(request.stamp, page)),
         _ => Err(OpenVaultError::SearchFailed),
     }
@@ -331,7 +308,7 @@ fn bounded(text: &str) -> Result<(), OpenVaultError> {
 /// The filter job: one pass over the list, O(entries * |query|); the reply holds one bit per
 /// entry of the snapshot's list, whatever the request.
 pub(crate) fn filter_names(
-    snapshot: &Arc<GraphSnapshot>,
+    names: &PreparedSnapshot,
     request: &NameFilterRequest,
     cancellation: &Cancellation,
 ) -> Result<Vec<u8>, OpenVaultError> {
@@ -339,7 +316,7 @@ pub(crate) fn filter_names(
         list: request.list.into(),
         query: request.query.clone(),
     };
-    match answer_on(snapshot, &ask, cancellation)? {
+    match answer_on(names, &ask, cancellation)? {
         Answer::NameFilter(matches) => {
             let RequestStamp {
                 open_id,
@@ -357,7 +334,7 @@ pub(crate) fn filter_names(
 
 /// The near-title job: O(entries * words).
 pub(crate) fn similar_title(
-    snapshot: &Arc<GraphSnapshot>,
+    names: &PreparedSnapshot,
     request: &SimilarTitleRequest,
     cancellation: &Cancellation,
 ) -> Result<SimilarTitleReply, OpenVaultError> {
@@ -366,7 +343,7 @@ pub(crate) fn similar_title(
         title: request.title.clone(),
         kind: request.kind.0,
     };
-    match answer_on(snapshot, &ask, cancellation)? {
+    match answer_on(names, &ask, cancellation)? {
         Answer::SimilarTitle(found) => Ok(SimilarTitleReply {
             stamp: request.stamp,
             found: found.map(|found| SimilarTitleFound {
@@ -398,7 +375,7 @@ fn project_reply_of(stamp: RequestStamp, page: ProjectPage) -> RankProjectsReply
 
 /// The ranking job: O(projects * fields * |query|), then O(m log m) over m matches.
 pub(crate) fn rank_projects(
-    snapshot: &Arc<GraphSnapshot>,
+    names: &PreparedSnapshot,
     request: &RankProjectsRequest,
     cancellation: &Cancellation,
 ) -> Result<RankProjectsReply, OpenVaultError> {
@@ -407,7 +384,7 @@ pub(crate) fn rank_projects(
         is_hub: request.is_hub,
         limit: request.limit.min(SEARCH_LIMIT_MAX) as usize,
     };
-    match answer_on(snapshot, &ask, cancellation)? {
+    match answer_on(names, &ask, cancellation)? {
         Answer::Projects(page) => Ok(project_reply_of(request.stamp, page)),
         _ => Err(OpenVaultError::SearchFailed),
     }
@@ -421,10 +398,10 @@ pub(crate) async fn open_vault_search<R: tauri::Runtime>(
     state: tauri::State<'_, OpenVaults>,
     request: SearchRequest,
 ) -> Result<SearchReply, String> {
-    let (snapshot, cancellation) =
+    let (names, cancellation) =
         state.begin_request(webview.label(), request.stamp, RequestKind::Search)?;
     Ok(run_on(Pool::Search, move || {
-        search_snapshot(&snapshot, &request, &cancellation)
+        search_snapshot(&names, &request, &cancellation)
     })
     .await?)
 }
@@ -439,10 +416,10 @@ pub(crate) async fn open_vault_name_filter<R: tauri::Runtime>(
     request: NameFilterRequest,
 ) -> Result<Response, String> {
     bounded(&request.query)?;
-    let (snapshot, cancellation) =
+    let (names, cancellation) =
         state.begin_request(webview.label(), request.stamp, request.list.request_kind())?;
     let reply = run_on(Pool::Search, move || {
-        filter_names(&snapshot, &request, &cancellation)
+        filter_names(&names, &request, &cancellation)
     })
     .await?;
     Ok(Response::new(reply))
@@ -457,10 +434,10 @@ pub(crate) async fn open_vault_similar_title<R: tauri::Runtime>(
     request: SimilarTitleRequest,
 ) -> Result<SimilarTitleReply, String> {
     bounded(&request.title)?;
-    let (snapshot, cancellation) =
+    let (names, cancellation) =
         state.begin_request(webview.label(), request.stamp, RequestKind::SimilarTitle)?;
     Ok(run_on(Pool::Search, move || {
-        similar_title(&snapshot, &request, &cancellation)
+        similar_title(&names, &request, &cancellation)
     })
     .await?)
 }
@@ -473,26 +450,12 @@ pub(crate) async fn open_vault_rank_projects<R: tauri::Runtime>(
     state: tauri::State<'_, OpenVaults>,
     request: RankProjectsRequest,
 ) -> Result<RankProjectsReply, String> {
-    let (snapshot, cancellation) =
+    let (names, cancellation) =
         state.begin_request(webview.label(), request.stamp, RequestKind::Projects)?;
     Ok(run_on(Pool::Search, move || {
-        rank_projects(&snapshot, &request, &cancellation)
+        rank_projects(&names, &request, &cancellation)
     })
     .await?)
-}
-
-/// Prepares a new revision's names ahead of its first keystroke, on the search pool.
-pub(crate) fn prepare_names(snapshot: Arc<GraphSnapshot>) {
-    tauri::async_runtime::spawn(async move {
-        let built = run_on(Pool::Search, move || {
-            prepared_of(&snapshot);
-            Ok(())
-        })
-        .await;
-        if let Err(error) = built {
-            log::warn!("open-vault names were not prepared: {}", error.code());
-        }
-    });
 }
 
 #[cfg(test)]

@@ -1,6 +1,6 @@
 import { isPathLensNode } from "../../../model/visibility/path-lens";
 import { measureLabelWidth, scaledLabelFontSize, scaledLabelFont } from "../../../render/labels";
-import { placeRelationCaptions, type PlacedRelationCaption } from "../../../render/relation-captions";
+import { placeRelationCaptions, type DrawnRelationCaption } from "../../../render/relation-captions";
 import type { OntologyMapTokens } from "../../../tokens/read-map-tokens";
 import { isPreviewEndpoint } from "../../../render/preview-edge";
 import { passState } from "../frame-state";
@@ -27,15 +27,15 @@ export function paintRelationCaptions(frame: FrameInputs, edges: EdgePrep, layer
 /** A caption's box height: its line and a 4 px pad above and below. */
 export const CAPTION_HEIGHT_PX = scaledLabelFontSize('capability', 1) + 8;
 
-/** Draws each placed caption on a box of the canvas ground. */
-export function drawRelationCaptions(ctx: CanvasRenderingContext2D, captions: readonly PlacedRelationCaption[], tokens: Pick<OntologyMapTokens, 'canvasBgNear' | 'labelCapability'>): void {
+/** Draws each caption on a box of the canvas ground, both at the caption's ink. */
+export function drawRelationCaptions(ctx: CanvasRenderingContext2D, captions: readonly DrawnRelationCaption[], tokens: Pick<OntologyMapTokens, 'canvasBgNear' | 'labelCapability'>): void {
   if (captions.length === 0) return;
   ctx.save();
   ctx.font = scaledLabelFont('capability', 1);
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.globalAlpha = 1;
   for (const caption of captions) {
+    ctx.globalAlpha = caption.ink ?? 1;
     ctx.fillStyle = tokens.canvasBgNear;
     ctx.fillRect(caption.minX, caption.minY, caption.maxX - caption.minX, caption.maxY - caption.minY);
     ctx.fillStyle = tokens.labelCapability;

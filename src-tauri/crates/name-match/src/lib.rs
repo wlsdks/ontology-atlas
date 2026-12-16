@@ -12,6 +12,7 @@ mod node_name;
 mod ontology_search;
 mod project_search;
 mod similar_title;
+mod splice;
 mod text;
 pub mod wire;
 

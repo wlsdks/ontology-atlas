@@ -8,7 +8,7 @@ use std::cmp::Ordering;
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
-use hardened_git::{BlobAt, RepoPath, Repository};
+use hardened_git::{BlobAt, CommitId, RepoPath, Repository};
 use sha2::{Digest, Sha256};
 use vault_document::frontmatter::{Frontmatter, Margin};
 use vault_document::{Document, RawShape};
@@ -179,7 +179,7 @@ fn revision_of(changed_at: String, text: &str) -> Option<Revision> {
 /// The revisions of one file, newest first, from its commits and the blob each holds; `None` when
 /// one is past a bound, so the node is unread rather than judged on part of its history.
 fn revisions_of(
-    commits: Vec<(hardened_git::CommitId, String)>,
+    commits: Vec<(CommitId, String)>,
     blobs: Vec<Option<Vec<u8>>>,
 ) -> Option<Vec<Revision>> {
     let mut revisions = Vec::with_capacity(commits.len());
@@ -258,9 +258,11 @@ pub fn budget_spent() -> impl Fn() -> bool {
 
 /// The revisions of each node's file for the nodes of `slugs`. `vault_scope` is where the vault
 /// lies below the top of `repository`. `stop` is asked before each node; once it says so, that
-/// node and every one after it are unread.
+/// node and every one after it are unread. Each history is read from `from`, or from what `HEAD`
+/// names by then ([`Repository::touch_history`]).
 pub fn node_revisions(
     repository: &Repository,
+    from: Option<&CommitId>,
     vault_scope: &RepoPath,
     slugs: &[&str],
     stop: &dyn Fn() -> bool,
@@ -277,7 +279,7 @@ pub fn node_revisions(
             continue;
         };
         let path = vault_scope.join(&file);
-        let Ok(commits) = repository.file_commits(&path, MAX_REVISIONS) else {
+        let Ok(commits) = repository.file_commits(from, &path, MAX_REVISIONS) else {
             found.not_read(slug);
             continue;
         };

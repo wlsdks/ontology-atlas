@@ -25,8 +25,10 @@ import {
   comparableAgentActivityStatus,
   comparableMapAnalysisRecord,
   structurallyEqualStatus,
+  readVaultSidecars,
   readVaultSidecarStatuses,
 } from './vault-sidecars';
+import { sidecarsNamedBy } from './sidecar-paths';
 import {
   FULL_STARTER_SHAPE,
   writeVaultStarter,
@@ -377,10 +379,11 @@ export function useLocalVaultInternal() {
       await syncWithDisk();
       return;
     }
-    const sidecars = result.sidecarsTouched ? await readVaultSidecarStatuses(handle) : null;
+    const named = sidecarsNamedBy(result.dotPaths);
+    const sidecars = await readVaultSidecars(handle, named);
     if (!isCurrent()) return;
     if (result.kind === 'unchanged') {
-      if (sidecars) setState((s) => (isCurrent() ? { ...s, ...sidecars, lastLoadedAt: Date.now() } : s));
+      if (named.length > 0) setState((s) => (isCurrent() ? { ...s, ...sidecars, lastLoadedAt: Date.now() } : s));
       return;
     }
     const { build, entries } = result.snapshot;
@@ -388,7 +391,7 @@ export function useLocalVaultInternal() {
     lastBuildRef.current = { handle, entries, build };
     setState((s) => s.handle !== handle ? s : {
       ...s,
-      ...(sidecars ?? {}),
+      ...sidecars,
       manifest: build.manifest,
       fileHandles: build.fileHandles,
       imageHandles: build.imageHandles,

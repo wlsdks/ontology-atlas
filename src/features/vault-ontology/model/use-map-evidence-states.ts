@@ -6,11 +6,8 @@ import { buildEvidenceConcepts, resolveEvidenceStates, type EvidenceConceptInput
 import { EVIDENCE_TEXT_CHUNK, movedEvidencePairs, unchangedEvidencePairs } from '@/shared/lib/git/evidence-verdict.mjs';
 import { selectOpenVaultHandle } from '@/shared/lib/vault-folder/select-open-vault-handle';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
-import {
-  gitEvidenceTextPairs,
-  gitPathsLastChange,
-  type GitPathLastChange,
-} from '@/shared/lib/git/tauri-git';
+import { gitEvidenceTextPairs } from '@/shared/lib/git/tauri-git';
+import { askGitDates, resetKeptGitDates, sameDates, useGitHistoryMoves, type GitDates } from './kept-git-dates';
 
 type MapEvidenceState = 'current' | 'stale' | 'unknown';
 
@@ -32,8 +29,6 @@ export interface MapEvidence {
   stalePaths: ReadonlyMap<string, StaleEvidencePath>;
 }
 
-type WalkChanges = ReadonlyMap<string, GitPathLastChange>;
-
 const EMPTY_DOCS: readonly VaultDoc[] = [];
 const NO_STATES: ReadonlyMap<string, MapEvidenceState> = new Map();
 const NO_PATHS: ReadonlyMap<string, string> = new Map();
@@ -41,17 +36,20 @@ const NO_STALE_PATHS: ReadonlyMap<string, StaleEvidencePath> = new Map();
 const NO_CONCEPTS: ReturnType<typeof buildEvidenceConcepts> = [];
 
 /**
- * One walk's answer: the dates, and the moved files whose only change since their concept's document
+ * The dates, and the moved files whose only change since their concept's document
  * is in comments, imports or whitespace (`unchangedEvidencePairs`, the rule `validate_vault` uses).
  */
-interface WalkAnswer {
-  changes: WalkChanges;
+interface EvidenceAnswer {
+  documents: GitDates['documents'];
+  code: GitDates['code'];
   unchangedPairs: ReadonlySet<string>;
 }
 
-/** Stale-while-revalidate: a screen that mounts reads the folder's last answer at once and walks Git again in the background, joining a walk in flight for the same paths. Only a successful walk replaces the answer. */
-const answers = new Map<string, { key: string; answer: WalkAnswer }>();
-const inFlight = new Map<string, Promise<WalkAnswer | null>>();
+/** Stale-while-revalidate: a screen that mounts reads the folder's last answer at once and asks Git again in the background. Only a successful read replaces the answer, and only when it differs; a folder Git refuses loses it. */
+const answers = new Map<string, { key: string; answer: EvidenceAnswer; order: number }>();
+/** The run each question is in, joined only while it waits for the very dates a new ask would get. */
+const inFlight = new Map<string, { dating: Promise<GitDates | null>; answer: Promise<EvidenceAnswer | null> }>();
+let runsStarted = 0;
 const NO_UNCHANGED_PAIRS: ReadonlySet<string> = new Set();
 const answerListeners = new Set<() => void>();
 
@@ -60,87 +58,64 @@ function subscribeToAnswers(listener: () => void): () => void {
   return () => answerListeners.delete(listener);
 }
 
-/** The native walk answers this many paths per call and drops the rest (MAX_EVIDENCE_PATHS: src-tauri/src/git/evidence.rs). */
-const GIT_WALK_PATH_LIMIT = 512;
-
-async function walkInBatches(rootPath: string, repoPaths: readonly string[], vaultPaths: readonly string[]) {
-  const calls: Promise<GitPathLastChange[] | null>[] = [];
-  let vaultFrom = 0;
-  let repoFrom = 0;
-  while (vaultFrom < vaultPaths.length || repoFrom < repoPaths.length) {
-    const vault = vaultPaths.slice(vaultFrom, vaultFrom + GIT_WALK_PATH_LIMIT);
-    const repo = repoPaths.slice(repoFrom, repoFrom + GIT_WALK_PATH_LIMIT - vault.length);
-    vaultFrom += vault.length;
-    repoFrom += repo.length;
-    calls.push(gitPathsLastChange(rootPath, repo, vault));
-  }
-  const batches = await Promise.all(calls);
-  return batches.some((rows) => rows === null) ? null : batches.flatMap((rows) => rows ?? []);
-}
-
 /**
- * Each pair's last verdict, keyed by pair, with a fingerprint of the working text it was judged on.
- * The committed side never changes for a pair, so an unchanged working file reuses the verdict
- * instead of normalizing both sides again on the main thread.
+ * Each pair's last verdict, kept under the history both sides were read in and the stamp of the
+ * working file. An unreached verdict is never kept, so another read may reach it.
  */
-const pairVerdicts = new Map<string, Map<string, { after: string; unchangedKey: string | null }>>();
+const pairVerdicts = new Map<string, { history: string; verdicts: Map<string, { stamp: string; unchanged: boolean }> }>();
 /** Normalizing gives the main thread back after this long. */
 const NORMALIZE_SLICE_MS = 8;
 
-/** Length and two independent 32-bit hashes: a false match needs all three to collide. */
-function fingerprint(text: string): string {
-  let a = 0x811c9dc5;
-  let b = 0x01000193;
-  for (let index = 0; index < text.length; index += 1) {
-    const code = text.charCodeAt(index);
-    a = Math.imul(a ^ code, 0x01000193);
-    b = Math.imul(b + code, 0x5bd1e995) ^ (b >>> 15);
-  }
-  return `${text.length}:${(a >>> 0).toString(36)}:${(b >>> 0).toString(36)}`;
-}
-
 const yieldToMainThread = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+const pairKey = (pair: { commit: string; path: string }) => `${pair.commit}\0${pair.path}`;
 
 /**
  * Re-reads each file the dates call moved, at its concept document's newest commit and on disk,
- * one chunk per call until every pair is judged, the order `validate_vault` reads them in. A chunk
- * that fails leaves its pairs moved.
+ * one chunk per call until every pair is judged, the order `validate_vault` reads them in. A pair
+ * judged before is read again only when its file changed. A chunk that fails leaves its pairs moved.
  */
 async function readUnchangedPairs(
   rootPath: string,
   concepts: readonly EvidenceConceptInput[],
-  changes: WalkChanges,
+  dates: GitDates,
 ): Promise<ReadonlySet<string>> {
-  const pairs = movedEvidencePairs(concepts, changes);
+  const pairs = movedEvidencePairs(concepts, dates.documents, dates.code);
   if (pairs.length === 0) return NO_UNCHANGED_PAIRS;
   const unchanged = new Set<string>();
-  const previous = pairVerdicts.get(rootPath);
+  const kept = pairVerdicts.get(rootPath);
   // Only the pairs this folder asks about now are remembered.
-  const remembered = new Map<string, { after: string; unchangedKey: string | null }>();
-  for (let start = 0; start < pairs.length; start += EVIDENCE_TEXT_CHUNK) {
+  const verdicts = new Map<string, { stamp: string; unchanged: boolean }>();
+  const toRead: typeof pairs = [];
+  for (const pair of pairs) {
+    const known = kept?.history === dates.history ? kept.verdicts.get(pairKey(pair)) : undefined;
+    if (!known || known.stamp !== dates.stamps.get(pair.path)) {
+      toRead.push(pair);
+      continue;
+    }
+    verdicts.set(pairKey(pair), known);
+    if (known.unchanged) unchanged.add(pairKey(pair));
+  }
+  for (let start = 0; start < toRead.length; start += EVIDENCE_TEXT_CHUNK) {
     let readings: Awaited<ReturnType<typeof gitEvidenceTextPairs>> = null;
     try {
-      readings = await gitEvidenceTextPairs(rootPath, pairs.slice(start, start + EVIDENCE_TEXT_CHUNK));
+      readings = await gitEvidenceTextPairs(rootPath, toRead.slice(start, start + EVIDENCE_TEXT_CHUNK));
     } catch {
       readings = null;
     }
     let sliceStart = performance.now();
     for (const reading of readings ?? []) {
       if (typeof reading.before !== 'string' || typeof reading.after !== 'string') continue;
-      const memoKey = `${reading.commit}\0${reading.path}`;
-      const after = fingerprint(reading.after);
-      const known = previous?.get(memoKey);
-      const unchangedKey =
-        known && known.after === after ? known.unchangedKey : ([...unchangedEvidencePairs([reading])][0] ?? null);
-      remembered.set(memoKey, { after, unchangedKey });
-      if (unchangedKey) unchanged.add(unchangedKey);
+      const isUnchanged = unchangedEvidencePairs([reading]).size > 0;
+      if (isUnchanged) unchanged.add(pairKey(reading));
+      const stamp = dates.stamps.get(reading.path);
+      if (stamp) verdicts.set(pairKey(reading), { stamp, unchanged: isUnchanged });
       if (performance.now() - sliceStart >= NORMALIZE_SLICE_MS) {
         await yieldToMainThread();
         sliceStart = performance.now();
       }
     }
   }
-  pairVerdicts.set(rootPath, remembered);
+  if (dates.history !== null) pairVerdicts.set(rootPath, { history: dates.history, verdicts });
   return unchanged;
 }
 
@@ -150,27 +125,77 @@ function revalidate(
   repoPaths: string[],
   vaultPaths: string[],
   concepts: readonly EvidenceConceptInput[],
-): Promise<WalkAnswer | null> {
+): Promise<EvidenceAnswer | null> {
+  const dating = askGitDates(rootPath, vaultPaths, repoPaths);
   const running = inFlight.get(key);
-  if (running) return running;
-  const walk = walkInBatches(rootPath, repoPaths, vaultPaths)
-    .then(async (rows): Promise<WalkAnswer | null> => {
-      if (!rows) return null;
-      const changes: WalkChanges = new Map(rows.map((row) => [row.path, row]));
+  if (running?.dating === dating) return running.answer;
+  runsStarted += 1;
+  const order = runsStarted;
+  const answer = dating
+    .catch((error: unknown) => {
+      // Git says the folder has no history to read any more: its old dates are nobody's.
+      if (answers.delete(rootPath)) for (const listener of answerListeners) listener();
+      throw error;
+    })
+    .then(async (dates) => {
+      if (!dates) return null;
       // Published once, after the re-read, so a comment-only file never flashes stale.
-      const answer: WalkAnswer = { changes, unchangedPairs: await readUnchangedPairs(rootPath, concepts, changes) };
-      answers.set(rootPath, { key, answer });
-      for (const listener of answerListeners) listener();
-      return answer;
+      return publish(rootPath, key, order, {
+        documents: dates.documents,
+        code: dates.code,
+        unchangedPairs: await readUnchangedPairs(rootPath, concepts, dates),
+      });
     })
     .catch(() => null)
-    .finally(() => inFlight.delete(key));
-  inFlight.set(key, walk);
-  return walk;
+    .finally(() => {
+      if (inFlight.get(key)?.dating === dating) inFlight.delete(key);
+    });
+  inFlight.set(key, { dating, answer });
+  return answer;
+}
+
+/** Shows `answer` unless a later run already answered; an equal answer keeps the object on screen. */
+function publish(rootPath: string, key: string, order: number, answer: EvidenceAnswer): EvidenceAnswer {
+  const shown = answers.get(rootPath);
+  if (shown && shown.order > order) return shown.answer;
+  const isShown = shown?.key === key && sameAnswer(shown.answer, answer);
+  answers.set(rootPath, { key, order, answer: isShown ? shown.answer : answer });
+  if (!isShown) for (const listener of answerListeners) listener();
+  return isShown ? shown.answer : answer;
+}
+
+function sameAnswer(a: EvidenceAnswer, b: EvidenceAnswer): boolean {
+  return (
+    sameDates(a.documents, b.documents) &&
+    sameDates(a.code, b.code) &&
+    a.unchangedPairs.size === b.unchangedPairs.size &&
+    [...a.unchangedPairs].every((pair) => b.unchangedPairs.has(pair))
+  );
+}
+
+/** Builds the concepts, and hands back the last ones while a save changed none of them. */
+function createConceptsBuilder(): typeof buildEvidenceConcepts {
+  let last = NO_CONCEPTS;
+  return (docs, nodes) => {
+    const built = buildEvidenceConcepts(docs, nodes);
+    const isSame = built.length === last.length && built.every((concept, at) => sameConcept(concept, last[at]!));
+    if (!isSame) last = built;
+    return last;
+  };
+}
+
+function sameConcept(a: EvidenceConceptInput, b: EvidenceConceptInput): boolean {
+  return (
+    a.id === b.id &&
+    a.docPath === b.docPath &&
+    a.evidencePaths.length === b.evidencePaths.length &&
+    a.evidencePaths.every((path, at) => path === b.evidencePaths[at])
+  );
 }
 
 /** Test seam: forget every answer and walk between cases. */
 export function resetSharedEvidenceWalk(): void {
+  resetKeptGitDates();
   answers.clear();
   inFlight.clear();
   pairVerdicts.clear();
@@ -191,10 +216,11 @@ export function useMapEvidenceStates({
 
   // Nothing is built without a loaded folder or for a view that draws no evidence.
   const measurable = enabled && nativeRootPath !== null;
+  const [buildConcepts] = useState(createConceptsBuilder);
   const concepts = useMemo(
     () =>
       measurable
-        ? buildEvidenceConcepts(
+        ? buildConcepts(
             docs,
             (nodes ?? []).map((node) => ({
               id: node.id,
@@ -202,7 +228,7 @@ export function useMapEvidenceStates({
             })),
           )
         : NO_CONCEPTS,
-    [measurable, docs, nodes],
+    [measurable, buildConcepts, docs, nodes],
   );
   const noPaths = useMemo(() => concepts.every((concept) => concept.evidencePaths.length === 0), [concepts]);
   const repoPaths = useMemo(() => [...new Set(concepts.flatMap((concept) => concept.evidencePaths))].sort(), [concepts]);
@@ -226,6 +252,7 @@ export function useMapEvidenceStates({
   );
   const [failedKey, setFailedKey] = useState<string | null>(null);
   const loadedAt = vault.lastLoadedAt;
+  const historyMoves = useGitHistoryMoves(measurable ? nativeRootPath : null);
   useEffect(() => {
     if (!enabled || !nativeRootPath || noPaths) return;
     let cancelled = false;
@@ -235,8 +262,8 @@ export function useMapEvidenceStates({
     return () => {
       cancelled = true;
     };
-    // A new read of the folder walks again: a document or a commit may have changed the answer.
-  }, [enabled, nativeRootPath, noPaths, key, repoPaths, vaultPaths, concepts, loadedAt]);
+    // A new read of the folder asks again: a document or a commit may have changed the answer.
+  }, [enabled, nativeRootPath, noPaths, key, repoPaths, vaultPaths, concepts, loadedAt, historyMoves]);
 
   const reading = walked === null && failedKey !== key;
   return useMemo<MapEvidence>(() => {
@@ -245,7 +272,7 @@ export function useMapEvidenceStates({
     if (noPaths) return unmeasured('no-paths');
     if (reading) return unmeasured('reading');
     if (!walked) return unmeasured('unreadable');
-    const resolved = resolveEvidenceStates(concepts, walked.changes, walked.changes, walked.unchangedPairs);
+    const resolved = resolveEvidenceStates(concepts, walked.documents, walked.code, walked.unchangedPairs);
     const states = new Map<string, MapEvidenceState>();
     for (const id of resolved.current) states.set(id, 'current');
     for (const id of resolved.stale) states.set(id, 'stale');

@@ -1,3 +1,5 @@
+import { createFolderMemory } from '@/shared/lib/vault-document/folder-memory';
+
 /**
  * Browser mirror of the MCP `health()` result, computed from raw frontmatter rather than the
  * auto-healed derived graph so app and MCP agree (`tests/contract/analysis/vault-health.contract.test.ts`).
@@ -104,11 +106,15 @@ interface CompiledEdge {
   external: boolean;
 }
 
-interface CompiledNode {
+/** Everything health reads of one concept; two folders with equal facts in order have equal health. */
+interface ConceptFacts {
   slug: string;
-  kind: string | undefined;
-  domain: unknown;
-  path: unknown;
+  kind: string;
+  /** The `slug:` and `domain:` lines, trimmed; null when the line is absent or blank. */
+  ownName: string | null;
+  domain: string | null;
+  refs: ReadonlyArray<{ key: string; ref: string }>;
+  malformedLines: number;
 }
 
 // Mirrors `is_path_like` in `src-tauri/crates/ontology-graph/src/graph_compiler.rs`.
@@ -160,7 +166,7 @@ function normalizeRelationType(type: string): string {
 }
 
 interface CompiledGraph {
-  nodes: CompiledNode[];
+  nodes: readonly ConceptFacts[];
   edges: CompiledEdge[];
   issueCount: number;
   aliasToSlug: Map<string, string>;
@@ -172,28 +178,39 @@ function malformedFrontmatterCount(doc: VaultHealthDoc): number {
   ).length;
 }
 
-/** A document without `kind:` is plain markdown, not a node, as in the MCP compiler. */
-function isOntologyNode(doc: VaultHealthDoc): boolean {
-  const kind = doc.frontmatter?.kind;
-  return typeof kind === 'string' && kind.trim().length > 0;
+function trimmedText(value: unknown): string | null {
+  return typeof value === 'string' && value.trim() ? value.trim() : null;
 }
 
-function compileHealthGraph(input: readonly VaultHealthDoc[]): CompiledGraph {
-  const docs = input.filter(isOntologyNode);
+/** Null for a document without `kind:`: plain markdown, not a node, as in the MCP compiler. */
+function readConceptFacts(doc: VaultHealthDoc): ConceptFacts | null {
+  const frontmatter = doc.frontmatter ?? {};
+  const kind = frontmatter.kind;
+  if (typeof kind !== 'string' || trimmedText(kind) === null) return null;
+  return {
+    slug: doc.slug,
+    kind,
+    ownName: trimmedText(frontmatter.slug),
+    domain: trimmedText(frontmatter.domain),
+    refs: collectNeighborRefs(frontmatter),
+    malformedLines: malformedFrontmatterCount(doc),
+  };
+}
+
+function compileHealthGraph(concepts: readonly ConceptFacts[]): CompiledGraph {
   const aliasEntries = new Map<string, Set<string>>();
-  const addAlias = (alias: unknown, slug: string) => {
-    if (typeof alias !== 'string' || !alias.trim()) return;
+  const addAlias = (alias: string, slug: string) => {
     const key = alias.trim();
+    if (!key) return;
     if (!aliasEntries.has(key)) aliasEntries.set(key, new Set());
     aliasEntries.get(key)!.add(slug);
   };
 
-  for (const doc of docs) {
-    addAlias(doc.slug, doc.slug);
-    const tail = doc.slug.split('/').pop();
-    if (tail && tail !== doc.slug) addAlias(tail, doc.slug);
-    const fmSlug = doc.frontmatter?.slug;
-    if (typeof fmSlug === 'string' && fmSlug.trim()) addAlias(fmSlug.trim(), doc.slug);
+  for (const { slug, ownName } of concepts) {
+    addAlias(slug, slug);
+    const tail = slug.split('/').pop();
+    if (tail && tail !== slug) addAlias(tail, slug);
+    if (ownName !== null) addAlias(ownName, slug);
   }
 
   const aliasToSlug = new Map<string, string>();
@@ -206,32 +223,22 @@ function compileHealthGraph(input: readonly VaultHealthDoc[]): CompiledGraph {
   const edges: CompiledEdge[] = [];
   const edgeKeys = new Set<string>();
   let danglingCount = 0;
-  for (const doc of docs) {
-    for (const { key, ref } of collectNeighborRefs(doc.frontmatter ?? {})) {
+  for (const { slug, refs } of concepts) {
+    for (const { key, ref } of refs) {
       const resolved = aliasToSlug.get(ref) || null;
       const external = !resolved && key === 'elements' && isPathLikeGraphRef(ref);
       const to = resolved || ref;
-      const edgeKey = `${doc.slug}\0${to}\0${key}\0${ref}`;
+      const edgeKey = `${slug}\0${to}\0${key}\0${ref}`;
       if (edgeKeys.has(edgeKey)) continue;
       edgeKeys.add(edgeKey);
-      edges.push({ from: doc.slug, to, via: key, ref, resolved: Boolean(resolved), external });
+      edges.push({ from: slug, to, via: key, ref, resolved: Boolean(resolved), external });
       if (!resolved && !external) danglingCount += 1;
     }
   }
 
-  const nodes: CompiledNode[] = docs.map((doc) => ({
-    slug: doc.slug,
-    kind: typeof doc.frontmatter?.kind === 'string' ? (doc.frontmatter.kind as string) : undefined,
-    domain: doc.frontmatter?.domain,
-    path: doc.frontmatter?.path,
-  }));
-
-  const malformedCount = docs.reduce(
-    (count, doc) => count + malformedFrontmatterCount(doc),
-    0,
-  );
+  const malformedCount = concepts.reduce((count, concept) => count + concept.malformedLines, 0);
   return {
-    nodes,
+    nodes: concepts,
     edges,
     issueCount: ambiguousCount + danglingCount + malformedCount,
     aliasToSlug,
@@ -300,12 +307,8 @@ function actionableComponentCounts(graph: CompiledGraph): {
 function missingDomainContainment(graph: CompiledGraph): MissingContainmentTarget[] {
   const slugSet = new Set(graph.nodes.map((n) => n.slug));
   // Exact slug first, then a single-target alias (MCP `resolveOptional`).
-  const resolveOptional = (input: unknown): string | null => {
-    if (typeof input !== 'string' || !input.trim()) return null;
-    const candidate = input.trim();
-    if (slugSet.has(candidate)) return candidate;
-    return graph.aliasToSlug.get(candidate) ?? null;
-  };
+  const resolveOptional = (name: string): string | null =>
+    slugSet.has(name) ? name : graph.aliasToSlug.get(name) ?? null;
   // O(E) index replaces repeated domain-edge scans.
   const membersByDomain = new Map<string, Map<string, Set<string>>>();
   for (const edge of graph.edges) {
@@ -320,7 +323,7 @@ function missingDomainContainment(graph: CompiledGraph): MissingContainmentTarge
   const targets: MissingContainmentTarget[] = [];
   for (const node of graph.nodes.toSorted((a, b) => a.slug.localeCompare(b.slug, 'en'))) {
     if (node.kind !== 'capability' && node.kind !== 'element') continue;
-    const domainSlug = resolveOptional(node.domain);
+    const domainSlug = node.domain === null ? null : resolveOptional(node.domain);
     if (!domainSlug) continue;
     const relation = node.kind === 'capability' ? 'capabilities' : 'elements';
     if (
@@ -415,9 +418,52 @@ function dependencyCycleCount(graph: CompiledGraph): { count: number; partial: b
   return { count, partial };
 }
 
-/** The six status-flipping checks of MCP `health()`, from raw frontmatter. */
+/** An unchanged file keeps its document object, so a save reads only the documents it replaced. */
+const factsByDocument = new WeakMap<VaultHealthDoc, ConceptFacts | null>();
+
+function conceptFactsOf(doc: VaultHealthDoc): ConceptFacts | null {
+  let facts = factsByDocument.get(doc);
+  if (facts === undefined) {
+    facts = readConceptFacts(doc);
+    factsByDocument.set(doc, facts);
+  }
+  return facts;
+}
+
+function sameFacts(a: ConceptFacts, b: ConceptFacts): boolean {
+  if (a === b) return true;
+  return (
+    a.slug === b.slug &&
+    a.kind === b.kind &&
+    a.ownName === b.ownName &&
+    a.domain === b.domain &&
+    a.malformedLines === b.malformedLines &&
+    a.refs.length === b.refs.length &&
+    a.refs.every(({ key, ref }, at) => key === b.refs[at].key && ref === b.refs[at].ref)
+  );
+}
+
+const lastHealth = createFolderMemory<{ concepts: readonly ConceptFacts[]; health: VaultHealthResult }>();
+
+/**
+ * The six status-flipping checks of MCP `health()`, from raw frontmatter. O(documents) while no
+ * concept's facts changed since the folder's last answer, which is then given back; any other
+ * change computes the whole folder's health. A document is read once, so it must not be mutated.
+ */
 export function computeVaultHealth(docs: readonly VaultHealthDoc[]): VaultHealthResult {
-  const graph = compileHealthGraph(docs);
+  const concepts = docs.map(conceptFactsOf).filter((concept) => concept !== null);
+  const last = lastHealth.last(docs);
+  const unchanged =
+    last !== undefined &&
+    last.concepts.length === concepts.length &&
+    last.concepts.every((concept, at) => sameFacts(concept, concepts[at]));
+  const health = unchanged ? last.health : healthOfConcepts(concepts);
+  lastHealth.keep(docs, { concepts, health });
+  return health;
+}
+
+function healthOfConcepts(concepts: readonly ConceptFacts[]): VaultHealthResult {
+  const graph = compileHealthGraph(concepts);
   const unresolvedEdges = graph.edges.filter((e) => !e.resolved && !e.external).length;
   const { actionable, ignored, actionableGroups } = actionableComponentCounts(graph);
   const { count: dependencyCycles, partial: dependencyCyclesPartial } = dependencyCycleCount(graph);

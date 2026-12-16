@@ -148,6 +148,12 @@ export const rules = [
     ],
   },
   {
+    order: 886,
+    command: 'pnpm exec playwright test tests/e2e/library/library.spec.ts tests/e2e/agents/agents-page-box.spec.ts',
+    reason: "the page bar or its toolbar row changed — two e2e specs measure where a page's actions stand in it",
+    matches: [/^src\/shared\/ui\/layout\/page-header-bar\.tsx$/],
+  },
+  {
     order: 1020,
     // A route is the input of three gates: the decision ledger (`decisions:check`), accessibility
     // classification (`audited-route-coverage`), and the two ratchets that measure contrast.

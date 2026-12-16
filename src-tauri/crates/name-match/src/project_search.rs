@@ -3,10 +3,12 @@
 //! without one last, then input order.
 
 use std::cmp::Ordering;
+use std::sync::Arc;
 
 use crate::Stopped;
 use crate::node_name::{NameQuery, NodeNames};
 use crate::ontology_search::{MatchField, NODES_PER_CANCELLATION_CHECK};
+use crate::splice::{Splice, spliced};
 use crate::text::{js_trim, normalize_for_match};
 
 const DESCRIBING_FIELD_SCORE: u8 = 2;
@@ -205,13 +207,36 @@ fn later_first(left: Option<f64>, right: Option<f64>) -> Ordering {
 /// The projects with every name and field prepared once, so a keystroke prepares only the query.
 #[derive(Debug, Clone, Default)]
 pub struct ProjectIndex {
-    projects: Vec<IndexedProject>,
+    projects: Vec<Arc<IndexedProject>>,
 }
 
 impl ProjectIndex {
     pub fn new(projects: impl IntoIterator<Item = SearchProject>) -> Self {
         Self {
-            projects: projects.into_iter().map(IndexedProject::new).collect(),
+            projects: projects
+                .into_iter()
+                .map(|project| Arc::new(IndexedProject::new(project)))
+                .collect(),
+        }
+    }
+
+    pub fn len(&self) -> usize {
+        self.projects.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.projects.is_empty()
+    }
+
+    /// This index with the runs of `splices` replaced by `added`: only those are prepared, every
+    /// other project is shared with this one.
+    pub(crate) fn spliced(&self, splices: &[Splice], added: Vec<SearchProject>) -> Self {
+        let added = added
+            .into_iter()
+            .map(|project| Arc::new(IndexedProject::new(project)))
+            .collect();
+        Self {
+            projects: spliced(&self.projects, splices, added),
         }
     }
 

@@ -13,7 +13,9 @@ use super::search::{
     SearchRow, SimilarTitleFound, SimilarTitleReply, SimilarTitleRequest,
 };
 use super::snapshot::typescript::{GraphSnapshotJson, NodeKindName, ProjectCard};
-use super::snapshot::{NodeKind, SNAPSHOT_BYTES_MAX, SNAPSHOT_FORMAT_VERSION};
+use super::snapshot::{
+    NodeKind, SNAPSHOT_BYTES_MAX, SNAPSHOT_CHANGE_VERSION, SNAPSHOT_FORMAT_VERSION,
+};
 
 const BINDINGS: &str = "src/shared/lib/open-vault/open-vault-protocol.ts";
 const WRITE_ENV: &str = "OPEN_VAULT_WRITE_BINDINGS";
@@ -51,6 +53,9 @@ fn generated_bindings() -> String {
         declaration::<ProjectCard>(&config),
         declaration::<GraphSnapshotJson>(&config),
         format!("export const SNAPSHOT_FORMAT_VERSION = {SNAPSHOT_FORMAT_VERSION};\n"),
+        format!(
+            "/** The first byte of a change, which no whole snapshot starts with. */\nexport const SNAPSHOT_CHANGE_VERSION = {SNAPSHOT_CHANGE_VERSION};\n"
+        ),
         format!("export const SNAPSHOT_BYTES_MAX = {SNAPSHOT_BYTES_MAX};\n"),
         kind_table("NODE_KINDS", "NodeKind", &NodeKind::ALL.map(NodeKind::as_str)),
         declaration::<SearchRequest>(&config),

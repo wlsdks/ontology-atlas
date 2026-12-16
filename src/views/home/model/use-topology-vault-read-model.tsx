@@ -6,6 +6,7 @@ import { useArrivingVaultIdentityScope, useLocalVault, useSummaryFreshness, useV
 import { useProjects } from "@/features/project-data-source";
 import { useAdaptiveRecentChanges, useArrivingOntologyInsight, useOntologyInsight, useVaultConceptFacts, useVaultDocDates, useVaultDocFileDates, useVaultValidationSummary } from "@/features/vault-ontology";
 import { getTauriVaultRootPath } from "@/shared/lib/vault-folder/native-vault/tauri-vault-runtime";
+import { createKeeper, keepEqualSet } from "@/shared/lib/identity/keep-if-equal";
 import { useToast } from "@/shared/ui";
 import { useTranslations } from "use-intl";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -96,10 +97,13 @@ export function useTopologyVaultReadModel({
       computeOntologyChangeset(changeBaseline, ontologyInsight?.nodes ?? [], ontologyInsight?.edges ?? []),
     [changeBaseline, ontologyInsight],
   );
-  const changedSlugs = ontologyChangeset.touchedNodeIds;
+  // Git answers after every save with new dates; a set naming the same concepts stays the same set.
+  const [keepChanged] = useState(() => createKeeper<ReadonlySet<string>>(keepEqualSet));
+  const [keepDusty] = useState(() => createKeeper<ReadonlySet<string>>(keepEqualSet));
+  const changedSlugs = useMemo(() => keepChanged(ontologyChangeset.touchedNodeIds), [keepChanged, ontologyChangeset]);
   const dustySlugs = useMemo(
-    () => deriveDustySlugs(ontologyInsight?.nodes ?? [], docFreshnessIndex, updatedAgoNowMs),
-    [ontologyInsight, docFreshnessIndex, updatedAgoNowMs],
+    () => keepDusty(deriveDustySlugs(ontologyInsight?.nodes ?? [], docFreshnessIndex, updatedAgoNowMs)),
+    [keepDusty, ontologyInsight, docFreshnessIndex, updatedAgoNowMs],
   );
   // A broken `kind` drops a node and a bad frontmatter line loses a field, so the map shows a
   // validation row.

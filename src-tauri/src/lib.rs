@@ -250,6 +250,7 @@ pub fn run() {
         .manage(acp::install::adapter::AdapterFetches::default())
         .manage(AcpSessions::default())
         .manage(open_vault::OpenVaults::default())
+        .manage(git::kept_dates::KeptDates::default())
         .manage(source_search::SourceSearches::default())
         // A reload never runs the stage's cleanup, so arming would outlive the drop area.
         .on_page_load(|webview, payload| {
@@ -550,6 +551,7 @@ pub fn run() {
             git::briefing::prs::cache::git_briefing_clear_saved_pulls,
             git::summary_freshness::summary_freshness,
             git::evidence::git_paths_last_change,
+            git::evidence::git_dates_since,
             git::evidence::text::git_evidence_text_pairs,
             git::recheck::git_recheck_state,
             git::recheck::git_recheck_diffs,

@@ -119,4 +119,52 @@ describe('derivationToInsight', () => {
     expect(after.edges).toEqual(before.edges);
     expect(after.edges[0]).toBe(before.edges[0]);
   });
+
+  describe('across saves of one folder', () => {
+    const doc = (slug: string, frontmatter: Record<string, unknown>): VaultDoc => ({
+      slug, path: `${slug}.md`, title: slug, tags: [], frontmatter, updatedAt: '', linksOut: [],
+    });
+    const docs = () => [
+      doc('projects/shop', { kind: 'project', domains: ['domains/orders'] }),
+      doc('domains/orders', { kind: 'domain' }),
+      doc('capabilities/checkout', { kind: 'capability', domain: 'orders', depends_on: ['capabilities/refund'] }),
+      doc('capabilities/refund', { kind: 'capability', domain: 'orders' }),
+    ];
+    const insightOf = (list: VaultDoc[]) => derivationToInsight(deriveOntologyFromVault({
+      version: '1', generatedAt: '', docs: list, backlinkSources: {}, tags: {}, tree: { name: 'vault', path: '', type: 'dir' },
+    }), 'en');
+
+    it('is the same insight when a save changed nothing a screen reads', () => {
+      const list = docs();
+      const before = insightOf(list);
+      const saved = list.slice();
+      saved[2] = { ...saved[2]!, updatedAt: '2026-12-16T00:00:00.000Z' };
+      expect(insightOf(saved)).toBe(before);
+    });
+
+    it('keeps every unchanged node and relation when one link is removed', () => {
+      const list = docs();
+      const before = insightOf(list);
+      const saved = list.slice();
+      saved[2] = doc('capabilities/checkout', { kind: 'capability', domain: 'orders' });
+      const after = insightOf(saved);
+      expect(after.nodes).toBe(before.nodes);
+      expect(after.edges).toHaveLength(before.edges.length - 1);
+      expect(after.edges.every((edge) => before.edges.includes(edge))).toBe(true);
+    });
+
+    it('carries a changed count, title or project out, and never another folder\'s lists', () => {
+      const list = docs();
+      const before = insightOf(list);
+      const renamed = list.slice();
+      renamed[3] = { ...renamed[3]!, title: 'Refund' };
+      expect(insightOf(renamed).nodes.map((node) => node.title)).toContain('Refund');
+      const grown = insightOf([...list, doc('capabilities/audit', { kind: 'capability' })]);
+      expect(grown.sourceConceptCount).toBe(before.sourceConceptCount! + 1);
+      const moved = list.slice();
+      moved[0] = doc('projects/shop', { kind: 'project' });
+      expect(insightOf(moved).nodes.find((node) => node.id === 'domain:orders')?.projectIds).toEqual([]);
+      expect(insightOf(docs()).nodes).not.toBe(before.nodes);
+    });
+  });
 });

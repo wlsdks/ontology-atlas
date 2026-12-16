@@ -492,3 +492,40 @@ export async function gitPathsLastChange(
     vaultPaths: [...vaultPaths],
   });
 }
+
+/** One dated path of `git_dates_since`. */
+export interface GitDatedRow extends GitPathLastChange {
+  /** A concept document, not a cited path: one name can be both, with two dates. */
+  document: boolean;
+  /**
+   * For a cited path, an opaque name of its version on disk. `null` when it was written within two
+   * seconds: compare its text again.
+   */
+  stamp: string | null;
+}
+
+/** Rust `DatesSince`. */
+export interface GitDatesSince {
+  /** Sent back with the next ask; `null` when these rows may not be kept. */
+  history: string | null;
+  /** History is not the one named, or moved while it was read: no rows, ask for everything again. */
+  reset: boolean;
+  rows: GitDatedRow[];
+}
+
+export interface GitDatesAsk {
+  /** The history the caller's rows were read under, or `null` when it holds none. */
+  history: string | null;
+  /** Paths the caller has no row for; Git is asked only about those. */
+  vaultPaths: readonly string[];
+  repoPaths: readonly string[];
+  /** Cited paths the caller has a row for: a row comes back only for one whose file changed on disk. */
+  seenRepoPaths: readonly { path: string; stamp: string | null }[];
+}
+
+/** What changed in the dates since an earlier answer. `null` without the bridge. */
+export async function gitDatesSince(vaultPath: string, ask: GitDatesAsk): Promise<GitDatesSince | null> {
+  const invoke = nativeInvoke();
+  if (!invoke) return null;
+  return invoke<GitDatesSince>('git_dates_since', { vaultPath, ...ask });
+}

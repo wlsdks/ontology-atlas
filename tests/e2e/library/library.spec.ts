@@ -608,14 +608,17 @@ test.describe("the Library pane", () => {
     await expect(page.getByTestId("library-index")).not.toHaveAttribute("data-index-folded", /.*/);
 
     /*
-     * 1 — The header's end is the doors and nothing else: the last door stops at the strip's inner
-     * edge, centred on the title's row, and the description lives in How to use.
+     * 1 — The header's end is the doors and nothing else: they stand in the toolbar row directly
+     * under the title, the last one stops at that row's inner edge, centred on it, and the
+     * description lives in How to use.
      */
+    await expect(page.locator("[data-page-title]")).toBeVisible();
     const headGeometry = await page.evaluate(() => {
       const header = document.querySelector('[data-testid="library-header"]')!;
       const tools = document.querySelector('[data-testid="library-strip-tools"]')!;
-      const strip = tools.closest("[data-page-header-row]")!;
-      const tab = document.querySelector('[data-page-title]')!.getBoundingClientRect();
+      const strip = tools.closest<HTMLElement>("[data-page-toolbar]")!;
+      const stripBox = strip.getBoundingClientRect();
+      const titleBar = document.querySelector("[data-page-title]")!.closest("[data-page-header-bar]")!.getBoundingClientRect();
       const controls = [...header.querySelectorAll("button")].filter((button) => button.getBoundingClientRect().width > 0);
       const last = controls[controls.length - 1]!.getBoundingClientRect();
       return {
@@ -623,13 +626,17 @@ test.describe("the Library pane", () => {
         unlabelled: controls.filter((button) => !(button.textContent ?? "").trim()).length,
         lastRight: last.right,
         lastCentre: last.y + last.height / 2,
-        tabCentre: tab.y + tab.height / 2,
-        stripInnerRight: strip.getBoundingClientRect().right - parseFloat(getComputedStyle(strip).paddingRight),
+        // The row's own box without its divider, which is what the doors are centred in.
+        stripCentre: stripBox.y + strip.clientHeight / 2,
+        stripTop: stripBox.top,
+        titleBarBottom: titleBar.bottom,
+        stripInnerRight: stripBox.right - parseFloat(getComputedStyle(strip).paddingRight),
       };
     });
     expect(headGeometry.inStrip, "the column's head is seated in the strip").toBe(true);
     expect(headGeometry.unlabelled, "every control at the header's end names itself").toBe(0);
-    expect(Math.abs(headGeometry.lastCentre - headGeometry.tabCentre), "the doors are centred on the title's row").toBeLessThanOrEqual(1);
+    expect(Math.abs(headGeometry.stripTop - headGeometry.titleBarBottom), "the doors' row stands directly under the title").toBeLessThanOrEqual(0.5);
+    expect(Math.abs(headGeometry.lastCentre - headGeometry.stripCentre), "the doors are centred on their row").toBeLessThanOrEqual(1);
     expect(Math.abs(headGeometry.lastRight - headGeometry.stripInnerRight), "the last door stops at the strip's inner edge").toBeLessThanOrEqual(0.5);
     await page.getByTestId("library-guide-open").click();
     await expect(page.getByTestId("library-guide-lede")).toContainText("kept byte for byte");

@@ -2,9 +2,14 @@
 //! its reader live in `name_match::wire`, so the app and every program that stands in for it
 //! read the same bytes (writer: `src/shared/lib/open-vault/encode-snapshot.ts`).
 
-pub(crate) use name_match::wire::{GraphSnapshot, NodeKind, SnapshotMessage};
+use std::sync::{Mutex, PoisonError};
+
+use name_match::wire;
+pub(crate) use name_match::wire::{ChangeHead, NodeKind, PreparedSnapshot, SNAPSHOT_BYTES_MAX};
 #[cfg(test)]
-pub(crate) use name_match::wire::{SNAPSHOT_BYTES_MAX, SNAPSHOT_FORMAT_VERSION};
+pub(crate) use name_match::wire::{
+    GraphSnapshot, SNAPSHOT_CHANGE_VERSION, SNAPSHOT_FORMAT_VERSION, SnapshotMessage,
+};
 
 use serde::{Deserialize, Deserializer};
 
@@ -33,7 +38,9 @@ pub(crate) mod typescript {
 
     use name_match::SearchProject;
 
-    use super::{GraphSnapshot, NodeKind};
+    use name_match::wire::GraphSnapshot;
+
+    use super::NodeKind;
 
     /// A concept's kind; in a snapshot one byte, its position in [`NodeKind::ALL`] (TypeScript:
     /// `NODE_KINDS`). `Other` is a kind the vault format does not name; `Unknown` a concept a relation
@@ -152,20 +159,47 @@ pub(crate) mod typescript {
     }
 }
 
-/// Reads a snapshot body in one pass, O(bytes), refusing a body over `SNAPSHOT_BYTES_MAX` before
-/// reading it and never reserving memory for a count the body does not carry.
-pub(crate) fn decode_snapshot(body: &[u8]) -> Result<SnapshotMessage, OpenVaultError> {
-    name_match::wire::decode_snapshot(body).map_err(|_| OpenVaultError::SnapshotMalformed)
+/// Held while a body is read and its names prepared, so two bodies never take their memory at once.
+static PREPARING: Mutex<()> = Mutex::new(());
+
+/// A whole body's open id and its names, each prepared once: O(bytes), refusing a body over
+/// `SNAPSHOT_BYTES_MAX` before reading it and never reserving memory for a count it does not carry.
+pub(crate) fn prepare(body: &[u8]) -> Result<(u32, PreparedSnapshot), OpenVaultError> {
+    let _one_at_a_time = PREPARING.lock().unwrap_or_else(PoisonError::into_inner);
+    let message = decode_snapshot(body)?;
+    Ok((message.open_id, PreparedSnapshot::new(&message.snapshot)))
+}
+
+/// The revision a change makes of `base`, which stays as it is: O(bytes), and O(rows) pointers.
+pub(crate) fn changed(
+    base: &PreparedSnapshot,
+    body: &[u8],
+) -> Result<PreparedSnapshot, OpenVaultError> {
+    let _one_at_a_time = PREPARING.lock().unwrap_or_else(PoisonError::into_inner);
+    base.changed(body)
+        .map_err(|_| OpenVaultError::SnapshotMalformed)
+}
+
+/// The revision `body` changes, or `None` for a whole body.
+pub(crate) fn change_head(body: &[u8]) -> Result<Option<ChangeHead>, OpenVaultError> {
+    wire::change_head(body).map_err(|_| OpenVaultError::SnapshotMalformed)
+}
+
+/// Reads a whole body in one pass, O(bytes).
+pub(crate) fn decode_snapshot(body: &[u8]) -> Result<wire::SnapshotMessage, OpenVaultError> {
+    wire::decode_snapshot(body).map_err(|_| OpenVaultError::SnapshotMalformed)
 }
 
 #[cfg(test)]
 mod tests {
     use super::typescript::{GraphSnapshotJson, NodeKindName};
     use super::{
-        GraphSnapshot, KindByName, NodeKind, SNAPSHOT_BYTES_MAX, SNAPSHOT_FORMAT_VERSION,
-        decode_snapshot,
+        GraphSnapshot, KindByName, NodeKind, PreparedSnapshot, SNAPSHOT_BYTES_MAX,
+        SNAPSHOT_FORMAT_VERSION, change_head, changed, decode_snapshot, prepare,
     };
     use crate::open_vault::protocol::OpenVaultError;
+    use name_match::SearchFilter;
+    use name_match::wire::{Ask, NameList, answer};
 
     /// The one fixture both sides read: the TypeScript writer must produce `bytesHex` from
     /// `snapshot`, and this reader must turn `bytesHex` back into `snapshot`.
@@ -174,6 +208,15 @@ mod tests {
     struct Fixture {
         open_id: u32,
         snapshot: GraphSnapshotJson,
+        bytes_hex: String,
+        change: FixtureChange,
+    }
+
+    /// The fixture's change of its snapshot, and the snapshot it makes.
+    #[derive(serde::Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    struct FixtureChange {
+        after: GraphSnapshotJson,
         bytes_hex: String,
     }
 
@@ -227,6 +270,67 @@ mod tests {
                 .iter()
                 .any(|project| project.updated_at_ms.is_none())
         );
+    }
+
+    /// The change `encode-snapshot-change.ts` writes makes the same names a whole snapshot would.
+    #[test]
+    fn reads_the_change_the_webview_writes() {
+        let fixture = fixture();
+        let (open_id, base) = prepare(&bytes(&fixture.bytes_hex)).unwrap();
+        let body = bytes(&fixture.change.bytes_hex);
+        let head = change_head(&body).unwrap().unwrap();
+        assert_eq!((head.open_id, head.base_revision), (open_id, 1));
+        let next = changed(&base, &body).unwrap();
+        let whole = PreparedSnapshot::new(&GraphSnapshot::from(fixture.change.after));
+        let mut matched = 0;
+        for query in [
+            "",
+            "ledger",
+            "\u{cc3e}",
+            "caf\u{e9}",
+            "search",
+            "x",
+            "food",
+            "settlement",
+        ] {
+            let mut asks = vec![
+                Ask::Search {
+                    query: query.into(),
+                    filter: SearchFilter {
+                        project_ids: ["caf\u{e9}".to_string()].into(),
+                        ..SearchFilter::default()
+                    },
+                    limit: 9,
+                },
+                Ask::Search {
+                    query: query.into(),
+                    filter: SearchFilter::default(),
+                    limit: 9,
+                },
+                Ask::Projects {
+                    query: query.into(),
+                    is_hub: None,
+                    limit: 9,
+                },
+            ];
+            for list in [NameList::Concepts, NameList::Documents] {
+                asks.push(Ask::NameFilter {
+                    list,
+                    query: query.into(),
+                });
+                asks.push(Ask::SimilarTitle {
+                    list,
+                    title: query.into(),
+                    kind: NodeKind::Element,
+                });
+            }
+            for ask in asks {
+                let found = answer(&next, &ask, || false).unwrap();
+                matched += usize::from(format!("{found:?}").contains("score"));
+                assert_eq!(found, answer(&whole, &ask, || false).unwrap(), "{ask:?}");
+            }
+        }
+        assert!(matched > 10, "only {matched} questions matched anything");
     }
 
     #[test]

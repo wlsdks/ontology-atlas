@@ -1,7 +1,7 @@
 import type { DomeNodeFrame } from "../../model/dome-view/runtime";
 import type { EvidenceLight } from "../../render/dome-view/dome-light";
 import { createStrataLodChords } from "../../model/dome-view/strata/strata-lod";
-import type { PlacedRelationCaption } from "../../render/relation-captions";
+import type { DrawnRelationCaption } from "../../render/relation-captions";
 import type { TopologyWorld } from "../world/topology-world";
 
 // State that several pass modules reassign; an imported `let` cannot be reassigned.
@@ -20,7 +20,7 @@ export const passState = {
     maxX: number;
     maxY: number;
   }[],
-  drawnRelationCaptions: [] as PlacedRelationCaption[],
+  drawnRelationCaptions: [] as readonly DrawnRelationCaption[],
   mapCometsOn: true,
   drawnSkyTimeMs: 0,
 };
@@ -81,7 +81,7 @@ export function setMapComets(on: boolean): void {
   passState.mapCometsOn = on;
 }
 
-export function lastDrawnRelationCaptions(): readonly PlacedRelationCaption[] { return passState.drawnRelationCaptions; }
+export function lastDrawnRelationCaptions(): readonly DrawnRelationCaption[] { return passState.drawnRelationCaptions; }
 
 export function lastDrawnSkyTimeMs(): number {
   return passState.drawnSkyTimeMs;

@@ -13,28 +13,6 @@ export {
   printWindowDiagnostics,
 } from "./window-accessibility.mjs";
 
-export function captureRegion(target, outPath) {
-  const bounds = target.bounds;
-  const x = Number(bounds?.X);
-  const y = Number(bounds?.Y);
-  const width = Number(bounds?.Width);
-  const height = Number(bounds?.Height);
-  if (![x, y, width, height].every(Number.isFinite) || width <= 0 || height <= 0) {
-    return null;
-  }
-
-  return spawnSync(
-    "screencapture",
-    ["-x", "-R", `${Math.round(x)},${Math.round(y)},${Math.round(width)},${Math.round(height)}`, outPath],
-    {
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "pipe"],
-      timeout: 5000,
-    },
-  );
-}
-
-
 export function buildImageVisualStatsSwift(imagePath) {
   const pathLiteral = JSON.stringify(imagePath);
   return `
@@ -149,6 +127,10 @@ export function visualEvidenceFailure(outPath, exists, stats) {
 }
 
 
+/**
+ * One window, by its id, and nothing else. A region or the whole display may show whatever the
+ * person has open, so a window that cannot be captured leaves no picture.
+ */
 export function captureWindow(target, { keepPath = null } = {}) {
   const outPath = keepPath ?? path.join(
     "/tmp",
@@ -159,26 +141,14 @@ export function captureWindow(target, { keepPath = null } = {}) {
     fs.rmSync(keepPath, { force: true });
   }
   try {
-    let method = "window-id";
-    let result = spawnSync("screencapture", ["-x", "-l", String(target.id), outPath], {
+    const method = "window-id";
+    const result = spawnSync("screencapture", ["-x", "-l", String(target.id), outPath], {
       encoding: "utf8",
       stdio: ["ignore", "pipe", "pipe"],
       timeout: 5000,
     });
-    let exists = fs.existsSync(outPath);
-    let stats = exists ? fs.statSync(outPath) : null;
-    const windowIdError = result.stderr.trim();
-
-    if (!(result.status === 0 && exists && stats && stats.size > 0)) {
-      fs.rmSync(outPath, { force: true });
-      const regionResult = captureRegion(target, outPath);
-      if (regionResult) {
-        method = "bounds-region";
-        result = regionResult;
-        exists = fs.existsSync(outPath);
-        stats = exists ? fs.statSync(outPath) : null;
-      }
-    }
+    const exists = fs.existsSync(outPath);
+    const stats = exists ? fs.statSync(outPath) : null;
 
     const visualFailure = result.status === 0
       ? visualEvidenceFailure(outPath, exists, stats)
@@ -190,7 +160,7 @@ export function captureWindow(target, { keepPath = null } = {}) {
       ok,
       method,
       status: result.status,
-      stderr: [windowIdError ? `window-id: ${windowIdError}` : null, result.stderr.trim() ? `${method}: ${result.stderr.trim()}` : null, visualFailure ? `${method}: ${visualFailure}` : null]
+      stderr: [result.stderr.trim() ? `${method}: ${result.stderr.trim()}` : null, visualFailure ? `${method}: ${visualFailure}` : null]
         .filter(Boolean)
         .join("; "),
       bytes: stats?.size ?? 0,
@@ -203,43 +173,6 @@ export function captureWindow(target, { keepPath = null } = {}) {
       fs.rmSync(outPath, { force: true });
     }
   }
-}
-
-
-export function captureScreenEvidence(outPath) {
-  fs.mkdirSync(path.dirname(outPath), { recursive: true });
-  fs.rmSync(outPath, { force: true });
-  const result = spawnSync("screencapture", ["-x", outPath], {
-    encoding: "utf8",
-    stdio: ["ignore", "pipe", "pipe"],
-    timeout: 5000,
-  });
-  const exists = fs.existsSync(outPath);
-  const stats = exists ? fs.statSync(outPath) : null;
-  const visualFailure = result.status === 0
-    ? visualEvidenceFailure(outPath, exists, stats)
-    : null;
-  const ok = result.status === 0 && exists && stats && stats.size > 0 && !visualFailure;
-  return {
-    id: null,
-    ownerPid: null,
-    ownerName: "desktop",
-    name: "full screen",
-    bounds: null,
-    alpha: null,
-    sharingState: null,
-    storeType: null,
-    memoryUsage: null,
-    ok,
-    method: "full-screen",
-    status: result.status,
-    stderr: [
-      result.stderr.trim() ? `full-screen: ${result.stderr.trim()}` : null,
-      visualFailure ? `full-screen: ${visualFailure}` : null,
-    ].filter(Boolean).join("; "),
-    bytes: stats?.size ?? 0,
-    artifactPath: ok ? outPath : null,
-  };
 }
 
 
@@ -326,7 +259,7 @@ export function visualEvidenceBlockerHint(blocker) {
     return {
       summary: "screencapture failed for the matching CoreGraphics window.",
       nextActions: [
-        "Inspect captureRows stderr for the failing window-id or bounds-region method.",
+        "Inspect captureRows stderr for the failing window-id capture.",
         "Rerun with --print-window-diagnostics when capturable-window proof is required.",
       ],
     };
@@ -485,27 +418,13 @@ export function tryCaptureWindowEvidence({
     });
   }
   fs.rmSync(windowScreenshotPath, { force: true });
-  const fallbackRow = captureScreenEvidence(windowScreenshotPath);
-  const allRows = [...rows, fallbackRow];
-  if (fallbackRow.ok && fallbackRow.artifactPath) {
-    console.log(
-      `[desktop-app-verify:visual-evidence] saved ${path.resolve(fallbackRow.artifactPath)} (${fallbackRow.bytes} bytes, ${fallbackRow.method} fallback)`,
-    );
-    return normalizeVisualEvidenceReference({
-      screenshotPath: fallbackRow.artifactPath,
-      screenshotStatus: "saved",
-      bytes: fallbackRow.bytes,
-      method: fallbackRow.method,
-    });
-  }
-  fs.rmSync(windowScreenshotPath, { force: true });
   const diagnostics = collectWindowDiagnostics({
     executablePath,
     windows,
-    captureRows: allRows,
+    captureRows: rows,
     allowAccessibilityFailure: true,
   });
-  const blocker = classifyVisualEvidenceBlocker({ activation, captureRows: allRows });
+  const blocker = classifyVisualEvidenceBlocker({ activation, captureRows: rows });
   const blockerHint = visualEvidenceBlockerHint(blocker);
   const diagnosticsPath = `${windowScreenshotPath}.diagnostics.json`;
   fs.mkdirSync(path.dirname(diagnosticsPath), { recursive: true });

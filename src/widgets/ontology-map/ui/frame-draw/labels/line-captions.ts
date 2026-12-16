@@ -5,9 +5,10 @@ import type { DialFrameResult, DialModel } from "../../../dial/dial-shapes";
 import { eachDrawnExitTag, lastFocusLines, lastProjectDiscs, type DrawnFocusLine } from "../../../flat-graph/frame";
 import { measureLabelWidth } from "../../../render/labels";
 import { captionNormal, placeRelationCaptions, relationCaptionText, type CaptionReservation, type RelationCaption } from "../../../render/relation-captions";
-import type { WorldEdge } from "../../world/topology-world";
+import type { TopologyWorld, WorldEdge } from "../../world/topology-world";
 import { passState } from "../frame-state";
 import type { FrameInputs } from "../frame-begin";
+import { CaptionMemory } from "./caption-memory";
 import { CAPTION_HEIGHT_PX, drawRelationCaptions } from "./paint-captions";
 
 /** One captioned relation a focus line stands for: its edge, its words, and whether it runs from the line's `from` end. */
@@ -29,6 +30,8 @@ const indexes = new WeakMap<ReadonlyMap<string, string>, CaptionIndex>();
 const NO_EDGES: readonly WorldEdge[] = [];
 /** A caption stands at its line's middle, so it shows once the line is drawn that far. */
 const CAPTION_REACH = 0.5;
+/** A caption slides along its line only once that line is drawn whole, so none stands past a growing end. */
+const SLIDE_REACH = 1;
 /** A line touching the focus, as the classic captions rank one. */
 const FOCUS_PRIORITY = 4;
 /** The relation a domain line counts. */
@@ -91,9 +94,10 @@ const claims = new Map<string, Claim>();
 let stamp = 0;
 
 /**
- * One caption per captioned relation touching `focusId` on the drawn focus lines, at its line's middle,
- * its arrow the way its own edge runs. An edge two lines stand for, as while a selection moves, is
- * captioned once, on the line drawn furthest. O(lines + their relations).
+ * One caption per captioned relation touching `focusId` on the drawn focus lines, for its line's middle
+ * or, where that is taken, a clear place along the line, its arrow the way its own edge runs. An edge two
+ * lines stand for, as while a selection moves, is captioned once, on the line drawn furthest.
+ * O(lines + their relations).
  */
 export function focusLineCaptions(lines: readonly DrawnFocusLine[], focusId: string, relationsOf: (lineKey: string) => readonly LineRelation[]): RelationCaption[] {
   stamp += 1;
@@ -113,6 +117,8 @@ export function focusLineCaptions(lines: readonly DrawnFocusLine[], focusId: str
       const caption: RelationCaption = {
         edgeId: edge.id!, text: relationCaptionText(relation.label, source, target, relation.directional),
         x: (a.x + 2 * c.x + b.x) / 4, y: (a.y + 2 * c.y + b.y) / 4, priority: FOCUS_PRIORITY, normal: captionNormal(source, target),
+        // From source to target whichever way the line was drawn, so a seat means one place on both.
+        line: { a: source, c, b: target }, slides: line.reach >= SLIDE_REACH,
       };
       if (claim.stamp === stamp) out[claim.index] = caption;
       else {
@@ -150,20 +156,31 @@ function drawnReservations(marks: DialFrameMarks): readonly CaptionReservation[]
   return reservations;
 }
 
+/** What each world's captions drew the frame before. */
+const memories = new WeakMap<TopologyWorld, CaptionMemory>();
+
 /**
  * While the dock names relations, the Flat frame captions its own focus lines, off its marks, names and
- * tags and inside the free map, the way the classic passes caption their edges.
+ * tags and inside the free map. Each holds its seat from frame to frame, and the map keeps drawing while
+ * one fades.
  */
 export function paintFocusLineCaptions(frame: FrameInputs, result: DialFrameResult, model: Pick<DialModel, "domainOf">): void {
+  let memory = memories.get(frame.world);
+  if (!memory) memories.set(frame.world, (memory = new CaptionMemory()));
+  memory.beginFrame();
   const captions = frame.relationCaptions;
   const focusId = frame.focusedNodeId;
   if (!captions || captions.size === 0 || focusId === null) return;
   const edges = frame.world.edges;
   const candidates = focusLineCaptions(lastFocusLines(), focusId, (key) => lineRelations(key, edges, captions, model.domainOf));
   if (candidates.length === 0) return;
+  for (const caption of candidates) caption.held = memory.seatOf(caption.edgeId);
   const insets = frame.panelInsets ?? { left: 0, right: 0 };
   const safe = { left: insets.left, right: frame.viewportWidth - insets.right, top: frame.tokens.safeInsetTop, bottom: frame.viewportHeight - frame.tokens.safeInsetBottom };
   const ctx = frame.ctx;
-  passState.drawnRelationCaptions = placeRelationCaptions(candidates, drawnReservations(result.marks as DialFrameMarks), safe, (text) => measureLabelWidth(ctx, "capability", text, 1), CAPTION_HEIGHT_PX);
+  const placed = placeRelationCaptions(candidates, drawnReservations(result.marks as DialFrameMarks), safe, (text) => measureLabelWidth(ctx, "capability", text, 1), CAPTION_HEIGHT_PX, { fades: !frame.reducedMotion });
+  const drawn = memory.step(placed, frame.now, frame.reducedMotion);
+  if (drawn.moving) result.branchMembersAnimating = true;
+  passState.drawnRelationCaptions = drawn.captions;
   drawRelationCaptions(ctx, passState.drawnRelationCaptions, frame.tokens);
 }
