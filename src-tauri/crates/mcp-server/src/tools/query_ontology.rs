@@ -1,7 +1,10 @@
 //! `query_ontology`: one question put to the compiled graph. The arguments are read here once, in
 //! the order and with the sentences the script server uses, into the `QueryRequest` the operations
 //! answer from (`ontology_graph::run_query`). An operation or an argument the server retired is
-//! refused first, by `retired_arguments`, with what replaced it.
+//! refused first, by `retired_arguments`, with what replaced it. The operations that list many
+//! nodes and edges are written by `reply_shape`: each node once, within a byte budget.
+
+mod reply_shape;
 
 use ontology_graph::{
     Direction, NodeSort, Operation, QueryError, QueryRequest, RELATION_TYPE_VALUES,
@@ -383,5 +386,5 @@ pub fn call(context: &CallContext<'_>, arguments: &Arguments) -> Result<ToolOutp
         let attachment = agent_brief_meaning(context, &meaning, &slug, brief.readiness_status())?;
         brief.attach_project_meaning(attachment);
     }
-    ToolOutput::json(&answer)
+    reply_shape::shaped_answer(&answer, request.operation.name(), arguments)
 }
