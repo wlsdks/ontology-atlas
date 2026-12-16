@@ -5,7 +5,7 @@
 //! `__test_write` is the test build's one write tool. It writes `<slug>.md` through the same
 //! permit a real tool receives, so what these tests show holds for every write tool.
 
-#![allow(
+#![expect(
     clippy::disallowed_methods,
     clippy::disallowed_types,
     reason = "these tests start the program and read and plant the files a write leaves"
@@ -16,7 +16,7 @@ mod support;
 use std::time::Duration;
 
 use serde_json::Value;
-use support::{call, ping, request, Live, INITIALIZED};
+use support::{INITIALIZED, Live, call, ping, request};
 
 const WAIT: Duration = Duration::from_secs(10);
 const SILENCE: Duration = Duration::from_millis(400);
@@ -30,7 +30,9 @@ fn initialize(capabilities: &str) -> String {
     request(
         1,
         "initialize",
-        &format!("{{\"protocolVersion\":\"2025-06-18\",\"capabilities\":{capabilities},\"clientInfo\":{{\"name\":\"checkpoint-test\",\"version\":\"1\"}}}}"),
+        &format!(
+            "{{\"protocolVersion\":\"2025-06-18\",\"capabilities\":{capabilities},\"clientInfo\":{{\"name\":\"checkpoint-test\",\"version\":\"1\"}}}}"
+        ),
     )
 }
 
@@ -275,9 +277,11 @@ fn a_file_reserved_for_a_person_is_not_rewritten_and_leaves_no_audit_line() {
     let answer = client.next();
     assert!(failed(&answer));
     assert!(text_of(&answer).starts_with("Refused: a carries review_state: human_decides"));
-    assert!(client
-        .file("a.md")
-        .is_some_and(|text| text.contains("Body")));
+    assert!(
+        client
+            .file("a.md")
+            .is_some_and(|text| text.contains("Body"))
+    );
     assert_eq!(client.file(".ontology-atlas/activity.jsonl"), None);
 }
 
@@ -335,9 +339,11 @@ fn a_link_retargeted_while_the_question_is_open_leaves_the_file_it_now_leads_to_
     let journal_now = std::fs::read_to_string(&journal).expect("journal");
     assert!(journal_now.contains("A private entry."), "{journal_now}");
     assert!(!outside.join("journal.md.pre-absorb.bak").exists());
-    assert!(std::fs::read_to_string(&rules)
-        .expect("rules")
-        .contains("Use tabs."));
+    assert!(
+        std::fs::read_to_string(&rules)
+            .expect("rules")
+            .contains("Use tabs.")
+    );
 }
 
 #[test]

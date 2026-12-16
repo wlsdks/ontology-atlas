@@ -27,6 +27,7 @@ const FIRST_WORDS_SOURCE = readFileSync(
 /** Paths that could lead to a transmission — touching any one makes the chips not free. */
 const FORBIDDEN_IMPORTS = [
   'tauri-llm',
+  'tauri-agent-turn',
   'tauri-secrets',
   './agent-loop',
   './providers',

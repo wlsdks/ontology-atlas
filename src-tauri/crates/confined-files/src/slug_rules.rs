@@ -49,9 +49,7 @@ pub enum UnwritableReason {
     /// A segment with a colon, which on Windows names a data stream of another file (`a.md:x`)
     /// or a drive. Only refused on Windows, where it can change the bytes of a file the slug
     /// does not name.
-    #[error(
-        "the segment {segment:?} has a colon, which on Windows names a data stream or a drive"
-    )]
+    #[error("the segment {segment:?} has a colon, which on Windows names a data stream or a drive")]
     ColonInSegment { segment: String },
     /// A segment Windows opens as a device (`CON`, `NUL`, `COM1`, with or without an extension)
     /// and not as a file. Refused on every system for a file a write creates, so a vault that
@@ -68,7 +66,9 @@ pub enum UnwritableReason {
     VaultReadme,
     /// A file under `organization/` or `deliverables/`, in any letter case: an organization
     /// folder's document, which is not a concept and which only the app writes, after judging it.
-    #[error("the slug names a file under organization/ or deliverables/, which hold organization documents")]
+    #[error(
+        "the slug names a file under organization/ or deliverables/, which hold organization documents"
+    )]
     OrganizationDocument,
 }
 
@@ -146,12 +146,12 @@ pub fn unwritable_slug_reason(slug: &str) -> Option<UnwritableReason> {
             segment: (*segment).to_string(),
         });
     }
-    if cfg!(windows) {
-        if let Some(segment) = segments.iter().find(|segment| segment.contains(':')) {
-            return Some(UnwritableReason::ColonInSegment {
-                segment: (*segment).to_string(),
-            });
-        }
+    if cfg!(windows)
+        && let Some(segment) = segments.iter().find(|segment| segment.contains(':'))
+    {
+        return Some(UnwritableReason::ColonInSegment {
+            segment: (*segment).to_string(),
+        });
     }
     let last = segments.last().copied().unwrap_or("");
     let stem = nfkc_lowercase(last);

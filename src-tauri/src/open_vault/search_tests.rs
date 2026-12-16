@@ -4,16 +4,16 @@ use std::sync::Arc;
 use serde::Deserialize;
 
 use super::{
-    answer_rank_projects, filter_names, prepared_of, read_project_request, search_snapshot,
-    similar_title, NameFilterList, NameFilterRequest, ProjectSource, RankProjectsReply,
-    SearchField, SearchRequest, SimilarTitleRequest, NAME_QUERY_BYTES_MAX, PROJECT_CARDS_MAX,
-    PROJECT_REQUEST_BYTES_MAX, SEARCH_LIMIT_MAX,
-};
-use crate::open_vault::protocol::{OpenVaultError, OpenVaultIdentity, RequestKind, RequestStamp};
-use crate::open_vault::snapshot::{
-    decode_snapshot, GraphSnapshot, KindByName, NodeKind, SnapshotMessage,
+    NAME_QUERY_BYTES_MAX, NameFilterList, NameFilterRequest, PROJECT_CARDS_MAX,
+    PROJECT_REQUEST_BYTES_MAX, ProjectSource, RankProjectsReply, SEARCH_LIMIT_MAX, SearchField,
+    SearchRequest, SimilarTitleRequest, answer_rank_projects, filter_names, prepared_of,
+    read_project_request, search_snapshot, similar_title,
 };
 use crate::open_vault::OpenVaults;
+use crate::open_vault::protocol::{OpenVaultError, OpenVaultIdentity, RequestKind, RequestStamp};
+use crate::open_vault::snapshot::{
+    GraphSnapshot, KindByName, NodeKind, SnapshotMessage, decode_snapshot,
+};
 
 /// A node as id, kind, names, summary and project positions.
 type PlannedNode<'a> = (&'a str, NodeKind, &'a [&'a str], &'a str, &'a [u32]);

@@ -4,7 +4,7 @@
 use std::collections::{BTreeSet, HashMap};
 
 use confined_files::SourceFiles;
-use source_scan::{scan_imports, ImportScanOptions, ImportUsage, SourceRole};
+use source_scan::{ImportScanOptions, ImportUsage, SourceRole, scan_imports};
 
 use crate::unit_collection::Collection;
 

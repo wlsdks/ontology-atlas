@@ -9,13 +9,13 @@
 
 use answer_format::whitespace::trim;
 use confined_files::{AbsorbedFile, AbsorbedFileRefusal, AbsorbedPlace, PlanEntry, Reservations};
-use document_absorption::{plan_absorption, slim_pointer, AbsorptionPlan, Action};
+use document_absorption::{AbsorptionPlan, Action, plan_absorption, slim_pointer};
 use serde::Serialize;
-use vault_edit::{check_node_identity, new_file, new_node_fields, NewNode, NodeUids, Setting};
+use vault_edit::{NewNode, NodeUids, Setting, check_node_identity, new_file, new_node_fields};
 
 use super::answer_fields::Answer;
 use super::concept_effect::effect;
-use super::node_identity::{created_by, identity_refusal, SessionUids};
+use super::node_identity::{SessionUids, created_by, identity_refusal};
 use super::slug_refusal::slug_refusal;
 use super::vault_view::VaultView;
 use super::write_aftermath::{counts_after, post_write_maintenance};

@@ -382,3 +382,6 @@ words). Reading the session files is the one-way part, under `d55c209e`; removin
   task, new session" proposal; its folder and file rules, numbers-only fields and noise band (taken
   per session) are reused there; loaded at start, cache misses, model and effort, and money are
   its Later 2. This text stays as the record of the measurements behind `d55c209e`.
+- 2026-12-15: the `harnessTokens` catalogue entries (`messages/<locale>/harnessTokens.json`) were
+  removed because nothing read them; re-add them with the screen that reads them. The English stays
+  in this spec's copy table, plural forms shortened; all four locales are in Git at `2e3d503d9a`.

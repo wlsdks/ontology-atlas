@@ -2,9 +2,9 @@
 //! that keep two nodes from claiming one.
 
 use answer_format::collation::compare_text;
-use vault_document::frontmatter::Value;
-use vault_document::schema::{inspect_merged_uids, node_uid_issue, MergedUids};
 use vault_document::LoadedDocument;
+use vault_document::frontmatter::Value;
+use vault_document::schema::{MergedUids, inspect_merged_uids, node_uid_issue};
 
 use crate::node_fields::{FieldPatch, NodeFields};
 use crate::setting::Setting;
@@ -20,14 +20,18 @@ pub trait NodeUids: Send + Sync {
 pub enum IdentityRefusal {
     #[error("`uid:` is immutable. Rename or reclassify the node without changing its UID.")]
     Immutable,
-    #[error("`merged_uids:` is merge_concepts-owned identity history and cannot be edited by a generic patch.")]
+    #[error(
+        "`merged_uids:` is merge_concepts-owned identity history and cannot be edited by a generic patch."
+    )]
     MergeOwned,
     /// A `uid:` or `merged_uids:` that is not the shape the format has.
     #[error("{0}")]
     Malformed(&'static str),
     #[error("`merged_uids:` must be a deduplicated, ascending canonical UUIDv4 set.")]
     NotCanonical,
-    #[error("UID collision: {uid} already belongs to \"{slug}\". Create a new node with a fresh UID, or use merge_concepts to absorb an existing identity.")]
+    #[error(
+        "UID collision: {uid} already belongs to \"{slug}\". Create a new node with a fresh UID, or use merge_concepts to absorb an existing identity."
+    )]
     Collision { uid: String, slug: String },
     #[error("Both merge_concepts nodes must have valid lowercase UUIDv4 identities.")]
     MergeNeedsIdentities,

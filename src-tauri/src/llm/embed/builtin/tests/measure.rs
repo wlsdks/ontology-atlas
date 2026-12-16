@@ -5,9 +5,9 @@
 use super::super::client::{self, BuiltinModel, Launch, Spawned, WorkerState};
 use super::super::download::file_matches;
 use super::super::fetch::{Fetch, Head, Sink};
-use super::super::infer::{self, groups, Encoder, Runtime};
+use super::super::infer::{self, Encoder, Runtime, groups};
 use super::super::pins;
-use super::super::worker::{serve, Model, Models, StoreModels, WORKER_IDLE};
+use super::super::worker::{Model, Models, StoreModels, WORKER_IDLE, serve};
 use super::process::harness_child;
 use super::*;
 use candle_nn::VarBuilder;

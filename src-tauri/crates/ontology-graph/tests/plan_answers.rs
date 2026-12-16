@@ -5,7 +5,7 @@
 mod support;
 
 use ontology_graph::{
-    compile, run_query, CompiledGraph, Direction, Operation, QueryError, QueryRequest,
+    CompiledGraph, Direction, Operation, QueryError, QueryRequest, compile, run_query,
 };
 use serde_json::Value;
 use support::{node, plant};

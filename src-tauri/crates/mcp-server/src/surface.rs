@@ -287,10 +287,12 @@ mod tests {
             read_only: true,
             ..Modes::FULL
         };
-        assert!(surface()
-            .tools_for_list(&read_only)
-            .iter()
-            .all(|tool| tool.read_only));
+        assert!(
+            surface()
+                .tools_for_list(&read_only)
+                .iter()
+                .all(|tool| tool.read_only)
+        );
         let construction = Modes {
             profile: ToolProfile::Construction,
             ..Modes::FULL
@@ -319,13 +321,15 @@ mod tests {
             .filter(|line| line.starts_with('{'))
             .collect();
         assert_eq!(advertised.len(), 24 + 6);
-        assert!(json.contains(
-            advertised
-                .first()
-                .copied()
-                .unwrap_or_default()
-                .trim_end_matches(',')
-        ));
+        assert!(
+            json.contains(
+                advertised
+                    .first()
+                    .copied()
+                    .unwrap_or_default()
+                    .trim_end_matches(',')
+            )
+        );
     }
 
     #[test]
@@ -340,13 +344,17 @@ mod tests {
         let tool = surface().tool("list_concepts").expect("registered");
         assert_eq!(
             tool.argument_names,
-            ["kind", "domain", "since", "offset", "mentions", "filter", "summary", "limit"]
+            [
+                "kind", "domain", "since", "offset", "mentions", "filter", "summary", "limit"
+            ]
         );
-        assert!(surface()
-            .tool("list_kinds")
-            .expect("registered")
-            .argument_names
-            .is_empty());
+        assert!(
+            surface()
+                .tool("list_kinds")
+                .expect("registered")
+                .argument_names
+                .is_empty()
+        );
     }
 
     /// A repair sentence is what an agent does next, so a tool it names must answer. A word that is

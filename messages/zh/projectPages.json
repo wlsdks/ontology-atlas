@@ -107,7 +107,6 @@
     "inspectorDoc": "文档 {ago}",
     "inspectorCode": "代码 {ago}",
     "inspectorClose": "关闭",
-    "driftRowLabel": "{name}：文档 {doc}，代码 {code}",
     "driftUnknown": "未知",
     "driftGone": "文件已不在",
     "emptyAskAgent": "让智能体构建地图",

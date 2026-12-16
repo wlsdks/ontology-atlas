@@ -271,16 +271,17 @@ fn headings_of(text: &str, levels: &[usize]) -> Vec<Heading> {
                 });
             }
         }
-        if index < 10 && levels.contains(&1) {
-            if let Some(found) = FRONT_TITLE.captures(line) {
-                let title =
-                    answer_format::whitespace::trim(found.get(1).map_or("", |rest| rest.as_str()));
-                rows.push(Heading {
-                    text: clean_heading(&QUOTES.replace_all(title, "")),
-                    line: index + 1,
-                    level: 1,
-                });
-            }
+        if index < 10
+            && levels.contains(&1)
+            && let Some(found) = FRONT_TITLE.captures(line)
+        {
+            let title =
+                answer_format::whitespace::trim(found.get(1).map_or("", |rest| rest.as_str()));
+            rows.push(Heading {
+                text: clean_heading(&QUOTES.replace_all(title, "")),
+                line: index + 1,
+                level: 1,
+            });
         }
     }
     rows.into_iter()

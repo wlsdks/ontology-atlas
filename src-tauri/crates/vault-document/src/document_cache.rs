@@ -18,12 +18,12 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use confined_files::{
-    now_nanoseconds, ConfinedPath, FileSnapshot, FileStamp, MarkdownListing, StableReadError,
-    VaultRoot,
+    ConfinedPath, FileSnapshot, FileStamp, MarkdownListing, StableReadError, VaultRoot,
+    now_nanoseconds,
 };
 
 use crate::loaded_document::{FileReadError, LoadedDocument};
-use crate::reader_threads::{read_on_reader_threads, Reading};
+use crate::reader_threads::{Reading, read_on_reader_threads};
 
 struct Entry {
     stamp: FileStamp,

@@ -237,6 +237,34 @@ describe('a round the folder switched on, on a Mac that never allowed it', () =>
   });
 });
 
+describe('the app-wide clock at rest', () => {
+  it('hands every screen the same value across ten idle ticks, so none of them re-renders', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+    try {
+      h.store = createMemoryRoundStore(JSON.stringify({ v: 1, rounds: [review('later', 'Tidy the map')] }));
+      h.runtimes = [];
+      let renders = 0;
+      const { result, rerender } = renderHook(() => {
+        renders += 1;
+        return useRoundsRunner();
+      }, { wrapper });
+      await act(() => vi.advanceTimersByTimeAsync(2_100));
+      await flush();
+      const settled = result.current;
+      const rendersBefore = renders;
+
+      for (let tick = 0; tick < 10; tick += 1) await act(() => vi.advanceTimersByTimeAsync(60_000));
+      expect(renders - rendersBefore).toBe(0);
+      expect(result.current).toBe(settled);
+      // The shell above the provider re-rendering for its own reasons hands down the same value.
+      rerender();
+      expect(result.current).toBe(settled);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
 describe('the rounds runner', () => {
   it('ends a pass stuck in the agent handshake on Pause, keeps the round paused, and runs the next round', async () => {
     h.store = createMemoryRoundStore(JSON.stringify({ v: 1, rounds: [review('first', 'Ontology refinement'), review('second', 'Second review')] }));

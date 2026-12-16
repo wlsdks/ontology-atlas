@@ -146,16 +146,6 @@ export function createProjectSourceStore(medium: ProjectSourceMedium): ProjectSo
   };
 }
 
-export function createMemoryProjectSourceStore(seed: string | null = null): ProjectSourceStore {
-  let text = seed;
-  return createProjectSourceStore({
-    read: async () => text,
-    write: async (next) => {
-      text = next;
-    },
-  });
-}
-
 export const PROJECT_SOURCES_VAULT_FILE = "project-sources.json";
 
 /**

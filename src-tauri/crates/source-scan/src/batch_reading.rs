@@ -13,12 +13,12 @@ use rayon::{ThreadPool, ThreadPoolBuilder};
 
 use confined_files::{Refusal, SourceFiles, SourceReadError};
 
-use crate::file_reading::{read_file, FileReading};
+use crate::file_reading::{FileReading, read_file};
 use crate::go_imports::GO_FILE_MAX_BYTES;
 use crate::import_edges::UnresolvedReason;
 use crate::import_scan::SOURCE_FILE_MAX_BYTES;
 use crate::path_facts::PathFacts;
-use crate::source_language::{extension_of_file, SourceLanguage};
+use crate::source_language::{SourceLanguage, extension_of_file};
 
 /// A batch of texts held for parsing at once ends at this many bytes or files.
 const BATCH_MAX_BYTES: usize = 16 * 1024 * 1024;

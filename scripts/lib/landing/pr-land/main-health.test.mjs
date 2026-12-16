@@ -4,9 +4,51 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { component, fakeWorld, runConductor, called } from './fake-github.mjs';
-import { MAIN_RUN_CHECKS, NO_FULL_RUN, describeMainRun, fullBrowserRunKind } from './main-health.mjs';
+import { MAIN_RUN_CHECKS, NO_FULL_RUN, describeMainRun, fullBrowserRunKind, unrunJobs } from './main-health.mjs';
 import { createGithub } from './github-cli.mjs';
 import { runPrLand } from '../../../landing/pr-land.mjs';
+import { JOB_OF_OUTPUT, PLAN_JOB, idleJobsNotice } from '../../../ci/rust-impact.mjs';
+
+/** A recorded job as `listRunJobs` reads it: a runner name and a counted step list, or neither. */
+const job = (id, name, conclusion, steps) => ({ id, name, status: 'completed', conclusion, runner_name: steps > 0 ? `GitHub Actions ${id}` : conclusion === 'skipped' ? null : '', steps });
+
+/**
+ * Run 49533638613, main's push of e0088ff834: its plan reused a passing run of the tree, so every
+ * Rust job was idle, and GitHub cancelled both macOS jobs with no runner after 15 minutes.
+ */
+const REUSED_PUSH_JOBS = [
+  job(152504133779, 'Check Rust formatting', 'success', 6),
+  job(152504134432, 'Audit Rust dependencies', 'success', 6),
+  job(152504134600, PLAN_JOB, 'success', 5),
+  job(152504136091, 'Verify unsigned Windows x64 beta', 'skipped', 0),
+  job(152504376458, 'Test Rust on macOS', 'cancelled', 0),
+  job(152504376493, 'Test portable Rust crates on Linux', 'success', 16),
+  job(152504376518, 'Test Rust on Windows', 'success', 22),
+  job(152504376529, 'Lint Rust on macOS', 'cancelled', 0),
+  job(152504376545, 'Lint Rust on Windows', 'success', 13),
+  job(152504376572, 'Compare the MCP program with the goldens on Windows', 'success', 17),
+  job(152504379154, 'Every Rust crate', 'skipped', 0),
+];
+/** Run 49510006730, main's push of 7448ab937: its plan tested 24 crates; no runner took the macOS tests. */
+const AFFECTED_PUSH_JOBS = [
+  job(152422006186, 'Audit Rust dependencies', 'success', 6),
+  job(152422006609, 'Check Rust formatting', 'success', 6),
+  job(152422006670, PLAN_JOB, 'success', 5),
+  job(152422008500, 'Verify unsigned Windows x64 beta', 'skipped', 0),
+  job(152422347211, 'Lint Rust on macOS', 'success', 14),
+  job(152422347248, 'Lint Rust on Windows', 'success', 13),
+  job(152422347264, 'Compare the MCP program with the goldens on Windows', 'success', 17),
+  job(152422347266, 'Test portable Rust crates on Linux', 'success', 16),
+  job(152422347289, 'Test Rust on macOS', 'cancelled', 0),
+  job(152422347291, 'Test Rust on Windows', 'success', 22),
+  job(152422350186, 'Every Rust crate', 'skipped', 0),
+];
+/** The reused push above, had clippy failed on Windows beside the macOS jobs no runner took. */
+const FAILED_AND_UNPLACED_JOBS = REUSED_PUSH_JOBS.map((row) => (row.name === 'Lint Rust on Windows' ? { ...row, conclusion: 'failure' } : row));
+/** The message of the notice the plan job writes for these outputs. */
+const idleMessage = (outputs) => idleJobsNotice(outputs).split('::')[2];
+const REUSED_IDLE = idleMessage({});
+const AFFECTED_IDLE = idleMessage(Object.fromEntries(Object.keys(JOB_OF_OUTPUT).map((output) => [output, output !== 'full'])));
 
 describe('checks on main', () => {
   const now = Date.parse('2026-10-09T12:00:00Z');
@@ -210,5 +252,70 @@ describe('checks on main', () => {
         assert.match(readFileSync(join('.github/workflows', workflow), 'utf8'), new RegExp(`^ {2}${event}:`, 'm'), `${workflow} ${event}`);
       }
     }
+  });
+});
+
+describe('a post-merge run whose red is jobs no runner took', () => {
+  const now = Date.parse('2026-12-15T13:00:00Z');
+  const windows = MAIN_RUN_CHECKS.find((check) => check.workflow === 'windows-beta-check.yml');
+  const red = (databaseId) => ({ conclusion: 'failure', createdAt: '2026-12-15T11:52:15Z', url: `https://x/${databaseId}`, databaseId, event: 'push' });
+
+  it('names the jobs no runner took that had something to check', () => {
+    assert.deepEqual(unrunJobs({ jobs: AFFECTED_PUSH_JOBS, idleJobs: ['Every Rust crate'] }), ['Test Rust on macOS']);
+  });
+
+  it('counts nothing as unchecked when the plan left every such job idle', () => {
+    assert.deepEqual(unrunJobs({ jobs: REUSED_PUSH_JOBS, idleJobs: Object.values(JOB_OF_OUTPUT) }), []);
+  });
+
+  it('counts every job no runner took as unrun when the plan says nothing', () => {
+    assert.deepEqual(unrunJobs({ jobs: REUSED_PUSH_JOBS }), ['Test Rust on macOS', 'Lint Rust on macOS']);
+  });
+
+  it('keeps the run red when a job that ran failed', () => {
+    assert.equal(unrunJobs({ jobs: FAILED_AND_UNPLACED_JOBS, idleJobs: Object.values(JOB_OF_OUTPUT) }), null);
+    assert.equal(unrunJobs({ jobs: [] }), null, 'no job explains the red');
+  });
+
+  it('says a planned job never ran and how to rerun it, and nothing for idle ones', () => {
+    const said = describeMainRun(windows, { ...red(49510006730), unrunJobs: ['Test Rust on macOS'] }, now);
+    assert.equal(said, 'the post-merge Windows x64 Beta Check on main did not run Test Rust on macOS on 2026-12-15 (https://x/49510006730): no runner took it, so nothing there passed or failed; rerun it with `gh run rerun 49510006730 --failed`');
+    assert.equal(describeMainRun(windows, { ...red(49533638613), unrunJobs: [] }, now), null);
+    assert.match(describeMainRun(windows, red(49533638613), now), /failed on 2026-12-15 .*are red on main/, 'a run whose jobs were not read stays red');
+  });
+
+  /** `gh` for one red push run: its jobs, and the plan job's idle notice when `idle` is given. */
+  const github = (runId, jobs, idle) => {
+    const calls = [];
+    const gh = createGithub('owner/repo', (args) => {
+      calls.push(args.join(' '));
+      if (args[0] === 'run') return JSON.stringify([{ conclusion: '', event: 'push' }, red(runId)]);
+      if (args[1] === `repos/owner/repo/actions/runs/${runId}/jobs?filter=latest&per_page=100`) return JSON.stringify(jobs);
+      const plan = jobs.find(({ name }) => name === PLAN_JOB);
+      if (args[1] === `repos/owner/repo/check-runs/${plan.id}/annotations`) return JSON.stringify(idle === undefined ? [] : [idle]);
+      return undefined;
+    });
+    const health = (planJob) => describeMainRun(windows, gh.readMainRun('windows-beta-check.yml', ['push'], { planJob }), now);
+    return { calls, health };
+  };
+
+  it('stays quiet for a reused push whose only red is idle macOS jobs no runner took', () => {
+    const { calls, health } = github(49533638613, REUSED_PUSH_JOBS, REUSED_IDLE);
+    assert.equal(health(windows.planJob), null);
+    assert.ok(calls.some((call) => call.includes('check-runs/152504134600/annotations')), 'the plan job notice was read');
+  });
+
+  it('names the planned macOS test no runner took on a push that tested crates', () => {
+    assert.match(github(49510006730, AFFECTED_PUSH_JOBS, AFFECTED_IDLE).health(windows.planJob), /did not run Test Rust on macOS on 2026-12-15 .*`gh run rerun 49510006730 --failed`$/);
+  });
+
+  it('counts every macOS job no runner took as unrun on a run whose plan wrote no notice', () => {
+    assert.match(github(49533638613, REUSED_PUSH_JOBS).health(windows.planJob), /did not run Test Rust on macOS, Lint Rust on macOS on 2026-12-15 .*rerun them with/);
+  });
+
+  it('reports a run with a failed job as red and reads no notice', () => {
+    const { calls, health } = github(49533638613, FAILED_AND_UNPLACED_JOBS, REUSED_IDLE);
+    assert.match(health(windows.planJob), /failed on 2026-12-15 .*are red on main/);
+    assert.ok(!calls.some((call) => call.includes('/annotations')));
   });
 });

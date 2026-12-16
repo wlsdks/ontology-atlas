@@ -2,11 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { waitFor } from '@/tests/helpers/wait-for';
 
-const runTurn = vi.hoisted(() => vi.fn());
-vi.mock('@/features/vault-agent', async (importOriginal) => {
-  const actual = await importOriginal<Record<string, unknown>>();
-  return { ...actual, runTurn };
-});
+import type { AgentTurnEvent, AgentTurnRequest, GateAnswer } from '@/shared/lib/llm-connection/agent-turn-protocol';
+import type { AgentTurnEventHandler } from '@/shared/lib/llm-connection/tauri-agent-turn';
 
 const writes = vi.hoisted(() => ({ refresh: vi.fn() }));
 vi.mock('@/entities/vault-session', () => {
@@ -15,40 +12,57 @@ vi.mock('@/entities/vault-session', () => {
 });
 
 /**
- * The app's bridge as the WebView sees it: the real tool list (the construction profile plus
- * `get_constellation`) and a server that records each call and answers from a table.
+ * The app's turn as the WebView sees it: a fake channel that hands the hook the events of a stream,
+ * one at a time, and keeps the gate answers it returns. A test either gives the events of the next
+ * turn (`runner.streams`) or takes the turn over (`runner.play`).
  */
-const bridge = vi.hoisted(() => ({
-  calls: [] as { name: string; arguments: Record<string, unknown>; agent: string }[],
-  closed: [] as string[],
-  answer: (name: string, args: Record<string, unknown>) => ({ text: JSON.stringify({ ok: true, name, args }), isError: false }),
+interface PlayedTurn { turn: AgentTurnRequest; signal: AbortSignal; onEvent: AgentTurnEventHandler }
+const runner = vi.hoisted(() => ({
+  streams: [] as AgentTurnEvent[][],
+  started: [] as PlayedTurn[],
+  answers: [] as GateAnswer[],
+  play: null as null | ((played: PlayedTurn) => Promise<'ended' | null>),
 }));
-vi.mock('@/shared/lib/llm-connection/tauri-vault-agent-tools', async () => {
-  const { bridgeToolsFromSurface } = await import('@/tests/helpers/vault-agent-bridge-tools');
-  return {
-    listVaultAgentTools: async () => bridgeToolsFromSurface(),
-    callVaultAgentTool: async (call: { name: string; arguments: Record<string, unknown>; agent: string }) => {
-      undo.calls.push(`call:${call.name}`);
-      bridge.calls.push({ name: call.name, arguments: call.arguments, agent: call.agent });
-      return { ...bridge.answer(call.name, call.arguments), fullChars: 0, truncated: false };
-    },
-    closeVaultAgentTools: async (conversationId: string) => { bridge.closed.push(conversationId); },
-  };
-});
+vi.mock('@/shared/lib/llm-connection/tauri-agent-turn', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/shared/lib/llm-connection/tauri-agent-turn')>()),
+  runAgentTurn: async (played: PlayedTurn) => {
+    runner.started.push(played);
+    if (runner.play) return runner.play(played);
+    for (const event of runner.streams.shift() ?? []) {
+      const answer = await played.onEvent(event);
+      if (answer) runner.answers.push(answer);
+    }
+    return 'ended';
+  },
+}));
+
+const bridge = vi.hoisted(() => ({
+  applied: [] as { heldId: string; conversationId: string; agent: string }[],
+  closed: [] as string[],
+  reply: { isError: false, text: '' },
+}));
+vi.mock('@/shared/lib/llm-connection/tauri-vault-agent-tools', () => ({
+  applyHeldWrite: async (call: { heldId: string; conversationId: string; agent: string }) => {
+    undo.calls.push(`apply:${call.heldId}`);
+    bridge.applied.push({ heldId: call.heldId, conversationId: call.conversationId, agent: call.agent });
+    return bridge.reply;
+  },
+  closeVaultAgentTools: async (conversationId: string) => { bridge.closed.push(conversationId); },
+}));
 
 /**
  * The undo store as the app answers it: a snapshot opens the conversation's undo turn, which is
- * ready until it ends. `ready: false` makes the snapshot refuse.
+ * ready until it ends. `ready: false` makes the snapshot refuse; `begin` may be held.
  */
 const undo = vi.hoisted(() => ({
-  ready: false, tracked: true, open: new Set<string>(), calls: [] as string[], asked: [] as string[][], throughApp: [] as boolean[],
+  ready: false, tracked: true, open: new Set<string>(), calls: [] as string[], begin: null as Promise<void> | null,
 }));
 vi.mock('@/shared/lib/agent-undo', () => ({
   isAgentUndoAvailable: () => true,
-  isTrackedByUndo: async (_rootPath: string, paths: readonly string[]) => { undo.asked.push([...paths]); return undo.tracked; },
-  beginUndoTurn: async (_rootPath: string, conversationId: string, options?: { writesThroughApp?: boolean }) => {
+  isTrackedByUndo: async () => undo.tracked,
+  beginUndoTurn: async (_rootPath: string, conversationId: string) => {
     undo.calls.push('begin');
-    undo.throughApp.push(options?.writesThroughApp ?? false);
+    await undo.begin;
     if (!undo.ready) return { ready: false, reason: 'vault-too-large' };
     undo.open.add(conversationId);
     return { ready: true, turnId: '1' };
@@ -59,19 +73,9 @@ vi.mock('@/shared/lib/agent-undo', () => ({
   closeUndoGroup: () => { undo.calls.push('close'); },
 }));
 
-vi.mock('@/shared/lib/llm-connection/tauri-llm', () => ({
-  llmChat: vi.fn(async () => ({ text: '' })),
-  llmChatErrorMessage: (error: unknown) => String(error),
-}));
-
 import { useVaultAgent, type UseVaultAgentArgs } from './use-vault-agent';
-import type { AgentTurn } from '@/features/vault-agent';
-import { llmChat } from '@/shared/lib/llm-connection/tauri-llm';
 import { EMPTY_SCREEN_CONTEXT } from '@/features/vault-agent/model/screen-context.fixture';
 import { writeAskBeforeEveryWrite } from '@/shared/lib/preferences/agent-write-preferences';
-
-type TurnResult = Awaited<ReturnType<typeof import('@/features/vault-agent').runTurn>>;
-const actualRunTurn = (await vi.importActual<typeof import('@/features/vault-agent')>('@/features/vault-agent')).runTurn;
 
 function args(): UseVaultAgentArgs {
   return {
@@ -97,35 +101,42 @@ function args(): UseVaultAgentArgs {
   };
 }
 
-const RECEIPT = { status: 200, host: 'api.anthropic.com', durationMs: 1, loggedAt: '2026-11-29T00:00:00Z' };
+const PATCH_ARGS = { slug: 'capabilities/payment', body: 'Charges a card.' };
 
-/** The model asks for these tool calls in its first reply, then answers. */
-function modelCalls(...calls: { name: string; input: Record<string, unknown> }[]) {
-  vi.mocked(llmChat)
-    .mockResolvedValueOnce({
-      ...RECEIPT,
-      body: JSON.stringify({
-        content: calls.map((call, index) => ({ type: 'tool_use', id: `toolu_${index}`, ...call })),
-        stop_reason: 'tool_use',
-      }),
-    })
-    .mockResolvedValueOnce({ ...RECEIPT, body: JSON.stringify({ content: [{ type: 'text', text: 'Done.' }], stop_reason: 'end_turn' }) });
+/** One round that calls a write, then an answer; `outcome` is what the app made of the call. */
+function writeTurn(name: string, toolArgs: Record<string, unknown>, outcome: 'applied' | 'held' | 'previewed'): AgentTurnEvent[] {
+  const heldArgs = outcome === 'previewed' ? { ...toolArgs, confirm: true } : toolArgs;
+  return [
+    { seq: 1, kind: 'sent', roundsUsed: 1, sentChars: 100, auditCount: 1 },
+    { seq: 2, kind: 'toolCall', callId: 'toolu_0', name, args: toolArgs, gate: 'write', previews: name === 'connect_project_source' },
+    ...(outcome === 'applied' ? [] : [{
+      seq: 3, kind: 'writeHeld' as const, heldId: 'toolu_0-1', callId: 'toolu_0', name, args: heldArgs,
+      shown: outcome === 'previewed' ? 'Would bind it. Nothing written yet.' : JSON.stringify(toolArgs, null, 2),
+      shownKind: outcome === 'previewed' ? 'preview' as const : 'arguments' as const,
+    }]),
+    {
+      seq: 4, kind: 'toolResult', callId: 'toolu_0', name, args: toolArgs, target: 'capabilities/payment', sentChars: 50,
+      outcome: outcome === 'applied' ? 'ok' : 'blocked-write', summary: name, applied: outcome === 'applied',
+    },
+    { seq: 5, kind: 'sent', roundsUsed: 2, sentChars: 200, auditCount: 2 },
+    { seq: 6, kind: 'text', paragraphs: [{ text: 'Done.', citations: [] }], grounding: 'unread', sources: [], nextStep: null },
+    { seq: 7, kind: 'done' },
+  ];
 }
 
-const PATCH = { name: 'patch_concept', input: { slug: 'capabilities/payment', body: 'Charges a card.' } };
-
 beforeEach(() => {
-  runTurn.mockReset().mockImplementation(actualRunTurn);
-  vi.mocked(llmChat).mockReset();
-  bridge.calls = [];
+  runner.streams = [];
+  runner.started = [];
+  runner.answers = [];
+  runner.play = null;
+  bridge.applied = [];
   bridge.closed = [];
-  bridge.answer = (name, toolArgs) => ({ text: JSON.stringify({ ok: true, name, args: toolArgs }), isError: false });
+  bridge.reply = { isError: false, text: '' };
   undo.ready = true;
   undo.tracked = true;
   undo.open.clear();
   undo.calls = [];
-  undo.asked = [];
-  undo.throughApp = [];
+  undo.begin = null;
   writes.refresh.mockReset().mockResolvedValue(undefined);
 });
 
@@ -136,15 +147,15 @@ afterEach(() => {
 });
 
 /**
- * A turn that throws is still a turn that ended: `runTurn` reaches the network and the app's bridge,
- * and a skipped reset would leave the panel `running` forever.
+ * A turn that throws is still a turn that ended: the app's bridge can reject, and a skipped reset
+ * would leave the panel `running` forever.
  */
-describe('useVaultAgent: send when the turn rejects', () => {
+describe('useVaultAgent: a turn that ends badly still ends', () => {
   beforeEach(() => { vi.spyOn(console, 'error').mockImplementation(() => {}); });
 
   it('releases running and the elapsed clock, marks the turn failed, and logs the error', async () => {
-    const thrown = new Error('provider bridge died');
-    runTurn.mockRejectedValue(thrown);
+    const thrown = new Error('runner bridge died');
+    runner.play = () => Promise.reject(thrown);
     const { result } = renderHook(() => useVaultAgent(args()));
     await act(async () => { await result.current.send('what changed?'); });
     expect(result.current.running).toBe(false);
@@ -156,242 +167,240 @@ describe('useVaultAgent: send when the turn rejects', () => {
     expect(undo.calls).toEqual(['begin', 'end']);
   });
 
-  it('keeps the malformed-response diagnosis and accepts the next send', async () => {
-    vi.mocked(llmChat)
-      .mockResolvedValueOnce({ ...RECEIPT, body: 'null' })
-      .mockResolvedValueOnce({ ...RECEIPT, body: JSON.stringify({ content: [{ type: 'text', text: 'Ready.' }], stop_reason: 'end_turn' }) });
+  it('shows a failed send with the vendor\'s sentence, and accepts the next send', async () => {
+    runner.streams = [
+      [{ seq: 1, kind: 'sent', roundsUsed: 1, sentChars: 10, auditCount: 1 }, { seq: 2, kind: 'error', code: 'failed', detail: 'invalid-provider-response' }],
+      [{ seq: 1, kind: 'sent', roundsUsed: 1, sentChars: 10, auditCount: 1 }, { seq: 2, kind: 'text', paragraphs: [{ text: 'Ready.', citations: [] }], grounding: 'unread', sources: [], nextStep: null }, { seq: 3, kind: 'done' }],
+    ];
     const { result } = renderHook(() => useVaultAgent(args()));
     await act(async () => { await result.current.send('Inspect evidence'); });
-    expect(result.current.turns.at(-1)?.events.at(-1)).toMatchObject({
-      kind: 'notice', code: 'failed', text: expect.stringContaining('invalid-provider-response'),
-    });
+    expect(result.current.turns.at(-1)?.events.at(-1)).toEqual({ kind: 'notice', code: 'failed', text: 'The request could not be completed. (invalid-provider-response)' });
     await act(async () => { await result.current.send('Try again'); });
     expect(result.current.running).toBe(false);
-    expect(result.current.turns).toHaveLength(2);
-    expect(result.current.turns.at(-1)?.status).toBe('done');
+    expect(result.current.turns.map((turn) => turn.status)).toEqual(['failed', 'done']);
   });
 
-  it('keeps a newer request active when a cancelled request completes', async () => {
-    const first = Promise.withResolvers<TurnResult>();
-    const second = Promise.withResolvers<TurnResult>();
-    const started: AgentTurn[] = [];
-    const signals: AbortSignal[] = [];
-    runTurn.mockImplementation((_deps, turn: AgentTurn, options: { signal: AbortSignal }) => {
-      started.push(turn);
-      signals.push(options.signal);
-      return started.length === 1 ? first.promise : second.promise;
+  it('marks a turn failed when there is no app to run it', async () => {
+    runner.play = async () => null;
+    const { result } = renderHook(() => useVaultAgent(args()));
+    await act(async () => { await result.current.send('question'); });
+    expect(result.current.turns.at(-1)?.status).toBe('failed');
+  });
+});
+
+describe('useVaultAgent: Stop', () => {
+  it('ends a turn stopped before its first send as stopped, with its notice, and never starts it', async () => {
+    let letGo!: () => void;
+    undo.begin = new Promise<void>((resolve) => { letGo = resolve; });
+    const { result } = renderHook(() => useVaultAgent(args()));
+    let sending!: Promise<void>;
+    act(() => { sending = result.current.send('question'); });
+    await waitFor(() => expect(undo.calls).toEqual(['begin']));
+    act(() => { result.current.stop(); });
+    await act(async () => { letGo(); await sending; });
+    expect(runner.started).toEqual([]);
+    expect(result.current.turns.at(-1)).toMatchObject({ status: 'aborted' });
+    expect(result.current.turns.at(-1)?.events.at(-1)).toEqual({ kind: 'notice', code: 'aborted', text: 'aborted' });
+    expect(result.current.running).toBe(false);
+    expect(undo.calls).toEqual(['begin', 'end']);
+  });
+
+  it('keeps a newer turn running when a stopped one ends after it started', async () => {
+    const ends: (() => void)[] = [];
+    runner.play = (played) => new Promise((resolve) => {
+      ends.push(() => { void Promise.resolve(played.onEvent({ seq: 1, kind: 'cancelled' })).then(() => resolve('ended')); });
     });
     const { result } = renderHook(() => useVaultAgent(args()));
     let firstSend!: Promise<void>;
     let secondSend!: Promise<void>;
     await act(async () => { firstSend = result.current.send('first'); });
-    await waitFor(() => expect(started).toHaveLength(1));
+    await waitFor(() => expect(runner.started).toHaveLength(1));
     act(() => { result.current.stop(); });
     await act(async () => { secondSend = result.current.send('second'); });
-    await waitFor(() => expect(started).toHaveLength(2));
-    await act(async () => {
-      first.resolve({ turn: { ...started[0]!, status: 'aborted' }, readSlugs: [] });
-      await firstSend;
-    });
+    await waitFor(() => expect(runner.started).toHaveLength(2));
+    await act(async () => { ends[0]!(); await firstSend; });
     expect(result.current.running).toBe(true);
+    expect(result.current.turns[0]).toMatchObject({ status: 'aborted' });
     act(() => { result.current.stop(); });
-    expect(signals[1]!.aborted).toBe(true);
-    await act(async () => {
-      second.resolve({ turn: { ...started[1]!, status: 'aborted' }, readSlugs: [] });
-      await secondSend;
-    });
+    expect(runner.started[1]!.signal.aborted).toBe(true);
+    await act(async () => { ends[1]!(); await secondSend; });
     expect(result.current.running).toBe(false);
   });
 
-  it('publishes no card for a write a stopped turn left waiting', async () => {
+  it('publishes no card for a write a stopped turn left waiting, and refuses its gate', async () => {
     undo.ready = false;
-    const finish = Promise.withResolvers<void>();
-    runTurn.mockImplementation(async (deps: Parameters<typeof actualRunTurn>[0], turn: AgentTurn) => {
-      await deps.execute({ id: 'w', name: PATCH.name, args: PATCH.input, argsInvalid: false });
-      await finish.promise;
-      return { turn: { ...turn, status: 'aborted' }, readSlugs: [] };
-    });
+    const [sent, call, held, row] = writeTurn('patch_concept', PATCH_ARGS, 'held');
+    let finish!: () => void;
+    runner.play = async (played) => {
+      await played.onEvent(sent!);
+      await new Promise<void>((resolve) => { finish = resolve; });
+      runner.answers.push((await played.onEvent(call!))!);
+      for (const event of [held!, row!, { seq: 5, kind: 'cancelled' as const }]) await played.onEvent(event);
+      return 'ended';
+    };
     const { result } = renderHook(() => useVaultAgent(args()));
     let pending!: Promise<void>;
     await act(async () => { pending = result.current.send('edit it'); });
+    await waitFor(() => expect(runner.started).toHaveLength(1));
     act(() => { result.current.stop(); });
-    await act(async () => { finish.resolve(); await pending; });
+    await act(async () => { finish(); await pending; });
+    expect(runner.answers).toEqual([{ kind: 'write', apply: false, mayPreview: false }]);
     expect(result.current.approval).toBeNull();
-    expect(bridge.calls).toEqual([]);
+    expect(result.current.turns.at(-1)?.status).toBe('aborted');
   });
 });
 
 for (const retirement of ['stop', 'unmount', 'folder'] as const) {
-  it(`passes the turn signal into transport and retires on ${retirement}`, async () => {
-    const pending = Promise.withResolvers<TurnResult>();
-    let started!: AgentTurn;
-    runTurn.mockImplementation(async (deps: Parameters<typeof actualRunTurn>[0], turn: AgentTurn) => {
-      started = turn;
-      await deps.send({ body: '{}', model: 'fixture', question: 'question', scope: { nodes: [], promptChars: 0, vaultChars: 0, tools: [] } });
-      return pending.promise;
-    });
+  it(`gives the turn its stop signal and retires it on ${retirement}`, async () => {
+    let end!: () => void;
+    runner.play = (played) => new Promise((resolve) => { end = () => { void Promise.resolve(played.onEvent({ seq: 1, kind: 'cancelled' })).then(() => resolve('ended')); }; });
     const hook = renderHook((input) => useVaultAgent(input), { initialProps: args() });
     let sending!: Promise<void>;
     act(() => { sending = hook.result.current.send('question'); });
-    await waitFor(() => expect(llmChat).toHaveBeenCalled());
-    const signal = vi.mocked(llmChat).mock.calls.at(-1)![0].signal;
-    expect(signal).toBeInstanceOf(AbortSignal);
+    await waitFor(() => expect(runner.started).toHaveLength(1));
+    const { signal } = runner.started[0]!;
     const conversationId = hook.result.current.conversationId;
     act(() => {
       if (retirement === 'stop') hook.result.current.stop();
       else if (retirement === 'unmount') hook.unmount();
       else hook.rerender({ ...args(), vaultPath: '/other' });
     });
-    expect(signal?.aborted).toBe(true);
+    expect(signal.aborted).toBe(true);
     // Leaving the vault or the panel ends the conversation's server; a stop keeps it for the next turn.
     if (retirement === 'stop') expect(bridge.closed).toEqual([]);
     else expect(bridge.closed).toEqual([conversationId]);
-    await act(async () => { pending.resolve({ turn: { ...started, status: 'aborted' }, readSlugs: [] }); await sending; });
+    await act(async () => { end(); await sending; });
   });
 }
 
-describe('useVaultAgent: a write goes to the server at once only when the policy and undo allow', () => {
-  it('sends an in-vault Markdown edit without a card once the snapshot is taken, inside the undo turn', async () => {
-    modelCalls(PATCH);
+describe('useVaultAgent: the turn the app runs', () => {
+  it('asks the app for the turn the person sent, with the screen as context', async () => {
+    runner.streams = [[{ seq: 1, kind: 'done' }]];
+    const hook = renderHook(() => useVaultAgent({ ...args(), screenContext: { ...EMPTY_SCREEN_CONTEXT, focusedSlug: 'capabilities/payment' } }));
+    await act(async () => { await hook.result.current.send('What does payment do?'); });
+    expect(runner.started[0]!.turn).toEqual({
+      conversationId: hook.result.current.conversationId,
+      vaultPath: '/vault',
+      provider: 'anthropic',
+      baseUrl: null,
+      model: null,
+      system: hook.result.current.systemPrompt,
+      question: 'What does payment do?',
+      screenContextBlock: expect.stringContaining('looking_at: capabilities/payment'),
+      construction: false,
+    });
+  });
+
+  it('draws a round\'s words with the tool row that follows them, as the panel always has', async () => {
+    let next!: () => void;
+    runner.play = async (played) => {
+      await played.onEvent({ seq: 1, kind: 'sent', roundsUsed: 1, sentChars: 10, auditCount: 1 });
+      await played.onEvent({ seq: 2, kind: 'text', paragraphs: [{ text: 'Reading first.', citations: [] }], grounding: 'unread', sources: [], nextStep: null });
+      await new Promise<void>((resolve) => { next = resolve; });
+      await played.onEvent({ seq: 3, kind: 'toolResult', callId: 'x', name: 'delete_concept', args: {}, target: '', sentChars: 5, outcome: 'unknown-tool', summary: 'delete_concept', applied: false });
+      await new Promise<void>((resolve) => { next = resolve; });
+      await played.onEvent({ seq: 4, kind: 'done' });
+      return 'ended';
+    };
+    const hook = renderHook(() => useVaultAgent(args()));
+    let sending!: Promise<void>;
+    act(() => { sending = hook.result.current.send('question'); });
+    await waitFor(() => expect(runner.started).toHaveLength(1));
+    // The turn says it runs before the app is asked, but the render can land after the ask:
+    // wait for the screen's state, then check that the round's words are still held back.
+    await waitFor(() => expect(hook.result.current.turns.at(-1)).toMatchObject({ status: 'running', auditCount: 0 }));
+    expect(hook.result.current.turns.at(-1)?.events.map((event) => event.kind)).toEqual(['user']);
+    act(() => { next(); });
+    await waitFor(() => expect(hook.result.current.turns.at(-1)?.events.map((event) => event.kind)).toEqual(['user', 'assistant', 'toolLine']));
+    expect(hook.result.current.turns.at(-1)).toMatchObject({ status: 'running', auditCount: 1 });
+    await act(async () => { next(); await sending; });
+    expect(hook.result.current.turns.at(-1)?.status).toBe('done');
+  });
+
+  it('runs Build from code as a construction turn with the local model chosen in settings', async () => {
+    runner.streams = [[{ seq: 1, kind: 'done' }]];
+    const hook = renderHook(() => useVaultAgent({ ...args(), provider: 'local', localEndpoint: { baseUrl: 'http://localhost:11434', model: 'fixture' } }));
+    await act(async () => { await hook.result.current.buildFromCode('Build the map from the connected code.'); });
+    expect(runner.started[0]!.turn).toMatchObject({ provider: 'local', baseUrl: 'http://localhost:11434', model: 'fixture', construction: true, question: 'Build the map from the connected code.' });
+    expect(hook.result.current.turns.at(-1)?.events[0]).toMatchObject({ kind: 'user', text: 'Build the map from the connected code.' });
+  });
+});
+
+describe('useVaultAgent: a write applies at once only when the policy and undo allow', () => {
+  it('applies an in-vault edit inside the undo turn, counts it and refreshes the map', async () => {
+    runner.streams = [writeTurn('patch_concept', PATCH_ARGS, 'applied')];
     const hook = renderHook(() => useVaultAgent(args()));
     await act(async () => { await hook.result.current.send('Tighten the payment note.'); });
-    expect(bridge.calls).toEqual([{ name: 'patch_concept', arguments: PATCH.input, agent: 'anthropic' }]);
+    expect(runner.answers).toEqual([{ kind: 'write', apply: true, mayPreview: false }]);
     expect(hook.result.current.approval).toBeNull();
     // The snapshot comes first, the write is one undo group, and the undo turn ends after it.
-    expect(undo.calls).toEqual(['begin', 'note', 'call:patch_concept', 'close', 'end']);
+    expect(undo.calls).toEqual(['begin', 'note', 'close', 'end']);
     expect(hook.result.current.sessionSummary).toEqual({ concepts: 1, relations: 0 });
     expect(writes.refresh).toHaveBeenCalledTimes(1);
-    // The store was asked about the exact file, and told the server writes, not the app.
-    expect(undo.asked).toEqual([['capabilities/payment.md']]);
-    expect(undo.throughApp).toEqual([false]);
   });
 
-  it('holds the edit on a card when the undo store does not copy the file it touches', async () => {
-    undo.tracked = false;
-    modelCalls(PATCH);
-    const hook = renderHook(() => useVaultAgent(args()));
-    await act(async () => { await hook.result.current.send('Tighten the payment note.'); });
-    expect(bridge.calls).toEqual([]);
-    expect(hook.result.current.approval).toMatchObject({ status: 'pending', reason: 'policy' });
-  });
-
-  it('holds a write whose files its arguments do not name, without asking the store', async () => {
-    modelCalls({ name: 'patch_concept', input: { slug: 'capabilities\\..\\secret', body: 'x' } });
-    const hook = renderHook(() => useVaultAgent(args()));
-    await act(async () => { await hook.result.current.send('Edit it.'); });
-    expect(bridge.calls).toEqual([]);
-    expect(undo.asked).toEqual([]);
-    expect(hook.result.current.approval?.status).toBe('pending');
-  });
-
-  it('holds the edit on a card showing the exact arguments while undo is not ready', async () => {
+  it('holds the edit on a card showing the exact arguments while undo is not ready, and Apply names the held write', async () => {
     undo.ready = false;
-    modelCalls(PATCH);
+    runner.streams = [writeTurn('patch_concept', PATCH_ARGS, 'held')];
     const hook = renderHook(() => useVaultAgent(args()));
     await act(async () => { await hook.result.current.send('Tighten the payment note.'); });
-    expect(bridge.calls).toEqual([]);
+    expect(runner.answers).toEqual([{ kind: 'write', apply: false, mayPreview: false }]);
     expect(hook.result.current.undoUnavailable).toBe('vault-too-large');
     expect(hook.result.current.approval).toMatchObject({
       status: 'pending',
       reason: 'undo-not-ready',
-      calls: [{ name: 'patch_concept', args: PATCH.input, shown: JSON.stringify(PATCH.input, null, 2), shownKind: 'arguments' }],
+      calls: [{ id: 'toolu_0-1', name: 'patch_concept', args: PATCH_ARGS, shown: JSON.stringify(PATCH_ARGS, null, 2), shownKind: 'arguments' }],
     });
 
     await act(async () => { await hook.result.current.apply(); });
-    expect(bridge.calls).toEqual([{ name: 'patch_concept', arguments: PATCH.input, agent: 'anthropic' }]);
+    expect(bridge.applied).toEqual([{ heldId: 'toolu_0-1', conversationId: hook.result.current.conversationId, agent: 'anthropic' }]);
     expect(hook.result.current.approval?.status).toBe('applied');
+    expect(hook.result.current.sessionSummary).toEqual({ concepts: 1, relations: 0 });
   });
 
-  it('holds the edit on a card when Ask before every write is on, and Cancel sends nothing', async () => {
+  it('holds the edit when Ask before every write is on, and Cancel sends nothing', async () => {
     writeAskBeforeEveryWrite(true);
-    modelCalls(PATCH);
+    runner.streams = [writeTurn('patch_concept', PATCH_ARGS, 'held')];
     const hook = renderHook(() => useVaultAgent(args()));
     await act(async () => { await hook.result.current.send('Tighten the payment note.'); });
-    expect(bridge.calls).toEqual([]);
     expect(hook.result.current.approval).toMatchObject({ status: 'pending', reason: 'ask-every-write' });
     act(() => { hook.result.current.cancelApproval(); });
     expect(hook.result.current.approval?.status).toBe('cancelled');
-    expect(bridge.calls).toEqual([]);
+    expect(bridge.applied).toEqual([]);
   });
 
-  it('holds a binding of a folder beyond the opened ones as its arguments, previewing nothing', async () => {
-    const input = { projectSlug: 'projects/app', rootPath: '/elsewhere', confirm: true };
-    modelCalls({ name: 'connect_project_source', input });
-    const hook = renderHook(() => useVaultAgent(args()));
-    await act(async () => { await hook.result.current.send('Connect the code.'); });
-    expect(bridge.calls).toEqual([]);
-    expect(hook.result.current.approval).toMatchObject({
-      reason: 'policy',
-      calls: [{ name: 'connect_project_source', shown: JSON.stringify(input, null, 2), shownKind: 'arguments', args: input }],
-    });
-  });
-
-  it('shows the server\'s own preview for a binding of the opened folder held by Ask before every write, and Apply confirms it', async () => {
+  it('shows the server\'s own preview for a binding of the opened folder, and lets it run before the card', async () => {
     writeAskBeforeEveryWrite(true);
-    const preview = 'Would bind /vault as the code folder of projects/app. Nothing written yet.';
-    bridge.answer = (name, toolArgs) => ({ text: toolArgs.confirm === false ? preview : JSON.stringify({ ok: true, name }), isError: false });
-    const input = { projectSlug: 'projects/app', rootPath: '/vault', confirm: true };
-    modelCalls({ name: 'connect_project_source', input });
+    const input = { projectSlug: 'projects/app', rootPath: '/vault' };
+    runner.streams = [writeTurn('connect_project_source', input, 'previewed')];
     const hook = renderHook(() => useVaultAgent(args()));
     await act(async () => { await hook.result.current.send('Connect the code.'); });
-    // Only the preview reached the server; it changes nothing.
-    expect(bridge.calls.map((call) => call.arguments)).toEqual([{ ...input, confirm: false }]);
+    expect(runner.answers).toEqual([{ kind: 'write', apply: false, mayPreview: true }]);
     expect(hook.result.current.approval).toMatchObject({
       reason: 'ask-every-write',
-      calls: [{ name: 'connect_project_source', shown: preview, shownKind: 'preview', args: input }],
+      calls: [{ name: 'connect_project_source', shown: 'Would bind it. Nothing written yet.', shownKind: 'preview', args: { ...input, confirm: true } }],
     });
-
-    await act(async () => { await hook.result.current.apply(); });
-    expect(bridge.calls.at(-1)).toEqual({ name: 'connect_project_source', arguments: input, agent: 'anthropic' });
   });
 
-  it('says which applied call the server refused', async () => {
+  it('says which applied write the server refused', async () => {
     undo.ready = false;
-    modelCalls(PATCH);
+    runner.streams = [writeTurn('patch_concept', PATCH_ARGS, 'held')];
     const hook = renderHook(() => useVaultAgent(args()));
     await act(async () => { await hook.result.current.send('Tighten the payment note.'); });
-    bridge.answer = () => ({ text: 'concept-not-found: capabilities/payment', isError: true });
+    bridge.reply = { text: 'concept-not-found: capabilities/payment', isError: true };
     await act(async () => { await hook.result.current.apply(); });
-    const approval = hook.result.current.approval;
-    expect(approval?.status).toBe('failed');
-    expect(approval?.failures).toEqual([{ id: approval?.calls[0]?.id, text: 'concept-not-found: capabilities/payment' }]);
+    expect(hook.result.current.approval?.status).toBe('failed');
+    expect(hook.result.current.approval?.failures).toEqual([{ id: 'toolu_0-1', text: 'concept-not-found: capabilities/payment' }]);
   });
 
-  it('never sends a read of a folder outside the opened ones', async () => {
-    modelCalls({ name: 'analyze_repo_structure', input: { rootPath: '/Users/someone' } });
+  it('refuses a read of a folder outside the opened ones', async () => {
+    runner.streams = [[
+      { seq: 1, kind: 'sent', roundsUsed: 1, sentChars: 10, auditCount: 1 },
+      { seq: 2, kind: 'toolCall', callId: 'toolu_0', name: 'analyze_repo_structure', args: { rootPath: '/Users/someone' }, gate: 'read', previews: false },
+      { seq: 3, kind: 'done' },
+    ]];
     const hook = renderHook(() => useVaultAgent(args()));
     await act(async () => { await hook.result.current.send('Survey my home.'); });
-    expect(bridge.calls).toEqual([]);
-  });
-
-  it('runs Build from code as a long turn whose local model is not held to the read-only audit', async () => {
-    const { CONSTRUCTION_ROUND_CAP } = await import('@/features/vault-agent');
-    const { localConstructionAdapter } = await import('@/features/vault-agent/model/providers/local');
-    const seen: { adapter?: unknown; roundCap?: number; tools?: number } = {};
-    runTurn.mockImplementation(async (deps: Parameters<typeof actualRunTurn>[0], turn: AgentTurn) => {
-      Object.assign(seen, { adapter: deps.adapter, roundCap: deps.roundCap, tools: deps.tools.length });
-      return { turn: { ...turn, status: 'done' }, readSlugs: [] };
-    });
-    const hook = renderHook(() => useVaultAgent({ ...args(), provider: 'local', localEndpoint: { baseUrl: 'http://localhost:11434', model: 'fixture' } }));
-    await act(async () => { await hook.result.current.buildFromCode('Build the map from the connected code.'); });
-    expect(seen).toEqual({ adapter: localConstructionAdapter, roundCap: CONSTRUCTION_ROUND_CAP, tools: 16 });
-    expect(hook.result.current.turns.at(-1)?.events[0]).toMatchObject({ kind: 'user', text: 'Build the map from the connected code.' });
-  });
-
-  it('stops a local Build from code turn the app refuses as a cloud model, saying so plainly', async () => {
-    vi.mocked(llmChat).mockRejectedValue('cloud-model-refused');
-    const hook = renderHook(() => useVaultAgent({ ...args(), provider: 'local', localEndpoint: { baseUrl: 'http://localhost:11434', model: 'qwen3-coder:480b-cloud' } }));
-    await act(async () => { await hook.result.current.buildFromCode('Build the map from the connected code.'); });
-    expect(vi.mocked(llmChat).mock.calls[0]?.[0]).toMatchObject({ provider: 'local' });
-    expect(hook.result.current.turns.at(-1)?.events.at(-1)).toMatchObject({ kind: 'notice', code: 'cloud-model', text: 'cloud model' });
-    expect(bridge.calls).toEqual([]);
-  });
-
-  it('never sends a tool the bridge does not list', async () => {
-    modelCalls({ name: 'delete_concept', input: { slug: 'capabilities/payment', confirm: true } });
-    const hook = renderHook(() => useVaultAgent(args()));
-    await act(async () => { await hook.result.current.send('Delete it.'); });
-    expect(bridge.calls).toEqual([]);
-    expect(hook.result.current.approval).toBeNull();
+    expect(runner.answers).toEqual([{ kind: 'read', send: false }]);
   });
 });

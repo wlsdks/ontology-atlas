@@ -15,7 +15,6 @@ import type { useTopologySourceReadiness } from "../../model/project-source/use-
 import type { useTopologyVaultReadModel } from "../../model/use-topology-vault-read-model";
 
 
-import { daysBehind } from "@/entities/docs-vault";
 import { MeaningEditorPanel } from "@/features/ontology-meaning-editor";
 import { useMapEvidenceStates } from "@/features/vault-ontology";
 import { formatProjectSourceHandoff } from "@/shared/lib/project-source/project-source-receipt";
@@ -401,7 +400,7 @@ export function TopologyInspectorSurfaces({
               powered={panelDatasheetModel.powered}
               summaryStaleness={
                 summaryFreshness.has(panelDatasheetModel.slug)
-                  ? { behindByDays: daysBehind(summaryFreshness.get(panelDatasheetModel.slug)!) }
+                  ? { behindByDays: summaryFreshness.get(panelDatasheetModel.slug)!.daysBehind }
                   : null
               }
               summaryHistoryUnavailable={summaryHistoryUnavailable.has(panelDatasheetModel.slug)}
@@ -421,7 +420,7 @@ export function TopologyInspectorSurfaces({
                 summaryFreshnessPrefix: tSummaryFreshness("prefix"),
                 summaryFreshnessLag: summaryFreshness.has(panelDatasheetModel.slug)
                   ? tSummaryFreshness("lag", {
-                    count: daysBehind(summaryFreshness.get(panelDatasheetModel.slug)!),
+                    count: summaryFreshness.get(panelDatasheetModel.slug)!.daysBehind,
                   })
                   : undefined,
                 summaryFreshnessAction: tSummaryFreshness("action"),

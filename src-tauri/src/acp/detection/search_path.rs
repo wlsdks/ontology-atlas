@@ -9,10 +9,10 @@ fn is_node_modules_bin(entry: &Path) -> bool {
 
 fn path_spellings(path: &Path) -> Vec<PathBuf> {
     let mut forms = vec![path.to_path_buf()];
-    if let Ok(canonical) = std::fs::canonicalize(path) {
-        if !forms.contains(&canonical) {
-            forms.push(canonical);
-        }
+    if let Ok(canonical) = std::fs::canonicalize(path)
+        && !forms.contains(&canonical)
+    {
+        forms.push(canonical);
     }
     forms
 }

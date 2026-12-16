@@ -33,13 +33,14 @@ mod session_cites;
 mod survey_findings;
 
 pub use coverage::{
-    measure_against_survey, measure_with_gate, AbilityEdgeSummary, AreaSummary, Breadth, Coverage,
-    CoverageCounts, CoveragePage, MapNext, Measured, ReadSummary, UnplacedRow, UNPLACED_PAGE_ROWS,
+    AbilityEdgeSummary, AreaSummary, Breadth, Coverage, CoverageCounts, CoveragePage, MapNext,
+    Measured, ReadSummary, UNPLACED_PAGE_ROWS, UnplacedRow, measure_against_survey,
+    measure_with_gate,
 };
 pub use dependency_both_ways::two_way_dependency_findings;
 pub use finalize_depth::{
-    competency_depth_refusals, finalize_gate, measure_build_depth, not_mapped_lines_refusal,
-    BuildDepth, BuildDepthInput, FinalizeBlock,
+    BuildDepth, BuildDepthInput, FinalizeBlock, competency_depth_refusals, finalize_gate,
+    measure_build_depth, not_mapped_lines_refusal,
 };
-pub use remedies::{remedy, REMEDIES};
+pub use remedies::{REMEDIES, remedy};
 pub use rule_without_read_lines::rule_cite_findings;

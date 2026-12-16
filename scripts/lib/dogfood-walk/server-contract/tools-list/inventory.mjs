@@ -30,14 +30,18 @@ const EXPECTED_WRITE_TOOLS = [
 
 export const EXPECTED_TOOLS = [...EXPECTED_READ_TOOLS, ...EXPECTED_WRITE_TOOLS];
 export const EXPECTED_DESTRUCTIVE_TOOLS = [
+  'connect_project_source',
   'disconnect_project_source',
   'delete_concept',
   'merge_concepts',
   'rename_concept',
   'remove_relation',
   'absorb_document',
+  'patch_concept',
+  'finalize_project_meaning',
 ];
 export const EXPECTED_IDEMPOTENT_TOOLS = [
+  ...EXPECTED_READ_TOOLS,
   'add_relations',
   'remove_relation',
 ];

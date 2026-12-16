@@ -2,7 +2,8 @@
 name = "meaning-findings"
 version = "0.1.0"
 description = "What a vault's nodes say that their source does not back, and the schema checks a meaning proposal is held to"
-edition = "2021"
+edition.workspace = true
+rust-version.workspace = true
 license = "MIT"
 publish = false
 
@@ -14,7 +15,7 @@ domain = "connected-source"
 answer-format = { path = "../answer-format" }
 confined-files = { path = "../confined-files" }
 vault-document = { path = "../vault-document" }
-serde_json = "1"
+serde_json = "1.0.157"
 # Import specifiers are found with patterns; the engine matches in linear time.
 regex = { version = "1", default-features = false, features = ["std", "perf", "unicode-perl"] }
 

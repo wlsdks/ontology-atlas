@@ -3,10 +3,10 @@
 //! four-week ledger, byte for byte against `harness-improve-five-kinds.json`, which the reader
 //! wrote before the two kinds existed.
 
-use super::{fixture, read, T0};
-use crate::harness_improve::analysis::{findings, DAY_MS, SETTLE_MS};
+use super::{T0, fixture, read};
+use crate::harness_improve::analysis::{DAY_MS, SETTLE_MS, findings};
 use crate::harness_improve::contract::{FindingsInput, Kind, Ledger, SessionRow};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 const FIVE: [Kind; 5] = [
     Kind::LongSession,

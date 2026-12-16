@@ -3,9 +3,9 @@
 //! through the same granted-root and containment checks as `vault::read`.
 
 use raw_source_text::{
+    SourceFile, SourceFormat, SourceOutline, SourcePassage, SourceReply, UnitsError, WholeSource,
     read_source_outline as outline_of, read_source_passage as passage_of,
-    read_whole_source as units_of, refuse_past_limit, reply_for, SourceFile, SourceFormat,
-    SourceOutline, SourcePassage, SourceReply, UnitsError, WholeSource,
+    read_whole_source as units_of, refuse_past_limit, reply_for,
 };
 
 use crate::blocking::run_blocking;
@@ -71,35 +71,87 @@ struct SourceVersion {
     stamp: ::confined_files::FileStamp,
 }
 
-/// One version of the file at `relative_path` below the granted `root_path`, which no `..`, absolute
-/// path or link may lead out of.
-fn read_version(root_path: &str, relative_path: &str) -> Result<SourceVersion, String> {
-    let path = resolve_existing_inside(root_path, relative_path)?;
-    let vault = ::confined_files::VaultRoot::open(&canonical_root(root_path)?)
-        .map_err(|error| error.to_string())?;
-    let file = path
-        .strip_prefix(vault.path())
-        .ok()
-        .and_then(|relative| vault.confined_file(relative))
-        .ok_or("resolved path must stay inside the selected vault")?;
-    // Gone since the containment check, or a folder or a pipe: what a missing file answers.
-    let missing = || std::io::Error::from_raw_os_error(2).to_string();
-    let refusal = |error: ::confined_files::StableReadError| match error {
+/// A granted folder whose sources are read; each file is checked against it as it is asked for.
+pub(crate) struct SourceFolder<'a> {
+    root_path: &'a str,
+    vault: ::confined_files::VaultRoot,
+}
+
+impl<'a> SourceFolder<'a> {
+    /// Refuses a folder the person did not grant.
+    pub(crate) fn open(root_path: &'a str) -> Result<Self, String> {
+        Ok(Self {
+            root_path,
+            vault: ::confined_files::VaultRoot::open(&canonical_root(root_path)?)
+                .map_err(|error| error.to_string())?,
+        })
+    }
+
+    pub(crate) fn path(&self) -> &std::path::Path {
+        self.vault.path()
+    }
+
+    /// The file at `relative_path`, which no `..`, absolute path or link may lead out of the folder.
+    fn file(&self, relative_path: &str) -> Result<::confined_files::ConfinedPath, String> {
+        resolve_existing_inside(self.root_path, relative_path)?
+            .strip_prefix(self.vault.path())
+            .ok()
+            .and_then(|relative| self.vault.confined_file(relative))
+            .ok_or_else(|| "resolved path must stay inside the selected vault".to_string())
+    }
+
+    /// Which version of the file is there now, without opening it.
+    pub(crate) fn stamp(&self, relative_path: &str) -> Result<::confined_files::FileStamp, String> {
+        stamp_of(&self.file(relative_path)?)
+    }
+
+    /// One version of the file, its bytes in memory.
+    pub(crate) fn snapshot(
+        &self,
+        relative_path: &str,
+    ) -> Result<::confined_files::FileSnapshot, String> {
+        let file = self.file(relative_path)?;
+        // Asked before the read, so a file of any size is refused without being held in memory.
+        refuse_past_limit(relative_path, stamp_of(&file)?.size())
+            .map_err(|refusal| refusal.to_string())?;
+        file.read_snapshot()
+            .map_err(read_failure)?
+            .ok_or_else(missing)
+    }
+}
+
+fn stamp_of(file: &::confined_files::ConfinedPath) -> Result<::confined_files::FileStamp, String> {
+    file.stamp().map_err(read_failure)?.ok_or_else(missing)
+}
+
+/// Gone since the containment check, or a folder or a pipe: what a missing file answers.
+fn missing() -> String {
+    std::io::Error::from_raw_os_error(2).to_string()
+}
+
+fn read_failure(error: ::confined_files::StableReadError) -> String {
+    match error {
         ::confined_files::StableReadError::Unstable => CHANGING.to_string(),
         ::confined_files::StableReadError::Io(error) => error.to_string(),
-    };
+    }
+}
+
+/// One version of the file at `relative_path` below the granted `root_path`.
+fn read_version(root_path: &str, relative_path: &str) -> Result<SourceVersion, String> {
+    let folder = SourceFolder::open(root_path)?;
     if !SourceFormat::of_file(relative_path).has_reader() {
-        let hash = file.hash_snapshot().map_err(refusal)?.ok_or_else(missing)?;
+        let hash = folder
+            .file(relative_path)?
+            .hash_snapshot()
+            .map_err(read_failure)?
+            .ok_or_else(missing)?;
         return Ok(SourceVersion {
             bytes: Vec::new(),
             sha256: hash.sha256,
             stamp: hash.stamp,
         });
     }
-    // Asked before the read, so a file of any size is refused without being held in memory.
-    let size = file.stamp().map_err(refusal)?.ok_or_else(missing)?.size();
-    refuse_past_limit(relative_path, size).map_err(|refusal| refusal.to_string())?;
-    let snapshot = file.read_snapshot().map_err(refusal)?.ok_or_else(missing)?;
+    let snapshot = folder.snapshot(relative_path)?;
     Ok(SourceVersion {
         sha256: ::confined_files::sha256_hex(&snapshot.bytes),
         bytes: snapshot.bytes,
@@ -109,7 +161,7 @@ fn read_version(root_path: &str, relative_path: &str) -> Result<SourceVersion, S
 
 #[cfg(test)]
 mod tests {
-    use serde_json::{json, Value};
+    use serde_json::{Value, json};
 
     use raw_source_text::SOURCE_MAX_BYTES;
 

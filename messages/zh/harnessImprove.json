@@ -102,10 +102,6 @@
       "title": "目录中缺少的笔记",
       "problem": "{note} 最后修改于 {date}，不在目录中，所以 Claude Code 在会话开始时看不到它。保留前请先在下方阅读。"
     },
-    "staleNote": {
-      "title": "关于已删除文件的笔记",
-      "problem": "{note} 引用的文件都已不存在：{paths}。"
-    },
     "waitTurns": {
       "title": "等一次通知，不要反复检查",
       "problem": "在 {sessions, plural, other {# 个会话}}中，代理用了 {turns, plural, other {# 轮}}只是等待某件事完成或检查它是否完成，最多的一个会话有 {largest}。每一轮都会重新读取整段对话，共 {tokens}。",
@@ -265,7 +261,6 @@
     "watching": "观察中 · 15 个会话中的 {count} 个",
     "edited": "已由你编辑",
     "honesty": "之前与之后比较的是你自己的会话，不是对照实验：工作中的其他变化也会影响这些数值。只有会话开始时的字节数是精确的。",
-    "weeklyTitle": "我的会话数值，按周 · 越低越好",
     "startingPoint": "第一次检查前",
     "week": "{date} 这一周",
     "beforeAfter": "{before} → {after}",
@@ -274,7 +269,8 @@
     "sessions": "{count} 个会话",
     "fewSessions": "本周会话太少，现在比较还为时过早。",
     "tickLegend": "保留更改的那一周",
-    "proposalTag": "提议 {rank}"
+    "proposalTag": "提议 {rank}",
+    "weeklyTitle": "我的会话数值，按周 · 越低越好"
   },
   "reason": {
     "notFound": "未找到",
@@ -328,7 +324,6 @@
       "kept": "保留前的常见范围 · 保留前的平均值 · 之后的平均值",
       "notProposed": "在 2 个以上会话中出现才会成为提案，且一次只显示几条提案。"
     },
-    "weekly": "查看每周数值",
     "read": "上次检查读取的内容 · {sessions} 个会话、{subagents} 次子智能体运行、{notes} 条笔记"
   },
   "lead": {

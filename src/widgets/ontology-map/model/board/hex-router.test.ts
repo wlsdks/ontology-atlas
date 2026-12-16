@@ -2,7 +2,8 @@ import { createHash } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { TreeInputEdge, TreeInputNode } from "../containment-tree";
 import { computeHexBoard, type HexBoardLayout } from "./hex-board";
-import { buildHexLattice, HexFocusRoutes, HexRouteRun, HexRouter, layCanals, type HexRouteJob } from "./hex-router";
+import { buildHexLattice, HexFocusRoutes, HexRouteRun, HexRouter, type HexRouteJob } from "./hex-router";
+import { layCanals } from "./hex-canals.fixture";
 
 function board(capabilityCount: number, domainCount: number): HexBoardLayout {
   const nodes: TreeInputNode[] = [{ id: "project:p", label: "Project", kind: "project" }];
@@ -55,22 +56,6 @@ describe("routes laid a slice at a time", () => {
     expect(slices + 1).toBe(jobs.length);
     expect(shape(run.routes)).toEqual(shape(expected));
     expect(run.routes.map((r) => r.role)).toEqual(jobs.filter((_, i) => laid[i] !== null).map((j) => j.role));
-  });
-});
-
-describe("canals", () => {
-  const layout = board(400, 18);
-  const lattice = buildHexLattice(layout);
-
-  it("are laid only as far as the drawn few, which come out as they do with every canal laid", () => {
-    expect(layout.canals.length).toBeGreaterThan(12);
-    const all = layCanals(layout, lattice, null, Infinity);
-    const route = vi.spyOn(HexRouter.prototype, "route");
-    const drawn = layCanals(layout, lattice, null, 6);
-    expect(drawn).toHaveLength(6);
-    expect(route.mock.calls.length).toBeLessThan(layout.canals.length);
-    expect(shape(drawn)).toEqual(shape(all.slice(0, 6)));
-    expect(drawn.map((c) => [c.count, c.twoWay])).toEqual(all.slice(0, 6).map((c) => [c.count, c.twoWay]));
   });
 });
 

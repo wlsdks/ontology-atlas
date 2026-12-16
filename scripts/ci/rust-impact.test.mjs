@@ -6,11 +6,16 @@ import test from 'node:test';
 import {
   ALWAYS_EXEMPT_JOBS,
   APP_PACKAGE,
+  IDLE_JOBS_TITLE,
   JOB_OF_OUTPUT,
+  PLAN_JOB,
   cratesOfPath,
   gitattributesSelection,
   idleJobs,
+  idleJobsNotice,
   isVersionOnlyChange,
+  jobsLeftIdle,
+  jobsOfIdleNotice,
   lockfileOwnEntries,
   manifestSections,
   parsePatch,
@@ -309,6 +314,20 @@ test('the plan splits the selection by OS set and starts only the jobs it needs'
   assert.deepEqual([reused.mode, reused.run, reused.full, reused.windows], ['reused', '42', false, false]);
 });
 
+test('the plan names the jobs it leaves idle in a notice a reader of the run parses back', () => {
+  const messageOf = (notice) => {
+    assert.ok(notice.startsWith(`::notice title=${IDLE_JOBS_TITLE}::`), notice);
+    return notice.split('::')[2];
+  };
+  const store = planOutputs(planChanges([{ path: 'src-tauri/crates/store/src/lib.rs', versionOnly: false }], GRAPH), SETS);
+  assert.deepEqual(jobsOfIdleNotice(messageOf(idleJobsNotice(store))), [JOB_OF_OUTPUT.full]);
+  const reused = reusedOutputs(store, 42);
+  assert.deepEqual(jobsOfIdleNotice(messageOf(idleJobsNotice(reused))), Object.values(JOB_OF_OUTPUT), 'a reused verdict leaves every job idle');
+  assert.ok(!jobsLeftIdle(reused).includes(ALWAYS_EXEMPT_JOBS[0]), 'the installer job runs on a manual run whatever the plan');
+  const every = planOutputs(planChanges([{ path: 'rust-toolchain.toml', versionOnly: false }], GRAPH), SETS);
+  assert.equal(idleJobsNotice(every), null, 'a plan that runs every job writes no notice');
+});
+
 test('a .gitattributes pattern selects the crates under or reading its folder', () => {
   const diff = (line) => parsePatch(`diff --git a/.gitattributes b/.gitattributes\n--- a/.gitattributes\n+++ b/.gitattributes\n@@ -1 +1,2 @@\n x\n+${line}\n`).get('.gitattributes');
   assert.deepEqual(gitattributesSelection(diff('tests/fixtures/*.json text eol=lf'), GRAPH), { crates: ['layout'] });
@@ -356,6 +375,8 @@ test('each plan output starts the workflow job named for it, and nothing else st
   }
   for (const name of ALWAYS_EXEMPT_JOBS) assert.ok(workflow.includes(`\n    name: ${name}\n`), `no job is named ${name}`);
   const plan = workflowJobs(workflow).get('plan');
+  assert.ok(plan.includes(`\n    name: ${PLAN_JOB}\n`), `the plan job is named ${PLAN_JOB}`);
+  assert.match(plan, /\n {8}run: >-\n {10}node scripts\/ci\/rust-impact\.mjs /, 'the plan job runs this script, which writes its idle notice');
   for (const output of [...Object.keys(JOB_OF_OUTPUT), 'installed', 'app', 'crates', 'run']) {
     assert.ok(plan.includes(`      ${output}: \${{ steps.impact.outputs.${output} }}`), `the plan job exports ${output}`);
   }

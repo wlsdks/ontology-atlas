@@ -9,7 +9,7 @@ mod support;
 use std::sync::{PoisonError, RwLock, RwLockReadGuard};
 
 use ontology_graph::{
-    compile, containment_reads, run_query, CompiledGraph, Direction, Operation, QueryRequest,
+    CompiledGraph, Direction, Operation, QueryRequest, compile, containment_reads, run_query,
 };
 use support::{node, plant};
 
@@ -206,11 +206,7 @@ fn a_fan_through_a_hub_costs_the_search_budget_not_the_hub_degree() {
 fn a_hub_fifty_thousand_nodes_lean_on_is_counted_exactly_and_listed_within_limit() {
     let _reads = sharing_containment_reads();
     let graph = vault(MANY, "dependencies", |number| {
-        if number == 0 {
-            Vec::new()
-        } else {
-            vec![0]
-        }
+        if number == 0 { Vec::new() } else { vec![0] }
     });
     let limit = Some(10);
     let reach = answer(
@@ -281,11 +277,7 @@ fn a_hub_fifty_thousand_nodes_lean_on_is_counted_exactly_and_listed_within_limit
 fn two_nodes_that_share_a_hub_are_explained_through_it() {
     let _reads = sharing_containment_reads();
     let graph = vault(MANY, "dependencies", |number| {
-        if number == 0 {
-            Vec::new()
-        } else {
-            vec![0]
-        }
+        if number == 0 { Vec::new() } else { vec![0] }
     });
     let explained = answer(
         &graph,

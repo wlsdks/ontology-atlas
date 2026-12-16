@@ -12,7 +12,7 @@ use confined_files::SourceFiles;
 use regex::Regex;
 use vault_document::{Issue, LoadedDocument};
 
-use crate::line_cites::{cited_symbol, line_cites, pattern, Cite, CitedText};
+use crate::line_cites::{Cite, CitedText, cited_symbol, line_cites, pattern};
 use crate::node_fields::{kind_of, node_path};
 
 const DECIDE_CHARS: usize = 2000;
@@ -80,13 +80,12 @@ fn has_ternary(line: &[char]) -> bool {
         match line.get(index) {
             Some(':') => colon = Some(index),
             Some('?') if space(index - 1) && (index + 1 >= line.len() || space(index + 1)) => {
-                if let Some(colon) = colon {
-                    if colon > index + 3
-                        && space(colon - 1)
-                        && (colon + 1 >= line.len() || space(colon + 1))
-                    {
-                        return true;
-                    }
+                if let Some(colon) = colon
+                    && colon > index + 3
+                    && space(colon - 1)
+                    && (colon + 1 >= line.len() || space(colon + 1))
+                {
+                    return true;
                 }
             }
             _ => {}

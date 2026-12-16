@@ -147,6 +147,18 @@ pub struct AuditReservation {
     _claim: ReservedPath,
 }
 
+impl AuditReservation {
+    /// The SHA-256 of the request this line records, as written to disk before the send.
+    pub fn payload_sha256(&self) -> &str {
+        &self.draft.payload_sha256
+    }
+
+    /// The host this line says the request goes to.
+    pub fn host(&self) -> &str {
+        &self.draft.host
+    }
+}
+
 /// `flatten` keeps declaration order, which is the human reading order.
 #[derive(Debug, Serialize)]
 struct AuditLine<'a> {

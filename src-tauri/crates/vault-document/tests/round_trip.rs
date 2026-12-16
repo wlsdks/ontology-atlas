@@ -52,18 +52,39 @@ fn every_file_of_the_repository_ontology_round_trips() {
 #[test]
 fn planted_shapes_round_trip_and_read_as_a_person_would() {
     let planted: [(&str, &str); 12] = [
-        ("crlf", "---\r\nuid: x\r\nkind: domain\r\ntitle: A\r\n---\r\nBody\r\n"),
+        (
+            "crlf",
+            "---\r\nuid: x\r\nkind: domain\r\ntitle: A\r\n---\r\nBody\r\n",
+        ),
         ("byte-order mark", "\u{feff}---\nkind: domain\n---\nBody\n"),
-        ("trailing spaces after the fences", "---  \nkind: domain\n---\t\nBody\n"),
-        ("tabs and comments", "---\n# a comment\nkind:\tdomain\n\ntitle: A # not a comment in a value? yes it is\n---\n"),
-        ("duplicate keys", "---\ntitle: First\nkind: domain\ntitle: Second\n---\n"),
-        ("a fence in the body", "---\nkind: domain\n---\ntext\n---\nmore: not frontmatter\n---\n"),
+        (
+            "trailing spaces after the fences",
+            "---  \nkind: domain\n---\t\nBody\n",
+        ),
+        (
+            "tabs and comments",
+            "---\n# a comment\nkind:\tdomain\n\ntitle: A # not a comment in a value? yes it is\n---\n",
+        ),
+        (
+            "duplicate keys",
+            "---\ntitle: First\nkind: domain\ntitle: Second\n---\n",
+        ),
+        (
+            "a fence in the body",
+            "---\nkind: domain\n---\ntext\n---\nmore: not frontmatter\n---\n",
+        ),
         ("unclosed", "---\nkind: domain\ntitle: never closed\n"),
         ("empty block", "---\n---\nBody only\n"),
         ("no frontmatter", "# Just Markdown\n\ntext\n"),
         ("empty file", ""),
-        ("a list with comments between items", "---\nkind: domain\ncapabilities:\n  - a\n  # why\n  - b\n---\n"),
-        ("a key with the proto name", "---\n__proto__: x\nkind: domain\n---\n"),
+        (
+            "a list with comments between items",
+            "---\nkind: domain\ncapabilities:\n  - a\n  # why\n  - b\n---\n",
+        ),
+        (
+            "a key with the proto name",
+            "---\n__proto__: x\nkind: domain\n---\n",
+        ),
     ];
     for (name, text) in planted {
         assert_round_trip(text.as_bytes());
@@ -88,6 +109,12 @@ fn planted_shapes_round_trip_and_read_as_a_person_would() {
             "---\ntitle: First\nkind: domain\ntitle: Second\n---\n"
         ),
         2
+    );
+    assert_eq!(
+        support::assert_a_write_changes_only_its_key(
+            "---\n  title: A\n  blocks:\n    - id: a\n      title: Nested\n  kind: domain\n---\n"
+        ),
+        3
     );
     // CRLF is kept in the file and gone from what is read of it.
     let crlf = Document::from_text("---\r\nkind: domain\r\n---\r\nBody\r\n");

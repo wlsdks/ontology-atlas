@@ -6,7 +6,7 @@ import { WorkTrail } from '@/shared/motion/status-glyphs/WorkTrail';
 import { CELEBRATION_MOTIONS, ORGANIZATION_ROW_FRAMES, PLAY_ROW_FRAMES, WORK_ROW_FRAMES } from '@/shared/ui/marks/moru/moru-rows';
 
 import { BUILD_STEPS, type TurnActivity, type TurnWrites } from '../../turn-activity';
-import { workingShimmer } from '../../working-ink';
+import { workingShimmer } from '@/shared/lib/agent-chat/working-ink';
 import { MoruFloor } from './moru-stage/MoruFloor';
 import { FIRST_STAGE_MEMORY, type FolderKind } from './moru-stage/moru-playlist';
 import type { ChatT, SessionState } from '../chat-panel-props';

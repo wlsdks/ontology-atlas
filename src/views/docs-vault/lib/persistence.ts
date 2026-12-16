@@ -92,13 +92,13 @@ export async function persistEditorSave(
   saveDoc: (
     slug: string,
     content: string,
-    options: { expectedMtime?: number },
+    options: { expectedText?: string },
   ) => Promise<unknown>,
-  args: { slug: string; content: string; expectedMtime?: number },
+  args: { slug: string; content: string; expectedText?: string },
   onConflict?: (error: VaultConflictError) => void,
 ): Promise<void> {
   try {
-    await saveDoc(args.slug, args.content, { expectedMtime: args.expectedMtime });
+    await saveDoc(args.slug, args.content, { expectedText: args.expectedText });
   } catch (error) {
     if (error instanceof VaultConflictError) {
       onConflict?.(error);

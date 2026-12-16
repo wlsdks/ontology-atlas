@@ -7,16 +7,16 @@
 mod snapshot;
 
 pub use snapshot::{
-    decode_snapshot, GraphSnapshot, NodeKind, SnapshotMalformed, SnapshotMessage,
-    SNAPSHOT_BYTES_MAX, SNAPSHOT_ENTRIES_MAX, SNAPSHOT_FORMAT_VERSION, SNAPSHOT_STRINGS_MAX,
+    GraphSnapshot, NodeKind, SNAPSHOT_BYTES_MAX, SNAPSHOT_ENTRIES_MAX, SNAPSHOT_FORMAT_VERSION,
+    SNAPSHOT_STRINGS_MAX, SnapshotMalformed, SnapshotMessage, decode_snapshot,
 };
 
+use crate::Stopped;
 use crate::document_filter::{DocumentIndex, SearchDocument};
 use crate::ontology_search::{OntologyIndex, SearchFilter, SearchNode, SearchPage};
 use crate::similar_title::{
-    find_similar_node_by_title_until, SimilarNodeCandidate, SimilarNodeMatch, DEFAULT_MIN_SCORE,
+    DEFAULT_MIN_SCORE, SimilarNodeCandidate, SimilarNodeMatch, find_similar_node_by_title_until,
 };
-use crate::Stopped;
 
 /// One revision's names, every name normalised once: O(total name bytes) to build.
 #[derive(Debug, Clone)]

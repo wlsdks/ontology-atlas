@@ -4,13 +4,14 @@ import type { MapArrangement } from "@/shared/lib/preferences/map-view-preferenc
 import type { CameraAxes, CameraTarget } from "@/shared/lib/map-canvas/camera/camera";
 import type { PointerMachineState } from "@/shared/lib/map-canvas/pointer/pointer-state-machine";
 import { DOME_ASSEMBLE_TOTAL_MS } from "../../model/dome-view/frame";
-import { buildDomeModel } from "../../model/dome-view/model-build";
+import { buildDomeModel } from "../../model/dome-view/dome-model.fixture";
 import type { DomeRuntime } from "../../model/dome-view/runtime";
 import type { RealmTransitionState } from "../../model/realm/realm-transition";
 import type { OntologyMapTokens } from "../../tokens/read-map-tokens";
 import type { OntologyMapEdge, OntologyMapNode } from "../OntologyMap";
 import { createDomeFrameStage, type DomeFrameStageSources } from "./topology-dome-frame-stage";
-import { buildTopologyWorld, type TopologyWorld } from "../world/topology-world";
+import { buildTopologyWorld } from "../world/drained-world.fixture";
+import type { TopologyWorld } from "../world/topology-world";
 import { computeOverviewCameraTarget, computeOverviewFitScale } from "../camera/target/fit-targets";
 import { overviewBoundsFor } from "../camera/topology-overview-fit";
 import { projectDomeCoord } from "../../model/dome-view/camera/projection";

@@ -86,6 +86,36 @@ fn the_file_list_alone_carries_no_patch() {
     assert!(full.diff.contains("+changed"));
 }
 
+/// The panel's predicted subject and counts come from the reply that carries the list, so the
+/// three can never describe two different reads.
+#[test]
+fn the_diff_reply_carries_the_summary_and_counts_of_its_own_files() {
+    let scratch = Scratch::new("diff-summary");
+    fs::write(scratch.work.join("one.md"), "changed\n").unwrap();
+    fs::write(
+        scratch.work.join("two.md"),
+        "---\nslug: concepts/two\n---\n",
+    )
+    .unwrap();
+
+    let reply = git_diff(scratch.vault(), Some(false)).unwrap();
+    assert_eq!(reply.summary, format_snapshot_summary(&reply.files));
+    assert_eq!(
+        reply.summary,
+        "ontology snapshot: +1 concept, ~1 updated (one, concepts/two)"
+    );
+    assert_eq!(
+        reply.counts,
+        SnapshotCounts {
+            added: 1,
+            modified: 1,
+            deleted: 0,
+            renamed: 0,
+            total: 2,
+        }
+    );
+}
+
 #[test]
 fn a_tree_diff_past_the_cap_is_dropped_whole_and_says_so() {
     let small = diff_result(Vec::new(), "+small\n".to_string());
@@ -118,6 +148,13 @@ fn a_merge_lists_and_diffs_what_it_brought_in() {
 
     let diff = git_commit_diff(vault, merge.hash.clone()).unwrap();
     assert!(diff.diff.contains("+two"), "{}", diff.diff);
+    let reply = serde_json::to_value(&diff).unwrap();
+    let fields: Vec<&String> = reply.as_object().unwrap().keys().collect();
+    assert_eq!(
+        fields,
+        ["diff", "tooLarge"],
+        "only what the commit's patch says, no counts of an empty list"
+    );
 }
 
 /// Reading merges against their first parent must not change which commits are listed: in the

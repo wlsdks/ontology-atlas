@@ -107,10 +107,11 @@ pub fn subcommand_rows(
                 {
                     dataclass = None;
                 }
-                if dataclass.is_some() && RUN_METHOD.is_match(line) {
-                    if let Some((name, held)) = dataclass.take() {
-                        push(Some(words_of(&name).join("-")), held);
-                    }
+                if dataclass.is_some()
+                    && RUN_METHOD.is_match(line)
+                    && let Some((name, held)) = dataclass.take()
+                {
+                    push(Some(words_of(&name).join("-")), held);
                 }
                 if dataclass_cli && DATACLASS_DECORATOR.is_match(line) {
                     let next = lines.get(index + 1).map_or("", String::as_str);
@@ -123,18 +124,18 @@ pub fn subcommand_rows(
                 if let Some(parser) = ADD_PARSER.captures(line) {
                     push(parser.get(1).map(|name| name.as_str().to_string()), index);
                 }
-                if let Some(decorated) = COMMAND_DECORATOR.captures(line) {
-                    if !CLICK_COMMAND.is_match(line) {
-                        let function = lines
-                            .get(index + 1..(index + 6).min(lines.len()))
-                            .unwrap_or_default()
-                            .iter()
-                            .find_map(|next| DEF_NAME.captures(next))
-                            .and_then(|found| found.get(1))
-                            .map(|name| name.as_str().replace('_', "-"));
-                        let named = decorated.get(1).map(|name| name.as_str().to_string());
-                        push(named.or(function), index);
-                    }
+                if let Some(decorated) = COMMAND_DECORATOR.captures(line)
+                    && !CLICK_COMMAND.is_match(line)
+                {
+                    let function = lines
+                        .get(index + 1..(index + 6).min(lines.len()))
+                        .unwrap_or_default()
+                        .iter()
+                        .find_map(|next| DEF_NAME.captures(next))
+                        .and_then(|found| found.get(1))
+                        .map(|name| name.as_str().replace('_', "-"));
+                    let named = decorated.get(1).map(|name| name.as_str().to_string());
+                    push(named.or(function), index);
                 }
             }
             OperatorLanguage::Script => {

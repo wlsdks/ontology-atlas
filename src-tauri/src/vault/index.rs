@@ -8,11 +8,12 @@ use super::scope::resolve_existing_inside;
 use super::walk::listed_metadata;
 use super::watch::{VaultChangeBatch, VaultPathKind};
 use crate::blocking::run_blocking;
-use confined_files::{vault_walk_lists, WalkedKind};
+use confined_files::{WalkedKind, vault_walk_lists};
 use serde::Serialize;
 use std::collections::{BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{self, RecvTimeoutError};
 use std::sync::{Arc, Mutex, Once, OnceLock};
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter};
@@ -42,7 +43,14 @@ struct VaultEntry {
     walked_once: AtomicBool,
     searcher: Mutex<Option<Searcher>>,
     failure: Mutex<Option<Failure>>,
+    /// The path the WebView first named this folder by; every window hears every update and keeps
+    /// the ones that name its folder.
+    shown_as: OnceLock<String>,
+    /// State and progress as last sent, so a status that did not move is not sent again.
+    sent: Mutex<Option<Shown>>,
 }
+
+type Shown = (IndexState, u64, u64);
 
 /// Why the last pass failed; the message itself goes to the log.
 #[derive(Clone, Copy, Debug)]
@@ -128,8 +136,50 @@ pub(super) fn note_watching(root: &Path, watching: bool) {
     *lock(&entry.pending) = Pending::Everything;
 }
 
-/// Emitted after a pass that indexed, removed or rebuilt rows.
+/// Carries an [`IndexUpdate`]: as a pass starts, while its progress moves, after it changed what a
+/// search finds, and when it ends, each only when the status moved or rows changed. The WebView
+/// reads the status once on mount and takes every later one from here.
 const INDEX_UPDATED_EVENT: &str = "vault-index-updated";
+
+/// While a pass runs, progress is sent at most this often, and only when it moved.
+const PROGRESS_EVERY: Duration = Duration::from_millis(400);
+
+#[derive(Serialize, Debug)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct IndexUpdate {
+    root_path: String,
+    status: VaultIndexStatus,
+    /// The pass indexed, removed or rebuilt rows, so an open query asks again.
+    changed: bool,
+}
+
+/// The folder's status to send, or `None` when it shows what was last sent and no rows changed.
+fn update_if_moved(root: &Path, entry: &VaultEntry, changed: bool) -> Option<IndexUpdate> {
+    let status = status_of(Some(root), true);
+    let shown = (status.state, status.indexed, status.total);
+    let mut sent = lock(&entry.sent);
+    if !changed && *sent == Some(shown) {
+        return None;
+    }
+    *sent = Some(shown);
+    let root_path = entry
+        .shown_as
+        .get()
+        .cloned()
+        .unwrap_or_else(|| root.to_string_lossy().into_owned());
+    Some(IndexUpdate {
+        root_path,
+        status,
+        changed,
+    })
+}
+
+/// Records the spelling the WebView uses for `root`, the first one winning.
+fn shown_entry(root: &Path, root_path: &str) -> Arc<VaultEntry> {
+    let entry = entry(root);
+    entry.shown_as.get_or_init(|| root_path.to_string());
+    entry
+}
 
 fn entries() -> &'static Mutex<HashMap<PathBuf, Arc<VaultEntry>>> {
     static ENTRIES: OnceLock<Mutex<HashMap<PathBuf, Arc<VaultEntry>>>> = OnceLock::new();
@@ -259,24 +309,31 @@ fn request_pass(app: AppHandle, root: PathBuf, entry: Arc<VaultEntry>) {
     }
     let spawned = std::thread::Builder::new()
         .name("vault-index".into())
-        .spawn(move || loop {
-            entry.again.store(false, Ordering::Release);
-            if run_pass(&root, &entry) {
-                // An open query asks again now rather than when the document list next reloads.
-                let _ = app.emit(INDEX_UPDATED_EVENT, ());
-                super::vectors::after_index_pass(&root);
+        .spawn(move || {
+            let send = |update: IndexUpdate| {
+                let _ = app.emit(INDEX_UPDATED_EVENT, &update);
+            };
+            loop {
+                entry.again.store(false, Ordering::Release);
+                if run_reported_pass(&root, &entry, &send, PROGRESS_EVERY) {
+                    super::vectors::after_index_pass(&root);
+                }
+                let paused = || entry.paused.load(Ordering::Acquire);
+                if !paused() && entry.again.load(Ordering::Acquire) {
+                    continue;
+                }
+                entry.running.store(false, Ordering::Release);
+                // A request that arrived between the check above and the store must not be lost.
+                if paused()
+                    || !entry.again.load(Ordering::Acquire)
+                    || entry.running.swap(true, Ordering::AcqRel)
+                {
+                    break;
+                }
             }
-            let paused = || entry.paused.load(Ordering::Acquire);
-            if !paused() && entry.again.load(Ordering::Acquire) {
-                continue;
-            }
-            entry.running.store(false, Ordering::Release);
-            // A request that arrived between the check above and the store must not be lost.
-            if paused()
-                || !entry.again.load(Ordering::Acquire)
-                || entry.running.swap(true, Ordering::AcqRel)
-            {
-                break;
+            // No pass runs now, so the state the last pass left is what the folder shows.
+            if let Some(update) = update_if_moved(&root, &entry, false) {
+                send(update);
             }
         });
     if let Err(error) = spawned {
@@ -357,8 +414,75 @@ fn pass_kind(root: &Path, entry: &VaultEntry) -> PassKind {
     }
 }
 
-fn run_pass(root: &Path, entry: &VaultEntry) -> bool {
-    match pass_kind(root, entry) {
+/// One pass with its status sent: as it starts and while its progress moves (see [`reported`]),
+/// then with `changed` when it changed what a search finds. A pass with nothing to do sends nothing.
+fn run_reported_pass(
+    root: &Path,
+    entry: &VaultEntry,
+    send: &(dyn Fn(IndexUpdate) + Sync),
+    every: Duration,
+) -> bool {
+    let kind = pass_kind(root, entry);
+    if kind == PassKind::Skip {
+        return false;
+    }
+    let changed = reported(root, entry, send, every, || run_pass(root, entry, kind));
+    if changed {
+        // An open query asks again now rather than when the document list next reloads.
+        if let Some(update) = update_if_moved(root, entry, true) {
+            send(update);
+        }
+    }
+    changed
+}
+
+/// Runs `pass` beside a reporter that sends the folder's status as the pass starts and then, at
+/// most every `every`, when its progress moved. The reporter ends the moment the pass does.
+fn reported<T>(
+    root: &Path,
+    entry: &VaultEntry,
+    send: &(dyn Fn(IndexUpdate) + Sync),
+    every: Duration,
+    pass: impl FnOnce() -> T,
+) -> T {
+    let progress = || {
+        (
+            entry.progress.indexed(),
+            entry.progress.total(),
+            entry.progress.is_building(),
+        )
+    };
+    let mut seen = progress();
+    if let Some(update) = update_if_moved(root, entry, false) {
+        send(update);
+    }
+    let (done, finished) = mpsc::channel::<()>();
+    std::thread::scope(|scope| {
+        let reporter = std::thread::Builder::new()
+            .name("vault-index-progress".into())
+            .spawn_scoped(scope, move || {
+                while finished.recv_timeout(every) == Err(RecvTimeoutError::Timeout) {
+                    let now = progress();
+                    if now == seen {
+                        continue;
+                    }
+                    seen = now;
+                    if let Some(update) = update_if_moved(root, entry, false) {
+                        send(update);
+                    }
+                }
+            });
+        if let Err(error) = reporter {
+            log::warn!("vault index progress reporter did not start: {error}");
+        }
+        let out = pass();
+        drop(done);
+        out
+    })
+}
+
+fn run_pass(root: &Path, entry: &VaultEntry, kind: PassKind) -> bool {
+    match kind {
         PassKind::Skip => false,
         PassKind::Notes(notes) => match run_changed_pass(root, entry, &notes) {
             Some(changed) => changed,
@@ -465,6 +589,9 @@ pub(crate) async fn vault_index_status(
     run_blocking(move || {
         sweep_orphans_once();
         let root = root_path.as_deref().map(granted_root).transpose()?;
+        if let (Some(root), Some(root_path)) = (root.as_deref(), root_path.as_deref()) {
+            shown_entry(root, root_path);
+        }
         Ok(status_of(root.as_deref(), enabled))
     })
     .await
@@ -487,7 +614,7 @@ pub(crate) async fn vault_index_sync(
             delete_every_index()?;
             return Ok(status_of(Some(&root), false));
         }
-        let entry = entry(&root);
+        let entry = shown_entry(&root, &root_path);
         if opened {
             entry.paused.store(false, Ordering::Release);
             entry.walked_once.store(false, Ordering::Release);
@@ -532,7 +659,7 @@ pub(crate) async fn vault_index_search(
                 status: status_of(Some(&root), false),
             });
         }
-        let entry = entry(&root);
+        let entry = shown_entry(&root, &root_path);
         let found = search_entry(&root, &entry, &query, limit.min(MAX_HITS));
         let hits = match found {
             Ok(Some(found)) => {
@@ -771,6 +898,75 @@ mod tests {
         // A first pass of an opened folder always walks it.
         entry.walked_once.store(false, Ordering::Release);
         assert_eq!(pass_kind(&root, &entry), PassKind::Full);
+    }
+
+    /// The updates a pass sends, kept in order.
+    fn recorder() -> (Arc<Mutex<Vec<IndexUpdate>>>, impl Fn(IndexUpdate) + Sync) {
+        let sent = Arc::new(Mutex::new(Vec::new()));
+        let into = sent.clone();
+        (sent, move |update| lock(&into).push(update))
+    }
+
+    /// The WebView used to ask for the status every 400 ms while an index was absent or building:
+    /// 1,500 asks in ten minutes with no build. Now a pass sends the status itself, and a pass
+    /// with nothing new sends nothing.
+    #[test]
+    fn a_build_sends_its_start_and_its_rows_and_a_quiet_pass_sends_nothing() {
+        let root = temp_vault("pushed");
+        let entry = shown_entry(&root, "/as/the/webview/spells/it");
+        let (sent, send) = recorder();
+        // As `request_pass` holds it while its thread runs.
+        entry.running.store(true, Ordering::Release);
+        // An interval no pass reaches, so only the start and the end are sent.
+        let never = Duration::from_secs(3600);
+
+        assert!(run_reported_pass(&root, &entry, &send, never));
+        let shown: Vec<_> = lock(&sent)
+            .iter()
+            .map(|update| (update.status.state, update.changed))
+            .collect();
+        assert_eq!(
+            shown,
+            [(IndexState::Building, false), (IndexState::Ready, true)]
+        );
+        assert!(
+            lock(&sent)
+                .iter()
+                .all(|update| update.root_path == "/as/the/webview/spells/it")
+        );
+
+        lock(&sent).clear();
+        assert!(!run_reported_pass(&root, &entry, &send, never));
+        entry.running.store(false, Ordering::Release);
+        assert!(update_if_moved(&root, &entry, false).is_none());
+        assert_eq!(lock(&sent).len(), 0, "{:?}", lock(&sent));
+        let _ = vault_index::delete(Some(&root));
+    }
+
+    #[test]
+    fn a_reporter_that_looks_without_pause_sends_a_status_only_when_it_moved() {
+        let root = temp_vault("reporter");
+        for index in 0..200 {
+            std::fs::write(root.join(format!("n{index}.md")), "quillwort").unwrap();
+        }
+        let entry = entry(&root);
+        let (sent, send) = recorder();
+        entry.running.store(true, Ordering::Release);
+        assert!(run_reported_pass(&root, &entry, &send, Duration::ZERO));
+        let shown: Vec<_> = lock(&sent)
+            .iter()
+            .filter(|update| !update.changed)
+            .map(|update| {
+                (
+                    update.status.state,
+                    update.status.indexed,
+                    update.status.total,
+                )
+            })
+            .collect();
+        assert!(!shown.is_empty());
+        assert!(shown.windows(2).all(|pair| pair[0] != pair[1]), "{shown:?}");
+        let _ = vault_index::delete(Some(&root));
     }
 
     #[test]

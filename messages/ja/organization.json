@@ -438,8 +438,6 @@
     "emptyBody": "エージェントが資料を読み、業務ごとにステップと順序を引用とともに書きます。",
     "noWorkBody": "まず組織で業務を追加すると、そのステップを資料から探せます。",
     "onlyWritten": "文書のみ",
-    "keyStep": "ステップ",
-    "keyGate": "途中の決定",
     "stepName": "{position}、{title}、担当：{doers}",
     "stepNameNoDoer": "{position}、{title}、担当はまだ不明",
     "stepNameProcessDoer": "{position}、{title}、担当：{doer}、業務全体の担当、このステップには書かれていない",

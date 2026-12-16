@@ -5,14 +5,14 @@
 //! process's heap while the job runs.
 
 use super::super::job::Entry;
-use super::super::models::{builtin_model, AppSources};
+use super::super::models::{AppSources, builtin_model};
 use super::super::report::MonotonicClock;
 use super::super::types::{VectorPhase, VectorSource, VectorStatus};
-use super::super::{lock, Emit, Vectors};
-use crate::llm::embed::builtin::client::{spawn_piped, BuiltinModel, Launch, Spawned, LIMITS};
-use crate::llm::embed::builtin::worker::{serve, StoreModels, WORKER_IDLE};
-use crate::llm::embed::builtin::{pins, ModelStore};
+use super::super::{Emit, Vectors, lock};
 use crate::llm::embed::EmbedError;
+use crate::llm::embed::builtin::client::{BuiltinModel, LIMITS, Launch, Spawned, spawn_piped};
+use crate::llm::embed::builtin::worker::{StoreModels, WORKER_IDLE, serve};
+use crate::llm::embed::builtin::{ModelStore, pins};
 use std::io::Read;
 use std::path::PathBuf;
 use std::process::Command;
@@ -250,7 +250,9 @@ fn a_folder_prepared_and_asked_on_this_computer() {
         done.files_total,
         done.passages_total,
         done.passages_total as f64 / prepare_s,
-        latest.rate().map_or("null".into(), |rate| format!("{rate:.2}")),
+        latest
+            .rate()
+            .map_or("null".into(), |rate| format!("{rate:.2}")),
         done.vectors_bytes,
     );
 

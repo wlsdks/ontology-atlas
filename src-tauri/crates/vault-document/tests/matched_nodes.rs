@@ -2,9 +2,8 @@
 //! nodes without one split the unfiltered match exactly, a short reference that several nodes share
 //! counts for each of them, and what a kind, a domain or an exclusion removes.
 
-#![allow(
+#![expect(
     clippy::disallowed_methods,
-    clippy::disallowed_types,
     reason = "these tests plant the files of a temporary vault, which the search then reads"
 )]
 
@@ -12,7 +11,7 @@ use std::fs;
 
 use confined_files::VaultRoot;
 use vault_document::{
-    match_nodes_from_files, DocumentCache, LoadedVault, MatchFilter, ReferenceIndex,
+    DocumentCache, LoadedVault, MatchFilter, ReferenceIndex, match_nodes_from_files,
 };
 
 /// Slug, in-degree and out-degree of every match, by slug.

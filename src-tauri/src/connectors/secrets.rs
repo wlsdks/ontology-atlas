@@ -8,7 +8,7 @@ use serde_json::Value;
 
 use crate::blocking::run_blocking;
 use crate::coded_error::coded;
-use crate::secrets::{is_cleared, keyring_failure, Step, CLEAR_FAILED};
+use crate::secrets::{CLEAR_FAILED, Step, is_cleared, keyring_failure};
 
 /// Distinct from the provider service so this group can be deleted alone.
 const SERVICE: &str = "Ontology Atlas Connectors";
@@ -145,7 +145,7 @@ pub async fn connector_secret_delete(secret_ref: String) -> Result<ConnectorSecr
 
 /// Resolves only at `params.mcpServers[*].env[*]` and `.headers[*]`; anywhere
 /// else, a prompt or tool result could name a reference and read the keychain.
-/// The substring check runs first because `acp_send` is on the main thread.
+/// The substring check runs first because `acp_send` passes every line through here.
 pub(crate) fn resolve_secret_refs(line: &str) -> Result<String, String> {
     resolve_secret_refs_with(line, &|reference| {
         entry(reference).ok()?.get_password().ok()
@@ -397,8 +397,12 @@ mod tests {
     }
 
     #[test]
-    fn the_connector_service_name_is_not_the_byok_one() {
-        // A shared service would let a connector reference address a provider key.
-        assert_ne!(SERVICE, "Ontology Atlas");
+    fn the_connector_keychain_is_separate_from_the_byok_one() {
+        // A shared service would let a connector reference address a provider key and pile
+        // both groups into one entry list nobody can safely clear; a renamed one orphans the
+        // tokens already stored under it.
+        assert_eq!(SERVICE, "Ontology Atlas Connectors");
+        assert_eq!(crate::secrets::SERVICE, "Ontology Atlas");
+        assert_ne!(SERVICE, crate::secrets::SERVICE);
     }
 }

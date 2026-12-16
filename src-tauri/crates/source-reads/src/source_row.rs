@@ -1,6 +1,6 @@
 //! The rows a call of `sourceReads` answers with, one per selector, in the order asked.
 
-use confined_files::{sha256_digest, FileStamp};
+use confined_files::{FileStamp, sha256_digest};
 
 use crate::file_outline::OutlineDeclaration;
 use crate::kept_files::is_settled;

@@ -3,8 +3,8 @@
 use std::collections::HashMap;
 
 use serde::Deserialize;
-use serde_json::value::RawValue;
 use serde_json::Value;
+use serde_json::value::RawValue;
 
 /// The `action` of the answer, the whole of what a person decides.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -75,9 +75,13 @@ mod tests {
     #[test]
     fn only_accept_without_a_confirm_of_false_approves() {
         assert!(read(r#"{"action":"accept"}"#).is_some_and(|answer| answer.approves()));
-        assert!(read(r#"{"action":"accept","content":{}}"#).is_some_and(|answer| answer.approves()));
-        assert!(read(r#"{"action":"accept","content":{"confirm":true}}"#)
-            .is_some_and(|answer| answer.approves()));
+        assert!(
+            read(r#"{"action":"accept","content":{}}"#).is_some_and(|answer| answer.approves())
+        );
+        assert!(
+            read(r#"{"action":"accept","content":{"confirm":true}}"#)
+                .is_some_and(|answer| answer.approves())
+        );
         for no in [
             r#"{"action":"decline"}"#,
             r#"{"action":"cancel"}"#,

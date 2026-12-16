@@ -202,7 +202,7 @@ mod tests {
 
     use std::collections::BTreeSet;
 
-    use crate::folder_read::{judge_folder, FolderRead};
+    use crate::folder_read::{FolderRead, judge_folder};
     use crate::organization_document::OrganizationDocument;
     use crate::source_text::SourceText;
 

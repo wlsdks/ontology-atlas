@@ -3,14 +3,14 @@
 
 //!
 //! For the runtime: `read_session` / `read_session_gated` per file and `findings` per check;
-//! `raise::{shown, dismiss}` for the page and Dismiss; `verdict::{starting_point_for_keep,
-//! kept_row}` for Keep and the kept table.
+//! `raise::{shown, dismiss}` for the page and Dismiss; `verdict::starting_point_for_keep` for
+//! Keep.
 
 pub mod overlap;
 pub mod raise;
 pub mod reader;
 mod records;
-mod units;
+pub(crate) mod units;
 pub mod verdict;
 mod waits;
 pub mod weekly;
@@ -21,8 +21,8 @@ mod tests;
 use reader::read_from;
 
 use super::contract::{
-    CommandKey, ConfigFs, Findings, FindingsInput, KeepJudgment, Kind, Reason, SessionFile,
-    SessionRow, SCHEMA,
+    CommandKey, ConfigFs, Findings, FindingsInput, KeepJudgment, Kind, Reason, SCHEMA, SessionFile,
+    SessionRow,
 };
 use std::io::Read;
 

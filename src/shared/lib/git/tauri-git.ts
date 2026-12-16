@@ -11,22 +11,37 @@ import { type NativeErrorLookup, nativeErrorMessage } from '../desktop-shell/nat
 
 type GitChangeStatus = 'added' | 'modified' | 'deleted' | 'renamed';
 
-export interface GitNodeRevisionRef {
+/** Rust `SummaryVerdict`: a summary note whose membership moved after its description. */
+export interface GitSummaryVerdict {
   slug: string;
-  isoTime: string;
-  revision: string;
+  bodyChangedAt: string;
+  membershipChangedAt: string;
+  behindByMs: number;
+  /** `max(1, round(behindByMs / day))`, computed in Rust. */
+  daysBehind: number;
+  childCount: number;
 }
 
-export async function gitNodeRevisions(vaultPath: string, slug: string): Promise<GitNodeRevisionRef[] | null> {
-  const invoke = nativeInvoke();
-  return invoke ? invoke<GitNodeRevisionRef[]>('vault_node_revisions', { vaultPath, slugs: [slug] }) : null;
+/** Rust `SummaryFreshnessAnswer`. */
+export interface GitSummaryFreshness {
+  /** False when Git could not be asked at all, as in a folder outside a repository. */
+  checked: boolean;
+  verdicts: GitSummaryVerdict[];
+  /** The slugs whose history was not read: Git failed, a revision was past a bound, or time ran out. */
+  unavailable: string[];
 }
 
-export async function gitNodeRevisionContent(vaultPath: string, reference: GitNodeRevisionRef): Promise<string | null> {
+/**
+ * Freshness verdicts for the summary notes `slugs` names, judged by Rust's rule. `request` rises
+ * with each call; Rust answers `cancelled` to a call a higher one for the same folder replaced.
+ */
+export async function gitSummaryFreshness(
+  vaultPath: string,
+  slugs: string[],
+  request: number,
+): Promise<GitSummaryFreshness | null> {
   const invoke = nativeInvoke();
-  return invoke ? invoke<string | null>('vault_node_revision_content', {
-    vaultPath, slug: reference.slug, revision: reference.revision,
-  }) : null;
+  return invoke ? invoke<GitSummaryFreshness>('summary_freshness', { vaultPath, slugs, request }) : null;
 }
 
 /** Rust `ChangeEntry` (serde camelCase). */
@@ -164,12 +179,25 @@ export interface GitFetchResult {
   summary: string;
 }
 
+/** Rust `SnapshotCounts`: the changes of one diff by status. */
+export interface GitChangeCounts {
+  added: number;
+  modified: number;
+  deleted: number;
+  renamed: number;
+  total: number;
+}
+
 /** Rust `GitDiffResult`. */
 export interface GitDiffResult {
   count: number;
   files: GitChangeEntry[];
   diff: string;
   tooLarge: boolean;
+  /** The snapshot subject Rust predicts for `files`. */
+  summary: string;
+  /** `files` by status, from the same reply. */
+  counts: GitChangeCounts;
 }
 
 /** Rust `GitPullResult`. */
@@ -367,14 +395,20 @@ export async function gitDiff(
   return invoke<GitDiffResult>('git_diff', { vaultPath, includePatch: options?.includePatch ?? true });
 }
 
+/** Rust `GitCommitDiffResult`: the patch alone, as the commit's files come with its `gitHistory` row. */
+export interface GitCommitDiffResult {
+  diff: string;
+  tooLarge: boolean;
+}
+
 /** The vault-scoped patch one commit wrote; `gitDiff` is the uncommitted working tree. */
 export async function gitCommitDiff(
   vaultPath: string,
   hash: string,
-): Promise<GitDiffResult | null> {
+): Promise<GitCommitDiffResult | null> {
   const invoke = nativeInvoke();
   if (!invoke) return null;
-  return invoke<GitDiffResult>('git_commit_diff', { vaultPath, hash });
+  return invoke<GitCommitDiffResult>('git_commit_diff', { vaultPath, hash });
 }
 
 /** Pull from upstream — opt-in network use, **only after an explicit click**. */
@@ -457,28 +491,4 @@ export async function gitPathsLastChange(
     repoPaths: [...repoPaths],
     vaultPaths: [...vaultPaths],
   });
-}
-
-/** The native binding selects source authority; the two roots never share path keys. */
-export interface BoundEvidenceDates {
-  status: 'measured' | 'partial' | 'ungranted' | 'binding-changed' | 'no-history' | 'unreadable' | 'ambiguous-source' | 'wrong-folder';
-  vaultChanges: (GitPathLastChange & { dirty: boolean })[];
-  sourceChanges: (GitPathLastChange & { dirty: boolean })[];
-  omittedVaultPaths: string[];
-  omittedSourcePaths: string[];
-}
-
-export async function gitBoundEvidenceDates(
-  vaultPath: string, projectSlug: string, vaultPaths: readonly string[], sourcePaths: readonly string[], selectedSourcePath?: string,
-): Promise<BoundEvidenceDates | null> {
-  const invoke = nativeInvoke();
-  if (!invoke) return null;
-  const result = await invoke<BoundEvidenceDates>('git_bound_evidence_dates', {
-    vaultPath, projectSlug, vaultPaths: [...vaultPaths], sourcePaths: [...sourcePaths], selectedSourcePath: selectedSourcePath ?? null,
-  });
-  const normalize = (row: BoundEvidenceDates['vaultChanges'][number]) => ({
-    ...row,
-    lastChangedAt: !row.exists || row.dirty || row.isDir || !row.lastChangedAt || !Number.isFinite(Date.parse(row.lastChangedAt)) ? null : row.lastChangedAt,
-  });
-  return { ...result, vaultChanges: result.vaultChanges.map(normalize), sourceChanges: result.sourceChanges.map(normalize) };
 }

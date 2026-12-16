@@ -2,7 +2,7 @@
 //! key" in a patch and never reaches a file.
 
 use answer_format::number;
-use vault_document::frontmatter::{in_object_order, Scalar, Value};
+use vault_document::frontmatter::{Scalar, Value, in_object_order};
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Setting {
@@ -57,6 +57,30 @@ impl Setting {
             Self::List(_) => "array",
             Self::Map(_) => "object",
         }
+    }
+
+    /// Why the file could not give this value back as sent, or `None` when it can. The reader
+    /// holds a list of texts and a map of scalars, nothing deeper, and reads a written `null` as
+    /// the text `"null"`.
+    pub fn unreadable_shape(&self) -> Option<&'static str> {
+        let (members, nested, null): (Vec<&Setting>, _, _) = match self {
+            Self::List(items) => (
+                items.iter().collect(),
+                "holds an array or object inside an array",
+                "holds null inside an array",
+            ),
+            Self::Map(members) => (
+                members.iter().map(|(_, member)| member).collect(),
+                "holds an array or object inside an object",
+                "holds null inside an object",
+            ),
+            _ => return None,
+        };
+        members.into_iter().find_map(|member| match member {
+            Self::List(_) | Self::Map(_) => Some(nested),
+            Self::Null => Some(null),
+            _ => None,
+        })
     }
 
     /// What `String(value)` gives in JavaScript: a list joins its items with a comma, a map is

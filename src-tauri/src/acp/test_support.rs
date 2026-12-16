@@ -2,7 +2,7 @@ use std::collections::HashSet;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
-use super::registry::{registry_agent, RegistryLaunch};
+use super::registry::{RegistryLaunch, registry_agent};
 
 pub(super) fn npx_package(runtime_id: &str) -> &'static str {
     match &registry_agent(runtime_id)
@@ -48,6 +48,5 @@ pub(super) fn test_path_env() -> OsString {
 }
 
 pub(super) fn scratch(tag: &str) -> crate::test_folder::TestFolder {
-    let dir = crate::test_folder::TestFolder::new(&format!("acp-npx-{tag}"));
-    dir
+    crate::test_folder::TestFolder::new(&format!("acp-npx-{tag}"))
 }

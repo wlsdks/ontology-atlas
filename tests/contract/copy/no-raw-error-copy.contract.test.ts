@@ -405,6 +405,15 @@ const REPAIRED = [
  */
 const PERMITTED_SITES: readonly { path: string; count: number; reason: string }[] = [
   {
+    path: 'src/shared/lib/library/wiki-report.ts',
+    count: 1,
+    // A wiki validator finding, not a thrown error: `message` is the validator's English kept for
+    // agents and the Markdown report (`merge-wiki-verdict.ts`). The check report screens render a
+    // row from `code` and `detail` only (`structural-rows.ts`, `StructuralGroup.tsx`); verified by
+    // search. The module was `.mjs`, outside this scan, until it became TypeScript.
+    reason: 'validator finding English kept for agents; screens render code and detail only',
+  },
+  {
     path: 'src/entities/vault-session/model/agent-activity-status.ts',
     count: 1,
     // A field on the parse result for a malformed `agent-activity.json`. Nothing in `src/` reads

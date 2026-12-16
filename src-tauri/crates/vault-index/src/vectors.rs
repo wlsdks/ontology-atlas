@@ -10,20 +10,20 @@ mod quantize;
 mod words;
 mod writer;
 
-pub use nearest::{Found, PassageHit, Searcher, MAX_HITS};
-pub use plan::{plan, Plan, Remaining};
+pub use nearest::{Found, MAX_HITS, PassageHit, Searcher};
+pub use plan::{Plan, Remaining, plan};
 pub use prepare::{
-    prepare, PrepareError, PrepareProgress, Prepared, MAX_BATCH_BYTES, MAX_BATCH_PASSAGES,
+    MAX_BATCH_BYTES, MAX_BATCH_PASSAGES, PrepareError, PrepareProgress, Prepared, prepare,
 };
 pub use quantize::Refusal;
 
 use crate::lifecycle::{
-    count_deletion, delete_vectors_locked, deletions, lock_writer, open_store_reader,
-    open_store_writer, read_meta, retire_file, try_lock_writer, write_meta, Store, VECTORS_FILE,
+    Store, VECTORS_FILE, count_deletion, delete_vectors_locked, deletions, lock_writer,
+    open_store_reader, open_store_writer, read_meta, retire_file, try_lock_writer, write_meta,
 };
 use crate::passage::PASSAGE_VERSION;
 use crate::stamps::now_ns;
-use crate::{canonical_vault_root, index_dir, stamp_pass, unix_ms, Error, Result};
+use crate::{Error, Result, canonical_vault_root, index_dir, stamp_pass, unix_ms};
 use rusqlite::Connection;
 use std::io;
 use std::path::{Path, PathBuf};

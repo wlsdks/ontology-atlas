@@ -1,0 +1,227 @@
+//! Keep and Undo through the runtime: the index the check read, managed settings, a second
+//! Keep, a Keep the app ended inside, and a held kind.
+
+use super::*;
+
+#[test]
+fn keep_writes_over_the_index_the_check_read_in_a_catalogue_language_only() {
+    let world = World::new("keep-wiring");
+    for n in 1..=2 {
+        world.session(&id(n), T0 - u64::from(n) * HOUR_MS);
+    }
+    *world.parts.folders.lock().unwrap() = vec![MemoryFolder {
+        id: "m1".into(),
+        path: world.base.join("memory").to_string_lossy().into_owned(),
+        notes: 2,
+        changed_at_ms: Some(T0 - DAY),
+        chosen: false,
+    }];
+    *world.parts.index_sha.lock().unwrap() = Some("ab".repeat(32));
+    let runtime = world.runtime();
+    actions::notice_shown(&runtime, &world.repo).expect("notice");
+    check(&world, &runtime);
+
+    assert_eq!(
+        actions::keep(&runtime, &world.repo, Kind::BigOutput, "fr"),
+        Err(WriteError::WriteFailed)
+    );
+    assert!(world.parts.kept_over.lock().unwrap().is_empty());
+    actions::keep(&runtime, &world.repo, Kind::BigOutput, "ja").expect("keep");
+    assert_eq!(
+        *world.parts.kept_over.lock().unwrap(),
+        vec![Some("ab".repeat(32))]
+    );
+}
+
+#[test]
+fn keep_refuses_under_managed_settings_that_arrived_after_the_check() {
+    let (world, runtime) = checked_world("managed-late");
+    assert!(!world.state().managed);
+    world.parts.managed.store(true, Ordering::SeqCst);
+    assert_eq!(
+        actions::keep(&runtime, &world.repo, Kind::BigOutput, "en"),
+        Err(WriteError::Managed)
+    );
+    assert!(world.parts.kept_over.lock().unwrap().is_empty());
+    assert!(world.state().managed, "the page offers Copy from now on");
+}
+
+/// Two proposals, checked, over a real memory folder whose index the person wrote.
+fn real_write_world(name: &str) -> (World, Arc<Runtime>, Arc<RealWrites>, PathBuf) {
+    let world = World::new(name);
+    for n in 1..=2 {
+        world.session(&id(n), T0 - u64::from(n) * HOUR_MS);
+    }
+    let memory = world.base.join("memory");
+    std::fs::create_dir_all(&memory).expect("memory");
+    std::fs::write(
+        memory.join("MEMORY.md"),
+        "- [Mine](mine.md) — the person's\n",
+    )
+    .expect("index");
+    *world.parts.folders.lock().unwrap() = vec![MemoryFolder {
+        id: "m1".into(),
+        path: memory.to_string_lossy().into_owned(),
+        ..MemoryFolder::default()
+    }];
+    let parts = Arc::new(RealWrites {
+        step: Arc::clone(&world.parts),
+        during_hold: Mutex::new(None),
+        crash: Mutex::new(None),
+    });
+    let runtime = Arc::new(world.runtime_with(Arc::clone(&parts) as Arc<dyn Parts>));
+    actions::notice_shown(&runtime, &world.repo).expect("notice");
+    check(&world, &runtime);
+    assert_eq!(world.state().badge_count, 2);
+    (world, runtime, parts, memory)
+}
+
+#[test]
+fn a_second_keep_writes_over_the_index_atlass_first_left() {
+    let (world, runtime, _, _) = real_write_world("keep-twice");
+    let first = actions::keep(&runtime, &world.repo, Kind::BigOutput, "en").expect("A");
+    actions::keep(&runtime, &world.repo, Kind::LongCall, "en").expect("B over A's index");
+    actions::undo(&runtime, &world.repo, &first.keep_id).expect("undo A");
+    actions::keep(&runtime, &world.repo, Kind::BigOutput, "en").expect("A over Undo's index");
+}
+
+#[test]
+fn a_person_s_edit_between_two_keeps_still_refuses_the_second() {
+    let (world, runtime, _, memory) = real_write_world("keep-edit-between");
+    actions::keep(&runtime, &world.repo, Kind::BigOutput, "en").expect("A");
+    let index = memory.join("MEMORY.md");
+    let mut text = std::fs::read_to_string(&index).expect("index");
+    text.push_str("- [Later](later.md) — written by hand\n");
+    std::fs::write(&index, text).expect("edit");
+    assert_eq!(
+        actions::keep(&runtime, &world.repo, Kind::LongCall, "en"),
+        Err(WriteError::ChangedSince)
+    );
+}
+
+#[test]
+fn a_check_that_read_the_index_before_a_keep_does_not_put_its_hash_back() {
+    let (world, runtime, parts, _) = real_write_world("keep-during-hash");
+    world.clock.advance(HOUR_MS);
+    world.session(&id(3), world.clock.now_ms() - HOUR_MS);
+    let during = Arc::clone(&runtime);
+    let repo = world.repo.clone();
+    *parts.during_hold.lock().unwrap() = Some(Box::new(move || {
+        actions::keep(&during, &repo, Kind::BigOutput, "en").expect("A");
+    }));
+    assert!(started(&check_now_ends(&world, &runtime)));
+    actions::keep(&runtime, &world.repo, Kind::LongCall, "en").expect("B after the check");
+}
+
+/// A Keep the app ends inside at `crash`.
+fn keep_ending_at(world: &World, runtime: &Runtime, parts: &RealWrites, crash: Crash) {
+    *parts.crash.lock().unwrap() = Some(crash);
+    let ended = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        actions::keep(runtime, &world.repo, Kind::BigOutput, "en")
+    }));
+    assert!(ended.is_err(), "the app ended inside the Keep");
+}
+
+const PERSONS_INDEX: &str = "- [Mine](mine.md) — the person's\n";
+
+#[test]
+fn a_keep_the_app_ended_before_its_index_line_leaves_no_note_behind() {
+    let (world, runtime, parts, memory) = real_write_world("crash-after-note");
+    keep_ending_at(&world, &runtime, &parts, Crash::AfterNote);
+    let note = memory.join(Kind::BigOutput.note_file());
+    assert!(note.exists(), "the note was written");
+    assert!(world.store().ledger(&world.key()).keeps.is_empty());
+
+    world.clock.advance(MINUTE_MS);
+    runtime.look();
+    assert!(!note.exists(), "the next look takes the note away");
+    assert_eq!(
+        std::fs::read_to_string(memory.join("MEMORY.md")).expect("index"),
+        PERSONS_INDEX
+    );
+    let state = world.store().state(&world.key()).expect("state");
+    assert!(state.pending_keep.is_none());
+    assert!(world.store().ledger(&world.key()).keeps.is_empty());
+    actions::keep(&runtime, &world.repo, Kind::BigOutput, "en").expect("Keep again");
+}
+
+#[test]
+fn a_keep_the_app_ended_before_its_ledger_row_can_still_be_undone() {
+    let (world, runtime, parts, memory) = real_write_world("crash-after-index");
+    keep_ending_at(&world, &runtime, &parts, Crash::AfterIndex);
+    let note = memory.join(Kind::BigOutput.note_file());
+    assert!(note.exists());
+    assert!(world.store().ledger(&world.key()).keeps.is_empty());
+
+    check_now_ends(&world, &runtime);
+    let ledger = world.store().ledger(&world.key());
+    assert_eq!(ledger.keeps.len(), 1, "the next check completes the row");
+    assert_eq!(ledger.keeps[0].kind, Kind::BigOutput);
+    assert!(
+        world
+            .store()
+            .state(&world.key())
+            .is_some_and(|state| state.pending_keep.is_none())
+    );
+    actions::undo(&runtime, &world.repo, &ledger.keeps[0].keep_id).expect("undo");
+    assert!(!note.exists());
+    assert_eq!(
+        std::fs::read_to_string(memory.join("MEMORY.md")).expect("index"),
+        PERSONS_INDEX
+    );
+}
+
+#[test]
+fn deleting_history_after_an_ended_keep_leaves_no_note_behind() {
+    let (world, runtime, parts, memory) = real_write_world("crash-then-delete");
+    keep_ending_at(&world, &runtime, &parts, Crash::AfterNote);
+    let note = memory.join(Kind::BigOutput.note_file());
+    assert!(note.exists(), "the note was written");
+
+    actions::delete_history(&runtime).expect("Delete");
+    assert!(!note.exists(), "Delete settles the ended Keep first");
+    assert_eq!(
+        std::fs::read_to_string(memory.join("MEMORY.md")).expect("index"),
+        PERSONS_INDEX
+    );
+    let state = world.store().state(&world.key()).expect("state");
+    assert!(state.pending_keep.is_none());
+}
+
+#[test]
+fn forgetting_a_folder_after_an_ended_keep_leaves_no_note_behind() {
+    let (world, runtime, parts, memory) = real_write_world("crash-then-forget");
+    keep_ending_at(&world, &runtime, &parts, Crash::AfterNote);
+    let note = memory.join(Kind::BigOutput.note_file());
+    assert!(note.exists(), "the note was written");
+
+    crate::harness_improve::runtime::forget_with(&runtime, &world.repo);
+    assert!(!note.exists(), "forgetting settles the ended Keep first");
+    assert_eq!(
+        std::fs::read_to_string(memory.join("MEMORY.md")).expect("index"),
+        PERSONS_INDEX
+    );
+    assert!(world.store().state(&world.key()).is_none());
+}
+
+#[test]
+fn a_held_kind_neither_shows_nor_keeps() {
+    let world = World::new("held");
+    for n in 1..=2 {
+        world.session(&id(n), T0 - u64::from(n) * HOUR_MS);
+    }
+    *world.parts.folders.lock().unwrap() = vec![MemoryFolder {
+        id: "m1".into(),
+        path: world.base.join("memory").to_string_lossy().into_owned(),
+        ..MemoryFolder::default()
+    }];
+    *world.parts.held.lock().unwrap() = vec![Kind::BigOutput];
+    let runtime = world.runtime();
+    actions::notice_shown(&runtime, &world.repo).expect("notice");
+    check(&world, &runtime);
+    assert_eq!(world.state().badge_count, 0);
+    assert_eq!(
+        actions::keep(&runtime, &world.repo, Kind::BigOutput, "en"),
+        Err(WriteError::Held)
+    );
+}

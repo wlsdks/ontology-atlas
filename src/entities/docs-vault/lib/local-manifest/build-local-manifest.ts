@@ -320,19 +320,11 @@ async function sourceStampFromHandle(
 export async function buildLocalManifestWithEntries(
   root: FileSystemDirectoryHandle,
   observer?: VaultBuildObserver,
+  readConcurrency = VAULT_READ_CONCURRENCY,
 ): Promise<{ build: LocalVaultBuild; entries: BuiltVaultEntry[] }> {
   const walkInfo: WalkInfo = { truncated: false, prunedDirs: [], sourceFileCount: 0 };
-  const entries = await collectEntries(root, walkInfo, VAULT_READ_CONCURRENCY, observer);
+  const entries = await collectEntries(root, walkInfo, readConcurrency, observer);
   return { build: aggregateBuild(entries, root.name, walkInfo), entries };
-}
-
-export async function buildLocalManifest(
-  root: FileSystemDirectoryHandle,
-  readConcurrency = VAULT_READ_CONCURRENCY,
-): Promise<LocalVaultBuild> {
-  const walkInfo: WalkInfo = { truncated: false, prunedDirs: [], sourceFileCount: 0 };
-  const entries = await collectEntries(root, walkInfo, readConcurrency);
-  return aggregateBuild(entries, root.name, walkInfo);
 }
 
 export async function rebuildLocalManifestIncremental(

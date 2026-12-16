@@ -208,7 +208,7 @@ fn string_content(parsed: &ParsedSource<'_>, node: Node<'_>) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::bounded_parse::{parse_bounded, ParseLimits};
+    use crate::bounded_parse::{ParseLimits, parse_bounded};
     use crate::source_language::SourceLanguage;
 
     fn read(language: SourceLanguage, source: &str) -> Vec<(String, ImportKind, ImportUsage)> {
@@ -284,7 +284,9 @@ mod tests {
 
     #[test]
     fn an_import_call_inside_a_type_is_type_only() {
-        let found = typed("type X = import('./shapes').Shape;\nlet y: import('./other').T;\nconst v = import('./value');");
+        let found = typed(
+            "type X = import('./shapes').Shape;\nlet y: import('./other').T;\nconst v = import('./value');",
+        );
         let usages: Vec<_> = found.iter().map(|row| row.2).collect();
         assert_eq!(
             usages,

@@ -564,6 +564,16 @@ mod tests {
             read_on_a_small_stack(flow).unwrap_err(),
             Unreadable::TooDeep | Unreadable::NotYaml(_)
         ));
+        // Nested flow maps are refused by the depth guard, before the parser's own flow limit.
+        let flow_maps = format!(
+            "---\nclaims: {}x{}\n---\n",
+            "{a: ".repeat(10_000),
+            "}".repeat(10_000)
+        );
+        assert_eq!(
+            read_on_a_small_stack(flow_maps).unwrap_err(),
+            Unreadable::TooDeep
+        );
         let multiplied = "---\na: &a [x, x, x]\nb: &b [*a, *a, *a]\nc: [*b, *b, *b]\n---\n";
         assert_eq!(
             read_on_a_small_stack(multiplied.into()).unwrap_err(),

@@ -67,7 +67,7 @@ impl<'de> Visitor<'de> for ValueVisitor {
         Ok(RecordValue::Bool(value))
     }
 
-    #[allow(
+    #[expect(
         clippy::cast_precision_loss,
         reason = "a script reads every number as a double"
     )]
@@ -75,7 +75,7 @@ impl<'de> Visitor<'de> for ValueVisitor {
         Ok(RecordValue::Number(value as f64))
     }
 
-    #[allow(
+    #[expect(
         clippy::cast_precision_loss,
         reason = "a script reads every number as a double"
     )]

@@ -41,8 +41,7 @@
   "mobileTagline": "概念地图。",
   "workspace": {
     "subtitle": "<b>{concepts}</b> 个概念 · <b>{relations}</b> 条关系 {growth}",
-    "eyebrow": "{concepts} 个概念",
-    "expandHint": "展开地图"
+    "eyebrow": "{concepts} 个概念"
   },
   "nodeDatasheet": {
     "noConnections": "尚未记录任何关系",
@@ -205,7 +204,6 @@
     "spotlightTooltip": "最近变更：{days, plural, other {最近 # 天内}}改动的概念保持明亮，其余变淡",
     "spotlightEmptyTooltip": "最近没有改动。编辑文档后会在这里显示",
     "spotlightNeedsFolderTooltip": "打开本体文件夹后，最近改动的概念会显示在这里",
-    "spotlightAriaLabel": "开关最近变更高亮",
     "spotlightLabel": "近期",
     "switchToMyDataLabel": "打开本体文件夹",
     "switchToMyDataAriaLabel": "打开本体文件夹，并在地图上显示其中的概念（⌘O）",
@@ -259,7 +257,6 @@
     "searchFailed": "无法搜索（{code}）。列表按未搜索的样子显示。",
     "searchAgain": "重新搜索",
     "censusConcepts": "概念",
-    "sourceDocuments": "文档",
     "sourceDocumentsReading": "已读 {read}/{total} 篇文档",
     "censusRelations": "关系",
     "censusDomains": "领域",
@@ -318,7 +315,6 @@
   "cluster": {
     "hint": "子概念较多的分组会折叠成 +N 按钮：点击展开，再点一次收起。",
     "expandAria": "展开 {count} 个隐藏的概念",
-    "collapseAria": "收起此分组",
     "barExpand": "展开",
     "barExpandCount": "展开 {count}",
     "barCollapse": "收起",

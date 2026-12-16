@@ -13,4 +13,4 @@ pub mod contract;
 pub mod memory;
 pub mod runtime;
 #[cfg(test)]
-mod tests;
+mod test_support;

@@ -1,4 +1,4 @@
-import { useId, useState, type ReactNode } from 'react';
+import { useId, useLayoutEffect, useState, type ReactNode, type RefObject } from 'react';
 
 import { Button, CloseButton, Dialog, DialogBody } from '@/shared/ui';
 
@@ -6,6 +6,36 @@ import type { TranslateFn } from './harness-setup-item';
 
 /** Lines an excerpt draws; the whole text opens in a dialog with its own single scroll. */
 export const EXCERPT_ROWS = 8;
+
+/** Lines a filling excerpt draws at most to measure against its height; past them Show all reads on. */
+export const FILL_ROWS_MAX = 200;
+
+/**
+ * How many of a filling excerpt's `drawn` rows stand whole inside `ref`'s padding box, rechecked as
+ * it resizes; `EXCERPT_ROWS` until it is laid out. O(rows) per check.
+ */
+export function useRowsInView(ref: RefObject<HTMLElement | null>, drawn: number | null): number {
+  const [rows, setRows] = useState(() => Math.min(EXCERPT_ROWS, drawn ?? 0));
+  useLayoutEffect(() => {
+    const element = ref.current;
+    if (drawn === null || !element || typeof ResizeObserver === 'undefined') return undefined;
+    const check = () => {
+      if (element.clientHeight === 0) return;
+      const bottom = element.getBoundingClientRect().bottom - (Number.parseFloat(getComputedStyle(element).paddingBottom) || 0);
+      let whole = 0;
+      for (const row of element.children) {
+        if (row.getBoundingClientRect().bottom > bottom + 0.5) break;
+        whole += 1;
+      }
+      setRows(Math.min(whole, drawn));
+    };
+    const observer = new ResizeObserver(check);
+    observer.observe(element);
+    check();
+    return () => observer.disconnect();
+  }, [ref, drawn]);
+  return drawn === null ? 0 : rows;
+}
 
 /** The first `EXCERPT_ROWS` lines, or a window of that many starting at `start`. O(1). */
 export function excerptWindow(total: number, start = 0): { start: number; end: number } {
@@ -34,7 +64,7 @@ export function ExcerptFooter({
   const [open, setOpen] = useState(false);
   const whole = window.end - window.start >= total;
   return (
-    <div data-harness-excerpt-footer className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
+    <div data-harness-excerpt-footer className="flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
       <span className="text-label tabular-nums text-[color:var(--color-text-tertiary)]">
         {whole || window.start > 0
           ? t('preview.allLines', { total })

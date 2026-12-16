@@ -80,6 +80,7 @@ checks:
   test-decisions: pnpm test:decisions
   test-design-tokens: pnpm test:design:tokens
   test-desktop-check: pnpm test:desktop:check
+  test-desktop-check-release-ci-runs-test-desktop-release-10ca44f4: node --test scripts/desktop/check-release-ci-runs.test.mjs scripts/desktop-release/check-release-full-checks.test.mjs
   test-desktop-runtime: pnpm test:desktop:runtime
   test-dev-checks: pnpm test:dev-checks
   test-docs-checks: pnpm test:docs:checks
@@ -128,6 +129,7 @@ checks:
   verify-windows-verify-windows-app-launch: node scripts/verify-windows/verify-windows-app-launch.mjs
   vitest-on-reached-unit-files: vitest run on the unit files the change reaches
   vitest-related-run-passwithnotests-exclude-tests-contra-ba0cbb1f: vitest related --run --passWithNoTests --exclude=tests/contract/** messages/en.json messages/ja.json messages/ko.json messages/zh.json
+  vitest-related-run-passwithnotests-exclude-tests-contra-c0d0a92d: vitest related --run --passWithNoTests --exclude=tests/contract/** scripts/design/look/layout-program.mjs
   vitest-run-project-contract-node-project-contract-node-aea76e99: vitest run --project=contract-node --project=contract-node-isolated --project=unit-node --project=unit-node-isolated --project=jsdom --project=jsdom-forks
   vitest-run-src-shared-lib-cn-test-ts-tests-contract-vau-351be16d: vitest run src/shared/lib/cn.test.ts tests/contract/vault-format/vault-schema.contract.test.ts
   vitest-run-tests-contract-agent-instructions-design-bui-b8db537e: vitest run tests/contract/agent-instructions/design-build-recipe.contract.test.ts
@@ -142,7 +144,6 @@ checks:
   vitest-run-tests-contract-routes-gateway-routes-contract-test-ts: vitest run tests/contract/routes/gateway-routes.contract.test.ts
   vitest-run-tests-contract-routes-guide-inbody-links-con-f5327bb5: vitest run tests/contract/routes/guide-inbody-links.contract.test.ts
   vitest-run-tests-contract-vault-data-bundled-vault-budg-df6e3cdf: vitest run tests/contract/vault-data/bundled-vault-budget.contract.test.ts
-  web-first-vite-deploy-guard: node scripts/web/first-vite-deploy-guard.mjs
 programs:
   - command: cargo test --manifest-path src-tauri/Cargo.toml -p confined-files --test family_boundary
     checks:
@@ -225,6 +226,7 @@ programs:
       - test-decisions
       - test-design-tokens
       - test-desktop-check
+      - test-desktop-check-release-ci-runs-test-desktop-release-10ca44f4
       - test-desktop-runtime
       - test-dev-checks
       - test-docs-checks
@@ -289,6 +291,7 @@ programs:
       - test-security
       - vitest-on-reached-unit-files
       - vitest-related-run-passwithnotests-exclude-tests-contra-ba0cbb1f
+      - vitest-related-run-passwithnotests-exclude-tests-contra-c0d0a92d
       - vitest-run-project-contract-node-project-contract-node-aea76e99
       - vitest-run-src-shared-lib-cn-test-ts-tests-contract-vau-351be16d
       - vitest-run-tests-contract-agent-instructions-design-bui-b8db537e
@@ -383,9 +386,8 @@ programs:
   - command: node scripts/verify-windows/verify-windows-app-launch.mjs
     checks:
       - verify-windows-verify-windows-app-launch
-  - command: node scripts/web/first-vite-deploy-guard.mjs
-    checks:
-      - web-first-vite-deploy-guard
+  - command: node scripts/web/indexnow.mjs changed
+    checks: []
   - command: node scripts/web/indexnow.mjs submit
     checks: []
   - command: pnpm docs-vault:build

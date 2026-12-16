@@ -5,15 +5,15 @@ use indexmap::IndexMap;
 use serde::Serialize;
 
 use super::graph_walk::has_traversal_step;
-use super::hop::{path_edges, Hop};
-use super::neighborhood::{hops_between, Neighborhood, Reached};
+use super::hop::{Hop, path_edges};
+use super::neighborhood::{Neighborhood, Reached, hops_between};
 use super::row_page::RowPage;
 use crate::compiled_graph::{CompiledGraph, NodeId};
 use crate::query::edge_rows::PathEdge;
 use crate::query::name_counts::{kind_counts, sorted_counts};
 use crate::query::node_mask::NodeMask;
 use crate::query::node_resolution::resolve;
-use crate::query::node_summary::{summaries, NodeSummary};
+use crate::query::node_summary::{NodeSummary, summaries};
 use crate::query::operation_defaults::REACHABILITY;
 use crate::query::query_error::QueryError;
 use crate::query::relation_set::RelationSet;

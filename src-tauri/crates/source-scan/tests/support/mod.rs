@@ -1,10 +1,12 @@
 //! A throwaway repository for the tests that need real history.
 
-#![allow(
+#![expect(
     clippy::disallowed_methods,
     clippy::disallowed_types,
     reason = "these tests start git and plant the files a repository holds"
 )]
+// `allow`, not `expect`: every integration-test binary compiles this module and leaves
+// a different part unused, and one that uses all of it would find nothing to expect.
 #![allow(dead_code, reason = "each test file uses part of this module")]
 
 use std::path::{Path, PathBuf};

@@ -51,18 +51,71 @@ source code `analyze_repo_structure`, `infer_imports` and `inspect_architecture`
 read (`read_source` reads only the vault's `sources/`), and absolute paths
 from `connection_info`. Each such reply is found in the request body by the app
 and recorded in `.ontology-atlas/llm-audit.jsonl` as `toolReplies` (tool,
-characters, SHA-256; never the text), whatever the WebView declared. A browser
-has no transport for this conversation, so the web build keeps its locked state.
-**Build from code** sits at the top of the panel in the installed app: one press
+characters, SHA-256; never the text). A browser has no transport for this
+conversation, so the web build keeps its locked state.
+**Build from code** is a row of the empty conversation in the installed app,
+offered only after the consent sheet is accepted: one press
 sends a fixed request to map the connected code (the project the vault sits in
 as `atlas/`, or a bound code folder) with these tools, ending in
 `validate_vault`, `connect_project_source` and `finalize_project_meaning`. The
 turn runs like any other, under the same write rule and undo, with 24 rounds
 instead of 6; a local model on this turn is not held to the read-only audit's
-forced reads. With no connected code the button is off and one line says why.
+forced reads. With no connected code the row reads **Connect the code folder
+first** and opens the project's data sheet, as on the coding-agent dock.
 A call naming a folder outside the opened ones waits on the card with its
 arguments and is never previewed; such a read is not sent. The MCP server does not enforce the old in-app rule against
 editing `## Competency answers`; the system prompt still asks the model not to.
+
+#### The app runs the API-key agent's turn (2026-12-15, desktop app only)
+The panel sends the question and draws what comes back; the app's runner
+(`src-tauri/src/llm/agent_turn/`) composes every request, sends it after its
+audit line, runs the tools and checks the citations, and reports each step as
+an event (`src/shared/lib/llm-connection/tauri-agent-turn.ts`). Before each
+tool call the runner asks the panel, which answers by the write rule above;
+with no answer nothing runs. A held write stays in the app, and Apply names it
+by its id, so the card's Apply sends exactly what the model asked for. Stop
+cancels the turn's ticket; a write already running finishes and its row is
+drawn. The screen is unchanged: a round's words and totals appear with the tool
+row that follows them, as before.
+
+#### One conversation surface, and who answers (2026-12-15)
+Both docks begin with an identity block under the title: a circle tile for a
+coding agent, a rounded square with a key or chip for an API key or a local
+model, a dashed tile when nothing is connected. It names the provider as
+Agents → Models prints it, or a local model's host with its saved model (a
+vendor's model is not shown: the runner holds it), and says in one line where
+what the agent reads goes. Only a loopback host is called "on this computer
+and no further"; the coding-agent line says Atlas's log does not cover its
+provider. **Log** shows `.ontology-atlas/llm-audit.jsonl` in Finder.
+The direct dock uses the coding-agent dock's parts (`src/shared/ui/agent-dock/`,
+`src/shared/ui/chat-markdown/`): its header (the concept on screen, or Whole
+ontology), its remembered width and resize handle, question bubbles, one group
+of tool rows per turn in the product's words with concept titles (running,
+done, failed, waits for you), Markdown answers whose citations are inline title
+chips, the composer card, and the error card. Each turn ends with one quiet
+line counting its requests and the characters of what it read that went out;
+Stop leaves "Stopped. Nothing more was sent." with **Ask again**. **More** in
+the header holds the instructions the agent receives and Continue in your
+terminal. With nothing connected the dock shows examples and three rows in
+order (the coding agent, Add an API key, Use a local model) and no box.
+
+#### Choosing who answers (2026-12-15)
+One picker in the composer's seat lists everyone who can answer in either
+dock: **Your coding agents** (each ready tool, or the tool's models), then
+**Direct to a model** (each vendor with a stored key, and a local model once its
+address and model are verified), each named as its identity block names it with
+its kind beneath. A dock with only one kind keeps a plain list. Choosing swaps
+the dock, its identity block and its note at once, even while a coding agent is
+ready, and focus moves to the new dock's picker. The choice is remembered on
+this computer (`ontology-atlas:dock-answerer`, `src/shared/lib/llm-connection/dock-answerer.ts`);
+a remembered answerer that is no longer set up falls back to the usual rule:
+the ready coding agent, else the first direct connection. Requests only a
+coding agent can take, such as an investigation or a chat opened from
+Settings, make it the answerer. The consent sheet also carries the picker, and
+it asks again for every other folder or connection, including one accepted
+before: nothing reaches a provider or folder the sheet did not name. While a
+turn runs the other answerers stay listed with "after this turn" and cannot be
+picked; on the coding-agent dock its own tools and models stay as before.
 
 #### Agent Panel — From What to Say First to Next Steps (2026-07-27, Desktop App Only)
 - **The map's dock is the conversation alone** (2026-12-02). The agent tile is
@@ -116,7 +169,7 @@ editing `## Competency answers`; the system prompt still asks the model not to.
 - **"You can ask things like this" shown when no key or folder exists is also created by the same code** — The sentences are identical, differing only in appearance (a plain list instead of buttons). No clickable buttons are created for tasks that cannot be executed to completion.
 - **Next step** — Makes the model mention one empty spot next to it **within the very response** where it suggests fixing the document (the `NEXT:` line in the system prompt). This line becomes a single button. By filling the input box **without calling the LLM again**, it prevents the ongoing suggestion from doubling.
 - **Continues even if the conversation disconnects** — Starting a new conversation includes the **most recently applied changes** to this folder (git history up to 5 lines, max 120 characters per line) as context. Conversation content itself is not saved — changed content remains in frontmatter and git, becoming the context for the next conversation.
-- **Summary of this conversation** — The subtitle in the header changes to "N concepts · M connections in this conversation" (counting only those successfully saved). Only the text changes; the line's position and size remain the same.
+- **Summary of this conversation** (retired 2026-12-15: Changed this conversation lists each write) — The subtitle in the header changed to "N concepts · M connections in this conversation" (counting only those successfully saved). Only the text changes; the line's position and size remain the same.
 - **Same sentences even when coming from another screen** — The "Ask by Voice" button in node details and "Agent by Voice" in the `⋮` menu of insight list rows use **the same sentences created by the same code** as the buttons above. What the address (`?ask=missing-definition|missing-domain|missing-relations`) carries when coming from insights is **only the type of request**; the actual sentence is created by the arriving screen in its language. Since the address is the state, pressing back restores the same context, and closing the panel removes the request along with it.
 - **Non-overlapping** — While the panel is open, the info area of the selected node shifts inward by the panel's width (they are a pair meant to be read together). The timing and acceleration curve of this shift match exactly how the panel opens.
 - **14-inch top chrome also yields the same width** — If there is a selected node info area, the top map tools move to the remaining center of the map excluding that area. When the agent dock opens, central/right button labels collapse into icons by density so two absolute lanes do not overlap.
@@ -124,9 +177,9 @@ editing `## Competency answers`; the system prompt still asks the model not to.
 - **Work status and notifications do not open separate windows for the same fact** — The work status row opens only current agent/steps/target; the independent bell in the top-right toolbar opens only notifications and work receipts. Unread counts are overlapping badges within the bell, not increasing the square tile width. The notification panel uses `--map-panel-width` to secure a reading width up to 352px. The status row itself uses natural content width rather than short toolbar width, stopping only at 520px, so agent name and last work time are not cut off first.
 - **Start conversation directly from the agent destination** — The large "Open Conversation with this Tool" button of the prepared executor places the runtime id in the queue for the session only and navigates to `/topology`. The map consumes the queue once to open the dock only when executor detection ends and the same id is ready.
 - **Give meaning to top/bottom margins (2026-07-28)** — While keys are not yet connected, **top** means "what can be asked," **bottom** means "what is needed + buttons to do it," and **center** is where the conversation will appear (answers actually appear there upon sending). During conversation or when asking for consent, content grows from the bottom, bringing answers and clickable buttons closer. Measured at 1512×950: The two previously meaningless empty margins (top 361px · bottom 361px) were merged into one meaningful space, and during conversation, the margin reduced from 639 → 512px.
-- **Bottom leaves only one input box (2026-07-28)** — View instructions and send to terminal are not always visible; you press a single line below the input box to expand/collapse it (only one area expands at a time — no stacking multiple temporary screens). The guidance sentence "AI in the terminal is better for tasks requiring code review" also moved into this collapsible area. The height permanently occupied at the bottom reduced from 176 → 104px.
+- **Bottom leaves only one input box (2026-07-28; moved under More in the header 2026-12-15)** — View instructions and send to terminal are not always visible; you press a single line below the input box to expand/collapse it (only one area expands at a time — no stacking multiple temporary screens). The guidance sentence "AI in the terminal is better for tasks requiring code review" also moved into this collapsible area. The height permanently occupied at the bottom reduced from 176 → 104px.
 - **Make the write promise readable on the decision screen (2026-07-28; reworded 2026-11-29)** — The sentence on how edits apply (at once with undo, or each on a card with Ask before every write on) appears on **both** the screen deciding whether to entrust the API key and the consent sheet.
 - **"Unconfirmed words" warning only applies to the final answer of that turn (2026-07-28)** — Intermediate speech by the model before calling tools ("I'll read first") is not a claim about vault content. Thus, the highest-level warning repeated three times per turn was reduced to once.
-- **Way back when failing (2026-07-28)** — Failure notifications are drawn with the same weight as the body (previously the least noticeable line on screen). A button is also attached that puts the just-sent message back into the input box — it only puts it there; it does not send it.
+- **Way back when failing (2026-07-28; the shared error card with Ask again since 2026-12-15)** — Failure notifications are drawn with the same weight as the body (previously the least noticeable line on screen). A button is also attached that puts the just-sent message back into the input box — it only puts it there; it does not send it.
 
 - Direct model responses with invalid JSON roots or malformed message/tool blocks end the turn as failed with an `invalid-provider-response` structure diagnostic. The diagnostic contains no response-body excerpt, no tool call from that malformed response executes, and the existing retry flow remains available. Local compatible endpoints share the same boundary; ACP uses its separate protocol.

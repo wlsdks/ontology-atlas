@@ -1,12 +1,13 @@
 //! `patch_concept` with `patches`: up to twenty nodes changed in one call, under one consent. Every
 //! patch is read and checked, and made into the text its file will have, before the first file is
 //! touched, and the plan is applied all or none, so a refusal anywhere leaves every node as it was.
-//! Each node leaves the audit line a single patch would.
+//! Each node leaves the audit line a single patch would; a patch that leaves every byte is not
+//! written and leaves none.
 
 use confined_files::ConfinedPath;
 use vault_edit::Setting;
 
-use super::answer_fields::{output, Fields};
+use super::answer_fields::{Fields, output};
 use super::concept_effect::effect;
 use super::expected_mtime::modified_ms;
 use super::object_checks::{allowed_keys, has_key, member, non_blank, plain_object};
@@ -60,7 +61,7 @@ fn check_patch(members: &[(String, Setting)], label: &str) -> Result<Patch, Tool
             return Err(ToolError::invalid(format!(
                 "{} must be a non-negative finite number.",
                 at("expected_mtime")
-            )))
+            )));
         }
     };
     if !has_key(members, "frontmatter") && !has_key(members, "body") {
@@ -82,7 +83,7 @@ fn check_patch(members: &[(String, Setting)], label: &str) -> Result<Patch, Tool
             return Err(ToolError::invalid(format!(
                 "{} must be a string.",
                 at("body")
-            )))
+            )));
         }
     };
     check_title(&keys)?;
@@ -133,8 +134,16 @@ fn checked_patches(arguments: &Arguments, view: &VaultView<'_>) -> Result<Vec<Pa
     Ok(patches)
 }
 
-/// What one node of the call answers: written, with the time its file has now.
-fn row(patch: &Patch, minted_uid: Option<&str>, modified_ms: Option<f64>) -> Setting {
+/// What one node of the patch's file is now: its time, and whether this call wrote it.
+struct Touched {
+    file: ConfinedPath,
+    minted_uid: Option<String>,
+    changed: bool,
+}
+
+/// What one node of the call answers: whether it was written, with the time its file has now.
+fn row(patch: &Patch, touched: &Touched) -> Setting {
+    let minted_uid = touched.minted_uid.as_deref();
     let notice = minted_uid.map(|uid| {
         format!(
             "This node had no `uid:` (hand-written in an editor), which stops the whole vault from compiling. This write minted {uid} for it. Tell the human — the node now has a permanent identity."
@@ -143,8 +152,8 @@ fn row(patch: &Patch, minted_uid: Option<&str>, modified_ms: Option<f64>) -> Set
     Fields::new()
         .with_bool("ok", true)
         .with_text("slug", &patch.slug)
-        .with_bool("changed", true)
-        .with_number("mtime", modified_ms)
+        .with_bool("changed", touched.changed)
+        .with_number("mtime", modified_ms(&touched.file))
         .with_some("mintedUid", minted_uid.map(Setting::text))
         .with_some("notice", notice.as_deref().map(Setting::text))
         .into_setting()
@@ -156,7 +165,7 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
     let patches = checked_patches(arguments, &view)?;
 
     let mut entries = Vec::with_capacity(patches.len());
-    let mut touched: Vec<(ConfinedPath, Option<String>)> = Vec::with_capacity(patches.len());
+    let mut touched: Vec<Touched> = Vec::with_capacity(patches.len());
     for (index, patch) in patches.iter().enumerate() {
         let plan = plan_patch(
             permit,
@@ -169,29 +178,50 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
         .map_err(|refused| {
             failed_in_batch(refused, &format!("patches[{index}] ({}): ", patch.slug))
         })?;
-        let minted = plan.minted_uid.clone();
+        let minted_uid = plan.minted_uid.clone();
+        let changed = !plan.unchanged;
         let (entry, file) = plan.into_parts();
-        entries.push(entry);
-        touched.push((file, minted));
+        if changed {
+            entries.push(entry);
+        }
+        touched.push(Touched {
+            file,
+            minted_uid,
+            changed,
+        });
     }
-    apply_patches(permit, entries).map_err(|failed| failed_in_batch(failed, ""))?;
+    if !entries.is_empty() {
+        apply_patches(permit, entries).map_err(|failed| failed_in_batch(failed, ""))?;
+    }
 
     let slugs: Vec<String> = patches.iter().map(|patch| patch.slug.clone()).collect();
     let rows: Vec<Setting> = patches
         .iter()
         .zip(&touched)
-        .map(|(patch, (file, minted))| row(patch, minted.as_deref(), modified_ms(file)))
+        .map(|(patch, touched)| row(patch, touched))
         .collect();
     let findings = findings_on_written(context, &slugs);
     let answer = Fields::new()
         .with_bool("ok", true)
         .with("patches", Setting::List(rows))
         .with_texts_if_any("findings", findings);
+    let written: Vec<&String> = slugs
+        .iter()
+        .zip(&touched)
+        .filter(|(_, touched)| touched.changed)
+        .map(|(slug, _)| slug)
+        .collect();
+    if written.is_empty() {
+        return Ok(WriteDone {
+            output: output(answer)?,
+            record: WriteRecord::Nothing,
+        });
+    }
     let documents = VaultView::read(permit)?;
     let coverage = measure_coverage(context, documents.documents());
     let counts = share_counts(coverage.as_ref(), source_state(context));
-    let writes = slugs
-        .iter()
+    let writes = written
+        .into_iter()
         .map(|slug| {
             let counts = counts.clone();
             NodeWrite {

@@ -10,7 +10,7 @@ use regex::Regex;
 
 use crate::ability_row::{AbilityKind, AbilityRow};
 use crate::bounded_lines::bounded_lines;
-use crate::declaration_index::{is_operation, DeclarationIndex};
+use crate::declaration_index::{DeclarationIndex, is_operation};
 use crate::js_pattern::js_regex;
 use crate::source_class::SourceClass;
 use crate::survey_files::SurveyFiles;

@@ -1,8 +1,9 @@
 //! A `|` or `>` block scalar: the indented lines under a key read as one text.
 
-use answer_format::whitespace::{is_whitespace, trim};
+use answer_format::whitespace::trim;
 
 use super::line::Line;
+use super::margin::indentation;
 
 /// The indicator of a block scalar: `|` or `>`, then at most one indentation digit and one chomping
 /// sign in either order.
@@ -47,16 +48,18 @@ pub(super) struct BlockScalar {
     pub next: usize,
 }
 
-/// Reads the lines from `start` that belong to a block scalar: blank lines, and lines indented at
-/// least as far as the first (or the explicit digit). Without it, an indented `kind: element` line
-/// inside prose would become a key of the node.
+/// Reads the lines from `start` that belong to the block scalar of a key indented `key_indent`
+/// deep: blank lines, and lines indented past the key and at least as far as the first (or as the
+/// explicit digit counts from the key). Without it, an indented `kind: element` line inside prose
+/// would become a key of the node.
 pub(super) fn read_block_scalar(
     lines: &[Line<'_>],
     start: usize,
+    key_indent: usize,
     indicator: &BlockIndicator<'_>,
 ) -> BlockScalar {
     let mut collected: Vec<&str> = Vec::new();
-    let mut base_indent = indicator.explicit_indent();
+    let mut base_indent = indicator.explicit_indent().map(|digit| key_indent + digit);
     let mut next = start;
     while let Some(line) = lines.get(next) {
         if trim(line.text).is_empty() {
@@ -64,12 +67,8 @@ pub(super) fn read_block_scalar(
             next += 1;
             continue;
         }
-        let indent = line
-            .text
-            .chars()
-            .take_while(|character| is_whitespace(*character))
-            .count();
-        if indent == 0 {
+        let indent = indentation(line.text);
+        if indent <= key_indent {
             break;
         }
         let base = *base_indent.get_or_insert(indent);
@@ -128,7 +127,7 @@ mod tests {
     fn read(text: &str, indicator: &str) -> (String, usize) {
         let lines = lines(text);
         let indicator = BlockIndicator::of(indicator).expect("an indicator");
-        let scalar = read_block_scalar(&lines, 0, &indicator);
+        let scalar = read_block_scalar(&lines, 0, 0, &indicator);
         (scalar.text, scalar.next)
     }
 

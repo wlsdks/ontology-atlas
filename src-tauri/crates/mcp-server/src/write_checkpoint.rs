@@ -16,7 +16,7 @@
 //! The lock makes a write tool's read-modify-write one step: two approved calls on one concept run
 //! one after the other, so the second reads what the first wrote and neither is lost.
 
-#![allow(
+#![expect(
     clippy::disallowed_methods,
     reason = "this file is the one place a write path and a plan are made from the vault"
 )]
@@ -24,14 +24,16 @@
 use std::sync::MutexGuard;
 
 use confined_files::{
-    apply_all_or_nothing, AbsorbedFile, AbsorbedPlace, Applied, ApplyOptions, ConfinedPath,
-    PlanEntry, Reservations, SlugError, VaultRoot, WritablePath, WriteError, WriteErrorClass,
+    AbsorbedFile, AbsorbedPlace, Applied, ApplyOptions, ConfinedPath, PlanEntry, PlannedOperation,
+    Reservations, SlugError, VaultRoot, WritablePath, WriteError, WriteErrorClass,
+    apply_all_or_nothing,
 };
 
 use crate::arguments::Arguments;
 use crate::consent;
 use crate::dispatch::CallContext;
 use crate::error::{ErrorCode, ToolError};
+use crate::served_versions::{BytesDigest, digest_of};
 use crate::write_tool::WriteTool;
 
 /// The refusal a write gets in read-only mode, whatever it carries.
@@ -149,7 +151,38 @@ impl<'a> Permit<'a> {
         plan: Vec<PlanEntry>,
         reservations: Reservations<'_>,
     ) -> Result<Applied, ToolError> {
-        apply_all_or_nothing(plan, &ApplyOptions::new(reservations)).map_err(failure_answer)
+        self.apply_with(plan, &ApplyOptions::new(reservations))
+    }
+
+    /// Applies `plan`, then keeps what each file now is as this session's version of it, so the
+    /// time a write answers with is checked against the bytes it wrote (`served_versions`).
+    fn apply_with(
+        &self,
+        plan: Vec<PlanEntry>,
+        options: &ApplyOptions<'_>,
+    ) -> Result<Applied, ToolError> {
+        let outcomes: Vec<(ConfinedPath, Option<BytesDigest>)> = plan
+            .iter()
+            .map(|entry| {
+                let digest = match &entry.operation {
+                    PlannedOperation::Write { content } => Some(digest_of(content.as_bytes())),
+                    PlannedOperation::Delete => None,
+                };
+                (entry.path.as_confined().clone(), digest)
+            })
+            .collect();
+        let applied = apply_all_or_nothing(plan, options).map_err(failure_answer)?;
+        let served = self.context.served();
+        for (file, digest) in outcomes {
+            let Some(slug) = self.vault.slug_of(&file) else {
+                continue;
+            };
+            match (digest, file.modified_time()) {
+                (Some(digest), Some(modified)) => served.note(&slug, modified, digest),
+                _ => served.forget(&slug),
+            }
+        }
+        Ok(applied)
     }
 }
 
@@ -161,8 +194,7 @@ impl Permit<'_> {
         plan: Vec<PlanEntry>,
         reservations: Reservations<'_>,
     ) -> Result<Applied, ToolError> {
-        apply_all_or_nothing(plan, &ApplyOptions::new(reservations).requiring_revisions())
-            .map_err(failure_answer)
+        self.apply_with(plan, &ApplyOptions::new(reservations).requiring_revisions())
     }
 }
 

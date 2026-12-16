@@ -9,14 +9,14 @@ use std::collections::{BTreeSet, HashSet};
 use serde::Serialize;
 
 use crate::deliverable_file::{
-    numbers_in, read_deliverable, Citation, DeliverableFile, DeliverableKind, DeliverableProblem,
-    ReadLine,
+    Citation, DeliverableFile, DeliverableKind, DeliverableProblem, ReadLine, numbers_in,
+    read_deliverable,
 };
 use crate::document_judgement::Claim;
 use crate::folder_read::FolderRead;
 use crate::folder_reading::Reading;
 use crate::organization_report::{bare_words, repeats_a_bare_quote};
-use crate::shape::{fact_name, fact_name_key, Basis, DocumentType, HELD_BY};
+use crate::shape::{Basis, DocumentType, HELD_BY, fact_name, fact_name_key};
 use crate::source_text::squash;
 
 /// What a line rests on, weakest first.
@@ -620,7 +620,9 @@ mod tests {
             "value"
         };
         let by = by.map(|by| format!("    by: {by}\n")).unwrap_or_default();
-        format!("  - says: {says}\n    {key}: \"{answer}\"\n    basis: {basis}\n{by}    when: 2026-11-12\n    source: sources/notes.md\n    quote: \"{quote}\"\n")
+        format!(
+            "  - says: {says}\n    {key}: \"{answer}\"\n    basis: {basis}\n{by}    when: 2026-11-12\n    source: sources/notes.md\n    quote: \"{quote}\"\n"
+        )
     }
 
     fn written(says: &str, answer: &str) -> String {
@@ -907,8 +909,12 @@ mod tests {
     #[test]
     fn a_full_width_number_is_compared_as_the_number_it_is() {
         // The monthly claims stand at "around 3,500".
-        let held = format!("About \u{ff13}\u{ff0c}\u{ff15}\u{ff10}\u{ff10} claims a month [[{WORK}#fact:monthly claims]]");
-        let not_held = format!("About \u{ff14}\u{ff0c}\u{ff10}\u{ff10}\u{ff10} claims a month [[{WORK}#fact:monthly claims]]");
+        let held = format!(
+            "About \u{ff13}\u{ff0c}\u{ff15}\u{ff10}\u{ff10} claims a month [[{WORK}#fact:monthly claims]]"
+        );
+        let not_held = format!(
+            "About \u{ff14}\u{ff0c}\u{ff10}\u{ff10}\u{ff10} claims a month [[{WORK}#fact:monthly claims]]"
+        );
         assert_eq!(
             numbers(&[&held, &not_held], &[]),
             [Vec::<String>::new(), vec!["4,000".to_string()]]
@@ -982,8 +988,8 @@ mod tests {
     }
 
     #[test]
-    fn a_line_for_the_customer_that_holds_a_spoken_quote_or_a_speaking_holders_name_carries_speaker_words(
-    ) {
+    fn a_line_for_the_customer_that_holds_a_spoken_quote_or_a_speaking_holders_name_carries_speaker_words()
+     {
         let lines = [
             format!("As they said: {BACKLOG_QUOTE}."),
             format!("Rui says the backlog is 60 [[{WORK}#fact:backlog]]"),

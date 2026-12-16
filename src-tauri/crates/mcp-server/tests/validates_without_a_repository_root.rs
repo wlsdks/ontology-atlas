@@ -1,7 +1,7 @@
 //! `validate_vault` when the repository root is not on disk says so once and does not list every
 //! cited path as drift; with a root that exists, a path that is gone is still a drift row.
 
-#![allow(
+#![expect(
     clippy::disallowed_methods,
     clippy::disallowed_types,
     clippy::indexing_slicing,
@@ -91,8 +91,9 @@ fn a_vault_outside_any_repository_is_not_measured_against_the_one_the_server_sta
     let answer = answer_to(2);
 
     assert_eq!(answer["pathDrift"]["checked"], false);
-    assert!(answer["pathDrift"]["hint"].as_str().is_some_and(|hint| hint
-        .starts_with("Source paths were NOT checked. This vault is not inside a git repository")));
+    assert!(answer["pathDrift"]["hint"].as_str().is_some_and(|hint| {
+        hint.starts_with("Source paths were NOT checked. This vault is not inside a git repository")
+    }));
     assert_eq!(answer["evidenceDrift"]["checked"], false);
     assert!(answer.get("coverage").is_none());
 }
@@ -112,6 +113,41 @@ fn a_root_that_exists_lists_a_gone_path_as_drift_and_says_nothing_of_the_root() 
         .filter_map(|row| row["missingPath"].as_str())
         .collect();
     assert_eq!(gone, ["src/ledger.ts", "src/refund.ts"]);
+}
+
+/// A code root inside the vault's repository whose name holds a line break cannot be placed in a
+/// question to `git`, so evidence is not dated: never against the repository's top, where the
+/// cited paths name other files.
+#[cfg(unix)]
+#[test]
+fn a_code_root_git_cannot_be_asked_about_dates_no_evidence_against_the_repository_top() {
+    let (_scene, root) = vault_citing_three_paths();
+    let code = root.join("code\nroot");
+    for folder in [&root, &code] {
+        write(folder, "src/order.ts", "export const order = 1;\n");
+    }
+    let git = |arguments: &[&str]| {
+        let status = std::process::Command::new("git")
+            .args([
+                "-c",
+                "user.name=Atlas",
+                "-c",
+                "user.email=atlas@example.invalid",
+            ])
+            .args(arguments)
+            .current_dir(&root)
+            .status()
+            .expect("git runs");
+        assert!(status.success(), "git {arguments:?}");
+    };
+    git(&["init", "-q"]);
+    git(&["add", "."]);
+    git(&["commit", "-q", "-m", "plant"]);
+
+    let answer = validate(&root.join("ontology"), &code);
+
+    assert_eq!(answer["evidenceDrift"]["checked"], false, "{answer}");
+    assert_eq!(answer["evidenceDrift"]["reason"], "repo-root-not-askable");
 }
 
 /// `sources/` holds raw sources, which are never nodes, so a capability filed there is not a node

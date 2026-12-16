@@ -112,8 +112,8 @@ pub(crate) fn decode_snapshot(body: &[u8]) -> Result<SnapshotMessage, OpenVaultE
 mod tests {
     use super::typescript::{GraphSnapshotJson, NodeKindName};
     use super::{
-        decode_snapshot, GraphSnapshot, KindByName, NodeKind, SNAPSHOT_BYTES_MAX,
-        SNAPSHOT_FORMAT_VERSION,
+        GraphSnapshot, KindByName, NodeKind, SNAPSHOT_BYTES_MAX, SNAPSHOT_FORMAT_VERSION,
+        decode_snapshot,
     };
     use crate::open_vault::protocol::OpenVaultError;
 

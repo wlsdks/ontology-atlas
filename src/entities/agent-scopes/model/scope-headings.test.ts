@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { outsideHooks, scopeHeadings } from './scope-headings';
-import { testFile, testHook, testScopes } from './test-scopes';
+import { testFile, testHook, testScopes } from './scope-cases.fixture';
 
 describe('pane 2 headings', () => {
   it('lists the repository files first, then User with picked files after it, then Managed', () => {

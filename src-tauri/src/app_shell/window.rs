@@ -1,5 +1,5 @@
-use crate::webview_verify::apply_verify_window_size;
-use crate::{write_verify_line, MAIN_WINDOW_LABEL};
+use crate::webview_verify::{apply_verify_window_size, stays_out_of_sight};
+use crate::{MAIN_WINDOW_LABEL, write_verify_line};
 use std::fs;
 use std::time::Duration;
 use tauri::{AppHandle, Manager};
@@ -260,6 +260,11 @@ fn sanitize_window_geometry(
 }
 
 pub(crate) fn show_main_window(app: &AppHandle) {
+    if stays_out_of_sight() {
+        #[cfg(target_os = "macos")]
+        show_main_window_unseen(app);
+        return;
+    }
     #[cfg(target_os = "macos")]
     let _ = app.show();
 
@@ -268,6 +273,19 @@ pub(crate) fn show_main_window(app: &AppHandle) {
         let _ = window.show();
         let _ = window.set_focus();
     }
+}
+
+/// Shows the window to WebKit and to nobody else; see `unseen_window`.
+#[cfg(target_os = "macos")]
+fn show_main_window_unseen(app: &AppHandle) {
+    let main = app.clone();
+    let _ = app.run_on_main_thread(move || {
+        if let Some(window) = main.get_webview_window(MAIN_WINDOW_LABEL)
+            && let Ok(ns_window) = window.ns_window()
+        {
+            crate::system_calls::macos::unseen_window::order_front_unseen(ns_window);
+        }
+    });
 }
 
 /// The plugin writes physical pixels, so a 2x-panel size would exceed a 1x display.
@@ -463,7 +481,7 @@ pub(crate) fn fit_main_window_to_display(
 
 pub(crate) fn schedule_show_main_window(app: AppHandle) {
     tauri::async_runtime::spawn(async move {
-        std::thread::sleep(Duration::from_millis(500));
+        tokio::time::sleep(Duration::from_millis(500)).await;
         show_main_window(&app);
         apply_verify_window_size(&app);
         let main = app.clone();
@@ -486,11 +504,11 @@ pub(crate) fn disable_webview_frame_rate_cap(window: &tauri::WebviewWindow) {
 #[cfg(test)]
 mod window_geometry_tests {
     use super::{
-        fill_visible_frame, is_unchosen_old_default, locate_saved_monitor, measured_title_bar,
-        sanitize_window_geometry, should_fill, Display, MonitorRect, PhysicalMonitor, SavedSize,
-        WindowGeometry, GEOMETRY_SOURCE_DEFAULT, GEOMETRY_SOURCE_HARNESS, GEOMETRY_SOURCE_RESTORED,
+        Display, GEOMETRY_SOURCE_DEFAULT, GEOMETRY_SOURCE_HARNESS, GEOMETRY_SOURCE_RESTORED,
         MACOS_MENU_BAR_MIN_PT, MACOS_MENU_BAR_RESERVE_PT, MACOS_TITLE_BAR_PT,
-        MAIN_WINDOW_MIN_LOGICAL,
+        MAIN_WINDOW_MIN_LOGICAL, MonitorRect, PhysicalMonitor, SavedSize, WindowGeometry,
+        fill_visible_frame, is_unchosen_old_default, locate_saved_monitor, measured_title_bar,
+        sanitize_window_geometry, should_fill,
     };
 
     /// The shipped `Overlay` title bar draws inside the content: no chrome outside it.

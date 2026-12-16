@@ -1,15 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
 
 import { passageLabelFor, type PassageLabel } from '@/features/library';
-import type { SourceUnit } from '@/shared/lib/library/source-text-client';
+import { closeSourceSearch, searchSourceUnits, type FoundSource } from '@/shared/lib/library/source-text-client';
 
-import { readSourcesUnits } from './read-sources-units';
 import { sourceSearchPrefix } from './source-search-prefix';
 
 /**
- * Reads only on the first keystroke, never on folder open, inside the granted folder; nothing is
- * kept on disk or sent. Reads publish per file, so the caller shows a reading state. Caps: 200
- * files and 20 MB from listing sizes.
+ * Says which files a search may read and how far it is; reading and matching are the app's
+ * (`src-tauri/src/source_search.rs`), which answers with each file's first passage and its count and
+ * keeps the text. Files are read on the first keystroke, never on folder open, inside the granted
+ * folder; nothing is kept on disk or sent. Caps: 200 files and 20 MB from listing sizes.
  */
 
 /**
@@ -38,7 +38,7 @@ interface SourceSearchHit {
   /** The place that anchor names, in the extractor's own precision. */
   label: PassageLabel;
   /**
-   * The unit's text, verbatim and whole.
+   * The unit's text, verbatim: whole, or of a long one the 2 KB around the match.
    *
    * A hard-wrapped line ends mid-sentence — line 11 of the fixture policy runs on into
    * "Bank transfers settle same day when" — and this is the file's own words, so it is
@@ -93,10 +93,23 @@ const IDLE: SourceSearchState = {
   read: EMPTY_READ,
 };
 
-/** One file this search may read, and the key its units are remembered under. */
+/** One file this search may read, and the key of the version the listing saw. */
 interface PlannedRead {
   path: string;
   stamp: string;
+}
+
+/** What the app said of one question, by file version. */
+interface Answer {
+  /** Tells the parts of one answer from those of the answer before it. */
+  question: object;
+  read: ReadonlySet<string>;
+  hits: ReadonlyMap<string, SourceSearchHit>;
+  capped: boolean;
+}
+
+function hitFor(path: string, { matches, unit }: FoundSource): SourceSearchHit {
+  return { path, anchor: unit.anchor, label: passageLabelFor(unit.anchor, [unit], path), text: unit.text, matches };
 }
 
 export function useSourceSearch({
@@ -146,43 +159,54 @@ export function useSourceSearch({
     return { planned, capped };
   }, [sources, vaultScope]);
 
-  const plannedKey = planned.map((file) => file.stamp).join('');
+  const plannedKey = planned.map((file) => file.stamp).join('');
 
-  const [cache, setCache] = useState(() => ({ key: plannedKey, units: new Map<string, SourceUnit[]>() }));
-  let unitsByStamp = cache.units;
-  if (cache.key !== plannedKey) {
-    const currentStamps = new Set(planned.map(file => file.stamp));
-    unitsByStamp = new Map([...cache.units].filter(([stamp]) => currentStamps.has(stamp)));
-    setCache({ key: plannedKey, units: unitsByStamp });
-  }
+  /*
+   * The newest answer, and what it answers. Until the next one lands it stays drawn, so a keystroke
+   * does not blink the list; a file whose version left the plan leaves it at once.
+   */
+  const [answer, setAnswer] = useState<Answer | null>(null);
+  if (!active && answer) setAnswer(null);
 
   useEffect(() => {
-    if (!active) return;
-    const unread = planned.filter((file) => !unitsByStamp.has(file.stamp));
-    if (unread.length === 0) return;
-    let cancelled = false;
-    void readSourcesUnits({
-      rootPath,
-      sources: unread,
-      wanted: () => !cancelled,
-      onRead: (file, read) => {
-        // A new Map per file keeps progress visible without restarting this reader.
-        setCache((current) => {
-          if (current.key !== plannedKey || current.units.has(file.stamp)) return current;
-          const next = new Map(current.units);
-          // A file that could not be read counts as read with nothing: left out, it would keep
-          // `phase` at `reading` forever and be asked for again on every keystroke.
-          next.set(file.stamp, read?.units ?? []);
-          return { key: current.key, units: next };
-        });
-      },
-    });
+    if (!active || rootPath === null) return;
+    // What it kept belongs to this search of this folder.
+    return () => void closeSourceSearch().catch(() => {});
+  }, [active, rootPath, vaultScope]);
+
+  useEffect(() => {
+    if (!active || rootPath === null || planned.length === 0) return;
+    let wanted = true;
+    const question = {};
+    const land = (read: readonly PlannedRead[], found: readonly FoundSource[], reply?: { capped: boolean }) => {
+      if (!wanted) return;
+      const landed = found.flatMap((hit) => {
+        const file = planned[hit.file];
+        return file ? [[file.stamp, hitFor(file.path, hit)] as const] : [];
+      });
+      setAnswer((current) => {
+        const before = !reply && current?.question === question ? current : null;
+        return {
+          question,
+          read: new Set([...(before?.read ?? []), ...read.map((file) => file.stamp)]),
+          hits: new Map([...(before?.hits ?? []), ...landed]),
+          capped: reply?.capped ?? before?.capped ?? false,
+        };
+      });
+    };
+    searchSourceUnits({ rootPath, needle, paths: planned.map((file) => file.path) }, ({ read, hits }) =>
+      land(read.flatMap((file) => planned[file] ?? []), hits),
+    ).then(
+      (reply) => land(planned, reply.hits, reply),
+      // A folder that cannot be searched counts as read with nothing, as a file that cannot be read does.
+      () => land(planned, [], { capped: false }),
+    );
     return () => {
-      cancelled = true;
+      wanted = false;
     };
     // `plannedKey` stands for `planned`: the same paths at the same mtimes are the same work.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [active, plannedKey, rootPath]);
+  }, [active, needle, plannedKey, rootPath]);
 
   return useMemo(() => {
     if (!active) return IDLE;
@@ -190,34 +214,22 @@ export function useSourceSearch({
     const read = new Set<string>();
     let passageCount = 0;
     for (const file of planned) {
-      const units = unitsByStamp.get(file.stamp);
-      if (!units) continue;
+      // Without an opened folder no file can be read.
+      if (rootPath !== null && !answer?.read.has(file.stamp)) continue;
       read.add(file.path);
-      let first: SourceUnit | null = null;
-      let matches = 0;
-      for (const unit of units) {
-        if (!unit.text.toLowerCase().includes(needle)) continue;
-        matches += 1;
-        if (!first) first = unit;
-      }
-      if (!first) continue;
-      passageCount += matches;
-      hits.set(file.path, {
-        path: file.path,
-        anchor: first.anchor,
-        label: passageLabelFor(first.anchor, [first], file.path),
-        text: first.text,
-        matches,
-      });
+      const hit = answer?.hits.get(file.stamp);
+      if (!hit) continue;
+      passageCount += hit.matches;
+      hits.set(file.path, hit);
     }
     return {
       phase: read.size < planned.length ? 'reading' : 'ready',
       hits,
       passageCount,
-      capped,
+      capped: capped || (answer?.capped ?? false),
       plannedCount: planned.length,
       readCount: read.size,
       read,
     };
-  }, [active, capped, needle, planned, unitsByStamp]);
+  }, [active, answer, capped, planned, rootPath]);
 }

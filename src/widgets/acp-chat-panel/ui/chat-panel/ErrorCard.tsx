@@ -1,10 +1,11 @@
-import { RotateCcw, TriangleAlert } from 'lucide-react';
+import { RotateCcw } from 'lucide-react';
 
 import { Link } from '@/shared/ui/routing/link';
 import { AGENTS_CHAT_ADDRESS } from '@/shared/config/destinations';
 import type { readAcpTrouble } from '@/features/acp-session';
 import type { useAgentDoctor } from '@/features/acp-doctor';
 import { Chip } from '@/shared/ui';
+import { CHAT_ERROR_ACTIONS_CLASS, CHAT_ERROR_RAW_CLASS, ChatErrorCard, ChatErrorDetails } from '@/shared/ui/agent-dock/chat-error-card';
 import { controlClass } from '@/shared/ui/control-class';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
@@ -38,23 +39,13 @@ export function ErrorCard({
   doctor,
 }: ErrorCardProps) {
   return (
-    <div
-      data-testid="acp-chat-error"
+    <ChatErrorCard
+      testId="acp-chat-error"
       data-trouble={trouble?.kind}
-      role="alert"
-      className="grid break-keep gap-2.5 rounded-card border border-[color:var(--color-danger-a32)] bg-[color:var(--color-danger-a08)] p-[var(--card-pad)]"
+      title={t(`trouble.${trouble?.kind ?? 'unknown'}.title`)}
+      hint={t(troubleHintKey)}
     >
-      <div className="grid gap-1">
-        <p className="flex items-start gap-1.5 text-body-lg leading-display-tight font-[var(--font-weight-emphasis)] text-[color:var(--color-status-danger)]">
-          <TriangleAlert size={ICON_SIZE.md} aria-hidden className="mt-px shrink-0" />
-          {t(`trouble.${trouble?.kind ?? 'unknown'}.title`)}
-        </p>
-        <p className="text-label leading-prose text-[color:var(--color-text-tertiary)]">
-          {t(troubleHintKey)}
-        </p>
-      </div>
-
-      <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+      <div className={CHAT_ERROR_ACTIONS_CLASS}>
         {trouble?.kind === 'launch' ? (
           <Link
             {...AGENTS_CHAT_ADDRESS}
@@ -87,20 +78,7 @@ export function ErrorCard({
         {showDoctor ? doctor.scanButton : null}
       </div>
       {showDoctor ? <div className="min-w-0">{doctor.result}</div> : null}
-      <details>
-        <summary
-          data-testid="acp-chat-error-details"
-          className={controlClass({
-            shape: 'link',
-            size: 'sm',
-            tone: 'muted',
-            hoverInk: 'strong',
-            className: 'list-none',
-          })}
-        >
-          {t('trouble.details')}
-        </summary>
-
+      <ChatErrorDetails summary={t('trouble.details')} summaryTestId="acp-chat-error-details">
         {trouble?.kind === 'auth' && authRepairCommand ? (
           <p
             data-testid="acp-chat-auth-repair"
@@ -109,9 +87,7 @@ export function ErrorCard({
             {authRepairCommand}
           </p>
         ) : null}
-        <p className="mt-1.5 whitespace-pre-wrap break-all font-mono text-caption leading-caption text-[color:var(--color-text-quaternary)]">
-          {error}
-        </p>
+        <p className={CHAT_ERROR_RAW_CLASS}>{error}</p>
         {diagnostics.length > 0 ? (
           <>
             <p className="mt-2 text-caption leading-caption text-[color:var(--color-text-quaternary)]">
@@ -122,7 +98,7 @@ export function ErrorCard({
             </p>
           </>
         ) : null}
-      </details>
-    </div>
+      </ChatErrorDetails>
+    </ChatErrorCard>
   );
 }

@@ -38,10 +38,10 @@ pub use query_error::QueryError;
 pub use relation_set::RELATION_TYPE_VALUES;
 pub use request::{Direction, QueryRequest, SEARCH_BUDGET_MAX};
 pub use selection::{
-    is_match_nodes, match_nodes, parse_ignore_patterns, project_holdings, AgentBriefAnswer,
-    LineSpan, NodeSort, OutsideFacts, ProjectHoldings, ProjectMeaningAttachment,
+    AgentBriefAnswer, LineSpan, NodeSort, OutsideFacts, ProjectHoldings, ProjectMeaningAttachment,
     ProjectMeaningFacts, SelectionArguments, SelectionOperation, SelectionRequest, SourceNow,
-    StaleSummary, UncertaintyRead, VaultValidationFacts, WitnessesNow,
+    StaleSummary, UncertaintyRead, VaultValidationFacts, WitnessesNow, is_match_nodes, match_nodes,
+    parse_ignore_patterns, project_holdings,
 };
 pub use walks::WalkOperation;
 

@@ -1,12 +1,12 @@
 //! Raising, ranking and dismissing: a kind is raised when its pattern shows in two sessions of the
 //! last 7 days and its net share reaches 2%; at most three show; Not now and Never hold a kind.
 
-use super::units::{units, Unit};
-use super::verdict::{starting_units, MIN_SESSIONS};
+use super::units::{Unit, units};
+use super::verdict::{MIN_SESSIONS, starting_units};
 use super::{RAISE_BAR, WEEK_MS};
 use crate::harness_improve::contract::{
-    Cost, DismissMode, Dismissed, Evidence, Findings, Kind, Learning, MeasureUnit, Measured,
-    Notice, ProblemArgs, Proposal, SessionRow, SessionStartLoad, MAX_PROPOSALS,
+    Cost, DismissMode, Dismissed, Evidence, Findings, Kind, Learning, MAX_PROPOSALS, MeasureUnit,
+    Measured, Notice, ProblemArgs, Proposal, SessionRow, SessionStartLoad,
 };
 use serde::Deserialize;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -330,7 +330,7 @@ pub(super) fn rank(proposals: &mut [Proposal]) {
 
 /// Keeps only the higher ranked of two kinds that share a cause (`Kind::same_cause`). It runs on
 /// what is left to show, after dismissals and holds, so Never on one does not hide the other.
-pub(crate) fn one_per_cause(proposals: &mut Vec<&Proposal>) {
+fn one_per_cause(proposals: &mut Vec<&Proposal>) {
     let mut seen: Vec<Kind> = Vec::new();
     proposals.retain(|proposal| {
         let twin = proposal.kind.same_cause();
@@ -393,28 +393,33 @@ pub(super) fn slow_hooks(rows: &[&SessionRow], week: &Week) -> Vec<Notice> {
     slow.into_iter().map(|(_, notice)| notice).collect()
 }
 
-/// The proposals that show and how many more wait: Never hides a kind, Not now until its net share
-/// reaches the bar; at most `MAX_PROPOSALS` show.
-pub fn shown(findings: &Findings, dismissed: &[Dismissed]) -> (Vec<Proposal>, u32) {
-    let mut open: Vec<&Proposal> = findings
-        .proposals
-        .iter()
-        .filter(|proposal| {
-            dismissed
-                .iter()
-                .filter(|entry| entry.kind == proposal.kind)
-                .all(|entry| match entry.mode {
-                    DismissMode::Never => false,
-                    DismissMode::NotNow => entry.bar.is_some_and(|bar| proposal.net_share >= bar),
-                })
-        })
+/// The proposals among `proposals` that show and how many more wait: Never hides a kind, Not now
+/// until its net share reaches the bar; at most `MAX_PROPOSALS` show.
+pub fn shown<'a>(
+    proposals: impl IntoIterator<Item = &'a Proposal>,
+    dismissed: &[Dismissed],
+) -> (Vec<Proposal>, u32) {
+    let mut open: Vec<&Proposal> = proposals
+        .into_iter()
+        .filter(|proposal| !hidden(proposal, dismissed))
         .collect();
     one_per_cause(&mut open);
-    let more = open.len().saturating_sub(MAX_PROPOSALS) as u32;
+    let more = open.len().saturating_sub(MAX_PROPOSALS);
     (
         open.into_iter().take(MAX_PROPOSALS).cloned().collect(),
-        more,
+        u32::try_from(more).unwrap_or(u32::MAX),
     )
+}
+
+/// A dismissed kind stays hidden: Never for good, Not now until its net share reaches the bar.
+fn hidden(proposal: &Proposal, dismissed: &[Dismissed]) -> bool {
+    dismissed
+        .iter()
+        .filter(|entry| entry.kind == proposal.kind)
+        .any(|entry| match entry.mode {
+            DismissMode::Never => true,
+            DismissMode::NotNow => entry.bar.is_none_or(|bar| proposal.net_share < bar),
+        })
 }
 
 /// The entry Dismiss records. Not now's bar is 1.5 times the net share now; a second Not now on

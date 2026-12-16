@@ -4,10 +4,10 @@
 
 use std::cmp::Ordering;
 
+use crate::Stopped;
 use crate::node_name::{NameQuery, NodeNames};
 use crate::ontology_search::{MatchField, NODES_PER_CANCELLATION_CHECK};
 use crate::text::{js_trim, normalize_for_match};
-use crate::Stopped;
 
 const DESCRIBING_FIELD_SCORE: u8 = 2;
 const SLUG_SCORE: u8 = 1;
@@ -109,15 +109,15 @@ fn match_project(
         project.category.as_deref(),
     )));
     for (source, text) in describing {
-        if let Some(text) = text.filter(|text| !text.is_empty()) {
-            if normalize_for_match(text).contains(normalized) {
-                return Some((
-                    DESCRIBING_FIELD_SCORE,
-                    MatchField::Summary,
-                    source,
-                    text.to_string(),
-                ));
-            }
+        if let Some(text) = text.filter(|text| !text.is_empty())
+            && normalize_for_match(text).contains(normalized)
+        {
+            return Some((
+                DESCRIBING_FIELD_SCORE,
+                MatchField::Summary,
+                source,
+                text.to_string(),
+            ));
         }
     }
     normalize_for_match(&project.slug)

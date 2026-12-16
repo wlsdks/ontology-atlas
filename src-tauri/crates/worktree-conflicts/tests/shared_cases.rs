@@ -1,9 +1,8 @@
 //! The case table the repository's own command runs too
 //! (`scripts/lib/landing/conflicts/shared-cases.test.mjs`), against the real `git merge` in a fresh
 //! clone: Atlas says two branches collide exactly when that merge stops.
-#![allow(
+#![expect(
     clippy::disallowed_methods,
-    clippy::disallowed_types,
     clippy::panic,
     reason = "a test writes its fixture and runs the plain git"
 )]
@@ -11,8 +10,8 @@
 mod support;
 
 use serde::Deserialize;
-use serde_json::{json, Value};
-use support::{as_git_prints, git, plain, Repository, COMMITTED_S};
+use serde_json::{Value, json};
+use support::{COMMITTED_S, Repository, as_git_prints, git, plain};
 use worktree_conflicts::{Conflicts, UntriedReason};
 
 type Files = std::collections::BTreeMap<String, Option<String>>;

@@ -90,10 +90,12 @@ fn a_home_ssh_key_the_page_sends_fails_source_not_offered() {
     assert_eq!(results[0].status, "failed");
     assert_eq!(results[0].reason.as_deref(), Some("source-not-offered"));
     assert_eq!(results[0].sha256, None);
-    assert!(fs::read_dir(PathBuf::from(&vault).join("sources"))
-        .unwrap()
-        .next()
-        .is_none());
+    assert!(
+        fs::read_dir(PathBuf::from(&vault).join("sources"))
+            .unwrap()
+            .next()
+            .is_none()
+    );
     fs::remove_dir_all(fixture).unwrap();
 }
 

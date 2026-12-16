@@ -2,7 +2,8 @@
 name = "vault-index"
 version = "0.1.0"
 description = "Rebuildable full-text index of a vault's Markdown files, kept in the OS cache directory"
-edition = "2021"
+edition.workspace = true
+rust-version.workspace = true
 license = "MIT"
 publish = false
 
@@ -23,7 +24,7 @@ sha2 = { version = "0.11.1", default-features = false }
 miniz_oxide = "0.8.9"
 # NFC for passages, so text typed on macOS (NFD) hashes and embeds as text typed elsewhere. The app
 # already links this exact version with this feature (url, through idna), so it adds no crate.
-icu_normalizer = { version = "=2.2.0", default-features = false, features = ["compiled_data"] }
+icu_normalizer = { version = "=2.4.0", default-features = false, features = ["compiled_data"] }
 
 [target.'cfg(unix)'.dependencies]
 # `statfs`, which names the file system a vault sits on; the app already links 0.2, and a caret

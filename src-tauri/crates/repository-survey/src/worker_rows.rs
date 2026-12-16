@@ -115,12 +115,12 @@ fn declared_numbers(lines: &[String]) -> HashMap<String, f64> {
         if !line.contains("const") {
             continue;
         }
-        if let Some(declared) = CONSTANT_NUMBER.captures(js_trim_end(line)) {
-            if let (Some(name), Some(value)) = (declared.get(1), declared.get(2)) {
-                let digits: String = value.as_str().chars().filter(|c| *c != '_').collect();
-                if let Ok(number) = digits.parse::<f64>() {
-                    numbers.entry(name.as_str().to_string()).or_insert(number);
-                }
+        if let Some(declared) = CONSTANT_NUMBER.captures(js_trim_end(line))
+            && let (Some(name), Some(value)) = (declared.get(1), declared.get(2))
+        {
+            let digits: String = value.as_str().chars().filter(|c| *c != '_').collect();
+            if let Ok(number) = digits.parse::<f64>() {
+                numbers.entry(name.as_str().to_string()).or_insert(number);
             }
         }
     }

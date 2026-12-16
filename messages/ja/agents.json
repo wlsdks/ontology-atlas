@@ -59,14 +59,9 @@
       "copyConfigName": "設定をコピー（{agent}）：{path}に貼り付けます"
     },
     "line": {
-      "chatHere": "アプリ内ですぐチャットできます",
-      "mcpOnly": "MCPでのみ接続",
-      "signInFirst": "サインインするとアプリ内でチャットできます",
       "found": "このコンピュータで見つかりました",
       "notFound": "このコンピュータに見つかりません",
-      "cantRun": "このコンピュータではまだ実行できません",
-      "detecting": "このコンピュータで検索中",
-      "terminalOnly": "自身のターミナルで使います"
+      "detecting": "このコンピュータで検索中"
     },
     "server": {
       "title": "このフォルダのMCPサーバ",

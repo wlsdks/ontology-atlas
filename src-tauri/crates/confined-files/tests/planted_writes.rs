@@ -7,9 +7,9 @@ use std::fs;
 use std::path::Path;
 
 use confined_files::{
-    apply_all_or_nothing, check_current_text, check_modified_time, write_atomically, ApplyOptions,
-    AtomicWrite, ConflictReport, Expectation, IoFailure, ModifiedTime, PlanEntry, Reservations,
-    ReservedForPerson, VaultRoot, WritablePath, WriteError, WriteErrorClass,
+    ApplyOptions, AtomicWrite, ConflictReport, Expectation, IoFailure, ModifiedTime, PlanEntry,
+    Reservations, ReservedForPerson, VaultRoot, WritablePath, WriteError, WriteErrorClass,
+    apply_all_or_nothing, check_current_text, check_modified_time, write_atomically,
 };
 
 /// How a test reads a reservation: a `review_state: human_decides` line in the text.
@@ -141,9 +141,10 @@ fn the_modified_time_rule_is_a_millisecond_apart() {
     assert_eq!(changed.expected_modified, at(1000.0));
     assert_eq!(changed.current_modified, at(1001.0));
     let gone = check_modified_time("n", at(1000.0), None).expect_err("deleted");
-    assert!(gone
-        .to_string()
-        .contains("expectedMtime=1000 currentMtime=null."));
+    assert!(
+        gone.to_string()
+            .contains("expectedMtime=1000 currentMtime=null.")
+    );
 }
 
 #[test]

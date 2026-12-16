@@ -8,13 +8,13 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 
 use serde::Serialize;
 
-use crate::answer_certainty::{certainty_of, AnswerCertainty, Step};
-use crate::deliverable_file::{read_deliverable, DeliverableKind};
+use crate::answer_certainty::{AnswerCertainty, Step, certainty_of};
+use crate::deliverable_file::{DeliverableKind, read_deliverable};
 use crate::folder_read::FolderRead;
 use crate::folder_reading::{DocumentReference, Reading};
 use crate::organization_chart::days_between;
 use crate::overview::sources_unread;
-use crate::risks::{risks_of, Risk};
+use crate::risks::{Risk, risks_of};
 use crate::shape::DocumentType;
 
 /// At most this many questions are listed; the rest are counted.

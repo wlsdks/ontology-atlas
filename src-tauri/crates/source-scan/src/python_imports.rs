@@ -163,7 +163,7 @@ fn is_type_checking(condition: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::bounded_parse::{parse_bounded, ParseLimits};
+    use crate::bounded_parse::{ParseLimits, parse_bounded};
     use crate::source_language::SourceLanguage;
 
     fn read(source: &str) -> Vec<(String, Vec<String>, ImportUsage)> {

@@ -78,7 +78,6 @@ function Section({ tab, filter = null, scopes = null }: { tab: HarnessSectionTab
       report={report}
       filter={filter}
       scopes={scopes}
-      columnsClassName="grid"
       onResetFilter={() => undefined}
     />
   );
@@ -150,8 +149,10 @@ describe('HarnessSectionView previews', () => {
     fireEvent.click(document.querySelector('[data-option-key="file:AGENTS.md"]')!);
     const detail = screen.getByTestId('harness-detail-pane');
     const excerpt = within(detail).getByRole('group', { name: 'AGENTS.md' });
-    expect(excerpt.textContent).toContain('line 8');
-    expect(excerpt.textContent).not.toContain('line 9');
+    // The docked pane draws rows ahead of its height; the ones past it are hidden until it grows.
+    const shown = [...excerpt.querySelectorAll(':scope > span:not([aria-hidden])')].map((row) => row.textContent).join('\n');
+    expect(shown).toContain('line 8');
+    expect(shown).not.toContain('line 9');
     expect(detail).toHaveTextContent('처음 8줄 · 전체 20줄');
   });
 

@@ -2,7 +2,7 @@
 //! still current, and which cited paths no longer exist, in pages. Read-only. The report itself is
 //! built in `vault_validation_report`.
 
-use vault_validation::{page_validation, PageRequest};
+use vault_validation::{PageRequest, page_validation};
 
 use super::argument_checks::{
     optional_non_blank_text, optional_non_negative_integer, optional_positive_integer,
@@ -16,7 +16,7 @@ use crate::error::ToolError;
 
 const MAXIMUM_LIMIT: f64 = 500.0;
 
-#[allow(
+#[expect(
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
     reason = "the arguments were checked to be whole numbers from zero up to 500, or a page start"

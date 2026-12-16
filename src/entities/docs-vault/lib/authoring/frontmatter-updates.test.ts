@@ -58,3 +58,49 @@ describe('BOM and CRLF sources', () => {
     expect(titleLines).toEqual(['title: 새 제목']);
   });
 });
+
+/** A key is a line at the frontmatter's margin; the lines indented under it are its value. */
+describe('keys at the frontmatter margin', () => {
+  const files = [
+    '---\ntitle: Top\nsteps:\n  - id: a\n    title: Nested\n    description: Deep\n---\n\nBody',
+    '---\nsteps:\n  - id: a\n    title: Nested\ntitle: Top\n---\n\nBody',
+    '---\n  title: Indented\n  labels:\n    en: Map\n  description: Old\n---\n\nBody',
+    '---\n  title: T\nkind: k\n  nested: n\ndescription: d\n---\n\nBody',
+    '---\nkind: capability\n  description: stray\ntitle: T\n---\n\nBody',
+    '---\ndescription: |\n  one\n  two\ntitle: T\n---\n\nBody',
+    '---\nkind: k\nblocks:\n- id: a\n  title: Nested\n- id: b\ntitle: T\n---\n\nBody',
+    '---\ndescription: |\n  Some text.\nlabels:\n  en: Map\n  # ko: later\nkind: k\n---\n\nBody',
+    '---\ndescription: |\n  Some text.\nlabels:\n  # later\nkind: k\n---\n\nBody',
+    '---\ndescription: This capability does X and\n  continues on the next line.\ntitle: T\n---\n\nBody',
+    '---\ntitle: T\nlabels:\n  en: Map\n- x: y\n---\n\nBody',
+  ];
+  const changes: Array<[string, string | string[] | null]> = [
+    ['title', 'New'],
+    ['title', null],
+    ['description', 'Fresh'],
+    ['description', null],
+    ['blocks', ['x']],
+    ['blocks', null],
+    ['labels', null],
+    ['description', 'one\ntwo'],
+    ['kind', 'a\nb'],
+  ];
+  const without = (frontmatter: Record<string, unknown>, key: string) =>
+    Object.fromEntries(Object.entries(frontmatter).filter(([held]) => held !== key));
+
+  it.each(files)('reads back each change as made and every other key as before in %j', (file) => {
+    for (const [key, value] of changes) {
+      const updated = applyFrontmatterUpdates(file, { [key]: value });
+      const read = parseFrontmatter(updated).frontmatter;
+      expect(read[key], `${key} -> ${updated}`).toEqual(value ?? undefined);
+      expect(without(read, key), `${key} -> ${updated}`).toEqual(without(parseFrontmatter(file).frontmatter, key));
+    }
+  });
+
+  it('replaces a key at its own column and removes the lines indented under it', () => {
+    expect(applyFrontmatterUpdates('---\n  title: Old\n  kind: k\n---\n\nBody', { title: 'New' }))
+      .toBe('---\n  title: New\n  kind: k\n---\n\nBody');
+    expect(applyFrontmatterUpdates('---\ntitle: T\nsteps:\n  - id: a\n    kind: x\nslug: s\n---\n\nBody', { steps: null, kind: 'k' }))
+      .toBe('---\ntitle: T\nslug: s\nkind: k\n---\n\nBody');
+  });
+});

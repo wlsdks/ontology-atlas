@@ -1,4 +1,4 @@
-import { useMemo, useState, type CSSProperties, type ReactNode } from 'react';
+import { useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 
 import { AGENT_TOOL_LABELS } from '@/entities/agent-files';
 import { AGENT_CLIENTS, type AgentClientId } from '@/entities/vault-session';
@@ -13,7 +13,7 @@ import {
   type AlignedLine,
   type AlignedRow,
 } from '../lib/align-lines';
-import { excerptWindow, ExcerptFooter, WholeTextDialog } from './HarnessExcerpt';
+import { excerptWindow, ExcerptFooter, FILL_ROWS_MAX, useRowsInView, WholeTextDialog } from './HarnessExcerpt';
 import type { TranslateFn } from './harness-setup-item';
 
 const MARKED_TEXT = 'text-[color:var(--color-text-primary)]';
@@ -29,6 +29,7 @@ function LegacyFile({
   otherTool,
   showVendorMark,
   whole = false,
+  fill = false,
   t,
 }: {
   path: string;
@@ -38,12 +39,17 @@ function LegacyFile({
   otherTool: AgentClientId | null;
   showVendorMark: boolean;
   whole?: boolean;
+  /** Draws as many lines as the height it is given holds, and counts those under it. */
+  fill?: boolean;
   t: TranslateFn;
 }) {
-  const window = whole ? { start: 0, end: lines.length } : excerptWindow(lines.length);
+  const drawn = whole ? { start: 0, end: lines.length } : fill ? { start: 0, end: Math.min(lines.length, FILL_ROWS_MAX) } : excerptWindow(lines.length);
+  const preRef = useRef<HTMLPreElement>(null);
+  const inView = useRowsInView(preRef, fill ? drawn.end : null);
+  const window = fill ? { start: 0, end: inView } : drawn;
   const lacking = other ? lines.filter((line) => !other.has(line)).length : 0;
   return (
-    <div className="flex min-w-0 flex-col gap-2">
+    <div className={cn('flex min-w-0 flex-col gap-2', fill && 'min-h-0 flex-1')}>
       {tool && otherTool ? (
         <SideHeader
           tool={tool}
@@ -58,22 +64,33 @@ function LegacyFile({
           showVendorMark={showVendorMark}
         />
       ) : (
-        <p className="truncate font-mono text-label text-[color:var(--color-text-tertiary)]" title={path}>
+        <p className="shrink-0 truncate font-mono text-label text-[color:var(--color-text-tertiary)]" title={path}>
           {path}
         </p>
       )}
       <pre
+        ref={preRef}
         role="group"
         aria-label={path}
-        className="mt-1 flex-1 whitespace-pre-wrap [overflow-wrap:anywhere] rounded-chip bg-[color:var(--color-overlay-1)] py-3 font-mono text-label text-[color:var(--color-text-secondary)]"
+        className={cn(
+          'mt-1 rounded-chip bg-[color:var(--color-overlay-1)] py-3 font-mono text-label text-[color:var(--color-text-secondary)]',
+          /* Under the docked width it holds an excerpt's eight lines; docked, the height it is given,
+             one file line per row so the count of lines shown is the count of rows that fit. */
+          fill
+            ? 'min-h-0 shrink overflow-hidden whitespace-pre max-[1040px]:max-h-[calc(var(--leading-label)*8+1.5rem)]'
+            : 'flex-1 whitespace-pre-wrap [overflow-wrap:anywhere]',
+        )}
       >
-        {lines.slice(window.start, window.end).map((line, offset) => {
+        {lines.slice(drawn.start, drawn.end).map((line, offset) => {
           const only = other !== null && !other.has(line);
+          /* A row past the last whole one keeps its place for measuring and is not shown or read. */
+          const past = drawn.start + offset >= window.end;
           return (
             <span
-              key={window.start + offset}
+              key={drawn.start + offset}
+              aria-hidden={past || undefined}
               data-harness-drift-line={only ? 'only-here' : undefined}
-              className={cn('block px-3', only && MARKED_ROW, only && MARKED_TEXT)}
+              className={cn('block px-3', only && MARKED_ROW, only && MARKED_TEXT, past && 'invisible')}
             >
               {line === '' ? '\u00a0' : line}
             </span>
@@ -169,7 +186,7 @@ function SideHeader({
           </span>
           <span className="shrink-0 text-label text-[color:var(--color-text-secondary)]">{label}</span>
         </div>
-        <p className="truncate font-mono text-label text-[color:var(--color-text-tertiary)]" title={path}>
+        <p className="shrink-0 truncate font-mono text-label text-[color:var(--color-text-tertiary)]" title={path}>
           {path}
         </p>
       </div>
@@ -257,6 +274,7 @@ export function HarnessDriftDiff({
   current,
   showVendorMarks = true,
   whole = false,
+  fill = false,
   t,
 }: {
   paths: readonly string[];
@@ -265,6 +283,8 @@ export function HarnessDriftDiff({
   showVendorMarks?: boolean;
   /** Every line, for a dialog: no excerpt window and no Show all under it. */
   whole?: boolean;
+  /** One file's lines fill the height the inspector leaves them; a pair keeps its excerpt. */
+  fill?: boolean;
   t: TranslateFn;
 }) {
   const twin = paths.length === 2;
@@ -291,7 +311,11 @@ export function HarnessDriftDiff({
     <>
       {twin ? <Caption>{caption}</Caption> : null}
       <div
-        className={cn('mt-2 grid gap-3', twin && '@min-[40rem]/guide-detail:grid-cols-2')}
+        className={cn(
+          'mt-2 grid gap-3',
+          twin && '@min-[40rem]/guide-detail:grid-cols-2',
+          fill && !twin && 'flex flex-1 flex-col min-[1040px]:min-h-48',
+        )}
         data-testid={current ? 'harness-drift-diff' : undefined}
       >
         {paths.map((path, side) => (
@@ -304,6 +328,7 @@ export function HarnessDriftDiff({
             otherTool={twin ? tools[1 - side]! : null}
             showVendorMark={showVendorMarks}
             whole={whole}
+            fill={fill && !twin && !whole}
             t={t}
           />
         ))}

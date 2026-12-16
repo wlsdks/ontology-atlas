@@ -2,9 +2,9 @@
 //! only `fake_worker_child` selected, which serves the fake model on its stdin and
 //! stdout. The harness prints one banner line first; `AfterHarnessBanner` skips it.
 
-use super::super::client::{spawn_piped, BuiltinModel, Launch, Limits, Spawned, WorkerState};
+use super::super::client::{BuiltinModel, Launch, Limits, Spawned, WorkerState, spawn_piped};
 use super::super::worker::serve;
-use super::fake_worker::{vector_of, AfterHarnessBanner, Death, FakeModels, Gate, Log, DIMENSIONS};
+use super::fake_worker::{AfterHarnessBanner, DIMENSIONS, Death, FakeModels, Gate, Log, vector_of};
 use super::*;
 use std::process::Command;
 
@@ -124,7 +124,7 @@ fn a_question_the_worker_never_answers_ends_at_its_limit_and_the_next_gets_a_fre
         // A job's batch queued behind the question is stopped at once, not after it.
         let stopper = scope.spawn(|| {
             wait_until("the batch waiting", || model.builds_waiting() == 1);
-            stop.store(true, Ordering::SeqCst);
+            crate::llm::embed::turn_wait::stop(&stop);
         });
         assert_eq!(
             session.embed_batch_until(&["wave"], &stop),

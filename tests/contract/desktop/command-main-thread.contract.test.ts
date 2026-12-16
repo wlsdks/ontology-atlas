@@ -1,14 +1,16 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 /**
  * A `#[tauri::command]` without `(async)` runs on the main thread and stops the event loop, which
  * also delivers emitted progress events. Commands that wait on network, subprocess or filesystem
  * must be async; `pick_vault_directory` stays sync because `NSOpenPanel` needs the main thread.
+ * Every command that stays sync is named below with its reason, so a new one is a decision.
  */
 
 const repoRoot = join(import.meta.dirname, '..', '..', '..');
+const crateSource = join(repoRoot, 'src-tauri/src');
 
 /** Commands whose body waits on something the app does not control. Each must be `(async)`. */
 const MUST_NOT_BLOCK_THE_MAIN_THREAD: { file: string; fn: string; because: string }[] = [
@@ -38,12 +40,15 @@ const MUST_NOT_BLOCK_THE_MAIN_THREAD: { file: string; fn: string; because: strin
   { file: 'harness_scopes/mod.rs', fn: 'read_harness_scopes', because: 'reads up to 11 settings files and runs git' },
   { file: 'project_source/mod.rs', fn: 'inspect_project_source', because: 'walks and hashes up to 4000 files / 32 MiB' },
   { file: 'llm/chat.rs', fn: 'llm_chat', because: 'waits on the network for a model round trip' },
+  { file: 'llm/agent_turn/command.rs', fn: 'agent_turn', because: 'runs a whole agent turn: model round trips, tool calls and the gates between them' },
+  { file: 'vault_agent_tools.rs', fn: 'vault_agent_apply_held', because: 'starts the tool server and waits on a write, bounded at 120s' },
   { file: 'llm/verify.rs', fn: 'secret_verify', because: 'waits on the network to test a key' },
   { file: 'git/remote.rs', fn: 'git_pull', because: 'network git' },
   { file: 'git/remote.rs', fn: 'git_fetch', because: 'network git' },
   { file: 'git/snapshot.rs', fn: 'git_snapshot', because: 'may push, which is network git' },
   { file: 'acp/session.rs', fn: 'acp_start', because: 'runs keychain subprocesses and spawns the adapter' },
   { file: 'acp/session.rs', fn: 'acp_stop', because: 'waits for the process tree to exit' },
+  { file: 'acp/session.rs', fn: 'acp_send', because: 'writes to the agent\'s stdin, which waits for as long as the agent does not read' },
   { file: 'vault/walk.rs', fn: 'vault_fingerprint', because: 'walks the whole vault' },
   { file: 'vault/walk.rs', fn: 'list_vault_directory', because: 'lists a folder of any size' },
   { file: 'vault/read.rs', fn: 'read_vault_text_file', because: 'reads a file of any size' },
@@ -53,6 +58,7 @@ const MUST_NOT_BLOCK_THE_MAIN_THREAD: { file: string; fn: string; because: strin
   { file: 'vault/library_collections.rs', fn: 'read_library_collections', because: 'reads a vault file' },
   { file: 'vault/recorded_unknowns.rs', fn: 'recorded_unknowns', because: 'reads every concept document in the vault' },
   { file: 'vault/recorded_unknowns.rs', fn: 'recorded_unknown_counts', because: 'reads every concept document in the vault' },
+  { file: 'vault/map_analysis_record.rs', fn: 'read_map_analysis_record', because: 'reads the end of the map analysis record' },
   { file: 'organization/mod.rs', fn: 'organization_overview', because: 'reads every organization document and the sources they cite' },
   { file: 'organization/mod.rs', fn: 'organization_meeting_brief', because: 'reads every organization document and the sources they cite' },
   { file: 'organization/mod.rs', fn: 'organization_chart', because: 'reads every organization document and the sources they cite' },
@@ -74,6 +80,8 @@ const MUST_NOT_BLOCK_THE_MAIN_THREAD: { file: string; fn: string; because: strin
   { file: 'organization/hand.rs', fn: 'organization_add_reading', because: 'reads the organization folder and the sources it cites, then writes three files' },
   { file: 'organization/hand.rs', fn: 'organization_set_target', because: 'reads the organization folder and the sources it cites, then writes three files' },
   { file: 'organization/hand.rs', fn: 'organization_undo_hand_write', because: 'reads and rewrites or removes the files of a hand write' },
+  { file: 'source_search.rs', fn: 'search_source_units', because: 'reads and folds up to 200 sources of 20 MiB in all' },
+  { file: 'source_search.rs', fn: 'close_source_search', because: 'frees up to 64 MiB of kept text' },
   { file: 'source_text.rs', fn: 'read_source_units', because: 'reads and unpacks a source up to 100 MiB' },
   { file: 'source_text.rs', fn: 'read_source_passage', because: 'reads and unpacks a source up to 100 MiB' },
   { file: 'source_text.rs', fn: 'read_source_outline', because: 'reads and unpacks a source up to 100 MiB' },
@@ -85,8 +93,7 @@ const MUST_NOT_BLOCK_THE_MAIN_THREAD: { file: string; fn: string; because: strin
   { file: 'git/commits.rs', fn: 'git_history', because: 'runs git log over up to 1,500 commits' },
   { file: 'git/commits.rs', fn: 'git_diff', because: 'runs git status and git diff' },
   { file: 'git/commits.rs', fn: 'git_commit_diff', because: 'runs git show' },
-  { file: 'git/history.rs', fn: 'vault_node_revisions', because: 'runs git' },
-  { file: 'git/history.rs', fn: 'vault_node_revision_content', because: 'reads a bounded historical Git body' },
+  { file: 'git/summary_freshness.rs', fn: 'summary_freshness', because: 'runs git log for up to 64 notes' },
   { file: 'git/evidence.rs', fn: 'git_paths_last_change', because: 'runs git' },
   { file: 'git/evidence/text.rs', fn: 'git_evidence_text_pairs', because: 'runs git and reads up to 256 files of 1 MiB' },
   { file: 'git/document.rs', fn: 'git_document_diff', because: 'runs git' },
@@ -150,8 +157,128 @@ const MUST_STAY_ON_THE_MAIN_THREAD: { file: string; fn: string; because: string 
   },
 ];
 
+/** Sync commands that only read memory or hand off a signal, so they never wait on the main thread. */
+const NEVER_WAIT_ON_THE_MAIN_THREAD: { file: string; fn: string; because: string }[] = [
+  { file: 'acp/runtime.rs', fn: 'acp_install_progress', because: 'reads the last install event kept in memory' },
+  { file: 'acp/runtime.rs', fn: 'acp_node_plan', because: 'formats the pinned Node download address' },
+  { file: 'acp/runtime.rs', fn: 'acp_install_plan', because: 'formats the pinned install command' },
+  { file: 'agent_attention.rs', fn: 'attention_readiness', because: 'asks whether the notification plugin is loaded' },
+  { file: 'agent_attention.rs', fn: 'attention_notify', because: 'hands one notification to the system without waiting for it to show' },
+  { file: 'agent_attention.rs', fn: 'attention_request', because: 'asks the window for attention, which the main thread serves' },
+  { file: 'agent_attention.rs', fn: 'attention_window_focused', because: 'reads the window focus, which the main thread serves' },
+  { file: 'library/dropped.rs', fn: 'arm_source_drop', because: 'sets one flag' },
+  { file: 'library/running_imports.rs', fn: 'stop_source_import', because: 'sets the stop flag of a running import' },
+  { file: 'llm/agent_turn/command.rs', fn: 'agent_turn_gate', because: 'stores the answer of the tool call a turn waits on and wakes it' },
+  { file: 'llm/requests.rs', fn: 'llm_chat_prepare', because: 'registers a request id in memory' },
+  { file: 'llm/requests.rs', fn: 'llm_chat_cancel', because: 'signals a request in memory to stop' },
+  { file: 'organization/hand.rs', fn: 'organization_relation_choices', because: 'reads a fixed table' },
+  { file: 'organization/map.rs', fn: 'organization_map_find', because: 'matches titles the page sent and reads no file' },
+  { file: 'update_install.rs', fn: 'update_install_target', because: 'reads the bundle kind the build and its environment name' },
+  { file: 'update_offer.rs', fn: 'update_required_system_version', because: 'compares the feed the page sent with the running macOS version' },
+  { file: 'vault_agent_tools.rs', fn: 'vault_agent_tools_close', because: 'sends a kill signal without waiting for the call in flight' },
+];
+
+/**
+ * Sync commands doing brief local work the main thread should not do. Known debt: each should
+ * become async, and the list may only shrink (`MAIN_THREAD_DEBT_BASELINE`).
+ */
+const MAIN_THREAD_DEBT: { file: string; fn: string; because: string }[] = [
+  { file: 'acp/session.rs', fn: 'acp_permission_verdict', because: 'resolves the path and reads the project binding file' },
+  { file: 'acp/session.rs', fn: 'acp_command_verdict', because: 'resolves paths and reads the project binding file' },
+  { file: 'app_shell/mod.rs', fn: 'open_external_url', because: 'starts the system opener, without waiting for it' },
+  { file: 'connectors/runtimes.rs', fn: 'resolve_connector_runtimes', because: 'looks for five programs in the PATH folders' },
+  { file: 'meaning_transition_archive.rs', fn: 'observe_meaning_transition_root', because: 'resolves the vault folder and reads its metadata' },
+  { file: 'vault/location.rs', fn: 'ensure_default_vault_parent_dir', because: 'creates and resolves a folder' },
+];
+const MAIN_THREAD_DEBT_BASELINE = 6;
+
 function source(file: string): string {
-  return readFileSync(join(repoRoot, 'src-tauri/src', file), 'utf8').replace(/\r\n/g, '\n');
+  return readFileSync(join(crateSource, file), 'utf8').replace(/\r\n/g, '\n');
+}
+
+function rustFiles(dir: string): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) return rustFiles(path);
+    return entry.name.endsWith('.rs') ? [path] : [];
+  });
+}
+
+const COMMAND_ATTRIBUTE = /^[ \t]*#\[tauri::command\b/gm;
+/** The attribute, any attributes or comments rustfmt keeps between it and the `fn`, then the `fn`. */
+const COMMAND_DEFINITION =
+  /^[ \t]*#\[tauri::command(\([^)]*\))?\][ \t]*\n(?:[ \t]*(?:#\[[^\n]*\]|\/\/[^\n]*)[ \t]*\n)*[ \t]*(?:pub(?:\([^)]*\))?[ \t]+)?(async[ \t]+)?fn[ \t]+(\w+)/gm;
+
+interface CommandDefinition {
+  file: string;
+  fn: string;
+  sync: boolean;
+}
+
+/** Every command in `body`, and how many command attributes it holds, so none escapes the parse. */
+function commandsOf(file: string, body: string): { commands: CommandDefinition[]; attributes: number } {
+  const commands = [...body.matchAll(COMMAND_DEFINITION)].map((match) => ({
+    file,
+    fn: match[3],
+    sync: !match[1]?.includes('async') && !match[2],
+  }));
+  return { commands, attributes: body.match(COMMAND_ATTRIBUTE)?.length ?? 0 };
+}
+
+function everyCommand(): { commands: CommandDefinition[]; attributes: number } {
+  const found = rustFiles(crateSource).map((path) => commandsOf(relative(crateSource, path), source(relative(crateSource, path))));
+  return {
+    commands: found.flatMap(({ commands }) => commands),
+    attributes: found.reduce((sum, { attributes }) => sum + attributes, 0),
+  };
+}
+
+/** Comments and string or char literals, so a word inside one is never read as a call. */
+const NOT_CODE =
+  /\/\/[^\n]*|\/\*[\s\S]*?\*\/|r(#*)"[\s\S]*?"\1|"(?:\\[\s\S]|[^\\"])*"|'(?:\\u\{[0-9a-fA-F]+\}|\\.|[^\\'\n])'/g;
+
+function codeOnly(text: string): string {
+  return text.replace(NOT_CODE, '""');
+}
+
+/** Each body of a `fn name` in `body`: rustfmt closes it on the first `}` line at the `fn`'s indent. */
+function functionBodies(body: string, name: string): string[] {
+  const lines = body.split('\n');
+  const opening = new RegExp(`^(\\s*)(?:pub(?:\\([^)]*\\))?\\s+)?(?:async\\s+)?fn\\s+${name}\\b`);
+  return lines.flatMap((line, index) => {
+    const match = opening.exec(line);
+    if (!match) return [];
+    const end = lines.findIndex((closing, at) => at > index && closing === `${match[1]}}`);
+    return end === -1 ? [] : [lines.slice(index, end + 1).join('\n')];
+  });
+}
+
+/** Calls that wait on something outside the app's memory. */
+const BLOCKING_CALLS: { pattern: RegExp; waitsOn: string }[] = [
+  { pattern: /\.(?:write_all|read_to_end|read_to_string|read_line)\(|\.flush\(\)/, waitsOn: 'a stream' },
+  { pattern: /\bCommand::new\(|\.(?:wait|wait_with_output|output)\(\)/, waitsOn: 'a program' },
+  { pattern: /\bfs::|\bFile::(?:open|create)\(|\bcanonicalize\(/, waitsOn: 'the disk' },
+  { pattern: /\.(?:recv|join|blocking_recv)\(\)|\.recv_timeout\(|\bthread::sleep\(|\bblock_on\(/, waitsOn: 'another thread' },
+  { pattern: /\.(?:get_password|set_password|delete_credential)\(/, waitsOn: 'the Keychain' },
+];
+
+/**
+ * What a command's own body, or the body of a function of its own file that it calls, waits on.
+ * One step deep: it refuses a "never waits" reason the code beside it contradicts.
+ */
+function blockingCallsOf(body: string, fn: string): string[] {
+  const [own] = functionBodies(body, fn);
+  if (!own) return [`no body found for ${fn}`];
+  const ownCode = codeOnly(own);
+  const called = new Set([...ownCode.matchAll(/\b([a-z_][a-z0-9_]*)\s*(?:::<[^>]*>)?\(/g)].map((match) => match[1]));
+  called.delete(fn);
+  const scanned = [
+    { name: fn, code: ownCode },
+    ...[...called].flatMap((name) => functionBodies(body, name).map((helper) => ({ name, code: codeOnly(helper) }))),
+  ];
+  return scanned.flatMap(({ name, code }) =>
+    BLOCKING_CALLS.filter(({ pattern }) => pattern.test(code)).map(({ waitsOn }) => `${name} waits on ${waitsOn}`),
+  );
 }
 
 /** The attribute immediately above the definition, or null when the function is not a command. */
@@ -164,7 +291,12 @@ describe('slow Tauri commands do not hold the macOS main thread', () => {
   it('finds every command this rule names', () => {
     // A renamed or deleted command must fail loudly here rather than silently dropping out of the
     // list — a rule that quietly stops covering something is worse than no rule.
-    for (const { file, fn } of [...MUST_NOT_BLOCK_THE_MAIN_THREAD, ...MUST_STAY_ON_THE_MAIN_THREAD]) {
+    for (const { file, fn } of [
+      ...MUST_NOT_BLOCK_THE_MAIN_THREAD,
+      ...MUST_STAY_ON_THE_MAIN_THREAD,
+      ...NEVER_WAIT_ON_THE_MAIN_THREAD,
+      ...MAIN_THREAD_DEBT,
+    ]) {
       expect(commandAttributeOf(source(file), fn), `${file}::${fn} is no longer a #[tauri::command]`).not.toBe(
         null,
       );
@@ -189,6 +321,85 @@ describe('slow Tauri commands do not hold the macOS main thread', () => {
         '#[tauri::command]',
       );
     }
+  });
+
+  it('names why each command left on the main thread is there', () => {
+    const { commands, attributes } = everyCommand();
+    expect(commands.length, 'every #[tauri::command] attribute must parse to its fn').toBe(attributes);
+    const named = new Set(
+      [...MUST_STAY_ON_THE_MAIN_THREAD, ...NEVER_WAIT_ON_THE_MAIN_THREAD, ...MAIN_THREAD_DEBT].map(
+        ({ file, fn }) => `${file}::${fn}`,
+      ),
+    );
+    const unnamed = commands.filter(({ sync }) => sync).map(({ file, fn }) => `${file}::${fn}`).filter((key) => !named.has(key));
+
+    expect(
+      unnamed,
+      'these commands run on the main thread and no list here says why: make each async, or name it ' +
+        'under NEVER_WAIT_ON_THE_MAIN_THREAD with what it does',
+    ).toEqual([]);
+  });
+
+  it('lists only commands that still run on the main thread, and the debt never grows', () => {
+    const sync = new Set(everyCommand().commands.filter((command) => command.sync).map(({ file, fn }) => `${file}::${fn}`));
+    const moved = [...NEVER_WAIT_ON_THE_MAIN_THREAD, ...MAIN_THREAD_DEBT]
+      .map(({ file, fn }) => `${file}::${fn}`)
+      .filter((key) => !sync.has(key));
+
+    expect(moved, 'these commands run off the main thread now; drop them from the list').toEqual([]);
+    expect(MAIN_THREAD_DEBT.length).toBeLessThanOrEqual(MAIN_THREAD_DEBT_BASELINE);
+  });
+
+  it('refuses a "never waits" reason that the command or a helper beside it contradicts', () => {
+    const contradicted = NEVER_WAIT_ON_THE_MAIN_THREAD.flatMap(({ file, fn }) =>
+      blockingCallsOf(source(file), fn).map((call) => `${file}::${fn}: ${call}`),
+    );
+
+    expect(contradicted, 'a command that waits belongs off the main thread').toEqual([]);
+  });
+});
+
+describe('the main-thread detector', () => {
+  it('reads every command of a file, async or not, between attributes and comments', () => {
+    const body = [
+      '#[tauri::command]',
+      'pub fn plain() {}',
+      '#[tauri::command(async)]',
+      'pub(crate) fn spawned() {}',
+      '#[tauri::command]',
+      '#[allow(clippy::too_many_arguments)]',
+      '// a note',
+      'pub async fn awaited() {}',
+    ].join('\n');
+
+    expect(commandsOf('example.rs', body)).toEqual({
+      attributes: 3,
+      commands: [
+        { file: 'example.rs', fn: 'plain', sync: true },
+        { file: 'example.rs', fn: 'spawned', sync: false },
+        { file: 'example.rs', fn: 'awaited', sync: false },
+      ],
+    });
+  });
+
+  it('finds a wait in a helper of the same file and ignores one named only in a string or comment', () => {
+    const body = [
+      '#[tauri::command]',
+      'pub(crate) fn send(sessions: State<\'_, Sessions>, line: String) -> Result<(), String> {',
+      '    // write_all( and fs:: in a comment, "Command::new(" in a string, and a brace: \'{\'',
+      '    sessions.send_line(&line)',
+      '}',
+      '',
+      'impl Sessions {',
+      '    fn send_line(&self, line: &str) -> Result<(), String> {',
+      '        let mut stdin = self.stdin.lock().unwrap();',
+      '        stdin.write_all(line.as_bytes()).map_err(|err| format!("write-failed:{err}"))',
+      '    }',
+      '}',
+    ].join('\n');
+
+    expect(blockingCallsOf(body, 'send')).toEqual(['send_line waits on a stream']);
+    expect(blockingCallsOf(body.replace('stdin.write_all(line.as_bytes())', 'Ok::<_, String>(line)'), 'send')).toEqual([]);
   });
 });
 

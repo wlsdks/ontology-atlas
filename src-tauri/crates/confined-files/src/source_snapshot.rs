@@ -15,8 +15,8 @@ use sha2::{Digest, Sha256};
 
 use crate::confined_root::resolve_path;
 use crate::source_access::{
-    absolute, address, DirectoryEntry, DirectoryListing, EntryKind, Refusal, SourceFiles,
-    SourceReadError,
+    DirectoryEntry, DirectoryListing, EntryKind, Refusal, SourceFiles, SourceReadError, absolute,
+    address,
 };
 
 pub const SNAPSHOT_CONTRACT: &str = "confinedSourceSnapshot:v1";
@@ -565,7 +565,7 @@ impl SourceFiles for SnapshotSource<'_> {
 #[cfg(unix)]
 mod tests {
     use super::*;
-    use serde_json::{json, Value};
+    use serde_json::{Value, json};
 
     #[test]
     fn a_digest_is_written_as_the_lower_case_hexadecimal_every_answer_names() {

@@ -14,7 +14,7 @@ use serde::Serialize;
 use super::id::Id;
 use super::message::ClientReply;
 use super::reply::write_line;
-use super::{lock, Session};
+use super::{Session, lock};
 
 /// Questions open at once. Each holds a worker thread and, in the client, a card a person must
 /// read, so an agent that sends writes faster than a person can answer is refused instead of
@@ -117,10 +117,10 @@ impl Session {
         let mut state = lock(&self.state);
         loop {
             // An answer that arrived wins over a cancellation or a close that came after it.
-            if let Some(Some(_)) = state.server_requests.get(&id) {
-                if let Some(Some(reply)) = state.server_requests.remove(&id) {
-                    return ClientAnswer::Replied(reply);
-                }
+            if let Some(Some(_)) = state.server_requests.get(&id)
+                && let Some(Some(reply)) = state.server_requests.remove(&id)
+            {
+                return ClientAnswer::Replied(reply);
             }
             let ended = if wait.cancelled.load(Ordering::SeqCst) {
                 Some(ClientAnswer::CallCancelled)

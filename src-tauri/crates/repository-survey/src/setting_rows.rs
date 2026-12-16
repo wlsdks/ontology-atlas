@@ -203,10 +203,10 @@ fn braced_settings(
             continue;
         }
         // A type written on one line (`type X = { a: boolean };`) has no field lines below it.
-        if let (Some(last_close), Some(first_open)) = (line.rfind('}'), line.find('{')) {
-            if last_close > first_open {
-                continue;
-            }
+        if let (Some(last_close), Some(first_open)) = (line.rfind('}'), line.find('{'))
+            && last_close > first_open
+        {
+            continue;
         }
         open = Some(OpenType {
             structure,

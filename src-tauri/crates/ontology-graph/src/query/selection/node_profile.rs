@@ -14,10 +14,10 @@ use crate::query::node_resolution::resolve;
 use crate::query::node_summary::NodeSummary;
 use crate::query::operation_defaults::{NODE_PROFILE_DEPTH, NODE_PROFILE_LIMIT};
 use crate::query::query_error::QueryError;
-use crate::query::relation_set::{public_relation_type, RelationSet};
+use crate::query::relation_set::{RelationSet, public_relation_type};
 use crate::query::request::QueryRequest;
 use crate::query::step::Step;
-use crate::query::walks::lineage::{lineage_reach, LineageRows};
+use crate::query::walks::lineage::{LineageRows, lineage_reach};
 
 #[derive(Serialize)]
 struct Degree {

@@ -72,6 +72,7 @@ vi.mock("./topology-presentation-frame-stage", () => ({ createPresentationFrameS
 vi.mock("../../light/light-frame-stage", () => ({
   createLightFrameStage: vi.fn(() => ({ prepare: pipeline.lightPrepare, afterPaint: pipeline.lightAfterPaint, render: pipeline.lightRender, dispose: pipeline.lightDispose })),
 }));
+vi.mock("../../tokens/topology-read-tokens", () => ({ readOntologyMapTokensOrNull: () => ({ canvasBgNear: "#0a0a0d" }) }));
 
 import { createLightFrameStage } from "../../light/light-frame-stage";
 import { createCameraFrameStage } from "./topology-camera-frame-stage";
@@ -90,6 +91,7 @@ function configuration(canvas: HTMLCanvasElement) {
     domeFrameStage: {}, worldMotionFrameStage: {}, cameraFrameStage: {}, clusterFrameStage: {},
     realmFrameStage: {}, revealFrameStage: {},
     frameGate: {
+      worldRef: { current: {} },
             view3dRef: { current: false },
       trailLensPropRef: { current: null }, lastInputMsRef: { current: 0 }, ambientSleepDelayRef: { current: undefined },
     },
@@ -135,6 +137,31 @@ describe("topology frame scheduling", () => {
     unmount();
     expect(cancel).toHaveBeenCalledWith(17);
     expect(pipeline.lightDispose).toHaveBeenCalledOnce();
+  });
+
+  it("lays the map ground on the canvas, after each resize the gate commits, until a world is drawn", () => {
+    const ctx = { fillStyle: "", fillRect: vi.fn() };
+    vi.mocked(canvas.getContext).mockReturnValue(ctx as unknown as CanvasRenderingContext2D);
+    const state = configuration(canvas);
+    const worldRef = { current: null as object | null };
+    state.frameGate = { ...state.frameGate, worldRef } as typeof state.frameGate;
+    pipeline.gate.mockImplementation(() => {
+      canvas.width = 640;
+      return FRAME_NOT_READY;
+    });
+    const { unmount } = renderHook(() => useTopologyFrameLoop(state));
+    expect(ctx.fillRect).toHaveBeenLastCalledWith(0, 0, 300, 150);
+    act(() => nextFrame(1000));
+    expect(ctx.fillRect).toHaveBeenLastCalledWith(0, 0, 640, 150);
+    expect(ctx.fillStyle).toBe("#0a0a0d");
+
+    worldRef.current = {};
+    pipeline.gate.mockImplementation(() => readyFrame);
+    const grounds = ctx.fillRect.mock.calls.length;
+    act(() => nextFrame(1016));
+    expect(pipeline.presentation).toHaveBeenCalledOnce();
+    expect(ctx.fillRect).toHaveBeenCalledTimes(grounds);
+    unmount();
   });
 
   it("keeps the gate awake on the same light flag the light stage writes", () => {

@@ -8,7 +8,7 @@ use std::cmp::Ordering;
 use answer_format::collation::compare_text;
 use serde::Serialize;
 use vault_document::{
-    match_nodes_from_files, LoadedDocument, MatchFilter, MatchedNode, ReferenceIndex,
+    LoadedDocument, MatchFilter, MatchedNode, ReferenceIndex, match_nodes_from_files,
 };
 
 use super::follow_up::NodeFollowUp;

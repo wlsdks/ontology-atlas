@@ -7,6 +7,7 @@ mod markup_scan;
 mod office_xml;
 mod plain_units;
 mod read_units;
+mod searchable_units;
 mod source_format;
 mod source_outline;
 mod source_passage;
@@ -20,16 +21,17 @@ mod zip_archive;
 
 pub use citable_unit::{Unit, UnitKind, UnitPlace};
 pub use office_xml::{PartStop, StopReason};
-pub use read_units::{read_units, CitableUnits};
+pub use read_units::{CitableUnits, read_units};
+pub use searchable_units::{EXCERPT_MAX_BYTES, SearchableUnits, UnitMatches, UnitNeedle};
 pub use source_format::SourceFormat;
-pub use source_outline::{read_source_outline, OutlineHeading, OutlineSheet, SourceOutline};
-pub use source_passage::{read_source_passage, PassageState, SourcePassage};
+pub use source_outline::{OutlineHeading, OutlineSheet, SourceOutline, read_source_outline};
+pub use source_passage::{PassageState, SourcePassage, read_source_passage};
 pub use source_reply::{
-    refuse_past_limit, reply_for, SourceFile, SourceRefusal, SourceReply, SOURCE_MAX_BYTES,
+    SOURCE_MAX_BYTES, SourceFile, SourceRefusal, SourceReply, refuse_past_limit, reply_for,
 };
-pub use unit_window::{UnitWindow, DEFAULT_UNIT_LIMIT, MAX_UNIT_LIMIT, MAX_WINDOW_CHARS};
+pub use unit_window::{DEFAULT_UNIT_LIMIT, MAX_UNIT_LIMIT, MAX_WINDOW_CHARS, UnitWindow};
 pub use units_error::UnitsError;
 pub use whole_source::{
-    read_whole_source, WholeSource, WHOLE_READ_MAX_BYTES, WHOLE_READ_MAX_UNITS,
+    WHOLE_READ_MAX_BYTES, WHOLE_READ_MAX_UNITS, WholeSource, read_whole_source,
 };
 pub use zip_archive::{ArchiveFault, UNPACK_BUDGET_BYTES};

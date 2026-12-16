@@ -7,8 +7,8 @@
  * exact pin of its YAML writer), and the file itself.
  */
 export const CHECK_PROGRAMS_INPUTS = Object.freeze([
-  /^scripts\/ci\/(?:check-programs|classify-change|merge-smoke-specs|plan-base|prepush-unit-plan|reviewed-main-push|run-ci-lane|suggest-focused-checks)\.mjs$/,
-  /^scripts\/lib\/ci\/(?:check-passes|check-steps|comment-only-change|focused-check-suggestions|focused-checks-proof|package-script-files|quarantine|reviewed-main-push)\.mjs$/,
+  /^scripts\/ci\/(?:check-programs|classify-change|merge-smoke-specs|plan-base|prepush-unit-plan|reviewed-main-push|run-ci-lane|rust-impact|rust-test-crates|suggest-focused-checks)\.mjs$/,
+  /^scripts\/lib\/ci\/(?:check-passes|check-steps|comment-only-change|focused-check-suggestions|focused-checks-proof|package-script-files|quarantine|reviewed-main-push|rust-named-paths)\.mjs$/,
   /^scripts\/lib\/(?:heavy-slots|row-producer|import-graph\/test-reach|landing\/worktree-overlap)\.mjs$/,
   /^scripts\/quality\/source-language\/source-paths\.mjs$/,
   /^scripts\/packaging\/build-site-data\.mjs$/,
@@ -36,7 +36,7 @@ export const CI_PLANNER_SURFACE_PATTERNS = Object.freeze([
   /^scripts\/ci\/(?:classify-change|plan-base)(?:\.test)?\.mjs$/,
   /^scripts\/ci\/run-ci-lane(?:\.test)?\.mjs$/,
   /^scripts\/ci\/merge-smoke-specs\.mjs$/,
-  /^scripts\/lib\/ci\/focused-check-suggestions(?:\.test)?\.mjs$/,
+  /^scripts\/lib\/ci\/(?:focused-check-suggestions(?:\.test)?|rust-named-paths)\.mjs$/,
   /^scripts\/lib\/check-rules\//,
   /^scripts\/lib\/import-graph\//,
   /^scripts\/ci\/suggest-focused-checks(?:\.test)?\.mjs$/,
@@ -88,6 +88,7 @@ export const rules = [
     reason: 'changed-path focused-check advisor changed',
     matches: [
       /^scripts\/lib\/ci\/focused-check-suggestions\.(?:mjs|test\.mjs)$/,
+      /^scripts\/lib\/ci\/rust-named-paths\.mjs$/,
       /^scripts\/ci\/suggest-focused-checks\.(?:mjs|test\.mjs)$/,
       /^scripts\/lib\/check-rules\//,
       /^scripts\/lib\/import-graph\//,
@@ -122,6 +123,8 @@ export const directTests = {
     ['scripts/landing/bundle-branches.mjs', 'scripts/landing/bundle-branches.test.mjs'],
     ['scripts/landing/bundle-branches.test.mjs', 'scripts/landing/bundle-branches.test.mjs'],
     ['scripts/lib/ci/focused-check-suggestions.mjs', 'scripts/lib/ci/focused-check-suggestions.test.mjs'],
+    // The test loads its subject through a computed URL, so the import scan cannot find it.
+    ['scripts/lib/landing/pr-land/conductor-supervisor.mjs', 'scripts/lib/landing/pr-land/conductor-supervisor.test.mjs'],
   ],
   focusedCheck: [
     ['scripts/ci/suggest-focused-checks.mjs', 'scripts/ci/suggest-focused-checks.test.mjs'],

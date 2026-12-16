@@ -14,8 +14,8 @@ mod protocol;
 mod reference;
 pub(crate) mod worker;
 
-use super::audit;
 use super::EmbedError;
+use super::audit;
 use disk::{
     file_len, free_space, remove_if_present, sha256_file, store_error, sweep_dir, sync_dir,
     sync_file, write_synced,
@@ -23,7 +23,7 @@ use disk::{
 use download::Downloader;
 use fetch::Fetch;
 use infer::Encoder;
-use pins::{PinnedFile, MODEL_NAME};
+use pins::{MODEL_NAME, PinnedFile};
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 use std::fs;

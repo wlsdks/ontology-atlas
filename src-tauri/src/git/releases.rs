@@ -9,7 +9,7 @@ use serde::Serialize;
 use sha2::{Digest, Sha256};
 
 use super::briefing::{
-    identity, picked_identity, read_bounded_git, text_git, valid_hash, Identity,
+    Identity, identity, picked_identity, read_bounded_git, text_git, valid_hash,
 };
 use crate::lower_hex::lower_hex;
 

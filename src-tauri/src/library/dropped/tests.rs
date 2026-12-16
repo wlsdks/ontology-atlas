@@ -2,7 +2,7 @@ use super::*;
 use crate::library::fixture_folder::{
     fixture_with_vault, import_offered, plant_file, take_drop_turn,
 };
-use crate::library::source_import::{import_sources, ImportControl};
+use crate::library::source_import::{ImportControl, import_sources};
 use std::fs;
 use std::path::PathBuf;
 

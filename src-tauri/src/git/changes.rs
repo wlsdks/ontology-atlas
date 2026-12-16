@@ -1,7 +1,7 @@
 use serde::Serialize;
 use std::fs;
 use std::path::Path;
-use vault_document::frontmatter::unquote;
+use vault_document::frontmatter::{Margin, unquote};
 
 use super::classify::first_nonempty_line;
 use super::runner::run_git;
@@ -27,11 +27,11 @@ fn parse_porcelain(out: &str) -> Vec<PorcelainRow> {
             let rest = line.get(3..)?;
             let mut renamed_from = None;
             let mut path = rest.to_string();
-            if let Some(arrow) = rest.find(" -> ") {
-                if let (Some(before), Some(after)) = (rest.get(..arrow), rest.get(arrow + 4..)) {
-                    renamed_from = Some(before.to_string());
-                    path = after.to_string();
-                }
+            if let Some(arrow) = rest.find(" -> ")
+                && let (Some(before), Some(after)) = (rest.get(..arrow), rest.get(arrow + 4..))
+            {
+                renamed_from = Some(before.to_string());
+                path = after.to_string();
             }
             Some(PorcelainRow {
                 index,
@@ -117,6 +117,7 @@ pub(super) fn read_kind_slug(abs_path: &Path) -> KindSlug {
     }
     let mut kind = None;
     let mut slug = None;
+    let mut margin = Margin::default();
     for line in lines {
         let Ok(line) = line else {
             return (None, None);
@@ -125,6 +126,9 @@ pub(super) fn read_kind_slug(abs_path: &Path) -> KindSlug {
         if trimmed == "---" {
             break;
         }
+        let Some(line) = margin.top_level(&line) else {
+            continue;
+        };
         if let Some(rest) = line.strip_prefix("kind:") {
             let value = unquote(rest.trim());
             if !value.is_empty() {
@@ -195,12 +199,39 @@ pub(super) fn path_based_slug(vault_dir: &Path, abs_path: &Path) -> String {
     rel.strip_suffix(".md").unwrap_or(&rel).to_string()
 }
 
+/// The changes by status, from the same entries the list and the summary read.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SnapshotCounts {
+    pub(super) added: usize,
+    pub(super) modified: usize,
+    pub(super) deleted: usize,
+    pub(super) renamed: usize,
+    pub(super) total: usize,
+}
+
+/// Every entry falls in one of the four statuses: `classify_change` and the history reader
+/// return no other, so `total` is their sum.
+pub(super) fn count_by_status(changes: &[ChangeEntry]) -> SnapshotCounts {
+    let of = |status: &str| changes.iter().filter(|c| c.status == status).count();
+    SnapshotCounts {
+        added: of("added"),
+        modified: of("modified"),
+        deleted: of("deleted"),
+        renamed: of("renamed"),
+        total: changes.len(),
+    }
+}
+
 /// Kind counts plus up to three representative slugs.
 pub(super) fn format_snapshot_summary(changes: &[ChangeEntry]) -> String {
-    let added = changes.iter().filter(|c| c.status == "added").count();
-    let modified = changes.iter().filter(|c| c.status == "modified").count();
-    let removed = changes.iter().filter(|c| c.status == "deleted").count();
-    let renamed = changes.iter().filter(|c| c.status == "renamed").count();
+    let SnapshotCounts {
+        added,
+        modified,
+        deleted: removed,
+        renamed,
+        ..
+    } = count_by_status(changes);
 
     let mut parts: Vec<String> = Vec::new();
     if added > 0 {

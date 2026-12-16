@@ -7,17 +7,17 @@ use std::path::Path;
 
 use answer_format::collation::compare_text;
 use confined_files::{
-    names_hidden_or_credential_file, DiskSource, FileStamp, SourceFiles, SourceRoot,
+    DiskSource, FileStamp, SourceFiles, SourceRoot, names_hidden_or_credential_file,
 };
 use hardened_git::{RepoPath, Repository};
 use serde::Serialize;
 use source_scan::{
-    comparable_code, read_evidence_pairs, Dating, EvidenceRequest, WantedPath,
-    DATING_WINDOW_COMMITS, MAX_DATED_PATHS, MAX_EVIDENCE_PAIRS,
+    DATING_WINDOW_COMMITS, Dating, EvidenceRequest, MAX_DATED_PATHS, MAX_EVIDENCE_PAIRS,
+    WantedPath, comparable_code, read_evidence_pairs,
 };
 use vault_document::LoadedDocument;
 
-use crate::evidence_verdict::{judge_evidence, CitedEntry, EvidencePair, PathChange, Verdict};
+use crate::evidence_verdict::{CitedEntry, EvidencePair, PathChange, Verdict, judge_evidence};
 use crate::kept_history::KeptHistory;
 
 const CONCEPT_KINDS: [&str; 3] = ["domain", "capability", "element"];
@@ -396,10 +396,12 @@ pub fn evidence_drift(
     repo_root_label: &str,
 ) -> EvidenceDrift {
     let concepts = evidence_concepts(documents);
+    // Each cited path once, in first-cited order; the set keeps this linear in the citations.
     let mut repo_paths: Vec<String> = Vec::new();
+    let mut cited: HashSet<&str> = HashSet::new();
     for concept in &concepts {
         for path in &concept.evidence_paths {
-            if !repo_paths.contains(path) {
+            if cited.insert(path) {
                 repo_paths.push(path.clone());
             }
         }
@@ -422,7 +424,7 @@ pub fn evidence_drift(
             return unmeasured(
                 reason.unwrap_or("git-unavailable"),
                 "Evidence was NOT dated: the vault is not inside a Git repository this process can read, so no concept is called current here.",
-            )
+            );
         }
     };
     let changes = walk_changes(&history, &concepts, &repo_paths);
@@ -491,11 +493,20 @@ pub fn evidence_drift(
         folder_only: folder_only.len(),
     };
     let hint = if counts.stale + counts.missing > 0 {
-        format!("{} concept(s) have a cited file that changed after their document was last touched and {} cite a path that is gone: read those files before trusting the recorded meaning, then update the document (patch_concept) or the path. {} more cite only a folder that changed underneath (unknown, not stale): name a file in path: to make them checkable.", counts.stale, counts.missing, counts.folder_only)
+        format!(
+            "{} concept(s) have a cited file that changed after their document was last touched and {} cite a path that is gone: read those files before trusting the recorded meaning, then update the document (patch_concept) or the path. {} more cite only a folder that changed underneath (unknown, not stale): name a file in path: to make them checkable.",
+            counts.stale, counts.missing, counts.folder_only
+        )
     } else if counts.current > 0 {
-        format!("all {} dated concept(s) still stand on unchanged code; {} could not be dated (no evidence path, or no commit in the walk window).", counts.current, counts.unknown)
+        format!(
+            "all {} dated concept(s) still stand on unchanged code; {} could not be dated (no evidence path, or no commit in the walk window).",
+            counts.current, counts.unknown
+        )
     } else {
-        format!("no concept could be dated ({} unknown): commits may be missing or older than the walk window.", counts.unknown)
+        format!(
+            "no concept could be dated ({} unknown): commits may be missing or older than the walk window.",
+            counts.unknown
+        )
     };
     stale.truncate(ROW_LIMIT);
     missing.truncate(ROW_LIMIT);
@@ -514,7 +525,7 @@ pub fn evidence_drift(
 
 #[cfg(test)]
 mod tests {
-    #![allow(
+    #![expect(
         clippy::disallowed_methods,
         reason = "a test plants the file whose stamp is asked"
     )]

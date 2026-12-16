@@ -142,7 +142,6 @@ export function useRoundsRunner(): RoundsRunnerValue {
   const [entries, setEntries] = useState<RoundPassEntry[]>([]);
   const entriesRef = useLatestRef(entries);
   const [running, setRunning] = useState<RoundsRunnerValue['running']>(null);
-  const [lastTickAt, setLastTickAt] = useState<string | null>(null);
   const [revision, setRevision] = useState(0);
   const [inRepository, setInRepository] = useState<boolean | null>(null);
 
@@ -628,7 +627,6 @@ export function useRoundsRunner(): RoundsRunnerValue {
       ready: (round) => round.kind === "ontology" || manifestRef.current !== null,
     });
     lastTickRef.current = now;
-    setLastTickAt(now.toISOString());
     if (plan.asleep) {
       await ledger.append({
         v: 1,
@@ -818,16 +816,18 @@ export function useRoundsRunner(): RoundsRunnerValue {
 
   const shownStoreStatus: RoundsStoreStatus = store && storeStatus === "no-vault" ? "loading" : storeStatus;
 
-  return {
+  const agentLabel = runtime?.label ?? null;
+
+  // The provider sits above every route, so a new object here re-renders every screen that reads it.
+  return useMemo(() => ({
     storeStatus: shownStoreStatus,
     state,
     rounds,
     ledger: entries,
     running,
     agentReady,
-    agentLabel: runtime?.label ?? null,
+    agentLabel,
     connectors: connectorRows,
-    lastTickAt,
     inRepository,
     revision,
     notAllowedHere,
@@ -841,5 +841,8 @@ export function useRoundsRunner(): RoundsRunnerValue {
     runNow,
     undoRecheck,
     refresh,
-  };
+  }), [
+    agentLabel, agentReady, allow, changedSinceAllowed, connectorRows, entries, inRepository, notAllowedHere, refresh, remove, revision,
+    rounds, runNow, running, save, setEnabled, shownStoreStatus, state, undoRecheck, unrecorded, update,
+  ]);
 }

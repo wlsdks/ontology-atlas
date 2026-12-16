@@ -6,7 +6,7 @@
 use crate::folder_read::FolderRead;
 use crate::organization_document::{OrganizationDocument, RawClaim};
 use crate::overview::folder_signals;
-use crate::shape::{type_of_document_slug, RULED_OUT};
+use crate::shape::{RULED_OUT, type_of_document_slug};
 
 /// Why a ruling was not made.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -354,9 +354,11 @@ mod tests {
     #[test]
     fn ruling_the_last_claim_inserts_before_the_closing_fence() {
         let ruled = rule_claims_out(HAND_EDITED, &[2], "2026-11-25").unwrap();
-        assert!(ruled
-            .text
-            .contains("    quote: now 700\r\n    ruled_out: 2026-11-25\r\n---\r\n"));
+        assert!(
+            ruled
+                .text
+                .contains("    quote: now 700\r\n    ruled_out: 2026-11-25\r\n---\r\n")
+        );
         assert_eq!(
             restore_ruled_out(SLUG, &ruled.text, &[2], "2026-11-25")
                 .unwrap()
@@ -428,7 +430,9 @@ mod tests {
     #[test]
     fn ruling_a_fact_by_its_shown_name_rules_out_only_its_other_values() {
         let fact = |name: &str, value: &str| {
-            format!("  - says: fact\n    name: {name}\n    value: \"{value}\"\n    basis: seen\n    when: 2026-11-20\n    source: sources/manual.md\n    quote: \"{value} a month\"\n")
+            format!(
+                "  - says: fact\n    name: {name}\n    value: \"{value}\"\n    basis: seen\n    when: 2026-11-20\n    source: sources/manual.md\n    quote: \"{value} a month\"\n"
+            )
         };
         let text = format!(
             "---\ntype: work\ntitle: Claims\nsummary: S.\nclaims:\n{}{}{}---\n\n## Summary\n\n## Open questions\n\n## My reading\n",
@@ -468,7 +472,9 @@ mod tests {
                 None => ("to", String::new()),
             };
             let says = if extra.is_empty() { says } else { "fact" };
-            format!("  - says: {says}\n{extra}    {key}: \"{answer}\"\n    basis: seen\n    when: {when}\n    source: sources/manual.md\n    quote: \"seen on {when}\"\n")
+            format!(
+                "  - says: {says}\n{extra}    {key}: \"{answer}\"\n    basis: seen\n    when: {when}\n    source: sources/manual.md\n    quote: \"seen on {when}\"\n"
+            )
         };
         let role = "---\ntype: role\ntitle: R\nsummary: S.\nclaims: []\n---\n\n## Summary\n\n## Open questions\n\n## My reading\n";
         let decision = format!(

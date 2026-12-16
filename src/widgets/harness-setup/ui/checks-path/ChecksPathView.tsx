@@ -4,13 +4,18 @@ import type { HarnessReport } from '@/entities/agent-files';
 import type { ScopePushTimes } from '@/shared/lib/harness-scopes/tauri-harness-scopes';
 import { hostPlatform } from '@/shared/lib/desktop-shell/shared-keyring';
 import { useSwapHeight } from '@/shared/lib/render-timing/use-presence';
-import { CloseButton, Dialog, DialogBody, EmptyState } from '@/shared/ui';
+import { useMediaQuery } from '@/shared/lib/use-media-query';
+import { Button, CloseButton, Dialog, DialogBody, EmptyState } from '@/shared/ui';
+import { AtlasIcon } from '@/shared/ui/atlas-icon/atlas-icon';
+import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
+import { alsoInCi } from '../../model/checks-path/also-in-ci';
 import { buildChecksPath } from '../../model/checks-path/build-checks-path';
 import { checksPathInput } from '../../model/checks-path/checks-path-input';
 import type { JobRow, PathStageId } from '../../model/checks-path/checks-path-types';
 import { pushTimesState, withPushRecord } from '../../model/checks-path/push-times';
 import { moveInPane } from '../HarnessItemList';
+import { HarnessInspector, HarnessListPane, HarnessPanes } from '../harness-panes';
 import { askJobPrompt, askPushPrompt, askRecordPrompt } from './checks-ask-prompt';
 import { ChecksDetail } from './ChecksDetail';
 import { ChecksPushTimes } from './ChecksPushTimes';
@@ -25,8 +30,8 @@ const DETAIL_HEADING_ID = 'checks-detail-title';
 const ROW_SELECTOR = '[data-option-key]';
 
 /**
- * Arrows, Home and End move focus among a stage's rows, which are buttons that open a dialog, not
- * options: nothing is selected until a row is opened. O(rows).
+ * Arrows, Home and End move among a stage's rows: docked, the row they reach is selected and the
+ * inspector shows it; under 1040 the rows are buttons that open a dialog. O(rows).
  */
 function moveAmongRows(event: KeyboardEvent<HTMLElement>, onMove: (key: string) => void) {
   const target = event.target as HTMLElement;
@@ -60,14 +65,19 @@ export interface EditStage {
   onMove: (key: string) => void;
 }
 
+/** The width from which the detail stands in the docked inspector instead of a dialog (`HarnessPanes`). */
+const DOCKED_QUERY = '(min-width: 1040px)';
+
 /**
- * Harness › Checks as the path one change takes: the five stages on a band, the selected stage's
- * contents at full width below it, and a row's detail in a dialog that a click, Enter or Space opens. The path is built here, only
- * while Checks is drawn, from texts the scan already read.
+ * Harness › Checks as the path one change takes: the five stages on a band and the selected stage's
+ * contents in the list pane, and the selected row's detail in the docked inspector; under 1040 a
+ * click, Enter or Space opens it in a dialog instead. The path is built here, only while Checks is
+ * drawn, from texts the scan already read.
  */
 export function ChecksPathView({
   report,
   header,
+  prelude = null,
   notices,
   titleId,
   edit,
@@ -80,6 +90,7 @@ export function ChecksPathView({
 }: {
   report: HarnessReport;
   header: ReactNode;
+  prelude?: ReactNode;
   notices: ReactNode;
   titleId: string;
   edit: EditStage;
@@ -104,6 +115,8 @@ export function ChecksPathView({
   const [chosenRow, setChosenRow] = useState<string | null>(null);
   const [detailOpen, setDetailOpen] = useState(false);
   const { hostRef, capture } = useSwapHeight(selected);
+  const docked = useMediaQuery(DOCKED_QUERY);
+  const ciMarks = useMemo(() => alsoInCi(path), [path]);
 
   const rows = drawnRows(current);
   const row = rows.find((entry) => entry.id === chosenRow) ?? rows[0] ?? null;
@@ -126,6 +139,7 @@ export function ChecksPathView({
    * opens its detail. Focus moves to the row first, so the dialog returns it there on close.
    */
   const openDetail = (event: MouseEvent<HTMLElement>) => {
+    if (docked) return;
     const option = (event.target as HTMLElement).closest<HTMLElement>(ROW_SELECTOR);
     if (!option || !event.currentTarget.contains(option)) return;
     option.focus();
@@ -135,14 +149,27 @@ export function ChecksPathView({
     if (selected === 'edit') moveInPane(event, edit.onMove);
     else moveAmongRows(event, setChosenRow);
   };
-  const close = <CloseButton label={say('close')} onClick={() => setDetailOpen(false)} className="-mt-1 shrink-0" />;
+  const close = docked ? null : <CloseButton label={say('close')} onClick={() => setDetailOpen(false)} className="-mt-1 shrink-0" />;
+  /* Docked, Push's Ask stands in the inspector's foot beside the row's own actions. */
+  const pushAskButton =
+    pushAsk !== null ? (
+      <Button variant="outline" size="sm" data-testid="checks-stage-ask" onClick={pushAsk} className="text-[color:var(--color-text-primary)]">
+        <AtlasIcon name="agents" size={ICON_SIZE.md} />
+        {say('checks.path.askPush')}
+      </Button>
+    ) : null;
+  const askInFoot = docked && row !== null && selected !== 'edit';
 
   const detail =
     selected === 'edit' ? (
-      <div className="flex items-start gap-3 px-4.5 py-4">
-        <div className="min-w-0 flex-1 @container/guide-detail">{edit.detail}</div>
-        {close}
-      </div>
+      docked ? (
+        edit.detail
+      ) : (
+        <div className="flex items-start gap-3 py-2 pr-4.5">
+          <div className="min-w-0 flex-1 @container/guide-detail">{edit.detail}</div>
+          {close}
+        </div>
+      )
     ) : row ? (
       <ChecksDetail
         key={row.id}
@@ -154,13 +181,47 @@ export function ChecksPathView({
         askPrompt={askPrompt}
         onAskAgent={onAskAgent}
         close={close}
+        ciAnswer={selected === 'push' ? (ciMarks.get(row.id) ?? null) : null}
+        stageAction={askInFoot ? pushAskButton : null}
         say={say}
       />
     ) : (
-      <p id={DETAIL_HEADING_ID} className="px-4.5 py-4 text-label text-[color:var(--color-text-quaternary)]">
+      <p id={DETAIL_HEADING_ID} className="px-6 py-4 text-label text-[color:var(--color-text-quaternary)]">
         {current.zone === 'ci' && !path.hasCi ? say('checks.path.noCi') : say('checks.path.none')}
       </p>
     );
+
+  const list = nothing ? (
+    <EmptyState title={say('checks.empty.title')} description={say('checks.empty.body')} />
+  ) : (
+    <div
+      ref={hostRef}
+      role="tabpanel"
+      id={STAGE_PANEL_ID}
+      aria-labelledby={stageTabId(selected)}
+      data-testid="harness-items"
+      onClick={openDetail}
+      onKeyDown={moveRow}
+      className="mt-1 min-w-0 overflow-hidden"
+    >
+      <div key={selected} className="motion-swap-in">
+        <ChecksStageList
+          stage={current}
+          focusId={row?.id ?? null}
+          onSelect={setChosenRow}
+          edit={edit}
+          everyTool={everyTool}
+          hasCi={path.hasCi}
+          programs={path.programs}
+          onAskPush={askInFoot ? null : pushAsk}
+          pushTimes={selected === 'push' ? <ChecksPushTimes state={pushTimes} hookPath={hookPath} onAskRecord={askRecord} say={say} /> : null}
+          docked={docked}
+          ciMarks={selected === 'push' ? ciMarks : null}
+          say={say}
+        />
+      </div>
+    </div>
+  );
 
   return (
     <section
@@ -168,51 +229,37 @@ export function ChecksPathView({
       data-harness-section="checks"
       data-checks-stage-selected={selected}
       aria-labelledby={titleId}
-      className="flex flex-col gap-5 [:lang(ja)_&]:break-keep [:lang(ko)_&]:break-keep"
+      className="flex min-h-0 flex-1 flex-col [:lang(ja)_&]:break-keep [:lang(ko)_&]:break-keep"
     >
-      {header}
-      {notices}
-      <ChecksPathBand stages={path.stages} selected={selected} onSelect={selectStage} say={say} />
-      {nothing ? (
-        <EmptyState title={say('checks.empty.title')} description={say('checks.empty.body')} />
-      ) : (
-        <>
-          <div
-            ref={hostRef}
-            role="tabpanel"
-            id={STAGE_PANEL_ID}
-            aria-labelledby={stageTabId(selected)}
-            data-testid="harness-items"
-            onClick={openDetail}
-            onKeyDown={moveRow}
-            className="mt-1 min-w-0 overflow-hidden"
+      <HarnessPanes columns={nothing || !docked ? 'single' : 'inspector'}>
+        <HarnessListPane>
+          {prelude}
+          {header}
+          {notices}
+          <ChecksPathBand stages={path.stages} selected={selected} onSelect={selectStage} say={say} />
+          {list}
+        </HarnessListPane>
+        {docked && !nothing ? (
+          <HarnessInspector
+            aria-labelledby={selected === 'edit' ? EDIT_DETAIL_HEADING_ID : DETAIL_HEADING_ID}
+            data-testid="checks-inspector"
+            className="group/detail @container/guide-detail"
           >
-            <div key={selected} className="motion-swap-in">
-              <ChecksStageList
-                stage={current}
-                focusId={row?.id ?? null}
-                onSelect={setChosenRow}
-                edit={edit}
-                everyTool={everyTool}
-                hasCi={path.hasCi}
-                programs={path.programs}
-                onAskPush={pushAsk}
-                pushTimes={selected === 'push' ? <ChecksPushTimes state={pushTimes} hookPath={hookPath} onAskRecord={askRecord} say={say} /> : null}
-                say={say}
-              />
-            </div>
-          </div>
-          <Dialog
-            open={detailOpen}
-            onClose={() => setDetailOpen(false)}
-            size="md"
-            labelledBy={selected === 'edit' ? EDIT_DETAIL_HEADING_ID : DETAIL_HEADING_ID}
-            testId="checks-detail-dialog"
-            className="flex max-h-[calc(100dvh-var(--chrome-inset)*2)] flex-col overflow-hidden p-0"
-          >
-            <DialogBody className="group/detail">{detail}</DialogBody>
-          </Dialog>
-        </>
+            {detail}
+          </HarnessInspector>
+        ) : null}
+      </HarnessPanes>
+      {docked || nothing ? null : (
+        <Dialog
+          open={detailOpen}
+          onClose={() => setDetailOpen(false)}
+          size="md"
+          labelledBy={selected === 'edit' ? EDIT_DETAIL_HEADING_ID : DETAIL_HEADING_ID}
+          testId="checks-detail-dialog"
+          className="flex max-h-[calc(100dvh-var(--chrome-inset)*2)] flex-col overflow-hidden p-0"
+        >
+          <DialogBody className="group/detail">{detail}</DialogBody>
+        </Dialog>
       )}
     </section>
   );

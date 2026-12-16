@@ -3,8 +3,8 @@
 //! nowhere else, and the fact every type may carry.
 
 use icu_normalizer::ComposingNormalizerBorrowed;
-use icu_properties::props::GeneralCategory;
 use icu_properties::CodePointMapData;
+use icu_properties::props::GeneralCategory;
 use serde::Serialize;
 
 use crate::source_text::squash;
@@ -517,11 +517,7 @@ mod tests {
             "\u{FF4D}\u{FF4F}\u{FF4E}\u{FF54}\u{FF48}\u{FF4C}\u{FF59} \u{FF43}\u{FF4C}\u{FF41}\u{FF49}\u{FF4D}\u{FF53}",
             "\u{3000}monthly\u{3000}claims\u{3000}",
         ] {
-            assert_eq!(
-                fact_name_key(invisible),
-                "monthly claims",
-                "{invisible:?}"
-            );
+            assert_eq!(fact_name_key(invisible), "monthly claims", "{invisible:?}");
         }
         assert_eq!(visible_text("\u{200B}\u{FEFF}\u{7}"), "");
         assert_eq!(visible_text("a\nb"), "a b");

@@ -33,13 +33,15 @@ fn the_platform_writer_lands_inside_sources_and_nowhere_else() {
     assert_eq!(length, 9);
     assert_eq!(hash, hash_path(&root.join("sources/plan.pdf")).unwrap());
 
-    assert!(copy_source_into(
-        &root_path,
-        "..",
-        std::iter::once("escaped.pdf".to_string()),
-        &mut &b"x"[..]
-    )
-    .is_err());
+    assert!(
+        copy_source_into(
+            &root_path,
+            "..",
+            std::iter::once("escaped.pdf".to_string()),
+            &mut &b"x"[..]
+        )
+        .is_err()
+    );
 }
 
 /// Publishing links under a free name; a name taken after the check is passed over, never replaced.

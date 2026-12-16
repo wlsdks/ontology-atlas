@@ -2,7 +2,8 @@
 name = "automation-flow"
 version = "0.1.0"
 description = "An automation as a Markdown file: its blocks, the lines between them and the AI steps' instructions; the judge every writer passes, the layout order, the parts of its sentence and the writer"
-edition = "2021"
+edition.workspace = true
+rust-version.workspace = true
 license = "MIT"
 publish = false
 
@@ -28,7 +29,7 @@ serde = { version = "1", features = ["derive"] }
 url = "2"
 
 [dev-dependencies]
-serde_json = "1"
+serde_json = "1.0.157"
 # The folder test plants a temporary folder.
 tempfile = "3"
 

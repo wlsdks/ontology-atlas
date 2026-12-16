@@ -17,7 +17,7 @@ use serde::Serialize;
 use vault_document::LoadedDocument;
 
 use crate::kept_history::KeptHistory;
-use crate::node_revisions::{contained_slugs, Revision};
+use crate::node_revisions::{Revision, budget_spent, contained_slugs};
 
 /// The kinds whose body summarises their membership; an element's prose describes one role.
 const SUMMARY_KINDS: [&str; 2] = ["project", "domain"];
@@ -130,7 +130,7 @@ fn score_of(behind_ms: i64) -> f64 {
     if behind_ms <= 0 {
         return 0.0;
     }
-    #[allow(
+    #[expect(
         clippy::cast_precision_loss,
         reason = "a lag in milliseconds is far below 2^53"
     )]
@@ -140,11 +140,18 @@ fn score_of(behind_ms: i64) -> f64 {
 
 fn description_of(slug: &str, child_count: usize, behind_ms: Option<i64>) -> String {
     match behind_ms {
-        None => format!("\"{slug}\" summarises {child_count} node(s), but its history does not go back far enough to tell whether its description or its membership moved last. Read it against its children by hand."),
+        None => format!(
+            "\"{slug}\" summarises {child_count} node(s), but its history does not go back far enough to tell whether its description or its membership moved last. Read it against its children by hand."
+        ),
         Some(behind) => {
-            #[allow(clippy::cast_precision_loss, reason = "a lag in milliseconds is far below 2^53")]
+            #[expect(
+                clippy::cast_precision_loss,
+                reason = "a lag in milliseconds is far below 2^53"
+            )]
             let days = ((behind as f64) / DAY_MS).round().max(1.0);
-            format!("\"{slug}\" declares {child_count} node(s) it contains, and that list changed {days} day(s) after its description was last written. The description may no longer cover what the domain now holds. Read it against its members and re-judge it; nothing is blocked and no rewrite is proposed.")
+            format!(
+                "\"{slug}\" declares {child_count} node(s) it contains, and that list changed {days} day(s) after its description was last written. The description may no longer cover what the domain now holds. Read it against its members and re-judge it; nothing is blocked and no rewrite is proposed."
+            )
         }
     }
 }
@@ -253,17 +260,20 @@ pub fn summary_freshness(
                 checked: false,
                 summary_nodes: summaries.len(),
                 stale: Vec::new(),
-                hint: format!("Summary freshness was NOT checked ({}). This comparison reads Git history, so a vault outside a repository cannot be judged \u{2014} read each domain against the nodes it contains by hand.", reason_in_hint(reason)),
-            }
+                hint: format!(
+                    "Summary freshness was NOT checked ({}). This comparison reads Git history, so a vault outside a repository cannot be judged \u{2014} read each domain against the nodes it contains by hand.",
+                    reason_in_hint(reason)
+                ),
+            };
         }
     };
-    let revisions = kept.node_revisions(repository, scope, &summaries);
+    let revisions = kept.node_revisions(repository, scope, &summaries, &budget_spent());
     let stale = find_stale(documents, &revisions.by_slug);
     let unread = if revisions.is_complete() {
         String::new()
     } else {
         format!(
-            " Git could not be asked about the history of {} summary node(s), so those were not judged.",
+            " The history of {} summary node(s) could not be read in full, so those were not judged.",
             revisions.unread
         )
     };
@@ -279,7 +289,10 @@ pub fn summary_freshness(
             summaries.len()
         )
     } else {
-        format!("{} summary node(s) declare a membership that changed after their description was last written. Nothing is blocked; read each against the nodes it contains and re-judge the body.{unread}", stale.len())
+        format!(
+            "{} summary node(s) declare a membership that changed after their description was last written. Nothing is blocked; read each against the nodes it contains and re-judge the body.{unread}",
+            stale.len()
+        )
     };
     SummaryFreshness {
         checked: true,
@@ -297,13 +310,15 @@ mod tests {
         Revision {
             changed_at: at.to_string(),
             body: [body; 32],
-            membership: members.iter().map(ToString::to_string).collect(),
+            membership: crate::node_revisions::membership_hash(
+                &members.iter().map(ToString::to_string).collect::<Vec<_>>(),
+            ),
         }
     }
 
     #[test]
-    fn a_description_older_than_its_membership_is_behind_by_the_gap_and_one_older_than_nothing_is_short(
-    ) {
+    fn a_description_older_than_its_membership_is_behind_by_the_gap_and_one_older_than_nothing_is_short()
+     {
         let history = [
             revision("2026-02-10T00:00:00+00:00", 1, &["a", "b"]),
             revision("2026-02-01T00:00:00+00:00", 1, &["a"]),

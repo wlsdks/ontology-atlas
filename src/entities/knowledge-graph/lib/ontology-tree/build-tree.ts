@@ -132,18 +132,6 @@ export function buildOntologyTree(
   return { roots, orphans, warnings };
 }
 
-/** Total node count with an explicit stack, O(V). */
-export function countTreeNodes(roots: OntologyTreeNode[]): number {
-  let count = 0;
-  const pending = roots.slice();
-  while (pending.length > 0) {
-    const node = pending.pop()!;
-    count += 1;
-    for (const child of node.children) pending.push(child);
-  }
-  return count;
-}
-
 /** Flattened in display order; `depth` drives indentation. O(V), independent of call-stack depth. */
 export function flattenTree(roots: OntologyTreeNode[]): OntologyTreeNode[] {
   const out: OntologyTreeNode[] = [];

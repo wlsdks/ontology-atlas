@@ -165,6 +165,18 @@ describe('TabBar', () => {
     expect(screen.getByText('개요').className).toContain('text-body ');
   });
 
+  it('a toolbar strip fills the toolbar row with body-lg labels and underlines the label, not the padding', () => {
+    render(<TabBar items={ITEMS} activeKey="relations" onSelect={() => {}} ariaLabel="탭" placement="toolbar" />);
+    const tab = screen.getByRole('tab', { name: /관계/ });
+    expect(tab.className).toContain('min-h-[var(--page-toolbar-height)]');
+    expect(screen.getByText('개요').className).toContain('text-body-lg');
+    expect(tab.className).toContain('font-[var(--font-weight-strong)]');
+    expect(screen.getByRole('tab', { name: /개요/ }).className).toContain('font-[var(--font-weight-emphasis)]');
+    // The indicator measures the label's box, which stands the tab's full height inside its padding.
+    expect(tab.hasAttribute('data-indicator-item')).toBe(false);
+    expect(tab.querySelector('[data-indicator-item]')).toContainElement(screen.getByText('관계'));
+  });
+
   it('a segmented strip keeps the tab roles and slides one raised thumb, with no underline', () => {
     render(
       <TabBar items={ITEMS} activeKey="relations" onSelect={() => {}} ariaLabel="탭" variant="segmented" />,

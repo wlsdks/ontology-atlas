@@ -1,14 +1,18 @@
 import { describe, expect, it } from 'vitest';
 
-import { PAIR_COLUMNS, PUSH_TIMES_COLUMNS } from './checks-columns';
+import { PAIR_GRID, PUSH_TIMES_TAIL, SUBGRID } from './checks-columns';
 
-const firstTrack = (columns: string) => /grid-cols-\[([^_\]]+)/.exec(columns)?.[1];
+const tracks = (columns: string) => /grid-cols-\[([^\]]+)\]/.exec(columns)?.[1].split('_') ?? [];
 
 describe('Push stage columns', () => {
-  it('starts Push times\' last-push column where the command rows\' second column starts', () => {
-    expect(firstTrack(PAIR_COLUMNS)).toBe('minmax(0,13.5rem)');
-    expect(firstTrack(PUSH_TIMES_COLUMNS)).toBe(firstTrack(PAIR_COLUMNS));
-    expect(PUSH_TIMES_COLUMNS).toContain('gap-x-3');
-    expect(PAIR_COLUMNS).toContain('gap-x-3');
+  it('sizes the name track to the widest name up to a cap, so a command starts right after it', () => {
+    expect(tracks(PAIR_GRID)[0]).toMatch(/^fit-content\(/);
+  });
+
+  it("starts Push times' last-push column on the command track, as a subgrid row of the stage", () => {
+    expect(SUBGRID).toContain('grid-cols-subgrid');
+    // The tail spans the command and CI tracks, so its first column starts where commands start.
+    expect(PUSH_TIMES_TAIL).toContain('col-span-2');
+    expect(tracks(PAIR_GRID)).toHaveLength(3);
   });
 });

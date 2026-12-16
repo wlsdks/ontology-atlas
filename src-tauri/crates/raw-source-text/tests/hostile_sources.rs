@@ -3,8 +3,9 @@
 
 use miniz_oxide::deflate::compress_to_vec;
 use raw_source_text::{
-    read_source_outline, read_source_passage, read_units, read_whole_source, ArchiveFault,
-    PassageState, SourceFormat, SourceRefusal, UnitWindow, UnitsError, WHOLE_READ_MAX_UNITS,
+    ArchiveFault, PassageState, SearchableUnits, SourceFormat, SourceRefusal, UnitNeedle,
+    UnitWindow, UnitsError, WHOLE_READ_MAX_UNITS, read_source_outline, read_source_passage,
+    read_units, read_whole_source,
 };
 
 /// One ZIP entry: `declared` is the size the headers claim, `data` the inflated bytes.
@@ -165,10 +166,12 @@ fn a_document_reads_its_paragraphs_and_numbers_a_repeated_heading() {
         .map(|unit| unit.anchor.as_str())
         .collect();
     assert_eq!(anchors, ["h:plan-1", "h:plan-1", "h:plan-2", "h:plan-2"]);
-    assert!(units
-        .units
-        .iter()
-        .any(|unit| unit.text.contains("&#x110000;")));
+    assert!(
+        units
+            .units
+            .iter()
+            .any(|unit| unit.text.contains("&#x110000;"))
+    );
 }
 
 #[test]
@@ -295,6 +298,31 @@ fn a_row_of_cells_naming_one_big_string_is_refused_and_a_row_outside_the_window_
     assert_eq!((units.unit_count, anchors), (2, vec!["s1r2"]));
 }
 
+#[test]
+fn a_search_refuses_a_small_workbook_that_repeats_one_string_past_its_limit() {
+    let search = |cells| {
+        let archive = workbook_of_one_big_shared_string(1, cells);
+        SearchableUnits::read("sources/rates.xlsx", &archive).map(|units| {
+            let found = units.find(&UnitNeedle::new("7")).expect("the second row");
+            (found.count, found.first.anchor)
+        })
+    };
+    assert_eq!(search(19).expect("text within it"), (1, "s1r2".to_string()));
+    for (cells, why) in [
+        (21, UnitsError::SearchPastLimit),
+        (
+            300,
+            UnitsError::RowPastBudget {
+                anchor: "s1r1".to_string(),
+            },
+        ),
+    ] {
+        let refused = search(cells).expect_err("text past it");
+        assert_eq!(refused, why);
+        assert!(refused.is_too_much());
+    }
+}
+
 const WORD: &str = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
 const SHEET: &str = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
 const RELATIONSHIPS: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
@@ -317,7 +345,9 @@ fn a_workbook_that_prefixes_every_name_reads_its_cells() {
     let relations = format!(
         "<Relationships xmlns=\"{PACKAGE}\"><Relationship Id=\"R1\" Target=\"/xl/worksheets/data.xml\"/></Relationships>"
     );
-    let shared = format!("<x:sst xmlns:x=\"{SHEET}\"><x:si><x:t>sku</x:t></x:si><x:si/><x:si><x:t>a-1</x:t></x:si></x:sst>");
+    let shared = format!(
+        "<x:sst xmlns:x=\"{SHEET}\"><x:si><x:t>sku</x:t></x:si><x:si/><x:si><x:t>a-1</x:t></x:si></x:sst>"
+    );
     let sheet = format!(
         "<x:worksheet xmlns:x=\"{SHEET}\"><x:sheetData><x:row r=\"1\"><x:c r=\"A1\" t=\"s\"><x:v>0</x:v></x:c><x:c r=\"B1\" t=\"inlineStr\"><x:is><x:t>qty</x:t></x:is></x:c></x:row><x:row r=\"2\"><x:c r=\"A2\" t=\"s\"><x:v>2</x:v></x:c><x:c r=\"B2\" s=\"1\"/><x:c r=\"C2\"><x:f>1+2</x:f><x:v>3</x:v></x:c></x:row></x:sheetData></x:worksheet>"
     );

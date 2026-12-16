@@ -3,7 +3,7 @@
 
 use std::collections::BTreeSet;
 
-use super::{DiscoveredConnector, Found, CODEX_USER};
+use super::{CODEX_USER, DiscoveredConnector, Found};
 
 /// A narrow scanner, not a TOML parser: header then `key = value` lines, plus
 /// nested env keys; any unclassified table counts into `unreadable`.
@@ -144,14 +144,14 @@ fn strip_comment(line: &str) -> &str {
 
 /// A quoted segment keeps its spaces.
 fn split_table_name(rest: &str) -> (String, Option<String>) {
-    if let Some(tail) = rest.strip_prefix('"') {
-        if let Some((name, remainder)) = tail.split_once('"') {
-            let child = remainder
-                .trim()
-                .strip_prefix('.')
-                .map(|c| c.trim().to_string());
-            return (name.to_string(), child.filter(|c| !c.is_empty()));
-        }
+    if let Some(tail) = rest.strip_prefix('"')
+        && let Some((name, remainder)) = tail.split_once('"')
+    {
+        let child = remainder
+            .trim()
+            .strip_prefix('.')
+            .map(|c| c.trim().to_string());
+        return (name.to_string(), child.filter(|c| !c.is_empty()));
     }
     match rest.split_once('.') {
         Some((name, child)) => (

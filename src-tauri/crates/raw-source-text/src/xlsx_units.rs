@@ -10,13 +10,13 @@ use answer_format::whitespace::{collapse_whitespace, trim};
 
 use crate::citable_unit::{Unit, UnitKind, UnitPlace};
 use crate::office_xml::{
-    walk, Node, PartStop, ReadStop,
+    Node, PartStop, ReadStop,
     Vocabulary::{OfficeRelationships, PackageRelationships, Sheet},
-    Walked,
+    Walked, walk,
 };
 use crate::unit_sink::UnitSink;
 use crate::units_error::UnitsError;
-use crate::zip_archive::{ZipArchive, UNPACK_BUDGET_BYTES};
+use crate::zip_archive::{UNPACK_BUDGET_BYTES, ZipArchive};
 
 struct SheetEntry {
     number: usize,
@@ -28,19 +28,19 @@ struct SheetEntry {
 fn sheets_of(workbook_xml: &str) -> (Vec<SheetEntry>, Option<ReadStop>) {
     let mut sheets = Vec::new();
     let walked = walk::<()>(workbook_xml, |node| {
-        if let Node::Open(tag) | Node::Empty(tag) = node {
-            if tag.name.is(Sheet, "sheet") {
-                let name = tag.attribute(None, "name");
-                let id = tag
-                    .attribute(Some(OfficeRelationships), "id")
-                    .filter(|id| !id.is_empty());
-                if let (Some(name), Some(relationship_id)) = (name, id) {
-                    sheets.push(SheetEntry {
-                        number: sheets.len() + 1,
-                        name,
-                        relationship_id,
-                    });
-                }
+        if let Node::Open(tag) | Node::Empty(tag) = node
+            && tag.name.is(Sheet, "sheet")
+        {
+            let name = tag.attribute(None, "name");
+            let id = tag
+                .attribute(Some(OfficeRelationships), "id")
+                .filter(|id| !id.is_empty());
+            if let (Some(name), Some(relationship_id)) = (name, id) {
+                sheets.push(SheetEntry {
+                    number: sheets.len() + 1,
+                    name,
+                    relationship_id,
+                });
             }
         }
         ControlFlow::Continue(())
@@ -52,15 +52,15 @@ fn sheets_of(workbook_xml: &str) -> (Vec<SheetEntry>, Option<ReadStop>) {
 fn targets_of(relationships_xml: &str) -> (HashMap<String, String>, Option<ReadStop>) {
     let mut targets = HashMap::new();
     let walked = walk::<()>(relationships_xml, |node| {
-        if let Node::Open(tag) | Node::Empty(tag) = node {
-            if tag.name.is(PackageRelationships, "Relationship") {
-                let id = tag.attribute(None, "Id");
-                let target = tag
-                    .attribute(None, "Target")
-                    .filter(|target| !target.is_empty());
-                if let (Some(id), Some(target)) = (id, target) {
-                    targets.insert(id, target);
-                }
+        if let Node::Open(tag) | Node::Empty(tag) = node
+            && tag.name.is(PackageRelationships, "Relationship")
+        {
+            let id = tag.attribute(None, "Id");
+            let target = tag
+                .attribute(None, "Target")
+                .filter(|target| !target.is_empty());
+            if let (Some(id), Some(target)) = (id, target) {
+                targets.insert(id, target);
             }
         }
         ControlFlow::Continue(())
@@ -175,23 +175,32 @@ fn row_number(number: Option<String>) -> Option<String> {
     number.filter(|number| !number.is_empty() && number.bytes().all(|byte| byte.is_ascii_digit()))
 }
 
+const CELL_SEPARATOR: &str = " | ";
+
 /// The text of a row of cells: each collapsed, the empty ones at the end already dropped, the rest
 /// joined with ` | `. Only a row inside the window is ever joined.
 fn row_text(cells: &[Cow<'_, str>]) -> String {
-    let collapsed: Vec<String> = cells
-        .iter()
-        .map(|cell| collapse_whitespace(trim(cell)))
-        .collect();
-    let joined = collapsed.join(" | ");
-    trim(&joined).to_string()
+    // In one buffer: a row may hold as many megabytes as a read unpacks.
+    let mut joined = String::new();
+    for (at, cell) in cells.iter().enumerate() {
+        if at > 0 {
+            joined.push_str(CELL_SEPARATOR);
+        }
+        joined.push_str(&collapse_whitespace(trim(cell)));
+    }
+    let text = trim(&joined);
+    if text.len() == joined.len() {
+        return joined;
+    }
+    text.to_string()
 }
 
 /// The characters of a row before its cells are joined, counted with the separators. A row past
 /// what one read may unpack is refused, however many cells name the same shared string.
 fn row_size(cells: &[Cow<'_, str>]) -> usize {
-    const SEPARATOR: usize = " | ".len();
     cells.iter().fold(0_usize, |size, cell| {
-        size.saturating_add(cell.len()).saturating_add(SEPARATOR)
+        size.saturating_add(cell.len())
+            .saturating_add(CELL_SEPARATOR.len())
     })
 }
 
@@ -205,8 +214,12 @@ fn offer_row(
     if row.cells.is_empty() {
         return ControlFlow::Continue(());
     }
-    if row_size(&row.cells) > UNPACK_BUDGET_BYTES {
+    let size = row_size(&row.cells);
+    if size > UNPACK_BUDGET_BYTES {
         return ControlFlow::Break(UnitsError::RowPastBudget { anchor: anchor() });
+    }
+    if !collector.has_room_for(size) {
+        return ControlFlow::Continue(());
     }
     collector.offer(|| Unit {
         anchor: anchor(),
@@ -291,10 +304,10 @@ pub(crate) fn offer_xlsx_units(
                     }
                 }
                 Node::Close(name) if name.is(Sheet, "c") => {
-                    if let Some(row) = row.as_mut() {
-                        if let Some(cell) = row.cell.take() {
-                            row.push(cell.text(&shared));
-                        }
+                    if let Some(row) = row.as_mut()
+                        && let Some(cell) = row.cell.take()
+                    {
+                        row.push(cell.text(&shared));
                     }
                 }
                 Node::Open(tag) => {

@@ -200,9 +200,11 @@ mod tests {
                 <= READER_THREADS
         );
         assert_eq!(worked.len(), items.len());
-        assert!(worked
-            .iter()
-            .enumerate()
-            .all(|(index, &(item, value))| item == index && value == index * 10));
+        assert!(
+            worked
+                .iter()
+                .enumerate()
+                .all(|(index, &(item, value))| item == index && value == index * 10)
+        );
     }
 }

@@ -1,6 +1,7 @@
 // In-page probe for perf:app-open (a <script> the perf build adds to every page). It records frame
-// gaps, long tasks, load milestones and walk segments, and drives the map and Library walks with
-// synthetic input, so every run takes the same walk.
+// gaps, long tasks, load milestones, the map's layout marks and walk segments, holds an idle window
+// in which it runs nothing itself, and drives the map, Library and name-search walks with synthetic
+// input, so every run takes the same walk (`search-walk.js` holds the last one's timing).
 // The app build replaces `__PERF_PROBE_COLLECTOR__` with the folder the harness reads reports from.
 (() => {
   if (window.__perfProbe) return;
@@ -12,6 +13,10 @@
   const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   const GAP_KEEP = 300;
   const LONG_GAP_MS = 50;
+  const tenth = (ms) => Math.round(ms * 10) / 10;
+  const LAYOUT_MARK_KEEP = 400;
+  // The marks `world-swap.ts` sets when a world build starts and when it swaps in.
+  const LAYOUT_MARKS = new Set(['layoutRequested', 'layoutDrawn']);
 
   // The map's and the Library's inspection hooks attach only under `?e2e=1`; keep it on every URL.
   const withE2e = (url) => {
@@ -50,6 +55,8 @@
     progressSeen: false,
     screen: [],
     hiddenMs: 0,
+    layoutMarks: [],
+    idling: false,
     log: [],
   };
   const mark = (name, at = now()) => {
@@ -91,16 +98,17 @@
         state.maxGap = gap;
         state.maxGapAt = last;
       }
+      window.__perfSearch?.frame(last, t);
       if (gap > LONG_GAP_MS) keepGap({ at: Math.round(last), ms: Math.round(gap), segment: segment?.name ?? null });
     }
     last = t;
     if (state.frames % 15 === 0) readScreen();
-    rawRaf(onFrame);
+    frameRequest = rawRaf(onFrame);
   };
-  rawRaf(onFrame);
+  let frameRequest = rawRaf(onFrame);
   // A hidden WebView runs no frames but still runs (throttled) timers.
   setInterval(() => {
-    if (document.visibilityState === 'hidden') readScreen();
+    if (document.visibilityState === 'hidden' && !state.idling) readScreen();
   }, 250);
   // A hidden page runs no frames, so the gap across it is not a task.
   let hiddenSince = document.visibilityState === 'hidden' ? now() : null;
@@ -141,6 +149,59 @@
     }).observe({ type: 'long-animation-frame', buffered: true });
   } catch {
     state.loafs = null;
+  }
+
+  // The app clears each layout mark before setting it again, so only an observer sees every one.
+  try {
+    new PerformanceObserver((list) => {
+      for (const entry of list.getEntries()) {
+        if (!LAYOUT_MARKS.has(entry.name)) continue;
+        state.layoutMarks.push({ name: entry.name, at: entry.startTime });
+        if (state.layoutMarks.length > LAYOUT_MARK_KEEP) state.layoutMarks.shift();
+      }
+    }).observe({ type: 'mark', buffered: true });
+  } catch {
+    state.layoutMarks = null;
+  }
+
+  /**
+   * Each drawn world paired with the build that drew it: a build that starts before the previous
+   * one swapped in cancels it, so a drawn mark pairs with the newest requested mark before it.
+   */
+  function layoutPairs() {
+    const pairs = [];
+    let requested = null;
+    let cancelled = 0;
+    for (const { name, at } of state.layoutMarks ?? []) {
+      if (name === 'layoutRequested') {
+        if (requested !== null) cancelled += 1;
+        requested = at;
+      } else if (requested !== null) {
+        pairs.push({ requested: tenth(requested), drawn: tenth(at), ms: tenth(at - requested) });
+        requested = null;
+      }
+    }
+    return { pairs: pairs.slice(-100), cancelled, pending: requested === null ? null : tenth(requested) };
+  }
+
+  /** Frames a second over `ms` of the settled map: a throttled WebView would make every frame figure a lie. */
+  async function frameRate(ms) {
+    const from = { frames: state.frames, at: now() };
+    await wait(ms);
+    state.frameRate = { frames: state.frames - from.frames, ms: Math.round(now() - from.at) };
+  }
+
+  /** Runs nothing of the probe's own for `ms`: no frames, no screen reads, no reports. */
+  async function idle(ms) {
+    state.idling = true;
+    // The probe's own frames would be the work measured.
+    window.cancelAnimationFrame(frameRequest);
+    mark('idleStart');
+    await wait(ms);
+    mark('idleEnd');
+    state.idling = false;
+    last = null;
+    frameRequest = rawRaf(onFrame);
   }
 
   const firstPaint = () => {
@@ -355,6 +416,15 @@
     return state.rowPick;
   }
 
+  /** Types the harness's keystrokes into the palette; `search-walk.js` times each one. */
+  async function walkSearch({ queries = [] } = {}) {
+    let failed = null;
+    await inSegment('search', () => window.__perfSearch.walk(queries, { nextFrame, wait, until }).catch((error) => {
+      failed = error;
+    }));
+    if (failed) throw failed;
+  }
+
   function read() {
     const fp = firstPaint();
     // Past `walksDone` the harness runs `vmmap`, which suspends this process: that stop is not the app's.
@@ -384,6 +454,9 @@
       loafs: state.loafs,
       segments: state.segments,
       rowPick: state.rowPick ?? null,
+      frameRate: state.frameRate ?? null,
+      search: window.__perfSearch?.read() ?? null,
+      layouts: state.layoutMarks === null ? null : layoutPairs(),
       jsHeapMb: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : null,
       visibility: document.visibilityState,
       hiddenMs: Math.round(state.hiddenMs + (hiddenSince === null ? 0 : now() - hiddenSince)),
@@ -394,7 +467,7 @@
   const expect = (count) => {
     expectConcepts = count;
   };
-  window.__perfProbe = { mark, read, walkMap, walkLibrary, note, expect };
+  window.__perfProbe = { mark, read, walkMap, walkLibrary, walkSearch, note, expect };
 
   if (!posting) return;
   // In the app the probe reports through the app's own file commands into a folder the harness
@@ -408,7 +481,9 @@
       note(`report failed: ${e}`);
       document.title = `perf-probe: ${String(e).slice(0, 160)}`;
     });
-  setInterval(post, 1000);
+  setInterval(() => {
+    if (!state.idling) post();
+  }, 1000);
   (async () => {
     await until(() => window.__TAURI_INTERNALS__, 10000, 'the Tauri bridge');
     let config = null;
@@ -425,12 +500,19 @@
     await wait(config.settleMs ?? 15000);
     mark('settled');
     post();
+    if (!hidden()) await frameRate(3000);
+    if (config.idleMs) {
+      if (hidden()) note('idle window in a hidden page: WebKit throttles it, so its CPU is not the visible map at rest');
+      await idle(config.idleMs);
+      post();
+    }
     if (hidden()) note('walks skipped: the page is hidden (screen locked or window covered), so it runs no frames');
     for (const walk of hidden() ? [] : config.walks ?? []) {
       mark(`${walk}Start`);
       try {
         if (walk === 'map') await walkMap();
         else if (walk === 'library') await walkLibrary(config.library ?? {});
+        else if (walk === 'search') await walkSearch(config.search ?? {});
       } catch (error) {
         note(`${walk} walk failed: ${error && error.message ? error.message : error}`);
       }

@@ -17,7 +17,7 @@ use crate::query::node_summary::NodeSummary;
 use crate::query::operation_defaults::DOMAIN_MATRIX_LIMIT;
 use crate::query::project_root::project_named_or_only;
 use crate::query::query_error::QueryError;
-use crate::query::relation_set::{allowed, public_relation_type, RelationSet};
+use crate::query::relation_set::{RelationSet, allowed, public_relation_type};
 use crate::query::request::QueryRequest;
 use crate::query::scope::Scope;
 use crate::query::walks::row_page::RowPage;

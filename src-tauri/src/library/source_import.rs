@@ -2,15 +2,15 @@
 
 use std::collections::HashMap;
 use std::fs;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use crate::canonical_root;
 
-use super::import_destination::{existing_file_hashes, refuse_linked_folder, SOURCES_DIR};
+use super::import_destination::{SOURCES_DIR, existing_file_hashes, refuse_linked_folder};
 use super::import_run::ImportRun;
-use super::running_imports::{running_imports, ImportingFolder};
-use super::source_offer::{take_source_offer, SourceOffer};
+use super::running_imports::{ImportingFolder, running_imports};
+use super::source_offer::{SourceOffer, take_source_offer};
 
 #[derive(Debug, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -107,10 +107,10 @@ pub(crate) fn import_sources(
     // Every offer is spent before any refusal, so a refused pick never stays importable.
     let mut resolved: HashMap<String, SourceOffer> = HashMap::new();
     for source_path in &source_paths {
-        if !resolved.contains_key(source_path) {
-            if let Some(offer) = take_source_offer(source_path) {
-                resolved.insert(source_path.clone(), offer);
-            }
+        if !resolved.contains_key(source_path)
+            && let Some(offer) = take_source_offer(source_path)
+        {
+            resolved.insert(source_path.clone(), offer);
         }
     }
     let root = canonical_root(root_path)?;

@@ -4,7 +4,7 @@ use std::sync::atomic::AtomicU64;
 use std::time::Instant;
 
 mod transport;
-use transport::{fetch, identity_until, next_page, page_path, repositories_until, Page, PageError};
+use transport::{Page, PageError, fetch, identity_until, next_page, page_path, repositories_until};
 #[cfg(test)]
 use transport::{parse_response, public_call};
 
@@ -115,17 +115,19 @@ fn save_scan(scan: Scan) -> Result<String, String> {
         .get_or_init(Default::default)
         .lock()
         .unwrap_or_else(|e| e.into_inner());
-    if scans.len() >= SCAN_LIMIT {
-        if let Some(oldest) = scans.keys().filter_map(|key| key.parse::<u64>().ok()).min() {
-            scans.remove(&oldest.to_string());
-        }
+    if scans.len() >= SCAN_LIMIT
+        && let Some(oldest) = scans.keys().filter_map(|key| key.parse::<u64>().ok()).min()
+    {
+        scans.remove(&oldest.to_string());
     }
     scans.insert(id.clone(), scan);
     Ok(id)
 }
 
-// One more than clippy likes: every argument is part of the key a stored scan must match to be resumed.
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "every argument is part of the key a stored scan must match to be resumed"
+)]
 fn take_scan(
     id: &str,
     owner: &str,
@@ -568,8 +570,10 @@ pub fn git_briefing_public_repositories(
     Ok(remotes)
 }
 
-// Each argument is a named field of the command the WebView sends, so they cannot be bundled.
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "each argument is a named field of the command the WebView sends"
+)]
 #[tauri::command]
 pub async fn git_briefing_public_inventory(
     window: tauri::WebviewWindow,

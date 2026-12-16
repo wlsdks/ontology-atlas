@@ -2,7 +2,7 @@
 //! and a repository of every supported language comes out as edges, modules and package
 //! evidence.
 
-#![allow(
+#![expect(
     clippy::disallowed_methods,
     reason = "these tests plant the repositories a scan reads"
 )]
@@ -10,8 +10,8 @@
 mod support;
 
 use confined_files::{DiskSource, ScanRoots};
-use source_scan::{scan_imports, ImportScan, ImportScanOptions, UnresolvedReason};
-use support::{write, Scratch};
+use source_scan::{ImportScan, ImportScanOptions, UnresolvedReason, scan_imports};
+use support::{Scratch, write};
 
 fn scan(root: &std::path::Path, options: &ImportScanOptions) -> ImportScan {
     let real = std::fs::canonicalize(root).expect("real path");
@@ -140,7 +140,11 @@ fn a_repository_of_every_language_gives_edges_modules_and_go_package_evidence() 
         "package main\nimport \"example.com/app/store\"\n",
     );
     write(root, "store/store.go", "package store\n");
-    write(root, "src/features/checkin/index.ts", "import { db } from '../../storage/db';\nimport './side';\nimport type { T } from '../../storage/db';\n");
+    write(
+        root,
+        "src/features/checkin/index.ts",
+        "import { db } from '../../storage/db';\nimport './side';\nimport type { T } from '../../storage/db';\n",
+    );
     write(root, "src/features/checkin/side.ts", "");
     write(root, "src/storage/db.ts", "export const db = 1;\n");
     write(

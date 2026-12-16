@@ -14,19 +14,8 @@ pub struct ShareCounts {
     pub areas: Option<AreaShare>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
-pub struct AbilityShare {
-    pub total: u64,
-    #[serde(rename = "offMap")]
-    pub off_map: u64,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
-pub struct AreaShare {
-    pub total: u64,
-    #[serde(rename = "notMapped")]
-    pub not_mapped: u64,
-}
+/// A line writes its shares in the shape its reader takes them back in.
+pub use map_analysis_record::{MapAnalysisAreas as AreaShare, MapAnalysisShare as AbilityShare};
 
 /// The concepts one write added, changed or removed, by slug.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]

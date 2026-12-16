@@ -38,10 +38,11 @@ is a defect. Source: `docs/DESIGN-SYSTEM.md`, "Scale fixed contract" and
   brand mark and no folder tile; its top cell clears the macOS window buttons.
 - One title bar, `--app-title-bar-height` (44px): the window draws no native
   title, and the page's `PageHeaderBar` reads folder chip (`features/vault-switch`),
-  `/`, page name, live fact, tabs, actions. A map without the bar leads its top
-  chrome with the folder chip. Below `lg` no chrome names the folder; a
-  `BottomTabBar` folder seat is a separate decision. Rules: `docs/DESIGN-SYSTEM.md`,
-  "Title bar".
+  `/`, page name, live fact, actions. A page with views draws them and its
+  actions in a toolbar row under it, `--page-toolbar-height` (48px). A map
+  without the bar leads its top chrome with the folder chip. Below `lg` no
+  chrome names the folder; a `BottomTabBar` folder seat is a separate decision.
+  Rules: `docs/DESIGN-SYSTEM.md`, "Title bar".
 - Do not scale UI at 1920px and wider; only 2400px and wider may use 1.1×.
 - Body type is self-hosted Pretendard Variable.
 - Register every new type step in `TYPE_RAMP_STEPS`, leading step in

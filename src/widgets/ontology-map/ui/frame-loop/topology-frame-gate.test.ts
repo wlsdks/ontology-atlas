@@ -7,12 +7,13 @@ vi.mock("../../tokens/topology-read-tokens", () => ({
 }));
 vi.mock("../../dial/frame/frame", () => ({ lastDialFrame: () => null }));
 
-import { createFrameGate, FRAME_ASLEEP } from "./topology-frame-gate";
+import { markWorldBuilding } from "../world/lifecycle/world-swap";
+import { createFrameGate, FRAME_ASLEEP, FRAME_NOT_READY } from "./topology-frame-gate";
 
 const NOW_MS = 100_000;
 
 /** A map with nothing moving: every ref the gate reads, at rest, past the grace window. */
-function restingGate(neuralRamp: number) {
+function restingGate(neuralRamp: number, world: unknown = { nodes: [], edges: [] }) {
   const refs: Record<string, unknown> = {
     pointerMachineRef: { phase: "idle" },
     nodeDragRef: null,
@@ -24,7 +25,7 @@ function restingGate(neuralRamp: number) {
     lastActiveMsRef: 0,
     viewportRebuildPendingRef: false,
     rebuildViewportLayersRef: null,
-    worldRef: { nodes: [], edges: [] },
+    worldRef: world,
     lastFrameTimeRef: 0,
     previewEdgePropRef: null,
     previewSignatureRef: "none",
@@ -74,7 +75,8 @@ function restingGate(neuralRamp: number) {
     domeLodRef: { settling: false, pointerSlot: -1 },
   };
   const deps = Object.fromEntries(Object.entries(refs).map(([key, value]) => [key, { current: value }]));
-  return createFrameGate({ ...deps, endGrowthReplay: () => {} } as unknown as Parameters<typeof createFrameGate>[0]);
+  const gate = createFrameGate({ ...deps, endGrowthReplay: () => {} } as unknown as Parameters<typeof createFrameGate>[0]);
+  return Object.assign(gate, { worldRef: deps.worldRef! });
 }
 
 describe("the frame gate with Neural on screen", () => {
@@ -93,5 +95,19 @@ describe("the frame gate with Neural on screen", () => {
   it("stays awake while Neural's signal travels a lit axon", () => {
     signal.travelling = true;
     expect(restingGate(1)(NOW_MS)).not.toBe(FRAME_ASLEEP);
+  });
+});
+
+describe("the frame gate before a world is drawn", () => {
+  it("waits for the world while its build is in flight", () => {
+    const gate = restingGate(0, null);
+    markWorldBuilding(gate.worldRef, true);
+    expect(gate(NOW_MS)).toBe(FRAME_NOT_READY);
+  });
+
+  it("sleeps when no build is in flight, as after a refused first layout, until a swap records activity", () => {
+    const gate = restingGate(0, null);
+    markWorldBuilding(gate.worldRef, false);
+    expect(gate(NOW_MS)).toBe(FRAME_ASLEEP);
   });
 });

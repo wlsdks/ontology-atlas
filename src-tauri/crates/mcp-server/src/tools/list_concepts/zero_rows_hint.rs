@@ -8,7 +8,7 @@ use answer_format::collation::compare_text;
 use answer_format::whitespace::trim;
 use serde::Serialize;
 use vault_document::frontmatter::Value;
-use vault_document::{title_terms, DisplayTitle, LoadedDocument, QueryFilter};
+use vault_document::{DisplayTitle, LoadedDocument, QueryFilter, title_terms};
 
 const NEAR_TITLES_LISTED: usize = 3;
 /// The share of the words of two titles that must be common for one to be named near the other.

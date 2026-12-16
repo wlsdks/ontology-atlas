@@ -4,8 +4,7 @@
 //! keeping every domain's title block clear at the scale the fit will show. The organization map's
 //! documents are laid out by unit (`unit_layout.rs`): each unit a hub with its own documents in two
 //! columns above it, a family of units in one row, the rows and loose groups placed one at a time
-//! by the length of their links. The earlier organization layout, stress majorization over link
-//! lengths with each home as an anchor (`clustered.rs`, `stress.rs`), is kept with its tests.
+//! by the length of their links.
 //!
 //! Pure: no Tauri, no async runtime, and every transcendental function from `libm`, so one input
 //! gives the same bytes on every OS and for any thread count. The look follows the WebView's
@@ -15,7 +14,6 @@
 //! reply as bytes and answers it.
 
 mod cluster;
-mod clustered;
 mod domains;
 mod fit;
 mod force_atlas2;
@@ -23,16 +21,11 @@ mod seed;
 mod seeded;
 mod separate;
 mod stop;
-mod stress;
 mod unit_layout;
-mod untangle;
 pub mod wire;
 
 use std::collections::HashMap;
 
-pub use clustered::{
-    layout_clustered_graph, ClusteredBody, ClusteredInput, ClusteredLayout, ClusteredLink,
-};
 pub use fit::{layout_flat_graph, layout_flat_graph_unless_stopped};
 pub use seeded::seeded_flat_layout;
 pub use stop::Stopped;

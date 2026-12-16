@@ -4,7 +4,7 @@ import type { useTranslations } from "use-intl";
 
 import type { LintFinding, LintNodeCandidate, WikiProblemContext } from "@/features/library";
 import { isRunActive, useWorkRunStage, type WorkRun } from "@/features/work-run";
-import type { WikiReport } from "@/shared/lib/library/wiki-report.mjs";
+import type { WikiReport } from "@/shared/lib/library/wiki-report";
 import { useLatestRef } from "@/shared/lib/use-latest-ref";
 import { Chip } from "@/shared/ui";
 import { BrandMark } from "@/shared/ui/marks/brand-mark";

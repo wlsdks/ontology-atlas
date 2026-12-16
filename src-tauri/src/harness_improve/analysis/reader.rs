@@ -2,11 +2,11 @@
 //! (`turn_duration`, `compact_boundary`) and `attachment` (`hook_*`) records count; every other
 //! record type is parsed past and ignored. Lines over `MAX_LINE_BYTES` are skipped and counted.
 
-use super::records::{plain_name, Block, Content, Line, Message, Number, OTHER};
+use super::records::{Block, Content, Line, Message, Number, OTHER, plain_name};
 use super::waits::waits;
 use super::{
-    Stop, BIG_RESULT_CHARS, CONTEXT_BAR, LONG_CALL_MS, LONG_COMMAND_MS, MAX_LONG_COMMANDS,
-    REPEAT_RUN, SUBAGENT_CALLS, TYPED_MESSAGES,
+    BIG_RESULT_CHARS, CONTEXT_BAR, LONG_CALL_MS, LONG_COMMAND_MS, MAX_LONG_COMMANDS, REPEAT_RUN,
+    SUBAGENT_CALLS, Stop, TYPED_MESSAGES,
 };
 use crate::harness_improve::contract::{
     CommandKey, HookTiming, Instance, Kind, KindFigure, Reason, SessionFile, SessionRow, WAIT_RULE,
@@ -256,11 +256,11 @@ impl<'k> Tally<'k> {
         let existing = id.and_then(|id| self.turn_index.get(&id).copied());
         let index = match existing.filter(|index| *index < self.turns.len()) {
             Some(index) => {
-                if let Some(turn) = self.turns.get_mut(index) {
-                    if output >= turn.output || turn.context.is_none() {
-                        turn.context = context.or(turn.context);
-                        turn.output = turn.output.max(output);
-                    }
+                if let Some(turn) = self.turns.get_mut(index)
+                    && (output >= turn.output || turn.context.is_none())
+                {
+                    turn.context = context.or(turn.context);
+                    turn.output = turn.output.max(output);
                 }
                 index
             }
@@ -284,13 +284,12 @@ impl<'k> Tally<'k> {
             return;
         };
         for block in blocks {
-            if block.kind.as_ref().is_some_and(|word| word.is("tool_use")) {
-                if let Some(check) = self.tool_use(block, at_ms) {
-                    if let Some(turn) = self.turns.get_mut(index) {
-                        turn.calls += 1;
-                        turn.checks += u32::from(check);
-                    }
-                }
+            if block.kind.as_ref().is_some_and(|word| word.is("tool_use"))
+                && let Some(check) = self.tool_use(block, at_ms)
+                && let Some(turn) = self.turns.get_mut(index)
+            {
+                turn.calls += 1;
+                turn.checks += u32::from(check);
             }
         }
     }

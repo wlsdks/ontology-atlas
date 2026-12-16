@@ -2,8 +2,8 @@
 
 use crate::confine;
 use crate::segment::match_expression;
-use crate::stamps::{is_racy, sha256, Sha, Stamp, Volume};
-use rusqlite::{params, Connection};
+use crate::stamps::{Sha, Stamp, Volume, is_racy, sha256};
+use rusqlite::{Connection, params};
 use sha2::{Digest, Sha256};
 use std::io::Read;
 use std::path::Path;
@@ -122,7 +122,7 @@ mod tests {
     /// A canonical vault folder, removed with the `TempDir` it is held beside.
     struct Vault(
         std::path::PathBuf,
-        #[allow(dead_code, reason = "held to be dropped")] tempfile::TempDir,
+        #[expect(dead_code, reason = "held to be dropped")] tempfile::TempDir,
     );
 
     impl Vault {

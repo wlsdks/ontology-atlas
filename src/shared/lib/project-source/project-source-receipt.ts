@@ -4,10 +4,14 @@
  * envelope; it is deliberately absent from `ProjectSourceReceipt`.
  */
 
-import { buildProjectSourceGraphHash } from "./project-source-graph-hash.mjs";
-import { buildProjectSourceReceipt as mintProjectSourceReceipt } from "./project-source-mint.mjs";
+import { buildProjectSourceGraphHash } from "./project-source-graph-hash";
+import { PROJECT_SOURCE_RECEIPT_VERSION } from "./project-source-mint";
 
-export const PROJECT_SOURCE_RECEIPT_VERSION = 1 as const;
+// Minting a receipt lives in `./project-source-mint`. Its Rust twin
+// (`src-tauri/crates/project-source/src/source_receipt.rs`) is the one every MCP
+// agent uses: a receipt that means different things depending on who wrote it
+// is worse than none.
+export { buildProjectSourceReceipt, PROJECT_SOURCE_RECEIPT_VERSION } from "./project-source-mint";
 
 export type ProjectSourceStatus =
   | "not_measured"
@@ -123,7 +127,6 @@ interface ProjectGraphHashInput {
   }>;
   docs: ReadonlyArray<{
     slug: string;
-    title?: string;
     frontmatter?: Record<string, unknown>;
   }>;
 }
@@ -182,17 +185,6 @@ function view(
     bindingCardinality,
     receipt,
   };
-}
-
-/** Mint a receipt. The implementation (`src-tauri/crates/project-source/src/source_receipt.rs`) is the one every MCP agent uses: a receipt that means different things depending on who wrote it is worse than none. */
-export function buildProjectSourceReceipt(input: {
-  projectSlug: string;
-  graphHash: string;
-  probe: ProjectSourceProbe;
-  witnesses: readonly ProjectSourceWitnessInput[];
-  measuredAt?: string;
-}): ProjectSourceReceipt {
-  return mintProjectSourceReceipt(input) as ProjectSourceReceipt;
 }
 
 export function deriveProjectSourceView(input: {

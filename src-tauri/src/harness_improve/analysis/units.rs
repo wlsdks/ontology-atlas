@@ -13,7 +13,6 @@ pub(super) struct Unit<'a> {
     pub session8: &'a str,
     pub started_at_ms: u64,
     pub changed_at_ms: u64,
-    pub gone: bool,
     /// `None` when any of its files left the figure unknown: such a unit raises nothing.
     pub figure: Option<f64>,
     pub count: u32,
@@ -116,7 +115,6 @@ fn unit<'a>(kind: Kind, members: &[&'a SessionRow]) -> Unit<'a> {
             .map(|row| row.changed_at_ms)
             .max()
             .unwrap_or(0),
-        gone: members.iter().all(|row| row.gone),
         figure,
         count,
         cost,
@@ -130,6 +128,6 @@ fn unit<'a>(kind: Kind, members: &[&'a SessionRow]) -> Unit<'a> {
 }
 
 /// Mean of the known figures, `None` with none.
-pub(super) fn mean(values: &[f64]) -> Option<f64> {
+pub(crate) fn mean(values: &[f64]) -> Option<f64> {
     (!values.is_empty()).then(|| values.iter().sum::<f64>() / values.len() as f64)
 }

@@ -6,10 +6,10 @@
 use answer_format::json::RawJson;
 use serde::Serialize;
 
-use super::clusters::{connected_components, describe_components, ComponentRow};
-use super::dependency_view::{self, default_types, OrderedRow};
+use super::clusters::{ComponentRow, connected_components, describe_components};
+use super::dependency_view::{self, OrderedRow, default_types};
 use super::outside_checks::OutsideChecks;
-use super::relation_recommendations::{recommend, Recommendation};
+use super::relation_recommendations::{Recommendation, recommend};
 use crate::compiled_graph::{CompiledGraph, NodeId};
 use crate::query::operation_defaults::{
     HEALTH_COMPONENT_LIMIT, HEALTH_CYCLE_LIMIT, HEALTH_NODE_LIMIT, HEALTH_ORDER_LIMIT,
@@ -337,7 +337,12 @@ pub fn health<'a>(
 
     let checks = vec![
         if nodes == 0 {
-            check("vault_present", "fail", nodes, "This folder has no ontology nodes, so every other check below passed with nothing to count. Either the path is not a vault, or the vault is empty: check the folder you passed, or scaffold one with the first-run starter in the app.")
+            check(
+                "vault_present",
+                "fail",
+                nodes,
+                "This folder has no ontology nodes, so every other check below passed with nothing to count. Either the path is not a vault, or the vault is empty: check the folder you passed, or scaffold one with the first-run starter in the app.",
+            )
         } else {
             check(
                 "vault_present",
@@ -354,7 +359,12 @@ pub fn health<'a>(
                 "Compiled ontology artifact has no compiler issues.",
             )
         } else {
-            check("compile_issues", "warn", issues, "Compiled ontology artifact has compiler issues; compile_ontology({ nodesLimit: 1, edgesLimit: 1 }) returns every issue.")
+            check(
+                "compile_issues",
+                "warn",
+                issues,
+                "Compiled ontology artifact has compiler issues; compile_ontology({ nodesLimit: 1, edgesLimit: 1 }) returns every issue.",
+            )
         },
         if counts.unresolved == 0 {
             check(
@@ -386,7 +396,12 @@ pub fn health<'a>(
                 "No directed dependency cycles were detected.",
             )
         } else {
-            check("dependency_cycles", "warn", cycles.total, "The dependency order is not acyclic, but the cycle search ran out of budget before naming a cycle; cycles({ maxHops }) with a narrower scope names them.")
+            check(
+                "dependency_cycles",
+                "warn",
+                cycles.total,
+                "The dependency order is not acyclic, but the cycle search ran out of budget before naming a cycle; cycles({ maxHops }) with a narrower scope names them.",
+            )
         },
         if recommended.total == 0 {
             check(
@@ -405,7 +420,9 @@ pub fn health<'a>(
         },
         if actionable <= 1 {
             let message = if ignored > 0 {
-                format!("{connected_subject} is connected; {ignored} root/reference component(s) were ignored.")
+                format!(
+                    "{connected_subject} is connected; {ignored} root/reference component(s) were ignored."
+                )
             } else {
                 format!("{subject} is connected.")
             };

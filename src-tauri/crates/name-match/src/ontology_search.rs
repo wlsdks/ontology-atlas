@@ -5,9 +5,9 @@
 
 use std::collections::{BTreeMap, HashSet};
 
-use crate::node_name::{id_search_text, NameQuery, NodeNames};
-use crate::text::{js_trim, normalize_for_match};
 use crate::Stopped;
+use crate::node_name::{NameQuery, NodeNames, id_search_text};
+use crate::text::{js_trim, normalize_for_match};
 
 const SUMMARY_SCORE: u8 = 2;
 /// How many nodes a search reads between two questions to its caller whether it is still wanted.

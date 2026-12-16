@@ -2,7 +2,7 @@
 //! organization template in English and in Korean and built into the app, so a folder that holds
 //! none can add one by name. A codebase folder has none yet.
 
-use crate::folder::{Answer, ListedAutomation, AUTOMATIONS_DIR};
+use crate::folder::{AUTOMATIONS_DIR, Answer, ListedAutomation};
 use crate::values::FolderKind;
 
 /// The language a ready-made automation's words are written in. Its blocks and lines are the same

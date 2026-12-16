@@ -367,6 +367,13 @@
   --app-title-bar-height: 44px;
 
   /*
+   * The row under the title bar on a page with views (`PageHeaderBar`'s `toolbar`): the view tabs at
+   * `body-lg` with the tab's actions on the right. The 44px bar cannot hold both at a size that puts
+   * the page's navigation above its controls, and the bar's height is pinned by the window buttons.
+   */
+  --page-toolbar-height: 48px;
+
+  /*
    * Atomic values for the gateway grid. In `:root`, not the gateway scope: the gutter is needed from
    * the first frame. Unitless: `read-map-tokens.ts` parses with `parseFloat`, so adding px gives NaN;
    * CSS consumers use `calc(var(...) * 1px)`.
@@ -472,6 +479,13 @@
    * four shapes stay comparable. 12px is the smallest that keeps the dashed ring and half dot distinct.
    */
   --harness-mark-size: 12px;
+
+  /*
+   * Harness's docked inspector, against `@container/harness`: 360 at the 1040 window, 412 at 1440,
+   * 560 at 1920. It grows with the window, so extra width reaches the evidence beside the list
+   * instead of padding a list of short rows; 560 is where a settings file's lines stop gaining.
+   */
+  --harness-inspector-w: clamp(360px, 30cqw, 560px);
 
   --page-bottom-breath: 40px;
 

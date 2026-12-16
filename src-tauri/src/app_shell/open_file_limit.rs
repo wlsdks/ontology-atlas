@@ -40,7 +40,7 @@ fn open_file_limit() -> Option<Rlimit> {
 #[cfg(test)]
 mod tests {
     use super::{raise_open_file_limit, soft_open_file_limit};
-    use notify_debouncer_full::notify::{recommended_watcher, Event, RecursiveMode, Watcher};
+    use notify_debouncer_full::notify::{Event, RecursiveMode, Watcher, recommended_watcher};
     use std::path::{Path, PathBuf};
     use std::process::Command;
     use std::sync::mpsc;

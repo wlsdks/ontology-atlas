@@ -161,11 +161,13 @@ mod tests {
             words.push(word * 3).unwrap();
         }
         assert_eq!(words.len(), 5_000);
-        assert!(words
-            .as_slice()
-            .iter()
-            .enumerate()
-            .all(|(at, &word)| word == at as u64 * 3));
+        assert!(
+            words
+                .as_slice()
+                .iter()
+                .enumerate()
+                .all(|(at, &word)| word == at as u64 * 3)
+        );
         let sized = Words::with_capacity(10).unwrap();
         assert_eq!(sized.len(), 0);
     }

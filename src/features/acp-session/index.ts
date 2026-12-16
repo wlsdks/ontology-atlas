@@ -11,7 +11,7 @@ export type { InvestigationSendGuard } from './model/investigation/guard';
 export type { AcpEvent, PendingPermission } from "./model/use-acp-session";
 export type { AcpTurnStart, AcpTurnCompletion, AcpAutoDecision } from "./model/use-acp-session";
 export { captureTaskBaseline } from './model/task-baseline';
-export type { TaskBaselineCaptureRequest, TaskBaselineCaptureResult, TaskBaselineSourceInspection } from './model/task-baseline';
+export type { TaskBaselineCaptureResult, TaskBaselineSourceInspection } from './model/task-baseline';
 export { ANALYSIS_FINDINGS_INSTRUCTION, analysisGraphFromInsight, requestsAnalysisFindings } from './model/analysis-capture/analysis-capture';
 export type { AnalysisCaptureContext, AnalysisSaveState } from './model/analysis-capture/analysis-capture';
 export { useAnalysisCapture } from './model/analysis-capture/use-analysis-capture';
@@ -47,3 +47,12 @@ export { atlasToolMode } from "./model/permissions/atlas-tool-policy";
 export { organizationPathOf, problemAdvice } from "./model/permissions/organization-write-judge";
 export { segmentsBelow } from "./model/permissions/path-below";
 export { atlasReadStaysInOpenedFolders, atlasWriteAppliesWithoutCard, bindsOpenedFolder } from "./model/permissions/standing-approval";
+export {
+  canonicalToolTitle,
+  commandRowWords,
+  isVaultTool,
+  labelWithoutRepeatedPath,
+  toolLabel,
+  withKindFallback,
+  type ToolLabel,
+} from './model/tool-calls/tool-label';

@@ -113,7 +113,8 @@ async function installRuntime(context, bridge) {
       const value = await bridge(command, input);
       return { ok: true, value: value?.binary ? { base64: value.binary.toString("base64") } : value };
     } catch (error) {
-      return { ok: false, message: error instanceof Error ? error.message : String(error) };
+      // A layout refusal carries the code the app's command rejects with (`layout-program.mjs`).
+      return { ok: false, message: error instanceof Error ? error.message : String(error), code: error?.code ?? null };
     }
   });
   await context.addInitScript(() => {
@@ -127,9 +128,12 @@ async function installRuntime(context, bridge) {
         return id;
       },
       async invoke(command, input = {}) {
-        const answer = await window.__atlasCaptureBridge(command, input);
-        if (!answer.ok) throw new Error(answer.message);
-        if (command === "read_vault_text_files") {
+        const layout = command === "open_vault_layout";
+        // The layout request is raw bytes, which the binding carries as base64.
+        const sent = layout ? { base64: btoa(Array.from(input, (byte) => String.fromCharCode(byte)).join("")) } : input;
+        const answer = await window.__atlasCaptureBridge(command, sent);
+        if (!answer.ok) throw layout && answer.code ? answer.code : new Error(answer.message);
+        if (command === "read_vault_text_files" || layout) {
           const bytes = Uint8Array.from(atob(answer.value.base64), (char) => char.charCodeAt(0));
           return bytes.buffer;
         }

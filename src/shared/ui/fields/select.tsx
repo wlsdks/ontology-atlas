@@ -29,7 +29,38 @@ export interface SelectOption {
   value: string;
   label: string;
   description?: string;
+  /** The id of the `SelectGroup` this option stands under; options of one group are adjacent. */
+  group?: string;
+  /** Reachable by arrow so its description can be read, never picked. */
+  disabled?: boolean;
 }
+
+/** A heading over adjacent options, named to assistive technology as their group. */
+export interface SelectGroup {
+  id: string;
+  label: string;
+  description?: string;
+}
+
+/** One rendered run of adjacent options: under a heading, or bare when the options carry no group. */
+interface OptionRun {
+  group: SelectGroup | null;
+  entries: Array<{ option: SelectOption; index: number }>;
+}
+
+function optionRuns(options: readonly SelectOption[], groups: readonly SelectGroup[]): OptionRun[] {
+  const runs: OptionRun[] = [];
+  options.forEach((option, index) => {
+    const group = groups.find((candidate) => candidate.id === option.group) ?? null;
+    const last = runs.at(-1);
+    if (last && last.group === group) last.entries.push({ option, index });
+    else runs.push({ group, entries: [{ option, index }] });
+  });
+  return runs;
+}
+
+/** Every measured line of the list: each option and each group heading, in order. */
+const LIST_ROW_SELECTOR = "[data-select-row]";
 
 export interface SelectProps {
   value: string;
@@ -40,6 +71,8 @@ export interface SelectProps {
    */
   afterPick?: (value: string) => void;
   options: SelectOption[];
+  /** Headings for options that name a `group`; without it the list is flat. */
+  groups?: readonly SelectGroup[];
   placeholder?: string;
   ariaLabel?: string;
   ariaLabelledby?: string;
@@ -121,7 +154,7 @@ function readGrowth(list: HTMLUListElement, availableHeight: number): ListboxGro
   const style = window.getComputedStyle(list);
   const px = (value: string) => Number.parseFloat(value) || 0;
   return listboxGrowth({
-    rowHeights: Array.from(list.children, (row) => row.getBoundingClientRect().height),
+    rowHeights: Array.from(list.querySelectorAll(LIST_ROW_SELECTOR), (row) => row.getBoundingClientRect().height),
     paddingBlock: px(style.paddingTop) + px(style.paddingBottom),
     borderBlock: px(style.borderTopWidth) + px(style.borderBottomWidth),
     availableHeight,
@@ -138,6 +171,7 @@ export function Select({
   onChange,
   afterPick,
   options,
+  groups = [],
   placeholder,
   ariaLabel,
   ariaLabelledby,
@@ -210,7 +244,7 @@ export function Select({
   const commit = useCallback(
     (index: number) => {
       const option = options[index];
-      if (!option) return;
+      if (!option || option.disabled) return;
       setPicked(true);
       onChange(option.value);
       closeList();
@@ -287,7 +321,7 @@ export function Select({
     if (typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(remeasure);
     observer.observe(list);
-    for (const row of list.children) observer.observe(row);
+    for (const row of list.querySelectorAll(LIST_ROW_SELECTOR)) observer.observe(row);
     return () => observer.disconnect();
   }, [mounted, anchor, options]);
 
@@ -427,6 +461,51 @@ export function Select({
       }
     : undefined;
 
+  const renderOption = (option: SelectOption, index: number) => {
+    const isSelected = option.value === value;
+    const isActive = index === activeIndex;
+    return (
+      <li
+        key={option.value}
+        id={optionDomId(index)}
+        role="option"
+        aria-selected={isSelected}
+        aria-disabled={option.disabled || undefined}
+        data-select-row
+        data-active={isActive}
+        onMouseEnter={() => setActiveIndex(index)}
+        onClick={() => commit(index)}
+        className={cn(
+          "flex items-start gap-2 rounded-chip px-2.5 py-2 text-body",
+          option.disabled ? "cursor-default" : "cursor-pointer",
+          isActive && "bg-[color:var(--color-indigo-a16)]",
+          option.disabled
+            ? "text-[color:var(--color-text-quaternary)]"
+            : isActive
+              ? "text-[color:var(--color-text-primary)]"
+              : "text-[color:var(--color-text-secondary)]",
+        )}
+      >
+        <span className="flex-none pt-0.5">
+          {isSelected ? (
+            <Check aria-hidden className="size-3.5 text-[color:var(--color-indigo-accent)]" />
+          ) : (
+            <span className="inline-block size-3.5" />
+          )}
+        </span>
+        <span className="min-w-0 flex-1">
+          {/* Labels never truncate: a truncated list cannot be chosen from. */}
+          <span className="block whitespace-nowrap">{option.label}</span>
+          {option.description ? (
+            <span className="mt-0.5 block max-w-[20rem] whitespace-normal text-label text-[color:var(--color-text-quaternary)]">
+              {option.description}
+            </span>
+          ) : null}
+        </span>
+      </li>
+    );
+  };
+
   const list =
     mounted && anchor && !(exiting && picked && reducedMotion) ? (
       <ul
@@ -449,44 +528,31 @@ export function Select({
         {...transientSurface("anchored")}
       className={cn("select-listbox z-40 rounded-panel border border-[color:var(--color-border-strong)] bg-[color:var(--color-elevated)] p-1 shadow-[var(--shadow-elevation-1)]", portalTarget ? "absolute" : "fixed")}
       >
-        {options.map((option, index) => {
-          const isSelected = option.value === value;
-          const isActive = index === activeIndex;
-          return (
+        {optionRuns(options, groups).map((run, runIndex) =>
+          run.group ? (
             <li
-              key={option.value}
-              id={optionDomId(index)}
-              role="option"
-              aria-selected={isSelected}
-              data-active={isActive}
-              onMouseEnter={() => setActiveIndex(index)}
-              onClick={() => commit(index)}
-              className={cn(
-                "flex cursor-pointer items-start gap-2 rounded-chip px-2.5 py-2 text-body",
-                isActive
-                  ? "bg-[color:var(--color-indigo-a16)] text-[color:var(--color-text-primary)]"
-                  : "text-[color:var(--color-text-secondary)]",
-              )}
+              key={`group:${run.group.id}`}
+              role="group"
+              aria-labelledby={`${baseId}-group-${runIndex}`}
+              aria-describedby={run.group.description ? `${baseId}-group-${runIndex}-hint` : undefined}
+              className={cn(runIndex > 0 && "mt-1 border-t border-[color:var(--color-divider)] pt-1")}
             >
-              <span className="flex-none pt-0.5">
-                {isSelected ? (
-                  <Check aria-hidden className="size-3.5 text-[color:var(--color-indigo-accent)]" />
-                ) : (
-                  <span className="inline-block size-3.5" />
-                )}
-              </span>
-              <span className="min-w-0 flex-1">
-                {/* Labels never truncate: a truncated list cannot be chosen from. */}
-                <span className="block whitespace-nowrap">{option.label}</span>
-                {option.description ? (
-                  <span className="mt-0.5 block max-w-[20rem] whitespace-normal text-label text-[color:var(--color-text-quaternary)]">
-                    {option.description}
+              <div data-select-row className="px-2.5 pb-1 pt-1.5">
+                <span id={`${baseId}-group-${runIndex}`} className="block whitespace-nowrap text-label leading-label font-[var(--font-weight-emphasis)] text-[color:var(--color-text-tertiary)]">
+                  {run.group.label}
+                </span>
+                {run.group.description ? (
+                  <span id={`${baseId}-group-${runIndex}-hint`} className="block max-w-[20rem] whitespace-normal text-label leading-label text-[color:var(--color-text-quaternary)]">
+                    {run.group.description}
                   </span>
                 ) : null}
-              </span>
+              </div>
+              <ul role="none">{run.entries.map(({ option, index }) => renderOption(option, index))}</ul>
             </li>
-          );
-        })}
+          ) : (
+            run.entries.map(({ option, index }) => renderOption(option, index))
+          ),
+        )}
       </ul>
     ) : null;
 

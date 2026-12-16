@@ -49,10 +49,12 @@ fn conversion_writes_f16_encoder_tensors_whose_vectors_match_the_f32_ones() {
     let names: Vec<String> = header.tensors().keys().cloned().collect();
     assert_eq!(names.len(), tiny::entries().len() - 2);
     assert!(names.iter().all(|name| !name.starts_with("pooler.")));
-    assert!(header
-        .tensors()
-        .values()
-        .all(|info| info.dtype == safetensors::Dtype::F16));
+    assert!(
+        header
+            .tensors()
+            .values()
+            .all(|info| info.dtype == safetensors::Dtype::F16)
+    );
     let (done, total) = *seen.last().unwrap();
     assert_eq!(done, total);
 

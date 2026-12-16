@@ -7,7 +7,7 @@ use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
 use crate::literal_path::literal_path;
-use crate::modified_time::{reading_text, ModifiedTime};
+use crate::modified_time::{ModifiedTime, reading_text};
 use crate::os_error::{IoFailure, OsErrorCode};
 use crate::temporary_name::next_atomic_temporary_name;
 use crate::vault_root::WritablePath;

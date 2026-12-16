@@ -4,7 +4,7 @@
 //! repository is compared by the differential harness (family `imports`), where the time of the
 //! measurement keeps a repository's answer from being compared whole.
 
-#![allow(
+#![expect(
     clippy::disallowed_methods,
     clippy::disallowed_types,
     clippy::indexing_slicing,

@@ -9,7 +9,7 @@ use answer_format::whitespace::{collapse_whitespace, trim};
 
 use crate::citable_unit::{Unit, UnitKind, UnitPlace};
 use crate::heading_slug::heading_slug;
-use crate::office_xml::{walk, Node, PartStop, ReadStop, Vocabulary::Word};
+use crate::office_xml::{Node, PartStop, ReadStop, Vocabulary::Word, walk};
 use crate::unit_sink::UnitSink;
 
 struct Paragraph {

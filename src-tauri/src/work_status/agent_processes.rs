@@ -20,7 +20,10 @@ const MAX_ANCESTORS: usize = 64;
 /// launchd on macOS, init on Linux: what starts a background server, never a person's terminal.
 const SYSTEM_LAUNCHER_PID: u32 = 1;
 
-#[cfg_attr(not(any(target_os = "macos", target_os = "linux")), allow(dead_code))]
+#[cfg_attr(
+    not(any(target_os = "macos", target_os = "linux")),
+    allow(dead_code, reason = "only macOS and Linux read agent processes")
+)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) enum AgentTool {
@@ -52,7 +55,10 @@ pub(crate) struct ProcessFacts {
 }
 
 /// Claude Code installs as `claude` or as `.../claude/versions/<version>`; Codex as `codex`.
-#[cfg_attr(not(any(target_os = "macos", target_os = "linux")), allow(dead_code))]
+#[cfg_attr(
+    not(any(target_os = "macos", target_os = "linux")),
+    allow(dead_code, reason = "only macOS and Linux read agent processes")
+)]
 pub(crate) fn tool_for_executable(path: &Path) -> Option<AgentTool> {
     let name = path.file_name()?.to_str()?;
     match name {
@@ -136,7 +142,10 @@ fn is_background_server(agent: &ProcessFacts, by_pid: &HashMap<u32, &ProcessFact
 
 /// The processes with an agent among themselves and their ancestors: the only ones whose working
 /// folder can be credited. O(processes × chain length).
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+#[cfg_attr(
+    not(target_os = "macos"),
+    allow(dead_code, reason = "only macOS credits a working folder")
+)]
 pub(crate) fn under_agents(facts: &[ProcessFacts]) -> std::collections::HashSet<u32> {
     let by_pid: HashMap<u32, &ProcessFacts> = facts.iter().map(|fact| (fact.pid, fact)).collect();
     facts

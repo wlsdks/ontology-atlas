@@ -62,11 +62,12 @@ pub fn layout_order(automation: &Automation) -> LayoutOrder {
                 .filter_map(|from| layer.get(from).map(|at| at + 1))
                 .max()
                 .unwrap_or(0);
-            if let Some(held) = layer.get_mut(block) {
-                if *held != furthest && block != start {
-                    *held = furthest;
-                    moved = true;
-                }
+            if let Some(held) = layer.get_mut(block)
+                && *held != furthest
+                && block != start
+            {
+                *held = furthest;
+                moved = true;
             }
         }
         if !moved {

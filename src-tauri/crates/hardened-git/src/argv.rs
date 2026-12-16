@@ -3,8 +3,8 @@
 use std::ffi::OsString;
 use std::path::Path;
 
-use crate::config_overrides::config_overrides_for;
 use crate::HardeningError;
+use crate::config_overrides::config_overrides_for;
 
 /// `safe.bareRepository=explicit` refuses a bare or embedded repository committed as tracked files
 /// (which would also deliver that repository's config); `core.fsmonitor=false` blocks the

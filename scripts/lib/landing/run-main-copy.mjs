@@ -1,11 +1,13 @@
 /**
  * Prepare `origin/main`'s copy of a script to run when this checkout's copy is older: every landing goes
  * through one conductor, so its code must be main's. The script and its local imports are compared
- * by content; any difference runs main's files from a temporary directory.
+ * by content; any difference runs main's files from a temporary directory. A module there that reads
+ * a file outside the import graph by its own location (Rust sources, data beside a script) reaches
+ * this checkout's copy of it through a link: the code is main's, the data the checkout's.
  */
 
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, posix } from 'node:path';
 
@@ -31,6 +33,21 @@ export function importGraph(entry, read) {
 /** The files whose local content differs from main's (a missing local file differs). */
 export function staleFiles(files, readMain, readLocal) {
   return files.filter((file) => readLocal(file) !== readMain(file));
+}
+
+/**
+ * Links into `copy` every entry of `checkout` it lacks, descending only into the folders both have,
+ * so a copied file's neighbours and the repository root resolve as they do in the checkout.
+ * `.git` stays out: commands run in the checkout itself.
+ */
+export function linkCheckoutInto(copy, checkout) {
+  for (const name of readdirSync(checkout)) {
+    if (name === '.git') continue;
+    const target = join(checkout, name);
+    const place = join(copy, name);
+    if (!existsSync(place)) symlinkSync(target, place);
+    else if (lstatSync(place).isDirectory() && lstatSync(target).isDirectory()) linkCheckoutInto(place, target);
+  }
 }
 
 function git(args, cwd) {
@@ -68,6 +85,7 @@ export function mainCopyIfStale({ entry, cwd = process.cwd(), env = process.env,
     mkdirSync(dirname(join(directory, file)), { recursive: true });
     writeFileSync(join(directory, file), readMain(file));
   }
+  linkCheckoutInto(directory, root);
   return {
     script: join(directory, entry),
     cwd: root,

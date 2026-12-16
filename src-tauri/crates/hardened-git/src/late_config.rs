@@ -10,10 +10,10 @@ use std::ffi::OsString;
 use std::fs;
 use std::path::{Component, Path, PathBuf};
 
-use crate::named_programs::{NamedPrograms, CONFIG_OUTPUT_LIMIT, REPOSITORY_SCOPES};
-use crate::pre_read::{printed_path, read_config, Environment, Place};
-use crate::repository_files::{rev_parse_path, RepositoryFiles};
 use crate::HardeningError;
+use crate::named_programs::{CONFIG_OUTPUT_LIMIT, NamedPrograms, REPOSITORY_SCOPES};
+use crate::pre_read::{Environment, Place, printed_path, read_config};
+use crate::repository_files::{RepositoryFiles, rev_parse_path};
 
 /// The setting through which a pull in `cwd` could change the config for a program that starts
 /// after it wrote its files.

@@ -2,7 +2,7 @@ use super::open::OPENED;
 use super::parse::HookKind;
 use super::picked::{PickRefusal, PickedFile};
 use super::*;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use std::fs;
 
 const SECRET: &str = "sk-planted-7f3a";
@@ -303,9 +303,11 @@ fn no_planted_value_leaves_any_reader_result() {
             "command": "~/.claude/hooks/user.sh", "timeoutSeconds": 5.0, "async": true
         })
     );
-    assert!(hooks[1..]
-        .iter()
-        .all(|hook| hook["command"].is_null() && hook["matcher"] == "Bash"));
+    assert!(
+        hooks[1..]
+            .iter()
+            .all(|hook| hook["command"].is_null() && hook["matcher"] == "Bash")
+    );
     assert_eq!(file(&scopes, "picked-1")["picked"], true);
     assert_eq!(file(&scopes, "picked-1")["scope"], "user");
     let inline: Vec<&Value> = scopes["inlineHooks"].as_array().unwrap().iter().collect();

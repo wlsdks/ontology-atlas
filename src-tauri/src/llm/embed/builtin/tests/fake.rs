@@ -142,11 +142,11 @@ impl Fetch for FakeFetch {
             return Ok(());
         }
         for chunk in response.body.chunks(7) {
-            if let Some(limit) = self.stop_after {
-                if self.sent.load(Ordering::SeqCst) as u64 >= limit {
-                    cancel.store(true, Ordering::SeqCst);
-                    return Err(EmbedError::Cancelled);
-                }
+            if let Some(limit) = self.stop_after
+                && self.sent.load(Ordering::SeqCst) as u64 >= limit
+            {
+                cancel.store(true, Ordering::SeqCst);
+                return Err(EmbedError::Cancelled);
             }
             sink.body(chunk)?;
             self.sent.fetch_add(chunk.len(), Ordering::SeqCst);

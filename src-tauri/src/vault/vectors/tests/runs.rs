@@ -49,9 +49,11 @@ fn a_second_folder_waits_its_turn_and_then_runs() {
     harness
         .vectors
         .prepare(&second, VectorSource::Builtin, true);
-    assert!(harness
-        .events
-        .wait_for(|status| status.phase == VectorPhase::WaitingTurn));
+    assert!(
+        harness
+            .events
+            .wait_for(|status| status.phase == VectorPhase::WaitingTurn)
+    );
     assert_eq!(status(&harness, &second).phase, VectorPhase::WaitingTurn);
 
     harness.model().gate.open();
@@ -189,9 +191,11 @@ fn switching_the_index_off_while_a_folder_waits_its_turn_leaves_no_vectors() {
     harness
         .vectors
         .prepare(&waiting, VectorSource::Builtin, true);
-    assert!(harness
-        .events
-        .wait_for(|status| status.phase == VectorPhase::WaitingTurn));
+    assert!(
+        harness
+            .events
+            .wait_for(|status| status.phase == VectorPhase::WaitingTurn)
+    );
 
     harness
         .vectors

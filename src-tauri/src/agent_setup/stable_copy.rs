@@ -320,10 +320,12 @@ mod tests {
         fill_temp(&temp, MARKER_MODE, |file| file.write_all(b"written")).unwrap();
         assert_eq!(fs::read_to_string(&victim).unwrap(), "untouched");
         assert_eq!(fs::read_to_string(&temp).unwrap(), "written");
-        assert!(!fs::symlink_metadata(&temp)
-            .unwrap()
-            .file_type()
-            .is_symlink());
+        assert!(
+            !fs::symlink_metadata(&temp)
+                .unwrap()
+                .file_type()
+                .is_symlink()
+        );
         fs::remove_dir_all(root).unwrap();
     }
 

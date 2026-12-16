@@ -17,13 +17,18 @@ fn fake_sleeper() {
 }
 
 fn temp_dir(label: &str) -> crate::test_folder::TestFolder {
-    let dir = crate::test_folder::TestFolder::canonical(&format!("agent-tools-{label}"));
-    dir
+    crate::test_folder::TestFolder::canonical(&format!("agent-tools-{label}"))
 }
+
+/// In a vault, the replies the fake server gives its calls in order, instead of its echo:
+/// `[{ "text", "isError"?, "holdMs"? }]`.
+pub(crate) const SCRIPTED_REPLIES: &str = "fake-mcp-replies.json";
+/// In a vault, one line per call the fake server received: `{ "name", "arguments" }`.
+pub(crate) const RECEIVED_CALLS: &str = "fake-mcp-calls.jsonl";
 
 /// This test binary, started again to run only `fake_mcp_server`: a stand-in for the bundled
 /// program on every platform, with no other program to build.
-fn fake_program() -> Result<Program, String> {
+pub(crate) fn fake_program() -> Result<Program, String> {
     Ok(Program {
         path: std::env::current_exe().map_err(|error| error.to_string())?,
         args: vec![
@@ -49,6 +54,11 @@ fn fake_mcp_server() {
     let stdin = std::io::stdin();
     let mut stdout = std::io::stdout();
     let mut client = Value::Null;
+    let vault_dir = PathBuf::from(&vault);
+    let scripted: Option<Vec<Value>> = std::fs::read_to_string(vault_dir.join(SCRIPTED_REPLIES))
+        .ok()
+        .and_then(|text| serde_json::from_str(&text).ok());
+    let mut calls = 0usize;
     for line in stdin.lock().lines() {
         let Ok(line) = line else { break };
         let Ok(request) = serde_json::from_str::<Value>(&line) else {
@@ -65,6 +75,12 @@ fn fake_mcp_server() {
                     .unwrap_or(Value::Null);
                 json!({"protocolVersion":"2024-11-05","capabilities":{"tools":{}}})
             }
+            // Ends without an answer, as a server that crashed mid-call does.
+            Some("tools/call")
+                if request.pointer("/params/arguments/exit") == Some(&json!(true)) =>
+            {
+                std::process::exit(0);
+            }
             Some("tools/call")
                 if request.pointer("/params/arguments/refuse") == Some(&json!(true)) =>
             {
@@ -78,9 +94,38 @@ fn fake_mcp_server() {
                 continue;
             }
             Some("tools/call") => {
+                let mut log = std::fs::OpenOptions::new()
+                    .create(true)
+                    .append(true)
+                    .open(vault_dir.join(RECEIVED_CALLS))
+                    .unwrap();
+                writeln!(
+                    log,
+                    "{}",
+                    json!({"name": request.pointer("/params/name"), "arguments": request.pointer("/params/arguments")})
+                )
+                .unwrap();
+                calls += 1;
+                if let Some(step) = scripted.as_ref().and_then(|steps| steps.get(calls - 1)) {
+                    if let Some(hold) = step.get("holdMs").and_then(Value::as_u64) {
+                        std::thread::sleep(Duration::from_millis(hold));
+                    }
+                    let answer = json!({
+                        "content": [{"type": "text", "text": step["text"]}],
+                        "isError": step.get("isError").cloned().unwrap_or(json!(false)),
+                    });
+                    writeln!(
+                        stdout,
+                        "\n{}",
+                        json!({"jsonrpc":"2.0","id":id,"result":answer})
+                    )
+                    .unwrap();
+                    stdout.flush().unwrap();
+                    continue;
+                }
                 if request.pointer("/params/arguments/sleeper") == Some(&json!(true)) {
                     // Left running on purpose: it must outlive this server, and ends by itself.
-                    #[allow(clippy::zombie_processes)]
+                    #[expect(clippy::zombie_processes, reason = "it must outlive this server")]
                     std::process::Command::new(std::env::current_exe().unwrap())
                         .args([SLEEPER_TEST, "--exact", "--nocapture", "--test-threads=1"])
                         .env("ATLAS_FAKE_SLEEPER", "1")
@@ -228,7 +273,7 @@ fn a_call_reaches_the_child_with_only_the_vault_and_the_profile_in_its_environme
         Value::Null,
         "a vault Atlas did not make names no project"
     );
-    assert!(!reply.is_error && !reply.truncated);
+    assert!(!reply.is_error && !reply.text.contains("cut this reply"));
     conversations.close("main", "c1");
 }
 
@@ -335,11 +380,11 @@ fn a_long_reply_is_cut_and_the_cut_is_said() {
             json!({"padding": 9000}),
         )
         .unwrap();
-    assert!(reply.truncated);
-    assert!(reply.full_chars > REPLY_CHAR_CAP);
-    assert!(reply
-        .text
-        .contains(&format!("cut this reply at {REPLY_CHAR_CAP}")));
+    assert!(
+        reply
+            .text
+            .contains(&format!("cut this reply at {REPLY_CHAR_CAP}"))
+    );
     assert!(reply.text.chars().count() < REPLY_CHAR_CAP + 200);
     conversations.close("main", "c1");
 }
@@ -492,6 +537,24 @@ fn a_json_rpc_error_keeps_the_child_and_a_close_does_not_wait_on_a_program_it_st
         "close waited {:?}",
         started.elapsed()
     );
+}
+
+#[test]
+fn a_server_that_ends_mid_call_is_said_to_be_gone_not_to_be_slow() {
+    let vault = temp_dir("ends");
+    let conversations = Conversations::default();
+    let gone = conversations
+        .call(
+            fake_program,
+            "main",
+            "c1",
+            &vault.to_string_lossy(),
+            "list_concepts",
+            json!({"exit": true}),
+        )
+        .unwrap_err();
+    assert!(gone.starts_with("tools-unavailable"), "{gone}");
+    assert!(conversations.child_of("main", "c1").is_none());
 }
 
 #[test]

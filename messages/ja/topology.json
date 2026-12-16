@@ -41,8 +41,7 @@
   "mobileTagline": "概念マップ。",
   "workspace": {
     "subtitle": "概念<b>{concepts}</b>件 · つながり<b>{relations}</b>件{growth}",
-    "eyebrow": "概念{concepts}件",
-    "expandHint": "マップを広げる"
+    "eyebrow": "概念{concepts}件"
   },
   "nodeDatasheet": {
     "noConnections": "関係はまだ記録されていません",
@@ -205,7 +204,6 @@
     "spotlightTooltip": "最近の変更：{days, plural, other {直近#日間}}に変わった概念は明るく、ほかは薄く表示します",
     "spotlightEmptyTooltip": "最近の変更はありません。文書を編集するとここに表示されます",
     "spotlightNeedsFolderTooltip": "オントロジーフォルダを開くと、最近変更された概念がここに表示されます",
-    "spotlightAriaLabel": "最近の変更の強調表示を切り替え",
     "spotlightLabel": "最近",
     "switchToMyDataLabel": "オントロジーフォルダを開く",
     "switchToMyDataAriaLabel": "オントロジーフォルダを開いて、その概念をマップに表示します（⌘O）",
@@ -259,7 +257,6 @@
     "searchFailed": "検索できませんでした ({code})。検索せずに一覧を表示しています。",
     "searchAgain": "もう一度検索",
     "censusConcepts": "概念",
-    "sourceDocuments": "文書",
     "sourceDocumentsReading": "文書{total}件中{read}件を読み取り中",
     "censusRelations": "つながり",
     "censusDomains": "ドメイン",
@@ -318,7 +315,6 @@
   "cluster": {
     "hint": "子の多いグループは+Nボタンに折りたたまれています。クリックで展開し、もう一度クリックで折りたたみます。",
     "expandAria": "非表示の概念{count}件を展開",
-    "collapseAria": "このグループを折りたたむ",
     "barExpand": "展開",
     "barExpandCount": "{count}件を展開",
     "barCollapse": "折りたたむ",

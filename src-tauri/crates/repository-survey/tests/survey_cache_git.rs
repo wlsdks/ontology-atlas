@@ -1,7 +1,7 @@
 //! The survey cache asks Git what changed: a changed file makes a new survey, an untouched
 //! repository keeps the old one, and the names Git prints are matched with the names on disk.
 
-#![allow(
+#![expect(
     clippy::disallowed_methods,
     clippy::disallowed_types,
     reason = "these tests start git and plant the files a repository holds"

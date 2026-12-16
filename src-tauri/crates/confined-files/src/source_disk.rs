@@ -19,8 +19,8 @@ use crate::real_paths::{is_within, real_path, segments_below};
 use crate::resolved_places::{NearestPlace, Resolution, ResolvedPlaces};
 use crate::scan_root::SourceRoot;
 use crate::source_access::{
-    absolute, address, address_seeing_hidden, is_never_shown, DirectoryEntry, DirectoryListing,
-    EntryKind, Refusal, SourceFiles, SourceReadError,
+    DirectoryEntry, DirectoryListing, EntryKind, Refusal, SourceFiles, SourceReadError, absolute,
+    address, address_seeing_hidden, is_never_shown,
 };
 
 /// A file larger than this is never re-read as evidence: it stays moved.
@@ -62,7 +62,6 @@ pub fn evidence_text(bytes: &[u8]) -> Option<String> {
 pub struct DiskSource {
     root: PathBuf,
     real_root: RealRoot,
-    excluded: Vec<String>,
     max_file_bytes: usize,
     places: ResolvedPlaces,
 }
@@ -106,22 +105,14 @@ impl DiskSource {
                 Err(error) if says_nothing_is_there(&error) => RealRoot::NotThere,
                 Err(_) => RealRoot::Unreadable,
             },
-            excluded: Vec::new(),
             max_file_bytes,
             places: ResolvedPlaces::default(),
         }
     }
 
-    /// Names (as `/`-separated paths below the root) a read refuses, with everything below them.
-    #[must_use]
-    pub fn excluding(mut self, excluded: Vec<String>) -> Self {
-        self.excluded = excluded;
-        self
-    }
-
     /// `path` checked by name and made absolute below the root.
     fn address(&self, path: &Path) -> Result<PathBuf, Refusal> {
-        let name = address(&self.root, &self.excluded, path)?;
+        let name = address(&self.root, &[], path)?;
         Ok(absolute(&self.root, &name))
     }
 
@@ -273,7 +264,7 @@ impl SourceFiles for DiskSource {
     }
 
     fn regular_file_exists(&self, path: &Path) -> Result<bool, SourceReadError> {
-        let checked = address_seeing_hidden(&self.root, &self.excluded, path)
+        let checked = address_seeing_hidden(&self.root, &[], path)
             .map(|name| absolute(&self.root, &name))
             .map_err(SourceReadError::Refused)?;
         let Some(real) = self
@@ -583,8 +574,8 @@ mod tests {
     }
 
     #[test]
-    fn a_listing_leaves_out_hidden_and_credential_names_counts_the_credential_files_and_is_in_byte_order(
-    ) {
+    fn a_listing_leaves_out_hidden_and_credential_names_counts_the_credential_files_and_is_in_byte_order()
+     {
         let tree = tree();
         std::fs::write(tree.root.join(".env"), "x").expect("env");
         std::fs::write(tree.root.join(".secrets.ts"), "x").expect("hidden credential");

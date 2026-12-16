@@ -3,6 +3,7 @@
 // organization folder, from the organization-documents crate's committed answers.
 import { existsSync, readFileSync, statSync } from "node:fs";
 
+import { askLayoutProgram } from "../../design/look/layout-program.mjs";
 import { ATLAS_REPOSITORY, MTIME, sha256 } from "./capture-context.mjs";
 import * as files from "./fake-filesystem.mjs";
 import {
@@ -11,8 +12,6 @@ import {
   evidenceTextPairs,
   gitHistory,
   lastChange,
-  nodeRevisionContent,
-  nodeRevisions,
 } from "./repo-history.mjs";
 
 const BUNDLED_MCP_SERVER = "/Applications/Ontology Atlas.app/Contents/MacOS/ontology-atlas-mcp";
@@ -85,12 +84,19 @@ export function makeBridge(overlay, unstubbed, { repository = ATLAS_REPOSITORY, 
         };
       case "git_history":
         return gitHistory(input.limit, input.path, repository);
-      case "vault_node_revisions":
-        return input.slugs.flatMap((slug) => nodeRevisions(slug, input.maxRevisions, repository));
-      case "vault_node_revision_content":
-        return nodeRevisionContent(input.slug, input.revision, repository);
+      case "summary_freshness":
+        return { checked: false, verdicts: [], unavailable: [] };
+      case "read_map_analysis_record":
+        return { kind: "absent" };
       case "git_diff":
-        return { count: 0, files: [], diff: "", truncated: false };
+        return {
+          count: 0,
+          files: [],
+          diff: "",
+          tooLarge: false,
+          summary: "ontology snapshot: no concept changes",
+          counts: { added: 0, modified: 0, deleted: 0, renamed: 0, total: 0 },
+        };
       case "git_commit_diff":
         return commitDiff(input.hash, repository);
       case "git_document_diff":
@@ -128,13 +134,6 @@ export function makeBridge(overlay, unstubbed, { repository = ATLAS_REPOSITORY, 
         };
       case "read_vault_text_tail":
         return readText(vaultRootOf(input), input.relativePath).split("\n").slice(-input.maxLines).join("\n");
-      case "git_bound_evidence_dates":
-        return {
-          status: "measured",
-          vaultChanges: lastChange([], input.vaultPaths, { sourcesAsOf, repository }).map((row) => ({ ...row, dirty: false })),
-          sourceChanges: lastChange(input.sourcePaths, [], { sourcesAsOf, repository }).map((row) => ({ ...row, dirty: false })),
-          omittedVaultPaths: [], omittedSourcePaths: [],
-        };
       case "git_change_briefing":
         return changeBriefing(input.startEpoch, input.endEpoch, repository);
       case "git_briefing_repositories":
@@ -161,6 +160,9 @@ export function makeBridge(overlay, unstubbed, { repository = ATLAS_REPOSITORY, 
       case "secret_status":
       case "connector_secret_status":
         return { provider: input.provider, stored: false, last4: null };
+      case "open_vault_layout":
+        // The Flat map is laid out by the app's own Rust code, here the program `site-data layout`.
+        return { binary: Buffer.from(await askLayoutProgram(Buffer.from(input.base64, "base64"))) };
       case "start_vault_watch":
       case "ensure_vault_directory":
       case "log_webview_error":

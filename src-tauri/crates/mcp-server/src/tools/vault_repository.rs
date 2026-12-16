@@ -7,7 +7,7 @@ use std::path::PathBuf;
 use confined_files::real_path;
 use hardened_git::{GitReadError, GitRunError, RepoPath, Repository};
 use serde::Serialize;
-use source_scan::{place_folder, FolderPlacementError};
+use source_scan::{FolderPlacementError, place_folder};
 
 use crate::dispatch::CallContext;
 use crate::error::ToolError;
@@ -76,7 +76,7 @@ pub fn locate_from(
         Err(GitReadError::Run(GitRunError::Spawn(cause)))
             if cause.kind() == std::io::ErrorKind::NotFound =>
         {
-            return missing("git-not-available", repo_root, &config.vault_root)
+            return missing("git-not-available", repo_root, &config.vault_root);
         }
         Err(other) => return Err(ToolError::failed(other.to_string())),
     };

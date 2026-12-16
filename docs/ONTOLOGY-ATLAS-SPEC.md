@@ -452,8 +452,10 @@ Semantics a conformant implementation MUST keep:
   into a pseudo-key (`swallowed-relation-note`, §6). Rename, remove, and replace
   MUST carry the note with the edge.
 - A Level 1 reader exposes the note as the optional `rationale` string of the
-  compiled edge and of every path or edge answer (`get_concepts` rows' `outgoingEdges[]`,
-  `query_ontology` path and impact rows). The
+  compiled edge and of every path or edge answer (`get_concepts` rows' `outgoingEdges[]`
+  when read with `body: "full"`, `query_ontology` path and impact rows); a
+  `get_concepts` excerpt leaves it out, since the row's frontmatter already
+  carries `relation_notes`. The
   key is omitted when no note is stored; it is never `null` and never
   generated. `query_ontology` grades a dependency with a note
   `declared_with_rationale` and one without `review_required`; neither grade
@@ -524,7 +526,9 @@ malformed vault degrades gracefully rather than refusing to load.
 Reference implementation: `src/shared/lib/vault-document/validate-vault-document.ts`
 (runtime + UI surface) and `src-tauri/crates/vault-document/src/validation.rs` (AI-agent / MCP surface),
 kept in lock-step by
-`tests/contract/vault-format/validate-vault-document.contract.test.ts`.
+`tests/contract/vault-format/validate-vault-document.contract.test.ts`, which sends every case
+of one shared table to both: the first function directly, the second through the MCP server's
+`validate_vault` over stdio.
 
 | code | severity | meaning |
 |---|---|---|
@@ -563,11 +567,14 @@ number of warnings.
 `dangling-graph-reference` is listed in `src-tauri/crates/vault-document/src/vault_issues.rs`'s
 whole-vault validator (`validate_vault`) but is **not**
 detectable by the fast per-document validator in
-`src/shared/lib/vault-document/validate-vault-document.ts` (7 codes) — this is a scope
+`src/shared/lib/vault-document/validate-vault-document.ts` — this is a scope
 difference, not drift: detecting a dangling reference requires scanning
 every other node's slug, which only a whole-vault pass can do. A per-file
 UI check (fast path, used while a human is editing a single file) cannot
-and does not claim to catch it.
+and does not claim to catch it. The contract above therefore gives the
+server's vault a note at every slug a case's relations name, and places a case
+whose slug the table leaves unstated inside its kind's folder, so that both
+validators judge the same document.
 
 The last eight are advisories about a node's body, its address, and the code it
 stands on rather than about frontmatter shape, so **body scope** above means
@@ -740,12 +747,17 @@ transcription of already-tested behavior:
   that the app's own copies (containment keys, `KIND_EXPECTED_EXTRAS`) agree
   with the server's schema and with the recorded containment golden.
 - **`tests/contract/vault-format/validate-vault-document.contract.test.ts`** — runs the
-  same 8-fixture matrix through both `src/shared/lib/vault-document/validate-vault-document.ts`
-  and the MCP `validate_vault` answer, asserting they agree on issue *codes* and
-  *structure* (exact message phrasing is allowed to differ). This is the
+  case table `tests/fixtures/validate-vault-cases.mjs` through both
+  `src/shared/lib/vault-document/validate-vault-document.ts` and the MCP server's
+  `validate_vault` answer, asking the server about a vault that holds the case's
+  document, and asserts they agree on each document's issue *codes* and on
+  whether it has an error (exact message phrasing is allowed to differ). This is the
   direct test of §6 of this spec.
-- **`tests/contract/vault-format/parse-frontmatter.contract.test.ts`** — a 3-way parser
-  contract (`src/shared/lib`, `src-tauri/crates/vault-document/src/frontmatter/`, `scripts/lib`) covering
+- **`tests/contract/vault-format/parse-frontmatter.contract.test.ts`** — a parser
+  contract over both JavaScript readers in `src/shared/lib/vault-document` (the
+  screens' `parse-frontmatter.ts`, and `frontmatter-codec.mjs`, which the scripts read
+  with too); the Rust reader in `src-tauri/crates/vault-document/src/frontmatter/`
+  runs the same fixture in `tests/frontmatter_cases.rs`. Together they cover
   the underlying YAML-frontmatter-in-Markdown parsing this spec assumes in
   §2–§5.
 - **`pnpm vault:validate`** — the command a human or CI pipeline

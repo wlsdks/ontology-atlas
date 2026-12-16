@@ -12,9 +12,6 @@ export const BEAT = {
   stagger: STAGGER * 1000,
 } as const;
 
-/** Everything a specimen moves runs and is still by then: arrive, assemble, rest. */
-export const PREVIEW_BUDGET_MS = 2500;
-
 export interface SpringMotion {
   /** The `linear()` curve `springEasing()` writes, for a CSS animation's timing function. */
   easing: string;

@@ -48,16 +48,6 @@ export interface PublicPullInventory {
 type InventoryAction = { action: 'start'; cursor: null } | { action: 'more' | 'smaller'; cursor: string };
 export type BriefingReceipt = Pick<ChangeBriefing, 'sourceRoot' | 'head' | 'snapshot'>;
 
-const nativeOriginalScopes = new WeakMap<PublicPullVersion, string>();
-let evidenceGeneration = 0;
-const scopeKey = (data: BriefingReceipt, repository: string, generation = evidenceGeneration) => JSON.stringify([data.sourceRoot, data.head, data.snapshot, repository, generation]);
-
-export function invalidateNativePublicPullOriginals(): void { evidenceGeneration++; }
-
-export function isNativePublicPullOriginal(version: PublicPullVersion, data: BriefingReceipt, repository: string): boolean {
-  return nativeOriginalScopes.get(version) === scopeKey(data, repository);
-}
-
 function nativeOriginal(version: PublicPullVersion, repository: string): PublicPullVersion {
   if (!version || !Number.isSafeInteger(version.number) || version.number <= 0 ||
     typeof version.title !== 'string' || typeof version.body !== 'string' || typeof version.bodyPresent !== 'boolean' ||
@@ -82,7 +72,6 @@ export async function readPublicPulls(
 ): Promise<PublicPullInventory | null> {
   if (typeof window === 'undefined' || !isTauri()) return null;
   const identity: BriefingReceipt = { sourceRoot: data.sourceRoot, head: data.head, snapshot: data.snapshot };
-  const generation = evidenceGeneration;
   const requestId = await invoke<string>('llm_chat_prepare');
   const cancel = () => { void invoke('llm_chat_cancel', { requestId }).catch(() => {}); };
   if (signal.aborted) { cancel(); throw new DOMException('Aborted', 'AbortError'); }
@@ -90,12 +79,7 @@ export async function readPublicPulls(
   try {
     const result = await invoke<PublicPullInventory>('git_briefing_public_inventory', { ...receipt(identity), repository, ...next, requestId });
     if (result.repository !== repository || !Array.isArray(result.versions)) throw new Error('invalid-public-pull-scope');
-    const key = scopeKey(identity, repository, generation);
-    const versions = result.versions.map((version) => {
-      const original = nativeOriginal(version, repository);
-      nativeOriginalScopes.set(original, key);
-      return original;
-    });
+    const versions = result.versions.map((version) => nativeOriginal(version, repository));
     return { ...result, versions };
   } finally {
     signal.removeEventListener('abort', cancel);
