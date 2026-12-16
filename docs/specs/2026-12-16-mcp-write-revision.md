@@ -4,441 +4,591 @@ doc_type: spec
 status: draft
 area: mcp
 date: 2026-12-16
-decisions: []
+decisions: [7b5c2c49-5bd5-43a2-9b53-dc0400bace99]
 ---
 
 # MCP writes check the revision the agent read
 
-**In one minute.** Every MCP read, list and write answers a `revision` for each vault file it
-shows: the first 16 hex characters of the SHA-256 of the file's exact bytes. A write that replaces
-content (a body, a whole list or map value, a delete, the absorbed side of a merge, a rename over
-an existing file, finalize without `answers`) needs `expected_revision`; without it, or with a
-stale one, nothing is written and the refusal carries the current revision and the current text
-the write would replace, so one retry succeeds without a separate read. Key-level and anchored
-edits stay unguarded. `expected_mtime` keeps working for one minor release. Writes refuse titles
-over 200 characters, bodies over 24,576 bytes and `why` over 300 characters with `too_large`, and
-each error meaning gets one code. It ships as one release built in five slices (Later 1 to 2 come
-after it).
+**In one minute.** A full read of a vault file answers a `revision`: the first 16 hex characters
+of the SHA-256 of its exact bytes. A token is handed out only beside the text it certifies.
+
+- **Guard required:** a write that replaces content an agent could have read stale needs
+  `expected_revision`. That covers a body, an existing key's value, a delete, the absorbed side of
+  a merge, a rename over a file or with a new body, and finalize without `answers`.
+- **No guard or a stale one:** nothing is written. The refusal comes before any consent card and
+  carries the current revision with the whole current text, so one retry succeeds without another
+  read.
+- **Unguarded writes** (adding a key, anchored relation edits, creates) answer no token at all,
+  neither a `revision` nor an `mtime`.
+- **`expected_mtime`** stays accepted, with a notice.
+- **Size caps:** titles over 200 characters, `why` over 300, and bodies over 24,576 bytes that grow
+  the body answer `too_large`.
+- **Error codes:** each failure meaning gets one code.
+
+One release, built in five slices after the three in-flight audit slices.
 
 ## Person and moment
 
-1. **Who.** The core person of decision 1c8b10e1: a developer who hands changes to Claude Code or
+1. **Who.** The core person of decision 1c8b10e1, a developer who hands changes to Claude Code or
    Codex. Their agent writes the map through MCP while they, the app, or a second agent edit the
    same Markdown file. The product promise is "agents write directly, humans make final judgments"
    (`docs/PRODUCT-DIRECTION.md:91-93`). A judgment that is silently erased was never made.
-2. **The moment, as measured.** No person has reported a lost edit. The evidence is the planted
-   audit of 2026-12-16 (the lead's MCP audit report, not committed; finding 1): the agent reads a node,
-   someone appends a line, the agent replaces the body, and the line is gone (T1, no guard). With a
-   guard it is still gone when the edit keeps the file's time (T3) or lands 0.4 ms later (T4).
-   Delete (T6, T7) and merge lose the same way. Capturing a real session is acceptance criterion 8.
-3. **For whom, and what Atlas is remembered for.** For the developer whose agent writes while they
-   also edit: Atlas never overwrites text that someone else wrote after the agent read the file.
+2. **The moment, as measured.** No person has reported a lost edit. The evidence is the lead's
+   planted MCP audit of 2026-12-16 (not committed), finding 1:
+   - the agent reads a node, someone appends a line, the agent replaces the body, and the line is
+     gone (T1, no guard);
+   - with a guard, the line is still lost when the edit keeps the file's time (T3) or lands 0.4 ms
+     later (T4);
+   - delete (T6, T7) and merge lose text the same way.
+3. **Evidence still missing.** That agents usually omit the guard (T1 as the default behaviour) is
+   not observed yet. R1 counts the `patch_concept` calls with a `body`, with and without a guard,
+   in the local Claude Code and Codex transcripts on this machine, when there are any. Acceptance
+   criterion 8 captures a real session.
+4. **For whom, and what Atlas is remembered for.** For the developer whose agent writes while they
+   also edit. Atlas never overwrites text that someone wrote after the agent read the file.
 
 ## Today
 
-- The guard is optional: `expected_mtime.rs:14-16` returns `Ok` when it is absent. Two times count
-  as equal under 1 ms apart (`confined-files/src/modified_time.rs:54-56`). A `body` replaces the
-  whole body (`writes/patch_document.rs:83-86`).
-- Inside one call the server already compares exact bytes. The text read when planning must still
-  be on disk at the rename (`patch_document.rs:88-90`, `referrer_rewrites.rs:94-98`,
-  `confined-files/src/atomic_write.rs:15-25`). The gap is between the agent's read and its call.
-- The read cache keeps a SHA-256 of each file's bytes (`vault-document/src/loaded_document.rs:67-68`),
-  and the desktop index keeps one too (`vault-index/src/lib.rs:776-779`). `mcp/README.md:24` calls
-  it SHA-1, which is wrong. No crate depends on a SHA-1 library; `sha2` uses the ARMv8 instructions
-  (`src-tauri/Cargo.toml:104`).
+**The guard and the in-call check**
+
+- The guard is optional: `expected_mtime.rs:14-16` returns `Ok` when it is absent.
+- Two times under 1 ms apart count as equal (`confined-files/src/modified_time.rs:54-56`).
+- A `body` replaces the whole body (`writes/patch_document.rs:83-86`).
+- Within one call the check is partial. The plan records the text it read
+  (`patch_document.rs:88-90`, `referrer_rewrites.rs:94-98`). At apply time the plan compares that
+  text (`confined-files/src/write_plan.rs:116-124,416-417`). It then reads the file again as
+  `before` (`:419-424`), and the rename compares against `before` (`:428-431`,
+  `atomic_write.rs:333`). An edit that lands between that compare and the re-read is overwritten.
+- How the write paths fail at commit:
+  - a changed file at commit, or a create whose target appeared mid-call, is `ChangedOnDisk`, which
+    answers `tool_error` (`write_plan.rs:416-417`, `write_checkpoint.rs:170-180`);
+  - an `EEXIST` answers `conflict` (`atomic_write.rs:154-157`).
+
+**Hashes and locks**
+
+- The read cache keeps a SHA-256 of each file's bytes (`vault-document/src/loaded_document.rs:67-68`).
+  `with_body` copies that digest into a document whose body is not those bytes (`:157-178`).
+- The desktop index keeps one per file too (`vault-index/src/lib.rs:776-779`).
+- `mcp/README.md:24` says SHA-1. None of our crates depends on a SHA-1 library. `sha2` uses the
+  ARMv8 instructions (`src-tauri/Cargo.toml:104`).
+- The consent card is asked when the permit is made, before the handler reads anything
+  (`write_checkpoint.rs` `Permit::pass`, `consent/mod.rs:81-100`).
 - One server process runs one write at a time (`dispatch.rs:46-50`, `write_checkpoint.rs:64`).
   Nothing serializes two processes.
-- `add_relations` returns a time only to a row that sent a matching guard (`add_relations.rs:40-53`),
-  so a token never covers text the caller did not see.
-- Codes: a stale write is `vault_conflict`, but `conflict` inside `patches` (`patch_batch.rs:33-36`).
-  `conflict` also means a duplicate create, a taken rename target (`rename_concept.rs:105-115`),
-  identical slugs (`rename_concept.rs:73-77`, `merge_concepts.rs:45-49`) and an existing backup.
-  Argument mistakes answer `tool_error` (`patch_batch.rs:99-103`, `finalize_project_meaning.rs:416-418`;
-  audit finding 10). `error.rs:22-23`: "a code may be added, and an existing one keeps its meaning."
-- Finalize requires `expected_mtime` (`:416-418`) but skips it when `answers` is given
-  (`:437-443`), so any number passes (audit finding 12; the brief calls it 11).
-- No write has a size cap; `why` claims 300 and is not checked (findings 6, 8). The largest real
-  bodies are 12,122 bytes (`docs/ontology/capabilities/companion-memories.md`) and 2,098 bytes
-  (`samples/storefront.ko/storefront.md`); the longest title has 43 characters (measured today).
-- The server offers protocol 2025-11-25 and 2025-06-18 (`protocol/methods.rs:21-22`). The longest
-  description has 2,395 characters (`surface/tools.json`, `add_concepts`), and `tools/list` totals
-  64,940 (audit 14).
-- Callers of the guard: `.agents/skills/ontology-sync/workflow.md:73,123,133`,
-  `.agents/skills/ontology-extract/workflow.md:77`, `.../ontology-extract/guides/wiki-page.md:82`,
-  `.agents/skills/security-audit/workflow.md:29`, `src/features/vault-agent/model/system-prompt.ts:35,67`,
-  `messages/{en,ko,ja,zh}/projectPages.json` `detail.briefPrompt`, `surface/guides.json`
-  (`write_safety`), `docs/AGENT-GRAPH-WORKFLOW.md`, `docs/guide/{connect-agent,growing-vault,studio}.md`.
-  No skill or agent branches on an `errorCode` value (grep, 2026-12-16).
-- The app's permission review needs a numeric `expected_mtime` or it shows `guard_mismatch`
-  (`src/widgets/acp-chat-panel/model/use-task-meaning-review.ts:231-234`). The card lists only
-  `confirm`, `expected_mtime` and `expected_into_mtime` (`.../task-review/proposal-guards.ts:12`).
-- In flight: `fix/edit-detection-same-mtime` (b007f4d690) and `fix/edit-detection-other-writers`
-  (529e20f51c) apply the same bytes rule to the app's own writers (`src-tauri/src/vault/write.rs`,
-  `write_vault_text_file_over`, and the WebView save). Their diffs touch no `mcp-server` file. The
-  slices `mcp-write-correctness`, `mcp-query-budget` and `mcp-retired-and-docs` hold the files this
-  spec changes (their briefs' owned files) and land first on `integration/mcp-audit-fixes-2026-12-16`.
+
+**Tokens handed out**
+
+- `add_relations` returns a time only to a row whose guard matched (`add_relations.rs:40-53`).
+- `patch_concept` returns `mtime` from a stat taken after the rename, guarded or not
+  (`patch_concept.rs:84`, `patch_batch.rs:147`, `patch_document.rs:124`). Decision 7b5c2c49 made
+  every write answer carry it.
+- `list_concepts` rows carry `mtime` for `since`, and so do excerpt-mode `get_concepts` rows
+  (`concept_row.rs:60`, `get_concepts.rs:129-130`).
+
+**What a write may change**
+
+- `rename_concept` with `newKind` replaces the body with no required guard:
+  - with `body` given (`bodyAction: replaced_explicitly`), at `rename_concept.rs:309-313,362-376,441-446`;
+  - or with a regenerated starter when the old body holds 800 characters or fewer and still
+    contains a starter phrase (`regenerated_starter`, `:256-282`).
+- Same-key scalar patches are last-writer-wins. T5 kept a concurrent new key, but `title`,
+  `summary_*`, `display_*` and `status` hold a person's prose.
+- Finalize requires `expected_mtime` (`finalize_project_meaning.rs:416-418`) and skips it when
+  `answers` is given (`:437-443`), so any number passes (audit finding 12).
+- There are no size caps (finding 8). The largest real bodies are 12,122 bytes
+  (`docs/ontology/capabilities/companion-memories.md`) and 2,098 bytes
+  (`samples/storefront.ko/storefront.md`). The longest title has 43 characters (measured today).
+
+**Codes and the protocol**
+
+- A stale write is `vault_conflict`, but it is `conflict` inside `patches`
+  (`patch_batch.rs:33-36`).
+- `conflict` has other meanings too:
+  - a duplicate create;
+  - a taken rename target (`rename_concept.rs:105-115`, `:335-339`);
+  - identical slugs (`:73-77`, `merge_concepts.rs:45-49`);
+  - a backup that already exists.
+- Argument mistakes answer `tool_error` (`patch_batch.rs:99-103`, finding 10).
+- `error.rs:22-23` says: "a code may be added, and an existing one keeps its meaning."
+- The server negotiates five versions, newest 2025-11-25 (`protocol/methods.rs:20-26`).
+- The longest description has 2,395 characters (`surface/tools.json`, `add_concepts`). `tools/list`
+  is 64,940 characters (audit 14).
+
+**In flight**
+
+On `integration/mcp-audit-fixes-2026-12-16`:
+
+- `mcp-write-correctness` refuses `why` over 300 characters as `invalid_arguments` (4945fd9b0a),
+  and writes nothing for a no-op patch, answering `changed:false` with the current `mtime`
+  (5645be67bb).
+- It returns the whole removed body from delete (on confirm) and from merge (`capturedFrom`, dry
+  run included), capped at 40,000 characters (0b45980d16). It re-recorded the binary goldens for
+  these (261c88f8da).
+- Its brief lists `find_backlinks.rs` as owned, but none of its commits touch that file.
+- `mcp-retired-and-docs` sets `destructiveHint` on writes that replace text (a323a680a9).
+
+`fix/edit-detection-same-mtime` (b007f4d690) and `-other-writers` (529e20f51c) apply the bytes rule
+to the app's own writers. They change no `mcp-server` file.
+
+**Callers of the guard and of the codes**
+
+- Skills:
+  - `.agents/skills/ontology-sync/workflow.md:73,123,133`;
+  - `.agents/skills/ontology-extract/workflow.md:77` and `guides/wiki-page.md:82`;
+  - `.agents/skills/security-audit/workflow.md:29`.
+- App prompts and catalogue:
+  - `src/features/vault-agent/model/system-prompt.ts:35,67`;
+  - `messages/{en,ko,ja,zh}/projectPages.json` `detail.briefPrompt`.
+- User vaults: `templates/starter-vault/en/AGENTS.md:27` and `ko/AGENTS.md:25`, copied into them.
+- Guides and docs:
+  - `.claude/rules/surfaces.md:90`;
+  - `surface/guides.json` `write_safety`, which already calls `ok` "legacy";
+  - `docs/AGENT-GRAPH-WORKFLOW.md`;
+  - `docs/guide/{connect-agent,growing-vault,studio}.md`.
+- App code that reads the guard:
+  - the permission review needs a numeric `expected_mtime` or shows `guard_mismatch`
+    (`src/widgets/acp-chat-panel/model/use-task-meaning-review.ts:231-234`);
+  - the card lists three guard keys (`.../task-review/proposal-guards.ts:12`);
+  - the change set hides the same three (`src/entities/knowledge-graph/lib/ontology-change-set.ts:60`).
+- `dogfood:release-gate` requires dry runs to answer `ok:false`
+  (`scripts/lib/dogfood-walk/run-dogfood-walk.mjs:87-88`, `walk.test.mjs:79-82`).
+- No skill or agent branches on an `errorCode` value (grep, 2026-12-16).
 
 ## Patterns that already worked
 
-1. **HTTP conditional requests** ([RFC 9110 §8.8, §13.1.1, §13.2.2](https://www.rfc-editor.org/rfc/rfc9110),
-   [RFC 6585 §3](https://www.rfc-editor.org/rfc/rfc6585#section-3)). The server makes an opaque
-   validator; a write sends it back in `If-Match`; a mismatch is 412, and a server can demand the
-   precondition with 428. `Last-Modified` is a weak validator (§8.8.2). `If-Match` takes precedence
-   over `If-Unmodified-Since` (§13.2.2). A PUT answer carries no validator when the stored content
-   differs from what was sent (§9.3.4). It fails when a client fetches a fresh validator and sends
-   it without looking. **Borrowed:** a strong validator, a demanded precondition, content over time
-   when both are sent, and no token after a write that merged unseen text. **New:** a single-file
-   refusal carries the current text, so the read and the refusal are one call.
+1. **HTTP conditional requests** ([RFC 9110 §8.8, §9.3.4, §13.1.1, §13.2.2](https://www.rfc-editor.org/rfc/rfc9110),
+   [RFC 6585 §3](https://www.rfc-editor.org/rfc/rfc6585#section-3)).
+   - **Mechanism.** A write sends back an opaque validator in `If-Match`. A mismatch answers 412,
+     and 428 demands the precondition. `Last-Modified` is weak (§8.8.2), and `If-Match` wins over
+     `If-Unmodified-Since` (§13.2.2). A PUT answer sends no validator when the stored content is
+     not what was sent (§9.3.4).
+   - **How it fails.** A client re-fetches a validator and sends it without looking.
+   - **Borrowed:** a strong validator, a demanded precondition, content over time, and no token
+     after a merging write.
+   - **New:** the refusal carries the whole text, so the read and the refusal are one call, and
+     reads that show partial text carry no token.
 2. **GitHub contents API `sha`** ([docs](https://docs.github.com/en/rest/repos/contents)). Update
-   and delete need the file's blob SHA; create sends none and fails if the file exists. It fails
-   with 409 loops on busy files. **Borrowed:** required for replace and delete, must-not-exist for
-   create.
-3. **Racy Git and VS Code's mtime+size check**
-   ([racy-git](https://git-scm.com/docs/racy-git),
+   and delete need the blob SHA; create sends none. It fails as 409 loops on busy files.
+   **Borrowed:** required for replace and delete, and "must not exist" for create.
+3. **Racy Git and VS Code's mtime+size check** ([racy-git](https://git-scm.com/docs/racy-git);
    `microsoft/vscode` `src/vs/platform/files/common/fileService.ts`, per the research brief). An
-   edit inside one clock tick keeps time and size, and the check misses it; Git rehashes entries
-   too close to the index write. Our cache does the same for 2 s (`mcp/README.md:27-29`).
-   **Borrowed:** bytes decide, never time.
-4. **Anchored edits** ([tumf/mcp-text-editor](https://github.com/tumf/mcp-text-editor) `range_hash`).
-   An edit names the hash of the range it replaces, and a change elsewhere does not block it. LSP
-   versions are optional, and the reference filesystem MCP server has no token (the brief notes
-   the sources disagree). **Borrowed:** key-level and anchored edits need no whole-file token.
-   Retirement follows the "Deprecated. Use X" answer the research brief cites (Scalekit, Nov 2026)
-   and our own `retired_arguments.rs`.
+   edit inside one clock tick keeps its time and size, and the check misses it. Git rehashes entries
+   too close to the index write, and our cache does the same for 2 s (`mcp/README.md:27-29`).
+   **Borrowed:** bytes decide.
+4. **Anchored edits** ([tumf/mcp-text-editor](https://github.com/tumf/mcp-text-editor)
+   `range_hash`). An edit names the hash of the range it replaces. LSP versions are optional, and
+   the reference filesystem MCP server has no token (the sources disagree). **Borrowed:** an edit
+   anchored on one list item needs no whole-file token. Retired arguments answer "Deprecated. Use
+   X" (Scalekit, Nov 2026, per the research brief), as `retired_arguments.rs` already does.
 
 ## Problem and alternatives
 
-The cause is that the server cannot tell whether the agent saw the text it replaces. Time is the
-wrong witness (patterns 1, 3), and an absent witness is accepted. The six options compared:
+The server cannot tell whether the agent saw the text it replaces. Time is the wrong witness, an
+absent witness is accepted, and any read can refresh the witness without showing the text.
 
-| Option | Closes T1/T6 (no guard) | Closes T3/T4 (same time) | Cost | Verdict |
+| Option | Closes T1/T6 | Closes T3/T4 | Cost | Verdict |
 |---|---|---|---|---|
-| Status quo: optional `expected_mtime` | no | no | none | loses text; fails the promise |
-| Require `expected_mtime` | yes | no | one argument | weak validator (RFC 9110 §8.8.2) |
-| Optional content revision | no | yes | one field | T1 is the default agent behaviour |
-| **Required revision where content is replaced; refusal carries current text** | yes | yes | one retry on the first write | chosen |
-| Server three-way merge | yes | yes | keeps every read's bytes; surprising merges | rejected |
-| Leases taken on read | yes | yes | stale leases when a session dies; editors take none | rejected |
+| Status quo: optional `expected_mtime` | no | no | none | loses text |
+| Require `expected_mtime` | yes | no | one argument | weak validator (§8.8.2) |
+| Optional content revision | no | yes | one field | an omitted guard still loses text |
+| **Required revision where content is replaced, handed out only beside its text** | yes | yes | one retry on the first write | chosen |
+| Server three-way merge | yes | yes | keeps every read's bytes | rejected: surprising merges |
+| Leases taken on read | yes | yes | stale leases when a session dies | rejected: editors take none |
 
-**A. Revision token.**
+### A. Revision token
 
-- **Hash.** SHA-256 of the file's raw bytes. The cache computes it already, so a read costs nothing
-  more; a write hashes at most 24 KiB at GB/s. Rejected options: SHA-1, which the code does not
-  keep and which would add a dependency for a weaker hash; BLAKE3 and xxHash, which would mean a
+**Hash.** SHA-256 of the file's raw bytes.
+
+- The guard hashes the bytes `SourceDocument::read` returned. Those are the bytes the plan expects
+  at commit, never the cache digest or a `with_body` document.
+- The revision a write returns is the SHA-256 of the text that call committed, never a stat or a
+  read after the rename.
+- R1 makes the commit expectation the entry's own expected text instead of `before`, which closes
+  the in-call window described in Today.
+- Rejected: SHA-1, which we do not use and which is weaker, and BLAKE3 or xxHash, which would add a
   second hash and a new crate for no measured need.
-- **Encoding.** The first 16 lowercase hex characters (64 bits). The token is opaque and compared
-  only to the same file's current bytes, so a false match has odds of 2^-64 per write. The 48
-  characters saved per row matter on lists. Full 64 hex was rejected: it only matches
-  `expectedSha256`, which is a citation others verify. Schema: `pattern: ^[0-9a-f]{16}$`.
-- **Fields.** Reads answer `revision`; writes take `expected_revision`. Merge also takes
-  `expected_into_revision` and answers `fromRevision`/`intoRevision`. Rename takes
-  `expected_target_revision` with `overwrite: true` and answers `targetRevision`.
-- **Where it appears.** Wherever an answer carries a per-file `mtime` today, plus the places a
-  write starts from:
-  - `get_concepts` rows and `list_concepts` rows;
-  - `find_backlinks`: the target at top level, and each match;
-  - the dry runs of `delete_concept`, `rename_concept`, `merge_concepts` and `remove_relation`;
-  - write answers: `add_concepts` rows, `patch_concept` and its `patches` rows, the `add_relations`
-    rows and a `revisions` map beside `mtimes`, `remove_relation`, `rename_concept`,
-    `merge_concepts` (`intoRevision`) and `finalize_project_meaning`.
 
-  `query_ontology` and `compile_ontology` rows carry none: they carry no `mtime` today, and
-  `mcp-query-budget` is shrinking them.
-- **When a write returns one.** A write answers a file's new revision only when the call sent that
-  file's current revision, or created the file (RFC 9110 §9.3.4; `add_relations.rs:40-53`). An
-  unguarded key patch keeps a body edit the agent never saw, and a token for it would let the next
-  body write erase that edit. The descriptions say: "send expected_revision on any write to a file
-  you will write again; the answer gives the next one."
-- **Batches.** A guard in `patches` or `relations` is compared with the file as the call found it,
-  so the call's own earlier rows never make a later row stale.
+**Encoding.** The first 16 lowercase hex characters (64 bits). The token is compared only with the
+same file's bytes, so the odds of a false match are 2^-64 per write. Schema:
+`pattern: ^[0-9a-f]{16}$`. Rejected: 64 hex, which only matches `expectedSha256`, a citation that
+others verify.
+
+**Fields.** Answers carry `revision`, and writes take `expected_revision`.
+
+- Merge takes `expected_into_revision` and answers `fromRevision` and `intoRevision`.
+- Rename takes `expected_target_revision` and answers `targetRevision`.
+
+**Who hands out a revision.** Only answers that show the text it certifies:
+
+- `get_concepts` with `body:"full"`. A body cut at the 40,000-character delivery cap still gets
+  one: the text and the token are read at the same moment.
+- `guard_required` and `vault_conflict` refusals on one file, which carry the whole text;
+- dry runs of `delete_concept`, `merge_concepts` and `rename_concept`;
+- writes whose guard matched, and creates (`add_concepts`).
+
+Excerpt-mode `get_concepts`, `list_concepts` rows and `find_backlinks` matches carry none. A token
+fetched after the text it covers lets stale text through (review finding 2b).
+
+The same rule covers `mtime` in write answers. An unguarded write, the no-op patch of 5645be67bb
+included, answers neither `revision` nor `mtime` (§9.3.4). This amends 7b5c2c49, which made every
+write answer carry `mtime`. Read rows keep `mtime` for `list_concepts(since)`. Finalize with
+`answers` returns no revision.
+
+**Batches.** A guard in `patches` or `relations` is compared with the file as the call found it,
+so the call's own earlier rows never make a later row stale.
 
 **Which writes require the guard.**
 
 | Write | Guard | Why |
 |---|---|---|
-| `patch_concept` with `body` (single or a `patches` row) | required | replaces the whole body (T1) |
-| `patch_concept` setting or removing a key whose new or current value is a list or map | required | replaces the whole list; a concurrent `add_relations` would vanish |
-| `patch_concept` setting or removing scalar keys only | optional | key-level; T5 kept both concurrent edits |
+| `patch_concept` with `body` (single or `patches` row) | required | replaces the body (T1) |
+| `patch_concept` replacing or removing a key that exists on disk with a different value (scalar, list or map) | required | last-writer-wins on a person's prose or a whole list |
+| `patch_concept` adding only keys absent on disk, or setting values they already have | optional | nothing on disk is replaced (T5) |
 | `delete_concept` with `confirm: true` | required | T6, T7 |
-| `merge_concepts` with `confirm: true` | `expected_revision` (from) required; into optional | the from file is deleted; into gets key edits |
-| `rename_concept` with `overwrite: true` | `expected_target_revision` required | replaces the target file |
-| `rename_concept` without overwrite | optional | moves the current bytes; the audit kept the edit |
-| `finalize_project_meaning` without `answers` | required | certifies the body as the agent reviewed it |
-| `finalize_project_meaning` with `answers` | optional, not compared | anchored: replaces only `## Competency answers` (`:437-443`) |
+| `merge_concepts` with `confirm: true` | from required; into optional | from is deleted; into gets key edits |
+| `rename_concept` with `overwrite: true` | `expected_target_revision` required | replaces the target |
+| `rename_concept` with `newKind` whose `bodyAction` is `replaced_explicitly` or `regenerated_starter` | `expected_revision` required | replaces the body (`:256-282`, `:362-376`) |
+| `rename_concept` without overwrite and without a body change | optional | moves the current bytes |
+| `finalize_project_meaning` without `answers` | required | certifies the reviewed body |
+| `finalize_project_meaning` with `answers` | optional, not compared | anchored on `## Competency answers` (`:437-443`) |
 | `add_relations`, `remove_relation` | optional | anchored on one list item |
-| `add_concepts`, dry runs | none | create must not exist (`expecting_absent`); dry runs write nothing |
+| `add_concepts`, dry runs | none | a create must not exist; a dry run writes nothing |
 
-An optional guard that is sent is always compared, except in finalize with `answers`. There the
-answer says it was not compared, and the schema drops `expected_mtime` from `required`. This is how
-finding 12 closes: the one place the guard proves something requires it and compares exact bytes.
-Elsewhere it is not demanded at all.
+An optional guard that is sent is compared, except in finalize with `answers`, whose answer says it
+was not. The schema drops finalize's `required`. This closes finding 12: where the guard proves
+something it is required and compares bytes, and elsewhere nothing is demanded.
 
-**Missing or stale guard.** Both are `isError` results, and nothing is written.
+**Order of checks.** Arguments come first, then `write_path` and `SourceDocument::read`. Only then
+can a write tell whether a guard is required, because that depends on the values on disk.
 
-- A missing guard answers `guard_required`; a stale one answers `vault_conflict`.
-- Both carry `currentRevision` and `current`: the text the write would replace. That is the body,
-  the list or map values of the keys sent, or frontmatter and body for a delete or merge.
-- `current` is left out when the file is over 24,576 bytes, and the message names the
-  `get_concepts` call instead.
-- A `patches` refusal lists every row that needs a guard but carries no text: up to 20 bodies would
-  pass the client's 25k-token cap. It names one `get_concepts({slugs, body:"full"})` call instead.
-- Handing out only a token was rejected. A blind retry with it would be the same loss with one
-  more step. With `current`, the agent has the text in front of it.
+- **Missing guard.** `guard_required` answers before the consent card, so a person never approves
+  a call that will be refused.
+- **Guard present.** The card is asked. The plan then reads the file again under the write lock and
+  compares the guard with those bytes, which can answer `vault_conflict` after the card.
+- **`current`.** It is built only after `write_path` and the read succeed, so a refusal never shows
+  a file outside the writable vault.
 
-**`expected_mtime` coexistence.**
+**Single-file refusals.** `guard_required` and `vault_conflict` are `isError` results that carry
+`currentRevision` and `current`:
 
-- **Next minor (2.16).** `expected_mtime` and `expected_into_mtime` are still compared by today's
-  1 ms rule, and they satisfy a required guard, so a caller that guards today keeps working. The
-  answer adds a `notice` with the revision.
-- **Both sent.** `expected_revision` decides, and `expected_mtime` is ignored with a notice (RFC
-  9110 §13.2.2). A touched file with unchanged bytes is not a conflict.
-- **2.17.0.** Both join `retired_arguments.rs` as `invalid_arguments` naming `expected_revision`.
-- **Rejected.** Retiring them at once breaks the careful callers. Keeping them forever keeps a weak
-  validator. Mapping each served `mtime` to its hash in the session would be lost on every restart.
+- `current` is the file's frontmatter and body as `get_concepts({body:"full"})` gives them, with
+  the same 40,000-character cap;
+- it is always the whole text, never only the keys sent. A token beside a part would refresh a
+  stale body.
 
-**B. Size limits** (`too_large`, nothing written; a hand-written file over a cap still reads, and
-takes key patches).
+**Batch refusals.** A `patches` refusal (`guard_required` or `vault_conflict`) names every row
+concerned by index and slug.
+
+- It carries no `current` and no `currentRevision`: twenty bodies would pass the 25k-token cap, and
+  a token without its text is the hole that finding 2 describes.
+- It names one `get_concepts({slugs:[...], body:"full"})` call.
+
+**Coexistence with `expected_mtime`.**
+
+- **2.16.** `expected_mtime` and `expected_into_mtime` are compared by the 1 ms rule as today. They
+  satisfy a required guard, and the answer adds a `notice`.
+- **Both sent.** `expected_revision` decides, and the time is ignored with a notice (§13.2.2). A
+  touched file whose bytes are unchanged is not a conflict.
+- **Known gap.** A read row's `mtime` passed as `expected_mtime` still refreshes stale text, as in
+  2.15. Only `expected_revision` closes T3, T4 and finding 2. Later 1 bounds the gap without
+  failing any vault.
+- **Rejected:**
+  - retiring `expected_mtime` at once breaks careful callers and vaults whose `AGENTS.md` teaches
+    it;
+  - mapping each served `mtime` to its hash is lost on every restart.
+
+### B. Size limits
+
+The code is `too_large`, and nothing is written. A hand-written file over a cap still reads and
+takes key patches.
 
 | Field | Cap | Evidence |
 |---|---|---|
-| `title` | 200 characters (schema `maxLength`) | the longest real title has 43; every list and backlink row echoes it (finding 8) |
-| `body` | 24,576 bytes UTF-8 (in the description; JSON Schema counts characters) | 2x the largest real body (12,122 B). A full `get_concepts` of a capped node is about 30k characters (6k tokens) in English, and about 8.2k Hangul syllables in Korean (about 8k tokens, assumed), below Claude Code's 10k-token warning ([docs](https://docs.claude.com/en/docs/claude-code/mcp)). Bytes track tokens across scripts; characters do not. |
-| `why` | 300 characters (already in the schema) | enforced now (finding 6); same code as the other caps |
+| `title` | 200 characters (`maxLength`) | longest real title 43; every list row echoes it (finding 8) |
+| `body` | 24,576 bytes UTF-8, refused only when the new body is also larger than the body it replaces | 2x the largest real body (12,122 B). A full read of a capped node is about 6k tokens in English, and about 8.2k Hangul syllables (about 8k tokens, assumed) in Korean: below Claude Code's 10k warning ([docs](https://docs.claude.com/en/docs/claude-code/mcp)). Bytes track tokens across scripts; characters do not. The growth rule keeps a typo fix on a large hand-written node possible. |
+| `why` | 300 characters | already refused as `invalid_arguments` by 4945fd9b0a; R3 recodes it `too_large` |
 
-A separate `too_large` follows HTTP 413 apart from 400. Its recovery, splitting or shortening the
-text, differs from fixing a type. Rejected: `invalid_arguments` with a limit field, which leaves
-agents to parse the reason.
+A separate code follows HTTP 413 standing apart from 400, because the recovery (split or shorten)
+differs from fixing a type. Rejected: `invalid_arguments` with a limit field.
 
-**C. Error codes: one code per meaning.** Codes are added (`guard_required`, `already_exists`,
-`too_large`, `read_only`), and `conflict` stops being sent. Every answer whose code changed carries
-`legacyErrorCode` with the 2.15 code for 2.16 only. Nothing in the repo branches on codes (Today),
-and MCP sends tool errors for the model to read and correct ([MCP 2025-11-25, Tools, Error
-Handling](https://modelcontextprotocol.io/specification/2025-11-25/server/tools)). The alias
-therefore serves scripts, not agents. Keeping `vault_conflict` rather than renaming it to
-`stale_write` spares the most-documented code any migration. Changing the `error.rs:22-23`
-contract needs a decision record (lead).
+### C. Error codes, one per meaning
+
+- **Added:** `guard_required`, `already_exists`, `too_large` and `read_only`. `conflict` is no
+  longer sent.
+- **No alias field.** No code in the repository branches on codes, and MCP sends tool errors for
+  the model to read ([MCP 2025-11-25, Tools](https://modelcontextprotocol.io/specification/2025-11-25/server/tools)).
+- **`vault_conflict` keeps its name**, so the most-documented code needs no migration.
+- **Records:** amending the `error.rs:22-23` contract needs a new decision record (lead), and so
+  does amending 7b5c2c49.
 
 | Situation | 2.15 | 2.16 |
 |---|---|---|
 | Stale guard, single or `patches` row | `vault_conflict` / `conflict` | `vault_conflict` |
+| File changed at commit (`ChangedOnDisk`, `write_plan.rs:416-417`, `:451-455`) | `tool_error` | `vault_conflict` |
 | Required guard missing (finalize included) | written / `tool_error` | `guard_required` |
-| Create or rename target exists; backup exists; name taken | `conflict` | `already_exists` |
-| Identical `oldSlug`/`newSlug` or `fromSlug`/`intoSlug`; names differing only in case | `conflict` / `tool_error` | `invalid_arguments` |
-| `slug` with `patches`; bad batch size; repeated row; `..` in a slug; ambiguous tail; `organization/` place | `tool_error` | `invalid_arguments` |
+| Create target appeared mid-call; `EEXIST`; rename target, backup or name taken | `tool_error` / `conflict` | `already_exists` |
+| Identical slugs; names differing only in case | `conflict` / `tool_error` | `invalid_arguments` |
+| `slug` with `patches`; batch size; repeated row; `..`; ambiguous tail; `organization/` place | `tool_error` | `invalid_arguments` |
 | Read-only mode | `tool_error` | `read_only` |
-| Title, body or `why` over cap | written | `too_large` |
-| `find_backlinks` on an unknown slug | `ok`, 0 matches | `not_found` with similar slugs |
-| Dry runs of delete, rename, merge, absorb | `ok:false` | `ok:true, dryRun:true` |
+| Title, body or `why` over cap | written / `invalid_arguments` (`why`) | `too_large` |
+| `find_backlinks` on a missing slug | `isError:false`, matches | unchanged, plus `exists:false` |
 | `remove_relation` on an absent edge | `ok:false` | `ok:true, changed:false, alreadyAbsent:true` |
 
-**Protocol 2026-07-28: a follow-up, not now.** Its changes are in the transport: no `initialize`, a
-required `server/discover`, a `resultType` on every result, and no sessions
-([changelog](https://modelcontextprotocol.io/specification/2026-07-28/changelog)). They are
-independent of this wire. Bundling them would double the change's reach and its red goldens. It
-also endorses this design, since cross-call state travels as server-minted handles in tool
-arguments.
+`find_backlinks` stays a success for a missing slug. Wiki links to a deleted slug still match
+(`vault-document/src/backlinks.rs:189-236`), and they are how an agent repairs dangling referrers
+after a delete (`delete_concept.rs:111-116`).
+
+Dry-run `ok` stays `false`:
+
+- `write_safety` already tells agents to decide from `previewReady`, `canConfirm` and
+  `blockedReasons`;
+- no consumer would gain from the change;
+- `dogfood:release-gate` depends on `ok:false`.
+
+### Protocol 2026-07-28: a follow-up
+
+The changes are in the transport: no `initialize`, a required `server/discover`, `resultType` on
+every result, and no sessions ([changelog](https://modelcontextprotocol.io/specification/2026-07-28/changelog)).
+They are independent of this wire, and bundling them would double the reach and the red goldens.
+That revision carries cross-call state as server-minted handles in tool arguments, which is what
+this design does.
 
 ## Flow
 
-1. When the agent calls `get_concepts`, Atlas answers each node with `mtime` and `revision`.
-2. When the agent replaces a body with that `expected_revision` and the bytes still match, Atlas
-   writes and answers the new `revision`; the next chained write uses it with no read.
-3. When the agent omits the guard, Atlas writes nothing and answers `guard_required` with
-   `currentRevision` and `current`; resending with that revision succeeds.
-4. When someone edited the file after the agent's read, even in the same millisecond with the time
-   restored, Atlas writes nothing and answers `vault_conflict` with what is on disk now; the agent
-   merges and retries once, and both edits are on disk.
-5. When the agent sends only `expected_mtime`, Atlas behaves as 2.15 and adds a notice naming
-   `expected_revision` and its value.
-6. When a title, body or `why` is over its cap, Atlas writes nothing and answers `too_large` with
-   the measured size, the cap and the next step.
-7. When the agent is wrong, for example a `find_backlinks` slug with a typo, Atlas answers
-   `not_found` with similar slugs instead of "no referrers", so a delete is not judged safe on a
-   misspelling.
+1. When the agent calls `get_concepts` with `body:"full"`, Atlas answers each node with `mtime`
+   and `revision`. An excerpt or list row answers `mtime` only.
+2. When the agent replaces a body with that `expected_revision` and the bytes match, Atlas asks the
+   card, writes, and answers the new `revision`, the hash of what it wrote. The next write uses it
+   with no read.
+3. When the agent omits a required guard, Atlas answers `guard_required` before any card, with
+   `currentRevision` and the whole text. Resending with that revision succeeds.
+4. When someone edited the file after the read, even keeping its time, Atlas writes nothing and
+   answers `vault_conflict` with the text now on disk. The agent merges and retries once, and both
+   edits survive.
+5. When the agent sends only `expected_mtime`, Atlas behaves as in 2.15 and adds a notice.
+6. When a title, `why`, or a growing body is over its cap, Atlas answers `too_large` with the
+   measured size, the cap and the next step.
+7. When the agent is wrong, for example `find_backlinks` on a misspelt slug, Atlas answers
+   `exists:false`, so an empty list is not read as "safe to delete".
 
 ## States
 
 | State | Web | macOS app |
 |---|---|---|
-| Read with revision | Out of scope: the website runs no MCP server and writes no file | The chat's tool row shows the answer; nothing new to do |
-| Guarded write done | Out of scope: as above | The permission card lists `expected_revision` beside `confirm`; the meaning review stays available (no `guard_mismatch`) |
-| `guard_required` | Out of scope: as above | The tool row shows the refusal sentence; the agent retries; the person approves the retry's card |
-| `vault_conflict` | Out of scope: as above | Same as above; the person's own edit stays on disk and in the editor |
+| Full read with revision | Out of scope: the website runs no MCP server and writes no file | The chat's tool row shows the answer; nothing new to do |
+| Guarded write done | Out of scope: as above | The card lists `expected_revision` beside `confirm`; the meaning review stays available (no `guard_mismatch`) |
+| `guard_required` | Out of scope: as above | No card; the tool row shows the sentence; the agent retries and the person approves the retry's card |
+| `vault_conflict` | Out of scope: as above | The tool row shows the sentence; the person's edit stays on disk and in the editor |
 | `too_large` | Out of scope: as above | The tool row shows the sizes; the agent splits the text |
 | `expected_mtime` notice | Out of scope: as above | Works as 2.15; the review compares the time as today |
-| Dry run | Out of scope: as above | The tool row shows `ok:true, dryRun:true` and the revisions; no card |
-| Largest measured vault (12k nodes, README) | Out of scope: as above | `list_concepts` pages of 500 rows grow by about 30 characters per row |
+| Largest measured vault (50,000 files, `mcp/CHANGELOG.md`) | Out of scope: as above | List rows do not grow; a full read adds about 30 characters per node |
 
 ## Copy
 
-Agent-facing English sentences in Rust (MCP answers are not in a catalogue). The tool row shows
-them verbatim.
+These are agent-facing English sentences in Rust. MCP answers are not in a catalogue, and the tool
+row shows them as they are.
 
 | Key | Where | English |
 |---|---|---|
-| `guard_required` | single write | `{slug} needs expected_revision: this call replaces its {body\|{keys}\|file}. It is at revision {rev} now, and its current text is in current. If your change still fits that text, send the same call with expected_revision: "{rev}".` |
-| `guard_required` | `patches` | `{n} patches need expected_revision because each replaces a body or a list: patches[{i}] ({slug}), ... Nothing was changed. Read them with get_concepts({slugs:[...], body:"full"}) and send each revision it returns.` |
-| `vault_conflict` | replaces `RECOVERY_AFTER_CONFLICT` (`write_checkpoint.rs:184-186`) | `{slug} changed after revision {sent}; it is at {rev} now. Nothing was changed. Its current text is in current: merge your change into it, then send the call again with expected_revision: "{rev}".` |
-| `too_large` body | patch, add | `body is {n} bytes; a node body holds at most 24,576 bytes (UTF-8). Nothing was written. Move detail into linked nodes with add_concepts and keep this body to what defines the node.` |
+| `guard_required` | one file | `{slug} needs expected_revision: this call replaces {its body\|{key} on disk\|the file}. It is at revision {rev} now, and its whole text is in current. If your change still fits that text, send the same call with expected_revision: "{rev}".` |
+| `guard_required` | `patches` | `{n} patches replace text on disk and need expected_revision: patches[{i}] ({slug}), ... Nothing was changed. Read them with get_concepts({slugs:[...], body:"full"}) and send each revision it returns.` |
+| `vault_conflict` | one file; replaces `RECOVERY_AFTER_CONFLICT` (`write_checkpoint.rs:184-186`) | `{slug} changed after revision {sent}; it is at {rev} now. Nothing was changed. Its whole text is in current: merge your change into it, then send the call again with expected_revision: "{rev}".` |
+| `vault_conflict` | `patches` | `patches[{i}] ({slug}) changed after the revision it sent. Nothing was changed. Read the changed nodes with get_concepts({slugs:[...], body:"full"}), merge your changes into them, and send the patches again with the revisions it returns.` |
+| `too_large` body | patch, add, rename | `body is {n} bytes; a node body holds at most 24,576 bytes (UTF-8), or no more than it holds now. Nothing was written. Move detail into linked nodes with add_concepts and keep this body to what defines the node.` |
 | `too_large` title | patch, add | `title is {n} characters; a title holds at most 200. Nothing was written. Put the longer wording in the body.` |
 | `too_large` why | add_relations | `{row}.why is {n} characters; a why holds at most 300. Nothing was written. Keep the reason to one or two sentences.` |
-| notice | `expected_mtime` used | `expected_mtime compares times to the millisecond and is retired in 2.17.0. Send expected_revision: "{rev}" instead; it compares the file's exact contents.` |
+| notice | `expected_mtime` sent | `expected_mtime compares times to the millisecond and misses an edit that keeps the time. Read the node with get_concepts(body:"full") and send its revision as expected_revision.` |
 | notice | both sent | `expected_mtime was not compared: expected_revision decides when both are sent.` |
 | notice | finalize with answers | `expected_revision was not compared: with answers, only the ## Competency answers section is replaced, so edits elsewhere in the file are kept.` |
 | `read_only` | any write | `{tool} changes files, and this server runs read-only (OATLAS_READ_ONLY). Nothing was written. Read tools still answer.` |
 
-No catalogue string changes in this release. `detail.briefPrompt` (en, ko, ja, zh) still works
-because `expected_mtime` is accepted, so its edit ships with the 2.17.0 retirement (Later 1).
-Changing it before the server accepts `expected_revision` would make the briefed write answer
-`unknown_argument`. The replacement clause, in English: "Before writing, pass the revision from
-get_concepts as expected_revision and change only the body with patch_concept." The Korean, Japanese
-and Chinese clauses are written into their catalogues with that edit, since `docs/` prose stays
-English.
+R5 rewrites the app's `detail.briefPrompt` in en, ko, ja and zh in the same release, because the
+app's agents use the bundled server. The English clause becomes: "Before writing, pass the revision
+from get_concepts as expected_revision and change only the body with patch_concept." The other
+locales' clauses are written straight into their catalogues in R5, since `docs/` prose stays
+English. They are not edited now: before R1 lands, the server answers `unknown_argument` to
+`expected_revision`.
 
 ## Edge cases
 
-- **Zero and one.** An empty body still has a revision, and replacing it needs the guard. An empty
-  vault lists no rows.
-- **Largest measured count.** A 12k-node vault (README) with 500-row pages; AC 7 bounds the growth.
-- **First run.** An agent that never read the file gets `guard_required` with `current`; one retry.
+- **Zero and one.** An empty body has a revision, and replacing it needs the guard. An empty vault
+  lists no rows.
+- **Largest measured count.** 50,000 files (`mcp/CHANGELOG.md`). List pages of 500 rows are
+  unchanged.
+- **First run.** An agent that never read the file gets `guard_required` with the whole text, then
+  retries once.
 - **Hangul.**
-  - The revision covers bytes, so an editor that rewrites NFC as NFD causes a conflict, rightly.
-  - The body cap gives Korean about 8,192 syllables against 24,576 English letters: fair by tokens,
-    not by characters.
-  - The title counts characters.
-  - The app hashes decoded text (`task-baseline.ts:144`), so a file with a BOM shows the review as
-    unavailable: a safe miss.
-- **Moved, renamed or unreadable.** A moved vault root answers `not_found` as today, and an
-  unreadable file `tool_error` as today. After a guarded rename the revision is of the moved bytes.
+  - Bytes decide, so an editor that rewrites NFC as NFD causes a conflict, rightly.
+  - The body cap gives Korean about 8,192 syllables against 24,576 English letters: fair by tokens.
+  - The title cap counts characters.
+  - The app keeps the BOM (`task-baseline.ts:143`, `ignoreBOM: true`), so its `contentDigest`
+    equals the SHA-256 of the file's bytes, and the review compares the first 16 hex of it.
+  - Malformed UTF-8 leaves the review unavailable, as today.
+- **Moved, renamed or unreadable.** A moved vault root answers `not_found`, and an unreadable file
+  `tool_error`, as today. After a guarded rename, the revision is that of the bytes written.
 - **Two edits at once.**
-  - In one server, writes take turns (`dispatch.rs:46-50`).
-  - Across two processes, the byte check at the rename narrows the window to the instant between
+  - Within one server, writes take turns (`dispatch.rs:46-50`).
+  - Across processes, R1's commit check against the planned text leaves only the instant between
     compare and rename (Later 3).
-  - A touch that changes only the time is no conflict, and neither is a revert to the exact bytes.
-- **Offline.** Nothing leaves the computer; nothing changes.
+  - A touch that leaves the bytes alone is no conflict, and neither is a revert to the exact bytes.
+- **Offline.** Nothing leaves the computer.
 
 ## Out of scope
 
-- Audit finding 11 (dangling references, kind rules): it decides refusal versus finding per tool,
-  not freshness or size.
-- Caps on other frontmatter values: none measured over 200 characters yet.
-- `destructiveHint` on `patch_concept`: annotations are per tool, and no host is known to act on
-  them.
-- The app's own writers: the `fix/edit-detection-*` branches cover them.
-- The protocol move: Later 2.
+- **Audit finding 11 (dangling references, kind rules).** It decides refusal versus finding per
+  tool, not freshness.
+- **Caps on other frontmatter values.** None is measured over 200 characters.
+- **Annotations.** `mcp-retired-and-docs` already sets `destructiveHint` (a323a680a9).
+- **The app's own writers.** The `fix/edit-detection-*` branches cover them.
+- **The protocol move.** Later 2.
 
 ## Acceptance criteria
 
-1. **Same-instant red.** Given each required-guard write in the table, and a file edited after the
-   read with its `st_mtime_ns` restored, or set 0.4 ms later: when the write sends the read's
-   `expected_revision`, it answers `vault_conflict` with `currentRevision` and `current`. The
-   planted line is still on disk, and the 2.15 binary run on the same case erases it.
-   `src-tauri/crates/mcp-server/tests/write_revision.rs` checks this, as does
-   `tests/differential/corpus/safety/same-instant-edit.jsonl`.
-2. **Omitted-guard red and one retry.** Given each required-guard write without a guard: it answers
-   `guard_required`, the file's bytes are unchanged, and resending with `currentRevision` gives
-   `ok:true` and a `revision` equal to the hash of the bytes on disk. Same test file.
-3. **Revision everywhere, chain with no re-read.**
-   - Every field placed under A equals the first 16 hex characters of the SHA-256 of the file's
-     bytes.
-   - An unguarded key patch answers no `revision`.
-   - `get_concepts`, then a guarded `patch_concept`, then another, then a guarded `delete_concept`
-     succeeds using only the revisions each answer returned.
+All Rust tests run with the `test-hooks` feature, and the planted edits use the `before_entry` and
+`before_commit` hooks.
 
-   Same test file.
-4. **Coexistence.**
-   - `expected_mtime` alone satisfies a required guard and adds the notice.
-   - Sent together, a stale `expected_mtime` and a current `expected_revision` write, with the
-     "not compared" notice.
-   - A stale `expected_revision` with a current `expected_mtime` answers `vault_conflict`.
-
-   Same test file.
+1. **Same-instant red.** For every "required" row of the guard table (`body`, an existing key,
+   `patches`, delete, merge, rename with `overwrite`, rename with `newKind` in both body actions,
+   finalize without `answers`), the file is edited after the read, then its `st_mtime_ns` is
+   restored, or set 0.4 ms later.
+   - Sending the read's `expected_revision` answers `vault_conflict`.
+   - The planted line survives, where the 2.15 binary erases it.
+   - Checked by `src-tauri/crates/mcp-server/tests/write_revision.rs` and
+     `tests/differential/corpus/safety/same-instant-edit.jsonl`.
+2. **Omitted guard and one retry.** For each "required" row, a call without a guard (with write
+   consent on) answers `guard_required`.
+   - No card was asked, and the bytes are unchanged.
+   - Resending with `currentRevision` gives `ok:true` and a `revision` equal to the SHA-256 of the
+     text that call committed.
+   - A planted edit between commit and answer does not change that revision. Same file.
+3. **Tokens only beside text, and a chain with no re-read.**
+   - Excerpt `get_concepts`, `list_concepts` rows, `find_backlinks` matches, and every unguarded
+     write answer (the no-op included) carry no `revision`. Unguarded write answers carry no
+     `mtime` either.
+   - With a planted edit after a full read, a body write that carries the newest token any
+     unguarded answer or list row offered is refused.
+   - A full `get_concepts`, two guarded `patch_concept` calls and a guarded `delete_concept` succeed
+     on the returned revisions alone. Same file.
+4. **Existing-key guard and coexistence.**
+   - Changing `title` or `status` to a new value without a guard answers `guard_required`.
+   - Adding an absent key, or setting the value it already has, writes.
+   - `expected_mtime` alone satisfies a guard and adds the notice.
+   - A stale `expected_mtime` with a current `expected_revision` writes, with the "not compared"
+     notice.
+   - A stale `expected_revision` with a current `expected_mtime` answers `vault_conflict`. Same
+     file.
 5. **Size cap red.**
-   - A 201-character title, a 24,577-byte body (8,193 Hangul syllables included) and a
-     301-character `why` each answer `too_large`, and nothing is written.
-   - At exactly the cap, the write is `ok`.
-   - A frontmatter-only patch on a hand-written 40 KB file is `ok`.
-
-   `src-tauri/crates/mcp-server/tests/write_size_caps.rs`.
+   - A 201-character title and a 301-character `why` answer `too_large`, as does a 24,577-byte body
+     (8,193 Hangul syllables) replacing a smaller one. Nothing is written.
+   - At exactly the cap, the write succeeds.
+   - On a hand-written 40 KB node, a guarded body edit that shrinks it by one byte succeeds, and so
+     does a frontmatter key add.
+   - Checked by `src-tauri/crates/mcp-server/tests/write_size_caps.rs`.
 6. **Code-mapping table.** One table-driven test plants every row of the C table and asserts
-   `errorCode`, `legacyErrorCode` (present exactly when the code changed) and `ok`. It also asserts
-   that no answer carries `conflict`. `src-tauri/crates/mcp-server/tests/error_code_table.rs`.
+   `errorCode` and `ok`.
+   - `ChangedOnDisk` and the target that appears mid-call are planted with the hooks.
+   - No answer carries `conflict`, and `find_backlinks` on a deleted slug with a wiki-link referrer
+     answers that referrer and `exists:false`.
+   - Checked by `src-tauri/crates/mcp-server/tests/error_code_table.rs`.
 7. **Surface check.**
-   - `pnpm docs:surface:check`, `pnpm mcp:differential` (each changed golden listed in the PR) and
-     `cargo test -p mcp-server` pass.
-   - Every description in `tools/list` is at most 4,096 characters, and `tools/list` grows at most
-     2,000.
+   - `pnpm docs:surface:check`, `cargo test -p mcp-server` and `pnpm mcp:differential` pass. The
+     goldens are regenerated on the integration tree with `--goldens=write` and never merged by
+     hand, and each changed golden is listed in the PR.
+   - Every description is at most 4,096 characters, and `tools/list` grows by at most 2,000.
    - No write tool has `readOnlyHint: true`.
-   - `list_concepts` on `docs/ontology` grows at most 15%.
-   - `rg 'expected_mtime' .agents src/features/vault-agent` finds each line only beside
+   - `rg 'expected_mtime' .agents src templates .claude/rules` finds each hit beside
      `expected_revision`.
-8. **Installed-app walk with recovery proof.**
-   - In the built app on a scratch copy of `docs/ontology`, Claude Code replaces a node's body
-     while the walker appends a line in an editor and restores its time. The agent gets
-     `vault_conflict`, merges, retries once, and both texts are on disk.
-   - The permission card shows `expected_revision`, and the meaning review is available.
+   - `ontology-change-set.ts` hides the three new arguments.
+8. **Installed-app walk with recovery proof.** In the built app on a scratch copy of
+   `docs/ontology`:
+   - Claude Code replaces a body from the app's brief prompt while the walker appends a line in an
+     editor and restores the time. The agent gets `vault_conflict`, merges, and retries once, and
+     both texts are on disk.
+   - The card shows `expected_revision`, and the meaning review is available.
    - The capture stays outside the repository, and the PR cites its path.
 
 ## Risks
 
-1. **Agents treat `currentRevision` as a vending token and retry blindly, and the loss returns one
-   step later.**
-   - First slice: the single-file refusal carries `current`; the batch refusal carries no tokens;
-     the message tells the agent to compare.
-   - Probe: in AC 8, and in five Claude Code and Codex transcripts on the dogfood copy, count the
-     retries that drop the planted line. Above one in five, `vault_conflict` answers withhold
-     `currentRevision` until a read.
-2. **Answers grow past host limits.**
-   - First slice: 16-hex tokens, `current` capped at the body cap, and no text in batch refusals.
-   - Probe: the AC 7 measures, and `get_concepts` full on a capped Korean node counted with the
-     token-count API (the 8k estimate is an assumption).
-3. **Callers break.** These are prompts that body-patch without a guard, the app review that
-   expects a time, and scripts that branch on `conflict`.
-   - Design: `expected_mtime` still satisfies the guard in 2.16, `legacyErrorCode` is sent for one
-     minor, and R5 updates every call site in Today together with the app review.
-   - Probe: `pnpm decisions:find`, and the issue tracker for "guard_required" in the two weeks after
-     release.
+1. **Agents retry blindly with `currentRevision`.**
+   - First slice: refusals carry the whole text, batch refusals and partial reads carry no token,
+     and the message asks the agent to merge.
+   - Probe: in AC 8 and in five transcripts, count the retries that drop the planted line. Above one
+     in five, `vault_conflict` withholds the token until a full read.
+2. **The guard on existing keys makes small edits cost one more call.**
+   - First slice: the refusal is the read, and the retry needs no other call.
+   - Probe: the R1 transcript count, plus the share of `guard_required` answers on `status`- or
+     `title`-only patches. Above half, add an optional per-key `expected_values` (an anchored
+     edit).
+3. **Callers break.** These are prompts that patch without a guard, the app review, the dogfood
+   gate, and user vaults whose `AGENTS.md` teaches `expected_mtime`.
+   - Design: `expected_mtime` stays accepted. The slice that breaks a caller updates it (R1: the
+     change-set filter; R2: the review and the card; R5: the skills, prompts, templates and rules),
+     and dry-run `ok` stays.
+   - Probe: AC 7's grep, and `dogfood:release-gate` on the release candidate.
 
 ## Later
 
-Build order of this release (each slice updates its own tools' schema, descriptions and goldens).
-Everything lands after the three in-flight slices, on one integration branch, and ships as one
-minor release, so agents adapt once:
+Build order (each slice updates its own tools' schemas, descriptions and goldens, and its broken
+callers). All of it lands after `mcp-write-correctness`, `mcp-query-budget` and
+`mcp-retired-and-docs` on `integration/mcp-audit-fixes-2026-12-16`, and ships as one minor, so
+agents adapt once.
 
-- **R1 (first slice).** `revision` on `get_concepts`; `expected_revision` on `patch_concept` (single
-  and `patches`), `delete_concept` and `merge_concepts`; the required guard, `guard_required`,
-  `vault_conflict` with `current`, and the coexistence rules. It closes the data loss (T1, T3, T4,
-  T6, T7), the money/data risk.
-- **R2.** The revision in the other places A lists; the guard on whole lists and maps, on
-  `overwrite`, and on finalize; the app review and card accept `expected_revision`.
-- **R3.** Size caps, `too_large`.
-- **R4.** The code table, `legacyErrorCode`, dry-run `ok`. `mcp-write-correctness` owns
-  `find_backlinks.rs` (finding 9); if it lands `exists:false` instead of `not_found`, R4 switches it.
-- **R5.** Rollout:
-  - `mcp/README.md`, including the SHA-1 line at :24, and
-    `docs/ontology/capabilities/mcp-tool-server.md`;
-  - `guides.json` `write_safety`, regenerated `docs/.generated/mcp-surface.json`, the skills,
-    `system-prompt.ts` and the docs listed in Today;
+- **R1 (first slice).** It closes the data loss (T1, T3, T4, T6, T7) and comes first because it
+  risks the person's files.
+  - `revision` on full `get_concepts`;
+  - `expected_revision` and the required guard on `patch_concept` (`body`, existing keys,
+    `patches`), `delete_concept` and `merge_concepts`;
+  - `guard_required` before consent, single and batch refusals, and the bytes-hash rules of A;
+  - the commit check against the planned text, and the withheld `mtime`;
+  - the transcript count, and the two new arguments in `ontology-change-set.ts`.
+- **R2.**
+  - Rename (`overwrite`, `newKind` body actions), finalize, and the guard on the relation tools;
+  - the dry-run revisions;
+  - the app review and card accepting `expected_revision`, and `expected_target_revision` in the
+    change-set filter.
+- **R3.** Size caps and `too_large`, recoding 4945fd9b0a's `why` refusal.
+- **R4.**
+  - The code table;
+  - `exists:false` on `find_backlinks`, which `mcp-write-correctness` did not touch;
+  - `remove_relation` on an absent edge.
+- **R5.** Rollout.
+  - `mcp/README.md` (the SHA-1 line at :24) and `docs/ontology/capabilities/mcp-tool-server.md`;
+  - `guides.json` `write_safety`, and `docs/.generated/mcp-surface.json` regenerated;
+  - the skills, `system-prompt.ts`, `detail.briefPrompt` in four locales,
+    `templates/starter-vault/{en,ko}/AGENTS.md`, `.claude/rules/surfaces.md:90`, and the docs in
+    Today;
   - a `mcp/CHANGELOG.md` entry and `pnpm record:new -- --kind=change`;
-  - version 2.16.0. It is a minor because schemas are read each session and every changed answer
-    names its next call; if the owner wants strict semver, the release PR renames it 3.0.0.
+  - version 2.16.0. A wire break ships as a 2.x minor, as "33 tools become 23" did
+    (`mcp/CHANGELOG.md:112`).
 
 After the release, ranked:
 
-1. **2.17.0.** Retire `expected_mtime`/`expected_into_mtime` to retired answers, drop
-   `legacyErrorCode`, change `detail.briefPrompt` in all four locales. It comes next once 2.16 has
-   been out one release.
-2. **Protocol 2026-07-28** as its own spec. Next when Claude Code or Codex sends 2026-07-28 by
-   default (probe: their `protocolVersion`).
-3. **Cross-process write lock** (an advisory lock file in the vault). Next if two server processes
-   are seen writing one vault.
-4. **Section hashes for anchored body edits.** Next if retries show agents resending whole bodies to
-   change one section.
+1. **Keep `expected_mtime` without failing old vaults.** Atlas never rewrites a user's `AGENTS.md`,
+   so 2.17 keeps accepting `expected_mtime` with the notice and never refuses it. `validate_vault`
+   gains a finding that names the `AGENTS.md` line and its `expected_revision` wording, for the
+   person to apply. Removing it needs its own decision. It comes next once 2.16 has shipped.
+2. **Protocol 2026-07-28** as its own spec. It comes next when Claude Code or Codex sends
+   2026-07-28 by default (probe: their `protocolVersion`).
+3. **Cross-process write lock** (an advisory lock file). It comes next if two server processes are
+   seen writing one vault.
+4. **Per-key or section anchors** (`expected_values`, section hashes). They come next if Risk 2's
+   probe passes its line.
 
 ## Owner question
 
-None. The guard set, the caps and the version are decided above, each with how to reverse it.
+None. The version follows the 2.x precedent, and each choice above says how to reverse it.
 
 ## Revisions
 
 - 2026-12-16: first draft.
+- 2026-12-16: review fixes.
+  - The guard now covers `rename_concept` with a `newKind` body change and any existing key on disk.
+  - Revisions are handed out only beside the text they certify, and unguarded write answers drop
+    `mtime`, which amends 7b5c2c49.
+  - The revision is the hash of the bytes committed and read, and the commit check compares the
+    planned text.
+  - Dropped: `legacyErrorCode` and the dry-run `ok` change.
+  - `find_backlinks` answers `exists:false`.
+  - Added: the body-growth cap, the order against consent, and the batch conflict copy.
+  - Completed: the code table and the callers.
+  - Fixed: the BOM, vault-size, protocol and SHA-1 citations.
