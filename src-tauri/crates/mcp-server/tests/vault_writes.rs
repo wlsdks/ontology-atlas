@@ -520,3 +520,38 @@ fn a_frontmatter_value_the_vault_format_cannot_read_back_is_refused_and_nothing_
     );
     assert_eq!(flat["ok"], true, "{flat}");
 }
+
+/// An indented `key: value` under a block list belongs to that list's item, not to the top level:
+/// a patch sets, adds and removes only the keys written at the left margin.
+#[test]
+fn a_patch_changes_only_top_level_keys_and_leaves_a_nested_key_of_the_same_name_alone() {
+    const FOLLOW_UP: &str =
+        include_str!("../../../../templates/organization/ko/automations/promise-follow-up.md");
+    let planted = FOLLOW_UP.replacen(
+        "---\n",
+        "---\nuid: 66666666-6666-4666-8666-666666666666\n",
+        1,
+    );
+    let mut vault = Vault::start();
+    vault.plant("automations/promise-follow-up.md", &planted);
+    let answer = vault.call(
+        "patch_concept",
+        r#"{"slug":"automations/promise-follow-up","frontmatter":{"title":"Renamed note","when":"weekly","days":null}}"#,
+    );
+    assert_eq!(answer["ok"], true, "{answer}");
+    let written = vault
+        .file("automations/promise-follow-up.md")
+        .expect("the file");
+    let top_title = planted
+        .lines()
+        .find(|line| line.starts_with("title: "))
+        .expect("a top-level title");
+    let expected = planted
+        .replacen(&format!("{top_title}\n"), "title: Renamed note\n", 1)
+        .replacen(
+            "  - ask -> post\n---\n",
+            "  - ask -> post\nwhen: weekly\n---\n",
+            1,
+        );
+    assert_eq!(written, expected);
+}

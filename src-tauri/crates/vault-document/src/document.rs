@@ -64,6 +64,9 @@ struct EntrySpan {
     range: Range<usize>,
     /// Whether the reader kept the key (it refuses `__proto__` and its kind).
     kept: bool,
+    /// Whether the key line starts at the left margin. The reader also takes an indented
+    /// `key: value` under a block list's item as a key, but an edit must not land there.
+    at_margin: bool,
 }
 
 impl Document {
@@ -201,7 +204,8 @@ impl Document {
         }
     }
 
-    /// The bytes of the whole lines the top-level `key` owns, for the last time it is written.
+    /// The bytes of the whole lines the top-level `key` owns, for the last time it is written at
+    /// the left margin.
     pub fn entry_range(&self, key: &str) -> Option<Range<usize>> {
         let Layout::Framed(framed) = &self.layout else {
             return None;
@@ -210,7 +214,7 @@ impl Document {
             .entries
             .iter()
             .rev()
-            .find(|entry| entry.kept && entry.key == key)
+            .find(|entry| entry.kept && entry.at_margin && entry.key == key)
             .map(|entry| entry.range.clone())
     }
 
@@ -336,12 +340,26 @@ fn entry_span(entry: &ReadEntry, lines: &[Line<'_>]) -> Option<EntrySpan> {
         key: entry.key.clone(),
         range: first.start..last.end,
         kept: entry.value.is_some(),
+        at_margin: !first
+            .text
+            .starts_with(answer_format::whitespace::is_whitespace),
     })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_edit_finds_only_a_key_written_at_the_left_margin() {
+        let text = "---\ntitle: Top\nblocks:\n  - id: a\n    title: Nested\n---\n";
+        let document = Document::from_text(text);
+        let range = document.entry_range("title").expect("the top-level title");
+        assert_eq!(text.get(range), Some("title: Top\n"));
+        assert_eq!(document.entry_range("id"), None);
+        let nested_only = Document::from_text("---\nblocks:\n  - id: a\n    when: x\n---\n");
+        assert_eq!(nested_only.entry_range("when"), None);
+    }
 
     #[test]
     fn the_first_fence_after_the_opening_closes_the_frontmatter() {
