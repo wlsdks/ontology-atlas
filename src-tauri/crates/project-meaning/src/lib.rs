@@ -11,8 +11,8 @@ mod stored_name_shapes;
 mod structure_readiness;
 
 pub use competency_answers::{
-    COMPETENCY_ROW_WITNESSES_MAX, RenderedAnswers, render_competency_answers,
-    with_competency_section,
+    COMPETENCY_ROW_WITNESSES_MAX, RenderedAnswers, has_competency_section,
+    render_competency_answers, with_competency_section,
 };
 pub use competency_markdown::{
     AnswerRow, AnswerStatus, MarkdownFault, RelationWitness, Witnesses, parse_competency_markdown,

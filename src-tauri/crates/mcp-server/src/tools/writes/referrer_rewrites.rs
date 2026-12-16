@@ -49,7 +49,8 @@ fn kept_entry_warning(entry: &KeptEntry, new_kind: &str) -> String {
     )
 }
 
-/// One sentence per entry a kind change left in its list, and per referrer a write tool never edits.
+/// One sentence per entry a kind change left in its list, per referrer a write tool never edits, and
+/// per note that goes with a reference the survivor of a merge had to the absorbed node.
 pub fn warnings(plan: &RedirectPlan, new_kind: Option<&str>, old_slug: &str) -> Vec<String> {
     let kept = plan
         .kept_in_place
@@ -60,7 +61,13 @@ pub fn warnings(plan: &RedirectPlan, new_kind: Option<&str>, old_slug: &str) -> 
             "{slug} refers to {old_slug}, but write tools never edit an agent instruction file or a hidden path, so that reference was left as it was: update it by hand."
         )
     });
-    kept.chain(unwritable).collect()
+    let removed = plan.removed_notes.iter().map(|note| {
+        format!(
+            "\"{}\" held this note about {old_slug}, which went with the reference to it: {}",
+            note.slug, note.text
+        )
+    });
+    kept.chain(unwritable).chain(removed).collect()
 }
 
 /// The entries that rewrite each referrer, from the text each was planned from.

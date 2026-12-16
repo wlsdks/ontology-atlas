@@ -2,6 +2,7 @@
 //! sets or removes a frontmatter key of a node it names (a relation, a `why`).
 
 use confined_files::{ConfinedPath, PlanEntry, WritablePath};
+use vault_document::Document;
 use vault_edit::{
     EditRefusal, FieldPatch, KeyChange, NodeFields, Setting, SourceDocument, SourceRefusal,
     check_identity_patch, check_node_identity, edit_frontmatter, fill_missing_uid, patched,
@@ -54,9 +55,14 @@ pub fn source_refusal(view: &VaultView<'_>, slug: &str, refusal: SourceRefusal) 
     }
 }
 
-/// A line edit refused: an unclosed frontmatter is the file's fault, not the caller's.
+/// A line edit refused: what a file holds is the file's fault, not the caller's.
 pub fn edit_refusal(refusal: EditRefusal) -> ToolError {
     ToolError::failed(refusal.to_string())
+}
+
+/// [`edit_refusal`] for a change of one entry of a key, naming the file whose lines stand in its way.
+pub fn entry_refusal(slug: &str, refusal: &EditRefusal) -> ToolError {
+    ToolError::failed(format!("\"{slug}\" was not changed: {refusal}"))
 }
 
 /// The changes a patch makes to the lines of a file: `null` removes a key, anything else sets it.
@@ -101,31 +107,64 @@ pub fn plan_patch(
     patch: &FieldPatch,
     body: Option<&str>,
 ) -> Result<PlannedPatch, ToolError> {
-    let OpenedNode { writable, source } = opened;
-    let previous = NodeFields::from_frontmatter(source.document.frontmatter());
+    let previous = NodeFields::from_frontmatter(opened.source.document.frontmatter());
     check_identity_patch(&previous, patch).map_err(|refusal| identity_refusal(&refusal))?;
     let mut next = patched(&previous, patch);
-    let minted_uid = fill_missing_uid(&previous, &mut next, &SessionUids);
-    check_node_identity(view.documents(), slug, &next)
-        .map_err(|refusal| identity_refusal(&refusal))?;
-    let mut text = edit_frontmatter(&source.raw, &key_changes(patch, minted_uid.as_deref()))
-        .map_err(edit_refusal)?;
+    let minted_uid = mint_identity(view, slug, &previous, &mut next)?;
+    let mut text = edit_frontmatter(
+        &opened.source.raw,
+        &key_changes(patch, minted_uid.as_deref()),
+    )
+    .map_err(edit_refusal)?;
     if let Some(body) = body {
         text = replace_body(&text, body).map_err(edit_refusal)?;
     }
+    Ok(planned(opened, text, minted_uid))
+}
+
+/// The change from `opened` to `text`, the same file with some entries of its keys edited.
+pub fn plan_text(
+    view: &VaultView<'_>,
+    slug: &str,
+    opened: OpenedNode,
+    text: String,
+) -> Result<PlannedPatch, ToolError> {
+    let previous = NodeFields::from_frontmatter(opened.source.document.frontmatter());
+    let mut next = NodeFields::from_frontmatter(Document::from_text(&text).frontmatter());
+    let minted_uid = mint_identity(view, slug, &previous, &mut next)?;
+    let text = edit_frontmatter(&text, &key_changes(&Vec::new(), minted_uid.as_deref()))
+        .map_err(edit_refusal)?;
+    Ok(planned(opened, text, minted_uid))
+}
+
+/// Gives a node without a `uid:` one, and refuses one whose identity another file claims.
+fn mint_identity(
+    view: &VaultView<'_>,
+    slug: &str,
+    previous: &NodeFields,
+    next: &mut NodeFields,
+) -> Result<Option<String>, ToolError> {
+    let minted_uid = fill_missing_uid(previous, next, &SessionUids);
+    check_node_identity(view.documents(), slug, next)
+        .map_err(|refusal| identity_refusal(&refusal))?;
+    Ok(minted_uid)
+}
+
+fn planned(opened: OpenedNode, text: String, minted_uid: Option<String>) -> PlannedPatch {
+    let OpenedNode { writable, source } = opened;
     let file = writable.as_confined().clone();
     let unchanged = text == source.raw;
     let revision = Revision::of(text.as_bytes());
     let entry = PlanEntry::write(writable, text)
         .expecting_text(source.raw)
         .expecting_modified(source.modified);
-    Ok(PlannedPatch {
+    PlannedPatch {
         entry,
         file,
         minted_uid,
         unchanged,
         revision,
-    })
+    }
 }
 
 /// Applies planned patches all or nothing, refusing a file reserved for a person.

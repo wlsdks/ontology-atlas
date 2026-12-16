@@ -12,8 +12,11 @@ What an existing caller must change first:
   - `delete_concept` with `confirm: true`;
   - `merge_concepts` with `confirm: true` (the revision of `fromSlug`);
   - `rename_concept` with `overwrite: true` (as `expected_target_revision`), or with a
-    `newKind` that replaces the body;
-  - `finalize_project_meaning` without `answers`.
+    `newKind` that replaces the body or changes or drops `domain`;
+  - `add_relations` with a `why`, or `remove_relation` with a `replaceWith`, that takes the
+    place of another note or `domain`; the answer gives the old note as `removedRationale`;
+  - `finalize_project_meaning` on a body that has a `## Competency answers` section, with
+    or without `answers`. The first `answers` of a project need none.
 - **Where the revision comes from:** `get_concepts` with `body: "full"` answers
   `revision`, the first 16 hex characters of the SHA-256 of the file's bytes. Excerpt
   and list rows carry none. `add_concepts` rows and every write whose
@@ -36,12 +39,18 @@ What an existing caller must change first:
   | Two identical slugs, or two that differ only in letter case; a slug repeated in one `add_concepts` batch | `conflict` or `tool_error` | `invalid_arguments` |
   | `slug` beside `patches`, the size of a batch, a repeated row, a slug with `..`, an ambiguous tail, a place under `organization/` | `tool_error` | `invalid_arguments` |
   | No guard on a `finalize_project_meaning` without `answers` | `tool_error` | `guard_required` |
+  | No `projectSlug` on `finalize_project_meaning`, `connect_project_source` or `disconnect_project_source` | `tool_error` | `invalid_arguments` |
+  | A `finalize_project_meaning` for a project no file has | `tool_error` | `not_found` |
+  | A write slug that names an agent instruction file, or has a segment starting with a dot | `tool_error` | `invalid_arguments` |
   | A write on a read-only server | `tool_error` | `read_only` |
   | A `why` or `replaceWith.why` over 300 characters | `invalid_arguments` | `too_large` |
 
 - **Size caps:** a `title` over 200 characters, a `why` over 300, and a `body` over
   24,576 bytes of UTF-8 that is also longer than the one it replaces are refused as
   `too_large`, with the measured size and the cap.
+- **A body over 40,000 characters is not replaced or finalized**, whichever guard is sent,
+  and answers `too_large`: a full read cuts it there, so nobody has shown its end was read.
+  Its frontmatter and relations still change.
 - **`find_backlinks` adds `exists: false`** for a slug no file has. The call still
   succeeds and lists the links left pointing at it.
 - **`remove_relation` with `confirm: true` on a relation that is not there** answers
@@ -57,12 +66,19 @@ What else changes:
   `add_relations` row names its own.
 - `guard_required` comes before the consent card, so nobody approves a call that will
   be refused.
-- The guard is optional on `add_relations` and `remove_relation`, on a rename that only
+- The guard is optional on every other `add_relations` and `remove_relation`, on a rename that only
   moves the file, and for the survivor of a merge (`expected_into_revision`); one that
   is sent is compared. A rename over a file answers `targetRevision` only when
-  `expected_revision` named the moved text too. `finalize_project_meaning` with
-  `answers` compares none and says
-  so in its `notice`.
+  `expected_revision` named the moved text too. The first `answers` of a project compare
+  none and say so in a `notice`.
+- A relation edit, rename or merge changes only the lines of its own edge. It used to
+  write the whole key again from what the reader gave, which dropped comments, notes of
+  several lines and text in another form. Where an edge cannot change without losing such
+  text, the call is refused, names the file and changes no file.
+- A patch skips a key that has the value already, so the comments in its lines stay. A
+  list in another order is another value and needs the guard.
+- A refused row of `add_concepts` or `add_relations` says that this row was not written,
+  since other rows may have been.
 - A guard in `patches` or `relations` is compared with the file as the call found it, so
   the call's own earlier rows never make a later row stale.
 - The `delete_concept` preview returns `captured`, the whole body it would remove.

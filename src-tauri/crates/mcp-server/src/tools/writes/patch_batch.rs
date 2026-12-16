@@ -8,6 +8,7 @@
 //! written and leaves none.
 
 use confined_files::ConfinedPath;
+use vault_document::FULL_BODY_MAX_CHARS;
 use vault_edit::{Setting, SourceDocument};
 
 use super::answer_fields::{Fields, output};
@@ -17,11 +18,13 @@ use super::object_checks::{allowed_keys, has_key, member, non_blank, plain_objec
 use super::patch_concept::check_title;
 use super::patch_document::{OpenedNode, apply_patches, plan_patch};
 use super::sent_setting::Sent;
-use super::size_caps::{require_replacement_fits, require_title_fits};
+use super::size_caps::{Refused, grouped, require_replacement_fits, require_title_fits};
 use super::vault_view::VaultView;
 use super::write_aftermath::{findings_on_written, measure_coverage, share_counts, source_state};
 use super::write_gates::{require_not_reserved, require_valid_frontmatter_patch};
-use super::write_guard::{REVISION, Replaced, SentGuard, TIME, joined};
+use super::write_guard::{
+    REVISION, Replaced, SentGuard, TIME, WHAT_STILL_WORKS, chars_past_a_read, joined,
+};
 use crate::arguments::Arguments;
 use crate::audit::{ActivityContent, NodeWrite, ShareMeasure, WriteDone, WriteRecord};
 use crate::error::{ErrorCode, ToolError};
@@ -115,6 +118,23 @@ fn guards_missing(patches: &[Patch], sources: &[&SourceDocument]) -> Option<Tool
     ))
 }
 
+/// The refusal of a batch in which some patches replace a body longer than a read shows.
+fn bodies_unseen(patches: &[Patch], sources: &[&SourceDocument]) -> Option<ToolError> {
+    let Concerned { rows, .. } = Concerned::among(patches, |index, patch| {
+        patch.body.is_some()
+            && sources
+                .get(index)
+                .is_some_and(|source| chars_past_a_read(source).is_some())
+    })?;
+    Some(ToolError::new(
+        ErrorCode::TooLarge,
+        format!(
+            "{rows}: the body is longer than the {} characters a read shows, so replacing it would erase text that was not read. Nothing was changed. {WHAT_STILL_WORKS}",
+            grouped(FULL_BODY_MAX_CHARS)
+        ),
+    ))
+}
+
 /// The refusal of a batch in which some files are no longer the version their patch names.
 fn guards_stale(
     permit: &Permit<'_>,
@@ -146,7 +166,7 @@ fn guards_stale(
     ))
 }
 
-/// The refusal `guards_missing` makes, before anyone is asked. `None` when every patch that needs a
+/// The refusals `bodies_unseen` and `guards_missing` make, before anyone is asked. `None` when every patch that needs a
 /// guard has one, or the call is refused for another reason after the question.
 pub(super) fn missing_guard(vault: &UnaskedVault<'_>, arguments: &Arguments) -> Option<ToolError> {
     let patches: Vec<Patch> = sent_patches(arguments)
@@ -160,7 +180,8 @@ pub(super) fn missing_guard(vault: &UnaskedVault<'_>, arguments: &Arguments) -> 
         .iter()
         .map(|patch| vault.source(&patch.slug))
         .collect::<Option<_>>()?;
-    guards_missing(&patches, &sources.iter().collect::<Vec<_>>())
+    let sources: Vec<&SourceDocument> = sources.iter().collect();
+    bodies_unseen(&patches, &sources).or_else(|| guards_missing(&patches, &sources))
 }
 
 /// The checks one patch passes before any file is touched; `label` names it in a refusal.
@@ -191,7 +212,11 @@ fn check_patch(members: &[(String, Setting)], label: &str) -> Result<Patch, Tool
         }
     };
     check_title(&keys)?;
-    require_title_fits(member(&keys, "title"), &at("frontmatter.title"))?;
+    require_title_fits(
+        member(&keys, "title"),
+        &at("frontmatter.title"),
+        Refused::Call,
+    )?;
     Ok(Patch {
         slug,
         keys,
@@ -295,8 +320,9 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
         })
         .collect::<Result<_, _>>()?;
     let sources: Vec<&SourceDocument> = opened.iter().map(|node| &node.source).collect();
-    if let Some(refusal) =
-        guards_missing(&patches, &sources).or_else(|| guards_stale(permit, &patches, &opened))
+    if let Some(refusal) = bodies_unseen(&patches, &sources)
+        .or_else(|| guards_missing(&patches, &sources))
+        .or_else(|| guards_stale(permit, &patches, &opened))
     {
         return Err(refusal);
     }

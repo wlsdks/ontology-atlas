@@ -1,8 +1,9 @@
 //! What proves that an agent saw the text a write replaces: `expected_revision`, compared with the
 //! file's bytes, or the older `expected_mtime`, compared as `expected_mtime` says. A write that
 //! replaces text on disk needs one of them. A write without it, or with one that names another
-//! version, changes nothing, and its refusal carries the revision and the whole text of the file now,
-//! so the next call can succeed without another read.
+//! version, changes nothing, and its refusal carries the revision and the text of the file now, so the
+//! next call can succeed without another read. A body longer than a read shows is never replaced: no
+//! caller can have seen all of it.
 
 use confined_files::{ConfinedPath, ModifiedTime};
 use vault_document::{BodyMode, FULL_BODY_MAX_CHARS, describe_body_delivery};
@@ -12,6 +13,7 @@ use vault_edit::{
 
 use super::expected_mtime::is_current;
 use super::object_checks::member;
+use super::size_caps::grouped;
 use crate::arguments::Arguments;
 use crate::error::{CurrentDetails, CurrentText, ErrorCode, ToolError};
 use crate::revision::Revision;
@@ -57,11 +59,16 @@ pub enum Replaced {
     Keys(Vec<String>),
     File,
     CertifiedBody,
+    /// The `## Competency answers` section of a project.
+    Answers,
+    /// The note about the node of this slug in `relation_notes`.
+    Note(String),
 }
 
 impl Replaced {
     /// What `patch` and `body` replace of `source`, or `None` when they only add keys or set the
-    /// values it already has. A removed key is replaced by nothing, so it counts. A patch that changes
+    /// values it already has. A removed key is replaced by nothing, so it counts, and so does a list
+    /// put in another order than a person wrote it in. A patch that changes
     /// the node's identity is refused whatever it sends, so it is not told to send a guard first.
     pub fn by_patch(
         source: &SourceDocument,
@@ -79,8 +86,7 @@ impl Replaced {
             .iter()
             .filter(|(key, value)| {
                 held.get(key).is_some_and(|now| {
-                    matches!(value, Setting::Null)
-                        || stored_setting(key, now.clone()) != stored_setting(key, value.clone())
+                    matches!(value, Setting::Null) || *now != stored_setting(key, value.clone())
                 })
             })
             .map(|(key, _)| key.clone())
@@ -94,7 +100,47 @@ impl Replaced {
             Self::Keys(keys) => format!("replaces {} on disk", keys.join(", ")),
             Self::File => "replaces the file".to_string(),
             Self::CertifiedBody => "certifies its body".to_string(),
+            Self::Answers => "replaces its ## Competency answers section".to_string(),
+            Self::Note(target) => format!("replaces its note about {target}"),
         }
+    }
+
+    /// The refusal of a call that stands for the whole body of `source`, which no read shows whole: a
+    /// full read cuts a body this long, and its text sent back would erase the rest.
+    pub fn of_unseen_text(&self, slug: &str, source: &SourceDocument) -> Option<ToolError> {
+        if !matches!(self, Self::Body | Self::CertifiedBody | Self::Answers) {
+            return None;
+        }
+        let length = chars_past_a_read(source)?;
+        Some(ToolError::new(
+            ErrorCode::TooLarge,
+            format!(
+                "{slug} has a body of {} characters and a read shows the first {}, so this call {} without the rest having been read. Nothing was changed. {WHAT_STILL_WORKS}",
+                grouped(length),
+                grouped(FULL_BODY_MAX_CHARS),
+                self.words()
+            ),
+        ))
+    }
+}
+
+/// What to do about a body longer than a read shows.
+pub const WHAT_STILL_WORKS: &str = "Keys and relations can still be changed: patch_concept with frontmatter alone, add_relations, remove_relation. The body itself is for a person to shorten in the file.";
+
+/// The characters of the body of `source` when a full read cuts it.
+pub fn chars_past_a_read(source: &SourceDocument) -> Option<usize> {
+    let length = answer_format::utf16::len(&source.body());
+    (length > FULL_BODY_MAX_CHARS).then_some(length)
+}
+
+/// What `current` holds of `source`, as a refusal names it.
+fn shown(source: &SourceDocument) -> String {
+    match chars_past_a_read(source) {
+        None => "its whole text".to_string(),
+        Some(_) => format!(
+            "its text, the body cut at {} characters,",
+            grouped(FULL_BODY_MAX_CHARS)
+        ),
     }
 }
 
@@ -104,6 +150,13 @@ pub struct SentGuard {
     names: GuardNames,
     revision: Option<Revision>,
     time: Option<f64>,
+}
+
+fn full_read_of(slug: &str) -> String {
+    format!(
+        "get_concepts({{slugs:[{}], body:\"full\"}})",
+        answer_format::json::quote(slug)
+    )
 }
 
 fn not_a_revision(name: &str) -> ToolError {
@@ -201,21 +254,28 @@ impl SentGuard {
         Ok(())
     }
 
-    /// The refusal of a write that replaces text and sent no guard.
+    /// The refusal of a write that replaces text and sent no guard, or that no guard makes safe.
     pub fn missing(
         &self,
         slug: &str,
         replaced: Option<&Replaced>,
         source: &SourceDocument,
     ) -> Option<ToolError> {
-        let replaced = replaced.filter(|_| !self.is_sent())?;
+        let replaced = replaced?;
+        if let Some(refusal) = replaced.of_unseen_text(slug, source) {
+            return Some(refusal);
+        }
+        if self.is_sent() {
+            return None;
+        }
         let name = self.names.revision;
         let now = revision_of(source);
         Some(ToolError::with_current(
             ErrorCode::GuardRequired,
             format!(
-                "{slug} needs {name}: this call {}. It is at revision {now} now, and its whole text is in current. If your change still fits that text, send the same call with {name}: \"{now}\".",
-                replaced.words()
+                "{slug} needs {name}: this call {}. It is at revision {now} now, and {} is in current. If your change still fits that text, send the same call with {name}: \"{now}\".",
+                replaced.words(),
+                shown(source)
             ),
             current_text(source),
         ))
@@ -244,10 +304,27 @@ impl SentGuard {
         ToolError::new(
             ErrorCode::VaultConflict,
             format!(
-                "{label} ({slug}) changed after the {version} it sent. Nothing was changed. Read the node with get_concepts({{slugs:[{}], body:\"full\"}}), merge your change into it, and send the row again with the revision it returns.",
-                answer_format::json::quote(slug)
+                "{label} ({slug}) changed after the {version} it sent. This row changed nothing. Read the node with {}, merge your change into it, and send the row again with the revision it returns.",
+                full_read_of(slug)
             ),
         )
+    }
+
+    /// The refusal of one row that replaces text of `slug` and sent no guard; like
+    /// [`Self::stale_row`] it carries no text.
+    pub fn missing_row(&self, label: &str, slug: &str, replaced: &Replaced) -> Option<ToolError> {
+        if self.is_sent() {
+            return None;
+        }
+        let name = self.names.revision;
+        Some(ToolError::new(
+            ErrorCode::GuardRequired,
+            format!(
+                "{label} ({slug}) needs {name}: this row {}. This row changed nothing. Read the node with {} and send the row again with the revision it returns.",
+                replaced.words(),
+                full_read_of(slug)
+            ),
+        ))
     }
 
     /// The revision a write answers for the text it left: only when its guard compared the bytes. One
@@ -257,15 +334,15 @@ impl SentGuard {
             .then(|| Setting::text(revision.to_string()))
     }
 
-    /// What finalize says of a guard sent beside `answers`.
-    pub fn not_compared_beside_answers(&self) -> Option<String> {
+    /// What finalize says of a guard sent beside the first `answers` of a project.
+    pub fn not_compared_beside_first_answers(&self) -> Option<String> {
         let name = if self.revision.is_some() {
             self.names.revision
         } else {
             self.time.and(self.names.time)?
         };
         Some(format!(
-            "{name} was not compared: with answers, only the ## Competency answers section is replaced, so edits elsewhere in the file are kept."
+            "{name} was not compared: the body had no ## Competency answers section, so the answers replaced no text."
         ))
     }
 
@@ -283,7 +360,8 @@ impl SentGuard {
         ToolError::with_current(
             ErrorCode::VaultConflict,
             format!(
-                "{slug} changed after {sent}; it is at {now} now. Nothing was changed. Its whole text is in current: merge your change into it, then send the call again with {name}: \"{now}\"."
+                "{slug} changed after {sent}; it is at {now} now. Nothing was changed. {} is in current: merge your change into it, then send the call again with {name}: \"{now}\".",
+                shown(source).replacen("its", "Its", 1)
             ),
             current_text(source),
         )
@@ -316,8 +394,8 @@ pub fn joined(notices: impl IntoIterator<Item = Option<String>>) -> Option<Setti
     (!said.is_empty()).then(|| Setting::Text(said.join(" ")))
 }
 
-/// The file as `get_concepts` with `body: "full"` gives it, beside its revision: both from the one
-/// read in `source`.
+/// The file as `get_concepts` with `body: "full"` gives it, a long body cut, beside its revision:
+/// both from the one read in `source`.
 fn current_text(source: &SourceDocument) -> CurrentDetails {
     let delivery = describe_body_delivery(
         &source.body(),

@@ -52,7 +52,8 @@ use crate::write_tool::WriteTool;
 
 /// The refusal of a write that replaces text on disk and names no version it read, made before the
 /// consent card so that no person approves a call that cannot run. The handler makes the same check
-/// on the file it finds after the answer.
+/// on the file it finds after the answer. A relation row of a batch is refused on its own, after the
+/// question its call is asked as a whole.
 pub fn missing_guard(
     tool: WriteTool,
     vault: &UnaskedVault<'_>,
@@ -66,11 +67,11 @@ pub fn missing_guard(
         WriteTool::FinalizeProjectMeaning => {
             finalize_project_meaning::missing_guard(vault, arguments)
         }
+        WriteTool::RemoveRelation => remove_relation::missing_guard(vault, arguments),
         WriteTool::AddConcept
         | WriteTool::AddConcepts
         | WriteTool::AddRelation
         | WriteTool::AddRelations
-        | WriteTool::RemoveRelation
         | WriteTool::AbsorbDocument
         | WriteTool::ConnectProjectSource
         | WriteTool::DisconnectProjectSource => None,

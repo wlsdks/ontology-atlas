@@ -6,15 +6,15 @@ use confined_files::{PlanEntry, WritablePath};
 use vault_document::schema::flat_slug_issue;
 use vault_edit::{
     CREATABLE_KINDS, KeyChange, NodeFields, Redirect, Setting, SourceDocument, edit_frontmatter,
-    plan_redirect, replace_body,
+    edit_text, plan_redirect, replace_body,
 };
 
 use super::answer_fields::{Fields, output};
 use super::concept_effect::effect;
 use super::object_checks::one_of;
-use super::patch_document::{edit_refusal, source_refusal};
+use super::patch_document::{edit_refusal, entry_refusal, source_refusal};
 use super::referrer_rewrites::{backlink_updates, entered, rewrite_entries, warnings};
-use super::size_caps::require_body_fits;
+use super::size_caps::{Refused, require_body_fits};
 use super::slug_refusal::slug_refusal;
 use super::vault_view::VaultView;
 use super::write_aftermath::{counts_after, post_write_maintenance};
@@ -103,7 +103,7 @@ fn read_move(arguments: &Arguments) -> Result<Move, ToolError> {
     })
 }
 
-/// The refusal of a rename that replaces a file or a body and names no version of it, made before
+/// The refusal of a rename that replaces a file, a body or a `domain:` and names no version of it, made before
 /// anyone is asked. `None` for a preview, for a call that replaces no text, and for one that is
 /// refused for another reason after the question.
 pub fn missing_guard(vault: &UnaskedVault<'_>, arguments: &Arguments) -> Option<ToolError> {
@@ -114,9 +114,8 @@ pub fn missing_guard(vault: &UnaskedVault<'_>, arguments: &Arguments) -> Option<
         let slug = vault.meant_slug(&call.slug)?;
         let source = vault.source(&slug)?;
         let change = NextBody::of(&call, &slug, &source).ok()?;
-        return call
-            .guard
-            .missing(&slug, change.replaced().as_ref(), &source);
+        let replaced = change.replaced(&NextDomain::of(&call, &source));
+        return call.guard.missing(&slug, replaced.as_ref(), &source);
     }
     let call = read_move(arguments)
         .ok()
@@ -437,7 +436,7 @@ impl NextBody {
     fn of(call: &KindChange, slug: &str, source: &SourceDocument) -> Result<Self, ToolError> {
         let held = source.body();
         if let Some(body) = &call.body {
-            require_body_fits(body, &held, "body")?;
+            require_body_fits(body, &held, "body", Refused::Call)?;
         }
         let new_slug = call.new_slug.as_deref().unwrap_or(slug);
         if let Some(issue) = flat_slug_issue(&call.new_kind, new_slug) {
@@ -477,8 +476,60 @@ impl NextBody {
         }
     }
 
-    fn replaced(&self) -> Option<Replaced> {
-        (!matches!(self, Self::Kept)).then_some(Replaced::Body)
+    /// What the call replaces of the file beside its kind and slug: the body, or else the `domain:`
+    /// it changes or takes away.
+    fn replaced(&self, domain: &NextDomain<'_>) -> Option<Replaced> {
+        if !matches!(self, Self::Kept) {
+            return Some(Replaced::Body);
+        }
+        domain
+            .replaces()
+            .then(|| Replaced::Keys(vec!["domain".to_string()]))
+    }
+}
+
+/// The `domain:` a node holds and the one a change of kind leaves it.
+struct NextDomain<'a> {
+    held: Option<String>,
+    next: Option<&'a str>,
+}
+
+impl<'a> NextDomain<'a> {
+    fn of(call: &'a KindChange, source: &SourceDocument) -> Self {
+        let keeps_domain = matches!(call.new_kind.as_str(), "capability" | "element");
+        Self {
+            held: source
+                .document
+                .frontmatter()
+                .get("domain")
+                .map(vault_document::frontmatter::Value::display_text),
+            next: call
+                .domain
+                .as_ref()
+                .and_then(|domain| domain.as_deref())
+                .filter(|_| keeps_domain),
+        }
+    }
+
+    /// The held domain, when the change takes it away or puts another in its place.
+    fn lost(&self) -> Option<&str> {
+        self.held
+            .as_deref()
+            .filter(|held| !answer_format::whitespace::trim(held).is_empty())
+            .filter(|held| self.next != Some(*held))
+    }
+
+    fn replaces(&self) -> bool {
+        self.lost().is_some()
+    }
+
+    /// What an answer says of a domain that is lost, in the preview too.
+    fn warning(&self, new_kind: &str) -> Option<String> {
+        let lost = self.lost()?;
+        Some(match self.next {
+            Some(next) => format!("domain: \"{lost}\" is replaced by \"{next}\"."),
+            None => format!("domain: \"{lost}\" goes: a {new_kind} keeps no domain."),
+        })
     }
 }
 
@@ -513,10 +564,19 @@ fn change_kind(permit: &Permit<'_>, call: KindChange) -> Result<WriteDone, ToolE
     let source = SourceDocument::read(source_path.as_confined(), &canonical_old)
         .map_err(|refusal| source_refusal(&view, &canonical_old, refusal))?;
     let next_body = NextBody::of(&call, &canonical_old, &source)?;
+    let next_domain = NextDomain::of(&call, &source);
+    let replaced = next_body.replaced(&next_domain);
+    // Refused in the preview too: no guard makes it possible.
+    if let Some(refusal) = replaced
+        .as_ref()
+        .and_then(|replaced| replaced.of_unseen_text(&canonical_old, &source))
+    {
+        return Err(refusal);
+    }
     call.guard.check(
         permit,
         &canonical_old,
-        next_body.replaced().as_ref().filter(|_| call.confirm),
+        replaced.as_ref().filter(|_| call.confirm),
         source_path.as_confined(),
         &source,
     )?;
@@ -538,7 +598,8 @@ fn change_kind(permit: &Permit<'_>, call: KindChange) -> Result<WriteDone, ToolE
     } else {
         vault_edit::RedirectPlan::default()
     };
-    let notes = warnings(&plan, Some(new_kind), &canonical_old);
+    let mut notes = warnings(&plan, Some(new_kind), &canonical_old);
+    notes.extend(next_domain.warning(new_kind));
     let dry_run = !call.confirm;
     let uid = fields.text("uid").map(Setting::text);
     let build =
@@ -580,14 +641,9 @@ fn change_kind(permit: &Permit<'_>, call: KindChange) -> Result<WriteDone, ToolE
     if declared.is_none_or(|held| answer_format::whitespace::trim(held) == canonical_old) {
         changes.push(KeyChange::set("slug", Setting::text(&canonical_new)));
     }
-    let keeps_domain = matches!(new_kind.as_str(), "capability" | "element");
-    match &call.domain {
-        Some(Some(domain)) if keeps_domain => {
-            changes.push(KeyChange::set("domain", Setting::text(domain)));
-        }
-        _ => changes.push(KeyChange::remove("domain")),
-    }
     let mut next_text = edit_frontmatter(&source.raw, &changes).map_err(edit_refusal)?;
+    next_text = edit_text(&next_text, "domain", next_domain.next)
+        .map_err(|refusal| entry_refusal(&canonical_old, &refusal))?;
     if let Some(body) = next_body.text() {
         next_text = replace_body(&next_text, body).map_err(edit_refusal)?;
     }

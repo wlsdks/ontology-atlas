@@ -3,8 +3,8 @@
 //! measurement they were judged against, and return the categorical assessment.
 //!
 //! Given `answers`, the server renders the section itself and replaces only that section of the
-//! body as it is now; without them it certifies the body as it stands, so the call names the revision
-//! of the text it judged. Every refusal is made before anything is written, except one that cannot be:
+//! body as it is now; without them it certifies the body as it stands. A call that certifies the body
+//! or replaces answers already there names the revision of the text it read. Every refusal is made before anything is written, except one that cannot be:
 //! once the body is on disk the audit line is left, whatever the receipt write then does.
 
 use std::collections::HashMap;
@@ -18,7 +18,7 @@ use meaning_findings::WITNESS_TEXT_MAX_BYTES;
 use project_meaning::{
     AnswerRow, AnswerStatus, AssessedProject, Assessment, COMPETENCY_CONTRACT,
     COMPETENCY_EVALUATOR, CompetencyBlock, Inventory, QUESTIONS, QuestionRow, ReceiptSubject,
-    SourceFacts, UnresolvedRow, ValidationCounts, finalize_meaning_receipt,
+    SourceFacts, UnresolvedRow, ValidationCounts, finalize_meaning_receipt, has_competency_section,
     parse_competency_markdown, read_meaning_assessment, render_competency_answers,
     structure_readiness, unresolved_competency_rows, with_competency_section,
 };
@@ -31,6 +31,7 @@ use repository_survey::Survey;
 use serde::Serialize;
 use source_reads::ReadsUnder;
 use vault_document::LoadedDocument;
+use vault_edit::SourceDocument;
 
 use super::concept_effect::effect;
 use super::connect_project_source::{Measured, binding_failure, measure_source};
@@ -108,7 +109,7 @@ struct Finalized<'a> {
     measured_at: &'a str,
     #[serde(rename = "meaningAssessment")]
     meaning_assessment: &'a Assessment,
-    /// The revision of the body this call certified, which the caller named.
+    /// The revision of the file this call left, when its guard compared the bytes.
     #[serde(skip_serializing_if = "Option::is_none")]
     revision: Option<Revision>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -438,20 +439,27 @@ fn read_call(arguments: &Arguments) -> Result<Call, ToolError> {
     })
 }
 
-/// The refusal of a finalize without `answers` that names no version of the body it would certify,
+/// What a finalize stands for of `source`: the body it certifies, or the answers it replaces. `None`
+/// for the first answers of a project, which replace no text.
+fn replaced_by(answers: Option<&SentAnswers>, source: &SourceDocument) -> Option<Replaced> {
+    match answers {
+        None => Some(Replaced::CertifiedBody),
+        Some(_) => has_competency_section(&source.body()).then_some(Replaced::Answers),
+    }
+}
+
+/// The refusal of a finalize that certifies a body or replaces answers and names no version of them,
 /// made before anyone is asked. `None` for a call that is refused for another reason after the
 /// question.
 pub fn missing_guard(vault: &UnaskedVault<'_>, arguments: &Arguments) -> Option<ToolError> {
-    let call = read_call(arguments)
-        .ok()
-        .filter(|call| call.answers.is_none())?;
+    let call = read_call(arguments).ok()?;
     let slug = vault.meant_slug(&call.project_name)?;
     let source = vault.source(&slug)?;
     if source.document.frontmatter().text("kind") != Some("project") {
         return None;
     }
-    call.guard
-        .missing(&slug, Some(&Replaced::CertifiedBody), &source)
+    let replaced = replaced_by(call.answers.as_ref(), &source);
+    call.guard.missing(&slug, replaced.as_ref(), &source)
 }
 
 #[expect(
@@ -483,23 +491,23 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
         require_not_reserved(Some(project_document), TOOL)?;
     }
     let opened = OpenedNode::open(permit, &view, &slug)?;
-    // With `answers` the server replaces only its own section in the body as it is now, so the
-    // caller's view of the file cannot overwrite an edit. Without them the receipt certifies the
-    // body, so the caller names the one it judged.
-    let notice = if answers_given {
-        guard.not_compared_beside_answers()
-    } else {
+    let replaced = replaced_by(answers.as_ref(), &opened.source);
+    let notice = if replaced.is_some() {
         guard.check(
             permit,
             &slug,
-            Some(&Replaced::CertifiedBody),
+            replaced.as_ref(),
             opened.file(),
             &opened.source,
         )?;
         guard.notice()
+    } else {
+        guard.not_compared_beside_first_answers()
     };
-    let judged_revision =
-        (!answers_given && guard.compares_bytes()).then(|| revision_of(&opened.source));
+    // The text the caller read, then the text its answers leave.
+    let mut left_revision = replaced
+        .filter(|_| guard.compares_bytes())
+        .map(|_| revision_of(&opened.source));
 
     let report = build_report(call, view.root(), view.documents(), None)?;
     if report.list.summary.error_files > 0 {
@@ -644,6 +652,7 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
             permit,
             plan_patch(&view, &slug, opened, &Vec::new(), Some(&project_body))?,
         )?;
+        left_revision = left_revision.map(|_| patched.revision);
         let after = VaultView::read(permit)?;
         stored_body = after
             .document(&slug)
@@ -728,7 +737,7 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
         source_fingerprint: &receipt.source_fingerprint,
         measured_at: &receipt.measured_at,
         meaning_assessment: &assessment,
-        revision: judged_revision,
+        revision: left_revision,
         notice,
     };
     Ok(WriteDone {

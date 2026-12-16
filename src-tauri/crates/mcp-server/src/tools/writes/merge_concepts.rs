@@ -4,7 +4,7 @@
 
 use confined_files::PlanEntry;
 use vault_edit::{
-    KeyChange, NodeFields, Redirect, Setting, SourceDocument, edit_frontmatter,
+    Emptied, Kept, NodeFields, Redirect, Setting, SourceDocument, edit_list,
     merge_identity_history, plan_redirect,
 };
 
@@ -12,7 +12,7 @@ use super::answer_fields::{Fields, output};
 use super::concept_effect::effect;
 use super::delete_concept::captured_document;
 use super::node_identity::identity_refusal;
-use super::patch_document::{edit_refusal, source_refusal};
+use super::patch_document::{entry_refusal, source_refusal};
 use super::referrer_rewrites::{backlink_updates, entered, rewrite_entries, warnings};
 use super::slug_refusal::slug_refusal;
 use super::vault_view::VaultView;
@@ -175,11 +175,6 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
         });
     }
 
-    let merged_uids = Setting::List(history.merged_uids.iter().map(Setting::text).collect());
-    let identity_changes = [
-        KeyChange::set("uid", Setting::text(&history.survivor_uid)),
-        KeyChange::set("merged_uids", merged_uids),
-    ];
     let mut entries: Vec<PlanEntry> = Vec::new();
     entries.extend(rewrite_entries(
         permit,
@@ -192,7 +187,14 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
         .iter()
         .find(|rewrite| rewrite.source.slug == into_slug)
         .map_or_else(|| into.raw.clone(), |rewrite| rewrite.text.clone());
-    let identity_text = edit_frontmatter(&surviving, &identity_changes).map_err(edit_refusal)?;
+    let identity_text = edit_list(
+        &surviving,
+        "merged_uids",
+        &|_: &str| Kept::Same,
+        &history.merged_uids,
+        Emptied::EmptyValue,
+    )
+    .map_err(|refusal| entry_refusal(&into_slug, &refusal))?;
     // The survivor's revision is worth something only to a caller that had read the survivor.
     let into_revision = into_guard.answered(Revision::of(identity_text.as_bytes()));
     entries.push(entered(

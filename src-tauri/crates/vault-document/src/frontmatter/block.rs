@@ -84,7 +84,7 @@ fn list_marker_rest(text: &str) -> Option<&str> {
 /// The expression gives back whitespace one character at a time until what is left holds no line
 /// break; that is the longest whitespace run that stops after the last break, found here in one
 /// pass instead of one pass per character given back.
-fn list_item(text: &str) -> Option<&str> {
+pub fn list_item(text: &str) -> Option<&str> {
     let rest = list_marker_rest(text)?;
     let whitespace = characters(rest)
         .take_while(|(_, character)| is_whitespace(*character))

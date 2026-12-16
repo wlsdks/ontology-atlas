@@ -135,7 +135,8 @@ impl Serialize for Found {
             map.serialize_entry("mtime", &mtime)?;
         }
         // Only beside the text it names: an excerpt that gave it would let a body read earlier be
-        // replaced as if it had been read again.
+        // replaced as if it had been read again. A body cut at the cap has one for its keys; no write
+        // takes it for the body (`write_guard`).
         if self.mode == BodyMode::Full {
             map.serialize_entry("revision", &Revision::from(self.document.digest()))?;
         }
@@ -224,7 +225,7 @@ fn uid_not_found(uid: &str) -> ToolError {
 /// What a body cut at the cap says of the rest.
 pub(super) fn full_body_hint() -> String {
     format!(
-        "Body exceeds the {FULL_BODY_MAX_CHARS}-char single-call cap — read the file directly for the remainder."
+        "Body exceeds the {FULL_BODY_MAX_CHARS}-char single-call cap — read the file directly for the remainder. Its frontmatter can be patched; its body cannot be replaced."
     )
 }
 
