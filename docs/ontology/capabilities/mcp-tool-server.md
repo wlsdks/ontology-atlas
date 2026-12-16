@@ -31,7 +31,10 @@ Serves canonical read and write tools over JSON-RPC and reports the discovery in
 - `sourceReads` outline a file, read lines, or read a declaration by symbol with the code that decides it, each part cited by path and lines.
 - Build depth: the server records the lines it serves; writes and `validate_vault` name unplaced abilities, unread capabilities, rules without read lines and abilities no ability edge touches, each with the next call. `finalize_project_meaning` takes the five competency answers, writes that section of the project body and refuses answered rows the map cannot back.
 - `validate_vault` pages its problem files within 40,000 characters and keeps a repeated repair guidance once per page; `validate_wiki` pages failing pages. Each gives the next call and a whole-folder summary.
-- Build writes answer with each row's `ok`, `slug`, `changed` and `mtime` plus one findings line per kind of finding on what was just written, with no absolute path and no maintenance plan. A relation write returns `mtime` only when the call itself was guarded by `expected_mtime`.
+- Build writes answer with each row's `ok`, `slug` and `changed` plus one findings line per kind of finding on what was just written, with no absolute path and no maintenance plan. A new row adds `mtime` and `revision`; a patch or relation write adds its token only when the call itself was guarded by `expected_revision` or `expected_mtime`.
+- A write that replaces text needs `expected_revision`, the first 16 hex characters of the SHA-256 of the file's bytes, which a read answers only beside the whole text. Without it the answer is `guard_required`, before any consent card; a changed file is `vault_conflict`. Both carry the text now on disk for one file. `expected_mtime` still works, with a notice.
+- A title over 200 characters, a relation's `why` over 300, or a body over 24,576 bytes that grows the node is refused as `too_large`.
+- Each `errorCode` has one meaning; `mcp/README.md` lists them with the repair each asks for.
 - No write tool creates, edits, renames or deletes a file under `organization/` or `deliverables/`, in any letter case and any vault: they are not concepts, and only the app writes them, judging each write first. Reads are unchanged.
 
 ## Excludes

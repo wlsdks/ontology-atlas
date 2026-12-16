@@ -2,6 +2,70 @@
 
 ## Unreleased
 
+### Changed — a write that replaces text names the revision it read (2.16.0, 2026-12-16)
+
+What an existing caller must change first:
+
+- **These writes need `expected_revision`**, and answer `guard_required` without it:
+  - `patch_concept` with a `body`, or changing or removing a frontmatter key already
+    on disk, alone or in a `patches` row;
+  - `delete_concept` with `confirm: true`;
+  - `merge_concepts` with `confirm: true` (the revision of `fromSlug`);
+  - `rename_concept` with `overwrite: true` (as `expected_target_revision`), or with a
+    `newKind` that replaces the body;
+  - `finalize_project_meaning` without `answers`.
+- **Where the revision comes from:** `get_concepts` with `body: "full"` answers
+  `revision`, the first 16 hex characters of the SHA-256 of the file's bytes. Excerpt
+  and list rows carry none. `add_concepts` rows and every write whose
+  `expected_revision` matched answer the next one, and so do the `delete_concept` and
+  `merge_concepts` (`fromRevision`) previews, beside the text they would remove.
+- **`expected_mtime` still works** wherever a guard is needed, as `expected_into_mtime`
+  does, and the answer adds a `notice`: a time can miss an edit that keeps the file's
+  time. When both are sent the revision decides. The `patch_concept` calls that
+  `maintenance_plan` and `compile_ontology` propose still carry `expected_mtime`.
+- **`conflict` is no longer sent.** A caller that branches on codes reads these instead:
+
+  | Situation | Before | Now |
+  |---|---|---|
+  | A stale guard in a `patches` row | `conflict` | `vault_conflict` |
+  | An absorbed file that moved, or is not the one the card named | `conflict` | `vault_conflict` |
+  | A file that changed while the call was writing | `tool_error` | `vault_conflict` |
+  | A slug, rename target or backup name that is taken | `conflict` | `already_exists` |
+  | A create whose target appeared while the call was writing | `tool_error` | `already_exists` |
+  | Two identical slugs, or two that differ only in letter case; a slug repeated in one `add_concepts` batch | `conflict` or `tool_error` | `invalid_arguments` |
+  | `slug` beside `patches`, the size of a batch, a repeated row, a slug with `..`, an ambiguous tail, a place under `organization/` | `tool_error` | `invalid_arguments` |
+  | No guard on a `finalize_project_meaning` without `answers` | `tool_error` | `guard_required` |
+  | A write on a read-only server | `tool_error` | `read_only` |
+  | A `why` or `replaceWith.why` over 300 characters | `invalid_arguments` | `too_large` |
+
+- **Size caps:** a `title` over 200 characters, a `why` over 300, and a `body` over
+  24,576 bytes of UTF-8 that is also longer than the one it replaces are refused as
+  `too_large`, with the measured size and the cap.
+- **`find_backlinks` adds `exists: false`** for a slug no file has. The call still
+  succeeds and lists the links left pointing at it.
+- **`remove_relation` with `confirm: true` on a relation that is not there** answers
+  `ok: true`, `changed: false` and `alreadyAbsent: true`, where it answered `ok: false`.
+- **A write to an existing file that sent no guard answers no `mtime`**, a patch that
+  changes nothing included: the file may hold text the caller never saw.
+
+What else changes:
+
+- A refusal on one file carries `currentRevision` and `current`, the frontmatter and
+  body as a full read gives them, so one retry succeeds without another read. A
+  `patches` refusal names the rows and one `get_concepts` call instead.
+- `guard_required` comes before the consent card, so nobody approves a call that will
+  be refused.
+- The guard is optional on `add_relations` and `remove_relation`, on a rename that only
+  moves the file, and for the survivor of a merge (`expected_into_revision`); one that
+  is sent is compared. `finalize_project_meaning` with `answers` compares none and says
+  so in its `notice`.
+- A guard in `patches` or `relations` is compared with the file as the call found it, so
+  the call's own earlier rows never make a later row stale.
+- The `delete_concept` preview returns `captured`, the whole body it would remove.
+- A write is compared with the text its plan was made from, so an edit that lands while
+  the call is writing is kept.
+- The `write_safety` and `meta_model` guides teach the revision.
+
 ### Changed — graph replies fit the host, and writes do what they say (2026-12-16)
 
 - `query_ontology` `project_scope`, `reachability`, `pattern_walk`, `subgraph`,
@@ -33,8 +97,7 @@
   removed body with `bodyInfo`, cut at the same 40,000 characters as a full read;
   `bodyExcerpt` stays.
 - A patch whose planned text equals the file, alone or in a `patches` batch, writes
-  nothing, answers `changed: false` with the current `mtime`, and records no activity
-  line.
+  nothing, answers `changed: false`, and records no activity line.
 - `add_relations` and `remove_relation` (`replaceWith.why`) refuse a `why` longer
   than 300 characters, as their schemas say.
 - The hidden retired reads (`get_concept`, `find_path`, `find_neighbors`,
