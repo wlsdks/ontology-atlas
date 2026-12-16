@@ -233,12 +233,8 @@ class TauriDirectoryHandle {
         relativePath,
         kind: 'file',
       });
-      if (!exists) {
-        await this.invoke('write_vault_text_file', {
-          rootPath: this.rootPath,
-          relativePath,
-          content: '',
-        });
+      // A file that appears between the check and the write is opened as it is, never emptied.
+      if (!exists && (await this.createEmptyFile(relativePath))) {
         // The empty file just made is the version the first save replaces.
         return new TauriFileHandle(this.rootPath, relativePath, this.invoke, {
           text: '',
@@ -259,6 +255,22 @@ class TauriDirectoryHandle {
       relativePath,
       this.invoke,
     ) as unknown as FileSystemFileHandle;
+  }
+
+  /** Makes an empty file at `relativePath`; `false` when another file took the name first. */
+  private async createEmptyFile(relativePath: string): Promise<boolean> {
+    try {
+      await this.invoke('write_vault_text_file', {
+        rootPath: this.rootPath,
+        relativePath,
+        content: '',
+        createNew: true,
+      });
+      return true;
+    } catch (error) {
+      if (changedOnDiskErrorOf(error, relativePath)) return false;
+      throw error;
+    }
   }
 
   async getDirectoryHandle(

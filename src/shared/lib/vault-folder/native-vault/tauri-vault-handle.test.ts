@@ -176,7 +176,7 @@ describe('tauri vault handle', () => {
       },
       {
         command: 'write_vault_text_file',
-        args: { rootPath: '/vault', relativePath: 'docs/note.md', content: '' },
+        args: { rootPath: '/vault', relativePath: 'docs/note.md', content: '', createNew: true },
       },
       {
         command: 'write_vault_text_file',
@@ -363,6 +363,31 @@ describe('tauri vault handle', () => {
         args: { rootPath: '/vault', relativePath: 'existing.md', kind: 'file' },
       },
     ]);
+  });
+
+  it('opens a file that appeared between the existence check and the create, never emptying it', async () => {
+    const disk = new Map<string, string>();
+    const calls = installInvoke(({ command, args }) => {
+      if (command === 'vault_path_exists') {
+        // Another program makes the file right after the app found the name free.
+        disk.set('new.md', '# Theirs');
+        return false;
+      }
+      if (command === 'write_vault_text_file') {
+        if (args?.createNew === true && disk.has(String(args.relativePath))) {
+          throw 'Vault conflict: "new.md" was modified externally (changed on disk) between read and write. expectedMtime=null currentMtime=1000.';
+        }
+        disk.set(String(args?.relativePath), String(args?.content));
+        return undefined;
+      }
+      throw new Error(`unexpected command: ${command}`);
+    });
+
+    const file = await createTauriVaultHandle('/vault').getFileHandle('new.md', { create: true });
+
+    expect(file.name).toBe('new.md');
+    expect(disk.get('new.md')).toBe('# Theirs');
+    expect(calls.filter((call) => call.command === 'write_vault_text_file')).toHaveLength(1);
   });
 
   it('removes directories through the native entry command with recursive intent', async () => {

@@ -209,7 +209,8 @@ mod windows_checks {
 /// written and the answer is the conflict the WebView reports. An edit inside the clock's grain
 /// keeps the file's time but never its bytes. `expected_last_modified` is the `lastModified` of a
 /// read whose bytes are not UTF-8, which no text can carry; it is checked the same way. Without
-/// either the file is replaced unchecked.
+/// either the file is replaced unchecked. `create_new` makes a new file and refuses with the same
+/// conflict when one has appeared at the name since the caller saw it free.
 #[tauri::command]
 pub(crate) async fn write_vault_text_file(
     root_path: String,
@@ -217,6 +218,7 @@ pub(crate) async fn write_vault_text_file(
     content: String,
     expected_text: Option<String>,
     expected_last_modified: Option<f64>,
+    create_new: Option<bool>,
 ) -> Result<(), String> {
     run_blocking(move || {
         crate::agent_undo::person_write(&root_path, &relative_path, || {
@@ -227,6 +229,7 @@ pub(crate) async fn write_vault_text_file(
                 WriteChecks {
                     expected_last_modified,
                     expected_bytes: expected_text.as_deref().map(str::as_bytes),
+                    create_new: create_new.unwrap_or(false),
                     ..WriteChecks::default()
                 },
                 || {},
@@ -246,7 +249,15 @@ pub(crate) async fn write_vault_text_file_over(
     content: String,
     expected_text: String,
 ) -> Result<(), String> {
-    write_vault_text_file(root_path, relative_path, content, Some(expected_text), None).await
+    write_vault_text_file(
+        root_path,
+        relative_path,
+        content,
+        Some(expected_text),
+        None,
+        None,
+    )
+    .await
 }
 
 pub(crate) fn write_vault_text_file_blocking(
@@ -293,11 +304,13 @@ struct WriteChecks<'a> {
     /// The exact bytes the file must still hold when the new one is renamed over it, compared
     /// byte for byte, never decoded.
     expected_bytes: Option<&'a [u8]>,
+    /// Nothing may be at the name when the new file is renamed there.
+    create_new: bool,
 }
 
 impl WriteChecks<'_> {
     fn checks_the_file(&self) -> bool {
-        self.expected_last_modified.is_some() || self.expected_bytes.is_some()
+        self.expected_last_modified.is_some() || self.expected_bytes.is_some() || self.create_new
     }
 }
 
@@ -339,7 +352,8 @@ fn write_vault_bytes_after_validation(
             let same_time = checks
                 .expected_last_modified
                 .is_none_or(|expected| is_the_version_read(expected, current));
-            if same_time && holds_expected {
+            let name_free = !checks.create_new || current.is_none();
+            if same_time && holds_expected && name_free {
                 return Ok(());
             }
             conflict.set(Some(changed_on_disk(
@@ -919,11 +933,13 @@ mod atomic_write_tests {
                     first.clone(),
                     None,
                     None,
+                    None,
                 ),
                 super::write_vault_text_file(
                     root.clone(),
                     "note.md".into(),
                     second.clone(),
+                    None,
                     None,
                     None,
                 ),
@@ -1065,6 +1081,37 @@ mod atomic_write_tests {
         std::fs::write(&note, "as read").unwrap();
         save(&|| {}).unwrap();
         assert_eq!(std::fs::read_to_string(&note).unwrap(), "my save");
+    }
+
+    /// A new file is made only where the name is still free: a file that appeared there since the
+    /// caller looked is a conflict and kept, never emptied.
+    #[test]
+    fn a_new_file_is_refused_where_a_file_appeared_since_the_name_was_free() {
+        use super::{WriteChecks, write_vault_bytes_after_validation};
+        let vault = scratch("create-new");
+        std::fs::create_dir_all(&vault).unwrap();
+        let note = vault.join("note.md");
+        let create = |after_validation: &dyn Fn()| {
+            write_vault_bytes_after_validation(
+                vault.to_string_lossy().into_owned(),
+                "note.md".into(),
+                b"",
+                WriteChecks {
+                    create_new: true,
+                    ..WriteChecks::default()
+                },
+                after_validation,
+            )
+        };
+
+        let refused = create(&|| std::fs::write(&note, "their new note").unwrap()).unwrap_err();
+        assert!(refused.starts_with("Vault conflict:"), "{refused}");
+        assert_eq!(std::fs::read_to_string(&note).unwrap(), "their new note");
+        assert_eq!(names_in(&vault), ["note.md"], "a temporary was left");
+
+        std::fs::remove_file(&note).unwrap();
+        create(&|| {}).unwrap();
+        assert_eq!(std::fs::read_to_string(&note).unwrap(), "");
     }
 
     /// The byte check reads an open file and the rename replaces whatever the name then holds. A
@@ -1268,6 +1315,7 @@ mod atomic_write_tests {
                 content.into(),
                 Some(expected.into()),
                 None,
+                None,
             ))
         };
         let read =
@@ -1371,6 +1419,7 @@ mod atomic_write_tests {
                 "planted".into(),
                 None,
                 None,
+                None,
             ));
             assert_eq!(
                 written.unwrap_err(),
@@ -1395,6 +1444,7 @@ mod atomic_write_tests {
             vault.to_string_lossy().into_owned(),
             "..\\escape.md".into(),
             "kept inside".into(),
+            None,
             None,
             None,
         ))
