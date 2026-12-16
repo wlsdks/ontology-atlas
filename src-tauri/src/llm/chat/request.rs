@@ -1,8 +1,8 @@
 use crate::coded_error::coded;
 use crate::llm::local_endpoint::{
-    local_endpoint, normalize_base_url, LOCAL_CHAT_PATH, LOCAL_PROVIDER,
+    LOCAL_CHAT_PATH, LOCAL_PROVIDER, local_endpoint, normalize_base_url,
 };
-use crate::llm::verify::{checked_secret, wrong_target, Target, ANTHROPIC_VERSION};
+use crate::llm::verify::{ANTHROPIC_VERSION, Target, checked_secret, wrong_target};
 
 /// Same host as the verify URL, or chat goes somewhere key registration never promised.
 pub(super) const ANTHROPIC_CHAT_URL: &str = "https://api.anthropic.com/v1/messages";

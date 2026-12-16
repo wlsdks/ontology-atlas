@@ -117,10 +117,10 @@ fn keys_of(unit: u16) -> Keys {
     let jung = (index / JONG_COUNT) % JUNG_COUNT;
     keys.push(cho_of(unit));
     keys.push_split(JUNG_FIRST + jung);
-    if jong > 0 {
-        if let Some(&final_jamo) = JONG.get(jong) {
-            keys.push_split(final_jamo);
-        }
+    if jong > 0
+        && let Some(&final_jamo) = JONG.get(jong)
+    {
+        keys.push_split(final_jamo);
     }
     keys
 }
@@ -203,11 +203,7 @@ fn prefix_reach(target: u16, next: Option<u16>, prefix: u16) -> usize {
     if prefix_keys.len() > target_keys.len() || !target_keys.starts_with(prefix_keys) {
         return 0;
     }
-    if prefix_keys.len() > own_keys {
-        2
-    } else {
-        1
-    }
+    if prefix_keys.len() > own_keys { 2 } else { 1 }
 }
 
 fn is_surrogate(unit: u16) -> bool {

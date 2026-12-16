@@ -2,7 +2,7 @@
 //! rows (`vault_document::recorded_unknowns`) and the rail's counts of them
 //! (`vault_document::recorded_unknown_counts`), each walked on the folder's read pool.
 
-use crate::open_vault::pool::{run_on, Pool};
+use crate::open_vault::pool::{Pool, run_on};
 
 use super::scope::canonical_root;
 

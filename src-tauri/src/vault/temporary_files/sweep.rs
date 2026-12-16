@@ -4,7 +4,7 @@
 //! the vault walk enters plus the root `.ontology-atlas` sidecar, and only after an hour untouched, because the
 //! MCP server may be mid-write.
 
-use crate::vault::walk::{vault_walk_skips_directory, VAULT_CACHE_DIR_TAG, VAULT_WALK_MAX_DEPTH};
+use crate::vault::walk::{VAULT_CACHE_DIR_TAG, VAULT_WALK_MAX_DEPTH, vault_walk_skips_directory};
 use ::confined_files::is_atlas_temporary;
 use std::path::Path;
 use std::time::{Duration, SystemTime};
@@ -66,9 +66,9 @@ pub(crate) fn sweep_stale_temporaries(
 /// listed fails `O_NOFOLLOW` instead of being entered.
 #[cfg(unix)]
 mod unix {
-    use super::{descends_into, is_atlas_temporary, Sweep, VAULT_CACHE_DIR_TAG};
+    use super::{Sweep, VAULT_CACHE_DIR_TAG, descends_into, is_atlas_temporary};
     use crate::directory_handles::{
-        entry_facts_at, entry_names, open_folder_at, remove_file_at, FolderOpening,
+        FolderOpening, entry_facts_at, entry_names, open_folder_at, remove_file_at,
     };
     use rustix::fs::FileType;
     use std::ffi::CString;
@@ -125,7 +125,7 @@ mod unix {
 /// entered from its listing.
 #[cfg(not(unix))]
 mod portable {
-    use super::{descends_into, is_atlas_temporary, Sweep, VAULT_CACHE_DIR_TAG};
+    use super::{Sweep, VAULT_CACHE_DIR_TAG, descends_into, is_atlas_temporary};
     use std::fs;
     use std::path::Path;
 
@@ -168,7 +168,7 @@ mod portable {
 
 #[cfg(test)]
 mod tests {
-    use super::{sweep_stale_temporaries, STALE_AFTER};
+    use super::{STALE_AFTER, sweep_stale_temporaries};
     use ::confined_files::{atomic_temporary_name, create_temporary_name};
     use std::fs;
 

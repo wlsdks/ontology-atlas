@@ -658,6 +658,30 @@
       "reason": "The Linux launch smoke gives the app its own session bus, so the keyring and portals answer as on a desktop.",
       "consumer": "scripts/verify-linux/verify-linux-app-launch.mjs",
       "witness": "dbus-run-session"
+    },
+    {
+      "key": "frontend:runtime:binaries:scripts/ci/lint-rust-windows.mjs:rustup",
+      "reason": "The Windows Rust lint asks the system rustup whether the pinned toolchain has the Windows target, to name the install command instead of failing inside cargo.",
+      "consumer": "scripts/ci/lint-rust-windows.mjs",
+      "witness": "rustup"
+    },
+    {
+      "key": "frontend:verification:binaries:scripts/ci/lint-rust-windows.mjs:rustup",
+      "reason": "The Windows Rust lint asks the system rustup whether the pinned toolchain has the Windows target, to name the install command instead of failing inside cargo.",
+      "consumer": "scripts/ci/lint-rust-windows.mjs",
+      "witness": "rustup"
+    },
+    {
+      "key": "scripts:runtime:binaries:scripts/ci/lint-rust-windows.mjs:rustup",
+      "reason": "The Windows Rust lint asks the system rustup whether the pinned toolchain has the Windows target, to name the install command instead of failing inside cargo.",
+      "consumer": "scripts/ci/lint-rust-windows.mjs",
+      "witness": "rustup"
+    },
+    {
+      "key": "scripts:verification:binaries:scripts/ci/lint-rust-windows.mjs:rustup",
+      "reason": "The Windows Rust lint asks the system rustup whether the pinned toolchain has the Windows target, to name the install command instead of failing inside cargo.",
+      "consumer": "scripts/ci/lint-rust-windows.mjs",
+      "witness": "rustup"
     }
   ]
 }

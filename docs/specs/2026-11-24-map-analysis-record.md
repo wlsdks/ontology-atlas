@@ -367,8 +367,8 @@ do not change: the record is no node kind and no relation. Documents that change
 3. **Both readers read the same lines.** Given the shared cases (a line as written, an unknown
    `origin`, a missing optional field, a broken line between two good ones, two sessions with one
    `number`), then the server's reader and the app's reader return the same analyses. Checked:
-   `tests/fixtures/map-analysis-line-cases.mjs`,
-   `tests/contract/vault-format/map-analysis-line.contract.test.ts`.
+   `tests/fixtures/map-analysis-line-cases.json`,
+   `src-tauri/crates/map-analysis-record/tests/line_cases.rs`.
 4. **Every state shows its words.** Given planted folders for each row of States, then the chip
    and the panel show the keys named, the chip toggles its panel and stays pressed while it is
    open, the share moves from the value last drawn with no frame interval above 50 ms, and the

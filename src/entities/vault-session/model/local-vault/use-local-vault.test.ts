@@ -12,7 +12,7 @@ import type { LocalFsHandleRecord } from '@/entities/local-fs-handle';
  *
  *  A. IDB handle restore on mount — branching by permission state (auto-load vs waiting)
  *  B. the requestPermission recovery flow
- *  C. saveDoc — VaultConflictError on an expectedMtime conflict, plus the "nothing was written"
+ *  C. saveDoc — VaultConflictError when the file no longer holds the save's base text, plus the "nothing was written"
  *     guarantee (pinning the phantom-clean regression from persistence.ts at this layer)
  *  D. updateFrontmatter — the same conflict contract
  *  E. refresh() — fingerprint-based poll merging (an unchanged fingerprint skips the rebuild)
@@ -322,29 +322,30 @@ describe('useLocalVaultInternal: saveDoc conflict contract (regression guard aga
     expect(fh.state.text).toBe(raw);
   });
 
-  it('saves normally and rescans when expectedMtime matches the disk mtime', async () => {
+  it('saves normally and rescans when the file holds the text the save was made from', async () => {
     const fh = fakeFileHandle({ text: 'old', lastModified: 1000 });
     const result = await loadedHookWithDoc(fh);
 
     await act(async () => {
-      await result.current.saveDoc('note', 'new content', { expectedMtime: 1000 });
+      await result.current.saveDoc('note', 'new content', { expectedText: 'old' });
     });
 
     expect(fh.write).toHaveBeenCalledWith('new content');
     expect(entitiesMocks.rebuildLocalManifestIncremental).toHaveBeenCalledTimes(1);
   });
 
-  it('throws VaultConflictError, writes no file and does not rescan when expectedMtime differs from the disk mtime', async () => {
+  it('throws VaultConflictError, writes no file and does not rescan when the file holds another text', async () => {
     // A real bug once: swallowing this conflict leaves the editor buffer phantom-clean, and the next
     // poll's re-fetch silently overwrites the user's unsaved edits (see the comment in
     // src/views/docs-vault/lib/persistence.ts). At this hook's level, the minimum contract is that
-    // **no write happens at all**.
-    const fh = fakeFileHandle({ text: 'disk content after external edit', lastModified: 2000 });
+    // **no write happens at all**. The text decides, not the time: an agent's edit inside the
+    // clock's grain leaves the time the editor holds (1000) on the file.
+    const fh = fakeFileHandle({ text: 'disk content after external edit', lastModified: 1000 });
     const result = await loadedHookWithDoc(fh);
 
     await expect(
       act(async () => {
-        await result.current.saveDoc('note', 'my unsaved edit', { expectedMtime: 1000 });
+        await result.current.saveDoc('note', 'my unsaved edit', { expectedText: 'what the editor opened' });
       }),
     ).rejects.toThrow(VaultConflictError);
 
@@ -355,13 +356,28 @@ describe('useLocalVaultInternal: saveDoc conflict contract (regression guard aga
     expect(entitiesMocks.buildLocalManifestWithEntries).toHaveBeenCalledTimes(1); // the initial mount load only
   });
 
+  it('refuses a save made from a fresh read when the file moved past the version the person saw', async () => {
+    const fh = fakeFileHandle({ text: 'the agent changed the description', lastModified: 2000 });
+    const result = await loadedHookWithDoc(fh);
+
+    await expect(
+      act(async () => {
+        await result.current.saveDoc('note', 'my description', {
+          expectedMtime: 1000,
+          expectedText: 'the agent changed the description',
+        });
+      }),
+    ).rejects.toThrow(VaultConflictError);
+    expect(fh.createWritable).not.toHaveBeenCalled();
+  });
+
   it('reports a write that landed after its own check as the same VaultConflictError', async () => {
     const fh = fakeFileHandle({ text: 'old', lastModified: 1000 });
     fh.close.mockRejectedValueOnce(new ChangedOnDiskError('note.md', 1000, 3000, 'Vault conflict'));
     const result = await loadedHookWithDoc(fh);
 
     const refusal = await act(async () =>
-      result.current.saveDoc('note', 'my edit', { expectedMtime: 1000 }).then(
+      result.current.saveDoc('note', 'my edit', { expectedText: 'old' }).then(
         () => null,
         (error: unknown) => error,
       ),
@@ -391,7 +407,7 @@ describe('useLocalVaultInternal: saveDoc conflict contract (regression guard aga
 
     await expect(
       act(async () => {
-        await result.current.saveDoc('note', '# replaced\n', { expectedMtime: 1000 });
+        await result.current.saveDoc('note', '# replaced\n');
       }),
     ).rejects.toMatchObject({ code: 'not-utf8' });
 
@@ -1056,7 +1072,7 @@ describe('useLocalVaultInternal: protecting existing files (createDoc / renameDo
 
     await expect(
       act(async () => {
-        await result.current.saveDoc('note', 'mine', { expectedMtime: 1000 });
+        await result.current.saveDoc('note', 'mine', { expectedText: 'what I opened' });
       }),
     ).rejects.toThrow(VaultConflictError);
     expect(result.current.consumeReportedConflicts(new Map([['other', 2000]]))).toEqual(new Set());
@@ -1126,12 +1142,25 @@ describe('structurallyEqualStatus: the polling guard actually works', () => {
 
   it('judges two reads of the same map analysis lines as equal, and a new line as a change', async () => {
     const { comparableMapAnalysisRecord, structurallyEqualStatus } = await import('./vault-sidecars');
-    const { mapAnalysisRecordFromText } = await import('@/shared/lib/vault-document/map-analysis-record');
-    const line = (added: number) => JSON.stringify({ v: 1, analysis: 'a1', number: 1, session: 's1', origin: 'session', at: '2026-11-24T08:00:00.000Z', concepts: { added, changed: 0, removed: 0 } });
+    const analysis = (added: number) => ({
+      id: 'a1',
+      number: 1,
+      origin: 'session' as const,
+      startedAt: '2026-11-24T08:00:00.000Z',
+      at: '2026-11-24T08:00:00.000Z',
+      agent: null,
+      sourceCommit: null,
+      sourceDirty: null,
+      abilities: null,
+      areas: null,
+      concepts: { added, changed: 0, removed: 0 },
+      sessions: 1,
+    });
     const now = Date.parse('2026-11-24T09:00:00.000Z');
-    const first = mapAnalysisRecordFromText(`${line(1)}\n`, now);
-    const again = mapAnalysisRecordFromText(`${line(1)}\n`, now + 5_000);
-    const moved = mapAnalysisRecordFromText(`${line(1)}\n${line(2)}\n`, now + 5_000);
+    const read = (added: number, readAtMs: number) => ({ kind: 'read' as const, analyses: [analysis(added)], readAtMs });
+    const first = read(1, now);
+    const again = read(1, now + 5_000);
+    const moved = read(2, now + 5_000);
     expect(structurallyEqualStatus(comparableMapAnalysisRecord(first), comparableMapAnalysisRecord(again))).toBe(true);
     expect(structurallyEqualStatus(comparableMapAnalysisRecord(first), comparableMapAnalysisRecord(moved))).toBe(false);
   });

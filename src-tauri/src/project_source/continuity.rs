@@ -3,7 +3,7 @@
 //! reads. It is a different question from the receipt's fingerprint (`project-source` crate), which
 //! hashes only changed files, and keeps its own bounds.
 
-use super::{run_source_git, source_digest, ProjectSourceInspection};
+use super::{ProjectSourceInspection, run_source_git, source_digest};
 use crate::git;
 use crate::lower_hex::lower_hex;
 use crate::vault::scope::{canonical_root, canonical_source_root, normalize_relative_path};

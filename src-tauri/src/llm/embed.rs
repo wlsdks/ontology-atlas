@@ -563,11 +563,11 @@ impl BuildRun<'_> {
 
 impl Drop for BuildRun<'_> {
     fn drop(&mut self) {
-        if !self.closed {
-            if let Err(error) = self.close(RunEnd::Stopped) {
-                // Drop cannot return it; the app log keeps the run that has no close.
-                log::error!("embed-build run {} has no closing line: {error}", self.run);
-            }
+        if !self.closed
+            && let Err(error) = self.close(RunEnd::Stopped)
+        {
+            // Drop cannot return it; the app log keeps the run that has no close.
+            log::error!("embed-build run {} has no closing line: {error}", self.run);
         }
     }
 }

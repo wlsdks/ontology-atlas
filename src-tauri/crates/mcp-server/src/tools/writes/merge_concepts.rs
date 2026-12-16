@@ -3,7 +3,6 @@
 //! deleted, in one plan applied all or nothing. Without `confirm: true` it only says what it would do.
 
 use confined_files::PlanEntry;
-use vault_document::summary_excerpt;
 use vault_edit::{
     KeyChange, NodeFields, Redirect, Setting, SourceDocument, edit_frontmatter,
     merge_identity_history, plan_redirect,
@@ -11,9 +10,10 @@ use vault_edit::{
 
 use super::answer_fields::{Fields, output};
 use super::concept_effect::effect;
+use super::delete_concept::captured_document;
 use super::expected_mtime::require_current;
 use super::node_identity::identity_refusal;
-use super::patch_document::source_refusal;
+use super::patch_document::{edit_refusal, source_refusal};
 use super::referrer_rewrites::{backlink_updates, entered, rewrite_entries, warnings};
 use super::slug_refusal::slug_refusal;
 use super::vault_view::VaultView;
@@ -26,8 +26,6 @@ use crate::tools::argument_checks::{
     optional_boolean, optional_non_negative_number, required_non_blank_text,
 };
 use crate::write_checkpoint::Permit;
-
-const EXCERPT_CHARS: usize = 200;
 
 fn kind_text(fields: &NodeFields) -> String {
     fields
@@ -80,8 +78,20 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
     let into_fields = NodeFields::from_frontmatter(into.document.frontmatter());
     let history = merge_identity_history(&from_fields, &into_fields)
         .map_err(|refusal| identity_refusal(&refusal))?;
-    require_current(&from_slug, expected_from, from.modified)?;
-    require_current(&into_slug, expected_into, into.modified)?;
+    require_current(
+        permit,
+        &from_slug,
+        expected_from,
+        from_path.as_confined(),
+        &from,
+    )?;
+    require_current(
+        permit,
+        &into_slug,
+        expected_into,
+        into_path.as_confined(),
+        &into,
+    )?;
 
     let from_kind = kind_text(&from_fields);
     let into_kind = kind_text(&into_fields);
@@ -97,12 +107,8 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
     )
     .map_err(|refusal| ToolError::failed(refusal.to_string()))?;
     let notes = warnings(&plan, Some(&into_kind), &from_slug);
-    let excerpt = summary_excerpt(&from.body(), EXCERPT_CHARS);
     let state = PreviewState::of(!confirm, true, Vec::new());
-    let captured = Fields::new()
-        .with("frontmatter", Setting::Map(from_fields.entries().to_vec()))
-        .with_text("bodyExcerpt", &excerpt)
-        .into_setting();
+    let captured = captured_document(&from_fields, &from.body())?;
     let head = |ok: bool, dry: bool, deleted: bool| {
         let mut fields = Fields::new().with_bool("ok", ok).with_bool("dryRun", dry);
         fields = fields
@@ -158,8 +164,7 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
         .iter()
         .find(|rewrite| rewrite.source.slug == into_slug)
         .map_or_else(|| into.raw.clone(), |rewrite| rewrite.text.clone());
-    let identity_text = edit_frontmatter(&surviving, &identity_changes)
-        .map_err(|refusal| ToolError::failed(refusal.to_string()))?;
+    let identity_text = edit_frontmatter(&surviving, &identity_changes).map_err(edit_refusal)?;
     entries.push(entered(
         PlanEntry::write(into_path.clone(), identity_text),
         &into.raw,

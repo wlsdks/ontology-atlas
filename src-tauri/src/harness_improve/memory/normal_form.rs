@@ -121,11 +121,11 @@ pub(crate) fn compose(text: &str) -> String {
                 continue;
             }
             let pair = (char::from_u32(*last), char::from_u32(c));
-            if let (Some(base), Some(mark)) = pair {
-                if let Some(composed) = kana_composed(base, mark) {
-                    *last = u32::from(composed);
-                    continue;
-                }
+            if let (Some(base), Some(mark)) = pair
+                && let Some(composed) = kana_composed(base, mark)
+            {
+                *last = u32::from(composed);
+                continue;
             }
         }
         out.push(c);

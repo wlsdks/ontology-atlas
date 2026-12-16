@@ -208,7 +208,7 @@ export function useTopologyVaultReadModel({
   const summaryFreshnessCandidates = useMemo(
     () =>
       (ontologyInsight?.nodes ?? [])
-        // `agentSlug` is the vault-root address `vault_node_revisions` resolves; `evidenceIds[0]`
+        // `agentSlug` is the vault-root address `summary_freshness` resolves; `evidenceIds[0]`
         // can carry the sample's extra segment or another node's file.
         .filter((node) => node.hasOwnDocument !== false && Boolean(node.agentSlug))
         .map((node) => ({ slug: node.agentSlug as string, kind: node.kind })),

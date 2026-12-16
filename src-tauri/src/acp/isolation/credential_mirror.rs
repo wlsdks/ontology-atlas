@@ -3,7 +3,7 @@ use std::path::Path;
 use std::path::PathBuf;
 
 #[cfg(target_os = "macos")]
-use crate::acp::bounded_command::{bounded_output, bounded_success, KEYCHAIN_PROBE_TIMEOUT};
+use crate::acp::bounded_command::{KEYCHAIN_PROBE_TIMEOUT, bounded_output, bounded_success};
 #[cfg(any(target_os = "macos", test))]
 use crate::terminal_profiles::terminal_profile_homes;
 
@@ -183,10 +183,10 @@ fn merge_oauth_account(
         _ => serde_json::Value::Object(serde_json::Map::new()),
     };
     let installed = profile_fetched_at(document.get("oauthAccount"));
-    if let (Some(installed), Some(arriving)) = (installed, profile_fetched_at(Some(&account))) {
-        if installed > arriving {
-            return None;
-        }
+    if let (Some(installed), Some(arriving)) = (installed, profile_fetched_at(Some(&account)))
+        && installed > arriving
+    {
+        return None;
     }
     document
         .as_object_mut()?
@@ -204,7 +204,7 @@ pub(super) fn mirror_terminal_login(config_dir: &Path, home: &Path) -> bool {
         log::info!("acp login kept: signed in for the app's folder");
         return true;
     }
-    #[allow(unused_mut)]
+    #[allow(unused_mut, reason = "only macOS mirrors a login")]
     let mut mirrored = false;
     #[cfg(target_os = "macos")]
     {
@@ -336,10 +336,10 @@ pub(super) fn mirror_terminal_login(config_dir: &Path, home: &Path) -> bool {
             let app_document = std::fs::read_to_string(&app_path)
                 .ok()
                 .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok());
-            if let Some(merged) = merge_oauth_account(app_document, &terminal_document) {
-                if let Ok(text) = serde_json::to_string_pretty(&merged) {
-                    let _ = ::confined_files::write_file_durably(&app_path, text.as_bytes());
-                }
+            if let Some(merged) = merge_oauth_account(app_document, &terminal_document)
+                && let Ok(text) = serde_json::to_string_pretty(&merged)
+            {
+                let _ = ::confined_files::write_file_durably(&app_path, text.as_bytes());
             }
         }
     }

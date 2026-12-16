@@ -1,6 +1,7 @@
-// Answers the app's source-text commands in a faked app runtime from the code the app runs: one
-// `site-data serve` process per Node process (a Playwright worker, a `pnpm ui:look` audit), started
-// on the first question and ended when this process ends. No reader is written here.
+// Answers the app's source-text commands and its map analysis record read in a faked app runtime
+// from the code the app runs: one `site-data serve` process per Node process (a Playwright worker,
+// a `pnpm ui:look` audit), started on the first question and ended when this process ends. No
+// reader is written here.
 import { spawn } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";

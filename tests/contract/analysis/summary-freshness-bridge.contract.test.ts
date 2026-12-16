@@ -15,18 +15,15 @@ function read(relative: string): string {
 describe('summary freshness bridge', () => {
   it('registers that command, without which the app calls into nothing', () => {
     const lib = read('src-tauri/src/lib.rs');
-    expect(lib, 'vault_node_revisions is not in the invoke handler').toContain(
-      'git::history::vault_node_revisions',
+    expect(lib, 'summary_freshness is not in the invoke handler').toContain(
+      'git::summary_freshness::summary_freshness',
     );
-    expect(lib).toContain('git::history::vault_node_revision_content');
   });
 
   it('keeps the client calling the command by the name Rust exports', () => {
     const bridge = read('src/shared/lib/git/tauri-git.ts');
     expect(bridge, 'the invoke name drifted from the Rust command name').toContain(
-      "'vault_node_revisions'",
+      "'summary_freshness'",
     );
-    expect(bridge).toContain("'vault_node_revision_content'");
   });
-
 });

@@ -1,5 +1,5 @@
 use super::*;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use std::path::PathBuf;
 
 #[cfg(test)]
@@ -204,8 +204,10 @@ fn request_body(packet: &str, model: &str, locale: &str, limit: usize) -> Result
     }
     Ok(json!({"model":model,"stream":false,"temperature":0,"max_tokens":OUTPUT_TOKENS,"reasoning_effort":"none","response_format":{"type":"json_schema","json_schema":{"name":"git_briefing","strict":true,"schema":serde_json::from_str::<Value>(RESPONSE_SCHEMA).map_err(|_| "invalid-packet")?}},"messages":[{"role":"system","content":format!("{PROMPT} Every reason, check and limit must use the same claim object as change, never a string. JSON schema: {RESPONSE_SCHEMA}. All natural-language titles and claim text MUST be in {language}, regardless of the source language. Translate source wording. Keep JSON property names, numerical values and evidence IDs unchanged.{writing_rule}")},{"role":"user","content":packet}]}).to_string())
 }
-// Each argument is a named field of the command the WebView sends, so they cannot be bundled.
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "each argument is a named field of the command the WebView sends"
+)]
 #[tauri::command]
 pub async fn source_briefing_chat(
     app: tauri::AppHandle,

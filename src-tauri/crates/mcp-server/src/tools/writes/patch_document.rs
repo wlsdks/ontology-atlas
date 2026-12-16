@@ -3,7 +3,7 @@
 
 use confined_files::{ConfinedPath, PlanEntry};
 use vault_edit::{
-    FieldPatch, KeyChange, NodeFields, Setting, SourceDocument, SourceRefusal,
+    EditRefusal, FieldPatch, KeyChange, NodeFields, Setting, SourceDocument, SourceRefusal,
     check_identity_patch, check_node_identity, edit_frontmatter, fill_missing_uid, patched,
     replace_body, stored_setting,
 };
@@ -17,6 +17,8 @@ use crate::write_checkpoint::Permit;
 
 pub struct Patched {
     pub minted_uid: Option<String>,
+    /// Whether the file's bytes changed: a patch that leaves every byte is not written.
+    pub changed: bool,
     /// The time the file has now.
     pub modified_ms: Option<f64>,
 }
@@ -26,6 +28,11 @@ pub fn source_refusal(view: &VaultView<'_>, slug: &str, refusal: SourceRefusal) 
         SourceRefusal::Missing(_) => view.not_found("Doc not found", slug, false),
         other => ToolError::failed(other.to_string()),
     }
+}
+
+/// A line edit refused: an unclosed frontmatter is the file's fault, not the caller's.
+pub fn edit_refusal(refusal: EditRefusal) -> ToolError {
+    ToolError::failed(refusal.to_string())
 }
 
 /// The changes a patch makes to the lines of a file: `null` removes a key, anything else sets it.
@@ -49,6 +56,8 @@ pub struct PlannedPatch {
     entry: PlanEntry,
     file: ConfinedPath,
     pub minted_uid: Option<String>,
+    /// The patched text is the file's text as read.
+    pub unchanged: bool,
 }
 
 impl PlannedPatch {
@@ -71,7 +80,13 @@ pub fn plan_patch(
         .map_err(|error| slug_refusal(&error))?;
     let source = SourceDocument::read(writable.as_confined(), slug)
         .map_err(|refusal| source_refusal(view, slug, refusal))?;
-    require_current(slug, expected_mtime, source.modified)?;
+    require_current(
+        permit,
+        slug,
+        expected_mtime,
+        writable.as_confined(),
+        &source,
+    )?;
     let previous = NodeFields::from_frontmatter(source.document.frontmatter());
     check_identity_patch(&previous, patch).map_err(|refusal| identity_refusal(&refusal))?;
     let mut next = patched(&previous, patch);
@@ -79,12 +94,12 @@ pub fn plan_patch(
     check_node_identity(view.documents(), slug, &next)
         .map_err(|refusal| identity_refusal(&refusal))?;
     let mut text = edit_frontmatter(&source.raw, &key_changes(patch, minted_uid.as_deref()))
-        .map_err(|refusal| ToolError::failed(refusal.to_string()))?;
+        .map_err(edit_refusal)?;
     if let Some(body) = body {
-        text =
-            replace_body(&text, body).map_err(|refusal| ToolError::failed(refusal.to_string()))?;
+        text = replace_body(&text, body).map_err(edit_refusal)?;
     }
     let file = writable.as_confined().clone();
+    let unchanged = text == source.raw;
     let entry = PlanEntry::write(writable, text)
         .expecting_text(source.raw.clone())
         .expecting_modified(source.modified);
@@ -92,6 +107,7 @@ pub fn plan_patch(
         entry,
         file,
         minted_uid,
+        unchanged,
     })
 }
 
@@ -117,10 +133,14 @@ pub fn patch_document(
 ) -> Result<Patched, ToolError> {
     let planned = plan_patch(permit, view, slug, patch, body, expected_mtime)?;
     let minted_uid = planned.minted_uid.clone();
+    let changed = !planned.unchanged;
     let (entry, file) = planned.into_parts();
-    apply_patches(permit, vec![entry])?;
+    if changed {
+        apply_patches(permit, vec![entry])?;
+    }
     Ok(Patched {
         minted_uid,
+        changed,
         modified_ms: modified_ms(&file),
     })
 }

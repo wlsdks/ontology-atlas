@@ -44,6 +44,7 @@ import { LiveAnnouncer, WidgetErrorFallback, useToast } from "@/shared/ui";
 import { ErrorBoundary } from "@/shared/ui/fallbacks/error-boundary";
 import { MapEntryLoadingVisual } from "@/shared/ui/fallbacks/map-entry-loading-visual";
 import { RouteLoadingFallback } from "@/shared/ui/fallbacks/route-loading-fallback";
+import { TitleBarDragStrip } from "@/shared/ui/layout/title-bar-drag-strip";
 import { OPEN_SHORTCUTS_EVENT, useSurfaceRequest } from "@/shared/lib/keyboard/surface-requests";
 import { useNavRailSettingsSlot } from "@/widgets/app-nav-rail";
 import { GestureHint } from "@/widgets/gesture-hint";
@@ -629,6 +630,9 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
           impactLensActive={impactMode !== "none" && selectedSlug !== null}
           selectionReframeToken={codeReaderRoom.seatToken}
         />
+        {/* The band over the ground moves the window, as every page's title bar does; the map pans
+           from below it. Right after the ground, so the chrome stays above it. */}
+        <TitleBarDragStrip place="map" />
         <TopologyInspectorSurfaces
           topologyKeyboard={topologyKeyboard}
           grayAreaOpen={grayArea.open}

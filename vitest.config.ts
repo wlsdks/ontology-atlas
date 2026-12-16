@@ -98,6 +98,7 @@ const domUnitFiles = [
   'src/shared/lib/use-viewport-below.test.ts',
   'src/shared/lib/vault-folder/native-vault/tauri-audit-source.test.ts',
   'src/shared/lib/vault-folder/native-vault/tauri-library-collections.test.ts',
+  'src/shared/lib/vault-folder/native-vault/tauri-map-analysis-record.test.ts',
   'src/shared/lib/vault-folder/native-vault/tauri-project-source.test.ts',
   'src/shared/lib/vault-folder/native-vault/tauri-recorded-unknowns.test.ts',
   'src/shared/lib/vault-folder/native-vault/tauri-vault-files.test.ts',

@@ -134,10 +134,10 @@ fn emit_install_progress(
             .unwrap_or(0),
     };
     // Record first, or a screen asking right after the event reads a stale value.
-    if let Some(state) = app.try_state::<AcpInstallProgressState>() {
-        if let Ok(mut last) = state.last.lock() {
-            last.insert(runtime_id.to_string(), payload.clone());
-        }
+    if let Some(state) = app.try_state::<AcpInstallProgressState>()
+        && let Ok(mut last) = state.last.lock()
+    {
+        last.insert(runtime_id.to_string(), payload.clone());
     }
     let _ = app.emit(ACP_INSTALL_PROGRESS_EVENT, payload);
 }
@@ -155,10 +155,10 @@ pub(crate) fn acp_install_progress(
 
 /// Otherwise a stale "installed" resurfaces after a re-check; the screen clears its state too.
 fn forget_install_progress(app: &tauri::AppHandle, runtime_id: &str) {
-    if let Some(state) = app.try_state::<AcpInstallProgressState>() {
-        if let Ok(mut last) = state.last.lock() {
-            last.remove(runtime_id);
-        }
+    if let Some(state) = app.try_state::<AcpInstallProgressState>()
+        && let Ok(mut last) = state.last.lock()
+    {
+        last.remove(runtime_id);
     }
 }
 

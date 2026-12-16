@@ -54,7 +54,14 @@ function manifest(docs: VaultDoc[]): VaultManifest {
 
 const committed = (path: string, lastChangedAt: string | null): GitPathLastChange => ({ path, exists: true, isDir: false, lastChangedAt });
 const change = (path: string): GitChangeEntry => ({ path, status: 'modified', kind: null, slug: path.replace(/\.md$/, ''), renamedFrom: null });
-const diff = (paths: string[]): GitDiffResult => ({ count: paths.length, files: paths.map(change), diff: '', tooLarge: false });
+const diff = (paths: string[]): GitDiffResult => ({
+  count: paths.length,
+  files: paths.map(change),
+  diff: '',
+  tooLarge: false,
+  summary: '',
+  counts: { added: 0, modified: paths.length, deleted: 0, renamed: 0, total: paths.length },
+});
 
 function deferred<T>() {
   let resolve!: (value: T) => void;

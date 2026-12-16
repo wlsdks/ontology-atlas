@@ -85,7 +85,7 @@ mod mac {
     use std::sync::OnceLock;
 
     use super::{CpuTicks, LoadAverages, LoadSource, MacMemory, Pressure, Usage};
-    use crate::work_status::agent_processes::{listed_processes, mac_working_folder, ProcessFacts};
+    use crate::work_status::agent_processes::{ProcessFacts, listed_processes, mac_working_folder};
 
     use crate::system_calls::macos::host::{
         cpu_load_ticks, load_averages, sysctl_number, timebase, vm_statistics,

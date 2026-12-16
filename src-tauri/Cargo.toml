@@ -3,7 +3,8 @@ name = "ontology-atlas"
 version = "2.15.3"
 description = "Local-first codebase ontology workbench"
 authors = ["ontology-atlas contributors"]
-edition = "2021"
+edition.workspace = true
+rust-version.workspace = true
 license = "MIT"
 
 [package.metadata.atlas]
@@ -38,6 +39,7 @@ members = [
   "crates/project-source",
   "crates/project-meaning",
   "crates/name-match",
+  "crates/map-analysis-record",
   "crates/mcp-server",
   "crates/map-layout",
   "crates/site-data",
@@ -182,6 +184,15 @@ project-source = { path = "crates/project-source" }
 name-match = { path = "crates/name-match" }
 # Where the analysis records are kept and what a record file is called, which `mcp-server` reads by too.
 analysis-archive-format = { path = "crates/analysis-archive-format" }
+# The map's summary-freshness verdicts (`src/git/summary_freshness.rs`): the rule `validate_vault`
+# answers with, so the map and an agent judge a summary alike.
+vault-validation = { path = "crates/vault-validation" }
+# The graph's reading of `merged_uids`, which the restore guard keeps (`src/git/document.rs`), so a
+# restore never drops a uid the graph resolves; a workspace crate whose dependencies are linked.
+ontology-graph = { path = "crates/ontology-graph" }
+# The map analysis record's place and reader (`src/vault/map_analysis_record.rs`), the one the MCP
+# server numbers analyses with.
+map-analysis-record = { path = "crates/map-analysis-record" }
 # The built-in bge-m3 model: candle reads `pytorch_model.bin` without executing it; tokenizers and
 # safetensors are the copies candle already resolves (`fancy-regex` keeps them pure Rust); url is
 # already in the graph through tauri and parses the download's redirect targets.

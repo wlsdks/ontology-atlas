@@ -60,4 +60,22 @@ describe('inserting a table of contents', () => {
     expect(localVault.saveDoc).not.toHaveBeenCalled();
     expect(toast.show).toHaveBeenCalledWith('not-utf8', 'error');
   });
+
+  it('saves a new table of contents over the exact text it replaced the old one in', async () => {
+    localVault.saveDoc.mockClear();
+    const oldToc = '<!-- toc:start -->\n## Old contents\n<!-- toc:end -->\n';
+    const raw = `---\ntitle: Legacy\n---\n\n${oldToc}# Legacy\n\n## Part\n\nBody.\n`;
+    localVault.fileHandles.set(SLUG, { getFile: async () => new File([raw], 'legacy.md', { lastModified: 1000 }) });
+    const { result } = renderActions();
+
+    await act(async () => {
+      await result.current.handleInsertToc();
+    });
+
+    expect(localVault.saveDoc).toHaveBeenCalledTimes(1);
+    const [slug, next, options] = localVault.saveDoc.mock.calls[0] as unknown as [string, string, unknown];
+    expect(slug).toBe(SLUG);
+    expect(next.match(/<!-- toc:start -->/g)).toHaveLength(1);
+    expect(options).toEqual({ expectedText: raw });
+  });
 });

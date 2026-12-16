@@ -9,7 +9,7 @@ use serde_json::Value;
 
 use super::repo::find_repo_root;
 use super::runner::{run_git, validate_vault_dir};
-use super::setup::{init_repository, GitInitResult};
+use super::setup::{GitInitResult, init_repository};
 use crate::coded_error::coded;
 
 #[cfg(test)]

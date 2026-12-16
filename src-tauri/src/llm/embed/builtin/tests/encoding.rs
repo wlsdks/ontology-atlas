@@ -1,5 +1,5 @@
 use super::super::convert;
-use super::super::infer::{self, groups, nfc, normalize, Budget, Encoder};
+use super::super::infer::{self, Budget, Encoder, groups, nfc, normalize};
 use super::tiny;
 use super::*;
 
@@ -45,9 +45,11 @@ fn groups_keep_order_and_stay_within_the_budget() {
         assert!(group.len() == 1 || fits, "{group:?}");
     }
     // The 12-token pair fits the token budget but not the cell budget.
-    assert!(grouped
-        .iter()
-        .any(|group| group.len() == 1 && ids[group[0]].len() == 12));
+    assert!(
+        grouped
+            .iter()
+            .any(|group| group.len() == 1 && ids[group[0]].len() == 12)
+    );
 }
 
 #[test]

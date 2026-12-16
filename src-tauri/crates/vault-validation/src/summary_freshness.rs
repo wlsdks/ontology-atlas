@@ -17,7 +17,7 @@ use serde::Serialize;
 use vault_document::LoadedDocument;
 
 use crate::kept_history::KeptHistory;
-use crate::node_revisions::{Revision, contained_slugs};
+use crate::node_revisions::{Revision, budget_spent, contained_slugs};
 
 /// The kinds whose body summarises their membership; an element's prose describes one role.
 const SUMMARY_KINDS: [&str; 2] = ["project", "domain"];
@@ -267,13 +267,13 @@ pub fn summary_freshness(
             };
         }
     };
-    let revisions = kept.node_revisions(repository, scope, &summaries);
+    let revisions = kept.node_revisions(repository, scope, &summaries, &budget_spent());
     let stale = find_stale(documents, &revisions.by_slug);
     let unread = if revisions.is_complete() {
         String::new()
     } else {
         format!(
-            " Git could not be asked about the history of {} summary node(s), so those were not judged.",
+            " The history of {} summary node(s) could not be read in full, so those were not judged.",
             revisions.unread
         )
     };
@@ -310,7 +310,9 @@ mod tests {
         Revision {
             changed_at: at.to_string(),
             body: [body; 32],
-            membership: members.iter().map(ToString::to_string).collect(),
+            membership: crate::node_revisions::membership_hash(
+                &members.iter().map(ToString::to_string).collect::<Vec<_>>(),
+            ),
         }
     }
 

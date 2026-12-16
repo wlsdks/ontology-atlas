@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import { pathToFileURL } from 'node:url';
 
-import { RUST_LINT_COMMAND, isRustCrateTestCommand, rustCrateTestRow } from '../check-rules/desktop.mjs';
+import { RUST_LINT_COMMAND, WINDOWS_RUST_LINT_COMMAND, isRustCrateTestCommand, rustCrateTestRow } from '../check-rules/desktop.mjs';
 import { relatedMessagesCommand } from '../check-rules/i18n.mjs';
 import { LAYOUT_PROGRAM_SWEEP } from '../check-rules/map-layout.mjs';
 import { rules as SECURITY_RULES } from '../check-rules/security.mjs';
@@ -572,6 +572,7 @@ describe('focused check suggestions', () => {
       'pnpm test:desktop:runtime',
       'pnpm test:desktop:bridge',
       RUST_LINT_COMMAND,
+      WINDOWS_RUST_LINT_COMMAND,
       'pnpm desktop:check',
       'pnpm test:contracts',
       // This set includes `src/views/docs-vault/**`, so the docs e2e comes with it.
@@ -640,6 +641,31 @@ describe('focused check suggestions', () => {
       assert.ok(!commandNames(suggestFocusedChecks([path])).includes(RUST_LINT_COMMAND), path);
     }
     assert.match(RUST_LINT_COMMAND, /cargo clippy .* -- -D warnings && cargo fmt .* --check$/);
+  });
+
+  it('names the Windows Rust lint for every Rust change, not only files with an OS branch, and for its own inputs', () => {
+    for (const path of [
+      // A Windows-only branch, a Unix-only test helper, and a file with no OS branch whose helper
+      // only `cfg(unix)` callers may use: each can fail CI's Windows lint.
+      'src-tauri/crates/confined-files/src/source_probes.rs',
+      'src-tauri/crates/mcp-server/tests/vault_integrity.rs',
+      'src-tauri/crates/vault-index/src/lib.rs',
+      'src-tauri/src/acp/session.rs',
+      'src-tauri/build.rs',
+      'src-tauri/Cargo.lock',
+      'src-tauri/clippy.toml',
+      'rust-toolchain.toml',
+      'scripts/ci/lint-rust-windows.mjs',
+      'scripts/ci/windows-c-stand-in.mjs',
+      'scripts/ci/rust-test-crates.mjs',
+    ]) {
+      assert.ok(commandNames(suggestFocusedChecks([path])).includes(WINDOWS_RUST_LINT_COMMAND), path);
+    }
+    for (const path of ['src-tauri/tauri.conf.json', 'src-tauri/crates/vault-index/README.md', 'src/features/map/ui/Map.tsx']) {
+      assert.ok(!commandNames(suggestFocusedChecks([path])).includes(WINDOWS_RUST_LINT_COMMAND), path);
+    }
+    const names = commandNames(suggestFocusedChecks(['src-tauri/src/lib.rs']));
+    assert.equal(names.indexOf(WINDOWS_RUST_LINT_COMMAND), names.indexOf(RUST_LINT_COMMAND) + 1, 'the Windows lint follows the host lint');
   });
 
   it('runs the tests of each changed crate, which clippy only compiles', () => {

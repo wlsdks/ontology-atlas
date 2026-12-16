@@ -11,15 +11,18 @@ use std::time::{Duration, Instant};
 use serde_json::Value;
 use tauri::ipc::{Channel, InvokeResponseBody};
 
-use super::super::command::{answer_gate, drive, Deps};
-use super::super::golden_tests::{apply_departures, case_key, cases, departures, golden, text};
+use super::super::command::{Deps, answer_gate, drive};
+use super::super::golden_tests::{
+    apply_departures, as_sent_now, case_key, cases, departures, golden, text,
+};
 use super::super::ordered_json::{self, Json};
 use super::super::outbound::{Keys, Network, Transport};
 use super::super::protocol::{AgentTurnRequest, GateAnswer, ProviderName};
+use super::super::scope::counted_chars;
 use crate::llm::http::{self, Answer, Call, Failure, Route, Stop};
 use crate::llm::requests;
 use crate::llm_audit::AuditReservation;
-use crate::vault_agent_tools::tests::{fake_program, RECEIVED_CALLS, SCRIPTED_REPLIES};
+use crate::vault_agent_tools::tests::{RECEIVED_CALLS, SCRIPTED_REPLIES, fake_program};
 
 /// A hang detector, not a budget: no turn here takes more than a few seconds.
 pub(super) const HANG: Duration = Duration::from_secs(60);
@@ -62,7 +65,7 @@ pub(super) fn to_loopback(url: &str, address: SocketAddr) -> String {
 pub(super) struct ToLoopback(pub SocketAddr);
 
 impl Transport for ToLoopback {
-    #[allow(
+    #[expect(
         clippy::disallowed_methods,
         reason = "the test's stand-in for `Network::post`, to the loopback provider"
     )]
@@ -146,11 +149,12 @@ pub(super) fn start(window: &str, turn: AgentTurnRequest, deps: Deps, answer: An
             bytes.lock().unwrap().extend_from_slice(&raw);
             let event: Value = serde_json::from_slice(&raw).unwrap();
             events.lock().unwrap().push(event.clone());
-            if event["kind"] == "toolCall" && !event["gate"].is_null() {
-                if let Some(reply) = answer(&event) {
-                    let call_id = event["callId"].as_str().unwrap();
-                    assert!(answer_gate(&window, &request_id, call_id, reply));
-                }
+            if event["kind"] == "toolCall"
+                && !event["gate"].is_null()
+                && let Some(reply) = answer(&event)
+            {
+                let call_id = event["callId"].as_str().unwrap();
+                assert!(answer_gate(&window, &request_id, call_id, reply));
             }
             Ok(())
         }
@@ -368,13 +372,22 @@ impl Recorded {
         )
     }
 
-    /// `(body, declared scope)` of each send the TypeScript loop made.
+    /// `(body, declared scope)` of each send the TypeScript loop made, with the descriptions the
+    /// surface has rewritten since (`as_sent_now`), so `promptChars` counts the body sent.
     pub(super) fn sends(&self) -> Vec<(String, Value)> {
+        let described = departures().descriptions;
         self.list(&["sends"])
             .iter()
             .map(|send| {
+                let recorded = text(send, "body");
+                let body = as_sent_now(&recorded, &described);
                 let scope = ordered_json::to_text(send.get("scope").unwrap());
-                (text(send, "body"), serde_json::from_str(&scope).unwrap())
+                let mut scope: Value = serde_json::from_str(&scope).unwrap();
+                if let Some(chars) = scope["promptChars"].as_u64() {
+                    let chars = chars as usize + counted_chars(&body) - counted_chars(&recorded);
+                    scope["promptChars"] = Value::from(chars);
+                }
+                (body, scope)
             })
             .collect()
     }

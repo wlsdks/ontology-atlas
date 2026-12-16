@@ -1,6 +1,6 @@
 use super::*;
-use crate::vault::grants::{grant_source_root, EnforcedScope};
-use serde_json::{json, Value};
+use crate::vault::grants::{EnforcedScope, grant_source_root};
+use serde_json::{Value, json};
 
 const SECRET: &str = "sk-test-SECRET";
 

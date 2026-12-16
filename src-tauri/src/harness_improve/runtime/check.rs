@@ -10,11 +10,11 @@ use super::super::contract::{
 };
 use super::super::memory::folders::{folder_name, folder_path};
 use super::super::memory::index::{Hold, INDEX_BYTE_LIMIT, INDEX_LINE_LIMIT};
-use super::env::{random_bytes, sha256_hex, Env};
+use super::env::{Env, random_bytes, sha256_hex};
 use super::roots::repo_roots;
-use super::schedule::{running_holds, Trigger, PROBE_MS, SESSION_IDLE_MS};
-use super::store::{RepoState, Store, Waiting, DAY_MS};
-use super::{set_progress, Runtime};
+use super::schedule::{PROBE_MS, SESSION_IDLE_MS, Trigger, running_holds};
+use super::store::{DAY_MS, RepoState, Store, Waiting};
+use super::{Runtime, set_progress};
 use std::collections::HashSet;
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
@@ -186,10 +186,10 @@ pub(crate) fn row_id(salt: &str, found: &FoundFile) -> String {
 
 /// A path as the person writes it, `~` for the home folder.
 pub(crate) fn tilde(path: &Path) -> String {
-    if let Some(home) = std::env::var_os("HOME").map(PathBuf::from) {
-        if let Ok(rest) = path.strip_prefix(&home) {
-            return Path::new("~").join(rest).to_string_lossy().into_owned();
-        }
+    if let Some(home) = std::env::var_os("HOME").map(PathBuf::from)
+        && let Ok(rest) = path.strip_prefix(&home)
+    {
+        return Path::new("~").join(rest).to_string_lossy().into_owned();
     }
     path.to_string_lossy().into_owned()
 }
@@ -595,10 +595,10 @@ fn read(
             if runtime.generation(key) != generation {
                 return Err(CheckEnd::Skipped);
             }
-            if !gate.holds() {
-                if let Some(end) = stopped(pause(runtime, key, &gate, generation, done, total)) {
-                    return Err(end);
-                }
+            if !gate.holds()
+                && let Some(end) = stopped(pause(runtime, key, &gate, generation, done, total))
+            {
+                return Err(end);
             }
             let result = env
                 .parts
@@ -764,10 +764,9 @@ fn commit(runtime: &Runtime, key: &str, generation: u64, read: CheckRead) -> Che
             .keeps
             .iter_mut()
             .find(|keep| keep.keep_id == judged.keep_id && keep.undone_at_ms.is_none())
+            && keep.judgment.is_none()
         {
-            if keep.judgment.is_none() {
-                keep.judgment = Some(judged.judgment.clone());
-            }
+            keep.judgment = Some(judged.judgment.clone());
         }
     }
     ledger.checks.push(CheckRow {

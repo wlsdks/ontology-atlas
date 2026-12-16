@@ -1,7 +1,7 @@
 //! The ordered JSON tree: what `JSON.parse` accepts, what `JSON.stringify` prints.
 
 use super::ordered_json::{
-    js_normalized, js_number, parse, to_pretty_text, to_serde, to_text, Json,
+    Json, js_normalized, js_number, parse, to_pretty_text, to_serde, to_text,
 };
 
 #[test]

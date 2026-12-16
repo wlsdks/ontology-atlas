@@ -1,10 +1,12 @@
 use hardened_git::{GitReadError, GitRunError, RepoPath};
 use serde::Serialize;
-use source_scan::{date_paths, Dating, DatingCommit, WantedPath, DATING_WINDOW_COMMITS};
+use source_scan::{
+    DATING_WINDOW_COMMITS, Dating, DatingCommit, WantedPath, date_paths, place_folder,
+};
 
 pub(crate) mod text;
 
-use super::repo::{require_repo_root, vault_place};
+use super::repo::require_repo_root;
 use super::runner::{hardened_repository, validate_vault_dir};
 use crate::coded_error::coded;
 
@@ -28,7 +30,9 @@ pub struct PathLastChange {
 /// One walk over the history dates every wanted path, not one process per concept.
 pub(crate) const MAX_EVIDENCE_PATHS: usize = source_scan::MAX_DATED_PATHS;
 
-/// Date vault-relative documents and repository-relative paths under the vault grant.
+/// Date vault-relative documents and repository-relative paths under the vault grant. A document
+/// of a vault Git cannot name (a line break or a name that is not text) gets no row, as a name Git
+/// cannot be asked about gets none.
 #[tauri::command(async)]
 pub fn git_paths_last_change(
     vault_path: String,
@@ -37,7 +41,10 @@ pub fn git_paths_last_change(
 ) -> Result<Vec<PathLastChange>, String> {
     let vault_dir = validate_vault_dir(&vault_path)?;
     let repo_root = require_repo_root(&vault_dir)?;
-    let vault_place = vault_place(&repo_root, &vault_dir);
+    // Never the repository's top in place of a folder Git cannot name: that is another place.
+    let vault_place = place_folder(&repo_root, &vault_dir)
+        .ok()
+        .map(|placed| placed.path);
 
     let mut wanted: Vec<WantedPath> = Vec::new();
     let mut push = |key: &str, resolved: Option<RepoPath>, dating: Dating| {
@@ -58,7 +65,9 @@ pub fn git_paths_last_change(
     for raw in &vault_paths {
         push(
             raw,
-            RepoPath::new(raw).map(|named| vault_place.join(&named)),
+            RepoPath::new(raw)
+                .zip(vault_place.as_ref())
+                .map(|(named, place)| place.join(&named)),
             Dating::FirstCommitWithPresentBytes,
         );
     }

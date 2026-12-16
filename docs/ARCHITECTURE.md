@@ -293,6 +293,7 @@ Crates, by kind, from `[package.metadata.atlas]` in each manifest:
 | `automation-flow` | rule | standing-work | `src-tauri/crates/automation-flow` |
 | `build-depth` | rule | connected-source | `src-tauri/crates/build-depth` |
 | `document-absorption` | rule | library | `src-tauri/crates/document-absorption` |
+| `map-analysis-record` | rule | record | `src-tauri/crates/map-analysis-record` |
 | `map-layout` | rule | vault | `src-tauri/crates/map-layout` |
 | `meaning-findings` | rule | connected-source | `src-tauri/crates/meaning-findings` |
 | `name-match` | rule | vault | `src-tauri/crates/name-match` |

@@ -30,6 +30,21 @@ export function assertExpectedMtime(
   }
 }
 
+/**
+ * A save made from `expectedText` is refused unless the file still holds exactly that text: an
+ * edit inside the clock's grain keeps the file's time, so a time cannot stand in for the text.
+ * `expectedMtime` of the error is `NaN`, since no time was expected.
+ */
+export function assertExpectedText(
+  slug: string,
+  expectedText: string | undefined,
+  current: { text: string; mtime: number },
+): void {
+  if (typeof expectedText === 'string' && current.text !== expectedText) {
+    throw new VaultConflictError(slug, Number.NaN, current.mtime);
+  }
+}
+
 const NODE_UID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 

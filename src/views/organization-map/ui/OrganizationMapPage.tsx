@@ -30,6 +30,7 @@ import { MapZoomControls } from './MapZoomControls';
 import { MapKey, KEY_INSET_PX } from './MapKey';
 import { LIST_PANEL_INSET_PX, LIST_PANEL_WIDTH_PX, MapListPanel } from './MapListPanel';
 import { useFolderCrumb } from '@/shared/ui/layout/folder-crumb';
+import { TitleBarDragStrip } from '@/shared/ui/layout/title-bar-drag-strip';
 
 type MapState = 'loading' | 'failed' | 'empty' | 'ready';
 
@@ -383,6 +384,8 @@ export function OrganizationMapPage() {
             ways={mapWays}
             topInsetPx={wayCard && cardElement && cardSide === 'top' ? cardHeight + CARD_EDGE_PX : 0}
           />
+          {/* The band over the ground moves the window, as every page's title bar does; the map pans from below it. */}
+          <TitleBarDragStrip place="map" />
           <MapListPanel
             documents={read.value.map.documents}
             onShowUnit={(slug) => controls.current?.showUnit(slug)}

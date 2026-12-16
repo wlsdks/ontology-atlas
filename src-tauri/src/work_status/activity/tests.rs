@@ -3,8 +3,8 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use super::{
-    activity_stamps, clean_subject, join_git_path, parse_log, parse_status, read_activity,
-    SUBJECT_MAX_CHARS,
+    SUBJECT_MAX_CHARS, activity_stamps, clean_subject, join_git_path, parse_log, parse_status,
+    read_activity,
 };
 
 const SEP: char = '\u{1f}';

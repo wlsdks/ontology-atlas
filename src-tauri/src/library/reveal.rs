@@ -5,7 +5,7 @@ use std::path::Path;
 
 use crate::{canonical_root, resolve_existing_inside};
 
-use super::import_destination::{refuse_linked_folder, SOURCES_DIR};
+use super::import_destination::{SOURCES_DIR, refuse_linked_folder};
 
 /// Creates `sources/` when missing and selects it in the file manager; a linked
 /// `sources/` is refused, as an import into it would be.

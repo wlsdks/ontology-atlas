@@ -2,7 +2,7 @@ use super::scope::canonical_root;
 use super::walk::vault_change_is_visible;
 use notify_debouncer_full::notify::{RecommendedWatcher, RecursiveMode};
 use notify_debouncer_full::{
-    new_debouncer_opt, Config, DebounceEventResult, DebouncedEvent, Debouncer, NoCache,
+    Config, DebounceEventResult, DebouncedEvent, Debouncer, NoCache, new_debouncer_opt,
 };
 use serde::Serialize;
 use std::collections::BTreeSet;
@@ -167,8 +167,10 @@ type VaultDebouncer = Debouncer<RecommendedWatcher, NoCache>;
 /// FSEvents stream.
 struct VaultWatch {
     root: PathBuf,
-    // Holding it is the behaviour: dropping the debouncer stops the watcher.
-    #[allow(dead_code)]
+    #[expect(
+        dead_code,
+        reason = "holding it is the behaviour: dropping the debouncer stops the watcher"
+    )]
     debouncer: VaultDebouncer,
 }
 
@@ -263,7 +265,7 @@ pub(crate) async fn start_vault_watch(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use notify_debouncer_full::notify::{event::Flag, Event, EventKind};
+    use notify_debouncer_full::notify::{Event, EventKind, event::Flag};
     use std::time::Instant;
 
     fn vault(name: &str) -> crate::test_folder::TestFolder {
@@ -426,7 +428,7 @@ mod tests {
     #[cfg(target_os = "macos")]
     #[test]
     fn a_panic_inside_the_fsevents_callback_leaves_the_app_and_the_watch_running() {
-        use notify_debouncer_full::notify::{recommended_watcher, Watcher};
+        use notify_debouncer_full::notify::{Watcher, recommended_watcher};
         use std::sync::atomic::{AtomicBool, Ordering};
         use std::sync::mpsc;
         let root = vault("callback-panic");

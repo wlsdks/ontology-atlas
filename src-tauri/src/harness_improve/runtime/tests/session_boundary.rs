@@ -156,7 +156,7 @@ fn a_worktree_record_whose_folder_is_gone_is_skipped() {
 
 #[test]
 fn worktree_records_past_the_limit_are_not_read() {
-    use crate::harness_improve::runtime::roots::{repo_roots, WORKTREE_MAX};
+    use crate::harness_improve::runtime::roots::{WORKTREE_MAX, repo_roots};
     let base = std::fs::canonicalize(scratch("worktree-limit")).expect("scratch");
     let repo = base.join("repo");
     std::fs::create_dir_all(&repo).expect("repo");

@@ -1,7 +1,7 @@
 #[cfg(unix)]
 use super::*;
 #[cfg(unix)]
-use crate::llm_audit::log_file::{canonical_vault_dir, open_audit_file, ABSORBED_INHERITED_BUSY};
+use crate::llm_audit::log_file::{ABSORBED_INHERITED_BUSY, canonical_vault_dir, open_audit_file};
 use crate::llm_audit::log_file::{AUDIT_LOCK_RETRIES, AUDIT_LOCK_RETRY_PAUSE};
 #[cfg(unix)]
 use std::sync::atomic::Ordering;
@@ -62,8 +62,8 @@ fn the_budget_is_spent_and_then_the_lock_still_fails_closed() {
 #[cfg(unix)]
 #[test]
 fn a_reserve_right_after_a_finalize_survives_a_foreign_hold_on_the_log() {
-    use std::sync::atomic::AtomicBool;
     use std::sync::Arc;
+    use std::sync::atomic::AtomicBool;
 
     /// A healthy round releases in microseconds.
     const WATCH_LIMIT: Duration = Duration::from_secs(5);

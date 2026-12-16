@@ -1,9 +1,16 @@
 //! How many bytes a successful reply of an answer is, before it is written: the size an import
-//! scan weighs against its delivery limit. A reply holds the answer's text twice, once escaped as
+//! scan weighs against its delivery limit and a graph query against its budget. A reply holds the answer's text twice, once escaped as
 //! the `content` text and once as the `structuredContent`, so the size is a sum of lengths. The
 //! escaped text is written into a counter, so no second copy of the answer is made to measure it.
 
 use std::io::{self, Write};
+
+/// The most bytes a reply of a `query_ontology` operation that lists nodes and edges may be. The
+/// reply holds its text twice, so an agent reads at most about half of this: some 24 KiB, about
+/// 6,000 tokens at four characters a token. Hosts cut or set aside larger tool output (Claude Code
+/// warns above 10,000 tokens, refuses above 25,000 and moves text over 50,000 characters to a
+/// file), so a reply this size reaches the model whole on every one of them.
+pub const QUERY_REPLY_BUDGET_BYTES: usize = 48 * 1024;
 
 /// A writer that keeps how many bytes it was given and nothing else.
 struct ByteCount(usize);

@@ -16,7 +16,7 @@ import { comparableBranch, usablePushBefore } from './plan-base.mjs';
 import { verifyReviewedMainPush } from './reviewed-main-push.mjs';
 import { importClosure, readTestReach } from '../lib/import-graph/test-reach.mjs';
 import { filesNamedBy, packageScriptFiles } from '../lib/ci/package-script-files.mjs';
-import { RUST_LINT_COMMAND, isRustCrateTestCommand } from '../lib/check-rules/desktop.mjs';
+import { RUST_LINT_COMMAND, WINDOWS_RUST_LINT_COMMAND, isRustCrateTestCommand } from '../lib/check-rules/desktop.mjs';
 import { LAYOUT_CRATES, LAYOUT_PROGRAM_CLIENT, LAYOUT_PROGRAM_SWEEP } from '../lib/check-rules/map-layout.mjs';
 
 import {
@@ -296,7 +296,7 @@ function isBrowserInput(path) {
  * not a skipped gate. A changed crate's `cargo test` row (`isRustCrateTestCommand`) is routed the
  * same way: that workflow tests every changed crate and its dependents on the OS it ships on.
  */
-export const NATIVE_TOOLCHAIN_COMMANDS = Object.freeze([RUST_LINT_COMMAND]);
+export const NATIVE_TOOLCHAIN_COMMANDS = Object.freeze([RUST_LINT_COMMAND, WINDOWS_RUST_LINT_COMMAND]);
 
 export function commandLane(command) {
   if (NATIVE_TOOLCHAIN_COMMANDS.includes(command) || isRustCrateTestCommand(command)) return 'native';

@@ -17,8 +17,7 @@ fn fake_sleeper() {
 }
 
 fn temp_dir(label: &str) -> crate::test_folder::TestFolder {
-    let dir = crate::test_folder::TestFolder::canonical(&format!("agent-tools-{label}"));
-    dir
+    crate::test_folder::TestFolder::canonical(&format!("agent-tools-{label}"))
 }
 
 /// In a vault, the replies the fake server gives its calls in order, instead of its echo:
@@ -76,6 +75,12 @@ fn fake_mcp_server() {
                     .unwrap_or(Value::Null);
                 json!({"protocolVersion":"2024-11-05","capabilities":{"tools":{}}})
             }
+            // Ends without an answer, as a server that crashed mid-call does.
+            Some("tools/call")
+                if request.pointer("/params/arguments/exit") == Some(&json!(true)) =>
+            {
+                std::process::exit(0);
+            }
             Some("tools/call")
                 if request.pointer("/params/arguments/refuse") == Some(&json!(true)) =>
             {
@@ -120,7 +125,7 @@ fn fake_mcp_server() {
                 }
                 if request.pointer("/params/arguments/sleeper") == Some(&json!(true)) {
                     // Left running on purpose: it must outlive this server, and ends by itself.
-                    #[allow(clippy::zombie_processes)]
+                    #[expect(clippy::zombie_processes, reason = "it must outlive this server")]
                     std::process::Command::new(std::env::current_exe().unwrap())
                         .args([SLEEPER_TEST, "--exact", "--nocapture", "--test-threads=1"])
                         .env("ATLAS_FAKE_SLEEPER", "1")
@@ -375,9 +380,11 @@ fn a_long_reply_is_cut_and_the_cut_is_said() {
             json!({"padding": 9000}),
         )
         .unwrap();
-    assert!(reply
-        .text
-        .contains(&format!("cut this reply at {REPLY_CHAR_CAP}")));
+    assert!(
+        reply
+            .text
+            .contains(&format!("cut this reply at {REPLY_CHAR_CAP}"))
+    );
     assert!(reply.text.chars().count() < REPLY_CHAR_CAP + 200);
     conversations.close("main", "c1");
 }
@@ -530,6 +537,24 @@ fn a_json_rpc_error_keeps_the_child_and_a_close_does_not_wait_on_a_program_it_st
         "close waited {:?}",
         started.elapsed()
     );
+}
+
+#[test]
+fn a_server_that_ends_mid_call_is_said_to_be_gone_not_to_be_slow() {
+    let vault = temp_dir("ends");
+    let conversations = Conversations::default();
+    let gone = conversations
+        .call(
+            fake_program,
+            "main",
+            "c1",
+            &vault.to_string_lossy(),
+            "list_concepts",
+            json!({"exit": true}),
+        )
+        .unwrap_err();
+    assert!(gone.starts_with("tools-unavailable"), "{gone}");
+    assert!(conversations.child_of("main", "c1").is_none());
 }
 
 #[test]

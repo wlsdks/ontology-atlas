@@ -57,6 +57,7 @@ describe('resolveLoadedContent', () => {
   it('opens the disk text when there is no draft or the draft equals it', () => {
     expect(resolveLoadedContent(null, 'disk v1', 200)).toEqual({
       content: 'disk v1',
+      loadedText: 'disk v1',
       loadedMtime: 200,
       diskChangedSinceDraft: false,
       legacyDraftConflict: false,
@@ -68,6 +69,7 @@ describe('resolveLoadedContent', () => {
   it('restores a draft written against the disk text it still sees', () => {
     expect(resolveLoadedContent(draft, 'disk v1', 200)).toEqual({
       content: 'my edit',
+      loadedText: 'disk v1',
       loadedMtime: 200,
       diskChangedSinceDraft: false,
       legacyDraftConflict: false,
@@ -75,9 +77,10 @@ describe('resolveLoadedContent', () => {
     });
   });
 
-  it('keeps the draft but saves against the mtime it was written on when the disk moved on', () => {
+  it('keeps the draft but saves against the text it was written on when the disk moved on', () => {
     expect(resolveLoadedContent(draft, 'disk v2', 200)).toMatchObject({
       content: 'my edit',
+      loadedText: 'disk v1',
       loadedMtime: 100,
       diskChangedSinceDraft: true,
       legacyDraftConflict: false,

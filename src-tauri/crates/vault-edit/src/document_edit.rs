@@ -1,10 +1,12 @@
 //! Changing a file by its lines. A key that is set replaces the lines of that key where it sits,
-//! or is added just before the closing fence; a key that is removed takes its lines away. Every
-//! other byte stays: comments, blank lines, quoting, the order of the other keys, the byte-order
-//! mark and the file's own line ending.
+//! at the column its line starts, or is added just before the closing fence; a key that is removed
+//! takes its lines away, with every line indented under it. Every other byte stays: comments,
+//! blank lines, quoting, the order of the other keys, the byte-order mark and the file's own line
+//! ending. So no other line changes how it is read: a top-level line stays top-level.
 //!
 //! The file is read again after each change, so a later change sees the lines an earlier one made.
 
+use answer_format::whitespace::is_whitespace;
 use vault_document::{Document, RawShape};
 
 use crate::serialized_frontmatter::entry_text;
@@ -37,7 +39,7 @@ impl KeyChange {
 }
 
 /// Why a file cannot be edited by its lines.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum EditRefusal {
     #[error(
         "the frontmatter opens with --- and never closes, so no line of it can be changed safely. Close it with a --- line, then retry."
@@ -78,14 +80,48 @@ fn apply(text: &str, change: &KeyChange) -> String {
         }
         return current;
     };
-    let replacement = format!("{lines}{ending}");
-    let edited = match document.entry_range(key) {
-        Some(range) => document.with_range_replaced(range, &replacement),
+    // A value of several lines is a block, which would take the stray lines under a one-line
+    // value as its text, so it replaces them too.
+    let replaced = if lines.contains(ending) {
+        document.entry_range(key)
+    } else {
+        document.value_range(key)
+    };
+    let edited = match replaced {
+        Some(range) => {
+            let indentation = leading_whitespace(text.get(range.start..).unwrap_or_default());
+            let replacement = format!("{}{ending}", indented(&lines, indentation, ending));
+            document.with_range_replaced(range, &replacement)
+        }
         None => document
             .insertion_point()
-            .and_then(|at| document.with_range_replaced(at..at, &replacement)),
+            .and_then(|at| document.with_range_replaced(at..at, &format!("{lines}{ending}"))),
     };
     edited.unwrap_or_else(|| text.to_string())
+}
+
+fn leading_whitespace(text: &str) -> &str {
+    let rest = text.trim_start_matches(is_whitespace);
+    text.get(..text.len() - rest.len()).unwrap_or_default()
+}
+
+/// `lines` with `indentation` before each line that is not empty, so a value replacing a key keeps
+/// the column the key started at and every line after it stays at the margin.
+fn indented(lines: &str, indentation: &str, ending: &str) -> String {
+    if indentation.is_empty() {
+        return lines.to_string();
+    }
+    lines
+        .split(ending)
+        .map(|line| {
+            if line.is_empty() {
+                String::new()
+            } else {
+                format!("{indentation}{line}")
+            }
+        })
+        .collect::<Vec<_>>()
+        .join(ending)
 }
 
 /// `raw` with `changes` applied in order.
@@ -183,6 +219,86 @@ mod tests {
         assert_eq!(
             edit_frontmatter("---\nkind: domain\n", &[KeyChange::remove("kind")]),
             Err(EditRefusal::Unclosed)
+        );
+    }
+
+    /// The frontmatter as read, without `key`.
+    fn others(text: &str, key: &str) -> Vec<(String, vault_document::frontmatter::Value)> {
+        vault_document::Document::from_text(text)
+            .frontmatter()
+            .iter()
+            .filter(|(held, _)| held.as_str() != key)
+            .map(|(held, value)| (held.as_str().to_string(), value.clone()))
+            .collect()
+    }
+
+    #[test]
+    fn a_change_reads_back_as_made_and_no_other_key_reads_differently() {
+        let files = [
+            "---\ntitle: Top\nsteps:\n  - id: a\n    title: Nested\n    description: Deep\n---\n",
+            "---\nsteps:\n  - id: a\n    title: Nested\ntitle: Top\n---\n",
+            "---\n  title: Indented\n  labels:\n    en: Map\n  description: Old\n---\n",
+            "---\n  title: T\nkind: k\n  nested: n\ndescription: d\n---\n",
+            "---\nkind: capability\n  description: stray\ntitle: T\n---\n",
+            "---\ndescription: |\n  one\n  two\ntitle: T\n---\n",
+            "---\ndescription: |\n  Some text.\nlabels:\n  en: Map\n  # ko: later\nkind: k\n---\n",
+            "---\ndescription: |\n  Some text.\nlabels:\n  # later\nkind: k\n---\n",
+            "---\ndescription: This capability does X and\n  continues on the next line.\ntitle: T\n---\n",
+            "---\ntitle: T\nlabels:\n  en: Map\n- x: y\n---\n",
+        ];
+        let changes = [
+            ("title", Setting::text("New")),
+            ("title", Setting::Null),
+            ("description", Setting::text("line one\nline two")),
+            ("description", Setting::Null),
+            ("labels", Setting::texts(["x"])),
+            ("labels", Setting::Null),
+            ("kind", Setting::text("a\nb")),
+        ];
+        for file in files {
+            for (key, value) in &changes {
+                let edited = edit_frontmatter(file, &[KeyChange::set(*key, value.clone())])
+                    .expect("an edit of a closed frontmatter");
+                let read = vault_document::Document::from_text(&edited);
+                let expected = match value {
+                    Setting::Null => None,
+                    Setting::Text(text) => {
+                        Some(vault_document::frontmatter::Value::Text(text.clone()))
+                    }
+                    Setting::List(_) => {
+                        Some(vault_document::frontmatter::Value::List(vec!["x".into()]))
+                    }
+                    _ => unreachable!("only texts, lists and nulls are set here"),
+                };
+                assert_eq!(
+                    read.frontmatter().get(key).cloned(),
+                    expected,
+                    "{key} in {file:?}: {edited:?}"
+                );
+                assert_eq!(
+                    others(&edited, key),
+                    others(file, key),
+                    "{key} in {file:?}: {edited:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_replaced_key_keeps_its_column_and_a_removed_key_takes_its_nested_lines() {
+        let indented = "---\n  title: Old\n  kind: k\n---\n";
+        assert_eq!(
+            edit_frontmatter(indented, &[KeyChange::set("title", Setting::text("a\nb"))]),
+            Ok("---\n  title: |-\n    a\n    b\n  kind: k\n---\n".to_string())
+        );
+        let nested = "---\ntitle: T\nsteps:\n  - id: a\n    kind: x\nslug: s\n---\n";
+        assert_eq!(
+            edit_frontmatter(nested, &[KeyChange::remove("steps")]),
+            Ok("---\ntitle: T\nslug: s\n---\n".to_string())
+        );
+        assert_eq!(
+            edit_frontmatter(nested, &[KeyChange::remove("kind")]),
+            Ok(nested.to_string())
         );
     }
 
