@@ -1300,6 +1300,11 @@ async function recordEnding(spec: EndingSpec): Promise<GoldenCase> {
   };
 }
 
+const SYSTEM_OPTIONS = [
+  { model: MODEL, targets: [], reviewPages: [] },
+  { model: 'gemma4:12b', targets: ['sources/a.md', 'sources/b.md', 'sources/c.md', 'sources/d.md'], reviewPages: ['wiki/a', 'wiki/research/출시일'] },
+];
+
 async function recordCompileEndings(): Promise<GoldenFile> {
   const cases: GoldenCase[] = [];
   for (const spec of endingSpecs()) cases.push(await recordEnding(spec));
@@ -1308,7 +1313,16 @@ async function recordCompileEndings(): Promise<GoldenFile> {
       'How a Compile turn ends, one case per ending: `script` is what the runner did with each request in order (`fails` is a request with no answer, `stopped` one the person stopped while it ran), `sends` the declared scope and length of each body. The exact bodies are in compile-turns.json.',
     recordedBy: RECORDED_BY,
     markers: MARKERS,
-    inputs: { model: MODEL, system: SYSTEM, sourceHash: PLAN_HASH, roundCap: COMPILE_ROUND_CAP, screenContext: SCREEN },
+    inputs: {
+      model: MODEL,
+      system: SYSTEM,
+      sourceHash: PLAN_HASH,
+      roundCap: COMPILE_ROUND_CAP,
+      screenContext: SCREEN,
+      // What `use-local-compile.ts` sends beside the brief: a screen with nothing on it.
+      shippedScreenContextBlock: formatScreenContextBlock({ focusedSlug: null, focusedTitle: null, focusedKind: null, lenses: [], projectTitle: null, visibleNodeCount: 0 }),
+      systems: SYSTEM_OPTIONS.map((options) => ({ ...options, text: buildCompileSystemPrompt(options) })),
+    },
     cases,
   };
 }
