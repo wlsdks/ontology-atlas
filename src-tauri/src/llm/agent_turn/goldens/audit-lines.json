@@ -60,7 +60,7 @@
           "httpStatus": 200,
           "model": "qwen3:8b",
           "outcome": "ok",
-          "payloadSha256": "dc9e21dadf8b89b9c8bdeaf20ab995e3b2f8f9dd8b41e5df20ed62b818a6e87a",
+          "payloadSha256": "08afea0f796b409a17ec1b867280dff57b3caf2279fff74ce8354768eb08521c",
           "provider": "local",
           "purpose": "agent",
           "question": "Which pieces does the vault conversation agent rely on to talk to a model?",
@@ -70,7 +70,7 @@
               "capabilities/vault-conversation-agent",
               "elements/llm-provider-adapter"
             ],
-            "promptChars": 53913,
+            "promptChars": 53845,
             "vaultChars": 1326
           },
           "toolReplies": [
@@ -98,14 +98,14 @@
           "httpStatus": 200,
           "model": "claude-opus-5",
           "outcome": "ok",
-          "payloadSha256": "aefa833fa8c2d84754e2f488ce4280ec6485a7c77079768f164a36b5838fc1a2",
+          "payloadSha256": "dff4a3bc2a931b58d72ebcf0359a74d3d367c20e2ddbeaeb2fcdbf4a659884d7",
           "provider": "anthropic",
           "purpose": "agent",
           "question": "Which pieces does the vault conversation agent rely on to talk to a model?",
           "responseChars": 437,
           "scope": {
             "nodes": [],
-            "promptChars": 51662,
+            "promptChars": 51594,
             "vaultChars": 0
           },
           "tools": [],
@@ -116,7 +116,7 @@
           "httpStatus": 200,
           "model": "claude-opus-5",
           "outcome": "ok",
-          "payloadSha256": "ef6d149137545af7e6ed15e719e803ec0f8bbbc3ef247bcd1b64f725ab9221a0",
+          "payloadSha256": "8e357af64b1f078d3a9f62644616092d1a37e3d45e69133c91764dd1284cd63b",
           "provider": "anthropic",
           "purpose": "agent",
           "question": "Which pieces does the vault conversation agent rely on to talk to a model?",
@@ -126,7 +126,7 @@
               "capabilities/vault-conversation-agent",
               "elements/llm-provider-adapter"
             ],
-            "promptChars": 53504,
+            "promptChars": 53436,
             "vaultChars": 1326
           },
           "toolReplies": [
