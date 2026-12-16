@@ -1,6 +1,5 @@
 import { useCallback, useMemo } from "react";
 import { useFormatter, useTranslations } from "use-intl";
-import { countChangesByStatus, formatSnapshotSummary } from "@/shared/lib/git/atlas-git-changes";
 import { describeChangePath, parseUnifiedDiff, splitConceptChanges } from "@/shared/lib/git/atlas-git-record";
 import { useHydrated } from "@/shared/lib/render-timing/use-hydrated";
 import { useNativeErrorLookup } from "@/shared/lib/desktop-shell/use-native-error-lookup";
@@ -86,6 +85,8 @@ export function AtlasGitPanel({
     setOriginJustSaved,
     currentBranch,
     changes,
+    predictedSubject,
+    statusCounts,
     diffText,
     diffTooLarge,
     history,
@@ -171,8 +172,6 @@ export function AtlasGitPanel({
       };
     });
   }, [concepts, graph]);
-  const statusCounts = useMemo(() => countChangesByStatus(changes), [changes]);
-  const predictedSubject = useMemo(() => formatSnapshotSummary(changes), [changes]);
   const hasChanges = changes.length > 0;
 
   // Per-file diffs with the git plumbing stripped, computed once: the default selection and

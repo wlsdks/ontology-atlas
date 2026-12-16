@@ -4,8 +4,8 @@ use std::path::Path;
 
 use super::briefing::valid_hash;
 use super::changes::{
-    ChangeEntry, KindSlug, build_change_summary, get_porcelain_status, path_based_slug,
-    read_kind_slug,
+    ChangeEntry, KindSlug, SnapshotCounts, build_change_summary, count_by_status,
+    format_snapshot_summary, get_porcelain_status, path_based_slug, read_kind_slug,
 };
 use super::document::vault_document_path;
 use super::repo::{require_repo_root, vault_pathspec};
@@ -37,6 +37,10 @@ pub struct GitDiffResult {
     /// New files appear only in the list.
     diff: String,
     too_large: bool,
+    /// The subject `git_snapshot` would write for `files`, so the panel predicts it from Rust.
+    summary: String,
+    /// `files` by status, from the same entries as the list and the summary.
+    counts: SnapshotCounts,
 }
 
 /// The largest of this repository's 1,500 vault commits is 565 KB.
@@ -46,6 +50,8 @@ fn diff_result(files: Vec<ChangeEntry>, diff: String) -> GitDiffResult {
     let too_large = diff.len() > MAX_TREE_DIFF_BYTES;
     GitDiffResult {
         count: files.len(),
+        summary: format_snapshot_summary(&files),
+        counts: count_by_status(&files),
         files,
         diff: if too_large { String::new() } else { diff },
         too_large,

@@ -62,6 +62,27 @@ describe("readGitWorkspace", () => {
     expect(workspace?.history).toEqual([STEP]);
   });
 
+  it("keeps the summary and counts of the same git_diff reply as the list", async () => {
+    const counts = { added: 0, modified: 1, deleted: 0, renamed: 0, total: 1 };
+    const file = { path: "docs/a.md", status: "modified", kind: null, slug: "a", renamedFrom: null };
+    bridge.gitHistory.mockResolvedValue([STEP]);
+    bridge.gitStatus.mockResolvedValue(STATUS);
+    bridge.gitDiff.mockResolvedValue({
+      count: 1,
+      files: [file],
+      diff: "",
+      tooLarge: false,
+      summary: "ontology snapshot: ~1 updated (a)",
+      counts,
+    });
+
+    const workspace = await readGitWorkspace("/repo/vault", 10);
+
+    expect(workspace?.changes).toEqual([file]);
+    expect(workspace?.summary).toBe("ontology snapshot: ~1 updated (a)");
+    expect(workspace?.counts).toEqual(counts);
+  });
+
   it("outside a repository answers with the status alone and no failed read", async () => {
     bridge.gitHistory.mockRejectedValue("not-a-repository");
     bridge.gitDiff.mockRejectedValue("not-a-repository");
@@ -70,6 +91,8 @@ describe("readGitWorkspace", () => {
     const workspace = await readGitWorkspace("/folder", 10);
 
     expect(workspace?.history).toEqual([]);
+    expect(workspace?.summary).toBe("");
+    expect(workspace?.counts.total).toBe(0);
     expect(workspace?.status.initialized).toBe(false);
   });
 });
