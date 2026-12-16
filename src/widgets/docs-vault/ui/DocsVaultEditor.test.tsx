@@ -85,7 +85,7 @@ describe('DocsVaultEditor', () => {
     fireEvent.click(screen.getByRole('button', { name: '저장' }));
 
     await waitFor(() =>
-      expect(onSave).toHaveBeenCalledWith(doc.slug, 'updated', undefined),
+      expect(onSave).toHaveBeenCalledWith(doc.slug, 'updated', 'initial'),
     );
     await waitFor(() => expect(window.localStorage.getItem(draftKey)).toBeNull());
     expect(await screen.findByText('저장됨')).toBeInTheDocument();
@@ -181,7 +181,7 @@ describe('DocsVaultEditor', () => {
     expect(screen.queryByDisplayValue('EXTERNAL CHANGE')).not.toBeInTheDocument();
   });
 
-  it('saves against the mtime that was read before an external poll changed the doc', async () => {
+  it('saves against the text that was read before an external poll changed the doc', async () => {
     const onSave = vi.fn().mockResolvedValue(undefined);
     const initialDoc = { ...doc, mtime: 1000 };
     const firstMount = render(
@@ -216,8 +216,37 @@ describe('DocsVaultEditor', () => {
       expect(onSave).toHaveBeenCalledWith(
         initialDoc.slug,
         'my unsaved edits',
-        1000,
+        'initial',
       ),
+    );
+  });
+
+  it('keeps the text a draft was made from when the draft is rewritten after the disk moved on', async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    const editorOver = (mtime: number, diskText: string) => (
+      <DocsVaultEditor vaultScope={VAULT_SCOPE}
+        doc={{ ...doc, mtime }}
+        getDocContent={async () => diskText}
+        onSave={onSave}
+        onClose={vi.fn()}
+      />
+    );
+    const first = render(editorOver(1000, 'initial'));
+    fireEvent.change(await screen.findByDisplayValue('initial'), { target: { value: 'my edit' } });
+    await waitFor(() => expect(window.localStorage.getItem(draftKey)).toContain('my edit'));
+    first.unmount();
+
+    // Reopened over an agent's edit, the draft is typed into again and rewritten.
+    const second = render(editorOver(2000, 'external agent edit'));
+    fireEvent.change(await screen.findByDisplayValue('my edit'), { target: { value: 'my edit, longer' } });
+    await waitFor(() => expect(window.localStorage.getItem(draftKey)).toContain('my edit, longer'));
+    second.unmount();
+
+    render(editorOver(2000, 'external agent edit'));
+    await screen.findByDisplayValue('my edit, longer');
+    fireEvent.click(screen.getByRole('button', { name: '저장' }));
+    await waitFor(() =>
+      expect(onSave).toHaveBeenCalledWith(doc.slug, 'my edit, longer', 'initial'),
     );
   });
 

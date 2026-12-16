@@ -83,7 +83,7 @@ export function useManualWriteUndo({
       try {
         if (step.action === "delete") await writer.deleteDoc(write.slug);
         else if (step.action === "create") await writer.createDoc(write.slug, step.content);
-        else await writer.saveDoc(write.slug, step.content);
+        else await writer.saveDoc(write.slug, step.content, { expectedText: write.after ?? undefined });
         lastWriteRef.current = null;
         withdrawUndoToast();
         toast.show(t("manualWrite.undone"), "info");

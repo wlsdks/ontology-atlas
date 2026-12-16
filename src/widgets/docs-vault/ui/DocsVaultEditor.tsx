@@ -43,11 +43,14 @@ import { MentionTargetMenu } from './editor/MentionTargetMenu';
 interface Props {
   doc: VaultDoc;
   getDocContent: (slug: string) => Promise<string>;
-  /** Called on save. expectedMtime is the value at the time this editor read the source. Throws on failure. */
+  /**
+   * Called on save. `expectedText` is the text the edit was made from: the source as this editor
+   * read it, or as its last save wrote it. Throws on failure.
+   */
   onSave: (
     slug: string,
     content: string,
-    expectedMtime?: number,
+    expectedText?: string,
   ) => Promise<void>;
   onClose: () => void;
   allDocs?: VaultDoc[];
@@ -96,9 +99,11 @@ export function DocsVaultEditor({
   const [preview, setPreview] = useState(false);
   const [debounced, setDebounced] = useState<string | null>(null);
   const taRef = useRef<HTMLTextAreaElement | null>(null);
-  // The write baseline for unsaved edits stays the version first read, or the conflict guard
-  // compares two current values and silently overwrites an external change.
+  // The version unsaved edits were made from stays the one first read, or the conflict guard
+  // compares two current values and silently overwrites an external change. The save is checked
+  // by its text, since a time cannot see an edit inside the clock's grain; a draft records its time.
   const loadedMtimeRef = useRef<number | undefined>(doc.mtime);
+  const baseTextRef = useRef<string | undefined>(undefined);
   const savedFlashTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pendingDraftRef = useRef<{ vaultScope: string; draft: EditorDraft } | null>(null);
 
@@ -265,7 +270,8 @@ export function DocsVaultEditor({
     setSaving(true);
     setError(null);
     try {
-      await onSave(doc.slug, content, loadedMtimeRef.current);
+      await onSave(doc.slug, content, baseTextRef.current);
+      baseTextRef.current = content;
       setSavedContent(content);
       clearEditorDraft(vaultScope, doc.slug);
       setDraftSavedAt(null);
@@ -322,6 +328,7 @@ export function DocsVaultEditor({
         setSavedContent(text);
         setLoadedSlug(doc.slug);
         loadedMtimeRef.current = opened.loadedMtime;
+        baseTextRef.current = opened.loadedText;
         setDebounced(opened.content);
         setLegacyDraftConflict(opened.legacyDraftConflict);
         setError(opened.diskChangedSinceDraft ? { sentence: t('saveConflict'), detail: null } : null);
@@ -388,10 +395,11 @@ export function DocsVaultEditor({
       }
       return;
     }
+    // The draft records the text the edit was made from, not the disk shown beside a conflict.
     const draft: EditorDraft = {
         slug: doc.slug,
         content,
-        diskContent: savedContent,
+        diskContent: baseTextRef.current ?? savedContent,
         diskMtime: loadedMtimeRef.current,
         updatedAt: Date.now(),
     };

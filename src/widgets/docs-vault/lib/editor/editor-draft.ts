@@ -67,7 +67,9 @@ export function clearEditorDraft(vaultScope: string, slug: string) {
 
 export interface LoadedEditorContent {
   content: string;
-  /** The version the next save is checked against. */
+  /** The text the next save is checked against: the disk text, or the one the draft was made from. */
+  loadedText: string;
+  /** The time of that version, which a new draft records. */
   loadedMtime: number | undefined;
   /** The file changed on disk after the draft was written. */
   diskChangedSinceDraft: boolean;
@@ -89,6 +91,7 @@ export function resolveLoadedContent(
   const diskChangedSinceDraft = shouldRestoreDraft && draft.diskContent !== diskText;
   return {
     content: shouldRestoreDraft ? draft.content : diskText,
+    loadedText: diskChangedSinceDraft ? draft.diskContent : diskText,
     loadedMtime:
       diskChangedSinceDraft && typeof draft.diskMtime === 'number' ? draft.diskMtime : docMtime,
     diskChangedSinceDraft,
