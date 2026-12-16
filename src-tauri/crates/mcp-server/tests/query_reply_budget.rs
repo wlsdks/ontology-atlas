@@ -9,10 +9,13 @@
 
 mod support;
 
+use std::path::Path;
+use std::time::Duration;
+
 use serde::Deserialize;
 use serde_json::Value;
 use serde_json::value::RawValue;
-use support::{INITIALIZED, call, initialize, run_to_end};
+use support::{INITIALIZED, Live, call, initialize, repository_root, run_to_end, storefront};
 
 /// `QUERY_REPLY_BUDGET_BYTES` in `src/tools/reply_bytes.rs`.
 const BUDGET_BYTES: usize = 48 * 1024;
@@ -25,6 +28,21 @@ const CALLS: [&str; 6] = [
     r#"{"operation":"containment_tree"}"#,
     r#"{"operation":"communities"}"#,
 ];
+
+/// The same operations on Atlas's own vault, whose answers are cut more than the sample's.
+const ATLAS_CALLS: [&str; 6] = [
+    r#"{"operation":"project_scope"}"#,
+    r#"{"operation":"reachability","slug":"ontology-atlas"}"#,
+    r#"{"operation":"pattern_walk","slug":"ontology-atlas","pattern":["domains","capabilities","elements"]}"#,
+    r#"{"operation":"subgraph","slug":"ontology-atlas"}"#,
+    r#"{"operation":"containment_tree"}"#,
+    r#"{"operation":"communities"}"#,
+];
+
+/// The most calls a chain of `nextCall`s may take before one fits.
+const MOST_STEPS: usize = 5;
+
+const WAIT: Duration = Duration::from_secs(30);
 
 #[derive(Deserialize)]
 struct Line {
@@ -126,4 +144,79 @@ fn an_edge_names_its_nodes_by_slug_and_the_table_holds_them() {
     for row in answer["nodes"]["rows"].as_array().expect("node rows") {
         assert!(table.contains_key(row.as_str().expect("a slug")));
     }
+}
+
+/// `from` copied into a new folder, so a query that writes runtime state writes it there.
+fn copied(from: &Path) -> tempfile::TempDir {
+    fn copy_into(from: &Path, to: &Path) {
+        std::fs::create_dir_all(to).expect("a folder");
+        for entry in std::fs::read_dir(from).expect("a folder").flatten() {
+            let path = entry.path();
+            let target = to.join(entry.file_name());
+            if path.is_dir() {
+                copy_into(&path, &target);
+            } else {
+                std::fs::copy(&path, &target).expect("a copy");
+            }
+        }
+    }
+    let folder = tempfile::tempdir().expect("a folder");
+    copy_into(from, folder.path());
+    folder
+}
+
+/// A cut reply's `nextCall` is never the call itself and its answer is strictly smaller, so an
+/// agent that follows it reaches an answer that fits in a few calls instead of asking forever.
+#[test]
+fn every_next_call_reads_on_with_a_smaller_answer_until_one_fits() {
+    let atlas = repository_root().join("docs/ontology");
+    let mut followed = 0;
+    for (vault, calls) in [(atlas.as_path(), ATLAS_CALLS), (&storefront(), CALLS)] {
+        let folder = copied(vault);
+        let path = folder.path().to_string_lossy().into_owned();
+        let mut live = Live::start(&[("OATLAS_VAULT", path.as_str())]);
+        live.send(&initialize("2025-06-18"));
+        live.send(INITIALIZED);
+        live.next_line(WAIT).expect("initialize is answered");
+        let mut id = 2;
+        for first in calls {
+            let mut arguments: Value = serde_json::from_str(first).expect("arguments");
+            let mut cut_from: Option<u64> = None;
+            for step in 0.. {
+                assert!(
+                    step < MOST_STEPS,
+                    "{first}: no answer fits after {step} calls"
+                );
+                live.send(&call(id, "query_ontology", &arguments.to_string()));
+                id += 1;
+                let line: Line =
+                    serde_json::from_str(&live.next_line(WAIT).expect("an answer")).expect("json");
+                let reply_bytes = line.result.get().len();
+                assert!(
+                    reply_bytes <= BUDGET_BYTES,
+                    "{arguments}: {reply_bytes} bytes"
+                );
+                let result: Value = serde_json::from_str(line.result.get()).expect("a result");
+                let answer = &result["structuredContent"];
+                assert_ne!(answer["ok"], Value::Bool(false), "{arguments}: {answer}");
+                let whole_bytes = answer["narrowedToFit"]["fullBytes"]
+                    .as_u64()
+                    .unwrap_or(reply_bytes as u64);
+                if let Some(before) = cut_from {
+                    assert!(
+                        whole_bytes < before,
+                        "{first}: {arguments} answers {whole_bytes} bytes, not fewer than {before}"
+                    );
+                }
+                let Some(next) = answer.pointer("/narrowedToFit/nextCall/arguments") else {
+                    break;
+                };
+                assert_ne!(next, &arguments, "{first}: the nextCall is the call");
+                followed += 1;
+                cut_from = Some(whole_bytes);
+                arguments = next.clone();
+            }
+        }
+    }
+    assert!(followed > 0, "no answer was cut");
 }

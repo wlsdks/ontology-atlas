@@ -264,7 +264,7 @@ enum Narrower {
     Pattern,
     /// The project by domain.
     ProjectMap,
-    /// No more rows than the reply kept.
+    /// No more rows than the reply kept, and fewer than the call asked for.
     Limit,
 }
 
@@ -382,11 +382,10 @@ fn shape_of(operation: &str) -> Option<Shape> {
                 ],
                 &[Step::Key("communities"), Step::Each, Step::Key("nodes")],
             ],
+            // `limit` counts communities and cross edges; a community's nodes stop at a constant, so
+            // the cut keeps whole communities and nextCall asks for as many.
             cut: &[
-                (
-                    "communities[].nodes",
-                    &[Step::Key("communities"), Step::Each, Step::Key("nodes")],
-                ),
+                ("communities", &[Step::Key("communities")]),
                 (
                     "crossCommunityEdges.rows",
                     &[Step::Key("crossCommunityEdges"), Step::Key("rows")],
@@ -479,14 +478,29 @@ fn cut_lists(reply: &mut Json, shape: &Shape, kept: usize) -> Vec<&'static str> 
     names
 }
 
-/// The arguments of the call that reads on from a reply cut to `kept` rows.
+/// What `next` says when no smaller call of the operation is left to offer.
+const NO_NEXT_CALL: &str =
+    "no smaller call of this operation is left; `types` narrows the relations it follows.";
+
+/// The rows the call asked for: its own `limit`, else the one its answer states it used.
+fn stated_limit(sent: &Json, reply: &Json) -> Option<usize> {
+    sent.member("limit").and_then(Json::number).or_else(|| {
+        reply
+            .member("parameters")
+            .and_then(|parameters| parameters.member("limit"))
+            .and_then(Json::number)
+    })
+}
+
+/// The arguments of the call that reads on from a reply cut to `kept` rows, and what it does.
+/// `None` when no call smaller than this one is left: a nextCall never repeats the call.
 fn next_arguments(
     arguments: &Arguments,
     reply: &Json,
     narrower: Narrower,
     kept: usize,
-) -> (Json, &'static str) {
-    let mut sent = Json::Object(
+) -> Option<(Json, &'static str)> {
+    let sent = Json::Object(
         arguments
             .keys()
             .filter_map(|key| {
@@ -495,12 +509,29 @@ fn next_arguments(
             })
             .collect(),
     );
+    let next = narrower_call(sent.clone(), reply, narrower, kept)?;
+    let repeats = to_string(&next.0).ok() == to_string(&sent).ok();
+    (!repeats).then_some(next)
+}
+
+fn narrower_call(
+    mut sent: Json,
+    reply: &Json,
+    narrower: Narrower,
+    kept: usize,
+) -> Option<(Json, &'static str)> {
     let as_limit = |mut sent: Json| {
-        sent.put("limit", Json::leaf(kept.max(1).to_string()), "");
-        (
+        let rows = kept.max(1);
+        let rows =
+            stated_limit(&sent, reply).map_or(rows, |stated| rows.min(stated.saturating_sub(1)));
+        if rows == 0 {
+            return None;
+        }
+        sent.put("limit", Json::leaf(rows.to_string()), "");
+        Some((
             sent,
             "nextCall asks for no more rows than this reply kept; `types` narrows the relations it follows.",
-        )
+        ))
     };
     match narrower {
         Narrower::Depth => {
@@ -513,10 +544,10 @@ fn next_arguments(
                 return as_limit(sent);
             }
             sent.put("depth", Json::leaf((went - 1).to_string()), "");
-            (
+            Some((
                 sent,
                 "nextCall walks one step less deep; a slug of this reply as the new start reads on from there.",
-            )
+            ))
         }
         Narrower::Pattern => {
             let Some(Json::List(pattern)) = reply.member("pattern") else {
@@ -527,10 +558,10 @@ fn next_arguments(
             }
             let shorter = pattern.iter().take(pattern.len() - 1).cloned().collect();
             sent.put("pattern", Json::List(shorter), "");
-            (
+            Some((
                 sent,
                 "nextCall walks the pattern without its last step; an end node of it as the new start reads the last step.",
-            )
+            ))
         }
         Narrower::ProjectMap => {
             let project = reply
@@ -541,10 +572,10 @@ fn next_arguments(
                 ("operation".to_string(), Json::text_leaf("project_map")),
                 ("project".to_string(), project),
             ]);
-            (
+            Some((
                 call,
                 "nextCall lists the project by domain; subgraph with a domain's slug and depth 1 reads that domain's edges.",
-            )
+            ))
         }
         Narrower::Limit => as_limit(sent),
     }
@@ -584,9 +615,9 @@ pub(super) fn shaped_answer<T: Serialize>(
     let render = |kept: usize| -> Result<String, ToolError> {
         let mut cut = reply.clone();
         let lists = cut_lists(&mut cut, &shape, kept);
-        let (next_arguments, next_sentence) =
-            next_arguments(arguments, &reply, shape.narrower, kept);
-        let note = Json::Object(vec![
+        let next = next_arguments(arguments, &reply, shape.narrower, kept);
+        let next_sentence = next.as_ref().map_or(NO_NEXT_CALL, |(_, sentence)| sentence);
+        let mut note = vec![
             (
                 "budgetBytes".to_string(),
                 Json::leaf(QUERY_REPLY_BUDGET_BYTES.to_string()),
@@ -603,15 +634,17 @@ pub(super) fn shaped_answer<T: Serialize>(
                     "Lists were cut to their first {kept} rows to keep this reply under {QUERY_REPLY_BUDGET_BYTES} bytes; {next_sentence}"
                 )),
             ),
-            (
+        ];
+        if let Some((next_arguments, _)) = next {
+            note.push((
                 "nextCall".to_string(),
                 Json::Object(vec![
                     ("tool".to_string(), Json::text_leaf("query_ontology")),
                     ("arguments".to_string(), next_arguments),
                 ]),
-            ),
-        ]);
-        written(cut, &table, Some(note))
+            ));
+        }
+        written(cut, &table, Some(Json::Object(note)))
     };
     // The reply grows with the rows it keeps, so the most that fit are found by bisection.
     let (mut fitting, mut over) = (0, longest);
@@ -641,6 +674,36 @@ mod tests {
             r#"{"z":1797385349666.2764,"a":[1e+21,-0.1,null,true,"é \" \\ \n"],"é":{"b":{}}}"#;
         let tree = Json::parse(text).expect("parses");
         assert_eq!(to_string(&tree).expect("writes"), text);
+    }
+
+    fn arguments(text: &str) -> Arguments {
+        Arguments::from_fields(serde_json::from_str(text).expect("arguments"))
+    }
+
+    fn next_limit(sent: &str, kept: usize) -> Option<String> {
+        let reply = Json::parse(r#"{"parameters":{"limit":20}}"#).expect("parses");
+        next_arguments(&arguments(sent), &reply, Narrower::Limit, kept)
+            .map(|(next, _)| to_string(&next).expect("writes"))
+    }
+
+    #[test]
+    fn a_next_call_asks_for_fewer_rows_than_the_call_did_and_is_left_out_when_none_are_fewer() {
+        assert_eq!(
+            next_limit(r#"{"operation":"communities"}"#, 18).as_deref(),
+            Some(r#"{"operation":"communities","limit":18}"#)
+        );
+        assert_eq!(
+            next_limit(r#"{"operation":"communities","limit":18}"#, 18).as_deref(),
+            Some(r#"{"operation":"communities","limit":17}"#)
+        );
+        assert_eq!(
+            next_limit(r#"{"operation":"communities","limit":3}"#, 0).as_deref(),
+            Some(r#"{"operation":"communities","limit":1}"#)
+        );
+        assert_eq!(
+            next_limit(r#"{"operation":"communities","limit":1}"#, 0),
+            None
+        );
     }
 
     #[test]
