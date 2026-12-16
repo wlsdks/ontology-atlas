@@ -1,0 +1,2 @@
+// @generated
+icu_collator :: provider :: CollationMetadata { bits : 41u32 , }

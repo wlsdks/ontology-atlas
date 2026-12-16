@@ -16,8 +16,9 @@ domain = "shared"
 # the ICU 2.4 line the workspace already links (`icu_normalizer` 2.4.0), so the ICU crates stay one
 # version. Not `compiled_data`: that bakes the tailorings of every language (about 3 MB of tables
 # for Chinese, Swedish and a hundred more) and English uses none of them. The tables are generated
-# for English alone in `src/collation_data/` (its README says how), and the collator is built on
-# them, so there is no data file and no network at run time.
+# for English alone in `src/collation_data/` (its README says how), with what Korean adds in
+# `src/korean_collation_data/`, and the collators are built on them, so there is no data file and no
+# network at run time.
 icu_collator = { version = "=2.4.1", default-features = false }
 icu_collections = { version = "=2.4.0", default-features = false }
 icu_locale_core = { version = "=2.4.0", default-features = false }
