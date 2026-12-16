@@ -13,6 +13,7 @@ import { useTopologyRealmState } from "../world/realm/use-topology-realm-state";
 import { useTopologySurfaceState } from "./use-topology-surface-state";
 import { useTopologyVisibilityState } from "./use-topology-visibility-state";
 import { useTopologyWorldState } from "../world/lifecycle/use-topology-world-state";
+import { useEqualRecordsKept } from "./use-equal-records-kept";
 
 import type { FlatDialFrameProps, UseTopologyLoopArgs } from "./topology-loop-contract";
 export type { UseTopologyLoopArgs } from "./topology-loop-contract";
@@ -70,7 +71,7 @@ export type UseTopologyLoopResult = TopologyPointerHandlers & {
 
 export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResult {
   const {
-    nodes, edges, focusedSlug, emphasizedNeighborSlug = null, dataSourceKey = null, assembleOnOpen = true, arrivingDocuments = 0, overviewFit = "spine",
+    nodes: givenNodes, edges: givenEdges, focusedSlug, emphasizedNeighborSlug = null, dataSourceKey = null, assembleOnOpen = true, arrivingDocuments = 0, overviewFit = "spine",
     fitViewToken, growthReplayToken = 0, onGrowthReplayingChange, spotlightFitToken = 0,
     constellationFocusId = null, selectionReframeToken = 0, relayoutToken, revealToken = 0, onSelectEdge, onHoverEdge, onSelect,
     onPaneClick, onVisibleCountChange, onGraphStatsChange, onDrawnCountChange, onDomeTierAnchorsChange,
@@ -86,6 +87,8 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
     relationCaptions, flatRingMemory = null, loadProgress = null, placingTierRead = false,
     flatLayoutSource, onArrangeFailureChange,
   } = args;
+  const nodes = useEqualRecordsKept(givenNodes, dataSourceKey);
+  const edges = useEqualRecordsKept(givenEdges, dataSourceKey);
   const {
     getRealmCaption, getClusterBarLabels, realmTransitionRef, realmDataRef, realmActiveHandedOffRef,
     wardingFitRef, previousRealmRootIdRef, realmEnterTargetRef, onEnterRealmRef, realmEnterButtonElementRef,
