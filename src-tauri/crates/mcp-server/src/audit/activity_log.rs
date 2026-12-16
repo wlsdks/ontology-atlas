@@ -8,8 +8,8 @@
 use answer_format::json::to_string;
 use serde::Serialize;
 
-use super::write_record::ActivityContent;
 use super::AuditError;
+use super::write_record::ActivityContent;
 use answer_format::iso_time::to_iso_string;
 use confined_files::{SidecarError, VaultSidecar};
 
@@ -151,11 +151,15 @@ mod tests {
             .expect("log");
         let lines: Vec<&str> = text.lines().collect();
         assert_eq!(lines.len(), (MAX_LINES + 1).div_ceil(2));
-        assert!(lines
-            .first()
-            .is_some_and(|line| line.contains("\"target\":\"t2000\"")));
-        assert!(lines
-            .last()
-            .is_some_and(|line| line.contains(&format!("\"target\":\"t{MAX_LINES}\""))));
+        assert!(
+            lines
+                .first()
+                .is_some_and(|line| line.contains("\"target\":\"t2000\""))
+        );
+        assert!(
+            lines
+                .last()
+                .is_some_and(|line| line.contains(&format!("\"target\":\"t{MAX_LINES}\"")))
+        );
     }
 }

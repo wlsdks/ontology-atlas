@@ -6,9 +6,9 @@ use std::path::Path;
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
+use crate::HardeningError;
 use crate::argv::{hardened_git_argv, subcommand_of};
 use crate::environment::git_env;
-use crate::HardeningError;
 
 const POLL_INTERVAL: Duration = Duration::from_millis(2);
 

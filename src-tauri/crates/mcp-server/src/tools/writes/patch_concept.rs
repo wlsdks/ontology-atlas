@@ -2,7 +2,7 @@
 
 use vault_edit::Setting;
 
-use super::answer_fields::{output, Fields};
+use super::answer_fields::{Fields, output};
 use super::concept_effect::effect;
 use super::object_checks::{member, plain_object};
 use super::patch_batch;

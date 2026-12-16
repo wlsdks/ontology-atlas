@@ -187,11 +187,11 @@ impl<'a> Reach<'a> {
                 if step.rank > weakest {
                     continue;
                 }
-                if let Some(slot) = distance.get_mut(step.to) {
-                    if *slot == UNREACHED {
-                        *slot = here + 1;
-                        queue.push_back(step.to);
-                    }
+                if let Some(slot) = distance.get_mut(step.to)
+                    && *slot == UNREACHED
+                {
+                    *slot = here + 1;
+                    queue.push_back(step.to);
                 }
             }
         }

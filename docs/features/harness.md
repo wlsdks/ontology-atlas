@@ -57,9 +57,10 @@ Projects, which measures and writes the record again; neither Improve nor Confli
 folder meanwhile. The shell-wide
 `?focus=main` skip anchor every left-rail link carries is deliberately not a deep link.
 
-**The header** holds the tab bar and, on the three section tabs, the tool chip, Where settings
+**The toolbar row** under the title bar holds the tabs (underlined, 14.5px labels) and, on the three section tabs, the tool chip, Where settings
 live and Read files again; on Improve it holds Auto check (an interval or Off) and Check now,
-which hides before the first check and while one runs. A tab count is something to act on and zero
+which hides before the first check and while one runs; after the first check Improve's status is
+the title bar's live fact. A tab count is something to act on and zero
 is hidden: Improve counts proposals waiting, Conflicts its pairs, Context and Guardrails their
 problems with a warning dot, and Checks nothing; inventory totals sit on group headings. While the
 first check is pending the section tabs carry one line on what Improve reads, with a link to it.
@@ -68,12 +69,13 @@ found) narrows every section to the files that tool reads; scripts, Git hooks an
 under every filter because they run whichever agent worked, and their groups say so
 (`harness.checks.everyTool`). A tool with nothing on a tab says so and offers every tool.
 
-**The page body is the only scroller** (`harness-scroll`); nothing in it scrolls on its own and
-code wraps. From a 1040px window each tab is two columns (`HARNESS_COLUMNS`): the work on the left,
-a 360px column on the right. The right column is sticky: at the top while it fits the window, and
-when it is taller it scrolls with the page until its bottom is in view and then stays
-(`useStickyAside`), with the detail's title held at the top of the window, so a row selected far
-down still shows its detail. Nothing animates. Under 1040px the right column follows the left.
+**Each tab is two panes** (`HarnessPanes`, from a 1040px window): the list on the page gutter and
+an inspector docked to the window's right edge (`--harness-inspector-w`, 360 to 560px), both the
+window's full height under the toolbar and each scrolling on its own. The inspector's head (what is
+selected) and foot (its decisions: Keep and Dismiss, Undo, Copy path, Ask an agent) stay in view
+while its body scrolls; a file preview fills the body and counts the lines it shows. Conflicts puts
+the selected pair's lines on the wide side. Under 1040px the panes stack and the tab panel is the
+one scroller (`harness-scroll`). Nothing animates.
 
 **A section tab** (`HarnessSectionView`) is its title with an (i) listing its groups
 (`harness.loop.groupLine.*`), its lead, its problems, a summary (Context: what each tool reads at
@@ -119,12 +121,15 @@ five stages on one band, Edit, Commit and Push on this computer, a dashed bounda
 request and After merge in CI (`harness.checks.path.*`). Each stage shows its name and one count;
 Pull request adds its Only in CI count. Push is selected on arrival (else the first stage with
 something); arrow keys, Home and End move along the band. The selected stage's heading says when it
-runs and its list fills the left column: Edit is the hook list above; Commit lists commit-time Git
+runs and its list fills the list pane, on column tracks the stage's rows share: Edit is the hook list above; Commit lists commit-time Git
 hooks, then those after a pull or a branch switch; Push lists `pre-push`, the checks it runs and the
-scripts it calls; Pull request lists jobs grouped by what the files tell (Only in CI, Partly before
+scripts it calls, each command marked Also in CI when a pull-request job's verdict names the same
+check, This computer only when none does, and Can't tell for a script Atlas does not read; Pull
+request lists jobs grouped by what the files tell (Only in CI, Partly before
 push, Also before push, Can't tell), a group with no jobs not drawn and a group past twelve rows
 folded behind `harness.checks.showAll`; After merge lists workflows On main, then Release or by
-hand, a workflow in both drawn once. The right column is the selected row's detail: where it is
+hand, a workflow in both drawn once. The inspector is the selected row's detail (a dialog under
+1040px), Push's Ask an agent pinned in its foot: where it is
 written with Copy file path, why a job sits in its group, Runs on, When, and the commands as written
 with Copy command. Ask an agent drafts a question in the map conversation on `pre-push` and on any
 job CI runs that push does not, and sends nothing. The path is built only while Checks is drawn,
@@ -309,7 +314,7 @@ person or the agent wrote. It sends nothing, and its end raises no toast, card o
   proposed, with why, once one is measured past it (most often seen in fewer than 2 sessions, or
   waiting behind the three shown). The 2% label sits on the first group drawn on the scale. Tab
   reaches the selected row, or the first while none is; arrow keys, Home and End move the
-  selection; the right column (22.5rem, sticky) holds the selected row's detail, the first-check
+  selection; the inspector holds the selected row's detail, the first-check
   panel, or what the last check read, whose closest kind is the nearest under the tick.
 - **Proposals.** Up to three, ranked by that share: start a new session for a new task, read only the part of a large output, reuse a
   command's output, brief subagents narrowly, run long commands in the background, wait for one
@@ -328,8 +333,8 @@ person or the agent wrote. It sends nothing, and its end raises no toast, card o
   restores either. Managed settings replace Keep with Copy.
 - **A kept change shows whether it helped.** Its row draws the usual range before it, the average
   before as a tick and the average after as a dot coloured by its verdict, with the figure as
-  before → after; its detail adds the bytes the Keep added and Undo. Weekly figures sit behind a
-  disclosure under the board: the week before the first check against this week, each row named
+  before → after; its detail adds the bytes the Keep added and Undo. Weekly figures stand open
+  under the board, under their own heading: the week before the first check against this week, each row named
   in plain words with its unit, lower being better. A kept
   change is judged once, against the up to 20 sessions before it: Helped, No change or Worse
   against a usual range, or Not enough history to judge; until then it reads Watching with how

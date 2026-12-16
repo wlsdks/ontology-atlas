@@ -18,15 +18,14 @@ use crate::document_judgement::Problem;
 use crate::folder_read::{FolderRead, ReadDocument};
 use crate::measures::organization_measures;
 use crate::organization_document::{ClaimsField, OrganizationDocument};
-use crate::read_log::{append_read_entry, READ_LOG_PATH};
+use crate::read_log::{READ_LOG_PATH, append_read_entry};
 use crate::shape::{
-    fact_name_key, is_date, plain_number, positive_whole_number, type_of_document_slug,
-    visible_text, AnswerKind, Basis, DocumentType, MeasureWord, FACT_NAME_MAX_CHARS,
-    FACT_NAME_MIN_CHARS, JUDGED, ORGANIZATION_DIR, QUOTE_MAX_CHARS, QUOTE_MIN_CHARS, RELATIONS,
-    SAMPLE,
+    AnswerKind, Basis, DocumentType, FACT_NAME_MAX_CHARS, FACT_NAME_MIN_CHARS, JUDGED, MeasureWord,
+    ORGANIZATION_DIR, QUOTE_MAX_CHARS, QUOTE_MIN_CHARS, RELATIONS, SAMPLE, fact_name_key, is_date,
+    plain_number, positive_whole_number, type_of_document_slug, visible_text,
 };
-use crate::source_text::{squash, SourceText};
-use crate::write_judgement::{judge_write, CurrentFile};
+use crate::source_text::{SourceText, squash};
+use crate::write_judgement::{CurrentFile, judge_write};
 
 /// The folder a typed note lands in, one file per note.
 pub const NOTES_DIR: &str = "sources/notes";
@@ -1114,11 +1113,7 @@ fn check_only_the_claim_was_added(
         && added_fields.as_deref() == Some(intended.as_slice())
         && other_keys(before) == other_keys(&after)
         && outside_unchanged;
-    if exact {
-        Ok(())
-    } else {
-        Err(not_exact())
-    }
+    if exact { Ok(()) } else { Err(not_exact()) }
 }
 
 /// The text a scalar this module wrote reads back as.
@@ -1249,10 +1244,10 @@ pub fn undo_hand_write<'a>(
     }
     for created in &receipt.created {
         let text = as_left(&created.path, &created.version)?;
-        if let Some(slug) = created.path.strip_suffix(".md") {
-            if let Some(linking) = linking_document(folder, slug) {
-                return Err(HandRefusal::UndoLinked(linking.to_string()));
-            }
+        if let Some(slug) = created.path.strip_suffix(".md")
+            && let Some(linking) = linking_document(folder, slug)
+        {
+            return Err(HandRefusal::UndoLinked(linking.to_string()));
         }
         files.push(FileWrite {
             path: created.path.clone(),

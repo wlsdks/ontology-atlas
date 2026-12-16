@@ -1,7 +1,7 @@
 //! The frontmatter a new node starts with: its identity, its name, the lists its kind always
 //! carries, and the rest in the order a person reads a file (`preferred_order`).
 
-use crate::node_fields::{normalized_references, NodeFields};
+use crate::node_fields::{NodeFields, normalized_references};
 use crate::setting::Setting;
 
 /// What a kind writes on creation.
@@ -352,13 +352,15 @@ mod tests {
                 "path"
             ]
         );
-        assert!(new_node_fields(
-            &NewNode {
-                kind: "widget".into(),
-                ..node
-            },
-            "u"
-        )
-        .is_none());
+        assert!(
+            new_node_fields(
+                &NewNode {
+                    kind: "widget".into(),
+                    ..node
+                },
+                "u"
+            )
+            .is_none()
+        );
     }
 }

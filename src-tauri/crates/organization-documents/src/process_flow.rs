@@ -44,9 +44,9 @@ use crate::document_judgement::Claim;
 use crate::folder_read::FolderRead;
 use crate::folder_reading::{DocumentReference, Reading};
 use crate::measures::{
-    organization_measures, MeasureValue, MeasureVerdictKind, OrganizationMeasure, TargetBound,
+    MeasureValue, MeasureVerdictKind, OrganizationMeasure, TargetBound, organization_measures,
 };
-use crate::shape::{Basis, DocumentType, CHANGES, PART_OF, THEN};
+use crate::shape::{Basis, CHANGES, DocumentType, PART_OF, THEN};
 
 const DONE_BY: &str = "done_by";
 const USES: &str = "uses";
@@ -306,10 +306,10 @@ fn walk(nodes: usize, arrows: &[Arrow<'_>]) -> Walk {
         if let Some(flag) = pointed.get_mut(arrow.to) {
             *flag = true;
         }
-        if !arrow.conditional() {
-            if let Some(flag) = entered_always.get_mut(arrow.to) {
-                *flag = true;
-            }
+        if !arrow.conditional()
+            && let Some(flag) = entered_always.get_mut(arrow.to)
+        {
+            *flag = true;
         }
     }
     let first_index = |at: &usize| {
@@ -381,10 +381,10 @@ fn walk(nodes: usize, arrows: &[Arrow<'_>]) -> Walk {
     }
     let mut waiting = vec![0usize; nodes];
     for (at, arrow) in arrows.iter().enumerate() {
-        if returns.get(at) == Some(&false) {
-            if let Some(count) = waiting.get_mut(arrow.to) {
-                *count += 1;
-            }
+        if returns.get(at) == Some(&false)
+            && let Some(count) = waiting.get_mut(arrow.to)
+        {
+            *count += 1;
         }
     }
     let mut layers = vec![0usize; nodes];
@@ -1303,7 +1303,9 @@ mod tests {
     fn role(name: &str) -> (String, OrganizationDocumentText) {
         (
             format!("organization/roles/{name}"),
-            format!("---\ntype: role\ntitle: {name}\nsummary: S.\nclaims: []\n---\n\n## Summary\n\n## Open questions\n\n## My reading\n"),
+            format!(
+                "---\ntype: role\ntitle: {name}\nsummary: S.\nclaims: []\n---\n\n## Summary\n\n## Open questions\n\n## My reading\n"
+            ),
         )
     }
 
@@ -1399,9 +1401,11 @@ mod tests {
         );
         let drawn = process(&flow, "kept");
         assert_eq!(drawn.count.steps, 2);
-        assert!(drawn
-            .arrows
-            .iter()
-            .all(|arrow| !arrow.to.ends_with("/gone")));
+        assert!(
+            drawn
+                .arrows
+                .iter()
+                .all(|arrow| !arrow.to.ends_with("/gone"))
+        );
     }
 }

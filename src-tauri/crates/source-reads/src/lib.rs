@@ -39,13 +39,13 @@ mod source_reads_text;
 mod source_row;
 mod symbol_context;
 
-pub use file_outline::{outline_file, FileOutline, OutlineDeclaration, OutlineKind};
+pub use file_outline::{FileOutline, OutlineDeclaration, OutlineKind, outline_file};
 pub use refusal_reason::RefusalReason;
 pub use selector::{
-    parse_source_reads, ReadTarget, SelectorRefusal, SourceReadSelector, MAX_SELECTORS,
+    MAX_SELECTORS, ReadTarget, SelectorRefusal, SourceReadSelector, parse_source_reads,
 };
 pub use session_reads::{ReadRange, ReadsUnder, SessionReads};
-pub use source_evidence::{read_source_evidence, AGGREGATE_TEXT_BYTES};
+pub use source_evidence::{AGGREGATE_TEXT_BYTES, read_source_evidence};
 pub use source_lines::line_count;
 pub use source_reads_text::{fit_source_reads, render_source_reads};
 pub use source_row::{

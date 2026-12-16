@@ -1,7 +1,7 @@
 import type { useTranslations } from "use-intl";
 
 import type { LintFinding } from "@/features/library";
-import type { WikiReport } from "@/shared/lib/library/wiki-report.mjs";
+import type { WikiReport } from "@/shared/lib/library/wiki-report";
 
 type Translate = ReturnType<typeof useTranslations<"library">>;
 /** `t` is typed against the catalogue, and a finding kind is data the validator chooses. */

@@ -16,10 +16,10 @@ use serde::Serialize;
 use crate::compiled_graph::{CompiledGraph, EdgeId, NodeId};
 use crate::query::edge_rows::CompiledEdge;
 use crate::query::node_mask::NodeMask;
-use crate::query::node_summary::{summaries, NodeSummary};
+use crate::query::node_summary::{NodeSummary, summaries};
 use crate::query::operation_defaults::{CYCLES_LIMIT, CYCLES_MAX_HOPS, CYCLES_SEARCH_BUDGET};
 use crate::query::query_error::QueryError;
-use crate::query::relation_set::{allowed, RelationSet};
+use crate::query::relation_set::{RelationSet, allowed};
 use crate::query::request::QueryRequest;
 use crate::query::walks::strong_components::strong_components;
 
@@ -107,11 +107,11 @@ impl CycleSearch<'_> {
         let mut ahead = steps
             .get(steps.partition_point(|(to, _)| *to < start)..)
             .unwrap_or_default();
-        if let Some((&(to, closing), rest)) = ahead.split_first() {
-            if to == start {
-                self.record(closing);
-                ahead = rest;
-            }
+        if let Some((&(to, closing), rest)) = ahead.split_first()
+            && to == start
+        {
+            self.record(closing);
+            ahead = rest;
         }
         if self.path.len() < self.max_depth {
             for &(to, edge_id) in ahead {
@@ -152,10 +152,10 @@ impl CycleSearch<'_> {
                 .then_with(|| compare_text(&left.sort_key, &right.sort_key))
         });
         self.shortest.truncate(self.limit);
-        if self.shortest.len() == self.limit {
-            if let Some(last) = self.shortest.last() {
-                self.longest_kept = last.nodes.len() - 1;
-            }
+        if self.shortest.len() == self.limit
+            && let Some(last) = self.shortest.last()
+        {
+            self.longest_kept = last.nodes.len() - 1;
         }
     }
 }

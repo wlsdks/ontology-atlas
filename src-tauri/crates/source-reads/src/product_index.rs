@@ -7,10 +7,10 @@ use std::sync::Arc;
 
 use confined_files::{DiskSource, SourceRoot};
 use repository_survey::{
-    collect_source_units, git_ignored_paths, CollectOptions, SurveyFiles, SurveyedFile,
+    CollectOptions, SurveyFiles, SurveyedFile, collect_source_units, git_ignored_paths,
 };
 
-use crate::file_outline::{is_line_scanned, OutlineDeclaration, OutlineKind};
+use crate::file_outline::{OutlineDeclaration, OutlineKind, is_line_scanned};
 use crate::kept_files::{kept_line_scanned_declarations, kept_text};
 
 /// A survey reads a file this large as code; a larger one is data.

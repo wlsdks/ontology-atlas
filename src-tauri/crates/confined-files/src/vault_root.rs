@@ -8,13 +8,13 @@ use std::sync::Arc;
 
 use icu_normalizer::ComposingNormalizerBorrowed;
 
-use crate::confined_root::{ensure_vault_root, resolve_path, VaultRootError};
+use crate::confined_root::{VaultRootError, ensure_vault_root, resolve_path};
 use crate::literal_path::literal_path;
 use crate::markdown_walk::{list_markdown_files, list_markdown_files_noting_folders};
 use crate::plain_file;
 use crate::real_paths::{is_within, real_path, segments_below};
 use crate::slug_rules::{
-    device_name_reason, unwritable_slug_reason, UnwritableReason, VAULT_SOURCES_DIR,
+    UnwritableReason, VAULT_SOURCES_DIR, device_name_reason, unwritable_slug_reason,
 };
 use crate::source_probes::SourceProbes;
 use crate::stable_read::{FileHash, FileSnapshot, FileStamp, StableReadError};
@@ -357,13 +357,13 @@ impl VaultRoot {
         let confined = self.read_path(slug)?;
         // The write replaces a link at the name and never follows it, so what a new file is
         // called is the typed slug, whatever a dangling link there pointed at.
-        if std::fs::metadata(literal_path(confined.as_path())).is_err() {
-            if let Some(reason) = device_name_reason(slug) {
-                return Err(SlugError::Unwritable {
-                    slug: slug.to_string(),
-                    reason,
-                });
-            }
+        if std::fs::metadata(literal_path(confined.as_path())).is_err()
+            && let Some(reason) = device_name_reason(slug)
+        {
+            return Err(SlugError::Unwritable {
+                slug: slug.to_string(),
+                reason,
+            });
         }
         self.refuse_unwritable_through_links(slug, confined.as_path())?;
         Ok(WritablePath { path: confined })
@@ -410,10 +410,10 @@ impl VaultRoot {
     }
 
     fn raw_source_slug_for(&self, candidate: &Path) -> Option<String> {
-        if let Some(spelled) = segments_below(&self.root, candidate) {
-            if names_raw_source(&spelled) {
-                return Some(segments_to_slug(&spelled));
-            }
+        if let Some(spelled) = segments_below(&self.root, candidate)
+            && names_raw_source(&spelled)
+        {
+            return Some(segments_to_slug(&spelled));
         }
         // A case-folding disk opens `Sources/` as `sources/`, and a link can alias it.
         self.real_segments_below_root(candidate)

@@ -7,8 +7,8 @@ use std::collections::HashMap;
 use build_depth::{rule_cite_findings, two_way_dependency_findings};
 use confined_files::SourceFiles;
 use meaning_findings::{
-    dependency_witness_findings, folder_only_evidence_finding, starter_example_findings,
-    CitedPaths, Finding, ImportedNames,
+    CitedPaths, Finding, ImportedNames, dependency_witness_findings, folder_only_evidence_finding,
+    starter_example_findings,
 };
 use vault_document::schema::kind_absent_by_contract;
 use vault_document::{Issue, LoadedDocument, ReferenceIndex, VaultIssues};

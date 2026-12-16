@@ -7,7 +7,8 @@ import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
 import type { CheckProgramsSummary, PathGroup, PathRow, PathStage } from '../../model/checks-path/checks-path-types';
 import { PATH_MARKS, PATH_STAGES } from '../../model/checks-path/path-definition';
-import { PAIR_COLUMNS } from './checks-columns';
+import type { AlsoInCi } from '../../model/checks-path/also-in-ci';
+import { CELL_GAP, END_GRID, PAIR_GRID, SUBGRID } from './checks-columns';
 import { HarnessMark } from './HarnessMark';
 import { drawnGroups, GROUP_ROWS_SHOWN } from './stage-rows';
 import { commandRowName } from './path-words';
@@ -16,7 +17,6 @@ type Say = (key: string, values?: Record<string, string | number>) => string;
 
 const MONO_CELL = 'min-w-0 truncate font-mono text-label text-[color:var(--color-text-tertiary)]';
 const NAME_CELL = 'min-w-0 truncate text-body';
-const END_COLUMNS = 'grid grid-cols-[minmax(0,24rem)_minmax(0,1fr)] items-center gap-x-3';
 const FILE_CELL = cn(MONO_CELL, 'text-[color:var(--color-text-quaternary)]');
 
 /** What a row says: its name, and the command, path or file beside it. */
@@ -26,37 +26,41 @@ function rowCells(row: PathRow, say: Say): ReactNode {
     case 'hook':
       return (
         <>
-          <span className={cn(NAME_CELL, 'font-mono text-label', ink)}>{row.name}</span>
-          <span className={MONO_CELL}>{row.path}</span>
+          <span className={cn(NAME_CELL, 'font-mono text-label', ink)} title={row.name}>{row.name}</span>
+          <span className={MONO_CELL} title={row.path}>{row.path}</span>
         </>
       );
     case 'command':
       return (
         <>
           {row.command.tool ? (
-            <span className={cn(NAME_CELL, ink)}>
+            <span className={cn(NAME_CELL, ink)} title={`${say(`checks.path.tool.${row.command.tool}`)} · ${commandRowName(row.command)}`}>
               {say(`checks.path.tool.${row.command.tool}`)}
               <span className="font-mono text-label text-[color:var(--color-text-tertiary)]"> · {commandRowName(row.command)}</span>
             </span>
           ) : (
-            <span className={cn(NAME_CELL, 'font-mono text-label', ink)}>{commandRowName(row.command)}</span>
+            <span className={cn(NAME_CELL, 'font-mono text-label', ink)} title={commandRowName(row.command)}>{commandRowName(row.command)}</span>
           )}
           {/* A row whose name already is the whole command leaves the second column empty. */}
-          <span className={MONO_CELL}>{commandRowName(row.command) === row.command.written ? null : row.command.written}</span>
+          {commandRowName(row.command) === row.command.written ? (
+            <span className={MONO_CELL} />
+          ) : (
+            <span className={MONO_CELL} title={row.command.written}>{row.command.written}</span>
+          )}
         </>
       );
     case 'job':
       return (
         <>
-          <span className={cn(NAME_CELL, ink)}>{row.name}</span>
-          <span className={FILE_CELL}>{row.workflowFile}</span>
+          <span className={cn(NAME_CELL, ink)} title={row.name}>{row.name}</span>
+          <span className={FILE_CELL} title={row.workflowFile}>{row.workflowFile}</span>
         </>
       );
     case 'workflow':
       return row.readable ? (
         <>
-          <span className={cn(NAME_CELL, ink)}>{row.name}</span>
-          <span className={FILE_CELL}>{row.file}</span>
+          <span className={cn(NAME_CELL, ink)} title={row.name}>{row.name}</span>
+          <span className={FILE_CELL} title={row.file}>{row.file}</span>
         </>
       ) : (
         <>
@@ -70,11 +74,32 @@ function rowCells(row: PathRow, say: Say): ReactNode {
   }
 }
 
+/** Whether CI runs a Push command too: a dot, a dash, or a question; the words are read, not the mark. */
+function CiMark({ answer, say }: { answer: AlsoInCi; say: Say }) {
+  const words = say(answer.state === 'ci' ? 'checks.path.alsoInCiYes' : answer.state === 'local' ? 'checks.path.alsoInCiNo' : 'checks.path.alsoInCiUnknown');
+  return (
+    <span data-checks-ci={answer.state} title={words} className="flex min-w-0 items-center text-label text-[color:var(--color-text-tertiary)]">
+      <span aria-hidden className="inline-grid w-3 place-items-center">
+        {answer.state === 'ci' ? (
+          <span className="size-2 rounded-full bg-[color:var(--color-text-tertiary)]" />
+        ) : answer.state === 'local' ? (
+          '—'
+        ) : (
+          <span className="text-[color:var(--color-text-quaternary)]">?</span>
+        )}
+      </span>
+      <span className="sr-only">{words}</span>
+    </span>
+  );
+}
+
 function GroupBlock({
   group,
   stage,
   headingId,
   focusId,
+  docked,
+  ciMarks,
   onSelect,
   say,
 }: {
@@ -83,6 +108,9 @@ function GroupBlock({
   headingId: string;
   /** The one row Tab reaches: the row last opened, or the stage's first. */
   focusId: string | null;
+  /** The detail stands in the docked inspector: a row is selected, not opened. */
+  docked: boolean;
+  ciMarks: ReadonlyMap<string, AlsoInCi> | null;
   onSelect: (id: string) => void;
   say: Say;
 }) {
@@ -94,13 +122,12 @@ function GroupBlock({
   const pastFold = foldable && group.rows.slice(GROUP_ROWS_SHOWN).some((row) => row.id === focusId);
   const rows = !foldable || open || pastFold ? group.rows : group.rows.slice(0, GROUP_ROWS_SHOWN);
   const listId = `${ownHeadingId}-list`;
-  const columns = group.rows[0]?.kind === 'job' || group.rows[0]?.kind === 'workflow' ? END_COLUMNS : PAIR_COLUMNS;
   return (
-    <div data-checks-group={group.id} className="flex flex-col">
+    <div data-checks-group={group.id} className={SUBGRID}>
       {definition?.headingKey ? (
         <h4
           id={ownHeadingId}
-          className="flex h-8 items-center gap-2 px-2.5 pt-1.5 text-label font-[var(--font-weight-signature)] text-[color:var(--color-text-tertiary)]"
+          className="col-span-full flex h-8 items-center gap-2 px-2.5 pt-1.5 text-label font-[var(--font-weight-signature)] text-[color:var(--color-text-tertiary)]"
         >
           {mark ? (
             <span className="text-[color:var(--color-text-secondary)]">
@@ -116,26 +143,33 @@ function GroupBlock({
           ) : null}
         </h4>
       ) : null}
-      <ul id={listId} aria-labelledby={definition?.headingKey ? ownHeadingId : headingId} className="flex flex-col">
-        {rows.map((row) => (
-          <li key={row.id} className="border-b border-[color:var(--color-border-soft)]">
-            <RowButton
-              aria-haspopup="dialog"
-              tabIndex={row.id === focusId ? 0 : -1}
-              data-option-key={row.id}
-              data-checks-row={row.kind}
-              hoverSurface="lift"
-              size="md"
-              onClick={() => onSelect(row.id)}
-              className={cn(columns, 'w-full')}
-            >
-              {rowCells(row, say)}
-            </RowButton>
-          </li>
-        ))}
+      <ul id={listId} aria-labelledby={definition?.headingKey ? ownHeadingId : headingId} className={SUBGRID}>
+        {rows.map((row) => {
+          const mark = ciMarks?.get(row.id);
+          const selected = docked && row.id === focusId;
+          return (
+            <li key={row.id} className={cn(SUBGRID, 'border-b border-[color:var(--color-border-soft)]')}>
+              <RowButton
+                aria-haspopup={docked ? undefined : 'dialog'}
+                aria-current={selected ? 'true' : undefined}
+                active={selected}
+                tabIndex={row.id === focusId ? 0 : -1}
+                data-option-key={row.id}
+                data-checks-row={row.kind}
+                hoverSurface="lift"
+                size="md"
+                onClick={() => onSelect(row.id)}
+                className={cn(SUBGRID, 'w-full items-center gap-y-0', CELL_GAP)}
+              >
+                {rowCells(row, say)}
+                {mark ? <CiMark answer={mark} say={say} /> : null}
+              </RowButton>
+            </li>
+          );
+        })}
       </ul>
       {foldable ? (
-        <div className="px-1 pt-1.5">
+        <div className="col-span-full px-1 pt-1.5">
           <Button variant="ghost" size="sm" data-testid="checks-group-toggle" aria-expanded={rows.length === group.rows.length} aria-controls={listId} onClick={() => setOpen(!(open || pastFold))}>
             {rows.length === group.rows.length ? say('checks.showFewer') : say('checks.showAll', { count: group.rows.length })}
           </Button>
@@ -159,11 +193,16 @@ export function ChecksStageList({
   programs,
   onAskPush,
   pushTimes,
+  docked = false,
+  ciMarks = null,
   say,
 }: {
   stage: PathStage;
   focusId: string | null;
   onSelect: (id: string) => void;
+  docked?: boolean;
+  /** Push's answers to "does CI run it too", by row; null draws no CI column. */
+  ciMarks?: ReadonlyMap<string, AlsoInCi> | null;
   edit: { list: ReactNode; empty: boolean };
   everyTool: boolean;
   hasCi: boolean;
@@ -204,11 +243,18 @@ export function ChecksStageList({
       ) : empty ? (
         note(definition.zone === 'ci' && !hasCi ? say('checks.path.noCi') : say('checks.path.none'))
       ) : (
-        <div className="flex flex-col pt-1">
+        <div className={cn(stage.zone === 'ci' ? END_GRID : PAIR_GRID, 'pt-1')}>
+          {ciMarks && ciMarks.size > 0 ? (
+            <div aria-hidden data-checks-columns className={cn(SUBGRID, 'h-8 items-end px-2.5 pb-1.5 text-label text-[color:var(--color-text-tertiary)]')}>
+              <span>{say('checks.path.columnCheck')}</span>
+              <span>{say('checks.path.columnCommand')}</span>
+              <span>{say('checks.path.alsoInCi')}</span>
+            </div>
+          ) : null}
           {stage.id === 'push' && !stage.groups.some((group) => group.id === 'hook') ? pushTimes : null}
           {drawnGroups(stage).map((group) => (
             <Fragment key={group.id}>
-              <GroupBlock group={group} stage={stage} headingId={headingId} focusId={focusId} onSelect={onSelect} say={say} />
+              <GroupBlock group={group} stage={stage} headingId={headingId} focusId={focusId} docked={docked} ciMarks={ciMarks} onSelect={onSelect} say={say} />
               {stage.id === 'push' && group.id === 'hook' ? pushTimes : null}
             </Fragment>
           ))}

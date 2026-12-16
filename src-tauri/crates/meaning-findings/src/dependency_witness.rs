@@ -16,14 +16,14 @@ use std::path::{Path, PathBuf};
 
 use answer_format::whitespace::{is_whitespace, trim};
 use confined_files::{EntryKind, Refusal, SourceFiles, SourceReadError};
-use vault_document::frontmatter::{Frontmatter, Scalar};
 use vault_document::LoadedDocument;
+use vault_document::frontmatter::{Frontmatter, Scalar};
 
 use crate::finding::Finding;
 use crate::module_specifiers::module_specifiers;
 use crate::note_paths::path_tokens_in;
-use crate::repository_path::{inside_repository, RepositoryPath};
-use crate::rust_reach::{includes, reaches, RustReachCache};
+use crate::repository_path::{RepositoryPath, inside_repository};
+use crate::rust_reach::{RustReachCache, includes, reaches};
 
 const DEPENDENCY_KEYS: [&str; 2] = ["dependencies", "depends_on"];
 const MODULE_ROOT_NAMES: [&str; 3] = ["mod", "index", "__init__"];
@@ -294,7 +294,9 @@ fn unjudged_message(slug: &str, target: &str, unread: &[String]) -> String {
         .collect::<Vec<_>>()
         .join(" and ");
     let verb = if unread.len() > 1 { "are" } else { "is" };
-    format!("\"{slug}\" declares a dependency on \"{target}\", but {named} {verb} larger than {mebibytes} MiB, so the edge is not judged")
+    format!(
+        "\"{slug}\" declares a dependency on \"{target}\", but {named} {verb} larger than {mebibytes} MiB, so the edge is not judged"
+    )
 }
 
 fn unwitnessed_message(
@@ -304,7 +306,9 @@ fn unwitnessed_message(
     target_path: &str,
     witness_name: &str,
 ) -> String {
-    format!("\"{slug}\" depends on \"{target}\", and `{source_path}` never imports `{target_path}` (nothing there names `{witness_name}`)")
+    format!(
+        "\"{slug}\" depends on \"{target}\", and `{source_path}` never imports `{target_path}` (nothing there names `{witness_name}`)"
+    )
 }
 
 /// One finding for each dependency of `document` that its file does not witness.
@@ -374,10 +378,10 @@ pub fn dependency_witness_findings(
         }
         let mut unread: Vec<String> = Vec::new();
         for at in &reads {
-            if let Some(WitnessRead::TooLarge { path }) = opened.get(*at) {
-                if !unread.contains(path) {
-                    unread.push(path.clone());
-                }
+            if let Some(WitnessRead::TooLarge { path }) = opened.get(*at)
+                && !unread.contains(path)
+            {
+                unread.push(path.clone());
             }
         }
         let own_path = opened.first().map_or("", WitnessRead::path);
@@ -422,7 +426,9 @@ mod tests {
             words_of_specifier("./order/placement.ts"),
             ["", "", "order", "placement"]
         );
-        assert!(words_of_specifier("crate::order::{place, cancel}").contains(&"cancel".to_string()));
+        assert!(
+            words_of_specifier("crate::order::{place, cancel}").contains(&"cancel".to_string())
+        );
         assert_eq!(words_of_specifier("a.b.c"), ["a", "b"]);
     }
 }

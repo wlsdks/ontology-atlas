@@ -1,0 +1,32 @@
+import type { TurnErrorCode } from '@/shared/lib/llm-connection/agent-turn-protocol';
+
+/** The error card's copy key for each runner error code (`error.<key>.title`, `.hint`). */
+export const ERROR_COPY_KEY: Record<TurnErrorCode, string> = {
+  'network-failed': 'networkFailed',
+  'timed-out': 'timedOut',
+  'rate-limited': 'rateLimited',
+  rejected: 'rejected',
+  'audit-blocked': 'auditBlocked',
+  'cloud-model': 'cloudModel',
+  'cloud-model-unconfirmed': 'cloudModelUnconfirmed',
+  'provider-refused': 'providerRefused',
+  failed: 'failed',
+};
+
+export function isTurnErrorCode(code: string): code is TurnErrorCode {
+  return code in ERROR_COPY_KEY;
+}
+
+/** A key the provider refused or a model that runs elsewhere is repaired in Agents → Models; the rest by asking again. */
+export function errorRepair(code: TurnErrorCode): 'openModels' | 'askAgain' {
+  return code === 'rejected' || code === 'cloud-model' ? 'openModels' : 'askAgain';
+}
+
+/**
+ * The provider's own sentence a failed turn's notice carries after the panel's sentence, in
+ * brackets (`foldTurnEvent`); null when the notice is the panel's sentence alone.
+ */
+export function providerDetailOf(noticeText: string, sentence: string): string | null {
+  if (!noticeText.startsWith(`${sentence} (`) || !noticeText.endsWith(')')) return null;
+  return noticeText.slice(sentence.length + 2, -1) || null;
+}

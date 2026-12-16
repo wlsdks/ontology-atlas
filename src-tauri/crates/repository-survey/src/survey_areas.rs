@@ -7,7 +7,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 
 use crate::ability_row::{AbilityKind, AbilityRow};
 use crate::breadth_map::AreaRow;
-use crate::folder_tree::{FolderTree, TreeFile, ROOT};
+use crate::folder_tree::{FolderTree, ROOT, TreeFile};
 
 /// Area rows one survey lists; at about 200 characters a row the section stays near 12 KB.
 pub const AREA_ROW_LIMIT: usize = 60;
@@ -294,11 +294,11 @@ pub fn abilities_by_area(
             if picked.len() == limit {
                 break;
             }
-            if !shown_areas.contains(&key) {
-                if let Some(index) = lane.first() {
-                    picked.push(*index);
-                    shown_areas.insert(key);
-                }
+            if !shown_areas.contains(&key)
+                && let Some(index) = lane.first()
+            {
+                picked.push(*index);
+                shown_areas.insert(key);
             }
         }
     }

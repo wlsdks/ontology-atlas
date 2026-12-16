@@ -9,10 +9,10 @@ use serde::Serialize;
 
 use crate::document_judgement::Claim;
 use crate::folder_read::FolderRead;
-use crate::folder_reading::{only_answer, DocumentReference, OpenCommitment, Reading};
+use crate::folder_reading::{DocumentReference, OpenCommitment, Reading, only_answer};
 use crate::organization_document::OpenQuestion;
 use crate::overview::OverviewClaim;
-use crate::shape::{is_order_word, Basis, DocumentType, ENDED, HELD_BY, IN};
+use crate::shape::{Basis, DocumentType, ENDED, HELD_BY, IN, is_order_word};
 
 /// The relations whose answer decides, owns or does what their document is about.
 const DECIDES: [&str; 3] = ["decided_by", "owned_by", "done_by"];

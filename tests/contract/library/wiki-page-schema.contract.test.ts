@@ -25,7 +25,7 @@ import {
   wikiPageFacts as wikiPageFactsTs,
   wikiPageProblems,
 } from '@/shared/lib/library/wiki-folder';
-import { WIKI_ADVISORY_CODES } from '@/shared/lib/library/wiki-report.mjs';
+import { WIKI_ADVISORY_CODES } from '@/shared/lib/library/wiki-report';
 
 /**
  * One format however many things write a page: the app's validators give the codes and words the

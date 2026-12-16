@@ -1,0 +1,357 @@
+{
+  "about": "Cases where the Rust runner departs on purpose from the goldens the TypeScript loop recorded (typescript/). Each entry names a golden file and case key, the fix it comes from, why, and the changes that turn the recorded case into the Rust one: `value` replaces the value at `path`; `replace` swaps the one place `from` occurs in the string at `path`. golden_tests.rs holds a listed case to its departure and refuses an entry naming no recorded case.",
+  "departures": [
+    {
+      "file": "next-steps.json",
+      "case": "past-140-cut-inside-an-emoji",
+      "fix": "d",
+      "reason": "The cut kept half of an emoji (a lone surrogate); it now cuts on a character boundary and leaves the emoji out.",
+      "changes": [
+        {
+          "path": "result.nextStep",
+          "value": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa…"
+        }
+      ]
+    },
+    {
+      "file": "responses.json",
+      "case": "anthropic / float-argument",
+      "fix": "e",
+      "reason": "The assistant turn went back re-serialized, which moved integer-like keys first and rewrote numbers (12.0 as 12, a 20-digit integer rounded); it now goes back exactly as received.",
+      "changes": [
+        {
+          "path": "resentAssistant",
+          "replace": {
+            "from": ",\"weight\":0.30000000000000004,\"tiny\":1e-7,\"big\":12345678901234567000,\"zero\":",
+            "to": ".0,\"weight\":0.30000000000000004,\"tiny\":1e-7,\"big\":12345678901234567890,\"zero\":-"
+          }
+        }
+      ]
+    },
+    {
+      "file": "responses.json",
+      "case": "anthropic / integer-like-keys",
+      "fix": "e",
+      "reason": "The assistant turn went back re-serialized, which moved integer-like keys first and rewrote numbers (12.0 as 12, a 20-digit integer rounded); it now goes back exactly as received.",
+      "changes": [
+        {
+          "path": "resentAssistant",
+          "replace": {
+            "from": "1\":\"one\",\"2\":\"two\",\"b\":1",
+            "to": "b\":1,\"2\":\"two\",\"1\":\"one\""
+          }
+        }
+      ]
+    },
+    {
+      "file": "responses.json",
+      "case": "openai / integer-like-keys",
+      "fix": "e",
+      "reason": "The assistant turn went back re-serialized, which moved integer-like keys first and rewrote numbers (12.0 as 12, a 20-digit integer rounded); it now goes back exactly as received.",
+      "changes": [
+        {
+          "path": "resentAssistant",
+          "replace": {
+            "from": "1\":\"one\",\"2\":\"two\",\"b\":1",
+            "to": "b\":1,\"2\":\"two\",\"1\":\"one\""
+          }
+        }
+      ]
+    },
+    {
+      "file": "responses.json",
+      "case": "gemini / float-argument",
+      "fix": "e",
+      "reason": "The assistant turn went back re-serialized, which moved integer-like keys first and rewrote numbers (12.0 as 12, a 20-digit integer rounded); it now goes back exactly as received.",
+      "changes": [
+        {
+          "path": "resentAssistant",
+          "replace": {
+            "from": ",\"weight\":0.30000000000000004,\"tiny\":1e-7,\"big\":12345678901234567000,\"zero\":",
+            "to": ".0,\"weight\":0.30000000000000004,\"tiny\":1e-7,\"big\":12345678901234567890,\"zero\":-"
+          }
+        }
+      ]
+    },
+    {
+      "file": "responses.json",
+      "case": "gemini / integer-like-keys",
+      "fix": "e",
+      "reason": "The assistant turn went back re-serialized, which moved integer-like keys first and rewrote numbers (12.0 as 12, a 20-digit integer rounded); it now goes back exactly as received.",
+      "changes": [
+        {
+          "path": "resentAssistant",
+          "replace": {
+            "from": "1\":\"one\",\"2\":\"two\",\"b\":1",
+            "to": "b\":1,\"2\":\"two\",\"1\":\"one\""
+          }
+        }
+      ]
+    },
+    {
+      "file": "responses.json",
+      "case": "local / integer-like-keys",
+      "fix": "e",
+      "reason": "The assistant turn went back re-serialized, which moved integer-like keys first and rewrote numbers (12.0 as 12, a 20-digit integer rounded); it now goes back exactly as received.",
+      "changes": [
+        {
+          "path": "resentAssistant",
+          "replace": {
+            "from": "1\":\"one\",\"2\":\"two\",\"b\":1",
+            "to": "b\":1,\"2\":\"two\",\"1\":\"one\""
+          }
+        }
+      ]
+    },
+    {
+      "file": "bodies.json",
+      "case": "local / first-round",
+      "fix": "c",
+      "reason": "A local model's first request said the required read did not happen before any round could miss it; that sentence now follows only a round that was told to read and did not.",
+      "changes": [
+        {
+          "path": "body",
+          "replace": {
+            "from": "The required evidence read did not happen. ",
+            "to": ""
+          }
+        }
+      ]
+    },
+    {
+      "file": "bodies.json",
+      "case": "local / hangul-question",
+      "fix": "c",
+      "reason": "A local model's first request said the required read did not happen before any round could miss it; that sentence now follows only a round that was told to read and did not.",
+      "changes": [
+        {
+          "path": "body",
+          "replace": {
+            "from": "The required evidence read did not happen. ",
+            "to": ""
+          }
+        }
+      ]
+    },
+    {
+      "file": "bodies.json",
+      "case": "local / emoji-question",
+      "fix": "c",
+      "reason": "A local model's first request said the required read did not happen before any round could miss it; that sentence now follows only a round that was told to read and did not.",
+      "changes": [
+        {
+          "path": "body",
+          "replace": {
+            "from": "The required evidence read did not happen. ",
+            "to": ""
+          }
+        }
+      ]
+    },
+    {
+      "file": "turns.json",
+      "case": "local / tool-call-and-citation",
+      "fix": "c",
+      "reason": "A local model's first request said the required read did not happen before any round could miss it; that sentence now follows only a round that was told to read and did not.",
+      "changes": [
+        {
+          "path": "sends[0].body",
+          "replace": {
+            "from": "The required evidence read did not happen. ",
+            "to": ""
+          }
+        },
+        {
+          "path": "sends[0].scope.promptChars",
+          "value": 14102
+        },
+        {
+          "path": "turn.sentChars",
+          "value": 67063
+        },
+        {
+          "path": "progress[1].sentChars",
+          "value": 14102
+        },
+        {
+          "path": "progress[2].sentChars",
+          "value": 67063
+        }
+      ]
+    },
+    {
+      "file": "turns.json",
+      "case": "local / connection-refused",
+      "fix": "c",
+      "reason": "A local model's first request said the required read did not happen before any round could miss it; that sentence now follows only a round that was told to read and did not.",
+      "changes": [
+        {
+          "path": "sends[0].body",
+          "replace": {
+            "from": "The required evidence read did not happen. ",
+            "to": ""
+          }
+        },
+        {
+          "path": "sends[0].scope.promptChars",
+          "value": 14102
+        }
+      ]
+    },
+    {
+      "file": "turns.json",
+      "case": "local / cloud-model",
+      "fix": "c",
+      "reason": "A local model's first request said the required read did not happen before any round could miss it; that sentence now follows only a round that was told to read and did not.",
+      "changes": [
+        {
+          "path": "sends[0].body",
+          "replace": {
+            "from": "The required evidence read did not happen. ",
+            "to": ""
+          }
+        },
+        {
+          "path": "sends[0].scope.promptChars",
+          "value": 14102
+        }
+      ]
+    },
+    {
+      "file": "turns.json",
+      "case": "local / cloud-model-unconfirmed",
+      "fix": "c",
+      "reason": "A local model's first request said the required read did not happen before any round could miss it; that sentence now follows only a round that was told to read and did not.",
+      "changes": [
+        {
+          "path": "sends[0].body",
+          "replace": {
+            "from": "The required evidence read did not happen. ",
+            "to": ""
+          }
+        },
+        {
+          "path": "sends[0].scope.promptChars",
+          "value": 14102
+        }
+      ]
+    },
+    {
+      "file": "turns.json",
+      "case": "local / timed-out",
+      "fix": "c",
+      "reason": "A local model's first request said the required read did not happen before any round could miss it; that sentence now follows only a round that was told to read and did not.",
+      "changes": [
+        {
+          "path": "sends[0].body",
+          "replace": {
+            "from": "The required evidence read did not happen. ",
+            "to": ""
+          }
+        },
+        {
+          "path": "sends[0].scope.promptChars",
+          "value": 14102
+        }
+      ]
+    },
+    {
+      "file": "bodies.json",
+      "case": "anthropic / retry-exchange",
+      "fix": "a",
+      "reason": "A retry sent the Anthropic and Gemini models an empty user turn and dropped the correction; it now carries the instruction as a text part after the tool results, as the local adapter sends it.",
+      "changes": [
+        {
+          "path": "body",
+          "replace": {
+            "from": "ntent\":[]}]}",
+            "to": "ntent\":[{\"type\":\"text\",\"text\":\"The required evidence read did not happen. Call get_concepts now. Do not answer or describe a plan.\"}]}]}"
+          }
+        }
+      ]
+    },
+    {
+      "file": "bodies.json",
+      "case": "gemini / retry-exchange",
+      "fix": "a",
+      "reason": "A retry sent the Anthropic and Gemini models an empty user turn and dropped the correction; it now carries the instruction as a text part after the tool results, as the local adapter sends it.",
+      "changes": [
+        {
+          "path": "body",
+          "replace": {
+            "from": "parts\":[]}],\"too",
+            "to": "parts\":[{\"text\":\"The required evidence read did not happen. Call get_concepts now. Do not answer or describe a plan.\"}]}],\"too"
+          }
+        }
+      ]
+    },
+    {
+      "file": "turns.json",
+      "case": "anthropic / round-cap-and-wrap-up",
+      "fix": "b",
+      "reason": "The wrap-up send after the cap was not counted as a round, though it was sent and audited; it now counts, and its HTTP status and send errors end the turn with the notice a normal round shows.",
+      "changes": [
+        {
+          "path": "turn.roundsUsed",
+          "value": 7
+        },
+        {
+          "path": "progress[7].roundsUsed",
+          "value": 7
+        }
+      ]
+    },
+    {
+      "file": "turns.json",
+      "case": "local / construction-cap",
+      "fix": "b",
+      "reason": "The wrap-up send after the cap was not counted as a round, though it was sent and audited; it now counts, and its HTTP status and send errors end the turn with the notice a normal round shows.",
+      "changes": [
+        {
+          "path": "turn.roundsUsed",
+          "value": 25
+        },
+        {
+          "path": "progress[25].roundsUsed",
+          "value": 25
+        }
+      ]
+    },
+    {
+      "file": "turns.json",
+      "case": "local / tool-call-and-citation",
+      "fix": "f",
+      "reason": "The answer's code and bold marks were dropped because the panel showed plain text; the panel now renders Markdown, so the marks stay, and a [[name]] inside code is not a citation.",
+      "changes": [
+        {
+          "path": "turn.events[2].paragraphs[0].text",
+          "value": "The vault conversation agent runs each turn in `agent-loop.ts`, reads the vault through the bundled server's tools, and leaves every vendor detail to one adapter [[capabilities/vault-conversation-agent]]."
+        }
+      ]
+    },
+    {
+      "file": "turns.json",
+      "case": "anthropic / tool-call-and-citation",
+      "fix": "f",
+      "reason": "The answer's code and bold marks were dropped because the panel showed plain text; the panel now renders Markdown, so the marks stay, and a [[name]] inside code is not a citation.",
+      "changes": [
+        {
+          "path": "turn.events[3].paragraphs[0].text",
+          "value": "The vault conversation agent runs each turn in `agent-loop.ts`, reads the vault through the bundled server's tools, and leaves every vendor detail to one adapter [[capabilities/vault-conversation-agent]]."
+        }
+      ]
+    },
+    {
+      "file": "turns.json",
+      "case": "anthropic / preview-asked-by-model",
+      "fix": "f",
+      "reason": "The answer's code and bold marks were dropped because the panel showed plain text; the panel now renders Markdown, so the marks stay, and a [[name]] inside code is not a citation.",
+      "changes": [
+        {
+          "path": "turn.events[2].paragraphs[0].text",
+          "value": "Binding would write `projects/ontology-atlas.md` and nothing else."
+        }
+      ]
+    }
+  ]
+}

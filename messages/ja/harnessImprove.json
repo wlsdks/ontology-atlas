@@ -269,7 +269,8 @@
     "sessions": "セッション{count}件",
     "fewSessions": "今週はセッションが少ないので、まだ比べるには早いです。",
     "tickLegend": "適用した週",
-    "proposalTag": "提案{rank}"
+    "proposalTag": "提案{rank}",
+    "weeklyTitle": "自分のセッションの数値、週ごと · 低いほど良い"
   },
   "reason": {
     "notFound": "見つからない",
@@ -323,7 +324,6 @@
       "kept": "適用前の通常範囲 · 適用前の平均 · 適用後の平均",
       "notProposed": "2つ以上のセッションで見られると提案になり、提案は一度に数件だけ表示されます。"
     },
-    "weekly": "週ごとの数値を見る",
     "read": "前回の点検が読んだもの · {sessions}セッション、サブエージェント実行{subagents}件、メモ{notes}件"
   },
   "lead": {

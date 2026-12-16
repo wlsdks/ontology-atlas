@@ -19,18 +19,11 @@ import type { SetupItem, SetupProblem } from '../model/harness-setup';
 import { HarnessCauseChain } from './HarnessCauseChain';
 import { Breakable, BREAKABLE } from './Breakable';
 import { HarnessConfigPreview } from './HarnessConfigPreview';
+import { InspectorLayout } from './harness-panes';
 import { formatBytes } from './harness-setup-format';
 
 export const WARNING_BADGE =
   'border border-[color:var(--color-amber-source-a35)] bg-[color:var(--color-amber-source-a12)] text-[color:var(--color-amber-source-a90)]';
-
-/**
- * A detail's title row. Inside a right column taller than the window (`data-overflows` on the
- * `group/detail` column), it sticks to the top of the page scroller, so the column's bottom and
- * the title that names it stay in view together; the negative margins keep its box where it was.
- */
-export const DETAIL_HEAD =
-  '-mx-4.5 -my-2 px-4.5 py-2 min-[1040px]:group-data-[overflows]/detail:sticky min-[1040px]:group-data-[overflows]/detail:top-0 min-[1040px]:group-data-[overflows]/detail:z-[1] min-[1040px]:group-data-[overflows]/detail:bg-[color:var(--color-panel)]';
 
 export const NEUTRAL_BADGE = 'border border-[color:var(--color-border-soft)] text-[color:var(--color-text-tertiary)]';
 
@@ -360,19 +353,30 @@ export function SetupItemDetail({
   /* A hook's config shows above; below it, the script itself when the disk has it. */
   const shown = item.hasContent ? item.path : null;
   return (
-    <div
+    <InspectorLayout
       data-testid={current ? 'harness-item-detail' : undefined}
       data-harness-item={item.key}
-      className="flex flex-col gap-4"
+      head={
+        <div data-detail-head className="flex flex-wrap items-center gap-2">
+          <h2 id={headingId} className={cn('min-w-0 font-mono text-body-lg text-[color:var(--color-text-primary)]', BREAKABLE)}>
+            <Breakable text={item.label} />
+          </h2>
+          <ItemStatus item={item} warnings={!consequence} t={t} />
+        </div>
+      }
+      foot={
+        <DetailActions
+          path={copyTarget(item.namedBy ?? item.path)}
+          label={t('loop.copyConfigPath')}
+          tools={item.tools}
+          fix={fixRequestOf(item, problem, preview)}
+          onAskAgent={onAskAgent}
+          t={t}
+        />
+      }
     >
-      <div data-detail-head className={cn(DETAIL_HEAD, 'flex flex-wrap items-center gap-2')}>
-        <h2 id={headingId} className={cn('min-w-0 font-mono text-body-lg text-[color:var(--color-text-primary)]', BREAKABLE)}>
-          <Breakable text={item.label} />
-        </h2>
-        <ItemStatus item={item} warnings={!consequence} t={t} />
-      </div>
       {consequence ? (
-        <p data-harness-consequence className="-mt-1 text-pretty text-body text-[color:var(--color-amber-source-text-a95)]">
+        <p data-harness-consequence className="text-pretty text-body text-[color:var(--color-amber-source-text-a95)]">
           {consequence}
         </p>
       ) : null}
@@ -383,19 +387,11 @@ export function SetupItemDetail({
         </p>
       ) : null}
       {missing ? null : <StatusHints item={item} t={t} />}
-      <DetailActions
-        path={copyTarget(item.namedBy ?? item.path)}
-        label={t('loop.copyConfigPath')}
-        tools={item.tools}
-        fix={fixRequestOf(item, problem, preview)}
-        onAskAgent={onAskAgent}
-        t={t}
-      />
       {preview && item.namedBy ? <HarnessConfigPreview path={item.namedBy} preview={preview} missing={missing} t={t} /> : null}
       {shown ? (
         <HarnessDriftDiff paths={[shown]} texts={[report.contents.get(shown) ?? '']} current={current} showVendorMarks={showVendorMarks} t={t} />
       ) : null}
-    </div>
+    </InspectorLayout>
   );
 }
 
@@ -405,12 +401,15 @@ function ShownFile({
   text,
   current,
   showVendorMarks,
+  fill = false,
   t,
 }: {
   path: string;
   text: string;
   current: boolean;
   showVendorMarks: boolean;
+  /** Fills the inspector's remaining height with the file's lines. */
+  fill?: boolean;
   t: TranslateFn;
 }) {
   const part = projectedPart(path);
@@ -420,12 +419,13 @@ function ShownFile({
       texts={[part ? readableProjection(part, text) : text]}
       current={current}
       showVendorMarks={showVendorMarks}
+      fill={fill}
       t={t}
     />
   );
   if (!part) return diff;
   return (
-    <div className="flex min-w-0 flex-col gap-2">
+    <div className={cn('flex min-w-0 flex-col gap-2', fill && 'min-h-0 flex-1')}>
       <p data-harness-projected={part} className="text-pretty text-label text-[color:var(--color-text-tertiary)]">
         {t(`projected.${part}`)}
       </p>
@@ -468,34 +468,45 @@ function FileDetail({
   /* An open preview names its file above its lines, so the head names the path only when none does. */
   const previewNamesPath = shown === item.path && !twin && !skill;
   return (
-    <div
+    <InspectorLayout
       data-testid={current ? 'harness-item-detail' : undefined}
       data-harness-item={item.key}
-      className="flex flex-col gap-4"
+      head={
+        <div data-detail-head className="flex flex-col gap-1">
+          <h2 id={headingId} className={cn('font-mono text-body-lg text-[color:var(--color-text-primary)]', BREAKABLE)}>
+            <Breakable text={title} />
+          </h2>
+          {title !== item.path && !previewNamesPath ? (
+            <p data-harness-detail-path className={cn('font-mono text-label text-[color:var(--color-text-tertiary)]', BREAKABLE)}>
+              <Breakable text={item.path} />
+            </p>
+          ) : null}
+          <ItemStatus item={item} warnings={!consequence} omit={omit} t={t} />
+        </div>
+      }
+      foot={
+        <DetailActions
+          path={copyTarget(item.path)}
+          label={t('loop.copyPath')}
+          tools={[]}
+          fix={fixRequestOf(item, problem, null)}
+          onAskAgent={onAskAgent}
+          t={t}
+        />
+      }
     >
-      <div data-detail-head className={cn(DETAIL_HEAD, 'flex flex-col gap-1')}>
-        <h2 id={headingId} className={cn('font-mono text-body-lg text-[color:var(--color-text-primary)]', BREAKABLE)}>
-          <Breakable text={title} />
-        </h2>
-        {title !== item.path && !previewNamesPath ? (
-          <p data-harness-detail-path className={cn('font-mono text-label text-[color:var(--color-text-tertiary)]', BREAKABLE)}>
-            <Breakable text={item.path} />
-          </p>
-        ) : null}
-        <ItemStatus item={item} warnings={!consequence} omit={omit} t={t} />
-      </div>
       {consequence ? (
-        <p data-harness-consequence className="-mt-1 text-pretty text-body text-[color:var(--color-amber-source-text-a95)]">
+        <p data-harness-consequence className="text-pretty text-body text-[color:var(--color-amber-source-text-a95)]">
           {consequence}
         </p>
       ) : null}
       {when ? (
-        <p data-harness-read-when={when} className="-mt-1 text-pretty text-body text-[color:var(--color-text-primary)]">
+        <p data-harness-read-when={when} className="text-pretty text-body text-[color:var(--color-text-primary)]">
           {t(`readWhen.${when}`, { tools: item.tools.map((tool) => AGENT_TOOL_LABELS[tool]).join(', ') })}
         </p>
       ) : null}
       {skill ? <SkillRead item={item} largestIn={largestIn} t={t} /> : null}
-      <dl className="-mt-2 divide-y divide-[color:var(--color-overlay-1)]">
+      <dl className="-my-2.5 shrink-0 divide-y divide-[color:var(--color-overlay-1)] empty:hidden">
         {item.bytes !== null && !skill ? (
           <Fact label={t('detailSize')}>
             <p className="text-body tabular-nums text-[color:var(--color-text-primary)]">
@@ -532,16 +543,8 @@ function FileDetail({
           <ShownFile path={shown} text={report.contents.get(shown) ?? ''} current={current} showVendorMarks={showVendorMarks} t={t} />
         </Disclosure>
       ) : shown ? (
-        <ShownFile path={shown} text={report.contents.get(shown) ?? ''} current={current} showVendorMarks={showVendorMarks} t={t} />
+        <ShownFile path={shown} text={report.contents.get(shown) ?? ''} current={current} showVendorMarks={showVendorMarks} fill t={t} />
       ) : null}
-      <DetailActions
-        path={copyTarget(item.path)}
-        label={t('loop.copyPath')}
-        tools={[]}
-        fix={fixRequestOf(item, problem, null)}
-        onAskAgent={onAskAgent}
-        t={t}
-      />
-    </div>
+    </InspectorLayout>
   );
 }

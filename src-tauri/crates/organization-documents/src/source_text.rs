@@ -6,7 +6,7 @@ use std::collections::{BTreeSet, HashMap};
 use confined_files::{RawSourcePath, VaultRoot};
 use icu_normalizer::ComposingNormalizerBorrowed;
 use raw_source_text::{
-    read_units, PartStop, SourceFormat, UnitWindow, MAX_UNIT_LIMIT, SOURCE_MAX_BYTES,
+    MAX_UNIT_LIMIT, PartStop, SOURCE_MAX_BYTES, SourceFormat, UnitWindow, read_units,
 };
 use rayon::prelude::*;
 

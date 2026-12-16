@@ -1,9 +1,8 @@
 //! The unknowns of a whole vault: which files the walk gives the reader, what a file it cannot
 //! read counts as, and the order of the rows.
 
-#![allow(
+#![expect(
     clippy::disallowed_methods,
-    clippy::disallowed_types,
     reason = "these tests plant the files of a temporary vault, which the reader then walks"
 )]
 
@@ -11,7 +10,7 @@ use std::fs;
 use std::path::Path;
 
 use confined_files::VaultRoot;
-use vault_document::{recorded_unknown_counts, recorded_unknowns, UnknownState};
+use vault_document::{UnknownState, recorded_unknown_counts, recorded_unknowns};
 
 const SECTION: &str = "## Uncertainty\n- Open.\n";
 

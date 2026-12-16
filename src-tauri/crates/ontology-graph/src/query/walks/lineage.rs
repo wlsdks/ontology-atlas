@@ -7,11 +7,11 @@ use std::collections::HashSet;
 
 use serde::Serialize;
 
-use super::hop::{path_edges, Hop};
-use super::neighborhood::{hops_between, Neighborhood};
+use super::hop::{Hop, path_edges};
+use super::neighborhood::{Neighborhood, hops_between};
 use super::row_page::RowPage;
 use crate::compiled_graph::{CompiledGraph, EdgeId, Node, NodeId};
-use crate::query::containment_steps::{containment_steps, Way};
+use crate::query::containment_steps::{Way, containment_steps};
 use crate::query::edge_rows::PathEdge;
 use crate::query::node_mask::NodeMask;
 use crate::query::node_resolution::resolve;

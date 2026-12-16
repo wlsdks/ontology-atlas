@@ -2,7 +2,8 @@
 name = "agent-undo"
 version = "0.1.0"
 description = "Copies of a vault's Markdown taken as an agent turn starts, so the person can put back what the turn changed without Git"
-edition = "2021"
+edition.workspace = true
+rust-version.workspace = true
 license = "MIT"
 publish = false
 
@@ -16,7 +17,7 @@ confined-files = { path = "../confined-files" }
 # A file's stamp, and whether the volume holding the vault keeps a change time worth trusting.
 vault-index = { path = "../vault-index" }
 serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+serde_json = "1.0.157"
 sha2 = { version = "0.11.1", default-features = false }
 
 [dev-dependencies]

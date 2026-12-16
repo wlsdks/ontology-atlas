@@ -23,17 +23,17 @@ use crate::compiled_graph::CompiledGraph;
 use crate::query::node_resolution::resolve;
 use crate::query::operation::Operation;
 use crate::query::operation_defaults::{
-    default_limit, neighbors_direction, DEPENDENCY_IMPACT, MATCH_NODES_LIMIT, NEIGHBORS_LIMIT,
-    PATH_MAX_HOPS, REACHABILITY, SUBGRAPH,
+    DEPENDENCY_IMPACT, MATCH_NODES_LIMIT, NEIGHBORS_LIMIT, PATH_MAX_HOPS, REACHABILITY, SUBGRAPH,
+    default_limit, neighbors_direction,
 };
 use crate::query::query_error::QueryError;
-use crate::query::relation_set::{public_relation_type, RelationSet};
+use crate::query::relation_set::{RelationSet, public_relation_type};
 use crate::query::request::{Direction, QueryRequest};
-use crate::query::selection::count_matching_nodes;
 use crate::query::selection::SelectionOperation;
+use crate::query::selection::count_matching_nodes;
+use crate::query::walks::WalkOperation;
 use crate::query::walks::impact::refuse_structural_types;
 use crate::query::walks::neighbors::count_filtered_edges;
-use crate::query::walks::WalkOperation;
 
 const NODE_KINDS: [&str; 6] = [
     "project",

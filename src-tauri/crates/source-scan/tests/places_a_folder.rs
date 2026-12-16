@@ -1,5 +1,7 @@
 //! Where a folder lies inside its repository, from the real paths of both.
 
+// `allow`, not `expect`: every planted folder is in a test only Unix compiles, so on Windows
+// nothing here calls a disallowed method.
 #![allow(
     clippy::disallowed_methods,
     reason = "these tests plant the folders a vault lives in"
@@ -9,7 +11,7 @@ mod support;
 
 use std::path::Path;
 
-use source_scan::{place_folder, FolderPlacementError};
+use source_scan::{FolderPlacementError, place_folder};
 use support::Scratch;
 
 #[cfg(unix)]

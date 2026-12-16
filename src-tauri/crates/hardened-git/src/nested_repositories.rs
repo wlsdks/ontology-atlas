@@ -11,11 +11,11 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
+use crate::HardeningError;
 use crate::direct_read::is_repository_mode;
 use crate::named_programs::{NamedPrograms, ReadRepository};
-use crate::pre_read::{pre_read, printed_path, Environment, Place};
-use crate::repository_files::{rev_parse_path, RepositoryFiles, Watched};
-use crate::HardeningError;
+use crate::pre_read::{Environment, Place, pre_read, printed_path};
+use crate::repository_files::{RepositoryFiles, Watched, rev_parse_path};
 
 /// Past these a run is refused, so that a folder made for it cannot hold the app for good. A
 /// submodule costs a few small reads, and `git status` itself starts a `git` in each, so a
@@ -299,10 +299,10 @@ fn recorded_in(
     let stamps = repository
         .lasting_files()
         .map(RepositoryFiles::config_and_index_stamps);
-    if let (Some(now), Ok(all)) = (&stamps, kept().lock()) {
-        if let Some((_, folders)) = all.get(place).filter(|(then, _)| then == now) {
-            return Ok(Arc::clone(folders));
-        }
+    if let (Some(now), Ok(all)) = (&stamps, kept().lock())
+        && let Some((_, folders)) = all.get(place).filter(|(then, _)| then == now)
+    {
+        return Ok(Arc::clone(folders));
     }
     let records_none = repository.names_none
         && repository
@@ -314,10 +314,10 @@ fn recorded_in(
     } else {
         read_recorded(place, environment)?
     });
-    if let (Some(stamps), Ok(mut all)) = (stamps, kept().lock()) {
-        if stamps.is_settled() {
-            all.insert(place.clone(), (stamps, Arc::clone(&folders)));
-        }
+    if let (Some(stamps), Ok(mut all)) = (stamps, kept().lock())
+        && stamps.is_settled()
+    {
+        all.insert(place.clone(), (stamps, Arc::clone(&folders)));
     }
     Ok(folders)
 }

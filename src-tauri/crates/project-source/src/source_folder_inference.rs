@@ -77,13 +77,13 @@ pub fn infer_source_folder(vault: &Path) -> Option<InferredFolder> {
     let vault = real_folder(vault)?;
     let home = home_folder();
     let allowed = |path: &Path| !too_wide(path, home.as_deref()) && vault.starts_with(path);
-    if let Some(root) = find_git_root(&vault).and_then(|found| real_folder(&found)) {
-        if allowed(&root) {
-            return Some(InferredFolder {
-                root,
-                marker: InferenceMarker::EnclosingGitRepository,
-            });
-        }
+    if let Some(root) = find_git_root(&vault).and_then(|found| real_folder(&found))
+        && allowed(&root)
+    {
+        return Some(InferredFolder {
+            root,
+            marker: InferenceMarker::EnclosingGitRepository,
+        });
     }
     let mut cursor = vault.clone();
     for _ in 0..=MAX_ANCESTOR_DEPTH {
@@ -99,9 +99,8 @@ pub fn infer_source_folder(vault: &Path) -> Option<InferredFolder> {
 }
 
 #[cfg(test)]
-#[allow(
+#[expect(
     clippy::disallowed_methods,
-    clippy::disallowed_types,
     reason = "a test builds its folders with the standard library"
 )]
 mod tests {

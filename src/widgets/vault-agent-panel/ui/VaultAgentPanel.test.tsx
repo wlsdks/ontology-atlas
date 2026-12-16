@@ -1,25 +1,22 @@
 // What the panel holds: closing = stopping · the scope sheet comes first · the reflow contract.
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { waitFor } from '@/tests/helpers/wait-for';
 import { IntlProvider } from 'use-intl';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import messages from '../../../../messages/ko.json';
 
-// The installed app's tool bridge: the real tool list, and no call answered (none is made here).
-vi.mock('@/shared/lib/llm-connection/tauri-vault-agent-tools', async () => {
-  const { bridgeToolsFromSurface } = await import('@/tests/helpers/vault-agent-bridge-tools');
-  return {
-    listVaultAgentTools: async () => bridgeToolsFromSurface(),
-    callVaultAgentTool: vi.fn(async () => null),
-    closeVaultAgentTools: vi.fn(async () => undefined),
-  };
-});
+// The installed app's tool bridge: no held write is applied here.
+vi.mock('@/shared/lib/llm-connection/tauri-vault-agent-tools', () => ({
+  applyHeldWrite: vi.fn(async () => null),
+  closeVaultAgentTools: vi.fn(async () => undefined),
+}));
 const secrets = vi.hoisted(() => ({ stored: true, listeners: new Set<() => void>() }));
 
-vi.mock('@/shared/lib/llm-connection/tauri-llm', () => ({
-  llmChat: vi.fn(async () => null),
-  llmChatErrorMessage: (error: unknown) => String(error),
+// The app's turn: nothing runs unless a test plays one.
+vi.mock('@/shared/lib/llm-connection/tauri-agent-turn', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/shared/lib/llm-connection/tauri-agent-turn')>()),
+  runAgentTurn: vi.fn(async () => null),
 }));
 
 vi.mock('@/shared/lib/llm-connection/tauri-secrets', () => ({
@@ -96,22 +93,52 @@ vi.mock("@tanstack/react-router", async (importOriginal) => {
   return { ...(await importOriginal<typeof import("@tanstack/react-router")>()), useNavigate: () => navigateRecorder({ push: (href: string) => navigation.pushed.push(href) }) };
 });
 
-import { llmChat } from '@/shared/lib/llm-connection/tauri-llm';
+/** The installed app's command channel: off unless a test stands in the app. */
+const native = vi.hoisted(() => ({ on: false }));
+vi.mock('@/shared/lib/desktop-shell/native-invoke', () => ({
+  nativeInvoke: () => (native.on ? vi.fn(async () => null) : null),
+}));
+
+/** Whether the folder's audit log exists yet; a fresh folder has none. */
+const logFile = vi.hoisted(() => ({ exists: true }));
+vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-files', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/shared/lib/vault-folder/native-vault/tauri-vault-files')>()),
+  tauriVaultFileExists: async () => logFile.exists,
+}));
+
+import { runAgentTurn } from '@/shared/lib/llm-connection/tauri-agent-turn';
+import { useDirectConnections } from '@/shared/lib/llm-connection/use-direct-connections';
 import { VaultAgentPanel } from './VaultAgentPanel';
+
+type PanelProps = Parameters<typeof VaultAgentPanel>[0];
+
+/** The page's part: what this computer has set up answers, the first in default order. */
+function PanelOnThisComputer(props: Omit<PanelProps, 'provider' | 'localEndpoint'> & Partial<Pick<PanelProps, 'provider' | 'localEndpoint'>>) {
+  const direct = useDirectConnections();
+  return (
+    <VaultAgentPanel
+      {...props}
+      provider={props.provider === undefined ? (direct.providers?.[0] ?? null) : props.provider}
+      localEndpoint={props.localEndpoint === undefined ? direct.localEndpoint : props.localEndpoint}
+    />
+  );
+}
 
 beforeEach(() => {
   navigation.pushed.length = 0;
   detection.list = null;
+  native.on = false;
+  logFile.exists = true;
 });
 
-function renderPanel(overrides: Partial<Parameters<typeof VaultAgentPanel>[0]> = {}) {
+function renderPanel(overrides: Partial<PanelProps> = {}) {
   return render(panelElement(overrides));
 }
 
-function panelElement(overrides: Partial<Parameters<typeof VaultAgentPanel>[0]> = {}) {
+function panelElement(overrides: Partial<PanelProps> = {}) {
   return (
     <IntlProvider locale="ko" messages={messages}>
-      <VaultAgentPanel
+      <PanelOnThisComputer
         open
         onClose={vi.fn()}
         vaultPath="/vault"
@@ -199,6 +226,19 @@ describe('VaultAgentPanel', () => {
     expect(screen.queryByTestId('vault-agent-input')).not.toBeInTheDocument();
   });
 
+  it('offers Build from code only after the scope sheet is accepted, and pressing it sends only then', async () => {
+    // Build from code sends the code's structure to the provider, so it must never stand in for Got it.
+    native.on = true;
+    vi.mocked(runAgentTurn).mockClear();
+    renderPanel({ vaultPath: '/project/atlas' });
+    expect(await screen.findByTestId('agent-scope-sheet')).toBeInTheDocument();
+    expect(screen.queryByTestId('construction-action')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId('agent-scope-accept'));
+    fireEvent.click(await screen.findByTestId('construction-action'));
+    await waitFor(() => expect(runAgentTurn).toHaveBeenCalledTimes(1));
+  });
+
   it('reflow moves both columns together with a single width', () => {
     const { rerender } = renderPanel();
     const panel = screen.getByTestId('vault-agent-panel');
@@ -208,26 +248,7 @@ describe('VaultAgentPanel', () => {
     expect(panel.style.transitionProperty).toBe('width');
     expect(panel.style.transitionDuration).toBe('var(--agent-panel-reflow-duration)');
 
-    rerender(
-      <IntlProvider locale="ko" messages={messages}>
-        <VaultAgentPanel
-          open={false}
-          onClose={vi.fn()}
-          vaultPath="/vault"
-          insight={null}
-          manifest={null}
-          screenContext={{
-            focusedSlug: null,
-            focusedTitle: null,
-            focusedKind: null,
-            lenses: [],
-            projectTitle: null,
-            visibleNodeCount: 0,
-          }}
-          onFocusNode={vi.fn()}
-          />
-      </IntlProvider>,
-    );
+    rerender(panelElement({ open: false, manifest: null }));
     expect(screen.getByTestId('vault-agent-panel').style.width).toBe('0px');
   });
 
@@ -242,10 +263,38 @@ describe('VaultAgentPanel', () => {
     expect(navigation.pushed).toEqual(['/agents/?tab=agents']);
 
     const key = screen.getByTestId('vault-agent-open-settings');
-    expect(key).toHaveAccessibleName(messages.vaultAgentPanel.degraded.noKeyAction);
+    expect(key).toHaveAccessibleName(messages.vaultAgentPanel.choose.key);
     fireEvent.click(key);
     expect(navigation.pushed).toEqual(['/agents/?tab=agents', '/agents/?tab=models']);
     secrets.stored = true;
+  });
+
+  it('with nothing connected the block says so and the three ways in stand in order, with no box', async () => {
+    secrets.stored = false;
+    renderPanel();
+    const rows = within(await screen.findByTestId('agent-choose-connection')).getAllByRole('button');
+    expect(rows.map((row) => row.dataset.testid)).toEqual(['vault-agent-connect-agent', 'vault-agent-open-settings', 'vault-agent-use-local']);
+    expect(screen.getByTestId('agent-connection-identity')).toHaveAttribute('data-connection-kind', 'none');
+    expect(rows[0]).toHaveAttribute('data-agent-found', 'false');
+    expect(screen.queryByTestId('vault-agent-input')).not.toBeInTheDocument();
+    secrets.stored = true;
+  });
+
+  it('with a key the block names the provider without a model and keeps its log one press away', async () => {
+    renderPanel();
+    const block = await screen.findByTestId('agent-connection-identity');
+    await waitFor(() => expect(block).toHaveAttribute('data-connection-kind', 'key'));
+    expect(within(block).getByTestId('agent-connection-name')).toHaveTextContent(messages.vaultAgentPanel.provider.anthropic);
+    expect(within(block).queryByTestId('agent-connection-model')).not.toBeInTheDocument();
+    expect(await within(block).findByTestId('agent-connection-log')).toBeInTheDocument();
+  });
+
+  it('offers no Log while the folder has no audit log yet', async () => {
+    logFile.exists = false;
+    renderPanel();
+    const block = await screen.findByTestId('agent-connection-identity');
+    await waitFor(() => expect(block).toHaveAttribute('data-connection-kind', 'key'));
+    expect(within(block).queryByTestId('agent-connection-log')).not.toBeInTheDocument();
   });
 
   it('names Codex when it is on this computer and Claude Code is not', async () => {
@@ -256,6 +305,7 @@ describe('VaultAgentPanel', () => {
     ];
     renderPanel();
     await waitFor(() => expect(screen.getByTestId('vault-agent-connect-agent')).toHaveAccessibleName('Codex 연결'));
+    expect(screen.getByTestId('vault-agent-connect-agent')).toHaveAttribute('data-agent-found', 'true');
     secrets.stored = true;
   });
 
@@ -290,8 +340,7 @@ describe('VaultAgentPanel', () => {
     // This slice's core contract. A chip calling the model would be a transmission
     // without consent, and it spends someone else's money (BYOK charges).
     loadQueueFolder();
-    const { llmChat } = await import('@/shared/lib/llm-connection/tauri-llm');
-    vi.mocked(llmChat).mockClear();
+    vi.mocked(runAgentTurn).mockClear();
 
     renderPanel({ insight: { nodes: [payNode], edges: [] } as never });
     fireEvent.click(await screen.findByTestId('agent-scope-accept'));
@@ -301,7 +350,7 @@ describe('VaultAgentPanel', () => {
 
     const input = screen.getByTestId('vault-agent-input') as HTMLTextAreaElement;
     expect(input.value).toBe(chipText);
-    expect(llmChat).not.toHaveBeenCalled();
+    expect(runAgentTurn).not.toHaveBeenCalled();
     // A chip survives being pressed — it is a stateless control, so pressing again seats it again.
     expect(screen.getAllByTestId('agent-first-words-chip').length).toBeGreaterThan(0);
   });
@@ -347,27 +396,27 @@ describe('VaultAgentPanel', () => {
   });
 
   it('the first words handed over from outside land in the input without sending', async () => {
-    const { llmChat } = await import('@/shared/lib/llm-connection/tauri-llm');
-    vi.mocked(llmChat).mockClear();
+    vi.mocked(runAgentTurn).mockClear();
     renderPanel({ prefillRequest: { text: '「환불」의 소속을 찾아 줘', nonce: 1 } });
     fireEvent.click(await screen.findByTestId('agent-scope-accept'));
     const input = screen.getByTestId('vault-agent-input') as HTMLTextAreaElement;
     expect(input.value).toBe('「환불」의 소속을 찾아 줘');
-    expect(llmChat).not.toHaveBeenCalled();
+    expect(runAgentTurn).not.toHaveBeenCalled();
   });
 
-  it('with no progress the header subtitle stays as it was, since there is only one place for it', async () => {
-    renderPanel();
-    const slot = screen.getByTestId('vault-agent-panel-subtitle');
-    // What a screen reader reads there: the subtitle, and no session summary before there is progress.
-    const announced = [...slot.children].filter((sentence) => sentence.getAttribute('aria-hidden') !== 'true');
-    expect(announced.map((sentence) => sentence.textContent)).toEqual([messages.vaultAgentPanel.subtitle]);
+  it('titles the dock with the concept on screen, or the whole ontology', () => {
+    const { unmount } = renderPanel({ subjectTitle: '결제 처리' });
+    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('결제 처리');
+    unmount();
+    renderPanel({ subjectTitle: null });
+    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent(messages.analysisWorkbench.wholeProject);
   });
 
   it('expanding resume shows the boundary together with the absolute folder path and the request sentence', async () => {
     renderPanel();
     fireEvent.click(await screen.findByTestId('agent-scope-accept'));
 
+    fireEvent.click(screen.getByTestId('vault-agent-more'));
     fireEvent.click(screen.getByTestId('agent-meta-handoff'));
     const packet = await screen.findByTestId('agent-handoff-packet');
     expect(packet).toHaveTextContent('cd /vault');
@@ -384,6 +433,7 @@ describe('VaultAgentPanel', () => {
     renderPanel();
     fireEvent.click(await screen.findByTestId('agent-scope-accept'));
 
+    fireEvent.click(screen.getByTestId('vault-agent-more'));
     fireEvent.click(screen.getByTestId('agent-meta-prompt'));
     expect(screen.getByTestId('agent-prompt-disclosure')).toBeInTheDocument();
     expect(screen.queryByTestId('agent-handoff-card')).not.toBeInTheDocument();
@@ -404,35 +454,122 @@ describe('VaultAgentPanel', () => {
     );
   });
 
-  it('someone who has said nothing yet has nothing to resume, so the placeholder differs', async () => {
-    // The locked strip and the real composer use **the same copy**: even after a key
-    // arrives, the same text stays in the same place, so it reads as "this opened".
-    secrets.stored = false;
-    renderPanel();
-    expect(await screen.findByTestId('vault-agent-connect-agent')).toHaveTextContent(
-      messages.vaultAgentPanel.placeholderFirst,
-    );
+  describe('choosing who answers', () => {
+    const LOCAL = { baseUrl: 'http://127.0.0.1:11434', model: 'llama3.2' };
+    const ANSWERERS = {
+      codingAgents: [{ id: 'claude-acp', label: 'Claude Code' }],
+      direct: [
+        { provider: 'anthropic' as const, label: 'Anthropic', kind: 'API 키' },
+        { provider: 'local' as const, label: 'llama3.2', kind: '로컬 모델' },
+      ],
+    };
 
-    secrets.stored = true;
-    emitSecretChange();
+    it('asks for consent again for a newly chosen connection, and switching back carries none over', async () => {
+      vi.mocked(runAgentTurn).mockClear();
+      const view = renderPanel({ provider: 'anthropic', localEndpoint: null });
+      fireEvent.click(await screen.findByTestId('agent-scope-accept'));
+      expect(screen.getByTestId('vault-agent-input')).toBeInTheDocument();
+
+      view.rerender(panelElement({ provider: 'local', localEndpoint: LOCAL }));
+      expect(screen.getByTestId('agent-scope-sheet')).toBeInTheDocument();
+      expect(screen.queryByTestId('vault-agent-input')).not.toBeInTheDocument();
+
+      view.rerender(panelElement({ provider: 'anthropic', localEndpoint: null }));
+      expect(screen.getByTestId('agent-scope-sheet')).toBeInTheDocument();
+      expect(screen.queryByTestId('vault-agent-input')).not.toBeInTheDocument();
+      expect(runAgentTurn).not.toHaveBeenCalled();
+    });
+
+    it('asks again in another folder, so its code is never sent on the first folder\'s consent', async () => {
+      native.on = true;
+      vi.mocked(runAgentTurn).mockClear();
+      const view = renderPanel({ vaultPath: '/project-a/atlas', provider: 'anthropic', localEndpoint: null });
+      fireEvent.click(await screen.findByTestId('agent-scope-accept'));
+      expect(await screen.findByTestId('construction-action')).toBeInTheDocument();
+
+      view.rerender(panelElement({ vaultPath: '/project-b/atlas', provider: 'anthropic', localEndpoint: null }));
+      expect(screen.getByTestId('agent-scope-sheet')).toBeInTheDocument();
+      expect(screen.queryByTestId('construction-action')).not.toBeInTheDocument();
+      expect(runAgentTurn).not.toHaveBeenCalled();
+    });
+
+    it('asks again for another model or address of the local runner', async () => {
+      const view = renderPanel({ provider: 'local', localEndpoint: LOCAL });
+      fireEvent.click(await screen.findByTestId('agent-scope-accept'));
+      view.rerender(panelElement({ provider: 'local', localEndpoint: { ...LOCAL, model: 'qwen3' } }));
+      expect(screen.getByTestId('agent-scope-sheet')).toBeInTheDocument();
+    });
+
+    it('asks again after the coding agent answered in between', async () => {
+      const view = renderPanel({ provider: 'anthropic', localEndpoint: null });
+      fireEvent.click(await screen.findByTestId('agent-scope-accept'));
+      view.rerender(panelElement({ open: false, provider: null, localEndpoint: null }));
+      view.rerender(panelElement({ provider: 'anthropic', localEndpoint: null }));
+      expect(screen.getByTestId('agent-scope-sheet')).toBeInTheDocument();
+    });
+
+    it('offers every answerer from the consent sheet, so a wrong choice is undone before anything is sent', async () => {
+      const onChoose = vi.fn();
+      renderPanel({ provider: 'anthropic', localEndpoint: null, answerers: { ...ANSWERERS, onChoose } });
+      await screen.findByTestId('agent-scope-sheet');
+      const picker = screen.getByTestId('vault-agent-answerer');
+      expect(picker).toHaveTextContent('Anthropic');
+      fireEvent.keyDown(picker, { key: 'ArrowDown' });
+      expect(within(screen.getByRole('listbox')).getAllByRole('group')).toHaveLength(2);
+      fireEvent.click(screen.getByRole('option', { name: /Claude Code/ }));
+      expect(onChoose).toHaveBeenCalledWith('runtime:claude-acp');
+    });
+
+    it('keeps the answerer while a turn runs: every other choice waits for the turn to end', async () => {
+      const onChoose = vi.fn();
+      vi.mocked(runAgentTurn).mockReset().mockImplementation(() => new Promise(() => undefined));
+      renderPanel({ provider: 'anthropic', localEndpoint: null, answerers: { ...ANSWERERS, onChoose } });
+      fireEvent.click(await screen.findByTestId('agent-scope-accept'));
+      const input = screen.getByTestId('vault-agent-input');
+      fireEvent.change(input, { target: { value: '결제 처리를 설명해 줘' } });
+      fireEvent.keyDown(input, { key: 'Enter', keyCode: 13 });
+      await screen.findByTestId('vault-agent-stop');
+      fireEvent.keyDown(screen.getByTestId('vault-agent-answerer'), { key: 'ArrowDown' });
+      const local = screen.getByRole('option', { name: /llama3.2/ });
+      expect(local).toHaveAttribute('aria-disabled', 'true');
+      fireEvent.click(local);
+      expect(onChoose).not.toHaveBeenCalled();
+    });
+  });
+
+  it('the box names the concept on screen in its placeholder', async () => {
+    renderPanel({ subjectTitle: '결제 처리' });
     fireEvent.click(await screen.findByTestId('agent-scope-accept'));
     expect(screen.getByTestId('vault-agent-input')).toHaveAttribute(
       'placeholder',
-      messages.vaultAgentPanel.placeholderFirst,
+      messages.acpChat.composerPlaceholderSubject.replace('{subject}', '결제 처리'),
     );
   });
 
   describe('an answer being written when the panel closes', () => {
-    const receipt = { status: 200, host: 'api.anthropic.com', durationMs: 1, loggedAt: '2026-11-24T00:00:00Z' };
     const ANSWER = '결제 처리는 두 규칙을 모두 지켜요.';
 
     async function startAnswer() {
       let finish!: () => void;
       let signal: AbortSignal | undefined;
-      vi.mocked(llmChat).mockReset().mockImplementation((args) => {
+      vi.mocked(runAgentTurn).mockReset().mockImplementation((args) => {
         signal = args.signal;
         return new Promise((resolve) => {
-          finish = () => resolve({ ...receipt, body: JSON.stringify({ content: [{ type: 'text', text: ANSWER }], stop_reason: 'end_turn' }) });
+          // The runner answers a stop with its cancelled event, as the app's does.
+          args.signal?.addEventListener('abort', () => {
+            void (async () => {
+              await args.onEvent({ seq: 1, kind: 'cancelled' });
+              resolve('ended');
+            })();
+          });
+          finish = () => {
+            void (async () => {
+              await args.onEvent({ seq: 1, kind: 'sent', roundsUsed: 1, sentChars: 10, auditCount: 1 });
+              await args.onEvent({ seq: 2, kind: 'text', paragraphs: [{ text: ANSWER, citations: [] }], grounding: 'unread', sources: [], nextStep: null });
+              await args.onEvent({ seq: 3, kind: 'done' });
+              resolve('ended');
+            })();
+          };
         });
       });
       const view = renderPanel();
@@ -440,7 +577,7 @@ describe('VaultAgentPanel', () => {
       const input = screen.getByTestId('vault-agent-input');
       fireEvent.change(input, { target: { value: '결제 처리의 규칙을 확인해 줘' } });
       fireEvent.keyDown(input, { key: 'Enter', keyCode: 13 });
-      await waitFor(() => expect(llmChat).toHaveBeenCalledTimes(1));
+      await waitFor(() => expect(runAgentTurn).toHaveBeenCalledTimes(1));
       return { view, finish: () => finish(), aborted: () => signal?.aborted ?? false };
     }
 
@@ -453,6 +590,17 @@ describe('VaultAgentPanel', () => {
       expect(aborted()).toBe(false);
     });
 
+    it('Stop ends it, leaves the stopped line with Ask again, and returns focus to the box', async () => {
+      await startAnswer();
+      fireEvent.click(screen.getByTestId('vault-agent-stop'));
+      expect(await screen.findByTestId('agent-stopped')).toHaveTextContent(messages.vaultAgentPanel.notice.aborted);
+      const input = screen.getByTestId('vault-agent-input') as HTMLTextAreaElement;
+      await waitFor(() => expect(input).toHaveFocus());
+      fireEvent.click(screen.getByTestId('agent-ask-again'));
+      expect(input.value).toBe('결제 처리의 규칙을 확인해 줘');
+      expect(runAgentTurn).toHaveBeenCalledTimes(1);
+    });
+
     it('stops it when the person closes the panel', async () => {
       const { view, aborted } = await startAnswer();
       view.rerender(panelElement({ open: false }));
@@ -461,8 +609,7 @@ describe('VaultAgentPanel', () => {
   });
 
   it('holds every Enter that belongs to an IME composition and sends on the next plain Enter', async () => {
-    const { llmChat } = await import('@/shared/lib/llm-connection/tauri-llm');
-    vi.mocked(llmChat).mockClear();
+    vi.mocked(runAgentTurn).mockClear();
     renderPanel();
     fireEvent.click(await screen.findByTestId('agent-scope-accept'));
     const input = screen.getByTestId('vault-agent-input') as HTMLTextAreaElement;
@@ -473,10 +620,10 @@ describe('VaultAgentPanel', () => {
     fireEvent.compositionEnd(input, { data: '줘' });
     fireEvent.keyDown(input, { key: 'Enter', keyCode: 13 });
     expect(input.value).toBe('결제 처리의 정의를 채워 줘');
-    expect(llmChat).not.toHaveBeenCalled();
+    expect(runAgentTurn).not.toHaveBeenCalled();
 
     fireEvent.keyDown(input, { key: 'Enter', keyCode: 13 });
     expect(input.value).toBe('');
-    await waitFor(() => expect(llmChat).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(runAgentTurn).toHaveBeenCalledTimes(1));
   });
 });

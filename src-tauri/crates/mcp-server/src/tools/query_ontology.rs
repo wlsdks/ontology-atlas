@@ -4,8 +4,8 @@
 //! refused first, by `retired_arguments`, with what replaced it.
 
 use ontology_graph::{
-    is_match_nodes, match_nodes, Direction, NodeSort, Operation, QueryError, QueryRequest,
-    SelectionArguments, RELATION_TYPE_VALUES, SEARCH_BUDGET_MAX,
+    Direction, NodeSort, Operation, QueryError, QueryRequest, RELATION_TYPE_VALUES,
+    SEARCH_BUDGET_MAX, SelectionArguments, is_match_nodes, match_nodes,
 };
 use serde_json::Value;
 
@@ -64,7 +64,7 @@ const MAINTENANCE_KINDS: usize = 20;
 const PAGE_MAX: f64 = 500.0;
 const HOPS_MAX: f64 = 20.0;
 
-#[allow(
+#[expect(
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
     reason = "each number was checked to be a whole number that is not negative"

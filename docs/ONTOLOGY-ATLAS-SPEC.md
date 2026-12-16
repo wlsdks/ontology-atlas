@@ -744,8 +744,11 @@ transcription of already-tested behavior:
   and the MCP `validate_vault` answer, asserting they agree on issue *codes* and
   *structure* (exact message phrasing is allowed to differ). This is the
   direct test of §6 of this spec.
-- **`tests/contract/vault-format/parse-frontmatter.contract.test.ts`** — a 3-way parser
-  contract (`src/shared/lib`, `src-tauri/crates/vault-document/src/frontmatter/`, `scripts/lib`) covering
+- **`tests/contract/vault-format/parse-frontmatter.contract.test.ts`** — a parser
+  contract over both JavaScript readers in `src/shared/lib/vault-document` (the
+  screens' `parse-frontmatter.ts`, and `frontmatter-codec.mjs`, which the scripts read
+  with too); the Rust reader in `src-tauri/crates/vault-document/src/frontmatter/`
+  runs the same fixture in `tests/frontmatter_cases.rs`. Together they cover
   the underlying YAML-frontmatter-in-Markdown parsing this spec assumes in
   §2–§5.
 - **`pnpm vault:validate`** — the command a human or CI pipeline

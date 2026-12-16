@@ -12,9 +12,11 @@ import { axisLabels, RAISE_BAR, type Board, type BoardGroup, type BoardRow } fro
 import { keptScale, KeptWatching, VerdictChip } from './ImproveKeptDetail';
 import { kindTitle, shortDate, type ImproveT } from './improve-text';
 
-/** Rank, what it is, the bar, the figure: the bar is 120px under a 1200px window and 260px from it. */
-const ROW_GRID =
-  'grid w-full grid-cols-[1.5rem_minmax(0,1fr)_7.5rem_6.5rem] items-center gap-x-4 min-[1200px]:grid-cols-[1.5rem_minmax(0,1fr)_16.25rem_7.5rem]';
+/**
+ * Rank, what it is, the bar, the figure. The bar takes up to 280px of the list pane before the name
+ * gains any, and gives way to 120px in a narrow pane, so the scale reads the same in every row.
+ */
+const ROW_GRID = 'grid w-full grid-cols-[1.5rem_minmax(0,1fr)_minmax(7.5rem,17.5rem)_7rem] items-center gap-x-4';
 const ROW_LINE = 'border-b border-[color:var(--color-border-soft)]';
 const DASH = '—';
 

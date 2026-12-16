@@ -2,7 +2,7 @@
 //! `fixtures/organization-map.json`, and its placed map to the end-to-end bridge stub's answer.
 //! Also the map of a folder that holds no document.
 
-#![allow(
+#![expect(
     clippy::disallowed_methods,
     reason = "this test plants a temporary folder, and rewrites the bridge stub's answer on request"
 )]

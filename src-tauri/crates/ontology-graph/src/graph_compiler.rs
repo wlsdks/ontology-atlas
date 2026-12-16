@@ -12,14 +12,14 @@ use answer_format::collation::{compare_text, sort_key, sort_text_by};
 use answer_format::utf16;
 use answer_format::whitespace::trim;
 use vault_document::frontmatter::{DiagnosticCode, Value};
-use vault_document::schema::{is_node_uid, GRAPH_ARRAY_KEYS};
+use vault_document::schema::{GRAPH_ARRAY_KEYS, is_node_uid};
 use vault_document::{
-    neighbor_refs, normalized_refs, relation_note_for, LoadedDocument, Names, ReferenceIndex,
-    Resolution, SlugList,
+    LoadedDocument, Names, ReferenceIndex, Resolution, SlugList, neighbor_refs, normalized_refs,
+    relation_note_for,
 };
 
 use crate::adjacency::Adjacency;
-use crate::compile_issue::{sort_issues, CompileIssue};
+use crate::compile_issue::{CompileIssue, sort_issues};
 use crate::compiled_graph::{
     AliasEntry, AmbiguousAlias, CanonicalizationAction, CompiledGraph, Edge, EdgeCounts, EdgeId,
     Node, NodeId, Target,

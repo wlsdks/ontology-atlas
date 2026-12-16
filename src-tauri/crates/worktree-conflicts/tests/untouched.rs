@@ -2,10 +2,8 @@
 //! no program the repository names runs. Each planted program is first seen to run under the plain
 //! `git`. The markers are `touch`ed by a shell, so these tests run on Unix only.
 #![cfg(unix)]
-#![allow(
+#![expect(
     clippy::disallowed_methods,
-    clippy::disallowed_types,
-    clippy::panic,
     reason = "a test writes its fixture and runs the plain git"
 )]
 
@@ -14,7 +12,7 @@ mod support;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use support::{git, plain, Repository, COMMITTED_S};
+use support::{COMMITTED_S, Repository, git, plain};
 
 struct Planted {
     repository: Repository,

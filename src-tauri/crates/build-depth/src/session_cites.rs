@@ -3,7 +3,7 @@
 use confined_files::SourceFiles;
 use source_reads::ReadsUnder;
 
-use crate::line_cites::{line_cites, Cite};
+use crate::line_cites::{Cite, line_cites};
 
 pub(crate) fn session_cites(
     body: &str,

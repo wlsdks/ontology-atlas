@@ -1,6 +1,6 @@
 // Lightweight parser for a `---\n...\n---\n` block, with no gray-matter dependency: scalars, inline
-// lists and objects, block lists and objects. Same rules as scripts/docs-vault/build-docs-vault.mjs,
-// but TS/browser compatible.
+// lists and objects, block lists and objects. Same rules as `./frontmatter-codec.mjs`, the reader the
+// plain `node` scripts use, but typed.
 
 import { createUniqueSlugger, headingAnchorSlug } from './heading-anchor';
 

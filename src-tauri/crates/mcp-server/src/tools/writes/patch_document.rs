@@ -3,13 +3,13 @@
 
 use confined_files::{ConfinedPath, PlanEntry};
 use vault_edit::{
+    FieldPatch, KeyChange, NodeFields, Setting, SourceDocument, SourceRefusal,
     check_identity_patch, check_node_identity, edit_frontmatter, fill_missing_uid, patched,
-    replace_body, stored_setting, FieldPatch, KeyChange, NodeFields, Setting, SourceDocument,
-    SourceRefusal,
+    replace_body, stored_setting,
 };
 
 use super::expected_mtime::{modified_ms, require_current};
-use super::node_identity::{identity_refusal, SessionUids};
+use super::node_identity::{SessionUids, identity_refusal};
 use super::slug_refusal::slug_refusal;
 use super::vault_view::VaultView;
 use crate::error::ToolError;

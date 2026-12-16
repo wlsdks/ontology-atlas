@@ -37,7 +37,8 @@ import { excerptWindow, ExcerptFooter } from './HarnessExcerpt';
 import { Breakable, BREAKABLE } from './Breakable';
 import { HarnessToolGlyphs } from './HarnessToolGlyphs';
 import { WarningBadge } from './HarnessItemList';
-import { DETAIL_HEAD, Fact, ItemStatus, NEUTRAL_BADGE, type TranslateFn } from './harness-setup-item';
+import { Fact, ItemStatus, NEUTRAL_BADGE, type TranslateFn } from './harness-setup-item';
+import { InspectorLayout } from './harness-panes';
 
 /** Asks the page to open "Where settings live" on one tool's scope row. */
 export type ExplainScope = (tool: ScopeTool, row: string) => void;
@@ -812,19 +813,25 @@ export function ScopeHookDetail({
   ];
   const settingsPath = displayPath(file.path, scopes);
   return (
-    <div data-testid="scope-hook-detail" data-scope-hook={scopeOptionKey(file, hook)}>
-      <div data-detail-head className={cn(DETAIL_HEAD, 'flex items-start gap-3')}>
-        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <h2 id={headingId} className={cn('font-mono text-body-lg text-[color:var(--color-text-primary)]', BREAKABLE)}>
-            <Breakable text={splitTitle(readableScript(displayPath(hookTitle(hook), scopes))).name} />
-          </h2>
-          <p data-scope-source className="text-label text-[color:var(--color-text-tertiary)]">
-            {say(`scopes.source.${scopeWords(file)}`, { tool: agent })}
-          </p>
+    <InspectorLayout
+      data-testid="scope-hook-detail"
+      data-scope-hook={scopeOptionKey(file, hook)}
+      bodyClassName=""
+      head={
+        <div data-detail-head className="flex items-start gap-3">
+          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <h2 id={headingId} className={cn('font-mono text-body-lg text-[color:var(--color-text-primary)]', BREAKABLE)}>
+              <Breakable text={splitTitle(readableScript(displayPath(hookTitle(hook), scopes))).name} />
+            </h2>
+            <p data-scope-source className="text-label text-[color:var(--color-text-tertiary)]">
+              {say(`scopes.source.${scopeWords(file)}`, { tool: agent })}
+            </p>
+          </div>
+          {action}
         </div>
-        {action}
-      </div>
-      <p data-scope-hook-when className={cn('mt-3', BODY)}>
+      }
+    >
+      <p data-scope-hook-when className={BODY}>
         {say(`scopes.when.${sentence.key}`, { ...sentence.values, agent })}
       </p>
       <dl className="mt-2 divide-y divide-[color:var(--color-overlay-1)]">
@@ -892,6 +899,6 @@ export function ScopeHookDetail({
           </button>
         ) : null}
       </Disclosure>
-    </div>
+    </InspectorLayout>
   );
 }

@@ -125,7 +125,7 @@ fn selector_at(
         Some(_) => {
             return Err(must_be(format!(
                 "sourceReads[{index}].mode must be \"lines\" or \"outline\"."
-            )))
+            )));
         }
     };
     let path = match object.get("path") {
@@ -133,7 +133,7 @@ fn selector_at(
         _ => {
             return Err(must_be(format!(
                 "sourceReads[{index}].path must be a non-empty string."
-            )))
+            )));
         }
     };
     if path.chars().count() > MAX_PATH_CHARACTERS {
@@ -153,7 +153,7 @@ fn selector_at(
             _ => {
                 return Err(must_be(format!(
                     "sourceReads[{index}].symbol must be one declared name such as \"issueInvoice\" or \"Invoice.total\"."
-                )))
+                )));
             }
         };
         if outline {
@@ -218,7 +218,7 @@ fn selector_at(
         Some(_) => {
             return Err(must_be(format!(
                 "sourceReads[{index}].expectedSha256 must be 64 lowercase hexadecimal characters."
-            )))
+            )));
         }
     };
     Ok(SourceReadSelector {
@@ -256,15 +256,39 @@ mod tests {
     #[test]
     fn a_call_is_refused_with_the_sentence_that_says_what_to_repair() {
         let cases = [
-            (json!([]), "sourceReads must contain between 1 and 16 selectors."),
+            (
+                json!([]),
+                "sourceReads must contain between 1 and 16 selectors.",
+            ),
             (json!([1]), "sourceReads[0] must be an object."),
-            (json!([{"path":"a.ts","x":1}]), "Unknown field \"x\" in sourceReads[0]."),
-            (json!([{"path":"a.ts","mode":"outline","startLine":1}]), "sourceReads[0].startLine does not apply to mode \"outline\"."),
-            (json!([{"path":"a.ts","symbol":"a b"}]), "sourceReads[0].symbol must be one declared name such as \"issueInvoice\" or \"Invoice.total\"."),
-            (json!([{"path":"a.ts","symbol":"a","startLine":3}]), "sourceReads[0].startLine does not apply with symbol; the declaration decides where the read starts."),
-            (json!([{"path":"a.ts","startLine":0,"maxLines":3}]), "sourceReads[0].startLine must be a positive safe integer."),
-            (json!([{"path":"a.ts","startLine":1,"maxLines":201}]), "sourceReads[0].maxLines must be <= 200."),
-            (json!([{"path":"a.ts","mode":"outline","expectedSha256":"AB"}]), "sourceReads[0].expectedSha256 must be 64 lowercase hexadecimal characters."),
+            (
+                json!([{"path":"a.ts","x":1}]),
+                "Unknown field \"x\" in sourceReads[0].",
+            ),
+            (
+                json!([{"path":"a.ts","mode":"outline","startLine":1}]),
+                "sourceReads[0].startLine does not apply to mode \"outline\".",
+            ),
+            (
+                json!([{"path":"a.ts","symbol":"a b"}]),
+                "sourceReads[0].symbol must be one declared name such as \"issueInvoice\" or \"Invoice.total\".",
+            ),
+            (
+                json!([{"path":"a.ts","symbol":"a","startLine":3}]),
+                "sourceReads[0].startLine does not apply with symbol; the declaration decides where the read starts.",
+            ),
+            (
+                json!([{"path":"a.ts","startLine":0,"maxLines":3}]),
+                "sourceReads[0].startLine must be a positive safe integer.",
+            ),
+            (
+                json!([{"path":"a.ts","startLine":1,"maxLines":201}]),
+                "sourceReads[0].maxLines must be <= 200.",
+            ),
+            (
+                json!([{"path":"a.ts","mode":"outline","expectedSha256":"AB"}]),
+                "sourceReads[0].expectedSha256 must be 64 lowercase hexadecimal characters.",
+            ),
         ];
         for (call, sentence) in cases {
             let refusal = parse_source_reads(&call).expect_err(sentence);

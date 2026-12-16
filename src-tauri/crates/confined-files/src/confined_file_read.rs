@@ -111,7 +111,7 @@ pub(crate) fn read_confined_file(
         file_path.push(part);
         match fs::symlink_metadata(literal_path(&file_path)) {
             Ok(metadata) if metadata.file_type().is_symlink() => {
-                return Err(ConfinedRefusal::ThroughLink)
+                return Err(ConfinedRefusal::ThroughLink);
             }
             Ok(_) => {}
             Err(error)
@@ -120,7 +120,7 @@ pub(crate) fn read_confined_file(
                     OsErrorCode::NotFound | OsErrorCode::NotADirectory | OsErrorCode::NameTooLong
                 ) =>
             {
-                return Err(ConfinedRefusal::NotFound)
+                return Err(ConfinedRefusal::NotFound);
             }
             Err(_) => return Err(ConfinedRefusal::Unreadable),
         }
@@ -129,10 +129,10 @@ pub(crate) fn read_confined_file(
     let mut file = match plain_file::open_read(&file_path) {
         Ok(file) => file,
         Err(error) if plain_file::is_link_refusal(&error) => {
-            return Err(ConfinedRefusal::ThroughLink)
+            return Err(ConfinedRefusal::ThroughLink);
         }
         Err(error) if OsErrorCode::of(&error) == OsErrorCode::NotFound => {
-            return Err(ConfinedRefusal::NotFound)
+            return Err(ConfinedRefusal::NotFound);
         }
         Err(_) => return Err(ConfinedRefusal::Unreadable),
     };

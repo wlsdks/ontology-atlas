@@ -19,9 +19,9 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use confined_files::FileStamp;
 use hardened_git::{GitReadError, HistoryState, RepoPath, Repository};
-use source_scan::{date_paths, DatingCommit, WantedPath};
+use source_scan::{DatingCommit, WantedPath, date_paths};
 
-use crate::node_revisions::{node_revisions, NodeRevisions};
+use crate::node_revisions::{NodeRevisions, node_revisions};
 
 /// Answers kept per kind, the last few asked: a session asks about one or two repositories.
 const SLOTS: usize = 4;

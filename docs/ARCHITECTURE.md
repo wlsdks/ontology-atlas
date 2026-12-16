@@ -643,7 +643,7 @@ desktop-only ability. The canonical roster is the bridge table in
 | Harness source read | `src/shared/lib/project-source/tauri-harness-source.ts`, `src-tauri/src/harness_source/` | Reads the dot directories where a harness lives |
 | Harness Improve | `src/shared/lib/harness-improve/tauri-harness-improve.ts`, `src-tauri/src/harness_improve/` | Checks the connected repository's Claude Code sessions and memory in the background, keeps numbers only, and writes a note only on Keep |
 | Keychain | `src/shared/lib/llm-connection/tauri-secrets.ts` | Keeps API keys in the OS credential store |
-| LLM calls | `src/shared/lib/llm-connection/tauri-llm.ts` | Sends a call from Rust, after the audit line is written |
+| LLM calls | `src/shared/lib/llm-connection/tauri-llm.ts`, `src-tauri/src/llm/agent_turn/` | Rust composes the request, writes the audit line, then sends; the agent's turn runs in Rust, and the WebView answers its gates and applies held writes by id |
 | In-app agent runtime (ACP) | `src/shared/lib/agent-chat/tauri-acp.ts` | Spawns the agent process |
 | Connector discovery | `src/shared/lib/connectors/tauri-connectors.ts` | Reads the person's own agent config files; adding one by hand also works |
 | Connector secrets | `src/shared/lib/connectors/tauri-connector-secrets.ts` | Keeps a connector token in the keychain |
@@ -684,9 +684,9 @@ waiting in a backlog.
 **What "the same data" actually guarantees.** The folder on disk is the single
 source of truth. The app opens it through an absolute path, and MCP agents read
 the same folder through the filesystem. They cannot end up reading the same
-file differently, because one contract test runs the same file through every
-parser (the screens, the document-patch codec, the scripts and the server's Rust
-reader) and the schema is written in exactly one place,
+file differently, because one fixture runs through every parser (the screens',
+the codec the document-patch preview and the scripts share, and the server's
+Rust reader) and the schema is written in exactly one place,
 `src-tauri/crates/vault-document/src/schema.rs`. Anything that has to pass
 between programs is written **inside the vault** as plain text —
 `.ontology-atlas/activity.jsonl`, `map-analysis.jsonl` (the MCP server's

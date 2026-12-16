@@ -44,6 +44,10 @@ members = [
   "crates/worktree-conflicts",
 ]
 
+[workspace.package]
+edition = "2024"
+rust-version = "1.100"
+
 # A panic in a sync Tauri command runs on the main thread and takes the app down, so non-test code
 # reports an error instead. `clippy.toml` lets tests keep using these.
 [workspace.lints.clippy]
@@ -81,7 +85,7 @@ confined-files = { path = "crates/confined-files", features = ["test-hooks"] }
 ts-rs = "12.0.1"
 # `float_roundtrip` reads every number of `map-layout`'s goldens back to the exact double the
 # TypeScript writer printed (`open_vault/layout_tests.rs`); test builds only, no new crate.
-serde_json = { version = "1", features = ["float_roundtrip"] }
+serde_json = { version = "1.0.157", features = ["float_roundtrip"] }
 
 [dependencies]
 # 2.11.6 is the floor: earlier 2.x let another webview read queued channel payloads
@@ -95,7 +99,8 @@ serde = { version = "1", features = ["derive"] }
 uuid = { version = "1", features = ["v4"] }
 # serde_json is a transitive dep already pulled by tauri — declaring it adds zero new
 # supply-chain surface (same rationale as objc2). Used for serialization and payload hash anchors.
-serde_json = "1"
+# 1.0.157 is the floor: earlier releases fall to RUSTSEC-2026-0649, -0650 and -0659.
+serde_json = "1.0.157"
 # sha2 0.11 picks the ARMv8 SHA-256 instructions at run time (0.10 did only with `asm`): 6.5x
 # measured on Apple Silicon. Its five new crates are RustCrypto's, MIT OR Apache-2.0; the unused
 # `oid` and `alloc` defaults stay off. Tauri's build-time codegen still uses 0.10.
@@ -121,7 +126,7 @@ tokio = { version = "1.53.3", features = ["io-util", "process", "rt", "rt-multi-
 # through rustls-platform-verifier. `socks` keeps a `socks5://` proxy variable working as it did
 # under curl; it is hyper-util code already compiled, not a crate. No new crate enters the graph.
 reqwest = { version = "0.13.3", default-features = false, features = ["rustls-no-provider", "socks"] }
-rustls = { version = "0.23", default-features = false, features = ["ring"] }
+rustls = { version = "0.23.46", default-features = false, features = ["ring"] }
 tauri-plugin-updater = { version = "2.10.1", default-features = false, features = ["rustls-tls"] }
 # A deb or rpm update is saved for the person to install (`update_install.rs`), verified first with the
 # updater's own verifier and decoding: the copies tauri-plugin-updater links. No new crate.

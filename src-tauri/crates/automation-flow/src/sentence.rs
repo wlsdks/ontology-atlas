@@ -245,10 +245,10 @@ fn way_from(automation: &Automation, graph: &Graph, from: Vec<usize>) -> Vec<Way
             }),
             _ => None,
         };
-        if let Some(part) = part {
-            if listed.insert(at) {
-                parts.push(part);
-            }
+        if let Some(part) = part
+            && listed.insert(at)
+        {
+            parts.push(part);
         }
         for edge in graph.out(at).iter().rev() {
             let each = if edge.exit == Exit::Body {

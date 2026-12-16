@@ -2,16 +2,16 @@
 //! its review and what the vault finds wrong with it. A name that opens nothing fails its own row
 //! and says where to go next; the other rows still answer.
 
-use confined_files::{raw_source_file_for_slug, SlugError, VaultRoot, VAULT_SOURCES_DIR};
+use confined_files::{SlugError, VAULT_SOURCES_DIR, VaultRoot, raw_source_file_for_slug};
 use serde::ser::SerializeMap;
 use serde::{Serialize, Serializer};
 use vault_document::frontmatter::{Frontmatter, Value};
 use vault_document::schema::node_uid_issue;
 use vault_document::{
-    dependency_refs, describe_body_delivery, describe_review, find_graph_references, neighbor_refs,
-    normalized_refs, relation_note_for, resolve_uid, slug_not_found_hint, suggest_similar_slugs,
-    BodyDelivery, BodyMode, Issue, LoadedDocument, LoadedVault, NamedReadError, VaultIssues,
-    VaultNames, EXCERPT_MAX_CHARS, FULL_BODY_MAX_CHARS, FULL_BODY_MAX_DOCUMENTS,
+    BodyDelivery, BodyMode, EXCERPT_MAX_CHARS, FULL_BODY_MAX_CHARS, FULL_BODY_MAX_DOCUMENTS, Issue,
+    LoadedDocument, LoadedVault, NamedReadError, VaultIssues, VaultNames, dependency_refs,
+    describe_body_delivery, describe_review, find_graph_references, neighbor_refs, normalized_refs,
+    relation_note_for, resolve_uid, slug_not_found_hint, suggest_similar_slugs,
 };
 
 use super::argument_checks::{argument, non_blank_text};

@@ -31,13 +31,34 @@ pub(crate) struct Field {
 }
 
 pub(crate) const REQUIRED_FIELDS: [Field; 7] = [
-    Field { key: "title", description: "The page name a person reads. One line, no trailing punctuation." },
-    Field { key: "created_by", description: "Who wrote it: `agent:<runtime>` (an ACP agent, e.g. `agent:claude`), `model:<name>` (a local or connected model, e.g. `model:llama3.1`), or `human`." },
-    Field { key: "compiled_at", description: "ISO-8601 timestamp of the run that produced this text." },
-    Field { key: "sources", description: "List of vault-relative paths under `sources/`. May be empty." },
-    Field { key: "source_hash", description: "Map of the same paths to the sha256 of the bytes that were read. This is what lets a page report itself stale when the file changes. May be empty." },
-    Field { key: "status", description: "`draft` until a person has read it; `reviewed` after." },
-    Field { key: "summary", description: "One sentence. What this page is about, not how it was made." },
+    Field {
+        key: "title",
+        description: "The page name a person reads. One line, no trailing punctuation.",
+    },
+    Field {
+        key: "created_by",
+        description: "Who wrote it: `agent:<runtime>` (an ACP agent, e.g. `agent:claude`), `model:<name>` (a local or connected model, e.g. `model:llama3.1`), or `human`.",
+    },
+    Field {
+        key: "compiled_at",
+        description: "ISO-8601 timestamp of the run that produced this text.",
+    },
+    Field {
+        key: "sources",
+        description: "List of vault-relative paths under `sources/`. May be empty.",
+    },
+    Field {
+        key: "source_hash",
+        description: "Map of the same paths to the sha256 of the bytes that were read. This is what lets a page report itself stale when the file changes. May be empty.",
+    },
+    Field {
+        key: "status",
+        description: "`draft` until a person has read it; `reviewed` after.",
+    },
+    Field {
+        key: "summary",
+        description: "One sentence. What this page is about, not how it was made.",
+    },
 ];
 
 /// The five level-2 sections, always all five in this order.

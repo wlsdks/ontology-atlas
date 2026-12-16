@@ -1,5 +1,8 @@
-// Frontmatter parser — kept capability-synced with src/shared/lib/vault-document/parse-frontmatter.ts.
-// Node ESM, pure JS, no gray-matter dependency.
+// Frontmatter reader and writer — kept capability-synced with
+// src/shared/lib/vault-document/parse-frontmatter.ts (the fixture matrix
+// tests/fixtures/frontmatter-cases.json pins both). Node ESM, pure JS, no
+// imports and no gray-matter dependency: the plain `node` scripts under
+// scripts/ read every vault and docs file with this module, so it stays `.mjs`.
 //
 // Supported shapes:
 //   key: value                          (scalar — string/number/boolean)
@@ -22,16 +25,6 @@ const GRAPH_ARRAY_KEYS = new Set([
   'broader',
 ]);
 const UNSAFE_OBJECT_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
-
-/** A copy that shares no memory with its file: V8 keeps a whole file alive for any slice of it. */
-export function detachText(value) {
-  if (typeof value === 'string') return JSON.parse(JSON.stringify(value));
-  if (Array.isArray(value)) return value.map(detachText);
-  if (value !== null && typeof value === 'object' && Object.getPrototypeOf(value) === Object.prototype) {
-    return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, detachText(item)]));
-  }
-  return value;
-}
 
 function assignParsedKey(target, key, value, diagnostics, line) {
   if (UNSAFE_OBJECT_KEYS.has(key)) {

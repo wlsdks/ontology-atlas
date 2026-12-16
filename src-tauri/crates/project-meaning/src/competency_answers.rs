@@ -7,17 +7,17 @@ use std::sync::LazyLock;
 
 use answer_format::whitespace::trim;
 use project_source::{
-    competency_heading_starts, competency_section_end, is_persistable_evidence_reference,
-    is_persistable_path_witness, parse_source_range_citation, OrderedJson, COMPETENCY_HEADING,
+    COMPETENCY_HEADING, OrderedJson, competency_heading_starts, competency_section_end,
+    is_persistable_evidence_reference, is_persistable_path_witness, parse_source_range_citation,
 };
 use regex::Regex;
 
 use crate::competency_markdown::{
-    is_relation_type, render_competency_markdown, AnswerRow, AnswerStatus, RelationWitness,
-    Witnesses,
+    AnswerRow, AnswerStatus, RelationWitness, Witnesses, is_relation_type,
+    render_competency_markdown,
 };
 use crate::meaning_questions::question_ids;
-use crate::stored_name_shapes::{pattern, safe_vault_slug, SLUG_MAX_UNITS};
+use crate::stored_name_shapes::{SLUG_MAX_UNITS, pattern, safe_vault_slug};
 
 const ROW_FIELDS: [&str; 8] = [
     "id",
@@ -79,13 +79,13 @@ fn keys_in_script_order(members: &indexmap::IndexMap<String, OrderedJson>) -> Ve
 
 fn evidence_problem(value: &OrderedJson) -> Option<String> {
     if let Some(text) = text_of(value) {
-        if !text.starts_with("source:") {
-            if let Some(cited) = LINE_CITE_SUFFIX.captures(text) {
-                return Some(format!(
-                    "`{text}` is a line cite; name the file `{}` (cite lines in the answer)",
-                    &cited[1]
-                ));
-            }
+        if !text.starts_with("source:")
+            && let Some(cited) = LINE_CITE_SUFFIX.captures(text)
+        {
+            return Some(format!(
+                "`{text}` is a line cite; name the file `{}` (cite lines in the answer)",
+                &cited[1]
+            ));
         }
         if is_persistable_evidence_reference(text) {
             return None;
@@ -269,10 +269,10 @@ fn texts_once(members: &indexmap::IndexMap<String, OrderedJson>, field: &str) ->
     let mut kept: Vec<String> = Vec::new();
     if let Some(OrderedJson::List(values)) = members.get(field) {
         for value in values {
-            if let Some(text) = text_of(value) {
-                if !kept.iter().any(|held| held == text) {
-                    kept.push(text.to_string());
-                }
+            if let Some(text) = text_of(value)
+                && !kept.iter().any(|held| held == text)
+            {
+                kept.push(text.to_string());
             }
         }
     }
@@ -453,7 +453,9 @@ mod tests {
             "- answers[1] is \"partial\", so `gap` must say in one line what is missing."
         ));
         assert!(refused.contains("- answers holds more than one row for scope."));
-        assert!(refused.ends_with("- answers has no row for domains, abilities, evidence, impact."));
+        assert!(
+            refused.ends_with("- answers has no row for domains, abilities, evidence, impact.")
+        );
     }
 
     #[test]
@@ -469,7 +471,9 @@ mod tests {
         .expect("refused");
         assert_eq!(
             refused.lines().nth(1),
-            Some("- answers[0].evidence[0]: `src/a.ts:L1-L9` is a line cite; name the file `src/a.ts` (cite lines in the answer).")
+            Some(
+                "- answers[0].evidence[0]: `src/a.ts:L1-L9` is a line cite; name the file `src/a.ts` (cite lines in the answer)."
+            )
         );
     }
 

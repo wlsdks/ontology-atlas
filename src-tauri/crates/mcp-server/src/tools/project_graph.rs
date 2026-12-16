@@ -5,7 +5,7 @@
 
 use std::sync::Arc;
 
-use ontology_graph::{compile, project_holdings, CompiledGraph};
+use ontology_graph::{CompiledGraph, compile, project_holdings};
 use vault_document::LoadedDocument;
 
 use crate::error::ToolError;

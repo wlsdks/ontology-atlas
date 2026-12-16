@@ -22,6 +22,7 @@ import { resolveAddressView, withHarnessView, type HarnessSearch, type HarnessVi
 import { useHarnessReport } from '@/features/harness-report';
 import { projectSlugsOfDocs } from '@/features/project-source-binding';
 import {
+  HARNESS_PANES_HOST,
   HarnessScanProgressPanel,
   HarnessSectionView,
   sectionProblemCount,
@@ -44,10 +45,10 @@ import { HarnessRebindSource } from './HarnessRebindSource';
 import { HarnessSkippedLine } from './HarnessSkippedLine';
 import { ConflictsHeaderActions } from './conflicts/ConflictsHeaderActions';
 import { HarnessConflictsView } from './conflicts/HarnessConflictsView';
-import { HarnessImproveView } from './improve/HarnessImproveView';
+import { HarnessImproveView, ImproveStatusStrip } from './improve/HarnessImproveView';
 import { ImproveFirstCheckNotice } from './improve/ImproveFirstCheckNotice';
 import { ImproveHeaderActions } from './improve/ImproveHeaderActions';
-import { HARNESS_COLUMNS, HARNESS_FRAME_CONTAINER, HARNESS_GUTTER_X, useStickyAside } from './harness-frame';
+import { HARNESS_FRAME_CONTAINER, HARNESS_GUTTER_X } from './harness-frame';
 
 /**
  * How long a read may take before the progress screen is shown: the app's anti-flash delay, the
@@ -116,7 +117,6 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
   /* A lens held across the tabs and dropped on leaving Harness; not part of the address. */
   const [filter, setFilter] = useState<ToolFilter>(null);
   const [scroller, setScroller] = useState<HTMLDivElement | null>(null);
-  useStickyAside(scroller);
   const rereadHarness = useCallback(() => {
     scroller?.focus({ preventScroll: true });
     setReloadNonce((n) => n + 1);
@@ -228,7 +228,7 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
     /* A tab set, not a radiogroup: the labels swap whole panels (APG), and specs assert no `radio` role on this route. */
     <TabBar
       ariaLabel={t('viewsAria')}
-      variant="segmented"
+      placement="toolbar"
       idPrefix="harness"
       activeKey={view}
       onSelect={(key) => {
@@ -260,16 +260,23 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
       </span>
     );
 
+  const firstNotice = showFirstNotice ? (
+    <ImproveFirstCheckNotice onRendered={reportNotice} onOpen={() => replaceSearch((previous) => withHarnessView(previous, 'improve'))} />
+  ) : null;
   const sectionBody = (tab: HarnessSectionTab) =>
     reportState.status === 'ready' && model ? (
-      <div className="architecture-result-arrive">
-        <HarnessSkippedLine skipped={reportState.report.skipped} />
+      <div className="architecture-result-arrive flex min-h-0 flex-1 flex-col">
         <HarnessSectionView
           tab={tab}
           model={model}
           report={reportState.report}
           filter={filter}
-          columnsClassName={HARNESS_COLUMNS}
+          prelude={
+            <>
+              {door ? null : firstNotice}
+              <HarnessSkippedLine skipped={reportState.report.skipped} />
+            </>
+          }
           scopes={scopes}
           scopesReading={scopesRead.state.status === 'reading'}
           onResetFilter={() => setFilter(null)}
@@ -329,12 +336,20 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
   /* An address can name Conflicts while its tab is not drawn: the panel then names itself. */
   const tabless = view === 'conflicts' && !conflicts.drawn;
   const fills = door || (section !== null && reportState.status !== 'ready');
+  /* A tab drawn as list and inspector: from 1040 its panes scroll, not the panel. */
+  /* After the first check, Improve's status is the page's live fact; before it, the tab's own first line. */
+  const barStatus =
+    view === 'improve' && !door && improveState && improveState.status.checkedAtMs !== null && improveState.status.kind !== 'unsupported'
+      ? improveState
+      : null;
+  const paned = !door && (view === 'conflicts' || (section === null && improveRoot !== null) || (section !== null && reportState.status === 'ready'));
 
   return (
     <div className={cn('flex min-h-0 flex-1 flex-col overflow-hidden', HARNESS_FRAME_CONTAINER)}>
       <PageHeaderBar
         frame="harness"
         title={t('title')}
+        meta={barStatus ? <ImproveStatusStrip state={barStatus} inBar /> : null}
         tabsTestId="harness-views"
         tabs={switcher}
         actions={
@@ -365,7 +380,8 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
       {/*
         * The panel is the `main` landmark (the skip link and sweeps wait on it). `role="tabpanel"`
         * overrides the implicit landmark role, so the landmark is outside and the tabpanel inside.
-        * The tabpanel is the page's one scroller and the sticky right columns' origin.
+        * Under 1040 the tabpanel is the page's one scroller; from 1040 a paned tab hands scrolling
+        * to its list pane and inspector (`HarnessPanes`).
         */}
       <main id="main" className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
         <div
@@ -380,10 +396,15 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
           /* The header row ends in a rule, not padding, so the body brings its own top inset; the
              unread stage centres itself in its own inset, so it takes none and fits 1040x720. */
           className={cn(
-            'min-h-0 flex-1 overflow-y-auto pb-[calc(var(--topology-mobile-bottom-tab-reserve)+var(--page-bottom-breath))] lg:pb-[var(--page-bottom-breath)] max-lg:scroll-pb-[calc(var(--topology-mobile-bottom-tab-reserve)+var(--page-bottom-breath))]',
-            HARNESS_GUTTER_X,
-            !door && 'pt-6',
-            fills && 'flex flex-col',
+            'min-h-0 flex-1 overflow-y-auto max-lg:scroll-pb-[calc(var(--topology-mobile-bottom-tab-reserve)+var(--page-bottom-breath))]',
+            paned
+              ? HARNESS_PANES_HOST
+              : [
+                  'pb-[calc(var(--topology-mobile-bottom-tab-reserve)+var(--page-bottom-breath))] lg:pb-[var(--page-bottom-breath)]',
+                  HARNESS_GUTTER_X,
+                  !door && 'pt-6',
+                  fills && 'flex flex-col',
+                ],
           )}
         >
           {door ? (
@@ -392,11 +413,11 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
             <HarnessConflictsView key={improveRoot} conflicts={conflicts} />
           ) : section === null && improveRoot !== null ? (
             <HarnessImproveView key={improveRoot} repoRoot={improveRoot} improve={improve} onNoticeRendered={reportNotice} />
+          ) : section !== null && reportState.status === 'ready' ? (
+            sectionBody(section)
           ) : section !== null ? (
             <div className={cn('flex w-full flex-col gap-5', fills && 'min-h-0 flex-1')}>
-              {showFirstNotice ? (
-                <ImproveFirstCheckNotice onRendered={reportNotice} onOpen={() => replaceSearch((previous) => withHarnessView(previous, 'improve'))} />
-              ) : null}
+              {firstNotice}
               {sectionBody(section)}
             </div>
           ) : null}

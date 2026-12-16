@@ -9,7 +9,7 @@ use crate::query::node_mask::NodeMask;
 use crate::query::node_resolution::resolve;
 use crate::query::operation_defaults::SUBGRAPH;
 use crate::query::query_error::QueryError;
-use crate::query::relation_set::{allowed, RelationSet};
+use crate::query::relation_set::{RelationSet, allowed};
 use crate::query::request::{Direction, QueryRequest};
 
 /// The cut of the neighborhood of a node that `subgraph` answers with: the first `limit` nodes, nearest first and the seed before any, and the first `limit` of the edges

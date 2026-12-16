@@ -7,9 +7,9 @@ use super::graph_walk::edge_order_key;
 use crate::compiled_graph::{CompiledGraph, EdgeId, Node, NodeId};
 use crate::query::edge_rows::DirectedEdge;
 use crate::query::node_resolution::resolve;
-use crate::query::operation_defaults::{neighbors_direction, NEIGHBORS_LIMIT};
+use crate::query::operation_defaults::{NEIGHBORS_LIMIT, neighbors_direction};
 use crate::query::query_error::QueryError;
-use crate::query::relation_set::{allowed, RelationSet};
+use crate::query::relation_set::{RelationSet, allowed};
 use crate::query::request::QueryRequest;
 
 #[derive(Serialize)]

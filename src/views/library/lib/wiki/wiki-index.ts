@@ -1,7 +1,7 @@
 import type { LibraryWikiPage, LibraryWriteUpLink } from "@/entities/docs-vault";
 import { recordedInstantMs } from "@/shared/lib/library/recorded-date";
 import type { LintFinding } from "@/features/library";
-import { wikiFindingCode } from "@/shared/lib/library/wiki-report.mjs";
+import { wikiFindingCode } from "@/shared/lib/library/wiki-report";
 
 /**
  * The Wiki column's index: groups by what a page is, "Needs a look" first

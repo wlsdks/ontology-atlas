@@ -1,13 +1,9 @@
 //! What a run means, as the judge and the sentence read it: whether a send asks first, and
 //! whether a picked block has surely run.
 
-#![allow(
-    clippy::unwrap_used,
-    clippy::panic,
-    reason = "a test fails by panicking"
-)]
+#![expect(clippy::unwrap_used, reason = "a test fails by panicking")]
 
-use automation_flow::{judge, sentence_parts, BlockId, FolderKind, Refusal, WayPart};
+use automation_flow::{BlockId, FolderKind, Refusal, WayPart, judge, sentence_parts};
 
 const ORGANIZATION: FolderKind = FolderKind::Organization;
 
@@ -30,8 +26,7 @@ fn file(blocks: &[&str], lines: &[&str], sections: &[&str]) -> String {
 const START: &str = "  - id: go\n    kind: start\n    when: by-hand\n";
 const READ: &str = "  - id: r\n    kind: read\n    what: new-sources\n";
 const ASK: &str = "  - id: ask\n    kind: ask-me\n    question: Send it?\n";
-const POST: &str =
-    "  - id: post\n    kind: connect\n    action: send\n    service: chat\n    to: general\n    text: Hello\n";
+const POST: &str = "  - id: post\n    kind: connect\n    action: send\n    service: chat\n    to: general\n    text: Hello\n";
 
 fn post_asks_first(lines: &[&str]) -> bool {
     let automation = judge(file(&[START, READ, ASK, POST], lines, &[]), ORGANIZATION).unwrap();

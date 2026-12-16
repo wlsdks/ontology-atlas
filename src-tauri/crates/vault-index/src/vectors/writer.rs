@@ -1,9 +1,9 @@
 //! Every write `plan` and `prepare` make after their first: under the folder's writer lock, on a
 //! connection opened for that write, and only into the same file the plan opened.
 
-use super::{deletion_count, stored_model, Model, META_STORE_ID};
-use crate::lifecycle::{configure, lock_writer, open_flags, read_meta, VECTORS_FILE};
+use super::{META_STORE_ID, Model, deletion_count, stored_model};
 use crate::Error;
+use crate::lifecycle::{VECTORS_FILE, configure, lock_writer, open_flags, read_meta};
 use rusqlite::{Connection, Transaction, TransactionBehavior};
 use std::io;
 use std::path::PathBuf;
@@ -47,7 +47,7 @@ impl StoreWriter {
         let _lock = match lock_writer(&self.dir) {
             Ok(lock) => lock,
             Err(error) if error.kind() == io::ErrorKind::NotFound => {
-                return Err(WriteError::Deleted)
+                return Err(WriteError::Deleted);
             }
             Err(error) => return Err(WriteError::Index(error.into())),
         };

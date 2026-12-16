@@ -6,7 +6,7 @@ import {
   type WikiProblemWhere,
   type WikiProblemWords,
 } from "@/features/library";
-import type { WikiReportRow } from "@/shared/lib/library/wiki-report.mjs";
+import type { WikiReportRow } from "@/shared/lib/library/wiki-report";
 
 /**
  * Rows in one code group naming the same page and sentence merge into one row whose door carries

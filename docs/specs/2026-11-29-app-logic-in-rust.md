@@ -601,3 +601,19 @@ composed, not declared by the WebView; reverse by keeping slice 5 out of the mer
   quote dialog ask `read_source_units`, `read_source_passage` or `read_source_outline`. The six
   TypeScript readers (43 KB, `source-units.ts` above among them), the parity contract and its
   fixture script are gone; the recorded answers stay as the crate's own test.
+- 2026-12-15: round 6, part A: the API-key agent panel's turn runs in Rust. The runner
+  (`src-tauri/src/llm/agent_turn/`) composes each provider body, sends it after its audit line,
+  runs the bundled MCP server's tools and judges citations; the panel sends the question, answers
+  the gate before each tool call by the ACP chat's write rule, and draws the runner's events
+  (`tauri-agent-turn.ts`, `src/widgets/vault-agent-panel/model/turn-events.ts`). A held write
+  stays in the app and Apply names it. The Anthropic, Gemini and local adapters, the adapter
+  index and the panel's tool executor are deleted; their recorded turns stay as the runner's
+  goldens. The loop has a second caller this spec never named: the Library's local-model Compile
+  (`compile/use-local-compile.ts`), whose own three tools are not MCP tools. So `agent-loop.ts`,
+  `providers/openai.ts`, `provider-adapter.ts`, `provider-response.ts`, `citation.ts` and
+  `next-step.ts` stay, with the four Compile modules, until part B moves Compile's turn; until
+  then criterion 7's first two clauses hold for the panel only. Criterion 7's last clause is
+  narrowed: two texts from tool replies still reach the WebView because the person reads them to
+  decide, the server's `confirm: false` preview on a held write and the error text of a failed
+  Apply. The `chat.rs` lines cited under Today are stale; the facts now sit at `chat.rs:52-63`,
+  `:207-215` (the declared scope) and `:221-226` (reserve, then send).

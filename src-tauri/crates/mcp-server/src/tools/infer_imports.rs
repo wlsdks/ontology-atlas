@@ -5,10 +5,11 @@
 use std::collections::HashSet;
 
 use source_scan::{
-    build_import_impact_focus, build_next_relation_review, choose_automatic_import_delivery,
-    reconcile_import_edges, resolve_import_review_mode, summarize_reconciliation, Delivery,
-    DeliveryRefusal, FocusDirection, FocusRequest, ImportScan, ImportScanOptions, ModeArguments,
-    Reconciliation, ReconciliationSummary, ReviewMode, DEFAULT_FOCUS_LIMIT, MAX_FOCUS_LIMIT,
+    DEFAULT_FOCUS_LIMIT, Delivery, DeliveryRefusal, FocusDirection, FocusRequest, ImportScan,
+    ImportScanOptions, MAX_FOCUS_LIMIT, ModeArguments, Reconciliation, ReconciliationSummary,
+    ReviewMode, build_import_impact_focus, build_next_relation_review,
+    choose_automatic_import_delivery, reconcile_import_edges, resolve_import_review_mode,
+    summarize_reconciliation,
 };
 
 use super::argument_checks::{
@@ -31,7 +32,7 @@ const SOURCE_FOLDER_MAX_ITEMS: usize = 50;
 const IGNORE_MAX_ITEMS: usize = 200;
 const MAX_FILES_MAX: f64 = 50_000.0;
 
-#[allow(
+#[expect(
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
     reason = "each number was checked to be a whole number between one and its maximum"

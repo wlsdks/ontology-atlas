@@ -9,7 +9,7 @@
 use std::borrow::Cow;
 use std::ops::Range;
 
-use crate::frontmatter::{read_block, Diagnostic, Frontmatter, Line, ReadEntry};
+use crate::frontmatter::{Diagnostic, Frontmatter, Line, ReadEntry, read_block};
 
 const BYTE_ORDER_MARK: char = '\u{feff}';
 

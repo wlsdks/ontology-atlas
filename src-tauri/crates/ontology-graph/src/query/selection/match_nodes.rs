@@ -20,10 +20,10 @@ fn accepts(arguments: &SelectionArguments, node: &Node) -> bool {
     {
         return false;
     }
-    if let Some(domain) = &arguments.domain {
-        if !matches!(node.domain(), Some(Value::Text(text)) if text == domain) {
-            return false;
-        }
+    if let Some(domain) = &arguments.domain
+        && !matches!(node.domain(), Some(Value::Text(text)) if text == domain)
+    {
+        return false;
     }
     arguments
         .has_incoming

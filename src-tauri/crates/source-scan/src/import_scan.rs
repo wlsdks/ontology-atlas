@@ -14,23 +14,23 @@ use answer_format::collation::compare_text;
 use confined_files::{ReadBoundary, SourceFiles};
 
 use crate::autotools_c::detect_autotools_c;
-use crate::batch_reading::{read_in_batches, Batched};
+use crate::batch_reading::{Batched, read_in_batches};
 use crate::file_reading::FileReading;
-use crate::go_imports::{scan_go_packages, GoPackageEvidence, GO_FILE_MAX_BYTES};
+use crate::go_imports::{GO_FILE_MAX_BYTES, GoPackageEvidence, scan_go_packages};
 use crate::import_coverage::ImportCoverage;
 use crate::import_edges::{ExternalImport, Findings, ImportEdge, UnresolvedImport};
 use crate::import_rollup::EdgeStats;
-use crate::jvm_resolution::{place_jvm_imports, JvmSource};
+use crate::jvm_resolution::{JvmSource, place_jvm_imports};
 use crate::module_grouping::module_of;
-use crate::path_facts::{join_below, PathFacts};
-use crate::python_resolution::{discover_root_packages, PythonResolver};
-use crate::rust_resolution::{read_root_package_name, RustResolver};
+use crate::path_facts::{PathFacts, join_below};
+use crate::python_resolution::{PythonResolver, discover_root_packages};
+use crate::rust_resolution::{RustResolver, read_root_package_name};
 use crate::script_resolution::ScriptResolver;
 use crate::source_language::extension_of_file;
-use crate::source_walk::{is_scanned_extension, list_source_files, IgnoredNames, RUST_EXTENSION};
+use crate::source_walk::{IgnoredNames, RUST_EXTENSION, is_scanned_extension, list_source_files};
 use crate::tsconfig_aliases::read_tsconfig_aliases;
 use crate::workspace_packages::{
-    discover_workspace_packages, WorkspaceDiscovery, WorkspacePackage,
+    WorkspaceDiscovery, WorkspacePackage, discover_workspace_packages,
 };
 
 /// The most a script, Python or JVM file may weigh and still be read.

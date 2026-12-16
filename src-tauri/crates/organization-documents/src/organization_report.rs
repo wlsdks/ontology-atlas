@@ -22,14 +22,14 @@ use serde::Serialize;
 
 use crate::document_judgement::{Claim, MeasureClaim};
 use crate::folder_read::FolderRead;
-use crate::folder_reading::{only_answer, DocumentReference, Reading, PROMISED_BY};
+use crate::folder_reading::{DocumentReference, PROMISED_BY, Reading, only_answer};
 use crate::measures::{
-    organization_measures, MeasureCaution, MeasureValue, MeasureVerdictKind, OrganizationMeasure,
-    TargetBound,
+    MeasureCaution, MeasureValue, MeasureVerdictKind, OrganizationMeasure, TargetBound,
+    organization_measures,
 };
-use crate::organization_chart::{days_between, held_by_no_one, missing_holder, Hold, HoldingType};
-use crate::overview::{relations, OverviewAnswer, OverviewRelation};
-use crate::shape::{self, fact_name, fact_name_key, DocumentType, FACT, STANCES};
+use crate::organization_chart::{Hold, HoldingType, days_between, held_by_no_one, missing_holder};
+use crate::overview::{OverviewAnswer, OverviewRelation, relations};
+use crate::shape::{self, DocumentType, FACT, STANCES, fact_name, fact_name_key};
 use crate::signals::Retired;
 
 const WANTED_BY: &str = "wanted_by";
@@ -377,16 +377,15 @@ fn measure_line(
             &reading.when,
             &reading.source,
             &reading.quote,
-        ) {
-            if !cited.iter().any(|held| std::ptr::eq(*held, claim)) {
-                cited.push(claim);
-            }
-        }
-    }
-    if let Some(target) = &measure.target {
-        if let Some(claim) = claim_of(claims, true, &target.when, &target.source, &target.quote) {
+        ) && !cited.iter().any(|held| std::ptr::eq(*held, claim))
+        {
             cited.push(claim);
         }
+    }
+    if let Some(target) = &measure.target
+        && let Some(claim) = claim_of(claims, true, &target.when, &target.source, &target.quote)
+    {
+        cited.push(claim);
     }
     let key = fact_name_key(&measure.name);
     let spoken_quotes: Vec<&str> = claims
@@ -1144,8 +1143,8 @@ mod tests {
     }
 
     #[test]
-    fn a_stance_known_only_secondhand_is_left_out_of_the_pull_and_counted_and_a_firsthand_one_is_in(
-    ) {
+    fn a_stance_known_only_secondhand_is_left_out_of_the_pull_and_counted_and_a_firsthand_one_is_in()
+     {
         let pull = |wanted: String| {
             report(vec![
                 document(
@@ -1178,8 +1177,8 @@ mod tests {
     }
 
     #[test]
-    fn a_stance_on_a_written_claim_is_named_and_one_only_spoken_is_counted_and_named_nowhere_in_the_pull(
-    ) {
+    fn a_stance_on_a_written_claim_is_named_and_one_only_spoken_is_counted_and_named_nowhere_in_the_pull()
+     {
         let found = report(vec![
             document(
                 "organization/goals/fast",
@@ -1299,8 +1298,8 @@ mod tests {
     }
 
     #[test]
-    fn a_written_claims_file_name_is_withheld_when_a_spoken_claim_cites_the_same_file_in_any_spelling(
-    ) {
+    fn a_written_claims_file_name_is_withheld_when_a_spoken_claim_cites_the_same_file_in_any_spelling()
+     {
         let hallway = "sources/2026-11-14-hallway-with-the-clerk.md";
         for spoken_file in [
             hallway,
@@ -1487,8 +1486,8 @@ mod tests {
     }
 
     #[test]
-    fn paper_and_practice_take_out_of_date_paper_and_written_against_spoken_and_the_rest_has_more_than_one_answer(
-    ) {
+    fn paper_and_practice_take_out_of_date_paper_and_written_against_spoken_and_the_rest_has_more_than_one_answer()
+     {
         let found = report(vec![
             document(
                 THRESHOLD,
@@ -1849,8 +1848,8 @@ mod tests {
     }
 
     #[test]
-    fn findings_keep_the_folders_order_then_the_relations_and_sides_go_standing_first_then_by_answer(
-    ) {
+    fn findings_keep_the_folders_order_then_the_relations_and_sides_go_standing_first_then_by_answer()
+     {
         let found = report(vec![
             document(
                 THRESHOLD,
@@ -1901,7 +1900,9 @@ mod tests {
                         .to_string()
                 }
             };
-            format!("  - says: fact\n    name: \"{name}\"\n    value: \"{value}\"\n    {basis}\n    quote: \"{quote}\"\n")
+            format!(
+                "  - says: fact\n    name: \"{name}\"\n    value: \"{value}\"\n    {basis}\n    quote: \"{quote}\"\n"
+            )
         };
         let pair = |name: &str, spoken_quote: &str, written_quote: &str| {
             vec![
@@ -1956,9 +1957,11 @@ mod tests {
         ] {
             assert!(!serialized.contains(withheld), "{withheld}");
         }
-        assert!(found
-            .not_known
-            .iter()
-            .all(|missing| fact_name(&missing.says).is_none() && missing.says != FACT));
+        assert!(
+            found
+                .not_known
+                .iter()
+                .all(|missing| fact_name(&missing.says).is_none() && missing.says != FACT)
+        );
     }
 }

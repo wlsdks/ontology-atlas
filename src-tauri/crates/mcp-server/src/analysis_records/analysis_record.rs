@@ -6,8 +6,8 @@
 use std::collections::HashSet;
 
 use super::field_checks::{
-    digest, field, fields, list, nullable_text, object, one_of, strings, text, timestamp, uuid,
-    Row, LIST_MAX, TEXT_MAX,
+    LIST_MAX, Row, TEXT_MAX, digest, field, fields, list, nullable_text, object, one_of, strings,
+    text, timestamp, uuid,
 };
 use super::record_fault::RecordFault;
 use super::record_value::RecordValue;

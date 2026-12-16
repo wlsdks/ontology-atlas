@@ -1,7 +1,7 @@
 //! `validate_vault` when the repository root is not on disk says so once and does not list every
 //! cited path as drift; with a root that exists, a path that is gone is still a drift row.
 
-#![allow(
+#![expect(
     clippy::disallowed_methods,
     clippy::disallowed_types,
     clippy::indexing_slicing,
@@ -91,8 +91,9 @@ fn a_vault_outside_any_repository_is_not_measured_against_the_one_the_server_sta
     let answer = answer_to(2);
 
     assert_eq!(answer["pathDrift"]["checked"], false);
-    assert!(answer["pathDrift"]["hint"].as_str().is_some_and(|hint| hint
-        .starts_with("Source paths were NOT checked. This vault is not inside a git repository")));
+    assert!(answer["pathDrift"]["hint"].as_str().is_some_and(|hint| {
+        hint.starts_with("Source paths were NOT checked. This vault is not inside a git repository")
+    }));
     assert_eq!(answer["evidenceDrift"]["checked"], false);
     assert!(answer.get("coverage").is_none());
 }
