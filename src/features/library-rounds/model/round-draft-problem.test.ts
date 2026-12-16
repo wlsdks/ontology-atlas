@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { WIKI_PAGE_TEMPLATE } from '@/shared/lib/library/wiki-page-schema';
 
-import { roundDraftProblem } from './round-draft-problem';
+import { declaresKind, roundDraftProblem } from './round-draft-problem';
 
 const DRAFT = WIKI_PAGE_TEMPLATE.replace(/sources\/<file>/g, 'sources/plan.pdf');
 const withLine = (line: string) => DRAFT.replace('status: draft\n', `status: draft\n${line}\n`);
@@ -23,6 +23,20 @@ describe('what reads as a round draft', () => {
     expect(roundDraftProblem(withLine('Status: reviewed'))).toEqual({ reason: 'duplicate-key', key: 'status' });
     expect(roundDraftProblem(withLine('describes: [capabilities/checkout]'))).toEqual({ reason: 'forbidden-key', key: 'describes' });
     expect(roundDraftProblem(withLine('kind: capability'))).toEqual({ reason: 'forbidden-key', key: 'kind' });
+  });
+
+  it('reads a quoted key as the readers unquote it', () => {
+    expect(roundDraftProblem('---\ntitle: P\nstatus: draft\n"kind": capability\n---\n')).toEqual({ reason: 'forbidden-key', key: 'kind' });
+    expect(roundDraftProblem(withLine("'kind' : capability"))).toEqual({ reason: 'forbidden-key', key: 'kind' });
+    expect(roundDraftProblem(withLine('"Kind": capability'))).toEqual({ reason: 'forbidden-key', key: 'kind' });
+    expect(roundDraftProblem(withLine("'status': reviewed"))).toEqual({ reason: 'duplicate-key', key: 'status' });
+    expect(declaresKind('---\n"kind": capability\n---\n')).toBe(true);
+  });
+
+  it('reads every line the Rust reader reads, which a line opening with --- does not close', () => {
+    expect(roundDraftProblem(withLine('----\nkind: capability'))).toEqual({ reason: 'forbidden-key', key: 'kind' });
+    expect(declaresKind('---\ntitle: P\n---x\nkind: capability\n---\n')).toBe(true);
+    expect(declaresKind('---\ntitle: P\n---x\n')).toBe(false);
   });
 
   it('carries the links to concepts it found unchanged, and refuses one it adds, changes or drops', () => {
