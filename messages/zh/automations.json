@@ -277,6 +277,10 @@
       "markAccurate": {
         "name": "标记仍然准确的概念",
         "hint": "在智能体认为准确的每个概念中记录 evidence_checked，并提交这些文档。"
+      },
+      "checkMap": {
+        "name": "按固定规则检查地图",
+        "hint": "不用智能体，也不用 AI。逐个概念与你的文件和 Git 对照。"
       }
     },
     "invalid": {
@@ -289,13 +293,36 @@
       "checkSourcesDraft": "Atlas 打开期间 {cadence}，Atlas 将每个 Wiki 页面与其引用的来源对照。来源有变化时，智能体运行一次，把更新后的页面写成草稿。从不改动本体。",
       "importDraft": "Atlas 打开期间 {cadence}，智能体读取 {service}，每次最多把 {limit, plural, other {# 个}} 新增或变化的文档复制到 sources/，再据此把 Wiki 页面写成草稿。从不改动本体。",
       "reviewOntology": "Atlas 打开期间 {cadence}，智能体读取本体及其代码，并在运行历史中提出一项小改进。不改动任何文件；提议由你在地图上自行应用。",
-      "recheckMark": "Atlas 打开期间 {cadence}，智能体最多重读 {limit, plural, other {# 个}} 代码在文档之后发生变化的概念。对仍然准确的概念，Atlas 记录 evidence_checked，并在当前检出的分支上提交这些文档，从不推送。在运行历史中按一次即可撤销此次运行。"
+      "recheckMark": "Atlas 打开期间 {cadence}，智能体最多重读 {limit, plural, other {# 个}} 代码在文档之后发生变化的概念。对仍然准确的概念，Atlas 记录 evidence_checked，并在当前检出的分支上提交这些文档，从不推送。在运行历史中按一次即可撤销此次运行。",
+      "checkMapReview": "Atlas 打开期间 {cadence}，按固定规则把每个概念与你的文件和 Git 对照，并把新发现的内容列在“变更”的“需要复查”中。不运行智能体，也不运行 AI，没有任何内容离开这台电脑。不改动任何文档。"
     },
     "noAgent": "这台电脑上没有可用的编码智能体。你仍可保存此自动化；在智能体中登录之前，运行会暂停。",
     "running": "正在运行。你保存的更改从下一次运行开始生效。",
     "lastFailed": "上一次运行失败。原因见运行历史。",
     "kindChanges": "这会改变自动化要做的事。保存即在这台电脑上允许它。",
     "otherServices": "同时读取"
+  },
+  "mapCheck": {
+    "defaultName": "每晚检查地图",
+    "outcome": "已检查",
+    "summary": "已对照 {checked, number} 个概念：需要复查 {listed, number} 项，其中新出现 {fresh, number} 项。",
+    "nothingNew": "已对照 {checked, number} 个概念。上次检查之后没有新出现的内容，仍有 {listed, number} 项需要复查。",
+    "nothingFound": "已对照 {checked, number} 个概念。没有需要复查的内容。",
+    "notDated": "有 {count, number} 个概念无法确定日期，所以没有对照。",
+    "noCode": "这个文件夹没有连接代码，所以 Atlas 只对照了每个领域的说明和它的概念列表。",
+    "noGit": "这个文件夹不在 Git 仓库里，所以什么都无法对照。",
+    "otherBranch": "上次检查是在 {branch} 分支上进行的，所以“新出现”是那个分支与当前分支对照的结果。",
+    "tooMany": "发现的内容超过 {limit, number} 项，所以 Atlas 只统计了数量，没有标出哪些是新出现的。",
+    "openChanges": "打开“变更”",
+    "waiting": "正在等待开始：这台电脑现在很忙。空闲后开始检查。",
+    "working": "正在检查地图。通常一分钟内结束。你可以继续工作。",
+    "stopped": "在完成前已停止，所以这次检查不计入。没有文档被更改，上一次完成的检查结果保持不变。",
+    "overTime": "过了 {minutes, number} 分钟仍未完成，已停止，这次检查不计入。没有文档被更改。要重试请按“立即运行”。",
+    "failed": {
+      "folder": "无法读取文件夹，所以什么都没有检查。请确认文件夹仍在 Atlas 打开它的位置，然后按“立即运行”。",
+      "git": "Git 没有响应（{detail}），所以什么都没有对照，这次检查不计入。请打开 Git 查看它报告的情况，然后按“立即运行”。",
+      "record": "无法把结果保存到 {file}，所以这次检查不计入。请确认文件夹可以写入，然后按“立即运行”。"
+    }
   },
   "organization": {
     "purpose": "自动化替你完成这个文件夹里的一项工作：有事情触发它，它读取记录，并留下一份草稿或一条消息供你确认。",
