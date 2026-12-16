@@ -495,9 +495,9 @@ fn a_write_under_read_only_mode_is_refused_before_its_arguments_are_read() {
     assert_eq!(
         run.lines,
         [concat!(
-            r#"{"result":{"content":[{"type":"text","text":"Error: Tool \"add_concepts\" is unavailable: server is in read-only mode (OATLAS_READ_ONLY). Only read tools are exposed."}],"#,
-            r#""structuredContent":{"ok":false,"errorCode":"tool_error","#,
-            r#""error":"Tool \"add_concepts\" is unavailable: server is in read-only mode (OATLAS_READ_ONLY). Only read tools are exposed."},"isError":true},"jsonrpc":"2.0","id":2}"#
+            r#"{"result":{"content":[{"type":"text","text":"Error: add_concepts changes files, and this server runs read-only (OATLAS_READ_ONLY). Nothing was written. Read tools still answer."}],"#,
+            r#""structuredContent":{"ok":false,"errorCode":"read_only","#,
+            r#""error":"add_concepts changes files, and this server runs read-only (OATLAS_READ_ONLY). Nothing was written. Read tools still answer."},"isError":true},"jsonrpc":"2.0","id":2}"#
         )]
     );
 }

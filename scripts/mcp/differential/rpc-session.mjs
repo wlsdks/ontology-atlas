@@ -1,8 +1,9 @@
 // One MCP server process driven through one corpus case: newline-delimited JSON over stdio, each
 // step answered before the next is sent, so a request can name a file time the previous one wrote.
 import { execFileSync, spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import {
-  chmodSync, mkdirSync, readdirSync, rmSync, statSync, symlinkSync, truncateSync, writeFileSync,
+  chmodSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, truncateSync, writeFileSync,
 } from 'node:fs';
 import path from 'node:path';
 
@@ -16,9 +17,20 @@ const DEFAULT_STEP_TIMEOUT_MS = 90_000;
 const EXIT_GRACE_MS = 30_000;
 const SNAPSHOT_FD = 198;
 
+function revisionOfFile(file) {
+  try {
+    return createHash('sha256').update(readFileSync(file)).digest('hex').slice(0, 16);
+  } catch {
+    return '0'.repeat(16);
+  }
+}
+
 /**
- * Replaces `$VAULT` and `$PARENT` inside strings and three whole-string forms:
+ * Replaces `$VAULT` and `$PARENT` inside strings and four whole-string forms:
  *   `$MTIME(<path inside the vault>)`  that file's modification time when the step is sent;
+ *   `$REVISION(<path inside the vault>)`  the revision of its bytes when the step is sent: the first
+ *                                      16 hexadecimal digits of their SHA-256, or 16 zeros when no
+ *                                      file can be read there;
  *   `$ANSWER(<request id>, <path>)`    a number or string out of the answer already received for
  *                                      that request, so a client that echoes what the server told
  *                                      it (`result.structuredContent.mtime`) is what gets tested;
@@ -38,6 +50,8 @@ export function resolveTokens(value, context) {
     }
     const whole = /^\$MTIME\((.+)\)$/.exec(value);
     if (whole) return statSync(path.join(vaultPath, whole[1])).mtimeMs;
+    const revision = /^\$REVISION\((.+)\)$/s.exec(value);
+    if (revision) return revisionOfFile(path.join(vaultPath, revision[1]));
     const answer = /^\$ANSWER\(\s*([^,]+?)\s*,\s*(.+?)\s*\)$/.exec(value);
     if (answer) {
       const raw = answerFor?.(JSON.parse(answer[1]));

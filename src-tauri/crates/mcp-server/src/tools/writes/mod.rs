@@ -18,7 +18,6 @@ mod object_checks;
 mod patch_batch;
 mod patch_concept;
 mod patch_document;
-mod plain_refusal;
 mod project_source_selection;
 mod referrer_rewrites;
 mod relation_notes;
@@ -26,10 +25,12 @@ mod relation_types;
 mod remove_relation;
 mod rename_concept;
 mod sent_setting;
+mod size_caps;
 mod slug_refusal;
 mod vault_view;
 mod write_aftermath;
 mod write_gates;
+mod write_guard;
 
 pub use absorb_document::call as absorb_document;
 pub use add_concepts::{call as add_concepts, call_one as add_concept};
@@ -43,3 +44,38 @@ pub use patch_concept::call as patch_concept;
 pub use project_source_selection::connect_consent_root;
 pub use remove_relation::call as remove_relation;
 pub use rename_concept::call as rename_concept;
+
+use crate::arguments::Arguments;
+use crate::error::ToolError;
+use crate::write_checkpoint::UnaskedVault;
+use crate::write_tool::WriteTool;
+
+/// The refusal of a write that replaces text on disk and names no version it read, made before the
+/// consent card so that no person approves a call that cannot run. The handler makes the same check
+/// on the file it finds after the answer. A relation row of a batch is refused on its own, after the
+/// question its call is asked as a whole.
+pub fn missing_guard(
+    tool: WriteTool,
+    vault: &UnaskedVault<'_>,
+    arguments: &Arguments,
+) -> Option<ToolError> {
+    match tool {
+        WriteTool::PatchConcept => patch_concept::missing_guard(vault, arguments),
+        WriteTool::DeleteConcept => delete_concept::missing_guard(vault, arguments),
+        WriteTool::MergeConcepts => merge_concepts::missing_guard(vault, arguments),
+        WriteTool::RenameConcept => rename_concept::missing_guard(vault, arguments),
+        WriteTool::FinalizeProjectMeaning => {
+            finalize_project_meaning::missing_guard(vault, arguments)
+        }
+        WriteTool::RemoveRelation => remove_relation::missing_guard(vault, arguments),
+        WriteTool::AddConcept
+        | WriteTool::AddConcepts
+        | WriteTool::AddRelation
+        | WriteTool::AddRelations
+        | WriteTool::AbsorbDocument
+        | WriteTool::ConnectProjectSource
+        | WriteTool::DisconnectProjectSource => None,
+        #[cfg(feature = "test-hooks")]
+        WriteTool::TestWrite => None,
+    }
+}

@@ -463,11 +463,11 @@ Semantics a conformant implementation MUST keep:
 
 To change `broader` on an existing node with the current MCP surface:
 
-1. `get_concepts({slugs:[slug]})` and capture the row's `mtime` and complete
+1. `get_concepts({slugs:[slug], body:"full"})` and capture the row's `revision` and complete
    current `frontmatter.broader` array;
 2. apply the intended add/remove to that complete array locally;
 3. call `patch_concept({slug, frontmatter:{broader:[...complete post-change
-   set...]}, expected_mtime:<captured>})`;
+   set...]}, expected_revision:<captured>})`;
 4. call `validate_vault({})` and inspect the compiled/UI edge.
 
 Do not call `add_relations` with `type:"is_a"` or

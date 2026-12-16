@@ -75,6 +75,11 @@ pub struct Approval {
     pub absorbed_place: Option<AbsorbedPlace>,
 }
 
+/// Whether a person is asked before this call writes: the vault asks, and the call is no preview.
+pub fn asks_for(context: &CallContext<'_>, arguments: &Arguments) -> bool {
+    context.config().modes.write_consent && !arguments.asks_for_preview()
+}
+
 /// Asks a person, if this vault asks, whether `tool` may do what `arguments` say. `Ok(Some)` is a
 /// person's yes, `Ok(None)` a vault or a call that does not ask; every other end is a refusal that
 /// wrote nothing.
@@ -92,10 +97,7 @@ fn ask_within(
     arguments: &Arguments,
     window: Duration,
 ) -> Result<Option<Approval>, ToolError> {
-    if !context.config().modes.write_consent {
-        return Ok(None);
-    }
-    if arguments.asks_for_preview() {
+    if !asks_for(context, arguments) {
         return Ok(None);
     }
     if !context.can_ask_client() {

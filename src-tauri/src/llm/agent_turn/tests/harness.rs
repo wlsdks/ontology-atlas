@@ -375,12 +375,12 @@ impl Recorded {
     /// `(body, declared scope)` of each send the TypeScript loop made, with the descriptions the
     /// surface has rewritten since (`as_sent_now`), so `promptChars` counts the body sent.
     pub(super) fn sends(&self) -> Vec<(String, Value)> {
-        let described = departures().descriptions;
+        let surface_departures = departures().surface;
         self.list(&["sends"])
             .iter()
             .map(|send| {
                 let recorded = text(send, "body");
-                let body = as_sent_now(&recorded, &described);
+                let body = as_sent_now(&recorded, &surface_departures);
                 let scope = ordered_json::to_text(send.get("scope").unwrap());
                 let mut scope: Value = serde_json::from_str(&scope).unwrap();
                 if let Some(chars) = scope["promptChars"].as_u64() {

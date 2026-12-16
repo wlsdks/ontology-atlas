@@ -1,8 +1,8 @@
 //! The goldens the TypeScript loop recorded (`goldens/typescript/`), read in their own key order,
 //! and the cases where the Rust runner departs from them on purpose (`goldens/rust-departures.json`).
 //! A listed case is held to its departure, every other case to the TypeScript golden. A tool's
-//! description the MCP surface rewrote is one departure for every recording: the runner is given
-//! the recorded description back, so every body and count is held to the golden unchanged.
+//! description or schema the MCP surface rewrote is one departure for every recording: the runner
+//! is given the recorded text back, so every body and count is held to the golden unchanged.
 
 use std::path::{Path, PathBuf};
 
@@ -79,10 +79,11 @@ pub(super) struct Departure {
     pub changes: Vec<Json>,
 }
 
-/// For one tool, a description in its entry (its own, or an argument's) as recorded and as the
-/// MCP surface now writes it.
+/// For one tool, a piece of its entry as recorded and as the MCP surface now writes it, both as
+/// the JSON text a body holds: a whole description (its own, or an argument's), or a fragment of
+/// its argument schema.
 #[derive(Debug, Clone)]
-pub(super) struct DescriptionDeparture {
+pub(super) struct SurfaceDeparture {
     pub tool: String,
     pub reason: String,
     pub from: String,
@@ -92,7 +93,7 @@ pub(super) struct DescriptionDeparture {
 #[derive(Debug, Clone, Default)]
 pub(super) struct Departures {
     pub cases: Vec<Departure>,
-    pub descriptions: Vec<DescriptionDeparture>,
+    pub surface: Vec<SurfaceDeparture>,
 }
 
 pub(super) fn parse_departures(file: &Json) -> Departures {
@@ -109,14 +110,20 @@ pub(super) fn parse_departures(file: &Json) -> Departures {
             .unwrap_or_default()
             .to_string()
     };
-    let descriptions = entries("toolDescriptions")
+    let surface_departure = |entry: &Json, json_text: fn(&str) -> String| SurfaceDeparture {
+        tool: text(entry, "tool"),
+        reason: reason(entry),
+        from: json_text(&text(entry, "from")),
+        to: json_text(&text(entry, "to")),
+    };
+    let surface = entries("toolDescriptions")
         .iter()
-        .map(|entry| DescriptionDeparture {
-            tool: text(entry, "tool"),
-            reason: reason(entry),
-            from: text(entry, "from"),
-            to: text(entry, "to"),
-        })
+        .map(|entry| surface_departure(entry, quoted))
+        .chain(
+            entries("toolSchemas")
+                .iter()
+                .map(|entry| surface_departure(entry, str::to_string)),
+        )
         .collect();
     let cases = entries("departures")
         .iter()
@@ -131,10 +138,7 @@ pub(super) fn parse_departures(file: &Json) -> Departures {
                 .to_vec(),
         })
         .collect();
-    Departures {
-        cases,
-        descriptions,
-    }
+    Departures { cases, surface }
 }
 
 pub(super) fn departures() -> Departures {
@@ -149,12 +153,11 @@ fn quoted(text: &str) -> String {
     ordered_json::to_text(&Json::str(text))
 }
 
-/// `body` with the description `from` written as `to` inside each entry of the departure's tool, both
-/// as JSON strings. Every adapter writes an entry as `"name":<tool>,"description":` and the next
-/// entry starts at the next `"name":"`. O(length of `body`).
-fn swap_description(body: &str, departure: &DescriptionDeparture) -> String {
+/// `body` with `from` written as `to` inside each entry of the departure's tool. Every adapter
+/// writes an entry as `"name":<tool>,"description":` and the next entry starts at the next
+/// `"name":"`. O(length of `body`).
+fn swap_surface_text(body: &str, departure: &SurfaceDeparture) -> String {
     let entry_start = format!("\"name\":{},\"description\":", quoted(&departure.tool));
-    let (from, to) = (quoted(&departure.from), quoted(&departure.to));
     let mut swapped = String::with_capacity(body.len());
     let mut rest = body;
     while let Some(start) = rest.find(&entry_start) {
@@ -163,69 +166,63 @@ fn swap_description(body: &str, departure: &DescriptionDeparture) -> String {
             .find("\"name\":\"")
             .map_or(rest.len(), |next| after_start + next);
         swapped.push_str(&rest[..start]);
-        swapped.push_str(&rest[start..end].replace(&from, &to));
+        swapped.push_str(&rest[start..end].replace(&departure.from, &departure.to));
         rest = &rest[end..];
     }
     swapped.push_str(rest);
     swapped
 }
 
-/// A recorded request body as the surface now writes it: each description departure's `from` in
+/// A recorded request body as the surface now writes it: each surface departure's `from` in
 /// its tool's entry written as `to`.
-pub(super) fn as_sent_now(body: &str, departures: &[DescriptionDeparture]) -> String {
+pub(super) fn as_sent_now(body: &str, departures: &[SurfaceDeparture]) -> String {
     departures.iter().fold(body.to_string(), |body, departure| {
-        swap_description(&body, departure)
+        swap_surface_text(&body, departure)
     })
 }
 
-/// Whether a string in `value` holds the departure's recorded description in its tool's entry.
-fn records_description(value: &Json, departure: &DescriptionDeparture) -> bool {
+/// Whether a string in `value` holds the departure's recorded text in its tool's entry.
+fn records_surface_text(value: &Json, departure: &SurfaceDeparture) -> bool {
     match value {
-        Json::String(text) => swap_description(text, departure) != *text,
+        Json::String(text) => swap_surface_text(text, departure) != *text,
         Json::Array(items) => items
             .iter()
-            .any(|item| records_description(item, departure)),
+            .any(|item| records_surface_text(item, departure)),
         Json::Object(entries) => entries
             .iter()
-            .any(|(_, item)| records_description(item, departure)),
+            .any(|(_, item)| records_surface_text(item, departure)),
         Json::Null | Json::Bool(_) | Json::Number(_) => false,
     }
 }
 
-/// Writes `from` for each string of `value` that is exactly `to`; gives how many.
-fn put_back(value: &mut Json, to: &str, from: &str) -> usize {
-    match value {
-        Json::String(text) if text == to => {
-            *text = from.to_string();
-            1
-        }
-        Json::Array(items) => items.iter_mut().map(|item| put_back(item, to, from)).sum(),
-        Json::Object(entries) => entries
-            .iter_mut()
-            .map(|(_, item)| put_back(item, to, from))
-            .sum(),
-        _ => 0,
-    }
-}
-
-/// `tool` as the goldens recorded it: each description a departure names for it, which the surface
-/// now writes as `to`, put back as the recorded `from`. Refused when the tool no longer says `to`
-/// exactly once, so a departure cannot outlive the description it states.
+/// `tool` as the goldens recorded it: each piece a departure names for it, which the surface now
+/// writes as `to`, put back as the recorded `from`. Refused when the tool no longer says `to`
+/// exactly once, so a departure cannot outlive the text it states.
 pub(super) fn as_recorded(
     mut tool: AgentTool,
-    departures: &[DescriptionDeparture],
+    departures: &[SurfaceDeparture],
 ) -> Result<AgentTool, String> {
     for departure in departures.iter().filter(|d| d.tool == tool.name) {
-        let mut found = put_back(&mut tool.parameters, &departure.to, &departure.from);
-        if tool.description == departure.to {
-            tool.description = departure.from.clone();
-            found += 1;
-        }
+        let parameters = ordered_json::to_text(&tool.parameters);
+        let description = quoted(&tool.description);
+        let in_description = usize::from(description == departure.to);
+        let found = parameters.matches(&departure.to).count() + in_description;
         if found != 1 {
             return Err(format!(
                 "{} says the departure's `to` {found} times, not once: {:?}",
                 tool.name, departure.to
             ));
+        }
+        if in_description == 1 {
+            tool.description = ordered_json::parse(&departure.from)
+                .as_ref()
+                .and_then(Json::as_str)
+                .ok_or_else(|| format!("{}: `from` is no description", tool.name))?
+                .to_string();
+        } else {
+            let recorded = parameters.replacen(&departure.to, &departure.from, 1);
+            tool.parameters = ordered_json::parse(&recorded)
+                .ok_or_else(|| format!("{}: `from` leaves no JSON", tool.name))?;
         }
     }
     Ok(tool)
@@ -322,21 +319,21 @@ pub(super) fn apply_departures(
 }
 
 /// Each departure names a case that exists, every change lands, and the case it describes
-/// differs from the TypeScript golden; each description departure changes a recorded description.
+/// differs from the TypeScript golden; each surface departure changes a recorded tool entry.
 pub(super) fn check_departures(all: &Departures, goldens: &dyn Fn(&str) -> Json) -> Vec<String> {
     let mut problems = Vec::new();
-    for departure in &all.descriptions {
-        let name = format!("{} description", departure.tool);
+    for departure in &all.surface {
+        let name = format!("{} surface text", departure.tool);
         if departure.reason.trim().is_empty() {
             problems.push(format!("{name}: no reason"));
         }
         let recorded = GOLDEN_FILES.iter().any(|file| {
             cases(&goldens(file))
                 .iter()
-                .any(|case| records_description(case, departure))
+                .any(|case| records_surface_text(case, departure))
         });
         if !recorded {
-            problems.push(format!("{name}: names no recorded description"));
+            problems.push(format!("{name}: names no recorded text"));
         }
         if departure.from == departure.to {
             problems.push(format!("{name}: changes nothing"));
@@ -472,28 +469,31 @@ fn a_departure_naming_no_recorded_case_is_refused() {
         ],"toolDescriptions":[
             {"tool":"get_concepts","reason":"r","from":"never recorded","to":"x"},
             {"tool":"no_such_tool","from":"never recorded","to":"x"}
+        ],"toolSchemas":[
+            {"tool":"add_concepts","reason":"r","from":"\"minLength\":99","to":"\"minLength\":1"}
         ]}"#,
     )
     .unwrap();
     let problems = check_departures(&parse_departures(&planted), &golden);
-    assert_eq!(problems.len(), 8, "{problems:#?}");
-    assert!(problems[0].contains("get_concepts description: names no recorded description"));
-    assert!(problems[1].contains("no_such_tool description: no reason"));
-    assert!(problems[2].contains("no_such_tool description: names no recorded description"));
-    assert!(problems[3].contains("has no case no-such-case"));
-    assert!(problems[4].contains("no key nowhere"));
-    assert!(problems[5].contains("changes nothing"));
-    assert!(problems[6].contains("no such golden file"));
-    assert!(problems[7].contains("no reason"));
+    assert_eq!(problems.len(), 9, "{problems:#?}");
+    assert!(problems[0].contains("get_concepts surface text: names no recorded text"));
+    assert!(problems[1].contains("no_such_tool surface text: no reason"));
+    assert!(problems[2].contains("no_such_tool surface text: names no recorded text"));
+    assert!(problems[3].contains("add_concepts surface text: names no recorded text"));
+    assert!(problems[4].contains("has no case no-such-case"));
+    assert!(problems[5].contains("no key nowhere"));
+    assert!(problems[6].contains("changes nothing"));
+    assert!(problems[7].contains("no such golden file"));
+    assert!(problems[8].contains("no reason"));
 }
 
 #[test]
-fn a_tool_is_given_back_only_the_description_a_departure_states() {
-    let departure = |to: &str| DescriptionDeparture {
+fn a_tool_is_given_back_only_the_text_a_departure_states() {
+    let departure = |to: &str| SurfaceDeparture {
         tool: "read".to_string(),
         reason: "r".to_string(),
-        from: "Reads one.".to_string(),
-        to: to.to_string(),
+        from: quoted("Reads one."),
+        to: quoted(to),
     };
     let tool = |description: &str, argument: &str| AgentTool {
         name: "read".to_string(),
@@ -514,4 +514,22 @@ fn a_tool_is_given_back_only_the_description_a_departure_states() {
     assert_eq!(argument, tool("Reads.", "Reads one."));
     assert!(as_recorded(tool("Reads three.", "A slug."), &[departure("Reads two.")]).is_err());
     assert!(as_recorded(tool("Reads two.", "Reads two."), &[departure("Reads two.")]).is_err());
+    let schema = |to: &str| SurfaceDeparture {
+        from: r#""slug":{"#.to_string(),
+        to: to.to_string(),
+        ..departure("")
+    };
+    let capped = Json::object(vec![
+        ("maxLength", number(9)),
+        ("type", Json::str("string")),
+    ]);
+    let plain = Json::object(vec![("type", Json::str("string"))]);
+    let with_slug = |slug: Json| AgentTool {
+        parameters: Json::object(vec![("slug", slug)]),
+        ..tool("Reads.", "")
+    };
+    let states = schema(r#""slug":{"maxLength":9,"#);
+    let given_back = as_recorded(with_slug(capped.clone()), &[states]).unwrap();
+    assert_eq!(given_back, with_slug(plain));
+    assert!(as_recorded(with_slug(capped), &[schema(r#""slug":{"maxLength":8,"#)]).is_err());
 }

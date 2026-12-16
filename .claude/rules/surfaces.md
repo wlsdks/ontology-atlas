@@ -87,7 +87,7 @@ automatically".
 ## Only the vault is shared
 
 Data that agents and other programs read lives in the vault folder, as frontmatter or
-`.ontology-atlas/*.jsonl`; `patch_concept(expected_mtime)` guards concurrent
+`.ontology-atlas/*.jsonl`; `patch_concept(expected_revision)` guards concurrent
 writes. The last-opened folder record (IndexedDB), API keys (app keychain) and
 display preferences (localStorage) belong to the installed app alone; never
 describe them as part of the vault. The website opens, reads and remembers no

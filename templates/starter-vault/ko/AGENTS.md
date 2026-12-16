@@ -22,7 +22,10 @@
 값을 쓰면 한 볼트 안에 정본 이름의 언어가 섞여 검색이 갈립니다.
 
 **쓸 때도 같은 서버로** — `add_concepts` · `add_relations` · `patch_concept`
-(`expected_mtime` 을 함께) · `rename_concept` · `merge_concepts`.
+· `rename_concept` · `merge_concepts`. 이미 있는 내용을 고치거나 지우기 전에는
+`get_concepts({ slugs: ['<slug>'], body: 'full' })` 로 노드를 읽고, 거기서 받은
+`revision` 을 `expected_revision` 으로 넘기세요. 그사이 파일이 바뀌어 쓰기가
+거절되면, 거절 응답에 담긴 지금 내용에 내 변경을 합친 뒤 다시 보내세요.
 손으로 만든 파일은 `uid:` 가 없고, `uid:` 하나가 없으면 그래프 전체가
 컴파일에 실패합니다.
 

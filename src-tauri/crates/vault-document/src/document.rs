@@ -218,6 +218,18 @@ impl Document {
             .map(|entry| entry.range.start..entry.value_end)
     }
 
+    /// How many times the top-level `key` is written: a reader sees the last one only.
+    pub fn times_written(&self, key: &str) -> usize {
+        match &self.layout {
+            Layout::Framed(framed) => framed
+                .entries
+                .iter()
+                .filter(|entry| entry.kept && entry.key == key)
+                .count(),
+            _ => 0,
+        }
+    }
+
     fn last_entry(&self, key: &str) -> Option<&EntrySpan> {
         let Layout::Framed(framed) = &self.layout else {
             return None;

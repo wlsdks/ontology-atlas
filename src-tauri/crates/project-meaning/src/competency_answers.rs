@@ -397,6 +397,11 @@ pub fn render_competency_answers(answers: &OrderedJson) -> Result<RenderedAnswer
     Ok(RenderedAnswers { rows, section })
 }
 
+/// Whether `body` holds a competency section, so that writing another replaces text.
+pub fn has_competency_section(body: &str) -> bool {
+    !competency_heading_starts(body).is_empty()
+}
+
 /// The body with `section` in place of every existing competency section, or appended.
 pub fn with_competency_section(body: &str, section: &str) -> String {
     let spans: Vec<(usize, usize)> = competency_heading_starts(body)

@@ -8,5 +8,6 @@
 {"id":6,"method":"tools/call","params":{"name":"patch_concept","arguments":{"slug":"capabilities/unicode-separators","frontmatter":{"note":"x"},"expected_mtime":"$MTIME(capabilities/unicode-separators.md)"}}}
 {"id":7,"method":"tools/call","params":{"name":"patch_concept","arguments":{"slug":"invalid-utf8","body":"x"}}}
 {"id":8,"method":"tools/call","params":{"name":"patch_concept","arguments":{"slug":"duplicate-keys","frontmatter":{"title":"Third"}}}}
-{"id":9,"method":"tools/call","params":{"name":"patch_concept","arguments":{"slug":"empty-file","body":"x"}}}
-{"id":10,"method":"tools/call","params":{"name":"patch_concept","arguments":{"slug":"capabilities/nul-byte","body":"x"}}}
+{"id":9,"method":"tools/call","params":{"name":"patch_concept","arguments":{"slug":"duplicate-keys","frontmatter":{"title":"Third"},"expected_revision":"$REVISION(duplicate-keys.md)"}}}
+{"id":10,"method":"tools/call","params":{"name":"patch_concept","arguments":{"slug":"empty-file","body":"x"}}}
+{"id":11,"method":"tools/call","params":{"name":"patch_concept","arguments":{"slug":"capabilities/nul-byte","body":"x"}}}

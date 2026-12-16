@@ -3,5 +3,6 @@
 {"id":1,"method":"tools/call","params":{"name":"add_concepts","arguments":{"concepts":[{"slug":"elements/asked","kind":"element","title":"Asked"}]}}}
 {"id":2,"method":"tools/call","params":{"name":"patch_concept","arguments":{"slug":"capabilities/cart","body":"asked","expected_mtime":"$MTIME(capabilities/cart.md)"}}}
 {"id":3,"method":"tools/call","params":{"name":"delete_concept","arguments":{"slug":"capabilities/faq","confirm":true}}}
-{"id":4,"method":"tools/call","params":{"name":"add_concepts","arguments":{"concepts":[{"slug":"elements/asked","kind":"element","title":"Asked"}],"dryRun":true}}}
-{"id":5,"method":"tools/call","params":{"name":"list_concepts","arguments":{"limit":1}}}
+{"id":4,"method":"tools/call","params":{"name":"delete_concept","arguments":{"slug":"capabilities/faq","confirm":true,"expected_revision":"$REVISION(capabilities/faq.md)"}}}
+{"id":5,"method":"tools/call","params":{"name":"add_concepts","arguments":{"concepts":[{"slug":"elements/asked","kind":"element","title":"Asked"}],"dryRun":true}}}
+{"id":6,"method":"tools/call","params":{"name":"list_concepts","arguments":{"limit":1}}}

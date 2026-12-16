@@ -70,7 +70,7 @@ For each confirmed delta, prefer one tool:
 | Situation | Tool |
 |---|---|
 | New node | `add_concepts({ concepts: [row] })` (frontmatter is auto-normalized to the per-kind shape — slug, kind, title, then arrays/domain — so don't hand-shape it) |
-| Existing node, new field or refined body | `patch_concept` (pass `expected_mtime` from a prior `get_concepts`) |
+| Existing node, new field or refined body | `patch_concept` (pass `expected_revision`: the `revision` a `get_concepts` read with `body: "full"` returned) |
 | Edge between existing nodes | `add_relations({ relations: [{ from, to, type, why }] })` |
 
 Shape each body and test each `depends_on` by the construction card that
@@ -120,17 +120,23 @@ is a changelog.
 - **Dangling parent**: `domain: domains/foo` where `domains/foo.md` doesn't
   exist. Add it only if that parent is independently supported and approved.
   Otherwise report the unresolved parent and repair the proposal before writing.
-- **Concurrent edits**: every write tool accepts `expected_mtime` from
-  `get_concepts`. Use it on `patch_concept` / `rename_concept` /
-  `merge_concepts` / `delete_concept` (`merge_concepts` additionally takes
-  `expected_into_mtime` to guard the survivor) so a parallel human edit isn't
-  silently overwritten.
+- **Concurrent edits**: a write that replaces text needs `expected_revision`,
+  the `revision` of a `get_concepts` read with `body: "full"` or of your last
+  guarded write. `merge_concepts` also takes `expected_into_revision` for the
+  survivor, and `rename_concept` with `overwrite` needs
+  `expected_target_revision`. `guard_required` and `vault_conflict` write
+  nothing and return the text now on disk in `current`: merge your change into
+  it, then resend with `currentRevision`. Never resend with the new revision
+  alone; that erases the person's edit.
+- **Oversized text**: `too_large` means a title over 200 characters, a `why`
+  over 300, or a body over 24,576 bytes. Shorten it, or move detail into
+  linked nodes.
 - **Backlink rot**: after `rename_concept`, the tool atomically rewrites
   every backlink. Don't do `find_backlinks` + N `patch_concept` manually.
 - **Destructive boundary**: ordinary ontology-sync does not call
   `delete_concept`, `merge_concepts`, `rename_concept`, `absorb_document`, or
   a commit of the ontology folder. Those require an explicit user request, a dry-run or
-  preflight review, and the relevant `expected_mtime` guards.
+  preflight review, and the relevant `expected_revision` guards.
 
 ## Example one-liner the agent might generate
 
