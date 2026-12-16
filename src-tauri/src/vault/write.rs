@@ -1049,6 +1049,86 @@ mod atomic_write_tests {
         assert_eq!(std::fs::read_to_string(&note).unwrap(), "my save");
     }
 
+    /// The byte check opens what is at the name without following a link, so a link swapped in
+    /// after the path checks is a conflict even when its target holds exactly the text read: the
+    /// target is never read as the note, and neither it nor the link is replaced.
+    #[cfg(unix)]
+    #[test]
+    fn a_link_to_a_file_holding_the_text_read_is_a_conflict_at_the_rename() {
+        use super::{write_vault_bytes_after_validation, WriteChecks};
+        let base = scratch("kept-text-link");
+        let vault = base.join("vault");
+        std::fs::create_dir_all(&vault).unwrap();
+        let note = vault.join("note.md");
+        let outside = base.join("outside.md");
+        std::fs::write(&note, "as read").unwrap();
+        std::fs::write(&outside, "as read").unwrap();
+
+        let refused = write_vault_bytes_after_validation(
+            vault.to_string_lossy().into_owned(),
+            "note.md".into(),
+            b"my save",
+            WriteChecks {
+                expected_bytes: Some(b"as read"),
+                ..WriteChecks::default()
+            },
+            || {
+                std::fs::remove_file(&note).unwrap();
+                std::os::unix::fs::symlink(&outside, &note).unwrap();
+            },
+        )
+        .unwrap_err();
+
+        assert!(refused.starts_with("Vault conflict:"), "{refused}");
+        assert_eq!(std::fs::read_to_string(&outside).unwrap(), "as read");
+        assert!(
+            std::fs::symlink_metadata(&note)
+                .unwrap()
+                .file_type()
+                .is_symlink(),
+            "the link was replaced"
+        );
+        assert_eq!(names_in(&vault), ["note.md"], "a temporary was left");
+    }
+
+    /// A FIFO swapped in at the name is opened without waiting for a writer and holds nothing, so
+    /// the save answers with a conflict instead of hanging on the open.
+    #[cfg(unix)]
+    #[test]
+    fn a_fifo_at_the_name_is_a_conflict_and_the_save_returns() {
+        use super::{write_vault_bytes_after_validation, WriteChecks};
+        let vault = scratch("kept-text-fifo");
+        std::fs::create_dir_all(&vault).unwrap();
+        let note = vault.join("note.md");
+        std::fs::write(&note, "as read").unwrap();
+
+        let refused = write_vault_bytes_after_validation(
+            vault.to_string_lossy().into_owned(),
+            "note.md".into(),
+            b"my save",
+            WriteChecks {
+                expected_bytes: Some(b"as read"),
+                ..WriteChecks::default()
+            },
+            || {
+                std::fs::remove_file(&note).unwrap();
+                crate::directory_handles::make_fifo(&note);
+            },
+        )
+        .unwrap_err();
+
+        assert!(refused.starts_with("Vault conflict:"), "{refused}");
+        use std::os::unix::fs::FileTypeExt;
+        assert!(
+            std::fs::symlink_metadata(&note)
+                .unwrap()
+                .file_type()
+                .is_fifo(),
+            "the FIFO was replaced"
+        );
+        assert_eq!(names_in(&vault), ["note.md"], "a temporary was left");
+    }
+
     /// People save one note many times without reading it between saves. Each save answers with
     /// the stamp of what it published, so the next save is checked against it, and an agent's
     /// edit that landed between two saves is kept instead of erased.
