@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { MapAnalysis, MapAnalysisRecordState } from '@/shared/lib/vault-document/map-analysis-record';
+import type { MapAnalysis, MapAnalysisRecordState } from '@/shared/lib/vault-folder/native-vault/tauri-map-analysis-record';
 import { analysisWhen, mapAnalysisChipModel, MAP_ANALYSIS_RUNNING_WINDOW_MS } from './map-analysis-chip';
 
 const NOW = new Date(2026, 10, 24, 15, 0).getTime();
